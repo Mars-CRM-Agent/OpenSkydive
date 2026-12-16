@@ -101,6 +101,11 @@ An instruction that contains a trigger (letter case ignored) gets the playbook's
 user's words (`src/agent/playbooks.js`). Files are read for each instruction, so an edit applies to the
 next one without a restart. A playbook holds at most 8000 characters.
 
+OpenSkydive also ships built-in skills that work the same way: `skills/<name>/SKILL.md` files whose header
+sets `playbook: true` and lists `triggers` (under `metadata` is fine). One comes in only when no playbook
+of the user's own matches the instruction, so the user's notes for a task always win. The 剪映 rebuild
+(`skills/jianying-rebuild`, [jianying.md](jianying.md)) is one.
+
 ## Multi-target grounding
 
 With `static_layout`, consecutive `locate_click` steps are grounded on one frame. By default this is

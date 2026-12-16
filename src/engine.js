@@ -11,6 +11,7 @@ import { keyboardRefusal } from "./keyguard.js";
 import { fillStep } from "./sheet.js";
 import { isSheetStep, sheetStep } from "./sheetwrite.js";
 import { isQuitStep, quitStep } from "./quit.js";
+import { isJianyingStep, jianyingStep } from "./jianying/step.js";
 
 const q = (v) => JSON.stringify(v);
 // Warm executor kernel overhead is ~3-13 ms/call; 12 code points per chunk keeps overhead
@@ -199,6 +200,7 @@ export class Engine {
       return `clicked ${q(r.point)} from vision in ${r.ms} ms${r.aborted ? " (stream stopped early)" : ""}`;
     }
     if ("fill" in step) { checkAbort(sig); return fillStep(app, step.fill, { signal: sig, onStep: on }); }
+    if (isJianyingStep(step)) { checkAbort(sig); return jianyingStep(this.x, app, step, { signal: sig, onStep: hooks.onStep, maxWidth: hooks.maxWidth }); }
     if (isSheetStep(step)) { checkAbort(sig); return sheetStep(app, step, { signal: sig, onStep: on, frame: () => this.x.windowFrame?.(app) }); }
     throw new Error(`unknown step ${q(step)}`);
   }

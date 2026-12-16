@@ -228,8 +228,13 @@ export class NativeExecutor {
   async clickText(app, text) {
     const c = await this.elementCentre(app, { text });
     if (!c) throw new Error(`no element "${text}" in ${app}`);
+    return this.clickPoint(app, c.point);
+  }
+
+  // Click a global screen point: the window's own point size is the coordinate space.
+  async clickPoint(app, point) {
     const w = await this.op("window", { app }, 5000);
-    await this.op("click", { app, target: [c.point[0] - w.x, c.point[1] - w.y], window: w.windowId, size: { width: w.width, height: w.height } });
+    await this.op("click", { app, target: [point[0] - w.x, point[1] - w.y], window: w.windowId, size: { width: w.width, height: w.height } });
     return "ok";
   }
 

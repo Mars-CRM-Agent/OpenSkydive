@@ -15,6 +15,9 @@
 //   openskydive antigravity [-- <args>] the same decider on Antigravity (agy): one stream-json session
 //                                     fed from the channel (src/channel/antigravity.js)
 //   openskydive channel               the stdio channel bridge that session runs (src/channel/bridge.js)
+//   openskydive jianying schedule|plan|rebuild <schedule.json | draft>
+//                                     rebuild a 剪映 timeline from a schedule with several cursors,
+//                                     then check every clip to the frame (docs/jianying.md)
 //   openskydive trust allow|revoke <bundle id | App.app> | list
 //                                     manage the apps the executor may control (approved
 //                                     automatically when a task names one; high-risk apps never)
@@ -70,9 +73,12 @@ if (cmd === "serve") {
     const { printWork } = await import("../src/queue-view.js");
     await printWork(Number(process.env.OPENSKYDIVE_PORT || 18790));
   }
+} else if (cmd === "jianying") {
+  const { jianyingCommand } = await import("../src/jianying/cli.js");
+  process.exitCode = await jianyingCommand(rest);
 } else if (cmd === "trust") {
   const { trust } = await import("../src/trust.js");
   process.exitCode = trust(rest);
 } else {
-  console.log("usage: openskydive serve [--port 18790] | mcp | restart | queue [--app <bundle id>]... [-- <command>] | claude [-- <claude args>] | antigravity [-- <agy args>] | channel [--tools-only] | doctor | trust allow|revoke <app> | trust list");
+  console.log("usage: openskydive serve [--port 18790] | mcp | restart | queue [--app <bundle id>]... [-- <command>] | claude [-- <claude args>] | antigravity [-- <agy args>] | channel [--tools-only] | doctor | jianying schedule|plan|rebuild <source> | trust allow|revoke <app> | trust list");
 }

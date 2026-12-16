@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadPlaybooks, matchPlaybooks, parsePlaybook, withPlaybooks } from "../src/agent/playbooks.js";
+import { loadBuiltin, loadPlaybooks, matchPlaybooks, parsePlaybook, withPlaybooks } from "../src/agent/playbooks.js";
 
 const FILM = "---\ntriggers: 昨天的视频, 昨天的片子，Yesterday's film\n---\nOpen the draft 排练; voice at 0.333 s.\n";
 
@@ -28,4 +28,25 @@ test("playbooks load from a folder; a missing folder means none", () => {
   writeFileSync(join(dir, "notes.txt"), "ignored");
   assert.deepEqual(loadPlaybooks(dir).map((b) => b.name), ["film"]);
   assert.deepEqual(loadPlaybooks(join(dir, "missing")), []);
+});
+
+test("built-in skills marked playbook: true come in only when no playbook of the user's matches", () => {
+  const dir = mkdtempSync(join(tmpdir(), "osd-sk-"));
+  mkdirSync(join(dir, "editor"));
+  writeFileSync(join(dir, "editor", "SKILL.md"), "---\nname: editor\nmetadata:\n  triggers: 剪映, timeline\n  playbook: true\n---\n# Editor\nUse the jianying step.\n");
+  mkdirSync(join(dir, "plain"));
+  writeFileSync(join(dir, "plain", "SKILL.md"), "---\nname: plain\nmetadata:\n  triggers: 剪映\n---\nNot a playbook.\n");
+  const builtin = loadBuiltin(dir);
+  assert.deepEqual(builtin.map((b) => [b.name, b.triggers]), [["editor", ["剪映", "timeline"]]]);
+  assert.match(withPlaybooks("用剪映排一下", [], builtin), /\[Skill "editor": OpenSkydive's built-in guide for this kind of task\]\n# Editor/);
+  const own = [parsePlaybook("film", FILM)];
+  const both = withPlaybooks("用剪映剪一遍昨天的片子", own, builtin);
+  assert.match(both, /\[Playbook "film"/);
+  assert.doesNotMatch(both, /Skill "editor"/);
+});
+
+test("the shipped 剪映 skill is a built-in playbook", () => {
+  const sk = loadBuiltin().find((b) => b.name === "jianying-rebuild");
+  assert.ok(sk && sk.triggers.includes("剪映"));
+  assert.ok(sk.body.length < 8000);
 });

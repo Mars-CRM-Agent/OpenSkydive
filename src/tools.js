@@ -60,6 +60,9 @@ export const TOOLS = [
       "{chart: {data: \"A1:B8\", type: column|bar|line|pie|doughnut|area, at: \"E2\", to: \"K16\", title?}} (Excel: a native chart drawn out from cell at to cell to; it follows its data while other cursors still write it), " +
       "{note: {text, at, to, fill?, size?}} (Excel: a text box drawn out over at..to, then its text written in). write, chart and note use Excel's scripting interface, never focus, keys or the real pointer, " +
       "and move the plan's cursor onto each cell or box as it lands; plans of only these steps share Excel in act_together, so several cursors build one sheet at once (give each its own cells), " +
+      "{jianying: {add: [file names]} | {snapping: read|on|off|restore} | {calibrate: true} | {align: [{clip, at}]} | {verify: [{clip, at}]} | {plan: {draft: name} | {file: path} | {clips: [{name, at}]}}, fps?} " +
+      "(剪映 / Jianying Pro for Mac, an open draft: by AX name, no coordinates; add clicks each media card and its + so the file lands at the playhead on its own track; calibrate measures the timeline's pt/s from ruler clicks and the playhead readout; align moves clips to their times (seconds or HH:MM:SS:FF) with shift; verify reads each start to the frame; " +
+      "plan returns the whole rebuild as calls to send in order (add with up to 4 cursors in act_together, snapping off and calibrate, align with the cursors, snapping restore, verify); plans of only these steps share 剪映 in act_together), " +
       "{quit: true} (macOS: quits the app as its Quit menu command does, so a browser closes with all its tabs; a background app ignores cmd+w, and a cmd+q key step runs as quit; the app is then not started again by a read for a while), " +
       "or {wait: condition, timeout_ms?}. `until` is a final condition; waits poll locally. " +
       "static_layout: true grounds consecutive locate_click steps in parallel on one frame. " +
@@ -231,7 +234,7 @@ function pointerOnly(s) {
   if ("click" in s) return Array.isArray(s.click);
   if ("scroll" in s) return Array.isArray(s.scroll?.target);
   // Excel content steps: each Excel call is atomic and needs no focus, so agents writing one sheet interleave.
-  return ["drag", "strokes", "locate_click", "shift", "wait", ...SHEET_STEPS].some((k) => k in s);
+  return ["drag", "strokes", "locate_click", "shift", "wait", "jianying", ...SHEET_STEPS].some((k) => k in s);
 }
 
 // The pixel size of a screenshot, stated beside it: click, drag and draw coordinates are read in
