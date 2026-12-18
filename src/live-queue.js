@@ -19,6 +19,7 @@ import { linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSyn
 import { constants } from "node:os";
 import { join } from "node:path";
 import { platform } from "./platform/index.js";
+import { acquireLease, DESKTOP_LANE, formatLeaseTokens, hostqBin, LEASE_ENV, parseLeaseTokens, printLaneStatusSync, releaseLeaseSync, renewLease } from "./hostq.js";
 
 export const QUEUE_DIR = process.env.OPENSKYDIVE_QUEUE_DIR || join(platform.stateDir(), "live-queue");
 export const HELD_ENV = "OPENSKYDIVE_QUEUE_HELD";
@@ -81,6 +82,31 @@ function heldByAncestor(dir) {
 // Waits until this process holds the queue; resolves a release function. Releases on exit, and
 // unless `signals` is false on SIGINT/SIGTERM/SIGHUP (then re-raises the signal).
 export async function enterLiveQueue(label, { dir = QUEUE_DIR, pollMs = 500, log = (m) => console.error(m), signals = true } = {}) {
+  if (dir === QUEUE_DIR && hostqBin()) {
+    const acq = await acquireLease({ lane: DESKTOP_LANE, prio: 1, ttl: 600, label: short(label), pid: process.pid });
+    if (acq.reentrant) return () => {};
+    if (acq.waited_s > 0) log(`openskydive queue: running "${short(label)}" after ${acq.waited_s} s (hostq PG)`);
+    const prevEnv = process.env[LEASE_ENV];
+    const map = parseLeaseTokens(prevEnv);
+    map.set(DESKTOP_LANE, acq.token);
+    process.env[LEASE_ENV] = formatLeaseTokens(map);
+    const hb = setInterval(() => { renewLease(acq.token, 600).catch(() => {}); }, 180_000);
+    hb.unref?.();
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      clearInterval(hb);
+      releaseLeaseSync(acq.token, "finished");
+      if (prevEnv === undefined) delete process.env[LEASE_ENV]; else process.env[LEASE_ENV] = prevEnv;
+      process.off("exit", release);
+      for (const sig of SIGNALS) process.off(sig, onSignal);
+    };
+    const onSignal = (sig) => { release(); process.kill(process.pid, sig); };
+    process.on("exit", release);
+    if (signals) for (const sig of SIGNALS) process.once(sig, onSignal);
+    return release;
+  }
   if (heldByAncestor(dir)) return () => {};
   mkdirSync(dir, { recursive: true });
   const ticket = { pid: process.pid, start: startOf(process.pid), label, cwd: process.cwd(), at: new Date().toISOString() };
@@ -143,6 +169,7 @@ export async function queueCommand(args, { dir = QUEUE_DIR, approvals, launch, o
   const cmd = rest[0] === "--" ? rest.slice(1) : rest;
   if (!cmd.length) {
     if (apps.length) { console.error("openskydive queue: --app needs a command after --"); return 2; }
+    if (dir === QUEUE_DIR && printLaneStatusSync(DESKTOP_LANE)) return 0;
     const h = holderOf(dir);
     const q = listQueue(dir).filter((t) => t.name !== h?.ticket);
     if (!h && !q.length) console.log("live queue: empty");

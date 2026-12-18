@@ -22,6 +22,7 @@ import { accountRoute, accountCallback } from "./account/routes.js";
 import { VoiceModels } from "./voice/models.js";
 import { voiceRoute, voiceUpgrade } from "./voice/routes.js";
 import { doctorLines } from "./executor/native/doctor.js";
+import { acquireLease, checkLease, DESKTOP_LANE, extractLeaseToken, hostqBin, releaseLease } from "./hostq.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
 
@@ -111,13 +112,44 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
       noteClient(seen, body);
       const { client, sessionId } = resolveHttpClient(req, url, body, sessions, seen);
       if (sessionId) res.setHeader("mcp-session-id", sessionId);
+      // Enforce hostq `mac-desktop` lease on desktop-touching MCP tool calls (`act`/`observe`)
+      // when hostq is active on this host, so out-of-queue sessions never steal foreground focus.
+      const msgs = Array.isArray(body) ? body : body ? [body] : [];
+      const desktopTool = msgs.find((m) => m?.method === "tools/call" && (m?.params?.name === "act" || m?.params?.name === "observe"))?.params?.name ?? null;
+      let shortLeaseToken = null;
+      if (desktopTool && hostqBin()) {
+        const callerTok = extractLeaseToken(req, DESKTOP_LANE);
+        const chk = await checkLease(DESKTOP_LANE, callerTok);
+        if (!chk.valid) {
+          const waitS = req.headers["x-hostq-nowait"] === "1" ? 0 : Math.max(0, Number(process.env.OPENSKYDIVE_MCP_LEASE_WAIT_S ?? 30));
+          try {
+            const acq = await acquireLease({ lane: DESKTOP_LANE, prio: 2, ttl: 30, waitS, label: `mcp:${client}:${desktopTool}`, pid: process.pid });
+            if (acq && !acq.reentrant) shortLeaseToken = acq.token;
+          } catch (e) {
+            const holder = chk.holders?.[0];
+            const who = holder ? `${holder.label} (pid ${holder.pid})` : "another session";
+            rt.log(`hostq: rejected ${client} ${desktopTool} (423 Locked; mac-desktop held by ${who})`);
+            res.writeHead(423, { "content-type": "application/json" });
+            res.end(JSON.stringify({
+              jsonrpc: "2.0",
+              error: { code: -32001, message: `mac-desktop lane is locked by ${who}; run inside \`openskydive queue\` / \`hostq run --lane mac-desktop\` or pass X-Hostq-Lease` },
+              id: msgs[0]?.id ?? null,
+            }));
+            return;
+          }
+        }
+      }
       // The MCP session owns the element indices it read; without one, the client name does.
       const sid = req.headers["mcp-session-id"];
       const server = rt.server(client, typeof sid === "string" && sid ? `session:${sid}` : sessionId ? `session:${sessionId}` : null);
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       res.on("close", () => { transport.close(); server.close(); });
-      await server.connect(transport);
-      await transport.handleRequest(req, res, body);
+      try {
+        await server.connect(transport);
+        await transport.handleRequest(req, res, body);
+      } finally {
+        if (shortLeaseToken) await releaseLease(shortLeaseToken, "finished");
+      }
     } catch (e) {
       rt.log(`http error ${e.message}`);
       if (!res.headersSent) res.writeHead(500, { "content-type": "application/json" });
