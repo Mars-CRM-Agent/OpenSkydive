@@ -9,8 +9,8 @@ using Windows.UI;
 namespace OpenSkydive.Win.Onboarding;
 
 /// <summary>
-/// Live animated 480x340 onboarding demos matching OnboardingWelcome.swift (C5)
-/// and OnboardingShortcuts.swift (C7).
+/// Live animated 480x340 welcome demo matching OnboardingWelcome.swift
+/// (C5); the shortcuts demo is ShortcutsDemoView.
 /// </summary>
 internal sealed class WelcomeDemoView
 {
@@ -87,23 +87,8 @@ internal sealed class WelcomeDemoView
         Canvas.SetTop(_statusPill, 22);
         _canvas.Children.Add(_statusPill);
 
-        _userCursor = MakePointerArrow(Colors.White, Colors.Black);
-        var agentCanvas = new Canvas { Width = 120, Height = 52 };
-        var arrow = MakePointerArrow(WindowChrome.Hex(0xFD6C26), Colors.White);
-        Canvas.SetLeft(arrow, 0);
-        Canvas.SetTop(arrow, 0);
-        agentCanvas.Children.Add(arrow);
-        var tag = new Border
-        {
-            CornerRadius = new CornerRadius(999),
-            Padding = new Thickness(7, 2, 7, 2),
-            Background = new SolidColorBrush(WindowChrome.Hex(0xFD6C26)),
-            Child = new TextBlock { Text = "OpenSkydive", FontSize = 10, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White) }
-        };
-        Canvas.SetLeft(tag, 24);
-        Canvas.SetTop(tag, 24);
-        agentCanvas.Children.Add(tag);
-        _agentCursor = new Border { Child = agentCanvas };
+        _userCursor = new Border { Child = DemoParts.MakeArrow(Colors.White, Colors.Black) };
+        _agentCursor = new Border { Child = DemoParts.MakeAgentPointer() };
         _canvas.Children.Add(_userCursor);
         _canvas.Children.Add(_agentCursor);
         Update(0);
@@ -182,134 +167,5 @@ internal sealed class WelcomeDemoView
             CornerRadius = new CornerRadius(10),
             Child = layers
         };
-    }
-
-    private static Border MakePointerArrow(Color fill, Color stroke)
-    {
-        var poly = new Polygon
-        {
-            Fill = new SolidColorBrush(fill),
-            Stroke = new SolidColorBrush(stroke),
-            StrokeThickness = 1.4,
-            Points =
-            {
-                new Windows.Foundation.Point(0, 0),
-                new Windows.Foundation.Point(0, 18),
-                new Windows.Foundation.Point(4.8, 13.8),
-                new Windows.Foundation.Point(8.5, 20.5),
-                new Windows.Foundation.Point(11.2, 19.2),
-                new Windows.Foundation.Point(7.6, 12.6),
-                new Windows.Foundation.Point(13.5, 12.6)
-            }
-        };
-        return new Border { Child = poly };
-    }
-}
-
-internal sealed class ShortcutsDemoView
-{
-    private readonly TextBlock _barText;
-    private readonly StackPanel _keyRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
-
-    public FrameworkElement Element { get; }
-
-    public ShortcutsDemoView()
-    {
-        var canvas = new Canvas { Width = 480, Height = 340 };
-        var shotsBody = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Padding = new Thickness(16) };
-        foreach (var hex in new uint[] { 0xC9D6EA, 0xE8CFC0, 0xD3E4CF, 0xE4D8EF })
-            shotsBody.Children.Add(new Border { Width = 80, Height = 70, CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(WindowChrome.Hex(hex)) });
-        var shotsWin = WelcomeDemoView.MakeMiniWindow(Loc.T("Demo_Screenshots"), 400, 175, shotsBody);
-        Canvas.SetLeft(shotsWin, 40);
-        Canvas.SetTop(shotsWin, 34);
-        canvas.Children.Add(shotsWin);
-
-        _barText = new TextBlock { Text = Loc.T("Onb_DemoBarPrompt"), FontSize = 13, Foreground = new SolidColorBrush(Colors.White), VerticalAlignment = VerticalAlignment.Center };
-        var barGrid = new Grid { ColumnSpacing = 10 };
-        barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        barGrid.Children.Add(new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(WindowChrome.Hex(0xFD6C26)), VerticalAlignment = VerticalAlignment.Center });
-        Grid.SetColumn(_barText, 1);
-        barGrid.Children.Add(_barText);
-        var meter = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var mh in new double[] { 6, 12, 16, 10, 6 })
-            meter.Children.Add(new Border { Width = 2.5, Height = mh, CornerRadius = new CornerRadius(1.2), Background = new SolidColorBrush(Color.FromArgb(190, 255, 255, 255)) });
-        Grid.SetColumn(meter, 2);
-        barGrid.Children.Add(meter);
-
-        var bar = new Border
-        {
-            Width = 340,
-            Height = 38,
-            CornerRadius = new CornerRadius(19),
-            Background = new SolidColorBrush(Color.FromArgb(242, 34, 34, 36)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(12, 0, 14, 0),
-            Child = barGrid
-        };
-        Canvas.SetLeft(bar, 70);
-        Canvas.SetTop(bar, 134);
-        canvas.Children.Add(bar);
-
-        var keyHost = new Grid { Width = 480 };
-        keyHost.Children.Add(_keyRow);
-        Canvas.SetLeft(keyHost, 0);
-        Canvas.SetTop(keyHost, 266);
-        canvas.Children.Add(keyHost);
-
-        Element = new Border
-        {
-            Width = 480,
-            Height = 340,
-            Background = new SolidColorBrush(Colors.Transparent),
-            Child = canvas
-        };
-        Update(0, AppPrefs.Shared);
-    }
-
-    public void Update(double t, AppPrefs prefs)
-    {
-        var scene = (int)((t % 12.0) / 4.0);
-        var local = (t % 12.0) - scene * 4.0;
-        var pressed = local is > 0.6 and < 1.5;
-
-        string[] keys = scene switch
-        {
-            0 => ActiveHotkeys.LauncherDisplay.Split('+', StringSplitOptions.RemoveEmptyEntries),
-            1 => [ActiveHotkeys.VoiceKeyLabel(prefs.VoiceKey)],
-            _ => ActiveHotkeys.StopDisplay.Split('+', StringSplitOptions.RemoveEmptyEntries)
-        };
-        _barText.Text = scene switch
-        {
-            0 => Loc.T("Onb_DemoBarPrompt"),
-            1 => Loc.T("Demo_RenameTask"),
-            _ => local > 1.8 ? Loc.T("Bar_Stopped") : Loc.T("Demo_Renaming")
-        };
-
-        _keyRow.Children.Clear();
-        foreach (var k in keys)
-        {
-            _keyRow.Children.Add(new Border
-            {
-                MinWidth = 52,
-                Height = 46,
-                Padding = new Thickness(14, 0, 14, 0),
-                CornerRadius = new CornerRadius(10),
-                Background = new SolidColorBrush(pressed ? WindowChrome.Hex(0xFD6C26) : Color.FromArgb(255, 41, 41, 43)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb((byte)(pressed ? 130 : 46), 255, 255, 255)),
-                BorderThickness = new Thickness(1),
-                Child = new TextBlock
-                {
-                    Text = k,
-                    FontSize = 15,
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    Foreground = new SolidColorBrush(Colors.White),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                }
-            });
-        }
     }
 }

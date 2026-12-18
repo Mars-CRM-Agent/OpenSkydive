@@ -70,10 +70,9 @@ public sealed class WhatsNewWindow : Window
                     _ => (Loc.T("WhatsNew_New"), WindowChrome.Hex(0xFF9500))
                 };
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                row.Children.Add(new Border
+                row.Children.Add(OpenSkydive.Design.Controls.Capsule.Apply(new Border
                 {
                     Background = new SolidColorBrush(tagColor),
-                    CornerRadius = new CornerRadius(999),
                     Padding = new Thickness(8, 3, 8, 3),
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = new TextBlock
@@ -83,7 +82,7 @@ public sealed class WhatsNewWindow : Window
                         FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                         Foreground = new SolidColorBrush(Colors.White)
                     }
-                });
+                }));
                 row.Children.Add(new TextBlock
                 {
                     Text = item.Pick(item.Heading),

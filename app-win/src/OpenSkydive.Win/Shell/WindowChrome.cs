@@ -369,14 +369,13 @@ public static class WindowChrome
         Text = text, FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(TextSecondary), Margin = new Thickness(14, 10, 0, 4)
     };
 
-    public static Border MakePillBadge(string text, Color tint) => new()
+    public static Border MakePillBadge(string text, Color tint) => OpenSkydive.Design.Controls.Capsule.Apply(new Border
     {
         HorizontalAlignment = HorizontalAlignment.Left,
         Background = new SolidColorBrush(Color.FromArgb(46, tint.R, tint.G, tint.B)),
-        CornerRadius = new CornerRadius(999),
         Padding = new Thickness(10, 3, 10, 3),
         Child = new TextBlock { Text = text, FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(tint) }
-    };
+    });
 
     public static Border MakeKeycap(string text) => new()
     {
