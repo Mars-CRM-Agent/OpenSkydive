@@ -66,7 +66,7 @@ struct ModelCardsSection: View {
     }
 
     private var hostedCard: some View {
-        SettingsCard(icon: BrandTile(symbol: "cloud.fill"), name: Text(verbatim: "Mars-2.0 Flare"), highlight: Text("Easiest"),
+        SettingsCard(icon: BrandTile(brand: "mars", symbol: "cloud.fill"), name: Text(verbatim: "Mars-2.0 Flare"), highlight: Text("Easiest"),
                      detail: Text("**Nothing to install**: sign in and tasks run on OpenSkydive's hosted model. New accounts get free credits for 30 days."),
                      chips: [hostedInUse ? cardChip("checkmark.circle.fill", Text("In use")) : nil, cardChip("cloud", Text("Online")),
                              cardChip("person.crop.circle", Text("Account"))].compactMap { $0 },

@@ -16,7 +16,7 @@ private struct MarsVoiceCard: View {
     @ObservedObject var mars: MarsVoice
 
     var body: some View {
-        section.card(icon: BrandTile(symbol: "waveform.badge.mic"), name: Text("Mars Voice"), highlight: Text("Included with your plan"),
+        section.card(icon: BrandTile(brand: "mars", symbol: "waveform.badge.mic"), name: Text("Mars Voice"), highlight: Text("Included with your plan"),
                      engine: mars.available ? MarsVoice.engine : nil,
                      detail: Text("OpenSkydive's cloud model: **streams as you talk** in Chinese and English, **with punctuation**, and knows **your vocabulary**. Audio is sent to the OpenSkydive account server; it uses your plan's credits."),
                      chips: [section.chip("scope", Text("Accuracy"), dots: 5), section.chip("bolt", Text("Speed"), dots: 5),
