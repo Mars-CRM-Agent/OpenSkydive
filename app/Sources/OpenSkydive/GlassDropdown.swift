@@ -54,11 +54,10 @@ struct GlassDropdown<Label: View, Rows: View>: View {
             .buttonStyle(.plain)
             .darkGlass(in: Capsule())
             .glassID("trigger", in: glass)
-            .background(GeometryReader { g in
-                Color.clear
-                    .onAppear { trigger = g.frame(in: .global); triggerSize = g.size }
-                    .onChange(of: g.frame(in: .global)) { _, f in trigger = f; triggerSize = g.size }
-            })
+            // onGeometryChange reports every size change; an onChange of the global frame missed some, so
+            // the closed card kept an old, wider capsule size and its glass ran under the gear beside it.
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { trigger = $0 }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { triggerSize = $0 }
             .background(alignment: .topLeading) { grown }
         }
         // Outside the GlassMorph, so the side card stays a card of its own instead of melting into the first.
@@ -74,7 +73,8 @@ struct GlassDropdown<Label: View, Rows: View>: View {
 
     /// The card: laid out once at its natural size, framed and clipped to the moving size, glass last.
     private var grown: some View {
-        let shape = RoundedRectangle(cornerRadius: mix(triggerSize.height / 2, radius), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: mix(Pill.height / 2, radius), style: .continuous)
+        let closed = expansion == 0
         return rows { isOpen = false }
             .fixedSize()
             .background(GeometryReader { g in
@@ -83,7 +83,11 @@ struct GlassDropdown<Label: View, Rows: View>: View {
                     .onChange(of: g.size) { _, s in card = s }
             })
             .opacity(max(0, expansion * 1.7 - 0.7))
-            .frame(width: mix(triggerSize.width, card.width), height: mix(triggerSize.height, card.height), alignment: .topLeading)
+            // Closed, the card fills the trigger as laid out now, never a measured size that may lag behind it.
+            .frame(width: closed ? nil : mix(triggerSize.width, card.width),
+                   height: closed ? nil : mix(triggerSize.height, card.height), alignment: .topLeading)
+            .frame(minWidth: closed ? 0 : nil, maxWidth: closed ? .infinity : nil,
+                   minHeight: closed ? 0 : nil, maxHeight: closed ? .infinity : nil, alignment: .topLeading)
             // Glass pixels are drawn by the compositor and pass clicks through; this near-clear fill keeps them.
             .background(Color.black.opacity(0.01))
             .clipShape(shape)
