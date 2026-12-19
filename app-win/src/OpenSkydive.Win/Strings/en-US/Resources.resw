@@ -383,6 +383,10 @@
   <data name="Voice_LocalFooterRuntime" xml:space="preserve"><value>Local models recognise speech on this computer, with no account and no network once downloaded. Any sherpa-onnx model works: streaming transducer, paraformer or CTC models, and Whisper, SenseVoice or Parakeet, with their tokens.txt. The first download adds the runtime ({0}).</value></data>
   <data name="Voice_SectionVoice" xml:space="preserve"><value>Voice</value></data>
   <data name="Voice_ListenOnOpen" xml:space="preserve"><value>Start listening when the command bar opens</value></data>
+  <data name="Voice_IconClick" xml:space="preserve"><value>Clicking the icon opens</value></data>
+  <data name="Voice_IconClickVoice" xml:space="preserve"><value>Voice input</value></data>
+  <data name="Voice_IconClickType" xml:space="preserve"><value>Text input</value></data>
+  <data name="Voice_IconClickDetail" xml:space="preserve"><value>The tray icon. The shortcut and the menu follow the switch above.</value></data>
   <data name="Voice_LangMul" xml:space="preserve"><value>Many languages</value></data>
   <data name="Voice_ListSeparator" xml:space="preserve"><value>, </value></data>
   <data name="Rt_XASRChineseEnglish" xml:space="preserve"><value>X-ASR Chinese–English</value></data>

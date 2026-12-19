@@ -108,7 +108,7 @@ final class HUDController {
             guard let self else { return .zero }
             return self.panel.isVisible ? self.panel.frame : HUDPlacement.frame(for: self.panelSize())
         }
-        badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show() },
+        badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show(listen: settings.iconClick == .voice) },
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })
         // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background.
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
@@ -181,7 +181,8 @@ final class HUDController {
     /// stays frontmost. Scripted opens pass false so they never capture the user's keystrokes.
     /// The pointer's context is noted before the bar appears, so "this" means what the user was
     /// pointing at, not the bar. `anchor` (a Dock click) makes the bar fly up out of that point.
-    func show(takeKey: Bool = true, from anchor: NSPoint? = nil) {
+    /// `listen` overrides listenOnOpen: an icon click follows Settings > Voice > Clicking the icon.
+    func show(takeKey: Bool = true, from anchor: NSPoint? = nil, listen: Bool? = nil) {
         model.capturePointer()
         position()
         let target = anchor.map { flight.prepare(panel, from: $0) }
@@ -195,7 +196,7 @@ final class HUDController {
         DockTile.show(open: true)
         badge.sync()
         // Listening also opens during a run, so the user can steer it by voice; scripted opens never listen.
-        if takeKey, settings.listenOnOpen, !model.isListening, SpeechInput.hasAudioInput { model.toggleListening() }
+        if takeKey, listen ?? settings.listenOnOpen, !model.isListening, SpeechInput.hasAudioInput { model.toggleListening() }
     }
 
     /// Closes the bar; one opened from the Dock flies back into the Dock tile.
@@ -213,7 +214,7 @@ final class HUDController {
         if isVisible {
             if !flight.isLanding { close() }
         } else if Date().timeIntervalSince(flight.landedAt) > 0.3 {
-            show(from: point)
+            show(from: point, listen: settings.iconClick == .voice)
         }
     }
 

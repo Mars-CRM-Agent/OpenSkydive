@@ -383,6 +383,10 @@
   <data name="Voice_LocalFooterRuntime" xml:space="preserve"><value>本機模型在這台電腦上辨識語音，下載後不需要帳號，也不用連網。任何 sherpa-onnx 模型都可以：串流的 transducer、paraformer、CTC 模型，以及 Whisper、SenseVoice、Parakeet，附 tokens.txt 即可。第一次下載會一併下載執行環境（{0}）。</value></data>
   <data name="Voice_SectionVoice" xml:space="preserve"><value>語音</value></data>
   <data name="Voice_ListenOnOpen" xml:space="preserve"><value>打開命令列時開始聆聽</value></data>
+  <data name="Voice_IconClick" xml:space="preserve"><value>按一下圖示開啟</value></data>
+  <data name="Voice_IconClickVoice" xml:space="preserve"><value>語音輸入</value></data>
+  <data name="Voice_IconClickType" xml:space="preserve"><value>文字輸入</value></data>
+  <data name="Voice_IconClickDetail" xml:space="preserve"><value>指工作列通知區域的圖示。快速鍵和選單依上方開關處理。</value></data>
   <data name="Voice_LangMul" xml:space="preserve"><value>多語種</value></data>
   <data name="Voice_ListSeparator" xml:space="preserve"><value>、</value></data>
   <data name="Rt_XASRChineseEnglish" xml:space="preserve"><value>X-ASR 中英雙語</value></data>

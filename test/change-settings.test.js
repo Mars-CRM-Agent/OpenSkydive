@@ -28,6 +28,10 @@ test("arguments become one openskydive://set link; bad ones go back to the model
   assert.match(settingsNote(c, "darwin"), /^ok: .*简体中文.*shows the new language now/);
   assert.equal(settingsLink(settingsChange({ speech_language: "auto" })), "openskydive://set?speechLanguage=");
   assert.equal(settingsLink(settingsChange({ speak_replies: true })), "openskydive://set?speakReplies=true");
+  assert.equal(settingsLink(settingsChange({ icon_click: "type" })), "openskydive://set?iconClick=type");
+  assert.match(settingsNote(settingsChange({ icon_click: "voice" })), /icon click opens: voice input/);
+  assert.match(settingsChange({ icon_click: "menu" }).error, /icon_click must be one of voice, type/);
+  assert.ok(wantsAppSettings(user("点击图标后改成文字输入")));
   assert.ok(wantsAppSettings(user("打开语音播报")));
   assert.ok(wantsAppSettings(user("read aloud replies")));
   assert.doesNotMatch(settingsNote(settingsChange({ listen_on_open: true })), /new language/);

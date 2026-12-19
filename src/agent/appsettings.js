@@ -1,8 +1,9 @@
 // change_settings: the deciders' way to change OpenSkydive's own app settings in place, the ones the
 // Settings window holds as switches and pickers: the interface language, the Dock icon, the bar's
-// focus and voice options. The macOS app applies them from openskydive://set (app/, SettingsLink.swift),
-// the Windows app likewise (app-win, SettingsLink.cs). On macOS a new interface language shows at once,
-// the command bar included; on Windows, as in its Settings window, once the app is opened again.
+// focus and voice options and what a click on the app's icon opens. The macOS app applies them from
+// openskydive://set (app/, SettingsLink.swift), the Windows app likewise (app-win, SettingsLink.cs). On
+// macOS a new interface language shows at once, the command bar included; on Windows, as in its Settings
+// window, once the app is opened again.
 // Windows has no Dock: show_in_dock is refused there. The bar's size stays with resize_bar (bar.js).
 import { platform } from "../platform/index.js";
 
@@ -13,6 +14,7 @@ export const LANGUAGES = { system: "the macOS language", en: "English", "zh-Hans
 export const appSettingsHelp = (os = platform.name, win = os === "win32") => "Change OpenSkydive's own settings in place, without opening the Settings window: " +
   `language (the interface language; system follows ${win ? "Windows" : "macOS"}, for 跟随系统, 自适应 or automatic), ${win ? "" : "show_in_dock, "}` +
   "listen_on_open (start listening when the bar opens), " +
+  `icon_click (what a click on the ${win ? "tray" : "Dock"} icon opens: voice for voice input, type for text input), ` +
   "speak_replies (speak command bar replies aloud), " +
   "voice_rewrite (fix what the user said before sending) and speech_language (voice input language: a locale such as zh-CN or en-US, or auto). " +
   "Use it when the user asks to change one of these for OpenSkydive, this app or this command bar (\"把 OpenSkydive 的语言换成中文\") and names no other app. " +
@@ -20,12 +22,16 @@ export const appSettingsHelp = (os = platform.name, win = os === "win32") => "Ch
   "The command bar's size or text size is resize_bar.";
 export const APP_SETTINGS_HELP = appSettingsHelp();
 
+/** icon_click's values: the link's iconClick value is the same word. */
+export const ICON_CLICKS = { voice: "voice input", type: "text input" };
+
 const BOOL = (what) => ({ type: "boolean", description: what });
 /** change_settings' arguments for this system: no show_in_dock on Windows. */
 export const appSettingsProperties = (os = platform.name, win = os === "win32") => ({
   language: { type: "string", enum: Object.keys(LANGUAGES), description: `interface language; system follows ${win ? "Windows" : "macOS"}` },
   ...(!win && { show_in_dock: BOOL("show OpenSkydive in the Dock and the app switcher") }),
   listen_on_open: BOOL("start listening when the command bar opens"),
+  icon_click: { type: "string", enum: Object.keys(ICON_CLICKS), description: `what a click on the ${win ? "tray" : "Dock"} icon opens: voice input or text input` },
   speak_replies: BOOL("speak command bar replies aloud"),
   voice_rewrite: BOOL("rewrite what the user says before sending"),
   speech_language: { type: "string", description: "voice input language: a locale such as zh-CN, en-US, zh-TW, or auto" },
@@ -33,7 +39,7 @@ export const appSettingsProperties = (os = platform.name, win = os === "win32") 
 export const APP_SETTINGS_PROPERTIES = appSettingsProperties();
 
 // Tool argument -> link query name.
-const KEYS = { language: "language", show_in_dock: "showInDock", listen_on_open: "listenOnOpen", speak_replies: "speakReplies", voice_rewrite: "voiceRewrite", speech_language: "speechLanguage" };
+const KEYS = { language: "language", show_in_dock: "showInDock", listen_on_open: "listenOnOpen", icon_click: "iconClick", speak_replies: "speakReplies", voice_rewrite: "voiceRewrite", speech_language: "speechLanguage" };
 const LOCALE = /^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/;
 
 // Tool arguments -> {query: {linkKey: value}, said: [...]} or {error} for the model.
@@ -48,6 +54,10 @@ export function settingsChange(a = {}, os = platform.name) {
       if (!(v in LANGUAGES)) return { error: `language must be one of ${Object.keys(LANGUAGES).join(", ")}` };
       query[key] = v;
       said.push(`interface language: ${v === "system" && os === "win32" ? "the Windows language" : LANGUAGES[v]}`);
+    } else if (arg === "icon_click") {
+      if (!Object.hasOwn(ICON_CLICKS, v)) return { error: `icon_click must be one of ${Object.keys(ICON_CLICKS).join(", ")}` };
+      query[key] = v;
+      said.push(`icon click opens: ${ICON_CLICKS[v]}`);
     } else if (arg === "speech_language") {
       const s = String(v).trim();
       if (s !== "auto" && !LOCALE.test(s)) return { error: "speech_language must be a locale such as zh-CN or en-US, or auto" };
@@ -81,5 +91,5 @@ export async function changeSettings(args, open = platform.openAppLink) {
 
 // The built-in planner is offered change_settings once the user named settings or one of them: a small
 // model given the tool also "fixes" settings on unrelated tasks.
-const WORDS = /设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|\b(settings?|preferences|language|english|chinese|dock|listen(ing)?|voice|speech|speak|tts|read\s+aloud)\b/i;
+const WORDS = /设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|图标|圖像|圖示|\b(settings?|preferences|language|english|chinese|dock|icon|listen(ing)?|voice|speech|speak|tts|read\s+aloud)\b/i;
 export const wantsAppSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && WORDS.test(m.content));

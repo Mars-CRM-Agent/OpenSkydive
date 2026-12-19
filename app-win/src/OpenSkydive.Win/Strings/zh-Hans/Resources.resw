@@ -383,6 +383,10 @@
   <data name="Voice_LocalFooterRuntime" xml:space="preserve"><value>本地模型在这台电脑上识别语音，下载后无需账号，也不用联网。任何 sherpa-onnx 模型都可以：流式的 transducer、paraformer、CTC 模型，以及 Whisper、SenseVoice、Parakeet，附带 tokens.txt 即可。第一次下载会一并下载运行环境（{0}）。</value></data>
   <data name="Voice_SectionVoice" xml:space="preserve"><value>语音</value></data>
   <data name="Voice_ListenOnOpen" xml:space="preserve"><value>打开命令栏时开始聆听</value></data>
+  <data name="Voice_IconClick" xml:space="preserve"><value>点击图标打开</value></data>
+  <data name="Voice_IconClickVoice" xml:space="preserve"><value>语音输入</value></data>
+  <data name="Voice_IconClickType" xml:space="preserve"><value>文字输入</value></data>
+  <data name="Voice_IconClickDetail" xml:space="preserve"><value>指任务栏通知区域的图标。快捷键和菜单按上方开关处理。</value></data>
   <data name="Voice_LangMul" xml:space="preserve"><value>多语种</value></data>
   <data name="Voice_ListSeparator" xml:space="preserve"><value>、</value></data>
   <data name="Rt_XASRChineseEnglish" xml:space="preserve"><value>X-ASR 中英双语</value></data>

@@ -123,6 +123,10 @@
 /* Settings: voice */
 "Voice" = "語音";
 "Start listening when the command bar opens" = "打開命令列時開始聆聽";
+"Clicking the icon opens" = "點按圖像開啟";
+"Voice input" = "語音輸入";
+"Text input" = "文字輸入";
+"The Dock icon and the mark shown while a task runs. The shortcut and the menu follow the switch above." = "指 Dock 圖像和任務執行時顯示的標誌。快速鍵和選單依上方開關處理。";
 "Engine" = "引擎";
 "Apple (on this Mac, streaming)" = "Apple（在這台 Mac 上，串流）";
 "Doubao (Volcengine, cloud)" = "豆包（火山引擎，雲端）";

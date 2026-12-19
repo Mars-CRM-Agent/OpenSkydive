@@ -3,6 +3,7 @@
 //   language=system|en|zh-Hans|zh-Hant   interface language (system follows macOS)
 //   showInDock|listenOnOpen|voiceRewrite=true|false
 //   speechLanguage=zh-CN|en-US|…|""      voice input language ("" is automatic)
+//   iconClick=voice|type                 what a click on the Dock icon opens
 // A new interface language applies at once, the command bar included (AppLanguage).
 import AppKit
 
@@ -24,6 +25,9 @@ enum SettingsLink {
             case ("voiceRewrite", let on?): settings.voiceRewrite = on
             case ("speakReplies", let on?): settings.speakReplies = on
             case ("speechLanguage", _): settings.speechLanguage = value
+            case ("iconClick", _):
+                guard let click = IconClick(rawValue: value) else { return reject(url) }
+                settings.iconClick = click
             default: return reject(url)
             }
             changed = true

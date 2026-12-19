@@ -27,6 +27,11 @@ public sealed class AppPrefs
     public string StopHotkey { get; set; } = "Ctrl+Alt+Esc";
     public string VoiceKey { get; set; } = "LeftCtrl";
     public bool ListenOnOpen { get; set; }
+    /// <summary>What a left click on the tray icon opens: "voice" or "type"; empty (a file from before the choice
+    /// existed) follows ListenOnOpen, as the click did then (macOS AppSettings.iconClick).</summary>
+    public string IconClick { get; set; } = "";
+    /// <summary>A tray-icon click starts voice input.</summary>
+    public bool IconClickListens => IconClick == "voice" || (IconClick != "type" && ListenOnOpen);
     public double HudScale { get; set; } = 1.0;
     public string SpeechEngine { get; set; } = "windows";
     public string SpeechLanguage { get; set; } = "";

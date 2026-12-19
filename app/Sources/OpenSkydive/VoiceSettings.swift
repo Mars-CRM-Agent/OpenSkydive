@@ -1,5 +1,6 @@
 // Settings > Voice: first the voice model cards (VoiceLocalSection: local, built-in and online, to
-// download, use, set up or delete), then realtime audio, listen on open, the vocabulary and the rewrite.
+// download, use, set up or delete), then realtime audio, listen on open, what an icon click opens, the
+// vocabulary and the rewrite.
 import SwiftUI
 
 struct VoiceSettingsSection: View {
@@ -20,6 +21,11 @@ struct VoiceSettingsSection: View {
         }
         Section("Voice") {
             Toggle("Start listening when the command bar opens", isOn: $settings.listenOnOpen)
+            Picker("Clicking the icon opens", selection: $settings.iconClick) {
+                ForEach(IconClick.allCases) { Text($0.label).tag($0) }
+            }
+            Text("The Dock icon and the mark shown while a task runs. The shortcut and the menu follow the switch above.")
+                .font(.caption).foregroundStyle(.secondary)
             Toggle("Speak replies aloud", isOn: $settings.speakReplies)
             VocabularyRow(settings: settings)
             Toggle("Rewrite what I say before sending", isOn: $settings.voiceRewrite)
