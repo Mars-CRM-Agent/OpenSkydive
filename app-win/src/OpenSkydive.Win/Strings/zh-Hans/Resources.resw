@@ -220,7 +220,7 @@
   <data name="Bar_CaptionNew" xml:space="preserve"><value>新任务</value></data>
   <data name="Bar_PlaceholderSteer" xml:space="preserve"><value>补充纠正，或按 Esc 停止</value></data>
   <data name="Bar_PlaceholderContinue" xml:space="preserve"><value>接着上一个任务说</value></data>
-  <data name="Bar_AgentPill" xml:space="preserve"><value>智能体 · {0}</value></data>
+  <data name="Bar_AgentPill" xml:space="preserve"><value>{0}</value></data>
   <data name="Bar_Ready" xml:space="preserve"><value>{0} · {1} · 就绪</value></data>
   <data name="Bar_Model" xml:space="preserve"><value>模型</value></data>
   <data name="Bar_Offline" xml:space="preserve"><value>服务未连接 · 任务会先排队</value></data>
@@ -318,7 +318,7 @@
   <data name="Preview_Task" xml:space="preserve"><value>打开计算器，计算 12 加 44</value></data>
   <data name="Preview_Clicking" xml:space="preserve"><value>在计算器中点按“+”</value></data>
   <data name="Preview_Steer" xml:space="preserve"><value>再加 7</value></data>
-  <data name="Bar_VoicePill" xml:space="preserve"><value>语音 · {0}</value></data>
+  <data name="Bar_VoicePill" xml:space="preserve"><value>{0}</value></data>
   <data name="Bar_VoiceHelp" xml:space="preserve"><value>点按选择语音输入模型。在“设置 &gt; 语音”中配置每个模型。</value></data>
   <data name="Service_McpToolsLabel" xml:space="preserve"><value>MCP 工具</value></data>
   <data name="VoiceMenu_Model" xml:space="preserve"><value>语音输入模型</value></data>

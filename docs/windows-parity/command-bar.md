@@ -57,7 +57,7 @@ spacing 8 pt, row gap 8 pt, max width 560 pt, type 16 pt semibold, same dark gla
 | Item | Content | Source |
 |---|---|---|
 | MCP capsule | `point.3.connected.trianglepath.dotted` + `MCP · <model> · <quota>`; never truncates (layout priority 1) | `HUDView.swift:133` |
-| Agent capsule | agent symbol (`cpu` local, `waveform` streaming, `cloud` hosted) + `Agent · <title>` (version stripped, middle-truncated to 26 chars) + down chevron one size smaller, turning 180° on a 0.3 s spring | `HUDView.swift:155-175`, `AgentMenu.swift:15-19`, `ModelStatus.swift:48-52` |
+| Agent capsule | agent symbol (`cpu` local, `waveform` streaming, `cloud` hosted) + `<title>` (version stripped, middle-truncated to 26 chars) + down chevron one size smaller, turning 180° on a 0.3 s spring | `HUDView.swift:155-175`, `AgentMenu.swift:15-19`, `ModelStatus.swift:48-52` |
 | Gear disc | 40 pt glass disc, `gearshape`, right-aligned; opens Settings | `HUDView.swift:147-153` |
 | No health yet | one capsule: `cpu` (or `bolt.slash` when the service is down) + the supervisor status | `HUDView.swift:135-137`, `:185-206` |
 

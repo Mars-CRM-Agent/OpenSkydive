@@ -220,7 +220,7 @@
   <data name="Bar_CaptionNew" xml:space="preserve"><value>New task</value></data>
   <data name="Bar_PlaceholderSteer" xml:space="preserve"><value>Add a correction, or press Esc to stop</value></data>
   <data name="Bar_PlaceholderContinue" xml:space="preserve"><value>Follow up on the last task</value></data>
-  <data name="Bar_AgentPill" xml:space="preserve"><value>Agent · {0}</value></data>
+  <data name="Bar_AgentPill" xml:space="preserve"><value>{0}</value></data>
   <data name="Bar_Ready" xml:space="preserve"><value>{0} · {1} · ready</value></data>
   <data name="Bar_Model" xml:space="preserve"><value>model</value></data>
   <data name="Bar_Offline" xml:space="preserve"><value>Service offline · tasks will queue</value></data>
@@ -318,7 +318,7 @@
   <data name="Preview_Task" xml:space="preserve"><value>Open Calculator and add 12 and 44</value></data>
   <data name="Preview_Clicking" xml:space="preserve"><value>Clicking “+” in Calculator</value></data>
   <data name="Preview_Steer" xml:space="preserve"><value>Also add 7</value></data>
-  <data name="Bar_VoicePill" xml:space="preserve"><value>Voice · {0}</value></data>
+  <data name="Bar_VoicePill" xml:space="preserve"><value>{0}</value></data>
   <data name="Bar_VoiceHelp" xml:space="preserve"><value>Click to pick the voice input model. Set each one up in Settings &gt; Voice.</value></data>
   <data name="Service_McpToolsLabel" xml:space="preserve"><value>MCP tools</value></data>
   <data name="VoiceMenu_Model" xml:space="preserve"><value>Voice input model</value></data>

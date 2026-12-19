@@ -171,7 +171,7 @@ struct HUDView: View {
             AgentMenu(model: model, supervisor: supervisor, models: models, decider: d)
                 .help("Click to switch the command bar's decision model. Current: \(models.agent?.model ?? "?") (\(models.agent?.provider ?? "?")).")
         } else {
-            capsule(models.agentSymbol, String(ui: "Agent · \(models.agentLabel)"), fills: true)
+            capsule(models.agentSymbol, models.agentLabel, fills: true)
                 .help("The command bar's agent plans with \(models.agent?.model ?? "?") (\(models.agent?.provider ?? "?")).")
         }
     }

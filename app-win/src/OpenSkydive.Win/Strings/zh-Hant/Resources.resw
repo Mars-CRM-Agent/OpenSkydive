@@ -220,7 +220,7 @@
   <data name="Bar_CaptionNew" xml:space="preserve"><value>新任務</value></data>
   <data name="Bar_PlaceholderSteer" xml:space="preserve"><value>補充修正，或按 Esc 停止</value></data>
   <data name="Bar_PlaceholderContinue" xml:space="preserve"><value>接著上一個任務說</value></data>
-  <data name="Bar_AgentPill" xml:space="preserve"><value>代理程式 · {0}</value></data>
+  <data name="Bar_AgentPill" xml:space="preserve"><value>{0}</value></data>
   <data name="Bar_Ready" xml:space="preserve"><value>{0} · {1} · 就緒</value></data>
   <data name="Bar_Model" xml:space="preserve"><value>模型</value></data>
   <data name="Bar_Offline" xml:space="preserve"><value>服務未連線 · 任務會先排入佇列</value></data>
@@ -318,7 +318,7 @@
   <data name="Preview_Task" xml:space="preserve"><value>打開計算機，計算 12 加 44</value></data>
   <data name="Preview_Clicking" xml:space="preserve"><value>在計算機中按一下「+」</value></data>
   <data name="Preview_Steer" xml:space="preserve"><value>再加 7</value></data>
-  <data name="Bar_VoicePill" xml:space="preserve"><value>語音 · {0}</value></data>
+  <data name="Bar_VoicePill" xml:space="preserve"><value>{0}</value></data>
   <data name="Bar_VoiceHelp" xml:space="preserve"><value>按一下選擇語音輸入模型。在「設定 &gt; 語音」中設定每個模型。</value></data>
   <data name="Service_McpToolsLabel" xml:space="preserve"><value>MCP 工具</value></data>
   <data name="VoiceMenu_Model" xml:space="preserve"><value>語音輸入模型</value></data>

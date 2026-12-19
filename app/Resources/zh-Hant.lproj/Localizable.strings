@@ -229,7 +229,6 @@
 "MCP agent only" = "僅 MCP 代理程式";
 "Attached MCP agents" = "已接入的 MCP 代理程式";
 "Built-in planner model" = "內建規劃器模型";
-"Agent · %@" = "代理程式 · %@";
 "Click to switch the command bar's decision model. Current: %@ (%@)." = "按一下以切換命令列的決策模型。目前：%1$@（%2$@）。";
 "The command bar's agent plans with %@ (%@)." = "命令列代理程式用 %1$@（%2$@）規劃。";
 "%@ · %@ · ready" = "%1$@ · %2$@ · 就緒";
@@ -441,7 +440,6 @@
 "While a task runs, a tap stops it, like the Stop button." = "任務執行時，輕按一下即可停止任務，與停止按鈕相同。";
 
 /* Voice capsule in the command bar (VoiceMenu) */
-"Voice · %@" = "語音 · %@";
 "Voice input model" = "語音輸入模型";
 "Apple · on this Mac" = "Apple · 本機";
 "Doubao streaming ASR 2.0 · Volcengine" = "豆包串流語音辨識 2.0 · 火山引擎";

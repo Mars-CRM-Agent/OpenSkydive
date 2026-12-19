@@ -21,7 +21,7 @@ struct VoiceMenu: View {
         GlassDropdown(isOpen: $open, onRoomNeeded: { model.menu("voice", needsRoom: $0) }) {
             HStack(spacing: Pill.spacing) {
                 Image(systemName: LocalVoiceModels.modelID(engine: settings.speechEngine) != nil ? "cpu" : "waveform")
-                Text("Voice · \(title)").lineLimit(1)
+                Text(verbatim: title).lineLimit(1)
                 PillChevron(open: open).animation(.spring(duration: 0.3), value: open)
             }
         } rows: { dismiss in

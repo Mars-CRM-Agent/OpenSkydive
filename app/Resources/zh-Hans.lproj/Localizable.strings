@@ -229,7 +229,6 @@
 "MCP agent only" = "仅 MCP 智能体";
 "Attached MCP agents" = "已接入的 MCP 智能体";
 "Built-in planner model" = "内置规划器模型";
-"Agent · %@" = "智能体 · %@";
 "Click to switch the command bar's decision model. Current: %@ (%@)." = "点按以切换命令栏的决策模型。当前：%1$@（%2$@）。";
 "The command bar's agent plans with %@ (%@)." = "命令栏智能体用 %1$@（%2$@）规划。";
 "%@ · %@ · ready" = "%1$@ · %2$@ · 就绪";
@@ -441,7 +440,6 @@
 "While a task runs, a tap stops it, like the Stop button." = "任务运行时，轻按一下即可停止任务，与停止按钮相同。";
 
 /* Voice capsule in the command bar (VoiceMenu) */
-"Voice · %@" = "语音 · %@";
 "Voice input model" = "语音输入模型";
 "Apple · on this Mac" = "Apple · 本机";
 "Doubao streaming ASR 2.0 · Volcengine" = "豆包流式语音识别 2.0 · 火山引擎";
