@@ -7,6 +7,8 @@ import { agentSettings, livePlanner } from "./agent/settings.js";
 
 const LOOPBACK = /^https?:\/\/(127\.\d+\.\d+\.\d+|localhost|\[::1\])(:\d+)?(\/|$)/i;
 
+const LIVE_NAMES = { "gemini-live": "Gemini Live", doubao: "Doubao Seed-Realtime 1.0" };
+
 export const isLocal = (p) => !p.realtime && LOOPBACK.test(p.baseUrl ?? "");
 
 // Last client that sent an MCP initialize, from the body of an /mcp request.
@@ -31,8 +33,9 @@ export function modelStatus(rt, state = {}, channel = null) {
   if (channel?.delegates(settings)) return { mcp, agent: { provider: "mcp", model: channel.label(), kind: "mcp" } };
   const a = rt.cfg.providers?.find((x) => x.name === wanted) ?? p;
   const kind = a.realtime ? "streaming" : isLocal(a) ? "local" : "hosted";
-  // A live planner on the user's own key reads as "Gemini Live" (founder 2026-12-19); its model id stays in Settings.
+  // A live planner on the user's own key reads as its service, "Gemini Live" (founder 2026-12-19) or "Doubao
+  // Seed-Realtime 1.0" (its session model "1.3.0.0" means nothing to a user); the model id stays in Settings.
   // source: where it runs, as the Agent menu says it (decider.js sourceOf: cloud, local, key, live).
   const source = a.realtime ? "live" : a.name?.startsWith("openskydive-cloud") ? "cloud" : isLocal(a) ? "local" : "key";
-  return { mcp, agent: { provider: a.name, model: a.realtime === "gemini-live" ? "Gemini Live" : a.model, kind, source } };
+  return { mcp, agent: { provider: a.name, model: LIVE_NAMES[a.realtime] ?? a.model, kind, source } };
 }

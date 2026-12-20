@@ -80,7 +80,7 @@ struct AgentMenu: View {
             header("Live video")
             item(Text("Off"), !liveOn, dismiss) { ["realtime": false] }
             ForEach(lives) { p in
-                item(Text(verbatim: p.model), liveOn && decider.provider == p.name, dismiss) { ["realtime": true, "provider": p.name] }
+                item(Text(verbatim: p.label ?? p.model), liveOn && decider.provider == p.name, dismiss) { ["realtime": true, "provider": p.name] }
             }
         }
         if let t = thinking {

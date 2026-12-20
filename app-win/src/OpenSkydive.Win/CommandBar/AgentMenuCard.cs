@@ -83,7 +83,7 @@ public sealed partial class AgentMenuCard : Grid
             rows.Children.Add(MakeHeader(Loc.T("Agent_LiveVideo")));
             rows.Children.Add(MakeRow(Loc.T("Key_Off"), !liveOn, new() { ["realtime"] = false }));
             foreach (var p in lives)
-                rows.Children.Add(MakeRow(p.Model, liveOn && provider == p.Name, new() { ["realtime"] = true, ["provider"] = p.Name }));
+                rows.Children.Add(MakeRow(p.Label ?? p.Model, liveOn && provider == p.Name, new() { ["realtime"] = true, ["provider"] = p.Name }));
         }
     }
 

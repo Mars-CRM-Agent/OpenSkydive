@@ -7,13 +7,28 @@
 // hosted model off for grounding. Live video on (agent.realtime with a realtime provider as agent.provider, the
 // same keys Settings > Model > Live video writes) remembers the model it replaced in agent.beforeLive; off
 // returns to it.
+//
+// The live video services are always offered (founder 2026-12-20: Doubao belongs in the menu): Mars-Live while a plan
+// includes it, Gemini Live and Doubao Seed-Realtime 1.0 always. One with no provider entry yet is added to
+// config.json when picked, as Settings > Model > Live video adds it (app LiveVideo.swift / LiveVideoPane.cs); its key
+// comes from there or from the environment, and a missing key makes the run fall back to the cloud model (fallback.js).
 import { agentSettings, livePlanner, saveAgentSettings } from "./settings.js";
+import { readRoot } from "../providers.js";
+import { writeAtomic } from "../provider-keys.js";
+import { DOUBAO_MODEL } from "./doubao.js";
 import { reasoningLevels, reasoningLevel, CLAUDE_MODELS, CLAUDE_EFFORTS, DEFAULT_CLAUDE_EFFORT } from "./reasoning.js";
 import { isLocal } from "../status.js";
 import { isCloud, LIVE_PROVIDER } from "../account/index.js";
 
 // Where a model runs, for the menu: cloud (the plan's hosted models), local (a server on this computer), key (an
 // API key the user gave: an official API or a relay), live (a live video service).
+// The live video services the menu offers whether or not config.json lists them yet, with their display names.
+export const LIVE_SERVICES = [
+  { name: "gemini-live", realtime: "gemini-live", model: "gemini-3.1-flash-live-preview", label: "Gemini Live", convention: "norm1000", stream: true },
+  { name: "doubao-live", realtime: "doubao", model: DOUBAO_MODEL, label: "Doubao Seed-Realtime 1.0", convention: "norm1000", stream: true },
+];
+const liveLabel = (p) => p.name === LIVE_PROVIDER ? p.model : LIVE_SERVICES.find((x) => x.realtime === p.realtime)?.label;
+
 export const sourceOf = (p) => p.realtime ? "live" : isCloud(p.name) ? "cloud" : isLocal(p) ? "local" : "key";
 
 export function deciderInfo(runs) {
@@ -21,8 +36,12 @@ export function deciderInfo(runs) {
   const all = runs.rt.cfg.providers ?? [];
   const providers = all.map((x) => ({
     name: x.name, model: x.model, kind: x.realtime ? "streaming" : isLocal(x) ? "local" : "hosted", source: sourceOf(x),
-    levels: reasoningLevels(x), level: reasoningLevel(x, s) ?? "",
+    ...(x.realtime && { label: liveLabel(x) ?? x.model }), levels: reasoningLevels(x), level: reasoningLevel(x, s) ?? "",
   }));
+  // A live service with no entry yet: offered all the same (added when picked).
+  for (const v of LIVE_SERVICES) {
+    if (!all.some((p) => p.realtime === v.realtime)) providers.push({ name: v.name, model: v.model, kind: "streaming", source: "live", label: v.label, setup: false, levels: [], level: "" });
+  }
   const live = livePlanner(s, all);
   return {
     decider: s.decider ?? "auto",
@@ -50,6 +69,7 @@ function livePick(s, all) {
 // realtime: live video on (with `provider` a realtime provider, else the one livePick names) or off.
 export function setDecider(runs, { decider, provider, bridge_id, claude_model, claude_effort, reasoning, realtime } = {}) {
   if (bridge_id !== undefined) runs.channel.select(bridge_id);
+  if (realtime === true || (realtime === undefined && provider !== undefined)) addLiveService(runs, provider);
   const s = agentSettings(runs.rt);
   const all = runs.rt.cfg.providers ?? [];
   const patch = {};
@@ -77,4 +97,17 @@ export function setDecider(runs, { decider, provider, bridge_id, claude_model, c
   if (reasoning !== undefined) patch.reasoning = { provider: provider ?? runs.provider(undefined, s).name, level: reasoning };
   if (Object.keys(patch).length) saveAgentSettings(runs.rt, patch);
   return deciderInfo(runs);
+}
+
+// A live service picked before config.json lists it: its entry is added (file and memory), with no key in it.
+function addLiveService(runs, name) {
+  const v = LIVE_SERVICES.find((x) => x.name === name);
+  const cfg = runs.rt.cfg;
+  if (!v || (cfg.providers ?? []).some((p) => p.name === name)) return;
+  const { label, ...entry } = v;
+  cfg.providers = [...(cfg.providers ?? []), { ...entry, baseUrl: "" }];
+  if (!cfg.file) return;
+  const root = readRoot(cfg.file);
+  root.providers = [...(Array.isArray(root.providers) ? root.providers : []).filter((p) => p?.name !== name), entry];
+  writeAtomic(cfg.file, `${JSON.stringify(root, null, 2)}\n`, 0o644);
 }

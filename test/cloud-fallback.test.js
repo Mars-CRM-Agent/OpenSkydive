@@ -170,7 +170,7 @@ test("a model picked in the command bar wins over the hosted default, and a host
   runs.setDecider({ decider: "local", provider: CLOUD_PROVIDER });
   assert.equal(info(runs).provider, CLOUD_PROVIDER);
   assert.equal(JSON.parse(readFileSync(file, "utf8")).agent.plannerPinned, undefined);
-  assert.deepEqual(info(runs).providers.map((p) => p.source), ["key", "cloud"]);
+  assert.deepEqual(info(runs).providers.filter((p) => p.kind !== "streaming").map((p) => p.source), ["key", "cloud"]);
 });
 
 test("live video on and off from the command bar, back to the model it replaced", () => {
@@ -202,4 +202,16 @@ test("picking a live service as the model turns live video on; picking another m
 test("live video on with no service set up is refused with the next step", () => {
   const { runs } = manager({ planner: null, cloud: null });
   assert.throws(() => runs.setDecider({ realtime: true }), /Live video/);
+});
+
+test("the menu offers Doubao and Gemini Live before they are set up; picking Doubao adds it and turns live video on", () => {
+  const { runs, file } = manager({ planner: null, cloud: null });
+  const lives = info(runs).providers.filter((p) => p.kind === "streaming");
+  assert.deepEqual(lives.map((p) => [p.name, p.label, p.setup]), [["gemini-live", "Gemini Live", false], ["doubao-live", "Doubao Seed-Realtime 1.0", false]]);
+  const i = runs.setDecider({ realtime: true, provider: "doubao-live" });
+  assert.equal(i.realtime, true);
+  assert.equal(i.provider, "doubao-live");
+  const root = JSON.parse(readFileSync(file, "utf8"));
+  assert.deepEqual(root.providers.find((p) => p.name === "doubao-live"), { name: "doubao-live", realtime: "doubao", model: "1.3.0.0", convention: "norm1000", stream: true });
+  assert.equal(info(runs).providers.find((p) => p.name === "doubao-live").setup, undefined, "listed from the config now");
 });
