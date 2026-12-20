@@ -1,0 +1,63 @@
+// Forwarding a batch of point shots (docs/point-shots.md):
+//   orca   to a bot in Orca, with the orca CLI: `orca orchestration send --to bot:<name> --type handoff`.
+//          The body is the batch's notes.md (words first, then each mark's absolute image paths), which
+//          a bot on the same computer opens; the CLI takes files only on a bot's own items.
+//   model  to the vision model OpenSkydive already uses: the marked images and the words, and its
+//          answer comes back as the result.
+import { execFile } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+import { notes } from "./store.js";
+
+const MAC_ORCA = "/Applications/Orca.app/Contents/Resources/bin/orca";
+
+// The orca CLI: the configured path, then PATH, then the macOS app bundle.
+export function orcaCli(cfg = {}, env = process.env, exists = existsSync) {
+  if (cfg.orcaCli) return cfg.orcaCli;
+  const sep = process.platform === "win32" ? ";" : ":";
+  const names = process.platform === "win32" ? ["orca.cmd", "orca.exe"] : ["orca"];
+  const dirs = String(env.PATH ?? "").split(sep).filter(Boolean)
+    .concat(process.platform === "win32" ? [] : [join(homedir(), ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"]);
+  for (const d of dirs) for (const n of names) if (exists(join(d, n))) return join(d, n);
+  return exists(MAC_ORCA) ? MAC_ORCA : null;
+}
+
+export const subjectOf = (b, message) => {
+  const said = String(message || b.request || b.marks.map((m) => m.said).filter(Boolean).at(-1) || "point shots").replace(/\s+/g, " ").trim();
+  return `OpenSkydive: ${said.length > 60 ? `${said.slice(0, 59)}…` : said}`;
+};
+
+// Body of the message: an optional line from the sender, then the notes.
+export function bodyOf(b, message) {
+  const head = message ? `${message.trim()}\n\n` : "";
+  return `${head}${notes(b)}\nSent by OpenSkydive point shots. Folder: ${b.dir}\n`;
+}
+
+export function sendToOrca(b, { bot, chat = "new", message, cli, run = execFile } = {}) {
+  if (!bot) return Promise.reject(new Error("no bot: give `to` (an Orca bot's name) or set point.forward.bot in config.json"));
+  if (!cli) return Promise.reject(new Error("the orca CLI was not found: install Orca or set point.forward.orcaCli"));
+  const file = join(b.dir, "forward.md");
+  writeFileSync(file, bodyOf(b, message));
+  const args = ["orchestration", "send", "--to", `bot:${bot}`, "--type", "handoff", "--subject", subjectOf(b, message), "--body-file", file];
+  if (chat && chat !== "home") args.push("--chat", chat);
+  return new Promise((ok, fail) => run(cli, args, { timeout: 30000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {
+    const text = `${String(out ?? "")}${String(err ?? "")}`.trim();
+    if (e) return fail(new Error(`orca: ${text.split("\n").slice(-3).join(" ") || e.message}`));
+    ok({ target: "orca", to: `bot:${bot}`, chat: chat || "home", reply: text.slice(0, 600) });
+  }));
+}
+
+const MODEL_PROMPT = "The user pointed at the screen while speaking. Each red ring marks where they pointed, numbered in order; " +
+  "the words they said with each mark follow. Answer the request in the user's language.\n\n";
+
+// Asks `vision` (src/vision/index.js) about the batch: the newest marked image, plus all the words.
+export async function sendToModel(b, { vision, message } = {}) {
+  if (!vision) throw new Error("no vision model is configured");
+  const last = b.marks.at(-1);
+  if (!last) throw new Error("the batch has no shots");
+  const image = vision.frame(readFileSync(last.marked));
+  const prompt = MODEL_PROMPT + (message ? `${message}\n\n` : "") + notes(b);
+  const r = await vision.via((p) => p.ask(image, prompt, { maxTokens: 800 }));
+  return { target: "model", to: vision.cfg?.name ?? "model", reply: String(r.text ?? "").trim() };
+}

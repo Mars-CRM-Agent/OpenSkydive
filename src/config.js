@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { platform } from "./platform/index.js";
 import { CONVENTIONS } from "./vision/grounding.js";
 import { savedKey } from "./provider-keys.js";
+import { pointConfig } from "./point/config.js";
 
 // Default: Qwen4 served locally by oMLX with reasoning off (fast grounding).
 export const DEFAULT_PROVIDER = {
@@ -95,6 +96,7 @@ export function loadConfig(env = process.env) {
     providers: providers.map((p) => (p.name === provider.name ? provider : p)),
     agent: agentCfg,
     mcpOutputMode,
+    point: pointConfig(env, fromFile), // point shots: where they are kept and forwarded (src/point/)
     ...(configError && { configError }),
     ...(configWarning && { configWarning }),
     // backend: native (default, OpenSkydive's own helper app; founder 2026-12-16) or chatgpt (the

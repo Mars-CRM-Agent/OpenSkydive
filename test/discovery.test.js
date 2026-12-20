@@ -79,7 +79,7 @@ test("TOOLS exposes fixed 6-tool surface without per-capability bloat", () => {
 test("list_apps browses domains with filtering, pagination, and platform availability", () => {
   const all = parse(listApps({}, { platform: "darwin" }));
   assert.equal(all.ok, true);
-  assert.deepEqual(all.data.map((d) => d.app), ["excel", "jianying", "canvas", "desk", "providers"]);
+  assert.deepEqual(all.data.map((d) => d.app), ["excel", "jianying", "canvas", "desk", "providers", "point"]);
   assert.equal(all.nextCursor, null);
   for (const d of all.data) assert.equal("inputSchema" in d, false);
 

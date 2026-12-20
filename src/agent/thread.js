@@ -9,6 +9,7 @@
 import { randomUUID } from "node:crypto";
 import { tag, project, prune, projectedTokens, compact, tokens } from "./projection.js";
 import { withPlaybooks } from "./playbooks.js";
+import { pointLine } from "../point/context.js";
 
 export const IDLE_MS = 15 * 60 * 1000;
 
@@ -129,7 +130,7 @@ export function renderContext(c) {
 
 // The user's words for the agent: the pointer line first, then the words, then any playbook they name.
 export function withContext(text, context) {
-  const line = renderContext(context);
+  const line = [renderContext(context), pointLine(context)].filter(Boolean).join("\n");
   const body = withPlaybooks(text);
   return line ? `${line}\n${body}` : body;
 }

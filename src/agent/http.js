@@ -28,6 +28,7 @@
 // and POSTs that are not application/json (no CORS-simple form posts).
 
 import { assertCanRun } from "./permgate.js";
+import { withPointShots } from "../point/context.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 
@@ -55,7 +56,8 @@ export async function agentRoute(req, res, url, runs) {
     if (url.pathname === "/agent") {
       if (body.thread !== undefined && body.thread !== "continue" && body.thread !== "new") throw new Error('thread must be "continue" or "new"');
       await assertCanRun(runs, body.provider);
-      const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context: body.context, thread: body.thread });
+      const context = await withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log);
+      const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread });
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
     }
     if (url.pathname === "/agent/task") {
@@ -70,7 +72,8 @@ export async function agentRoute(req, res, url, runs) {
     }
     if (url.pathname === "/agent/steer") {
       await assertCanRun(runs, runs.runs.get(body.run_id)?.provider);
-      const run = runs.steer(body.run_id, body.text, body.context);
+      const context = await withPointShots(runs.rt?.points, body.text, body.context, runs.rt?.log);
+      const run = runs.steer(body.run_id, body.text, context);
       return run ? json(res, 200, { run_id: run.id, thread_id: run.threadId }) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/stop") {

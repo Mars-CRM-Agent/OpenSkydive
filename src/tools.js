@@ -26,6 +26,8 @@ import { needsFront } from "./keyguard.js";
 import { OBSERVE_OUTPUT_SCHEMA, ACT_OUTPUT_SCHEMA, formatObserveResult, formatActResult, formatErrorResult } from "./mcp-output.js";
 import { checkAppGrant, appNotAllowedResult } from "./tokens.js";
 import { DISCOVERY_TOOLS, isDiscoveryTool, callDiscoveryTool } from "./discovery/index.js";
+import { Points } from "./point/index.js";
+import { pointConfig } from "./point/config.js";
 
 // The package's own version, so a release's version commit (package.json only) reaches /health and MCP.
 export const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
@@ -104,6 +106,13 @@ export class Runtime {
     this.onStep = null; // optional sink wired by RunManager to publish direct MCP steps to /events
     this.grantDeps = deps.grantDeps; // optional overrides for checkAppGrant (tests)
   }
+
+  // Point shots (src/point/), made on first use; tests pass deps.points.
+  get points() {
+    this._points ??= new Points(this.cfg.point ?? pointConfig(), { vision: this.engine?.vision ?? null, log: this.log });
+    return this._points;
+  }
+  set points(p) { this._points = p; }
 
   // Run one request in its app's lane and drop that app's bindings afterwards. Without an app,
   // with exclusive (a foreground action), or on an executor whose calls cannot overlap

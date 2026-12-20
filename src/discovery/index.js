@@ -10,6 +10,7 @@ import { planSchedule } from "../jianying/step.js";
 import { callsText } from "../jianying/rebuild.js";
 import { checkAppGrant, appNotAllowedResult } from "../tokens.js";
 import { providerOp } from "../provider-ops.js";
+import { pointOp } from "./catalog-point.js";
 
 const BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
 const BY_DOMAIN = new Map(DOMAINS.map((d) => [d.app, d]));
@@ -203,6 +204,17 @@ export async function executeAction(rt, args = {}, client = "unknown", hooks = {
     if (hooks.grant && action.write) return errResult("token_scope_denied", `${action.id} needs a full-access client; this token is limited to some apps`);
     const r = await providerOp(rt, action.op, input, { client });
     return jsonResult({ action_id: action.id, ...r }, r.ok === false && !!r.error);
+  }
+  if (action.kind === "point") {
+    // A client limited to some apps sees only those apps; a point shot is the whole display.
+    if (hooks.grant) return errResult("token_scope_denied", `${action.id} needs a full-access client; this token is limited to some apps`);
+    try {
+      const r = await pointOp(rt.points, action.op, input);
+      const mode = rt.cfg?.mcpOutputMode ?? "compatible";
+      return jsonResult({ action_id: action.id, ...r }, false, mode, `${action.id} ok; full result is in structuredContent.`);
+    } catch (e) {
+      return errResult("execution_failed", e.message);
+    }
   }
   if (action.kind === "jianying_plan") {
     try {
