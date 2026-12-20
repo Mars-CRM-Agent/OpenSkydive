@@ -53,7 +53,7 @@ A hosted call that fails is not billed: the server bills a call only when the up
 upstream broke off or ended with an error, and a stream the client left before the answer ended (a stop, a steer, the
 client's 120 s timeout), are free. The calls the cloud model makes after a fallback are billed as usual.
 
-The numbers come from the server (`src/agent/receipts.js`): every hosted call carries an `x-openskydive-call` id,
+The numbers come from the server (`src/agent/receipts.js`): every hosted call carries an id (`?osd_call=`, also the `x-openskydive-call` header),
 the server keeps a receipt per id (outcome and credits), and a run that had trouble (a fallback, a retried call, or
 no answer) reads them with `GET /api/openskydive/me?calls=<ids>`. Its `final` event then carries
 `billing: {calls, failed, failed_credits, charged}`, and the apps say, for example, "No credits were charged for the

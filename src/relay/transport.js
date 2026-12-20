@@ -43,10 +43,10 @@ function keptHeaders(res, type) {
  * POST one Chat Completions body to provider p. Resolves to a Response in the OpenAI shape (JSON, or SSE
  * when body.stream). A failed status comes back untouched, so callers read the relay's own error text.
  */
-// headers: extra request headers (the hosted models' x-openskydive-call receipt id, src/agent/receipts.js).
-export async function postChat(p, body, { key, signal, headers = {}, fetch: f = fetch } = {}) {
+// headers, query: extra request headers and query (the hosted models' receipt id, src/agent/receipts.js).
+export async function postChat(p, body, { key, signal, headers = {}, query = "", fetch: f = fetch } = {}) {
   const anthropic = formatOf(p) === "anthropic";
-  const res = await f(chatUrl(p), {
+  const res = await f(query ? `${chatUrl(p)}?${query}` : chatUrl(p), {
     method: "POST", headers: { ...headersFor(p, key), ...headers }, signal, body: JSON.stringify(anthropic ? toAnthropic(body) : body),
   });
   if (!anthropic || !res.ok) return res;

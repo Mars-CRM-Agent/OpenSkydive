@@ -33,7 +33,7 @@ test("status lines while a run recovers say retrying or switching, never failed"
 
 test("a hosted call carries a receipt id; a plain provider's call does not", async () => {
   const seen = [];
-  const server = createServer((req, res) => { seen.push(req.headers["x-openskydive-call"] ?? null); res.writeHead(500).end("{}"); });
+  const server = createServer((req, res) => { seen.push(new URL(req.url, "http://x").searchParams.get("osd_call")); res.writeHead(500).end("{}"); });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   const base = `http://127.0.0.1:${server.address().port}/v1`;
   try {

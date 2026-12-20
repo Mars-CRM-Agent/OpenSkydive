@@ -1,6 +1,6 @@
 // Credit receipts of a run (issue #43, founder 2026-12-21: a failed or recovered call must be shown as free or
-// refunded, never as "failed" and charged). Every hosted model call (the plan's cloud models) carries an
-// x-openskydive-call id; the server writes a receipt per id (what it cost: ok calls their credits, failed, aborted
+// refunded, never as "failed" and charged). Every hosted model call (the plan's cloud models) carries an id
+// (?osd_call=, also as x-openskydive-call); the server writes a receipt per id (what it cost: ok calls their credits, failed, aborted
 // and refused calls 0) and GET /api/openskydive/me?calls=<ids> returns them. When a run had trouble (a fallback,
 // a retry, or it ended without an answer), its final event carries `billing` built only from those receipts:
 //   { calls, failed, failed_credits, charged }

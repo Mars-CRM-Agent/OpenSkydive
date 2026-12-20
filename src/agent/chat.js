@@ -132,7 +132,8 @@ ChatBrain.prototype.postTo = async function postTo(c, body, signal, onRetry, max
     const id = isCloud(c.name) ? newCallId() : null;
     if (id) this.calls.push(id);
     try {
-      res = await postChat(target, body, { key, signal, ...(id && { headers: { "x-openskydive-call": id } }) });
+      // The id rides in the query: the account server's gateway forwards the query, not unlisted headers.
+      res = await postChat(target, body, { key, signal, ...(id && { query: `osd_call=${id}`, headers: { "x-openskydive-call": id } }) });
     } catch (e) {
       if (signal?.aborted) throw signal.reason;
       this.troubles++;
