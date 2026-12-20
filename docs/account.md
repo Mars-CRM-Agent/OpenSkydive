@@ -175,7 +175,7 @@ permanent.
 
 A plan lasts 30 days; buying again extends it and carries unspent credits over. Payment activates the plan
 through the Stripe webhook or, if that is late, the first order poll that finds the session paid (see Payment below). `credits` count billed
-hosted-model usage, 1 credit = US$0.01: Starter 190, Pro 2,690, Max 10,000. The hosted models are
+hosted-model usage, 1 credit = US$0.01: Starter 300, Pro 4,500, Max 18,000. The hosted models are
 `Mars-1.8 Ember` (default), `Mars-2.0 Flare` and `Mars-2.0 Blaze`, all with thinking level `low` unless the user
 picks another. Model ids are these product names: the gateway maps each to the model behind it, and no response
 names the vendor or its model id.
@@ -212,7 +212,7 @@ website's pricing page goes straight to checkout) still gets it: the grant adds 
 The trial is shown before any purchase (founder 2026-12-18, after the first buyers paid without knowing it existed):
 the app's Account page and plans sheet and the website's pricing page say that new accounts get 2,000 free credits for
 30 days; signed out, the plans sheet's main button starts the trial (sign-in), and during the trial it shows the credits
-left and the end date, keeps "Keep using the free trial" as the main button and says what each plan adds ("Adds only 190
+left and the end date, keeps "Keep using the free trial" as the main button and says what each plan adds ("Adds only 300
 credits to the 1,996 you have"). A plan is a one-time 30-day purchase: the app says it ends, never that it renews.
 
 ### Credits strip
