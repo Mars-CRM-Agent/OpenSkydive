@@ -23,6 +23,13 @@ for this project after the technique in [Cua Driver](https://github.com/trycua/c
 authentication message, the per-process application-activated records and the Chromium click
 sequence with its off-screen primer.
 
+Relay support (`src/relay/`: the OpenAI Chat Completions to Anthropic Messages conversion, its stream mapping
+and provider failover) is written in JavaScript for this project after the request and stream mapping in
+[one-api](https://github.com/songquanpeng/one-api) `relay/adaptor/anthropic` (Copyright (c) 2023 JustSong, MIT
+License) and the Anthropic transformation and router fallbacks in [LiteLLM](https://github.com/BerriAI/litellm)
+(Copyright (c) 2023 Berri AI, MIT License; nothing from its separately licensed `enterprise/` folder). No code
+from either project is copied verbatim and neither is a dependency.
+
 ## Model makers' marks
 
 Settings > Voice shows each voice model with its maker's mark, only to say where the model comes

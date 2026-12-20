@@ -27,7 +27,7 @@ internal static class RelayPane
         var root = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 14) };
         root.Children.Add(WindowChrome.MakeSectionLabel(Loc.T("Relay_Title")));
         root.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Relay_Intro")));
-        var state = WindowChrome.MakeCaption("", 12);
+        var state = WindowChrome.MakeGroupFooter("");
         var failure = WindowChrome.MakeCaption("", 11);
         failure.Foreground = new SolidColorBrush(WindowChrome.StatusRed);
         var cards = new StackPanel { Spacing = 8 };
@@ -70,7 +70,8 @@ internal static class RelayPane
         async Task Edit(RelayProvider? p)
         {
             if (root.XamlRoot is null) return;
-            if (await RelayDialog.Show(root.XamlRoot, supervisor.BaseUri, p, Names())) await Refresh(false);
+            try { if (await RelayDialog.Show(root.XamlRoot, supervisor.BaseUri, p, Names())) await Refresh(false); }
+            catch (Exception e) { CrashLog.Write("relay dialog", e); failure.Text = e.Message; }
         }
 
         UIElement Card(RelayProvider p)

@@ -42,11 +42,13 @@ internal static class RelayDialog
         var fbItems = new[] { Loc.T("Relay_FallbackNone") }.Concat(others).ToArray();
         var fbPopup = WindowChrome.MakeMacPopup(fbItems, Math.Max(0, Array.IndexOf(others, fallback) + 1), i => fallback = i == 0 ? "" : others[i - 1]);
 
-        var pick = new DropDownButton { Content = Loc.T("Relay_Pick"), Visibility = Visibility.Collapsed, FontSize = 12 };
+        var pick = WindowChrome.MakeMacButton(Loc.T("Relay_Pick"), () => { });
+        pick.Visibility = Visibility.Collapsed;
         var modelRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         modelRow.Children.Add(modelBox); modelRow.Children.Add(pick);
         var result = new StackPanel { Spacing = 4 };
-        var busy = new ProgressRing { IsActive = false, Width = 16, Height = 16 };
+        // A text mark while a request runs (no ProgressRing: this app uses none elsewhere).
+        var busy = new TextBlock { Text = "…", FontSize = 13, Foreground = new SolidColorBrush(WindowChrome.TextSecondary), Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
 
         JsonObject Body()
         {
@@ -86,9 +88,9 @@ internal static class RelayDialog
         var testRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         testRow.Children.Add(WindowChrome.MakeMacButton(Loc.T("Relay_TestConnection"), async () =>
         {
-            busy.IsActive = true;
+            busy.Visibility = Visibility.Visible;
             ShowTest(await RelayClient.Test(service, Body()));
-            busy.IsActive = false;
+            busy.Visibility = Visibility.Collapsed;
         }));
         testRow.Children.Add(busy);
 
@@ -119,11 +121,11 @@ internal static class RelayDialog
         async Task Save(ContentDialogButtonClickEventArgs args, bool use)
         {
             var deferral = args.GetDeferral();
-            busy.IsActive = true;
+            busy.Visibility = Visibility.Visible;
             var b = Body();
             if (use) b["use"] = true;
             var r = await RelayClient.Set(service, b);
-            busy.IsActive = false;
+            busy.Visibility = Visibility.Collapsed;
             var typedKey = keyBox.Password.Trim().Length > 0;
             if (r is null || r.Error is not null)
             {

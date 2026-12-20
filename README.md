@@ -439,7 +439,7 @@ The HTTP API, its events, the agent settings and multi-target grounding are desc
 - [Built-in agent & HTTP API](docs/built-in-agent.md) — `/agent`, `/agent/steer`, `/agent/stop`, SSE events and Live video
 - [Task API (`POST /agent/task`)](docs/agent-task.md) — scoped multi-step tasks with confirmation gates
 - [Vision models](docs/models.md) — local Qwen4, Ollama, LM Studio, OpenRouter and coordinate conventions
-- [Relay providers (中转站)](docs/relay-providers.md) — any OpenAI-compatible relay: add, test and switch in Settings or by an agent over MCP
+- [Relay providers (中转站)](docs/relay-providers.md) — any OpenAI- or Anthropic-format relay: add, test, switch and fail over in Settings or by an agent over MCP
 - [macOS native executor](docs/native-executor.md) — `OpenSkydiveNative.app` architecture and known exceptions
 - [Windows 11 executor](docs/windows-executor.md) — `openskydive-native.exe` contract and current limits
 - [Account and hosted plans](docs/account.md) — sign-in flow, device tokens, logs and server API
