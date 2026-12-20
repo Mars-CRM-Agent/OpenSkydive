@@ -205,3 +205,18 @@ test("orca: the forward never borrows an Orca terminal's agent identity", async 
   const env = orcaEnv({ PATH: "/bin", ORCA_TERMINAL_HANDLE: "term_1", ORCA_TAB_ID: "t", ORCA_USER_DATA_PATH: "/u" });
   assert.deepEqual(env, { PATH: "/bin", ORCA_USER_DATA_PATH: "/u" });
 });
+
+test("model: the planner reads the marked image and close-up and answers; an empty answer fails", async () => {
+  const points = make();
+  await points.capture({ said: "这个效果" });
+  let sent;
+  points.brain = () => ({ name: "planner", turn: async ({ messages }) => { sent = messages; return { text: "用 CSS 渐变文字实现" }; } });
+  points.send.model = (b, o) => import("../src/point/forward.js").then((m) => m.sendToModel(b, { ...o, encode: async (p) => p }));
+  const r = await points.forward({ target: "model" });
+  assert.equal(r.reply, "用 CSS 渐变文字实现");
+  assert.equal(sent[0].content.filter((c) => c.type === "image_url").length, 2);
+  assert.equal(points.get(r.batch).forwarded.at(-1).reply, "用 CSS 渐变文字实现");
+  points.brain = () => ({ name: "planner", turn: async () => ({ text: " " }) });
+  await points.capture({ said: "这里" });
+  await assert.rejects(points.forward({ target: "model" }), /returned no answer/);
+});

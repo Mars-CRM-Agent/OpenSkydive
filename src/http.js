@@ -106,6 +106,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   }, skillsPollMs);
   skillsTimer.unref?.();
   runs = new RunManager(rt);
+  rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   if (traces) runs.subscribe((ev) => traces.event(ev));
   rt.lifecycle = startLifecycle(rt, { version: VERSION, check: () => doctorLines(rt.cfg.executor) });
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });

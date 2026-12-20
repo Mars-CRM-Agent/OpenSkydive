@@ -9,6 +9,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { notes } from "./store.js";
+import { encodeShot, SHOT_WIDTH } from "../agent/shots.js";
+import { imageSize } from "../vision/grounding.js";
 
 const MAC_ORCA = "/Applications/Orca.app/Contents/Resources/bin/orca";
 
@@ -72,13 +74,26 @@ function send(b, { bot, chat, message, file, cli, run }) {
 const MODEL_PROMPT = "The user pointed at the screen while speaking. Each red ring marks where they pointed, numbered in order; " +
   "the words they said with each mark follow. Answer the request in the user's language.\n\n";
 
-// Asks `vision` (src/vision/index.js) about the batch: the newest marked image, plus all the words.
-export async function sendToModel(b, { vision, message } = {}) {
-  if (!vision) throw new Error("no vision model is configured");
+// Asks a model about the batch: the newest marked image (at most SHOT_WIDTH wide) and its close-up, plus
+// all the words. brain() is the command bar's planner (a chat model that reads images and answers in
+// words); without one, the vision provider (made for finding things, it may answer only coordinates).
+export async function sendToModel(b, { brain, vision, message, encode = encodeShot } = {}) {
   const last = b.marks.at(-1);
   if (!last) throw new Error("the batch has no shots");
-  const image = vision.frame(readFileSync(last.marked));
   const prompt = MODEL_PROMPT + (message ? `${message}\n\n` : "") + notes(b);
-  const r = await vision.via((p) => p.ask(image, prompt, { maxTokens: 800 }));
-  return { target: "model", to: vision.cfg?.name ?? "model", reply: String(r.text ?? "").trim() };
+  const chat = brain?.() ?? null;
+  let reply, to;
+  if (chat) {
+    const pics = [await encode(readFileSync(last.marked), SHOT_WIDTH).catch(() => null), readFileSync(last.closeup)].filter(Boolean);
+    const content = [{ type: "text", text: prompt }, ...pics.map((p) => ({ type: "image_url", image_url: { url: `data:${imageSize(p)?.mime ?? "image/png"};base64,${p.toString("base64")}` } }))];
+    const r = await chat.turn({ messages: [{ role: "user", content }] });
+    reply = r.text; to = chat.name ?? chat.model ?? "planner";
+  } else {
+    if (!vision) throw new Error("no model is configured");
+    const r = await vision.via((p) => p.ask(vision.frame(readFileSync(last.marked)), prompt, { maxTokens: 800 }));
+    reply = r.text; to = vision.cfg?.name ?? "model";
+  }
+  reply = String(reply ?? "").trim();
+  if (!reply) throw new Error(`${to} returned no answer`);
+  return { target: "model", to, reply };
 }

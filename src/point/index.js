@@ -22,6 +22,7 @@ export class Points {
   constructor(cfg, { vision = null, shoot = platformShoot(), now, send = {}, log = () => {} } = {}) {
     this.cfg = cfg;
     this.vision = vision;
+    this.brain = null; // () => the planner's ChatBrain or null, set by the service (http.js) for model forwarding
     this.shoot = shoot;
     this.send = { orca: send.orca ?? sendToOrca, model: send.model ?? sendToModel };
     this.log = log;
@@ -83,9 +84,9 @@ export class Points {
     const rec = { at: new Date().toISOString(), target: kind };
     try {
       const r = kind === "model"
-        ? await this.send.model(b, { vision: this.vision, message })
+        ? await this.send.model(b, { brain: this.brain, vision: this.vision, message })
         : await this.send.orca(b, { bot: to ?? f.bot, chat: chat ?? f.chat, message, prefix: f.prefix, cli: orcaCli(f) });
-      Object.assign(rec, { ok: true, to: r.to });
+      Object.assign(rec, { ok: true, to: r.to, ...(r.reply && { reply: String(r.reply).slice(0, 2000) }) });
       b.forwarded = [...(b.forwarded ?? []), rec];
       this.store.write(b);
       this.store.close(b.batch);

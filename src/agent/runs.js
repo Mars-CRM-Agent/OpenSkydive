@@ -101,6 +101,17 @@ export class RunManager {
     return new ChatBrain(plannerConfig(p, settings));
   }
 
+  // The planner as a plain chat model, for point shots sent to "the model" (src/point/forward.js): null when
+  // the planner is realtime or unreachable.
+  pointBrain(settings = agentSettings(this.rt)) {
+    if (this.brains.point) return this.brains.point();
+    try {
+      const p = this.provider(undefined, settings);
+      if (!p || p.realtime || !this.reach.usable(p)) return null;
+      return new ChatBrain({ ...plannerConfig(p, { reasoning: "off" }), agentMaxTokens: 1024 });
+    } catch { return null; }
+  }
+
   // Observer and reflector: agent.memoryProvider, else the planner's provider (not a realtime one).
   memoryBrain(settings, planner) {
     if (this.brains.memory) return this.brains.memory();
