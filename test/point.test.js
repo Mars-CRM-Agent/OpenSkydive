@@ -104,6 +104,7 @@ test("orca: the CLI gets a handoff to the bot with the notes as body", async () 
   await assert.rejects(sendToOrca(b, { cli: "/x/orca", run }), /no bot/);
   assert.match(subjectOf(b), /^OpenSkydive: 我要把这个效果/);
   assert.match(bodyOf(b, ""), /Folder: /);
+  assert.match(bodyOf(b, "做这个", "【测试】"), /^【测试】\n\n做这个\n\n# Point shots/);
   assert.equal(orcaCli({ orcaCli: "/c/orca" }), "/c/orca");
   assert.equal(orcaCli({}, { PATH: "/a:/b" }, (p) => p === "/b/orca"), "/b/orca");
 });
@@ -179,4 +180,14 @@ test("discovery ops and HTTP routes", async () => {
     assert.equal((await fetch(`${base}/point`, { method: "POST", headers: { "content-type": "text/plain" }, body: "{}" })).status, 415);
     assert.equal((await fetch(`${base}/point`, { headers: { origin: "http://evil" } })).status, 403);
   } finally { srv.close(); }
+});
+
+test("request context: shots still on their way (taken, no batch) are waited for, not shot again", async () => {
+  const calls = [];
+  const points = make({ calls });
+  const pending = points.capture({ x: 3, y: 4, said: "这里", source: "voice" });
+  const out = await withPointShots(points, "放到这里", { pointer: { x: 9, y: 9 }, point: { taken: 1 } });
+  await pending;
+  assert.equal(calls.length, 1);
+  assert.equal(out.point.marks[0].x, 3);
 });

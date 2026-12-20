@@ -641,4 +641,12 @@
   <data name="Relay_Save" xml:space="preserve"><value>Save</value></data>
   <data name="Relay_SaveUse" xml:space="preserve"><value>Save and use</value></data>
   <data name="Relay_AgentPrompt" xml:space="preserve"><value>Set up a relay (中转站) API for OpenSkydive. Base URL: &lt;BASE_URL&gt;. API key: &lt;API_KEY&gt;. Model: &lt;MODEL&gt;. Use OpenSkydive's MCP tools (its server is http://127.0.0.1:{0}/mcp): call execute_action with action_id providers.set and input {{name: a short name for this relay, base_url, api_key, model, use: true}}. It works for OpenAI-format and Anthropic-format relays: it finds the format by itself (or pass format: openai or anthropic). It saves the relay, tests the connection and switches OpenSkydive to it when the test passes. If the test fails, tell me test.error and test.hint. If test.model_listed is false, show me the names in test.models and ask which one to use. Never repeat the key back to me. Finally call execute_action with action_id providers.list and tell me which provider now serves vision and which one plans.</value></data>
+  <data name="Point_Section" xml:space="preserve"><value>Point shots</value></data>
+  <data name="Point_Words" xml:space="preserve"><value>Take a shot when I say “this” or “here”</value></data>
+  <data name="Point_Clicks" xml:space="preserve"><value>Also take one where I click while listening</value></data>
+  <data name="Point_Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Point_FolderLoading" xml:space="preserve"><value>Starting…</value></data>
+  <data name="Point_Open" xml:space="preserve"><value>Open</value></data>
+  <data name="Point_Saved" xml:space="preserve"><value>Point shot {0} saved</value></data>
+  <data name="Point_Detail" xml:space="preserve"><value>A shot is the screen under the pointer with a numbered red ring and your words. Shots of one request are kept together in a folder with a note, and the agent can forward them to an Orca bot or a model.</value></data>
 </root>

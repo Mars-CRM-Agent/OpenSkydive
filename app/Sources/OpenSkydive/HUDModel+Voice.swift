@@ -61,6 +61,7 @@ extension HUDModel {
         if send, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { voice.speech.finishNow(); return }
         voice.speech.stop()
         isListening = false
+        pointMarks.end()
     }
 
     private var languageLine: String {
@@ -107,6 +108,7 @@ extension SpeechEngine {
 extension HUDModel {
     private func listen() {
         capturePointer()
+        pointMarks.begin()
         text = ""
         voice.takeStarted = Date()
         voice.direct = settings.speechEngine == LiveAudio.engine
@@ -116,7 +118,11 @@ extension HUDModel {
             engine: engine,
             vocabulary: voice.vocabulary,
             continuous: voice.continuous,
-            onPartial: { [weak self] in self?.text = Vocabulary.correct($0, extra: fixes) },
+            onPartial: { [weak self] in
+                guard let self else { return }
+                self.text = Vocabulary.correct($0, extra: fixes)
+                self.pointMarks.heardSoFar(self.text)
+            },
             onUtterance: { [weak self] in self?.utteranceHeard($0) },
             onLevel: { [weak self] in self?.push(level: $0) },
             onEnd: { [weak self] final, error in self?.takeEnded(final, error: error) })
@@ -129,14 +135,15 @@ extension HUDModel {
         guard !heard.isEmpty else { return }
         capturePointer()
         voice.quickEmptyTakes = 0
-        deliver(heard)
+        deliver(heard, point: pointMarks.finish())
     }
 
     private func takeEnded(_ final: String?, error: String?) {
         let heard = Vocabulary.correct(final ?? "", extra: settings.vocabulary).trimmingCharacters(in: .whitespacesAndNewlines)
         let age = Date().timeIntervalSince(voice.takeStarted)
         voice.quickEmptyTakes = heard.isEmpty && age < 1.5 ? voice.quickEmptyTakes + 1 : 0
-        if !heard.isEmpty, !voice.direct { deliver(heard) }
+        let point = pointMarks.finish()
+        if !heard.isEmpty, !voice.direct { deliver(heard, point: point) }
         // A dropped connection after a while is retried; one that fails at once ends voice mode.
         let recoverable = error == nil ? voice.quickEmptyTakes < 3 : age > 5
         if voice.continuous, recoverable {
@@ -144,6 +151,7 @@ extension HUDModel {
             return
         }
         isListening = false
+        pointMarks.end()
         voice.continuous = false
         text = ""
         if let error { voiceFailed(error) } else if voice.quickEmptyTakes >= 3 { voiceFailed(String(ui: "Voice input keeps stopping")) }
@@ -151,17 +159,17 @@ extension HUDModel {
 
     /// In voice mode the service first says whether the take is meant for the agent; push-to-talk is
     /// always sent. With Rewrite on, both send the rewrite from that call (push-to-talk waits at most 3 s).
-    private func deliver(_ heard: String) {
+    private func deliver(_ heard: String, point: [String: Any]? = nil) {
         NSLog("OpenSkydive: voice take heard: \(heard)")
         let rewrite = settings.voiceRewrite, vocabulary = voice.vocabulary
         guard voice.checksIntent else {
-            guard rewrite else { submit(heard); return }
+            guard rewrite else { submit(heard, point: point); return }
             listeningLanguage = String(ui: "Rewriting: \(heard)")
             let previous = voice.delivery
             voice.delivery = Task {
                 await previous?.value
                 let verdict = await client.intent(heard, rewrite: true, vocabulary: vocabulary, timeout: 3)
-                submit(verdict?.text ?? heard)
+                submit(verdict?.text ?? heard, point: point)
             }
             return
         }
@@ -185,7 +193,7 @@ extension HUDModel {
             let sent = verdict?.text ?? heard
             listeningLanguage = String(ui: "Sent: \(sent)")
             if sent != heard { NSLog("OpenSkydive: voice take rewritten: \(heard) -> \(sent)") }
-            submit(sent)
+            submit(sent, point: point)
         }
     }
 

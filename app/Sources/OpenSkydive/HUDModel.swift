@@ -71,6 +71,8 @@ final class HUDModel: ObservableObject {
     private var foreign: Set<String> = []
     /// What was under the pointer when the user started speaking or opened the bar.
     var pointer: PointerContext?
+    /// Point shots of the take in progress (PointMarks).
+    lazy var pointMarks = PointMarks(model: self)
     private var eventsTask: Task<Void, Never>?
 
     init(supervisor: ServiceSupervisor, settings: AppSettings) {
@@ -101,11 +103,12 @@ final class HUDModel: ObservableObject {
     // MARK: Sending
 
     /// Sends the field, or `said` (a voice take) while the field keeps showing the next take.
-    func submit(_ said: String? = nil) {
+    func submit(_ said: String? = nil, point: [String: Any]? = nil) {
         let instruction = (said ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !instruction.isEmpty else { return }
         if said == nil { text = "" }
-        let context = pointer?.json
+        var context = pointer?.json
+        if let point { context = (context ?? [:]).merging(["point": point]) { $1 } }
         pointer = nil
         switch mode {
         case .steer:

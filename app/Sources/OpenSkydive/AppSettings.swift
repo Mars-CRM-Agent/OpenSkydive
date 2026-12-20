@@ -32,6 +32,10 @@ final class AppSettings: ObservableObject {
     @Published var vocabulary: String { didSet { d.set(vocabulary, forKey: "voiceVocabulary") } }
     /// Voice takes are rewritten (recognition errors fixed, fillers dropped) in the intent check's model call.
     @Published var voiceRewrite: Bool { didSet { d.set(voiceRewrite, forKey: "voiceRewrite") } }
+    /// A pointing word heard while listening ("this", "这个") takes a point shot where the pointer is (PointMarks).
+    @Published var pointShots: Bool { didSet { d.set(pointShots, forKey: "pointShots") } }
+    /// A click while listening also takes a point shot there; the click still reaches the app under it.
+    @Published var pointClickMarks: Bool { didSet { d.set(pointClickMarks, forKey: "pointClickMarks") } }
     /// Speak command bar replies aloud using the system's built-in speech synthesizer.
     @Published var speakReplies: Bool { didSet { d.set(speakReplies, forKey: "speakReplies"); if !speakReplies { SpeechOutput.shared.stop() } } }
     /// Reserved: the executor moves no visible pointer today; kept for a future native backend.
@@ -67,6 +71,8 @@ final class AppSettings: ObservableObject {
         // "doubaoHotwords" is the vocabulary's key from when only Doubao took hotwords.
         vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true
+        pointShots = d.object(forKey: "pointShots") as? Bool ?? true
+        pointClickMarks = d.object(forKey: "pointClickMarks") as? Bool ?? true
         speakReplies = d.object(forKey: "speakReplies") as? Bool ?? false
         mouseSpeed = d.object(forKey: "mouseSpeed") as? Double ?? 1.0
         onboardingDone = d.bool(forKey: "onboardingDone")

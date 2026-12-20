@@ -33,6 +33,10 @@ public sealed class AppPrefs
     public string DoubaoAppId { get; set; } = "";
     public string Vocabulary { get; set; } = "";
     public bool VoiceRewrite { get; set; } = true;
+    /// <summary>A pointing word heard while listening ("this", "这个") takes a point shot where the pointer is (PointMarks).</summary>
+    public bool PointShots { get; set; } = true;
+    /// <summary>A left click while listening also takes a point shot there; the click still reaches the app under it.</summary>
+    public bool PointClickMarks { get; set; } = true;
     /// <summary>Speak command bar replies aloud using the system speech synthesizer.</summary>
     public bool SpeakReplies { get; set; }
     public bool AutoDownloadUpdates { get; set; } = true;

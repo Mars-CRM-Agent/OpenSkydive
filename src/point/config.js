@@ -1,5 +1,5 @@
 // Settings of point shots (docs/point-shots.md): where they are kept and where they are forwarded.
-//   config.json  "point": {"dir": "...", "forward": {"target": "orca", "bot": "...", "chat": "new"}, "caption": true}
+//   config.json  "point": {"dir": "...", "forward": {"target": "orca", "bot": "...", "chat": "new", "prefix": "..."}, "caption": true}
 //   env          OPENSKYDIVE_POINT_DIR overrides dir.
 // The default folder is the user's own, outside Desktop, Documents and Downloads, so writing there
 // raises no macOS privacy prompt: ~/Library/Application Support/OpenSkydive/Points on macOS,
@@ -28,6 +28,7 @@ export function pointConfig(env = process.env, fromFile = {}, os = process.platf
       bot: text(f.bot, 80),
       chat: text(f.chat, 80) || "new",
       orcaCli: text(f.orcaCli, 500),
+      prefix: text(f.prefix, 300), // a fixed first line on every forward (e.g. "test, no action needed")
     },
   };
 }

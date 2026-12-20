@@ -84,7 +84,7 @@ export class Points {
     try {
       const r = kind === "model"
         ? await this.send.model(b, { vision: this.vision, message })
-        : await this.send.orca(b, { bot: to ?? f.bot, chat: chat ?? f.chat, message, cli: orcaCli(f) });
+        : await this.send.orca(b, { bot: to ?? f.bot, chat: chat ?? f.chat, message, prefix: f.prefix, cli: orcaCli(f) });
       Object.assign(rec, { ok: true, to: r.to });
       b.forwarded = [...(b.forwarded ?? []), rec];
       this.store.write(b);

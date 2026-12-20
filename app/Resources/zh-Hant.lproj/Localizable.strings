@@ -831,3 +831,13 @@
 "Anthropic format" = "Anthropic 格式";
 "OpenAI format" = "OpenAI 格式";
 "Falls back to %@" = "失敗時切到 %@";
+
+/* Point shots (PointSettings.swift, PointMarks.swift) */
+"Point shots" = "指點截圖";
+"Take a shot when I say “this” or “here”" = "說「這個」「這裡」時截圖";
+"Also take one where I click while listening" = "聆聽時點一下也在點擊處截圖";
+"A shot is the screen under the pointer with a numbered red ring and your words. Shots of one request are kept together in a folder with a note, and the agent can forward them to an Orca bot or a model." = "截圖是滑鼠所在的螢幕，用帶編號的紅圈標出位置，並附上你說的話。同一個請求的截圖連同說明存在同一個資料夾裡，Agent 可以把它們轉發給 Orca 裡的 bot 或某個模型。";
+"Folder" = "資料夾";
+"Starting…" = "正在啟動…";
+"Open" = "打開";
+"Point shot %lld saved" = "已儲存指點截圖 %lld";

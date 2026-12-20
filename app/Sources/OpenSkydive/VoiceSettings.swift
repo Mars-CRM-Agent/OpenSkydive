@@ -1,5 +1,5 @@
 // Settings > Voice: first the voice model cards (VoiceLocalSection: local, built-in and online, to
-// download, use, set up or delete), then realtime audio, listen on open, the vocabulary and the rewrite.
+// download, use, set up or delete), then realtime audio, listen on open, the vocabulary, the rewrite and point shots.
 import SwiftUI
 
 struct VoiceSettingsSection: View {
@@ -26,6 +26,7 @@ struct VoiceSettingsSection: View {
             Text("The agent's model fixes misheard words against the vocabulary, adds punctuation and drops filler words, in the same call that checks a take is meant for the agent.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        PointSettingsSection(settings: settings)
         }
     }
 

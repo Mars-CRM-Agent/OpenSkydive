@@ -12,8 +12,10 @@ const finite = (p) => p && Number.isFinite(p.x) && Number.isFinite(p.y);
 export async function withPointShots(points, instruction, context, log = () => {}) {
   if (!points || !context || typeof context !== "object") return context;
   try {
-    if (context.point?.batch) {
-      const b = points.describe(context.point.batch, instruction);
+    if (context.point?.batch || context.point?.taken) {
+      // A shot the bar asked for may still be on its way (taken without batch): wait for it.
+      await points.queue;
+      const b = points.describe(context.point.batch ?? null, instruction);
       return b ? { ...context, point: summary(b) } : context;
     }
     if (context.point === false || !finite(context.pointer) || !isDeictic(instruction)) return context;

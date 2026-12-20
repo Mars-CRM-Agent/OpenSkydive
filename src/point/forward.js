@@ -29,16 +29,16 @@ export const subjectOf = (b, message) => {
 };
 
 // Body of the message: an optional line from the sender, then the notes.
-export function bodyOf(b, message) {
-  const head = message ? `${message.trim()}\n\n` : "";
+export function bodyOf(b, message, prefix) {
+  const head = [prefix, message].filter(Boolean).map((s) => `${s.trim()}\n\n`).join("");
   return `${head}${notes(b)}\nSent by OpenSkydive point shots. Folder: ${b.dir}\n`;
 }
 
-export function sendToOrca(b, { bot, chat = "new", message, cli, run = execFile } = {}) {
+export function sendToOrca(b, { bot, chat = "new", message, prefix, cli, run = execFile } = {}) {
   if (!bot) return Promise.reject(new Error("no bot: give `to` (an Orca bot's name) or set point.forward.bot in config.json"));
   if (!cli) return Promise.reject(new Error("the orca CLI was not found: install Orca or set point.forward.orcaCli"));
   const file = join(b.dir, "forward.md");
-  writeFileSync(file, bodyOf(b, message));
+  writeFileSync(file, bodyOf(b, message, prefix));
   const args = ["orchestration", "send", "--to", `bot:${bot}`, "--type", "handoff", "--subject", subjectOf(b, message), "--body-file", file];
   if (chat && chat !== "home") args.push("--chat", chat);
   return new Promise((ok, fail) => run(cli, args, { timeout: 30000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {

@@ -641,4 +641,12 @@
   <data name="Relay_Save" xml:space="preserve"><value>儲存</value></data>
   <data name="Relay_SaveUse" xml:space="preserve"><value>儲存並使用</value></data>
   <data name="Relay_AgentPrompt" xml:space="preserve"><value>請為 OpenSkydive 設定一個中轉站 API。Base URL：&lt;BASE_URL&gt;。API 金鑰：&lt;API_KEY&gt;。模型：&lt;MODEL&gt;。使用 OpenSkydive 的 MCP 工具（服務位址 http://127.0.0.1:{0}/mcp）：呼叫 execute_action，action_id 為 providers.set，input 為 {{name: 為這個中轉站取的簡短名稱, base_url, api_key, model, use: true}}。OpenAI 格式和 Anthropic 格式的中轉站都可以：它會自動辨識格式（也可以傳 format: openai 或 anthropic）。它會儲存中轉站、測試連線，測試通過後將 OpenSkydive 切換過去。如果測試失敗，告訴我 test.error 和 test.hint。如果 test.model_listed 為 false，把 test.models 裡的模型名稱列給我，問我要用哪個。不要把金鑰複述給我。最後呼叫 execute_action，action_id 為 providers.list，告訴我現在哪個供應商負責視覺定位、哪個負責規劃。</value></data>
+  <data name="Point_Section" xml:space="preserve"><value>指點截圖</value></data>
+  <data name="Point_Words" xml:space="preserve"><value>說「這個」「這裡」時截圖</value></data>
+  <data name="Point_Clicks" xml:space="preserve"><value>聆聽時點一下也在點擊處截圖</value></data>
+  <data name="Point_Folder" xml:space="preserve"><value>資料夾</value></data>
+  <data name="Point_FolderLoading" xml:space="preserve"><value>正在啟動…</value></data>
+  <data name="Point_Open" xml:space="preserve"><value>打開</value></data>
+  <data name="Point_Saved" xml:space="preserve"><value>已儲存指點截圖 {0}</value></data>
+  <data name="Point_Detail" xml:space="preserve"><value>截圖是滑鼠所在的螢幕，用帶編號的紅圈標出位置，並附上你說的話。同一個請求的截圖連同說明存在同一個資料夾裡，Agent 可以把它們轉發給 Orca 裡的 bot 或某個模型。</value></data>
 </root>
