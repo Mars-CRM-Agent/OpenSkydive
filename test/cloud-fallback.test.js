@@ -76,7 +76,9 @@ test("an own-key planner out of quota hands the task to the cloud model, which f
   assert.deepEqual({ reason: fb.reason, from: fb.from, to: fb.to }, { reason: "quota", from: "gemini-3-flash", to: "Mars-2.0 Flare" });
   const fin = events.find((e) => e.type === "final");
   assert.deepEqual(fin.fallback, { reason: "quota", from: "gemini-3-flash", to: "Mars-2.0 Flare" });
-  assert.equal(cloud.requests[0].messages.filter((m) => m.role === "user").at(-1).content.includes("open calculator"), true, "the cloud model gets the task");
+  const said = cloud.requests[0].messages.filter((m) => m.role === "user").map((m) => typeof m.content === "string" ? m.content : "").join("\n");
+  assert.match(said, /open calculator/, "the cloud model gets the task");
+  assert.match(said, /do the task in the app with the tools/, "and is told the task is not done yet");
 });
 
 test("a failure after some steps keeps the steps: the cloud model continues the same thread", async () => {

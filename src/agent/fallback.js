@@ -73,6 +73,9 @@ export class CloudFallback {
     run.provider = this.cloud.name;
     run.agent = agentName(this.cloud.model || this.cloud.name); // the cursor companion's name for its steps
     run.rt.log?.(`agent ${run.id} fallback: ${this.provider.name} failed (${reason}: ${String(err?.message ?? err).slice(0, 200)}), continuing on ${this.cloud.name}`);
+    // The new planner must do the task, not answer it from the words alone: without this note a cloud model that took
+    // over before any tool ran answered "75" for "在计算器里算 300÷4" and never opened Calculator (e2e 2026-12-20).
+    run.thread?.push({ role: "user", content: `(OpenSkydive: the model that was working on this task, ${this.used.from}, failed. You continue it now. Nothing has been done in any app except what the tool results above show: do the task in the app with the tools, then answer from what the app shows.)` }, { kind: "fallback", run: run.id });
     run.emit({ type: "fallback", ...this.used, provider: this.cloud.name });
     run.status("planning", `${this.used.from} failed (${reason}), continuing on ${this.used.to}`);
     return true;
