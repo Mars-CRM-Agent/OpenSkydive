@@ -135,6 +135,13 @@ public sealed class ShellApp : IDisposable
             return;
         }
 
+        // Scripted end-to-end check, as on macOS (AppDelegate --run): type an instruction into the bar and send it.
+        if (ReadOption(args, "--run") is { Length: > 0 } instruction)
+        {
+            CommandBar.Run(instruction);
+            return;
+        }
+
         var surface = ReadOption(args, "--show");
         if (!string.IsNullOrEmpty(surface))
         {

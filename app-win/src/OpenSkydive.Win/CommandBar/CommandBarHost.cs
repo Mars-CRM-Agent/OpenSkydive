@@ -47,6 +47,9 @@ public sealed class CommandBarHost : ICommandBarHost, IDisposable
             hud.Model.StartVoice(continuous: false);
         };
         timer.Start();
+    public void Run(string instruction)
+        hud.Model.Text = instruction;
+        hud.Model.Submit();
     }
 
     public void ShowPreview(string surface)
