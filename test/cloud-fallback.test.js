@@ -69,6 +69,7 @@ test("an own-key planner out of quota hands the task to the cloud model, which f
   assert.equal(r.text, "Done on the cloud.");
   assert.ok(own.closed, "the failed brain is closed");
   assert.equal(run.provider, CLOUD_PROVIDER);
+  assert.match(run.agent, /Flare/, "steps after the fallback carry the cloud model's name");
   const fb = events.find((e) => e.type === "fallback");
   assert.deepEqual({ reason: fb.reason, from: fb.from, to: fb.to }, { reason: "quota", from: "gemini-3-flash", to: "Mars-2.0 Flare" });
   const fin = events.find((e) => e.type === "final");

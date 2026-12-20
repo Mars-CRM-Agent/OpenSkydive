@@ -12,6 +12,7 @@
 // Failed hosted calls are not billed by the server (Mars_CRM routes/openskydive/proxy.rs); the calls the cloud
 // model makes after the fallback are billed as usual.
 import { isCloud, CLOUD_PROVIDER } from "../account/index.js";
+import { agentName } from "../step.js";
 
 const QUOTA = /quota|insufficient|balance|billing|credit|exhausted|余额|额度|欠费|arrear|payment required|out of (?:funds|tokens)/i;
 const KEY = /api[ _-]?key|unauthori[sz]ed|unauthenticated|invalid[_ ](?:key|token|auth)|incorrect .*key|permission[_ ]denied|forbidden|authentication|access denied|no api key|鉴权|密钥/i;
@@ -69,6 +70,7 @@ export class CloudFallback {
     switchBrain(run, brain);
     this.used = { reason, from: label(this.provider), to: label(this.cloud) };
     run.provider = this.cloud.name;
+    run.agent = agentName(this.cloud.model || this.cloud.name); // the cursor companion's name for its steps
     run.rt.log?.(`agent ${run.id} fallback: ${this.provider.name} failed (${reason}: ${String(err?.message ?? err).slice(0, 200)}), continuing on ${this.cloud.name}`);
     run.emit({ type: "fallback", ...this.used, provider: this.cloud.name });
     run.status("planning", `${this.used.from} failed (${reason}), continuing on ${this.used.to}`);
