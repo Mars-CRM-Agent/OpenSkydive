@@ -25,7 +25,7 @@ $g = [System.Drawing.Graphics]::FromImage($bmp)
 $g.CopyFromScreen($scr.X, $scr.Y, 0, 0, $bmp.Size)
 $g.Dispose()
 $bmp.Save($a.shot, [System.Drawing.Imaging.ImageFormat]::Png)
-$s = [double]$a.scale; if ($s -le 0) { $s = [Math]::Max(1, $scr.Height / 1080) }
+$s = [double]$a.scale; if ($s -le 0) { $s = [Math]::Max([double]1, [double]$scr.Height / 1080) }
 $px = $x - $scr.X; $py = $y - $scr.Y; $r = [double]$a.radius * $s
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
