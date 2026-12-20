@@ -1,0 +1,78 @@
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using OpenSkydive.Win.Shell;
+using Windows.UI;
+
+namespace OpenSkydive.Win.Settings;
+
+/// <summary>Pieces of the relay cards and dialog (<see cref="RelayPane"/>, <see cref="RelayDialog"/>), as macOS RelayCards.swift.</summary>
+internal static class RelayParts
+{
+    /// <summary>The two-letter tile, teal to indigo (macOS MonogramTile).</summary>
+    public static Border Monogram(string name) => new()
+    {
+        Width = 46, Height = 46, CornerRadius = new CornerRadius(11), VerticalAlignment = VerticalAlignment.Top,
+        Background = new LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 1),
+            GradientStops = { new GradientStop { Color = WindowChrome.Hex(0x30B0C7), Offset = 0 }, new GradientStop { Color = WindowChrome.Hex(0x5856D6), Offset = 1 } },
+        },
+        Child = new TextBlock
+        {
+            Text = new string([.. name.Take(2)]).ToUpperInvariant(), FontSize = 17, FontWeight = VoiceParts.Semibold, Foreground = new SolidColorBrush(Colors.White),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        },
+    };
+
+    /// <summary>A card: tile, name and detail, chips, the buttons on the right, then an optional note; tinted while it serves.</summary>
+    public static UIElement Card(string name, string detail, IEnumerable<Border> chips, UIElement buttons, bool serving, UIElement? note)
+    {
+        var text = new StackPanel { Spacing = 3 };
+        text.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = VoiceParts.Semibold, Foreground = new SolidColorBrush(WindowChrome.TextPrimary) });
+        text.Children.Add(new TextBlock { Text = detail, FontSize = 13, Foreground = new SolidColorBrush(WindowChrome.TextSecondary), TextTrimming = TextTrimming.CharacterEllipsis });
+        var check = new FontIcon { Glyph = "\uEC61", FontSize = 17, Foreground = new SolidColorBrush(VoiceParts.Accent), VerticalAlignment = VerticalAlignment.Top, Visibility = serving ? Visibility.Visible : Visibility.Collapsed };
+        var top = new Grid { ColumnSpacing = 12 };
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var tile = Monogram(name);
+        Grid.SetColumn(text, 1); Grid.SetColumn(check, 2);
+        top.Children.Add(tile); top.Children.Add(text); top.Children.Add(check);
+
+        var wrap = new WrapPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Bottom };
+        foreach (var c in chips) wrap.Children.Add(c);
+        var bottom = new Grid { ColumnSpacing = 8 };
+        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn((FrameworkElement)buttons, 1);
+        bottom.Children.Add(wrap); bottom.Children.Add(buttons);
+
+        var stack = new StackPanel { Spacing = 8 };
+        stack.Children.Add(top); stack.Children.Add(bottom);
+        if (note is not null) stack.Children.Add(note);
+        return new Border
+        {
+            Child = stack, Padding = new Thickness(12), CornerRadius = new CornerRadius(10),
+            BorderBrush = new SolidColorBrush(WindowChrome.BorderSubtle), BorderThickness = new Thickness(1),
+            Background = new SolidColorBrush(serving ? Color.FromArgb(26, 10, 132, 255) : WindowChrome.BgCard),
+        };
+    }
+
+    /// <summary>What a failed test says, and what to do about it (macOS RelayTestNote).</summary>
+    public static UIElement TestNote(RelayTest t, string model)
+    {
+        var s = new StackPanel { Spacing = 3 };
+        void Line(string? text, Color color, int lines = 3)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            s.Children.Add(new TextBlock { Text = text, FontSize = 11, Foreground = new SolidColorBrush(color), TextWrapping = TextWrapping.Wrap, MaxLines = lines });
+        }
+        Line(t.Error, WindowChrome.StatusRed);
+        Line(t.Hint, WindowChrome.TextSecondary);
+        if (t.ModelListed == false && t.Models is { Count: > 0 } ids)
+            Line(Loc.Format("Relay_NotListed", model, string.Join(", ", ids.Take(12))), WindowChrome.StatusAmber);
+        return s;
+    }
+}

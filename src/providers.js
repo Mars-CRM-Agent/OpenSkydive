@@ -1,5 +1,5 @@
-// Model providers as a user manages them: add a relay (中转站) or any OpenAI-compatible endpoint, switch to it,
-// test it, remove it. One write path for the app's Settings (POST /providers/*) and for agents over MCP
+// Model providers as a user manages them: add a relay (中转站) or any OpenAI- or Anthropic-format endpoint,
+// switch to it, test it, remove it, give it fallbacks. One write path for the app's Settings (POST /providers/*) and for agents over MCP
 // (execute_action providers.*, src/discovery/providers.js), docs/relay-providers.md.
 //
 // config.json keeps the provider entries (unrelated keys survive every write); an API key set here goes to
@@ -12,6 +12,8 @@ import { isCloud } from "./account/index.js";
 import { readKeys, writeKeys, writeAtomic, savedKey } from "./provider-keys.js";
 
 export const USES = ["both", "vision", "planner"];
+export const FORMATS = ["openai", "anthropic"];
+const AUTHS = ["x-api-key", "bearer"];
 
 // Every literal key and anything shaped like a bearer secret is masked before text leaves this module.
 export function redact(text, ...keys) {
@@ -29,14 +31,28 @@ export function readRoot(file) {
 
 const writeRoot = (file, root) => writeAtomic(file, `${JSON.stringify(root, null, 2)}\n`, 0o644);
 
-/** Base URL as the Chat Completions client wants it: no trailing slash or endpoint, /v1 when no path was given. */
-export function normalizeBaseUrl(raw) {
+/**
+ * Base URL as the client wants it: no trailing slash or endpoint. OpenAI format: /v1 when no path was given.
+ * Anthropic format: ending in /v1, where /messages lives (https://api.example.com/anthropic -> .../anthropic/v1).
+ */
+export function normalizeBaseUrl(raw, format = "openai") {
   let u;
   try { u = new URL(String(raw ?? "").trim()); } catch { throw new Error("base_url must be a full URL such as https://relay.example.com/v1"); }
   if (!/^https?:$/.test(u.protocol)) throw new Error("base_url must start with http:// or https://");
-  let path = u.pathname.replace(/\/+$/, "").replace(/\/(chat\/completions|completions|models)$/, "");
-  if (!path) path = "/v1";
+  let path = u.pathname.replace(/\/+$/, "").replace(/\/(chat\/completions|completions|models|messages)$/, "");
+  if (format === "anthropic" ? !/\/v1$/.test(path) : !path) path = `${path}/v1`;
   return `${u.origin}${path}`;
+}
+
+function checkFallbacks(list, name, raw) {
+  if (!Array.isArray(raw)) throw new Error("fallbacks must be a list of provider names");
+  const out = [];
+  for (const n of raw.map((x) => String(x).trim()).filter(Boolean)) {
+    if (n === name) throw new Error("a provider cannot fall back to itself");
+    if (!list.some((p) => p.name === n) && !isCloud(n)) throw new Error(`unknown fallback provider "${n}"; providers.list names them`);
+    if (!out.includes(n)) out.push(n);
+  }
+  return out;
 }
 
 export function checkName(name, providers = []) {
@@ -69,7 +85,8 @@ export function listProviders(file, { env = process.env, hosted = null } = {}) {
   return {
     vision, planner: hosted ?? chosenPlanner, ...(hosted && { planner_note: `the hosted model ${hosted} plans while you are signed in with "Use the hosted model" on; ${chosenPlanner} plans once it is off` }),
     providers: list.map((p) => ({
-      name: p.name, base_url: p.baseUrl, model: p.model, convention: p.convention ?? "norm1000", key: keySource(p, env),
+      name: p.name, base_url: p.baseUrl, model: p.model, format: p.format === "anthropic" ? "anthropic" : "openai", convention: p.convention ?? "norm1000", key: keySource(p, env),
+      ...(Array.isArray(p.fallbacks) && p.fallbacks.length && { fallbacks: p.fallbacks }),
       in_use: [p.name === vision && "vision", p.name === (hosted ?? chosenPlanner) && "planner"].filter(Boolean),
     })),
   };
@@ -83,7 +100,19 @@ export function setProvider(file, input, { env = process.env } = {}) {
   const old = list.find((p) => p.name === name);
   if (!old && (!input.base_url || !input.model)) throw new Error("a new provider needs base_url and model");
   const entry = { ...(old ?? { convention: "pixels", stream: true }), name };
-  if (input.base_url) entry.baseUrl = normalizeBaseUrl(input.base_url);
+  if (input.format !== undefined) {
+    if (!FORMATS.includes(input.format)) throw new Error(`format must be one of ${FORMATS.join(", ")}`);
+    if (input.format === "anthropic") entry.format = "anthropic"; else delete entry.format;
+  }
+  if (input.auth !== undefined) {
+    if (!AUTHS.includes(input.auth)) throw new Error(`auth must be one of ${AUTHS.join(", ")}`);
+    if (input.auth === "bearer") entry.auth = "bearer"; else delete entry.auth;
+  }
+  if (input.fallbacks !== undefined) {
+    const fb = checkFallbacks(list, name, input.fallbacks);
+    if (fb.length) entry.fallbacks = fb; else delete entry.fallbacks;
+  }
+  if (input.base_url || (input.format !== undefined && entry.baseUrl)) entry.baseUrl = normalizeBaseUrl(input.base_url ?? entry.baseUrl, entry.format);
   if (input.model) entry.model = String(input.model).trim();
   if (input.convention) entry.convention = input.convention;
   if (typeof input.stream === "boolean") entry.stream = input.stream;
@@ -97,7 +126,7 @@ export function setProvider(file, input, { env = process.env } = {}) {
   if (!root.provider) root.provider = list[0].name;
   writeRoot(file, root);
   const used = input.use ? useProvider(file, { name, for: input.for }) : null;
-  return { name, added: !old, base_url: entry.baseUrl, model: entry.model, convention: entry.convention, key: keySource(entry, env), ...(used && { switched: used.switched }) };
+  return { name, added: !old, base_url: entry.baseUrl, model: entry.model, format: entry.format ?? "openai", convention: entry.convention, ...(entry.fallbacks && { fallbacks: entry.fallbacks }), key: keySource(entry, env), ...(used && { switched: used.switched }) };
 }
 
 /** Make a provider the vision (grounding) provider, the planner, or both. */
@@ -122,6 +151,11 @@ export function removeProvider(file, { name } = {}, { env = process.env } = {}) 
   root.providers = list.filter((p) => p.name !== name);
   if (root.provider === name || !root.provider) root.provider = root.providers[0].name;
   if (root.agent?.provider === name) delete root.agent.provider;
+  for (const p of root.providers) {
+    if (!Array.isArray(p.fallbacks)) continue;
+    p.fallbacks = p.fallbacks.filter((n) => n !== name);
+    if (!p.fallbacks.length) delete p.fallbacks;
+  }
   writeRoot(file, root);
   const keys = readKeys(env);
   if (name in keys) { delete keys[name]; writeKeys(keys, env); }

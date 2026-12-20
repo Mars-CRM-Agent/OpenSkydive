@@ -1,4 +1,5 @@
-// The sheet behind "Add a relay" and Edit on a relay card (RelayCardsSection): name, base URL, API key and model,
+// The sheet behind "Add a relay" and Edit on a relay card (RelayCardsSection): name, base URL, API format
+// (auto-detect, OpenAI or Anthropic), API key, model and a fallback,
 // Test connection (one tiny request through the service, so the result is what the service will see), and
 // Save or Save and use. The key goes to the service, which keeps it for OpenSkydive only, never in config.json;
 // an existing key is never shown, and an empty field keeps it.
@@ -12,9 +13,18 @@ struct RelayEdit: Identifiable {
     var model = ""
     var convention = "pixels"
     var hasKey = false
+    var format = "auto"
+    var fallbacks: [String] = []
+    var fallback = ""
+    /// The other providers, for the fallback picker.
+    var others: [String] = []
 
-    init() {}
-    init(_ p: RelayProvider) {
+    init(others: [String] = []) { self.others = others }
+    init(_ p: RelayProvider, others: [String]) {
+        self.others = others.filter { $0 != p.name }
+        format = p.format ?? "openai"
+        fallbacks = p.fallbacks ?? []
+        fallback = fallbacks.first ?? ""
         existing = p.name
         name = p.name
         baseUrl = p.base_url ?? ""
@@ -42,12 +52,17 @@ struct RelaySheet: View {
                 MonogramTile(letters: "", colors: (.teal, .indigo), symbol: "arrow.triangle.branch")
                 VStack(alignment: .leading, spacing: 3) {
                     Text(edit.existing == nil ? "Add a relay" : "Edit \(edit.existing ?? "")").font(.title2.weight(.semibold))
-                    Text("Any OpenAI-compatible API: a relay (中转站), a gateway or your own server.").foregroundStyle(.secondary)
+                    Text("Any OpenAI- or Anthropic-format API: a relay (中转站), a gateway or your own server.").foregroundStyle(.secondary)
                 }
             }
             Form {
                 TextField("Name", text: $edit.name, prompt: Text(verbatim: "my-relay")).disabled(edit.existing != nil)
                 TextField("Base URL", text: $edit.baseUrl, prompt: Text(verbatim: "https://relay.example.com/v1"))
+                Picker("API format", selection: $edit.format) {
+                    Text("Detect automatically").tag("auto")
+                    Text("OpenAI (Chat Completions)").tag("openai")
+                    Text("Anthropic (Messages)").tag("anthropic")
+                }
                 SecureField("API key", text: $key, prompt: edit.hasKey ? Text("Saved · paste to replace") : Text("Paste a key"))
                 HStack {
                     TextField("Model", text: $edit.model, prompt: Text(verbatim: "gpt-4o"))
@@ -58,9 +73,13 @@ struct RelaySheet: View {
                 Picker("Coordinates", selection: $edit.convention) {
                     ForEach(ConfigFile.conventions, id: \.self) { Text(verbatim: $0).tag($0) }
                 }
+                Picker("If it fails, use", selection: $edit.fallback) {
+                    Text("Nothing else").tag("")
+                    ForEach(edit.others, id: \.self) { Text(verbatim: $0).tag($0) }
+                }
             }
             .formStyle(.grouped)
-            .frame(height: 250)
+            .frame(height: 340)
             Text("The key is kept on this Mac for OpenSkydive only, never in config.json or a log. Coordinates: pixels suits most hosted models; Qwen models answer in norm1000.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
@@ -69,6 +88,7 @@ struct RelaySheet: View {
                 if busy { ProgressView().controlSize(.small) }
                 if let test, test.ok == true {
                     Label("Connected in \(test.ms ?? 0) ms", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    if let f = test.format { Text(f == "anthropic" ? "Anthropic format" : "OpenAI format").foregroundStyle(.secondary) }
                 }
             }
             if let test, test.ok != true { RelayTestNote(test: test, model: edit.model) }
@@ -83,12 +103,13 @@ struct RelaySheet: View {
             }
         }
         .padding(22)
-        .frame(width: 560, height: 560)
+        .frame(width: 560, height: 650)
     }
 
     private var body_: [String: Any] {
         var b: [String: Any] = ["name": edit.name.trimmingCharacters(in: .whitespaces), "base_url": edit.baseUrl, "model": edit.model.trimmingCharacters(in: .whitespaces),
-                                "convention": edit.convention]
+                                "convention": edit.convention, "format": edit.format,
+                                "fallbacks": edit.fallback.isEmpty ? [] : [edit.fallback] + edit.fallbacks.filter { $0 != edit.fallback && $0 != edit.name }]
         if !trimmedKey.isEmpty { b["api_key"] = trimmedKey }
         return b
     }
@@ -97,6 +118,8 @@ struct RelaySheet: View {
         busy = true
         error = nil
         test = await RelayClient.test(base, body_)
+        // Detected: show the format that answered, and save that one.
+        if edit.format == "auto", test?.ok == true, let f = test?.format { edit.format = f }
         if test == nil { error = String(ui: "The OpenSkydive service did not answer.") }
         busy = false
     }

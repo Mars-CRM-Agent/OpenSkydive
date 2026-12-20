@@ -1,17 +1,20 @@
 // Vision provider over the OpenAI-compatible Chat Completions API, which local servers (oMLX,
-// Ollama, LM Studio, llama.cpp, vLLM, SGLang) and hosted open-model gateways all speak.
+// Ollama, LM Studio, llama.cpp, vLLM, SGLang) and hosted open-model gateways all speak, or over an
+// Anthropic Messages relay (format "anthropic", converted by src/relay/transport.js).
 // With `stream: true` the answer arrives as SSE deltas and `done(text)` may stop generation
 // early: a grounding answer is usable the moment its coordinate pair closes, so the rest of a
 // verbose reply never has to be decoded.
 
 import { resolveApiKey } from "../config.js";
 import { TokenMeter } from "./meter.js";
+import { postChat } from "../relay/transport.js";
 
 export class Provider {
   constructor(cfg) {
     this.name = cfg.name;
     this.baseUrl = cfg.baseUrl.replace(/\/+$/, "");
     this.model = cfg.model;
+    this.format = cfg.format;
     this.apiKey = resolveApiKey(cfg);
     this.convention = cfg.convention ?? "norm1000";
     this.stream = cfg.stream ?? true;
@@ -34,12 +37,8 @@ export class Provider {
     const t0 = Date.now();
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(new Error(`timeout after ${this.timeoutMs} ms`)), this.timeoutMs);
-    const headers = { "content-type": "application/json" };
-    if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
     try {
-      const res = await fetch(`${this.baseUrl}/chat/completions`, {
-        method: "POST", headers, signal: ctl.signal, body: JSON.stringify(this.body(image, prompt, system, maxTokens)),
-      });
+      const res = await postChat(this, this.body(image, prompt, system, maxTokens), { key: this.apiKey, signal: ctl.signal });
       this.meter.headers(res.headers);
       if (!res.ok) throw new Error(`${this.name}: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
       if (!this.stream) {

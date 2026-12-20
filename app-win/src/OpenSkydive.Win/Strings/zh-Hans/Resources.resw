@@ -589,4 +589,53 @@
   <data name="Credits_UsedUp" xml:space="preserve"><value>积分已用完 · 托管模型已暂停</value></data>
   <data name="Credits_TrialLeft" xml:space="preserve"><value>免费试用积分剩余 {0}%</value></data>
   <data name="Credits_Left" xml:space="preserve"><value>积分剩余 {0}%</value></data>
+  <data name="Relay_Title" xml:space="preserve"><value>中转站与自定义 API</value></data>
+  <data name="Relay_Intro" xml:space="preserve"><value>使用中转站或任何 OpenAI 格式、Anthropic 格式的 API：填入 Base URL、你的 Key 和模型。可在这里切换，也可以让任意已连接的 Agent 代劳。</value></data>
+  <data name="Relay_NoService" xml:space="preserve"><value>启动 OpenSkydive 服务后即可在此管理中转站。</value></data>
+  <data name="Relay_Empty" xml:space="preserve"><value>还没有中转站。填入 Base URL、API Key 和模型添加一个，或让 Agent 帮你配置。</value></data>
+  <data name="Relay_Add" xml:space="preserve"><value>添加中转站</value></data>
+  <data name="Relay_AgentSetup" xml:space="preserve"><value>让 Agent 配置</value></data>
+  <data name="Relay_AgentIntro" xml:space="preserve"><value>把这段话粘贴到 Claude Code、Codex 或任何已连接 OpenSkydive 的 Agent，并把 &lt;BASE_URL&gt;、&lt;API_KEY&gt; 和 &lt;MODEL&gt; 换成你的中转站信息。Agent 会添加中转站、测试连通并切换过去。</value></data>
+  <data name="Relay_CopyPrompt" xml:space="preserve"><value>复制提示词</value></data>
+  <data name="Relay_Copied" xml:space="preserve"><value>已复制</value></data>
+  <data name="Relay_InUse" xml:space="preserve"><value>使用中</value></data>
+  <data name="Relay_InUseClicks" xml:space="preserve"><value>用于点击定位</value></data>
+  <data name="Relay_InUsePlanning" xml:space="preserve"><value>用于任务规划</value></data>
+  <data name="Relay_FormatAnthropic" xml:space="preserve"><value>Anthropic 格式</value></data>
+  <data name="Relay_FormatOpenAI" xml:space="preserve"><value>OpenAI 格式</value></data>
+  <data name="Relay_FallsBack" xml:space="preserve"><value>失败时切到 {0}</value></data>
+  <data name="Relay_NoKey" xml:space="preserve"><value>未设 Key</value></data>
+  <data name="Relay_KeySaved" xml:space="preserve"><value>Key 已保存</value></data>
+  <data name="Relay_Connected" xml:space="preserve"><value>已连通 · {0} 毫秒</value></data>
+  <data name="Relay_Http" xml:space="preserve"><value>HTTP {0}</value></data>
+  <data name="Relay_Unreachable" xml:space="preserve"><value>无法连接</value></data>
+  <data name="Relay_Test" xml:space="preserve"><value>测试</value></data>
+  <data name="Relay_Edit" xml:space="preserve"><value>编辑</value></data>
+  <data name="Relay_Use" xml:space="preserve"><value>使用</value></data>
+  <data name="Relay_Remove" xml:space="preserve"><value>移除</value></data>
+  <data name="Relay_NoAnswer" xml:space="preserve"><value>OpenSkydive 服务没有响应。</value></data>
+  <data name="Relay_NotListed" xml:space="preserve"><value>该中转站没有列出 {0}。它列出的是：{1}</value></data>
+  <data name="Relay_EditTitle" xml:space="preserve"><value>编辑 {0}</value></data>
+  <data name="Relay_SheetIntro" xml:space="preserve"><value>任何 OpenAI 格式或 Anthropic 格式的 API：中转站、网关或你自己的服务器。</value></data>
+  <data name="Relay_Name" xml:space="preserve"><value>名称</value></data>
+  <data name="Relay_BaseUrl" xml:space="preserve"><value>Base URL</value></data>
+  <data name="Relay_Format" xml:space="preserve"><value>API 格式</value></data>
+  <data name="Relay_FormatAuto" xml:space="preserve"><value>自动识别</value></data>
+  <data name="Relay_FormatOpenAIFull" xml:space="preserve"><value>OpenAI（Chat Completions）</value></data>
+  <data name="Relay_FormatAnthropicFull" xml:space="preserve"><value>Anthropic（Messages）</value></data>
+  <data name="Relay_ApiKey" xml:space="preserve"><value>API Key</value></data>
+  <data name="Relay_KeyPaste" xml:space="preserve"><value>粘贴 Key</value></data>
+  <data name="Relay_KeyReplace" xml:space="preserve"><value>已保存 · 粘贴可替换</value></data>
+  <data name="Relay_Model" xml:space="preserve"><value>模型</value></data>
+  <data name="Relay_Pick" xml:space="preserve"><value>选择</value></data>
+  <data name="Relay_Coordinates" xml:space="preserve"><value>坐标</value></data>
+  <data name="Relay_Fallback" xml:space="preserve"><value>失败时改用</value></data>
+  <data name="Relay_FallbackNone" xml:space="preserve"><value>不切换</value></data>
+  <data name="Relay_KeyNote" xml:space="preserve"><value>Key 只保存在这台电脑上供 OpenSkydive 使用，不会写进 config.json 或日志。坐标：多数云端模型用 pixels；Qwen 模型用 norm1000。</value></data>
+  <data name="Relay_TestConnection" xml:space="preserve"><value>测试连接</value></data>
+  <data name="Relay_ConnectedIn" xml:space="preserve"><value>已连通，用时 {0} 毫秒</value></data>
+  <data name="Relay_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Relay_Save" xml:space="preserve"><value>保存</value></data>
+  <data name="Relay_SaveUse" xml:space="preserve"><value>保存并使用</value></data>
+  <data name="Relay_AgentPrompt" xml:space="preserve"><value>请为 OpenSkydive 配置一个中转站 API。Base URL：&lt;BASE_URL&gt;。API Key：&lt;API_KEY&gt;。模型：&lt;MODEL&gt;。使用 OpenSkydive 的 MCP 工具（服务地址 http://127.0.0.1:{0}/mcp）：调用 execute_action，action_id 为 providers.set，input 为 {{name: 给这个中转站起的简短名称, base_url, api_key, model, use: true}}。OpenAI 格式和 Anthropic 格式的中转站都可以：它会自动识别格式（也可以传 format: openai 或 anthropic）。它会保存中转站、测试连通，测试通过后把 OpenSkydive 切换过去。如果测试失败，告诉我 test.error 和 test.hint。如果 test.model_listed 为 false，把 test.models 里的模型名列给我，问我用哪个。不要把 Key 复述给我。最后调用 execute_action，action_id 为 providers.list，告诉我现在哪个供应商负责视觉定位、哪个负责规划。</value></data>
 </root>

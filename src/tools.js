@@ -7,6 +7,7 @@
 // (desk.js) against other processes. Each request ends by dropping that app's bindings, so no
 // capture stream outlives a request.
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { setProviderSource } from "./relay/chain.js";
 import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -86,6 +87,7 @@ export class Runtime {
   // request runs alone and holds the desk) or unset (tests); deps.deskDir moves the desk.
   constructor(cfg = loadConfig(), deps = {}) {
     this.cfg = cfg;
+    setProviderSource(() => this.cfg.providers); // provider fallbacks resolve by name (src/relay/chain.js)
     if (!deps.log) mkdirSync(cfg.logDir, { recursive: true });
     this.log = deps.log ?? ((m) => appendFileSync(join(cfg.logDir, "openskydive.log"), `${new Date().toISOString()} ${process.pid} ${m}\n`));
     this.executor = deps.executor ?? createExecutor(cfg.executor, this.log);

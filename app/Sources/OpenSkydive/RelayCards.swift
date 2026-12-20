@@ -1,5 +1,5 @@
 // Settings > Model, below the model cards: "Relays and custom APIs", one card per provider a user added (a relay /
-// 中转站 or any OpenAI-compatible API) with what it serves now, its key, Test, Use and Edit, in the spirit of
+// 中转站, OpenAI or Anthropic format) with what it serves now, its key, Test, Use and Edit, in the spirit of
 // CC Switch's provider list. Add opens RelaySheet; "Let an agent set it up" copies a prompt any connected agent
 // follows with execute_action providers.set. Everything goes through the service (RelayClient), which applies a
 // switch at once; config.json is then read again so the Provider section below shows the same state.
@@ -17,6 +17,7 @@ struct RelayCardsSection: View {
 
     /// Presets and the built-in default have their own cards above.
     static let presetNames: Set<String> = [ProviderEntry.localDefault.name, ModelPreset.ollama.id, ModelPreset.openrouter.id]
+    private var names: [String] { (list?.providers ?? []).map(\.name) }
     private var relays: [RelayProvider] { (list?.providers ?? []).filter { !Self.presetNames.contains($0.name) } }
 
     var body: some View {
@@ -27,7 +28,7 @@ struct RelayCardsSection: View {
                 Text("No relay yet. Add one with its base URL, API key and model, or let an agent set it up.").foregroundStyle(.secondary).font(.callout)
             }
             HStack {
-                Button { editing = RelayEdit() } label: { Label("Add a relay", systemImage: "plus") }.buttonStyle(.borderedProminent)
+                Button { editing = RelayEdit(others: names) } label: { Label("Add a relay", systemImage: "plus") }.buttonStyle(.borderedProminent)
                 Button { agentOpen.toggle() } label: { Label("Let an agent set it up", systemImage: "sparkles") }
                 Spacer()
                 if let failure { Text(verbatim: failure).font(.caption).foregroundStyle(.red) }
@@ -35,14 +36,14 @@ struct RelayCardsSection: View {
             .disabled(list == nil)
             .sheet(item: $editing, onDismiss: refresh) { RelaySheet(edit: $0, base: supervisor.baseURL) }
             .task {
-                if SettingsPane.initialSheet == "relay" { editing = RelayEdit() }
+                if SettingsPane.initialSheet == "relay" { editing = RelayEdit(others: names) }
                 await poll()
             }
             if agentOpen { agentPrompt }
         } header: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Relays and custom APIs").font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                Text("Use a relay (中转站) or any OpenAI-compatible API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it.")
+                Text("Use a relay (中转站) or any OpenAI- or Anthropic-format API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .textCase(nil)
@@ -68,7 +69,8 @@ struct RelayCardsSection: View {
         if p.in_use.contains("vision") && p.in_use.contains("planner") { chips.append(cardChip("checkmark.circle.fill", Text("In use"), tint: .accentColor)) }
         else if p.in_use.contains("vision") { chips.append(cardChip("checkmark.circle.fill", Text("In use for clicks"), tint: .accentColor)) }
         else if p.in_use.contains("planner") { chips.append(cardChip("checkmark.circle.fill", Text("In use for planning"), tint: .accentColor)) }
-        chips.append(cardChip("cloud", Text("Online")))
+        chips.append(cardChip("cloud", p.format == "anthropic" ? Text("Anthropic format") : Text("OpenAI format")))
+        if let fb = p.fallbacks?.first { chips.append(cardChip("arrow.uturn.right", Text("Falls back to \(fb)"))) }
         chips.append(p.key == "none" ? cardChip("key", Text("No key"), tint: .orange) : cardChip("key.fill", Text("Key saved")))
         if let t = tests[p.name] { chips.append(testChip(t)) }
         let detail = [p.host, p.model].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -77,7 +79,7 @@ struct RelayCardsSection: View {
             HStack(spacing: 6) {
                 if testing.contains(p.name) { ProgressView().controlSize(.small) }
                 Button("Test") { Task { await test(p) } }.disabled(testing.contains(p.name))
-                Button("Edit") { editing = RelayEdit(p) }
+                Button("Edit") { editing = RelayEdit(p, others: names) }
                 if !serving || p.in_use.count < 2 { Button("Use") { Task { await use(p) } }.buttonStyle(.borderedProminent) }
                 Menu {
                     Button("Remove", role: .destructive) { Task { await remove(p) } }

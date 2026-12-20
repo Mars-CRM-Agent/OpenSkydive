@@ -150,7 +150,7 @@ export class AgentRun {
           messages: this.view(), tools: this.tools(), signal,
           onThought: () => { if (!thinking) { thinking = true; this.status("thinking"); } },
           onText: (delta) => this.emit({ type: "text", delta }),
-          onRetry: (r) => this.status("planning", `${r.error ? `model unreachable (${r.error})` : `model busy (HTTP ${r.status})`}, retrying in ${Math.round(r.wait_ms / 1000)} s`),
+          onRetry: (r) => this.status("planning", r.switched_to ? `${r.from} failed (${r.error ?? `HTTP ${r.status}`}), switching to ${r.switched_to}` : `${r.error ? `model unreachable (${r.error})` : `model busy (HTTP ${r.status})`}, retrying in ${Math.round(r.wait_ms / 1000)} s`),
           onToolCall: (call) => {
             const app = laneApp(call)?.toLowerCase();
             const after = app ? Promise.all([barrier, onApp.get(app)]) : Promise.all(execs);

@@ -33,7 +33,18 @@ function testTarget(rt, input) {
     ...(saved ?? { name: input.name ?? "unsaved" }),
     ...(input.base_url && { baseUrl: input.base_url }), ...(input.model && { model: input.model }),
     ...(input.api_key && { apiKey: String(input.api_key).trim() }),
+    ...(input.format && { format: input.format }), ...(input.auth && { auth: input.auth }),
   };
+}
+
+// format "auto", or a new provider without one: test both formats and keep the one that answers.
+async function detect(rt, input, deps) {
+  const saved = (readRoot(rt.cfg.file).providers ?? []).find((p) => p?.name === input.name);
+  const auto = input.format === "auto" || (!saved && !input.format);
+  if (!auto || input.test === false || !(input.base_url ?? saved?.baseUrl)) return { input: input.format === "auto" ? { ...input, format: undefined } : input, test: null };
+  const test = await testProvider(testTarget(rt, { ...input, format: "auto" }), deps);
+  const format = test.ok || (test.status && ![404, 405].includes(test.status)) ? test.format : "openai";
+  return { input: { ...input, format, ...(test.auth && { auth: test.auth }) }, test: { ...test, detected: test.ok } };
 }
 
 /** Run one operation; resolves to a JSON-able result ({ok: false, error} on a refused input). */
@@ -42,17 +53,19 @@ export async function providerOp(rt, op, input = {}, { client = "app", deps = {}
     if (op === "list") return { ok: true, ...list(rt) };
     if (op === "test") return { ...(await testProvider(testTarget(rt, input), deps)), name: input.name ?? null };
     if (op === "set") {
-      const saved = setProvider(rt.cfg.file, { ...input, use: false });
+      const found = await detect(rt, input, deps);
+      const saved = setProvider(rt.cfg.file, { ...found.input, use: false });
       rt.log?.(`providers: ${client} set ${saved.name}${saved.added ? " (new)" : ""} key=${saved.key}`);
       let test = null;
       let switched = null;
       if (input.use) {
-        test = input.test === false ? null : await testProvider(testTarget(rt, { name: saved.name }), deps);
+        test = input.test === false ? null : found.test ?? await testProvider(testTarget(rt, { name: saved.name }), deps);
         if (!test || test.ok || input.force) switched = useProvider(rt.cfg.file, { name: saved.name, for: input.for ?? "both" }).switched;
       }
       reloadProviders(rt);
       if (switched) rt.log?.(`providers: ${client} use ${saved.name} for ${switched}`);
       const note = input.use && !switched ? "saved but not switched: the test failed (see test.error and test.hint); fix it and call providers.set again, or pass force: true" : undefined;
+      test ??= found.test;
       return { ok: !input.use || !!switched, saved, ...(test && { test }), switched, ...(note && { note }), ...list(rt) };
     }
     if (op === "use") {

@@ -589,4 +589,53 @@
   <data name="Credits_UsedUp" xml:space="preserve"><value>Credits used up · hosted models paused</value></data>
   <data name="Credits_TrialLeft" xml:space="preserve"><value>{0}% of free trial credits left</value></data>
   <data name="Credits_Left" xml:space="preserve"><value>{0}% of credits left</value></data>
+  <data name="Relay_Title" xml:space="preserve"><value>Relays and custom APIs</value></data>
+  <data name="Relay_Intro" xml:space="preserve"><value>Use a relay (中转站) or any OpenAI- or Anthropic-format API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it.</value></data>
+  <data name="Relay_NoService" xml:space="preserve"><value>Start the OpenSkydive service to manage relays here.</value></data>
+  <data name="Relay_Empty" xml:space="preserve"><value>No relay yet. Add one with its base URL, API key and model, or let an agent set it up.</value></data>
+  <data name="Relay_Add" xml:space="preserve"><value>Add a relay</value></data>
+  <data name="Relay_AgentSetup" xml:space="preserve"><value>Let an agent set it up</value></data>
+  <data name="Relay_AgentIntro" xml:space="preserve"><value>Paste this into Claude Code, Codex or any agent connected to OpenSkydive, with your relay's details in place of &lt;BASE_URL&gt;, &lt;API_KEY&gt; and &lt;MODEL&gt;. The agent adds the relay, tests it and switches to it.</value></data>
+  <data name="Relay_CopyPrompt" xml:space="preserve"><value>Copy prompt</value></data>
+  <data name="Relay_Copied" xml:space="preserve"><value>Copied</value></data>
+  <data name="Relay_InUse" xml:space="preserve"><value>In use</value></data>
+  <data name="Relay_InUseClicks" xml:space="preserve"><value>In use for clicks</value></data>
+  <data name="Relay_InUsePlanning" xml:space="preserve"><value>In use for planning</value></data>
+  <data name="Relay_FormatAnthropic" xml:space="preserve"><value>Anthropic format</value></data>
+  <data name="Relay_FormatOpenAI" xml:space="preserve"><value>OpenAI format</value></data>
+  <data name="Relay_FallsBack" xml:space="preserve"><value>Falls back to {0}</value></data>
+  <data name="Relay_NoKey" xml:space="preserve"><value>No key</value></data>
+  <data name="Relay_KeySaved" xml:space="preserve"><value>Key saved</value></data>
+  <data name="Relay_Connected" xml:space="preserve"><value>Connected · {0} ms</value></data>
+  <data name="Relay_Http" xml:space="preserve"><value>HTTP {0}</value></data>
+  <data name="Relay_Unreachable" xml:space="preserve"><value>Unreachable</value></data>
+  <data name="Relay_Test" xml:space="preserve"><value>Test</value></data>
+  <data name="Relay_Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Relay_Use" xml:space="preserve"><value>Use</value></data>
+  <data name="Relay_Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Relay_NoAnswer" xml:space="preserve"><value>The OpenSkydive service did not answer.</value></data>
+  <data name="Relay_NotListed" xml:space="preserve"><value>This relay does not list {0}. It lists: {1}</value></data>
+  <data name="Relay_EditTitle" xml:space="preserve"><value>Edit {0}</value></data>
+  <data name="Relay_SheetIntro" xml:space="preserve"><value>Any OpenAI- or Anthropic-format API: a relay (中转站), a gateway or your own server.</value></data>
+  <data name="Relay_Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Relay_BaseUrl" xml:space="preserve"><value>Base URL</value></data>
+  <data name="Relay_Format" xml:space="preserve"><value>API format</value></data>
+  <data name="Relay_FormatAuto" xml:space="preserve"><value>Detect automatically</value></data>
+  <data name="Relay_FormatOpenAIFull" xml:space="preserve"><value>OpenAI (Chat Completions)</value></data>
+  <data name="Relay_FormatAnthropicFull" xml:space="preserve"><value>Anthropic (Messages)</value></data>
+  <data name="Relay_ApiKey" xml:space="preserve"><value>API key</value></data>
+  <data name="Relay_KeyPaste" xml:space="preserve"><value>Paste a key</value></data>
+  <data name="Relay_KeyReplace" xml:space="preserve"><value>Saved · paste to replace</value></data>
+  <data name="Relay_Model" xml:space="preserve"><value>Model</value></data>
+  <data name="Relay_Pick" xml:space="preserve"><value>Pick</value></data>
+  <data name="Relay_Coordinates" xml:space="preserve"><value>Coordinates</value></data>
+  <data name="Relay_Fallback" xml:space="preserve"><value>If it fails, use</value></data>
+  <data name="Relay_FallbackNone" xml:space="preserve"><value>Nothing else</value></data>
+  <data name="Relay_KeyNote" xml:space="preserve"><value>The key is kept on this PC for OpenSkydive only, never in config.json or a log. Coordinates: pixels suits most hosted models; Qwen models answer in norm1000.</value></data>
+  <data name="Relay_TestConnection" xml:space="preserve"><value>Test connection</value></data>
+  <data name="Relay_ConnectedIn" xml:space="preserve"><value>Connected in {0} ms</value></data>
+  <data name="Relay_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Relay_Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Relay_SaveUse" xml:space="preserve"><value>Save and use</value></data>
+  <data name="Relay_AgentPrompt" xml:space="preserve"><value>Set up a relay (中转站) API for OpenSkydive. Base URL: &lt;BASE_URL&gt;. API key: &lt;API_KEY&gt;. Model: &lt;MODEL&gt;. Use OpenSkydive's MCP tools (its server is http://127.0.0.1:{0}/mcp): call execute_action with action_id providers.set and input {{name: a short name for this relay, base_url, api_key, model, use: true}}. It works for OpenAI-format and Anthropic-format relays: it finds the format by itself (or pass format: openai or anthropic). It saves the relay, tests the connection and switches OpenSkydive to it when the test passes. If the test fails, tell me test.error and test.hint. If test.model_listed is false, show me the names in test.models and ask which one to use. Never repeat the key back to me. Finally call execute_action with action_id providers.list and tell me which provider now serves vision and which one plans.</value></data>
 </root>

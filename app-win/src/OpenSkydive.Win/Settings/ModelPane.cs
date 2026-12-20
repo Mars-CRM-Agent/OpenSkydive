@@ -23,6 +23,8 @@ internal static class ModelPane
     static UIElement Content(ConfigStore config, ServiceSupervisor supervisor, Action<string?> redraw, string? note)
     {
         var root = new StackPanel { Spacing = 4 };
+        // Relays and custom APIs first (RelayPane): a switch there reloads config.json and redraws this pane.
+        root.Children.Add(RelayPane.Build(config, supervisor, () => redraw(null)));
         root.Children.Add(WindowChrome.MakeSectionLabel(Loc.T("Model_ProviderSection")));
 
         var active = config.GetActive();
@@ -64,7 +66,7 @@ internal static class ModelPane
         providerBtns.Children.Add(WindowChrome.MakeMacButton(Loc.T("Model_AddProvider"), () => { CommitProvider(); config.AddProvider(); redraw(null); }));
         providerBtns.Children.Add(WindowChrome.MakeMacButton(Loc.T("Model_RemoveProvider"), () =>
         {
-            if (config.GetActive() is { } cur) ModelKeys.Delete(cur.Name);
+            if (config.GetActive() is { } cur) ModelKeys.Forget(cur.Name);
             config.RemoveActive();
             redraw(null);
         }, config.Providers.Count > 1));
@@ -148,7 +150,7 @@ internal static class ModelPane
         }, WindowChrome.TextPrimary);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         row.Children.Add(box);
-        if (saved) row.Children.Add(WindowChrome.MakeMacButton(Loc.T("Model_RemoveProvider"), () => { ModelKeys.Delete(provider); removed(); }));
+        if (saved) row.Children.Add(WindowChrome.MakeMacButton(Loc.T("Model_RemoveProvider"), () => { ModelKeys.Forget(provider); removed(); }));
         return row;
     }
 }

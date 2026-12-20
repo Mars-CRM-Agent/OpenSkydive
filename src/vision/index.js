@@ -1,5 +1,6 @@
 // Vision: grounding (where is X?) and checks (is Y true?) on one frame, through a Provider.
 import { Provider } from "./provider.js";
+import { fallbacksOf, switchesOn, unanswered } from "../relay/chain.js";
 import {
   imageSize, locatePrompt, locateManyPrompt, LOCATE_SYSTEM, parsePair, parsePairs, toPixels, parseYes,
 } from "./grounding.js";
@@ -11,6 +12,8 @@ export const MULTI_MODES = ["batch", "parallel", "sequential"];
 
 // A network error: the model server is not there, not a wrong answer.
 const UNREACHABLE = /fetch failed|ECONNREFUSED|ENOTFOUND|ECONNRESET/;
+// A relay's refusal or server error ("<name>: HTTP 503 ..."), which its fallbacks may not share.
+const REFUSED = (e) => { const s = Number(/: HTTP (\d{3})/.exec(String(e?.message ?? ""))?.[1]); return s > 0 && switchesOn(s); };
 
 export class Vision {
   // fallback (optional): () => a provider config to use when this one's server is unreachable, or
@@ -19,6 +22,8 @@ export class Vision {
   constructor(providerCfg, { fallback = null } = {}) {
     this.provider = new Provider(providerCfg);
     this.fallback = fallback;
+    this.cfg = providerCfg;
+    this.chain = new Map(); // fallback provider name -> Provider (its own URL, key, format and convention)
     this.spare = null; // {key, provider}: the fallback Provider, kept while its config is unchanged
     this.multi = providerCfg.multiTarget ?? "batch";
     if (!MULTI_MODES.includes(this.multi)) throw new Error(`multiTarget must be one of ${MULTI_MODES.join(", ")}`);
@@ -34,8 +39,16 @@ export class Vision {
   // as soon as a labelled coordinate pair is complete.
   // Run fn(provider) on the configured provider; when its server is unreachable and a fallback is
   // offered, run it again on the fallback.
+  // Before that, the provider's own fallbacks (relay failover, src/relay/chain.js) in their order.
   async via(fn) {
-    try { return await fn(this.provider); } catch (e) {
+    try { return await fn(this.provider); } catch (first) {
+      let e = first;
+      for (const c of fallbacksOf(this.cfg)) {
+        if (!(UNREACHABLE.test(String(e?.message ?? e)) || unanswered(e) || REFUSED(e))) break;
+        if (!this.chain.has(c.name)) this.chain.set(c.name, new Provider(c));
+        try { return await fn(this.chain.get(c.name)); } catch (next) { e = next; }
+      }
+      e = first;
       const cfg = UNREACHABLE.test(String(e?.message ?? e)) ? this.fallback?.() : null;
       if (!cfg) throw e;
       const key = `${cfg.baseUrl}|${cfg.model}|${cfg.apiKey ?? ""}`;

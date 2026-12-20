@@ -10,6 +10,10 @@ struct RelayProvider: Decodable, Identifiable, Equatable {
     let base_url: String?
     let model: String?
     let convention: String?
+    /// "openai" (Chat Completions) or "anthropic" (Messages); the service converts the latter (src/relay/).
+    var format: String? = nil
+    /// Providers tried in order when this one fails (src/relay/chain.js).
+    var fallbacks: [String]? = nil
     /// Where the key comes from: saved, app, env, config, command or none (src/providers.js keySource).
     let key: String
     /// "vision" and/or "planner" when it serves them now.
@@ -36,6 +40,9 @@ struct RelayTest: Decodable, Equatable {
     let hint: String?
     let models: [String]?
     let model_listed: Bool?
+    /// The format that answered (with format auto, the one detected) and "bearer" when the key went as a bearer token.
+    var format: String? = nil
+    var auth: String? = nil
 }
 
 /// The answer of providers.set: what was saved, the test when it switched, and the list after it.
@@ -71,6 +78,6 @@ enum RelayClient {
 
     /// The prompt behind "Let an agent set it up": placeholders, never a key, and this service's MCP address.
     static func agentPrompt(port: Int) -> String {
-        String(ui: "Set up a relay (中转站) API for OpenSkydive. Base URL: <BASE_URL>. API key: <API_KEY>. Model: <MODEL>. Use OpenSkydive's MCP tools (its server is http://127.0.0.1:\(String(port))/mcp): call execute_action with action_id providers.set and input {name: a short name for this relay, base_url, api_key, model, use: true}. It saves the relay, tests the connection and switches OpenSkydive to it when the test passes. If the test fails, tell me test.error and test.hint. If test.model_listed is false, show me the names in test.models and ask which one to use. Never repeat the key back to me. Finally call execute_action with action_id providers.list and tell me which provider now serves vision and which one plans.")
+        String(ui: "Set up a relay (中转站) API for OpenSkydive. Base URL: <BASE_URL>. API key: <API_KEY>. Model: <MODEL>. Use OpenSkydive's MCP tools (its server is http://127.0.0.1:\(String(port))/mcp): call execute_action with action_id providers.set and input {name: a short name for this relay, base_url, api_key, model, use: true}. It works for OpenAI-format and Anthropic-format relays: it finds the format by itself (or pass format: openai or anthropic). It saves the relay, tests the connection and switches OpenSkydive to it when the test passes. If the test fails, tell me test.error and test.hint. If test.model_listed is false, show me the names in test.models and ask which one to use. Never repeat the key back to me. Finally call execute_action with action_id providers.list and tell me which provider now serves vision and which one plans.")
     }
 }

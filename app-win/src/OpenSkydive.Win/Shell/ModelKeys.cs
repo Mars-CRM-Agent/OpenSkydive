@@ -27,13 +27,23 @@ public static class ModelKeys
         catch { return null; }
     }
 
-    public static bool Has(string provider) => Read(provider) is not null;
+    /// <summary>A key OpenSkydive will use: pasted here (Credential Manager) or saved through the service (<see cref="SavedKeyFile"/>).</summary>
+    public static bool Has(string provider) => Read(provider) is not null || SavedKeyFile.Has(provider);
 
     public static void Save(string provider, string key)
     {
         if (string.IsNullOrWhiteSpace(provider) || string.IsNullOrWhiteSpace(key)) return;
         Delete(provider);
         try { new PasswordVault().Add(new PasswordCredential(Resource, provider, key.Trim())); } catch { }
+        // The service prefers a key saved through it; a key pasted now is the newer one.
+        SavedKeyFile.Move(provider);
+    }
+
+    /// <summary>Removes the provider's key wherever it is kept (Remove under Provider, a removed relay).</summary>
+    public static void Forget(string provider)
+    {
+        Delete(provider);
+        SavedKeyFile.Move(provider);
     }
 
     public static void Delete(string provider)
@@ -50,7 +60,9 @@ public static class ModelKeys
     /// <summary>A renamed provider keeps its key.</summary>
     public static void Rename(string from, string to)
     {
-        if (from == to || Read(from) is not { } key) return;
+        if (from == to || string.IsNullOrEmpty(to)) return;
+        SavedKeyFile.Move(from, to);
+        if (Read(from) is not { } key) return;
         Save(to, key);
         Delete(from);
     }

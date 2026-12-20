@@ -1,10 +1,16 @@
 // Planner brain over the OpenAI-compatible Chat Completions API with tool calling (oMLX,
-// Ollama, LM Studio, vLLM, llama.cpp, hosted open-model gateways). Streams text, and hands each
+// Ollama, LM Studio, vLLM, llama.cpp, hosted open-model gateways, relays), or an Anthropic Messages
+// relay through src/relay/transport.js, with failover to the provider's fallbacks. Streams text, and hands each
 // tool call to `onToolCall` the moment its arguments are complete, so the loop can execute it
 // while the model is still writing the next one. A call is complete when its arguments parse
 // as a JSON object, when the next call index starts, or when the stream ends.
 
 import { resolveApiKey } from "../config.js";
+import { postChat } from "../relay/transport.js";
+import { fallbacksOf, switchesOn, unanswered } from "../relay/chain.js";
+
+// A provider that failed is skipped for this long while it has fallbacks, so each turn does not wait on it again.
+const COOL_MS = 60000;
 
 export class ChatBrain {
   constructor(cfg) {
@@ -17,6 +23,22 @@ export class ChatBrain {
     this.toolChoice = cfg.agentToolChoice ?? cfg.toolChoice;
     this.maxTokens = cfg.agentMaxTokens ?? 1024;
     this.timeoutMs = cfg.timeoutMs ?? 120000;
+    this.cfg = cfg;
+    this.fallbacks = fallbacksOf(cfg);
+    this.cool = new Map(); // provider name -> time it may be tried again
+  }
+
+  // The providers to try, in order: this one, then its fallbacks; one that failed lately goes last.
+  candidates() {
+    const all = [this.cfg, ...this.fallbacks];
+    const now = Date.now();
+    return [...all.filter((c) => !(this.cool.get(c.name) > now)), ...all.filter((c) => this.cool.get(c.name) > now)];
+  }
+
+  // The request body for candidate c: this brain's own settings for itself, c's model and extras for a fallback.
+  bodyFor(c, base) {
+    if (c === this.cfg) return { model: this.model, ...base, max_tokens: this.maxTokens, ...this.extraBody };
+    return { model: c.model, ...base, max_tokens: this.maxTokens, ...(c.agentExtraBody ?? c.extraBody ?? {}) };
   }
 
   // One model turn. Resolves { text, toolCalls, finishReason, ms, firstTokenMs }; rejects with
@@ -27,17 +49,18 @@ export class ChatBrain {
     const timer = setTimeout(() => ctl.abort(new Error(`model timeout after ${this.timeoutMs} ms`)), this.timeoutMs);
     const relay = () => ctl.abort(signal.reason);
     signal?.addEventListener("abort", relay, { once: true });
-    const headers = { "content-type": "application/json" };
-    if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
     try {
       if (signal?.aborted) throw signal.reason;
       if (!this.model || !String(this.model).trim()) {
         throw new Error(`${this.name}: no model name configured. Set a model name in Settings → Model.`);
       }
-      const body = { model: this.model, messages, tools, stream: true, max_tokens: this.maxTokens, ...this.extraBody };
-      if (toolChoice !== undefined) body.tool_choice = toolChoice;
-      else if (tools?.length && this.toolChoice !== undefined && body.tool_choice === undefined) body.tool_choice = this.toolChoice;
-      const res = await this.post(JSON.stringify(body), headers, ctl.signal, onRetry);
+      const build = (c) => {
+        const body = this.bodyFor(c, { messages, tools, stream: true });
+        if (toolChoice !== undefined) body.tool_choice = toolChoice;
+        else if (tools?.length && this.toolChoice !== undefined && body.tool_choice === undefined) body.tool_choice = this.toolChoice;
+        return body;
+      };
+      const res = await this.post(build, ctl.signal, onRetry);
       const acc = new ToolCallAccumulator(onToolCall);
       let text = "";
       let finishReason = null;
@@ -68,24 +91,45 @@ export class ChatBrain {
 
 // Rate limits and overloads are retried with the server's delay (Retry-After, or Google's
 // retryDelay), else exponential backoff; the wait is interruptible by stop and steer.
-const RETRY = new Set([429, 502, 503]);
+const RETRY = new Set([429, 502, 503, 529]); // 529: an overloaded Anthropic relay
 const MAX_RETRIES = 4;
 
 // A request that got no answer at all (Node's fetch rejects with "fetch failed": the connection
 // was reset or timed out connecting, or the name did not resolve) is retried the same way: no
 // response means the server never answered it. A refused connection is not retried (nothing
 // listens there: a local model that is not running, reach.js). The error names the cause.
-ChatBrain.prototype.post = async function post(body, headers, signal, onRetry) {
+// With fallbacks, a provider that fails is not retried: the request moves to the next one at once
+// (onRetry gets switched_to), and only the last candidate gets the retries above.
+ChatBrain.prototype.post = async function post(build, signal, onRetry) {
+  const list = this.candidates();
+  for (let i = 0; ; i++) {
+    const c = list[i];
+    const last = i === list.length - 1;
+    try {
+      return await this.postTo(c, build(c), signal, onRetry, last ? MAX_RETRIES : 0);
+    } catch (e) {
+      if (signal?.aborted) throw signal.reason;
+      if (last || !e.switches) throw e;
+      if (list.length > 1) this.cool.set(c.name, Date.now() + COOL_MS);
+      onRetry?.({ status: e.status ?? 0, error: e.why ?? null, from: c.name, switched_to: list[i + 1].name, wait_ms: 0, attempt: 0 });
+    }
+  }
+};
+
+ChatBrain.prototype.postTo = async function postTo(c, body, signal, onRetry, maxRetries) {
+  const self = c === this.cfg;
+  const key = self ? this.apiKey : resolveApiKey(c);
+  const target = self ? { ...c, baseUrl: this.baseUrl } : c;
   for (let attempt = 0; ; attempt++) {
     let res;
     try {
-      res = await fetch(`${this.baseUrl}/chat/completions`, { method: "POST", headers, signal, body });
+      res = await postChat(target, body, { key, signal });
     } catch (e) {
       if (signal?.aborted) throw signal.reason;
       const why = netCause(e);
-      if (/ECONNREFUSED/.test(why) || attempt >= MAX_RETRIES) {
+      if (/ECONNREFUSED/.test(why) || attempt >= maxRetries) {
         const tries = attempt ? `, ${attempt + 1} attempts` : "";
-        throw new Error(`${this.name} (${this.baseUrl}) unreachable: ${e.message} (${why}${tries}). Check Settings → Model, start your local model server, or connect an MCP agent.`, { cause: e });
+        throw Object.assign(new Error(`${c.name} (${target.baseUrl}) unreachable: ${e.message} (${why}${tries}). Check Settings → Model, start your local model server, or connect an MCP agent.`, { cause: e }), { switches: unanswered(e, signal) || /ECONNREFUSED/.test(why), why });
       }
       const wait = retryDelay(null, "", attempt);
       onRetry?.({ status: 0, error: why, wait_ms: wait, attempt: attempt + 1 });
@@ -94,7 +138,7 @@ ChatBrain.prototype.post = async function post(body, headers, signal, onRetry) {
     }
     if (res.ok) return res;
     const text = await res.text();
-    if (!RETRY.has(res.status) || attempt >= MAX_RETRIES) throw new Error(`${this.name}: HTTP ${res.status} ${text.slice(0, 400)}`);
+    if (!RETRY.has(res.status) || attempt >= maxRetries) throw Object.assign(new Error(`${c.name}: HTTP ${res.status} ${text.slice(0, 400)}`), { status: res.status, switches: switchesOn(res.status) });
     const wait = retryDelay(res.headers.get("retry-after"), text, attempt);
     onRetry?.({ status: res.status, wait_ms: wait, attempt: attempt + 1 });
     await sleepFor(wait, signal);
