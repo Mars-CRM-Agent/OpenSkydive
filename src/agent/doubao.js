@@ -92,12 +92,21 @@ export class DoubaoBrain {
     };
   }
 
+  // Why the handshake failed: a WebSocket error carries no HTTP status, so the same request is sent once over HTTPS
+  // and its status and error text are named (401/403: the key; an unreachable host: nothing), for fallback.js.
+  async refused() {
+    try {
+      const res = await fetch(this.url.replace(/^ws/, "http"), { headers: { "X-Api-Key": this.apiKey }, signal: AbortSignal.timeout(3000) });
+      return ` (HTTP ${res.status} ${(await res.text()).slice(0, 160)})`;
+    } catch { return ""; }
+  }
+
   async connect(messages, tools) {
     if (this.ws) return;
     if (typeof this.WS !== "function") throw new Error(`${this.name}: live video needs Node 22 or later (this is Node ${process.versions.node})`);
     if (!this.apiKey) throw new Error(`${this.name}: no API key; paste a Doubao speech API key in Settings`);
     const ws = new this.WS(this.url, { headers: { "X-Api-Key": this.apiKey } });
-    await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error(`${this.name}: websocket failed`)); });
+    await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => this.refused().then((why) => fail(new Error(`${this.name}: websocket failed${why}`))); });
     ws.send(JSON.stringify({ type: "session.create", session: this.session(messages, tools), ...(this.video && { extension: { video: { frame_format: "JPEG", frame_rate: 2 } } }) }));
     await new Promise((ok, fail) => {
       ws.onmessage = async (m) => { const v = JSON.parse(await text(m.data)); if (v.type === "session.created") ok(); else if (v.type === "error") fail(new Error(`${this.name}: ${describe(v)}`)); };
