@@ -169,7 +169,8 @@ public sealed class AgentClient
                     "no_model" => OpenSkydive.Win.Shell.Loc.T("Agent_NoModel"),
                     "no_plan" => OpenSkydive.Win.Shell.Loc.T("Agent_NoPlan"),
                     "no_agent" => OpenSkydive.Win.Shell.Loc.T("Agent_NoAgent"),
-                    _ => GetString(root, "text") ?? GetString(root, "answer") ?? "",
+                    _ => CloudFallbackText.Wrap(GetString(root, "text") ?? GetString(root, "answer") ?? "",
+                        root.TryGetProperty("fallback", out var fb) && fb.ValueKind == JsonValueKind.Object ? fb : null),
                 }, GetString(root, "code")),
                 _ => null,
             };

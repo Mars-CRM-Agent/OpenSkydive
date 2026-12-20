@@ -130,7 +130,7 @@ struct AgentClient {
                 : code == "no_agent"
                 ? String(ui: "No agent is connected to the command bar. Connect one over MCP (for Claude Code: openskydive claude), or switch to Auto or Built-in planner in the Agent menu.")
                 : (o["text"] ?? o["answer"]) as? String ?? ""
-            return .final(runID: run, ok: o["ok"] as? Bool ?? true, text: text, code: code)
+            return .final(runID: run, ok: o["ok"] as? Bool ?? true, text: CloudFallbackText.wrap(text, o["fallback"] as? [String: Any]), code: code)
         default:
             return nil
         }

@@ -88,10 +88,15 @@ public sealed record DeciderStatus
     public sealed record ProviderInfo(
         [property: JsonPropertyName("name")] string Name,
         [property: JsonPropertyName("model")] string Model,
-        [property: JsonPropertyName("kind")] string Kind);
+        [property: JsonPropertyName("kind")] string Kind,
+        // Where it runs: cloud, local, key (own API key or a relay) or live (src/agent/decider.js); null from older services.
+        [property: JsonPropertyName("source")] string? Source = null);
 
     [JsonPropertyName("decider")] public string Decider { get; init; } = "auto";
     [JsonPropertyName("provider")] public string Provider { get; init; } = "";
+    /// <summary>Live video on, and the service it runs on or would turn on with (src/agent/decider.js).</summary>
+    [JsonPropertyName("realtime")] public bool Realtime { get; init; }
+    [JsonPropertyName("live_provider")] public string LiveProvider { get; init; } = "";
     [JsonPropertyName("delegating")] public bool Delegating { get; init; }
     [JsonPropertyName("bridges")] public List<BridgeInfo> Bridges { get; init; } = [];
     [JsonPropertyName("providers")] public List<ProviderInfo> Providers { get; init; } = [];

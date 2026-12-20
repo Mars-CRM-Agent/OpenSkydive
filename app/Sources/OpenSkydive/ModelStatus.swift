@@ -77,10 +77,15 @@ struct DeciderStatus: Decodable, Equatable {
         /// Thinking levels this provider takes, and the one it runs at ("" when none); optional for older services.
         var levels: [String]?
         var level: String?
+        /// Where it runs: cloud, local, key (the user's own API key or a relay) or live (src/agent/decider.js).
+        var source: String?
         var id: String { name }
     }
     var decider: String
     var provider: String
+    /// Live video on, and the service it runs on (or would turn on with); optional for older services.
+    var realtime: Bool?
+    var live_provider: String?
     var claude_model: String?
     /// Claude Code decider's effort and the choices for the menu (applied when the session next starts).
     var claude_effort: String?

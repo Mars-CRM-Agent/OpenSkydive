@@ -866,3 +866,19 @@
 "You install, run and update the model. Want it ready-made? Go back and pick the Convenient edition." = "模型由你安裝、執行和更新。想要開箱即用？返回選擇便捷版。";
 "Use my own model instead (Geek edition)" = "改用自己的模型（極客版）";
 "Use a relay (中转站) or any OpenAI- or Anthropic-format API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it. A Geek edition feature: you deploy and connect it yourself." = "使用中轉站或任何 OpenAI / Anthropic 格式的 API：填寫 Base URL、你的金鑰和模型。可在這裡切換，也可以讓任何已連接的代理程式代勞。這是極客版功能：需要你自行部署和連接。";
+
+/* Command bar: model source and cloud fallback (CloudFallbackText.swift, issue #43) */
+"Your API key" = "自己的金鑰";
+"The model" = "所選模型";
+"%@ is out of quota or balance, so the cloud model %@ took over this task." = "%1$@ 的額度或餘額用完了，這次改用雲端模型 %2$@ 完成。";
+"The key for %@ is invalid or not allowed, so the cloud model %@ took over this task." = "%1$@ 的金鑰無效或沒有權限，這次改用雲端模型 %2$@ 完成。";
+"%@ kept saying it is busy (rate limited), so the cloud model %@ took over this task." = "%1$@ 一直提示忙碌（被限流），這次改用雲端模型 %2$@ 完成。";
+"%@ could not be reached (network error), so the cloud model %@ took over this task." = "連不上 %1$@（網路錯誤），這次改用雲端模型 %2$@ 完成。";
+"%@ returned an error, so the cloud model %@ took over this task." = "%1$@ 回傳了錯誤，這次改用雲端模型 %2$@ 完成。";
+"%@ is out of quota or balance." = "%@ 的額度或餘額用完了。";
+"The key for %@ is invalid or not allowed." = "%@ 的金鑰無效或沒有權限。";
+"%@ kept saying it is busy (rate limited)." = "%@ 一直提示忙碌（被限流）。";
+"%@ could not be reached (network error)." = "連不上 %@（網路錯誤）。";
+"%@ returned an error." = "%@ 回傳了錯誤。";
+"Choose a plan under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model." = "在「設定 › 帳號」選一個方案，雲端模型就能接手這類任務；或在「設定 › 模型」修好所選模型。";
+"Sign in under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model." = "在「設定 › 帳號」登入，雲端模型就能接手這類任務；或在「設定 › 模型」修好所選模型。";

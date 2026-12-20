@@ -685,4 +685,21 @@
   <data name="Onb_GeekNeedDeployTitle" xml:space="preserve"><value>自己部署和维护</value></data>
   <data name="Onb_GeekNeedDeployBody" xml:space="preserve"><value>模型由你安装、运行和更新。想要开箱即用？返回选择便捷版。</value></data>
   <data name="Onb_UseOwnModel" xml:space="preserve"><value>改用自己的模型（极客版）</value></data>
+  <data name="Agent_LiveVideo" xml:space="preserve"><value>实时视频</value></data>
+  <data name="Agent_SourceCloud" xml:space="preserve"><value>云端</value></data>
+  <data name="Agent_SourceLocal" xml:space="preserve"><value>本地</value></data>
+  <data name="Agent_SourceKey" xml:space="preserve"><value>自己的 Key</value></data>
+  <data name="Fallback_TheModel" xml:space="preserve"><value>所选模型</value></data>
+  <data name="Fallback_TookOver_quota" xml:space="preserve"><value>{0} 的额度或余额用完了，这次改用云端模型 {1} 完成。</value></data>
+  <data name="Fallback_TookOver_key" xml:space="preserve"><value>{0} 的 Key 无效或没有权限，这次改用云端模型 {1} 完成。</value></data>
+  <data name="Fallback_TookOver_busy" xml:space="preserve"><value>{0} 一直提示繁忙（被限流），这次改用云端模型 {1} 完成。</value></data>
+  <data name="Fallback_TookOver_network" xml:space="preserve"><value>连不上 {0}（网络错误），这次改用云端模型 {1} 完成。</value></data>
+  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} 返回了错误，这次改用云端模型 {1} 完成。</value></data>
+  <data name="Fallback_Failed_quota" xml:space="preserve"><value>{0} 的额度或余额用完了。</value></data>
+  <data name="Fallback_Failed_key" xml:space="preserve"><value>{0} 的 Key 无效或没有权限。</value></data>
+  <data name="Fallback_Failed_busy" xml:space="preserve"><value>{0} 一直提示繁忙（被限流）。</value></data>
+  <data name="Fallback_Failed_network" xml:space="preserve"><value>连不上 {0}（网络错误）。</value></data>
+  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} 返回了错误。</value></data>
+  <data name="Fallback_NextPlan" xml:space="preserve"><value>在“设置 › 账号”选一个套餐，云端模型就能接手这类任务；或在“设置 › 模型”修好所选模型。</value></data>
+  <data name="Fallback_NextSignIn" xml:space="preserve"><value>在“设置 › 账号”登录，云端模型就能接手这类任务；或在“设置 › 模型”修好所选模型。</value></data>
 </root>
