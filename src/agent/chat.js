@@ -9,6 +9,8 @@ import { resolveApiKey } from "../config.js";
 import { postChat } from "../relay/transport.js";
 import { fallbacksOf, switchesOn, unanswered } from "../relay/chain.js";
 import { quotaGone } from "./fallback.js";
+import { newCallId } from "./receipts.js";
+import { isCloud } from "../account/index.js";
 
 // A provider that failed is skipped for this long while it has fallbacks, so each turn does not wait on it again.
 const COOL_MS = 60000;
@@ -27,6 +29,8 @@ export class ChatBrain {
     this.cfg = cfg;
     this.fallbacks = fallbacksOf(cfg);
     this.cool = new Map(); // provider name -> time it may be tried again
+    this.calls = []; // receipt ids of the hosted calls this brain made (receipts.js)
+    this.troubles = 0; // model calls that failed, were retried or moved on
   }
 
   // The providers to try, in order: this one, then its fallbacks; one that failed lately goes last.
@@ -82,6 +86,7 @@ export class ChatBrain {
       return { text: stripThought(text), toolCalls: acc.calls, finishReason, ms: Date.now() - t0, firstTokenMs };
     } catch (e) {
       if (signal?.aborted) throw signal.reason;
+      this.troubles++;
       throw e;
     } finally {
       clearTimeout(timer);
@@ -123,10 +128,14 @@ ChatBrain.prototype.postTo = async function postTo(c, body, signal, onRetry, max
   const target = self ? { ...c, baseUrl: this.baseUrl } : c;
   for (let attempt = 0; ; attempt++) {
     let res;
+    // A hosted call carries a receipt id: the server tells what it cost, failed ones included (receipts.js).
+    const id = isCloud(c.name) ? newCallId() : null;
+    if (id) this.calls.push(id);
     try {
-      res = await postChat(target, body, { key, signal });
+      res = await postChat(target, body, { key, signal, ...(id && { headers: { "x-openskydive-call": id } }) });
     } catch (e) {
       if (signal?.aborted) throw signal.reason;
+      this.troubles++;
       const why = netCause(e);
       if (/ECONNREFUSED/.test(why) || attempt >= maxRetries) {
         const tries = attempt ? `, ${attempt + 1} attempts` : "";
@@ -138,6 +147,7 @@ ChatBrain.prototype.postTo = async function postTo(c, body, signal, onRetry, max
       continue;
     }
     if (res.ok) return res;
+    this.troubles++;
     const text = await res.text();
     // failFast: the cloud model takes over a used-up quota at once (fallback.js), so it is not retried.
     if (!RETRY.has(res.status) || attempt >= maxRetries || (this.failFast && quotaGone(res.status, text))) throw Object.assign(new Error(`${c.name}: HTTP ${res.status} ${text.slice(0, 400)}`), { status: res.status, switches: switchesOn(res.status) });

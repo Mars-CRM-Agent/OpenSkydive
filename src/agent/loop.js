@@ -24,6 +24,7 @@ import { Budget, wrapUp } from "./budget.js";
 import { observeApp } from "../screentext.js";
 import { laneOf } from "../tools.js";
 import { canvasNote } from "../canvas.js";
+import { runBilling, retryStatus } from "./receipts.js";
 
 const KEEP = { reset: false };
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
@@ -68,7 +69,8 @@ export class AgentRun {
   start(after) {
     this.done = (async () => { if (after) await after.catch(() => {}); return this.loop(); })()
       // A hosted live session refused for its plan (realtime.js closeError) ends like any task without a plan.
-      .catch((e) => { if (e.code === "no_plan") this.code = "no_plan"; return this.finish(false, `Error: ${e.message}`, "error", e.message); });
+      .catch((e) => { if (e.code === "no_plan") this.code = "no_plan"; return this.finish(false, `Error: ${e.message}`, "error", e.message); })
+      .then(async (r) => { await this.settled; return r; }); // the final event, with the server's receipts, is out
     return this.done;
   }
 
@@ -94,18 +96,14 @@ export class AgentRun {
     const ms = Date.now() - this.stats.started;
     this.result = { ok, text, state, ...(this.code && { code: this.code }), ...this.stats, ms };
     this.endMessage = message; // classified into an error code by the usage log, never sent
-    this.emit({ type: "final", ok, text, ...(this.code && { code: this.code }), ...this.fallback?.final(), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t.id, ...(this.video && { video_frames: this.video.sent, video_streamed: this.video.streamed }), ...(this.brain?.usage?.turns && { usage: { ...this.brain.usage } }) });
-    this.status(state, message);
+    const final = { type: "final", ok, text, ...(this.code && { code: this.code }), ...this.fallback?.final(), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t.id, ...(this.video && { video_frames: this.video.sent, video_streamed: this.video.streamed }), ...(this.brain?.usage?.turns && { usage: { ...this.brain.usage } }) };
+    // A run that had trouble says what its failed calls cost, from the server's receipts (receipts.js).
+    this.settled = runBilling(this, ok || state === "stopped").catch(() => null).then((billing) => { this.emit({ ...final, ...(billing && { billing }) }); this.status(state, message); });
     return this.result;
   }
 
   // Drop what a finished run no longer needs; its messages live on in the thread.
-  release() {
-    this.seen.clear();
-    this.latest.clear();
-    this.inbox = [];
-    this.thread = null;
-  }
+  release() { this.seen.clear(); this.latest.clear(); this.inbox = []; this.thread = null; }
 
   // The request for this turn.
   view() {
@@ -156,7 +154,7 @@ export class AgentRun {
           messages: this.view(), tools: this.tools(), signal,
           onThought: () => { if (!thinking) { thinking = true; this.status("thinking"); } },
           onText: (delta) => this.emit({ type: "text", delta }),
-          onRetry: (r) => this.status("planning", r.switched_to ? `${r.from} failed (${r.error ?? `HTTP ${r.status}`}), switching to ${r.switched_to}` : `${r.error ? `model unreachable (${r.error})` : `model busy (HTTP ${r.status})`}, retrying in ${Math.round(r.wait_ms / 1000)} s`),
+          onRetry: (r) => this.status(...retryStatus(r)),
           onToolCall: (call) => {
             const app = laneApp(call)?.toLowerCase();
             const after = app ? Promise.all([barrier, onApp.get(app)]) : Promise.all(execs);

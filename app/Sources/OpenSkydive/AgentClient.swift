@@ -130,7 +130,13 @@ struct AgentClient {
                 : code == "no_agent"
                 ? String(ui: "No agent is connected to the command bar. Connect one over MCP (for Claude Code: openskydive claude), or switch to Auto or Built-in planner in the Agent menu.")
                 : (o["text"] ?? o["answer"]) as? String ?? ""
-            return .final(runID: run, ok: o["ok"] as? Bool ?? true, text: CloudFallbackText.wrap(text, o["fallback"] as? [String: Any]), code: code)
+            let ok = o["ok"] as? Bool ?? true
+            let billing = o["billing"] as? [String: Any]
+            // A code's own sentence stays as it is, with what the task cost after it (issue #43).
+            let said = ["no_model", "no_plan", "no_agent"].contains(code ?? "")
+                ? ([text] + (billing.map { CloudFallbackText.credits($0, before: true) } ?? [])).joined(separator: " ")
+                : CloudFallbackText.wrap(text, ok: ok, fallback: o["fallback"] as? [String: Any], billing: billing)
+            return .final(runID: run, ok: ok, text: said, code: code)
         default:
             return nil
         }

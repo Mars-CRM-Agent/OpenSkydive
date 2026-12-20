@@ -693,13 +693,24 @@
   <data name="Fallback_TookOver_quota" xml:space="preserve"><value>{0} 的额度或余额用完了，这次改用云端模型 {1} 完成。</value></data>
   <data name="Fallback_TookOver_key" xml:space="preserve"><value>{0} 的 Key 无效或没有权限，这次改用云端模型 {1} 完成。</value></data>
   <data name="Fallback_TookOver_busy" xml:space="preserve"><value>{0} 一直提示繁忙（被限流），这次改用云端模型 {1} 完成。</value></data>
-  <data name="Fallback_TookOver_network" xml:space="preserve"><value>连不上 {0}（网络错误），这次改用云端模型 {1} 完成。</value></data>
-  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} 返回了错误，这次改用云端模型 {1} 完成。</value></data>
+  <data name="Fallback_TookOver_network" xml:space="preserve"><value>连不上 {0}（网络不通），这次改用云端模型 {1} 完成。</value></data>
+  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} 没有正常响应，这次改用云端模型 {1} 完成。</value></data>
   <data name="Fallback_Failed_quota" xml:space="preserve"><value>{0} 的额度或余额用完了。</value></data>
   <data name="Fallback_Failed_key" xml:space="preserve"><value>{0} 的 Key 无效或没有权限。</value></data>
   <data name="Fallback_Failed_busy" xml:space="preserve"><value>{0} 一直提示繁忙（被限流）。</value></data>
-  <data name="Fallback_Failed_network" xml:space="preserve"><value>连不上 {0}（网络错误）。</value></data>
-  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} 返回了错误。</value></data>
+  <data name="Fallback_Failed_network" xml:space="preserve"><value>连不上 {0}（网络不通）。</value></data>
+  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} 没有正常响应。</value></data>
   <data name="Fallback_NextPlan" xml:space="preserve"><value>在“设置 › 账号”选一个套餐，云端模型就能接手这类任务；或在“设置 › 模型”修好所选模型。</value></data>
   <data name="Fallback_NextSignIn" xml:space="preserve"><value>在“设置 › 账号”登录，云端模型就能接手这类任务；或在“设置 › 模型”修好所选模型。</value></data>
+  <data name="Fallback_OwnKeyFree" xml:space="preserve"><value>出问题的那次调用用的是你自己的 Key 或服务，没有扣 OpenSkydive 积分。</value></data>
+  <data name="Fallback_Retried" xml:space="preserve"><value>中途有 {0} 次调用没成功，已自动重试并完成任务。</value></data>
+  <data name="Fallback_NotFinished" xml:space="preserve"><value>这次任务没能完成。</value></data>
+  <data name="Fallback_FailedCharged" xml:space="preserve"><value>没成功的调用计了 {0} 积分。</value></data>
+  <data name="Fallback_FailedFree" xml:space="preserve"><value>没成功的 {0} 次调用未扣积分。</value></data>
+  <data name="Fallback_StepsUsed" xml:space="preserve"><value>已完成的步骤用了 {0} 积分。</value></data>
+  <data name="Fallback_CloudUsed" xml:space="preserve"><value>云端模型完成这次任务用了 {0} 积分。</value></data>
+  <data name="Fallback_NoCharge" xml:space="preserve"><value>本次未扣积分。</value></data>
+  <data name="Fallback_Details" xml:space="preserve"><value>详情：{0}</value></data>
+  <data name="Word_Switching" xml:space="preserve"><value>已改用</value></data>
+  <data name="Word_Retrying" xml:space="preserve"><value>正在重试</value></data>
 </root>

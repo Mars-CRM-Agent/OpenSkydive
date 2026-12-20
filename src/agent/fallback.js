@@ -79,7 +79,7 @@ export class CloudFallback {
     // over before any tool ran answered "75" for "在计算器里算 300÷4" and never opened Calculator (e2e 2026-12-20).
     run.thread?.push({ role: "user", content: `(OpenSkydive: the model that was working on this task, ${this.used.from}, failed. You continue it now. Nothing has been done in any app except what the tool results above show: do the task in the app with the tools, then answer from what the app shows.)` }, { kind: "fallback", run: run.id });
     run.emit({ type: "fallback", ...this.used, provider: this.cloud.name });
-    run.status("planning", `${this.used.from} failed (${reason}), continuing on ${this.used.to}`);
+    run.status("switching", this.used.to); // "改用 · Mars-2.0 Flare": the run goes on, no "failed" word
     return true;
   }
 
@@ -91,6 +91,7 @@ export class CloudFallback {
 // (not the stateful raw log), and screenshots follow its coordinate convention.
 export function switchBrain(run, brain) {
   try { run.brain.close?.(); } catch { /* closing anyway */ }
+  run.brains = [...(run.brains ?? [run.brain]), brain]; // every brain's hosted calls get their receipts read (receipts.js)
   if (run.video) { run.stats.video_frames = run.video.sent; run.video.stop().catch(() => {}); run.video = null; }
   run.brain = brain;
   run.stateful = brain?.stateful === true;

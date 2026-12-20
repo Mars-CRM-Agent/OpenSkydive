@@ -62,3 +62,5 @@
 /* Realtime audio (src/voice/live.js, src/agent/listener.js) */
 "Realtime audio needs a Gemini Live key: add it under Settings > Model > Live video." = "实时原声需要 Gemini Live 密钥：请在 设置 > 模型 > 实时视频 中添加。";
 "Gemini Live keeps closing the voice session" = "Gemini Live 反复关闭语音会话";
+"Switching" = "已改用";
+"Retrying" = "正在重试";
