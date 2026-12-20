@@ -44,6 +44,10 @@ export class Points {
     if (!this.shoot) throw new Error(`point shots are not available on ${process.platform}`);
     mkdirSync(this.dir, { recursive: true });
     const b = this.store.batch(batch);
+    // The same words at the same spot again (a take heard twice, a partial revised): the shot already kept.
+    const prev = b.marks.at(-1), words0 = clip(said ?? note ?? "", 400);
+    if (prev && num(x) !== null && prev.x === Math.round(x) && prev.y === Math.round(y) && (prev.said ?? prev.note ?? "") === words0 &&
+        this.store.now() - Date.parse(prev.at) < 60_000) return { batch: b.batch, dir: b.dir, notes: `${b.dir}/notes.md`, mark: prev, repeated: true };
     const n = b.marks.length + 1;
     const paths = this.store.paths(b, n);
     const words = clip(said ?? note ?? "", 120);

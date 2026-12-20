@@ -220,3 +220,16 @@ test("model: the planner reads the marked image and close-up and answers; an emp
   await points.capture({ said: "这里" });
   await assert.rejects(points.forward({ target: "model" }), /returned no answer/);
 });
+
+test("capture: the same words at the same spot within a minute keep the first shot", async () => {
+  const calls = [];
+  const points = make({ calls });
+  const a = await points.capture({ x: 10, y: 20, said: "这个效果" });
+  const b = await points.capture({ x: 10, y: 20, said: "这个效果" });
+  assert.equal(b.repeated, true);
+  assert.equal(b.mark.n, 1);
+  assert.equal(calls.length, 1);
+  const c = await points.capture({ x: 10, y: 20, said: "放到这里" });
+  assert.equal(c.mark.n, 2);
+  assert.equal(a.batch, c.batch);
+});
