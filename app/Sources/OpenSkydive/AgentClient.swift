@@ -124,7 +124,9 @@ struct AgentClient {
             // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
             let code = o["code"] as? String
             let text = code == "no_model"
-                ? String(ui: "No model is set up yet. Sign in under Settings › Account to use the free hosted model, or add a model under Settings › Model.")
+                ? String(ui: "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.")
+                : code == "free_used"
+                ? String(ui: "You have used the free credits for trying OpenSkydive without an account. Sign in to get the free trial: 2,000 credits for 30 days.")
                 : code == "no_plan"
                 ? String(ui: "Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model.")
                 : code == "no_agent"

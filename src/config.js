@@ -9,7 +9,10 @@ import { platform } from "./platform/index.js";
 import { CONVENTIONS } from "./vision/grounding.js";
 import { savedKey } from "./provider-keys.js";
 
-// Default: Qwen4 served locally by oMLX with reasoning off (fast grounding).
+// The built-in local preset: Qwen4 served by oMLX with reasoning off (fast grounding). It is the vision model behind
+// the MCP tools until the user sets another, but no longer the command bar's planner: that default is the hosted
+// Mars-2.0 Flare, which needs sign-in (founder 2026-12-21, src/agent/planner-pick.js); this preset plans only when
+// the user picks it or its server answers.
 export const DEFAULT_PROVIDER = {
   name: "local-qwen4",
   baseUrl: "http://127.0.0.1:8130/v1",
@@ -94,6 +97,8 @@ export function loadConfig(env = process.env) {
     provider,
     providers: providers.map((p) => (p.name === provider.name ? provider : p)),
     agent: agentCfg,
+    // OPENSKYDIVE_PROVIDER names the active provider on purpose, so even the built-in preset counts as the user's pick.
+    ...(env.OPENSKYDIVE_PROVIDER && { explicitProvider: true }),
     mcpOutputMode,
     ...(configError && { configError }),
     ...(configWarning && { configWarning }),

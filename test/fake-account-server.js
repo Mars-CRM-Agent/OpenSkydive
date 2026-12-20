@@ -3,6 +3,8 @@
 // service with OPENSKYDIVE_ACCOUNT_API=http://127.0.0.1:<port>. Its /openskydive/connect page
 // approves at once, as a signed-in user who clicked "Connect". From the shell, --plan trial|starter|none,
 // --used N --limit N and --notice set the account it reports (the app's plan sheet and notice captures).
+// Signed out, it issues osa_ install tokens worth 200 free credits (docs/account.md "Free credits without signing
+// in"); its model answers "Done." and costs --free-cost credits (default 40) a call, then 402 sign_in_required.
 import { createServer } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -22,10 +24,10 @@ export const GIFT_NOTICE = {
 
 const b64url = (buf) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1000 }, notices = [], cnyMethods } = {}) {
+export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1000 }, notices = [], cnyMethods, freeCost = 40, freeIssue = true } = {}) {
   const codes = new Map(); // code -> {challenge, redirect}
   const tokens = new Set();
-  const state = { notes: [], logs: [], checkouts: [], skills: [], plan, credits, notices, seen: [], orders: new Map(), cnyMethods }; // orders: order_no -> {plan, status}
+  const state = { notes: [], logs: [], checkouts: [], skills: [], plan, credits, notices, seen: [], orders: new Map(), cnyMethods, installs: new Map(), freeCost, freeIssue, modelCalls: [] }; // orders: order_no -> {plan, status}; installs: token -> credits
   const account = () => ({
     user_id: "u-test", email: "test@example.com", plan: state.plan, plan_ends_at: state.plan ? "2027-01-16T00:00:00Z" : null,
     credits: state.credits,
@@ -38,6 +40,13 @@ export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1
     } : null,
     live: state.plan ? { path: "/api/openskydive/v1/live", model: "Mars-Live 1.0" } : null,
   });
+  const installJson = (c) => ({ id: "i-test", credits: c, gateway: {
+    base_url: `${server.base}/api/openskydive/v1`, model: "Mars-2.0 Flare", convention: "norm1000", context_tokens: 65536,
+    models: [{ id: "Mars-2.0 Flare", convention: "norm1000", reasoning_style: "openai", default_reasoning: "low" }] } });
+  const done = (res) => {
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: "Done." }, index: 0 }] })}\n\ndata: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop", index: 0 }], usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 } })}\n\ndata: [DONE]\n\n`);
+  };
   const json = (res, status, body) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://x");
@@ -63,6 +72,20 @@ export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1
       const t = `osd_${b64url(randomBytes(24))}`;
       tokens.add(t);
       return json(res, 200, { token: t, account: account() });
+    }
+    if (p === "/api/openskydive/install/token" && req.method === "POST") {
+      if (!state.freeIssue) return json(res, 429, { error: "too_many_installs", message: "Too many new installs from this network today." });
+      const t = `osa_${b64url(randomBytes(24))}`;
+      state.installs.set(t, { used: 0, limit: 200 });
+      return json(res, 200, { token: t, install: installJson(state.installs.get(t)) });
+    }
+    const install = state.installs.get(token);
+    if (install && p === "/api/openskydive/install/me") return json(res, 200, { install: installJson(install) });
+    if (install && p === "/api/openskydive/v1/chat/completions") {
+      state.modelCalls.push({ token, model: body.model });
+      if (install.used >= install.limit) return json(res, 402, { error: "sign_in_required", message: "The free credits are used up. Sign in to get the free trial." });
+      install.used = Math.min(install.limit, install.used + state.freeCost);
+      return done(res);
     }
     if (p === "/api/openskydive/plans") return json(res, 200, { plans: PLANS, ...(state.cnyMethods ? { cny_methods: state.cnyMethods } : {}) });
     if (!authed) return json(res, 401, { error: "unauthorized" });
@@ -118,6 +141,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     credits: { used: Number(arg("--used") ?? 10), limit: Number(arg("--limit") ?? 1000) },
     notices: process.argv.includes("--notice") ? [GIFT_NOTICE] : [],
     cnyMethods: cnyMethodsArg ? cnyMethodsArg.split(",").filter(Boolean) : undefined,
+    freeCost: Number(arg("--free-cost") ?? 40),
   }).start(Number(process.argv[2]?.startsWith("--") ? 18791 : process.argv[2] ?? 18791));
   console.log(`fake account server on ${s.base}`);
 }

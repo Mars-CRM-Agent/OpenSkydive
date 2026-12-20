@@ -590,7 +590,7 @@
 "A task the agent finished" = "代理程式完成的任務";
 "Saved in the Keychain · paste to replace" = "已儲存在鑰匙圈中 · 貼上可取代";
 "Paste a key" = "貼上 Key";
-"No model is set up yet. Sign in under Settings › Account to use the free hosted model, or add a model under Settings › Model." = "還沒有可用的模型。請在「設定 › 帳號」中登入以使用免費的託管模型，或在「設定 › 模型」中新增模型。";
+"Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model." = "登入即可使用預設模型 Mars-2.0 Flare，新帳號贈送免費點數。也可以在「設定 › 模型」中新增自己的模型。";
 "Open Settings > Account" = "開啟「設定 › 帳號」";
 "Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model." = "你的帳號目前沒有有效方案，託管模型已停用。請在「設定 › 帳號」中選擇方案，或在「設定 › 模型」中新增模型。";
 "No agent is connected to the command bar. Connect one over MCP (for Claude Code: openskydive claude), or switch to Auto or Built-in planner in the Agent menu." = "沒有代理程式連線到命令列。請透過 MCP 接入命令列決策器（Claude Code 執行 openskydive claude），或在「代理程式」選單中切換為「自動」或「內建規劃器」。";
@@ -891,3 +891,9 @@
 "The cloud model used %@ credits for this task." = "雲端模型完成這次任務用了 %@ 點數。";
 "No credits were charged for this task." = "本次未扣點數。";
 "Details: %@" = "詳情：%@";
+
+/* Free credits without signing in (CreditsStrip, AgentClient) */
+"You have used the free credits for trying OpenSkydive without an account. Sign in to get the free trial: 2,000 credits for 30 days." = "免登入試用的免費點數已用完。登入即可開始免費試用：30 天 2,000 點數。";
+"Sign in to get the free trial: 2,000 credits for 30 days" = "登入即可開始免費試用：30 天 2,000 點數";
+"Free credits used up · sign in to keep going" = "免費點數已用完 · 登入後繼續使用";
+"%lld free credits left" = "免費點數剩餘 %lld";

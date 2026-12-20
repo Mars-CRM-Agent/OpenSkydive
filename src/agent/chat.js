@@ -6,6 +6,7 @@
 // as a JSON object, when the next call index starts, or when the stream ends.
 
 import { resolveApiKey } from "../config.js";
+import { FREE_USED_TEXT } from "../account/free.js";
 import { postChat } from "../relay/transport.js";
 import { fallbacksOf, switchesOn, unanswered } from "../relay/chain.js";
 import { quotaGone } from "./fallback.js";
@@ -166,6 +167,8 @@ ChatBrain.prototype.postTo = async function postTo(c, body, signal, onRetry, max
       attempt--;
       continue;
     }
+    // Signed out, the install's free credits are spent (account/free.js): the run asks for sign-in, no retry.
+    if (res.status === 402 && /sign_in_required/.test(text)) throw Object.assign(new Error(FREE_USED_TEXT), { status: 402, code: "free_used" });
     this.troubles++;
     // failFast: the cloud model takes over a used-up quota at once (fallback.js), so it is not retried.
     if (!RETRY.has(res.status) || attempt >= maxRetries || (this.failFast && quotaGone(res.status, text))) throw Object.assign(new Error(`${c.name}: HTTP ${res.status} ${text.slice(0, 400)}`), { status: res.status, switches: switchesOn(res.status) });

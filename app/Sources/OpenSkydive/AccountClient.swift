@@ -18,6 +18,8 @@ struct AccountStatus: Decodable, Equatable {
     var plan: String?
     var planEndsAt: String?
     var credits: Credits?
+    /// Signed out: the install's free credits on the hosted default (`free_credits`, docs/account.md "Free credits without signing in").
+    var freeCredits: Credits?
     var hostedModel: String?
     /// Mars Voice is included (signed in, a plan runs): MarsVoice.
     var voice = false

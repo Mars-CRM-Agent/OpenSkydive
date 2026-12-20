@@ -183,6 +183,7 @@ public sealed class AgentClient
         {
             "no_model" => OpenSkydive.Win.Shell.Loc.T("Agent_NoModel"),
             "no_plan" => OpenSkydive.Win.Shell.Loc.T("Agent_NoPlan"),
+            "free_used" => OpenSkydive.Win.Shell.Loc.T("Agent_FreeUsed"),
             "no_agent" => OpenSkydive.Win.Shell.Loc.T("Agent_NoAgent"),
             _ => null,
         };

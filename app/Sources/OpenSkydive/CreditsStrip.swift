@@ -10,14 +10,19 @@ struct CreditsStrip: View {
         if let left = watch.left {
             HStack(spacing: Pill.spacing) {
                 CreditsRing(share: left)
-                Text(Self.label(left, trial: watch.status.plan == "trial"))
+                Text(watch.free ? Self.freeLabel(watch.status.freeCredits) : Self.label(left, trial: watch.status.plan == "trial"))
                     .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
-                Button(String(ui: "Plans")) { watch.openPlans() }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .help("See every plan and what each adds")
-                topUp
+                if watch.free {
+                    capsule(String(ui: "Sign in"), action: watch.openAccount)
+                        .help("Sign in to get the free trial: 2,000 credits for 30 days")
+                } else {
+                    Button(String(ui: "Plans")) { watch.openPlans() }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .help("See every plan and what each adds")
+                    topUp
+                }
                 Button(action: watch.dismiss) {
                     Image(systemName: "xmark").imageScale(.small).foregroundStyle(.secondary)
                 }
@@ -33,8 +38,13 @@ struct CreditsStrip: View {
     }
 
     private var topUp: some View {
-        Button(action: watch.topUp) {
-            Text(String(ui: "Top up"))
+        capsule(String(ui: "Top up"), action: watch.topUp).help(topUpHelp)
+    }
+
+    /// The strip's main button: a white capsule with dark text.
+    private func capsule(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color.black.opacity(0.85))
                 .padding(.horizontal, 14)
@@ -43,7 +53,12 @@ struct CreditsStrip: View {
                 .opacity(watch.busy ? 0.6 : 1)
         }
         .buttonStyle(.plain)
-        .help(topUpHelp)
+    }
+
+    /// "120 free credits left" or "Free credits used up" (signed out; rounded down, so it never overstates).
+    static func freeLabel(_ c: AccountStatus.Credits?) -> String {
+        let left = Int(max(0, (c?.limit ?? 0) - (c?.used ?? 0)).rounded(.down))
+        return left <= 0 ? String(ui: "Free credits used up · sign in to keep going") : String(ui: "\(left) free credits left")
     }
 
     private var topUpHelp: String {

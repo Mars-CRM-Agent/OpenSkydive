@@ -9,7 +9,8 @@ namespace OpenSkydive.CommandBar;
 /// CreditsWatch.swift. Below half of the plan's credits the strip offers a top-up (the same plan bought again adds its
 /// credits to what is left, docs/account.md "Plans") and the plans dialog. The service re-reads the account from the
 /// server only when asked, so this asks: when the bar opens (at most once a minute) and every 5 minutes. Once the user
-/// has seen the strip (the bar closed while it showed), it rests for a day, except when credits run out.
+/// has seen the strip (the bar closed while it showed), it rests for a day, except when credits run out. Signed out,
+/// the install's free credits show from the start with Sign in (which brings the 2,000-credit trial).
 /// </summary>
 public static class CreditsWatch
 {
@@ -34,6 +35,10 @@ public static class CreditsWatch
     public static bool Busy { get; private set; }
     /// <summary>Opens Settings › Account with the plans dialog (ShellApp).</summary>
     public static Action OpenPlans { get; set; } = () => { };
+    /// <summary>Opens Settings › Account, for Sign in on the free-credits strip (HudWindow).</summary>
+    public static Action OpenAccount { get; set; } = () => { };
+    /// <summary>The strip counts the install's free credits (signed out), not a plan's.</summary>
+    public static bool Free => !Status.SignedIn;
     /// <summary>Raised on the UI thread when the strip's content changes.</summary>
     public static event Action? Changed;
 
@@ -57,7 +62,7 @@ public static class CreditsWatch
         {
             var s = await AccountClient.Status();
             Post(s);
-            if (s.SignedIn) Post(await AccountClient.Refresh());
+            Post(await AccountClient.Refresh()); // signed out too: gets or re-reads the free credits
             if (plans.Count == 0 && Left is not null)
             {
                 var r = await AccountClient.Plans();
@@ -79,7 +84,8 @@ public static class CreditsWatch
     public static void Update(AccountStatus s)
     {
         Status = s;
-        Left = Share(s) is { } share && share < Threshold && !Dismissed(s, share) && !Resting(share) ? share : null;
+        var threshold = s.SignedIn ? Threshold : 1.01; // free credits show from the first one spent
+        Left = Share(s) is { } share && share < threshold && !Dismissed(s, share) && !Resting(share) ? share : null;
         Changed?.Invoke();
     }
 
@@ -99,8 +105,9 @@ public static class CreditsWatch
 
     /// <summary>The share of the running plan's credits left, or null (signed out, no plan, no limit known).</summary>
     public static double? Share(AccountStatus s) =>
-        s.SignedIn && s.Plan is not null && s.CreditsLimit is > 0 and var limit
-            ? Math.Clamp((limit - (s.CreditsUsed ?? 0)) / limit, 0, 1) : null;
+        s.SignedIn
+            ? s.Plan is not null && s.CreditsLimit is > 0 and var limit ? Math.Clamp((limit - (s.CreditsUsed ?? 0)) / limit, 0, 1) : null
+            : s.FreeLimit is > 0 and var free ? Math.Clamp((free - (s.FreeUsed ?? 0)) / free, 0, 1) : null;
 
     /// <summary>Steps the strip comes back at after a dismiss: under half, a fifth, a twentieth, and used up.</summary>
     public static int Band(double share) => share <= 0 ? 0 : share < 0.05 ? 5 : share < 0.2 ? 20 : 50;

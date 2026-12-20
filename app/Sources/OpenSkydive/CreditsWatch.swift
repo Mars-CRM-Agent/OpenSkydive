@@ -1,7 +1,8 @@
 // The credits left on the account's plan, for the strip under the command bar (CreditsStrip). Below half of the
 // plan's credits the strip offers a top-up (the same plan bought again adds its credits to what is left, docs/account.md
 // "Plans") and the plans sheet. The service re-reads the account from the server only when asked, so this asks:
-// when the bar opens (at most once a minute) and every 5 minutes. Signed out, or with no plan, nothing shows.
+// when the bar opens (at most once a minute) and every 5 minutes. Signed out, the install's free credits show from the
+// start with Sign in (which brings the 2,000-credit trial); with no plan, nothing shows.
 // Once the user has seen the strip (the bar closed while it showed), it rests for a day, except when credits run out.
 import AppKit
 import Foundation
@@ -24,6 +25,10 @@ final class CreditsWatch: ObservableObject {
     @Published private(set) var busy = false
     /// Opens the plans window (AppDelegate).
     var openPlans: () -> Void = {}
+    /// Opens Settings > Account (HUDController), for Sign in on the free-credits strip.
+    var openAccount: () -> Void = {}
+    /// The strip counts the install's free credits (signed out), not a plan's.
+    var free: Bool { !status.signedIn }
     private var client: AccountClient?
     private var plans: [AccountPlan] = []
     private var livePlans = false
@@ -48,7 +53,8 @@ final class CreditsWatch: ObservableObject {
         Task {
             guard let s = try? await client.status() else { return }
             update(s)
-            guard s.signedIn, let fresh = try? await client.refresh() else { return }
+            // Signed out too: the refresh gets or re-reads the install's free credits.
+            guard let fresh = try? await client.refresh() else { return }
             update(fresh)
         }
     }
@@ -56,7 +62,8 @@ final class CreditsWatch: ObservableObject {
     func update(_ s: AccountStatus) {
         status = s
         let share = Self.share(s)
-        left = share.flatMap { $0 < Self.threshold && !dismissed(s, $0) && !resting($0) ? $0 : nil }
+        let threshold = s.signedIn ? Self.threshold : 1.01 // free credits show from the first one spent
+        left = share.flatMap { $0 < threshold && !dismissed(s, $0) && !resting($0) ? $0 : nil }
     }
 
     /// The strip was seen less than `rest` ago; "used up" always shows, since hosted models then stop.
@@ -72,9 +79,10 @@ final class CreditsWatch: ObservableObject {
         left = nil
     }
 
-    /// The share of the running plan's credits left, or nil (signed out, no plan, no limit known).
+    /// The share of the running plan's credits left, signed out of the free credits; nil without either.
     nonisolated static func share(_ s: AccountStatus) -> Double? {
-        guard s.signedIn, s.plan != nil, let c = s.credits, let limit = c.limit, limit > 0 else { return nil }
+        let credits = s.signedIn ? (s.plan != nil ? s.credits : nil) : s.freeCredits
+        guard let c = credits, let limit = c.limit, limit > 0 else { return nil }
         return min(1, max(0, (limit - (c.used ?? 0)) / limit))
     }
 

@@ -476,7 +476,7 @@
   <data name="Account_Sending" xml:space="preserve"><value>Sending…</value></data>
   <data name="Account_Sent" xml:space="preserve"><value>Sent. Quote ticket {0} when you contact support.</value></data>
   <data name="Account_NoAnswer" xml:space="preserve"><value>The service did not answer.</value></data>
-  <data name="Agent_NoModel" xml:space="preserve"><value>No model is set up yet. Sign in under Settings › Account to use the free hosted model, or add a model under Settings › Model.</value></data>
+  <data name="Agent_NoModel" xml:space="preserve"><value>Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.</value></data>
   <data name="Agent_NoPlan" xml:space="preserve"><value>Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model.</value></data>
   <data name="Agent_NoAgent" xml:space="preserve"><value>No agent is connected to the command bar. Connect Antigravity (openskydive antigravity), or switch to Auto or Built-in planner in the Agent menu.</value></data>
   <data name="Model_ApiKey" xml:space="preserve"><value>API key</value></data>
@@ -713,4 +713,8 @@
   <data name="Fallback_Details" xml:space="preserve"><value>Details: {0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>Switched to</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>Retrying</value></data>
+  <data name="Agent_FreeUsed" xml:space="preserve"><value>You have used the free credits for trying OpenSkydive without an account. Sign in to get the free trial: 2,000 credits for 30 days.</value></data>
+  <data name="Credits_SignInTip" xml:space="preserve"><value>Sign in to get the free trial: 2,000 credits for 30 days</value></data>
+  <data name="Credits_FreeUsedUp" xml:space="preserve"><value>Free credits used up · sign in to keep going</value></data>
+  <data name="Credits_FreeLeft" xml:space="preserve"><value>{0} free credits left</value></data>
 </root>

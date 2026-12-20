@@ -476,7 +476,7 @@
   <data name="Account_Sending" xml:space="preserve"><value>正在傳送⋯</value></data>
   <data name="Account_Sent" xml:space="preserve"><value>已傳送。聯絡客服時請提供工單編號 {0}。</value></data>
   <data name="Account_NoAnswer" xml:space="preserve"><value>服務沒有回應。</value></data>
-  <data name="Agent_NoModel" xml:space="preserve"><value>還沒有可用的模型。請在「設定 › 帳號」中登入以使用免費的託管模型，或在「設定 › 模型」中新增模型。</value></data>
+  <data name="Agent_NoModel" xml:space="preserve"><value>登入即可使用預設模型 Mars-2.0 Flare，新帳號贈送免費點數。也可以在「設定 › 模型」中新增自己的模型。</value></data>
   <data name="Agent_NoPlan" xml:space="preserve"><value>你的帳號目前沒有有效方案，託管模型已停用。請在「設定 › 帳號」中選擇方案，或在「設定 › 模型」中新增模型。</value></data>
   <data name="Agent_NoAgent" xml:space="preserve"><value>沒有代理程式連線到命令列。請透過 openskydive antigravity 接入 Antigravity，或在「代理程式」選單中切換為「自動」或「內建規劃器」。</value></data>
   <data name="Model_ApiKey" xml:space="preserve"><value>API Key</value></data>
@@ -713,4 +713,8 @@
   <data name="Fallback_Details" xml:space="preserve"><value>詳情：{0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>已改用</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>正在重試</value></data>
+  <data name="Agent_FreeUsed" xml:space="preserve"><value>免登入試用的免費點數已用完。登入即可開始免費試用：30 天 2,000 點數。</value></data>
+  <data name="Credits_SignInTip" xml:space="preserve"><value>登入即可開始免費試用：30 天 2,000 點數</value></data>
+  <data name="Credits_FreeUsedUp" xml:space="preserve"><value>免費點數已用完 · 登入後繼續使用</value></data>
+  <data name="Credits_FreeLeft" xml:space="preserve"><value>免費點數剩餘 {0}</value></data>
 </root>

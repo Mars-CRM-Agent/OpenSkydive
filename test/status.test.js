@@ -47,7 +47,7 @@ test("model status names the MCP vision model, its last client and the agent pla
 
 test("model status shows the hosted model a signed-in plan runs on, not the saved local pick (issue #13)", () => {
   const rt = { cfg: { provider: local, providers: [local, hosted], agent: { provider: "local-qwen4" } },
-    account: { hostedProvider: (preferred) => (preferred === "gateway" ? preferred : "gateway") } };
+    account: { token: "osd_x", hostedProvider: (preferred) => (preferred === "gateway" ? preferred : "gateway") } };
   assert.equal(modelStatus(rt).agent.provider, "gateway");
   rt.account = { hostedProvider: () => null }; // signed out, or "Use the hosted model" off
   assert.equal(modelStatus(rt).agent.provider, "local-qwen4");
