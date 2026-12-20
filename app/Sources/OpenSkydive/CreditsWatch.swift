@@ -47,11 +47,19 @@ final class CreditsWatch: ObservableObject {
     }
 
     /// The bar opened: re-read the account from the server unless that happened in the last minute.
-    func poke(force: Bool = false) {
+    /// A read that fails (the service still starting) leaves no refresh time and tries again in 3 s, up to `retries` times,
+    /// so the strip (free credits on a fresh install) shows once the service answers.
+    func poke(force: Bool = false, retries: Int = 20) {
         guard let client, force || Date().timeIntervalSince(lastRefresh) > 60 else { return }
         lastRefresh = Date()
         Task {
-            guard let s = try? await client.status() else { return }
+            guard let s = try? await client.status() else {
+                lastRefresh = .distantPast
+                guard retries > 0 else { return }
+                try? await Task.sleep(for: .seconds(3))
+                poke(force: true, retries: retries - 1)
+                return
+            }
             update(s)
             // Signed out too: the refresh gets or re-reads the install's free credits.
             guard let fresh = try? await client.refresh() else { return }

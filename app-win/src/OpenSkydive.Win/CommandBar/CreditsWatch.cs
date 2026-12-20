@@ -54,7 +54,9 @@ public static class CreditsWatch
     }
 
     /// <summary>The bar opened: re-read the account from the server unless that happened in the last minute.</summary>
-    public static async void Poke(bool force = false)
+    /// <summary>A read that fails (the service still starting) leaves no refresh time and tries again in 3 s, up to
+    /// <paramref name="retries"/> times, so the strip (free credits on a fresh install) shows once the service answers.</summary>
+    public static async void Poke(bool force = false, int retries = 20)
     {
         if (dispatcher is null || (!force && DateTime.UtcNow - lastRefresh < TimeSpan.FromMinutes(1))) return;
         lastRefresh = DateTime.UtcNow;
@@ -72,7 +74,12 @@ public static class CreditsWatch
                 Post(Status);
             }
         }
-        catch { } // the service is starting or stopped: keep the last answer
+        catch
+        {
+            // The service is starting or stopped: keep the last answer and ask again shortly.
+            lastRefresh = DateTime.MinValue;
+            if (retries > 0) { await Task.Delay(3000); Poke(force: true, retries: retries - 1); }
+        }
     }
 
     static void Post(AccountStatus s)
