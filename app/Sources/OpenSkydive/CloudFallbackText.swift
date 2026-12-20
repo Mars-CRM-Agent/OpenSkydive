@@ -35,7 +35,7 @@ enum CloudFallbackText {
             detail = raw.isEmpty ? "" : String(ui: "Details: \(raw)")
         }
         guard !said.isEmpty else { return answer }
-        let head = said.joined(separator: " ")
+        let head = said.reduce("") { $0.isEmpty || $0.hasSuffix("。") ? $0 + $1 : "\($0) \($1)" } // no space after "。"
         return detail.isEmpty ? head : "\(head)\n\n\(detail)"
     }
 

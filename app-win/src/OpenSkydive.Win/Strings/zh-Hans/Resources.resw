@@ -702,7 +702,7 @@
   <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} 没有正常响应。</value></data>
   <data name="Fallback_NextPlan" xml:space="preserve"><value>在“设置 › 账号”选一个套餐，云端模型就能接手这类任务；或在“设置 › 模型”修好所选模型。</value></data>
   <data name="Fallback_NextSignIn" xml:space="preserve"><value>在“设置 › 账号”登录，云端模型就能接手这类任务；或在“设置 › 模型”修好所选模型。</value></data>
-  <data name="Fallback_OwnKeyFree" xml:space="preserve"><value>出问题的那次调用用的是你自己的 Key 或服务，没有扣 OpenSkydive 积分。</value></data>
+  <data name="Fallback_OwnKeyFree" xml:space="preserve"><value>出问题的那次调用走的是你自己的 Key 或服务，没有扣 OpenSkydive 积分。</value></data>
   <data name="Fallback_Retried" xml:space="preserve"><value>中途有 {0} 次调用没成功，已自动重试并完成任务。</value></data>
   <data name="Fallback_NotFinished" xml:space="preserve"><value>这次任务没能完成。</value></data>
   <data name="Fallback_FailedCharged" xml:space="preserve"><value>没成功的调用计了 {0} 积分。</value></data>

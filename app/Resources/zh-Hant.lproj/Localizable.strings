@@ -882,7 +882,7 @@
 "%@ did not answer properly, so the cloud model %@ took over this task." = "%1$@ 沒有正常回應，這次改用雲端模型 %2$@ 完成。";
 "%@ could not be reached (no network connection)." = "連不上 %@（網路不通）。";
 "%@ did not answer properly." = "%@ 沒有正常回應。";
-"The call that failed used your own key or service, so no OpenSkydive credits were charged for it." = "出問題的那次呼叫用的是你自己的金鑰或服務，沒有扣 OpenSkydive 點數。";
+"The call that failed used your own key or service, so no OpenSkydive credits were charged for it." = "出問題的那次呼叫走的是你自己的金鑰或服務，沒有扣 OpenSkydive 點數。";
 "%lld call(s) failed along the way and were retried, and the task finished." = "途中有 %lld 次呼叫沒成功，已自動重試並完成任務。";
 "This task could not be finished." = "這次任務沒能完成。";
 "%@ credits were charged for the calls that failed." = "沒成功的呼叫計了 %@ 點數。";

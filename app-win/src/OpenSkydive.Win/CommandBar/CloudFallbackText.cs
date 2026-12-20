@@ -45,7 +45,7 @@ public static class CloudFallbackText
             detail = raw.Length == 0 ? "" : string.Format(Loc.T("Fallback_Details"), raw);
         }
         if (said.Count == 0) return answer;
-        var head = string.Join(" ", said);
+        var head = said.Aggregate("", (a, s) => a.Length == 0 || a.EndsWith('。') ? a + s : $"{a} {s}"); // no space after "。"
         return detail.Length == 0 ? head : $"{head}\n\n{detail}";
     }
 

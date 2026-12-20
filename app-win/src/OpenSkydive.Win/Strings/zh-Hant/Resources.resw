@@ -702,7 +702,7 @@
   <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} 沒有正常回應。</value></data>
   <data name="Fallback_NextPlan" xml:space="preserve"><value>在「設定 › 帳號」選一個方案，雲端模型就能接手這類任務；或在「設定 › 模型」修好所選模型。</value></data>
   <data name="Fallback_NextSignIn" xml:space="preserve"><value>在「設定 › 帳號」登入，雲端模型就能接手這類任務；或在「設定 › 模型」修好所選模型。</value></data>
-  <data name="Fallback_OwnKeyFree" xml:space="preserve"><value>出問題的那次呼叫用的是你自己的金鑰或服務，沒有扣 OpenSkydive 點數。</value></data>
+  <data name="Fallback_OwnKeyFree" xml:space="preserve"><value>出問題的那次呼叫走的是你自己的金鑰或服務，沒有扣 OpenSkydive 點數。</value></data>
   <data name="Fallback_Retried" xml:space="preserve"><value>途中有 {0} 次呼叫沒成功，已自動重試並完成任務。</value></data>
   <data name="Fallback_NotFinished" xml:space="preserve"><value>這次任務沒能完成。</value></data>
   <data name="Fallback_FailedCharged" xml:space="preserve"><value>沒成功的呼叫計了 {0} 點數。</value></data>
