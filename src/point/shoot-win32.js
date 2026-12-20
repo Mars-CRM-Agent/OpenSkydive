@@ -47,8 +47,9 @@ if ($a.caption) {
   $pad = 14 * $s; $maxW = $bmp.Width - 16 * $s - 2 * $pad
   $sz = $g.MeasureString([string]$a.caption, $font, [int]$maxW)
   $bw = $sz.Width + 2 * $pad; $bh = $sz.Height + 2 * $pad
-  $top = $py + $r + 12 * $s; if ($top + $bh -gt $bmp.Height - 8 * $s) { $top = [Math]::Max(8 * $s, $py - $r - 12 * $s - $bh) }
-  $left = [Math]::Max(8 * $s, [Math]::Min($bmp.Width - $bw - 8 * $s, $px - $bw / 2))
+  # A band at the bottom centre, so the words never cover what the ring points at; above the ring when it sits there.
+  $top = $bmp.Height - $bh - 40 * $s; if ($py + $r -gt $top) { $top = [Math]::Max(8 * $s, $py - $r - 16 * $s - $bh) }
+  $left = ($bmp.Width - $bw) / 2
   $path = New-Object System.Drawing.Drawing2D.GraphicsPath; $d = 20 * $s
   $path.AddArc([single]$left, [single]$top, [single]$d, [single]$d, 180, 90); $path.AddArc([single]($left + $bw - $d), [single]$top, [single]$d, [single]$d, 270, 90)
   $path.AddArc([single]($left + $bw - $d), [single]($top + $bh - $d), [single]$d, [single]$d, 0, 90); $path.AddArc([single]$left, [single]($top + $bh - $d), [single]$d, [single]$d, 90, 90); $path.CloseFigure()

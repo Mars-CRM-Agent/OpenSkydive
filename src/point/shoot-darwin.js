@@ -77,8 +77,10 @@ function run(argv) {
     $.NSGraphicsContext.setCurrentContext($.NSGraphicsContext.graphicsContextWithBitmapImageRep(rep));
     const t = text(a.caption, 22 * s, false, color(0xffffff, 1));
     const pad = 14 * s, bh = t.size.height + 2 * pad;
-    const top = cy - r - 12 * s - bh > 8 * s ? cy - r - 12 * s - bh : Math.min(H - bh - 8 * s, cy + r + 12 * s);
-    const bw = Math.min(W - 16 * s, t.size.width + 2 * pad), left = Math.max(8 * s, Math.min(W - bw - 8 * s, cx - bw / 2));
+    // A band at the bottom centre (bottom-left origin), so the words never cover what the ring points at;
+    // above the ring instead when the ring sits in that band.
+    const bw = Math.min(W - 16 * s, t.size.width + 2 * pad), left = (W - bw) / 2;
+    const top = cy - r < 40 * s + bh ? Math.min(H - bh - 40 * s, cy + r + 16 * s) : 40 * s;
     color(0x1c1c1e, 0.82).setFill;
     $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius($.NSMakeRect(left, top, bw, bh), 10 * s, 10 * s).fill;
     t.str.drawInRectWithAttributes($.NSMakeRect(left + pad, top + pad * 0.8, bw - 2 * pad, t.size.height), t.attrs);

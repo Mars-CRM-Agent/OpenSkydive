@@ -34,11 +34,27 @@ export function bodyOf(b, message, prefix) {
   return `${head}${notes(b)}\nSent by OpenSkydive point shots. Folder: ${b.dir}\n`;
 }
 
+// The bot as Orca names it: a name said aloud ("OpenSkydive") becomes the one bot whose name contains it
+// ("OpenSkydive项目"), from `orca bot list`. An exact name, no match or several matches stay as given.
+export function matchBot(said, listing) {
+  const names = [...String(listing).matchAll(/^(?:"bot:([^"\n]+)"|bot:(\S+))/gm)].map((m) => (m[1] ?? m[2]).trim());
+  const norm = (s) => s.toLowerCase().replace(/[\s_\-·]+/g, "");
+  if (names.includes(said)) return said;
+  const hits = names.filter((n) => norm(n).includes(norm(said)) || norm(said).includes(norm(n)));
+  return hits.length === 1 ? hits[0] : said;
+}
+
+const botList = (cli, run) => new Promise((ok) => run(cli, ["bot", "list"], { timeout: 15000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out) => ok(e ? "" : String(out))));
+
 export function sendToOrca(b, { bot, chat = "new", message, prefix, cli, run = execFile } = {}) {
   if (!bot) return Promise.reject(new Error("no bot: give `to` (an Orca bot's name) or set point.forward.bot in config.json"));
   if (!cli) return Promise.reject(new Error("the orca CLI was not found: install Orca or set point.forward.orcaCli"));
   const file = join(b.dir, "forward.md");
   writeFileSync(file, bodyOf(b, message, prefix));
+  return botList(cli, run).then((listing) => send(b, { bot: matchBot(bot, listing), chat, message, file, cli, run }));
+}
+
+function send(b, { bot, chat, message, file, cli, run }) {
   const args = ["orchestration", "send", "--to", `bot:${bot}`, "--type", "handoff", "--subject", subjectOf(b, message), "--body-file", file];
   if (chat && chat !== "home") args.push("--chat", chat);
   return new Promise((ok, fail) => run(cli, args, { timeout: 30000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {

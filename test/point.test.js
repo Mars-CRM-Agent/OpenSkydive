@@ -8,7 +8,7 @@ import { deictics, isDeictic } from "../src/point/deixis.js";
 import { pointConfig, defaultPointDir } from "../src/point/config.js";
 import { Points } from "../src/point/index.js";
 import { withPointShots, pointLine } from "../src/point/context.js";
-import { bodyOf, orcaCli, sendToOrca, subjectOf } from "../src/point/forward.js";
+import { bodyOf, matchBot, orcaCli, sendToOrca, subjectOf } from "../src/point/forward.js";
 import { forwardPoints, wantsForward } from "../src/point/agent-tool.js";
 import { pointRoute } from "../src/point/http.js";
 import { pointOp } from "../src/discovery/catalog-point.js";
@@ -94,8 +94,16 @@ test("orca: the CLI gets a handoff to the bot with the notes as body", async () 
   const a = await points.capture({ said: "我要把这个效果加到我们的产品当中" });
   const b = points.get(a.batch);
   let seen;
-  const run = (cli, args, opts, cb) => { seen = { cli, args, body: readFileSync(args[args.indexOf("--body-file") + 1], "utf8") }; cb(null, "sent msg_1", ""); };
-  const r = await sendToOrca(b, { bot: "OpenSkydive项目", chat: "new", message: "演示，无需处理", cli: "/x/orca", run });
+  const listing = `"bot:Mars项目" (claude)  id address: bot:1\n"bot:OpenSkydive项目" (claude)  id address: bot:2\nbot:Relip (claude)  id address: bot:3\n`;
+  const run = (cli, args, opts, cb) => {
+    if (args[0] === "bot") return cb(null, listing, "");
+    seen = { cli, args, body: readFileSync(args[args.indexOf("--body-file") + 1], "utf8") }; cb(null, "sent msg_1", "");
+  };
+  assert.equal(matchBot("OpenSkydive", listing), "OpenSkydive项目");
+  assert.equal(matchBot("relip", listing), "Relip");
+  assert.equal(matchBot("项目", listing), "项目"); // two bots match: left as said
+  assert.equal(matchBot("QA", ""), "QA");
+  const r = await sendToOrca(b, { bot: "OpenSkydive", chat: "new", message: "演示，无需处理", cli: "/x/orca", run });
   assert.deepEqual(seen.args.slice(0, 6), ["orchestration", "send", "--to", "bot:OpenSkydive项目", "--type", "handoff"]);
   assert.deepEqual(seen.args.slice(-2), ["--chat", "new"]);
   assert.match(seen.body, /^演示，无需处理\n/);
