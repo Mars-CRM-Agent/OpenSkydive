@@ -31,7 +31,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     }
 
     /// `--settings-sheet <id>` opens that card's setup sheet on the first pane: an agent id on Connected Agents
-    /// (AgentCatalog), a provider name on Model (ModelPreset). For scripted screenshots.
+    /// (AgentCatalog), a provider name on Model (ModelPreset), or "relay" for the Add a relay sheet. For scripted screenshots.
     static var initialSheet: String? {
         guard let i = CommandLine.arguments.firstIndex(of: "--settings-sheet"), i + 1 < CommandLine.arguments.count
         else { return nil }

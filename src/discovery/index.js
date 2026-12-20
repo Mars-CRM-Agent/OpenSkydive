@@ -9,6 +9,7 @@ import { decodePng } from "../executor/native/png.js";
 import { planSchedule } from "../jianying/step.js";
 import { callsText } from "../jianying/rebuild.js";
 import { checkAppGrant, appNotAllowedResult } from "../tokens.js";
+import { providerOp } from "../provider-ops.js";
 
 const BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
 const BY_DOMAIN = new Map(DOMAINS.map((d) => [d.app, d]));
@@ -196,6 +197,12 @@ export async function executeAction(rt, args = {}, client = "unknown", hooks = {
   if (action.kind === "desk_status") {
     const mode = rt.cfg?.mcpOutputMode ?? "compatible";
     return jsonResult({ ok: true, action_id: action.id, desk: deskStatus(rt.deskDir), lanes: rt.lanes.detail() }, false, mode, "desk.status ok; full result is in structuredContent.");
+  }
+  if (action.kind === "providers") {
+    // A client limited to some apps must not redirect where screenshots go (docs/client-tokens.md).
+    if (hooks.grant && action.write) return errResult("token_scope_denied", `${action.id} needs a full-access client; this token is limited to some apps`);
+    const r = await providerOp(rt, action.op, input, { client });
+    return jsonResult({ action_id: action.id, ...r }, r.ok === false && !!r.error);
   }
   if (action.kind === "jianying_plan") {
     try {

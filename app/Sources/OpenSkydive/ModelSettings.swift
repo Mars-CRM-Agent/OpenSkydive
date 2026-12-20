@@ -1,5 +1,5 @@
-// Model settings: model cards to pick or set up (ModelCardsSection), the vision/agent provider (written to
-// config.json), speed, custom instructions and resetting the agent's memory.
+// Model settings: model cards to pick or set up (ModelCardsSection), relays and custom APIs (RelayCardsSection),
+// the vision/agent provider (written to config.json), speed, custom instructions and resetting the agent's memory.
 import SwiftUI
 
 struct ModelSettings: View {
@@ -17,6 +17,7 @@ struct ModelSettings: View {
                 config.save()
                 supervisor.restartOwnedService()
             }
+            RelayCardsSection(config: config, supervisor: supervisor)
             Section("Provider") {
                 Picker("Active provider", selection: $config.active) {
                     ForEach(config.providers) { Text($0.name).tag($0.name) }

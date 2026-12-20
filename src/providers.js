@@ -1,0 +1,130 @@
+// Model providers as a user manages them: add a relay (中转站) or any OpenAI-compatible endpoint, switch to it,
+// test it, remove it. One write path for the app's Settings (POST /providers/*) and for agents over MCP
+// (execute_action providers.*, src/discovery/providers.js), docs/relay-providers.md.
+//
+// config.json keeps the provider entries (unrelated keys survive every write); an API key set here goes to
+// provider-keys.json in the state folder (mode 0600), never to config.json, and is read by resolveApiKey.
+// No function here logs or returns a key: results say only where a key comes from.
+import { existsSync, readFileSync } from "node:fs";
+import { storedKeyVar, DEFAULT_PROVIDER } from "./config.js";
+import { isCloud } from "./account/index.js";
+
+import { readKeys, writeKeys, writeAtomic, savedKey } from "./provider-keys.js";
+
+export const USES = ["both", "vision", "planner"];
+
+// Every literal key and anything shaped like a bearer secret is masked before text leaves this module.
+export function redact(text, ...keys) {
+  let s = String(text ?? "");
+  for (const k of keys) if (k && k.length >= 4) s = s.split(k).join("***");
+  return s.replace(/\b(sk|ak|key|pk)-[A-Za-z0-9_-]{8,}/g, "$1-***").replace(/(Bearer\s+)\S+/gi, "$1***");
+}
+
+export function readRoot(file) {
+  if (!existsSync(file)) return {};
+  const v = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error(`${file} must be a JSON object`);
+  return v;
+}
+
+const writeRoot = (file, root) => writeAtomic(file, `${JSON.stringify(root, null, 2)}\n`, 0o644);
+
+/** Base URL as the Chat Completions client wants it: no trailing slash or endpoint, /v1 when no path was given. */
+export function normalizeBaseUrl(raw) {
+  let u;
+  try { u = new URL(String(raw ?? "").trim()); } catch { throw new Error("base_url must be a full URL such as https://relay.example.com/v1"); }
+  if (!/^https?:$/.test(u.protocol)) throw new Error("base_url must start with http:// or https://");
+  let path = u.pathname.replace(/\/+$/, "").replace(/\/(chat\/completions|completions|models)$/, "");
+  if (!path) path = "/v1";
+  return `${u.origin}${path}`;
+}
+
+export function checkName(name, providers = []) {
+  const n = String(name ?? "").trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/.test(n)) throw new Error("name must be 1-48 letters, digits, '.', '_' or '-', starting with a letter or digit");
+  if (isCloud(n)) throw new Error(`"${n}" is reserved for the hosted model`);
+  const twin = providers.find((p) => p.name !== n && storedKeyVar(p.name) === storedKeyVar(n));
+  if (twin) throw new Error(`"${n}" is too close to the existing provider "${twin.name}"; pick another name`);
+  return n;
+}
+
+const providersOf = (root) => (Array.isArray(root.providers) && root.providers.length ? root.providers.filter((p) => p?.name) : [{ ...DEFAULT_PROVIDER }]);
+
+/** Where a provider's key comes from: config, env, saved (provider-keys.json), app (the app's Keychain), command or none. */
+export function keySource(p, env = process.env) {
+  if (p.apiKey) return "config";
+  if (p.apiKeyEnv && env[p.apiKeyEnv]) return "env";
+  if (savedKey(p.name, env)) return "saved";
+  if (env[storedKeyVar(p.name)]) return "app";
+  if (Array.isArray(p.apiKeyCommand)) return "command";
+  return "none";
+}
+
+/** The providers in config.json with what serves now; never a key. hosted: the planner name the account forces, if any. */
+export function listProviders(file, { env = process.env, hosted = null } = {}) {
+  const root = readRoot(file);
+  const list = providersOf(root);
+  const vision = list.some((p) => p.name === root.provider) ? root.provider : list[0].name;
+  const chosenPlanner = list.some((p) => p.name === root.agent?.provider) ? root.agent.provider : vision;
+  return {
+    vision, planner: hosted ?? chosenPlanner, ...(hosted && { planner_note: `the hosted model ${hosted} plans while you are signed in with "Use the hosted model" on; ${chosenPlanner} plans once it is off` }),
+    providers: list.map((p) => ({
+      name: p.name, base_url: p.baseUrl, model: p.model, convention: p.convention ?? "norm1000", key: keySource(p, env),
+      in_use: [p.name === vision && "vision", p.name === (hosted ?? chosenPlanner) && "planner"].filter(Boolean),
+    })),
+  };
+}
+
+/** Add or update one provider (and its key); with use, switch to it. Returns what changed, never the key. */
+export function setProvider(file, input, { env = process.env } = {}) {
+  const root = readRoot(file);
+  const list = providersOf(root);
+  const name = checkName(input.name, list);
+  const old = list.find((p) => p.name === name);
+  if (!old && (!input.base_url || !input.model)) throw new Error("a new provider needs base_url and model");
+  const entry = { ...(old ?? { convention: "pixels", stream: true }), name };
+  if (input.base_url) entry.baseUrl = normalizeBaseUrl(input.base_url);
+  if (input.model) entry.model = String(input.model).trim();
+  if (input.convention) entry.convention = input.convention;
+  if (typeof input.stream === "boolean") entry.stream = input.stream;
+  const key = typeof input.api_key === "string" ? input.api_key.trim() : "";
+  if (key) {
+    // The saved key is the one used: drop sources that would win over it (resolveApiKey order).
+    delete entry.apiKey; delete entry.apiKeyEnv; delete entry.apiKeyCommand;
+    writeKeys({ ...readKeys(env), [name]: key }, env);
+  }
+  root.providers = old ? list.map((p) => (p.name === name ? entry : p)) : [...list, entry];
+  if (!root.provider) root.provider = list[0].name;
+  writeRoot(file, root);
+  const used = input.use ? useProvider(file, { name, for: input.for }) : null;
+  return { name, added: !old, base_url: entry.baseUrl, model: entry.model, convention: entry.convention, key: keySource(entry, env), ...(used && { switched: used.switched }) };
+}
+
+/** Make a provider the vision (grounding) provider, the planner, or both. */
+export function useProvider(file, { name, for: use = "both" } = {}) {
+  if (!USES.includes(use)) throw new Error(`for must be one of ${USES.join(", ")}`);
+  const root = readRoot(file);
+  const list = providersOf(root);
+  if (!list.some((p) => p.name === name)) throw new Error(`unknown provider "${name}"; providers.list names them`);
+  if (!Array.isArray(root.providers) || !root.providers.length) root.providers = list;
+  if (use !== "planner") root.provider = name;
+  if (use !== "vision") root.agent = { ...(root.agent ?? {}), provider: name };
+  writeRoot(file, root);
+  return { name, switched: use };
+}
+
+/** Remove a provider and its saved key. The last one stays; a removed active one hands over to the first left. */
+export function removeProvider(file, { name } = {}, { env = process.env } = {}) {
+  const root = readRoot(file);
+  const list = providersOf(root);
+  if (!list.some((p) => p.name === name)) throw new Error(`unknown provider "${name}"`);
+  if (list.length < 2) throw new Error("the last provider cannot be removed");
+  root.providers = list.filter((p) => p.name !== name);
+  if (root.provider === name || !root.provider) root.provider = root.providers[0].name;
+  if (root.agent?.provider === name) delete root.agent.provider;
+  writeRoot(file, root);
+  const keys = readKeys(env);
+  if (name in keys) { delete keys[name]; writeKeys(keys, env); }
+  return { name, removed: true, vision: root.provider };
+}
+

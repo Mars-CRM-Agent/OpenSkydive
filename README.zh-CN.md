@@ -324,6 +324,7 @@ HTTP API、事件、agent 设置与多目标定位详见 [docs/built-in-agent.md
 - [内置 agent 与 HTTP API](docs/built-in-agent.md) — `/agent`、`/agent/steer`、`/agent/stop`、SSE 事件与实时画面
 - [任务 API（`POST /agent/task`）](docs/agent-task.md) — 带权限范围与确认门控的多步骤任务
 - [视觉模型配置](docs/models.md) — 本地 Qwen4、Ollama、LM Studio、OpenRouter 与坐标约定
+- [中转站接入](docs/relay-providers.md) — 任何兼容 OpenAI 的中转站：在设置里或让 Agent 经 MCP 添加、测试、切换
 - [macOS 原生执行器](docs/native-executor.md) — `OpenSkydiveNative.app` 架构与已知例外
 - [Windows 11 执行器](docs/windows-executor.md) — `openskydive-native.exe` 契约与当前限制
 - [账户与托管套餐](docs/account.md) — 登录流程、设备令牌、日志上传与服务端 API

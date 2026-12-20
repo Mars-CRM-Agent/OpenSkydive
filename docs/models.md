@@ -32,3 +32,7 @@ Keychain on macOS and in Credential Manager on Windows, never in `config.json`; 
 starts in `OPENSKYDIVE_KEY_<NAME>` (the provider name in upper case, other characters as `_`), so it applies after
 the service restarts and does not reach a service started outside the app.
 
+A relay (中转站) or any other OpenAI-compatible API can be added, tested and switched to in Settings > Model >
+Relays and custom APIs, or by an agent over MCP (`providers.*` actions): [relay providers](relay-providers.md). Keys
+set that way live in `provider-keys.json` in the state folder and come third in the order above, after `apiKeyEnv`.
+

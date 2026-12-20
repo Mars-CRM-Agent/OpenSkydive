@@ -188,6 +188,23 @@ Model cards first (`ModelCards.swift`, sheet `ModelSetupSheet.swift`): header "C
 
 "Use" adds the preset to `providers` when no provider has that name, makes it active, stores pasted keys, saves and restarts the service. "Set up" on a local card opens a 580 × 600 sheet: 1. "Start the model server" (Ollama: `ollama pull <model>`; oMLX: serve a Qwen vision model under the model name) with a copyable prompt for any agent that can run commands; 2. "Check that it answers" ("Check connection": "Running and serving <model>.", "Nothing answers at <url> yet." or, in orange, the models it lists instead); 3. "Use it" ("Use this model", enabled once the server answers). `--settings-sheet local-qwen4|ollama` opens it for screenshots. The sections below are unchanged.
 
+Section "Relays and custom APIs" (`RelayCards.swift`, sheet `RelaySheet.swift`, client `RelayClient.swift`; issue #38, docs/relay-providers.md), between the model cards and Provider. Everything goes through the service (`GET /providers`, `POST /providers/{set,use,test,remove}`, src/provider-ops.js), the same code agents call with `execute_action providers.*`, so the Windows page needs no key store of its own for these: the service keeps such keys in `provider-keys.json` in its state folder (`%LOCALAPPDATA%\OpenSkydive` on Windows), never in config.json.
+
+| Element | Behaviour | Copy (verbatim) |
+|---|---|---|
+| Header | title 3 semibold over a callout | "Relays and custom APIs"; "Use a relay (中转站) or any OpenAI-compatible API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it." |
+| Empty / no service | callout, secondary | "No relay yet. Add one with its base URL, API key and model, or let an agent set it up." / "Start the OpenSkydive service to manage relays here." |
+| Buttons | "Add a relay" (prominent, opens the sheet); "Let an agent set it up" toggles a copyable prompt (`RelayClient.agentPrompt`, placeholders `<BASE_URL>`, `<API_KEY>`, `<MODEL>`, the service port; never a key) with "Copy prompt"; a red caption for a refused switch or removal | |
+| Card per provider not among `local-qwen4`, `ollama`, `openrouter` | monogram tile (two letters, teal to indigo), name, "<host> · <model>"; chips "In use" / "In use for clicks" / "In use for planning" (from `in_use`), "Online", "Key saved" or "No key" (orange), after a test "Connected · N ms" (green) or "HTTP <status>" / "Unreachable" (red); selected style when it serves anything | |
+| Card buttons | "Test" (spinner while running), "Edit" (sheet), "Use" (for both; hidden when it serves both), "…" menu with "Remove" (destructive) | |
+| Failed test | under the card: the error (red, 3 lines), the hint (secondary), and in orange "This relay does not list <model>. It lists: …" | |
+| Planner note | footer, orange, when a signed-in hosted model plans instead | service text |
+| Refresh | the list is read every 3 s while the page is open, so a relay an agent adds appears; when it changes, config.json is read again so Provider below matches | |
+
+Sheet (560 × 560): tile with `arrow.triangle.branch`, "Add a relay" / "Edit <name>", "Any OpenAI-compatible API: a relay (中转站), a gateway or your own server."; grouped form: Name (locked when editing), Base URL (prompt `https://relay.example.com/v1`), API key (secure; "Saved · paste to replace" when one exists, else "Paste a key"; an empty field keeps it), Model (with a "Pick" menu of the names the last test listed), Coordinates (`ConfigFile.conventions`, default `pixels`); caption "The key is kept on this Mac for OpenSkydive only, never in config.json or a log. Coordinates: pixels suits most hosted models; Qwen models answer in norm1000."; "Test connection" with "Connected in N ms" or the failed-test note; "Cancel", "Save", "Save and use" (default). "Save and use" switches only when the service's test passes; otherwise the sheet stays open on the reason. `--settings-sheet relay` opens it for screenshots.
+
+Windows: not built yet. The service side works there unchanged (agents can already add and switch relays over MCP); the WinUI page follows this table, with the Credential Manager key field under Provider dropping the provider's `provider-keys.json` entry when a key is pasted there (macOS: `ModelKeys.save` → `SavedKeyFile.move`).
+
 Section "Provider" (`ModelSettings.swift:17-35`)
 
 | Row | Control | Copy (verbatim) | Source |

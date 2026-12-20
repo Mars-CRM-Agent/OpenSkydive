@@ -24,6 +24,7 @@ import { voiceRoute, voiceUpgrade } from "./voice/routes.js";
 import { audioUpgrade } from "./agent/audio.js";
 import { doctorLines } from "./executor/native/doctor.js";
 import { guidesRoute } from "./guides.js";
+import { providersRoute } from "./provider-ops.js";
 import { TokenStore, authenticateRequest, defaultTokensPath, httpErrorJson } from "./tokens.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
@@ -137,6 +138,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     if (url.pathname.startsWith("/channel/")) return runs.channel.route(req, res, url);
     if (url.pathname.startsWith("/voice/")) return voiceRoute(req, res, url, voice);
     if (url.pathname === "/guides" || url.pathname.startsWith("/guides/")) return guidesRoute(req, res, url);
+    if (url.pathname === "/providers" || url.pathname.startsWith("/providers/")) return providersRoute(req, res, url, rt);
     if (url.pathname !== "/mcp") { res.writeHead(404).end(); return; }
     try {
       const chunks = [];

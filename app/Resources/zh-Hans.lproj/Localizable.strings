@@ -794,3 +794,29 @@
 "Credits used up · hosted models paused" = "积分已用完 · 托管模型已暂停";
 "%lld%% of free trial credits left" = "免费试用积分剩余 %lld%%";
 "%lld%% of credits left" = "积分剩余 %lld%%";
+
+/* Relays and custom APIs (RelayCards.swift, RelaySheet.swift, RelayClient.swift) */
+"Saved · paste to replace" = "已保存 · 粘贴可替换";
+"Start the OpenSkydive service to manage relays here." = "启动 OpenSkydive 服务后即可在此管理中转站。";
+"No relay yet. Add one with its base URL, API key and model, or let an agent set it up." = "还没有中转站。填入 Base URL、API Key 和模型添加一个，或让 Agent 帮你配置。";
+"Add a relay" = "添加中转站";
+"Let an agent set it up" = "让 Agent 配置";
+"Relays and custom APIs" = "中转站与自定义 API";
+"Use a relay (中转站) or any OpenAI-compatible API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it." = "使用中转站或任何兼容 OpenAI 的 API：填入 Base URL、你的 Key 和模型。可在这里切换，也可以让任意已连接的 Agent 代劳。";
+"In use for clicks" = "用于点击定位";
+"In use for planning" = "用于任务规划";
+"No key" = "未设 Key";
+"Key saved" = "Key 已保存";
+"Paste this into Claude Code, Codex or any agent connected to OpenSkydive, with your relay's details in place of <BASE_URL>, <API_KEY> and <MODEL>. The agent adds the relay, tests it and switches to it." = "把这段话粘贴到 Claude Code、Codex 或任何已连接 OpenSkydive 的 Agent，并把 <BASE_URL>、<API_KEY> 和 <MODEL> 换成你的中转站信息。Agent 会添加中转站、测试连通并切换过去。";
+"Connected · %lld ms" = "已连通 · %lld 毫秒";
+"Test" = "测试";
+"Unreachable" = "无法连接";
+"The OpenSkydive service did not answer." = "OpenSkydive 服务没有响应。";
+"This relay does not list %@. It lists: %@" = "该中转站没有列出 %1$@。它列出的是：%2$@";
+"Set up a relay (中转站) API for OpenSkydive. Base URL: <BASE_URL>. API key: <API_KEY>. Model: <MODEL>. Use OpenSkydive's MCP tools (its server is http://127.0.0.1:%@/mcp): call execute_action with action_id providers.set and input {name: a short name for this relay, base_url, api_key, model, use: true}. It saves the relay, tests the connection and switches OpenSkydive to it when the test passes. If the test fails, tell me test.error and test.hint. If test.model_listed is false, show me the names in test.models and ask which one to use. Never repeat the key back to me. Finally call execute_action with action_id providers.list and tell me which provider now serves vision and which one plans." = "请为 OpenSkydive 配置一个中转站 API。Base URL：<BASE_URL>。API Key：<API_KEY>。模型：<MODEL>。使用 OpenSkydive 的 MCP 工具（服务地址 http://127.0.0.1:%@/mcp）：调用 execute_action，action_id 为 providers.set，input 为 {name: 给这个中转站起的简短名称, base_url, api_key, model, use: true}。它会保存中转站、测试连通，测试通过后把 OpenSkydive 切换过去。如果测试失败，告诉我 test.error 和 test.hint。如果 test.model_listed 为 false，把 test.models 里的模型名列给我，问我用哪个。不要把 Key 复述给我。最后调用 execute_action，action_id 为 providers.list，告诉我现在哪个供应商负责视觉定位、哪个负责规划。";
+"The key is kept on this Mac for OpenSkydive only, never in config.json or a log. Coordinates: pixels suits most hosted models; Qwen models answer in norm1000." = "Key 只保存在这台 Mac 上供 OpenSkydive 使用，不会写进 config.json 或日志。坐标：多数云端模型用 pixels；Qwen 模型用 norm1000。";
+"Any OpenAI-compatible API: a relay (中转站), a gateway or your own server." = "任何兼容 OpenAI 的 API：中转站、网关或你自己的服务器。";
+"Edit %@" = "编辑 %@";
+"Pick" = "选择";
+"Connected in %lld ms" = "已连通，用时 %lld 毫秒";
+"Test connection" = "测试连接";

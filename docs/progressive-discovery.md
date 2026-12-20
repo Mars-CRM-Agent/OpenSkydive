@@ -24,7 +24,7 @@ This document specifies a progressive discovery layer modelled on the multi-step
 |---|---|---|
 | `observe` | Read an app's accessibility tree (and optional screenshot/OCR) | Existing tool |
 | `act` | Run a multi-step UI plan in one call (backward compatible) | Existing tool |
-| `list_apps` | List capability domains (`excel`, `jianying`, `canvas`, `desk`) with availability and action counts | No |
+| `list_apps` | List capability domains (`excel`, `jianying`, `canvas`, `desk`, `providers`) with availability and action counts | No |
 | `search_actions` | Keyword search across capabilities; returns at most 5 compact summaries by default | No |
 | `get_action_guide` | Return the full contract for one `action_id`: schema, platform/concurrency rules, notes, and example | Yes (single action) |
 | `execute_action` | Validate `input` against the action's schema and execute it through `Runtime` | Validates only |
@@ -57,7 +57,7 @@ Output JSON:
 
 Input:
 - `query` (string, required, nonempty, max 256 chars): keywords describing what the agent wants to do.
-- `app` (string, optional): restrict search to one capability domain id (`excel`, `jianying`, `canvas`, `desk`).
+- `app` (string, optional): restrict search to one capability domain id (`excel`, `jianying`, `canvas`, `desk`, `providers`).
 - `limit` (integer, optional, default 5, range 1–20).
 
 Output JSON:

@@ -55,6 +55,10 @@ final class ConfigFile: ObservableObject {
     /// The edited fields as last read or written: Settings > Model compares against it to show unsaved changes
     /// and to save them when the page closes, so an edit is never dropped silently.
     private var stored: NSDictionary = [:]
+    /// The file's modification date as last read or written: the service also writes it (a relay an agent added,
+    /// src/providers.js), and such a change is read again instead of being overwritten by an older copy.
+    private var diskStamp: Date?
+    private var onDisk: Date? { (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date }
 
     let url: URL = ConfigFile.defaultURL
 
@@ -76,6 +80,7 @@ final class ConfigFile: ObservableObject {
             }
             root = obj
         }
+        diskStamp = onDisk
         let loaded = (root["providers"] as? [[String: Any]])?.map(ProviderEntry.init(raw:)) ?? []
         providers = loaded.isEmpty ? [.localDefault] : loaded
         let storedActive = root["provider"] as? String ?? ""
@@ -98,8 +103,24 @@ final class ConfigFile: ObservableObject {
          "claudeModel": claudeModel, "speed": speed, "instructions": instructions, "liveOn": liveOn, "liveService": liveService, "liveModel": liveModel]
     }
 
+    /// Reads the file again when another writer changed it and nothing here is unsaved.
+    func reloadIfChangedOnDisk() {
+        if onDisk != diskStamp && !hasUnsavedChanges { load() }
+    }
+
     func save() {
         guard !unreadable else { return }
+        if onDisk != diskStamp {
+            // Changed by the service since it was read: with nothing edited here, take it as it is; otherwise
+            // start from it so keys written there survive, and write this page's edits over it.
+            if !hasUnsavedChanges { load(); return }
+            if let data = try? Data(contentsOf: url), let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+                root = obj
+                // A provider added there meanwhile (by an agent) stays.
+                let known = Set((stored["providers"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String } + providers.map(\.name))
+                providers += ((obj["providers"] as? [[String: Any]]) ?? []).map(ProviderEntry.init(raw:)).filter { !known.contains($0.name) }
+            }
+        }
         if providers.isEmpty { providers = [.localDefault] }
         for i in providers.indices {
             let trimmed = providers[i].name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -136,6 +157,7 @@ final class ConfigFile: ObservableObject {
             savedAt = Date()
             error = nil
             stored = snapshot()
+            diskStamp = onDisk
         } catch {
             self.error = String(ui: "Could not save: \(error.localizedDescription)")
         }
@@ -151,7 +173,7 @@ final class ConfigFile: ObservableObject {
 
     func removeActive() {
         guard providers.count > 1 else { return }
-        ModelKeys.delete(active)
+        ModelKeys.forget(active)
         providers.removeAll { $0.name == active }
         active = providers[0].name
     }

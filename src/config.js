@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { platform } from "./platform/index.js";
 import { CONVENTIONS } from "./vision/grounding.js";
+import { savedKey } from "./provider-keys.js";
 
 // Default: Qwen4 served locally by oMLX with reasoning off (fast grounding).
 export const DEFAULT_PROVIDER = {
@@ -134,7 +135,8 @@ export function executorConfig(env, fromFile = {}) {
   return cfg;
 }
 
-// API key of a provider: apiKey, the variable named by apiKeyEnv, a key pasted in the app's Model
+// API key of a provider: apiKey, the variable named by apiKeyEnv, a key an agent or a relay card saved
+// (provider-keys.json, src/provider-keys.js; read fresh each time, so it applies without a restart), a key pasted in the app's Model
 // settings, or the output of apiKeyCommand (an argv array, e.g. a Keychain lookup), read once and kept
 // in memory only. A pasted key lives in the Keychain (macOS) or Credential Manager (Windows); the app
 // hands it to the service it starts in the variable storedKeyVar(name), never through the config file.
@@ -143,6 +145,8 @@ const keyCache = new Map();
 export function resolveApiKey(p, env = process.env) {
   if (p.apiKey) return p.apiKey;
   if (p.apiKeyEnv && env[p.apiKeyEnv]) return env[p.apiKeyEnv];
+  const saved = p.name ? savedKey(p.name, env) : undefined;
+  if (saved) return saved;
   if (p.name && env[storedKeyVar(p.name)]) return env[storedKeyVar(p.name)];
   if (Array.isArray(p.apiKeyCommand)) {
     const k = p.apiKeyCommand.join("\0");

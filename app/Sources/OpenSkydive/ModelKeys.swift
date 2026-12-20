@@ -26,7 +26,8 @@ enum ModelKeys {
         return String(data: data, encoding: .utf8).flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    static func has(_ provider: String) -> Bool { read(provider) != nil }
+    /// A key OpenSkydive will use: pasted here (Keychain) or saved through the service (SavedKeyFile).
+    static func has(_ provider: String) -> Bool { read(provider) != nil || SavedKeyFile.has(provider) }
 
     static func save(_ key: String, for provider: String) {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -35,6 +36,8 @@ enum ModelKeys {
         var add = query(provider)
         add[kSecValueData as String] = Data(trimmed.utf8)
         SecItemAdd(add as CFDictionary, nil)
+        // The service prefers a key saved through it; a key pasted now is the newer one.
+        SavedKeyFile.move(provider)
     }
 
     static func delete(_ provider: String) {
@@ -42,9 +45,17 @@ enum ModelKeys {
         SecItemDelete(query(provider) as CFDictionary)
     }
 
+    /// Removes the provider's key wherever it is kept (Remove under Provider, a removed provider).
+    static func forget(_ provider: String) {
+        delete(provider)
+        SavedKeyFile.move(provider)
+    }
+
     /// A renamed provider keeps its key.
     static func rename(from old: String, to new: String) {
-        guard old != new, !new.isEmpty, let key = read(old) else { return }
+        guard old != new, !new.isEmpty else { return }
+        SavedKeyFile.move(old, to: new)
+        guard let key = read(old) else { return }
         save(key, for: new)
         delete(old)
     }
@@ -70,9 +81,9 @@ struct ModelKeyField: View {
 
     var body: some View {
         HStack {
-            SecureField(label, text: $pasted, prompt: saved ? Text("Saved in the Keychain · paste to replace") : Text("Paste a key"))
+            SecureField(label, text: $pasted, prompt: saved ? Text("Saved · paste to replace") : Text("Paste a key"))
             if saved {
-                Button("Remove") { ModelKeys.delete(provider); saved = false }
+                Button("Remove") { ModelKeys.forget(provider); saved = false }
             }
         }
         .onAppear { saved = ModelKeys.has(provider) }
