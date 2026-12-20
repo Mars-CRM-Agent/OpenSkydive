@@ -13,7 +13,7 @@ struct ModelStatus: Decodable, Equatable {
         var client: Client?
         var tokens: Tokens?
     }
-    struct Agent: Decodable, Equatable { var provider: String?; var model: String?; var kind: String? }
+    struct Agent: Decodable, Equatable { var provider: String?; var model: String?; var kind: String?; var source: String? }
 
     var mcp: MCP?
     var agent: Agent?
@@ -43,7 +43,12 @@ struct ModelStatus: Decodable, Equatable {
     }
 
     /// "qwen4 · local", "gemini-3.1-flash-live-preview · streaming".
-    var agentLabel: String { "\(agent?.model ?? agent?.provider ?? String(ui: "model")) · \(localizedLookup(agent?.kind ?? "local"))" }
+    /// With a source (cloud, local, key, live: src/status.js), the Agent menu's word for it.
+    var agentLabel: String {
+        let name = agent?.model ?? agent?.provider ?? String(ui: "model")
+        guard let a = agent, let source = a.source, a.kind != "mcp" else { return "\(name) · \(localizedLookup(agent?.kind ?? "local"))" }
+        return "\(name) · \(MenuNames.source(DeciderStatus.Provider(name: a.provider ?? "", model: name, kind: a.kind ?? "", source: source)))"
+    }
 
     var agentSymbol: String {
         switch agent?.kind {

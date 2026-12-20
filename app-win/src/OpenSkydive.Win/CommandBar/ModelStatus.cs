@@ -36,7 +36,9 @@ public sealed record ModelStatus
     public sealed record AgentInfo(
         [property: JsonPropertyName("provider")] string? Provider,
         [property: JsonPropertyName("model")] string? Model,
-        [property: JsonPropertyName("kind")] string? Kind);
+        [property: JsonPropertyName("kind")] string? Kind,
+        // Where it runs (cloud, local, key, live: src/status.js); null from older services.
+        [property: JsonPropertyName("source")] string? Source = null);
 
     [JsonPropertyName("mcp")] public McpInfo? Mcp { get; init; }
     [JsonPropertyName("agent")] public AgentInfo? Agent { get; init; }
@@ -57,7 +59,14 @@ public sealed record ModelStatus
         }
     }
 
-    public string AgentLabel => $"{Agent?.Model ?? Agent?.Provider ?? Loc.T("Bar_Model")} · {Loc.Word(Agent?.Kind ?? "local")}";
+    /// <summary>With a source, the Agent menu's word for where the planner runs (Cloud, Local, Your API key).</summary>
+    public string AgentLabel => $"{Agent?.Model ?? Agent?.Provider ?? Loc.T("Bar_Model")} · {Agent?.Source switch
+    {
+        "cloud" => Loc.T("Agent_SourceCloud"),
+        "local" => Loc.T("Agent_SourceLocal"),
+        "key" => Loc.T("Agent_SourceKey"),
+        _ => Loc.Word(Agent?.Kind ?? "local"),
+    }}";
 
     public string AgentGlyph => Agent?.Kind switch
     {

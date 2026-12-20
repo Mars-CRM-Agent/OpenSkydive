@@ -25,11 +25,14 @@ export function modelStatus(rt, state = {}, channel = null) {
   let wanted = rt.cfg.agent?.provider ?? p.name;
   let settings = rt.cfg.agent ?? {};
   try { settings = agentSettings(rt); wanted = settings.provider ?? wanted; } catch { /* keep the startup config */ }
-  // A hosted model of an active plan wins over the saved pick, as it does for the run (runs.js plannerName).
-  wanted = livePlanner(settings, rt.cfg.providers) ?? rt.account?.hostedProvider?.(settings.provider) ?? wanted;
+  // The planner a run would use (runs.js plannerName: live video, a pinned pick, the hosted model of an active plan,
+  // the saved pick); without a RunManager, the hosted model wins over the saved pick.
+  wanted = channel?.runs?.plannerName?.(settings) ?? livePlanner(settings, rt.cfg.providers) ?? rt.account?.hostedProvider?.(settings.provider) ?? wanted;
   if (channel?.delegates(settings)) return { mcp, agent: { provider: "mcp", model: channel.label(), kind: "mcp" } };
   const a = rt.cfg.providers?.find((x) => x.name === wanted) ?? p;
   const kind = a.realtime ? "streaming" : isLocal(a) ? "local" : "hosted";
   // A live planner on the user's own key reads as "Gemini Live" (founder 2026-12-19); its model id stays in Settings.
-  return { mcp, agent: { provider: a.name, model: a.realtime === "gemini-live" ? "Gemini Live" : a.model, kind } };
+  // source: where it runs, as the Agent menu says it (decider.js sourceOf: cloud, local, key, live).
+  const source = a.realtime ? "live" : a.name?.startsWith("openskydive-cloud") ? "cloud" : isLocal(a) ? "local" : "key";
+  return { mcp, agent: { provider: a.name, model: a.realtime === "gemini-live" ? "Gemini Live" : a.model, kind, source } };
 }
