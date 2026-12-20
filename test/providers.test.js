@@ -69,7 +69,7 @@ test("setProvider keeps other keys, stores the key in the 0600 file only, and re
     assert.equal(root.pollMs, 300);
     assert.equal(root.agent.speed, "fast");
     assert.equal(root.provider, "local-qwen4");
-    assert.equal(statSync(s.env.OPENSKYDIVE_KEYS_FILE).mode & 0o777, 0o600);
+    if (process.platform !== "win32") assert.equal(statSync(s.env.OPENSKYDIVE_KEYS_FILE).mode & 0o777, 0o600); // Windows has no POSIX modes
     assert.equal(resolveApiKey(root.providers[1], s.env), KEY);
     assert.ok(!JSON.stringify(r).includes(KEY));
   } finally { s.done(); }
