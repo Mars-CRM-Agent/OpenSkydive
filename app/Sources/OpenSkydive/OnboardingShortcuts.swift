@@ -108,7 +108,7 @@ struct ShortcutDemo: View {
                 HStack(spacing: 10) {
                     ForEach(0..<4, id: \.self) { i in
                         VStack(spacing: 6) {
-                            RoundedRectangle(cornerRadius: 6).fill(Color(hex: [0xc9d6ea, 0xe8cfc0, 0xd3e4cf, 0xe4d8ef][i])).frame(height: 70)
+                            RoundedRectangle(cornerRadius: 6).fill(Color(white: [0.86, 0.8, 0.83, 0.77][i])).frame(height: 70)
                             Capsule().fill(Color.black.opacity(0.12)).frame(width: 54, height: 6)
                         }
                     }
@@ -175,8 +175,8 @@ struct Keycap: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 14)
             .frame(minWidth: 52, minHeight: 48)
-            .background(RoundedRectangle(cornerRadius: 10).fill(down ? Onb.ember.opacity(0.85) : Color(white: 0.16))
-                .shadow(color: down ? Onb.flame.opacity(0.6) : .black.opacity(0.5), radius: down ? 12 : 0, y: down ? 0 : 4))
+            .background(RoundedRectangle(cornerRadius: 10).fill(down ? Onb.accent.opacity(0.85) : Color(white: 0.16))
+                .shadow(color: down ? Onb.accent.opacity(0.6) : .black.opacity(0.5), radius: down ? 12 : 0, y: down ? 0 : 4))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.white.opacity(down ? 0.5 : 0.18)))
             .offset(y: down ? 3 : 0)
             .environment(\.colorScheme, .dark)

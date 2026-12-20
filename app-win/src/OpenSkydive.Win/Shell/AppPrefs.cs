@@ -18,6 +18,8 @@ public sealed class AppPrefs
     public string ServiceHome { get; set; } = "";
     public bool StartAtLogin { get; set; }
     public bool OnboardingDone { get; set; }
+    /// <summary>The edition picked in onboarding: "convenient" (sign in, hosted model), "geek" (own model) or "" until picked.</summary>
+    public string Edition { get; set; } = "";
     public string LastSeenWhatsNewVersion { get; set; } = "";
     public string Language { get; set; } = "";
     /// <summary>Ctrl+Alt+Space by default: Microsoft Pinyin and other Chinese input methods own Ctrl+Space.</summary>

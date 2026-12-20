@@ -26,7 +26,7 @@ struct DemoWindow<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                ForEach([0xff5f57, 0xfebc2e, 0x28c840] as [UInt32], id: \.self) { Circle().fill(Color(hex: $0)).frame(width: 9, height: 9) }
+                ForEach(0..<3, id: \.self) { _ in Circle().fill(Color(white: 0.42)).frame(width: 9, height: 9) }
                 Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.black.opacity(0.55)).padding(.leading, 6)
                 Spacer()
             }
@@ -92,7 +92,7 @@ struct DemoSwitch: View {
     let on: Double
     var body: some View {
         ZStack(alignment: .leading) {
-            Capsule().fill(Color(white: 0.84).mix(Color(hex: 0x2f7cf6), on))
+            Capsule().fill(Color(white: 0.84).mix(Onb.accent, on))
             Circle().fill(.white).shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
                 .frame(width: 15, height: 15).offset(x: 2 + 13 * on)
         }

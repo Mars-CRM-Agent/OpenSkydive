@@ -545,7 +545,6 @@
   <data name="Onb_AccountSignedOutTitle" xml:space="preserve"><value>尚未登录</value></data>
   <data name="Onb_AccountSignedOutBody" xml:space="preserve"><value>新账号赠送 2,000 积分，30 天内可用于托管模型。无需付款，登录即可开始。</value></data>
   <data name="Onb_SignInAction" xml:space="preserve"><value>登录并开始免费试用</value></data>
-  <data name="Onb_SkipSignIn" xml:space="preserve"><value>暂不登录（使用自有模型或接入 MCP Agent）</value></data>
   <data name="Onb_SetupLeftNote" xml:space="preserve"><value>正在检查麦克风与 Windows 桌面运行环境，确保语音控制开箱稳定可用。</value></data>
   <data name="Onb_SetupAllReadyNote" xml:space="preserve"><value>麦克风与 Windows 助手均已就绪，下一步直接开口完成第一个任务。</value></data>
   <data name="Onb_SetupMicNeededTitle" xml:space="preserve"><value>需要检查麦克风</value></data>
@@ -602,7 +601,7 @@
   <data name="Credits_TrialLeft" xml:space="preserve"><value>免费试用积分剩余 {0}%</value></data>
   <data name="Credits_Left" xml:space="preserve"><value>积分剩余 {0}%</value></data>
   <data name="Relay_Title" xml:space="preserve"><value>中转站与自定义 API</value></data>
-  <data name="Relay_Intro" xml:space="preserve"><value>使用中转站或任何 OpenAI 格式、Anthropic 格式的 API：填入 Base URL、你的 Key 和模型。可在这里切换，也可以让任意已连接的 Agent 代劳。</value></data>
+  <data name="Relay_Intro" xml:space="preserve"><value>使用中转站或任何 OpenAI 格式、Anthropic 格式的 API：填入 Base URL、你的 Key 和模型。可在这里切换，也可以让任意已连接的 Agent 代劳。这是极客版功能：需要你自己部署和接入。</value></data>
   <data name="Relay_NoService" xml:space="preserve"><value>启动 OpenSkydive 服务后即可在此管理中转站。</value></data>
   <data name="Relay_Empty" xml:space="preserve"><value>还没有中转站。填入 Base URL、API Key 和模型添加一个，或让 Agent 帮你配置。</value></data>
   <data name="Relay_Add" xml:space="preserve"><value>添加中转站</value></data>
@@ -650,4 +649,39 @@
   <data name="Relay_Save" xml:space="preserve"><value>保存</value></data>
   <data name="Relay_SaveUse" xml:space="preserve"><value>保存并使用</value></data>
   <data name="Relay_AgentPrompt" xml:space="preserve"><value>请为 OpenSkydive 配置一个中转站 API。Base URL：&lt;BASE_URL&gt;。API Key：&lt;API_KEY&gt;。模型：&lt;MODEL&gt;。使用 OpenSkydive 的 MCP 工具（服务地址 http://127.0.0.1:{0}/mcp）：调用 execute_action，action_id 为 providers.set，input 为 {{name: 给这个中转站起的简短名称, base_url, api_key, model, use: true}}。OpenAI 格式和 Anthropic 格式的中转站都可以：它会自动识别格式（也可以传 format: openai 或 anthropic）。它会保存中转站、测试连通，测试通过后把 OpenSkydive 切换过去。如果测试失败，告诉我 test.error 和 test.hint。如果 test.model_listed 为 false，把 test.models 里的模型名列给我，问我用哪个。不要把 Key 复述给我。最后调用 execute_action，action_id 为 providers.list，告诉我现在哪个供应商负责视觉定位、哪个负责规划。</value></data>
+  <data name="Onb_Back" xml:space="preserve"><value>返回</value></data>
+  <data name="Edition_Geek" xml:space="preserve"><value>极客版</value></data>
+  <data name="Edition_Convenient" xml:space="preserve"><value>便捷版</value></data>
+  <data name="Onb_EditionTitle" xml:space="preserve"><value>你想怎么开始？</value></data>
+  <data name="Onb_EditionSubtitle" xml:space="preserve"><value>选一个。之后随时可以回来切换。</value></data>
+  <data name="Onb_EditionConvenientBody" xml:space="preserve"><value>模型和语音已为你准备好：登录就能用，无需安装。</value></data>
+  <data name="Onb_EditionConvenientEx1" xml:space="preserve"><value>打开计算器，算 1024 乘 1024</value></data>
+  <data name="Onb_EditionConvenientEx2" xml:space="preserve"><value>在记事本里写下：你好 OpenSkydive</value></data>
+  <data name="Onb_EditionConvenientEx3" xml:space="preserve"><value>把桌面上的截图按日期重命名</value></data>
+  <data name="Onb_EditionConvenientNext" xml:space="preserve"><value>下一步：登录</value></data>
+  <data name="Onb_EditionGeekBody" xml:space="preserve"><value>需要你自己部署并接入本地模型或中转站，无需登录。</value></data>
+  <data name="Onb_EditionGeekEx1" xml:space="preserve"><value>用 Ollama 或 LM Studio 在本机运行 Qwen</value></data>
+  <data name="Onb_EditionGeekEx2" xml:space="preserve"><value>用你自己的中转站或 API Key</value></data>
+  <data name="Onb_EditionGeekEx3" xml:space="preserve"><value>让 Claude Code 或 Codex 通过 MCP 操作任意 App</value></data>
+  <data name="Onb_EditionGeekNext" xml:space="preserve"><value>下一步：接入你的模型</value></data>
+  <data name="Onb_EditionExamples" xml:space="preserve"><value>用途示例</value></data>
+  <data name="Onb_EditionCurrent" xml:space="preserve"><value>当前</value></data>
+  <data name="Onb_GeekTitle" xml:space="preserve"><value>接入你自己的模型</value></data>
+  <data name="Onb_GeekSubtitle" xml:space="preserve"><value>极客版不带托管模型：模型由你自己部署并接入，OpenSkydive 不会替你配置。</value></data>
+  <data name="Onb_GeekStep1Title" xml:space="preserve"><value>运行一个模型</value></data>
+  <data name="Onb_GeekStep1Body" xml:space="preserve"><value>本机的本地模型（例如 Ollama 上的 Qwen2.5-VL），或用你自己 Key 的中转站、任意 OpenAI / Anthropic 格式 API。</value></data>
+  <data name="Onb_GeekStep2Title" xml:space="preserve"><value>在「设置 › 模型」里添加</value></data>
+  <data name="Onb_GeekStep2Body" xml:space="preserve"><value>点「添加中转站」，填入 Base URL、Key 和模型；或手动添加提供方。</value></data>
+  <data name="Onb_GeekStep3Title" xml:space="preserve"><value>测试通过后点「使用」</value></data>
+  <data name="Onb_GeekStep3Body" xml:space="preserve"><value>OpenSkydive 会立即切换过去，之后随时可以在那里更换。</value></data>
+  <data name="Onb_GeekOpenModel" xml:space="preserve"><value>打开模型设置</value></data>
+  <data name="Onb_GeekGuide" xml:space="preserve"><value>查看接入文档</value></data>
+  <data name="Onb_GeekNeedsTitle" xml:space="preserve"><value>你需要准备</value></data>
+  <data name="Onb_GeekNeedModelTitle" xml:space="preserve"><value>一个能看懂屏幕的模型</value></data>
+  <data name="Onb_GeekNeedModelBody" xml:space="preserve"><value>它读截图来找到要点的地方，例如 Qwen2.5-VL。</value></data>
+  <data name="Onb_GeekNeedKeyTitle" xml:space="preserve"><value>你自己的服务器或 Key</value></data>
+  <data name="Onb_GeekNeedKeyBody" xml:space="preserve"><value>本地模型在本机免费运行；中转站或 API 由对方直接向你收费。</value></data>
+  <data name="Onb_GeekNeedDeployTitle" xml:space="preserve"><value>自己部署和维护</value></data>
+  <data name="Onb_GeekNeedDeployBody" xml:space="preserve"><value>模型由你安装、运行和更新。想要开箱即用？返回选择便捷版。</value></data>
+  <data name="Onb_UseOwnModel" xml:space="preserve"><value>改用自己的模型（极客版）</value></data>
 </root>

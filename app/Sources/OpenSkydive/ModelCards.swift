@@ -69,7 +69,7 @@ struct ModelCardsSection: View {
         SettingsCard(icon: BrandTile(brand: "mars", symbol: "cloud.fill"), name: Text(verbatim: "Mars-2.0 Flare"), highlight: Text("Easiest"),
                      detail: Text("**Nothing to install**: sign in and tasks run on OpenSkydive's hosted model. New accounts get free credits for 30 days."),
                      chips: [hostedInUse ? cardChip("checkmark.circle.fill", Text("In use")) : nil, cardChip("cloud", Text("Online")),
-                             cardChip("person.crop.circle", Text("Account"))].compactMap { $0 },
+                             cardChip("person.crop.circle", Text("Account")), editionChip(.convenient)].compactMap { $0 },
                      selected: hostedInUse) {
             if !hostedInUse { Button("Sign in…") { SettingsView.request(.account) } }
         } extra: { EmptyView() }
@@ -79,6 +79,7 @@ struct ModelCardsSection: View {
         let inUse = config.active == p.id && !hostedInUse
         var chips = [AnyView]()
         if inUse { chips.append(cardChip("checkmark.circle.fill", Text("In use"))) }
+        chips.append(editionChip(.geek))
         chips.append(cardChip("internaldrive", Text("Local")))
         if let m = p.measured { chips.append(cardChip("scope", Text(verbatim: m))) } else { chips.append(cardChip("questionmark.circle", Text("Untested"))) }
         switch up[p.id] {
@@ -101,7 +102,7 @@ struct ModelCardsSection: View {
         return SettingsCard(icon: BrandTile(symbol: "point.3.connected.trianglepath.dotted"), name: Text(verbatim: p.title), highlight: nil,
                             detail: markdown(p.detail),
                             chips: [inUse ? cardChip("checkmark.circle.fill", Text("In use")) : nil, cardChip("cloud", Text("Online")),
-                                    cardChip("key", Text("API key")), cardChip("questionmark.circle", Text("Untested"))].compactMap { $0 },
+                                    cardChip("key", Text("API key")), cardChip("questionmark.circle", Text("Untested")), editionChip(.geek)].compactMap { $0 },
                             selected: inUse) {
             Button { routerOpen.toggle() } label: { Label(ModelKeys.has(p.id) ? "Settings" : "Set up", systemImage: "gearshape") }
         } extra: {

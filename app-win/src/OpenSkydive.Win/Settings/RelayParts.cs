@@ -10,6 +10,19 @@ namespace OpenSkydive.Win.Settings;
 /// <summary>Pieces of the relay cards and dialog (<see cref="RelayPane"/>, <see cref="RelayDialog"/>), as macOS RelayCards.swift.</summary>
 internal static class RelayParts
 {
+    /// <summary>A section label with a "Geek edition" chip: a feature the user deploys and connects (macOS editionChip).</summary>
+    public static StackPanel GeekSectionLabel(string title)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var label = WindowChrome.MakeSectionLabel(title);
+        row.Children.Add(label);
+        var chip = VoiceParts.Chip("\uE90F", Loc.T("Edition_Geek"));
+        chip.VerticalAlignment = VerticalAlignment.Center;
+        chip.Margin = new Thickness(0, 6, 0, 0);
+        row.Children.Add(chip);
+        return row;
+    }
+
     /// <summary>The two-letter tile, teal to indigo (macOS MonogramTile).</summary>
     public static Border Monogram(string name) => new()
     {

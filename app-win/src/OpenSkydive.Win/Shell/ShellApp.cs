@@ -267,7 +267,8 @@ public sealed class ShellApp : IDisposable
                 CommandBar.Show(takeFocus: true);
             },
             onOpenAgents: () => ShowSettings(SettingsPaneId.Agents),
-            onOpenAccount: () => ShowSettings(SettingsPaneId.Account));
+            onOpenAccount: () => ShowSettings(SettingsPaneId.Account),
+            onOpenModel: () => ShowSettings(SettingsPaneId.Model));
         _onboarding.Closed += (_, _) => _onboarding = null;
         _onboarding.Activate();
     }

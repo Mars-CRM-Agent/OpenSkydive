@@ -42,8 +42,11 @@ struct RelayCardsSection: View {
             if agentOpen { agentPrompt }
         } header: {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Relays and custom APIs").font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                Text("Use a relay (中转站) or any OpenAI- or Anthropic-format API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it.")
+                HStack(spacing: 8) {
+                    Text("Relays and custom APIs").font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                    editionChip(.geek)
+                }
+                Text("Use a relay (中转站) or any OpenAI- or Anthropic-format API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it. A Geek edition feature: you deploy and connect it yourself.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .textCase(nil)

@@ -82,7 +82,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .skills: return ["skill", "playbook", "trigger", "guide", "sync", "技能", "剧本", "触发词", "同步"]
         case .memory: return ["memory", "remember", "context", "notes", "history", "记忆", "上下文", "长期记忆"]
         case .model: return ["provider", "vision", "planner", "decider", "claude", "api key", "base url", "speed",
-                             "instructions", "memory", "coordinates", "stream"]
+                             "instructions", "memory", "coordinates", "stream", "relay", "geek", "ollama", "local", "中转站", "极客版", "本地模型"]
         case .agents: return ["mcp", "client", "calls", "reload", "connected", "connect", "deepseek", "workbuddy", "doubao", "cindy",
                                 "opencode", "claude code", "codex", "连接", "接入", "豆包"]
         case .service: return ["status", "endpoint", "port", "version", "log", "restart", "health"]

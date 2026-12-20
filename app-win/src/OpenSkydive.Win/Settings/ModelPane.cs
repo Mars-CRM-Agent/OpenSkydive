@@ -25,7 +25,7 @@ internal static class ModelPane
         var root = new StackPanel { Spacing = 4 };
         // Relays and custom APIs first (RelayPane): a switch there reloads config.json and redraws this pane.
         root.Children.Add(RelayPane.Build(config, supervisor, () => redraw(null)));
-        root.Children.Add(WindowChrome.MakeSectionLabel(Loc.T("Model_ProviderSection")));
+        root.Children.Add(RelayParts.GeekSectionLabel(Loc.T("Model_ProviderSection")));
 
         var active = config.GetActive();
         var providerNames = config.Providers.Select(p => p.Name).ToArray();

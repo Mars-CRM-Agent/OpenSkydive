@@ -117,14 +117,14 @@ internal static class OnboardingSetupPage
             else if (r.AllReady && !r.MicReady)
             {
                 leftIcon.Glyph = "\uE720";
-                leftIcon.Foreground = new SolidColorBrush(WindowChrome.StatusAmber);
+                leftIcon.Foreground = new SolidColorBrush(OnboardingWindow.Accent);
                 leftTitle.Text = Loc.T("Onb_SetupMicNeededTitle");
                 leftNote.Text = !r.MicPrivacyAllowed ? Loc.T("Req_MicPrivacyOff") : Loc.T("Req_MicNoDevice");
             }
             else
             {
                 leftIcon.Glyph = "\uE7BA";
-                leftIcon.Foreground = new SolidColorBrush(WindowChrome.StatusAmber);
+                leftIcon.Foreground = new SolidColorBrush(OnboardingWindow.Accent);
                 leftTitle.Text = Loc.T("Onb_SetupFixNeededTitle");
                 leftNote.Text = Loc.T("Onb_SetupFixNeededNote");
             }

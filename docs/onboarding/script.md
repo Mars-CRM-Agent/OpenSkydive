@@ -70,6 +70,12 @@ permissions or environment check, a first voice task, shortcuts. Sign-in, the ho
 here, so scene D no longer shows a sign-in. Labels below are the zh-Hans UI (app/Sources/OpenSkydive/Onboarding*.swift,
 app-win the same words). Voiceover ids: 口播稿 ON1 to ON8.
 
+Since 2026-12-21 (founder) the onboarding has 6 pages: after the welcome page the user picks an edition, 便捷版
+(Convenient: sign in, hosted model) or 极客版 (Geek: a local model or relay the user deploys and connects). The third
+page follows the pick: the sign-in page, or "接入你自己的模型" with the steps, Settings › Model and the guide. "‹ 返回"
+at the top left goes one page back on every page after the first, so the edition can be picked again. The shots below
+follow the Convenient path.
+
 | Shot | On screen | Voiceover |
 |---|---|---|
 | ON1 | Page 1 「琐事交给它」 (Mac and Windows): 「说出或输入一项任务…」 → 「开始体验」 | 「第一次打开，会带你走五步引导，点"开始体验"。」 |

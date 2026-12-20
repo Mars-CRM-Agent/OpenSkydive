@@ -10,8 +10,8 @@ using Windows.UI;
 namespace OpenSkydive.Win.Onboarding;
 
 /// <summary>
-/// Onboarding page 2 (index 1): Sign in with MarsDataAI for the 30-day 2,000-credit free trial,
-/// hosted default model (Mars-2.0 Flare) and Mars Voice. Skipping keeps the local/MCP path open.
+/// Onboarding page 3 (index 2) for the Convenient edition: Sign in with MarsDataAI for the 30-day 2,000-credit free trial,
+/// hosted default model (Mars-2.0 Flare) and Mars Voice. "Use my own model" switches to the Geek edition (OnboardingGeekPage).
 /// </summary>
 internal sealed class OnboardingAccountPage : IDisposable
 {
@@ -119,7 +119,7 @@ internal sealed class OnboardingAccountPage : IDisposable
         };
     }
 
-    private static Grid MakeBenefitRow(string glyph, string title, string body)
+    internal static Grid MakeBenefitRow(string glyph, string title, string body)
     {
         var g = new Grid { ColumnSpacing = 14 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -130,9 +130,9 @@ internal sealed class OnboardingAccountPage : IDisposable
             Width = 40,
             Height = 40,
             CornerRadius = new CornerRadius(11),
-            Background = new SolidColorBrush(Color.FromArgb(34, OnboardingWindow.Ember.R, OnboardingWindow.Ember.G, OnboardingWindow.Ember.B)),
+            Background = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)),
             VerticalAlignment = VerticalAlignment.Top,
-            Child = new FontIcon { Glyph = glyph, FontSize = 18, Foreground = new SolidColorBrush(OnboardingWindow.Peach) }
+            Child = new FontIcon { Glyph = glyph, FontSize = 18, Foreground = new SolidColorBrush(Colors.White) }
         };
         g.Children.Add(tile);
 
@@ -220,7 +220,7 @@ internal sealed class OnboardingAccountPage : IDisposable
 
             if (_status.HostedModel is null)
             {
-                _statusCardBody.Children.Add(new TextBlock { Text = Loc.T("Onb_AccountNoPlanWarn"), FontSize = 12, Foreground = new SolidColorBrush(WindowChrome.StatusAmber), TextWrapping = TextWrapping.Wrap });
+                _statusCardBody.Children.Add(new TextBlock { Text = Loc.T("Onb_AccountNoPlanWarn"), FontSize = 12, Foreground = new SolidColorBrush(OnboardingWindow.Accent), TextWrapping = TextWrapping.Wrap });
                 if (_onOpenAccountSettings is not null)
                     _statusCardBody.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Account_ChoosePlan"), _onOpenAccountSettings));
             }
@@ -248,7 +248,7 @@ internal sealed class OnboardingAccountPage : IDisposable
 
         if (_error is not null)
         {
-            _statusCardBody.Children.Add(new TextBlock { Text = _error, FontSize = 12, Foreground = new SolidColorBrush(WindowChrome.StatusAmber), TextWrapping = TextWrapping.Wrap });
+            _statusCardBody.Children.Add(new TextBlock { Text = _error, FontSize = 12, Foreground = new SolidColorBrush(OnboardingWindow.Accent), TextWrapping = TextWrapping.Wrap });
             _statusCardBody.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = LoadAsync()));
         }
 
@@ -256,7 +256,7 @@ internal sealed class OnboardingAccountPage : IDisposable
             Loc.T(_waitingBrowser ? "Account_Waiting" : "Onb_SignInAction"), wide: true, () => _ = SignInAsync());
         signInBtn.IsEnabled = !_waitingBrowser && !_loading;
         _footerHost.Children.Add(signInBtn);
-        _footerHost.Children.Add(OnboardingWindow.MakeSecondaryLink(Loc.T("Onb_SkipSignIn"), _onSkip));
+        _footerHost.Children.Add(OnboardingWindow.MakeSecondaryLink(Loc.T("Onb_UseOwnModel"), _onSkip));
     }
 
     private static string FormatPlanSummary(AccountStatus s)

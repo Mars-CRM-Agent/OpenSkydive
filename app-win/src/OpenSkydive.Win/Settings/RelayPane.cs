@@ -25,7 +25,7 @@ internal static class RelayPane
     public static UIElement Build(ConfigStore config, ServiceSupervisor supervisor, Action reload)
     {
         var root = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 14) };
-        root.Children.Add(WindowChrome.MakeSectionLabel(Loc.T("Relay_Title")));
+        root.Children.Add(RelayParts.GeekSectionLabel(Loc.T("Relay_Title")));
         root.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Relay_Intro")));
         var state = WindowChrome.MakeGroupFooter("");
         var failure = WindowChrome.MakeCaption("", 11);

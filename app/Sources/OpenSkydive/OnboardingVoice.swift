@@ -44,7 +44,7 @@ struct VoicePage: View {
     private var examples: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Examples that work on any Mac — speak one or click Try:")
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Onb.peach)
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
             ForEach(prompts, id: \.0) { prompt, sub in
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -94,8 +94,8 @@ struct VoicePage: View {
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity).frame(height: 52)
-            .background(Capsule().fill(Onb.ember.opacity(model.listening ? 0.5 : 0.18)))
-            .overlay(Capsule().strokeBorder(Onb.peach.opacity(0.43)))
+            .background(Capsule().fill(model.listening ? Onb.accent.opacity(0.5) : Color.white.opacity(0.1)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.18)))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -106,7 +106,7 @@ struct VoicePage: View {
     private var typeField: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("No microphone detected. Connect one for voice, or type a task here.")
-                .font(.system(size: 12)).foregroundStyle(OnbStatus.amber).fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 12)).foregroundStyle(Onb.accent).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 TextField(String(ui: "Type a task…"), text: $model.typed)
                     .textFieldStyle(.plain).font(.system(size: 14))
@@ -143,9 +143,9 @@ struct VoicePage: View {
     private var titleColor: Color {
         switch model.tone {
         case .plain: return .white
-        case .working: return Onb.peach
+        case .working: return .white
         case .done: return OnbStatus.green
-        case .warn: return OnbStatus.amber
+        case .warn: return Onb.accent
         }
     }
 }
