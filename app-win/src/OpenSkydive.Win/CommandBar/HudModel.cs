@@ -132,10 +132,11 @@ public sealed partial class HudModel : IDisposable
         Notify();
     }
 
-    public void DismissOutput()
+    /// <param name="expired">The card timed out (OutputExpiry): a reply still being spoken carries on.</param>
+    public void DismissOutput(bool expired = false)
     {
         if (Phase is HudPhase.Running or HudPhase.Idle) return;
-        SpeechOutput.Shared.Stop();
+        if (!expired) SpeechOutput.Shared.Stop();
         queued.Clear();
         OffersSignIn = false;
         OffersSetup = false;

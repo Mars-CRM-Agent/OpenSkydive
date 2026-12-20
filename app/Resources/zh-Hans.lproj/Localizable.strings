@@ -391,6 +391,8 @@
 "Open full size" = "查看原图";
 "Command bar size" = "命令栏大小";
 "Text and size change together. In the bar: ⌘- smaller, ⌘= larger, ⌘0 default; or say \"make the bar smaller\"." = "文字和尺寸一起缩放。在命令栏中：⌘- 缩小，⌘= 放大，⌘0 恢复默认；也可以直接说“把输入框变小一点”。";
+"Messages disappear after" = "消息自动消失时间";
+"A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them." = "任务完成后的结果在这段时间后淡出。鼠标停在上面时不会消失；需要你操作的结果会一直保留，直到你关闭。";
 "Claude Code · next start" = "Claude Code · 下次启动生效";
 "Thinking" = "思考强度";
 "Low" = "低";

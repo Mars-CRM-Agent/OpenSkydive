@@ -74,6 +74,12 @@ struct GeneralSettings: View {
     @ObservedObject var settings = AppSettings.shared
     @ObservedObject var updater = UpdateCheck.shared
 
+    /// The slider moves whole seconds; the setting is an Int.
+    private var messageSeconds: Binding<Double> {
+        Binding(get: { Double(settings.messageSeconds) },
+                set: { settings.messageSeconds = OutputExpiry.clamp(Int($0.rounded())) })
+    }
+
     var body: some View {
         SettingsPage(pane: .general) {
             Section("App") {
@@ -96,6 +102,15 @@ struct GeneralSettings: View {
                     }
                 }
                 Text("Text and size change together. In the bar: ⌘- smaller, ⌘= larger, ⌘0 default; or say \"make the bar smaller\".")
+                    .font(.caption).foregroundStyle(.secondary)
+                LabeledContent("Messages disappear after") {
+                    HStack {
+                        Slider(value: messageSeconds, in: Double(OutputExpiry.range.lowerBound)...Double(OutputExpiry.range.upperBound), step: 1)
+                            .frame(width: 200)
+                        Text(verbatim: "\(settings.messageSeconds) s").monospacedDigit().frame(width: 44, alignment: .trailing)
+                    }
+                }
+                Text("A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them.")
                     .font(.caption).foregroundStyle(.secondary)
                 LabeledContent("Mouse speed") {
                     Slider(value: $settings.mouseSpeed, in: 0.5...2).frame(width: 200).disabled(true)

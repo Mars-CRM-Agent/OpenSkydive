@@ -145,17 +145,18 @@ final class HUDModel: ObservableObject {
     }
 
     /// The output card's close button: a finished, failed or queued result goes and the bar is idle again
-    /// (the thread is kept; a queued instruction is dropped). Never closes a running task.
-    func dismissOutput() {
+    /// (the thread is kept; a queued instruction is dropped). Never closes a running task. `expired`: the card
+    /// timed out (OutputExpiry), so a reply still being spoken carries on and the bar's field is left as it is.
+    func dismissOutput(expired: Bool = false) {
         guard phase != .running && phase != .idle else { return }
-        SpeechOutput.shared.stop()
+        if !expired { SpeechOutput.shared.stop() }
         queued.removeAll()
         offersSignIn = false
         offersPermissions = false
         phase = .idle
         activity = ""
         outputOpen = false
-        focusRequest += 1
+        if !expired { focusRequest += 1 }
     }
 
     func begin(_ line: String) {

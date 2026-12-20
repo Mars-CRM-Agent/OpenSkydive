@@ -69,6 +69,9 @@
   <data name="General_BarSize" xml:space="preserve"><value>Command bar size</value></data>
   <data name="General_BarSizeDetail" xml:space="preserve"><value>Text and layout scale together (70% to 160%).</value></data>
   <data name="General_BarSizeHint" xml:space="preserve"><value>Text and size change together. In the bar: Ctrl+- smaller, Ctrl+= larger, Ctrl+0 default; or say "make the bar smaller".</value></data>
+  <data name="General_MessageSeconds" xml:space="preserve"><value>Messages disappear after</value></data>
+  <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} s</value></data>
+  <data name="General_MessageSecondsHint" xml:space="preserve"><value>A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them.</value></data>
   <data name="General_MouseSpeed" xml:space="preserve"><value>Mouse speed</value></data>
   <data name="General_MouseSpeedNote" xml:space="preserve"><value>Reserved: today every click happens in the background and the pointer never moves.</value></data>
   <data name="General_HelpSection" xml:space="preserve"><value>Help</value></data>

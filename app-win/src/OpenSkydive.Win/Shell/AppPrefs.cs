@@ -36,6 +36,8 @@ public sealed class AppPrefs
     /// <summary>Speak command bar replies aloud using the system speech synthesizer.</summary>
     public bool SpeakReplies { get; set; }
     public bool AutoDownloadUpdates { get; set; } = true;
+    /// <summary>Seconds a finished run's result stays on screen before it fades (OutputExpiry, 2–10).</summary>
+    public int MessageSeconds { get; set; } = 5;
     /// <summary>Mars Voice was picked once for this PC (MarsVoice): a later pick of the user's stands.</summary>
     public bool MarsVoiceOffered { get; set; }
     /// <summary>The last account answer (MarsVoice), so a take right after launch already uses Mars Voice.</summary>
@@ -101,6 +103,7 @@ public sealed class AppPrefs
                 if (loaded != null)
                 {
                     loaded.HudScale = ClampScale(loaded.HudScale);
+                    loaded.MessageSeconds = Math.Clamp(loaded.MessageSeconds, 2, 10);
                     if (loaded.ShortcutDefaults < 1) MigrateLauncher(loaded);
                     return loaded;
                 }

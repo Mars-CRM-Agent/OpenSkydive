@@ -14,12 +14,15 @@ export const appSettingsHelp = (os = platform.name, win = os === "win32") => "Ch
   `language (the interface language; system follows ${win ? "Windows" : "macOS"}, for 跟随系统, 自适应 or automatic), ${win ? "" : "show_in_dock, "}` +
   "listen_on_open (start listening when the bar opens), " +
   "speak_replies (speak command bar replies aloud), " +
-  "voice_rewrite (fix what the user said before sending) and speech_language (voice input language: a locale such as zh-CN or en-US, or auto). " +
+  "voice_rewrite (fix what the user said before sending), speech_language (voice input language: a locale such as zh-CN or en-US, or auto) " +
+  "and message_seconds (how long a finished task's result stays on screen before it disappears, 2 to 10 seconds). " +
   "Use it when the user asks to change one of these for OpenSkydive, this app or this command bar (\"把 OpenSkydive 的语言换成中文\") and names no other app. " +
   `Give only the settings the user asked for. ${win ? "A new language shows once OpenSkydive is opened again" : "A new language shows at once, without a relaunch"}. ` +
   "The command bar's size or text size is resize_bar.";
 export const APP_SETTINGS_HELP = appSettingsHelp();
 
+/** The result card's auto-dismiss time, as the apps clamp it (OutputExpiry.swift, OutputExpiry.cs). */
+export const MESSAGE_SECONDS = { min: 2, max: 10 };
 const BOOL = (what) => ({ type: "boolean", description: what });
 /** change_settings' arguments for this system: no show_in_dock on Windows. */
 export const appSettingsProperties = (os = platform.name, win = os === "win32") => ({
@@ -29,11 +32,12 @@ export const appSettingsProperties = (os = platform.name, win = os === "win32") 
   speak_replies: BOOL("speak command bar replies aloud"),
   voice_rewrite: BOOL("rewrite what the user says before sending"),
   speech_language: { type: "string", description: "voice input language: a locale such as zh-CN, en-US, zh-TW, or auto" },
+  message_seconds: { type: "integer", minimum: MESSAGE_SECONDS.min, maximum: MESSAGE_SECONDS.max, description: "seconds a finished task's result stays on screen before it disappears" },
 });
 export const APP_SETTINGS_PROPERTIES = appSettingsProperties();
 
 // Tool argument -> link query name.
-const KEYS = { language: "language", show_in_dock: "showInDock", listen_on_open: "listenOnOpen", speak_replies: "speakReplies", voice_rewrite: "voiceRewrite", speech_language: "speechLanguage" };
+const KEYS = { language: "language", show_in_dock: "showInDock", listen_on_open: "listenOnOpen", speak_replies: "speakReplies", voice_rewrite: "voiceRewrite", speech_language: "speechLanguage", message_seconds: "messageSeconds" };
 const LOCALE = /^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/;
 
 // Tool arguments -> {query: {linkKey: value}, said: [...]} or {error} for the model.
@@ -53,6 +57,11 @@ export function settingsChange(a = {}, os = platform.name) {
       if (s !== "auto" && !LOCALE.test(s)) return { error: "speech_language must be a locale such as zh-CN or en-US, or auto" };
       query[key] = s === "auto" ? "" : s.replaceAll("_", "-");
       said.push(`voice input language: ${s === "auto" ? "automatic" : s}`);
+    } else if (arg === "message_seconds") {
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < MESSAGE_SECONDS.min || n > MESSAGE_SECONDS.max) return { error: `message_seconds must be a whole number from ${MESSAGE_SECONDS.min} to ${MESSAGE_SECONDS.max}` };
+      query[key] = String(n);
+      said.push(`results disappear after ${n} s`);
     } else {
       if (typeof v !== "boolean") return { error: `${arg} must be true or false` };
       query[key] = String(v);
@@ -81,5 +90,5 @@ export async function changeSettings(args, open = platform.openAppLink) {
 
 // The built-in planner is offered change_settings once the user named settings or one of them: a small
 // model given the tool also "fixes" settings on unrelated tasks.
-const WORDS = /设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|\b(settings?|preferences|language|english|chinese|dock|listen(ing)?|voice|speech|speak|tts|read\s+aloud)\b/i;
+const WORDS = /设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|消失|消息|訊息|\b(settings?|preferences|language|english|chinese|dock|listen(ing)?|voice|speech|speak|tts|read\s+aloud|disappear|dismiss)\b/i;
 export const wantsAppSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && WORDS.test(m.content));

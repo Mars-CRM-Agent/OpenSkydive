@@ -3,6 +3,7 @@
 //   language=system|en|zh-Hans|zh-Hant   interface language (system follows macOS)
 //   showInDock|listenOnOpen|voiceRewrite=true|false
 //   speechLanguage=zh-CN|en-US|…|""      voice input language ("" is automatic)
+//   messageSeconds=2…10                   seconds a finished run's result stays on screen
 // A new interface language applies at once, the command bar included (AppLanguage).
 import AppKit
 
@@ -24,6 +25,9 @@ enum SettingsLink {
             case ("voiceRewrite", let on?): settings.voiceRewrite = on
             case ("speakReplies", let on?): settings.speakReplies = on
             case ("speechLanguage", _): settings.speechLanguage = value
+            case ("messageSeconds", _):
+                guard let n = Int(value), OutputExpiry.range.contains(n) else { return reject(url) }
+                settings.messageSeconds = n
             default: return reject(url)
             }
             changed = true

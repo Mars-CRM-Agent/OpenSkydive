@@ -59,3 +59,13 @@ test("every MCP decider is offered change_settings and told when to call it", ()
   assert.match(instructions("win32"), /call open_settings/);
   assert.doesNotMatch(instructions("win32"), /Dock|macOS/);
 });
+
+test("message_seconds sets how long a finished result stays, 2 to 10 seconds (issue #41)", () => {
+  const c = settingsChange({ message_seconds: 8 });
+  assert.equal(settingsLink(c), "openskydive://set?messageSeconds=8");
+  assert.match(settingsNote(c), /results disappear after 8 s/);
+  assert.match(settingsChange({ message_seconds: 11 }).error, /2 to 10/);
+  assert.match(settingsChange({ message_seconds: 1.5 }).error, /whole number/);
+  assert.ok(wantsAppSettings(user("让屏幕上的消息 8 秒后消失")));
+  assert.equal(CHANNEL_TOOLS.find((x) => x.name === "change_settings").inputSchema.properties.message_seconds.maximum, 10);
+});

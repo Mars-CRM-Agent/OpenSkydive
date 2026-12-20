@@ -3,7 +3,7 @@ namespace OpenSkydive.Win.Shell;
 /// <summary>
 /// The service's links that change the app itself (src/agent/appsettings.js, src/restart.js), as the
 /// macOS app's SettingsLink.swift handles them:
-///   openskydive://set?language=system|en|zh-Hans|zh-Hant&amp;listenOnOpen|voiceRewrite=true|false&amp;speechLanguage=zh-CN|""
+///   openskydive://set?language=system|en|zh-Hans|zh-Hant&amp;listenOnOpen|voiceRewrite=true|false&amp;speechLanguage=zh-CN|""&amp;messageSeconds=2…10
 ///   openskydive://restart?port=18790   restart the service this app hosts on that port (openskydive restart)
 /// A new language applies once the app is opened again, as in the Settings window.
 /// </summary>
@@ -42,6 +42,10 @@ public static class SettingsLink
                 case "voiceRewrite" when flag is bool on: prefs.VoiceRewrite = on; break;
                 case "speakReplies" when flag is bool on: prefs.SpeakReplies = on; break;
                 case "speechLanguage": prefs.SpeechLanguage = value; break;
+                case "messageSeconds":
+                    if (!int.TryParse(value, out var seconds) || seconds is < 2 or > 10) return Reject(uri);
+                    prefs.MessageSeconds = seconds;
+                    break;
                 default: return Reject(uri);
             }
             changed = true;

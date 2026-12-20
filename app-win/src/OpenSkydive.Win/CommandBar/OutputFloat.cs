@@ -31,6 +31,8 @@ internal sealed class OutputFloat : IDisposable
     readonly Grid contentHost;
     readonly Canvas scaleHost;
     readonly ScaleTransform scaleTransform = new();
+    /// <summary>Fades a finished result out after AppPrefs.MessageSeconds (issue #41).</summary>
+    readonly OutputExpiry expiry;
     ScreenPoint? lastTip;
     HudPhase lastPhase = HudPhase.Idle;
     bool lastOutputOpen;
@@ -77,6 +79,8 @@ internal sealed class OutputFloat : IDisposable
         backdrop.UseLiquid(window, hwnd);
         scaleHost.LayoutUpdated += (_, _) => UpdateBackdropShapes();
 
+        expiry = new OutputExpiry(model, window, hwnd, contentHost,
+            () => (int)Math.Round(MarginDip * scale * Math.Max(96u, HudWin32.GetDpiForWindow(hwnd)) / 96.0));
         model.StateChanged += OnModelChanged;
     }
 
@@ -163,6 +167,7 @@ internal sealed class OutputFloat : IDisposable
         HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, x, y, wPx, hPx,
             HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
         window.DispatcherQueue.TryEnqueue(() => { ResizeForContent(); UpdateBackdropShapes(); });
+        expiry.Arm();
     }
 
     void Vanish()
@@ -172,6 +177,7 @@ internal sealed class OutputFloat : IDisposable
         pinned = false;
         HudWin32.SetNoActivate(hwnd, true);
         HudWin32.ShowWindow(hwnd, HudWin32.SW_HIDE);
+        expiry.Disarm();
     }
 
     void ResizeForContent()

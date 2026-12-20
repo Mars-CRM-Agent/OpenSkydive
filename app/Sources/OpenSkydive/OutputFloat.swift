@@ -37,6 +37,9 @@ final class OutputFloat {
     private var quietUntil = Date.distantPast
     /// The closed card's height as SwiftUI laid it out, for that text; the estimate stands in until it comes.
     private var measured: (text: String, height: CGFloat)?
+    /// Fades a finished result out after AppSettings.messageSeconds (issue #41).
+    private lazy var expiry = OutputExpiry(model: model, settings: settings, panel: panel,
+                                           margin: { [unowned self] in self.scaled(Self.margin) })
 
     /// Room around the card for the glass edge; also the gap left between the bar and a card under it.
     static let margin: CGFloat = 14
@@ -132,10 +135,12 @@ final class OutputFloat {
         quietUntil = Date().addingTimeInterval(0.3)
         panel.setFrame(f, display: true)
         panel.orderFrontRegardless()
+        expiry.arm()
     }
 
     private func vanish() {
         panel.orderOut(nil)
+        expiry.disarm()
         panel.allowsKey = false
         pinned = false
     }

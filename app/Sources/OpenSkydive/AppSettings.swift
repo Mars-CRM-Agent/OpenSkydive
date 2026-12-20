@@ -43,6 +43,8 @@ final class AppSettings: ObservableObject {
     @Published var showInDock: Bool { didSet { d.set(showInDock, forKey: "showInDock"); applyDockPolicy() } }
     /// The command bar's size, text and layout together: 1 is the design size (HUDScale.range).
     @Published var hudScale: Double { didSet { d.set(hudScale, forKey: "hudScale") } }
+    /// Seconds a finished run's result stays on screen before it fades (OutputExpiry.range, 5 by default).
+    @Published var messageSeconds: Int { didSet { d.set(messageSeconds, forKey: "messageSeconds") } }
     /// Download and stage newer releases in the background, installing on restart or quit.
     @Published var autoDownloadUpdates: Bool { didSet { d.set(autoDownloadUpdates, forKey: "autoDownloadUpdates"); UpdateCheck.shared.autoDownloadToggled(autoDownloadUpdates) } }
 
@@ -73,6 +75,7 @@ final class AppSettings: ObservableObject {
         // double(forKey:) also reads a launch argument (`-hudScale 0.7`), which arrives as a string.
         hudScale = HUDScale.clamp(d.object(forKey: "hudScale") == nil ? 1 : d.double(forKey: "hudScale"))
         autoDownloadUpdates = d.object(forKey: "autoDownloadUpdates") as? Bool ?? true
+        messageSeconds = OutputExpiry.clamp(d.object(forKey: "messageSeconds") == nil ? OutputExpiry.standard : d.integer(forKey: "messageSeconds"))
     }
 
     /// Regular apps get a Dock tile; accessory apps live in the menu bar only.
