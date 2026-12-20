@@ -199,3 +199,9 @@ test("request context: shots still on their way (taken, no batch) are waited for
   assert.equal(calls.length, 1);
   assert.equal(out.point.marks[0].x, 3);
 });
+
+test("orca: the forward never borrows an Orca terminal's agent identity", async () => {
+  const { orcaEnv } = await import("../src/point/forward.js");
+  const env = orcaEnv({ PATH: "/bin", ORCA_TERMINAL_HANDLE: "term_1", ORCA_TAB_ID: "t", ORCA_USER_DATA_PATH: "/u" });
+  assert.deepEqual(env, { PATH: "/bin", ORCA_USER_DATA_PATH: "/u" });
+});

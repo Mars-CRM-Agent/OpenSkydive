@@ -44,7 +44,12 @@ export function matchBot(said, listing) {
   return hits.length === 1 ? hits[0] : said;
 }
 
-const botList = (cli, run) => new Promise((ok) => run(cli, ["bot", "list"], { timeout: 15000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out) => ok(e ? "" : String(out))));
+// OpenSkydive sends as itself: a service started from an Orca terminal (a test run) must not borrow that
+// terminal's agent identity, or Orca treats the forward as that agent handing its own task away.
+const IDENTITY = /^ORCA_(TERMINAL_HANDLE|TAB_ID|PANE_KEY|AGENT_PANE|WORKTREE_ID|WORKSPACE_ID)$/;
+export const orcaEnv = (env = process.env) => Object.fromEntries(Object.entries(env).filter(([k]) => !IDENTITY.test(k)));
+
+const botList = (cli, run) => new Promise((ok) => run(cli, ["bot", "list"], { env: orcaEnv(), timeout: 15000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out) => ok(e ? "" : String(out))));
 
 export function sendToOrca(b, { bot, chat = "new", message, prefix, cli, run = execFile } = {}) {
   if (!bot) return Promise.reject(new Error("no bot: give `to` (an Orca bot's name) or set point.forward.bot in config.json"));
@@ -57,7 +62,7 @@ export function sendToOrca(b, { bot, chat = "new", message, prefix, cli, run = e
 function send(b, { bot, chat, message, file, cli, run }) {
   const args = ["orchestration", "send", "--to", `bot:${bot}`, "--type", "handoff", "--subject", subjectOf(b, message), "--body-file", file];
   if (chat && chat !== "home") args.push("--chat", chat);
-  return new Promise((ok, fail) => run(cli, args, { timeout: 30000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {
+  return new Promise((ok, fail) => run(cli, args, { env: orcaEnv(), timeout: 30000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {
     const text = `${String(out ?? "")}${String(err ?? "")}`.trim();
     if (e) return fail(new Error(`orca: ${text.split("\n").slice(-3).join(" ") || e.message}`));
     ok({ target: "orca", to: `bot:${bot}`, chat: chat || "home", reply: text.slice(0, 600) });
