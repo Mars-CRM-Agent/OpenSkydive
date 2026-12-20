@@ -7,7 +7,7 @@ import { agentSettings, livePlanner } from "./agent/settings.js";
 
 const LOOPBACK = /^https?:\/\/(127\.\d+\.\d+\.\d+|localhost|\[::1\])(:\d+)?(\/|$)/i;
 
-const LIVE_NAMES = { "gemini-live": "Gemini Live", doubao: "Doubao Seed-Realtime 1.0" };
+export const LIVE_NAMES = { "gemini-live": "Gemini Live", doubao: "Doubao Seed-Realtime 1.0" };
 
 export const isLocal = (p) => !p.realtime && LOOPBACK.test(p.baseUrl ?? "");
 

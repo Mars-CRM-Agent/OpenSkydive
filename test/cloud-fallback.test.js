@@ -123,6 +123,15 @@ test("a hosted planner that fails does not fall back and gets no code", async ()
   assert.equal(fin.fallback, undefined);
 });
 
+test("a failing live service is named by its service, not its session model", async () => {
+  const DOUBAO = { name: "doubao-live", realtime: "doubao", model: "1.3.0.0", baseUrl: "" };
+  const cloud = new ScriptBrain([{ text: "Done on the cloud." }]);
+  const { runs } = manager({ planner: failing(new Error('doubao-live: websocket failed (HTTP 401 {"message":"Invalid X-Api-Key"})')), cloud, providers: [OWN, CLOUD, DOUBAO], agent: { decider: "local", provider: "doubao-live", realtime: true } });
+  const events = collect(runs);
+  await runs.start("open calculator", { provider: "doubao-live" }).done;
+  assert.deepEqual(events.find((e) => e.type === "final").fallback, { reason: "key", from: "Doubao Seed-Realtime 1.0", to: "Mars-2.0 Flare" });
+});
+
 test("a stop is not a failure: no fallback", async () => {
   const own = { turn: ({ signal }) => new Promise((_, fail) => signal.addEventListener("abort", () => fail(signal.reason))) };
   const cloud = new ScriptBrain([{ text: "should not run" }]);

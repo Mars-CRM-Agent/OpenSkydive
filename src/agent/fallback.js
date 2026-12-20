@@ -13,6 +13,7 @@
 // model makes after the fallback are billed as usual.
 import { isCloud, CLOUD_PROVIDER } from "../account/index.js";
 import { agentName } from "../step.js";
+import { LIVE_NAMES } from "../status.js";
 
 const QUOTA = /quota|insufficient|balance|billing|credit|exhausted|余额|额度|欠费|arrear|payment required|out of (?:funds|tokens)/i;
 const KEY = /api[ _-]?key|unauthori[sz]ed|unauthenticated|invalid[_ ](?:key|token|auth)|incorrect .*key|permission[_ ]denied|forbidden|authentication|access denied|no api key|鉴权|密钥/i;
@@ -39,8 +40,8 @@ export function cloudGap(account, providers = []) {
   return providers.some((p) => p.name === CLOUD_PROVIDER) ? null : "no_plan";
 }
 
-// The display name of a provider in the sentence: its model when it has one, else its name.
-const label = (p) => String(p?.model || p?.name || "model");
+// The display name of a provider in the sentence: a live service's name (not "1.3.0.0"), else its model, else its name.
+const label = (p) => String(LIVE_NAMES[p?.realtime] || p?.model || p?.name || "model");
 
 export class CloudFallback {
   // provider: the planner the run starts on; providers: the service's list; account: rt.account;
