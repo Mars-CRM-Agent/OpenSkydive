@@ -29,11 +29,20 @@ const KEEP = { reset: false };
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
 const OWNER = "openskydive:agent";
 const STOPPED = "(Stopped by the user before finishing.)";
+// Tools the user must have asked for in words: [asked(messages), the refusal otherwise].
+const GUARDS = {
+  activate_app: [wantsFront, "the user did not ask to bring an app to the front; operate it in the background"],
+  open_settings: [wantsSettings, "the user did not ask for settings"],
+  quit_app: [wantsQuit, "the user did not ask to close or quit an app"],
+  resize_bar: [wantsResize, "the user did not ask to resize the command bar"],
+  change_settings: [wantsAppSettings, "the user did not ask to change OpenSkydive's settings"],
+};
 
 export class AgentRun {
   // canDraw: the planner may get the draw tool; drawing: the thread was already about a picture.
-  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "OpenSkydive", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null }) {
-    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight });
+  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "OpenSkydive", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null }) {
+    // fallback: moves the run to the cloud model when the picked planner fails (fallback.js).
+    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight, fallback });
     this.thread = thread ?? new Thread();
     this.threadId = this.thread.id;
     this.limits = limits ?? limitsFor(DEFAULT_CONTEXT_TOKENS);
@@ -70,10 +79,7 @@ export class AgentRun {
     this.ctl?.abort(new Error("steered"));
   }
 
-  stop() {
-    this.stopped = true;
-    this.ctl?.abort(new Error("stopped"));
-  }
+  stop() { this.stopped = true; this.ctl?.abort(new Error("stopped")); }
 
   status(state, message) { this.emit({ type: "status", state, ...(message && { message }) }); }
 
@@ -88,7 +94,7 @@ export class AgentRun {
     const ms = Date.now() - this.stats.started;
     this.result = { ok, text, state, ...(this.code && { code: this.code }), ...this.stats, ms };
     this.endMessage = message; // classified into an error code by the usage log, never sent
-    this.emit({ type: "final", ok, text, ...(this.code && { code: this.code }), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t.id, ...(this.video && { video_frames: this.video.sent, video_streamed: this.video.streamed }), ...(this.brain?.usage?.turns && { usage: { ...this.brain.usage } }) });
+    this.emit({ type: "final", ok, text, ...(this.code && { code: this.code }), ...this.fallback?.final(), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t.id, ...(this.video && { video_frames: this.video.sent, video_streamed: this.video.streamed }), ...(this.brain?.usage?.turns && { usage: { ...this.brain.usage } }) });
     this.status(state, message);
     return this.result;
   }
@@ -170,7 +176,7 @@ export class AgentRun {
       if (r) this.stats.model_ms += r.ms;
       this.emit({ type: "turn", n: turn, ms: r?.ms ?? null, first_token_ms: r?.firstTokenMs ?? null, tool_calls: results.map((x) => x.call.function.name), interrupted: signal.aborted });
       if (results.length) record(t, r?.text ?? "", results, this.seen, this.id);
-      if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log)) continue; throw err; }
+      if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log) || this.fallback?.take(err, this)) continue; throw err; }
       if (signal.aborted) continue;
       budget.settle(results);
       this.verifier.note(results);
@@ -224,17 +230,8 @@ export class AgentRun {
     if (signal.aborted) return { call, text: "cancelled: the user interrupted before this ran" };
     let args;
     try { args = this.shots.toFrame(name, JSON.parse(call.function.arguments || "{}")); } catch { return { call, text: "error: arguments are not valid JSON" }; }
-    const p = name === "activate_app" && !wantsFront(this.saidMessages())
-      ? { error: "the user did not ask to bring an app to the front; operate it in the background" }
-      : name === "open_settings" && !wantsSettings(this.saidMessages())
-        ? { error: "the user did not ask for settings" }
-        : name === "quit_app" && !wantsQuit(this.saidMessages())
-          ? { error: "the user did not ask to close or quit an app" }
-          : name === "resize_bar" && !wantsResize(this.saidMessages())
-            ? { error: "the user did not ask to resize the command bar" }
-            : name === "change_settings" && !wantsAppSettings(this.saidMessages())
-              ? { error: "the user did not ask to change OpenSkydive's settings" }
-              : toPlan(name, args);
+    const guard = GUARDS[name];
+    const p = guard && !guard[0](this.saidMessages()) ? { error: guard[1] } : toPlan(name, args);
     const denied = p.error || !this.gate ? null : await this.gate(name, args, signal);
     if (signal.aborted) return { call, text: "cancelled: the user interrupted before this ran" };
     this.emit({ type: "tool", name, args, state: "started" });

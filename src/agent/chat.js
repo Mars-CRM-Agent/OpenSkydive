@@ -8,6 +8,7 @@
 import { resolveApiKey } from "../config.js";
 import { postChat } from "../relay/transport.js";
 import { fallbacksOf, switchesOn, unanswered } from "../relay/chain.js";
+import { quotaGone } from "./fallback.js";
 
 // A provider that failed is skipped for this long while it has fallbacks, so each turn does not wait on it again.
 const COOL_MS = 60000;
@@ -138,7 +139,8 @@ ChatBrain.prototype.postTo = async function postTo(c, body, signal, onRetry, max
     }
     if (res.ok) return res;
     const text = await res.text();
-    if (!RETRY.has(res.status) || attempt >= maxRetries) throw Object.assign(new Error(`${c.name}: HTTP ${res.status} ${text.slice(0, 400)}`), { status: res.status, switches: switchesOn(res.status) });
+    // failFast: the cloud model takes over a used-up quota at once (fallback.js), so it is not retried.
+    if (!RETRY.has(res.status) || attempt >= maxRetries || (this.failFast && quotaGone(res.status, text))) throw Object.assign(new Error(`${c.name}: HTTP ${res.status} ${text.slice(0, 400)}`), { status: res.status, switches: switchesOn(res.status) });
     const wait = retryDelay(res.headers.get("retry-after"), text, attempt);
     onRetry?.({ status: res.status, wait_ms: wait, attempt: attempt + 1 });
     await sleepFor(wait, signal);

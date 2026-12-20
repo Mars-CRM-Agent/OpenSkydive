@@ -7,7 +7,7 @@ import { AgentRun } from "./loop.js";
 import { ChatBrain } from "./chat.js";
 import { RealtimeBrain } from "./realtime.js";
 import { DoubaoBrain } from "./doubao.js";
-import { agentSettings, livePlanner, saveAgentSettings, plannerConfig, systemPrompt, AgentMemory } from "./settings.js";
+import { agentSettings, livePlanner, plannerConfig, systemPrompt, AgentMemory } from "./settings.js";
 import { Threads } from "./thread.js";
 import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
@@ -20,7 +20,9 @@ import { isCloud } from "../account/index.js";
 import { agentName } from "../step.js";
 import { HeldTake, classifyIntent } from "./intent.js";
 import { Resident } from "./resident.js";
-import { reasoningLevels, reasoningLevel, drawSettings, CLAUDE_MODELS, CLAUDE_EFFORTS, DEFAULT_CLAUDE_EFFORT } from "./reasoning.js";
+import { drawSettings } from "./reasoning.js";
+import { deciderInfo, setDecider } from "./decider.js";
+import { CloudFallback } from "./fallback.js";
 import { switchRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
@@ -77,12 +79,14 @@ export class RunManager {
 
   // The planner provider when the run names none: live video (agent.realtime on and agent.provider a
   // realtime provider, Settings > Model > Live video) wins, signed in or not, since it runs on the user's
-  // own key; then a hosted model while a plan is active, else the saved pick. A saved pick that is gone
-  // (a hosted model after sign-out) falls back to the default.
+  // own key; then a model picked in the command bar (agent.plannerPinned, decider.js); then a hosted model
+  // while a plan is active, else the saved pick. A saved pick that is gone (a hosted model after sign-out),
+  // or a realtime one while live video is off, falls back to the default.
   plannerName(settings = {}) {
     const cfg = this.rt.cfg;
-    const known = (n) => n && cfg.providers.some((x) => x.name === n) ? n : undefined;
-    return livePlanner(settings, cfg.providers) ?? this.rt.account?.hostedProvider(settings.provider) ?? known(settings.provider) ?? known(cfg.agent?.provider) ?? cfg.provider.name;
+    const known = (n) => n && cfg.providers.some((x) => x.name === n && !x.realtime) ? n : undefined;
+    return livePlanner(settings, cfg.providers) ?? (settings.plannerPinned ? known(settings.provider) : undefined) ??
+      this.rt.account?.hostedProvider(settings.provider) ?? known(settings.provider) ?? known(cfg.agent?.provider) ?? cfg.provider.name;
   }
 
   // false when the planner is a local model whose server does not answer (none installed): "auto"
@@ -124,6 +128,7 @@ export class RunManager {
     if (this.channel.delegates(settings, provider)) return this.delegate(instruction, { context, thread, settings });
     const p = this.provider(provider, settings);
     let brain = this.brain(p, settings); // before the run in progress stops: a bad provider throws here
+    const fallback = this.brains.planner ? null : new CloudFallback({ provider: p, providers: this.rt.cfg.providers, account: this.rt.account, build: (c) => this.brain(c, settings) });
     const prev = this.active;
     if (prev && !prev.result) prev.stop();
     const t = this.threads.pick(thread);
@@ -136,10 +141,11 @@ export class RunManager {
     const drawing = wantsDraw(said.map((content) => ({ role: "user", content })));
     // A picture is designed in one turn: the planner thinks harder for it (reasoning.js drawSettings).
     if (drawing && canDraw && drawSettings(p, settings) !== settings) brain = this.brain(p, drawSettings(p, settings));
+    if (fallback?.ready) brain.failFast = true; // a used-up quota hands over at once (fallback.js)
     const run = new AgentRun({
       id: randomUUID(), instruction, brain, rt: this.rt, emit: (e) => this.publish(e), thread: t, limits, context, canDraw, drawing,
       agent: agentName(p.model || p.name), screen: this.rt.screen ?? null, judge: !!this.rt.judge,
-      preflight: preflightFor(this.rt, !!this.brains.planner),
+      preflight: preflightFor(this.rt, !!this.brains.planner), fallback: this.brains.fallback?.(p) ?? fallback,
       maxTurns: maxTurns ?? settings.maxTurns,
       system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : "") + taskNotes(said, { mod: osWords().mod }),
     });
@@ -243,36 +249,11 @@ export class RunManager {
 
   resetMemory() { this.threads.reset(); }
 
-  deciderInfo() {
-    const s = agentSettings(this.rt);
-    const providers = (this.rt.cfg.providers ?? []).map((x) => ({
-      name: x.name, model: x.model, kind: x.realtime ? "streaming" : isLocal(x) ? "local" : "hosted",
-      levels: reasoningLevels(x), level: reasoningLevel(x, s) ?? "",
-    }));
-    return {
-      decider: s.decider ?? "auto",
-      provider: this.plannerName(s),
-      claude_model: s.claudeModel ?? "",
-      claude_effort: s.claudeEffort ?? DEFAULT_CLAUDE_EFFORT,
-      claude_models: CLAUDE_MODELS,
-      claude_efforts: CLAUDE_EFFORTS,
-      delegating: this.channel.delegates(s),
-      bridges: this.channel.bridgesInfo(),
-      providers,
-    };
-  }
+  deciderInfo() { return deciderInfo(this); }
 
-  // reasoning: the thinking level of `provider` (or of the current planner provider).
-  setDecider({ decider, provider, bridge_id, claude_model, claude_effort, reasoning } = {}) {
-    if (bridge_id !== undefined) this.channel.select(bridge_id);
-    const patch = {};
-    if (decider !== undefined) patch.decider = decider;
-    if (provider !== undefined) patch.provider = provider;
-    if (claude_model !== undefined) patch.claudeModel = claude_model;
-    if (claude_effort !== undefined) patch.claudeEffort = claude_effort;
-    if (reasoning !== undefined) patch.reasoning = { provider: provider ?? this.provider(undefined, agentSettings(this.rt)).name, level: reasoning };
-    if (Object.keys(patch).length) saveAgentSettings(this.rt, patch);
-    if (provider !== undefined) this.followPick(String(provider).trim());
+  setDecider(body = {}) {
+    setDecider(this, body);
+    if (body.provider !== undefined) this.followPick(String(body.provider).trim());
     return this.deciderInfo();
   }
 

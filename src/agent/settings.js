@@ -54,7 +54,8 @@ function refreshProviders(rt, fresh) {
   rt.cfg.provider = fresh.provider;
 }
 
-// Persist decider settings (decider, provider, claudeModel, claudeEffort, reasoning: {provider, level}) to config.json while preserving
+// Persist decider settings (decider, provider, claudeModel, claudeEffort, reasoning: {provider, level}, and from the
+// command bar's switches realtime, beforeLive, plannerPinned: decider.js) to config.json while preserving
 // unrelated keys, and mirror them onto rt.cfg.agent so tests without a file work the same way.
 export function saveAgentSettings(rt, patch = {}) {
   // The file wins when it reads: a key removed there (by hand or by the app's Settings) stays removed.
@@ -72,6 +73,10 @@ export function saveAgentSettings(rt, patch = {}) {
     else if (!rt.cfg.providers?.some((p) => p.name === name)) throw new Error(`unknown provider "${name}"`);
     else next.provider = name;
   }
+  // Live video and the pinned pick (decider.js): a false or empty value removes the key, as the app's Settings do.
+  if (patch.realtime !== undefined) { if (patch.realtime) next.realtime = true; else delete next.realtime; }
+  if (patch.plannerPinned !== undefined) { if (patch.plannerPinned) next.plannerPinned = true; else delete next.plannerPinned; }
+  if (patch.beforeLive !== undefined) { if (patch.beforeLive) next.beforeLive = String(patch.beforeLive); else delete next.beforeLive; }
   if (patch.claudeModel !== undefined) {
     const m = String(patch.claudeModel).trim();
     if (!m) delete next.claudeModel;
