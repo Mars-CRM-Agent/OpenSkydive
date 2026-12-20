@@ -11,9 +11,10 @@ The Agent menu lists:
   a plan, such as Mars-2.0 Flare), Your API key (an official API or a relay, [relay providers](relay-providers.md))
   or Local. A model picked here wins over the hosted default of a signed-in account (`agent.plannerPinned` in
   config.json); picking a hosted model clears that.
-- **Live video**: Off, or a live video service (Mars-Live, Gemini Live, Doubao Seed-Realtime) set up in
-  Settings > Model > Live video. On writes the same keys that page writes (`agent.realtime`, `agent.provider`) and
-  remembers the model it replaced (`agent.beforeLive`); Off returns to it.
+- **Live video**: Off, or a live video service: Mars-Live (while the plan includes it), Gemini Live and Doubao
+  Seed-Realtime 1.0 (always listed; one not set up yet gets its provider entry when picked, as Settings > Model >
+  Live video adds it, and its key comes from that page). On writes the same keys that page writes (`agent.realtime`,
+  `agent.provider`) and remembers the model it replaced (`agent.beforeLive`); Off returns to it.
 
 Both go through `POST /agent/decider` (`src/agent/decider.js`), so typed switches ("切到 gemini") and agents use
 the same path. `GET /agent/decider` reports `realtime`, `live_provider` and each provider's `source`
@@ -27,7 +28,7 @@ thread, with the steps already done (`src/agent/fallback.js`). The reason is a c
 | reason | When |
 |---|---|
 | `quota` | HTTP 402, or an answer that says the quota or balance is used up (`insufficient_quota`, "exceeded your current quota", 余额不足) |
-| `key` | HTTP 401 or 403, or a missing or invalid key |
+| `key` | HTTP 401 or 403, or a missing or invalid key (a refused Doubao handshake is probed once over HTTPS for its status) |
 | `busy` | HTTP 429 after the retries |
 | `network` | no answer: refused, reset, DNS, timeout |
 | `error` | anything else: 5xx, 404, a live session that closed, a bad request |
