@@ -9,7 +9,7 @@ namespace OpenSkydive.Win.Shell;
 /// Coordinates tray icon, single-instance activation, openskydive:// protocol,
 /// service supervision, and shell windows (Onboarding, Settings, What's New, Support).
 /// </summary>
-public sealed class ShellApp : IDisposable
+public sealed partial class ShellApp : IDisposable
 {
     private readonly DispatcherQueue _dispatcher = DispatcherQueue.GetForCurrentThread();
     private SingleInstanceBridge? _instance;
@@ -139,6 +139,12 @@ public sealed class ShellApp : IDisposable
         if (!string.IsNullOrEmpty(surface))
         {
             ShowSurface(surface, args);
+            return;
+        }
+
+        if (isStartup && args.Contains("--voice", StringComparer.OrdinalIgnoreCase))
+        {
+            StartScriptedVoice();
             return;
         }
 
