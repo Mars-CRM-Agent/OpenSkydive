@@ -88,6 +88,9 @@
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>Speak replies aloud</value></data>
   <data name="Voice_Rewrite" xml:space="preserve"><value>Rewrite what I say before sending</value></data>
   <data name="Voice_RewriteDetail" xml:space="preserve"><value>Fixes misheard words, adds punctuation and drops filler words.</value></data>
+  <data name="Voice_Pause" xml:space="preserve"><value>Send after a pause of</value></data>
+  <data name="Voice_PauseValue" xml:space="preserve"><value>{0} s</value></data>
+  <data name="Voice_PauseHint" xml:space="preserve"><value>In voice mode, what you said is sent once you have stopped talking for this long. Make it longer if a pause to think sends half an instruction, shorter to send sooner.</value></data>
   <data name="Voice_Vocabulary" xml:space="preserve"><value>Speech recognition vocabulary</value></data>
   <data name="Voice_VocabPlaceholder" xml:space="preserve"><value>Comma- or newline-separated terms and "heard =&gt; meant" fixes</value></data>
   <data name="Model_ProviderSection" xml:space="preserve"><value>Provider</value></data>

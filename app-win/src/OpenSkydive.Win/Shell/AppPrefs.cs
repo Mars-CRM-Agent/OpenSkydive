@@ -40,6 +40,8 @@ public sealed class AppPrefs
     public bool AutoDownloadUpdates { get; set; } = true;
     /// <summary>Seconds a finished run's result stays on screen before it fades (OutputExpiry, 2–10).</summary>
     public int MessageSeconds { get; set; } = 5;
+    /// <summary>Voice mode sends what was heard after this many seconds of quiet (UtterancePause, 1-4; issue #49).</summary>
+    public double VoicePause { get; set; } = 2;
     /// <summary>Mars Voice was picked once for this PC (MarsVoice): a later pick of the user's stands.</summary>
     public bool MarsVoiceOffered { get; set; }
     /// <summary>The last account answer (MarsVoice), so a take right after launch already uses Mars Voice.</summary>
@@ -106,6 +108,7 @@ public sealed class AppPrefs
                 {
                     loaded.HudScale = ClampScale(loaded.HudScale);
                     loaded.MessageSeconds = Math.Clamp(loaded.MessageSeconds, 2, 10);
+                    loaded.VoicePause = OpenSkydive.CommandBar.UtterancePause.Clamp(loaded.VoicePause);
                     if (loaded.ShortcutDefaults < 1) MigrateLauncher(loaded);
                     return loaded;
                 }

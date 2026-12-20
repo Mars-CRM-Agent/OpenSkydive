@@ -31,9 +31,10 @@ public sealed class CommandBarHost : ICommandBarHost, IDisposable
 
     /// <summary>
     /// <c>--show voice</c>: opens the bar and starts one push-to-talk take once the service answers and the local model
-    /// list is read (at most 30 s), so a scripted check sees the engine a real take picks.
+    /// list is read (at most 30 s), so a scripted check sees the engine a real take picks. <c>--show voice-mode</c>
+    /// (<paramref name="continuous"/>) starts voice mode instead, as macOS <c>--voice</c>.
     /// </summary>
-    public void ShowVoiceTake()
+    public void ShowVoiceTake(bool continuous = false)
     {
         hud.Show(takeKey: false);
         var timer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
@@ -44,7 +45,7 @@ public sealed class CommandBarHost : ICommandBarHost, IDisposable
             var ready = hud.Model.Health is { Ok: true } && LocalVoiceModels.Shared.List is not null;
             if (!ready && DateTime.UtcNow - started < TimeSpan.FromSeconds(30)) { if (hud.Model.Health is { Ok: true }) LocalVoiceModels.Shared.Refresh(); return; }
             timer.Stop();
-            hud.Model.StartVoice(continuous: false);
+            hud.Model.StartVoice(continuous);
         };
         timer.Start();
     }

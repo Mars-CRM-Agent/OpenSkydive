@@ -32,6 +32,8 @@ final class AppSettings: ObservableObject {
     @Published var vocabulary: String { didSet { d.set(vocabulary, forKey: "voiceVocabulary") } }
     /// Voice takes are rewritten (recognition errors fixed, fillers dropped) in the intent check's model call.
     @Published var voiceRewrite: Bool { didSet { d.set(voiceRewrite, forKey: "voiceRewrite") } }
+    /// Voice mode sends what was heard after this many seconds of quiet (VoicePause, 2 by default; issue #49).
+    @Published var voicePause: Double { didSet { d.set(voicePause, forKey: "voicePause") } }
     /// Speak command bar replies aloud using the system's built-in speech synthesizer.
     @Published var speakReplies: Bool { didSet { d.set(speakReplies, forKey: "speakReplies"); if !speakReplies { SpeechOutput.shared.stop() } } }
     /// Reserved: the executor moves no visible pointer today; kept for a future native backend.
@@ -70,6 +72,7 @@ final class AppSettings: ObservableObject {
         // "doubaoHotwords" is the vocabulary's key from when only Doubao took hotwords.
         vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true
+        voicePause = VoicePause.clamp(d.object(forKey: "voicePause") == nil ? VoicePause.standard : d.double(forKey: "voicePause"))
         speakReplies = d.object(forKey: "speakReplies") as? Bool ?? false
         mouseSpeed = d.object(forKey: "mouseSpeed") as? Double ?? 1.0
         onboardingDone = d.bool(forKey: "onboardingDone")
