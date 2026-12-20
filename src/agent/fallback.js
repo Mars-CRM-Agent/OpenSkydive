@@ -19,10 +19,12 @@ const QUOTA = /quota|insufficient|balance|billing|credit|exhausted|余额|额度
 const KEY = /api[ _-]?key|unauthori[sz]ed|unauthenticated|invalid[_ ](?:key|token|auth)|incorrect .*key|permission[_ ]denied|forbidden|authentication|access denied|no api key|鉴权|密钥/i;
 const NETWORK = /unreachable|fetch failed|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|UND_ERR|socket|timeout|websocket failed|no answer for/i;
 
-/** The reason code of a planner failure (see the header). */
-export function failureKind(e) {
+/** The reason code of a planner failure (see the header). `names`: the provider's own names, left out of the match
+ *  (a relay called "relay-quota-test" that refused the connection is a network failure, not a quota one). */
+export function failureKind(e, names = []) {
   const status = e?.status;
-  const text = `${e?.message ?? e ?? ""}`;
+  let text = `${e?.message ?? e ?? ""}`;
+  for (const n of names) if (n) text = text.split(n).join(" ");
   const http = status ?? Number(/HTTP (\d{3})/.exec(text)?.[1]);
   if (http === 402 || QUOTA.test(text)) return "quota";
   if (http === 401 || http === 403 || KEY.test(text)) return "key";
@@ -62,7 +64,7 @@ export class CloudFallback {
   // or notes why it cannot and returns false (the run then ends with the error).
   take(err, run) {
     if (this.used || isCloud(this.provider?.name)) return false;
-    const reason = failureKind(err);
+    const reason = failureKind(err, [this.provider?.name, this.provider?.model]);
     if (!this.cloud) {
       if (this.gap) { this.failed = { reason, from: label(this.provider), gap: this.gap }; run.code = "model_failed"; }
       return false;

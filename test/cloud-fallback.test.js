@@ -55,6 +55,7 @@ test("failure kinds: quota, key, busy, network, other", () => {
   assert.equal(failureKind(new Error("gemini-live: session closed (1011 internal error)")), "error");
   assert.equal(failureKind(new Error('doubao-live: websocket failed (HTTP 401 {"error":{"code":"45000010","message":"Invalid X-Api-Key"}})')), "key");
   assert.equal(failureKind(new Error("doubao-live: websocket failed")), "network");
+  assert.equal(failureKind(new Error("relay-quota-test (http://192.168.50.8:18797/v1) unreachable: fetch failed (ECONNREFUSED)"), ["relay-quota-test"]), "network", "a provider name never decides the reason");
   assert.equal(failureKind(new Error("relay: HTTP 500 boom")), "error");
   assert.ok(quotaGone(429, '{"error":{"code":"insufficient_quota"}}'));
   assert.ok(!quotaGone(429, "Too many requests, slow down"));
