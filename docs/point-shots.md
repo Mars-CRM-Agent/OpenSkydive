@@ -46,13 +46,14 @@ The planner sees one `[Point shots: ...]` line with the batch and the marked ima
 
 ```json
 "point": {
-  "forward": { "target": "orca", "bot": "My project bot", "chat": "new", "prefix": "" }
+  "forward": { "target": "orca", "bot": "My project bot", "chat": "home", "prefix": "" }
 }
 ```
 
-- `orca`: `orca orchestration send --to bot:<bot> --type handoff` with the batch's notes as the body (words
-  first, then the absolute image paths a bot on the same computer opens). `chat` is `new` (default), `home`
-  (the bot's Home Chat) or a chat id. Needs the orca CLI (`point.forward.orcaCli` sets its path).
+- `orca`: `orca agent send` into the bot's Home Chat (or the chat id in `chat`, from `orca bot chats`), with the
+  batch's notes as the text (words first, then the absolute image paths a bot on the same computer opens). A bot
+  name said aloud matches the one bot whose name contains it. Needs the orca CLI (`point.forward.orcaCli` sets its
+  path); `orca orchestration send` is not used, since it needs a sending Orca terminal an app does not have.
 - `model`: the newest marked image and all the words go to the configured vision model; its answer comes back.
 - `prefix`: a fixed first line on every forward, e.g. "test, no action needed".
 

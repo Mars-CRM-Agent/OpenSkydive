@@ -8,7 +8,7 @@ import { deictics, isDeictic } from "../src/point/deixis.js";
 import { pointConfig, defaultPointDir } from "../src/point/config.js";
 import { Points } from "../src/point/index.js";
 import { withPointShots, pointLine } from "../src/point/context.js";
-import { bodyOf, matchBot, orcaCli, sendToOrca, subjectOf } from "../src/point/forward.js";
+import { bodyOf, homeChat, matchBot, orcaCli, sendToOrca, subjectOf } from "../src/point/forward.js";
 import { forwardPoints, wantsForward } from "../src/point/agent-tool.js";
 import { pointRoute } from "../src/point/http.js";
 import { pointOp } from "../src/discovery/catalog-point.js";
@@ -41,7 +41,7 @@ test("config: default folder per OS, env and config.json override, forward setti
   const c = pointConfig({ OPENSKYDIVE_POINT_DIR: "/tmp/p" }, { point: { forward: { target: "model", bot: "QA bot" }, caption: false } }, "darwin");
   assert.equal(c.dir, "/tmp/p");
   assert.equal(c.caption, false);
-  assert.deepEqual([c.forward.target, c.forward.bot, c.forward.chat], ["model", "QA bot", "new"]);
+  assert.deepEqual([c.forward.target, c.forward.bot, c.forward.chat], ["model", "QA bot", "home"]);
   assert.equal(pointConfig({}, { point: { forward: { target: "email" } } }).forward.target, "orca");
 });
 
@@ -70,7 +70,7 @@ test("capture: a batch closes once forwarded, and after ten idle minutes", async
   const a = await points.capture({ said: "这个" });
   const r = await points.forward({ to: "Test bot", message: "demo" });
   assert.equal(r.to, "bot:Test bot");
-  assert.equal(sent[0].o.chat, "new");
+  assert.equal(sent[0].o.chat, "home");
   assert.equal(points.get(a.batch).forwarded[0].ok, true);
   now += 1000;
   const b = await points.capture({ said: "这里" });
@@ -95,19 +95,25 @@ test("orca: the CLI gets a handoff to the bot with the notes as body", async () 
   const b = points.get(a.batch);
   let seen;
   const listing = `"bot:Mars项目" (claude)  id address: bot:1\n"bot:OpenSkydive项目" (claude)  id address: bot:2\nbot:Relip (claude)  id address: bot:3\n`;
+  const chats = "chat:11111111-2222-3333-4444-555555555555  Home Chat (current)  active 8m ago\n";
   const run = (cli, args, opts, cb) => {
-    if (args[0] === "bot") return cb(null, listing, "");
-    seen = { cli, args, body: readFileSync(args[args.indexOf("--body-file") + 1], "utf8") }; cb(null, "sent msg_1", "");
+    if (args[0] === "bot" && args[1] === "list") return cb(null, listing, "");
+    if (args[0] === "bot" && args[1] === "chats") { seen.chatsFor = args[3]; return cb(null, chats, ""); }
+    seen.args = args; seen.env = opts.env; cb(null, "sent msg_1", "");
   };
+  seen = {};
   assert.equal(matchBot("OpenSkydive", listing), "OpenSkydive项目");
   assert.equal(matchBot("relip", listing), "Relip");
   assert.equal(matchBot("项目", listing), "项目"); // two bots match: left as said
   assert.equal(matchBot("QA", ""), "QA");
-  const r = await sendToOrca(b, { bot: "OpenSkydive", chat: "new", message: "演示，无需处理", cli: "/x/orca", run });
-  assert.deepEqual(seen.args.slice(0, 6), ["orchestration", "send", "--to", "bot:OpenSkydive项目", "--type", "handoff"]);
-  assert.deepEqual(seen.args.slice(-2), ["--chat", "new"]);
-  assert.match(seen.body, /^演示，无需处理\n/);
-  assert.match(seen.body, /01-marked\.png/);
+  const r = await sendToOrca(b, { bot: "OpenSkydive", message: "演示，无需处理", cli: "/x/orca", run });
+  assert.equal(seen.chatsFor, "OpenSkydive项目");
+  assert.deepEqual(seen.args.slice(0, 4), ["agent", "send", "orca_session_id:11111111-2222-3333-4444-555555555555", "--text"]);
+  assert.match(seen.args[4], /^OpenSkydive: 演示，无需处理\n\n演示，无需处理\n/);
+  assert.match(seen.args[4], /01-marked\.png/);
+  assert.equal(r.to, "bot:OpenSkydive项目");
+  assert.equal(homeChat("", "chat:abc"), "abc");
+  assert.equal(homeChat("", "new"), null);
   assert.equal(r.reply, "sent msg_1");
   await assert.rejects(sendToOrca(b, { cli: "/x/orca", run }), /no bot/);
   assert.match(subjectOf(b), /^OpenSkydive: 我要把这个效果/);

@@ -1,7 +1,7 @@
 // Forwarding a batch of point shots (docs/point-shots.md):
-//   orca   to a bot in Orca, with the orca CLI: `orca orchestration send --to bot:<name> --type handoff`.
-//          The body is the batch's notes.md (words first, then each mark's absolute image paths), which
-//          a bot on the same computer opens; the CLI takes files only on a bot's own items.
+//   orca   into a bot's chat in Orca (its Home Chat, or a chat id), with `orca agent send`. The text is the
+//          batch's notes.md (words first, then each mark's absolute image paths), which a bot on the same
+//          computer opens.
 //   model  to the vision model OpenSkydive already uses: the marked images and the words, and its
 //          answer comes back as the result.
 import { execFile } from "node:child_process";
@@ -53,22 +53,31 @@ export const orcaEnv = (env = process.env) => Object.fromEntries(Object.entries(
 
 const botList = (cli, run) => new Promise((ok) => run(cli, ["bot", "list"], { env: orcaEnv(), timeout: 15000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out) => ok(e ? "" : String(out))));
 
-export function sendToOrca(b, { bot, chat = "new", message, prefix, cli, run = execFile } = {}) {
-  if (!bot) return Promise.reject(new Error("no bot: give `to` (an Orca bot's name) or set point.forward.bot in config.json"));
-  if (!cli) return Promise.reject(new Error("the orca CLI was not found: install Orca or set point.forward.orcaCli"));
-  const file = join(b.dir, "forward.md");
-  writeFileSync(file, bodyOf(b, message, prefix));
-  return botList(cli, run).then((listing) => send(b, { bot: matchBot(bot, listing), chat, message, file, cli, run }));
+const cliRun = (run, cli, args) => new Promise((ok, fail) => run(cli, args, { env: orcaEnv(), timeout: 30000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {
+  const text = `${String(out ?? "")}${String(err ?? "")}`.trim();
+  if (e) return fail(new Error(`orca: ${text.split("\n").slice(-3).join(" ") || e.message}`));
+  ok(text);
+}));
+
+// The chat a forward lands in: a chat id given as `chat`, else the bot's Home Chat (`orca bot chats`).
+// `orca agent send` posts into a chat as a person would and needs no Orca terminal of its own, which
+// OpenSkydive (an app, not an agent in an Orca terminal) has not.
+export function homeChat(listing, chat) {
+  if (chat && !["home", "new"].includes(chat)) return chat.replace(/^chat:/, "");
+  return /^chat:([0-9a-f-]{36})\s+Home Chat/m.exec(String(listing))?.[1] ?? null;
 }
 
-function send(b, { bot, chat, message, file, cli, run }) {
-  const args = ["orchestration", "send", "--to", `bot:${bot}`, "--type", "handoff", "--subject", subjectOf(b, message), "--body-file", file];
-  if (chat && chat !== "home") args.push("--chat", chat);
-  return new Promise((ok, fail) => run(cli, args, { env: orcaEnv(), timeout: 30000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {
-    const text = `${String(out ?? "")}${String(err ?? "")}`.trim();
-    if (e) return fail(new Error(`orca: ${text.split("\n").slice(-3).join(" ") || e.message}`));
-    ok({ target: "orca", to: `bot:${bot}`, chat: chat || "home", reply: text.slice(0, 600) });
-  }));
+export async function sendToOrca(b, { bot, chat = "home", message, prefix, cli, run = execFile } = {}) {
+  if (!bot) throw new Error("no bot: give `to` (an Orca bot's name) or set point.forward.bot in config.json");
+  if (!cli) throw new Error("the orca CLI was not found: install Orca or set point.forward.orcaCli");
+  const body = bodyOf(b, message, prefix);
+  writeFileSync(join(b.dir, "forward.md"), body);
+  const name = matchBot(bot, await botList(cli, run));
+  const id = homeChat(await cliRun(run, cli, ["bot", "chats", "--bot", name]).catch(() => ""), chat);
+  if (!id) throw new Error(`orca: no chat found for bot ${name}`);
+  const text = `${subjectOf(b, message)}\n\n${body}`;
+  const reply = await cliRun(run, cli, ["agent", "send", `orca_session_id:${id}`, "--text", text, "--json"]);
+  return { target: "orca", to: `bot:${name}`, chat: id, reply: reply.slice(0, 600) };
 }
 
 const MODEL_PROMPT = "The user pointed at the screen while speaking. Each red ring marks where they pointed, numbered in order; " +

@@ -26,7 +26,7 @@ export function pointConfig(env = process.env, fromFile = {}, os = process.platf
     forward: {
       target,
       bot: text(f.bot, 80),
-      chat: text(f.chat, 80) || "new",
+      chat: text(f.chat, 80) || "home",
       orcaCli: text(f.orcaCli, 500),
       prefix: text(f.prefix, 300), // a fixed first line on every forward (e.g. "test, no action needed")
     },

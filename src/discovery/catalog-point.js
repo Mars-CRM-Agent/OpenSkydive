@@ -47,7 +47,7 @@ export const POINT_ACTIONS = [
         batch: BATCH,
         target: { type: "string", enum: ["orca", "model"], description: "Default: point.forward.target in config.json (orca)" },
         to: { type: "string", maxLength: 80, description: "Orca bot name, as `orca bot list` shows it (default: point.forward.bot)" },
-        chat: { type: "string", maxLength: 80, description: "Orca chat: \"new\" (default) starts one, \"home\" is the bot's Home Chat, or a chat id" },
+        chat: { type: "string", maxLength: 80, description: "Orca chat: \"home\" (default) is the bot's Home Chat, or a chat id from `orca bot chats`" },
         message: { type: "string", maxLength: 1000, description: "A line from the user to put first" },
       },
     },
