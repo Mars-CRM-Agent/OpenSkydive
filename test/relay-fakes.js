@@ -68,13 +68,14 @@ export function anthropicRelay({ model = "claude-fake", auth = "x-api-key", repl
   });
 }
 
-/** OpenAI-only relay: /v1/chat/completions (status fixed by `status`, else a text reply) and /v1/models. */
-export function openaiRelay({ model = "gpt-fake", status = 200, text = "OK" } = {}) {
+/** OpenAI-only relay: /v1/chat/completions (status fixed by `status`, else a text reply) and /v1/models. minTokens: a reasoning model's floor. */
+export function openaiRelay({ model = "gpt-fake", status = 200, text = "OK", minTokens = 0 } = {}) {
   return listen((r, res) => {
     if (r.headers.authorization !== `Bearer ${KEY}`) { res.writeHead(401).end('{"error":"bad key"}'); return; }
     if (r.url === "/v1/models") { res.end(JSON.stringify({ data: [{ id: model }] })); return; }
     if (r.url !== "/v1/chat/completions") { res.writeHead(404).end('{"error":"not found"}'); return; }
     if (status !== 200) { res.writeHead(status).end('{"error":"upstream down"}'); return; }
+    if ((r.body.max_tokens ?? Infinity) < minTokens) { res.writeHead(400).end('{"error":{"message":"Could not finish the message because max_tokens or model output limit was reached."}}'); return; }
     if (!r.body.stream) { res.end(JSON.stringify({ choices: [{ message: { content: text }, finish_reason: "stop" }] })); return; }
     res.writeHead(200, { "content-type": "text/event-stream" });
     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`);

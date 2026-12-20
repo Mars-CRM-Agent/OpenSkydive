@@ -119,6 +119,15 @@ test("testProvider: auto finds the Anthropic format and a bearer-only relay, and
   } finally { await plain.close(); await bearer.close(); }
 });
 
+test("testProvider gives a reasoning model room when max_tokens 1 is refused", async () => {
+  const relay = await openaiRelay({ minTokens: 64 });
+  try {
+    const r = await testProvider({ baseUrl: `${relay.url}/v1`, model: "gpt-fake", apiKey: KEY, format: "openai" });
+    assert.equal(r.ok, true);
+    assert.deepEqual(relay.seen.filter((x) => x.url === "/v1/chat/completions").map((x) => x.body.max_tokens), [1, 512]);
+  } finally { await relay.close(); }
+});
+
 test("postChat keeps a relay's failed status and text", async () => {
   const relay = await anthropicRelay();
   try {

@@ -19,17 +19,26 @@ function hint(status, body, format) {
       : "no Chat Completions endpoint here (<base_url>/chat/completions): try format anthropic for a relay that speaks the Anthropic Messages API, or the relay's OpenAI-compatible base URL (usually ending in /v1)";
   }
   if (status === 429) return "the relay is rate limiting or out of credit";
-  if (/model/i.test(body) && status >= 400 && status < 500) return "the relay does not know this model name: pick one it lists";
+  if (status >= 400 && status < 500 && /model[^.]{0,60}(not[ _]found|not exist|unknown|invalid|no such|not supported|unsupported)|(unknown|invalid|no such)[^.]{0,20}model/i.test(body)) return "the relay does not know this model name: pick one it lists";
+  if (status === 400) return "the relay refused the request: read the error above (a model that needs more output tokens, a parameter it does not accept)";
   if (status >= 500) return "the relay answered with a server error; try again or ask its operator";
   return null;
 }
 
+// A reasoning model refuses max_tokens 1 ("max_tokens or model output limit was reached"): ask again with room.
+const TOO_SHORT = /max_tokens|max_completion_tokens|output limit|max_output_tokens/i;
+
 // One chat request in one format (and auth style). Resolves {ok, status, ms, reply?, error?}.
-async function chatOnce(p, key, { fetch: f, timeoutMs }) {
+async function chatOnce(p, key, opts) {
+  const r = await chatTry(p, key, opts, 1);
+  return r.status === 400 && TOO_SHORT.test(r.body ?? "") ? chatTry(p, key, opts, 512) : r;
+}
+
+async function chatTry(p, key, { fetch: f, timeoutMs }, maxTokens) {
   const t0 = Date.now();
   const out = { ok: false };
   try {
-    const res = await postChat(p, { model: p.model, messages: [{ role: "user", content: "Reply with OK." }], max_tokens: 1, stream: false }, { key, fetch: f, signal: AbortSignal.timeout(timeoutMs) });
+    const res = await postChat(p, { model: p.model, messages: [{ role: "user", content: "Reply with OK." }], max_tokens: maxTokens, stream: false }, { key, fetch: f, signal: AbortSignal.timeout(timeoutMs) });
     out.status = res.status;
     out.ms = Date.now() - t0;
     const text = await res.text();

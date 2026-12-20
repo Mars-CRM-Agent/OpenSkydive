@@ -32,8 +32,13 @@ internal static class RelayDialog
         }, WindowChrome.TextPrimary);
         var format = existing?.Format ?? "auto";
         var formatHost = new ContentControl();
-        void FormatPopup() => formatHost.Content = WindowChrome.MakeMacPopup(
-            [Loc.T("Relay_FormatAuto"), Loc.T("Relay_FormatOpenAIFull"), Loc.T("Relay_FormatAnthropicFull")], Array.IndexOf(Formats, format), i => format = Formats[i]);
+        void FormatPopup()
+        {
+            var popup = WindowChrome.MakeMacPopup(
+                [Loc.T("Relay_FormatAuto"), Loc.T("Relay_FormatOpenAIFull"), Loc.T("Relay_FormatAnthropicFull")], Array.IndexOf(Formats, format), i => format = Formats[i]);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(popup, Loc.T("Relay_Format"));
+            formatHost.Content = popup;
+        }
         FormatPopup();
         var convention = existing?.Convention ?? "pixels";
         var convPopup = WindowChrome.MakeMacPopup(ConfigStore.Conventions, Math.Max(0, Array.IndexOf(ConfigStore.Conventions, convention)), i => convention = ConfigStore.Conventions[i]);
@@ -42,6 +47,14 @@ internal static class RelayDialog
         var fbItems = new[] { Loc.T("Relay_FallbackNone") }.Concat(others).ToArray();
         var fbPopup = WindowChrome.MakeMacPopup(fbItems, Math.Max(0, Array.IndexOf(others, fallback) + 1), i => fallback = i == 0 ? "" : others[i - 1]);
 
+        // Fields carry their label as their accessible name (screen readers, UI automation).
+        static void Named(FrameworkElement e, string key, string id)
+        {
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(e, Loc.T(key));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(e, id);
+        }
+        Named(nameBox, "Relay_Name", "relay-name"); Named(urlBox, "Relay_BaseUrl", "relay-base-url"); Named(keyBox, "Relay_ApiKey", "relay-key");
+        Named(modelBox, "Relay_Model", "relay-model"); Named(convPopup, "Relay_Coordinates", "relay-coordinates"); Named(fbPopup, "Relay_Fallback", "relay-fallback");
         var pick = WindowChrome.MakeMacButton(Loc.T("Relay_Pick"), () => { });
         pick.Visibility = Visibility.Collapsed;
         var modelRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };

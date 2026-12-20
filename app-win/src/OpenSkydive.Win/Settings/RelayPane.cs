@@ -109,6 +109,9 @@ internal static class RelayPane
                 Tests.Remove(p.Name);
                 await Refresh(false);
             }));
+            foreach (var b in buttons.Children.OfType<Button>())
+                if (b.Content is string s) Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, $"{s} {p.Name}");
+                else if (b.Content is TextBlock tb) Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, $"{tb.Text} {p.Name}");
             return RelayParts.Card(p.Name, string.Join(" · ", new[] { p.Host, p.Model }.Where(s => !string.IsNullOrEmpty(s))),
                 chips, buttons, vision || planner, Tests.TryGetValue(p.Name, out var tt) && tt.Ok != true ? RelayParts.TestNote(tt, p.Model ?? "") : null);
         }
