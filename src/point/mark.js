@@ -7,28 +7,30 @@
 // delegate.js). Before this tool the planner only had forward_points, so it answered "no annotation tool" (v0.1.36).
 import { platform } from "../platform/index.js";
 
-export const SHAPES = ["ring", "box", "arrow", "underline", "cross", "freehand"];
+export const SHAPES = ["ring", "box", "arrow", "underline", "cross", "check", "freehand"];
 export const MAX_STROKES = 40, MAX_POINTS = 400;
 
 export const MARK_HELP = "Draw on the user's screen like a pen, in red, for a few seconds (an on-screen annotation; nothing is clicked or typed). " +
   "Use it when the user asks to circle, mark, underline, point at, highlight or draw on something on screen (圈出, 圈一下, 标出, 划线, 画个箭头, 框出, circle, underline, arrow). " +
-  "shape: ring (default), box, arrow (pointing at the spot), underline, cross, or freehand with strokes. " +
+  "shape: ring (default), box, arrow (pointing at the spot), underline, cross, check (a tick), or freehand with strokes. " +
   "x and y are screen coordinates as the [Pointer: ... at screen (x, y)] and [Point shots: mark n at screen (x, y)] lines give them; " +
   "leave both out for where the user is pointing now (the newest point mark, else the mouse pointer). " +
-  "strokes: freehand polylines in the same screen coordinates, [[[x, y], [x, y], ...], ...] (scribbles, check marks, any figure). label: a few words shown with it.";
+  "strokes: freehand polylines, [[[x, y], [x, y], ...], ...] (scribbles, letters, any figure); with relative true they are offsets from the spot, " +
+  "so a figure at the user's pointer needs no coordinates (e.g. a star: relative true, strokes around [0, 0]). label: a few words shown with it.";
 
 export const MARK_PROPERTIES = {
-  shape: { type: "string", enum: SHAPES, description: "ring (default), box, arrow, underline, cross, or freehand (give strokes)" },
+  shape: { type: "string", enum: SHAPES, description: "ring (default), box, arrow, underline, cross, check, or freehand (give strokes)" },
   x: { type: "number", description: "Screen x, as in the [Pointer] or [Point shots] line; omit for where the user points" },
   y: { type: "number", description: "Screen y, as in the [Pointer] or [Point shots] line; omit for where the user points" },
   size: { type: "number", description: "Optional radius of the shape around the spot, in screen units (default about 46)" },
-  strokes: { type: "array", items: { type: "array", items: { type: "array", items: { type: "number" } } }, description: "Freehand polylines in screen coordinates" },
+  strokes: { type: "array", items: { type: "array", items: { type: "array", items: { type: "number" } } }, description: "Freehand polylines in screen coordinates, or offsets from the spot with relative" },
+  relative: { type: "boolean", description: "strokes are offsets from the spot (x, y, or where the user points when they are left out)" },
   label: { type: "string", description: "Optional few words shown with it, in the user's language" },
   seconds: { type: "number", description: "How long it stays (default 6, 2-30)" },
 };
 
 // Offered once the request asks for a mark on screen, or carries point shots.
-const MARK = /圈|标出|标注|标记|框出|框一下|指出|高亮|[划画劃].{0,3}[线線]|下划线|箭头|勾出|涂|標出|標註|標記|劃線|箭頭|\b(circle|highlight|annotate|mark|point out|underline|arrow|scribble)\b/i;
+const MARK = /圈|标出|标注|标记|框出|框一下|指出|高亮|[划画劃].{0,3}[线線]|下划线|箭头|勾出|对勾|打勾|用笔|屏幕上画|涂|標出|標註|標記|劃線|箭頭|\b(circle|highlight|annotate|mark|point out|underline|arrow|scribble)\b/i;
 export const wantsMark = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && MARK.test(m.content));
 
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
@@ -59,6 +61,7 @@ export function shapeStrokes(shape, x, y, r) {
   switch (shape) {
     case "box": return [pts([[x - r, y - r * 0.7], [x + r, y - r * 0.7], [x + r, y + r * 0.7], [x - r, y + r * 0.7], [x - r, y - r * 0.7]])];
     case "underline": return [pts([[x - r * 1.4, y + r * 0.45], [x + r * 1.4, y + r * 0.45]])];
+    case "check": return [pts([[x - r * 0.7, y], [x - r * 0.2, y + r * 0.5], [x + r * 0.8, y - r * 0.6]])];
     case "cross": return [pts([[x - r * 0.6, y - r * 0.6], [x + r * 0.6, y + r * 0.6]]), pts([[x + r * 0.6, y - r * 0.6], [x - r * 0.6, y + r * 0.6]])];
     case "arrow": {
       // From below-left to just short of the spot, so the head points at it without covering it.
@@ -74,10 +77,11 @@ export function shapeStrokes(shape, x, y, r) {
  * points: the service's Points (src/point/index.js), used to find the pointer when no spot is known.
  */
 export async function markScreen({ args = {}, context = null, emit, points = null, os = platform.name }) {
-  const strokes = cleanStrokes(args.strokes);
+  let strokes = cleanStrokes(args.strokes);
+  const relative = args.relative === true;
   const shape = SHAPES.includes(args.shape) ? args.shape : strokes.length ? "freehand" : "ring";
   let spot = markSpot(args, context);
-  if (!spot && shape === "freehand" && strokes.length) spot = { x: strokes[0][0][0], y: strokes[0][0][1], from: "planner" };
+  if (!spot && !relative && shape === "freehand" && strokes.length) spot = { x: strokes[0][0][0], y: strokes[0][0][1], from: "planner" };
   if (!spot && points) {
     // No coordinates and no pointer from the bar (an MCP caller, a typed request with the pointer over the bar):
     // a point shot finds the pointer and keeps a picture of what was marked.
@@ -87,6 +91,7 @@ export async function markScreen({ args = {}, context = null, emit, points = nul
     } catch { /* no shot: said below */ }
   }
   if (!spot) return "error: no spot to mark: give x and y (screen coordinates)";
+  if (relative) strokes = strokes.map((st) => st.map(([dx, dy]) => [spot.x + dx, spot.y + dy]));
   if (shape === "freehand" && !strokes.length) return "error: freehand needs strokes: [[[x, y], [x, y], ...], ...] in screen coordinates";
   // Windows screen coordinates are physical pixels: the same look needs about 1.5x the macOS points.
   const r = Math.min(400, Math.max(12, finite(args.size) ? args.size : os === "win32" ? 64 : 46));

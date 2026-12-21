@@ -89,3 +89,11 @@ test("freehand strokes are cleaned, capped and drawn as given", async () => {
   assert.deepEqual(events[0].strokes, [[[10, 10], [20, 30], [40, 5]]]);
   assert.match(await markScreen({ args: { shape: "freehand", x: 1, y: 1 }, emit: () => {} }), /^error: freehand needs strokes/);
 });
+
+test("relative strokes are drawn around the spot; check is a built-in shape", async () => {
+  const events = [];
+  await markScreen({ args: { relative: true, strokes: [[[-10, 0], [0, 10], [20, -15]]] }, context: { pointer: { x: 100, y: 200 } }, emit: (e) => events.push(e) });
+  assert.deepEqual(events[0].strokes, [[[90, 200], [100, 210], [120, 185]]]);
+  assert.equal(events[0].shape, "freehand");
+  assert.equal(shapeStrokes("check", 100, 100, 10)[0].length, 3);
+});
