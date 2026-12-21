@@ -70,3 +70,10 @@ test("a run names its task on the brain, and a hosted call carries it beside its
     assert.equal(seen[0][1], run.id);
   } finally { server.close(); }
 });
+
+test("a run paused at its step budget is not refunded: continue goes on from it", async () => {
+  const posted = [];
+  const billing = await runBilling(runOf(account(RECEIPTS, () => ({ refunded: 9.07 }), posted)), false, { refund: false });
+  assert.equal(posted.length, 0);
+  assert.equal(billing.charged, 9.07);
+});

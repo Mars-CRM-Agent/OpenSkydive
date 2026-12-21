@@ -76,7 +76,8 @@ all zeros; when the server keeps no receipts, there is no `billing` and the apps
 
 Founder 2026-12-21: a task that does not finish costs nothing. Every hosted call also names its task
 (`?osd_task=<run id>`), and the server binds the call to that task. When a run ends unfinished (the model said it could
-not finish, the completion check failed, or an error ended it; a stop the user asked for is not refunded), the service
+not finish, the completion check failed, or an error ended it; a stop the user asked for, and a run paused at its step
+budget that "continue" resumes, are not refunded), the service
 sends `POST /api/openskydive/refund {task, calls}` once its receipts are in (`src/agent/refund.js`). The server gives
 back what those calls cost: only this task's calls, each call once, each task once. `billing` then carries `refunded`
 (the server's number) and `charged` minus it, and the card reads "This task could not be finished, and 9.07 credits

@@ -1,9 +1,10 @@
 // An unfinished task gets its credits back (founder 2026-12-21: "未完成任务，能不能退积分" → "可以退积分"). Every hosted
 // call names its task as well as its receipt id (`?osd_task=<run id>`, chat.js), so the server binds the call to the task.
 // When a run ends unfinished (the model said it could not finish, the completion check failed, or an error ended it;
-// a stop the user asked for is not refunded), the app asks POST /api/openskydive/refund {task, calls} once its
-// receipts are in, and the server returns every credit those calls cost: only this task's calls, each call once, each
-// task once. The number shown comes only from the server's answer:
+// a stop the user asked for, and a run paused at its step budget that "continue" goes on from, are not refunded),
+// the app asks POST /api/openskydive/refund {task, calls} once its receipts are in, and the server returns every
+// credit those calls cost: only this task's calls, each call once, each task once. The number shown
+// comes only from the server's answer:
 //   billing.refunded  credits the server gave back (its answer; 0 when no call qualified)
 //   billing.charged   what the run's hosted calls still cost after the refund
 //   billing.refund    "cap" (today's refund limit is reached) or "unavailable" when the server refused or did not

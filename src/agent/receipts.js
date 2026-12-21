@@ -33,7 +33,7 @@ const callIds = (run) => [...new Set((run.brains ?? [run.brain]).flatMap((b) => 
 const troubled = (run, ok) => !ok || !!run.fallback?.used || (run.brains ?? [run.brain]).some((b) => (b?.troubles ?? 0) > 0);
 
 /** The run's `billing` from the server's receipts, or null (nothing to tell, no account, or no answer). */
-export async function runBilling(run, ok, { wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function runBilling(run, ok, { wait = (ms) => new Promise((r) => setTimeout(r, ms)), refund = true } = {}) {
   if (!troubled(run, ok)) return null;
   const account = run.rt?.account;
   const token = account?.token;
@@ -56,6 +56,7 @@ export async function runBilling(run, ok, { wait = (ms) => new Promise((r) => se
   const sum = (list) => Math.round(list.reduce((n, c) => n + (Number(c.credits) || 0), 0) * 1000) / 1000;
   const waived = calls.filter((c) => c.outcome === "waived").length;
   const billing = { calls: calls.length, failed: bad.length, failed_credits: sum(bad), waived, charged: sum(calls.filter((c) => c.outcome === "ok")) };
-  // A run that did not finish gets its credits back (refund.js); `ok` is true for a stop the user asked for.
-  return ok ? billing : refundRun(run, billing, callIds(run));
+  // A run that did not finish gets its credits back (refund.js); `ok` is true for a stop the user asked for, and a
+  // run paused at its step budget (`refund: false`) is not final: "continue" goes on from it.
+  return ok || !refund ? billing : refundRun(run, billing, callIds(run));
 }
