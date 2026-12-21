@@ -254,7 +254,7 @@ export class Engine {
     const events = [];
     let baseline = null;
     let failed = null;
-    let pre = [];
+    let pre = [], waitMs = 0; // waitMs: time in wait steps, part of steps_ms
     const target = elementTargets(this.x, app, args.capture_id ?? null);
     // High-risk apps take no input at all; WeChat takes it only in the foreground (frontplan.js). Either refuses the plan before any step runs.
     const refused = (await highRiskRefusal(app, all, this.x)) ?? keyboardRefusal(app, all, { front: this.front || canFront(this.x), window: args.window });
@@ -276,7 +276,7 @@ export class Engine {
           note = await this.act(app, step, "locate_click" in step ? pre.shift() : undefined, { ...hooks, maxWidth: max_width, target, captureId: args.capture_id ?? null });
         }
         const ar = resultForStep(step, note, step.wait ? null : this.x.takeLastAction?.(app));
-        events.push({ i, step: q(step).slice(0, 120), ms: Date.now() - s0, note, ...ar });
+        events.push({ i, step: q(step).slice(0, 120), ms: Date.now() - s0, note, ...ar }); if (step.wait) waitMs += Date.now() - s0;
       } catch (e) {
         const abortedStep = !!hooks.signal?.aborted;
         failed = { i, error: e.message, step: brief(step), aborted: abortedStep };
@@ -293,7 +293,7 @@ export class Engine {
     const state = aborted ? "" : gone ? `${app} is no longer running` : await stateFor(this.x, app, stateMode, fresh);
     const t2 = Date.now();
     const image = !aborted && !gone && (screenshot || failed) ? await this.x.frame(app, max_width ? { maxWidth: max_width } : undefined).catch(() => null) : null;
-    const timing = { steps_ms: t1 - t0, state_ms: t2 - t1, image_ms: Date.now() - t2 };
+    const timing = { steps_ms: t1 - t0, wait_ms: waitMs, state_ms: t2 - t1, image_ms: Date.now() - t2 };
     const captureId = this.x.lastCaptureId?.(app) ?? null;
     return { ok: !failed, effect: summarizeEffects(events), ...(captureId && { capture_id: captureId }), failed, total_ms: Date.now() - t0, timing, events, state, image };
   }
