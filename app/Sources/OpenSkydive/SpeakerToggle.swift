@@ -12,6 +12,8 @@ struct SpeakerToggle: View {
         }
         .buttonStyle(.plain)
         .help(settings.speakReplies ? "Voice feedback is on: click to mute" : "Voice feedback is off: click to turn it on")
+        .fixedSize()
+        .layoutPriority(2) // never squeezed out by the status capsule while the service starts
         .accessibilityIdentifier("voiceFeedbackToggle")
     }
 }
