@@ -909,6 +909,6 @@
 "Sign in to get the free trial: 2,000 credits for 30 days" = "登入即可開始免費試用：30 天 2,000 點數";
 "Free credits used up · sign in to keep going" = "免費點數已用完 · 登入後繼續使用";
 "%lld free credits left" = "免費點數剩餘 %lld";
-"Listening · %@ · on this computer · Mars Voice unavailable" = "聆聽中 · %@ · 本機 · Mars 語音無法使用";
+"Mars Voice unavailable · listening with %@ on this computer" = "Mars 語音無法使用 · 改用本機 %@ 聆聽";
 "Use an on-device model when Mars Voice is unavailable" = "Mars 語音無法使用時改用本機模型";
 "Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR." = "斷線、額度用完或回應太慢時，Mars 語音會把這次輸入交給你已下載的最佳本機模型，在這台 Mac 上執行，不耗額度。尚未下載模型時會自動下載一個：記憶體 16 GB 以上下載 Qwen3-ASR，否則下載 X-ASR。";

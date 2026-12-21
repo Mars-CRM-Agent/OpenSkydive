@@ -63,7 +63,7 @@ const env = { ...process.env, OPENSKYDIVE_ACCOUNT_API: fake.base, OPENSKYDIVE_AC
   OPENSKYDIVE_VOICE_DIR: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir?.() ?? join(homedir(), ".local/state/openskydive"), "voice") };
 delete env.OPENSKYDIVE_TOKEN;
 const svc = spawn(process.execPath, [join(root, "bin/openskydive.js"), "serve", "--port", String(port)], { env, stdio: "ignore", windowsHide: true });
-const done = (code) => { svc.kill(); fake.close(); rmSync(dir, { recursive: true, force: true }); process.exit(code); };
+const done = (code) => { svc.kill(); fake.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* the service may still be writing its log */ } process.exit(code); };
 process.on("SIGINT", () => done(130));
 
 const base = `http://127.0.0.1:${port}`;

@@ -21,6 +21,8 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     private var pending = [Float]()
     private var finished = false
     private var lastSegment = -1
+    /// Mars Voice moved to an on-device model: its "…" placeholder would hide the bar's note saying so.
+    private var movedOnDevice = false
     /// What errors are prefixed with: the local model, or Mars Voice.
     private let label: String
 
@@ -116,6 +118,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
         if let error = r.error { onError("\(label): \(localizedLookup(error))"); return false }
         // Mars Voice moved this take to an on-device model (src/voice/fallback.js): the bar says so.
         if r.notice != nil {
+            movedOnDevice = true
             let model = r.model ?? ""
             DispatchQueue.main.async { NotificationCenter.default.post(name: MarsVoice.fallbackNotice, object: model) }
             return true
@@ -128,7 +131,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
             }
             if r.is_eof == true { onFinished(); return false }
             onPartial("")
-        } else {
+        } else if !(movedOnDevice && text == "…") {
             onPartial(text)
         }
         return true

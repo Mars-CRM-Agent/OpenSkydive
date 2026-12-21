@@ -28,6 +28,8 @@ public sealed class LocalAsr : IDisposable
     readonly string? label;
     /// <summary>Mars Voice moved the take to this on-device model (src/voice/fallback.js); null for a local model.</summary>
     readonly Action<string>? onNotice;
+    /// <summary>Mars Voice moved to an on-device model: its "…" placeholder would hide the bar's note saying so.</summary>
+    bool movedOnDevice;
 
     /// <summary>Callbacks arrive on a background thread. <paramref name="query"/>: more parameters for the service
     /// (Mars Voice: locale and phrases); <paramref name="label"/>: what errors are prefixed with (Mars Voice).</summary>
@@ -157,6 +159,7 @@ public sealed class LocalAsr : IDisposable
         }
         if (root.TryGetProperty("notice", out var notice) && notice.ValueKind == JsonValueKind.String)
         {
+            movedOnDevice = true;
             onNotice?.Invoke(root.TryGetProperty("model", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() ?? "" : "");
             return true;
         }
@@ -174,7 +177,7 @@ public sealed class LocalAsr : IDisposable
             if (isEof) { over = true; onFinished(); return false; }
             onPartial("");
         }
-        else onPartial(text);
+        else if (!(movedOnDevice && text == "…")) onPartial(text);
         return true;
     }
 

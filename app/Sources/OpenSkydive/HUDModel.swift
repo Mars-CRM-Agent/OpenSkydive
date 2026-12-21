@@ -84,7 +84,7 @@ final class HUDModel: ObservableObject {
         NotificationCenter.default.addObserver(forName: MarsVoice.fallbackNotice, object: nil, queue: .main) { [weak self] note in
             let id = note.object as? String ?? ""
             let name = LocalVoiceModels.shared.model(id)?.displayName ?? id
-            Task { @MainActor in self?.listeningLanguage = String(ui: "Listening · \(name) · on this computer · Mars Voice unavailable") }
+            Task { @MainActor in self?.listeningLanguage = String(ui: "Mars Voice unavailable · listening with \(name) on this computer") }
         }
         // Subscribe to /events on launch so direct MCP agents show their cursors even before the bar opens.
         followEvents()

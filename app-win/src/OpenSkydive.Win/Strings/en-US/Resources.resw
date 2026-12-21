@@ -729,7 +729,7 @@
   <data name="Credits_SignInTip" xml:space="preserve"><value>Sign in to get the free trial: 2,000 credits for 30 days</value></data>
   <data name="Credits_FreeUsedUp" xml:space="preserve"><value>Free credits used up · sign in to keep going</value></data>
   <data name="Credits_FreeLeft" xml:space="preserve"><value>{0} free credits left</value></data>
-  <data name="Voice_ListeningFallback" xml:space="preserve"><value>Listening · {0} · on this PC · Mars Voice unavailable</value></data>
+  <data name="Voice_ListeningFallback" xml:space="preserve"><value>Mars Voice unavailable · listening with {0} on this PC</value></data>
   <data name="Voice_MarsFallback" xml:space="preserve"><value>Use an on-device model when Mars Voice is unavailable</value></data>
   <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this PC at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR.</value></data>
   <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>Knows your vocabulary</value></data>
