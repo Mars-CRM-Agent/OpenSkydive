@@ -7,15 +7,15 @@ namespace OpenSkydive.CommandBar;
 /// <summary>
 /// The command bar closes when the user clicks away from it with nothing typed. Right after it opens, though, the
 /// Windows shell takes the foreground back by itself: a click on the icon inside the hidden-icons flyout (the ^ next
-/// to the clock) closes that flyout after the bar has opened, and the shell then activates the taskbar. Read as a
-/// click away, that folded the bar back into the icon a few frames after it flew out, on every click. Within a
-/// short grace after a show, a deactivation to the shell's own taskbar or tray windows takes the keyboard back
+/// to the clock) closes that flyout after the bar has opened, and the shell then activates the taskbar, on a slow
+/// machine about a second after the click. Read as a click away, that folded the bar back into the icon just after
+/// it flew out, on every click. Within 2 s of a show, a deactivation to the shell's own taskbar or tray windows takes the keyboard back
 /// instead of closing the bar; any other window (the user really clicked away) still closes it.
 /// </summary>
 public sealed partial class HudWindow
 {
     /// <summary>How long after a show the shell's own foreground moves are not read as a click away.</summary>
-    static readonly TimeSpan ShellGrace = TimeSpan.FromMilliseconds(900);
+    static readonly TimeSpan ShellGrace = TimeSpan.FromMilliseconds(2000);
 
     /// <summary>Window classes of the taskbar, the tray and its hidden-icons flyout (Windows 10 and 11).</summary>
     static readonly HashSet<string> ShellTrayClasses = new(StringComparer.Ordinal)
