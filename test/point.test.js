@@ -26,7 +26,7 @@ const fakeShoot = (calls = []) => async (args, paths) => {
 const make = (over = {}) => {
   const dir = mkdtempSync(join(tmpdir(), "osd-point-"));
   const cfg = { ...pointConfig({}, {}), dir, ...over.cfg };
-  return new Points(cfg, { shoot: fakeShoot(over.calls), send: over.send, now: over.now });
+  return new Points(cfg, { shoot: fakeShoot(over.calls), long: over.long ?? null, send: over.send, now: over.now });
 };
 
 test("deictic words: Chinese and English pointing words count, fillers and grammar do not", () => {
@@ -154,7 +154,7 @@ test("request context: a deictic take with a pointer gets a shot before the run;
   assert.match(line, /^\[Point shots: .*mark 1 at screen \(640, 400\): .*01-marked\.png/);
   assert.match(withContext("我要把这个效果加到我们的产品当中", out), /^\[Pointer: over Google Chrome.*\n\[Point shots: /);
   // A failing shooter never blocks the run.
-  const broken = new Points({ ...points.cfg }, { shoot: async () => { throw new Error("no screen"); } });
+  const broken = new Points({ ...points.cfg }, { shoot: async () => { throw new Error("no screen"); }, long: null });
   const logs = [];
   assert.equal(await withPointShots(broken, "这个", ctx, (m) => logs.push(m)), ctx);
   assert.match(logs[0], /no screen/);

@@ -14,7 +14,7 @@ const BATCH = { type: "string", maxLength: 80, description: "Batch folder name f
 export const POINT_ACTIONS = [
   op({
     id: "point.capture", concurrency: "read_only", op: "capture",
-    keywords: ["capture", "screenshot", "shot", "pointer", "mark", "circle", "this", "here", "截图", "圈出", "这个", "这里", "鼠标"],
+    keywords: ["capture", "screenshot", "shot", "pointer", "mark", "circle", "this", "here", "long", "scrolling", "截图", "圈出", "这个", "这里", "鼠标", "长截图", "滚动截图"],
     description: "Take a point shot: the display under the pointer (or at x, y) with a numbered red ring where it points, the words as a caption, and a close-up. Never moves the pointer or the focus.",
     inputSchema: {
       type: "object", additionalProperties: false,
@@ -23,6 +23,8 @@ export const POINT_ACTIONS = [
         y: { type: "number", description: "Screen y, as x" },
         said: { type: "string", maxLength: 400, description: "The user's words that go with this mark (shown as the caption)" },
         note: { type: "string", maxLength: 400, description: "An extra note for this mark" },
+        long: { type: "boolean", description: "macOS: a long screenshot instead: the window under the pointer is scrolled down and its frames stitched into one tall image (the page scrolls back after; the window is not brought forward)" },
+        pages: { type: "number", minimum: 1, maximum: 12, description: "Long shot: at most this many frames (default 6)" },
         batch: BATCH,
       },
     },
@@ -49,6 +51,7 @@ export const POINT_ACTIONS = [
         to: { type: "string", maxLength: 120, description: "Orca bot name (`orca bot list`), Orca terminal title or handle (`orca terminal list`), or app name; default from point.forward" },
         chat: { type: "string", maxLength: 80, description: "Orca chat: \"home\" (default) is the bot's Home Chat, or a chat id from `orca bot chats`" },
         message: { type: "string", maxLength: 1000, description: "A line from the user to put first" },
+        send: { type: "boolean", description: "Target app only: press Return after pasting, when the user asked for it to be sent" },
       },
     },
     notes: "Only when the user asked to send it. Orca forwarding wakes the bot: say what it is for in message. A terminal gets one line and Enter. Target app takes the focus and the clipboard (given back after): only when the user asked to paste into that app.",

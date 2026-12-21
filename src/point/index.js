@@ -12,6 +12,7 @@ import { orcaCli, sendToModel, sendToOrca, sendToTerminal } from "./forward.js";
 import { sendToApp } from "./paste.js";
 import { remarkDarwin, shootDarwin } from "./shoot-darwin.js";
 import { remarkWin32, shootWin32 } from "./shoot-win32.js";
+import { longShotDarwin } from "./long-darwin.js";
 
 const clip = (s, n) => {
   const t = String(s ?? "").replace(/\s+/g, " ").trim();
@@ -21,16 +22,18 @@ const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 export const platformShoot = (os = process.platform) => (os === "win32" ? shootWin32 : os === "darwin" ? shootDarwin : null);
 const appKeysFor = (apps, name) => Object.entries(apps ?? {}).find(([k]) => k.toLowerCase() === String(name ?? "").toLowerCase())?.[1]?.keys ?? [];
+export const platformLong = (os = process.platform) => (os === "darwin" ? longShotDarwin : null);
 export const platformRemark = (os = process.platform) => (os === "win32" ? remarkWin32 : os === "darwin" ? remarkDarwin : null);
 
 export class Points {
   // cfg: pointConfig() (config.js); vision: a Vision for model forwarding; shoot/send: test seams.
-  constructor(cfg, { vision = null, shoot = platformShoot(), remark = platformRemark(), now, send = {}, log = () => {} } = {}) {
+  constructor(cfg, { vision = null, shoot = platformShoot(), remark = platformRemark(), long = platformLong(), now, send = {}, log = () => {} } = {}) {
     this.cfg = cfg;
     this.vision = vision;
     this.brain = null; // () => the planner's ChatBrain or null, set by the service (http.js) for model forwarding
     this.shoot = shoot;
     this.remark = remark;
+    this.long = long; // long (scrolling) shots of the window under the pointer, long-darwin.js
     this.send = { orca: send.orca ?? sendToOrca, model: send.model ?? sendToModel, terminal: send.terminal ?? sendToTerminal, app: send.app ?? sendToApp };
     this.log = log;
     this.store = new PointStore(cfg.dir, now ? { now } : {});
@@ -52,13 +55,14 @@ export class Points {
     return Promise.race([early, job]);
   }
 
-  async take({ x, y, said, note, source = "agent", app, window: win, batch } = {}, grabbed) {
+  async take({ x, y, said, note, source = "agent", app, window: win, batch, long = false, pages } = {}, grabbed) {
     if (!this.shoot) throw new Error(`point shots are not available on ${process.platform}`);
+    if (long && !this.long) throw new Error(`long shots are not available on ${process.platform} yet`);
     mkdirSync(this.dir, { recursive: true });
     const b = this.store.batch(batch);
     // The same words at the same spot again (a take heard twice, a partial revised): the shot already kept.
     const prev = b.marks.at(-1), words0 = clip(said ?? note ?? "", 400);
-    if (prev && num(x) !== null && prev.x === Math.round(x) && prev.y === Math.round(y) && (prev.said ?? prev.note ?? "") === words0 &&
+    if (prev && !long && !prev.long && num(x) !== null && prev.x === Math.round(x) && prev.y === Math.round(y) && (prev.said ?? prev.note ?? "") === words0 &&
         this.store.now() - Date.parse(prev.at) < 60_000) return { batch: b.batch, dir: b.dir, notes: `${b.dir}/notes.md`, mark: prev, repeated: true };
     const n = b.marks.length + 1;
     const paths = this.store.paths(b, n);
@@ -66,12 +70,14 @@ export class Points {
     const caption = this.cfg.caption && words ? `${n}. ${words}` : "";
     const t0 = Date.now();
     const onGrab = grabbed ? () => grabbed({ batch: b.batch, dir: b.dir, mark: { n, x: num(x) ?? null, y: num(y) ?? null }, early: true }) : undefined;
-    const where = await this.shoot({ x: num(x), y: num(y), n, caption, onGrab }, paths);
+    const shoot = long ? this.long : this.shoot;
+    const where = await shoot({ x: num(x), y: num(y), n, caption, onGrab, ...(num(pages) && { pages }) }, paths);
     const mark = {
       n, at: new Date().toISOString(), source, x: where.x, y: where.y,
       ...(said && { said: clip(said, 400) }), ...(note && { note: clip(note, 400) }),
       ...(app && { app: clip(app, 80) }), ...(win && { window: clip(win, 120) }),
       ...(caption && { caption }),
+      ...(where.long && { long: where.long }),
       image: { width: where.width, height: where.height, px: where.px, py: where.py, scale: where.scale ?? 1 },
       ...(where.display && { display: where.display }),
       ...paths,
@@ -114,7 +120,7 @@ export class Points {
 
   // Sends a batch (default: the newest) to target orca (to = bot name), terminal (to = terminal title or
   // handle), model, or app (to = app name: pasted into its input box); records the result.
-  async forward({ batch, target, to, chat, message } = {}) {
+  async forward({ batch, target, to, chat, message, send = false } = {}) {
     await this.queue; // a shot or a caption still being drawn belongs to what is sent
     const b = this.get(batch);
     if (!b || !b.marks.length) throw new Error(batch ? `no point batch "${batch}"` : "no point shots yet");
@@ -123,7 +129,7 @@ export class Points {
     const rec = { at: new Date().toISOString(), target: kind };
     try {
       const r = kind === "model" ? await this.send.model(b, { brain: this.brain, vision: this.vision, message })
-        : kind === "app" ? await this.send.app(b, { app: to, message, keys: appKeysFor(f.apps, to) })
+        : kind === "app" ? await this.send.app(b, { app: to, message, keys: appKeysFor(f.apps, to), send: send === true })
         : kind === "terminal" ? await this.send.terminal(b, { terminal: to ?? f.terminal, message, prefix: f.prefix, cli: orcaCli(f) })
         : await this.send.orca(b, { bot: to ?? f.bot, chat: chat ?? f.chat, message, prefix: f.prefix, cli: orcaCli(f) });
       Object.assign(rec, { ok: true, to: r.to, ...(r.reply && { reply: String(r.reply).slice(0, 2000) }) });

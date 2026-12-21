@@ -4,6 +4,9 @@
 // takes the focus and the clipboard, so it runs only when the user asked for it; the clipboard comes
 // back afterwards, and every key is posted only while the app is still the front app.
 import { execFile } from "node:child_process";
+import { readdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { bringUp } from "../executor/pen.js";
 import { parseKey } from "../executor/front-input.js";
 import { pasteWin32 } from "./paste-win32.js";
@@ -44,6 +47,9 @@ function run(argv) {
       key(9, 0x100000); delay(a.settle); pasted++;
     }
     if (a.text) { pb.clearContents; pb.setStringForType($(a.text), $.NSPasteboardTypeString); delay(0.15); key(9, 0x100000); delay(0.5); }
+    // A web app (DeepSeek, Doubao) uploads a pasted image before it can send: wait, press Return, and
+    // once more later in case the first Return came while the upload was still running.
+    if (a.send) { delay(a.sendDelay); key(36, 0); delay(a.sendDelay); key(36, 0); }
   } finally {
     pb.clearContents;
     if (saved.length) {
@@ -52,13 +58,29 @@ function run(argv) {
       pb.writeObjects(out);
     }
   }
-  return JSON.stringify({ images: pasted, text: !!a.text });
+  return JSON.stringify({ images: pasted, text: !!a.text, sent: !!a.send });
 }`;
 
 const osa = (arg) => new Promise((ok, fail) => execFile("/usr/bin/osascript", ["-l", "JavaScript", "-e", JXA, JSON.stringify(arg)], { timeout: 60000 },
   (e, out, err) => (e ? fail(new Error(String(err || e.message).trim())) : ok(String(out).trim()))));
 
-export async function pasteDarwin({ app, images, text, keys = [] }, { up = bringUp, post = osa, retryMs = 2000 } = {}) {
+// Speech splits and re-cases app names ("Mars Data AI", "deepseek harness"): when no app has the name
+// as said, the one installed app whose name matches it without spaces, dashes and case is used.
+const squash = (s) => String(s ?? "").toLowerCase().replace(/\.app$/, "").replace(/[\s_\-·.]+/g, "");
+export function looseAppName(app, dirs = ["/Applications", join(homedir(), "Applications")], list = (d) => readdirSync(d)) {
+  const want = squash(app);
+  if (!want) return null;
+  const hits = new Set();
+  for (const d of dirs) {
+    let names = [];
+    try { names = list(d); } catch { continue; }
+    for (const n of names) if (n.endsWith(".app") && squash(n) === want) hits.add(n.slice(0, -4));
+  }
+  return hits.size === 1 ? [...hits][0] : null;
+}
+
+export async function pasteDarwin({ app, images, text, keys = [], send = false }, { up = bringUp, post = osa, retryMs = 2000, loose = looseAppName } = {}) {
+  app = loose(app) ?? app;
   // An app that was not running opens slower than bringUp waits: one more try once it is up.
   const frame = await up(app).catch(async (e) => {
     if (!/did not come to the front/.test(e.message)) throw e;
@@ -67,7 +89,7 @@ export async function pasteDarwin({ app, images, text, keys = [] }, { up = bring
   });
   if (!frame?.pid) throw new Error(`${app} did not come to the front; nothing was pasted`);
   try {
-    return JSON.parse(await post({ pid: frame.pid, images, text, keys: keys.map(parseKey), settle: 1.2 }));
+    return JSON.parse(await post({ pid: frame.pid, images, text, keys: keys.map(parseKey), settle: 1.2, send, sendDelay: 2.5 }));
   } catch (e) {
     const lost = /front-lost:([^:]*):/.exec(e.message);
     if (lost) throw new Error(`another app (${lost[1] || "?"}) took the front; the paste into ${app} stopped`);
@@ -76,12 +98,13 @@ export async function pasteDarwin({ app, images, text, keys = [] }, { up = bring
 }
 
 // Pastes a batch into `app` (as the user named it). keys: from point.forward.apps[app].keys.
-export async function sendToApp(b, { app, message, keys = [], os = process.platform, darwin = pasteDarwin, win32 = pasteWin32 } = {}) {
+// send: press Return afterwards, only when the user asked for it to be sent ("发给 DeepSeek，让它开始做").
+export async function sendToApp(b, { app, message, keys = [], send = false, os = process.platform, darwin = pasteDarwin, win32 = pasteWin32 } = {}) {
   if (!app) throw new Error("no app: give `to`, the app whose input box gets the shots (ChatGPT, Claude, Antigravity, Orca)");
   if (!b.marks.length) throw new Error("the batch has no shots");
   const parts = pasteParts(b, message);
   const paste = os === "darwin" ? darwin : os === "win32" ? win32 : null;
   if (!paste) throw new Error(`pasting into an app is not available on ${os}`);
-  const r = await paste({ app, keys, ...parts });
-  return { target: "app", to: app, reply: `pasted ${r.images} image(s)${r.text ? " and the words" : ""} into ${app}; not sent` };
+  const r = await paste({ app, keys, send, ...parts });
+  return { target: "app", to: app, reply: `pasted ${r.images} image(s)${r.text ? " and the words" : ""} into ${app}; ${r.sent ? "sent with Return" : "not sent"}` };
 }

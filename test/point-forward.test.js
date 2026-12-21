@@ -108,8 +108,12 @@ test("app: the newest images and the words go to the platform paster; nothing is
   const got = [];
   const darwin = async (a) => { got.push(a); return { images: a.images.length, text: true }; };
   const r = await sendToApp(batch, { app: "ChatGPT", message: "加到产品里", keys: ["cmd+l"], os: "darwin", darwin });
-  assert.deepEqual(got[0], { app: "ChatGPT", keys: ["cmd+l"], images: ["/p/b1/01-marked.png", "/p/b1/02-marked.png"], text: "加到产品里" });
+  assert.deepEqual(got[0], { app: "ChatGPT", keys: ["cmd+l"], send: false, images: ["/p/b1/01-marked.png", "/p/b1/02-marked.png"], text: "加到产品里" });
   assert.match(r.reply, /not sent/);
+  const darwinSent = async (a) => { got.push(a); return { images: a.images.length, text: true, sent: a.send }; };
+  const sent = await sendToApp(batch, { app: "DeepSeek", message: "开始做", send: true, os: "darwin", darwin: darwinSent });
+  assert.equal(got.at(-1).send, true);
+  assert.match(sent.reply, /sent with Return/);
   await assert.rejects(sendToApp(batch, { os: "darwin", darwin }), /no app/);
   await assert.rejects(sendToApp(batch, { app: "X", os: "linux" }), /not available on linux/);
   assert.deepEqual(winKeys("ctrl+l"), [0x11, 0x4c]);
@@ -159,4 +163,14 @@ test("Windows paste: CLIXML errors read as words; the script names variables bef
   assert.equal(psError("plain error\nmore"), "plain error");
   const ps = Buffer.from(pasteScript(), "base64").toString("utf16le");
   assert.doesNotMatch(ps, /"[^"]*\$[A-Za-z]+:[^"]*"/); // "$name:" in a string is a drive-qualified variable in PowerShell
+});
+
+test("app: a name split or re-cased by speech finds the one installed app", async () => {
+  const { looseAppName } = await import("../src/point/paste.js");
+  const list = (d) => (d === "/A" ? ["MarsDataAI.app", "Safari.app"] : ["DeepSeek Harness.app", "notes.txt"]);
+  assert.equal(looseAppName("Mars Data AI", ["/A", "/B"], list), "MarsDataAI");
+  assert.equal(looseAppName("deepseek harness", ["/A", "/B"], list), "DeepSeek Harness");
+  assert.equal(looseAppName("DeepSeek-Harness.app", ["/A", "/B"], list), "DeepSeek Harness");
+  assert.equal(looseAppName("Doubao", ["/A", "/B"], list), null);
+  assert.equal(looseAppName("x", ["/missing"], () => { throw new Error("ENOENT"); }), null);
 });
