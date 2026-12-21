@@ -173,3 +173,17 @@ test("an actionless inline AXButton or unfocused toolbar/inline text field is re
   const z = fakeX();
   assert.match(await canvasClick(z, "App", [100, 50], {}, sender(z.log), deps(z.log, toolbarField)), /briefly in front/);
 });
+
+test("an element the last AX read names as a control is clicked once, with no screen hashes", async () => {
+  const x = fakeX();
+  x.dumps = new Map([["App", "0 standard window App\n\t6 button Continue\n\t9 group\n\t12 checkbox Title"]]);
+  for (const i of [6, 12]) {
+    x.log.length = 0;
+    assert.equal(await canvasClick(x, "App", i, {}, sender(x.log), deps(x.log)), "ok");
+    assert.deepEqual(x.log, ["click"], `element ${i}`);
+  }
+  // A group (a canvas candidate) still gets the hashes.
+  x.log.length = 0;
+  await canvasClick(x, "App", 9, {}, sender(x.log), deps(x.log, { roles: ["AXButton"], actions: ["AXPress"] }));
+  assert.equal(x.log[0], "hash");
+});
