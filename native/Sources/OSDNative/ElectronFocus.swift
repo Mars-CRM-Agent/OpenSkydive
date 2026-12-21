@@ -54,11 +54,19 @@ enum ElectronFocus {
 
     static func keyWithBriefFocus(app: ResolvedApp, spec: String) throws -> [String: Any] {
         if let r = try ElectronBackground.key(app: app, spec: spec) { return r }
+        var chose: String?
         let ms = try withBriefFocus(app: app) {
-            if AppResolver.isElectron(pid: app.pid) || !KeyInput.pressMenuShortcut(pid: app.pid, spec: spec) {
+            if AppResolver.isElectron(pid: app.pid) {
                 try KeyInput.press(pid: app.pid, spec: spec)
+            } else if !KeyInput.pressMenuShortcut(pid: app.pid, spec: spec) {
+                // In front, a named key's menu item is enabled: choose it, else post the key.
+                chose = KeyInput.pressMenuKey(pid: app.pid, spec: spec)
+                if chose == nil { try KeyInput.press(pid: app.pid, spec: spec) }
             }
             usleep(120_000)
+        }
+        if let chose {
+            return ["route": "brief-focus", "effect": "confirmed", "evidence": "chose the menu item \"\(chose)\" with the app briefly in front", "focusTaken": true, "focusMs": ms]
         }
         return ["route": "brief-focus", "effect": "unverifiable", "hint": "keys have no readback; verify with a wait or observe", "focusTaken": true, "focusMs": ms]
     }
