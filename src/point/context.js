@@ -16,7 +16,7 @@ export async function withPointShots(points, instruction, context, log = () => {
       // A shot the bar asked for may still be on its way (taken without batch): wait for it.
       await points.queue;
       const b = points.describe(context.point.batch ?? null, instruction);
-      return b ? { ...context, point: summary(b) } : context;
+      return b ? { ...context, point: summary(b, modeOf(points, context)) } : context;
     }
     if (context.point === false || !finite(context.pointer) || !isDeictic(instruction)) return context;
     const r = await points.capture({
@@ -24,15 +24,19 @@ export async function withPointShots(points, instruction, context, log = () => {
       app: context.app_name ?? context.app, window: context.window_title,
     });
     const b = points.describe(r.batch, instruction);
-    return { ...context, point: summary(b) };
+    return { ...context, point: summary(b, modeOf(points, context)) };
   } catch (e) {
     log(`point: no shot for the request: ${e.message}`);
     return context;
   }
 }
 
-const summary = (b) => ({
-  batch: b.batch, dir: b.dir, notes: `${b.dir}/notes.md`,
+// The forward mode the bar's setting sent (context.point.mode), else config.json's.
+const MODES = new Set(["background", "paste"]);
+const modeOf = (points, context) => (MODES.has(context.point?.mode) ? context.point.mode : points.cfg?.forward?.mode ?? "background");
+
+const summary = (b, mode = "background") => ({
+  batch: b.batch, dir: b.dir, notes: `${b.dir}/notes.md`, mode,
   marks: b.marks.map((m) => ({ n: m.n, x: m.x, y: m.y, ...(m.said && { said: m.said }), marked: m.marked })),
 });
 
@@ -42,5 +46,5 @@ export function pointLine(c) {
   if (!p?.batch || !Array.isArray(p.marks) || !p.marks.length) return "";
   const marks = p.marks.map((m) => `mark ${m.n} at screen (${m.x}, ${m.y}): ${m.marked}`).join("; ");
   return `[Point shots: while speaking the user pointed at the screen; OpenSkydive saved batch ${p.batch} (${marks}; notes ${p.notes}). ` +
-    "These marks are what \"this\"/\"here\" mean. Pointing alone is not a request to operate that app: if the user wants it sent to a bot or a model, call forward_points; otherwise answer from the shots.]";
+    `These marks are what "this"/"here" mean. Pointing alone is not a request to operate that app: if the user wants them sent or pasted somewhere, call forward_points (forward mode: ${p.mode ?? "background"}); otherwise answer from the shots.]`;
 }

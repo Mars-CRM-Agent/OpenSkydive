@@ -106,3 +106,37 @@ export async function sendToModel(b, { brain, vision, message, encode = encodeSh
   if (!reply) throw new Error(`${to} returned no answer`);
   return { target: "model", to, reply };
 }
+
+// The terminal a forward is typed into: a handle as given ("term_…"), else the one live, writable
+// Orca terminal whose title contains the name (`orca terminal list --json`).
+export function matchTerminal(said, listing) {
+  const want = String(said ?? "").trim();
+  if (/^term_[\w-]+$/.test(want)) return want;
+  let terms = [];
+  try { terms = JSON.parse(listing)?.result?.terminals ?? []; } catch { return null; }
+  const norm = (s) => String(s ?? "").toLowerCase().replace(/[\s_\-·]+/g, "");
+  const live = terms.filter((t) => t.connected !== false && t.writable !== false && !t.orphaned);
+  const exact = live.filter((t) => norm(t.title) === norm(want));
+  const hits = exact.length ? exact : live.filter((t) => norm(t.title).includes(norm(want)));
+  return hits.length === 1 ? hits[0].handle : null;
+}
+
+// One line for a terminal: a terminal runs what it is given line by line, so the words and the paths
+// (newest marked image, then notes.md, which lists every mark) go on a single line, then Enter.
+export function terminalLine(b, message, prefix) {
+  const last = b.marks.at(-1);
+  const said = String(message || b.request || last?.said || "").replace(/\s+/g, " ").trim();
+  const head = [prefix, said].filter(Boolean).join(" ").replace(/\s+/g, " ");
+  return `${head ? `${head} ` : ""}[OpenSkydive point shots: ${b.marks.length} marked image(s), newest ${last.marked} ; notes ${b.dir}/notes.md]`;
+}
+
+export async function sendToTerminal(b, { terminal, message, prefix, cli, run = execFile } = {}) {
+  if (!terminal) throw new Error("no terminal: give `to` (an Orca terminal's title or handle) or set point.forward.terminal");
+  if (!cli) throw new Error("the orca CLI was not found: install Orca or set point.forward.orcaCli");
+  if (!b.marks.length) throw new Error("the batch has no shots");
+  const listing = /^term_/.test(terminal) ? "" : await cliRun(run, cli, ["terminal", "list", "--json"]).catch(() => "");
+  const handle = matchTerminal(terminal, listing);
+  if (!handle) throw new Error(`orca: no single live terminal named "${terminal}" (see orca terminal list)`);
+  const reply = await cliRun(run, cli, ["terminal", "send", "--terminal", handle, "--text", terminalLine(b, message, prefix), "--enter", "--json"]);
+  return { target: "terminal", to: handle, reply: reply.slice(0, 600) };
+}

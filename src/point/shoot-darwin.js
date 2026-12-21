@@ -92,12 +92,20 @@ function run(argv) {
 }`;
 
 // One shot: {x, y} (points, or null for the pointer now) -> files in `paths`; returns where it was.
-export async function shootDarwin({ x = null, y = null, n = 1, caption = "", radius = 46, close = [560, 340] }, paths) {
+// onGrab runs once the raw capture is on disk, before the drawing (the bar shows its live ring then, so
+// the ring on screen is never in its own shot).
+export async function shootDarwin({ x = null, y = null, n = 1, caption = "", radius = 46, close = [560, 340], onGrab }, paths) {
   const where = JSON.parse(await jxa(WHERE, { x, y }));
   const d = where.display;
   await run("/usr/sbin/screencapture", ["-x", "-t", "png", "-R", `${d.x},${d.y},${d.width},${d.height}`, paths.shot], 15000);
+  onGrab?.();
   const scale = where.scale || 1;
   const px = Math.round((where.x - d.x) * scale), py = Math.round((where.y - d.y) * scale);
   const size = JSON.parse(await jxa(MARK, { shot: paths.shot, marked: paths.marked, closeup: paths.closeup, px, py, n, caption, radius, close, scale }));
   return { x: Math.round(where.x), y: Math.round(where.y), px, py, scale, display: d, ...size };
+}
+
+// Draws a shot again from its raw capture with new words (the caption grew after the shot was taken).
+export async function remarkDarwin({ n, caption = "", radius = 46, close = [560, 340], px, py, scale = 1 }, paths) {
+  return JSON.parse(await jxa(MARK, { shot: paths.shot, marked: paths.marked, closeup: paths.closeup, px, py, n, caption, radius, close, scale }));
 }

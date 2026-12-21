@@ -20,11 +20,20 @@ public static class OsdDpi {
 try { [void][OsdDpi]::SetProcessDpiAwarenessContext([IntPtr](-4)) } catch { [void][OsdDpi]::SetProcessDPIAware() }
 if ($null -eq $a.x -or $null -eq $a.y) { $p = New-Object OsdDpi+P; [void][OsdDpi]::GetCursorPos([ref]$p); $x = $p.X; $y = $p.Y } else { $x = [int]$a.x; $y = [int]$a.y }
 $scr = [System.Windows.Forms.Screen]::FromPoint((New-Object System.Drawing.Point($x, $y))).Bounds
-$bmp = New-Object System.Drawing.Bitmap($scr.Width, $scr.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-$g = [System.Drawing.Graphics]::FromImage($bmp)
-$g.CopyFromScreen($scr.X, $scr.Y, 0, 0, $bmp.Size)
-$g.Dispose()
-$bmp.Save($a.shot, [System.Drawing.Imaging.ImageFormat]::Png)
+if ($a.reuse) {
+  # Drawn again from the raw capture (new words); the pointer and monitor are the ones it was taken on.
+  $raw = [System.Drawing.Image]::FromFile($a.shot)
+  $bmp = New-Object System.Drawing.Bitmap($raw.Width, $raw.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.DrawImage($raw, 0, 0, $raw.Width, $raw.Height); $g.Dispose(); $raw.Dispose()
+  $scr = New-Object System.Drawing.Rectangle([int]$a.dx, [int]$a.dy, $bmp.Width, $bmp.Height)
+} else {
+  $bmp = New-Object System.Drawing.Bitmap($scr.Width, $scr.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen($scr.X, $scr.Y, 0, 0, $bmp.Size)
+  $g.Dispose()
+  $bmp.Save($a.shot, [System.Drawing.Imaging.ImageFormat]::Png)
+  [Console]::Out.WriteLine('GRABBED'); [Console]::Out.Flush()
+}
 $s = [double]$a.scale; if ($s -le 0) { $s = [Math]::Max([double]1, [double]$scr.Height / 1080) }
 $px = $x - $scr.X; $py = $y - $scr.Y; $r = [double]$a.radius * $s
 $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -64,11 +73,22 @@ $bmp.Save($a.marked, [System.Drawing.Imaging.ImageFormat]::Png)
 export const encodedScript = () => Buffer.from(PS, "utf16le").toString("base64");
 
 // One shot; `scale` sizes the ring and text (0: from the monitor height, 1 at 1080 px). Returns where it was.
-export function shootWin32({ x = null, y = null, n = 1, caption = "", radius = 46, close = [560, 340], scale = 0 }, paths) {
-  const env = { ...process.env, OSD_POINT_ARGS: JSON.stringify({ x, y, n, caption, radius, close, scale, ...paths }) };
+// onGrab runs once the raw capture is on disk (the script prints GRABBED), before the drawing.
+export function shootWin32({ x = null, y = null, n = 1, caption = "", radius = 46, close = [560, 340], scale = 0, onGrab, reuse, dx, dy }, paths, run = execFile) {
+  const env = { ...process.env, OSD_POINT_ARGS: JSON.stringify({ x, y, n, caption, radius, close, scale, reuse: !!reuse, dx, dy, ...paths }) };
   const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedScript()];
-  return new Promise((ok, fail) => execFile("powershell.exe", args, { env, timeout: 20000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {
-    if (e) return fail(new Error(`point shot: ${String(err || e.message).trim().split("\n")[0]}`));
-    try { ok(JSON.parse(String(out).trim().split("\n").pop())); } catch { fail(new Error(`point shot: unreadable answer ${String(out).slice(0, 200)}`)); }
-  }));
+  return new Promise((ok, fail) => {
+    const child = run("powershell.exe", args, { env, timeout: 20000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {
+      if (e) return fail(new Error(`point shot: ${String(err || e.message).trim().split("\n")[0]}`));
+      try { ok(JSON.parse(String(out).trim().split("\n").pop())); } catch { fail(new Error(`point shot: unreadable answer ${String(out).slice(0, 200)}`)); }
+    });
+    if (onGrab && child?.stdout) {
+      let told = false;
+      child.stdout.on("data", (d) => { if (!told && String(d).includes("GRABBED")) { told = true; onGrab(); } });
+    }
+  });
 }
+
+// Draws a shot again from its raw capture with new words, at the pointer it was taken at.
+export const remarkWin32 = ({ x, y, n, caption, display, scale = 0, radius, close }, paths, run) =>
+  shootWin32({ x, y, n, caption, scale, radius, close, reuse: true, dx: display?.x ?? 0, dy: display?.y ?? 0 }, paths, run);
