@@ -138,6 +138,20 @@ the built-in planner's provider. The run's `final` text says what changed, in th
   video (5/10 with the earlier single-shot frames, the same day; 0/5 without video); Calculator through
   `POST /agent` passed 10/10 with video (median 2.6 s) and 9/10 without (median 2.2 s), steer and stop passing on
   both.
+- **Spoken feedback (realtime brain only).** The command bar speaks only while a live-video planner runs (Gemini
+  Live on the user's key, Mars-Live 1.0, Doubao Seed-Realtime), and with that planner's own voice: nothing is
+  synthesized on the computer, and a screenshot-mode planner (Flare, Ember, Blaze, a local model) says nothing
+  (founder 2026-12-22). Live models answer in AUDIO anyway (TEXT is refused at setup; the text is Live's output
+  transcription), so the voice was already generated and billed; `src/agent/voiceout.js` now passes it to the
+  apps as `voice` events on `GET /events` (base64 PCM16 24 kHz chunks, the words they say, and `flush` when
+  Live reports `interrupted` or `toolCallCancellation`), sent live with no id and never replayed, logged or
+  traced. A short note in the instructions (`VOICE_NOTE`) asks the model to speak briefly in the user's
+  language: a sentence as it starts, a few words when it moves to another app, the result in one or two
+  sentences. The words go to the echo filter (`voicedLately`, `src/agent/voicecmd.js`), so a microphone that
+  hears the voice never turns it into a task; with realtime audio on macOS the microphone runs with the system's
+  voice processing (echo cancellation). The apps play it (macOS `SpeechOutput.swift`, AVAudioEngine; Windows
+  `SpeechOutput.cs`, winmm), stop it when the user talks over it, and stay silent while voice feedback is off
+  (speaker button, Settings > Voice, "别说话了").
 
 ## Playbooks
 
