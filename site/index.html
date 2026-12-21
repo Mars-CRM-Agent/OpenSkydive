@@ -36,19 +36,6 @@
     // Apply a theme pinned with the toggle before first paint; otherwise CSS follows the system.
     try { const t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
-  <script>
-    // Fetch only the matching poster, including a pinned theme, while CSS loads.
-    {
-      const size = matchMedia('(max-width: 720px)').matches ? 'small' : 'wide';
-      const theme = document.documentElement.dataset.theme;
-      const day = theme ? theme === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
-      const preload = document.createElement('link');
-      preload.rel = 'preload';
-      preload.as = 'image';
-      preload.href = 'assets/flight/' + size + (day ? '-day.webp' : '-night.webp');
-      document.head.append(preload);
-    }
-  </script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="nav.css">
 </head>
@@ -81,8 +68,6 @@
 
   <main id="top">
     <section class="hero wrap">
-      <div class="flight" aria-hidden="true"></div>
-      <script type="module" src="flight.js"></script>
       <p class="eyebrow">Agent infra · Open source · MIT</p>
       <h1>Your agent works the apps.<br><span class="accent">Your pointer stays yours.</span></h1>
       <p class="lede">OpenSkydive lets any MCP agent click, type, drag and draw in the apps on your computer, behind your windows. One call per intent, every step checked on your machine, and your front app never moves.</p>
@@ -124,9 +109,20 @@
       </div>
     </section>
 
-    <section class="clients" aria-labelledby="clients-title">
+    <section class="clients" aria-labelledby="mcp-cube">
+      <h2 class="mcp-title" id="mcp-cube">Give any agent Skydive’s ability <span class="accent">to click, type and drag.</span></h2>
+      <div class="mcp-cube">
+        <template>
+          <picture>
+            <source media="(max-width: 720px)" srcset="assets/mcp/small.webp">
+            <img src="assets/mcp/wide.webp" width="1350" height="702" decoding="async" alt="">
+          </picture>
+        </template>
+        <noscript><picture><source media="(max-width: 720px)" srcset="assets/mcp/small.webp"><img src="assets/mcp/wide.webp" alt="" loading="lazy"></picture></noscript>
+        <button type="button" data-play="Play the MCP animation" data-pause="Pause the MCP animation" hidden></button>
+      </div>
+      <script type="module" src="mcp-cube.js"></script>
       <div class="wrap">
-        <p class="eyebrow" id="clients-title">Checked end to end with</p>
         <div class="marquee">
           <div class="marquee-track">
             <ul><li><img src="assets/clients/claude-code.svg" alt="" width="36" height="36" decoding="async">Claude Code</li><li><img src="assets/clients/deepseek-harness.svg" alt="" width="36" height="36" decoding="async">DeepSeek Harness</li><li><img src="assets/clients/workbuddy.png" alt="" width="36" height="36" decoding="async">WorkBuddy</li><li><img src="assets/clients/doubao.png" alt="" width="36" height="36" decoding="async">豆包工作 · Doubao</li><li><img src="assets/clients/grok-bot.png" alt="" width="36" height="36" decoding="async">Grok Bot</li><li><img src="assets/clients/opencode.svg" alt="" width="36" height="36" decoding="async">OpenCode</li><li><img src="assets/clients/oh-my-pi.svg" alt="" width="36" height="36" decoding="async">Oh My Pi</li><li><img src="assets/clients/openclaw.svg" alt="" width="36" height="36" decoding="async">OpenClaw</li><li><img src="assets/clients/hermes-agent.png" alt="" width="36" height="36" decoding="async">Hermes Agent</li><li><img src="assets/clients/cindy.png" alt="" width="36" height="36" decoding="async">Cindy</li></ul>
