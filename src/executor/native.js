@@ -4,7 +4,7 @@
 import { NativeClient, ConnectionLost } from "./native/client.js";
 import { DEFAULT_SOCKET, findHelper, helperCandidates, launchHelper } from "./native/helper.js";
 import { drawFront } from "./pen.js";
-import { canvasClick, clickNote } from "./canvas-click.js";
+import { canvasClick, clickNote, keyAfterFrontClick } from "./canvas-click.js";
 import { drawFrontWin, raiseWin } from "./pen-win.js";
 import { CdpBridge } from "./cdp.js";
 import { AppNames } from "./native/apps.js";
@@ -180,7 +180,7 @@ export class NativeExecutor {
 
   async type(app, text) { if (await this.viaCdp("type", { app, text })) return "ok"; await this.op("type", { app, text }, Math.max(this.timeoutMs, 50 * text.length)); return "ok"; }
   async typeTarget(app) { return this.op("typetarget", { app }, 5000); } // where text would go, read without typing (src/chatguard.js)
-  async key(app, key, repeat) { if (await this.viaCdp("key", { app, key })) return "ok"; const r = await this.op("key", { app, key, ...(repeat > 1 && { repeat }) }); return repeat > 1 ? (r?.pressed ?? 1) : "ok"; }
+  async key(app, key, repeat) { if (await this.viaCdp("key", { app, key })) return "ok"; const r = await this.op("key", { app, key, ...(repeat > 1 && { repeat }) }); return repeat > 1 ? (r?.pressed ?? 1) : (this.canvasClick && (await keyAfterFrontClick(this, app, key, r))) || "ok"; }
   async drag(app, from, to, { modifiers } = {}) { if (await this.viaCdp("drag", { app, from, to, modifiers })) return "ok"; await this.op("drag", { app, from, to, ...(modifiers && { modifiers }), ...this.measured(app, from) }); return "ok"; }
 
   // Polylines: each segment is one background drag. Returns the number of segments drawn.

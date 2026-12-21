@@ -18,6 +18,10 @@
 const VIDEO = /视频|影片|电影|帧|画面|\b(video|movie|clip|film|footage|frames?|playhead|timeline|scrub)\b/i;
 const COPY = /复制|拷贝|抄|转录|导入|\b(copy|transfer|transcribe|import|extract|paste)\b/i;
 const AUTOMATION = /快捷指令|自动化|工作流|(?<!keyboard\s)\bshortcuts?\b(?!\s+keys?\b)|\b(automations?|workflows?|macros?)\b/i;
+// Measured 2026-12-21 (Mars-2.0 Flare, low, "打开相册，删除重复的照片"): runs judged a photo grid from its
+// accessibility text, whose cells are named by date, and answered "no duplicates"; others selected the
+// duplicate and pressed Delete variants that never reached the background app, then gave up.
+const LOOKALIKE = /重复|一模一样|(相同|一样|相似|类似|模糊|重影)的?(照片|图片|相片|图像|截图|视频)|\b(duplicates?|duplicated|identical|dedupe|near-duplicates?|look-?alikes?)\b|\b(similar|blurry)\s+(photos?|pictures?|images?|screenshots?)\b/i;
 const NEW_DOC = /新建|新的|\bnew\b(?:\s+[\w-]+){0,2}\s+(?:document|doc|sheet|spreadsheet|workbook|presentation|deck|file|page)s?\b|\bblank\b/i;
 
 export const VIDEO_NOTE = `
@@ -43,6 +47,13 @@ Building an automation (a shortcut, workflow or macro) from a library of actions
 - In the library a single click only selects an action: add it with click double true, then observe.
 - An added action's values are placeholder tokens inside it (a button named for the value, such as Content or Text): click the token, observe, then type_text the value into the text entry it opens.`;
 
+export const LOOKALIKE_NOTE = `
+
+Finding items by how they look (duplicate, identical, similar or blurry photos and pictures):
+- The accessibility tree names photo and picture cells by date or file name, never by what they show: judge only from screenshots. Observe with screenshot true, compare every item with every other, and scroll and observe again until you have seen them all. When two look alike, compare their details on the screenshot (or open each) before you decide.
+- Keep one picture of each set of duplicates and delete only the extra copies. Never say there are none before a screenshot showed every item.
+- To delete one: click it so it is selected, press_key cmd+BackSpace, and if a dialog appears, click its button that confirms the delete (Delete, OK). If the key had no effect (nothing selected for it), open the picture (click double true) so it fills the window, then press the key again: the open picture is the one deleted. Then observe again: the item count must be lower, and the copy you kept must still be there.`;
+
 // The notes for one request: the user's words of this run (instruction and recent user messages).
 export function taskNotes(words, { mod = "cmd" } = {}) {
   const text = [].concat(words).filter((w) => typeof w === "string").join("\n");
@@ -51,5 +62,7 @@ export function taskNotes(words, { mod = "cmd" } = {}) {
   if (COPY.test(text)) out += COPY_NOTE;
   if (AUTOMATION.test(text)) out += AUTOMATION_NOTE.replace("cmd+a", `${mod}+a`);
   if (NEW_DOC.test(text)) out += NEW_DOC_NOTE.replace("cmd+n", `${mod}+n`);
+  // Windows Photos and Explorer delete a selected item with the Delete key.
+  if (LOOKALIKE.test(text)) out += mod === "cmd" ? LOOKALIKE_NOTE : LOOKALIKE_NOTE.replace("press_key cmd+BackSpace", "press_key Delete");
   return out;
 }

@@ -9,7 +9,7 @@ import { resolveApiKey } from "../config.js";
 import { FREE_USED_TEXT } from "../account/free.js";
 import { postChat } from "../relay/transport.js";
 import { fallbacksOf, switchesOn, unanswered } from "../relay/chain.js";
-import { quotaGone } from "./fallback.js";
+import { quotaGone } from "./failure.js";
 import { newCallId } from "./receipts.js";
 import { isCloud } from "../account/index.js";
 
@@ -143,8 +143,9 @@ ChatBrain.prototype.postTo = async function postTo(c, body, signal, onRetry, max
     const id = isCloud(c.name) ? newCallId() : null;
     if (id) this.calls.push(id);
     try {
-      // The id rides in the query: the account server's gateway forwards the query, not unlisted headers.
-      res = await postChat(target, body, { key, signal, ...(id && { query: `osd_call=${id}`, headers: { "x-openskydive-call": id } }) });
+      // The id rides in the query: the account server's gateway forwards the query, not unlisted headers. A fallback
+      // brain's calls say so (osd_fallback=1): the server does not bill them, up to a daily cap (fallback.js).
+      res = await postChat(target, body, { key, signal, ...(id && { query: `osd_call=${id}${this.fallbackCalls ? "&osd_fallback=1" : ""}`, headers: { "x-openskydive-call": id } }) });
     } catch (e) {
       if (signal?.aborted) throw signal.reason;
       this.troubles++;
@@ -170,7 +171,7 @@ ChatBrain.prototype.postTo = async function postTo(c, body, signal, onRetry, max
     // Signed out, the install's free credits are spent (account/free.js): the run asks for sign-in, no retry.
     if (res.status === 402 && /sign_in_required/.test(text)) throw Object.assign(new Error(FREE_USED_TEXT), { status: 402, code: "free_used" });
     this.troubles++;
-    // failFast: the cloud model takes over a used-up quota at once (fallback.js), so it is not retried.
+    // failFast: a used-up quota is told to the user at once (fallback.js), so it is not retried.
     if (!RETRY.has(res.status) || attempt >= maxRetries || (this.failFast && quotaGone(res.status, text))) throw Object.assign(new Error(`${c.name}: HTTP ${res.status} ${text.slice(0, 400)}`), { status: res.status, switches: switchesOn(res.status) });
     const wait = retryDelay(res.headers.get("retry-after"), text, attempt);
     onRetry?.({ status: res.status, wait_ms: wait, attempt: attempt + 1 });

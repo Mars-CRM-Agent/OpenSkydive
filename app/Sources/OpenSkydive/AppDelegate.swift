@@ -320,9 +320,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Writes the window numbers of the visible app windows (status items and hidden system windows excluded) so a script can capture them by id.
+    /// `--snapshot-delay <seconds>` (default 2) waits longer, for a scripted run that takes a while to end.
     private func writeWindowList(surface: String) {
         guard let path = launchOption("--window-list") else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+        let delay = launchOption("--snapshot-delay").flatMap(Double.init) ?? 2.0
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             let windows = NSApp.windows.filter { $0.isVisible && !(String(describing: type(of: $0)).contains("StatusBar")) }
             let lines = windows.map { w in
                 "\(surface) \(w.windowNumber) \(type(of: w)) \(Int(w.frame.width))x\(Int(w.frame.height)) key=\(w.isKeyWindow)"

@@ -31,3 +31,19 @@ Options:
 - `-Platform x64|ARM64` (default: `x64`)
 - `-NoPublish` (build only, skip self-contained publish)
 - `-Clean` (remove `build/`, `bin/`, and `obj/` first)
+
+## Command bar glass
+
+The command bar, its pills and its cards are refractive liquid glass (`CommandBar/LiquidGlass.cs`, look in
+`LiquidGlassLook.cs`, pointer light in `GlassLight.cs`): WinUI.LiquidGlass over a live copy of the desktop. Cards of
+body text (output, Agent and voice menus) take a denser tint so white text stays at 4.5:1 or better over a white
+window. `CommandBar/GlassPolicy.cs` steps down to the blur backdrop when transparency effects are off, a high-contrast
+theme or energy saver is on, the session is Remote Desktop, or the display runs on a software adapter; with
+transparency off or high contrast the glass is a solid fill.
+
+| Variable | Effect |
+|---|---|
+| `OPENSKYDIVE_LIQUID_GLASS=0` | Blur backdrop only |
+| `OPENSKYDIVE_LIQUID_GLASS=1` | Liquid glass even where the policy would step down (tests) |
+| `OPENSKYDIVE_GLASS_TUNE="Name=value;…"` | Overrides LiquidGlassBrush properties by name; `Bar.` or `Reading.` limits one to the bar or the cards; `XamlRim=0` drops the XAML rim |
+| `OPENSKYDIVE_GLASS_TRACE=1` | Appends glass decisions to `liquid-glass.log` in the log dir |

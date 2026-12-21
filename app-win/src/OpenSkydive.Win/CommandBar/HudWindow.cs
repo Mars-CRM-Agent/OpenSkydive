@@ -107,13 +107,7 @@ public sealed partial class HudWindow : IDisposable
         };
         Model.RunStarted += () => { if (!Model.IsListening) { HideForRun(); runBadge.Sync(running: true); } };
         Model.RunEnded += id => { if (id is not null) companion.Dismiss(id, 1.8); };
-        window.Activated += (_, e) =>
-        {
-            if (e.WindowActivationState != WindowActivationState.Deactivated && visible && focusPending)
-                window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, FocusInputNow);
-            if (e.WindowActivationState == WindowActivationState.Deactivated && visible && !Model.IsBusy && string.IsNullOrEmpty(Model.Text))
-                Hide();
-        };
+        window.Activated += (_, e) => OnActivated(e);
     }
 
     public void Toggle() { if (visible) Hide(); else Show(takeKey: true); }
@@ -147,6 +141,7 @@ public sealed partial class HudWindow : IDisposable
         HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, 0, 0, 0, 0,
             HudWin32.SWP_NOMOVE | HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
         visible = true;
+        MarkShown();
         flight.Launch(placedX, placedY, flightW, flightH);
         runBadge.Sync();
         outputFloat.BarChanged();

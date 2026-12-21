@@ -26,9 +26,14 @@ public sealed partial class HudWindow
             Visibility = Visibility.Collapsed,
         };
         scaleHost.Children.Add(flightGlyph);
+        // Each flight step moves the window; the desktop copy under the glass moves in the same frame, or it trails
+        // the window by up to a 33 ms tick and the bar smears the desktop as it flies.
         return new PanelFlight(FlightLook, (x, y) =>
+        {
             HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, x, y, 0, 0,
-                HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE));
+                HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE);
+            backdrop.Follow();
+        });
     }
 
     /// <summary>

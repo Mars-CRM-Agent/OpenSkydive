@@ -135,7 +135,7 @@ export class RunManager {
     const drawing = wantsDraw(said.map((content) => ({ role: "user", content })));
     // A picture is designed in one turn: the planner thinks harder for it (reasoning.js drawSettings).
     if (drawing && canDraw && drawSettings(p, settings) !== settings) brain = this.brain(p, drawSettings(p, settings));
-    if (fallback?.ready) brain.failFast = true; // a used-up quota hands over at once (fallback.js)
+    brain.failFast = true; // a used-up quota is told at once, never retried (fallback.js)
     const run = new AgentRun({
       id: randomUUID(), instruction, brain, rt: this.rt, emit: (e) => this.publish(e), thread: t, limits, context, canDraw, drawing,
       agent: agentName(p.model || p.name), screen: this.rt.screen ?? null, judge: !!this.rt.judge,
