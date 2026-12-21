@@ -92,7 +92,7 @@ internal static class GeneralPanes
             if (seconds == prefs.MessageSeconds) return;
             prefs.MessageSeconds = seconds;
             prefs.Save();
-        });
+        }, ticks: false);
         var secondsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         secondsRow.Children.Add(secondsSlider);
         secondsRow.Children.Add(secondsText);

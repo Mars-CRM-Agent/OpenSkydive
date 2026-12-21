@@ -74,7 +74,7 @@ struct GeneralSettings: View {
     @ObservedObject var settings = AppSettings.shared
     @ObservedObject var updater = UpdateCheck.shared
 
-    /// The slider moves whole seconds; the setting is an Int.
+    /// The slider moves whole seconds; the setting is an Int. No step: 58 tick marks would crowd the track.
     private var messageSeconds: Binding<Double> {
         Binding(get: { Double(settings.messageSeconds) },
                 set: { settings.messageSeconds = OutputExpiry.clamp(Int($0.rounded())) })
@@ -105,7 +105,7 @@ struct GeneralSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
                 LabeledContent("Messages disappear after") {
                     HStack {
-                        Slider(value: messageSeconds, in: Double(OutputExpiry.range.lowerBound)...Double(OutputExpiry.range.upperBound), step: 1)
+                        Slider(value: messageSeconds, in: Double(OutputExpiry.range.lowerBound)...Double(OutputExpiry.range.upperBound))
                             .frame(width: 200)
                         Text(verbatim: "\(settings.messageSeconds) s").monospacedDigit().frame(width: 44, alignment: .trailing)
                     }
