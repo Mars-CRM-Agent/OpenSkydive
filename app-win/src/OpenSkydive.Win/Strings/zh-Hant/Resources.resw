@@ -35,6 +35,7 @@
   <data name="Service_OwnedNote" xml:space="preserve"><value>應用程式負責代管此服務，並在結束時自動停止。</value></data>
   <data name="Service_ExternalNote" xml:space="preserve"><value>此服務由外部程序執行；變更設定後請在該處重新啟動。</value></data>
   <data name="Settings_Title" xml:space="preserve"><value>OpenSkydive 設定</value></data>
+  <data name="Settings_OpenFailed" xml:space="preserve"><value>設定打不開，OpenSkydive 仍在執行。詳情：{0}</value></data>
   <data name="Settings_SearchPlaceholder" xml:space="preserve"><value>搜尋</value></data>
   <data name="Pane_Account" xml:space="preserve"><value>帳號</value></data>
   <data name="Pane_Account_Summary" xml:space="preserve"><value>選用：託管模型、方案、向支援傳送記錄以及跨裝置長期記憶。</value></data>

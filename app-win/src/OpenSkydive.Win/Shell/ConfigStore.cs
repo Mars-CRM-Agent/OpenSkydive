@@ -11,37 +11,37 @@ public sealed class ProviderItem
 
     public string Name
     {
-        get => Raw["name"]?.GetValue<string>() ?? "";
+        get => LooseJson.Str(Raw["name"]) ?? "";
         set => Raw["name"] = value;
     }
 
     public string BaseUrl
     {
-        get => Raw["baseUrl"]?.GetValue<string>() ?? "";
+        get => LooseJson.Str(Raw["baseUrl"]) ?? "";
         set => Raw["baseUrl"] = value;
     }
 
     public string Model
     {
-        get => Raw["model"]?.GetValue<string>() ?? "";
+        get => LooseJson.Str(Raw["model"]) ?? "";
         set => Raw["model"] = value;
     }
 
     public string Convention
     {
-        get => Raw["convention"]?.GetValue<string>() ?? "norm1000";
+        get => LooseJson.Str(Raw["convention"]) ?? "norm1000";
         set => Raw["convention"] = value;
     }
 
     public bool Stream
     {
-        get => Raw["stream"]?.GetValue<bool>() ?? true;
+        get => LooseJson.Bool(Raw["stream"]) ?? true;
         set => Raw["stream"] = value;
     }
 
     public string ApiKeyEnv
     {
-        get => Raw["apiKeyEnv"]?.GetValue<string>() ?? "";
+        get => LooseJson.Str(Raw["apiKeyEnv"]) ?? "";
         set
         {
             if (string.IsNullOrWhiteSpace(value)) Raw.Remove("apiKeyEnv");
@@ -114,7 +114,7 @@ public sealed class ConfigStore
         {
             try
             {
-                var node = JsonNode.Parse(File.ReadAllText(ConfigPath));
+                var node = LooseJson.Parse(File.ReadAllText(ConfigPath));
                 if (node is JsonObject obj) _root = obj;
                 else { Error = $"{ConfigPath} is not valid JSON."; _unreadable = true; return; }
             }
@@ -133,15 +133,15 @@ public sealed class ConfigStore
         }
         if (Providers.Count == 0) Providers.Add(ProviderItem.LocalDefault());
 
-        ActiveProvider = _root["provider"]?.GetValue<string>() ?? Providers[0].Name;
+        ActiveProvider = LooseJson.Str(_root["provider"]) ?? Providers[0].Name;
         if (!Providers.Any(p => p.Name == ActiveProvider)) ActiveProvider = Providers[0].Name;
         var agent = _root["agent"] as JsonObject ?? new JsonObject();
-        Decider = agent["decider"]?.GetValue<string>() ?? "auto";
-        AgentProvider = agent["provider"]?.GetValue<string>() ?? "";
-        AntigravityModel = agent["antigravityModel"]?.GetValue<string>() ?? "";
-        AntigravityEffort = agent["antigravityEffort"]?.GetValue<string>() ?? "low";
-        Speed = agent["speed"]?.GetValue<string>() ?? "balanced";
-        Instructions = agent["instructions"]?.GetValue<string>() ?? "";
+        Decider = LooseJson.Str(agent["decider"]) ?? "auto";
+        AgentProvider = LooseJson.Str(agent["provider"]) ?? "";
+        AntigravityModel = LooseJson.Str(agent["antigravityModel"]) ?? "";
+        AntigravityEffort = LooseJson.Str(agent["antigravityEffort"]) ?? "low";
+        Speed = LooseJson.Str(agent["speed"]) ?? "balanced";
+        Instructions = LooseJson.Str(agent["instructions"]) ?? "";
         LiveVideo.Load(this, agent);
     }
 
