@@ -19,6 +19,7 @@ import { linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSyn
 import { constants } from "node:os";
 import { join } from "node:path";
 import { platform } from "./platform/index.js";
+import { idleGateSeconds, waitUntilIdle } from "./presence.js";
 
 export const QUEUE_DIR = process.env.OPENSKYDIVE_QUEUE_DIR || join(platform.stateDir(), "live-queue");
 export const HELD_ENV = "OPENSKYDIVE_QUEUE_HELD";
@@ -133,7 +134,9 @@ const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
 // background once the queue is held (macOS `open -g`; on Windows the helper starts it, without
 // activating it, on the run's first observe or act), and revokes the approvals this run added when
 // the command exits, so a live run outside test/e2e-*.js needs no hand `trust allow` or revoke trap.
-export async function queueCommand(args, { dir = QUEUE_DIR, approvals, launch, os = platform } = {}) {
+// With --app, a host whose presence gate is on (src/presence.js) waits, holding the queue, until
+// nobody has used the machine for the gate's seconds before it approves or starts any app.
+export async function queueCommand(args, { dir = QUEUE_DIR, approvals, launch, os = platform, idleGate = idleGateSeconds, untilIdle = waitUntilIdle } = {}) {
   const apps = [];
   let rest = args;
   while (rest[0] === "--app" && rest[1]) {
@@ -152,6 +155,7 @@ export async function queueCommand(args, { dir = QUEUE_DIR, approvals, launch, o
   const { spawn, execFileSync } = await import("node:child_process");
   // The wrapper outlives its child: signals go to the child, and the ticket goes when the child exits.
   const release = await enterLiveQueue(cmd.join(" "), { dir, signals: false });
+  if (apps.length) await untilIdle(idleGate());
   const unapprove = apps.length ? await approveApps(apps, approvals, launch ?? os.startInBackground ?? ((id) => execFileSync("open", ["-g", "-b", id]))) : null;
   if (unapprove?.refused) { unapprove(); release(); return 2; }
   const child = spawn(cmd[0], cmd.slice(1), { stdio: "inherit" });
