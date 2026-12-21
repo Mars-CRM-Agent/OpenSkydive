@@ -10,7 +10,7 @@
 import { resizeBar, wantsResize } from "./bar.js";
 import { changeSettings, wantsAppSettings } from "./appsettings.js";
 import { lookupProductDocs } from "./product-docs.js";
-import { SYSTEM_PROMPT, laneApp, notOpened, toPlan, openApp, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
+import { SYSTEM_PROMPT, laneApp, notOpened, toPlan, openApp, openWeb, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
 import { resolveStep } from "../step.js";
 import { stepNote } from "../action-result.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../config.js";
@@ -19,7 +19,7 @@ import { videoFor } from "./video.js";
 import { Thread, withContext } from "./thread.js";
 import { limitsFor, shrinkOn413 } from "./projection.js";
 import { Shots, quotesPixels } from "./shots.js";
-import { Verifier, judgeOf } from "./verify.js";
+import { Verifier, highRiskStop, judgeOf } from "./verify.js";
 import { record } from "./record.js";
 import { Budget, wrapUp } from "./budget.js";
 import { observeApp } from "../screentext.js";
@@ -63,7 +63,7 @@ export class AgentRun {
     this.appsUsed = new Set(); // apps it acted on, for the usage log
     this.shots = new Shots({ norm: brain.convention === "norm1000yx" }); // screenshots as the model sees them, and its pixels mapped back (shots.js)
     // No answer before a look at what changed; a live planner also not before acting in the app it opened (verify.js).
-    this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: this.said });
+    this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said });
   }
 
   // Start once `after` (the previous run on this thread) has settled: the log is touched by one
@@ -171,8 +171,7 @@ export class AgentRun {
       const results = await Promise.all(execs);
       // One reset per app the turn touched, each in its lane (a runtime without lanes resets once).
       if (results.length) await (this.rt.endTurn ? this.rt.endTurn(results.map((x) => x.app)) : this.rt.run(async () => {}));
-      this.stats.turns++;
-      this.stats.tool_calls += results.length;
+      this.stats.turns++; this.stats.tool_calls += results.length;
       if (r) this.stats.model_ms += r.ms;
       this.emit({ type: "turn", n: turn, ms: r?.ms ?? null, first_token_ms: r?.firstTokenMs ?? null, tool_calls: results.map((x) => x.call.function.name), interrupted: signal.aborted });
       if (results.length) record(t, r?.text ?? "", results, this.seen, this.id);
@@ -180,6 +179,7 @@ export class AgentRun {
       if (signal.aborted) continue;
       budget.settle(results);
       this.verifier.note(results);
+      const risky = highRiskStop(results, this.said); if (risky) return this.finish(false, risky, "error", "high-risk app"); // never driven: say why
       if (!results.length && !r.text && !this.nudged) {
         // An empty reply is neither an action nor an answer: ask once more.
         this.nudged = true;
@@ -239,8 +239,8 @@ export class AgentRun {
     const t0 = Date.now();
     let out;
     try {
-      if (p.error) out = { text: `error: ${p.error}` };
-      else if (denied) out = { text: `error: ${denied}` };
+      if (p.error || denied) out = { text: `error: ${p.error || denied}` };
+      else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { x: this.rt.engine?.x }), { ...KEEP, exclusive: true, label: `OpenSkydive open_app ${p.open} ${p.web.url} (foreground)` }) }; // weblink.js
       else if (p.open) {
         // The front is one for the whole host: bringing an app up waits for any drawing and runs alone.
         const opened = await this.rt.run(() => openApp(p.open, { front: p.front, file: p.file }), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `OpenSkydive ${name} ${p.open}` });

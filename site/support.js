@@ -19,8 +19,9 @@ addEventListener('load', () => {
   script.src = 'https://widget.intercom.io/widget/ehh8276t';
   document.head.appendChild(script);
   document.addEventListener('themechange', (e) => Intercom('update', { theme_mode: e.detail }));
-  // The workspace brand (shared, not editable per domain) shows in the messenger header; a text node that is
-  // exactly that name becomes this product's label. Message text is never touched. The frame is same-origin.
+  // The workspace brand and its team's avatars (shared with Mars CRM, not editable per domain) show in the
+  // messenger; a text node that is exactly that name becomes this product's label, and a workspace avatar picture
+  // becomes this product's own (assets/support-avatar.jpg). Message text is never touched. The frame is same-origin.
   const label = zh ? 'OpenSkydive 客服' : 'OpenSkydive Support';
   const relabel = node => {
     const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
@@ -28,13 +29,25 @@ addEventListener('load', () => {
       if (t.nodeValue.trim() === 'MarsdataAI') t.nodeValue = t.nodeValue.replace('MarsdataAI', label);
     }
   };
+  const avatar = new URL('/assets/support-avatar.jpg', location.origin).href;
+  const reface = node => {
+    const imgs = node.nodeType === 1 ? [...(node.matches('img') ? [node] : []), ...node.querySelectorAll('img')] : [];
+    for (const img of imgs) {
+      if (!img.src.includes('intercomassets.com/avatars/')) continue;
+      img.removeAttribute('srcset');
+      img.src = avatar;
+    }
+  };
   const watched = new WeakSet();
   setInterval(() => {
     const doc = document.querySelector('iframe[name^="intercom-messenger-frame"]')?.contentDocument;
     if (!doc?.body || watched.has(doc)) return;
     watched.add(doc);
-    relabel(doc.body);
-    new MutationObserver(records => records.forEach(r => r.type === 'characterData' ? relabel(r.target) : r.addedNodes.forEach(relabel)))
-      .observe(doc.body, { childList: true, subtree: true, characterData: true });
+    relabel(doc.body); reface(doc.body);
+    new MutationObserver(records => records.forEach(r => {
+      if (r.type === 'characterData') relabel(r.target);
+      else if (r.type === 'attributes') reface(r.target);
+      else r.addedNodes.forEach(n => { relabel(n); reface(n); });
+    })).observe(doc.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['src'] });
   }, 250);
 });

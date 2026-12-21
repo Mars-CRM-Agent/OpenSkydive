@@ -30,7 +30,7 @@ export class IdleCheck {
   // v: the Verifier (looked, states, blockAsked); tools: the run's tools; judge: judgeOf(run) or null.
   // Returns {push} to send the run back, {judge: true} to judge the answer, or null to let it stand.
   review(v, tools, judge) {
-    if (!asksChange(this.said)) return null;
+    if (!asksChange(typeof this.said === "function" ? this.said() : this.said)) return null;
     const canLook = tools.some((t) => t.function?.name === "observe");
     if (!v.looked) {
       if (!canLook || v.blockAsked) return null;
