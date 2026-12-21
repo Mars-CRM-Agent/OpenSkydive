@@ -1,7 +1,7 @@
 // Opening a web address or search in a browser (src/agent/weblink.js) and the open_app tool's plan.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { webTarget, searchUrl, landedTitle, awaitPage, openWeb, winImage, isBrowser } from "../src/agent/weblink.js";
+import { webTarget, searchUrl, landedTitle, awaitPage, openWeb, winImage, winTitles, isBrowser } from "../src/agent/weblink.js";
 import { toPlan } from "../src/agent/tools.js";
 
 test("search builds the browser's own search page, url keeps http(s) and adds https to a bare host", () => {
@@ -70,4 +70,12 @@ test("browser names and Windows images", () => {
   assert.equal(winImage("Microsoft Edge"), "msedge");
   assert.equal(winImage("Google Chrome"), "chrome");
   assert.equal(winImage("chrome.exe"), "chrome");
+});
+
+test("Windows titles are read as UTF-8 from the browser's image (a Chinese system writes PowerShell output in GBK)", async () => {
+  let seen;
+  const run = (cmd, args, opts, cb) => { seen = { cmd, script: args.at(-1) }; cb(null, "Pinterest - 搜索 - Microsoft Edge\r\n\r\n"); };
+  assert.deepEqual(await winTitles("Microsoft Edge", run), ["Pinterest - 搜索 - Microsoft Edge"]);
+  assert.equal(seen.cmd, "powershell.exe");
+  assert.match(seen.script, /^\[Console\]::OutputEncoding = \[Text\.Encoding\]::UTF8; Get-Process -Name 'msedge'/);
 });

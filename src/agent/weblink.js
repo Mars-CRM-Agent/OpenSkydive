@@ -53,8 +53,9 @@ export const winImage = (app) => {
   if (/firefox|火狐/.test(a)) return "firefox";
   return a.split(/[\\/]/).pop().replace(/\s+/g, "");
 };
-function winTitles(app, run = execFile) {
-  const ps = `Get-Process -Name '${winImage(app).replaceAll("'", "''")}' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle }`;
+export function winTitles(app, run = execFile) {
+  // A Chinese system writes PowerShell output in its OEM code page (936): ask for UTF-8, or Chinese titles arrive garbled.
+  const ps = `[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Process -Name '${winImage(app).replaceAll("'", "''")}' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle }`;
   return new Promise((ok) => run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { timeout: 8000, windowsHide: true },
     (e, out) => ok(e ? [] : String(out).split(/\r?\n/).map((t) => t.trim()).filter(Boolean))));
 }
