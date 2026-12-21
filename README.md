@@ -60,7 +60,8 @@ returns once, with timings and the final state.
 - **Live video into Gemini Live.** With a Gemini Live model, the window the agent works on streams into
   the model session while the run works, so the model sees the app change as it acts.
 - **Safe defaults.** The service listens only on `127.0.0.1`, and its agent endpoints refuse browser
-  requests. Browsers, password managers and terminals are never approved for control.
+  requests. Browsers, password managers and terminals are never controlled: on every executor no click,
+  key or text reaches them, and the command bar says why. They can still be read, opened and quit.
   `OPENSKYDIVE_TOKEN` adds a bearer token.
 
 ## Usage paths

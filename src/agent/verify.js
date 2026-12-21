@@ -13,6 +13,7 @@
 // times); still NOT DONE, the run ends as not done with that reason instead of the model's claim.
 // An answer after NOT DONE that changed nothing is judged again (or ends the run as not done): the
 // planner repeating its claim never overrules a verdict.
+import { highRiskText } from "../executor/highrisk.js";
 import { judgeMessages, parseVerdict } from "./judge.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
@@ -37,6 +38,10 @@ export const LOOK_FIRST = "You have not looked at any app in this run, so you ca
 // The end text of a run that stays not done, in the language of the user's words (the HUD shows it as is):
 // Chinese words (Han, no kana) get a Chinese prefix, any other the English one. The judge writes why in that language.
 export const notDone = (why, said = []) => (/\p{Script=Han}/u.test(said.join("")) && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(said.join("")) ? `未完成：${why}` : `Not done: ${why}`);
+
+// A call refused because its app is high-risk (executor/highrisk.js) ends the run at once with why, in the user's
+// language: the user learns it was refused, and the planner never looks for another way into a browser or terminal.
+export const highRiskStop = (results, said = []) => { const hit = results.find((r) => r.failed?.highRisk)?.failed.highRisk; return hit ? highRiskText(hit, said) : null; };
 
 const ok = (text) => !/^(error|failed|cancelled)/.test(text ?? "");
 const appOf = (call) => { try { return JSON.parse(call.function.arguments || "{}").app ?? null; } catch { return null; } };
