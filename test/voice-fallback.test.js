@@ -2,7 +2,7 @@
 // Mars Voice refuses, fails, stays silent or never ends, and the on-device model hears the audio not yet settled.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openWithFallback, pickFallback, FALLBACK_ORDER, DEFAULT_FALLBACK, NO_CONNECT_MS, FINISH_MS } from "../src/voice/fallback.js";
+import { openWithFallback, pickFallback, FALLBACK_ORDER, defaultFallback, NO_CONNECT_MS, FINISH_MS } from "../src/voice/fallback.js";
 
 const tick = () => new Promise((r) => setImmediate(r));
 
@@ -38,8 +38,12 @@ test("auto picks the best installed model and downloads the default when none is
   assert.equal(pickFallback(fakeVoice(["x-asr-zh-en"]), "whisper-base"), null);
   assert.equal(pickFallback(fakeVoice(["custom"]), "auto"), "custom");
   const none = fakeVoice([]);
-  assert.equal(pickFallback(none, "auto"), null);
-  assert.deepEqual(none.installs, [DEFAULT_FALLBACK]);
+  assert.equal(pickFallback(none, "auto", () => {}, 32 * 2 ** 30), null);
+  assert.deepEqual(none.installs, ["qwen3-asr-0.6b"]);
+  const small = fakeVoice([]);
+  pickFallback(small, "auto", () => {}, 8 * 2 ** 30);
+  assert.deepEqual(small.installs, ["x-asr-zh-en-offline"]);
+  assert.equal(defaultFallback(16 * 2 ** 30), "qwen3-asr-0.6b");
   assert.equal(pickFallback(fakeVoice([], { supported: false }), "auto"), null);
 });
 

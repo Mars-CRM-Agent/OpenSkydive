@@ -14,17 +14,4 @@ enum WindowSnapshot {
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
         }
     }
-
-    /// `--snapshot-every <seconds> [--snapshot-count <n>]`: the visible windows again every so often (60 times by
-    /// default), as `<surface>-f<k>-<n>.png`: a frame sequence for a recording while the screen is locked.
-    @MainActor static func repeating(_ arguments: [String], surface: String, to dir: String) {
-        let option = { (name: String) -> String? in arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
-        guard let every = option("--snapshot-every").flatMap(Double.init), every > 0 else { return }
-        for k in 0..<(option("--snapshot-count").flatMap(Int.init) ?? 60) {
-            DispatchQueue.main.asyncAfter(deadline: .now() + every * Double(k + 1)) {
-                let windows = NSApp.windows.filter { $0.isVisible && !(String(describing: type(of: $0)).contains("StatusBar")) }
-                write(windows, surface: String(format: "%@-f%04d", surface, k), to: dir)
-            }
-        }
-    }
 }

@@ -8,6 +8,7 @@
 // come twice. The app gets one {notice} frame naming the model, then the usual results; text already
 // delivered stays. `auto` picks the best installed model (FALLBACK_ORDER); with none installed the take runs
 // on Mars Voice alone and the default fallback model starts downloading, so the next take has one.
+import { totalmem } from "node:os";
 import { openMarsVoice } from "./mars.js";
 
 export const NO_CONNECT_MS = 3000;
@@ -16,19 +17,22 @@ const KEEP_SECONDS = 120;
 const RATE = 16000;
 // Best first: measured on the mixed Chinese-English command set (bench/asr-edge, docs/voice-fallback.md).
 export const FALLBACK_ORDER = ["qwen3-asr-0.6b", "x-asr-zh-en-offline", "x-asr-zh-en", "sense-voice", "whisper-turbo", "zipformer-zh-14m", "whisper-base", "parakeet-110m-en"];
-export const DEFAULT_FALLBACK = "qwen3-asr-0.6b";
+// What auto downloads when nothing is installed: Qwen3-ASR (879 MB, about 2 GB loaded) on a computer with 16 GB
+// or more, else the X-ASR whole-sentence model (136 MB, about 0.7 GB loaded).
+export const defaultFallback = (memory = totalmem()) => (memory >= 15.5 * 2 ** 30 ? "qwen3-asr-0.6b" : "x-asr-zh-en-offline");
 export const NOTICE = "Mars Voice is unavailable: using the on-device model";
 
 /** The installed model a `fallback` parameter names, or null; "auto" may start installing the default. */
-export function pickFallback(voice, wanted, log = () => {}) {
+export function pickFallback(voice, wanted, log = () => {}, memory = totalmem()) {
   if (!voice || !wanted || wanted === "off") return null;
   const listed = voice.list();
   const ok = (id) => listed.models.some((m) => m.id === id && m.installed);
   if (wanted !== "auto") return ok(wanted) ? wanted : null;
   const found = FALLBACK_ORDER.find(ok) ?? listed.models.find((m) => m.installed)?.id ?? null;
   if (!found && listed.runtime.supported && !listed.models.some((m) => m.state === "downloading")) {
-    log(`voice: no on-device fallback installed; downloading ${DEFAULT_FALLBACK}`);
-    try { voice.install(DEFAULT_FALLBACK); } catch (e) { log(`voice: fallback download refused: ${e.message}`); }
+    const id = defaultFallback(memory);
+    log(`voice: no on-device fallback installed; downloading ${id}`);
+    try { voice.install(id); } catch (e) { log(`voice: fallback download refused: ${e.message}`); }
   }
   return found;
 }

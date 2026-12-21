@@ -313,7 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 "\(surface) \(w.windowNumber) \(type(of: w)) \(Int(w.frame.width))x\(Int(w.frame.height)) key=\(w.isKeyWindow)"
             }
             try? (lines.joined(separator: "\n") + "\n").write(toFile: path, atomically: true, encoding: .utf8)
-            if let dir = self.launchOption("--snapshot-dir") { WindowSnapshot.write(windows, surface: surface, to: dir); WindowSnapshot.repeating(arguments, surface: surface, to: dir) }
+            if let dir = self.launchOption("--snapshot-dir") { WindowSnapshot.write(windows, surface: surface, to: dir) }
         }
     }
 }

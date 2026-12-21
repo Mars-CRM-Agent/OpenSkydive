@@ -19,8 +19,10 @@ The service keeps the take's audio (up to 120 s). The on-device model hears ever
 Voice settled, so no words are lost and none come twice. Text already shown stays. The app gets one frame
 `{"notice": "...", "model": "<id>"}` before the on-device results.
 
-`fallback=auto` picks the best installed model in `FALLBACK_ORDER`. With no model installed, the take runs on Mars
-Voice alone and the default fallback model starts downloading, so the next take has one. `fallback=off` keeps the
+`fallback=auto` picks the best installed model in `FALLBACK_ORDER` (Qwen3-ASR 0.6B, then X-ASR whole-sentence, then
+the others). With no model installed, the take runs on Mars Voice alone and a fallback model starts downloading, so
+the next take has one: Qwen3-ASR on a computer with 16 GB of memory or more, else X-ASR whole-sentence.
+Models that take a word list (Qwen3-ASR) get the app's vocabulary, which both apps now send to local models too. `fallback=off` keeps the
 old behaviour: a failed Mars Voice take ends with Mars Voice's own error words.
 
 ## Settings
@@ -49,3 +51,21 @@ memory, each model in its own process with two threads.
 
 `node test/e2e-voice-fallback.js` checks the whole path against a fake account server whose Mars Voice is down and
 then out of credits.
+
+## Results (2026-12-21)
+
+220 clips, two threads per model. Windows: ROG, Ryzen 9 9950X3D2. macOS: MacBook Pro, M4 Max. Mars Voice through the
+service with the product words as phrases. CER is on all clips (clean and noisy); latency is the median release-to-text
+time.
+
+| Model | Download | CER (Win) | Product words (Win) | Release to text, Win / Mac | Peak memory, Win / Mac |
+|---|---|---|---|---|---|
+| Qwen3-ASR 0.6B with vocabulary | 879 MB | 18.3% | 182/266 | 815 / 520 ms | 1.9 / 2.7 GB |
+| X-ASR zh-en whole sentence | 136 MB | 19.1% | 93/266 | 72 / 52 ms | 0.5 / 0.9 GB |
+| Mars Voice (cloud) | none | 22.2% | 165/266 | 896 ms | none |
+| SenseVoice Small | 166 MB | 26.6% | 45/266 | 87 / 83 ms | 0.4 / 1.0 GB |
+| X-ASR zh-en streaming (the previous pick) | 134 MB | 31.5% | 73/266 | 40 / 26 ms | 1.2 / 1.5 GB |
+
+Fun-ASR-Nano (842 MB, 18.3% with hotwords, 144/266) is as accurate but heavier and its weights' licence is unsettled;
+FireRedASR2 CTC (28.6%), Paraformer zh (38.9%), Whisper base (45.8%) and Moonshine base zh (53.9%, non-commercial
+licence) are not in the catalog. The clips are synthetic voices; real speakers may rank the models differently.
