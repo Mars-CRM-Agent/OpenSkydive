@@ -6,6 +6,8 @@
 // founder chose to drive WeChat that way (executor/front-input.js). So a plan in a guarded app runs
 // in the foreground: clicks at pixels, vision clicks, typed text (pasted) and keys, nothing else.
 // Without a foreground route (other platforms, the chatgpt backend) every input step is refused.
+export { highRiskRefusal } from "./executor/highrisk.js"; // browsers, password managers, terminals: never driven
+
 const GUARDED = [
   {
     label: "WeChat",
