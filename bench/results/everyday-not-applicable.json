@@ -1,15 +1,3 @@
 {
- "_about": "Takes the everyday benchmark pages (bench/site-everyday.js) mark Not applicable: the take stays published as recorded, but it no longer counts toward the tool's score because the current release cannot do the task by design. Keyed by <scenario>-<tool>. Remove an entry when the task applies again (issue #65: per-browser opt-in).",
- "game-2048-osd": {
-  "since": "0.1.36",
-  "en": "Not applicable since v0.1.36: browsers are not controlled by default, so OpenSkydive sends no keys to Chrome. This take was recorded on an earlier build and no longer counts.",
-  "zh-CN": "v0.1.36 起不适用：浏览器默认不受控制，OpenSkydive 不会向 Chrome 发送按键。这次录像录于更早的版本，不再计入。",
-  "zh-TW": "v0.1.36 起不適用：瀏覽器預設不受控制，OpenSkydive 不會向 Chrome 傳送按鍵。這次錄影錄於更早的版本，不再計入。"
- },
- "html-page-osd": {
-  "since": "0.1.36",
-  "en": "Not applicable since v0.1.36: browsers are not controlled by default, and this task ends in Safari. This take was recorded on an earlier build and no longer counts.",
-  "zh-CN": "v0.1.36 起不适用：浏览器默认不受控制，而这个任务要在 Safari 里完成。这次录像录于更早的版本，不再计入。",
-  "zh-TW": "v0.1.36 起不適用：瀏覽器預設不受控制，而這個任務要在 Safari 裡完成。這次錄影錄於更早的版本，不再計入。"
- }
+ "_about": "Takes the everyday benchmark pages (bench/site-everyday.js) mark Not applicable: the take stays published as recorded, but it no longer counts toward the tool's score because the current release cannot do the task by design. Keyed by <scenario>-<tool>. Remove an entry when the task applies again (issue #65: per-browser opt-in)."
 }
