@@ -128,7 +128,7 @@ internal static class HudWin32
     /// black in dark mode, which the extended DWM frame shows as transparent, but white in light mode, which showed
     /// as a white box around the bar. Erasing in black always keeps it clear.
     /// </summary>
-    static void ClearFrameFill(nint hwnd)
+    internal static void ClearFrameFill(nint hwnd)
     {
         int dark = 1;
         DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
