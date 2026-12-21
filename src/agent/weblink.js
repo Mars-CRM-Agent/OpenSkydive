@@ -73,7 +73,7 @@ export async function browserTitles(app, os = platform.name) {
 // search), a matching title counts even if it was there before: opening a search that a window
 // already shows adds a tab of the same title, so no title is new.
 const SUFFIX = /\s*[-–—]\s*(google chrome|safari|microsoft.? edge|mozilla firefox|brave)\s*$/i;
-export function landedTitle(before, after, { query, host, bar } = {}) {
+export function landedTitle(before, after, { query, host, bar, moved = false } = {}) {
   const count = (list, t) => list.filter((x) => x === t).length;
   const squash = (s) => s.toLowerCase().replace(/[\s\p{P}]+/gu, "");
   // A results page is titled with the query (Google: "Pinterest - Google 搜索", Bing: "Pinterest - 搜索");
@@ -87,16 +87,33 @@ export function landedTitle(before, after, { query, host, bar } = {}) {
   const shows = (t) => (!query || squash(t).includes(squash(query)) || /google|bing|搜索|搜尋|search/i.test(t.replace(SUFFIX, ""))) && site(t);
   // A tab still loading is titled with its address (google.com/search?q=Pinterest): not a page yet.
   const loading = (t) => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/i.test(t.replace(SUFFIX, "").trim());
-  return after.find((t) => !BLANK.test(t.replace(SUFFIX, "").trim()) && !loading(t) && shows(t) && ((barShows && names(t)) || count(after, t) > count(before, t))) ?? null;
+  return after.find((t) => !BLANK.test(t.replace(SUFFIX, "").trim()) && !loading(t) && shows(t) && (((barShows || moved) && names(t)) || count(after, t) > count(before, t))) ?? null;
+}
+
+// Whether a poll caught the browser opening a page: a title that was not there before and is a tab still
+// loading (titled with its address), a blank new tab, or one naming what was opened. Windows has no address
+// bar to read, and a second tab of a search a window already shows ends with the same title: the loading
+// title in between is the only sign the page came up again.
+export function movedTitles(before, after, { query, host } = {}) {
+  const squash = (s) => s.toLowerCase().replace(/[\s\p{P}]+/gu, "");
+  const seen = new Set(before);
+  return after.some((t) => {
+    if (seen.has(t)) return false;
+    const bare = t.replace(SUFFIX, "").trim();
+    return BLANK.test(bare) || /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/i.test(bare) ||
+      (query ? squash(t).includes(squash(query)) : LABELS(host).some((l) => squash(t).includes(l)));
+  });
 }
 
 // Waits until the browser shows the page: {title} once it does, {title: null, titles} after timeoutMs.
 export async function awaitPage(app, before, { query, host, bar = async () => null, timeoutMs = 15000, every = 400, titles = browserTitles, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const end = now() + timeoutMs;
   let after = [];
+  let moved = false;
   for (;;) {
     after = await titles(app);
-    const title = landedTitle(before, after, { query, host, bar: host ? await bar(app).catch(() => null) : null });
+    moved ||= movedTitles(before, after, { query, host });
+    const title = landedTitle(before, after, { query, host, moved, bar: host ? await bar(app).catch(() => null) : null });
     if (title) return { title };
     if (now() >= end) return { title: null, titles: after };
     await sleep(every);

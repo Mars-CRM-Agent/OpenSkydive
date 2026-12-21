@@ -1,7 +1,7 @@
 // Opening a web address or search in a browser (src/agent/weblink.js) and the open_app tool's plan.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { webTarget, searchUrl, landedTitle, awaitPage, openWeb, winImage, winTitles, isBrowser } from "../src/agent/weblink.js";
+import { webTarget, searchUrl, landedTitle, awaitPage, openWeb, winImage, winTitles, movedTitles, isBrowser } from "../src/agent/weblink.js";
 import { toPlan } from "../src/agent/tools.js";
 
 test("search builds the browser's own search page, url keeps http(s) and adds https to a bare host", () => {
@@ -41,6 +41,18 @@ test("a page counts when a new, non-blank title shows (with the query for a sear
   assert.equal(landedTitle(same, same, { query: "Pinterest", host: "www.google.com", bar: "google.com/search?q=cats" }), null);
   assert.equal(landedTitle([], ["google.com/search?q=Pinterest"], { query: "Pinterest", host: "www.google.com", bar: "google.com/search?q=Pinterest" }), null, "a tab titled with its address is still loading (voice run 4748199b)");
   assert.equal(landedTitle(same, same, { query: "Pinterest 壁纸", host: "www.google.com", bar: "google.com/search?q=Pinterest+%E5%A3%81%E7%BA%B8" }), null, "the title must still hold the query");
+});
+
+test("Windows: a second tab of a search the window already shows counts once a poll caught it loading (ROG run zh-after-2)", async () => {
+  let t = 0;
+  const shown = "新加坡天气 - Google 搜索 - Google Chrome";
+  const seq = [[shown], ["www.google.com/search?q=%E6%96%B0 - Google Chrome"], [shown]];
+  const ok = await awaitPage("Google Chrome", [shown], { query: "新加坡天气", host: "www.google.com", titles: async () => seq.shift() ?? [shown], now: () => t, sleep: async (ms) => { t += ms; } });
+  assert.deepEqual(ok, { title: shown });
+  t = 0;
+  const still = await awaitPage("Google Chrome", [shown], { query: "新加坡天气", host: "www.google.com", timeoutMs: 1000, titles: async () => [shown], now: () => t, sleep: async (ms) => { t += ms; } });
+  assert.equal(still.title, null, "nothing moved: not taken as opened");
+  assert.equal(movedTitles(["A"], ["A", "Inbox (3)"], { query: "Pinterest", host: "www.google.com" }), false, "an unrelated tab retitling is not a sign");
 });
 
 test("awaitPage polls the titles until the page shows, or reports what the browser shows", async () => {
