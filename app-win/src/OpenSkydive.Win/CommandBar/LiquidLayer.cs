@@ -13,6 +13,8 @@ namespace OpenSkydive.CommandBar;
 /// mode the window paints its own backdrop: <see cref="DesktopFeed"/>'s copy of the desktop fills the bottom of the
 /// content, and the window's region is cut to the glass shapes grown by <see cref="Reach"/> in place of the clear
 /// system backdrop and DWM frame. The cut runs through desktop-copy pixels, so its hard edge never shows.
+/// Until the first desktop frame of a show is on the surface the region is empty: the window shows nothing rather
+/// than glass over an empty or stale copy (a dark box, or the desktop from where the window was last time).
 /// </summary>
 sealed class LiquidLayer
 {
@@ -33,6 +35,8 @@ sealed class LiquidLayer
     readonly SpriteVisual sprite;
     readonly Canvas host = new() { IsHitTestVisible = false };
     string regionKey = "";
+    IReadOnlyList<(Rect Rect, float Radius)> lastShapes = [];
+    double lastScale = 1;
 
     public LiquidLayer(Window window, nint hwnd)
     {
@@ -50,16 +54,31 @@ sealed class LiquidLayer
         var compositor = ElementCompositionPreview.GetElementVisual(host).Compositor;
         target = DesktopFeed.Subscribe(hwnd, compositor, window.DispatcherQueue);
         var feed = compositor.CreateSurfaceBrush(target.Surface);
-        feed.Stretch = CompositionStretch.Fill;
+        // Pixel for pixel from the top-left: a frame from before a resize (a menu opening grows the window by 540 DIP)
+        // must not be stretched over the new size until the next frame arrives.
+        feed.Stretch = CompositionStretch.None;
+        feed.HorizontalAlignmentRatio = 0;
+        feed.VerticalAlignmentRatio = 0;
         sprite = compositor.CreateSpriteVisual();
         sprite.Brush = feed;
         sprite.RelativeSizeAdjustment = Vector2.One;
         ElementCompositionPreview.SetElementChildVisual(host, sprite);
+        target.FirstFrame = () => SetShapes(lastShapes, lastScale);
+        // Hidden: cut the region now, so the next show starts empty and not with the old shapes over a cleared copy.
+        target.Stopped = () => SetShapes(lastShapes, lastScale);
+        // Nothing shows before the first show has its first frame.
+        regionKey = "waiting";
+        SetWindowRgn(hwnd, CreateRectRgn(0, 0, 0, 0), false);
     }
+
+    /// <summary>Moves the desktop copy with the window in the same frame (a flight step).</summary>
+    public void Follow() => DesktopFeed.Follow(target);
 
     /// <summary>Tears down the opaque desktop-copy layer and restores the transparent DWM frame and blur backdrop.</summary>
     public void Revert(Window window, Microsoft.UI.Xaml.Media.SystemBackdrop fallbackBackdrop)
     {
+        target.FirstFrame = null;
+        target.Stopped = null;
         DesktopFeed.Unsubscribe(target);
         SetWindowRgn(hwnd, 0, true);
         var full = new MARGINS { L = -1, R = -1, T = -1, B = -1 };
@@ -77,12 +96,15 @@ sealed class LiquidLayer
     public void SetShapes(IReadOnlyList<(Rect Rect, float Radius)> shapes, double rasterScale)
     {
         DesktopFeed.Reconcile(); // a window that just showed starts its backdrop at once
+        lastShapes = shapes;
+        lastScale = rasterScale;
         var reach = (int)Math.Round(Reach * Math.Max(rasterScale, 0.5));
-        var key = string.Join(";", shapes.Select(s => $"{s.Rect.X},{s.Rect.Y},{s.Rect.Width},{s.Rect.Height},{s.Radius}"));
+        var ready = target.Frames > 0;
+        var key = ready ? string.Join(";", shapes.Select(s => $"{s.Rect.X},{s.Rect.Y},{s.Rect.Width},{s.Rect.Height},{s.Radius}")) : "waiting";
         if (key == regionKey) return;
         regionKey = key;
         var region = CreateRectRgn(0, 0, 0, 0);
-        foreach (var (r, radius) in shapes)
+        foreach (var (r, radius) in ready ? shapes : [])
         {
             var d = (int)Math.Round(2 * (radius + reach));
             var part = CreateRoundRectRgn((int)r.X - reach, (int)r.Y - reach, (int)(r.X + r.Width) + reach + 1, (int)(r.Y + r.Height) + reach + 1, d, d);
@@ -91,6 +113,6 @@ sealed class LiquidLayer
         }
         // The system owns the region after this call; an empty list leaves the window with nothing to show.
         SetWindowRgn(hwnd, region, true);
-        LiquidGlass.Trace($"region shapes={shapes.Count} reach={reach}");
+        LiquidGlass.Trace(ready ? $"region shapes={shapes.Count} reach={reach}" : "region empty until the first frame");
     }
 }

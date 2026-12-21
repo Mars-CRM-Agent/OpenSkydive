@@ -20,8 +20,13 @@ static class DesktopFeed
     {
         public readonly nint Hwnd = hwnd;
         public readonly CompositionDrawingSurface Surface = surface;
+        /// <summary>Frames drawn since the window was last shown; 0 means the surface holds nothing current yet.</summary>
         public int Frames;
         public MagnifierSource? Source;
+        /// <summary>Raised on the window's dispatcher when the first frame of a show is on the surface.</summary>
+        public Action? FirstFrame;
+        /// <summary>Raised on the window's dispatcher when the feed stops for a hidden window.</summary>
+        public Action? Stopped;
     }
 
     static readonly object gate = new();
@@ -60,6 +65,9 @@ static class DesktopFeed
             if (targets.Count == 0) { timer?.Stop(); timer = null; }
         }
     }
+
+    /// <summary>Moves the magnifier with its window now, in the same frame as the move, instead of on its next tick.</summary>
+    public static void Follow(Target target) => target.Source?.FollowNow();
 
     /// <summary>Runs the magnifier of each visible window and stops the others (within 250 ms of a hide).</summary>
     public static void Reconcile()
