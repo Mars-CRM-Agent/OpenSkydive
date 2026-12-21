@@ -108,8 +108,12 @@ test("app: the newest images and the words go to the platform paster; nothing is
   const got = [];
   const darwin = async (a) => { got.push(a); return { images: a.images.length, text: true }; };
   const r = await sendToApp(batch, { app: "ChatGPT", message: "加到产品里", keys: ["cmd+l"], os: "darwin", darwin });
-  assert.deepEqual(got[0], { app: "ChatGPT", keys: ["cmd+l"], images: ["/p/b1/01-marked.png", "/p/b1/02-marked.png"], text: "加到产品里" });
+  assert.deepEqual(got[0], { app: "ChatGPT", keys: ["cmd+l"], send: false, images: ["/p/b1/01-marked.png", "/p/b1/02-marked.png"], text: "加到产品里" });
   assert.match(r.reply, /not sent/);
+  const darwinSent = async (a) => { got.push(a); return { images: a.images.length, text: true, sent: a.send }; };
+  const sent = await sendToApp(batch, { app: "DeepSeek", message: "开始做", send: true, os: "darwin", darwin: darwinSent });
+  assert.equal(got.at(-1).send, true);
+  assert.match(sent.reply, /sent with Return/);
   await assert.rejects(sendToApp(batch, { os: "darwin", darwin }), /no app/);
   await assert.rejects(sendToApp(batch, { app: "X", os: "linux" }), /not available on linux/);
   assert.deepEqual(winKeys("ctrl+l"), [0x11, 0x4c]);

@@ -75,12 +75,13 @@ try {
     Chord @(0x11, 0x56); Start-Sleep -Milliseconds ([int]$a.settleMs); $img.Dispose(); $n++
   }
   if ($a.text) { [System.Windows.Forms.Clipboard]::SetText([string]$a.text); Start-Sleep -Milliseconds 150; Chord @(0x11, 0x56); Start-Sleep -Milliseconds 500 }
+  if ($a.send) { Start-Sleep -Milliseconds 600; Chord @(0x0D) }
 } finally {
   if ($null -ne $savedText) { [System.Windows.Forms.Clipboard]::SetText($savedText) }
   elseif ($null -ne $savedImage) { [System.Windows.Forms.Clipboard]::SetImage($savedImage) }
   else { [System.Windows.Forms.Clipboard]::Clear() }
 }
-@{ images = $n; text = [bool]$a.text; window = $p.MainWindowTitle } | ConvertTo-Json -Compress
+@{ images = $n; text = [bool]$a.text; sent = [bool]$a.send; window = $p.MainWindowTitle } | ConvertTo-Json -Compress
 `;
 
 // PowerShell writes errors to stderr as CLIXML ("#< CLIXML" then <S S="Error">…</S> records): the words only.
@@ -93,8 +94,8 @@ export function psError(stderr) {
 
 export const pasteScript = () => Buffer.from(PS, "utf16le").toString("base64");
 
-export function pasteWin32({ app, images, text, keys = [] }, { run = execFile } = {}) {
-  const env = { ...process.env, OSD_PASTE_ARGS: JSON.stringify({ app, images, text, keys: keys.map(winKeys), settleMs: 1200 }) };
+export function pasteWin32({ app, images, text, keys = [], send = false }, { run = execFile } = {}) {
+  const env = { ...process.env, OSD_PASTE_ARGS: JSON.stringify({ app, images, text, keys: keys.map(winKeys), settleMs: 1200, send }) };
   const args = ["-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", pasteScript()];
   return new Promise((ok, fail) => run("powershell.exe", args, { env, timeout: 60000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {
     if (e) {

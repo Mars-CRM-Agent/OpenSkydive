@@ -3,7 +3,7 @@
 export const FORWARD_POINTS_HELP = "Send the point shots of this request (the '[Point shots: ...]' line: screenshots with numbered red rings where the user pointed, " +
   "plus their words). Targets: orca = an Orca bot's chat (to = the bot's name as the user said it); terminal = an Orca terminal (to = its title); " +
   "model = the model reads them and its answer comes back; app = the visible way: the named desktop app (ChatGPT, Claude, Antigravity, Orca) comes to the front " +
-  "and the images and words are pasted into its input box, not sent. Choose by the user's words and the line's forward mode: background = orca/terminal/model, " +
+  "and the images and words are pasted into its input box, not sent unless send is true. Choose by the user's words and the line's forward mode: background = orca/terminal/model, " +
   "app only when the user names a desktop app or says paste (贴到, 粘贴); paste = app whenever the user names an app. " +
   "Only when the user asked to send, forward, share or paste them (发给, 转发, 贴到, send to); message is a short line saying what the user wants done.";
 
@@ -12,6 +12,7 @@ export const FORWARD_POINTS_PROPERTIES = {
   to: { type: "string", description: "The Orca bot's name, the Orca terminal's title, or the app's name; omit for the one set in OpenSkydive's config" },
   message: { type: "string", description: "What the user wants done with the shots, in their words" },
   batch: { type: "string", description: "Batch from the '[Point shots: ...]' line; omit for the newest" },
+  send: { type: "boolean", description: "Target app only: press Return after pasting, so the app starts on it. Only when the user asked for it to be sent or started (发给…让它开始做, 发送, send it), not for paste" },
 };
 
 // Offered once the request carries point shots or asks to send something on.
@@ -23,7 +24,7 @@ export const wantsForward = (messages) => messages.some((m) => m.role === "user"
 export async function forwardPoints(points, args = {}) {
   if (!points) return "error: point shots are not available here";
   try {
-    const r = await points.forward({ batch: args.batch, target: args.target, to: args.to, message: args.message });
+    const r = await points.forward({ batch: args.batch, target: args.target, to: args.to, message: args.message, send: args.send === true });
     const where = r.target === "orca" ? `Orca ${r.to}${r.chat && r.chat !== "home" ? ` (${r.chat} chat)` : ""}` : r.target === "terminal" ? `Orca terminal ${r.to}` : r.target === "app" ? `the input box of ${r.to}` : `model ${r.to}`;
     return `ok: sent point batch ${r.batch} to ${where}${r.reply ? `. ${r.target === "model" ? "Its answer" : "Done"}: ${r.reply.slice(0, 800)}` : ""}`;
   } catch (e) {
