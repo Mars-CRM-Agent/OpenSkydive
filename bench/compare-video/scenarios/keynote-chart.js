@@ -9,13 +9,14 @@ import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { solveKeynote } from "./keynote-solve.js";
-import { FIXTURES, ROOT, applescript, asq, clearState, ensureRoot, fail, isRunning, loadState, pass, quitIfNew, saveState, sh, until } from "./lib.js";
+import { FIXTURES, ROOT, applescript, asq, clearState, closeDocConfirmed, ensureRoot, fail, isRunning, loadState, pass, quitIfNew, saveState, sh, until } from "./lib.js";
 
 const ID = "keynote-chart";
 const KN = "com.apple.Keynote";
 export const NAME = "chart.key";
 const FILE = join(ROOT, NAME);
-const closeDoc = () => applescript(`tell application id ${asq(KN)} to close (every document whose name is ${asq(NAME)}) saving no`).catch(() => {});
+// Throws when chart.key stays open, so the fixture is never copied over a file Keynote holds.
+const closeDoc = () => closeDocConfirmed(KN, NAME);
 const num = (xml, tag) => Number(xml.match(new RegExp(`<c:${tag} val="([-\\d.eE]+)"`))?.[1]);
 
 // Chart facts from one exported chart XML.
