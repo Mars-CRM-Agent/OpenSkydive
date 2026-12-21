@@ -71,7 +71,10 @@ enum CloudFallbackText {
     }
 
     private static func count(_ b: [String: Any]?, _ key: String) -> Int? { (b?[key] as? NSNumber)?.intValue }
-    private static func number(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.2f", v) }
+    /// Credits as the server keeps them (3 decimals), without trailing zeros: 3.125, 9.07, 2.
+    private static func number(_ v: Double) -> String {
+        String(format: "%.3f", v).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
+    }
 
     /// What went wrong, in one sentence (failure.js reason codes).
     static func failedLine(_ reason: String, from: String) -> String {

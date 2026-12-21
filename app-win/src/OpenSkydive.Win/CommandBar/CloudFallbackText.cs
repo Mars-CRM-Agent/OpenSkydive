@@ -91,5 +91,6 @@ public static class CloudFallbackText
         o is { } e && e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : null;
     static double Dbl(JsonElement o, string name) =>
         o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
-    static string Fmt(double v) => v == Math.Round(v) ? ((long)v).ToString() : v.ToString("0.##");
+    /// <summary>Credits as the server keeps them (3 decimals), without trailing zeros: 3.125, 9.07, 2.</summary>
+    static string Fmt(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
 }
