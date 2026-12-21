@@ -722,6 +722,10 @@
   <data name="Fallback_StepsUsed" xml:space="preserve"><value>已完成的步驟用了 {0} 點數。</value></data>
   <data name="Fallback_CloudUsed" xml:space="preserve"><value>雲端模型完成這次任務用了 {0} 點數。</value></data>
   <data name="Fallback_NoCharge" xml:space="preserve"><value>本次未扣點數。</value></data>
+  <data name="Fallback_NotFinishedRefunded" xml:space="preserve"><value>這次任務沒能完成，已退還 {0} 點數。</value></data>
+  <data name="Fallback_Refunded" xml:space="preserve"><value>已退還 {0} 點數。</value></data>
+  <data name="Fallback_RefundCap" xml:space="preserve"><value>今日退還額度已用完，這些點數不退還。</value></data>
+  <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>暫時無法退還點數。</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>詳情：{0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>已改用</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>正在重試</value></data>

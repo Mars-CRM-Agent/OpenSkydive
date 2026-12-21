@@ -44,7 +44,7 @@ export class AgentRun {
   // canDraw: the planner may get the draw tool; drawing: the thread was already about a picture.
   constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "OpenSkydive", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null }) {
     // fallback: moves the run to the cloud model when the picked planner fails (fallback.js).
-    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight, fallback });
+    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight, fallback }); if (brain) brain.task = id; // hosted calls name their task (refund.js)
     this.thread = thread ?? new Thread();
     this.threadId = this.thread.id;
     this.limits = limits ?? limitsFor(DEFAULT_CONTEXT_TOKENS);

@@ -37,20 +37,23 @@ public static class CloudFallbackText
         }
         else
         {
+            // An unfinished task is refunded (src/agent/refund.js): the number is the server's answer.
+            var refunded = billing is { } rb ? Dbl(rb, "refunded") : 0;
             if (reason is not null)
             {
                 said.Add(string.Format(Loc.T($"Fallback_Failed_{reason}"), from));
+                if (refunded > 0) said.Add(string.Format(Loc.T("Fallback_Refunded"), Fmt(refunded)));
                 said.Add(Loc.T(NextStep(reason, hosted)));
                 if (!hosted) said.Add(Loc.T("Fallback_OwnKeyFree"));
             }
-            else said.Add(Loc.T("Fallback_NotFinished"));
+            else said.Add(refunded > 0 ? string.Format(Loc.T("Fallback_NotFinishedRefunded"), Fmt(refunded)) : Loc.T("Fallback_NotFinished"));
             if (billing is { } b) said.AddRange(Credits(b, before: true));
             var raw = answer.StartsWith("Error: ") ? answer[7..] : answer;
             detail = raw.Length == 0 ? "" : string.Format(Loc.T("Fallback_Details"), raw);
         }
         if (said.Count == 0) return answer;
         var head = said.Aggregate("", (a, s) => a.Length == 0 || a.EndsWith('。') ? a + s : $"{a} {s}"); // no space after "。"
-        return detail.Length == 0 ? head : $"{head}\n\n{detail}";
+        return detail.Length == 0 ? head : $"{head}\n{detail}"; // one line break: a blank line left a wide gap in the card (founder 2026-12-21)
     }
 
     /// <summary>What the failed calls and the rest cost, from the server's receipts.</summary>
@@ -59,13 +62,17 @@ public static class CloudFallbackText
         var failed = Num(b, "failed") ?? 0;
         var failedCredits = Dbl(b, "failed_credits");
         var charged = Dbl(b, "charged");
+        var refunded = Dbl(b, "refunded");
         if (failed > 0)
             yield return failedCredits > 0 ? string.Format(Loc.T("Fallback_FailedCharged"), Fmt(failedCredits))
                                            : string.Format(Loc.T("Fallback_FailedFree"), failed);
         if (charged > 0)
             yield return string.Format(Loc.T(before ? "Fallback_StepsUsed" : "Fallback_CloudUsed"), Fmt(charged));
-        else if (failed == 0 && before)
+        else if (failed == 0 && before && refunded == 0)
             yield return Loc.T("Fallback_NoCharge");
+        var refund = Str(b, "refund");
+        if (refund == "cap") yield return Loc.T("Fallback_RefundCap");
+        else if (refund == "unavailable") yield return Loc.T("Fallback_RefundUnavailable");
     }
 
     /// <summary>The resource key of what the user can do next. A hosted model's own trouble only waits.</summary>

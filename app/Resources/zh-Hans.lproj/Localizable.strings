@@ -902,6 +902,10 @@
 "The steps that worked used %@ credits." = "已完成的步骤用了 %@ 积分。";
 "The cloud model used %@ credits for this task." = "云端模型完成这次任务用了 %@ 积分。";
 "No credits were charged for this task." = "本次未扣积分。";
+"This task could not be finished, and %@ credits were refunded." = "这次任务没能完成，已退还 %@ 积分。";
+"%@ credits were refunded." = "已退还 %@ 积分。";
+"Today's refund limit is reached, so these credits stay charged." = "今日退还额度已用完，这些积分不退还。";
+"The refund could not be made right now." = "暂时无法退还积分。";
 "Details: %@" = "详情：%@";
 
 /* Free credits without signing in (CreditsStrip, AgentClient) */

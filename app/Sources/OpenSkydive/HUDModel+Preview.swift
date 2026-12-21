@@ -32,8 +32,10 @@ extension HUDModel {
 
     /// A failed run (or voice error) with its output card, as the user sees one.
     func previewFailed() {
-        phase = .failed(String(ui: "Doubao voice needs an App ID and Access Token in Settings"))
-        activity = String(ui: "Doubao voice needs an App ID and Access Token in Settings")
+        // `--preview-result <text>`: a task that could not finish (its credits line and details), to check the card's spacing.
+        let line = Self.launchValue("--preview-result") ?? String(ui: "Doubao voice needs an App ID and Access Token in Settings")
+        phase = .failed(line)
+        activity = line
     }
 }
 

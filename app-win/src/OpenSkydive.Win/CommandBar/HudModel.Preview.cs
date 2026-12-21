@@ -72,7 +72,8 @@ public sealed partial class HudModel
                 break;
             case "failed":
                 Phase = HudPhase.Failed;
-                Activity = Loc.T("Voice_DoubaoNeedsKeys");
+                // `--preview-result <text>`: a task that could not finish (its credits line and details), to check the card's spacing.
+                Activity = PreviewResult() ?? Loc.T("Voice_DoubaoNeedsKeys");
                 transcript.Add(Activity);
                 break;
             case "tasks":

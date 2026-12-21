@@ -722,6 +722,10 @@
   <data name="Fallback_StepsUsed" xml:space="preserve"><value>The steps that worked used {0} credits.</value></data>
   <data name="Fallback_CloudUsed" xml:space="preserve"><value>The cloud model used {0} credits for this task.</value></data>
   <data name="Fallback_NoCharge" xml:space="preserve"><value>No credits were charged for this task.</value></data>
+  <data name="Fallback_NotFinishedRefunded" xml:space="preserve"><value>This task could not be finished, and {0} credits were refunded.</value></data>
+  <data name="Fallback_Refunded" xml:space="preserve"><value>{0} credits were refunded.</value></data>
+  <data name="Fallback_RefundCap" xml:space="preserve"><value>Today&apos;s refund limit is reached, so these credits stay charged.</value></data>
+  <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>The refund could not be made right now.</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>Details: {0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>Switched to</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>Retrying</value></data>

@@ -15,6 +15,7 @@
 // Signed out (no credits exist) it is all zeros; when the server does not answer there is no `billing` (the apps
 // then say nothing about credits rather than guess). A stop the user asked for is not trouble.
 import { randomUUID } from "node:crypto";
+import { refundRun } from "./refund.js";
 
 export const newCallId = () => `osd-${randomUUID()}`;
 
@@ -51,8 +52,10 @@ export async function runBilling(run, ok, { wait = (ms) => new Promise((r) => se
     if (i === 2) { run.rt.log?.(`agent ${run.id}: ${ids.length - calls.length} receipts missing`); return null; }
     await wait(700);
   }
-  const bad = calls.filter((c) => c.outcome !== "ok" && c.outcome !== "waived");
+  const bad = calls.filter((c) => !["ok", "waived", "refunded"].includes(c.outcome));
   const sum = (list) => Math.round(list.reduce((n, c) => n + (Number(c.credits) || 0), 0) * 1000) / 1000;
   const waived = calls.filter((c) => c.outcome === "waived").length;
-  return { calls: calls.length, failed: bad.length, failed_credits: sum(bad), waived, charged: sum(calls.filter((c) => c.outcome === "ok")) };
+  const billing = { calls: calls.length, failed: bad.length, failed_credits: sum(bad), waived, charged: sum(calls.filter((c) => c.outcome === "ok")) };
+  // A run that did not finish gets its credits back (refund.js); `ok` is true for a stop the user asked for.
+  return ok ? billing : refundRun(run, billing, callIds(run));
 }

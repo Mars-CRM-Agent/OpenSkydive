@@ -902,6 +902,10 @@
 "The steps that worked used %@ credits." = "已完成的步驟用了 %@ 點數。";
 "The cloud model used %@ credits for this task." = "雲端模型完成這次任務用了 %@ 點數。";
 "No credits were charged for this task." = "本次未扣點數。";
+"This task could not be finished, and %@ credits were refunded." = "這次任務沒能完成，已退還 %@ 點數。";
+"%@ credits were refunded." = "已退還 %@ 點數。";
+"Today's refund limit is reached, so these credits stay charged." = "今日退還額度已用完，這些點數不退還。";
+"The refund could not be made right now." = "暫時無法退還點數。";
 "Details: %@" = "詳情：%@";
 
 /* Free credits without signing in (CreditsStrip, AgentClient) */
