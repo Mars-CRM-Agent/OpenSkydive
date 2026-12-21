@@ -61,6 +61,9 @@ reports whether the app is usable. Keep this true: do not make the executor depe
   what it added on exit, so never chain `trust allow`, `open -g -a` and a revoke trap by hand. Never
   start a live test outside it. `node test/e2e-http.js` drives Calculator: it approves and starts it in the background
   (`open -g`) and revokes the approval it added on exit, so do not trust or revoke Calculator by hand around it.
+  A Mac a person works at (the founder's MBP) has its presence gate on (`~/.local/state/openskydive/queue-idle-s`,
+  seconds; `src/presence.js`): `queue --app` runs there wait until nobody has used it that long. Never turn the gate
+  off, or run a bench there outside the queue, to get a run through sooner.
 - Every request must end with the executor's `reset()` (`turn_ended`, then `js_reset`). A turn that never ends keeps the
   Computer Use service's event taps on the app; a leaked binding keeps ScreenCaptureKit
   streams alive and loads WindowServer.
