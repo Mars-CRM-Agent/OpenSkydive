@@ -71,3 +71,15 @@ no answer) reads them with `GET /api/openskydive/me?calls=<ids>`. Its `final` ev
 2 call(s) that failed. The cloud model used 0.8 credits for this task." A failure on the user's own key, a relay or
 a local model made no hosted call: the apps say no OpenSkydive credits were charged for it. Signed out, `billing` is
 all zeros; when the server keeps no receipts, there is no `billing` and the apps say nothing about credits.
+
+### An unfinished task is refunded
+
+Founder 2026-12-21: a task that does not finish costs nothing. Every hosted call also names its task
+(`?osd_task=<run id>`), and the server binds the call to that task. When a run ends unfinished (the model said it could
+not finish, the completion check failed, or an error ended it; a stop the user asked for, and a run paused at its step
+budget that "continue" resumes, are not refunded), the service
+sends `POST /api/openskydive/refund {task, calls}` once its receipts are in (`src/agent/refund.js`). The server gives
+back what those calls cost: only this task's calls, each call once, each task once. `billing` then carries `refunded`
+(the server's number) and `charged` minus it, and the card reads "This task could not be finished, and 9.07 credits
+were refunded." with the details on the next line. When the server refuses (`refund: "cap"`, a daily refund limit) or
+does not answer (`refund: "unavailable"`), the run stays billed and the card says so and what it cost.

@@ -1,0 +1,29 @@
+{
+  "about": "Voice recognition test set for product words (bench/asr). Each line names the product words it must keep; lead is the action that can start before the rest of the line is heard.",
+  "lines": [
+    { "id": "photos-dedupe", "lang": "zh", "text": "打开相册，删除重复的照片", "words": ["相册"], "lead": "Photos" },
+    { "id": "mars-settings", "lang": "zh", "text": "打开 Mars 的设置页面", "words": ["Mars"] },
+    { "id": "marsdataai-company", "lang": "zh", "text": "用 MarsDataAI 查一下这家公司", "words": ["MarsDataAI"] },
+    { "id": "orca-workspace", "lang": "zh", "text": "在 Orca 里新建一个工作区", "words": ["Orca"] },
+    { "id": "pinterest-search", "lang": "zh", "text": "打开 Pinterest，搜索室内设计", "words": ["Pinterest"] },
+    { "id": "osd-settings", "lang": "zh", "text": "打开 OpenSkydive 的设置", "words": ["OpenSkydive"] },
+    { "id": "mars-group", "lang": "zh", "text": "把这个报告发到 Mars 的群里", "words": ["Mars"] },
+    { "id": "orca-worker", "lang": "zh", "text": "让 Orca 派一个 worker 去修这个问题", "words": ["Orca"] },
+    { "id": "pinterest-save", "lang": "zh", "text": "在 Pinterest 上保存这张图片", "words": ["Pinterest"] },
+    { "id": "marsdataai-console", "lang": "zh", "text": "打开 MarsDataAI 的控制台", "words": ["MarsDataAI"] },
+    { "id": "osd-calculator", "lang": "zh", "text": "用 OpenSkydive 打开计算器", "words": ["OpenSkydive", "计算器"] },
+    { "id": "mars-site", "lang": "zh", "text": "Mars 的官网打不开了，帮我看看", "words": ["Mars"] },
+    { "id": "safari-mars", "lang": "zh", "text": "打开 Safari，搜索 Mars 数据", "words": ["Safari", "Mars"], "lead": "Safari" },
+    { "id": "orca-terminal", "lang": "zh", "text": "把 Orca 的终端关掉", "words": ["Orca"] },
+    { "id": "notes-reminder", "lang": "zh", "text": "打开备忘录，写一条提醒", "words": ["备忘录"], "lead": "Notes" },
+    { "id": "wechat-file", "lang": "zh", "text": "打开微信，给文件传输助手发消息", "words": ["微信", "文件传输助手"], "lead": "WeChat" },
+    { "id": "figma-osd", "lang": "zh", "text": "打开 Figma 里的 OpenSkydive 设计稿", "words": ["Figma", "OpenSkydive"] },
+    { "id": "correction", "lang": "zh", "text": "打开相册，不对，打开备忘录", "words": ["相册", "备忘录"] },
+    { "id": "en-mars-dark", "lang": "en", "text": "Open Mars settings and turn on dark mode", "words": ["Mars"] },
+    { "id": "en-orca-worker", "lang": "en", "text": "Ask Orca to start a new worker", "words": ["Orca"] },
+    { "id": "en-pinterest", "lang": "en", "text": "Search Pinterest for kitchen ideas", "words": ["Pinterest"] },
+    { "id": "en-marsdataai", "lang": "en", "text": "Open the MarsDataAI dashboard", "words": ["MarsDataAI"] },
+    { "id": "en-photos", "lang": "en", "text": "Open Photos and delete the duplicate pictures", "words": ["Photos"], "lead": "Photos" },
+    { "id": "en-osd", "lang": "en", "text": "Show the OpenSkydive settings", "words": ["OpenSkydive"] }
+  ]
+}

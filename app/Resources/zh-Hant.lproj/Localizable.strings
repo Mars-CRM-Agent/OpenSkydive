@@ -303,6 +303,12 @@
 "Key saved in the Keychain. Speech uses Doubao streaming ASR 2.0 with dual-pass correction and semantic smoothing." = "金鑰已存入鑰匙圈。語音使用豆包串流語音辨識 2.0，具二次校正和語意順滑。";
 "Vocabulary" = "詞庫";
 "Speak replies aloud" = "語音播報回覆";
+"Voice feedback" = "語音回饋";
+"Tasks you start by voice answer by voice: what is starting, how it goes and the result, with what it cost. Typed tasks speak only the result. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off." = "用語音發起的任務會用語音回應：開始做什麼、進度如何、結果怎樣，以及花了多少點數。打字發起的任務只播報結果。直接說話即可打斷；說「別說話了」或點指令列的喇叭按鈕即可關閉。";
+"Voice feedback is on: click to mute" = "語音回饋已開啟：按一下靜音";
+"Voice feedback is off: click to turn it on" = "語音回饋已關閉：按一下開啟";
+"Voice feedback on" = "語音回饋已開啟";
+"Voice feedback off" = "語音回饋已關閉";
 "Rewrite what I say before sending" = "傳送前改寫我說的話";
 
 /* Support */
@@ -393,7 +399,12 @@
 "Command bar size" = "命令列大小";
 "Text and size change together. In the bar: ⌘- smaller, ⌘= larger, ⌘0 default; or say \"make the bar smaller\"." = "文字與尺寸一起縮放。在命令列中：⌘- 縮小，⌘= 放大，⌘0 恢復預設；也可以直接說「把輸入框變小一點」。";
 "Messages disappear after" = "訊息自動消失時間";
-"A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them." = "任務完成後的結果在這段時間後淡出。滑鼠停在上面時不會消失；需要你操作的結果會一直保留，直到你關閉。";
+"A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say \"say that again\"." = "任務完成後的結果在這段時間後淡出。滑鼠停在上面時不會消失；需要你操作的結果會一直保留，直到你關閉。來不及看？說「再說一遍」。";
+"No earlier reply to show." = "沒有更早的回覆了。";
+"No recent reply to show yet." = "還沒有可以再顯示的回覆。";
+"Results disappear after %lld s. To keep them up to 60 s, say \"keep messages for 60 seconds\" or change it in Settings › General." = "結果會在 %lld 秒後消失。想留得更久（最長 60 秒），可以說「訊息保留 60 秒」，或在「設定 › 一般」中調整。";
+"Show results under the command bar" = "在指令列下方顯示結果";
+"Where you look: under the bar, or under its mark while it works. Off: next to where the task acted." = "顯示在你注意的位置：指令列下方，或工作時標誌下方。關閉後顯示在任務操作的位置旁邊。";
 "Claude Code · next start" = "Claude Code · 下次啟動生效";
 "Thinking" = "思考強度";
 "Low" = "低";
@@ -902,6 +913,10 @@
 "The steps that worked used %@ credits." = "已完成的步驟用了 %@ 點數。";
 "The cloud model used %@ credits for this task." = "雲端模型完成這次任務用了 %@ 點數。";
 "No credits were charged for this task." = "本次未扣點數。";
+"This task could not be finished, and %@ credits were refunded." = "這次任務沒能完成，已退還 %@ 點數。";
+"%@ credits were refunded." = "已退還 %@ 點數。";
+"Today's refund limit is reached, so these credits stay charged." = "今日退還額度已用完，這些點數不退還。";
+"The refund could not be made right now." = "暫時無法退還點數。";
 "Details: %@" = "詳情：%@";
 
 /* Free credits without signing in (CreditsStrip, AgentClient) */
@@ -909,3 +924,6 @@
 "Sign in to get the free trial: 2,000 credits for 30 days" = "登入即可開始免費試用：30 天 2,000 點數";
 "Free credits used up · sign in to keep going" = "免費點數已用完 · 登入後繼續使用";
 "%lld free credits left" = "免費點數剩餘 %lld";
+"Mars Voice unavailable · listening with %@ on this computer" = "Mars 語音無法使用 · 改用本機 %@ 聆聽";
+"Use an on-device model when Mars Voice is unavailable" = "Mars 語音無法使用時改用本機模型";
+"Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR." = "斷線、額度用完或回應太慢時，Mars 語音會把這次輸入交給你已下載的最佳本機模型，在這台 Mac 上執行，不耗額度。尚未下載模型時會自動下載一個：記憶體 16 GB 以上下載 Qwen3-ASR，否則下載 X-ASR。";

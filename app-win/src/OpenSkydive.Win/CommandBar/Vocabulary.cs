@@ -10,6 +10,15 @@ public static class Vocabulary
 {
     public readonly record struct Correction(string Heard, string Meant);
 
+    /// <summary>Product and app names every take expects, after the user's own (as Vocabulary.swift's builtIn).</summary>
+    public static readonly string[] BuiltIn =
+    [
+        "Mars", "MarsDataAI", "Mars Voice", "Orca", "Pinterest",
+        "OpenSkydive", "Device Hub", "文件传输助手", "剪映", "微信", "WeChat", "iPhone", "iPad",
+        "Claude", "Claude Code", "Codex", "Antigravity", "Cursor", "Edge", "File Explorer", "Terminal",
+        "Figma", "Slack", "Notion", "Calculator",
+    ];
+
     static readonly char[] Separators = [',', '，', '\n', '\r', ';', '；'];
     static readonly string[] Arrows = ["=>", "→", "->"];
 
@@ -30,9 +39,10 @@ public static class Vocabulary
         return (terms, corrections);
     }
 
-    /// <summary>Deduplicated terms (case ignored, at most 100 of at most 40 characters) for hotwords and the rewrite.</summary>
+    /// <summary>Deduplicated terms (case ignored, at most 100 of at most 40 characters) for hotwords and the rewrite:
+    /// the user's first, then the built-in ones.</summary>
     public static string[] Terms(string? text) =>
-        [.. Parse(text).Terms.Where(w => w.Length is > 0 and <= 40).DistinctBy(w => w.ToLowerInvariant()).Take(100)];
+        [.. Parse(text).Terms.Concat(BuiltIn).Where(w => w.Length is > 0 and <= 40).DistinctBy(w => w.ToLowerInvariant()).Take(100)];
 
     /// <summary>Applies the fixed corrections to a take, ignoring case.</summary>
     public static string Correct(string text, string? vocabulary) =>

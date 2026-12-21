@@ -3,6 +3,8 @@
 // service with OPENSKYDIVE_ACCOUNT_API=http://127.0.0.1:<port>. Its /openskydive/connect page
 // approves at once, as a signed-in user who clicked "Connect". From the shell, --plan trial|starter|none,
 // --used N --limit N and --notice set the account it reports (the app's plan sheet and notice captures).
+// --voice down|credits offers Mars Voice whose dictation socket is cut off or refused with credits_exhausted (the
+// on-device fallback checks, src/voice/fallback.js).
 // Signed out, it issues osa_ install tokens worth 200 free credits (docs/account.md "Free credits without signing
 // in"); its model answers "Done." and costs --free-cost credits (default 40) a call, then 402 sign_in_required.
 import { createServer } from "node:http";
@@ -24,7 +26,7 @@ export const GIFT_NOTICE = {
 
 const b64url = (buf) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1000 }, notices = [], cnyMethods, freeCost = 40, freeIssue = true } = {}) {
+export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1000 }, notices = [], cnyMethods, freeCost = 40, freeIssue = true, voice = null } = {}) {
   const codes = new Map(); // code -> {challenge, redirect}
   const tokens = new Set();
   const state = { notes: [], logs: [], checkouts: [], skills: [], plan, credits, notices, seen: [], orders: new Map(), cnyMethods, installs: new Map(), freeCost, freeIssue, modelCalls: [] }; // orders: order_no -> {plan, status}; installs: token -> credits
@@ -39,6 +41,7 @@ export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1
       ],
     } : null,
     live: state.plan ? { path: "/api/openskydive/v1/live", model: "Mars-Live 1.0" } : null,
+    ...(voice && state.plan ? { voice: { path: "/api/openskydive/v1/transcriptions/stream", model: "Mars Voice" } } : {}),
   });
   const installJson = (c) => ({ id: "i-test", credits: c, gateway: {
     base_url: `${server.base}/api/openskydive/v1`, model: "Mars-2.0 Flare", convention: "norm1000", context_tokens: 65536,
@@ -128,6 +131,13 @@ export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1
     return json(res, 404, { error: "not_found" });
   });
   server.state = state;
+  server.tokens = tokens; // a test may sign a service in with a token of its own
+  // Mars Voice that cannot serve: "down" cuts the socket (no network), "credits" refuses as the real server does.
+  server.on("upgrade", (req, socket) => {
+    if (voice !== "credits") { socket.destroy(); return; }
+    const body = JSON.stringify({ error: "credits_exhausted" });
+    socket.end(`HTTP/1.1 402 Payment Required\r\ncontent-type: application/json\r\ncontent-length: ${body.length}\r\nconnection: close\r\n\r\n${body}`);
+  });
   server.start = (port = 0) => new Promise((r) => server.listen(port, "127.0.0.1", () => { server.base = `http://127.0.0.1:${server.address().port}`; r(server); }));
   return server;
 }
@@ -142,6 +152,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     notices: process.argv.includes("--notice") ? [GIFT_NOTICE] : [],
     cnyMethods: cnyMethodsArg ? cnyMethodsArg.split(",").filter(Boolean) : undefined,
     freeCost: Number(arg("--free-cost") ?? 40),
+    voice: arg("--voice") ?? null,
   }).start(Number(process.argv[2]?.startsWith("--") ? 18791 : process.argv[2] ?? 18791));
   console.log(`fake account server on ${s.base}`);
 }

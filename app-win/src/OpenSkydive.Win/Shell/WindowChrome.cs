@@ -218,23 +218,24 @@ public static class WindowChrome
         };
     }
 
-    /// <summary>Neutral grey ticked slider matching macOS Settings (no blue accent; W3).</summary>
-    public static Grid MakeMacSlider(double min, double max, double step, double value, bool enabled, Action<double>? onChanged)
+    /// <summary>Neutral grey ticked slider matching macOS Settings (no blue accent; W3). <paramref name="ticks"/> off for a
+    /// fine range (2–60 s), where macOS draws none either.</summary>
+    public static Grid MakeMacSlider(double min, double max, double step, double value, bool enabled, Action<double>? onChanged, bool ticks = true)
     {
         const double width = 176;
         var grid = new Grid { Width = width, Height = 22, Opacity = enabled ? 1.0 : 0.45 };
 
-        var ticks = new Canvas { Width = width, Height = 22, IsHitTestVisible = false };
+        var tickRow = new Canvas { Width = width, Height = 22, IsHitTestVisible = false };
         var steps = Math.Max(1, (int)Math.Round((max - min) / step));
-        for (var i = 0; i <= steps; i++)
+        for (var i = 0; ticks && i <= steps; i++)
         {
             var tx = 7 + (width - 14) * i / steps;
             var tick = new Border { Width = 1, Height = 5, Background = new SolidColorBrush(Color.FromArgb(72, 255, 255, 255)) };
             Canvas.SetLeft(tick, tx);
             Canvas.SetTop(tick, 14);
-            ticks.Children.Add(tick);
+            tickRow.Children.Add(tick);
         }
-        grid.Children.Add(ticks);
+        grid.Children.Add(tickRow);
 
         var track = new Border
         {

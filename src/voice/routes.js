@@ -8,9 +8,17 @@
 //   WS   /voice/stream?model=<id>           binary frames: Float32 LE samples, 16 kHz mono; text "Done"
 //                                           ends the audio. Text frames back: {text, segment, is_final,
 //                                           is_eof} as sherpa-onnx's server sends, or {error}. model=mars
-//                                           is Mars Voice (mars.js), with &locale= and &phrases=.
+//                                           is Mars Voice (mars.js), with &locale= and &phrases=; with
+//                                           &fallback=auto|<id> it moves to an on-device model when Mars
+//                                           Voice fails (fallback.js), announced by one {notice, model} frame.
 import { acceptWebSocket } from "./ws.js";
 import { MARS_VOICE, openMarsVoice } from "./mars.js";
+import { openWithFallback, pickFallback } from "./fallback.js";
+import { level } from "./gate.js";
+
+// Speech onset and the first words of a take, logged once each, so the time from speaking to the first text
+// and to the first action (agent/early.js) can be read from the service log.
+const ONSET_LEVEL = 0.01;
 
 async function body(req) {
   const chunks = [];
@@ -48,8 +56,9 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
   const ws = acceptWebSocket(req, socket);
   if (!ws) return true;
   const id = url.searchParams.get("model") ?? "";
-  let stream = null, closed = false;
+  let stream = null, closed = false, onset = 0, worded = false;
   const pending = [];
+  const opened = Date.now();
   ws.on("close", () => { closed = true; stream?.close(); });
   ws.on("message", (m) => {
     if (typeof m === "string") {
@@ -58,11 +67,16 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
     }
     // A Float32Array over a copy: frames are not 4-byte aligned in the receive buffer.
     const samples = new Float32Array(new Uint8Array(m).buffer, 0, m.length >> 2);
+    if (!onset && level(samples) > ONSET_LEVEL) { onset = Date.now(); log(`voice: speech began on ${id || "?"} ${onset - opened} ms into the take`); }
     stream ? stream.feed(samples) : pending.push(samples);
   });
-  const open = id === MARS_VOICE ? (cb) => openMarsVoice(account, url.searchParams, cb, log) : (cb) => voice.open(id, cb);
+  const fallbackId = id === MARS_VOICE ? pickFallback(voice, url.searchParams.get("fallback"), log) : null;
+  const open = fallbackId ? (cb) => openWithFallback({ account, params: url.searchParams, voice, fallbackId, onResult: cb, log })
+    : id === MARS_VOICE ? (cb) => openMarsVoice(account, url.searchParams, cb, log) : (cb) => voice.open(id, cb, { hotwords: url.searchParams.get("phrases") ?? "" });
   open((r) => {
     if (r.type === "error") { ws.send(JSON.stringify({ error: r.message })); ws.close(); return; }
+    if (r.type === "notice") { ws.send(JSON.stringify({ notice: r.message, model: r.model })); return; }
+    if (!worded && r.text && r.text !== "…") { worded = true; log(`voice: first words on ${id || "?"} ${onset ? Date.now() - onset : "?"} ms after speech began`); }
     ws.send(JSON.stringify({ text: r.text, segment: r.segment, is_final: r.is_final, is_eof: r.is_eof }));
     if (r.is_eof) ws.close();
   }).then((s) => {

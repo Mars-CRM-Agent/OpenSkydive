@@ -13,6 +13,12 @@ import { downloadFrom, extract } from "./fetch.js";
 
 const WORKER = fileURLToPath(new URL("./worker.js", import.meta.url));
 
+/** "a, b，c" as "a,b,c": at most 100 distinct words, ASCII commas (what sherpa-onnx's hotwords take). */
+export function hotwordList(text) {
+  const words = String(text ?? "").split(/[,，;；\n]/).map((w) => w.trim()).filter(Boolean);
+  return [...new Set(words)].slice(0, 100).join(",");
+}
+
 export class VoiceModels {
   constructor({ dir, runtime = runtimeFor(), catalog = MODELS, log = () => {}, worker = WORKER, idleMs = 10 * 60_000 }) {
     Object.assign(this, { dir, runtime, catalog, log, workerPath: worker, idleMs });
@@ -145,16 +151,22 @@ export class VoiceModels {
     if (!e.builtin) this.saveCustom(this.custom().filter((c) => c.id !== id));
   }
 
-  /** The worker running model `id`, started (or switched) on demand. */
-  async ready(id) {
+  /**
+   * The worker running model `id`, started (or switched) on demand. `hotwords` (the app's vocabulary, comma
+   * separated) goes to a model that takes them (Qwen3-ASR); a new word list loads the model again.
+   */
+  async ready(id, { hotwords = "" } = {}) {
     const e = this.entry(id);
     if (!e) throw new Error(`unknown voice model: ${id}`);
     const found = detectModel(this.modelDir(e), e.engine);
     if (!found || !this.runtimeInstalled()) throw new Error(`voice model ${e.name} is not installed`);
-    if (this.worker?.id === id) { this.touch(); return this.worker; }
+    const words = found.hotwords ? hotwordList(hotwords) : "";
+    if (words) found.modelConfig[found.hotwords].hotwords = words;
+    const key = `${id}|${words}`;
+    if (this.worker?.key === key) { this.touch(); return this.worker; }
     this.stop();
     const child = fork(this.workerPath, [], { serialization: "advanced", stdio: ["ignore", "ignore", "pipe", "ipc"], windowsHide: true });
-    const w = { id, child, sessions: new Map(), ready: null };
+    const w = { id, key, child, sessions: new Map(), ready: null };
     this.worker = w;
     child.stderr.on("data", (d) => this.log(`voice worker: ${String(d).trim()}`));
     child.on("message", (m) => { if (m.type === "result" || (m.type === "error" && m.sid)) w.sessions.get(m.sid)?.(m); });
@@ -175,8 +187,8 @@ export class VoiceModels {
   }
 
   /** A recognition stream on model `id`: feed(Float32Array 16 kHz), done(), close(). */
-  async open(id, onResult) {
-    const w = await this.ready(id);
+  async open(id, onResult, opts = {}) {
+    const w = await this.ready(id, opts);
     const sid = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     w.sessions.set(sid, onResult);
     w.child.send({ type: "open", sid });

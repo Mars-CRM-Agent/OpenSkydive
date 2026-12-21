@@ -15,6 +15,7 @@
 // Signed out (no credits exist) it is all zeros; when the server does not answer there is no `billing` (the apps
 // then say nothing about credits rather than guess). A stop the user asked for is not trouble.
 import { randomUUID } from "node:crypto";
+import { refundRun } from "./refund.js";
 
 export const newCallId = () => `osd-${randomUUID()}`;
 
@@ -32,14 +33,17 @@ const callIds = (run) => [...new Set((run.brains ?? [run.brain]).flatMap((b) => 
 const troubled = (run, ok) => !ok || !!run.fallback?.used || (run.brains ?? [run.brain]).some((b) => (b?.troubles ?? 0) > 0);
 
 /** The run's `billing` from the server's receipts, or null (nothing to tell, no account, or no answer). */
-export async function runBilling(run, ok, { wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function runBilling(run, ok, { wait = (ms) => new Promise((r) => setTimeout(r, ms)), refund = true } = {}) {
   if (!troubled(run, ok)) return null;
   const account = run.rt?.account;
   const token = account?.token;
   const ids = callIds(run).slice(-50);
   // Signed out there are no credits to charge: say so rather than nothing.
   if (!token || !account?.api || !ids.length) return { calls: 0, failed: 0, failed_credits: 0, waived: 0, charged: 0 };
-  // Receipts are written right after each call ends; read twice so the last one is in.
+  // Receipts are written right after each call ends; read again so the last one is in. An unfinished run waits a little
+  // longer and is refunded even when some receipts never come (a call that never reached the server has none and cost
+  // nothing): it must never stay charged because one receipt is missing.
+  const refunding = !ok && refund;
   let calls = [];
   for (let i = 0; ; i++) {
     try {
@@ -48,11 +52,14 @@ export async function runBilling(run, ok, { wait = (ms) => new Promise((r) => se
       calls = r.calls;
     } catch (e) { run.rt.log?.(`agent ${run.id}: receipts not read: ${e.message}`); return null; }
     if (calls.length >= ids.length) break;
-    if (i === 2) { run.rt.log?.(`agent ${run.id}: ${ids.length - calls.length} receipts missing`); return null; }
+    if (i === (refunding ? 4 : 2)) { run.rt.log?.(`agent ${run.id}: ${ids.length - calls.length} receipts missing`); if (!refunding) return null; break; }
     await wait(700);
   }
-  const bad = calls.filter((c) => c.outcome !== "ok" && c.outcome !== "waived");
+  const bad = calls.filter((c) => !["ok", "waived", "refunded"].includes(c.outcome));
   const sum = (list) => Math.round(list.reduce((n, c) => n + (Number(c.credits) || 0), 0) * 1000) / 1000;
   const waived = calls.filter((c) => c.outcome === "waived").length;
-  return { calls: calls.length, failed: bad.length, failed_credits: sum(bad), waived, charged: sum(calls.filter((c) => c.outcome === "ok")) };
+  const billing = { calls: calls.length, failed: bad.length, failed_credits: sum(bad), waived, charged: sum(calls.filter((c) => c.outcome === "ok")) };
+  // A run that did not finish gets its credits back (refund.js); `ok` is true for a stop the user asked for, and a
+  // run paused at its step budget (`refund: false`) is not final: "continue" goes on from it.
+  return refunding ? refundRun(run, billing, callIds(run)) : billing;
 }
