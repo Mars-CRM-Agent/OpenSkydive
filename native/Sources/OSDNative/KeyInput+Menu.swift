@@ -15,7 +15,7 @@ extension KeyInput {
     fileprivate static func findMenuItem(pid: pid_t, match: (String, Int?, Int) -> Bool, where also: (AXUIElement) -> Bool = { _ in true }) -> AXUIElement? {
         guard AXIsProcessTrusted() else { return nil }
         let appEl = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(appEl, 0.3)
+        AXUIElementSetMessagingTimeout(appEl, 1.0) // a busy Photos (loading its library) answered menu reads late
         guard let bar = AXHelpers.attr(appEl, kAXMenuBarAttribute) else { return nil }
         for top in AXHelpers.children(bar as! AXUIElement) {
             for menu in AXHelpers.children(top) {
@@ -58,6 +58,14 @@ extension KeyInput {
         return AXHelpers.str(item, kAXTitleAttribute)
     }
 
+
+    /// A Command delete chord (cmd+BackSpace, cmd+Delete) for an app whose focus is not in text. It
+    /// always takes the brief-focus route, which retries its menu item for a second: on a busy app
+    /// (Photos loading after launch) the background menu read timed out and the posted key did nothing.
+    static func isDeleteChordOutsideText(pid: pid_t, spec: String) -> Bool {
+        guard let key = MenuKey.parse(spec), !key.bare, key.char == "\u{8}" || key.char == "\u{7f}" else { return false }
+        return !focusInText(pid: pid)
+    }
     /// The named key of `spec` when it may be chosen from the menu: a chord, or a bare delete key outside text.
     private static func namedMenuKey(pid: pid_t, spec: String) -> MenuKey? {
         guard let key = MenuKey.parse(spec), key.menuWorthy else { return nil }

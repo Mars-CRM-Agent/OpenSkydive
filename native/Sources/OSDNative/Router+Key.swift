@@ -12,7 +12,7 @@ extension Router {
         }
         let times = max(1, min(200, (req["repeat"] as? NSNumber)?.intValue ?? 1))
         let inactive = NSWorkspace.shared.frontmostApplication?.processIdentifier != app.pid
-        if inactive && (AppResolver.isElectron(pid: app.pid) || KeyInput.needsBriefFocusForMenuShortcut(pid: app.pid, spec: key)) {
+        if inactive && (AppResolver.isElectron(pid: app.pid) || KeyInput.needsBriefFocusForMenuShortcut(pid: app.pid, spec: key) || KeyInput.isDeleteChordOutsideText(pid: app.pid, spec: key)) {
             // One press per brief focus take: the caller presses the rest one by one.
             var out = try inputGate.exclusive { try ElectronFocus.keyWithBriefFocus(app: app, spec: key) }
             out["pressed"] = 1
