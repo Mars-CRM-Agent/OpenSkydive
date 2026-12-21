@@ -148,7 +148,8 @@ test("execute_action validates before touching executor and runs desk.status + j
     assert.equal(unavail.isError, true);
     assert.equal(parse(unavail).error, "action_unavailable");
 
-    const bad = await rt.call("execute_action", { action_id: "excel.chart", input: { type: "bogus" } });
+    // excel.chart exists on macOS only: on Windows it is unavailable before its input is looked at.
+    const bad = await executeAction(rt, { action_id: "excel.chart", input: { type: "bogus" } }, "test", {}, { platform: "darwin" });
     assert.equal(bad.isError, true);
     assert.equal(parse(bad).error, "invalid_input");
 
