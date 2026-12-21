@@ -63,7 +63,13 @@ public struct MenuKey: Equatable {
 
     /// True when a menu item with these attributes has this key as its shortcut.
     public func matches(itemChar: String, itemVirtualKey: Int?, itemModifiers: Int) -> Bool {
-        guard itemModifiers == axModifiers else { return false }
+        itemModifiers == axModifiers && sameKey(itemChar: itemChar, itemVirtualKey: itemVirtualKey)
+    }
+
+    /// True when a menu item's shortcut is this key, whatever its modifiers. Photos lists "删除1张照片"
+    /// twice, as cmd+Backspace and as a bare Backspace; in its grid only the bare one is enabled
+    /// (2026-12-21), so a disabled item may be chosen through its enabled twin of the same title.
+    public func sameKey(itemChar: String, itemVirtualKey: Int?) -> Bool {
         if let vk = itemVirtualKey, vk != 0 || itemChar.isEmpty { return virtualKeys.contains(vk) }
         return !itemChar.isEmpty && itemChar == char
     }

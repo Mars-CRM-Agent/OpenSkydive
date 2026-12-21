@@ -29,6 +29,12 @@ final class MenuKeyTests: XCTestCase {
         XCTAssertEqual(MenuKey.parse("cmd+Return")?.matches(itemChar: "A", itemVirtualKey: 0, itemModifiers: 0), false)
     }
 
+    func testSameKeyIgnoresModifiers() {
+        let key = MenuKey.parse("cmd+BackSpace")
+        XCTAssertEqual(key?.sameKey(itemChar: "\u{8}", itemVirtualKey: 51), true)
+        XCTAssertEqual(key?.sameKey(itemChar: "A", itemVirtualKey: 0), false)
+    }
+
     func testNotMenuKeys() {
         XCTAssertNil(MenuKey.parse("cmd+s"))
         XCTAssertNil(MenuKey.parse("hyper+BackSpace"))

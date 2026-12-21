@@ -10,8 +10,9 @@ extension KeyInput {
         findMenuItem(pid: pid) { char, _, mod in char.uppercased() == want && mod == axMod }
     }
 
-    /// The first menu bar item whose shortcut attributes (char, virtual key, modifiers) pass `match`.
-    fileprivate static func findMenuItem(pid: pid_t, match: (String, Int?, Int) -> Bool) -> AXUIElement? {
+    /// The first menu bar item whose shortcut attributes (char, virtual key, modifiers) pass `match`,
+    /// and the item itself `also`.
+    fileprivate static func findMenuItem(pid: pid_t, match: (String, Int?, Int) -> Bool, where also: (AXUIElement) -> Bool = { _ in true }) -> AXUIElement? {
         guard AXIsProcessTrusted() else { return nil }
         let appEl = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(appEl, 0.3)
@@ -23,7 +24,7 @@ extension KeyInput {
                     let vk = (AXHelpers.attr(item, "AXMenuItemCmdVirtualKey") as? NSNumber)?.intValue
                     if char.isEmpty && vk == nil { continue }
                     let itemMod = (AXHelpers.attr(item, "AXMenuItemCmdModifiers") as? NSNumber)?.intValue ?? 0
-                    if match(char, vk, itemMod) { return item }
+                    if match(char, vk, itemMod) && also(item) { return item }
                 }
             }
         }
@@ -34,10 +35,17 @@ extension KeyInput {
     /// `BackSpace` outside text), by AXPress, without activating the app. Returns the item's title,
     /// or nil when no such item is enabled (the caller then posts the key as before).
     static func pressMenuKey(pid: pid_t, spec: String) -> String? {
-        guard let key = namedMenuKey(pid: pid, spec: spec) else { return nil }
-        guard let item = findMenuItem(pid: pid, match: { key.matches(itemChar: $0, itemVirtualKey: $1, itemModifiers: $2) }),
-              AXHelpers.bool(item, kAXEnabledAttribute) == true,
-              AXUIElementPerformAction(item, kAXPressAction as CFString) == .success else { return nil }
+        guard let key = namedMenuKey(pid: pid, spec: spec),
+              var item = findMenuItem(pid: pid, match: { key.matches(itemChar: $0, itemVirtualKey: $1, itemModifiers: $2) }) else { return nil }
+        if AXHelpers.bool(item, kAXEnabledAttribute) != true {
+            // Its enabled twin: the same command under the same title, on the same key with other modifiers.
+            let title = AXHelpers.str(item, kAXTitleAttribute)
+            guard !title.isEmpty, let twin = findMenuItem(pid: pid, match: { c, v, _ in key.sameKey(itemChar: c, itemVirtualKey: v) }, where: {
+                AXHelpers.str($0, kAXTitleAttribute) == title && AXHelpers.bool($0, kAXEnabledAttribute) == true
+            }) else { return nil }
+            item = twin
+        }
+        guard AXUIElementPerformAction(item, kAXPressAction as CFString) == .success else { return nil }
         return AXHelpers.str(item, kAXTitleAttribute)
     }
 

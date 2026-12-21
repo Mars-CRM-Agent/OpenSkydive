@@ -61,7 +61,9 @@ enum ElectronFocus {
                 try KeyInput.press(pid: app.pid, spec: spec)
             } else if !KeyInput.pressMenuShortcut(pid: app.pid, spec: spec) {
                 // In front, a named key's menu item is enabled: choose it, else post the key.
-                chose = KeyInput.pressMenuKey(pid: app.pid, spec: spec)
+                // AppKit enables the item only once the app is key and its menus revalidate (Photos: up to
+                // about a second after it comes up), so wait for it briefly before posting the key.
+                for i in 0..<10 { chose = KeyInput.pressMenuKey(pid: app.pid, spec: spec); if chose != nil { break }; if i < 9 { usleep(100_000) } }
                 if chose == nil { disabled = KeyInput.disabledMenuKey(pid: app.pid, spec: spec); try KeyInput.press(pid: app.pid, spec: spec) }
             }
             usleep(120_000)
