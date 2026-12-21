@@ -132,7 +132,9 @@ final class SpeechOutput: NSObject, AVSpeechSynthesizerDelegate {
         let all = AVSpeechSynthesisVoice.speechVoices()
         for code in codes {
             let matches = all.filter { $0.language.caseInsensitiveCompare(code) == .orderedSame }
-            if let best = matches.max(by: { $0.quality.rawValue < $1.quality.rawValue }) { return best }
+            // Novelty voices (Eddy, Grandpa…) share the default quality: below Enhanced, the language's own default.
+            if let best = matches.max(by: { $0.quality.rawValue < $1.quality.rawValue }), best.quality != .default { return best }
+            if !matches.isEmpty, let plain = AVSpeechSynthesisVoice(language: code) { return plain }
         }
         return AVSpeechSynthesisVoice(language: codes.first ?? "en-US")
     }

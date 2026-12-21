@@ -85,7 +85,12 @@
   <data name="Shortcuts_Hint" xml:space="preserve"><value>点按一个快捷键，然后按下新的组合键（Esc 取消）。在任何地方单独轻按左 Ctrl，即可打开命令栏并开始说话，再按一次发送。也可以按住左 Ctrl 说话，松开即发送。任务运行时，轻按一下即可停止任务，并打开命令栏重新输入。在命令栏中按 Esc 先停止聆听，再按停止任务。</value></data>
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>恢复默认快捷键</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 语音识别</value></data>
-  <data name="Voice_SpeakReplies" xml:space="preserve"><value>语音播报回复</value></data>
+  <data name="Voice_SpeakReplies" xml:space="preserve"><value>语音反馈</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>语音反馈：用语音发起的任务会用语音回应（开始做什么、进展如何、结果怎样，以及花了多少积分）；打字发起的任务只播报结果。直接说话即可打断；说“别说话了”或点指令栏的喇叭按钮即可关闭。</value></data>
+  <data name="Voice_FeedbackOn" xml:space="preserve"><value>语音反馈已打开</value></data>
+  <data name="Voice_FeedbackOff" xml:space="preserve"><value>语音反馈已关闭</value></data>
+  <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>语音反馈已打开：点按静音</value></data>
+  <data name="Bar_VoiceFeedbackUnmute" xml:space="preserve"><value>语音反馈已关闭：点按打开</value></data>
   <data name="Voice_Rewrite" xml:space="preserve"><value>发送前改写我说的话</value></data>
   <data name="Voice_RewriteDetail" xml:space="preserve"><value>纠正听错的词、补全标点并去掉口头语。</value></data>
   <data name="Voice_Vocabulary" xml:space="preserve"><value>语音识别词库</value></data>

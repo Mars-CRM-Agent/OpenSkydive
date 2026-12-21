@@ -85,7 +85,12 @@
   <data name="Shortcuts_Hint" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). Tap Left Ctrl on its own, anywhere, to open the bar and start talking; tap again to send. Or hold Left Ctrl while you talk and let go to send. While a task runs, a tap stops it and opens the bar for a new instruction. Esc in the bar stops listening, then the task.</value></data>
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>Restore default shortcuts</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows Speech</value></data>
-  <data name="Voice_SpeakReplies" xml:space="preserve"><value>Speak replies aloud</value></data>
+  <data name="Voice_SpeakReplies" xml:space="preserve"><value>Voice feedback</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>Voice feedback: tasks you start by voice answer by voice (what is starting, how it goes and the result, with what it cost); typed tasks speak only the result. Talk over it to interrupt; say "stop talking" or use the speaker button in the command bar to turn it off.</value></data>
+  <data name="Voice_FeedbackOn" xml:space="preserve"><value>Voice feedback on</value></data>
+  <data name="Voice_FeedbackOff" xml:space="preserve"><value>Voice feedback off</value></data>
+  <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>Voice feedback is on: click to mute</value></data>
+  <data name="Bar_VoiceFeedbackUnmute" xml:space="preserve"><value>Voice feedback is off: click to turn it on</value></data>
   <data name="Voice_Rewrite" xml:space="preserve"><value>Rewrite what I say before sending</value></data>
   <data name="Voice_RewriteDetail" xml:space="preserve"><value>Fixes misheard words, adds punctuation and drops filler words.</value></data>
   <data name="Voice_Vocabulary" xml:space="preserve"><value>Speech recognition vocabulary</value></data>

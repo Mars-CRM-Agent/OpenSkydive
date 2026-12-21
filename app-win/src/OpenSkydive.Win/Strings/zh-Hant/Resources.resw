@@ -85,7 +85,12 @@
   <data name="Shortcuts_Hint" xml:space="preserve"><value>按一下快速鍵，然後按下新的組合鍵（Esc 取消）。在任何地方單獨輕按左側 Ctrl，即可打開命令列並開始說話，再按一次傳送。也可以按住左側 Ctrl 說話，放開即傳送。任務執行時，輕按一下即可停止任務，並打開命令列重新輸入。在命令列中按 Esc 先停止聆聽，再按停止任務。</value></data>
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>回復預設快速鍵</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 語音辨識</value></data>
-  <data name="Voice_SpeakReplies" xml:space="preserve"><value>語音播報回覆</value></data>
+  <data name="Voice_SpeakReplies" xml:space="preserve"><value>語音回饋</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>語音回饋：用語音發起的任務會用語音回應（開始做什麼、進度如何、結果怎樣，以及花了多少點數）；打字發起的任務只播報結果。直接說話即可打斷；說「別說話了」或點指令列的喇叭按鈕即可關閉。</value></data>
+  <data name="Voice_FeedbackOn" xml:space="preserve"><value>語音回饋已開啟</value></data>
+  <data name="Voice_FeedbackOff" xml:space="preserve"><value>語音回饋已關閉</value></data>
+  <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>語音回饋已開啟：按一下靜音</value></data>
+  <data name="Bar_VoiceFeedbackUnmute" xml:space="preserve"><value>語音回饋已關閉：按一下開啟</value></data>
   <data name="Voice_Rewrite" xml:space="preserve"><value>傳送前改寫我說的話</value></data>
   <data name="Voice_RewriteDetail" xml:space="preserve"><value>修正聽錯的詞、補上標點並去除贅詞。</value></data>
   <data name="Voice_Vocabulary" xml:space="preserve"><value>語音辨識詞庫</value></data>

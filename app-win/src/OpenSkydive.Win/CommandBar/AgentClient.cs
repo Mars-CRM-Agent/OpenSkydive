@@ -13,11 +13,16 @@ public abstract record AgentEvent(string? RunId)
     public sealed record Step(string? RunId, string? AgentId, string? Agent, string? App, string? Action, string? Label, ScreenPoint? Point) : AgentEvent(RunId);
     public sealed record Text(string? RunId, string Delta) : AgentEvent(RunId);
     /// <summary><paramref name="Code"/>: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).</summary>
-    public sealed record Final(string? RunId, bool Ok, string Result, string? Code = null) : AgentEvent(RunId);
+    /// <summary><paramref name="Spoken"/>: what spoken feedback says for the result: the card's recovery and credit
+    /// sentences, then the answer the service cut for speech (src/agent/narrate.js).</summary>
+    public sealed record Final(string? RunId, bool Ok, string Result, string? Code = null, string? Spoken = null) : AgentEvent(RunId);
+    /// <summary>Spoken feedback while a run works: <paramref name="Kind"/> "start", "steer" or "progress" (narrate.js).</summary>
+    public sealed record Speak(string? RunId, string Kind, string Said) : AgentEvent(RunId);
 }
 
 public readonly record struct AgentStartResult(bool Started, string Value);
-public readonly record struct IntentVerdict(bool Instruction, string Reason, string? Text);
+/// <summary><paramref name="Feedback"/>: the take was "别说话了" (false) or "打开语音反馈" (true) (src/agent/voicecmd.js).</summary>
+public readonly record struct IntentVerdict(bool Instruction, string Reason, string? Text, bool? Feedback = null);
 
 /// <summary>HTTP and SSE client for the local OpenSkydive service (<c>127.0.0.1:18790</c>).</summary>
 public sealed class AgentClient
@@ -73,7 +78,10 @@ public sealed class AgentClient
         catch { return null; }
     }
 
-    public async Task<IntentVerdict?> IntentAsync(string text, bool rewrite = false, IReadOnlyList<string>? vocabulary = null, int timeoutSeconds = 10)
+    /// <summary><paramref name="spoken"/>: what spoken feedback said lately, so its echo is left out;
+    /// <paramref name="commandsOnly"/>: only the voice-command check, no model (push-to-talk).</summary>
+    public async Task<IntentVerdict?> IntentAsync(string text, bool rewrite = false, IReadOnlyList<string>? vocabulary = null, int timeoutSeconds = 10,
+        IReadOnlyList<string>? spoken = null, bool commandsOnly = false)
     {
         var body = new Dictionary<string, object?>
         {
@@ -81,12 +89,15 @@ public sealed class AgentClient
             ["rewrite"] = rewrite,
             ["vocabulary"] = vocabulary ?? [],
         };
+        if (spoken is { Count: > 0 }) body["spoken"] = spoken;
+        if (commandsOnly) body["commands_only"] = true;
         try
         {
             var (status, doc) = await PostAsync("agent/intent", body, TimeSpan.FromSeconds(timeoutSeconds));
             if (status is < 200 or >= 300 || !doc.RootElement.TryGetProperty("instruction", out var inst) || inst.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 return new(true, $"HTTP {status}", null);
-            return new(inst.GetBoolean(), GetString(doc, "reason") ?? "", GetString(doc, "text"));
+            bool? feedback = doc.RootElement.TryGetProperty("voice_feedback", out var vf) && vf.ValueKind is JsonValueKind.True or JsonValueKind.False ? vf.GetBoolean() : null;
+            return new(inst.GetBoolean(), GetString(doc, "reason") ?? "", GetString(doc, "text"), feedback);
         }
         catch { return null; }
     }
@@ -165,6 +176,7 @@ public sealed class AgentClient
                 // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
                 // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
                 "final" or "done" or "answer" => DecodeFinal(root, run),
+                "speak" => new AgentEvent.Speak(run, GetString(root, "kind") ?? "progress", GetString(root, "text") ?? ""),
                 _ => null,
             };
         }
@@ -190,7 +202,19 @@ public sealed class AgentClient
         var text = fixedText is not null
             ? string.Join(" ", new[] { fixedText }.Concat(billing is { } b ? CloudFallbackText.Credits(b, before: true) : []))
             : CloudFallbackText.Wrap(GetString(root, "text") ?? GetString(root, "answer") ?? "", ok, fallback, billing);
-        return new AgentEvent.Final(run, ok, text, code);
+        return new AgentEvent.Final(run, ok, text, code, SpokenResult(root, ok, text, fixedText is not null, fallback, billing));
+    }
+
+    /// <summary>What is said when a run ends: a code's own sentence as the card shows it, else the card's head (recovery
+    /// and credits, the same words) and the answer cut for speech (as AgentClient+Speech.swift).</summary>
+    static string SpokenResult(JsonElement root, bool ok, string card, bool fixedCode, JsonElement? fallback, JsonElement? billing)
+    {
+        if (fixedCode) return card;
+        var head = CloudFallbackText.Wrap("", ok, fallback, billing);
+        var answer = (GetString(root, "spoken") ?? "").Trim();
+        var said = string.Join(" ", new[] { head, answer }.Where(s => !string.IsNullOrEmpty(s)));
+        if (said.Length > 0) return said;
+        return GetString(root, "state") == "stopped" ? OpenSkydive.Win.Shell.Loc.T("Bar_Stopped") : OpenSkydive.Win.Shell.Loc.T(ok ? "Bar_Done" : "Bar_Failed");
     }
 
     static AgentEvent.Step DecodeStep(JsonElement root, string? run)

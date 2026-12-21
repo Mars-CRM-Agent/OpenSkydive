@@ -58,7 +58,12 @@ public sealed partial class HudModel
             case AgentEvent.Final fin when IsMine(fin.RunId):
                 OffersSignIn = fin.Code is "no_model" or "no_plan" or "free_used"; // all fixed under Settings > Account
                 OffersSetup = fin.Code is "not_ready" or "permission"; // fixed in Onboarding Setup
+                var speakIt = Phase == HudPhase.Running && pendingSteers.Count == 0; // the result of this bar's run
                 Finish(fin.RunId, fin.Ok, fin.Result);
+                if (speakIt) SpeakResult(fin, steersPending: false);
+                break;
+            case AgentEvent.Speak sp:
+                OnSpeak(sp);
                 break;
         }
     }
@@ -75,8 +80,6 @@ public sealed partial class HudModel
         RunEnded?.Invoke(activeAgentId);
         activeAgentId = null;
         Notify();
-        if (AppPrefs.Shared.SpeakReplies && pendingSteers.Count == 0)
-            SpeechOutput.Shared.Speak(Activity, AppPrefs.Shared.SpeechLanguage, AppPrefs.Shared.Language);
         if (pendingSteers.Count > 0)
         {
             var rest = string.Join("\n", pendingSteers);

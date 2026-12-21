@@ -36,7 +36,10 @@ public sealed class AppPrefs
     public string Vocabulary { get; set; } = "";
     public bool VoiceRewrite { get; set; } = true;
     /// <summary>Speak command bar replies aloud using the system speech synthesizer.</summary>
+    /// <summary>Voice feedback (HudModel.Speech): on by default since 2026-12-21.</summary>
     public bool SpeakReplies { get; set; }
+    /// <summary>1 once SpeakReplies was turned on as the new default (AppPrefs.Load).</summary>
+    public int VoiceFeedbackDefaults { get; set; }
     public bool AutoDownloadUpdates { get; set; } = true;
     /// <summary>Seconds a finished run's result stays on screen before it fades (OutputExpiry, 2–10).</summary>
     public int MessageSeconds { get; set; } = 5;
@@ -107,6 +110,9 @@ public sealed class AppPrefs
                     loaded.HudScale = ClampScale(loaded.HudScale);
                     loaded.MessageSeconds = Math.Clamp(loaded.MessageSeconds, 2, 10);
                     if (loaded.ShortcutDefaults < 1) MigrateLauncher(loaded);
+                    // 2026-12-21: "Speak replies aloud" became voice feedback, on by default; files saved before it was
+                    // offered as such turn it on once.
+                    if (loaded.VoiceFeedbackDefaults < 1) { loaded.SpeakReplies = true; loaded.VoiceFeedbackDefaults = 1; }
                     return loaded;
                 }
             }
@@ -114,7 +120,7 @@ public sealed class AppPrefs
         catch { }
         // First launch: the installer's "Start OpenSkydive when I sign in" choice (the Run value) is the default, so
         // StartupRegistrar.Apply at launch keeps it instead of removing it.
-        return new AppPrefs { StartAtLogin = StartupRegistrar.IsEnabled(), ShortcutDefaults = 1 };
+        return new AppPrefs { StartAtLogin = StartupRegistrar.IsEnabled(), ShortcutDefaults = 1, SpeakReplies = true, VoiceFeedbackDefaults = 1 };
     }
 
     /// <summary>Before 0.1.6 the launcher default was Ctrl+Space, which Microsoft Pinyin swallows, so the bar did not

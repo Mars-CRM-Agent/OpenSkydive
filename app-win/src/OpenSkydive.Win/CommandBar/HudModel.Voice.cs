@@ -53,7 +53,12 @@ public sealed partial class HudModel
         voice.Start(
             serviceUrl,
             voiceContinuous,
-            onPartial: partial => { Text = Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary); Notify(); },
+            onPartial: partial =>
+            {
+                Text = Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary);
+                SpeechOutput.Shared.BargeIn(partial); // the user talks over spoken feedback: it stops at once
+                Notify();
+            },
             onUtterance: utt =>
             {
                 var heard = Vocabulary.Correct(utt, AppPrefs.Shared.Vocabulary).Trim();
@@ -90,9 +95,10 @@ public sealed partial class HudModel
         var checkIntent = voiceChecksIntent;
         var rewrite = AppPrefs.Shared.VoiceRewrite;
         var vocabulary = Vocabulary.Terms(AppPrefs.Shared.Vocabulary);
+        var spoken = SpeechOutput.Shared.RecentLines;
         if (!checkIntent)
         {
-            if (!rewrite) { Submit(heard); return; }
+            if (!rewrite) { DeliverPushToTalk(heard); return; }
             ListeningStatus = Loc.Format("Voice_Rewriting", heard);
             Notify();
             var prev = deliveryChain;
@@ -100,7 +106,7 @@ public sealed partial class HudModel
             {
                 await prev;
                 var verdict = await client.IntentAsync(heard, rewrite: true, vocabulary: vocabulary, timeoutSeconds: 3);
-                dispatcher.TryEnqueue(() => Submit(verdict?.Text ?? heard));
+                dispatcher.TryEnqueue(() => { if (verdict?.Feedback is bool on) SetVoiceFeedback(on); else Submit(verdict?.Text ?? heard); });
             });
             return;
         }
@@ -111,9 +117,10 @@ public sealed partial class HudModel
         deliveryChain = Task.Run(async () =>
         {
             await prevChain;
-            var verdict = await client.IntentAsync(heard, rewrite: rewrite, vocabulary: vocabulary);
+            var verdict = await client.IntentAsync(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken);
             dispatcher.TryEnqueue(() =>
             {
+                if (verdict?.Feedback is bool on) { SetVoiceFeedback(on); return; }
                 if (verdict is { Instruction: false })
                 {
                     ListeningStatus = Loc.Format("Voice_NotForMe", heard);
