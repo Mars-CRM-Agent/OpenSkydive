@@ -8,6 +8,10 @@
 //   verify  setup -> check must fail -> solve -> check must pass -> reset -> check must fail
 //   info    print id, apps and the exact instruction
 // Live commands (all but info) drive real apps: run them inside `openskydive queue -- ...`.
+// setup, solve and verify start driving apps, so on a host whose presence gate is on
+// (src/presence.js) they first wait until nobody has used the Mac for the gate's seconds, as
+// `openskydive queue --app` does; check and reset run inside a take already under way.
+import { idleGateSeconds, waitUntilIdle } from "../../../src/presence.js";
 import { SCENARIOS, byId } from "./index.js";
 import { until } from "./lib.js";
 
@@ -43,6 +47,7 @@ async function verify(s) {
   return { id: s.id, verified: ok, ms: Date.now() - t0, steps };
 }
 
+if (["setup", "solve", "verify"].includes(cmd)) await waitUntilIdle(idleGateSeconds());
 let exit = 0;
 for (const s of list) {
   try {
