@@ -3,6 +3,17 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.37](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.37) - 2026-12-21
+
+### Fixed
+
+- **Model switching in Settings › Model (#45):** Picking a local or OpenRouter model in **Settings › Model** now automatically turns off the hosted model so your chosen model takes effect right away. You can switch back to the hosted model at any time from the hosted card on macOS or the hosted toggle on Windows.
+- **Closing apps with confirmation prompts on Windows (#102):** When closing a Windows app that asks to save or confirm before quitting, OpenSkydive now leaves the confirmation dialog on screen instead of cancelling and re-triggering it, and avoids repeating the quit request so the agent can answer the prompt directly.
+
+### Improvements
+
+- **Faster agent runs (#105):** Clicking standard buttons, fields, and menu items now skips unnecessary canvas screenshot checks, and OpenSkydive automatically verifies changed apps before finishing instead of spending extra model turns to re-observe.
+
 ## [v0.1.36](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.36) - 2026-12-21
 
 ### What's New
