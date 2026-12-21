@@ -81,7 +81,7 @@ export function landedTitle(before, after, { query, host, bar } = {}) {
 }
 
 // Waits until the browser shows the page: {title} once it does, {title: null, titles} after timeoutMs.
-export async function awaitPage(app, before, { query, host, bar = async () => null, timeoutMs = 10000, every = 400, titles = browserTitles, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export async function awaitPage(app, before, { query, host, bar = async () => null, timeoutMs = 15000, every = 400, titles = browserTitles, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const end = now() + timeoutMs;
   let after = [];
   for (;;) {
