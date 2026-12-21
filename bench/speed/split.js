@@ -63,7 +63,9 @@ export function splitRun(row) {
   const v0 = tr.find((e) => (e.k === "status" && /verifying/.test(e.msg ?? "")) || e.k === "verdict");
   const pushes = tr.filter((e) => e.k === "status" && /verifying/.test(e.msg ?? "")).length;
   const verdicts = tr.filter((e) => e.k === "verdict").length;
-  return { wall: fin.ms, parts: p, turns, calls: row.tool_calls ?? null, bytes, retries, busy, verify: v0 ? fin.t - v0.t : 0, pushes, verdicts };
+  // First action: the first tool call that changes or opens something (observe is a look, not an action).
+  const act0 = tr.find((e) => e.k === "tool0" && e.name !== "observe");
+  return { wall: fin.ms, parts: p, turns, calls: row.tool_calls ?? null, bytes, retries, busy, verify: v0 ? fin.t - v0.t : 0, pushes, verdicts, firstAction: act0 ? act0.t - t0 : null };
 }
 
 const median = (xs) => { const s = xs.filter((x) => x != null).sort((a, b) => a - b); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -95,6 +97,7 @@ export function summarize(rows) {
       mean_run_s: mean(split.map((s) => s.wall / 1000)),
       mean_turns: mean(split.map((s) => s.turns)), median_turn_model_ms: median(turnModel), median_turn_ttft_ms: median(turnTtft),
       mean_input_tokens: mean(u.map((x) => x.input)), mean_output_tokens: mean(u.map((x) => x.output)), mean_kib_sent: mean(u.map((x) => x.bytes / 1024)),
+      median_first_action_s: median(split.map((s) => (s.firstAction == null ? null : s.firstAction / 1000))),
       retries: split.reduce((a, s) => a + s.retries, 0), mean_verify_s: mean(split.map((s) => s.verify / 1000)), mean_pushes: mean(split.map((s) => s.pushes)), mean_verdicts: mean(split.map((s) => s.verdicts)),
       parts_s: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v == null ? null : v / 1000])),
       scenarios: Object.fromEntries([...g.scenarios].map(([id, rs]) => [id, { runs: rs.length, passes: rs.filter((r) => r.pass).length, median_pass_s: median(rs.filter((r) => r.pass).map((r) => r.pass_ms / 1000)), median_run_s: median(rs.map((r) => r.run_ms / 1000)), mean_turns: mean(rs.map((r) => r.turns ?? 0)) }])),
