@@ -11,6 +11,7 @@ import { resizeBar, wantsResize } from "./bar.js";
 import { changeSettings, wantsAppSettings } from "./appsettings.js";
 import { lookupProductDocs } from "./product-docs.js";
 import { forwardPoints } from "../point/agent-tool.js";
+import { runNativeTool } from "./native-tools/index.js";
 import { SYSTEM_PROMPT, laneApp, notOpened, toPlan, browserPlan, openApp, openWeb, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
 import { resolveStep } from "../step.js";
 import { stepNote } from "../action-result.js";
@@ -29,10 +30,8 @@ import { canvasNote } from "../canvas.js";
 import { runBilling, retryStatus } from "./receipts.js";
 import { showOpened } from "./front.js";
 
-const KEEP = { reset: false };
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
-const OWNER = "openskydive:agent";
-const STOPPED = "(Stopped by the user before finishing.)";
+const KEEP = { reset: false }, OWNER = "openskydive:agent", STOPPED = "(Stopped by the user before finishing.)";
 // Tools the user must have asked for in words: [asked(messages), the refusal otherwise].
 const GUARDS = {
   activate_app: [wantsFront, "the user did not ask to bring an app to the front; operate it in the background"],
@@ -260,6 +259,7 @@ export class AgentRun {
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
       else if (p.forward) out = { text: await forwardPoints(this.rt.points, p.forward) };
+      else if (p.native) out = await runNativeTool(p.native.name, p.native.args, { rt: this.rt });
       else if (p.observe) out = await this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, label: `OpenSkydive observe ${p.observe.app}` });
       else out = await this.rt.run(() => this.plan(p.plan, signal, slot), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, label: `OpenSkydive ${name} ${p.plan.app}` });
     } catch (e) {

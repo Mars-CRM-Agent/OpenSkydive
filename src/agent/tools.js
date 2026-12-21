@@ -11,6 +11,7 @@ import { barHelp, BAR_PROPERTIES, wantsResize } from "./bar.js";
 import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./appsettings.js";
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
+import { hiddenNativeTools, isNativeTool, nativeTools } from "./native-tools/index.js";
 
 // Shared with the channel tool of the same name (channel.js), so every decider reads one rule.
 export const SETTINGS_HELP = "Open OpenSkydive's own Settings window (models, voice, shortcuts, permissions) in front of the user. " +
@@ -27,6 +28,7 @@ export const WEB = {
   search: { type: "string", description: "Optional, browsers only: words to search the web for (the browser's search page opens with them)" },
 };
 const REPEAT = { type: "integer", description: `Press it this many times in a row (1-${MAX_REPEAT}, default 1)` };
+const KEYS_SEQ = { type: "array", items: { type: "string" }, description: "Optional sequence of keys to press in order (e.g. [\"Up\", \"Left\", \"Down\", \"Right\"]); repeat repeats the whole sequence" };
 // type_text to: in a chat app the text goes into a chat's message box only when it names the chat (src/chatguard.js).
 const TO = { type: "string", description: "In a chat app (QQ, Telegram, Slack…), the contact or group a message is for, exactly as the chat shows its name; typing into a message box is refused without it or when another chat is open. Leave it out when typing into a search box." };
 
@@ -50,7 +52,7 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
     "double true double-clicks: it opens an item in a list (a file) or adds an item from a library (an action into a shortcut) where a single click only selects it.",
     { app: APP, element: { type: "integer" }, description: { type: "string" }, x: { type: "number" }, y: { type: "number" }, option: { type: "string" }, double: { type: "boolean" } }, ["app"]),
   fn("type_text", "Type text into the focused field of the app (the field you clicked last). A tab (\\t) in text presses Tab and a newline (\\n) presses Return.", { app: APP, text: { type: "string" }, to: TO }, ["app", "text"]),
-  fn("press_key", `Press one key or chord, e.g. Return, Escape, Tab, ${w.keys}.`, { app: APP, key: { type: "string" }, repeat: REPEAT }, ["app", "key"]),
+  fn("press_key", `Press one key or chord, e.g. Return, Escape, Tab, ${w.keys}, or a sequence via keys.`, { app: APP, key: { type: "string" }, keys: KEYS_SEQ, repeat: REPEAT }, ["app"]),
   fn("scroll", "Scroll an element (index) in a direction by pages.",
     { app: APP, element: { type: "integer" }, direction: { type: "string", enum: ["up", "down", "left", "right"] }, pages: { type: "number" } }, ["app", "element", "direction"]),
   fn("wait_for", "Wait until the app shows text (contains), stops showing text (gone), or a yes/no question about the screen becomes yes (question).",
@@ -70,6 +72,7 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
   fn("change_settings", appSettingsHelp(os), appSettingsProperties(os), []),
   fn("product_docs", PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, []),
   fn("forward_points", FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, []),
+  ...nativeTools(os),
 ];
 export const AGENT_TOOLS = agentTools();
 
@@ -92,7 +95,8 @@ export const wantsSettings = (messages) => messages.some((m) => m.role === "user
 export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false, shots = false } = {}) {
   const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && (drawing || wantsDraw(messages)) ? [] : ["draw"]),
     ...(wantsSettings(messages) ? [] : ["open_settings"]), ...(wantsResize(messages) ? [] : ["resize_bar"]),
-    ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"]), ...(shots || wantsForward(messages) ? [] : ["forward_points"])]);
+    ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"]), ...(shots || wantsForward(messages) ? [] : ["forward_points"]),
+    ...hiddenNativeTools(messages, platform.name)]);
   return AGENT_TOOLS.filter((t) => !hide.has(t.function.name));
 }
 
@@ -152,6 +156,7 @@ export function toPlan(name, a = {}) {
   if (name === "change_settings") return { appSettings: a };
   if (name === "product_docs") return { productDocs: a };
   if (name === "forward_points") return { forward: a };
+  if (isNativeTool(name)) return { native: { name, args: a } };
   if (!str(a.app)) return { error: "app is required" };
   const app = a.app;
   switch (name) {
@@ -178,9 +183,16 @@ export function toPlan(name, a = {}) {
     }
     case "type_text": return typeof a.text === "string" ? { plan: { app, steps: [{ type: unescapeNewlines(tableText(a.text)), ...(str(a.to) && { to: a.to }) }] } } : { error: "text is required" };
     case "press_key": {
-      if (!str(a.key)) return { error: "key is required" };
-      if (a.repeat != null && !(Number.isInteger(a.repeat) && a.repeat >= 1 && a.repeat <= MAX_REPEAT)) return { error: `repeat must be a whole number from 1 to ${MAX_REPEAT}` };
-      return { plan: { app, steps: [a.repeat > 1 ? { key: a.key, repeat: a.repeat } : { key: a.key }] } };
+      const hasKey = str(a.key), hasKeys = Array.isArray(a.keys) && a.keys.length > 0 && a.keys.every(str);
+      if (hasKey === hasKeys) return { error: "give either key (a string) or keys (a non-empty array of key names)" };
+      const rep = a.repeat ?? 1;
+      if (!(Number.isInteger(rep) && rep >= 1 && rep <= MAX_REPEAT)) return { error: `repeat must be a whole number from 1 to ${MAX_REPEAT}` };
+      if (hasKeys) {
+        if (a.keys.length * rep > MAX_REPEAT) return { error: `keys length * repeat must be at most ${MAX_REPEAT}` };
+        const steps = Array.from({ length: rep }, () => a.keys.map((key) => ({ key }))).flat();
+        return { plan: { app, steps } };
+      }
+      return { plan: { app, steps: [rep > 1 ? { key: a.key, repeat: rep } : { key: a.key }] } };
     }
     case "scroll":
       if (!Number.isInteger(a.element) || !["up", "down", "left", "right"].includes(a.direction)) return { error: "element and direction are required" };
@@ -215,7 +227,7 @@ the other tools work on background apps, so never activate an app just to operat
 To close or quit an app (关闭浏览器, close ${w.browser}), call quit_app once: it closes every window and tab. A browser the user does not name (浏览器, the browser) is app "browser": it stands for their default browser, or the one that is open. To close one window only, click its "close button" element.
 
 How to work:
-1. Start with observe on the app unless you already know its elements.
+1. When a dedicated tool is provided for the requested app or operation, prefer it over manual UI clicking. Otherwise, start with observe on the app unless you already know its elements.
 2. Prefer the keyboard: type_text enters numbers, words and whole expressions at once (in Calculator, type_text "144/12=" computes it). Click only what the keyboard cannot reach.
    Typing adds to what is already there, so clear first when you enter a new value: Escape in Calculator, ${w.mod}+a in a text field to replace it.
    To put a table into a spreadsheet, select the cell where its top-left value goes, then send the whole table in one type_text: each row's values separated by a tab character (\\t), and a newline (\\n) after every row, the last row too (a cell keeps typed text only once Return or Tab ends it). Never enter a table cell by cell, and never press Tab after the last value of a row.
