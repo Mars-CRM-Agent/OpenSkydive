@@ -36,6 +36,19 @@
     // Apply a theme pinned with the toggle before first paint; otherwise CSS follows the system.
     try { const t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
+  <script>
+    // Fetch only the matching poster, including a pinned theme, while CSS loads.
+    {
+      const size = matchMedia('(max-width: 720px)').matches ? 'small' : 'wide';
+      const theme = document.documentElement.dataset.theme;
+      const day = theme ? theme === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
+      const preload = document.createElement('link');
+      preload.rel = 'preload';
+      preload.as = 'image';
+      preload.href = 'assets/flight/' + size + (day ? '-day.webp' : '-night.webp');
+      document.head.append(preload);
+    }
+  </script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="nav.css">
 </head>
@@ -68,6 +81,8 @@
 
   <main id="top">
     <section class="hero wrap">
+      <div class="flight" aria-hidden="true"></div>
+      <script type="module" src="flight.js"></script>
       <p class="eyebrow">Agent infra · Open source · MIT</p>
       <h1>Your agent works the apps.<br><span class="accent">Your pointer stays yours.</span></h1>
       <p class="lede">OpenSkydive lets any MCP agent click, type, drag and draw in the apps on your computer, behind your windows. One call per intent, every step checked on your machine, and your front app never moves.</p>

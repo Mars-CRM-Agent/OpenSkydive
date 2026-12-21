@@ -1,6 +1,6 @@
 # OpenSkydive homepage
 
-Live at <https://openskydive.bot>. A static page with no build step and no external fonts or libraries:
+Live at <https://openskydive.bot>. A static page with no build step, system fonts and a self-hosted Three.js module:
 `index.html`, `style.css`, `assets/` and `CNAME`, in three languages (see Languages). Its own scripts are
 `nav.js` and `nav.css`, the top navigation (below), `theme.js`, the scroll reveal of stats and chart rows, and `showcase.js`, the scene videos and copy buttons (home pages only).
 The one outside script is the Intercom support launcher (`support.js` on the home and pricing pages; workspace `ehh8276t`, loaded after `load`): it boots
@@ -10,6 +10,28 @@ The home page follows a scene-first layout (2026-12-18): the introduction (the o
 (each client's icon and name, the list twice in one CSS-animated track; hover pauses it, reduced motion shows one still list), three more numbered scenes (background-mode Calculator behind TextEdit, Excel five cursors, the Notes drawing), with no "Scenes" intro block; every scene is a two-column head (headline left; story and fact chips right) over a full-width stage in a plain frame (white in the light theme, whose page background is pure white, with no orange tint or glow; founder 2026-12-18), the platform cards (macOS, Windows 11, Linux), how it works (with the
 measured numbers and two comparison charts in HTML bars that take their colours from the theme variables),
 getting started, an open-source band that repeats the command box and downloads, and a footer with link columns. `showcase.js` plays each stage video (looped) only while it is on screen, pauses it off screen, gives it controls instead under reduced motion, and wires the copy buttons.
+
+## Hero ribbons
+
+The home pages preload one transparent WebP matched to the viewport and the saved or system
+theme. After load, `flight.js` imports the scene when visible, unless reduced motion or data
+saver is on. The poster remains available on WebGL failure. The animation pauses off screen.
+
+The four original Blender sweeps use tilted Bézier guides, Resample Curve (145 samples)
+and Curve to Mesh with a line profile. `assets/flight/edges.json` contains one flat list of
+XYZ coordinates in quarter pixels per sweep, two edge vertices per sample. The origin is the
+centre of the 1440 × 800 frame, Y up. `scene.js` connects the pairs, computes normals and
+shades both faces. For posters, call the function returned by `await createScene(canvas)`
+with phase 0, day (true/false), width and height (1620 × 900 or 860 × 478). Export the PNG
+in that same frame, then encode with `cwebp -q 81 -alpha_q 76 -m 5`.
+
+To reproduce `assets/flight/three.js`, use three@0.187.0 and esbuild@0.28.2 in a temporary
+directory. Keep the Three.js license beside the bundle.
+
+```sh
+echo 'export {BufferGeometry,Float32BufferAttribute,Scene,Mesh,ShaderMaterial,DoubleSide,WebGLRenderer,OrthographicCamera} from "three";' > vendor.js
+esbuild vendor.js --bundle --format=esm --minify --supported:template-literal=false --outfile=three.js
+```
 
 ## Languages
 
