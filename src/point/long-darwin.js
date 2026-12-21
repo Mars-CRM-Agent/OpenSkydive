@@ -5,7 +5,8 @@
 // the page is scrolled back to where it was.
 import { execFile } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import { readBmp, stitch, writeBmp } from "./stitch.js";
+import { readBmp, stitch } from "./stitch.js";
+import { encodePng } from "../executor/native/png.js";
 import { remarkDarwin } from "./shoot-darwin.js";
 
 const run = (file, args, timeout = 15000) => new Promise((ok, fail) =>
@@ -72,13 +73,17 @@ export async function longShotDarwin({ x = null, y = null, n = 1, caption = "", 
   await scroll(-moved).catch(() => {}); // back to where the page was
   onGrab?.();
   const img = stitch(frames, { skipRight: Math.round(18 * scale) });
-  const bmp = `${paths.shot}.bmp`;
-  writeFileSync(bmp, writeBmp(img));
-  await run("/usr/bin/sips", ["-s", "format", "png", bmp, "--out", paths.shot], 60000);
-  rmSync(bmp, { force: true });
+  writeFileSync(paths.shot, encodePng(toRgba(img)));
   const px = Math.round((where.x - w.x) * scale), py = Math.round((where.y - w.y) * scale);
   const size = await remarkDarwin({ n, caption, radius, close, px, py, scale }, paths);
   return { x: Math.round(where.x), y: Math.round(where.y), px, py, scale, display: w, long: { frames: img.frames, app: where.app, title: where.title }, ...size };
+}
+
+// BGRA rows (BMP order) -> RGBA, for the PNG encoder.
+function toRgba({ width, height, data }) {
+  const out = Buffer.allocUnsafe(data.length);
+  for (let i = 0; i < data.length; i += 4) { out[i] = data[i + 2]; out[i + 1] = data[i + 1]; out[i + 2] = data[i]; out[i + 3] = 255; }
+  return { width, height, data: out };
 }
 
 // The window's rectangle as a 32-bit BMP, read back as pixels.

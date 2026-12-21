@@ -164,3 +164,13 @@ test("Windows paste: CLIXML errors read as words; the script names variables bef
   const ps = Buffer.from(pasteScript(), "base64").toString("utf16le");
   assert.doesNotMatch(ps, /"[^"]*\$[A-Za-z]+:[^"]*"/); // "$name:" in a string is a drive-qualified variable in PowerShell
 });
+
+test("app: a name split or re-cased by speech finds the one installed app", async () => {
+  const { looseAppName } = await import("../src/point/paste.js");
+  const list = (d) => (d === "/A" ? ["MarsDataAI.app", "Safari.app"] : ["DeepSeek Harness.app", "notes.txt"]);
+  assert.equal(looseAppName("Mars Data AI", ["/A", "/B"], list), "MarsDataAI");
+  assert.equal(looseAppName("deepseek harness", ["/A", "/B"], list), "DeepSeek Harness");
+  assert.equal(looseAppName("DeepSeek-Harness.app", ["/A", "/B"], list), "DeepSeek Harness");
+  assert.equal(looseAppName("Doubao", ["/A", "/B"], list), null);
+  assert.equal(looseAppName("x", ["/missing"], () => { throw new Error("ENOENT"); }), null);
+});

@@ -4,6 +4,9 @@
 // takes the focus and the clipboard, so it runs only when the user asked for it; the clipboard comes
 // back afterwards, and every key is posted only while the app is still the front app.
 import { execFile } from "node:child_process";
+import { readdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { bringUp } from "../executor/pen.js";
 import { parseKey } from "../executor/front-input.js";
 import { pasteWin32 } from "./paste-win32.js";
@@ -61,7 +64,23 @@ function run(argv) {
 const osa = (arg) => new Promise((ok, fail) => execFile("/usr/bin/osascript", ["-l", "JavaScript", "-e", JXA, JSON.stringify(arg)], { timeout: 60000 },
   (e, out, err) => (e ? fail(new Error(String(err || e.message).trim())) : ok(String(out).trim()))));
 
-export async function pasteDarwin({ app, images, text, keys = [], send = false }, { up = bringUp, post = osa, retryMs = 2000 } = {}) {
+// Speech splits and re-cases app names ("Mars Data AI", "deepseek harness"): when no app has the name
+// as said, the one installed app whose name matches it without spaces, dashes and case is used.
+const squash = (s) => String(s ?? "").toLowerCase().replace(/\.app$/, "").replace(/[\s_\-·.]+/g, "");
+export function looseAppName(app, dirs = ["/Applications", join(homedir(), "Applications")], list = (d) => readdirSync(d)) {
+  const want = squash(app);
+  if (!want) return null;
+  const hits = new Set();
+  for (const d of dirs) {
+    let names = [];
+    try { names = list(d); } catch { continue; }
+    for (const n of names) if (n.endsWith(".app") && squash(n) === want) hits.add(n.slice(0, -4));
+  }
+  return hits.size === 1 ? [...hits][0] : null;
+}
+
+export async function pasteDarwin({ app, images, text, keys = [], send = false }, { up = bringUp, post = osa, retryMs = 2000, loose = looseAppName } = {}) {
+  app = loose(app) ?? app;
   // An app that was not running opens slower than bringUp waits: one more try once it is up.
   const frame = await up(app).catch(async (e) => {
     if (!/did not come to the front/.test(e.message)) throw e;
