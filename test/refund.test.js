@@ -77,3 +77,12 @@ test("a run paused at its step budget is not refunded: continue goes on from it"
   assert.equal(posted.length, 0);
   assert.equal(billing.charged, 9.07);
 });
+
+test("an answer that says the task could not be done ends the run unfinished", async () => {
+  const { notDoneClaim } = await import("../src/agent/verify.js");
+  assert.equal(notDoneClaim("NOT DONE: the result cannot show 43.", ["Make it show 43"]), "Not done: the result cannot show 43.");
+  assert.equal(notDoneClaim("无法完成：7 乘以 6 的结果是 42。", ["让计算器显示 43"]), "未完成：7 乘以 6 的结果是 42。");
+  assert.equal(notDoneClaim("**未完成**：没有找到文件", ["删除重复照片"]), "未完成：没有找到文件");
+  assert.equal(notDoneClaim("12 + 44 = 56", ["add"]), null);
+  assert.equal(notDoneClaim("I could not find a NOT DONE marker", ["x"]), null);
+});

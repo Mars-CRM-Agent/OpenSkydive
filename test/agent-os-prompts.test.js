@@ -15,8 +15,9 @@ test("macOS: the prompts and tool descriptions keep their exact text", () => {
   // prompt since its rule 7 asks for a look at each changed app before "done" (verify.js), and
   // since rule 2 enters a table in one type_text (tabs between values, Return after every row) and
   // rule 3 selects canvas objects instead of inserting new ones; the click tool takes option (a pop-up
-  // or menu button's item); rule 3 sends a chat message only with type_text to, after the chat's header shows the name.
-  assert.deepEqual(prompts("darwin").map(sha), ["42a17b20ab00f74f", "6f9c1178eea62155", "c89ce906168f8ee2", "41362fe22ca37aac", "766b3621596605c0"]);
+  // or menu button's item); rule 3 sends a chat message only with type_text to, after the chat's header shows the name;
+  // rule 7 starts an answer that the task could not be done with "NOT DONE:" (an unfinished run is refunded, refund.js).
+  assert.deepEqual(prompts("darwin").map(sha), ["5a309e40e79844fb", "6f9c1178eea62155", "c89ce906168f8ee2", "41362fe22ca37aac", "766b3621596605c0"]);
   assert.match(systemPromptFor("darwin"), /^You operate macOS apps for the user/);
   assert.match(systemPromptFor("darwin"), /cmd\+a in a text field/);
   assert.match(systemPromptFor("darwin"), /whole table in one type_text: each row's values separated by a tab character \(\\t\), and a newline \(\\n\) after every row, the last row too/);

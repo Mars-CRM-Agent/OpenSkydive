@@ -38,6 +38,12 @@ export const LOOK_FIRST = "You have not looked at any app in this run, so you ca
 // Chinese words (Han, no kana) get a Chinese prefix, any other the English one. The judge writes why in that language.
 export const notDone = (why, said = []) => (/\p{Script=Han}/u.test(said.join("")) && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(said.join("")) ? `未完成：${why}` : `Not done: ${why}`);
 
+// An answer in which the model says the task could not be done, or only partly: it starts with "NOT DONE:" (rule 7 of the
+// system prompt) or a Chinese "未完成：" / "无法完成：" / "未能完成：". Such a run ends unfinished (and is refunded, refund.js):
+// returns the text the user sees, in the user's words, or null for an answer that claims nothing of the kind.
+const CLAIM = /^\s*\**\s*(?:NOT DONE|未完成|无法完成|未能完成)\s*\**\s*[:：]\s*/i;
+export const notDoneClaim = (text, said = []) => (CLAIM.test(text ?? "") ? notDone(text.replace(CLAIM, "").trim(), said) : null);
+
 const ok = (text) => !/^(error|failed|cancelled)/.test(text ?? "");
 const appOf = (call) => { try { return JSON.parse(call.function.arguments || "{}").app ?? null; } catch { return null; } };
 
