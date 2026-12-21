@@ -139,6 +139,7 @@ public sealed class ShellApp : IDisposable
         if (ReadOption(args, "--run") is { Length: > 0 } instruction)
         {
             CommandBar.Run(instruction);
+            RunLater(args);
             return;
         }
 
@@ -146,6 +147,7 @@ public sealed class ShellApp : IDisposable
         if (!string.IsNullOrEmpty(surface))
         {
             ShowSurface(surface, args);
+            RunLater(args);
             return;
         }
 
@@ -356,6 +358,14 @@ public sealed class ShellApp : IDisposable
         _instance = null;
         Supervisor.Dispose();
         _updates.Dispose();
+    }
+
+    /// <summary>`--then "20:刚才说什么|50:来不及看"` after --run or --show: more instructions later, delays in seconds.</summary>
+    private void RunLater(string[] args)
+    {
+        foreach (var item in (ReadOption(args, "--then") ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries))
+            if (item.Split(':', 2) is [var s, var next] && double.TryParse(s, out var delay))
+                _ = Task.Delay(TimeSpan.FromSeconds(delay)).ContinueWith(_ => _dispatcher.TryEnqueue(() => CommandBar.Run(next)));
     }
 
     private static string? ReadOption(string[] args, string name)
