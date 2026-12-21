@@ -9,6 +9,7 @@ enum Vocabulary {
     struct Correction: Equatable { let heard: String; let meant: String }
 
     private static let builtIn = [
+        "Mars", "MarsDataAI", "Mars Voice", "Orca", "Pinterest",
         "OpenSkydive", "Device Hub", "文件传输助手", "剪映", "微信", "WeChat", "iPhone", "iPad",
         "Claude", "Claude Code", "Codex", "Antigravity", "Cursor", "Safari", "Finder", "Terminal",
         "Xcode", "Figma", "Slack", "Notion", "Calculator",

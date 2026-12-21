@@ -26,6 +26,7 @@ import { CloudFallback } from "./fallback.js";
 import { switchRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
+import { EarlyActions } from "./early.js";
 import { preflightFor } from "./preflight.js";
 import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.js";
 
@@ -50,6 +51,7 @@ export class RunManager {
     this.resident = new Resident(rt, this); // same edit, new amount: no model turn (resident.js)
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
+    this.early = new EarlyActions(rt); // "open X" started while the user still speaks (early.js)
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
   }
@@ -114,6 +116,7 @@ export class RunManager {
   start(instruction, { provider, maxTurns, context, thread = "continue" } = {}) {
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
+    context = this.early.into(instruction, context);
     const switched = provider ? null : switchRun(this, instruction);
     if (switched) return switched;
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
@@ -197,6 +200,7 @@ export class RunManager {
   // with reasoning off; the task in progress and the agent's last reply give the take its context.
   // `options` { rewrite, vocabulary }: the same call also returns the take cleaned up (intent.js).
   async intent(text, options = {}) {
+    if (this.early.matching(text)) { this.rt.log?.("agent intent instruction by early action 0ms"); return { instruction: true, reason: "its first words were already acted on", by: "early" }; }
     let brain = null;
     if (this.brains.intent) brain = this.brains.intent();
     else {
@@ -232,7 +236,7 @@ export class RunManager {
       const same = run.threadId != null && run.threadId === this.threads.current?.id;
       return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue" });
     }
-    run.steer(text, context);
+    run.steer(text, this.early.into(text, context));
     return run;
   }
 

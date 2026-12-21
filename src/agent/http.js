@@ -7,6 +7,8 @@
 //   POST /agent/stop   {run_id?}                            -> {run_id, stopped}
 //   POST /agent/intent {text, rewrite?, vocabulary?}        -> {instruction, reason, by, text?}  (is a
 //                      voice take meant for the agent? with rewrite, also the take cleaned up; never starts a run)
+//   POST /agent/early  {take, text, drop?}                 -> {app}  (a voice take's text so far: an "open X" at its head
+//                      is started now, before the take ends; drop takes the action back: early.js)
 //   POST /agent/memory/reset {}                             -> {reset: true}  (clears agent-memory.json,
 //                      the thread and its observations)
 //   GET  /agent/thread  -> {thread_id, observations, current_task, raw_messages (count), observed_until, ...}
@@ -76,6 +78,11 @@ export async function agentRoute(req, res, url, runs) {
     if (url.pathname === "/agent/stop") {
       const run = runs.stop(body.run_id);
       return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
+    }
+    if (url.pathname === "/agent/early") {
+      if (body.drop) { await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
+      const done = typeof body.text === "string" ? await runs.early.heard(body.take, body.text) : null;
+      return json(res, 200, { app: done?.app ?? null });
     }
     if (url.pathname === "/agent/intent") {
       if (typeof body.text !== "string") throw new Error("text is required");

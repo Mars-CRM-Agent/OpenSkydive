@@ -9,6 +9,9 @@ public sealed partial class HudModel
     DateTime takeStarted;
     int quickEmptyTakes;
     Task deliveryChain = Task.CompletedTask;
+    EarlyVoice? earlyVoice;
+    /// <summary>"Open &lt;app&gt;" at the head of a take starts while the user still speaks (EarlyVoice.cs).</summary>
+    EarlyVoice Early => earlyVoice ??= new EarlyVoice(client);
 
     public void ToggleListening()
     {
@@ -41,6 +44,7 @@ public sealed partial class HudModel
             voice.FinishNow();
             return;
         }
+        if (!send) Early.Drop();
         voice.Stop();
         IsListening = false;
         Notify();
@@ -50,10 +54,11 @@ public sealed partial class HudModel
     {
         Text = "";
         takeStarted = DateTime.UtcNow;
+        Early.NewTake();
         voice.Start(
             serviceUrl,
             voiceContinuous,
-            onPartial: partial => { Text = Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary); Notify(); },
+            onPartial: partial => { Text = Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary); Early.Heard(Text); Notify(); },
             onUtterance: utt =>
             {
                 var heard = Vocabulary.Correct(utt, AppPrefs.Shared.Vocabulary).Trim();
@@ -90,15 +95,16 @@ public sealed partial class HudModel
         var checkIntent = voiceChecksIntent;
         var rewrite = AppPrefs.Shared.VoiceRewrite;
         var vocabulary = Vocabulary.Terms(AppPrefs.Shared.Vocabulary);
+        var settled = Early.Settle(heard);
         if (!checkIntent)
         {
-            if (!rewrite) { Submit(heard); return; }
-            ListeningStatus = Loc.Format("Voice_Rewriting", heard);
-            Notify();
+            if (rewrite) { ListeningStatus = Loc.Format("Voice_Rewriting", heard); Notify(); }
             var prev = deliveryChain;
             deliveryChain = Task.Run(async () =>
             {
                 await prev;
+                await settled();
+                if (!rewrite) { dispatcher.TryEnqueue(() => Submit(heard)); return; }
                 var verdict = await client.IntentAsync(heard, rewrite: true, vocabulary: vocabulary, timeoutSeconds: 3);
                 dispatcher.TryEnqueue(() => Submit(verdict?.Text ?? heard));
             });
@@ -111,6 +117,7 @@ public sealed partial class HudModel
         deliveryChain = Task.Run(async () =>
         {
             await prevChain;
+            await settled();
             var verdict = await client.IntentAsync(heard, rewrite: rewrite, vocabulary: vocabulary);
             dispatcher.TryEnqueue(() =>
             {

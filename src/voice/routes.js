@@ -11,6 +11,11 @@
 //                                           is Mars Voice (mars.js), with &locale= and &phrases=.
 import { acceptWebSocket } from "./ws.js";
 import { MARS_VOICE, openMarsVoice } from "./mars.js";
+import { level } from "./gate.js";
+
+// Speech onset and the first words of a take, logged once each, so the time from speaking to the first text
+// and to the first action (agent/early.js) can be read from the service log.
+const ONSET_LEVEL = 0.01;
 
 async function body(req) {
   const chunks = [];
@@ -48,8 +53,9 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
   const ws = acceptWebSocket(req, socket);
   if (!ws) return true;
   const id = url.searchParams.get("model") ?? "";
-  let stream = null, closed = false;
+  let stream = null, closed = false, onset = 0, worded = false;
   const pending = [];
+  const opened = Date.now();
   ws.on("close", () => { closed = true; stream?.close(); });
   ws.on("message", (m) => {
     if (typeof m === "string") {
@@ -58,11 +64,13 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
     }
     // A Float32Array over a copy: frames are not 4-byte aligned in the receive buffer.
     const samples = new Float32Array(new Uint8Array(m).buffer, 0, m.length >> 2);
+    if (!onset && level(samples) > ONSET_LEVEL) { onset = Date.now(); log(`voice: speech began on ${id || "?"} ${onset - opened} ms into the take`); }
     stream ? stream.feed(samples) : pending.push(samples);
   });
   const open = id === MARS_VOICE ? (cb) => openMarsVoice(account, url.searchParams, cb, log) : (cb) => voice.open(id, cb);
   open((r) => {
     if (r.type === "error") { ws.send(JSON.stringify({ error: r.message })); ws.close(); return; }
+    if (!worded && r.text && r.text !== "…") { worded = true; log(`voice: first words on ${id || "?"} ${onset ? Date.now() - onset : "?"} ms after speech began`); }
     ws.send(JSON.stringify({ text: r.text, segment: r.segment, is_final: r.is_final, is_eof: r.is_eof }));
     if (r.is_eof) ws.close();
   }).then((s) => {
