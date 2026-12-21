@@ -33,7 +33,7 @@ test("token CRUD: hashed at rest, mode 0600, rejects high-risk apps, supports gr
   assert.ok(!raw.includes(created.token), "plaintext secret must never be written to disk");
   if (process.platform !== "win32") assert.equal(statSync(path).mode & 0o777, 0o600);
 
-  assert.throws(() => createToken({ name: "bad", apps: ["com.google.Chrome"], path, os: darwin }), /high risk/i);
+  assert.throws(() => createToken({ name: "bad", apps: ["com.apple.Terminal"], path, os: darwin }), /high risk/i);
 
   const list = listTokens(path);
   assert.equal(list.length, 1);

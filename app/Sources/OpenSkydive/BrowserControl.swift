@@ -1,7 +1,8 @@
-// Browser control, one browser at a time (issue #65; the service side is src/executor/browsers.js). Browsers are off
-// by default; the user turns one on in Settings › Browsers, or from the command bar after a task was refused in it.
-// Only this app writes the list: config.json "browserControl": ["chrome", …]. The service reads it before every input,
-// so a change applies at once, with no restart. Password managers and terminals have no switch.
+// Browser control, one switch per browser (issue #65; the service side is src/executor/browsers.js). Founder
+// 2026-12-22: browsers are on by default; the user turns one off in Settings › Browsers, and back on there or from the
+// command bar after a task was refused in it. Only this app writes the list of browsers turned off: config.json
+// "browserControlOff": ["safari", …]. The service reads it before every input, so a change applies at once.
+// Password managers and terminals have no switch.
 import AppKit
 
 enum BrowserControl {
@@ -10,7 +11,7 @@ enum BrowserControl {
         "safari": "Safari", "chrome": "Google Chrome", "edge": "Microsoft Edge", "firefox": "Firefox", "arc": "Arc",
         "brave": "Brave", "opera": "Opera", "vivaldi": "Vivaldi", "chromium": "Chromium", "zen": "Zen",
     ]
-    static let key = "browserControl"
+    static let key = "browserControlOff"
 
     private static var url: URL { ConfigFile.defaultURL }
 
@@ -19,15 +20,18 @@ enum BrowserControl {
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
-    /// The ids turned on, as the service reads them.
-    static func enabled() -> Set<String> { Set(readRoot()?[key] as? [String] ?? []) }
+    /// The ids that are on, as the service reads them: every browser but those turned off.
+    static func enabled() -> Set<String> {
+        guard let root = readRoot() else { return [] } // unreadable: the service treats every browser as off
+        return Set(names.keys).subtracting(root[key] as? [String] ?? [])
+    }
 
     /// Turns `id` on or off in the config file, keeping every other key. Returns false when the file could not be written.
     @discardableResult
     static func set(_ id: String, on: Bool) -> Bool {
         guard var root = readRoot() else { return false } // an unreadable file is never overwritten
         var ids = (root[key] as? [String] ?? []).filter { $0 != id }
-        if on { ids.append(id) }
+        if !on { ids.append(id) }
         if ids.isEmpty { root.removeValue(forKey: key) } else { root[key] = ids.sorted() }
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -763,9 +763,9 @@
   <data name="Rt_Fastandaccurate" xml:space="preserve"><value>又快又準</value></data>
   <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**中英混說辨識準**，**附標點**，占用記憶體少；每次停頓後出字；int8</value></data>
   <data name="Pane_Browsers" xml:space="preserve"><value>瀏覽器</value></data>
-  <data name="Pane_Browsers_Summary" xml:space="preserve"><value>瀏覽器預設不受控制。單獨開啟某個瀏覽器後，OpenSkydive 才能在其中點按和輸入。</value></data>
+  <data name="Pane_Browsers_Summary" xml:space="preserve"><value>OpenSkydive 可以在你的瀏覽器中點按和輸入。關閉某個瀏覽器，OpenSkydive 就不會再操作它。</value></data>
   <data name="Browsers_Section" xml:space="preserve"><value>允許 OpenSkydive 控制的瀏覽器</value></data>
-  <data name="Browsers_Footer" xml:space="preserve"><value>預設全部關閉。瀏覽器裡有你已登入的帳號，所以只開啟你希望 OpenSkydive 使用的那一個，最好搭配單獨的使用者設定檔。密碼管理工具和終端機永遠不會被控制。</value></data>
+  <data name="Browsers_Footer" xml:space="preserve"><value>預設開啟。瀏覽器裡有你已登入的帳號，不希望 OpenSkydive 使用的瀏覽器請關閉。密碼管理工具和終端機永遠不會被控制。</value></data>
   <data name="Browsers_Looking" xml:space="preserve"><value>正在尋找瀏覽器…</value></data>
   <data name="Browsers_ServiceDown" xml:space="preserve"><value>服務未執行，無法列出這台電腦上的瀏覽器。</value></data>
   <data name="Browsers_None" xml:space="preserve"><value>這台電腦上沒有找到支援的瀏覽器。</value></data>

@@ -763,9 +763,9 @@
   <data name="Rt_Fastandaccurate" xml:space="preserve"><value>Fast and accurate</value></data>
   <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**Accurate on mixed Chinese and English** with **punctuation**, light on memory; the text appears after each pause; int8</value></data>
   <data name="Pane_Browsers" xml:space="preserve"><value>Browsers</value></data>
-  <data name="Pane_Browsers_Summary" xml:space="preserve"><value>Browsers are not controlled by default. Turn one on to let OpenSkydive click and type in it.</value></data>
+  <data name="Pane_Browsers_Summary" xml:space="preserve"><value>OpenSkydive can click and type in your browsers. Turn one off to keep OpenSkydive out of it.</value></data>
   <data name="Browsers_Section" xml:space="preserve"><value>Browsers OpenSkydive may control</value></data>
-  <data name="Browsers_Footer" xml:space="preserve"><value>Off by default. A browser holds your signed-in accounts, so turn on only the one you want OpenSkydive to use, ideally with a separate profile. Password managers and terminals are never controlled.</value></data>
+  <data name="Browsers_Footer" xml:space="preserve"><value>On by default. A browser holds your signed-in accounts, so turn off any browser you do not want OpenSkydive to use. Password managers and terminals are never controlled.</value></data>
   <data name="Browsers_Looking" xml:space="preserve"><value>Looking for browsers…</value></data>
   <data name="Browsers_ServiceDown" xml:space="preserve"><value>The service is not running, so the browsers on this PC cannot be listed.</value></data>
   <data name="Browsers_None" xml:space="preserve"><value>No supported browser found on this PC.</value></data>

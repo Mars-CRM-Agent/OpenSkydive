@@ -27,9 +27,6 @@ pub struct Win {
     pub pid: u32,
     pub rect: (i32, i32, i32, i32),
     pub image: String,
-    /// The request's `allowBrowser`: this browser is on in Settings › Browsers (src/executor/browsers.js; on by default).
-    /// It unlocks browsers only; terminals and password managers stay refused (brief_focus.rs).
-    pub allow_browser: bool,
 }
 
 pub type Reply = Result<Map<String, Value>, String>;

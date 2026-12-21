@@ -53,7 +53,7 @@
           { "@type": "Question", "name": "多个 AI agent 或多个鼠标可以同时操作吗？",
             "acceptedAnswer": { "@type": "Answer", "text": "可以。多个 MCP 客户端或命令栏中的 act_together 调用会按应用分泳道并发执行，每个任务都会在屏幕上显示各自带名称标签的彩色虚拟鼠标。" } },
           { "@type": "Question", "name": "为什么 OpenSkydive 默认不操作浏览器、终端或密码管理器？",
-            "acceptedAnswer": { "@type": "Answer", "text": "出于安全考虑，浏览器默认不受控制，可在“设置 › 浏览器”中单独开启；密码管理器和终端永远不会被控制；本地服务也仅监听 127.0.0.1 并拒绝带 Origin 头的浏览器请求。" } }
+            "acceptedAnswer": { "@type": "Answer", "text": "浏览器默认可控，可在“设置 › 浏览器”中逐个关闭；密码管理器和终端永远不会被控制；本地服务也仅监听 127.0.0.1 并拒绝带 Origin 头的浏览器请求。" } }
         ]
       }
     ]
@@ -124,7 +124,7 @@
           <tr><td>2. 刚在系统设置里开启权限</td><td>在 macOS 开启“辅助功能”或“屏幕录制”后，请完全退出并重新打开一次 OpenSkydive，让系统把权限应用到执行助手。</td></tr>
           <tr><td>3. 通过外部 MCP 客户端调用</td><td>请保持 OpenSkydive 桌面应用处于运行状态，桌面端会订阅 <code>/events</code> 并在屏幕上绘制虚拟鼠标。</td></tr>
           <tr><td>4. 尚未配置模型或决策端</td><td>在「设置 → 模型」配置视觉/规划模型，或连接决策端（<code>openskydive claude</code> / <code>openskydive antigravity</code>）。</td></tr>
-          <tr><td>5. 目标应用属于受限类型</td><td>浏览器默认不受控制（可在“设置 › 浏览器”中单独开启），密码管理器和终端永远不会被控制，建议先用“计算器”或“备忘录”测试。</td></tr>
+          <tr><td>5. 目标应用属于受限类型</td><td>浏览器默认可控（可在“设置 › 浏览器”中逐个关闭），密码管理器和终端永远不会被控制，建议先用“计算器”或“备忘录”测试。</td></tr>
         </tbody>
       </table>
     </section>
@@ -177,7 +177,7 @@
         <dt>多个 AI agent 或多个鼠标可以同时操作吗？</dt>
         <dd>可以。多个 MCP 客户端或命令栏中的 <code>act_together</code> 调用会按应用分泳道并发执行，每个任务都会在屏幕上显示各自带名称标签的彩色虚拟鼠标。</dd>
         <dt>为什么 OpenSkydive 默认不操作浏览器、终端或密码管理器？</dt>
-        <dd>出于安全考虑，浏览器默认不受控制，可在“设置 › 浏览器”中单独开启；密码管理器和终端永远不会被控制；本地服务也仅监听 <code>127.0.0.1</code> 并拒绝带 <code>Origin</code> 头的浏览器请求。</dd>
+        <dd>浏览器默认可控，可在“设置 › 浏览器”中逐个关闭；密码管理器和终端永远不会被控制；本地服务也仅监听 <code>127.0.0.1</code> 并拒绝带 <code>Origin</code> 头的浏览器请求。</dd>
         <dt>遇到问题怎么快速自检？</dt>
         <dd>在终端运行 <code>openskydive doctor</code> 可一键检查原生执行器、权限状态与视觉模型配置。若仍未解决，可点击本页右下角客服按钮或发邮件至 <code>support@openskydive.bot</code>，附上系统版本与 doctor 输出。</dd>
       </dl>

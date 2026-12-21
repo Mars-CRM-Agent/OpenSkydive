@@ -92,7 +92,7 @@ export function notes(b, { request } = {}) {
     if (m.note) lines.push(`Note: ${m.note}`);
     const where = [m.app && `over ${m.app}`, m.window && `window "${m.window}"`, `at screen (${m.x}, ${m.y})`].filter(Boolean).join(", ");
     lines.push(`Pointed ${where}; ${m.source === "click" ? "marked by a click" : m.source === "voice" ? "marked by voice" : "marked by an agent"} at ${m.at}.`);
-    lines.push(`- marked: ${m.marked}`, `- close-up: ${m.closeup}`, `- full screen: ${m.shot}`, "");
+    lines.push(`- marked: ${m.marked}`, ...(m.web ? [`- web page, element boxed: ${m.web.file} (<${m.web.tag}> "${m.web.label}" at ${m.web.url})`] : []), `- close-up: ${m.closeup}`, `- full screen: ${m.shot}`, "");
   }
   if (b.forwarded?.length) {
     lines.push("## Forwarded");

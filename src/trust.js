@@ -14,7 +14,7 @@ export function trust([action, app], { path, log = console.log, os = platform } 
     if (!app || !["allow", "revoke"].includes(action)) throw new Error(`usage: openskydive trust allow|revoke ${os.appIdUsage} | list`);
     const id = bundleIdOf(app, os);
     if (action === "allow") {
-      if (!approve(id, path)) throw new Error(`${id} is high risk (a browser, password manager or terminal); OpenSkydive does not control it`);
+      if (!approve(id, path)) throw new Error(`${id} is high risk (a password manager, terminal or remote-control app); OpenSkydive does not control it`);
       log(`allowed: ${id}`);
     } else {
       log(revoke(id, path) ? `revoked: ${id}` : `${id} was not allowed`);

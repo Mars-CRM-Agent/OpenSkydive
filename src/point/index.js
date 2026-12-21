@@ -11,6 +11,7 @@ import { PointStore } from "./store.js";
 import { orcaCli, sendToModel, sendToOrca, sendToTerminal } from "./forward.js";
 import { sendToApp } from "./paste.js";
 import { remarkDarwin, shootDarwin } from "./shoot-darwin.js";
+import { webMark } from "./web.js";
 import { remarkWin32, shootWin32 } from "./shoot-win32.js";
 
 const clip = (s, n) => {
@@ -25,12 +26,13 @@ export const platformRemark = (os = process.platform) => (os === "win32" ? remar
 
 export class Points {
   // cfg: pointConfig() (config.js); vision: a Vision for model forwarding; shoot/send: test seams.
-  constructor(cfg, { vision = null, shoot = platformShoot(), remark = platformRemark(), now, send = {}, log = () => {} } = {}) {
+  constructor(cfg, { vision = null, shoot = platformShoot(), remark = platformRemark(), web = webMark, now, send = {}, log = () => {} } = {}) {
     this.cfg = cfg;
     this.vision = vision;
     this.brain = null; // () => the planner's ChatBrain or null, set by the service (http.js) for model forwarding
     this.shoot = shoot;
     this.remark = remark;
+    this.web = web; // the DOM element boxed in a web page (web.js), or null
     this.send = { orca: send.orca ?? sendToOrca, model: send.model ?? sendToModel, terminal: send.terminal ?? sendToTerminal, app: send.app ?? sendToApp };
     this.log = log;
     this.store = new PointStore(cfg.dir, now ? { now } : {});
@@ -76,6 +78,8 @@ export class Points {
       ...(where.display && { display: where.display }),
       ...paths,
     };
+    const web = app && this.web ? await this.web({ app, x: mark.x, y: mark.y, n, words, file: paths.marked.replace(/-marked\.png$/, "-web.png") }) : null;
+    if (web) mark.web = web;
     this.store.add(b, mark);
     this.log(`point: shot ${b.batch}#${n} at (${mark.x}, ${mark.y}) in ${Date.now() - t0} ms (${source})`);
     return { batch: b.batch, dir: b.dir, notes: `${b.dir}/notes.md`, mark };

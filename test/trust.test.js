@@ -28,7 +28,7 @@ test("trust allow, list and revoke round-trip", () => {
 
 test("trust refuses high-risk apps, junk ids and bad usage", () => {
   const path = scratch();
-  assert.equal(trust(["allow", "com.google.Chrome"], { path }), 2);
+  assert.equal(trust(["allow", "com.googlecode.iterm2"], { path }), 2);
   assert.equal(trust(["allow", "not an id"], { path }), 2);
   assert.equal(trust(["frobnicate", "com.apple.calculator"], { path }), 2);
   assert.deepEqual(listApproved(path), []);
@@ -44,7 +44,7 @@ test("on Windows, trust keys apps by image name or AUMID and refuses high-risk o
   const t = (args) => trustOn(args, { path, log: (l) => lines.push(l), os: win32 });
   assert.equal(t(["allow", "C:\\Windows\\System32\\Notepad.EXE"]), 0);
   assert.equal(t(["allow", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"]), 0);
-  assert.equal(t(["allow", "msedge"]), 2);
+  assert.equal(t(["allow", "cmd"]), 2);
   assert.equal(t(["allow", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App"]), 2);
   assert.equal(t(["revoke", "notepad"]), 0);
   assert.deepEqual(lines, ["allowed: notepad.exe", "allowed: Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "revoked: notepad.exe"]);

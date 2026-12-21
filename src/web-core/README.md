@@ -1,0 +1,21 @@
+# web-core
+
+The browser core OpenSkydive uses to work in a user's own Chromium browser (Chrome, Edge, Brave, Arc, Vivaldi,
+Chromium, Opera) over the Chrome DevTools Protocol. Plain JavaScript (ESM, Node >= 20), no dependencies, no imports
+from the rest of OpenSkydive, so other tools can use it as is.
+
+| Export | Does |
+|---|---|
+| `activePort(id)`, `envPorts()` | The browser's DevTools port: its `DevToolsActivePort` file, or `OPENSKYDIVE_BROWSER_CDP` |
+| `openBackground(id, url)` | Opens `url` in a background tab (no focus taken) and leases it |
+| `openPage(id)` | The leased page, else the front page: a `WebPage` |
+| `WebPage#clickText(text)` | Clicks the element whose accessible name or text matches, at its centre |
+| `WebPage#insertText(text)` | Inserts text into the focused element |
+| `WebPage#elementAt(x, y)`, `WebPage#markedShot(marks)` | The element under a viewport point; a PNG with numbered, captioned element boxes |
+| `CdpSocket`, `httpJson` (`./cdp-ws`) | Loopback-only WebSocket and HTTP JSON clients |
+
+Its users in this repository: `src/executor/web-route.js` (element clicks and typing), `src/agent/weblink.js`
+(background tabs), `src/point/web.js` (element-boxed point shots). See `docs/browser-control.md`.
+
+Versioning: the package version follows OpenSkydive's release version; a change to an export's behaviour is
+listed in CHANGELOG.md. License: MIT, as the rest of the repository.

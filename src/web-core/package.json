@@ -1,0 +1,9 @@
+{
+  "name": "@openskydive/web-core",
+  "version": "0.1.37",
+  "description": "Drive a user's own Chromium browser over the DevTools Protocol: background-tab leases, element lookup by accessible text, clicks and text input, element-boxed screenshots. Loopback only, no dependencies.",
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./web-cdp.js", "./cdp-ws": "./cdp-ws.js" },
+  "engines": { "node": ">=20" }
+}

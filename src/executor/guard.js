@@ -3,11 +3,9 @@
 // anything. The methods are replaced on the instance, so an executor's own calls between them
 // (strokes -> drag, clickText -> clickPoint) are checked too. Reads (ax, frame, hash, window, element,
 // typetarget) and reset pass unchecked. createExecutor (native/backend.js) returns executors guarded.
-// A browser that is on (browsers.js) passes; on Windows its helper requests carry allowBrowser, since the
-// helper refuses browsers by itself unless told so (native-win/src/input/brief_focus.rs).
+// A browser is checked against its switch (browsers.js): on by default, refused here once the user turns it off.
 import { allowedBrowser, assertNotHighRisk, highRiskApp } from "./highrisk.js";
 import { noteBrowserUse } from "./browsers.js";
-import { platform } from "../platform/index.js";
 
 // quit is not input: it asks the app to quit as its Quit menu does (highrisk.js), so it passes.
 export const INPUT_METHODS = ["click", "type", "key", "drag", "strokes", "scroll", "drawFront", "clickPoint", "dragPoints", "clickText"];
@@ -17,7 +15,6 @@ export const INPUT_METHODS = ["click", "type", "key", "drag", "strokes", "scroll
 export const INPUT_OPS = new Set(["click", "type", "key", "drag", "scroll"]);
 
 export function guardInputs(x, opts = {}) {
-  const tagBrowser = opts.tagBrowser ?? platform.name === "win32";
   if (x.highRisk) return x;
   // Each input that passes: a browser among them is noted for the one-time notice (browsers.js), unless opts.notice is false.
   const check = async (app) => { await assertNotHighRisk(app, opts); if (opts.notice !== false) noteBrowserUse(await allowedBrowser(app, opts)); };
@@ -31,10 +28,7 @@ export function guardInputs(x, opts = {}) {
   if (typeof client?.call === "function") {
     const call = client.call;
     client.call = async function guardedCall(op, args = {}, ...rest) {
-      if (INPUT_OPS.has(op) && args?.app) {
-        await check(args.app);
-        if (tagBrowser && await allowedBrowser(args.app, opts)) args = { ...args, allowBrowser: true };
-      }
+      if (INPUT_OPS.has(op) && args?.app) await check(args.app);
       return call.call(this, op, args, ...rest);
     };
   }

@@ -68,7 +68,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .agents: return String(ui: "Connect DeepSeek Harness, WorkBuddy, Doubao and other agents to OpenSkydive, and see which ones have called it.")
         case .service: return String(ui: "The local service that does the work: its status, endpoint, version and log.")
         case .permissions: return String(ui: "The macOS approvals OpenSkydive needs to see and control apps for you.")
-        case .browsers: return String(ui: "Browsers are not controlled by default. Turn one on to let OpenSkydive click and type in it.")
+        case .browsers: return String(ui: "OpenSkydive can click and type in your browsers. Turn one off to keep OpenSkydive out of it.")
         case .support: return String(ui: "Chat with the OpenSkydive team. Signed in, support sees your account; otherwise you chat as a guest.")
         }
     }

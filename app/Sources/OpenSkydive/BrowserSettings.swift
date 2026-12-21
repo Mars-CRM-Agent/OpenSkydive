@@ -32,7 +32,7 @@ struct BrowserSettings: View {
             } header: {
                 Text("Browsers OpenSkydive may control")
             } footer: {
-                Text("Off by default. A browser holds your signed-in accounts, so turn on only the one you want OpenSkydive to use, ideally with a separate profile. Password managers and terminals are never controlled.")
+                Text("On by default. A browser holds your signed-in accounts, so turn off any browser you do not want OpenSkydive to use. Password managers and terminals are never controlled.")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

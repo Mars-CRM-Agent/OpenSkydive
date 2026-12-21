@@ -19,7 +19,7 @@ test("answerApproval accepts the app in flight and remembers it", () => {
 });
 
 test("answerApproval declines high-risk, other and unidentified apps", () => {
-  assert.equal(answerApproval(ask("com.google.Chrome"), "com.google.Chrome").answer.action, "decline");
+  assert.equal(answerApproval(ask("com.apple.Terminal"), "com.apple.Terminal").answer.action, "decline");
   assert.equal(answerApproval(ask("com.apple.TextEdit", { riskLevel: "high" }), "com.apple.TextEdit").answer.action, "decline");
   assert.equal(answerApproval(ask("com.apple.TextEdit"), "com.apple.calculator").answer.action, "decline");
   assert.equal(answerApproval(ask("com.apple.TextEdit"), null).answer.action, "decline");
@@ -41,7 +41,7 @@ test("approve adds the app once and keeps other keys", () => {
 
 test("approve refuses high-risk apps and leaves the file alone", () => {
   const path = join(mkdtempSync(join(tmpdir(), "osd-approvals-")), "approvals.json");
-  assert.equal(approve("com.google.Chrome", path), false);
+  assert.equal(approve("com.1password.1password", path), false);
   assert.equal(approve("com.apple.Terminal", path), false);
   assert.deepEqual(listApproved(path), []);
 });

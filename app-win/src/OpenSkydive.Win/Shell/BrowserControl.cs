@@ -6,9 +6,9 @@ using Microsoft.UI.Xaml.Controls;
 namespace OpenSkydive.Win.Shell;
 
 /// <summary>
-/// Browser control, one browser at a time (issue #65; the service side is src/executor/browsers.js; macOS
-/// BrowserControl.swift). Browsers are off by default; the user turns one on in Settings › Browsers, or from the
-/// command bar after a task was refused in it. Only this app writes the list: config.json "browserControl".
+/// Browser control, one switch per browser (issue #65; the service side is src/executor/browsers.js; macOS
+/// BrowserControl.swift). Founder 2026-12-22: browsers are on by default; the user turns one off in Settings ›
+/// Browsers. Only this app writes the list of browsers turned off: config.json "browserControlOff".
 /// The service reads it before every input, so a change applies at once. Password managers and terminals have no switch.
 /// </summary>
 public static class BrowserControl
@@ -19,7 +19,7 @@ public static class BrowserControl
         ["chrome"] = "Google Chrome", ["edge"] = "Microsoft Edge", ["firefox"] = "Firefox", ["arc"] = "Arc", ["brave"] = "Brave",
         ["opera"] = "Opera", ["vivaldi"] = "Vivaldi", ["chromium"] = "Chromium", ["zen"] = "Zen",
     };
-    const string Key = "browserControl";
+    const string Key = "browserControlOff";
 
     static string ConfigPath
     {
@@ -38,22 +38,28 @@ public static class BrowserControl
         try { return JsonNode.Parse(File.ReadAllText(ConfigPath)) as JsonObject; } catch { return null; }
     }
 
-    public static HashSet<string> Enabled()
+    /// <summary>The ids turned off (an unreadable file: every browser, as the service reads it).</summary>
+    static HashSet<string> Off()
     {
+        var root = ReadRoot();
         var set = new HashSet<string>(StringComparer.Ordinal);
-        if (ReadRoot()?[Key] is JsonArray arr)
+        if (root is null) { set.UnionWith(Names.Keys); return set; }
+        if (root[Key] is JsonArray arr)
             foreach (var n in arr) if (n is JsonValue v && v.TryGetValue<string>(out var s)) set.Add(s);
         return set;
     }
+
+    /// <summary>The ids that are on: every browser but those turned off.</summary>
+    public static HashSet<string> Enabled() { var on = new HashSet<string>(Names.Keys, StringComparer.Ordinal); on.ExceptWith(Off()); return on; }
 
     /// <summary>Turns <paramref name="id"/> on or off, keeping every other key. False when the file could not be written.</summary>
     public static bool Set(string id, bool on)
     {
         var root = ReadRoot();
         if (root is null) return false;
-        var ids = Enabled();
+        var ids = Off();
         ids.Remove(id);
-        if (on) ids.Add(id);
+        if (!on) ids.Add(id);
         if (ids.Count == 0) root.Remove(Key);
         else { var arr = new JsonArray(); foreach (var s in ids.Order(StringComparer.Ordinal)) arr.Add(s); root[Key] = arr; }
         try

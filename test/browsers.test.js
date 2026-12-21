@@ -57,17 +57,17 @@ test("turning a browser off applies to the very next input, even for a name reso
   assert.equal(enabledBrowsers().size, 0, "an unreadable file turns every browser off");
 });
 
-test("a guarded executor sends input to a browser that is on, tags it for the Windows helper, and refuses one that is off", async () => {
+test("a guarded executor sends input to a browser that is on and refuses one that is off", async () => {
   const sent = [];
   const x = { async click(app) { sent.push(["click", app]); return "ok"; }, client: { async call(op, args) { sent.push([op, args]); return {}; } } };
-  guardInputs(x, { resolve: null, tagBrowser: true, notice: false });
+  guardInputs(x, { resolve: null, notice: false });
   save(OFF_ALL_BUT("edge"));
   assert.equal(await x.click("Microsoft Edge", [1, 1]), "ok");
   await x.client.call("type", { app: "msedge.exe", text: "hi" });
   await x.client.call("type", { app: "notepad.exe", text: "hi" });
   await assert.rejects(x.click("Google Chrome", [1, 1]), (e) => e instanceof HighRiskError && /Google Chrome is a browser the user turned off/.test(e.message));
   await assert.rejects(x.client.call("key", { app: "wt.exe", key: "a" }), /high-risk: Windows Terminal is a terminal/);
-  assert.deepEqual(sent, [["click", "Microsoft Edge"], ["type", { app: "msedge.exe", text: "hi", allowBrowser: true }], ["type", { app: "notepad.exe", text: "hi" }]]);
+  assert.deepEqual(sent, [["click", "Microsoft Edge"], ["type", { app: "msedge.exe", text: "hi" }], ["type", { app: "notepad.exe", text: "hi" }]]);
 });
 
 test("Settings › Browsers lists the installed browsers of this OS with their switch", () => {

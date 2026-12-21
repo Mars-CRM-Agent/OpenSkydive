@@ -25,8 +25,7 @@ impl Router {
             None => main(app)?,
         };
         let r = geom::frame_rect(h);
-        let win = Win { hwnd: h.0 as isize, pid: app.pid, rect: (r.left, r.top, r.right - r.left, r.bottom - r.top), image: app.image.clone(),
-            allow_browser: req.get("allowBrowser").and_then(Value::as_bool).unwrap_or(false) };
+        let win = Win { hwnd: h.0 as isize, pid: app.pid, rect: (r.left, r.top, r.right - r.left, r.bottom - r.top), image: app.image.clone() };
         let size = size_of(req).or_else(|| lock(&shared().frames).get(&win.hwnd).map(|f| f.size));
         Ok((win, size))
     }

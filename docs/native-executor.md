@@ -60,9 +60,9 @@ tabs with `session-send`.
 `app` is a bundle id, an app name or an `.app` path; the helper resolves it to a running pid and launches the
 app in the background (`NSWorkspace.openApplication`, `activates = false`) when it is not running.
 
-High-risk apps (`HIGH_RISK` in `src/executor/approvals.js`: browsers, password managers, terminals) get no
-input, except a browser the user turned on in Settings › Browsers (`src/executor/browsers.js`: config.json
-`browserControl`, written only by the app and read again before every input, so turning it off applies at once): the service refuses a plan on one before its first step and every input method of the executor throws
+High-risk apps (`HIGH_RISK` in `src/executor/approvals.js`: password managers, terminals, consent and remote UI) get no
+input, nor does a browser the user turned off in Settings › Browsers (browsers are on by default;
+`docs/browser-control.md`). For those the service refuses a plan on one before its first step and every input method of the executor throws
 `high-risk: ...` before a request reaches the helper (`src/executor/highrisk.js`, `src/executor/guard.js`; a name is
 resolved to its bundle id first). Reads (`ax`, `frame`, `hash`, `window`, `element`), `pid`, `reset` and `quit`
 pass. The built-in agent ends its run with the reason in the user's language.

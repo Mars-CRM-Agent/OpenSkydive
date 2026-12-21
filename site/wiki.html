@@ -64,7 +64,7 @@
           { "@type": "Question", "name": "Can several AI agents or cursors work at the same time?",
             "acceptedAnswer": { "@type": "Answer", "text": "Yes. Multiple MCP clients or an act_together call in the command bar run concurrently in per-app lanes, each with its own coloured, named cursor on screen." } },
           { "@type": "Question", "name": "Why did OpenSkydive refuse to control my browser or terminal?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Browsers are not controlled by default for safety; turn one on in Settings › Browsers. Password managers and terminals are never controlled. The local service also listens only on 127.0.0.1 and refuses browser Origin requests." } }
+            "acceptedAnswer": { "@type": "Answer", "text": "Browsers are controlled by default; turn any of them off in Settings › Browsers. Password managers and terminals are never controlled. The local service also listens only on 127.0.0.1 and refuses browser Origin requests." } }
         ]
       }
     ]
@@ -135,7 +135,7 @@
           <tr><td>2. Permissions just enabled</td><td>After toggling Accessibility or Screen Recording in macOS System Settings, quit OpenSkydive completely and reopen it once.</td></tr>
           <tr><td>3. Driving via external MCP</td><td>Keep the OpenSkydive desktop app running so it subscribes to <code>/events</code> and renders the virtual cursor overlay.</td></tr>
           <tr><td>4. Model or decider missing</td><td>In Settings → Model configure a vision/planner model, or attach a decider (<code>openskydive claude</code> / <code>openskydive antigravity</code>).</td></tr>
-          <tr><td>5. Restricted app</td><td>Browsers are off by default (turn one on in Settings › Browsers); password managers and terminals are never controlled. Test with Calculator or Notes first.</td></tr>
+          <tr><td>5. Restricted app</td><td>Browsers are on by default (turn one off in Settings › Browsers); password managers and terminals are never controlled. Test with Calculator or Notes first.</td></tr>
         </tbody>
       </table>
     </section>
@@ -188,7 +188,7 @@
         <dt>Can several AI agents or cursors work at the same time?</dt>
         <dd>Yes. Multiple MCP clients or an <code>act_together</code> call in the command bar run concurrently in per-app lanes, each with its own coloured, named cursor on screen.</dd>
         <dt>Why did OpenSkydive refuse to control my browser or terminal?</dt>
-        <dd>Browsers are not controlled by default for safety; turn one on in Settings › Browsers. Password managers and terminals are never controlled. The local service also listens only on <code>127.0.0.1</code> and refuses browser <code>Origin</code> requests.</dd>
+        <dd>Browsers are controlled by default; turn any of them off in Settings › Browsers. Password managers and terminals are never controlled. The local service also listens only on <code>127.0.0.1</code> and refuses browser <code>Origin</code> requests.</dd>
         <dt>How do I diagnose a setup problem?</dt>
         <dd>Run <code>openskydive doctor</code> in Terminal to inspect the native executor, permission status and configured model. If you still need help, click the support button on this page or email <code>support@openskydive.bot</code> with your OS version and doctor output.</dd>
       </dl>
