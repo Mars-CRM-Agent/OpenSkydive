@@ -9,7 +9,7 @@ import { readBmp, stitch } from "./stitch.js";
 import { encodePng } from "../executor/native/png.js";
 import { remarkDarwin } from "./shoot-darwin.js";
 
-const run = (file, args, timeout = 15000) => new Promise((ok, fail) =>
+const run = (file, args, timeout = 30000) => new Promise((ok, fail) =>
   execFile(file, args, { timeout, maxBuffer: 1 << 20 }, (e, out, err) => (e ? fail(new Error(`${file.split("/").pop()}: ${String(err || e.message).trim()}`)) : ok(String(out).trim()))));
 const jxa = (src, arg) => run("/usr/bin/osascript", ["-l", "JavaScript", "-e", src, JSON.stringify(arg)]);
 

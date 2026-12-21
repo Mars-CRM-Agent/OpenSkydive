@@ -4,7 +4,8 @@
 // Points are global screen points with a top-left origin on the main display (PointerContext.swift).
 import { execFile } from "node:child_process";
 
-const run = (file, args, timeout = 10000) => new Promise((ok, fail) =>
+// 30 s: osascript and screencapture can take over 10 s on a loaded Mac (seen in a VM on a busy host).
+const run = (file, args, timeout = 30000) => new Promise((ok, fail) =>
   execFile(file, args, { timeout, maxBuffer: 1 << 20 }, (e, out, err) => (e ? fail(new Error(`${file.split("/").pop()}: ${String(err || e.message).trim()}`)) : ok(String(out).trim()))));
 
 const jxa = (src, arg) => run("/usr/bin/osascript", ["-l", "JavaScript", "-e", src, JSON.stringify(arg)]);
@@ -97,7 +98,7 @@ function run(argv) {
 export async function shootDarwin({ x = null, y = null, n = 1, caption = "", radius = 46, close = [560, 340], onGrab }, paths) {
   const where = JSON.parse(await jxa(WHERE, { x, y }));
   const d = where.display;
-  await run("/usr/sbin/screencapture", ["-x", "-t", "png", "-R", `${d.x},${d.y},${d.width},${d.height}`, paths.shot], 15000);
+  await run("/usr/sbin/screencapture", ["-x", "-t", "png", "-R", `${d.x},${d.y},${d.width},${d.height}`, paths.shot], 30000);
   onGrab?.();
   const scale = where.scale || 1;
   const px = Math.round((where.x - d.x) * scale), py = Math.round((where.y - d.y) * scale);
