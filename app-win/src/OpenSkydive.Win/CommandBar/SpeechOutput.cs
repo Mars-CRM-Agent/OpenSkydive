@@ -122,6 +122,7 @@ public sealed class SpeechOutput : IDisposable
             var created = new SpeechSynthesizer();
             created.SetOutputToDefaultAudioDevice();
             created.SpeakCompleted += (_, e) => Ended(e.Prompt, e.Cancelled ? "cancelled" : "done");
+            created.SpeakStarted += (_, _) => { lock (gate) Log("audible"); }; // first sound, for latency in the e2e logs
             synth = created;
             return synth;
         }

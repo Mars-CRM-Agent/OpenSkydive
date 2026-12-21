@@ -79,6 +79,10 @@ final class SpeechOutput: NSObject, AVSpeechSynthesizerDelegate {
         return pattern?.matches(in: lower, range: range).compactMap { Range($0.range, in: lower).map { String(lower[$0]) } } ?? []
     }
 
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        Task { @MainActor in self.log("audible") } // first sound: the e2e logs measure latency from "speak" to here
+    }
+
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         let text = utterance.speechString
         Task { @MainActor in self.ended(text, "done") }
