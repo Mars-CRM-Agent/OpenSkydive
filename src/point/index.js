@@ -9,7 +9,7 @@
 import { mkdirSync } from "node:fs";
 import { PointStore } from "./store.js";
 import { orcaCli, sendToModel, sendToOrca, sendToTerminal } from "./forward.js";
-import { sendToApp } from "./paste.js";
+import { looseAppName, sendToApp } from "./paste.js";
 import { remarkDarwin, shootDarwin } from "./shoot-darwin.js";
 import { remarkWin32, shootWin32 } from "./shoot-win32.js";
 import { longShotDarwin } from "./long-darwin.js";
@@ -35,6 +35,8 @@ export class Points {
     this.remark = remark;
     this.long = long; // long (scrolling) shots of the window under the pointer, long-darwin.js
     this.send = { orca: send.orca ?? sendToOrca, model: send.model ?? sendToModel, terminal: send.terminal ?? sendToTerminal, app: send.app ?? sendToApp };
+    // An installed app named like a bot that Orca does not have (macOS only), for the orca -> app fallback.
+    this.findApp = send.findApp ?? ((name) => (process.platform === "darwin" ? looseAppName(name) : null));
     this.log = log;
     this.store = new PointStore(cfg.dir, now ? { now } : {});
     this.queue = Promise.resolve(); // shots are taken one at a time, so numbers follow the order said
@@ -125,13 +127,18 @@ export class Points {
     const b = this.get(batch);
     if (!b || !b.marks.length) throw new Error(batch ? `no point batch "${batch}"` : "no point shots yet");
     const f = this.cfg.forward;
-    const kind = target ?? f.target;
+    let kind = target ?? f.target;
     const rec = { at: new Date().toISOString(), target: kind };
     try {
-      const r = kind === "model" ? await this.send.model(b, { brain: this.brain, vision: this.vision, message })
-        : kind === "app" ? await this.send.app(b, { app: to, message, keys: appKeysFor(f.apps, to), send: send === true })
-        : kind === "terminal" ? await this.send.terminal(b, { terminal: to ?? f.terminal, message, prefix: f.prefix, cli: orcaCli(f) })
-        : await this.send.orca(b, { bot: to ?? f.bot, chat: chat ?? f.chat, message, prefix: f.prefix, cli: orcaCli(f) });
+      const r = await this.#sendAs(kind, b, { to, chat, message, send }).catch((e) => {
+        // A spoken "send it to DeepSeek Harness" can reach the planner as an Orca bot: when Orca has no such bot
+        // and an app of that name is installed, the batch is pasted into that app and sent there instead.
+        const app = kind === "orca" && to && /no chat found for bot/.test(e.message) ? this.findApp(to) : null;
+        if (!app) throw e;
+        kind = rec.target = "app";
+        this.log(`point: no Orca bot "${to}", pasting into the app ${app}`);
+        return this.#sendAs("app", b, { to: app, message, send: true });
+      });
       Object.assign(rec, { ok: true, to: r.to, ...(r.reply && { reply: String(r.reply).slice(0, 2000) }) });
       b.forwarded = [...(b.forwarded ?? []), rec];
       this.store.write(b);
@@ -144,5 +151,13 @@ export class Points {
       this.store.write(b);
       throw e;
     }
+  }
+
+  #sendAs(kind, b, { to, chat, message, send }) {
+    const f = this.cfg.forward;
+    return kind === "model" ? this.send.model(b, { brain: this.brain, vision: this.vision, message })
+      : kind === "app" ? this.send.app(b, { app: to, message, keys: appKeysFor(f.apps, to), send: send === true })
+      : kind === "terminal" ? this.send.terminal(b, { terminal: to ?? f.terminal, message, prefix: f.prefix, cli: orcaCli(f) })
+      : this.send.orca(b, { bot: to ?? f.bot, chat: chat ?? f.chat, message, prefix: f.prefix, cli: orcaCli(f) });
   }
 }

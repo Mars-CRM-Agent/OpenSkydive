@@ -89,6 +89,23 @@ test("forward: a failed send is recorded and the batch stays open", async () => 
   assert.equal(b.batch, a.batch);
 });
 
+test("forward: no Orca bot of that name but an installed app: pasted into the app and sent", async () => {
+  const pasted = [];
+  const points = make({ send: {
+    orca: async () => { throw new Error("orca: no chat found for bot DeepSeek Harness"); },
+    app: async (b, o) => { pasted.push(o); return { target: "app", to: o.app, reply: "pasted" }; },
+    findApp: (n) => (n === "DeepSeek Harness" ? "DeepSeek Harness" : null),
+  } });
+  const a = await points.capture({ said: "这个" });
+  const r = await points.forward({ target: "orca", to: "DeepSeek Harness" });
+  assert.equal(r.to, "DeepSeek Harness");
+  assert.equal(pasted[0].send, true);
+  const rec = points.get(a.batch).forwarded[0];
+  assert.deepEqual([rec.target, rec.ok], ["app", true]);
+  await points.capture({ said: "那里" });
+  await assert.rejects(points.forward({ target: "orca", to: "Nobody" }), /no chat found|no bot/);
+});
+
 test("orca: the CLI gets a handoff to the bot with the notes as body", async () => {
   const points = make();
   const a = await points.capture({ said: "我要把这个效果加到我们的产品当中" });
