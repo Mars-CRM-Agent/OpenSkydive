@@ -27,13 +27,15 @@
 
 The [everyday benchmark on openskydive.bot](https://openskydive.bot/benchmarks-everyday.html?utm_source=github&utm_medium=readme) gives ten tasks people use to show off computer-use agents to three tools: OpenSkydive, Skydive (the computer use in OpenAI's ChatGPT app) and Freefall. Each tool got the same one-sentence instruction once, on camera. An independent readback of the app's state decided pass or fail, never the tool's own answer (180 s cap). Every figure below comes from [everyday.json](https://openskydive.bot/benchmarks/everyday.json).
 
-**OpenSkydive** 8/10 passed (median 30.6 s over its passes) · **Skydive (ChatGPT app)** 9/10 passed (median 10.2 s over its passes) · **Freefall** 4/10 passed (median 14.7 s over its passes)
+**OpenSkydive** 6/8 passed (median 24.1 s over its passes) · **Skydive (ChatGPT app)** 9/10 passed (median 10.2 s over its passes) · **Freefall** 4/10 passed (median 14.7 s over its passes)
+
+Not applicable to OpenSkydive since v0.1.36 (browsers are not controlled by default), so not counted: Play 2048 in Chrome, Write an HTML page in TextEdit.
 
 | # | Task | OpenSkydive | Skydive (ChatGPT app) | Freefall |
 |---|---|---|---|---|
 | 1 | [Turn on Dark Mode](https://openskydive.bot/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 10.2 s | ✅ 10.0 s | ✅ 4.9 s |
-| 2 | [Play 2048 in Chrome](https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 28.6 s | ✅ 9.8 s | ✅ 89.3 s |
-| 3 | [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 43.9 s | ✅ 30.4 s | ❌ 180.0 s |
+| 2 | [Play 2048 in Chrome](https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ➖ N/A (v0.1.36+) | ✅ 9.8 s | ✅ 89.3 s |
+| 3 | [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ➖ N/A (v0.1.36+) | ✅ 30.4 s | ❌ 180.0 s |
 | 4 | [Write a letter in Pages](https://openskydive.bot/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 11.6 s | ✅ 10.2 s | ✅ 7.0 s |
 | 5 | [Change a Keynote chart](https://openskydive.bot/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme) | ✅ 16 s ±2 | ✅ 9.9 s | ❌ 180.8 s |
 | 6 | [Find the red frame in QuickTime](https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme) | ✅ 53.9 s | ✅ 42.2 s | ❌ 180.2 s |
@@ -54,13 +56,13 @@ Each run below is a GIF of the real side-by-side recording, started together at 
 
 > “Play 2048: press up, left, down, right five times.”
 
-<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-400a5be4.gif" width="640" alt="Play 2048 in Chrome: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 28.6 s · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 89.3 s"></a><br><sub>OpenSkydive ✅ 28.6 s · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 89.3 s · 7× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-740b2111.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-400a5be4.gif" width="640" alt="Play 2048 in Chrome: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ➖ N/A (v0.1.36+) · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 89.3 s"></a><br><sub>OpenSkydive ➖ N/A (v0.1.36+) · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 89.3 s · 7× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-740b2111.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
 
 ### 3. Write an HTML page in TextEdit
 
 > “In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.”
 
-<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-5fce4e9e.gif" width="720" alt="Write an HTML page in TextEdit: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 43.9 s · Skydive (ChatGPT app) ✅ 30.4 s · Freefall ❌ 180.0 s"></a><br><sub>OpenSkydive ✅ 43.9 s · Skydive (ChatGPT app) ✅ 30.4 s · Freefall ❌ 180.0 s · Freefall would have asked a person 9× · 4× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6184ade0.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-5fce4e9e.gif" width="720" alt="Write an HTML page in TextEdit: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ➖ N/A (v0.1.36+) · Skydive (ChatGPT app) ✅ 30.4 s · Freefall ❌ 180.0 s"></a><br><sub>OpenSkydive ➖ N/A (v0.1.36+) · Skydive (ChatGPT app) ✅ 30.4 s · Freefall ❌ 180.0 s · Freefall would have asked a person 9× · 4× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6184ade0.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
 
 ### 4. Write a letter in Pages
 

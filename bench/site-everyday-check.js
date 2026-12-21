@@ -72,8 +72,9 @@ for (const dir of DIRS) {
 // OpenSkydive's hosted models go by their Mars names only; the vendor model behind them is never published.
 for (const r of d.results.filter((x) => x.tool === "osd")) check(/^Mars-\d+(\.\d+)? [A-Z][a-z]+( \([a-z]+\))?$/.test(r.model), `json: OpenSkydive model "${r.model}" is not a Mars name`);
 for (const t of d.tools) {
-  const rs = d.results.filter((r) => r.tool === t.id);
-  check(rs.filter((r) => r.pass).length === t.passes, `json: ${t.id} passes do not add up`);
+  // A take marked Not applicable stays published but leaves its tool's score.
+  const rs = d.results.filter((r) => r.tool === t.id && !r.not_applicable);
+  check(rs.filter((r) => r.pass).length === t.passes && rs.length === t.total, `json: ${t.id} passes do not add up`);
 }
 console.log(`${origin}: ${pages} pages, ${d.results.length} takes, ${d.scenarios.length} videos checked`);
 if (fails.length) { console.log(`FAIL (${fails.length})\n- ${fails.join("\n- ")}`); process.exit(1); }

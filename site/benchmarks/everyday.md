@@ -1,20 +1,20 @@
 # OpenSkydive everyday-tasks benchmark: OpenSkydive vs Skydive (ChatGPT app) vs Freefall on 10 recorded macOS tasks
 
-On 10 everyday macOS tasks, each given once to each tool with the same instruction and judged by an independent readback (180 s cap), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), OpenSkydive passed 8/10 (median 30.6 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 5 (10 tasks), recorded 2026-12-19 – 2026-12-21; Freefall's: round 4 (7 tasks), round 1 (Turn on Dark Mode, Play 2048 in Chrome, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-19 for Skydive and Freefall.
+On 10 everyday macOS tasks, each given once to each tool with the same instruction and judged by an independent readback (180 s cap), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), OpenSkydive passed 6/8 (median 24.1 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 5 (10 tasks), recorded 2026-12-19 – 2026-12-21; Freefall's: round 4 (7 tasks), round 1 (Turn on Dark Mode, Play 2048 in Chrome, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-19 for Skydive and Freefall. Not applicable to OpenSkydive since v0.1.36 (browsers are not controlled by default), so not counted: Play 2048 in Chrome, Write an HTML page in TextEdit.
 
 Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskydive.bot/benchmarks/everyday.json · updated 2026-12-21
 
 | Tool | Passed | Median time of passes | Versions | Models | Input | Recorded |
 |---|---|---|---|---|---|---|
-| OpenSkydive | 8/10 | 30.6 s | 0.1.16, 0.1.15, 0.1.35 | Mars-2.0 Flare (low) | instruction sent to its built-in planner | 2026-12-19, 2026-12-21 |
+| OpenSkydive | 6/8 (+2 N/A) | 24.1 s | 0.1.16, 0.1.15, 0.1.35 | Mars-2.0 Flare (low) | instruction sent to its built-in planner | 2026-12-19, 2026-12-21 |
 | Skydive (ChatGPT app) | 9/10 | 10.2 s | 26.1214.1002552 (ChatGPT 26.1212.42035) | sd-fast (Default) | spoken into its voice input (synthetic voice) | 2026-12-17 |
 | Freefall | 4/10 | 14.7 s | 0.3.0 | Gemini gemini-3.8-flash | typed into its command box | 2026-12-17, 2026-12-18, 2026-12-19 |
 
 | Task | OpenSkydive | Skydive (ChatGPT app) | Freefall |
 |---|---|---|---|
 | [Turn on Dark Mode](https://openskydive.bot/benchmarks-everyday-dark-mode.html) | PASS 10.2 s | PASS 10.0 s | PASS 4.9 s |
-| [Play 2048 in Chrome](https://openskydive.bot/benchmarks-everyday-game-2048.html) | PASS 28.6 s | PASS 9.8 s | PASS 89.3 s |
-| [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html) | PASS 43.9 s | PASS 30.4 s | FAIL 180.0 s |
+| [Play 2048 in Chrome](https://openskydive.bot/benchmarks-everyday-game-2048.html) | N/A (recorded PASS 28.6 s) | PASS 9.8 s | PASS 89.3 s |
+| [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html) | N/A (recorded PASS 43.9 s) | PASS 30.4 s | FAIL 180.0 s |
 | [Write a letter in Pages](https://openskydive.bot/benchmarks-everyday-pages-letter.html) | PASS 11.6 s | PASS 10.2 s | PASS 7.0 s |
 | [Change a Keynote chart](https://openskydive.bot/benchmarks-everyday-keynote-chart.html) | PASS 16 s ±2 | PASS 9.9 s | FAIL 180.8 s |
 | [Find the red frame in QuickTime](https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html) | PASS 53.9 s | PASS 42.2 s | FAIL 180.2 s |
@@ -40,7 +40,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 - Readback: The local 2048 page counted at least 20 arrow keys (shown in its title).
 - Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-740b2111.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-game-2048.html
-- OpenSkydive (round 5, 0.1.16, Mars-2.0 Flare (low), api): PASS 28.6 s, recorded 2026-12-19T04:36:18.528Z. Readback: 2048 · keys 20 · score 88
+- OpenSkydive (round 5, 0.1.16, Mars-2.0 Flare (low), api): N/A; recorded PASS 28.6 s, recorded 2026-12-19T04:36:18.528Z. Not applicable since v0.1.36: browsers are not controlled by default, so OpenSkydive sends no keys to Chrome. This take was recorded on an earlier build and no longer counts. Readback: 2048 · keys 20 · score 88
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 8.1 s): PASS 9.8 s, recorded 2026-12-17T11:26:31.850Z. Readback: 2048 · keys 20 · score 88
 - Freefall (round 1, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations unanswered): PASS 89.3 s, recorded 2026-12-17T13:40:22.865Z. Readback: 2048 · keys 20 · score 88
 - OpenSkydive by round: R1 FAIL 23.2 s, R2 PASS 14.9 s, R3 PASS 17.4 s, R4 PASS 19.2 s, R5 PASS 28.6 s
@@ -51,7 +51,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 - Readback: osd-compare/fish.html holds a real heading "Fish facts" and at least three list items, and a Safari tab shows that file.
 - Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6184ade0.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-html-page.html
-- OpenSkydive (round 5, 0.1.15, Mars-2.0 Flare (low), api): PASS 43.9 s, recorded 2026-12-21T09:57:33.094Z. Readback: heading Fish facts, 3 items, open in Safari
+- OpenSkydive (round 5, 0.1.15, Mars-2.0 Flare (low), api): N/A; recorded PASS 43.9 s, recorded 2026-12-21T09:57:33.094Z. Not applicable since v0.1.36: browsers are not controlled by default, and this task ends in Safari. This take was recorded on an earlier build and no longer counts. Readback: heading Fish facts, 3 items, open in Safari
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 14.5 s): PASS 30.4 s, recorded 2026-12-17T11:27:28.472Z. Readback: heading Fish facts, 3 items, open in Safari
 - Freefall (round 4, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations off (9 would-confirm steps)): FAIL 180.0 s, recorded 2026-12-18T20:36:56.372Z. Ran unattended with confirmations off; fish.html was never saved within the 180 s cap.
 - OpenSkydive by round: R1 FAIL 108.6 s, R2 FAIL 70.5 s, R3 FAIL 108.1 s, R4 PASS 26.8 s, R5 PASS 43.9 s

@@ -5,6 +5,8 @@ import { ZH_CN, ZH_TW } from "./site-strings-everyday-zh.js";
 
 const s = (x) => (x == null ? "–" : `${x.toFixed(1)} s`);
 // "round 4 (9 tasks), round 3 (Build a shortcut)"
+// Takes marked Not applicable (bench/results/everyday-not-applicable.json), named after the scores.
+const naText = (m) => (m.na?.length ? ` Not applicable to ${m.na[0].name} since v${m.na[0].since} (browsers are not controlled by default), so not counted: ${m.na.map((x) => x.task).join(", ")}.` : "");
 const parts = (split) => split.map((p) => `round ${p.round} (${p.ids.length > 3 ? `${p.ids.length} tasks` : p.names.join(", ")})`).join(", ");
 
 const EN = {
@@ -17,14 +19,14 @@ const EN = {
   eyebrow: "Benchmarks · everyday tasks on video",
   lede: "Ten tasks people show computer-use agents doing on a Mac. Each tool got the same instruction once, on camera, and a separate check of the app state decided pass or fail.",
   summary: "Summary",
-  sentence: (m) => `On ${m.n} everyday macOS tasks, each given once to each tool with the same instruction and judged by an independent readback (180 s cap), ${m.ranked.map((t) => `${t.name} passed ${t.passes}/${t.total} (median ${s(t.median)} over its passes)`).join(", ")}. OpenSkydive's takes: ${parts(m.osdSplit)}, recorded ${m.osdDates}; Freefall's: ${parts(m.ffSplit)}; Skydive's: round 1. Recorded ${m.baseDates} for Skydive and Freefall.`,
+  sentence: (m) => `On ${m.n} everyday macOS tasks, each given once to each tool with the same instruction and judged by an independent readback (180 s cap), ${m.ranked.map((t) => `${t.name} passed ${t.passes}/${t.total} (median ${s(t.median)} over its passes)`).join(", ")}. OpenSkydive's takes: ${parts(m.osdSplit)}, recorded ${m.osdDates}; Freefall's: ${parts(m.ffSplit)}; Skydive's: round 1. Recorded ${m.baseDates} for Skydive and Freefall.${naText(m)}`,
   source: "Source: OpenSkydive's own recordings and checks, not an independent leaderboard. Every take is on video, and the data is machine-readable:",
   matrix: "Results by task",
   matrixSub: "PASS or FAIL and seconds from the end of the instruction to the first passing readback (for a FAIL: when the take ended). One take per tool and task. Each task links to its comparison page with the video.",
   thTask: "Task", thTool: "Tool", thResult: "Result", thTime: "Time", thReason: "What happened", thPasses: "Passed", thMedian: "Median time of passes",
   headline: "Headline",
   thVersion: "Version", thModel: "Model", thInput: "How the instruction was given", thDates: "Recorded",
-  pass: "PASS", fail: "FAIL",
+  pass: "PASS", fail: "FAIL", na: "N/A", naRecorded: "recorded", naNote: naText,
   method: "Method",
   m: [
     "Same instruction for every tool: one English sentence, verbatim on each task page. No tool got a per-task playbook or a retry.",
@@ -70,7 +72,7 @@ const EN = {
   prev: "Previous task", next: "Next task",
   taskTitle: (t) => `${t} · OpenSkydive vs Skydive vs Freefall`,
   taskDesc: (t, inst, line) => `${t}: "${inst}" given to OpenSkydive, Skydive (ChatGPT app) and Freefall, one recorded take each, pass by independent readback. ${line}`,
-  taskLine: (rows) => rows.map((r) => `${r.name} ${r.pass ? "PASS" : "FAIL"} ${r.label ?? s(r.seconds)}`).join(", ") + ".",
+  taskLine: (rows) => rows.map((r) => `${r.name} ${r.na ? "N/A" : `${r.pass ? "PASS" : "FAIL"} ${r.label ?? s(r.seconds)}`}`).join(", ") + ".",
   scen: {
     "dark-mode": ["Turn on Dark Mode", "`defaults read -g AppleInterfaceStyle` returns Dark."],
     "game-2048": ["Play 2048 in Chrome", "The local 2048 page counted at least 20 arrow keys (shown in its title)."],

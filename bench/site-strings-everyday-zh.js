@@ -4,6 +4,10 @@ const s = (x) => (x == null ? "–" : `${x.toFixed(1)} 秒`);
 // "第 4 轮（9 项）、第 3 轮（新建一个快捷指令）"
 const parts = (split, tasks = "项", sep = "、") => split.map((p) => `第 ${p.round} ${tasks === "项" ? "轮" : "輪"}（${p.ids.length > 3 ? `${p.ids.length} ${tasks}` : p.names.join(sep)}）`).join(sep);
 
+// Takes marked Not applicable (bench/results/everyday-not-applicable.json), named after the scores.
+const naCN = (m) => (m.na?.length ? `自 v${m.na[0].since} 起不适用于 ${m.na[0].name}（浏览器默认不受控制），不计入成绩：${m.na.map((x) => x.task).join("、")}。` : "");
+const naTW = (m) => (m.na?.length ? `自 v${m.na[0].since} 起不適用於 ${m.na[0].name}（瀏覽器預設不受控制），不計入成績：${m.na.map((x) => x.task).join("、")}。` : "");
+
 export const ZH_CN = {
   dir: "zh-CN/", lang: "zh-CN", og: "zh_CN",
   tool: { osd: "OpenSkydive", skydive: "Skydive（ChatGPT App）", freefall: "Freefall" },
@@ -14,14 +18,14 @@ export const ZH_CN = {
   eyebrow: "基准测试 · 日常任务录屏",
   lede: "十个人们常拿来展示 computer-use agent 的 Mac 任务。每个工具收到同一句指令，各录一次；是否通过由另一套程序读回 App 的状态来判断。",
   summary: "摘要",
-  sentence: (m) => `在 ${m.n} 个日常 macOS 任务上，每个工具用同一句指令各跑一次，以独立读回判定（上限 180 秒）：${m.ranked.map((t) => `${t.name} 通过 ${t.passes}/${t.total}（通过任务的中位用时 ${s(t.median)}）`).join("，")}。OpenSkydive 的录像来自${parts(m.osdSplit)}，录于 ${m.osdDates}；Freefall 来自${parts(m.ffSplit)}；Skydive 来自第 1 轮。Skydive 和 Freefall 录于 ${m.baseDates}。`,
+  sentence: (m) => `在 ${m.n} 个日常 macOS 任务上，每个工具用同一句指令各跑一次，以独立读回判定（上限 180 秒）：${m.ranked.map((t) => `${t.name} 通过 ${t.passes}/${t.total}（通过任务的中位用时 ${s(t.median)}）`).join("，")}。OpenSkydive 的录像来自${parts(m.osdSplit)}，录于 ${m.osdDates}；Freefall 来自${parts(m.ffSplit)}；Skydive 来自第 1 轮。Skydive 和 Freefall 录于 ${m.baseDates}。${naCN(m)}`,
   source: "来源：OpenSkydive 自己的录屏和检查，不是独立排行榜。每一次运行都有视频，数据机器可读：",
   matrix: "各任务结果",
   matrixSub: "通过或失败，以及从指令结束到第一次读回通过的秒数（失败时为运行结束的时刻）。每个工具每项一次。点任务名进入带视频的对比页。",
   thTask: "任务", thTool: "工具", thResult: "结果", thTime: "用时", thReason: "经过", thPasses: "通过", thMedian: "通过任务的中位用时",
   headline: "总成绩",
   thVersion: "版本", thModel: "模型", thInput: "指令的给法", thDates: "录制日期",
-  pass: "通过", fail: "失败",
+  pass: "通过", fail: "失败", na: "不适用", naRecorded: "录得", naNote: naCN,
   method: "方法",
   m: [
     "三个工具收到同一句英文指令，原文写在每个任务页上。没有给任何工具专门的操作步骤，也没有重试。",
@@ -67,7 +71,7 @@ export const ZH_CN = {
   prev: "上一个任务", next: "下一个任务",
   taskTitle: (t) => `${t} · OpenSkydive vs Skydive vs Freefall`,
   taskDesc: (t, inst, line) => `${t}：“${inst}” 分别交给 OpenSkydive、Skydive（ChatGPT App）和 Freefall，各录一次，以独立读回判定。${line}`,
-  taskLine: (rows) => rows.map((r) => `${r.name} ${r.pass ? "通过" : "失败"} ${r.label ?? s(r.seconds)}`).join("，") + "。",
+  taskLine: (rows) => rows.map((r) => `${r.name} ${r.na ? "不适用" : `${r.pass ? "通过" : "失败"} ${r.label ?? s(r.seconds)}`}`).join("，") + "。",
   scen: {
     "dark-mode": ["打开深色模式", "`defaults read -g AppleInterfaceStyle` 返回 Dark。"],
     "game-2048": ["在 Chrome 里玩 2048", "本地 2048 页面在标题里记到至少 20 次方向键。"],
@@ -93,14 +97,14 @@ export const ZH_TW = {
   description: (m) => `螢幕錄影基準測試：10 個日常 macOS 任務，同一句指令分別交給 OpenSkydive、Skydive（ChatGPT App）與 Freefall，每個工具每項錄一次，以獨立讀回判定是否通過。${m.ranked.map((x) => `${x.name} ${x.passes}/${x.total}`).join("，")}。附影片、方法與 JSON。`,
   eyebrow: "基準測試 · 日常任務螢幕錄影",
   lede: "十個常被拿來展示 computer-use agent 的 Mac 任務。每個工具收到同一句指令，各錄一次；是否通過由另一套程式讀回 App 的狀態來判斷。",
-  sentence: (m) => `在 ${m.n} 個日常 macOS 任務上，每個工具用同一句指令各跑一次，以獨立讀回判定（上限 180 秒）：${m.ranked.map((x) => `${x.name} 通過 ${x.passes}/${x.total}（通過任務的中位用時 ${t(x.median)}）`).join("，")}。OpenSkydive 的錄影來自${parts(m.osdSplit, "項")}，錄於 ${m.osdDates}；Freefall 來自${parts(m.ffSplit, "項")}；Skydive 來自第 1 輪。Skydive 與 Freefall 錄於 ${m.baseDates}。`,
+  sentence: (m) => `在 ${m.n} 個日常 macOS 任務上，每個工具用同一句指令各跑一次，以獨立讀回判定（上限 180 秒）：${m.ranked.map((x) => `${x.name} 通過 ${x.passes}/${x.total}（通過任務的中位用時 ${t(x.median)}）`).join("，")}。OpenSkydive 的錄影來自${parts(m.osdSplit, "項")}，錄於 ${m.osdDates}；Freefall 來自${parts(m.ffSplit, "項")}；Skydive 來自第 1 輪。Skydive 與 Freefall 錄於 ${m.baseDates}。${naTW(m)}`,
   source: "來源：OpenSkydive 自己的螢幕錄影與檢查，不是獨立排行榜。每一次執行都有影片，資料機器可讀：",
   matrix: "各任務結果",
   matrixSub: "通過或失敗，以及從指令結束到第一次讀回通過的秒數（失敗時為執行結束的時刻）。每個工具每項一次。點任務名稱進入附影片的對比頁。",
   thTask: "任務", thTool: "工具", thResult: "結果", thTime: "用時", thReason: "經過", thPasses: "通過", thMedian: "通過任務的中位用時",
   headline: "總成績",
   thVersion: "版本", thModel: "模型", thInput: "指令的給法", thDates: "錄製日期",
-  pass: "通過", fail: "失敗",
+  pass: "通過", fail: "失敗", na: "不適用", naRecorded: "錄得", naNote: naTW,
   method: "方法",
   m: [
     "三個工具收到同一句英文指令，原文寫在每個任務頁上。沒有給任何工具專門的操作步驟，也沒有重試。",
@@ -145,7 +149,7 @@ export const ZH_TW = {
   main: "全部基準測試",
   prev: "上一個任務", next: "下一個任務",
   taskDesc: (x, inst, line) => `${x}：「${inst}」分別交給 OpenSkydive、Skydive（ChatGPT App）與 Freefall，各錄一次，以獨立讀回判定。${line}`,
-  taskLine: (rows) => rows.map((r) => `${r.name} ${r.pass ? "通過" : "失敗"} ${r.label ?? t(r.seconds)}`).join("，") + "。",
+  taskLine: (rows) => rows.map((r) => `${r.name} ${r.na ? "不適用" : `${r.pass ? "通過" : "失敗"} ${r.label ?? t(r.seconds)}`}`).join("，") + "。",
   scen: {
     "dark-mode": ["開啟深色模式", "`defaults read -g AppleInterfaceStyle` 回傳 Dark。"],
     "game-2048": ["在 Chrome 裡玩 2048", "本機 2048 頁面在標題裡記到至少 20 次方向鍵。"],
