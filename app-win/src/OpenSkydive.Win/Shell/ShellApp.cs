@@ -299,16 +299,26 @@ public sealed partial class ShellApp : IDisposable
             _settings.Activate();
             return;
         }
-        _settings = new SettingsWindow(
-            Supervisor,
-            _updates,
-            openOnboarding: () => ShowOnboarding(page: OnboardingWindow.PageSetup),
-            openSupport: ShowSupport,
-            applyScale: scale => CommandBar.ApplyScale(scale),
-            initialPane: pane,
-            initialQuery: query);
-        _settings.Closed += (_, _) => _settings = null;
-        _settings.Activate();
+        // A Settings window that cannot be built is logged and reported, never left to end the app (issue #108).
+        try
+        {
+            _settings = new SettingsWindow(
+                Supervisor,
+                _updates,
+                openOnboarding: () => ShowOnboarding(page: OnboardingWindow.PageSetup),
+                openSupport: ShowSupport,
+                applyScale: scale => CommandBar.ApplyScale(scale),
+                initialPane: pane,
+                initialQuery: query);
+            _settings.Closed += (_, _) => _settings = null;
+            _settings.Activate();
+        }
+        catch (Exception ex)
+        {
+            try { _settings?.Close(); } catch { }
+            _settings = null;
+            SettingsOpenFailure.Report(ex);
+        }
     }
 
     public void ShowWhatsNew()

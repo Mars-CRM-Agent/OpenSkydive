@@ -35,6 +35,7 @@
   <data name="Service_OwnedNote" xml:space="preserve"><value>The app hosts this service and stops it when you quit.</value></data>
   <data name="Service_ExternalNote" xml:space="preserve"><value>Another process runs this service; restart it there to apply changes.</value></data>
   <data name="Settings_Title" xml:space="preserve"><value>OpenSkydive Settings</value></data>
+  <data name="Settings_OpenFailed" xml:space="preserve"><value>Settings could not open, so OpenSkydive kept running. Details: {0}</value></data>
   <data name="Settings_SearchPlaceholder" xml:space="preserve"><value>Search</value></data>
   <data name="Pane_Account" xml:space="preserve"><value>Account</value></data>
   <data name="Pane_Account_Summary" xml:space="preserve"><value>Optional: hosted models, plans, sending logs to support and long-term memory across PCs.</value></data>
