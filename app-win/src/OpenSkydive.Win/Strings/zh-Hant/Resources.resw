@@ -91,7 +91,7 @@
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>回復預設快速鍵</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 語音辨識</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>語音回饋</value></data>
-  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>語音回饋：用語音發起的任務會用語音回應（開始做什麼、進度如何、結果怎樣，以及花了多少點數）；打字發起的任務只播報結果。直接說話即可打斷；說「別說話了」或點指令列的喇叭按鈕即可關閉。</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>語音回饋：開啟即時影像（設定 &gt; 模型）後，即時模型會邊做邊用自己的聲音說：開始做什麼、進度如何、結果怎樣。截圖模式下不出聲。直接說話即可打斷；說「別說話了」或點指令列的喇叭按鈕即可關閉。</value></data>
   <data name="Voice_FeedbackOn" xml:space="preserve"><value>語音回饋已開啟</value></data>
   <data name="Voice_FeedbackOff" xml:space="preserve"><value>語音回饋已關閉</value></data>
   <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>語音回饋已開啟：按一下靜音</value></data>

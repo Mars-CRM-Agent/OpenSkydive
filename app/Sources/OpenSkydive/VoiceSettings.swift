@@ -21,7 +21,7 @@ struct VoiceSettingsSection: View {
         Section("Voice") {
             Toggle("Start listening when the command bar opens", isOn: $settings.listenOnOpen)
             Toggle("Voice feedback", isOn: $settings.speakReplies)
-            Text("Tasks you start by voice answer by voice: what is starting, how it goes and the result, with what it cost. Typed tasks speak only the result. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off.")
+            Text("With Live video on (Settings > Model), the live model speaks as it works, in its own voice: what it starts, how it goes and the result. In screenshot mode nothing is spoken. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off.")
                 .font(.caption).foregroundStyle(.secondary)
             VocabularyRow(settings: settings)
             Toggle("Rewrite what I say before sending", isOn: $settings.voiceRewrite)

@@ -13,9 +13,8 @@ enum AgentEvent {
     case text(runID: String?, delta: String)
     /// `code`: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).
     case final(runID: String?, ok: Bool, text: String, code: String? = nil)
-    /// Spoken feedback (src/agent/narrate.js): "start", "steer", "progress", and "final" right after a final event,
-    /// with the result card's credit sentences before the answer cut for speech (AgentClient+Speech.swift).
-    case speak(runID: String?, kind: String, text: String)
+    /// Spoken feedback: the live-video planner's own voice (src/agent/voiceout.js, AgentClient+Speech.swift).
+    case voice(VoiceChunk)
 }
 
 /// `refused`: the service will not start it until the user acts; "permission" is a hosted run while the macOS helper
@@ -166,7 +165,8 @@ struct AgentClient {
 extension AgentEvent {
     var runID: String? {
         switch self {
-        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _), .speak(let r, _, _): return r
+        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _): return r
+        case .voice(let v): return v.runID
         }
     }
 }

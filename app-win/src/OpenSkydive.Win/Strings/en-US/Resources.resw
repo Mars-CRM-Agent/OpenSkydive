@@ -91,7 +91,7 @@
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>Restore default shortcuts</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows Speech</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>Voice feedback</value></data>
-  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>Voice feedback: tasks you start by voice answer by voice (what is starting, how it goes and the result, with what it cost); typed tasks speak only the result. Talk over it to interrupt; say "stop talking" or use the speaker button in the command bar to turn it off.</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>Voice feedback: with Live video on (Settings &gt; Model), the live model speaks as it works, in its own voice: what it starts, how it goes and the result. In screenshot mode nothing is spoken. Talk over it to interrupt; say "stop talking" or use the speaker button in the command bar to turn it off.</value></data>
   <data name="Voice_FeedbackOn" xml:space="preserve"><value>Voice feedback on</value></data>
   <data name="Voice_FeedbackOff" xml:space="preserve"><value>Voice feedback off</value></data>
   <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>Voice feedback is on: click to mute</value></data>

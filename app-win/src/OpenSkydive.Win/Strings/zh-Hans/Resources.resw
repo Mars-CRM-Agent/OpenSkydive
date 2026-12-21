@@ -91,7 +91,7 @@
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>恢复默认快捷键</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 语音识别</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>语音反馈</value></data>
-  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>语音反馈：用语音发起的任务会用语音回应（开始做什么、进展如何、结果怎样，以及花了多少积分）；打字发起的任务只播报结果。直接说话即可打断；说“别说话了”或点指令栏的喇叭按钮即可关闭。</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>语音反馈：打开实时视频（设置 &gt; 模型）后，实时模型会边做边用自己的声音说：开始做什么、进展如何、结果怎样。截图模式下不出声。直接说话即可打断；说“别说话了”或点指令栏的喇叭按钮即可关闭。</value></data>
   <data name="Voice_FeedbackOn" xml:space="preserve"><value>语音反馈已打开</value></data>
   <data name="Voice_FeedbackOff" xml:space="preserve"><value>语音反馈已关闭</value></data>
   <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>语音反馈已打开：点按静音</value></data>

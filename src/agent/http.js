@@ -10,7 +10,8 @@
 //                      spoken?: [what the app said aloud lately]: a take that is its echo is left out (by "echo");
 //                      "别说话了"-style commands answer {by: "command", voice_feedback} (voicecmd.js);
 //                      commands_only: only that check, no model (push-to-talk)
-//   GET  /events speak events {type: "speak", run_id, kind, text, lang} and final.spoken: narrate.js
+//   GET  /events voice events {type: "voice", run_id, gen, audio | text | flush}: a live-video planner's own voice,
+//                sent live with no id and never replayed (voiceout.js)
 //   POST /agent/early  {take, text, drop?}                 -> {app}  (a voice take's text so far: an "open X" at its head
 //                      is started now, before the take ends; drop takes the action back: early.js); a text that is
 //                      the apps' own spoken feedback of the last 15 s is left out ({app: null, echo: true})
@@ -140,6 +141,7 @@ function events(req, res, url, runs) {
     res.write(`id: ${seq}\ndata: ${JSON.stringify(rest)}\n\n`);
   };
   const off = runs.subscribe(send, after);
+  const offVoice = runs.listenVoice?.((ev) => { if (!only || ev.run_id === only) res.write(`data: ${JSON.stringify(ev)}\n\n`); });
   const beat = setInterval(() => res.write(": ping\n\n"), 15000);
-  req.on("close", () => { clearInterval(beat); off(); });
+  req.on("close", () => { clearInterval(beat); off(); offVoice?.(); });
 }
