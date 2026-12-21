@@ -14,6 +14,7 @@
 // An answer after NOT DONE that changed nothing is judged again (or ends the run as not done): the
 // planner repeating its claim never overrules a verdict.
 import { judgeMessages, parseVerdict } from "./judge.js";
+import { webStuck, WEB_PUSH, LOOK_AGAIN } from "./webcheck.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
 const CHECKS = new Set(["observe", "wait_for"]);
@@ -46,8 +47,9 @@ export const judgeOf = (run, signal) => (run.judge && !run.stateful ? { brain: r
 
 export class Verifier {
   // actFirst: send an answer back once when the run opened an app but acted in none (live planners, loop.js).
-  constructor({ enabled = true, actFirst = false } = {}) {
+  constructor({ enabled = true, actFirst = false, said = () => [] } = {}) {
     this.enabled = enabled;
+    this.said = said; // the user's words of the run (webcheck.js)
     this.actFirst = actFirst;
     this.opened = new Map(); // lowercased app -> the name the model used: apps opened or observed (OPENS, CHECKS)
     this.acted = false; // any app was changed in this run
@@ -62,6 +64,10 @@ export class Verifier {
     this.looked = false; // an app was observed in this run
     this.blockAsked = false;
     this.states = new Map(); // lowercased app -> {app, before, now, changed}; sides are {state, image}
+    this.typed = new Map(); // lowercased app -> texts type_text sent there (webcheck.js)
+    this.web = new Set(); // lowercased apps open_app opened a url or search in, checked by its own result (weblink.js)
+    this.webAsked = false;
+    this.freshAsked = false;
   }
 
   // After an answer: {push: message} to send the run back, {end: text} to end it as not done, or
@@ -79,6 +85,12 @@ export class Verifier {
     }
     const ask = this.ask(tools);
     if (ask) return { push: ask };
+    // A browser page that never loaded is not done, whatever the planner or a judge reads into the typed text.
+    const said = judge?.said ?? this.said() ?? [];
+    const stuck = this.enabled ? webStuck({ states: this.states, typed: this.typed, web: this.web, said, changedAt: this.changedAt }) : null;
+    if (stuck?.fresh) { if (!this.freshAsked && tools.some((t) => t.function?.name === "observe")) { this.freshAsked = true; return { push: LOOK_AGAIN(stuck.fresh) }; } }
+    else if (stuck && !this.webAsked) { this.webAsked = true; return { push: WEB_PUSH(stuck.en) }; }
+    else if (stuck) return { end: notDone(notDone("", said).startsWith("未") ? stuck.zh : stuck.en, said) }; // the user's language
     if (!this.enabled || !judge?.brain || (!this.changed && !this.rejected)) return null;
     if (this.verdicts >= MAX_VERDICTS) return this.rejected ? { end: notDone(this.rejected, judge.said) } : null;
     this.verdicts++;
@@ -106,10 +118,12 @@ export class Verifier {
       if ((OPENS.has(name) || CHECKS.has(name)) && ok(r.text)) this.opened.set(key, app);
       if (CHANGES.has(name)) this.acted = true;
       if (name === "open_app" && ok(r.text)) this.launched = app;
+      if (name === "open_app" && ok(r.text) && /"(url|search)"\s*:\s*"\S/.test(r.call.function.arguments ?? "")) { this.web.add(key); this.acted = true; }
+      if (name === "type_text") { try { this.typed.set(key, [...(this.typed.get(key) ?? []), String(JSON.parse(r.call.function.arguments).text ?? "")]); } catch {} }
       else if (this.launched?.toLowerCase() === key && (name === "activate_app" || name === "quit_app")) this.launched = null;
       // An action's result is the state after it, so the app counts as changed before that state is kept.
       if (CHANGES.has(name)) { this.unchecked.set(key, app); this.changedAt.set(key, Date.now()); this.changed = true; this.mark(key, app); }
-      if (r.state || r.image) this.see(key, app, { state: r.state, image: r.image });
+      if (r.state || r.image) this.see(key, app, { state: r.state, image: r.image, at: Date.now() });
       if (CHANGES.has(name)) continue;
       if (CHECKS.has(name) && ok(r.text)) { this.unchecked.delete(key); this.looked = true; }
     }

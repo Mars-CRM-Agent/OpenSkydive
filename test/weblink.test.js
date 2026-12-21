@@ -1,0 +1,67 @@
+// Opening a web address or search in a browser (src/agent/weblink.js) and the open_app tool's plan.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { webTarget, searchUrl, landedTitle, awaitPage, openWeb, winImage, isBrowser } from "../src/agent/weblink.js";
+import { toPlan } from "../src/agent/tools.js";
+
+test("search builds the browser's own search page, url keeps http(s) and adds https to a bare host", () => {
+  assert.deepEqual(webTarget("Google Chrome", { search: "Pinterest" }), { url: "https://www.google.com/search?q=Pinterest", query: "Pinterest" });
+  assert.equal(searchUrl("Microsoft Edge", "猫 图片"), "https://www.bing.com/search?q=%E7%8C%AB%20%E5%9B%BE%E7%89%87");
+  assert.deepEqual(webTarget("Safari", { url: "pinterest.com" }), { url: "https://pinterest.com/", host: "pinterest.com" });
+  assert.deepEqual(webTarget("Safari", { url: "http://example.com/a?b=1", host: "example.com" }), { url: "http://example.com/a?b=1", host: "example.com" });
+  assert.deepEqual(webTarget("Safari", { url: "localhost:8080" }), { url: "https://localhost:8080/", host: "localhost" });
+  assert.equal(webTarget("Safari", {}), null);
+});
+
+test("words, scripts and two targets are refused before anything opens", () => {
+  assert.match(webTarget("Safari", { url: "Pinterest" }).error, /pass words to look up as search/);
+  assert.match(webTarget("Safari", { url: "cats and dogs" }).error, /search instead/);
+  assert.match(webTarget("Safari", { url: "javascript:alert(1)" }).error, /only http and https/);
+  assert.match(webTarget("Safari", { url: "file:///etc/hosts" }).error, /only http and https/);
+  assert.match(webTarget("Safari", { url: "a.com", search: "a" }).error, /not both/);
+  assert.match(toPlan("open_app", { app: "Safari", url: "a.com", file: "~/x.html" }).error, /not both/);
+  assert.deepEqual(toPlan("open_app", { app: "Google Chrome", search: "Pinterest" }), { open: "Google Chrome", web: { url: "https://www.google.com/search?q=Pinterest", query: "Pinterest" } });
+  assert.deepEqual(toPlan("open_app", { app: "Notes" }), { open: "Notes" }, "plain open_app is unchanged");
+});
+
+test("a page counts when a new, non-blank title shows (with the query for a search)", () => {
+  assert.equal(landedTitle(["新标签页 - Google Chrome"], ["Pinterest - Google 搜索 - Google Chrome"], { query: "Pinterest" }), "Pinterest - Google 搜索 - Google Chrome");
+  assert.equal(landedTitle(["Example Domain - Google Chrome"], ["Example Domain - Google Chrome"], { query: "Pinterest" }), null, "nothing changed");
+  assert.equal(landedTitle([], ["新标签页 - Google Chrome"], {}), null, "a blank new tab is not a page");
+  assert.equal(landedTitle(["Pinterest"], ["Pinterest", "Pinterest"], {}), "Pinterest", "a second tab of a page already open counts");
+  assert.equal(landedTitle(["A"], ["A", "Weather - Google Search"], { query: "météo à paris" }), "Weather - Google Search", "a results page the title cannot spell");
+  assert.equal(landedTitle(["A"], ["A", "Some Page"], { query: "météo" }), null);
+  // A site's page names the site, or the address bar shows it: an unrelated tab retitling is not it.
+  assert.equal(landedTitle(["A"], ["A", "Pinterest"], { host: "www.pinterest.com" }), "Pinterest");
+  assert.equal(landedTitle(["A"], ["A", "Inbox (3)"], { host: "www.pinterest.com" }), null);
+  assert.equal(landedTitle(["A"], ["A", "百度一下，你就知道"], { host: "www.baidu.com", bar: "baidu.com" }), "百度一下，你就知道");
+});
+
+test("awaitPage polls the titles until the page shows, or reports what the browser shows", async () => {
+  let t = 0;
+  const seq = [["A"], ["A"], ["A", "Pinterest - Google Search"]];
+  const ok = await awaitPage("Chrome", ["A"], { query: "Pinterest", titles: async () => seq.shift() ?? ["A"], now: () => t, sleep: async (ms) => { t += ms; } });
+  assert.deepEqual(ok, { title: "Pinterest - Google Search" });
+  t = 0;
+  const no = await awaitPage("Chrome", ["A"], { timeoutMs: 1000, titles: async () => ["A"], now: () => t, sleep: async (ms) => { t += ms; } });
+  assert.deepEqual(no, { title: null, titles: ["A"] });
+});
+
+test("openWeb opens with the browser's image on Windows and says ok only once the page shows", async () => {
+  const opened = [];
+  let n = 0;
+  const titles = async () => (n++ ? ["Pinterest - 搜索 - Microsoft Edge"] : ["新标签页 - Microsoft Edge"]);
+  const said = await openWeb("Microsoft Edge", webTarget("Microsoft Edge", { search: "Pinterest" }), { os: "win32", titles, open: async (a, o) => opened.push([a, o.url]) });
+  assert.deepEqual(opened, [["msedge", "https://www.bing.com/search?q=Pinterest"]]);
+  assert.match(said, /^ok: Microsoft Edge opened the search for "Pinterest" .*"Pinterest - 搜索 - Microsoft Edge"/);
+  const failed = await openWeb("Safari", { url: "https://example.com/", host: "example.com" }, { os: "darwin", titles: async () => ["Start Page"], open: async () => {}, timeoutMs: 0 });
+  assert.match(failed, /^error: Safari was asked to open https:\/\/example.com\/, but no page for it appeared \(its windows show "Start Page"\)/);
+});
+
+test("browser names and Windows images", () => {
+  for (const b of ["Google Chrome", "Safari", "com.google.Chrome", "Microsoft Edge", "msedge", "谷歌浏览器"]) assert.ok(isBrowser(b), b);
+  for (const a of ["Calculator", "Notes", "WeChat"]) assert.ok(!isBrowser(a), a);
+  assert.equal(winImage("Microsoft Edge"), "msedge");
+  assert.equal(winImage("Google Chrome"), "chrome");
+  assert.equal(winImage("chrome.exe"), "chrome");
+});
