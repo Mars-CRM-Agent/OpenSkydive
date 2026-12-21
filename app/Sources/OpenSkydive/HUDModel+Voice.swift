@@ -26,6 +26,8 @@ final class VoiceSession {
     var vocabulary: [String] = []
     /// Realtime audio: the service sends what it hears to the agent, so takes are never delivered here.
     var direct = false
+    /// "Open <app>" at the head of a take starts while the user still speaks (EarlyVoice.swift).
+    let early = EarlyVoice()
 }
 
 extension HUDModel {
@@ -55,10 +57,16 @@ extension HUDModel {
 
     /// Ends voice mode. `send` delivers the take in progress (stop button, voice key); Esc discards it.
     func endVoice(send: Bool) {
+        let pushToTalk = !voice.continuous
         voice.continuous = false
         guard isListening else { return }
-        // A take that has heard nothing yet is dropped: finishing it only earns a "no audio" error.
-        if send, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { voice.speech.finishNow(); return }
+        // A take that has heard nothing yet is dropped: finishing it only earns a "no audio" error. A push-to-talk
+        // take on Mars Voice is finished anyway: its text comes after the speech (the service opens the dictation
+        // when it hears speech), and a take without speech ends there with no text and no error.
+        var marsHold = false
+        if pushToTalk, case .mars = engine { marsHold = true }
+        if send, marsHold || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { voice.speech.finishNow(); return }
+        if !send { voice.early.drop(client: client) }
         voice.speech.stop()
         isListening = false
         pointMarks.end()
@@ -113,15 +121,18 @@ extension HUDModel {
         voice.takeStarted = Date()
         voice.direct = settings.speechEngine == LiveAudio.engine
         voice.vocabulary = Vocabulary.collect(extra: settings.vocabulary)
-        let fixes = settings.vocabulary
+        voice.early.newTake()
+        let fixes = settings.vocabulary, early = !voice.direct
         voice.speech.start(
             engine: engine,
             vocabulary: voice.vocabulary,
             continuous: voice.continuous,
             onPartial: { [weak self] in
                 guard let self else { return }
-                self.text = Vocabulary.correct($0, extra: fixes)
-                self.pointMarks.heardSoFar(self.text)
+                text = Vocabulary.correct($0, extra: fixes)
+                SpeechOutput.shared.bargeIn($0) // the user talks over spoken feedback: it stops at once
+                if early { voice.early.heard(text, client: client) } // the service leaves out its own voice (early.js)
+                pointMarks.heardSoFar(text)
             },
             onUtterance: { [weak self] in self?.utteranceHeard($0) },
             onLevel: { [weak self] in self?.push(level: $0) },
@@ -161,14 +172,21 @@ extension HUDModel {
     /// always sent. With Rewrite on, both send the rewrite from that call (push-to-talk waits at most 3 s).
     private func deliver(_ heard: String, point: [String: Any]? = nil) {
         NSLog("OpenSkydive: voice take heard: \(heard)")
+        SpeechOutput.shared.note("take heard \(heard) (speaking \(SpeechOutput.shared.isSpeaking))")
+        // Engines without partial results (Mars Voice) interrupt here, when the user's words arrive whole.
+        SpeechOutput.shared.bargeIn(heard)
         let rewrite = settings.voiceRewrite, vocabulary = voice.vocabulary
+        let spoken = SpeechOutput.shared.recentLines
+        let settled = voice.early.settle(heard, client: client)
         guard voice.checksIntent else {
-            guard rewrite else { submit(heard, point: point); return }
+            guard rewrite else { deliverPushToTalk(heard, point: point, after: settled); return }
             listeningLanguage = String(ui: "Rewriting: \(heard)")
             let previous = voice.delivery
             voice.delivery = Task {
                 await previous?.value
+                await settled()
                 let verdict = await client.intent(heard, rewrite: true, vocabulary: vocabulary, timeout: 3)
+                if let on = verdict?.feedback { setVoiceFeedback(on); return }
                 submit(verdict?.text ?? heard, point: point)
             }
             return
@@ -177,14 +195,17 @@ extension HUDModel {
         let previous = voice.delivery
         voice.delivery = Task {
             await previous?.value
-            var verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary)
+            await settled()
+            var verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken)
             // The service restarts with the app: wait for it rather than send a take nobody checked.
             var waited = 0
             while verdict == nil, waited < 20 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 waited += 1
-                verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary)
+                verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken)
             }
+            if let on = verdict?.feedback { setVoiceFeedback(on); return }
+            SpeechOutput.shared.note("take verdict \(verdict?.instruction ?? true) \(verdict?.reason ?? "")")
             if verdict?.instruction == false {
                 listeningLanguage = String(ui: "Not for me: \(heard)")
                 NSLog("OpenSkydive: voice take left out (\(verdict?.reason ?? ""))")

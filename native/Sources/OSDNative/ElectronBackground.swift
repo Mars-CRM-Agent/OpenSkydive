@@ -12,7 +12,7 @@ enum ElectronBackground {
     static func type(app: ResolvedApp, text: String) throws -> [String: Any]? {
         guard InputRoute.useSkyLight(for: app.pid), let win = AppResolver.mainWindow(pid: app.pid) else { return nil }
         AXHelpers.enableManualAccessibilityIfNeeded(pid: app.pid)
-        guard let el = TextInput.findEditableElement(pid: app.pid, isElectron: true) else { return nil }
+        guard let el = try TextInput.findEditableElement(pid: app.pid, isElectron: true) else { return nil }
         let before = AXHelpers.str(el, kAXValueAttribute)
         let t0 = Date()
         guard try withActivation(pid: app.pid, windowID: win.id, body: {

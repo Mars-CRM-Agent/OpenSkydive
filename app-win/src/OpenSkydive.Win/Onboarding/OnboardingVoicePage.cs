@@ -68,7 +68,7 @@ internal sealed partial class OnboardingVoicePage : IDisposable
         {
             if (!_listening || _hasSpeech) return;
             StopListening();
-            SetStatus(Loc.T("Onb_VoiceIdleStopped"), Loc.T("Onb_VoiceIdleStoppedHint"), WindowChrome.StatusAmber);
+            SetStatus(Loc.T("Onb_VoiceIdleStopped"), Loc.T("Onb_VoiceIdleStoppedHint"), OnboardingWindow.Accent);
         };
 
         var grid = new Grid { Padding = new Thickness(48, 86, 48, 32), RowSpacing = 18 };
@@ -91,7 +91,7 @@ internal sealed partial class OnboardingVoicePage : IDisposable
             Text = Loc.T("Onb_VoiceTryPrompts"),
             FontSize = 13,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(OnboardingWindow.Peach)
+            Foreground = new SolidColorBrush(Colors.White)
         });
         leftStack.Children.Add(MakePromptCard(Loc.T("Onb_Prompt1"), Loc.T("Onb_Prompt1Sub")));
         leftStack.Children.Add(MakePromptCard(Loc.T("Onb_Prompt2"), Loc.T("Onb_Prompt2Sub")));
@@ -124,8 +124,8 @@ internal sealed partial class OnboardingVoicePage : IDisposable
             Height = 52,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             CornerRadius = new CornerRadius(26),
-            Background = new SolidColorBrush(Color.FromArgb(46, OnboardingWindow.Ember.R, OnboardingWindow.Ember.G, OnboardingWindow.Ember.B)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(110, OnboardingWindow.Peach.R, OnboardingWindow.Peach.G, OnboardingWindow.Peach.B)),
+            Background = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)),
             BorderThickness = new Thickness(1),
             UseSystemFocusVisuals = false,
             IsTabStop = false

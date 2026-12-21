@@ -73,6 +73,13 @@ public sealed partial class HudModel : IDisposable
         client = new AgentClient(serviceUrl);
         voice = new VoiceInput(dispatcher);
         pointMarks = new PointMarks(client, dispatcher, () => Text, PointShot);
+        // Windows speech may fall back to another engine after Start returned: show what this take really uses.
+        voice.EngineLabelChanged += () =>
+        {
+            if (!IsListening || voice.ActiveEngineLabel.Length == 0) return;
+            ListeningStatus = voice.ActiveEngineLabel;
+            Notify();
+        };
 
         pollTimer = dispatcher.CreateTimer();
         pollTimer.Interval = TimeSpan.FromSeconds(4);
@@ -88,6 +95,8 @@ public sealed partial class HudModel : IDisposable
         var instruction = (said ?? Text).Trim();
         if (instruction.Length == 0) return;
         if (said is null) Text = "";
+        NoteTurn(voice: said is not null);
+        if (RecallReply(instruction, spoken: said is not null)) { pointer = null; return; }
         var context = (pointer ?? PointerContext.Capture())?.Json();
         if (point is not null) (context ??= [])["point"] = point;
         pointer = null;
@@ -144,9 +153,11 @@ public sealed partial class HudModel : IDisposable
     {
         if (Phase is HudPhase.Running or HudPhase.Idle) return;
         if (!expired) SpeechOutput.Shared.Stop();
+        Recall.Release();
         queued.Clear();
         OffersSignIn = false;
         OffersSetup = false;
+        VoiceFix = SpeechTrouble.None;
         Phase = HudPhase.Idle;
         Activity = "";
         CloseMenus();
@@ -182,10 +193,12 @@ public sealed partial class HudModel : IDisposable
     void Begin(string line)
     {
         SpeechOutput.Shared.Stop();
+        Recall.Release();
         if (runId is not null) endedRuns.Add(runId);
         pendingSteers.Clear();
         OffersSignIn = false;
         OffersSetup = false;
+        VoiceFix = SpeechTrouble.None;
         Phase = HudPhase.Running;
         runId = null;
         Activity = line;

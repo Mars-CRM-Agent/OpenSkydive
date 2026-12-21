@@ -108,6 +108,7 @@ final class HUDController {
             guard let self else { return .zero }
             return self.panel.isVisible ? self.panel.frame : HUDPlacement.frame(for: self.panelSize())
         }
+        output.barVisible = { [weak self] in self?.panel.isVisible ?? false }
         badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show() },
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })
         // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background.
@@ -149,6 +150,7 @@ final class HUDController {
             }
         }
         model.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
+        CreditsWatch.shared.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
         model.onRunStarted = { [weak self] in self?.collapse() }
         model.onSteered = { [weak self] in self?.collapse() }
         model.onRunEnded = { [weak self] id in
@@ -194,6 +196,7 @@ final class HUDController {
         if let target { flight.launch(panel, to: target) }
         DockTile.show(open: true)
         badge.sync()
+        output.barChanged()
         // Listening also opens during a run, so the user can steer it by voice; scripted opens never listen.
         if takeKey, settings.listenOnOpen, !model.isListening, SpeechInput.hasAudioInput { model.toggleListening() }
     }
@@ -205,6 +208,7 @@ final class HUDController {
             CreditsWatch.shared.barClosed()
             DockTile.show(open: false)
             self?.badge.sync()
+            self?.output.barChanged()
         }
     }
 

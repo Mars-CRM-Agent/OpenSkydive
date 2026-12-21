@@ -8,7 +8,10 @@
 // does not end a sentence (no 。？！.?!) waits for a 2.2 s pause instead: a speaker thinking mid-instruction
 // is not cut off, and the service still joins a take that was (intent.js).
 // Otherwise a take ends after a 1.6 s pause. A silent take recycles after 45 s so neither recognizer
-// nor socket times out. Realtime audio (LiveAudio) sends the microphone to the agent itself: its stream stays
+// nor socket times out; on Mars Voice the service sends nothing upstream until it hears speech (src/voice/gate.js).
+// A take whose microphone delivers nothing for 3 s (an input device that went away, a route change on Bluetooth
+// headphones) ends with an error, which closes its socket; voice mode starts the next take on a fresh engine.
+// Realtime audio (LiveAudio) sends the microphone to the agent itself: its stream stays
 // open through silence (the Live session keeps up), and it delivers no utterances.
 import AVFoundation
 import Speech
@@ -43,6 +46,8 @@ final class SpeechInput {
     private var cutSent = false
     private var lastChange = Date()
     private var lastActivity = Date()
+    /// When the microphone last delivered a buffer (nil: no microphone, e.g. a scripted take).
+    private var lastAudio: Date?
     private var generation = 0
     private var silenceTimer: Timer?
     private var finalTimer: Timer?
@@ -62,6 +67,7 @@ final class SpeechInput {
         cutSent = false
         lastChange = Date()
         lastActivity = Date()
+        lastAudio = nil
         generation += 1
         let take = generation
         // Recognizer callbacks come from background queues; each hops to the main actor for this take only.
@@ -93,12 +99,13 @@ final class SpeechInput {
                                        onUtterance: utterance, onFinished: finished, onError: failed)
                 streamingUtterances = continuous
             case .local(let model, let port):
-                recognizer = LocalASR(model: model, port: port, onPartial: partial, onUtterance: utterance,
+                recognizer = LocalASR(model: model, port: port, query: ["phrases": vocabulary.joined(separator: ",")], onPartial: partial, onUtterance: utterance,
                                       onFinished: finished, onError: failed)
                 streamingUtterances = continuous
             case .mars(let port, let locale):
                 recognizer = LocalASR(model: MarsVoice.engine, port: port, label: String(ui: "Mars Voice"),
-                                      query: ["locale": locale.identifier(.bcp47), "phrases": vocabulary.joined(separator: ",")],
+                                      query: ["locale": locale.identifier(.bcp47), "phrases": vocabulary.joined(separator: ","),
+                                              "fallback": AppSettings.shared.voiceFallback ? "auto" : "off"],
                                       onPartial: partial, onUtterance: utterance, onFinished: finished, onError: failed)
                 streamingUtterances = continuous
             case .live(let port, let pushToTalk, let context, let onEvent):
@@ -152,8 +159,10 @@ final class SpeechInput {
                 sink(buffer)
                 let level = Self.rms(buffer)
                 DispatchQueue.main.async { onLevel(level) }
+                onMain { $0.lastAudio = Date() }()
             }
             tapInstalled = true
+            lastAudio = Date()
             do {
                 engine.prepare()
                 try engine.start()
@@ -229,7 +238,9 @@ final class SpeechInput {
             Task { @MainActor in
                 guard let self else { return }
                 let quiet = Date().timeIntervalSince(self.lastChange)
-                if self.latest.isEmpty && !self.keepsOpen && Date().timeIntervalSince(self.lastActivity) > 45 {
+                if let heard = self.lastAudio, Date().timeIntervalSince(heard) > 3 {
+                    self.end(error: String(ui: "The microphone stopped sending audio"))
+                } else if self.latest.isEmpty && !self.keepsOpen && Date().timeIntervalSince(self.lastActivity) > 45 {
                     self.finishNow()
                 } else if self.joinsSegments {
                     guard !self.latest.isEmpty else { return }
@@ -279,6 +290,9 @@ final class SpeechInput {
         stopAudio()
         recognizer?.cancel()
         recognizer = nil
+        lastAudio = nil
+        // A start still waiting for access, and late callbacks of this take, see that it is over.
+        generation += 1
         let callback = onEnd
         onEnd = nil
         callback?(error == nil ? latest : nil, error)

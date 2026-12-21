@@ -5,6 +5,7 @@
 // and one that inserted a second chart beside the first read "a bar chart now exists" as the first
 // one changed. It lists each part of the request, says where the newest state shows it, and ends
 // with one line: DONE or NOT DONE: <part>.
+import { compactState } from "./compact-state.js";
 import { imageSize } from "../vision/grounding.js";
 import { fieldHints } from "./judge-hints.js";
 
@@ -33,13 +34,18 @@ export const JUDGE_SYSTEM = [
   "6. An option offered is not an option applied. A menu item, list entry, thumbnail or button named after a value (a type,",
   "   style or setting) shows only that it can be chosen: the object itself must show the value, or the control must be",
   "   selected or checked. An Open, Save or other dialog still on screen means that step has not happened yet.",
+  "7. A request to delete, remove or clean up the items that meet a condition (duplicates, blank or blurry ones) is not",
+  "   done while the NOW screenshot still shows an item that meets it: look at the pictures yourself, and count pictures",
+  "   that look the same as duplicates even when their names, dates or sizes differ. With nothing removed, it is done only",
+  "   when a NOW screenshot of all the items shows none that meets it. A view that shows one item at a time (a photo",
+  "   viewer) cannot show every item: judge what it shows, never call the part missing only because other items are off screen.",
   "End with one last line, exactly: DONE if every part is shown, or NOT DONE: <the part that is missing or wrong, and what",
   "the state shows instead>. Keep the words DONE and NOT DONE in English, but write what follows NOT DONE: in the language",
   "of the user's request (a Chinese request gets a Chinese reason): the user reads it.",
 ].join("\n");
 
 const imagePart = (png) => ({ type: "image_url", image_url: { url: `data:${imageSize(png)?.mime ?? "image/jpeg"};base64,${png.toString("base64")}` } });
-const cut = (s) => (s.length > STATE_CHARS ? `${s.slice(0, STATE_CHARS)}\n[… cut]` : s);
+const cut = (raw) => { const s = compactState(raw); return s.length > STATE_CHARS ? `${s.slice(0, STATE_CHARS)}\n[… cut]` : s; };
 
 // The messages of a verdict request. said: the user's words in this run; apps: [{app, before, now}],
 // each side {state, image} or undefined.

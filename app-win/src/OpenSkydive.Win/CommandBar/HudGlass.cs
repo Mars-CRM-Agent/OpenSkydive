@@ -15,21 +15,28 @@ namespace OpenSkydive.CommandBar;
 /// </summary>
 static class HudGlass
 {
-    /// <summary>macOS tint over the glass: white 0.16 at 0.78 opacity.</summary>
-    public static readonly Color Tint = Color.FromArgb(199, 41, 41, 41);
+    /// <summary>
+    /// macOS tint over the glass: white 0.16 at 0.78 opacity; solid when transparency effects are off or a high-contrast
+    /// theme is on (<see cref="GlassPolicy.Opaque"/>), where no backdrop shows through.
+    /// </summary>
+    public static Color Tint => GlassPolicy.Opaque ? Color.FromArgb(255, 41, 41, 41) : Color.FromArgb(199, 41, 41, 41);
 
-    static readonly List<(WeakReference<FrameworkElement> Element, double Radius)> registered = [];
+    static readonly List<(WeakReference<FrameworkElement> Element, double Radius, bool Reading)> registered = [];
 
     public static Brush TintBrush() => new SolidColorBrush(Tint);
 
     /// <summary>The glass fill of a shape of this corner radius: refractive liquid glass, or the plain tint over the blur.</summary>
-    static Brush Fill(FrameworkElement element, double radius, bool bare)
+    static Brush Fill(FrameworkElement element, double radius, bool bare, bool reading)
     {
         if (!LiquidGlass.Enabled) return bare ? new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)) : TintBrush();
-        var brush = bare ? LiquidGlass.Frost(radius) : LiquidGlass.Dark(radius);
+        var brush = bare ? LiquidGlass.Frost(radius) : LiquidGlass.Dark(radius, reading);
         LiquidGlass.Bind(element, brush);
+        if (!bare && brush is WinUI.Composition.Hlsl.LiquidGlassBrush glass) GlassLight.Track(element, glass);
         return brush;
     }
+
+    /// <summary>The XAML rim, unless liquid glass draws its own (tuning runs can drop the XAML one).</summary>
+    static Brush Rim() => LiquidGlass.Enabled && !LiquidGlassLook.XamlRim ? new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)) : RimBrush();
 
     /// <summary>Dark-glass rim: a 1 DIP edge, light at the top and fading down the sides (Mars composer DarkEdge).</summary>
     public static Brush RimBrush()
@@ -42,13 +49,16 @@ static class HudGlass
         return rim;
     }
 
-    /// <summary>Tints and rims a panel-shaped glass surface and registers it.</summary>
-    public static void Dress(Panel host, double radius)
+    /// <summary>
+    /// Tints and rims a panel-shaped glass surface and registers it; <paramref name="reading"/> for a card of body text,
+    /// which takes the denser reading tint.
+    /// </summary>
+    public static void Dress(Panel host, double radius, bool reading = false)
     {
-        host.Background = Fill(host, radius, bare: false);
-        if (host is Grid grid) { grid.BorderBrush = RimBrush(); grid.BorderThickness = new Thickness(1); }
-        else if (host is StackPanel stack) { stack.BorderBrush = RimBrush(); stack.BorderThickness = new Thickness(1); }
-        Register(host, radius);
+        host.Background = Fill(host, radius, bare: false, reading);
+        if (host is Grid grid) { grid.BorderBrush = Rim(); grid.BorderThickness = new Thickness(1); }
+        else if (host is StackPanel stack) { stack.BorderBrush = Rim(); stack.BorderThickness = new Thickness(1); }
+        Register(host, radius, reading);
     }
 
     /// <summary>
@@ -57,8 +67,9 @@ static class HudGlass
     /// </summary>
     public static void SetBare(Panel host, bool bare)
     {
-        host.Background = Fill(host, RadiusOf(host), bare);
-        var border = bare ? new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)) : RimBrush();
+        var (radius, reading) = Of(host);
+        host.Background = Fill(host, radius, bare, reading);
+        var border = bare ? new SolidColorBrush(Color.FromArgb(0, 0, 0, 0)) : Rim();
         if (host is Grid grid) grid.BorderBrush = border;
         else if (host is StackPanel stack) stack.BorderBrush = border;
     }
@@ -66,30 +77,30 @@ static class HudGlass
     /// <summary>Tints and rims a disc (gear, close) and registers it.</summary>
     public static void Dress(Ellipse disc)
     {
-        disc.Fill = Fill(disc, disc.Width / 2, bare: false);
-        disc.Stroke = RimBrush();
+        disc.Fill = Fill(disc, disc.Width / 2, bare: false, reading: false);
+        disc.Stroke = Rim();
         disc.StrokeThickness = 1;
         Register(disc, disc.Width / 2);
     }
 
-    static double RadiusOf(FrameworkElement element)
+    static (double Radius, bool Reading) Of(FrameworkElement element)
     {
-        foreach (var (weak, radius) in registered)
-            if (weak.TryGetTarget(out var el) && ReferenceEquals(el, element)) return radius;
-        return 0;
+        foreach (var (weak, radius, reading) in registered)
+            if (weak.TryGetTarget(out var el) && ReferenceEquals(el, element)) return (radius, reading);
+        return (0, false);
     }
 
     /// <summary>Registers a glass shape whose look is drawn elsewhere (the capsule's GlassSurface).</summary>
-    public static void Register(FrameworkElement element, double radius)
+    public static void Register(FrameworkElement element, double radius, bool reading = false)
     {
         registered.RemoveAll(r => !r.Element.TryGetTarget(out _));
-        registered.Add((new WeakReference<FrameworkElement>(element), radius));
+        registered.Add((new WeakReference<FrameworkElement>(element), radius, reading));
     }
 
     /// <summary>Replaces live liquid-glass fills with the blur-backdrop tint after a runtime fallback.</summary>
     public static void RefreshFallback()
     {
-        foreach (var (weak, _) in registered)
+        foreach (var (weak, _, _) in registered)
         {
             if (!weak.TryGetTarget(out var el)) continue;
             if (el is Panel p && p.Background is WinUI.Composition.Hlsl.LiquidGlassBrush) p.Background = TintBrush();
@@ -101,7 +112,7 @@ static class HudGlass
     public static List<(Rect Rect, float Radius)> Shapes(UIElement root, double rasterScale)
     {
         var list = new List<(Rect, float)>();
-        foreach (var (weak, radius) in registered)
+        foreach (var (weak, radius, _) in registered)
         {
             if (!weak.TryGetTarget(out var el) || el.ActualWidth <= 0 || el.ActualHeight <= 0 || !IsShown(el, root)) continue;
             Rect bounds;

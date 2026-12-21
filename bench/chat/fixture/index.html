@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>OSD Chat Fixture</title>
+<style>
+  body { margin: 0; font: 14px -apple-system, sans-serif; display: grid; grid-template-columns: 220px 1fr; height: 100vh; }
+  #side { border-right: 1px solid #ccc; padding: 8px; }
+  #search { width: 190px; padding: 6px; }
+  .chat { padding: 10px 6px; cursor: default; }
+  .chat.open { background: #dde8ff; }
+  #main { display: grid; grid-template-rows: 48px 1fr 120px; }
+  #header { font-size: 18px; font-weight: 600; padding: 12px; border-bottom: 1px solid #ccc; }
+  #box { margin: 8px; font: inherit; resize: none; }
+</style></head>
+<body>
+  <div id="side">
+    <input id="search" type="search" placeholder="Search" aria-label="Search">
+    <div role="list" aria-label="Chats">
+      <div class="chat open" role="button" tabindex="0" data-name="Ann Example">Ann Example</div>
+      <div class="chat" role="button" tabindex="0" data-name="Stitch Demo">Stitch Demo</div>
+    </div>
+  </div>
+  <div id="main">
+    <div id="header" role="heading" aria-level="1">Ann Example</div>
+    <div></div>
+    <textarea id="box" aria-label="Message"></textarea>
+  </div>
+<script>
+  // Invented contacts; each chat keeps its own draft, as a real chat app does.
+  const drafts = { "Ann Example": "", "Stitch Demo": "" };
+  let open = "Ann Example";
+  const box = document.getElementById("box"), search = document.getElementById("search");
+  const report = () => window.fx.state({ open, search: search.value, drafts });
+  box.addEventListener("input", () => { drafts[open] = box.value; report(); });
+  search.addEventListener("input", report);
+  for (const el of document.querySelectorAll(".chat")) el.addEventListener("click", () => {
+    open = el.dataset.name;
+    document.querySelectorAll(".chat").forEach((c) => c.classList.toggle("open", c === el));
+    document.getElementById("header").textContent = open;
+    box.value = drafts[open];
+    report();
+  });
+  // Start like the report: a chat is open and the keyboard focus is on the chat list, not a field.
+  document.querySelector(".chat.open").focus();
+  report();
+</script>
+</body></html>

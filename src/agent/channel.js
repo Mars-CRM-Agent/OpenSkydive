@@ -18,7 +18,7 @@ import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { TOOLS } from "../tools.js";
 import { isDrawAction } from "../discovery/index.js";
-import { SETTINGS_HELP } from "./tools.js";
+import { SETTINGS_HELP, WEB } from "./tools.js";
 import { BAR_HELP, BAR_PROPERTIES } from "./bar.js";
 import { APP_SETTINGS_HELP, APP_SETTINGS_PROPERTIES } from "./appsettings.js";
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, lookupProductDocs } from "./product-docs.js";
@@ -34,8 +34,10 @@ export const CHANNEL_TOOLS = [
   TOGETHER_TOOL,
   {
     name: "open_app",
-    description: "Launch an app in the background (it is not brought to the front unless front: true, which only the user may ask for).",
-    inputSchema: { type: "object", required: ["app"], properties: { app: { type: "string", description: "Bundle id, app name or .app path" }, front: { type: "boolean" } } },
+    description: "Launch an app in the background (it is not brought to the front unless front: true, which only the user may ask for). " +
+      "In a browser, url opens a website and search searches the web for words: the browser shows the page (Chrome and Edge come to the front), and the result says which page it shows. " +
+      "Use it to search or open a site (在浏览器搜索 X, 打开 X 网站) instead of typing into the address bar, where a Return in a background browser may load nothing.",
+    inputSchema: { type: "object", required: ["app"], properties: { app: { type: "string", description: "Bundle id, app name or .app path" }, front: { type: "boolean" }, ...WEB } },
   },
   { name: "open_settings", description: SETTINGS_HELP, inputSchema: { type: "object", properties: {} } },
   { name: "resize_bar", description: BAR_HELP, inputSchema: { type: "object", properties: BAR_PROPERTIES } },

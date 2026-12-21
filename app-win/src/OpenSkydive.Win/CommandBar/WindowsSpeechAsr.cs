@@ -10,14 +10,11 @@ namespace OpenSkydive.CommandBar;
 /// </summary>
 public sealed class WindowsSpeechAsr : IDisposable
 {
-    /// <summary>The speech privacy policy was not accepted: "Online speech recognition" is off.</summary>
-    const int PrivacyStatementDeclined = unchecked((int)0x80045509);
-
     SpeechRecognizer? recognizer;
     bool stopped;
 
-    /// <summary>The last start failed only because "Online speech recognition" is off.</summary>
-    public bool PrivacyDeclined { get; private set; }
+    /// <summary>Why the last start failed, or <see cref="SpeechTrouble.None"/>.</summary>
+    public SpeechTrouble Trouble { get; private set; }
 
     public static bool IsLanguageSupported(string bcp47) => Match(bcp47) is not null;
 
@@ -69,7 +66,7 @@ public sealed class WindowsSpeechAsr : IDisposable
 
     public async Task<string?> StartAsync(string bcp47, Action<string> onPartial, Action<string> onUtterance, Action onFinished, Action<string> onError)
     {
-        PrivacyDeclined = false;
+        Trouble = SpeechTrouble.None;
         try
         {
             var lang = new Language(Match(bcp47) ?? bcp47);
@@ -77,7 +74,10 @@ public sealed class WindowsSpeechAsr : IDisposable
             recognizer.Constraints.Add(new SpeechRecognitionTopicConstraint(SpeechRecognitionScenario.Dictation, "dictation"));
             var compile = await recognizer.CompileConstraintsAsync();
             if (compile.Status != SpeechRecognitionResultStatus.Success)
+            {
+                Trouble = compile.Status == SpeechRecognitionResultStatus.MicrophoneUnavailable ? SpeechTrouble.NoMic : SpeechTrouble.NoRecognizer;
                 return $"Windows speech constraint compile failed: {compile.Status}";
+            }
 
             recognizer.HypothesisGenerated += (_, args) =>
             {
@@ -104,7 +104,7 @@ public sealed class WindowsSpeechAsr : IDisposable
         }
         catch (Exception ex)
         {
-            PrivacyDeclined = ex.HResult == PrivacyStatementDeclined;
+            Trouble = SpeechTroubles.Classify(ex);
             return $"Windows speech unavailable: {ex.Message} (0x{ex.HResult:X8})";
         }
     }

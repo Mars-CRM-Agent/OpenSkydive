@@ -36,7 +36,9 @@ public sealed record ModelStatus
     public sealed record AgentInfo(
         [property: JsonPropertyName("provider")] string? Provider,
         [property: JsonPropertyName("model")] string? Model,
-        [property: JsonPropertyName("kind")] string? Kind);
+        [property: JsonPropertyName("kind")] string? Kind,
+        // Where it runs (cloud, local, key, live: src/status.js); null from older services.
+        [property: JsonPropertyName("source")] string? Source = null);
 
     [JsonPropertyName("mcp")] public McpInfo? Mcp { get; init; }
     [JsonPropertyName("agent")] public AgentInfo? Agent { get; init; }
@@ -57,7 +59,14 @@ public sealed record ModelStatus
         }
     }
 
-    public string AgentLabel => $"{Agent?.Model ?? Agent?.Provider ?? Loc.T("Bar_Model")} · {Loc.Word(Agent?.Kind ?? "local")}";
+    /// <summary>With a source, the Agent menu's word for where the planner runs (Cloud, Local, Your API key).</summary>
+    public string AgentLabel => $"{Agent?.Model ?? Agent?.Provider ?? Loc.T("Bar_Model")} · {Agent?.Source switch
+    {
+        "cloud" => Loc.T("Agent_SourceCloud"),
+        "local" => Loc.T("Agent_SourceLocal"),
+        "key" => Loc.T("Agent_SourceKey"),
+        _ => Loc.Word(Agent?.Kind ?? "local"),
+    }}";
 
     public string AgentGlyph => Agent?.Kind switch
     {
@@ -88,10 +97,17 @@ public sealed record DeciderStatus
     public sealed record ProviderInfo(
         [property: JsonPropertyName("name")] string Name,
         [property: JsonPropertyName("model")] string Model,
-        [property: JsonPropertyName("kind")] string Kind);
+        [property: JsonPropertyName("kind")] string Kind,
+        // Where it runs: cloud, local, key (own API key or a relay) or live (src/agent/decider.js); null from older services.
+        [property: JsonPropertyName("source")] string? Source = null,
+        // A live video service's display name (Gemini Live, Doubao Seed-Realtime 1.0, Mars-Live 1.0).
+        [property: JsonPropertyName("label")] string? Label = null);
 
     [JsonPropertyName("decider")] public string Decider { get; init; } = "auto";
     [JsonPropertyName("provider")] public string Provider { get; init; } = "";
+    /// <summary>Live video on, and the service it runs on or would turn on with (src/agent/decider.js).</summary>
+    [JsonPropertyName("realtime")] public bool Realtime { get; init; }
+    [JsonPropertyName("live_provider")] public string LiveProvider { get; init; } = "";
     [JsonPropertyName("delegating")] public bool Delegating { get; init; }
     [JsonPropertyName("bridges")] public List<BridgeInfo> Bridges { get; init; } = [];
     [JsonPropertyName("providers")] public List<ProviderInfo> Providers { get; init; } = [];

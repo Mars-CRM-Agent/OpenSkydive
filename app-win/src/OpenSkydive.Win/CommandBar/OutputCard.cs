@@ -129,7 +129,7 @@ public sealed partial class OutputCard : Grid
             HorizontalAlignment = HorizontalAlignment.Left,
             CornerRadius = new CornerRadius(20),
         };
-        HudGlass.Dress(cardHost, 20);
+        HudGlass.Dress(cardHost, 20, reading: true);
         cardHost.Children.Add(bodyStack);
         cardHost.AddHandler(PointerPressedEvent, new PointerEventHandler(OnCardPointerPressed), true);
         cardHost.AddHandler(PointerMovedEvent, new PointerEventHandler(OnCardPointerMoved), true);
@@ -195,9 +195,11 @@ public sealed partial class OutputCard : Grid
         chevron.Visibility = model.Phase == HudPhase.Running ? Visibility.Visible : Visibility.Collapsed;
 
         closeDisc.Visibility = closable ? Visibility.Visible : Visibility.Collapsed;
-        offeringSetup = model.OffersSetup && !model.OffersSignIn;
-        signInText.Text = Loc.T(offeringSetup ? "Bar_CheckSetup" : "Bar_SignIn");
-        signIn.Visibility = (model.OffersSignIn || model.OffersSetup) && !open ? Visibility.Visible : Visibility.Collapsed;
+        var voiceFix = model.VoiceFix != SpeechTrouble.None; // a failed voice take: open the setting to change
+        offeringSetup = (model.OffersSetup || voiceFix) && !model.OffersSignIn;
+        signInText.Text = voiceFix ? SpeechTroubles.FixLabel(model.VoiceFix) : Loc.T(offeringSetup ? "Bar_CheckSetup" : "Bar_SignIn");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(signIn, voiceFix ? signInText.Text : Loc.T("Bar_SignInOpen"));
+        signIn.Visibility = (model.OffersSignIn || offeringSetup) && !open ? Visibility.Visible : Visibility.Collapsed;
         transcriptScroll.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         cardHost.MaxWidth = maxCardW;
         cardHost.Width = open ? maxCardW : double.NaN;

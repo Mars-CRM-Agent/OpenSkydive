@@ -75,14 +75,8 @@ public sealed partial class OnboardingWindow
         return sp;
     }
 
-    internal static LinearGradientBrush MakeHeadlineBrush()
-    {
-        var b = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0, 0.5), EndPoint = new Windows.Foundation.Point(1, 0.5) };
-        b.GradientStops.Add(new GradientStop { Color = Colors.White, Offset = 0 });
-        b.GradientStops.Add(new GradientStop { Color = Cream, Offset = 0.55 });
-        b.GradientStops.Add(new GradientStop { Color = Peach, Offset = 1 });
-        return b;
-    }
+    /// <summary>The page headline: plain white, so the accent stays the only colour.</summary>
+    internal static Brush MakeHeadlineBrush() => new SolidColorBrush(Colors.White);
 
     internal static StackPanel MakeHeader(string title, string subtitle)
     {
@@ -102,8 +96,8 @@ public sealed partial class OnboardingWindow
     {
         CornerRadius = new CornerRadius(14),
         Padding = new Thickness(12, 6, 12, 6),
-        Background = new SolidColorBrush(Color.FromArgb(36, Ember.R, Ember.G, Ember.B)),
-        BorderBrush = new SolidColorBrush(Color.FromArgb(72, Peach.R, Peach.G, Peach.B)),
+        Background = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)),
+        BorderBrush = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)),
         BorderThickness = new Thickness(1),
         HorizontalAlignment = HorizontalAlignment.Left,
         Child = new TextBlock
@@ -111,16 +105,12 @@ public sealed partial class OnboardingWindow
             Text = text,
             FontSize = 13,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Peach)
+            Foreground = new SolidColorBrush(Colors.White)
         }
     };
 
     internal static Button MakePrimaryButton(string text, bool wide, Action onClick)
     {
-        var grad = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0, 0.5), EndPoint = new Windows.Foundation.Point(1, 0.5) };
-        grad.GradientStops.Add(new GradientStop { Color = Flame, Offset = 0 });
-        grad.GradientStops.Add(new GradientStop { Color = Ember, Offset = 1 });
-
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         content.Children.Add(new TextBlock { Text = text, FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         content.Children.Add(new FontIcon { Glyph = "\uE72A", FontSize = 15, VerticalAlignment = VerticalAlignment.Center });
@@ -132,7 +122,7 @@ public sealed partial class OnboardingWindow
             HorizontalAlignment = wide ? HorizontalAlignment.Stretch : HorizontalAlignment.Right,
             Padding = new Thickness(28, 0, 28, 0),
             CornerRadius = new CornerRadius(26),
-            Background = grad,
+            Background = new SolidColorBrush(Accent),
             Foreground = new SolidColorBrush(Colors.White),
             BorderBrush = new SolidColorBrush(Color.FromArgb(72, 255, 255, 255)),
             BorderThickness = new Thickness(1),
@@ -151,14 +141,14 @@ public sealed partial class OnboardingWindow
             Height = 30,
             CornerRadius = new CornerRadius(15),
             Padding = new Thickness(12, 0, 12, 0),
-            Background = new SolidColorBrush(accent ? Color.FromArgb(56, Ember.R, Ember.G, Ember.B) : Color.FromArgb(26, 255, 255, 255)),
+            Background = new SolidColorBrush(accent ? Accent : Color.FromArgb(26, 255, 255, 255)),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
                 Text = text,
                 FontSize = 12,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(accent ? Peach : Colors.White),
+                Foreground = new SolidColorBrush(Colors.White),
                 VerticalAlignment = VerticalAlignment.Center
             }
         };

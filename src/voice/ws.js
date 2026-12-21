@@ -57,12 +57,22 @@ function wrap(socket, { mask = false, head = Buffer.alloc(0) } = {}) {
   socket.on("data", (chunk) => { buf = Buffer.concat([buf, chunk]); read(); });
   socket.on("close", finish);
   socket.on("error", finish);
+  // A peer that leaves without a close frame (a dropped .NET ClientWebSocket, a killed app) sends only FIN; an
+  // upgraded server socket is half-open then and never emits "close", so a relay would keep its own upstream
+  // socket open with no audio. FIN ends this side too.
+  socket.on("end", () => { socket.end(); finish(); });
   if (buf.length) setImmediate(read);
 
   return {
     send: (text) => frame(1, Buffer.from(text, "utf8")),
     sendBinary: (data) => frame(2, Buffer.isBuffer(data) ? data : Buffer.from(data)),
-    close: () => { frame(8, Buffer.alloc(0)); socket.end(); finish(); },
+    // Close frame and FIN; a peer that never closes its side is cut off after 2 s.
+    close: () => {
+      if (!closed) frame(8, Buffer.alloc(0));
+      socket.end();
+      setTimeout(() => socket.destroy(), 2000).unref();
+      finish();
+    },
     on: (event, fn) => { handlers[event] = fn; },
   };
 }

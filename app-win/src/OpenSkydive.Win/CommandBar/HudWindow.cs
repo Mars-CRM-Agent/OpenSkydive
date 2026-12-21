@@ -18,7 +18,9 @@ public sealed partial class HudWindow : IDisposable
 {
     const double BaseWidth = 600;
     const double BaseHeight = 136;
-    const double ExpandedExtra = 340;
+    // Room under the status row for an open menu: the Agent menu with its Live video section (Off and three services)
+    // needs about 500 DIPs, as on macOS (HUDController.menuExtra); 340 cut the live rows off.
+    const double ExpandedExtra = 540;
 
     readonly Window window;
     readonly HudBackdrop backdrop = new();
@@ -54,10 +56,11 @@ public sealed partial class HudWindow : IDisposable
         Model = new HudModel(window.DispatcherQueue, serviceUrl);
         companion = new CursorCompanion(window.DispatcherQueue);
         runBadge = new RunBadge(Model, () => Show(takeKey: true), () => visible, BarFramePx);
-        outputFloat = new OutputFloat(Model, BarFramePx);
+        outputFloat = new OutputFloat(Model, BarFramePx, () => visible);
         view = new HudView(Model, board, onOpenSettings ?? (() => { }), ResizeForContent);
         Model.OpenAccount = () => { VoiceMenuCard.RequestAccountPane(); onOpenSettings?.Invoke(); };
-        Model.OpenSetup = onOpenSetup;
+        Model.OpenSetup = onOpenSetup; Model.OpenSettings = onOpenSettings;
+        CreditsWatch.OpenAccount = Model.OpenAccount;
         view.DragStarted += BeginWindowDrag;
         view.ScaleRequested += StepScale;
         view.EscapeRequested += HandleEscape;
@@ -104,13 +107,7 @@ public sealed partial class HudWindow : IDisposable
         };
         Model.RunStarted += () => { if (!Model.IsListening) { HideForRun(); runBadge.Sync(running: true); } };
         Model.RunEnded += id => { if (id is not null) companion.Dismiss(id, 1.8); };
-        window.Activated += (_, e) =>
-        {
-            if (e.WindowActivationState != WindowActivationState.Deactivated && visible && focusPending)
-                window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, FocusInputNow);
-            if (e.WindowActivationState == WindowActivationState.Deactivated && visible && !Model.IsBusy && string.IsNullOrEmpty(Model.Text))
-                Hide();
-        };
+        window.Activated += (_, e) => OnActivated(e);
     }
 
     public void Toggle() { if (visible) Hide(); else Show(takeKey: true); }
@@ -144,8 +141,10 @@ public sealed partial class HudWindow : IDisposable
         HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, 0, 0, 0, 0,
             HudWin32.SWP_NOMOVE | HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
         visible = true;
+        MarkShown();
         flight.Launch(placedX, placedY, flightW, flightH);
         runBadge.Sync();
+        outputFloat.BarChanged();
         var cli = Environment.GetCommandLineArgs();
         if (cli.Any(a => a.Equals("--agent-menu-open", StringComparison.OrdinalIgnoreCase)))
             view.SetAgentMenuOpen(true);
@@ -165,6 +164,7 @@ public sealed partial class HudWindow : IDisposable
             HudWin32.ShowWindow(hwnd, HudWin32.SW_HIDE);
             RestorePreviousForeground();
             runBadge.Sync();
+            outputFloat.BarChanged();
             CreditsWatch.BarClosed();
         });
     }

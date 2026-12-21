@@ -9,6 +9,9 @@ public sealed partial class HudModel
     DateTime takeStarted;
     int quickEmptyTakes;
     Task deliveryChain = Task.CompletedTask;
+    EarlyVoice? earlyVoice;
+    /// <summary>"Open &lt;app&gt;" at the head of a take starts while the user still speaks (EarlyVoice.cs).</summary>
+    EarlyVoice Early => earlyVoice ??= new EarlyVoice(client);
 
     public void ToggleListening()
     {
@@ -19,7 +22,7 @@ public sealed partial class HudModel
     public void StartVoice(bool continuous)
     {
         if (IsListening) return;
-        if (Phase == HudPhase.Failed) { Phase = HudPhase.Idle; Activity = ""; }
+        if (Phase == HudPhase.Failed) { Phase = HudPhase.Idle; Activity = ""; VoiceFix = SpeechTrouble.None; }
         SpeechOutput.Shared.Stop();
         voiceContinuous = continuous;
         voiceChecksIntent = continuous;
@@ -41,6 +44,7 @@ public sealed partial class HudModel
             voice.FinishNow();
             return;
         }
+        if (!send) Early.Drop();
         voice.Stop();
         IsListening = false;
         pointMarks.End();
@@ -53,10 +57,18 @@ public sealed partial class HudModel
         pointer = PointerContext.Capture() ?? pointer;
         pointMarks.Begin();
         takeStarted = DateTime.UtcNow;
+        Early.NewTake();
         voice.Start(
             serviceUrl,
             voiceContinuous,
-            onPartial: partial => { Text = Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary); pointMarks.HeardSoFar(Text); Notify(); },
+            onPartial: partial =>
+            {
+                Text = Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary);
+                SpeechOutput.Shared.BargeIn(partial); // the user talks over spoken feedback: it stops at once
+                Early.Heard(Text); // the service leaves out its own voice (early.js)
+                pointMarks.HeardSoFar(Text);
+                Notify();
+            },
             onUtterance: utt =>
             {
                 var heard = Vocabulary.Correct(utt, AppPrefs.Shared.Vocabulary).Trim();
@@ -96,17 +108,21 @@ public sealed partial class HudModel
         var checkIntent = voiceChecksIntent;
         var rewrite = AppPrefs.Shared.VoiceRewrite;
         var vocabulary = Vocabulary.Terms(AppPrefs.Shared.Vocabulary);
+        var spoken = SpeechOutput.Shared.RecentLines;
+        SpeechOutput.Shared.BargeIn(heard); // engines without partial results interrupt when the words arrive whole
+        var settled = Early.Settle(heard);
         if (!checkIntent)
         {
-            if (!rewrite) { Submit(heard, point); return; }
+            if (!rewrite) { DeliverPushToTalk(heard, settled, point); return; }
             ListeningStatus = Loc.Format("Voice_Rewriting", heard);
             Notify();
             var prev = deliveryChain;
             deliveryChain = Task.Run(async () =>
             {
                 await prev;
+                await settled();
                 var verdict = await client.IntentAsync(heard, rewrite: true, vocabulary: vocabulary, timeoutSeconds: 3);
-                dispatcher.TryEnqueue(() => Submit(verdict?.Text ?? heard, point));
+                dispatcher.TryEnqueue(() => { if (verdict?.Feedback is bool on) SetVoiceFeedback(on); else Submit(verdict?.Text ?? heard, point); });
             });
             return;
         }
@@ -117,9 +133,11 @@ public sealed partial class HudModel
         deliveryChain = Task.Run(async () =>
         {
             await prevChain;
-            var verdict = await client.IntentAsync(heard, rewrite: rewrite, vocabulary: vocabulary);
+            await settled();
+            var verdict = await client.IntentAsync(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken);
             dispatcher.TryEnqueue(() =>
             {
+                if (verdict?.Feedback is bool on) { SetVoiceFeedback(on); return; }
                 if (verdict is { Instruction: false })
                 {
                     ListeningStatus = Loc.Format("Voice_NotForMe", heard);
@@ -138,6 +156,20 @@ public sealed partial class HudModel
     {
         if (Phase != HudPhase.Running) Phase = HudPhase.Failed;
         Activity = message;
+        VoiceFix = voice.Trouble;
+    }
+
+    /// <summary>The failed take has a setting to change: the output card offers to open it and stays until closed.</summary>
+    public SpeechTrouble VoiceFix { get; private set; }
+
+    /// <summary>Opens Settings &gt; Voice (HudWindow).</summary>
+    public Action? OpenSettings { get; set; }
+
+    /// <summary>Opens where <see cref="VoiceFix"/> is fixed: Windows privacy or sound settings, or Settings &gt; Voice for X-ASR.</summary>
+    public void FixVoice()
+    {
+        if (VoiceFix == SpeechTrouble.NoRecognizer) { VoiceMenuCard.RequestVoicePane(); OpenSettings?.Invoke(); }
+        else SpeechTroubles.OpenWindowsSettings(VoiceFix);
     }
 
     void PushLevel(double level)

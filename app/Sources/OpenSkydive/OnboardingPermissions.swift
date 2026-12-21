@@ -75,7 +75,7 @@ struct PermissionRow: View {
             if granted {
                 Label("Granted", systemImage: "checkmark.circle.fill")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0x5fd88a))
+                    .foregroundStyle(OnbStatus.green)
             } else {
                 Button { permission.request() } label: {
                     HStack(spacing: 5) {
@@ -83,10 +83,10 @@ struct PermissionRow: View {
                         Image(systemName: "arrow.up.right")
                     }
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Onb.peach)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 12)
                     .frame(height: 30)
-                    .background(Capsule().fill(Onb.ember.opacity(0.22)))
+                    .background(Capsule().fill(Onb.accent))
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

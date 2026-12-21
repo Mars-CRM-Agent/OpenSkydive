@@ -2,17 +2,19 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using OpenSkydive.Win.Shell;
 using Windows.Foundation;
 
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
 /// The output card's own floating window, matching macOS <c>OutputFloat.swift</c>. While a run goes on, only
-/// <see cref="RunBadge"/> shows at the top; the result (finished, failed, or queued) then appears where the run
-/// acted (just under the agent's last cursor, on any monitor), or under the command bar when no step had a point.
+/// <see cref="RunBadge"/> shows at the top; the result (finished, failed, or queued) then appears where the user looks:
+/// under the command bar, or with the bar away under RunBadge (founder 2026-12-21). With AppPrefs.ResultsAtBar off it
+/// appears where the run acted (just under the agent's last cursor, on any monitor), or under the bar with no point.
 /// Width hugs the text when collapsed; a dragged card stays put; it takes focus only when clicked.
 /// </summary>
-internal sealed class OutputFloat : IDisposable
+internal sealed partial class OutputFloat : IDisposable
 {
     const double MarginDip = 14;
     const double FullPanelWidth = 560 + 2 * MarginDip;
@@ -21,9 +23,12 @@ internal sealed class OutputFloat : IDisposable
     const double PillHeight = 40;
     const double TranscriptHeight = 230;
     const double PillInset = 16;
+    /// <summary>RunBadge's height from the bar's top edge (RunBadge.BaseHeight): with the bar away the card goes under it.</summary>
+    const double BadgeReachDip = 96;
 
     readonly HudModel model;
     readonly Func<(int X, int Y, int W, int H)> barFrame;
+    readonly Func<bool> barVisible;
     readonly Window window;
     readonly HudBackdrop backdrop = new();
     readonly nint hwnd;
@@ -41,10 +46,11 @@ internal sealed class OutputFloat : IDisposable
     bool pinned;
     int placedX, placedY, placedW, placedH;
 
-    public OutputFloat(HudModel model, Func<(int X, int Y, int W, int H)> barFrame)
+    public OutputFloat(HudModel model, Func<(int X, int Y, int W, int H)> barFrame, Func<bool> barVisible)
     {
         this.model = model;
         this.barFrame = barFrame;
+        this.barVisible = barVisible;
 
         window = new Window { Title = "OpenSkydive Output", SystemBackdrop = backdrop };
         hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
@@ -59,7 +65,7 @@ internal sealed class OutputFloat : IDisposable
             onDragStarted: BeginDrag,
             onRequestFocus: TakeFocusForCopy,
             onSignIn: () => model.OpenAccount?.Invoke(),
-            onSetup: () => model.OpenSetup?.Invoke());
+            onSetup: () => { if (model.VoiceFix != SpeechTrouble.None) model.FixVoice(); else model.OpenSetup?.Invoke(); });
         card.SizeChanged += (_, _) => { if (visible) ResizeForContent(); };
 
         contentHost = new Grid
@@ -82,13 +88,14 @@ internal sealed class OutputFloat : IDisposable
         expiry = new OutputExpiry(model, window, hwnd, contentHost,
             () => (int)Math.Round(MarginDip * scale * Math.Max(96u, HudWin32.GetDpiForWindow(hwnd)) / 96.0));
         model.StateChanged += OnModelChanged;
+        model.Recalled += OnRecalled;
     }
 
     /// <summary>Records where the bar's run acted (physical screen pixels) so the result appears under the cursor there.</summary>
     public void Follow(ScreenPoint pointPx)
     {
         lastTip = pointPx;
-        if (!visible || pinned) return;
+        if (!visible || pinned || AppPrefs.Shared.ResultsAtBar) return;
         var (wPx, hPx) = MeasurePixelSize(HudWin32.MonitorDpiAt((int)Math.Round(pointPx.X), (int)Math.Round(pointPx.Y)));
         var (x, y) = FrameNear(pointPx, wPx, hPx);
         if (Math.Abs(x - placedX) <= 4 && Math.Abs(y - placedY) <= 4) return;
@@ -156,10 +163,11 @@ internal sealed class OutputFloat : IDisposable
     {
         pinned = false;
         HudWin32.SetNoActivate(hwnd, true);
-        var anchor = lastTip is { } t ? ((int)Math.Round(t.X), (int)Math.Round(t.Y)) : BarAnchor();
+        var near = AppPrefs.Shared.ResultsAtBar ? null : lastTip;
+        var anchor = near is { } t ? ((int)Math.Round(t.X), (int)Math.Round(t.Y)) : BarAnchor();
         var dpi = HudWin32.MonitorDpiAt(anchor.Item1, anchor.Item2);
         var (wPx, hPx) = MeasurePixelSize(dpi);
-        var (x, y) = lastTip is { } tip ? FrameNear(tip, wPx, hPx) : FrameUnderBar(wPx, hPx, dpi);
+        var (x, y) = near is { } tip ? FrameNear(tip, wPx, hPx) : FrameUnderBar(wPx, hPx, dpi);
         placedX = x; placedY = y; placedW = wPx; placedH = hPx;
         visible = true;
         HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
@@ -231,8 +239,10 @@ internal sealed class OutputFloat : IDisposable
         var pxScale = scale * dpi / 96.0;
         var fullW = (int)Math.Round(FullPanelWidth * pxScale);
         var x = bar.X + (bar.W - fullW) / 2;
-        var y = bar.Y + bar.H - (int)Math.Round(MarginDip * pxScale);
-        return ClampToMonitor(x, y, wPx, hPx, bar.X + bar.W / 2, bar.Y + bar.H);
+        // With the bar away, RunBadge's mark and capsule hang from the bar's top edge: the card goes under them.
+        var under = barVisible() ? bar.Y + bar.H : bar.Y + (int)Math.Round(BadgeReachDip * pxScale);
+        var y = under - (int)Math.Round(MarginDip * pxScale);
+        return ClampToMonitor(x, y, wPx, hPx, bar.X + bar.W / 2, under);
     }
 
     (int X, int Y) BarAnchor()
@@ -274,6 +284,7 @@ internal sealed class OutputFloat : IDisposable
     public void Dispose()
     {
         model.StateChanged -= OnModelChanged;
+        model.Recalled -= OnRecalled;
         window.Close();
     }
 }

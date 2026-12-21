@@ -135,10 +135,19 @@ public sealed partial class ShellApp : IDisposable
             return;
         }
 
+        // Scripted end-to-end check, as on macOS (AppDelegate --run): type an instruction into the bar and send it.
+        if (ReadOption(args, "--run") is { Length: > 0 } instruction)
+        {
+            CommandBar.Run(instruction);
+            RunLater(args);
+            return;
+        }
+
         var surface = ReadOption(args, "--show");
         if (!string.IsNullOrEmpty(surface))
         {
             ShowSurface(surface, args);
+            RunLater(args);
             return;
         }
 
@@ -245,6 +254,12 @@ public sealed partial class ShellApp : IDisposable
             case "hud":
                 CommandBar.Show(takeFocus: false);
                 break;
+            case "voice":
+                CommandBar.ShowVoiceTake();
+                break;
+            case "voice-mode":
+                CommandBar.ShowVoiceTake(continuous: true);
+                break;
             default:
                 CommandBar.ShowPreview(surface);
                 break;
@@ -270,7 +285,8 @@ public sealed partial class ShellApp : IDisposable
                 CommandBar.Show(takeFocus: true);
             },
             onOpenAgents: () => ShowSettings(SettingsPaneId.Agents),
-            onOpenAccount: () => ShowSettings(SettingsPaneId.Account));
+            onOpenAccount: () => ShowSettings(SettingsPaneId.Account),
+            onOpenModel: () => ShowSettings(SettingsPaneId.Model));
         _onboarding.Closed += (_, _) => _onboarding = null;
         _onboarding.Activate();
     }
@@ -351,6 +367,14 @@ public sealed partial class ShellApp : IDisposable
         _instance = null;
         Supervisor.Dispose();
         _updates.Dispose();
+    }
+
+    /// <summary>`--then "20:刚才说什么|50:来不及看"` after --run or --show: more instructions later, delays in seconds.</summary>
+    private void RunLater(string[] args)
+    {
+        foreach (var item in (ReadOption(args, "--then") ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries))
+            if (item.Split(':', 2) is [var s, var next] && double.TryParse(s, out var delay))
+                _ = Task.Delay(TimeSpan.FromSeconds(delay)).ContinueWith(_ => _dispatcher.TryEnqueue(() => CommandBar.Run(next)));
     }
 
     private static string? ReadOption(string[] args, string name)

@@ -1,16 +1,16 @@
-// The onboarding look: the brand ring's warm colours (BrandMark.ringColours) for the stage
+// The onboarding look: one accent from the brand ring (BrandMark.ringColours) for the stage
 // (OnboardingBackdrop), pager dashes, the primary capsule button, the feature rows beside each demo and the demo clock.
 import SwiftUI
 
 enum Onb {
     static let size = CGSize(width: 1000, height: 660)
-    static let flame = Color(hex: 0xfd3717)
-    static let ember = Color(hex: 0xfd6c26)
-    static let peach = Color(hex: 0xfdc799)
-    static let cream = Color(hex: 0xfce8d4)
+    /// The one accent (the brand ring's ember; the Figma OB flow's buttons): main actions, step numbers, progress.
+    /// Everything else is white or grey, and green (OnbStatus.green) only says something is set up.
+    static let accent = Color(hex: 0xfd6c26)
+    static let ember = accent
     static let secondary = Color.white.opacity(0.62)
-    /// The page headline: large, tight and lit from white into peach.
-    static let headline = LinearGradient(colors: [.white, cream, peach], startPoint: .leading, endPoint: .trailing)
+    /// The page headline: plain white, so the accent stays the only colour.
+    static let headline = Color.white
     static let title = Font.system(size: 44, weight: .bold)
 }
 
@@ -83,10 +83,10 @@ struct OnbPrimaryButton: View {
             .frame(maxWidth: wide ? .infinity : nil)
             .frame(height: 54)
             .background(Capsule().fill(enabled
-                ? AnyShapeStyle(LinearGradient(colors: [Onb.flame, Onb.ember], startPoint: .leading, endPoint: .trailing))
+                ? AnyShapeStyle(Onb.accent)
                 : AnyShapeStyle(Color.white.opacity(0.1))))
             .overlay(Capsule().strokeBorder(Color.white.opacity(enabled ? 0.28 : 0.12), lineWidth: 1))
-            .shadow(color: Onb.flame.opacity(enabled ? 0.4 : 0), radius: 18, y: 6)
+            .shadow(color: Onb.accent.opacity(enabled ? 0.4 : 0), radius: 18, y: 6)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

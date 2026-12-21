@@ -11,8 +11,10 @@
 // calls with their results and its answer join the thread log (carry.js), and the task sent to the
 // agent carries the thread's memory when the agent may not have it (channel.js taskFor).
 import { withContext } from "./thread.js";
+import { FREE_USED_TEXT } from "../account/free.js";
 import { logCall } from "./carry.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
+import { openWeb, webTarget } from "./weblink.js";
 import { resizeBar } from "./bar.js";
 import { changeSettings } from "./appsettings.js";
 import { lookupProductDocs } from "./product-docs.js";
@@ -62,13 +64,15 @@ export class DelegateRun {
     return go().then(() => this.settled, (e) => this.finish(false, `Error: ${e.message}`, "error"));
   }
 
-  // Nothing can decide the task: no MCP agent and no usable planner model. Signed out, the user is told
-  // to sign in (the hosted model needs nothing installed) or add a model; the final event carries
-  // code "no_model" so the apps show it in their own language (issue #10).
+  // Nothing can decide the task: no MCP agent and no usable planner model. Signed out, the planner is the
+  // hosted default (planner-pick.js), so the user is asked to sign in, or to add their own model; the final
+  // event carries code "no_model" so the apps show it in their own language with a Sign in button (issue #10).
   noAgent() {
     if (!this.rt.account?.token) {
+      // The free credits were had and spent (account/free.js): say so, and that signing in brings the trial.
+      if (this.rt.account?.free?.credits?.()) { this.code = "free_used"; return this.finish(false, FREE_USED_TEXT, "error"); }
       this.code = "no_model";
-      return this.finish(false, "No model is set up yet. Sign in under Settings > Account to use the hosted model, or add a model under Settings > Model.", "error");
+      return this.finish(false, "Sign in to use the default model, Mars-2.0 Flare: new accounts get free credits. Or add your own model under Settings > Model.", "error");
     }
     // Signed in without a running trial or plan: the hosted model is not there to decide (docs/account.md).
     if (this.rt.account.hostedGap?.() === "no_plan") {
@@ -216,8 +220,14 @@ export class DelegateRun {
 
   // Bringing an app to the front is a foreground request: it waits for any drawing and runs alone
   // (lanes.js, desk.js); a background launch waits only for its app.
-  async open({ app, front = false }) {
+  async open({ app, front = false, url, search }) {
     if (!app) return text("error: app is required", true);
+    const web = webTarget(String(app), { url, search });
+    if (web?.error) return text(`error: ${web.error}`, true);
+    if (web) {
+      const said = await this.queued(() => openWeb(String(app), web, { x: this.rt.engine?.x }), { reset: false, exclusive: true, label: `${CLIENT} open_app ${app} ${web.url} (foreground)` });
+      return text(said, said.startsWith("error"));
+    }
     const x = this.rt.engine?.x;
     await this.queued(async () => {
       let raised = false;

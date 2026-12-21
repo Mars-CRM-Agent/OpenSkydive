@@ -8,29 +8,33 @@ using Windows.UI;
 namespace OpenSkydive.Win.Onboarding;
 
 /// <summary>
-/// Five-page out-of-the-box onboarding window matching macOS OnboardingView visual language
+/// Six-page out-of-the-box onboarding window matching macOS OnboardingView visual language
 /// (1000x688 incl. 28 DIP caption, animated ASCII 0/1 backdrop, filled pager dashes, 64px badge + 44pt
-/// gradient header): Welcome -> Sign In (free trial) -> Setup &amp; Mic -> Try Voice -> Shortcuts &amp; Done.
+/// header): Welcome -> Edition -> Sign In (Convenient) or Connect your model (Geek) -> Setup &amp; Mic -> Try Voice
+/// -> Shortcuts &amp; Done. Back (top left, from the second page on) goes one page back, so the edition can be re-picked.
 /// </summary>
 public sealed partial class OnboardingWindow : Window
 {
     public const int PageWelcome = 0;
-    public const int PageAccount = 1;
-    public const int PageSetup = 2;
-    public const int PageVoice = 3;
-    public const int PageShortcuts = 4;
-    private const int PageCount = 5;
+    public const int PageEdition = 1;
+    /// <summary>Sign in for the Convenient edition, connect your own model for the Geek edition (AppPrefs.Edition).</summary>
+    public const int PageAccount = 2;
+    public const int PageSetup = 3;
+    public const int PageVoice = 4;
+    public const int PageShortcuts = 5;
+    private const int PageCount = 6;
 
     private const int PageWidth = 1000, PageHeight = 688;
-    internal static readonly Color Flame = WindowChrome.Hex(0xFD3717);
-    internal static readonly Color Ember = WindowChrome.Hex(0xFD6C26);
-    internal static readonly Color Peach = WindowChrome.Hex(0xFDC799);
-    internal static readonly Color Cream = WindowChrome.Hex(0xFCE8D4);
+    /// <summary>The one accent (the brand ring's ember, the Figma OB flow's buttons): main actions, step numbers,
+    /// progress and warnings. Everything else is white or grey; green (WindowChrome.StatusGreen) only says "set up".</summary>
+    internal static readonly Color Accent = WindowChrome.Hex(0xFD6C26);
+    internal static readonly Color Ember = Accent;
     internal static readonly Color Secondary = Color.FromArgb(158, 255, 255, 255);
 
     private readonly Action _onFinish;
     private readonly Action? _onOpenAgents;
     private readonly Action? _onOpenAccount;
+    private readonly Action? _onOpenModel;
     private readonly OnboardingBackdrop _backdrop = new();
     private readonly StackPanel _pager = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
     private readonly Grid _stage = new();
@@ -48,12 +52,14 @@ public sealed partial class OnboardingWindow : Window
         int startPage,
         Action onFinish,
         Action? onOpenAgents = null,
-        Action? onOpenAccount = null)
+        Action? onOpenAccount = null,
+        Action? onOpenModel = null)
     {
         _page = Math.Clamp(startPage, 0, PageCount - 1);
         _onFinish = onFinish;
         _onOpenAgents = onOpenAgents;
         _onOpenAccount = onOpenAccount;
+        _onOpenModel = onOpenModel;
 
         WindowChrome.Configure(this, Loc.T("Onboarding_Title"), PageWidth, PageHeight, resizable: false);
 
@@ -169,11 +175,14 @@ public sealed partial class OnboardingWindow : Window
         _stage.Children.Add(_page switch
         {
             PageWelcome => BuildWelcomePage(),
+            PageEdition => BuildEditionPage(),
+            PageAccount when AppPrefs.Shared.Edition == "geek" => BuildGeekPage(),
             PageAccount => BuildAccountPage(),
             PageSetup => BuildSetupPage(),
             PageVoice => BuildVoicePage(),
             _ => BuildShortcutsPage()
         });
+        if (_page > 0) _stage.Children.Add(MakeBackButton(() => GoToPage(_page - 1)));
     }
 
     private UIElement BuildWelcomePage()
@@ -210,36 +219,13 @@ public sealed partial class OnboardingWindow : Window
         badge.VerticalAlignment = VerticalAlignment.Center;
         footer.Children.Add(badge);
 
-        var nextBtn = MakePrimaryButton(Loc.T("Onb_GetStarted"), wide: false, () => GoToPage(PageAccount));
+        var nextBtn = MakePrimaryButton(Loc.T("Onb_GetStarted"), wide: false, () => GoToPage(PageEdition));
         Grid.SetColumn(nextBtn, 1);
         footer.Children.Add(nextBtn);
         Grid.SetRow(footer, 2);
         grid.Children.Add(footer);
         UpdateSceneRows(0);
         return grid;
-    }
-
-    private UIElement BuildAccountPage()
-    {
-        _accountPage = new OnboardingAccountPage(
-            DispatcherQueue,
-            onContinue: () => GoToPage(PageSetup),
-            onSkip: () => GoToPage(PageSetup),
-            onOpenAccountSettings: _onOpenAccount);
-        return _accountPage.Element;
-    }
-
-    private UIElement BuildSetupPage() =>
-        OnboardingSetupPage.Build(onContinue: () => GoToPage(PageVoice), onLater: () => GoToPage(PageVoice));
-
-    private UIElement BuildVoicePage()
-    {
-        _voicePage = new OnboardingVoicePage(
-            DispatcherQueue,
-            onGoToAccount: () => GoToPage(PageAccount),
-            onContinue: () => GoToPage(PageShortcuts),
-            onSkip: () => GoToPage(PageShortcuts));
-        return _voicePage.Element;
     }
 
     private UIElement BuildShortcutsPage()

@@ -37,7 +37,7 @@ struct PermissionDemo: View {
                 Capsule().fill(Color.black.opacity(0.1)).frame(width: CGFloat(w), height: 7)
             }
             HStack(spacing: 6) {
-                RoundedRectangle(cornerRadius: 4).fill(Color(hex: 0x2f7cf6)).frame(width: 14, height: 14)
+                RoundedRectangle(cornerRadius: 4).fill(Onb.accent).frame(width: 14, height: 14)
                     .overlay(Image(systemName: "hand.raised.fill").font(.system(size: 8)).foregroundStyle(.white))
                 Text("Privacy & Security").font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
             }
@@ -62,7 +62,7 @@ struct PermissionDemo: View {
             VStack(spacing: 0) {
                 listRow(icon: Color(hex: 0x9aa4b5), name: nil, on: 1)
                 Divider()
-                listRow(icon: Color(hex: 0xc0a58a), name: nil, on: 0)
+                listRow(icon: Color(hex: 0x9aa4b5), name: nil, on: 0)
                 if added > 0 {
                     Divider()
                     listRow(icon: nil, name: "OpenSkydive", on: on * reset)

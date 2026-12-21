@@ -39,11 +39,21 @@ export function runtimeFor(platform = process.platform, arch = process.arch) {
  * (app resources Brands/<brand>.png); accuracy and speed are 1-5 for the cards.
  */
 export const MODELS = [
+  { id: "qwen3-asr-0.6b", engine: "qwen3-asr", name: "Qwen3-ASR 0.6B", badge: "Knows your vocabulary",
+    languages: ["zh", "en", "yue", "ja", "ko"], punctuation: true, accuracy: 5, speed: 4, brand: "qwen", vocabulary: true,
+    detail: "**Most accurate on mixed Chinese and English**, and **uses your vocabulary** for product names; the text appears after each pause; needs about 2 GB of memory",
+    url: `${RELEASE}/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2`,
+    size: 878702423, sha256: "393f8a14e2f5fb96746aaab342997a40641001fbd5bf9592a080a8329178ee96" },
   { id: "x-asr-zh-en", engine: "online", name: "X-ASR Chinese–English", badge: "Best for Chinese and English", recommended: true,
     languages: ["zh", "en"], punctuation: true, accuracy: 4, speed: 5, brand: "k2-fsa",
     detail: "**Streams as you talk** in Chinese and English mixed, **with punctuation**; int8, 160 ms chunks",
     url: `${RELEASE}/asr-models/sherpa-onnx-x-asr-160ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2`,
     size: 133898007, sha256: "8a6fca056e1a342546edd78be4d50274e2c01898e7b8ae8fc336f6410319c399" },
+  { id: "x-asr-zh-en-offline", engine: "transducer-offline", name: "X-ASR Chinese–English (whole sentence)", badge: "Fast and accurate",
+    languages: ["zh", "en"], punctuation: true, accuracy: 5, speed: 5, brand: "k2-fsa",
+    detail: "**Accurate on mixed Chinese and English** with **punctuation**, light on memory; the text appears after each pause; int8",
+    url: `${RELEASE}/asr-models/sherpa-onnx-x-asr-zipformer-transducer-zh-en-punct-int8-2026-06-03.tar.bz2`,
+    size: 136396739, sha256: "5d02c36d7b44e886b7c8f0d8e051f8713acab96c264bb6ef9e718be39a6a2224" },
   { id: "sense-voice", engine: "sense-voice", name: "SenseVoice Small", badge: "Most accurate for Chinese",
     languages: ["zh", "en", "yue", "ja", "ko"], punctuation: true, accuracy: 5, speed: 5, brand: "funaudiollm",
     detail: "**Very accurate on Chinese**, also Cantonese, English, Japanese and Korean, **with punctuation**; the text appears after each pause",

@@ -11,30 +11,42 @@ import { resizeBar, wantsResize } from "./bar.js";
 import { changeSettings, wantsAppSettings } from "./appsettings.js";
 import { lookupProductDocs } from "./product-docs.js";
 import { forwardPoints } from "../point/agent-tool.js";
-import { SYSTEM_PROMPT, laneApp, notOpened, toPlan, openApp, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
+import { SYSTEM_PROMPT, laneApp, notOpened, toPlan, openApp, openWeb, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
 import { resolveStep } from "../step.js";
+import { stepNote } from "../action-result.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../config.js";
 import { RealtimeBrain } from "./realtime.js";
 import { videoFor } from "./video.js";
 import { Thread, withContext } from "./thread.js";
 import { limitsFor, shrinkOn413 } from "./projection.js";
 import { Shots, quotesPixels } from "./shots.js";
-import { Verifier, judgeOf } from "./verify.js";
+import { Verifier, highRiskStop, judgeOf, notDoneClaim } from "./verify.js";
 import { record } from "./record.js";
 import { Budget, wrapUp } from "./budget.js";
 import { observeApp } from "../screentext.js";
 import { laneOf } from "../tools.js";
 import { canvasNote } from "../canvas.js";
+import { runBilling, retryStatus } from "./receipts.js";
+import { showOpened } from "./front.js";
 
 const KEEP = { reset: false };
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
 const OWNER = "openskydive:agent";
 const STOPPED = "(Stopped by the user before finishing.)";
+// Tools the user must have asked for in words: [asked(messages), the refusal otherwise].
+const GUARDS = {
+  activate_app: [wantsFront, "the user did not ask to bring an app to the front; operate it in the background"],
+  open_settings: [wantsSettings, "the user did not ask for settings"],
+  quit_app: [wantsQuit, "the user did not ask to close or quit an app"],
+  resize_bar: [wantsResize, "the user did not ask to resize the command bar"],
+  change_settings: [wantsAppSettings, "the user did not ask to change OpenSkydive's settings"],
+};
 
 export class AgentRun {
   // canDraw: the planner may get the draw tool; drawing: the thread was already about a picture.
-  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "OpenSkydive", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null }) {
-    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight });
+  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "OpenSkydive", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null }) {
+    // fallback: moves the run to the cloud model when the picked planner fails (fallback.js).
+    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight, fallback }); if (brain) brain.task = id; // hosted calls name their task (refund.js)
     this.thread = thread ?? new Thread();
     this.threadId = this.thread.id;
     this.limits = limits ?? limitsFor(DEFAULT_CONTEXT_TOKENS);
@@ -52,7 +64,7 @@ export class AgentRun {
     this.appsUsed = new Set(); // apps it acted on, for the usage log
     this.shots = new Shots({ norm: brain.convention === "norm1000yx" }); // screenshots as the model sees them, and its pixels mapped back (shots.js)
     // No answer before a look at what changed; a live planner also not before acting in the app it opened (verify.js).
-    this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful });
+    this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said });
   }
 
   // Start once `after` (the previous run on this thread) has settled: the log is touched by one
@@ -60,7 +72,8 @@ export class AgentRun {
   start(after) {
     this.done = (async () => { if (after) await after.catch(() => {}); return this.loop(); })()
       // A hosted live session refused for its plan (realtime.js closeError) ends like any task without a plan.
-      .catch((e) => { if (e.code === "no_plan") this.code = "no_plan"; return this.finish(false, `Error: ${e.message}`, "error", e.message); });
+      .catch((e) => { if (e.code === "no_plan" || e.code === "free_used") this.code = e.code; return this.finish(false, e.code === "free_used" ? e.message : `Error: ${e.message}`, "error", e.message); })
+      .then(async (r) => { await this.settled; return r; }); // the final event, with the server's receipts, is out
     return this.done;
   }
 
@@ -71,11 +84,7 @@ export class AgentRun {
     this.ctl?.abort(new Error("steered"));
   }
 
-  stop() {
-    this.stopped = true;
-    this.ctl?.abort(new Error("stopped"));
-  }
-
+  stop() { this.stopped = true; this.ctl?.abort(new Error("stopped")); }
   status(state, message) { this.emit({ type: "status", state, ...(message && { message }) }); }
 
   finish(ok, text, state = ok ? "done" : "error", message) {
@@ -87,20 +96,19 @@ export class AgentRun {
     t.busy = false;
     t.lastActive = Date.now();
     const ms = Date.now() - this.stats.started;
-    this.result = { ok, text, state, ...(this.code && { code: this.code }), ...this.stats, ms };
+    // Token use of the run's model calls (planner, wrap-up, judge): a chat brain's counts its requests, a realtime one its turns.
+    const u = this.brain?.usage;
+    const usage = u?.turns || u?.requests ? { ...u } : null;
+    this.result = { ok, text, state, ...(this.code && { code: this.code }), ...this.stats, ms, ...(usage && { usage }) };
     this.endMessage = message; // classified into an error code by the usage log, never sent
-    this.emit({ type: "final", ok, text, ...(this.code && { code: this.code }), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t.id, ...(this.video && { video_frames: this.video.sent, video_streamed: this.video.streamed }), ...(this.brain?.usage?.turns && { usage: { ...this.brain.usage } }) });
-    this.status(state, message);
+    const final = { type: "final", ok, text, ...(this.code && { code: this.code }), ...this.fallback?.final(), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t.id, ...(this.video && { video_frames: this.video.sent, video_streamed: this.video.streamed }), ...(usage && { usage }) };
+    // A run that had trouble says what its failed calls cost, from the server's receipts (receipts.js).
+    this.settled = runBilling(this, ok || state === "stopped", { refund: !String(message ?? "").startsWith("paused") }).catch(() => null).then((billing) => { this.emit({ ...final, ...(billing && { billing }) }); this.status(state, message); });
     return this.result;
   }
 
   // Drop what a finished run no longer needs; its messages live on in the thread.
-  release() {
-    this.seen.clear();
-    this.latest.clear();
-    this.inbox = [];
-    this.thread = null;
-  }
+  release() { this.seen.clear(); this.latest.clear(); this.inbox = []; this.thread = null; }
 
   // The request for this turn.
   view() {
@@ -142,16 +150,14 @@ export class AgentRun {
       // apps overlap. A call outside the app lanes (open_app) waits for all before it, and all after wait for it.
       let barrier = Promise.resolve();
       const onApp = new Map(); // app -> its last call this turn
-      let r = null;
-      let err = null;
-      let thinking = false;
+      let r = null, err = null, thinking = false;
       try {
         await this.video?.flush();
         r = await this.brain.turn({
           messages: this.view(), tools: this.tools(), signal,
           onThought: () => { if (!thinking) { thinking = true; this.status("thinking"); } },
           onText: (delta) => this.emit({ type: "text", delta }),
-          onRetry: (r) => this.status("planning", r.switched_to ? `${r.from} failed (${r.error ?? `HTTP ${r.status}`}), switching to ${r.switched_to}` : `${r.error ? `model unreachable (${r.error})` : `model busy (HTTP ${r.status})`}, retrying in ${Math.round(r.wait_ms / 1000)} s`),
+          onRetry: (r) => this.status(...retryStatus(r)),
           onToolCall: (call) => {
             const app = laneApp(call)?.toLowerCase();
             const after = app ? Promise.all([barrier, onApp.get(app)]) : Promise.all(execs);
@@ -166,15 +172,15 @@ export class AgentRun {
       const results = await Promise.all(execs);
       // One reset per app the turn touched, each in its lane (a runtime without lanes resets once).
       if (results.length) await (this.rt.endTurn ? this.rt.endTurn(results.map((x) => x.app)) : this.rt.run(async () => {}));
-      this.stats.turns++;
-      this.stats.tool_calls += results.length;
+      this.stats.turns++; this.stats.tool_calls += results.length;
       if (r) this.stats.model_ms += r.ms;
       this.emit({ type: "turn", n: turn, ms: r?.ms ?? null, first_token_ms: r?.firstTokenMs ?? null, tool_calls: results.map((x) => x.call.function.name), interrupted: signal.aborted });
       if (results.length) record(t, r?.text ?? "", results, this.seen, this.id);
-      if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log)) continue; throw err; }
+      if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log) || this.fallback?.take(err, this)) continue; throw err; }
       if (signal.aborted) continue;
       budget.settle(results);
       this.verifier.note(results);
+      const risky = highRiskStop(results, this.said); if (risky) return this.finish(false, risky, "error", "high-risk app"); // never driven: say why
       if (!results.length && !r.text && !this.nudged) {
         // An empty reply is neither an action nor an answer: ask once more.
         this.nudged = true;
@@ -184,7 +190,7 @@ export class AgentRun {
       const back = !results.length && r.text ? await this.verifier.review(this.tools(), judgeOf(this, signal), r.text, this.video?.seenAt) : null;
       if (back?.push) { t.push({ role: "user", content: back.push }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; }
       if (back?.end) return this.finish(false, back.end, "error", "not verified");
-      if (!results.length) return this.finish(!!r.text, r.text || "The model gave no answer.");
+      if (!results.length) { if (r.text) await showOpened(this); const own = notDoneClaim(r.text, [this.instruction]); return own ? this.finish(false, own, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
     }
   }
 
@@ -225,17 +231,8 @@ export class AgentRun {
     if (signal.aborted) return { call, text: "cancelled: the user interrupted before this ran" };
     let args;
     try { args = this.shots.toFrame(name, JSON.parse(call.function.arguments || "{}")); } catch { return { call, text: "error: arguments are not valid JSON" }; }
-    const p = name === "activate_app" && !wantsFront(this.saidMessages())
-      ? { error: "the user did not ask to bring an app to the front; operate it in the background" }
-      : name === "open_settings" && !wantsSettings(this.saidMessages())
-        ? { error: "the user did not ask for settings" }
-        : name === "quit_app" && !wantsQuit(this.saidMessages())
-          ? { error: "the user did not ask to close or quit an app" }
-          : name === "resize_bar" && !wantsResize(this.saidMessages())
-            ? { error: "the user did not ask to resize the command bar" }
-            : name === "change_settings" && !wantsAppSettings(this.saidMessages())
-              ? { error: "the user did not ask to change OpenSkydive's settings" }
-              : toPlan(name, args);
+    const guard = GUARDS[name];
+    const p = guard && !guard[0](this.saidMessages()) ? { error: guard[1] } : toPlan(name, args);
     const denied = p.error || !this.gate ? null : await this.gate(name, args, signal);
     if (signal.aborted) return { call, text: "cancelled: the user interrupted before this ran" };
     this.emit({ type: "tool", name, args, state: "started" });
@@ -243,8 +240,8 @@ export class AgentRun {
     const t0 = Date.now();
     let out;
     try {
-      if (p.error) out = { text: `error: ${p.error}` };
-      else if (denied) out = { text: `error: ${denied}` };
+      if (p.error || denied) out = { text: `error: ${p.error || denied}` };
+      else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { x: this.rt.engine?.x }), { ...KEEP, exclusive: true, label: `OpenSkydive open_app ${p.open} ${p.web.url} (foreground)` }) }; // weblink.js
       else if (p.open) {
         // The front is one for the whole host: bringing an app up waits for any drawing and runs alone.
         const opened = await this.rt.run(() => openApp(p.open, { front: p.front, file: p.file }), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `OpenSkydive ${name} ${p.open}` });
@@ -291,7 +288,7 @@ export class AgentRun {
 
   async plan(plan, signal, slot = 0) {
     const res = await this.rt.engine.plan(plan, { signal, onStep: (s) => this.onStep(s, slot) });
-    const notes = res.events.map((e) => e.note).join("; ");
+    const notes = res.events.map(stepNote).join("; ");
     const text = res.ok ? `ok: ${notes} (${res.total_ms} ms)` : `failed: ${res.failed.error}`;
     return { app: plan.app, text, state: res.state, image: await this.shots.fit(plan.app, res.image), failed: res.failed };
   }

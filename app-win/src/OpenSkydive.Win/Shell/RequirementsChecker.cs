@@ -168,10 +168,21 @@ public static class RequirementsChecker
         catch { }
     }
 
-    private static bool IsMicrophonePrivacyAllowed()
+    /// <summary>A microphone is connected and enabled.</summary>
+    public static bool MicrophonePresent() { try { return waveInGetNumDevs() > 0; } catch { return true; } }
+
+    /// <summary>
+    /// Windows lets desktop apps use the microphone: Settings › Privacy &amp; security › Microphone has neither
+    /// "Microphone access" (device-wide), "Let apps access your microphone" nor "Let desktop apps access your
+    /// microphone" off. When it is off, recording gets only silence and no error.
+    /// </summary>
+    public static bool IsMicrophonePrivacyAllowed()
     {
         try
         {
+            using var device = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone");
+            if (string.Equals(device?.GetValue("Value") as string, "Deny", StringComparison.OrdinalIgnoreCase)) return false;
             using var root = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
                 @"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone");
             var globalVal = root?.GetValue("Value") as string;

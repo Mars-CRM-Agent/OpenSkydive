@@ -3,6 +3,7 @@ import ApplicationServices
 import Carbon
 import CoreGraphics
 import Foundation
+import OSDNativeSupport
 
 /// Types Unicode text (including Chinese and emoji) into a background app without stealing focus.
 /// `\n` and `\t` are dispatched as Return / Tab key events; printable runs prefer AX selected-text
@@ -20,7 +21,7 @@ enum TextInput {
         let isElectron = AppResolver.isElectron(pid: pid)
         // On the SkyLight route (default for Electron), type once in ElectronBackground with AX readback.
         if isElectron && InputRoute.useSkyLight(for: pid) { throw NativeError.needsFocus("skylight route: ElectronBackground types") }
-        let editable = findEditableElement(pid: pid, isElectron: isElectron)
+        let editable = try findEditableElement(pid: pid, isElectron: isElectron)
         if isElectron, let el = editable {
             _ = AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         }
@@ -71,7 +72,7 @@ enum TextInput {
 
         // Verify strict readback on Electron apps so we never report ok when text did not land.
         if isElectron {
-            guard let el = editable ?? findEditableElement(pid: pid, isElectron: true) else {
+            guard let el = try editable ?? findEditableElement(pid: pid, isElectron: true) else {
                 throw NativeError.needsFocus("no accessible editable element in background Electron app")
             }
             if !waitValueContains(el, text: text, before: beforeVal ?? "", timeoutMs: 250) {
@@ -122,7 +123,7 @@ enum TextInput {
     }
 
     private static func sendRun(pid: pid_t, text: String, editable: AXUIElement?, isElectron: Bool, skipAX: Bool = false, windowID: CGWindowID) throws {
-        if !skipAX, let el = editable ?? findEditableElement(pid: pid, isElectron: isElectron) {
+        if !skipAX, let el = try editable ?? findEditableElement(pid: pid, isElectron: isElectron) {
             if isElectron {
                 let before = AXHelpers.str(el, kAXValueAttribute)
                 if insertAndVerify(el, text: text, before: before) { return }
@@ -192,45 +193,21 @@ enum TextInput {
         return false
     }
 
-    static func findEditableElement(pid: pid_t, isElectron: Bool = false) -> AXUIElement? {
-        let appEl = AXUIElementCreateApplication(pid)
-        if let focused = AXHelpers.attr(appEl, kAXFocusedUIElementAttribute) {
-            let el = focused as! AXUIElement
-            if isEditableText(el, allowUnsettable: isElectron) { return el }
+    /// The field typed text goes into (TypingTarget: the clicked field, the focused one, or the window's
+    /// only one), or nil when the window has no text field (keys then go to the app, as in Calculator).
+    /// Throws before anything is typed when several fields and no click or focus tell them apart: the
+    /// first editor in the window was once taken, and in a chat app that is another person's chat.
+    static func findEditableElement(pid: pid_t, isElectron: Bool = false) throws -> AXUIElement? {
+        let r = resolveTarget(pid: pid, isElectron: isElectron)
+        if let el = r.element { return el }
+        if r.ambiguous {
+            let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "the app"
+            throw NativeError.invalidArgs(TypingTarget.refusal(app: name, fields: r.fields, focusedRole: r.focusedRole))
         }
-        guard let win = AXHelpers.mainWindowElement(pid: pid), !MediaWindow.isMedia(win) else { return nil }
-        // A modal sheet (Save, Open, alert) blocks the document behind it: never search behind it.
-        let sheets = (AXHelpers.attr(win, "AXSheets") as? [AXUIElement]) ?? []
-        let root = sheets.last ?? win
-        if let focused = AXHelpers.attr(root, kAXFocusedUIElementAttribute) {
-            let el = focused as! AXUIElement
-            if isEditableText(el, allowUnsettable: isElectron) { return el }
-        }
-        let maxNodes = isElectron ? 1500 : 800
-        let maxDepth = isElectron ? 32 : 24
-        var queue: [(AXUIElement, Int)] = [(root, 0)]
-        var visited = 0
-        var fallbackEditable: AXUIElement?
-        while !queue.isEmpty && visited < maxNodes {
-            let (el, d) = queue.removeFirst()
-            visited += 1
-            let role = AXHelpers.str(el, kAXRoleAttribute)
-            if role == "AXWebArea", let webFocused = AXHelpers.attr(el, kAXFocusedUIElementAttribute) {
-                let fel = webFocused as! AXUIElement
-                if isEditableText(fel, allowUnsettable: isElectron) { return fel }
-            }
-            if isEditableText(el, allowUnsettable: isElectron) {
-                if isMultiLineEditor(el) { return el }
-                if fallbackEditable == nil { fallbackEditable = el }
-            }
-            if d < maxDepth {
-                for c in AXHelpers.children(el) { queue.append((c, d + 1)) }
-            }
-        }
-        return fallbackEditable
+        return nil
     }
 
-    private static func isEditableText(_ el: AXUIElement, allowUnsettable: Bool = false) -> Bool {
+    static func isEditableText(_ el: AXUIElement, allowUnsettable: Bool = false) -> Bool {
         let role = AXHelpers.str(el, kAXRoleAttribute)
         let roleDesc = AXHelpers.str(el, kAXRoleDescriptionAttribute).lowercased()
         let isTextRole = role == "AXTextArea" || role == "AXTextField" || role == "AXComboBox" || roleDesc == "editor"

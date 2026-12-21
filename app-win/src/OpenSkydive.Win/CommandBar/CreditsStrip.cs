@@ -30,7 +30,7 @@ public static class CreditsStrip
 
         var label = new TextBlock
         {
-            Text = Label(share, CreditsWatch.Status.Plan == "trial"),
+            Text = CreditsWatch.Free ? FreeLabel(CreditsWatch.Status) : Label(share, CreditsWatch.Status.Plan == "trial"),
             FontFamily = TextFont, FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = new SolidColorBrush(Colors.White),
             TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center,
@@ -46,15 +46,16 @@ public static class CreditsStrip
             Opacity = CreditsWatch.Busy ? 0.6 : 1,
             Child = new TextBlock
             {
-                Text = Loc.T("Credits_TopUp"), FontFamily = TextFont, FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Text = Loc.T(CreditsWatch.Free ? "Bar_SignIn" : "Credits_TopUp"), FontFamily = TextFont, FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromArgb(217, 0, 0, 0)), VerticalAlignment = VerticalAlignment.Center,
             },
         };
         var topUp = ControlPalette.CreateBareButton();
         topUp.Content = fill;
         topUp.VerticalAlignment = VerticalAlignment.Center;
-        topUp.Click += (_, _) => CreditsWatch.TopUp();
-        HoverTip.Attach(topUp, TopUpTip());
+        topUp.Click += (_, _) => { if (CreditsWatch.Free) CreditsWatch.OpenAccount(); else CreditsWatch.TopUp(); };
+        HoverTip.Attach(topUp, CreditsWatch.Free ? Loc.T("Credits_SignInTip") : TopUpTip());
+        if (CreditsWatch.Free) plans.Visibility = Visibility.Collapsed; // signed out there is no plan to compare yet
 
         var close = TextButton("\uE711", Color.FromArgb(150, 255, 255, 255), CreditsWatch.Dismiss, glyph: true);
         HoverTip.Attach(close, Loc.T("Credits_HideTip"));
@@ -69,6 +70,13 @@ public static class CreditsStrip
     }
 
     /// <summary>"45% of credits left", "45% of free trial credits left", or "Credits used up". Rounded down, so it never overstates.</summary>
+    /// <summary>"120 free credits left" or "Free credits used up" (signed out; rounded down, never overstating).</summary>
+    public static string FreeLabel(AccountStatus s)
+    {
+        var left = (int)Math.Floor(Math.Max(0, (s.FreeLimit ?? 0) - (s.FreeUsed ?? 0)));
+        return left <= 0 ? Loc.T("Credits_FreeUsedUp") : string.Format(Loc.T("Credits_FreeLeft"), left);
+    }
+
     public static string Label(double share, bool trial)
     {
         var pct = (int)Math.Floor(share * 100);

@@ -34,7 +34,9 @@ node bench/compare-video/compose.js --reel --out <dir>
    hidden (and shown again after), the appearance is Dark unless the scenario owns it, the keyboard
    input source is ABC (an input method would rewrite the typed prompt), and the pointer waits
    outside the recorded region. Only an 800x1340-point region at the top centre of the main display
-   is recorded; the scenario's windows are parked inside it. Personal text the scenario apps show
+   is recorded; the scenario's windows are parked inside it. A window the task opens later (a new document, the
+   browser window that shows a saved page) is moved into the region as it appears
+   ([`lib/follow.js`](lib/follow.js); the row lists it under `followed`), so the clip shows the result. Personal text the scenario apps show
    (the user's name, email addresses, the Family row) is found by accessibility and blacked out
    while recording. Any other window that enters the region is logged in the row's `dirty` list.
 4. Scenario setup; the readback must fail before the instruction is given.

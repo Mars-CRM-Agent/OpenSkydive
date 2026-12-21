@@ -23,6 +23,10 @@ export function remotePs(host, script, { timeout = 120_000 } = {}) {
 /** PowerShell single-quoted literal. */
 export const psq = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
+/** Unregisters the build task if it is still there. */
+export const removeTaskScript = (task) =>
+  `if (Get-ScheduledTask -TaskName ${psq(task)} -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName ${psq(task)} -Confirm:$false }`;
+
 /** The scheduled task's script: package.ps1 with its output in build.log and its exit code in done.txt. */
 export function taskScript(dir, version) {
   return [
@@ -85,7 +89,8 @@ export async function buildWindows({ src, rev = "HEAD", version, outDir, host = 
   }
   const buildLog = join(outDir, "windows-build.log");
   await retry("download log", () => sh("scp", ["-q", "-o", "BatchMode=yes", `${host}:${dir.replace(/\\/g, "/")}/build.log`, buildLog]));
-  await retry("remove task", () => remotePs(host, `Unregister-ScheduledTask -TaskName ${psq(task)} -Confirm:$false -ErrorAction SilentlyContinue`));
+  // A task that is already gone is not an error: Unregister-ScheduledTask still fails the PowerShell exit code.
+  await retry("remove task", () => remotePs(host, removeTaskScript(task)));
   if (code !== 0) throw new Error(`windows build failed (exit ${code}); see ${buildLog}`);
   const files = [`OpenSkydive-Setup-${version}.exe`, "windows.json"];
   for (const f of files) {

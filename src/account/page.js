@@ -1,14 +1,13 @@
 // The page the browser shows on its return from the website's sign-in (GET /account/callback).
-// It matches the website's OpenSkydive sign-in card (marsdata.ai, DesktopAuthPanel): the Silk still behind a
-// white 24 px rounded card, 340 px of content inside 40/32 px padding, the 84 px app icon centred above a
+// It matches the website's OpenSkydive sign-in card (marsdata.ai, DesktopAuthPanel) on the app onboarding stage
+// (./backdrop.js: dark, with the "01" glyph glow rising from the bottom edge), a white 24 px rounded card, 340 px of content inside 40/32 px padding, the 84 px app icon centred above a
 // 32 px title, grey pills and the orange 48 px capsule button. English, Simplified or Traditional Chinese
-// from the browser's Accept-Language. Assets: ./assets (Silk stills from Mars CRM web/public/silk).
+// from the browser's Accept-Language. Assets: ./assets.
 import { readFileSync } from "node:fs";
+import { BACKDROP_HTML, BACKDROP_STYLE } from "./backdrop.js";
 
 const asset = (name, type) => `data:${type};base64,${readFileSync(new URL(`./assets/${name}`, import.meta.url)).toString("base64")}`;
 const ICON = asset("icon.png", "image/png");
-const SILK_DAY = asset("day.webp", "image/webp");
-const SILK_NIGHT = asset("night.webp", "image/webp");
 
 const COPY = {
   en: {
@@ -37,11 +36,12 @@ export function pageLanguage(acceptLanguage = "") {
 const escape = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // Colours are Mars CRM tokens: bg-canvas, bg-control, text-primary/secondary, accent-orange, status colours.
-const STYLE = `:root{--canvas:#fff;--control:#f2f2f7;--text:#171719;--muted:#6e6e73;--orange:#ff8a00;--ok:#34c759;--fail:#ff3b30;--silk:url(${SILK_DAY})}
-@media(prefers-color-scheme:dark){:root{--canvas:#121212;--control:#2c2c2e;--text:#f2f2f7;--muted:#aeaeb2;--ok:#30d158;--fail:#ff453a;--silk:url(${SILK_NIGHT})}}
+const STYLE = `:root{--canvas:#fff;--control:#f2f2f7;--text:#171719;--muted:#6e6e73;--orange:#ff8a00;--ok:#34c759;--fail:#ff3b30}
+@media(prefers-color-scheme:dark){:root{--canvas:#121212;--control:#2c2c2e;--text:#f2f2f7;--muted:#aeaeb2;--ok:#30d158;--fail:#ff453a}}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%}
-body{background:#000 var(--silk) center/cover no-repeat fixed;color:var(--text);
+body{color:var(--text);
 font:16px/23px -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","PingFang TC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+${BACKDROP_STYLE}
 main{min-height:100dvh;display:flex;padding:65px 16px}
 .card{box-sizing:content-box;width:min(340px,calc(100% - 96px));margin:auto;padding:40px 32px;border-radius:24px;
 background:var(--canvas);display:flex;flex-direction:column;align-items:center;text-align:center}
@@ -66,7 +66,7 @@ export function callbackPage({ ok, email = "", message = "", acceptLanguage = ""
     : message ? `<span class="pill fail"><i></i>${escape(message)}</span>` : "";
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>OpenSkydive</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
-<link rel="icon" href="${ICON}"><style>${STYLE}</style></head><body><main>
+<link rel="icon" href="${ICON}"><style>${STYLE}</style></head><body>${BACKDROP_HTML}<main>
 <section class="card"><img src="${ICON}" alt="OpenSkydive" width="84" height="84">
 <h1>${ok ? c.okTitle : c.failTitle}</h1><p>${ok ? c.okBody : c.failBody}</p>${pill}
 <a class="button" href="${href}">${c.button}</a></section>

@@ -3,6 +3,57 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.35](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.35) - 2026-12-21
+
+### Improvements
+
+- **Clear reasons when your model fails.** When the model you picked can't finish a task, the command bar now says exactly why (out of quota or balance, invalid key, timed out, local model server not running, no connection, unknown model name, rate limited) and what to do next. The task is no longer moved to the cloud model behind your back, so it never costs credits.
+- **Free cloud takeover for unexplained errors.** If a model fails without giving a reason and "Use the hosted model" is on, the cloud model finishes the task and its part is not charged (within a daily allowance).
+
+## [v0.1.34](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.34) - 2026-12-21
+
+### Fixed
+
+- Asking OpenSkydive to just open an app ("open Calculator") now brings that app to the front instead of starting it hidden behind your current window. Requests that work inside an app still run in the background as before. (#59)
+
+### Changes
+
+- The page you return to after signing in to your OpenSkydive account now shows the same animated scene as the app's welcome screen.
+
+## [v0.1.33](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.33) - 2026-12-20
+
+### What's New
+
+- **Works right after install, no account needed.** The default model is now the hosted Mars-2.0 Flare, so a new install can do tasks at once. Without signing in you get free credits to try OpenSkydive; when they are used up, OpenSkydive asks you to sign in, and a new account gets the free trial: 2,000 credits for 30 days. macOS and Windows.
+- **Free credits on the credits strip.** While signed out, the strip under the command bar shows how many free credits are left, with a Sign in button.
+- **Your own model stays yours.** If you picked a local model or added your own API key, OpenSkydive keeps using it.
+- **Credits strip shows up sooner.** If the app opens before its service is ready, the strip keeps asking for a minute instead of staying empty.
+
+## [v0.1.32](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.32) - 2026-12-20
+
+### What's New
+
+- **Choose how to start.** First-run setup now asks whether you want the Convenient edition (sign in and the hosted model and Mars Voice are ready) or the Geek edition (a local model or relay you deploy and connect yourself). Picking Geek shows what you need, the three steps and a shortcut to Settings › Model. A Back button on every page lets you change your mind. macOS and Windows.
+- **Geek edition labels.** In Settings › Model, relays (中转站) and the local and OpenRouter models are marked "Geek edition", so you know you set them up yourself.
+- **Calmer onboarding.** One accent colour plus white and grey; green only where something is set up.
+- **Switch model and live video from the command bar.** The Agent menu lists every model with where it runs (Cloud, Your API key, Local) and the live video services; a pick applies at once. macOS and Windows.
+- **Not stuck when your own model fails.** If your key, relay or live service fails mid-task, OpenSkydive finishes the task on the hosted model, tells you what happened and what the failed calls cost.
+- **Mars Voice listens for free until you speak.** In voice mode silence is no longer sent to the cloud, and a dictation always ends cleanly.
+- **Typing only where you asked.** In chat apps, OpenSkydive types a message only into the chat you named, after checking that chat is open, and stops to tell you otherwise. (#52)
+- **Lighter on long app windows.** The agent now sends a much shorter description of apps with long lists, and skips a screen it has already seen, so tasks use fewer tokens and the model keeps the controls it needs in view.
+- **Doubao Seed clicks land where intended.** Points the Doubao Seed model writes as `x y` are now read as coordinates instead of failing.
+
+## [v0.1.31](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.31) - 2026-12-20
+
+### What's New
+
+- **Messages fade by themselves.** A finished or failed result now disappears after 5 seconds (2–10 s in Settings > General); pointing at it keeps it on screen. Sign-in and setup prompts stay until you close them. (#44)
+
+### Fixed
+
+- Windows: voice input no longer stops at "Windows speech unavailable". When Windows speech recognition cannot start, the command bar switches to an installed X-ASR model or Mars Voice by itself; otherwise it says exactly what to turn on (microphone access, Online speech recognition, or the language's speech recognition) in your language, with a button that opens the right settings. With microphone access turned off it now tells you instead of listening to silence. (#50)
+- Windows: when speech falls back to the offline Windows recognizer, the bar says so and suggests X-ASR for better accuracy. (#50)
+
 ## [v0.1.30](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.30) - 2026-12-20
 
 ### New

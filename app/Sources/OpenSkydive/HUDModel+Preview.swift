@@ -32,8 +32,10 @@ extension HUDModel {
 
     /// A failed run (or voice error) with its output card, as the user sees one.
     func previewFailed() {
-        phase = .failed(String(ui: "Doubao voice needs an App ID and Access Token in Settings"))
-        activity = String(ui: "Doubao voice needs an App ID and Access Token in Settings")
+        // `--preview-result <text>`: a task that could not finish (its credits line and details), to check the card's spacing.
+        let line = Self.launchValue("--preview-result") ?? String(ui: "Doubao voice needs an App ID and Access Token in Settings")
+        phase = .failed(line)
+        activity = line
     }
 }
 
@@ -61,6 +63,7 @@ extension HUDModel {
             phase = .finished(true)
             // `--preview-result <text>`: a long or CJK result, to check that the closed card wraps inside its glass.
             activity = Self.launchValue("--preview-result") ?? String(ui: "12 + 44 = 56")
+            recall.record(activity, ok: true) // `--then` checks of "say that again" find it
             outputOpen = state == "output"
         case "permission":
             // A hosted run refused for missing approvals (permgate.js): the card offers Allow.
@@ -69,7 +72,7 @@ extension HUDModel {
             offersPermissions = true
         case "nomodel":
             // Signed out with no model (code no_model): the card offers Sign in.
-            let line = String(ui: "No model is set up yet. Sign in under Settings › Account to use the free hosted model, or add a model under Settings › Model.")
+            let line = String(ui: "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.")
             phase = .failed(line)
             activity = line
             offersSignIn = true

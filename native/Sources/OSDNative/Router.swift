@@ -5,7 +5,7 @@ import Foundation
 import OSDNativeSupport
 
 final class Router {
-    private let axStore = AXStore()
+    let axStore = AXStore()
     let stateLock = NSLock()
     private var lastFrameSize: [pid_t: CGSize] = [:]
     private var lastWindow: [pid_t: WindowInfo] = [:]
@@ -123,7 +123,7 @@ final class Router {
             let count = intVal(req["count"]) ?? 1
             let holdMs = min(max(intVal(req["hold_ms"]) ?? 22, 0), 5000)
             let mods = req["modifiers"] as? [String]
-            noteClick(pid: app.pid)
+            noteClick(pid: app.pid); noteClickedField(app, req)
             return try gestures.with(app.pid) { () throws -> [String: Any] in
                 if let idx = try resolveIndex(req["target"], pid: app.pid, reqCaptureId: req["capture_id"] as? String) {
                     // A pop-up or menu button: its menu is read, or the option chosen, in this click.
@@ -193,6 +193,8 @@ final class Router {
             } }
             if let typed { return typed }
             return try inputGate.exclusive { try ElectronFocus.typeWithBriefFocus(app: app, text: text) }
+        case "typetarget":
+            return try await typeTargetOp(req)
         case "key":
             return try keyOp(app: try await requireApp(req), req: req)
         default:
@@ -232,7 +234,7 @@ final class Router {
     }
 
     // The window the request's pixels were measured on (AppResolver.measuredWindow).
-    private func windowAndSize(_ app: ResolvedApp, _ req: [String: Any]) throws -> (WindowInfo, CGSize) {
+    func windowAndSize(_ app: ResolvedApp, _ req: [String: Any]) throws -> (WindowInfo, CGSize) {
         let s = req["size"] as? [String: Any]
         let size = doubleVal(s?["width"]).flatMap { w in doubleVal(s?["height"]).map { CGSize(width: w, height: $0) } }
         let last = stateLock.withLock { lastWindow[app.pid].flatMap { w in lastFrameSize[app.pid].map { (w, $0) } } }
@@ -255,7 +257,7 @@ final class Router {
         ]
     }
 
-    private func resolveIndex(_ raw: Any?, pid: pid_t, reqCaptureId: String?) throws -> Int? {
+    func resolveIndex(_ raw: Any?, pid: pid_t, reqCaptureId: String?) throws -> Int? {
         if let s = raw as? String, let tok = CaptureToken.parse(s) {
             if let reqCaptureId, reqCaptureId != tok.captureId {
                 throw NativeError.invalidArgs("capture_id \(reqCaptureId) conflicts with token \(s)")
@@ -282,7 +284,7 @@ final class Router {
         return nil
     }
 
-    private func pointVal(_ v: Any?) -> CGPoint? {
+    func pointVal(_ v: Any?) -> CGPoint? {
         guard let arr = v as? [Any], arr.count == 2,
               let x = doubleVal(arr[0]), let y = doubleVal(arr[1]) else { return nil }
         return CGPoint(x: x, y: y)

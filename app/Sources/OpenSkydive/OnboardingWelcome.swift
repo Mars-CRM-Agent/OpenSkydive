@@ -121,7 +121,7 @@ struct WelcomeDemo: View {
                 Image(systemName: "plus").font(.system(size: 11, weight: .bold))
                 Text("New item").font(.system(size: 12, weight: .medium))
             }
-            .foregroundStyle(Color(hex: 0xd2541c))
+            .foregroundStyle(Onb.accent)
             .frame(height: 28)
         }
         .padding(.horizontal, 12)
@@ -140,7 +140,7 @@ struct WelcomeDemo: View {
         let done = t >= 10
         HStack(spacing: 8) {
             if done {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(hex: 0x4cd964))
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(OnbStatus.green)
             } else {
                 Circle().fill(Onb.ember).frame(width: 7, height: 7).opacity(0.5 + 0.5 * sin(t * 6))
             }

@@ -48,6 +48,11 @@ struct SettingsCard<Icon: View, Trailing: View, Extra: View>: View {
 }
 
 /// A grey capsule with a symbol and a label; `dots` adds a five-dot rating; `tint` colours the symbol.
+/// Which edition a way of running the model belongs to (OnboardingEdition): Geek ones the user deploys and connects.
+func editionChip(_ edition: Edition) -> AnyView {
+    cardChip(edition == .geek ? "wrench.and.screwdriver" : "sparkles", Text(edition.title))
+}
+
 func cardChip(_ symbol: String, _ label: Text, dots: Int? = nil, tint: Color? = nil) -> AnyView {
     AnyView(HStack(spacing: 4) {
         Image(systemName: symbol).imageScale(.small).foregroundStyle(tint ?? .primary)

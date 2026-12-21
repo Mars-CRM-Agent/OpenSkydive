@@ -120,7 +120,7 @@ test("decider: auto without an agent and local use the built-in planner; mcp wit
   assert.ok(run instanceof DelegateRun);
   await held(run.closed);
   assert.equal(run.result.code, "no_model"); // signed out: the apps tell the user to sign in or add a model
-  assert.match(run.result.text, /Sign in under Settings > Account/);
+  assert.match(run.result.text, /Sign in to use the default model/);
   const signed = new RunManager({ ...fakeRuntime({ decider: "mcp" }), account: { token: "t", hostedProvider: () => null } });
   const run2 = signed.start("anything");
   await held(run2.closed);

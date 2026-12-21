@@ -13,11 +13,11 @@ enum ElectronFocus {
     static func typeWithBriefFocus(app: ResolvedApp, text: String) throws -> [String: Any] {
         if let r = try ElectronBackground.type(app: app, text: text) { return r }
         AXHelpers.enableManualAccessibilityIfNeeded(pid: app.pid)
-        let preEditable = TextInput.findEditableElement(pid: app.pid, isElectron: true)
+        let preEditable = try TextInput.findEditableElement(pid: app.pid, isElectron: true)
         let before = preEditable.map { AXHelpers.str($0, kAXValueAttribute) } ?? ""
 
         let ms = try withBriefFocus(app: app) {
-            let editable = preEditable ?? TextInput.findEditableElement(pid: app.pid, isElectron: true)
+            let editable = try preEditable ?? TextInput.findEditableElement(pid: app.pid, isElectron: true)
             if let el = editable {
                 _ = AXUIElementSetAttributeValue(el, kAXFocusedAttribute as CFString, kCFBooleanTrue)
                 usleep(15_000)
@@ -25,7 +25,7 @@ enum ElectronFocus {
             // Primary: atomic paste via saved/restored NSPasteboard + window-tagged Cmd-V (~60 ms).
             try pasteWithSavedClipboard(pid: app.pid, text: text)
 
-            guard let el = editable ?? TextInput.findEditableElement(pid: app.pid, isElectron: true) else {
+            guard let el = try editable ?? TextInput.findEditableElement(pid: app.pid, isElectron: true) else {
                 throw NativeError.needsFocus("no accessible editable element in Electron app")
             }
             let afterPaste = waitForChange(el, before: before, wanted: text, timeoutMs: 220)
@@ -54,11 +54,28 @@ enum ElectronFocus {
 
     static func keyWithBriefFocus(app: ResolvedApp, spec: String) throws -> [String: Any] {
         if let r = try ElectronBackground.key(app: app, spec: spec) { return r }
+        var chose: String?
+        var disabled: String?
         let ms = try withBriefFocus(app: app) {
-            if AppResolver.isElectron(pid: app.pid) || !KeyInput.pressMenuShortcut(pid: app.pid, spec: spec) {
+            if AppResolver.isElectron(pid: app.pid) {
                 try KeyInput.press(pid: app.pid, spec: spec)
+            } else if !KeyInput.pressMenuShortcut(pid: app.pid, spec: spec) {
+                // In front, a named key's menu item is enabled: choose it, else post the key.
+                // AppKit enables the item only once the app is key and its menus revalidate (Photos: up to
+                // about a second after it comes up), so wait for it briefly before posting the key.
+                for i in 0..<10 { chose = KeyInput.pressMenuKey(pid: app.pid, spec: spec); if chose != nil { break }; if i < 9 { usleep(100_000) } }
+                if chose == nil { disabled = KeyInput.disabledMenuKey(pid: app.pid, spec: spec); try KeyInput.press(pid: app.pid, spec: spec) }
             }
             usleep(120_000)
+        }
+        if let chose {
+            return ["route": "brief-focus", "effect": "confirmed", "evidence": "chose the menu item \"\(chose)\" with the app briefly in front", "focusTaken": true, "focusMs": ms]
+        }
+        if let disabled {
+            // Photos keeps "删除照片" disabled while the selection is not where the item acts.
+            return ["route": "brief-focus", "effect": "suspected_noop", "evidence": "its menu item \"\(disabled)\" stayed disabled with the app in front",
+                    "hint": "what it acts on is not selected: select the item (click it with modifiers [] or open it), observe, then press the key again",
+                    "focusTaken": true, "focusMs": ms]
         }
         return ["route": "brief-focus", "effect": "unverifiable", "hint": "keys have no readback; verify with a wait or observe", "focusTaken": true, "focusMs": ms]
     }

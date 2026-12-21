@@ -12,6 +12,9 @@ public sealed class SapiSpeechAsr : IDisposable
     SpeechRecognitionEngine? engine;
     bool stopped, finishing, fromFile;
 
+    /// <summary>Why the last start failed, or <see cref="SpeechTrouble.None"/>.</summary>
+    public SpeechTrouble Trouble { get; private set; }
+
     /// <summary>The installed recognizer that serves <paramref name="bcp47"/> best, or null.</summary>
     public static RecognizerInfo? Find(string bcp47)
     {
@@ -33,14 +36,18 @@ public sealed class SapiSpeechAsr : IDisposable
     /// </summary>
     public string? Start(string bcp47, string? waveFile, Action<string> onPartial, Action<string> onUtterance, Action onFinished, Action<string> onError)
     {
+        Trouble = SpeechTrouble.None;
+        var openingAudio = false;
         try
         {
-            if (Find(bcp47) is not { } info) return $"no desktop speech recognizer for {bcp47}";
+            if (Find(bcp47) is not { } info) { Trouble = SpeechTrouble.NoRecognizer; return $"no desktop speech recognizer for {bcp47}"; }
             engine = new SpeechRecognitionEngine(info);
             engine.LoadGrammar(new DictationGrammar());
             fromFile = !string.IsNullOrEmpty(waveFile);
+            openingAudio = true;
             if (!fromFile) engine.SetInputToDefaultAudioDevice();
             else engine.SetInputToWaveFile(waveFile);
+            openingAudio = false;
             engine.SpeechHypothesized += (_, e) =>
             {
                 if (!stopped && !string.IsNullOrWhiteSpace(e.Result.Text)) onPartial(e.Result.Text);
@@ -61,6 +68,7 @@ public sealed class SapiSpeechAsr : IDisposable
         catch (Exception ex)
         {
             Cancel();
+            Trouble = SpeechTroubles.Classify(ex, openingAudio);
             return $"Windows speech unavailable: {ex.Message} (0x{ex.HResult:X8})";
         }
     }

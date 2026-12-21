@@ -1,6 +1,8 @@
-// Onboarding page 2: sign in with MarsDataAI for the 30-day, 2,000-credit free trial, which brings the hosted
+// Onboarding page 3 for the Convenient edition (OnboardingEdition): sign in with MarsDataAI for the 30-day,
+// 2,000-credit free trial, which brings the hosted
 // model (Mars-2.0 Flare) and Mars Voice, so OpenSkydive works out of the box with no API key or external agent.
-// Skipping keeps the own-model and MCP-agent routes open. Same flow and copy as the Windows page
+// "Use my own model" switches to the Geek edition (OnboardingGeek); Back (top left) returns to the edition choice.
+// Same flow and copy as the Windows page
 // (app-win Onboarding/OnboardingAccountPage.cs).
 import SwiftUI
 
@@ -69,6 +71,8 @@ final class OnboardingAccountModel: ObservableObject {
 struct AccountPage: View {
     var next: () -> Void
     var choosePlan: () -> Void
+    /// Switches to the Geek edition: connect a local model or a relay instead of signing in.
+    var useOwnModel: () -> Void
     @StateObject private var model = OnboardingAccountModel()
 
     var body: some View {
@@ -120,7 +124,7 @@ struct AccountPage: View {
                 Text(model.planSummary).font(.system(size: 13)).foregroundStyle(OnbStatus.green)
                 if model.status.hostedModel == nil {
                     Text("Your trial has ended and no paid plan is active. Choose a plan to use hosted models and Mars Voice.")
-                        .font(.system(size: 12)).foregroundStyle(OnbStatus.amber).fixedSize(horizontal: false, vertical: true)
+                        .font(.system(size: 12)).foregroundStyle(Onb.accent).fixedSize(horizontal: false, vertical: true)
                     ActionPill(title: String(ui: "Choose a plan"), action: choosePlan)
                 } else {
                     Text("Hosted model and Mars Voice are ready. Click Continue to verify your microphone.")
@@ -137,7 +141,7 @@ struct AccountPage: View {
                     .font(.system(size: 12)).foregroundStyle(Onb.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if let error = model.error {
-                Text(error).font(.system(size: 12)).foregroundStyle(OnbStatus.amber).fixedSize(horizontal: false, vertical: true)
+                Text(error).font(.system(size: 12)).foregroundStyle(Onb.accent).fixedSize(horizontal: false, vertical: true)
                 ActionPill(title: String(ui: "Retry")) { Task { await model.load() } }
             }
         }
@@ -150,7 +154,7 @@ struct AccountPage: View {
             OnbPrimaryButton(title: model.waiting ? String(ui: "Waiting for the browser…") : String(ui: "Sign in and start free trial"),
                              wide: true) { Task { await model.signIn() } }
                 .disabled(model.waiting || model.loading)
-            SecondaryLink(title: String(ui: "Skip for now (use your own model or MCP agent)"), action: next).padding(.top, 4)
+            SecondaryLink(title: String(ui: "Use my own model instead (Geek edition)"), action: useOwnModel).padding(.top, 4)
         }
     }
 }
@@ -163,9 +167,9 @@ struct BenefitRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(Onb.peach)
+            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
                 .frame(width: 40, height: 40)
-                .background(RoundedRectangle(cornerRadius: 11).fill(Onb.ember.opacity(0.14)))
+                .background(RoundedRectangle(cornerRadius: 11).fill(Color.white.opacity(0.1)))
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                 Text(detail).font(.system(size: 12)).foregroundStyle(Onb.secondary).fixedSize(horizontal: false, vertical: true)

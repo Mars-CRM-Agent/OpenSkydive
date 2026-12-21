@@ -16,6 +16,10 @@ public sealed record AccountStatus(
     /// <summary>Mars-Live's model name while a plan includes it (`live`, docs/account.md "Mars-Live"): LiveVideoPane.</summary>
     public string? Live { get; init; }
 
+    /// <summary>Signed out: the install's free credits on the hosted default (`free_credits`, docs/account.md "Free credits without signing in").</summary>
+    public double? FreeUsed { get; init; }
+    public double? FreeLimit { get; init; }
+
     /// <summary>The free trial runs and has credits left: buying now only adds a plan's credits to these.</summary>
     public double? TrialCreditsLeft => Plan == "trial" && CreditsLimit is > 0 && CreditsLimit.Value - (CreditsUsed ?? 0) is > 0 and var left ? left : null;
 
@@ -32,7 +36,7 @@ public sealed record AccountStatus(
         return new(B("signed_in", false), S(r, "user_id"), S(r, "email"), S(r, "plan"), S(r, "plan_ends_at"),
             D(O("credits"), "used"), D(O("credits"), "limit"), S(r, "hosted_model"), B("voice", false), B("use_hosted", true),
             B("usage_log", false), pending.ValueKind == JsonValueKind.Object ? S(pending, "plan") ?? "" : null,
-            paid.ValueKind == JsonValueKind.Object ? S(paid, "plan") ?? "" : null) { Notices = AccountNotice.ParseAll(O("notices")), Live = S(r, "live") };
+            paid.ValueKind == JsonValueKind.Object ? S(paid, "plan") ?? "" : null) { Notices = AccountNotice.ParseAll(O("notices")), Live = S(r, "live"), FreeUsed = D(O("free_credits"), "used"), FreeLimit = D(O("free_credits"), "limit") };
     }
 }
 

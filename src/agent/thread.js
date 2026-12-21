@@ -128,9 +128,12 @@ export function renderContext(c) {
   return parts.length ? `[Pointer: ${parts.join(", ")}]` : "";
 }
 
+// An app opened while the user was still speaking (early.js): the run goes on from there.
+const earlyNote = (app) => (has(app) ? `[Already done while the user was speaking: ${clean(app, 60)} was opened in the background. Do not open it again; go on with the rest.]` : "");
+
 // The user's words for the agent: the pointer line first, then the words, then any playbook they name.
 export function withContext(text, context) {
-  const line = [renderContext(context), pointLine(context)].filter(Boolean).join("\n");
+  const lines = [renderContext(context), pointLine(context), earlyNote(context?.early)].filter(Boolean);
   const body = withPlaybooks(text);
-  return line ? `${line}\n${body}` : body;
+  return lines.length ? `${lines.join("\n")}\n${body}` : body;
 }

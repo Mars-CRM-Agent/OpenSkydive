@@ -2,6 +2,7 @@
 // (the app state rides on the last result only), and the screenshots as one user message.
 // Each message is tagged so the projection can prune it later without parsing its text.
 import { imageSize } from "../vision/grounding.js";
+import { compactState } from "./compact-state.js";
 
 export const STATE_CHARS = 12000;
 
@@ -22,9 +23,15 @@ export function record(thread, text, results, seen, run) {
   const last = results.length - 1;
   results.forEach((x, k) => {
     if (k === last && x.state) {
+      const same = seen.get(x.app) === x.state;
       const head = x.text + changes(seen.get(x.app), x.state);
       seen.set(x.app, x.state);
-      const body = x.state.length > STATE_CHARS ? `${x.state.slice(0, STATE_CHARS)}\n... (truncated: ${x.state.length - STATE_CHARS} more chars not shown)` : x.state;
+      // The very same tree as the model's last look at this app (indices included): that state is
+      // still the newest one in the log, so it is not sent again. Logged as a result, not a state,
+      // so the projection keeps the earlier full state as this app's newest.
+      if (same) return thread.push({ role: "tool", tool_call_id: x.call.id, content: `${x.text}\nApp state unchanged: the last state of ${x.app} above is still exact, element indices included.` }, { kind: "result", run });
+      const state = compactState(x.state);
+      const body = state.length > STATE_CHARS ? `${state.slice(0, STATE_CHARS)}\n... (truncated: ${state.length - STATE_CHARS} more chars not shown)` : state;
       thread.push({ role: "tool", tool_call_id: x.call.id, content: `${head}\n\nApp state now:\n${body}` }, { kind: "state", app: x.app, head, run });
     } else {
       thread.push({ role: "tool", tool_call_id: x.call.id, content: x.text }, { kind: "result", run });

@@ -1,12 +1,12 @@
 # OpenSkydive everyday-tasks benchmark: OpenSkydive vs Skydive (ChatGPT app) vs Freefall on 10 recorded macOS tasks
 
-On 10 everyday macOS tasks, each given once to each tool with the same instruction and judged by an independent readback (180 s cap), OpenSkydive passed 10/10 (median 31.9 s over its passes), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 5 (10 tasks), recorded 2026-12-19; Freefall's: round 4 (7 tasks), round 1 (Turn on Dark Mode, Play 2048 in Chrome, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-19 for Skydive and Freefall.
+On 10 everyday macOS tasks, each given once to each tool with the same instruction and judged by an independent readback (180 s cap), OpenSkydive passed 10/10 (median 31.9 s over its passes), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 5 (10 tasks), recorded 2026-12-19 – 2026-12-21; Freefall's: round 4 (7 tasks), round 1 (Turn on Dark Mode, Play 2048 in Chrome, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-19 for Skydive and Freefall.
 
-Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskydive.bot/benchmarks/everyday.json · updated 2026-12-19
+Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskydive.bot/benchmarks/everyday.json · updated 2026-12-21
 
 | Tool | Passed | Median time of passes | Versions | Models | Input | Recorded |
 |---|---|---|---|---|---|---|
-| OpenSkydive | 10/10 | 31.9 s | 0.1.16 | Mars-2.0 Flare (low) | instruction sent to its built-in planner | 2026-12-19 |
+| OpenSkydive | 10/10 | 31.9 s | 0.1.16, 0.1.15 | Mars-2.0 Flare (low) | instruction sent to its built-in planner | 2026-12-19, 2026-12-21 |
 | Skydive (ChatGPT app) | 9/10 | 10.2 s | 26.1214.1002552 (ChatGPT 26.1212.42035) | sd-fast (Default) | spoken into its voice input (synthetic voice) | 2026-12-17 |
 | Freefall | 4/10 | 14.7 s | 0.3.0 | Gemini gemini-3.8-flash | typed into its command box | 2026-12-17, 2026-12-18, 2026-12-19 |
 
@@ -14,7 +14,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 |---|---|---|---|
 | [Turn on Dark Mode](https://openskydive.bot/benchmarks-everyday-dark-mode.html) | PASS 10.2 s | PASS 10.0 s | PASS 4.9 s |
 | [Play 2048 in Chrome](https://openskydive.bot/benchmarks-everyday-game-2048.html) | PASS 28.6 s | PASS 9.8 s | PASS 89.3 s |
-| [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html) | PASS 45.6 s | PASS 30.4 s | FAIL 180.0 s |
+| [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html) | PASS 43.9 s | PASS 30.4 s | FAIL 180.0 s |
 | [Write a letter in Pages](https://openskydive.bot/benchmarks-everyday-pages-letter.html) | PASS 11.6 s | PASS 10.2 s | PASS 7.0 s |
 | [Change a Keynote chart](https://openskydive.bot/benchmarks-everyday-keynote-chart.html) | PASS 16 s ±2 | PASS 9.9 s | FAIL 180.8 s |
 | [Find the red frame in QuickTime](https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html) | PASS 53.9 s | PASS 42.2 s | FAIL 180.2 s |
@@ -49,12 +49,12 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 
 - Instruction: "In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari."
 - Readback: osd-compare/fish.html holds a real heading "Fish facts" and at least three list items, and a Safari tab shows that file.
-- Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-e0e3e753.mp4
+- Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6184ade0.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-html-page.html
-- OpenSkydive (round 5, 0.1.16, Mars-2.0 Flare (low), api): PASS 45.6 s, recorded 2026-12-19T04:37:33.841Z. Readback: heading Fish facts, 3 items, open in Safari
+- OpenSkydive (round 5, 0.1.15, Mars-2.0 Flare (low), api): PASS 43.9 s, recorded 2026-12-21T09:57:33.094Z. Readback: heading Fish facts, 3 items, open in Safari
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 14.5 s): PASS 30.4 s, recorded 2026-12-17T11:27:28.472Z. Readback: heading Fish facts, 3 items, open in Safari
 - Freefall (round 4, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations off (9 would-confirm steps)): FAIL 180.0 s, recorded 2026-12-18T20:36:56.372Z. Ran unattended with confirmations off; fish.html was never saved within the 180 s cap.
-- OpenSkydive by round: R1 FAIL 108.6 s, R2 FAIL 70.5 s, R3 FAIL 108.1 s, R4 PASS 26.8 s, R5 PASS 45.6 s
+- OpenSkydive by round: R1 FAIL 108.6 s, R2 FAIL 70.5 s, R3 FAIL 108.1 s, R4 PASS 26.8 s, R5 PASS 43.9 s
 
 ## Write a letter in Pages (`pages-letter`)
 
@@ -147,8 +147,8 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 ## Limits
 
 - One take per tool per task: a single run can be lucky or unlucky. Read the matrix as ten recorded examples, not as rates.
-- Skydive and Freefall were recorded on 2026-12-17 – 2026-12-19; OpenSkydive's takes on 2026-12-19, after fixes made between rounds. Model and app versions moved in that time.
-- OpenSkydive's takes come from round 5 (10 tasks): 1 build(s) and planner model(s) Mars-2.0 Flare (low). A task not yet recorded in the newest round keeps its previous take. Each take's round, build and model are listed with it.
+- Skydive and Freefall were recorded on 2026-12-17 – 2026-12-19; OpenSkydive's takes on 2026-12-19 – 2026-12-21, after fixes made between rounds. Model and app versions moved in that time.
+- OpenSkydive's takes come from round 5 (10 tasks): 2 build(s) and planner model(s) Mars-2.0 Flare (low). A task not yet recorded in the newest round keeps its previous take. Each take's round, build and model are listed with it.
 - The input routes differ: Skydive heard a synthetic voice, Freefall and OpenSkydive got text. A voice route can lose punctuation (see rename-files).
 - Freefall's takes mix two settings: round 1 with confirmations on and nobody answering, round 4 with confirmations off. Each row says which; with a person approving each step it may behave differently again.
 - The tasks follow what OpenAI and the press showed for Skydive at its launch (December 2026), not usage data. One Mac, macOS appearance and windows set up the same way for every take.

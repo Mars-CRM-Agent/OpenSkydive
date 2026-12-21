@@ -71,7 +71,12 @@
   <data name="General_BarSizeHint" xml:space="preserve"><value>Text and size change together. In the bar: Ctrl+- smaller, Ctrl+= larger, Ctrl+0 default; or say "make the bar smaller".</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>Messages disappear after</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} s</value></data>
-  <data name="General_MessageSecondsHint" xml:space="preserve"><value>A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them.</value></data>
+  <data name="General_MessageSecondsHint" xml:space="preserve"><value>A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say “say that again”.</value></data>
+  <data name="General_ResultsAtBar" xml:space="preserve"><value>Show results under the command bar</value></data>
+  <data name="General_ResultsAtBarHint" xml:space="preserve"><value>Where you look: under the bar, or under its mark while it works. Off: next to where the task acted.</value></data>
+  <data name="Recall_None" xml:space="preserve"><value>No recent reply to show yet.</value></data>
+  <data name="Recall_NoEarlier" xml:space="preserve"><value>No earlier reply to show.</value></data>
+  <data name="Recall_TooFastHint" xml:space="preserve"><value>Results disappear after {0} s. To keep them up to 60 s, say “keep messages for 60 seconds” or change it in Settings › General.</value></data>
   <data name="General_MouseSpeed" xml:space="preserve"><value>Mouse speed</value></data>
   <data name="General_MouseSpeedNote" xml:space="preserve"><value>Reserved: today every click happens in the background and the pointer never moves.</value></data>
   <data name="General_HelpSection" xml:space="preserve"><value>Help</value></data>
@@ -85,7 +90,12 @@
   <data name="Shortcuts_Hint" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). Tap Left Ctrl on its own, anywhere, to open the bar and start talking; tap again to send. Or hold Left Ctrl while you talk and let go to send. While a task runs, a tap stops it and opens the bar for a new instruction. Esc in the bar stops listening, then the task.</value></data>
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>Restore default shortcuts</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows Speech</value></data>
-  <data name="Voice_SpeakReplies" xml:space="preserve"><value>Speak replies aloud</value></data>
+  <data name="Voice_SpeakReplies" xml:space="preserve"><value>Voice feedback</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>Voice feedback: tasks you start by voice answer by voice (what is starting, how it goes and the result, with what it cost); typed tasks speak only the result. Talk over it to interrupt; say "stop talking" or use the speaker button in the command bar to turn it off.</value></data>
+  <data name="Voice_FeedbackOn" xml:space="preserve"><value>Voice feedback on</value></data>
+  <data name="Voice_FeedbackOff" xml:space="preserve"><value>Voice feedback off</value></data>
+  <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>Voice feedback is on: click to mute</value></data>
+  <data name="Bar_VoiceFeedbackUnmute" xml:space="preserve"><value>Voice feedback is off: click to turn it on</value></data>
   <data name="Voice_Rewrite" xml:space="preserve"><value>Rewrite what I say before sending</value></data>
   <data name="Voice_RewriteDetail" xml:space="preserve"><value>Fixes misheard words, adds punctuation and drops filler words.</value></data>
   <data name="Voice_Vocabulary" xml:space="preserve"><value>Speech recognition vocabulary</value></data>
@@ -264,8 +274,17 @@
   <data name="Voice_ListeningDoubao" xml:space="preserve"><value>Listening · Doubao (Volcengine)</value></data>
   <data name="Voice_ListeningIn" xml:space="preserve"><value>Listening in {0} · on this PC</value></data>
   <data name="Voice_FallbackWindows" xml:space="preserve"><value>{0} isn't ready · listening in {1} with Windows speech</value></data>
-  <data name="Voice_Unavailable" xml:space="preserve"><value>Speech recognition is unavailable ({0})</value></data>
-  <data name="Voice_OnlineSpeechOff" xml:space="preserve"><value>Windows speech needs Online speech recognition: turn it on in Settings › Privacy &amp; security › Speech</value></data>
+  <data name="Voice_MicDenied" xml:space="preserve"><value>OpenSkydive cannot use the microphone: in Windows Settings › Privacy &amp; security › Microphone, turn on Microphone access and Let desktop apps access your microphone</value></data>
+  <data name="Voice_NoMic" xml:space="preserve"><value>No microphone found: connect or enable a microphone, then pick it in Windows Settings › System › Sound › Input</value></data>
+  <data name="Voice_OnlineSpeechOffLocal" xml:space="preserve"><value>Windows speech needs Online speech recognition: turn it on in Settings › Privacy &amp; security › Speech, or download X-ASR in OpenSkydive Settings › Voice to work offline</value></data>
+  <data name="Voice_NoRecognizer" xml:space="preserve"><value>Windows has no speech recognition for {0}: download the X-ASR local model in OpenSkydive Settings › Voice (offline, nothing else to install), or add Speech recognition for {0} in Windows Settings › Time &amp; language › Language &amp; region</value></data>
+  <data name="Voice_WindowsFallbackLocal" xml:space="preserve"><value>Windows speech is unavailable · listening with {0}</value></data>
+  <data name="Voice_WindowsFallbackMars" xml:space="preserve"><value>Windows speech is unavailable · listening with Mars Voice</value></data>
+  <data name="Voice_ListeningOffline" xml:space="preserve"><value>Listening offline in {0} · for better accuracy, download X-ASR in Settings › Voice</value></data>
+  <data name="Voice_FixMicAccess" xml:space="preserve"><value>Microphone settings</value></data>
+  <data name="Voice_FixSound" xml:space="preserve"><value>Sound settings</value></data>
+  <data name="Voice_FixSpeech" xml:space="preserve"><value>Speech settings</value></data>
+  <data name="Voice_FixModel" xml:space="preserve"><value>Get X-ASR</value></data>
   <data name="Voice_DoubaoNeedsKeys" xml:space="preserve"><value>Doubao voice needs an App ID and Access Token in Settings</value></data>
   <data name="Shortcuts_Press" xml:space="preserve"><value>Press a shortcut…</value></data>
   <data name="Shortcuts_Taken" xml:space="preserve"><value>{0} is taken by another app. Pick another shortcut.</value></data>
@@ -338,6 +357,7 @@
   <data name="Voice_Automatic" xml:space="preserve"><value>Automatic (follow the input method)</value></data>
   <data name="Voice_Local" xml:space="preserve"><value>Local</value></data>
   <data name="Voice_ListeningLocal" xml:space="preserve"><value>Listening · {0} · on this computer</value></data>
+  <data name="Voice_MicStopped" xml:space="preserve"><value>The microphone stopped sending audio</value></data>
   <data name="Voice_LocalError" xml:space="preserve"><value>Local voice model: {0}</value></data>
   <data name="Voice_ServiceTooOld" xml:space="preserve"><value>The running service has no local voice models yet. Restart it in Settings &gt; Service.</value></data>
   <data name="Voice_ServiceRefused" xml:space="preserve"><value>The service refused the request</value></data>
@@ -466,7 +486,7 @@
   <data name="Account_Sending" xml:space="preserve"><value>Sending…</value></data>
   <data name="Account_Sent" xml:space="preserve"><value>Sent. Quote ticket {0} when you contact support.</value></data>
   <data name="Account_NoAnswer" xml:space="preserve"><value>The service did not answer.</value></data>
-  <data name="Agent_NoModel" xml:space="preserve"><value>No model is set up yet. Sign in under Settings › Account to use the free hosted model, or add a model under Settings › Model.</value></data>
+  <data name="Agent_NoModel" xml:space="preserve"><value>Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.</value></data>
   <data name="Agent_NoPlan" xml:space="preserve"><value>Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model.</value></data>
   <data name="Agent_NoAgent" xml:space="preserve"><value>No agent is connected to the command bar. Connect Antigravity (openskydive antigravity), or switch to Auto or Built-in planner in the Agent menu.</value></data>
   <data name="Model_ApiKey" xml:space="preserve"><value>API key</value></data>
@@ -536,7 +556,6 @@
   <data name="Onb_AccountSignedOutTitle" xml:space="preserve"><value>Not signed in yet</value></data>
   <data name="Onb_AccountSignedOutBody" xml:space="preserve"><value>New accounts get 2,000 free credits for the hosted models, for 30 days. No payment needed: sign in and start.</value></data>
   <data name="Onb_SignInAction" xml:space="preserve"><value>Sign in and start free trial</value></data>
-  <data name="Onb_SkipSignIn" xml:space="preserve"><value>Skip for now (use your own model or MCP agent)</value></data>
   <data name="Onb_SetupLeftNote" xml:space="preserve"><value>Checking your microphone and Windows desktop environment so voice control works reliably.</value></data>
   <data name="Onb_SetupAllReadyNote" xml:space="preserve"><value>Microphone and Windows helper are ready. You can try your first voice command next.</value></data>
   <data name="Onb_SetupMicNeededTitle" xml:space="preserve"><value>Microphone needs attention</value></data>
@@ -593,7 +612,7 @@
   <data name="Credits_TrialLeft" xml:space="preserve"><value>{0}% of free trial credits left</value></data>
   <data name="Credits_Left" xml:space="preserve"><value>{0}% of credits left</value></data>
   <data name="Relay_Title" xml:space="preserve"><value>Relays and custom APIs</value></data>
-  <data name="Relay_Intro" xml:space="preserve"><value>Use a relay (中转站) or any OpenAI- or Anthropic-format API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it.</value></data>
+  <data name="Relay_Intro" xml:space="preserve"><value>Use a relay (中转站) or any OpenAI- or Anthropic-format API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it. A Geek edition feature: you deploy and connect it yourself.</value></data>
   <data name="Relay_NoService" xml:space="preserve"><value>Start the OpenSkydive service to manage relays here.</value></data>
   <data name="Relay_Empty" xml:space="preserve"><value>No relay yet. Add one with its base URL, API key and model, or let an agent set it up.</value></data>
   <data name="Relay_Add" xml:space="preserve"><value>Add a relay</value></data>
@@ -653,4 +672,94 @@
   <data name="Point_ModePaste" xml:space="preserve"><value>Paste into the app I name</value></data>
   <data name="Point_ModeBackground" xml:space="preserve"><value>Send in the background (recommended)</value></data>
   <data name="Point_Mode" xml:space="preserve"><value>When I ask to send them</value></data>
+  <data name="Onb_Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Edition_Geek" xml:space="preserve"><value>Geek edition</value></data>
+  <data name="Edition_Convenient" xml:space="preserve"><value>Convenient edition</value></data>
+  <data name="Onb_EditionTitle" xml:space="preserve"><value>How do you want to start?</value></data>
+  <data name="Onb_EditionSubtitle" xml:space="preserve"><value>Pick one. You can come back and switch at any time.</value></data>
+  <data name="Onb_EditionConvenientBody" xml:space="preserve"><value>The model and voice are ready for you: sign in and start. Nothing to install.</value></data>
+  <data name="Onb_EditionConvenientEx1" xml:space="preserve"><value>Open Calculator and multiply 1024 by 1024</value></data>
+  <data name="Onb_EditionConvenientEx2" xml:space="preserve"><value>In Notepad, write: Hello OpenSkydive</value></data>
+  <data name="Onb_EditionConvenientEx3" xml:space="preserve"><value>Rename the screenshots on my desktop by date</value></data>
+  <data name="Onb_EditionConvenientNext" xml:space="preserve"><value>Next: sign in</value></data>
+  <data name="Onb_EditionGeekBody" xml:space="preserve"><value>Needs a local model or a relay that you deploy and connect yourself. No sign-in needed.</value></data>
+  <data name="Onb_EditionGeekEx1" xml:space="preserve"><value>Run Qwen on this PC with Ollama or LM Studio</value></data>
+  <data name="Onb_EditionGeekEx2" xml:space="preserve"><value>Use your own relay (中转站) or API key</value></data>
+  <data name="Onb_EditionGeekEx3" xml:space="preserve"><value>Let Claude Code or Codex drive any app over MCP</value></data>
+  <data name="Onb_EditionGeekNext" xml:space="preserve"><value>Next: connect your model</value></data>
+  <data name="Onb_EditionExamples" xml:space="preserve"><value>Examples</value></data>
+  <data name="Onb_EditionCurrent" xml:space="preserve"><value>Current</value></data>
+  <data name="Onb_GeekTitle" xml:space="preserve"><value>Connect your own model</value></data>
+  <data name="Onb_GeekSubtitle" xml:space="preserve"><value>The Geek edition has no hosted model: you deploy a model and connect it yourself. OpenSkydive does not set it up for you.</value></data>
+  <data name="Onb_GeekStep1Title" xml:space="preserve"><value>Run a model</value></data>
+  <data name="Onb_GeekStep1Body" xml:space="preserve"><value>A local model on this PC (for example Qwen2.5-VL on Ollama), or a relay (中转站) or any OpenAI- or Anthropic-format API with your key.</value></data>
+  <data name="Onb_GeekStep2Title" xml:space="preserve"><value>Add it in Settings › Model</value></data>
+  <data name="Onb_GeekStep2Body" xml:space="preserve"><value>Add a relay with its base URL, key and model, or add a provider by hand.</value></data>
+  <data name="Onb_GeekStep3Title" xml:space="preserve"><value>Test it, then Use</value></data>
+  <data name="Onb_GeekStep3Body" xml:space="preserve"><value>OpenSkydive switches to it at once. You can change it there any time.</value></data>
+  <data name="Onb_GeekOpenModel" xml:space="preserve"><value>Open Model settings</value></data>
+  <data name="Onb_GeekGuide" xml:space="preserve"><value>Read the guide</value></data>
+  <data name="Onb_GeekNeedsTitle" xml:space="preserve"><value>What you need</value></data>
+  <data name="Onb_GeekNeedModelTitle" xml:space="preserve"><value>A model that can see the screen</value></data>
+  <data name="Onb_GeekNeedModelBody" xml:space="preserve"><value>It reads screenshots to find what to click, such as Qwen2.5-VL.</value></data>
+  <data name="Onb_GeekNeedKeyTitle" xml:space="preserve"><value>Your own server or key</value></data>
+  <data name="Onb_GeekNeedKeyBody" xml:space="preserve"><value>A local model runs free on this PC; a relay or API bills you directly.</value></data>
+  <data name="Onb_GeekNeedDeployTitle" xml:space="preserve"><value>Your own deployment</value></data>
+  <data name="Onb_GeekNeedDeployBody" xml:space="preserve"><value>You install, run and update the model. Want it ready-made? Go back and pick the Convenient edition.</value></data>
+  <data name="Onb_UseOwnModel" xml:space="preserve"><value>Use my own model instead (Geek edition)</value></data>
+  <data name="Agent_LiveVideo" xml:space="preserve"><value>Live video</value></data>
+  <data name="Agent_SourceCloud" xml:space="preserve"><value>Cloud</value></data>
+  <data name="Agent_SourceLocal" xml:space="preserve"><value>Local</value></data>
+  <data name="Agent_SourceKey" xml:space="preserve"><value>Your API key</value></data>
+  <data name="Fallback_TheModel" xml:space="preserve"><value>The model</value></data>
+  <data name="Fallback_Failed_quota" xml:space="preserve"><value>{0} is out of quota or balance.</value></data>
+  <data name="Fallback_Failed_credits" xml:space="preserve"><value>This month's OpenSkydive credits are used up.</value></data>
+  <data name="Fallback_Failed_plan" xml:space="preserve"><value>The cloud model needs an OpenSkydive plan.</value></data>
+  <data name="Fallback_Failed_key" xml:space="preserve"><value>The key for {0} is invalid or not allowed.</value></data>
+  <data name="Fallback_Failed_model" xml:space="preserve"><value>The service does not know the model name {0}.</value></data>
+  <data name="Fallback_Failed_busy" xml:space="preserve"><value>{0} kept saying it is busy (rate limited).</value></data>
+  <data name="Fallback_Failed_timeout" xml:space="preserve"><value>{0} did not answer in time (timed out).</value></data>
+  <data name="Fallback_Failed_local" xml:space="preserve"><value>The local model server for {0} is not running.</value></data>
+  <data name="Fallback_Failed_network" xml:space="preserve"><value>{0} could not be reached (no network connection).</value></data>
+  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} returned an error without saying why.</value></data>
+  <data name="Fallback_Next_quota" xml:space="preserve"><value>Top up with that provider, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_credits" xml:space="preserve"><value>Choose a bigger plan under Settings › Account, or use your own model under Settings › Model.</value></data>
+  <data name="Fallback_Next_plan" xml:space="preserve"><value>Choose a plan under Settings › Account, or use your own model under Settings › Model.</value></data>
+  <data name="Fallback_Next_key" xml:space="preserve"><value>Paste a valid key under Settings › Model.</value></data>
+  <data name="Fallback_Next_model" xml:space="preserve"><value>Check the model name under Settings › Model.</value></data>
+  <data name="Fallback_Next_busy" xml:space="preserve"><value>Wait a minute and try again, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_timeout" xml:space="preserve"><value>Check that the service is up and try again, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_local" xml:space="preserve"><value>Start the local model server (such as Ollama or LM Studio), then try again.</value></data>
+  <data name="Fallback_Next_network" xml:space="preserve"><value>Check the network and the address under Settings › Model, then try again.</value></data>
+  <data name="Fallback_Next_error" xml:space="preserve"><value>Try again in a moment, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_hosted" xml:space="preserve"><value>Try again in a moment.</value></data>
+  <data name="Fallback_Next_signin" xml:space="preserve"><value>Sign in again under Settings › Account.</value></data>
+  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} returned an error without saying why, so the cloud model {1} finished this task.</value></data>
+  <data name="Fallback_CloudFree" xml:space="preserve"><value>No credits were charged for the cloud model's part.</value></data>
+  <data name="Fallback_OwnKeyFree" xml:space="preserve"><value>The call that failed used your own key or service, so no OpenSkydive credits were charged for it.</value></data>
+  <data name="Fallback_Retried" xml:space="preserve"><value>{0} call(s) failed along the way and were retried, and the task finished.</value></data>
+  <data name="Fallback_NotFinished" xml:space="preserve"><value>This task could not be finished.</value></data>
+  <data name="Fallback_FailedCharged" xml:space="preserve"><value>{0} credits were charged for the calls that failed.</value></data>
+  <data name="Fallback_FailedFree" xml:space="preserve"><value>No credits were charged for the {0} call(s) that failed.</value></data>
+  <data name="Fallback_StepsUsed" xml:space="preserve"><value>The steps that worked used {0} credits.</value></data>
+  <data name="Fallback_CloudUsed" xml:space="preserve"><value>The cloud model used {0} credits for this task.</value></data>
+  <data name="Fallback_NoCharge" xml:space="preserve"><value>No credits were charged for this task.</value></data>
+  <data name="Fallback_NotFinishedRefunded" xml:space="preserve"><value>This task could not be finished, and {0} credits were refunded.</value></data>
+  <data name="Fallback_Refunded" xml:space="preserve"><value>{0} credits were refunded.</value></data>
+  <data name="Fallback_RefundCap" xml:space="preserve"><value>Today&apos;s refund limit is reached, so these credits stay charged.</value></data>
+  <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>The refund could not be made right now.</value></data>
+  <data name="Fallback_Details" xml:space="preserve"><value>Details: {0}</value></data>
+  <data name="Word_Switching" xml:space="preserve"><value>Switched to</value></data>
+  <data name="Word_Retrying" xml:space="preserve"><value>Retrying</value></data>
+  <data name="Agent_FreeUsed" xml:space="preserve"><value>You have used the free credits for trying OpenSkydive without an account. Sign in to get the free trial: 2,000 credits for 30 days.</value></data>
+  <data name="Credits_SignInTip" xml:space="preserve"><value>Sign in to get the free trial: 2,000 credits for 30 days</value></data>
+  <data name="Credits_FreeUsedUp" xml:space="preserve"><value>Free credits used up · sign in to keep going</value></data>
+  <data name="Credits_FreeLeft" xml:space="preserve"><value>{0} free credits left</value></data>
+  <data name="Voice_ListeningFallback" xml:space="preserve"><value>Mars Voice unavailable · listening with {0} on this PC</value></data>
+  <data name="Voice_MarsFallback" xml:space="preserve"><value>Use an on-device model when Mars Voice is unavailable</value></data>
+  <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this PC at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR.</value></data>
+  <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>Knows your vocabulary</value></data>
+  <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**Most accurate on mixed Chinese and English**, and **uses your vocabulary** for product names; the text appears after each pause; needs about 2 GB of memory</value></data>
+  <data name="Rt_Fastandaccurate" xml:space="preserve"><value>Fast and accurate</value></data>
+  <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**Accurate on mixed Chinese and English** with **punctuation**, light on memory; the text appears after each pause; int8</value></data>
 </root>

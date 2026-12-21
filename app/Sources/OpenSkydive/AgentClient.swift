@@ -2,7 +2,7 @@
 //   POST /agent {instruction, context?, thread?} -> {run_id, thread_id}
 //   POST /agent/steer {run_id?, text, context?} -> {run_id}   (a finished run continues as a new run)
 //   POST /agent/stop {run_id?}                 GET /events (SSE, one JSON object per `data:` line)
-//   POST /agent/intent {text} -> {instruction, reason}   (is a voice take meant for the agent?)
+//   POST /agent/intent {text, spoken?} -> {instruction, reason, voice_feedback?}   (is a voice take meant for the agent?)
 // Decoding is tolerant: unknown fields are ignored and a step's target may arrive as `point: [x, y]`
 // or as `x`/`y`. Screen points use a top-left origin on the main display.
 import Foundation
@@ -13,6 +13,9 @@ enum AgentEvent {
     case text(runID: String?, delta: String)
     /// `code`: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).
     case final(runID: String?, ok: Bool, text: String, code: String? = nil)
+    /// Spoken feedback (src/agent/narrate.js): "start", "steer", "progress", and "final" right after a final event,
+    /// with the result card's credit sentences before the answer cut for speech (AgentClient+Speech.swift).
+    case speak(runID: String?, kind: String, text: String)
 }
 
 /// `refused`: the service will not start it until the user acts; "permission" is a hosted run while the macOS helper
@@ -52,12 +55,16 @@ struct AgentClient {
     /// Is a voice take meant for the agent? nil while the service is unreachable (the caller waits and
     /// asks again); a service without the check (an older one) or a refusal counts it as an instruction.
     /// With `rewrite`, `text` is the take cleaned up against `vocabulary` (nil from an older service).
-    func intent(_ text: String, rewrite: Bool = false, vocabulary: [String] = [],
-                timeout: TimeInterval = 10) async -> (instruction: Bool, reason: String, text: String?)? {
-        let body: [String: Any] = ["text": text, "rewrite": rewrite, "vocabulary": vocabulary]
+    /// `spoken`: what spoken feedback said lately, so its echo is left out; `commandsOnly`: only the voice-command
+    /// check, no model. `feedback`: the take was "别说话了" (false) or "打开语音反馈" (true).
+    func intent(_ text: String, rewrite: Bool = false, vocabulary: [String] = [], spoken: [String] = [], commandsOnly: Bool = false,
+                timeout: TimeInterval = 10) async -> (instruction: Bool, reason: String, text: String?, feedback: Bool?)? {
+        var body: [String: Any] = ["text": text, "rewrite": rewrite, "vocabulary": vocabulary]
+        if !spoken.isEmpty { body["spoken"] = spoken }
+        if commandsOnly { body["commands_only"] = true }
         guard let (status, json) = try? await post("agent/intent", body, timeout: timeout) else { return nil }
-        guard (200..<300).contains(status), let instruction = json["instruction"] as? Bool else { return (true, "HTTP \(status)", nil) }
-        return (instruction, json["reason"] as? String ?? "", json["text"] as? String)
+        guard (200..<300).contains(status), let instruction = json["instruction"] as? Bool else { return (true, "HTTP \(status)", nil, nil) }
+        return (instruction, json["reason"] as? String ?? "", json["text"] as? String, json["voice_feedback"] as? Bool)
     }
 
     func stop(_ runID: String?) async {
@@ -91,7 +98,7 @@ struct AgentClient {
                                 if line.hasPrefix("id:") { lastEventID = line.dropFirst(3).trimmingCharacters(in: .whitespaces); continue }
                                 guard line.hasPrefix("data:") else { continue }
                                 let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-                                if let e = Self.decode(payload) { continuation.yield(e) }
+                                for e in Self.decodeAll(payload) { continuation.yield(e) }
                             }
                         }
                     } catch {}
@@ -124,13 +131,21 @@ struct AgentClient {
             // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
             let code = o["code"] as? String
             let text = code == "no_model"
-                ? String(ui: "No model is set up yet. Sign in under Settings › Account to use the free hosted model, or add a model under Settings › Model.")
+                ? String(ui: "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.")
+                : code == "free_used"
+                ? String(ui: "You have used the free credits for trying OpenSkydive without an account. Sign in to get the free trial: 2,000 credits for 30 days.")
                 : code == "no_plan"
                 ? String(ui: "Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model.")
                 : code == "no_agent"
                 ? String(ui: "No agent is connected to the command bar. Connect one over MCP (for Claude Code: openskydive claude), or switch to Auto or Built-in planner in the Agent menu.")
                 : (o["text"] ?? o["answer"]) as? String ?? ""
-            return .final(runID: run, ok: o["ok"] as? Bool ?? true, text: text, code: code)
+            let ok = o["ok"] as? Bool ?? true
+            let billing = o["billing"] as? [String: Any]
+            // A code's own sentence stays as it is, with what the task cost after it (issue #43).
+            let said = ["no_model", "no_plan", "no_agent"].contains(code ?? "")
+                ? ([text] + (billing.map { CloudFallbackText.credits($0, before: true) } ?? [])).joined(separator: " ")
+                : CloudFallbackText.wrap(text, ok: ok, fallback: o["fallback"] as? [String: Any], billing: billing)
+            return .final(runID: run, ok: ok, text: said, code: code)
         default:
             return nil
         }
@@ -151,7 +166,7 @@ struct AgentClient {
 extension AgentEvent {
     var runID: String? {
         switch self {
-        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _): return r
+        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _), .speak(let r, _, _): return r
         }
     }
 }

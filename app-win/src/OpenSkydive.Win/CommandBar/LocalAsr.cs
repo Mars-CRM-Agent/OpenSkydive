@@ -26,13 +26,19 @@ public sealed class LocalAsr : IDisposable
     int lastSegment = -1;
     /// <summary>Mars Voice: errors read "Mars Voice: …" with the service's words looked up; null for a local model.</summary>
     readonly string? label;
+    /// <summary>Mars Voice moved the take to this on-device model (src/voice/fallback.js); null for a local model.</summary>
+    readonly Action<string>? onNotice;
+    /// <summary>Mars Voice moved to an on-device model: its "…" placeholder would hide the bar's note saying so.</summary>
+    bool movedOnDevice;
 
     /// <summary>Callbacks arrive on a background thread. <paramref name="query"/>: more parameters for the service
     /// (Mars Voice: locale and phrases); <paramref name="label"/>: what errors are prefixed with (Mars Voice).</summary>
     public LocalAsr(string serviceUrl, string model, Action<string> onPartial, Action<string> onUtterance,
-        Action onFinished, Action<string> onError, IReadOnlyDictionary<string, string>? query = null, string? label = null)
+        Action onFinished, Action<string> onError, IReadOnlyDictionary<string, string>? query = null, string? label = null,
+        Action<string>? onNotice = null)
     {
         this.label = label;
+        this.onNotice = onNotice;
         this.onPartial = onPartial;
         this.onUtterance = onUtterance;
         this.onFinished = onFinished;
@@ -151,6 +157,12 @@ public sealed class LocalAsr : IDisposable
             Fail(err.GetString() ?? "error", fromService: true);
             return false;
         }
+        if (root.TryGetProperty("notice", out var notice) && notice.ValueKind == JsonValueKind.String)
+        {
+            movedOnDevice = true;
+            onNotice?.Invoke(root.TryGetProperty("model", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() ?? "" : "");
+            return true;
+        }
         var text = (root.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() ?? "" : "").Trim();
         var segment = root.TryGetProperty("segment", out var s) && s.TryGetInt32(out var n) ? n : 0;
         var isFinal = root.TryGetProperty("is_final", out var f) && f.ValueKind == JsonValueKind.True;
@@ -165,7 +177,7 @@ public sealed class LocalAsr : IDisposable
             if (isEof) { over = true; onFinished(); return false; }
             onPartial("");
         }
-        else onPartial(text);
+        else if (!(movedOnDevice && text == "…")) onPartial(text);
         return true;
     }
 
@@ -178,17 +190,27 @@ public sealed class LocalAsr : IDisposable
             fromService ? OpenSkydive.Win.Shell.Loc.Runtime(message) : message));
     }
 
+    /// <summary>Ends the stream with a close frame, so the service ends a Mars Voice dictation at once; the socket is
+    /// cut off if the close does not complete within a second. Abort alone sends only FIN.</summary>
     public void Cancel()
     {
+        if (finished && over && cts.IsCancellationRequested) return;
         finished = true;
         over = true;
-        cts.Cancel();
-        try { ws.Abort(); } catch { }
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+                if (ws.State is WebSocketState.Open or WebSocketState.CloseReceived)
+                    await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", limit.Token);
+            }
+            catch { }
+            cts.Cancel();
+            try { ws.Abort(); } catch { }
+            ws.Dispose();
+        });
     }
 
-    public void Dispose()
-    {
-        Cancel();
-        ws.Dispose();
-    }
+    public void Dispose() => Cancel();
 }

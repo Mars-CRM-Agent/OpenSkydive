@@ -69,12 +69,13 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
     // front: shell activation, which brings the app forward. Background: the helper launches the
     // app without activating it on the first observe or act that names it. With `file`, hands the
     // local path to the app via Start-Process -ArgumentList (~ expands to the user's home folder).
-    async openApp(app, { front = false, file = null, exists } = {}) {
-      if (!front && !file) return;
+    // With `url` (http or https, checked by agent/weblink.js), app is the browser's image (msedge) and gets the address.
+    async openApp(app, { front = false, file = null, url = null, exists } = {}) {
+      if (!front && !file && !url) return;
       const a = String(app);
       const q = (s) => `'${String(s).replaceAll("'", "''")}'`;
-      const resolved = file ? expandWinPath(file, home) : null;
-      if (resolved) await awaitFile(resolved, exists && { exists }).catch((e) => { throw new Error(`open ${app}: ${e.message}`); });
+      const resolved = url || (file ? expandWinPath(file, home) : null);
+      if (resolved && !url) await awaitFile(resolved, exists && { exists }).catch((e) => { throw new Error(`open ${app}: ${e.message}`); });
       const [cmd, args] = a.includes("!") && !resolved ? ["explorer.exe", [`shell:AppsFolder\\${a}`]]
         : ["powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
           `Start-Process -FilePath ${q(a)}${resolved ? ` -ArgumentList ${q(resolved)}` : ""}`]];

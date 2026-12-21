@@ -163,6 +163,7 @@ internal sealed partial class VoicePane
             WindowChrome.MakeLabeledRow(Loc.T("Voice_Rewrite"), rewrite),
         ]));
         section.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Voice_RewriteDetail")));
+        section.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Voice_FeedbackDetail")));
         return section;
     }
 }

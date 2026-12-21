@@ -90,7 +90,7 @@ internal sealed partial class OnboardingVoicePage
 
                 if (!string.IsNullOrEmpty(err))
                 {
-                    SetStatus(Loc.T("Onb_VoiceMicFailed"), err, WindowChrome.StatusAmber);
+                    SetStatus(Loc.T("Onb_VoiceMicFailed"), err, OnboardingWindow.Accent);
                     ShowMicFallbacks();
                     return;
                 }
@@ -118,7 +118,7 @@ internal sealed partial class OnboardingVoicePage
     {
         if (_listening) StopListening();
         _fallbackActions.Children.Clear();
-        SetStatus(Loc.Format("Onb_VoiceRunning", instruction), Loc.T("Bar_Planning"), OnboardingWindow.Peach);
+        SetStatus(Loc.Format("Onb_VoiceRunning", instruction), Loc.T("Bar_Planning"), Colors.White);
 
         var res = await _client.RunAsync(instruction, thread: "new");
         _dispatcher.TryEnqueue(() =>
@@ -126,7 +126,7 @@ internal sealed partial class OnboardingVoicePage
             if (_disposed) return;
             if (!res.Started)
             {
-                SetStatus(Loc.T("Onb_VoiceServiceError"), res.Value, WindowChrome.StatusAmber);
+                SetStatus(Loc.T("Onb_VoiceServiceError"), res.Value, OnboardingWindow.Accent);
                 _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = RunPromptAsync(instruction)));
                 return;
             }
@@ -144,7 +144,7 @@ internal sealed partial class OnboardingVoicePage
                 if (ev is AgentEvent.Step step && (_activeRunId is null || step.RunId == _activeRunId))
                 {
                     var line = HudModel.DescribeStep(step.Action, step.App, step.Label);
-                    SetStatus(Loc.T("Onb_VoiceExecuting"), line, OnboardingWindow.Peach);
+                    SetStatus(Loc.T("Onb_VoiceExecuting"), line, Colors.White);
                 }
                 else if (ev is AgentEvent.Final fin && (_activeRunId is null || fin.RunId == _activeRunId))
                 {
@@ -159,7 +159,7 @@ internal sealed partial class OnboardingVoicePage
                     }
                     else
                     {
-                        SetStatus(Loc.T("Onb_VoiceRunFailed"), fin.Result, WindowChrome.StatusAmber);
+                        SetStatus(Loc.T("Onb_VoiceRunFailed"), fin.Result, OnboardingWindow.Accent);
                         ShowRunFallbacks(fin.Code);
                     }
                 }

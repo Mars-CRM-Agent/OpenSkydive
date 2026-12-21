@@ -28,6 +28,8 @@ final class AppSettings: ObservableObject {
     @Published var speechEngine: String { didSet { d.set(speechEngine, forKey: "speechEngine") } }
     /// Volcengine speech App ID; its Access Token is in the Keychain (DoubaoASR).
     @Published var doubaoAppID: String { didSet { d.set(doubaoAppID, forKey: "doubaoAppID") } }
+    /// Mars Voice moves to an on-device model when it cannot serve a take (src/voice/fallback.js).
+    @Published var voiceFallback: Bool { didSet { d.set(voiceFallback, forKey: "voiceFallback") } }
     /// The user's voice vocabulary (Vocabulary): comma- or newline-separated terms and "heard => meant" fixes.
     @Published var vocabulary: String { didSet { d.set(vocabulary, forKey: "voiceVocabulary") } }
     /// Voice takes are rewritten (recognition errors fixed, fillers dropped) in the intent check's model call.
@@ -45,12 +47,17 @@ final class AppSettings: ObservableObject {
     @Published var onboardingDone: Bool { didSet { d.set(onboardingDone, forKey: "onboardingDone") } }
     /// Last onboarding page reached before quitting (e.g. macOS "Quit & Reopen" after a permission grant).
     @Published var onboardingPage: Int { didSet { d.set(onboardingPage, forKey: "onboardingPage") } }
+    /// The edition picked in onboarding (Edition), nil until one is picked: Convenient signs in for the hosted model,
+    /// Geek brings its own.
+    @Published var edition: Edition? { didSet { d.set(edition?.rawValue, forKey: "edition") } }
     /// Show the app in the Dock and the app switcher (default), or run from the menu bar only.
     @Published var showInDock: Bool { didSet { d.set(showInDock, forKey: "showInDock"); applyDockPolicy() } }
     /// The command bar's size, text and layout together: 1 is the design size (HUDScale.range).
     @Published var hudScale: Double { didSet { d.set(hudScale, forKey: "hudScale") } }
     /// Seconds a finished run's result stays on screen before it fades (OutputExpiry.range, 5 by default).
     @Published var messageSeconds: Int { didSet { d.set(messageSeconds, forKey: "messageSeconds") } }
+    /// Results show under the command bar or RunBadge, where the user looks (default); off: where the run acted.
+    @Published var resultsAtBar: Bool { didSet { d.set(resultsAtBar, forKey: "resultsAtBar") } }
     /// Download and stage newer releases in the background, installing on restart or quit.
     @Published var autoDownloadUpdates: Bool { didSet { d.set(autoDownloadUpdates, forKey: "autoDownloadUpdates"); UpdateCheck.shared.autoDownloadToggled(autoDownloadUpdates) } }
 
@@ -70,20 +77,23 @@ final class AppSettings: ObservableObject {
         speechLanguage = d.string(forKey: "speechLanguage") ?? SpeechLanguage.automatic
         speechEngine = d.string(forKey: "speechEngine") ?? "apple"
         doubaoAppID = d.string(forKey: "doubaoAppID") ?? ""
+        voiceFallback = d.object(forKey: "voiceFallback") as? Bool ?? true
         // "doubaoHotwords" is the vocabulary's key from when only Doubao took hotwords.
         vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true
         pointShots = d.object(forKey: "pointShots") as? Bool ?? true
         pointClickMarks = d.object(forKey: "pointClickMarks") as? Bool ?? true
         pointForwardMode = d.string(forKey: "pointForwardMode") == "paste" ? "paste" : "background"
-        speakReplies = d.object(forKey: "speakReplies") as? Bool ?? false
+        speakReplies = d.object(forKey: "speakReplies") as? Bool ?? true // voice feedback, on unless turned off (2026-12-21)
         mouseSpeed = d.object(forKey: "mouseSpeed") as? Double ?? 1.0
         onboardingDone = d.bool(forKey: "onboardingDone")
         onboardingPage = min(max(0, d.integer(forKey: "onboardingPage")), OnboardingView.pageCount - 1)
+        edition = d.string(forKey: "edition").flatMap(Edition.init(rawValue:))
         showInDock = d.object(forKey: "showInDock") as? Bool ?? true
         // double(forKey:) also reads a launch argument (`-hudScale 0.7`), which arrives as a string.
         hudScale = HUDScale.clamp(d.object(forKey: "hudScale") == nil ? 1 : d.double(forKey: "hudScale"))
         autoDownloadUpdates = d.object(forKey: "autoDownloadUpdates") as? Bool ?? true
+        resultsAtBar = d.object(forKey: "resultsAtBar") as? Bool ?? true
         messageSeconds = OutputExpiry.clamp(d.object(forKey: "messageSeconds") == nil ? OutputExpiry.standard : d.integer(forKey: "messageSeconds"))
     }
 

@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { psq, taskScript } from "../src/release/windows.js";
+import { psq, removeTaskScript, taskScript } from "../src/release/windows.js";
 import { draftNotes, shipped } from "../src/release/plan.js";
 
 test("Windows app and helper changes count as shipped", () => {
@@ -43,4 +43,10 @@ test("publish refuses an unsigned or changed Windows installer", async () => {
   assert.equal(assets[0], setup);
   assert.match(assets[1], /OpenSkydive-Setup\.exe$/);
   assert.throws(() => windowsAssets({ ...c, windows: { ...c.windows, signed: true, setup_sha256: "0" } }), /changed since prepare/);
+});
+
+test("removing the build task checks that it is still there", () => {
+  const script = removeTaskScript("OpenSkydive-release-1.2.3");
+  assert.match(script, /^if \(Get-ScheduledTask -TaskName 'OpenSkydive-release-1\.2\.3' -ErrorAction SilentlyContinue\)/);
+  assert.match(script, /Unregister-ScheduledTask -TaskName 'OpenSkydive-release-1\.2\.3' -Confirm:\$false/);
 });

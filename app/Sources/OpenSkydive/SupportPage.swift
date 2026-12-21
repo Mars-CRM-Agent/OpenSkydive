@@ -38,6 +38,9 @@ enum SupportPage {
     /// The workspace's default brand name, shared with Mars CRM and not editable per domain on this plan; the
     /// page swaps text that is exactly this name for the app's own label (en, zh-Hans, zh-Hant).
     static let workspaceBrand = "MarsdataAI"
+    /// The workspace's team avatars are shared with Mars CRM too; the page shows this product's own picture
+    /// (served with the homepage, site/assets/support-avatar.jpg) in place of any workspace avatar.
+    static let avatarURL = "https://openskydive.bot/assets/support-avatar.jpg"
 
     static func json(_ value: Any) -> String {
         let data = (try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed])) ?? Data("null".utf8)
@@ -64,7 +67,8 @@ enum SupportPage {
             panel.style.setProperty(name, value, 'important');
           }
         };
-        // The header shows the workspace brand; a text node that is exactly that name becomes the app's label.
+        // The header shows the workspace brand; a text node that is exactly that name becomes the app's label, and
+        // a workspace avatar picture becomes the app's own.
         // Message text is never touched: only an exact, whole-node match is replaced. The frame document is
         // same-origin; each new one (the vendor rebuilds its frame) gets its own observer.
         const brand = \(json(workspaceBrand)), label = \(json(String(ui: "OpenSkydive Support")));
@@ -74,15 +78,28 @@ enum SupportPage {
             if (t.nodeValue.trim() === brand) t.nodeValue = t.nodeValue.replace(brand, label);
           }
         };
+        const avatar = \(json(avatarURL));
+        const reface = node => {
+          const imgs = node.nodeType === 1 ? [...(node.matches('img') ? [node] : []), ...node.querySelectorAll('img')] : [];
+          for (const img of imgs) {
+            if (!img.src.includes('intercomassets.com/avatars/')) continue;
+            img.removeAttribute('srcset');
+            img.src = avatar;
+          }
+        };
         const watched = new WeakSet();
         const watchFrame = () => {
           const doc = frame()?.contentDocument;
           if (!doc?.body || watched.has(doc)) return;
           watched.add(doc);
-          relabel(doc.body);
+          relabel(doc.body); reface(doc.body);
           new MutationObserver(records => {
-            for (const r of records) r.type === 'characterData' ? relabel(r.target) : r.addedNodes.forEach(relabel);
-          }).observe(doc.body, { childList: true, subtree: true, characterData: true });
+            for (const r of records) {
+              if (r.type === 'characterData') relabel(r.target);
+              else if (r.type === 'attributes') reface(r.target);
+              else r.addedNodes.forEach(n => { relabel(n); reface(n); });
+            }
+          }).observe(doc.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['src'] });
         };
         new MutationObserver(() => { fill(); watchFrame(); })
           .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });

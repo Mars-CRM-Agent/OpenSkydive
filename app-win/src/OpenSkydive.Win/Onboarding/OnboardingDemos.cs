@@ -128,7 +128,7 @@ internal sealed class WelcomeDemoView
                 Text = "+ " + Loc.T("Demo_NewItem"),
                 FontSize = 11,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(WindowChrome.Hex(0xD2541C)),
+                Foreground = new SolidColorBrush(OnboardingWindow.Accent),
                 Margin = new Thickness(0, 6, 0, 0)
             });
         }
