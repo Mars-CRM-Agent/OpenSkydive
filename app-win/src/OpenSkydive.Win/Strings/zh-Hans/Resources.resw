@@ -648,5 +648,9 @@
   <data name="Point_FolderLoading" xml:space="preserve"><value>正在启动…</value></data>
   <data name="Point_Open" xml:space="preserve"><value>打开</value></data>
   <data name="Point_Saved" xml:space="preserve"><value>已保存指点截图 {0}</value></data>
-  <data name="Point_Detail" xml:space="preserve"><value>截图是鼠标所在的屏幕，用带编号的红圈标出位置，并附上你说的话。同一个请求的截图连同说明存在同一个文件夹里，Agent 可以把它们转发给 Orca 里的 bot 或某个模型。</value></data>
+  <data name="Point_Detail" xml:space="preserve"><value>截图是鼠标所在的屏幕，用带编号的红圈标出位置，并附上你说的话。同一个请求的截图连同说明存在同一个文件夹里，你要求时 Agent 会把它们转发出去。</value></data>
+  <data name="Point_ModeDetail" xml:space="preserve"><value>在后台发送时，截图直接发给 Orca 里的 bot 或终端，或者发给模型，不动你的屏幕。粘贴时，你说的应用会切到前台，截图和你的话会粘贴进它的输入框，由你来发送；这会用到剪贴板，用完会还原。</value></data>
+  <data name="Point_ModePaste" xml:space="preserve"><value>粘贴到我说的应用里</value></data>
+  <data name="Point_ModeBackground" xml:space="preserve"><value>在后台发送（推荐）</value></data>
+  <data name="Point_Mode" xml:space="preserve"><value>我要求转发时</value></data>
 </root>

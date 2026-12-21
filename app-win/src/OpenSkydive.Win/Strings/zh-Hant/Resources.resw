@@ -648,5 +648,9 @@
   <data name="Point_FolderLoading" xml:space="preserve"><value>正在啟動…</value></data>
   <data name="Point_Open" xml:space="preserve"><value>打開</value></data>
   <data name="Point_Saved" xml:space="preserve"><value>已儲存指點截圖 {0}</value></data>
-  <data name="Point_Detail" xml:space="preserve"><value>截圖是滑鼠所在的螢幕，用帶編號的紅圈標出位置，並附上你說的話。同一個請求的截圖連同說明存在同一個資料夾裡，Agent 可以把它們轉發給 Orca 裡的 bot 或某個模型。</value></data>
+  <data name="Point_Detail" xml:space="preserve"><value>截圖是滑鼠所在的螢幕，用帶編號的紅圈標出位置，並附上你說的話。同一個請求的截圖連同說明存在同一個資料夾裡，你要求時 Agent 會把它們轉發出去。</value></data>
+  <data name="Point_ModeDetail" xml:space="preserve"><value>在背景傳送時，截圖直接傳給 Orca 裡的 bot 或終端機，或者傳給模型，不動你的螢幕。貼上時，你說的 App 會切到前景，截圖和你的話會貼進它的輸入框，由你來傳送；這會用到剪貼簿，用完會還原。</value></data>
+  <data name="Point_ModePaste" xml:space="preserve"><value>貼到我說的 App 裡</value></data>
+  <data name="Point_ModeBackground" xml:space="preserve"><value>在背景傳送（建議）</value></data>
+  <data name="Point_Mode" xml:space="preserve"><value>我要求轉發時</value></data>
 </root>

@@ -37,6 +37,8 @@ public sealed class AppPrefs
     public bool PointShots { get; set; } = true;
     /// <summary>A left click while listening also takes a point shot there; the click still reaches the app under it.</summary>
     public bool PointClickMarks { get; set; } = true;
+    /// <summary>How point shots are forwarded when the user asks: "background" (Orca bot or terminal, the model) or "paste" (into the app named).</summary>
+    public string PointForwardMode { get; set; } = "background";
     /// <summary>Speak command bar replies aloud using the system speech synthesizer.</summary>
     public bool SpeakReplies { get; set; }
     public bool AutoDownloadUpdates { get; set; } = true;

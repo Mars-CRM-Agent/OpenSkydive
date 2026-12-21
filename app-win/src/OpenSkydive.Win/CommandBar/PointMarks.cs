@@ -12,7 +12,8 @@ namespace OpenSkydive.CommandBar;
 /// bar listens, a pointing word in what is heard so far ("这个", "这里", "this", "here") or a left click
 /// anywhere takes a shot where the pointer is at that moment: the service (POST /point) captures the
 /// monitor, rings the spot and keeps the files. Clicks are only observed by polling the button state (no
-/// hook, nothing consumed), nothing moves and nothing is typed. The take's shots go with it as context.point.
+/// hook, nothing consumed), nothing moves and nothing is typed. The take's shots go with it as context.point,
+/// with the forward mode from Settings. Each shot shows on screen as it is taken (PointOverlay).
 /// Points are physical pixels (GetCursorPos in this per-monitor DPI aware app), the space the service's
 /// Windows shooter uses.
 /// </summary>
@@ -37,6 +38,7 @@ public sealed class PointMarks
     readonly DispatcherQueue dispatcher;
     readonly Func<string> said;
     readonly Action<int> onShot;
+    readonly PointOverlay overlay;
     DispatcherQueueTimer? clickTimer;
     bool buttonDown;
     DateTime lastShot = DateTime.MinValue;
@@ -51,6 +53,7 @@ public sealed class PointMarks
         this.dispatcher = dispatcher;
         this.said = said;
         this.onShot = onShot;
+        overlay = new PointOverlay(dispatcher);
     }
 
     /// <summary>A take starts: count words afresh and, when clicks mark, watch the left button.</summary>
@@ -59,6 +62,7 @@ public sealed class PointMarks
         Batch = null;
         heard = 0;
         taken = 0;
+        overlay.Clear();
         if (!AppPrefs.Shared.PointClickMarks || clickTimer is not null) return;
         buttonDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
         clickTimer = dispatcher.CreateTimer();
@@ -78,13 +82,19 @@ public sealed class PointMarks
         if (!AppPrefs.Shared.PointShots) return;
         var n = CountWords(text);
         if (n > heard) { heard = n; Shoot("voice"); }
+        overlay.Heard(text.Trim());
     }
 
     /// <summary>The take ends: its shots as context.point ({batch} or, while one is still on its way, {taken}).</summary>
     public Dictionary<string, object?>? Finish()
     {
-        var r = Batch is not null ? new Dictionary<string, object?> { ["batch"] = Batch }
-            : taken > 0 ? new Dictionary<string, object?> { ["taken"] = taken } : null;
+        overlay.Finish();
+        Dictionary<string, object?>? r = null;
+        if (AppPrefs.Shared.PointShots || taken > 0)
+        {
+            r = new Dictionary<string, object?> { ["mode"] = AppPrefs.Shared.PointForwardMode == "paste" ? "paste" : "background" };
+            if (Batch is not null) r["batch"] = Batch; else if (taken > 0) r["taken"] = taken;
+        }
         Batch = null; heard = 0; taken = 0;
         return r;
     }
@@ -103,7 +113,8 @@ public sealed class PointMarks
         if (ctx is null) return; // over the bar or another OpenSkydive window
         lastShot = DateTime.UtcNow;
         taken++;
-        var body = new Dictionary<string, object?> { ["x"] = ctx.X, ["y"] = ctx.Y, ["source"] = source };
+        // early: the service answers once the raw capture is on disk, and the ring shows then.
+        var body = new Dictionary<string, object?> { ["x"] = ctx.X, ["y"] = ctx.Y, ["source"] = source, ["early"] = true };
         var words = said().Trim();
         if (words.Length > 0) body["said"] = words;
         if (ctx.AppName is not null) body["app"] = ctx.AppName;
@@ -113,7 +124,7 @@ public sealed class PointMarks
         {
             var r = await client.PointAsync(body);
             if (r is null) return;
-            dispatcher.TryEnqueue(() => { Batch ??= r.Value.Batch; onShot(r.Value.N); });
+            dispatcher.TryEnqueue(() => { Batch ??= r.Value.Batch; overlay.Add(r.Value.N, ctx.X, ctx.Y, words); onShot(r.Value.N); });
         });
     }
 

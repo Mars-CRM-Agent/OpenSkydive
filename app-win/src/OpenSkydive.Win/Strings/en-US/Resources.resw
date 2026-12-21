@@ -648,5 +648,9 @@
   <data name="Point_FolderLoading" xml:space="preserve"><value>Starting…</value></data>
   <data name="Point_Open" xml:space="preserve"><value>Open</value></data>
   <data name="Point_Saved" xml:space="preserve"><value>Point shot {0} saved</value></data>
-  <data name="Point_Detail" xml:space="preserve"><value>A shot is the screen under the pointer with a numbered red ring and your words. Shots of one request are kept together in a folder with a note, and the agent can forward them to an Orca bot or a model.</value></data>
+  <data name="Point_Detail" xml:space="preserve"><value>A shot is the screen under the pointer with a numbered red ring and your words. Shots of one request are kept together in a folder with a note, and the agent can forward them when you ask.</value></data>
+  <data name="Point_ModeDetail" xml:space="preserve"><value>In the background, shots go to an Orca bot or terminal, or to the model, without touching your screen. Pasting brings the app you name to the front and pastes the shots and your words into its input box for you to send; it uses the clipboard and gives it back after.</value></data>
+  <data name="Point_ModePaste" xml:space="preserve"><value>Paste into the app I name</value></data>
+  <data name="Point_ModeBackground" xml:space="preserve"><value>Send in the background (recommended)</value></data>
+  <data name="Point_Mode" xml:space="preserve"><value>When I ask to send them</value></data>
 </root>

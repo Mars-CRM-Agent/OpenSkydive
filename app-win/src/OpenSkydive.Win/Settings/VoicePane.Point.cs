@@ -7,7 +7,7 @@ namespace OpenSkydive.Win.Settings;
 
 /// <summary>
 /// Settings &gt; Voice &gt; Point shots (macOS PointSettings.swift): whether a pointing word or a click while listening
-/// takes a shot, and the folder the shots are kept in (the service's GET /point), with a button that opens it.
+/// takes a shot, how a forward the user asks for goes (background or pasted into the app named), and the folder the shots are kept in (the service's GET /point), with a button that opens it.
 /// </summary>
 internal sealed partial class VoicePane
 {
@@ -18,6 +18,8 @@ internal sealed partial class VoicePane
         section.Children.Add(WindowChrome.MakeSectionLabel(Loc.T("Point_Section")));
         var words = WindowChrome.MakeMacSwitch(prefs.PointShots, on => { prefs.PointShots = on; prefs.Save(); });
         var clicks = WindowChrome.MakeMacSwitch(prefs.PointClickMarks, on => { prefs.PointClickMarks = on; prefs.Save(); });
+        var mode = WindowChrome.MakeMacPopup([Loc.T("Point_ModeBackground"), Loc.T("Point_ModePaste")], prefs.PointForwardMode == "paste" ? 1 : 0,
+            i => { prefs.PointForwardMode = i == 1 ? "paste" : "background"; prefs.Save(); });
         var path = WindowChrome.MakeCaption(Loc.T("Point_FolderLoading"), 11);
         path.TextTrimming = TextTrimming.CharacterEllipsis;
         path.MaxWidth = 300;
@@ -34,9 +36,11 @@ internal sealed partial class VoicePane
         section.Children.Add(WindowChrome.MakeGroupedCard([
             WindowChrome.MakeLabeledRow(Loc.T("Point_Words"), words),
             WindowChrome.MakeLabeledRow(Loc.T("Point_Clicks"), clicks),
+            WindowChrome.MakeLabeledRow(Loc.T("Point_Mode"), mode),
             WindowChrome.MakeLabeledRow(Loc.T("Point_Folder"), right),
         ]));
         section.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Point_Detail")));
+        section.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Point_ModeDetail")));
         var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
         _ = Task.Run(async () =>
         {
