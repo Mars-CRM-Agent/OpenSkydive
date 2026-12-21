@@ -13,8 +13,14 @@ function run() {
     .map((w) => ({ app: w.kCGWindowOwnerName || '', title: w.kCGWindowName || '' })));
 }`;
 
-export function screenWindows() {
-  if (platform.name !== "darwin") return Promise.resolve([]);
+export async function screenWindows({ client } = {}) {
+  if (platform.name !== "darwin") return [];
+  if (typeof client?.call === "function") {
+    try {
+      const r = await client.call("windows", {}, { timeoutMs: 1500, launch: false });
+      if (Array.isArray(r?.windows)) return r.windows;
+    } catch { /* helper not running or older build: fall back to JXA */ }
+  }
   return new Promise((ok) => execFile("osascript", ["-l", "JavaScript", "-e", JXA], { timeout: 3000 },
     (e, out) => { try { ok(e ? [] : JSON.parse(out.trim())); } catch { ok([]); } }));
 }
@@ -36,4 +42,4 @@ export function screenLine(wins) {
   return parts.length ? `[Screen: windows on screen, front first: ${parts.join("; ")}]` : "";
 }
 
-export const describeScreen = async () => screenLine(await screenWindows());
+export const describeScreen = async (opts) => screenLine(await screenWindows(opts));

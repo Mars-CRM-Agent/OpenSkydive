@@ -95,7 +95,7 @@ export class Runtime {
     this.executor = deps.executor ?? createExecutor(cfg.executor, this.log);
     this.engine = new Engine(this.executor, deps.vision ?? new Vision(cfg.provider), { pollMs: cfg.pollMs });
     // The windows on screen, named to the built-in planner when a run starts (agent/screen.js); tests with a fake executor get none.
-    this.screen = deps.executor ? deps.screen ?? null : describeScreen;
+    this.screen = deps.executor ? deps.screen ?? null : () => describeScreen({ client: this.executor?.client });
     this.judge = !deps.executor; // the planner's answers get a verdict (agent/verify.js); scripted test brains have none to give
     this.lanes = new Lanes();
     this.desk = deps.desk ?? null;

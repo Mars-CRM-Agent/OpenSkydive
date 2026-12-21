@@ -102,8 +102,11 @@ const BLANK = "(The window's screenshot is blank: the app has not drawn its cont
 
 // observe for both the MCP tool and the built-in agent: {ax, text, png}. text is the AX dump plus,
 // when the tree is thin (or ocr is true), the OCR lines; png is the frame when screenshot is true.
-export async function observeApp(x, { app, screenshot = false, ocr, max_width } = {}) {
+export async function observeApp(x, { app, screenshot = false, ocr, max_width, format, quality } = {}) {
   const t0 = Date.now();
+  const frameOpts = (max_width || format || quality != null) ? { ...(max_width && { maxWidth: max_width }), ...(format && { format }), ...(quality != null && { quality }) } : undefined;
+  // Fetch AX and screenshot concurrently for already-open apps; falls back to sequential if reopened or thin-AX OCR runs.
+  const preFrame = screenshot && !ocr && typeof x.frame === "function" ? x.frame(app, frameOpts).catch(() => null) : null;
   const { ax, reopened } = await axWithReopen(x, app);
   const t1 = Date.now();
   const parts = [reopened ? `${ax}\n(The app was hidden or its window closed: reopened in the background.)` : ax];
@@ -114,7 +117,11 @@ export async function observeApp(x, { app, screenshot = false, ocr, max_width } 
   // windows act {window} can send to, so only where the foreground route exists).
   const wins = guardedApp(app) && canFront(x) ? describeWindows(app, await (x.appWindows ?? appWindows)(app)) : "";
   if (wins) parts.push(wins);
-  const png = screenshot ? (shot ? shot.png : await x.frame(app, max_width ? { maxWidth: max_width } : undefined)) : null;
+  let png = null;
+  if (screenshot) {
+    if (shot) png = shot.png;
+    else png = (!reopened && preFrame ? await preFrame : null) ?? await x.frame(app, frameOpts);
+  }
   if (png && x.lastBlank?.(app)) parts.push(BLANK);
   const timing = { state_ms: t1 - t0, image_ms: Date.now() - t1 }; // the AX read; OCR and screenshot
   return { ax, text: parts.join("\n\n"), png, capture_id: x.lastCaptureId?.(app) ?? null, timing };
