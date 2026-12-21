@@ -5,6 +5,7 @@
 // and one that inserted a second chart beside the first read "a bar chart now exists" as the first
 // one changed. It lists each part of the request, says where the newest state shows it, and ends
 // with one line: DONE or NOT DONE: <part>.
+import { compactState } from "./compact-state.js";
 import { imageSize } from "../vision/grounding.js";
 import { fieldHints } from "./judge-hints.js";
 
@@ -39,7 +40,7 @@ export const JUDGE_SYSTEM = [
 ].join("\n");
 
 const imagePart = (png) => ({ type: "image_url", image_url: { url: `data:${imageSize(png)?.mime ?? "image/jpeg"};base64,${png.toString("base64")}` } });
-const cut = (s) => (s.length > STATE_CHARS ? `${s.slice(0, STATE_CHARS)}\n[… cut]` : s);
+const cut = (raw) => { const s = compactState(raw); return s.length > STATE_CHARS ? `${s.slice(0, STATE_CHARS)}\n[… cut]` : s; };
 
 // The messages of a verdict request. said: the user's words in this run; apps: [{app, before, now}],
 // each side {state, image} or undefined.

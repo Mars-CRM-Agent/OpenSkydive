@@ -164,17 +164,33 @@ public sealed class AgentClient
                 "text" or "delta" => new AgentEvent.Text(run, GetString(root, "delta") ?? GetString(root, "text") ?? ""),
                 // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
                 // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
-                "final" or "done" or "answer" => new AgentEvent.Final(run, GetBool(root, "ok", true), GetString(root, "code") switch
-                {
-                    "no_model" => OpenSkydive.Win.Shell.Loc.T("Agent_NoModel"),
-                    "no_plan" => OpenSkydive.Win.Shell.Loc.T("Agent_NoPlan"),
-                    "no_agent" => OpenSkydive.Win.Shell.Loc.T("Agent_NoAgent"),
-                    _ => GetString(root, "text") ?? GetString(root, "answer") ?? "",
-                }, GetString(root, "code")),
+                "final" or "done" or "answer" => DecodeFinal(root, run),
                 _ => null,
             };
         }
         catch { return null; }
+    }
+
+    // A code's own sentence stays as it is, with what the task cost after it; any other answer gets the sentences of
+    // CloudFallbackText (issue #43): a recovered task never reads as failed, and credits come from the server's receipts.
+    static AgentEvent.Final DecodeFinal(JsonElement root, string? run)
+    {
+        var ok = GetBool(root, "ok", true);
+        var code = GetString(root, "code");
+        JsonElement? billing = root.TryGetProperty("billing", out var bl) && bl.ValueKind == JsonValueKind.Object ? bl : null;
+        JsonElement? fallback = root.TryGetProperty("fallback", out var fb) && fb.ValueKind == JsonValueKind.Object ? fb : null;
+        string? fixedText = code switch
+        {
+            "no_model" => OpenSkydive.Win.Shell.Loc.T("Agent_NoModel"),
+            "no_plan" => OpenSkydive.Win.Shell.Loc.T("Agent_NoPlan"),
+            "free_used" => OpenSkydive.Win.Shell.Loc.T("Agent_FreeUsed"),
+            "no_agent" => OpenSkydive.Win.Shell.Loc.T("Agent_NoAgent"),
+            _ => null,
+        };
+        var text = fixedText is not null
+            ? string.Join(" ", new[] { fixedText }.Concat(billing is { } b ? CloudFallbackText.Credits(b, before: true) : []))
+            : CloudFallbackText.Wrap(GetString(root, "text") ?? GetString(root, "answer") ?? "", ok, fallback, billing);
+        return new AgentEvent.Final(run, ok, text, code);
     }
 
     static AgentEvent.Step DecodeStep(JsonElement root, string? run)

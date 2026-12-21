@@ -6,6 +6,37 @@
 (() => {
   if (navigator.doNotTrack === "1" || navigator.globalPrivacyControl === true) return;
   if (!/^(www\.)?openskydive\.bot$/.test(location.hostname)) return;
+
+  // First touch of this tab (sessionStorage only): the channel that brought the visitor to the site. Console,
+  // connect and checkout links carry it as utm_* so the console can record the account's sign-up channel once.
+  const TOUCH_KEY = "osd_touch";
+  const tag = (v) => (/^[a-z0-9][a-z0-9_.-]{0,39}$/.test(v || "") ? v : null);
+  const channelOf = (host) =>
+    /(^|\.)(t\.co|x\.com|twitter\.com)$/.test(host) ? "x"
+      : /(^|\.)github\.com$/.test(host) ? "github"
+      : /(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|baidu\.com|yandex\.[a-z.]+|search\.yahoo\.com)$/.test(host) ? "search"
+      : tag(host.replace(/^www\./, "").slice(0, 40)) || "ref";
+  let touch = null;
+  try { touch = JSON.parse(sessionStorage.getItem(TOUCH_KEY) || "null"); } catch (e) {}
+  if (!touch) {
+    const q = new URLSearchParams(location.search);
+    let ref = "";
+    try { ref = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : ""; } catch (e) {}
+    const internal = !ref || /(^|\.)openskydive\.bot$/.test(ref);
+    touch = {
+      source: tag((q.get("utm_source") || "").toLowerCase()) || (internal ? "site" : channelOf(ref)),
+      campaign: tag((q.get("utm_campaign") || "").toLowerCase()),
+    };
+    try { sessionStorage.setItem(TOUCH_KEY, JSON.stringify(touch)); } catch (e) {}
+  }
+  const decorate = (a, url, placement) => {
+    if (url.searchParams.has("utm_source")) return;
+    url.searchParams.set("utm_source", touch.source);
+    url.searchParams.set("utm_medium", "site");
+    if (touch.campaign) url.searchParams.set("utm_campaign", touch.campaign);
+    if (placement) url.searchParams.set("utm_content", placement.toLowerCase().replace(/[^a-z0-9_.-]/g, "-").slice(0, 40));
+    a.href = url.toString();
+  };
   const TOKEN = "phc_AQGJHRbMWPkJSfg9Qg2JkDBhMDcmxmTGek7a6NA3tqem";
   const queue = [];
   let ph = null;
@@ -28,7 +59,7 @@
       mask_all_text: true,
       mask_all_element_attributes: true,
       loaded: (client) => {
-        client.register({ product: "openskydive", site_lang: document.documentElement.lang || "en" });
+        client.register({ product: "openskydive", site_lang: document.documentElement.lang || "en", touch_source: touch.source });
         ph = client;
         for (const [e, p] of queue.splice(0)) capture(e, p);
       },
@@ -43,6 +74,7 @@
     const url = new URL(a.href, location.href);
     const placement = a.closest("section[id], header, footer, nav")?.id || a.closest("header, footer, nav")?.tagName.toLowerCase() || "";
     const base = { placement, visitor_os: os, label: (a.dataset.track || "").slice(0, 40) };
+    if (url.hostname === location.hostname && /^\/(console|openskydive\/(connect|checkout))/.test(url.pathname)) decorate(a, url, placement);
     if (a.dataset.track === "trial") {
       capture("osd_trial_click", base);
     } else if (url.hostname === location.hostname && url.pathname.startsWith("/download/")) {

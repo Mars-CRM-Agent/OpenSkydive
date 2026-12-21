@@ -590,7 +590,7 @@
 "A task the agent finished" = "代理程式完成的任務";
 "Saved in the Keychain · paste to replace" = "已儲存在鑰匙圈中 · 貼上可取代";
 "Paste a key" = "貼上 Key";
-"No model is set up yet. Sign in under Settings › Account to use the free hosted model, or add a model under Settings › Model." = "還沒有可用的模型。請在「設定 › 帳號」中登入以使用免費的託管模型，或在「設定 › 模型」中新增模型。";
+"Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model." = "登入即可使用預設模型 Mars-2.0 Flare，新帳號贈送免費點數。也可以在「設定 › 模型」中新增自己的模型。";
 "Open Settings > Account" = "開啟「設定 › 帳號」";
 "Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model." = "你的帳號目前沒有有效方案，託管模型已停用。請在「設定 › 帳號」中選擇方案，或在「設定 › 模型」中新增模型。";
 "No agent is connected to the command bar. Connect one over MCP (for Claude Code: openskydive claude), or switch to Auto or Built-in planner in the Agent menu." = "沒有代理程式連線到命令列。請透過 MCP 接入命令列決策器（Claude Code 執行 openskydive claude），或在「代理程式」選單中切換為「自動」或「內建規劃器」。";
@@ -868,3 +868,34 @@
 "Use a relay (中转站) or any OpenAI- or Anthropic-format API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it. A Geek edition feature: you deploy and connect it yourself." = "使用中轉站或任何 OpenAI / Anthropic 格式的 API：填寫 Base URL、你的金鑰和模型。可在這裡切換，也可以讓任何已連接的代理程式代勞。這是極客版功能：需要你自行部署和連接。";
 "Send after a pause of" = "說話停頓多久後送出";
 "In voice mode, what you said is sent once you have stopped talking for this long. Make it longer if a pause to think sends half an instruction, shorter to send sooner." = "語音模式下，你停止說話這麼久之後才送出。如果想一想的停頓會把半句指令送出去，就調長一些；想更快送出就調短。";
+
+/* Command bar: model source and cloud fallback (CloudFallbackText.swift, issue #43) */
+"Your API key" = "自己的金鑰";
+"The model" = "所選模型";
+"%@ is out of quota or balance, so the cloud model %@ took over this task." = "%1$@ 的額度或餘額用完了，這次改用雲端模型 %2$@ 完成。";
+"The key for %@ is invalid or not allowed, so the cloud model %@ took over this task." = "%1$@ 的金鑰無效或沒有權限，這次改用雲端模型 %2$@ 完成。";
+"%@ kept saying it is busy (rate limited), so the cloud model %@ took over this task." = "%1$@ 一直提示忙碌（被限流），這次改用雲端模型 %2$@ 完成。";
+"%@ is out of quota or balance." = "%@ 的額度或餘額用完了。";
+"The key for %@ is invalid or not allowed." = "%@ 的金鑰無效或沒有權限。";
+"%@ kept saying it is busy (rate limited)." = "%@ 一直提示忙碌（被限流）。";
+"Choose a plan under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model." = "在「設定 › 帳號」選一個方案，雲端模型就能接手這類任務；或在「設定 › 模型」修好所選模型。";
+"Sign in under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model." = "在「設定 › 帳號」登入，雲端模型就能接手這類任務；或在「設定 › 模型」修好所選模型。";
+"%@ could not be reached (no network connection), so the cloud model %@ took over this task." = "連不上 %1$@（網路不通），這次改用雲端模型 %2$@ 完成。";
+"%@ did not answer properly, so the cloud model %@ took over this task." = "%1$@ 沒有正常回應，這次改用雲端模型 %2$@ 完成。";
+"%@ could not be reached (no network connection)." = "連不上 %@（網路不通）。";
+"%@ did not answer properly." = "%@ 沒有正常回應。";
+"The call that failed used your own key or service, so no OpenSkydive credits were charged for it." = "出問題的那次呼叫走的是你自己的金鑰或服務，沒有扣 OpenSkydive 點數。";
+"%lld call(s) failed along the way and were retried, and the task finished." = "途中有 %lld 次呼叫沒成功，已自動重試並完成任務。";
+"This task could not be finished." = "這次任務沒能完成。";
+"%@ credits were charged for the calls that failed." = "沒成功的呼叫計了 %@ 點數。";
+"No credits were charged for the %lld call(s) that failed." = "沒成功的 %lld 次呼叫未扣點數。";
+"The steps that worked used %@ credits." = "已完成的步驟用了 %@ 點數。";
+"The cloud model used %@ credits for this task." = "雲端模型完成這次任務用了 %@ 點數。";
+"No credits were charged for this task." = "本次未扣點數。";
+"Details: %@" = "詳情：%@";
+
+/* Free credits without signing in (CreditsStrip, AgentClient) */
+"You have used the free credits for trying OpenSkydive without an account. Sign in to get the free trial: 2,000 credits for 30 days." = "免登入試用的免費點數已用完。登入即可開始免費試用：30 天 2,000 點數。";
+"Sign in to get the free trial: 2,000 credits for 30 days" = "登入即可開始免費試用：30 天 2,000 點數";
+"Free credits used up · sign in to keep going" = "免費點數已用完 · 登入後繼續使用";
+"%lld free credits left" = "免費點數剩餘 %lld";

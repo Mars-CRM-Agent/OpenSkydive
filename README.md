@@ -70,7 +70,7 @@ returns once, with timings and the final state.
 | **macOS desktop app** ([download](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive.dmg)) | Everyday macOS use with voice, HUD and MCP | Signed & notarized app, menu bar, Ctrl+Space command bar, native helper (`OpenSkydiveNative.app`), local MCP service (`127.0.0.1:18790/mcp`) and built-in agent |
 | **Windows 11** ([installer](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe) · preview) | Preview background control on Windows 11 | Local service, MCP endpoint, Rust UIA/Win32 helper (`native-win/`, [contract](docs/windows-executor.md)) and Antigravity command-bar decider |
 | **Headless CLI / source** (`openskydive serve` / `mcp`) | Developers wiring OpenSkydive into existing agents | HTTP (`127.0.0.1:18790/mcp`) and stdio MCP server, bring-your-own local or OpenAI-compatible vision model, no account required |
-| **Optional hosted plan** ([pricing](https://openskydive.bot/pricing.html)) | Zero local GPU or API-key setup | Hosted vision model credits, redacted support log upload and opt-in cross-Mac memory; MCP agent access stays free on every plan |
+| **Optional hosted plan** ([pricing](https://openskydive.bot/pricing.html?utm_source=github&utm_medium=readme)) | Zero local GPU or API-key setup | Hosted vision model credits, redacted support log upload and opt-in cross-Mac memory; MCP agent access stays free on every plan |
 
 ## Highlights
 
@@ -157,7 +157,7 @@ With a model in the loop the gap holds. Four models (Claude Opus 5.5, Claude Son
 each did three everyday tasks 3 times through OpenSkydive and through the two most-starred open-source desktop
 computer-use tools an agent can drive over MCP: [agent-desktop](https://github.com/vercel-labs/agent-desktop) (20k+ GitHub stars) and [Cua Driver](https://github.com/trycua/cua) (30k+). All 108 runs passed the independent check. Median per
 task: OpenSkydive 12.2 s and 21,857 tokens, agent-desktop 18.9 s and 73,378 tokens, Cua Driver 38.8 s and 228,887 tokens.
-agent-desktop was faster with Gemini 4 Neon; every row is on the [benchmarks page](https://openskydive.bot/benchmarks.html#agents).
+agent-desktop was faster with Gemini 4 Neon; every row is on the [benchmarks page](https://openskydive.bot/benchmarks.html?utm_source=github&utm_medium=readme#agents).
 
 ## Our own kernel: real background control
 
@@ -364,7 +364,7 @@ OpenSkydive needs no account. Signing in (Settings > Account > "Sign in with the
 You sign in with a MarsDataAI account in your browser; the app keeps only a device token, which signing out
 revokes. Plans are monthly: Starter US$1.9 (¥12.9), Pro US$26.9 (¥179) and Max US$100 (¥669). Every plan has the
 same features and differs only in usage: 300, 4,500 and 18,000 free hosted-model credits every month
-and 1 GB, 20 GB and 100 GB of cloud storage for memory, skills and support logs; see <https://openskydive.bot/pricing.html>.
+and 1 GB, 20 GB and 100 GB of cloud storage for memory, skills and support logs; see <https://openskydive.bot/pricing.html?utm_source=github&utm_medium=readme>.
 Connecting an agent over MCP is free on every plan and uses no credits. The sign-in flow and server
 API are in [docs/account.md](docs/account.md).
 

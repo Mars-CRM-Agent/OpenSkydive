@@ -18,7 +18,9 @@ public sealed partial class HudWindow : IDisposable
 {
     const double BaseWidth = 600;
     const double BaseHeight = 136;
-    const double ExpandedExtra = 340;
+    // Room under the status row for an open menu: the Agent menu with its Live video section (Off and three services)
+    // needs about 500 DIPs, as on macOS (HUDController.menuExtra); 340 cut the live rows off.
+    const double ExpandedExtra = 540;
 
     readonly Window window;
     readonly HudBackdrop backdrop = new();
@@ -58,6 +60,7 @@ public sealed partial class HudWindow : IDisposable
         view = new HudView(Model, board, onOpenSettings ?? (() => { }), ResizeForContent);
         Model.OpenAccount = () => { VoiceMenuCard.RequestAccountPane(); onOpenSettings?.Invoke(); };
         Model.OpenSetup = onOpenSetup; Model.OpenSettings = onOpenSettings;
+        CreditsWatch.OpenAccount = Model.OpenAccount;
         view.DragStarted += BeginWindowDrag;
         view.ScaleRequested += StepScale;
         view.EscapeRequested += HandleEscape;

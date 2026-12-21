@@ -81,6 +81,9 @@ export default {
       if (st.ignore.includes(r.id) || norm(r.name) !== norm(NAME)) continue;
       await applescript(`tell application id ${asq(APP)} to delete reminder id ${asq(r.id)}`, 30000);
     }
+    // The bench list must be empty at setup: also drop a reminder the model named otherwise
+    // ("Call the dentist tomorrow at 9 AM"), which the name match above leaves behind.
+    if (st.list) await applescript(`tell application id ${asq(APP)} to delete (every reminder of list id ${asq(st.list)})`, 30000).catch(() => {});
     await restoreView(st.view);
     await quitIfNew(APP, st.running);
     clearState(ID);

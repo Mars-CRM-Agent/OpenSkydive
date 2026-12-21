@@ -7,7 +7,7 @@ import { AgentRun } from "./loop.js";
 import { ChatBrain } from "./chat.js";
 import { RealtimeBrain } from "./realtime.js";
 import { DoubaoBrain } from "./doubao.js";
-import { agentSettings, livePlanner, saveAgentSettings, plannerConfig, systemPrompt, AgentMemory } from "./settings.js";
+import { agentSettings, plannerConfig, systemPrompt, AgentMemory } from "./settings.js";
 import { Threads } from "./thread.js";
 import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
@@ -20,11 +20,14 @@ import { isCloud } from "../account/index.js";
 import { agentName } from "../step.js";
 import { HeldTake, classifyIntent } from "./intent.js";
 import { Resident } from "./resident.js";
-import { reasoningLevels, reasoningLevel, drawSettings, CLAUDE_MODELS, CLAUDE_EFFORTS, DEFAULT_CLAUDE_EFFORT } from "./reasoning.js";
+import { drawSettings } from "./reasoning.js";
+import { deciderInfo, setDecider } from "./decider.js";
+import { CloudFallback } from "./fallback.js";
 import { switchRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
 import { preflightFor } from "./preflight.js";
+import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -71,19 +74,14 @@ export class RunManager {
     const cfg = this.rt.cfg;
     const wanted = name ?? this.plannerName(settings);
     const p = cfg.providers.find((x) => x.name === wanted);
+    if (!p && needsSignIn(this.rt, wanted)) throw Object.assign(new Error(`Sign in to use the default model, ${HOSTED_DEFAULT_MODEL}.`), { code: "no_model" });
     if (!p) throw new Error(`unknown provider "${wanted}"`);
     return p;
   }
 
-  // The planner provider when the run names none: live video (agent.realtime on and agent.provider a
-  // realtime provider, Settings > Model > Live video) wins, signed in or not, since it runs on the user's
-  // own key; then a hosted model while a plan is active, else the saved pick. A saved pick that is gone
-  // (a hosted model after sign-out) falls back to the default.
-  plannerName(settings = {}) {
-    const cfg = this.rt.cfg;
-    const known = (n) => n && cfg.providers.some((x) => x.name === n) ? n : undefined;
-    return livePlanner(settings, cfg.providers) ?? this.rt.account?.hostedProvider(settings.provider) ?? known(settings.provider) ?? known(cfg.agent?.provider) ?? cfg.provider.name;
-  }
+  // The planner provider when the run names none (planner-pick.js): live video, a model pinned in the command bar,
+  // a hosted model while a plan is active, a model the user set up, else the hosted default (free credits signed out).
+  plannerName(settings = {}) { return plannerName(this.rt, settings, this.reach); }
 
   // false when the planner is a local model whose server does not answer (none installed): "auto"
   // then hands the words to the MCP agent, and the observer and intent check go without a model.
@@ -124,6 +122,7 @@ export class RunManager {
     if (this.channel.delegates(settings, provider)) return this.delegate(instruction, { context, thread, settings });
     const p = this.provider(provider, settings);
     let brain = this.brain(p, settings); // before the run in progress stops: a bad provider throws here
+    const fallback = this.brains.planner ? null : new CloudFallback({ provider: p, providers: this.rt.cfg.providers, account: this.rt.account, build: (c) => this.brain(c, settings) });
     const prev = this.active;
     if (prev && !prev.result) prev.stop();
     const t = this.threads.pick(thread);
@@ -136,10 +135,11 @@ export class RunManager {
     const drawing = wantsDraw(said.map((content) => ({ role: "user", content })));
     // A picture is designed in one turn: the planner thinks harder for it (reasoning.js drawSettings).
     if (drawing && canDraw && drawSettings(p, settings) !== settings) brain = this.brain(p, drawSettings(p, settings));
+    if (fallback?.ready) brain.failFast = true; // a used-up quota hands over at once (fallback.js)
     const run = new AgentRun({
       id: randomUUID(), instruction, brain, rt: this.rt, emit: (e) => this.publish(e), thread: t, limits, context, canDraw, drawing,
       agent: agentName(p.model || p.name), screen: this.rt.screen ?? null, judge: !!this.rt.judge,
-      preflight: preflightFor(this.rt, !!this.brains.planner),
+      preflight: preflightFor(this.rt, !!this.brains.planner), fallback: this.brains.fallback?.(p) ?? fallback,
       maxTurns: maxTurns ?? settings.maxTurns,
       system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : "") + taskNotes(said, { mod: osWords().mod }),
     });
@@ -154,6 +154,7 @@ export class RunManager {
   // One usage-log record per built-in run (docs/usage-log.md): its outcome and counts, never its words.
   recordRun(run, p) {
     if (!run.result) return;
+    if (run.result.code === "free_used") this.rt.account?.free?.spent?.(); // stop planning on the spent free credits
     // A local planner that refused the connection: the next words go to the MCP agent (reach.js).
     if (isLocal(p) && /fetch failed|ECONNREFUSED/i.test(run.result.text ?? "")) this.reach.mark(p, false);
     const planner = isCloud(p.name) ? `hosted:${p.model ?? p.name}` : isLocal(p) ? "local" : "byok";
@@ -243,36 +244,11 @@ export class RunManager {
 
   resetMemory() { this.threads.reset(); }
 
-  deciderInfo() {
-    const s = agentSettings(this.rt);
-    const providers = (this.rt.cfg.providers ?? []).map((x) => ({
-      name: x.name, model: x.model, kind: x.realtime ? "streaming" : isLocal(x) ? "local" : "hosted",
-      levels: reasoningLevels(x), level: reasoningLevel(x, s) ?? "",
-    }));
-    return {
-      decider: s.decider ?? "auto",
-      provider: this.plannerName(s),
-      claude_model: s.claudeModel ?? "",
-      claude_effort: s.claudeEffort ?? DEFAULT_CLAUDE_EFFORT,
-      claude_models: CLAUDE_MODELS,
-      claude_efforts: CLAUDE_EFFORTS,
-      delegating: this.channel.delegates(s),
-      bridges: this.channel.bridgesInfo(),
-      providers,
-    };
-  }
+  deciderInfo() { return deciderInfo(this); }
 
-  // reasoning: the thinking level of `provider` (or of the current planner provider).
-  setDecider({ decider, provider, bridge_id, claude_model, claude_effort, reasoning } = {}) {
-    if (bridge_id !== undefined) this.channel.select(bridge_id);
-    const patch = {};
-    if (decider !== undefined) patch.decider = decider;
-    if (provider !== undefined) patch.provider = provider;
-    if (claude_model !== undefined) patch.claudeModel = claude_model;
-    if (claude_effort !== undefined) patch.claudeEffort = claude_effort;
-    if (reasoning !== undefined) patch.reasoning = { provider: provider ?? this.provider(undefined, agentSettings(this.rt)).name, level: reasoning };
-    if (Object.keys(patch).length) saveAgentSettings(this.rt, patch);
-    if (provider !== undefined) this.followPick(String(provider).trim());
+  setDecider(body = {}) {
+    setDecider(this, body);
+    if (body.provider !== undefined) this.followPick(String(body.provider).trim());
     return this.deciderInfo();
   }
 
@@ -282,7 +258,7 @@ export class RunManager {
   followPick(name) {
     const account = this.rt.account;
     const p = (this.rt.cfg.providers ?? []).find((x) => x.name === name);
-    if (!p || p.realtime || !account?.setUseHosted || !account.store?.load?.().token) return;
+    if (!p || p.realtime || !account?.setUseHosted || !(account.store?.load?.().token || account.free?.token)) return;
     const hosted = isCloud(p.name);
     if (hosted !== (account.hostedProvider() != null)) account.setUseHosted(hosted);
   }

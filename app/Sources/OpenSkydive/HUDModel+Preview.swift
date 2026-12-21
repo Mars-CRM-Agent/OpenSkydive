@@ -69,7 +69,7 @@ extension HUDModel {
             offersPermissions = true
         case "nomodel":
             // Signed out with no model (code no_model): the card offers Sign in.
-            let line = String(ui: "No model is set up yet. Sign in under Settings › Account to use the free hosted model, or add a model under Settings › Model.")
+            let line = String(ui: "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.")
             phase = .failed(line)
             activity = line
             offersSignIn = true

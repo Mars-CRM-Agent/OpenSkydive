@@ -30,13 +30,15 @@ Base URL `https://marsdata.ai` (override with `OPENSKYDIVE_ACCOUNT_API` or the c
 Every call after the exchange sends `Authorization: Bearer <device token>`. Errors are
 `{ "error": "<code>", "message": "<text>" }` with a 4xx or 5xx status. Codes: `invalid_grant` (a bad, expired or
 used code, or a PKCE mismatch), `invalid_redirect_uri`, `unauthorized` (missing or revoked token), `invalid_body`,
-`payload_too_large`, `unknown_plan`, `not_found`; the model proxy answers 402 `plan_required` or `credits_exhausted`.
+`payload_too_large`, `unknown_plan`, `not_found`; the model proxy answers 402 `plan_required` or `credits_exhausted`, and for an install token 402 `sign_in_required`.
 
 | Call | Body | Answer |
 |---|---|---|
 | `POST /api/openskydive/device/token` | `{code, code_verifier, redirect_uri}` | `{token, account}` |
 | `DELETE /api/openskydive/device/token` | none | `{ok: true}`; revokes this device token |
 | `GET /api/openskydive/me` | none | `{account}` |
+| `POST /api/openskydive/install/token` | `{device}` (no token) | `{token, install}`; an `osa_…` install token, below; 429 `too_many_installs` past 3 new installs per address a day |
+| `GET /api/openskydive/install/me` | none (Bearer `osa_…`) | `{install}` |
 | `GET /api/openskydive/plans` | none (no token needed) | `{plans: [plan]}` |
 | `POST /api/openskydive/checkout` | `{plan, currency}` (`usd` or `cny`, either case) | `{url, order_no}`; Stripe Checkout, with Alipay for `cny` |
 | `GET /api/openskydive/orders/:order_no` | none | `{order: {order_no, plan, currency, amount, status, created_at, paid_at, expires_at, checkout_url}, account}`; settles a pending order Stripe reports paid first; 404 for another account's order |
@@ -66,6 +68,31 @@ A planner with no thinking level picked sends `default_reasoning`. `convention` 
 coordinates ([models.md](models.md)).
 
 A plan is `{id, name, usd, cny, period, credits, features: [text]}`.
+
+## Default model
+
+The command bar's default planner is the hosted `Mars-2.0 Flare` (founder 2026-12-21, "2a 给 200 限额 要求登录"),
+no longer the built-in local preset `local-qwen4`, which a fresh computer does not run. `src/agent/planner-pick.js`
+decides, in order: live video on the user's own key; signed in with a plan, the hosted model (as below); signed out, a
+hosted model picked in the Agent menu while free credits are left; a model the user set up (a pick in the Agent menu or
+Model settings, an active provider other than the shipped preset, `OPENSKYDIVE_PROVIDER`, or the preset while its server
+answers); signed out, the hosted default on the free credits (below); else the hosted default by name, so the task asks
+for sign-in (code `no_model`). The preset stays the default vision model behind the MCP tools.
+
+### Free credits without signing in
+
+A signed-out install gets 200 free credits on the hosted default (founder 2026-12-21). The service asks once for an
+install token (`POST /api/openskydive/install/token`, `src/account/free.js`) and keeps it in `<state dir>/install.json`,
+apart from `account.json`, so signing out does not ask again. `install` is `{id, credits: {used, limit}, gateway}`;
+its `gateway` lists only the default model, and the server runs every call on the default whatever it names. The
+service adds that model as `openskydive-cloud` with the install token as its key, and `GET /account` reports
+`free_credits: {used, limit}` while signed out. The server meters these calls with the account pricing but creates no
+account and keeps no usage row; it stores only a hash of the caller's address, to cap new installs at 3 per address a day.
+Spent, the proxy answers 402 `sign_in_required`: the run ends with code `free_used` ("You have used the free credits…
+Sign in to get the free trial: 2,000 credits for 30 days."), both apps show it with Sign in, and the service stops
+offering the free model. Signing in grants the account's own trial as before; the 2,000-credit trial is unchanged. The
+command bar's credits strip shows the free credits left from the first one spent, with Sign in in place of Top up and
+Plans. A user who set up their own model (above) keeps it while free credits are left.
 
 ## No model setup
 

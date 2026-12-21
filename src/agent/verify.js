@@ -51,6 +51,7 @@ export class Verifier {
     this.actFirst = actFirst;
     this.opened = new Map(); // lowercased app -> the name the model used: apps opened or observed (OPENS, CHECKS)
     this.acted = false; // any app was changed in this run
+    this.launched = null; // the app the last open_app started in the background, until it is brought up or quit (front.js)
     this.actAsked = false;
     this.unchecked = new Map(); // lowercased app -> the name the model used
     this.changedAt = new Map(); // lowercased app -> when the run last changed it
@@ -104,6 +105,8 @@ export class Verifier {
       const key = app.toLowerCase();
       if ((OPENS.has(name) || CHECKS.has(name)) && ok(r.text)) this.opened.set(key, app);
       if (CHANGES.has(name)) this.acted = true;
+      if (name === "open_app" && ok(r.text)) this.launched = app;
+      else if (this.launched?.toLowerCase() === key && (name === "activate_app" || name === "quit_app")) this.launched = null;
       // An action's result is the state after it, so the app counts as changed before that state is kept.
       if (CHANGES.has(name)) { this.unchecked.set(key, app); this.changedAt.set(key, Date.now()); this.changed = true; this.mark(key, app); }
       if (r.state || r.image) this.see(key, app, { state: r.state, image: r.image });

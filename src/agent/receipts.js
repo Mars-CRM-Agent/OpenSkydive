@@ -1,0 +1,55 @@
+// Credit receipts of a run (issue #43, founder 2026-12-21: a failed or recovered call must be shown as free or
+// refunded, never as "failed" and charged). Every hosted model call (the plan's cloud models) carries an id
+// (?osd_call=, also as x-openskydive-call); the server writes a receipt per id (what it cost: ok calls their credits, failed, aborted
+// and refused calls 0) and GET /api/openskydive/me?calls=<ids> returns them. When a run had trouble (a fallback,
+// a retry, or it ended without an answer), its final event carries `billing` built only from those receipts:
+//   { calls, failed, failed_credits, charged }
+//     calls           hosted calls the server has a receipt for
+//     failed          of them, the ones that failed, were interrupted or refused
+//     failed_credits  what those cost (0: the server never bills them)
+//     charged         what the run's answered hosted calls cost
+// A run whose failing planner was the user's own key, a relay or a local model made no hosted call for that
+// failure: `billing.failed` is 0, and the apps say the failed call used the user's own key, not OpenSkydive credits.
+// Signed out (no credits exist) it is all zeros; when the server does not answer there is no `billing` (the apps
+// then say nothing about credits rather than guess). A stop the user asked for is not trouble.
+import { randomUUID } from "node:crypto";
+
+export const newCallId = () => `osd-${randomUUID()}`;
+
+// Status lines while a run recovers, in states the apps translate (Runtime.strings, resw Word_*): "retrying" with
+// the wait, "switching" with the model it moves to. No "failed" or "error" word: the run is still going.
+export function retryStatus(r) {
+  if (r.switched_to) return ["switching", r.switched_to];
+  return ["retrying", `${Math.max(1, Math.round(r.wait_ms / 1000))} s`];
+}
+
+// The hosted call ids of every brain the run used.
+const callIds = (run) => [...new Set((run.brains ?? [run.brain]).flatMap((b) => b?.calls ?? []))];
+
+// Whether a run's credits are worth telling: it fell back, a model call was retried, or it ended without an answer.
+const troubled = (run, ok) => !ok || !!run.fallback?.used || (run.brains ?? [run.brain]).some((b) => (b?.troubles ?? 0) > 0);
+
+/** The run's `billing` from the server's receipts, or null (nothing to tell, no account, or no answer). */
+export async function runBilling(run, ok, { wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  if (!troubled(run, ok)) return null;
+  const account = run.rt?.account;
+  const token = account?.token;
+  const ids = callIds(run).slice(-50);
+  // Signed out there are no credits to charge: say so rather than nothing.
+  if (!token || !account?.api || !ids.length) return { calls: 0, failed: 0, failed_credits: 0, charged: 0 };
+  // Receipts are written right after each call ends; read twice so the last one is in.
+  let calls = [];
+  for (let i = 0; ; i++) {
+    try {
+      const r = await account.api.call("GET", `/api/openskydive/me?calls=${ids.join(",")}`, { token });
+      if (!Array.isArray(r.calls)) return null; // a server without receipts: say nothing rather than guess
+      calls = r.calls;
+    } catch (e) { run.rt.log?.(`agent ${run.id}: receipts not read: ${e.message}`); return null; }
+    if (calls.length >= ids.length) break;
+    if (i === 2) { run.rt.log?.(`agent ${run.id}: ${ids.length - calls.length} receipts missing`); return null; }
+    await wait(700);
+  }
+  const bad = calls.filter((c) => c.outcome !== "ok");
+  const sum = (list) => Math.round(list.reduce((n, c) => n + (Number(c.credits) || 0), 0) * 1000) / 1000;
+  return { calls: calls.length, failed: bad.length, failed_credits: sum(bad), charged: sum(calls.filter((c) => c.outcome === "ok")) };
+}

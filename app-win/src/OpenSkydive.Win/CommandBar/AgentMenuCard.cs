@@ -10,7 +10,8 @@ namespace OpenSkydive.CommandBar;
 
 /// <summary>
 /// Dark glass dropdown card for the Agent capsule (<c>docs/windows-parity/command-bar.md §3</c>):
-/// picks decider mode, attached MCP agent, or built-in planner model via <c>POST /agent/decider</c>.
+/// picks decider mode, attached MCP agent, built-in planner model (cloud, own key or relay, local) and live video on
+/// or off via <c>POST /agent/decider</c>, each applied at once (src/agent/decider.js, issue #43).
 /// </summary>
 public sealed partial class AgentMenuCard : Grid
 {
@@ -44,7 +45,8 @@ public sealed partial class AgentMenuCard : Grid
         var provider = decider?.Provider ?? "";
         // The bar refreshes on every /health poll: rebuilding the rows between a press and its release dropped the
         // click (issue #13), so the rows are rebuilt only when what they show changed.
-        var key = string.Join("|", mode, delegating, provider, Loc.CurrentLanguage,
+        var liveOn = (decider?.Realtime ?? false) && !delegating;
+        var key = string.Join("|", mode, delegating, provider, liveOn, Loc.CurrentLanguage,
             string.Join(",", decider?.Bridges?.Select(b => $"{b.Id}:{b.Label}:{b.Active}") ?? []),
             string.Join(",", decider?.Providers?.Select(p => $"{p.Name}:{p.Model}:{p.Kind}") ?? []));
         if (key == shown && rows.Children.Count > 0) return;
@@ -64,15 +66,34 @@ public sealed partial class AgentMenuCard : Grid
                 rows.Children.Add(MakeRow(b.Label, delegating && b.Active, new() { ["decider"] = "auto", ["bridge_id"] = b.Id }));
         }
 
-        if (decider?.Providers is { Count: > 0 } providers)
+        var all = decider?.Providers ?? [];
+        var planners = all.Where(p => p.Kind != "streaming").ToList();
+        var lives = all.Where(p => p.Kind == "streaming").ToList();
+        if (planners.Count > 0)
         {
             rows.Children.Add(MakeSeparator());
             rows.Children.Add(MakeHeader(Loc.T("Agent_BuiltInModel")));
-            foreach (var p in providers)
-                rows.Children.Add(MakeRow($"{p.Model} · {Loc.Word(p.Kind)} ({p.Name})", !delegating && provider == p.Name,
+            foreach (var p in planners)
+                rows.Children.Add(MakeRow($"{p.Model} · {SourceWord(p)}", !delegating && !liveOn && provider == p.Name,
                     new() { ["decider"] = "local", ["provider"] = p.Name }));
         }
+        if (lives.Count > 0)
+        {
+            rows.Children.Add(MakeSeparator());
+            rows.Children.Add(MakeHeader(Loc.T("Agent_LiveVideo")));
+            rows.Children.Add(MakeRow(Loc.T("Key_Off"), !liveOn, new() { ["realtime"] = false }));
+            foreach (var p in lives)
+                rows.Children.Add(MakeRow(p.Label ?? p.Model, liveOn && provider == p.Name, new() { ["realtime"] = true, ["provider"] = p.Name }));
+        }
     }
+
+    /// <summary>Where a planner model runs, after its name.</summary>
+    static string SourceWord(DeciderStatus.ProviderInfo p) => (p.Source ?? (p.Kind == "hosted" ? "key" : p.Kind)) switch
+    {
+        "cloud" => Loc.T("Agent_SourceCloud"),
+        "local" => Loc.T("Agent_SourceLocal"),
+        _ => Loc.T("Agent_SourceKey"),
+    };
 
     static TextBlock MakeHeader(string title) => MenuRows.Header(title);
     static Border MakeSeparator() => MenuRows.Separator();

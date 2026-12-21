@@ -57,7 +57,7 @@ agent 一次发出完整计划，例如“点这三个按钮，然后等显示�
 | **macOS 桌面应用**（[下载](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive.dmg)） | macOS 日常使用（语音、HUD 与 MCP） | 已签名并通过公证的应用、菜单栏、Ctrl+Space 命令栏、自研辅助应用（`OpenSkydiveNative.app`）、本地 MCP 服务（`127.0.0.1:18790/mcp`）与内置 agent |
 | **Windows 11**（[安装程序](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe) · 预览版） | Windows 11 后台控制预览 | 本地服务、MCP 接口、Rust UIA/Win32 辅助程序（`native-win/`，[契约](docs/windows-executor.md)）与 Antigravity 命令栏决策器 |
 | **无界面 CLI / 源码**（`openskydive serve` / `mcp`） | 开发者将 OpenSkydive 接入现有 agent | HTTP（`127.0.0.1:18790/mcp`）与 stdio MCP 服务，自带本地或 OpenAI 兼容视觉模型，无需账号 |
-| **可选托管套餐**（[价格](https://openskydive.bot/pricing.html)） | 无需本地显卡或配置 API Key | 托管视觉模型积分、脱敏客服日志上传与可选跨 Mac 记忆；所有套餐通过 MCP 接入 agent 均免费 |
+| **可选托管套餐**（[价格](https://openskydive.bot/pricing.html?utm_source=github&utm_medium=readme)） | 无需本地显卡或配置 API Key | 托管视觉模型积分、脱敏客服日志上传与可选跨 Mac 记忆；所有套餐通过 MCP 接入 agent 均免费 |
 
 ## 功能特色
 
@@ -127,7 +127,7 @@ agent 就会把它带到前面（必要时先启动），让你看清每一步�
 加入模型之后差距依然存在。4 个模型（Claude Opus 5.5、Claude Sonnet 5.5、GPT-6.3 Astra、Gemini 4 Neon）分别通过 OpenSkydive
 和另外两个可被 agent 通过 MCP 驱动、星标最多的开源桌面 computer use 工具：[agent-desktop](https://github.com/vercel-labs/agent-desktop)（GitHub 2 万+ 星）和 [Cua Driver](https://github.com/trycua/cua)（3 万+ 星），把三个日常任务各做 3 次。
 108 次运行全部通过独立核对。每个任务的中位数：OpenSkydive 12.2 秒、21,857 token；agent-desktop 18.9 秒、73,378 token；
-Cua Driver 38.8 秒、228,887 token。搭配 Gemini 4 Neon 时 agent-desktop 更快。每一行结果见[基准测试页](https://openskydive.bot/zh-CN/benchmarks.html#agents)。
+Cua Driver 38.8 秒、228,887 token。搭配 Gemini 4 Neon 时 agent-desktop 更快。每一行结果见[基准测试页](https://openskydive.bot/zh-CN/benchmarks.html?utm_source=github&utm_medium=readme#agents)。
 
 ## 自研内核：真正的后台控制
 
@@ -293,7 +293,7 @@ OpenSkydive 不需要账户。登录后（设置 > 账户 >“前往官网登录
 | 长期记忆 | 默认关闭，打开后你的要求和完成的任务保存在账户里，在你登录的每台 Mac 上提供给智能体 |
 | 客服对话 | 直接在应用内联系客服 |
 
-你在浏览器里用 MarsDataAI 账户登录，应用只保存一个设备令牌，退出登录时吊销。套餐按月：Starter ¥12.9（US$1.9）、Pro ¥179（US$26.9）、Max ¥669（US$100）。所有套餐功能一致，只有用量不同：每月赠送的托管模型积分分别是 300、4,500 和 18,000，云端存储（长期记忆、技能和客服日志）分别是 1 GB、20 GB 和 100 GB，见 <https://openskydive.bot/pricing.html>。用 agent 通过 MCP 接入在所有套餐里都免费，不消耗积分。登录流程和服务端接口见 [docs/account.md](docs/account.md)。
+你在浏览器里用 MarsDataAI 账户登录，应用只保存一个设备令牌，退出登录时吊销。套餐按月：Starter ¥12.9（US$1.9）、Pro ¥179（US$26.9）、Max ¥669（US$100）。所有套餐功能一致，只有用量不同：每月赠送的托管模型积分分别是 300、4,500 和 18,000，云端存储（长期记忆、技能和客服日志）分别是 1 GB、20 GB 和 100 GB，见 <https://openskydive.bot/pricing.html?utm_source=github&utm_medium=readme>。用 agent 通过 MCP 接入在所有套餐里都免费，不消耗积分。登录流程和服务端接口见 [docs/account.md](docs/account.md)。
 
 ## 工具
 

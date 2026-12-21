@@ -479,7 +479,7 @@
   <data name="Account_Sending" xml:space="preserve"><value>Sending…</value></data>
   <data name="Account_Sent" xml:space="preserve"><value>Sent. Quote ticket {0} when you contact support.</value></data>
   <data name="Account_NoAnswer" xml:space="preserve"><value>The service did not answer.</value></data>
-  <data name="Agent_NoModel" xml:space="preserve"><value>No model is set up yet. Sign in under Settings › Account to use the free hosted model, or add a model under Settings › Model.</value></data>
+  <data name="Agent_NoModel" xml:space="preserve"><value>Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.</value></data>
   <data name="Agent_NoPlan" xml:space="preserve"><value>Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model.</value></data>
   <data name="Agent_NoAgent" xml:space="preserve"><value>No agent is connected to the command bar. Connect Antigravity (openskydive antigravity), or switch to Auto or Built-in planner in the Agent menu.</value></data>
   <data name="Model_ApiKey" xml:space="preserve"><value>API key</value></data>
@@ -688,4 +688,36 @@
   <data name="Onb_GeekNeedDeployTitle" xml:space="preserve"><value>Your own deployment</value></data>
   <data name="Onb_GeekNeedDeployBody" xml:space="preserve"><value>You install, run and update the model. Want it ready-made? Go back and pick the Convenient edition.</value></data>
   <data name="Onb_UseOwnModel" xml:space="preserve"><value>Use my own model instead (Geek edition)</value></data>
+  <data name="Agent_LiveVideo" xml:space="preserve"><value>Live video</value></data>
+  <data name="Agent_SourceCloud" xml:space="preserve"><value>Cloud</value></data>
+  <data name="Agent_SourceLocal" xml:space="preserve"><value>Local</value></data>
+  <data name="Agent_SourceKey" xml:space="preserve"><value>Your API key</value></data>
+  <data name="Fallback_TheModel" xml:space="preserve"><value>The model</value></data>
+  <data name="Fallback_TookOver_quota" xml:space="preserve"><value>{0} is out of quota or balance, so the cloud model {1} took over this task.</value></data>
+  <data name="Fallback_TookOver_key" xml:space="preserve"><value>The key for {0} is invalid or not allowed, so the cloud model {1} took over this task.</value></data>
+  <data name="Fallback_TookOver_busy" xml:space="preserve"><value>{0} kept saying it is busy (rate limited), so the cloud model {1} took over this task.</value></data>
+  <data name="Fallback_TookOver_network" xml:space="preserve"><value>{0} could not be reached (no network connection), so the cloud model {1} took over this task.</value></data>
+  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} did not answer properly, so the cloud model {1} took over this task.</value></data>
+  <data name="Fallback_Failed_quota" xml:space="preserve"><value>{0} is out of quota or balance.</value></data>
+  <data name="Fallback_Failed_key" xml:space="preserve"><value>The key for {0} is invalid or not allowed.</value></data>
+  <data name="Fallback_Failed_busy" xml:space="preserve"><value>{0} kept saying it is busy (rate limited).</value></data>
+  <data name="Fallback_Failed_network" xml:space="preserve"><value>{0} could not be reached (no network connection).</value></data>
+  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} did not answer properly.</value></data>
+  <data name="Fallback_NextPlan" xml:space="preserve"><value>Choose a plan under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model.</value></data>
+  <data name="Fallback_NextSignIn" xml:space="preserve"><value>Sign in under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model.</value></data>
+  <data name="Fallback_OwnKeyFree" xml:space="preserve"><value>The call that failed used your own key or service, so no OpenSkydive credits were charged for it.</value></data>
+  <data name="Fallback_Retried" xml:space="preserve"><value>{0} call(s) failed along the way and were retried, and the task finished.</value></data>
+  <data name="Fallback_NotFinished" xml:space="preserve"><value>This task could not be finished.</value></data>
+  <data name="Fallback_FailedCharged" xml:space="preserve"><value>{0} credits were charged for the calls that failed.</value></data>
+  <data name="Fallback_FailedFree" xml:space="preserve"><value>No credits were charged for the {0} call(s) that failed.</value></data>
+  <data name="Fallback_StepsUsed" xml:space="preserve"><value>The steps that worked used {0} credits.</value></data>
+  <data name="Fallback_CloudUsed" xml:space="preserve"><value>The cloud model used {0} credits for this task.</value></data>
+  <data name="Fallback_NoCharge" xml:space="preserve"><value>No credits were charged for this task.</value></data>
+  <data name="Fallback_Details" xml:space="preserve"><value>Details: {0}</value></data>
+  <data name="Word_Switching" xml:space="preserve"><value>Switched to</value></data>
+  <data name="Word_Retrying" xml:space="preserve"><value>Retrying</value></data>
+  <data name="Agent_FreeUsed" xml:space="preserve"><value>You have used the free credits for trying OpenSkydive without an account. Sign in to get the free trial: 2,000 credits for 30 days.</value></data>
+  <data name="Credits_SignInTip" xml:space="preserve"><value>Sign in to get the free trial: 2,000 credits for 30 days</value></data>
+  <data name="Credits_FreeUsedUp" xml:space="preserve"><value>Free credits used up · sign in to keep going</value></data>
+  <data name="Credits_FreeLeft" xml:space="preserve"><value>{0} free credits left</value></data>
 </root>

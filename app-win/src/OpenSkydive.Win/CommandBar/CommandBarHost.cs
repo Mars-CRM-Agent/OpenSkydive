@@ -50,6 +50,13 @@ public sealed class CommandBarHost : ICommandBarHost, IDisposable
         timer.Start();
     }
 
+    public void Run(string instruction)
+    {
+        hud.Show(takeKey: false);
+        hud.Model.Text = instruction;
+        hud.Model.Submit();
+    }
+
     public void ShowPreview(string surface)
     {
         var key = surface.Trim().ToLowerInvariant();

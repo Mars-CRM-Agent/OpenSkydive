@@ -38,16 +38,16 @@ test("model status names the MCP vision model, its last client and the agent pla
   assert.equal(s.mcp.model, "qwen4");
   assert.equal(s.mcp.client.name, "claude-code");
   assert.deepEqual(s.mcp.tokens, { used: null, quota: { kind: "unlimited" } });
-  assert.deepEqual(s.agent, { provider: "gemini-live", model: "Gemini Live", kind: "streaming" }, "the own-key live planner reads as Gemini Live, not its model id");
+  assert.deepEqual(s.agent, { provider: "gemini-live", model: "Gemini Live", kind: "streaming", source: "live" }, "the own-key live planner reads as Gemini Live, not its model id");
   rt.cfg.agent = { provider: "gateway" };
   assert.equal(modelStatus(rt).agent.kind, "hosted");
   rt.cfg.agent = {};
-  assert.deepEqual(modelStatus(rt).agent, { provider: "local-qwen4", model: "qwen4", kind: "local" });
+  assert.deepEqual(modelStatus(rt).agent, { provider: "local-qwen4", model: "qwen4", kind: "local", source: "local" });
 });
 
 test("model status shows the hosted model a signed-in plan runs on, not the saved local pick (issue #13)", () => {
   const rt = { cfg: { provider: local, providers: [local, hosted], agent: { provider: "local-qwen4" } },
-    account: { hostedProvider: (preferred) => (preferred === "gateway" ? preferred : "gateway") } };
+    account: { token: "osd_x", hostedProvider: (preferred) => (preferred === "gateway" ? preferred : "gateway") } };
   assert.equal(modelStatus(rt).agent.provider, "gateway");
   rt.account = { hostedProvider: () => null }; // signed out, or "Use the hosted model" off
   assert.equal(modelStatus(rt).agent.provider, "local-qwen4");

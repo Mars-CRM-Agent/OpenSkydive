@@ -19,5 +19,13 @@ test("callback page: icon, account pill, escaped error, link back to the app", (
   assert.match(onb, /href="openskydive:\/\/onboarding"/);
   const fail = callbackPage({ ok: false, message: "<script>x</script>", acceptLanguage: "zh-CN" });
   assert.match(fail, /登录未完成/);
-  assert.doesNotMatch(fail, /<script>/);
+  assert.doesNotMatch(fail, /<script>x<\/script>/);
+  assert.match(fail, /&#60;script&#62;x/);
+});
+
+test("callback page: the onboarding stage, not the Silk still", () => {
+  const page = callbackPage({ ok: true });
+  assert.match(page, /<canvas id="stage-glow"/);
+  assert.match(page, /body\{background:#0c0c0e\}/);
+  assert.doesNotMatch(page, /image\/webp/);
 });

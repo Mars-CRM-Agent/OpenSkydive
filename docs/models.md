@@ -33,6 +33,6 @@ starts in `OPENSKYDIVE_KEY_<NAME>` (the provider name in upper case, other chara
 the service restarts and does not reach a service started outside the app.
 
 A relay (中转站) or any other OpenAI- or Anthropic-format API can be added, tested and switched to in Settings > Model >
-Relays and custom APIs, or by an agent over MCP (`providers.*` actions): [relay providers](relay-providers.md). Keys
+Relays and custom APIs, or by an agent over MCP (`providers.*` actions): [relay providers](relay-providers.md). The command bar's Agent menu switches the model and live video at once, and a failing model hands the task to the cloud model: [cloud fallback](cloud-fallback.md). Keys
 set that way live in `provider-keys.json` in the state folder and come third in the order above, after `apiKeyEnv`.
 

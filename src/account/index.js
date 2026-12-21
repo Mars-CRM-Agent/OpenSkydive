@@ -8,6 +8,7 @@ import { AccountApi, AccountApiError } from "./api.js";
 import { countSyncedSkills } from "./skills.js";
 import { OrderWatch } from "./orders.js";
 import { Notices } from "./notices.js";
+import { FreeCredits } from "./free.js";
 import { playbookDir } from "../agent/playbooks.js";
 
 export const CLOUD_PROVIDER = "openskydive-cloud";
@@ -30,6 +31,7 @@ export class Account {
     this.pending = new Map(); // state -> {verifier, redirect, at}
     this.orders = new OrderWatch(this, deps.orders); // a checkout's order, watched until paid
     this.notices = new Notices(this); // one-time messages from OpenSkydive, shown once by the app
+    this.free = new FreeCredits(this, { file: deps.freeFile }); // 200 credits before any sign-in (free.js)
     this.applyProvider();
   }
 
@@ -43,17 +45,17 @@ export class Account {
       signed_in: !!s.token, user_id: s.token ? a.user_id ?? null : null, email: a.email ?? null, plan: a.plan ?? null, plan_ends_at: a.plan_ends_at ?? null,
       credits: a.credits ?? null, hosted_model: a.gateway ? CLOUD_PROVIDER : null, voice: !!(s.token && a.voice?.path), live: s.token && a.live?.path ? a.live.model ?? null : null, use_hosted: s.use_hosted !== false,
       memory_sync: !!s.memory_sync, skills_synced: s.token ? countSyncedSkills(this.playbookDir) : 0, server: this.cfg.account.api,
-      ...this.orders.view(), notices: this.notices.list(),
+      free_credits: this.free.status(), ...this.orders.view(), notices: this.notices.list(),
       ...(this.usage?.status() ?? { usage_log: false, usage_queued: 0 }),
     };
   }
 
-  // The planner provider while a plan is active and the user keeps "Use hosted model" on (the
-  // default once they pay); null otherwise, so the Model settings decide as before.
+  // The planner provider while a plan is active, or signed out while free credits are left (free.js), and the
+  // user keeps "Use hosted model" on; null otherwise, so the Model settings decide as before.
   // `preferred`: the provider the user picked; a hosted one they picked wins over the default.
   hostedProvider(preferred) {
     const s = this.store.load();
-    if (!s.token || s.use_hosted === false) return null;
+    if (s.use_hosted === false || (!s.token && !this.free.gateway())) return null;
     // Mars-Live is a streaming planner: only Settings > Model > Live video picks it (settings.js livePlanner).
     const names = (this.cfg.providers ?? []).filter((p) => isCloud(p.name) && !p.realtime).map((p) => p.name);
     return names.includes(preferred) ? preferred : names.includes(CLOUD_PROVIDER) ? CLOUD_PROVIDER : null;
@@ -107,7 +109,8 @@ export class Account {
     if (!code) throw new AccountApiError(400, "no_code", "The website sent no sign-in code.");
     const r = await this.api.call("POST", "/api/openskydive/device/token", { body: { code, code_verifier: p.verifier, redirect_uri: p.redirect } });
     if (!r.token) throw new AccountApiError(502, "no_token", "The server answered without a token.");
-    this.store.save({ ...this.store.load(), token: r.token, account: r.account ?? null, memory_sent: [] });
+    // A fresh sign-in plans on the hosted model again, whatever was picked while signed out.
+    this.store.save({ ...this.store.load(), token: r.token, account: r.account ?? null, memory_sent: [], use_hosted: undefined });
     this.applyProvider();
     this.usage?.signedIn?.(); // install-path events held while signed out, then the sign-in (docs/usage-log.md)
     this.log(`account: signed in as ${r.account?.email ?? "?"} (plan ${r.account?.plan ?? "none"})`);
@@ -117,7 +120,7 @@ export class Account {
   // Re-read the account (plan, credits, gateway). A refused token signs out.
   async refresh() {
     const token = this.token;
-    if (!token) return this.status();
+    if (!token) { await this.free.refresh().catch((e) => this.log(`account: free credits not read: ${e.message}`)); return this.status(); }
     try {
       const r = await this.api.call("GET", "/api/openskydive/me", { token });
       this.store.update({ account: r.account ?? null });
@@ -150,7 +153,9 @@ export class Account {
   applyProvider(cfg = this.cfg) {
     if (!Array.isArray(cfg.providers)) return;
     const s = this.store.load();
-    const g = s.token ? s.account?.gateway : null;
+    // Signed out: the free credits' gateway (the default model only) with the install token.
+    const g = s.token ? s.account?.gateway : s.use_hosted === false ? null : this.free.gateway();
+    const key = s.token ?? this.free.token;
     cfg.providers = cfg.providers.filter((p) => !isCloud(p.name));
     const live = s.token ? s.account?.live : null;
     if (live?.path) cfg.providers.push({ name: LIVE_PROVIDER, realtime: "mars-live", model: live.model ?? "Mars-Live", baseUrl: liveUrl(this.cfg.account.api, live.path), apiKey: s.token });
@@ -161,7 +166,7 @@ export class Account {
       cfg.providers.push({
         name: cloudName(m.id, i), baseUrl: g.base_url, model: m.id, convention: m.convention ?? g.convention ?? "norm1000",
         // The gateway thinks at low by default even for grounding, so 256 tokens could end before the answer.
-        stream: true, apiKey: s.token, ...levels, maxTokens: VISION_TOKENS, ...(context && { contextTokens: context }),
+        stream: true, apiKey: key, ...levels, maxTokens: VISION_TOKENS, ...(context && { contextTokens: context }),
       });
     }
   }

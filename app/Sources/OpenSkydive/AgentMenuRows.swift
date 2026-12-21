@@ -34,6 +34,16 @@ struct GlassMenuRow: View {
 }
 
 enum MenuNames {
+    /// Where a planner model runs, after its name in the Agent menu.
+    static func source(_ p: DeciderStatus.Provider) -> String {
+        switch p.source ?? (p.kind == "hosted" ? "key" : p.kind) {
+        case "cloud": return String(ui: "Cloud")
+        case "local": return String(ui: "Local")
+        case "live": return String(ui: "Live video")
+        default: return String(ui: "Your API key")
+        }
+    }
+
     /// Display name of a thinking level or a Claude model id; the service sends ids, never displayed text.
     static func label(_ id: String) -> String {
         switch id {
