@@ -15,6 +15,7 @@ import { platform } from "./platform/index.js";
 import { mcpLine } from "./mcplog.js";
 import { modelStatus, noteClient, isLocal } from "./status.js";
 import { Account } from "./account/index.js";
+import { applyProxy } from "./net/proxy.js";
 import { UsageLog } from "./telemetry/usage.js";
 import { deviceInfo } from "./telemetry/device.js";
 import { startTraces, startLifecycle } from "./telemetry/wire.js";
@@ -80,6 +81,8 @@ export function authorizeHttp(req, res, url, { masterToken = null, store = null 
 
 export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OPENSKYDIVE_TOKEN, tokensFile = defaultTokensPath() } = {}) {
   const rt = new Runtime(undefined, { desk: "front" }); // foreground requests hold the host-wide desk (desk.js)
+  // The browser's route for our own HTTPS calls: a system proxy the browser follows (src/net/proxy.js).
+  const proxied = applyProxy().then((line) => rt.log(line));
   // The optional account (docs/account.md) before the runs, so its hosted model is a provider.
   rt.account = new Account({ cfg: rt.cfg, port, log: rt.log });
   // No local vision model (a fresh install): ground clicks on the account's hosted model instead.
@@ -97,7 +100,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   rt.account.usage = rt.usage;
   rt.usage.start();
   rt.account.orders.resume(); // a checkout still waiting from before a restart
-  rt.account.refresh()
+  proxied.then(() => rt.account.refresh())
     .then(() => Promise.all([rt.cloud.pullMemory(), rt.cloud.pullSkills()]))
     .catch((e) => rt.log(`account: not refreshed: ${e.message}`));
   const skillsPollMs = Math.max(1000, Number(process.env.OPENSKYDIVE_SKILLS_POLL_MS) || 5 * 60_000);

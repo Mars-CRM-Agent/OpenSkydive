@@ -24,6 +24,32 @@ OpenSkydive device token that can do the calls below and nothing else, and that 
 
 `redirect_uri` must be `http://127.0.0.1:<port>/account/callback` (loopback only, any port).
 
+### Proxy
+
+The browser reaches the website by its own route, often a system proxy (a VPN in proxy mode, a company proxy).
+The service's own calls (the code exchange, the hosted models, the usage log) follow the same proxy
+(`src/net/proxy.js`): `OPENSKYDIVE_PROXY` (`off`, or an `http://host:port` URL) first, then `HTTPS_PROXY` /
+`HTTP_PROXY` / `ALL_PROXY`, then the system setting (Windows Internet Settings, macOS `scutil --proxy`), with its
+bypass list. Loopback never goes through it. A proxy auto-config (PAC) script and SOCKS-only proxies are not
+followed; the service log says so on start (`proxy: …`). Needs Node 24.5 or later (the apps bundle it).
+
+### When a sign-in does not finish
+
+The website only learns that the user approved Connect; the rest happens on the user's machine. The service logs
+each way it can stop, one line each, without the code, verifier, state or e-mail (`src/account/signin.js`):
+
+| Service log | Meaning | `sign_in` event `error_code` |
+|---|---|---|
+| `sign-in link opened N s ago never came back` | a newer link opened 20 s or more later: the browser never reached `127.0.0.1:<port>` | `timeout` |
+| `sign-in link expired after N min` | the same, found when the 10-minute link expired | `timeout` |
+| `sign-in failed at link: bad_state` | the link is unknown (the service restarted after it opened; the log gives the uptime) or expired | `not_found` |
+| `sign-in failed at website` | the user cancelled, or the website sent no code | `aborted` |
+| `sign-in failed at network: unreachable` | the browser came back but the service could not reach the server (see Proxy); the page tells the user | `other` |
+| `sign-in failed at exchange` | the server refused the code | `invalid_args` |
+
+Each also queues a `sign_in` usage event with `ok` false (docs/usage-log.md); signed out it is held and sent
+with the sign-in that finally works, so attempts before a success are counted.
+
 ## Server API
 
 Base URL `https://marsdata.ai` (override with `OPENSKYDIVE_ACCOUNT_API` or the config's `account.api`).

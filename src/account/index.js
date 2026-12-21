@@ -9,6 +9,7 @@ import { countSyncedSkills } from "./skills.js";
 import { OrderWatch } from "./orders.js";
 import { Notices } from "./notices.js";
 import { FreeCredits } from "./free.js";
+import { SignInLog } from "./signin.js";
 import { playbookDir } from "../agent/playbooks.js";
 
 export const CLOUD_PROVIDER = "openskydive-cloud";
@@ -32,6 +33,7 @@ export class Account {
     this.orders = new OrderWatch(this, deps.orders); // a checkout's order, watched until paid
     this.notices = new Notices(this); // one-time messages from OpenSkydive, shown once by the app
     this.free = new FreeCredits(this, { file: deps.freeFile }); // 200 credits before any sign-in (free.js)
+    this.signin = new SignInLog(this, deps.signin); // why a sign-in did not finish (signin.js)
     this.applyProvider();
   }
 
@@ -84,7 +86,8 @@ export class Account {
 
   // Step 1-2 of the sign-in: a URL for the default browser.
   login({ returnTo } = {}) {
-    for (const [k, v] of this.pending) if (this.now() - v.at > STATE_TTL_MS) this.pending.delete(k);
+    for (const [k, v] of this.pending) if (this.now() - v.at > STATE_TTL_MS) { this.signin.expired(v); this.pending.delete(k); }
+    this.signin.opening(this.pending);
     const state = b64url(randomBytes(24));
     const verifier = b64url(randomBytes(32));
     const challenge = b64url(createHash("sha256").update(verifier).digest());
@@ -98,13 +101,21 @@ export class Account {
 
   returnTarget(state) { return (state && this.pending.get(state)?.returnTo) || "settings"; }
 
-  // Step 4: the browser came back with ?code&state (or ?error).
+  // Step 4: the browser came back with ?code&state (or ?error). A failure is logged with its stage (signin.js).
   async callback(params) {
+    try { return await this.exchange(params); } catch (e) { this.signin.failed(e); throw e; }
+  }
+
+  async exchange(params) {
     const state = params.get("state");
     const p = state && this.pending.get(state);
-    if (!p || this.now() - p.at > STATE_TTL_MS) throw new AccountApiError(400, "bad_state", "This sign-in link expired. Start again from OpenSkydive.");
+    if (!p || this.now() - p.at > STATE_TTL_MS) {
+      throw Object.assign(new AccountApiError(400, "bad_state", "This sign-in link expired. Start again from OpenSkydive."), { known: !!p });
+    }
     this.pending.delete(state);
-    if (params.get("error")) throw new AccountApiError(400, params.get("error"), params.get("error_description") ?? "Sign-in was cancelled.");
+    if (params.get("error")) {
+      throw Object.assign(new AccountApiError(400, params.get("error"), params.get("error_description") ?? "Sign-in was cancelled."), { stage: "website" });
+    }
     const code = params.get("code");
     if (!code) throw new AccountApiError(400, "no_code", "The website sent no sign-in code.");
     const r = await this.api.call("POST", "/api/openskydive/device/token", { body: { code, code_verifier: p.verifier, redirect_uri: p.redirect } });
