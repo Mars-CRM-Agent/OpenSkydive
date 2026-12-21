@@ -48,15 +48,19 @@ internal static class BrowsersPane
         _ = Load();
         async Task Load()
         {
-            try
+            // The page may open while the service is still starting: try again for about 30 s before saying it is down.
+            using var http = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(3) };
+            for (var attempt = 0; attempt < 15 && rows is null; attempt++)
             {
-                using var http = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(3) };
-                using var doc = JsonDocument.Parse(await http.GetStringAsync(new Uri(supervisor.BaseUri, "/browsers")));
-                rows = doc.RootElement.GetProperty("browsers").EnumerateArray()
-                    .Select(b => new Row(b.GetProperty("id").GetString() ?? "", b.GetProperty("name").GetString() ?? "", b.GetProperty("on").GetBoolean()))
-                    .Where(b => b.Id.Length > 0).ToList();
+                try
+                {
+                    using var doc = JsonDocument.Parse(await http.GetStringAsync(new Uri(supervisor.BaseUri, "/browsers")));
+                    rows = doc.RootElement.GetProperty("browsers").EnumerateArray()
+                        .Select(b => new Row(b.GetProperty("id").GetString() ?? "", b.GetProperty("name").GetString() ?? "", b.GetProperty("on").GetBoolean()))
+                        .Where(b => b.Id.Length > 0).ToList();
+                }
+                catch { await Task.Delay(2000); }
             }
-            catch { rows = null; }
             Render();
         }
         return root;
