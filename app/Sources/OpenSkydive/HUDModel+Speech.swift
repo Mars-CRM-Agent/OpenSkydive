@@ -22,16 +22,20 @@ extension HUDModel {
     }
 
     func speakEvent(_ run: String?, kind: String, text: String) {
-        guard settings.speakReplies else { return }
+        SpeechOutput.shared.note("event \(kind) \(run ?? "-")")
+        guard settings.speakReplies else { SpeechOutput.shared.note("skip \(kind): voice feedback off"); return }
         let turn = SpeechTurn.shared
         if kind == "final" {
-            guard let run, run == turn.resultRun else { return }
+            guard let run, run == turn.resultRun else { SpeechOutput.shared.note("skip final: not this bar's result"); return }
             turn.resultRun = nil
             SpeechOutput.shared.say(text, kind: .result, preferredLanguage: settings.speechLanguage)
             return
         }
         // Realtime audio sends the microphone straight to the model, which would hear this voice as the user.
-        guard turn.byVoice, phase == .running, mine(run), settings.speechEngine != LiveAudio.engine else { return }
+        guard turn.byVoice, phase == .running, mine(run), settings.speechEngine != LiveAudio.engine else {
+            SpeechOutput.shared.note("skip \(kind): byVoice \(turn.byVoice) running \(phase == .running) mine \(mine(run))")
+            return
+        }
         SpeechOutput.shared.say(text, kind: SpeechOutput.Kind(rawValue: kind) ?? .progress, preferredLanguage: settings.speechLanguage)
     }
 

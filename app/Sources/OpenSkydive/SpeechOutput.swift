@@ -98,6 +98,9 @@ final class SpeechOutput: NSObject, AVSpeechSynthesizerDelegate {
         log("\(how) \(text)")
     }
 
+    /// A decision about speech (skipped, a take heard, a verdict), in the same log for scripted checks.
+    func note(_ line: String) { log(line) }
+
     private func log(_ line: String) {
         NSLog("OpenSkydive: speech \(line)")
         guard let logURL else { return }
