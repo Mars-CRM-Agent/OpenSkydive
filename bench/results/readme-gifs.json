@@ -1,14 +1,14 @@
 {
  "pdf-to-sheet": {
-  "clip": "pdf-to-sheet-9ee351c2",
-  "gif": "pdf-to-sheet-1a78b5d7.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-1a78b5d7.gif",
-  "bytes": 2755419,
+  "clip": "pdf-to-sheet-345bb8ee",
+  "gif": "pdf-to-sheet-c02c8a58.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-c02c8a58.gif",
+  "bytes": 1409858,
   "width": 720,
   "fps": 10,
-  "speed": 3,
-  "source_seconds": 36.2,
-  "shown_seconds": 14.6
+  "speed": 2,
+  "source_seconds": 14.9,
+  "shown_seconds": 10
  },
  "dark-mode": {
   "clip": "dark-mode-c1afb5da",
@@ -77,15 +77,15 @@
   "shown_seconds": 14.3
  },
  "shortcuts-build": {
-  "clip": "shortcuts-build-6a5a5cbf",
-  "gif": "shortcuts-build-c987b1ed.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-c987b1ed.gif",
-  "bytes": 3228034,
+  "clip": "shortcuts-build-ab1e1fa6",
+  "gif": "shortcuts-build-54ce3d6f.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-54ce3d6f.gif",
+  "bytes": 2290033,
   "width": 720,
   "fps": 10,
-  "speed": 3,
-  "source_seconds": 41.1,
-  "shown_seconds": 16.2
+  "speed": 2,
+  "source_seconds": 27.5,
+  "shown_seconds": 16.3
  },
  "rename-files": {
   "clip": "rename-files-810fd609",
