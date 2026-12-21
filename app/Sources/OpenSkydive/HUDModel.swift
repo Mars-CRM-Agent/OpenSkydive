@@ -50,6 +50,9 @@ final class HUDModel: ObservableObject {
     @Published private(set) var lastRunID: String?
     /// Set by "New task": the next message starts a new thread (replacing a running task).
     @Published private(set) var startFresh = false
+    /// Recent replies for "say that again" (ReplyRecall); `recalled` is bumped each time one is shown again.
+    let recall = ReplyRecall()
+    @Published private(set) var recalled = 0
 
     let supervisor: ServiceSupervisor
     let settings: AppSettings
@@ -106,6 +109,7 @@ final class HUDModel: ObservableObject {
         guard !instruction.isEmpty else { return }
         if said == nil { text = "" }
         noteTurn(voice: said != nil)
+        if recallReply(instruction, spoken: said != nil) { pointer = nil; return }
         let context = pointer?.json
         pointer = nil
         switch mode {
@@ -151,6 +155,7 @@ final class HUDModel: ObservableObject {
     func dismissOutput(expired: Bool = false) {
         guard phase != .running && phase != .idle else { return }
         if !expired { SpeechOutput.shared.stop() }
+        recall.release()
         queued.removeAll()
         offersSignIn = false
         offersPermissions = false
@@ -160,8 +165,20 @@ final class HUDModel: ObservableObject {
         if !expired { focusRequest += 1 }
     }
 
+    /// A reply shown again (ReplyRecall): the result card comes back with its own countdown.
+    func showRecalled(_ line: String, ok: Bool) {
+        offersSignIn = false
+        offersPermissions = false
+        activity = line
+        transcript = [line]
+        outputOpen = false
+        phase = ok ? .finished(true) : .failed(line)
+        recalled += 1
+    }
+
     func begin(_ line: String) {
         SpeechOutput.shared.stop()
+        recall.release()
         // A run this one replaces (a new task while running) must not finish it with its late events.
         if let runID { ended.insert(runID) }
         pending.removeAll()
@@ -340,6 +357,7 @@ final class HUDModel: ObservableObject {
         phase = ok ? .finished(true) : .failed(text)
         activity = text.isEmpty ? (ok ? String(ui: "Done") : String(ui: "Failed")) : text
         note(activity)
+        recall.record(activity, ok: ok)
         onRunEnded?(activeAgentID)
         activeAgentID = nil
         // Corrections typed before the run's id arrived, for a run that ended that fast.

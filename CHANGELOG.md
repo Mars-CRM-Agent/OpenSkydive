@@ -3,6 +3,13 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.35](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.35) - 2026-12-21
+
+### Improvements
+
+- **Clear reasons when your model fails.** When the model you picked can't finish a task, the command bar now says exactly why (out of quota or balance, invalid key, timed out, local model server not running, no connection, unknown model name, rate limited) and what to do next. The task is no longer moved to the cloud model behind your back, so it never costs credits.
+- **Free cloud takeover for unexplained errors.** If a model fails without giving a reason and "Use the hosted model" is on, the cloud model finishes the task and its part is not charged (within a daily allowance).
+
 ## [v0.1.34](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.34) - 2026-12-21
 
 ### Fixed

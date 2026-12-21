@@ -26,6 +26,7 @@ import { CloudFallback } from "./fallback.js";
 import { switchRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
+import { EarlyActions } from "./early.js";
 import { preflightFor } from "./preflight.js";
 import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.js";
 import { Narrator, briefAnswer } from "./narrate.js";
@@ -51,20 +52,27 @@ export class RunManager {
     this.resident = new Resident(rt, this); // same edit, new amount: no model turn (resident.js)
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
+    this.early = new EarlyActions(rt); // "open X" started while the user still speaks (early.js)
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
+    this.voiced = []; // [{at, text}]: lines the apps were told to speak lately (speak events, final.spoken)
     this.narrator = new Narrator((ev) => this.publish(ev), { instructionOf: (id) => this.runs.get(id)?.instruction }); // spoken feedback
   }
 
   publish(e) {
     const ev = { seq: ++this.seq, ...e, ...(e.type === "final" && typeof e.text === "string" && { spoken: briefAnswer(e.text) }) };
     this.events.push(ev);
+    const line = ev.type === "speak" ? ev.text : ev.type === "final" ? ev.spoken : null;
+    if (typeof line === "string" && line.trim()) { this.voiced.push({ at: Date.now(), text: line }); this.voiced.splice(0, this.voiced.length - 6); }
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);
     this.narrator?.observe(ev);
     if (e.source === "mcp") this.rt.log?.(`mcp-step ${e.agent ?? "unknown"} ${e.action ?? "step"}`);
     else this.rt.log?.(`agent ${e.run_id} ${e.type}${e.state ? ` ${e.state}` : ""}${e.name ? ` ${e.name}` : ""}`);
   }
+
+  /** What the apps may be saying aloud now: lines published in the last `ms` (voicecmd.js isEcho). */
+  voicedLately(ms = 15_000) { const since = Date.now() - ms; return this.voiced.filter((v) => v.at >= since).map((v) => v.text); }
 
   // Events after seq `after` (all kept events when undefined), then live ones until unsubscribed.
   subscribe(fn, after) {
@@ -117,6 +125,7 @@ export class RunManager {
   start(instruction, { provider, maxTurns, context, thread = "continue" } = {}) {
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
+    context = this.early.into(instruction, context);
     const switched = provider ? null : switchRun(this, instruction);
     if (switched) return switched;
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
@@ -138,7 +147,7 @@ export class RunManager {
     const drawing = wantsDraw(said.map((content) => ({ role: "user", content })));
     // A picture is designed in one turn: the planner thinks harder for it (reasoning.js drawSettings).
     if (drawing && canDraw && drawSettings(p, settings) !== settings) brain = this.brain(p, drawSettings(p, settings));
-    if (fallback?.ready) brain.failFast = true; // a used-up quota hands over at once (fallback.js)
+    brain.failFast = true; // a used-up quota is told at once, never retried (fallback.js)
     const run = new AgentRun({
       id: randomUUID(), instruction, brain, rt: this.rt, emit: (e) => this.publish(e), thread: t, limits, context, canDraw, drawing,
       agent: agentName(p.model || p.name), screen: this.rt.screen ?? null, judge: !!this.rt.judge,
@@ -200,6 +209,7 @@ export class RunManager {
   // with reasoning off; the task in progress and the agent's last reply give the take its context.
   // `options` { rewrite, vocabulary }: the same call also returns the take cleaned up (intent.js).
   async intent(text, options = {}) {
+    if (this.early.matching(text)) { this.rt.log?.("agent intent instruction by early action 0ms"); return { instruction: true, reason: "its first words were already acted on", by: "early" }; }
     let brain = null;
     if (this.brains.intent) brain = this.brains.intent();
     else {
@@ -235,7 +245,7 @@ export class RunManager {
       const same = run.threadId != null && run.threadId === this.threads.current?.id;
       return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue" });
     }
-    run.steer(text, context);
+    run.steer(text, this.early.into(text, context));
     return run;
   }
 

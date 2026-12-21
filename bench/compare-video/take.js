@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { TOOLS } from "./drivers/index.js";
 import { TOOL_BUNDLES, TOOL_OWNERS, silence, unsilence } from "./drivers/common.js";
 import { RECT, frameWatch, park, preflight, privacyMasks, restore } from "./lib/clean.js";
+import { follower } from "./lib/follow.js";
 import { appNames, apps, hidePids, mainDisplay, windows } from "./lib/mac.js";
 import { Recorder } from "./lib/recorder.js";
 import { appendRow, outDir } from "./lib/results.js";
@@ -147,6 +148,8 @@ async function record(scenario, tool, file, dir, row, live) {
   live.rec = new Recorder({ file, crop: RECT, scale: display.scale, masks });
   await live.rec.start();
   const watch = frameWatch([...ownOwners(tool.family ?? tool.id), ...(await appNames(scenario.apps))], live.state);
+  // Windows the task opens later are moved into the region as they appear (lib/follow.js).
+  const follow = scenario.park !== false ? follower(scenario.apps) : null;
   await sleep(1000);
   live.running = true;
   const t0 = await tool.start(scenario.instruction);
@@ -156,6 +159,7 @@ async function record(scenario, tool, file, dir, row, live) {
     const at = Date.now();
     const timed = scenario.readback().catch((e) => ({ pass: false, detail: `readback error: ${e.message}` }))
       .then((r) => ({ r, ms: Date.now() - at }));
+    follow?.sample(at - t0);
     const [{ r: rb, ms: readMs }] = await Promise.all([timed, watch.sample(at - t0)]);
     last = rb;
     maxReadMs = Math.max(maxReadMs, readMs);
@@ -170,11 +174,14 @@ async function record(scenario, tool, file, dir, row, live) {
     await sleep(Math.max(0, 250 - (Date.now() - at)));
   }
   const endAt = passAt ?? Date.now();
+  // A window opened just before the pass (Safari showing the saved page) is still brought into frame for the tail.
+  await follow?.sample(Date.now() - t0);
   await tool.stop();
   live.running = false;
   await sleep(3500);
   if (tool.stats) row.tool_stats = await tool.stats().catch(() => null);
   await watch.sample(Date.now() - t0);
+  if (follow) { await follow.sample(Date.now() - t0); row.followed = follow.moved(); }
   const r = await live.rec.stop();
   live.rec = null;
   Object.assign(row, { pass: Boolean(passAt), ms: endAt - t0, detail: last?.detail ?? null, file,

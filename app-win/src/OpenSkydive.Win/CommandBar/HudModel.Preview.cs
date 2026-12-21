@@ -66,13 +66,15 @@ public sealed partial class HudModel
                 OutputOpen = state.Equals("output", StringComparison.OrdinalIgnoreCase);
                 // `--preview-result <text>`: a long or CJK result, to check that the collapsed card wraps inside its glass.
                 Activity = PreviewResult() ?? "12 + 44 = 56";
+                Recall.Record(Activity, ok: true); // `--then` checks of "say that again" find it
                 transcript.Add(Loc.T("Bar_Planning"));
                 transcript.Add(Loc.T("Preview_Clicking"));
                 transcript.Add("12 + 44 = 56");
                 break;
             case "failed":
                 Phase = HudPhase.Failed;
-                Activity = Loc.T("Voice_DoubaoNeedsKeys");
+                // `--preview-result <text>`: a task that could not finish (its credits line and details), to check the card's spacing.
+                Activity = PreviewResult() ?? Loc.T("Voice_DoubaoNeedsKeys");
                 transcript.Add(Activity);
                 break;
             case "tasks":

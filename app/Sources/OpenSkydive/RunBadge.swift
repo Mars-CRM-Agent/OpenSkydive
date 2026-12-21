@@ -28,6 +28,8 @@ final class RunBadge {
     /// Mark and a two-line talk capsule, with a margin for the glass edge. Sized a little over
     /// Skydive's (founder 2026-12-17): its mark is about 47 pt and its status capsule about 26 pt tall.
     static let size = NSSize(width: 400, height: 160)
+    /// How far the mark and a two-line capsule reach down from the top: a result card shows under it (OutputFloat).
+    static let reach: CGFloat = 118
 
     init(model: HUDModel, settings: AppSettings, openBar: @escaping () -> Void, barVisible: @escaping () -> Bool) {
         self.model = model

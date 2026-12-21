@@ -399,7 +399,12 @@
 "Command bar size" = "命令栏大小";
 "Text and size change together. In the bar: ⌘- smaller, ⌘= larger, ⌘0 default; or say \"make the bar smaller\"." = "文字和尺寸一起缩放。在命令栏中：⌘- 缩小，⌘= 放大，⌘0 恢复默认；也可以直接说“把输入框变小一点”。";
 "Messages disappear after" = "消息自动消失时间";
-"A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them." = "任务完成后的结果在这段时间后淡出。鼠标停在上面时不会消失；需要你操作的结果会一直保留，直到你关闭。";
+"A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say \"say that again\"." = "任务完成后的结果在这段时间后淡出。鼠标停在上面时不会消失；需要你操作的结果会一直保留，直到你关闭。没来得及看？说“再说一遍”。";
+"No earlier reply to show." = "没有更早的回复了。";
+"No recent reply to show yet." = "还没有可以再显示的回复。";
+"Results disappear after %lld s. To keep them up to 60 s, say \"keep messages for 60 seconds\" or change it in Settings › General." = "结果会在 %lld 秒后消失。想留得更久（最长 60 秒），可以说“消息保留 60 秒”，或在“设置 › 通用”中调整。";
+"Show results under the command bar" = "在指令栏下方显示结果";
+"Where you look: under the bar, or under its mark while it works. Off: next to where the task acted." = "显示在你注意的位置：指令栏下方，或工作时标志下方。关闭后显示在任务操作的位置旁边。";
 "Claude Code · next start" = "Claude Code · 下次启动生效";
 "Thinking" = "思考强度";
 "Low" = "低";
@@ -876,18 +881,30 @@
 /* Command bar: model source and cloud fallback (CloudFallbackText.swift, issue #43) */
 "Your API key" = "自己的 Key";
 "The model" = "所选模型";
-"%@ is out of quota or balance, so the cloud model %@ took over this task." = "%1$@ 的额度或余额用完了，这次改用云端模型 %2$@ 完成。";
-"The key for %@ is invalid or not allowed, so the cloud model %@ took over this task." = "%1$@ 的 Key 无效或没有权限，这次改用云端模型 %2$@ 完成。";
-"%@ kept saying it is busy (rate limited), so the cloud model %@ took over this task." = "%1$@ 一直提示繁忙（被限流），这次改用云端模型 %2$@ 完成。";
 "%@ is out of quota or balance." = "%@ 的额度或余额用完了。";
+"This month's OpenSkydive credits are used up." = "本月的 OpenSkydive 积分已用完。";
+"The cloud model needs an OpenSkydive plan." = "云端模型需要 OpenSkydive 套餐。";
 "The key for %@ is invalid or not allowed." = "%@ 的 Key 无效或没有权限。";
+"The service does not know the model name %@." = "服务商不认识模型名 %@。";
 "%@ kept saying it is busy (rate limited)." = "%@ 一直提示繁忙（被限流）。";
-"Choose a plan under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model." = "在“设置 › 账号”选一个套餐，云端模型就能接手这类任务；或在“设置 › 模型”修好所选模型。";
-"Sign in under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model." = "在“设置 › 账号”登录，云端模型就能接手这类任务；或在“设置 › 模型”修好所选模型。";
-"%@ could not be reached (no network connection), so the cloud model %@ took over this task." = "连不上 %1$@（网络不通），这次改用云端模型 %2$@ 完成。";
-"%@ did not answer properly, so the cloud model %@ took over this task." = "%1$@ 没有正常响应，这次改用云端模型 %2$@ 完成。";
+"%@ did not answer in time (timed out)." = "%@ 响应超时。";
+"The local model server for %@ is not running." = "%@ 的本地模型服务没有启动。";
 "%@ could not be reached (no network connection)." = "连不上 %@（网络不通）。";
-"%@ did not answer properly." = "%@ 没有正常响应。";
+"%@ returned an error without saying why." = "%@ 返回了错误，但没说明原因。";
+"Top up with that provider, or pick another model under Settings › Model." = "去该服务商充值，或在“设置 › 模型”换一个模型。";
+"Choose a bigger plan under Settings › Account, or use your own model under Settings › Model." = "在“设置 › 账号”升级套餐，或在“设置 › 模型”改用自己的模型。";
+"Choose a plan under Settings › Account, or use your own model under Settings › Model." = "在“设置 › 账号”选一个套餐，或在“设置 › 模型”改用自己的模型。";
+"Paste a valid key under Settings › Model." = "在“设置 › 模型”填入有效的 Key。";
+"Check the model name under Settings › Model." = "在“设置 › 模型”检查模型名称。";
+"Wait a minute and try again, or pick another model under Settings › Model." = "等一分钟再试，或在“设置 › 模型”换一个模型。";
+"Check that the service is up and try again, or pick another model under Settings › Model." = "确认该服务正常后再试，或在“设置 › 模型”换一个模型。";
+"Start the local model server (such as Ollama or LM Studio), then try again." = "先启动本地模型服务（如 Ollama 或 LM Studio），再试一次。";
+"Check the network and the address under Settings › Model, then try again." = "检查网络和“设置 › 模型”里的地址，然后再试。";
+"Try again in a moment, or pick another model under Settings › Model." = "稍后再试，或在“设置 › 模型”换一个模型。";
+"Try again in a moment." = "请稍后再试。";
+"Sign in again under Settings › Account." = "在“设置 › 账号”重新登录。";
+"%@ returned an error without saying why, so the cloud model %@ finished this task." = "%1$@ 返回了错误，但没说明原因，这次改用云端模型 %2$@ 完成。";
+"No credits were charged for the cloud model's part." = "云端接手的部分没有扣积分。";
 "The call that failed used your own key or service, so no OpenSkydive credits were charged for it." = "出问题的那次调用走的是你自己的 Key 或服务，没有扣 OpenSkydive 积分。";
 "%lld call(s) failed along the way and were retried, and the task finished." = "中途有 %lld 次调用没成功，已自动重试并完成任务。";
 "This task could not be finished." = "这次任务没能完成。";
@@ -896,6 +913,10 @@
 "The steps that worked used %@ credits." = "已完成的步骤用了 %@ 积分。";
 "The cloud model used %@ credits for this task." = "云端模型完成这次任务用了 %@ 积分。";
 "No credits were charged for this task." = "本次未扣积分。";
+"This task could not be finished, and %@ credits were refunded." = "这次任务没能完成，已退还 %@ 积分。";
+"%@ credits were refunded." = "已退还 %@ 积分。";
+"Today's refund limit is reached, so these credits stay charged." = "今日退还额度已用完，这些积分不退还。";
+"The refund could not be made right now." = "暂时无法退还积分。";
 "Details: %@" = "详情：%@";
 
 /* Free credits without signing in (CreditsStrip, AgentClient) */

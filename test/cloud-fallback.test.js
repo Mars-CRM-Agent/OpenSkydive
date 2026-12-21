@@ -1,5 +1,5 @@
-// Issue #43: a failing own-key, relay or live planner hands the task to the hosted model, with the reason as a code;
-// signed out it ends with code model_failed and the gap; the command bar's model and live video switches apply at once.
+// Issue #43, founder 2026-12-21: a planner failure whose cause can be named ends the run with the reason (code
+// model_failed); only a cause that cannot be named hands the task to the hosted model, and only with hosted on; the command bar's model and live video switches apply at once.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -43,96 +43,131 @@ function collect(runs) {
   return events;
 }
 
-test("failure kinds: quota, key, busy, network, other", () => {
-  assert.equal(failureKind(Object.assign(new Error("gemini: HTTP 429 RESOURCE_EXHAUSTED You exceeded your current quota"), { status: 429 })), "quota");
-  assert.equal(failureKind(new Error("relay: HTTP 402 Insufficient balance")), "quota");
-  assert.equal(failureKind(new Error("deepseek: HTTP 400 余额不足")), "quota");
-  assert.equal(failureKind(Object.assign(new Error("gemini: HTTP 400 API key not valid. Please pass a valid API key."), { status: 400 })), "key");
-  assert.equal(failureKind(new Error("openai: HTTP 401 Incorrect API key provided")), "key");
-  assert.equal(failureKind(new Error("doubao-live: no API key; paste a Doubao speech API key in Settings")), "key");
-  assert.equal(failureKind(Object.assign(new Error("relay: HTTP 429 slow down"), { status: 429 })), "busy");
-  assert.equal(failureKind(new Error("relay (https://x) unreachable: fetch failed (ENOTFOUND)")), "network");
-  assert.equal(failureKind(new Error("gemini-live: session closed (1011 internal error)")), "error");
-  assert.equal(failureKind(new Error('doubao-live: websocket failed (HTTP 401 {"error":{"code":"45000010","message":"Invalid X-Api-Key"}})')), "key");
-  assert.equal(failureKind(new Error("doubao-live: websocket failed")), "network");
+test("failure kinds: the status first, the text only where it cannot decide", () => {
+  const k = (msg, status, opts) => failureKind(Object.assign(new Error(msg), status ? { status } : {}), [], opts);
+  assert.equal(k("gemini: HTTP 429 RESOURCE_EXHAUSTED You exceeded your current quota", 429), "quota");
+  assert.equal(k('openai: HTTP 429 {"error":{"type":"insufficient_quota"}}', 429), "quota");
+  assert.equal(k("relay: HTTP 402 Insufficient balance"), "quota");
+  assert.equal(k("deepseek: HTTP 400 余额不足"), "quota");
+  assert.equal(k('openskydive-cloud: HTTP 402 {"error":{"code":"credits_exhausted"}}', 402), "credits");
+  assert.equal(k('openskydive-cloud: HTTP 402 {"error":{"code":"plan_required"}}', 402), "plan");
+  assert.equal(k("gemini: HTTP 400 API key not valid. Please pass a valid API key.", 400), "key");
+  assert.equal(k("openai: HTTP 401 Incorrect API key provided"), "key");
+  assert.equal(k('gemini-badkey: HTTP 400 [{"error":{"code":400,"message":"Please pass a valid API key","status":"INVALID_ARGUMENT"}}]'), "key", "Google's answer of 2026-12-21");
+  assert.equal(k("relay: HTTP 403 forbidden"), "key");
+  assert.equal(k("doubao-live: no API key; paste a Doubao speech API key in Settings"), "key");
+  assert.equal(k('doubao-live: websocket failed (HTTP 401 {"error":{"code":"45000010","message":"Invalid X-Api-Key"}})'), "key");
+  assert.equal(k('relay: HTTP 404 {"error":{"message":"The model gpt-9 does not exist"}}'), "model");
+  assert.equal(k("relay: HTTP 400 model not found: qwen9"), "model");
+  assert.equal(k("openai: HTTP 429 Rate limit reached for gpt-5 in organization. Please try again in 20s.", 429), "busy");
+  assert.equal(k("relay-timeout-test: model timeout after 15000 ms"), "timeout");
+  assert.equal(k("ollama (http://127.0.0.1:11434/v1) unreachable: fetch failed (ECONNREFUSED)", 0, { local: true }), "local");
+  assert.equal(k("relay (http://10.0.0.2/v1) unreachable: fetch failed (ECONNREFUSED)"), "network");
+  assert.equal(k("relay (https://x) unreachable: fetch failed (ENOTFOUND)"), "network");
+  assert.equal(k("doubao-live: websocket failed"), "network");
+  assert.equal(k("gemini-live: session closed (1011 internal error)"), "error");
+  assert.equal(k("relay: HTTP 500 upstream went away"), "error");
+  assert.equal(k("relay: HTTP 503 the credit union is closed for maintenance"), "error", "a 5xx never reads as quota from its words");
   assert.equal(failureKind(new Error("relay-quota-test (http://192.168.50.8:18797/v1) unreachable: fetch failed (ECONNREFUSED)"), ["relay-quota-test"]), "network", "a provider name never decides the reason");
-  assert.equal(failureKind(new Error("relay: HTTP 500 boom")), "error");
   assert.ok(quotaGone(429, '{"error":{"code":"insufficient_quota"}}'));
   assert.ok(!quotaGone(429, "Too many requests, slow down"));
 });
 
-test("an own-key planner out of quota hands the task to the cloud model, which finishes it", async () => {
-  const cloud = new ScriptBrain([{ calls: [tc("o", "observe", { app: CALC, screenshot: true })] }, { text: "Done on the cloud." }]);
+test("a cause that can be named is told with no cloud takeover: an own key out of quota", async () => {
+  const cloud = new ScriptBrain([{ text: "should not run" }]);
   const own = failing(Object.assign(new Error("gemini: HTTP 429 You exceeded your current quota"), { status: 429 }));
   const { runs } = manager({ planner: own, cloud });
-  const events = collect(runs);
-  const run = runs.start("open calculator");
-  const r = await run.done;
-  assert.equal(r.ok, true);
-  assert.equal(r.text, "Done on the cloud.");
-  assert.ok(own.closed, "the failed brain is closed");
-  assert.equal(run.provider, CLOUD_PROVIDER);
-  assert.match(run.agent, /Flare/, "steps after the fallback carry the cloud model's name");
-  const fb = events.find((e) => e.type === "fallback");
-  assert.deepEqual({ reason: fb.reason, from: fb.from, to: fb.to }, { reason: "quota", from: "gemini-3-flash", to: "Mars-2.0 Flare" });
-  const fin = events.find((e) => e.type === "final");
-  assert.deepEqual(fin.fallback, { reason: "quota", from: "gemini-3-flash", to: "Mars-2.0 Flare" });
-  const said = cloud.requests[0].messages.filter((m) => m.role === "user").map((m) => typeof m.content === "string" ? m.content : "").join("\n");
-  assert.match(said, /open calculator/, "the cloud model gets the task");
-  assert.match(said, /do the task in the app with the tools/, "and is told the task is not done yet");
-});
-
-test("a failure after some steps keeps the steps: the cloud model continues the same thread", async () => {
-  let n = 0;
-  const own = { async turn({ onToolCall }) { if (n++ === 0) { onToolCall(tc("a", "type_text", { app: CALC, text: "42" })); return { text: "", toolCalls: [], ms: 1 }; } throw new Error("relay: HTTP 401 invalid api key"); } };
-  const cloud = new ScriptBrain([{ calls: [tc("o", "observe", { app: CALC, screenshot: true })] }, { text: "It shows 42." }]);
-  const { runs } = manager({ planner: own, cloud });
-  const events = collect(runs);
-  const r = await runs.start("type 42").done;
-  assert.equal(r.ok, true);
-  assert.equal(events.find((e) => e.type === "fallback").reason, "key");
-  const seen = JSON.stringify(cloud.requests[0].messages);
-  assert.match(seen, /type_text/, "the cloud model sees the step done before the failure");
-});
-
-test("signed out: no fallback, the run ends with code model_failed and the gap", async () => {
-  const own = failing(Object.assign(new Error("gemini: HTTP 429 You exceeded your current quota"), { status: 429 }));
-  const { runs } = manager({ planner: own, cloud: null, providers: [OWN], account: {} });
   const events = collect(runs);
   const r = await runs.start("open calculator").done;
   assert.equal(r.ok, false);
+  assert.equal(cloud.requests.length, 0, "the cloud model never runs");
+  assert.equal(events.some((e) => e.type === "fallback"), false);
   const fin = events.find((e) => e.type === "final");
   assert.equal(fin.code, "model_failed");
-  assert.deepEqual(fin.fallback, { reason: "quota", from: "gemini-3-flash", gap: "signed_out" });
+  assert.deepEqual(fin.fallback, { reason: "quota", from: "gemini-3-flash" });
   assert.match(fin.text, /quota/, "the error text stays for the details");
 });
 
-test("signed in without a plan: the gap is no_plan", async () => {
-  const own = failing(new Error("relay: HTTP 401 invalid api key"));
-  const { runs } = manager({ planner: own, cloud: null, providers: [OWN] });
+for (const [why, err, reason, providers] of [
+  ["a key that is not valid", new Error("relay: HTTP 401 invalid api key"), "key"],
+  ["a timeout", new Error("gemini: model timeout after 15000 ms"), "timeout"],
+  ["a local model that is not running", new Error("gemini (http://127.0.0.1:8130/v1) unreachable: fetch failed (ECONNREFUSED)"), "local", [{ ...OWN, baseUrl: "http://127.0.0.1:8130/v1" }, CLOUD]],
+]) {
+  test(`${why} is told as ${reason}, with no cloud takeover`, async () => {
+    const cloud = new ScriptBrain([{ text: "should not run" }]);
+    const { runs } = manager({ planner: failing(err), cloud, providers });
+    if (providers) runs.rt.cfg.provider = { ...providers[0] };
+    const events = collect(runs);
+    await runs.start("open calculator").done;
+    assert.equal(cloud.requests.length, 0);
+    const fin = events.find((e) => e.type === "final");
+    assert.equal(fin.code, "model_failed");
+    assert.equal(fin.fallback.reason, reason);
+  });
+}
+
+test("a cause that cannot be named, hosted on: the cloud model continues the same thread, its calls marked", async () => {
+  let n = 0;
+  const own = { async turn({ onToolCall }) { if (n++ === 0) { onToolCall(tc("a", "type_text", { app: CALC, text: "42" })); return { text: "", toolCalls: [], ms: 1 }; } throw new Error("relay: HTTP 500 upstream went away"); } };
+  const cloud = new ScriptBrain([{ calls: [tc("o", "observe", { app: CALC, screenshot: true })] }, { text: "It shows 42." }]);
+  const { runs } = manager({ planner: own, cloud });
   const events = collect(runs);
-  await runs.start("open calculator").done;
-  assert.equal(events.find((e) => e.type === "final").fallback.gap, "no_plan");
+  const run = runs.start("type 42");
+  const r = await run.done;
+  assert.equal(r.ok, true);
+  assert.equal(run.provider, CLOUD_PROVIDER);
+  assert.match(run.agent, /Flare/, "steps after the fallback carry the cloud model's name");
+  assert.equal(cloud.fallbackCalls, true, "the server is told these calls are a fallback (not billed)");
+  assert.deepEqual(events.find((e) => e.type === "final").fallback, { reason: "error", from: "gemini-3-flash", to: "Mars-2.0 Flare" });
+  const seen = JSON.stringify(cloud.requests[0].messages);
+  assert.match(seen, /type_text/, "the cloud model sees the step done before the failure");
+  assert.match(seen, /do the task in the app with the tools/, "and is told the task is not done yet");
 });
 
-test("a hosted planner that fails does not fall back and gets no code", async () => {
-  const own = failing(new Error("openskydive-cloud: HTTP 502 upstream_error"));
-  const { runs } = manager({ planner: own, cloud: null, providers: [CLOUD], agent: { provider: CLOUD_PROVIDER } });
-  runs.rt.cfg.provider = { ...CLOUD };
+test("hosted off: a cause that cannot be named is told, no cloud takeover", async () => {
+  const cloud = new ScriptBrain([{ text: "should not run" }]);
+  const { runs } = manager({ planner: failing(new Error("relay: HTTP 500 boom")), cloud, account: { token: "t", hostedGap: () => "off" } });
   const events = collect(runs);
   await runs.start("open calculator").done;
-  const fin = events.find((e) => e.type === "final");
-  assert.equal(fin.code, undefined);
-  assert.equal(fin.fallback, undefined);
+  assert.equal(cloud.requests.length, 0);
+  assert.deepEqual(events.find((e) => e.type === "final").fallback, { reason: "error", from: "gemini-3-flash" });
 });
 
-test("a failing live service is named by its service, not its session model", async () => {
+test("signed out or without a plan: no cloud model to take over, the reason is told", async () => {
+  for (const [account, providers] of [[{}, [OWN]], [{ token: "t" }, [OWN]]]) {
+    const { runs } = manager({ planner: failing(new Error("relay: HTTP 500 boom")), cloud: null, providers, account });
+    const events = collect(runs);
+    await runs.start("open calculator").done;
+    const fin = events.find((e) => e.type === "final");
+    assert.equal(fin.code, "model_failed");
+    assert.deepEqual(fin.fallback, { reason: "error", from: "gemini-3-flash" });
+  }
+});
+
+test("a hosted planner that fails never falls back, and says why", async () => {
+  for (const [err, reason] of [[new Error("openskydive-cloud: HTTP 502 upstream_error"), "error"], [new Error('openskydive-cloud: HTTP 402 {"error":{"code":"credits_exhausted"}}'), "credits"]]) {
+    const { runs } = manager({ planner: failing(err), cloud: null, providers: [CLOUD], agent: { provider: CLOUD_PROVIDER } });
+    runs.rt.cfg.provider = { ...CLOUD };
+    const events = collect(runs);
+    await runs.start("open calculator").done;
+    const fin = events.find((e) => e.type === "final");
+    assert.equal(fin.code, "model_failed");
+    assert.deepEqual(fin.fallback, { reason, from: "Mars-2.0 Flare", hosted: true });
+  }
+});
+
+test("a failing live service is named by its service; a closed session hands over, a bad key is told", async () => {
   const DOUBAO = { name: "doubao-live", realtime: "doubao", model: "1.3.0.0", baseUrl: "" };
-  const cloud = new ScriptBrain([{ text: "Done on the cloud." }]);
-  const { runs } = manager({ planner: failing(new Error('doubao-live: websocket failed (HTTP 401 {"message":"Invalid X-Api-Key"})')), cloud, providers: [OWN, CLOUD, DOUBAO], agent: { decider: "local", provider: "doubao-live", realtime: true } });
-  const events = collect(runs);
-  await runs.start("open calculator", { provider: "doubao-live" }).done;
-  assert.deepEqual(events.find((e) => e.type === "final").fallback, { reason: "key", from: "Doubao Seed-Realtime 1.0", to: "Mars-2.0 Flare" });
+  for (const [err, final] of [
+    [new Error('doubao-live: websocket failed (HTTP 401 {"message":"Invalid X-Api-Key"})'), { reason: "key", from: "Doubao Seed-Realtime 1.0" }],
+    [new Error("doubao-live: session closed (1011 internal error)"), { reason: "error", from: "Doubao Seed-Realtime 1.0", to: "Mars-2.0 Flare" }],
+  ]) {
+    const cloud = new ScriptBrain([{ text: "Done on the cloud." }]);
+    const { runs } = manager({ planner: failing(err), cloud, providers: [OWN, CLOUD, DOUBAO], agent: { decider: "local", provider: "doubao-live", realtime: true } });
+    const events = collect(runs);
+    await runs.start("open calculator", { provider: "doubao-live" }).done;
+    assert.deepEqual(events.find((e) => e.type === "final").fallback, final);
+  }
 });
 
 test("a stop is not a failure: no fallback", async () => {
@@ -148,7 +183,7 @@ test("a stop is not a failure: no fallback", async () => {
   assert.equal(events.some((e) => e.type === "fallback"), false);
 });
 
-test("ChatBrain fails fast on a used-up quota when a fallback is ready, and retries a plain 429", async () => {
+test("ChatBrain fails fast on a used-up quota, and retries a plain 429", async () => {
   let hits = 0;
   const server = createServer((req, res) => {
     hits++;

@@ -138,48 +138,6 @@ enum KeyInput {
         return out
     }
 
-    private static func findMenuItem(pid: pid_t, key want: String, axMod: Int) -> AXUIElement? {
-        guard AXIsProcessTrusted() else { return nil }
-        let appEl = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(appEl, 0.3)
-        guard let bar = AXHelpers.attr(appEl, kAXMenuBarAttribute) else { return nil }
-        for top in AXHelpers.children(bar as! AXUIElement) {
-            for menu in AXHelpers.children(top) {
-                for item in AXHelpers.children(menu) {
-                    guard AXHelpers.str(item, "AXMenuItemCmdChar").uppercased() == want else { continue }
-                    let itemMod = (AXHelpers.attr(item, "AXMenuItemCmdModifiers") as? NSNumber)?.intValue ?? 0
-                    if itemMod == axMod { return item }
-                }
-            }
-        }
-        return nil
-    }
-
-    /// True when `spec` is a Command shortcut whose matching AppKit menu item is disabled while the
-    /// app is inactive, or a sheet/panel key (`cmd+shift+g`, `Return`) while an Open/Save panel is open.
-    static func needsBriefFocusForMenuShortcut(pid: pid_t, spec: String) -> Bool {
-        let lower = spec.trimmingCharacters(in: .whitespaces).lowercased()
-        if (lower == "return" || lower == "enter"), let win = AXHelpers.mainWindowElement(pid: pid) {
-            if AXHelpers.str(win, kAXIdentifierAttribute).lowercased().contains("panel") { return true }
-        }
-        guard let (want, axMod) = ShortcutSpec.parseCmd(spec) else { return false }
-        if want == "G" && axMod == 1, let win = AXHelpers.mainWindowElement(pid: pid) {
-            let winId = AXHelpers.str(win, kAXIdentifierAttribute).lowercased()
-            let hasSheet = ((AXHelpers.attr(win, "AXSheets") as? [AnyObject])?.isEmpty == false)
-            if hasSheet || winId.contains("panel") { return true }
-        }
-        guard let item = findMenuItem(pid: pid, key: want, axMod: axMod) else { return false }
-        return AXHelpers.bool(item, kAXEnabledAttribute) == false
-    }
-
-    /// Invoke an enabled AppKit menu item matching a Command shortcut via AXPress.
-    /// More reliable than synthetic Shift+Cmd CGEvents for menu items like Make Plain Text.
-    static func pressMenuShortcut(pid: pid_t, spec: String) -> Bool {
-        guard let (want, axMod) = ShortcutSpec.parseCmd(spec),
-              let item = findMenuItem(pid: pid, key: want, axMod: axMod),
-              AXHelpers.bool(item, kAXEnabledAttribute) == true else { return false }
-        return AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
-    }
 
     /// Characters for `NSEvent.keyEvent` so AppKit menu key equivalents (`cmd+s`, `cmd+shift+t`)
     /// see real `characters` and `charactersIgnoringModifiers` (which preserves Shift in AppKit).

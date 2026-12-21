@@ -102,6 +102,20 @@ public sealed class AgentClient
         catch { return null; }
     }
 
+    /// <summary>A voice take's text so far, or <paramref name="drop"/> (POST /agent/early, src/agent/early.js):
+    /// an "open &lt;app&gt;" at its head starts at once. Returns the app the service opened, if any.</summary>
+    public async Task<string?> EarlyAsync(string take, string? text, bool drop = false)
+    {
+        var body = new Dictionary<string, object?> { ["take"] = take, ["drop"] = drop };
+        if (text is not null) body["text"] = text;
+        try
+        {
+            var (status, doc) = await PostAsync("agent/early", body, TimeSpan.FromSeconds(3));
+            return status is >= 200 and < 300 ? GetString(doc, "app") : null;
+        }
+        catch { return null; }
+    }
+
     public async Task StopAsync(string? runId)
     {
         try

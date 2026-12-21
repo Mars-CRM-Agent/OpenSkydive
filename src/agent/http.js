@@ -11,6 +11,9 @@
 //                      "别说话了"-style commands answer {by: "command", voice_feedback} (voicecmd.js);
 //                      commands_only: only that check, no model (push-to-talk)
 //   GET  /events speak events {type: "speak", run_id, kind, text, lang} and final.spoken: narrate.js
+//   POST /agent/early  {take, text, drop?}                 -> {app}  (a voice take's text so far: an "open X" at its head
+//                      is started now, before the take ends; drop takes the action back: early.js); a text that is
+//                      the apps' own spoken feedback of the last 15 s is left out ({app: null, echo: true})
 //   POST /agent/memory/reset {}                             -> {reset: true}  (clears agent-memory.json,
 //                      the thread and its observations)
 //   GET  /agent/thread  -> {thread_id, observations, current_task, raw_messages (count), observed_until, ...}
@@ -32,7 +35,7 @@
 // and POSTs that are not application/json (no CORS-simple form posts).
 
 import { assertCanRun } from "./permgate.js";
-import { preVerdict } from "./voicecmd.js";
+import { isEcho, preVerdict } from "./voicecmd.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 
@@ -81,6 +84,13 @@ export async function agentRoute(req, res, url, runs) {
     if (url.pathname === "/agent/stop") {
       const run = runs.stop(body.run_id);
       return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
+    }
+    if (url.pathname === "/agent/early") {
+      if (body.drop) { await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
+      // A partial that is the computer's own spoken feedback ("好的，正在打开相册") is never acted on early.
+      if (typeof body.text === "string" && isEcho(body.text, runs.voicedLately(), runs.active?.said ?? [])) return json(res, 200, { app: null, echo: true });
+      const done = typeof body.text === "string" ? await runs.early.heard(body.take, body.text) : null;
+      return json(res, 200, { app: done?.app ?? null });
     }
     if (url.pathname === "/agent/intent") {
       if (typeof body.text !== "string") throw new Error("text is required");

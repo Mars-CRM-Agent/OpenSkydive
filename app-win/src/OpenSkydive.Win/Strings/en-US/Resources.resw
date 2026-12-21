@@ -71,7 +71,12 @@
   <data name="General_BarSizeHint" xml:space="preserve"><value>Text and size change together. In the bar: Ctrl+- smaller, Ctrl+= larger, Ctrl+0 default; or say "make the bar smaller".</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>Messages disappear after</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} s</value></data>
-  <data name="General_MessageSecondsHint" xml:space="preserve"><value>A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them.</value></data>
+  <data name="General_MessageSecondsHint" xml:space="preserve"><value>A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say “say that again”.</value></data>
+  <data name="General_ResultsAtBar" xml:space="preserve"><value>Show results under the command bar</value></data>
+  <data name="General_ResultsAtBarHint" xml:space="preserve"><value>Where you look: under the bar, or under its mark while it works. Off: next to where the task acted.</value></data>
+  <data name="Recall_None" xml:space="preserve"><value>No recent reply to show yet.</value></data>
+  <data name="Recall_NoEarlier" xml:space="preserve"><value>No earlier reply to show.</value></data>
+  <data name="Recall_TooFastHint" xml:space="preserve"><value>Results disappear after {0} s. To keep them up to 60 s, say “keep messages for 60 seconds” or change it in Settings › General.</value></data>
   <data name="General_MouseSpeed" xml:space="preserve"><value>Mouse speed</value></data>
   <data name="General_MouseSpeedNote" xml:space="preserve"><value>Reserved: today every click happens in the background and the pointer never moves.</value></data>
   <data name="General_HelpSection" xml:space="preserve"><value>Help</value></data>
@@ -695,18 +700,30 @@
   <data name="Agent_SourceLocal" xml:space="preserve"><value>Local</value></data>
   <data name="Agent_SourceKey" xml:space="preserve"><value>Your API key</value></data>
   <data name="Fallback_TheModel" xml:space="preserve"><value>The model</value></data>
-  <data name="Fallback_TookOver_quota" xml:space="preserve"><value>{0} is out of quota or balance, so the cloud model {1} took over this task.</value></data>
-  <data name="Fallback_TookOver_key" xml:space="preserve"><value>The key for {0} is invalid or not allowed, so the cloud model {1} took over this task.</value></data>
-  <data name="Fallback_TookOver_busy" xml:space="preserve"><value>{0} kept saying it is busy (rate limited), so the cloud model {1} took over this task.</value></data>
-  <data name="Fallback_TookOver_network" xml:space="preserve"><value>{0} could not be reached (no network connection), so the cloud model {1} took over this task.</value></data>
-  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} did not answer properly, so the cloud model {1} took over this task.</value></data>
   <data name="Fallback_Failed_quota" xml:space="preserve"><value>{0} is out of quota or balance.</value></data>
+  <data name="Fallback_Failed_credits" xml:space="preserve"><value>This month's OpenSkydive credits are used up.</value></data>
+  <data name="Fallback_Failed_plan" xml:space="preserve"><value>The cloud model needs an OpenSkydive plan.</value></data>
   <data name="Fallback_Failed_key" xml:space="preserve"><value>The key for {0} is invalid or not allowed.</value></data>
+  <data name="Fallback_Failed_model" xml:space="preserve"><value>The service does not know the model name {0}.</value></data>
   <data name="Fallback_Failed_busy" xml:space="preserve"><value>{0} kept saying it is busy (rate limited).</value></data>
+  <data name="Fallback_Failed_timeout" xml:space="preserve"><value>{0} did not answer in time (timed out).</value></data>
+  <data name="Fallback_Failed_local" xml:space="preserve"><value>The local model server for {0} is not running.</value></data>
   <data name="Fallback_Failed_network" xml:space="preserve"><value>{0} could not be reached (no network connection).</value></data>
-  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} did not answer properly.</value></data>
-  <data name="Fallback_NextPlan" xml:space="preserve"><value>Choose a plan under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model.</value></data>
-  <data name="Fallback_NextSignIn" xml:space="preserve"><value>Sign in under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model.</value></data>
+  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} returned an error without saying why.</value></data>
+  <data name="Fallback_Next_quota" xml:space="preserve"><value>Top up with that provider, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_credits" xml:space="preserve"><value>Choose a bigger plan under Settings › Account, or use your own model under Settings › Model.</value></data>
+  <data name="Fallback_Next_plan" xml:space="preserve"><value>Choose a plan under Settings › Account, or use your own model under Settings › Model.</value></data>
+  <data name="Fallback_Next_key" xml:space="preserve"><value>Paste a valid key under Settings › Model.</value></data>
+  <data name="Fallback_Next_model" xml:space="preserve"><value>Check the model name under Settings › Model.</value></data>
+  <data name="Fallback_Next_busy" xml:space="preserve"><value>Wait a minute and try again, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_timeout" xml:space="preserve"><value>Check that the service is up and try again, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_local" xml:space="preserve"><value>Start the local model server (such as Ollama or LM Studio), then try again.</value></data>
+  <data name="Fallback_Next_network" xml:space="preserve"><value>Check the network and the address under Settings › Model, then try again.</value></data>
+  <data name="Fallback_Next_error" xml:space="preserve"><value>Try again in a moment, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_hosted" xml:space="preserve"><value>Try again in a moment.</value></data>
+  <data name="Fallback_Next_signin" xml:space="preserve"><value>Sign in again under Settings › Account.</value></data>
+  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} returned an error without saying why, so the cloud model {1} finished this task.</value></data>
+  <data name="Fallback_CloudFree" xml:space="preserve"><value>No credits were charged for the cloud model's part.</value></data>
   <data name="Fallback_OwnKeyFree" xml:space="preserve"><value>The call that failed used your own key or service, so no OpenSkydive credits were charged for it.</value></data>
   <data name="Fallback_Retried" xml:space="preserve"><value>{0} call(s) failed along the way and were retried, and the task finished.</value></data>
   <data name="Fallback_NotFinished" xml:space="preserve"><value>This task could not be finished.</value></data>
@@ -715,6 +732,10 @@
   <data name="Fallback_StepsUsed" xml:space="preserve"><value>The steps that worked used {0} credits.</value></data>
   <data name="Fallback_CloudUsed" xml:space="preserve"><value>The cloud model used {0} credits for this task.</value></data>
   <data name="Fallback_NoCharge" xml:space="preserve"><value>No credits were charged for this task.</value></data>
+  <data name="Fallback_NotFinishedRefunded" xml:space="preserve"><value>This task could not be finished, and {0} credits were refunded.</value></data>
+  <data name="Fallback_Refunded" xml:space="preserve"><value>{0} credits were refunded.</value></data>
+  <data name="Fallback_RefundCap" xml:space="preserve"><value>Today&apos;s refund limit is reached, so these credits stay charged.</value></data>
+  <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>The refund could not be made right now.</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>Details: {0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>Switched to</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>Retrying</value></data>

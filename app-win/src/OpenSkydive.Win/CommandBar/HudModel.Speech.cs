@@ -40,12 +40,13 @@ public sealed partial class HudModel
 
     /// <summary>A push-to-talk take: "别说话了" switches spoken feedback instead of reaching the task (a pattern on the
     /// service, no model, so the take is not held up).</summary>
-    void DeliverPushToTalk(string heard)
+    void DeliverPushToTalk(string heard, Func<Task>? settled = null)
     {
         var prev = deliveryChain;
         deliveryChain = Task.Run(async () =>
         {
             await prev;
+            if (settled is not null) await settled(); // the take's early action has its final text (EarlyVoice)
             var verdict = await client.IntentAsync(heard, timeoutSeconds: 1, commandsOnly: true);
             dispatcher.TryEnqueue(() =>
             {

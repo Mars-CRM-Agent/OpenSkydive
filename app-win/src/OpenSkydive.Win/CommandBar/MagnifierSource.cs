@@ -65,6 +65,7 @@ sealed class MagnifierSource : IDisposable
     (int X, int Y, int W, int H) placed;
     int lastExcludedVersion = -1;
     bool disposed;
+    readonly FeedPacing pacing = new();
 
     public static bool TryInitialize()
     {
@@ -105,6 +106,10 @@ sealed class MagnifierSource : IDisposable
         {
             try
             {
+                // A new show starts with nothing current on the surface: the last frame is from where the window was
+                // before and must not be refracted (users saw that stale copy smear across the bar as it opened).
+                target.Frames = 0;
+                pacing.Shown();
                 Follow();
                 if (disposed) return;
                 StartCapture();
@@ -123,12 +128,14 @@ sealed class MagnifierSource : IDisposable
             ShowWindow(host, 0);
             StopCapture();
             placed = default;
+            target.Frames = 0;
+            ClearSurface();
+            target.Stopped?.Invoke();
         }
     }
 
     void StartFrameWatchdog()
     {
-        if (target.Frames > 0) return;
         StopFrameWatchdog();
         frameWatchdog = queue.CreateTimer();
         frameWatchdog.Interval = TimeSpan.FromMilliseconds(1000);
@@ -152,6 +159,19 @@ sealed class MagnifierSource : IDisposable
         if (disposed) return;
         Dispose();
         onFailed(reason);
+    }
+
+    /// <summary>Moves the magnifier to the window now (a flight step or a resize), not on the next 33 ms tick.</summary>
+    public void FollowNow() { if (tick.IsRunning) Follow(); }
+
+    void ClearSurface()
+    {
+        try
+        {
+            using var ds = CanvasComposition.CreateDrawingSession(target.Surface);
+            ds.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0));
+        }
+        catch { }
     }
 
     void Follow()
@@ -216,12 +236,21 @@ sealed class MagnifierSource : IDisposable
         using var bitmap = CanvasBitmap.CreateFromDirect3D11Surface(device, frame.Surface);
         var (w, h) = (frame.ContentSize.Width, frame.ContentSize.Height);
         if (w <= 0 || h <= 0) return;
+        if (target.Frames == 0 && pacing.Hold()) return; // OPENSKYDIVE_GLASS_FEED_DELAY_MS test hook
         // The window grew or shrank: the pool must match it, or frames come cropped or padded.
         if (pool is { } p && (w != (int)bitmap.SizeInPixels.Width || h != (int)bitmap.SizeInPixels.Height)) p.Recreate(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, frame.ContentSize);
         if (target.Surface.SizeInt32.Width != w || target.Surface.SizeInt32.Height != h) CanvasComposition.Resize(target.Surface, new Size(w, h));
         using var ds = CanvasComposition.CreateDrawingSession(target.Surface, new Rect(0, 0, w, h), 96);
         ds.DrawImage(bitmap, new Rect(0, 0, w, h), new Rect(0, 0, w, h));
-        if (target.Frames++ == 0) LiquidGlass.Trace($"magnifier first frame {w}x{h}");
+        if (target.Frames++ != 0) return;
+        var verdict = pacing.FirstFrame();
+        LiquidGlass.Trace($"magnifier first frame {w}x{h} after {verdict.Ms} ms");
+        queue.TryEnqueue(() =>
+        {
+            if (disposed) return;
+            if (verdict.TooSlow) { Fail($"slow backdrop feed: first frame after {verdict.Ms} ms"); return; }
+            target.FirstFrame?.Invoke();
+        });
     }
 
     public void Dispose()

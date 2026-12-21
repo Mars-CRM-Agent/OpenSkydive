@@ -15,14 +15,16 @@ export const appSettingsHelp = (os = platform.name, win = os === "win32") => "Ch
   "listen_on_open (start listening when the bar opens), " +
   "speak_replies (speak command bar replies aloud), " +
   "voice_rewrite (fix what the user said before sending), speech_language (voice input language: a locale such as zh-CN or en-US, or auto) " +
-  "and message_seconds (how long a finished task's result stays on screen before it disappears, 2 to 10 seconds). " +
+  "message_seconds (how long a finished task's result stays on screen before it disappears, 2 to 60 seconds; for \"消息保留久一点\" or \"来不及看\" as a setting) " +
+  "and results_at_bar (show results under the command bar, where the user looks, or off: next to where the task acted). " +
+  "To see the last reply again (\"再说一遍\", \"刚才说什么\") the apps reshow it themselves: that is not a settings change. " +
   "Use it when the user asks to change one of these for OpenSkydive, this app or this command bar (\"把 OpenSkydive 的语言换成中文\") and names no other app. " +
   `Give only the settings the user asked for. ${win ? "A new language shows once OpenSkydive is opened again" : "A new language shows at once, without a relaunch"}. ` +
   "The command bar's size or text size is resize_bar.";
 export const APP_SETTINGS_HELP = appSettingsHelp();
 
 /** The result card's auto-dismiss time, as the apps clamp it (OutputExpiry.swift, OutputExpiry.cs). */
-export const MESSAGE_SECONDS = { min: 2, max: 10 };
+export const MESSAGE_SECONDS = { min: 2, max: 60 };
 const BOOL = (what) => ({ type: "boolean", description: what });
 /** change_settings' arguments for this system: no show_in_dock on Windows. */
 export const appSettingsProperties = (os = platform.name, win = os === "win32") => ({
@@ -32,12 +34,13 @@ export const appSettingsProperties = (os = platform.name, win = os === "win32") 
   speak_replies: BOOL("speak command bar replies aloud"),
   voice_rewrite: BOOL("rewrite what the user says before sending"),
   speech_language: { type: "string", description: "voice input language: a locale such as zh-CN, en-US, zh-TW, or auto" },
+  results_at_bar: BOOL("show results under the command bar (true) or next to where the task acted (false)"),
   message_seconds: { type: "integer", minimum: MESSAGE_SECONDS.min, maximum: MESSAGE_SECONDS.max, description: "seconds a finished task's result stays on screen before it disappears" },
 });
 export const APP_SETTINGS_PROPERTIES = appSettingsProperties();
 
 // Tool argument -> link query name.
-const KEYS = { language: "language", show_in_dock: "showInDock", listen_on_open: "listenOnOpen", speak_replies: "speakReplies", voice_rewrite: "voiceRewrite", speech_language: "speechLanguage", message_seconds: "messageSeconds" };
+const KEYS = { language: "language", show_in_dock: "showInDock", listen_on_open: "listenOnOpen", speak_replies: "speakReplies", voice_rewrite: "voiceRewrite", speech_language: "speechLanguage", message_seconds: "messageSeconds", results_at_bar: "resultsAtBar" };
 const LOCALE = /^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/;
 
 // Tool arguments -> {query: {linkKey: value}, said: [...]} or {error} for the model.

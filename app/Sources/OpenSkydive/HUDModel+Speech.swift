@@ -45,11 +45,12 @@ extension HUDModel {
     }
 
     /// A push-to-talk take: "别说话了" switches spoken feedback instead of reaching the task; the check is a pattern on
-    /// the service, no model, so the take is not held up.
-    func deliverPushToTalk(_ heard: String) {
+    /// the service, no model, so the take is not held up. `settled`: the take's early action has been told its final text.
+    func deliverPushToTalk(_ heard: String, after settled: @escaping @MainActor () async -> Void = {}) {
         let previous = voice.delivery
         voice.delivery = Task {
             await previous?.value
+            await settled()
             if let on = await client.intent(heard, commandsOnly: true, timeout: 1)?.feedback { setVoiceFeedback(on); return }
             submit(heard)
         }

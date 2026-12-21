@@ -1,7 +1,8 @@
 // The output card's own floating panel. While the run goes on only RunBadge shows, at the top; its result
-// (finished, failed or queued) then appears where the run acted: just under the agent's last cursor, on any
-// screen, rather than fixed under the command bar. With no step on screen it appears under the bar (or
-// where the bar opens). A card the user drags stays where it was put. Transparent pixels around the card pass clicks to the app below.
+// (finished, failed or queued) then appears where the user looks: under the command bar, or with the bar away
+// under RunBadge's mark and capsule (Skydive's reply under its listening capsule; founder 2026-12-21). With
+// AppSettings.resultsAtBar off it appears where the run acted instead: just under the agent's last cursor, on
+// any screen; with no step on screen, under the bar. A card the user drags stays where it was put. Transparent pixels around the card pass clicks to the app below.
 import AppKit
 import Combine
 import SwiftUI
@@ -28,6 +29,8 @@ final class OutputFloat {
     /// The command bar's frame, or where it opens while it is away (HUDController): a result with no step
     /// on screen appears under it.
     private let barFrame: () -> NSRect
+    /// Whether the command bar is on screen; with it away the card goes under RunBadge (HUDController sets it).
+    var barVisible: () -> Bool = { false }
     private var subs = Set<AnyCancellable>()
     /// Where the bar's run last acted (AppKit coordinates), from its steps; cleared by each new run.
     private var lastTip: NSPoint?
@@ -90,6 +93,10 @@ final class OutputFloat {
                 phase == .idle || phase == .running ? self?.vanish() : self?.appear()
             }
         }.store(in: &subs)
+        // A reply shown again (ReplyRecall): the card comes back, or stays with a fresh countdown.
+        model.$recalled.dropFirst().sink { [weak self] _ in
+            Task { @MainActor in self?.recalledShown() }
+        }.store(in: &subs)
         model.$outputOpen.removeDuplicates().sink { [weak self] open in
             Task { @MainActor in self?.resize(open: open) }
         }.store(in: &subs)
@@ -107,7 +114,7 @@ final class OutputFloat {
     func follow(point: CGPoint) {
         let tip = NSPoint(x: point.x, y: (NSScreen.screens.first?.frame.height ?? 0) - point.y)
         lastTip = tip
-        guard panel.isVisible, !pinned else { return }
+        guard panel.isVisible, !pinned, !settings.resultsAtBar else { return }
         let f = frame(near: tip, size: panel.frame.size)
         guard abs(f.minX - panel.frame.minX) > 4 || abs(f.maxY - panel.frame.maxY) > 4 else { return }
         quietUntil = Date().addingTimeInterval(0.6)
@@ -124,17 +131,42 @@ final class OutputFloat {
         let size = size(open: false)
         contentScale.set(settings.hudScale)
         let f: NSRect
-        if let tip = lastTip {
+        if let tip = lastTip, !settings.resultsAtBar {
             f = frame(near: tip, size: size)
         } else {
-            let bar = barFrame()
-            // The bar's panel already keeps a margin under its last row; the card's own margin is the gap.
-            f = clamped(NSRect(x: bar.midX - size.width / 2, y: bar.minY - size.height + scaled(Self.margin),
-                               width: size.width, height: size.height), near: NSPoint(x: bar.midX, y: bar.minY))
+            f = barSlot(size)
         }
         quietUntil = Date().addingTimeInterval(0.3)
         panel.setFrame(f, display: true)
         panel.orderFrontRegardless()
+        expiry.arm()
+    }
+
+    /// Under the bar, or with the bar away under RunBadge's mark and capsule, which hang from the bar's top edge.
+    /// The bar's panel already keeps a margin under its last row; the card's own margin is the gap.
+    private func barSlot(_ size: NSSize) -> NSRect {
+        let bar = barFrame()
+        let under = barVisible() ? bar.minY : bar.maxY - scaled(RunBadge.reach)
+        return clamped(NSRect(x: bar.midX - size.width / 2, y: under - size.height + scaled(Self.margin),
+                              width: size.width, height: size.height), near: NSPoint(x: bar.midX, y: under))
+    }
+
+    /// The bar opened or closed: a card placed at the bar moves under it, or back under RunBadge, so the two never
+    /// overlap. A card the user dragged, or one next to where the run acted, stays.
+    func barChanged() {
+        guard panel.isVisible, !pinned, settings.resultsAtBar || lastTip == nil else { return }
+        let f = barSlot(panel.frame.size)
+        guard abs(f.minX - panel.frame.minX) > 2 || abs(f.minY - panel.frame.minY) > 2 else { return }
+        quietUntil = Date().addingTimeInterval(0.6)
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.25
+            panel.animator().setFrame(f, display: true)
+        }
+    }
+
+    private func recalledShown() {
+        guard panel.isVisible else { return appear() }
+        panel.alphaValue = 1
         expiry.arm()
     }
 

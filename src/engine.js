@@ -7,7 +7,7 @@
 // target in frame pixels when the step has one (the HUD's cursor companion moves there).
 import { shiftStep } from "./shift.js";
 import { stateFor } from "./state.js";
-import { keyboardRefusal, needsFront } from "./keyguard.js";
+import { highRiskRefusal, keyboardRefusal, needsFront } from "./keyguard.js";
 import { canFront, frontPlan } from "./frontplan.js";
 import { fillStep } from "./sheet.js";
 import { isSheetStep, sheetStep } from "./sheetwrite.js";
@@ -256,8 +256,8 @@ export class Engine {
     let failed = null;
     let pre = [];
     const target = elementTargets(this.x, app, args.capture_id ?? null);
-    // WeChat takes input only in the foreground (frontplan.js); other steps refuse the plan before any runs.
-    const refused = keyboardRefusal(app, all, { front: this.front || canFront(this.x), window: args.window });
+    // High-risk apps take no input at all; WeChat takes it only in the foreground (frontplan.js). Either refuses the plan before any step runs.
+    const refused = (await highRiskRefusal(app, all, this.x)) ?? keyboardRefusal(app, all, { front: this.front || canFront(this.x), window: args.window });
     if (!refused && !this.front && canFront(this.x) && needsFront(app, all)) return frontPlan(this, args, hooks);
     if (refused) {
       failed = { ...refused, step: brief(all[refused.i]), aborted: false };
