@@ -496,6 +496,7 @@
   <data name="Model_KeySavedRestart" xml:space="preserve"><value>已儲存。按「儲存並重新啟動服務」後新 Key 生效。</value></data>
   <data name="Model_KeySavedExternal" xml:space="preserve"><value>已儲存。服務不是由本 App 啟動的：請改由本 App 啟動服務，新 Key 才會生效。</value></data>
   <data name="Model_KeyRemoved" xml:space="preserve"><value>Key 已移除。重新啟動服務後不再使用。</value></data>
+  <data name="Model_HostedOff" xml:space="preserve"><value>代理程式已停用託管模型，任務將使用你選擇的提供者。如需切回，請在「設定 → 帳戶」中重新開啟。</value></data>
   <data name="Model_SpeedFast" xml:space="preserve"><value>快速</value></data>
   <data name="Model_SpeedBalanced" xml:space="preserve"><value>平衡</value></data>
   <data name="Model_SpeedThorough" xml:space="preserve"><value>細緻</value></data>
