@@ -110,7 +110,10 @@ struct GeneralSettings: View {
                         Text(verbatim: "\(settings.messageSeconds) s").monospacedDigit().frame(width: 44, alignment: .trailing)
                     }
                 }
-                Text("A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them.")
+                Text("A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say \"say that again\".")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Show results under the command bar", isOn: $settings.resultsAtBar)
+                Text("Where you look: under the bar, or under its mark while it works. Off: next to where the task acted.")
                     .font(.caption).foregroundStyle(.secondary)
                 LabeledContent("Mouse speed") {
                     Slider(value: $settings.mouseSpeed, in: 0.5...2).frame(width: 200).disabled(true)

@@ -21,7 +21,7 @@ test("macOS: the prompts and tool descriptions keep their exact text", () => {
   assert.match(systemPromptFor("darwin"), /cmd\+a in a text field/);
   assert.match(systemPromptFor("darwin"), /whole table in one type_text: each row's values separated by a tab character \(\\t\), and a newline \(\\n\) after every row, the last row too/);
   assert.match(describe("darwin", "type_text"), /\(\\t\) in text presses Tab and a newline \(\\n\) presses Return/);
-  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "8a84fdd7f3e9b73d", "every Mac tool description and schema (type_text takes to, the chat a message is for)");
+  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "6c633f5c8590c47d", "every Mac tool description and schema (type_text takes to, the chat a message is for; change_settings: message_seconds up to 60, results_at_bar)");
 });
 
 test("Windows: the prompts name Windows and teach ctrl+, never macOS or cmd+", () => {

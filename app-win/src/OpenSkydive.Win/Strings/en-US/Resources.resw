@@ -71,7 +71,12 @@
   <data name="General_BarSizeHint" xml:space="preserve"><value>Text and size change together. In the bar: Ctrl+- smaller, Ctrl+= larger, Ctrl+0 default; or say "make the bar smaller".</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>Messages disappear after</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} s</value></data>
-  <data name="General_MessageSecondsHint" xml:space="preserve"><value>A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them.</value></data>
+  <data name="General_MessageSecondsHint" xml:space="preserve"><value>A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say “say that again”.</value></data>
+  <data name="General_ResultsAtBar" xml:space="preserve"><value>Show results under the command bar</value></data>
+  <data name="General_ResultsAtBarHint" xml:space="preserve"><value>Where you look: under the bar, or under its mark while it works. Off: next to where the task acted.</value></data>
+  <data name="Recall_None" xml:space="preserve"><value>No recent reply to show yet.</value></data>
+  <data name="Recall_NoEarlier" xml:space="preserve"><value>No earlier reply to show.</value></data>
+  <data name="Recall_TooFastHint" xml:space="preserve"><value>Results disappear after {0} s. To keep them up to 60 s, say “keep messages for 60 seconds” or change it in Settings › General.</value></data>
   <data name="General_MouseSpeed" xml:space="preserve"><value>Mouse speed</value></data>
   <data name="General_MouseSpeedNote" xml:space="preserve"><value>Reserved: today every click happens in the background and the pointer never moves.</value></data>
   <data name="General_HelpSection" xml:space="preserve"><value>Help</value></data>

@@ -56,7 +56,7 @@ public sealed partial class HudWindow : IDisposable
         Model = new HudModel(window.DispatcherQueue, serviceUrl);
         companion = new CursorCompanion(window.DispatcherQueue);
         runBadge = new RunBadge(Model, () => Show(takeKey: true), () => visible, BarFramePx);
-        outputFloat = new OutputFloat(Model, BarFramePx);
+        outputFloat = new OutputFloat(Model, BarFramePx, () => visible);
         view = new HudView(Model, board, onOpenSettings ?? (() => { }), ResizeForContent);
         Model.OpenAccount = () => { VoiceMenuCard.RequestAccountPane(); onOpenSettings?.Invoke(); };
         Model.OpenSetup = onOpenSetup; Model.OpenSettings = onOpenSettings;

@@ -393,7 +393,12 @@
 "Command bar size" = "命令列大小";
 "Text and size change together. In the bar: ⌘- smaller, ⌘= larger, ⌘0 default; or say \"make the bar smaller\"." = "文字與尺寸一起縮放。在命令列中：⌘- 縮小，⌘= 放大，⌘0 恢復預設；也可以直接說「把輸入框變小一點」。";
 "Messages disappear after" = "訊息自動消失時間";
-"A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them." = "任務完成後的結果在這段時間後淡出。滑鼠停在上面時不會消失；需要你操作的結果會一直保留，直到你關閉。";
+"A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say \"say that again\"." = "任務完成後的結果在這段時間後淡出。滑鼠停在上面時不會消失；需要你操作的結果會一直保留，直到你關閉。來不及看？說「再說一遍」。";
+"No earlier reply to show." = "沒有更早的回覆了。";
+"No recent reply to show yet." = "還沒有可以再顯示的回覆。";
+"Results disappear after %lld s. To keep them up to 60 s, say \"keep messages for 60 seconds\" or change it in Settings › General." = "結果會在 %lld 秒後消失。想留得更久（最長 60 秒），可以說「訊息保留 60 秒」，或在「設定 › 一般」中調整。";
+"Show results under the command bar" = "在指令列下方顯示結果";
+"Where you look: under the bar, or under its mark while it works. Off: next to where the task acted." = "顯示在你注意的位置：指令列下方，或工作時標誌下方。關閉後顯示在任務操作的位置旁邊。";
 "Claude Code · next start" = "Claude Code · 下次啟動生效";
 "Thinking" = "思考強度";
 "Low" = "低";

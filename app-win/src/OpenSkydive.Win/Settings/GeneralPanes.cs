@@ -85,9 +85,9 @@ internal static class GeneralPanes
             VerticalAlignment = VerticalAlignment.Center,
             Foreground = new SolidColorBrush(WindowChrome.TextSecondary)
         };
-        var secondsSlider = WindowChrome.MakeMacSlider(2, 10, 1, prefs.MessageSeconds, enabled: true, v =>
+        var secondsSlider = WindowChrome.MakeMacSlider(2, 60, 1, prefs.MessageSeconds, enabled: true, v =>
         {
-            var seconds = Math.Clamp((int)Math.Round(v), 2, 10);
+            var seconds = Math.Clamp((int)Math.Round(v), 2, 60);
             secondsText.Text = Loc.Format("General_MessageSecondsValue", seconds);
             if (seconds == prefs.MessageSeconds) return;
             prefs.MessageSeconds = seconds;
@@ -97,11 +97,13 @@ internal static class GeneralPanes
         secondsRow.Children.Add(secondsSlider);
         secondsRow.Children.Add(secondsText);
 
+        var atBar = WindowChrome.MakeMacSwitch(prefs.ResultsAtBar, on => { prefs.ResultsAtBar = on; prefs.Save(); });
         var mouseSlider = WindowChrome.MakeMacSlider(0.5, 2.0, 0.15, 1.0, enabled: false, null);
 
         root.Children.Add(WindowChrome.MakeGroupedCard([
             WindowChrome.MakeLabeledRow(Loc.T("General_BarSize"), scaleRow, Loc.T("General_BarSizeHint")),
             WindowChrome.MakeLabeledRow(Loc.T("General_MessageSeconds"), secondsRow, Loc.T("General_MessageSecondsHint")),
+            WindowChrome.MakeLabeledRow(Loc.T("General_ResultsAtBar"), atBar, Loc.T("General_ResultsAtBarHint")),
             WindowChrome.MakeLabeledRow(Loc.T("General_MouseSpeed"), mouseSlider)
         ]));
         root.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("General_MouseSpeedNote")));
