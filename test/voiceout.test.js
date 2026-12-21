@@ -99,3 +99,17 @@ test("change_settings: voice and pace go to the service's config, volume to the 
   assert.match(settingsChange({ voice_volume: "150" }).error, /percent from 0 to 100/);
   assert.deepEqual(settingsChange({ voice_name: "default" }).voice, { name: "" });
 });
+
+test("a generation that repeats the last answer is cut after its first words, and nothing more of it goes out", () => {
+  const cast = [];
+  const v = new VoiceOut({ cast: (ev) => cast.push(ev), runOf: () => "r1" });
+  const done = { serverContent: { turnComplete: true } };
+  v.hear({}, said("结果是 5499。"));
+  v.hear({}, done);
+  v.hear({}, audio("B1"));
+  v.hear({}, said("结果是 5499"));
+  v.hear({}, audio("B2"));
+  v.hear({}, done);
+  v.hear({}, said("还需要别的吗"));
+  assert.deepEqual(cast.map((e) => [e.gen, e.flush ?? e.audio ?? e.text]), [[1, "结果是 5499。"], [2, "B1"], [2, "结果是 5499"], [2, "repeat"], [3, "还需要别的吗"]]);
+});

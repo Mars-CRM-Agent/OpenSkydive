@@ -60,11 +60,12 @@ export class VoiceOut {
     const said = voiceOf(v);
     let g = this.gens.get(run);
     if (!g) {
-      g = { gen: 1, open: false, line: null };
+      g = { gen: 1, open: false, line: null, prev: "", muted: false };
       this.gens.set(run, g);
       if (this.gens.size > 20) this.gens.delete(this.gens.keys().next().value);
     }
     if (said.flush && g.open) { this.cast({ type: "voice", run_id: run, gen: g.gen, flush: said.flush }); this.next(g); }
+    if (g.muted) { if (said.done) this.next(g); return; }
     for (const a of said.audio) {
       g.open = true;
       this.cast({ type: "voice", run_id: run, gen: g.gen, audio: a.data, rate: a.rate });
@@ -73,6 +74,9 @@ export class VoiceOut {
       g.open = true;
       this.cast({ type: "voice", run_id: run, gen: g.gen, text: said.text });
       this.echo(g, said.text);
+      // A generation that only says again what the last one said (Live repeats its answer after a nudge or a
+      // check turn; three times in one run on 2026-12-22) is cut: the apps drop the rest of it.
+      if (repeats(g.prev, g.line.text)) { this.cast({ type: "voice", run_id: run, gen: g.gen, flush: "repeat" }); g.muted = true; }
     }
     if (said.done && g.open) this.next(g);
   }
@@ -80,7 +84,7 @@ export class VoiceOut {
   /** The run ended: what the apps hold of its answer still plays; later messages are dropped (runOf is null). */
   end(run) { this.gens.delete(run); }
 
-  next(g) { g.gen++; g.open = false; g.line = null; }
+  next(g) { if (g.line?.text.trim() && !g.muted) g.prev = g.line.text; g.gen++; g.open = false; g.line = null; g.muted = false; }
 
   // The generation's words so far, as one echo line that grows while it speaks.
   echo(g, text) {
@@ -100,7 +104,16 @@ export class VoiceOut {
   }
 }
 
+const bare = (s) => String(s ?? "").toLowerCase().replace(/[\p{P}\p{S}\s]+/gu, "");
+/** `now` (at least 6 letters) is the start of `before`, or the other way round: the same words again. */
+export function repeats(before, now) {
+  const a = bare(before), b = bare(now);
+  return b.length >= 6 && a.length >= 6 && (a.startsWith(b) || b.startsWith(a));
+}
+
 // How the planner speaks, added to a realtime brain's instructions: its voice is the user's spoken feedback.
 export const VOICE_NOTE = "Your voice: everything you say is played aloud to the user as you work. Speak briefly, " +
   "in the language of the user's request: one short sentence as you start (such as \"好的，正在打开计算器\"), a few words " +
-  "when you move to another app, and the result in one or two sentences. Never read out long text, code, links or lists.";
+  "when you move to another app, and the result in one or two sentences. Never read out long text, code, links or lists. " +
+  "Never repeat an answer you already gave. When the task cannot be done, start with the marker in the user's language: " +
+  "\"未完成：\" in Chinese, \"NOT DONE:\" in English.";
