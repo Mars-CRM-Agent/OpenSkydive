@@ -83,7 +83,7 @@ const KIND_ZH = { browser: "浏览器", password: "密码管理器", terminal: "
 // The error every refused input carries. Its message starts with "high-risk" (action-result.js files it as refused).
 export class HighRiskError extends Error {
   constructor(hit) {
-    super(`high-risk: ${hit.name} is ${KIND_EN[hit.kind]}, a high-risk app. OpenSkydive never controls browsers, password managers or terminals, so nothing was sent to ${hit.name}. Tell the user why and do not try another way; to read it, use observe.`);
+    super(`high-risk: ${hit.name} is ${KIND_EN[hit.kind]}, a high-risk app. OpenSkydive never controls browsers, password managers or terminals, so nothing was sent to ${hit.name}. ${hit.kind === "browser" ? "To search the web or open a site, call open_app with search or url (it needs no input); otherwise tell the user why. " : "Tell the user why and do not try another way. "}To read it, use observe.`);
     this.code = "high_risk";
     this.highRisk = hit;
   }

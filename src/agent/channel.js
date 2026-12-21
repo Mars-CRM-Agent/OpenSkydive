@@ -47,8 +47,9 @@ export const CHANNEL_TOOLS = [
   {
     name: "reply",
     description: "Answer the command bar user for the task run_id: one or two short sentences in the user's language. Call it once, when the task is done or cannot be done. " +
+      "done: true only when the whole task is done and the app shows it; false when any part was not done (an act failed or was refused), and then text says what was not done and why. " +
       "standby: true then keeps waiting for the user's next command-bar words (about 2 minutes) and returns them as this call's result, so a follow-up starts at once.",
-    inputSchema: { type: "object", required: ["run_id", "text"], properties: { run_id: { type: "string" }, text: { type: "string" }, standby: { type: "boolean" } } },
+    inputSchema: { type: "object", required: ["run_id", "text"], properties: { run_id: { type: "string" }, text: { type: "string" }, done: { type: "boolean" }, standby: { type: "boolean" } } },
   },
 ];
 
