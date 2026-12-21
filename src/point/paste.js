@@ -58,8 +58,13 @@ function run(argv) {
 const osa = (arg) => new Promise((ok, fail) => execFile("/usr/bin/osascript", ["-l", "JavaScript", "-e", JXA, JSON.stringify(arg)], { timeout: 60000 },
   (e, out, err) => (e ? fail(new Error(String(err || e.message).trim())) : ok(String(out).trim()))));
 
-export async function pasteDarwin({ app, images, text, keys = [] }, { up = bringUp, post = osa } = {}) {
-  const frame = await up(app);
+export async function pasteDarwin({ app, images, text, keys = [] }, { up = bringUp, post = osa, retryMs = 2000 } = {}) {
+  // An app that was not running opens slower than bringUp waits: one more try once it is up.
+  const frame = await up(app).catch(async (e) => {
+    if (!/did not come to the front/.test(e.message)) throw e;
+    await new Promise((ok) => setTimeout(ok, retryMs));
+    return up(app);
+  });
   if (!frame?.pid) throw new Error(`${app} did not come to the front; nothing was pasted`);
   try {
     return JSON.parse(await post({ pid: frame.pid, images, text, keys: keys.map(parseKey), settle: 1.2 }));

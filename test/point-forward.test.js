@@ -132,3 +132,13 @@ test("forward: target app and terminal route through Points with the configured 
   assert.match(await forwardPoints(p, { target: "terminal" }), /Orca terminal term_x/);
   assert.deepEqual(seen, [["app", "antigravity", ["cmd+l"]], ["terminal", "build"]]);
 });
+
+test("app (macOS): an app that opens slowly gets a second bringUp; other failures do not", async () => {
+  const { pasteDarwin } = await import("../src/point/paste.js");
+  let ups = 0;
+  const up = async () => { if (++ups === 1) throw new Error("ChatGPT did not come to the front"); return { pid: 7 }; };
+  const post = async (a) => JSON.stringify({ images: a.images.length, text: !!a.text, pid: a.pid });
+  assert.deepEqual(await pasteDarwin({ app: "ChatGPT", images: ["/a.png"], text: "x" }, { up, post, retryMs: 1 }), { images: 1, text: true, pid: 7 });
+  assert.equal(ups, 2);
+  await assert.rejects(pasteDarwin({ app: "X", images: [], text: "" }, { up: async () => { throw new Error("no such app"); }, post, retryMs: 1 }), /no such app/);
+});
