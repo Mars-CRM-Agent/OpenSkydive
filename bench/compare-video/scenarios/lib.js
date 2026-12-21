@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { platform } from "../../../src/platform/index.js";
+import { isRunning, until } from "../../compare/apps.js";
 import { applescript, jxa } from "../../compare/osa.js";
 export { applescript, asq, axDump, jxa } from "../../compare/osa.js";
 export { isRunning, sleep, until } from "../../compare/apps.js";
@@ -103,4 +104,16 @@ function run(argv) {
 // AXPress needs no focus; resolves true when a button was found and pressed.
 export async function axPress(bundleId, name, windowTitle = "") {
   return (await jxa(AX_PRESS, [bundleId, name, windowTitle], 20000)) === "true";
+}
+
+// Closes every document of the app named `name` without saving and waits until none is left.
+// Throws when one stays open (a busy app, a modal sheet): the caller must then not copy a fixture
+// over that file, since replacing a file an app still holds open makes it raise "could not be
+// autosaved. The file has been changed by another application" (Keynote, 2026-12-21 on the MBP).
+export async function closeDocConfirmed(bundleId, name, timeoutMs = 15000) {
+  if (!(await isRunning(bundleId))) return;
+  const sel = `(every document whose name is ${JSON.stringify(name)})`;
+  await applescript(`tell application id "${bundleId}" to close ${sel} saving no`).catch(() => {});
+  const gone = await until(() => applescript(`tell application id "${bundleId}" to count ${sel}`).then((v) => v === "0", () => false), timeoutMs, 400);
+  if (!gone) throw new Error(`${name} is still open in ${bundleId}; not replacing its file`);
 }

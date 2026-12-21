@@ -8,6 +8,8 @@ import { platform, darwin } from "../src/platform/index.js";
 import { win32Platform } from "../src/platform/win32.js";
 import { HELD_ENV, HOLDER, SHARED_HELD_ENV, enterLiveQueue, holderOf, listQueue, queueCommand, startOf } from "../src/live-queue.js";
 
+// Keep the host's presence gate (src/presence.js) out of these runs.
+process.env.OPENSKYDIVE_QUEUE_IDLE_S = "0";
 const scratch = () => mkdtempSync(join(tmpdir(), "osd-queue-"));
 const quiet = { pollMs: 30, log() {} };
 const MODULE = new URL("../src/live-queue.js", import.meta.url).href;
