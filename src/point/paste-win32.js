@@ -57,7 +57,7 @@ $fgThread = [OsdFront]::GetWindowThreadProcessId($fg, [ref]$tmp); $me = [OsdFron
 [void][OsdFront]::BringWindowToTop($h); [void][OsdFront]::SetForegroundWindow($h)
 [void][OsdFront]::AttachThreadInput($me, $fgThread, $false)
 Start-Sleep -Milliseconds 400
-function Must { $f = [OsdFront]::GetForegroundWindow(); $fp = 0; [void][OsdFront]::GetWindowThreadProcessId($f, [ref]$fp); if ($fp -ne $p.Id) { throw "front-lost:$fp:" } }
+function Must { $f = [OsdFront]::GetForegroundWindow(); $fp = 0; [void][OsdFront]::GetWindowThreadProcessId($f, [ref]$fp); if ($fp -ne $p.Id) { throw "front-lost:$($fp):" } }
 function Chord($keys) { Must; foreach ($k in $keys) { [OsdFront]::keybd_event([byte]$k, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 25 }
   for ($i = $keys.Count - 1; $i -ge 0; $i--) { [OsdFront]::keybd_event([byte]$keys[$i], 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 25 } }
 $savedText = $null; $savedImage = $null
@@ -83,6 +83,14 @@ try {
 @{ images = $n; text = [bool]$a.text; window = $p.MainWindowTitle } | ConvertTo-Json -Compress
 `;
 
+// PowerShell writes errors to stderr as CLIXML ("#< CLIXML" then <S S="Error">…</S> records): the words only.
+export function psError(stderr) {
+  const t = String(stderr ?? "");
+  if (!t.includes("CLIXML")) return t.trim().split("\n")[0];
+  const parts = [...t.matchAll(/<S S="Error">([^<]*)<\/S>/g)].map((m) => m[1].replace(/_x000D__x000A_/g, " "));
+  return parts.join("").replace(/\s+/g, " ").trim().slice(0, 300) || "unknown error";
+}
+
 export const pasteScript = () => Buffer.from(PS, "utf16le").toString("base64");
 
 export function pasteWin32({ app, images, text, keys = [] }, { run = execFile } = {}) {
@@ -90,9 +98,9 @@ export function pasteWin32({ app, images, text, keys = [] }, { run = execFile } 
   const args = ["-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", pasteScript()];
   return new Promise((ok, fail) => run("powershell.exe", args, { env, timeout: 60000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {
     if (e) {
-      const msg = String(err || e.message);
+      const msg = psError(err) || e.message;
       const lost = /front-lost:(\d*):/.exec(msg);
-      return fail(new Error(lost ? `another window took the front; the paste into ${app} stopped` : `paste into ${app}: ${msg.trim().split("\n")[0]}`));
+      return fail(new Error(lost ? `another window took the front; the paste into ${app} stopped` : `paste into ${app}: ${msg}`));
     }
     try { ok(JSON.parse(String(out).trim().split("\n").pop())); } catch { fail(new Error(`paste into ${app}: unreadable answer ${String(out).slice(0, 200)}`)); }
   }));

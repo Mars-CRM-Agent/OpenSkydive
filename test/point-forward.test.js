@@ -151,3 +151,12 @@ test("planner tools: a run carrying point shots is offered forward_points whatev
   assert.equal(names(said, { shots: true }).includes("forward_points"), true);
   assert.equal(names([{ role: "user", content: "把这个发到 Orca 的 build 终端" }]).includes("forward_points"), true);
 });
+
+test("Windows paste: CLIXML errors read as words; the script names variables before a colon safely", async () => {
+  const { psError, pasteScript } = await import("../src/point/paste-win32.js");
+  const err = '#< CLIXML\r\n<Objs Version="1.1.0.1"><S S="Error">no open window of ChatGPT_x000D__x000A_</S><S S="Error">At line:1</S></Objs>';
+  assert.equal(psError(err), "no open window of ChatGPT At line:1");
+  assert.equal(psError("plain error\nmore"), "plain error");
+  const ps = Buffer.from(pasteScript(), "base64").toString("utf16le");
+  assert.doesNotMatch(ps, /"[^"]*\$[A-Za-z]+:[^"]*"/); // "$name:" in a string is a drive-qualified variable in PowerShell
+});

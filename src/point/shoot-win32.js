@@ -4,6 +4,7 @@
 // GetCursorPos and the Windows app's pointer context use). Nothing moves, nothing comes to the front.
 // Arguments travel as JSON in an environment variable, which keeps Chinese words intact.
 import { execFile } from "node:child_process";
+import { psError } from "./paste-win32.js";
 
 const PS = String.raw`$ErrorActionPreference = 'Stop'
 $a = $env:OSD_POINT_ARGS | ConvertFrom-Json
@@ -79,7 +80,7 @@ export function shootWin32({ x = null, y = null, n = 1, caption = "", radius = 4
   const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedScript()];
   return new Promise((ok, fail) => {
     const child = run("powershell.exe", args, { env, timeout: 20000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {
-      if (e) return fail(new Error(`point shot: ${String(err || e.message).trim().split("\n")[0]}`));
+      if (e) return fail(new Error(`point shot: ${psError(err) || e.message}`));
       try { ok(JSON.parse(String(out).trim().split("\n").pop())); } catch { fail(new Error(`point shot: unreadable answer ${String(out).slice(0, 200)}`)); }
     });
     if (onGrab && child?.stdout) {
