@@ -22,6 +22,7 @@ import { forwardPoints } from "../point/agent-tool.js";
 import { agentName, resolveStep } from "../step.js";
 import { isDrawAction } from "../discovery/index.js";
 import { togetherPlans, drawsIn, actTogether } from "./together.js";
+import { DelegateOutcome } from "./delegate-verdict.js";
 
 export const CLIENT = "claude-code-channel"; // log name of calls that come through the bridge
 const STEER_PUSH_MS = 4000;
@@ -39,6 +40,7 @@ export class DelegateRun {
     this.stats = { turns: 0, tool_calls: 0, model_ms: 0, started: Date.now() };
     this.settled = new Promise((ok) => (this.settle = ok));
     this.ctls = new Set(); // one per tool call in flight (act_together runs several plans under one)
+    this.outcome = new DelegateOutcome(); // what the reply is checked against (delegate-verdict.js)
   }
 
   abortAll(reason) {
@@ -150,7 +152,9 @@ export class DelegateRun {
       t.lastActive = Date.now();
     }
     this.result = { ok, text: answer, state, ...(this.code && { code: this.code }), ...this.stats, ms };
-    this.emit({ type: "final", ok, text: answer, ...(this.code && { code: this.code }), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t?.id ?? null });
+    // The agent decides on its own model: a delegated run makes no hosted call (receipts.js), so an unfinished one says it cost nothing.
+    const billing = !ok && state !== "stopped" && !this.code ? { calls: 0, failed: 0, failed_credits: 0, waived: 0, charged: 0 } : null;
+    this.emit({ type: "final", ok, text: answer, ...(this.code && { code: this.code }), ...(billing && { billing }), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t?.id ?? null });
     this.status(state, message);
     this.settle(this.result);
     return this.result;
@@ -163,8 +167,9 @@ export class DelegateRun {
   async call(name, args = {}) {
     if (this.stopped) return text("The user stopped this task. Do not continue it and do not call more tools for it.", true);
     this.arm();
-    if (name === "reply") return this.reply(String(args.text ?? ""));
+    if (name === "reply") return this.reply(String(args.text ?? ""), args.done);
     const result = await this.execute(name, args);
+    this.outcome.note(name, args, result);
     if (this.thread && !this.result) logCall(this.thread, this.id, name, args, result);
     return this.stopped ? text("The user stopped this task. Do not continue it.", true) : this.withInbox(result);
   }
@@ -207,14 +212,16 @@ export class DelegateRun {
 
   // The answer for the command bar. Words the user added since the agent last looked keep the run
   // open: they go back as the result and the agent replies again when it has handled them.
-  reply(answer) {
+  reply(answer, done) {
     if (this.result) return text("This task already ended; the reply was not shown.", true);
     if (this.inbox.length) {
       if (answer) this.emit({ type: "text", delta: answer });
       if (answer) this.thread?.push({ role: "assistant", content: answer }, { kind: "note", run: this.id });
       return this.withInbox(text("Not shown as final yet."));
     }
-    this.finish(true, answer || "Done.");
+    // Not done (the agent said so, or a high-risk app refused the work): shown as unfinished, with why (delegate-verdict.js).
+    const v = this.outcome.verdict(answer, done, this.said);
+    this.finish(v.ok, v.text, v.ok ? "done" : "error", v.why ?? undefined);
     return text("Shown to the user.");
   }
 
