@@ -734,4 +734,6 @@
   <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this PC at no cost. If none is downloaded, Qwen3-ASR downloads by itself.</value></data>
   <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>Knows your vocabulary</value></data>
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**Most accurate on mixed Chinese and English**, and **uses your vocabulary** for product names; the text appears after each pause; needs about 2 GB of memory</value></data>
+  <data name="Rt_Fastandaccurate" xml:space="preserve"><value>Fast and accurate</value></data>
+  <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**Accurate on mixed Chinese and English** with **punctuation**, light on memory; the text appears after each pause; int8</value></data>
 </root>

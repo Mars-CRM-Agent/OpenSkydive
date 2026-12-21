@@ -66,3 +66,5 @@
 "Retrying" = "正在重試";
 "Knows your vocabulary" = "認得你的詞彙表";
 "**Most accurate on mixed Chinese and English**, and **uses your vocabulary** for product names; the text appears after each pause; needs about 2 GB of memory" = "**中英混說最準**，並**用你的詞彙表**認出產品名；每次停頓後出字；約需 2 GB 記憶體";
+"Fast and accurate" = "又快又準";
+"**Accurate on mixed Chinese and English** with **punctuation**, light on memory; the text appears after each pause; int8" = "**中英混說辨識準**，**附標點**，占用記憶體少；每次停頓後出字；int8";

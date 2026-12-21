@@ -64,6 +64,8 @@ export function detectModel(dir, engine = null) {
       return encoder && decoder ? offline("fire-red", { fireRedAsr: { encoder, decoder } }) : null;
     case "nemo-transducer":
       return encoder && decoder && joiner ? offline("nemo-transducer", { transducer: { encoder, decoder, joiner }, modelType: "nemo_transducer" }) : null;
+    case "transducer-offline":
+      return encoder && decoder && joiner ? offline("transducer", { transducer: { encoder, decoder, joiner } }) : null;
     case "paraformer-offline":
       return model ? offline("paraformer", { paraformer: { model } }) : null;
   }

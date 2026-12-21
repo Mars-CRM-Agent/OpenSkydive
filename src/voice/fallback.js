@@ -15,7 +15,7 @@ export const FINISH_MS = 6000;
 const KEEP_SECONDS = 120;
 const RATE = 16000;
 // Best first: measured on the mixed Chinese-English command set (bench/asr-edge, docs/voice-fallback.md).
-export const FALLBACK_ORDER = ["qwen3-asr-0.6b", "x-asr-zh-en", "sense-voice", "whisper-turbo", "zipformer-zh-14m", "whisper-base", "parakeet-110m-en"];
+export const FALLBACK_ORDER = ["qwen3-asr-0.6b", "x-asr-zh-en-offline", "x-asr-zh-en", "sense-voice", "whisper-turbo", "zipformer-zh-14m", "whisper-base", "parakeet-110m-en"];
 export const DEFAULT_FALLBACK = "qwen3-asr-0.6b";
 export const NOTICE = "Mars Voice is unavailable: using the on-device model";
 

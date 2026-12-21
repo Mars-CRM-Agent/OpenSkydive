@@ -734,4 +734,6 @@
   <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>斷線、額度用完或回應太慢時，Mars 語音會把這次輸入交給你已下載的最佳本機模型，在這台電腦上執行，不耗額度。尚未下載模型時，會自動下載 Qwen3-ASR。</value></data>
   <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>認得你的詞彙表</value></data>
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**中英混說最準**，並**用你的詞彙表**認出產品名；每次停頓後出字；約需 2 GB 記憶體</value></data>
+  <data name="Rt_Fastandaccurate" xml:space="preserve"><value>又快又準</value></data>
+  <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**中英混說辨識準**，**附標點**，占用記憶體少；每次停頓後出字；int8</value></data>
 </root>

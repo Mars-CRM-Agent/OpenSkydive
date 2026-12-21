@@ -30,6 +30,17 @@ test("a Qwen3-ASR folder is an offline model that takes hotwords", () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("an X-ASR whole-sentence folder runs offline as a transducer", () => {
+  const dir = mkdtempSync(join(tmpdir(), "osd-xasr-"));
+  try {
+    for (const f of ["tokens.txt", "encoder-epoch-99-avg-1.int8.onnx", "decoder-epoch-99-avg-1.onnx", "joiner-epoch-99-avg-1.int8.onnx"]) writeFileSync(join(dir, f), "x");
+    const d = detectModel(dir, "transducer-offline");
+    assert.equal(d.mode, "offline");
+    assert.match(d.modelConfig.transducer.joiner, /joiner/);
+    assert.equal(detectModel(dir).mode, "online"); // without the catalog's engine it is taken for streaming
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("the catalog pins Qwen3-ASR by size and checksum", () => {
   const q = MODELS.find((m) => m.id === "qwen3-asr-0.6b");
   assert.equal(q.engine, "qwen3-asr");
