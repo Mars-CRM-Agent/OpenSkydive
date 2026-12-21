@@ -19,6 +19,16 @@ import { toScreen } from "./window.js";
 const POLLS = 4; // hash reads after the background click
 const GAP_MS = 175;
 
+// AX roles as an AX dump line names them ("12 button Continue", "18 checkbox Title"): the dump-side
+// names of the NOT_CANVAS roles below.
+const CONTROL_LINE = /^(button|menu button|pop ?up button|pop-up button|checkbox|check box|radio button|disclosure triangle|incrementor|slider|scroll bar|splitter|color well|combo box|text field|search field|text area|text|link|row|cell|outline|table|list|menu|menu bar|menu item|menu bar item|toolbar|tab group|tab|sheet)\b/i;
+// Whether the element `index` of an AX dump is a control (never clicked twice, see notCanvas).
+export function isControl(dump, index) {
+  if (typeof dump !== "string" || !Number.isInteger(index)) return false;
+  const line = dump.split("\n").find((l) => l.trimStart().startsWith(`${index} `));
+  return !!line && CONTROL_LINE.test(line.trimStart().slice(String(index).length + 1));
+}
+
 // Roles a second click must never reach: a control acts twice, text moves its caret or selection,
 // and web content runs its own handlers.
 export const NOT_CANVAS = /^AX(Button|MenuButton|PopUpButton|CheckBox|RadioButton|DisclosureTriangle|Incrementor|Slider|ScrollBar|Splitter|ColorWell|ComboBox|TextField|SearchField|TextArea|StaticText|Link|WebArea|Row|Cell|Outline|Table|List|Menu|MenuBar|MenuItem|MenuBarItem|Toolbar|TabGroup|Tab|SheetWindow|Sheet)$/;
@@ -140,6 +150,9 @@ export async function canvasClick(x, app, target, opts, send, deps = {}) {
   const size = x.lastSize(app);
   const win = x.windows.get(app);
   if (!PLAIN(opts) || !size || !win?.id || !(Array.isArray(target) || Number.isInteger(target))) return send();
+  // An element the last AX read names as a control is never clicked twice (notCanvas below), so the
+  // screen hashes that only decide a second click are skipped: they cost 1-2 s a click (2026-12-21).
+  if (Number.isInteger(target) && isControl(x.dumps?.get(app), target)) return send();
   const before = await x.hash(app).catch(() => null);
   const r = await send();
   if (before === null || r !== "ok") return r;

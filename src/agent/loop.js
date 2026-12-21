@@ -174,7 +174,7 @@ export class AgentRun {
       if (results.length) await (this.rt.endTurn ? this.rt.endTurn(results.map((x) => x.app)) : this.rt.run(async () => {}));
       this.stats.turns++; this.stats.tool_calls += results.length;
       if (r) this.stats.model_ms += r.ms;
-      this.emit({ type: "turn", n: turn, ms: r?.ms ?? null, first_token_ms: r?.firstTokenMs ?? null, tool_calls: results.map((x) => x.call.function.name), interrupted: signal.aborted });
+      this.emit({ type: "turn", n: turn, ms: r?.ms ?? null, first_token_ms: r?.firstTokenMs ?? null, sent_ms: r?.sentMs ?? null, bytes: r?.usage?.bytes ?? null, input: r?.usage?.input ?? null, tool_calls: results.map((x) => x.call.function.name), interrupted: signal.aborted });
       if (results.length) record(t, r?.text ?? "", results, this.seen, this.id);
       if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log) || this.fallback?.take(err, this)) continue; throw err; }
       if (signal.aborted) continue;
@@ -274,27 +274,25 @@ export class AgentRun {
       this.appsUsed.add(app);
       this.rt.usage?.action({ tool, app, steps: p.plan?.steps, ok, failed: out.failed, error: ok ? null : out.text, at: t0, ms: Date.now() - t0, client: "agent" });
     }
-    this.emit({ type: "tool", name, state: ok ? "done" : "failed", ms: Date.now() - t0, note: out.text.slice(0, 300) });
+    this.emit({ type: "tool", name, state: ok ? "done" : "failed", ms: Date.now() - t0, note: out.text.slice(0, 300), ...(out.timing && { timing: out.timing }) });
     return { call, ...out };
   }
 
   async observe({ app, screenshot }) {
-    const { text, png } = await observeApp(this.rt.engine.x, { app, screenshot });
-    const image = await this.shots.fit(app, png, { keepSize: quotesPixels(text) });
-    // A picture to draw: where the canvas is, in the pixels of the screenshot the planner sees (canvas.js).
-    const canvas = png && this.canDraw && (this.drawing || wantsDraw(this.saidMessages())) ? canvasNote(png, this.shots.scaleOf(app)) : "";
-    return { app, text: `ok: state of ${app} follows`, state: canvas ? `${text}\n\n${canvas}` : text, image };
+    const { text, png, timing } = await observeApp(this.rt.engine.x, { app, screenshot }), f0 = Date.now();
+    const image = await this.shots.fit(app, png, { keepSize: quotesPixels(text) }); timing.fit_ms = Date.now() - f0;
+    const canvas = png && this.canDraw && (this.drawing || wantsDraw(this.saidMessages())) ? canvasNote(png, this.shots.scaleOf(app)) : ""; // a picture to draw: the canvas in the planner's screenshot pixels (canvas.js)
+    return { app, text: `ok: state of ${app} follows`, state: canvas ? `${text}\n\n${canvas}` : text, image, timing };
   }
 
   async plan(plan, signal, slot = 0) {
     const res = await this.rt.engine.plan(plan, { signal, onStep: (s) => this.onStep(s, slot) });
-    const notes = res.events.map(stepNote).join("; ");
-    const text = res.ok ? `ok: ${notes} (${res.total_ms} ms)` : `failed: ${res.failed.error}`;
-    return { app: plan.app, text, state: res.state, image: await this.shots.fit(plan.app, res.image), failed: res.failed };
+    const notes = res.events.map(stepNote).join("; "), text = res.ok ? `ok: ${notes} (${res.total_ms} ms)` : `failed: ${res.failed.error}`;
+    const f0 = Date.now(), image = await this.shots.fit(plan.app, res.image); // timing: where the act spent its time (bench/speed)
+    return { app: plan.app, text, state: res.state, image, failed: res.failed, timing: { ...res.timing, fit_ms: Date.now() - f0, steps: res.events.map((e) => [/(\w+)/.exec(e.step)?.[1] ?? "?", e.ms]) } };
   }
 
-  // Step event for the HUD, with the target in global screen points and the planner's agent name.
-  // Calls after the first in a turn may run at the same time, so each shows its own cursor.
+  // HUD step event: target in global screen points, the planner's agent name; calls of one turn may overlap, so each gets its own cursor.
   async onStep(step, slot = 0) {
     const ev = await resolveStep(this.rt.engine.x, this.latest.get(step.app), step);
     this.emit({ ...ev, agent: slot ? `${this.agent} ${slot + 1}` : this.agent, agent_id: `planner:${this.agent}${slot ? `#${slot + 1}` : ""}` });
