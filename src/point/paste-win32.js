@@ -1,5 +1,5 @@
 // Windows half of the visible forward (paste.js): one STA PowerShell finds the app's main window (process
-// name, then window title), wins the foreground with AttachThreadInput (an Alt tap would put some apps'
+// name, then window title; an app in the tray or a Store app is opened first), wins the foreground with AttachThreadInput (an Alt tap would put some apps'
 // menus in keyboard mode), checks before every key that the window is still in front, pastes each image
 // (bitmap plus PNG on the clipboard) and then the words with Ctrl+V, and puts the clipboard's text or
 // image back. Nothing is sent. Arguments travel as JSON in an environment variable (Chinese stays intact).
@@ -35,9 +35,19 @@ public static class OsdFront {
 }
 '@
 $want = [string]$a.app
-$cands = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 }
-$p = $cands | Where-Object { $_.ProcessName -ieq $want -or $_.ProcessName -ieq ($want -replace '\s', '') } | Select-Object -First 1
-if (-not $p) { $p = $cands | Where-Object { $_.MainWindowTitle -like "*$want*" } | Select-Object -First 1 }
+function Find { $c = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 }
+  $r = $c | Where-Object { $_.ProcessName -ieq $want -or $_.ProcessName -ieq ($want -replace '\s', '') } | Select-Object -First 1
+  if (-not $r) { $r = $c | Where-Object { $_.MainWindowTitle -like "*$want*" } | Select-Object -First 1 }
+  $r }
+$p = Find
+if (-not $p) {
+  # Running in the tray (no main window) or a Store app: open it the way the Start menu does, then wait for its window.
+  $run = Get-Process | Where-Object { $_.ProcessName -ieq $want -and $_.Path } | Select-Object -First 1
+  $pkg = if ($run) { Get-AppxPackage | Where-Object { $_.InstallLocation -and $run.Path.StartsWith($_.InstallLocation) } | Select-Object -First 1 }
+  if ($pkg) { $id = @((Get-AppxPackageManifest $pkg).Package.Applications.Application)[0].Id; Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!$id" }
+  elseif ($run) { Start-Process $run.Path }
+  for ($i = 0; $i -lt 25 -and -not $p; $i++) { Start-Sleep -Milliseconds 400; $p = Find }
+}
 if (-not $p) { throw "no open window of $want" }
 $h = $p.MainWindowHandle
 if ([OsdFront]::IsIconic($h)) { [void][OsdFront]::ShowWindow($h, 9) }
