@@ -10,7 +10,8 @@ extension AgentClient {
         guard case .final(let run, let ok, let text, let code) = event,
               let data = payload.data(using: .utf8),
               let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [event] }
-        return [event, .speak(runID: run, kind: "final", text: spokenResult(o, ok: ok, card: text, code: code))]
+        let said = AppLanguage.answering(o["lang"] as? String) { spokenResult(o, ok: ok, card: text, code: code) }
+        return [event, .speak(runID: run, kind: "final", text: said)]
     }
 
     private static func decodeSpeak(_ payload: String) -> AgentEvent? {

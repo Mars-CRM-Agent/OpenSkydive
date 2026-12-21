@@ -51,7 +51,19 @@ same take does show the earlier rings, as annotations that build up. When the ta
 heard until the next mark (the last one with the whole request), so the files match what was on screen.
 
 The planner sees one `[Point shots: ...]` line with the batch, the marked images and the forward mode, and has
-the `forward_points` tool.
+the `forward_points` and `mark_screen` tools.
+
+## Circling a spot on screen
+
+"圈出这里", "圈出鼠标所在的位置" or "circle where my mouse is", typed or spoken, gives the planner `mark_screen`
+(`src/point/mark.js`; offered for circling words such as 圈, 标出, 标注, 框出, circle, highlight, or whenever the request
+carries point shots). With no coordinates it circles the newest point mark, else the pointer the bar sent with the
+request, else the pointer a point shot finds; `x`/`y` circle another spot in screen coordinates. The service
+publishes `{type: "mark", x, y, seconds, label?}` on `GET /events`, and the app draws a numbered red ring there on its
+own click-through overlay (macOS `PointMarks.circle`, Windows `PointMarks.Circle`), separate from the take's live
+marks, so a take that starts or ends does not clear it. The ring fades after `seconds` (default 6, 2-30). Nothing
+moves, nothing comes to the front, nothing is typed. Before v0.1.37 the planner had only `forward_points` and
+answered that it had no annotation tool.
 
 ## Forwarding
 

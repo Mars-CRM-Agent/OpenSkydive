@@ -16,6 +16,9 @@ final class PointOverlay {
     private var tick: Timer?
     private var fadeTask: Task<Void, Never>?
 
+    /// Rings on screen now.
+    var count: Int { marks.count }
+
     /// A shot was taken at `at` (global points, top-left origin on the main display).
     func add(_ n: Int, at: CGPoint, words: String) {
         fadeTask?.cancel()

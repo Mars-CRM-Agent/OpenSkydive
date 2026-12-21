@@ -16,6 +16,8 @@ enum AgentEvent {
     /// Spoken feedback (src/agent/narrate.js): "start", "steer", "progress", and "final" right after a final event,
     /// with the result card's credit sentences before the answer cut for speech (AgentClient+Speech.swift).
     case speak(runID: String?, kind: String, text: String)
+    /// A ring the planner drew on screen (mark_screen, src/point/mark.js): global points, shown for `seconds`.
+    case mark(runID: String?, point: CGPoint, label: String?, seconds: Double)
 }
 
 /// `refused`: the service will not start it until the user acts; "permission" is a hosted run while the macOS helper
@@ -126,6 +128,9 @@ struct AgentClient {
                          label: (o["label"] ?? o["description"]) as? String, point: point(o))
         case "text", "delta":
             return .text(runID: run, delta: (o["delta"] ?? o["text"]) as? String ?? "")
+        case "mark":
+            guard let p = point(o) else { return nil }
+            return .mark(runID: run, point: p, label: o["label"] as? String, seconds: (o["seconds"] as? Double) ?? 6)
         case "final", "done", "answer":
             // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
             // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
@@ -141,14 +146,19 @@ struct AgentClient {
                 : (o["text"] ?? o["answer"]) as? String ?? ""
             let ok = o["ok"] as? Bool ?? true
             let billing = o["billing"] as? [String: Any]
-            // A code's own sentence stays as it is, with what the task cost after it (issue #43).
-            let said = ["no_model", "no_plan", "no_agent"].contains(code ?? "")
-                ? ([text] + (billing.map { CloudFallbackText.credits($0, before: true) } ?? [])).joined(separator: " ")
-                : CloudFallbackText.wrap(text, ok: ok, fallback: o["fallback"] as? [String: Any], billing: billing)
-            return .final(runID: run, ok: ok, text: said, code: code)
+            return AppLanguage.answering(o["lang"] as? String) { finalEvent(o, run: run, code: code, text: text, ok: ok, billing: billing) }
         default:
             return nil
         }
+    }
+
+    /// The final event; its card sentences are built in the language of the run's words (the event's `lang`).
+    private static func finalEvent(_ o: [String: Any], run: String?, code: String?, text: String, ok: Bool, billing: [String: Any]?) -> AgentEvent {
+        // A code's own sentence stays as it is, with what the task cost after it (issue #43).
+        let said = ["no_model", "no_plan", "no_agent"].contains(code ?? "")
+            ? ([text] + (billing.map { CloudFallbackText.credits($0, before: true) } ?? [])).joined(separator: " ")
+            : CloudFallbackText.wrap(text, ok: ok, fallback: o["fallback"] as? [String: Any], billing: billing)
+        return .final(runID: run, ok: ok, text: said, code: code)
     }
 
     private static func point(_ o: [String: Any]) -> CGPoint? {
@@ -166,7 +176,7 @@ struct AgentClient {
 extension AgentEvent {
     var runID: String? {
         switch self {
-        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _), .speak(let r, _, _): return r
+        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _), .speak(let r, _, _), .mark(let r, _, _, _): return r
         }
     }
 }

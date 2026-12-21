@@ -35,6 +35,8 @@ final class PointMarks {
     private var lastShot = Date.distantPast
     private let model: HUDModel
     private let overlay = PointOverlay()
+    /// Rings the planner drew (mark_screen): their own overlay, so a take that begins or ends never clears them.
+    private let circles = PointOverlay()
 
     init(model: HUDModel) { self.model = model }
 
@@ -67,6 +69,12 @@ final class PointMarks {
         var out: [String: Any] = ["mode": model.settings.pointForwardMode]
         if let batch { out["batch"] = batch } else if taken > 0 { out["taken"] = taken }
         return out
+    }
+
+    /// The planner circled a spot (src/point/mark.js): a numbered ring with `label` under it, gone after `seconds`.
+    func circle(_ at: CGPoint, label: String?, seconds: Double) {
+        circles.add(circles.count + 1, at: at, words: label ?? "")
+        circles.finish(after: max(2, min(30, seconds)))
     }
 
     /// Voice mode ended: stop watching clicks.

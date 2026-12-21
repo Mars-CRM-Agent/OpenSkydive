@@ -39,6 +39,8 @@ public sealed class PointMarks
     readonly Func<string> said;
     readonly Action<int> onShot;
     readonly PointOverlay overlay;
+    // Rings the planner drew (mark_screen): their own overlay, so a take that begins or ends never clears them.
+    readonly PointOverlay circles;
     DispatcherQueueTimer? clickTimer;
     bool buttonDown;
     DateTime lastShot = DateTime.MinValue;
@@ -54,6 +56,14 @@ public sealed class PointMarks
         this.said = said;
         this.onShot = onShot;
         overlay = new PointOverlay(dispatcher);
+        circles = new PointOverlay(dispatcher);
+    }
+
+    /// <summary>The planner circled a spot (src/point/mark.js): a numbered ring with the label under it, gone after <paramref name="seconds"/>.</summary>
+    public void Circle(int x, int y, string? label, double seconds)
+    {
+        circles.Add(circles.Count + 1, x, y, label ?? "");
+        circles.Finish(Math.Clamp(seconds, 2, 30));
     }
 
     /// <summary>A take starts: count words afresh and, when clicks mark, watch the left button.</summary>

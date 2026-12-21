@@ -26,6 +26,9 @@ internal sealed class PointOverlay
 
     public PointOverlay(DispatcherQueue dispatcher) { this.dispatcher = dispatcher; }
 
+    /// <summary>Rings on screen now.</summary>
+    public int Count => marks.Count;
+
     /// <summary>A shot was taken at (x, y) physical pixels.</summary>
     public void Add(int n, int x, int y, string words)
     {

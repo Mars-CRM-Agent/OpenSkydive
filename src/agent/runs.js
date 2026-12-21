@@ -29,7 +29,7 @@ import { Reach } from "./reach.js";
 import { EarlyActions } from "./early.js";
 import { preflightFor } from "./preflight.js";
 import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.js";
-import { Narrator, briefAnswer } from "./narrate.js";
+import { Narrator, briefAnswer, wordsLang } from "./narrate.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -60,7 +60,7 @@ export class RunManager {
   }
 
   publish(e) {
-    const ev = { seq: ++this.seq, ...e, ...(e.type === "final" && typeof e.text === "string" && { spoken: briefAnswer(e.text) }) };
+    const ev = { seq: ++this.seq, ...e, ...(e.type === "final" && typeof e.text === "string" && { spoken: briefAnswer(e.text) }), ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
     this.events.push(ev);
     const line = ev.type === "speak" ? ev.text : ev.type === "final" ? ev.spoken : null;
     if (typeof line === "string" && line.trim()) { this.voiced.push({ at: Date.now(), text: line }); this.voiced.splice(0, this.voiced.length - 6); }
