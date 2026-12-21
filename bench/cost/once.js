@@ -16,6 +16,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadScenario } from "../compare-video/lib/scenarios.js";
+import { runEvents, compactTrace } from "../speed/events.js";
 
 const args = process.argv.slice(2);
 const flag = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -65,8 +66,9 @@ async function main() {
       pass: !!passAt, pass_ms: passAt ? passAt - t0 : null, run_ms: res.ms ?? Date.now() - t0, detail,
       said_done: res.ok === true, false_done: res.ok === true && !passAt, state: res.state ?? null, code: res.code ?? null,
       answer: String(res.text ?? "").slice(0, 300), turns: res.turns ?? null, tool_calls: res.tool_calls ?? null, model_ms: res.model_ms ?? null,
-      usage: res.usage ?? null,
+      usage: res.usage ?? null, run_id,
     });
+    row.trace = compactTrace(await runEvents(BASE, run_id)); // the time split (bench/speed/split.js)
   } catch (e) {
     row.error = e.message; // a harness fault: the row says nothing about the planner
   } finally {
