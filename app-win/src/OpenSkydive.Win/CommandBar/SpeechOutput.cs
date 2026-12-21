@@ -11,7 +11,8 @@ namespace OpenSkydive.CommandBar;
 /// and a screenshot-mode planner sends no voice. <see cref="BargeIn"/> stops it when a partial take holds words this
 /// voice did not say, and the rest of that generation is dropped; <see cref="RecentLines"/> (the model's transcription)
 /// goes with each take to POST /agent/intent, which leaves out a take that is only the echo (src/agent/voicecmd.js).
-/// OPENSKYDIVE_SPEECH_LOG=&lt;file&gt; appends what is played and when it stops.
+/// OPENSKYDIVE_SPEECH_LOG=&lt;file&gt; appends what is played and when it stops; OPENSKYDIVE_VOICE_DEVICE=&lt;part of a
+/// playback device name&gt; plays on that device instead of the default (a recording takes it from a virtual cable).
 /// </summary>
 public sealed class SpeechOutput : IDisposable
 {
@@ -34,6 +35,11 @@ public sealed class SpeechOutput : IDisposable
     [DllImport("winmm.dll")] static extern uint waveOutWrite(nint hwo, nint pwh, uint cbwh);
     [DllImport("winmm.dll")] static extern uint waveOutReset(nint hwo);
     [DllImport("winmm.dll")] static extern uint waveOutClose(nint hwo);
+    [DllImport("winmm.dll")] static extern uint waveOutGetNumDevs();
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern uint waveOutGetDevCapsW(nint uDeviceID, ref WAVEOUTCAPS pwoc, uint cbwoc);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct WAVEOUTCAPS { public ushort wMid, wPid; public uint vDriverVersion; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szPname; public uint dwFormats; public ushort wChannels, wReserved1; public uint dwSupport; }
 
     readonly object gate = new();
     readonly string? logPath = Environment.GetEnvironmentVariable("OPENSKYDIVE_SPEECH_LOG");
@@ -141,9 +147,22 @@ public sealed class SpeechOutput : IDisposable
         if (device != 0 && rate == sampleRate) return true;
         if (device != 0) { waveOutReset(device); Reap(); waveOutClose(device); device = 0; }
         var fmt = new WAVEFORMATEX { wFormatTag = 1, nChannels = 1, nSamplesPerSec = (uint)sampleRate, wBitsPerSample = 16, nBlockAlign = 2, nAvgBytesPerSec = (uint)sampleRate * 2 };
-        if (waveOutOpen(out device, WAVE_MAPPER, ref fmt, 0, 0, CALLBACK_NULL) != 0) { device = 0; Log("wave-out failed"); return false; }
+        if (waveOutOpen(out device, Device(), ref fmt, 0, 0, CALLBACK_NULL) != 0) { device = 0; Log("wave-out failed"); return false; }
         rate = sampleRate;
         return true;
+    }
+
+    // The default playback device, or the first whose name holds OPENSKYDIVE_VOICE_DEVICE (names are cut at 31 characters).
+    static uint Device()
+    {
+        var want = Environment.GetEnvironmentVariable("OPENSKYDIVE_VOICE_DEVICE");
+        if (string.IsNullOrEmpty(want)) return WAVE_MAPPER;
+        for (uint i = 0; i < waveOutGetNumDevs(); i++)
+        {
+            var caps = new WAVEOUTCAPS();
+            if (waveOutGetDevCapsW((nint)i, ref caps, (uint)Marshal.SizeOf<WAVEOUTCAPS>()) == 0 && caps.szPname.Contains(want, StringComparison.OrdinalIgnoreCase)) return i;
+        }
+        return WAVE_MAPPER;
     }
 
     // Buffers the device finished are released, in order; the last one ends the line.
