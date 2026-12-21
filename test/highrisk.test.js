@@ -48,17 +48,17 @@ test("guarded executors refuse every input method on a high-risk app and send no
     async drag(app) { sent.push(["drag", app]); return "ok"; },
     async strokes(app, lines) { for (const l of lines) await this.drag(app, l[0], l[1]); return String(lines.length); },
     async ax(app) { sent.push(["ax", app]); return "tree"; },
-    async op(name, args) { sent.push(["op", name, args.app]); return {}; },
+    client: { async call(op, args) { sent.push(["op", op, args.app]); return {}; } },
   };
   const rawStrokes = x.strokes;
   guardInputs(x, { resolve: null });
   await assert.rejects(x.click("Safari", [1, 2]), (e) => e instanceof HighRiskError && /^high-risk: Safari is a browser/.test(e.message));
   // strokes calls this.drag: the replaced drag still checks, even with the outer check skipped.
   await assert.rejects(rawStrokes.call(x, "Terminal", [[[0, 0], [1, 1]]]), /high-risk: Terminal is a terminal/);
-  await assert.rejects(x.op("type", { app: "chrome.exe", text: "x" }), /high-risk/);
+  await assert.rejects(x.client.call("type", { app: "C:\\Program Files\\Mozilla Firefox\\firefox.exe", text: "x" }), /high-risk: Firefox/);
   assert.deepEqual(sent, [], "nothing reached the executor");
   assert.equal(await x.ax("Safari"), "tree", "reads stay allowed");
-  await x.op("frame", { app: "Safari" });
+  await x.client.call("frame", { app: "Safari" });
   assert.equal(await x.click("Calculator", [1, 2]), "ok");
   assert.deepEqual(sent.map((s) => s[0]), ["ax", "op", "click"]);
   assert.equal(guardInputs(x), x, "guarding twice is a no-op");
@@ -66,7 +66,7 @@ test("guarded executors refuse every input method on a high-risk app and send no
 
 test("the native executor from createExecutor never sends a high-risk app's input to the helper", async () => {
   const path = socketPath();
-  const h = await fakeHelper(path);
+  const h = await fakeHelper(path, { type: (req) => { if (req.app === "火狐浏览器") throw new Error("no running app or program named 火狐浏览器"); return {}; } });
   const x = createExecutor({ backend: "native", socket: path, launchWaitMs: 500 });
   assert.ok(x instanceof NativeExecutor);
   try {
@@ -78,6 +78,10 @@ test("the native executor from createExecutor never sends a high-risk app's inpu
     assert.deepEqual(h.seen, [], "the helper got no request at all");
     await x.click("com.apple.calculator", [5, 5]);
     assert.equal(h.seen.at(-1).op, "click");
+    // A name only the Start menu knows (Windows) is checked by the .exe it resolves to.
+    x.findApp = async () => "C:\\Program Files\\Mozilla Firefox\\firefox.exe";
+    await assert.rejects(x.type("火狐浏览器", "x"), /high-risk: Firefox/);
+    assert.deepEqual(h.seen.filter((r) => r.op === "type").map((r) => r.app), ["火狐浏览器"], "only the unknown name reached the helper, never firefox.exe");
   } finally { await x.close(); h.close(); }
 });
 
