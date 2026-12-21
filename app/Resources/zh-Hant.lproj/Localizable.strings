@@ -304,7 +304,7 @@
 "Vocabulary" = "詞庫";
 "Speak replies aloud" = "語音播報回覆";
 "Voice feedback" = "語音回饋";
-"Tasks you start by voice answer by voice: what is starting, how it goes and the result, with what it cost. Typed tasks speak only the result. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off." = "用語音發起的任務會用語音回應：開始做什麼、進度如何、結果怎樣，以及花了多少點數。打字發起的任務只播報結果。直接說話即可打斷；說「別說話了」或點指令列的喇叭按鈕即可關閉。";
+"With Live video on (Settings > Model), the live model speaks as it works, in its own voice: what it starts, how it goes and the result. In screenshot mode nothing is spoken. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off." = "開啟即時影像（設定 > 模型）後，即時模型會邊做邊用自己的聲音說：開始做什麼、進度如何、結果怎樣。截圖模式下不出聲。直接說話即可打斷；說「別說話了」或點指令列的喇叭按鈕即可關閉。";
 "Voice feedback is on: click to mute" = "語音回饋已開啟：按一下靜音";
 "Voice feedback is off: click to turn it on" = "語音回饋已關閉：按一下開啟";
 "Voice feedback on" = "語音回饋已開啟";
@@ -942,3 +942,9 @@
 "Mars Voice unavailable · listening with %@ on this computer" = "Mars 語音無法使用 · 改用本機 %@ 聆聽";
 "Use an on-device model when Mars Voice is unavailable" = "Mars 語音無法使用時改用本機模型";
 "Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR." = "斷線、額度用完或回應太慢時，Mars 語音會把這次輸入交給你已下載的最佳本機模型，在這台 Mac 上執行，不耗額度。尚未下載模型時會自動下載一個：記憶體 16 GB 以上下載 Qwen3-ASR，否則下載 X-ASR。";
+
+/* Voice menu > Voice output (VoiceOutput.swift) */
+"Voice output · Live video only" = "語音輸出 · 僅即時影像";
+"Model's own voice" = "模型預設聲音";
+"Female" = "女聲";
+"Male" = "男聲";

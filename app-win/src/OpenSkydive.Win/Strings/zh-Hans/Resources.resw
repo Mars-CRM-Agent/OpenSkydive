@@ -91,7 +91,7 @@
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>恢复默认快捷键</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 语音识别</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>语音反馈</value></data>
-  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>语音反馈：用语音发起的任务会用语音回应（开始做什么、进展如何、结果怎样，以及花了多少积分）；打字发起的任务只播报结果。直接说话即可打断；说“别说话了”或点指令栏的喇叭按钮即可关闭。</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>语音反馈：打开实时视频（设置 &gt; 模型）后，实时模型会边做边用自己的声音说：开始做什么、进展如何、结果怎样。截图模式下不出声。直接说话即可打断；说“别说话了”或点指令栏的喇叭按钮即可关闭。</value></data>
   <data name="Voice_FeedbackOn" xml:space="preserve"><value>语音反馈已打开</value></data>
   <data name="Voice_FeedbackOff" xml:space="preserve"><value>语音反馈已关闭</value></data>
   <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>语音反馈已打开：点按静音</value></data>
@@ -762,4 +762,8 @@
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**中英混说最准**，并**用你的词汇表**认出产品名；每次停顿后出字；约需 2 GB 内存</value></data>
   <data name="Rt_Fastandaccurate" xml:space="preserve"><value>又快又准</value></data>
   <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**中英混说识别准**，**自带标点**，占用内存少；每次停顿后出字；int8</value></data>
+  <data name="VoiceOutput_Header" xml:space="preserve"><value>语音输出 · 仅实时视频</value></data>
+  <data name="VoiceOutput_Default" xml:space="preserve"><value>模型默认声音</value></data>
+  <data name="VoiceOutput_Female" xml:space="preserve"><value>女声</value></data>
+  <data name="VoiceOutput_Male" xml:space="preserve"><value>男声</value></data>
 </root>

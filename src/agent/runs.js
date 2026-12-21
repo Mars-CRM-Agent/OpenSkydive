@@ -7,7 +7,7 @@ import { AgentRun } from "./loop.js";
 import { ChatBrain } from "./chat.js";
 import { RealtimeBrain } from "./realtime.js";
 import { DoubaoBrain } from "./doubao.js";
-import { agentSettings, plannerConfig, systemPrompt, AgentMemory } from "./settings.js";
+import { agentSettings, plannerConfig, systemPrompt, AgentMemory, saveAgentSettings } from "./settings.js";
 import { Threads } from "./thread.js";
 import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
@@ -29,7 +29,7 @@ import { Reach } from "./reach.js";
 import { EarlyActions } from "./early.js";
 import { preflightFor } from "./preflight.js";
 import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.js";
-import { Narrator, briefAnswer } from "./narrate.js";
+import { VoiceOut } from "./voiceout.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -55,24 +55,26 @@ export class RunManager {
     this.early = new EarlyActions(rt); // "open X" started while the user still speaks (early.js)
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
-    this.voiced = []; // [{at, text}]: lines the apps were told to speak lately (speak events, final.spoken)
-    this.narrator = new Narrator((ev) => this.publish(ev), { instructionOf: (id) => this.runs.get(id)?.instruction }); // spoken feedback
+    this.voiceSubs = new Set(); // spoken feedback: a live-video planner's own voice and its settings (voiceout.js)
+    this.voice = new VoiceOut({ cast: (ev) => this.cast(ev), runOf: (b) => this.runOfBrain(b), save: rt?.cfg && ((v) => saveAgentSettings(rt, { voice: v }).voice) });
   }
 
   publish(e) {
-    const ev = { seq: ++this.seq, ...e, ...(e.type === "final" && typeof e.text === "string" && { spoken: briefAnswer(e.text) }) };
+    const ev = { seq: ++this.seq, ...e };
     this.events.push(ev);
-    const line = ev.type === "speak" ? ev.text : ev.type === "final" ? ev.spoken : null;
-    if (typeof line === "string" && line.trim()) { this.voiced.push({ at: Date.now(), text: line }); this.voiced.splice(0, this.voiced.length - 6); }
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);
-    this.narrator?.observe(ev);
+    if (ev.type === "final" && ev.run_id) this.voice.end(ev.run_id);
     if (e.source === "mcp") this.rt.log?.(`mcp-step ${e.agent ?? "unknown"} ${e.action ?? "step"}`);
     else this.rt.log?.(`agent ${e.run_id} ${e.type}${e.state ? ` ${e.state}` : ""}${e.name ? ` ${e.name}` : ""}`);
   }
 
-  /** What the apps may be saying aloud now: lines published in the last `ms` (voicecmd.js isEcho). */
-  voicedLately(ms = 15_000) { const since = Date.now() - ms; return this.voiced.filter((v) => v.at >= since).map((v) => v.text); }
+  voicedLately(ms = 15_000) { return this.voice.lately(ms); } // what the apps may be saying now (voicecmd.js isEcho)
+  // Voice events go only to GET /events listeners now, with no seq: never replayed, logged or traced.
+  listenVoice(fn) { this.voiceSubs.add(fn); return () => this.voiceSubs.delete(fn); }
+  cast(ev) { for (const s of this.voiceSubs) s(ev); }
+  // The unfinished run a realtime brain plans for: its own, else the run in progress (a fallback's new brain).
+  runOfBrain(b) { const r = [...this.runs.values()].find((x) => x.brain === b) ?? this.active; return r && !r.result ? r.id : null; }
 
   // Events after seq `after` (all kept events when undefined), then live ones until unsubscribed.
   subscribe(fn, after) {
@@ -105,7 +107,8 @@ export class RunManager {
     if (this.brains.planner) return this.brains.planner(p);
     if (p.realtime) {
       if (!(settings.realtime ?? this.rt.cfg.agent?.realtime)) throw new Error(`provider "${p.name}" is a realtime brain; enable agent.realtime in the config first`);
-      return p.realtime === "doubao" ? new DoubaoBrain(p) : new RealtimeBrain(p);
+      const b = p.realtime === "doubao" ? new DoubaoBrain({ ...p, speech: settings.voice }) : new RealtimeBrain({ ...p, speech: settings.voice });
+      return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v) }); // its own voice is the spoken feedback
     }
     return new ChatBrain(plannerConfig(p, settings));
   }
@@ -267,7 +270,6 @@ export class RunManager {
   }
 
   resetMemory() { this.threads.reset(); }
-
   deciderInfo() { return deciderInfo(this); }
 
   setDecider(body = {}) {

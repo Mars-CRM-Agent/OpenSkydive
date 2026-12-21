@@ -46,6 +46,8 @@ public sealed class AppPrefs
     /// <summary>Speak command bar replies aloud using the system speech synthesizer.</summary>
     /// <summary>Voice feedback (HudModel.Speech): on by default since 2026-12-21.</summary>
     public bool SpeakReplies { get; set; }
+    /// <summary>Loudness of the live model's voice, 0.1 to 1 (change_settings voice_volume: "小声一点").</summary>
+    public double VoiceVolume { get; set; } = 1.0;
     /// <summary>1 once SpeakReplies was turned on as the new default (AppPrefs.Load).</summary>
     public int VoiceFeedbackDefaults { get; set; }
     public bool AutoDownloadUpdates { get; set; } = true;
