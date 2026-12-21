@@ -96,6 +96,7 @@ public sealed partial class HudModel
         var rewrite = AppPrefs.Shared.VoiceRewrite;
         var vocabulary = Vocabulary.Terms(AppPrefs.Shared.Vocabulary);
         var spoken = SpeechOutput.Shared.RecentLines;
+        SpeechOutput.Shared.BargeIn(heard); // engines without partial results interrupt when the words arrive whole
         if (!checkIntent)
         {
             if (!rewrite) { DeliverPushToTalk(heard); return; }

@@ -162,6 +162,8 @@ extension HUDModel {
     private func deliver(_ heard: String) {
         NSLog("OpenSkydive: voice take heard: \(heard)")
         SpeechOutput.shared.note("take heard \(heard) (speaking \(SpeechOutput.shared.isSpeaking))")
+        // Engines without partial results (Mars Voice) interrupt here, when the user's words arrive whole.
+        SpeechOutput.shared.bargeIn(heard)
         let rewrite = settings.voiceRewrite, vocabulary = voice.vocabulary
         let spoken = SpeechOutput.shared.recentLines
         guard voice.checksIntent else {
