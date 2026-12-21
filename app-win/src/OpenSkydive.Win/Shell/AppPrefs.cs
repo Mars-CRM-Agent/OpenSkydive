@@ -35,6 +35,8 @@ public sealed class AppPrefs
     public string DoubaoAppId { get; set; } = "";
     public string Vocabulary { get; set; } = "";
     public bool VoiceRewrite { get; set; } = true;
+    /// <summary>Mars Voice moves to an on-device model when it cannot serve a take (src/voice/fallback.js).</summary>
+    public bool VoiceFallback { get; set; } = true;
     /// <summary>Speak command bar replies aloud using the system speech synthesizer.</summary>
     public bool SpeakReplies { get; set; }
     public bool AutoDownloadUpdates { get; set; } = true;

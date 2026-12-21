@@ -729,4 +729,7 @@
   <data name="Credits_SignInTip" xml:space="preserve"><value>登入即可開始免費試用：30 天 2,000 點數</value></data>
   <data name="Credits_FreeUsedUp" xml:space="preserve"><value>免費點數已用完 · 登入後繼續使用</value></data>
   <data name="Credits_FreeLeft" xml:space="preserve"><value>免費點數剩餘 {0}</value></data>
+  <data name="Voice_ListeningFallback" xml:space="preserve"><value>聆聽中 · {0} · 本機 · Mars 語音無法使用</value></data>
+  <data name="Voice_MarsFallback" xml:space="preserve"><value>Mars 語音無法使用時改用本機模型</value></data>
+  <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>斷線、額度用完或回應太慢時，Mars 語音會把這次輸入交給你已下載的最佳本機模型，在這台電腦上執行，不耗額度。尚未下載模型時，會自動下載 SenseVoice Small。</value></data>
 </root>

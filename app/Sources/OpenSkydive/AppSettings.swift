@@ -28,6 +28,8 @@ final class AppSettings: ObservableObject {
     @Published var speechEngine: String { didSet { d.set(speechEngine, forKey: "speechEngine") } }
     /// Volcengine speech App ID; its Access Token is in the Keychain (DoubaoASR).
     @Published var doubaoAppID: String { didSet { d.set(doubaoAppID, forKey: "doubaoAppID") } }
+    /// Mars Voice moves to an on-device model when it cannot serve a take (src/voice/fallback.js).
+    @Published var voiceFallback: Bool { didSet { d.set(voiceFallback, forKey: "voiceFallback") } }
     /// The user's voice vocabulary (Vocabulary): comma- or newline-separated terms and "heard => meant" fixes.
     @Published var vocabulary: String { didSet { d.set(vocabulary, forKey: "voiceVocabulary") } }
     /// Voice takes are rewritten (recognition errors fixed, fillers dropped) in the intent check's model call.
@@ -67,6 +69,7 @@ final class AppSettings: ObservableObject {
         speechLanguage = d.string(forKey: "speechLanguage") ?? SpeechLanguage.automatic
         speechEngine = d.string(forKey: "speechEngine") ?? "apple"
         doubaoAppID = d.string(forKey: "doubaoAppID") ?? ""
+        voiceFallback = d.object(forKey: "voiceFallback") as? Bool ?? true
         // "doubaoHotwords" is the vocabulary's key from when only Doubao took hotwords.
         vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true

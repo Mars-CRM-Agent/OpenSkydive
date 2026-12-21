@@ -26,13 +26,17 @@ public sealed class LocalAsr : IDisposable
     int lastSegment = -1;
     /// <summary>Mars Voice: errors read "Mars Voice: …" with the service's words looked up; null for a local model.</summary>
     readonly string? label;
+    /// <summary>Mars Voice moved the take to this on-device model (src/voice/fallback.js); null for a local model.</summary>
+    readonly Action<string>? onNotice;
 
     /// <summary>Callbacks arrive on a background thread. <paramref name="query"/>: more parameters for the service
     /// (Mars Voice: locale and phrases); <paramref name="label"/>: what errors are prefixed with (Mars Voice).</summary>
     public LocalAsr(string serviceUrl, string model, Action<string> onPartial, Action<string> onUtterance,
-        Action onFinished, Action<string> onError, IReadOnlyDictionary<string, string>? query = null, string? label = null)
+        Action onFinished, Action<string> onError, IReadOnlyDictionary<string, string>? query = null, string? label = null,
+        Action<string>? onNotice = null)
     {
         this.label = label;
+        this.onNotice = onNotice;
         this.onPartial = onPartial;
         this.onUtterance = onUtterance;
         this.onFinished = onFinished;
@@ -150,6 +154,11 @@ public sealed class LocalAsr : IDisposable
         {
             Fail(err.GetString() ?? "error", fromService: true);
             return false;
+        }
+        if (root.TryGetProperty("notice", out var notice) && notice.ValueKind == JsonValueKind.String)
+        {
+            onNotice?.Invoke(root.TryGetProperty("model", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() ?? "" : "");
+            return true;
         }
         var text = (root.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() ?? "" : "").Trim();
         var segment = root.TryGetProperty("segment", out var s) && s.TryGetInt32(out var n) ? n : 0;

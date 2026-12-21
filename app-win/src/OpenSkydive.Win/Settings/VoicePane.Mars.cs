@@ -27,6 +27,10 @@ internal sealed partial class VoicePane
         card.Trailing.Children.Add(account);
         var language = LanguageRow();
         card.Body.Children.Add(language);
+        var fallback = WindowChrome.MakeLabeledRow(Loc.T("Voice_MarsFallback"),
+            WindowChrome.MakeMacSwitch(AppPrefs.Shared.VoiceFallback, on => { AppPrefs.Shared.VoiceFallback = on; AppPrefs.Shared.Save(); }),
+            Loc.T("Voice_MarsFallbackDetail"));
+        card.Body.Children.Add(fallback);
 
         void Sync()
         {
@@ -35,6 +39,7 @@ internal sealed partial class VoicePane
             account.Content = Loc.T(MarsVoice.SignedIn ? "Voice_ChoosePlan" : "Voice_SignIn");
             account.Visibility = available ? Visibility.Collapsed : Visibility.Visible;
             language.Visibility = available && AppPrefs.Shared.SpeechEngine == MarsVoice.Engine ? Visibility.Visible : Visibility.Collapsed;
+            fallback.Visibility = language.Visibility;
             card.Sync();
         }
         marsSync = Sync;

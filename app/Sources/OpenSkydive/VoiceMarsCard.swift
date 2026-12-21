@@ -32,6 +32,9 @@ private struct MarsVoiceCard: View {
                     ForEach(SpeechLanguage.choices, id: \.id) { Text($0.name).tag($0.id) }
                 }
                 .frame(maxWidth: 360)
+                Toggle("Use an on-device model when Mars Voice is unavailable", isOn: $settings.voiceFallback)
+                Text("Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, SenseVoice Small downloads by itself.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .onAppear { mars.refresh() }

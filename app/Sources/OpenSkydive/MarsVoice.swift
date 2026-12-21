@@ -11,6 +11,8 @@ final class MarsVoice: ObservableObject {
     static let shared = MarsVoice()
     /// The engine id under AppSettings.speechEngine, and the model id the service knows it by.
     static let engine = "mars"
+    /// Posted (object: the on-device model id) when a take moves from Mars Voice to an on-device model.
+    static let fallbackNotice = Notification.Name("OpenSkydiveMarsVoiceFallback")
     private static let offeredKey = "marsVoiceOffered"
     /// The last answer, so a take right after launch, before the account is read, already uses Mars Voice.
     private static let availableKey = "marsVoiceAvailable"

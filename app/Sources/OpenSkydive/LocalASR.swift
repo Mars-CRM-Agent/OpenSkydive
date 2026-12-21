@@ -108,12 +108,18 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
         }
     }
 
-    private struct Result: Decodable { var text: String?; var segment: Int?; var is_final: Bool?; var is_eof: Bool?; var error: String? }
+    private struct Result: Decodable { var text: String?; var segment: Int?; var is_final: Bool?; var is_eof: Bool?; var error: String?; var notice: String?; var model: String? }
 
     /// Returns false once the stream is over (is_eof or an error).
     private func handle(_ message: String) -> Bool {
         guard let r = try? JSONDecoder().decode(Result.self, from: Data(message.utf8)) else { return true }
         if let error = r.error { onError("\(label): \(localizedLookup(error))"); return false }
+        // Mars Voice moved this take to an on-device model (src/voice/fallback.js): the bar says so.
+        if r.notice != nil {
+            let model = r.model ?? ""
+            DispatchQueue.main.async { NotificationCenter.default.post(name: MarsVoice.fallbackNotice, object: model) }
+            return true
+        }
         let text = (r.text ?? "").trimmingCharacters(in: .whitespaces)
         if r.is_final == true {
             if !text.isEmpty, (r.segment ?? 0) != lastSegment || r.is_eof != true {
