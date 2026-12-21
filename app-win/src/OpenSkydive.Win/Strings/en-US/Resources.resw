@@ -690,18 +690,30 @@
   <data name="Agent_SourceLocal" xml:space="preserve"><value>Local</value></data>
   <data name="Agent_SourceKey" xml:space="preserve"><value>Your API key</value></data>
   <data name="Fallback_TheModel" xml:space="preserve"><value>The model</value></data>
-  <data name="Fallback_TookOver_quota" xml:space="preserve"><value>{0} is out of quota or balance, so the cloud model {1} took over this task.</value></data>
-  <data name="Fallback_TookOver_key" xml:space="preserve"><value>The key for {0} is invalid or not allowed, so the cloud model {1} took over this task.</value></data>
-  <data name="Fallback_TookOver_busy" xml:space="preserve"><value>{0} kept saying it is busy (rate limited), so the cloud model {1} took over this task.</value></data>
-  <data name="Fallback_TookOver_network" xml:space="preserve"><value>{0} could not be reached (no network connection), so the cloud model {1} took over this task.</value></data>
-  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} did not answer properly, so the cloud model {1} took over this task.</value></data>
   <data name="Fallback_Failed_quota" xml:space="preserve"><value>{0} is out of quota or balance.</value></data>
+  <data name="Fallback_Failed_credits" xml:space="preserve"><value>This month's OpenSkydive credits are used up.</value></data>
+  <data name="Fallback_Failed_plan" xml:space="preserve"><value>The cloud model needs an OpenSkydive plan.</value></data>
   <data name="Fallback_Failed_key" xml:space="preserve"><value>The key for {0} is invalid or not allowed.</value></data>
+  <data name="Fallback_Failed_model" xml:space="preserve"><value>The service does not know the model name {0}.</value></data>
   <data name="Fallback_Failed_busy" xml:space="preserve"><value>{0} kept saying it is busy (rate limited).</value></data>
+  <data name="Fallback_Failed_timeout" xml:space="preserve"><value>{0} did not answer in time (timed out).</value></data>
+  <data name="Fallback_Failed_local" xml:space="preserve"><value>The local model server for {0} is not running.</value></data>
   <data name="Fallback_Failed_network" xml:space="preserve"><value>{0} could not be reached (no network connection).</value></data>
-  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} did not answer properly.</value></data>
-  <data name="Fallback_NextPlan" xml:space="preserve"><value>Choose a plan under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model.</value></data>
-  <data name="Fallback_NextSignIn" xml:space="preserve"><value>Sign in under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model.</value></data>
+  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} returned an error without saying why.</value></data>
+  <data name="Fallback_Next_quota" xml:space="preserve"><value>Top up with that provider, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_credits" xml:space="preserve"><value>Choose a bigger plan under Settings › Account, or use your own model under Settings › Model.</value></data>
+  <data name="Fallback_Next_plan" xml:space="preserve"><value>Choose a plan under Settings › Account, or use your own model under Settings › Model.</value></data>
+  <data name="Fallback_Next_key" xml:space="preserve"><value>Paste a valid key under Settings › Model.</value></data>
+  <data name="Fallback_Next_model" xml:space="preserve"><value>Check the model name under Settings › Model.</value></data>
+  <data name="Fallback_Next_busy" xml:space="preserve"><value>Wait a minute and try again, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_timeout" xml:space="preserve"><value>Check that the service is up and try again, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_local" xml:space="preserve"><value>Start the local model server (such as Ollama or LM Studio), then try again.</value></data>
+  <data name="Fallback_Next_network" xml:space="preserve"><value>Check the network and the address under Settings › Model, then try again.</value></data>
+  <data name="Fallback_Next_error" xml:space="preserve"><value>Try again in a moment, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_hosted" xml:space="preserve"><value>Try again in a moment.</value></data>
+  <data name="Fallback_Next_signin" xml:space="preserve"><value>Sign in again under Settings › Account.</value></data>
+  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} returned an error without saying why, so the cloud model {1} finished this task.</value></data>
+  <data name="Fallback_CloudFree" xml:space="preserve"><value>No credits were charged for the cloud model's part.</value></data>
   <data name="Fallback_OwnKeyFree" xml:space="preserve"><value>The call that failed used your own key or service, so no OpenSkydive credits were charged for it.</value></data>
   <data name="Fallback_Retried" xml:space="preserve"><value>{0} call(s) failed along the way and were retried, and the task finished.</value></data>
   <data name="Fallback_NotFinished" xml:space="preserve"><value>This task could not be finished.</value></data>

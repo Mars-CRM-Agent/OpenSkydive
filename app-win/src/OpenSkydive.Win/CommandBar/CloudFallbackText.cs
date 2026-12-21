@@ -4,16 +4,16 @@ using OpenSkydive.Win.Shell;
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
-/// What the command bar says when a task had trouble (src/agent/fallback.js and receipts.js, issue #43). Founder
-/// 2026-12-21: a task that recovered (the cloud model took over, or a call was retried) never reads as failed; it
-/// says what happened, that it was recovered, and what the failed calls cost. A task that really could not finish
-/// says so and still says what it cost. Credits come only from the final event's <c>billing</c>, built from the
-/// server's receipts; without it nothing is said about credits. app/Sources/OpenSkydive/CloudFallbackText.swift is
-/// the macOS twin.
+/// What the command bar says when a task had trouble (src/agent/fallback.js, failure.js and receipts.js, issue #43).
+/// Founder 2026-12-21: say exactly what went wrong and what to do next; a cause that can be named is told, not handed
+/// to the cloud model, and nothing is charged while a task recovers. A task the cloud model finished (only for a
+/// cause that cannot be named) says so and what its part cost. Credits come only from the final event's
+/// <c>billing</c>, built from the server's receipts; without it nothing is said about credits.
+/// app/Sources/OpenSkydive/CloudFallbackText.swift is the macOS twin.
 /// </summary>
 public static class CloudFallbackText
 {
-    static readonly string[] Reasons = ["quota", "key", "busy", "network"];
+    static readonly string[] Reasons = ["quota", "credits", "plan", "key", "model", "busy", "timeout", "local", "network"];
 
     public static string Wrap(string answer, bool ok, JsonElement? fallback, JsonElement? billing)
     {
@@ -21,14 +21,15 @@ public static class CloudFallbackText
             ? (Reasons.Contains(r.GetString()) ? r.GetString()! : "error") : null;
         var from = (fallback is { } f2 ? Str(f2, "from") : null) ?? Loc.T("Fallback_TheModel");
         var to = fallback is { } f3 ? Str(f3, "to") : null;
+        var hosted = fallback is { } f4 && f4.TryGetProperty("hosted", out var h) && h.ValueKind == JsonValueKind.True;
         var said = new List<string>();
         var detail = answer;
         if (ok)
         {
             if (reason is not null && to is not null)
             {
-                said.Add(string.Format(Loc.T($"Fallback_TookOver_{reason}"), from, to));
-                said.Add(Loc.T("Fallback_OwnKeyFree"));
+                said.Add(string.Format(Loc.T("Fallback_TookOver_error"), from, to));
+                if (Num(billing, "waived") is > 0) said.Add(Loc.T("Fallback_CloudFree"));
             }
             else if (Num(billing, "failed") is > 0 and var failed)
                 said.Add(string.Format(Loc.T("Fallback_Retried"), failed));
@@ -36,10 +37,13 @@ public static class CloudFallbackText
         }
         else
         {
-            said.Add(reason is not null ? string.Format(Loc.T($"Fallback_Failed_{reason}"), from) : Loc.T("Fallback_NotFinished"));
-            if (fallback is { } g && Str(g, "gap") is { } gap)
-                said.Add(gap == "no_plan" ? Loc.T("Fallback_NextPlan") : Loc.T("Fallback_NextSignIn"));
-            if (reason is not null && to is null) said.Add(Loc.T("Fallback_OwnKeyFree"));
+            if (reason is not null)
+            {
+                said.Add(string.Format(Loc.T($"Fallback_Failed_{reason}"), from));
+                said.Add(Loc.T(NextStep(reason, hosted)));
+                if (!hosted) said.Add(Loc.T("Fallback_OwnKeyFree"));
+            }
+            else said.Add(Loc.T("Fallback_NotFinished"));
             if (billing is { } b) said.AddRange(Credits(b, before: true));
             var raw = answer.StartsWith("Error: ") ? answer[7..] : answer;
             detail = raw.Length == 0 ? "" : string.Format(Loc.T("Fallback_Details"), raw);
@@ -63,6 +67,16 @@ public static class CloudFallbackText
         else if (failed == 0 && before)
             yield return Loc.T("Fallback_NoCharge");
     }
+
+    /// <summary>The resource key of what the user can do next. A hosted model's own trouble only waits.</summary>
+    public static string NextStep(string reason, bool hosted) => reason switch
+    {
+        "quota" or "credits" or "plan" or "model" or "local" => $"Fallback_Next_{reason}",
+        "key" => hosted ? "Fallback_Next_signin" : "Fallback_Next_key",
+        _ when hosted => "Fallback_Next_hosted",
+        "busy" or "timeout" or "network" => $"Fallback_Next_{reason}",
+        _ => "Fallback_Next_error",
+    };
 
     static string? Str(JsonElement o, string name) =>
         o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

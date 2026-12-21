@@ -690,18 +690,30 @@
   <data name="Agent_SourceLocal" xml:space="preserve"><value>本機</value></data>
   <data name="Agent_SourceKey" xml:space="preserve"><value>自己的金鑰</value></data>
   <data name="Fallback_TheModel" xml:space="preserve"><value>所選模型</value></data>
-  <data name="Fallback_TookOver_quota" xml:space="preserve"><value>{0} 的額度或餘額用完了，這次改用雲端模型 {1} 完成。</value></data>
-  <data name="Fallback_TookOver_key" xml:space="preserve"><value>{0} 的金鑰無效或沒有權限，這次改用雲端模型 {1} 完成。</value></data>
-  <data name="Fallback_TookOver_busy" xml:space="preserve"><value>{0} 一直提示忙碌（被限流），這次改用雲端模型 {1} 完成。</value></data>
-  <data name="Fallback_TookOver_network" xml:space="preserve"><value>連不上 {0}（網路不通），這次改用雲端模型 {1} 完成。</value></data>
-  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} 沒有正常回應，這次改用雲端模型 {1} 完成。</value></data>
   <data name="Fallback_Failed_quota" xml:space="preserve"><value>{0} 的額度或餘額用完了。</value></data>
+  <data name="Fallback_Failed_credits" xml:space="preserve"><value>本月的 OpenSkydive 點數已用完。</value></data>
+  <data name="Fallback_Failed_plan" xml:space="preserve"><value>雲端模型需要 OpenSkydive 方案。</value></data>
   <data name="Fallback_Failed_key" xml:space="preserve"><value>{0} 的金鑰無效或沒有權限。</value></data>
+  <data name="Fallback_Failed_model" xml:space="preserve"><value>服務商不認得模型名稱 {0}。</value></data>
   <data name="Fallback_Failed_busy" xml:space="preserve"><value>{0} 一直提示忙碌（被限流）。</value></data>
+  <data name="Fallback_Failed_timeout" xml:space="preserve"><value>{0} 回應逾時。</value></data>
+  <data name="Fallback_Failed_local" xml:space="preserve"><value>{0} 的本機模型服務沒有啟動。</value></data>
   <data name="Fallback_Failed_network" xml:space="preserve"><value>連不上 {0}（網路不通）。</value></data>
-  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} 沒有正常回應。</value></data>
-  <data name="Fallback_NextPlan" xml:space="preserve"><value>在「設定 › 帳號」選一個方案，雲端模型就能接手這類任務；或在「設定 › 模型」修好所選模型。</value></data>
-  <data name="Fallback_NextSignIn" xml:space="preserve"><value>在「設定 › 帳號」登入，雲端模型就能接手這類任務；或在「設定 › 模型」修好所選模型。</value></data>
+  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} 回傳了錯誤，但沒有說明原因。</value></data>
+  <data name="Fallback_Next_quota" xml:space="preserve"><value>到該服務商儲值，或在「設定 › 模型」換一個模型。</value></data>
+  <data name="Fallback_Next_credits" xml:space="preserve"><value>在「設定 › 帳號」升級方案，或在「設定 › 模型」改用自己的模型。</value></data>
+  <data name="Fallback_Next_plan" xml:space="preserve"><value>在「設定 › 帳號」選一個方案，或在「設定 › 模型」改用自己的模型。</value></data>
+  <data name="Fallback_Next_key" xml:space="preserve"><value>在「設定 › 模型」填入有效的金鑰。</value></data>
+  <data name="Fallback_Next_model" xml:space="preserve"><value>在「設定 › 模型」檢查模型名稱。</value></data>
+  <data name="Fallback_Next_busy" xml:space="preserve"><value>等一分鐘再試，或在「設定 › 模型」換一個模型。</value></data>
+  <data name="Fallback_Next_timeout" xml:space="preserve"><value>確認該服務正常後再試，或在「設定 › 模型」換一個模型。</value></data>
+  <data name="Fallback_Next_local" xml:space="preserve"><value>先啟動本機模型服務（如 Ollama 或 LM Studio），再試一次。</value></data>
+  <data name="Fallback_Next_network" xml:space="preserve"><value>檢查網路和「設定 › 模型」裡的位址，然後再試。</value></data>
+  <data name="Fallback_Next_error" xml:space="preserve"><value>稍後再試，或在「設定 › 模型」換一個模型。</value></data>
+  <data name="Fallback_Next_hosted" xml:space="preserve"><value>請稍後再試。</value></data>
+  <data name="Fallback_Next_signin" xml:space="preserve"><value>在「設定 › 帳號」重新登入。</value></data>
+  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} 回傳了錯誤，但沒有說明原因，這次改用雲端模型 {1} 完成。</value></data>
+  <data name="Fallback_CloudFree" xml:space="preserve"><value>雲端接手的部分沒有扣點數。</value></data>
   <data name="Fallback_OwnKeyFree" xml:space="preserve"><value>出問題的那次呼叫走的是你自己的金鑰或服務，沒有扣 OpenSkydive 點數。</value></data>
   <data name="Fallback_Retried" xml:space="preserve"><value>途中有 {0} 次呼叫沒成功，已自動重試並完成任務。</value></data>
   <data name="Fallback_NotFinished" xml:space="preserve"><value>這次任務沒能完成。</value></data>

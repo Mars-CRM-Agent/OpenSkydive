@@ -1,13 +1,15 @@
 // Credit receipts of a run (issue #43, founder 2026-12-21: a failed or recovered call must be shown as free or
 // refunded, never as "failed" and charged). Every hosted model call (the plan's cloud models) carries an id
 // (?osd_call=, also as x-openskydive-call); the server writes a receipt per id (what it cost: ok calls their credits, failed, aborted
-// and refused calls 0) and GET /api/openskydive/me?calls=<ids> returns them. When a run had trouble (a fallback,
+// aborted and refused calls 0, waived fallback calls 0) and GET /api/openskydive/me?calls=<ids> returns them. When a run had trouble (a fallback,
 // a retry, or it ended without an answer), its final event carries `billing` built only from those receipts:
-//   { calls, failed, failed_credits, charged }
+//   { calls, failed, failed_credits, waived, charged }
 //     calls           hosted calls the server has a receipt for
 //     failed          of them, the ones that failed, were interrupted or refused
 //     failed_credits  what those cost (0: the server never bills them)
-//     charged         what the run's answered hosted calls cost
+//     waived          the cloud model's fallback calls the server did not bill (fallback.js; past the server's daily
+//                     cap they are billed and count in charged instead)
+//     charged         what the run's answered and billed hosted calls cost
 // A run whose failing planner was the user's own key, a relay or a local model made no hosted call for that
 // failure: `billing.failed` is 0, and the apps say the failed call used the user's own key, not OpenSkydive credits.
 // Signed out (no credits exist) it is all zeros; when the server does not answer there is no `billing` (the apps
@@ -36,7 +38,7 @@ export async function runBilling(run, ok, { wait = (ms) => new Promise((r) => se
   const token = account?.token;
   const ids = callIds(run).slice(-50);
   // Signed out there are no credits to charge: say so rather than nothing.
-  if (!token || !account?.api || !ids.length) return { calls: 0, failed: 0, failed_credits: 0, charged: 0 };
+  if (!token || !account?.api || !ids.length) return { calls: 0, failed: 0, failed_credits: 0, waived: 0, charged: 0 };
   // Receipts are written right after each call ends; read twice so the last one is in.
   let calls = [];
   for (let i = 0; ; i++) {
@@ -49,7 +51,8 @@ export async function runBilling(run, ok, { wait = (ms) => new Promise((r) => se
     if (i === 2) { run.rt.log?.(`agent ${run.id}: ${ids.length - calls.length} receipts missing`); return null; }
     await wait(700);
   }
-  const bad = calls.filter((c) => c.outcome !== "ok");
+  const bad = calls.filter((c) => c.outcome !== "ok" && c.outcome !== "waived");
   const sum = (list) => Math.round(list.reduce((n, c) => n + (Number(c.credits) || 0), 0) * 1000) / 1000;
-  return { calls: calls.length, failed: bad.length, failed_credits: sum(bad), charged: sum(calls.filter((c) => c.outcome === "ok")) };
+  const waived = calls.filter((c) => c.outcome === "waived").length;
+  return { calls: calls.length, failed: bad.length, failed_credits: sum(bad), waived, charged: sum(calls.filter((c) => c.outcome === "ok")) };
 }
