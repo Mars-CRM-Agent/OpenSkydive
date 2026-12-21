@@ -40,7 +40,7 @@ export class NativeExecutor {
     this.concurrent = deps.concurrent ?? true;
     this.pids = new Map(); // app name -> {key, at}
     // Both helpers quit an app (the Windows one closes its windows with WM_CLOSE).
-    this.canQuit = deps.canQuit ?? true;
+    this.canQuit = deps.canQuit ?? true; this.quitEscape = deps.quitEscape ?? platform.name !== "win32"; // Escape retry: macOS only (quit.js)
     this.quits = deps.quits ?? new Quits();
     this.found = new Map(); this.lastActions = new Map(); // app -> Start menu id; last ActionResult
     this.findApp = deps.findApp ?? platform.findApp ?? null;

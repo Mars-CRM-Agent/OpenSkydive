@@ -50,7 +50,7 @@ test("client: a stale helper is replaced by a fresh launch before the first call
 function fakeX(states) {
   const calls = [];
   return {
-    calls, canQuit: true,
+    calls, canQuit: true, quitEscape: true, // macOS: Escape and a second request
     async quit(app) { calls.push(["quit", app]); return { state: states.shift(), name: app }; },
     async key(app, k) { calls.push(["key", app, k]); return "ok"; },
     async ax() { return "0 standard window"; },
@@ -99,5 +99,5 @@ test("engine: still up after Escape, the step fails and says not to report it cl
   const x = fakeX(["running", "running"]);
   const r = await new Engine(x, {}).plan({ app: "Edge", steps: [{ quit: true }], state: "none" });
   assert.equal(r.ok, false);
-  assert.match(r.failed.error, /also after Escape: .* answer that dialog\. Until it quits, do not tell the user it is closed/);
+  assert.match(r.failed.error, /also after Escape: .* answer that dialog; do not call quit_app on it again\. Until it quits, do not tell the user it is closed/);
 });
