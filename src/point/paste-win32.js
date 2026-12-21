@@ -75,7 +75,7 @@ try {
     Chord @(0x11, 0x56); Start-Sleep -Milliseconds ([int]$a.settleMs); $img.Dispose(); $n++
   }
   if ($a.text) { [System.Windows.Forms.Clipboard]::SetText([string]$a.text); Start-Sleep -Milliseconds 150; Chord @(0x11, 0x56); Start-Sleep -Milliseconds 500 }
-  if ($a.send) { Start-Sleep -Milliseconds 600; Chord @(0x0D) }
+  if ($a.send) { Start-Sleep -Milliseconds 2500; Chord @(0x0D); Start-Sleep -Milliseconds 2500; Chord @(0x0D) }
 } finally {
   if ($null -ne $savedText) { [System.Windows.Forms.Clipboard]::SetText($savedText) }
   elseif ($null -ne $savedImage) { [System.Windows.Forms.Clipboard]::SetImage($savedImage) }

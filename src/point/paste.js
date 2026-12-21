@@ -44,7 +44,9 @@ function run(argv) {
       key(9, 0x100000); delay(a.settle); pasted++;
     }
     if (a.text) { pb.clearContents; pb.setStringForType($(a.text), $.NSPasteboardTypeString); delay(0.15); key(9, 0x100000); delay(0.5); }
-    if (a.send) { delay(0.6); key(36, 0); }
+    // A web app (DeepSeek, Doubao) uploads a pasted image before it can send: wait, press Return, and
+    // once more later in case the first Return came while the upload was still running.
+    if (a.send) { delay(a.sendDelay); key(36, 0); delay(a.sendDelay); key(36, 0); }
   } finally {
     pb.clearContents;
     if (saved.length) {
@@ -68,7 +70,7 @@ export async function pasteDarwin({ app, images, text, keys = [], send = false }
   });
   if (!frame?.pid) throw new Error(`${app} did not come to the front; nothing was pasted`);
   try {
-    return JSON.parse(await post({ pid: frame.pid, images, text, keys: keys.map(parseKey), settle: 1.2, send }));
+    return JSON.parse(await post({ pid: frame.pid, images, text, keys: keys.map(parseKey), settle: 1.2, send, sendDelay: 2.5 }));
   } catch (e) {
     const lost = /front-lost:([^:]*):/.exec(e.message);
     if (lost) throw new Error(`another app (${lost[1] || "?"}) took the front; the paste into ${app} stopped`);
