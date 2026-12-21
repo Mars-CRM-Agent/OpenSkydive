@@ -25,6 +25,44 @@ async function live() {
 
 const SE = (body) => applescript(`tell application "System Events" to tell (first process whose bundle identifier is "${APP}")\n${body}\nend tell`);
 
+// Elements of the library window as System Events reads them: "views" gives the toolbar's view
+// buttons, "text" the static texts (sidebar items, row names), "sheet" the static texts of its sheet.
+// On a second Mac (2026-12-21, the window on an external display) the AX dump's AXChildren walk
+// reached neither the toolbar nor the rows, so the reset found no view buttons and no row.
+const SE_READ = `function run(argv) {
+  const p = Application("System Events").processes.whose({ bundleIdentifier: "${APP}" })[0];
+  const w = p.windows[0], out = [];
+  const add = (k, v) => { const [x, y] = k.position(), [ww, h] = k.size(); out.push([v, x, y, ww, h].join("|")); };
+  if (argv[0] === "views") {
+    const walk = (el, d) => {
+      let kids = []; try { kids = el.uiElements(); } catch (e) { return; }
+      for (const k of kids) {
+        let role = ""; try { role = k.role(); } catch (e) {}
+        if (role === "AXRadioButton") add(k, k.description() + "|" + k.value());
+        if (d < 4) walk(k, d + 1);
+      }
+    };
+    walk(w.toolbars[0], 0);
+  } else {
+    const root = argv[0] === "sheet" ? w.sheets[0] : w;
+    for (const k of root.entireContents()) {
+      let role = ""; try { role = k.role(); } catch (e) { continue; }
+      if (role === "AXStaticText") { let v = ""; try { v = String(k.value()); } catch (e) {} add(k, v); }
+    }
+  }
+  return out.join("\\n");
+}`;
+async function seRead(mode) {
+  const out = await sh("osascript", ["-l", "JavaScript", "-e", SE_READ, mode]).catch(() => "");
+  return out.split("\n").filter(Boolean).map((l) => {
+    const f = l.split("|"), [x, y, w, h] = f.slice(-4).map(Number);
+    return mode === "views" ? { role: "AXRadioButton", desc: f[0], value: f[1], pos: [x, y], size: [w, h] } : { role: "AXStaticText", value: f.slice(0, -4).join("|"), pos: [x, y], size: [w, h] };
+  });
+}
+const toolbarViews = async () => (await seRead("views")).filter((e) => /^(icon|list) view$/.test(e.desc));
+const textAt = async (value) => (await axDump(APP, 4000, 60000)).find((e) => e.role === "AXStaticText" && e.value === value && e.pos && e.size)
+  ?? (await seRead("text")).find((e) => e.value === value);
+
 async function deleteOne() {
   // Close an editor window or a "Hello" result panel the take left, without focus.
   await SE(`repeat with w in (every window whose name is "${NAME}")
@@ -41,8 +79,15 @@ async function deleteOne() {
     // Delete then asks for confirmation. Open the library window, switch to the list view for the
     // delete and switch back after.
     await SE(`click menu item "All Shortcuts" of menu "Window" of menu bar 1`).catch(() => {});
+    // The window keeps its last sidebar selection (a folder, Share Sheet), whose list may not hold
+    // the shortcut: select All Shortcuts in the sidebar first.
+    const all = await textAt("All Shortcuts");
+    if (all) { await sh("cliclick", [`c:${Math.round(all.pos[0] + all.size[0] / 2)},${Math.round(all.pos[1] + all.size[1] / 2)}`]); await sleep(700); }
     // A whole-library walk is about 1,700 elements and takes ~30 s; the view buttons come last.
-    const views = async () => (await axDump(APP, 4000, 60000)).filter((e) => e.role === "AXRadioButton" && /^(icon|list) view$/.test(e.desc ?? "") && e.pos);
+    const views = async () => {
+      const found = (await axDump(APP, 4000, 60000)).filter((e) => e.role === "AXRadioButton" && /^(icon|list) view$/.test(e.desc ?? "") && e.pos);
+      return found.length ? found : toolbarViews();
+    };
     const press = (e) => sh("cliclick", [`c:${Math.round(e.pos[0] + e.size[0] / 2)},${Math.round(e.pos[1] + e.size[1] / 2)}`]);
     const shown = await views();
     const wasIcon = shown.find((e) => e.desc === "icon view" && String(e.value) === "1");
@@ -65,7 +110,7 @@ async function deleteOne() {
     };
     await search(NAME);
     // The name label of the row; the row's Play button sits left of it, so click the label itself.
-    const label = await until(async () => (await axDump(APP, 4000, 60000)).find((e) => e.role === "AXStaticText" && e.value === NAME && e.pos && e.size), 4000, 300);
+    const label = await until(() => textAt(NAME), 8000, 300);
     if (!label) { await search(""); throw new Error(`no "${NAME}" row in the Shortcuts library list`); }
     const sheets = () => SE(`count sheets of window "All Shortcuts"`).then(Number).catch(() => 0);
     const canDelete = () => SE(`get enabled of menu item "Delete" of menu "Edit" of menu bar 1`).then((v) => v === "true").catch(() => false);
@@ -82,7 +127,7 @@ async function deleteOne() {
     const at = els.findIndex((e) => e.role === "AXSheet");
     const inside = [];
     for (let j = at + 1; at >= 0 && j < els.length && els[j].d > els[at].d; j++) inside.push(els[j].value, els[j].title, els[j].desc);
-    const sheet = inside.filter(Boolean).join(" ");
+    const sheet = (inside.some(Boolean) ? inside : (await seRead("sheet")).map((e) => e.value)).filter(Boolean).join(" ");
     const named = sheet.includes(NAME);
     await SE(`click button "${named ? "Delete" : "Cancel"}" of sheet 1 of window "All Shortcuts"`);
     await sleep(500);
