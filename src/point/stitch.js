@@ -33,50 +33,82 @@ export function writeBmp({ width, height, data }) {
   return out;
 }
 
-// One number per row (FNV-1a over the row, without the right edge where an overlay scrollbar comes and
-// goes), and whether the row is flat (one colour), since flat rows match anywhere and prove nothing.
+// One profile per row: the mean brightness of BINS column bands (without the right edge, where an
+// overlay scrollbar comes and goes), and whether the row is flat (nearly one colour), since flat rows
+// match anywhere and prove nothing. Profiles, not exact pixels: smooth scrolling lands on sub-pixel
+// offsets and a translucent toolbar shows the page through it, so no two frames share exact rows.
+const BINS = 48;
 export function rowHashes({ width, height, data }, skipRight = 0) {
-  const hashes = new Uint32Array(height), flat = new Uint8Array(height), w = Math.max(1, width - skipRight);
+  const w = Math.max(1, width - skipRight), bins = Math.min(BINS, w), per = w / bins;
+  const prof = new Float32Array(height * bins), flat = new Uint8Array(height);
   for (let y = 0; y < height; y++) {
-    let h = 0x811c9dc5, same = 1;
-    const row = y * width * 4, first = data.readUInt32LE(row);
-    for (let x = 0; x < w; x++) {
-      const v = data.readUInt32LE(row + x * 4) & 0x00ffffff;
-      if (same && v !== (first & 0x00ffffff)) same = 0;
-      h = Math.imul(h ^ v, 0x01000193) >>> 0;
+    const row = y * width * 4;
+    let lo = 255, hi = 0;
+    for (let b = 0; b < bins; b++) {
+      const x0 = Math.floor(b * per), x1 = Math.floor((b + 1) * per);
+      let sum = 0;
+      for (let x = x0; x < x1; x++) { const p = row + x * 4; sum += data[p] * 0.3 + data[p + 1] * 0.59 + data[p + 2] * 0.11; }
+      const v = sum / Math.max(1, x1 - x0);
+      prof[y * bins + b] = v; if (v < lo) lo = v; if (v > hi) hi = v;
     }
-    hashes[y] = h; flat[y] = same;
+    flat[y] = hi - lo < 3 ? 1 : 0;
   }
-  return { hashes, flat };
+  return { prof, flat, height, bins };
 }
+
+// Mean difference of two rows over the column bands in use (all, or those that move).
+const rowDiff = (a, i, b, j, use = null) => {
+  const n = a.bins;
+  let d = 0, c = 0;
+  for (let k = 0; k < n; k++) { if (use && !use[k]) continue; d += Math.abs(a.prof[i * n + k] - b.prof[j * n + k]); c++; }
+  return c ? d / c : 0;
+};
+
+// Column bands that change between the frames at the same rows: the scrolled page. A sticky side panel
+// (a table of contents, a settings column) stays put while the page moves past it, so it is left out
+// of the matching.
+function movingBins(a, b, top, end) {
+  const n = a.bins, use = new Uint8Array(n);
+  for (let k = 0; k < n; k++) {
+    let still = 0, rows = 0;
+    for (let i = top; i < end; i += 4) { rows++; if (Math.abs(a.prof[i * n + k] - b.prof[i * n + k]) < 1) still++; }
+    use[k] = rows && still / rows < 0.8 ? 1 : 0;
+  }
+  return use.some(Boolean) ? use : null;
+}
+const SAME = 1.5; // mean brightness difference of rows that show the same pixels
 
 // Rows at the top and bottom that did not move between two frames: the window's title bar, toolbar and
 // any fixed header or footer. Returns {top, bottom}; top === height means nothing moved.
 export function fixedBands(a, b) {
-  const n = a.hashes.length;
+  const n = a.height;
   let top = 0;
-  while (top < n && a.hashes[top] === b.hashes[top]) top++;
+  while (top < n && rowDiff(a, top, b, top) < SAME) top++;
   if (top === n) return { top: n, bottom: 0 };
   let bottom = 0;
-  while (bottom < n - top && a.hashes[n - 1 - bottom] === b.hashes[n - 1 - bottom]) bottom++;
+  while (bottom < n - top && rowDiff(a, n - 1 - bottom, b, n - 1 - bottom) < SAME) bottom++;
   return { top, bottom };
 }
 
-// How far the content moved up from a to b, in rows: the shift whose rows match best (flat rows do not
-// count). Returns {shift, score}; shift 0 when no shift matches well enough.
+// How far the content moved up from a to b, in rows: the shift under which most rows match (flat rows
+// do not count). Counting matching rows, not adding up differences, keeps a translucent toolbar or a
+// header that appears on scroll from outweighing the page. Returns {shift, score}; shift 0 when fewer
+// than half of the rows match at any shift.
 export function findShift(a, b, top, bottom) {
-  const end = a.hashes.length - bottom, band = end - top;
+  const end = a.height - bottom, band = end - top;
+  const use = movingBins(a, b, top, end);
   let best = { shift: 0, score: 0 };
-  for (let d = 1; d < band; d++) {
-    let match = 0, seen = 0;
-    for (let i = top; i + d < end; i++) {
+  for (let d = 1; d < band - 8; d++) {
+    let hit = 0, seen = 0;
+    for (let i = top; i + d < end; i += 2) {
       if (b.flat[i] && a.flat[i + d]) continue;
-      seen++;
-      if (a.hashes[i + d] === b.hashes[i]) match++;
+      seen++; if (rowDiff(a, i + d, b, i, use) < 2.5) hit++;
     }
-    if (seen >= 8 && match / seen > 0.9 && match > best.score) best = { shift: d, score: match };
+    if (seen < 8) continue;
+    const score = hit / seen;
+    if (score > best.score) best = { shift: d, score };
   }
-  return best;
+  return best.score >= 0.5 ? best : { shift: 0, score: best.score };
 }
 
 // Frames (same size, each scrolled further down) -> one image: the fixed top of the first frame, the

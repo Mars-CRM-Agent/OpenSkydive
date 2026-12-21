@@ -45,7 +45,7 @@ function run(argv) {
     $.CGEventSetType(e, 22);
     $.CGEventSetIntegerValueField(e, 88, 1);        // kCGScrollWheelEventIsContinuous
     $.CGEventSetIntegerValueField(e, 96, -per);     // kCGScrollWheelEventPointDeltaAxis1
-    $.CGEventSetIntegerValueField(e, 11, -Math.sign(per)); // kCGScrollWheelEventDeltaAxis1
+    $.CGEventSetIntegerValueField(e, 11, -Math.sign(per) * 2); // kCGScrollWheelEventDeltaAxis1: lines, what apps read first
     $.CGEventPost(0, e);
     delay(0.012);
   }
@@ -56,7 +56,7 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // One long shot: {x, y, n, caption, pages} -> files in `paths` (shot, marked, closeup), like shootDarwin.
 // The ring goes where the pointer was in the first frame.
-export async function longShotDarwin({ x = null, y = null, n = 1, caption = "", pages = 6, radius = 46, close = [560, 340], onGrab, settleMs = 450 }, paths,
+export async function longShotDarwin({ x = null, y = null, n = 1, caption = "", pages = 8, radius = 46, close = [560, 340], onGrab, settleMs = 650 }, paths,
   { win = (a) => jxa(WINDOW, a).then(JSON.parse), scroll = (dy) => jxa(SCROLL, { dy }), grab = grabBmp } = {}) {
   const where = await win({ x, y });
   if (!where.window) throw new Error("no window under the pointer to take a long shot of");
@@ -72,6 +72,8 @@ export async function longShotDarwin({ x = null, y = null, n = 1, caption = "", 
   }
   await scroll(-moved).catch(() => {}); // back to where the page was
   onGrab?.();
+  const keep = process.env.OPENSKYDIVE_LONG_FRAMES; // debugging: the raw frames as PNGs in this folder
+  if (keep) frames.forEach((f, i) => writeFileSync(`${keep}/frame-${Date.now()}-${i}.png`, encodePng(toRgba(f))));
   const img = stitch(frames, { skipRight: Math.round(18 * scale) });
   writeFileSync(paths.shot, encodePng(toRgba(img)));
   const px = Math.round((where.x - w.x) * scale), py = Math.round((where.y - w.y) * scale);
