@@ -77,6 +77,7 @@ export function switchBrain(run, brain) {
   run.brains = [...(run.brains ?? [run.brain]), brain]; // every brain's hosted calls get their receipts read (receipts.js)
   if (run.video) { run.stats.video_frames = run.video.sent; run.video.stop().catch(() => {}); run.video = null; }
   run.brain = brain;
+  brain.task = run.id; // its hosted calls name the same task (refund.js)
   run.stateful = brain?.stateful === true;
   run.shots.norm = brain?.convention === "norm1000yx";
   if (run.verifier) run.verifier.actFirst = false;

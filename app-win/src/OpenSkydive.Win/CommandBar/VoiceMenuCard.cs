@@ -27,7 +27,7 @@ public sealed partial class VoiceMenuCard : Grid
         this.openAccountSettings = openAccountSettings;
         MinWidth = 250;
         CornerRadius = new CornerRadius(18);
-        HudGlass.Dress(this, 18);
+        HudGlass.Dress(this, 18, reading: true);
         Padding = new Thickness(6);
         HorizontalAlignment = HorizontalAlignment.Left;
         VerticalAlignment = VerticalAlignment.Top;

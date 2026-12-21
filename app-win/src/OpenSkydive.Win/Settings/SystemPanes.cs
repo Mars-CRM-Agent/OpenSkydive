@@ -106,47 +106,60 @@ internal static class SystemPanes
         var host = new StackPanel { Spacing = 4 };
         root.Children.Add(host);
 
+        // The buttons are built once and stay in the tree: removing a focused Re-check button on each refresh
+        // handed keyboard focus to the first focusable control, the sidebar search box (issue #85).
+        var recheckBtn = new Button { Content = Loc.T("Requirements_Recheck") };
+        var onbBtn = new Button { Content = Loc.T("Requirements_ReviewOnboarding") };
+        onbBtn.Click += (_, _) => openOnboarding();
+        var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        btnRow.Children.Add(recheckBtn);
+        btnRow.Children.Add(onbBtn);
+        root.Children.Add(WindowChrome.MakeGroupedCard([btnRow]));
+
+        var checking = false;
         async Task RefreshAsync()
         {
-            host.Children.Clear();
-            host.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Requirements_Checking")));
-            var r = await RequirementsChecker.CheckAsync();
-            host.Children.Clear();
-
-            var recheckBtn = new Button { Content = Loc.T("Requirements_Recheck") };
-            recheckBtn.Click += (_, _) => _ = RefreshAsync();
-            var onbBtn = new Button { Content = Loc.T("Requirements_ReviewOnboarding") };
-            onbBtn.Click += (_, _) => openOnboarding();
-            var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            btnRow.Children.Add(recheckBtn);
-            btnRow.Children.Add(onbBtn);
-
-            var micDetail = r.MicScripted
-                ? Loc.T("Req_MicReady")
-                : !r.MicPrivacyAllowed
-                    ? Loc.T("Req_MicPrivacyOff")
-                    : !r.MicDeviceFound
-                        ? Loc.T("Req_MicNoDevice")
-                        : Loc.T("Req_MicReady");
-            var integrityDetail = string.Equals(r.IntegrityLevel, "medium", StringComparison.OrdinalIgnoreCase)
-                ? Loc.T("Req_IntegrityOk")
-                : string.Equals(r.IntegrityLevel, "high", StringComparison.OrdinalIgnoreCase)
-                    ? Loc.T("Req_IntegrityElevated")
-                    : Loc.Format("Req_IntegrityWarn", r.IntegrityLevel);
-            host.Children.Add(WindowChrome.MakeGroupedCard([
-                MakeCheckRow(Loc.T("Req_Microphone"), r.MicReady, micDetail),
-                MakeCheckRow(Loc.T("Req_Helper"), r.HelperFound,
-                    r.HelperFound ? (r.HelperAnswers ? $"{Loc.T("Req_HelperAnswering")} ({r.HelperVersion})" : r.HelperPath) : Loc.T("Req_HelperMissing")),
-                MakeCheckRow(Loc.T("Req_Session"), r.InteractiveSession,
-                    r.InteractiveSession ? Loc.Format("Req_SessionOk", r.SessionId) : Loc.T("Req_SessionFail")),
-                MakeCheckRow(Loc.T("Req_Integrity"), r.NormalIntegrity, integrityDetail)
-            ]));
-            host.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Requirements_NoTccNote")));
-            host.Children.Add(WindowChrome.MakeGroupedCard([btnRow]));
+            if (checking) return;
+            checking = true;
+            try
+            {
+                host.Children.Clear();
+                host.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Requirements_Checking")));
+                var r = await RequirementsChecker.CheckAsync();
+                host.Children.Clear();
+                AddResults(host, r);
+            }
+            finally { checking = false; }
         }
+        recheckBtn.Click += (_, _) => _ = RefreshAsync();
 
         _ = RefreshAsync();
         return root;
+    }
+
+    private static void AddResults(StackPanel host, RequirementsReport r)
+    {
+        var micDetail = r.MicScripted
+            ? Loc.T("Req_MicReady")
+            : !r.MicPrivacyAllowed
+                ? Loc.T("Req_MicPrivacyOff")
+                : !r.MicDeviceFound
+                    ? Loc.T("Req_MicNoDevice")
+                    : Loc.T("Req_MicReady");
+        var integrityDetail = string.Equals(r.IntegrityLevel, "medium", StringComparison.OrdinalIgnoreCase)
+            ? Loc.T("Req_IntegrityOk")
+            : string.Equals(r.IntegrityLevel, "high", StringComparison.OrdinalIgnoreCase)
+                ? Loc.T("Req_IntegrityElevated")
+                : Loc.Format("Req_IntegrityWarn", r.IntegrityLevel);
+        host.Children.Add(WindowChrome.MakeGroupedCard([
+            MakeCheckRow(Loc.T("Req_Microphone"), r.MicReady, micDetail),
+            MakeCheckRow(Loc.T("Req_Helper"), r.HelperFound,
+                r.HelperFound ? (r.HelperAnswers ? $"{Loc.T("Req_HelperAnswering")} ({r.HelperVersion})" : r.HelperPath) : Loc.T("Req_HelperMissing")),
+            MakeCheckRow(Loc.T("Req_Session"), r.InteractiveSession,
+                r.InteractiveSession ? Loc.Format("Req_SessionOk", r.SessionId) : Loc.T("Req_SessionFail")),
+            MakeCheckRow(Loc.T("Req_Integrity"), r.NormalIntegrity, integrityDetail)
+        ]));
+        host.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Requirements_NoTccNote")));
     }
 
     private static Grid MakeValueRow(string label, string value) =>

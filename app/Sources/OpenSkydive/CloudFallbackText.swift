@@ -23,10 +23,15 @@ enum CloudFallbackText {
             }
             if let b = billing { said += credits(b, before: false) }
         } else {
+            // An unfinished task is refunded (src/agent/refund.js): the number is the server's answer.
+            let refunded = billing?["refunded"] as? Double ?? 0
             if let reason {
                 said.append(failedLine(reason, from: from))
+                if refunded > 0 { said.append(String(ui: "\(number(refunded)) credits were refunded.")) }
                 said.append(nextStep(reason, hosted: hosted))
                 if !hosted { said.append(String(ui: "The call that failed used your own key or service, so no OpenSkydive credits were charged for it.")) }
+            } else if refunded > 0 {
+                said.append(String(ui: "This task could not be finished, and \(number(refunded)) credits were refunded."))
             } else {
                 said.append(String(ui: "This task could not be finished."))
             }
@@ -36,7 +41,7 @@ enum CloudFallbackText {
         }
         guard !said.isEmpty else { return answer }
         let head = said.reduce("") { $0.isEmpty || $0.hasSuffix("。") ? $0 + $1 : "\($0) \($1)" } // no space after "。"
-        return detail.isEmpty ? head : "\(head)\n\n\(detail)"
+        return detail.isEmpty ? head : "\(head)\n\(detail)" // one line break: a blank line left a wide gap in the card (founder 2026-12-21)
     }
 
     /// What the failed calls and the rest cost, from the server's receipts.
@@ -44,6 +49,7 @@ enum CloudFallbackText {
         let failed = count(b, "failed") ?? 0
         let failedCredits = b["failed_credits"] as? Double ?? 0
         let charged = b["charged"] as? Double ?? 0
+        let refunded = b["refunded"] as? Double ?? 0
         var out: [String] = []
         if failed > 0 {
             out.append(failedCredits > 0
@@ -53,14 +59,22 @@ enum CloudFallbackText {
         if charged > 0 {
             out.append(before ? String(ui: "The steps that worked used \(number(charged)) credits.")
                               : String(ui: "The cloud model used \(number(charged)) credits for this task."))
-        } else if failed == 0, before {
+        } else if failed == 0, before, refunded == 0 {
             out.append(String(ui: "No credits were charged for this task."))
+        }
+        switch b["refund"] as? String {
+        case "cap": out.append(String(ui: "Today's refund limit is reached, so these credits stay charged."))
+        case "unavailable": out.append(String(ui: "The refund could not be made right now."))
+        default: break
         }
         return out
     }
 
     private static func count(_ b: [String: Any]?, _ key: String) -> Int? { (b?[key] as? NSNumber)?.intValue }
-    private static func number(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.2f", v) }
+    /// Credits as the server keeps them (3 decimals), without trailing zeros: 3.125, 9.07, 2.
+    private static func number(_ v: Double) -> String {
+        String(format: "%.3f", v).replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
+    }
 
     /// What went wrong, in one sentence (failure.js reason codes).
     static func failedLine(_ reason: String, from: String) -> String {

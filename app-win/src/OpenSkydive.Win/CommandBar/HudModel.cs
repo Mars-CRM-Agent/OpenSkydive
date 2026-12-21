@@ -91,6 +91,8 @@ public sealed partial class HudModel : IDisposable
         var instruction = (said ?? Text).Trim();
         if (instruction.Length == 0) return;
         if (said is null) Text = "";
+        NoteTurn(voice: said is not null);
+        if (RecallReply(instruction, spoken: said is not null)) return;
         switch (Mode)
         {
             case HudMode.Steer:
@@ -144,6 +146,7 @@ public sealed partial class HudModel : IDisposable
     {
         if (Phase is HudPhase.Running or HudPhase.Idle) return;
         if (!expired) SpeechOutput.Shared.Stop();
+        Recall.Release();
         queued.Clear();
         OffersSignIn = false;
         OffersSetup = false;
@@ -183,6 +186,7 @@ public sealed partial class HudModel : IDisposable
     void Begin(string line)
     {
         SpeechOutput.Shared.Stop();
+        Recall.Release();
         if (runId is not null) endedRuns.Add(runId);
         pendingSteers.Clear();
         OffersSignIn = false;

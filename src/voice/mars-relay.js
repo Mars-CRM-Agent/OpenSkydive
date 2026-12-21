@@ -12,6 +12,10 @@ import { SpeechGate, level } from "./gate.js";
 const CLIENT_SILENT_MS = 3000;
 const NO_WORDS_MS = 12000;
 const PENDING_ONSET = 3; // voiced frames (60 ms) that still make a burst when the take ends
+// The server settles text in pieces that can end mid-word ("打开相册，不对，打" | "开计算器，…", measured 2026-12-21):
+// settled text becomes an utterance (a final segment) only once it ends a sentence or its burst is over; until
+// then the apps get it as partial text, so they see words as they settle and never act on half a sentence.
+const SENTENCE_END = /[。！？!?.…]["'”’）)]*$/;
 
 export class MarsRelay {
   /**
@@ -99,17 +103,22 @@ export class MarsRelay {
   }
 
   message(b, m) {
-    if (this.ended) return;
+    if (this.ended || (m.type !== "text" && m.type !== "done")) return;
     const settled = b.settled ?? "";
-    if (m.type === "text" || m.type === "done") {
-      const final = String((m.type === "done" ? m.text : m.final) ?? "");
-      const part = final.startsWith(settled) ? final.slice(settled.length).trim() : "";
-      b.settled = final;
-      if (part) { b.heard = true; this.result(part, true); }
-      const interim = m.type === "text" ? String(m.interim ?? "").trim() : "";
-      if (interim) b.heard = true;
-      if (m.type === "text" && b === this.burst) this.result(interim, false);
-    }
+    const final = String((m.type === "done" ? m.text : m.final) ?? "");
+    b.settled = final;
+    b.unsent = (b.unsent ?? "") + (final.startsWith(settled) ? final.slice(settled.length) : "");
+    const interim = m.type === "text" ? String(m.interim ?? "").trim() : "";
+    if (b.unsent.trim() || interim) b.heard = true;
+    if (m.type === "done" || SENTENCE_END.test(b.unsent.trim())) this.flush(b);
+    if (m.type === "text" && b === this.burst) this.result(`${b.unsent}${interim}`.trim(), false);
+  }
+
+  /** The burst's settled text not yet sent, as one final segment. */
+  flush(b) {
+    const text = (b.unsent ?? "").trim();
+    b.unsent = "";
+    if (text) this.result(text, true);
   }
 
   result(text, final) {
@@ -119,6 +128,7 @@ export class MarsRelay {
   closed(b, { code, refused }) {
     const secs = ((this.now() - b.opened) / 1000).toFixed(1);
     this.log(`voice: Mars Voice burst ${b.id} closed after ${secs} s, ${b.bytes} bytes (${b.why ?? "server"}${code ? `, ${code}` : ""})`);
+    if (!this.ended) this.flush(b);
     const wasOpen = b === this.burst;
     if (wasOpen) { this.burst = null; this.gate.reset(); }
     this.settling.delete(b);

@@ -130,7 +130,8 @@ Notepad restore (both above, both given back and reported as `focusTaken`), brie
 Chromium apps without a loopback CDP port (restores cursor and previous foreground/focus, replies `focusTaken: true`,
 `focusMs`, and `focusRestored` — `false` when the previous foreground is elevated and cannot be given back from medium
 integrity; target under 1 s), and `draw` / `open_app` with `front: true` in the service (below). High-risk apps
-(browsers, terminals, password managers) are never driven by either CDP or brief focus.
+(browsers, terminals, password managers) are never driven by either CDP or brief focus, and the service refuses
+any input to them before it reaches the helper or CDP (`src/executor/guard.js`, by image name, path, AUMID or display name).
 
 ## After wave 1: drawing, app names, dialogs, frame size
 

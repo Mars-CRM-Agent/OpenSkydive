@@ -50,6 +50,9 @@ final class HUDModel: ObservableObject {
     @Published private(set) var lastRunID: String?
     /// Set by "New task": the next message starts a new thread (replacing a running task).
     @Published private(set) var startFresh = false
+    /// Recent replies for "say that again" (ReplyRecall); `recalled` is bumped each time one is shown again.
+    let recall = ReplyRecall()
+    @Published private(set) var recalled = 0
 
     let supervisor: ServiceSupervisor
     let settings: AppSettings
@@ -111,6 +114,8 @@ final class HUDModel: ObservableObject {
         let instruction = (said ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !instruction.isEmpty else { return }
         if said == nil { text = "" }
+        noteTurn(voice: said != nil)
+        if recallReply(instruction, spoken: said != nil) { pointer = nil; return }
         let context = pointer?.json
         pointer = nil
         switch mode {
@@ -156,6 +161,7 @@ final class HUDModel: ObservableObject {
     func dismissOutput(expired: Bool = false) {
         guard phase != .running && phase != .idle else { return }
         if !expired { SpeechOutput.shared.stop() }
+        recall.release()
         queued.removeAll()
         offersSignIn = false
         offersPermissions = false
@@ -165,8 +171,20 @@ final class HUDModel: ObservableObject {
         if !expired { focusRequest += 1 }
     }
 
+    /// A reply shown again (ReplyRecall): the result card comes back with its own countdown.
+    func showRecalled(_ line: String, ok: Bool) {
+        offersSignIn = false
+        offersPermissions = false
+        activity = line
+        transcript = [line]
+        outputOpen = false
+        phase = ok ? .finished(true) : .failed(line)
+        recalled += 1
+    }
+
     func begin(_ line: String) {
         SpeechOutput.shared.stop()
+        recall.release()
         // A run this one replaces (a new task while running) must not finish it with its late events.
         if let runID { ended.insert(runID) }
         pending.removeAll()
@@ -318,6 +336,8 @@ final class HUDModel: ObservableObject {
             note(activity)
         case .step:
             break
+        case .speak(let run, let kind, let text):
+            speakEvent(run, kind: kind, text: text)
         case .text(let run, let delta):
             guard mine(run), phase == .running else { return }
             activity = String((activity + delta).suffix(120))
@@ -330,7 +350,7 @@ final class HUDModel: ObservableObject {
     }
 
     /// An event belongs to the current run; before its id is known, any run that has not ended here.
-    private func mine(_ run: String?) -> Bool {
+    func mine(_ run: String?) -> Bool {
         guard let run else { return true }
         if let runID { return run == runID }
         return !ended.contains(run) && !foreign.contains(run) && run != lastRunID
@@ -338,15 +358,14 @@ final class HUDModel: ObservableObject {
 
     private func finish(_ run: String?, ok: Bool, text: String) {
         guard phase == .running else { return }
+        resultToSpeak(runID ?? run, steersPending: !pending.isEmpty)
         markEnded(runID ?? run)
         phase = ok ? .finished(true) : .failed(text)
         activity = text.isEmpty ? (ok ? String(ui: "Done") : String(ui: "Failed")) : text
         note(activity)
+        recall.record(activity, ok: ok)
         onRunEnded?(activeAgentID)
         activeAgentID = nil
-        if settings.speakReplies, pending.isEmpty {
-            SpeechOutput.shared.speak(activity, preferredLanguage: settings.speechLanguage)
-        }
         // Corrections typed before the run's id arrived, for a run that ended that fast.
         guard !pending.isEmpty else { return }
         let rest = pending

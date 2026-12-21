@@ -50,6 +50,8 @@ final class AppSettings: ObservableObject {
     @Published var hudScale: Double { didSet { d.set(hudScale, forKey: "hudScale") } }
     /// Seconds a finished run's result stays on screen before it fades (OutputExpiry.range, 5 by default).
     @Published var messageSeconds: Int { didSet { d.set(messageSeconds, forKey: "messageSeconds") } }
+    /// Results show under the command bar or RunBadge, where the user looks (default); off: where the run acted.
+    @Published var resultsAtBar: Bool { didSet { d.set(resultsAtBar, forKey: "resultsAtBar") } }
     /// Download and stage newer releases in the background, installing on restart or quit.
     @Published var autoDownloadUpdates: Bool { didSet { d.set(autoDownloadUpdates, forKey: "autoDownloadUpdates"); UpdateCheck.shared.autoDownloadToggled(autoDownloadUpdates) } }
 
@@ -73,7 +75,7 @@ final class AppSettings: ObservableObject {
         // "doubaoHotwords" is the vocabulary's key from when only Doubao took hotwords.
         vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true
-        speakReplies = d.object(forKey: "speakReplies") as? Bool ?? false
+        speakReplies = d.object(forKey: "speakReplies") as? Bool ?? true // voice feedback, on unless turned off (2026-12-21)
         mouseSpeed = d.object(forKey: "mouseSpeed") as? Double ?? 1.0
         onboardingDone = d.bool(forKey: "onboardingDone")
         onboardingPage = min(max(0, d.integer(forKey: "onboardingPage")), OnboardingView.pageCount - 1)
@@ -82,6 +84,7 @@ final class AppSettings: ObservableObject {
         // double(forKey:) also reads a launch argument (`-hudScale 0.7`), which arrives as a string.
         hudScale = HUDScale.clamp(d.object(forKey: "hudScale") == nil ? 1 : d.double(forKey: "hudScale"))
         autoDownloadUpdates = d.object(forKey: "autoDownloadUpdates") as? Bool ?? true
+        resultsAtBar = d.object(forKey: "resultsAtBar") as? Bool ?? true
         messageSeconds = OutputExpiry.clamp(d.object(forKey: "messageSeconds") == nil ? OutputExpiry.standard : d.integer(forKey: "messageSeconds"))
     }
 

@@ -71,7 +71,12 @@
   <data name="General_BarSizeHint" xml:space="preserve"><value>文字与尺寸一起缩放。在命令栏按 Ctrl+- 缩小、Ctrl+= 放大、Ctrl+0 还原，或说“把命令栏变小一点”。</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>消息自动消失时间</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} 秒</value></data>
-  <data name="General_MessageSecondsHint" xml:space="preserve"><value>任务完成后的结果在这段时间后淡出。鼠标停在上面时不会消失；需要你操作的结果会一直保留，直到你关闭。</value></data>
+  <data name="General_MessageSecondsHint" xml:space="preserve"><value>任务完成后的结果在这段时间后淡出。鼠标停在上面时不会消失；需要你操作的结果会一直保留，直到你关闭。没来得及看？说“再说一遍”。</value></data>
+  <data name="General_ResultsAtBar" xml:space="preserve"><value>在指令栏下方显示结果</value></data>
+  <data name="General_ResultsAtBarHint" xml:space="preserve"><value>显示在你注意的位置：指令栏下方，或工作时标志下方。关闭后显示在任务操作的位置旁边。</value></data>
+  <data name="Recall_None" xml:space="preserve"><value>还没有可以再显示的回复。</value></data>
+  <data name="Recall_NoEarlier" xml:space="preserve"><value>没有更早的回复了。</value></data>
+  <data name="Recall_TooFastHint" xml:space="preserve"><value>结果会在 {0} 秒后消失。想留得更久（最长 60 秒），可以说“消息保留 60 秒”，或在“设置 › 通用”中调整。</value></data>
   <data name="General_MouseSpeed" xml:space="preserve"><value>鼠标速度</value></data>
   <data name="General_MouseSpeedNote" xml:space="preserve"><value>预留选项：目前所有点按都在后台进行，指针不会移动。</value></data>
   <data name="General_HelpSection" xml:space="preserve"><value>帮助</value></data>
@@ -85,7 +90,12 @@
   <data name="Shortcuts_Hint" xml:space="preserve"><value>点按一个快捷键，然后按下新的组合键（Esc 取消）。在任何地方单独轻按左 Ctrl，即可打开命令栏并开始说话，再按一次发送。也可以按住左 Ctrl 说话，松开即发送。任务运行时，轻按一下即可停止任务，并打开命令栏重新输入。在命令栏中按 Esc 先停止聆听，再按停止任务。</value></data>
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>恢复默认快捷键</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 语音识别</value></data>
-  <data name="Voice_SpeakReplies" xml:space="preserve"><value>语音播报回复</value></data>
+  <data name="Voice_SpeakReplies" xml:space="preserve"><value>语音反馈</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>语音反馈：用语音发起的任务会用语音回应（开始做什么、进展如何、结果怎样，以及花了多少积分）；打字发起的任务只播报结果。直接说话即可打断；说“别说话了”或点指令栏的喇叭按钮即可关闭。</value></data>
+  <data name="Voice_FeedbackOn" xml:space="preserve"><value>语音反馈已打开</value></data>
+  <data name="Voice_FeedbackOff" xml:space="preserve"><value>语音反馈已关闭</value></data>
+  <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>语音反馈已打开：点按静音</value></data>
+  <data name="Bar_VoiceFeedbackUnmute" xml:space="preserve"><value>语音反馈已关闭：点按打开</value></data>
   <data name="Voice_Rewrite" xml:space="preserve"><value>发送前改写我说的话</value></data>
   <data name="Voice_RewriteDetail" xml:space="preserve"><value>纠正听错的词、补全标点并去掉口头语。</value></data>
   <data name="Voice_Vocabulary" xml:space="preserve"><value>语音识别词库</value></data>
@@ -722,6 +732,10 @@
   <data name="Fallback_StepsUsed" xml:space="preserve"><value>已完成的步骤用了 {0} 积分。</value></data>
   <data name="Fallback_CloudUsed" xml:space="preserve"><value>云端模型完成这次任务用了 {0} 积分。</value></data>
   <data name="Fallback_NoCharge" xml:space="preserve"><value>本次未扣积分。</value></data>
+  <data name="Fallback_NotFinishedRefunded" xml:space="preserve"><value>这次任务没能完成，已退还 {0} 积分。</value></data>
+  <data name="Fallback_Refunded" xml:space="preserve"><value>已退还 {0} 积分。</value></data>
+  <data name="Fallback_RefundCap" xml:space="preserve"><value>今日退还额度已用完，这些积分不退还。</value></data>
+  <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>暂时无法退还积分。</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>详情：{0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>已改用</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>正在重试</value></data>
