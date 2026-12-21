@@ -33,7 +33,7 @@ The [everyday benchmark on openskydive.bot](https://openskydive.bot/benchmarks-e
 |---|---|---|---|---|
 | 1 | [Turn on Dark Mode](https://openskydive.bot/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 10.2 s | ✅ 10.0 s | ✅ 4.9 s |
 | 2 | [Play 2048 in Chrome](https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 28.6 s | ✅ 9.8 s | ✅ 89.3 s |
-| 3 | [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 45.6 s | ✅ 30.4 s | ❌ 180.0 s |
+| 3 | [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 43.9 s | ✅ 30.4 s | ❌ 180.0 s |
 | 4 | [Write a letter in Pages](https://openskydive.bot/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 11.6 s | ✅ 10.2 s | ✅ 7.0 s |
 | 5 | [Change a Keynote chart](https://openskydive.bot/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme) | ✅ 16 s ±2 | ✅ 9.9 s | ❌ 180.8 s |
 | 6 | [Find the red frame in QuickTime](https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme) | ✅ 53.9 s | ✅ 42.2 s | ❌ 180.2 s |
@@ -60,7 +60,7 @@ Each run below is a GIF of the real side-by-side recording, started together at 
 
 > “In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.”
 
-<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-c840aaf6.gif" width="720" alt="Write an HTML page in TextEdit: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 45.6 s · Skydive (ChatGPT app) ✅ 30.4 s · Freefall ❌ 180.0 s"></a><br><sub>OpenSkydive ✅ 45.6 s · Skydive (ChatGPT app) ✅ 30.4 s · Freefall ❌ 180.0 s · Freefall would have asked a person 9× · 4× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-e0e3e753.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-5fce4e9e.gif" width="720" alt="Write an HTML page in TextEdit: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 43.9 s · Skydive (ChatGPT app) ✅ 30.4 s · Freefall ❌ 180.0 s"></a><br><sub>OpenSkydive ✅ 43.9 s · Skydive (ChatGPT app) ✅ 30.4 s · Freefall ❌ 180.0 s · Freefall would have asked a person 9× · 4× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6184ade0.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
 
 ### 4. Write a letter in Pages
 
