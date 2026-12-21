@@ -7,6 +7,7 @@
 //   --settings-tab general|shortcuts|voice|model|agents|service|permissions   first settings pane
 //   --settings-search "<text>"                                   open settings with that sidebar search typed
 //   --run "<instruction>"                                        send an instruction from the command bar
+//   --then "<s>:<instruction>|…"                                 later, send more from the bar ("<s>:" only opens it)
 //   --render-iconset <dir>                                       write a placeholder AppIcon.iconset
 //   --window-list <file>                                         write "<surface> <windowNumber>" lines
 import AppKit

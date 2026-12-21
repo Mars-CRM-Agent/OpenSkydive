@@ -6,14 +6,16 @@ namespace OpenSkydive.CommandBar;
 
 /// <summary>
 /// A finished or failed run's result card goes by itself (issue #41), as macOS <c>OutputExpiry.swift</c>: after
-/// <see cref="AppPrefs.MessageSeconds"/> (5 s by default, 2–10 s) it fades out and the output is dismissed, as its
+/// <see cref="AppPrefs.MessageSeconds"/> (20 s by default, 2–60 s; a recalled reply stays at least
+/// <see cref="ReplyRecall.HoldSeconds"/>) it fades out and the output is dismissed, as its
 /// close button does. The pointer over the card pauses the countdown; once it leaves the countdown starts again from
 /// the full time. A card that asks the user to act (Sign in, Set up), a queued instruction, an opened transcript and
 /// a card clicked into to copy text stay.
 /// </summary>
 internal sealed class OutputExpiry
 {
-    public const int Min = 2, Max = 10, Standard = 5;
+    /// <summary>Standard: long enough to notice a card that appeared away from where the user looked, then read two lines.</summary>
+    public const int Min = 2, Max = 60, Standard = 20;
     public static int Clamp(int seconds) => Math.Clamp(seconds, Min, Max);
 
     const double FadeMs = 400;
@@ -93,6 +95,6 @@ internal sealed class OutputExpiry
         if (Held || Hovered()) { since = null; return; }
         if (since is not { } start) { since = now; return; }
         // Read each tick: a new value from Settings applies to the card already on screen.
-        if ((now - start).TotalSeconds >= Clamp(AppPrefs.Shared.MessageSeconds)) fadeStart = now;
+        if ((now - start).TotalSeconds >= Math.Max(Clamp(AppPrefs.Shared.MessageSeconds), model.Recall.Hold)) fadeStart = now;
     }
 }

@@ -93,8 +93,9 @@ export function expandPath(file, homeDir = home()) {
 // stealing focus or driving an Open panel. Resolves with the name or id that opened it. A bundle id
 // no installed app has (e.g. com.apple.iWork.Numbers) is tried once more by its last part as name.
 // A file that is not there yet is waited for briefly (awaitfile.js); `exists` is for tests.
-async function openApp(app, { front = false, file = null, exists } = {}, run = execFile) {
-  const tail = file ? [expandPath(file)] : [];
+// With `url` (http or https, checked by agent/weblink.js), the browser opens that address in the background.
+async function openApp(app, { front = false, file = null, url = null, exists } = {}, run = execFile) {
+  const tail = url ? [url] : file ? [expandPath(file)] : [];
   if (file) await awaitFile(tail[0], exists && { exists }).catch((e) => { throw new Error(`open ${app}: ${e.message}`); });
   const once = (target) => new Promise((ok, fail) => run("open", [...(front ? target : ["-g", ...target]), ...tail], { timeout: 15000 },
     (e, _out, stderr) => (e ? fail(new Error((stderr || e.message).toString().trim())) : ok())));

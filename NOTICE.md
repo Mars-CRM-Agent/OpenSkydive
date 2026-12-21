@@ -30,6 +30,14 @@ License) and the Anthropic transformation and router fallbacks in [LiteLLM](http
 (Copyright (c) 2023 Berri AI, MIT License; nothing from its separately licensed `enterprise/` folder). No code
 from either project is copied verbatim and neither is a dependency.
 
+The Windows command bar's refractive glass is drawn by [WinUI.Composition.Hlsl and WinUI.LiquidGlass](https://github.com/Millennium-Science-Technology-R-D-Inst/WinUI.Composition.Hlsl)
+(Hoshiizumiya and contributors, MIT License), used as NuGet packages. Its look
+(`app-win/src/OpenSkydive.Win/CommandBar/LiquidGlassLook.cs`, `GlassLight.cs`) is tuned after the liquid-glass
+engine by Bilal Abdullah Gürşen, [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) (Copyright
+(c) 2026 Bilal Abdullah Gürşen, MIT License), whose bezel optics come from [Glisse](https://github.com/0kzh/glisse)
+(MIT License): its circular bezel profile, rim light, dispersion band and pointer-leaning light. No code from either
+project is copied and neither is a dependency.
+
 ## Model makers' marks
 
 Settings > Voice shows each voice model with its maker's mark, only to say where the model comes

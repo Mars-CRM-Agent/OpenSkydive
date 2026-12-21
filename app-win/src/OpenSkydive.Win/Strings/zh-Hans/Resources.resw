@@ -71,7 +71,12 @@
   <data name="General_BarSizeHint" xml:space="preserve"><value>文字与尺寸一起缩放。在命令栏按 Ctrl+- 缩小、Ctrl+= 放大、Ctrl+0 还原，或说“把命令栏变小一点”。</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>消息自动消失时间</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} 秒</value></data>
-  <data name="General_MessageSecondsHint" xml:space="preserve"><value>任务完成后的结果在这段时间后淡出。鼠标停在上面时不会消失；需要你操作的结果会一直保留，直到你关闭。</value></data>
+  <data name="General_MessageSecondsHint" xml:space="preserve"><value>任务完成后的结果在这段时间后淡出。鼠标停在上面时不会消失；需要你操作的结果会一直保留，直到你关闭。没来得及看？说“再说一遍”。</value></data>
+  <data name="General_ResultsAtBar" xml:space="preserve"><value>在指令栏下方显示结果</value></data>
+  <data name="General_ResultsAtBarHint" xml:space="preserve"><value>显示在你注意的位置：指令栏下方，或工作时标志下方。关闭后显示在任务操作的位置旁边。</value></data>
+  <data name="Recall_None" xml:space="preserve"><value>还没有可以再显示的回复。</value></data>
+  <data name="Recall_NoEarlier" xml:space="preserve"><value>没有更早的回复了。</value></data>
+  <data name="Recall_TooFastHint" xml:space="preserve"><value>结果会在 {0} 秒后消失。想留得更久（最长 60 秒），可以说“消息保留 60 秒”，或在“设置 › 通用”中调整。</value></data>
   <data name="General_MouseSpeed" xml:space="preserve"><value>鼠标速度</value></data>
   <data name="General_MouseSpeedNote" xml:space="preserve"><value>预留选项：目前所有点按都在后台进行，指针不会移动。</value></data>
   <data name="General_HelpSection" xml:space="preserve"><value>帮助</value></data>

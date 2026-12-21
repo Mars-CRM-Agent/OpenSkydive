@@ -9,10 +9,15 @@ import { openApp } from "./tools.js";
 
 const OPEN = /打开|开启|启动|打開|開啟|啟動|\b(open|launch|start)\b/i;
 export const asksOpen = (said = []) => said.some((s) => typeof s === "string" && OPEN.test(s));
+// A web search or a website asked for: the page the run opened in a browser is what the user wants to see.
+const SEARCH = /搜索|搜一下|查一下|搜尋|访问|訪問|\b(search|look up|go to)\b/i;
+const asksWeb = (said = []) => asksOpen(said) || said.some((s) => typeof s === "string" && SEARCH.test(s));
 
 // The app to show at the end of a run, or null. verifier: the run's Verifier (verify.js).
+// A browser opened with url or search (weblink.js) counts as opened even though the run acted there.
 export function toShow(said, verifier) {
   const app = verifier?.launched;
+  if (app && verifier.web?.has(app.toLowerCase())) return asksWeb(said) ? app : null;
   return app && !verifier.acted && asksOpen(said) ? app : null;
 }
 

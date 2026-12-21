@@ -3,6 +3,8 @@
 // background execution, local waits and step events. Invalid arguments come back to the model
 // as a tool error, never reach the executor.
 import { platform } from "../platform/index.js";
+import { webTarget } from "./weblink.js";
+export { openWeb } from "./weblink.js";
 import { penLines } from "../engine.js";
 import { barHelp, BAR_PROPERTIES, wantsResize } from "./bar.js";
 import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./appsettings.js";
@@ -18,6 +20,10 @@ export const appParam = (os = platform.name) => ({ type: "string", description: 
   : "App bundle id (com.apple.calculator) or name (Calculator)" });
 // press_key repeat: one call presses the key this many times, in order (step frames, pages, list rows).
 export const MAX_REPEAT = 100;
+export const WEB = {
+  url: { type: "string", description: "Optional, browsers only: a web address to open (pinterest.com or https://…)" },
+  search: { type: "string", description: "Optional, browsers only: words to search the web for (the browser's search page opens with them)" },
+};
 const REPEAT = { type: "integer", description: `Press it this many times in a row (1-${MAX_REPEAT}, default 1)` };
 // type_text to: in a chat app the text goes into a chat's message box only when it names the chat (src/chatguard.js).
 const TO = { type: "string", description: "In a chat app (QQ, Telegram, Slack…), the contact or group a message is for, exactly as the chat shows its name; typing into a message box is refused without it or when another chat is open. Leave it out when typing into a search box." };
@@ -47,8 +53,9 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
     { app: APP, element: { type: "integer" }, direction: { type: "string", enum: ["up", "down", "left", "right"] }, pages: { type: "number" } }, ["app", "element", "direction"]),
   fn("wait_for", "Wait until the app shows text (contains), stops showing text (gone), or a yes/no question about the screen becomes yes (question).",
     { app: APP, contains: { type: "string" }, gone: { type: "string" }, question: { type: "string" }, timeout_ms: { type: "integer" } }, ["app"]),
-  fn("open_app", "Launch an app in the background (it is never brought to the front). Pass file (a local path, ~ allowed) to open that file directly in the app.",
-    { app: APP, file: { type: "string", description: "Optional local file path to open in the app (~ expands to the home folder)" } }, ["app"]),
+  fn("open_app", "Launch an app in the background (it is never brought to the front). Pass file (a local path, ~ allowed) to open that file directly in the app. " +
+    "In a browser, pass url to open a website, or search to search the web for words: the browser shows the page (Chrome and Edge come to the front) and the result says which page it shows.",
+    { app: APP, file: { type: "string", description: "Optional local file path to open in the app (~ expands to the home folder)" }, ...WEB }, ["app"]),
   fn("activate_app", "Bring an app to the front, launching it if needed. This moves the user's focus: use it only when the user asks to switch to, show or bring up an app.",
     { app: APP }, ["app"]),
   fn("draw", "Draw on an open drawing canvas with the real mouse (select the pen first). lines: the whole picture as polylines in window screenshot pixels, the coordinates of observe's screenshot, e.g. [[[100, 200], [140, 180], [180, 200]], ...]. The app is in front while drawing; the previous app comes back after.",
@@ -144,7 +151,12 @@ export function toPlan(name, a = {}) {
   const app = a.app;
   switch (name) {
     case "observe": return { observe: { app, screenshot: !!a.screenshot } };
-    case "open_app": return { open: app, ...(str(a.file) && { file: a.file }) };
+    case "open_app": {
+      const web = webTarget(app, a);
+      if (web?.error) return { error: web.error };
+      if (web && str(a.file)) return { error: "give file or a web address, not both" };
+      return { open: app, ...(str(a.file) && { file: a.file }), ...(web && { web }) };
+    }
     case "activate_app": return { open: app, front: true };
     case "quit_app": return { plan: { app, steps: [{ quit: true }], state: "none" } };
     case "click": {
@@ -206,6 +218,7 @@ How to work:
 3. To click, use the element index exactly as observe printed it, after checking its label; use description only when the tree has no suitable element.
    Objects on a canvas (a chart, shape or picture on a slide or page) are often missing from the tree: select one by clicking it on the screenshot, and if the format sidebar does not change to that object's options, press Tab to step through the objects until it does. Toolbar and menu buttons that add or insert create a new object: to change an object that is already there, select it and use its own options, never insert another.
    To message someone in a chat app (QQ, Telegram, Slack…): click the search box, type the name, open their chat from the results, check that the chat's header shows the name, then type the message with type_text to set to that name. A type_text result that says nothing was typed is a refusal: do what it says, never repeat the call as it was.
+   To search the web or open a website in a browser (在浏览器搜索 X, 打开 X 网站), call open_app on that browser with search (the words) or url (the address) instead of typing into its address bar: it checks that the page loaded, while a typed Return in a background browser's address bar may load nothing.
    ${w.rename} Rename one item per turn and observe before the next: the list re-sorts and its element numbers change.
 4. Call every tool you already know you need in the same turn. Calls on one app run in order; calls on different apps run at the same time, each with its own cursor on screen, so several cursors can work at once.
 5. A tool result that starts with "ok" means the action happened exactly once, completely (every typed character and key was delivered). Never repeat it to make sure: repeating keys such as = or Return changes the result. Read the outcome from the "Changed on screen" lines and the app state in the last result of each turn; a result field showing a value is the answer, even when it shows no "=" sign. Use wait_for when something takes time.

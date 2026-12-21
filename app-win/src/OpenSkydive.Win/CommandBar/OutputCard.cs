@@ -129,7 +129,7 @@ public sealed partial class OutputCard : Grid
             HorizontalAlignment = HorizontalAlignment.Left,
             CornerRadius = new CornerRadius(20),
         };
-        HudGlass.Dress(cardHost, 20);
+        HudGlass.Dress(cardHost, 20, reading: true);
         cardHost.Children.Add(bodyStack);
         cardHost.AddHandler(PointerPressedEvent, new PointerEventHandler(OnCardPointerPressed), true);
         cardHost.AddHandler(PointerMovedEvent, new PointerEventHandler(OnCardPointerMoved), true);

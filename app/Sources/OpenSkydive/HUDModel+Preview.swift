@@ -63,6 +63,7 @@ extension HUDModel {
             phase = .finished(true)
             // `--preview-result <text>`: a long or CJK result, to check that the closed card wraps inside its glass.
             activity = Self.launchValue("--preview-result") ?? String(ui: "12 + 44 = 56")
+            recall.record(activity, ok: true) // `--then` checks of "say that again" find it
             outputOpen = state == "output"
         case "permission":
             // A hosted run refused for missing approvals (permgate.js): the card offers Allow.

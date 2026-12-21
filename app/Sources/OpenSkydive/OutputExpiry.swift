@@ -1,13 +1,14 @@
-// A finished or failed run's result card goes by itself (issue #41): after AppSettings.messageSeconds (5 s by
-// default, 2–10 s) it fades out and the output is dismissed, as its close button does. The pointer over the card
+// A finished or failed run's result card goes by itself (issue #41): after AppSettings.messageSeconds (20 s by
+// default, 2–60 s; a recalled reply stays at least ReplyRecall.holdSeconds) it fades out and the output is dismissed, as its close button does. The pointer over the card
 // pauses the countdown; once it leaves the countdown starts again from the full time. A card that asks the user
 // to act (Sign in, Allow), a queued instruction, an opened transcript and a card clicked into to copy text stay.
 import AppKit
 
 @MainActor
 final class OutputExpiry {
-    static let range = 2...10
-    static let standard = 5
+    static let range = 2...60
+    /// Long enough to notice a card that appeared away from where the user looked, then read two lines of it.
+    static let standard = 20
     static func clamp(_ seconds: Int) -> Int { min(max(seconds, range.lowerBound), range.upperBound) }
 
     private let model: HUDModel
@@ -65,15 +66,18 @@ final class OutputExpiry {
         if held || hovered { since = nil; return }
         guard let start = since else { since = Date(); return }
         // Read each tick: a new value from Settings applies to the card already on screen.
-        guard Date().timeIntervalSince(start) >= TimeInterval(settings.messageSeconds) else { return }
+        guard Date().timeIntervalSince(start) >= TimeInterval(seconds) else { return }
         expire()
     }
+
+    /// The setting, or longer for a reply the user asked to see again.
+    private var seconds: Int { max(settings.messageSeconds, model.recall.hold) }
 
     private func expire() {
         timer?.invalidate()
         timer = nil
         let run = generation
-        NSLog("OpenSkydive: result card fades after \(settings.messageSeconds) s")
+        NSLog("OpenSkydive: result card fades after \(seconds) s")
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = Self.fade
             panel.animator().alphaValue = 0
