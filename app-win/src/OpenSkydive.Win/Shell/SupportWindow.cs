@@ -184,7 +184,7 @@ const relabel=n=>{const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);
 for(let t=n.nodeType===3?n:w.nextNode();t;t=w.nextNode())if(t.nodeValue.trim()===brand)t.nodeValue=t.nodeValue.replace(brand,label)};
 const avatar="{{AvatarUrl}}";
 const reface=n=>{if(n.nodeType!==1)return;for(const i of [...(n.matches('img')?[n]:[]),...n.querySelectorAll('img')])
-if(i.src.includes('intercomassets.com/avatars/')){i.removeAttribute('srcset');i.src=avatar}};
+if(i.src.includes('intercomassets.com/avatars/')){i.removeAttribute('srcset');i.src=avatar} };
 const watched=new WeakSet();
 const watchFrame=()=>{const d=frame()?.contentDocument;if(!d?.body||watched.has(d))return;watched.add(d);relabel(d.body);reface(d.body);
 new MutationObserver(rs=>{for(const r of rs)r.type==='characterData'?relabel(r.target):r.type==='attributes'?reface(r.target):r.addedNodes.forEach(n=>{relabel(n);reface(n)})})
