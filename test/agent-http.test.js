@@ -145,5 +145,8 @@ test("POST /agent/early leaves out a partial that echoes spoken feedback", async
     assert.deepEqual(heard, []);
     assert.deepEqual(await (await post(base, "/agent/early", { take: "t2", text: "打开备忘录" })).json(), { app: "Photos" });
     assert.deepEqual(heard, ["打开备忘录"]);
+    runs.early.takes.set("t2", { app: "Notes" }); // t2 started an action: its echo-like text still reaches it
+    assert.deepEqual(await (await post(base, "/agent/early", { take: "t2", text: "正在打开相册" })).json(), { app: "Photos" });
+    assert.deepEqual(heard, ["打开备忘录", "正在打开相册"]);
   } finally { srv.close(); llm.close?.(); }
 });
