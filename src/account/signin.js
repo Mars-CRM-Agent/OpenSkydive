@@ -3,7 +3,10 @@
 // happens on this machine. Each failure gets one service-log line and one `sign_in` usage event with ok false,
 // held while signed out and sent with the sign-in that finally works (docs/usage-log.md). No code, verifier,
 // state or e-mail is logged.
+import { readFileSync } from "node:fs";
 import { eventRecord } from "../telemetry/record.js";
+
+const VERSION = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
 
 // A newer sign-in link opened this long after an earlier one means the earlier one never came back.
 const ABANDON_MS = 20_000;
@@ -15,6 +18,19 @@ export function classify(e) {
   if (e.code === "unreachable") return { stage: "network", code: "other" };
   if (e.status >= 400) return { stage: "exchange", code: "invalid_args" };
   return { stage: "exchange", code: "other" };
+}
+
+// The failure report the callback page sends with navigator.sendBeacon (POST /api/openskydive/signin/report):
+// the browser reaches the server even when this service cannot (a proxy only the browser uses), so the failure
+// reaches the server's logs then too. `code` is the one-time code the website just issued to this browser; the
+// server burns it on receipt. No state, verifier or e-mail is sent.
+export function reportBeacon(e, params, { api, version = VERSION, os = process.platform } = {}) {
+  if (!api) return null;
+  const error = /^[a-z_]{1,40}$/.test(e.code ?? "") ? e.code : "other";
+  const body = { stage: classify(e).stage, error, version, os };
+  if (params.get("code")) body.code = params.get("code");
+  if (e.challenge) body.challenge = e.challenge;
+  return { url: `${api.replace(/\/+$/, "")}/api/openskydive/signin/report`, body };
 }
 
 export class SignInLog {

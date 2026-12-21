@@ -50,6 +50,12 @@ each way it can stop, one line each, without the code, verifier, state or e-mail
 Each also queues a `sign_in` usage event with `ok` false (docs/usage-log.md); signed out it is held and sent
 with the sign-in that finally works, so attempts before a success are counted.
 
+A failed callback page also reports to the server from the browser, which often reaches it when the service cannot
+(a proxy only the browser uses): `navigator.sendBeacon` posts `{stage, error, version, os, code?, challenge?}` to
+`POST /api/openskydive/signin/report` as `text/plain` JSON, a CORS simple request (`reportBeacon`). `code` is the
+one-time code from the callback URL, which the server issued to this browser and burns on receipt; `challenge` is
+the link's PKCE challenge, sent when the service still knew the link. A finished sign-in sends nothing.
+
 ## Server API
 
 Base URL `https://marsdata.ai` (override with `OPENSKYDIVE_ACCOUNT_API` or the config's `account.api`).
@@ -63,6 +69,7 @@ used code, or a PKCE mismatch), `invalid_redirect_uri`, `unauthorized` (missing 
 | `POST /api/openskydive/device/token` | `{code, code_verifier, redirect_uri}` | `{token, account}` |
 | `DELETE /api/openskydive/device/token` | none | `{ok: true}`; revokes this device token |
 | `GET /api/openskydive/me` | none | `{account}` |
+| `POST /api/openskydive/signin/report` | `{stage, error, version, os, code?, challenge?}` as `text/plain` JSON (no token) | 204; the callback page's failure report, above |
 | `POST /api/openskydive/install/token` | `{device}` (no token) | `{token, install}`; an `osa_…` install token, below; 429 `too_many_installs` past 3 new installs per address a day |
 | `GET /api/openskydive/install/me` | none (Bearer `osa_…`) | `{install}` |
 | `GET /api/openskydive/plans` | none (no token needed) | `{plans: [plan]}` |

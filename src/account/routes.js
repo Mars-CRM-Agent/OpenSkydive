@@ -15,6 +15,7 @@
 // these, never a web page that guessed the port. JSON bodies only, so a page cannot post a form.
 
 import { callbackPage } from "./page.js";
+import { reportBeacon } from "./signin.js";
 import { listSkills, readSkill } from "./skill-index.js";
 
 const send = (res, status, body) => {
@@ -36,13 +37,17 @@ export async function accountCallback(req, res, url, account, cloud) {
   let email = "";
   let message = "";
   let code = "";
+  let beacon = null;
   try {
     const s = await account.callback(url.searchParams);
     if (cloud) await cloud.pullSkills().catch(() => {});
     email = s.email ?? "";
-  } catch (e) { ok = false; message = e.message; code = e.code ?? ""; }
+  } catch (e) {
+    ok = false; message = e.message; code = e.code ?? "";
+    beacon = reportBeacon(e, url.searchParams, { api: account.cfg?.account?.api });
+  }
   res.writeHead(ok ? 200 : 400, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-  res.end(callbackPage({ ok, email, message, code, acceptLanguage: req.headers["accept-language"], returnTo }));
+  res.end(callbackPage({ ok, email, message, code, beacon, acceptLanguage: req.headers["accept-language"], returnTo }));
 }
 
 export async function accountRoute(req, res, url, { account, cloud }) {

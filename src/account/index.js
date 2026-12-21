@@ -92,7 +92,7 @@ export class Account {
     const verifier = b64url(randomBytes(32));
     const challenge = b64url(createHash("sha256").update(verifier).digest());
     const target = returnTo === "onboarding" ? "onboarding" : "settings";
-    this.pending.set(state, { verifier, redirect: this.redirectUri(), at: this.now(), returnTo: target });
+    this.pending.set(state, { verifier, challenge, redirect: this.redirectUri(), at: this.now(), returnTo: target });
     const q = new URLSearchParams({
       state, code_challenge: challenge, code_challenge_method: "S256", redirect_uri: this.redirectUri(), device: hostname().slice(0, 60),
     });
@@ -113,6 +113,11 @@ export class Account {
       throw Object.assign(new AccountApiError(400, "bad_state", "This sign-in link expired. Start again from OpenSkydive."), { known: !!p });
     }
     this.pending.delete(state);
+    // The challenge names this link to the server in the callback page's failure report (signin.js reportBeacon).
+    try { return await this.finish(p, params); } catch (e) { e.challenge ??= p.challenge; throw e; }
+  }
+
+  async finish(p, params) {
     if (params.get("error")) {
       throw Object.assign(new AccountApiError(400, params.get("error"), params.get("error_description") ?? "Sign-in was cancelled."), { stage: "website" });
     }

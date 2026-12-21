@@ -6,7 +6,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Account } from "../src/account/index.js";
-import { classify } from "../src/account/signin.js";
+import { classify, reportBeacon } from "../src/account/signin.js";
+import { accountCallback } from "../src/account/routes.js";
 import { callbackPage } from "../src/account/page.js";
 import { eventRecord } from "../src/telemetry/record.js";
 import { parseWindows, parseMac, proxyUrl, noProxy, resolveProxy, applyProxy } from "../src/net/proxy.js";
@@ -49,6 +50,37 @@ test("an unreachable account server is logged as a network failure and the page 
   assert.equal(events.at(-1).error_code, "other");
   const page = callbackPage({ ok: false, message: err.message, code: err.code, acceptLanguage: "zh-CN" });
   assert.match(page, /连不上服务器/);
+});
+
+test("a failed callback page reports to the website by beacon, with the link's challenge", async () => {
+  const { account } = await setup({ api: "http://127.0.0.1:9" });
+  const { url } = account.login();
+  const sent = new URL(url).searchParams;
+  const params = new URLSearchParams({ state: sent.get("state"), code: "c</script>1" });
+  const err = await account.callback(params).catch((e) => e);
+  const b = reportBeacon(err, params, { api: "http://127.0.0.1:9/", version: "9.9.9", os: "win32" });
+  assert.equal(b.url, "http://127.0.0.1:9/api/openskydive/signin/report");
+  assert.deepEqual(b.body, { stage: "network", error: "unreachable", version: "9.9.9", os: "win32", code: "c</script>1", challenge: sent.get("code_challenge") });
+  const page = callbackPage({ ok: false, message: err.message, code: err.code, beacon: b });
+  assert.match(page, /navigator\.sendBeacon\("http:\/\/127\.0\.0\.1:9\/api\/openskydive\/signin\/report"/);
+  assert.match(page, /text\/plain;charset=UTF-8/);
+  const plain = callbackPage({ ok: false, message: err.message, code: err.code });
+  assert.equal(page.match(/<\/script>/g).length, plain.match(/<\/script>/g).length + 1, "the code cannot close the script element");
+  assert.ok(!callbackPage({ ok: true, beacon: b }).includes("sendBeacon"), "a finished sign-in sends nothing");
+  // An unknown link has no challenge; the code still names it. No account server configured: no beacon.
+  const unknown = await account.callback(new URLSearchParams({ state: "gone", code: "k" })).catch((e) => e);
+  assert.deepEqual(reportBeacon(unknown, new URLSearchParams({ code: "k" }), { api: "https://x.test", version: "1", os: "darwin" }).body,
+    { stage: "link", error: "bad_state", version: "1", os: "darwin", code: "k" });
+  assert.equal(reportBeacon(unknown, params, {}), null);
+});
+
+test("the callback route serves the beacon from the account's server", async () => {
+  const { account } = await setup({ api: "http://127.0.0.1:9" });
+  const res = { writeHead(s) { this.status = s; }, end(b) { this.body = b; } };
+  await accountCallback({ headers: {} }, res, new URL("http://127.0.0.1:18790/account/callback?state=gone&code=k"), account, null);
+  assert.equal(res.status, 400);
+  assert.match(res.body, /sendBeacon\("http:\/\/127\.0\.0\.1:9\/api\/openskydive\/signin\/report"/);
+  assert.match(res.body, /\\"code\\":\\"k\\"/);
 });
 
 test("a link whose browser never came back is logged when the next one opens, once", async () => {

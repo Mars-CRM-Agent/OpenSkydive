@@ -59,8 +59,16 @@ background:var(--orange);color:#fff;font-size:14px;font-weight:600;text-decorati
 .button:active{opacity:.8}
 @media(max-width:480px){main{padding:24px 16px}.card{box-sizing:border-box;width:100%;padding:40px 16px}h1{font-size:28px;line-height:32px}}`;
 
+// A value inside an inline <script>: JSON with "<" escaped, so no text can close the element.
+const js = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
+
+// The failed page's report to the website (signin.js reportBeacon). text/plain keeps it a CORS simple request.
+const beaconScript = (b) => b
+  ? `<script>try{navigator.sendBeacon(${js(b.url)},new Blob([${js(JSON.stringify(b.body))}],{type:"text/plain;charset=UTF-8"}))}catch(e){}</script>`
+  : "";
+
 /** The callback page: `ok` after a finished sign-in, with `email` when the account has one; else `message`. */
-export function callbackPage({ ok, email = "", message = "", code = "", acceptLanguage = "", returnTo = "settings" }) {
+export function callbackPage({ ok, email = "", message = "", code = "", beacon = null, acceptLanguage = "", returnTo = "settings" }) {
   const lang = pageLanguage(acceptLanguage);
   const c = COPY[lang];
   const href = returnTo === "onboarding" ? "openskydive://onboarding" : "openskydive://settings";
@@ -73,5 +81,5 @@ export function callbackPage({ ok, email = "", message = "", code = "", acceptLa
 <section class="card"><img src="${ICON}" alt="OpenSkydive" width="84" height="84">
 <h1>${ok ? c.okTitle : c.failTitle}</h1><p>${ok ? c.okBody : code === "unreachable" ? c.unreachable : c.failBody}</p>${pill}
 <a class="button" href="${href}">${c.button}</a></section>
-</main></body></html>`;
+</main>${ok ? "" : beaconScript(beacon)}</body></html>`;
 }
