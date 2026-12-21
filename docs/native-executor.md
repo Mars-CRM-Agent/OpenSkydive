@@ -60,6 +60,12 @@ tabs with `session-send`.
 `app` is a bundle id, an app name or an `.app` path; the helper resolves it to a running pid and launches the
 app in the background (`NSWorkspace.openApplication`, `activates = false`) when it is not running.
 
+High-risk apps (`HIGH_RISK` in `src/executor/approvals.js`: browsers, password managers, terminals) never get
+input: the service refuses a plan on one before its first step and every input method of the executor throws
+`high-risk: ...` before a request reaches the helper (`src/executor/highrisk.js`, `src/executor/guard.js`; a name is
+resolved to its bundle id first). Reads (`ax`, `frame`, `hash`, `window`, `element`), `pid`, `reset` and `quit`
+pass. The built-in agent ends its run with the reason in the user's language.
+
 | op | arguments | reply | Meaning |
 |---|---|---|---|
 | `ax` | `app`, `full` | `text`, `capture_id` | Accessibility tree of the app's main window plus its menu bar, in the text format below, plus a monotonic snapshot identifier `capture_id` (`c1`, `c2`, …). Callers can pass snapshot-scoped element tokens `"<capture_id>:<index>"` (e.g. `"c7:17"`) or top-level `capture_id` on `click`, `scroll` and `element`; stale tokens fail fast with `not_found` instead of hitting a renumbered element |

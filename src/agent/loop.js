@@ -18,7 +18,7 @@ import { videoFor } from "./video.js";
 import { Thread, withContext } from "./thread.js";
 import { limitsFor, shrinkOn413 } from "./projection.js";
 import { Shots, quotesPixels } from "./shots.js";
-import { Verifier, judgeOf } from "./verify.js";
+import { Verifier, highRiskStop, judgeOf } from "./verify.js";
 import { record } from "./record.js";
 import { Budget, wrapUp } from "./budget.js";
 import { observeApp } from "../screentext.js";
@@ -171,8 +171,7 @@ export class AgentRun {
       const results = await Promise.all(execs);
       // One reset per app the turn touched, each in its lane (a runtime without lanes resets once).
       if (results.length) await (this.rt.endTurn ? this.rt.endTurn(results.map((x) => x.app)) : this.rt.run(async () => {}));
-      this.stats.turns++;
-      this.stats.tool_calls += results.length;
+      this.stats.turns++; this.stats.tool_calls += results.length;
       if (r) this.stats.model_ms += r.ms;
       this.emit({ type: "turn", n: turn, ms: r?.ms ?? null, first_token_ms: r?.firstTokenMs ?? null, tool_calls: results.map((x) => x.call.function.name), interrupted: signal.aborted });
       if (results.length) record(t, r?.text ?? "", results, this.seen, this.id);
@@ -180,6 +179,7 @@ export class AgentRun {
       if (signal.aborted) continue;
       budget.settle(results);
       this.verifier.note(results);
+      const risky = highRiskStop(results, this.said); if (risky) return this.finish(false, risky, "error", "high-risk app"); // never driven: say why
       if (!results.length && !r.text && !this.nudged) {
         // An empty reply is neither an action nor an answer: ask once more.
         this.nudged = true;
