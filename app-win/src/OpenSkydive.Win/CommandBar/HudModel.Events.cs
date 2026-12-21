@@ -72,6 +72,7 @@ public sealed partial class HudModel
         Phase = ok ? HudPhase.Finished : HudPhase.Failed;
         Activity = string.IsNullOrEmpty(result) ? (ok ? Loc.T("Bar_Done") : Loc.T("Bar_Failed")) : result;
         Note(Activity);
+        Recall.Record(Activity, ok);
         RunEnded?.Invoke(activeAgentId);
         activeAgentId = null;
         Notify();

@@ -14,6 +14,7 @@ import { withContext } from "./thread.js";
 import { FREE_USED_TEXT } from "../account/free.js";
 import { logCall } from "./carry.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
+import { openWeb, webTarget } from "./weblink.js";
 import { resizeBar } from "./bar.js";
 import { changeSettings } from "./appsettings.js";
 import { lookupProductDocs } from "./product-docs.js";
@@ -217,8 +218,14 @@ export class DelegateRun {
 
   // Bringing an app to the front is a foreground request: it waits for any drawing and runs alone
   // (lanes.js, desk.js); a background launch waits only for its app.
-  async open({ app, front = false }) {
+  async open({ app, front = false, url, search }) {
     if (!app) return text("error: app is required", true);
+    const web = webTarget(String(app), { url, search });
+    if (web?.error) return text(`error: ${web.error}`, true);
+    if (web) {
+      const said = await this.queued(() => openWeb(String(app), web, { x: this.rt.engine?.x }), { reset: false, exclusive: true, label: `${CLIENT} open_app ${app} ${web.url} (foreground)` });
+      return text(said, said.startsWith("error"));
+    }
     const x = this.rt.engine?.x;
     await this.queued(async () => {
       let raised = false;

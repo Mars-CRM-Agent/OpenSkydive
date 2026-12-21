@@ -71,7 +71,12 @@
   <data name="General_BarSizeHint" xml:space="preserve"><value>文字與尺寸一起縮放。在命令列按 Ctrl+- 縮小、Ctrl+= 放大、Ctrl+0 還原，或說「把命令列變小一點」。</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>訊息自動消失時間</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} 秒</value></data>
-  <data name="General_MessageSecondsHint" xml:space="preserve"><value>任務完成後的結果在這段時間後淡出。滑鼠停在上面時不會消失；需要你操作的結果會一直保留，直到你關閉。</value></data>
+  <data name="General_MessageSecondsHint" xml:space="preserve"><value>任務完成後的結果在這段時間後淡出。滑鼠停在上面時不會消失；需要你操作的結果會一直保留，直到你關閉。來不及看？說「再說一遍」。</value></data>
+  <data name="General_ResultsAtBar" xml:space="preserve"><value>在指令列下方顯示結果</value></data>
+  <data name="General_ResultsAtBarHint" xml:space="preserve"><value>顯示在你注意的位置：指令列下方，或工作時標誌下方。關閉後顯示在任務操作的位置旁邊。</value></data>
+  <data name="Recall_None" xml:space="preserve"><value>還沒有可以再顯示的回覆。</value></data>
+  <data name="Recall_NoEarlier" xml:space="preserve"><value>沒有更早的回覆了。</value></data>
+  <data name="Recall_TooFastHint" xml:space="preserve"><value>結果會在 {0} 秒後消失。想留得更久（最長 60 秒），可以說「訊息保留 60 秒」，或在「設定 › 一般」中調整。</value></data>
   <data name="General_MouseSpeed" xml:space="preserve"><value>滑鼠速度</value></data>
   <data name="General_MouseSpeedNote" xml:space="preserve"><value>保留選項：目前所有點按都在背景進行，指標不會移動。</value></data>
   <data name="General_HelpSection" xml:space="preserve"><value>說明</value></data>
@@ -722,6 +727,10 @@
   <data name="Fallback_StepsUsed" xml:space="preserve"><value>已完成的步驟用了 {0} 點數。</value></data>
   <data name="Fallback_CloudUsed" xml:space="preserve"><value>雲端模型完成這次任務用了 {0} 點數。</value></data>
   <data name="Fallback_NoCharge" xml:space="preserve"><value>本次未扣點數。</value></data>
+  <data name="Fallback_NotFinishedRefunded" xml:space="preserve"><value>這次任務沒能完成，已退還 {0} 點數。</value></data>
+  <data name="Fallback_Refunded" xml:space="preserve"><value>已退還 {0} 點數。</value></data>
+  <data name="Fallback_RefundCap" xml:space="preserve"><value>今日退還額度已用完，這些點數不退還。</value></data>
+  <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>暫時無法退還點數。</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>詳情：{0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>已改用</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>正在重試</value></data>

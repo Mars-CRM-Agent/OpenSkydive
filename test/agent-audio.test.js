@@ -88,6 +88,8 @@ test("while a realtime planner runs, speech goes into its own session and what i
   assert.equal(sent[0].realtimeInput.audio.data, loud().toString("base64"));
   assert.equal(live.audio.length, 0, "the listener does not hear it too");
   assert.equal(live.ends, 1, "the listener's last utterance is closed when the planner takes over");
+  // The route notice crosses the socket after the audio reached the planner: wait for it (Windows CI saw it late).
+  await until(() => c.got.some((v) => v.type === "route"));
   assert.deepEqual(c.got.find((v) => v.type === "route"), { type: "route", route: "brain" });
   brain.receive({ toolCallCancellation: { ids: ["x"] } });
   assert.equal(aborted, "heard");

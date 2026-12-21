@@ -49,6 +49,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             hud.model.text = instruction
             hud.model.submit()
             writeWindowList(surface: "run")
+            for (delay, next) in Self.later(launchOption("--then")) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    self?.hud.show(takeKey: false)
+                    guard !next.isEmpty else { return } // "30:" only opens the bar
+                    self?.hud.model.text = next
+                    self?.hud.model.submit()
+                }
+            }
         } else if arguments.contains("--voice") {
             // Scripted end-to-end check: voice mode, fed from OPENSKYDIVE_VOICE_FILE instead of the microphone.
             hud.show(takeKey: false)
@@ -296,6 +304,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func quit() { NSApp.terminate(nil) }
 
     // MARK: Launch options
+
+    /// `--then "20:刚才说什么|50:来不及看"`: instructions a scripted check sends later, with their delays in seconds; "30:" only opens the bar.
+    private static func later(_ spec: String?) -> [(TimeInterval, String)] {
+        (spec ?? "").split(separator: "|").compactMap { item in
+            let parts = item.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2, let s = TimeInterval(parts[0]) else { return nil }
+            return (s, String(parts[1]))
+        }
+    }
 
     private func launchOption(_ name: String) -> String? {
         guard let i = arguments.firstIndex(of: name), i + 1 < arguments.count else { return nil }

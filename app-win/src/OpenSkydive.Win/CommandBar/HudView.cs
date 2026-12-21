@@ -81,6 +81,7 @@ public sealed partial class HudView : Grid
         {
             barGlass.BodyBrush = LiquidGlass.Dark(28);
             LiquidGlass.Bind(barGlass, barGlass.BodyBrush);
+            if (barGlass.BodyBrush is WinUI.Composition.Hlsl.LiquidGlassBrush lit) GlassLight.Track(barGlass, lit);
             LiquidGlass.Disabled += () => barGlass.DispatcherQueue?.TryEnqueue(() => barGlass.BodyBrush = null);
         }
         voiceGlow = new VoiceGlow { Visibility = Visibility.Collapsed };

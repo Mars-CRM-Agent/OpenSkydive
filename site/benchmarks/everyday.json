@@ -1,11 +1,11 @@
 {
  "schema": "openskydive-everyday-benchmark/1",
  "name": "OpenSkydive everyday-tasks benchmark: OpenSkydive vs Skydive (ChatGPT app) vs Freefall on 10 recorded macOS tasks",
- "summary": "On 10 everyday macOS tasks, each given once to each tool with the same instruction and judged by an independent readback (180 s cap), OpenSkydive passed 10/10 (median 31.9 s over its passes), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 5 (10 tasks), recorded 2026-12-19; Freefall's: round 4 (7 tasks), round 1 (Turn on Dark Mode, Play 2048 in Chrome, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-19 for Skydive and Freefall.",
+ "summary": "On 10 everyday macOS tasks, each given once to each tool with the same instruction and judged by an independent readback (180 s cap), OpenSkydive passed 10/10 (median 31.9 s over its passes), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 5 (10 tasks), recorded 2026-12-19 – 2026-12-21; Freefall's: round 4 (7 tasks), round 1 (Turn on Dark Mode, Play 2048 in Chrome, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-19 for Skydive and Freefall.",
  "page": "https://openskydive.bot/benchmarks-everyday.html",
  "json": "https://openskydive.bot/benchmarks/everyday.json",
  "markdown": "https://openskydive.bot/benchmarks/everyday.md",
- "date_modified": "2026-12-19",
+ "date_modified": "2026-12-21",
  "round": 5,
  "method": {
   "same_instruction": true,
@@ -36,7 +36,8 @@
    "id": "osd",
    "name": "OpenSkydive",
    "versions": [
-    "0.1.16"
+    "0.1.16",
+    "0.1.15"
    ],
    "models": [
     "Mars-2.0 Flare (low)"
@@ -45,7 +46,8 @@
    "input": "instruction sent to its built-in planner",
    "round": 5,
    "recorded": [
-    "2026-12-19"
+    "2026-12-19",
+    "2026-12-21"
    ],
    "passes": 10,
    "total": 10,
@@ -223,17 +225,17 @@
    "instruction": "In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.",
    "readback_criterion": "osd-compare/fish.html holds a real heading \"Fish facts\" and at least three list items, and a Safari tab shows that file.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
-   "clip": "html-page-e0e3e753",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-e0e3e753.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/html-page-e0e3e753.jpg",
+   "clip": "html-page-6184ade0",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6184ade0.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/html-page-6184ade0.jpg",
    "duration_seconds": 184,
    "duration": "PT3M4S",
    "results": [
     {
      "tool": "osd",
      "pass": true,
-     "seconds": 45.6,
-     "time_label": "45.6 s",
+     "seconds": 43.9,
+     "time_label": "43.9 s",
      "reason": "Readback: heading Fish facts, 3 items, open in Safari"
     },
     {
@@ -275,7 +277,7 @@
     {
      "round": 5,
      "pass": true,
-     "seconds": 45.6
+     "seconds": 43.9
     }
    ]
   },
@@ -886,17 +888,17 @@
   {
    "tool": "osd",
    "tool_name": "OpenSkydive",
-   "version": "0.1.16",
+   "version": "0.1.15",
    "model": "Mars-2.0 Flare (low)",
    "input_mode": "api",
    "scenario_id": "html-page",
    "instruction": "In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.",
    "readback_criterion": "osd-compare/fish.html holds a real heading \"Fish facts\" and at least three list items, and a Safari tab shows that file.",
    "pass": true,
-   "seconds": 45.6,
-   "ms": 45579,
+   "seconds": 43.9,
+   "ms": 43906,
    "timeout_s": 180,
-   "time_label": "45.6 s",
+   "time_label": "43.9 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
    "reason": "Readback: heading Fish facts, 3 items, open in Safari",
@@ -906,10 +908,10 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-e0e3e753.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6184ade0.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
    "round": 5,
-   "recorded_at": "2026-12-19T04:37:33.841Z"
+   "recorded_at": "2026-12-21T09:57:33.094Z"
   },
   {
    "tool": "skydive",
@@ -934,7 +936,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-e0e3e753.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6184ade0.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
    "round": 1,
    "recorded_at": "2026-12-17T11:27:28.472Z"
@@ -1003,7 +1005,7 @@
     }
    ],
    "would_confirm_count": 9,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-e0e3e753.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6184ade0.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
    "round": 4,
    "recorded_at": "2026-12-18T20:36:56.372Z"
@@ -1935,7 +1937,8 @@
    "passes": 10,
    "takes": 10,
    "versions": [
-    "0.1.16"
+    "0.1.16",
+    "0.1.15"
    ],
    "models": [
     "Mars-2.0 Flare (low)"
@@ -1951,7 +1954,7 @@
     },
     "html-page": {
      "pass": true,
-     "seconds": 45.6
+     "seconds": 43.9
     },
     "pages-letter": {
      "pass": true,
@@ -1988,14 +1991,20 @@
   {
    "tool": "osd",
    "reason": "harness",
-   "takes": 3,
-   "recorded": 0
+   "takes": 4,
+   "recorded": 1
   },
   {
    "tool": "osd",
    "reason": "setup",
    "takes": 1,
    "recorded": 1
+  },
+  {
+   "tool": "osd",
+   "reason": "stray_window",
+   "takes": 1,
+   "recorded": 0
   },
   {
    "tool": "skydive",
@@ -2058,7 +2067,7 @@
   "chip": "Apple M5 Ultra",
   "memory_gb": 96,
   "node": "v25.9.0",
-  "scripts_commit": "7a930769e9be8105caf346eaa48967f7f5760f04"
+  "scripts_commit": "12f986bdbefe964f3ba0ad4d2603e3dceadc2585"
  },
  "reproduce": {
   "harness": "https://github.com/Mars-CRM-Agent/OpenSkydive/tree/main/bench/compare-video",
@@ -2073,8 +2082,8 @@
  },
  "limits": [
   "One take per tool per task: a single run can be lucky or unlucky. Read the matrix as ten recorded examples, not as rates.",
-  "Skydive and Freefall were recorded on 2026-12-17 – 2026-12-19; OpenSkydive's takes on 2026-12-19, after fixes made between rounds. Model and app versions moved in that time.",
-  "OpenSkydive's takes come from round 5 (10 tasks): 1 build(s) and planner model(s) Mars-2.0 Flare (low). A task not yet recorded in the newest round keeps its previous take. Each take's round, build and model are listed with it.",
+  "Skydive and Freefall were recorded on 2026-12-17 – 2026-12-19; OpenSkydive's takes on 2026-12-19 – 2026-12-21, after fixes made between rounds. Model and app versions moved in that time.",
+  "OpenSkydive's takes come from round 5 (10 tasks): 2 build(s) and planner model(s) Mars-2.0 Flare (low). A task not yet recorded in the newest round keeps its previous take. Each take's round, build and model are listed with it.",
   "The input routes differ: Skydive heard a synthetic voice, Freefall and OpenSkydive got text. A voice route can lose punctuation (see rename-files).",
   "Freefall's takes mix two settings: round 1 with confirmations on and nobody answering, round 4 with confirmations off. Each row says which; with a person approving each step it may behave differently again.",
   "The tasks follow what OpenAI and the press showed for Skydive at its launch (December 2026), not usage data. One Mac, macOS appearance and windows set up the same way for every take."
@@ -2082,10 +2091,11 @@
  "metrics": {
   "n": 10,
   "round": 5,
-  "osdDates": "2026-12-19",
+  "osdDates": "2026-12-19 – 2026-12-21",
   "baseDates": "2026-12-17 – 2026-12-19",
   "osdBuilds": [
-   "0.1.16"
+   "0.1.16",
+   "0.1.15"
   ],
   "osdModels": [
    "Mars-2.0 Flare (low)"

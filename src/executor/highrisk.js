@@ -1,0 +1,115 @@
+// High-risk apps (approvals.js HIGH_RISK: browsers, password managers, terminals, consent and remote
+// control UI) are never controlled: no click, key, text, scroll, drag or drawing reaches them on
+// any executor backend. Reading them (observe) stays allowed, and so do starting (open_app) and quitting
+// them as their Quit menu does (quit_app, `quit` op): neither sends input into the app. The check runs at both entries: a plan
+// on such an app is refused before its first step (engine.js, highRiskRefusal), and every input
+// method of an executor (native.js, openskydive.js) throws before it sends anything (assertNotHighRisk).
+// An app may be named by bundle id, image name, AUMID, .app or .exe path, or display name; on macOS a
+// name nothing here knows is resolved to its bundle id once (app-id.js) and the verdict cached.
+import { HIGH_RISK } from "./approvals.js";
+import { resolveBundleId } from "./app-id.js";
+import { platform } from "../platform/index.js";
+import { isQuitStep } from "../quit.js";
+
+// [kind, display name, other ids and names (lower case)]. Kinds: browser, password, terminal, sensitive.
+const TABLE = [
+  ["browser", "Safari", "com.apple.safari"],
+  ["browser", "Google Chrome", "com.google.chrome", "chrome", "chrome.exe"],
+  ["browser", "Firefox", "org.mozilla.firefox", "firefox.exe", "mozilla firefox"],
+  ["browser", "Microsoft Edge", "com.microsoft.edgemac", "msedge.exe", "msedge", "edge", "microsoft.microsoftedge.stable_8wekyb3d8bbwe!app"],
+  ["browser", "Brave", "com.brave.browser", "brave.exe", "brave browser"],
+  ["browser", "Arc", "company.thebrowser.browser", "arc.exe"],
+  ["browser", "Opera", "com.operasoftware.opera", "opera.exe"],
+  ["browser", "Vivaldi", "com.vivaldi.vivaldi", "vivaldi.exe"],
+  ["browser", "Chromium", "org.chromium.chromium", "chromium.exe"],
+  ["browser", "Zen", "app.zen-browser.zen", "zen.exe", "zen browser"],
+  ["browser", "Internet Explorer", "iexplore.exe"],
+  ["password", "Passwords", "com.apple.passwords", "密码", "密碼"],
+  ["password", "Keychain Access", "com.apple.keychainaccess", "钥匙串访问", "鑰匙圈存取"],
+  ["password", "1Password", "com.1password.1password", "1password.exe", "1password 7"],
+  ["password", "Bitwarden", "com.bitwarden.desktop", "bitwarden.exe"],
+  ["password", "KeePass", "keepass.exe"], ["password", "KeePassXC", "keepassxc.exe"], ["password", "Dashlane", "dashlane.exe"],
+  ["terminal", "Terminal", "com.apple.terminal", "终端", "終端機"],
+  ["terminal", "iTerm", "com.googlecode.iterm2", "iterm2"],
+  ["terminal", "Windows Terminal", "windowsterminal.exe", "wt.exe", "microsoft.windowsterminal_8wekyb3d8bbwe!app"],
+  ["terminal", "Command Prompt", "cmd.exe", "cmd", "命令提示符"],
+  ["terminal", "PowerShell", "powershell.exe", "pwsh.exe", "pwsh", "windows powershell"],
+  ["sensitive", "iPhone Mirroring", "com.apple.screencontinuity", "iphone 镜像", "iphone 鏡像輸出"],
+  ["sensitive", "Codex", "com.openai.codex"],
+];
+
+const ROWS = new Map(); // lower-case id or name -> {kind, name}
+for (const [kind, name, ...keys] of TABLE) for (const k of [name.toLowerCase(), ...keys]) ROWS.set(k, { kind, name });
+
+const TTL_MS = 60000;
+const verdicts = new Map(); // lower-case app -> {hit, at}
+
+const base = (s) => (s.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "").replace(/\.app$/i, "");
+
+// The high-risk app `app` names without asking the system: {id, kind, name}, or null when nothing here knows it.
+export function knownHighRisk(app) {
+  const raw = String(app ?? "").trim().toLowerCase();
+  if (!raw) return null;
+  const stem = base(raw);
+  const exe = stem.endsWith(".exe") ? stem : `${stem}.exe`;
+  for (const k of [raw, stem, exe]) {
+    const row = ROWS.get(k);
+    if (HIGH_RISK.has(k) || row) return { id: k, kind: row?.kind ?? "sensitive", name: row?.name ?? String(app).trim() };
+  }
+  return null;
+}
+
+// The high-risk app `app` names, or null. resolve maps a name to its bundle id (macOS only by default).
+export async function highRiskApp(app, { resolve = platform.name === "darwin" ? resolveBundleId : null, now = Date.now } = {}) {
+  const known = knownHighRisk(app);
+  if (known || !resolve) return known;
+  const key = String(app ?? "").trim().toLowerCase();
+  if (!key) return null;
+  const hit = verdicts.get(key);
+  if (hit && now() - hit.at < TTL_MS) return hit.hit;
+  let id = null;
+  try { id = await resolve(String(app).trim()); } catch { /* unknown: the helper decides what it names */ }
+  const found = id ? knownHighRisk(id) : null;
+  const res = found ? { ...found, name: ROWS.get(found.id)?.name ?? String(app).trim() } : null;
+  verdicts.set(key, { hit: res, at: now() });
+  return res;
+}
+
+export function clearHighRiskCache() { verdicts.clear(); }
+
+const KIND_EN = { browser: "a browser", password: "a password manager", terminal: "a terminal", sensitive: "a sensitive system or remote-control app" };
+const KIND_ZH = { browser: "浏览器", password: "密码管理器", terminal: "终端", sensitive: "敏感的系统或远程控制应用" };
+
+// The error every refused input carries. Its message starts with "high-risk" (action-result.js files it as refused).
+export class HighRiskError extends Error {
+  constructor(hit) {
+    super(`high-risk: ${hit.name} is ${KIND_EN[hit.kind]}, a high-risk app. OpenSkydive never controls browsers, password managers or terminals, so nothing was sent to ${hit.name}. Tell the user why and do not try another way; to read it, use observe.`);
+    this.code = "high_risk";
+    this.highRisk = hit;
+  }
+}
+
+// Throws HighRiskError when `app` is high-risk; resolves otherwise.
+export async function assertNotHighRisk(app, opts) {
+  const hit = await highRiskApp(app, opts);
+  if (hit) throw new HighRiskError(hit);
+}
+
+// A plan on a high-risk app that does anything but wait (read) or quit is refused before its first step:
+// {i, error, highRisk} in keyboardRefusal's shape (engine.js), or null. The executor's own highRisk
+// (which may ask the system) decides; one without it (a test fake) gets the table only.
+export async function highRiskRefusal(app, steps = [], x = null) {
+  const passes = (s) => s && typeof s === "object" && (isQuitStep(s, x) || Object.keys(s).every((k) => k === "wait" || k === "timeout_ms"));
+  const i = steps.findIndex((s) => !passes(s));
+  if (i < 0) return null;
+  const hit = x?.highRisk ? await x.highRisk(app) : knownHighRisk(app);
+  if (!hit) return null;
+  return { i, error: new HighRiskError(hit).message, highRisk: hit };
+}
+
+// What the command bar says when a run stops at a high-risk app, in the user's language (Han: Chinese).
+export function highRiskText(hit, said = []) {
+  const zh = /\p{Script=Han}/u.test(said.join("")) && !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(said.join(""));
+  if (zh) return `${hit.name} 是${KIND_ZH[hit.kind]}，属于高风险应用，OpenSkydive 不会控制它（浏览器、密码管理器和终端都不会被自动控制），所以没有对它做任何操作。`;
+  return `${hit.name} is ${KIND_EN[hit.kind]}, a high-risk app, so OpenSkydive does not control it (browsers, password managers and terminals are never controlled automatically). Nothing was done in ${hit.name}.`;
+}
