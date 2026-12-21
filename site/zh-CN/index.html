@@ -25,19 +25,6 @@
     // Apply a theme pinned with the toggle before first paint; otherwise CSS follows the system.
     try { const t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
-  <script>
-    // Fetch only the matching poster, including a pinned theme, while CSS loads.
-    {
-      const size = matchMedia('(max-width: 720px)').matches ? 'small' : 'wide';
-      const theme = document.documentElement.dataset.theme;
-      const day = theme ? theme === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
-      const preload = document.createElement('link');
-      preload.rel = 'preload';
-      preload.as = 'image';
-      preload.href = '/assets/flight/' + size + (day ? '-day.webp' : '-night.webp');
-      document.head.append(preload);
-    }
-  </script>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/nav.css">
 </head>
@@ -70,8 +57,6 @@
 
   <main id="top">
     <section class="hero wrap">
-      <div class="flight" aria-hidden="true"></div>
-      <script type="module" src="/flight.js"></script>
       <p class="eyebrow">Agent infra · 开源 · MIT</p>
       <h1>Agent 替你操作应用，<br><span class="accent">鼠标始终归你。</span></h1>
       <p class="lede">OpenSkydive 让任何 MCP agent 在你电脑上的应用里点击、输入、拖动和画画，全部在你的窗口后面进行。每个意图一次调用，每一步在本机检查，你的前台应用不会动。</p>
@@ -113,7 +98,19 @@
       </div>
     </section>
 
-    <section class="clients" aria-labelledby="clients-title">
+    <section class="clients" aria-labelledby="mcp-cube">
+      <h2 class="mcp-title" id="mcp-cube">Agent 接入 MCP，<span class="accent">就能自动点击、输入和拖拽。</span></h2>
+      <div class="mcp-cube">
+        <template>
+          <picture>
+            <source media="(max-width: 720px)" srcset="/assets/mcp/small.webp">
+            <img src="/assets/mcp/wide.webp" width="1350" height="702" decoding="async" alt="">
+          </picture>
+        </template>
+        <noscript><picture><source media="(max-width: 720px)" srcset="/assets/mcp/small.webp"><img src="/assets/mcp/wide.webp" alt="" loading="lazy"></picture></noscript>
+        <button type="button" data-play="播放 MCP 动画" data-pause="暂停 MCP 动画" hidden></button>
+      </div>
+      <script type="module" src="/mcp-cube.js"></script>
       <div class="wrap">
         <p class="eyebrow" id="clients-title">已完成端到端验证的客户端</p>
         <div class="marquee">
