@@ -69,6 +69,7 @@ extension HUDModel {
         if !send { voice.early.drop(client: client) }
         voice.speech.stop()
         isListening = false
+        pointMarks.end()
     }
 
     private var languageLine: String {
@@ -115,6 +116,7 @@ extension SpeechEngine {
 extension HUDModel {
     private func listen() {
         capturePointer()
+        pointMarks.begin()
         text = ""
         voice.takeStarted = Date()
         voice.direct = settings.speechEngine == LiveAudio.engine
@@ -130,6 +132,7 @@ extension HUDModel {
                 text = Vocabulary.correct($0, extra: fixes)
                 SpeechOutput.shared.bargeIn($0) // the user talks over spoken feedback: it stops at once
                 if early { voice.early.heard(text, client: client) } // the service leaves out its own voice (early.js)
+                pointMarks.heardSoFar(text)
             },
             onUtterance: { [weak self] in self?.utteranceHeard($0) },
             onLevel: { [weak self] in self?.push(level: $0) },
@@ -143,14 +146,15 @@ extension HUDModel {
         guard !heard.isEmpty else { return }
         capturePointer()
         voice.quickEmptyTakes = 0
-        deliver(heard)
+        deliver(heard, point: pointMarks.finish())
     }
 
     private func takeEnded(_ final: String?, error: String?) {
         let heard = Vocabulary.correct(final ?? "", extra: settings.vocabulary).trimmingCharacters(in: .whitespacesAndNewlines)
         let age = Date().timeIntervalSince(voice.takeStarted)
         voice.quickEmptyTakes = heard.isEmpty && age < 1.5 ? voice.quickEmptyTakes + 1 : 0
-        if !heard.isEmpty, !voice.direct { deliver(heard) }
+        let point = pointMarks.finish()
+        if !heard.isEmpty, !voice.direct { deliver(heard, point: point) }
         // A dropped connection after a while is retried; one that fails at once ends voice mode.
         let recoverable = error == nil ? voice.quickEmptyTakes < 3 : age > 5
         if voice.continuous, recoverable {
@@ -158,6 +162,7 @@ extension HUDModel {
             return
         }
         isListening = false
+        pointMarks.end()
         voice.continuous = false
         text = ""
         if let error { voiceFailed(error) } else if voice.quickEmptyTakes >= 3 { voiceFailed(String(ui: "Voice input keeps stopping")) }
@@ -165,7 +170,7 @@ extension HUDModel {
 
     /// In voice mode the service first says whether the take is meant for the agent; push-to-talk is
     /// always sent. With Rewrite on, both send the rewrite from that call (push-to-talk waits at most 3 s).
-    private func deliver(_ heard: String) {
+    private func deliver(_ heard: String, point: [String: Any]? = nil) {
         NSLog("OpenSkydive: voice take heard: \(heard)")
         SpeechOutput.shared.note("take heard \(heard) (speaking \(SpeechOutput.shared.isSpeaking))")
         // Engines without partial results (Mars Voice) interrupt here, when the user's words arrive whole.
@@ -174,7 +179,7 @@ extension HUDModel {
         let spoken = SpeechOutput.shared.recentLines
         let settled = voice.early.settle(heard, client: client)
         guard voice.checksIntent else {
-            guard rewrite else { deliverPushToTalk(heard, after: settled); return }
+            guard rewrite else { deliverPushToTalk(heard, point: point, after: settled); return }
             listeningLanguage = String(ui: "Rewriting: \(heard)")
             let previous = voice.delivery
             voice.delivery = Task {
@@ -182,7 +187,7 @@ extension HUDModel {
                 await settled()
                 let verdict = await client.intent(heard, rewrite: true, vocabulary: vocabulary, timeout: 3)
                 if let on = verdict?.feedback { setVoiceFeedback(on); return }
-                submit(verdict?.text ?? heard)
+                submit(verdict?.text ?? heard, point: point)
             }
             return
         }
@@ -209,7 +214,7 @@ extension HUDModel {
             let sent = verdict?.text ?? heard
             listeningLanguage = String(ui: "Sent: \(sent)")
             if sent != heard { NSLog("OpenSkydive: voice take rewritten: \(heard) -> \(sent)") }
-            submit(sent)
+            submit(sent, point: point)
         }
     }
 

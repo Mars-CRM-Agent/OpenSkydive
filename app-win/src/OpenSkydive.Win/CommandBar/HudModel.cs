@@ -16,6 +16,9 @@ public sealed partial class HudModel : IDisposable
     readonly AgentClient client;
     readonly string serviceUrl;
     readonly VoiceInput voice;
+    readonly PointMarks pointMarks;
+    /// <summary>What was under the pointer when the user started speaking (PointerContext), sent as the request context.</summary>
+    PointerContext? pointer;
     readonly CancellationTokenSource cts = new();
     readonly List<string> transcript = [];
     readonly List<string> queued = [];
@@ -69,6 +72,7 @@ public sealed partial class HudModel : IDisposable
         this.serviceUrl = serviceUrl;
         client = new AgentClient(serviceUrl);
         voice = new VoiceInput(dispatcher);
+        pointMarks = new PointMarks(client, dispatcher, () => Text, PointShot);
         // Windows speech may fall back to another engine after Start returned: show what this take really uses.
         voice.EngineLabelChanged += () =>
         {
@@ -86,20 +90,23 @@ public sealed partial class HudModel : IDisposable
         _ = FollowEventsAsync(cts.Token);
     }
 
-    public void Submit(string? said = null)
+    public void Submit(string? said = null, Dictionary<string, object?>? point = null)
     {
         var instruction = (said ?? Text).Trim();
         if (instruction.Length == 0) return;
         if (said is null) Text = "";
         NoteTurn(voice: said is not null);
-        if (RecallReply(instruction, spoken: said is not null)) return;
+        if (RecallReply(instruction, spoken: said is not null)) { pointer = null; return; }
+        var context = (pointer ?? PointerContext.Capture())?.Json();
+        if (point is not null) (context ??= [])["point"] = point;
+        pointer = null;
         switch (Mode)
         {
             case HudMode.Steer:
                 Activity = Loc.Format("Bar_Steering", instruction);
                 Note(Activity);
                 Notify();
-                if (runId is not null) _ = client.SteerAsync(runId, instruction);
+                if (runId is not null) _ = client.SteerAsync(runId, instruction, context);
                 else pendingSteers.Add(instruction);
                 break;
             case HudMode.ContinueLast:
@@ -107,11 +114,11 @@ public sealed partial class HudModel : IDisposable
                 var last = LastRunId;
                 _ = Task.Run(async () =>
                 {
-                    var id = await client.SteerAsync(last, instruction);
+                    var id = await client.SteerAsync(last, instruction, context);
                     dispatcher.TryEnqueue(() =>
                     {
                         if (id is not null) Started(id);
-                        else _ = RequestAsync(instruction, null);
+                        else _ = RequestAsync(instruction, null, context);
                     });
                 });
                 break;
@@ -119,7 +126,7 @@ public sealed partial class HudModel : IDisposable
                 var thread = StartFresh ? "new" : null;
                 StartFresh = false;
                 Begin(Loc.T("Bar_Planning"));
-                _ = RequestAsync(instruction, thread);
+                _ = RequestAsync(instruction, thread, context);
                 break;
         }
     }
@@ -204,9 +211,9 @@ public sealed partial class HudModel : IDisposable
         RunStarted?.Invoke();
     }
 
-    async Task RequestAsync(string instruction, string? thread)
+    async Task RequestAsync(string instruction, string? thread, Dictionary<string, object?>? context = null)
     {
-        var result = await client.RunAsync(instruction, thread: thread);
+        var result = await client.RunAsync(instruction, context, thread);
         dispatcher.TryEnqueue(() =>
         {
             if (result.Started) { Started(result.Value); return; }

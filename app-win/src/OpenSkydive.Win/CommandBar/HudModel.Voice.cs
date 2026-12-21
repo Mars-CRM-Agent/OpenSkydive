@@ -47,12 +47,15 @@ public sealed partial class HudModel
         if (!send) Early.Drop();
         voice.Stop();
         IsListening = false;
+        pointMarks.End();
         Notify();
     }
 
     void Listen()
     {
         Text = "";
+        pointer = PointerContext.Capture() ?? pointer;
+        pointMarks.Begin();
         takeStarted = DateTime.UtcNow;
         Early.NewTake();
         voice.Start(
@@ -63,6 +66,7 @@ public sealed partial class HudModel
                 Text = Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary);
                 SpeechOutput.Shared.BargeIn(partial); // the user talks over spoken feedback: it stops at once
                 Early.Heard(Text); // the service leaves out its own voice (early.js)
+                pointMarks.HeardSoFar(Text);
                 Notify();
             },
             onUtterance: utt =>
@@ -70,7 +74,8 @@ public sealed partial class HudModel
                 var heard = Vocabulary.Correct(utt, AppPrefs.Shared.Vocabulary).Trim();
                 if (heard.Length == 0) return;
                 quickEmptyTakes = 0;
-                DeliverVoice(heard);
+                pointer = PointerContext.Capture() ?? pointer;
+                DeliverVoice(heard, pointMarks.Finish());
             },
             onLevel: PushLevel,
             onEnd: TakeEnded);
@@ -83,12 +88,14 @@ public sealed partial class HudModel
         var heard = Vocabulary.Correct(final ?? "", AppPrefs.Shared.Vocabulary).Trim();
         var age = (DateTime.UtcNow - takeStarted).TotalSeconds;
         quickEmptyTakes = heard.Length == 0 && age < 1.5 ? quickEmptyTakes + 1 : 0;
-        if (heard.Length > 0) DeliverVoice(heard);
+        var point = pointMarks.Finish();
+        if (heard.Length > 0) DeliverVoice(heard, point);
 
         var recoverable = error is null ? quickEmptyTakes < 3 : age > 5;
         if (voiceContinuous && recoverable) { Listen(); return; }
 
         IsListening = false;
+        pointMarks.End();
         voiceContinuous = false;
         Text = "";
         if (error is not null) VoiceFailed(error);
@@ -96,7 +103,7 @@ public sealed partial class HudModel
         Notify();
     }
 
-    void DeliverVoice(string heard)
+    void DeliverVoice(string heard, Dictionary<string, object?>? point = null)
     {
         var checkIntent = voiceChecksIntent;
         var rewrite = AppPrefs.Shared.VoiceRewrite;
@@ -106,7 +113,7 @@ public sealed partial class HudModel
         var settled = Early.Settle(heard);
         if (!checkIntent)
         {
-            if (!rewrite) { DeliverPushToTalk(heard, settled); return; }
+            if (!rewrite) { DeliverPushToTalk(heard, settled, point); return; }
             ListeningStatus = Loc.Format("Voice_Rewriting", heard);
             Notify();
             var prev = deliveryChain;
@@ -115,7 +122,7 @@ public sealed partial class HudModel
                 await prev;
                 await settled();
                 var verdict = await client.IntentAsync(heard, rewrite: true, vocabulary: vocabulary, timeoutSeconds: 3);
-                dispatcher.TryEnqueue(() => { if (verdict?.Feedback is bool on) SetVoiceFeedback(on); else Submit(verdict?.Text ?? heard); });
+                dispatcher.TryEnqueue(() => { if (verdict?.Feedback is bool on) SetVoiceFeedback(on); else Submit(verdict?.Text ?? heard, point); });
             });
             return;
         }
@@ -140,7 +147,7 @@ public sealed partial class HudModel
                 var sent = verdict?.Text ?? heard;
                 ListeningStatus = Loc.Format("Voice_Sent", sent);
                 Notify();
-                Submit(sent);
+                Submit(sent, point);
             });
         });
     }
@@ -170,5 +177,23 @@ public sealed partial class HudModel
         for (var i = 0; i < levels.Length - 1; i++) levels[i] = levels[i + 1];
         levels[^1] = Math.Clamp(level, 0.12, 1.0);
         LevelsChanged?.Invoke();
+    }
+}
+
+public sealed partial class HudModel
+{
+    /// <summary>A point shot was kept: the listening line says so for a moment (PointMarks).</summary>
+    void PointShot(int n)
+    {
+        if (!IsListening) return;
+        var line = ListeningStatus;
+        var saved = Loc.Format("Point_Saved", n);
+        ListeningStatus = saved;
+        Notify();
+        var t = dispatcher.CreateTimer();
+        t.Interval = TimeSpan.FromSeconds(1.5);
+        t.IsRepeating = false;
+        t.Tick += (_, _) => { if (ListeningStatus == saved) { ListeningStatus = line; Notify(); } };
+        t.Start();
     }
 }

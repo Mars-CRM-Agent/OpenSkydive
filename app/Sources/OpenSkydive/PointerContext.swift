@@ -16,7 +16,7 @@ struct PointerContext {
     /// The context under the pointer now, or nil when the pointer is over one of OpenSkydive's own
     /// interactive windows (the command bar): then the context captured when the bar opened stands.
     @MainActor static func capture() -> PointerContext? {
-        guard let point = CGEvent(source: nil)?.location else { return nil }
+        guard let point = scriptedPoint ?? CGEvent(source: nil)?.location else { return nil }
         var ctx = PointerContext(point: point)
         let me = ProcessInfo.processInfo.processIdentifier
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
@@ -41,6 +41,14 @@ struct PointerContext {
         if AXIsProcessTrusted() { ctx.readElement(ownPID: me) }
         return ctx
     }
+
+    /// Scripted end-to-end checks (like OPENSKYDIVE_VOICE_FILE): OPENSKYDIVE_POINTER="x,y" stands in for the
+    /// pointer, so a recorded check points without moving the user's real pointer.
+    static let scriptedPoint: CGPoint? = {
+        guard let raw = ProcessInfo.processInfo.environment["OPENSKYDIVE_POINTER"] else { return nil }
+        let n = raw.split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        return n.count == 2 ? CGPoint(x: n[0], y: n[1]) : nil
+    }()
 
     /// Role, label and value of the accessibility element under the pointer, with a short timeout
     /// so an unresponsive app cannot stall the command bar.

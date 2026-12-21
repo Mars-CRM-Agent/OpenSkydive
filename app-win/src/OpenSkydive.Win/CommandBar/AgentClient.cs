@@ -126,6 +126,32 @@ public sealed class AgentClient
         catch { }
     }
 
+    /// <summary>POST /point: one point shot (PointMarks); null when the service could not take it.</summary>
+    public async Task<(string Batch, int N)?> PointAsync(Dictionary<string, object?> body)
+    {
+        try
+        {
+            var (status, doc) = await PostAsync("point", body, TimeSpan.FromSeconds(25));
+            if (status is < 200 or >= 300 || GetString(doc, "batch") is not { } batch) return null;
+            var n = doc.RootElement.TryGetProperty("mark", out var m) && m.TryGetProperty("n", out var nn) && nn.TryGetInt32(out var v) ? v : 1;
+            return (batch, n);
+        }
+        catch { return null; }
+    }
+
+    /// <summary>GET /point: the folder point shots are kept in (Settings > Voice).</summary>
+    public async Task<string?> PointFolderAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var text = await SharedHttp.GetStringAsync(new Uri(baseUri, "point"), cts.Token);
+            using var doc = JsonDocument.Parse(text);
+            return GetString(doc, "folder");
+        }
+        catch { return null; }
+    }
+
     public async Task SetDeciderAsync(Dictionary<string, object?> body)
     {
         try { await PostAsync("agent/decider", body, TimeSpan.FromSeconds(5)); }

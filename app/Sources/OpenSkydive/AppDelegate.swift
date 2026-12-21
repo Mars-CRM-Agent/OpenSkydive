@@ -59,8 +59,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         } else if arguments.contains("--voice") {
             // Scripted end-to-end check: voice mode, fed from OPENSKYDIVE_VOICE_FILE instead of the microphone.
+            // Voice engines that stream through the service (Mars Voice, local models) need it up first.
             hud.show(takeKey: false)
-            hud.model.startVoice(continuous: true)
+            let base = supervisor.baseURL, model = hud.model
+            Task { @MainActor in
+                for _ in 0..<60 {
+                    if let (_, r) = try? await URLSession.shared.data(from: base.appendingPathComponent("health")),
+                       (r as? HTTPURLResponse)?.statusCode == 200 { break }
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                }
+                model.startVoice(continuous: true)
+            }
             writeWindowList(surface: "voice")
         } else if let surface = launchOption("--show") {
             show(surface: surface)
@@ -130,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "tasks": hud.show(takeKey: false); hud.model.previewTasks()
         case "account": SettingsView.request(.account); showSettings(activate: false)
         case "model": SettingsView.request(.model); showSettings(activate: false)
+        case "voice": SettingsView.request(.voice); showSettings(activate: false)
         case "plans": showPlans()
         case "credits": hud.show(takeKey: false); CreditsWatch.shared.preview()
         case "credits-live": CreditsWatch.shared.start(base: supervisor.baseURL); hud.show(takeKey: false)

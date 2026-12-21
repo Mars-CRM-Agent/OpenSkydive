@@ -40,7 +40,7 @@ public sealed partial class HudModel
 
     /// <summary>A push-to-talk take: "别说话了" switches spoken feedback instead of reaching the task (a pattern on the
     /// service, no model, so the take is not held up).</summary>
-    void DeliverPushToTalk(string heard, Func<Task>? settled = null)
+    void DeliverPushToTalk(string heard, Func<Task>? settled = null, Dictionary<string, object?>? point = null)
     {
         var prev = deliveryChain;
         deliveryChain = Task.Run(async () =>
@@ -51,7 +51,7 @@ public sealed partial class HudModel
             dispatcher.TryEnqueue(() =>
             {
                 if (verdict?.Feedback is bool on) SetVoiceFeedback(on);
-                else Submit(heard);
+                else Submit(heard, point);
             });
         });
     }

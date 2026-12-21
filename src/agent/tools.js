@@ -9,6 +9,7 @@ import { penLines } from "../engine.js";
 import { barHelp, BAR_PROPERTIES, wantsResize } from "./bar.js";
 import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./appsettings.js";
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
+import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
 
 // Shared with the channel tool of the same name (channel.js), so every decider reads one rule.
 export const SETTINGS_HELP = "Open OpenSkydive's own Settings window (models, voice, shortcuts, permissions) in front of the user. " +
@@ -67,6 +68,7 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
   fn("resize_bar", barHelp(os), BAR_PROPERTIES, []),
   fn("change_settings", appSettingsHelp(os), appSettingsProperties(os), []),
   fn("product_docs", PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, []),
+  fn("forward_points", FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, []),
 ];
 export const AGENT_TOOLS = agentTools();
 
@@ -85,10 +87,11 @@ export const wantsQuit = (messages) => messages.some((m) => m.role === "user" &&
 // open_settings brings a window up, so like activate_app it exists once the user named settings.
 const SETTINGS = /设置|設定|偏好|配置|\b(settings?|preferences|prefs|config(uration)?)\b/i;
 export const wantsSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && SETTINGS.test(m.content));
-export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false } = {}) {
+// shots: the run carries point shots (context.point), so forward_points is offered whatever the words.
+export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false, shots = false } = {}) {
   const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && (drawing || wantsDraw(messages)) ? [] : ["draw"]),
     ...(wantsSettings(messages) ? [] : ["open_settings"]), ...(wantsResize(messages) ? [] : ["resize_bar"]),
-    ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"])]);
+    ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"]), ...(shots || wantsForward(messages) ? [] : ["forward_points"])]);
   return AGENT_TOOLS.filter((t) => !hide.has(t.function.name));
 }
 
@@ -147,6 +150,7 @@ export function toPlan(name, a = {}) {
   if (name === "resize_bar") return { bar: a };
   if (name === "change_settings") return { appSettings: a };
   if (name === "product_docs") return { productDocs: a };
+  if (name === "forward_points") return { forward: a };
   if (!str(a.app)) return { error: "app is required" };
   const app = a.app;
   switch (name) {

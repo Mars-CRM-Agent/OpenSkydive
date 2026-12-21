@@ -20,6 +20,8 @@ a task, a correction, a follow-up, a reply to a question the agent asked, or a q
 Short replies count when they answer the agent's last message (e.g. "按等号", "好的，发吧", "yes", "the second one").
 A request to operate the Mac or an app (open, click, type, calculate, search, write, send, close...) is always meant
 for the agent, whatever the earlier conversation was about.
+A request about something the user points at on the screen ("I want this effect in our product", "把这个发给…",
+"这里改成蓝色") is meant for the agent: OpenSkydive keeps a shot of where they point.
 
 It is not meant for the agent (instruction: false) when it is talk with another person, a phone call, thinking
 aloud, a song or video playing, filler words, or words that make no sense as a request.

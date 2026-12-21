@@ -35,6 +35,12 @@ public sealed class AppPrefs
     public string DoubaoAppId { get; set; } = "";
     public string Vocabulary { get; set; } = "";
     public bool VoiceRewrite { get; set; } = true;
+    /// <summary>A pointing word heard while listening ("this", "这个") takes a point shot where the pointer is (PointMarks).</summary>
+    public bool PointShots { get; set; } = true;
+    /// <summary>A left click while listening also takes a point shot there; the click still reaches the app under it.</summary>
+    public bool PointClickMarks { get; set; } = true;
+    /// <summary>How point shots are forwarded when the user asks: "background" (Orca bot or terminal, the model) or "paste" (into the app named).</summary>
+    public string PointForwardMode { get; set; } = "background";
     /// <summary>Mars Voice moves to an on-device model when it cannot serve a take (src/voice/fallback.js).</summary>
     public bool VoiceFallback { get; set; } = true;
     /// <summary>Speak command bar replies aloud using the system speech synthesizer.</summary>

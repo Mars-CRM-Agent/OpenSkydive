@@ -58,6 +58,7 @@ internal sealed partial class VoicePane
         root.Children.Add(cardsHost);
         root.Children.Add(addHost);
         root.Children.Add(BuildVoiceSection());
+        root.Children.Add(BuildPointSection());
 
         void OnModels() => Render();
         void OnPrefs() => root.DispatcherQueue.TryEnqueue(SyncCards);
