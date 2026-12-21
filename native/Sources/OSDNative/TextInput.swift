@@ -160,7 +160,7 @@ enum TextInput {
     /// it does not contain the text verbatim (autocorrect, input filters), so text is never typed twice.
     /// Unreadable values (secure fields) and a selection that already equals the text cannot be checked
     /// and are taken at the write's word.
-    static func insertLanded(_ el: AXUIElement, text: String, timeoutMs: Int = 250) -> Bool {
+    static func insertLanded(_ el: AXUIElement, text: String, timeoutMs: Int = 80) -> Bool {
         let before = readValue(el)
         let selected = readString(el, kAXSelectedTextAttribute)
         guard setSelectedText(el, text: text) else { return false }
@@ -169,7 +169,7 @@ enum TextInput {
         while true {
             if let after = readValue(el), after != before { return true }
             if Date() >= deadline { return false }
-            usleep(20_000)
+            usleep(10_000)
         }
     }
 

@@ -1,0 +1,98 @@
+{
+  "model": {
+    "baseUrl": "http://127.0.0.1:8000/v1",
+    "model": "Qwen/Qwen3-VL-8B-Instruct",
+    "convention": "norm1000",
+    "contextTokens": 32768,
+    "agentMaxTokens": 1024,
+    "timeoutMs": 90000,
+    "extraBody": {
+      "temperature": 0
+    }
+  },
+  "safety": {
+    "enabled": true,
+    "mode": "whitelist",
+    "approvalTimeoutMs": 60000,
+    "selfApps": [
+      "SkydiveBar",
+      "local.livebar.skydivebar"
+    ],
+    "blacklistApps": [
+      "1Password",
+      "1Password 7",
+      "1Password 8",
+      "com.1password.1password",
+      "com.agilebits.onepassword7",
+      "Bitwarden",
+      "com.bitwarden.desktop",
+      "KeePassXC",
+      "org.keepassxc.keepassxc",
+      "LastPass",
+      "Dashlane",
+      "Keychain Access",
+      "钥匙串访问",
+      "com.apple.keychainaccess",
+      "Passwords",
+      "密码",
+      "com.apple.Passwords",
+      "Wallet",
+      "钱包",
+      "com.apple.Wallet",
+      "Alipay",
+      "支付宝",
+      "com.alipay.iphoneclient"
+    ],
+    "blacklistSettingsPanes": [
+      "privacy & security",
+      "security & privacy",
+      "隐私与安全性",
+      "安全性与隐私",
+      "touch id",
+      "触控id",
+      "users & groups",
+      "用户与群组",
+      "login items",
+      "登录项",
+      "filevault",
+      "密码",
+      "passwords",
+      "apple account",
+      "apple id"
+    ],
+    "whitelistApps": [
+      "Calculator",
+      "计算器",
+      "com.apple.calculator"
+    ],
+    "terminalApps": [
+      "Terminal",
+      "终端",
+      "com.apple.Terminal",
+      "iTerm",
+      "iTerm2",
+      "com.googlecode.iterm2",
+      "Warp",
+      "dev.warp.Warp-United",
+      "Ghostty",
+      "com.mitchellh.ghostty",
+      "Alacritty",
+      "kitty"
+    ],
+    "confirmQuitApp": true,
+    "confirmFileOpen": true,
+    "maxTurns": 30,
+    "allowedLocalActions": [
+      "observe",
+      "click",
+      "type_text",
+      "press_key",
+      "scroll",
+      "wait_for",
+      "open_app",
+      "open_url",
+      "activate_app",
+      "quit_app"
+    ]
+  }
+}

@@ -1,3 +1,11 @@
+# Live Bar for OpenSkydive · experimental macOS fork
+
+[Build and run Live Bar](live-bar/README.md) with your own vision model. This branch adds bounded long tasks, compact accessibility observations, result reuse and inline approvals. Start with Calculator. The standalone bar currently has a Simplified Chinese UI.
+
+Based on [Mars-CRM-Agent/OpenSkydive 0.1.21](https://github.com/Mars-CRM-Agent/OpenSkydive/tree/7a930769e9be8105caf346eaa48967f7f5760f04). The documentation, downloads and benchmarks below describe upstream. Use the source instructions above for this fork.
+
+---
+
 <p align="center"><img src="design/icon/OpenSkydive-1024.png" width="128" height="128" alt="OpenSkydive icon"></p>
 
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a></p>

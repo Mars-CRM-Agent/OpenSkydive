@@ -1,0 +1,12 @@
+/logs/
+/certs/
+/config.json
+/.env*
+/chrome-input
+/bar-ui/*.app/
+/remote*/
+*.key
+*.pem
+*.crt
+*.p12
+*.jsonl
