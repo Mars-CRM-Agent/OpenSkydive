@@ -50,6 +50,7 @@ final class SpeechOutput {
             engine.prepare()
             do { try engine.start() } catch { log("engine failed \(error.localizedDescription)"); return }
         }
+        SpeechTrack.shared.append(buffer) // OPENSKYDIVE_SPEECH_WAV only
         let first = pending == 0
         pending += 1
         let mine = epoch
@@ -81,6 +82,7 @@ final class SpeechOutput {
         epoch += 1
         pending = 0
         player.stop()
+        SpeechTrack.shared.cut()
         ended("stopped")
         log("stop \(reason)")
     }
