@@ -44,7 +44,10 @@ internal sealed partial class VoicePane
         var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
         _ = Task.Run(async () =>
         {
-            var f = await new OpenSkydive.CommandBar.AgentClient($"http://127.0.0.1:{prefs.ServicePort}").PointFolderAsync();
+            // The service may still be starting (Settings opened with the app): ask again for a while.
+            string? f = null;
+            var client = new OpenSkydive.CommandBar.AgentClient($"http://127.0.0.1:{prefs.ServicePort}");
+            for (var i = 0; i < 20 && f is null; i++) { f = await client.PointFolderAsync(); if (f is null) await Task.Delay(1000); }
             dispatcher.TryEnqueue(() => { folder = f; path.Text = f ?? Loc.T("Point_FolderLoading"); });
         });
         return section;

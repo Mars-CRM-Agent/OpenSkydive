@@ -30,7 +30,11 @@ struct PointSettingsSection: View {
         }
         .task {
             let client = AgentClient(base: URL(string: "http://127.0.0.1:\(settings.servicePort)")!)
-            folder = await client.pointFolder()
+            // The service may still be starting (Settings opened with the app): ask again for a while.
+            for _ in 0..<20 {
+                if let f = await client.pointFolder() { folder = f; break }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
         }
     }
 
