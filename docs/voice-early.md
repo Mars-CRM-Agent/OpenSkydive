@@ -51,6 +51,7 @@ Results of 2026-12-21 (macOS, Tingting voice):
 |---|---|---|
 | Local X-ASR (streaming partials) | 9.4–17.9 s | 1.7–2.4 s |
 | Mars Voice (no partial text) | 10.5–16.1 s | 5.5–7.3 s |
+| Windows (ROG), local X-ASR, one push-to-talk take | 10.4–13.1 s | 2.0–2.3 s to start (the open itself takes 0.6–4.4 s there) |
 
 | Recognizer (48 clips, 58 product words) | Words kept before | After |
 |---|---|---|
