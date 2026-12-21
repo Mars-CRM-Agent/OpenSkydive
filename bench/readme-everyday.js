@@ -59,10 +59,11 @@ export const readmeFile = (lang) => T[lang].file;
 const esc = (x) => String(x).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 const pageUrl = (lang, id) => `${ORIGIN}/${EVERYDAY[lang].dir}benchmarks-everyday${id ? `-${id}` : ""}.html?${UTM}`;
 
-// One cell per tool: ✅/❌ and the time label the videos show.
-function cell(t, r) {
+// One cell per tool: ✅/❌ and the time label the videos show; a take marked Not applicable shows ➖ and its site label.
+function cell(t, r, L) {
   if (!r) return "–";
   const label = (r.time_label ?? `${r.seconds.toFixed(1)} s`).replace(/ s\b/, ` ${t.unit}`);
+  if (r.not_applicable) return `➖ ${L.na} (v${r.not_applicable.since}+)`;
   return `${r.pass ? t.pass : t.fail} ${label}`;
 }
 
@@ -73,11 +74,11 @@ export function render(lang, data, gifs) {
   const ranked = data.tools.map((x) => ({ name: names[x.id], passes: x.passes, total: x.total, median: x.median_pass_seconds }));
   const title = (s) => L.scen?.[s.id]?.[0] ?? s.title;
   const asked = (s) => data.results.find((r) => r.scenario_id === s.id && r.tool === "freefall")?.would_confirm_count;
-  const out = [`## ${t.h2}`, "", t.intro(pageUrl(lang), data.json), "", t.ranked(ranked), ""];
+  const out = [`## ${t.h2}`, "", t.intro(pageUrl(lang), data.json), "", t.ranked(ranked), "", ...(data.metrics?.na?.length ? [L.naNote({ na: data.metrics.na.map((x) => ({ ...x, name: names[x.tool], task: L.scen[x.id][0] })) }).trim(), ""] : [])];
   out.push(`| # | ${t.th[0]} | ${tools.map((id) => names[id]).join(" | ")} |`, `|---|---|${tools.map(() => "---").join("|")}|`);
   data.scenarios.forEach((s, i) => {
     const by = Object.fromEntries(s.results.map((r) => [r.tool, r]));
-    out.push(`| ${i + 1} | [${title(s)}](${pageUrl(lang, s.id)}) | ${tools.map((id) => cell(t, by[id])).join(" | ")} |`);
+    out.push(`| ${i + 1} | [${title(s)}](${pageUrl(lang, s.id)}) | ${tools.map((id) => cell(t, by[id], L)).join(" | ")} |`);
   });
   out.push("", t.gifs, "");
   data.scenarios.forEach((s, i) => {
@@ -85,7 +86,7 @@ export function render(lang, data, gifs) {
     const g = gifs[s.id];
     if (!g) throw new Error(`no GIF for ${s.id} in bench/results/readme-gifs.json: run bench/readme-gifs.js`);
     if (g.clip !== s.clip) throw new Error(`GIF for ${s.id} was made from ${g.clip}, everyday.json now has ${s.clip}: rerun bench/readme-gifs.js`);
-    const line = tools.map((id) => `${names[id]} ${cell(t, by[id])}`).join(" · ");
+    const line = tools.map((id) => `${names[id]} ${cell(t, by[id], L)}`).join(" · ");
     const n = asked(s);
     const meta = [line, n ? t.asked(n) : null, t.speed(g.speed)].filter(Boolean).join(" · ");
     out.push(`### ${i + 1}. ${title(s)}`, "", `> “${s.instruction}”`, "");

@@ -73,11 +73,18 @@ const split = (results, tool) => [...new Set(results.filter((r) => r.tool === to
   .map((n) => ({ round: n, ids: results.filter((r) => r.tool === tool && r.round === n).map((r) => r.scenario_id) }));
 // The metrics with task names in L's language (the page text formats them).
 export const named = (m, L) => ({ ...m, osdSplit: m.osdSplit.map((p) => ({ ...p, names: p.ids.map((id) => L.scen[id][0]) })),
-  ffSplit: m.ffSplit.map((p) => ({ ...p, names: p.ids.map((id) => L.scen[id][0]) })) });
+  ffSplit: m.ffSplit.map((p) => ({ ...p, names: p.ids.map((id) => L.scen[id][0]) })),
+  na: (m.na ?? []).map((x) => ({ ...x, name: L.tool[x.tool], task: L.scen[x.id][0] })) });
 
-export function dataset(sum, notes, media) {
+// A take marked Not applicable (bench/results/everyday-not-applicable.json) stays published as recorded but leaves
+// its tool's score: passes, total and median count the applicable takes only.
+const NA_FILE = `${ROOT}bench/results/everyday-not-applicable.json`;
+export const applies = (r) => !r.not_applicable;
+
+export function dataset(sum, notes, media, na = existsSync(NA_FILE) ? JSON.parse(readFileSync(NA_FILE, "utf8")) : {}) {
   const EN = EVERYDAY.en, round = sum.round;
   const note = (r) => notes[`${r.take}@${r.started_at}`];
+  const naOf = (r) => { const x = na[`${r.scenario}-${r.tool}`]; return x ? { since: x.since, reason: x.en, reason_i18n: { en: x.en, "zh-CN": x["zh-CN"], "zh-TW": x["zh-TW"] } } : null; };
   const results = sum.results.map((r) => ({
     tool: r.tool, tool_name: EN.tool[r.tool], version: r.version, model: r.model,
     input_mode: r.tool === "osd" ? "api" : r.input_route === "voice" ? "voice" : "typed",
@@ -89,25 +96,26 @@ export function dataset(sum, notes, media) {
     confirmations: confirmMode(r), confirm_policy: r.confirm_policy,
     would_confirm: r.would_confirm, would_confirm_count: confirmMode(r) === "off" ? r.would_confirm?.length ?? null : null,
     video_url: `${media}${clipName(sum, r.scenario)}.mp4`, page_url: page("", r.scenario),
-    round: toolRound(r), recorded_at: r.started_at,
+    round: toolRound(r), recorded_at: r.started_at, ...(naOf(r) && { not_applicable: naOf(r) }),
   }));
   const tools = TOOLS.map((t) => {
-    const rs = results.filter((r) => r.tool === t);
-    return { id: t, name: EN.tool[t], versions: [...new Set(rs.map((r) => r.version))], models: [...new Set(rs.map((r) => r.model))],
-      input_mode: rs[0]?.input_mode, input: EN.input[t], round: t === "osd" ? round : 1, recorded: dates(rs.map((r) => r.recorded_at)),
-      passes: rs.filter((r) => r.pass).length, total: rs.length, median_pass_seconds: median(rs.filter((r) => r.pass).map((r) => r.seconds)) };
+    const all = results.filter((r) => r.tool === t), rs = all.filter(applies);
+    return { id: t, name: EN.tool[t], versions: [...new Set(all.map((r) => r.version))], models: [...new Set(all.map((r) => r.model))],
+      input_mode: all[0]?.input_mode, input: EN.input[t], round: t === "osd" ? round : 1, recorded: dates(all.map((r) => r.recorded_at)),
+      passes: rs.filter((r) => r.pass).length, total: rs.length, not_applicable: all.length - rs.length, median_pass_seconds: median(rs.filter((r) => r.pass).map((r) => r.seconds)) };
   });
   const history = sum.history.map((h) => ({ round: h.round, passes: h.passes, takes: h.takes, versions: h.versions, models: h.models,
     results: Object.fromEntries(Object.entries(h.results).map(([id, x]) => [id, { pass: x.pass, seconds: sec(x.ms) }])) }));
   const scenarios = sum.scenarios.map((id) => ({ id, title: EN.scen[id][0], instruction: sum.instructions[id], readback_criterion: plain(EN.scen[id][1]),
     page_url: page("", id), clip: clipName(sum, id), video_url: `${media}${clipName(sum, id)}.mp4`, poster_url: `${ORIGIN}/${POSTERS}${clipName(sum, id)}.jpg`,
     duration_seconds: clipDuration(id), duration: isoDuration(clipDuration(id)),
-    results: results.filter((r) => r.scenario_id === id).map(({ tool, pass, seconds, time_label, reason }) => ({ tool, pass, seconds, time_label, reason })),
+    results: results.filter((r) => r.scenario_id === id).map(({ tool, pass, seconds, time_label, reason, not_applicable }) => ({ tool, pass, seconds, time_label, reason, ...(not_applicable && { not_applicable }) })),
     openskydive_history: history.map((h) => ({ round: h.round, ...(h.results[id] ?? { pass: null, seconds: null }) })) }));
   const osd = tools.find((t) => t.id === "osd"), base = results.filter((r) => r.tool !== "osd");
   const ranked = [...tools].sort((a, b) => b.passes - a.passes || (a.median_pass_seconds ?? 1e9) - (b.median_pass_seconds ?? 1e9));
   const m = { n: scenarios.length, round, osdDates: span(osd.recorded), baseDates: span(dates(base.map((r) => r.recorded_at))),
-    osdBuilds: osd.versions, osdModels: osd.models, osdSplit: split(results, "osd"), ffSplit: split(results, "freefall"), ranked: ranked.map((t) => ({ name: t.name, passes: t.passes, total: t.total, median: t.median_pass_seconds })) };
+    osdBuilds: osd.versions, osdModels: osd.models, osdSplit: split(results, "osd"), ffSplit: split(results, "freefall"), ranked: ranked.map((t) => ({ name: t.name, passes: t.passes, total: t.total, median: t.median_pass_seconds })),
+    na: results.filter((r) => !applies(r)).map((r) => ({ tool: r.tool, id: r.scenario_id, since: r.not_applicable.since })) };
   const discarded = [];
   for (const x of sum.discarded) {
     const row = discarded.find((y) => y.tool === x.tool && y.reason === x.category) ?? discarded[discarded.push({ tool: x.tool, reason: x.category, takes: 0, recorded: 0 }) - 1];
@@ -173,7 +181,7 @@ ${alt(id)}
 
 function llms(d) {
   const top = `- [10 everyday Mac tasks on video: OpenSkydive vs Skydive vs Freefall](${d.page}): ${d.summary} One page per task with the instruction, the readback, each tool's result and the side-by-side video. Machine-readable: [everyday.json](${d.json}) (one row per take: tool, version, model, input mode, scenario, instruction, readback criterion, pass, seconds, reason, video URL, page URL, round, recorded_at) and [everyday.md](${d.markdown}).`;
-  const rows = d.scenarios.map((s) => `  - [${s.title}](${s.page_url}): ${s.results.map((r) => `${d.tools.find((t) => t.id === r.tool).name} ${r.pass ? "PASS" : "FAIL"} ${r.seconds} s`).join(", ")}`);
+  const rows = d.scenarios.map((s) => `  - [${s.title}](${s.page_url}): ${s.results.map((r) => `${d.tools.find((t) => t.id === r.tool).name} ${r.not_applicable ? `N/A since v${r.not_applicable.since} (recorded ${r.pass ? "PASS" : "FAIL"} ${r.seconds} s)` : `${r.pass ? "PASS" : "FAIL"} ${r.seconds} s`}`).join(", ")}`);
   return [top, ...rows].join("\n");
 }
 
