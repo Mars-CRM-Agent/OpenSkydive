@@ -35,13 +35,14 @@ export async function accountCallback(req, res, url, account, cloud) {
   let ok = true;
   let email = "";
   let message = "";
+  let code = "";
   try {
     const s = await account.callback(url.searchParams);
     if (cloud) await cloud.pullSkills().catch(() => {});
     email = s.email ?? "";
-  } catch (e) { ok = false; message = e.message; }
+  } catch (e) { ok = false; message = e.message; code = e.code ?? ""; }
   res.writeHead(ok ? 200 : 400, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-  res.end(callbackPage({ ok, email, message, acceptLanguage: req.headers["accept-language"], returnTo }));
+  res.end(callbackPage({ ok, email, message, code, acceptLanguage: req.headers["accept-language"], returnTo }));
 }
 
 export async function accountRoute(req, res, url, { account, cloud }) {

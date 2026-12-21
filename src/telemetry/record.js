@@ -135,9 +135,12 @@ export const EVENTS = ["install", "update", "launch", "permission", "sign_in"];
 const flag = (v) => (typeof v === "boolean" ? v : null);
 
 // One install-path event: name, from_version (update), and the executor's ax, screen and helper checks.
-export function eventRecord({ name, at = Date.now(), from_version = null, ax = null, screen = null, helper = null }) {
+// failed: an error code from FAILED_EVENT_CODES when the step itself failed (a sign-in that did not finish).
+export const FAILED_EVENT_CODES = ["not_found", "aborted", "timeout", "invalid_args", "other"];
+export function eventRecord({ name, at = Date.now(), from_version = null, ax = null, screen = null, helper = null, failed = null }) {
   if (!EVENTS.includes(name)) throw new Error(`unknown event ${name}`);
-  const bad = helper === false ? "executor" : ax === false || screen === false ? "permission" : null;
+  if (failed !== null && !FAILED_EVENT_CODES.includes(failed)) throw new Error(`unknown failure ${failed}`);
+  const bad = helper === false ? "executor" : ax === false || screen === false ? "permission" : failed;
   const v = typeof from_version === "string" && /^[0-9A-Za-z.+-]{1,32}$/.test(from_version) ? from_version : null;
   return { ...base("event", at, 0, "app", !bad, bad), error_code: bad, name, from_version: name === "update" ? v : null,
     ax: flag(ax), screen: flag(screen), helper: flag(helper) };
