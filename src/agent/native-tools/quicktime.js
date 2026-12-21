@@ -89,8 +89,9 @@ export async function runQuickTime(args = {}, { run = exec } = {}) {
     try {
       const sheet = join(dir, "sheet.jpg");
       const ffmpeg = findFfmpeg();
-      const vf = `fps=${fps.toFixed(6)}:round=down,scale=320:-1,tile=${cols}x${rows}`;
-      await run(ffmpeg, ["-hide_banner", "-loglevel", "error", "-hwaccel", "videotoolbox", "-ss", String(start), "-t", String(span + 0.05), "-i", info.file, "-vf", vf, "-frames:v", "1", "-q:v", "4", sheet], { timeout: 20000 });
+      // Pick the first frame at or after each start + i*step so cell i matches its reported timestamp within ~1 frame.
+      const vf = `select='isnan(prev_selected_t)+gte(t-prev_selected_t,${step.toFixed(6)})',scale=320:-1,tile=${cols}x${rows}`;
+      await run(ffmpeg, ["-hide_banner", "-loglevel", "error", "-hwaccel", "videotoolbox", "-ss", String(start), "-t", String(span + 0.05), "-i", info.file, "-vf", vf, "-vsync", "vfr", "-frames:v", "1", "-q:v", "4", sheet], { timeout: 20000 });
       if (!existsSync(sheet)) return { text: "error: failed to extract contact sheet frames" };
       const image = readFileSync(sheet);
       const gridLines = [];
