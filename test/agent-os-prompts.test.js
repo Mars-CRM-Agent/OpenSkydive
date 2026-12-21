@@ -18,7 +18,7 @@ test("macOS: the prompts and tool descriptions keep their exact text", () => {
   // or menu button's item); rule 3 sends a chat message only with type_text to, after the chat's header shows the name;
   // rule 7 starts an answer that the task could not be done with "NOT DONE:" (an unfinished run is refunded, refund.js).
   // rule 3 searches the web or opens a website with open_app search or url, never the address bar (weblink.js).
-  assert.deepEqual(prompts("darwin").map(sha), ["093c08bdcd1a925e", "6f9c1178eea62155", "c89ce906168f8ee2", "41362fe22ca37aac", "766b3621596605c0"]);
+  assert.deepEqual(prompts("darwin").map(sha), ["eedd0499412581e0", "6f9c1178eea62155", "c89ce906168f8ee2", "41362fe22ca37aac", "766b3621596605c0"]);
   assert.match(systemPromptFor("darwin"), /^You operate macOS apps for the user/);
   assert.match(systemPromptFor("darwin"), /cmd\+a in a text field/);
   assert.match(systemPromptFor("darwin"), /whole table in one type_text: each row's values separated by a tab character \(\\t\), and a newline \(\\n\) after every row, the last row too/);
