@@ -55,18 +55,25 @@ enum ElectronFocus {
     static func keyWithBriefFocus(app: ResolvedApp, spec: String) throws -> [String: Any] {
         if let r = try ElectronBackground.key(app: app, spec: spec) { return r }
         var chose: String?
+        var disabled: String?
         let ms = try withBriefFocus(app: app) {
             if AppResolver.isElectron(pid: app.pid) {
                 try KeyInput.press(pid: app.pid, spec: spec)
             } else if !KeyInput.pressMenuShortcut(pid: app.pid, spec: spec) {
                 // In front, a named key's menu item is enabled: choose it, else post the key.
                 chose = KeyInput.pressMenuKey(pid: app.pid, spec: spec)
-                if chose == nil { try KeyInput.press(pid: app.pid, spec: spec) }
+                if chose == nil { disabled = KeyInput.disabledMenuKey(pid: app.pid, spec: spec); try KeyInput.press(pid: app.pid, spec: spec) }
             }
             usleep(120_000)
         }
         if let chose {
             return ["route": "brief-focus", "effect": "confirmed", "evidence": "chose the menu item \"\(chose)\" with the app briefly in front", "focusTaken": true, "focusMs": ms]
+        }
+        if let disabled {
+            // Photos keeps "删除照片" disabled while the selection is not where the item acts.
+            return ["route": "brief-focus", "effect": "suspected_noop", "evidence": "its menu item \"\(disabled)\" stayed disabled with the app in front",
+                    "hint": "what it acts on is not selected: select the item (click it with modifiers [] or open it), observe, then press the key again",
+                    "focusTaken": true, "focusMs": ms]
         }
         return ["route": "brief-focus", "effect": "unverifiable", "hint": "keys have no readback; verify with a wait or observe", "focusTaken": true, "focusMs": ms]
     }

@@ -108,3 +108,12 @@ export function summarizeEffects(events = []) {
   if (effects.includes("confirmed")) return "confirmed";
   return "unverifiable";
 }
+
+// A step's note as the planner reads it (agent/loop.js). The note alone said "pressed" for a delete
+// chord that did nothing and for one that chose "删除1张照片" alike (2026-12-21), so a menu item the
+// helper chose, and a step it saw have no effect, are named after the note.
+export function stepNote(e) {
+  if (e?.effect === "suspected_noop" && e.evidence) return `${e.note}, but it had no effect: ${e.evidence}${e.hint ? ` (${e.hint})` : ""}`;
+  if (e?.effect === "confirmed" && /^chose the menu item/.test(e.evidence ?? "")) return `${e.note}: ${e.evidence}`;
+  return e?.note;
+}

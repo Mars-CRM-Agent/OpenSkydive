@@ -12,6 +12,7 @@ import { changeSettings, wantsAppSettings } from "./appsettings.js";
 import { lookupProductDocs } from "./product-docs.js";
 import { SYSTEM_PROMPT, laneApp, notOpened, toPlan, openApp, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
 import { resolveStep } from "../step.js";
+import { stepNote } from "../action-result.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../config.js";
 import { RealtimeBrain } from "./realtime.js";
 import { videoFor } from "./video.js";
@@ -83,7 +84,6 @@ export class AgentRun {
   }
 
   stop() { this.stopped = true; this.ctl?.abort(new Error("stopped")); }
-
   status(state, message) { this.emit({ type: "status", state, ...(message && { message }) }); }
 
   finish(ok, text, state = ok ? "done" : "error", message) {
@@ -286,7 +286,7 @@ export class AgentRun {
 
   async plan(plan, signal, slot = 0) {
     const res = await this.rt.engine.plan(plan, { signal, onStep: (s) => this.onStep(s, slot) });
-    const notes = res.events.map((e) => e.note).join("; ");
+    const notes = res.events.map(stepNote).join("; ");
     const text = res.ok ? `ok: ${notes} (${res.total_ms} ms)` : `failed: ${res.failed.error}`;
     return { app: plan.app, text, state: res.state, image: await this.shots.fit(plan.app, res.image), failed: res.failed };
   }

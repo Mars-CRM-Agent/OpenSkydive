@@ -61,3 +61,10 @@ test("with a judge, a 'nothing needed' answer after a screenshot gets a verdict,
   assert.equal(res.ok, false);
   assert.match(res.text, /^Not done: two identical pictures/);
 });
+
+test("the planner reads which menu item a key chose, and a key that had no effect", async () => {
+  const { stepNote } = await import("../src/action-result.js");
+  assert.equal(stepNote({ note: "pressed", effect: "confirmed", evidence: 'chose the menu item "删除1张照片" with the app briefly in front' }), 'pressed: chose the menu item "删除1张照片" with the app briefly in front');
+  assert.match(stepNote({ note: "pressed", effect: "suspected_noop", evidence: 'its menu item "删除照片" stayed disabled', hint: "select it first" }), /^pressed, but it had no effect: its menu item "删除照片" stayed disabled \(select it first\)$/);
+  assert.equal(stepNote({ note: "clicked", effect: "unverifiable" }), "clicked");
+});

@@ -41,6 +41,15 @@ extension KeyInput {
         return AXHelpers.str(item, kAXTitleAttribute)
     }
 
+    /// The title of the named key's menu item when the app shows it disabled (with the app in front:
+    /// nothing it acts on is selected), or nil.
+    static func disabledMenuKey(pid: pid_t, spec: String) -> String? {
+        guard let key = namedMenuKey(pid: pid, spec: spec),
+              let item = findMenuItem(pid: pid, match: { key.matches(itemChar: $0, itemVirtualKey: $1, itemModifiers: $2) }),
+              AXHelpers.bool(item, kAXEnabledAttribute) == false else { return nil }
+        return AXHelpers.str(item, kAXTitleAttribute)
+    }
+
     /// The named key of `spec` when it may be chosen from the menu: a chord, or a bare delete key outside text.
     private static func namedMenuKey(pid: pid_t, spec: String) -> MenuKey? {
         guard let key = MenuKey.parse(spec), key.menuWorthy else { return nil }
