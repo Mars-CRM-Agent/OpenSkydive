@@ -100,7 +100,7 @@ p { margin: 14px 0 0; }
 @media (max-width: 720px) {
   .mcp-cube { aspect-ratio: 500/520; max-width: 480px; margin-bottom: 52px; }
   .mcp-cube button { bottom: -32px; }
-  .mcp-title { font-size: clamp(19px, 5.6vw, 28px); }
+  .mcp-title { padding-inline: 12px; font-size: clamp(19px, 5.6vw, 28px); }
 }
 .marquee { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
 .marquee-track { display: flex; width: max-content; animation: marquee 36s linear infinite; }
