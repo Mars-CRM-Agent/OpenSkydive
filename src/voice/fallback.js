@@ -1,21 +1,22 @@
 // Cloud first, on-device fallback: a take on Mars Voice (mars.js) that also names an on-device model
 // (/voice/stream?model=mars&fallback=auto|<id>) moves to that model, in the same take, when Mars Voice cannot
 // serve it: refused at the start (signed out, no plan, credits used up, a refusal still remembered), an error
-// mid-take (the network dropped, the server failed), no answer within NO_REPLY_MS of speech reaching the
-// server, or no end within FINISH_MS of the app's "Done". The audio of the take is kept (up to KEEP_SECONDS),
+// mid-take (the network dropped, the server failed), no connection to the server within NO_CONNECT_MS of speech
+// (a hung network), or no end within FINISH_MS of the app's "Done". Text is not a liveness signal: measured on
+// 2026-12-21, Mars Voice's first interim text comes 3.7-4.9 s after speech starts. The audio of the take is kept (up to KEEP_SECONDS),
 // so the on-device model hears everything after the last text Mars Voice settled: no words are lost and none
 // come twice. The app gets one {notice} frame naming the model, then the usual results; text already
 // delivered stays. `auto` picks the best installed model (FALLBACK_ORDER); with none installed the take runs
 // on Mars Voice alone and the default fallback model starts downloading, so the next take has one.
 import { openMarsVoice } from "./mars.js";
 
-export const NO_REPLY_MS = 3000;
+export const NO_CONNECT_MS = 3000;
 export const FINISH_MS = 6000;
 const KEEP_SECONDS = 120;
 const RATE = 16000;
 // Best first: measured on the mixed Chinese-English command set (bench/asr-edge, docs/voice-fallback.md).
-export const FALLBACK_ORDER = ["sense-voice", "x-asr-zh-en", "whisper-turbo", "zipformer-zh-14m", "whisper-base", "parakeet-110m-en"];
-export const DEFAULT_FALLBACK = "sense-voice";
+export const FALLBACK_ORDER = ["qwen3-asr-0.6b", "x-asr-zh-en", "sense-voice", "whisper-turbo", "zipformer-zh-14m", "whisper-base", "parakeet-110m-en"];
+export const DEFAULT_FALLBACK = "qwen3-asr-0.6b";
 export const NOTICE = "Mars Voice is unavailable: using the on-device model";
 
 /** The installed model a `fallback` parameter names, or null; "auto" may start installing the default. */
@@ -40,7 +41,7 @@ export async function openWithFallback({ account, params, voice, fallbackId, onR
   const kept = []; // Float32Array chunks of the whole take
   let keptSamples = 0, settledAt = 0; // sample index up to which Mars Voice delivered settled text
   let mars = null, local = null, switching = null, finished = false, closed = false;
-  let lastReply = now(), timer = null, doneAt = 0;
+  let timer = null, doneAt = 0;
   const emit = (r) => { if (!closed) onResult(r); };
 
   const toLocal = (why) => {
@@ -50,7 +51,7 @@ export async function openWithFallback({ account, params, voice, fallbackId, onR
     mars?.close();
     mars = null;
     emit({ type: "notice", message: NOTICE, model: fallbackId, reason: why });
-    switching = voice.open(fallbackId, (r) => emit(r)).then((s) => {
+    switching = voice.open(fallbackId, (r) => emit(r), { hotwords: params.get("phrases") ?? "" }).then((s) => {
       if (closed) { s.close(); return; }
       local = s;
       let at = 0;
@@ -63,7 +64,6 @@ export async function openWithFallback({ account, params, voice, fallbackId, onR
   const fromMars = (r) => {
     if (switching) return;
     if (r.type === "error") { toLocal(`error: ${r.message}`); return; }
-    lastReply = now();
     if (r.is_final && r.text) settledAt = keptSamples;
     emit(r);
   };
@@ -77,7 +77,7 @@ export async function openWithFallback({ account, params, voice, fallbackId, onR
   timer = setInterval(() => {
     if (switching) return;
     const burst = mars?.burst;
-    if (burst && now() - Math.max(burst.opened, lastReply) > NO_REPLY_MS) toLocal("no answer");
+    if (burst && burst.socket?.connected === false && now() - burst.opened > NO_CONNECT_MS) toLocal("no connection");
     else if (doneAt && now() - doneAt > FINISH_MS) toLocal("no end");
   }, 250);
   timer.unref?.();

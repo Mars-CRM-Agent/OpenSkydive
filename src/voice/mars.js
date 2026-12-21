@@ -122,6 +122,8 @@ function dial(account, query, onMessage, onEnd, log) {
       }
     },
     stop() { stopped = true; ws?.send(JSON.stringify({ type: "stop" })); },
+    /** The socket to the account server is open (fallback.js tells a hung network from a slow first word). */
+    get connected() { return !!ws; },
     /** The take is over: the dictation is stopped (not cut off) and nothing more is reported. */
     close() { end("closed"); if (ws) settle(); },
   };

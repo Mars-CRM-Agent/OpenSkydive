@@ -1,11 +1,11 @@
 // Recognises a sherpa-onnx speech model in a folder by its files, and says how it runs:
 //   online   a streaming model (OnlineRecognizer): words appear while the user talks
 //   offline  a whole-utterance model (OfflineRecognizer) behind a voice activity detector: the text of
-//            each utterance appears once the user pauses (Whisper, SenseVoice, Parakeet, FireRedASR)
+//            each utterance appears once the user pauses (Whisper, SenseVoice, Parakeet, FireRedASR, Qwen3-ASR)
 // A catalog entry may name its `engine`; a folder the user added is told apart by its file and folder
 // names, as sherpa-onnx's releases name them.
 import { readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 
 /** Files under `dir` (and its subfolders, two levels down), as full paths. */
 function files(dir, depth = 2) {
@@ -44,6 +44,13 @@ function guess(dir, all) {
  */
 export function detectModel(dir, engine = null) {
   const all = files(dir);
+  // Qwen3-ASR (an audio encoder and a small LLM): a tokenizer folder instead of tokens.txt; it takes hotwords.
+  if (engine === "qwen3-asr" || (!engine && /qwen3-?asr/i.test(dir))) {
+    const conv = pick(all, "conv_frontend"), enc = pick(all, "encoder"), dec = pick(all, "decoder");
+    const vocab = all.find((f) => /[\\/]tokenizer[\\/]vocab\.json$/.test(f));
+    return conv && enc && dec && vocab ? { kind: "qwen3-asr", mode: "offline", hotwords: "qwen3Asr",
+      modelConfig: { qwen3Asr: { convFrontend: conv, encoder: enc, decoder: dec, tokenizer: dirname(vocab) }, tokens: "" } } : null;
+  }
   const tokens = all.find((f) => /tokens\.txt$/.test(f));
   if (!tokens) return null;
   const encoder = pick(all, "encoder"), decoder = pick(all, "decoder"), joiner = pick(all, "joiner"), model = pick(all, "model");

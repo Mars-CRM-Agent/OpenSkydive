@@ -64,3 +64,5 @@
 "Gemini Live keeps closing the voice session" = "Gemini Live 反复关闭语音会话";
 "Switching" = "已改用";
 "Retrying" = "正在重试";
+"Knows your vocabulary" = "认得你的词汇表";
+"**Most accurate on mixed Chinese and English**, and **uses your vocabulary** for product names; the text appears after each pause; needs about 2 GB of memory" = "**中英混说最准**，并**用你的词汇表**认出产品名；每次停顿后出字；约需 2 GB 内存";

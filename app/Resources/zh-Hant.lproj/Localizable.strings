@@ -911,4 +911,4 @@
 "%lld free credits left" = "免費點數剩餘 %lld";
 "Listening · %@ · on this computer · Mars Voice unavailable" = "聆聽中 · %@ · 本機 · Mars 語音無法使用";
 "Use an on-device model when Mars Voice is unavailable" = "Mars 語音無法使用時改用本機模型";
-"Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, SenseVoice Small downloads by itself." = "斷線、額度用完或回應太慢時，Mars 語音會把這次輸入交給你已下載的最佳本機模型，在這台 Mac 上執行，不耗額度。尚未下載模型時，會自動下載 SenseVoice Small。";
+"Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, Qwen3-ASR downloads by itself." = "斷線、額度用完或回應太慢時，Mars 語音會把這次輸入交給你已下載的最佳本機模型，在這台 Mac 上執行，不耗額度。尚未下載模型時，會自動下載 Qwen3-ASR。";

@@ -65,7 +65,7 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
   });
   const fallbackId = id === MARS_VOICE ? pickFallback(voice, url.searchParams.get("fallback"), log) : null;
   const open = fallbackId ? (cb) => openWithFallback({ account, params: url.searchParams, voice, fallbackId, onResult: cb, log })
-    : id === MARS_VOICE ? (cb) => openMarsVoice(account, url.searchParams, cb, log) : (cb) => voice.open(id, cb);
+    : id === MARS_VOICE ? (cb) => openMarsVoice(account, url.searchParams, cb, log) : (cb) => voice.open(id, cb, { hotwords: url.searchParams.get("phrases") ?? "" });
   open((r) => {
     if (r.type === "error") { ws.send(JSON.stringify({ error: r.message })); ws.close(); return; }
     if (r.type === "notice") { ws.send(JSON.stringify({ notice: r.message, model: r.model })); return; }

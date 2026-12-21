@@ -128,7 +128,9 @@ public sealed class VoiceInput : IDisposable
             {
                 var mars = engine == MarsVoice.Engine;
                 var query = mars ? new Dictionary<string, string> { ["locale"] = language, ["phrases"] = string.Join(",", Hotwords(AppPrefs.Shared.Vocabulary)),
-                    ["fallback"] = AppPrefs.Shared.VoiceFallback ? "auto" : "off" } : null;
+                    ["fallback"] = AppPrefs.Shared.VoiceFallback ? "auto" : "off" }
+                    // A local model that takes a word list (Qwen3-ASR) hears the vocabulary too.
+                    : new Dictionary<string, string> { ["phrases"] = string.Join(",", Hotwords(AppPrefs.Shared.Vocabulary)) };
                 localAsr = new LocalAsr(serviceUrl, engine, Partial, Utterance, () => OnMain(() => End(null)),
                     err => OnMain(() => End(err)), query, mars ? Loc.T("Voice_MarsName") : null,
                     model => OnMain(() => ActiveEngineLabel = Loc.Format("Voice_ListeningFallback", LocalVoiceModels.Shared.Model(model)?.DisplayName ?? model)));

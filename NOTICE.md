@@ -35,7 +35,7 @@ from either project is copied verbatim and neither is a dependency.
 Settings > Voice shows each voice model with its maker's mark, only to say where the model comes
 from: the Doubao mark (ByteDance / Volcengine) for Doubao streaming ASR, the k2-fsa (Next-gen Kaldi)
 mark for the sherpa-onnx models, the OpenAI mark for Whisper, the NVIDIA mark for Parakeet, the
-FunAudioLLM (Alibaba Tongyi) mark for SenseVoice, and Apple's logo for Apple's built-in dictation. These marks and
+FunAudioLLM (Alibaba Tongyi) mark for SenseVoice, the Qwen mark (Alibaba Cloud) for Qwen3-ASR, and Apple's logo for Apple's built-in dictation. These marks and
 names are trademarks of their respective owners; OpenSkydive is not affiliated with or endorsed by
 them. The image files are in `app/Resources/Brands/`, taken from each maker's official website or
 GitHub organisation, and are not covered by this project's license.

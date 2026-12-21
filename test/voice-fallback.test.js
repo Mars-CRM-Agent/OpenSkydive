@@ -2,7 +2,7 @@
 // Mars Voice refuses, fails, stays silent or never ends, and the on-device model hears the audio not yet settled.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openWithFallback, pickFallback, FALLBACK_ORDER, DEFAULT_FALLBACK, NO_REPLY_MS, FINISH_MS } from "../src/voice/fallback.js";
+import { openWithFallback, pickFallback, FALLBACK_ORDER, DEFAULT_FALLBACK, NO_CONNECT_MS, FINISH_MS } from "../src/voice/fallback.js";
 
 const tick = () => new Promise((r) => setImmediate(r));
 
@@ -77,18 +77,22 @@ test("an error mid-take replays only the audio after the last settled text", asy
   s.close();
 });
 
-test("no answer after speech reached the server moves on-device", async () => {
+test("no connection to the server soon after speech moves on-device; slow first words do not", async () => {
   let t = 1000;
   const voice = fakeVoice();
   const { m, open } = fakeMars();
   const out = [];
   const s = await openWithFallback({ account: {}, params: new URLSearchParams(), voice, fallbackId: "x-asr-zh-en", onResult: (r) => out.push(r), openMars: open, now: () => t });
   s.feed(chunk());
-  m.burst = { opened: t };
-  t += NO_REPLY_MS + 100;
+  m.burst = { opened: t, socket: { connected: true } };
+  t += NO_CONNECT_MS * 2; // connected, no words yet: Mars Voice's first interim text takes about 4 s
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(out.length, 0);
+  m.burst = { opened: t, socket: { connected: false } };
+  t += NO_CONNECT_MS + 100;
   await new Promise((r) => setTimeout(r, 300));
   assert.equal(out[0]?.type, "notice");
-  assert.equal(out[0].reason, "no answer");
+  assert.equal(out[0].reason, "no connection");
   s.close();
 });
 

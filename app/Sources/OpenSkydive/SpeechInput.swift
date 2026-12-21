@@ -99,7 +99,7 @@ final class SpeechInput {
                                        onUtterance: utterance, onFinished: finished, onError: failed)
                 streamingUtterances = continuous
             case .local(let model, let port):
-                recognizer = LocalASR(model: model, port: port, onPartial: partial, onUtterance: utterance,
+                recognizer = LocalASR(model: model, port: port, query: ["phrases": vocabulary.joined(separator: ",")], onPartial: partial, onUtterance: utterance,
                                       onFinished: finished, onError: failed)
                 streamingUtterances = continuous
             case .mars(let port, let locale):
