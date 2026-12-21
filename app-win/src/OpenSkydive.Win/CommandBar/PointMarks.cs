@@ -124,7 +124,12 @@ public sealed class PointMarks
         {
             var r = await client.PointAsync(body);
             if (r is null) return;
-            dispatcher.TryEnqueue(() => { Batch ??= r.Value.Batch; overlay.Add(r.Value.N, ctx.X, ctx.Y, words); onShot(r.Value.N); });
+            dispatcher.TryEnqueue(() =>
+            {
+                Batch ??= r.Value.Batch;
+                try { overlay.Add(r.Value.N, ctx.X, ctx.Y, words); } catch (Exception e) { OpenSkydive.Win.Shell.CrashLog.Write("point overlay: not shown", e); }
+                onShot(r.Value.N);
+            });
         });
     }
 

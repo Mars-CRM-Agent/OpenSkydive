@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Text;
 using Microsoft.UI.Dispatching;
+using OpenSkydive.Win.Shell;
 using Windows.UI;
 
 namespace OpenSkydive.CommandBar;
@@ -20,6 +21,8 @@ internal sealed class PointOverlay
     readonly DispatcherQueue dispatcher;
     readonly List<MarkWindow> marks = [];
     DispatcherQueueTimer? fadeTimer;
+    // Kept here: a timer held only by its own Tick closure is collected and stops ticking.
+    readonly List<DispatcherQueueTimer> popTimers = [];
 
     public PointOverlay(DispatcherQueue dispatcher) { this.dispatcher = dispatcher; }
 
@@ -28,15 +31,19 @@ internal sealed class PointOverlay
     {
         fadeTimer?.Stop();
         var m = new MarkWindow(n, x, y, words);
+        if (!m.Created) { CrashLog.Write($"point overlay: mark {n} window not created (error {Marshal.GetLastWin32Error()})", null); return; }
         marks.Add(m);
         var born = DateTime.UtcNow;
+        try { m.Render(0.05); } catch (Exception e) { CrashLog.Write($"point overlay: mark {n} not drawn", e); }
         var pop = dispatcher.CreateTimer();
+        popTimers.Add(pop);
         pop.Interval = TimeSpan.FromMilliseconds(16);
         pop.Tick += (_, _) =>
         {
             var t = Math.Min(1.0, (DateTime.UtcNow - born).TotalSeconds / 0.25);
-            m.Render(1 - Math.Pow(1 - t, 3));
-            if (t >= 1) pop.Stop();
+            try { m.Render(1 - Math.Pow(1 - t, 3)); }
+            catch (Exception e) { pop.Stop(); CrashLog.Write($"point overlay: mark {n} not drawn", e); return; }
+            if (t >= 1) { pop.Stop(); popTimers.Remove(pop); }
         };
         pop.Start();
     }
@@ -69,6 +76,8 @@ internal sealed class PointOverlay
     public void Clear()
     {
         fadeTimer?.Stop(); fadeTimer = null;
+        foreach (var p in popTimers) p.Stop();
+        popTimers.Clear();
         foreach (var m in marks) m.Dispose();
         marks.Clear();
     }
@@ -86,6 +95,7 @@ internal sealed class PointOverlay
         readonly uint dpi;
         string words;
         double alpha;
+        bool reported;
         nint hwnd;
 
         public MarkWindow(int n, int x, int y, string words)
@@ -97,7 +107,9 @@ internal sealed class PointOverlay
                 ClassName, "OpenSkydive Point", 0x80000000, 0, 0, 1, 1, 0, 0, GetModuleHandle(null), 0);
         }
 
-        public void SetWords(string w) { if (w == words) return; words = w; Render(alpha); }
+        public bool Created => hwnd != 0;
+
+        public void SetWords(string w) { if (w == words) return; words = w; try { Render(alpha); } catch (Exception e) { CrashLog.Write("point overlay: words not drawn", e); } }
 
         public void Render(double a)
         {
@@ -150,7 +162,11 @@ internal sealed class PointOverlay
                 var src = new HudWin32.POINT { X = 0, Y = 0 };
                 var size = new SIZE { cx = w, cy = h };
                 var blend = new BLENDFUNCTION { BlendOp = 0, SourceConstantAlpha = 255, AlphaFormat = 1 };
-                UpdateLayeredWindow(hwnd, screenDc, ref dst, ref size, memDc, ref src, 0, ref blend, 2);
+                if (!UpdateLayeredWindow(hwnd, screenDc, ref dst, ref size, memDc, ref src, 0, ref blend, 2) && !reported)
+                {
+                    reported = true;
+                    CrashLog.Write($"point overlay: UpdateLayeredWindow failed (error {Marshal.GetLastWin32Error()}, {w}x{h} at {left},{top})", null);
+                }
                 SelectObject(memDc, old);
                 DeleteObject(hBmp);
                 HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, left, top, w, h, HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
@@ -185,13 +201,13 @@ internal sealed class PointOverlay
             public uint biCompression, biSizeImage; public int biXPelsPerMeter, biYPelsPerMeter; public uint biClrUsed, biClrImportant;
         }
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern ushort RegisterClassEx(ref WNDCLASSEX c);
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern nint CreateWindowEx(uint ex, string cls, string name, uint style, int x, int y, int w, int h, nint parent, nint menu, nint inst, nint param);
         [DllImport("user32.dll")] static extern bool DestroyWindow(nint h);
         [DllImport("user32.dll")] static extern nint DefWindowProc(nint h, uint m, nint w, nint l);
         [DllImport("user32.dll")] static extern nint GetDC(nint h);
         [DllImport("user32.dll")] static extern int ReleaseDC(nint h, nint dc);
-        [DllImport("user32.dll")]
+        [DllImport("user32.dll", SetLastError = true)]
         static extern bool UpdateLayeredWindow(nint h, nint dst, ref HudWin32.POINT pDst, ref SIZE size, nint src, ref HudWin32.POINT pSrc, uint key, ref BLENDFUNCTION blend, uint flags);
         [DllImport("gdi32.dll")] static extern nint CreateCompatibleDC(nint dc);
         [DllImport("gdi32.dll")] static extern bool DeleteDC(nint dc);
