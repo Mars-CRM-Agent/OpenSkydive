@@ -142,3 +142,12 @@ test("app (macOS): an app that opens slowly gets a second bringUp; other failure
   assert.equal(ups, 2);
   await assert.rejects(pasteDarwin({ app: "X", images: [], text: "" }, { up: async () => { throw new Error("no such app"); }, post, retryMs: 1 }), /no such app/);
 });
+
+test("planner tools: a run carrying point shots is offered forward_points whatever the words; 发到 counts as sending", async () => {
+  const { toolsFor } = await import("../src/agent/tools.js");
+  const names = (msgs, o) => toolsFor(msgs, o).map((t) => t.function.name);
+  const said = [{ role: "user", content: "我要把这个效果加到我们的产品当中" }];
+  assert.equal(names(said).includes("forward_points"), false);
+  assert.equal(names(said, { shots: true }).includes("forward_points"), true);
+  assert.equal(names([{ role: "user", content: "把这个发到 Orca 的 build 终端" }]).includes("forward_points"), true);
+});

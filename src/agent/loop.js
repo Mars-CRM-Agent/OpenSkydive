@@ -215,7 +215,7 @@ export class AgentRun {
   saidMessages() { return this.said.map((content) => ({ role: "user", content })); }
 
   tools() {
-    const all = toolsFor(this.saidMessages(), { canDraw: this.canDraw, drawing: this.drawing, canQuit: !!this.rt.engine?.x?.canQuit });
+    const all = toolsFor(this.saidMessages(), { canDraw: this.canDraw, drawing: this.drawing, canQuit: !!this.rt.engine?.x?.canQuit, shots: !!this.context?.point?.batch });
     return this.shots.tools(this.only ? all.filter((t) => this.only.has(t.function.name)) : all);
   }
 

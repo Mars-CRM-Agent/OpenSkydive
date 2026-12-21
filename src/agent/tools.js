@@ -78,10 +78,11 @@ export const wantsQuit = (messages) => messages.some((m) => m.role === "user" &&
 // open_settings brings a window up, so like activate_app it exists once the user named settings.
 const SETTINGS = /设置|設定|偏好|配置|\b(settings?|preferences|prefs|config(uration)?)\b/i;
 export const wantsSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && SETTINGS.test(m.content));
-export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false } = {}) {
+// shots: the run carries point shots (context.point), so forward_points is offered whatever the words.
+export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false, shots = false } = {}) {
   const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && (drawing || wantsDraw(messages)) ? [] : ["draw"]),
     ...(wantsSettings(messages) ? [] : ["open_settings"]), ...(wantsResize(messages) ? [] : ["resize_bar"]),
-    ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"]), ...(wantsForward(messages) ? [] : ["forward_points"])]);
+    ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"]), ...(shots || wantsForward(messages) ? [] : ["forward_points"])]);
   return AGENT_TOOLS.filter((t) => !hide.has(t.function.name));
 }
 
