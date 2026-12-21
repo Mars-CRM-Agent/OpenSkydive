@@ -20,6 +20,7 @@
 import { highRiskText } from "../executor/highrisk.js";
 import { judgeMessages, parseVerdict } from "./judge.js";
 import { IdleCheck } from "./idle.js";
+import { lookFor } from "./look.js";
 import { webStuck, WEB_PUSH, LOOK_AGAIN } from "./webcheck.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
@@ -59,7 +60,7 @@ const ok = (text) => !/^(error|failed|cancelled)/.test(text ?? "");
 const appOf = (call) => { try { return JSON.parse(call.function.arguments || "{}").app ?? null; } catch { return null; } };
 
 // The judge of an AgentRun (loop.js), or null when it has none: a realtime brain keeps one session per run.
-export const judgeOf = (run, signal) => (run.judge && !run.stateful ? { brain: run.brain, said: run.said, signal, emit: run.emit } : null);
+export const judgeOf = (run, signal) => (run.judge && !run.stateful ? { brain: run.brain, said: run.said, signal, emit: run.emit, look: run.observe ? (app) => lookFor(run, app, signal) : null } : null);
 
 export class Verifier {
   // actFirst: send an answer back once when the run opened an app but acted in none (live planners, loop.js).
@@ -101,6 +102,8 @@ export class Verifier {
       this.actAsked = true;
       return { push: ACT_FIRST([...this.opened.values()].map((a) => `"${a}"`).join(", ")) };
     }
+    // With a judge, the run looks at the changed apps itself: asking the planner to observe costs two model turns.
+    if (this.enabled && judge?.look && judge?.brain && this.unchecked.size && this.asks < MAX_ASKS) await this.lookNow(judge);
     const ask = this.ask(tools);
     if (ask) return { push: ask };
     // A browser page that never loaded is not done, whatever the planner or a judge reads into the typed text.
@@ -171,6 +174,20 @@ export class Verifier {
     for (const key of [...this.unchecked.keys()]) {
       if ((seenAt?.get(key) ?? 0) > (this.changedAt.get(key) ?? Infinity)) { this.unchecked.delete(key); this.looked = true; }
     }
+  }
+
+  // Observe every unchecked app (screenshot) for the verdict; an app that cannot be read stays unchecked for ask().
+  async lookNow(judge) {
+    this.asks++;
+    const apps = [...this.unchecked.entries()];
+    const seen = await Promise.all(apps.map(([, app]) => judge.look(app).catch(() => null)));
+    apps.forEach(([key, app], i) => {
+      const r = seen[i];
+      if (!r?.state && !r?.image) return;
+      this.see(key, app, { state: r.state, image: r.image, at: Date.now() });
+      this.unchecked.delete(key);
+      this.looked = true;
+    });
   }
 
   // The message that sends the model back to check, or null when its answer may stand.
