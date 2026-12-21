@@ -249,6 +249,9 @@ public sealed class ShellApp : IDisposable
             case "voice":
                 CommandBar.ShowVoiceTake();
                 break;
+            case "voice-mode":
+                CommandBar.ShowVoiceTake(continuous: true);
+                break;
             default:
                 CommandBar.ShowPreview(surface);
                 break;
