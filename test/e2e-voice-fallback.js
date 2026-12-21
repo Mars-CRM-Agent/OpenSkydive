@@ -1,11 +1,12 @@
 // End-to-end check of cloud first, on-device fallback (src/voice/fallback.js), on macOS and Windows:
-//   node test/e2e-voice-fallback.js [<wav>] [--model <on-device id>] [--keep <port>]
+//   node test/e2e-voice-fallback.js [<wav> --expect <regex>] [--model <on-device id>] [--phrases a,b] [--keep <port>]
 // Starts a fake account server (test/fake-account-server.js) whose Mars Voice is down (socket cut off, as with no
 // network) and then out of credits, and a second service from this checkout signed in to it, using this
 // computer's downloaded voice models (OPENSKYDIVE_VOICE_DIR). Streams a spoken command to
 // /voice/stream?model=mars&fallback=<model> in real time as the apps do, and checks that the take moves to the
 // on-device model with one {notice} frame, recognises the command and ends with is_eof; then that fallback=off
-// still fails with Mars Voice's own words. Without <wav>, macOS speaks the default phrase with `say`. --keep leaves
+// still fails with Mars Voice's own words. Without <wav>, macOS speaks the default phrase with `say`. The
+// vocabulary goes as phrases, so a model that takes hotwords (Qwen3-ASR) hears it. --keep leaves
 // the service running on that port (credits mode) for the app captures. Waits its turn in the live-test queue.
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
@@ -22,6 +23,7 @@ const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ?
 const wavArg = process.argv[2]?.startsWith("--") ? null : process.argv[2];
 const model = arg("model", "auto");
 const keep = arg("keep");
+const phrases = arg("phrases", "Mars,MarsDataAI,OpenSkydive,Orca,Pinterest,相册");
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = mkdtempSync(join(tmpdir(), "osd-voice-fallback-e2e-"));
 
@@ -48,7 +50,7 @@ if (!wav) {
   execFileSync("say", ["-v", "Tingting", "-o", wav, "--file-format=WAVE", "--data-format=LEF32@16000", "打开计算器，计算十二加四十四。"]);
 }
 const audio = samples(wav);
-const want = wavArg ? null : /计算器/;
+const want = wavArg ? (arg("expect") ? new RegExp(arg("expect"), "i") : null) : /计算器/;
 
 const free = () => new Promise((ok) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); });
 await liveSetup("test/e2e-voice-fallback.js", []);
@@ -76,7 +78,7 @@ check(`signed in to the fake account server, Mars Voice offered (voice=${status.
 if (!status.voice) done(1);
 
 async function take(fallback) {
-  const ws = await connectWebSocket(`ws://127.0.0.1:${port}/voice/stream?model=mars&locale=zh-CN&fallback=${fallback}`);
+  const ws = await connectWebSocket(`ws://127.0.0.1:${port}/voice/stream?model=mars&locale=zh-CN&fallback=${fallback}&phrases=${encodeURIComponent(phrases)}`);
   const got = [];
   const closed = new Promise((ok) => ws.on("close", ok));
   ws.on("message", (m) => got.push(JSON.parse(m)));
