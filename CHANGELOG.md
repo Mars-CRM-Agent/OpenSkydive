@@ -3,6 +3,31 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.36](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.36) - 2026-12-21
+
+### What's New
+
+- **Voice feedback**: OpenSkydive tells you out loud that it is on it, says when it moves to another app, and reads you the result. Talk over it to interrupt, say "stop talking" to mute it, or use the new speaker button in the command bar (Mac and Windows).
+- **Act while you speak**: say "open Calculator, then…" and the app opens while you are still talking, so the rest of the task starts sooner.
+- **Point shots**: say "this" or "here", or click while listening, to take a screenshot of what you point at, marked and numbered with your words. Shots stay on your computer and are sent on only when you ask.
+- **Refunds for unfinished tasks**: when a task cannot be finished, the credits it used are refunded and the result card says how many.
+- **Find a reply again**: a result now stays on screen for up to 60 seconds, and "what did you say?" or "say that again" brings back the last reply.
+- **Mars Voice keeps working offline**: when Mars Voice cannot answer (offline, out of credits, slow), your take moves to a voice model that runs on your computer. Qwen3-ASR and X-ASR are now in the model list.
+- **Liquid glass on Windows**: the Windows command bar uses a refractive glass look, with easy-to-read result cards.
+- **Browsers are not controlled**: for safety, OpenSkydive no longer clicks or types inside web browsers (Safari, Chrome, Edge and others), as it already promised for password managers and terminals. Opening web pages and searching the web work as before. A per-browser opt-in is planned for a later release.
+
+### Fixed
+
+- A task that could not be finished never shows as done: when another agent drives OpenSkydive (Antigravity on Windows, Claude) and a step is refused or left unfinished, the card says why and that no credits were charged.
+- Web searches and websites open straight in the browser, and a search typed into the address bar but never loaded no longer counts as done.
+- "Delete the duplicate photos" now really deletes them, and an answer like "nothing to delete" is checked on screen first.
+- Numbers: typing goes into the cell you clicked. Shortcuts: text that ends with a new line lands in the right field.
+- Windows: clicking the tray icon no longer closes the command bar right after it opens.
+- Windows: the "Update ready" banner is one dark rounded card, with no white edge in dark or light mode.
+- Windows: the Permissions page keeps focus on its Re-check button, and the glass never shows a stale copy of the desktop.
+- OpenSkydive never types into or clicks in apps marked high-risk, on any backend.
+- Contact Support shows OpenSkydive's own support avatar.
+
 ## [v0.1.35](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.35) - 2026-12-21
 
 ### Improvements
