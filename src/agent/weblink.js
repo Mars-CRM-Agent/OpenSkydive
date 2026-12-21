@@ -84,7 +84,9 @@ export function landedTitle(before, after, { query, host, bar } = {}) {
   const names = (t) => (query ? squash(t).includes(squash(query)) : LABELS(host).some((l) => squash(t).includes(l)));
   const site = (t) => !host || query || LABELS(host).some((l) => squash(t).includes(l)) || barHost;
   const shows = (t) => (!query || squash(t).includes(squash(query)) || /google|bing|搜索|搜尋|search/i.test(t.replace(SUFFIX, ""))) && site(t);
-  return after.find((t) => !BLANK.test(t.replace(SUFFIX, "").trim()) && shows(t) && ((barShows && names(t)) || count(after, t) > count(before, t))) ?? null;
+  // A tab still loading is titled with its address (google.com/search?q=Pinterest): not a page yet.
+  const loading = (t) => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/i.test(t.replace(SUFFIX, "").trim());
+  return after.find((t) => !BLANK.test(t.replace(SUFFIX, "").trim()) && !loading(t) && shows(t) && ((barShows && names(t)) || count(after, t) > count(before, t))) ?? null;
 }
 
 // Waits until the browser shows the page: {title} once it does, {title: null, titles} after timeoutMs.

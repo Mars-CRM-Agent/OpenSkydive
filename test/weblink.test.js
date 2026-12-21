@@ -39,6 +39,7 @@ test("a page counts when a new, non-blank title shows (with the query for a sear
   const same = ["Pinterest - Google 搜索"];
   assert.equal(landedTitle(same, same, { query: "Pinterest", host: "www.google.com", bar: "google.com/search?q=Pinterest" }), "Pinterest - Google 搜索");
   assert.equal(landedTitle(same, same, { query: "Pinterest", host: "www.google.com", bar: "google.com/search?q=cats" }), null);
+  assert.equal(landedTitle([], ["google.com/search?q=Pinterest"], { query: "Pinterest", host: "www.google.com", bar: "google.com/search?q=Pinterest" }), null, "a tab titled with its address is still loading (voice run 4748199b)");
   assert.equal(landedTitle(same, same, { query: "Pinterest 壁纸", host: "www.google.com", bar: "google.com/search?q=Pinterest+%E5%A3%81%E7%BA%B8" }), null, "the title must still hold the query");
 });
 
