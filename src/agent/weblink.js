@@ -31,7 +31,7 @@ export function webTarget(app, { url, search } = {}) {
   const u = typeof url === "string" ? url.trim() : "";
   const s = typeof search === "string" ? search.trim() : "";
   if (u && s) return { error: "give url or search, not both" };
-  if (s) return { url: searchUrl(app, s), query: s };
+  if (s) { const url = searchUrl(app, s); return { url, query: s, host: new URL(url).hostname }; }
   if (!u) return null;
   if (/\s/.test(u)) return { error: `"${u}" is not a web address: pass words to look up as search instead` };
   const full = /^[a-z][\w+.-]*:\/\//i.test(u) || /^(javascript|data|vbscript|about|mailto|file|blob):/i.test(u) ? u : `https://${u}`;
@@ -68,16 +68,23 @@ export async function browserTitles(app, os = platform.name) {
 // The page title that shows the address was opened, or null: a title that is not a blank tab and
 // shows more often than before (the same page may already be open in another tab). A search page
 // must also hold the query; a site's page must name the site, unless the address bar (bar, read
-// on macOS) shows its host.
+// on macOS) shows its host. When that bar shows the address itself (the host, and the query of a
+// search), a matching title counts even if it was there before: opening a search that a window
+// already shows adds a tab of the same title, so no title is new.
 const SUFFIX = /\s*[-–—]\s*(google chrome|safari|microsoft.? edge|mozilla firefox|brave)\s*$/i;
 export function landedTitle(before, after, { query, host, bar } = {}) {
   const count = (list, t) => list.filter((x) => x === t).length;
   const squash = (s) => s.toLowerCase().replace(/[\s\p{P}]+/gu, "");
   // A results page is titled with the query (Google: "Pinterest - Google 搜索", Bing: "Pinterest - 搜索");
   // one the title cannot spell (an unusual query) still names the engine.
-  const site = (t) => !host || LABELS(host).some((l) => squash(t).includes(l)) || String(bar ?? "").toLowerCase().includes(host.replace(/^www\./, ""));
+  const b = String(bar ?? "").toLowerCase();
+  const barHost = !!host && b.includes(host.replace(/^www\./, ""));
+  const barShows = barHost && (!query || squash(decodeURIComponent(b.replace(/\+/g, " "))).includes(squash(query)));
+  // A title that names what was opened: the query of a search, the site's name of a url.
+  const names = (t) => (query ? squash(t).includes(squash(query)) : LABELS(host).some((l) => squash(t).includes(l)));
+  const site = (t) => !host || query || LABELS(host).some((l) => squash(t).includes(l)) || barHost;
   const shows = (t) => (!query || squash(t).includes(squash(query)) || /google|bing|搜索|搜尋|search/i.test(t.replace(SUFFIX, ""))) && site(t);
-  return after.find((t) => !BLANK.test(t.replace(SUFFIX, "").trim()) && shows(t) && count(after, t) > count(before, t)) ?? null;
+  return after.find((t) => !BLANK.test(t.replace(SUFFIX, "").trim()) && shows(t) && ((barShows && names(t)) || count(after, t) > count(before, t))) ?? null;
 }
 
 // Waits until the browser shows the page: {title} once it does, {title: null, titles} after timeoutMs.

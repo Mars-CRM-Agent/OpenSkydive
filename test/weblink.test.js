@@ -5,7 +5,7 @@ import { webTarget, searchUrl, landedTitle, awaitPage, openWeb, winImage, isBrow
 import { toPlan } from "../src/agent/tools.js";
 
 test("search builds the browser's own search page, url keeps http(s) and adds https to a bare host", () => {
-  assert.deepEqual(webTarget("Google Chrome", { search: "Pinterest" }), { url: "https://www.google.com/search?q=Pinterest", query: "Pinterest" });
+  assert.deepEqual(webTarget("Google Chrome", { search: "Pinterest" }), { url: "https://www.google.com/search?q=Pinterest", query: "Pinterest", host: "www.google.com" });
   assert.equal(searchUrl("Microsoft Edge", "猫 图片"), "https://www.bing.com/search?q=%E7%8C%AB%20%E5%9B%BE%E7%89%87");
   assert.deepEqual(webTarget("Safari", { url: "pinterest.com" }), { url: "https://pinterest.com/", host: "pinterest.com" });
   assert.deepEqual(webTarget("Safari", { url: "http://example.com/a?b=1", host: "example.com" }), { url: "http://example.com/a?b=1", host: "example.com" });
@@ -20,7 +20,7 @@ test("words, scripts and two targets are refused before anything opens", () => {
   assert.match(webTarget("Safari", { url: "file:///etc/hosts" }).error, /only http and https/);
   assert.match(webTarget("Safari", { url: "a.com", search: "a" }).error, /not both/);
   assert.match(toPlan("open_app", { app: "Safari", url: "a.com", file: "~/x.html" }).error, /not both/);
-  assert.deepEqual(toPlan("open_app", { app: "Google Chrome", search: "Pinterest" }), { open: "Google Chrome", web: { url: "https://www.google.com/search?q=Pinterest", query: "Pinterest" } });
+  assert.deepEqual(toPlan("open_app", { app: "Google Chrome", search: "Pinterest" }), { open: "Google Chrome", web: { url: "https://www.google.com/search?q=Pinterest", query: "Pinterest", host: "www.google.com" } });
   assert.deepEqual(toPlan("open_app", { app: "Notes" }), { open: "Notes" }, "plain open_app is unchanged");
 });
 
@@ -35,6 +35,11 @@ test("a page counts when a new, non-blank title shows (with the query for a sear
   assert.equal(landedTitle(["A"], ["A", "Pinterest"], { host: "www.pinterest.com" }), "Pinterest");
   assert.equal(landedTitle(["A"], ["A", "Inbox (3)"], { host: "www.pinterest.com" }), null);
   assert.equal(landedTitle(["A"], ["A", "百度一下，你就知道"], { host: "www.baidu.com", bar: "baidu.com" }), "百度一下，你就知道");
+  // The same search already shown: no new title, but the address bar shows the search (voice run cf528b09).
+  const same = ["Pinterest - Google 搜索"];
+  assert.equal(landedTitle(same, same, { query: "Pinterest", host: "www.google.com", bar: "google.com/search?q=Pinterest" }), "Pinterest - Google 搜索");
+  assert.equal(landedTitle(same, same, { query: "Pinterest", host: "www.google.com", bar: "google.com/search?q=cats" }), null);
+  assert.equal(landedTitle(same, same, { query: "Pinterest 壁纸", host: "www.google.com", bar: "google.com/search?q=Pinterest+%E5%A3%81%E7%BA%B8" }), null, "the title must still hold the query");
 });
 
 test("awaitPage polls the titles until the page shows, or reports what the browser shows", async () => {
