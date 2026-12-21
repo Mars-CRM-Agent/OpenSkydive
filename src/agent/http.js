@@ -7,6 +7,10 @@
 //   POST /agent/stop   {run_id?}                            -> {run_id, stopped}
 //   POST /agent/intent {text, rewrite?, vocabulary?}        -> {instruction, reason, by, text?}  (is a
 //                      voice take meant for the agent? with rewrite, also the take cleaned up; never starts a run)
+//                      spoken?: [what the app said aloud lately]: a take that is its echo is left out (by "echo");
+//                      "别说话了"-style commands answer {by: "command", voice_feedback} (voicecmd.js);
+//                      commands_only: only that check, no model (push-to-talk)
+//   GET  /events speak events {type: "speak", run_id, kind, text, lang} and final.spoken: narrate.js
 //   POST /agent/memory/reset {}                             -> {reset: true}  (clears agent-memory.json,
 //                      the thread and its observations)
 //   GET  /agent/thread  -> {thread_id, observations, current_task, raw_messages (count), observed_until, ...}
@@ -28,6 +32,7 @@
 // and POSTs that are not application/json (no CORS-simple form posts).
 
 import { assertCanRun } from "./permgate.js";
+import { preVerdict } from "./voicecmd.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 
@@ -80,6 +85,11 @@ export async function agentRoute(req, res, url, runs) {
     if (url.pathname === "/agent/intent") {
       if (typeof body.text !== "string") throw new Error("text is required");
       const vocabulary = Array.isArray(body.vocabulary) ? body.vocabulary.filter((w) => typeof w === "string") : [];
+      // Spoken feedback's echo and its voice commands are answered without a model (voicecmd.js).
+      const spoken = Array.isArray(body.spoken) ? body.spoken.filter((w) => typeof w === "string").slice(-6) : null;
+      const pre = preVerdict(body.text, { spoken, said: runs.active?.said ?? [] });
+      if (pre) { runs.rt.log?.(`agent intent ignored by ${pre.by}`); return json(res, 200, pre); }
+      if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command" });
       return json(res, 200, await runs.intent(body.text, { rewrite: body.rewrite === true, vocabulary }));
     }
     if (url.pathname === "/agent/decider") {

@@ -121,7 +121,10 @@ extension HUDModel {
             engine: engine,
             vocabulary: voice.vocabulary,
             continuous: voice.continuous,
-            onPartial: { [weak self] in self?.text = Vocabulary.correct($0, extra: fixes) },
+            onPartial: { [weak self] in
+                self?.text = Vocabulary.correct($0, extra: fixes)
+                SpeechOutput.shared.bargeIn($0) // the user talks over spoken feedback: it stops at once
+            },
             onUtterance: { [weak self] in self?.utteranceHeard($0) },
             onLevel: { [weak self] in self?.push(level: $0) },
             onEnd: { [weak self] final, error in self?.takeEnded(final, error: error) })
@@ -159,13 +162,15 @@ extension HUDModel {
     private func deliver(_ heard: String) {
         NSLog("OpenSkydive: voice take heard: \(heard)")
         let rewrite = settings.voiceRewrite, vocabulary = voice.vocabulary
+        let spoken = SpeechOutput.shared.recentLines
         guard voice.checksIntent else {
-            guard rewrite else { submit(heard); return }
+            guard rewrite else { deliverPushToTalk(heard); return }
             listeningLanguage = String(ui: "Rewriting: \(heard)")
             let previous = voice.delivery
             voice.delivery = Task {
                 await previous?.value
                 let verdict = await client.intent(heard, rewrite: true, vocabulary: vocabulary, timeout: 3)
+                if let on = verdict?.feedback { setVoiceFeedback(on); return }
                 submit(verdict?.text ?? heard)
             }
             return
@@ -174,14 +179,15 @@ extension HUDModel {
         let previous = voice.delivery
         voice.delivery = Task {
             await previous?.value
-            var verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary)
+            var verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken)
             // The service restarts with the app: wait for it rather than send a take nobody checked.
             var waited = 0
             while verdict == nil, waited < 20 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 waited += 1
-                verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary)
+                verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken)
             }
+            if let on = verdict?.feedback { setVoiceFeedback(on); return }
             if verdict?.instruction == false {
                 listeningLanguage = String(ui: "Not for me: \(heard)")
                 NSLog("OpenSkydive: voice take left out (\(verdict?.reason ?? ""))")

@@ -155,6 +155,7 @@ struct HUDView: View {
                 capsule(statusSymbol, statusText)
                 Spacer(minLength: 0)
             }
+            SpeakerToggle(model: model, settings: model.settings)
             settingsCapsule
         }
         .frame(maxWidth: Pill.width)

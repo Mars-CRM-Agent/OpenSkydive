@@ -105,6 +105,7 @@ final class HUDModel: ObservableObject {
         let instruction = (said ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !instruction.isEmpty else { return }
         if said == nil { text = "" }
+        noteTurn(voice: said != nil)
         let context = pointer?.json
         pointer = nil
         switch mode {
@@ -312,6 +313,8 @@ final class HUDModel: ObservableObject {
             note(activity)
         case .step:
             break
+        case .speak(let run, let kind, let text):
+            speakEvent(run, kind: kind, text: text)
         case .text(let run, let delta):
             guard mine(run), phase == .running else { return }
             activity = String((activity + delta).suffix(120))
@@ -324,7 +327,7 @@ final class HUDModel: ObservableObject {
     }
 
     /// An event belongs to the current run; before its id is known, any run that has not ended here.
-    private func mine(_ run: String?) -> Bool {
+    func mine(_ run: String?) -> Bool {
         guard let run else { return true }
         if let runID { return run == runID }
         return !ended.contains(run) && !foreign.contains(run) && run != lastRunID
@@ -332,15 +335,13 @@ final class HUDModel: ObservableObject {
 
     private func finish(_ run: String?, ok: Bool, text: String) {
         guard phase == .running else { return }
+        resultToSpeak(runID ?? run, steersPending: !pending.isEmpty)
         markEnded(runID ?? run)
         phase = ok ? .finished(true) : .failed(text)
         activity = text.isEmpty ? (ok ? String(ui: "Done") : String(ui: "Failed")) : text
         note(activity)
         onRunEnded?(activeAgentID)
         activeAgentID = nil
-        if settings.speakReplies, pending.isEmpty {
-            SpeechOutput.shared.speak(activity, preferredLanguage: settings.speechLanguage)
-        }
         // Corrections typed before the run's id arrived, for a run that ended that fast.
         guard !pending.isEmpty else { return }
         let rest = pending

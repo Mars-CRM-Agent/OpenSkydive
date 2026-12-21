@@ -28,6 +28,7 @@ import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
 import { preflightFor } from "./preflight.js";
 import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.js";
+import { Narrator, briefAnswer } from "./narrate.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -52,13 +53,15 @@ export class RunManager {
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
+    this.narrator = new Narrator((ev) => this.publish(ev), { instructionOf: (id) => this.runs.get(id)?.instruction }); // spoken feedback
   }
 
   publish(e) {
-    const ev = { seq: ++this.seq, ...e };
+    const ev = { seq: ++this.seq, ...e, ...(e.type === "final" && typeof e.text === "string" && { spoken: briefAnswer(e.text) }) };
     this.events.push(ev);
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);
+    this.narrator?.observe(ev);
     if (e.source === "mcp") this.rt.log?.(`mcp-step ${e.agent ?? "unknown"} ${e.action ?? "step"}`);
     else this.rt.log?.(`agent ${e.run_id} ${e.type}${e.state ? ` ${e.state}` : ""}${e.name ? ` ${e.name}` : ""}`);
   }

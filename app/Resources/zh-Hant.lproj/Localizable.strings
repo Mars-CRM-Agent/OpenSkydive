@@ -303,6 +303,12 @@
 "Key saved in the Keychain. Speech uses Doubao streaming ASR 2.0 with dual-pass correction and semantic smoothing." = "金鑰已存入鑰匙圈。語音使用豆包串流語音辨識 2.0，具二次校正和語意順滑。";
 "Vocabulary" = "詞庫";
 "Speak replies aloud" = "語音播報回覆";
+"Voice feedback" = "語音回饋";
+"Tasks you start by voice answer by voice: what is starting, how it goes and the result, with what it cost. Typed tasks speak only the result. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off." = "用語音發起的任務會用語音回應：開始做什麼、進度如何、結果怎樣，以及花了多少點數。打字發起的任務只播報結果。直接說話即可打斷；說「別說話了」或點指令列的喇叭按鈕即可關閉。";
+"Voice feedback is on: click to mute" = "語音回饋已開啟：按一下靜音";
+"Voice feedback is off: click to turn it on" = "語音回饋已關閉：按一下開啟";
+"Voice feedback on" = "語音回饋已開啟";
+"Voice feedback off" = "語音回饋已關閉";
 "Rewrite what I say before sending" = "傳送前改寫我說的話";
 
 /* Support */
