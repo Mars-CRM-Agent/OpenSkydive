@@ -12,6 +12,8 @@
 // nothing. The text goes to the echo filter (voicedLately, voicecmd.js), so the computer's own voice heard by a
 // microphone is never taken as a new instruction.
 
+import { setVoiceSaver } from "./appsettings.js";
+
 const ECHO_LINES = 6;
 
 /** What one planner message says about its voice: audio chunks, transcription, or an interruption. */
@@ -42,9 +44,11 @@ export function voiceOf(v) {
 const rateOf = (mime) => Number(/rate=(\d+)/.exec(mime ?? "")?.[1]) || 24000;
 
 export class VoiceOut {
-  // cast(ev): to the apps now, not kept; runOf(brain): the run a brain plans for (null once it ended).
-  constructor({ cast, runOf, now = () => Date.now() }) {
+  // cast(ev): to the apps now, not kept; runOf(brain): the run a brain plans for (null once it ended);
+  // save({name?, pace?}): stores the voice settings change_settings asks for (appsettings.js, voiceconf.js).
+  constructor({ cast, runOf, save, now = () => Date.now() }) {
     Object.assign(this, { cast, runOf, now });
+    if (save) setVoiceSaver(save);
     this.gens = new Map(); // run id -> {gen, open: the generation has spoken, line: its echo entry}
     this.voiced = []; // [{at, text}]: what the apps were given to say lately
   }

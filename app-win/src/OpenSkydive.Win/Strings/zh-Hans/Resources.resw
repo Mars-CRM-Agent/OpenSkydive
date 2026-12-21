@@ -762,4 +762,8 @@
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**中英混说最准**，并**用你的词汇表**认出产品名；每次停顿后出字；约需 2 GB 内存</value></data>
   <data name="Rt_Fastandaccurate" xml:space="preserve"><value>又快又准</value></data>
   <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**中英混说识别准**，**自带标点**，占用内存少；每次停顿后出字；int8</value></data>
+  <data name="VoiceOutput_Header" xml:space="preserve"><value>语音输出 · 仅实时视频</value></data>
+  <data name="VoiceOutput_Default" xml:space="preserve"><value>模型默认声音</value></data>
+  <data name="VoiceOutput_Female" xml:space="preserve"><value>女声</value></data>
+  <data name="VoiceOutput_Male" xml:space="preserve"><value>男声</value></data>
 </root>

@@ -22,6 +22,7 @@ import { resolveApiKey } from "../config.js";
 import { cuePcm } from "./doubao-cue.js";
 import { VIDEO_NOTE } from "./realtime.js";
 import { VOICE_NOTE } from "./voiceout.js";
+import { paceNote } from "./voiceconf.js";
 
 const URL_BASE = "wss://openspeech.bytedance.com/api/v3/realtime";
 export const DOUBAO_MODEL = "1.3.0.0";
@@ -45,6 +46,7 @@ export class DoubaoBrain {
     this.apiKey = resolveApiKey(cfg);
     this.url = cfg.baseUrl || URL_BASE; // the app may store an empty baseUrl
     this.voice = cfg.voice || VOICE;
+    this.speech = cfg.speech ?? null; // agent.voice: only its pace reaches Doubao, which keeps its own voice
     this.WS = deps.WebSocket ?? globalThis.WebSocket;
     this.cue = deps.cue ?? (() => cuePcm({ file: cfg.cue }));
     this.pace = deps.pace ?? 20;
@@ -82,7 +84,7 @@ export class DoubaoBrain {
     // The newest user message again, on its own: as one line of the history, a check sent back after an answer
     // ("do it in the app first") was answered with small talk instead of the work (2026-12-20).
     const last = messages.at(-1)?.role === "user" ? textOf(messages.at(-1).content) : "";
-    return [system, this.video && VIDEO_NOTE, VOICE_NOTE, `## The run so far\n${past}`, last && `## Act on this now\n${last}`, CUE_NOTE].filter(Boolean).join("\n\n");
+    return [system, this.video && VIDEO_NOTE, [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" "), `## The run so far\n${past}`, last && `## Act on this now\n${last}`, CUE_NOTE].filter(Boolean).join("\n\n");
   }
 
   session(messages, tools) {

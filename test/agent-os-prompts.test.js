@@ -23,7 +23,7 @@ test("macOS: the prompts and tool descriptions keep their exact text", () => {
   assert.match(systemPromptFor("darwin"), /cmd\+a in a text field/);
   assert.match(systemPromptFor("darwin"), /whole table in one type_text: each row's values separated by a tab character \(\\t\), and a newline \(\\n\) after every row, the last row too/);
   assert.match(describe("darwin", "type_text"), /\(\\t\) in text presses Tab and a newline \(\\n\) presses Return/);
-  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "e39e992a82edfca6", "every Mac tool description and schema (forward_points sends point shots; type_text takes to, the chat a message is for; open_app takes url and search; change_settings: message_seconds up to 60, results_at_bar)");
+  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "8619b3d7218a6a4b", "every Mac tool description and schema (forward_points sends point shots; type_text takes to, the chat a message is for; open_app takes url and search; change_settings: message_seconds up to 60, results_at_bar, voice_name, voice_pace, voice_volume)");
   assert.match(systemPromptFor("darwin"), /call open_app on that browser with search \(the words\) or url \(the address\) instead of typing into its address bar/);
 });
 

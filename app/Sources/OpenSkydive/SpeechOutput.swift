@@ -31,7 +31,13 @@ final class SpeechOutput {
     private var idle: Task<Void, Never>?
     private let logURL = ProcessInfo.processInfo.environment["OPENSKYDIVE_SPEECH_LOG"].map { URL(fileURLWithPath: $0) }
 
-    init() { engine.attach(player) }
+    /// Loudness, 0…1 (AppSettings.voiceVolume).
+    var volume: Float = 1 { didSet { player.volume = volume } }
+
+    init() {
+        engine.attach(player)
+        volume = Float(AppSettings.shared.voiceVolume)
+    }
 
     var isSpeaking: Bool { pending > 0 }
 

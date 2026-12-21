@@ -36,6 +36,7 @@ public sealed class SpeechOutput : IDisposable
     [DllImport("winmm.dll")] static extern uint waveOutReset(nint hwo);
     [DllImport("winmm.dll")] static extern uint waveOutClose(nint hwo);
     [DllImport("winmm.dll")] static extern uint waveOutGetNumDevs();
+    [DllImport("winmm.dll")] static extern uint waveOutSetVolume(nint hwo, uint dwVolume);
     [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern uint waveOutGetDevCapsW(nint uDeviceID, ref WAVEOUTCAPS pwoc, uint cbwoc);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -104,6 +105,18 @@ public sealed class SpeechOutput : IDisposable
 
     public void Stop(string reason = "stop") { lock (gate) StopLocked(reason); }
 
+    /// <summary>Loudness of this voice, 0.1 to 1 (AppPrefs.VoiceVolume), on the open device and the next one.</summary>
+    public void SetVolume(double volume) { lock (gate) { this.volume = Math.Clamp(volume, 0, 1); SetVolumeLocked(); } }
+
+    double volume = OpenSkydive.Win.Shell.AppPrefs.Shared.VoiceVolume;
+
+    void SetVolumeLocked()
+    {
+        if (device == 0) return;
+        var level = (uint)Math.Round(volume * 0xFFFF);
+        waveOutSetVolume(device, level | (level << 16));
+    }
+
     void StopLocked(string reason)
     {
         if (current is not null) cut.Add(current);
@@ -149,6 +162,7 @@ public sealed class SpeechOutput : IDisposable
         var fmt = new WAVEFORMATEX { wFormatTag = 1, nChannels = 1, nSamplesPerSec = (uint)sampleRate, wBitsPerSample = 16, nBlockAlign = 2, nAvgBytesPerSec = (uint)sampleRate * 2 };
         if (waveOutOpen(out device, Device(), ref fmt, 0, 0, CALLBACK_NULL) != 0) { device = 0; Log("wave-out failed"); return false; }
         rate = sampleRate;
+        SetVolumeLocked();
         return true;
     }
 

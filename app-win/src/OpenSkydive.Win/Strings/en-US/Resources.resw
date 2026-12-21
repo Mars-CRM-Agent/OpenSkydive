@@ -762,4 +762,8 @@
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**Most accurate on mixed Chinese and English**, and **uses your vocabulary** for product names; the text appears after each pause; needs about 2 GB of memory</value></data>
   <data name="Rt_Fastandaccurate" xml:space="preserve"><value>Fast and accurate</value></data>
   <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**Accurate on mixed Chinese and English** with **punctuation**, light on memory; the text appears after each pause; int8</value></data>
+  <data name="VoiceOutput_Header" xml:space="preserve"><value>Voice output · Live video only</value></data>
+  <data name="VoiceOutput_Default" xml:space="preserve"><value>Model's own voice</value></data>
+  <data name="VoiceOutput_Female" xml:space="preserve"><value>Female</value></data>
+  <data name="VoiceOutput_Male" xml:space="preserve"><value>Male</value></data>
 </root>

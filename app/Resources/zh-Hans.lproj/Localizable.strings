@@ -942,3 +942,9 @@
 "Mars Voice unavailable · listening with %@ on this computer" = "Mars 语音不可用 · 改用本机 %@ 聆听";
 "Use an on-device model when Mars Voice is unavailable" = "Mars 语音不可用时改用本机模型";
 "Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR." = "断网、额度用完或响应太慢时，Mars 语音把这次输入交给你已下载的最佳本机模型，在这台 Mac 上运行，不耗额度。还没有下载模型时会自动下载一个：内存 16 GB 及以上下载 Qwen3-ASR，否则下载 X-ASR。";
+
+/* Voice menu > Voice output (VoiceOutput.swift) */
+"Voice output · Live video only" = "语音输出 · 仅实时视频";
+"Model's own voice" = "模型默认声音";
+"Female" = "女声";
+"Male" = "男声";

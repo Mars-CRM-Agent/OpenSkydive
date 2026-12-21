@@ -68,3 +68,34 @@ test("an ended run keeps nothing: its next generation starts over", () => {
   v.hear({}, audio("B1"));
   assert.deepEqual(cast.map((e) => e.gen), [1, 1]);
 });
+
+test("voice settings: names are canonical, defaults drop out, pace is said to the model, unknown values throw", async () => {
+  const { cleanVoice, speechConfig, paceNote, voiceState } = await import("../src/agent/voiceconf.js");
+  assert.deepEqual(cleanVoice({ name: "kore", pace: "slow" }), { name: "Kore", pace: "slow" });
+  assert.equal(cleanVoice({ name: "default", pace: "normal" }), null);
+  assert.throws(() => cleanVoice({ name: "Siri" }), /voice must be one of/);
+  assert.throws(() => cleanVoice({ pace: "very" }), /pace must be one of/);
+  assert.deepEqual(speechConfig({ name: "Puck" }), { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Puck" } } } });
+  assert.deepEqual(speechConfig(null), {});
+  assert.match(paceNote({ pace: "slow" }), /slowly/);
+  assert.equal(paceNote({}), "");
+  const s = voiceState({ voice: { name: "Aoede" } });
+  assert.equal(s.name, "Aoede");
+  assert.equal(s.voices[0].name, "");
+  assert.ok(s.all.includes("Charon"));
+});
+
+test("change_settings: voice and pace go to the service's config, volume to the app", async () => {
+  const { changeSettings, setVoiceSaver, settingsChange } = await import("../src/agent/appsettings.js");
+  const saved = [];
+  const opened = [];
+  setVoiceSaver((v) => { saved.push(v); return { name: "Kore", pace: "slow" }; });
+  const note = await changeSettings({ voice_name: "kore", voice_pace: "slow" }, async (u) => opened.push(u));
+  assert.deepEqual(saved, [{ name: "Kore", pace: "slow" }]);
+  assert.deepEqual(opened, []);
+  assert.match(note, /from the next task.*slowly/);
+  await changeSettings({ voice_volume: "quieter" }, async (u) => opened.push(u));
+  assert.deepEqual(opened, ["openskydive://set?voiceVolume=down"]);
+  assert.match(settingsChange({ voice_volume: "150" }).error, /percent from 0 to 100/);
+  assert.deepEqual(settingsChange({ voice_name: "default" }).voice, { name: "" });
+});

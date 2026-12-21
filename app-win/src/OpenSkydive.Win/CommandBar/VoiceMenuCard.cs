@@ -10,7 +10,7 @@ namespace OpenSkydive.CommandBar;
 /// (Windows speech on this PC, Mars Voice in the account's cloud, Doubao streaming ASR 2.0 on Volcengine, or a local
 /// model downloaded in Settings) and, for Windows speech and Mars Voice, the recognition language. Picking Doubao without an App ID and Access Token, or asking for more
 /// local models, opens Settings &gt; Voice, where each model is set up; picking Mars Voice while the account does not
-/// include it opens Settings &gt; Account.
+/// include it opens Settings &gt; Account. Below the input models, "Voice output" picks the live model's voice.
 /// </summary>
 public sealed partial class VoiceMenuCard : Grid
 {
@@ -33,6 +33,8 @@ public sealed partial class VoiceMenuCard : Grid
         VerticalAlignment = VerticalAlignment.Top;
         Visibility = Visibility.Collapsed;
         Children.Add(rows);
+        // The voices arrive from the service after the card opens: draw them in when they do.
+        VoiceOutput.Changed += () => DispatcherQueue.TryEnqueue(() => { if (Visibility == Visibility.Visible) Update(); });
     }
 
     public void Update()
@@ -57,6 +59,12 @@ public sealed partial class VoiceMenuCard : Grid
         foreach (var m in LocalVoiceModels.Shared.Installed)
             rows.Children.Add(Pick(m.DisplayName, LocalVoiceModels.Prefix + m.Id, Loc.T("Voice_Local")));
         rows.Children.Add(MenuRows.Row(Loc.T("VoiceMenu_Download"), false, () => { onClose(); openVoiceSettings(); }));
+        // The live model's voice (VoiceOutput.cs), right below the input models.
+        rows.Children.Add(MenuRows.Separator());
+        rows.Children.Add(MenuRows.Header(Loc.T("VoiceOutput_Header")));
+        foreach (var v in VoiceOutput.Voices)
+            rows.Children.Add(MenuRows.Row(VoiceOutput.Title(v), VoiceOutput.Name == v.Name, () => { onClose(); VoiceOutput.Pick(v.Name); }, VoiceOutput.Detail(v)));
+        VoiceOutput.Refresh();
 
         if (engine is not ("doubao") && LocalVoiceModels.ModelId(engine) is null)
         {
