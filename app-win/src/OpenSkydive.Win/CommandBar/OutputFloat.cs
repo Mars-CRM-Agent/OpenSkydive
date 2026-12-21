@@ -14,7 +14,7 @@ namespace OpenSkydive.CommandBar;
 /// appears where the run acted (just under the agent's last cursor, on any monitor), or under the bar with no point.
 /// Width hugs the text when collapsed; a dragged card stays put; it takes focus only when clicked.
 /// </summary>
-internal sealed class OutputFloat : IDisposable
+internal sealed partial class OutputFloat : IDisposable
 {
     const double MarginDip = 14;
     const double FullPanelWidth = 560 + 2 * MarginDip;
@@ -90,9 +90,6 @@ internal sealed class OutputFloat : IDisposable
         model.StateChanged += OnModelChanged;
         model.Recalled += OnRecalled;
     }
-
-    /// <summary>A reply shown again (ReplyRecall): a card already up starts a fresh countdown.</summary>
-    void OnRecalled() { if (visible) expiry.Arm(); }
 
     /// <summary>Records where the bar's run acted (physical screen pixels) so the result appears under the cursor there.</summary>
     public void Follow(ScreenPoint pointPx)

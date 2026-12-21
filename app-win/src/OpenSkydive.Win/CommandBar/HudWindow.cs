@@ -149,6 +149,7 @@ public sealed partial class HudWindow : IDisposable
         visible = true;
         flight.Launch(placedX, placedY, flightW, flightH);
         runBadge.Sync();
+        outputFloat.BarChanged();
         var cli = Environment.GetCommandLineArgs();
         if (cli.Any(a => a.Equals("--agent-menu-open", StringComparison.OrdinalIgnoreCase)))
             view.SetAgentMenuOpen(true);
@@ -168,6 +169,7 @@ public sealed partial class HudWindow : IDisposable
             HudWin32.ShowWindow(hwnd, HudWin32.SW_HIDE);
             RestorePreviousForeground();
             runBadge.Sync();
+            outputFloat.BarChanged();
             CreditsWatch.BarClosed();
         });
     }

@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             for (delay, next) in Self.later(launchOption("--then")) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                     self?.hud.show(takeKey: false)
+                    guard !next.isEmpty else { return } // "30:" only opens the bar
                     self?.hud.model.text = next
                     self?.hud.model.submit()
                 }
@@ -304,10 +305,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Launch options
 
-    /// `--then "20:刚才说什么|50:来不及看"`: instructions a scripted check sends later, with their delays in seconds.
+    /// `--then "20:刚才说什么|50:来不及看"`: instructions a scripted check sends later, with their delays in seconds; "30:" only opens the bar.
     private static func later(_ spec: String?) -> [(TimeInterval, String)] {
         (spec ?? "").split(separator: "|").compactMap { item in
-            let parts = item.split(separator: ":", maxSplits: 1)
+            let parts = item.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
             guard parts.count == 2, let s = TimeInterval(parts[0]) else { return nil }
             return (s, String(parts[1]))
         }

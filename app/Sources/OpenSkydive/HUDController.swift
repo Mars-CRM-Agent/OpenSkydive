@@ -196,6 +196,7 @@ final class HUDController {
         if let target { flight.launch(panel, to: target) }
         DockTile.show(open: true)
         badge.sync()
+        output.barChanged()
         // Listening also opens during a run, so the user can steer it by voice; scripted opens never listen.
         if takeKey, settings.listenOnOpen, !model.isListening, SpeechInput.hasAudioInput { model.toggleListening() }
     }
@@ -207,6 +208,7 @@ final class HUDController {
             CreditsWatch.shared.barClosed()
             DockTile.show(open: false)
             self?.badge.sync()
+            self?.output.barChanged()
         }
     }
 

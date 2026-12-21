@@ -134,17 +134,34 @@ final class OutputFloat {
         if let tip = lastTip, !settings.resultsAtBar {
             f = frame(near: tip, size: size)
         } else {
-            let bar = barFrame()
-            // The bar's panel already keeps a margin under its last row; the card's own margin is the gap. With
-            // the bar away, RunBadge's mark and capsule hang from the bar's top edge.
-            let under = barVisible() ? bar.minY : bar.maxY - scaled(RunBadge.reach)
-            f = clamped(NSRect(x: bar.midX - size.width / 2, y: under - size.height + scaled(Self.margin),
-                               width: size.width, height: size.height), near: NSPoint(x: bar.midX, y: under))
+            f = barSlot(size)
         }
         quietUntil = Date().addingTimeInterval(0.3)
         panel.setFrame(f, display: true)
         panel.orderFrontRegardless()
         expiry.arm()
+    }
+
+    /// Under the bar, or with the bar away under RunBadge's mark and capsule, which hang from the bar's top edge.
+    /// The bar's panel already keeps a margin under its last row; the card's own margin is the gap.
+    private func barSlot(_ size: NSSize) -> NSRect {
+        let bar = barFrame()
+        let under = barVisible() ? bar.minY : bar.maxY - scaled(RunBadge.reach)
+        return clamped(NSRect(x: bar.midX - size.width / 2, y: under - size.height + scaled(Self.margin),
+                              width: size.width, height: size.height), near: NSPoint(x: bar.midX, y: under))
+    }
+
+    /// The bar opened or closed: a card placed at the bar moves under it, or back under RunBadge, so the two never
+    /// overlap. A card the user dragged, or one next to where the run acted, stays.
+    func barChanged() {
+        guard panel.isVisible, !pinned, settings.resultsAtBar || lastTip == nil else { return }
+        let f = barSlot(panel.frame.size)
+        guard abs(f.minX - panel.frame.minX) > 2 || abs(f.minY - panel.frame.minY) > 2 else { return }
+        quietUntil = Date().addingTimeInterval(0.6)
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.25
+            panel.animator().setFrame(f, display: true)
+        }
     }
 
     private func recalledShown() {
