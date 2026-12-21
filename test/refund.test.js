@@ -86,3 +86,16 @@ test("an answer that says the task could not be done ends the run unfinished", a
   assert.equal(notDoneClaim("12 + 44 = 56", ["add"]), null);
   assert.equal(notDoneClaim("I could not find a NOT DONE marker", ["x"]), null);
 });
+
+test("an unfinished run is refunded even when a receipt never comes", async () => {
+  const posted = [];
+  // osd-a and osd-b have receipts; osd-x never reached the server.
+  const run = { ...runOf(account({ "osd-a": RECEIPTS["osd-a"], "osd-b": RECEIPTS["osd-b"] }, () => ({ refunded: 9.07, calls: 2 }), posted)), brain: { calls: ["osd-x", "osd-a", "osd-b"], troubles: 1 } };
+  const billing = await runBilling(run, false, { wait: async () => {} });
+  assert.equal(posted.length, 1);
+  assert.deepEqual(posted[0].body.calls, ["osd-x", "osd-a", "osd-b"]);
+  assert.equal(billing.refunded, 9.07);
+  assert.equal(billing.charged, 0);
+  // A finished run with a missing receipt still says nothing rather than guess.
+  assert.equal(await runBilling({ ...run, rt: { account: account({ "osd-a": RECEIPTS["osd-a"] }, () => ({})), log() {} } }, true, { wait: async () => {} }), null);
+});
