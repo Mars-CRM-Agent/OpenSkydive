@@ -52,7 +52,7 @@ export const LOOKALIKE_NOTE = `
 Finding items by how they look (duplicate, identical, similar or blurry photos and pictures):
 - The accessibility tree names photo and picture cells by date or file name, never by what they show: judge only from screenshots. Observe with screenshot true, compare every item with every other, and scroll and observe again until you have seen them all. When two look alike, compare their details on the screenshot (or open each) before you decide.
 - Keep one picture of each set of duplicates and delete only the extra copies. Never say there are none before a screenshot showed every item.
-- To delete one: click it so it is selected, press_key cmd+BackSpace, and if a dialog appears, click its button that confirms the delete (Delete, OK). Then observe again: the item count must be lower, and the copy you kept must still be there.`;
+- To delete one: click it so it is selected, press_key cmd+BackSpace, and if a dialog appears, click its button that confirms the delete (Delete, OK). If the key had no effect (nothing selected for it), open the picture (click double true) so it fills the window, then press the key again: the open picture is the one deleted. Then observe again: the item count must be lower, and the copy you kept must still be there.`;
 
 // The notes for one request: the user's words of this run (instruction and recent user messages).
 export function taskNotes(words, { mod = "cmd" } = {}) {
