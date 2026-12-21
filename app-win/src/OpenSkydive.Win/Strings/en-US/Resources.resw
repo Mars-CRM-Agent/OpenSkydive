@@ -762,4 +762,18 @@
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**Most accurate on mixed Chinese and English**, and **uses your vocabulary** for product names; the text appears after each pause; needs about 2 GB of memory</value></data>
   <data name="Rt_Fastandaccurate" xml:space="preserve"><value>Fast and accurate</value></data>
   <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**Accurate on mixed Chinese and English** with **punctuation**, light on memory; the text appears after each pause; int8</value></data>
+  <data name="Pane_Browsers" xml:space="preserve"><value>Browsers</value></data>
+  <data name="Pane_Browsers_Summary" xml:space="preserve"><value>Browsers are not controlled by default. Turn one on to let OpenSkydive click and type in it.</value></data>
+  <data name="Browsers_Section" xml:space="preserve"><value>Browsers OpenSkydive may control</value></data>
+  <data name="Browsers_Footer" xml:space="preserve"><value>Off by default. A browser holds your signed-in accounts, so turn on only the one you want OpenSkydive to use, ideally with a separate profile. Password managers and terminals are never controlled.</value></data>
+  <data name="Browsers_Looking" xml:space="preserve"><value>Looking for browsers…</value></data>
+  <data name="Browsers_ServiceDown" xml:space="preserve"><value>The service is not running, so the browsers on this PC cannot be listed.</value></data>
+  <data name="Browsers_None" xml:space="preserve"><value>No supported browser found on this PC.</value></data>
+  <data name="Browsers_RowOn" xml:space="preserve"><value>On: OpenSkydive can click and type in {0}.</value></data>
+  <data name="Browsers_RowOff" xml:space="preserve"><value>Off: OpenSkydive can open pages in {0} but never clicks or types in it.</value></data>
+  <data name="Browsers_ConfirmTitle" xml:space="preserve"><value>Let OpenSkydive control {0}?</value></data>
+  <data name="Browsers_Risk" xml:space="preserve"><value>OpenSkydive will be able to click, type and scroll in every {0} window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn {0} off again in Settings › Browsers at any time, and it applies at once.</value></data>
+  <data name="Browsers_TurnOn" xml:space="preserve"><value>Turn On {0}</value></data>
+  <data name="Browsers_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Browsers_BarTurnOn" xml:space="preserve"><value>Turn On {0}…</value></data>
 </root>

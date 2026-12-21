@@ -145,8 +145,10 @@ returns once, with timings and the final state.
 - **Live video into Gemini Live.** With a Gemini Live model, the window the agent works on streams into
   the model session while the run works, so the model sees the app change as it acts.
 - **Safe defaults.** The service listens only on `127.0.0.1`, and its agent endpoints refuse browser
-  requests. Browsers, password managers and terminals are never controlled: on every executor no click,
-  key or text reaches them, and the command bar says why. They can still be read, opened and quit.
+  requests. Browsers are not controlled by default: you can turn on one browser at a time in Settings ›
+  Browsers, after a warning, and turn it off again at any time. Password managers and terminals are never
+  controlled. On every executor no click, key or text reaches an app that is off, and the command bar says
+  why (for a browser, with a button to turn it on). They can still be read, opened and quit.
   `OPENSKYDIVE_TOKEN` adds a bearer token.
 
 ## Usage paths
@@ -360,7 +362,8 @@ OpenSkydive app service ── per-app lanes + host-wide desk for the front ─�
   its defaults; no ChatGPT or Codex sign-in, Codex activation or Codex CLI is needed. Each request is one turn that
   ends natively, so no event tap or capture stream outlives it, and text with Chinese or
   other non-keyboard characters is pasted in plain text runs. An app a task names is approved automatically;
-  browsers, password managers and terminals never are. `openskydive trust allow|revoke|list` manages
+  password managers, terminals and browsers never are (a browser you turn on in Settings › Browsers is
+  controlled by the native executor only). `openskydive trust allow|revoke|list` manages
   approvals by hand. A Linux backend is planned behind the same interface
   (`src/executor/`).
 - **Vision.** Any endpoint that speaks Chat Completions with image input works. With

@@ -54,7 +54,7 @@ final class OutputExpiry {
         case .finished, .failed: break
         default: return true // queued waits for the service; running and idle have no result card
         }
-        return model.offersSignIn || model.offersPermissions || model.outputOpen || panel.isKeyWindow
+        return model.offersSignIn || model.offersPermissions || model.offersBrowser != nil || model.outputOpen || panel.isKeyWindow
     }
 
     private var hovered: Bool {

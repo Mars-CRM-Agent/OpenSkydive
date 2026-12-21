@@ -942,3 +942,19 @@
 "Mars Voice unavailable · listening with %@ on this computer" = "Mars 語音無法使用 · 改用本機 %@ 聆聽";
 "Use an on-device model when Mars Voice is unavailable" = "Mars 語音無法使用時改用本機模型";
 "Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR." = "斷線、額度用完或回應太慢時，Mars 語音會把這次輸入交給你已下載的最佳本機模型，在這台 Mac 上執行，不耗額度。尚未下載模型時會自動下載一個：記憶體 16 GB 以上下載 Qwen3-ASR，否則下載 X-ASR。";
+
+/* Settings › Browsers and the command bar's offer (issue #65) */
+"Browsers" = "瀏覽器";
+"Browsers are not controlled by default. Turn one on to let OpenSkydive click and type in it." = "瀏覽器預設不受控制。單獨開啟某個瀏覽器後，OpenSkydive 才能在其中點按和輸入。";
+"The service is not running, so the browsers on this Mac cannot be listed." = "服務未執行，無法列出這台 Mac 上的瀏覽器。";
+"No supported browser found on this Mac." = "這台 Mac 上沒有找到支援的瀏覽器。";
+"Looking for browsers…" = "正在尋找瀏覽器…";
+"On: OpenSkydive can click and type in %@." = "已開啟：OpenSkydive 可以在 %@ 中點按和輸入。";
+"Off: OpenSkydive can open pages in %@ but never clicks or types in it." = "已關閉：OpenSkydive 可以用 %@ 開啟網頁，但不會在其中點按或輸入。";
+"Browsers OpenSkydive may control" = "允許 OpenSkydive 控制的瀏覽器";
+"Off by default. A browser holds your signed-in accounts, so turn on only the one you want OpenSkydive to use, ideally with a separate profile. Password managers and terminals are never controlled." = "預設全部關閉。瀏覽器裡有你已登入的帳號，所以只開啟你希望 OpenSkydive 使用的那一個，最好搭配單獨的使用者設定檔。密碼管理工具和終端機永遠不會被控制。";
+"OpenSkydive will be able to click, type and scroll in every %@ window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn %@ off again in Settings › Browsers at any time, and it applies at once." = "OpenSkydive 將能在 %1$@ 的每個視窗和分頁中點按、輸入和捲動，包括你已登入的網站。任務可能會在那裡傳送訊息、送出表單或購買東西。密碼管理工具和終端機仍然不受控制。你可以隨時在「設定 › 瀏覽器」中關閉 %2$@，立即生效。";
+"Let OpenSkydive control %@?" = "允許 OpenSkydive 控制 %@？";
+"Turn On %@" = "開啟 %@";
+"Turn On %@…" = "開啟 %@…";
+"Let OpenSkydive click and type in %@. You can turn it off in Settings › Browsers." = "允許 OpenSkydive 在 %@ 中點按和輸入。可在「設定 › 瀏覽器」中關閉。";

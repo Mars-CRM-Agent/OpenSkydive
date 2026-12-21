@@ -1,0 +1,64 @@
+using System.Net.Http;
+using System.Text.Json;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using OpenSkydive.Win.Shell;
+
+namespace OpenSkydive.Win.Settings;
+
+/// <summary>
+/// Settings › Browsers (issue #65), as the macOS BrowserSettings.swift: the browsers installed on this PC, each with its
+/// own switch, off by default. The list comes from the service (GET /browsers, src/executor/browsers.js); a switch
+/// writes config.json (<see cref="BrowserControl"/>) and applies to the next input at once. Turning one on asks first.
+/// </summary>
+internal static class BrowsersPane
+{
+    sealed record Row(string Id, string Name, bool On);
+
+    public static UIElement Build(ServiceSupervisor supervisor)
+    {
+        var root = new StackPanel { Spacing = 4 };
+        root.Children.Add(WindowChrome.MakeSectionLabel(Loc.T("Browsers_Section")));
+        var listHost = new StackPanel { Spacing = 8 };
+        root.Children.Add(WindowChrome.MakeGroupedCard([listHost]));
+        root.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Browsers_Footer")));
+        listHost.Children.Add(WindowChrome.MakeCaption(Loc.T("Browsers_Looking"), 12));
+        List<Row>? rows = null;
+
+        void Render()
+        {
+            listHost.Children.Clear();
+            if (rows is null) { listHost.Children.Add(WindowChrome.MakeCaption(Loc.T("Browsers_ServiceDown"), 12)); return; }
+            if (rows.Count == 0) { listHost.Children.Add(WindowChrome.MakeCaption(Loc.T("Browsers_None"), 12)); return; }
+            var on = BrowserControl.Enabled();
+            foreach (var r in rows)
+            {
+                var isOn = on.Contains(r.Id);
+                var sw = WindowChrome.MakeMacSwitch(isOn, async v =>
+                {
+                    if (v) await BrowserControl.ConfirmAndEnable(root.XamlRoot, r.Id, r.Name);
+                    else BrowserControl.Set(r.Id, false);
+                    Render(); // a cancelled confirmation flips the switch back
+                });
+                listHost.Children.Add(WindowChrome.MakeLabeledRow(r.Name, sw,
+                    Loc.Format(isOn ? "Browsers_RowOn" : "Browsers_RowOff", r.Name)));
+            }
+        }
+
+        _ = Load();
+        async Task Load()
+        {
+            try
+            {
+                using var http = new HttpClient(new SocketsHttpHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(3) };
+                using var doc = JsonDocument.Parse(await http.GetStringAsync(new Uri(supervisor.BaseUri, "/browsers")));
+                rows = doc.RootElement.GetProperty("browsers").EnumerateArray()
+                    .Select(b => new Row(b.GetProperty("id").GetString() ?? "", b.GetProperty("name").GetString() ?? "", b.GetProperty("on").GetBoolean()))
+                    .Where(b => b.Id.Length > 0).ToList();
+            }
+            catch { rows = null; }
+            Render();
+        }
+        return root;
+    }
+}

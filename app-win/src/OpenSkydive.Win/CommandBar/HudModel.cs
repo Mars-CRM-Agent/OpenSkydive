@@ -35,6 +35,10 @@ public sealed partial class HudModel : IDisposable
     public bool OffersSignIn { get; private set; }
     /// <summary>The run ended before turn 1 because the helper or permissions are not ready: the output card offers Check setup.</summary>
     public bool OffersSetup { get; private set; }
+    /// <summary>The run was refused in a browser that is off (issue #65): the output card offers to turn it on, after a confirmation.</summary>
+    public string? OffersBrowser { get; set; }
+    /// <summary>Opens Settings › Browsers, where the switch asks to confirm (HudWindow).</summary>
+    public Action? OpenBrowsers { get; set; }
     /// <summary>Opens Settings &gt; Account (HudWindow).</summary>
     public Action? OpenAccount { get; set; }
     /// <summary>Opens Onboarding Setup &amp; Permissions page (HudWindow).</summary>
@@ -157,6 +161,7 @@ public sealed partial class HudModel : IDisposable
         queued.Clear();
         OffersSignIn = false;
         OffersSetup = false;
+        OffersBrowser = null;
         VoiceFix = SpeechTrouble.None;
         Phase = HudPhase.Idle;
         Activity = "";
@@ -198,6 +203,7 @@ public sealed partial class HudModel : IDisposable
         pendingSteers.Clear();
         OffersSignIn = false;
         OffersSetup = false;
+        OffersBrowser = null;
         VoiceFix = SpeechTrouble.None;
         Phase = HudPhase.Running;
         runId = null;

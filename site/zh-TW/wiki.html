@@ -53,7 +53,7 @@
           { "@type": "Question", "name": "多個 AI agent 或多個游標可以同時操作嗎？",
             "acceptedAnswer": { "@type": "Answer", "text": "可以。多個 MCP 用戶端或指令列中的 act_together 呼叫會依應用程式分道並行執行，每個任務都會在螢幕上顯示各自附帶名稱標籤的彩色虛擬游標。" } },
           { "@type": "Question", "name": "為什麼 OpenSkydive 預設不操作瀏覽器、終端機或密碼管理器？",
-            "acceptedAnswer": { "@type": "Answer", "text": "出於安全預設原則，瀏覽器、密碼管理器與終端機預設不會被授權自動化控制；本機服務也僅監聽 127.0.0.1 並拒絕帶有 Origin 標頭的瀏覽器請求。" } }
+            "acceptedAnswer": { "@type": "Answer", "text": "出於安全考量，瀏覽器預設不受控制，可在「設定 › 瀏覽器」中單獨開啟；密碼管理器與終端機永遠不會被控制；本機服務也僅監聽 127.0.0.1 並拒絕帶有 Origin 標頭的瀏覽器請求。" } }
         ]
       }
     ]
@@ -124,7 +124,7 @@
           <tr><td>2. 剛在系統設定開啟權限</td><td>在 macOS 開啟「輔助使用」或「螢幕錄製」後，請完全結束並重新開啟一次 OpenSkydive，讓系統將權限套用到執行助手。</td></tr>
           <tr><td>3. 透過外部 MCP 用戶端呼叫</td><td>請保持 OpenSkydive 桌面應用程式處於執行狀態，桌面端會訂閱 <code>/events</code> 並在螢幕上繪製虛擬游標。</td></tr>
           <tr><td>4. 尚未設定模型或決策端</td><td>在「設定 → 模型」設定視覺/規劃模型，或連接決策端（<code>openskydive claude</code> / <code>openskydive antigravity</code>）。</td></tr>
-          <tr><td>5. 目標應用屬於受限類型</td><td>瀏覽器、密碼管理器與終端機預設禁止自動控制，建議先用「計算機」或「備忘錄」測試。</td></tr>
+          <tr><td>5. 目標應用屬於受限類型</td><td>瀏覽器預設不受控制（可在「設定 › 瀏覽器」中單獨開啟），密碼管理器與終端機永遠不會被控制，建議先用「計算機」或「備忘錄」測試。</td></tr>
         </tbody>
       </table>
     </section>
@@ -177,7 +177,7 @@
         <dt>多個 AI agent 或多個游標可以同時操作嗎？</dt>
         <dd>可以。多個 MCP 用戶端或指令列中的 <code>act_together</code> 呼叫會依應用程式分道並行執行，每個任務都會在螢幕上顯示各自附帶名稱標籤的彩色虛擬游標。</dd>
         <dt>為什麼 OpenSkydive 預設不操作瀏覽器、終端機或密碼管理器？</dt>
-        <dd>出於安全預設原則，瀏覽器、密碼管理器與終端機預設不會被授權自動化控制；本機服務也僅監聽 <code>127.0.0.1</code> 並拒絕帶有 <code>Origin</code> 標頭的瀏覽器請求。</dd>
+        <dd>出於安全考量，瀏覽器預設不受控制，可在「設定 › 瀏覽器」中單獨開啟；密碼管理器與終端機永遠不會被控制；本機服務也僅監聽 <code>127.0.0.1</code> 並拒絕帶有 <code>Origin</code> 標頭的瀏覽器請求。</dd>
         <dt>遇到問題怎麼快速自檢？</dt>
         <dd>在終端機執行 <code>openskydive doctor</code> 可一鍵檢查原生執行器、權限狀態與視覺模型設定。若仍未解決，可點擊本頁右下角客服按鈕或寄信至 <code>support@openskydive.bot</code>，附上系統版本與 doctor 輸出。</dd>
       </dl>

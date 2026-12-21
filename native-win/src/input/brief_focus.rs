@@ -3,8 +3,8 @@
 //! Mirrors the macOS ElectronFocus exception: briefly focus the target window, send real input,
 //! restore cursor and previous foreground/focus, and reply `focusTaken: true`, `focusMs`, and
 //! `focusRestored` (`false` when the previous foreground is elevated and cannot be given back
-//! from medium integrity). High-risk apps (browsers, terminals, password managers) are always
-//! refused.
+//! from medium integrity). High-risk apps (browsers, terminals, password managers) are refused,
+//! except a browser that is on in Settings › Browsers, which the service marks `allowBrowser`.
 
 use super::keyname::{Mod, Spec};
 use super::{send, surface, Reply, Win};
@@ -31,10 +31,23 @@ const HIGH_RISK: &[&str] = &[
     "mstsc.exe", "msrdc.exe", "anydesk.exe", "teamviewer.exe",
 ];
 
-pub fn is_high_risk(image: &str) -> bool {
+/// The browsers among them: the only high-risk apps a request may unlock (`allowBrowser`).
+const BROWSERS: &[&str] = &[
+    "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "arc.exe", "zen.exe", "chromium.exe",
+];
+
+fn image_name(image: &str) -> String {
     let lower = image.trim().to_ascii_lowercase();
-    let name = lower.rsplit(['\\', '/']).next().unwrap_or(&lower);
-    HIGH_RISK.contains(&name)
+    lower.rsplit(['\\', '/']).next().unwrap_or(&lower).to_string()
+}
+
+pub fn is_high_risk(image: &str) -> bool {
+    HIGH_RISK.contains(&image_name(image).as_str())
+}
+
+/// Whether input to this window is refused: a high-risk app, unless it is a browser that is on.
+pub fn refused(image: &str, allow_browser: bool) -> bool {
+    is_high_risk(image) && !(allow_browser && BROWSERS.contains(&image_name(image).as_str()))
 }
 
 fn focus_window(target: HWND) -> bool {
@@ -73,7 +86,7 @@ fn focus_window(target: HWND) -> bool {
 }
 
 fn run_brief<F: FnOnce() -> Result<(), String>>(win: &Win, f: F) -> Reply {
-    if is_high_risk(&win.image) {
+    if refused(&win.image, win.allow_browser) {
         return Err(format!("needs-focus: {} is high risk (browser, terminal or password manager); refusing to drive it", win.image));
     }
     // Real input in the foreground: no other request's input or focus check may run meanwhile.
@@ -152,5 +165,17 @@ mod tests {
         for allowed in ["code.exe", "cursor.exe", "comfyui.exe", "obsidian.exe", "notion.exe"] {
             assert!(!is_high_risk(allowed), "{allowed} should be allowed");
         }
+    }
+
+    #[test]
+    fn allow_browser_unlocks_browsers_only() {
+        for b in ["chrome.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe", "firefox.exe"] {
+            assert!(refused(b, false), "{b} is refused by default");
+            assert!(!refused(b, true), "{b} passes when the user turned it on");
+        }
+        for never in ["windowsterminal.exe", "cmd.exe", "1password.exe", "keepassxc.exe", "consent.exe", "mstsc.exe", "iexplore.exe"] {
+            assert!(refused(never, true), "{never} stays refused");
+        }
+        assert!(!refused("notepad.exe", false));
     }
 }
