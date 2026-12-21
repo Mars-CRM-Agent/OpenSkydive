@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { EVERYDAY } from "./site-strings-everyday.js";
 import { markdown, overviewPage, scenarioPage } from "./site-everyday-page.js";
+import { loadCost } from "./site-everyday-cost.js";
 
 const ROOT = new URL("../", import.meta.url).pathname;
 const SITE = `${ROOT}site/`;
@@ -133,7 +134,7 @@ export function dataset(sum, notes, media) {
       site: "node bench/site-everyday.js summary.json --clips <public clip dir> --upload" },
     videos: { note: "one real run per tool, side by side, synced at the instruction, not sped up; personal text and OpenSkydive's voice bar blurred; one take, no dark variant",
       base_url: media },
-    limits: EN.l(named(m, EN)), metrics: m,
+    limits: EN.l(named(m, EN)), metrics: m, cost: loadCost(),
   };
 }
 

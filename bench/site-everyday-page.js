@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { ORIGIN, PAGE, REPO, TOOLS, named, page } from "./site-everyday.js";
 import { METHOD } from "./site-strings-everyday-method.js";
+import { costSection } from "./site-everyday-cost.js";
 
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const code = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -63,6 +64,7 @@ ${table([L.thTool, L.thPasses, L.thMedian, L.thVersion, L.thModel, L.thInput, L.
 ${H2("matrix", L.matrix)}
       <p class="chart-sub">${esc(L.matrixSub)}</p>
 ${table([L.thTask, ...TOOLS.map((t) => L.tool[t])], d.scenarios.map((s) => [`<th><a href="${href(L, s.id)}">${esc(L.scen[s.id][0])}</a></th>`, ...TOOLS.map((t) => cell(byTool(s, t)))]), 640)}
+${costSection(L.lang, d.cost)}
 ${H2("videos", L.demos)}
       <p class="chart-sub">${esc(L.demosSub)}</p>
       <div class="bench-demos">
