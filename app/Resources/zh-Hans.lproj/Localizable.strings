@@ -836,8 +836,13 @@
 "Point shots" = "指点截图";
 "Take a shot when I say “this” or “here”" = "说“这个”“这里”时截图";
 "Also take one where I click while listening" = "聆听时点一下也在点击处截图";
-"A shot is the screen under the pointer with a numbered red ring and your words. Shots of one request are kept together in a folder with a note, and the agent can forward them to an Orca bot or a model." = "截图是鼠标所在的屏幕，用带编号的红圈标出位置，并附上你说的话。同一个请求的截图连同说明存在同一个文件夹里，Agent 可以把它们转发给 Orca 里的 bot 或某个模型。";
 "Folder" = "文件夹";
 "Starting…" = "正在启动…";
 "Open" = "打开";
 "Point shot %lld saved" = "已保存指点截图 %lld";
+
+"A shot is the screen under the pointer with a numbered red ring and your words. Shots of one request are kept together in a folder with a note, and the agent can forward them when you ask." = "截图是鼠标所在的屏幕，用带编号的红圈标出位置，并附上你说的话。同一个请求的截图连同说明存在同一个文件夹里，你要求时 Agent 会把它们转发出去。";
+"When I ask to send them" = "我要求转发时";
+"Send in the background (recommended)" = "在后台发送（推荐）";
+"Paste into the app I name" = "粘贴到我说的应用里";
+"In the background, shots go to an Orca bot or terminal, or to the model, without touching your screen. Pasting brings the app you name to the front and pastes the shots and your words into its input box for you to send; it uses the clipboard and gives it back after." = "在后台发送时，截图直接发给 Orca 里的 bot 或终端，或者发给模型，不动你的屏幕。粘贴时，你说的应用会切到前台，截图和你的话会粘贴进它的输入框，由你来发送；这会用到剪贴板，用完会还原。";

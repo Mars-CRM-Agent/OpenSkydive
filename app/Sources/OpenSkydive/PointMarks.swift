@@ -2,7 +2,8 @@
 // what is heard so far ("这个", "这里", "this", "here") or a click anywhere takes a shot where the pointer
 // is at that moment: the service (POST /point) captures the display, rings the spot and keeps the
 // files. The click is only observed (a global monitor never consumes it, so the app under the pointer
-// still gets it), nothing moves, and nothing is typed. The take's shots go with it as context.point.
+// still gets it), nothing moves, and nothing is typed. The take's shots go with it as context.point,
+// with the forward mode chosen in Settings. Each shot shows on screen as it is taken (PointOverlay).
 import AppKit
 
 /// The pointing words the service also uses (src/point/deixis.js), counted in a take's text.
@@ -33,6 +34,7 @@ final class PointMarks {
     private var monitor: Any?
     private var lastShot = Date.distantPast
     private let model: HUDModel
+    private let overlay = PointOverlay()
 
     init(model: HUDModel) { self.model = model }
 
@@ -41,6 +43,7 @@ final class PointMarks {
         batch = nil
         heard = 0
         taken = 0
+        overlay.clear()
         guard model.settings.pointClickMarks, monitor == nil else { return }
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] _ in
             Task { @MainActor in self?.shoot(source: "click") }
@@ -52,14 +55,18 @@ final class PointMarks {
         guard model.settings.pointShots else { return }
         let n = PointWords.count(text)
         if n > heard { heard = n; shoot(source: "voice") }
+        overlay.heard(text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     /// The take ends: its shots, as context.point for the request, and the batch is handed over.
     /// A shot still on its way has no batch yet: "taken" tells the service to wait for it.
     func finish() -> [String: Any]? {
         defer { batch = nil; heard = 0; taken = 0 }
-        if let batch { return ["batch": batch] }
-        return taken > 0 ? ["taken": taken] : nil
+        overlay.finish()
+        guard model.settings.pointShots || taken > 0 else { return nil }
+        var out: [String: Any] = ["mode": model.settings.pointForwardMode]
+        if let batch { out["batch"] = batch } else if taken > 0 { out["taken"] = taken }
+        return out
     }
 
     /// Voice mode ended: stop watching clicks.
@@ -73,17 +80,19 @@ final class PointMarks {
         guard Date().timeIntervalSince(lastShot) > 0.4, let ctx = PointerContext.capture() else { return }
         lastShot = Date()
         taken += 1
-        var body: [String: Any] = ["x": Int(ctx.point.x.rounded()), "y": Int(ctx.point.y.rounded()), "source": source]
+        // early: the service answers once the raw capture is on disk, and the ring shows then.
+        var body: [String: Any] = ["x": Int(ctx.point.x.rounded()), "y": Int(ctx.point.y.rounded()), "source": source, "early": true]
         let said = model.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !said.isEmpty { body["said"] = said }
         if let name = ctx.appName ?? ctx.bundleID { body["app"] = name }
         if let title = ctx.windowTitle { body["window"] = title }
         if let batch { body["batch"] = batch }
-        let client = model.client
+        let client = model.client, at = ctx.point
         Task { [weak self] in
             guard let r = await client.point(body) else { return }
             guard let self else { return }
             if self.batch == nil { self.batch = r.batch }
+            self.overlay.add(r.n, at: at, words: said)
             self.model.pointShot(r.n)
         }
     }
