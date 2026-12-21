@@ -3,14 +3,14 @@
 // time of that document lies in [11.95, 13.0) and the movie is not playing.
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
-import { FIXTURES, ROOT, applescript, asq, clearState, ensureRoot, fail, isRunning, loadState, pass, quitIfNew, saveState, sh, until } from "./lib.js";
+import { FIXTURES, ROOT, applescript, asq, clearState, closeDocConfirmed, ensureRoot, fail, isRunning, loadState, pass, quitIfNew, saveState, sh, until } from "./lib.js";
 
 const ID = "quicktime-scrub";
 const QT = "com.apple.QuickTimePlayerX";
 const NAME = "red-frame.mp4";
 const FILE = join(ROOT, NAME);
 const doc = `(first document whose name is ${asq(NAME)})`;
-const closeDoc = () => applescript(`tell application id ${asq(QT)} to close (every document whose name is ${asq(NAME)}) saving no`).catch(() => {});
+const closeDoc = () => closeDocConfirmed(QT, NAME);
 
 export default {
   id: ID,
