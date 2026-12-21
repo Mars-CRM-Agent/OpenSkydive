@@ -11,14 +11,17 @@ extension Router {
         if let idx = try? resolveIndex(req["target"], pid: pid, reqCaptureId: req["capture_id"] as? String) {
             let el = axStore.element(pid: pid, index: idx)
             ClickedField.set(pid: pid, el.flatMap { TextInput.isEditableText($0, allowUnsettable: AppResolver.isElectron(pid: pid)) ? $0 : nil })
+            ClickedField.setHit(pid: pid, el)
             return
         }
         guard let pt = pointVal(req["target"]), let (win, size) = try? windowAndSize(app, req), size.width > 0, size.height > 0 else {
             ClickedField.set(pid: pid, nil)
+            ClickedField.setHit(pid: pid, nil)
             return
         }
         let global = CGPoint(x: win.frame.minX + pt.x * win.frame.width / size.width, y: win.frame.minY + pt.y * win.frame.height / size.height)
         ClickedField.set(pid: pid, ClickedField.field(pid: pid, at: global))
+        ClickedField.setHit(pid: pid, ClickedField.hit(pid: pid, at: global))
     }
 
     func typeTargetOp(_ req: [String: Any]) async throws -> [String: Any] {

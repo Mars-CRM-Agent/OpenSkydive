@@ -39,7 +39,17 @@ enum TextInput {
                    NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
                     throw NativeError.needsFocus("inactive Electron editor requires brief focus")
                 }
-            } else if insertLanded(el, text: text) {
+            } else if let tail = TypingTarget.trailingBreaks(text), insertLanded(el, text: String(text.dropLast(tail))) {
+                // A one-line token editor that reports itself as a text area (Shortcuts' parameter
+                // token) takes "Hello\n" through AXSelectedText and drops it: the line break ends the
+                // edit before the text is kept. "Hello" lands, and a Return key after it commits it
+                // (measured 2026-12-21). So text ending in line breaks is written without them, and
+                // each one follows as a Return key.
+                try KeyInput.withTargetWindow(pid: pid) { winID in
+                    for _ in 0..<tail { try KeyInput.postKey(pid: pid, keyCode: CGKeyCode(kVK_Return), chars: "\r", charsIgnoring: "\r", windowID: winID) }
+                }
+                return
+            } else if TypingTarget.trailingBreaks(text) == nil, insertLanded(el, text: text) {
                 return
             } else if !text.contains(where: { $0 == "\n" || $0 == "\r" || $0 == "\t" }) {
                 // Only skip AX per-run when the plain text itself was rejected; a single-line
