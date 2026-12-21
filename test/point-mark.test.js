@@ -2,7 +2,7 @@
 // and the result card's sentences follow the words' language (final event lang).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { markScreen, markSpot, wantsMark } from "../src/point/mark.js";
+import { markScreen, markSpot, wantsMark, shapeStrokes, cleanStrokes } from "../src/point/mark.js";
 import { toolsFor, toPlan } from "../src/agent/tools.js";
 import { pointedContext } from "../src/point/agent-tool.js";
 import { wordsLang, Narrator } from "../src/agent/narrate.js";
@@ -11,7 +11,7 @@ const said = (...s) => s.map((content) => ({ role: "user", content }));
 const names = (msgs, o) => toolsFor(msgs, o).map((t) => t.function.name);
 
 test("mark_screen is offered for circling words in Chinese and English, or with point shots", () => {
-  for (const w of ["圈出鼠标所在的位置", "圈出这里", "圈一下屏幕这个位置", "帮我标出保存按钮", "circle where my mouse is", "highlight this"]) {
+  for (const w of ["圈出鼠标所在的位置", "圈出这里", "圈一下屏幕这个位置", "帮我标出保存按钮", "在这下面划一条线", "画个箭头指着它", "circle where my mouse is", "highlight this", "underline this"]) {
     assert.ok(wantsMark(said(w)), w);
     assert.ok(names(said(w)).includes("mark_screen"), w);
   }
@@ -32,7 +32,7 @@ test("markScreen publishes one mark event and tells the planner it is shown", as
   const events = [];
   const text = await markScreen({ args: { label: "这里", seconds: 99 }, context: { pointer: { x: 300, y: 200 } }, emit: (e) => events.push(e) });
   assert.match(text, /^ok: a red ring is shown/);
-  assert.deepEqual(events, [{ type: "mark", x: 300, y: 200, seconds: 30, label: "这里" }]);
+  assert.deepEqual(events, [{ type: "mark", x: 300, y: 200, seconds: 30, shape: "ring", label: "这里" }]);
 });
 
 test("without a spot, a point shot finds the pointer; with neither the planner is told", async () => {
@@ -67,4 +67,25 @@ test("a run that starts as a steer says only its start line, in the words' langu
   n.observe({ type: "status", state: "planning", message: "steered", run_id: "r1" });
   assert.equal(out.at(-1).kind, "steer");
   assert.equal(out.at(-1).lang, "zh-Hans");
+});
+
+test("shapes become strokes around the spot; a ring stays the app's own", async () => {
+  assert.deepEqual(shapeStrokes("ring", 0, 0, 10), []);
+  assert.deepEqual(shapeStrokes("underline", 100, 100, 10), [[[86, 105], [114, 105]]]);
+  assert.equal(shapeStrokes("arrow", 100, 100, 40).length, 2);
+  assert.equal(shapeStrokes("box", 100, 100, 40)[0].length, 5);
+  const events = [];
+  await markScreen({ args: { shape: "arrow" }, context: { pointer: { x: 500, y: 400 } }, emit: (e) => events.push(e), os: "darwin" });
+  assert.equal(events[0].shape, "arrow");
+  assert.deepEqual(events[0].strokes[0].at(-1), [489, 412]); // the shaft ends just short of the spot
+});
+
+test("freehand strokes are cleaned, capped and drawn as given", async () => {
+  assert.deepEqual(cleanStrokes([[[1.4, 2.6], [3, 4], ["x", 1]], [[5, 6]], "no"]), [[[1, 3], [3, 4]]]);
+  const events = [];
+  const text = await markScreen({ args: { strokes: [[[10, 10], [20, 30], [40, 5]]] }, emit: (e) => events.push(e) });
+  assert.match(text, /^ok: 1 freehand stroke/);
+  assert.equal(events[0].shape, "freehand");
+  assert.deepEqual(events[0].strokes, [[[10, 10], [20, 30], [40, 5]]]);
+  assert.match(await markScreen({ args: { shape: "freehand", x: 1, y: 1 }, emit: () => {} }), /^error: freehand needs strokes/);
 });

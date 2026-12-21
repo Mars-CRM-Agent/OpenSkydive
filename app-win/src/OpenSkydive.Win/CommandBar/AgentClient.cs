@@ -2,7 +2,6 @@ using System.Net.Http;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
-using OpenSkydive.Win.Shell;
 
 namespace OpenSkydive.CommandBar;
 
@@ -19,8 +18,8 @@ public abstract record AgentEvent(string? RunId)
     public sealed record Final(string? RunId, bool Ok, string Result, string? Code = null, string? Spoken = null) : AgentEvent(RunId);
     /// <summary>Spoken feedback while a run works: <paramref name="Kind"/> "start", "steer" or "progress" (narrate.js).</summary>
     public sealed record Speak(string? RunId, string Kind, string Said) : AgentEvent(RunId);
-    /// <summary>A ring the planner drew on screen (mark_screen, src/point/mark.js): physical pixels, shown for <paramref name="Seconds"/>.</summary>
-    public sealed record Mark(string? RunId, ScreenPoint At, string? Label, double Seconds) : AgentEvent(RunId);
+    /// <summary>A planner drawing on screen (mark_screen; AgentClient.Mark.cs): a ring at At, or red pen Strokes, in physical pixels.</summary>
+    public sealed record Mark(string? RunId, ScreenPoint At, string? Label, double Seconds, IReadOnlyList<ScreenPoint[]> Strokes) : AgentEvent(RunId);
 }
 
 public readonly record struct AgentStartResult(bool Started, string Value);
@@ -28,7 +27,7 @@ public readonly record struct AgentStartResult(bool Started, string Value);
 public readonly record struct IntentVerdict(bool Instruction, string Reason, string? Text, bool? Feedback = null);
 
 /// <summary>HTTP and SSE client for the local OpenSkydive service (<c>127.0.0.1:18790</c>).</summary>
-public sealed class AgentClient
+public sealed partial class AgentClient
 {
     static readonly HttpClient SharedHttp = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = Timeout.InfiniteTimeSpan };
     readonly Uri baseUri;
@@ -218,11 +217,9 @@ public sealed class AgentClient
                 "text" or "delta" => new AgentEvent.Text(run, GetString(root, "delta") ?? GetString(root, "text") ?? ""),
                 // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
                 // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
-                "final" or "done" or "answer" => Loc.Answering(GetString(root, "lang"), () => DecodeFinal(root, run)),
+                "final" or "done" or "answer" => OpenSkydive.Win.Shell.Loc.Answering(GetString(root, "lang"), () => DecodeFinal(root, run)),
                 "speak" => new AgentEvent.Speak(run, GetString(root, "kind") ?? "progress", GetString(root, "text") ?? ""),
-                "mark" => ParsePoint(root) is { } at
-                    ? new AgentEvent.Mark(run, at, GetString(root, "label"), root.TryGetProperty("seconds", out var s) && s.TryGetDouble(out var sv) ? sv : 6)
-                    : null,
+                "mark" => DecodeMark(root, run),
                 _ => null,
             };
         }

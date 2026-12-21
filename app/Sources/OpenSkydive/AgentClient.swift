@@ -16,8 +16,9 @@ enum AgentEvent {
     /// Spoken feedback (src/agent/narrate.js): "start", "steer", "progress", and "final" right after a final event,
     /// with the result card's credit sentences before the answer cut for speech (AgentClient+Speech.swift).
     case speak(runID: String?, kind: String, text: String)
-    /// A ring the planner drew on screen (mark_screen, src/point/mark.js): global points, shown for `seconds`.
-    case mark(runID: String?, point: CGPoint, label: String?, seconds: Double)
+    /// What the planner drew on screen (mark_screen, src/point/mark.js): global points, shown for `seconds`; no strokes
+    /// is a numbered ring at `point`, else red pen strokes (a box, an arrow, an underline, freehand).
+    case mark(runID: String?, point: CGPoint, label: String?, seconds: Double, strokes: [[CGPoint]])
 }
 
 /// `refused`: the service will not start it until the user acts; "permission" is a hosted run while the macOS helper
@@ -130,7 +131,8 @@ struct AgentClient {
             return .text(runID: run, delta: (o["delta"] ?? o["text"]) as? String ?? "")
         case "mark":
             guard let p = point(o) else { return nil }
-            return .mark(runID: run, point: p, label: o["label"] as? String, seconds: (o["seconds"] as? Double) ?? 6)
+            let strokes = (o["strokes"] as? [[[Double]]] ?? []).map { $0.compactMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil } }.filter { $0.count >= 2 }
+            return .mark(runID: run, point: p, label: o["label"] as? String, seconds: (o["seconds"] as? Double) ?? 6, strokes: strokes)
         case "final", "done", "answer":
             // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
             // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
@@ -176,7 +178,7 @@ struct AgentClient {
 extension AgentEvent {
     var runID: String? {
         switch self {
-        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _), .speak(let r, _, _), .mark(let r, _, _, _): return r
+        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _), .speak(let r, _, _), .mark(let r, _, _, _, _): return r
         }
     }
 }

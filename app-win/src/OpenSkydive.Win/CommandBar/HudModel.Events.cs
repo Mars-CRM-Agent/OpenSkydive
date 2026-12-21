@@ -13,7 +13,7 @@ public sealed partial class HudModel
     void HandleEvent(AgentEvent ev)
     {
         // A ring the planner drew (mark_screen) shows whoever's run it is: this bar's, a decider's or an MCP agent's.
-        if (ev is AgentEvent.Mark mk) { pointMarks.Circle((int)Math.Round(mk.At.X), (int)Math.Round(mk.At.Y), mk.Label, mk.Seconds); return; }
+        if (ev is AgentEvent.Mark mk) { pointMarks.Circle((int)Math.Round(mk.At.X), (int)Math.Round(mk.At.Y), mk.Label, mk.Seconds, mk.Strokes); return; }
         if (ev is AgentEvent.Step step)
         {
             var line = DescribeStep(step.Action, step.App, step.Label);

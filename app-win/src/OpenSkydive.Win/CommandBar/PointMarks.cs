@@ -59,10 +59,10 @@ public sealed class PointMarks
         circles = new PointOverlay(dispatcher);
     }
 
-    /// <summary>The planner circled a spot (src/point/mark.js): a numbered ring with the label under it, gone after <paramref name="seconds"/>.</summary>
-    public void Circle(int x, int y, string? label, double seconds)
+    /// <summary>The planner marked a spot (src/point/mark.js): a numbered ring, or its pen strokes, with the label under it, gone after <paramref name="seconds"/>.</summary>
+    public void Circle(int x, int y, string? label, double seconds, IReadOnlyList<ScreenPoint[]>? strokes = null)
     {
-        circles.Add(circles.Count + 1, x, y, label ?? "");
+        circles.Add(circles.Count + 1, x, y, label ?? "", strokes);
         circles.Finish(Math.Clamp(seconds, 2, 30));
     }
 

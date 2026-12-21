@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.Graphics.Canvas;
+using Microsoft.Graphics.Canvas.Geometry;
 using Microsoft.Graphics.Canvas.Text;
 using Microsoft.UI.Dispatching;
 using OpenSkydive.Win.Shell;
@@ -30,10 +31,10 @@ internal sealed class PointOverlay
     public int Count => marks.Count;
 
     /// <summary>A shot was taken at (x, y) physical pixels.</summary>
-    public void Add(int n, int x, int y, string words)
+    public void Add(int n, int x, int y, string words, IReadOnlyList<ScreenPoint[]>? strokes = null)
     {
         fadeTimer?.Stop();
-        var m = new MarkWindow(n, x, y, words);
+        var m = new MarkWindow(n, x, y, words, strokes);
         if (!m.Created) { CrashLog.Write($"point overlay: mark {n} window not created (error {Marshal.GetLastWin32Error()})", null); return; }
         marks.Add(m);
         var born = DateTime.UtcNow;
@@ -101,9 +102,12 @@ internal sealed class PointOverlay
         bool reported;
         nint hwnd;
 
-        public MarkWindow(int n, int x, int y, string words)
+        // Pen strokes (mark_screen shapes and freehand), physical pixels: drawn instead of the numbered ring.
+        readonly IReadOnlyList<ScreenPoint[]>? strokes;
+
+        public MarkWindow(int n, int x, int y, string words, IReadOnlyList<ScreenPoint[]>? strokes = null)
         {
-            this.n = n; this.x = x; this.y = y; this.words = words;
+            this.n = n; this.x = x; this.y = y; this.words = words; this.strokes = strokes is { Count: > 0 } ? strokes : null;
             dpi = HudWin32.MonitorDpiAt(x, y);
             Register();
             hwnd = CreateWindowEx(0x00080000 | 0x00000020 | 0x00000008 | 0x00000080 | 0x08000000, // layered, transparent, topmost, tool, no-activate
@@ -124,6 +128,7 @@ internal sealed class PointOverlay
             using var layout = string.IsNullOrEmpty(words) ? null : new CanvasTextLayout(device, words, fmt, BubbleMax - 2 * Pad, 400);
             var bw = layout is null ? 0f : (float)layout.LayoutBounds.Width + 2 * Pad;
             var bh = layout is null ? 0f : (float)layout.LayoutBounds.Height + 2 * 8;
+            if (strokes is not null) { RenderPen(a, s, device, layout, bw, bh); return; }
             var w = Math.Max(2 * R + 2 * Badge + 12, bw) + 8;
             var h = 2 * R + 2 * Badge + (bh > 0 ? 12 + bh : 0) + 8;
             var cx = w / 2; var cy = Badge + 4 + R;
@@ -149,6 +154,42 @@ internal sealed class PointOverlay
             var px = target.GetPixelBytes();
             var wPx = (int)target.SizeInPixels.Width; var hPx = (int)target.SizeInPixels.Height;
             Present(px, wPx, hPx, x - (int)Math.Round(cx * s), y - (int)Math.Round(cy * s));
+        }
+
+        /// <summary>Pen strokes in the ring's red over a white halo, in a window around them; the words go under the drawing.</summary>
+        void RenderPen(double a, float s, CanvasDevice device, CanvasTextLayout? layout, float bw, float bh)
+        {
+            const float P = 12;
+            var all = strokes!.SelectMany(p => p).ToArray();
+            float minX = (float)all.Min(p => p.X), minY = (float)all.Min(p => p.Y), maxX = (float)all.Max(p => p.X), maxY = (float)all.Max(p => p.Y);
+            var dw = (maxX - minX) / s + 2 * P; var dh = (maxY - minY) / s + 2 * P;
+            var w = Math.Max(dw, bw + 8); var h = dh + (bh > 0 ? 12 + bh : 0);
+            var ox = (w - dw) / 2; // the drawing is centred over a wider bubble
+            Vector2 At(ScreenPoint p) => new((float)(p.X - minX) / s + P + ox, (float)(p.Y - minY) / s + P);
+            using var target = new CanvasRenderTarget(device, w, h, dpi);
+            using (var ds = target.CreateDrawingSession())
+            {
+                ds.Clear(Color.FromArgb(0, 0, 0, 0));
+                var k = (byte)Math.Round(Math.Clamp(a, 0, 1) * 255);
+                using var style = new CanvasStrokeStyle { StartCap = CanvasCapStyle.Round, EndCap = CanvasCapStyle.Round, LineJoin = CanvasLineJoin.Round };
+                foreach (var stroke in strokes!)
+                {
+                    using var pb = new CanvasPathBuilder(device);
+                    pb.BeginFigure(At(stroke[0]));
+                    foreach (var p in stroke.Skip(1)) pb.AddLine(At(p));
+                    pb.EndFigure(CanvasFigureLoop.Open);
+                    using var g = CanvasGeometry.CreatePath(pb);
+                    ds.DrawGeometry(g, Color.FromArgb((byte)(k * 0.9), 255, 255, 255), 9, style);
+                    ds.DrawGeometry(g, Color.FromArgb(k, Red.R, Red.G, Red.B), 5, style);
+                }
+                if (layout is not null)
+                {
+                    ds.FillRoundedRectangle(new Windows.Foundation.Rect((w - bw) / 2, dh + 12, bw, bh), 10, 10, Color.FromArgb((byte)(k * 0.86), 28, 28, 30));
+                    ds.DrawTextLayout(layout, (w - bw) / 2 + Pad, dh + 12 + 8, Color.FromArgb(k, 255, 255, 255));
+                }
+            }
+            Present(target.GetPixelBytes(), (int)target.SizeInPixels.Width, (int)target.SizeInPixels.Height,
+                (int)Math.Round(minX - (P + ox) * s), (int)Math.Round(minY - P * s));
         }
 
         void Present(byte[] pixels, int w, int h, int left, int top)

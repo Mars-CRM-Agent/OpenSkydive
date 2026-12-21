@@ -1,28 +1,39 @@
-// mark_screen: the planner circles a spot on the user's screen ("圈出这里", "圈出鼠标所在的位置",
-// "circle where my mouse is"). The service publishes one `mark` event on GET /events; the app draws a
-// numbered red ring there on its click-through point overlay (macOS PointOverlay.swift, Windows
-// PointOverlay.cs) and fades it after `seconds`. Nothing moves, nothing comes to the front, nothing is
-// typed. Shared by every command-bar planner (agent/loop.js, the channel decider, delegate.js).
-// Before this tool the planner only had forward_points, so it answered "no annotation tool" (v0.1.36).
+// mark_screen: the planner annotates the user's screen like a pen ("圈出这里", "在这下面划一条线", "画个箭头指着它",
+// "circle where my mouse is"). The service publishes one `mark` event on GET /events; the app draws it on its
+// click-through point overlay (macOS PointOverlay.swift, Windows PointOverlay.cs) and fades it after `seconds`.
+// A ring is drawn by the app (numbered, as point shots); every other shape and freehand drawing arrives as
+// `strokes`, polylines in screen coordinates, drawn in red with a white halo. Nothing moves, nothing comes to
+// the front, nothing is typed. Shared by every command-bar planner (agent/loop.js, the channel decider,
+// delegate.js). Before this tool the planner only had forward_points, so it answered "no annotation tool" (v0.1.36).
+import { platform } from "../platform/index.js";
 
-export const MARK_HELP = "Circle a spot on the user's screen with a red ring that stays a few seconds (an on-screen annotation, nothing is clicked or typed). " +
-  "Use it when the user asks to circle, mark, highlight or point out something on screen (圈出, 圈一下, 标出, 标注, 框出, circle, highlight). " +
+export const SHAPES = ["ring", "box", "arrow", "underline", "cross", "freehand"];
+export const MAX_STROKES = 40, MAX_POINTS = 400;
+
+export const MARK_HELP = "Draw on the user's screen like a pen, in red, for a few seconds (an on-screen annotation; nothing is clicked or typed). " +
+  "Use it when the user asks to circle, mark, underline, point at, highlight or draw on something on screen (圈出, 圈一下, 标出, 划线, 画个箭头, 框出, circle, underline, arrow). " +
+  "shape: ring (default), box, arrow (pointing at the spot), underline, cross, or freehand with strokes. " +
   "x and y are screen coordinates as the [Pointer: ... at screen (x, y)] and [Point shots: mark n at screen (x, y)] lines give them; " +
-  "leave both out to circle where the user is pointing now (the newest point mark, else the mouse pointer). label: a few words shown under the ring.";
+  "leave both out for where the user is pointing now (the newest point mark, else the mouse pointer). " +
+  "strokes: freehand polylines in the same screen coordinates, [[[x, y], [x, y], ...], ...] (scribbles, check marks, any figure). label: a few words shown with it.";
 
 export const MARK_PROPERTIES = {
+  shape: { type: "string", enum: SHAPES, description: "ring (default), box, arrow, underline, cross, or freehand (give strokes)" },
   x: { type: "number", description: "Screen x, as in the [Pointer] or [Point shots] line; omit for where the user points" },
   y: { type: "number", description: "Screen y, as in the [Pointer] or [Point shots] line; omit for where the user points" },
-  label: { type: "string", description: "Optional few words shown under the ring, in the user's language" },
-  seconds: { type: "number", description: "How long the ring stays (default 6, 2-30)" },
+  size: { type: "number", description: "Optional radius of the shape around the spot, in screen units (default about 46)" },
+  strokes: { type: "array", items: { type: "array", items: { type: "array", items: { type: "number" } } }, description: "Freehand polylines in screen coordinates" },
+  label: { type: "string", description: "Optional few words shown with it, in the user's language" },
+  seconds: { type: "number", description: "How long it stays (default 6, 2-30)" },
 };
 
 // Offered once the request asks for a mark on screen, or carries point shots.
-const MARK = /圈|标出|标注|标记|框出|框一下|指出|高亮|標出|標註|標記|\b(circle|highlight|annotate|mark|point out)\b/i;
+const MARK = /圈|标出|标注|标记|框出|框一下|指出|高亮|[划画劃].{0,3}[线線]|下划线|箭头|勾出|涂|標出|標註|標記|劃線|箭頭|\b(circle|highlight|annotate|mark|point out|underline|arrow|scribble)\b/i;
 export const wantsMark = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && MARK.test(m.content));
 
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
 const clip = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+const round = ([x, y]) => [Math.round(x), Math.round(y)];
 
 /** Where to draw: the planner's x/y, else the newest point mark, else the pointer the bar sent, else null. */
 export function markSpot(args = {}, context = null) {
@@ -34,24 +45,56 @@ export function markSpot(args = {}, context = null) {
   return null;
 }
 
+/** The planner's freehand strokes, cleaned: finite [x, y] points, 2 or more per stroke, capped. */
+export function cleanStrokes(strokes) {
+  if (!Array.isArray(strokes)) return [];
+  return strokes.filter(Array.isArray).slice(0, MAX_STROKES)
+    .map((s) => s.filter((p) => Array.isArray(p) && finite(p[0]) && finite(p[1])).slice(0, MAX_POINTS).map(round))
+    .filter((s) => s.length >= 2);
+}
+
+/** A shape around (x, y) as strokes; r is its radius in screen units. A ring is drawn by the app itself. */
+export function shapeStrokes(shape, x, y, r) {
+  const pts = (list) => list.map(round);
+  switch (shape) {
+    case "box": return [pts([[x - r, y - r * 0.7], [x + r, y - r * 0.7], [x + r, y + r * 0.7], [x - r, y + r * 0.7], [x - r, y - r * 0.7]])];
+    case "underline": return [pts([[x - r * 1.4, y + r * 0.45], [x + r * 1.4, y + r * 0.45]])];
+    case "cross": return [pts([[x - r * 0.6, y - r * 0.6], [x + r * 0.6, y + r * 0.6]]), pts([[x + r * 0.6, y - r * 0.6], [x - r * 0.6, y + r * 0.6]])];
+    case "arrow": {
+      // From below-left to just short of the spot, so the head points at it without covering it.
+      const tip = [x - r * 0.25, y + r * 0.25], tail = [x - r * 2.2, y + r * 2.2], h = r * 0.55;
+      return [pts([tail, tip]), pts([[tip[0] - h, tip[1]], tip, [tip[0], tip[1] + h]])];
+    }
+    default: return [];
+  }
+}
+
 /**
  * Publishes the mark; returns the text the planner reads. emit: the run's event sink (adds run_id).
  * points: the service's Points (src/point/index.js), used to find the pointer when no spot is known.
  */
-export async function markScreen({ args = {}, context = null, emit, points = null }) {
+export async function markScreen({ args = {}, context = null, emit, points = null, os = platform.name }) {
+  const strokes = cleanStrokes(args.strokes);
+  const shape = SHAPES.includes(args.shape) ? args.shape : strokes.length ? "freehand" : "ring";
   let spot = markSpot(args, context);
+  if (!spot && shape === "freehand" && strokes.length) spot = { x: strokes[0][0][0], y: strokes[0][0][1], from: "planner" };
   if (!spot && points) {
     // No coordinates and no pointer from the bar (an MCP caller, a typed request with the pointer over the bar):
-    // a point shot finds the pointer and keeps a picture of what was circled.
+    // a point shot finds the pointer and keeps a picture of what was marked.
     try {
       const r = await points.capture({ said: clip(args.label, 120) || undefined, source: "agent" });
       if (finite(r?.mark?.x) && finite(r?.mark?.y)) spot = { x: r.mark.x, y: r.mark.y, from: "pointer" };
     } catch { /* no shot: said below */ }
   }
-  if (!spot) return "error: no spot to circle: give x and y (screen coordinates)";
+  if (!spot) return "error: no spot to mark: give x and y (screen coordinates)";
+  if (shape === "freehand" && !strokes.length) return "error: freehand needs strokes: [[[x, y], [x, y], ...], ...] in screen coordinates";
+  // Windows screen coordinates are physical pixels: the same look needs about 1.5x the macOS points.
+  const r = Math.min(400, Math.max(12, finite(args.size) ? args.size : os === "win32" ? 64 : 46));
+  const drawn = shape === "freehand" ? strokes : [...shapeStrokes(shape, spot.x, spot.y, r), ...strokes];
   const seconds = Math.min(30, Math.max(2, finite(args.seconds) ? args.seconds : 6));
   const label = clip(args.label, 80);
-  emit({ type: "mark", x: spot.x, y: spot.y, seconds, ...(label && { label }) });
+  emit({ type: "mark", x: spot.x, y: spot.y, seconds, shape, ...(drawn.length && { strokes: drawn }), ...(label && { label }) });
   const where = spot.from === "point" ? "where the user pointed" : spot.from === "pointer" ? "at the mouse pointer" : "there";
-  return `ok: a red ring is shown on the user's screen at (${spot.x}, ${spot.y}), ${where}, for ${seconds} s. Tell the user it is circled; do not take a screenshot to check it.`;
+  const what = shape === "freehand" ? `${drawn.length} freehand stroke(s)` : `a red ${shape}`;
+  return `ok: ${what} is shown on the user's screen at (${spot.x}, ${spot.y}), ${where}, for ${seconds} s. Tell the user it is marked; do not take a screenshot to check it.`;
 }
