@@ -8,6 +8,7 @@
 // another Space (beside a full-screen app) slides Spaces first, and until then the window is off
 // screen or reports a passing frame.
 import { execFile } from "node:child_process";
+import { jxa as runJxa } from "../osa/pool.js";
 import { resolveApp } from "./app-id.js";
 import { toScreen } from "./window.js";
 
@@ -124,10 +125,7 @@ function run(argv) {
   return String(n);
 }`;
 
-function jxa(...args) {
-  return new Promise((ok, fail) => execFile("osascript", ["-l", "JavaScript", "-e", JXA, ...args], { timeout: 120000 },
-    (e, out, err) => (e ? fail(new Error(`pen: ${(err || e.message).trim()}`)) : ok(out.trim()))));
-}
+const jxa = (...args) => runJxa(JXA, args, { timeout: 120000 }).catch((e) => { throw new Error(`pen: ${e.message}`); });
 
 function open(target) {
   const args = /^[\w-]+(\.[\w-]+)+$/.test(target) && !target.endsWith(".app") ? ["-b", target] : ["-a", target];
