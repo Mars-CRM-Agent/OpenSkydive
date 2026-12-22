@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { ORIGIN, PAGE, REPO, TOOLS, named, page } from "./site-everyday.js";
 import { METHOD } from "./site-strings-everyday-method.js";
+import { costMarkdown, costSection } from "./site-everyday-cost.js";
 
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const code = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
@@ -65,7 +66,7 @@ ${table([L.thTool, L.thPasses, L.thMedian, L.thVersion, L.thModel, L.thInput, L.
 ${H2("matrix", L.matrix)}
       <p class="chart-sub">${esc(L.matrixSub)}</p>
 ${table([L.thTask, ...TOOLS.map((t) => L.tool[t])], d.scenarios.map((s) => [`<th><a href="${href(L, s.id)}">${esc(L.scen[s.id][0])}</a></th>`, ...TOOLS.map((t) => cell(byTool(s, t)))]), 640)}
-${H2("videos", L.demos)}
+${costSection(L, d)}${d.cost ? "\n" : ""}${H2("videos", L.demos)}
       <p class="chart-sub">${esc(L.demosSub)}</p>
       <div class="bench-demos">
 ${d.scenarios.map((s, i) => demoBlock(L, d, s, i)).join("\n")}
@@ -198,6 +199,6 @@ export function markdown(d) {
       out.push(`- ${r.tool_name} (round ${r.round}, ${r.version}, ${r.model}, ${r.input_mode}${r.speech_seconds ? `, spoken ${r.speech_seconds} s` : ""}${r.confirmations ? `, confirmations ${r.confirmations}${r.would_confirm_count != null ? ` (${r.would_confirm_count} would-confirm steps)` : ""}` : ""}): ${r.not_applicable ? "N/A; recorded " : ""}${r.pass ? "PASS" : "FAIL"} ${r.time_label}, recorded ${r.recorded_at}. ${r.not_applicable ? `${r.not_applicable.reason} ` : ""}${r.reason}`);
     out.push(`- OpenSkydive by round: ${s.openskydive_history.map((h) => `R${h.round} ${h.pass ? "PASS" : "FAIL"} ${h.seconds} s`).join(", ")}`, "");
   }
-  out.push("## Method", "", ...d.method.notes.map((x) => `- ${x}`), "", "## Limits", "", ...d.limits.map((x) => `- ${x}`), "");
+  out.push(...costMarkdown(d), "## Method", "", ...d.method.notes.map((x) => `- ${x}`), "", "## Limits", "", ...d.limits.map((x) => `- ${x}`), "");
   return out.join("\n");
 }

@@ -1,0 +1,8 @@
+{
+ "status": "not_measured",
+ "reason": {
+  "en": "Skydive shows no tokens; its use only shows in the ChatGPT plan's weekly limit, which it shares with Codex.",
+  "zh-CN": "Skydive 不显示 Token，用量只体现在与 Codex 共用的 ChatGPT 套餐周额度里。",
+  "zh-TW": "Skydive 不顯示 Token，用量只反映在與 Codex 共用的 ChatGPT 方案每週額度裡。"
+ }
+}

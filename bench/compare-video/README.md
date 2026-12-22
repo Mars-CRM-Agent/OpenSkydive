@@ -142,6 +142,10 @@ node bench/compare-video/summary.js --base <first round dir> --round 1=<dir> --r
 #    median take (a FAIL counts as slower than any pass, never the fastest), and every take of the round is listed;
 #    compose.js then gets a round dir whose results.json holds those median takes
 node bench/site-everyday.js <dir>/summary.json --clips <public dir> --upload
+#    cost per task (bench/everyday-cost.js): OpenSkydive's usage from the bench service's traces folder
+#    (OPENSKYDIVE_TRACES_DIR) for every take the page counts, its median take by credits; Skydive's share of the
+#    weekly limit from bench/results/everyday-skydive.json; --render rewrites the JSON/.md and the overview pages
+node bench/everyday-cost.js --traces <bench service traces dir> --takes <rep1>/results.json <rep2>/results.json ... --render
 # 5. after the push has deployed: every number on the pages against the JSON, as an agent without JavaScript reads it
 node bench/site-everyday-check.js https://openskydive.bot
 ```
