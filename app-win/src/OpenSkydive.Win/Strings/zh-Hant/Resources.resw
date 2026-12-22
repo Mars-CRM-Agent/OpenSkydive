@@ -778,4 +778,26 @@
   <data name="Browsers_TurnOn" xml:space="preserve"><value>開啟 {0}</value></data>
   <data name="Browsers_Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="Browsers_BarTurnOn" xml:space="preserve"><value>開啟 {0}…</value></data>
+  <data name="Account_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Account_Delete" xml:space="preserve"><value>刪除</value></data>
+  <data name="Account_DeleteRow" xml:space="preserve"><value>刪除你的 OpenSkydive 資料，或刪除整個帳號。</value></data>
+  <data name="Account_DeleteButton" xml:space="preserve"><value>刪除資料或刪除帳號⋯</value></data>
+  <data name="Account_DeleteTitle" xml:space="preserve"><value>刪除資料或刪除帳號</value></data>
+  <data name="Account_DeleteDataTitle" xml:space="preserve"><value>刪除我的 OpenSkydive 資料</value></data>
+  <data name="Account_DeleteDataDetail" xml:space="preserve"><value>立即生效：登出所有裝置，刪除你的記憶、技能、已上傳的記錄檔和使用紀錄。帳號、購買紀錄、方案和點數會保留。</value></data>
+  <data name="Account_DeleteAccountTitle" xml:space="preserve"><value>刪除我的帳號</value></data>
+  <data name="Account_DeleteAccountDetail" xml:space="preserve"><value>7 天後刪除你的帳號及其中的所有內容，包括購買紀錄和未用完的點數。所有裝置會立即登出。送出前會先寄驗證碼到你的電子郵件或手機。</value></data>
+  <data name="Account_DeleteUnderstood" xml:space="preserve"><value>我了解此動作無法復原。</value></data>
+  <data name="Account_DeleteSendCode" xml:space="preserve"><value>傳送驗證碼</value></data>
+  <data name="Account_DeleteResend" xml:space="preserve"><value>重新傳送驗證碼</value></data>
+  <data name="Account_DeleteCode" xml:space="preserve"><value>驗證碼</value></data>
+  <data name="Account_DeleteSent" xml:space="preserve"><value>驗證碼已傳送至 {0}。</value></data>
+  <data name="Account_DeleteEllipsis" xml:space="preserve"><value>刪除⋯</value></data>
+  <data name="Account_DeleteDataConfirm" xml:space="preserve"><value>要刪除你的 OpenSkydive 資料嗎？所有裝置將登出，你的記憶、技能、記錄檔和使用紀錄會立即刪除。此動作無法復原。</value></data>
+  <data name="Account_DeleteAccountConfirm" xml:space="preserve"><value>要刪除你的帳號嗎？所有裝置將立即登出，帳號會在 7 天後刪除。在此之前重新登入即可保留帳號。</value></data>
+  <data name="Account_DeleteAccountDone" xml:space="preserve"><value>你的帳號將於 {0} 刪除。所有裝置已登出。改變主意了嗎？在此之前重新登入，帳號就會保留。</value></data>
+  <data name="Account_DeleteDataDone" xml:space="preserve"><value>你的 OpenSkydive 資料已刪除。所有裝置已登出。帳號、購買紀錄、方案和點數都已保留，隨時可以重新登入。</value></data>
+  <data name="Account_DeleteNeedCode" xml:space="preserve"><value>請輸入我們傳送給你的驗證碼。</value></data>
+  <data name="Account_DeleteBadCode" xml:space="preserve"><value>驗證碼錯誤或已過期，請重新傳送。</value></data>
+  <data name="Account_DeleteUnreachable" xml:space="preserve"><value>無法連線到 OpenSkydive，請檢查網路後再試一次。</value></data>
 </root>

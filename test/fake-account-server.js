@@ -16,6 +16,8 @@ export const PLANS = [
   { id: "pro", name: "Pro", usd: 26.9, cny: 179, period: "month", credits: 2690 },
   { id: "max", name: "Max", usd: 100, cny: 669, period: "month", credits: 10000 },
 ];
+// The code the fake account server accepts to delete the whole account.
+export const DELETION_CODE = "123456";
 export const GIFT_NOTICE = {
   id: "n-gift", kind: "credit_gift", action: "support_chat", created_at: "2026-12-18T14:00:00Z",
   texts: {
@@ -26,10 +28,10 @@ export const GIFT_NOTICE = {
 
 const b64url = (buf) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1000 }, notices = [], cnyMethods, freeCost = 40, freeIssue = true, voice = null } = {}) {
+export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1000 }, notices = [], cnyMethods, freeCost = 40, freeIssue = true, voice = null, deletionChannel = "email" } = {}) {
   const codes = new Map(); // code -> {challenge, redirect}
   const tokens = new Set();
-  const state = { notes: [], logs: [], checkouts: [], skills: [], plan, credits, notices, seen: [], orders: new Map(), cnyMethods, installs: new Map(), freeCost, freeIssue, modelCalls: [], reports: [] }; // orders: order_no -> {plan, status}; installs: token -> credits
+  const state = { notes: [], logs: [], checkouts: [], skills: [], plan, credits, notices, seen: [], orders: new Map(), cnyMethods, installs: new Map(), freeCost, freeIssue, modelCalls: [], reports: [], deletionChannel }; // orders: order_no -> {plan, status}; installs: token -> credits
   const account = () => ({
     user_id: "u-test", email: "test@example.com", plan: state.plan, plan_ends_at: state.plan ? "2027-01-16T00:00:00Z" : null,
     credits: state.credits,
@@ -95,6 +97,21 @@ export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1
     if (p === "/api/openskydive/plans") return json(res, 200, { plans: PLANS, ...(state.cnyMethods ? { cny_methods: state.cnyMethods } : {}) });
     if (!authed) return json(res, 401, { error: "unauthorized" });
     if (p === "/api/openskydive/device/token" && req.method === "DELETE") { tokens.delete(token); return json(res, 200, { ok: true }); }
+    // Deleting from the app (docs/account.md): every token goes; the code is DELETION_CODE unless --deletion-code none.
+    if (p === "/api/openskydive/data" && req.method === "DELETE") {
+      const deleted = { memory: state.notes.length, skills: state.skills.length, logs: state.logs.length, devices: tokens.size };
+      tokens.clear(); state.notes = []; state.skills = []; state.logs = []; state.erased = true;
+      return json(res, 200, { ok: true, deleted });
+    }
+    if (p === "/api/openskydive/account/deletion/code") {
+      return json(res, 200, state.deletionChannel === "none" ? { channel: "none" } : { channel: "email", target: "t***@example.com", expires_in_seconds: 60 });
+    }
+    if (p === "/api/openskydive/account/deletion" && req.method === "POST") {
+      if (state.deletionChannel !== "none" && !body.code) return json(res, 400, { error: "verification_required", message: "Enter the code we sent you." });
+      if (state.deletionChannel !== "none" && body.code !== DELETION_CODE) return json(res, 400, { error: "otp_expired", message: "The code is wrong or expired. Ask for a new one." });
+      tokens.clear(); state.deletion = { status: "scheduled", purge_after: "2027-01-05T00:00:00.000Z" };
+      return json(res, 202, { deletion: state.deletion });
+    }
     if (p === "/api/openskydive/me") return json(res, 200, { account: account() });
     if (p === "/api/openskydive/checkout") {
       state.checkouts.push(body);
@@ -155,6 +172,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     cnyMethods: cnyMethodsArg ? cnyMethodsArg.split(",").filter(Boolean) : undefined,
     freeCost: Number(arg("--free-cost") ?? 40),
     voice: arg("--voice") ?? null,
+    deletionChannel: arg("--deletion-code") === "none" ? "none" : "email",
   }).start(Number(process.argv[2]?.startsWith("--") ? 18791 : process.argv[2] ?? 18791));
   console.log(`fake account server on ${s.base}`);
 }
