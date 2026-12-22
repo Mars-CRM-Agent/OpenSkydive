@@ -378,6 +378,25 @@ OpenSkydive 不需要账户。登录后（设置 > 账户 >“前往官网登录
 
 你在浏览器里用 MarsDataAI 账户登录，应用只保存一个设备令牌，退出登录时吊销。套餐按月：Starter ¥12.9（US$1.9）、Pro ¥179（US$26.9）、Max ¥669（US$100）。所有套餐功能一致，只有用量不同：每月赠送的托管模型积分分别是 300、4,500 和 18,000，云端存储（长期记忆、技能和客服日志）分别是 1 GB、20 GB 和 100 GB，见 <https://openskydive.bot/pricing.html?utm_source=github&utm_medium=readme>。用 agent 通过 MCP 接入在所有套餐里都免费，不消耗积分。登录流程和服务端接口见 [docs/account.md](docs/account.md)。
 
+### ¥10 / US$1 大约能用多久？
+
+以下为实测活跃分钟（智能体执行任务的耗时，闲置不花钱，约 ±20%）。托管模型按生产缓存计费与 Starter 套餐价（¥12.9 / US$1.9 = 300 积分）折算；自带 API key 按官方定价计算。完整评测方法与说明见 [docs/usage-cost.md](docs/usage-cost.md)。
+
+| 方式 / 模型 | ¥10 约可用 | US$1 约可用 | 一个日常任务 | 完成任务 |
+|---|---|---|---|---|
+| 自带 agent（MCP）/ 本地模型 | 免费 | 免费 | 免费 | — |
+| Mars-1.8 Ember（托管） | 35–55 分钟 | 25–35 分钟 | 约 4 积分 | 8/10 |
+| Mars-2.0 Flare（托管，默认） | 10–14 分钟 | 6–10 分钟 | 约 15 积分 | 9/9 |
+| Mars-2.0 Blaze（托管） | 7–10 分钟 | 4.5–6.5 分钟 | 约 31 积分 | 9/9 |
+| Mars-Live（托管实时视频） | 约 3 分钟 | 约 2 分钟 | 约 5 积分 | 未重测 |
+| DeepSeek V4.1 Flash（自带 key，高峰价，非高峰翻倍） | 80–120 分钟 | 55–80 分钟 | 约 ¥0.13 | 7/9 |
+| 豆包 Seed 2.1 Lite（自带 key） | 75–115 分钟 | 50–75 分钟 | 约 ¥0.04\* | 9/9 |
+| 豆包 Seed 2.2 Turbo（自带 key） | 45–70 分钟 | 30–45 分钟 | 约 ¥0.10\* | 8/9 |
+| Gemini 3.5 Flash-Lite（自带 key） | 45–65 分钟 | 30–45 分钟 | 约 ¥0.21 | 14/20 |
+| 豆包 Seed 2.1 Pro（自带 key） | 25–40 分钟 | 15–25 分钟 | 约 ¥0.06\* | 9/9 |
+
+\*在 0.1.39 上实测（新增原生应用快路径工具，单任务花费显著降低，每分钟费率与 0.1.31 相近）。
+
 ## 工具
 
 - `observe {app, screenshot?, ocr?}`：返回完整的辅助功能树，并为 `act` 标出元素编号。若树为空（如微信、画布），会在 Mac 本地识别窗口文字并附上可点击像素坐标。
@@ -411,6 +430,7 @@ HTTP API、事件、agent 设置与多目标定位详见 [docs/built-in-agent.md
 - [macOS 原生执行器](docs/native-executor.md) — `OpenSkydiveNative.app` 架构与已知例外
 - [Windows 11 执行器](docs/windows-executor.md) — `openskydive-native.exe` 契约与当前限制
 - [账户与托管套餐](docs/account.md) — 登录流程、设备令牌、日志上传与服务端 API
+- [使用成本（¥10 / US$1 能用多久）](docs/usage-cost.md) — 托管模型与自带 API key 实测活跃时长
 - [运行追踪](docs/run-traces.md) 与 [用量日志](docs/usage-log.md) — 排查运行过程与查看活动记录
 - [更新日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [声明](NOTICE.md)
 

@@ -455,6 +455,27 @@ and 1 GB, 20 GB and 100 GB of cloud storage for memory, skills and support logs;
 Connecting an agent over MCP is free on every plan and uses no credits. The sign-in flow and server
 API are in [docs/account.md](docs/account.md).
 
+### How long does US$1 / ¥10 last?
+
+Measured active minutes (time the agent is working; idle costs nothing, ±20 %). Hosted rows use production
+cached-rate billing at the Starter plan rate (US$1.9 / ¥12.9 = 300 credits); own-key rows use official list prices.
+Full method and footnotes: [docs/usage-cost.md](docs/usage-cost.md).
+
+| Route / model | US$1 lasts about | ¥10 lasts about | One everyday task | Tasks done |
+|---|---|---|---|---|
+| Your own agent over MCP / local model | Free | Free | Free | — |
+| Mars-1.8 Ember (hosted) | 25–35 min | 35–55 min | ~4 credits | 8/10 |
+| Mars-2.0 Flare (hosted, default) | 6–10 min | 10–14 min | ~15 credits | 9/9 |
+| Mars-2.0 Blaze (hosted) | 4.5–6.5 min | 7–10 min | ~31 credits | 9/9 |
+| Mars-Live (hosted live video) | ~2 min | ~3 min | ~5 credits | not re-measured |
+| DeepSeek V4.1 Flash (own key, peak; 2× off-peak) | 55–80 min | 80–120 min | ~¥0.13 | 7/9 |
+| Doubao Seed 2.1 Lite (own key) | 50–75 min | 75–115 min | ~¥0.04\* | 9/9 |
+| Doubao Seed 2.2 Turbo (own key) | 30–45 min | 45–70 min | ~¥0.10\* | 8/9 |
+| Gemini 3.5 Flash-Lite (own key) | 30–45 min | 45–65 min | ~¥0.21 | 14/20 |
+| Doubao Seed 2.1 Pro (own key) | 15–25 min | 25–40 min | ~¥0.06\* | 9/9 |
+
+\*Measured on 0.1.39 (native fast-path tools lowered per-task cost; per-minute cost is comparable to 0.1.31).
+
 ## Tools
 
 - `observe {app, screenshot?, ocr?}`: full accessibility tree, with element indices for `act`. When the tree
@@ -530,6 +551,7 @@ The HTTP API, its events, the agent settings and multi-target grounding are desc
 - [macOS native executor](docs/native-executor.md) — `OpenSkydiveNative.app` architecture and known exceptions
 - [Windows 11 executor](docs/windows-executor.md) — `openskydive-native.exe` contract and current limits
 - [Account and hosted plans](docs/account.md) — sign-in flow, device tokens, logs and server API
+- [Usage cost (US$1 / ¥10)](docs/usage-cost.md) — measured active minutes for hosted models and own API keys
 - [Run traces](docs/run-traces.md) & [usage log](docs/usage-log.md) — debugging runs and inspecting activity
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Notice](NOTICE.md)
 

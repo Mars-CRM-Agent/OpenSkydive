@@ -1,6 +1,5 @@
-# How long does ¥10 / US$1 last? (draft)
+# How long does ¥10 / US$1 last?
 
-> **Draft, not published.** Copy for the pricing page, README and FAQ waits for the founder's confirmation.
 > Measured 2026-12-20/21 (0.1.31) and 2026-12-22 (0.1.39, Doubao set) with `bench/cost` (method at the end).
 > Figures are about ±20 %: they depend on the task, how many steps it takes and how big the app's window is.
 
@@ -42,9 +41,8 @@ on 0.1.31), while per-task cost dropped sharply (~¥0.06 vs ~¥0.82 on 0.1.31). 
 
 ---
 
-# ¥10 / US$1 大约能用多久？（草稿）
+# ¥10 / US$1 大约能用多久？
 
-> **草稿，未发布。** 定价页、README 和常见问题的文案等创始人确认后再上线。
 > 2026-12-20/21（0.1.31）与 2026-12-22（0.1.39，豆包三款）用 `bench/cost` 实测（方法见文末）。
 > 数字约 ±20%，取决于任务本身、需要几步和应用窗口大小。
 
