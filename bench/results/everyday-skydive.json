@@ -1,12 +1,36 @@
 {
  "status": "not_measured",
  "reason": {
-  "en": "on the test Mac Skydive's voice bar did not open for the spoken instruction (none of the 9 recorded takes of round 9's Skydive batch, nor a retry later on 2026-12-22, UTC, reached Skydive), and the plan's weekly limit, shown in whole percent, is shared with Codex, which other work used during the test window.",
-  "zh-CN": "测试 Mac 上 Skydive 的语音栏没有因朗读的指令而打开（2026-12-22（UTC）第 9 轮 Skydive 批次录下的 9 次和之后的一次重试，指令都没有到达 Skydive）；而且套餐的周额度只显示整数百分比，又与 Codex 共用，测试时段内有其他工作在用。",
-  "zh-TW": "測試 Mac 上 Skydive 的語音列沒有因朗讀的指令而開啟（2026-12-22（UTC）第 9 輪 Skydive 批次錄下的 9 次與之後的一次重試，指令都沒有到達 Skydive）；而且方案的每週額度只顯示整數百分比，又與 Codex 共用，測試期間有其他工作在使用。"
+  "en": "on the test Mac Skydive's voice session never connects: its voice bar opens but stays at \"Connecting…\" (then \"Slow connection\"), so no spoken instruction reached it (round 9's batch on 2026-12-22 and three checks after it). This began after the test Mac moved to another network on 2026-12-21. Also, the plan's weekly limit, shown in whole percent, is shared with Codex, which other work used during the test window.",
+  "zh-CN": "测试 Mac 上 Skydive 的语音会话一直连不上：语音栏能打开，但停在“Connecting…”（之后是“Slow connection”），朗读的指令没有到达它（2026-12-22 第 9 轮批次及其后三次检查）。这是测试 Mac 在 2026-12-21 换到另一网络之后开始的。另外，套餐的周额度只显示整数百分比，又与 Codex 共用，测试时段内有其他工作在用。",
+  "zh-TW": "測試 Mac 上 Skydive 的語音工作階段一直連不上：語音列能開啟，但停在「Connecting…」（之後是「Slow connection」），朗讀的指令沒有到達它（2026-12-22 第 9 輪批次及其後三次檢查）。這是測試 Mac 在 2026-12-21 換到另一個網路之後開始的。另外，方案的每週額度只顯示整數百分比，又與 Codex 共用，測試期間有其他工作在使用。"
  },
  "batches": [
-  { "at": "2026-12-22T08:12:44Z", "tasks": 10, "valid": false, "used_before": null, "used_after": null, "why": "voice instruction never reached Skydive (history_new false in all 9 recorded takes, the reminder take errored); weekly limit unreadable in the Settings window" },
-  { "at": "2026-12-22T16:13:00Z", "tasks": 1, "valid": false, "used_before": 12, "used_after": 12, "why": "probe: voice bar never appeared, history_new false, no pass in 180 s; Codex sessions on the same account were running" }
+  {
+   "at": "2026-12-22T08:12:44Z",
+   "tasks": 10,
+   "valid": false,
+   "used_before": null,
+   "used_after": null,
+   "why": "voice instruction never reached Skydive (history_new false in all 9 recorded takes, the reminder take errored); weekly limit unreadable in the Settings window"
+  },
+  {
+   "at": "2026-12-22T16:13:00Z",
+   "tasks": 1,
+   "valid": false,
+   "used_before": 12,
+   "used_after": 12,
+   "why": "probe: voice pill stayed at Connecting…, no pass in 180 s; Codex sessions on the same account were running"
+  }
+ ],
+ "checks": [
+  {
+   "at": "2026-12-22T16:47:02Z",
+   "what": "voice launcher opened without speech for 40 s: Connecting… then Slow connection; only a STUN exchange with OpenAI's relay through the studio gateway"
+  },
+  {
+   "at": "2026-12-22T16:49:17Z",
+   "what": "same with that UDP routed through a single-hop proxy (temporary, test Mac only, removed after): still Connecting…"
+  }
  ]
 }

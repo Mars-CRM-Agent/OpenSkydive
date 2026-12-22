@@ -137,23 +137,23 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 
 What each task cost. OpenSkydive 0.1.38, Mars-2.0 Flare (low): the median of its 3 takes per task, by credits; Freefall: not measured.
 
-| Task | OpenSkydive: credits | ≈ US$ | Input tokens (cached) | Output tokens | Model calls | Skydive: share of weekly limit (≈ US$) |
-|---|---|---|---|---|---|---|
-| Turn on Dark Mode | 1.47 | US$0.009 | 2,941 (0) | 66 | 1 | not measured |
-| Play 2048 in Chrome | 1.55 | US$0.010 | 2,840 (0) | 119 | 1 | not measured |
-| Write an HTML page in TextEdit | 3.85 | US$0.024 | 6,816 (0) | 349 | 2 | not measured |
-| Write a letter in Pages | 1.86 | US$0.012 | 3,003 (0) | 225 | 1 | not measured |
-| Change a Keynote chart | 1.74 | US$0.011 | 3,064 (0) | 162 | 1 | not measured |
-| Find the red frame in QuickTime | 5.19 | US$0.033 | 14,264 (4,513) | 309 | 3 | not measured |
-| Build a shortcut | 2.00 | US$0.013 | 3,557 (0) | 179 | 1 | not measured |
-| Rename five photos | 3.37 | US$0.021 | 6,683 (1,183) | 384 | 2 | not measured |
-| Copy a PDF table into Numbers | 3.38 | US$0.021 | 6,995 (1,323) | 354 | 2 | not measured |
-| Add a reminder | 3.14 | US$0.020 | 6,242 (0) | 147 | 2 | not measured |
-| Mean per task | 2.76 | US$0.017 | | | | |
-| All 10 tasks | 27.6 | US$0.17 | | | | |
+| Task | OpenSkydive: credits | ≈ US$ | Measured | Closing call, estimated (range) | Input tokens (cached) | Output tokens | Model calls | Skydive: share of weekly limit (≈ US$) |
+|---|---|---|---|---|---|---|---|---|
+| Turn on Dark Mode | 3.22 (incl. estimate) | US$0.020 | 1.47 | +1.74 (0.83–4.15); this task's own full run | 2,941 (0) | 66 | 1 | not measured |
+| Play 2048 in Chrome | 5.93 (incl. estimate) | US$0.038 | 1.55 | +4.39 (0.81–4.39); this task's own full run | 2,840 (0) | 119 | 1 | not measured |
+| Write an HTML page in TextEdit | 6.09 (incl. estimate) | US$0.039 | 3.85 | +2.23 (1.01–4.79) | 6,816 (0) | 349 | 2 | not measured |
+| Write a letter in Pages | 3.77 (incl. estimate) | US$0.024 | 1.86 | +1.91 (0.85–4.21) | 3,003 (0) | 225 | 1 | not measured |
+| Change a Keynote chart | 3.17 (incl. estimate) | US$0.020 | 1.74 | +1.43 (0.87–4.27); this task's own full run | 3,064 (0) | 162 | 1 | not measured |
+| Find the red frame in QuickTime | 8.91 (incl. estimate) | US$0.056 | 5.19 | +3.72 (1.73–7.46) | 14,264 (4,513) | 309 | 3 | not measured |
+| Build a shortcut | 3.10 (incl. estimate) | US$0.020 | 2.00 | +1.09 (1.00–4.77); this task's own full run | 3,557 (0) | 179 | 1 | not measured |
+| Rename five photos | 5.53 (incl. estimate) | US$0.035 | 3.37 | +2.16 (0.97–4.66) | 6,683 (1,183) | 384 | 2 | not measured |
+| Copy a PDF table into Numbers | 5.64 (incl. estimate) | US$0.036 | 3.38 | +2.26 (1.02–4.83) | 6,995 (1,323) | 354 | 2 | not measured |
+| Add a reminder | 3.14 | US$0.020 | 3.14 | none: the run ended by itself (measured) | 6,242 (0) | 147 | 2 | not measured |
+| Mean per task | 4.85 (incl. estimate; 3.67–7.11) | US$0.031 | 2.76 | +2.09 |  |  |  | |
+| All 10 tasks | 48.50 (incl. estimate; 36.65–71.08) | US$0.31 | 27.55 | +20.93 |  |  |  | |
 
-- OpenSkydive tokens are what each model call reported in the run's local trace (input includes cached input; output includes reasoning). Credits follow production billing: the hosted model's list price ×3, cached input at the cached rate. US$ at the Starter price (US$1.9 for 300 credits, 0.63 cents a credit). A take stops the run once the readback passes, so the planner's closing "done" call (about one more call the size of its last one) is not counted.
-- Skydive shows no tokens; its cost is measured as its share of the ChatGPT Pro weekly limit (US$200 a month / 4.28 weeks ≈ US$46.7 a week). Not measured yet: on the test Mac Skydive's voice bar did not open for the spoken instruction (none of the 9 recorded takes of round 9's Skydive batch, nor a retry later on 2026-12-22, UTC, reached Skydive), and the plan's weekly limit, shown in whole percent, is shared with Codex, which other work used during the test window.
+- OpenSkydive tokens are what each model call reported in the run's local trace (input includes cached input; output includes reasoning). Credits follow production billing: the hosted model's list price ×3, cached input at the cached rate. US$ at the Starter price (US$1.9 for 300 credits, 0.63 cents a credit). A take stops the run once the readback passes, so the planner's closing "done" call is not in its usage: it is estimated and added, marked "incl. estimate", and US$ follows the sum. The estimate scales the take's last call by what closing calls cost in 4 run(s) that reached their own end on the same build: 0.56 credits per 1,000 input tokens (0.28–1.01), with an input 378 tokens larger than the call before (91–1151); the range takes the smallest and the largest. A task with such a run of its own uses what that run spent after the point where a take stops (its closing call and any check made then). On average a task's measured part is 2.76 credits and its estimated closing call 2.09.
+- Skydive shows no tokens; its cost is measured as its share of the ChatGPT Pro weekly limit (US$200 a month / 4.28 weeks ≈ US$46.7 a week). Not measured yet: on the test Mac Skydive's voice session never connects: its voice bar opens but stays at "Connecting…" (then "Slow connection"), so no spoken instruction reached it (round 9's batch on 2026-12-22 and three checks after it). This began after the test Mac moved to another network on 2026-12-21. Also, the plan's weekly limit, shown in whole percent, is shared with Codex, which other work used during the test window.
 - Freefall keeps no token counts in its logs and bills the user's own Gemini key, so its cost is not measured.
 
 ## Method

@@ -14,7 +14,8 @@
 // Writes bench/results/everyday-cost.json; --render then puts it into everyday.json/.md and the overview
 // pages (bench/site-everyday-cost.js), without the round's raw takes.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { HOSTED, STARTER, hostedCredits } from "./cost/prices.js";
+import { STARTER } from "./cost/prices.js";
+import { creditsOf, estimate, loadClosing, turnInputs } from "./everyday-closing.js";
 
 const ROOT = new URL("../", import.meta.url).pathname;
 export const COST_FILE = `${ROOT}bench/results/everyday-cost.json`;
@@ -33,13 +34,13 @@ export function runOf(take, index, readTrace) {
   if (hit.length !== 1) return null;
   const events = readTrace(hit[0].file), start = events.find((e) => e.type === "run_start"), fin = events.find((e) => e.type === "final");
   if (!fin?.usage || !/^openskydive-cloud/.test(start?.provider ?? "")) return null;
-  return { run_id: hit[0].run_id, trace: hit[0].file, model: start.model, version: start.app_version, usage: fin.usage };
+  return { run_id: hit[0].run_id, trace: hit[0].file, model: start.model, version: start.app_version, usage: fin.usage, ended: hit[0].outcome, turn_inputs: turnInputs(events) };
 }
 
-// Credits of one run: Flare's list price x3, cached input at the cached rate, reasoning billed as output.
-export const creditsOf = (u) => hostedCredits(HOSTED.flare.upstream, { input: u.input, cached: u.cached, output: (u.output ?? 0) + (u.reasoning ?? 0) });
+export { creditsOf };
 
-export function osdCost(published, rows, index, readTrace) {
+// A stopped take's closing call (bench/everyday-closing.js) is added to the measured credits as an estimate.
+export function osdCost(published, rows, index, readTrace, closing = loadClosing()) {
   const tasks = published.results.filter((x) => x.tool === "osd").map((p) => {
     const takes = (p.takes_in_round ?? [{ pass: p.pass, seconds: p.seconds, recorded_at: p.recorded_at }]).map((k) => {
       const row = rows.find((x) => x.tool === "osd" && x.scenario === p.scenario_id && x.started_at === k.recorded_at);
@@ -47,21 +48,31 @@ export function osdCost(published, rows, index, readTrace) {
       if (!run) return { recorded_at: k.recorded_at, pass: k.pass, usage: null };
       const u = run.usage, credits = creditsOf(u);
       return { recorded_at: k.recorded_at, pass: k.pass, seconds: k.seconds, run_id: run.run_id, trace: run.trace, model: run.model, version: run.version,
-        requests: u.requests, input: u.input, cached: u.cached, output: u.output, reasoning: u.reasoning, credits: r(credits, 3) };
+        requests: u.requests, input: u.input, cached: u.cached, output: u.output, reasoning: u.reasoning, credits: r(credits, 3), ended: run.ended, turn_inputs: run.turn_inputs };
     });
     const known = takes.filter((k) => k.credits != null).sort((a, b) => a.credits - b.credits);
     const m = known.length === takes.length ? known[(known.length - 1) >> 1] : null;
-    return { id: p.scenario_id, takes, median: m && { recorded_at: m.recorded_at, requests: m.requests, input: m.input, cached: m.cached,
-      output: m.output + m.reasoning, credits: r(m.credits, 2), usd: r(m.credits * USD_PER_CREDIT, 4) } };
+    const est = m && m.ended !== "done" ? estimate(m.turn_inputs.at(-1) ?? m.input, closing, p.scenario_id) : null;
+    const add = (x) => r(m.credits + (x ?? 0), 2);
+    return { id: p.scenario_id, takes, median: m && { recorded_at: m.recorded_at, ended: m.ended, requests: m.requests, input: m.input, cached: m.cached,
+      output: m.output + m.reasoning, credits: r(m.credits, 2), usd: r(m.credits * USD_PER_CREDIT, 4), closing: est,
+      with_closing: { credits: add(est?.credits), low: add(est?.low), high: add(est?.high), usd: r(add(est?.credits) * USD_PER_CREDIT, 4) } } };
   });
   const missing = tasks.flatMap((t) => t.takes.filter((k) => k.credits == null).map((k) => `${t.id}@${k.recorded_at}`));
   const med = tasks.filter((t) => t.median).map((t) => t.median);
   return { version: published.tools.find((t) => t.id === "osd").versions.join(", "), model: published.tools.find((t) => t.id === "osd").models.join(", "),
     takes_per_task: published.metrics.osdReps, missing_usage: missing, tasks,
-    total: { credits: r(med.reduce((a, m) => a + m.credits, 0), 1), usd: r(med.reduce((a, m) => a + m.usd, 0), 3) },
-    mean_per_task: { credits: r(med.reduce((a, m) => a + m.credits, 0) / med.length, 2), usd: r(med.reduce((a, m) => a + m.usd, 0) / med.length, 4) },
+    total: sums(med, 1), mean_per_task: sums(med, med.length), closing_calibration: closing && { ratio: closing.ratio, growth: closing.growth, points: closing.points.length },
     price: { credits_basis: "list price x3 of the hosted model's upstream, cached input at the cached rate, reasoning tokens as output (production billing since 2026-12-21); a call's 0.001-credit round-up is left out",
       usd_per_credit: r(USD_PER_CREDIT, 6), starter: STARTER } };
+}
+
+// Measured, estimated and combined credits of the median takes, summed (n = 1) or averaged (n = their count).
+function sums(med, n) {
+  const sum = (f) => med.reduce((a, m) => a + (f(m) ?? 0), 0) / n;
+  const all = sum((m) => m.with_closing.credits);
+  return { credits: r(sum((m) => m.credits), 2), usd: r(sum((m) => m.credits) * USD_PER_CREDIT, 4), closing_estimate: r(sum((m) => m.closing?.credits), 2),
+    with_closing: { credits: r(all, 2), low: r(sum((m) => m.with_closing.low), 2), high: r(sum((m) => m.with_closing.high), 2), usd: r(all * USD_PER_CREDIT, 4) } };
 }
 
 // Skydive's share of the weekly limit, from valid batches only: the readings are whole percent, so the
@@ -101,7 +112,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   if (c.osd.missing_usage.length) console.error(`no usage for ${c.osd.missing_usage.join(", ")}: rerun those takes`);
   writeFileSync(COST_FILE, `${JSON.stringify(c, null, 1)}\n`);
-  console.log(c.osd.tasks.map((t) => `${t.id} ${t.median?.credits ?? "?"} cr ${t.median ? `$${t.median.usd}` : ""} [${t.takes.map((k) => k.credits).join(", ")}]`).join("\n"));
-  console.log(`OpenSkydive: ${c.osd.mean_per_task.credits} credits (US$${c.osd.mean_per_task.usd}) a task; Skydive: ${c.skydive.status}`);
+  console.log(c.osd.tasks.map((t) => `${t.id} ${t.median?.credits ?? "?"} + ${t.median?.closing?.credits ?? 0} = ${t.median?.with_closing.credits} cr [${t.takes.map((k) => `${k.credits}${k.ended === "done" ? "*" : ""}`).join(", ")}]`).join("\n"));
+  console.log(`OpenSkydive: ${c.osd.mean_per_task.credits} measured + ${c.osd.mean_per_task.closing_estimate} estimated = ${c.osd.mean_per_task.with_closing.credits} credits a task; Skydive: ${c.skydive.status}`);
   if (args.includes("--render")) (await import("./site-everyday-cost.js")).render(c);
 }
