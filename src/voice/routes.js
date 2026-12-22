@@ -10,10 +10,13 @@
 //                                           is_eof} as sherpa-onnx's server sends, or {error}. model=mars
 //                                           is Mars Voice (mars.js), with &locale= and &phrases=; with
 //                                           &fallback=auto|<id> it moves to an on-device model when Mars
-//                                           Voice fails (fallback.js), announced by one {notice, model} frame.
+//                                           Voice fails (fallback.js), announced by one {notice, model} frame;
+//                                           with &prefer=local as well it starts on that on-device model and
+//                                           uses Mars Voice only when the model cannot open (local-first.js).
 import { acceptWebSocket } from "./ws.js";
 import { MARS_VOICE, openMarsVoice } from "./mars.js";
 import { openWithFallback, pickFallback } from "./fallback.js";
+import { openLocalFirst } from "./local-first.js";
 import { level } from "./gate.js";
 
 // Speech onset and the first words of a take, logged once each, so the time from speaking to the first text
@@ -71,11 +74,14 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
     stream ? stream.feed(samples) : pending.push(samples);
   });
   const fallbackId = id === MARS_VOICE ? pickFallback(voice, url.searchParams.get("fallback"), log) : null;
-  const open = fallbackId ? (cb) => openWithFallback({ account, params: url.searchParams, voice, fallbackId, onResult: cb, log })
-    : id === MARS_VOICE ? (cb) => openMarsVoice(account, url.searchParams, cb, log) : (cb) => voice.open(id, cb, { hotwords: url.searchParams.get("phrases") ?? "" });
+  const cloud = fallbackId ? (cb) => openWithFallback({ account, params: url.searchParams, voice, fallbackId, onResult: cb, log })
+    : (cb) => openMarsVoice(account, url.searchParams, cb, log);
+  const open = fallbackId && url.searchParams.get("prefer") === "local"
+    ? (cb) => openLocalFirst({ voice, fallbackId, params: url.searchParams, onResult: cb, openCloud: cloud, log })
+    : id === MARS_VOICE ? cloud : (cb) => voice.open(id, cb, { hotwords: url.searchParams.get("phrases") ?? "" });
   open((r) => {
     if (r.type === "error") { ws.send(JSON.stringify({ error: r.message })); ws.close(); return; }
-    if (r.type === "notice") { ws.send(JSON.stringify({ notice: r.message, model: r.model })); return; }
+    if (r.type === "notice") { ws.send(JSON.stringify({ notice: r.message, model: r.model, reason: r.reason })); return; }
     if (!worded && r.text && r.text !== "…") { worded = true; log(`voice: first words on ${id || "?"} ${onset ? Date.now() - onset : "?"} ms after speech began`); }
     ws.send(JSON.stringify({ text: r.text, segment: r.segment, is_final: r.is_final, is_eof: r.is_eof }));
     if (r.is_eof) ws.close();

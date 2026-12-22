@@ -961,3 +961,6 @@
 "Turn On %@" = "开启 %@";
 "Turn On %@…" = "开启 %@…";
 "Let OpenSkydive click and type in %@. You can turn it off in Settings › Browsers." = "允许 OpenSkydive 在 %@ 里点击和输入。可在“设置 › 浏览器”中关闭。";
+"Listening on this computer · %@" = "聆听中 · 本机 %@";
+"Listen on this computer first" = "先用本机模型聆听";
+"With a downloaded model, takes run on this Mac: in tests with real mixed Chinese-English speech it was more accurate and faster than Mars Voice, and it uses no credits. Mars Voice listens when no model is ready." = "已下载本机模型时，语音输入直接在这台 Mac 上识别：在真人中英混说测试中比 Mars 语音更准、更快，而且不耗额度。没有可用的本机模型时由 Mars 语音聆听。";

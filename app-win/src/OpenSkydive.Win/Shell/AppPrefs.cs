@@ -43,6 +43,8 @@ public sealed class AppPrefs
     public string PointForwardMode { get; set; } = "background";
     /// <summary>Mars Voice moves to an on-device model when it cannot serve a take (src/voice/fallback.js).</summary>
     public bool VoiceFallback { get; set; } = true;
+    /// <summary>With VoiceFallback on, takes start on that on-device model; Mars Voice only without one (src/voice/local-first.js).</summary>
+    public bool VoiceLocalFirst { get; set; } = true;
     /// <summary>Speak command bar replies aloud using the system speech synthesizer.</summary>
     /// <summary>Voice feedback (HudModel.Speech): on by default since 2026-12-21.</summary>
     public bool SpeakReplies { get; set; }

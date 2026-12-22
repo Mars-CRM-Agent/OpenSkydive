@@ -87,11 +87,15 @@ final class HUDModel: ObservableObject {
         Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.flushQueue() }
         }
-        // A Mars Voice take that moved to an on-device model says so in the listening line.
+        // A Mars Voice take on an on-device model (moved there, or started there) says so in the listening line.
         NotificationCenter.default.addObserver(forName: MarsVoice.fallbackNotice, object: nil, queue: .main) { [weak self] note in
             let id = note.object as? String ?? ""
             let name = LocalVoiceModels.shared.model(id)?.displayName ?? id
-            Task { @MainActor in self?.listeningLanguage = String(ui: "Mars Voice unavailable · listening with \(name) on this computer") }
+            let first = note.userInfo?["reason"] as? String == "local-first"
+            Task { @MainActor in
+                self?.listeningLanguage = first ? String(ui: "Listening on this computer · \(name)")
+                    : String(ui: "Mars Voice unavailable · listening with \(name) on this computer")
+            }
         }
         // Subscribe to /events on launch so direct MCP agents show their cursors even before the bar opens.
         followEvents()
