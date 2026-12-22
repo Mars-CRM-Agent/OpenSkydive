@@ -99,8 +99,7 @@ public sealed partial class HudModel : IDisposable
         var instruction = (said ?? Text).Trim();
         if (instruction.Length == 0) return;
         if (said is null) Text = "";
-        NoteTurn(voice: said is not null);
-        if (RecallReply(instruction, spoken: said is not null)) { pointer = null; return; }
+        if (RecallReply(instruction)) { pointer = null; return; }
         var context = (pointer ?? PointerContext.Capture())?.Json();
         if (point is not null) (context ??= [])["point"] = point;
         pointer = null;
