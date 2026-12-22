@@ -10,7 +10,7 @@ Since 2026-12-22 both apps also send `prefer=local` (Settings > Voice > Mars Voi
 on by default, only with the fallback switch on). `src/voice/local-first.js` then opens the take on the model
 `fallback=auto` picks and goes to Mars Voice, with the fallback below, only when no model is installed or the model
 cannot open. The app gets one frame `{"notice": "...", "model": "<id>", "reason": "local-first"}` before any text, and
-the listening line reads "Listening on this computer · <model>". With no model installed the take runs on Mars Voice
+the listening line reads "Listening · <model> · on this computer". With no model installed the take runs on Mars Voice
 and the default model starts downloading, so later takes run on the computer. The reason: on 100 real mixed
 Chinese-English utterances every on-device model in the catalog beat Mars Voice on accuracy and on release-to-text
 time, at no credit cost (results below).

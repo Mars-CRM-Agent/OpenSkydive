@@ -134,7 +134,7 @@ public sealed class VoiceInput : IDisposable
                     : new Dictionary<string, string> { ["phrases"] = string.Join(",", Hotwords(AppPrefs.Shared.Vocabulary)) };
                 localAsr = new LocalAsr(serviceUrl, engine, Partial, Utterance, () => OnMain(() => End(null)),
                     err => OnMain(() => End(err)), query, mars ? Loc.T("Voice_MarsName") : null,
-                    (model, reason) => OnMain(() => ActiveEngineLabel = Loc.Format(reason == "local-first" ? "Voice_ListeningLocalFirst" : "Voice_ListeningFallback",
+                    (model, reason) => OnMain(() => ActiveEngineLabel = Loc.Format(reason == "local-first" ? "Voice_ListeningLocal" : "Voice_ListeningFallback",
                         LocalVoiceModels.Shared.Model(model)?.DisplayName ?? model)));
                 feed = pcm => localAsr?.AppendPcm(pcm);
             }

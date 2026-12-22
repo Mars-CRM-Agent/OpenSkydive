@@ -759,7 +759,6 @@
   <data name="Credits_FreeLeft" xml:space="preserve"><value>免费积分剩余 {0}</value></data>
   <data name="Voice_ListeningFallback" xml:space="preserve"><value>Mars 语音不可用 · 改用本机 {0} 聆听</value></data>
   <data name="Voice_MarsFallback" xml:space="preserve"><value>Mars 语音不可用时改用本机模型</value></data>
-  <data name="Voice_ListeningLocalFirst" xml:space="preserve"><value>聆听中 · 本机 {0}</value></data>
   <data name="Voice_MarsLocalFirst" xml:space="preserve"><value>先用本机模型聆听</value></data>
   <data name="Voice_MarsLocalFirstDetail" xml:space="preserve"><value>已下载本机模型时，语音输入直接在这台电脑上识别：在真人中英混说测试中比 Mars 语音更准、更快，而且不耗额度。没有可用的本机模型，或上面的开关关闭时，由 Mars 语音聆听。</value></data>
   <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>断网、额度用完或响应太慢时，Mars 语音把这次输入交给你已下载的最佳本机模型，在这台电脑上运行，不耗额度。还没有下载模型时会自动下载一个：内存 16 GB 及以上下载 Qwen3-ASR，否则下载 X-ASR。</value></data>

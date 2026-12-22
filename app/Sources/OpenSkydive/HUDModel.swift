@@ -93,7 +93,7 @@ final class HUDModel: ObservableObject {
             let name = LocalVoiceModels.shared.model(id)?.displayName ?? id
             let first = note.userInfo?["reason"] as? String == "local-first"
             Task { @MainActor in
-                self?.listeningLanguage = first ? String(ui: "Listening on this computer · \(name)")
+                self?.listeningLanguage = first ? String(ui: "Listening · \(name) · on this computer")
                     : String(ui: "Mars Voice unavailable · listening with \(name) on this computer")
             }
         }
