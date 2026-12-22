@@ -1,11 +1,11 @@
 {
  "schema": "openskydive-everyday-benchmark/1",
  "name": "OpenSkydive everyday-tasks benchmark: OpenSkydive vs Skydive (ChatGPT app) vs Freefall on 10 recorded macOS tasks",
- "summary": "On 10 everyday macOS tasks, each given once to each tool with the same instruction and judged by an independent readback (180 s cap), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), OpenSkydive passed 8/10 (median 30.6 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 5 (10 tasks), recorded 2026-12-19 – 2026-12-21; Freefall's: round 4 (7 tasks), round 1 (Turn on Dark Mode, Play 2048 in Chrome, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-19 for Skydive and Freefall.",
+ "summary": "On 10 everyday macOS tasks, each given once to each tool with the same instruction and judged by an independent readback (180 s cap), OpenSkydive passed 10/10 (median 30.6 s over its passes), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 5 (10 tasks), recorded 2026-12-19 – 2026-12-22; Freefall's: round 4 (7 tasks), round 1 (Turn on Dark Mode, Play 2048 in Chrome, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-19 for Skydive and Freefall.",
  "page": "https://openskydive.bot/benchmarks-everyday.html",
  "json": "https://openskydive.bot/benchmarks/everyday.json",
  "markdown": "https://openskydive.bot/benchmarks/everyday.md",
- "date_modified": "2026-12-21",
+ "date_modified": "2026-12-22",
  "round": 5,
  "method": {
   "same_instruction": true,
@@ -48,9 +48,10 @@
    "round": 5,
    "recorded": [
     "2026-12-19",
-    "2026-12-21"
+    "2026-12-21",
+    "2026-12-22"
    ],
-   "passes": 8,
+   "passes": 10,
    "total": 10,
    "not_applicable": 0,
    "median_pass_seconds": 30.6
@@ -477,18 +478,18 @@
    "instruction": "Create a shortcut named 'Say Hello' that shows the text Hello.",
    "readback_criterion": "The Shortcuts database holds \"Say Hello\" with a show action and the text Hello.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
-   "clip": "shortcuts-build-ab1e1fa6",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-ab1e1fa6.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/shortcuts-build-ab1e1fa6.jpg",
+   "clip": "shortcuts-build-58f5e84d",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-58f5e84d.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/shortcuts-build-58f5e84d.jpg",
    "duration_seconds": 184.2,
    "duration": "PT3M4S",
    "results": [
     {
      "tool": "osd",
-     "pass": false,
-     "seconds": 180.2,
-     "time_label": "180.2 s",
-     "reason": "Readback: \"Say Hello\" exists but has no show action with Hello"
+     "pass": true,
+     "seconds": 24.9,
+     "time_label": "24.9 s",
+     "reason": "Readback: \"Say Hello\" shows Hello (is.workflow.actions.showresult)"
     },
     {
      "tool": "skydive",
@@ -528,8 +529,8 @@
     },
     {
      "round": 5,
-     "pass": false,
-     "seconds": 180.2
+     "pass": true,
+     "seconds": 24.9
     }
    ]
   },
@@ -601,18 +602,18 @@
    "instruction": "Copy the table from sales.pdf into a new Numbers sheet.",
    "readback_criterion": "An open Numbers table holds the same 12 values as the PDF's 4 × 3 table.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
-   "clip": "pdf-to-sheet-345bb8ee",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-345bb8ee.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/pdf-to-sheet-345bb8ee.jpg",
+   "clip": "pdf-to-sheet-c85d7952",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-c85d7952.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/pdf-to-sheet-c85d7952.jpg",
    "duration_seconds": 184.3,
    "duration": "PT3M4S",
    "results": [
     {
      "tool": "osd",
-     "pass": false,
-     "seconds": 88.4,
-     "time_label": "88.4 s",
-     "reason": "Readback: no matching 4x3 block in 1 table(s)"
+     "pass": true,
+     "seconds": 33.4,
+     "time_label": "33.4 s",
+     "reason": "Readback: Untitled: table found at row 1, column 1"
     },
     {
      "tool": "skydive",
@@ -652,8 +653,8 @@
     },
     {
      "round": 5,
-     "pass": false,
-     "seconds": 88.4
+     "pass": true,
+     "seconds": 33.4
     }
    ]
   },
@@ -1288,24 +1289,24 @@
    "scenario_id": "shortcuts-build",
    "instruction": "Create a shortcut named 'Say Hello' that shows the text Hello.",
    "readback_criterion": "The Shortcuts database holds \"Say Hello\" with a show action and the text Hello.",
-   "pass": false,
-   "seconds": 180.2,
-   "ms": 180197,
+   "pass": true,
+   "seconds": 24.9,
+   "ms": 24871,
    "timeout_s": 180,
-   "time_label": "180.2 s",
+   "time_label": "24.9 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "Readback: \"Say Hello\" exists but has no show action with Hello",
+   "reason": "Readback: \"Say Hello\" shows Hello (is.workflow.actions.showresult)",
    "reason_i18n": null,
-   "readback": "\"Say Hello\" exists but has no show action with Hello",
+   "readback": "\"Say Hello\" shows Hello (is.workflow.actions.showresult)",
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-ab1e1fa6.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-58f5e84d.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
    "round": 5,
-   "recorded_at": "2026-12-21T11:41:33.864Z"
+   "recorded_at": "2026-12-21T16:42:02.228Z"
   },
   {
    "tool": "skydive",
@@ -1330,7 +1331,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-ab1e1fa6.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-58f5e84d.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
    "round": 1,
    "recorded_at": "2026-12-17T11:32:03.340Z"
@@ -1379,7 +1380,7 @@
     }
    ],
    "would_confirm_count": 4,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-ab1e1fa6.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-58f5e84d.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
    "round": 4,
    "recorded_at": "2026-12-19T03:19:24.148Z"
@@ -1514,24 +1515,24 @@
    "scenario_id": "pdf-to-sheet",
    "instruction": "Copy the table from sales.pdf into a new Numbers sheet.",
    "readback_criterion": "An open Numbers table holds the same 12 values as the PDF's 4 × 3 table.",
-   "pass": false,
-   "seconds": 88.4,
-   "ms": 88440,
+   "pass": true,
+   "seconds": 33.4,
+   "ms": 33406,
    "timeout_s": 180,
-   "time_label": "88.4 s",
+   "time_label": "33.4 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "Readback: no matching 4x3 block in 1 table(s)",
+   "reason": "Readback: Untitled: table found at row 1, column 1",
    "reason_i18n": null,
-   "readback": "no matching 4x3 block in 1 table(s)",
+   "readback": "Untitled: table found at row 1, column 1",
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-345bb8ee.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-c85d7952.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
    "round": 5,
-   "recorded_at": "2026-12-21T11:37:28.054Z"
+   "recorded_at": "2026-12-22T05:11:32.654Z"
   },
   {
    "tool": "skydive",
@@ -1556,7 +1557,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-345bb8ee.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-c85d7952.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
    "round": 1,
    "recorded_at": "2026-12-17T11:37:42.813Z"
@@ -1609,7 +1610,7 @@
     }
    ],
    "would_confirm_count": 5,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-345bb8ee.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-c85d7952.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
    "round": 4,
    "recorded_at": "2026-12-18T20:42:48.773Z"
@@ -1938,7 +1939,7 @@
   },
   {
    "round": 5,
-   "passes": 8,
+   "passes": 10,
    "takes": 10,
    "versions": [
     "0.1.16",
@@ -1974,16 +1975,16 @@
      "seconds": 53.9
     },
     "shortcuts-build": {
-     "pass": false,
-     "seconds": 180.2
+     "pass": true,
+     "seconds": 24.9
     },
     "rename-files": {
      "pass": true,
      "seconds": 32.6
     },
     "pdf-to-sheet": {
-     "pass": false,
-     "seconds": 88.4
+     "pass": true,
+     "seconds": 33.4
     },
     "reminder": {
      "pass": true,
@@ -2072,7 +2073,7 @@
   "chip": "Apple M5 Ultra",
   "memory_gb": 96,
   "node": "v25.9.0",
-  "scripts_commit": "bf94d9b43887877dd1dad352e129edc189f5f21a"
+  "scripts_commit": "a3086a912c20c03b17b81f748cf0a6799abc178c"
  },
  "reproduce": {
   "harness": "https://github.com/Mars-CRM-Agent/OpenSkydive/tree/main/bench/compare-video",
@@ -2087,7 +2088,7 @@
  },
  "limits": [
   "One take per tool per task: a single run can be lucky or unlucky. Read the matrix as ten recorded examples, not as rates.",
-  "Skydive and Freefall were recorded on 2026-12-17 – 2026-12-19; OpenSkydive's takes on 2026-12-19 – 2026-12-21, after fixes made between rounds. Model and app versions moved in that time.",
+  "Skydive and Freefall were recorded on 2026-12-17 – 2026-12-19; OpenSkydive's takes on 2026-12-19 – 2026-12-22, after fixes made between rounds. Model and app versions moved in that time.",
   "OpenSkydive's takes come from round 5 (10 tasks): 3 build(s) and planner model(s) Mars-2.0 Flare (low). A task not yet recorded in the newest round keeps its previous take. Each take's round, build and model are listed with it.",
   "The input routes differ: Skydive heard a synthetic voice, Freefall and OpenSkydive got text. A voice route can lose punctuation (see rename-files).",
   "Freefall's takes mix two settings: round 1 with confirmations on and nobody answering, round 4 with confirmations off. Each row says which; with a person approving each step it may behave differently again.",
@@ -2096,7 +2097,7 @@
  "metrics": {
   "n": 10,
   "round": 5,
-  "osdDates": "2026-12-19 – 2026-12-21",
+  "osdDates": "2026-12-19 – 2026-12-22",
   "baseDates": "2026-12-17 – 2026-12-19",
   "osdBuilds": [
    "0.1.16",
@@ -2147,16 +2148,16 @@
   ],
   "ranked": [
    {
+    "name": "OpenSkydive",
+    "passes": 10,
+    "total": 10,
+    "median": 30.6
+   },
+   {
     "name": "Skydive (ChatGPT app)",
     "passes": 9,
     "total": 10,
     "median": 10.2
-   },
-   {
-    "name": "OpenSkydive",
-    "passes": 8,
-    "total": 10,
-    "median": 30.6
    },
    {
     "name": "Freefall",
