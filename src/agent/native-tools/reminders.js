@@ -1,8 +1,9 @@
 // macOS Reminders tool: add, list or complete reminders via Apple Events without GUI clicking.
-import { asq, exec, osascript } from "./sh.js";
+import { asq, exec, jxa, osascript } from "./sh.js";
 
 const APP = "com.apple.reminders";
-const REMINDERS_RE = /提醒事项|提醒我|待办|日程提醒|\breminders?\b/i;
+// The third: asking for a new one (新建一条提醒, 加个提醒, 新增提醒).
+const REMINDERS_RE = /提醒事项|提醒我|[建增加设設记記][^，。,.]{0,8}提醒|待办|日程提醒|\breminders?\b/i;
 
 export const wantsReminders = (messages) =>
   messages.some((m) => m.role === "user" && typeof m.content === "string" && REMINDERS_RE.test(m.content));
@@ -15,7 +16,7 @@ export const REMINDERS_PROPERTIES = {
   title: { type: "string", description: "Reminder title (required for add and complete)" },
   due_date: { type: "string", description: "Optional due date: YYYY-MM-DD, today, or tomorrow" },
   due_time: { type: "string", description: "Optional due time: HH:MM (24h) or 9 AM / 3:30 PM" },
-  list: { type: "string", description: "Optional Reminders list name; omitted uses the currently shown list or default list" },
+  list: { type: "string", description: "Reminders list name, only when the user names a list; never guess one. Omitted, add uses the list open in Reminders (else the default list) and list reads the default list" },
   notes: { type: "string", description: "Optional notes body for the reminder" },
 };
 
@@ -53,6 +54,30 @@ export function parseDueDateTime(dueDate, dueTime, now = new Date()) {
   }
   return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(), hours, minutes };
 }
+
+// The list open in Reminders, or "" when it cannot be read (not running, no window, no Accessibility).
+// The window title is the app's name whatever list is open, so it says nothing. The content pane, the
+// split group's AXLayoutArea, carries the open list's name as its AXIdentifier (macOS 27.2, 2026-12-23);
+// a smart list such as Today puts its own name there, so it ends in the default list, as in the app itself.
+const SHOWN_LIST = `ObjC.import("AppKit"); ObjC.import("ApplicationServices");
+function run() {
+  if (!$.AXIsProcessTrusted()) return "";
+  const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("${APP}");
+  if (!Number(apps.count)) return "";
+  const get = (el, n) => { const r = Ref(); return $.AXUIElementCopyAttributeValue(el, $(n), r) === 0 ? ObjC.castRefToObject(r[0]) : null; };
+  const list = (el, n) => { const v = get(el, n), out = []; for (let i = 0; v && i < v.count; i++) out.push(v.objectAtIndex(i)); return out; };
+  const text = (el, n) => { const v = get(el, n), u = v ? ObjC.unwrap(v) : ""; return typeof u === "string" ? u : ""; };
+  const app = $.AXUIElementCreateApplication(apps.objectAtIndex(0).processIdentifier);
+  const main = get(app, "AXMainWindow");
+  for (const win of [...(main ? [main] : []), ...list(app, "AXWindows")]) {
+    for (const split of list(win, "AXChildren").filter((e) => text(e, "AXRole") === "AXSplitGroup")) {
+      const pane = list(split, "AXChildren").find((e) => text(e, "AXRole") === "AXLayoutArea");
+      if (pane) return text(pane, "AXIdentifier");
+    }
+  }
+  return "";
+}`;
+const shownList = (run) => jxa(SHOWN_LIST, 5000, run).catch(() => "");
 
 export async function runReminders(args = {}, { run = exec, now = () => new Date() } = {}) {
   const action = String(args.action ?? "").toLowerCase();
@@ -93,29 +118,26 @@ export async function runReminders(args = {}, { run = exec, now = () => new Date
   if (dt) props.push("due date:d", "remind me date:d");
   if (args.notes) props.push(`body:${asq(args.notes)}`);
 
-  // If no explicit list is given and Reminders has an open window whose title matches a list,
-  // add to that visible list so the user sees it appear immediately; otherwise use default list.
-  const listExpr = args.list
-    ? `set targetList to list ${asq(args.list)}`
-    : `set targetList to default list
-    try
-      tell application "System Events"
-        if exists (first process whose bundle identifier is ${asq(APP)}) then
-          set winTitle to name of window 1 of (first process whose bundle identifier is ${asq(APP)})
-          tell application id ${asq(APP)}
-            if exists list winTitle then set targetList to list winTitle
-          end tell
-        end if
-      end tell
-    end try`;
-
-  const listName = await osascript(`${dateBlock}
+  // A list the user names wins; else the list open in Reminders, when exactly one list has that name;
+  // else the default list, and the result says so, for the answer to pass on.
+  const shown = args.list ? "" : await shownList(run);
+  const pick = args.list ? `set targetList to list ${asq(args.list)}` : `set targetList to default list${shown && `
+      set ms to (every list whose name is ${asq(shown)})
+      if (count of ms) is 1 then
+        set targetList to item 1 of ms
+        set how to "shown"
+      end if`}`;
+  const out = await osascript(`${dateBlock}
+    set how to "${args.list ? "named" : "default"}"
     tell application id ${asq(APP)}
-      ${listExpr}
+      ${pick}
       make new reminder at targetList with properties {${props.join(", ")}}
-      return name of targetList
+      return how & linefeed & (name of targetList)
     end tell`, 30000, run);
+  const [how, ...rest] = out.split("\n"), listName = rest.join("\n");
+  const where = how === "shown" ? ", the list open in Reminders" : how === "default"
+    ? `, the default list, because the list open in Reminders could not be determined. Tell the user it was saved in "${listName}"` : "";
 
   const when = dt ? ` due ${dt.year}-${String(dt.month).padStart(2, "0")}-${String(dt.day).padStart(2, "0")} ${String(dt.hours).padStart(2, "0")}:${String(dt.minutes).padStart(2, "0")}` : "";
-  return { text: `ok: added reminder "${args.title}"${when} in list "${listName}"` };
+  return { text: `ok: added reminder "${args.title}"${when} in list "${listName}"${where}` };
 }
