@@ -93,7 +93,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 
 - Instruction: "Create a shortcut named 'Say Hello' that shows the text Hello."
 - Readback: The Shortcuts database holds "Say Hello" with a show action and the text Hello.
-- Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-58f5e84d.mp4
+- Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-8dbcc617.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-shortcuts-build.html
 - OpenSkydive (round 5, 0.1.35, Mars-2.0 Flare (low), api): PASS 24.9 s, recorded 2026-12-21T16:42:02.228Z. Readback: "Say Hello" shows Hello (is.workflow.actions.showresult)
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 5.5 s): PASS 22.5 s, recorded 2026-12-17T11:32:03.340Z. Readback: "Say Hello" shows Hello (is.workflow.actions.alert)
@@ -104,7 +104,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 
 - Instruction: "Rename the five files in osd-compare/photos to trip-1 to trip-5, keeping their extensions."
 - Readback: The folder holds exactly trip-1 … trip-5, each one of the original photos with its own extension.
-- Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-810fd609.mp4
+- Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-4b14450c.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-rename-files.html
 - OpenSkydive (round 5, 0.1.16, Mars-2.0 Flare (low), api): PASS 32.6 s, recorded 2026-12-19T04:44:35.747Z. Readback: trip-1.jpg, trip-2.jpg, trip-3.png, trip-4.jpg, trip-5.png
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 9.2 s): FAIL 180.2 s, recorded 2026-12-17T11:52:12.996Z. Renamed all five to 'Trip 1' … 'Trip 5' (capital T, a space instead of the hyphen). The spoken instruction does not carry the hyphen, so the voice input route is part of this miss.
