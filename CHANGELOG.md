@@ -3,6 +3,17 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.43](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.43) - 2026-12-22
+
+### What's New
+
+- **Saved passwords, filled safely:** OpenSkydive never types a password into a password field itself. When you ask it to sign in somewhere, it fills the password you saved in the macOS Keychain or the Windows Credential Manager under that site's address, only into the password field that has the focus, and the password never reaches the AI model, logs or history. On Windows you confirm each fill once in a dialog; on a Mac the Keychain asks you itself.
+- **You decide whether connected agents may use your browsers:** agents that connect to OpenSkydive over MCP (Claude Code, Cursor and others) can click and type in your browsers only after you allow it once in **Settings > Browsers > Let connected agents control browsers**. You can turn it off there at any time. The command bar itself needs no such permission.
+
+### Improvements
+
+- **Browser core for other tools:** the web-page engine inside OpenSkydive (`src/web-core`) can now drive a page through a browser endpoint another tool hands it, not only through the browser's own port. Nothing changes in how you use OpenSkydive.
+
 ## [v0.1.42](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.42) - 2026-12-22
 
 ### Fixed
