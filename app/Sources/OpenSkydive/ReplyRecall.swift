@@ -68,7 +68,7 @@ final class ReplyRecall {
 
 extension HUDModel {
     /// Shows a recent reply again when `instruction` asks for one; false lets it run as a task.
-    func recallReply(_ instruction: String, spoken: Bool) -> Bool {
+    func recallReply(_ instruction: String) -> Bool {
         guard phase != .running, phase != .queued, let ask = ReplyRecall.ask(instruction) else { return false }
         NSLog("OpenSkydive: reply recall \(ask)")
         guard let reply = recall.pick(ask) else {
@@ -80,7 +80,6 @@ extension HUDModel {
             line += "\n" + String(ui: "Results disappear after \(settings.messageSeconds) s. To keep them up to 60 s, say \"keep messages for 60 seconds\" or change it in Settings › General.")
         }
         showRecalled(line, ok: reply.ok)
-        if settings.speakReplies || spoken { SpeechOutput.shared.speak(reply.text, preferredLanguage: settings.speechLanguage) }
         return true
     }
 }

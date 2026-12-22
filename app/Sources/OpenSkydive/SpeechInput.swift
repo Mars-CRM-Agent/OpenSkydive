@@ -146,7 +146,7 @@ final class SpeechInput {
                 end(error: String(ui: "No microphone is available on this Mac"))
                 return
             }
-            let input = engine.inputNode
+            let input = Self.echoCancelled(engine, keepsOpen) // realtime audio: the planner's voice must not hear itself
             let hwFormat = input.inputFormat(forBus: 0)
             let format = input.outputFormat(forBus: 0)
             guard hwFormat.sampleRate > 0, hwFormat.channelCount > 0,

@@ -77,7 +77,7 @@ public sealed partial class HudModel
     public event Action? Recalled;
 
     /// <summary>Shows a recent reply again when <paramref name="instruction"/> asks for one; false lets it run as a task.</summary>
-    bool RecallReply(string instruction, bool spoken)
+    bool RecallReply(string instruction)
     {
         if (Phase is HudPhase.Running or HudPhase.Queued || ReplyRecall.Classify(instruction) is not { } ask) return false;
         if (Recall.Pick(ask) is not { } reply)
@@ -90,8 +90,6 @@ public sealed partial class HudModel
         if (ask == ReplyRecall.Ask.TooFast && seconds < OutputExpiry.Max)
             line += "\n" + Loc.Format("Recall_TooFastHint", seconds.ToString(CultureInfo.InvariantCulture));
         ShowRecalled(line, reply.Ok);
-        if (AppPrefs.Shared.SpeakReplies || spoken)
-            SpeechOutput.Shared.Speak(reply.Text, AppPrefs.Shared.SpeechLanguage, AppPrefs.Shared.Language);
         return true;
     }
 

@@ -92,7 +92,7 @@
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>恢复默认快捷键</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 语音识别</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>语音反馈</value></data>
-  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>语音反馈：用语音发起的任务会用语音回应（开始做什么、进展如何、结果怎样，以及花了多少积分）；打字发起的任务只播报结果。直接说话即可打断；说“别说话了”或点指令栏的喇叭按钮即可关闭。</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>语音反馈：Mars 用 Gemini 声音说出开始做什么、进展和结果，从不使用系统合成声。打开实时视频（设置 &gt; 模型）时由实时模型自己说；否则通过你的套餐朗读简短的句子，每个任务约 0.3 积分。没有线上声音时保持静默，并在命令条说明原因。说话即可打断；说「别说话了」或点命令条的扬声器按钮可关闭。</value></data>
   <data name="Voice_FeedbackOn" xml:space="preserve"><value>语音反馈已打开</value></data>
   <data name="Voice_FeedbackOff" xml:space="preserve"><value>语音反馈已关闭</value></data>
   <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>语音反馈已打开：点按静音</value></data>
@@ -778,4 +778,6 @@
   <data name="Browsers_TurnOn" xml:space="preserve"><value>开启 {0}</value></data>
   <data name="Browsers_Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="Browsers_BarTurnOn" xml:space="preserve"><value>开启 {0}…</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>语音反馈需要登录并有套餐</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>语音反馈暂时不可用</value></data>
 </root>
