@@ -2,7 +2,8 @@
 import { asq, exec, jxa, osascript } from "./sh.js";
 
 const APP = "com.apple.reminders";
-const REMINDERS_RE = /提醒事项|提醒我|待办|日程提醒|\breminders?\b/i;
+// The third: asking for a new one (新建一条提醒, 加个提醒, 新增提醒).
+const REMINDERS_RE = /提醒事项|提醒我|[建增加设設记記][^，。,.]{0,8}提醒|待办|日程提醒|\breminders?\b/i;
 
 export const wantsReminders = (messages) =>
   messages.some((m) => m.role === "user" && typeof m.content === "string" && REMINDERS_RE.test(m.content));

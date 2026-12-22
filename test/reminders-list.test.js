@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nativeTools } from "../src/agent/native-tools/index.js";
-import { runReminders } from "../src/agent/native-tools/reminders.js";
+import { runReminders, wantsReminders } from "../src/agent/native-tools/reminders.js";
 
 // A Reminders with these lists; `shown` is what the window's content pane says (an Error: it cannot be read).
 function fake({ lists = ["Inbox", "OSD Compare"], shown = "" } = {}) {
@@ -60,4 +60,10 @@ test("reminders: a quote in the open list's name stays inside the AppleScript st
 test("reminders: the planner is told not to guess a list", () => {
   const spec = nativeTools("darwin").find((t) => t.function.name === "reminders").function;
   assert.match(spec.parameters.properties.list.description, /only when the user names a list/);
+});
+
+test("reminders: asking in Chinese for a new reminder offers the tool", () => {
+  const wants = (content) => wantsReminders([{ role: "user", content }]);
+  for (const s of ["新建一条提醒「交报告」，明天上午 9 点。", "加个提醒", "在「工作」列表里添加提醒", "新增一個提醒", "提醒我开会"]) assert.equal(wants(s), true, s);
+  for (const s of ["打开深色模式", "新建一个文件夹", "增加音量，不用提醒"]) assert.equal(wants(s), false, s);
 });
