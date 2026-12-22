@@ -3,6 +3,18 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.38](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.38) - 2026-12-22
+
+### Fixed
+
+- **Signing in behind a proxy or VPN (#116):** OpenSkydive now uses the system proxy (Windows Internet Settings, macOS network proxies) or `HTTPS_PROXY`, so a sign-in that works in the browser also finishes in the app. If the app still cannot reach the server, the sign-in page says so and suggests letting the proxy or VPN cover other apps (system proxy or TUN mode). Set `OPENSKYDIVE_PROXY` to a proxy URL, or to `off`, to override.
+- **Settings on Windows with a hand-edited config (#113):** Opening Settings no longer closes the app when `config.json` repeats a key; the last value wins, as in the service.
+- **"Close the browser":** Asked to open or close "the browser" without a name, the built-in agent now uses your default browser (or the only one open) instead of guessing, and asks which one when several are open.
+
+### Improvements
+
+- **Sign-in diagnostics:** A sign-in that does not finish leaves one line in the service log naming where it stopped (the link, the website, the network or the code exchange), and the sign-in page reports the failure so we can find and fix such problems without asking you.
+
 ## [v0.1.37](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.37) - 2026-12-21
 
 ### Fixed
