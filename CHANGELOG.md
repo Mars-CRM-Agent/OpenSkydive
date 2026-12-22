@@ -3,6 +3,23 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.39](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.39) - 2026-12-22
+
+### What's New
+
+- **Browser control on by default:** OpenSkydive can now work in your web browsers without extra setup. Each browser has its own switch in **Settings › Browsers** (macOS and Windows), and when a browser is turned off the command bar offers to turn it back on. Password managers and terminals are still never controlled. Chromium browsers with remote debugging enabled get a faster route that clicks page elements directly in a background tab.
+- **Faster everyday tasks in built-in apps:** Common requests now finish in a few steps instead of many: switching Dark/Light mode, listing and batch-renaming files, reading PDFs, adding and completing Reminders, creating and running Shortcuts, writing Numbers, Pages and TextEdit documents, jumping to a moment in a QuickTime video, and updating Keynote charts.
+
+### Fixed
+
+- **Windows Settings › Browsers after start-up:** The page now waits for the service to finish starting instead of saying the service is not running.
+- **Sign-in links that never return:** If a sign-in link opened in the browser never comes back to the app, OpenSkydive now reports it so the problem can be investigated, rather than failing silently.
+
+### Improvements
+
+- **Quicker screen reading:** Each step reads the window and takes its screenshot at the same time, skips redundant reads, and encodes images natively, so runs feel noticeably snappier.
+- **Key sequences:** Several keys, with repeats, can now be pressed in one step.
+
 ## [v0.1.38](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.38) - 2026-12-22
 
 ### Fixed
