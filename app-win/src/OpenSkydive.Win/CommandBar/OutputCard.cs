@@ -115,7 +115,7 @@ public sealed partial class OutputCard : Grid
         AutoHideScrollBar.Attach(transcriptScroll);
 
         // Signed out with no model (no_model/no_plan) or unready helper (not_ready/permission): one press opens the fix.
-        (signIn, signInText) = SignInButton(() => { if (offeringBrowser is not null) shownModel?.OpenBrowsers?.Invoke(); else if (offeringSetup) this.onSetup?.Invoke(); else this.onSignIn?.Invoke(); });
+        (signIn, signInText) = SignInButton(() => { if (offeringBrowser is { } browser) shownModel?.TurnOnBrowser?.Invoke(browser); else if (offeringSetup) this.onSetup?.Invoke(); else this.onSignIn?.Invoke(); });
         var headerLine = new Grid();
         headerLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         headerLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

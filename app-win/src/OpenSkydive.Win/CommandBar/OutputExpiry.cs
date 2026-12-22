@@ -10,7 +10,7 @@ namespace OpenSkydive.CommandBar;
 /// <see cref="ReplyRecall.HoldSeconds"/>) it fades out and the output is dismissed, as its
 /// close button does. The pointer over the card pauses the countdown; once it leaves the countdown starts again from
 /// the full time. A card that asks the user to act (Sign in, Set up), a queued instruction, an opened transcript and
-/// a card clicked into to copy text stay.
+/// a card clicked into to copy text stay. So does a card offering to turn a browser on (issue #65), as on macOS.
 /// </summary>
 internal sealed class OutputExpiry
 {
@@ -65,7 +65,7 @@ internal sealed class OutputExpiry
     /// <summary>The output waits on the user and must not go by itself.</summary>
     bool Held =>
         model.Phase is not (HudPhase.Finished or HudPhase.Failed) // queued waits for the service
-        || model.OffersSignIn || model.OffersSetup || model.VoiceFix != SpeechTrouble.None || model.OutputOpen
+        || model.OffersSignIn || model.OffersSetup || model.OffersBrowser is not null || model.VoiceFix != SpeechTrouble.None || model.OutputOpen
         || HudWin32.GetForegroundWindow() == hwnd;
 
     bool Hovered()

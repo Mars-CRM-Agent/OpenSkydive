@@ -8,8 +8,9 @@ namespace OpenSkydive.Win.Settings;
 
 /// <summary>
 /// Settings › Browsers (issue #65), as the macOS BrowserSettings.swift: the browsers installed on this PC, each with its
-/// own switch, off by default. The list comes from the service (GET /browsers, src/executor/browsers.js); a switch
-/// writes config.json (<see cref="BrowserControl"/>) and applies to the next input at once. Turning one on asks first.
+/// own switch, on by default. The list comes from the service (GET /browsers, src/executor/browsers.js); a switch
+/// writes config.json (<see cref="BrowserControl"/>) and applies to the next input at once. Turning one on asks first;
+/// opened from the command bar's offer, the page asks about that browser at once.
 /// </summary>
 internal static class BrowsersPane
 {
@@ -66,6 +67,20 @@ internal static class BrowsersPane
                 catch { await Task.Delay(2000); }
             }
             Render();
+            // Opened from the command bar's offer: the page asks about that browser once its list is in and it is on screen
+            // (the list can arrive before the new Settings window has laid the page out).
+            if (root.IsLoaded) _ = AskIfRequested();
+            else root.Loaded += (_, _) => _ = AskIfRequested();
+        }
+
+        async Task AskIfRequested()
+        {
+            if (rows is null || root.XamlRoot is null) return;
+            if (BrowserControl.TakeConfirmRequest() is { } ask && rows.Find(r => r.Id == ask) is { } row && !BrowserControl.Enabled().Contains(ask))
+            {
+                await BrowserControl.ConfirmAndEnable(root.XamlRoot, row.Id, row.Name);
+                Render();
+            }
         }
         return root;
     }
