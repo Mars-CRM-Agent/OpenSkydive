@@ -32,3 +32,24 @@ export function latest(rows) {
   for (const r of rows) if (r.file && !r.discarded) (out[r.scenario] ??= {})[r.tool] = r;
   return out;
 }
+
+// A round recorded several times (one results dir per repetition): the kept take of a scenario and tool
+// is the median of the repetitions' kept takes, a FAIL counting as slower than any pass; with an even
+// count, the slower of the two middle takes. Never the fastest: no take is picked for looking good.
+// Returns {scenario: {tool: row}} like latest(), each row carrying `reps` (every repetition's take, in
+// repetition order) so the page can show all of them.
+export function medianOfReps(keptPerRep) {
+  const out = {};
+  const key = (r) => (r.pass ? r.ms : Infinity);
+  const ids = new Set(keptPerRep.flatMap((k) => Object.keys(k)));
+  for (const id of ids) {
+    const tools = new Set(keptPerRep.flatMap((k) => Object.keys(k[id] ?? {})));
+    for (const t of tools) {
+      const reps = keptPerRep.map((k) => k[id]?.[t]).filter(Boolean);
+      const sorted = [...reps].sort((a, b) => key(a) - key(b));
+      const pick = sorted[sorted.length >> 1];
+      (out[id] ??= {})[t] = { ...pick, reps: reps.map((r) => ({ pass: !!r.pass, ms: r.ms ?? null, started_at: r.started_at ?? null })) };
+    }
+  }
+  return out;
+}

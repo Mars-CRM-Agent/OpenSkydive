@@ -138,6 +138,9 @@ node bench/compare-video/export-raw.js --out <current round dir> --base <first r
 # 4. summary, posters, upload and pages (overview + ten task pages in three languages, everyday.json and .md,
 #    the sitemap and llms.txt blocks); --upload copies each clip to the media bucket under a new name only
 node bench/compare-video/summary.js --base <first round dir> --round 1=<dir> --round 2=<dir> ... --out <dir>/summary.json
+#    a round recorded several times takes its dirs comma-separated (--round 9=<rep1>,<rep2>,<rep3>): each task keeps the
+#    median take (a FAIL counts as slower than any pass, never the fastest), and every take of the round is listed;
+#    compose.js then gets a round dir whose results.json holds those median takes
 node bench/site-everyday.js <dir>/summary.json --clips <public dir> --upload
 # 5. after the push has deployed: every number on the pages against the JSON, as an agent without JavaScript reads it
 node bench/site-everyday-check.js https://openskydive.bot
