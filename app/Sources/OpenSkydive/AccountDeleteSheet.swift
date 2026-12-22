@@ -34,7 +34,7 @@ struct AccountDeleteSheet: View {
     }
 
     @ViewBuilder private var form: some View {
-        Picker("", selection: $scope) {
+        Picker("Delete", selection: $scope) {
             ForEach(DeletionScope.allCases) { s in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title(s)).font(.body.weight(.semibold))
