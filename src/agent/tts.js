@@ -76,7 +76,12 @@ export class SpokenLines {
     let ok = false;
     for await (const ev of ndjson(res.body)) {
       if (ev.type === "audio" && ev.pcm) voiceOut.hearRun(run, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: ev.pcm } }] } } });
-      if (ev.type === "done") { ok = true; this.spent.push({ run, credits: ev.credits ?? null, seconds: ev.seconds ?? null }); this.spent.splice(0, this.spent.length - 20); }
+      if (ev.type === "done") {
+        ok = true;
+        this.spent.push({ run, credits: ev.credits ?? null, seconds: ev.seconds ?? null });
+        this.spent.splice(0, this.spent.length - 20);
+        this.log(`tts: run ${run} spoke ${ev.seconds ?? "?"} s for ${ev.credits ?? "?"} credits`);
+      }
       if (ev.type === "error") break;
     }
     voiceOut.hearRun(run, { serverContent: { turnComplete: true } });
