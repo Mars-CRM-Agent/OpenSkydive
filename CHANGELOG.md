@@ -3,6 +3,16 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.41](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.41) - 2026-12-22
+
+### Fixed
+
+- **Windows command bar:** opening and closing the command bar no longer stutters, and its backdrop keeps up.
+
+### Improvements
+
+- **Lighter on macOS:** OpenSkydive now runs its AppleScript and JavaScript for Automation steps in one long-lived helper process instead of starting a new `osascript` process each time. On a test Mac, the processes it started during a set of everyday tasks fell from 100 to 4. The system's window server also built up stale connections about a third more slowly, and the tasks finished slightly faster.
+
 ## [v0.1.40](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.40) - 2026-12-22
 
 ### What's New
