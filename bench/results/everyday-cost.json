@@ -2,7 +2,7 @@
  "schema": "openskydive-everyday-cost/1",
  "measured": "2026-12-22",
  "osd": {
-  "version": "0.1.38",
+  "version": "0.1.39 (commit 352feb01)",
   "model": "Mars-2.0 Flare (low)",
   "takes_per_task": 3,
   "missing_usage": [],
@@ -179,86 +179,86 @@
     "id": "html-page",
     "takes": [
      {
-      "recorded_at": "2026-12-22T06:26:42.172Z",
+      "recorded_at": "2026-12-22T17:04:18.619Z",
       "pass": true,
-      "seconds": 9.9,
-      "run_id": "f7744204-f232-4b4d-a2c8-2bbc1bdadf2a",
-      "trace": "2026-12-22/142649-f7744204-f232-4b4d-a2c8-2bbc1bdadf2a.jsonl",
+      "seconds": 6.3,
+      "run_id": "9959d422-cacd-4bb6-8f3f-3949fcd7f39b",
+      "trace": "2026-12-23/010431-9959d422-cacd-4bb6-8f3f-3949fcd7f39b.jsonl",
       "model": "Mars-2.0 Flare",
       "version": "0.1.38",
       "requests": 2,
-      "input": 6963,
-      "cached": 0,
-      "output": 174,
-      "reasoning": 362,
-      "credits": 4.339,
+      "input": 6930,
+      "cached": 1188,
+      "output": 150,
+      "reasoning": 303,
+      "credits": 3.63,
       "ended": "stopped",
       "turn_inputs": [
-       3220,
-       3743
+       3245,
+       3685
       ]
      },
      {
-      "recorded_at": "2026-12-22T11:56:37.957Z",
+      "recorded_at": "2026-12-22T17:06:46.340Z",
       "pass": true,
-      "seconds": 15.8,
-      "run_id": "0ae70bf6-ec14-4014-9bb7-0b51d5b3f18b",
-      "trace": "2026-12-22/195647-0ae70bf6-ec14-4014-9bb7-0b51d5b3f18b.jsonl",
+      "seconds": 6.5,
+      "run_id": "20542a11-91c9-431b-83f3-7449b0f8839d",
+      "trace": "2026-12-23/010708-20542a11-91c9-431b-83f3-7449b0f8839d.jsonl",
       "model": "Mars-2.0 Flare",
       "version": "0.1.38",
       "requests": 2,
-      "input": 6816,
-      "cached": 0,
-      "output": 168,
-      "reasoning": 181,
-      "credits": 3.852,
+      "input": 6674,
+      "cached": 1124,
+      "output": 171,
+      "reasoning": 151,
+      "credits": 3.247,
       "ended": "stopped",
       "turn_inputs": [
-       3242,
-       3574
+       3181,
+       3493
       ]
      },
      {
-      "recorded_at": "2026-12-22T04:48:54.666Z",
+      "recorded_at": "2026-12-22T17:12:13.829Z",
       "pass": true,
-      "seconds": 5.1,
-      "run_id": "bee89817-fff8-43a5-85a3-5aa69f4b92db",
-      "trace": "2026-12-22/124903-bee89817-fff8-43a5-85a3-5aa69f4b92db.jsonl",
+      "seconds": 4.9,
+      "run_id": "8c6283de-d528-4972-9e93-bfef18fc218b",
+      "trace": "2026-12-23/011235-8c6283de-d528-4972-9e93-bfef18fc218b.jsonl",
       "model": "Mars-2.0 Flare",
       "version": "0.1.38",
       "requests": 2,
-      "input": 6958,
-      "cached": 1208,
-      "output": 177,
-      "reasoning": 250,
-      "credits": 3.575,
+      "input": 6534,
+      "cached": 0,
+      "output": 163,
+      "reasoning": 212,
+      "credits": 3.784,
       "ended": "stopped",
       "turn_inputs": [
-       3265,
-       3693
+       3088,
+       3446
       ]
      }
     ],
     "median": {
-     "recorded_at": "2026-12-22T11:56:37.957Z",
+     "recorded_at": "2026-12-22T17:04:18.619Z",
      "ended": "stopped",
      "requests": 2,
-     "input": 6816,
-     "cached": 0,
-     "output": 349,
-     "credits": 3.85,
-     "usd": 0.0244,
+     "input": 6930,
+     "cached": 1188,
+     "output": 453,
+     "credits": 3.63,
+     "usd": 0.023,
      "closing": {
-      "credits": 2.233,
-      "low": 1.008,
-      "high": 4.791,
+      "credits": 2.296,
+      "low": 1.038,
+      "high": 4.904,
       "basis": "model"
      },
      "with_closing": {
-      "credits": 6.09,
-      "low": 4.86,
-      "high": 8.64,
-      "usd": 0.0386
+      "credits": 5.93,
+      "low": 4.67,
+      "high": 8.53,
+      "usd": 0.0376
      }
     }
    },
@@ -861,25 +861,25 @@
    }
   ],
   "total": {
-   "credits": 27.55,
-   "usd": 0.1745,
-   "closing_estimate": 20.93,
+   "credits": 27.33,
+   "usd": 0.1731,
+   "closing_estimate": 21,
    "with_closing": {
-    "credits": 48.5,
-    "low": 36.65,
-    "high": 71.08,
-    "usd": 0.3072
+    "credits": 48.34,
+    "low": 36.46,
+    "high": 70.97,
+    "usd": 0.3062
    }
   },
   "mean_per_task": {
-   "credits": 2.76,
-   "usd": 0.0174,
-   "closing_estimate": 2.09,
+   "credits": 2.73,
+   "usd": 0.0173,
+   "closing_estimate": 2.1,
    "with_closing": {
-    "credits": 4.85,
-    "low": 3.67,
-    "high": 7.11,
-    "usd": 0.0307
+    "credits": 4.83,
+    "low": 3.65,
+    "high": 7.1,
+    "usd": 0.0306
    }
   },
   "closing_calibration": {

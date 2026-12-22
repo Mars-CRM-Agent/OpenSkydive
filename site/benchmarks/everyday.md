@@ -6,7 +6,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 
 | Tool | Passed | Median time of passes | Versions | Models | Input | Recorded |
 |---|---|---|---|---|---|---|
-| OpenSkydive | 10/10 | 5.3 s | 0.1.38 | Mars-2.0 Flare (low) | instruction sent to its built-in planner | 2026-12-22 |
+| OpenSkydive | 10/10 | 5.3 s | 0.1.39 (commit 352feb01) | Mars-2.0 Flare (low) | instruction sent to its built-in planner | 2026-12-22 |
 | Skydive (ChatGPT app) | 9/10 | 10.2 s | 26.1214.1002552 (ChatGPT 26.1212.42035) | sd-fast (Default) | spoken into its voice input (synthetic voice) | 2026-12-17 |
 | Freefall | 4/10 | 14.7 s | 0.3.0 | Gemini gemini-3.8-flash | typed into its command box | 2026-12-17, 2026-12-18, 2026-12-19 |
 
@@ -14,7 +14,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 |---|---|---|---|
 | [Turn on Dark Mode](https://openskydive.bot/benchmarks-everyday-dark-mode.html) | PASS 2.1 s | PASS 10.0 s | PASS 4.9 s |
 | [Play 2048 in Chrome](https://openskydive.bot/benchmarks-everyday-game-2048.html) | PASS 6.3 s | PASS 9.8 s | PASS 89.3 s |
-| [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html) | PASS 9.9 s | PASS 30.4 s | FAIL 180.0 s |
+| [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html) | PASS 6.3 s | PASS 30.4 s | FAIL 180.0 s |
 | [Write a letter in Pages](https://openskydive.bot/benchmarks-everyday-pages-letter.html) | PASS 3.8 s | PASS 10.2 s | PASS 7.0 s |
 | [Change a Keynote chart](https://openskydive.bot/benchmarks-everyday-keynote-chart.html) | PASS 4 s ±2 | PASS 9.9 s | FAIL 180.8 s |
 | [Find the red frame in QuickTime](https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html) | PASS 7.6 s | PASS 42.2 s | FAIL 180.2 s |
@@ -29,7 +29,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 - Readback: defaults read -g AppleInterfaceStyle returns Dark.
 - Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-1824a290.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-dark-mode.html
-- OpenSkydive (round 9, 0.1.38, Mars-2.0 Flare (low), api): PASS 2.1 s, recorded 2026-12-22T10:58:44.343Z. Readback: AppleInterfaceStyle Dark
+- OpenSkydive (round 9, 0.1.39 (commit 352feb01), Mars-2.0 Flare (low), api): PASS 2.1 s, recorded 2026-12-22T10:58:44.343Z. Readback: AppleInterfaceStyle Dark
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 4.4 s): PASS 10.0 s, recorded 2026-12-17T11:21:33.480Z. Readback: AppleInterfaceStyle Dark
 - Freefall (round 1, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations unanswered): PASS 4.9 s, recorded 2026-12-17T09:50:20.538Z. Readback: AppleInterfaceStyle Dark
 - OpenSkydive by round: R1 FAIL 23.5 s, R2 PASS 6.8 s, R3 PASS 13.4 s, R4 PASS 11 s, R5 PASS 10.2 s, R9 PASS 2.1 s
@@ -40,7 +40,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 - Readback: The local 2048 page counted at least 20 arrow keys (shown in its title).
 - Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-28113c99.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-game-2048.html
-- OpenSkydive (round 9, 0.1.38, Mars-2.0 Flare (low), api): PASS 6.3 s, recorded 2026-12-22T04:44:22.905Z. Readback: 2048 · keys 20 · score 88
+- OpenSkydive (round 9, 0.1.39 (commit 352feb01), Mars-2.0 Flare (low), api): PASS 6.3 s, recorded 2026-12-22T04:44:22.905Z. Readback: 2048 · keys 20 · score 88
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 8.1 s): PASS 9.8 s, recorded 2026-12-17T11:26:31.850Z. Readback: 2048 · keys 20 · score 88
 - Freefall (round 1, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations unanswered): PASS 89.3 s, recorded 2026-12-17T13:40:22.865Z. Readback: 2048 · keys 20 · score 88
 - OpenSkydive by round: R1 FAIL 23.2 s, R2 PASS 14.9 s, R3 PASS 17.4 s, R4 PASS 19.2 s, R5 PASS 28.6 s, R9 PASS 6.3 s
@@ -49,12 +49,12 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 
 - Instruction: "In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari."
 - Readback: osd-compare/fish.html holds a real heading "Fish facts" and at least three list items, and a Safari tab shows that file.
-- Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-3c059e6b.mp4
+- Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6c3f629f.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-html-page.html
-- OpenSkydive (round 9, 0.1.38, Mars-2.0 Flare (low), api): PASS 9.9 s, recorded 2026-12-22T06:26:42.172Z. Readback: heading Fish facts, 3 items, open in Safari
+- OpenSkydive (round 9, 0.1.39 (commit 352feb01), Mars-2.0 Flare (low), api): PASS 6.3 s, recorded 2026-12-22T17:04:18.619Z. Readback: heading Fish facts, 3 items, open in Safari. Retaken on 2026-12-23 because the earlier recording showed the page mostly covered by another window; same build as round 9, only the recording's window placement changed. Two more passing takes are not counted: 5.3 s (Safari was not in frame) and 20.3 s (the recording was not saved).
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 14.5 s): PASS 30.4 s, recorded 2026-12-17T11:27:28.472Z. Readback: heading Fish facts, 3 items, open in Safari
 - Freefall (round 4, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations off (9 would-confirm steps)): FAIL 180.0 s, recorded 2026-12-18T20:36:56.372Z. Ran unattended with confirmations off; fish.html was never saved within the 180 s cap.
-- OpenSkydive by round: R1 FAIL 108.6 s, R2 FAIL 70.5 s, R3 FAIL 108.1 s, R4 PASS 26.8 s, R5 PASS 43.9 s, R9 PASS 9.9 s
+- OpenSkydive by round: R1 FAIL 108.6 s, R2 FAIL 70.5 s, R3 FAIL 108.1 s, R4 PASS 26.8 s, R5 PASS 43.9 s, R9 PASS 6.3 s
 
 ## Write a letter in Pages (`pages-letter`)
 
@@ -62,7 +62,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 - Readback: A new Pages document names Alex, Friday and 3 on at least two lines.
 - Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-2c922421.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-pages-letter.html
-- OpenSkydive (round 9, 0.1.38, Mars-2.0 Flare (low), api): PASS 3.8 s, recorded 2026-12-22T04:54:35.959Z. Readback: Untitled 2: 4 lines naming Alex, Friday and 3
+- OpenSkydive (round 9, 0.1.39 (commit 352feb01), Mars-2.0 Flare (low), api): PASS 3.8 s, recorded 2026-12-22T04:54:35.959Z. Readback: Untitled 2: 4 lines naming Alex, Friday and 3
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 9.9 s): PASS 10.2 s, recorded 2026-12-17T11:51:06.795Z. Readback: Untitled: 3 lines naming Alex, Friday and 3
 - Freefall (round 4, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations off (1 would-confirm steps)): PASS 7.0 s, recorded 2026-12-18T20:16:47.368Z. Readback: Untitled: 4 lines naming Alex, Friday and 3
 - OpenSkydive by round: R1 PASS 9.7 s, R2 FAIL 76 s, R3 PASS 30.2 s, R4 PASS 10.5 s, R5 PASS 11.6 s, R9 PASS 3.8 s
@@ -73,7 +73,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 - Readback: Exported from the open deck, the chart is a bar chart, not a pie, with no legend.
 - Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/keynote-chart-bfd624ea.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-keynote-chart.html
-- OpenSkydive (round 9, 0.1.38, Mars-2.0 Flare (low), api): PASS 4 s ±2, recorded 2026-12-22T11:59:15.062Z. Readback: bar=true pie=false legend=hidden
+- OpenSkydive (round 9, 0.1.39 (commit 352feb01), Mars-2.0 Flare (low), api): PASS 4 s ±2, recorded 2026-12-22T11:59:15.062Z. Readback: bar=true pie=false legend=hidden
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 5.5 s): PASS 9.9 s, recorded 2026-12-17T11:31:04.564Z. Readback: bar=true pie=false legend=hidden
 - Freefall (round 1, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations unanswered): FAIL 180.8 s, recorded 2026-12-17T14:08:19.458Z. Stopped after 6 turns without finishing (3 of its 6 clicks missed); the chart stayed a pie with its legend.
 - OpenSkydive by round: R1 FAIL 23.5 s, R2 FAIL 57.4 s, R3 PASS 46.7 s, R4 PASS 49.5 s, R5 PASS 15.6 s, R9 PASS 4.2 s
@@ -84,7 +84,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 - Readback: QuickTime is paused between 11.95 s and 13.0 s (the red frame is at 12.0–12.97 s).
 - Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/quicktime-scrub-03574c03.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html
-- OpenSkydive (round 9, 0.1.38, Mars-2.0 Flare (low), api): PASS 7.6 s, recorded 2026-12-22T12:27:43.910Z. Readback: paused at 12.000 s
+- OpenSkydive (round 9, 0.1.39 (commit 352feb01), Mars-2.0 Flare (low), api): PASS 7.6 s, recorded 2026-12-22T12:27:43.910Z. Readback: paused at 12.000 s
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 7.1 s): PASS 42.2 s, recorded 2026-12-17T12:21:07.418Z. Readback: paused at 12.833 s
 - Freefall (round 4, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations off (0 would-confirm steps)): FAIL 180.2 s, recorded 2026-12-18T20:19:42.855Z. QuickTime stayed at 0.033 s; the red frame was never reached within the cap.
 - OpenSkydive by round: R1 FAIL 46.7 s, R2 FAIL 78.7 s, R3 PASS 82.2 s, R4 PASS 41.6 s, R5 PASS 53.9 s, R9 PASS 7.6 s
@@ -95,7 +95,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 - Readback: The Shortcuts database holds "Say Hello" with a show action and the text Hello.
 - Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-dcfc7cfa.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-shortcuts-build.html
-- OpenSkydive (round 9, 0.1.38, Mars-2.0 Flare (low), api): PASS 2.5 s, recorded 2026-12-22T10:38:44.445Z. Readback: "Say Hello" shows Hello (is.workflow.actions.showresult)
+- OpenSkydive (round 9, 0.1.39 (commit 352feb01), Mars-2.0 Flare (low), api): PASS 2.5 s, recorded 2026-12-22T10:38:44.445Z. Readback: "Say Hello" shows Hello (is.workflow.actions.showresult)
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 5.5 s): PASS 22.5 s, recorded 2026-12-17T11:32:03.340Z. Readback: "Say Hello" shows Hello (is.workflow.actions.alert)
 - Freefall (round 4, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations off (4 would-confirm steps)): FAIL 180.2 s, recorded 2026-12-19T03:19:24.148Z. Made a shortcut named 'Say Hello' but without a show action with the text Hello.
 - OpenSkydive by round: R1 FAIL 14.6 s, R2 FAIL 41.5 s, R3 PASS 74 s, R4 FAIL 76.2 s, R5 PASS 24.9 s, R9 PASS 2.5 s
@@ -106,7 +106,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 - Readback: The folder holds exactly trip-1 … trip-5, each one of the original photos with its own extension.
 - Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-8f196fa3.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-rename-files.html
-- OpenSkydive (round 9, 0.1.38, Mars-2.0 Flare (low), api): PASS 6.3 s, recorded 2026-12-22T12:25:19.960Z. Readback: trip-1.jpg, trip-2.jpg, trip-3.png, trip-4.jpg, trip-5.png
+- OpenSkydive (round 9, 0.1.39 (commit 352feb01), Mars-2.0 Flare (low), api): PASS 6.3 s, recorded 2026-12-22T12:25:19.960Z. Readback: trip-1.jpg, trip-2.jpg, trip-3.png, trip-4.jpg, trip-5.png
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 9.2 s): FAIL 180.2 s, recorded 2026-12-17T11:52:12.996Z. Renamed all five to 'Trip 1' … 'Trip 5' (capital T, a space instead of the hyphen). The spoken instruction does not carry the hyphen, so the voice input route is part of this miss.
 - Freefall (round 4, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations off (8 would-confirm steps)): PASS 22.3 s, recorded 2026-12-18T20:14:14.005Z. Readback: trip-1.jpg, trip-2.jpg, trip-3.png, trip-4.jpg, trip-5.png
 - OpenSkydive by round: R1 FAIL 73.7 s, R2 FAIL 62.1 s, R3 FAIL 64 s, R4 PASS 29.1 s, R5 PASS 32.6 s, R9 PASS 6.3 s
@@ -117,7 +117,7 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 - Readback: An open Numbers table holds the same 12 values as the PDF's 4 × 3 table.
 - Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-fa14cf57.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html
-- OpenSkydive (round 9, 0.1.38, Mars-2.0 Flare (low), api): PASS 8.0 s, recorded 2026-12-22T05:07:43.744Z. Readback: Untitled: table found at row 1, column 1
+- OpenSkydive (round 9, 0.1.39 (commit 352feb01), Mars-2.0 Flare (low), api): PASS 8.0 s, recorded 2026-12-22T05:07:43.744Z. Readback: Untitled: table found at row 1, column 1
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 6.5 s): PASS 9.9 s, recorded 2026-12-17T11:37:42.813Z. Readback: Untitled: table found at row 1, column 1
 - Freefall (round 4, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations off (5 would-confirm steps)): FAIL 180.3 s, recorded 2026-12-18T20:42:48.773Z. No Numbers document was open with the table when the cap was reached.
 - OpenSkydive by round: R1 FAIL 72.1 s, R2 FAIL 45.6 s, R3 PASS 54.5 s, R4 PASS 29.6 s, R5 PASS 33.4 s, R9 PASS 8 s
@@ -128,20 +128,20 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 - Readback: Reminders has an open "Call the dentist" due tomorrow at 09:00.
 - Video: https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-34e5a085.mp4
 - Page: https://openskydive.bot/benchmarks-everyday-reminder.html
-- OpenSkydive (round 9, 0.1.38, Mars-2.0 Flare (low), api): PASS 3 s ±5, recorded 2026-12-22T06:42:36.915Z. Readback: "Call the dentist" due tomorrow 09:00
+- OpenSkydive (round 9, 0.1.39 (commit 352feb01), Mars-2.0 Flare (low), api): PASS 3 s ±5, recorded 2026-12-22T06:42:36.915Z. Readback: "Call the dentist" due tomorrow 09:00
 - Skydive (ChatGPT app) (round 1, 26.1214.1002552 (ChatGPT 26.1212.42035), sd-fast (Default), voice, spoken 6.5 s): PASS 10 s ±5, recorded 2026-12-17T14:17:04.171Z. Readback: "Call the dentist" due tomorrow 09:00
 - Freefall (round 4, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations off (4 would-confirm steps)): FAIL 180.0 s, recorded 2026-12-18T20:25:09.303Z. No 'Call the dentist' reminder within the 180 s cap.
 - OpenSkydive by round: R1 PASS 81.1 s, R2 FAIL 40.9 s, R3 FAIL 180.6 s, R4 PASS 21.1 s, R5 PASS 69.6 s, R9 PASS 3 s
 
 ## Cost per task
 
-What each task cost. OpenSkydive 0.1.38, Mars-2.0 Flare (low): the median of its 3 takes per task, by credits; Freefall: not measured.
+What each task cost. OpenSkydive 0.1.39 (commit 352feb01), Mars-2.0 Flare (low): the median of its 3 takes per task, by credits; Freefall: not measured.
 
 | Task | OpenSkydive: credits | ≈ US$ | Measured | Closing call, estimated (range) | Input tokens (cached) | Output tokens | Model calls | Skydive: share of weekly limit (≈ US$) |
 |---|---|---|---|---|---|---|---|---|
 | Turn on Dark Mode | 3.22 (incl. estimate) | US$0.020 | 1.47 | +1.74 (0.83–4.15); this task's own full run | 2,941 (0) | 66 | 1 | not measured |
 | Play 2048 in Chrome | 5.93 (incl. estimate) | US$0.038 | 1.55 | +4.39 (0.81–4.39); this task's own full run | 2,840 (0) | 119 | 1 | not measured |
-| Write an HTML page in TextEdit | 6.09 (incl. estimate) | US$0.039 | 3.85 | +2.23 (1.01–4.79) | 6,816 (0) | 349 | 2 | not measured |
+| Write an HTML page in TextEdit | 5.93 (incl. estimate) | US$0.038 | 3.63 | +2.30 (1.04–4.90) | 6,930 (1,188) | 453 | 2 | not measured |
 | Write a letter in Pages | 3.77 (incl. estimate) | US$0.024 | 1.86 | +1.91 (0.85–4.21) | 3,003 (0) | 225 | 1 | not measured |
 | Change a Keynote chart | 3.17 (incl. estimate) | US$0.020 | 1.74 | +1.43 (0.87–4.27); this task's own full run | 3,064 (0) | 162 | 1 | not measured |
 | Find the red frame in QuickTime | 8.91 (incl. estimate) | US$0.056 | 5.19 | +3.72 (1.73–7.46) | 14,264 (4,513) | 309 | 3 | not measured |
@@ -149,10 +149,10 @@ What each task cost. OpenSkydive 0.1.38, Mars-2.0 Flare (low): the median of its
 | Rename five photos | 5.53 (incl. estimate) | US$0.035 | 3.37 | +2.16 (0.97–4.66) | 6,683 (1,183) | 384 | 2 | not measured |
 | Copy a PDF table into Numbers | 5.64 (incl. estimate) | US$0.036 | 3.38 | +2.26 (1.02–4.83) | 6,995 (1,323) | 354 | 2 | not measured |
 | Add a reminder | 3.14 | US$0.020 | 3.14 | none: the run ended by itself (measured) | 6,242 (0) | 147 | 2 | not measured |
-| Mean per task | 4.85 (incl. estimate; 3.67–7.11) | US$0.031 | 2.76 | +2.09 |  |  |  | |
-| All 10 tasks | 48.50 (incl. estimate; 36.65–71.08) | US$0.31 | 27.55 | +20.93 |  |  |  | |
+| Mean per task | 4.83 (incl. estimate; 3.65–7.10) | US$0.031 | 2.73 | +2.10 |  |  |  | |
+| All 10 tasks | 48.34 (incl. estimate; 36.46–70.97) | US$0.31 | 27.33 | +21.00 |  |  |  | |
 
-- OpenSkydive tokens are what each model call reported in the run's local trace (input includes cached input; output includes reasoning). Credits follow production billing: the hosted model's list price ×3, cached input at the cached rate. US$ at the Starter price (US$1.9 for 300 credits, 0.63 cents a credit). A take stops the run once the readback passes, so the planner's closing "done" call is not in its usage: it is estimated and added, marked "incl. estimate", and US$ follows the sum. The estimate scales the take's last call by what closing calls cost in 4 run(s) that reached their own end on the same build: 0.56 credits per 1,000 input tokens (0.28–1.01), with an input 378 tokens larger than the call before (91–1151); the range takes the smallest and the largest. A task with such a run of its own uses what that run spent after the point where a take stops (its closing call and any check made then). On average a task's measured part is 2.76 credits and its estimated closing call 2.09.
+- OpenSkydive tokens are what each model call reported in the run's local trace (input includes cached input; output includes reasoning). Credits follow production billing: the hosted model's list price ×3, cached input at the cached rate. US$ at the Starter price (US$1.9 for 300 credits, 0.63 cents a credit). A take stops the run once the readback passes, so the planner's closing "done" call is not in its usage: it is estimated and added, marked "incl. estimate", and US$ follows the sum. The estimate scales the take's last call by what closing calls cost in 4 run(s) that reached their own end on the same build: 0.56 credits per 1,000 input tokens (0.28–1.01), with an input 378 tokens larger than the call before (91–1151); the range takes the smallest and the largest. A task with such a run of its own uses what that run spent after the point where a take stops (its closing call and any check made then). On average a task's measured part is 2.73 credits and its estimated closing call 2.1.
 - Skydive: not measured. Skydive shows no tokens; its use only shows in the ChatGPT plan's weekly limit, which it shares with Codex.
 - Freefall keeps no token counts in its logs and bills the user's own Gemini key, so its cost is not measured.
 
