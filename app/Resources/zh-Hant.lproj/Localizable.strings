@@ -304,7 +304,7 @@
 "Vocabulary" = "詞庫";
 "Speak replies aloud" = "語音播報回覆";
 "Voice feedback" = "語音回饋";
-"Mars says what it starts, how it goes and the result in a Gemini voice: with Live video on (Settings > Model) the live model speaks itself; otherwise short lines are spoken through your plan, about 0.3 credits a task. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off." = "Mars 會用 Gemini 的聲音說出開始做什麼、進度如何、結果怎樣：開啟即時影像（設定 > 模型）時由即時模型自己說；否則用方案點數唸幾句簡短的話，每個任務約 0.3 點。直接說話即可打斷；說「別說話了」或點指令列的喇叭按鈕即可關閉。";
+"Mars says what it starts, how it goes and the result in the voice picked below, never a system voice: with Live video on (Settings > Model) the live model speaks itself; otherwise short lines are spoken through your plan. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off." = "Mars 會用下面選的聲音說出開始做什麼、進度和結果，從不使用系統合成聲：開啟即時影像（設定 > 模型）時由即時模型自己說；否則透過你的方案朗讀簡短的句子。說話即可打斷；說「別說話了」或點命令列的揚聲器按鈕可關閉。";
 "Voice feedback is on: click to mute" = "語音回饋已開啟：按一下靜音";
 "Voice feedback is off: click to turn it on" = "語音回饋已關閉：按一下開啟";
 "Voice feedback on" = "語音回饋已開啟";
@@ -944,8 +944,13 @@
 "Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR." = "斷線、額度用完或回應太慢時，Mars 語音會把這次輸入交給你已下載的最佳本機模型，在這台 Mac 上執行，不耗額度。尚未下載模型時會自動下載一個：記憶體 16 GB 以上下載 Qwen3-ASR，否則下載 X-ASR。";
 
 /* Voice menu > Voice output (VoiceOutput.swift) */
-"Voice output · Live video only" = "語音輸出 · 僅即時影像";
-"Model's own voice" = "模型預設聲音";
+"Voice output" = "語音輸出";
+"Default voice" = "預設聲音";
+"Voices" = "聲音";
+"Preview" = "試聽";
+"Doubao" = "豆包";
+"Sign in to hear the voices" = "登入後才能試聽聲音";
+"Mars speaks in this voice. You can also say \"switch to a male voice\" or \"switch to Yuanshan\". Previews are free; spoken feedback costs about 0.3 credits a task in a Gemini voice and about 1 in a Doubao voice." = "Mars 用這個聲音說話。也可以直接說「換成男聲」或「換成遠山」。試聽免費；語音回饋在 Gemini 聲音下每個任務約 0.3 點數，豆包聲音約 1 點數。";
 "Female" = "女聲";
 "Male" = "男聲";
 "Voice feedback needs a signed-in plan" = "語音回饋需要登入並有方案";

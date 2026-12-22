@@ -1,7 +1,8 @@
-// The "Voice output" section of the Voice menu (founder 2026-12-22): which Gemini Live voice the live model speaks
-// with. The service keeps it (config.json agent.voice, src/agent/voiceconf.js): GET /agent/voice lists the voices
-// and the one in use, POST /agent/voice {name} picks one, from the next task. Mars changes the same setting when
-// the user says "换个声音" (change_settings). Only a live-video planner speaks (SpeechOutput.swift).
+// The voice OpenSkydive speaks in (founder 2026-12-22): one catalog of Gemini and Doubao voices, kept by the service
+// (config.json agent.voice, src/agent/voiceconf.js) and shared by the Voice menu's "Voice output" section, the
+// Settings > Voice picker (VoicePicker.swift) and the agent, which switches it when the user says "换成男声".
+// GET /agent/voice lists the voices and the one in use, POST /agent/voice {name} picks one, and
+// POST /agent/voice/preview {name, lang} returns a free sample that plays through SpeechOutput. Never a system voice.
 import Foundation
 import SwiftUI
 
@@ -11,28 +12,63 @@ final class VoiceOutput: ObservableObject {
 
     struct Voice: Decodable, Hashable {
         let name: String
-        let style: String
+        let label: [String: String]
+        let style: [String: String]
         let gender: String
+        let provider: String
     }
     private struct State: Decodable {
         let name: String
         let voices: [Voice]
     }
+    private struct Sample: Decodable {
+        let audio: String?
+        let rate: Double?
+        let error: String?
+    }
 
     @Published private(set) var name = ""
     @Published private(set) var voices: [Voice] = []
+    /// The voice whose sample is loading or playing, and why the last sample failed.
+    @Published private(set) var previewing: String?
+    @Published private(set) var previewError: String?
 
-    private var base: URL { URL(string: "http://127.0.0.1:\(AppSettings.shared.servicePort)/agent/voice")! }
+    private var port: Int { AppSettings.shared.servicePort }
+    private var base: URL { URL(string: "http://127.0.0.1:\(port)/agent/voice")! }
 
     func refresh() { Task { await load(URLRequest(url: base)) } }
 
     func pick(_ voice: String) {
-        var request = URLRequest(url: base)
+        name = voice
+        Task { await load(post(base, ["name": voice.isEmpty ? "default" : voice])) }
+    }
+
+    /// Plays the voice's sample in the language the app shows.
+    func preview(_ voice: String) {
+        let lang = AppLanguage.running.hasPrefix("zh") ? "zh" : "en"
+        previewing = voice
+        previewError = nil
+        Task {
+            defer { if previewing == voice { previewing = nil } }
+            guard let (data, _) = try? await URLSession.shared.data(for: post(base.appendingPathComponent("preview"), ["name": voice, "lang": lang])),
+                  let sample = try? JSONDecoder().decode(Sample.self, from: data) else { previewError = String(ui: "Voice feedback is unavailable right now"); return }
+            guard let audio = sample.audio.flatMap({ Data(base64Encoded: $0) }) else {
+                previewError = ["signed_out", "unauthorized"].contains(sample.error ?? "")
+                    ? String(ui: "Sign in to hear the voices") : String(ui: "Voice feedback is unavailable right now")
+                return
+            }
+            SpeechOutput.shared.stop("preview")
+            SpeechOutput.shared.play(audio, rate: sample.rate ?? 24000, key: "preview-\(voice)-\(Date().timeIntervalSince1970)")
+        }
+    }
+
+    private func post(_ url: URL, _ body: [String: String]) -> URLRequest {
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: ["name": voice.isEmpty ? "default" : voice])
-        name = voice
-        Task { await load(request) }
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        request.timeoutInterval = 35
+        return request
     }
 
     private func load(_ request: URLRequest) async {
@@ -43,17 +79,17 @@ final class VoiceOutput: ObservableObject {
         voices = state.voices
     }
 
-    /// "Kore · Female, firm"; the model's own voice for "".
+    /// The voice's name in the language the app shows; "Default voice" for "".
     static func title(_ v: Voice) -> Text {
-        v.name.isEmpty ? Text("Model's own voice") : Text(verbatim: v.name)
+        v.name.isEmpty ? Text("Default voice") : Text(verbatim: v.label[AppLanguage.running] ?? v.label["en"] ?? v.name)
     }
 
+    /// "Female · Gemini · Calm".
     static func detail(_ v: Voice) -> Text? {
-        switch v.gender {
-        case "female": Text("Female")
-        case "male": Text("Male")
-        default: nil
-        }
+        let gender = v.gender == "male" ? String(ui: "Male") : String(ui: "Female")
+        let provider = v.provider == "doubao" ? String(ui: "Doubao") : "Gemini"
+        let style = v.style[AppLanguage.running] ?? v.style["en"]
+        return Text(verbatim: [gender, provider, style].compactMap { $0 }.joined(separator: " · "))
     }
 }
 

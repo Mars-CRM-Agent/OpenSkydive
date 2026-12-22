@@ -1,5 +1,6 @@
 // Settings > Voice: first the voice model cards (VoiceLocalSection: local, built-in and online, to
-// download, use, set up or delete), then realtime audio, listen on open, the vocabulary, the rewrite and point shots.
+// download, use, set up or delete), then realtime audio, listen on open, the vocabulary, the rewrite, the voice Mars
+// speaks in (VoicePicker) and point shots.
 import SwiftUI
 
 struct VoiceSettingsSection: View {
@@ -21,13 +22,14 @@ struct VoiceSettingsSection: View {
         Section("Voice") {
             Toggle("Start listening when the command bar opens", isOn: $settings.listenOnOpen)
             Toggle("Voice feedback", isOn: $settings.speakReplies)
-            Text("Mars says what it starts, how it goes and the result in a Gemini voice: with Live video on (Settings > Model) the live model speaks itself; otherwise short lines are spoken through your plan, about 0.3 credits a task. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off.")
+            Text("Mars says what it starts, how it goes and the result in the voice picked below, never a system voice: with Live video on (Settings > Model) the live model speaks itself; otherwise short lines are spoken through your plan. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off.")
                 .font(.caption).foregroundStyle(.secondary)
             VocabularyRow(settings: settings)
             Toggle("Rewrite what I say before sending", isOn: $settings.voiceRewrite)
             Text("The agent's model fixes misheard words against the vocabulary, adds punctuation and drops filler words, in the same call that checks a take is meant for the agent.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        VoicePicker()
         PointSettingsSection(settings: settings)
         }
     }

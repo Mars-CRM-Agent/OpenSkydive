@@ -59,7 +59,7 @@ public sealed partial class VoiceMenuCard : Grid
         foreach (var m in LocalVoiceModels.Shared.Installed)
             rows.Children.Add(Pick(m.DisplayName, LocalVoiceModels.Prefix + m.Id, Loc.T("Voice_Local")));
         rows.Children.Add(MenuRows.Row(Loc.T("VoiceMenu_Download"), false, () => { onClose(); openVoiceSettings(); }));
-        // The live model's voice (VoiceOutput.cs), right below the input models.
+        // The voice Mars speaks in (VoiceOutput.cs), right below the input models.
         rows.Children.Add(MenuRows.Separator());
         rows.Children.Add(MenuRows.Header(Loc.T("VoiceOutput_Header")));
         foreach (var v in VoiceOutput.Voices)

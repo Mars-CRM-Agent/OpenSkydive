@@ -2,7 +2,7 @@
 // checkmarks, the voice input model (Apple on this Mac, Mars Voice in the account's cloud, Doubao streaming ASR
 // 2.0 on Volcengine, realtime audio straight to the agent through Gemini Live, or a local model downloaded in Settings) and, for Apple, the recognition language. Picking Doubao without
 // an App ID and Access Token, or asking for more local models, opens Settings > Voice, where each model
-// is set up. Below the input models, "Voice output" picks the live model's voice (VoiceOutput.swift).
+// is set up. Below the input models, "Voice output" picks the voice Mars speaks in (VoiceOutput.swift).
 import SwiftUI
 
 struct VoiceMenu: View {
@@ -63,7 +63,7 @@ struct VoiceMenu: View {
             showVoiceSettings()
         }
         separator
-        header("Voice output · Live video only")
+        header("Voice output")
         VoiceOutputRows(dismiss: dismiss)
         if settings.speechEngine == "apple" || settings.speechEngine == MarsVoice.engine {
             separator

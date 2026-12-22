@@ -91,7 +91,7 @@
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>回復預設快速鍵</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 語音辨識</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>語音回饋</value></data>
-  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>語音回饋：Mars 會用 Gemini 的聲音說出開始做什麼、進度如何、結果怎樣。開啟即時影像（設定 &gt; 模型）時由即時模型自己說；否則用方案點數唸幾句簡短的話，每個任務約 0.3 點。直接說話即可打斷；說「別說話了」或點指令列的喇叭按鈕即可關閉。</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>語音回饋：Mars 會用下面選的聲音說出開始做什麼、進度和結果，從不使用系統合成聲。開啟即時影像（設定 &gt; 模型）時由即時模型自己說；否則透過你的方案朗讀簡短的句子。說話即可打斷；說「別說話了」或點命令列的揚聲器按鈕可關閉。</value></data>
   <data name="Voice_FeedbackOn" xml:space="preserve"><value>語音回饋已開啟</value></data>
   <data name="Voice_FeedbackOff" xml:space="preserve"><value>語音回饋已關閉</value></data>
   <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>語音回饋已開啟：按一下靜音</value></data>
@@ -762,10 +762,15 @@
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**中英混說最準**，並**用你的詞彙表**認出產品名；每次停頓後出字；約需 2 GB 記憶體</value></data>
   <data name="Rt_Fastandaccurate" xml:space="preserve"><value>又快又準</value></data>
   <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**中英混說辨識準**，**附標點**，占用記憶體少；每次停頓後出字；int8</value></data>
-  <data name="VoiceOutput_Header" xml:space="preserve"><value>語音輸出 · 僅即時影像</value></data>
-  <data name="VoiceOutput_Default" xml:space="preserve"><value>模型預設聲音</value></data>
+  <data name="VoiceOutput_Header" xml:space="preserve"><value>語音輸出</value></data>
+  <data name="VoiceOutput_Default" xml:space="preserve"><value>預設聲音</value></data>
   <data name="VoiceOutput_Female" xml:space="preserve"><value>女聲</value></data>
   <data name="VoiceOutput_Male" xml:space="preserve"><value>男聲</value></data>
   <data name="Voice_NeedsPlan" xml:space="preserve"><value>語音回饋需要登入並有方案</value></data>
   <data name="Voice_Unavailable" xml:space="preserve"><value>語音回饋暫時無法使用</value></data>
+  <data name="VoiceOutput_Voices" xml:space="preserve"><value>聲音</value></data>
+  <data name="VoiceOutput_Preview" xml:space="preserve"><value>試聽</value></data>
+  <data name="VoiceOutput_Doubao" xml:space="preserve"><value>豆包</value></data>
+  <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登入後才能試聽聲音</value></data>
+  <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用這個聲音說話。也可以直接說「換成男聲」或「換成遠山」。試聽免費；語音回饋在 Gemini 聲音下每個任務約 0.3 點數，豆包聲音約 1 點數。</value></data>
 </root>

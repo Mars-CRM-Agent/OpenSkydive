@@ -91,7 +91,7 @@
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>恢复默认快捷键</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 语音识别</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>语音反馈</value></data>
-  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>语音反馈：Mars 会用 Gemini 的声音说出开始做什么、进展如何、结果怎样。打开实时视频（设置 &gt; 模型）时由实时模型自己说；否则用套餐额度念几句简短的话，每个任务约 0.3 积分。直接说话即可打断；说“别说话了”或点指令栏的喇叭按钮即可关闭。</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>语音反馈：Mars 会用下面选的声音说出开始做什么、进展和结果，从不使用系统合成声。打开实时视频（设置 &gt; 模型）时由实时模型自己说；否则通过你的套餐朗读简短的句子。说话即可打断；说「别说话了」或点命令条的扬声器按钮可关闭。</value></data>
   <data name="Voice_FeedbackOn" xml:space="preserve"><value>语音反馈已打开</value></data>
   <data name="Voice_FeedbackOff" xml:space="preserve"><value>语音反馈已关闭</value></data>
   <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>语音反馈已打开：点按静音</value></data>
@@ -762,10 +762,15 @@
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**中英混说最准**，并**用你的词汇表**认出产品名；每次停顿后出字；约需 2 GB 内存</value></data>
   <data name="Rt_Fastandaccurate" xml:space="preserve"><value>又快又准</value></data>
   <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**中英混说识别准**，**自带标点**，占用内存少；每次停顿后出字；int8</value></data>
-  <data name="VoiceOutput_Header" xml:space="preserve"><value>语音输出 · 仅实时视频</value></data>
-  <data name="VoiceOutput_Default" xml:space="preserve"><value>模型默认声音</value></data>
+  <data name="VoiceOutput_Header" xml:space="preserve"><value>语音输出</value></data>
+  <data name="VoiceOutput_Default" xml:space="preserve"><value>默认声音</value></data>
   <data name="VoiceOutput_Female" xml:space="preserve"><value>女声</value></data>
   <data name="VoiceOutput_Male" xml:space="preserve"><value>男声</value></data>
   <data name="Voice_NeedsPlan" xml:space="preserve"><value>语音反馈需要登录并有套餐</value></data>
   <data name="Voice_Unavailable" xml:space="preserve"><value>语音反馈暂时不可用</value></data>
+  <data name="VoiceOutput_Voices" xml:space="preserve"><value>声音</value></data>
+  <data name="VoiceOutput_Preview" xml:space="preserve"><value>试听</value></data>
+  <data name="VoiceOutput_Doubao" xml:space="preserve"><value>豆包</value></data>
+  <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登录后才能试听声音</value></data>
+  <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用这个声音说话。也可以直接说「换成男声」或「换成远山」。试听免费；语音反馈在 Gemini 声音下每个任务约 0.3 积分，豆包声音约 1 积分。</value></data>
 </root>

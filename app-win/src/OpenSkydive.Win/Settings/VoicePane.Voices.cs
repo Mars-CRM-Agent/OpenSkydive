@@ -1,0 +1,71 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using OpenSkydive.CommandBar;
+using OpenSkydive.Win.Shell;
+
+namespace OpenSkydive.Win.Settings;
+
+/// <summary>
+/// Settings &gt; Voice &gt; Voices (macOS VoicePicker.swift; founder 2026-12-22: "在设置 &gt; Voice 里加「声音」选择包，列出可选的
+/// Gemini 和豆包音色，可试听"): every catalog voice with its gender, provider and style, the one in use checked, and a
+/// Preview button that plays its sample. Same data as the Voice menu and the agent's voice switch (VoiceOutput.cs).
+/// </summary>
+internal sealed partial class VoicePane
+{
+    readonly StackPanel voicesHost = new() { Spacing = 4 };
+    readonly TextBlock voicesNote = WindowChrome.MakeGroupFooter("");
+
+    UIElement BuildVoicesSection()
+    {
+        var section = new StackPanel { Spacing = 4 };
+        section.Children.Add(WindowChrome.MakeSectionLabel(Loc.T("VoiceOutput_Voices")));
+        section.Children.Add(voicesHost);
+        section.Children.Add(voicesNote);
+        section.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("VoiceOutput_PickerDetail")));
+        VoiceOutput.Changed += () => root.DispatcherQueue.TryEnqueue(RenderVoices);
+        VoiceOutput.Refresh();
+        RenderVoices();
+        return section;
+    }
+
+    void RenderVoices()
+    {
+        var rows = new List<UIElement>();
+        foreach (var v in VoiceOutput.Voices)
+        {
+            var voice = v;
+            var check = new FontIcon { Glyph = VoiceOutput.Name == v.Name ? "\uE73E" : "", FontSize = 12, Width = 16, Foreground = new SolidColorBrush(WindowChrome.TextPrimary) };
+            var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(new TextBlock { Text = VoiceOutput.Title(v), FontSize = 13, Foreground = new SolidColorBrush(WindowChrome.TextPrimary) });
+            if (v.Name.Length > 0 && VoiceOutput.Detail(v) is { } detail) text.Children.Add(WindowChrome.MakeCaption(detail, 11));
+            var row = new Grid { ColumnSpacing = 10, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(check);
+            Grid.SetColumn(text, 1);
+            row.Children.Add(text);
+            if (v.Name.Length > 0)
+            {
+                Button? play = null;
+                play = WindowChrome.MakeMacButton(Loc.T("VoiceOutput_Preview"), async () =>
+                {
+                    play!.IsEnabled = false;
+                    voicesNote.Text = "";
+                    var failed = await VoiceOutput.Preview(voice.Name);
+                    play.IsEnabled = true;
+                    if (failed is not null) voicesNote.Text = failed;
+                });
+                play.Name = $"voicePicker.preview.{v.Name}";
+                play.Tapped += (_, e) => e.Handled = true; // a preview is not a pick
+                Grid.SetColumn(play, 2);
+                row.Children.Add(play);
+            }
+            row.Tapped += (_, e) => { if (e.OriginalSource is not Button) VoiceOutput.Pick(voice.Name); };
+            rows.Add(row);
+        }
+        voicesHost.Children.Clear();
+        if (rows.Count > 0) voicesHost.Children.Add(WindowChrome.MakeGroupedCard(rows, 40));
+    }
+}

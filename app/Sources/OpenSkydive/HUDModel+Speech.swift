@@ -1,5 +1,6 @@
-// Spoken feedback in the command bar (founder 2026-12-22): only a live-video planner speaks, with its own voice
-// (Gemini Live, Mars-Live, Doubao Seed-Realtime; SpeechOutput.swift plays it). In screenshot mode the bar is silent.
+// Spoken feedback in the command bar (founder 2026-12-22), always in a Gemini or Doubao voice, never a system voice:
+// a live-video planner speaks itself (Gemini Live, Mars-Live, Doubao Seed-Realtime); otherwise the service speaks
+// short lines through the account's speech route (src/agent/tts.js). SpeechOutput.swift plays both.
 // The user talks over the voice to interrupt it, turns it off with the speaker button, Settings > Voice, or by saying
 // "别说话了", and on again with "打开语音反馈".
 import Foundation
