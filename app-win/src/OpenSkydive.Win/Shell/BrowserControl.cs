@@ -23,12 +23,20 @@ public static class BrowserControl
 
     /// <summary>Raised after a browser was turned on or off here: the command bar drops its offer once that browser is on.</summary>
     public static event Action<string, bool>? Changed;
-    static string? confirmRequest;
+    static (string Id, DateTime At)? confirmRequest;
 
     /// <summary>The command bar's "Turn On …" offer: Settings › Browsers opens and asks at once to turn <paramref name="id"/> on,
     /// as one press on the macOS card asks to confirm.</summary>
-    public static void RequestConfirm(string id) => confirmRequest = id;
-    public static string? TakeConfirmRequest() { var r = confirmRequest; confirmRequest = null; return r; }
+    public static void RequestConfirm(string id) => confirmRequest = (id, DateTime.UtcNow);
+
+    /// <summary>The browser to ask about, once: taken by the page on screen when its list is in. A request older than a minute
+    /// (the service never answered) is dropped, so a later visit to the page never asks out of the blue.</summary>
+    public static string? TakeConfirmRequest()
+    {
+        var r = confirmRequest;
+        confirmRequest = null;
+        return r is { } q && DateTime.UtcNow - q.At < TimeSpan.FromMinutes(1) ? q.Id : null;
+    }
 
     static string ConfigPath
     {

@@ -25,8 +25,6 @@ internal static class BrowsersPane
         root.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Browsers_Footer")));
         listHost.Children.Add(WindowChrome.MakeCaption(Loc.T("Browsers_Looking"), 12));
         List<Row>? rows = null;
-        // Opened from the command bar's offer: ask about that browser as soon as the list is in.
-        var ask = BrowserControl.TakeConfirmRequest();
 
         void Render()
         {
@@ -65,7 +63,16 @@ internal static class BrowsersPane
                 catch { await Task.Delay(2000); }
             }
             Render();
-            if (ask is not null && rows?.Find(r => r.Id == ask) is { } row && !BrowserControl.Enabled().Contains(ask) && root.XamlRoot is not null)
+            // Opened from the command bar's offer: the page asks about that browser once its list is in and it is on screen
+            // (the list can arrive before the new Settings window has laid the page out).
+            if (root.IsLoaded) _ = AskIfRequested();
+            else root.Loaded += (_, _) => _ = AskIfRequested();
+        }
+
+        async Task AskIfRequested()
+        {
+            if (rows is null || root.XamlRoot is null) return;
+            if (BrowserControl.TakeConfirmRequest() is { } ask && rows.Find(r => r.Id == ask) is { } row && !BrowserControl.Enabled().Contains(ask))
             {
                 await BrowserControl.ConfirmAndEnable(root.XamlRoot, row.Id, row.Name);
                 Render();

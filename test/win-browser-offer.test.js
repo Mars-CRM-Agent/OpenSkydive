@@ -28,11 +28,14 @@ test("one press on the offer asks to confirm that browser", () => {
   const bar = win("CommandBar/HudWindow.cs");
   assert.match(bar, /TurnOnBrowser = id => \{ BrowserControl\.RequestConfirm\(id\); SettingsPanes\.Request\(SettingsPaneId\.Browsers\)/);
   const pane = win("Settings/BrowsersPane.cs");
-  const ask = pane.indexOf("BrowserControl.TakeConfirmRequest()");
-  const load = pane.indexOf("async Task Load()");
-  assert.ok(ask >= 0 && ask < load, "the request is taken when the page is built, so a later visit never asks again");
-  assert.match(pane, /await BrowserControl\.ConfirmAndEnable\(root\.XamlRoot, row\.Id, row\.Name\)/);
-  assert.match(pane, /!BrowserControl\.Enabled\(\)\.Contains\(ask\)/, "a browser already on is not asked about");
+  // The list can arrive before the new Settings window lays the page out: ask once the page is loaded.
+  assert.match(pane, /if \(root\.IsLoaded\) _ = AskIfRequested\(\);\s*else root\.Loaded \+= \(_, _\) => _ = AskIfRequested\(\);/);
+  const ask = body(pane, "async Task AskIfRequested()", "\n        }\n");
+  assert.match(ask, /BrowserControl\.TakeConfirmRequest\(\) is \{ \} ask/);
+  assert.match(ask, /await BrowserControl\.ConfirmAndEnable\(root\.XamlRoot, row\.Id, row\.Name\)/);
+  assert.match(ask, /!BrowserControl\.Enabled\(\)\.Contains\(ask\)/, "a browser already on is not asked about");
+  // A request nobody took within a minute is dropped, so a later visit never asks out of the blue.
+  assert.match(win("Shell/BrowserControl.cs"), /DateTime\.UtcNow - q\.At < TimeSpan\.FromMinutes\(1\) \? q\.Id : null/);
 });
 
 test("the card drops the offer once that browser is on, wherever it was turned on", () => {
