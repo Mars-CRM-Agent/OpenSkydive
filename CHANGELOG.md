@@ -3,6 +3,13 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.44](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.44) - 2026-12-22
+
+### Fixed
+
+- **Windows: turning a browser back on from the command bar works smoothly.** When a task stops because a browser is turned off in Settings › Browsers, the "Turn On <browser>…" button now stays on the result until you use it instead of fading away after 20 seconds. One press opens the confirmation right away, the result no longer covers the confirmation, and the button disappears once the browser is on.
+- **Windows: Settings switches work with screen readers and the keyboard.** Every switch in Settings can now be found, read and flipped by screen readers and other accessibility tools, and with Space or Enter.
+
 ## [v0.1.43](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.43) - 2026-12-22
 
 ### What's New
