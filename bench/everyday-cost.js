@@ -80,7 +80,7 @@ function sums(med, n) {
 export function skydiveCost(s) {
   if (!s) return { status: "not_measured", reason: null };
   const ok = (s.batches ?? []).filter((b) => b.valid);
-  if (s.status !== "measured" || !ok.length) return { status: "not_measured", reason: s.reason ?? null, batches: s.batches ?? [] };
+  if (s.status !== "measured" || !ok.length) return { status: "not_measured", reason: s.reason ?? null };
   const n = ok.reduce((a, b) => a + b.tasks, 0), d = ok.reduce((a, b) => a + (b.used_after - b.used_before), 0);
   const per = (pts) => ({ weekly_percent: r(pts / n, 3), usd: r((pts / n) * USD_PER_WEEKLY_POINT, 3) });
   return { status: "measured", per_task: s.per_task ?? "batch average", tasks: n, points: d, batches: s.batches, plan: PLAN,

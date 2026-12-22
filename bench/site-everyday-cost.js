@@ -20,7 +20,7 @@ const T = {
     osd: (o) => `OpenSkydive tokens are what each model call reported in the run's local trace (input includes cached input; output includes reasoning). Credits follow production billing: the hosted model's list price ×3, cached input at the cached rate. US$ at the Starter price (US$${o.plan.usd} for ${o.plan.credits} credits, ${(o.usd_per_credit * 100).toFixed(2)} cents a credit). A take stops the run once the readback passes, so the planner's closing "done" call is not in its usage: it is estimated and added, marked "incl. estimate", and US$ follows the sum.${T.en.cal(o.cal, o.mean_per_task)}`,
     sky: (s) => (s.status === "measured"
       ? `Skydive shows no tokens; its cost is its share of the ChatGPT Pro weekly limit (shared by ChatGPT and Codex), read in whole percent before and after ${s.batches.filter((b) => b.valid).length} batch(es) of ${s.tasks} tasks with nothing else on the account, valued at US$200 a month / 4.28 weeks = US$${(s.usd_per_weekly_point * 100).toFixed(1)} per week. ${s.points} points over ${s.tasks} tasks: ${pct(s.estimate.weekly_percent)} a task (range ${pct(s.low.weekly_percent)}–${pct(s.high.weekly_percent)} for the rounding of the readings), ≈ ${usd(s.estimate.usd)} (${usd(s.low.usd)}–${usd(s.high.usd)}). This is an average over the batch, not a per-task reading.`
-      : `Skydive shows no tokens; its cost is measured as its share of the ChatGPT Pro weekly limit (US$200 a month / 4.28 weeks ≈ US$46.7 a week). Not measured yet${s.reason?.en ? `: ${s.reason.en}` : "."}`),
+      : `Skydive: not measured${s.reason?.en ? `. ${s.reason.en}` : "."}`),
     ff: "Freefall keeps no token counts in its logs and bills the user's own Gemini key, so its cost is not measured.",
   },
   "zh-CN": {
@@ -32,7 +32,7 @@ const T = {
     osd: (o) => `OpenSkydive 的 Token 取自运行本地 trace 里每次模型调用上报的用量（输入含缓存输入，输出含推理）。积分按生产计费：托管模型牌价 ×3，缓存输入按缓存价。美元按 Starter 价折算（US$${o.plan.usd} 买 ${o.plan.credits} 积分，每积分 ${(o.usd_per_credit * 100).toFixed(2)} 美分）。读回一通过 take 就停止运行，规划器最后报告“完成”的那次调用不在 take 的用量里：这里估算后加上并标“含估算”，美元按合计折算。${T["zh-CN"].cal(o.cal, o.mean_per_task)}`,
     sky: (s) => (s.status === "measured"
       ? `Skydive 不显示 Token；它的成本按占 ChatGPT Pro 周额度（ChatGPT 与 Codex 共用）的比例计：在账号无其他使用时，于 ${s.batches.filter((b) => b.valid).length} 批共 ${s.tasks} 个任务前后读取整数百分比，按每月 200 美元 / 4.28 周 = 每周 ${(s.usd_per_weekly_point * 100).toFixed(1)} 美元折算。${s.tasks} 个任务共 ${s.points} 个百分点：每任务 ${pct(s.estimate.weekly_percent)}（考虑读数取整，范围 ${pct(s.low.weekly_percent)}–${pct(s.high.weekly_percent)}），约 ${usd(s.estimate.usd)}（${usd(s.low.usd)}–${usd(s.high.usd)}）。这是批次平均，不是逐个任务的读数。`
-      : `Skydive 不显示 Token；它的成本按占 ChatGPT Pro 周额度的比例计（每月 200 美元 / 4.28 周 ≈ 每周 46.7 美元）。尚未测得${s.reason?.["zh-CN"] ? `：${s.reason["zh-CN"]}` : "。"}`),
+      : `Skydive：未测${s.reason?.["zh-CN"] ? `。${s.reason["zh-CN"]}` : "。"}`),
     ff: "Freefall 的日志不记录 Token，且用用户自己的 Gemini Key 计费，所以未测成本。",
   },
   "zh-TW": {
@@ -44,7 +44,7 @@ const T = {
     osd: (o) => `OpenSkydive 的 Token 取自執行本機 trace 中每次模型呼叫回報的用量（輸入含快取輸入，輸出含推理）。點數依正式環境計費：託管模型牌價 ×3，快取輸入以快取價計。美元依 Starter 價換算（US$${o.plan.usd} 買 ${o.plan.credits} 點數，每點 ${(o.usd_per_credit * 100).toFixed(2)} 美分）。讀回一通過 take 就停止執行，規劃器最後回報「完成」的那次呼叫不在 take 的用量裡：這裡估算後加上並標「含估算」，美元依合計換算。${T["zh-TW"].cal(o.cal, o.mean_per_task)}`,
     sky: (s) => (s.status === "measured"
       ? `Skydive 不顯示 Token；它的成本依占 ChatGPT Pro 每週額度（ChatGPT 與 Codex 共用）的比例計：在帳號無其他使用時，於 ${s.batches.filter((b) => b.valid).length} 批共 ${s.tasks} 個任務前後讀取整數百分比，依每月 200 美元 / 4.28 週 = 每週 ${(s.usd_per_weekly_point * 100).toFixed(1)} 美元換算。${s.tasks} 個任務共 ${s.points} 個百分點：每任務 ${pct(s.estimate.weekly_percent)}（考量讀數取整，範圍 ${pct(s.low.weekly_percent)}–${pct(s.high.weekly_percent)}），約 ${usd(s.estimate.usd)}（${usd(s.low.usd)}–${usd(s.high.usd)}）。這是批次平均，不是逐個任務的讀數。`
-      : `Skydive 不顯示 Token；它的成本依占 ChatGPT Pro 每週額度的比例計（每月 200 美元 / 4.28 週 ≈ 每週 46.7 美元）。尚未測得${s.reason?.["zh-TW"] ? `：${s.reason["zh-TW"]}` : "。"}`),
+      : `Skydive：未測${s.reason?.["zh-TW"] ? `。${s.reason["zh-TW"]}` : "。"}`),
     ff: "Freefall 的日誌不記錄 Token，且以使用者自己的 Gemini 金鑰計費，所以未測成本。",
   },
 };
