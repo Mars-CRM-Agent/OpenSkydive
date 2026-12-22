@@ -3,6 +3,22 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.40](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.40) - 2026-12-22
+
+### What's New
+
+- **A pen on your screen.** Ask OpenSkydive to circle, underline, box, tick or point an arrow at something ("circle where my mouse is", "圈出这里", "draw an arrow at this"), typed or spoken: it draws in red right on your screen for a few seconds, without moving your mouse, clicking or taking focus. It can also draw freehand strokes.
+
+### Fixed
+
+- When a task cannot be finished, the whole message is now in the language you used, not half in the app's interface language.
+- Windows: Alt+F4 on the command bar hides it instead of closing it for good, so the shortcut still brings it back.
+- Windows: the "service offline" label under the command bar is no longer cut off.
+
+### Improvements
+
+- The voice and model buttons under the command bar fit their text on Mac and Windows, with no empty gap before the arrow.
+
 ## [v0.1.39](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.39) - 2026-12-22
 
 ### What's New
