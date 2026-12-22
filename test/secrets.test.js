@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Engine } from "../src/engine.js";
-import { secureTarget, PasswordFieldError, fillPassword, hostOf, readSaved } from "../src/secrets/index.js";
+import { secureTarget, focusOnPassword, PasswordFieldError, fillPassword, hostOf, readSaved } from "../src/secrets/index.js";
 
 const SECRET = "hunter2-Ω";
 const BASE = { ax: async () => "0 window Login", frame: async () => Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 0x11, 8, 3, 0x30, 1, 0xcc, 0, 0, 0]), hash: async () => "h", lastSize: () => ({ width: 460, height: 816 }) };
@@ -82,4 +82,13 @@ test("saved passwords: macOS looks for an internet password, then a generic one;
   let input = null;
   assert.equal(await readSaved({ site: "x.com" }, { os: "win32", exec: async (f, a, o) => { input = o.input; return SECRET; } }), SECRET);
   assert.equal(input, "x.com\n");
+});
+
+test("fill_password follows the real keyboard focus, not the field the last click hit", async () => {
+  // macOS after a click on the password field and a Tab to the user field: the clicked field is secure, the focus is not.
+  assert.equal(await focusOnPassword({ typeTarget: async () => ({ found: true, secure: true, focus_secure: false }) }, "Google Chrome"), false);
+  assert.equal(await focusOnPassword({ typeTarget: async () => ({ found: true, secure: true, focus_secure: true }) }, "Google Chrome"), true);
+  // Windows answers the UIA focus as secure, with no focus_secure.
+  assert.equal(await focusOnPassword({ typeTarget: async () => ({ found: true, secure: true }) }, "Microsoft Edge"), true);
+  assert.equal(await focusOnPassword({}, "Notes"), false);
 });

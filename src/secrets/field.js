@@ -37,3 +37,15 @@ export class PasswordFieldError extends Error {
 export async function checkSecureTyping(x, app, opts) {
   if (await secureTarget(x, app, opts)) throw new PasswordFieldError(app);
 }
+
+// The keyboard focus in `app` is really on a password field, for fill_password: only the helper's answer counts
+// (macOS: focus_secure, the app's AX focus, not the field the last click hit, which a Tab moves away from; Windows:
+// secure, the UIA focus). A page's active element is not enough here (it may be another tab), so an executor without
+// typeTarget never fills a password.
+export async function focusOnPassword(x, app) {
+  if (typeof x?.typeTarget !== "function") return false;
+  try {
+    const t = await x.typeTarget(app);
+    return typeof t?.focus_secure === "boolean" ? t.focus_secure : t?.secure === true;
+  } catch { return false; }
+}
