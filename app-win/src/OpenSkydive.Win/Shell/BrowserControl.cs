@@ -21,6 +21,15 @@ public static class BrowserControl
     };
     const string Key = "browserControlOff";
 
+    /// <summary>Raised after a browser was turned on or off here: the command bar drops its offer once that browser is on.</summary>
+    public static event Action<string, bool>? Changed;
+    static string? confirmRequest;
+
+    /// <summary>The command bar's "Turn On …" offer: Settings › Browsers opens and asks at once to turn <paramref name="id"/> on,
+    /// as one press on the macOS card asks to confirm.</summary>
+    public static void RequestConfirm(string id) => confirmRequest = id;
+    public static string? TakeConfirmRequest() { var r = confirmRequest; confirmRequest = null; return r; }
+
     static string ConfigPath
     {
         get
@@ -69,6 +78,7 @@ public static class BrowserControl
             var tmp = ConfigPath + ".browsers.tmp";
             File.WriteAllText(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
             File.Move(tmp, ConfigPath, overwrite: true);
+            Changed?.Invoke(id, on);
             return true;
         }
         catch { return false; }
@@ -86,7 +96,10 @@ public static class BrowserControl
             CloseButtonText = Loc.T("Browsers_Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return false;
+        // The command bar's windows float above everything; they step back while the dialog is open so they never cover it.
+        OpenSkydive.CommandBar.HudWin32.StepBack(true);
+        try { if (await dialog.ShowAsync() != ContentDialogResult.Primary) return false; }
+        finally { OpenSkydive.CommandBar.HudWin32.StepBack(false); }
         return Set(id, true);
     }
 }
