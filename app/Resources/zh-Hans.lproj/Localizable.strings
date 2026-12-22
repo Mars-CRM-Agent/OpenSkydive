@@ -969,7 +969,7 @@
 "Delete my OpenSkydive data" = "删除我的 OpenSkydive 数据";
 "Delete my account" = "注销我的账号";
 "Now: signs out every device and deletes your memory, skills, uploaded logs and usage history. Your account, purchases, plan and credits stay." = "立即生效：退出所有设备的登录，删除你的记忆、技能、已上传的日志和使用记录。账号、购买记录、套餐和积分会保留。";
-"Deletes your account and everything in it, purchases and unused credits included, after 7 days. Every device is signed out now. A code goes to your email or phone first." = "7 天后删除你的账号及其中的全部内容，包括购买记录和未用完的积分。所有设备立即退出登录。提交前会先向你的邮箱或手机发送验证码。";
+"Deletes your account and everything in it, unused credits included, after 7 days. Orders stay only as anonymous billing records. Every device is signed out now. A code goes to your email or phone first." = "7 天后删除你的账号及其中的全部内容，包括未用完的积分。订单只以匿名账单记录保留。所有设备立即退出登录。提交前会先向你的邮箱或手机发送验证码。";
 "I understand this cannot be undone." = "我了解此操作无法撤销。";
 "Send code" = "发送验证码";
 "Send a new code" = "重新发送验证码";

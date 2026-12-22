@@ -91,7 +91,7 @@ struct AccountDeleteSheet: View {
     private func detail(_ s: DeletionScope) -> String {
         s == .data
             ? String(ui: "Now: signs out every device and deletes your memory, skills, uploaded logs and usage history. Your account, purchases, plan and credits stay.")
-            : String(ui: "Deletes your account and everything in it, purchases and unused credits included, after 7 days. Every device is signed out now. A code goes to your email or phone first.")
+            : String(ui: "Deletes your account and everything in it, unused credits included, after 7 days. Orders stay only as anonymous billing records. Every device is signed out now. A code goes to your email or phone first.")
     }
 
     /// The account level asks for the code first; then (and for the data level at once) the second confirmation.

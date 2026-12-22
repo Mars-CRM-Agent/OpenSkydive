@@ -381,8 +381,8 @@ and API key of the account out at once; this device then shows the signed-out pa
 |---|---|---|
 | When | at once | 7 days after the request (the cooling period); signing in again before then cancels it |
 | Proof | the device token | a code sent to the account's confirmed email or phone (none when it has neither) |
-| Deleted | devices and API keys, long-term memory, skills, uploaded logs, the usage log, notices, metered usage rows, pending sign-in codes, the signup source | the whole MarsDataAI account and every OpenSkydive record, orders and the running plan with its unused credits included |
-| Kept | the account, its orders (billing records), the running plan and its credits, and the one-time trial marker (so signing in again grants no second trial) | nothing in the account database; payment records stay with the payment provider (Stripe, Alipay, WeChat Pay) as their own records |
+| Deleted | devices and API keys, long-term memory, skills, uploaded logs, the usage log, notices, metered usage rows, pending sign-in codes, the signup source | the whole MarsDataAI account and every OpenSkydive record, the running plan with its unused credits included |
+| Kept | the account, its orders (billing records), the running plan and its credits, and the one-time trial marker (so signing in again grants no second trial) | orders, as anonymous billing records without the account (number, plan, amount, payment reference, times); the payment provider (Stripe, Alipay, WeChat Pay) keeps its own records. The support contact (Intercom) and the analytics mirror are deleted after the purge |
 
 The service routes (`src/account/deletion.js`): `POST /account/delete {scope: "data"}`, `POST /account/delete/code`, then
 `POST /account/delete {scope: "account", code}`. Only a success signs this device out (the token, synced skills and memory

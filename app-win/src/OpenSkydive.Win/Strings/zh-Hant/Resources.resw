@@ -786,7 +786,7 @@
   <data name="Account_DeleteDataTitle" xml:space="preserve"><value>刪除我的 OpenSkydive 資料</value></data>
   <data name="Account_DeleteDataDetail" xml:space="preserve"><value>立即生效：登出所有裝置，刪除你的記憶、技能、已上傳的記錄檔和使用紀錄。帳號、購買紀錄、方案和點數會保留。</value></data>
   <data name="Account_DeleteAccountTitle" xml:space="preserve"><value>刪除我的帳號</value></data>
-  <data name="Account_DeleteAccountDetail" xml:space="preserve"><value>7 天後刪除你的帳號及其中的所有內容，包括購買紀錄和未用完的點數。所有裝置會立即登出。送出前會先寄驗證碼到你的電子郵件或手機。</value></data>
+  <data name="Account_DeleteAccountDetail" xml:space="preserve"><value>7 天後刪除你的帳號及其中的所有內容，包括未用完的點數。訂單只以匿名帳務紀錄保留。所有裝置會立即登出。送出前會先寄驗證碼到你的電子郵件或手機。</value></data>
   <data name="Account_DeleteUnderstood" xml:space="preserve"><value>我了解此動作無法復原。</value></data>
   <data name="Account_DeleteSendCode" xml:space="preserve"><value>傳送驗證碼</value></data>
   <data name="Account_DeleteResend" xml:space="preserve"><value>重新傳送驗證碼</value></data>

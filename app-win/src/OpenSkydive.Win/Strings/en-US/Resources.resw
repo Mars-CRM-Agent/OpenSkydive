@@ -786,7 +786,7 @@
   <data name="Account_DeleteDataTitle" xml:space="preserve"><value>Delete my OpenSkydive data</value></data>
   <data name="Account_DeleteDataDetail" xml:space="preserve"><value>Now: signs out every device and deletes your memory, skills, uploaded logs and usage history. Your account, purchases, plan and credits stay.</value></data>
   <data name="Account_DeleteAccountTitle" xml:space="preserve"><value>Delete my account</value></data>
-  <data name="Account_DeleteAccountDetail" xml:space="preserve"><value>Deletes your account and everything in it, purchases and unused credits included, after 7 days. Every device is signed out now. A code goes to your email or phone first.</value></data>
+  <data name="Account_DeleteAccountDetail" xml:space="preserve"><value>Deletes your account and everything in it, unused credits included, after 7 days. Orders stay only as anonymous billing records. Every device is signed out now. A code goes to your email or phone first.</value></data>
   <data name="Account_DeleteUnderstood" xml:space="preserve"><value>I understand this cannot be undone.</value></data>
   <data name="Account_DeleteSendCode" xml:space="preserve"><value>Send code</value></data>
   <data name="Account_DeleteResend" xml:space="preserve"><value>Send a new code</value></data>

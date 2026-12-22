@@ -969,7 +969,7 @@
 "Delete my OpenSkydive data" = "刪除我的 OpenSkydive 資料";
 "Delete my account" = "刪除我的帳號";
 "Now: signs out every device and deletes your memory, skills, uploaded logs and usage history. Your account, purchases, plan and credits stay." = "立即生效：登出所有裝置，刪除你的記憶、技能、已上傳的記錄檔和使用紀錄。帳號、購買紀錄、方案和點數會保留。";
-"Deletes your account and everything in it, purchases and unused credits included, after 7 days. Every device is signed out now. A code goes to your email or phone first." = "7 天後刪除你的帳號及其中的所有內容，包括購買紀錄和未用完的點數。所有裝置會立即登出。送出前會先寄驗證碼到你的電子郵件或手機。";
+"Deletes your account and everything in it, unused credits included, after 7 days. Orders stay only as anonymous billing records. Every device is signed out now. A code goes to your email or phone first." = "7 天後刪除你的帳號及其中的所有內容，包括未用完的點數。訂單只以匿名帳務紀錄保留。所有裝置會立即登出。送出前會先寄驗證碼到你的電子郵件或手機。";
 "I understand this cannot be undone." = "我了解此動作無法復原。";
 "Send code" = "傳送驗證碼";
 "Send a new code" = "重新傳送驗證碼";
