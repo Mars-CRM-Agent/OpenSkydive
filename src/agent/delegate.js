@@ -19,6 +19,7 @@ import { resizeBar } from "./bar.js";
 import { changeSettings } from "./appsettings.js";
 import { lookupProductDocs } from "./product-docs.js";
 import { forwardPoints } from "../point/agent-tool.js";
+import { markScreen } from "../point/mark.js";
 import { agentName, resolveStep } from "../step.js";
 import { isDrawAction } from "../discovery/index.js";
 import { togetherPlans, drawsIn, actTogether } from "./together.js";
@@ -197,6 +198,7 @@ export class DelegateRun {
         : name === "resize_bar" ? await this.resize(args) : name === "change_settings" ? await this.changeSettings(args)
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
+        : name === "mark_screen" ? await this.markScreen(args)
         : together ? await actTogether(together.plans, (plan, cursor) => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.onStep(s, cursor) }))
           : await this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.onStep(s) });
     } catch (e) {
@@ -268,6 +270,11 @@ export class DelegateRun {
 
   async forwardPoints(args) {
     const note = await forwardPoints(this.rt.points, args);
+    return text(note, note.startsWith("error"));
+  }
+
+  async markScreen(args) {
+    const note = await markScreen({ args, context: this.context, emit: this.emit, points: this.rt.points });
     return text(note, note.startsWith("error"));
   }
 

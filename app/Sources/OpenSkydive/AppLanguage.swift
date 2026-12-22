@@ -16,8 +16,26 @@ extension String {
     /// for the l10n check, as it does for `String(localized:)`.
     init(ui resource: LocalizedStringResource) {
         var r = resource
-        r.locale = AppLanguage.locale
+        r.locale = AppLanguage.answerLocale ?? AppLanguage.locale
         self.init(localized: r)
+    }
+}
+
+extension AppLanguage {
+    /// The language of the words a result answers (a final event's `lang`, src/agent/narrate.js wordsLang): a Chinese
+    /// instruction gets an all-Chinese result card whatever the interface language (v0.1.36 had an English head).
+    @TaskLocal static var answer: String?
+
+    /// `body` with `String(ui:)` in `lang` ("en", "zh-Hans", "zh-Hant"); nil or another code keeps the interface language.
+    static func answering<T>(_ lang: String?, _ body: () -> T) -> T {
+        guard let lang, ["en", "zh-Hans", "zh-Hant"].contains(lang) else { return body() }
+        return $answer.withValue(lang, operation: body)
+    }
+
+    /// The answer's locale; the interface's own when they are the same table (it keeps the user's region).
+    static var answerLocale: Locale? {
+        guard let a = answer, a != running else { return nil }
+        return Locale(identifier: a)
     }
 }
 

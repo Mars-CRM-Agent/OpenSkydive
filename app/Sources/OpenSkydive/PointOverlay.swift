@@ -9,17 +9,21 @@ import AppKit
 
 @MainActor
 final class PointOverlay {
-    struct Mark { let n: Int; let at: CGPoint; var words: String; let born: Date }
+    /// `strokes`: pen polylines (global points) drawn instead of the numbered ring (mark_screen shapes and freehand).
+    struct Mark { let n: Int; let at: CGPoint; var words: String; let born: Date; var strokes: [[CGPoint]] = [] }
 
     private var marks: [Mark] = []
     private var panels: [CGDirectDisplayID: NSPanel] = [:]
     private var tick: Timer?
     private var fadeTask: Task<Void, Never>?
 
+    /// Rings on screen now.
+    var count: Int { marks.count }
+
     /// A shot was taken at `at` (global points, top-left origin on the main display).
-    func add(_ n: Int, at: CGPoint, words: String) {
+    func add(_ n: Int, at: CGPoint, words: String, strokes: [[CGPoint]] = []) {
         fadeTask?.cancel()
-        marks.append(Mark(n: n, at: at, words: words, born: Date()))
+        marks.append(Mark(n: n, at: at, words: words, born: Date(), strokes: strokes))
         show()
         animate(for: 0.35)
     }
@@ -112,6 +116,7 @@ final class PointOverlayView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         let now = Date()
         for (i, m) in marks.enumerated() {
+            if !m.strokes.isEmpty { pen(m, newest: i == marks.count - 1, now: now); continue }
             let c = CGPoint(x: m.at.x - origin.x, y: m.at.y - origin.y)
             guard bounds.insetBy(dx: -80, dy: -80).contains(c) else { continue }
             // Pop in: from 1.5x and transparent to its size in 0.25 s.
@@ -130,6 +135,24 @@ final class PointOverlayView: NSView {
             if !m.words.isEmpty { bubble(m.words, below: CGPoint(x: c.x, y: c.y + r + 12), newest: i == marks.count - 1) }
             NSGraphicsContext.current?.restoreGraphicsState()
         }
+    }
+
+    /// Pen strokes in the ring's red over a white halo, fading in over 0.25 s; the words go under the drawing.
+    private func pen(_ m: PointOverlay.Mark, newest: Bool, now: Date) {
+        let a = min(1, now.timeIntervalSince(m.born) / 0.25)
+        let path = NSBezierPath()
+        for s in m.strokes {
+            guard let first = s.first else { continue }
+            path.move(to: CGPoint(x: first.x - origin.x, y: first.y - origin.y))
+            for p in s.dropFirst() { path.line(to: CGPoint(x: p.x - origin.x, y: p.y - origin.y)) }
+        }
+        guard bounds.insetBy(dx: -80, dy: -80).intersects(path.bounds) else { return }
+        path.lineCapStyle = .round; path.lineJoinStyle = .round
+        NSGraphicsContext.current?.saveGraphicsState()
+        NSColor.white.withAlphaComponent(0.9 * a).setStroke(); path.lineWidth = 9; path.stroke()
+        red.withAlphaComponent(a).setStroke(); path.lineWidth = 5; path.stroke()
+        if !m.words.isEmpty { bubble(m.words, below: CGPoint(x: path.bounds.midX, y: path.bounds.maxY + 12), newest: newest) }
+        NSGraphicsContext.current?.restoreGraphicsState()
     }
 
     private func bubble(_ words: String, below p: CGPoint, newest: Bool) {

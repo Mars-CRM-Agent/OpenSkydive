@@ -19,6 +19,13 @@ const SEND = /转发|发给|发到|发送|发进|传给|传到|交给|發給|發
 export const wantsForward = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" &&
   (m.content.includes("[Point shots:") || SEND.test(m.content)));
 
+export { markScreen } from "./mark.js";
+
+// A steer into a running run (a voice take while it works) may bring point shots or a newer pointer: the run
+// points at them from then on, so mark_screen and forward_points see the newest spot.
+export const pointedContext = (old, c) => (c?.point?.batch || c?.pointer
+  ? { ...old, ...(c.point?.batch && { point: c.point }), ...(c.pointer && { pointer: c.pointer }) } : old);
+
 // Runs forward_points on rt.points; returns the text the planner reads.
 export async function forwardPoints(points, args = {}) {
   if (!points) return "error: point shots are not available here";

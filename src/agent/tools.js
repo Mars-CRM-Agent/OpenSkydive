@@ -11,6 +11,7 @@ import { barHelp, BAR_PROPERTIES, wantsResize } from "./bar.js";
 import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./appsettings.js";
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
+import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
 import { hiddenNativeTools, isNativeTool, nativeTools } from "./native-tools/index.js";
 
 // Shared with the channel tool of the same name (channel.js), so every decider reads one rule.
@@ -72,6 +73,7 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
   fn("change_settings", appSettingsHelp(os), appSettingsProperties(os), []),
   fn("product_docs", PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, []),
   fn("forward_points", FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, []),
+  fn("mark_screen", MARK_HELP, MARK_PROPERTIES, []),
   ...nativeTools(os),
 ];
 export const AGENT_TOOLS = agentTools();
@@ -91,11 +93,12 @@ export const wantsQuit = (messages) => messages.some((m) => m.role === "user" &&
 // open_settings brings a window up, so like activate_app it exists once the user named settings.
 const SETTINGS = /设置|設定|偏好|配置|\b(settings?|preferences|prefs|config(uration)?)\b/i;
 export const wantsSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && SETTINGS.test(m.content));
-// shots: the run carries point shots (context.point), so forward_points is offered whatever the words.
+// shots: the run carries point shots (context.point), so forward_points and mark_screen are offered whatever the words.
 export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false, shots = false } = {}) {
   const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && (drawing || wantsDraw(messages)) ? [] : ["draw"]),
     ...(wantsSettings(messages) ? [] : ["open_settings"]), ...(wantsResize(messages) ? [] : ["resize_bar"]),
     ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"]), ...(shots || wantsForward(messages) ? [] : ["forward_points"]),
+    ...(shots || wantsMark(messages) ? [] : ["mark_screen"]),
     ...hiddenNativeTools(messages, platform.name)]);
   return AGENT_TOOLS.filter((t) => !hide.has(t.function.name));
 }
@@ -156,6 +159,7 @@ export function toPlan(name, a = {}) {
   if (name === "change_settings") return { appSettings: a };
   if (name === "product_docs") return { productDocs: a };
   if (name === "forward_points") return { forward: a };
+  if (name === "mark_screen") return { mark: a };
   if (isNativeTool(name)) return { native: { name, args: a } };
   if (!str(a.app)) return { error: "app is required" };
   const app = a.app;

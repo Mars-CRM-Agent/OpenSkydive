@@ -30,10 +30,30 @@ public static class Loc
         }
     }
 
+    // The language of the words a result answers (a final event's lang, src/agent/narrate.js wordsLang): a Chinese
+    // instruction gets an all-Chinese result card whatever the interface language (v0.1.36 had an English head).
+    [ThreadStatic] static string? _answer;
+    static readonly Dictionary<string, Dictionary<string, string>> Tables = new();
+
+    /// <summary><paramref name="body"/> with <see cref="T"/> in <paramref name="lang"/> ("en", "zh-Hans", "zh-Hant"); null keeps the interface language.</summary>
+    public static TResult Answering<TResult>(string? lang, Func<TResult> body)
+    {
+        var table = lang switch { "en" => "en-US", "zh-Hans" => "zh-Hans", "zh-Hant" => "zh-Hant", _ => null };
+        if (table is null || table == CurrentLanguage) return body();
+        var before = _answer;
+        _answer = table;
+        try { return body(); } finally { _answer = before; }
+    }
+
     public static string T(string key)
     {
         lock (Gate)
         {
+            if (_answer is { } lang)
+            {
+                if (!Tables.TryGetValue(lang, out var table)) Tables[lang] = table = LoadTable(lang);
+                if (table.TryGetValue(key, out var said)) return said;
+            }
             if (_active.Count == 0 && _fallback.Count == 0)
             {
                 _fallback = LoadTable("en-US");
