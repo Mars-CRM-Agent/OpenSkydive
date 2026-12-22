@@ -780,4 +780,6 @@
   <data name="Browsers_BarTurnOn" xml:space="preserve"><value>开启 {0}…</value></data>
   <data name="Voice_NeedsPlan" xml:space="preserve"><value>语音反馈需要登录并有套餐</value></data>
   <data name="Voice_Unavailable" xml:space="preserve"><value>语音反馈暂时不可用</value></data>
+  <data name="Browsers_Mcp" xml:space="preserve"><value>允许已连接的智能体控制浏览器</value></data>
+  <data name="Browsers_McpFooter" xml:space="preserve"><value>通过 MCP 连接的智能体（Claude Code、Cursor 等）需要你在这里允许一次，才能在上面的浏览器里点击和输入。允许后会一直保留，直到你关闭。命令栏不需要这项授权。</value></data>
 </root>

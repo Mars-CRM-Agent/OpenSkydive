@@ -780,4 +780,6 @@
   <data name="Browsers_BarTurnOn" xml:space="preserve"><value>Turn On {0}…</value></data>
   <data name="Voice_NeedsPlan" xml:space="preserve"><value>Voice feedback needs a signed-in plan</value></data>
   <data name="Voice_Unavailable" xml:space="preserve"><value>Voice feedback is unavailable right now</value></data>
+  <data name="Browsers_Mcp" xml:space="preserve"><value>Let connected agents control browsers</value></data>
+  <data name="Browsers_McpFooter" xml:space="preserve"><value>Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.</value></data>
 </root>
