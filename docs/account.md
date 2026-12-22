@@ -89,6 +89,9 @@ used code, or a PKCE mismatch), `invalid_redirect_uri`, `unauthorized` (missing 
 | `DELETE /api/openskydive/memory/:id` | none | `{ok: true}` |
 | `GET /api/openskydive/skills` | none | `{skills: [skill]}`; enabled skills only, newest updated first |
 | `GET /api/openskydive/support/identity` | none | `{app_id, user_id, token}`; signed Intercom identity |
+| `DELETE /api/openskydive/data` | none (device token only) | `{ok: true, deleted: {memory, skills, logs, activity, notices, usage, connect_codes, signup_source, devices}}`; deletes the OpenSkydive data now (Deleting your data or your account below) |
+| `POST /api/openskydive/account/deletion/code` | `{}` | `{channel, target, expires_in_seconds}`, `channel` `email` or `phone` (target masked, e.g. `b****@example.com`), or `{channel: "none"}` when the account has no confirmed email or phone |
+| `POST /api/openskydive/account/deletion` | `{code}` (no code for channel `none`) | 202 `{deletion: {status: "scheduled", purge_after}}`, 200 with the same body for a request already open; 400 `verification_required`, or the code's refusal (`otp_expired`, …) |
 | `GET /api/openskydive/notices` | none | `{notices: [notice]}`; unseen, unexpired, oldest first, at most 5 (Notices below) |
 | `POST /api/openskydive/notices/:id/seen` | `{}` | `{ok: true}`; idempotent; 404 for another account's notice |
 | `POST /api/openskydive/v1/chat/completions` | OpenAI Chat Completions, streaming | OpenAI-compatible; metered against the plan |
@@ -367,6 +370,31 @@ answers `setupComplete`, `serverContent`, `toolCall`, `toolCallCancellation`, `g
 message to show as its reason: 4401 sign in again, 4402 no plan or credits used up (the task ends with code
 `no_plan`), 4403 an API key, 4503 unavailable. Each generation is billed in credits as it completes, as a usage row
 named `Mars-Live 1.0`; a session that uses up the period's credits is closed with 4402.
+
+## Deleting your data or your account
+
+Settings > Account > **Delete data or account…** on macOS and Windows (founder 2026-12-22, issue #111) offers two
+levels. Both need the "I understand this cannot be undone" box and a second confirmation, and both sign every device
+and API key of the account out at once; this device then shows the signed-out page.
+
+| | Delete my OpenSkydive data | Delete my account |
+|---|---|---|
+| When | at once | 7 days after the request (the cooling period); signing in again before then cancels it |
+| Proof | the device token | a code sent to the account's confirmed email or phone (none when it has neither) |
+| Deleted | devices and API keys, long-term memory, skills, uploaded logs, the usage log, notices, metered usage rows, pending sign-in codes, the signup source | the whole MarsDataAI account and every OpenSkydive record, the running plan with its unused credits included |
+| Kept | the account, its orders (billing records), the running plan and its credits, and the one-time trial marker (so signing in again grants no second trial) | orders, as anonymous billing records without the account (number, plan, amount, payment reference, times); the payment provider (Stripe, Alipay, WeChat Pay) keeps its own records. The support contact (Intercom) and the analytics mirror are deleted after the purge |
+
+The service routes (`src/account/deletion.js`): `POST /account/delete {scope: "data"}`, `POST /account/delete/code`, then
+`POST /account/delete {scope: "account", code}`. Only a success signs this device out (the token, synced skills and memory
+notes are cleared); a refusal (a wrong code, no network) keeps the sign-in so the user can try again.
+
+The account level is the MarsDataAI account deletion (注销账号) with its seven-day cooling period: the server records the
+request, the scheduled purge removes the account after the period, and its email and phone number are then free for a new
+sign-up. A website sign-in, or approving Connect from the app, before the purge cancels the request; the account comes
+back as it was. Nothing is refunded: a plan is a one-time 30-day purchase (Cancelling above).
+
+Support answers "how do I delete my account" with these steps: open Settings > Account, click Delete data or account…,
+pick the level, tick the box and confirm (for the whole account, enter the code from the email or SMS first).
 
 ## Log upload
 

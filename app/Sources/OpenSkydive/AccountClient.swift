@@ -80,7 +80,13 @@ struct SkillInfo: Decodable, Identifiable, Equatable {
     var body: String?
 }
 
-struct AccountError: LocalizedError { let message: String; var errorDescription: String? { message } }
+/// `code` is the service's `error` code when it sent one (`verification_required`, `unreachable`, …).
+/// The answer of `POST /account/delete`: what was deleted (`data` or `account`), when the account goes, and the status.
+struct AccountDeletion: Decodable { let deleted: String; let purgeAfter: String?; let status: AccountStatus }
+/// Where the deletion code went: `email` or `phone` with the masked address, or `none` (no code needed).
+struct DeletionCode: Decodable { let channel: String; let target: String? }
+
+struct AccountError: LocalizedError { let message: String; var code: String? = nil; var errorDescription: String? { message } }
 
 struct AccountClient {
     let base: URL
@@ -115,13 +121,19 @@ struct AccountClient {
     func deleteMemory(_ id: String) async throws {
         let _: Empty = try await call("DELETE", "account/memory/\(escape(id))")
     }
+    /// Deleting from the app (docs/account.md): the OpenSkydive data now, or the whole account after the cooling period.
+    func deleteData() async throws -> AccountDeletion { try await call("POST", "account/delete", ["scope": "data"], timeout: 60) }
+    func deletionCode() async throws -> DeletionCode { try await call("POST", "account/delete/code", [:], timeout: 60) }
+    func deleteAccount(code: String) async throws -> AccountDeletion {
+        try await call("POST", "account/delete", ["scope": "account", "code": code], timeout: 60)
+    }
 
     private struct Link: Decodable { let url: String }
     private struct Files: Decodable { let files: [AccountFile] }
     private struct Ticket: Decodable { let id: String }
     private struct Notes: Decodable { let notes: [MemoryNote] }
     private struct Empty: Decodable {}
-    private struct Failure: Decodable { let message: String? }
+    private struct Failure: Decodable { let error: String?; let message: String? }
 
     /// One path segment: `/` and `:` are escaped too, so an id like `local:a/b` stays one segment.
     private func escape(_ s: String) -> String {
@@ -148,8 +160,8 @@ struct AccountClient {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            let msg = (try? decoder.decode(Failure.self, from: data))?.message
-            throw AccountError(message: msg ?? String(ui: "The service did not answer."))
+            let failure = try? decoder.decode(Failure.self, from: data)
+            throw AccountError(message: failure?.message ?? String(ui: "The service did not answer."), code: failure?.error)
         }
         return try decoder.decode(T.self, from: data)
     }

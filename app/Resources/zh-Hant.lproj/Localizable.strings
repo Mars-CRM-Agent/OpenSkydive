@@ -963,5 +963,32 @@
 "Turn On %@" = "開啟 %@";
 "Turn On %@…" = "開啟 %@…";
 "Let OpenSkydive click and type in %@. You can turn it off in Settings › Browsers." = "允許 OpenSkydive 在 %@ 中點按和輸入。可在「設定 › 瀏覽器」中關閉。";
+
+/* Settings > Account > Delete data or account (AccountDeleteSheet.swift) */
+"Delete data or account" = "刪除資料或刪除帳號";
+"Delete data or account…" = "刪除資料或刪除帳號⋯";
+"Delete your OpenSkydive data, or your whole account." = "刪除你的 OpenSkydive 資料，或刪除整個帳號。";
+"Delete my OpenSkydive data" = "刪除我的 OpenSkydive 資料";
+"Delete my account" = "刪除我的帳號";
+"Now: signs out every device and deletes your memory, skills, uploaded logs and usage history. Your account, purchases, plan and credits stay." = "立即生效：登出所有裝置，刪除你的記憶、技能、已上傳的記錄檔和使用紀錄。帳號、購買紀錄、方案和點數會保留。";
+"Deletes your account and everything in it, unused credits included, after 7 days. Orders stay only as anonymous billing records. Every device is signed out now. A code goes to your email or phone first." = "7 天後刪除你的帳號及其中的所有內容，包括未用完的點數。訂單只以匿名帳務紀錄保留。所有裝置會立即登出。送出前會先寄驗證碼到你的電子郵件或手機。";
+"I understand this cannot be undone." = "我了解此動作無法復原。";
+"Send code" = "傳送驗證碼";
+"Send a new code" = "重新傳送驗證碼";
+"Code" = "驗證碼";
+"We sent a code to %@." = "驗證碼已傳送至 %@。";
+"Delete…" = "刪除⋯";
+"Working…" = "正在處理⋯";
+"Delete your OpenSkydive data?" = "要刪除你的 OpenSkydive 資料嗎？";
+"Delete your account?" = "要刪除你的帳號嗎？";
+"Every device is signed out and your memory, skills, logs and usage history are deleted now. This cannot be undone." = "所有裝置將登出，你的記憶、技能、記錄檔和使用紀錄會立即刪除。此動作無法復原。";
+"Every device is signed out now and your account is deleted in 7 days. Sign in again before then to keep it." = "所有裝置將立即登出，帳號會在 7 天後刪除。在此之前重新登入即可保留帳號。";
+"Your account will be deleted on %@. Every device is signed out." = "你的帳號將於 %@ 刪除。所有裝置已登出。";
+"Changed your mind? Sign in again before then and your account stays." = "改變主意了嗎？在此之前重新登入，帳號就會保留。";
+"Your OpenSkydive data was deleted. Every device is signed out." = "你的 OpenSkydive 資料已刪除。所有裝置已登出。";
+"Your account, purchases, plan and credits stay. Sign in again any time." = "帳號、購買紀錄、方案和點數都已保留，隨時可以重新登入。";
+"Enter the code we sent you." = "請輸入我們傳送給你的驗證碼。";
+"The code is wrong or expired. Send a new one." = "驗證碼錯誤或已過期，請重新傳送。";
+"Could not reach OpenSkydive. Check your network and try again." = "無法連線到 OpenSkydive，請檢查網路後再試一次。";
 "Let connected agents control browsers" = "允許已連接的智慧代理控制瀏覽器";
 "Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this." = "透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。";

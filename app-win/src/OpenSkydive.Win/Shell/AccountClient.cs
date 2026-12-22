@@ -70,7 +70,14 @@ public sealed record AccountNotice(string Id, string Title, string Body, string?
 
 public sealed record AccountFile(string Name, long Bytes);
 
-public sealed class AccountException(string message) : Exception(message);
+/// <summary>A refusal from the service; <c>Code</c> is its <c>error</c> code when it sent one (<c>verification_required</c>, <c>unreachable</c>, …).</summary>
+public sealed class AccountException(string message, string? code = null) : Exception(message)
+{
+    public string? Code { get; } = code;
+}
+
+/// <summary>The answer of <c>POST /account/delete</c>: what was deleted (<c>data</c> or <c>account</c>), when the account goes, the status.</summary>
+public sealed record AccountDeletion(string Deleted, string? PurgeAfter, AccountStatus Status);
 
 /// <summary>
 /// Client for the service's optional account routes (src/account/routes.js, docs/account.md), as the macOS
@@ -134,6 +141,27 @@ public static class AccountClient
     public static async Task<string> SendLogs(string note) =>
         await StrCall("id", "POST", "account/logs", new JsonObject { ["note"] = note, ["client"] = "Windows app" });
 
+    /// <summary>Deleting from the app (docs/account.md): the OpenSkydive data now, or the whole account after the cooling period.</summary>
+    public static Task<AccountDeletion> DeleteData() => Deletion(new JsonObject { ["scope"] = "data" });
+    public static Task<AccountDeletion> DeleteAccount(string code) => Deletion(new JsonObject { ["scope"] = "account", ["code"] = code });
+
+    /// <summary>Where the deletion code went: (<c>email</c> or <c>phone</c>, the masked address), or (<c>none</c>, "") when none is needed.</summary>
+    public static async Task<(string Channel, string Target)> DeletionCode()
+    {
+        using var doc = await Call("POST", "account/delete/code", new JsonObject());
+        return (Str(doc.RootElement, "channel"), Str(doc.RootElement, "target"));
+    }
+
+    static async Task<AccountDeletion> Deletion(JsonObject body)
+    {
+        using var doc = await Call("POST", "account/delete", body);
+        var r = doc.RootElement;
+        var status = r.TryGetProperty("status", out var s) && s.ValueKind == JsonValueKind.Object ? AccountStatus.Parse(s) : await Status();
+        Last = status;
+        var purge = Str(r, "purge_after");
+        return new(Str(r, "deleted"), purge.Length > 0 ? purge : null, status);
+    }
+
     static async Task<AccountStatus> StatusCall(string method, string path, JsonObject? body = null)
     {
         using var doc = await Call(method, path, body);
@@ -159,8 +187,10 @@ public static class AccountClient
         JsonDocument? doc = null;
         try { doc = JsonDocument.Parse(text); } catch (JsonException) { }
         if (res.IsSuccessStatusCode && doc is not null) return doc;
-        var message = doc is not null && doc.RootElement.ValueKind == JsonValueKind.Object ? Str(doc.RootElement, "message") : "";
+        var obj = doc is not null && doc.RootElement.ValueKind == JsonValueKind.Object;
+        var message = obj ? Str(doc!.RootElement, "message") : "";
+        var code = obj ? Str(doc!.RootElement, "error") : "";
         doc?.Dispose();
-        throw new AccountException(message.Length > 0 ? message : Loc.T("Account_NoAnswer"));
+        throw new AccountException(message.Length > 0 ? message : Loc.T("Account_NoAnswer"), code.Length > 0 ? code : null);
     }
 }

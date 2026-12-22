@@ -778,6 +778,28 @@
   <data name="Browsers_TurnOn" xml:space="preserve"><value>Turn On {0}</value></data>
   <data name="Browsers_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Browsers_BarTurnOn" xml:space="preserve"><value>Turn On {0}…</value></data>
+  <data name="Account_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Account_Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Account_DeleteRow" xml:space="preserve"><value>Delete your OpenSkydive data, or your whole account.</value></data>
+  <data name="Account_DeleteButton" xml:space="preserve"><value>Delete data or account…</value></data>
+  <data name="Account_DeleteTitle" xml:space="preserve"><value>Delete data or account</value></data>
+  <data name="Account_DeleteDataTitle" xml:space="preserve"><value>Delete my OpenSkydive data</value></data>
+  <data name="Account_DeleteDataDetail" xml:space="preserve"><value>Now: signs out every device and deletes your memory, skills, uploaded logs and usage history. Your account, purchases, plan and credits stay.</value></data>
+  <data name="Account_DeleteAccountTitle" xml:space="preserve"><value>Delete my account</value></data>
+  <data name="Account_DeleteAccountDetail" xml:space="preserve"><value>Deletes your account and everything in it, unused credits included, after 7 days. Orders stay only as anonymous billing records. Every device is signed out now. A code goes to your email or phone first.</value></data>
+  <data name="Account_DeleteUnderstood" xml:space="preserve"><value>I understand this cannot be undone.</value></data>
+  <data name="Account_DeleteSendCode" xml:space="preserve"><value>Send code</value></data>
+  <data name="Account_DeleteResend" xml:space="preserve"><value>Send a new code</value></data>
+  <data name="Account_DeleteCode" xml:space="preserve"><value>Code</value></data>
+  <data name="Account_DeleteSent" xml:space="preserve"><value>We sent a code to {0}.</value></data>
+  <data name="Account_DeleteEllipsis" xml:space="preserve"><value>Delete…</value></data>
+  <data name="Account_DeleteDataConfirm" xml:space="preserve"><value>Delete your OpenSkydive data? Every device is signed out and your memory, skills, logs and usage history are deleted now. This cannot be undone.</value></data>
+  <data name="Account_DeleteAccountConfirm" xml:space="preserve"><value>Delete your account? Every device is signed out now and your account is deleted in 7 days. Sign in again before then to keep it.</value></data>
+  <data name="Account_DeleteAccountDone" xml:space="preserve"><value>Your account will be deleted on {0}. Every device is signed out. Changed your mind? Sign in again before then and your account stays.</value></data>
+  <data name="Account_DeleteDataDone" xml:space="preserve"><value>Your OpenSkydive data was deleted. Every device is signed out. Your account, purchases, plan and credits stay. Sign in again any time.</value></data>
+  <data name="Account_DeleteNeedCode" xml:space="preserve"><value>Enter the code we sent you.</value></data>
+  <data name="Account_DeleteBadCode" xml:space="preserve"><value>The code is wrong or expired. Send a new one.</value></data>
+  <data name="Account_DeleteUnreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
   <data name="Voice_NeedsPlan" xml:space="preserve"><value>Voice feedback needs a signed-in plan</value></data>
   <data name="Voice_Unavailable" xml:space="preserve"><value>Voice feedback is unavailable right now</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>Let connected agents control browsers</value></data>
