@@ -22,7 +22,10 @@ const OSASCRIPT = "/usr/bin/osascript";
 const MAX = Math.max(1, Number(process.env.OPENSKYDIVE_OSA_WORKERS) || 4);
 const IDLE_MS = 120_000;
 const RECYCLE = 500;
+// A cold start has its own budget: under load (a background-QoS build, a busy host) starting the worker took
+// 1-5 s, which used to fail short probes (5 s) before their script ran. The caller's timeout starts once it is ready.
 const START_MS = 10_000;
+let startMs = START_MS;
 
 const stats = { started: 0, calls: 0, timeouts: 0, crashes: 0, recycled: 0 };
 const workers = new Set();
@@ -123,7 +126,6 @@ function dispatch(w, job) {
   };
   if (w.ready) return send();
   w.onReady = send;
-  const startMs = Math.min(START_MS, job.timeout); // a cold start counted against the timeout before, too
   job.timer = setTimeout(() => kill(w, `osascript worker did not start within ${startMs} ms`), startMs);
 }
 
@@ -167,8 +169,10 @@ export const osaStats = () => ({ ...stats, workers: workers.size, waiting: waiti
 
 // Tests: replace spawn, or stop every worker.
 export function _setSpawn(fn) { spawnImpl = fn ?? spawn; }
+export function _setStartMs(ms) { startMs = ms ?? START_MS; }
 export function _reset() {
   for (const w of [...workers]) { w.dead = true; kill(w, "reset"); }
   waiting.length = 0;
+  startMs = START_MS;
   Object.keys(stats).forEach((k) => { stats[k] = 0; });
 }

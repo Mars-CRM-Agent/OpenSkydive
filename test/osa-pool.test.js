@@ -9,7 +9,7 @@ import { PassThrough } from "node:stream";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { osa, jxa, applescript, osaStats, _setSpawn, _reset } from "../src/osa/pool.js";
+import { osa, jxa, applescript, osaStats, _setSpawn, _setStartMs, _reset } from "../src/osa/pool.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -108,9 +108,14 @@ test("a worker that dies mid-call fails that call; the next call starts a new wo
 
 test("a worker that never says ready fails the call instead of hanging", async () => {
   _setSpawn(fakeSpawn(() => ({ out: "" }), { ready: false }));
-  const t0 = Date.now();
-  await assert.rejects(osa("x", { timeout: 100 }), /did not start/);
-  assert.ok(Date.now() - t0 < 15000);
+  _setStartMs(100);
+  await assert.rejects(osa("x", { timeout: 30000 }), /did not start within 100 ms/);
+});
+
+test("a slow cold start does not count against the call's timeout", async () => {
+  const sp = fakeSpawn(() => ({ out: "late" }), { ready: false });
+  _setSpawn((...a) => { const c = sp(...a); setTimeout(() => c.stdout.write('{"ready":true}\n'), 150); return c; });
+  assert.equal(await osa("x", { timeout: 50 }), "late");
 });
 
 test("non-ASCII arguments go as ASCII escapes and come back intact", async () => {
