@@ -1,7 +1,7 @@
 // Resolve a macOS app name (English name, localized name, .app path or bundle id) to its bundle
 // identifier once so foreground checks, window lookups and hit tests compare bundle ids rather than
 // localizedName (which varies by language, e.g. "备忘录" for Notes on a Chinese macOS).
-import { execFile } from "node:child_process";
+import { jxa } from "../osa/pool.js";
 
 const BUNDLE_ID = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 const TTL_MS = 60000;
@@ -64,8 +64,7 @@ export function isBundleId(app) {
 
 function jxaProbe(app) {
   if (process.platform !== "darwin") return Promise.resolve("");
-  return new Promise((ok) => execFile("osascript", ["-l", "JavaScript", "-e", JXA, app], { timeout: 5000 },
-    (e, out) => ok(e ? "" : String(out).trim())));
+  return jxa(JXA, [app], { timeout: 5000 }).catch(() => "");
 }
 
 const cache = new Map(); // lowercased input -> { id, at }

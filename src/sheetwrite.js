@@ -3,10 +3,11 @@
 // no real pointer, no keystrokes), with the plan's own cursor on each cell or shape as it lands.
 // In act_together each agent's cursor shows where its own content is being written, and the
 // content is the real document.
-// Pacing: every Excel call is one osascript (~0.3 s), about the cursor's glide time. The call that
+// Pacing: every Excel call is one AppleScript run in the resident osascript worker (src/osa/pool.js),
+// measured at ~0.3 s when each was its own osascript, about the cursor's glide time. The call that
 // writes a cell also returns the next cell's geometry, so a column another agent widens meanwhile
 // still lands the cursor on the right cell.
-import { execFile } from "node:child_process";
+import { applescript, jxa } from "./osa/pool.js";
 import { colName } from "./sheet.js";
 import { AREA_JXA } from "./sheetarea.js";
 import { iconStep } from "./sheeticon.js";
@@ -72,18 +73,12 @@ export function sheetToScreen(g, area, x, y) {
 
 // The workbook area (the grid with its headings) of Excel's main window in screen points, or null.
 export function workbookArea() {
-  return new Promise((ok) => execFile("osascript", ["-l", "JavaScript", "-e", AREA_JXA], { timeout: 5000 }, (err, out) => {
-    if (err) return ok(null);
-    try { ok(JSON.parse(String(out).trim())); } catch { ok(null); }
-  }));
+  return jxa(AREA_JXA, [], { timeout: 5000 }).then((out) => JSON.parse(out)).catch(() => null);
 }
 
-const osa = (src, signal) => new Promise((ok, fail) => {
-  execFile("osascript", ["-e", src], { timeout: 15000, signal }, (err, out, stderr) => {
-    if (signal?.aborted) return fail(new Error("interrupted while writing to Excel"));
-    if (err) return fail(new Error(`Excel: ${(stderr || err.message).trim().replace(/^\d+:\d+: execution error: /, "")}`));
-    ok(String(out).trim());
-  });
+const osa = (src, signal) => applescript(src, { timeout: 15000, signal }).catch((err) => {
+  if (signal?.aborted) throw new Error("interrupted while writing to Excel");
+  throw new Error(`Excel: ${err.message.replace(/^execution error: /, "")}`);
 });
 export const pause = (ms, signal) => new Promise((ok) => {
   if (!ms || signal?.aborted) return ok();

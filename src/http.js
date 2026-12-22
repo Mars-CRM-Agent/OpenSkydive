@@ -28,6 +28,7 @@ import { doctorLines } from "./executor/native/doctor.js";
 import { guidesRoute } from "./guides.js";
 import { providersRoute } from "./provider-ops.js";
 import { browserList } from "./executor/browsers.js";
+import { osaStats } from "./osa/pool.js";
 import { TokenStore, authenticateRequest, defaultTokensPath, httpErrorJson } from "./tokens.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
@@ -127,7 +128,8 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
       res.end(JSON.stringify({ name: "openskydive", version: VERSION, started, provider: rt.cfg.provider.name, model: rt.cfg.provider.model,
         mcp_output_mode: rt.cfg.mcpOutputMode ?? "compatible",
         agent: { provider: rt.cfg.agent?.provider ?? rt.cfg.provider.name, active_run: runs.active && !runs.active.result ? runs.active.id : null },
-        models: modelStatus(rt, seen, runs.channel), decider: runs.deciderInfo(), lanes: rt.lanes.detail(), ax_trusted: ax }));
+        models: modelStatus(rt, seen, runs.channel), decider: runs.deciderInfo(), lanes: rt.lanes.detail(), ax_trusted: ax,
+        osa: osaStats() }));
       return;
     }
     if (url.pathname === "/account/callback" && req.method === "GET") return accountCallback(req, res, url, rt.account, rt.cloud);

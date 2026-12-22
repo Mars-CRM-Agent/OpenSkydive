@@ -3,7 +3,7 @@
 // macOS Accessibility API in JXA, and its centre returned in global screen points. Needs the
 // service process to be trusted for Accessibility; when it is not, it returns null and never
 // prompts (AXIsProcessTrusted does not ask).
-import { execFile } from "node:child_process";
+import { jxa } from "../osa/pool.js";
 import { resolveApp } from "./app-id.js";
 
 const JXA = "ObjC.import('AppKit'); ObjC.import('ApplicationServices');\nfunction run(argv) {\n  if (!$.AXIsProcessTrusted()) return \"null\";\n  const [app, q] = argv; const want = JSON.parse(q);\n  let apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(app);\n  let pid = Number(apps.count) > 0 ? apps.objectAtIndex(0).processIdentifier : 0;\n  if (!pid) { const all = $.NSWorkspace.sharedWorkspace.runningApplications; for (let i = 0; i < all.count; i++) { const a = all.objectAtIndex(i); if (ObjC.unwrap(a.localizedName) === app) pid = a.processIdentifier; } }\n  if (!pid) return \"null\";\n  const get = (el, n) => { const r = Ref(); return $.AXUIElementCopyAttributeValue(el, $(n), r) === 0 ? r[0] : null; };\n  const s = (el, n) => { const v = get(el, n); if (!v) return \"\"; const o = ObjC.castRefToObject(v); const u = ObjC.unwrap(o); return typeof u === \"string\" ? u : \"\"; };\n  const nums = (el, n) => { const v = get(el, n); if (!v) return null; return (ObjC.unwrap(ObjC.castRefToObject(v).description).match(/-?\\d+(\\.\\d+)?/g) || []).slice(-2).map(Number); };\n  const wins = get($.AXUIElementCreateApplication(pid), \"AXWindows\"); if (!wins) return \"null\";\n  const stack = []; const W = ObjC.castRefToObject(wins); for (let i = W.count - 1; i >= 0; i--) stack.push([W.objectAtIndex(i), 0]);\n  let n = 0; let best = null;\n  while (stack.length && n < 600) {\n    const [el, d] = stack.pop(); n++;\n    const id = s(el, \"AXIdentifier\"), desc = s(el, \"AXDescription\"), title = s(el, \"AXTitle\");\n    const hit = (want.id && id === want.id) ? 3 : (want.text && (desc === want.text || title === want.text)) ? 2 : 0;\n    if (hit && (!best || hit > best.hit)) {\n      const p = nums(el, \"AXPosition\"), z = nums(el, \"AXSize\");\n      if (p && z) best = { hit, x: p[0] + z[0] / 2, y: p[1] + z[1] / 2, label: desc || title || id };\n      if (hit === 3) break;\n    }\n    const k = get(el, \"AXChildren\"); if (!k || d > 14) continue;\n    const K = ObjC.castRefToObject(k); for (let i = K.count - 1; i >= 0; i--) stack.push([K.objectAtIndex(i), d + 1]);\n  }\n  return JSON.stringify(best);\n}\n";
@@ -35,12 +35,10 @@ export function parseAxLine(line) {
 export async function elementCentre(app, want, timeoutMs = 3000) {
   if (!want.id && !want.text) return null;
   const target = await resolveApp(app);
-  return new Promise((ok) => {
-    execFile("osascript", ["-l", "JavaScript", "-e", JXA, target, JSON.stringify(want)], { timeout: timeoutMs }, (err, out) => {
-      if (err) return ok(null);
-      try { const v = JSON.parse(out.trim()); ok(v ? { point: [v.x, v.y], label: v.label } : null); } catch { ok(null); }
-    });
-  });
+  try {
+    const v = JSON.parse(await jxa(JXA, [target, JSON.stringify(want)], { timeout: timeoutMs }));
+    return v ? { point: [v.x, v.y], label: v.label } : null;
+  } catch { return null; }
 }
 
 // Whether this process (as macOS attributes it) may use the Accessibility API; never prompts.
@@ -53,6 +51,6 @@ export function axTrusted() {
 }
 
 function axProbe() {
-  return new Promise((ok) => execFile("osascript", ["-l", "JavaScript", "-e", 'ObjC.import("ApplicationServices"); $.AXIsProcessTrusted()'],
-    { timeout: 3000 }, (e, out) => ok(!e && out.trim() === "true")));
+  return jxa('ObjC.import("ApplicationServices"); $.AXIsProcessTrusted()', [], { timeout: 3000 })
+    .then((out) => out === "true", () => false);
 }

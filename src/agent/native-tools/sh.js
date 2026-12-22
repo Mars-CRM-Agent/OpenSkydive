@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, relative, resolve } from "node:path";
+import { applescript, jxa as runJxa } from "../../osa/pool.js";
 
 export function exec(cmd, args = [], opts = {}) {
   const { timeout = 30000, env } = opts;
@@ -17,8 +18,12 @@ export function exec(cmd, args = [], opts = {}) {
 // Quote a string literal for AppleScript.
 export const asq = (s) => `"${String(s ?? "").replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
-export const osascript = (script, timeout = 30000, run = exec) => run("/usr/bin/osascript", ["-e", script], { timeout });
-export const jxa = (script, timeout = 30000, run = exec) => run("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout });
+// AppleScript and JXA run in the service's resident osascript worker (src/osa/pool.js), never in a
+// new osascript per call. A test passes its own `run` and sees the osascript command it stands for.
+export const osascript = (script, timeout = 30000, run = exec) =>
+  run === exec ? applescript(script, { timeout }) : run("/usr/bin/osascript", ["-e", script], { timeout });
+export const jxa = (script, timeout = 30000, run = exec) =>
+  run === exec ? runJxa(script, [], { timeout }) : run("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { timeout });
 
 const BLOCKED_SEGMENTS = new Set([".ssh", ".gnupg", ".aws", ".kube", ".config", "Keychains"]);
 

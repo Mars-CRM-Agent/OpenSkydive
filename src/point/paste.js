@@ -3,7 +3,7 @@
 // happen. Nothing is sent: pressing Return stays with the user. This is the one point-shot path that
 // takes the focus and the clipboard, so it runs only when the user asked for it; the clipboard comes
 // back afterwards, and every key is posted only while the app is still the front app.
-import { execFile } from "node:child_process";
+import { jxa } from "../osa/pool.js";
 import { bringUp } from "../executor/pen.js";
 import { parseKey } from "../executor/front-input.js";
 import { pasteWin32 } from "./paste-win32.js";
@@ -55,8 +55,7 @@ function run(argv) {
   return JSON.stringify({ images: pasted, text: !!a.text });
 }`;
 
-const osa = (arg) => new Promise((ok, fail) => execFile("/usr/bin/osascript", ["-l", "JavaScript", "-e", JXA, JSON.stringify(arg)], { timeout: 60000 },
-  (e, out, err) => (e ? fail(new Error(String(err || e.message).trim())) : ok(String(out).trim()))));
+const osa = (arg) => jxa(JXA, [JSON.stringify(arg)], { timeout: 60000 });
 
 export async function pasteDarwin({ app, images, text, keys = [] }, { up = bringUp, post = osa, retryMs = 2000 } = {}) {
   // An app that was not running opens slower than bringUp waits: one more try once it is up.
