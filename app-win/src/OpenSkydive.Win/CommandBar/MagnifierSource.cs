@@ -65,7 +65,7 @@ sealed class MagnifierSource : IDisposable
     GraphicsCaptureItem? captureItem;
     (int X, int Y, int W, int H) placed;
     long lastFollowMs;
-    int lastExcludedVersion = -1;
+    int lastExcludedVersion = -1, blankFrames;
     bool disposed;
     readonly FeedPacing pacing = new();
 
@@ -111,6 +111,7 @@ sealed class MagnifierSource : IDisposable
                 // A new show starts with nothing current on the surface: the last frame is from where the window was
                 // before and must not be refracted (users saw that stale copy smear across the bar as it opened).
                 target.Frames = 0;
+                blankFrames = 0;
                 pacing.Shown();
                 Follow();
                 if (disposed) return;
@@ -252,6 +253,7 @@ sealed class MagnifierSource : IDisposable
         if (target.Frames == 0 && pacing.Hold()) return; // OPENSKYDIVE_GLASS_FEED_DELAY_MS test hook
         // The window grew or shrank: the pool must match it, or frames come cropped or padded.
         if (pool is { } p && (w != (int)bitmap.SizeInPixels.Width || h != (int)bitmap.SizeInPixels.Height)) p.Recreate(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, frame.ContentSize);
+        if (target.Frames == 0 && Blank(bitmap, w, h)) return; // a black copy is never refracted (issue #146)
         if (target.Surface.SizeInt32.Width != w || target.Surface.SizeInt32.Height != h) CanvasComposition.Resize(target.Surface, new Size(w, h));
         using var ds = CanvasComposition.CreateDrawingSession(target.Surface, new Rect(0, 0, w, h), 96);
         ds.DrawImage(bitmap, new Rect(0, 0, w, h), new Rect(0, 0, w, h));
@@ -264,6 +266,15 @@ sealed class MagnifierSource : IDisposable
             if (verdict.TooSlow) { Fail($"slow backdrop feed: first frame after {verdict.Ms} ms"); return; }
             target.FirstFrame?.Invoke();
         });
+    }
+
+    /// <summary>A blank frame before the first with content is not drawn; <see cref="BlankFrame.Limit"/> in a row turn liquid glass off.</summary>
+    bool Blank(CanvasBitmap bitmap, int w, int h)
+    {
+        int bw = Math.Min(w, (int)bitmap.SizeInPixels.Width), bh = Math.Min(h, (int)bitmap.SizeInPixels.Height);
+        if (!BlankFrame.IsBlank(bitmap.GetPixelBytes(0, 0, bw, bh), bw, bh)) { blankFrames = 0; return false; }
+        if (++blankFrames == BlankFrame.Limit) queue.TryEnqueue(() => Fail($"blank backdrop: {BlankFrame.Limit} black frames"));
+        return true;
     }
 
     public void Dispose()
