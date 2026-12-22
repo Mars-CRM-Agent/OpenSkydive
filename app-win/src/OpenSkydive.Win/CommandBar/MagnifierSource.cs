@@ -62,7 +62,9 @@ sealed class MagnifierSource : IDisposable
     DispatcherQueueTimer? frameWatchdog;
     Direct3D11CaptureFramePool? pool;
     GraphicsCaptureSession? session;
+    GraphicsCaptureItem? captureItem;
     (int X, int Y, int W, int H) placed;
+    long lastFollowMs;
     int lastExcludedVersion = -1;
     bool disposed;
     readonly FeedPacing pacing = new();
@@ -161,8 +163,13 @@ sealed class MagnifierSource : IDisposable
         onFailed(reason);
     }
 
-    /// <summary>Moves the magnifier to the window now (a flight step or a resize), not on the next 33 ms tick.</summary>
-    public void FollowNow() { if (tick.IsRunning) Follow(); }
+    /// <summary>Moves the magnifier to the window now (a flight step or a resize), capped near 60 Hz during flight.</summary>
+    public void FollowNow(bool force = false)
+    {
+        if (!tick.IsRunning) return;
+        if (!force && Environment.TickCount64 - lastFollowMs < 15) return;
+        Follow();
+    }
 
     void ClearSurface()
     {
@@ -194,10 +201,11 @@ sealed class MagnifierSource : IDisposable
         if (list is not null) MagSetWindowFilterList(mag, 0, list.Length, list); // MW_FILTERMODE_EXCLUDE
         if (placed != (p.X, p.Y, w, h))
         {
+            var resized = placed.W != w || placed.H != h;
             placed = (p.X, p.Y, w, h);
             // Right under the bar window (SWP_NOACTIVATE | SWP_SHOWWINDOW), the control filling it.
-            SetWindowPos(host, target.Hwnd, p.X, p.Y, w, h, 0x0010 | 0x0040);
-            SetWindowPos(mag, 0, 0, 0, w, h, 0x0010 | 0x0004);
+            SetWindowPos(host, target.Hwnd, p.X, p.Y, w, h, 0x0010 | 0x0040 | (resized ? 0u : 0x0001u));
+            if (resized) SetWindowPos(mag, 0, 0, 0, w, h, 0x0010 | 0x0004);
         }
         if (!MagSetWindowSource(mag, new RECT { L = p.X, T = p.Y, R = p.X + w, B = p.Y + h }))
         {
@@ -205,15 +213,20 @@ sealed class MagnifierSource : IDisposable
             return;
         }
         InvalidateRect(mag, 0, false);
+        lastFollowMs = Environment.TickCount64;
     }
 
     void StartCapture()
     {
-        var factory = ActivationFactory.Get("Windows.Graphics.Capture.GraphicsCaptureItem");
-        var interop = (IGraphicsCaptureItemInterop)Marshal.GetObjectForIUnknown(factory.ThisPtr);
-        var itemPtr = interop.CreateForWindow(host, new Guid("79C3F95B-31F7-4EC2-A464-632EF5D30760"));
-        var item = GraphicsCaptureItem.FromAbi(itemPtr);
-        Marshal.Release(itemPtr);
+        if (captureItem is null)
+        {
+            var factory = ActivationFactory.Get("Windows.Graphics.Capture.GraphicsCaptureItem");
+            var interop = (IGraphicsCaptureItemInterop)Marshal.GetObjectForIUnknown(factory.ThisPtr);
+            var itemPtr = interop.CreateForWindow(host, new Guid("79C3F95B-31F7-4EC2-A464-632EF5D30760"));
+            captureItem = GraphicsCaptureItem.FromAbi(itemPtr);
+            Marshal.Release(itemPtr);
+        }
+        var item = captureItem;
         pool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
         session = pool.CreateCaptureSession(item);
         session.IsCursorCaptureEnabled = false;
@@ -260,6 +273,7 @@ sealed class MagnifierSource : IDisposable
         tick.Stop();
         StopFrameWatchdog();
         StopCapture();
+        captureItem = null;
         lock (excluded) { excluded.Remove(target.Hwnd); excluded.Remove(host); excludedVersion++; }
         DestroyWindow(host);
     }

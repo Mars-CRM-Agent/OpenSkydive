@@ -67,7 +67,7 @@ static class DesktopFeed
     }
 
     /// <summary>Moves the magnifier with its window now, in the same frame as the move, instead of on its next tick.</summary>
-    public static void Follow(Target target) => target.Source?.FollowNow();
+    public static void Follow(Target target, bool force = false) => target.Source?.FollowNow(force);
 
     /// <summary>Runs the magnifier of each visible window and stops the others (within 250 ms of a hide).</summary>
     public static void Reconcile()

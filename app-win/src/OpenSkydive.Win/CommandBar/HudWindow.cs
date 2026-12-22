@@ -144,6 +144,7 @@ public sealed partial class HudWindow : IDisposable
             HudWin32.SWP_NOMOVE | HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
         visible = true;
         MarkShown();
+        if (anchor is null) UpdateBackdropShapes();
         flight.Launch(placedX, placedY, flightW, flightH);
         runBadge.Sync();
         outputFloat.BarChanged();
@@ -164,6 +165,7 @@ public sealed partial class HudWindow : IDisposable
         flight.Land(placedX, placedY, w, h, () =>
         {
             HudWin32.ShowWindow(hwnd, HudWin32.SW_HIDE);
+            backdrop.OnHidden();
             RestorePreviousForeground();
             runBadge.Sync();
             outputFloat.BarChanged();
@@ -176,6 +178,7 @@ public sealed partial class HudWindow : IDisposable
         visible = false;
         focusPending = false;
         HudWin32.ShowWindow(hwnd, HudWin32.SW_HIDE);
+        backdrop.OnHidden();
         RestorePreviousForeground();
     }
 

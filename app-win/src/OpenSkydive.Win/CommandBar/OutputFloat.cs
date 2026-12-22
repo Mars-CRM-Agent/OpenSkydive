@@ -174,6 +174,7 @@ internal sealed partial class OutputFloat : IDisposable
         window.AppWindow.Show(activateWindow: false);
         HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, x, y, wPx, hPx,
             HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
+        UpdateBackdropShapes();
         window.DispatcherQueue.TryEnqueue(() => { ResizeForContent(); UpdateBackdropShapes(); });
         expiry.Arm();
     }
@@ -185,6 +186,7 @@ internal sealed partial class OutputFloat : IDisposable
         pinned = false;
         HudWin32.SetNoActivate(hwnd, true);
         HudWin32.ShowWindow(hwnd, HudWin32.SW_HIDE);
+        backdrop.OnHidden();
         expiry.Disarm();
     }
 

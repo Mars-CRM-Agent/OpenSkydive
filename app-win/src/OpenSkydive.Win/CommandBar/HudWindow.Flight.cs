@@ -30,8 +30,8 @@ public sealed partial class HudWindow
         // the window by up to a 33 ms tick and the bar smears the desktop as it flies.
         return new PanelFlight(FlightLook, (x, y) =>
         {
-            HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, x, y, 0, 0,
-                HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE);
+            HudWin32.SetWindowPos(hwnd, 0, x, y, 0, 0,
+                HudWin32.SWP_NOSIZE | HudWin32.SWP_NOZORDER | HudWin32.SWP_NOACTIVATE);
             backdrop.Follow();
         });
     }
