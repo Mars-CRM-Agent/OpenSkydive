@@ -15,6 +15,7 @@
 import { setVoiceSaver } from "./appsettings.js";
 
 const ECHO_LINES = 6;
+const RECENT_MS = 8000;
 
 /** What one planner message says about its voice: audio chunks, transcription, or an interruption. */
 export function voiceOf(v) {
@@ -51,6 +52,7 @@ export class VoiceOut {
     if (save) setVoiceSaver(save);
     this.gens = new Map(); // run id -> {gen, open: the generation has spoken, line: its echo entry}
     this.voiced = []; // [{at, text}]: what the apps were given to say lately
+    this.sent = []; // [{at, ev}]: voice events of the last RECENT_MS, for an app that connects only now
   }
 
   /** Every message of a realtime brain. */
@@ -101,6 +103,16 @@ export class VoiceOut {
     g.line.text += text;
     g.line.at = this.now();
   }
+
+  /** Keeps a voice event a few seconds, for an app whose GET /events opens just after (a cold start's first run). */
+  remember(ev) {
+    const now = this.now();
+    this.sent.push({ at: now, ev });
+    while (this.sent.length && (now - this.sent[0].at > RECENT_MS || this.sent.length > 2000)) this.sent.shift();
+  }
+
+  /** The voice events of the last RECENT_MS: a fresh connection (no Last-Event-ID) hears them; a reconnect does not. */
+  recent() { const since = this.now() - RECENT_MS; return this.sent.filter((s) => s.at >= since).map((s) => s.ev); }
 
   /** What the apps may be saying aloud now: lines spoken in the last `ms` (voicecmd.js isEcho). */
   lately(ms = 15_000) {

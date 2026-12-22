@@ -147,7 +147,7 @@ function events(req, res, url, runs) {
     res.write(`id: ${seq}\ndata: ${JSON.stringify(rest)}\n\n`);
   };
   const off = runs.subscribe(send, after);
-  const offVoice = runs.listenVoice?.((ev) => { if (!only || ev.run_id === only) res.write(`data: ${JSON.stringify(ev)}\n\n`); });
+  const offVoice = runs.listenVoice?.((ev) => { if (!only || ev.run_id === only) res.write(`data: ${JSON.stringify(ev)}\n\n`); }, raw == null || raw === "");
   const beat = setInterval(() => res.write(": ping\n\n"), 15000);
   req.on("close", () => { clearInterval(beat); off(); offVoice?.(); });
 }

@@ -113,3 +113,14 @@ test("a generation that repeats the last answer is cut after its first words, an
   v.hear({}, said("还需要别的吗"));
   assert.deepEqual(cast.map((e) => [e.gen, e.flush ?? e.audio ?? e.text]), [[1, "结果是 5499。"], [2, "B1"], [2, "结果是 5499"], [2, "repeat"], [3, "还需要别的吗"]]);
 });
+
+test("the last seconds of voice are kept for a connection that opens only now, and age out", () => {
+  let t = 1000;
+  const v = new VoiceOut({ cast: () => {}, runOf: () => "r1", now: () => t });
+  v.remember({ type: "voice", run_id: "r1", gen: 1, audio: "A1" });
+  t += 5000;
+  v.remember({ type: "voice", run_id: "r1", gen: 1, audio: "A2" });
+  assert.deepEqual(v.recent().map((e) => e.audio), ["A1", "A2"]);
+  t += 4000;
+  assert.deepEqual(v.recent().map((e) => e.audio), ["A2"]);
+});

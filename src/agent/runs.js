@@ -74,8 +74,8 @@ export class RunManager {
 
   voicedLately(ms = 15_000) { return this.voice.lately(ms); } // what the apps may be saying now (voicecmd.js isEcho)
   // Voice events go only to GET /events listeners now, with no seq: never replayed, logged or traced.
-  listenVoice(fn) { this.voiceSubs.add(fn); return () => this.voiceSubs.delete(fn); }
-  cast(ev) { for (const s of this.voiceSubs) s(ev); }
+  listenVoice(fn, fresh = false) { if (fresh) this.voice.recent().forEach(fn); this.voiceSubs.add(fn); return () => this.voiceSubs.delete(fn); }
+  cast(ev) { this.voice.remember(ev); for (const s of this.voiceSubs) s(ev); }
   runOfBrain(b) /* the unfinished run a realtime brain plans for: its own, else the run in progress */ { const r = [...this.runs.values()].find((x) => x.brain === b) ?? this.active; return r && !r.result ? r.id : null; }
 
   // Events after seq `after` (all kept events when undefined), then live ones until unsubscribed.
