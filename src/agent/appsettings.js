@@ -5,7 +5,7 @@
 // the command bar included; on Windows, as in its Settings window, once the app is opened again.
 // Windows has no Dock: show_in_dock is refused there. The bar's size stays with resize_bar (bar.js).
 import { platform } from "../platform/index.js";
-import { VOICES, PACES, cleanVoice, paceNote } from "./voiceconf.js";
+import { CATALOG, PACES, cleanVoice, describeVoice, paceNote } from "./voiceconf.js";
 
 export const LANGUAGES = { system: "the macOS language", en: "English", "zh-Hans": "简体中文", "zh-Hant": "繁體中文" };
 
@@ -15,7 +15,7 @@ export const appSettingsHelp = (os = platform.name, win = os === "win32") => "Ch
   `language (the interface language; system follows ${win ? "Windows" : "macOS"}, for 跟随系统, 自适应 or automatic), ${win ? "" : "show_in_dock, "}` +
   "listen_on_open (start listening when the bar opens), " +
   "speak_replies (voice feedback on or off; for \"别说话了\" or \"stop talking\" it is false), " +
-  "voice_name, voice_pace and voice_volume (the live model's voice: a voice by name, slow/normal/fast, quieter/louder or a percent; for \"换个声音\", \"说慢一点\", \"小声一点\"), " +
+  "voice_name, voice_pace and voice_volume (your own voice: a voice by id, male or female, slow/normal/fast, quieter/louder or a percent; for \"换成男声\", \"换个温柔的声音\", \"换成远山\", \"说慢一点\", \"小声一点\"; voice_name current tells which voice you speak in, for \"你现在是什么声音\"), " +
   "voice_rewrite (fix what the user said before sending), speech_language (voice input language: a locale such as zh-CN or en-US, or auto) " +
   "message_seconds (how long a finished task's result stays on screen before it disappears, 2 to 60 seconds; for \"消息保留久一点\" or \"来不及看\" as a setting) " +
   "and results_at_bar (show results under the command bar, where the user looks, or off: next to where the task acted). " +
@@ -33,9 +33,11 @@ export const appSettingsProperties = (os = platform.name, win = os === "win32") 
   language: { type: "string", enum: Object.keys(LANGUAGES), description: `interface language; system follows ${win ? "Windows" : "macOS"}` },
   ...(!win && { show_in_dock: BOOL("show OpenSkydive in the Dock and the app switcher") }),
   listen_on_open: BOOL("start listening when the command bar opens"),
-  speak_replies: BOOL("voice feedback: the live model speaks as it works"),
-  voice_name: { type: "string", enum: ["default", ...Object.keys(VOICES)], description: "the live model's voice (female: Kore, Aoede, Leda, Zephyr; male: Puck, Charon, Fenrir, Orus); default is the model's own" },
-  voice_pace: { type: "string", enum: PACES, description: "how fast the live model speaks" },
+  speak_replies: BOOL("voice feedback: you speak as you work"),
+  voice_name: { type: "string", enum: ["current", "male", "female", "default", ...CATALOG.map((x) => x.id)], description: "your voice: an id (" +
+    CATALOG.map((x) => `${x.id}: ${x.name["zh-Hans"]}, ${x.gender}, ${x.provider}, ${x.style.en.toLowerCase()}`).join("; ") +
+    "); male or female picks another voice of that gender; when the user names a trait (温柔, 低沉, bright) pick the voice that fits best; default is the default voice; current changes nothing and tells which voice you speak in" },
+  voice_pace: { type: "string", enum: PACES, description: "how fast you speak" },
   voice_volume: { type: "string", description: "voice loudness: quieter, louder, or a percent from 0 to 100" },
   voice_rewrite: BOOL("rewrite what the user says before sending"),
   speech_language: { type: "string", description: "voice input language: a locale such as zh-CN, en-US, zh-TW, or auto" },
@@ -48,9 +50,10 @@ export const APP_SETTINGS_PROPERTIES = appSettingsProperties();
 const KEYS = { language: "language", show_in_dock: "showInDock", listen_on_open: "listenOnOpen", speak_replies: "speakReplies", voice_rewrite: "voiceRewrite", speech_language: "speechLanguage", message_seconds: "messageSeconds", results_at_bar: "resultsAtBar" };
 const LOCALE = /^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/;
 
-// The live model's voice and pace live in the service's config (voiceconf.js); RunManager registers the saver.
+// The voice and pace live in the service's config (voiceconf.js); RunManager registers the saver and the reader.
 let saveVoice = null;
-export const setVoiceSaver = (fn) => { saveVoice = fn; };
+let readVoice = () => null;
+export const setVoiceSaver = (fn, read) => { saveVoice = fn; if (read) readVoice = read; };
 
 // Tool arguments -> {query: {linkKey: value}, said: [...], voice?: {name?, pace?}} or {error} for the model.
 export function settingsChange(a = {}, os = platform.name) {
@@ -58,9 +61,14 @@ export function settingsChange(a = {}, os = platform.name) {
   const query = {};
   const said = [];
   let voice;
+  const current = readVoice()?.name ?? "";
+  if (/^current$/i.test(String(a.voice_name ?? ""))) {
+    if (a.voice_pace == null) return { current: `you speak in ${describeVoice(current)}, pace ${readVoice()?.pace ?? "normal"}` };
+    delete a.voice_name;
+  }
   if (a.voice_name != null || a.voice_pace != null) {
-    try { voice = cleanVoice({ name: a.voice_name, pace: a.voice_pace }) ?? {}; } catch (e) { return { error: e.message }; }
-    if (a.voice_name != null) said.push(`voice: ${voice.name ?? "the model's own"}`);
+    try { voice = cleanVoice({ name: a.voice_name, pace: a.voice_pace }, current) ?? {}; } catch (e) { return { error: e.message }; }
+    if (a.voice_name != null) said.push(`voice: ${describeVoice(voice.name ?? "")}`);
     if (a.voice_pace != null) said.push(`pace: ${a.voice_pace}`);
     voice = { ...(a.voice_name != null && { name: voice.name ?? "" }), ...(a.voice_pace != null && { pace: a.voice_pace }) };
   }
@@ -110,13 +118,14 @@ export function settingsNote(c, os = platform.name) {
 export async function changeSettings(args, open = platform.openAppLink) {
   const c = settingsChange(args);
   if (c.error) return `error: ${c.error}`;
+  if (c.current) return `ok: ${c.current}`;
   if (c.voice) {
     if (!saveVoice) return "error: the live model's voice is set in OpenSkydive's service, which is not reachable here";
     const v = saveVoice(c.voice);
-    if (!Object.keys(c.query).length) return `ok: ${c.said.join(", ")}, from the next task${paceNote(v) ? `; from now on: ${paceNote(v)}` : ""}`;
+    if (!Object.keys(c.query).length) return `ok: ${c.said.join(", ")}; your answer is spoken in the new voice now (with live video, from the next task); confirm the change in one short sentence${paceNote(v) ? `; from now on: ${paceNote(v)}` : ""}`;
   }
   if (Object.keys(c.query).length) await open(settingsLink(c));
-  return settingsNote(c) + (c.voice ? " (voice and pace from the next task)" : "");
+  return settingsNote(c) + (c.voice ? " (the voice speaks your answer now; with live video, from the next task)" : "");
 }
 
 // The built-in planner is offered change_settings once the user named settings or one of them: a small

@@ -8,7 +8,7 @@
 // - Replies start on speech only. A user text item (conversation.item.create) is stored but answers nothing,
 //   and response.create is refused as an unknown event. The run therefore travels as text in the session
 //   instructions (rebuilt with session.update when the user adds a message), and a short phrase spoken by the
-//   system voice (doubao-cue.js) starts the reply: with the task in the instructions, a frame of a code word
+//   recorded clip (doubao-cue.js, never the system voice) starts the reply: with the task in the instructions, a frame of a code word
 //   and "请继续" the model read the frame, did the sum and called the tool with it.
 // - Tool calls arrive as response.function_call_arguments.done; results go back as conversation.item.create
 //   (role tool, content input_text) and the model continues by itself, after all of them (a 4 s late
@@ -22,7 +22,7 @@ import { resolveApiKey } from "../config.js";
 import { cuePcm } from "./doubao-cue.js";
 import { VIDEO_NOTE } from "./realtime.js";
 import { VOICE_NOTE } from "./voiceout.js";
-import { paceNote } from "./voiceconf.js";
+import { paceNote, realtimeSpeaker } from "./voiceconf.js";
 
 const URL_BASE = "wss://openspeech.bytedance.com/api/v3/realtime";
 export const DOUBAO_MODEL = "1.3.0.0";
@@ -45,8 +45,8 @@ export class DoubaoBrain {
     this.model = cfg.model || DOUBAO_MODEL;
     this.apiKey = resolveApiKey(cfg);
     this.url = cfg.baseUrl || URL_BASE; // the app may store an empty baseUrl
-    this.voice = cfg.voice || VOICE;
-    this.speech = cfg.speech ?? null; // agent.voice: only its pace reaches Doubao, which keeps its own voice
+    this.voice = cfg.voice || realtimeSpeaker(cfg.speech) || VOICE; // a provider pin, else the picked Doubao voice
+    this.speech = cfg.speech ?? null; // agent.voice (voiceconf.js): a Doubao voice and the pace
     this.WS = deps.WebSocket ?? globalThis.WebSocket;
     this.cue = deps.cue ?? (() => cuePcm({ file: cfg.cue }));
     this.pace = deps.pace ?? 20;

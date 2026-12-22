@@ -46,10 +46,10 @@ const rateOf = (mime) => Number(/rate=(\d+)/.exec(mime ?? "")?.[1]) || 24000;
 
 export class VoiceOut {
   // cast(ev): to the apps now, not kept; runOf(brain): the run a brain plans for (null once it ended);
-  // save({name?, pace?}): stores the voice settings change_settings asks for (appsettings.js, voiceconf.js).
-  constructor({ cast, runOf, save, now = () => Date.now() }) {
+  // save({name?, pace?}) and read(): store and read the voice settings change_settings changes (appsettings.js).
+  constructor({ cast, runOf, save, read, now = () => Date.now() }) {
     Object.assign(this, { cast, runOf, now });
-    if (save) setVoiceSaver(save);
+    if (save) setVoiceSaver(save, read);
     this.gens = new Map(); // run id -> {gen, open: the generation has spoken, line: its echo entry}
     this.voiced = []; // [{at, text}]: what the apps were given to say lately
     this.sent = []; // [{at, ev}]: voice events of the last RECENT_MS, for an app that connects only now

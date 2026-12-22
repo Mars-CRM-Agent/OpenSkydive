@@ -1,7 +1,8 @@
 // Spoken feedback outside live video (founder 2026-12-22: "语音默认输出声音用 Gemini API，而不是系统合成声音"): when the
 // planner is a screenshot-mode model (Flare, Ember, a local model) and the app asked for voice (POST /agent `speak`),
-// the lines narrate.js chooses (an acknowledgement, a progress line, the answer cut for speech) are spoken by Gemini
-// TTS through the account: POST <account api>/api/openskydive/v1/speech {text, voice} with the device token, answered
+// the lines narrate.js chooses (an acknowledgement, a progress line, the answer cut for speech) are spoken in the
+// picked catalog voice (voiceconf.js; Gemini TTS, or Doubao speech synthesis for a Doubao voice) through the account:
+// POST <account api>/api/openskydive/v1/speech {text, voice} with the device token, answered
 // as NDJSON (`started`, base64 PCM16 24 kHz `audio`, `done` with the credits it cost, or `error`). Mars bills it in
 // plan credits, so the user needs no key of their own. The audio reaches the apps as the same `voice` events a live
 // planner's own voice uses (voiceout.js), one generation per line, so playing, barge-in, echo filter and mute are
@@ -9,6 +10,7 @@
 // stays silent and the apps are told once ({type: "voice", run_id, error}) so they can say why.
 
 import { Narrator, briefAnswer } from "./narrate.js";
+import { speechVoice } from "./voiceconf.js";
 
 export const SPEECH_PATH = "/api/openskydive/v1/speech";
 const COOLDOWN_MS = 10 * 60_000; // after a refusal (signed out, no plan, credits used up) the next lines skip the call
@@ -56,7 +58,7 @@ export class SpokenLines {
     const api = this.runs.rt?.cfg?.account?.api;
     if (this.now() < this.offUntil) return this.unavailable(run, "unavailable");
     if (!account?.token || !api) return this.unavailable(run, "signed_out");
-    const voice = this.runs.rt?.cfg?.agent?.voice?.name;
+    const voice = speechVoice(this.runs.rt?.cfg?.agent?.voice);
     let res;
     try {
       res = await this.fetch(new URL(SPEECH_PATH, api), {
@@ -86,6 +88,28 @@ export class SpokenLines {
     }
     voiceOut.hearRun(run, { serverContent: { turnComplete: true } });
     if (!ok) this.unavailable(run, "speech_failed");
+  }
+
+  /** The Settings picker's sample of a voice: {audio: base64 PCM16 24 kHz} or {error}. Free, never billed. */
+  async preview(voice, lang = "en") {
+    const account = this.runs.rt?.account;
+    const api = this.runs.rt?.cfg?.account?.api;
+    if (!account?.token || !api) return { error: "signed_out" };
+    try {
+      const res = await this.fetch(new URL(SPEECH_PATH, api), {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/x-ndjson", authorization: `Bearer ${account.token}` },
+        body: JSON.stringify({ preview: true, voice, lang }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) return { error: speechError(res.status, await res.json().then((b) => b?.error, () => null)) };
+      const parts = [];
+      for await (const ev of ndjson(res.body)) {
+        if (ev.type === "audio" && ev.pcm) parts.push(Buffer.from(ev.pcm, "base64"));
+        if (ev.type === "error") return { error: ev.error ?? "speech_failed" };
+      }
+      return parts.length ? { audio: Buffer.concat(parts).toString("base64"), rate: 24000 } : { error: "speech_failed" };
+    } catch { return { error: "network" }; }
   }
 
   // Silent, and the apps are told once per run why (a card note, never a system voice).
