@@ -11,6 +11,7 @@ import { resizeBar, wantsResize } from "./bar.js";
 import { changeSettings, wantsAppSettings } from "./appsettings.js";
 import { lookupProductDocs } from "./product-docs.js";
 import { forwardPoints } from "../point/agent-tool.js";
+import { runNativeTool } from "./native-tools/index.js";
 import { SYSTEM_PROMPT, laneApp, notOpened, toPlan, browserPlan, openApp, openWeb, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
 import { resolveStep } from "../step.js";
 import { stepNote } from "../action-result.js";
@@ -29,10 +30,8 @@ import { canvasNote } from "../canvas.js";
 import { runBilling, retryStatus } from "./receipts.js";
 import { showOpened } from "./front.js";
 
-const KEEP = { reset: false };
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
-const OWNER = "openskydive:agent";
-const STOPPED = "(Stopped by the user before finishing.)";
+const KEEP = { reset: false }, OWNER = "openskydive:agent", STOPPED = "(Stopped by the user before finishing.)";
 // Tools the user must have asked for in words: [asked(messages), the refusal otherwise].
 const GUARDS = {
   activate_app: [wantsFront, "the user did not ask to bring an app to the front; operate it in the background"],
@@ -149,7 +148,7 @@ export class AgentRun {
       // Calls on one app run in order (a steer cancels the ones still waiting); calls on different
       // apps overlap. A call outside the app lanes (open_app) waits for all before it, and all after wait for it.
       let barrier = Promise.resolve();
-      const onApp = new Map(); // app -> its last call this turn
+      const onApp = new Map(), seqFor = new Map(); // app -> last call & latest sequence number this turn
       let r = null, err = null, thinking = false;
       try {
         await this.video?.flush();
@@ -161,8 +160,9 @@ export class AgentRun {
           onToolCall: (call) => {
             const app = laneApp(call)?.toLowerCase();
             const after = app ? Promise.all([barrier, onApp.get(app)]) : Promise.all(execs);
-            const slot = execs.length; // the turn's second call on gets its own cursor
-            const p = after.then(() => this.exec(call, signal, slot));
+            const slot = execs.length, seq = app ? (seqFor.get(app) ?? 0) + 1 : 0; if (app) seqFor.set(app, seq);
+            const skipState = app ? () => (seqFor.get(app) ?? 0) > seq : null;
+            const p = after.then(() => this.exec(call, signal, slot, skipState));
             execs.push(p);
             if (app) onApp.set(app, p);
             else barrier = p;
@@ -226,7 +226,7 @@ export class AgentRun {
   }
 
   // Run one tool call; never throws (errors go back to the model as the tool result).
-  async exec(call, signal, slot = 0) {
+  async exec(call, signal, slot = 0, skipState = null) {
     const name = call.function.name;
     if (signal.aborted) return { call, text: "cancelled: the user interrupted before this ran" };
     let args;
@@ -252,16 +252,14 @@ export class AgentRun {
         const read = await this.rt.engine?.x?.ax?.(appName).catch((e) => ({ missing: notOpened(appName, e) })), state = typeof read === "string" ? read : null; // #21
         out = read?.missing ? { text: read.missing } : { ...(state && { app: appName, state }), text: p.file ? `ok: opened ${p.file} in ${as} (in the background)` : (p.front ? `ok: ${as} is now the front app` : `ok: ${as} is running in the background`) };
       }
-      else if (p.settings) {
-        await this.rt.run(() => openSettings(), { ...KEEP, exclusive: true, label: "OpenSkydive open_settings" });
-        out = { text: "ok: OpenSkydive Settings is open in front of the user" };
-      }
+      else if (p.settings) { await this.rt.run(() => openSettings(), { ...KEEP, exclusive: true, label: "OpenSkydive open_settings" }); out = { text: "ok: OpenSkydive Settings is open in front of the user" }; }
       else if (p.bar) out = { text: await resizeBar(p.bar) };
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
       else if (p.forward) out = { text: await forwardPoints(this.rt.points, p.forward) };
+      else if (p.native) out = await runNativeTool(p.native.name, p.native.args, { rt: this.rt });
       else if (p.observe) out = await this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, label: `OpenSkydive observe ${p.observe.app}` });
-      else out = await this.rt.run(() => this.plan(p.plan, signal, slot), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, label: `OpenSkydive ${name} ${p.plan.app}` });
+      else out = await this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, label: `OpenSkydive ${name} ${p.plan.app}` });
     } catch (e) {
       out = { text: `error: ${e.message}` };
     }
@@ -279,14 +277,15 @@ export class AgentRun {
   }
 
   async observe({ app, screenshot }) {
-    const { text, png, timing } = await observeApp(this.rt.engine.x, { app, screenshot }), f0 = Date.now();
+    const drawMode = this.canDraw && (this.drawing || wantsDraw(this.saidMessages()));
+    const { text, png, timing } = await observeApp(this.rt.engine.x, { app, screenshot, ...(screenshot && !drawMode && { max_width: this.shots.maxWidth, format: "jpeg" }) }), f0 = Date.now();
     const image = await this.shots.fit(app, png, { keepSize: quotesPixels(text) }); timing.fit_ms = Date.now() - f0;
-    const canvas = png && this.canDraw && (this.drawing || wantsDraw(this.saidMessages())) ? canvasNote(png, this.shots.scaleOf(app)) : ""; // a picture to draw: the canvas in the planner's screenshot pixels (canvas.js)
+    const canvas = png && drawMode ? canvasNote(png, this.shots.scaleOf(app)) : "";
     return { app, text: `ok: state of ${app} follows`, state: canvas ? `${text}\n\n${canvas}` : text, image, timing };
   }
 
-  async plan(plan, signal, slot = 0) {
-    const res = await this.rt.engine.plan(plan, { signal, onStep: (s) => this.onStep(s, slot) });
+  async plan(plan, signal, slot = 0, skipState = null) {
+    const res = await this.rt.engine.plan(plan, { signal, onStep: (s) => this.onStep(s, slot), ...(skipState && { skipState }) });
     const notes = res.events.map(stepNote).join("; "), text = res.ok ? `ok: ${notes} (${res.total_ms} ms)` : `failed: ${res.failed.error}`;
     const f0 = Date.now(), image = await this.shots.fit(plan.app, res.image); // timing: where the act spent its time (bench/speed)
     return { app: plan.app, text, state: res.state, image, failed: res.failed, timing: { ...res.timing, fit_ms: Date.now() - f0, steps: res.events.map((e) => [/(\w+)/.exec(e.step)?.[1] ?? "?", e.ms]) } };

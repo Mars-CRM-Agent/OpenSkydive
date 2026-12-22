@@ -19,12 +19,12 @@ test("macOS: the prompts and tool descriptions keep their exact text", () => {
   // rule 7 starts an answer that the task could not be done with "NOT DONE:" (an unfinished run is refunded, refund.js).
   // rule 3 searches the web or opens a website with open_app search or url, never the address bar (weblink.js).
   // A browser the user does not name is app "browser": the default browser or the one open (browser.js, #42).
-  assert.deepEqual(prompts("darwin").map(sha), ["c94fd6e07c207474", "6f9c1178eea62155", "c89ce906168f8ee2", "41362fe22ca37aac", "766b3621596605c0"]);
+  assert.deepEqual(prompts("darwin").map(sha), ["4e1d8c04b3ca7f15", "6f9c1178eea62155", "c89ce906168f8ee2", "669a040ac3dbf48b", "766b3621596605c0"]);
   assert.match(systemPromptFor("darwin"), /^You operate macOS apps for the user/);
   assert.match(systemPromptFor("darwin"), /cmd\+a in a text field/);
   assert.match(systemPromptFor("darwin"), /whole table in one type_text: each row's values separated by a tab character \(\\t\), and a newline \(\\n\) after every row, the last row too/);
   assert.match(describe("darwin", "type_text"), /\(\\t\) in text presses Tab and a newline \(\\n\) presses Return/);
-  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "e39e992a82edfca6", "every Mac tool description and schema (forward_points sends point shots; type_text takes to, the chat a message is for; open_app takes url and search; change_settings: message_seconds up to 60, results_at_bar)");
+  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "d8b4dad3031149ad", "every Mac tool description and schema (native-tools fast paths; press_key accepts keys sequence; forward_points; type_text to; open_app url/search; change_settings)");
   assert.match(systemPromptFor("win32"), /A browser the user does not name \(浏览器, the browser\) is app "browser"/);
   assert.match(systemPromptFor("darwin"), /call open_app on that browser with search \(the words\) or url \(the address\) instead of typing into its address bar/);
 });

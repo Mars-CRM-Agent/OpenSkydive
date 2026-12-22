@@ -252,9 +252,7 @@ export class Engine {
     const all = [...steps, ...(until ? [{ wait: until }] : [])];
     const needHash = all.some((s) => s.wait?.screen_changed);
     const events = [];
-    let baseline = null;
-    let failed = null;
-    let pre = [], waitMs = 0; // waitMs: time in wait steps, part of steps_ms
+    let baseline = null, failed = null, pre = [], waitMs = 0; // waitMs: time in wait steps, part of steps_ms
     const target = elementTargets(this.x, app, args.capture_id ?? null);
     // High-risk apps take no input at all; WeChat takes it only in the foreground (frontplan.js). Either refuses the plan before any step runs.
     const refused = (await highRiskRefusal(app, all, this.x)) ?? keyboardRefusal(app, all, { front: this.front || canFront(this.x), window: args.window });
@@ -284,16 +282,17 @@ export class Engine {
         break;
       }
     }
-    const aborted = !!hooks.signal?.aborted;
-    const t1 = Date.now();
-    const last = all.at(-1);
+    const aborted = !!hooks.signal?.aborted, t1 = Date.now(), last = all.at(-1);
     const fresh = !failed && last?.wait && ("ax_contains" in last.wait || "ax_absent" in last.wait) ? (this.lastDumps.get(app) ?? null) : null;
-    const gone = !failed && all.some((s) => isQuitStep(s, this.x)) && this.x.quits?.since(app) != null;
+    const gone = !failed && all.some((s) => isQuitStep(s, this.x)) && this.x.quits?.since(app) != null, skipState = !failed && hooks.skipState?.();
     this.lastDumps.delete(app);
-    const state = aborted ? "" : gone ? `${app} is no longer running` : await stateFor(this.x, app, stateMode, fresh);
-    const t2 = Date.now();
-    const image = !aborted && !gone && (screenshot || failed) ? await this.x.frame(app, max_width ? { maxWidth: max_width } : undefined).catch(() => null) : null;
-    const timing = { steps_ms: t1 - t0, wait_ms: waitMs, state_ms: t2 - t1, image_ms: Date.now() - t2 };
+    const needState = !aborted && !gone && !skipState, needImage = !aborted && !gone && (screenshot || failed);
+    let stateMs = 0, imageMs = 0;
+    const [state, image] = await Promise.all([
+      needState ? stateFor(this.x, app, stateMode, fresh).then((s) => ((stateMs = Date.now() - t1), s)) : Promise.resolve(aborted || skipState ? "" : `${app} is no longer running`),
+      needImage ? this.x.frame(app, max_width ? { maxWidth: max_width } : undefined).catch(() => null).then((im) => ((imageMs = Date.now() - t1), im)) : Promise.resolve(null),
+    ]);
+    const timing = { steps_ms: t1 - t0, wait_ms: waitMs, state_ms: stateMs, image_ms: imageMs };
     const captureId = this.x.lastCaptureId?.(app) ?? null;
     return { ok: !failed, effect: summarizeEffects(events), ...(captureId && { capture_id: captureId }), failed, total_ms: Date.now() - t0, timing, events, state, image };
   }

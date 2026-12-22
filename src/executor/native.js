@@ -128,15 +128,15 @@ export class NativeExecutor {
   }
   lastCaptureId(app) { return this.captureIds.get(app) ?? null; }
 
-  // maxWidth caps the frame's width; the frame's size stays the space coordinate input is read in.
-  async frame(app, { maxWidth } = {}) { return (await this.capture(app, false, maxWidth)).png; }
+  // maxWidth caps the frame's width; format "jpeg" encodes in-memory in the helper (no sips fork).
+  async frame(app, { maxWidth, format, quality } = {}) { return (await this.capture(app, false, maxWidth, format, quality)).png; }
 
   // One frame plus its on-device OCR (Apple Vision): {png, width, height, window, text: [{text, x, y,
   // width, height, confidence}]} in the frame's pixels, which coordinate input then takes.
   async screenText(app) { return this.capture(app, true); }
 
-  async capture(app, ocr = false, maxWidth) {
-    const r = await this.op("frame", { app, ...(ocr && { ocr }), ...(maxWidth && { max_width: maxWidth }) });
+  async capture(app, ocr = false, maxWidth, format, quality) {
+    const r = await this.op("frame", { app, ...(ocr && { ocr }), ...(maxWidth && { max_width: maxWidth }), ...(format && { format }), ...(quality != null && { quality }) });
     let png = Buffer.from(r.png, "base64");
     // A helper built before max_width returns the full frame: scale it here.
     if (maxWidth && r.width > maxWidth) {
