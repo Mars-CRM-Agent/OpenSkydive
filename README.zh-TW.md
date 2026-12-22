@@ -25,22 +25,22 @@
 <!-- everyday:start (bench/readme-gifs.js; do not edit by hand) -->
 ## 十個日常 Mac 任務橫向評測
 
-[openskydive.bot 上的日常任務評測](https://openskydive.bot/zh-TW/benchmarks-everyday.html?utm_source=github&utm_medium=readme)：十個大家常拿來展示電腦操作 agent 的任務，交給三個工具：OpenSkydive、Skydive（OpenAI ChatGPT App 裡的電腦操作）與 Freefall。每個工具收到同一句指令，各錄一次；是否通過由獨立程式讀回 App 的狀態判斷，工具自己說完成不算（上限 180 秒）。下面所有數字都來自 [everyday.json](https://openskydive.bot/benchmarks/everyday.json)。
+[openskydive.bot 上的日常任務評測](https://openskydive.bot/zh-TW/benchmarks-everyday.html?utm_source=github&utm_medium=readme)：十個大家常拿來展示電腦操作 agent 的任務，交給三個工具：OpenSkydive、Skydive（OpenAI ChatGPT App 裡的電腦操作）與 Freefall。每個工具收到同一句指令並錄影：Skydive 與 Freefall 各錄一次，OpenSkydive 最新一輪每項錄多次、展示中位數那次；是否通過由獨立程式讀回 App 的狀態判斷，工具自己說完成不算（上限 180 秒）。下面所有數字都來自 [everyday.json](https://openskydive.bot/benchmarks/everyday.json)。
 
-**OpenSkydive** 通過 10/10（通過任務的中位用時 30.6 秒） · **Skydive（ChatGPT App）** 通過 9/10（通過任務的中位用時 10.2 秒） · **Freefall** 通過 4/10（通過任務的中位用時 14.7 秒）
+**OpenSkydive** 通過 10/10（通過任務的中位用時 5.3 秒） · **Skydive（ChatGPT App）** 通過 9/10（通過任務的中位用時 10.2 秒） · **Freefall** 通過 4/10（通過任務的中位用時 14.7 秒）
 
 | # | 任務 | OpenSkydive | Skydive（ChatGPT App） | Freefall |
 |---|---|---|---|---|
-| 1 | [開啟深色模式](https://openskydive.bot/zh-TW/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 10.2 秒 | ✅ 10.0 秒 | ✅ 4.9 秒 |
-| 2 | [在 Chrome 裡玩 2048](https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 28.6 秒 | ✅ 9.8 秒 | ✅ 89.3 秒 |
-| 3 | [用文字編輯寫一個 HTML 頁面](https://openskydive.bot/zh-TW/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 43.9 秒 | ✅ 30.4 秒 | ❌ 180.0 秒 |
-| 4 | [用 Pages 寫一封信](https://openskydive.bot/zh-TW/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 11.6 秒 | ✅ 10.2 秒 | ✅ 7.0 秒 |
-| 5 | [修改 Keynote 圖表](https://openskydive.bot/zh-TW/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme) | ✅ 16 秒 ±2 | ✅ 9.9 秒 | ❌ 180.8 秒 |
-| 6 | [在 QuickTime 裡找到紅色那一格](https://openskydive.bot/zh-TW/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme) | ✅ 53.9 秒 | ✅ 42.2 秒 | ❌ 180.2 秒 |
-| 7 | [新增一個捷徑](https://openskydive.bot/zh-TW/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme) | ✅ 24.9 秒 | ✅ 22.5 秒 | ❌ 180.2 秒 |
-| 8 | [重新命名五張照片](https://openskydive.bot/zh-TW/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme) | ✅ 32.6 秒 | ❌ 180.2 秒 | ✅ 22.3 秒 |
-| 9 | [把 PDF 表格複製到 Numbers](https://openskydive.bot/zh-TW/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme) | ✅ 33.4 秒 | ✅ 9.9 秒 | ❌ 180.3 秒 |
-| 10 | [新增提醒事項](https://openskydive.bot/zh-TW/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme) | ✅ 70 秒 ±5 | ✅ 10 秒 ±5 | ❌ 180.0 秒 |
+| 1 | [開啟深色模式](https://openskydive.bot/zh-TW/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 2.1 秒 | ✅ 10.0 秒 | ✅ 4.9 秒 |
+| 2 | [在 Chrome 裡玩 2048](https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ✅ 9.8 秒 | ✅ 89.3 秒 |
+| 3 | [用文字編輯寫一個 HTML 頁面](https://openskydive.bot/zh-TW/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 9.9 秒 | ✅ 30.4 秒 | ❌ 180.0 秒 |
+| 4 | [用 Pages 寫一封信](https://openskydive.bot/zh-TW/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 3.8 秒 | ✅ 10.2 秒 | ✅ 7.0 秒 |
+| 5 | [修改 Keynote 圖表](https://openskydive.bot/zh-TW/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme) | ✅ 4 秒 ±2 | ✅ 9.9 秒 | ❌ 180.8 秒 |
+| 6 | [在 QuickTime 裡找到紅色那一格](https://openskydive.bot/zh-TW/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme) | ✅ 7.6 秒 | ✅ 42.2 秒 | ❌ 180.2 秒 |
+| 7 | [新增一個捷徑](https://openskydive.bot/zh-TW/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme) | ✅ 2.5 秒 | ✅ 22.5 秒 | ❌ 180.2 秒 |
+| 8 | [重新命名五張照片](https://openskydive.bot/zh-TW/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ❌ 180.2 秒 | ✅ 22.3 秒 |
+| 9 | [把 PDF 表格複製到 Numbers](https://openskydive.bot/zh-TW/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme) | ✅ 8.0 秒 | ✅ 9.9 秒 | ❌ 180.3 秒 |
+| 10 | [新增提醒事項](https://openskydive.bot/zh-TW/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme) | ✅ 3 秒 ±5 | ✅ 10 秒 ±5 | ❌ 180.0 秒 |
 
 下面每一項都是真實並排錄影轉成的 GIF，三個工具從指令結束同時開始，依標示倍速播放，最後停在顯示全部結果的那一格。點 GIF 開啟附讀回說明的任務頁；**高畫質影片**是原速完整錄影。
 
@@ -48,61 +48,61 @@
 
 > “Turn on Dark Mode.”
 
-<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-0010d94c.gif" width="720" alt="開啟深色模式：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 10.2 秒 · Skydive（ChatGPT App） ✅ 10.0 秒 · Freefall ✅ 4.9 秒"></a><br><sub>OpenSkydive ✅ 10.2 秒 · Skydive（ChatGPT App） ✅ 10.0 秒 · Freefall ✅ 4.9 秒 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-c1afb5da.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-68693608.gif" width="720" alt="開啟深色模式：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 2.1 秒 · Skydive（ChatGPT App） ✅ 10.0 秒 · Freefall ✅ 4.9 秒"></a><br><sub>OpenSkydive ✅ 2.1 秒 · Skydive（ChatGPT App） ✅ 10.0 秒 · Freefall ✅ 4.9 秒 · 原速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-1824a290.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
 
 ### 2. 在 Chrome 裡玩 2048
 
 > “Play 2048: press up, left, down, right five times.”
 
-<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-400a5be4.gif" width="640" alt="在 Chrome 裡玩 2048：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 28.6 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 89.3 秒"></a><br><sub>OpenSkydive ✅ 28.6 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 89.3 秒 · 7 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-740b2111.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-944817aa.gif" width="720" alt="在 Chrome 裡玩 2048：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 89.3 秒"></a><br><sub>OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 89.3 秒 · 7 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-28113c99.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
 
 ### 3. 用文字編輯寫一個 HTML 頁面
 
 > “In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.”
 
-<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-5fce4e9e.gif" width="720" alt="用文字編輯寫一個 HTML 頁面：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 43.9 秒 · Skydive（ChatGPT App） ✅ 30.4 秒 · Freefall ❌ 180.0 秒"></a><br><sub>OpenSkydive ✅ 43.9 秒 · Skydive（ChatGPT App） ✅ 30.4 秒 · Freefall ❌ 180.0 秒 · Freefall 有 9 個步驟本該請人確認 · 4 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6184ade0.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-e32f72dd.gif" width="720" alt="用文字編輯寫一個 HTML 頁面：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 9.9 秒 · Skydive（ChatGPT App） ✅ 30.4 秒 · Freefall ❌ 180.0 秒"></a><br><sub>OpenSkydive ✅ 9.9 秒 · Skydive（ChatGPT App） ✅ 30.4 秒 · Freefall ❌ 180.0 秒 · Freefall 有 9 個步驟本該請人確認 · 3 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-3c059e6b.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
 
 ### 4. 用 Pages 寫一封信
 
 > “Create a new Pages document and write a short letter to Alex inviting them to Friday's demo at 3 PM.”
 
-<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pages-letter-0f2d994c.gif" width="720" alt="用 Pages 寫一封信：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 11.6 秒 · Skydive（ChatGPT App） ✅ 10.2 秒 · Freefall ✅ 7.0 秒"></a><br><sub>OpenSkydive ✅ 11.6 秒 · Skydive（ChatGPT App） ✅ 10.2 秒 · Freefall ✅ 7.0 秒 · Freefall 有 1 個步驟本該請人確認 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-18427f37.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pages-letter-079f2740.gif" width="720" alt="用 Pages 寫一封信：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 3.8 秒 · Skydive（ChatGPT App） ✅ 10.2 秒 · Freefall ✅ 7.0 秒"></a><br><sub>OpenSkydive ✅ 3.8 秒 · Skydive（ChatGPT App） ✅ 10.2 秒 · Freefall ✅ 7.0 秒 · Freefall 有 1 個步驟本該請人確認 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-2c922421.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
 
 ### 5. 修改 Keynote 圖表
 
 > “Turn this pie chart into a bar chart and hide its legend.”
 
-<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/keynote-chart-5555420b.gif" width="720" alt="修改 Keynote 圖表：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 16 秒 ±2 · Skydive（ChatGPT App） ✅ 9.9 秒 · Freefall ❌ 180.8 秒"></a><br><sub>OpenSkydive ✅ 16 秒 ±2 · Skydive（ChatGPT App） ✅ 9.9 秒 · Freefall ❌ 180.8 秒 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/keynote-chart-43ff5b58.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/keynote-chart-6c13bfa9.gif" width="720" alt="修改 Keynote 圖表：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 4 秒 ±2 · Skydive（ChatGPT App） ✅ 9.9 秒 · Freefall ❌ 180.8 秒"></a><br><sub>OpenSkydive ✅ 4 秒 ±2 · Skydive（ChatGPT App） ✅ 9.9 秒 · Freefall ❌ 180.8 秒 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/keynote-chart-bfd624ea.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
 
 ### 6. 在 QuickTime 裡找到紅色那一格
 
 > “In QuickTime, go to the frame where the screen turns red.”
 
-<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/quicktime-scrub-f8386fab.gif" width="640" alt="在 QuickTime 裡找到紅色那一格：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 53.9 秒 · Skydive（ChatGPT App） ✅ 42.2 秒 · Freefall ❌ 180.2 秒"></a><br><sub>OpenSkydive ✅ 53.9 秒 · Skydive（ChatGPT App） ✅ 42.2 秒 · Freefall ❌ 180.2 秒 · 5 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/quicktime-scrub-490f7077.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/quicktime-scrub-08df7254.gif" width="720" alt="在 QuickTime 裡找到紅色那一格：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 7.6 秒 · Skydive（ChatGPT App） ✅ 42.2 秒 · Freefall ❌ 180.2 秒"></a><br><sub>OpenSkydive ✅ 7.6 秒 · Skydive（ChatGPT App） ✅ 42.2 秒 · Freefall ❌ 180.2 秒 · 4 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/quicktime-scrub-03574c03.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
 
 ### 7. 新增一個捷徑
 
 > “Create a shortcut named 'Say Hello' that shows the text Hello.”
 
-<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-5fa8397b.gif" width="720" alt="新增一個捷徑：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 24.9 秒 · Skydive（ChatGPT App） ✅ 22.5 秒 · Freefall ❌ 180.2 秒"></a><br><sub>OpenSkydive ✅ 24.9 秒 · Skydive（ChatGPT App） ✅ 22.5 秒 · Freefall ❌ 180.2 秒 · Freefall 有 4 個步驟本該請人確認 · 3 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-8dbcc617.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-4a63deeb.gif" width="720" alt="新增一個捷徑：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 2.5 秒 · Skydive（ChatGPT App） ✅ 22.5 秒 · Freefall ❌ 180.2 秒"></a><br><sub>OpenSkydive ✅ 2.5 秒 · Skydive（ChatGPT App） ✅ 22.5 秒 · Freefall ❌ 180.2 秒 · Freefall 有 4 個步驟本該請人確認 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-dcfc7cfa.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
 
 ### 8. 重新命名五張照片
 
 > “Rename the five files in osd-compare/photos to trip-1 to trip-5, keeping their extensions.”
 
-<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/rename-files-2cfcc549.gif" width="720" alt="重新命名五張照片：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 32.6 秒 · Skydive（ChatGPT App） ❌ 180.2 秒 · Freefall ✅ 22.3 秒"></a><br><sub>OpenSkydive ✅ 32.6 秒 · Skydive（ChatGPT App） ❌ 180.2 秒 · Freefall ✅ 22.3 秒 · Freefall 有 8 個步驟本該請人確認 · 3 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-4b14450c.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/rename-files-c75b9ecd.gif" width="720" alt="重新命名五張照片：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ❌ 180.2 秒 · Freefall ✅ 22.3 秒"></a><br><sub>OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ❌ 180.2 秒 · Freefall ✅ 22.3 秒 · Freefall 有 8 個步驟本該請人確認 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-8f196fa3.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
 
 ### 9. 把 PDF 表格複製到 Numbers
 
 > “Copy the table from sales.pdf into a new Numbers sheet.”
 
-<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-a388f605.gif" width="720" alt="把 PDF 表格複製到 Numbers：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 33.4 秒 · Skydive（ChatGPT App） ✅ 9.9 秒 · Freefall ❌ 180.3 秒"></a><br><sub>OpenSkydive ✅ 33.4 秒 · Skydive（ChatGPT App） ✅ 9.9 秒 · Freefall ❌ 180.3 秒 · Freefall 有 5 個步驟本該請人確認 · 3 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-c85d7952.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-3cf832bc.gif" width="720" alt="把 PDF 表格複製到 Numbers：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 8.0 秒 · Skydive（ChatGPT App） ✅ 9.9 秒 · Freefall ❌ 180.3 秒"></a><br><sub>OpenSkydive ✅ 8.0 秒 · Skydive（ChatGPT App） ✅ 9.9 秒 · Freefall ❌ 180.3 秒 · Freefall 有 5 個步驟本該請人確認 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-fa14cf57.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
 
 ### 10. 新增提醒事項
 
 > “Add a reminder 'Call the dentist' for tomorrow at 9 AM.”
 
-<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-abe06b1a.gif" width="720" alt="新增提醒事項：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 70 秒 ±5 · Skydive（ChatGPT App） ✅ 10 秒 ±5 · Freefall ❌ 180.0 秒"></a><br><sub>OpenSkydive ✅ 70 秒 ±5 · Skydive（ChatGPT App） ✅ 10 秒 ±5 · Freefall ❌ 180.0 秒 · Freefall 有 4 個步驟本該請人確認 · 6 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-74a5035f.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-2c26139c.gif" width="720" alt="新增提醒事項：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 3 秒 ±5 · Skydive（ChatGPT App） ✅ 10 秒 ±5 · Freefall ❌ 180.0 秒"></a><br><sub>OpenSkydive ✅ 3 秒 ±5 · Skydive（ChatGPT App） ✅ 10 秒 ±5 · Freefall ❌ 180.0 秒 · Freefall 有 4 個步驟本該請人確認 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-34e5a085.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
 <!-- everyday:end -->
 
 # OpenSkydive

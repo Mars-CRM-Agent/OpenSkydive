@@ -21,7 +21,7 @@ export const METHOD = {
     },
     "retest": "Retake rules",
     "rules": [
-      "One kept take per tool per task per round. A fair failure is never retried: the take that ran is the result.",
+      "One kept take per tool per task per round. A fair failure is never retried: the take that ran is the result. When a round records a task several times (OpenSkydive's newest round), every take is kept and the median one is shown and counted, never the fastest.",
       "A take is discarded and recorded again only when the test harness broke it: another window in the region, a system dialog, a locked screen, a prompt that did not reach the tool, a usage pause, a setup error on our side, or a voice command from someone at the Mac that replaced the run. Every discarded take stays in the data with its reason category (table below).",
       "A take that showed personal data is discarded and not published.",
       "OpenSkydive is fixed between rounds with generic changes only (no task names, files or per-app playbooks in the product) and every round re-records all ten tasks on one build. All fixes are public commits.",
@@ -66,7 +66,7 @@ export const METHOD = {
     },
     "retest": "重录规则",
     "rules": [
-      "每轮每个工具每项任务只保留一次录像。正常失败从不重试：跑了哪次，结果就是哪次。",
+      "每轮每个工具每项任务只保留一次录像。正常失败从不重试：跑了哪次，结果就是哪次。某一轮把一项任务录多次时（OpenSkydive 最新一轮），每次都保留，展示并计分的是中位数那次，从不取最快一次。",
       "只有测试工具本身出问题时才作废重录：区域里出现别的窗口、系统弹窗、锁屏、指令没送到工具、工具因用量暂停、我们这边的准备出错，或者有人对着 Mac 说的语音指令顶替了正在跑的任务。每次作废都留在数据里，并注明原因类别（见下表）。",
       "录到个人信息的录像作废，不公开。",
       "两轮之间只用通用修复改进 OpenSkydive（产品里不写任务名、文件名或针对某个应用的步骤），每轮都用同一个构建重录全部十项。所有修复都是公开提交。",
@@ -111,7 +111,7 @@ export const METHOD = {
     },
     "retest": "重錄規則",
     "rules": [
-      "每輪每個工具每項任務只保留一次錄影。正常失敗從不重試：跑了哪次，結果就是哪次。",
+      "每輪每個工具每項任務只保留一次錄影。正常失敗從不重試：跑了哪次，結果就是哪次。某一輪把一項任務錄多次時（OpenSkydive 最新一輪），每次都保留，展示並計分的是中位數那次，從不取最快一次。",
       "只有測試工具本身出問題時才作廢重錄：區域裡出現其他視窗、系統對話框、螢幕鎖定、指令沒送到工具、工具因用量暫停、我們這邊的準備出錯，或有人對著 Mac 說的語音指令取代了正在執行的任務。每次作廢都留在資料裡，並註明原因類別（見下表）。",
       "錄到個人資料的錄影作廢，不公開。",
       "兩輪之間只以通用修正改進 OpenSkydive（產品裡不寫任務名稱、檔名或針對某個 App 的步驟），每輪都以同一個版本重錄全部十項。所有修正都是公開提交。",

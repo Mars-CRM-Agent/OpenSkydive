@@ -15,7 +15,7 @@ const tl0 = (L, r) => (r?.time_label ? (L.lang === "en" ? r.time_label : r.time_
 const recorded = (L, r) => (r.pass ? L.pass : L.fail);
 const verdict = (L, r) => (r.not_applicable ? `<b style="white-space: nowrap" title="${esc(r.not_applicable.reason_i18n?.[L.lang] ?? r.not_applicable.reason)}">– ${L.na}</b>` : r.pass ? `<b style="white-space: nowrap">✓ ${L.pass}</b>` : `<span style="color: var(--muted); white-space: nowrap">✗ ${L.fail}</span>`);
 const href = (L, id) => `/${L.dir}benchmarks-everyday-${id}.html`;
-const reason = (L, r) => [r.not_applicable?.reason_i18n?.[L.lang], r.reason_i18n?.[L.lang] ?? `${L.readbackSaw} ${r.readback ?? ""}`].filter(Boolean).join(" ");
+const reason = (L, r) => [r.not_applicable?.reason_i18n?.[L.lang], r.reason_i18n?.[L.lang] ?? `${L.readbackSaw} ${r.readback ?? ""}`, r.takes_in_round?.length > 1 ? L.reps(r.takes_in_round) : null].filter(Boolean).join(" ");
 const table = (head, rows, min = 0) => `      <div style="overflow-x: auto"><table class="chart-table"${min ? ` style="min-width: ${min}px"` : ""}><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>
 ${rows.map((r) => `          <tr>${r.join("")}</tr>`).join("\n")}
       </tbody></table></div>`;
@@ -153,7 +153,7 @@ function jsonld(L, d, s) {
   const ds = { "@context": "https://schema.org", "@type": "Dataset", name: s ? `${d.name} · ${s.id}` : d.name,
     description: s ? L.taskDesc(L.scen[s.id][0], s.instruction, L.taskLine(s.results.map((r) => ({ name: L.tool[r.tool], pass: r.pass, seconds: r.seconds, label: tl0(L, r), na: !!r.not_applicable })))) : L.sentence(L_(L, d)),
     url, inLanguage: L.lang, license: "https://opensource.org/licenses/MIT", dateModified: d.date_modified, isAccessibleForFree: true,
-    measurementTechnique: "Independent readback of app state after each recorded take (accessibility, files, AppleScript); one take per tool and task, 180 s cap",
+    measurementTechnique: "Independent readback of app state after each recorded take (accessibility, files, AppleScript); one take per tool and task (OpenSkydive's newest round: the median of several takes), 180 s cap",
     variableMeasured: ["pass (independent readback)", "seconds from the end of the instruction to the first passing readback"],
     distribution: [{ "@type": "DataDownload", encodingFormat: "application/json", contentUrl: d.json }, { "@type": "DataDownload", encodingFormat: "text/markdown", contentUrl: d.markdown }],
     creator: { "@type": "Organization", name: "OpenSkydive", url: REPO } };
