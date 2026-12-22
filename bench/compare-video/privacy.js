@@ -13,6 +13,8 @@
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
+import { BLUR } from "./compose.js";
+import { SCENE_TEXT, inArea, ownFile, sceneLine } from "./lib/privacyText.js";
 import { latest, readRows } from "./lib/results.js";
 import { jxa, run } from "./lib/sh.js";
 
@@ -20,6 +22,7 @@ const REGION_W = 800, PAD = 6;
 // The pattern adds this Mac's account name and COMPARE_PRIVATE_EXTRA (a regex kept out of the repository, e.g.
 // names the user's own bookmarks or files carry).
 const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export { SCENE_TEXT };
 export const PRIVATE = [String.raw`/Users/|~/|Desktop/|Downloads/|Documents/|@[a-z0-9-]+\.[a-z]|Verify that it|Bookmarks|iCloud|[^.\s]\.numbers\b`,
   `\\b${escRe(userInfo().username)}\\b`, process.env.COMPARE_PRIVATE_EXTRA].filter(Boolean).join("|");
 // A match on a browser bookmarks bar ("All Bookmarks" sits at its end) blurs the whole bar: the other
@@ -35,12 +38,9 @@ const SIDEBAR_W = 180;
 // the full width from there to the bottom of the region. OCR often reads the box cut short, with the logo as a
 // letter in front ("G Ask Google or ty", measured 2026-12-19).
 const NEWTAB = /^\W*Ask Google$|(Ask|Search) Google or( t|$)|Search Google or type a URL|Customi[sz]e Chrome|Add shortcut|开启 AI 模式/i;
-// File names the user owns (a search result, a recent document): a name with a file extension that is
-// not one of the scenarios' fixtures.
-const FILE = /[\w-]+\.(rs|js|ts|tsx|swift|py|go|md|json|ya?ml|sh|txt|rtf|docx?|xlsx?|pptx?|key|pages|numbers|pdf|png|jpe?g|heic|gif|mov|mp4|html?|zip|dmg)\b/gi;
-const FIXTURE = /^(fish|2048|sales|red-frame|chart|sales-chart|trip[ _-]*\d+|photo[ _-]*\d+|IMG_\d+|Untitled[\w -]*)\./i;
-const ownFile = (s) => [...s.matchAll(FILE)].some((m) => !FIXTURE.test(m[0]));
-const isPrivate = (re, s) => re.test(s) || SIDEBAR.test(s.trim()) || NEWTAB.test(s) || ownFile(s);
+// inScene: the line is inside a SCENE_TEXT area, where each sidebar row is judged on its own instead of the heading
+// blurring the column (that column also covered the start of the file names in rename-files).
+const isPrivate = (re, s, inScene = false) => re.test(s) || (!inScene && SIDEBAR.test(s.trim())) || NEWTAB.test(s) || ownFile(s);
 
 const OCR = `ObjC.import('Foundation'); ObjC.import('Vision');
 function run(argv) {
@@ -52,7 +52,7 @@ function run(argv) {
     const r = $.VNRecognizeTextRequest.alloc.init;
     r.recognitionLevel = 0;
     r.usesLanguageCorrection = false;
-    r.recognitionLanguages = $(['en-US', 'zh-Hans']);
+    r.recognitionLanguages = $((argv[1] || 'en-US,zh-Hans').split(','));
     h.performRequestsError($([r]), null);
     const lines = [];
     for (let k = 0; k < r.results.count; k++) {
@@ -66,22 +66,26 @@ function run(argv) {
 
 const near = (a, b) => Math.abs(a.x - b.x) < 24 && Math.abs(a.y - b.y) < 24 && Math.abs(a.w - b.w) < 80;
 
-export async function scanTake(file, re, every = 0.5) {
+// scene: {areas, allow, H} for a SCENE_TEXT scene (H: the region's height in points).
+export async function scanTake(file, re, every = 0.5, scene = null) {
   const dir = mkdtempSync(join(tmpdir(), "osd-privacy-"));
   try {
     await run("ffmpeg", ["-v", "error", "-hwaccel", "videotoolbox", "-i", file, "-vf", `fps=1/${every}`, "-q:v", "3", join(dir, "f%05d.jpg")], { timeout: 1800000 });
-    const text = JSON.parse(await jxa(OCR, [dir], 3600000));
+    // Vision finds far more Chinese lines with zh-Hans listed first (a scene's names, measured 2026-12-22); English still reads.
+    const text = JSON.parse(await jxa(OCR, [dir, scene ? "zh-Hans,en-US" : "en-US,zh-Hans"], 3600000));
     const open = [], done = [];
     for (const name of Object.keys(text).sort()) {
       const t = (Number(name.slice(1, 6)) - 1) * every;
       const seen = new Set();
-      for (const l of text[name].filter((l) => isPrivate(re, l.s))) {
+      const inScene = (l) => !!scene && inArea(l, scene.areas, scene.H);
+      const sceneHit = (l) => inScene(l) && !scene.allow.test(sceneLine(l.s));
+      for (const l of text[name].filter((l) => isPrivate(re, l.s, inScene(l)) || sceneHit(l))) {
         // Vision boxes are fractions of the frame with the origin at the bottom left; x and w go to
         // points here, y and h stay fractions of the height until the caller knows the frame size.
         const box = { x: l.x * REGION_W, w: l.w * REGION_W, yf: 1 - l.y - l.h, hf: l.h };
         if (ROW.test(l.s)) { box.x = 0; box.w = REGION_W; }
         if (LEFT.test(l.s)) { box.x -= 32; box.w += 32; }
-        if (SIDEBAR.test(l.s.trim())) { box.x = Math.max(0, box.x - 12); box.w = SIDEBAR_W; box.hf = 1 - box.yf; }
+        if (SIDEBAR.test(l.s.trim()) && !inScene(l)) { box.x = Math.max(0, box.x - 12); box.w = SIDEBAR_W; box.hf = 1 - box.yf; }
         if (NEWTAB.test(l.s)) { box.x = 0; box.w = REGION_W; box.hf = 1 - box.yf; }
         const key = { x: box.x, y: box.yf * 1340, w: box.w };
         const hit = open.find((o) => !seen.has(o) && near(o.key, key));
@@ -92,7 +96,7 @@ export async function scanTake(file, re, every = 0.5) {
           hit.x = Math.min(hit.x, box.x); hit.yf = Math.min(hit.yf, box.yf); hit.w = x2 - hit.x; hit.hf = y2 - hit.yf;
           continue;
         }
-        const o = { from_s: t, to_s: t, key, ...box, text: l.s };
+        const o = { from_s: t, to_s: t, key, ...box, text: l.s, ...(sceneHit(l) ? { scene: true } : {}) };
         open.push(o); seen.add(o);
       }
       for (const o of open.filter((o) => !seen.has(o) && t - o.to_s > every * 2)) { done.push(o); open.splice(open.indexOf(o), 1); }
@@ -120,10 +124,11 @@ async function main() {
       if (!existsSync(row.file) || map[row.file]) continue;
       const { w, h } = await size(row.file);
       const pts = REGION_W / w, H = h * pts;
-      const boxes = (await scanTake(row.file, re, every)).map((o) => ({
+      const allow = SCENE_TEXT[row.scenario], scene = allow && { areas: BLUR[row.scenario] ?? [], allow, H };
+      const boxes = (await scanTake(row.file, re, every, scene)).map((o) => ({
         from_s: Math.max(0, +(o.from_s - every).toFixed(2)), to_s: +(o.to_s + every).toFixed(2),
         x: Math.max(0, Math.round(o.x - PAD)), y: Math.max(0, Math.round(o.yf * H - PAD)),
-        w: Math.round(o.w + 2 * PAD), h: Math.round(o.hf * H + 2 * PAD), text: o.text,
+        w: Math.round(o.w + 2 * PAD), h: Math.round(o.hf * H + 2 * PAD), text: o.text, ...(o.scene ? { scene: true } : {}),
       }));
       map[row.file] = boxes;
       writeFileSync(outFile, JSON.stringify(map, null, 1) + "\n");

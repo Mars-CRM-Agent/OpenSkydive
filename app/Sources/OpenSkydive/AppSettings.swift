@@ -40,8 +40,10 @@ final class AppSettings: ObservableObject {
     @Published var pointClickMarks: Bool { didSet { d.set(pointClickMarks, forKey: "pointClickMarks") } }
     /// How point shots are forwarded when the user asks: "background" (Orca bot or terminal, the model) or "paste" (into the app named).
     @Published var pointForwardMode: String { didSet { d.set(pointForwardMode, forKey: "pointForwardMode") } }
-    /// Speak command bar replies aloud using the system's built-in speech synthesizer.
+    /// Play the live-video planner's own voice in the command bar (SpeechOutput.swift); nothing is synthesized here.
     @Published var speakReplies: Bool { didSet { d.set(speakReplies, forKey: "speakReplies"); if !speakReplies { SpeechOutput.shared.stop() } } }
+    /// Loudness of that voice, 0…1 (change_settings voice_volume: "小声一点").
+    @Published var voiceVolume: Double { didSet { d.set(voiceVolume, forKey: "voiceVolume"); SpeechOutput.shared.volume = Float(voiceVolume) } }
     /// Reserved: the executor moves no visible pointer today; kept for a future native backend.
     @Published var mouseSpeed: Double { didSet { d.set(mouseSpeed, forKey: "mouseSpeed") } }
     @Published var onboardingDone: Bool { didSet { d.set(onboardingDone, forKey: "onboardingDone") } }
@@ -86,6 +88,7 @@ final class AppSettings: ObservableObject {
         pointForwardMode = d.string(forKey: "pointForwardMode") == "paste" ? "paste" : "background"
         speakReplies = d.object(forKey: "speakReplies") as? Bool ?? true // voice feedback, on unless turned off (2026-12-21)
         mouseSpeed = d.object(forKey: "mouseSpeed") as? Double ?? 1.0
+        voiceVolume = min(1, max(0, d.object(forKey: "voiceVolume") as? Double ?? 1.0))
         onboardingDone = d.bool(forKey: "onboardingDone")
         onboardingPage = min(max(0, d.integer(forKey: "onboardingPage")), OnboardingView.pageCount - 1)
         edition = d.string(forKey: "edition").flatMap(Edition.init(rawValue:))

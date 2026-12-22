@@ -1,13 +1,10 @@
-// Spoken feedback for the command bar (founder 2026-12-21: "操作完成后告知用户操作进度和情况，与用户进行实时对话").
-// The service decides what to say; the apps only speak it (SpeechOutput.swift, SpeechOutput.cs), so macOS and
-// Windows say the same words. A run publishes `speak` events beside its own:
-//   {type: "speak", run_id, kind: "start" | "steer" | "progress", text, lang}
-// and its final event carries `spoken`: the answer cut to what is worth saying aloud. The apps put the result
-// card's credit sentences (CloudFallbackText) before `spoken`, so voice and card never disagree on credits.
+// What spoken feedback says outside live video (founder 2026-12-21: "操作完成后告知用户操作进度和情况"; 2026-12-22: the
+// voice is Gemini's, through the account, never the system synthesizer): tts.js speaks these lines with Gemini TTS
+// for runs whose app asked for voice. A live-video planner speaks for itself (voiceout.js) and gets none of them.
 // Lines are short and natural: an acknowledgement as the run starts, a progress line when the task moves to
-// another app or stays quiet for a long time, never more often than PROGRESS_GAP_MS. The language follows the
-// user's words (a Chinese instruction is answered in Chinese whatever the UI language), Traditional when the
-// instruction is written in Traditional characters.
+// another app or stays quiet for a long time, never more often than PROGRESS_GAP_MS, and the answer cut for speech
+// (briefAnswer). The language follows the user's words (a Chinese instruction is answered in Chinese whatever the UI
+// language), Traditional when the instruction is written in Traditional characters.
 
 export const PROGRESS_GAP_MS = 8000;
 export const QUIET_MS = 25000;
@@ -47,6 +44,10 @@ export function speechLang(text, fallback = "en") {
   if (/[A-Za-z]/.test(s)) return "en";
   return LINES[fallback] ? fallback : "en";
 }
+
+/** {lang} of a run's words for its final event: the apps write the result card's own sentences in it, so a Chinese
+ *  instruction gets an all-Chinese card whatever the interface language (v0.1.36 mixed them). null without letters. */
+export const wordsLang = (words) => (/[A-Za-z\u3400-\u9fff]/.test(String(words ?? "")) ? { lang: speechLang(words) } : null);
 
 /** The acknowledgement as a run starts: "好的，正在打开相册" for 打开相册, "On it: open Photos." in English. */
 export function startLine(instruction, lang = speechLang(instruction)) {
@@ -115,7 +116,9 @@ export class Narrator {
       // The run is registered right after its first event: read its instruction a moment later.
       this.defer(() => this.begin(id, r));
     }
-    if (ev.type === "status" && ev.message === "steered") return this.say(id, r, "steer", LINES[r.lang].steer());
+    // A run that starts as a steer (a take that continues a finished run) has only its start line to say, in the
+    // words' language; its language is not known yet here, so "Got it, changing course." would be English (v0.1.36).
+    if (ev.type === "status" && ev.message === "steered") return r.started ? this.say(id, r, "steer", LINES[r.lang].steer()) : undefined;
     if (ev.type === "final" || (ev.type === "status" && ["done", "error", "stopped"].includes(ev.state))) return this.end(id);
     if (ev.type === "tool" && ev.state === "started") {
       const app = appName(ev.args);
@@ -132,6 +135,7 @@ export class Narrator {
     if (this.runs.get(id) !== r) return;
     const instruction = this.instructionOf(id) ?? "";
     r.lang = speechLang(instruction);
+    r.started = true;
     const L = LINES[r.lang], start = startLine(instruction, r.lang);
     r.generic = start === L.startLong() || start === L.startOther("");
     this.say(id, r, "start", start);

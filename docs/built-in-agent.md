@@ -76,6 +76,13 @@ the built-in planner's provider. The run's `final` text says what changed, in th
   scrolling a long list, counts as progress. A steer starts a fresh budget. A paused run
   asks the model for a short report of what is done and what is left, ends with state `error` and
   message `paused: …`, and continues on the same thread when the user replies "continue".
+- Credit cap (hosted models, signed in): one task spends at most 100 credits (`agent.taskCredits`; 0 turns
+  it off). Between turns the run sums the server's receipts of its answered hosted calls and pauses before
+  the next call once the sum reaches the cap, or when one more call like the last would pass it. A call that
+  still passed it is refunded by name (`POST /api/openskydive/refund`), so the task never costs more than the
+  cap. The pause makes no further model call: it ends with code `credit_cap`, state `error` and message
+  `paused: credit cap …`, says in the user's language what was used and that "continue" goes on with a fresh
+  cap, and is not refunded as an unfinished task. Source and the data behind 100: `src/agent/credit-cap.js`.
 - `instructions`: appended to the planner's system prompt.
 - Memory: the last 8 runs' instructions and answers, in
   `~/.local/state/openskydive/agent-memory.json`, are shown to the planner as context.
@@ -138,6 +145,27 @@ the built-in planner's provider. The run's `final` text says what changed, in th
   video (5/10 with the earlier single-shot frames, the same day; 0/5 without video); Calculator through
   `POST /agent` passed 10/10 with video (median 2.6 s) and 9/10 without (median 2.2 s), steer and stop passing on
   both.
+- **Spoken feedback.** The command bar speaks in a Gemini voice, never a voice synthesized by macOS or Windows
+  (founder 2026-12-22). With a live-video planner (Gemini Live on the user's key, Mars-Live 1.0, Doubao
+  Seed-Realtime) it is that planner's own voice: live models answer in AUDIO anyway (TEXT is refused at setup;
+  the text is Live's output transcription), so the voice was already generated and billed. With a
+  screenshot-mode planner (Flare, Ember, Blaze, a local model) `src/agent/tts.js` speaks a short line when the
+  task starts and the result when it ends through the account's speech route
+  (`POST /api/openskydive/v1/speech`, Gemini TTS, billed in credits like other hosted models, about 0.14 credits
+  for a 3-second line, so about 0.3 credits per task); the user needs no key of their own. When the route
+  fails or the account has no plan, the run stays silent and the card says why (`voice` event with `error`);
+  there is no fallback to a system voice. Either way `src/agent/voiceout.js` passes the audio to the apps as
+  `voice` events on `GET /events` (base64 PCM16 24 kHz chunks, the words they say, and `flush` when Live
+  reports `interrupted` or `toolCallCancellation`), sent live with no id and never logged or traced; an app
+  that connects without `Last-Event-ID` hears the last 8 seconds. A short note in the instructions
+  (`VOICE_NOTE`) asks the model to speak briefly in the user's language: a sentence as it starts, a few words
+  when it moves to another app, the result in one or two sentences. The words go to the echo filter
+  (`voicedLately`, `src/agent/voicecmd.js`), so a microphone that hears the voice never turns it into a task;
+  with realtime audio on macOS the microphone runs with the system's voice processing (echo cancellation). The
+  apps play it (macOS `SpeechOutput.swift`, AVAudioEngine; Windows `SpeechOutput.cs`, winmm), stop it when the
+  user talks over it, and stay silent while voice feedback is off (speaker button, Settings > Voice, "别说话了").
+  The Doubao start signal (`doubao-cue.js`) is a shipped clip made with Doubao speech synthesis, not `say`.
+
 
 ## Playbooks
 

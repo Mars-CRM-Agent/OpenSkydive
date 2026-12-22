@@ -29,7 +29,9 @@ import { Reach } from "./reach.js";
 import { EarlyActions } from "./early.js";
 import { preflightFor } from "./preflight.js";
 import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.js";
-import { Narrator, briefAnswer } from "./narrate.js";
+import { wordsLang } from "./narrate.js";
+import { VoiceOut } from "./voiceout.js";
+import { SpokenLines } from "./tts.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -55,24 +57,26 @@ export class RunManager {
     this.early = new EarlyActions(rt); // "open X" started while the user still speaks (early.js)
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
-    this.voiced = []; // [{at, text}]: lines the apps were told to speak lately (speak events, final.spoken)
-    this.narrator = new Narrator((ev) => this.publish(ev), { instructionOf: (id) => this.runs.get(id)?.instruction }); // spoken feedback
+    this.voiceSubs = new Set(); // spoken feedback: a live planner's own voice, or Gemini TTS lines (voiceout.js, tts.js)
+    this.voice = new VoiceOut({ cast: (ev) => this.cast(ev), runOf: (b) => this.runOfBrain(b) });
+    this.lines = new SpokenLines(this, { log: (s) => rt?.log?.(s) }); // outside live video: Gemini TTS through the account (tts.js)
   }
 
   publish(e) {
-    const ev = { seq: ++this.seq, ...e, ...(e.type === "final" && typeof e.text === "string" && { spoken: briefAnswer(e.text) }) };
+    const ev = { seq: ++this.seq, ...e, ...(e.type === "final" && !e.lang && wordsLang(this.runs.get(e.run_id)?.instruction)) };
     this.events.push(ev);
-    const line = ev.type === "speak" ? ev.text : ev.type === "final" ? ev.spoken : null;
-    if (typeof line === "string" && line.trim()) { this.voiced.push({ at: Date.now(), text: line }); this.voiced.splice(0, this.voiced.length - 6); }
     if (this.events.length > KEEP_EVENTS) this.events.splice(0, this.events.length - KEEP_EVENTS);
     for (const s of this.subs) s(ev);
-    this.narrator?.observe(ev);
+    if (ev.type === "final" && ev.run_id) this.voice.end(ev.run_id);
+    this.lines.observe(ev);
     if (e.source === "mcp") this.rt.log?.(`mcp-step ${e.agent ?? "unknown"} ${e.action ?? "step"}`);
     else this.rt.log?.(`agent ${e.run_id} ${e.type}${e.state ? ` ${e.state}` : ""}${e.name ? ` ${e.name}` : ""}`);
   }
 
-  /** What the apps may be saying aloud now: lines published in the last `ms` (voicecmd.js isEcho). */
-  voicedLately(ms = 15_000) { const since = Date.now() - ms; return this.voiced.filter((v) => v.at >= since).map((v) => v.text); }
+  voicedLately(ms = 15_000) { return this.voice.lately(ms); } // what the apps may be saying now (voicecmd.js isEcho)
+  listenVoice( /* voice events: GET /events listeners only, no seq, never logged */ fn, fresh = false) { if (fresh) this.voice.recent().forEach(fn); this.voiceSubs.add(fn); return () => this.voiceSubs.delete(fn); }
+  cast(ev) { this.voice.remember(ev); for (const s of this.voiceSubs) s(ev); }
+  runOfBrain(b) /* the unfinished run a realtime brain plans for: its own, else the run in progress */ { const r = [...this.runs.values()].find((x) => x.brain === b) ?? this.active; return r && !r.result ? r.id : null; }
 
   // Events after seq `after` (all kept events when undefined), then live ones until unsubscribed.
   subscribe(fn, after) {
@@ -93,7 +97,6 @@ export class RunManager {
   // The planner provider when the run names none (planner-pick.js): live video, a model pinned in the command bar,
   // a hosted model while a plan is active, a model the user set up, else the hosted default (free credits signed out).
   plannerName(settings = {}) { return plannerName(this.rt, settings, this.reach); }
-
   // false when the planner is a local model whose server does not answer (none installed): "auto"
   // then hands the words to the MCP agent, and the observer and intent check go without a model.
   plannerUsable(settings = {}) {
@@ -105,7 +108,8 @@ export class RunManager {
     if (this.brains.planner) return this.brains.planner(p);
     if (p.realtime) {
       if (!(settings.realtime ?? this.rt.cfg.agent?.realtime)) throw new Error(`provider "${p.name}" is a realtime brain; enable agent.realtime in the config first`);
-      return p.realtime === "doubao" ? new DoubaoBrain(p) : new RealtimeBrain(p);
+      const b = p.realtime === "doubao" ? new DoubaoBrain(p) : new RealtimeBrain(p);
+      return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v) }); // its own voice is the spoken feedback
     }
     return new ChatBrain(plannerConfig(p, settings));
   }
@@ -133,7 +137,7 @@ export class RunManager {
   // Start a run on a thread ("continue": the current one unless idle; "new"; "same": the current
   // one even if idle). A run in progress is stopped first, and the new run waits for it to settle
   // before it touches the thread log.
-  start(instruction, { provider, maxTurns, context, thread = "continue" } = {}) {
+  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false } = {}) {
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
     context = this.early.into(instruction, context);
@@ -163,10 +167,10 @@ export class RunManager {
       id: randomUUID(), instruction, brain, rt: this.rt, emit: (e) => this.publish(e), thread: t, limits, context, canDraw, drawing,
       agent: agentName(p.model || p.name), screen: this.rt.screen ?? null, judge: !!this.rt.judge,
       preflight: preflightFor(this.rt, !!this.brains.planner), fallback: this.brains.fallback?.(p) ?? fallback,
-      maxTurns: maxTurns ?? settings.maxTurns,
+      maxTurns: maxTurns ?? settings.maxTurns, creditCap: settings.taskCredits, // config agent.taskCredits; unset: credit-cap.js TASK_CREDITS
       system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : "") + taskNotes(said, { mod: osWords().mod }),
     });
-    run.provider = p.name;
+    Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime }); // speak: the app wants voice (tts.js)
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
@@ -246,7 +250,6 @@ export class RunManager {
   }
 
   find(id) { return id ? this.runs.get(id) : this.active; }
-
   // Steer the run in progress. A finished run continues: the text starts a new run on its thread.
   steer(id, text, context) {
     if (typeof text !== "string" || !text.trim()) throw new Error("text is required");
@@ -254,7 +257,7 @@ export class RunManager {
     if (!run) return null;
     if (run.result) {
       const same = run.threadId != null && run.threadId === this.threads.current?.id;
-      return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue" });
+      return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue", speak: run.speak });
     }
     run.steer(text, this.early.into(text, context));
     return run;
@@ -267,7 +270,6 @@ export class RunManager {
   }
 
   resetMemory() { this.threads.reset(); }
-
   deciderInfo() { return deciderInfo(this); }
 
   setDecider(body = {}) {

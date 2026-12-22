@@ -2,7 +2,7 @@
 // frame pixels and exposes no window position, so the window's frame in global screen points
 // (top-left origin of the main display, the CoreGraphics convention) comes from
 // CGWindowListCopyWindowInfo through JXA. It needs no permission and never activates the app.
-import { execFile } from "node:child_process";
+import { jxa } from "../osa/pool.js";
 import { resolveApp } from "./app-id.js";
 
 const JXA = `ObjC.import('AppKit'); ObjC.import('CoreGraphics');
@@ -35,12 +35,8 @@ const cache = new Map();
 export function windowFrame(app, maxAgeMs = 1500) {
   const hit = cache.get(app);
   if (hit && Date.now() - hit.at < maxAgeMs) return hit.value;
-  const value = resolveApp(app).then((target) => new Promise((ok) => {
-    execFile("osascript", ["-l", "JavaScript", "-e", JXA, target], { timeout: 5000 }, (err, out) => {
-      if (err) return ok(null);
-      try { ok(JSON.parse(out.trim())); } catch { ok(null); }
-    });
-  }));
+  const value = resolveApp(app).then((target) => jxa(JXA, [target], { timeout: 5000 }))
+    .then((out) => JSON.parse(out)).catch(() => null);
   cache.set(app, { at: Date.now(), value });
   return value;
 }

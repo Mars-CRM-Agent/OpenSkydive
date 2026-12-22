@@ -92,7 +92,7 @@
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>Restore default shortcuts</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows Speech</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>Voice feedback</value></data>
-  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>Voice feedback: tasks you start by voice answer by voice (what is starting, how it goes and the result, with what it cost); typed tasks speak only the result. Talk over it to interrupt; say "stop talking" or use the speaker button in the command bar to turn it off.</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>Voice feedback: Mars says what it starts, how it goes and the result in a Gemini voice, never a system voice. With Live video on (Settings &gt; Model) the live model speaks itself; otherwise short lines are spoken through your plan, about 0.3 credits a task. Without an online voice it stays silent and the command bar says why. Talk over it to interrupt; say "stop talking" or use the speaker button in the command bar to turn it off.</value></data>
   <data name="Voice_FeedbackOn" xml:space="preserve"><value>Voice feedback on</value></data>
   <data name="Voice_FeedbackOff" xml:space="preserve"><value>Voice feedback off</value></data>
   <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>Voice feedback is on: click to mute</value></data>
@@ -800,4 +800,8 @@
   <data name="Account_DeleteNeedCode" xml:space="preserve"><value>Enter the code we sent you.</value></data>
   <data name="Account_DeleteBadCode" xml:space="preserve"><value>The code is wrong or expired. Send a new one.</value></data>
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>Voice feedback needs a signed-in plan</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>Voice feedback is unavailable right now</value></data>
+  <data name="Browsers_Mcp" xml:space="preserve"><value>Let connected agents control browsers</value></data>
+  <data name="Browsers_McpFooter" xml:space="preserve"><value>Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.</value></data>
 </root>

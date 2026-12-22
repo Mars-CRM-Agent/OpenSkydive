@@ -13,7 +13,7 @@ const T = {
   en: {
     file: "README.md",
     h2: "Ten everyday Mac tasks, side by side",
-    intro: (page, json) => `The [everyday benchmark on openskydive.bot](${page}) gives ten tasks people use to show off computer-use agents to three tools: OpenSkydive, Skydive (the computer use in OpenAI's ChatGPT app) and Freefall. Each tool got the same one-sentence instruction once, on camera. An independent readback of the app's state decided pass or fail, never the tool's own answer (180 s cap). Every figure below comes from [everyday.json](${json}).`,
+    intro: (page, json) => `The [everyday benchmark on openskydive.bot](${page}) gives ten tasks people use to show off computer-use agents to three tools: OpenSkydive, Skydive (the computer use in OpenAI's ChatGPT app) and Freefall. Each tool got the same one-sentence instruction on camera: Skydive and Freefall once, OpenSkydive several times in its newest round, with its median take shown. An independent readback of the app's state decided pass or fail, never the tool's own answer (180 s cap). Every figure below comes from [everyday.json](${json}).`,
     ranked: (r) => r.map((t) => `**${t.name}** ${t.passes}/${t.total} passed (median ${t.median.toFixed(1)} s over its passes)`).join(" · "),
     th: ["Task"],
     unit: "s",
@@ -27,7 +27,7 @@ const T = {
   "zh-CN": {
     file: "README.zh-CN.md",
     h2: "十个日常 Mac 任务横测",
-    intro: (page, json) => `[openskydive.bot 上的日常任务横测](${page})：十个人们常拿来展示电脑操作 agent 的任务，交给三个工具：OpenSkydive、Skydive（OpenAI ChatGPT App 里的电脑操作）和 Freefall。每个工具收到同一句指令，各录一次；是否通过由独立程序读回 App 的状态判断，工具自己说完成不算（上限 180 秒）。下面所有数字都来自 [everyday.json](${json})。`,
+    intro: (page, json) => `[openskydive.bot 上的日常任务横测](${page})：十个人们常拿来展示电脑操作 agent 的任务，交给三个工具：OpenSkydive、Skydive（OpenAI ChatGPT App 里的电脑操作）和 Freefall。每个工具收到同一句指令并录屏：Skydive 和 Freefall 各录一次，OpenSkydive 最新一轮每项录多次、展示中位数那次；是否通过由独立程序读回 App 的状态判断，工具自己说完成不算（上限 180 秒）。下面所有数字都来自 [everyday.json](${json})。`,
     ranked: (r) => r.map((t) => `**${t.name}** 通过 ${t.passes}/${t.total}（通过任务的中位用时 ${t.median.toFixed(1)} 秒）`).join(" · "),
     th: ["任务"],
     unit: "秒",
@@ -41,7 +41,7 @@ const T = {
   "zh-TW": {
     file: "README.zh-TW.md",
     h2: "十個日常 Mac 任務橫向評測",
-    intro: (page, json) => `[openskydive.bot 上的日常任務評測](${page})：十個大家常拿來展示電腦操作 agent 的任務，交給三個工具：OpenSkydive、Skydive（OpenAI ChatGPT App 裡的電腦操作）與 Freefall。每個工具收到同一句指令，各錄一次；是否通過由獨立程式讀回 App 的狀態判斷，工具自己說完成不算（上限 180 秒）。下面所有數字都來自 [everyday.json](${json})。`,
+    intro: (page, json) => `[openskydive.bot 上的日常任務評測](${page})：十個大家常拿來展示電腦操作 agent 的任務，交給三個工具：OpenSkydive、Skydive（OpenAI ChatGPT App 裡的電腦操作）與 Freefall。每個工具收到同一句指令並錄影：Skydive 與 Freefall 各錄一次，OpenSkydive 最新一輪每項錄多次、展示中位數那次；是否通過由獨立程式讀回 App 的狀態判斷，工具自己說完成不算（上限 180 秒）。下面所有數字都來自 [everyday.json](${json})。`,
     ranked: (r) => r.map((t) => `**${t.name}** 通過 ${t.passes}/${t.total}（通過任務的中位用時 ${t.median.toFixed(1)} 秒）`).join(" · "),
     th: ["任務"],
     unit: "秒",

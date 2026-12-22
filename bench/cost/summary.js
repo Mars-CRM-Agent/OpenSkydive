@@ -7,8 +7,8 @@
 // Active minute = a run's wall time (POST to the run's end), so a slow model is not made cheap by
 // spreading the same tokens over more minutes: CNY per successful task is the first column to read.
 // Own-key cost: the vendor's list price (DeepSeek at its peak rate), cached tokens at the cache price.
-// Hosted (ember, flare, blaze): credits at list x3, cached tokens billed in full as the proxy does
-// today, and also what they would be with the cache price passed through; CNY at the Starter rate.
+// Hosted (ember, flare, blaze): credits at list x3 with cached input billed at the cached rate
+// (production OPENSKYDIVE_CACHE_BILLING=on since 2026-12-21), plus full-priced for comparison; CNY at the Starter rate.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { CNY_PER_CREDIT, HOSTED, costCny, hostedCredits } from "./prices.js";
@@ -39,7 +39,7 @@ export function summarize(list) {
     const passes = rs.filter((r) => r.pass).length;
     const own = costCny(upstream, u);
     const credits = hosted ? hostedCredits(upstream, u) : null;
-    const creditsCached = hosted ? hostedCredits(upstream, u, { cachedAsFull: false }) : null;
+    const creditsFull = hosted ? hostedCredits(upstream, u, { cachedAsFull: true }) : null;
     const yuan = hosted ? credits * CNY_PER_CREDIT : own;
     const perScenario = Object.fromEntries([...new Set(rs.map((r) => r.scenario))].map((s) => { const x = rs.filter((r) => r.scenario === s); return [s, `${x.filter((r) => r.pass).length}/${x.length}`]; }));
     return {
@@ -53,7 +53,7 @@ export function summarize(list) {
       ...(hosted && {
         credits_per_min: r2(credits / minutes, 1), credits_per_run: r2(credits / rs.length, 1), credits_per_pass: r2(credits / Math.max(1, passes), 1),
         hosted_min_per_10_cny: r2(10 / (yuan / minutes), 1), hosted_cny_per_pass: r2(yuan / Math.max(1, passes), 3),
-        hosted_min_per_10_cny_cache_priced: r2(10 / ((creditsCached * CNY_PER_CREDIT) / minutes), 1),
+        hosted_min_per_10_cny_full_priced: r2(10 / ((creditsFull * CNY_PER_CREDIT) / minutes), 1),
       }),
     };
   });
@@ -65,5 +65,5 @@ for (const s of out) {
   console.log(`${s.label.padEnd(7)} ${s.provider.padEnd(9)} ${String(s.passes).padStart(2)}/${s.runs} fd${s.false_done} to${s.timeouts} ` +
     `${s.median_run_s}s ${s.calls_per_min}c/min in ${s.tokens_per_min.input}/min (${s.tokens_per_min.cached} cached) out ${s.tokens_per_min.output}/min ` +
     `own ¥${s.own_key_cny_per_min}/min ${s.own_key_min_per_10_cny}min/¥10 ¥${s.own_key_cny_per_pass}/pass` +
-    (s.credits_per_min != null ? ` | hosted ${s.credits_per_min}cr/min ${s.hosted_min_per_10_cny}min/¥10 ¥${s.hosted_cny_per_pass}/pass (cache-priced ${s.hosted_min_per_10_cny_cache_priced}min)` : ""));
+    (s.credits_per_min != null ? ` | hosted ${s.credits_per_min}cr/min ${s.hosted_min_per_10_cny}min/¥10 ¥${s.hosted_cny_per_pass}/pass (full-priced ${s.hosted_min_per_10_cny_full_priced}min)` : ""));
 }

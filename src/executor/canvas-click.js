@@ -9,7 +9,7 @@
 // on no control, it is sent once more with the app briefly in front (front-input.js FrontSession), holding the host-wide desk, and the previous front app and
 // the pointer come back. A click on a control, text or web content, or one that changed anything on
 // screen, is never sent twice.
-import { execFile } from "node:child_process";
+import { jxa } from "../osa/pool.js";
 import { holdDesk, DESK_DIR } from "../desk.js";
 import { holderOf } from "../live-queue.js";
 import { resolveApp } from "./app-id.js";
@@ -76,8 +76,7 @@ function run(argv) {
 
 export async function hitAt(app, point) {
   const target = await resolveApp(app);
-  return new Promise((ok) => execFile("osascript", ["-l", "JavaScript", "-e", JXA, String(target), JSON.stringify(point)], { timeout: 5000 },
-    (e, out) => { try { ok(e ? null : JSON.parse(out.trim())); } catch { ok(null); } }));
+  try { return JSON.parse(await jxa(JXA, [String(target), JSON.stringify(point)], { timeout: 5000 })); } catch { return null; }
 }
 
 // A hit that names only the menu bar itself for a point inside the app's own window is a miss of the

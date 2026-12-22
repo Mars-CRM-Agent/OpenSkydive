@@ -25,6 +25,7 @@ import { SHEET_STEPS } from "./sheetwrite.js";
 import { needsFront } from "./keyguard.js";
 import { OBSERVE_OUTPUT_SCHEMA, ACT_OUTPUT_SCHEMA, formatObserveResult, formatActResult, formatErrorResult } from "./mcp-output.js";
 import { checkAppGrant, appNotAllowedResult } from "./tokens.js";
+import { mcpBrowserRefusal } from "./executor/mcp-browser.js";
 import { DISCOVERY_TOOLS, isDiscoveryTool, callDiscoveryTool } from "./discovery/index.js";
 import { Points } from "./point/index.js";
 import { pointConfig } from "./point/config.js";
@@ -54,7 +55,7 @@ export const TOOLS = [
   {
     name: "act",
     description: "Run a whole UI plan in one call, in the background (except draw and WeChat input). steps run in order; each is one of " +
-      "{click: index | [x, y], hold_ms?, modifiers?, option?} (option: with the index of a pop-up or menu button, the title of the menu item to choose; a click on one without option answers its menu's items; index: the number that starts the element's line in observe's tree, e.g. 34 for \"34 button One, ID: num1Button\"; its exact ID or name is looked up too. hold_ms: how long the button stays down, default 22; modifiers: ['cmd'|'shift'|'alt'|'ctrl'] held during the press. Coordinate clicks and drags in Device Hub (a streamed physical iPhone) carry cmd unless modifiers is given; [] sends a plain click), {type: text, to?} (to: in a chat app, the chat a message is for), {key: xdotool key}, {scroll: {target, direction, pages}}, " +
+      "{click: index | [x, y], hold_ms?, modifiers?, option?} (option: with the index of a pop-up or menu button, the title of the menu item to choose; a click on one without option answers its menu's items; index: the number that starts the element's line in observe's tree, e.g. 34 for \"34 button One, ID: num1Button\"; its exact ID or name is looked up too. hold_ms: how long the button stays down, default 22; modifiers: ['cmd'|'shift'|'alt'|'ctrl'] held during the press. Coordinate clicks and drags in Device Hub (a streamed physical iPhone) carry cmd unless modifiers is given; [] sends a plain click), {type: text, to?} (to: in a chat app, the chat a message is for), {fill_password: {site}}, {key: xdotool key}, {scroll: {target, direction, pages}}, " +
       "{drag: {from: [x, y], to: [x, y]}, modifiers?}, {strokes: [[[x, y], ...], ...]} (polylines; background drags do not draw on PencilKit canvases such as Notes Markup), " +
       "{draw: [[[x, y], ...], ...]} (polylines drawn with the real mouse, which does draw on PencilKit canvases: the app comes to the front while drawing, then the pointer and the previous front app come back; only when the user asked to draw), " +
       "{locate_click: description} (the configured vision model finds and clicks it; verify with a wait), " +
@@ -186,6 +187,9 @@ export class Runtime {
         return appNotAllowedResult(check);
       }
     }
+    // External MCP clients act in a browser only after the user's one-time grant (executor/mcp-browser.js).
+    const noBrowser = name === "act" ? mcpBrowserRefusal(client, args?.app) : null;
+    if (noBrowser) { this.log(`${client} act ${args?.app} denied=${noBrowser.code}`); return appNotAllowedResult(noBrowser); }
     args = this.keepWidth(name, args);
     const lane = laneOf(name, args);
     const label = `${client} ${name}${lane.app ? ` ${lane.app}` : ""}${lane.exclusive ? " (foreground)" : ""}`;

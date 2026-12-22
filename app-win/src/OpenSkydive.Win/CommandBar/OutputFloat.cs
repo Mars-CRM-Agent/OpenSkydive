@@ -100,7 +100,7 @@ internal sealed partial class OutputFloat : IDisposable
         var (x, y) = FrameNear(pointPx, wPx, hPx);
         if (Math.Abs(x - placedX) <= 4 && Math.Abs(y - placedY) <= 4) return;
         placedX = x; placedY = y; placedW = wPx; placedH = hPx;
-        HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
+        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
         UpdateBackdropShapes();
     }
 
@@ -121,7 +121,7 @@ internal sealed partial class OutputFloat : IDisposable
             return;
         }
         placedX = x; placedY = y; pinned = true;
-        HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, x, y, placedW, placedH, HudWin32.SWP_NOACTIVATE);
+        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, placedW, placedH, HudWin32.SWP_NOACTIVATE);
         UpdateBackdropShapes();
     }
 
@@ -170,10 +170,11 @@ internal sealed partial class OutputFloat : IDisposable
         var (x, y) = near is { } tip ? FrameNear(tip, wPx, hPx) : FrameUnderBar(wPx, hPx, dpi);
         placedX = x; placedY = y; placedW = wPx; placedH = hPx;
         visible = true;
-        HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
+        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
         window.AppWindow.Show(activateWindow: false);
-        HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, x, y, wPx, hPx,
+        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx,
             HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
+        UpdateBackdropShapes();
         window.DispatcherQueue.TryEnqueue(() => { ResizeForContent(); UpdateBackdropShapes(); });
         expiry.Arm();
     }
@@ -185,6 +186,7 @@ internal sealed partial class OutputFloat : IDisposable
         pinned = false;
         HudWin32.SetNoActivate(hwnd, true);
         HudWin32.ShowWindow(hwnd, HudWin32.SW_HIDE);
+        backdrop.OnHidden();
         expiry.Disarm();
     }
 
@@ -200,7 +202,7 @@ internal sealed partial class OutputFloat : IDisposable
         }
         var (x, y) = ClampToMonitor(placedX, placedY, wPx, hPx, placedX + wPx / 2, placedY);
         placedX = x; placedY = y; placedW = wPx; placedH = hPx;
-        HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
+        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
         UpdateBackdropShapes();
     }
 

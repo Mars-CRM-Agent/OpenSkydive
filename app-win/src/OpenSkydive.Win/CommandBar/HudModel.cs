@@ -37,8 +37,8 @@ public sealed partial class HudModel : IDisposable
     public bool OffersSetup { get; private set; }
     /// <summary>The run was refused in a browser that is off (issue #65): the output card offers to turn it on, after a confirmation.</summary>
     public string? OffersBrowser { get; set; }
-    /// <summary>Opens Settings › Browsers, where the switch asks to confirm (HudWindow).</summary>
-    public Action? OpenBrowsers { get; set; }
+    /// <summary>Asks to turn the offered browser on: Settings › Browsers opens with its confirmation (HudWindow).</summary>
+    public Action<string>? TurnOnBrowser { get; set; }
     /// <summary>Opens Settings &gt; Account (HudWindow).</summary>
     public Action? OpenAccount { get; set; }
     /// <summary>Opens Onboarding Setup &amp; Permissions page (HudWindow).</summary>
@@ -77,6 +77,7 @@ public sealed partial class HudModel : IDisposable
         client = new AgentClient(serviceUrl);
         voice = new VoiceInput(dispatcher);
         pointMarks = new PointMarks(client, dispatcher, () => Text, PointShot);
+        BrowserControl.Changed += OnBrowserChanged;
         // Windows speech may fall back to another engine after Start returned: show what this take really uses.
         voice.EngineLabelChanged += () =>
         {
@@ -99,8 +100,7 @@ public sealed partial class HudModel : IDisposable
         var instruction = (said ?? Text).Trim();
         if (instruction.Length == 0) return;
         if (said is null) Text = "";
-        NoteTurn(voice: said is not null);
-        if (RecallReply(instruction, spoken: said is not null)) { pointer = null; return; }
+        if (RecallReply(instruction)) { pointer = null; return; }
         var context = (pointer ?? PointerContext.Capture())?.Json();
         if (point is not null) (context ??= [])["point"] = point;
         pointer = null;
@@ -277,6 +277,7 @@ public sealed partial class HudModel : IDisposable
         SpeechOutput.Shared.Stop();
         cts.Cancel();
         pollTimer?.Stop();
+        BrowserControl.Changed -= OnBrowserChanged;
         voice.Dispose();
         cts.Dispose();
     }

@@ -92,7 +92,7 @@
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>回復預設快速鍵</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 語音辨識</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>語音回饋</value></data>
-  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>語音回饋：用語音發起的任務會用語音回應（開始做什麼、進度如何、結果怎樣，以及花了多少點數）；打字發起的任務只播報結果。直接說話即可打斷；說「別說話了」或點指令列的喇叭按鈕即可關閉。</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>語音回饋：Mars 用 Gemini 聲音說出開始做什麼、進度和結果，從不使用系統合成聲。開啟即時影像（設定 &gt; 模型）時由即時模型自己說；否則透過你的方案朗讀簡短的句子，每個任務約 0.3 點數。沒有線上聲音時保持靜默，並在命令列說明原因。說話即可打斷；說「別說話了」或點命令列的揚聲器按鈕可關閉。</value></data>
   <data name="Voice_FeedbackOn" xml:space="preserve"><value>語音回饋已開啟</value></data>
   <data name="Voice_FeedbackOff" xml:space="preserve"><value>語音回饋已關閉</value></data>
   <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>語音回饋已開啟：按一下靜音</value></data>
@@ -800,4 +800,8 @@
   <data name="Account_DeleteNeedCode" xml:space="preserve"><value>請輸入我們傳送給你的驗證碼。</value></data>
   <data name="Account_DeleteBadCode" xml:space="preserve"><value>驗證碼錯誤或已過期，請重新傳送。</value></data>
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>無法連線到 OpenSkydive，請檢查網路後再試一次。</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>語音回饋需要登入並有方案</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>語音回饋暫時無法使用</value></data>
+  <data name="Browsers_Mcp" xml:space="preserve"><value>允許已連接的智慧代理控制瀏覽器</value></data>
+  <data name="Browsers_McpFooter" xml:space="preserve"><value>透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。</value></data>
 </root>

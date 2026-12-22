@@ -13,11 +13,16 @@ public abstract record AgentEvent(string? RunId)
     public sealed record Step(string? RunId, string? AgentId, string? Agent, string? App, string? Action, string? Label, ScreenPoint? Point) : AgentEvent(RunId);
     public sealed record Text(string? RunId, string Delta) : AgentEvent(RunId);
     /// <summary><paramref name="Code"/>: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).</summary>
-    /// <summary><paramref name="Spoken"/>: what spoken feedback says for the result: the card's recovery and credit
-    /// sentences, then the answer the service cut for speech (src/agent/narrate.js).</summary>
-    public sealed record Final(string? RunId, bool Ok, string Result, string? Code = null, string? Spoken = null) : AgentEvent(RunId);
-    /// <summary>Spoken feedback while a run works: <paramref name="Kind"/> "start", "steer" or "progress" (narrate.js).</summary>
-    public sealed record Speak(string? RunId, string Kind, string Said) : AgentEvent(RunId);
+    public sealed record Final(string? RunId, bool Ok, string Result, string? Code = null) : AgentEvent(RunId);
+    /// <summary>Spoken feedback: the live-video planner's own voice (src/agent/voiceout.js), sent live, never replayed.
+    /// One of: <paramref name="Audio"/> (PCM16 LE mono at <paramref name="Rate"/>), <paramref name="Words"/> (what that
+    /// audio says, for the echo filter) or <paramref name="Flush"/> (the generation was interrupted).</summary>
+    public sealed record Voice(string? RunId, int Gen, byte[]? Audio, int Rate, string? Words, string? Flush, string? Error = null) : AgentEvent(RunId)
+    {
+        public string Key => $"{RunId ?? "-"}#{Gen}";
+    }
+    /// <summary>A planner drawing on screen (mark_screen; AgentClient.Mark.cs): a ring at At, or red pen Strokes, in physical pixels.</summary>
+    public sealed record Mark(string? RunId, ScreenPoint At, string? Label, double Seconds, IReadOnlyList<ScreenPoint[]> Strokes) : AgentEvent(RunId);
 }
 
 public readonly record struct AgentStartResult(bool Started, string Value);
@@ -25,7 +30,7 @@ public readonly record struct AgentStartResult(bool Started, string Value);
 public readonly record struct IntentVerdict(bool Instruction, string Reason, string? Text, bool? Feedback = null);
 
 /// <summary>HTTP and SSE client for the local OpenSkydive service (<c>127.0.0.1:18790</c>).</summary>
-public sealed class AgentClient
+public sealed partial class AgentClient
 {
     static readonly HttpClient SharedHttp = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = Timeout.InfiniteTimeSpan };
     readonly Uri baseUri;
@@ -54,6 +59,8 @@ public sealed class AgentClient
         var body = new Dictionary<string, object?> { ["instruction"] = instruction };
         if (context is not null) body["context"] = context;
         if (thread is not null) body["thread"] = thread;
+        // Voice feedback on: outside live video the service speaks the run's lines with Gemini TTS (src/agent/tts.js).
+        body["speak"] = OpenSkydive.Win.Shell.AppPrefs.Shared.SpeakReplies;
         try
         {
             var (status, doc) = await PostAsync("agent", body, TimeSpan.FromSeconds(10));
@@ -215,8 +222,9 @@ public sealed class AgentClient
                 "text" or "delta" => new AgentEvent.Text(run, GetString(root, "delta") ?? GetString(root, "text") ?? ""),
                 // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
                 // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
-                "final" or "done" or "answer" => DecodeFinal(root, run),
-                "speak" => new AgentEvent.Speak(run, GetString(root, "kind") ?? "progress", GetString(root, "text") ?? ""),
+                "final" or "done" or "answer" => OpenSkydive.Win.Shell.Loc.Answering(GetString(root, "lang"), () => DecodeFinal(root, run)),
+                "voice" => DecodeVoice(root, run),
+                "mark" => DecodeMark(root, run),
                 _ => null,
             };
         }
@@ -244,19 +252,16 @@ public sealed class AgentClient
         var text = fixedText is not null
             ? string.Join(" ", new[] { fixedText }.Concat(billing is { } b ? CloudFallbackText.Credits(b, before: true) : []))
             : CloudFallbackText.Wrap(GetString(root, "text") ?? GetString(root, "answer") ?? "", ok, fallback, billing);
-        return new AgentEvent.Final(run, ok, text, code, SpokenResult(root, ok, text, fixedText is not null, fallback, billing));
+        return new AgentEvent.Final(run, ok, text, code);
     }
 
-    /// <summary>What is said when a run ends: a code's own sentence as the card shows it, else the card's head (recovery
-    /// and credits, the same words) and the answer cut for speech (as AgentClient+Speech.swift).</summary>
-    static string SpokenResult(JsonElement root, bool ok, string card, bool fixedCode, JsonElement? fallback, JsonElement? billing)
+    static AgentEvent.Voice DecodeVoice(JsonElement root, string? run)
     {
-        if (fixedCode) return card;
-        var head = CloudFallbackText.Wrap("", ok, fallback, billing);
-        var answer = (GetString(root, "spoken") ?? "").Trim();
-        var said = string.Join(" ", new[] { head, answer }.Where(s => !string.IsNullOrEmpty(s)));
-        if (said.Length > 0) return said;
-        return GetString(root, "state") == "stopped" ? OpenSkydive.Win.Shell.Loc.T("Bar_Stopped") : OpenSkydive.Win.Shell.Loc.T(ok ? "Bar_Done" : "Bar_Failed");
+        byte[]? audio = null;
+        if (GetString(root, "audio") is { } b64) try { audio = Convert.FromBase64String(b64); } catch { }
+        var gen = root.TryGetProperty("gen", out var g) && g.TryGetInt32(out var n) ? n : 0;
+        var rate = root.TryGetProperty("rate", out var r) && r.TryGetInt32(out var hz) ? hz : 24000;
+        return new AgentEvent.Voice(run, gen, audio, rate, GetString(root, "text"), GetString(root, "flush"), GetString(root, "error"));
     }
 
     static AgentEvent.Step DecodeStep(JsonElement root, string? run)

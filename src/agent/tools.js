@@ -11,6 +11,7 @@ import { barHelp, BAR_PROPERTIES, wantsResize } from "./bar.js";
 import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./appsettings.js";
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
+import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
 import { hiddenNativeTools, isNativeTool, nativeTools } from "./native-tools/index.js";
 
 // Shared with the channel tool of the same name (channel.js), so every decider reads one rule.
@@ -52,6 +53,8 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
     "double true double-clicks: it opens an item in a list (a file) or adds an item from a library (an action into a shortcut) where a single click only selects it.",
     { app: APP, element: { type: "integer" }, description: { type: "string" }, x: { type: "number" }, y: { type: "number" }, option: { type: "string" }, double: { type: "boolean" } }, ["app"]),
   fn("type_text", "Type text into the focused field of the app (the field you clicked last). A tab (\\t) in text presses Tab and a newline (\\n) presses Return.", { app: APP, text: { type: "string" }, to: TO }, ["app", "text"]),
+  fn("fill_password", "Fill the focused password field with the password the user saved for site in the system's password store (Keychain, or Credential Manager on Windows). The password never reaches you. Click the password field first. Never ask the user for a password.",
+    { app: APP, site: { type: "string", description: "The address the password is saved under, e.g. github.com" }, account: { type: "string", description: "The user name, when the user saved several for the site" } }, ["app", "site"]),
   fn("press_key", `Press one key or chord, e.g. Return, Escape, Tab, ${w.keys}, or a sequence via keys.`, { app: APP, key: { type: "string" }, keys: KEYS_SEQ, repeat: REPEAT }, ["app"]),
   fn("scroll", "Scroll an element (index) in a direction by pages.",
     { app: APP, element: { type: "integer" }, direction: { type: "string", enum: ["up", "down", "left", "right"] }, pages: { type: "number" } }, ["app", "element", "direction"]),
@@ -72,6 +75,7 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
   fn("change_settings", appSettingsHelp(os), appSettingsProperties(os), []),
   fn("product_docs", PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, []),
   fn("forward_points", FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, []),
+  fn("mark_screen", MARK_HELP, MARK_PROPERTIES, []),
   ...nativeTools(os),
 ];
 export const AGENT_TOOLS = agentTools();
@@ -91,11 +95,12 @@ export const wantsQuit = (messages) => messages.some((m) => m.role === "user" &&
 // open_settings brings a window up, so like activate_app it exists once the user named settings.
 const SETTINGS = /设置|設定|偏好|配置|\b(settings?|preferences|prefs|config(uration)?)\b/i;
 export const wantsSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && SETTINGS.test(m.content));
-// shots: the run carries point shots (context.point), so forward_points is offered whatever the words.
+// shots: the run carries point shots (context.point), so forward_points and mark_screen are offered whatever the words.
 export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false, shots = false } = {}) {
   const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && (drawing || wantsDraw(messages)) ? [] : ["draw"]),
     ...(wantsSettings(messages) ? [] : ["open_settings"]), ...(wantsResize(messages) ? [] : ["resize_bar"]),
     ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"]), ...(shots || wantsForward(messages) ? [] : ["forward_points"]),
+    ...(shots || wantsMark(messages) ? [] : ["mark_screen"]),
     ...hiddenNativeTools(messages, platform.name)]);
   return AGENT_TOOLS.filter((t) => !hide.has(t.function.name));
 }
@@ -156,6 +161,7 @@ export function toPlan(name, a = {}) {
   if (name === "change_settings") return { appSettings: a };
   if (name === "product_docs") return { productDocs: a };
   if (name === "forward_points") return { forward: a };
+  if (name === "mark_screen") return { mark: a };
   if (isNativeTool(name)) return { native: { name, args: a } };
   if (!str(a.app)) return { error: "app is required" };
   const app = a.app;
@@ -181,6 +187,7 @@ export function toPlan(name, a = {}) {
     case "draw": {
       try { return { plan: { app, steps: [{ draw: penLines(a.lines) }], screenshot: true } }; } catch (e) { return { error: e.message }; }
     }
+    case "fill_password": return str(a.site) ? { plan: { app, steps: [{ fill_password: { site: a.site, ...(str(a.account) && { account: a.account }) } }] } } : { error: "site is required" };
     case "type_text": return typeof a.text === "string" ? { plan: { app, steps: [{ type: unescapeNewlines(tableText(a.text)), ...(str(a.to) && { to: a.to }) }] } } : { error: "text is required" };
     case "press_key": {
       const hasKey = str(a.key), hasKeys = Array.isArray(a.keys) && a.keys.length > 0 && a.keys.every(str);

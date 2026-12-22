@@ -3,6 +3,77 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.44](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.44) - 2026-12-22
+
+### Fixed
+
+- **Windows: turning a browser back on from the command bar works smoothly.** When a task stops because a browser is turned off in Settings › Browsers, the "Turn On <browser>…" button now stays on the result until you use it instead of fading away after 20 seconds. One press opens the confirmation right away, the result no longer covers the confirmation, and the button disappears once the browser is on.
+- **Windows: Settings switches work with screen readers and the keyboard.** Every switch in Settings can now be found, read and flipped by screen readers and other accessibility tools, and with Space or Enter.
+
+## [v0.1.43](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.43) - 2026-12-22
+
+### What's New
+
+- **Saved passwords, filled safely:** OpenSkydive never types a password into a password field itself. When you ask it to sign in somewhere, it fills the password you saved in the macOS Keychain or the Windows Credential Manager under that site's address, only into the password field that has the focus, and the password never reaches the AI model, logs or history. On Windows you confirm each fill once in a dialog; on a Mac the Keychain asks you itself.
+- **You decide whether connected agents may use your browsers:** agents that connect to OpenSkydive over MCP (Claude Code, Cursor and others) can click and type in your browsers only after you allow it once in **Settings > Browsers > Let connected agents control browsers**. You can turn it off there at any time. The command bar itself needs no such permission.
+
+### Improvements
+
+- **Browser core for other tools:** the web-page engine inside OpenSkydive (`src/web-core`) can now drive a page through a browser endpoint another tool hands it, not only through the browser's own port. Nothing changes in how you use OpenSkydive.
+
+## [v0.1.42](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.42) - 2026-12-22
+
+### Fixed
+
+- **Long answers:** when an answer reaches the model's output limit, OpenSkydive now asks the model to continue it instead of showing the cut-off text as complete.
+
+### Improvements
+
+- **No more system voice:** spoken feedback no longer uses the speech synthesizer built into macOS or Windows. With live video on, you hear the live model's own voice (Gemini Live, Mars-Live or Doubao Seed-Realtime). Otherwise OpenSkydive stays silent, and the command bar tells you why when it is open. The speaker button, Settings > Voice and saying "别说话了" still turn voice feedback off.
+
+## [v0.1.41](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.41) - 2026-12-22
+
+### Fixed
+
+- **Windows command bar:** opening and closing the command bar no longer stutters, and its backdrop keeps up.
+
+### Improvements
+
+- **Lighter on macOS:** OpenSkydive now runs its AppleScript and JavaScript for Automation steps in one long-lived helper process instead of starting a new `osascript` process each time. On a test Mac, the processes it started during a set of everyday tasks fell from 100 to 4. The system's window server also built up stale connections about a third more slowly, and the tasks finished slightly faster.
+
+## [v0.1.40](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.40) - 2026-12-22
+
+### What's New
+
+- **A pen on your screen.** Ask OpenSkydive to circle, underline, box, tick or point an arrow at something ("circle where my mouse is", "圈出这里", "draw an arrow at this"), typed or spoken: it draws in red right on your screen for a few seconds, without moving your mouse, clicking or taking focus. It can also draw freehand strokes.
+
+### Fixed
+
+- When a task cannot be finished, the whole message is now in the language you used, not half in the app's interface language.
+- Windows: Alt+F4 on the command bar hides it instead of closing it for good, so the shortcut still brings it back.
+- Windows: the "service offline" label under the command bar is no longer cut off.
+
+### Improvements
+
+- The voice and model buttons under the command bar fit their text on Mac and Windows, with no empty gap before the arrow.
+
+## [v0.1.39](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.39) - 2026-12-22
+
+### What's New
+
+- **Browser control on by default:** OpenSkydive can now work in your web browsers without extra setup. Each browser has its own switch in **Settings › Browsers** (macOS and Windows), and when a browser is turned off the command bar offers to turn it back on. Password managers and terminals are still never controlled. Chromium browsers with remote debugging enabled get a faster route that clicks page elements directly in a background tab.
+- **Faster everyday tasks in built-in apps:** Common requests now finish in a few steps instead of many: switching Dark/Light mode, listing and batch-renaming files, reading PDFs, adding and completing Reminders, creating and running Shortcuts, writing Numbers, Pages and TextEdit documents, jumping to a moment in a QuickTime video, and updating Keynote charts.
+
+### Fixed
+
+- **Windows Settings › Browsers after start-up:** The page now waits for the service to finish starting instead of saying the service is not running.
+- **Sign-in links that never return:** If a sign-in link opened in the browser never comes back to the app, OpenSkydive now reports it so the problem can be investigated, rather than failing silently.
+
+### Improvements
+
+- **Quicker screen reading:** Each step reads the window and takes its screenshot at the same time, skips redundant reads, and encodes images natively, so runs feel noticeably snappier.
+- **Key sequences:** Several keys, with repeats, can now be pressed in one step.
+
 ## [v0.1.38](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.38) - 2026-12-22
 
 ### Fixed

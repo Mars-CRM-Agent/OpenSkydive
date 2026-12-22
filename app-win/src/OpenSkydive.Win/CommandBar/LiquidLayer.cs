@@ -72,7 +72,10 @@ sealed class LiquidLayer
     }
 
     /// <summary>Moves the desktop copy with the window in the same frame (a flight step).</summary>
-    public void Follow() => DesktopFeed.Follow(target);
+    public void Follow(bool force = false) => DesktopFeed.Follow(target, force);
+
+    /// <summary>Stops the desktop copy immediately when the window hides instead of waiting for the 250 ms poll.</summary>
+    public void OnHidden() => DesktopFeed.Reconcile();
 
     /// <summary>Tears down the opaque desktop-copy layer and restores the transparent DWM frame and blur backdrop.</summary>
     public void Revert(Window window, Microsoft.UI.Xaml.Media.SystemBackdrop fallbackBackdrop)
@@ -95,7 +98,7 @@ sealed class LiquidLayer
     /// <summary>Cuts the window to these rounded rectangles (window pixels), grown by the reach.</summary>
     public void SetShapes(IReadOnlyList<(Rect Rect, float Radius)> shapes, double rasterScale)
     {
-        DesktopFeed.Reconcile(); // a window that just showed starts its backdrop at once
+        if (target.Frames == 0) DesktopFeed.Reconcile(); // a window that just showed starts its backdrop at once
         lastShapes = shapes;
         lastScale = rasterScale;
         var reach = (int)Math.Round(Reach * Math.Max(rasterScale, 0.5));
@@ -112,7 +115,8 @@ sealed class LiquidLayer
             DeleteObject(part);
         }
         // The system owns the region after this call; an empty list leaves the window with nothing to show.
-        SetWindowRgn(hwnd, region, true);
+        // redraw: false avoids synchronous GDI repaints on every flight frame; DWM composites the clip immediately.
+        SetWindowRgn(hwnd, region, false);
         LiquidGlass.Trace(ready ? $"region shapes={shapes.Count} reach={reach}" : "region empty until the first frame");
     }
 }

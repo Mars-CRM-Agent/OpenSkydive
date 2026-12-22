@@ -95,7 +95,7 @@ export class ChatBrain {
       acc.finish();
       const usage = { ...readUsage(reported), bytes: res.sentBytes ?? 0 };
       addUsage(this.usage, usage);
-      return { text: stripThought(text), toolCalls: acc.calls, finishReason, ms: Date.now() - t0, firstTokenMs, sentMs, usage };
+      return { text: stripThought(text), raw: text, toolCalls: acc.calls, finishReason, ms: Date.now() - t0, firstTokenMs, sentMs, usage };
     } catch (e) {
       if (signal?.aborted) throw signal.reason;
       this.troubles++;
