@@ -3,6 +3,16 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.45](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.45) - 2026-12-22
+
+### What's New
+
+- **Delete your OpenSkydive data or your whole account from Settings.** On Mac and Windows, Settings › Account › Delete data or account… offers two choices, each confirmed twice. Delete my OpenSkydive data removes your memory, skills, uploaded logs and usage history right away, and keeps your account, purchases, plan and credits. Delete my account deletes the account and everything in it, unused credits included, after 7 days; a code sent to your email or phone confirms it, and signing in again within the 7 days cancels it. Orders stay only as anonymous billing records. Both choices sign out every device at once.
+
+### Fixed
+
+- **Reminders: a new reminder goes to the list you have open.** With a list open in Reminders, asking OpenSkydive to add a reminder now adds it to that list, in any app language, instead of a list named "Reminders" or the default list. When the open list cannot be used (a smart list such as Today, or two lists with the same name), the reminder goes to the default list and the answer says which list. More ways of asking, such as "新建一条提醒" or "加个提醒", now reach the Reminders tool directly.
+
 ## [v0.1.44](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.44) - 2026-12-22
 
 ### Fixed
