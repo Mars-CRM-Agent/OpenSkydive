@@ -17,14 +17,18 @@ export const PRICES = {
 };
 
 // Hosted Mars models: the upstream's official USD cost x MARKUP, CREDITS_PER_USD credits per dollar
-// (Mars_agent mars-crm-commerce pricing.rs). Starter: CNY 12.9 buys 190 credits, so CNY 10 = 147 credits.
+// (Mars_agent mars-crm-commerce pricing.rs). Starter: CNY 12.9 / US$1.9 buys 300 credits since 2026-12-20T16:30Z
+// (190 before; production GET /api/openskydive/plans read 2026-12-22), so CNY 10 = 233 credits.
 export const MARKUP = 3;
 export const CREDITS_PER_USD = 100;
-export const CNY_PER_CREDIT = 12.9 / 190;
+export const STARTER = { cny: 12.9, usd: 1.9, credits: 300 };
+export const CNY_PER_CREDIT = STARTER.cny / STARTER.credits;
+export const CREDITS_PER_PLAN_USD = STARTER.credits / STARTER.usd; // what US$1 of the Starter plan buys
 export const HOSTED = { ember: { name: "Mars-1.8 Ember", upstream: "gemini-3.5-flash-lite" }, flare: { name: "Mars-2.0 Flare", upstream: "gemini-4-hydrogen" }, blaze: { name: "Mars-2.0 Blaze", upstream: "gemini-4-neon" } };
 
 // Cost of a usage sum {input, cached, output} in CNY at the model's list price.
-// cachedAsFull: bill cached tokens at the input price (the hosted proxy does so today: cached_input_tokens 0).
+// cachedAsFull: bill cached tokens at the input price (the hosted proxy did so until OPENSKYDIVE_CACHE_BILLING
+// went on in production on 2026-12-21).
 export function costCny(model, u, { cachedAsFull = false, offPeak = false } = {}) {
   const p = PRICES[model];
   if (!p || !u) return null;
@@ -34,8 +38,9 @@ export function costCny(model, u, { cachedAsFull = false, offPeak = false } = {}
   return p.cur === "USD" ? per * USD_CNY : per;
 }
 
-// Credits a hosted run debits, and their price to the user in CNY at the Starter rate.
-export function hostedCredits(model, u, { cachedAsFull = true } = {}) {
+// Credits a hosted run debits: cached input at the cached rate (production since 2026-12-21); cachedAsFull
+// gives the earlier full-price billing.
+export function hostedCredits(model, u, { cachedAsFull = false } = {}) {
   const usd = costCny(model, u, { cachedAsFull }) / USD_CNY;
   return usd * MARKUP * CREDITS_PER_USD;
 }
