@@ -27,7 +27,7 @@
 
 The [everyday benchmark on openskydive.bot](https://openskydive.bot/benchmarks-everyday.html?utm_source=github&utm_medium=readme) gives ten tasks people use to show off computer-use agents to three tools: OpenSkydive, Skydive (the computer use in OpenAI's ChatGPT app) and Freefall. Each tool got the same one-sentence instruction once, on camera. An independent readback of the app's state decided pass or fail, never the tool's own answer (180 s cap). Every figure below comes from [everyday.json](https://openskydive.bot/benchmarks/everyday.json).
 
-**OpenSkydive** 8/10 passed (median 30.6 s over its passes) · **Skydive (ChatGPT app)** 9/10 passed (median 10.2 s over its passes) · **Freefall** 4/10 passed (median 14.7 s over its passes)
+**OpenSkydive** 10/10 passed (median 30.6 s over its passes) · **Skydive (ChatGPT app)** 9/10 passed (median 10.2 s over its passes) · **Freefall** 4/10 passed (median 14.7 s over its passes)
 
 | # | Task | OpenSkydive | Skydive (ChatGPT app) | Freefall |
 |---|---|---|---|---|
@@ -37,9 +37,9 @@ The [everyday benchmark on openskydive.bot](https://openskydive.bot/benchmarks-e
 | 4 | [Write a letter in Pages](https://openskydive.bot/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 11.6 s | ✅ 10.2 s | ✅ 7.0 s |
 | 5 | [Change a Keynote chart](https://openskydive.bot/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme) | ✅ 16 s ±2 | ✅ 9.9 s | ❌ 180.8 s |
 | 6 | [Find the red frame in QuickTime](https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme) | ✅ 53.9 s | ✅ 42.2 s | ❌ 180.2 s |
-| 7 | [Build a shortcut](https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme) | ❌ 180.2 s | ✅ 22.5 s | ❌ 180.2 s |
+| 7 | [Build a shortcut](https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme) | ✅ 24.9 s | ✅ 22.5 s | ❌ 180.2 s |
 | 8 | [Rename five photos](https://openskydive.bot/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme) | ✅ 32.6 s | ❌ 180.2 s | ✅ 22.3 s |
-| 9 | [Copy a PDF table into Numbers](https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme) | ❌ 88.4 s | ✅ 9.9 s | ❌ 180.3 s |
+| 9 | [Copy a PDF table into Numbers](https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme) | ✅ 33.4 s | ✅ 9.9 s | ❌ 180.3 s |
 | 10 | [Add a reminder](https://openskydive.bot/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme) | ✅ 70 s ±5 | ✅ 10 s ±5 | ❌ 180.0 s |
 
 Each run below is a GIF of the real side-by-side recording, started together at the instruction and sped up as labelled; the last frame, with every tool's final result, is held at the end. Click a GIF for the task page with the readback; **HD video** opens the full recording at real speed.
@@ -84,7 +84,7 @@ Each run below is a GIF of the real side-by-side recording, started together at 
 
 > “Create a shortcut named 'Say Hello' that shows the text Hello.”
 
-<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-54ce3d6f.gif" width="720" alt="Build a shortcut: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ❌ 180.2 s · Skydive (ChatGPT app) ✅ 22.5 s · Freefall ❌ 180.2 s"></a><br><sub>OpenSkydive ❌ 180.2 s · Skydive (ChatGPT app) ✅ 22.5 s · Freefall ❌ 180.2 s · Freefall would have asked a person 4× · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-ab1e1fa6.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-953d0705.gif" width="720" alt="Build a shortcut: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 24.9 s · Skydive (ChatGPT app) ✅ 22.5 s · Freefall ❌ 180.2 s"></a><br><sub>OpenSkydive ✅ 24.9 s · Skydive (ChatGPT app) ✅ 22.5 s · Freefall ❌ 180.2 s · Freefall would have asked a person 4× · 3× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-58f5e84d.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
 
 ### 8. Rename five photos
 
@@ -96,7 +96,7 @@ Each run below is a GIF of the real side-by-side recording, started together at 
 
 > “Copy the table from sales.pdf into a new Numbers sheet.”
 
-<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-c02c8a58.gif" width="720" alt="Copy a PDF table into Numbers: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ❌ 88.4 s · Skydive (ChatGPT app) ✅ 9.9 s · Freefall ❌ 180.3 s"></a><br><sub>OpenSkydive ❌ 88.4 s · Skydive (ChatGPT app) ✅ 9.9 s · Freefall ❌ 180.3 s · Freefall would have asked a person 5× · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-345bb8ee.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-a388f605.gif" width="720" alt="Copy a PDF table into Numbers: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 33.4 s · Skydive (ChatGPT app) ✅ 9.9 s · Freefall ❌ 180.3 s"></a><br><sub>OpenSkydive ✅ 33.4 s · Skydive (ChatGPT app) ✅ 9.9 s · Freefall ❌ 180.3 s · Freefall would have asked a person 5× · 3× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-c85d7952.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
 
 ### 10. Add a reminder
 
