@@ -23,6 +23,13 @@ export function remotePs(host, script, { timeout = 120_000 } = {}) {
 /** PowerShell single-quoted literal. */
 export const psq = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
+// The build host keeps only the newest KEEP_BUILDS version folders: each holds a 1.5 GB build tree, and 45 of them
+// filled the ROG's disk on 2026-12-22 ("磁盘空间不足" in package.ps1, and sshd dropping connections).
+export const KEEP_BUILDS = 3;
+export const pruneScript = (base, keep = KEEP_BUILDS) =>
+  `Get-ChildItem ${psq(base)} -Directory | Where-Object { $_.Name -match '^\\d+\\.\\d+\\.\\d+' } | Sort-Object LastWriteTime -Descending | ` +
+  `Select-Object -Skip ${keep} | ForEach-Object { Remove-Item -Recurse -Force $_.FullName -ErrorAction SilentlyContinue }`;
+
 /** Unregisters the build task if it is still there. */
 export const removeTaskScript = (task) =>
   `if (Get-ScheduledTask -TaskName ${psq(task)} -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName ${psq(task)} -Confirm:$false }`;
@@ -91,6 +98,7 @@ export async function buildWindows({ src, rev = "HEAD", version, outDir, host = 
   await retry("download log", () => sh("scp", ["-q", "-o", "BatchMode=yes", `${host}:${dir.replace(/\\/g, "/")}/build.log`, buildLog]));
   // A task that is already gone is not an error: Unregister-ScheduledTask still fails the PowerShell exit code.
   await retry("remove task", () => remotePs(host, removeTaskScript(task)));
+  try { remotePs(host, pruneScript(base), { timeout: 600_000 }); } catch (e) { log(`windows: old build folders not pruned: ${e.message}`); }
   if (code !== 0) throw new Error(`windows build failed (exit ${code}); see ${buildLog}`);
   const files = [`OpenSkydive-Setup-${version}.exe`, "windows.json"];
   for (const f of files) {
