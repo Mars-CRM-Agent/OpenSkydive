@@ -135,6 +135,8 @@ extension TextInput {
         out["role"] = AXHelpers.str(el, kAXRoleAttribute)
         out["label"] = label
         out["multiline"] = isMultiLine(el)
+        // A password field (AXSecureTextField, also in web pages): the service never types into it (src/secrets/field.js).
+        out["secure"] = AXHelpers.str(el, kAXSubroleAttribute) == "AXSecureTextField"
         return out
     }
 

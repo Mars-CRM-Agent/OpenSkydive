@@ -74,7 +74,7 @@ test("the plan engine runs on the native backend: click, type, wait for AX text"
     assert.equal(r.ok, true, JSON.stringify(r.failed));
     assert.match(r.state, /Value: 42/);
     await x.reset();
-    assert.deepEqual(h.ops().filter((o) => o !== "ax"), ["click", "type", "reset"]);
+    assert.deepEqual(h.ops().filter((o) => o !== "ax"), ["click", "typetarget", "type", "reset"], "typetarget: no text goes into a password field (secrets/field.js)");
   } finally {
     await x.close();
     await h.close();

@@ -76,6 +76,11 @@ impl Router {
                 ok(json!({ "x": r.left, "y": r.top, "width": r.right - r.left, "height": r.bottom - r.top, "windowId": geom::hwnd_id(h) }))
             }
             "element" => self.element(&app, req),
+            // Where typed text would go: the service refuses to type into a password box (src/secrets/field.js).
+            "typetarget" => {
+                let (found, secure, role) = self.uia()?.focus(&app)?;
+                ok(json!({ "found": found, "secure": secure, "role": role }))
+            }
             "click" | "drag" | "scroll" | "type" | "key" => {
                 self.check_integrity(&app)?;
                 self.input(op, &app, req)
