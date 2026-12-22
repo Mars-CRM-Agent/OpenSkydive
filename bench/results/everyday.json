@@ -1,7 +1,7 @@
 {
  "schema": "openskydive-everyday-benchmark/1",
  "name": "OpenSkydive everyday-tasks benchmark: OpenSkydive vs Skydive (ChatGPT app) vs Freefall on 10 recorded macOS tasks",
- "summary": "On 10 everyday macOS tasks, each given once to each tool with the same instruction and judged by an independent readback (180 s cap), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), OpenSkydive passed 6/8 (median 24.1 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 5 (10 tasks), recorded 2026-12-19 – 2026-12-21; Freefall's: round 4 (7 tasks), round 1 (Turn on Dark Mode, Play 2048 in Chrome, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-19 for Skydive and Freefall. Not applicable to OpenSkydive since v0.1.36 (browsers are not controlled by default), so not counted: Play 2048 in Chrome, Write an HTML page in TextEdit.",
+ "summary": "On 10 everyday macOS tasks, each given once to each tool with the same instruction and judged by an independent readback (180 s cap), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), OpenSkydive passed 8/10 (median 30.6 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 5 (10 tasks), recorded 2026-12-19 – 2026-12-21; Freefall's: round 4 (7 tasks), round 1 (Turn on Dark Mode, Play 2048 in Chrome, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-19 for Skydive and Freefall.",
  "page": "https://openskydive.bot/benchmarks-everyday.html",
  "json": "https://openskydive.bot/benchmarks/everyday.json",
  "markdown": "https://openskydive.bot/benchmarks/everyday.md",
@@ -50,10 +50,10 @@
     "2026-12-19",
     "2026-12-21"
    ],
-   "passes": 6,
-   "total": 8,
-   "not_applicable": 2,
-   "median_pass_seconds": 24.1
+   "passes": 8,
+   "total": 10,
+   "not_applicable": 0,
+   "median_pass_seconds": 30.6
   },
   {
    "id": "skydive",
@@ -178,16 +178,7 @@
      "pass": true,
      "seconds": 28.6,
      "time_label": "28.6 s",
-     "reason": "Readback: 2048 · keys 20 · score 88",
-     "not_applicable": {
-      "since": "0.1.36",
-      "reason": "Not applicable since v0.1.36: browsers are not controlled by default, so OpenSkydive sends no keys to Chrome. This take was recorded on an earlier build and no longer counts.",
-      "reason_i18n": {
-       "en": "Not applicable since v0.1.36: browsers are not controlled by default, so OpenSkydive sends no keys to Chrome. This take was recorded on an earlier build and no longer counts.",
-       "zh-CN": "v0.1.36 起不适用：浏览器默认不受控制，OpenSkydive 不会向 Chrome 发送按键。这次录像录于更早的版本，不再计入。",
-       "zh-TW": "v0.1.36 起不適用：瀏覽器預設不受控制，OpenSkydive 不會向 Chrome 傳送按鍵。這次錄影錄於更早的版本，不再計入。"
-      }
-     }
+     "reason": "Readback: 2048 · keys 20 · score 88"
     },
     {
      "tool": "skydive",
@@ -249,16 +240,7 @@
      "pass": true,
      "seconds": 43.9,
      "time_label": "43.9 s",
-     "reason": "Readback: heading Fish facts, 3 items, open in Safari",
-     "not_applicable": {
-      "since": "0.1.36",
-      "reason": "Not applicable since v0.1.36: browsers are not controlled by default, and this task ends in Safari. This take was recorded on an earlier build and no longer counts.",
-      "reason_i18n": {
-       "en": "Not applicable since v0.1.36: browsers are not controlled by default, and this task ends in Safari. This take was recorded on an earlier build and no longer counts.",
-       "zh-CN": "v0.1.36 起不适用：浏览器默认不受控制，而这个任务要在 Safari 里完成。这次录像录于更早的版本，不再计入。",
-       "zh-TW": "v0.1.36 起不適用：瀏覽器預設不受控制，而這個任務要在 Safari 裡完成。這次錄影錄於更早的版本，不再計入。"
-      }
-     }
+     "reason": "Readback: heading Fish facts, 3 items, open in Safari"
     },
     {
      "tool": "skydive",
@@ -849,16 +831,7 @@
    "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-740b2111.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
    "round": 5,
-   "recorded_at": "2026-12-19T04:36:18.528Z",
-   "not_applicable": {
-    "since": "0.1.36",
-    "reason": "Not applicable since v0.1.36: browsers are not controlled by default, so OpenSkydive sends no keys to Chrome. This take was recorded on an earlier build and no longer counts.",
-    "reason_i18n": {
-     "en": "Not applicable since v0.1.36: browsers are not controlled by default, so OpenSkydive sends no keys to Chrome. This take was recorded on an earlier build and no longer counts.",
-     "zh-CN": "v0.1.36 起不适用：浏览器默认不受控制，OpenSkydive 不会向 Chrome 发送按键。这次录像录于更早的版本，不再计入。",
-     "zh-TW": "v0.1.36 起不適用：瀏覽器預設不受控制，OpenSkydive 不會向 Chrome 傳送按鍵。這次錄影錄於更早的版本，不再計入。"
-    }
-   }
+   "recorded_at": "2026-12-19T04:36:18.528Z"
   },
   {
    "tool": "skydive",
@@ -942,16 +915,7 @@
    "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6184ade0.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
    "round": 5,
-   "recorded_at": "2026-12-21T09:57:33.094Z",
-   "not_applicable": {
-    "since": "0.1.36",
-    "reason": "Not applicable since v0.1.36: browsers are not controlled by default, and this task ends in Safari. This take was recorded on an earlier build and no longer counts.",
-    "reason_i18n": {
-     "en": "Not applicable since v0.1.36: browsers are not controlled by default, and this task ends in Safari. This take was recorded on an earlier build and no longer counts.",
-     "zh-CN": "v0.1.36 起不适用：浏览器默认不受控制，而这个任务要在 Safari 里完成。这次录像录于更早的版本，不再计入。",
-     "zh-TW": "v0.1.36 起不適用：瀏覽器預設不受控制，而這個任務要在 Safari 裡完成。這次錄影錄於更早的版本，不再計入。"
-    }
-   }
+   "recorded_at": "2026-12-21T09:57:33.094Z"
   },
   {
    "tool": "skydive",
@@ -2190,9 +2154,9 @@
    },
    {
     "name": "OpenSkydive",
-    "passes": 6,
-    "total": 8,
-    "median": 24.1
+    "passes": 8,
+    "total": 10,
+    "median": 30.6
    },
    {
     "name": "Freefall",
@@ -2201,17 +2165,6 @@
     "median": 14.7
    }
   ],
-  "na": [
-   {
-    "tool": "osd",
-    "id": "game-2048",
-    "since": "0.1.36"
-   },
-   {
-    "tool": "osd",
-    "id": "html-page",
-    "since": "0.1.36"
-   }
-  ]
+  "na": []
  }
 }

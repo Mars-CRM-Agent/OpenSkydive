@@ -45,7 +45,7 @@ function startMockCdp(dpr = 2) {
 }
 
 test("CDP refuses high-risk apps and non-loopback URLs", async () => {
-  for (const app of ["chrome.exe", "msedge.exe", "firefox", "windowsterminal.exe", "termius.exe", "1password.exe", "keepassxc.exe"]) {
+  for (const app of ["iexplore.exe", "windowsterminal.exe", "termius.exe", "1password.exe", "keepassxc.exe"]) {
     assert.equal(isHighRiskApp(app), true, `${app} must be high risk`);
   }
   for (const app of ["code.exe", "Cursor", "ComfyUI.exe"]) {
@@ -64,12 +64,12 @@ test("CDP parses key specs and env port maps", () => {
   assert.equal(m.get("comfyui.exe"), 9223);
 });
 
-test("CdpBridge drives click, type, key, scroll, drag over loopback with DPR scaling and refuses browsers", async () => {
+test("CdpBridge drives click, type, key, scroll, drag over loopback with DPR scaling and refuses high-risk apps", async () => {
   const { server, port, seen } = await startMockCdp(2);
-  const cdp = new CdpBridge(() => {}, { ports: { "code.exe": port, "chrome.exe": port } });
+  const cdp = new CdpBridge(() => {}, { ports: { "code.exe": port, "wt.exe": port } });
   try {
-    // High-risk browser is refused even if a port is configured
-    assert.equal(await cdp.tryOp("click", { app: "chrome.exe", target: [100, 100] }), null);
+    // A high-risk app (a terminal) is refused even if a port is configured; browsers are not high-risk (#65)
+    assert.equal(await cdp.tryOp("click", { app: "wt.exe", target: [100, 100] }), null);
     assert.equal(seen.length, 0);
 
     // Click scales 200x100 by DPR=2 -> 100x50 CSS pixels

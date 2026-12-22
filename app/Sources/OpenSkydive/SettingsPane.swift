@@ -2,7 +2,7 @@
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
-    case account, general, shortcuts, voice, skills, memory, model, agents, service, permissions, support
+    case account, general, shortcuts, voice, skills, memory, model, agents, service, permissions, browsers, support
     var id: String { rawValue }
 
     /// Panes that open only to a signed-in account: signed out, the sidebar shows them dimmed with a lock and the
@@ -14,7 +14,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     var isAction: Bool { self == .support }
 
     /// Sidebar groups by meaning, one tone each, separated by a gap as in System Settings.
-    static let groups: [[SettingsPane]] = [[.account], [.general, .shortcuts], [.voice, .skills, .memory, .model], [.agents, .service], [.permissions], [.support]]
+    static let groups: [[SettingsPane]] = [[.account], [.general, .shortcuts], [.voice, .skills, .memory, .model], [.agents, .service], [.permissions, .browsers], [.support]]
 
     /// `--settings-tab <pane>` picks the first pane (for scripted screenshots); unknown names open General.
     static var initial: SettingsPane {
@@ -50,6 +50,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .agents: return String(ui: "Connected Agents")
         case .service: return String(ui: "Service")
         case .permissions: return String(ui: "Permissions")
+        case .browsers: return String(ui: "Browsers")
         case .support: return String(ui: "Contact Support")
         }
     }
@@ -67,6 +68,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .agents: return String(ui: "Connect DeepSeek Harness, WorkBuddy, Doubao and other agents to OpenSkydive, and see which ones have called it.")
         case .service: return String(ui: "The local service that does the work: its status, endpoint, version and log.")
         case .permissions: return String(ui: "The macOS approvals OpenSkydive needs to see and control apps for you.")
+        case .browsers: return String(ui: "OpenSkydive can click and type in your browsers. Turn one off to keep OpenSkydive out of it.")
         case .support: return String(ui: "Chat with the OpenSkydive team. Signed in, support sees your account; otherwise you chat as a guest.")
         }
     }
@@ -87,6 +89,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
                                 "opencode", "claude code", "codex", "连接", "接入", "豆包"]
         case .service: return ["status", "endpoint", "port", "version", "log", "restart", "health"]
         case .permissions: return ["privacy", "screen recording", "accessibility", "microphone", "approval", "grant"]
+        case .browsers: return ["browser", "safari", "chrome", "edge", "arc", "firefox", "web", "浏览器", "瀏覽器", "网页"]
         case .support: return ["support", "help", "contact", "chat", "feedback", "客服", "帮助", "联系", "反馈"]
         }
     }
@@ -102,7 +105,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
 
     var tone: Tone {
         switch self {
-        case .account, .permissions: return .blue
+        case .account, .permissions, .browsers: return .blue
         case .general, .shortcuts: return .gray
         case .voice, .skills, .memory, .model: return .purple
         case .agents, .service, .support: return .green

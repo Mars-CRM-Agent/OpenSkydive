@@ -16,7 +16,7 @@ test("an act refused on a browser, then a reply that claims nothing: not done, w
   o.note("act", { app: "msedge.exe", steps: [{ type_text: "OpenSkydive GitHub" }] }, REFUSED);
   const v = o.verdict("Edge 是浏览器，OpenSkydive 不会控制它。", undefined, ZH);
   assert.equal(v.ok, false);
-  assert.match(v.text, /^未完成：Microsoft Edge 是浏览器/);
+  assert.match(v.text, /^未完成：Microsoft Edge 的浏览器控制已在“设置 › 浏览器”中关闭/);
 });
 
 test("a browser refusal is forgiven once open_app opened the search page (PR #69 route)", () => {

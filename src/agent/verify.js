@@ -18,6 +18,7 @@
 // pictures, and one answered so without opening Photos at all (2026-12-21). Such an answer is sent
 // back to look first, then to look at a screenshot, and then gets a verdict on that screenshot.
 import { highRiskText } from "../executor/highrisk.js";
+export { withBrowserNotice } from "../executor/browsers.js"; // for loop.js
 import { judgeMessages, parseVerdict } from "./judge.js";
 import { IdleCheck } from "./idle.js";
 import { lookFor } from "./look.js";

@@ -58,6 +58,7 @@ public sealed partial class HudModel
             case AgentEvent.Final fin when IsMine(fin.RunId):
                 OffersSignIn = fin.Code is "no_model" or "no_plan" or "free_used"; // all fixed under Settings > Account
                 OffersSetup = fin.Code is "not_ready" or "permission"; // fixed in Onboarding Setup
+                OffersBrowser = fin.Code is { } c && c.StartsWith("browser_off:", StringComparison.Ordinal) ? c["browser_off:".Length..] : null;
                 var speakIt = Phase == HudPhase.Running && pendingSteers.Count == 0; // the result of this bar's run
                 Finish(fin.RunId, fin.Ok, fin.Result);
                 if (speakIt) SpeakResult(fin, steersPending: false);

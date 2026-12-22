@@ -129,7 +129,8 @@ struct AgentClient {
         case "final", "done", "answer":
             // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
             // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
-            let code = o["code"] as? String
+            // A run refused in a browser left off (issue #65) names it: code "browser_off:<id>" (BrowserControl.names).
+            let code = ((o["browser_off"] as? [String: Any])?["id"] as? String).map { "browser_off:\($0)" } ?? o["code"] as? String
             let text = code == "no_model"
                 ? String(ui: "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.")
                 : code == "free_used"

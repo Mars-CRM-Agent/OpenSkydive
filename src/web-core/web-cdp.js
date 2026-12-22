@@ -1,0 +1,188 @@
+// The direct web route (founder 2026-12-22, "参考 agent-browser 直接打开"): when a Chromium browser that is on
+// (browsers.js) has its DevTools port open, OpenSkydive works on the page itself over CDP instead of screen
+// coordinates: it finds an element by its accessible name or text in the DOM, clicks its centre with CDP mouse
+// events, inserts text into the focused element, and draws numbered element boxes for point shots (point/web.js).
+// The port comes from OPENSKYDIVE_BROWSER_CDP ("chrome=9222,edge=9333") or the browser's own DevToolsActivePort
+// file (written when remote debugging is on, e.g. chrome://inspect/#remote-debugging or --remote-debugging-port).
+// Loopback only (cdp-ws.js). Safari, Firefox and a browser without the port return null, and the caller falls back
+// to the native route. Only the idea and the protocol come from agent-browser; nothing depends on Mars gateways.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+import { CdpSocket, httpJson } from "./cdp-ws.js";
+
+// User data dirs per browser id (browsers.js), macOS under ~/Library/Application Support, Windows under %LOCALAPPDATA%.
+const DIRS = {
+  chrome: ["Google/Chrome", "Google\\Chrome\\User Data"], edge: ["Microsoft Edge", "Microsoft\\Edge\\User Data"],
+  brave: ["BraveSoftware/Brave-Browser", "BraveSoftware\\Brave-Browser\\User Data"], chromium: ["Chromium", "Chromium\\User Data"],
+  vivaldi: ["Vivaldi", "Vivaldi\\User Data"], arc: ["Arc/User Data", null], opera: ["com.operasoftware.Opera", null],
+};
+
+export function envPorts(raw = process.env.OPENSKYDIVE_BROWSER_CDP ?? "") {
+  const m = new Map();
+  for (const part of raw.split(",")) { const [k, v] = part.split("=").map((s) => s?.trim()); if (k && Number(v) > 0) m.set(k, Number(v)); }
+  return m;
+}
+
+// {port, path} from DevToolsActivePort ("<port>\n/devtools/browser/<id>"), or null.
+export function activePort(id, { os = process.platform, env = process.env, read = (f) => readFileSync(f, "utf8") } = {}) {
+  const d = DIRS[id]?.[os === "win32" ? 1 : 0];
+  if (!d) return null;
+  const root = os === "win32" ? env.LOCALAPPDATA : join(homedir(), "Library", "Application Support");
+  if (!root) return null;
+  try {
+    const [port, path] = read(join(root, d, "DevToolsActivePort")).split(/\r?\n/);
+    return Number(port) > 0 ? { port: Number(port), path: path?.trim() || null } : null;
+  } catch { return null; }
+}
+
+// In-page scripts. FIND scores visible, interactive elements by how their accessible text matches; it returns the
+// best one's viewport rect (CSS pixels) and label, after scrolling it into view.
+const FIND = `(want) => {
+  const norm = (s) => String(s || "").replace(/\\s+/g, " ").trim().toLowerCase();
+  const w = norm(want);
+  const label = (e) => norm(e.getAttribute("aria-label") || e.getAttribute("placeholder") || e.getAttribute("title") || e.getAttribute("alt") || (e.labels && e.labels[0] && e.labels[0].innerText) || e.innerText || e.value || "");
+  const sel = "a,button,input,textarea,select,[role=button],[role=link],[role=textbox],[role=tab],[role=menuitem],[role=option],[role=checkbox],[contenteditable=true],[tabindex],summary,label";
+  let best = null, score = 0;
+  for (const e of document.querySelectorAll(sel)) {
+    const r = e.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || getComputedStyle(e).visibility === "hidden") continue;
+    const l = label(e);
+    const s = l === w ? 3 : l.startsWith(w) ? 2 : l.includes(w) ? 1 : 0;
+    if (s > score || (s === score && s && best && l.length < best.l.length)) { best = { e, l }; score = s; }
+  }
+  if (!best) return null;
+  best.e.scrollIntoView({ block: "center", inline: "center" });
+  const r = best.e.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, rect: [r.left, r.top, r.width, r.height], label: best.l.slice(0, 80), tag: best.e.tagName.toLowerCase() };
+}`;
+
+// AT returns the element under a viewport point: its rect, label and tag.
+const AT = `(x, y) => {
+  let e = document.elementFromPoint(x, y);
+  if (!e) return null;
+  const hit = e.closest("a,button,input,textarea,select,[role],[contenteditable=true],img,video,canvas,label,li,td,th,h1,h2,h3,p") || e;
+  const r = hit.getBoundingClientRect();
+  const l = (hit.getAttribute("aria-label") || hit.getAttribute("alt") || hit.innerText || hit.value || "").replace(/\\s+/g, " ").trim();
+  return { rect: [r.left, r.top, r.width, r.height], label: l.slice(0, 80), tag: hit.tagName.toLowerCase() };
+}`;
+
+// Where the page's viewport sits on screen, in screen points: window position plus the browser's top chrome.
+const VIEWPORT = `() => ({ x: window.screenX + (window.outerWidth - window.innerWidth) / 2, y: window.screenY + window.outerHeight - window.innerHeight, dpr: window.devicePixelRatio || 1, url: location.href })`;
+
+// BOXES draws numbered element boxes with a note over the page (removed after the screenshot).
+const BOXES = `(marks) => {
+  const host = document.createElement("div");
+  host.id = "__osd_marks";
+  host.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483647";
+  for (const m of marks) {
+    const [x, y, w, h] = m.rect;
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;border:3px solid #ff3b30;border-radius:6px;box-shadow:0 0 0 2px rgba(255,255,255,.85)";
+    Object.assign(box.style, { left: (x - 4) + "px", top: (y - 4) + "px", width: (w + 2) + "px", height: (h + 2) + "px" });
+    const tag = document.createElement("div");
+    tag.textContent = m.note ? m.n + "  " + m.note : String(m.n);
+    tag.style.cssText = "position:fixed;background:#ff3b30;color:#fff;font:600 13px -apple-system,Segoe UI,sans-serif;padding:2px 7px;border-radius:9px;max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+    Object.assign(tag.style, { left: Math.max(0, x - 4) + "px", top: Math.max(0, y - 26) + "px" });
+    host.append(box, tag);
+  }
+  document.documentElement.append(host);
+  return true;
+}`;
+
+export class WebPage {
+  constructor(ws, sessionId = null) { this.ws = ws; this.sessionId = sessionId; }
+  send(m, p = {}, t = 8000) { return this.ws.send(m, p, t, this.sessionId ?? undefined); }
+  async call(fn, ...args) {
+    const r = await this.send("Runtime.evaluate", { expression: `(${fn})(...${JSON.stringify(args)})`, returnByValue: true, awaitPromise: true });
+    if (r?.exceptionDetails) throw new Error(`page script failed: ${r.exceptionDetails.text ?? "error"}`);
+    return r?.result?.value ?? null;
+  }
+  async clickAt(x, y) {
+    for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+      await this.send("Input.dispatchMouseEvent", { type, x, y, ...(type !== "mouseMoved" && { button: "left", clickCount: 1 }) });
+    }
+  }
+  // Click the element named `text`: {label, tag} or null when the page has none.
+  async clickText(text) {
+    const hit = await this.call(FIND, text);
+    if (!hit) return null;
+    await this.clickAt(Math.round(hit.x), Math.round(hit.y));
+    return hit;
+  }
+  async insertText(text) { await this.send("Input.insertText", { text }); }
+  viewport() { return this.call(VIEWPORT); }
+  elementAt(x, y) { return this.call(AT, x, y); }
+  // A PNG of the page with numbered boxes (marks: [{n, rect, note}]), as a Buffer.
+  async markedShot(marks) {
+    await this.call(BOXES, marks);
+    try { return Buffer.from((await this.send("Page.captureScreenshot", { format: "png" }, 15000)).data, "base64"); }
+    finally { await this.call(`() => document.getElementById("__osd_marks")?.remove()`).catch(() => {}); }
+  }
+  close() { this.ws.close(); }
+}
+
+// Leased pages (the agent-browser idea, built in): a page OpenSkydive opened itself in a background tab, so it never
+// takes focus. Later element actions on that browser go to the leased page first. A lease ends when its tab closes
+// or the next page is opened; the tab itself stays so the user sees the result (a lease is only OpenSkydive's claim).
+const leases = new Map(); // browser id -> targetId
+export const forgetLeases = () => leases.clear();
+
+const portOf = (id, ports, active) => (ports.get(id) ? { port: ports.get(id), path: null } : active(id));
+
+// A socket to the browser itself: /json/version's URL, else DevToolsActivePort's path.
+async function browserSocket(found, connect, json) {
+  let url = null;
+  try { url = (await json(`http://127.0.0.1:${found.port}/json/version`, 1500))?.webSocketDebuggerUrl ?? null; } catch { /* no HTTP list */ }
+  url ??= found.path ? `ws://127.0.0.1:${found.port}${found.path}` : null;
+  if (!url) return null;
+  const ws = connect(url);
+  await ws.connect();
+  return ws;
+}
+
+// Opens url in a background tab of browser `id` and waits up to timeoutMs for its title: {title, url} or null
+// when the browser has no open DevTools port (the caller then opens it the usual way).
+export async function openBackground(id, url, { ports = envPorts(), active = activePort, connect = (u) => new CdpSocket(u), json = httpJson, timeoutMs = 15000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  const found = portOf(id, ports, active);
+  if (!found) return null;
+  const ws = await browserSocket(found, connect, json).catch(() => null);
+  if (!ws) return null;
+  try {
+    const { targetId } = await ws.send("Target.createTarget", { url, background: true }, 5000);
+    leases.set(id, targetId);
+    const end = Date.now() + timeoutMs;
+    for (;;) {
+      const { targetInfo: t } = await ws.send("Target.getTargetInfo", { targetId }, 3000);
+      if (t.title && t.title !== t.url && !/^about:blank/.test(t.url)) return { title: t.title, url: t.url };
+      if (Date.now() >= end) return { title: t.title || t.url, url: t.url };
+      await sleep(300);
+    }
+  } finally { ws.close(); }
+}
+
+// The page of browser `id` over CDP (its leased page first, else the front page), or null when the browser has
+// no open DevTools port.
+export async function openPage(id, { ports = envPorts(), active = activePort, connect = (u) => new CdpSocket(u), json = httpJson } = {}) {
+  const found = portOf(id, ports, active);
+  if (!found) return null;
+  const lease = leases.get(id);
+  // The HTTP list first (a browser started with --remote-debugging-port); else the browser socket and an attached target.
+  try {
+    const list = await json(`http://127.0.0.1:${found.port}/json/list`, 1500);
+    const pages = list.filter((t) => t.type === "page" && t.webSocketDebuggerUrl && !/^(devtools|chrome-extension):/.test(t.url));
+    if (lease && !pages.some((t) => t.id === lease)) leases.delete(id); // the user closed it
+    const page = pages.find((t) => t.id === leases.get(id)) ?? pages[0];
+    if (page) { const ws = connect(page.webSocketDebuggerUrl); await ws.connect(); return new WebPage(ws); }
+  } catch { /* fall through to the browser socket */ }
+  const ws = await browserSocket(found, connect, json);
+  if (!ws) return null;
+  try {
+    const { targetInfos } = await ws.send("Target.getTargets", {}, 3000);
+    const pages = targetInfos.filter((x) => x.type === "page" && !/^(devtools|chrome-extension|chrome):/.test(x.url));
+    const t = pages.find((x) => x.targetId === leases.get(id)) ?? pages[0];
+    if (!t) { ws.close(); return null; }
+    const { sessionId } = await ws.send("Target.attachToTarget", { targetId: t.targetId, flatten: true }, 5000);
+    return new WebPage(ws, sessionId);
+  } catch (e) { ws.close(); throw e; }
+}

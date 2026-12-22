@@ -13,6 +13,8 @@ public enum SettingsPaneId
     Agents,
     Service,
     Requirements,
+    /// <summary>Per-browser control switches (issue #65; macOS SettingsPane.browsers).</summary>
+    Browsers,
     /// <summary>An action row, not a page: it opens the support window at once (macOS SettingsPane.support).</summary>
     Support
 }
@@ -68,6 +70,9 @@ public static class SettingsPanes
         new(SettingsPaneId.Requirements, "Pane_Requirements", "Pane_Requirements_Summary",
             WindowChrome.Hex(0x1AB0FF), WindowChrome.Hex(0x0091FF),
             ["permissions", "requirements", "helper", "interactive", "integrity", "doctor", "权限", "环境"]),
+        new(SettingsPaneId.Browsers, "Pane_Browsers", "Pane_Browsers_Summary",
+            WindowChrome.Hex(0x1AB0FF), WindowChrome.Hex(0x0091FF),
+            ["browser", "chrome", "edge", "firefox", "web", "浏览器", "瀏覽器", "网页"]),
         new(SettingsPaneId.Support, "Pane_Support", "General_HelpDetail",
             WindowChrome.Hex(0x4ED867), WindowChrome.Hex(0x2DBE4E),
             ["support", "help", "contact", "chat", "feedback", "客服", "帮助", "联系", "反馈"])
@@ -79,7 +84,7 @@ public static class SettingsPanes
         [SettingsPaneId.General, SettingsPaneId.Shortcuts],
         [SettingsPaneId.Voice, SettingsPaneId.Model],
         [SettingsPaneId.Agents, SettingsPaneId.Service],
-        [SettingsPaneId.Requirements],
+        [SettingsPaneId.Requirements, SettingsPaneId.Browsers],
         [SettingsPaneId.Support]
     ];
 
@@ -99,6 +104,7 @@ public static class SettingsPanes
         "agents" => SettingsPaneId.Agents,
         "service" => SettingsPaneId.Service,
         "permissions" or "requirements" => SettingsPaneId.Requirements,
+        "browsers" => SettingsPaneId.Browsers,
         _ => SettingsPaneId.General
     };
 }

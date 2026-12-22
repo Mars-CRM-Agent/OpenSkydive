@@ -228,7 +228,9 @@ public sealed class AgentClient
     static AgentEvent.Final DecodeFinal(JsonElement root, string? run)
     {
         var ok = GetBool(root, "ok", true);
-        var code = GetString(root, "code");
+        // A run refused in a browser left off (issue #65) names it: code "browser_off:<id>" (BrowserControl.Names).
+        var code = root.TryGetProperty("browser_off", out var bo) && bo.ValueKind == JsonValueKind.Object && GetString(bo, "id") is { } bid
+            ? $"browser_off:{bid}" : GetString(root, "code");
         JsonElement? billing = root.TryGetProperty("billing", out var bl) && bl.ValueKind == JsonValueKind.Object ? bl : null;
         JsonElement? fallback = root.TryGetProperty("fallback", out var fb) && fb.ValueKind == JsonValueKind.Object ? fb : null;
         string? fixedText = code switch
