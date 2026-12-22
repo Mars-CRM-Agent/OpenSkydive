@@ -15,7 +15,8 @@ extension AgentClient {
               o["type"] as? String == "voice" else { return nil }
         let audio = (o["audio"] as? String).flatMap { Data(base64Encoded: $0) }
         return .voice(VoiceChunk(runID: o["run_id"] as? String, gen: o["gen"] as? Int ?? 0, audio: audio,
-                                 rate: o["rate"] as? Double ?? 24000, text: o["text"] as? String, flush: o["flush"] as? String))
+                                 rate: o["rate"] as? Double ?? 24000, text: o["text"] as? String, flush: o["flush"] as? String,
+                                 error: o["error"] as? String))
     }
 }
 
@@ -27,6 +28,8 @@ struct VoiceChunk {
     let rate: Double
     let text: String?
     let flush: String?
+    /// The run stays silent (src/agent/tts.js): signed out, no plan, credits used up, offline or a failed line.
+    let error: String?
     /// The generation it belongs to, as SpeechOutput keys it.
     var key: String { "\(runID ?? "-")#\(gen)" }
 }

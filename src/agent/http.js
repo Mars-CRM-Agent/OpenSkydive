@@ -71,7 +71,7 @@ export async function agentRoute(req, res, url, runs) {
       if (body.thread !== undefined && body.thread !== "continue" && body.thread !== "new") throw new Error('thread must be "continue" or "new"');
       await assertCanRun(runs, body.provider);
       const context = await withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log);
-      const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread });
+      const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true });
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
     }
     if (url.pathname === "/agent/task") {

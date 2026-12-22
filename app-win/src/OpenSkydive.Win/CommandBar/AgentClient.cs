@@ -17,7 +17,7 @@ public abstract record AgentEvent(string? RunId)
     /// <summary>Spoken feedback: the live-video planner's own voice (src/agent/voiceout.js), sent live, never replayed.
     /// One of: <paramref name="Audio"/> (PCM16 LE mono at <paramref name="Rate"/>), <paramref name="Words"/> (what that
     /// audio says, for the echo filter) or <paramref name="Flush"/> (the generation was interrupted).</summary>
-    public sealed record Voice(string? RunId, int Gen, byte[]? Audio, int Rate, string? Words, string? Flush) : AgentEvent(RunId)
+    public sealed record Voice(string? RunId, int Gen, byte[]? Audio, int Rate, string? Words, string? Flush, string? Error = null) : AgentEvent(RunId)
     {
         public string Key => $"{RunId ?? "-"}#{Gen}";
     }
@@ -57,6 +57,8 @@ public sealed class AgentClient
         var body = new Dictionary<string, object?> { ["instruction"] = instruction };
         if (context is not null) body["context"] = context;
         if (thread is not null) body["thread"] = thread;
+        // Voice feedback on: outside live video the service speaks the run's lines with Gemini TTS (src/agent/tts.js).
+        body["speak"] = OpenSkydive.Win.Shell.AppPrefs.Shared.SpeakReplies;
         try
         {
             var (status, doc) = await PostAsync("agent", body, TimeSpan.FromSeconds(10));
@@ -254,7 +256,7 @@ public sealed class AgentClient
         if (GetString(root, "audio") is { } b64) try { audio = Convert.FromBase64String(b64); } catch { }
         var gen = root.TryGetProperty("gen", out var g) && g.TryGetInt32(out var n) ? n : 0;
         var rate = root.TryGetProperty("rate", out var r) && r.TryGetInt32(out var hz) ? hz : 24000;
-        return new AgentEvent.Voice(run, gen, audio, rate, GetString(root, "text"), GetString(root, "flush"));
+        return new AgentEvent.Voice(run, gen, audio, rate, GetString(root, "text"), GetString(root, "flush"), GetString(root, "error"));
     }
 
     static AgentEvent.Step DecodeStep(JsonElement root, string? run)

@@ -29,6 +29,8 @@ struct AgentClient {
         var body: [String: Any] = ["instruction": instruction]
         if let context { body["context"] = context }
         if let thread { body["thread"] = thread }
+        // Voice feedback on: outside live video the service speaks the run's lines with Gemini TTS (src/agent/tts.js).
+        body["speak"] = await MainActor.run { AppSettings.shared.speakReplies }
         do {
             let (status, json) = try await post("agent", body)
             if status == 404 { return .unavailable(String(ui: "the agent loop is not in this service yet")) }

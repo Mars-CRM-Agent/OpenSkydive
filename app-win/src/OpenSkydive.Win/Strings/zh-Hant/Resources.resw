@@ -91,7 +91,7 @@
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>回復預設快速鍵</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 語音辨識</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>語音回饋</value></data>
-  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>語音回饋：開啟即時影像（設定 &gt; 模型）後，即時模型會邊做邊用自己的聲音說：開始做什麼、進度如何、結果怎樣。截圖模式下不出聲。直接說話即可打斷；說「別說話了」或點指令列的喇叭按鈕即可關閉。</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>語音回饋：Mars 會用 Gemini 的聲音說出開始做什麼、進度如何、結果怎樣。開啟即時影像（設定 &gt; 模型）時由即時模型自己說；否則用方案點數唸幾句簡短的話，每個任務約 0.3 點。直接說話即可打斷；說「別說話了」或點指令列的喇叭按鈕即可關閉。</value></data>
   <data name="Voice_FeedbackOn" xml:space="preserve"><value>語音回饋已開啟</value></data>
   <data name="Voice_FeedbackOff" xml:space="preserve"><value>語音回饋已關閉</value></data>
   <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>語音回饋已開啟：按一下靜音</value></data>
@@ -766,4 +766,6 @@
   <data name="VoiceOutput_Default" xml:space="preserve"><value>模型預設聲音</value></data>
   <data name="VoiceOutput_Female" xml:space="preserve"><value>女聲</value></data>
   <data name="VoiceOutput_Male" xml:space="preserve"><value>男聲</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>語音回饋需要登入並有方案</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>語音回饋暫時無法使用</value></data>
 </root>

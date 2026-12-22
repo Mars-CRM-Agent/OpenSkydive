@@ -9,6 +9,12 @@ extension HUDModel {
     func voiceEvent(_ chunk: VoiceChunk) {
         if let flush = chunk.flush { SpeechOutput.shared.flush(chunk.key, reason: flush); return }
         guard settings.speakReplies, mine(chunk.runID) else { return }
+        if let error = chunk.error { // silent, never a system voice: the bar says why
+            SpeechOutput.shared.note("voice unavailable \(error)")
+            listeningLanguage = ["signed_out", "unauthorized", "plan_required", "credits_exhausted"].contains(error)
+                ? String(ui: "Voice feedback needs a signed-in plan") : String(ui: "Voice feedback is unavailable right now")
+            return
+        }
         if let text = chunk.text { SpeechOutput.shared.words(text, key: chunk.key) }
         if let audio = chunk.audio { SpeechOutput.shared.play(audio, rate: chunk.rate, key: chunk.key) }
     }

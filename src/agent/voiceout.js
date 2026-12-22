@@ -56,7 +56,11 @@ export class VoiceOut {
   /** Every message of a realtime brain. */
   hear(brain, v) {
     const run = this.runOf(brain);
-    if (!run) return;
+    if (run) this.hearRun(run, v);
+  }
+
+  /** A message in the Live shape for a known run (a live brain's, or a Gemini TTS line from tts.js). */
+  hearRun(run, v) {
     const said = voiceOf(v);
     let g = this.gens.get(run);
     if (!g) {
@@ -81,8 +85,9 @@ export class VoiceOut {
     if (said.done && g.open) this.next(g);
   }
 
-  /** The run ended: what the apps hold of its answer still plays; later messages are dropped (runOf is null). */
-  end(run) { this.gens.delete(run); }
+  /** The run ended: what the apps hold of its answer still plays; a live brain's later messages are dropped (runOf
+   * is null), while a spoken answer line (tts.js) still counts on from the run's last generation. */
+  end(run) { const g = this.gens.get(run); if (g?.open) this.next(g); }
 
   next(g) { if (g.line?.text.trim() && !g.muted) g.prev = g.line.text; g.gen++; g.open = false; g.line = null; g.muted = false; }
 

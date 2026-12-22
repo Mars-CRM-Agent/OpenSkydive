@@ -61,12 +61,12 @@ test("what was said is an echo line for 15 s, one line per generation", () => {
   assert.deepEqual(v.lately(), []);
 });
 
-test("an ended run keeps nothing: its next generation starts over", () => {
+test("after a run ends, a spoken answer line counts on from its last generation", () => {
   const { v, cast } = voice();
   v.hear({}, audio("A1"));
   v.end("r1");
-  v.hear({}, audio("B1"));
-  assert.deepEqual(cast.map((e) => e.gen), [1, 1]);
+  v.hearRun("r1", audio("B1"));
+  assert.deepEqual(cast.map((e) => e.gen), [1, 2]);
 });
 
 test("voice settings: names are canonical, defaults drop out, pace is said to the model, unknown values throw", async () => {

@@ -91,7 +91,7 @@
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>恢复默认快捷键</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 语音识别</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>语音反馈</value></data>
-  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>语音反馈：打开实时视频（设置 &gt; 模型）后，实时模型会边做边用自己的声音说：开始做什么、进展如何、结果怎样。截图模式下不出声。直接说话即可打断；说“别说话了”或点指令栏的喇叭按钮即可关闭。</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>语音反馈：Mars 会用 Gemini 的声音说出开始做什么、进展如何、结果怎样。打开实时视频（设置 &gt; 模型）时由实时模型自己说；否则用套餐额度念几句简短的话，每个任务约 0.3 积分。直接说话即可打断；说“别说话了”或点指令栏的喇叭按钮即可关闭。</value></data>
   <data name="Voice_FeedbackOn" xml:space="preserve"><value>语音反馈已打开</value></data>
   <data name="Voice_FeedbackOff" xml:space="preserve"><value>语音反馈已关闭</value></data>
   <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>语音反馈已打开：点按静音</value></data>
@@ -766,4 +766,6 @@
   <data name="VoiceOutput_Default" xml:space="preserve"><value>模型默认声音</value></data>
   <data name="VoiceOutput_Female" xml:space="preserve"><value>女声</value></data>
   <data name="VoiceOutput_Male" xml:space="preserve"><value>男声</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>语音反馈需要登录并有套餐</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>语音反馈暂时不可用</value></data>
 </root>
