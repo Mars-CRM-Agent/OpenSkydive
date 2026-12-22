@@ -27,7 +27,7 @@ import { Budget, wrapUp } from "./budget.js";
 import { observeApp } from "../screentext.js";
 import { laneOf } from "../tools.js";
 import { canvasNote } from "../canvas.js";
-import { runBilling, retryStatus } from "./receipts.js";
+import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
 import { showOpened } from "./front.js";
 
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
@@ -43,9 +43,9 @@ const GUARDS = {
 
 export class AgentRun {
   // canDraw: the planner may get the draw tool; drawing: the thread was already about a picture.
-  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "OpenSkydive", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null }) {
+  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "OpenSkydive", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null, creditCap }) {
     // fallback: moves the run to the cloud model when the picked planner fails (fallback.js).
-    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight, fallback }); if (brain) brain.task = id; // hosted calls name their task (refund.js)
+    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight, fallback, creditCap }); if (brain) brain.task = id; // hosted calls name their task (refund.js)
     this.thread = thread ?? new Thread();
     this.threadId = this.thread.id;
     this.limits = limits ?? limitsFor(DEFAULT_CONTEXT_TOKENS);
@@ -134,6 +134,7 @@ export class AgentRun {
     const budget = new Budget(this.maxTurns);
     for (let turn = 1; ; turn++) {
       if (this.stopped) return this.finish(false, "Stopped.", "stopped");
+      const capped = turn > 1 && await creditCap(this); if (capped) return capped; // hosted credits per task (credit-cap.js)
       if (this.inbox.length) budget.reset();
       while (this.inbox.length) t.push({ role: "user", content: this.inbox.shift() }, { kind: "steer", run: this.id });
       if (budget.stalled() || !budget.take()) {

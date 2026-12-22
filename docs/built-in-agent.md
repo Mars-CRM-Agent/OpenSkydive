@@ -76,6 +76,13 @@ the built-in planner's provider. The run's `final` text says what changed, in th
   scrolling a long list, counts as progress. A steer starts a fresh budget. A paused run
   asks the model for a short report of what is done and what is left, ends with state `error` and
   message `paused: …`, and continues on the same thread when the user replies "continue".
+- Credit cap (hosted models, signed in): one task spends at most 100 credits (`agent.taskCredits`; 0 turns
+  it off). Between turns the run sums the server's receipts of its answered hosted calls and pauses before
+  the next call once the sum reaches the cap, or when one more call like the last would pass it. A call that
+  still passed it is refunded by name (`POST /api/openskydive/refund`), so the task never costs more than the
+  cap. The pause makes no further model call: it ends with code `credit_cap`, state `error` and message
+  `paused: credit cap …`, says in the user's language what was used and that "continue" goes on with a fresh
+  cap, and is not refunded as an unfinished task. Source and the data behind 100: `src/agent/credit-cap.js`.
 - `instructions`: appended to the planner's system prompt.
 - Memory: the last 8 runs' instructions and answers, in
   `~/.local/state/openskydive/agent-memory.json`, are shown to the planner as context.
