@@ -28,13 +28,35 @@ test("typing into a password field is refused, nothing is typed, and the planner
 
 test("fill_password types the saved password and never returns it", async () => {
   const typed = [];
-  const r = await fillPassword({ type: async (app, s) => { typed.push([app, s]); } }, "Google Chrome", { site: "https://github.com/login", account: "me" }, async (q) => {
+  const x = { type: async (app, s) => { typed.push([app, s]); }, typeTarget: async () => ({ found: true, secure: true }) };
+  const r = await fillPassword(x, "Google Chrome", { site: "https://github.com/login", account: "me" }, async (q) => {
     assert.deepEqual(q, { site: "https://github.com/login", account: "me" });
     return SECRET;
   });
   assert.deepEqual(typed, [["Google Chrome", SECRET]]);
   assert.ok(!r.includes(SECRET));
   assert.match(r, /filled the password saved for https:\/\/github.com\/login \(me\); it is not shown/);
+});
+
+test("fill_password never types the password when the focus is not on a password field", async () => {
+  const typed = [];
+  let reads = 0;
+  const read = async () => { reads++; return SECRET; };
+  const plain = { type: async (a, s) => typed.push(s), typeTarget: async () => ({ found: true, secure: false }) };
+  await assert.rejects(fillPassword(plain, "Google Chrome", { site: "x.com" }, read, async (x, app) => (await x.typeTarget(app)).secure), (e) => e.code === "not_password_field" && !e.message.includes(SECRET));
+  assert.equal(reads, 0, "nothing read when the focus is elsewhere");
+  // The confirmation moves the focus away: the password is read, then dropped untyped.
+  let secure = true;
+  const moved = async () => { const s = secure; return s; };
+  await assert.rejects(fillPassword({ type: async (a, s) => typed.push(s) }, "Microsoft Edge", { site: "x.com" }, async () => { secure = false; return SECRET; }, moved), /not a password field/);
+  assert.deepEqual(typed, []);
+  // Windows: a background window is raised first, then checked again.
+  const raised = [];
+  let front = false;
+  const win = { raise: async (app) => { raised.push(app); front = true; }, type: async (a, s) => typed.push(s) };
+  await fillPassword(win, "Microsoft Edge", { site: "x.com" }, read, async () => front);
+  assert.deepEqual(raised, ["Microsoft Edge"]);
+  assert.deepEqual(typed, [SECRET]);
 });
 
 test("the engine's fill_password step shows no password in its events or result", async () => {
