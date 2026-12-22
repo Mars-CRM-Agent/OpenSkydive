@@ -27,13 +27,14 @@ test("usage arriving after a toolCall ended the turn is still counted", async ()
   let sock;
   globalThis.WebSocket = class {
     constructor() { sock = this; this.readyState = 1; setImmediate(() => this.onopen?.()); }
-    send(m) { if (JSON.parse(m).setup) setImmediate(() => this.onmessage?.({ data: JSON.stringify({ setupComplete: {} }) })); }
+    send(m) { if (JSON.parse(m).setup) setImmediate(async () => { await this.onmessage?.({ data: JSON.stringify({ setupComplete: {} }) }); this.ready = true; }); }
     close() {}
   };
   try {
     const b = new RealtimeBrain({ name: "rt", model: "m", video: false });
     const said = b.turn({ messages: [{ role: "system", content: "S" }, { role: "user", content: "go" }], tools: [] });
-    await new Promise((r) => setTimeout(r, 10));
+    // Wait until setup completed: a fixed 10 ms sleep raced it on a loaded host.
+    while (!sock?.ready) await new Promise((r) => setTimeout(r, 5));
     sock.onmessage({ data: JSON.stringify({ toolCall: { functionCalls: [{ id: "1", name: "observe", args: {} }] } }) });
     const r = await said;
     assert.equal(r.toolCalls.length, 1);
