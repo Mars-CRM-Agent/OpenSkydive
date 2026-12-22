@@ -33,10 +33,11 @@ sealed class LiquidLayer
     readonly UIElement content;
     readonly DesktopFeed.Target target;
     readonly SpriteVisual sprite;
+    readonly CompositionSurfaceBrush feed;
     readonly Canvas host = new() { IsHitTestVisible = false };
     string regionKey = "";
     IReadOnlyList<(Rect Rect, float Radius)> lastShapes = [];
-    double lastScale = 1;
+    double lastScale = 1, feedScale = 1;
 
     public LiquidLayer(Window window, nint hwnd)
     {
@@ -53,7 +54,7 @@ sealed class LiquidLayer
 
         var compositor = ElementCompositionPreview.GetElementVisual(host).Compositor;
         target = DesktopFeed.Subscribe(hwnd, compositor, window.DispatcherQueue);
-        var feed = compositor.CreateSurfaceBrush(target.Surface);
+        feed = compositor.CreateSurfaceBrush(target.Surface);
         // Pixel for pixel from the top-left: a frame from before a resize (a menu opening grows the window by 540 DIP)
         // must not be stretched over the new size until the next frame arrives.
         feed.Stretch = CompositionStretch.None;
@@ -95,9 +96,22 @@ sealed class LiquidLayer
         window.SystemBackdrop = fallbackBackdrop;
     }
 
+    /// <summary>
+    /// Undoes the display scale for the desktop copy: the surface holds physical pixels, and XAML multiplies everything in
+    /// its tree by the raster scale, so unscaled the copy would be enlarged and shifted at any scale above 100 %.
+    /// </summary>
+    void ScaleFeed(double rasterScale)
+    {
+        if (rasterScale <= 0 || rasterScale == feedScale) return;
+        feedScale = rasterScale;
+        feed.Scale = new Vector2((float)(1 / rasterScale));
+        LiquidGlass.Trace($"desktop copy scale 1/{rasterScale}");
+    }
+
     /// <summary>Cuts the window to these rounded rectangles (window pixels), grown by the reach.</summary>
     public void SetShapes(IReadOnlyList<(Rect Rect, float Radius)> shapes, double rasterScale)
     {
+        ScaleFeed(rasterScale);
         if (target.Frames == 0) DesktopFeed.Reconcile(); // a window that just showed starts its backdrop at once
         lastShapes = shapes;
         lastScale = rasterScale;
