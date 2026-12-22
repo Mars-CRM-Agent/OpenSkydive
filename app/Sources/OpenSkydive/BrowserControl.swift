@@ -41,6 +41,22 @@ enum BrowserControl {
         } catch { return false }
     }
 
+    /// Connected agents (MCP clients) may act in browsers: config.json "mcpBrowserControl" (src/executor/mcp-browser.js).
+    static let mcpKey = "mcpBrowserControl"
+    static func mcpAllowed() -> Bool { readRoot()?[mcpKey] as? Bool ?? false }
+
+    /// Sets or clears the connected-agents grant, keeping every other key.
+    @discardableResult
+    static func setMcp(_ on: Bool) -> Bool {
+        guard var root = readRoot() else { return false }
+        if on { root[mcpKey] = true } else { root.removeValue(forKey: mcpKey) }
+        do {
+            let data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+            try data.write(to: url, options: .atomic)
+            return true
+        } catch { return false }
+    }
+
     /// What turning a browser on allows, shown before it is turned on.
     static func risk(_ name: String) -> String {
         String(ui: "OpenSkydive will be able to click, type and scroll in every \(name) window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn \(name) off again in Settings › Browsers at any time, and it applies at once.")

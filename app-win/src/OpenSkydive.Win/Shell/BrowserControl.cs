@@ -74,6 +74,25 @@ public static class BrowserControl
         catch { return false; }
     }
 
+    /// <summary>Connected agents (MCP clients) may act in browsers: config.json "mcpBrowserControl" (src/executor/mcp-browser.js).</summary>
+    public static bool McpAllowed() => ReadRoot()?["mcpBrowserControl"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+
+    /// <summary>Sets or clears the connected-agents grant, keeping every other key.</summary>
+    public static bool SetMcp(bool on)
+    {
+        var root = ReadRoot();
+        if (root is null) return false;
+        if (on) root["mcpBrowserControl"] = true; else root.Remove("mcpBrowserControl");
+        try
+        {
+            var tmp = ConfigPath + ".browsers.tmp";
+            File.WriteAllText(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(tmp, ConfigPath, overwrite: true);
+            return true;
+        }
+        catch { return false; }
+    }
+
     /// <summary>Asks the user to confirm with what turning it on allows, then turns it on. True when it is on afterwards.</summary>
     public static async Task<bool> ConfirmAndEnable(XamlRoot root, string id, string name)
     {

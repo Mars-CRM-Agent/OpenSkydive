@@ -25,6 +25,7 @@ import { SHEET_STEPS } from "./sheetwrite.js";
 import { needsFront } from "./keyguard.js";
 import { OBSERVE_OUTPUT_SCHEMA, ACT_OUTPUT_SCHEMA, formatObserveResult, formatActResult, formatErrorResult } from "./mcp-output.js";
 import { checkAppGrant, appNotAllowedResult } from "./tokens.js";
+import { mcpBrowserRefusal } from "./executor/mcp-browser.js";
 import { DISCOVERY_TOOLS, isDiscoveryTool, callDiscoveryTool } from "./discovery/index.js";
 import { Points } from "./point/index.js";
 import { pointConfig } from "./point/config.js";
@@ -186,6 +187,9 @@ export class Runtime {
         return appNotAllowedResult(check);
       }
     }
+    // External MCP clients act in a browser only after the user's one-time grant (executor/mcp-browser.js).
+    const noBrowser = name === "act" ? mcpBrowserRefusal(client, args?.app) : null;
+    if (noBrowser) { this.log(`${client} act ${args?.app} denied=${noBrowser.code}`); return appNotAllowedResult(noBrowser); }
     args = this.keepWidth(name, args);
     const lane = laneOf(name, args);
     const label = `${client} ${name}${lane.app ? ` ${lane.app}` : ""}${lane.exclusive ? " (foreground)" : ""}`;

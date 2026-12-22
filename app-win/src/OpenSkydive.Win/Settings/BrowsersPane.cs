@@ -22,6 +22,10 @@ internal static class BrowsersPane
         var listHost = new StackPanel { Spacing = 8 };
         root.Children.Add(WindowChrome.MakeGroupedCard([listHost]));
         root.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Browsers_Footer")));
+        // Connected agents (MCP clients): one grant for every browser that is on, until the user turns it off.
+        var mcp = WindowChrome.MakeMacSwitch(BrowserControl.McpAllowed(), on => BrowserControl.SetMcp(on));
+        root.Children.Add(WindowChrome.MakeGroupedCard([WindowChrome.MakeLabeledRow(Loc.T("Browsers_Mcp"), mcp)]));
+        root.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Browsers_McpFooter")));
         listHost.Children.Add(WindowChrome.MakeCaption(Loc.T("Browsers_Looking"), 12));
         List<Row>? rows = null;
 

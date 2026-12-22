@@ -48,5 +48,6 @@ open, OpenSkydive works on the page over the Chrome DevTools Protocol instead of
 
 - Password fields: a browser that is on can be typed into anywhere, password fields included. A per-field rule
   (never type into `input[type=password]`) is a follow-up.
-- MCP client tokens (`src/tokens.js`) may now grant browsers; whether a client should need its own grant for each
-  browser is open.
+- Connected agents (MCP clients) act in a browser only after the user allows it once in Settings › Browsers
+  ("Let connected agents control browsers", config.json `mcpBrowserControl`, `src/executor/mcp-browser.js`); one grant
+  covers every browser that is on and stays until the user turns it off. The command bar and its delegate need none.
