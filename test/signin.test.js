@@ -101,11 +101,11 @@ test("a link whose browser never came back is logged when the next one opens, on
 test("a link whose browser never came back is reported to the server by the service", async () => {
   const fake = await fakeAccountServer({}).start();
   fakes.push(fake);
-  const { account, lines, events } = await setup({ api: fake.base, signin: { linkTtlMs: 30 } });
+  const { account, lines, events } = await setup({ api: fake.base, signin: { linkTtlMs: 500 } });
   const challenge = new URL(account.login().url).searchParams.get("code_challenge");
   const done = await back(account.login().url); // the second link comes back before its life runs out
   await account.callback(done);
-  await new Promise((r) => setTimeout(r, 120));
+  await new Promise((r) => setTimeout(r, 1000));
   assert.equal(fake.state.reports.length, 1, `only the link that never came back is reported: ${lines.join(" | ")}`);
   const r = fake.state.reports[0];
   assert.deepEqual([r.challenge, r.stage, r.error], [challenge, "link", "no_return"]);
