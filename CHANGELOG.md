@@ -3,6 +3,16 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.42](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.42) - 2026-12-22
+
+### Fixed
+
+- **Long answers:** when an answer reaches the model's output limit, OpenSkydive now asks the model to continue it instead of showing the cut-off text as complete.
+
+### Improvements
+
+- **No more system voice:** spoken feedback no longer uses the speech synthesizer built into macOS or Windows. With live video on, you hear the live model's own voice (Gemini Live, Mars-Live or Doubao Seed-Realtime). Otherwise OpenSkydive stays silent, and the command bar tells you why when it is open. The speaker button, Settings > Voice and saying "别说话了" still turn voice feedback off.
+
 ## [v0.1.41](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.41) - 2026-12-22
 
 ### Fixed
