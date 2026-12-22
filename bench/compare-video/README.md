@@ -145,7 +145,10 @@ node bench/site-everyday-check.js https://openskydive.bot
 
 `privacy.js`'s pattern (`PRIVATE`) covers home paths, the account name, e-mail addresses, the browser's account
 chip and bookmarks bar (blurred across the whole bar), iCloud document lists and Chrome's New Tab page
-(everything below its search box: the shortcut tiles are the user's own sites). Every public video is still looked
+(everything below its search box: the shortcut tiles are the user's own sites). In shortcuts-build and rename-files
+(`lib/privacyText.js` `SCENE_TEXT`) it blurs every line inside compose.js's fixed areas that is not the app's own UI,
+the task's words or a fixture, and those boxes replace the fixed areas, so a window the task opens over them (the
+shortcut editor, the renamed files) stays readable. Every public video is still looked
 at frame by frame (contact sheet) before it is uploaded: OCR can miss a frame. The videos are not in this
 repository; they are uploaded beside the site, and the page links them. The summary lists discarded takes by
 reason category only, never their free-text note, which can name what was on screen.

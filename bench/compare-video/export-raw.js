@@ -31,7 +31,8 @@ export async function exportTake(row, boxes, file, bitrate = "6M") {
     const w = Math.max(8, Math.min(Math.round(r.w * k / 2) * 2, W - x)), h = Math.max(8, Math.min(Math.round(r.h * k / 2) * 2, H - y));
     return `drawbox=x=${x}:y=${y}:w=${w}:h=${h}:c=white:t=fill${on}`;
   };
-  const marks = [...(BLUR[row.scenario] ?? []).map((r) => area(r)),
+  // Boxes privacy.js found for the scene's text (scene: true) replace BLUR's fixed areas, as in compose.js.
+  const marks = [...(boxes.some((r) => r.scene) ? [] : BLUR[row.scenario] ?? []).map((r) => area(r)),
     ...(PUBLIC_BLUR[row.tool] ?? []).map((r) => area(r)),
     ...boxes.map((r) => area(r, `:enable='between(t,${r.from_s.toFixed(2)},${r.to_s.toFixed(2)})'`))];
   const vf = marks.length

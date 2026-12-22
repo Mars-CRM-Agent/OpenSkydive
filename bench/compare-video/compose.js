@@ -41,8 +41,9 @@ const H264 = flag("--codec") === "h264";
 const PRIVACY = flag("--privacy") ? JSON.parse(readFileSync(flag("--privacy"), "utf8")) : {};
 // --dest <dir>: write the clips there instead of <out>/composed (a public cut beside the private one).
 const composedDir = (out) => flag("--dest") ?? join(out, "composed");
+// A keyframe every 2 s: VideoToolbox's default (one every 0.4 s) spent the 1.6 Mbit/s web cut on keyframes (SSIM 0.987 -> 0.992).
 const encFor = (h264) => [...(h264 ? ["-c:v", "h264_videotoolbox"] : ["-c:v", "hevc_videotoolbox", "-tag:v", "hvc1"]),
-  "-b:v", flag("--bitrate") ?? (HEIGHT && HEIGHT <= 1080 ? "10M" : "24M"), "-pix_fmt", "nv12", "-r", String(FPS)];
+  "-b:v", flag("--bitrate") ?? (HEIGHT && HEIGHT <= 1080 ? "10M" : "24M"), "-g", String(2 * FPS), "-pix_fmt", "nv12", "-r", String(FPS)];
 const ENC = encFor(H264);
 // With --height the 3840x2160 composite is only an intermediate: keep it at master quality so --bitrate
 // applies once, to the scaled file.
@@ -64,10 +65,11 @@ async function finish(src, dst, enc = ENC) {
 // Areas blurred in every pane of a scenario, in points of the recorded region (lib/clean.js RECT;
 // the scenario's window is parked at the same place in every take). shortcuts-build: the user's
 // own shortcut names in the library grid and the folder list; game-2048: Chrome's bookmarks bar
-// (lead, 2026-12-17). Anything another
-// window shows over these areas is blurred as well.
+// (lead, 2026-12-17). Anything another window shows over these areas is blurred as well, unless privacy.js
+// scanned the take for the scene's text (SCENE_TEXT). The folder list starts at y 420: on the second Mac its first
+// folder sits at y 446 (round 8, 2026-12-22).
 export const BLUR = {
-  "shortcuts-build": [{ x: 262, y: 255, w: 520, h: 1070 }, { x: 25, y: 470, w: 215, h: 170 }],
+  "shortcuts-build": [{ x: 262, y: 255, w: 520, h: 1070 }, { x: 25, y: 420, w: 215, h: 220 }],
   // Chrome's bookmarks bar (a bookmark title of the user's), measured at y 132-173 in the takes.
   "game-2048": [{ x: 0, y: 128, w: 800, h: 50 }],
   // Finder's sidebar (home folder name, device and volume names, tags); it scrolls, so a fixed
@@ -172,7 +174,9 @@ export async function composeScenario(out, id, rows) {
       const w = Math.max(8, Math.min(Math.round(r.w * k / 2) * 2, PANE_W - x)), h = Math.max(8, Math.min(Math.round(r.h * k / 2) * 2, PANE_H - y));
       return `drawbox=x=${x}:y=${y}:w=${w}:h=${h}:c=white:t=fill${on}`;
     };
-    const areas = [...[...(BLUR[id] ?? []), ...(flag("--privacy") ? PUBLIC_BLUR[t.id] ?? [] : [])].map((r) => area(r)), ...(PRIVACY[t.row.file] ?? []).map((r) =>
+    // A take privacy.js scanned for the scene's text (SCENE_TEXT, boxes with scene: true) has timed boxes instead of BLUR's.
+    const own = PRIVACY[t.row.file] ?? [], fixed = own.some((r) => r.scene) ? [] : BLUR[id] ?? [];
+    const areas = [...[...fixed, ...(flag("--privacy") ? PUBLIC_BLUR[t.id] ?? [] : [])].map((r) => area(r)), ...own.map((r) =>
       area(r, `:enable='between(t,${(r.from_s - start).toFixed(2)},${(r.to_s - start).toFixed(2)})'`))];
     const blurs = areas.length ? `split=3[m${i}][b${i}][k${i}];[k${i}]format=gray,lut=y=0,${areas.join(",")}[a${i}];`
       + `[b${i}]boxblur=24:2:12:2[bb${i}];[bb${i}][a${i}]alphamerge[ba${i}];[m${i}][ba${i}]overlay=format=yuv420,` : "";
