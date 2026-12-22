@@ -89,5 +89,10 @@
     "en": "No 'Call the dentist' reminder within the 180 s cap.",
     "zh-CN": "180 秒内没有出现“Call the dentist”提醒事项。",
     "zh-TW": "180 秒內沒有出現「Call the dentist」提醒事項。"
+  },
+  "html-page-osd@2026-12-22T17:04:18.619Z": {
+    "en": "Readback: heading Fish facts, 3 items, open in Safari. Retaken on 2026-12-23 because the earlier recording showed the page mostly covered by another window; same build as round 9, only the recording's window placement changed. Two more passing takes are not counted: 5.3 s (Safari was not in frame) and 20.3 s (the recording was not saved).",
+    "zh-CN": "读回：标题 Fish facts，3 个列表项，已在 Safari 中打开。本项于 2026-12-23 重录，因为之前的录像里网页大半被别的窗口挡住；版本与第 9 轮相同，只调整了录制时的窗口摆放。另有两次通过未计入：5.3 秒（Safari 不在画面里）和 20.3 秒（录像没有保存下来）。",
+    "zh-TW": "讀回：標題 Fish facts，3 個清單項目，已在 Safari 中開啟。本項於 2026-12-23 重錄，因為先前的錄影裡網頁大半被別的視窗擋住；版本與第 9 輪相同，只調整了錄製時的視窗擺放。另有兩次通過未計入：5.3 秒（Safari 不在畫面裡）和 20.3 秒（錄影沒有儲存下來）。"
   }
 }
