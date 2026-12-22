@@ -3,7 +3,9 @@
 // anything. The methods are replaced on the instance, so an executor's own calls between them
 // (strokes -> drag, clickText -> clickPoint) are checked too. Reads (ax, frame, hash, window, element,
 // typetarget) and reset pass unchecked. createExecutor (native/backend.js) returns executors guarded.
-import { assertNotHighRisk, highRiskApp } from "./highrisk.js";
+// A browser is checked against its switch (browsers.js): on by default, refused here once the user turns it off.
+import { allowedBrowser, assertNotHighRisk, highRiskApp } from "./highrisk.js";
+import { noteBrowserUse } from "./browsers.js";
 
 // quit is not input: it asks the app to quit as its Quit menu does (highrisk.js), so it passes.
 export const INPUT_METHODS = ["click", "type", "key", "drag", "strokes", "scroll", "drawFront", "clickPoint", "dragPoints", "clickText"];
@@ -14,7 +16,8 @@ export const INPUT_OPS = new Set(["click", "type", "key", "drag", "scroll"]);
 
 export function guardInputs(x, opts = {}) {
   if (x.highRisk) return x;
-  const check = (app) => assertNotHighRisk(app, opts);
+  // Each input that passes: a browser among them is noted for the one-time notice (browsers.js), unless opts.notice is false.
+  const check = async (app) => { await assertNotHighRisk(app, opts); if (opts.notice !== false) noteBrowserUse(await allowedBrowser(app, opts)); };
   x.highRisk = (app) => highRiskApp(app, opts);
   for (const name of INPUT_METHODS) {
     const fn = x[name];

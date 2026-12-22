@@ -35,6 +35,7 @@
   <data name="Service_OwnedNote" xml:space="preserve"><value>The app hosts this service and stops it when you quit.</value></data>
   <data name="Service_ExternalNote" xml:space="preserve"><value>Another process runs this service; restart it there to apply changes.</value></data>
   <data name="Settings_Title" xml:space="preserve"><value>OpenSkydive Settings</value></data>
+  <data name="Settings_OpenFailed" xml:space="preserve"><value>Settings could not open, so OpenSkydive kept running. Details: {0}</value></data>
   <data name="Settings_SearchPlaceholder" xml:space="preserve"><value>Search</value></data>
   <data name="Pane_Account" xml:space="preserve"><value>Account</value></data>
   <data name="Pane_Account_Summary" xml:space="preserve"><value>Optional: hosted models, plans, sending logs to support and long-term memory across PCs.</value></data>
@@ -496,6 +497,7 @@
   <data name="Model_KeySavedRestart" xml:space="preserve"><value>Saved. Click "Save and restart service" to use the new key.</value></data>
   <data name="Model_KeySavedExternal" xml:space="preserve"><value>Saved. The service was not started by this app: restart it from this app to use the new key.</value></data>
   <data name="Model_KeyRemoved" xml:space="preserve"><value>Key removed. Restart the service to stop using it.</value></data>
+  <data name="Model_HostedOff" xml:space="preserve"><value>The hosted model is now off for the agent, so tasks run on the provider you picked. Turn it back on in Settings &gt; Account.</value></data>
   <data name="Model_SpeedFast" xml:space="preserve"><value>Fast</value></data>
   <data name="Model_SpeedBalanced" xml:space="preserve"><value>Balanced</value></data>
   <data name="Model_SpeedThorough" xml:space="preserve"><value>Thorough</value></data>
@@ -762,4 +764,18 @@
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**Most accurate on mixed Chinese and English**, and **uses your vocabulary** for product names; the text appears after each pause; needs about 2 GB of memory</value></data>
   <data name="Rt_Fastandaccurate" xml:space="preserve"><value>Fast and accurate</value></data>
   <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**Accurate on mixed Chinese and English** with **punctuation**, light on memory; the text appears after each pause; int8</value></data>
+  <data name="Pane_Browsers" xml:space="preserve"><value>Browsers</value></data>
+  <data name="Pane_Browsers_Summary" xml:space="preserve"><value>OpenSkydive can click and type in your browsers. Turn one off to keep OpenSkydive out of it.</value></data>
+  <data name="Browsers_Section" xml:space="preserve"><value>Browsers OpenSkydive may control</value></data>
+  <data name="Browsers_Footer" xml:space="preserve"><value>On by default. A browser holds your signed-in accounts, so turn off any browser you do not want OpenSkydive to use. Password managers and terminals are never controlled.</value></data>
+  <data name="Browsers_Looking" xml:space="preserve"><value>Looking for browsers…</value></data>
+  <data name="Browsers_ServiceDown" xml:space="preserve"><value>The service is not running, so the browsers on this PC cannot be listed.</value></data>
+  <data name="Browsers_None" xml:space="preserve"><value>No supported browser found on this PC.</value></data>
+  <data name="Browsers_RowOn" xml:space="preserve"><value>On: OpenSkydive can click and type in {0}.</value></data>
+  <data name="Browsers_RowOff" xml:space="preserve"><value>Off: OpenSkydive can open pages in {0} but never clicks or types in it.</value></data>
+  <data name="Browsers_ConfirmTitle" xml:space="preserve"><value>Let OpenSkydive control {0}?</value></data>
+  <data name="Browsers_Risk" xml:space="preserve"><value>OpenSkydive will be able to click, type and scroll in every {0} window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn {0} off again in Settings › Browsers at any time, and it applies at once.</value></data>
+  <data name="Browsers_TurnOn" xml:space="preserve"><value>Turn On {0}</value></data>
+  <data name="Browsers_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Browsers_BarTurnOn" xml:space="preserve"><value>Turn On {0}…</value></data>
 </root>

@@ -21,7 +21,7 @@ enum FrameCapture {
     /// captured at its current size.
     /// `maxWidth` caps the frame width (ScreenCaptureKit scales the capture itself, so a smaller frame is
     /// also cheaper to take and encode); the frame size returned is the coordinate space for input.
-    static func capture(pid: pid_t, window: WindowInfo, lowRes: Bool = false, maxWidth: Int? = nil) async throws -> CapturedFrame {
+    static func capture(pid: pid_t, window: WindowInfo, lowRes: Bool = false, maxWidth: Int? = nil, format: String = "png", quality: Double = 0.75) async throws -> CapturedFrame {
         guard CGPreflightScreenCaptureAccess() else {
             throw NativeError.permission("screen-recording")
         }
@@ -32,9 +32,9 @@ enum FrameCapture {
                 scale = Double(maxWidth) / Double(frame.width)
             }
             let image = try await captureImage(scWin: scWin, config: config(frame, scale: scale))
-            let pngData = try encodePNG(image)
+            let imgData = format.lowercased() == "jpeg" ? try encodeJPEG(image, quality: quality) : try encodePNG(image)
             return CapturedFrame(
-                pngBase64: pngData.base64EncodedString(),
+                pngBase64: imgData.base64EncodedString(),
                 width: image.width,
                 height: image.height,
                 scale: scale,
@@ -113,6 +113,20 @@ enum FrameCapture {
         CGImageDestinationAddImage(dest, image, nil)
         guard CGImageDestinationFinalize(dest) else {
             throw NativeError.failed("failed to finalize PNG data")
+        }
+        return data as Data
+    }
+
+    private static func encodeJPEG(_ image: CGImage, quality: Double) throws -> Data {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else {
+            throw NativeError.failed("failed to create JPEG encoder")
+        }
+        let q = max(0.1, min(1.0, quality))
+        let opts = [kCGImageDestinationLossyCompressionQuality: q] as CFDictionary
+        CGImageDestinationAddImage(dest, image, opts)
+        guard CGImageDestinationFinalize(dest) else {
+            throw NativeError.failed("failed to finalize JPEG data")
         }
         return data as Data
     }

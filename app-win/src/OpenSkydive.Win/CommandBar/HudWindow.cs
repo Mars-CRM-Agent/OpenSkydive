@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using OpenSkydive.Companion;
+using OpenSkydive.Win.Settings;
 using OpenSkydive.Win.Shell;
 using WinRT.Interop;
 
@@ -59,6 +60,7 @@ public sealed partial class HudWindow : IDisposable
         outputFloat = new OutputFloat(Model, BarFramePx, () => visible);
         view = new HudView(Model, board, onOpenSettings ?? (() => { }), ResizeForContent);
         Model.OpenAccount = () => { VoiceMenuCard.RequestAccountPane(); onOpenSettings?.Invoke(); };
+        Model.OpenBrowsers = () => { SettingsPanes.Request(SettingsPaneId.Browsers); onOpenSettings?.Invoke(); };
         Model.OpenSetup = onOpenSetup; Model.OpenSettings = onOpenSettings;
         CreditsWatch.OpenAccount = Model.OpenAccount;
         view.DragStarted += BeginWindowDrag;

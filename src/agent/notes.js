@@ -26,7 +26,7 @@ const NEW_DOC = /新建|新的|\bnew\b(?:\s+[\w-]+){0,2}\s+(?:document|doc|sheet
 
 export const VIDEO_NOTE = `
 
-Finding a moment in a video: a turn takes seconds, so never play the video to look for the moment, and never toggle play/pause: the moment passes before you see it.
+Finding a moment in a video: if the quicktime tool is available, use quicktime sample_frames to inspect a labeled contact sheet of frames in one call (zoom in with a narrower [start, end] if needed), then quicktime seek to jump straight to the exact timestamp. Otherwise, a turn takes seconds, so never play the video to look for the moment, and never toggle play/pause: the moment passes before you see it.
 - Keep it paused (pause it first if it plays). In the background, press_key Right steps one frame forward and Left one frame back; repeat steps several frames in one call (at 30 fps, 30 frames is one second). The paused frame shows on observe's screenshot, with any timecode or frame number it has.
 - To find where something first appears, scan forward in jumps no longer than the moment may last: press_key Right with repeat 30 (one second; fewer only when the moment may be shorter), then observe with screenshot; put two or three such jump-and-observe pairs in each turn. When a screenshot shows the moment, step back with press_key Left (repeat, then single frames) and observe, until the frame before it no longer shows it.
 - End on the first frame that shows it, with the video paused.`;
@@ -42,6 +42,7 @@ Making a new document: a document app with no document open may show an Open pan
 export const AUTOMATION_NOTE = `
 
 Building an automation (a shortcut, workflow or macro) from a library of actions:
+- If the shortcuts tool is available, use shortcuts action "create" directly instead of clicking the Shortcuts UI.
 - Name it first: click its name field, press cmd+a, type the name the user asked for and press Return, then observe that the window's title shows that name (until it is named, the editor may name it after its first action).
 - Add the action that itself does what the user asked, the one named for that verb (to show something, an action whose name starts with Show; to speak, Speak; to open, Open). A plain value action such as Text only holds a value and does nothing with it: never add it in place of the action asked for. To search the library, click its search field first, type the verb, then observe and read the names it lists before adding.
 - In the library a single click only selects an action: add it with click double true, then observe.

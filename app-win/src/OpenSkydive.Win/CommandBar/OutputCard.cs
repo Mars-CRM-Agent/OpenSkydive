@@ -36,6 +36,9 @@ public sealed partial class OutputCard : Grid
     readonly Action? onSignIn;
     readonly Action? onSetup;
     bool offeringSetup;
+    /// <summary>The browser id the card offers to turn on (HudModel.OffersBrowser), or null.</summary>
+    string? offeringBrowser;
+    HudModel? shownModel;
     readonly Action onToggleExpand;
     readonly Action onDismiss;
     readonly Action? onDragStarted;
@@ -112,7 +115,7 @@ public sealed partial class OutputCard : Grid
         AutoHideScrollBar.Attach(transcriptScroll);
 
         // Signed out with no model (no_model/no_plan) or unready helper (not_ready/permission): one press opens the fix.
-        (signIn, signInText) = SignInButton(() => { if (offeringSetup) this.onSetup?.Invoke(); else this.onSignIn?.Invoke(); });
+        (signIn, signInText) = SignInButton(() => { if (offeringBrowser is not null) shownModel?.OpenBrowsers?.Invoke(); else if (offeringSetup) this.onSetup?.Invoke(); else this.onSignIn?.Invoke(); });
         var headerLine = new Grid();
         headerLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         headerLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -197,9 +200,13 @@ public sealed partial class OutputCard : Grid
         closeDisc.Visibility = closable ? Visibility.Visible : Visibility.Collapsed;
         var voiceFix = model.VoiceFix != SpeechTrouble.None; // a failed voice take: open the setting to change
         offeringSetup = (model.OffersSetup || voiceFix) && !model.OffersSignIn;
-        signInText.Text = voiceFix ? SpeechTroubles.FixLabel(model.VoiceFix) : Loc.T(offeringSetup ? "Bar_CheckSetup" : "Bar_SignIn");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(signIn, voiceFix ? signInText.Text : Loc.T("Bar_SignInOpen"));
-        signIn.Visibility = (model.OffersSignIn || offeringSetup) && !open ? Visibility.Visible : Visibility.Collapsed;
+        offeringBrowser = model.OffersBrowser;
+        shownModel = model;
+        var browserName = offeringBrowser is { } bid ? BrowserControl.Names.GetValueOrDefault(bid, bid) : null;
+        signInText.Text = browserName is not null ? Loc.Format("Browsers_BarTurnOn", browserName)
+            : voiceFix ? SpeechTroubles.FixLabel(model.VoiceFix) : Loc.T(offeringSetup ? "Bar_CheckSetup" : "Bar_SignIn");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(signIn, browserName is not null || voiceFix ? signInText.Text : Loc.T("Bar_SignInOpen"));
+        signIn.Visibility = (model.OffersSignIn || offeringSetup || browserName is not null) && !open ? Visibility.Visible : Visibility.Collapsed;
         transcriptScroll.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         cardHost.MaxWidth = maxCardW;
         cardHost.Width = open ? maxCardW : double.NaN;

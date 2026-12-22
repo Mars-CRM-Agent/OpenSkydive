@@ -35,6 +35,7 @@
   <data name="Service_OwnedNote" xml:space="preserve"><value>應用程式負責代管此服務，並在結束時自動停止。</value></data>
   <data name="Service_ExternalNote" xml:space="preserve"><value>此服務由外部程序執行；變更設定後請在該處重新啟動。</value></data>
   <data name="Settings_Title" xml:space="preserve"><value>OpenSkydive 設定</value></data>
+  <data name="Settings_OpenFailed" xml:space="preserve"><value>設定打不開，OpenSkydive 仍在執行。詳情：{0}</value></data>
   <data name="Settings_SearchPlaceholder" xml:space="preserve"><value>搜尋</value></data>
   <data name="Pane_Account" xml:space="preserve"><value>帳號</value></data>
   <data name="Pane_Account_Summary" xml:space="preserve"><value>選用：託管模型、方案、向支援傳送記錄以及跨裝置長期記憶。</value></data>
@@ -496,6 +497,7 @@
   <data name="Model_KeySavedRestart" xml:space="preserve"><value>已儲存。按「儲存並重新啟動服務」後新 Key 生效。</value></data>
   <data name="Model_KeySavedExternal" xml:space="preserve"><value>已儲存。服務不是由本 App 啟動的：請改由本 App 啟動服務，新 Key 才會生效。</value></data>
   <data name="Model_KeyRemoved" xml:space="preserve"><value>Key 已移除。重新啟動服務後不再使用。</value></data>
+  <data name="Model_HostedOff" xml:space="preserve"><value>代理程式已停用託管模型，任務將使用你選擇的提供者。如需切回，請在「設定 → 帳戶」中重新開啟。</value></data>
   <data name="Model_SpeedFast" xml:space="preserve"><value>快速</value></data>
   <data name="Model_SpeedBalanced" xml:space="preserve"><value>平衡</value></data>
   <data name="Model_SpeedThorough" xml:space="preserve"><value>細緻</value></data>
@@ -762,4 +764,18 @@
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**中英混說最準**，並**用你的詞彙表**認出產品名；每次停頓後出字；約需 2 GB 記憶體</value></data>
   <data name="Rt_Fastandaccurate" xml:space="preserve"><value>又快又準</value></data>
   <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**中英混說辨識準**，**附標點**，占用記憶體少；每次停頓後出字；int8</value></data>
+  <data name="Pane_Browsers" xml:space="preserve"><value>瀏覽器</value></data>
+  <data name="Pane_Browsers_Summary" xml:space="preserve"><value>OpenSkydive 可以在你的瀏覽器中點按和輸入。關閉某個瀏覽器，OpenSkydive 就不會再操作它。</value></data>
+  <data name="Browsers_Section" xml:space="preserve"><value>允許 OpenSkydive 控制的瀏覽器</value></data>
+  <data name="Browsers_Footer" xml:space="preserve"><value>預設開啟。瀏覽器裡有你已登入的帳號，不希望 OpenSkydive 使用的瀏覽器請關閉。密碼管理工具和終端機永遠不會被控制。</value></data>
+  <data name="Browsers_Looking" xml:space="preserve"><value>正在尋找瀏覽器…</value></data>
+  <data name="Browsers_ServiceDown" xml:space="preserve"><value>服務未執行，無法列出這台電腦上的瀏覽器。</value></data>
+  <data name="Browsers_None" xml:space="preserve"><value>這台電腦上沒有找到支援的瀏覽器。</value></data>
+  <data name="Browsers_RowOn" xml:space="preserve"><value>已開啟：OpenSkydive 可以在 {0} 中點按和輸入。</value></data>
+  <data name="Browsers_RowOff" xml:space="preserve"><value>已關閉：OpenSkydive 可以用 {0} 開啟網頁，但不會在其中點按或輸入。</value></data>
+  <data name="Browsers_ConfirmTitle" xml:space="preserve"><value>允許 OpenSkydive 控制 {0}？</value></data>
+  <data name="Browsers_Risk" xml:space="preserve"><value>OpenSkydive 將能在 {0} 的每個視窗和分頁中點按、輸入和捲動，包括你已登入的網站。任務可能會在那裡傳送訊息、送出表單或購買東西。密碼管理工具和終端機仍然不受控制。你可以隨時在「設定 › 瀏覽器」中關閉 {0}，立即生效。</value></data>
+  <data name="Browsers_TurnOn" xml:space="preserve"><value>開啟 {0}</value></data>
+  <data name="Browsers_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Browsers_BarTurnOn" xml:space="preserve"><value>開啟 {0}…</value></data>
 </root>

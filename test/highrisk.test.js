@@ -1,4 +1,10 @@
 import { test } from "node:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+// Browser switches (browsers.js) come from this file, never from the user's own config.
+process.env.OPENSKYDIVE_CONFIG = join(mkdtempSync(join(tmpdir(), "osd-hr-")), "config.json");
+writeFileSync(process.env.OPENSKYDIVE_CONFIG, JSON.stringify({ browserControlOff: ["safari", "chrome", "edge", "firefox", "arc", "brave", "opera", "vivaldi", "chromium", "zen"] })); // the high-risk refusals below need every browser off
 import assert from "node:assert/strict";
 import { HighRiskError, highRiskApp, highRiskRefusal, highRiskText, knownHighRisk, clearHighRiskCache } from "../src/executor/highrisk.js";
 import { guardInputs } from "../src/executor/guard.js";
@@ -114,10 +120,12 @@ test("the command bar run ends with why, in the user's language, when its app is
   const res = await run.start();
   llm.close();
   assert.equal(res.ok, false);
-  assert.equal(res.text, "Safari 是浏览器，属于高风险应用，OpenSkydive 不会控制它（浏览器、密码管理器和终端都不会被自动控制），所以没有对它做任何操作。");
+  assert.equal(res.text, "Safari 的浏览器控制已在“设置 › 浏览器”中关闭，所以没有在里面点击或输入。要让 OpenSkydive 在 Safari 里操作，可在那里重新开启。");
   assert.equal(llm.requests.length, 1, "the planner is not asked again");
   assert.deepEqual(x.log, []);
-  assert.equal(events.filter((e) => e.type === "final").at(-1).text, res.text);
+  const final = events.filter((e) => e.type === "final").at(-1);
+  assert.equal(final.text, res.text);
+  assert.deepEqual(final.browser_off, { id: "safari", name: "Safari" }, "the command bar learns which switch to offer");
 });
 
 test("the stop text follows the user's words", () => {

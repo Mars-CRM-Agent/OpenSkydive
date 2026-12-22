@@ -18,6 +18,8 @@ final class HUDModel: ObservableObject {
     var openAccount: (() -> Void)?
     /// A hosted run was refused for missing approvals: the card offers Allow, which opens the permissions page.
     @Published var offersPermissions = false
+    /// A task refused in a browser that is off (issue #65): the card offers to turn it on, after a confirmation.
+    @Published var offersBrowser: String?
     var openPermissions: (() -> Void)?
     @Published var isListening = false
     @Published var text = ""
@@ -168,6 +170,7 @@ final class HUDModel: ObservableObject {
         queued.removeAll()
         offersSignIn = false
         offersPermissions = false
+        offersBrowser = nil
         phase = .idle
         activity = ""
         outputOpen = false
@@ -178,6 +181,7 @@ final class HUDModel: ObservableObject {
     func showRecalled(_ line: String, ok: Bool) {
         offersSignIn = false
         offersPermissions = false
+        offersBrowser = nil
         activity = line
         transcript = [line]
         outputOpen = false
@@ -193,6 +197,7 @@ final class HUDModel: ObservableObject {
         pending.removeAll()
         offersSignIn = false
         offersPermissions = false
+        offersBrowser = nil
         phase = .running
         runID = nil
         activity = line
@@ -350,6 +355,7 @@ final class HUDModel: ObservableObject {
         case .final(let run, let ok, let text, let code):
             guard mine(run) else { return }
             offersSignIn = code == "no_model" || code == "no_plan" || code == "free_used" // all fixed under Settings › Account
+            offersBrowser = code.flatMap { $0.hasPrefix("browser_off:") ? String($0.dropFirst("browser_off:".count)) : nil }
             finish(run, ok: ok, text: text)
         }
     }

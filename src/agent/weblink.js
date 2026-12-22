@@ -11,7 +11,16 @@
 import { execFile } from "node:child_process";
 import { platform } from "../platform/index.js";
 import { appWindows } from "../wintitles.js";
+import { knownHighRisk } from "../executor/highrisk.js";
+import { browserAllowed, browserOf } from "../executor/browsers.js";
+import { openBackground } from "../web-core/web-cdp.js";
 import { barValue } from "./webcheck.js";
+
+// A Chromium browser that is on and has its DevTools port open (web-cdp.js): the page opens in a background tab.
+const backgroundTab = async (app, url) => {
+  const hit = knownHighRisk(app), b = browserOf(hit);
+  return b && b.id !== "safari" && b.id !== "firefox" && browserAllowed(hit) ? openBackground(b.id, url) : null;
+};
 
 const BROWSER = /chrome|chromium|safari|edge|msedge|firefox|brave|opera|vivaldi|arc\b|zen|browser|浏览器|瀏覽器/i;
 export const isBrowser = (app) => BROWSER.test(String(app ?? ""));
@@ -123,7 +132,9 @@ export async function awaitPage(app, before, { query, host, bar = async () => nu
 // Opens target ({url, query, host} from webTarget) in the browser app and waits for its page.
 // x: the executor (its ax reads the address bar on macOS), or null.
 // The tool's answer: "ok: …" only when a window shows the page, else "error: …" saying what the browser shows.
-export async function openWeb(app, target, { open = platform.openApp, os = platform.name, titles = browserTitles, x = null, timeoutMs } = {}) {
+export async function openWeb(app, target, { open = platform.openApp, os = platform.name, titles = browserTitles, x = null, timeoutMs, background = backgroundTab } = {}) {
+  const bg = await background(app, target.url).catch(() => null);
+  if (bg) return `ok: ${app} opened ${target.query ? `the search for "${target.query}"` : target.url} (${target.url}) in a background tab (no focus taken); the page is "${bg.title}"`;
   const before = await titles(app, os);
   await open(os === "win32" ? winImage(app) : app, { url: target.url });
   const bar = async (a) => (os === "darwin" && x?.ax ? barValue(await x.ax(a)) : null);

@@ -38,6 +38,10 @@ struct ModelCardsSection: View {
     @State private var up: [String: Bool] = [:]
     @State private var routerKey = ""
     @State private var routerOpen = false
+    /// Set when Use turned the hosted model off for the agent, so the pane says why the pick now takes effect.
+    @State private var hostedOffNote = false
+    /// A hosted model is there (plan or free credits) but "Use the hosted model for the agent" is off: its card offers Use.
+    @State private var hostedOff = false
 
     private var hostedInUse: Bool { supervisor.health?.models?.agent?.kind == "hosted" }
 
@@ -49,6 +53,11 @@ struct ModelCardsSection: View {
                 Text("Choose a model").font(.title3.weight(.semibold)).foregroundStyle(.primary)
                 Text("The model sees the screen and finds what to click. Sign in for the hosted one, or run one on this Mac.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if hostedOffNote {
+                    Label("The hosted model is off for the agent, so tasks run on the model you chose. Choose the hosted model above to switch back.",
+                          systemImage: "info.circle")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
             .textCase(nil)
         }
@@ -61,6 +70,7 @@ struct ModelCardsSection: View {
             }
             .task {
                 probeAll()
+                await readHosted()
                 if let id = SettingsPane.initialSheet { setup = [ModelPreset.qwen, .ollama].first { $0.id == id } }
             }
     }
@@ -71,7 +81,8 @@ struct ModelCardsSection: View {
                      chips: [hostedInUse ? cardChip("checkmark.circle.fill", Text("In use")) : nil, cardChip("cloud", Text("Online")),
                              cardChip("person.crop.circle", Text("Account")), editionChip(.convenient)].compactMap { $0 },
                      selected: hostedInUse) {
-            if !hostedInUse { Button("Sign in…") { SettingsView.request(.account) } }
+            if hostedOff && !hostedInUse { Button("Use") { setHosted(true) } }
+            else if !hostedInUse { Button("Sign in…") { SettingsView.request(.account) } }
         } extra: { EmptyView() }
     }
 
@@ -124,10 +135,37 @@ struct ModelCardsSection: View {
     }
 
     /// Adds the preset when config.json lacks a provider of that name, makes it the active one, saves and restarts.
+    /// The hosted model plans over any saved pick while "Use the hosted model for the agent" is on (docs/account.md),
+    /// so Use turns that off first: an explicit Use must take effect, not leave tasks on the hosted model (#45).
+    /// A planner provider picked in the Agent section would win too (runs.js plannerName), so it follows the pick.
     private func use(_ p: ModelPreset) {
         if !config.providers.contains(where: { $0.name == p.id }) { config.providers.append(p.entry) }
         config.active = p.id
-        apply()
+        if !config.agentProvider.isEmpty { config.agentProvider = p.id }
+        guard hostedInUse else { apply(); return }
+        setHosted(false)
+    }
+
+    /// Turns "Use the hosted model for the agent" on or off (POST /account/hosted), then saves and restarts.
+    private func setHosted(_ on: Bool) {
+        Task {
+            let s = try? await AccountClient(base: supervisor.baseURL).useHosted(on)
+            hostedOffNote = !on && s?.useHosted == false
+            if let s { hostedOff = Self.hostedAvailable(s) && !s.useHosted }
+            apply()
+        }
+    }
+
+    private func readHosted() async {
+        guard let s = try? await AccountClient(base: supervisor.baseURL).status() else { return }
+        hostedOff = Self.hostedAvailable(s) && !s.useHosted
+    }
+
+    /// A hosted model could plan: a plan's gateway while signed in, or free credits left signed out (docs/account.md).
+    private static func hostedAvailable(_ s: AccountStatus) -> Bool {
+        if s.signedIn { return s.hostedModel != nil }
+        guard let c = s.freeCredits, let limit = c.limit else { return false }
+        return limit - (c.used ?? 0) > 0
     }
 
     private func probeAll() {

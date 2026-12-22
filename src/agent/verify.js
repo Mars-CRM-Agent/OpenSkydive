@@ -18,10 +18,12 @@
 // pictures, and one answered so without opening Photos at all (2026-12-21). Such an answer is sent
 // back to look first, then to look at a screenshot, and then gets a verdict on that screenshot.
 import { highRiskText } from "../executor/highrisk.js";
+export { withBrowserNotice } from "../executor/browsers.js"; // for loop.js
 import { judgeMessages, parseVerdict } from "./judge.js";
 import { IdleCheck } from "./idle.js";
 import { lookFor } from "./look.js";
 import { webStuck, WEB_PUSH, LOOK_AGAIN } from "./webcheck.js";
+import { isNativeTool } from "./native-tools/index.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
 const CHECKS = new Set(["observe", "wait_for"]);
@@ -135,6 +137,7 @@ export class Verifier {
   note(results) {
     for (const r of results) {
       const name = r.call.function.name;
+      if (isNativeTool(name) && ok(r.text)) { this.acted = true; this.looked = true; continue; }
       const app = r.app ?? appOf(r.call);
       if (!app) continue;
       const key = app.toLowerCase();

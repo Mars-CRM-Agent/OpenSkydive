@@ -24,6 +24,45 @@ OpenSkydive device token that can do the calls below and nothing else, and that 
 
 `redirect_uri` must be `http://127.0.0.1:<port>/account/callback` (loopback only, any port).
 
+### Proxy
+
+The browser reaches the website by its own route, often a system proxy (a VPN in proxy mode, a company proxy).
+The service's own calls (the code exchange, the hosted models, the usage log) follow the same proxy
+(`src/net/proxy.js`): `OPENSKYDIVE_PROXY` (`off`, or an `http://host:port` URL) first, then `HTTPS_PROXY` /
+`HTTP_PROXY` / `ALL_PROXY`, then the system setting (Windows Internet Settings, macOS `scutil --proxy`), with its
+bypass list. Loopback never goes through it. A proxy auto-config (PAC) script and SOCKS-only proxies are not
+followed; the service log says so on start (`proxy: …`). Needs Node 24.5 or later (the apps bundle it).
+
+### When a sign-in does not finish
+
+The website only learns that the user approved Connect; the rest happens on the user's machine. The service logs
+each way it can stop, one line each, without the code, verifier, state or e-mail (`src/account/signin.js`):
+
+| Service log | Meaning | `sign_in` event `error_code` |
+|---|---|---|
+| `sign-in link opened N s ago never came back` | a newer link opened 20 s or more later: the browser never reached `127.0.0.1:<port>` | `timeout` |
+| `sign-in link expired after N min` | the same, found when the 10-minute link expired; the service also reports it to the server (below) | `timeout` |
+| `sign-in failed at link: bad_state` | the link is unknown (the service restarted after it opened; the log gives the uptime) or expired | `not_found` |
+| `sign-in failed at website` | the user cancelled, or the website sent no code | `aborted` |
+| `sign-in failed at network: unreachable` | the browser came back but the service could not reach the server (see Proxy); the page tells the user | `other` |
+| `sign-in failed at exchange` | the server refused the code | `invalid_args` |
+
+Each also queues a `sign_in` usage event with `ok` false (docs/usage-log.md); signed out it is held and sent
+with the sign-in that finally works, so attempts before a success are counted.
+
+A failed callback page also reports to the server from the browser, which often reaches it when the service cannot
+(a proxy only the browser uses): `navigator.sendBeacon` posts `{stage, error, version, os, code?, challenge?}` to
+`POST /api/openskydive/signin/report` as `text/plain` JSON, a CORS simple request (`reportBeacon`). `code` is the
+one-time code from the callback URL, which the server issued to this browser and burns on receipt; `challenge` is
+the link's PKCE challenge, sent when the service still knew the link. A finished sign-in sends nothing.
+
+A link whose browser never came back has no callback page to report it, so the service reports it itself when the
+link's 10-minute life runs out (`SignInLog.watch`): `POST /api/openskydive/signin/report` with
+`{challenge, stage: "link", error: "no_return", version, os}`. The life outlasts the code's 5 minutes, so the report
+only burns a code that could no longer be exchanged. The server then knows the browser never reached
+`127.0.0.1:<port>` (a blocked or closed tab, or a security tool on the loopback), as distinct from a service that
+never reached the server (no install row) or a callback page that failed.
+
 ## Server API
 
 Base URL `https://marsdata.ai` (override with `OPENSKYDIVE_ACCOUNT_API` or the config's `account.api`).
@@ -37,6 +76,7 @@ used code, or a PKCE mismatch), `invalid_redirect_uri`, `unauthorized` (missing 
 | `POST /api/openskydive/device/token` | `{code, code_verifier, redirect_uri}` | `{token, account}` |
 | `DELETE /api/openskydive/device/token` | none | `{ok: true}`; revokes this device token |
 | `GET /api/openskydive/me` | none | `{account}` |
+| `POST /api/openskydive/signin/report` | `{stage, error, version, os, code?, challenge?}` as `text/plain` JSON (no token) | 204; the callback page's failure report, above |
 | `POST /api/openskydive/install/token` | `{device}` (no token) | `{token, install}`; an `osa_…` install token, below; 429 `too_many_installs` past 3 new installs per address a day |
 | `GET /api/openskydive/install/me` | none (Bearer `osa_…`) | `{install}` |
 | `GET /api/openskydive/plans` | none (no token needed) | `{plans: [plan]}` |

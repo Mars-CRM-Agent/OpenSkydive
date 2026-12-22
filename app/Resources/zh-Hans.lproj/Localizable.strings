@@ -942,3 +942,22 @@
 "Mars Voice unavailable · listening with %@ on this computer" = "Mars 语音不可用 · 改用本机 %@ 聆听";
 "Use an on-device model when Mars Voice is unavailable" = "Mars 语音不可用时改用本机模型";
 "Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR." = "断网、额度用完或响应太慢时，Mars 语音把这次输入交给你已下载的最佳本机模型，在这台 Mac 上运行，不耗额度。还没有下载模型时会自动下载一个：内存 16 GB 及以上下载 Qwen3-ASR，否则下载 X-ASR。";
+
+/* Settings: model cards, Use turned the hosted model off (#45) */
+"The hosted model is off for the agent, so tasks run on the model you chose. Choose the hosted model above to switch back." = "智能体已停用托管模型，任务将使用你选择的模型。如需切回，请在上方选择托管模型。";
+
+/* Settings › Browsers and the command bar's offer (issue #65) */
+"Browsers" = "浏览器";
+"OpenSkydive can click and type in your browsers. Turn one off to keep OpenSkydive out of it." = "OpenSkydive 可以在你的浏览器里点击和输入。关闭某个浏览器，OpenSkydive 就不会再操作它。";
+"The service is not running, so the browsers on this Mac cannot be listed." = "服务未运行，无法列出这台 Mac 上的浏览器。";
+"No supported browser found on this Mac." = "这台 Mac 上没有找到支持的浏览器。";
+"Looking for browsers…" = "正在查找浏览器…";
+"On: OpenSkydive can click and type in %@." = "已开启：OpenSkydive 可以在 %@ 里点击和输入。";
+"Off: OpenSkydive can open pages in %@ but never clicks or types in it." = "已关闭：OpenSkydive 可以用 %@ 打开网页，但不会在里面点击或输入。";
+"Browsers OpenSkydive may control" = "允许 OpenSkydive 控制的浏览器";
+"On by default. A browser holds your signed-in accounts, so turn off any browser you do not want OpenSkydive to use. Password managers and terminals are never controlled." = "默认开启。浏览器里有你已登录的账号，不希望 OpenSkydive 使用的浏览器请关闭。密码管理器和终端永远不会被控制。";
+"OpenSkydive will be able to click, type and scroll in every %@ window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn %@ off again in Settings › Browsers at any time, and it applies at once." = "OpenSkydive 将能在 %1$@ 的每个窗口和标签页里点击、输入和滚动，包括你已登录的网站。任务可能会在那里发送消息、提交表单或购买东西。密码管理器和终端仍然不受控制。你可以随时在“设置 › 浏览器”中关闭 %2$@，立即生效。";
+"Let OpenSkydive control %@?" = "允许 OpenSkydive 控制 %@？";
+"Turn On %@" = "开启 %@";
+"Turn On %@…" = "开启 %@…";
+"Let OpenSkydive click and type in %@. You can turn it off in Settings › Browsers." = "允许 OpenSkydive 在 %@ 里点击和输入。可在“设置 › 浏览器”中关闭。";

@@ -29,7 +29,7 @@ const b64url = (buf) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g
 export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1000 }, notices = [], cnyMethods, freeCost = 40, freeIssue = true, voice = null } = {}) {
   const codes = new Map(); // code -> {challenge, redirect}
   const tokens = new Set();
-  const state = { notes: [], logs: [], checkouts: [], skills: [], plan, credits, notices, seen: [], orders: new Map(), cnyMethods, installs: new Map(), freeCost, freeIssue, modelCalls: [] }; // orders: order_no -> {plan, status}; installs: token -> credits
+  const state = { notes: [], logs: [], checkouts: [], skills: [], plan, credits, notices, seen: [], orders: new Map(), cnyMethods, installs: new Map(), freeCost, freeIssue, modelCalls: [], reports: [] }; // orders: order_no -> {plan, status}; installs: token -> credits
   const account = () => ({
     user_id: "u-test", email: "test@example.com", plan: state.plan, plan_ends_at: state.plan ? "2027-01-16T00:00:00Z" : null,
     credits: state.credits,
@@ -67,6 +67,8 @@ export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1
       res.writeHead(302, { location: `${redirect}?code=${code}&state=${encodeURIComponent(url.searchParams.get("state"))}` });
       return res.end();
     }
+    // No token: the callback page's beacon and the service's no-return report carry none (docs/account.md).
+    if (p === "/api/openskydive/signin/report" && req.method === "POST") { state.reports.push(body); res.writeHead(204); return res.end(); }
     if (p === "/api/openskydive/device/token" && req.method === "POST") {
       const c = codes.get(body.code);
       codes.delete(body.code);

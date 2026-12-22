@@ -155,7 +155,7 @@ restores cursor (`SetCursorPos`) and previous foreground + focus, and reports `f
 
 ### Chosen order for Electron / Chromium
 
-1. **Refuse high-risk apps** (browsers, terminals, password managers, consent/logon/remote desktop) in both the service
+1. **Refuse high-risk apps** (terminals, password managers, consent/logon/remote desktop; browsers only when the user turned them off, issue #65) in both the service
    and the helper.
 2. **CDP** (service-side, `src/executor/cdp.js`) when the running Electron app already exposes a loopback
    `--remote-debugging-port` endpoint: pure background, ~15–35 ms, no focus or cursor change.

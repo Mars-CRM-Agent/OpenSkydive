@@ -100,6 +100,13 @@ struct SettingsIcon: View {
             ctx.stroke(Path { $0.addLines([CGPoint(x: 0.38, y: 0.5), CGPoint(x: 0.47, y: 0.59), CGPoint(x: 0.63, y: 0.41)]) },
                        with: white, style: StrokeStyle(lineWidth: 0.07, lineCap: .round, lineJoin: .round))
             ctx.blendMode = .normal
+        case .browsers:
+            // A globe: meridian, equator and two parallels.
+            line(circle(0.5, 0.5, 0.29), 0.06)
+            line(Path(ellipseIn: CGRect(x: 0.37, y: 0.21, width: 0.26, height: 0.58)), 0.05)
+            line(Path { $0.move(to: CGPoint(x: 0.21, y: 0.5)); $0.addLine(to: CGPoint(x: 0.79, y: 0.5)) }, 0.05)
+            line(Path { $0.move(to: CGPoint(x: 0.28, y: 0.36)); $0.addLine(to: CGPoint(x: 0.72, y: 0.36))
+                $0.move(to: CGPoint(x: 0.28, y: 0.64)); $0.addLine(to: CGPoint(x: 0.72, y: 0.64)) }, 0.045)
         case .support:
             // A speech bubble with three dots: a chat with the team.
             ctx.fill(Path { p in

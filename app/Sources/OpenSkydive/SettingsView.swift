@@ -65,6 +65,7 @@ struct SettingsView: View {
         case .agents: AgentsSettings()
         case .service: ServiceSettings(supervisor: supervisor)
         case .permissions: PermissionsSettings(onboarding: onboarding)
+        case .browsers: BrowserSettings(supervisor: supervisor)
         case .support: GeneralSettings()
         }
     }

@@ -75,7 +75,9 @@ An `event` adds:
 | `screen` | Screen Recording granted to the executor (true, false or null) |
 | `helper` | the executor helper answered (true, false or null) |
 
-An event's `ok` is false, with `error_code` `permission` or `executor`, when a check failed. `ms` is 0.
+An event's `ok` is false, with `error_code` `permission` or `executor`, when a check failed. A `sign_in` event
+with `ok` false is a sign-in that did not finish; its `error_code` says where (docs/account.md "When a sign-in
+does not finish"). `ms` is 0.
 Checks run 20 s after the service starts and every 6 hours.
 
 `source` and `app` keep only `[a-z0-9._:-]` after lowercasing, at most 64 characters; anything else reads `other`.
