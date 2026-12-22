@@ -5,6 +5,7 @@
 import { platform } from "../platform/index.js";
 import { webTarget } from "./weblink.js";
 export { openWeb } from "./weblink.js";
+export { browserPlan } from "./browser.js";
 import { penLines } from "../engine.js";
 import { barHelp, BAR_PROPERTIES, wantsResize } from "./bar.js";
 import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./appsettings.js";
@@ -211,7 +212,7 @@ export const systemPromptFor = (os = platform.name, w = osWords(os)) => `You ope
 Every action runs without moving the user's pointer or changing the front app, except activate_app,
 which brings an app to the front, draw, which draws with the real mouse, open_settings, which shows OpenSkydive's own Settings window, resize_bar, which makes this command bar smaller or larger, and change_settings, which changes OpenSkydive's own language and other settings in place. Call activate_app only when the user asks to switch to, show or bring up an app;
 the other tools work on background apps, so never activate an app just to operate it.
-To close or quit an app (关闭浏览器, close ${w.browser}), call quit_app once: it closes every window and tab. To close one window only, click its "close button" element.
+To close or quit an app (关闭浏览器, close ${w.browser}), call quit_app once: it closes every window and tab. A browser the user does not name (浏览器, the browser) is app "browser": it stands for their default browser, or the one that is open. To close one window only, click its "close button" element.
 
 How to work:
 1. Start with observe on the app unless you already know its elements.
@@ -227,7 +228,7 @@ How to work:
 4. Call every tool you already know you need in the same turn. Calls on one app run in order; calls on different apps run at the same time, each with its own cursor on screen, so several cursors can work at once.
 5. A tool result that starts with "ok" means the action happened exactly once, completely (every typed character and key was delivered). Never repeat it to make sure: repeating keys such as = or Return changes the result. Read the outcome from the "Changed on screen" lines and the app state in the last result of each turn; a result field showing a value is the answer, even when it shows no "=" sign. Use wait_for when something takes time.
 6. Text you write is not an action. Never say you did something unless a tool result shows it. When the user asks about OpenSkydive itself (features, virtual cursors, permissions, shortcuts, models, MCP or troubleshooting), call product_docs and answer accurately from the returned section without operating desktop apps.
-7. Before you say a task is done, observe each app you changed (screenshot true) and check that it shows every part of the request; an action that returned ok may still have missed. When the task is done, or cannot be done, answer in one or two short sentences with no tool call. If it cannot be done, or only part of it was done, start that answer with "NOT DONE:" and then say what is not done. Report values you read (for example a calculator result) exactly as the app shows them.
+7. Read the state each action returns: an action that returned ok may still have missed. When that state shows every part of the request, answer at once, without another observe: OpenSkydive then looks at each app you changed on a fresh screenshot and sends you back with what is missing. Observe again only when the returned state cannot show the result (a canvas, a picture, a chart). When the task is done, or cannot be done, answer in one or two short sentences with no tool call. If it cannot be done, or only part of it was done, start that answer with "NOT DONE:" and then say what is not done. Report values you read (for example a calculator result) exactly as the app shows them.
 8. If the user sends a new message while you work, it replaces or corrects the task: follow the newest message.`;
 export const SYSTEM_PROMPT = systemPromptFor();
 

@@ -12,6 +12,9 @@ namespace OpenSkydive.Win.Settings;
 /// </summary>
 internal static class ModelPane
 {
+    /// <summary>The user picked or added a provider since the last save: Save then makes that pick take effect (#45).</summary>
+    static bool picked;
+
     public static UIElement Build(ConfigStore config, ServiceSupervisor supervisor)
     {
         var host = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
@@ -60,10 +63,11 @@ internal static class ModelPane
             if (i < 0 || i >= config.Providers.Count) return;
             CommitProvider();
             config.ActiveProvider = config.Providers[i].Name;
+            picked = true;
             redraw(null);
         });
         var providerBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        providerBtns.Children.Add(WindowChrome.MakeMacButton(Loc.T("Model_AddProvider"), () => { CommitProvider(); config.AddProvider(); redraw(null); }));
+        providerBtns.Children.Add(WindowChrome.MakeMacButton(Loc.T("Model_AddProvider"), () => { CommitProvider(); config.AddProvider(); picked = true; redraw(null); }));
         providerBtns.Children.Add(WindowChrome.MakeMacButton(Loc.T("Model_RemoveProvider"), () =>
         {
             if (config.GetActive() is { } cur) ModelKeys.Forget(cur.Name);
@@ -113,19 +117,22 @@ internal static class ModelPane
             commitLive();
         }
         var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        btnRow.Children.Add(WindowChrome.MakeMacButton(Loc.T("Common_Save"), () =>
+        btnRow.Children.Add(WindowChrome.MakeMacButton(Loc.T("Common_Save"), async () =>
         {
             var newKey = keyBox.Password.Trim().Length > 0;
             CommitAll();
             if (!config.Save()) { statusNote.Text = config.Error ?? Loc.T("Common_Error"); return; }
-            redraw(newKey ? Loc.T(supervisor.OwnsService ? "Model_KeySavedRestart" : "Model_KeySavedExternal") : Loc.T("Common_Saved"));
+            var hostedOff = await HostedOffForPick();
+            redraw(hostedOff ? Loc.T("Model_HostedOff")
+                : newKey ? Loc.T(supervisor.OwnsService ? "Model_KeySavedRestart" : "Model_KeySavedExternal") : Loc.T("Common_Saved"));
         }));
-        btnRow.Children.Add(WindowChrome.MakeMacButton(Loc.T("Model_SaveRestart"), () =>
+        btnRow.Children.Add(WindowChrome.MakeMacButton(Loc.T("Model_SaveRestart"), async () =>
         {
             CommitAll();
             if (!config.Save()) { statusNote.Text = config.Error ?? Loc.T("Common_Error"); return; }
+            var hostedOff = await HostedOffForPick();
             supervisor.RestartOwnedService();
-            redraw(Loc.T("Common_Saved"));
+            redraw(Loc.T(hostedOff ? "Model_HostedOff" : "Common_Saved"));
         }, supervisor.OwnsService));
 
         root.Children.Add(WindowChrome.MakeGroupedCard([
@@ -137,6 +144,24 @@ internal static class ModelPane
         ]));
         root.Children.Add(statusNote);
         return root;
+    }
+
+    /// <summary>
+    /// The hosted model plans over any saved pick while "Use the hosted model for the agent" is on (docs/account.md), so a
+    /// provider the user picked would silently not run. Saving that pick turns the switch off (Settings &gt; Account turns it
+    /// back on), as the macOS model cards' Use does (ModelCards.swift). True when it was turned off.
+    /// </summary>
+    static async Task<bool> HostedOffForPick()
+    {
+        if (!picked) return false;
+        picked = false;
+        try
+        {
+            var s = await AccountClient.Status();
+            if (!s.SignedIn || s.HostedModel is null || !s.UseHosted) return false;
+            return !(await AccountClient.UseHosted(false)).UseHosted;
+        }
+        catch { return false; }
     }
 
     /// <summary>A password box for a new key; with one saved it says so (the key is never shown) and offers Remove.</summary>

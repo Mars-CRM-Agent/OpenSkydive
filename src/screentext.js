@@ -103,7 +103,9 @@ const BLANK = "(The window's screenshot is blank: the app has not drawn its cont
 // observe for both the MCP tool and the built-in agent: {ax, text, png}. text is the AX dump plus,
 // when the tree is thin (or ocr is true), the OCR lines; png is the frame when screenshot is true.
 export async function observeApp(x, { app, screenshot = false, ocr, max_width } = {}) {
+  const t0 = Date.now();
   const { ax, reopened } = await axWithReopen(x, app);
+  const t1 = Date.now();
   const parts = [reopened ? `${ax}\n(The app was hidden or its window closed: reopened in the background.)` : ax];
   const thin = axIsThin(ax);
   const shot = x.screenText && (ocr ?? thin) ? await x.screenText(app) : null;
@@ -114,5 +116,6 @@ export async function observeApp(x, { app, screenshot = false, ocr, max_width } 
   if (wins) parts.push(wins);
   const png = screenshot ? (shot ? shot.png : await x.frame(app, max_width ? { maxWidth: max_width } : undefined)) : null;
   if (png && x.lastBlank?.(app)) parts.push(BLANK);
-  return { ax, text: parts.join("\n\n"), png, capture_id: x.lastCaptureId?.(app) ?? null };
+  const timing = { state_ms: t1 - t0, image_ms: Date.now() - t1 }; // the AX read; OCR and screenshot
+  return { ax, text: parts.join("\n\n"), png, capture_id: x.lastCaptureId?.(app) ?? null, timing };
 }

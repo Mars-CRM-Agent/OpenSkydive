@@ -943,6 +943,9 @@
 "Use an on-device model when Mars Voice is unavailable" = "Mars 語音無法使用時改用本機模型";
 "Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR." = "斷線、額度用完或回應太慢時，Mars 語音會把這次輸入交給你已下載的最佳本機模型，在這台 Mac 上執行，不耗額度。尚未下載模型時會自動下載一個：記憶體 16 GB 以上下載 Qwen3-ASR，否則下載 X-ASR。";
 
+/* Settings: model cards, Use turned the hosted model off (#45) */
+"The hosted model is off for the agent, so tasks run on the model you chose. Choose the hosted model above to switch back." = "代理程式已停用託管模型，任務將使用你選擇的模型。如需切回，請在上方選擇託管模型。";
+
 /* Settings › Browsers and the command bar's offer (issue #65) */
 "Browsers" = "瀏覽器";
 "OpenSkydive can click and type in your browsers. Turn one off to keep OpenSkydive out of it." = "OpenSkydive 可以在你的瀏覽器中點按和輸入。關閉某個瀏覽器，OpenSkydive 就不會再操作它。";

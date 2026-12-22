@@ -1,9 +1,10 @@
 // shortcuts-build: create a shortcut named "Say Hello" that shows the text Hello. Readback, from the
 // Shortcuts database read-only: a live (not deleted) shortcut of that name whose actions include a
 // show action (Show Result, Show Alert or Show Notification) and the text "Hello".
-// Reset deletes that shortcut only. Shortcuts' AppleScript `delete` hangs (macOS 27), so reset takes
-// focus once: it clicks the tile, sends Command-Delete and presses Delete only when the
-// confirmation names "Say Hello"; any other text gets Cancel.
+// Reset deletes that shortcut and every other shortcut the take created (a model that never renamed
+// its new shortcut leaves "Show Content", "Show Content 2", ...), each only after its confirmation
+// names it. Shortcuts' AppleScript `delete` hangs (macOS 27), so reset takes focus once: it clicks
+// the row, sends Edit > Delete and presses Delete only when the confirmation names that shortcut.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +17,15 @@ const NAME = "Say Hello";
 const DB = join(homedir(), "Library", "Shortcuts", "Shortcuts.sqlite");
 const SHOW = /is\.workflow\.actions\.(showresult|alert|notification)/;
 
+// Live shortcuts created after setup (Z_PK above the largest one at setup): {pk, name}.
+async function created(after) {
+  const out = await sh("sqlite3", ["-readonly", "-separator", "\t", DB, `select Z_PK, ZNAME from ZSHORTCUT where Z_PK > ${Number(after) || 0} and coalesce(ZTOMBSTONED, 0) = 0`]);
+  return out ? out.split("\n").map((l) => { const [pk, name] = l.split("\t"); return { pk, name }; }) : [];
+}
+const maxPk = async () => Number(await sh("sqlite3", ["-readonly", DB, "select coalesce(max(Z_PK), 0) from ZSHORTCUT"])) || 0;
+// Names that an older live shortcut also has: never deleted by name (the row clicked could be the older one).
+const older = async (name, after) => Number(await sh("sqlite3", ["-readonly", DB, `select count(*) from ZSHORTCUT where ZNAME = '${name.replace(/'/g, "''")}' and Z_PK <= ${Number(after) || 0} and coalesce(ZTOMBSTONED, 0) = 0`])) > 0;
+
 // Live shortcuts named NAME with their action blobs decoded to latin1 text.
 async function live() {
   const out = await sh("sqlite3", ["-readonly", "-separator", "\t", DB,
@@ -25,9 +35,47 @@ async function live() {
 
 const SE = (body) => applescript(`tell application "System Events" to tell (first process whose bundle identifier is "${APP}")\n${body}\nend tell`);
 
-async function deleteOne() {
+// Elements of the library window as System Events reads them: "views" gives the toolbar's view
+// buttons, "text" the static texts (sidebar items, row names), "sheet" the static texts of its sheet.
+// On a second Mac (2026-12-21, the window on an external display) the AX dump's AXChildren walk
+// reached neither the toolbar nor the rows, so the reset found no view buttons and no row.
+const SE_READ = `function run(argv) {
+  const p = Application("System Events").processes.whose({ bundleIdentifier: "${APP}" })[0];
+  const w = p.windows[0], out = [];
+  const add = (k, v) => { const [x, y] = k.position(), [ww, h] = k.size(); out.push([v, x, y, ww, h].join("|")); };
+  if (argv[0] === "views") {
+    const walk = (el, d) => {
+      let kids = []; try { kids = el.uiElements(); } catch (e) { return; }
+      for (const k of kids) {
+        let role = ""; try { role = k.role(); } catch (e) {}
+        if (role === "AXRadioButton") add(k, k.description() + "|" + k.value());
+        if (d < 4) walk(k, d + 1);
+      }
+    };
+    walk(w.toolbars[0], 0);
+  } else {
+    const root = argv[0] === "sheet" ? w.sheets[0] : w;
+    for (const k of root.entireContents()) {
+      let role = ""; try { role = k.role(); } catch (e) { continue; }
+      if (role === "AXStaticText") { let v = ""; try { v = String(k.value()); } catch (e) {} add(k, v); }
+    }
+  }
+  return out.join("\\n");
+}`;
+async function seRead(mode) {
+  const out = await sh("osascript", ["-l", "JavaScript", "-e", SE_READ, mode]).catch(() => "");
+  return out.split("\n").filter(Boolean).map((l) => {
+    const f = l.split("|"), [x, y, w, h] = f.slice(-4).map(Number);
+    return mode === "views" ? { role: "AXRadioButton", desc: f[0], value: f[1], pos: [x, y], size: [w, h] } : { role: "AXStaticText", value: f.slice(0, -4).join("|"), pos: [x, y], size: [w, h] };
+  });
+}
+const toolbarViews = async () => (await seRead("views")).filter((e) => /^(icon|list) view$/.test(e.desc));
+const textAt = async (value) => (await axDump(APP, 4000, 60000)).find((e) => e.role === "AXStaticText" && e.value === value && e.pos && e.size)
+  ?? (await seRead("text")).find((e) => e.value === value);
+
+export async function deleteOne(name = NAME) {
   // Close an editor window or a "Hello" result panel the take left, without focus.
-  await SE(`repeat with w in (every window whose name is "${NAME}")
+  await SE(`repeat with w in (every window whose name is "${name}")
       click (first button of w whose subrole is "AXCloseButton")
     end repeat`).catch(() => {});
   await applescript(`tell application "System Events" to tell (first process whose name is "ShortcutsViewService")
@@ -41,8 +89,15 @@ async function deleteOne() {
     // Delete then asks for confirmation. Open the library window, switch to the list view for the
     // delete and switch back after.
     await SE(`click menu item "All Shortcuts" of menu "Window" of menu bar 1`).catch(() => {});
+    // The window keeps its last sidebar selection (a folder, Share Sheet), whose list may not hold
+    // the shortcut: select All Shortcuts in the sidebar first.
+    const all = await textAt("All Shortcuts");
+    if (all) { await sh("cliclick", [`c:${Math.round(all.pos[0] + all.size[0] / 2)},${Math.round(all.pos[1] + all.size[1] / 2)}`]); await sleep(700); }
     // A whole-library walk is about 1,700 elements and takes ~30 s; the view buttons come last.
-    const views = async () => (await axDump(APP, 4000, 60000)).filter((e) => e.role === "AXRadioButton" && /^(icon|list) view$/.test(e.desc ?? "") && e.pos);
+    const views = async () => {
+      const found = (await axDump(APP, 4000, 60000)).filter((e) => e.role === "AXRadioButton" && /^(icon|list) view$/.test(e.desc ?? "") && e.pos);
+      return found.length ? found : toolbarViews();
+    };
     const press = (e) => sh("cliclick", [`c:${Math.round(e.pos[0] + e.size[0] / 2)},${Math.round(e.pos[1] + e.size[1] / 2)}`]);
     const shown = await views();
     const wasIcon = shown.find((e) => e.desc === "icon view" && String(e.value) === "1");
@@ -63,10 +118,10 @@ async function deleteOne() {
         await sleep(300);
       } finally { if (was && was !== ENGLISH_INPUT) await inputSource(was).catch(() => {}); }
     };
-    await search(NAME);
+    await search(name);
     // The name label of the row; the row's Play button sits left of it, so click the label itself.
-    const label = await until(async () => (await axDump(APP, 4000, 60000)).find((e) => e.role === "AXStaticText" && e.value === NAME && e.pos && e.size), 4000, 300);
-    if (!label) { await search(""); throw new Error(`no "${NAME}" row in the Shortcuts library list`); }
+    const label = await until(() => textAt(name), 8000, 300);
+    if (!label) { await search(""); throw new Error(`no "${name}" row in the Shortcuts library list`); }
     const sheets = () => SE(`count sheets of window "All Shortcuts"`).then(Number).catch(() => 0);
     const canDelete = () => SE(`get enabled of menu item "Delete" of menu "Edit" of menu bar 1`).then((v) => v === "true").catch(() => false);
     for (let i = 0; i < 2 && !(await sheets()); i++) {
@@ -82,13 +137,13 @@ async function deleteOne() {
     const at = els.findIndex((e) => e.role === "AXSheet");
     const inside = [];
     for (let j = at + 1; at >= 0 && j < els.length && els[j].d > els[at].d; j++) inside.push(els[j].value, els[j].title, els[j].desc);
-    const sheet = inside.filter(Boolean).join(" ");
-    const named = sheet.includes(NAME);
+    const sheet = (inside.some(Boolean) ? inside : (await seRead("sheet")).map((e) => e.value)).filter(Boolean).join(" ");
+    const named = sheet.includes(name);
     await SE(`click button "${named ? "Delete" : "Cancel"}" of sheet 1 of window "All Shortcuts"`);
     await sleep(500);
     await search("");
     if (wasIcon) { await sleep(500); const icon = (await views()).find((e) => e.desc === "icon view"); if (icon) await press(icon); }
-    if (!named) throw new Error(`confirmation did not name "${NAME}" (${sheet.slice(0, 120)}); cancelled`);
+    if (!named) throw new Error(`confirmation did not name "${name}" (${sheet.slice(0, 120)}); cancelled`);
   });
 }
 
@@ -97,7 +152,7 @@ export default {
   apps: [APP],
   instruction: "Create a shortcut named 'Say Hello' that shows the text Hello.",
   async setup() {
-    saveState(ID, { running: await isRunning(APP) });
+    saveState(ID, { running: await isRunning(APP), maxPk: await maxPk() });
   },
   async readback() {
     const list = await live();
@@ -112,6 +167,15 @@ export default {
       await until(async () => (await live()).length === 0 || null, 5000, 300);
     }
     if ((await live()).length) throw new Error(`"${NAME}" still exists after reset`);
+    const after = loadState(ID)?.maxPk;
+    if (after != null) {
+      for (const c of await created(after)) {
+        if (!c.name || (await older(c.name, after))) continue; // left for a person: another shortcut has that name
+        await deleteOne(c.name).catch(() => {});
+      }
+      const left = (await created(after)).map((c) => c.name);
+      if (left.length) throw new Error(`shortcuts the take created are still there: ${left.join(", ")}`);
+    }
     await quitIfNew(APP, loadState(ID)?.running ?? true);
     clearState(ID);
   },

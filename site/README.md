@@ -11,25 +11,28 @@ The home page follows a scene-first layout (2026-12-18): the introduction (the o
 measured numbers and two comparison charts in HTML bars that take their colours from the theme variables),
 getting started, an open-source band that repeats the command box and downloads, and a footer with link columns. `showcase.js` plays each stage video (looped) only while it is on screen, pauses it off screen (every stage video, the first scene included, is `preload="none"`, so opening the page fetches only the posters; a hero that downloads on open queued same-origin sign-in answers behind it, incident 2026-12-20), gives it controls instead under reduced motion, and wires the copy buttons.
 
-## Hero ribbons
+## MCP cube
 
-The home pages preload one transparent WebP matched to the viewport and the saved or system
-theme. After load, `flight.js` imports the scene when visible, unless reduced motion or data
-saver is on. The poster remains available on WebGL failure. The animation pauses off screen.
+The three home pages show the cube between the video editor and background calculator
+demos, immediately above the verified clients. The stickers use plain client names
+and original pictograms. The two responsive WebP posters are transparent so the same
+art works on both themes. The text and posters work without JavaScript.
 
-The four original Blender sweeps use tilted Bézier guides, Resample Curve (145 samples)
-and Curve to Mesh with a line profile. `assets/flight/edges.json` contains one flat list of
-XYZ coordinates in quarter pixels per sweep, two edge vertices per sample. The origin is the
-centre of the 1440 × 800 frame, Y up. `scene.js` connects the pairs, computes normals and
-shades both faces. For posters, call the function returned by `await createScene(canvas)`
-with phase 0, day (true/false), width and height (1620 × 900 or 860 × 478). Export the PNG
-in that same frame, then encode with `cwebp -q 81 -alpha_q 76 -m 5`.
+`mcp-cube.js` waits for page load and intersection before importing the renderer.
+Small screens, coarse pointers and data saver start on the poster with a play button.
+Reduced motion keeps the poster. The scene pauses off screen or in a hidden tab.
+`assets/mcp/scene.js` animates a rounded cube and sticker meshes textured by `art.js`.
+To regenerate the posters, call the function returned by `await createScene(canvas)`
+at time zero with width, height and compact flag (1600, 832, false or 800, 832, true).
+Export PNG in the same frame. Use `cwebp -q 77 -alpha_q 68 -m 6 -resize 1350 702` for wide
+and `cwebp -q 76 -alpha_q 68 -m 6 -resize 625 650` for small.
 
-To reproduce `assets/flight/three.js`, use three@0.187.0 and esbuild@0.28.2 in a temporary
+To reproduce `assets/mcp/three.js`, use three@0.187.0 and esbuild@0.28.2 in a temporary
 directory. Keep the Three.js license beside the bundle.
 
 ```sh
-echo 'export {BufferGeometry,Float32BufferAttribute,Scene,Mesh,ShaderMaterial,DoubleSide,WebGLRenderer,OrthographicCamera} from "three";' > vendor.js
+echo 'export {CanvasTexture,Mesh,Scene,ShaderMaterial,PlaneGeometry,WebGLRenderer,OrthographicCamera,DoubleSide} from "three";' > vendor.js
+echo 'export {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";' >> vendor.js
 esbuild vendor.js --bundle --format=esm --minify --supported:template-literal=false --outfile=three.js
 ```
 

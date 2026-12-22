@@ -72,6 +72,7 @@ export class ChatBrain {
         return body;
       };
       const res = await this.post(build, ctl.signal, onRetry);
+      const sentMs = Date.now() - t0; // request sent and answered with headers (retries included)
       const acc = new ToolCallAccumulator(onToolCall);
       let text = "";
       let finishReason = null;
@@ -94,7 +95,7 @@ export class ChatBrain {
       acc.finish();
       const usage = { ...readUsage(reported), bytes: res.sentBytes ?? 0 };
       addUsage(this.usage, usage);
-      return { text: stripThought(text), toolCalls: acc.calls, finishReason, ms: Date.now() - t0, firstTokenMs, usage };
+      return { text: stripThought(text), toolCalls: acc.calls, finishReason, ms: Date.now() - t0, firstTokenMs, sentMs, usage };
     } catch (e) {
       if (signal?.aborted) throw signal.reason;
       this.troubles++;
