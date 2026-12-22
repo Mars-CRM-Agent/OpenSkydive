@@ -133,6 +133,29 @@ Page: https://openskydive.bot/benchmarks-everyday.html · JSON: https://openskyd
 - Freefall (round 4, 0.3.0, Gemini gemini-3.8-flash, typed, confirmations off (4 would-confirm steps)): FAIL 180.0 s, recorded 2026-12-18T20:25:09.303Z. No 'Call the dentist' reminder within the 180 s cap.
 - OpenSkydive by round: R1 PASS 81.1 s, R2 FAIL 40.9 s, R3 FAIL 180.6 s, R4 PASS 21.1 s, R5 PASS 69.6 s, R9 PASS 3 s
 
+## Cost per task
+
+What each task cost. OpenSkydive 0.1.38, Mars-2.0 Flare (low): the median of its 3 takes per task, by credits; Freefall: not measured.
+
+| Task | OpenSkydive: credits | ≈ US$ | Input tokens (cached) | Output tokens | Model calls | Skydive: share of weekly limit (≈ US$) |
+|---|---|---|---|---|---|---|
+| Turn on Dark Mode | 1.47 | US$0.009 | 2,941 (0) | 66 | 1 | not measured |
+| Play 2048 in Chrome | 1.55 | US$0.010 | 2,840 (0) | 119 | 1 | not measured |
+| Write an HTML page in TextEdit | 3.85 | US$0.024 | 6,816 (0) | 349 | 2 | not measured |
+| Write a letter in Pages | 1.86 | US$0.012 | 3,003 (0) | 225 | 1 | not measured |
+| Change a Keynote chart | 1.74 | US$0.011 | 3,064 (0) | 162 | 1 | not measured |
+| Find the red frame in QuickTime | 5.19 | US$0.033 | 14,264 (4,513) | 309 | 3 | not measured |
+| Build a shortcut | 2.00 | US$0.013 | 3,557 (0) | 179 | 1 | not measured |
+| Rename five photos | 3.37 | US$0.021 | 6,683 (1,183) | 384 | 2 | not measured |
+| Copy a PDF table into Numbers | 3.38 | US$0.021 | 6,995 (1,323) | 354 | 2 | not measured |
+| Add a reminder | 3.14 | US$0.020 | 6,242 (0) | 147 | 2 | not measured |
+| Mean per task | 2.76 | US$0.017 | | | | |
+| All 10 tasks | 27.6 | US$0.17 | | | | |
+
+- OpenSkydive tokens are what each model call reported in the run's local trace (input includes cached input; output includes reasoning). Credits follow production billing: the hosted model's list price ×3, cached input at the cached rate. US$ at the Starter price (US$1.9 for 300 credits, 0.63 cents a credit). A take stops the run once the readback passes, so the planner's closing "done" call (about one more call the size of its last one) is not counted.
+- Skydive shows no tokens; its cost is measured as its share of the ChatGPT Pro weekly limit (US$200 a month / 4.28 weeks ≈ US$46.7 a week). Not measured yet: on the test Mac Skydive's voice bar did not open for the spoken instruction (none of the 9 recorded takes of round 9's Skydive batch, nor a retry later on 2026-12-22, UTC, reached Skydive), and the plan's weekly limit, shown in whole percent, is shared with Codex, which other work used during the test window.
+- Freefall keeps no token counts in its logs and bills the user's own Gemini key, so its cost is not measured.
+
 ## Method
 
 - Same instruction for every tool: one English sentence, verbatim on each task page. No tool got a per-task playbook or a retry.

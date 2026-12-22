@@ -99,6 +99,25 @@
           <tr><th><a href="/benchmarks-everyday-pdf-to-sheet.html">Copy a PDF table into Numbers</a></th><td style="white-space: nowrap"><b style="white-space: nowrap">✓ PASS</b> 8.0 s</td><td style="white-space: nowrap"><b style="white-space: nowrap">✓ PASS</b> 9.9 s</td><td style="white-space: nowrap"><span style="color: var(--muted); white-space: nowrap">✗ FAIL</span> 180.3 s</td></tr>
           <tr><th><a href="/benchmarks-everyday-reminder.html">Add a reminder</a></th><td style="white-space: nowrap"><b style="white-space: nowrap">✓ PASS</b> 3 s ±5</td><td style="white-space: nowrap"><b style="white-space: nowrap">✓ PASS</b> 10 s ±5</td><td style="white-space: nowrap"><span style="color: var(--muted); white-space: nowrap">✗ FAIL</span> 180.0 s</td></tr>
       </tbody></table></div>
+      <h2 style="margin-top: 56px" id="cost">Cost per task</h2>
+      <p class="chart-sub">What each task cost. OpenSkydive 0.1.38, Mars-2.0 Flare (low): the median of its 3 takes per task, by credits; Freefall: not measured.</p>
+      <div style="overflow-x: auto"><table class="chart-table" style="min-width: 860px"><thead><tr><th>Task</th><th>OpenSkydive: credits</th><th>≈ US$</th><th>Input tokens (cached)</th><th>Output tokens</th><th>Model calls</th><th>Skydive: share of weekly limit (≈ US$)</th></tr></thead><tbody>
+          <tr><th><a href="/benchmarks-everyday-dark-mode.html">Turn on Dark Mode</a></th><td>1.47</td><td>US$0.009</td><td>2,941 (0)</td><td>66</td><td>1</td><td>not measured</td></tr>
+          <tr><th><a href="/benchmarks-everyday-game-2048.html">Play 2048 in Chrome</a></th><td>1.55</td><td>US$0.010</td><td>2,840 (0)</td><td>119</td><td>1</td><td>not measured</td></tr>
+          <tr><th><a href="/benchmarks-everyday-html-page.html">Write an HTML page in TextEdit</a></th><td>3.85</td><td>US$0.024</td><td>6,816 (0)</td><td>349</td><td>2</td><td>not measured</td></tr>
+          <tr><th><a href="/benchmarks-everyday-pages-letter.html">Write a letter in Pages</a></th><td>1.86</td><td>US$0.012</td><td>3,003 (0)</td><td>225</td><td>1</td><td>not measured</td></tr>
+          <tr><th><a href="/benchmarks-everyday-keynote-chart.html">Change a Keynote chart</a></th><td>1.74</td><td>US$0.011</td><td>3,064 (0)</td><td>162</td><td>1</td><td>not measured</td></tr>
+          <tr><th><a href="/benchmarks-everyday-quicktime-scrub.html">Find the red frame in QuickTime</a></th><td>5.19</td><td>US$0.033</td><td>14,264 (4,513)</td><td>309</td><td>3</td><td>not measured</td></tr>
+          <tr><th><a href="/benchmarks-everyday-shortcuts-build.html">Build a shortcut</a></th><td>2.00</td><td>US$0.013</td><td>3,557 (0)</td><td>179</td><td>1</td><td>not measured</td></tr>
+          <tr><th><a href="/benchmarks-everyday-rename-files.html">Rename five photos</a></th><td>3.37</td><td>US$0.021</td><td>6,683 (1,183)</td><td>384</td><td>2</td><td>not measured</td></tr>
+          <tr><th><a href="/benchmarks-everyday-pdf-to-sheet.html">Copy a PDF table into Numbers</a></th><td>3.38</td><td>US$0.021</td><td>6,995 (1,323)</td><td>354</td><td>2</td><td>not measured</td></tr>
+          <tr><th><a href="/benchmarks-everyday-reminder.html">Add a reminder</a></th><td>3.14</td><td>US$0.020</td><td>6,242 (0)</td><td>147</td><td>2</td><td>not measured</td></tr>
+          <tr><th>Mean per task</th><td><b>2.76</b></td><td><b>US$0.017</b></td><td colspan="3"></td><td></td></tr>
+          <tr><th>All 10 tasks</th><td><b>27.6</b></td><td><b>US$0.17</b></td><td colspan="3"></td><td></td></tr>
+      </tbody></table></div>
+      <p class="note">OpenSkydive tokens are what each model call reported in the run's local trace (input includes cached input; output includes reasoning). Credits follow production billing: the hosted model's list price ×3, cached input at the cached rate. US$ at the Starter price (US$1.9 for 300 credits, 0.63 cents a credit). A take stops the run once the readback passes, so the planner's closing &quot;done&quot; call (about one more call the size of its last one) is not counted.</p>
+      <p class="note">Skydive shows no tokens; its cost is measured as its share of the ChatGPT Pro weekly limit (US$200 a month / 4.28 weeks ≈ US$46.7 a week). Not measured yet: on the test Mac Skydive's voice bar did not open for the spoken instruction (none of the 9 recorded takes of round 9's Skydive batch, nor a retry later on 2026-12-22, UTC, reached Skydive), and the plan's weekly limit, shown in whole percent, is shared with Codex, which other work used during the test window.</p>
+      <p class="note">Freefall keeps no token counts in its logs and bills the user's own Gemini key, so its cost is not measured.</p>
       <h2 style="margin-top: 56px" id="videos">All 10 tests on video</h2>
       <p class="chart-sub">One real run per tool (OpenSkydive: its median take), side by side at real speed (not sped up). Videos load and play while on screen and pause when scrolled away.</p>
       <div class="bench-demos">

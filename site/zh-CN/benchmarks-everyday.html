@@ -87,6 +87,25 @@
           <tr><th><a href="/zh-CN/benchmarks-everyday-pdf-to-sheet.html">把 PDF 表格复制到 Numbers</a></th><td style="white-space: nowrap"><b style="white-space: nowrap">✓ 通过</b> 8.0 秒</td><td style="white-space: nowrap"><b style="white-space: nowrap">✓ 通过</b> 9.9 秒</td><td style="white-space: nowrap"><span style="color: var(--muted); white-space: nowrap">✗ 失败</span> 180.3 秒</td></tr>
           <tr><th><a href="/zh-CN/benchmarks-everyday-reminder.html">添加提醒事项</a></th><td style="white-space: nowrap"><b style="white-space: nowrap">✓ 通过</b> 3 秒 ±5</td><td style="white-space: nowrap"><b style="white-space: nowrap">✓ 通过</b> 10 秒 ±5</td><td style="white-space: nowrap"><span style="color: var(--muted); white-space: nowrap">✗ 失败</span> 180.0 秒</td></tr>
       </tbody></table></div>
+      <h2 style="margin-top: 56px" id="cost">每个任务的成本</h2>
+      <p class="chart-sub">每个任务花了多少。OpenSkydive 0.1.38，Mars-2.0 Flare (low)：每个任务 3 次 take 中按积分取中位数；Freefall 未测。</p>
+      <div style="overflow-x: auto"><table class="chart-table" style="min-width: 860px"><thead><tr><th>任务</th><th>OpenSkydive：积分</th><th>≈ 美元</th><th>输入 Token（其中缓存）</th><th>输出 Token</th><th>模型调用</th><th>Skydive：占周额度（≈ 美元）</th></tr></thead><tbody>
+          <tr><th><a href="/zh-CN/benchmarks-everyday-dark-mode.html">打开深色模式</a></th><td>1.47</td><td>US$0.009</td><td>2,941 (0)</td><td>66</td><td>1</td><td>未测</td></tr>
+          <tr><th><a href="/zh-CN/benchmarks-everyday-game-2048.html">在 Chrome 里玩 2048</a></th><td>1.55</td><td>US$0.010</td><td>2,840 (0)</td><td>119</td><td>1</td><td>未测</td></tr>
+          <tr><th><a href="/zh-CN/benchmarks-everyday-html-page.html">用文本编辑写一个 HTML 页面</a></th><td>3.85</td><td>US$0.024</td><td>6,816 (0)</td><td>349</td><td>2</td><td>未测</td></tr>
+          <tr><th><a href="/zh-CN/benchmarks-everyday-pages-letter.html">用 Pages 写一封信</a></th><td>1.86</td><td>US$0.012</td><td>3,003 (0)</td><td>225</td><td>1</td><td>未测</td></tr>
+          <tr><th><a href="/zh-CN/benchmarks-everyday-keynote-chart.html">修改 Keynote 图表</a></th><td>1.74</td><td>US$0.011</td><td>3,064 (0)</td><td>162</td><td>1</td><td>未测</td></tr>
+          <tr><th><a href="/zh-CN/benchmarks-everyday-quicktime-scrub.html">在 QuickTime 里找到红色那一帧</a></th><td>5.19</td><td>US$0.033</td><td>14,264 (4,513)</td><td>309</td><td>3</td><td>未测</td></tr>
+          <tr><th><a href="/zh-CN/benchmarks-everyday-shortcuts-build.html">新建一个快捷指令</a></th><td>2.00</td><td>US$0.013</td><td>3,557 (0)</td><td>179</td><td>1</td><td>未测</td></tr>
+          <tr><th><a href="/zh-CN/benchmarks-everyday-rename-files.html">重命名五张照片</a></th><td>3.37</td><td>US$0.021</td><td>6,683 (1,183)</td><td>384</td><td>2</td><td>未测</td></tr>
+          <tr><th><a href="/zh-CN/benchmarks-everyday-pdf-to-sheet.html">把 PDF 表格复制到 Numbers</a></th><td>3.38</td><td>US$0.021</td><td>6,995 (1,323)</td><td>354</td><td>2</td><td>未测</td></tr>
+          <tr><th><a href="/zh-CN/benchmarks-everyday-reminder.html">添加提醒事项</a></th><td>3.14</td><td>US$0.020</td><td>6,242 (0)</td><td>147</td><td>2</td><td>未测</td></tr>
+          <tr><th>每任务平均</th><td><b>2.76</b></td><td><b>US$0.017</b></td><td colspan="3"></td><td></td></tr>
+          <tr><th>10 个任务合计</th><td><b>27.6</b></td><td><b>US$0.17</b></td><td colspan="3"></td><td></td></tr>
+      </tbody></table></div>
+      <p class="note">OpenSkydive 的 Token 取自运行本地 trace 里每次模型调用上报的用量（输入含缓存输入，输出含推理）。积分按生产计费：托管模型牌价 ×3，缓存输入按缓存价。美元按 Starter 价折算（US$1.9 买 300 积分，每积分 0.63 美分）。读回一通过 take 就停止运行，所以规划器最后报告“完成”的那次调用（约再多一次、大小与上一次相当）没有计入。</p>
+      <p class="note">Skydive 不显示 Token；它的成本按占 ChatGPT Pro 周额度的比例计（每月 200 美元 / 4.28 周 ≈ 每周 46.7 美元）。尚未测得：测试 Mac 上 Skydive 的语音栏没有因朗读的指令而打开（2026-12-22（UTC）第 9 轮 Skydive 批次录下的 9 次和之后的一次重试，指令都没有到达 Skydive）；而且套餐的周额度只显示整数百分比，又与 Codex 共用，测试时段内有其他工作在用。</p>
+      <p class="note">Freefall 的日志不记录 Token，且用用户自己的 Gemini Key 计费，所以未测成本。</p>
       <h2 style="margin-top: 56px" id="videos">逐项对比视频</h2>
       <p class="chart-sub">全部 10 项测试的真实速度并排录屏（无加速）。视频进入画面时加载并播放，滚出画面后自动暂停。</p>
       <div class="bench-demos">

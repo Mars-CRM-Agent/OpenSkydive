@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { EVERYDAY } from "./site-strings-everyday.js";
 import { markdown, overviewPage, scenarioPage } from "./site-everyday-page.js";
+import { loadCost } from "./everyday-cost.js";
 
 const ROOT = new URL("../", import.meta.url).pathname;
 const SITE = `${ROOT}site/`;
@@ -143,6 +144,7 @@ export function dataset(sum, notes, media, na = existsSync(NA_FILE) ? JSON.parse
     videos: { note: "one real run per tool (OpenSkydive: its median take of the round), side by side, synced at the instruction, not sped up; personal text and OpenSkydive's voice bar blurred; no dark variant",
       base_url: media },
     limits: EN.l(named(m, EN)), metrics: m,
+    ...(loadCost() && { cost: loadCost() }), // bench/everyday-cost.js: cost per task
   };
 }
 
