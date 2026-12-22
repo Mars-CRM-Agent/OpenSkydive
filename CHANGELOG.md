@@ -3,6 +3,16 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.47](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.47) - 2026-12-22
+
+### Fixed
+
+- **Windows command bar black backdrop (#146):** On Windows systems where desktop capture behind the command bar returns blank frames (such as some Intel integrated graphics setups), the command bar, run badge, and output card now skip blank frames and fall back smoothly to the blurred glass backdrop instead of showing a black box.
+
+### Improvements
+
+- **Windows backdrop diagnostics:** Added optional glass-trace logging for skipped blank frames to help diagnose display capture issues in support logs.
+
 ## [v0.1.46](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.46) - 2026-12-22
 
 ### Fixed
