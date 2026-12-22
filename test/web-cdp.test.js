@@ -77,3 +77,15 @@ test("a point shot in a web page keeps the page with the element under the point
   assert.equal(await webMark({ app: "Safari", x: 1, y: 1, n: 1, file: file + "2" }, { open: async () => null }), null, "no CDP");
   assert.ok(!existsSync(file + "2"));
 });
+
+test("a gateway lease endpoint is used as is: its HTTP list and its browser socket, never a port of its own", async () => {
+  const urls = [];
+  const ws = fakeWs({ "Target.createTarget": { targetId: "T9" }, "Target.getTargetInfo": { targetInfo: { title: "Fixture", url: "https://example.test/" } } });
+  const json = async (u) => { urls.push(u); return u.endsWith("/json/version") ? { webSocketDebuggerUrl: "ws://127.0.0.1:23114/lease/abc/devtools/browser/x" } : [{ type: "page", id: "T9", url: "https://example.test/", webSocketDebuggerUrl: "ws://127.0.0.1:23114/lease/abc/devtools/page/T9" }]; };
+  const r = await openBackground("chrome", "https://example.test/", { endpoint: "http://127.0.0.1:23114/lease/abc/", json, connect: () => ws, sleep: async () => {}, active: () => assert.fail("no port discovery") });
+  assert.equal(r.title, "Fixture");
+  let used = null;
+  await openPage("chrome", { endpoint: "http://127.0.0.1:23114/lease/abc", json, connect: (u) => { used = u; return fakeWs(); }, active: () => assert.fail("no port discovery") });
+  assert.deepEqual(urls, ["http://127.0.0.1:23114/lease/abc/json/version", "http://127.0.0.1:23114/lease/abc/json/list"]);
+  assert.equal(used, "ws://127.0.0.1:23114/lease/abc/devtools/page/T9");
+});

@@ -128,13 +128,19 @@ export class WebPage {
 const leases = new Map(); // browser id -> targetId
 export const forgetLeases = () => leases.clear();
 
-const portOf = (id, ports, active) => (ports.get(id) ? { port: ports.get(id), path: null } : active(id));
+// Where to reach browser `id`: an endpoint the caller already holds (a gateway lease's http endpoint, which lists and
+// creates only its own pages), else the browser's own port. {base, path}: base is the HTTP root, path the browser socket.
+const portOf = (id, ports, active, endpoint) => {
+  if (endpoint) return { base: String(endpoint).replace(/\/$/, ""), path: null };
+  const p = ports.get(id) ? { port: ports.get(id), path: null } : active(id);
+  return p ? { base: `http://127.0.0.1:${p.port}`, path: p.path, port: p.port } : null;
+};
 
 // A socket to the browser itself: /json/version's URL, else DevToolsActivePort's path.
 async function browserSocket(found, connect, json) {
   let url = null;
-  try { url = (await json(`http://127.0.0.1:${found.port}/json/version`, 1500))?.webSocketDebuggerUrl ?? null; } catch { /* no HTTP list */ }
-  url ??= found.path ? `ws://127.0.0.1:${found.port}${found.path}` : null;
+  try { url = (await json(`${found.base}/json/version`, 1500))?.webSocketDebuggerUrl ?? null; } catch { /* no HTTP list */ }
+  url ??= found.path && found.port ? `ws://127.0.0.1:${found.port}${found.path}` : null;
   if (!url) return null;
   const ws = connect(url);
   await ws.connect();
@@ -143,8 +149,8 @@ async function browserSocket(found, connect, json) {
 
 // Opens url in a background tab of browser `id` and waits up to timeoutMs for its title: {title, url} or null
 // when the browser has no open DevTools port (the caller then opens it the usual way).
-export async function openBackground(id, url, { ports = envPorts(), active = activePort, connect = (u) => new CdpSocket(u), json = httpJson, timeoutMs = 15000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-  const found = portOf(id, ports, active);
+export async function openBackground(id, url, { endpoint = null, ports = envPorts(), active = activePort, connect = (u) => new CdpSocket(u), json = httpJson, timeoutMs = 15000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  const found = portOf(id, ports, active, endpoint);
   if (!found) return null;
   const ws = await browserSocket(found, connect, json).catch(() => null);
   if (!ws) return null;
@@ -163,13 +169,13 @@ export async function openBackground(id, url, { ports = envPorts(), active = act
 
 // The page of browser `id` over CDP (its leased page first, else the front page), or null when the browser has
 // no open DevTools port.
-export async function openPage(id, { ports = envPorts(), active = activePort, connect = (u) => new CdpSocket(u), json = httpJson } = {}) {
-  const found = portOf(id, ports, active);
+export async function openPage(id, { endpoint = null, ports = envPorts(), active = activePort, connect = (u) => new CdpSocket(u), json = httpJson } = {}) {
+  const found = portOf(id, ports, active, endpoint);
   if (!found) return null;
   const lease = leases.get(id);
   // The HTTP list first (a browser started with --remote-debugging-port); else the browser socket and an attached target.
   try {
-    const list = await json(`http://127.0.0.1:${found.port}/json/list`, 1500);
+    const list = await json(`${found.base}/json/list`, 1500);
     const pages = list.filter((t) => t.type === "page" && t.webSocketDebuggerUrl && !/^(devtools|chrome-extension):/.test(t.url));
     if (lease && !pages.some((t) => t.id === lease)) leases.delete(id); // the user closed it
     const page = pages.find((t) => t.id === leases.get(id)) ?? pages[0];
