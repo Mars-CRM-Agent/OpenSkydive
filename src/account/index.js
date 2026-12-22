@@ -93,6 +93,7 @@ export class Account {
     const challenge = b64url(createHash("sha256").update(verifier).digest());
     const target = returnTo === "onboarding" ? "onboarding" : "settings";
     this.pending.set(state, { verifier, challenge, redirect: this.redirectUri(), at: this.now(), returnTo: target });
+    this.signin.watch(this.pending, state, STATE_TTL_MS); // a link that never comes back is reported (signin.js)
     const q = new URLSearchParams({
       state, code_challenge: challenge, code_challenge_method: "S256", redirect_uri: this.redirectUri(), device: hostname().slice(0, 60),
     });

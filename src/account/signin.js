@@ -10,6 +10,7 @@ const VERSION = JSON.parse(readFileSync(new URL("../../package.json", import.met
 
 // A newer sign-in link opened this long after an earlier one means the earlier one never came back.
 const ABANDON_MS = 20_000;
+const OSES = ["darwin", "win32", "linux"];
 
 // The stage and the usage-log error code (the server's list) of a callback failure.
 export function classify(e) {
@@ -35,9 +36,36 @@ export function reportBeacon(e, params, { api, version = VERSION, os = process.p
 
 export class SignInLog {
   // account: the Account (log, usage, now); uptime (tests): seconds this service has run.
-  constructor(account, { uptime = () => process.uptime() } = {}) {
+  // linkTtlMs (tests): overrides the link life watch() waits for.
+  constructor(account, { uptime = () => process.uptime(), linkTtlMs } = {}) {
     this.account = account;
     this.uptime = uptime;
+    this.linkTtlMs = linkTtlMs;
+  }
+
+  // When a link's life (ttlMs) runs out and the browser never came back, log it and tell the server itself: the
+  // callback page, which reports every other failure, never loaded, so without this the server sees an approved code
+  // that nobody exchanged and nothing else. The life outlasts the code's five minutes, so the report can only burn a
+  // code that could no longer be exchanged. The link stays pending until the next login() drops it, so a browser
+  // that comes back later still hears that the link expired.
+  watch(pending, state, ttlMs) {
+    const timer = setTimeout(() => {
+      const p = pending.get(state);
+      if (!p || p.told) return;
+      p.told = true;
+      this.expired(p);
+      p.reported = true;
+      this.report(p);
+    }, this.linkTtlMs ?? ttlMs);
+    timer.unref?.();
+  }
+
+  // POST /api/openskydive/signin/report from the service: stage link, error no_return, named by the link's challenge.
+  report(p, { version = VERSION, os = process.platform } = {}) {
+    const body = { challenge: p.challenge, stage: "link", error: "no_return", version, ...(OSES.includes(os) && { os }) };
+    return this.account.api.call("POST", "/api/openskydive/signin/report", { body, timeoutMs: 10_000 })
+      .then(() => this.account.log("account: told the server the sign-in link never came back"))
+      .catch((e) => this.account.log(`account: sign-in report not sent: ${e.message}`));
   }
 
   event(code) {

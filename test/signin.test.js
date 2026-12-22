@@ -16,7 +16,7 @@ import { fakeAccountServer } from "./fake-account-server.js";
 const fakes = [];
 after(() => { for (const f of fakes) f.close(); });
 
-async function setup({ api } = {}) {
+async function setup({ api, signin = {} } = {}) {
   let base = api;
   if (!base) { const fake = await fakeAccountServer({}).start(); fakes.push(fake); base = fake.base; }
   const dir = mkdtempSync(join(tmpdir(), "osd-signin-"));
@@ -25,7 +25,7 @@ async function setup({ api } = {}) {
   let clock = 1_000_000;
   const account = new Account({
     cfg: { account: { api: base, file: join(dir, "account.json") }, providers: [] }, port: 18790, log: (l) => lines.push(l),
-    deps: { playbookDir: join(dir, "pb"), now: () => clock, signin: { uptime: () => 12 } },
+    deps: { playbookDir: join(dir, "pb"), now: () => clock, signin: { uptime: () => 12, ...signin } },
   });
   account.usage = { event: (r) => events.push(r), status: () => ({ usage_log: false, usage_queued: 0 }), signedIn() {} };
   return { account, lines, events, tick: (ms) => { clock += ms; } };
@@ -96,6 +96,33 @@ test("a link whose browser never came back is logged when the next one opens, on
   account.login();
   assert.equal(lines.filter((l) => /never came back/.test(l)).length, 3, "each link is reported once");
   assert.ok(events.every((e) => e.error_code === "timeout"));
+});
+
+test("a link whose browser never came back is reported to the server by the service", async () => {
+  const fake = await fakeAccountServer({}).start();
+  fakes.push(fake);
+  const { account, lines, events } = await setup({ api: fake.base, signin: { linkTtlMs: 30 } });
+  const challenge = new URL(account.login().url).searchParams.get("code_challenge");
+  const done = await back(account.login().url); // the second link comes back before its life runs out
+  await account.callback(done);
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(fake.state.reports.length, 1, `only the link that never came back is reported: ${lines.join(" | ")}`);
+  const r = fake.state.reports[0];
+  assert.deepEqual([r.challenge, r.stage, r.error], [challenge, "link", "no_return"]);
+  assert.match(r.version, /^\d+\.\d+\.\d+/);
+  assert.equal(account.pending.size, 1, "the link stays known, so a late return hears it expired");
+  assert.ok(lines.some((l) => /sign-in link expired/.test(l)) && lines.some((l) => /told the server/.test(l)));
+  assert.deepEqual(events.map((e) => e.error_code), ["timeout"]);
+  account.login(); // the next link drops it without logging it twice
+  assert.equal(lines.filter((l) => /sign-in link (expired|opened)/.test(l)).length, 1);
+  await account.signin.report({ challenge }, { version: "1", os: "freebsd" });
+  assert.equal(fake.state.reports.at(-1).os, undefined, "an OS the server does not list is left out");
+});
+
+test("a report the server cannot take is logged, never thrown", async () => {
+  const { account, lines } = await setup({ api: "http://127.0.0.1:9" });
+  await account.signin.report({ challenge: "c" });
+  assert.match(lines.at(-1), /sign-in report not sent: account server unreachable/);
 });
 
 test("a finished sign-in logs no failure", async () => {

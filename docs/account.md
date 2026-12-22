@@ -41,7 +41,7 @@ each way it can stop, one line each, without the code, verifier, state or e-mail
 | Service log | Meaning | `sign_in` event `error_code` |
 |---|---|---|
 | `sign-in link opened N s ago never came back` | a newer link opened 20 s or more later: the browser never reached `127.0.0.1:<port>` | `timeout` |
-| `sign-in link expired after N min` | the same, found when the 10-minute link expired | `timeout` |
+| `sign-in link expired after N min` | the same, found when the 10-minute link expired; the service also reports it to the server (below) | `timeout` |
 | `sign-in failed at link: bad_state` | the link is unknown (the service restarted after it opened; the log gives the uptime) or expired | `not_found` |
 | `sign-in failed at website` | the user cancelled, or the website sent no code | `aborted` |
 | `sign-in failed at network: unreachable` | the browser came back but the service could not reach the server (see Proxy); the page tells the user | `other` |
@@ -55,6 +55,13 @@ A failed callback page also reports to the server from the browser, which often 
 `POST /api/openskydive/signin/report` as `text/plain` JSON, a CORS simple request (`reportBeacon`). `code` is the
 one-time code from the callback URL, which the server issued to this browser and burns on receipt; `challenge` is
 the link's PKCE challenge, sent when the service still knew the link. A finished sign-in sends nothing.
+
+A link whose browser never came back has no callback page to report it, so the service reports it itself when the
+link's 10-minute life runs out (`SignInLog.watch`): `POST /api/openskydive/signin/report` with
+`{challenge, stage: "link", error: "no_return", version, os}`. The life outlasts the code's 5 minutes, so the report
+only burns a code that could no longer be exchanged. The server then knows the browser never reached
+`127.0.0.1:<port>` (a blocked or closed tab, or a security tool on the loopback), as distinct from a service that
+never reached the server (no install row) or a callback page that failed.
 
 ## Server API
 
