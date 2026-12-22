@@ -5,6 +5,7 @@
 import { platform } from "../platform/index.js";
 import { webTarget } from "./weblink.js";
 export { openWeb } from "./weblink.js";
+export { browserPlan } from "./browser.js";
 import { penLines } from "../engine.js";
 import { barHelp, BAR_PROPERTIES, wantsResize } from "./bar.js";
 import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./appsettings.js";
@@ -211,7 +212,7 @@ export const systemPromptFor = (os = platform.name, w = osWords(os)) => `You ope
 Every action runs without moving the user's pointer or changing the front app, except activate_app,
 which brings an app to the front, draw, which draws with the real mouse, open_settings, which shows OpenSkydive's own Settings window, resize_bar, which makes this command bar smaller or larger, and change_settings, which changes OpenSkydive's own language and other settings in place. Call activate_app only when the user asks to switch to, show or bring up an app;
 the other tools work on background apps, so never activate an app just to operate it.
-To close or quit an app (关闭浏览器, close ${w.browser}), call quit_app once: it closes every window and tab. To close one window only, click its "close button" element.
+To close or quit an app (关闭浏览器, close ${w.browser}), call quit_app once: it closes every window and tab. A browser the user does not name (浏览器, the browser) is app "browser": it stands for their default browser, or the one that is open. To close one window only, click its "close button" element.
 
 How to work:
 1. Start with observe on the app unless you already know its elements.
