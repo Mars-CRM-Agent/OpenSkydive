@@ -90,7 +90,7 @@ public sealed partial class HudWindow : IDisposable
 
         hotkeys = new HotkeyCenter(hwnd);
         hotkeys.RegisterFromPrefs(summon: Toggle, stop: () => Model.Stop());
-        view.Refresh();
+        view.Refresh(); GuardClose();
 
         voiceKey = new VoiceKeyMonitor(window.DispatcherQueue);
         WatchVoiceKey();
@@ -299,6 +299,6 @@ public sealed partial class HudWindow : IDisposable
         outputFloat.Dispose();
         companion.Dispose();
         Model.Dispose();
-        window.Close();
+        disposing = true; window.Close();
     }
 }
