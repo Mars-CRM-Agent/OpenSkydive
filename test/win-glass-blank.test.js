@@ -15,7 +15,7 @@ test("a blank first frame is not drawn, and blank frames in a row turn liquid gl
   assert.ok(blank < draw.indexOf("ds.DrawImage("), "before anything reaches the surface");
   assert.ok(blank < draw.indexOf("target.Frames++"), "and before the frame counts as the first");
   const check = src.slice(src.indexOf("bool Blank("), src.indexOf("public void Dispose()"));
-  assert.match(check, /\+\+blankFrames == BlankFrame\.Limit\) queue\.TryEnqueue\(\(\) => Fail\(/);
+  assert.match(check, /blankFrames == BlankFrame\.Limit\) queue\.TryEnqueue\(\(\) => Fail\(/);
   assert.match(check, /blankFrames = 0; return false;/, "a frame with content resets the count");
   const show = src.slice(src.indexOf("public void SetActive("), src.indexOf("void StartFrameWatchdog("));
   assert.match(show, /target\.Frames = 0;\s+blankFrames = 0;/, "each show starts counting again");
