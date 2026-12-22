@@ -3,6 +3,12 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.46](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.46) - 2026-12-22
+
+### Fixed
+
+- **Windows liquid-glass alignment at high display scales**: Fixed an issue where the Windows command bar, run badge, and output card showed a magnified, offset desktop backdrop with a hard-edged box when display scaling was above 100% (such as 150% or 175%) (#145).
+
 ## [v0.1.45](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.45) - 2026-12-22
 
 ### What's New
