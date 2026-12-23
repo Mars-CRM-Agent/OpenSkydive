@@ -110,9 +110,7 @@ internal sealed class OnboardingAccountPage : IDisposable
             Width = 440,
             Height = 420,
             CornerRadius = new CornerRadius(18),
-            Background = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)),
-            BorderThickness = new Thickness(1),
+            Background = new SolidColorBrush(OnboardingWindow.SurfaceFill(31)),
             Padding = new Thickness(28),
             VerticalAlignment = VerticalAlignment.Center,
             Child = items
