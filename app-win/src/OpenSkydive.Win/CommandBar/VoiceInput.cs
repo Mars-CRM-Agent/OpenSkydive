@@ -194,11 +194,11 @@ public sealed class VoiceInput : IDisposable
             // Fall back only to an installed local model; never upload speech to the cloud or auto-download (issue #136).
             if (InstalledModel() is { } model)
             {
-                CrashLog.Write($"voice: Windows speech produced no words after {elapsed:0.1} s; falling back to local:{model.Id}", null);
+                CrashLog.Write($"voice: Windows speech produced no words after {elapsed:0.0} s; falling back to local:{model.Id}", null);
                 Stream(model.Id, "", Loc.Format("Voice_WindowsNoWordsFallbackLocal", model.DisplayName));
                 return;
             }
-            CrashLog.Write($"voice: Windows speech produced no words after {elapsed:0.1} s; no local model installed", null);
+            CrashLog.Write($"voice: Windows speech produced no words after {elapsed:0.0} s; no local model installed", null);
             Trouble = SpeechTrouble.NoWords;
             End(SpeechTroubles.Guide(SpeechTrouble.NoWords, SpeechLanguages.Name(arg), null));
         }
