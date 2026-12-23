@@ -38,6 +38,7 @@ struct VoiceSettingsSection: View {
             Text("In voice mode, what you said is sent once you have stopped talking for this long. Make it longer if a pause to think sends half an instruction, shorter to send sooner.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        .id("voice-feedback") // --settings-section voice-feedback (scripted screenshots)
         VoicePicker()
         PointSettingsSection(settings: settings)
         }
