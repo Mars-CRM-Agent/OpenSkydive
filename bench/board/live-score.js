@@ -28,8 +28,8 @@ for (const id of readdirSync(dir).filter((d) => existsSync(join(dir, d, "events.
   const last = marks.findLastIndex((m) => m.clear);
   const shown = last > 0 ? marks.slice(last) : marks;
   const board = { paths: shown.flatMap((m) => m.board.paths), texts: shown.flatMap((m) => m.board.texts) };
-  const page = id.replace(/^(blaze|r|w|dark|final|v2)-/, "").replace(/-\d+$/, "");
-  const model = id.startsWith("blaze") ? "blaze" : "flare";
+  const page = id.replace(/^((blaze|r|w|dark|final|v[0-9])-)+/, "").replace(/-\d+$/, "");
+  const model = /(^|-)blaze-/.test(id) ? "blaze" : "flare";
   const key = answers[page];
   const checks = key && !id.startsWith("plain") ? score(key, board) : null;
   const ids = new Set(shown.map((m) => m.board.id));
