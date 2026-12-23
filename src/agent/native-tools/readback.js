@@ -27,22 +27,30 @@ async function appearance(args, _out, { os, run }) {
   return dark === (want === "dark") ? yes(`appearance read back as ${dark ? "dark" : "light"}`) : no(`appearance reads ${dark ? "dark" : "light"}`);
 }
 
-// The reminder the call made, by its id (reminders.js returns it): one lookup, not a scan of every list.
+// Open reminders of that name in the list the call says it added to: about 0.3 s on a test Mac. A scan of
+// every list took about 12 s there, and a lookup by id did not answer within 10 s.
 async function reminders(args, out, { run }) {
-  if (String(args.action) !== "add" || !args.title || !out.reminder_id) return null;
+  const list = /in list "([^"]+)"/.exec(out.text)?.[1];
+  if (String(args.action) !== "add" || !args.title || !list) return null;
   const due = parseDueDateTime(args.due_date, args.due_time);
   const got = await osascript(`tell application id "com.apple.reminders"
-    set r to reminder id ${asq(out.reminder_id)}
-    set d to due date of r
-    set w to "none"
-    if d is not missing value then set w to ((year of d) as text) & " " & (((month of d) as integer) as text) & " " & ((day of d) as text) & " " & ((hours of d) as text) & " " & ((minutes of d) as text)
-    return (name of r) & tab & w & tab & ((completed of r) as text)
+    set out to {}
+    repeat with r in (reminders of list ${asq(list)} whose name is ${asq(args.title)} and completed is false)
+      set d to due date of r
+      if d is missing value then
+        set end of out to "none"
+      else
+        set end of out to ((year of d) as text) & " " & (((month of d) as integer) as text) & " " & ((day of d) as text) & " " & ((hours of d) as text) & " " & ((minutes of d) as text)
+      end if
+    end repeat
+    set AppleScript's text item delimiters to linefeed
+    return out as text
   end tell`, 10000, run);
-  const [name, when, done] = got.split("\t");
-  if (name !== String(args.title) || done !== "false") return no(`the new reminder reads "${name}", completed ${done}`);
-  if (!due) return yes(`reminder "${name}" read back from Reminders`);
+  const found = got.split("\n").filter(Boolean);
+  if (!found.length) return no(`no open reminder named "${args.title}" in "${list}"`);
+  if (!due) return yes(`reminder "${args.title}" read back in "${list}"`);
   const want = [due.year, due.month, due.day, due.hours, due.minutes].join(" ");
-  return when === want ? yes(`reminder "${name}" due ${want} read back`) : no(`reminder "${name}" is due ${when}, not ${want}`);
+  return found.includes(want) ? yes(`reminder "${args.title}" due ${want} read back in "${list}"`) : no(`reminder "${args.title}" is due ${found.join(", ")}, not ${want}`);
 }
 
 async function pages(args, out, { run }) {
