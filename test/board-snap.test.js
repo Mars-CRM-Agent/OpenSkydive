@@ -1,0 +1,77 @@
+// Circles and underlines onto the printed words (src/point/snap.js): the planner's coordinates are often a word
+// off; the look's text recognition says where each word is.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { findText, snapItems } from "../src/point/snap.js";
+
+// Two printed lines, boxes in picture pixels: [text, x, y, w, h].
+const lines = [
+  { text: "June, the work left them exhausted, but the tomatoes", tokens: [["June,", 100, 200, 40, 18], ["the", 146, 200, 24, 18], ["work", 176, 200, 36, 18], ["left", 218, 200, 28, 18], ["them", 252, 200, 38, 18], ["exhausted,", 296, 200, 80, 18], ["but", 382, 200, 26, 18], ["the", 414, 200, 24, 18], ["tomatoes", 444, 200, 66, 18]] },
+  { text: "The garden taught us that patience is", tokens: [["The", 100, 240, 30, 18], ["garden", 136, 240, 52, 18], ["taught", 194, 240, 50, 18], ["us", 250, 240, 18, 18], ["that", 274, 240, 32, 18], ["patience", 312, 240, 64, 18], ["is", 382, 240, 14, 18]] },
+  { text: "thing in growing food.", tokens: [["thing", 100, 270, 40, 18], ["in", 146, 270, 14, 18], ["growing", 166, 270, 56, 18], ["food.", 228, 270, 38, 18]] },
+  { text: "7. 下列计算正确的是", tokens: [["7.", 100, 320, 14, 18], ["下", 120, 320, 18, 18], ["列", 140, 320, 18, 18]] },
+  { text: "C. a6 ÷ a2 = a4", tokens: [["C.", 120, 360, 18, 18], ["a6", 146, 360, 20, 18], ["÷", 172, 360, 12, 18]] },
+];
+
+test("text is found across tokens, punctuation and wrapped lines", () => {
+  assert.equal(findText(lines, "exhausted").length, 1);
+  assert.deepEqual(findText(lines, "exhausted")[0].lines[0].map((t) => t[0]), ["exhausted,"]);
+  const wrapped = findText(lines, "patience is thing in growing food");
+  assert.equal(wrapped[0].lines.length, 2);
+  assert.equal(findText(lines, "下列").length, 1);
+  assert.equal(findText(lines, "nowhere").length, 0);
+});
+
+test("a circle with text goes round that word, even a word off", () => {
+  const { items, snapped } = snapItems([{ type: "circle", x: 300, y: 209, r: 30, text: "exhausted" }], lines);
+  assert.deepEqual(snapped, [1]);
+  assert.equal(items[0].x, 336); assert.equal(items[0].y, 209);
+  assert.ok(items[0].rx > 40 && items[0].rx < 52 && items[0].r === undefined);
+});
+
+test("a small circle without text goes round the word next to its centre; one far from words stays", () => {
+  assert.equal(snapItems([{ type: "circle", x: 116, y: 371, r: 14 }], lines).items[0].x, 129);
+  const far = { type: "circle", x: 900, y: 900, r: 20 };
+  assert.deepEqual(snapItems([far], lines).items[0], far);
+  const onAxes = { type: "circle", on: "axes", x: 1, y: 2, r: 1 };
+  assert.deepEqual(snapItems([onAxes], lines).items[0], onAxes);
+});
+
+test("an underline goes under its line of print, or under each line its text spans", () => {
+  const drawn = snapItems([{ type: "underline", from: [98, 250], to: [400, 250] }], lines).items[0];
+  const near = (p, q) => assert.ok(Math.abs(p[0] - q[0]) < 0.5 && Math.abs(p[1] - q[1]) < 0.5, `${p} vs ${q}`);
+  near(drawn.from, [100, 260]); near(drawn.to, [396, 260]);
+  const wrapped = snapItems([{ type: "underline", from: [100, 255], to: [400, 255], text: "The garden taught us that patience is thing in growing food." }], lines).items[0];
+  assert.equal(wrapped.segments.length, 2);
+  near(wrapped.segments[1][0], [100, 290]); near(wrapped.segments[1][1], [266, 290]);
+});
+
+test("the 0-1000 grid of the hosted models converts both ways", () => {
+  const k = 1000 / 1600;
+  const { items } = snapItems([{ type: "circle", x: 300 * k, y: 209 * (1000 / 1000), r: 30 * k, text: "exhausted" }], lines,
+    { toItem: (v) => v * k, toItemY: (v) => v, fromItem: (v) => v / k, fromItemY: (v) => v });
+  assert.equal(Math.round(items[0].x / k), 336);
+});
+
+test("with text and no coordinates, a circle or underline is drawn where the text is printed", () => {
+  const { items, snapped } = snapItems([{ type: "circle", text: "exhausted" }, { type: "underline", text: "The garden taught" }, { type: "circle", text: "nowhere" }], lines);
+  assert.deepEqual(snapped, [1, 2]);
+  assert.equal(items[0].x, 336);
+  assert.equal(items[1].from[0], 100); assert.equal(items[1].to[0], 244);
+  assert.deepEqual(items[2], { type: "circle", text: "nowhere" }); // left for the board to name
+});
+
+test("a sentence the planner filled in is found by its first and last words", () => {
+  const hit = findText(lines, "The garden taught us that patience is the most important thing in growing food.");
+  assert.equal(hit.length, 1);
+  assert.deepEqual(hit[0].lines.map((l) => [l[0][0], l.at(-1)[0]]), [["The", "is"], ["thing", "food."]]);
+});
+
+test("an option letter goes round the option, not the same letter inside a longer printed word", () => {
+  const page = [
+    { text: "与 y 轴交于点B，O 为坐标原点", tokens: [["点", 300, 100, 18, 18], ["B，O", 318, 100, 30, 18]] },
+    { text: "B. 去掉点 (1, 2) 的直线", tokens: [["B.", 600, 200, 18, 18], ["去", 624, 200, 18, 18]] },
+  ];
+  const { items } = snapItems([{ type: "circle", text: "B" }], page);
+  assert.equal(items[0].x, 609);
+});

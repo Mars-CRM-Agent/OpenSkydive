@@ -67,7 +67,7 @@ export function snapUnderlines(look, paths) {
   if (!look?.grid) return 0;
   const k = look.dpi ?? 1, step = 2 * k;
   let moved = 0;
-  for (const p of paths.filter((x) => x.underline && x.pts.length >= 2)) {
+  for (const p of paths.filter((x) => x.underline && !x.snapped && x.pts.length >= 2)) {
     const xs = p.pts.map((q) => q[0]), y = p.pts.reduce((a, q) => a + q[1], 0) / p.pts.length;
     const band = (dy) => ({ x: Math.min(...xs), y: y + dy - k, w: Math.max(...xs) - Math.min(...xs), h: 2 * k });
     if (inkShare(look, band(0)) < 0.2) continue;
@@ -120,6 +120,27 @@ export function selfOverlaps(boxes) {
       out.push(`item ${t.item + 1} (text) overlaps item ${o.item + 1} (${o.kind})`);
       break;
     }
+  }
+  return out;
+}
+
+/**
+ * Working written in an empty area stays in it: a text block that starts in one of the look's empty areas and runs
+ * past its right edge (onto the page beside it, where white working on white paper cannot be read) is set smaller
+ * to fit, down to three quarters of its size; past that it is named. Returns {fitted, over} item numbers.
+ */
+export function fitToAreas(look, texts, boxes) {
+  const out = { fitted: [], over: [] };
+  if (!look?.empty?.length) return out;
+  const s = look.display.width / look.image.width, pad = 8 * (look.dpi ?? 1);
+  const areas = look.empty.map((a) => ({ x: look.display.x + a.x * s, y: look.display.y + a.y * s, w: a.w * s, h: a.h * s }));
+  for (const b of boxes.filter((x) => x.kind === "text")) {
+    const t = texts.find((x) => x.item === b.item);
+    const a = t && areas.find((r) => b.x >= r.x - pad && b.x < r.x + r.w && b.y >= r.y - pad && b.y < r.y + r.h);
+    if (!a || b.x + b.w <= a.x + a.w - pad) continue;
+    const k = Math.max(0.75, (a.x + a.w - pad - b.x) / b.w);
+    t.size = Math.round(t.size * k * 10) / 10; b.w *= k; b.h *= k;
+    (b.x + b.w <= a.x + a.w - pad + 1 ? out.fitted : out.over).push(b.item + 1);
   }
   return out;
 }

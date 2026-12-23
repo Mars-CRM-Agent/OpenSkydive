@@ -1,0 +1,132 @@
+// Circles and underlines on the words they mean (docs/screen-board.md). A planner's coordinates on a page picture
+// are often a word off; the look's text recognition (ocr-darwin.js, ocr-win32.js) knows where each word really is.
+// Before the items are built, in the picture's own space (pixels, or the 0-1000 grid):
+// - a circle with text ("exhausted", "C") goes round the nearest place that text is printed; without text, a small
+//   circle goes round the word under or next to its centre;
+// - an underline with text goes under that text, one stroke per printed line it spans; without text, it goes under
+//   the printed line it was drawn on, from the first to the last word it covers.
+// Items on axes, and circles far from any word, keep their coordinates.
+const fin = Number.isFinite;
+const norm = (s) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[\s.,;:!?'"“”‘’()（）、，。：；！？·]/g, "");
+const box = (ts) => {
+  const x0 = Math.min(...ts.map((t) => t[1])), y0 = Math.min(...ts.map((t) => t[2]));
+  return { x: x0, y: y0, w: Math.max(...ts.map((t) => t[1] + t[3])) - x0, h: Math.max(...ts.map((t) => t[2] + t[4])) - y0 };
+};
+
+/** Lines top to bottom, and left to right within a printed line (recognizers return pieces of one line apart). */
+export function readingOrder(lines) {
+  const top = (l) => Math.min(...l.tokens.map((t) => t[2])), h = (l) => Math.max(...l.tokens.map((t) => t[4]));
+  return [...lines].sort((a, b) => (Math.abs(top(a) - top(b)) < Math.min(h(a), h(b)) * 0.5 ? a.tokens[0][1] - b.tokens[0][1] : top(a) - top(b)));
+}
+
+/** Where `text` is printed: [{lines: [tokens of each printed line it spans]}], in reading order. A long text that is
+ * not printed word for word (a sentence whose blank the planner filled in) is found by its first and last words. */
+export function findText(lines, text) {
+  const exact = findExact(lines, text);
+  if (exact.length) return exact;
+  const words = String(text ?? "").match(/[\u3400-\u9fff]|[^\s\u3400-\u9fff]+/g) ?? [];
+  if (words.length < 6) return [];
+  const n = Math.min(3, Math.floor(words.length / 2)), heads = findExact(lines, words.slice(0, n).join(" ")), tails = findExact(lines, words.slice(-n).join(" "));
+  const out = [];
+  for (const h of heads) {
+    const start = h.lines[0][0], li = lines.findIndex((l) => l.tokens.includes(start));
+    const tail = tails.find((t) => { const lj = lines.findIndex((l) => l.tokens.includes(t.lines.at(-1).at(-1))); return lj >= li && lj <= li + 2; });
+    if (!tail) continue;
+    const end = tail.lines.at(-1).at(-1), lj = lines.findIndex((l) => l.tokens.includes(end));
+    const parts = [];
+    for (let k = li; k <= lj; k++) {
+      const ts = lines[k].tokens, a = k === li ? ts.indexOf(start) : 0, b = k === lj ? ts.indexOf(end) : ts.length - 1;
+      if (a <= b) parts.push(ts.slice(a, b + 1));
+    }
+    out.push({ lines: parts });
+  }
+  return out;
+}
+
+function findExact(lines, text) {
+  const want = norm(text);
+  if (!want) return [];
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    // The text may run on into the next two lines (a sentence that wraps).
+    const seq = [];
+    for (let j = i; j < Math.min(lines.length, i + 3); j++) for (const t of lines[j].tokens) seq.push({ t, line: j });
+    const keys = seq.map((s) => norm(s.t[0]));
+    for (let a = 0; a < seq.length && seq[a].line === i; a++) {
+      let acc = "";
+      for (let b = a; b < seq.length; b++) {
+        acc += keys[b];
+        if (!want.startsWith(acc) && !acc.startsWith(want) && !(b === a && keys[a].includes(want))) break;
+        if (acc.startsWith(want) || (b === a && keys[a].includes(want))) {
+          const parts = new Map();
+          for (const s of seq.slice(a, b + 1)) parts.set(s.line, [...(parts.get(s.line) ?? []), s.t]);
+          // exact: the match is whole words (an option's "B." for "B"), not part of a longer printed word ("B，O").
+          out.push({ lines: [...parts.values()], exact: acc === want });
+          break;
+        }
+      }
+    }
+  }
+  return out.sort((x, y) => Number(y.exact) - Number(x.exact));
+}
+
+/**
+ * Items with circles and underlines moved onto the printed words. ocr: the look's lines in picture pixels; toItem /
+ * fromItem convert between picture pixels and the items' space. Returns {items, snapped} (snapped: item numbers).
+ */
+export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fromItem = (v) => v, fromItemY = fromItem } = {}) {
+  if (!Array.isArray(items) || !ocr?.length) return { items, snapped: [] };
+  const lines = readingOrder(ocr.filter((l) => l.tokens?.length));
+  const all = lines.flatMap((l) => l.tokens);
+  const out = [], snapped = [];
+  items.forEach((it, i) => {
+    if (!it || typeof it !== "object" || it.on === "axes") return out.push(it);
+    const placed = fin(it.x) && fin(it.y);
+    if (it.type === "circle" && (placed || it.text)) {
+      // With text and no coordinates, the first place the text is printed.
+      const cx = placed ? fromItem(it.x) : 0, cy = placed ? fromItemY(it.y) : 0, r = fromItem(fin(it.r) ? it.r : fin(it.rx) ? it.rx : 18);
+      let target = null;
+      if (it.text) {
+        // Whole-word matches first; among them the one nearest the planner's spot (a part of a longer word counts 200 px further).
+        const hits = findText(lines, it.text).map((h) => ({ ...box(h.lines.flat()), far: h.exact ? 0 : 200 }));
+        const dist = (a) => (placed ? Math.hypot(a.x + a.w / 2 - cx, a.y + a.h / 2 - cy) : 0) + a.far;
+        target = hits.sort((a, b) => dist(a) - dist(b))[0] ?? null;
+        if (placed && target && Math.hypot(target.x + target.w / 2 - cx, target.y + target.h / 2 - cy) > Math.max(160, 4 * r)) target = null;
+      } else {
+        const near = all.map((t) => ({ t, d: Math.hypot(t[1] + t[3] / 2 - cx, t[2] + t[4] / 2 - cy) })).sort((a, b) => a.d - b.d)[0];
+        if (near && near.d <= Math.max(14, r * 1.5) && near.t[3] <= r * 3.2) target = box([near.t]);
+      }
+      if (!target) return out.push(it);
+      const padX = Math.max(6, target.h * 0.35), padY = Math.max(5, target.h * 0.4);
+      const { r: _r, ...rest } = it;
+      out.push({ ...rest, x: toItem(target.x + target.w / 2), y: toItemY(target.y + target.h / 2), rx: toItem(target.w / 2 + padX), ry: toItem(target.h / 2 + padY) });
+      snapped.push(i + 1);
+      return;
+    }
+    const drawn = Array.isArray(it.from) && Array.isArray(it.to) && [...it.from, ...it.to].every(fin);
+    if (it.type === "underline" && (drawn || it.text)) {
+      const fx = drawn ? fromItem(it.from[0]) : 0, tx = drawn ? fromItem(it.to[0]) : 0, y = drawn ? fromItemY((it.from[1] + it.to[1]) / 2) : 0;
+      let parts = null;
+      if (it.text) {
+        const hits = findText(lines, it.text);
+        const pick = !drawn ? hits[0] : hits.sort((a, b) => Math.abs(box(a.lines[0]).y - y) - Math.abs(box(b.lines[0]).y - y))[0];
+        if (pick) parts = pick.lines.map(box);
+      } else {
+        const line = lines.map((l) => box(l.tokens)).filter((b) => y >= b.y - b.h * 0.2 && y <= b.y + b.h * 1.8 && b.x < Math.max(fx, tx) && b.x + b.w > Math.min(fx, tx))
+          .sort((a, b) => Math.abs(a.y + a.h - y) - Math.abs(b.y + b.h - y))[0];
+        if (line) {
+          const l = lines.find((l2) => box(l2.tokens).y === line.y && box(l2.tokens).x === line.x);
+          const covered = l.tokens.filter((t) => t[1] + t[3] > Math.min(fx, tx) + 2 && t[1] < Math.max(fx, tx) - 2);
+          if (covered.length) parts = [box(covered)];
+        }
+      }
+      if (!parts?.length) return out.push(it);
+      const segments = parts.map((p) => { const yy = toItemY(p.y + p.h + Math.max(2, p.h * 0.12)); return [[toItem(p.x), yy], [toItem(p.x + p.w), yy]]; });
+      out.push({ ...it, from: segments[0][0], to: segments[0][1], segments, snapped: true });
+      snapped.push(i + 1);
+      return;
+    }
+    out.push(it);
+  });
+  return { items: out, snapped };
+}

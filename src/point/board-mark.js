@@ -6,7 +6,11 @@
 import { randomUUID } from "node:crypto";
 import { buildBoard, bounds, spaceOf, textCorners } from "./board.js";
 import { bgAt, nudgeTexts, placementWarnings } from "./check.js";
-import { relocateTexts, seatOnBlanks, selfOverlaps, snapUnderlines } from "./place.js";
+import { fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, snapUnderlines } from "./place.js";
+import { snapItems } from "./snap.js";
+
+// How long items wait for the look's words before they are drawn without them (they are usually ready long before).
+export const OCR_WAIT_MS = 3000;
 import { dump, forgetLook, latestLook, takeLook } from "./look.js";
 import { CLEAR_EVENT } from "./board-clear.js";
 
@@ -21,25 +25,30 @@ export async function boardLook({ norm = false, take } = {}) {
 }
 
 /** Draws the items; returns the text the planner reads. */
-export function boardItems(args, emit, { look = latestLook(), os = process.platform } = {}) {
+export async function boardItems(args, emit, { look = latestLook(), os = process.platform } = {}) {
   const sp = spaceOf(look, { norm: !!look?.norm, dpi: look?.dpi ?? (os === "win32" ? 1.5 : 1) });
-  const { paths, texts, warnings, boxes } = buildBoard(args.items, sp, { bg: (x, y) => bgAt(look, x, y) });
+  // Circles and underlines onto the printed words they mean (snap.js), in the items' own space.
+  const w0 = Date.now(), words = look?.ocr ? await Promise.race([look.ocr, new Promise((r) => setTimeout(r, OCR_WAIT_MS, null))]) : null, ocrWait = Date.now() - w0;
+  const kx = look?.norm ? 1000 / look.image.width : 1, ky = look?.norm ? 1000 / look.image.height : 1;
+  const { items, snapped } = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky });
+  const { paths, texts, warnings, boxes } = buildBoard(items, sp, { bg: (x, y) => bgAt(look, x, y) });
   if (!paths.length && !texts.length) return `error: nothing to draw${warnings.length ? `: ${warnings.join("; ")}` : ""}`;
   // Fixes before anything shows (place.js): underlines under their print, text off the print.
   snapUnderlines(look, paths);
   if (look) seatOnBlanks(look, texts, boxes);
+  const fit = look ? fitToAreas(look, texts, boxes) : { fitted: [], over: [] };
   const moved = look ? [...nudgeTexts(look, texts, boxes), ...relocateTexts(look, texts, boxes)] : [];
   const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
   const anchor = look?.window ? { id: look.window.id, pid: look.window.pid, x: look.window.x, y: look.window.y, width: look.window.width, height: look.window.height } : null;
   const board = { id: randomUUID().slice(0, 8), paths, texts, ...(anchor && { anchor }) };
   emit({ type: "mark", shape: "board", x: Math.round(all.x + all.w / 2), y: Math.round(all.y + all.h / 2), ...(args.clear === true && { clear: true }), board });
   const placed = look ? placementWarnings(look, boxes, texts) : [];
-  const notes = [...warnings, ...placed, ...selfOverlaps(boxes)];
+  const notes = [...warnings, ...placed, ...selfOverlaps(boxes), ...fit.over.map((n) => `item ${n} (text) runs out of its empty area onto the page: break its long lines`)];
   // One fix call per look: after it, what is left is reported, not asked for again (each call costs a model turn).
   const ask = notes.length > 0 && !(look?.fixes > 0);
   if (ask && look) look.fixes = 1;
   const shifted = moved.length ? `Text item(s) ${[...new Set(moved)].join(", ")} were moved off the print. ` : "";
-  dump(`${Date.now()}-board`, { look: look?.at ?? null, notes, moved, ask, board });
+  dump(`${Date.now()}-board`, { look: look?.at ?? null, items: args.items, notes, moved, ask, snapped, ocr_ms: look?.ocrMs ?? null, ocr_wait_ms: ocrWait, words: words?.length ?? null, board });
   const where = look ? "on the screen" : "at those screen coordinates (no look was taken, so they are screen coordinates)";
   return `ok: ${texts.length} text block(s) and ${paths.length} stroke(s) are drawn ${where} and stay until the user clears them. ${shifted}` +
     (ask ? `Fix now: ${notes.join("; ")}. Call mark_screen once more with clear true and every item, these moved to free space; then answer. ` : `${notes.length ? `Left as drawn: ${notes.join("; ")}. ` : ""}Do not look again to check; answer in one short sentence. `) +
@@ -56,7 +65,7 @@ export function boardClear(emit) {
 /** markScreen's board branch, or null when the call is a classic mark (ring, shape, strokes). */
 export async function boardCall(args, emit, { os, norm = false, take } = {}) {
   if (args.look === true) return boardLook({ norm, take });
-  if (Array.isArray(args.items)) return boardItems(args, emit, { os });
+  if (Array.isArray(args.items)) return await boardItems(args, emit, { os });
   if (args.clear === true && !fin(args.x) && !args.strokes) return boardClear(emit);
   return null;
 }

@@ -109,3 +109,18 @@ test("擦掉 wipes the board with no model turn", async () => {
   assert.equal(published[0].type, "mark"); assert.equal(published[0].clear, true);
   assert.equal(published[1].type, "final");
 });
+
+test("working that runs out of its empty area onto the page is set smaller to fit, or named", async () => {
+  forgetLook();
+  await takeLook({ take, encode });
+  const events = [];
+  // The dark area is x 0-200 of the picture (screen 0-100): a line of about 120 points would run onto the page.
+  const text = await markScreen({ args: { items: [
+    { type: "text", x: 10, y: 120, text: "1. x + 3 ≥ 0 ⇒ x ≥ -3 so", size: 20, color: "white" },
+    { type: "text", x: 10, y: 160, text: "a much longer line of working that cannot fit at all", size: 20, color: "white" },
+  ] }, emit: (e) => events.push(e) });
+  const [fitted, long] = events[0].board.texts;
+  assert.ok(fitted.size < 10 && fitted.size >= 7.5, `set smaller: ${fitted.size}`);
+  assert.equal(long.size, 7.5);
+  assert.match(text, /item 2 \(text\) runs out of its empty area/);
+});

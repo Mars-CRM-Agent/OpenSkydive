@@ -4,12 +4,15 @@
 // which cells hold print. From the grid come the empty areas named to the planner and the placement check
 // (check.js). Platform capture: look-darwin.js, look-win32.js. OPENSKYDIVE_LOOK_FILE (a PNG, with
 // OPENSKYDIVE_LOOK_DISPLAY "x,y,width,height") stands in for the screen in offline runs (bench/board).
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decodePng, encodePng, resize } from "../executor/native/png.js";
 import { encodeShot } from "../agent/shots.js";
 import { lookDarwin } from "./look-darwin.js";
 import { lookWin32 } from "./look-win32.js";
+import { ocrDarwin } from "./ocr-darwin.js";
+import { ocrWin32 } from "./ocr-win32.js";
+import { tmpdir } from "node:os";
 
 export const LOOK_WIDTH = 1600, CELL = 10;
 let latest = null;
@@ -23,6 +26,9 @@ function fileLook({ width: w = LOOK_WIDTH } = {}) {
   const png = encodePng(full.width > w ? resize(full, w) : full);
   return { display, dpi: 1, window: null, png };
 }
+
+// The words on the picture (snap.js), read while the planner thinks; none in unit tests, which pass their own.
+export const platformOcr = (os = process.platform) => (process.env.NODE_TEST_CONTEXT ? null : os === "darwin" ? ocrDarwin : os === "win32" ? ocrWin32 : null);
 
 // Unit tests (node --test) never capture the real screen: they pass their own take.
 export const platformLook = (os = process.platform) => (process.env.OPENSKYDIVE_LOOK_FILE ? fileLook : process.env.NODE_TEST_CONTEXT ? null
@@ -88,7 +94,7 @@ export function emptyAreas(grid, { max = 5, minW = 150, minH = 90 } = {}) {
  * Takes a look: {text, image} for the planner, and keeps the look for the items that follow. norm: the planner
  * answers on a 0-1000 grid. take: the platform capture (test seam).
  */
-export async function takeLook({ norm = false, take = platformLook(), encode = encodeShot } = {}) {
+export async function takeLook({ norm = false, take = platformLook(), encode = encodeShot, ocr = platformOcr() } = {}) {
   if (!take) throw new Error(`the screen board is not available on ${process.platform}`);
   const shot = await take({ width: LOOK_WIDTH });
   const img = decodePng(shot.png);
@@ -101,9 +107,19 @@ export async function takeLook({ norm = false, take = platformLook(), encode = e
   look.empty = emptyAreas(grid);
   latest = look;
   dump(`${look.at}-look`, { display: look.display, dpi: look.dpi, window: look.window, image, empty: look.empty, norm }, shot.png);
+  if (ocr) look.ocr = readWords(ocr, shot.png, image, look);
   let jpeg;
   try { jpeg = await encode(shot.png, img.width); } catch { jpeg = shot.png; }
   return { look, text: lookText(look), image: jpeg };
+}
+
+// Recognizes the picture's words in the background: resolves to the lines (or null), and notes how long it took.
+function readWords(ocr, png, image, look) {
+  const file = join(tmpdir(), `osd-look-ocr-${process.pid}-${look.at}.png`), t0 = Date.now();
+  writeFileSync(file, png);
+  return Promise.resolve().then(() => ocr(file, image.width, image.height))
+    .then((lines) => { look.ocrMs = Date.now() - t0; return lines; }, () => null)
+    .finally(() => rmSync(file, { force: true }));
 }
 
 /** OPENSKYDIVE_BOARD_DUMP=<dir>: each look's picture and facts, and each board with its checks, for test reports. */
