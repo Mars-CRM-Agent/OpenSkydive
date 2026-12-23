@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The everyday-tasks benchmark on openskydive.bot: ten recorded Mac tasks, OpenSkydive vs Skydive (ChatGPT
-// app) vs Freefall, one take each, pass by independent readback.
+// app) vs Freefall, one kept take each (OpenSkydive: the median of its round's takes), pass by independent readback.
 //   node bench/site-everyday.js <summary.json> [--clips <dir>] [--upload] [--media <URL/>]
 // <summary.json> is what bench/compare-video/summary.js wrote. --clips <dir> holds the public side-by-side
 // clips (<scenario>.mp4, compose.js --dest): their last frames become the posters in site/assets/bench/everyday/,
@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { EVERYDAY } from "./site-strings-everyday.js";
 import { markdown, overviewPage, scenarioPage } from "./site-everyday-page.js";
+import { loadCost } from "./everyday-cost.js";
 
 const ROOT = new URL("../", import.meta.url).pathname;
 const SITE = `${ROOT}site/`;
@@ -73,11 +74,18 @@ const split = (results, tool) => [...new Set(results.filter((r) => r.tool === to
   .map((n) => ({ round: n, ids: results.filter((r) => r.tool === tool && r.round === n).map((r) => r.scenario_id) }));
 // The metrics with task names in L's language (the page text formats them).
 export const named = (m, L) => ({ ...m, osdSplit: m.osdSplit.map((p) => ({ ...p, names: p.ids.map((id) => L.scen[id][0]) })),
-  ffSplit: m.ffSplit.map((p) => ({ ...p, names: p.ids.map((id) => L.scen[id][0]) })) });
+  ffSplit: m.ffSplit.map((p) => ({ ...p, names: p.ids.map((id) => L.scen[id][0]) })),
+  na: (m.na ?? []).map((x) => ({ ...x, name: L.tool[x.tool], task: L.scen[x.id][0] })) });
 
-export function dataset(sum, notes, media) {
+// A take marked Not applicable (bench/results/everyday-not-applicable.json) stays published as recorded but leaves
+// its tool's score: passes, total and median count the applicable takes only.
+const NA_FILE = `${ROOT}bench/results/everyday-not-applicable.json`;
+export const applies = (r) => !r.not_applicable;
+
+export function dataset(sum, notes, media, na = existsSync(NA_FILE) ? JSON.parse(readFileSync(NA_FILE, "utf8")) : {}) {
   const EN = EVERYDAY.en, round = sum.round;
   const note = (r) => notes[`${r.take}@${r.started_at}`];
+  const naOf = (r) => { const x = na[`${r.scenario}-${r.tool}`]; return x ? { since: x.since, reason: x.en, reason_i18n: { en: x.en, "zh-CN": x["zh-CN"], "zh-TW": x["zh-TW"] } } : null; };
   const results = sum.results.map((r) => ({
     tool: r.tool, tool_name: EN.tool[r.tool], version: r.version, model: r.model,
     input_mode: r.tool === "osd" ? "api" : r.input_route === "voice" ? "voice" : "typed",
@@ -89,25 +97,27 @@ export function dataset(sum, notes, media) {
     confirmations: confirmMode(r), confirm_policy: r.confirm_policy,
     would_confirm: r.would_confirm, would_confirm_count: confirmMode(r) === "off" ? r.would_confirm?.length ?? null : null,
     video_url: `${media}${clipName(sum, r.scenario)}.mp4`, page_url: page("", r.scenario),
-    round: toolRound(r), recorded_at: r.started_at,
+    round: toolRound(r), recorded_at: r.started_at, ...(naOf(r) && { not_applicable: naOf(r) }),
+    ...(r.reps?.length > 1 && { takes_in_round: r.reps.map((x) => ({ pass: x.pass, seconds: sec(x.ms), recorded_at: x.started_at })) }),
   }));
   const tools = TOOLS.map((t) => {
-    const rs = results.filter((r) => r.tool === t);
-    return { id: t, name: EN.tool[t], versions: [...new Set(rs.map((r) => r.version))], models: [...new Set(rs.map((r) => r.model))],
-      input_mode: rs[0]?.input_mode, input: EN.input[t], round: t === "osd" ? round : 1, recorded: dates(rs.map((r) => r.recorded_at)),
-      passes: rs.filter((r) => r.pass).length, total: rs.length, median_pass_seconds: median(rs.filter((r) => r.pass).map((r) => r.seconds)) };
+    const all = results.filter((r) => r.tool === t), rs = all.filter(applies);
+    return { id: t, name: EN.tool[t], versions: [...new Set(all.map((r) => r.version))], models: [...new Set(all.map((r) => r.model))],
+      input_mode: all[0]?.input_mode, input: EN.input[t], round: t === "osd" ? round : 1, recorded: dates(all.map((r) => r.recorded_at)),
+      passes: rs.filter((r) => r.pass).length, total: rs.length, not_applicable: all.length - rs.length, median_pass_seconds: median(rs.filter((r) => r.pass).map((r) => r.seconds)) };
   });
-  const history = sum.history.map((h) => ({ round: h.round, passes: h.passes, takes: h.takes, versions: h.versions, models: h.models,
+  const history = sum.history.map((h) => ({ round: h.round, passes: h.passes, takes: h.takes, takes_per_task: h.reps ?? 1, versions: h.versions, models: h.models,
     results: Object.fromEntries(Object.entries(h.results).map(([id, x]) => [id, { pass: x.pass, seconds: sec(x.ms) }])) }));
   const scenarios = sum.scenarios.map((id) => ({ id, title: EN.scen[id][0], instruction: sum.instructions[id], readback_criterion: plain(EN.scen[id][1]),
     page_url: page("", id), clip: clipName(sum, id), video_url: `${media}${clipName(sum, id)}.mp4`, poster_url: `${ORIGIN}/${POSTERS}${clipName(sum, id)}.jpg`,
     duration_seconds: clipDuration(id), duration: isoDuration(clipDuration(id)),
-    results: results.filter((r) => r.scenario_id === id).map(({ tool, pass, seconds, time_label, reason }) => ({ tool, pass, seconds, time_label, reason })),
+    results: results.filter((r) => r.scenario_id === id).map(({ tool, pass, seconds, time_label, reason, not_applicable }) => ({ tool, pass, seconds, time_label, reason, ...(not_applicable && { not_applicable }) })),
     openskydive_history: history.map((h) => ({ round: h.round, ...(h.results[id] ?? { pass: null, seconds: null }) })) }));
   const osd = tools.find((t) => t.id === "osd"), base = results.filter((r) => r.tool !== "osd");
   const ranked = [...tools].sort((a, b) => b.passes - a.passes || (a.median_pass_seconds ?? 1e9) - (b.median_pass_seconds ?? 1e9));
-  const m = { n: scenarios.length, round, osdDates: span(osd.recorded), baseDates: span(dates(base.map((r) => r.recorded_at))),
-    osdBuilds: osd.versions, osdModels: osd.models, osdSplit: split(results, "osd"), ffSplit: split(results, "freefall"), ranked: ranked.map((t) => ({ name: t.name, passes: t.passes, total: t.total, median: t.median_pass_seconds })) };
+  const m = { n: scenarios.length, round, osdReps: sum.history.at(-1)?.reps ?? 1, osdDates: span(osd.recorded), baseDates: span(dates(base.map((r) => r.recorded_at))),
+    osdBuilds: osd.versions, osdModels: osd.models, osdSplit: split(results, "osd"), ffSplit: split(results, "freefall"), ranked: ranked.map((t) => ({ name: t.name, passes: t.passes, total: t.total, median: t.median_pass_seconds })),
+    na: results.filter((r) => !applies(r)).map((r) => ({ tool: r.tool, id: r.scenario_id, since: r.not_applicable.since })) };
   const discarded = [];
   for (const x of sum.discarded) {
     const row = discarded.find((y) => y.tool === x.tool && y.reason === x.category) ?? discarded[discarded.push({ tool: x.tool, reason: x.category, takes: 0, recorded: 0 }) - 1];
@@ -119,7 +129,7 @@ export function dataset(sum, notes, media) {
     name: "OpenSkydive everyday-tasks benchmark: OpenSkydive vs Skydive (ChatGPT app) vs Freefall on 10 recorded macOS tasks",
     summary: EN.sentence(named(m, EN)), page: page(""), json: `${ORIGIN}/benchmarks/everyday.json`, markdown: `${ORIGIN}/benchmarks/everyday.md`,
     date_modified: sum.date, round,
-    method: { same_instruction: true, takes_per_tool_and_task: 1, timeout_s: 180, readback_interval_ms: 250,
+    method: { same_instruction: true, takes_per_tool_and_task: { osd: m.osdReps, skydive: 1, freefall: 1 }, kept_take: "the only take; for a round with several takes per task, the median take (a FAIL counts as slower than any pass), never the fastest", timeout_s: 180, readback_interval_ms: 250,
       pass: "independent readback of the app state; a tool's own answer never counts",
       time: "seconds from the end of the instruction (OpenSkydive: the request; Freefall: Return; Skydive: the end of the spoken sentence) to the start of the first passing readback; a FAIL shows when the take ended (180 s cap, or 10 s after the tool said it was done)",
       inputs: Object.fromEntries(TOOLS.map((t) => [t, EN.input[t]])), notes: EN.m,
@@ -131,9 +141,10 @@ export function dataset(sum, notes, media) {
       take: "node bench/compare-video/take.js <scenario> <osd|skydive|freefall> --out <dir>",
       summary: "node bench/compare-video/summary.js --base <first round dir> --round <n>=<dir>... --out summary.json",
       site: "node bench/site-everyday.js summary.json --clips <public clip dir> --upload" },
-    videos: { note: "one real run per tool, side by side, synced at the instruction, not sped up; personal text and OpenSkydive's voice bar blurred; one take, no dark variant",
+    videos: { note: "one real run per tool (OpenSkydive: its median take of the round), side by side, synced at the instruction, not sped up; personal text and OpenSkydive's voice bar blurred; no dark variant",
       base_url: media },
     limits: EN.l(named(m, EN)), metrics: m,
+    ...(loadCost() && { cost: loadCost() }), // bench/everyday-cost.js: cost per task
   };
 }
 
@@ -173,7 +184,7 @@ ${alt(id)}
 
 function llms(d) {
   const top = `- [10 everyday Mac tasks on video: OpenSkydive vs Skydive vs Freefall](${d.page}): ${d.summary} One page per task with the instruction, the readback, each tool's result and the side-by-side video. Machine-readable: [everyday.json](${d.json}) (one row per take: tool, version, model, input mode, scenario, instruction, readback criterion, pass, seconds, reason, video URL, page URL, round, recorded_at) and [everyday.md](${d.markdown}).`;
-  const rows = d.scenarios.map((s) => `  - [${s.title}](${s.page_url}): ${s.results.map((r) => `${d.tools.find((t) => t.id === r.tool).name} ${r.pass ? "PASS" : "FAIL"} ${r.seconds} s`).join(", ")}`);
+  const rows = d.scenarios.map((s) => `  - [${s.title}](${s.page_url}): ${s.results.map((r) => `${d.tools.find((t) => t.id === r.tool).name} ${r.not_applicable ? `N/A since v${r.not_applicable.since} (recorded ${r.pass ? "PASS" : "FAIL"} ${r.seconds} s)` : `${r.pass ? "PASS" : "FAIL"} ${r.seconds} s`}`).join(", ")}`);
   return [top, ...rows].join("\n");
 }
 

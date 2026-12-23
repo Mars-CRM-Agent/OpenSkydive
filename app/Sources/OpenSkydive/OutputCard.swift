@@ -121,6 +121,7 @@ struct OutputCard: View {
                 .help(model.outputOpen ? "Collapse the output" : "Expand the output")
                 if model.offersSignIn && !model.outputOpen { signIn }
                 if model.offersPermissions && !model.outputOpen { allow }
+                if let id = model.offersBrowser, !model.outputOpen { turnOn(id) }
                 if model.phase == .running {
                     PillChevron(open: model.outputOpen).foregroundStyle(.secondary)
                 }
@@ -156,6 +157,20 @@ struct OutputCard: View {
         .buttonStyle(.plain)
         .fixedSize()
         .help("Open the permissions page")
+    }
+
+    /// A task refused in a browser that is off (issue #65): one press asks to confirm, then turns that browser on.
+    /// Never on by itself; the user runs the task again afterwards.
+    private func turnOn(_ id: String) -> some View {
+        let name = BrowserControl.names[id] ?? id
+        return Button { if BrowserControl.confirmAndEnable(id, name: name) { model.offersBrowser = nil } } label: {
+            Text("Turn On \(name)…").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .background(Capsule().fill(Color.white.opacity(0.18)))
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help(String(ui: "Let OpenSkydive click and type in \(name). You can turn it off in Settings › Browsers."))
     }
 
     private var transcript: some View {

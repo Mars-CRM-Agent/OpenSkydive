@@ -160,6 +160,19 @@ impl Uia {
         Ok(w.lines.join("\n"))
     }
 
+    /// `typetarget`: the element with the keyboard focus, when it belongs to this app: (found, is a password box,
+    /// localized control type). A background window holds no keyboard focus, so it reports not found.
+    pub fn focus(&self, app: &ResolvedApp) -> Result<(bool, bool, String), OpError> {
+        let Ok(el) = (unsafe { self.auto.GetFocusedElement() }) else { return Ok((false, false, String::new())) };
+        let pid = unsafe { el.CurrentProcessId() }.unwrap_or(0) as u32;
+        if pid != app.pid {
+            return Ok((false, false, String::new()));
+        }
+        let secure = unsafe { el.CurrentIsPassword() }.map(|b| b.as_bool()).unwrap_or(false);
+        let role = unsafe { el.CurrentLocalizedControlType() }.map(|b| b.to_string()).unwrap_or_default();
+        Ok((true, secure, role))
+    }
+
     pub fn element(&self, pid: u32, index: i64) -> Result<IUIAutomationElement, OpError> {
         let store = lock(&shared().store);
         let list = store.get(&pid).ok_or_else(|| OpError::NotFound("no ax of this app yet".into()))?;

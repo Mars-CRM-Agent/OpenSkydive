@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
@@ -141,35 +142,9 @@ public static class WindowChrome
         return b;
     }
 
-    /// <summary>Compact macOS-style neutral switch (34x19 track, 15px white thumb, no blue WinUI chrome; W3).</summary>
-    public static Border MakeMacSwitch(bool initial, Action<bool> onChanged)
-    {
-        var isOn = initial;
-        var thumb = new Border
-        {
-            Width = 15,
-            Height = 15,
-            CornerRadius = new CornerRadius(7.5),
-            Background = new SolidColorBrush(Colors.White),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var track = new Border
-        {
-            Width = 34,
-            Height = 19,
-            CornerRadius = new CornerRadius(9.5),
-            Padding = new Thickness(2),
-            Child = thumb
-        };
-        void Sync()
-        {
-            track.Background = new SolidColorBrush(isOn ? Hex(0x5E5E62) : Hex(0x363638));
-            thumb.HorizontalAlignment = isOn ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-        }
-        Sync();
-        track.PointerPressed += (_, _) => { isOn = !isOn; Sync(); onChanged(isOn); };
-        return track;
-    }
+    /// <summary>Compact macOS-style neutral switch (34x19 track, 15px white thumb, no blue WinUI chrome; W3), reachable by
+    /// UI Automation and the keyboard (<see cref="MacSwitch"/>).</summary>
+    public static MacSwitch MakeMacSwitch(bool initial, Action<bool> onChanged) => new(initial, onChanged);
 
     /// <summary>Borderless macOS-style popup button (value text + subtle up-down chevron; W3).</summary>
     public static Button MakeMacPopup(string[] items, int selectedIndex, Action<int> onSelected)
@@ -218,23 +193,24 @@ public static class WindowChrome
         };
     }
 
-    /// <summary>Neutral grey ticked slider matching macOS Settings (no blue accent; W3).</summary>
-    public static Grid MakeMacSlider(double min, double max, double step, double value, bool enabled, Action<double>? onChanged)
+    /// <summary>Neutral grey ticked slider matching macOS Settings (no blue accent; W3). <paramref name="ticks"/> off for a
+    /// fine range (2–60 s), where macOS draws none either.</summary>
+    public static Grid MakeMacSlider(double min, double max, double step, double value, bool enabled, Action<double>? onChanged, bool ticks = true)
     {
         const double width = 176;
         var grid = new Grid { Width = width, Height = 22, Opacity = enabled ? 1.0 : 0.45 };
 
-        var ticks = new Canvas { Width = width, Height = 22, IsHitTestVisible = false };
+        var tickRow = new Canvas { Width = width, Height = 22, IsHitTestVisible = false };
         var steps = Math.Max(1, (int)Math.Round((max - min) / step));
-        for (var i = 0; i <= steps; i++)
+        for (var i = 0; ticks && i <= steps; i++)
         {
             var tx = 7 + (width - 14) * i / steps;
             var tick = new Border { Width = 1, Height = 5, Background = new SolidColorBrush(Color.FromArgb(72, 255, 255, 255)) };
             Canvas.SetLeft(tick, tx);
             Canvas.SetTop(tick, 14);
-            ticks.Children.Add(tick);
+            tickRow.Children.Add(tick);
         }
-        grid.Children.Add(ticks);
+        grid.Children.Add(tickRow);
 
         var track = new Border
         {
@@ -409,6 +385,9 @@ public static class WindowChrome
         Grid.SetColumn(left, 0);
         grid.Children.Add(left);
 
+        // A switch has no text of its own: the row names it for screen readers and UI Automation.
+        if (control is MacSwitch && string.IsNullOrEmpty(AutomationProperties.GetName(control))) AutomationProperties.SetName(control, label);
+        if (control is MacSwitch && !string.IsNullOrEmpty(subtitle) && string.IsNullOrEmpty(AutomationProperties.GetHelpText(control))) AutomationProperties.SetHelpText(control, subtitle);
         control.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(control, 1);
         grid.Children.Add(control);

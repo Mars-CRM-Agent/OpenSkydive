@@ -60,7 +60,7 @@ export class Shots {
     if (!size) return png;
     this.sizes.set(key(app), { width: size.width, height: size.height });
     const width = keepSize ? size.width : Math.min(size.width, this.maxWidth);
-    if (width === size.width && png.length <= SMALL_BYTES) { this.scales.set(key(app), 1); return png; }
+    if (width === size.width && (size.mime === "image/jpeg" || png.length <= SMALL_BYTES)) { this.scales.set(key(app), 1); return png; }
     let out;
     try { out = await this.encode(png, width); } catch { out = png; }
     const seen = imageSize(out)?.width ?? size.width;

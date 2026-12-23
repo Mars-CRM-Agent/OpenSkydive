@@ -35,11 +35,27 @@ public sealed class AppPrefs
     public string DoubaoAppId { get; set; } = "";
     public string Vocabulary { get; set; } = "";
     public bool VoiceRewrite { get; set; } = true;
-    /// <summary>Speak command bar replies aloud using the system speech synthesizer.</summary>
+    /// <summary>A pointing word heard while listening ("this", "这个") takes a point shot where the pointer is (PointMarks).</summary>
+    public bool PointShots { get; set; } = true;
+    /// <summary>A left click while listening also takes a point shot there; the click still reaches the app under it.</summary>
+    public bool PointClickMarks { get; set; } = true;
+    /// <summary>How point shots are forwarded when the user asks: "background" (Orca bot or terminal, the model) or "paste" (into the app named).</summary>
+    public string PointForwardMode { get; set; } = "background";
+    /// <summary>Mars Voice moves to an on-device model when it cannot serve a take (src/voice/fallback.js).</summary>
+    public bool VoiceFallback { get; set; } = true;
+    /// <summary>Voice feedback (HudModel.Speech): on by default since 2026-12-21.</summary>
     public bool SpeakReplies { get; set; }
+    /// <summary>Loudness of the live model's voice, 0.1 to 1 (change_settings voice_volume: "小声一点").</summary>
+    public double VoiceVolume { get; set; } = 1.0;
+    /// <summary>1 once SpeakReplies was turned on as the new default (AppPrefs.Load).</summary>
+    public int VoiceFeedbackDefaults { get; set; }
     public bool AutoDownloadUpdates { get; set; } = true;
-    /// <summary>Seconds a finished run's result stays on screen before it fades (OutputExpiry, 2–10).</summary>
-    public int MessageSeconds { get; set; } = 5;
+    /// <summary>Seconds a finished run's result stays on screen before it fades (OutputExpiry, 2–60).</summary>
+    public int MessageSeconds { get; set; } = 20;
+    /// <summary>1 once MessageSeconds moved from the old 5 s default to 20 s: a value the user picked stays.</summary>
+    public int MessageDefaults { get; set; }
+    /// <summary>Results show under the command bar or RunBadge, where the user looks (default); off: where the run acted.</summary>
+    public bool ResultsAtBar { get; set; } = true;
     /// <summary>Voice mode sends what was heard after this many seconds of quiet (UtterancePause, 1-4; issue #49).</summary>
     public double VoicePause { get; set; } = 2;
     /// <summary>Mars Voice was picked once for this PC (MarsVoice): a later pick of the user's stands.</summary>
@@ -107,9 +123,14 @@ public sealed class AppPrefs
                 if (loaded != null)
                 {
                     loaded.HudScale = ClampScale(loaded.HudScale);
-                    loaded.MessageSeconds = Math.Clamp(loaded.MessageSeconds, 2, 10);
+                    // Every saved file holds MessageSeconds; the old default 5 moves to the new one once.
+                    if (loaded.MessageDefaults < 1) { if (loaded.MessageSeconds == 5) loaded.MessageSeconds = 20; loaded.MessageDefaults = 1; }
+                    loaded.MessageSeconds = Math.Clamp(loaded.MessageSeconds, 2, 60);
                     loaded.VoicePause = OpenSkydive.CommandBar.UtterancePause.Clamp(loaded.VoicePause);
                     if (loaded.ShortcutDefaults < 1) MigrateLauncher(loaded);
+                    // 2026-12-21: "Speak replies aloud" became voice feedback, on by default; files saved before it was
+                    // offered as such turn it on once.
+                    if (loaded.VoiceFeedbackDefaults < 1) { loaded.SpeakReplies = true; loaded.VoiceFeedbackDefaults = 1; }
                     return loaded;
                 }
             }
@@ -117,7 +138,7 @@ public sealed class AppPrefs
         catch { }
         // First launch: the installer's "Start OpenSkydive when I sign in" choice (the Run value) is the default, so
         // StartupRegistrar.Apply at launch keeps it instead of removing it.
-        return new AppPrefs { StartAtLogin = StartupRegistrar.IsEnabled(), ShortcutDefaults = 1 };
+        return new AppPrefs { StartAtLogin = StartupRegistrar.IsEnabled(), ShortcutDefaults = 1, MessageDefaults = 1, SpeakReplies = true, VoiceFeedbackDefaults = 1 };
     }
 
     /// <summary>Before 0.1.6 the launcher default was Ctrl+Space, which Microsoft Pinyin swallows, so the bar did not

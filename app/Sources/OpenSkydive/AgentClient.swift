@@ -2,7 +2,7 @@
 //   POST /agent {instruction, context?, thread?} -> {run_id, thread_id}
 //   POST /agent/steer {run_id?, text, context?} -> {run_id}   (a finished run continues as a new run)
 //   POST /agent/stop {run_id?}                 GET /events (SSE, one JSON object per `data:` line)
-//   POST /agent/intent {text} -> {instruction, reason}   (is a voice take meant for the agent?)
+//   POST /agent/intent {text, spoken?} -> {instruction, reason, voice_feedback?}   (is a voice take meant for the agent?)
 // Decoding is tolerant: unknown fields are ignored and a step's target may arrive as `point: [x, y]`
 // or as `x`/`y`. Screen points use a top-left origin on the main display.
 import Foundation
@@ -13,6 +13,11 @@ enum AgentEvent {
     case text(runID: String?, delta: String)
     /// `code`: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).
     case final(runID: String?, ok: Bool, text: String, code: String? = nil)
+    /// Spoken feedback: the live-video planner's own voice (src/agent/voiceout.js, AgentClient+Speech.swift).
+    case voice(VoiceChunk)
+    /// What the planner drew on screen (mark_screen, src/point/mark.js): global points, shown for `seconds`; no strokes
+    /// is a numbered ring at `point`, else red pen strokes (a box, an arrow, an underline, freehand).
+    case mark(runID: String?, point: CGPoint, label: String?, seconds: Double, strokes: [[CGPoint]])
 }
 
 /// `refused`: the service will not start it until the user acts; "permission" is a hosted run while the macOS helper
@@ -27,6 +32,8 @@ struct AgentClient {
         var body: [String: Any] = ["instruction": instruction]
         if let context { body["context"] = context }
         if let thread { body["thread"] = thread }
+        // Voice feedback on: outside live video the service speaks the run's lines with Gemini TTS (src/agent/tts.js).
+        body["speak"] = await MainActor.run { AppSettings.shared.speakReplies }
         do {
             let (status, json) = try await post("agent", body)
             if status == 404 { return .unavailable(String(ui: "the agent loop is not in this service yet")) }
@@ -52,19 +59,23 @@ struct AgentClient {
     /// Is a voice take meant for the agent? nil while the service is unreachable (the caller waits and
     /// asks again); a service without the check (an older one) or a refusal counts it as an instruction.
     /// With `rewrite`, `text` is the take cleaned up against `vocabulary` (nil from an older service).
-    func intent(_ text: String, rewrite: Bool = false, vocabulary: [String] = [],
-                timeout: TimeInterval = 10) async -> (instruction: Bool, reason: String, text: String?)? {
-        let body: [String: Any] = ["text": text, "rewrite": rewrite, "vocabulary": vocabulary]
+    /// `spoken`: what spoken feedback said lately, so its echo is left out; `commandsOnly`: only the voice-command
+    /// check, no model. `feedback`: the take was "别说话了" (false) or "打开语音反馈" (true).
+    func intent(_ text: String, rewrite: Bool = false, vocabulary: [String] = [], spoken: [String] = [], commandsOnly: Bool = false,
+                timeout: TimeInterval = 10) async -> (instruction: Bool, reason: String, text: String?, feedback: Bool?)? {
+        var body: [String: Any] = ["text": text, "rewrite": rewrite, "vocabulary": vocabulary]
+        if !spoken.isEmpty { body["spoken"] = spoken }
+        if commandsOnly { body["commands_only"] = true }
         guard let (status, json) = try? await post("agent/intent", body, timeout: timeout) else { return nil }
-        guard (200..<300).contains(status), let instruction = json["instruction"] as? Bool else { return (true, "HTTP \(status)", nil) }
-        return (instruction, json["reason"] as? String ?? "", json["text"] as? String)
+        guard (200..<300).contains(status), let instruction = json["instruction"] as? Bool else { return (true, "HTTP \(status)", nil, nil) }
+        return (instruction, json["reason"] as? String ?? "", json["text"] as? String, json["voice_feedback"] as? Bool)
     }
 
     func stop(_ runID: String?) async {
         _ = try? await post("agent/stop", runID.map { ["run_id": $0] } ?? [:])
     }
 
-    private func post(_ path: String, _ body: [String: Any], timeout: TimeInterval = 10) async throws -> (Int, [String: Any]) {
+    func post(_ path: String, _ body: [String: Any], timeout: TimeInterval = 10) async throws -> (Int, [String: Any]) {
         var req = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "content-type")
@@ -91,7 +102,7 @@ struct AgentClient {
                                 if line.hasPrefix("id:") { lastEventID = line.dropFirst(3).trimmingCharacters(in: .whitespaces); continue }
                                 guard line.hasPrefix("data:") else { continue }
                                 let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-                                if let e = Self.decode(payload) { continuation.yield(e) }
+                                for e in Self.decodeAll(payload) { continuation.yield(e) }
                             }
                         }
                     } catch {}
@@ -119,10 +130,15 @@ struct AgentClient {
                          label: (o["label"] ?? o["description"]) as? String, point: point(o))
         case "text", "delta":
             return .text(runID: run, delta: (o["delta"] ?? o["text"]) as? String ?? "")
+        case "mark":
+            guard let p = point(o) else { return nil }
+            let strokes = (o["strokes"] as? [[[Double]]] ?? []).map { $0.compactMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil } }.filter { $0.count >= 2 }
+            return .mark(runID: run, point: p, label: o["label"] as? String, seconds: (o["seconds"] as? Double) ?? 6, strokes: strokes)
         case "final", "done", "answer":
             // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
             // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
-            let code = o["code"] as? String
+            // A run refused in a browser left off (issue #65) names it: code "browser_off:<id>" (BrowserControl.names).
+            let code = ((o["browser_off"] as? [String: Any])?["id"] as? String).map { "browser_off:\($0)" } ?? o["code"] as? String
             let text = code == "no_model"
                 ? String(ui: "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.")
                 : code == "free_used"
@@ -134,14 +150,19 @@ struct AgentClient {
                 : (o["text"] ?? o["answer"]) as? String ?? ""
             let ok = o["ok"] as? Bool ?? true
             let billing = o["billing"] as? [String: Any]
-            // A code's own sentence stays as it is, with what the task cost after it (issue #43).
-            let said = ["no_model", "no_plan", "no_agent"].contains(code ?? "")
-                ? ([text] + (billing.map { CloudFallbackText.credits($0, before: true) } ?? [])).joined(separator: " ")
-                : CloudFallbackText.wrap(text, ok: ok, fallback: o["fallback"] as? [String: Any], billing: billing)
-            return .final(runID: run, ok: ok, text: said, code: code)
+            return AppLanguage.answering(o["lang"] as? String) { finalEvent(o, run: run, code: code, text: text, ok: ok, billing: billing) }
         default:
             return nil
         }
+    }
+
+    /// The final event; its card sentences are built in the language of the run's words (the event's `lang`).
+    private static func finalEvent(_ o: [String: Any], run: String?, code: String?, text: String, ok: Bool, billing: [String: Any]?) -> AgentEvent {
+        // A code's own sentence stays as it is, with what the task cost after it (issue #43).
+        let said = ["no_model", "no_plan", "no_agent"].contains(code ?? "")
+            ? ([text] + (billing.map { CloudFallbackText.credits($0, before: true) } ?? [])).joined(separator: " ")
+            : CloudFallbackText.wrap(text, ok: ok, fallback: o["fallback"] as? [String: Any], billing: billing)
+        return .final(runID: run, ok: ok, text: said, code: code)
     }
 
     private static func point(_ o: [String: Any]) -> CGPoint? {
@@ -159,7 +180,8 @@ struct AgentClient {
 extension AgentEvent {
     var runID: String? {
         switch self {
-        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _): return r
+        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _), .mark(let r, _, _, _, _): return r
+        case .voice(let v): return v.runID
         }
     }
 }

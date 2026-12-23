@@ -28,7 +28,10 @@
 // is only shown. Speech while tool calls wait cancels them (toolCallCancellation, measured 2026-12-18): the
 // steps still running are aborted through onCancel, their responses are not sent, and the answer to the
 // speech, which may arrive while no turn waits, is kept (backlog) and read by the next turn.
+// Its voice (the AUDIO answer, PCM16 24 kHz) is the user's spoken feedback: every message goes to onVoice
+// (voiceout.js), and VOICE_NOTE tells the model how to speak.
 import { resolveApiKey } from "../config.js";
+import { VOICE_NOTE } from "./voiceout.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
@@ -50,6 +53,7 @@ export class RealtimeBrain {
     this.cancelled = new Set(); // tool call ids Live cancelled: their responses are not sent
     this.onLive = null; // every Live message, for the voice route (input transcription)
     this.onCancel = null; // Live cancelled the calls whose steps are running (the user spoke)
+    this.onVoice = null; // every Live message, for the spoken feedback (voiceout.js)
   }
 
   // Microphone audio (base64 PCM16, 16 kHz mono) into the open session; false while there is none.
@@ -64,6 +68,7 @@ export class RealtimeBrain {
   // turn that call ended, and would end the next turn empty.
   receive(v) {
     this.addUsage(v.usageMetadata);
+    this.onVoice?.(v);
     this.onLive?.(v);
     for (const id of v.toolCallCancellation?.ids ?? []) this.cancelled.add(id);
     if (this.handlers) return this.handlers(v);
@@ -102,7 +107,7 @@ export class RealtimeBrain {
       : new WebSocket(`${this.url}?key=${encodeURIComponent(this.apiKey ?? "")}`);
     await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error(`${this.name}: websocket failed`)); });
     const base = messages.find((m) => m.role === "system")?.content;
-    const system = base && this.video ? `${base}\n\n${VIDEO_NOTE}` : base;
+    const system = base && [base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && VOICE_NOTE].filter(Boolean).join("\n\n");
     const setup = {
       model: this.model,
       generationConfig: { responseModalities: [this.modality] },
@@ -209,7 +214,7 @@ export class RealtimeBrain {
   }
 
   // Ends the session; also one still being set up, which closes itself when setup completes.
-  close() { this.closed = true; this.onLive = this.onCancel = null; this.ws?.close(); this.ws = null; }
+  close() { this.closed = true; this.onLive = this.onCancel = this.onVoice = null; this.ws?.close(); this.ws = null; }
 }
 
 export const AUDIO_MIME = "audio/pcm;rate=16000";

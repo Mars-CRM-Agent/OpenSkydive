@@ -22,6 +22,89 @@
 
 <p align="center"><b>Reproduce these demos:</b> <a href="docs/reproduce-demos.md">step-by-step guide</a> (install, the exact prompts, a five-cursor Excel script)</p>
 
+<!-- everyday:start (bench/readme-gifs.js; do not edit by hand) -->
+## Ten everyday Mac tasks, side by side
+
+The [everyday benchmark on openskydive.bot](https://openskydive.bot/benchmarks-everyday.html?utm_source=github&utm_medium=readme) gives ten tasks people use to show off computer-use agents to three tools: OpenSkydive, Skydive (the computer use in OpenAI's ChatGPT app) and Freefall. Each tool got the same one-sentence instruction on camera: Skydive and Freefall once, OpenSkydive several times in its newest round, with its median take shown. An independent readback of the app's state decided pass or fail, never the tool's own answer (180 s cap). Every figure below comes from [everyday.json](https://openskydive.bot/benchmarks/everyday.json).
+
+**OpenSkydive** 10/10 passed (median 5.3 s over its passes) · **Skydive (ChatGPT app)** 9/10 passed (median 10.2 s over its passes) · **Freefall** 4/10 passed (median 14.7 s over its passes)
+
+| # | Task | OpenSkydive | Skydive (ChatGPT app) | Freefall |
+|---|---|---|---|---|
+| 1 | [Turn on Dark Mode](https://openskydive.bot/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 2.1 s | ✅ 10.0 s | ✅ 4.9 s |
+| 2 | [Play 2048 in Chrome](https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 s | ✅ 9.8 s | ✅ 89.3 s |
+| 3 | [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 6.3 s | ✅ 30.4 s | ❌ 180.0 s |
+| 4 | [Write a letter in Pages](https://openskydive.bot/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 3.8 s | ✅ 10.2 s | ✅ 7.0 s |
+| 5 | [Change a Keynote chart](https://openskydive.bot/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme) | ✅ 4 s ±2 | ✅ 9.9 s | ❌ 180.8 s |
+| 6 | [Find the red frame in QuickTime](https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme) | ✅ 7.6 s | ✅ 42.2 s | ❌ 180.2 s |
+| 7 | [Build a shortcut](https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme) | ✅ 2.5 s | ✅ 22.5 s | ❌ 180.2 s |
+| 8 | [Rename five photos](https://openskydive.bot/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme) | ✅ 6.3 s | ❌ 180.2 s | ✅ 22.3 s |
+| 9 | [Copy a PDF table into Numbers](https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme) | ✅ 8.0 s | ✅ 9.9 s | ❌ 180.3 s |
+| 10 | [Add a reminder](https://openskydive.bot/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme) | ✅ 3 s ±5 | ✅ 10 s ±5 | ❌ 180.0 s |
+
+Each run below is a GIF of the real side-by-side recording, started together at the instruction and sped up as labelled; the last frame, with every tool's final result, is held at the end. Click a GIF for the task page with the readback; **HD video** opens the full recording at real speed.
+
+### 1. Turn on Dark Mode
+
+> “Turn on Dark Mode.”
+
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-68693608.gif" width="720" alt="Turn on Dark Mode: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 2.1 s · Skydive (ChatGPT app) ✅ 10.0 s · Freefall ✅ 4.9 s"></a><br><sub>OpenSkydive ✅ 2.1 s · Skydive (ChatGPT app) ✅ 10.0 s · Freefall ✅ 4.9 s · real speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-1824a290.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+
+### 2. Play 2048 in Chrome
+
+> “Play 2048: press up, left, down, right five times.”
+
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-944817aa.gif" width="720" alt="Play 2048 in Chrome: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 89.3 s"></a><br><sub>OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 89.3 s · 7× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-28113c99.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+
+### 3. Write an HTML page in TextEdit
+
+> “In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.”
+
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-030e287d.gif" width="720" alt="Write an HTML page in TextEdit: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ✅ 30.4 s · Freefall ❌ 180.0 s"></a><br><sub>OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ✅ 30.4 s · Freefall ❌ 180.0 s · Freefall would have asked a person 9× · 3× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6c3f629f.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+
+### 4. Write a letter in Pages
+
+> “Create a new Pages document and write a short letter to Alex inviting them to Friday's demo at 3 PM.”
+
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pages-letter-079f2740.gif" width="720" alt="Write a letter in Pages: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 3.8 s · Skydive (ChatGPT app) ✅ 10.2 s · Freefall ✅ 7.0 s"></a><br><sub>OpenSkydive ✅ 3.8 s · Skydive (ChatGPT app) ✅ 10.2 s · Freefall ✅ 7.0 s · Freefall would have asked a person 1× · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-2c922421.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+
+### 5. Change a Keynote chart
+
+> “Turn this pie chart into a bar chart and hide its legend.”
+
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/keynote-chart-6c13bfa9.gif" width="720" alt="Change a Keynote chart: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 4 s ±2 · Skydive (ChatGPT app) ✅ 9.9 s · Freefall ❌ 180.8 s"></a><br><sub>OpenSkydive ✅ 4 s ±2 · Skydive (ChatGPT app) ✅ 9.9 s · Freefall ❌ 180.8 s · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/keynote-chart-bfd624ea.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+
+### 6. Find the red frame in QuickTime
+
+> “In QuickTime, go to the frame where the screen turns red.”
+
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/quicktime-scrub-08df7254.gif" width="720" alt="Find the red frame in QuickTime: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 7.6 s · Skydive (ChatGPT app) ✅ 42.2 s · Freefall ❌ 180.2 s"></a><br><sub>OpenSkydive ✅ 7.6 s · Skydive (ChatGPT app) ✅ 42.2 s · Freefall ❌ 180.2 s · 4× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/quicktime-scrub-03574c03.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+
+### 7. Build a shortcut
+
+> “Create a shortcut named 'Say Hello' that shows the text Hello.”
+
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-4a63deeb.gif" width="720" alt="Build a shortcut: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 2.5 s · Skydive (ChatGPT app) ✅ 22.5 s · Freefall ❌ 180.2 s"></a><br><sub>OpenSkydive ✅ 2.5 s · Skydive (ChatGPT app) ✅ 22.5 s · Freefall ❌ 180.2 s · Freefall would have asked a person 4× · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-dcfc7cfa.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+
+### 8. Rename five photos
+
+> “Rename the five files in osd-compare/photos to trip-1 to trip-5, keeping their extensions.”
+
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/rename-files-c75b9ecd.gif" width="720" alt="Rename five photos: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ❌ 180.2 s · Freefall ✅ 22.3 s"></a><br><sub>OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ❌ 180.2 s · Freefall ✅ 22.3 s · Freefall would have asked a person 8× · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-8f196fa3.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+
+### 9. Copy a PDF table into Numbers
+
+> “Copy the table from sales.pdf into a new Numbers sheet.”
+
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-3cf832bc.gif" width="720" alt="Copy a PDF table into Numbers: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 8.0 s · Skydive (ChatGPT app) ✅ 9.9 s · Freefall ❌ 180.3 s"></a><br><sub>OpenSkydive ✅ 8.0 s · Skydive (ChatGPT app) ✅ 9.9 s · Freefall ❌ 180.3 s · Freefall would have asked a person 5× · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-fa14cf57.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+
+### 10. Add a reminder
+
+> “Add a reminder 'Call the dentist' for tomorrow at 9 AM.”
+
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-2c26139c.gif" width="720" alt="Add a reminder: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 3 s ±5 · Skydive (ChatGPT app) ✅ 10 s ±5 · Freefall ❌ 180.0 s"></a><br><sub>OpenSkydive ✅ 3 s ±5 · Skydive (ChatGPT app) ✅ 10 s ±5 · Freefall ❌ 180.0 s · Freefall would have asked a person 4× · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-34e5a085.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+<!-- everyday:end -->
+
 # OpenSkydive
 
 **Platforms:** macOS (available) and Windows 11 (preview); Linux is planned. Details in
@@ -60,7 +143,10 @@ returns once, with timings and the final state.
 - **Live video into Gemini Live.** With a Gemini Live model, the window the agent works on streams into
   the model session while the run works, so the model sees the app change as it acts.
 - **Safe defaults.** The service listens only on `127.0.0.1`, and its agent endpoints refuse browser
-  requests. Browsers, password managers and terminals are never approved for control.
+  requests. Browsers are controlled by default, and you can turn each one off in Settings › Browsers
+  (the first time OpenSkydive works in a browser, its answer says so). Password managers and terminals are
+  never controlled. On every executor no click, key or text reaches an app that is off, and the command bar
+  says why (for a browser turned off, with a button to turn it back on). They can still be read, opened and quit.
   `OPENSKYDIVE_TOKEN` adds a bearer token.
 
 ## Usage paths
@@ -274,7 +360,8 @@ OpenSkydive app service ── per-app lanes + host-wide desk for the front ─�
   its defaults; no ChatGPT or Codex sign-in, Codex activation or Codex CLI is needed. Each request is one turn that
   ends natively, so no event tap or capture stream outlives it, and text with Chinese or
   other non-keyboard characters is pasted in plain text runs. An app a task names is approved automatically;
-  browsers, password managers and terminals never are. `openskydive trust allow|revoke|list` manages
+  password managers, terminals and browsers never are (browsers, on unless turned off in Settings › Browsers,
+  are controlled by the native executor only). `openskydive trust allow|revoke|list` manages
   approvals by hand. A Linux backend is planned behind the same interface
   (`src/executor/`).
 - **Vision.** Any endpoint that speaks Chat Completions with image input works. With
@@ -368,6 +455,27 @@ and 1 GB, 20 GB and 100 GB of cloud storage for memory, skills and support logs;
 Connecting an agent over MCP is free on every plan and uses no credits. The sign-in flow and server
 API are in [docs/account.md](docs/account.md).
 
+### How long does US$1 / ¥10 last?
+
+Measured active minutes (time the agent is working; idle costs nothing, ±20 %). Hosted rows use production
+cached-rate billing at the Starter plan rate (US$1.9 / ¥12.9 = 300 credits); own-key rows use official list prices.
+Full method and footnotes: [docs/usage-cost.md](docs/usage-cost.md).
+
+| Route / model | US$1 lasts about | ¥10 lasts about | One everyday task | Tasks done |
+|---|---|---|---|---|
+| Your own agent over MCP / local model | Free | Free | Free | — |
+| Mars-1.8 Ember (hosted) | 25–35 min | 35–55 min | ~4 credits | 8/10 |
+| Mars-2.0 Flare (hosted, default) | 6–10 min | 10–14 min | ~15 credits | 9/9 |
+| Mars-2.0 Blaze (hosted) | 4.5–6.5 min | 7–10 min | ~31 credits | 9/9 |
+| Mars-Live (hosted live video) | ~2 min | ~3 min | ~5 credits | not re-measured |
+| DeepSeek V4.1 Flash (own key, peak; 2× off-peak) | 55–80 min | 80–120 min | ~¥0.13 | 7/9 |
+| Doubao Seed 2.1 Lite (own key) | 50–75 min | 75–115 min | ~¥0.04\* | 9/9 |
+| Doubao Seed 2.2 Turbo (own key) | 30–45 min | 45–70 min | ~¥0.10\* | 8/9 |
+| Gemini 3.5 Flash-Lite (own key) | 30–45 min | 45–65 min | ~¥0.21 | 14/20 |
+| Doubao Seed 2.1 Pro (own key) | 15–25 min | 25–40 min | ~¥0.06\* | 9/9 |
+
+\*Measured on 0.1.39 (native fast-path tools lowered per-task cost; per-minute cost is comparable to 0.1.31).
+
 ## Tools
 
 - `observe {app, screenshot?, ocr?}`: full accessibility tree, with element indices for `act`. When the tree
@@ -443,6 +551,7 @@ The HTTP API, its events, the agent settings and multi-target grounding are desc
 - [macOS native executor](docs/native-executor.md) — `OpenSkydiveNative.app` architecture and known exceptions
 - [Windows 11 executor](docs/windows-executor.md) — `openskydive-native.exe` contract and current limits
 - [Account and hosted plans](docs/account.md) — sign-in flow, device tokens, logs and server API
+- [Usage cost (US$1 / ¥10)](docs/usage-cost.md) — measured active minutes for hosted models and own API keys
 - [Run traces](docs/run-traces.md) & [usage log](docs/usage-log.md) — debugging runs and inspecting activity
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Notice](NOTICE.md)
 

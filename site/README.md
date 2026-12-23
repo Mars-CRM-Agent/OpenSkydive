@@ -1,6 +1,6 @@
 # OpenSkydive homepage
 
-Live at <https://openskydive.bot>. A static page with no build step and no external fonts or libraries:
+Live at <https://openskydive.bot>. A static page with no build step, system fonts and a self-hosted Three.js module:
 `index.html`, `style.css`, `assets/` and `CNAME`, in three languages (see Languages). Its own scripts are
 `nav.js` and `nav.css`, the top navigation (below), `theme.js`, the scroll reveal of stats and chart rows, and `showcase.js`, the scene videos and copy buttons (home pages only).
 The one outside script is the Intercom support launcher (`support.js` on the home and pricing pages; workspace `ehh8276t`, loaded after `load`): it boots
@@ -9,7 +9,32 @@ as a visitor only, takes `--orange` as its colour and follows the theme switch; 
 The home page follows a scene-first layout (2026-12-18): the introduction (the outcome headline, a one-line `claude mcp add` command box with a copy button, platform chips, the downloads), the 剪映 / CapCut five-cursor scene as the first demo (founder 2026-12-18: its voice-input opening is the strongest hook), a scrolling wall of the clients checked end to end
 (each client's icon and name, the list twice in one CSS-animated track; hover pauses it, reduced motion shows one still list), three more numbered scenes (background-mode Calculator behind TextEdit, Excel five cursors, the Notes drawing), with no "Scenes" intro block; every scene is a two-column head (headline left; story and fact chips right) over a full-width stage in a plain frame (white in the light theme, whose page background is pure white, with no orange tint or glow; founder 2026-12-18), the platform cards (macOS, Windows 11, Linux), how it works (with the
 measured numbers and two comparison charts in HTML bars that take their colours from the theme variables),
-getting started, an open-source band that repeats the command box and downloads, and a footer with link columns. `showcase.js` plays each stage video (looped) only while it is on screen, pauses it off screen, gives it controls instead under reduced motion, and wires the copy buttons.
+getting started, an open-source band that repeats the command box and downloads, and a footer with link columns. `showcase.js` plays each stage video (looped) only while it is on screen, pauses it off screen (every stage video, the first scene included, is `preload="none"`, so opening the page fetches only the posters; a hero that downloads on open queued same-origin sign-in answers behind it, incident 2026-12-20), gives it controls instead under reduced motion, and wires the copy buttons.
+
+## MCP cube
+
+The three home pages show the cube between the video editor and background calculator
+demos, immediately above the verified clients. The stickers use plain client names
+and original pictograms. The two responsive WebP posters are transparent so the same
+art works on both themes. The text and posters work without JavaScript.
+
+`mcp-cube.js` waits for page load and intersection before importing the renderer.
+Small screens, coarse pointers and data saver start on the poster with a play button.
+Reduced motion keeps the poster. The scene pauses off screen or in a hidden tab.
+`assets/mcp/scene.js` animates a rounded cube and sticker meshes textured by `art.js`.
+To regenerate the posters, call the function returned by `await createScene(canvas)`
+at time zero with width, height and compact flag (1600, 832, false or 800, 832, true).
+Export PNG in the same frame. Use `cwebp -q 77 -alpha_q 68 -m 6 -resize 1350 702` for wide
+and `cwebp -q 76 -alpha_q 68 -m 6 -resize 625 650` for small.
+
+To reproduce `assets/mcp/three.js`, use three@0.187.0 and esbuild@0.28.2 in a temporary
+directory. Keep the Three.js license beside the bundle.
+
+```sh
+echo 'export {CanvasTexture,Mesh,Scene,ShaderMaterial,PlaneGeometry,WebGLRenderer,OrthographicCamera,DoubleSide} from "three";' > vendor.js
+echo 'export {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";' >> vendor.js
+esbuild vendor.js --bundle --format=esm --minify --supported:template-literal=false --outfile=three.js
+```
 
 ## Languages
 

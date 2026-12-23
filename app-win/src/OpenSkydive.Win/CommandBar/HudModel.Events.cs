@@ -12,6 +12,8 @@ public sealed partial class HudModel
 
     void HandleEvent(AgentEvent ev)
     {
+        // A ring the planner drew (mark_screen) shows whoever's run it is: this bar's, a decider's or an MCP agent's.
+        if (ev is AgentEvent.Mark mk) { pointMarks.Circle((int)Math.Round(mk.At.X), (int)Math.Round(mk.At.Y), mk.Label, mk.Seconds, mk.Strokes); return; }
         if (ev is AgentEvent.Step step)
         {
             var line = DescribeStep(step.Action, step.App, step.Label);
@@ -58,7 +60,11 @@ public sealed partial class HudModel
             case AgentEvent.Final fin when IsMine(fin.RunId):
                 OffersSignIn = fin.Code is "no_model" or "no_plan" or "free_used"; // all fixed under Settings > Account
                 OffersSetup = fin.Code is "not_ready" or "permission"; // fixed in Onboarding Setup
+                OffersBrowser = fin.Code is { } c && c.StartsWith("browser_off:", StringComparison.Ordinal) ? c["browser_off:".Length..] : null;
                 Finish(fin.RunId, fin.Ok, fin.Result);
+                break;
+            case AgentEvent.Voice v:
+                OnVoice(v);
                 break;
         }
     }
@@ -72,11 +78,10 @@ public sealed partial class HudModel
         Phase = ok ? HudPhase.Finished : HudPhase.Failed;
         Activity = string.IsNullOrEmpty(result) ? (ok ? Loc.T("Bar_Done") : Loc.T("Bar_Failed")) : result;
         Note(Activity);
+        Recall.Record(Activity, ok);
         RunEnded?.Invoke(activeAgentId);
         activeAgentId = null;
         Notify();
-        if (AppPrefs.Shared.SpeakReplies && pendingSteers.Count == 0)
-            SpeechOutput.Shared.Speak(Activity, AppPrefs.Shared.SpeechLanguage, AppPrefs.Shared.Language);
         if (pendingSteers.Count > 0)
         {
             var rest = string.Join("\n", pendingSteers);

@@ -14,13 +14,23 @@ public abstract record AgentEvent(string? RunId)
     public sealed record Text(string? RunId, string Delta) : AgentEvent(RunId);
     /// <summary><paramref name="Code"/>: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).</summary>
     public sealed record Final(string? RunId, bool Ok, string Result, string? Code = null) : AgentEvent(RunId);
+    /// <summary>Spoken feedback: the live-video planner's own voice (src/agent/voiceout.js), sent live, never replayed.
+    /// One of: <paramref name="Audio"/> (PCM16 LE mono at <paramref name="Rate"/>), <paramref name="Words"/> (what that
+    /// audio says, for the echo filter) or <paramref name="Flush"/> (the generation was interrupted).</summary>
+    public sealed record Voice(string? RunId, int Gen, byte[]? Audio, int Rate, string? Words, string? Flush, string? Error = null) : AgentEvent(RunId)
+    {
+        public string Key => $"{RunId ?? "-"}#{Gen}";
+    }
+    /// <summary>A planner drawing on screen (mark_screen; AgentClient.Mark.cs): a ring at At, or red pen Strokes, in physical pixels.</summary>
+    public sealed record Mark(string? RunId, ScreenPoint At, string? Label, double Seconds, IReadOnlyList<ScreenPoint[]> Strokes) : AgentEvent(RunId);
 }
 
 public readonly record struct AgentStartResult(bool Started, string Value);
-public readonly record struct IntentVerdict(bool Instruction, string Reason, string? Text);
+/// <summary><paramref name="Feedback"/>: the take was "别说话了" (false) or "打开语音反馈" (true) (src/agent/voicecmd.js).</summary>
+public readonly record struct IntentVerdict(bool Instruction, string Reason, string? Text, bool? Feedback = null);
 
 /// <summary>HTTP and SSE client for the local OpenSkydive service (<c>127.0.0.1:18790</c>).</summary>
-public sealed class AgentClient
+public sealed partial class AgentClient
 {
     static readonly HttpClient SharedHttp = new(new SocketsHttpHandler { UseProxy = false }) { Timeout = Timeout.InfiniteTimeSpan };
     readonly Uri baseUri;
@@ -49,6 +59,8 @@ public sealed class AgentClient
         var body = new Dictionary<string, object?> { ["instruction"] = instruction };
         if (context is not null) body["context"] = context;
         if (thread is not null) body["thread"] = thread;
+        // Voice feedback on: outside live video the service speaks the run's lines with Gemini TTS (src/agent/tts.js).
+        body["speak"] = OpenSkydive.Win.Shell.AppPrefs.Shared.SpeakReplies;
         try
         {
             var (status, doc) = await PostAsync("agent", body, TimeSpan.FromSeconds(10));
@@ -73,7 +85,10 @@ public sealed class AgentClient
         catch { return null; }
     }
 
-    public async Task<IntentVerdict?> IntentAsync(string text, bool rewrite = false, IReadOnlyList<string>? vocabulary = null, int timeoutSeconds = 10)
+    /// <summary><paramref name="spoken"/>: what spoken feedback said lately, so its echo is left out;
+    /// <paramref name="commandsOnly"/>: only the voice-command check, no model (push-to-talk).</summary>
+    public async Task<IntentVerdict?> IntentAsync(string text, bool rewrite = false, IReadOnlyList<string>? vocabulary = null, int timeoutSeconds = 10,
+        IReadOnlyList<string>? spoken = null, bool commandsOnly = false)
     {
         var body = new Dictionary<string, object?>
         {
@@ -81,12 +96,29 @@ public sealed class AgentClient
             ["rewrite"] = rewrite,
             ["vocabulary"] = vocabulary ?? [],
         };
+        if (spoken is { Count: > 0 }) body["spoken"] = spoken;
+        if (commandsOnly) body["commands_only"] = true;
         try
         {
             var (status, doc) = await PostAsync("agent/intent", body, TimeSpan.FromSeconds(timeoutSeconds));
             if (status is < 200 or >= 300 || !doc.RootElement.TryGetProperty("instruction", out var inst) || inst.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 return new(true, $"HTTP {status}", null);
-            return new(inst.GetBoolean(), GetString(doc, "reason") ?? "", GetString(doc, "text"));
+            bool? feedback = doc.RootElement.TryGetProperty("voice_feedback", out var vf) && vf.ValueKind is JsonValueKind.True or JsonValueKind.False ? vf.GetBoolean() : null;
+            return new(inst.GetBoolean(), GetString(doc, "reason") ?? "", GetString(doc, "text"), feedback);
+        }
+        catch { return null; }
+    }
+
+    /// <summary>A voice take's text so far, or <paramref name="drop"/> (POST /agent/early, src/agent/early.js):
+    /// an "open &lt;app&gt;" at its head starts at once. Returns the app the service opened, if any.</summary>
+    public async Task<string?> EarlyAsync(string take, string? text, bool drop = false)
+    {
+        var body = new Dictionary<string, object?> { ["take"] = take, ["drop"] = drop };
+        if (text is not null) body["text"] = text;
+        try
+        {
+            var (status, doc) = await PostAsync("agent/early", body, TimeSpan.FromSeconds(3));
+            return status is >= 200 and < 300 ? GetString(doc, "app") : null;
         }
         catch { return null; }
     }
@@ -99,6 +131,32 @@ public sealed class AgentClient
             await PostAsync("agent/stop", body, TimeSpan.FromSeconds(5));
         }
         catch { }
+    }
+
+    /// <summary>POST /point: one point shot (PointMarks); null when the service could not take it.</summary>
+    public async Task<(string Batch, int N)?> PointAsync(Dictionary<string, object?> body)
+    {
+        try
+        {
+            var (status, doc) = await PostAsync("point", body, TimeSpan.FromSeconds(25));
+            if (status is < 200 or >= 300 || GetString(doc, "batch") is not { } batch) return null;
+            var n = doc.RootElement.TryGetProperty("mark", out var m) && m.TryGetProperty("n", out var nn) && nn.TryGetInt32(out var v) ? v : 1;
+            return (batch, n);
+        }
+        catch { return null; }
+    }
+
+    /// <summary>GET /point: the folder point shots are kept in (Settings > Voice).</summary>
+    public async Task<string?> PointFolderAsync()
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var text = await SharedHttp.GetStringAsync(new Uri(baseUri, "point"), cts.Token);
+            using var doc = JsonDocument.Parse(text);
+            return GetString(doc, "folder");
+        }
+        catch { return null; }
     }
 
     public async Task SetDeciderAsync(Dictionary<string, object?> body)
@@ -164,7 +222,9 @@ public sealed class AgentClient
                 "text" or "delta" => new AgentEvent.Text(run, GetString(root, "delta") ?? GetString(root, "text") ?? ""),
                 // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
                 // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
-                "final" or "done" or "answer" => DecodeFinal(root, run),
+                "final" or "done" or "answer" => OpenSkydive.Win.Shell.Loc.Answering(GetString(root, "lang"), () => DecodeFinal(root, run)),
+                "voice" => DecodeVoice(root, run),
+                "mark" => DecodeMark(root, run),
                 _ => null,
             };
         }
@@ -176,7 +236,9 @@ public sealed class AgentClient
     static AgentEvent.Final DecodeFinal(JsonElement root, string? run)
     {
         var ok = GetBool(root, "ok", true);
-        var code = GetString(root, "code");
+        // A run refused in a browser left off (issue #65) names it: code "browser_off:<id>" (BrowserControl.Names).
+        var code = root.TryGetProperty("browser_off", out var bo) && bo.ValueKind == JsonValueKind.Object && GetString(bo, "id") is { } bid
+            ? $"browser_off:{bid}" : GetString(root, "code");
         JsonElement? billing = root.TryGetProperty("billing", out var bl) && bl.ValueKind == JsonValueKind.Object ? bl : null;
         JsonElement? fallback = root.TryGetProperty("fallback", out var fb) && fb.ValueKind == JsonValueKind.Object ? fb : null;
         string? fixedText = code switch
@@ -191,6 +253,15 @@ public sealed class AgentClient
             ? string.Join(" ", new[] { fixedText }.Concat(billing is { } b ? CloudFallbackText.Credits(b, before: true) : []))
             : CloudFallbackText.Wrap(GetString(root, "text") ?? GetString(root, "answer") ?? "", ok, fallback, billing);
         return new AgentEvent.Final(run, ok, text, code);
+    }
+
+    static AgentEvent.Voice DecodeVoice(JsonElement root, string? run)
+    {
+        byte[]? audio = null;
+        if (GetString(root, "audio") is { } b64) try { audio = Convert.FromBase64String(b64); } catch { }
+        var gen = root.TryGetProperty("gen", out var g) && g.TryGetInt32(out var n) ? n : 0;
+        var rate = root.TryGetProperty("rate", out var r) && r.TryGetInt32(out var hz) ? hz : 24000;
+        return new AgentEvent.Voice(run, gen, audio, rate, GetString(root, "text"), GetString(root, "flush"), GetString(root, "error"));
     }
 
     static AgentEvent.Step DecodeStep(JsonElement root, string? run)

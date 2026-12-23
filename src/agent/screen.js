@@ -2,7 +2,7 @@
 // on screen, front first. A request such as "Play 2048" means the game the user has open; without
 // this line the planner cannot see it and opens a website in another browser instead. Names and
 // window titles only (no pixels); OpenSkydive's own windows and small panels are left out. macOS.
-import { execFile } from "node:child_process";
+import { jxa } from "../osa/pool.js";
 import { platform } from "../platform/index.js";
 
 const MAX = 8;
@@ -13,10 +13,15 @@ function run() {
     .map((w) => ({ app: w.kCGWindowOwnerName || '', title: w.kCGWindowName || '' })));
 }`;
 
-export function screenWindows() {
-  if (platform.name !== "darwin") return Promise.resolve([]);
-  return new Promise((ok) => execFile("osascript", ["-l", "JavaScript", "-e", JXA], { timeout: 3000 },
-    (e, out) => { try { ok(e ? [] : JSON.parse(out.trim())); } catch { ok([]); } }));
+export async function screenWindows({ client } = {}) {
+  if (platform.name !== "darwin") return [];
+  if (typeof client?.call === "function") {
+    try {
+      const r = await client.call("windows", {}, { timeoutMs: 1500, launch: false });
+      if (Array.isArray(r?.windows)) return r.windows;
+    } catch { /* helper not running or older build: fall back to JXA */ }
+  }
+  try { return JSON.parse(await jxa(JXA, [], { timeout: 3000 })); } catch { return []; }
 }
 
 const clean = (s, n) => String(s).replace(/\s+/g, " ").trim().slice(0, n);
@@ -36,4 +41,4 @@ export function screenLine(wins) {
   return parts.length ? `[Screen: windows on screen, front first: ${parts.join("; ")}]` : "";
 }
 
-export const describeScreen = async () => screenLine(await screenWindows());
+export const describeScreen = async (opts) => screenLine(await screenWindows(opts));

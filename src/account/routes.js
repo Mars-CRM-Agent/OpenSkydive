@@ -11,11 +11,15 @@
 //   GET  /account/support-identity {app_id, user_id, token}; 401 signed out
 //   POST /account/usage-log {enabled}    share the usage log (docs/usage-log.md); off deletes the queue
 //   POST /account/notices/seen {id}      the app showed that notice (notices.js); answers the status
+//   POST /account/delete {scope: "data"|"account", code?}   delete the OpenSkydive data or the whole account (deletion.js)
+//   POST /account/delete/code            the code that confirms deleting the whole account
 // A request with an Origin header is refused: only local programs (the app, the CLI) may call
 // these, never a web page that guessed the port. JSON bodies only, so a page cannot post a form.
 
 import { callbackPage } from "./page.js";
+import { reportBeacon } from "./signin.js";
 import { listSkills, readSkill } from "./skill-index.js";
+import { deleteData, requestCode, deleteAccount } from "./deletion.js";
 
 const send = (res, status, body) => {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
@@ -35,13 +39,18 @@ export async function accountCallback(req, res, url, account, cloud) {
   let ok = true;
   let email = "";
   let message = "";
+  let code = "";
+  let beacon = null;
   try {
     const s = await account.callback(url.searchParams);
     if (cloud) await cloud.pullSkills().catch(() => {});
     email = s.email ?? "";
-  } catch (e) { ok = false; message = e.message; }
+  } catch (e) {
+    ok = false; message = e.message; code = e.code ?? "";
+    beacon = reportBeacon(e, url.searchParams, { api: account.cfg?.account?.api });
+  }
   res.writeHead(ok ? 200 : 400, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-  res.end(callbackPage({ ok, email, message, acceptLanguage: req.headers["accept-language"], returnTo }));
+  res.end(callbackPage({ ok, email, message, code, beacon, acceptLanguage: req.headers["accept-language"], returnTo }));
 }
 
 export async function accountRoute(req, res, url, { account, cloud }) {
@@ -84,6 +93,12 @@ export async function accountRoute(req, res, url, { account, cloud }) {
     if (path === "/account/memory" && m === "GET") return send(res, 200, await cloud.listMemory());
     if (path === "/account/memory" && m === "POST") return send(res, 200, await cloud.setMemorySync(body.enabled));
     if (path.startsWith("/account/memory/") && m === "DELETE") return send(res, 200, await cloud.deleteMemory(decodeURIComponent(path.slice(16))));
+    if (path === "/account/delete/code" && m === "POST") return send(res, 200, await requestCode(account));
+    if (path === "/account/delete" && m === "POST") {
+      if (body.scope === "data") return send(res, 200, await deleteData(account, cloud));
+      if (body.scope === "account") return send(res, 200, await deleteAccount(account, cloud, body.code));
+      return send(res, 400, { error: "invalid_scope", message: "scope must be data or account." });
+    }
     if (path === "/account/notices/seen" && m === "POST") { await account.notices.seen(body.id); return send(res, 200, account.status()); }
     if (path === "/account/support-identity" && m === "GET") return send(res, 200, await cloud.supportIdentity());
     return send(res, 404, { error: "not_found" });

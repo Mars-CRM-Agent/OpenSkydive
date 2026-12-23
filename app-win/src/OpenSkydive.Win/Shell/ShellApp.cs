@@ -9,7 +9,7 @@ namespace OpenSkydive.Win.Shell;
 /// Coordinates tray icon, single-instance activation, openskydive:// protocol,
 /// service supervision, and shell windows (Onboarding, Settings, What's New, Support).
 /// </summary>
-public sealed class ShellApp : IDisposable
+public sealed partial class ShellApp : IDisposable
 {
     private readonly DispatcherQueue _dispatcher = DispatcherQueue.GetForCurrentThread();
     private SingleInstanceBridge? _instance;
@@ -139,6 +139,7 @@ public sealed class ShellApp : IDisposable
         if (ReadOption(args, "--run") is { Length: > 0 } instruction)
         {
             CommandBar.Run(instruction);
+            RunLater(args);
             return;
         }
 
@@ -146,6 +147,13 @@ public sealed class ShellApp : IDisposable
         if (!string.IsNullOrEmpty(surface))
         {
             ShowSurface(surface, args);
+            RunLater(args);
+            return;
+        }
+
+        if (isStartup && args.Contains("--voice", StringComparer.OrdinalIgnoreCase))
+        {
+            StartScriptedVoice();
             return;
         }
 
@@ -291,16 +299,26 @@ public sealed class ShellApp : IDisposable
             _settings.Activate();
             return;
         }
-        _settings = new SettingsWindow(
-            Supervisor,
-            _updates,
-            openOnboarding: () => ShowOnboarding(page: OnboardingWindow.PageSetup),
-            openSupport: ShowSupport,
-            applyScale: scale => CommandBar.ApplyScale(scale),
-            initialPane: pane,
-            initialQuery: query);
-        _settings.Closed += (_, _) => _settings = null;
-        _settings.Activate();
+        // A Settings window that cannot be built is logged and reported, never left to end the app (issue #108).
+        try
+        {
+            _settings = new SettingsWindow(
+                Supervisor,
+                _updates,
+                openOnboarding: () => ShowOnboarding(page: OnboardingWindow.PageSetup),
+                openSupport: ShowSupport,
+                applyScale: scale => CommandBar.ApplyScale(scale),
+                initialPane: pane,
+                initialQuery: query);
+            _settings.Closed += (_, _) => _settings = null;
+            _settings.Activate();
+        }
+        catch (Exception ex)
+        {
+            try { _settings?.Close(); } catch { }
+            _settings = null;
+            SettingsOpenFailure.Report(ex);
+        }
     }
 
     public void ShowWhatsNew()
@@ -359,6 +377,14 @@ public sealed class ShellApp : IDisposable
         _instance = null;
         Supervisor.Dispose();
         _updates.Dispose();
+    }
+
+    /// <summary>`--then "20:刚才说什么|50:来不及看"` after --run or --show: more instructions later, delays in seconds.</summary>
+    private void RunLater(string[] args)
+    {
+        foreach (var item in (ReadOption(args, "--then") ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries))
+            if (item.Split(':', 2) is [var s, var next] && double.TryParse(s, out var delay))
+                _ = Task.Delay(TimeSpan.FromSeconds(delay)).ContinueWith(_ => _dispatcher.TryEnqueue(() => CommandBar.Run(next)));
     }
 
     private static string? ReadOption(string[] args, string name)

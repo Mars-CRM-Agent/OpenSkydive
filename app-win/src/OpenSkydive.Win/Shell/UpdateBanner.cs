@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using OpenSkydive.CommandBar;
 using Windows.Graphics;
 using Windows.UI;
 using WinRT.Interop;
@@ -14,6 +15,10 @@ namespace OpenSkydive.Win.Shell;
 /// <summary>
 /// Non-intrusive floating notification card shown near the bottom-right above the taskbar when an update
 /// is ready or available. Uses WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW so it never steals focus.
+/// The card fills the whole window and Windows 11 rounds it (DWM corners, a dark DWM border, dark window frame).
+/// It used to be a 14 DIP rounded XAML card inside a square window: under a light system theme the light XAML
+/// window fill showed in the corners, under the card's translucent rim, and in the light DWM border, as a white
+/// ring around the dark card.
 /// </summary>
 public sealed class UpdateBanner : Window
 {
@@ -27,6 +32,8 @@ public sealed class UpdateBanner : Window
     private readonly Button _laterBtn;
     private readonly Border _progressTrack;
     private readonly Border _progressFill;
+    private readonly Border _card;
+    private readonly Windows.UI.ViewManagement.AccessibilitySettings _access = new();
 
     public UpdateBanner(UpdateCheck updates)
     {
@@ -52,14 +59,17 @@ public sealed class UpdateBanner : Window
         const nint WsExNoActivate = 0x08000000;
         var ex = GetWindowLongPtr(hwnd, GwlExStyle);
         SetWindowLongPtr(hwnd, GwlExStyle, ex | WsExToolWindow | WsExNoActivate);
+        // No frame left around the card: a borderless OverlappedPresenter keeps WS_THICKFRAME, whose 1-2 px inset
+        // showed white inside the DWM border; the window erases black, never in the light system colour.
+        var style = HudWin32.GetWindowLong(hwnd, HudWin32.GWL_STYLE);
+        HudWin32.SetWindowLong(hwnd, HudWin32.GWL_STYLE, style & ~(HudWin32.WS_CAPTION | HudWin32.WS_THICKFRAME | HudWin32.WS_BORDER));
+        HudWin32.ClearFrameFill(hwnd);
+        DarkFrame(hwnd);
 
-        var root = new Border
+        // Opaque and edge to edge: DWM clips the corners, so no window fill can show around the card.
+        var root = _card = new Border
         {
             RequestedTheme = ElementTheme.Dark,
-            Background = new SolidColorBrush(Color.FromArgb(245, 28, 28, 30)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14),
             Padding = new Thickness(14)
         };
 
@@ -137,12 +147,14 @@ public sealed class UpdateBanner : Window
 
         _updates.StateChanged += OnStateChanged;
         Closed += (_, _) => _updates.StateChanged -= OnStateChanged;
+        ApplyContrast();
         Refresh();
         PositionBottomRight(hwnd, appWindow);
     }
 
     public void ShowNoActivate()
     {
+        ApplyContrast();
         Refresh();
         var hwnd = WindowNative.GetWindowHandle(this);
         var appWindow = AppWindow.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(hwnd));
@@ -157,6 +169,40 @@ public sealed class UpdateBanner : Window
     }
 
     private void OnStateChanged() => DispatcherQueue.TryEnqueue(Refresh);
+
+    /// <summary>Dark frame whatever the system theme, rounded corners on Windows 11, and a dark rim in place of
+    /// the light border DWM draws by default (Windows 10 ignores the last two: square corners, no border).</summary>
+    private static void DarkFrame(nint hwnd)
+    {
+        int dark = 1, round = 2 /* DWMWCP_ROUND */;
+        uint rim = 0x003C3A3A; // COLORREF 0x00BBGGRR: #3A3A3C
+        DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, ref dark, sizeof(int));
+        DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, ref round, sizeof(int));
+        DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, ref rim, sizeof(uint));
+        HudWin32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, HudWin32.SWP_NOMOVE | HudWin32.SWP_NOSIZE | HudWin32.SWP_NOZORDER
+            | HudWin32.SWP_NOACTIVATE | HudWin32.SWP_FRAMECHANGED);
+    }
+
+    /// <summary>Read on every show: the dark card, or in a high-contrast theme the theme's window and text colours with a 2 px rim.</summary>
+    private void ApplyContrast()
+    {
+        bool hc;
+        try { hc = _access.HighContrast; } catch { hc = false; }
+        if (hc && Application.Current.Resources.TryGetValue("SystemColorWindowColor", out var bg) && bg is Color window
+            && Application.Current.Resources.TryGetValue("SystemColorWindowTextColor", out var fg) && fg is Color text)
+        {
+            _card.Background = new SolidColorBrush(window);
+            _card.BorderBrush = new SolidColorBrush(text);
+            _card.BorderThickness = new Thickness(2);
+            _title.Foreground = _subtitle.Foreground = new SolidColorBrush(text);
+            return;
+        }
+        _card.Background = new SolidColorBrush(Color.FromArgb(255, 28, 28, 30));
+        _card.BorderBrush = null;
+        _card.BorderThickness = new Thickness(0);
+        _title.Foreground = new SolidColorBrush(WindowChrome.TextPrimary);
+        _subtitle.Foreground = new SolidColorBrush(WindowChrome.TextSecondary);
+    }
 
     private void Refresh()
     {
@@ -242,5 +288,7 @@ public sealed class UpdateBanner : Window
     [DllImport("user32.dll")] private static extern bool ShowWindow(nint hwnd, int cmdShow);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint hwnd);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint hwnd, int idx);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int val, int size);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref uint val, int size);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern nint SetWindowLongPtr(nint hwnd, int idx, nint val);
 }

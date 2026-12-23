@@ -107,13 +107,14 @@ final class SpeechInput {
                 joinsSegments = continuous
                 endpointed = true
             case .local(let model, let port):
-                recognizer = LocalASR(model: model, port: port, onPartial: partial, onUtterance: utterance,
+                recognizer = LocalASR(model: model, port: port, query: ["phrases": vocabulary.joined(separator: ",")], onPartial: partial, onUtterance: utterance,
                                       onFinished: finished, onError: failed)
                 joinsSegments = continuous
                 endpointed = true
             case .mars(let port, let locale):
                 recognizer = LocalASR(model: MarsVoice.engine, port: port, label: String(ui: "Mars Voice"),
-                                      query: ["locale": locale.identifier(.bcp47), "phrases": vocabulary.joined(separator: ",")],
+                                      query: ["locale": locale.identifier(.bcp47), "phrases": vocabulary.joined(separator: ","),
+                                              "fallback": AppSettings.shared.voiceFallback ? "auto" : "off"],
                                       onPartial: partial, onUtterance: utterance, onFinished: finished, onError: failed)
                 joinsSegments = continuous
                 endpointed = true
@@ -154,7 +155,7 @@ final class SpeechInput {
                 end(error: String(ui: "No microphone is available on this Mac"))
                 return
             }
-            let input = engine.inputNode
+            let input = Self.echoCancelled(engine, keepsOpen) // realtime audio: the planner's voice must not hear itself
             let hwFormat = input.inputFormat(forBus: 0)
             let format = input.outputFormat(forBus: 0)
             guard hwFormat.sampleRate > 0, hwFormat.channelCount > 0,

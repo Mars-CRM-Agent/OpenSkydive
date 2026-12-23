@@ -1,0 +1,112 @@
+{
+ "pdf-to-sheet": {
+  "clip": "pdf-to-sheet-fa14cf57",
+  "gif": "pdf-to-sheet-3cf832bc.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-3cf832bc.gif",
+  "bytes": 799009,
+  "width": 720,
+  "fps": 10,
+  "speed": 2,
+  "source_seconds": 14.9,
+  "shown_seconds": 10
+ },
+ "dark-mode": {
+  "clip": "dark-mode-1824a290",
+  "gif": "dark-mode-68693608.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-68693608.gif",
+  "bytes": 939305,
+  "width": 720,
+  "fps": 10,
+  "speed": 1,
+  "source_seconds": 14,
+  "shown_seconds": 16.5
+ },
+ "game-2048": {
+  "clip": "game-2048-28113c99",
+  "gif": "game-2048-944817aa.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-944817aa.gif",
+  "bytes": 1786893,
+  "width": 720,
+  "fps": 10,
+  "speed": 7,
+  "source_seconds": 93.3,
+  "shown_seconds": 15.8
+ },
+ "html-page": {
+  "clip": "html-page-6c3f629f",
+  "gif": "html-page-030e287d.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-030e287d.gif",
+  "bytes": 889013,
+  "width": 720,
+  "fps": 10,
+  "speed": 3,
+  "source_seconds": 35.4,
+  "shown_seconds": 14.3
+ },
+ "pages-letter": {
+  "clip": "pages-letter-2c922421",
+  "gif": "pages-letter-079f2740.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pages-letter-079f2740.gif",
+  "bytes": 699237,
+  "width": 720,
+  "fps": 10,
+  "speed": 2,
+  "source_seconds": 14.2,
+  "shown_seconds": 9.6
+ },
+ "keynote-chart": {
+  "clip": "keynote-chart-bfd624ea",
+  "gif": "keynote-chart-6c13bfa9.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/keynote-chart-6c13bfa9.gif",
+  "bytes": 804292,
+  "width": 720,
+  "fps": 10,
+  "speed": 2,
+  "source_seconds": 14.9,
+  "shown_seconds": 10
+ },
+ "quicktime-scrub": {
+  "clip": "quicktime-scrub-03574c03",
+  "gif": "quicktime-scrub-08df7254.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/quicktime-scrub-08df7254.gif",
+  "bytes": 1581112,
+  "width": 720,
+  "fps": 10,
+  "speed": 4,
+  "source_seconds": 47.2,
+  "shown_seconds": 14.3
+ },
+ "shortcuts-build": {
+  "clip": "shortcuts-build-dcfc7cfa",
+  "gif": "shortcuts-build-4a63deeb.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-4a63deeb.gif",
+  "bytes": 1182689,
+  "width": 720,
+  "fps": 10,
+  "speed": 2,
+  "source_seconds": 27.5,
+  "shown_seconds": 16.3
+ },
+ "rename-files": {
+  "clip": "rename-files-8f196fa3",
+  "gif": "rename-files-c75b9ecd.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/rename-files-c75b9ecd.gif",
+  "bytes": 1109980,
+  "width": 720,
+  "fps": 10,
+  "speed": 2,
+  "source_seconds": 27.3,
+  "shown_seconds": 16.2
+ },
+ "reminder": {
+  "clip": "reminder-34e5a085",
+  "gif": "reminder-2c26139c.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-2c26139c.gif",
+  "bytes": 731962,
+  "width": 720,
+  "fps": 10,
+  "speed": 2,
+  "source_seconds": 15.4,
+  "shown_seconds": 10.2
+ }
+}

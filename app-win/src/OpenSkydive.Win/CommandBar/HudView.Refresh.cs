@@ -92,9 +92,9 @@ public sealed partial class HudView
         UIElement second;
         if (model.Health?.Models is { } m)
         {
-            // The Agent capsule stretches to the gear (macOS HUDView.agentCapsule, fills: true).
+            // Every capsule fits its content (founder 2026-12-22, as macOS HUDView.status); a long name trims.
             var agentBtn = ControlPalette.CreateBareButton();
-            agentBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
+            agentBtn.HorizontalAlignment = HorizontalAlignment.Left;
             agentBtn.Content = MakeAgentPill(m.AgentGlyph, Loc.Format("Bar_AgentPill", AgentTitle(m.AgentLabel)), agentMenuOpen);
             agentBtn.Click += (_, _) => SetAgentMenuOpen(!agentMenuOpen);
             agentPill = agentBtn;
@@ -105,7 +105,7 @@ public sealed partial class HudView
             var text = model.Health is { Ok: true } h
                 ? Loc.Format("Bar_Ready", h.Model ?? Loc.T("Bar_Model"), h.Provider ?? "provider")
                 : Loc.T("Bar_Offline");
-            var pill = MakePill(model.Health is { Ok: true } ? "\uE950" : "\uE7BA", text, maxWidth: 200);
+            var pill = MakePill(model.Health is { Ok: true } ? "\uE950" : "\uE7BA", text, maxWidth: double.PositiveInfinity);
             pill.HorizontalAlignment = HorizontalAlignment.Left;
             second = pill;
         }
@@ -124,21 +124,23 @@ public sealed partial class HudView
     }
 
     static Grid MakeAgentPill(string glyph, string text, bool open) =>
-        MakeMenuPill(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = new SolidColorBrush(Colors.White) }, text, open, double.PositiveInfinity, double.PositiveInfinity, fills: true);
+        MakeMenuPill(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = new SolidColorBrush(Colors.White) }, text, open, double.PositiveInfinity, double.PositiveInfinity);
 
-    /// <summary>`fills`: the capsule takes the row's remaining width, text left-aligned and the chevron at its right end.</summary>
-    static Grid MakeMenuPill(UIElement icon, string text, bool open, double maxWidth, double textMax, bool fills = false)
+    /// <summary>A capsule that fits its text and chevron; given less room, the text trims with an ellipsis.</summary>
+    static Grid MakeMenuPill(UIElement icon, string text, bool open, double maxWidth, double textMax)
     {
         var host = new Grid
         {
             Height = 40,
             MaxWidth = maxWidth,
+            HorizontalAlignment = HorizontalAlignment.Left,
             CornerRadius = new CornerRadius(20),
         };
         HudGlass.Dress(host, 20);
         var row = new Grid { ColumnSpacing = 8, Padding = new Thickness(16, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = fills ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+        // Star, not Auto: an Auto column measures its text without a limit, so the text was cut off instead of trimmed.
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var label = new TextBlock
         {
@@ -260,12 +262,17 @@ public sealed partial class HudView
         {
             Height = 40,
             MaxWidth = maxWidth,
+            HorizontalAlignment = HorizontalAlignment.Left,
             CornerRadius = new CornerRadius(20),
         };
         HudGlass.Dress(host, 20);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Padding = new Thickness(16, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+        // A Grid, not a horizontal StackPanel: a StackPanel gives its text unlimited width, so a capsule capped by
+        // MaxWidth cut the text and its right padding off ("服务未连接 · 任务会先", v0.1.36) instead of trimming it.
+        var row = new Grid { ColumnSpacing = 8, Padding = new Thickness(16, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.Children.Add(icon);
-        row.Children.Add(new TextBlock
+        var label = new TextBlock
         {
             Text = text,
             FontFamily = new FontFamily("Segoe UI Variable Text"),
@@ -274,7 +281,10 @@ public sealed partial class HudView
             Foreground = new SolidColorBrush(Colors.White),
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = 1,
-        });
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(label, 1);
+        row.Children.Add(label);
         host.Children.Add(row);
         return host;
     }

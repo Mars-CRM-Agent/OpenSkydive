@@ -7,8 +7,10 @@ import { join } from "node:path";
 import { recordChangelog } from "../src/release/run.js";
 
 const git = (cwd, ...a) => execFileSync("git", ["-C", cwd, ...a], { encoding: "utf8" }).trim();
+// Releases are published from a checkout, so git is there; the Windows CI image has no git.
+const noGit = (() => { try { execFileSync("git", ["--version"], { stdio: "ignore" }); return false; } catch { return "git is not installed"; } })();
 
-test("publish records the notes in CHANGELOG.md as a pushed docs-only commit", () => {
+test("publish records the notes in CHANGELOG.md as a pushed docs-only commit", { skip: noGit }, () => {
   const dir = mkdtempSync(join(tmpdir(), "osk-changelog-"));
   try {
     const origin = join(dir, "origin.git");

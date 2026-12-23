@@ -1,0 +1,184 @@
+// Sign-in diagnostics (src/account/signin.js) and the system proxy (src/net/proxy.js): every way a website
+// sign-in can stop on this machine leaves a service-log line and a failed `sign_in` usage event.
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Account } from "../src/account/index.js";
+import { classify, reportBeacon } from "../src/account/signin.js";
+import { accountCallback } from "../src/account/routes.js";
+import { callbackPage } from "../src/account/page.js";
+import { eventRecord } from "../src/telemetry/record.js";
+import { parseWindows, parseMac, proxyUrl, noProxy, resolveProxy, applyProxy } from "../src/net/proxy.js";
+import { fakeAccountServer } from "./fake-account-server.js";
+
+const fakes = [];
+after(() => { for (const f of fakes) f.close(); });
+
+async function setup({ api, signin = {} } = {}) {
+  let base = api;
+  if (!base) { const fake = await fakeAccountServer({}).start(); fakes.push(fake); base = fake.base; }
+  const dir = mkdtempSync(join(tmpdir(), "osd-signin-"));
+  const lines = [];
+  const events = [];
+  let clock = 1_000_000;
+  const account = new Account({
+    cfg: { account: { api: base, file: join(dir, "account.json") }, providers: [] }, port: 18790, log: (l) => lines.push(l),
+    deps: { playbookDir: join(dir, "pb"), now: () => clock, signin: { uptime: () => 12, ...signin } },
+  });
+  account.usage = { event: (r) => events.push(r), status: () => ({ usage_log: false, usage_queued: 0 }), signedIn() {} };
+  return { account, lines, events, tick: (ms) => { clock += ms; } };
+}
+
+const back = async (url) => new URL((await fetch(url, { redirect: "manual" })).headers.get("location")).searchParams;
+
+test("an unknown link (the service restarted) is logged with its stage and uptime", async () => {
+  const { account, lines, events } = await setup();
+  await assert.rejects(account.callback(new URLSearchParams({ state: "gone", code: "c" })), /expired/);
+  assert.match(lines.at(-1), /sign-in failed at link: bad_state: the link is unknown to this service \(up 12 s\)/);
+  assert.deepEqual([events[0].name, events[0].ok, events[0].error_code], ["sign_in", false, "not_found"]);
+});
+
+test("an unreachable account server is logged as a network failure and the page says why", async () => {
+  const { account, lines, events } = await setup({ api: "http://127.0.0.1:9" });
+  const { url } = account.login();
+  const state = new URL(url).searchParams.get("state");
+  const err = await account.callback(new URLSearchParams({ state, code: "c" })).catch((e) => e);
+  assert.equal(err.code, "unreachable");
+  assert.match(lines.at(-1), /sign-in failed at network: unreachable: account server unreachable/);
+  assert.equal(events.at(-1).error_code, "other");
+  const page = callbackPage({ ok: false, message: err.message, code: err.code, acceptLanguage: "zh-CN" });
+  assert.match(page, /连不上服务器/);
+});
+
+test("a failed callback page reports to the website by beacon, with the link's challenge", async () => {
+  const { account } = await setup({ api: "http://127.0.0.1:9" });
+  const { url } = account.login();
+  const sent = new URL(url).searchParams;
+  const params = new URLSearchParams({ state: sent.get("state"), code: "c</script>1" });
+  const err = await account.callback(params).catch((e) => e);
+  const b = reportBeacon(err, params, { api: "http://127.0.0.1:9/", version: "9.9.9", os: "win32" });
+  assert.equal(b.url, "http://127.0.0.1:9/api/openskydive/signin/report");
+  assert.deepEqual(b.body, { stage: "network", error: "unreachable", version: "9.9.9", os: "win32", code: "c</script>1", challenge: sent.get("code_challenge") });
+  const page = callbackPage({ ok: false, message: err.message, code: err.code, beacon: b });
+  assert.match(page, /navigator\.sendBeacon\("http:\/\/127\.0\.0\.1:9\/api\/openskydive\/signin\/report"/);
+  assert.match(page, /text\/plain;charset=UTF-8/);
+  const plain = callbackPage({ ok: false, message: err.message, code: err.code });
+  assert.equal(page.match(/<\/script>/g).length, plain.match(/<\/script>/g).length + 1, "the code cannot close the script element");
+  assert.ok(!callbackPage({ ok: true, beacon: b }).includes("sendBeacon"), "a finished sign-in sends nothing");
+  // An unknown link has no challenge; the code still names it. No account server configured: no beacon.
+  const unknown = await account.callback(new URLSearchParams({ state: "gone", code: "k" })).catch((e) => e);
+  assert.deepEqual(reportBeacon(unknown, new URLSearchParams({ code: "k" }), { api: "https://x.test", version: "1", os: "darwin" }).body,
+    { stage: "link", error: "bad_state", version: "1", os: "darwin", code: "k" });
+  assert.equal(reportBeacon(unknown, params, {}), null);
+});
+
+test("the callback route serves the beacon from the account's server", async () => {
+  const { account } = await setup({ api: "http://127.0.0.1:9" });
+  const res = { writeHead(s) { this.status = s; }, end(b) { this.body = b; } };
+  await accountCallback({ headers: {} }, res, new URL("http://127.0.0.1:18790/account/callback?state=gone&code=k"), account, null);
+  assert.equal(res.status, 400);
+  assert.match(res.body, /sendBeacon\("http:\/\/127\.0\.0\.1:9\/api\/openskydive\/signin\/report"/);
+  assert.match(res.body, /\\"code\\":\\"k\\"/);
+});
+
+test("a link whose browser never came back is logged when the next one opens, once", async () => {
+  const { account, lines, events, tick } = await setup();
+  account.login();
+  tick(5_000);
+  account.login(); // a double click: too soon to call the first one abandoned
+  assert.equal(events.length, 0);
+  tick(30_000);
+  account.login();
+  assert.equal(lines.filter((l) => /never came back/.test(l)).length, 2);
+  tick(30_000);
+  account.login();
+  assert.equal(lines.filter((l) => /never came back/.test(l)).length, 3, "each link is reported once");
+  assert.ok(events.every((e) => e.error_code === "timeout"));
+});
+
+test("a link whose browser never came back is reported to the server by the service", async () => {
+  const fake = await fakeAccountServer({}).start();
+  fakes.push(fake);
+  const { account, lines, events } = await setup({ api: fake.base, signin: { linkTtlMs: 500 } });
+  const challenge = new URL(account.login().url).searchParams.get("code_challenge");
+  const done = await back(account.login().url); // the second link comes back before its life runs out
+  await account.callback(done);
+  await new Promise((r) => setTimeout(r, 1000));
+  assert.equal(fake.state.reports.length, 1, `only the link that never came back is reported: ${lines.join(" | ")}`);
+  const r = fake.state.reports[0];
+  assert.deepEqual([r.challenge, r.stage, r.error], [challenge, "link", "no_return"]);
+  assert.match(r.version, /^\d+\.\d+\.\d+/);
+  assert.equal(account.pending.size, 1, "the link stays known, so a late return hears it expired");
+  assert.ok(lines.some((l) => /sign-in link expired/.test(l)) && lines.some((l) => /told the server/.test(l)));
+  assert.deepEqual(events.map((e) => e.error_code), ["timeout"]);
+  account.login(); // the next link drops it without logging it twice
+  assert.equal(lines.filter((l) => /sign-in link (expired|opened)/.test(l)).length, 1);
+  await account.signin.report({ challenge }, { version: "1", os: "freebsd" });
+  assert.equal(fake.state.reports.at(-1).os, undefined, "an OS the server does not list is left out");
+});
+
+test("a report the server cannot take is logged, never thrown", async () => {
+  const { account, lines } = await setup({ api: "http://127.0.0.1:9" });
+  await account.signin.report({ challenge: "c" });
+  assert.match(lines.at(-1), /sign-in report not sent: account server unreachable/);
+});
+
+test("a finished sign-in logs no failure", async () => {
+  const { account, lines, events } = await setup();
+  const s = await account.callback(await back(account.login().url));
+  assert.equal(s.signed_in, true);
+  assert.ok(!lines.some((l) => /sign-in failed/.test(l)));
+  assert.equal(events.length, 0);
+});
+
+test("classify maps every failure to a code the server accepts", () => {
+  assert.deepEqual(classify({ code: "access_denied", stage: "website" }), { stage: "website", code: "aborted" });
+  assert.deepEqual(classify({ code: "invalid_grant", status: 400 }), { stage: "exchange", code: "invalid_args" });
+  assert.throws(() => eventRecord({ name: "sign_in", failed: "made_up" }), /unknown failure/);
+  assert.equal(eventRecord({ name: "sign_in" }).ok, true);
+});
+
+test("Windows Internet Settings: the HTTPS entry of a per-scheme list, bypass list without <local>", () => {
+  const out = `
+HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings
+    ProxyEnable    REG_DWORD    0x1
+    ProxyServer    REG_SZ    http=127.0.0.1:7890;https=127.0.0.1:7891;socks=127.0.0.1:7892
+    ProxyOverride    REG_SZ    localhost;*.corp.example;10.*;<local>`;
+  const r = parseWindows(out);
+  assert.equal(r.url, "http://127.0.0.1:7891");
+  assert.equal(noProxy(r.bypass), "localhost,127.0.0.1,::1,[::1],.corp.example");
+  assert.equal(parseWindows(out.replace("0x1", "0x0")).url, null);
+  assert.equal(proxyUrl("socks=127.0.0.1:1080"), null);
+});
+
+test("macOS scutil: HTTPS proxy and exceptions", () => {
+  const out = `<dictionary> {
+  ExceptionsList : <array> {
+    0 : *.local
+    1 : 169.254/16
+  }
+  HTTPSEnable : 1
+  HTTPSPort : 6152
+  HTTPSProxy : 127.0.0.1
+  ProxyAutoConfigEnable : 0
+}`;
+  const r = parseMac(out);
+  assert.equal(r.url, "http://127.0.0.1:6152");
+  assert.deepEqual(r.bypass, ["*.local", "169.254/16"]);
+  assert.equal(r.pac, null);
+});
+
+test("route order: OPENSKYDIVE_PROXY, then environment, then the system; the log never shows a password", async () => {
+  const exec = async () => "    ProxyEnable    REG_DWORD    0x1\n    ProxyServer    REG_SZ    10.0.0.1:8080";
+  assert.equal((await resolveProxy({ env: { OPENSKYDIVE_PROXY: "off", HTTPS_PROXY: "http://e:1" }, platform: "win32", exec })).url, null);
+  assert.equal((await resolveProxy({ env: { HTTPS_PROXY: "http://e:1" }, platform: "win32", exec })).source, "env");
+  const sys = await resolveProxy({ env: {}, platform: "win32", exec });
+  assert.deepEqual([sys.url, sys.source], ["http://10.0.0.1:8080", "system"]);
+  let applied = null;
+  const line = await applyProxy({ env: { OPENSKYDIVE_PROXY: "http://u:secret@p:3128" }, setGlobal: (o) => { applied = o; } });
+  assert.equal(line, "proxy: http://***@p:3128 from setting");
+  assert.match(applied.no_proxy, /^localhost,127\.0\.0\.1/);
+  assert.match(await applyProxy({ env: {}, platform: "linux", setGlobal: () => assert.fail("no proxy to set") }), /^proxy: none; direct/);
+});

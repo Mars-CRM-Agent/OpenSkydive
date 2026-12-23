@@ -16,6 +16,9 @@ public sealed partial class HudModel : IDisposable
     readonly AgentClient client;
     readonly string serviceUrl;
     readonly VoiceInput voice;
+    readonly PointMarks pointMarks;
+    /// <summary>What was under the pointer when the user started speaking (PointerContext), sent as the request context.</summary>
+    PointerContext? pointer;
     readonly CancellationTokenSource cts = new();
     readonly List<string> transcript = [];
     readonly List<string> queued = [];
@@ -32,6 +35,10 @@ public sealed partial class HudModel : IDisposable
     public bool OffersSignIn { get; private set; }
     /// <summary>The run ended before turn 1 because the helper or permissions are not ready: the output card offers Check setup.</summary>
     public bool OffersSetup { get; private set; }
+    /// <summary>The run was refused in a browser that is off (issue #65): the output card offers to turn it on, after a confirmation.</summary>
+    public string? OffersBrowser { get; set; }
+    /// <summary>Asks to turn the offered browser on: Settings › Browsers opens with its confirmation (HudWindow).</summary>
+    public Action<string>? TurnOnBrowser { get; set; }
     /// <summary>Opens Settings &gt; Account (HudWindow).</summary>
     public Action? OpenAccount { get; set; }
     /// <summary>Opens Onboarding Setup &amp; Permissions page (HudWindow).</summary>
@@ -69,6 +76,8 @@ public sealed partial class HudModel : IDisposable
         this.serviceUrl = serviceUrl;
         client = new AgentClient(serviceUrl);
         voice = new VoiceInput(dispatcher);
+        pointMarks = new PointMarks(client, dispatcher, () => Text, PointShot);
+        BrowserControl.Changed += OnBrowserChanged;
         // Windows speech may fall back to another engine after Start returned: show what this take really uses.
         voice.EngineLabelChanged += () =>
         {
@@ -86,18 +95,22 @@ public sealed partial class HudModel : IDisposable
         _ = FollowEventsAsync(cts.Token);
     }
 
-    public void Submit(string? said = null)
+    public void Submit(string? said = null, Dictionary<string, object?>? point = null)
     {
         var instruction = (said ?? Text).Trim();
         if (instruction.Length == 0) return;
         if (said is null) Text = "";
+        if (RecallReply(instruction)) { pointer = null; return; }
+        var context = (pointer ?? PointerContext.Capture())?.Json();
+        if (point is not null) (context ??= [])["point"] = point;
+        pointer = null;
         switch (Mode)
         {
             case HudMode.Steer:
                 Activity = Loc.Format("Bar_Steering", instruction);
                 Note(Activity);
                 Notify();
-                if (runId is not null) _ = client.SteerAsync(runId, instruction);
+                if (runId is not null) _ = client.SteerAsync(runId, instruction, context);
                 else pendingSteers.Add(instruction);
                 break;
             case HudMode.ContinueLast:
@@ -105,11 +118,11 @@ public sealed partial class HudModel : IDisposable
                 var last = LastRunId;
                 _ = Task.Run(async () =>
                 {
-                    var id = await client.SteerAsync(last, instruction);
+                    var id = await client.SteerAsync(last, instruction, context);
                     dispatcher.TryEnqueue(() =>
                     {
                         if (id is not null) Started(id);
-                        else _ = RequestAsync(instruction, null);
+                        else _ = RequestAsync(instruction, null, context);
                     });
                 });
                 break;
@@ -117,7 +130,7 @@ public sealed partial class HudModel : IDisposable
                 var thread = StartFresh ? "new" : null;
                 StartFresh = false;
                 Begin(Loc.T("Bar_Planning"));
-                _ = RequestAsync(instruction, thread);
+                _ = RequestAsync(instruction, thread, context);
                 break;
         }
     }
@@ -144,9 +157,11 @@ public sealed partial class HudModel : IDisposable
     {
         if (Phase is HudPhase.Running or HudPhase.Idle) return;
         if (!expired) SpeechOutput.Shared.Stop();
+        Recall.Release();
         queued.Clear();
         OffersSignIn = false;
         OffersSetup = false;
+        OffersBrowser = null;
         VoiceFix = SpeechTrouble.None;
         Phase = HudPhase.Idle;
         Activity = "";
@@ -183,10 +198,12 @@ public sealed partial class HudModel : IDisposable
     void Begin(string line)
     {
         SpeechOutput.Shared.Stop();
+        Recall.Release();
         if (runId is not null) endedRuns.Add(runId);
         pendingSteers.Clear();
         OffersSignIn = false;
         OffersSetup = false;
+        OffersBrowser = null;
         VoiceFix = SpeechTrouble.None;
         Phase = HudPhase.Running;
         runId = null;
@@ -200,9 +217,9 @@ public sealed partial class HudModel : IDisposable
         RunStarted?.Invoke();
     }
 
-    async Task RequestAsync(string instruction, string? thread)
+    async Task RequestAsync(string instruction, string? thread, Dictionary<string, object?>? context = null)
     {
-        var result = await client.RunAsync(instruction, thread: thread);
+        var result = await client.RunAsync(instruction, context, thread);
         dispatcher.TryEnqueue(() =>
         {
             if (result.Started) { Started(result.Value); return; }
@@ -260,6 +277,7 @@ public sealed partial class HudModel : IDisposable
         SpeechOutput.Shared.Stop();
         cts.Cancel();
         pollTimer?.Stop();
+        BrowserControl.Changed -= OnBrowserChanged;
         voice.Dispose();
         cts.Dispose();
     }

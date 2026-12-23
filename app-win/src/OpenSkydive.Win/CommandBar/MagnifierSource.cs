@@ -62,9 +62,12 @@ sealed class MagnifierSource : IDisposable
     DispatcherQueueTimer? frameWatchdog;
     Direct3D11CaptureFramePool? pool;
     GraphicsCaptureSession? session;
+    GraphicsCaptureItem? captureItem;
     (int X, int Y, int W, int H) placed;
-    int lastExcludedVersion = -1;
+    long lastFollowMs;
+    int lastExcludedVersion = -1, blankFrames;
     bool disposed;
+    readonly FeedPacing pacing = new();
 
     public static bool TryInitialize()
     {
@@ -105,6 +108,11 @@ sealed class MagnifierSource : IDisposable
         {
             try
             {
+                // A new show starts with nothing current on the surface: the last frame is from where the window was
+                // before and must not be refracted (users saw that stale copy smear across the bar as it opened).
+                target.Frames = 0;
+                blankFrames = 0;
+                pacing.Shown();
                 Follow();
                 if (disposed) return;
                 StartCapture();
@@ -123,12 +131,14 @@ sealed class MagnifierSource : IDisposable
             ShowWindow(host, 0);
             StopCapture();
             placed = default;
+            target.Frames = 0;
+            ClearSurface();
+            target.Stopped?.Invoke();
         }
     }
 
     void StartFrameWatchdog()
     {
-        if (target.Frames > 0) return;
         StopFrameWatchdog();
         frameWatchdog = queue.CreateTimer();
         frameWatchdog.Interval = TimeSpan.FromMilliseconds(1000);
@@ -154,6 +164,24 @@ sealed class MagnifierSource : IDisposable
         onFailed(reason);
     }
 
+    /// <summary>Moves the magnifier to the window now (a flight step or a resize), capped near 60 Hz during flight.</summary>
+    public void FollowNow(bool force = false)
+    {
+        if (!tick.IsRunning) return;
+        if (!force && Environment.TickCount64 - lastFollowMs < 15) return;
+        Follow();
+    }
+
+    void ClearSurface()
+    {
+        try
+        {
+            using var ds = CanvasComposition.CreateDrawingSession(target.Surface);
+            ds.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0));
+        }
+        catch { }
+    }
+
     void Follow()
     {
         if (disposed || !IsWindowVisible(target.Hwnd)) return;
@@ -174,10 +202,11 @@ sealed class MagnifierSource : IDisposable
         if (list is not null) MagSetWindowFilterList(mag, 0, list.Length, list); // MW_FILTERMODE_EXCLUDE
         if (placed != (p.X, p.Y, w, h))
         {
+            var resized = placed.W != w || placed.H != h;
             placed = (p.X, p.Y, w, h);
             // Right under the bar window (SWP_NOACTIVATE | SWP_SHOWWINDOW), the control filling it.
-            SetWindowPos(host, target.Hwnd, p.X, p.Y, w, h, 0x0010 | 0x0040);
-            SetWindowPos(mag, 0, 0, 0, w, h, 0x0010 | 0x0004);
+            SetWindowPos(host, target.Hwnd, p.X, p.Y, w, h, 0x0010 | 0x0040 | (resized ? 0u : 0x0001u));
+            if (resized) SetWindowPos(mag, 0, 0, 0, w, h, 0x0010 | 0x0004);
         }
         if (!MagSetWindowSource(mag, new RECT { L = p.X, T = p.Y, R = p.X + w, B = p.Y + h }))
         {
@@ -185,15 +214,20 @@ sealed class MagnifierSource : IDisposable
             return;
         }
         InvalidateRect(mag, 0, false);
+        lastFollowMs = Environment.TickCount64;
     }
 
     void StartCapture()
     {
-        var factory = ActivationFactory.Get("Windows.Graphics.Capture.GraphicsCaptureItem");
-        var interop = (IGraphicsCaptureItemInterop)Marshal.GetObjectForIUnknown(factory.ThisPtr);
-        var itemPtr = interop.CreateForWindow(host, new Guid("79C3F95B-31F7-4EC2-A464-632EF5D30760"));
-        var item = GraphicsCaptureItem.FromAbi(itemPtr);
-        Marshal.Release(itemPtr);
+        if (captureItem is null)
+        {
+            var factory = ActivationFactory.Get("Windows.Graphics.Capture.GraphicsCaptureItem");
+            var interop = (IGraphicsCaptureItemInterop)Marshal.GetObjectForIUnknown(factory.ThisPtr);
+            var itemPtr = interop.CreateForWindow(host, new Guid("79C3F95B-31F7-4EC2-A464-632EF5D30760"));
+            captureItem = GraphicsCaptureItem.FromAbi(itemPtr);
+            Marshal.Release(itemPtr);
+        }
+        var item = captureItem;
         pool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
         session = pool.CreateCaptureSession(item);
         session.IsCursorCaptureEnabled = false;
@@ -216,12 +250,32 @@ sealed class MagnifierSource : IDisposable
         using var bitmap = CanvasBitmap.CreateFromDirect3D11Surface(device, frame.Surface);
         var (w, h) = (frame.ContentSize.Width, frame.ContentSize.Height);
         if (w <= 0 || h <= 0) return;
+        if (target.Frames == 0 && pacing.Hold()) return; // OPENSKYDIVE_GLASS_FEED_DELAY_MS test hook
         // The window grew or shrank: the pool must match it, or frames come cropped or padded.
         if (pool is { } p && (w != (int)bitmap.SizeInPixels.Width || h != (int)bitmap.SizeInPixels.Height)) p.Recreate(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, frame.ContentSize);
+        if (target.Frames == 0 && Blank(bitmap, w, h)) return; // a black copy is never refracted (issue #146)
         if (target.Surface.SizeInt32.Width != w || target.Surface.SizeInt32.Height != h) CanvasComposition.Resize(target.Surface, new Size(w, h));
         using var ds = CanvasComposition.CreateDrawingSession(target.Surface, new Rect(0, 0, w, h), 96);
         ds.DrawImage(bitmap, new Rect(0, 0, w, h), new Rect(0, 0, w, h));
-        if (target.Frames++ == 0) LiquidGlass.Trace($"magnifier first frame {w}x{h}");
+        if (target.Frames++ != 0) return;
+        var verdict = pacing.FirstFrame();
+        LiquidGlass.Trace($"magnifier first frame {w}x{h} after {verdict.Ms} ms");
+        queue.TryEnqueue(() =>
+        {
+            if (disposed) return;
+            if (verdict.TooSlow) { Fail($"slow backdrop feed: first frame after {verdict.Ms} ms"); return; }
+            target.FirstFrame?.Invoke();
+        });
+    }
+
+    /// <summary>A blank frame before the first with content is not drawn; <see cref="BlankFrame.Limit"/> in a row turn liquid glass off.</summary>
+    bool Blank(CanvasBitmap bitmap, int w, int h)
+    {
+        int bw = Math.Min(w, (int)bitmap.SizeInPixels.Width), bh = Math.Min(h, (int)bitmap.SizeInPixels.Height);
+        if (!BlankFrame.IsBlank(bitmap.GetPixelBytes(0, 0, bw, bh), bw, bh)) { blankFrames = 0; return false; }
+        if (++blankFrames == 1) LiquidGlass.Trace("magnifier blank frame, not drawn");
+        if (blankFrames == BlankFrame.Limit) queue.TryEnqueue(() => Fail($"blank backdrop: {BlankFrame.Limit} black frames"));
+        return true;
     }
 
     public void Dispose()
@@ -231,6 +285,7 @@ sealed class MagnifierSource : IDisposable
         tick.Stop();
         StopFrameWatchdog();
         StopCapture();
+        captureItem = null;
         lock (excluded) { excluded.Remove(target.Hwnd); excluded.Remove(host); excludedVersion++; }
         DestroyWindow(host);
     }

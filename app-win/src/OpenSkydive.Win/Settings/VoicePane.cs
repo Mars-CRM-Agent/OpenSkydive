@@ -58,6 +58,7 @@ internal sealed partial class VoicePane
         root.Children.Add(cardsHost);
         root.Children.Add(addHost);
         root.Children.Add(BuildVoiceSection());
+        root.Children.Add(BuildPointSection());
 
         void OnModels() => Render();
         void OnPrefs() => root.DispatcherQueue.TryEnqueue(SyncCards);
@@ -174,9 +175,11 @@ internal sealed partial class VoicePane
             WindowChrome.MakeLabeledRow(Loc.T("Voice_ListenOnOpen"), listen),
             WindowChrome.MakeLabeledRow(Loc.T("Voice_SpeakReplies"), speak),
             vocab,
-            WindowChrome.MakeLabeledRow(Loc.T("Voice_Rewrite"), rewrite, Loc.T("Voice_RewriteDetail")),
+            WindowChrome.MakeLabeledRow(Loc.T("Voice_Rewrite"), rewrite),
             WindowChrome.MakeLabeledRow(Loc.T("Voice_Pause"), pauseRow, Loc.T("Voice_PauseHint")),
         ]));
+        section.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Voice_RewriteDetail")));
+        section.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Voice_FeedbackDetail")));
         return section;
     }
 }

@@ -311,6 +311,7 @@ public sealed class SettingsWindow : Window
             SettingsPaneId.Agents => SystemPanes.BuildAgents(_supervisor),
             SettingsPaneId.Service => SystemPanes.BuildService(_supervisor),
             SettingsPaneId.Requirements => SystemPanes.BuildRequirements(_openOnboarding),
+            SettingsPaneId.Browsers => BrowsersPane.Build(_supervisor),
             _ => GeneralPanes.BuildGeneral(_updates, _openSupport, _applyScale)
         };
         _detailHost.Children.Add(body);

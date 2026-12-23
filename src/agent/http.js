@@ -7,6 +7,14 @@
 //   POST /agent/stop   {run_id?}                            -> {run_id, stopped}
 //   POST /agent/intent {text, rewrite?, vocabulary?}        -> {instruction, reason, by, text?}  (is a
 //                      voice take meant for the agent? with rewrite, also the take cleaned up; never starts a run)
+//                      spoken?: [what the app said aloud lately]: a take that is its echo is left out (by "echo");
+//                      "别说话了"-style commands answer {by: "command", voice_feedback} (voicecmd.js);
+//                      commands_only: only that check, no model (push-to-talk)
+//   GET  /events voice events {type: "voice", run_id, gen, audio | text | flush}: a live-video planner's own voice,
+//                sent live with no id and never replayed (voiceout.js)
+//   POST /agent/early  {take, text, drop?}                 -> {app}  (a voice take's text so far: an "open X" at its head
+//                      is started now, before the take ends; drop takes the action back: early.js); a text that is
+//                      the apps' own spoken feedback of the last 15 s is left out ({app: null, echo: true})
 //   POST /agent/memory/reset {}                             -> {reset: true}  (clears agent-memory.json,
 //                      the thread and its observations)
 //   GET  /agent/thread  -> {thread_id, observations, current_task, raw_messages (count), observed_until, ...}
@@ -28,6 +36,9 @@
 // and POSTs that are not application/json (no CORS-simple form posts).
 
 import { assertCanRun } from "./permgate.js";
+import { withPointShots } from "../point/context.js";
+import { isEcho, preVerdict } from "./voicecmd.js";
+import { agentSettings, saveAgentSettings } from "./settings.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 
@@ -55,7 +66,8 @@ export async function agentRoute(req, res, url, runs) {
     if (url.pathname === "/agent") {
       if (body.thread !== undefined && body.thread !== "continue" && body.thread !== "new") throw new Error('thread must be "continue" or "new"');
       await assertCanRun(runs, body.provider);
-      const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context: body.context, thread: body.thread });
+      const context = await withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log);
+      const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true });
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
     }
     if (url.pathname === "/agent/task") {
@@ -70,16 +82,30 @@ export async function agentRoute(req, res, url, runs) {
     }
     if (url.pathname === "/agent/steer") {
       await assertCanRun(runs, runs.runs.get(body.run_id)?.provider);
-      const run = runs.steer(body.run_id, body.text, body.context);
+      const context = await withPointShots(runs.rt?.points, body.text, body.context, runs.rt?.log);
+      const run = runs.steer(body.run_id, body.text, context);
       return run ? json(res, 200, { run_id: run.id, thread_id: run.threadId }) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/stop") {
       const run = runs.stop(body.run_id);
       return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
     }
+    if (url.pathname === "/agent/early") {
+      if (body.drop) { await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
+      // A partial that is the computer's own spoken feedback ("好的，正在打开相册") never starts an early action. A take
+      // that already started one is always passed on, so its later text can still settle or undo it.
+      if (typeof body.text === "string" && !runs.early.takes?.has(String(body.take ?? "")) && isEcho(body.text, runs.voicedLately(), runs.active?.said ?? [])) return json(res, 200, { app: null, echo: true });
+      const done = typeof body.text === "string" ? await runs.early.heard(body.take, body.text) : null;
+      return json(res, 200, { app: done?.app ?? null });
+    }
     if (url.pathname === "/agent/intent") {
       if (typeof body.text !== "string") throw new Error("text is required");
       const vocabulary = Array.isArray(body.vocabulary) ? body.vocabulary.filter((w) => typeof w === "string") : [];
+      // Spoken feedback's echo and its voice commands are answered without a model (voicecmd.js).
+      const spoken = Array.isArray(body.spoken) ? body.spoken.filter((w) => typeof w === "string").slice(-6) : null;
+      const pre = preVerdict(body.text, { spoken, said: runs.active?.said ?? [] });
+      if (pre) { runs.rt.log?.(`agent intent ignored by ${pre.by}`); return json(res, 200, pre); }
+      if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command" });
       return json(res, 200, await runs.intent(body.text, { rewrite: body.rewrite === true, vocabulary }));
     }
     if (url.pathname === "/agent/decider") {
@@ -116,6 +142,7 @@ function events(req, res, url, runs) {
     res.write(`id: ${seq}\ndata: ${JSON.stringify(rest)}\n\n`);
   };
   const off = runs.subscribe(send, after);
+  const offVoice = runs.listenVoice?.((ev) => { if (!only || ev.run_id === only) res.write(`data: ${JSON.stringify(ev)}\n\n`); }, raw == null || raw === "");
   const beat = setInterval(() => res.write(": ping\n\n"), 15000);
-  req.on("close", () => { clearInterval(beat); off(); });
+  req.on("close", () => { clearInterval(beat); off(); offVoice?.(); });
 }

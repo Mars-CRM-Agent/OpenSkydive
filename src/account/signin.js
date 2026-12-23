@@ -1,0 +1,102 @@
+// Why a website sign-in did not finish (docs/account.md "When a sign-in does not finish"). The website only
+// sees that the user approved Connect; everything after (the browser's return to 127.0.0.1, the code exchange)
+// happens on this machine. Each failure gets one service-log line and one `sign_in` usage event with ok false,
+// held while signed out and sent with the sign-in that finally works (docs/usage-log.md). No code, verifier,
+// state or e-mail is logged.
+import { readFileSync } from "node:fs";
+import { eventRecord } from "../telemetry/record.js";
+
+const VERSION = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
+
+// A newer sign-in link opened this long after an earlier one means the earlier one never came back.
+const ABANDON_MS = 20_000;
+const OSES = ["darwin", "win32", "linux"];
+
+// The stage and the usage-log error code (the server's list) of a callback failure.
+export function classify(e) {
+  if (e.code === "bad_state") return { stage: "link", code: "not_found" };
+  if (e.code === "no_code" || e.stage === "website") return { stage: "website", code: "aborted" };
+  if (e.code === "unreachable") return { stage: "network", code: "other" };
+  if (e.status >= 400) return { stage: "exchange", code: "invalid_args" };
+  return { stage: "exchange", code: "other" };
+}
+
+// The failure report the callback page sends with navigator.sendBeacon (POST /api/openskydive/signin/report):
+// the browser reaches the server even when this service cannot (a proxy only the browser uses), so the failure
+// reaches the server's logs then too. `code` is the one-time code the website just issued to this browser; the
+// server burns it on receipt. No state, verifier or e-mail is sent.
+export function reportBeacon(e, params, { api, version = VERSION, os = process.platform } = {}) {
+  if (!api) return null;
+  const error = /^[a-z_]{1,40}$/.test(e.code ?? "") ? e.code : "other";
+  const body = { stage: classify(e).stage, error, version, os };
+  if (params.get("code")) body.code = params.get("code");
+  if (e.challenge) body.challenge = e.challenge;
+  return { url: `${api.replace(/\/+$/, "")}/api/openskydive/signin/report`, body };
+}
+
+export class SignInLog {
+  // account: the Account (log, usage, now); uptime (tests): seconds this service has run.
+  // linkTtlMs (tests): overrides the link life watch() waits for.
+  constructor(account, { uptime = () => process.uptime(), linkTtlMs } = {}) {
+    this.account = account;
+    this.uptime = uptime;
+    this.linkTtlMs = linkTtlMs;
+  }
+
+  // When a link's life (ttlMs) runs out and the browser never came back, log it and tell the server itself: the
+  // callback page, which reports every other failure, never loaded, so without this the server sees an approved code
+  // that nobody exchanged and nothing else. The life outlasts the code's five minutes, so the report can only burn a
+  // code that could no longer be exchanged. The link stays pending until the next login() drops it, so a browser
+  // that comes back later still hears that the link expired.
+  watch(pending, state, ttlMs) {
+    const timer = setTimeout(() => {
+      const p = pending.get(state);
+      if (!p || p.told) return;
+      p.told = true;
+      this.expired(p);
+      p.reported = true;
+      this.report(p);
+    }, this.linkTtlMs ?? ttlMs);
+    timer.unref?.();
+  }
+
+  // POST /api/openskydive/signin/report from the service: stage link, error no_return, named by the link's challenge.
+  report(p, { version = VERSION, os = process.platform } = {}) {
+    const body = { challenge: p.challenge, stage: "link", error: "no_return", version, ...(OSES.includes(os) && { os }) };
+    return this.account.api.call("POST", "/api/openskydive/signin/report", { body, timeoutMs: 10_000 })
+      .then(() => this.account.log("account: told the server the sign-in link never came back"))
+      .catch((e) => this.account.log(`account: sign-in report not sent: ${e.message}`));
+  }
+
+  event(code) {
+    try { this.account.usage?.event(eventRecord({ name: "sign_in", failed: code })); } catch (e) { this.account.log(`account: sign-in event dropped: ${e.message}`); }
+  }
+
+  // A new link is opening: every earlier one still waiting never brought the browser back.
+  opening(pending) {
+    const now = this.account.now();
+    for (const p of pending.values()) {
+      if (p.reported || now - p.at < ABANDON_MS) continue;
+      p.reported = true;
+      this.account.log(`account: sign-in link opened ${Math.round((now - p.at) / 1000)} s ago never came back to 127.0.0.1:${this.account.port}; a new one is opening`);
+      this.event("timeout");
+    }
+  }
+
+  // Links dropped after STATE_TTL_MS without a return.
+  expired(p) {
+    if (p.reported) return;
+    this.account.log(`account: sign-in link expired after ${Math.round((this.account.now() - p.at) / 60000)} min without the browser coming back to 127.0.0.1:${this.account.port}`);
+    this.event("timeout");
+  }
+
+  // The browser came back and the sign-in failed: e is the AccountApiError callback threw.
+  failed(e) {
+    const { stage, code } = classify(e);
+    const why = e.code === "bad_state"
+      ? e.known ? "the link expired" : `the link is unknown to this service (up ${Math.round(this.uptime())} s): it restarted after the link opened, or the link came from another computer`
+      : e.message;
+    this.account.log(`account: sign-in failed at ${stage}: ${e.code ?? `http_${e.status}`}: ${why}`);
+    this.event(code);
+  }
+}

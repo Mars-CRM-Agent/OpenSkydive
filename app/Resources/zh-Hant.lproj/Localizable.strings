@@ -303,6 +303,14 @@
 "Key saved in the Keychain. Speech uses Doubao streaming ASR 2.0 with dual-pass correction and semantic smoothing." = "金鑰已存入鑰匙圈。語音使用豆包串流語音辨識 2.0，具二次校正和語意順滑。";
 "Vocabulary" = "詞庫";
 "Speak replies aloud" = "語音播報回覆";
+"Voice feedback" = "語音回饋";
+"Mars says what it starts, how it goes and the result in a Gemini voice, never a system voice: with Live video on (Settings > Model) the live model speaks itself; otherwise short lines are spoken through your plan, about 0.3 credits a task. Without an online voice it stays silent and the command bar says why. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off." = "Mars 用 Gemini 聲音說出開始做什麼、進度和結果，從不使用系統合成聲：開啟即時影像（設定 > 模型）時由即時模型自己說；否則透過你的方案朗讀簡短的句子，每個任務約 0.3 點數。沒有線上聲音時保持靜默，並在命令列說明原因。說話即可打斷；說「別說話了」或點命令列的揚聲器按鈕可關閉。";
+"Voice feedback needs a signed-in plan" = "語音回饋需要登入並有方案";
+"Voice feedback is unavailable right now" = "語音回饋暫時無法使用";
+"Voice feedback is on: click to mute" = "語音回饋已開啟：按一下靜音";
+"Voice feedback is off: click to turn it on" = "語音回饋已關閉：按一下開啟";
+"Voice feedback on" = "語音回饋已開啟";
+"Voice feedback off" = "語音回饋已關閉";
 "Rewrite what I say before sending" = "傳送前改寫我說的話";
 
 /* Support */
@@ -393,7 +401,12 @@
 "Command bar size" = "命令列大小";
 "Text and size change together. In the bar: ⌘- smaller, ⌘= larger, ⌘0 default; or say \"make the bar smaller\"." = "文字與尺寸一起縮放。在命令列中：⌘- 縮小，⌘= 放大，⌘0 恢復預設；也可以直接說「把輸入框變小一點」。";
 "Messages disappear after" = "訊息自動消失時間";
-"A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them." = "任務完成後的結果在這段時間後淡出。滑鼠停在上面時不會消失；需要你操作的結果會一直保留，直到你關閉。";
+"A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say \"say that again\"." = "任務完成後的結果在這段時間後淡出。滑鼠停在上面時不會消失；需要你操作的結果會一直保留，直到你關閉。來不及看？說「再說一遍」。";
+"No earlier reply to show." = "沒有更早的回覆了。";
+"No recent reply to show yet." = "還沒有可以再顯示的回覆。";
+"Results disappear after %lld s. To keep them up to 60 s, say \"keep messages for 60 seconds\" or change it in Settings › General." = "結果會在 %lld 秒後消失。想留得更久（最長 60 秒），可以說「訊息保留 60 秒」，或在「設定 › 一般」中調整。";
+"Show results under the command bar" = "在指令列下方顯示結果";
+"Where you look: under the bar, or under its mark while it works. Off: next to where the task acted." = "顯示在你注意的位置：指令列下方，或工作時標誌下方。關閉後顯示在任務操作的位置旁邊。";
 "Claude Code · next start" = "Claude Code · 下次啟動生效";
 "Thinking" = "思考強度";
 "Low" = "低";
@@ -830,6 +843,21 @@
 "Anthropic format" = "Anthropic 格式";
 "OpenAI format" = "OpenAI 格式";
 "Falls back to %@" = "失敗時切到 %@";
+
+/* Point shots (PointSettings.swift, PointMarks.swift) */
+"Point shots" = "指點截圖";
+"Take a shot when I say “this” or “here”" = "說「這個」「這裡」時截圖";
+"Also take one where I click while listening" = "聆聽時點一下也在點擊處截圖";
+"Folder" = "資料夾";
+"Starting…" = "正在啟動…";
+"Open" = "打開";
+"Point shot %lld saved" = "已儲存指點截圖 %lld";
+
+"A shot is the screen under the pointer with a numbered red ring and your words. Shots of one request are kept together in a folder with a note, and the agent can forward them when you ask." = "截圖是滑鼠所在的螢幕，用帶編號的紅圈標出位置，並附上你說的話。同一個請求的截圖連同說明存在同一個資料夾裡，你要求時 Agent 會把它們轉發出去。";
+"When I ask to send them" = "我要求轉發時";
+"Send in the background (recommended)" = "在背景傳送（建議）";
+"Paste into the app I name" = "貼到我說的 App 裡";
+"In the background, shots go to an Orca bot or terminal, or to the model, without touching your screen. Pasting brings the app you name to the front and pastes the shots and your words into its input box for you to send; it uses the clipboard and gives it back after." = "在背景傳送時，截圖直接傳給 Orca 裡的 bot 或終端機，或者傳給模型，不動你的螢幕。貼上時，你說的 App 會切到前景，截圖和你的話會貼進它的輸入框，由你來傳送；這會用到剪貼簿，用完會還原。";
 "Geek edition" = "極客版";
 "Convenient edition" = "便捷版";
 "How do you want to start?" = "你想怎麼開始？";
@@ -872,18 +900,30 @@
 /* Command bar: model source and cloud fallback (CloudFallbackText.swift, issue #43) */
 "Your API key" = "自己的金鑰";
 "The model" = "所選模型";
-"%@ is out of quota or balance, so the cloud model %@ took over this task." = "%1$@ 的額度或餘額用完了，這次改用雲端模型 %2$@ 完成。";
-"The key for %@ is invalid or not allowed, so the cloud model %@ took over this task." = "%1$@ 的金鑰無效或沒有權限，這次改用雲端模型 %2$@ 完成。";
-"%@ kept saying it is busy (rate limited), so the cloud model %@ took over this task." = "%1$@ 一直提示忙碌（被限流），這次改用雲端模型 %2$@ 完成。";
 "%@ is out of quota or balance." = "%@ 的額度或餘額用完了。";
+"This month's OpenSkydive credits are used up." = "本月的 OpenSkydive 點數已用完。";
+"The cloud model needs an OpenSkydive plan." = "雲端模型需要 OpenSkydive 方案。";
 "The key for %@ is invalid or not allowed." = "%@ 的金鑰無效或沒有權限。";
+"The service does not know the model name %@." = "服務商不認得模型名稱 %@。";
 "%@ kept saying it is busy (rate limited)." = "%@ 一直提示忙碌（被限流）。";
-"Choose a plan under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model." = "在「設定 › 帳號」選一個方案，雲端模型就能接手這類任務；或在「設定 › 模型」修好所選模型。";
-"Sign in under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model." = "在「設定 › 帳號」登入，雲端模型就能接手這類任務；或在「設定 › 模型」修好所選模型。";
-"%@ could not be reached (no network connection), so the cloud model %@ took over this task." = "連不上 %1$@（網路不通），這次改用雲端模型 %2$@ 完成。";
-"%@ did not answer properly, so the cloud model %@ took over this task." = "%1$@ 沒有正常回應，這次改用雲端模型 %2$@ 完成。";
+"%@ did not answer in time (timed out)." = "%@ 回應逾時。";
+"The local model server for %@ is not running." = "%@ 的本機模型服務沒有啟動。";
 "%@ could not be reached (no network connection)." = "連不上 %@（網路不通）。";
-"%@ did not answer properly." = "%@ 沒有正常回應。";
+"%@ returned an error without saying why." = "%@ 回傳了錯誤，但沒有說明原因。";
+"Top up with that provider, or pick another model under Settings › Model." = "到該服務商儲值，或在「設定 › 模型」換一個模型。";
+"Choose a bigger plan under Settings › Account, or use your own model under Settings › Model." = "在「設定 › 帳號」升級方案，或在「設定 › 模型」改用自己的模型。";
+"Choose a plan under Settings › Account, or use your own model under Settings › Model." = "在「設定 › 帳號」選一個方案，或在「設定 › 模型」改用自己的模型。";
+"Paste a valid key under Settings › Model." = "在「設定 › 模型」填入有效的金鑰。";
+"Check the model name under Settings › Model." = "在「設定 › 模型」檢查模型名稱。";
+"Wait a minute and try again, or pick another model under Settings › Model." = "等一分鐘再試，或在「設定 › 模型」換一個模型。";
+"Check that the service is up and try again, or pick another model under Settings › Model." = "確認該服務正常後再試，或在「設定 › 模型」換一個模型。";
+"Start the local model server (such as Ollama or LM Studio), then try again." = "先啟動本機模型服務（如 Ollama 或 LM Studio），再試一次。";
+"Check the network and the address under Settings › Model, then try again." = "檢查網路和「設定 › 模型」裡的位址，然後再試。";
+"Try again in a moment, or pick another model under Settings › Model." = "稍後再試，或在「設定 › 模型」換一個模型。";
+"Try again in a moment." = "請稍後再試。";
+"Sign in again under Settings › Account." = "在「設定 › 帳號」重新登入。";
+"%@ returned an error without saying why, so the cloud model %@ finished this task." = "%1$@ 回傳了錯誤，但沒有說明原因，這次改用雲端模型 %2$@ 完成。";
+"No credits were charged for the cloud model's part." = "雲端接手的部分沒有扣點數。";
 "The call that failed used your own key or service, so no OpenSkydive credits were charged for it." = "出問題的那次呼叫走的是你自己的金鑰或服務，沒有扣 OpenSkydive 點數。";
 "%lld call(s) failed along the way and were retried, and the task finished." = "途中有 %lld 次呼叫沒成功，已自動重試並完成任務。";
 "This task could not be finished." = "這次任務沒能完成。";
@@ -892,6 +932,10 @@
 "The steps that worked used %@ credits." = "已完成的步驟用了 %@ 點數。";
 "The cloud model used %@ credits for this task." = "雲端模型完成這次任務用了 %@ 點數。";
 "No credits were charged for this task." = "本次未扣點數。";
+"This task could not be finished, and %@ credits were refunded." = "這次任務沒能完成，已退還 %@ 點數。";
+"%@ credits were refunded." = "已退還 %@ 點數。";
+"Today's refund limit is reached, so these credits stay charged." = "今日退還額度已用完，這些點數不退還。";
+"The refund could not be made right now." = "暫時無法退還點數。";
 "Details: %@" = "詳情：%@";
 
 /* Free credits without signing in (CreditsStrip, AgentClient) */
@@ -899,3 +943,54 @@
 "Sign in to get the free trial: 2,000 credits for 30 days" = "登入即可開始免費試用：30 天 2,000 點數";
 "Free credits used up · sign in to keep going" = "免費點數已用完 · 登入後繼續使用";
 "%lld free credits left" = "免費點數剩餘 %lld";
+"Mars Voice unavailable · listening with %@ on this computer" = "Mars 語音無法使用 · 改用本機 %@ 聆聽";
+"Use an on-device model when Mars Voice is unavailable" = "Mars 語音無法使用時改用本機模型";
+"Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR." = "斷線、額度用完或回應太慢時，Mars 語音會把這次輸入交給你已下載的最佳本機模型，在這台 Mac 上執行，不耗額度。尚未下載模型時會自動下載一個：記憶體 16 GB 以上下載 Qwen3-ASR，否則下載 X-ASR。";
+
+/* Settings: model cards, Use turned the hosted model off (#45) */
+"The hosted model is off for the agent, so tasks run on the model you chose. Choose the hosted model above to switch back." = "代理程式已停用託管模型，任務將使用你選擇的模型。如需切回，請在上方選擇託管模型。";
+
+/* Settings › Browsers and the command bar's offer (issue #65) */
+"Browsers" = "瀏覽器";
+"OpenSkydive can click and type in your browsers. Turn one off to keep OpenSkydive out of it." = "OpenSkydive 可以在你的瀏覽器中點按和輸入。關閉某個瀏覽器，OpenSkydive 就不會再操作它。";
+"The service is not running, so the browsers on this Mac cannot be listed." = "服務未執行，無法列出這台 Mac 上的瀏覽器。";
+"No supported browser found on this Mac." = "這台 Mac 上沒有找到支援的瀏覽器。";
+"Looking for browsers…" = "正在尋找瀏覽器…";
+"On: OpenSkydive can click and type in %@." = "已開啟：OpenSkydive 可以在 %@ 中點按和輸入。";
+"Off: OpenSkydive can open pages in %@ but never clicks or types in it." = "已關閉：OpenSkydive 可以用 %@ 開啟網頁，但不會在其中點按或輸入。";
+"Browsers OpenSkydive may control" = "允許 OpenSkydive 控制的瀏覽器";
+"On by default. A browser holds your signed-in accounts, so turn off any browser you do not want OpenSkydive to use. Password managers and terminals are never controlled." = "預設開啟。瀏覽器裡有你已登入的帳號，不希望 OpenSkydive 使用的瀏覽器請關閉。密碼管理工具和終端機永遠不會被控制。";
+"OpenSkydive will be able to click, type and scroll in every %@ window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn %@ off again in Settings › Browsers at any time, and it applies at once." = "OpenSkydive 將能在 %1$@ 的每個視窗和分頁中點按、輸入和捲動，包括你已登入的網站。任務可能會在那裡傳送訊息、送出表單或購買東西。密碼管理工具和終端機仍然不受控制。你可以隨時在「設定 › 瀏覽器」中關閉 %2$@，立即生效。";
+"Let OpenSkydive control %@?" = "允許 OpenSkydive 控制 %@？";
+"Turn On %@" = "開啟 %@";
+"Turn On %@…" = "開啟 %@…";
+"Let OpenSkydive click and type in %@. You can turn it off in Settings › Browsers." = "允許 OpenSkydive 在 %@ 中點按和輸入。可在「設定 › 瀏覽器」中關閉。";
+
+/* Settings > Account > Delete data or account (AccountDeleteSheet.swift) */
+"Delete data or account" = "刪除資料或刪除帳號";
+"Delete data or account…" = "刪除資料或刪除帳號⋯";
+"Delete your OpenSkydive data, or your whole account." = "刪除你的 OpenSkydive 資料，或刪除整個帳號。";
+"Delete my OpenSkydive data" = "刪除我的 OpenSkydive 資料";
+"Delete my account" = "刪除我的帳號";
+"Now: signs out every device and deletes your memory, skills, uploaded logs and usage history. Your account, purchases, plan and credits stay." = "立即生效：登出所有裝置，刪除你的記憶、技能、已上傳的記錄檔和使用紀錄。帳號、購買紀錄、方案和點數會保留。";
+"Deletes your account and everything in it, unused credits included, after 7 days. Orders stay only as anonymous billing records. Every device is signed out now. A code goes to your email or phone first." = "7 天後刪除你的帳號及其中的所有內容，包括未用完的點數。訂單只以匿名帳務紀錄保留。所有裝置會立即登出。送出前會先寄驗證碼到你的電子郵件或手機。";
+"I understand this cannot be undone." = "我了解此動作無法復原。";
+"Send code" = "傳送驗證碼";
+"Send a new code" = "重新傳送驗證碼";
+"Code" = "驗證碼";
+"We sent a code to %@." = "驗證碼已傳送至 %@。";
+"Delete…" = "刪除⋯";
+"Working…" = "正在處理⋯";
+"Delete your OpenSkydive data?" = "要刪除你的 OpenSkydive 資料嗎？";
+"Delete your account?" = "要刪除你的帳號嗎？";
+"Every device is signed out and your memory, skills, logs and usage history are deleted now. This cannot be undone." = "所有裝置將登出，你的記憶、技能、記錄檔和使用紀錄會立即刪除。此動作無法復原。";
+"Every device is signed out now and your account is deleted in 7 days. Sign in again before then to keep it." = "所有裝置將立即登出，帳號會在 7 天後刪除。在此之前重新登入即可保留帳號。";
+"Your account will be deleted on %@. Every device is signed out." = "你的帳號將於 %@ 刪除。所有裝置已登出。";
+"Changed your mind? Sign in again before then and your account stays." = "改變主意了嗎？在此之前重新登入，帳號就會保留。";
+"Your OpenSkydive data was deleted. Every device is signed out." = "你的 OpenSkydive 資料已刪除。所有裝置已登出。";
+"Your account, purchases, plan and credits stay. Sign in again any time." = "帳號、購買紀錄、方案和點數都已保留，隨時可以重新登入。";
+"Enter the code we sent you." = "請輸入我們傳送給你的驗證碼。";
+"The code is wrong or expired. Send a new one." = "驗證碼錯誤或已過期，請重新傳送。";
+"Could not reach OpenSkydive. Check your network and try again." = "無法連線到 OpenSkydive，請檢查網路後再試一次。";
+"Let connected agents control browsers" = "允許已連接的智慧代理控制瀏覽器";
+"Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this." = "透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。";

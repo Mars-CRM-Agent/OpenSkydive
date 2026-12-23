@@ -21,9 +21,8 @@ struct AgentMenu: View {
                       side: levelsShown && thinking != nil ? { dismiss in AnyView(levelCard(dismiss)) } : nil) {
             HStack(spacing: Pill.spacing) {
                 Image(systemName: models.agentSymbol)
-                Text(verbatim: HUDView.agentTitle(models.agentLabel)).lineLimit(1)
-                    // Fill the row up to the gear: the chevron sits at the capsule's right end.
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // The capsule fits its text (founder 2026-12-22: no gap before the chevron); a long name truncates.
+                Text(verbatim: HUDView.agentTitle(models.agentLabel)).lineLimit(1).truncationMode(.middle)
                 PillChevron(open: open).animation(.spring(duration: 0.3), value: open)
             }
         } rows: { dismiss in

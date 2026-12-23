@@ -6,7 +6,7 @@
 // app is still the front app, text goes in through the clipboard (one cmd+V: an input method would
 // take typed letters as pinyin), and afterwards the clipboard, the pointer and the app that was in
 // front come back. macOS only; posting HID events needs the Accessibility the service already has.
-import { execFile } from "node:child_process";
+import { jxa as runJxa } from "../osa/pool.js";
 import { bringUp, frontApp, movePointer, pointerAt, restore, sameFrame, sameShape, stillUp } from "./pen.js";
 import { toScreen } from "./window.js";
 
@@ -90,10 +90,7 @@ function run(argv) {
   throw new Error('unknown mode ' + mode);
 }`;
 
-function jxa(...args) {
-  return new Promise((ok, fail) => execFile("osascript", ["-l", "JavaScript", "-e", JXA, ...args], { timeout: 30000 },
-    (e, out, err) => (e ? fail(new Error((err || e.message).trim())) : ok(out.trim()))));
-}
+const jxa = (...args) => runJxa(JXA, args, { timeout: 30000 });
 
 // One plan's foreground: start() brings the app up, click/type/key post input, end() gives the
 // pointer and the front back. `size` is the frame click pixels were measured on; `window` the

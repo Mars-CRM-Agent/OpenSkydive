@@ -15,6 +15,8 @@ namespace OpenSkydive.Win.Shell;
 public sealed class SupportWindow : Window
 {
     private const string IntercomAppId = "ehh8276t";
+    // The workspace's team avatars are shared with Mars CRM; the page shows this product's own picture instead.
+    private const string AvatarUrl = "https://openskydive.bot/assets/support-avatar.jpg";
     private const string LoaderUrl = "https://openskydive.bot/support";
     private readonly int _port;
     private readonly TextBlock _statusText;
@@ -175,14 +177,18 @@ public sealed class SupportWindow : Window
 const post=m=>window.chrome?.webview?.postMessage(m);
 const label={{labelJson}},brand="MarsdataAI";
 const frame=()=>document.querySelector('iframe[name^="intercom-messenger-frame"]');
-// As macOS SupportPage: a text node that is exactly the workspace brand becomes the app's label; message
-// text is never touched. The frame document is same-origin; each new one gets its own observer.
+// As macOS SupportPage: a text node that is exactly the workspace brand becomes the app's label and a workspace
+// avatar picture the app's own; message text is never touched. The frame document is same-origin; each new one
+// gets its own observer.
 const relabel=n=>{const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);
 for(let t=n.nodeType===3?n:w.nextNode();t;t=w.nextNode())if(t.nodeValue.trim()===brand)t.nodeValue=t.nodeValue.replace(brand,label)};
+const avatar="{{AvatarUrl}}";
+const reface=n=>{if(n.nodeType!==1)return;for(const i of [...(n.matches('img')?[n]:[]),...n.querySelectorAll('img')])
+if(i.src.includes('intercomassets.com/avatars/')){i.removeAttribute('srcset');i.src=avatar} };
 const watched=new WeakSet();
-const watchFrame=()=>{const d=frame()?.contentDocument;if(!d?.body||watched.has(d))return;watched.add(d);relabel(d.body);
-new MutationObserver(rs=>{for(const r of rs)r.type==='characterData'?relabel(r.target):r.addedNodes.forEach(relabel)})
-.observe(d.body,{childList:true,subtree:true,characterData:true})};
+const watchFrame=()=>{const d=frame()?.contentDocument;if(!d?.body||watched.has(d))return;watched.add(d);relabel(d.body);reface(d.body);
+new MutationObserver(rs=>{for(const r of rs)r.type==='characterData'?relabel(r.target):r.type==='attributes'?reface(r.target):r.addedNodes.forEach(n=>{relabel(n);reface(n)})})
+.observe(d.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['src']})};
 new MutationObserver(watchFrame).observe(document.body,{childList:true,subtree:true});setInterval(watchFrame,250);
 const settings={{settingsJson}};
 window.intercomSettings=settings;

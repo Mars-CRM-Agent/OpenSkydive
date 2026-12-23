@@ -123,11 +123,19 @@ sealed class HudBackdrop : SystemBackdrop
         maskFill?.Dispose(); maskFill = null;
     }
 
+    /// <summary>In liquid mode, moves the desktop copy with the window now (call right after moving it).</summary>
+    public void Follow(bool force = false) => liquid?.Follow(force);
+
+    /// <summary>In liquid mode, stops the desktop capture as soon as the window hides.</summary>
+    public void OnHidden() => liquid?.OnHidden();
+
     /// <summary>Shows the blurred desktop inside these rounded rectangles (window pixels) of a window of this size.</summary>
     public void SetShapes(IReadOnlyList<(Rect Rect, float Radius)> next, Vector2 windowPixels, double rasterScale = 1)
     {
         if (liquid is not null)
         {
+            // A resize (a menu opening) moves the desktop copy at once instead of on the next tick.
+            if (windowPixels != size) liquid.Follow(force: true);
             shapes = next;
             size = windowPixels;
             liquid.SetShapes(next, rasterScale);

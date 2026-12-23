@@ -78,7 +78,7 @@ final class Router {
             let app = try await requireApp(req)
             let win = try requireWindow(app)
             if (req["stream"] as? Bool) == true { return try await StreamPull.pull(app: app, window: win, req: req) }
-            let cap = try await FrameCapture.capture(pid: app.pid, window: win, maxWidth: intVal(req["max_width"]))
+            let cap = try await FrameCapture.capture(pid: app.pid, window: win, maxWidth: intVal(req["max_width"]), format: (req["format"] as? String) ?? "png", quality: (req["quality"] as? Double) ?? 0.75)
             recordFrame(pid: app.pid, size: CGSize(width: cap.width, height: cap.height), window: cap.window)
             await ShareIndicator.shared.show(pid: app.pid, window: cap.window.id, replace: true)
             var out: [String: Any] = [
@@ -96,6 +96,7 @@ final class Router {
             let win = try requireWindow(app)
             let h = try await FrameCapture.hash(pid: app.pid, window: win)
             return ["hash": h]
+        case "windows": return ["windows": WindowList.onScreen()]
         case "window":
             let app = try await requireApp(req)
             let win = try requireWindow(app)

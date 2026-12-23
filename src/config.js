@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { platform } from "./platform/index.js";
 import { CONVENTIONS } from "./vision/grounding.js";
 import { savedKey } from "./provider-keys.js";
+import { pointConfig } from "./point/config.js";
 
 // The built-in local preset: Qwen4 served by oMLX with reasoning off (fast grounding). It is the vision model behind
 // the MCP tools until the user sets another, but no longer the command bar's planner: that default is the hosted
@@ -100,6 +101,7 @@ export function loadConfig(env = process.env) {
     // OPENSKYDIVE_PROVIDER names the active provider on purpose, so even the built-in preset counts as the user's pick.
     ...(env.OPENSKYDIVE_PROVIDER && { explicitProvider: true }),
     mcpOutputMode,
+    point: pointConfig(env, fromFile), // point shots: where they are kept and forwarded (src/point/)
     ...(configError && { configError }),
     ...(configWarning && { configWarning }),
     // backend: native (default, OpenSkydive's own helper app; founder 2026-12-16) or chatgpt (the

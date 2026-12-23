@@ -35,6 +35,7 @@
   <data name="Service_OwnedNote" xml:space="preserve"><value>The app hosts this service and stops it when you quit.</value></data>
   <data name="Service_ExternalNote" xml:space="preserve"><value>Another process runs this service; restart it there to apply changes.</value></data>
   <data name="Settings_Title" xml:space="preserve"><value>OpenSkydive Settings</value></data>
+  <data name="Settings_OpenFailed" xml:space="preserve"><value>Settings could not open, so OpenSkydive kept running. Details: {0}</value></data>
   <data name="Settings_SearchPlaceholder" xml:space="preserve"><value>Search</value></data>
   <data name="Pane_Account" xml:space="preserve"><value>Account</value></data>
   <data name="Pane_Account_Summary" xml:space="preserve"><value>Optional: hosted models, plans, sending logs to support and long-term memory across PCs.</value></data>
@@ -71,7 +72,12 @@
   <data name="General_BarSizeHint" xml:space="preserve"><value>Text and size change together. In the bar: Ctrl+- smaller, Ctrl+= larger, Ctrl+0 default; or say "make the bar smaller".</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>Messages disappear after</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} s</value></data>
-  <data name="General_MessageSecondsHint" xml:space="preserve"><value>A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them.</value></data>
+  <data name="General_MessageSecondsHint" xml:space="preserve"><value>A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say “say that again”.</value></data>
+  <data name="General_ResultsAtBar" xml:space="preserve"><value>Show results under the command bar</value></data>
+  <data name="General_ResultsAtBarHint" xml:space="preserve"><value>Where you look: under the bar, or under its mark while it works. Off: next to where the task acted.</value></data>
+  <data name="Recall_None" xml:space="preserve"><value>No recent reply to show yet.</value></data>
+  <data name="Recall_NoEarlier" xml:space="preserve"><value>No earlier reply to show.</value></data>
+  <data name="Recall_TooFastHint" xml:space="preserve"><value>Results disappear after {0} s. To keep them up to 60 s, say “keep messages for 60 seconds” or change it in Settings › General.</value></data>
   <data name="General_MouseSpeed" xml:space="preserve"><value>Mouse speed</value></data>
   <data name="General_MouseSpeedNote" xml:space="preserve"><value>Reserved: today every click happens in the background and the pointer never moves.</value></data>
   <data name="General_HelpSection" xml:space="preserve"><value>Help</value></data>
@@ -85,7 +91,12 @@
   <data name="Shortcuts_Hint" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). Tap Left Ctrl on its own, anywhere, to open the bar and start talking; tap again to send. Or hold Left Ctrl while you talk and let go to send. While a task runs, a tap stops it and opens the bar for a new instruction. Esc in the bar stops listening, then the task.</value></data>
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>Restore default shortcuts</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows Speech</value></data>
-  <data name="Voice_SpeakReplies" xml:space="preserve"><value>Speak replies aloud</value></data>
+  <data name="Voice_SpeakReplies" xml:space="preserve"><value>Voice feedback</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>Voice feedback: Mars says what it starts, how it goes and the result in a Gemini voice, never a system voice. With Live video on (Settings &gt; Model) the live model speaks itself; otherwise short lines are spoken through your plan, about 0.3 credits a task. Without an online voice it stays silent and the command bar says why. Talk over it to interrupt; say "stop talking" or use the speaker button in the command bar to turn it off.</value></data>
+  <data name="Voice_FeedbackOn" xml:space="preserve"><value>Voice feedback on</value></data>
+  <data name="Voice_FeedbackOff" xml:space="preserve"><value>Voice feedback off</value></data>
+  <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>Voice feedback is on: click to mute</value></data>
+  <data name="Bar_VoiceFeedbackUnmute" xml:space="preserve"><value>Voice feedback is off: click to turn it on</value></data>
   <data name="Voice_Rewrite" xml:space="preserve"><value>Rewrite what I say before sending</value></data>
   <data name="Voice_RewriteDetail" xml:space="preserve"><value>Fixes misheard words, adds punctuation and drops filler words.</value></data>
   <data name="Voice_Pause" xml:space="preserve"><value>Send after a pause of</value></data>
@@ -489,6 +500,7 @@
   <data name="Model_KeySavedRestart" xml:space="preserve"><value>Saved. Click "Save and restart service" to use the new key.</value></data>
   <data name="Model_KeySavedExternal" xml:space="preserve"><value>Saved. The service was not started by this app: restart it from this app to use the new key.</value></data>
   <data name="Model_KeyRemoved" xml:space="preserve"><value>Key removed. Restart the service to stop using it.</value></data>
+  <data name="Model_HostedOff" xml:space="preserve"><value>The hosted model is now off for the agent, so tasks run on the provider you picked. Turn it back on in Settings &gt; Account.</value></data>
   <data name="Model_SpeedFast" xml:space="preserve"><value>Fast</value></data>
   <data name="Model_SpeedBalanced" xml:space="preserve"><value>Balanced</value></data>
   <data name="Model_SpeedThorough" xml:space="preserve"><value>Thorough</value></data>
@@ -653,6 +665,18 @@
   <data name="Relay_Save" xml:space="preserve"><value>Save</value></data>
   <data name="Relay_SaveUse" xml:space="preserve"><value>Save and use</value></data>
   <data name="Relay_AgentPrompt" xml:space="preserve"><value>Set up a relay (中转站) API for OpenSkydive. Base URL: &lt;BASE_URL&gt;. API key: &lt;API_KEY&gt;. Model: &lt;MODEL&gt;. Use OpenSkydive's MCP tools (its server is http://127.0.0.1:{0}/mcp): call execute_action with action_id providers.set and input {{name: a short name for this relay, base_url, api_key, model, use: true}}. It works for OpenAI-format and Anthropic-format relays: it finds the format by itself (or pass format: openai or anthropic). It saves the relay, tests the connection and switches OpenSkydive to it when the test passes. If the test fails, tell me test.error and test.hint. If test.model_listed is false, show me the names in test.models and ask which one to use. Never repeat the key back to me. Finally call execute_action with action_id providers.list and tell me which provider now serves vision and which one plans.</value></data>
+  <data name="Point_Section" xml:space="preserve"><value>Point shots</value></data>
+  <data name="Point_Words" xml:space="preserve"><value>Take a shot when I say “this” or “here”</value></data>
+  <data name="Point_Clicks" xml:space="preserve"><value>Also take one where I click while listening</value></data>
+  <data name="Point_Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Point_FolderLoading" xml:space="preserve"><value>Starting…</value></data>
+  <data name="Point_Open" xml:space="preserve"><value>Open</value></data>
+  <data name="Point_Saved" xml:space="preserve"><value>Point shot {0} saved</value></data>
+  <data name="Point_Detail" xml:space="preserve"><value>A shot is the screen under the pointer with a numbered red ring and your words. Shots of one request are kept together in a folder with a note, and the agent can forward them when you ask.</value></data>
+  <data name="Point_ModeDetail" xml:space="preserve"><value>In the background, shots go to an Orca bot or terminal, or to the model, without touching your screen. Pasting brings the app you name to the front and pastes the shots and your words into its input box for you to send; it uses the clipboard and gives it back after.</value></data>
+  <data name="Point_ModePaste" xml:space="preserve"><value>Paste into the app I name</value></data>
+  <data name="Point_ModeBackground" xml:space="preserve"><value>Send in the background (recommended)</value></data>
+  <data name="Point_Mode" xml:space="preserve"><value>When I ask to send them</value></data>
   <data name="Onb_Back" xml:space="preserve"><value>Back</value></data>
   <data name="Edition_Geek" xml:space="preserve"><value>Geek edition</value></data>
   <data name="Edition_Convenient" xml:space="preserve"><value>Convenient edition</value></data>
@@ -693,18 +717,30 @@
   <data name="Agent_SourceLocal" xml:space="preserve"><value>Local</value></data>
   <data name="Agent_SourceKey" xml:space="preserve"><value>Your API key</value></data>
   <data name="Fallback_TheModel" xml:space="preserve"><value>The model</value></data>
-  <data name="Fallback_TookOver_quota" xml:space="preserve"><value>{0} is out of quota or balance, so the cloud model {1} took over this task.</value></data>
-  <data name="Fallback_TookOver_key" xml:space="preserve"><value>The key for {0} is invalid or not allowed, so the cloud model {1} took over this task.</value></data>
-  <data name="Fallback_TookOver_busy" xml:space="preserve"><value>{0} kept saying it is busy (rate limited), so the cloud model {1} took over this task.</value></data>
-  <data name="Fallback_TookOver_network" xml:space="preserve"><value>{0} could not be reached (no network connection), so the cloud model {1} took over this task.</value></data>
-  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} did not answer properly, so the cloud model {1} took over this task.</value></data>
   <data name="Fallback_Failed_quota" xml:space="preserve"><value>{0} is out of quota or balance.</value></data>
+  <data name="Fallback_Failed_credits" xml:space="preserve"><value>This month's OpenSkydive credits are used up.</value></data>
+  <data name="Fallback_Failed_plan" xml:space="preserve"><value>The cloud model needs an OpenSkydive plan.</value></data>
   <data name="Fallback_Failed_key" xml:space="preserve"><value>The key for {0} is invalid or not allowed.</value></data>
+  <data name="Fallback_Failed_model" xml:space="preserve"><value>The service does not know the model name {0}.</value></data>
   <data name="Fallback_Failed_busy" xml:space="preserve"><value>{0} kept saying it is busy (rate limited).</value></data>
+  <data name="Fallback_Failed_timeout" xml:space="preserve"><value>{0} did not answer in time (timed out).</value></data>
+  <data name="Fallback_Failed_local" xml:space="preserve"><value>The local model server for {0} is not running.</value></data>
   <data name="Fallback_Failed_network" xml:space="preserve"><value>{0} could not be reached (no network connection).</value></data>
-  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} did not answer properly.</value></data>
-  <data name="Fallback_NextPlan" xml:space="preserve"><value>Choose a plan under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model.</value></data>
-  <data name="Fallback_NextSignIn" xml:space="preserve"><value>Sign in under Settings › Account so the cloud model can finish such tasks, or fix the model under Settings › Model.</value></data>
+  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} returned an error without saying why.</value></data>
+  <data name="Fallback_Next_quota" xml:space="preserve"><value>Top up with that provider, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_credits" xml:space="preserve"><value>Choose a bigger plan under Settings › Account, or use your own model under Settings › Model.</value></data>
+  <data name="Fallback_Next_plan" xml:space="preserve"><value>Choose a plan under Settings › Account, or use your own model under Settings › Model.</value></data>
+  <data name="Fallback_Next_key" xml:space="preserve"><value>Paste a valid key under Settings › Model.</value></data>
+  <data name="Fallback_Next_model" xml:space="preserve"><value>Check the model name under Settings › Model.</value></data>
+  <data name="Fallback_Next_busy" xml:space="preserve"><value>Wait a minute and try again, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_timeout" xml:space="preserve"><value>Check that the service is up and try again, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_local" xml:space="preserve"><value>Start the local model server (such as Ollama or LM Studio), then try again.</value></data>
+  <data name="Fallback_Next_network" xml:space="preserve"><value>Check the network and the address under Settings › Model, then try again.</value></data>
+  <data name="Fallback_Next_error" xml:space="preserve"><value>Try again in a moment, or pick another model under Settings › Model.</value></data>
+  <data name="Fallback_Next_hosted" xml:space="preserve"><value>Try again in a moment.</value></data>
+  <data name="Fallback_Next_signin" xml:space="preserve"><value>Sign in again under Settings › Account.</value></data>
+  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} returned an error without saying why, so the cloud model {1} finished this task.</value></data>
+  <data name="Fallback_CloudFree" xml:space="preserve"><value>No credits were charged for the cloud model's part.</value></data>
   <data name="Fallback_OwnKeyFree" xml:space="preserve"><value>The call that failed used your own key or service, so no OpenSkydive credits were charged for it.</value></data>
   <data name="Fallback_Retried" xml:space="preserve"><value>{0} call(s) failed along the way and were retried, and the task finished.</value></data>
   <data name="Fallback_NotFinished" xml:space="preserve"><value>This task could not be finished.</value></data>
@@ -713,6 +749,10 @@
   <data name="Fallback_StepsUsed" xml:space="preserve"><value>The steps that worked used {0} credits.</value></data>
   <data name="Fallback_CloudUsed" xml:space="preserve"><value>The cloud model used {0} credits for this task.</value></data>
   <data name="Fallback_NoCharge" xml:space="preserve"><value>No credits were charged for this task.</value></data>
+  <data name="Fallback_NotFinishedRefunded" xml:space="preserve"><value>This task could not be finished, and {0} credits were refunded.</value></data>
+  <data name="Fallback_Refunded" xml:space="preserve"><value>{0} credits were refunded.</value></data>
+  <data name="Fallback_RefundCap" xml:space="preserve"><value>Today&apos;s refund limit is reached, so these credits stay charged.</value></data>
+  <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>The refund could not be made right now.</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>Details: {0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>Switched to</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>Retrying</value></data>
@@ -720,4 +760,51 @@
   <data name="Credits_SignInTip" xml:space="preserve"><value>Sign in to get the free trial: 2,000 credits for 30 days</value></data>
   <data name="Credits_FreeUsedUp" xml:space="preserve"><value>Free credits used up · sign in to keep going</value></data>
   <data name="Credits_FreeLeft" xml:space="preserve"><value>{0} free credits left</value></data>
+  <data name="Voice_ListeningFallback" xml:space="preserve"><value>Mars Voice unavailable · listening with {0} on this PC</value></data>
+  <data name="Voice_MarsFallback" xml:space="preserve"><value>Use an on-device model when Mars Voice is unavailable</value></data>
+  <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this PC at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR.</value></data>
+  <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>Knows your vocabulary</value></data>
+  <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**Most accurate on mixed Chinese and English**, and **uses your vocabulary** for product names; the text appears after each pause; needs about 2 GB of memory</value></data>
+  <data name="Rt_Fastandaccurate" xml:space="preserve"><value>Fast and accurate</value></data>
+  <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**Accurate on mixed Chinese and English** with **punctuation**, light on memory; the text appears after each pause; int8</value></data>
+  <data name="Pane_Browsers" xml:space="preserve"><value>Browsers</value></data>
+  <data name="Pane_Browsers_Summary" xml:space="preserve"><value>OpenSkydive can click and type in your browsers. Turn one off to keep OpenSkydive out of it.</value></data>
+  <data name="Browsers_Section" xml:space="preserve"><value>Browsers OpenSkydive may control</value></data>
+  <data name="Browsers_Footer" xml:space="preserve"><value>On by default. A browser holds your signed-in accounts, so turn off any browser you do not want OpenSkydive to use. Password managers and terminals are never controlled.</value></data>
+  <data name="Browsers_Looking" xml:space="preserve"><value>Looking for browsers…</value></data>
+  <data name="Browsers_ServiceDown" xml:space="preserve"><value>The service is not running, so the browsers on this PC cannot be listed.</value></data>
+  <data name="Browsers_None" xml:space="preserve"><value>No supported browser found on this PC.</value></data>
+  <data name="Browsers_RowOn" xml:space="preserve"><value>On: OpenSkydive can click and type in {0}.</value></data>
+  <data name="Browsers_RowOff" xml:space="preserve"><value>Off: OpenSkydive can open pages in {0} but never clicks or types in it.</value></data>
+  <data name="Browsers_ConfirmTitle" xml:space="preserve"><value>Let OpenSkydive control {0}?</value></data>
+  <data name="Browsers_Risk" xml:space="preserve"><value>OpenSkydive will be able to click, type and scroll in every {0} window and tab, including sites where you are signed in. A task could send messages, submit forms or buy something there. Password managers and terminals stay off. You can turn {0} off again in Settings › Browsers at any time, and it applies at once.</value></data>
+  <data name="Browsers_TurnOn" xml:space="preserve"><value>Turn On {0}</value></data>
+  <data name="Browsers_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Browsers_BarTurnOn" xml:space="preserve"><value>Turn On {0}…</value></data>
+  <data name="Account_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Account_Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Account_DeleteRow" xml:space="preserve"><value>Delete your OpenSkydive data, or your whole account.</value></data>
+  <data name="Account_DeleteButton" xml:space="preserve"><value>Delete data or account…</value></data>
+  <data name="Account_DeleteTitle" xml:space="preserve"><value>Delete data or account</value></data>
+  <data name="Account_DeleteDataTitle" xml:space="preserve"><value>Delete my OpenSkydive data</value></data>
+  <data name="Account_DeleteDataDetail" xml:space="preserve"><value>Now: signs out every device and deletes your memory, skills, uploaded logs and usage history. Your account, purchases, plan and credits stay.</value></data>
+  <data name="Account_DeleteAccountTitle" xml:space="preserve"><value>Delete my account</value></data>
+  <data name="Account_DeleteAccountDetail" xml:space="preserve"><value>Deletes your account and everything in it, unused credits included, after 7 days. Orders stay only as anonymous billing records. Every device is signed out now. A code goes to your email or phone first.</value></data>
+  <data name="Account_DeleteUnderstood" xml:space="preserve"><value>I understand this cannot be undone.</value></data>
+  <data name="Account_DeleteSendCode" xml:space="preserve"><value>Send code</value></data>
+  <data name="Account_DeleteResend" xml:space="preserve"><value>Send a new code</value></data>
+  <data name="Account_DeleteCode" xml:space="preserve"><value>Code</value></data>
+  <data name="Account_DeleteSent" xml:space="preserve"><value>We sent a code to {0}.</value></data>
+  <data name="Account_DeleteEllipsis" xml:space="preserve"><value>Delete…</value></data>
+  <data name="Account_DeleteDataConfirm" xml:space="preserve"><value>Delete your OpenSkydive data? Every device is signed out and your memory, skills, logs and usage history are deleted now. This cannot be undone.</value></data>
+  <data name="Account_DeleteAccountConfirm" xml:space="preserve"><value>Delete your account? Every device is signed out now and your account is deleted in 7 days. Sign in again before then to keep it.</value></data>
+  <data name="Account_DeleteAccountDone" xml:space="preserve"><value>Your account will be deleted on {0}. Every device is signed out. Changed your mind? Sign in again before then and your account stays.</value></data>
+  <data name="Account_DeleteDataDone" xml:space="preserve"><value>Your OpenSkydive data was deleted. Every device is signed out. Your account, purchases, plan and credits stay. Sign in again any time.</value></data>
+  <data name="Account_DeleteNeedCode" xml:space="preserve"><value>Enter the code we sent you.</value></data>
+  <data name="Account_DeleteBadCode" xml:space="preserve"><value>The code is wrong or expired. Send a new one.</value></data>
+  <data name="Account_DeleteUnreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>Voice feedback needs a signed-in plan</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>Voice feedback is unavailable right now</value></data>
+  <data name="Browsers_Mcp" xml:space="preserve"><value>Let connected agents control browsers</value></data>
+  <data name="Browsers_McpFooter" xml:space="preserve"><value>Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.</value></data>
 </root>

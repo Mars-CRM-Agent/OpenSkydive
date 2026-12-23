@@ -65,6 +65,7 @@ struct SettingsView: View {
         case .agents: AgentsSettings()
         case .service: ServiceSettings(supervisor: supervisor)
         case .permissions: PermissionsSettings(onboarding: onboarding)
+        case .browsers: BrowserSettings(supervisor: supervisor)
         case .support: GeneralSettings()
         }
     }
@@ -74,7 +75,7 @@ struct GeneralSettings: View {
     @ObservedObject var settings = AppSettings.shared
     @ObservedObject var updater = UpdateCheck.shared
 
-    /// The slider moves whole seconds; the setting is an Int.
+    /// The slider moves whole seconds; the setting is an Int. No step: 58 tick marks would crowd the track.
     private var messageSeconds: Binding<Double> {
         Binding(get: { Double(settings.messageSeconds) },
                 set: { settings.messageSeconds = OutputExpiry.clamp(Int($0.rounded())) })
@@ -105,12 +106,15 @@ struct GeneralSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
                 LabeledContent("Messages disappear after") {
                     HStack {
-                        Slider(value: messageSeconds, in: Double(OutputExpiry.range.lowerBound)...Double(OutputExpiry.range.upperBound), step: 1)
+                        Slider(value: messageSeconds, in: Double(OutputExpiry.range.lowerBound)...Double(OutputExpiry.range.upperBound))
                             .frame(width: 200)
                         Text(verbatim: "\(settings.messageSeconds) s").monospacedDigit().frame(width: 44, alignment: .trailing)
                     }
                 }
-                Text("A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them.")
+                Text("A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say \"say that again\".")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Show results under the command bar", isOn: $settings.resultsAtBar)
+                Text("Where you look: under the bar, or under its mark while it works. Off: next to where the task acted.")
                     .font(.caption).foregroundStyle(.secondary)
                 LabeledContent("Mouse speed") {
                     Slider(value: $settings.mouseSpeed, in: 0.5...2).frame(width: 200).disabled(true)

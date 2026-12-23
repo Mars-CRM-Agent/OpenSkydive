@@ -35,6 +35,7 @@
   <data name="Service_OwnedNote" xml:space="preserve"><value>应用负责托管该服务，并在退出时自动停止。</value></data>
   <data name="Service_ExternalNote" xml:space="preserve"><value>该服务由外部进程运行；修改配置后请在对应位置重启。</value></data>
   <data name="Settings_Title" xml:space="preserve"><value>OpenSkydive 设置</value></data>
+  <data name="Settings_OpenFailed" xml:space="preserve"><value>设置打不开，OpenSkydive 仍在运行。详情：{0}</value></data>
   <data name="Settings_SearchPlaceholder" xml:space="preserve"><value>搜索</value></data>
   <data name="Pane_Account" xml:space="preserve"><value>账户</value></data>
   <data name="Pane_Account_Summary" xml:space="preserve"><value>可选：托管模型、套餐、向支持发送日志以及跨设备长期记忆。</value></data>
@@ -71,7 +72,12 @@
   <data name="General_BarSizeHint" xml:space="preserve"><value>文字与尺寸一起缩放。在命令栏按 Ctrl+- 缩小、Ctrl+= 放大、Ctrl+0 还原，或说“把命令栏变小一点”。</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>消息自动消失时间</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} 秒</value></data>
-  <data name="General_MessageSecondsHint" xml:space="preserve"><value>任务完成后的结果在这段时间后淡出。鼠标停在上面时不会消失；需要你操作的结果会一直保留，直到你关闭。</value></data>
+  <data name="General_MessageSecondsHint" xml:space="preserve"><value>任务完成后的结果在这段时间后淡出。鼠标停在上面时不会消失；需要你操作的结果会一直保留，直到你关闭。没来得及看？说“再说一遍”。</value></data>
+  <data name="General_ResultsAtBar" xml:space="preserve"><value>在指令栏下方显示结果</value></data>
+  <data name="General_ResultsAtBarHint" xml:space="preserve"><value>显示在你注意的位置：指令栏下方，或工作时标志下方。关闭后显示在任务操作的位置旁边。</value></data>
+  <data name="Recall_None" xml:space="preserve"><value>还没有可以再显示的回复。</value></data>
+  <data name="Recall_NoEarlier" xml:space="preserve"><value>没有更早的回复了。</value></data>
+  <data name="Recall_TooFastHint" xml:space="preserve"><value>结果会在 {0} 秒后消失。想留得更久（最长 60 秒），可以说“消息保留 60 秒”，或在“设置 › 通用”中调整。</value></data>
   <data name="General_MouseSpeed" xml:space="preserve"><value>鼠标速度</value></data>
   <data name="General_MouseSpeedNote" xml:space="preserve"><value>预留选项：目前所有点按都在后台进行，指针不会移动。</value></data>
   <data name="General_HelpSection" xml:space="preserve"><value>帮助</value></data>
@@ -85,7 +91,12 @@
   <data name="Shortcuts_Hint" xml:space="preserve"><value>点按一个快捷键，然后按下新的组合键（Esc 取消）。在任何地方单独轻按左 Ctrl，即可打开命令栏并开始说话，再按一次发送。也可以按住左 Ctrl 说话，松开即发送。任务运行时，轻按一下即可停止任务，并打开命令栏重新输入。在命令栏中按 Esc 先停止聆听，再按停止任务。</value></data>
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>恢复默认快捷键</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 语音识别</value></data>
-  <data name="Voice_SpeakReplies" xml:space="preserve"><value>语音播报回复</value></data>
+  <data name="Voice_SpeakReplies" xml:space="preserve"><value>语音反馈</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>语音反馈：Mars 用 Gemini 声音说出开始做什么、进展和结果，从不使用系统合成声。打开实时视频（设置 &gt; 模型）时由实时模型自己说；否则通过你的套餐朗读简短的句子，每个任务约 0.3 积分。没有线上声音时保持静默，并在命令条说明原因。说话即可打断；说「别说话了」或点命令条的扬声器按钮可关闭。</value></data>
+  <data name="Voice_FeedbackOn" xml:space="preserve"><value>语音反馈已打开</value></data>
+  <data name="Voice_FeedbackOff" xml:space="preserve"><value>语音反馈已关闭</value></data>
+  <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>语音反馈已打开：点按静音</value></data>
+  <data name="Bar_VoiceFeedbackUnmute" xml:space="preserve"><value>语音反馈已关闭：点按打开</value></data>
   <data name="Voice_Rewrite" xml:space="preserve"><value>发送前改写我说的话</value></data>
   <data name="Voice_RewriteDetail" xml:space="preserve"><value>纠正听错的词、补全标点并去掉口头语。</value></data>
   <data name="Voice_Pause" xml:space="preserve"><value>说话停顿多久后发送</value></data>
@@ -489,6 +500,7 @@
   <data name="Model_KeySavedRestart" xml:space="preserve"><value>已保存。点“保存并重启服务”后新 Key 生效。</value></data>
   <data name="Model_KeySavedExternal" xml:space="preserve"><value>已保存。服务不是由本应用启动的：请改由本应用启动服务，新 Key 才会生效。</value></data>
   <data name="Model_KeyRemoved" xml:space="preserve"><value>Key 已移除。重启服务后不再使用。</value></data>
+  <data name="Model_HostedOff" xml:space="preserve"><value>智能体已停用托管模型，任务将使用你选择的提供方。如需切回，请在「设置 → 账户」中重新打开。</value></data>
   <data name="Model_SpeedFast" xml:space="preserve"><value>快速</value></data>
   <data name="Model_SpeedBalanced" xml:space="preserve"><value>均衡</value></data>
   <data name="Model_SpeedThorough" xml:space="preserve"><value>细致</value></data>
@@ -653,6 +665,18 @@
   <data name="Relay_Save" xml:space="preserve"><value>保存</value></data>
   <data name="Relay_SaveUse" xml:space="preserve"><value>保存并使用</value></data>
   <data name="Relay_AgentPrompt" xml:space="preserve"><value>请为 OpenSkydive 配置一个中转站 API。Base URL：&lt;BASE_URL&gt;。API Key：&lt;API_KEY&gt;。模型：&lt;MODEL&gt;。使用 OpenSkydive 的 MCP 工具（服务地址 http://127.0.0.1:{0}/mcp）：调用 execute_action，action_id 为 providers.set，input 为 {{name: 给这个中转站起的简短名称, base_url, api_key, model, use: true}}。OpenAI 格式和 Anthropic 格式的中转站都可以：它会自动识别格式（也可以传 format: openai 或 anthropic）。它会保存中转站、测试连通，测试通过后把 OpenSkydive 切换过去。如果测试失败，告诉我 test.error 和 test.hint。如果 test.model_listed 为 false，把 test.models 里的模型名列给我，问我用哪个。不要把 Key 复述给我。最后调用 execute_action，action_id 为 providers.list，告诉我现在哪个供应商负责视觉定位、哪个负责规划。</value></data>
+  <data name="Point_Section" xml:space="preserve"><value>指点截图</value></data>
+  <data name="Point_Words" xml:space="preserve"><value>说“这个”“这里”时截图</value></data>
+  <data name="Point_Clicks" xml:space="preserve"><value>聆听时点一下也在点击处截图</value></data>
+  <data name="Point_Folder" xml:space="preserve"><value>文件夹</value></data>
+  <data name="Point_FolderLoading" xml:space="preserve"><value>正在启动…</value></data>
+  <data name="Point_Open" xml:space="preserve"><value>打开</value></data>
+  <data name="Point_Saved" xml:space="preserve"><value>已保存指点截图 {0}</value></data>
+  <data name="Point_Detail" xml:space="preserve"><value>截图是鼠标所在的屏幕，用带编号的红圈标出位置，并附上你说的话。同一个请求的截图连同说明存在同一个文件夹里，你要求时 Agent 会把它们转发出去。</value></data>
+  <data name="Point_ModeDetail" xml:space="preserve"><value>在后台发送时，截图直接发给 Orca 里的 bot 或终端，或者发给模型，不动你的屏幕。粘贴时，你说的应用会切到前台，截图和你的话会粘贴进它的输入框，由你来发送；这会用到剪贴板，用完会还原。</value></data>
+  <data name="Point_ModePaste" xml:space="preserve"><value>粘贴到我说的应用里</value></data>
+  <data name="Point_ModeBackground" xml:space="preserve"><value>在后台发送（推荐）</value></data>
+  <data name="Point_Mode" xml:space="preserve"><value>我要求转发时</value></data>
   <data name="Onb_Back" xml:space="preserve"><value>返回</value></data>
   <data name="Edition_Geek" xml:space="preserve"><value>极客版</value></data>
   <data name="Edition_Convenient" xml:space="preserve"><value>便捷版</value></data>
@@ -693,18 +717,30 @@
   <data name="Agent_SourceLocal" xml:space="preserve"><value>本地</value></data>
   <data name="Agent_SourceKey" xml:space="preserve"><value>自己的 Key</value></data>
   <data name="Fallback_TheModel" xml:space="preserve"><value>所选模型</value></data>
-  <data name="Fallback_TookOver_quota" xml:space="preserve"><value>{0} 的额度或余额用完了，这次改用云端模型 {1} 完成。</value></data>
-  <data name="Fallback_TookOver_key" xml:space="preserve"><value>{0} 的 Key 无效或没有权限，这次改用云端模型 {1} 完成。</value></data>
-  <data name="Fallback_TookOver_busy" xml:space="preserve"><value>{0} 一直提示繁忙（被限流），这次改用云端模型 {1} 完成。</value></data>
-  <data name="Fallback_TookOver_network" xml:space="preserve"><value>连不上 {0}（网络不通），这次改用云端模型 {1} 完成。</value></data>
-  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} 没有正常响应，这次改用云端模型 {1} 完成。</value></data>
   <data name="Fallback_Failed_quota" xml:space="preserve"><value>{0} 的额度或余额用完了。</value></data>
+  <data name="Fallback_Failed_credits" xml:space="preserve"><value>本月的 OpenSkydive 积分已用完。</value></data>
+  <data name="Fallback_Failed_plan" xml:space="preserve"><value>云端模型需要 OpenSkydive 套餐。</value></data>
   <data name="Fallback_Failed_key" xml:space="preserve"><value>{0} 的 Key 无效或没有权限。</value></data>
+  <data name="Fallback_Failed_model" xml:space="preserve"><value>服务商不认识模型名 {0}。</value></data>
   <data name="Fallback_Failed_busy" xml:space="preserve"><value>{0} 一直提示繁忙（被限流）。</value></data>
+  <data name="Fallback_Failed_timeout" xml:space="preserve"><value>{0} 响应超时。</value></data>
+  <data name="Fallback_Failed_local" xml:space="preserve"><value>{0} 的本地模型服务没有启动。</value></data>
   <data name="Fallback_Failed_network" xml:space="preserve"><value>连不上 {0}（网络不通）。</value></data>
-  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} 没有正常响应。</value></data>
-  <data name="Fallback_NextPlan" xml:space="preserve"><value>在“设置 › 账号”选一个套餐，云端模型就能接手这类任务；或在“设置 › 模型”修好所选模型。</value></data>
-  <data name="Fallback_NextSignIn" xml:space="preserve"><value>在“设置 › 账号”登录，云端模型就能接手这类任务；或在“设置 › 模型”修好所选模型。</value></data>
+  <data name="Fallback_Failed_error" xml:space="preserve"><value>{0} 返回了错误，但没说明原因。</value></data>
+  <data name="Fallback_Next_quota" xml:space="preserve"><value>去该服务商充值，或在“设置 › 模型”换一个模型。</value></data>
+  <data name="Fallback_Next_credits" xml:space="preserve"><value>在“设置 › 账号”升级套餐，或在“设置 › 模型”改用自己的模型。</value></data>
+  <data name="Fallback_Next_plan" xml:space="preserve"><value>在“设置 › 账号”选一个套餐，或在“设置 › 模型”改用自己的模型。</value></data>
+  <data name="Fallback_Next_key" xml:space="preserve"><value>在“设置 › 模型”填入有效的 Key。</value></data>
+  <data name="Fallback_Next_model" xml:space="preserve"><value>在“设置 › 模型”检查模型名称。</value></data>
+  <data name="Fallback_Next_busy" xml:space="preserve"><value>等一分钟再试，或在“设置 › 模型”换一个模型。</value></data>
+  <data name="Fallback_Next_timeout" xml:space="preserve"><value>确认该服务正常后再试，或在“设置 › 模型”换一个模型。</value></data>
+  <data name="Fallback_Next_local" xml:space="preserve"><value>先启动本地模型服务（如 Ollama 或 LM Studio），再试一次。</value></data>
+  <data name="Fallback_Next_network" xml:space="preserve"><value>检查网络和“设置 › 模型”里的地址，然后再试。</value></data>
+  <data name="Fallback_Next_error" xml:space="preserve"><value>稍后再试，或在“设置 › 模型”换一个模型。</value></data>
+  <data name="Fallback_Next_hosted" xml:space="preserve"><value>请稍后再试。</value></data>
+  <data name="Fallback_Next_signin" xml:space="preserve"><value>在“设置 › 账号”重新登录。</value></data>
+  <data name="Fallback_TookOver_error" xml:space="preserve"><value>{0} 返回了错误，但没说明原因，这次改用云端模型 {1} 完成。</value></data>
+  <data name="Fallback_CloudFree" xml:space="preserve"><value>云端接手的部分没有扣积分。</value></data>
   <data name="Fallback_OwnKeyFree" xml:space="preserve"><value>出问题的那次调用走的是你自己的 Key 或服务，没有扣 OpenSkydive 积分。</value></data>
   <data name="Fallback_Retried" xml:space="preserve"><value>中途有 {0} 次调用没成功，已自动重试并完成任务。</value></data>
   <data name="Fallback_NotFinished" xml:space="preserve"><value>这次任务没能完成。</value></data>
@@ -713,6 +749,10 @@
   <data name="Fallback_StepsUsed" xml:space="preserve"><value>已完成的步骤用了 {0} 积分。</value></data>
   <data name="Fallback_CloudUsed" xml:space="preserve"><value>云端模型完成这次任务用了 {0} 积分。</value></data>
   <data name="Fallback_NoCharge" xml:space="preserve"><value>本次未扣积分。</value></data>
+  <data name="Fallback_NotFinishedRefunded" xml:space="preserve"><value>这次任务没能完成，已退还 {0} 积分。</value></data>
+  <data name="Fallback_Refunded" xml:space="preserve"><value>已退还 {0} 积分。</value></data>
+  <data name="Fallback_RefundCap" xml:space="preserve"><value>今日退还额度已用完，这些积分不退还。</value></data>
+  <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>暂时无法退还积分。</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>详情：{0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>已改用</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>正在重试</value></data>
@@ -720,4 +760,51 @@
   <data name="Credits_SignInTip" xml:space="preserve"><value>登录即可开始免费试用：30 天 2,000 积分</value></data>
   <data name="Credits_FreeUsedUp" xml:space="preserve"><value>免费积分已用完 · 登录后继续使用</value></data>
   <data name="Credits_FreeLeft" xml:space="preserve"><value>免费积分剩余 {0}</value></data>
+  <data name="Voice_ListeningFallback" xml:space="preserve"><value>Mars 语音不可用 · 改用本机 {0} 聆听</value></data>
+  <data name="Voice_MarsFallback" xml:space="preserve"><value>Mars 语音不可用时改用本机模型</value></data>
+  <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>断网、额度用完或响应太慢时，Mars 语音把这次输入交给你已下载的最佳本机模型，在这台电脑上运行，不耗额度。还没有下载模型时会自动下载一个：内存 16 GB 及以上下载 Qwen3-ASR，否则下载 X-ASR。</value></data>
+  <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>认得你的词汇表</value></data>
+  <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**中英混说最准**，并**用你的词汇表**认出产品名；每次停顿后出字；约需 2 GB 内存</value></data>
+  <data name="Rt_Fastandaccurate" xml:space="preserve"><value>又快又准</value></data>
+  <data name="Rt_AccurateonmixedChineseandEnglishwithpunctuationlightonmemorythetextappearsaftereachpauseint8" xml:space="preserve"><value>**中英混说识别准**，**自带标点**，占用内存少；每次停顿后出字；int8</value></data>
+  <data name="Pane_Browsers" xml:space="preserve"><value>浏览器</value></data>
+  <data name="Pane_Browsers_Summary" xml:space="preserve"><value>OpenSkydive 可以在你的浏览器里点击和输入。关闭某个浏览器，OpenSkydive 就不会再操作它。</value></data>
+  <data name="Browsers_Section" xml:space="preserve"><value>允许 OpenSkydive 控制的浏览器</value></data>
+  <data name="Browsers_Footer" xml:space="preserve"><value>默认开启。浏览器里有你已登录的账号，不希望 OpenSkydive 使用的浏览器请关闭。密码管理器和终端永远不会被控制。</value></data>
+  <data name="Browsers_Looking" xml:space="preserve"><value>正在查找浏览器…</value></data>
+  <data name="Browsers_ServiceDown" xml:space="preserve"><value>服务未运行，无法列出这台电脑上的浏览器。</value></data>
+  <data name="Browsers_None" xml:space="preserve"><value>这台电脑上没有找到支持的浏览器。</value></data>
+  <data name="Browsers_RowOn" xml:space="preserve"><value>已开启：OpenSkydive 可以在 {0} 里点击和输入。</value></data>
+  <data name="Browsers_RowOff" xml:space="preserve"><value>已关闭：OpenSkydive 可以用 {0} 打开网页，但不会在里面点击或输入。</value></data>
+  <data name="Browsers_ConfirmTitle" xml:space="preserve"><value>允许 OpenSkydive 控制 {0}？</value></data>
+  <data name="Browsers_Risk" xml:space="preserve"><value>OpenSkydive 将能在 {0} 的每个窗口和标签页里点击、输入和滚动，包括你已登录的网站。任务可能会在那里发送消息、提交表单或购买东西。密码管理器和终端仍然不受控制。你可以随时在“设置 › 浏览器”中关闭 {0}，立即生效。</value></data>
+  <data name="Browsers_TurnOn" xml:space="preserve"><value>开启 {0}</value></data>
+  <data name="Browsers_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Browsers_BarTurnOn" xml:space="preserve"><value>开启 {0}…</value></data>
+  <data name="Account_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Account_Delete" xml:space="preserve"><value>删除</value></data>
+  <data name="Account_DeleteRow" xml:space="preserve"><value>删除你的 OpenSkydive 数据，或注销整个账号。</value></data>
+  <data name="Account_DeleteButton" xml:space="preserve"><value>删除数据或注销账号…</value></data>
+  <data name="Account_DeleteTitle" xml:space="preserve"><value>删除数据或注销账号</value></data>
+  <data name="Account_DeleteDataTitle" xml:space="preserve"><value>删除我的 OpenSkydive 数据</value></data>
+  <data name="Account_DeleteDataDetail" xml:space="preserve"><value>立即生效：退出所有设备的登录，删除你的记忆、技能、已上传的日志和使用记录。账号、购买记录、套餐和积分会保留。</value></data>
+  <data name="Account_DeleteAccountTitle" xml:space="preserve"><value>注销我的账号</value></data>
+  <data name="Account_DeleteAccountDetail" xml:space="preserve"><value>7 天后删除你的账号及其中的全部内容，包括未用完的积分。订单只以匿名账单记录保留。所有设备立即退出登录。提交前会先向你的邮箱或手机发送验证码。</value></data>
+  <data name="Account_DeleteUnderstood" xml:space="preserve"><value>我了解此操作无法撤销。</value></data>
+  <data name="Account_DeleteSendCode" xml:space="preserve"><value>发送验证码</value></data>
+  <data name="Account_DeleteResend" xml:space="preserve"><value>重新发送验证码</value></data>
+  <data name="Account_DeleteCode" xml:space="preserve"><value>验证码</value></data>
+  <data name="Account_DeleteSent" xml:space="preserve"><value>验证码已发送至 {0}。</value></data>
+  <data name="Account_DeleteEllipsis" xml:space="preserve"><value>删除…</value></data>
+  <data name="Account_DeleteDataConfirm" xml:space="preserve"><value>删除你的 OpenSkydive 数据？所有设备将退出登录，你的记忆、技能、日志和使用记录会立即删除。此操作无法撤销。</value></data>
+  <data name="Account_DeleteAccountConfirm" xml:space="preserve"><value>注销你的账号？所有设备将立即退出登录，账号会在 7 天后删除。在此之前重新登录即可保留账号。</value></data>
+  <data name="Account_DeleteAccountDone" xml:space="preserve"><value>你的账号将于 {0} 删除。所有设备已退出登录。改变主意了？在此之前重新登录，账号就会保留。</value></data>
+  <data name="Account_DeleteDataDone" xml:space="preserve"><value>你的 OpenSkydive 数据已删除。所有设备已退出登录。账号、购买记录、套餐和积分都已保留，随时可以重新登录。</value></data>
+  <data name="Account_DeleteNeedCode" xml:space="preserve"><value>请输入我们发送给你的验证码。</value></data>
+  <data name="Account_DeleteBadCode" xml:space="preserve"><value>验证码错误或已过期，请重新发送。</value></data>
+  <data name="Account_DeleteUnreachable" xml:space="preserve"><value>无法连接 OpenSkydive，请检查网络后重试。</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>语音反馈需要登录并有套餐</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>语音反馈暂时不可用</value></data>
+  <data name="Browsers_Mcp" xml:space="preserve"><value>允许已连接的智能体控制浏览器</value></data>
+  <data name="Browsers_McpFooter" xml:space="preserve"><value>通过 MCP 连接的智能体（Claude Code、Cursor 等）需要你在这里允许一次，才能在上面的浏览器里点击和输入。允许后会一直保留，直到你关闭。命令栏不需要这项授权。</value></data>
 </root>

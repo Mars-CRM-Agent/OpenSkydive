@@ -50,3 +50,12 @@ test("removing the build task checks that it is still there", () => {
   assert.match(script, /^if \(Get-ScheduledTask -TaskName 'OpenSkydive-release-1\.2\.3' -ErrorAction SilentlyContinue\)/);
   assert.match(script, /Unregister-ScheduledTask -TaskName 'OpenSkydive-release-1\.2\.3' -Confirm:\$false/);
 });
+
+test("the build host keeps only the newest version folders", async () => {
+  const { pruneScript, KEEP_BUILDS } = await import("../src/release/windows.js");
+  const s = pruneScript("C:\\Users\\admin\\openskydive-release");
+  assert.equal(KEEP_BUILDS, 3);
+  assert.match(s, /^Get-ChildItem 'C:\\Users\\admin\\openskydive-release' -Directory/);
+  assert.match(s, /-match '\^\\d\+\\\.\\d\+\\\.\\d\+'/); // version folders only, never oldws or other names
+  assert.match(s, /Sort-Object LastWriteTime -Descending \| Select-Object -Skip 3 \|/);
+});

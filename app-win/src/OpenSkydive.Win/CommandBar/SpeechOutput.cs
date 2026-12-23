@@ -1,145 +1,225 @@
-using System.Speech.Synthesis;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
-/// Spoken feedback for command bar replies using Windows' built-in System.Speech synthesizer.
-/// Opt-in via Settings &gt; Voice ("Speak replies aloud"). Strips lightweight markdown and caps
-/// very long replies; any new run, stop or voice input interrupts playback.
+/// Spoken feedback for the command bar: the live-video planner's own voice (founder 2026-12-22: "语音用 Gemini API，只有
+/// 流式视频模型开启才有语音，而不是本地语音合成声音"), as SpeechOutput.swift on macOS. Gemini Live, Mars-Live and Doubao
+/// Seed-Realtime answer in audio; the service passes it on as <c>voice</c> events (src/agent/voiceout.js) and this class
+/// plays them, PCM16 mono chunks queued in order on one <c>winmm</c> wave-out device. Nothing is synthesized on this PC,
+/// and a screenshot-mode planner sends no voice. <see cref="BargeIn"/> stops it when a partial take holds words this
+/// voice did not say, and the rest of that generation is dropped; <see cref="RecentLines"/> (the model's transcription)
+/// goes with each take to POST /agent/intent, which leaves out a take that is only the echo (src/agent/voicecmd.js).
+/// OPENSKYDIVE_SPEECH_LOG=&lt;file&gt; appends what is played and when it stops; OPENSKYDIVE_VOICE_DEVICE=&lt;part of a
+/// playback device name&gt; plays on that device instead of the default (a recording takes it from a virtual cable).
 /// </summary>
 public sealed class SpeechOutput : IDisposable
 {
     public static SpeechOutput Shared { get; } = new();
 
-    const int MaxSpokenLength = 600;
-    static readonly Regex CodeFence = new(@"```[\s\S]*?```", RegexOptions.Compiled);
-    static readonly Regex MdLink = new(@"\[([^\]]+)\]\([^)]+\)", RegexOptions.Compiled);
-    static readonly Regex MdSymbols = new(@"[`*_#>]+", RegexOptions.Compiled);
-    static readonly Regex MultiSpace = new(@"\s+", RegexOptions.Compiled);
+    static readonly TimeSpan EchoWindow = TimeSpan.FromSeconds(5);
+    static readonly Regex Unit = new(@"[\u3400-\u9fff]|[a-z0-9]+", RegexOptions.Compiled);
+    const uint WAVE_MAPPER = unchecked((uint)-1);
+    const uint CALLBACK_NULL = 0, WHDR_DONE = 1;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct WAVEFORMATEX { public ushort wFormatTag, nChannels; public uint nSamplesPerSec, nAvgBytesPerSec; public ushort nBlockAlign, wBitsPerSample, cbSize; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct WAVEHDR { public nint lpData; public uint dwBufferLength, dwBytesRecorded; public nint dwUser; public uint dwFlags, dwLoops; public nint lpNext, reserved; }
+
+    [DllImport("winmm.dll")] static extern uint waveOutOpen(out nint phwo, uint uDeviceID, ref WAVEFORMATEX pwfx, nint dwCallback, nint dwInstance, uint fdwOpen);
+    [DllImport("winmm.dll")] static extern uint waveOutPrepareHeader(nint hwo, nint pwh, uint cbwh);
+    [DllImport("winmm.dll")] static extern uint waveOutUnprepareHeader(nint hwo, nint pwh, uint cbwh);
+    [DllImport("winmm.dll")] static extern uint waveOutWrite(nint hwo, nint pwh, uint cbwh);
+    [DllImport("winmm.dll")] static extern uint waveOutReset(nint hwo);
+    [DllImport("winmm.dll")] static extern uint waveOutClose(nint hwo);
+    [DllImport("winmm.dll")] static extern uint waveOutGetNumDevs();
+    [DllImport("winmm.dll")] static extern uint waveOutSetVolume(nint hwo, uint dwVolume);
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern uint waveOutGetDevCapsW(nint uDeviceID, ref WAVEOUTCAPS pwoc, uint cbwoc);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct WAVEOUTCAPS { public ushort wMid, wPid; public uint vDriverVersion; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szPname; public uint dwFormats; public ushort wChannels, wReserved1; public uint dwSupport; }
 
     readonly object gate = new();
-    SpeechSynthesizer? synth;
+    readonly string? logPath = Environment.GetEnvironmentVariable("OPENSKYDIVE_SPEECH_LOG");
+    readonly List<(nint Header, GCHandle Data)> queued = [];
+    readonly HashSet<string> cut = [];
+    readonly List<(string Key, string Text, DateTime? End)> recent = [];
+    nint device;
+    int rate;
+    string? current;
+    Timer? poll;
 
-    public void Speak(string raw, string preferredLanguage, string uiLanguage)
+    public bool IsSpeaking { get { lock (gate) return queued.Count > 0; } }
+
+    /// <summary>A chunk of the planner's voice: PCM16 LE mono at <paramref name="sampleRate"/>.</summary>
+    public void Play(byte[] pcm, int sampleRate, string key)
     {
-        var text = CleanForSpeech(raw);
-        if (text.Length == 0) return;
-
+        if (pcm.Length < 2) return;
         lock (gate)
         {
-            try
+            if (cut.Contains(key) || !Open(sampleRate)) return;
+            if (current != key) { current = key; Log($"speak {key}"); }
+            var first = queued.Count == 0;
+            var data = GCHandle.Alloc(pcm, GCHandleType.Pinned);
+            var size = (uint)Marshal.SizeOf<WAVEHDR>();
+            var header = Marshal.AllocHGlobal((int)size);
+            Marshal.StructureToPtr(new WAVEHDR { lpData = data.AddrOfPinnedObject(), dwBufferLength = (uint)pcm.Length }, header, false);
+            if (waveOutPrepareHeader(device, header, size) != 0 || waveOutWrite(device, header, size) != 0)
             {
-                var s = EnsureSynth();
-                if (s is null) return;
-                s.SpeakAsyncCancelAll();
-                SelectVoice(s, text, preferredLanguage, uiLanguage);
-                s.SpeakAsync(text);
+                waveOutUnprepareHeader(device, header, size);
+                Marshal.FreeHGlobal(header);
+                data.Free();
+                return;
             }
-            catch { }
+            queued.Add((header, data));
+            poll ??= new Timer(_ => Reap(), null, 50, 50);
+            if (first) Log($"audible {key}"); // the e2e logs measure latency from the event to here
         }
     }
 
-    public void Stop()
+    /// <summary>What a generation says, as its transcription arrives: the echo filter's words.</summary>
+    public void Words(string text, string key)
     {
         lock (gate)
         {
-            try { synth?.SpeakAsyncCancelAll(); }
-            catch { }
+            if (cut.Contains(key)) return;
+            var i = recent.FindLastIndex(r => r.Key == key);
+            if (i >= 0) { recent[i] = (key, recent[i].Text + text, null); return; }
+            recent.Add((key, text, null));
+            if (recent.Count > 6) recent.RemoveRange(0, recent.Count - 6);
         }
     }
 
-    public static string CleanForSpeech(string raw)
+    /// <summary>The service says the generation was interrupted or cancelled: drop what is left of it.</summary>
+    public void Flush(string key, string reason)
     {
-        if (string.IsNullOrWhiteSpace(raw)) return "";
-        var s = CodeFence.Replace(raw, " ");
-        s = MdLink.Replace(s, "$1");
-        s = MdSymbols.Replace(s, " ");
-        s = MultiSpace.Replace(s, " ").Trim();
-        if (s.Length <= MaxSpokenLength) return s;
-
-        var prefix = s[..MaxSpokenLength];
-        var end = prefix.LastIndexOfAny(['。', '.', '!', '！', '?', '？', '\n']);
-        return end > MaxSpokenLength / 3 ? prefix[..(end + 1)] : prefix;
-    }
-
-    SpeechSynthesizer? EnsureSynth()
-    {
-        if (synth is not null) return synth;
-        try
+        lock (gate)
         {
-            var created = new SpeechSynthesizer();
-            created.SetOutputToDefaultAudioDevice();
-            synth = created;
-            return synth;
-        }
-        catch
-        {
-            return null;
+            cut.Add(key);
+            if (current == key) StopLocked($"flush {reason}");
         }
     }
 
-    static void SelectVoice(SpeechSynthesizer s, string text, string preferredLanguage, string uiLanguage)
+    public void Stop(string reason = "stop") { lock (gate) StopLocked(reason); }
+
+    /// <summary>Loudness of this voice, 0.1 to 1 (AppPrefs.VoiceVolume), on the open device and the next one.</summary>
+    public void SetVolume(double volume) { lock (gate) { this.volume = Math.Clamp(volume, 0, 1); SetVolumeLocked(); } }
+
+    double volume = OpenSkydive.Win.Shell.AppPrefs.Shared.VoiceVolume;
+
+    void SetVolumeLocked()
     {
-        try
+        if (device == 0) return;
+        var level = (uint)Math.Round(volume * 0xFFFF);
+        waveOutSetVolume(device, level | (level << 16));
+    }
+
+    void StopLocked(string reason)
+    {
+        if (current is not null) cut.Add(current);
+        if (cut.Count > 50) cut.Clear();
+        if (queued.Count == 0) return;
+        waveOutReset(device); // marks every queued buffer done
+        Reap();
+        Ended();
+        Log($"stop {reason}");
+    }
+
+    /// <summary>What was said within the last few seconds (or is being said), for the intent check's echo filter.</summary>
+    public IReadOnlyList<string> RecentLines
+    {
+        get
         {
-            var voices = s.GetInstalledVoices().Where(v => v.Enabled).ToList();
-            if (voices.Count == 0) return;
-
-            InstalledVoice? match = null;
-            if (ContainsCjk(text))
+            lock (gate)
             {
-                var traditional = uiLanguage.Equals("zh-Hant", StringComparison.OrdinalIgnoreCase)
-                    || preferredLanguage.Contains("hant", StringComparison.OrdinalIgnoreCase)
-                    || preferredLanguage.Contains("tw", StringComparison.OrdinalIgnoreCase)
-                    || preferredLanguage.Contains("hk", StringComparison.OrdinalIgnoreCase);
-                string[] targets = traditional ? ["zh-TW", "zh-HK", "zh-CN", "zh"] : ["zh-CN", "zh-TW", "zh"];
-                match = FindByPrefixes(voices, targets);
+                var now = DateTime.UtcNow;
+                return recent.Where(r => r.End is null || now - r.End.Value < EchoWindow).Select(r => r.Text).ToList();
             }
-            else if (!string.IsNullOrWhiteSpace(preferredLanguage))
-            {
-                match = FindByPrefixes(voices, [preferredLanguage.Replace('_', '-')]);
-            }
-            else
-            {
-                match = FindByPrefixes(voices, ["en-US", "en"]);
-            }
-
-            if (match is not null) s.SelectVoice(match.VoiceInfo.Name);
         }
+    }
+
+    /// <summary>The user talks over the voice: a partial take with at least two words (CJK characters) of its own stops
+    /// it. Echo of the voice itself never does.</summary>
+    public bool BargeIn(string partial)
+    {
+        if (!IsSpeaking) return false;
+        var said = RecentLines.SelectMany(Units).ToHashSet();
+        if (Units(partial).Count(u => !said.Contains(u)) < 2) return false;
+        Stop($"barge-in {partial}");
+        return true;
+    }
+
+    /// <summary>CJK characters one by one, Latin words and numbers whole (as src/agent/voicecmd.js units).</summary>
+    public static IEnumerable<string> Units(string text) => Unit.Matches(text.ToLowerInvariant()).Select(m => m.Value);
+
+    bool Open(int sampleRate)
+    {
+        if (device != 0 && rate == sampleRate) return true;
+        if (device != 0) { waveOutReset(device); Reap(); waveOutClose(device); device = 0; }
+        var fmt = new WAVEFORMATEX { wFormatTag = 1, nChannels = 1, nSamplesPerSec = (uint)sampleRate, wBitsPerSample = 16, nBlockAlign = 2, nAvgBytesPerSec = (uint)sampleRate * 2 };
+        if (waveOutOpen(out device, Device(), ref fmt, 0, 0, CALLBACK_NULL) != 0) { device = 0; Log("wave-out failed"); return false; }
+        rate = sampleRate;
+        SetVolumeLocked();
+        return true;
+    }
+
+    // The default playback device, or the first whose name holds OPENSKYDIVE_VOICE_DEVICE (names are cut at 31 characters).
+    static uint Device()
+    {
+        var want = Environment.GetEnvironmentVariable("OPENSKYDIVE_VOICE_DEVICE");
+        if (string.IsNullOrEmpty(want)) return WAVE_MAPPER;
+        for (uint i = 0; i < waveOutGetNumDevs(); i++)
+        {
+            var caps = new WAVEOUTCAPS();
+            if (waveOutGetDevCapsW((nint)i, ref caps, (uint)Marshal.SizeOf<WAVEOUTCAPS>()) == 0 && caps.szPname.Contains(want, StringComparison.OrdinalIgnoreCase)) return i;
+        }
+        return WAVE_MAPPER;
+    }
+
+    // Buffers the device finished are released, in order; the last one ends the line.
+    void Reap()
+    {
+        lock (gate)
+        {
+            var size = (uint)Marshal.SizeOf<WAVEHDR>();
+            while (queued.Count > 0)
+            {
+                var (header, data) = queued[0];
+                if ((Marshal.PtrToStructure<WAVEHDR>(header).dwFlags & WHDR_DONE) == 0) break;
+                waveOutUnprepareHeader(device, header, size);
+                Marshal.FreeHGlobal(header);
+                data.Free();
+                queued.RemoveAt(0);
+                if (queued.Count == 0) { Ended(); Log($"done {current ?? "-"}"); }
+            }
+            if (queued.Count == 0) { poll?.Dispose(); poll = null; }
+        }
+    }
+
+    void Ended()
+    {
+        for (var i = 0; i < recent.Count; i++) if (recent[i].End is null) recent[i] = (recent[i].Key, recent[i].Text, DateTime.UtcNow);
+    }
+
+    /// <summary>A decision about speech (skipped, a take heard, a verdict), in the same log for scripted checks.</summary>
+    public void Note(string line) { lock (gate) Log(line); }
+
+    void Log(string line)
+    {
+        if (string.IsNullOrEmpty(logPath)) return;
+        try { File.AppendAllText(logPath, $"{DateTime.UtcNow:O} {line}\n"); }
         catch { }
-    }
-
-    static InstalledVoice? FindByPrefixes(List<InstalledVoice> voices, string[] prefixes)
-    {
-        foreach (var p in prefixes)
-        {
-            var hit = voices.FirstOrDefault(v => v.VoiceInfo.Culture.Name.StartsWith(p, StringComparison.OrdinalIgnoreCase));
-            if (hit is not null) return hit;
-        }
-        return null;
-    }
-
-    static bool ContainsCjk(string text)
-    {
-        foreach (var ch in text)
-        {
-            if (ch is (>= '\u4E00' and <= '\u9FFF') or (>= '\u3400' and <= '\u4DBF')) return true;
-        }
-        return false;
     }
 
     public void Dispose()
     {
         lock (gate)
         {
-            try
-            {
-                synth?.SpeakAsyncCancelAll();
-                synth?.Dispose();
-            }
-            catch { }
-            synth = null;
+            StopLocked("dispose");
+            if (device != 0) { waveOutClose(device); device = 0; }
         }
     }
 }

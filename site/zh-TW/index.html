@@ -90,7 +90,7 @@
         <div class="stage-frame">
           <div class="stage-bar"><i></i><i></i><i></i><span>剪映 · 五個帶名字的指標</span></div>
           <video class="scene-video" src="/assets/demo/demo-jianying-five-cursors-zh-tw.mp4" poster="/assets/demo/demo-jianying-five-cursors-zh-tw.jpg"
-            muted loop playsinline preload="auto" width="1600" height="900"
+            muted loop playsinline preload="none" width="1600" height="900"
             aria-label="五個帶名字的指標把素材放上剪映時間軸，鏡頭拉近到五個指標同時拖動片段，再拉回全景"></video>
         </div>
         <figcaption>拉近的特寫是五個指標同時拖動片段，原速播放。真實 Retina 2× 錄影，前半段已加速。</figcaption>
@@ -98,9 +98,20 @@
       </div>
     </section>
 
-    <section class="clients" aria-labelledby="clients-title">
+    <section class="clients" aria-labelledby="mcp-cube">
+      <h2 class="mcp-title" id="mcp-cube">讓任意 Agent 使用 Skydive 的能力<span class="accent">自動點選、輸入和拖曳。</span></h2>
+      <div class="mcp-cube">
+        <template>
+          <picture>
+            <source media="(max-width: 720px)" srcset="/assets/mcp/small.webp">
+            <img src="/assets/mcp/wide.webp" width="1350" height="702" decoding="async" alt="">
+          </picture>
+        </template>
+        <noscript><picture><source media="(max-width: 720px)" srcset="/assets/mcp/small.webp"><img src="/assets/mcp/wide.webp" alt="" loading="lazy"></picture></noscript>
+        <button type="button" data-play="播放 MCP 動畫" data-pause="暫停 MCP 動畫" hidden></button>
+      </div>
+      <script type="module" src="/mcp-cube.js"></script>
       <div class="wrap">
-        <p class="eyebrow" id="clients-title">已完成端對端驗證的用戶端</p>
         <div class="marquee">
           <div class="marquee-track">
             <ul><li><img src="/assets/clients/claude-code.svg" alt="" width="36" height="36" decoding="async">Claude Code</li><li><img src="/assets/clients/deepseek-harness.svg" alt="" width="36" height="36" decoding="async">DeepSeek Harness</li><li><img src="/assets/clients/workbuddy.png" alt="" width="36" height="36" decoding="async">WorkBuddy</li><li><img src="/assets/clients/doubao.png" alt="" width="36" height="36" decoding="async">豆包工作 · Doubao</li><li><img src="/assets/clients/grok-bot.png" alt="" width="36" height="36" decoding="async">Grok Bot</li><li><img src="/assets/clients/opencode.svg" alt="" width="36" height="36" decoding="async">OpenCode</li><li><img src="/assets/clients/oh-my-pi.svg" alt="" width="36" height="36" decoding="async">Oh My Pi</li><li><img src="/assets/clients/openclaw.svg" alt="" width="36" height="36" decoding="async">OpenClaw</li><li><img src="/assets/clients/hermes-agent.png" alt="" width="36" height="36" decoding="async">Hermes Agent</li><li><img src="/assets/clients/cindy.png" alt="" width="36" height="36" decoding="async">Cindy</li></ul>

@@ -148,13 +148,14 @@ struct HUDView: View {
             VoiceMenu(model: model, openSettings: openSettings)
                 .help("Click to pick the voice input model. Set each one up in Settings > Voice.")
                 .layoutPriority(1)
+            // Every capsule fits its content; the speaker and the gear keep the row's right end.
             if let models = supervisor.health?.models {
-                // The Agent capsule stretches to the gear, so every gap in the row is Pill.gap.
                 agentCapsule(models)
             } else {
                 capsule(statusSymbol, statusText)
-                Spacer(minLength: 0)
             }
+            Spacer(minLength: 0)
+            SpeakerToggle(model: model, settings: model.settings)
             settingsCapsule
         }
         .frame(maxWidth: Pill.width)
@@ -174,7 +175,7 @@ struct HUDView: View {
             AgentMenu(model: model, supervisor: supervisor, models: models, decider: d)
                 .help("Click to switch the command bar's decision model. Current: \(models.agent?.model ?? "?") (\(models.agent?.provider ?? "?")).")
         } else {
-            capsule(models.agentSymbol, models.agentLabel, fills: true)
+            capsule(models.agentSymbol, models.agentLabel)
                 .help("The command bar's agent plans with \(models.agent?.model ?? "?") (\(models.agent?.provider ?? "?")).")
         }
     }
@@ -190,12 +191,11 @@ struct HUDView: View {
         return String(s.prefix(head)) + "…" + String(s.suffix(limit - 1 - head))
     }
 
-    /// `fills`: the capsule takes the row's remaining width, its text left-aligned.
-    private func capsule(_ symbol: String, _ text: String, fills: Bool = false) -> some View {
+    /// A capsule that fits its text; a text too long for the row truncates in the middle.
+    private func capsule(_ symbol: String, _ text: String) -> some View {
         HStack(spacing: Pill.spacing) {
             Image(systemName: symbol)
             Text(text).lineLimit(1).truncationMode(.middle)
-                .frame(maxWidth: fills ? .infinity : nil, alignment: .leading)
         }
         .pill()
     }

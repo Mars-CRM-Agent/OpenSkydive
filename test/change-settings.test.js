@@ -60,12 +60,18 @@ test("every MCP decider is offered change_settings and told when to call it", ()
   assert.doesNotMatch(instructions("win32"), /Dock|macOS/);
 });
 
-test("message_seconds sets how long a finished result stays, 2 to 10 seconds (issue #41)", () => {
-  const c = settingsChange({ message_seconds: 8 });
-  assert.equal(settingsLink(c), "openskydive://set?messageSeconds=8");
-  assert.match(settingsNote(c), /results disappear after 8 s/);
-  assert.match(settingsChange({ message_seconds: 11 }).error, /2 to 10/);
+test("message_seconds sets how long a finished result stays, 2 to 60 seconds (issue #41)", () => {
+  const c = settingsChange({ message_seconds: 60 });
+  assert.equal(settingsLink(c), "openskydive://set?messageSeconds=60");
+  assert.match(settingsNote(c), /results disappear after 60 s/);
+  assert.match(settingsChange({ message_seconds: 61 }).error, /2 to 60/);
   assert.match(settingsChange({ message_seconds: 1.5 }).error, /whole number/);
   assert.ok(wantsAppSettings(user("让屏幕上的消息 8 秒后消失")));
-  assert.equal(CHANNEL_TOOLS.find((x) => x.name === "change_settings").inputSchema.properties.message_seconds.maximum, 10);
+  assert.equal(CHANNEL_TOOLS.find((x) => x.name === "change_settings").inputSchema.properties.message_seconds.maximum, 60);
+  assert.ok(wantsAppSettings(user("消息保留 60 秒")));
+});
+
+test("results_at_bar picks where results show", () => {
+  assert.equal(settingsLink(settingsChange({ results_at_bar: false })), "openskydive://set?resultsAtBar=false");
+  assert.match(settingsChange({ results_at_bar: "no" }).error, /true or false/);
 });

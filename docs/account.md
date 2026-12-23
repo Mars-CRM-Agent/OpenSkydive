@@ -24,6 +24,45 @@ OpenSkydive device token that can do the calls below and nothing else, and that 
 
 `redirect_uri` must be `http://127.0.0.1:<port>/account/callback` (loopback only, any port).
 
+### Proxy
+
+The browser reaches the website by its own route, often a system proxy (a VPN in proxy mode, a company proxy).
+The service's own calls (the code exchange, the hosted models, the usage log) follow the same proxy
+(`src/net/proxy.js`): `OPENSKYDIVE_PROXY` (`off`, or an `http://host:port` URL) first, then `HTTPS_PROXY` /
+`HTTP_PROXY` / `ALL_PROXY`, then the system setting (Windows Internet Settings, macOS `scutil --proxy`), with its
+bypass list. Loopback never goes through it. A proxy auto-config (PAC) script and SOCKS-only proxies are not
+followed; the service log says so on start (`proxy: …`). Needs Node 24.5 or later (the apps bundle it).
+
+### When a sign-in does not finish
+
+The website only learns that the user approved Connect; the rest happens on the user's machine. The service logs
+each way it can stop, one line each, without the code, verifier, state or e-mail (`src/account/signin.js`):
+
+| Service log | Meaning | `sign_in` event `error_code` |
+|---|---|---|
+| `sign-in link opened N s ago never came back` | a newer link opened 20 s or more later: the browser never reached `127.0.0.1:<port>` | `timeout` |
+| `sign-in link expired after N min` | the same, found when the 10-minute link expired; the service also reports it to the server (below) | `timeout` |
+| `sign-in failed at link: bad_state` | the link is unknown (the service restarted after it opened; the log gives the uptime) or expired | `not_found` |
+| `sign-in failed at website` | the user cancelled, or the website sent no code | `aborted` |
+| `sign-in failed at network: unreachable` | the browser came back but the service could not reach the server (see Proxy); the page tells the user | `other` |
+| `sign-in failed at exchange` | the server refused the code | `invalid_args` |
+
+Each also queues a `sign_in` usage event with `ok` false (docs/usage-log.md); signed out it is held and sent
+with the sign-in that finally works, so attempts before a success are counted.
+
+A failed callback page also reports to the server from the browser, which often reaches it when the service cannot
+(a proxy only the browser uses): `navigator.sendBeacon` posts `{stage, error, version, os, code?, challenge?}` to
+`POST /api/openskydive/signin/report` as `text/plain` JSON, a CORS simple request (`reportBeacon`). `code` is the
+one-time code from the callback URL, which the server issued to this browser and burns on receipt; `challenge` is
+the link's PKCE challenge, sent when the service still knew the link. A finished sign-in sends nothing.
+
+A link whose browser never came back has no callback page to report it, so the service reports it itself when the
+link's 10-minute life runs out (`SignInLog.watch`): `POST /api/openskydive/signin/report` with
+`{challenge, stage: "link", error: "no_return", version, os}`. The life outlasts the code's 5 minutes, so the report
+only burns a code that could no longer be exchanged. The server then knows the browser never reached
+`127.0.0.1:<port>` (a blocked or closed tab, or a security tool on the loopback), as distinct from a service that
+never reached the server (no install row) or a callback page that failed.
+
 ## Server API
 
 Base URL `https://marsdata.ai` (override with `OPENSKYDIVE_ACCOUNT_API` or the config's `account.api`).
@@ -37,6 +76,7 @@ used code, or a PKCE mismatch), `invalid_redirect_uri`, `unauthorized` (missing 
 | `POST /api/openskydive/device/token` | `{code, code_verifier, redirect_uri}` | `{token, account}` |
 | `DELETE /api/openskydive/device/token` | none | `{ok: true}`; revokes this device token |
 | `GET /api/openskydive/me` | none | `{account}` |
+| `POST /api/openskydive/signin/report` | `{stage, error, version, os, code?, challenge?}` as `text/plain` JSON (no token) | 204; the callback page's failure report, above |
 | `POST /api/openskydive/install/token` | `{device}` (no token) | `{token, install}`; an `osa_…` install token, below; 429 `too_many_installs` past 3 new installs per address a day |
 | `GET /api/openskydive/install/me` | none (Bearer `osa_…`) | `{install}` |
 | `GET /api/openskydive/plans` | none (no token needed) | `{plans: [plan]}` |
@@ -49,6 +89,9 @@ used code, or a PKCE mismatch), `invalid_redirect_uri`, `unauthorized` (missing 
 | `DELETE /api/openskydive/memory/:id` | none | `{ok: true}` |
 | `GET /api/openskydive/skills` | none | `{skills: [skill]}`; enabled skills only, newest updated first |
 | `GET /api/openskydive/support/identity` | none | `{app_id, user_id, token}`; signed Intercom identity |
+| `DELETE /api/openskydive/data` | none (device token only) | `{ok: true, deleted: {memory, skills, logs, activity, notices, usage, connect_codes, signup_source, devices}}`; deletes the OpenSkydive data now (Deleting your data or your account below) |
+| `POST /api/openskydive/account/deletion/code` | `{}` | `{channel, target, expires_in_seconds}`, `channel` `email` or `phone` (target masked, e.g. `b****@example.com`), or `{channel: "none"}` when the account has no confirmed email or phone |
+| `POST /api/openskydive/account/deletion` | `{code}` (no code for channel `none`) | 202 `{deletion: {status: "scheduled", purge_after}}`, 200 with the same body for a request already open; 400 `verification_required`, or the code's refusal (`otp_expired`, …) |
 | `GET /api/openskydive/notices` | none | `{notices: [notice]}`; unseen, unexpired, oldest first, at most 5 (Notices below) |
 | `POST /api/openskydive/notices/:id/seen` | `{}` | `{ok: true}`; idempotent; 404 for another account's notice |
 | `POST /api/openskydive/v1/chat/completions` | OpenAI Chat Completions, streaming | OpenAI-compatible; metered against the plan |
@@ -327,6 +370,31 @@ answers `setupComplete`, `serverContent`, `toolCall`, `toolCallCancellation`, `g
 message to show as its reason: 4401 sign in again, 4402 no plan or credits used up (the task ends with code
 `no_plan`), 4403 an API key, 4503 unavailable. Each generation is billed in credits as it completes, as a usage row
 named `Mars-Live 1.0`; a session that uses up the period's credits is closed with 4402.
+
+## Deleting your data or your account
+
+Settings > Account > **Delete data or account…** on macOS and Windows (founder 2026-12-22, issue #111) offers two
+levels. Both need the "I understand this cannot be undone" box and a second confirmation, and both sign every device
+and API key of the account out at once; this device then shows the signed-out page.
+
+| | Delete my OpenSkydive data | Delete my account |
+|---|---|---|
+| When | at once | 7 days after the request (the cooling period); signing in again before then cancels it |
+| Proof | the device token | a code sent to the account's confirmed email or phone (none when it has neither) |
+| Deleted | devices and API keys, long-term memory, skills, uploaded logs, the usage log, notices, metered usage rows, pending sign-in codes, the signup source | the whole MarsDataAI account and every OpenSkydive record, the running plan with its unused credits included |
+| Kept | the account, its orders (billing records), the running plan and its credits, and the one-time trial marker (so signing in again grants no second trial) | orders, as anonymous billing records without the account (number, plan, amount, payment reference, times); the payment provider (Stripe, Alipay, WeChat Pay) keeps its own records. The support contact (Intercom) and the analytics mirror are deleted after the purge |
+
+The service routes (`src/account/deletion.js`): `POST /account/delete {scope: "data"}`, `POST /account/delete/code`, then
+`POST /account/delete {scope: "account", code}`. Only a success signs this device out (the token, synced skills and memory
+notes are cleared); a refusal (a wrong code, no network) keeps the sign-in so the user can try again.
+
+The account level is the MarsDataAI account deletion (注销账号) with its seven-day cooling period: the server records the
+request, the scheduled purge removes the account after the period, and its email and phone number are then free for a new
+sign-up. A website sign-in, or approving Connect from the app, before the purge cancels the request; the account comes
+back as it was. Nothing is refunded: a plan is a one-time 30-day purchase (Cancelling above).
+
+Support answers "how do I delete my account" with these steps: open Settings > Account, click Delete data or account…,
+pick the level, tick the box and confirm (for the whole account, enter the code from the email or SMS first).
 
 ## Log upload
 

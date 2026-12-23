@@ -3,6 +3,7 @@
 import { EXCEL_ACTIONS } from "./catalog-excel.js";
 import { JIANYING_ACTIONS } from "./catalog-jianying.js";
 import { PROVIDER_DOMAIN, PROVIDER_ACTIONS } from "./catalog-providers.js";
+import { POINT_DOMAIN, POINT_ACTIONS } from "./catalog-point.js";
 
 const POLYLINES = {
   type: "array", minItems: 1,
@@ -38,6 +39,7 @@ export const DOMAINS = [
     description: "Inspect the host-wide foreground desk lock and active per-app execution lanes.",
   },
   PROVIDER_DOMAIN,
+  POINT_DOMAIN,
 ];
 
 const CANVAS_AND_DESK_ACTIONS = [
@@ -89,4 +91,4 @@ const CANVAS_AND_DESK_ACTIONS = [
   },
 ];
 
-export const ACTIONS = [...EXCEL_ACTIONS, ...JIANYING_ACTIONS, ...CANVAS_AND_DESK_ACTIONS, ...PROVIDER_ACTIONS];
+export const ACTIONS = [...EXCEL_ACTIONS, ...JIANYING_ACTIONS, ...CANVAS_AND_DESK_ACTIONS, ...PROVIDER_ACTIONS, ...POINT_ACTIONS];

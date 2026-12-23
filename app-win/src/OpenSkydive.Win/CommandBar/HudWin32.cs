@@ -22,6 +22,35 @@ internal static class HudWin32
     public const uint SWP_SHOWWINDOW = 0x0040;
     public const uint SWP_HIDEWINDOW = 0x0080;
     public static readonly nint HWND_TOPMOST = new(-1);
+    public static readonly nint HWND_BOTTOM = new(1);
+
+    /// <summary>
+    /// Where the command bar's floating windows sit: above every window, or behind every window while a browser
+    /// confirmation is open in Settings (issue #65: the output card covered the dialog's title). macOS shows that
+    /// confirmation as an alert above the card; on Windows the card steps back instead and returns once it closes.
+    /// </summary>
+    public static nint FloatLayer => SteppedBack ? HWND_BOTTOM : HWND_TOPMOST;
+    public static bool SteppedBack { get; private set; }
+    static event Action? LayerChanged;
+
+    /// <summary>Sends every floating window behind (true) or back on top (false), without moving, showing or activating it.</summary>
+    public static void StepBack(bool back)
+    {
+        if (SteppedBack == back) return;
+        SteppedBack = back;
+        LayerChanged?.Invoke();
+    }
+
+    static void FollowLayer(Microsoft.UI.Xaml.Window window, nint hwnd)
+    {
+        void Apply()
+        {
+            if (window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter p) p.IsAlwaysOnTop = !SteppedBack;
+            SetWindowPos(hwnd, FloatLayer, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+        LayerChanged += Apply;
+        window.Closed += (_, _) => LayerChanged -= Apply;
+    }
 
     public const int SW_SHOWNOACTIVATE = 4;
     public const int SW_HIDE = 0;
@@ -106,7 +135,7 @@ internal static class HudWin32
             p.IsResizable = false;
             p.IsMaximizable = false;
             p.IsMinimizable = false;
-            p.IsAlwaysOnTop = true;
+            p.IsAlwaysOnTop = !SteppedBack;
         }
         var style = GetWindowLong(hwnd, GWL_STYLE);
         SetWindowLong(hwnd, GWL_STYLE, style & ~(WS_CAPTION | WS_THICKFRAME | WS_BORDER));
@@ -121,6 +150,7 @@ internal static class HudWin32
         var margins = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
         DwmExtendFrameIntoClientArea(hwnd, ref margins);
         ClearFrameFill(hwnd);
+        FollowLayer(window, hwnd);
     }
 
     /// <summary>
@@ -128,7 +158,7 @@ internal static class HudWin32
     /// black in dark mode, which the extended DWM frame shows as transparent, but white in light mode, which showed
     /// as a white box around the bar. Erasing in black always keeps it clear.
     /// </summary>
-    static void ClearFrameFill(nint hwnd)
+    internal static void ClearFrameFill(nint hwnd)
     {
         int dark = 1;
         DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));

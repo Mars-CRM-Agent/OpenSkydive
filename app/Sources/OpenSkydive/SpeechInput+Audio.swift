@@ -32,6 +32,19 @@ extension SpeechInput {
         return await AVCaptureDevice.requestAccess(for: .audio)
     }
 
+    /// The engine's input node, with the system's voice processing (echo cancellation) on for realtime audio, where the
+    /// microphone goes straight into the live session whose voice plays from the speakers (SpeechOutput): without
+    /// it the planner hears itself and interrupts its own answer. Measured 2026-12-22 on Studio Display speakers:
+    /// the voice reached the microphone at -38 dBFS, -58 dBFS with voice processing. Off for every other engine.
+    static func echoCancelled(_ engine: AVAudioEngine, _ on: Bool) -> AVAudioInputNode {
+        let input = engine.inputNode
+        if input.isVoiceProcessingEnabled != on {
+            if engine.isRunning { engine.stop() }
+            do { try input.setVoiceProcessingEnabled(on) } catch { NSLog("OpenSkydive: voice processing \(on) failed: \(error)") }
+        }
+        return input
+    }
+
     nonisolated static func rms(_ buffer: AVAudioPCMBuffer) -> CGFloat {
         guard let data = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
         var sum: Float = 0

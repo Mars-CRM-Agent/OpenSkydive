@@ -67,6 +67,11 @@ with `claude -p`.
    channel push. A follow-up then skips what a new prompt costs in Claude Code (prompt hooks, about
    1.6-3.9 s here) and reaches the model about 0.1 s after the user's words are checked. Measured
    2026-12-16 on Claude Code 2.1.348: a tool call may block for at least 160 s.
+   The reply's `done` flag says whether the whole task was done. The run ends unfinished (`ok: false`,
+   text "未完成：…" / "Not done: …", and a `billing` that shows no credits were charged) when `done` is false,
+   when the text starts with NOT DONE or opens with a failure ("无法…", "Could not…"), or when an act was
+   refused on a high-risk app and nothing else did the work (`src/agent/delegate-verdict.js`). A refused
+   browser counts as done only after `open_app` opened the page with `url` or `search`.
 4. A reply for a run the service no longer knows (it restarted during the task) is still sent to the
    command bar as that run's `final` event; the HUD reconnects within 3 s and shows it.
 

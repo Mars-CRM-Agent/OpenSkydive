@@ -1,0 +1,72 @@
+{
+ "schema": "openskydive-everyday-closing/1",
+ "version": "0.1.38",
+ "points": [
+  {
+   "id": "keynote-chart",
+   "source": "round take that ended by itself",
+   "run_id": "349669e8-c05c-483c-9f27-2723d84ccb10",
+   "run_credits": 3.099,
+   "stopped_median_credits": 1.672,
+   "stopped_takes": 2,
+   "extra_calls": 1,
+   "closing_credits": 1.427,
+   "closing_input": 3136,
+   "input_before": 3006,
+   "ratio": 0.000455,
+   "growth": 130
+  },
+  {
+   "id": "dark-mode",
+   "source": "full run (bench/cost/once.js)",
+   "run_id": "a00dee48-6e72-4f98-95f4-689da81fa485",
+   "run_credits": 3.216,
+   "stopped_median_credits": 1.472,
+   "stopped_takes": 3,
+   "extra_calls": 1,
+   "closing_credits": 1.744,
+   "closing_input": 3399,
+   "input_before": 3308,
+   "ratio": 0.000513,
+   "growth": 91
+  },
+  {
+   "id": "game-2048",
+   "source": "full run (bench/cost/once.js)",
+   "run_id": "8bef4db6-bf2d-43df-a3d1-d68a7ae5acb3",
+   "run_credits": 5.934,
+   "stopped_median_credits": 1.546,
+   "stopped_takes": 3,
+   "extra_calls": 2,
+   "closing_credits": 4.388,
+   "closing_input": 4325,
+   "input_before": 3174,
+   "ratio": 0.001014,
+   "growth": 1151
+  },
+  {
+   "id": "shortcuts-build",
+   "source": "full run (bench/cost/once.js)",
+   "run_id": "261df313-85af-42ef-9242-7981386e64ac",
+   "run_credits": 3.096,
+   "stopped_median_credits": 2.003,
+   "stopped_takes": 3,
+   "extra_calls": 1,
+   "closing_credits": 1.093,
+   "closing_input": 3969,
+   "input_before": 3828,
+   "ratio": 0.000275,
+   "growth": 141
+  }
+ ],
+ "ratio": {
+  "mean": 0.000565,
+  "min": 0.000275,
+  "max": 0.001014
+ },
+ "growth": {
+  "mean": 378,
+  "min": 91,
+  "max": 1151
+ }
+}

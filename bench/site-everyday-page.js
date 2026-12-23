@@ -4,16 +4,19 @@
 import { readFileSync } from "node:fs";
 import { ORIGIN, PAGE, REPO, TOOLS, named, page } from "./site-everyday.js";
 import { METHOD } from "./site-strings-everyday-method.js";
+import { costMarkdown, costSection } from "./site-everyday-cost.js";
 
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const code = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
 const H2 = (id, t) => `      <h2 style="margin-top: 56px" id="${id}">${esc(t)}</h2>`;
 const num = (L, x) => (x == null ? "–" : L.lang === "en" ? `${x.toFixed(1)} s` : `${x.toFixed(1)} 秒`);
 // The time as the videos' scoreboard shows it ("13 s ±5" when the passing readback was slow), in the page's unit.
-const tl = (L, r) => (r?.time_label ? (L.lang === "en" ? r.time_label : r.time_label.replace(/ s\b/g, " 秒")) : num(L, r?.seconds));
-const verdict = (L, r) => (r.pass ? `<b style="white-space: nowrap">✓ ${L.pass}</b>` : `<span style="color: var(--muted); white-space: nowrap">✗ ${L.fail}</span>`);
+const tl = (L, r) => (r?.not_applicable ? `<span style="color: var(--muted)">(${L.naRecorded} ${recorded(L, r)} ${tl0(L, r)})</span>` : tl0(L, r));
+const tl0 = (L, r) => (r?.time_label ? (L.lang === "en" ? r.time_label : r.time_label.replace(/ s\b/g, " 秒")) : num(L, r?.seconds));
+const recorded = (L, r) => (r.pass ? L.pass : L.fail);
+const verdict = (L, r) => (r.not_applicable ? `<b style="white-space: nowrap" title="${esc(r.not_applicable.reason_i18n?.[L.lang] ?? r.not_applicable.reason)}">– ${L.na}</b>` : r.pass ? `<b style="white-space: nowrap">✓ ${L.pass}</b>` : `<span style="color: var(--muted); white-space: nowrap">✗ ${L.fail}</span>`);
 const href = (L, id) => `/${L.dir}benchmarks-everyday-${id}.html`;
-const reason = (L, r) => r.reason_i18n?.[L.lang] ?? `${L.readbackSaw} ${r.readback ?? ""}`;
+const reason = (L, r) => [r.not_applicable?.reason_i18n?.[L.lang], r.reason_i18n?.[L.lang] ?? `${L.readbackSaw} ${r.readback ?? ""}`, r.takes_in_round?.length > 1 ? L.reps(r.takes_in_round) : null].filter(Boolean).join(" ");
 const table = (head, rows, min = 0) => `      <div style="overflow-x: auto"><table class="chart-table"${min ? ` style="min-width: ${min}px"` : ""}><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>
 ${rows.map((r) => `          <tr>${r.join("")}</tr>`).join("\n")}
       </tbody></table></div>`;
@@ -63,7 +66,7 @@ ${table([L.thTool, L.thPasses, L.thMedian, L.thVersion, L.thModel, L.thInput, L.
 ${H2("matrix", L.matrix)}
       <p class="chart-sub">${esc(L.matrixSub)}</p>
 ${table([L.thTask, ...TOOLS.map((t) => L.tool[t])], d.scenarios.map((s) => [`<th><a href="${href(L, s.id)}">${esc(L.scen[s.id][0])}</a></th>`, ...TOOLS.map((t) => cell(byTool(s, t)))]), 640)}
-${H2("videos", L.demos)}
+${costSection(L, d)}${d.cost ? "\n" : ""}${H2("videos", L.demos)}
       <p class="chart-sub">${esc(L.demosSub)}</p>
       <div class="bench-demos">
 ${d.scenarios.map((s, i) => demoBlock(L, d, s, i)).join("\n")}
@@ -108,7 +111,7 @@ ${H2("data", L.data)}
 
 function scenario(L, d, s) {
   const rows = TOOLS.map((t) => d.results.find((r) => r.scenario_id === s.id && r.tool === t)).filter(Boolean);
-  const line = L.taskLine(rows.map((r) => ({ name: L.tool[r.tool], pass: r.pass, seconds: r.seconds })));
+  const line = L.taskLine(rows.map((r) => ({ name: L.tool[r.tool], pass: r.pass, seconds: r.seconds, na: !!r.not_applicable })));
   const i = d.scenarios.indexOf(s), prev = d.scenarios[(i + d.scenarios.length - 1) % d.scenarios.length], next = d.scenarios[(i + 1) % d.scenarios.length];
   const how = (r) => esc(L.input[r.tool]) + (r.speech_seconds ? ` (${esc(L.spoken(num(L, r.speech_seconds)))})` : "")
     + (r.confirmations ? `<br><span class="note">${esc(L.confirmations)} ${esc(r.confirmations === "off" ? L.confirm.off(r.would_confirm_count) : L.confirm[r.confirmations])}</span>` : "");
@@ -138,7 +141,7 @@ ${table([L.thRound, L.thResult, L.thTime], d.openskydive_history.map((h) => [`<t
 
 function videoLd(L, d, s) {
   const rows = TOOLS.map((t) => d.results.find((r) => r.scenario_id === s.id && r.tool === t)).filter(Boolean);
-  const line = L.taskLine(rows.map((r) => ({ name: L.tool[r.tool], pass: r.pass, seconds: r.seconds, label: tl(L, r) })));
+  const line = L.taskLine(rows.map((r) => ({ name: L.tool[r.tool], pass: r.pass, seconds: r.seconds, label: tl0(L, r), na: !!r.not_applicable })));
   const obj = { "@context": "https://schema.org", "@type": "VideoObject", name: `${L.scen[s.id][0]} · OpenSkydive / Skydive / Freefall`,
     description: `${L.taskDesc(L.scen[s.id][0], s.instruction, line)} ${L.videoNote(s.video_url)}`,
     contentUrl: s.video_url, thumbnailUrl: s.poster_url, uploadDate: d.date_modified, inLanguage: L.lang };
@@ -149,9 +152,9 @@ function videoLd(L, d, s) {
 function jsonld(L, d, s) {
   const url = page(L.dir, s?.id);
   const ds = { "@context": "https://schema.org", "@type": "Dataset", name: s ? `${d.name} · ${s.id}` : d.name,
-    description: s ? L.taskDesc(L.scen[s.id][0], s.instruction, L.taskLine(s.results.map((r) => ({ name: L.tool[r.tool], pass: r.pass, seconds: r.seconds, label: tl(L, r) })))) : L.sentence(L_(L, d)),
+    description: s ? L.taskDesc(L.scen[s.id][0], s.instruction, L.taskLine(s.results.map((r) => ({ name: L.tool[r.tool], pass: r.pass, seconds: r.seconds, label: tl0(L, r), na: !!r.not_applicable })))) : L.sentence(L_(L, d)),
     url, inLanguage: L.lang, license: "https://opensource.org/licenses/MIT", dateModified: d.date_modified, isAccessibleForFree: true,
-    measurementTechnique: "Independent readback of app state after each recorded take (accessibility, files, AppleScript); one take per tool and task, 180 s cap",
+    measurementTechnique: "Independent readback of app state after each recorded take (accessibility, files, AppleScript); one take per tool and task (OpenSkydive's newest round: the median of several takes), 180 s cap",
     variableMeasured: ["pass (independent readback)", "seconds from the end of the instruction to the first passing readback"],
     distribution: [{ "@type": "DataDownload", encodingFormat: "application/json", contentUrl: d.json }, { "@type": "DataDownload", encodingFormat: "text/markdown", contentUrl: d.markdown }],
     creator: { "@type": "Organization", name: "OpenSkydive", url: REPO } };
@@ -166,7 +169,7 @@ function wrap(L, d, s, site, main) {
   const tail = s ? rawTail : rawTail.replace("</body>", `  <script src="${L.dir ? "/" : ""}showcase.js"></script>\n</body>`);
   const self = (dir) => page(dir, s?.id), file = s ? `benchmarks-everyday-${s.id}.html` : PAGE;
   const title = s ? L.taskTitle(L.scen[s.id][0]) : L.navTitle;
-  const desc = s ? L.taskDesc(L.scen[s.id][0], s.instruction, L.taskLine(s.results.map((r) => ({ name: L.tool[r.tool], pass: r.pass, seconds: r.seconds })))) : L.description(L_(L, d));
+  const desc = s ? L.taskDesc(L.scen[s.id][0], s.instruction, L.taskLine(s.results.map((r) => ({ name: L.tool[r.tool], pass: r.pass, seconds: r.seconds, na: !!r.not_applicable })))) : L.description(L_(L, d));
   const h = head
     .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(desc)}">`)
@@ -187,15 +190,15 @@ export function markdown(d) {
   const name = (t) => d.tools.find((x) => x.id === t).name;
   const out = [`# ${d.name}`, "", d.summary, "", `Page: ${d.page} · JSON: ${d.json} · updated ${d.date_modified}`, "",
     "| Tool | Passed | Median time of passes | Versions | Models | Input | Recorded |", "|---|---|---|---|---|---|---|",
-    ...d.tools.map((t) => `| ${t.name} | ${t.passes}/${t.total} | ${t.median_pass_seconds ?? "–"} s | ${t.versions.join(", ")} | ${t.models.join(", ")} | ${t.input} | ${t.recorded.join(", ")} |`), "",
+    ...d.tools.map((t) => `| ${t.name} | ${t.passes}/${t.total}${t.not_applicable ? ` (+${t.not_applicable} N/A)` : ""} | ${t.median_pass_seconds ?? "–"} s | ${t.versions.join(", ")} | ${t.models.join(", ")} | ${t.input} | ${t.recorded.join(", ")} |`), "",
     `| Task | ${TOOLS.map(name).join(" | ")} |`, "|---|---|---|---|",
-    ...d.scenarios.map((s) => `| [${s.title}](${s.page_url}) | ${TOOLS.map((t) => { const r = s.results.find((x) => x.tool === t); return `${r.pass ? "PASS" : "FAIL"} ${r.time_label}`; }).join(" | ")} |`), ""];
+    ...d.scenarios.map((s) => `| [${s.title}](${s.page_url}) | ${TOOLS.map((t) => { const r = s.results.find((x) => x.tool === t); return `${r.not_applicable ? `N/A (recorded ${r.pass ? "PASS" : "FAIL"} ${r.time_label})` : `${r.pass ? "PASS" : "FAIL"} ${r.time_label}`}`; }).join(" | ")} |`), ""];
   for (const s of d.scenarios) {
     out.push(`## ${s.title} (\`${s.id}\`)`, "", `- Instruction: "${s.instruction}"`, `- Readback: ${s.readback_criterion}`, `- Video: ${s.video_url}`, `- Page: ${s.page_url}`);
     for (const r of d.results.filter((x) => x.scenario_id === s.id))
-      out.push(`- ${r.tool_name} (round ${r.round}, ${r.version}, ${r.model}, ${r.input_mode}${r.speech_seconds ? `, spoken ${r.speech_seconds} s` : ""}${r.confirmations ? `, confirmations ${r.confirmations}${r.would_confirm_count != null ? ` (${r.would_confirm_count} would-confirm steps)` : ""}` : ""}): ${r.pass ? "PASS" : "FAIL"} ${r.time_label}, recorded ${r.recorded_at}. ${r.reason}`);
+      out.push(`- ${r.tool_name} (round ${r.round}, ${r.version}, ${r.model}, ${r.input_mode}${r.speech_seconds ? `, spoken ${r.speech_seconds} s` : ""}${r.confirmations ? `, confirmations ${r.confirmations}${r.would_confirm_count != null ? ` (${r.would_confirm_count} would-confirm steps)` : ""}` : ""}): ${r.not_applicable ? "N/A; recorded " : ""}${r.pass ? "PASS" : "FAIL"} ${r.time_label}, recorded ${r.recorded_at}. ${r.not_applicable ? `${r.not_applicable.reason} ` : ""}${r.reason}`);
     out.push(`- OpenSkydive by round: ${s.openskydive_history.map((h) => `R${h.round} ${h.pass ? "PASS" : "FAIL"} ${h.seconds} s`).join(", ")}`, "");
   }
-  out.push("## Method", "", ...d.method.notes.map((x) => `- ${x}`), "", "## Limits", "", ...d.limits.map((x) => `- ${x}`), "");
+  out.push(...costMarkdown(d), "## Method", "", ...d.method.notes.map((x) => `- ${x}`), "", "## Limits", "", ...d.limits.map((x) => `- ${x}`), "");
   return out.join("\n");
 }

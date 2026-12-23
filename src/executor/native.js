@@ -4,7 +4,7 @@
 import { NativeClient, ConnectionLost } from "./native/client.js";
 import { DEFAULT_SOCKET, findHelper, helperCandidates, launchHelper } from "./native/helper.js";
 import { drawFront } from "./pen.js";
-import { canvasClick, clickNote } from "./canvas-click.js";
+import { canvasClick, clickNote, keyAfterFrontClick } from "./canvas-click.js";
 import { drawFrontWin, raiseWin } from "./pen-win.js";
 import { CdpBridge } from "./cdp.js";
 import { AppNames } from "./native/apps.js";
@@ -40,7 +40,7 @@ export class NativeExecutor {
     this.concurrent = deps.concurrent ?? true;
     this.pids = new Map(); // app name -> {key, at}
     // Both helpers quit an app (the Windows one closes its windows with WM_CLOSE).
-    this.canQuit = deps.canQuit ?? true;
+    this.canQuit = deps.canQuit ?? true; this.quitEscape = deps.quitEscape ?? platform.name !== "win32"; // Escape retry: macOS only (quit.js)
     this.quits = deps.quits ?? new Quits();
     this.found = new Map(); this.lastActions = new Map(); // app -> Start menu id; last ActionResult
     this.findApp = deps.findApp ?? platform.findApp ?? null;
@@ -128,15 +128,15 @@ export class NativeExecutor {
   }
   lastCaptureId(app) { return this.captureIds.get(app) ?? null; }
 
-  // maxWidth caps the frame's width; the frame's size stays the space coordinate input is read in.
-  async frame(app, { maxWidth } = {}) { return (await this.capture(app, false, maxWidth)).png; }
+  // maxWidth caps the frame's width; format "jpeg" encodes in-memory in the helper (no sips fork).
+  async frame(app, { maxWidth, format, quality } = {}) { return (await this.capture(app, false, maxWidth, format, quality)).png; }
 
   // One frame plus its on-device OCR (Apple Vision): {png, width, height, window, text: [{text, x, y,
   // width, height, confidence}]} in the frame's pixels, which coordinate input then takes.
   async screenText(app) { return this.capture(app, true); }
 
-  async capture(app, ocr = false, maxWidth) {
-    const r = await this.op("frame", { app, ...(ocr && { ocr }), ...(maxWidth && { max_width: maxWidth }) });
+  async capture(app, ocr = false, maxWidth, format, quality) {
+    const r = await this.op("frame", { app, ...(ocr && { ocr }), ...(maxWidth && { max_width: maxWidth }), ...(format && { format }), ...(quality != null && { quality }) });
     let png = Buffer.from(r.png, "base64");
     // A helper built before max_width returns the full frame: scale it here.
     if (maxWidth && r.width > maxWidth) {
@@ -180,7 +180,7 @@ export class NativeExecutor {
 
   async type(app, text) { if (await this.viaCdp("type", { app, text })) return "ok"; await this.op("type", { app, text }, Math.max(this.timeoutMs, 50 * text.length)); return "ok"; }
   async typeTarget(app) { return this.op("typetarget", { app }, 5000); } // where text would go, read without typing (src/chatguard.js)
-  async key(app, key, repeat) { if (await this.viaCdp("key", { app, key })) return "ok"; const r = await this.op("key", { app, key, ...(repeat > 1 && { repeat }) }); return repeat > 1 ? (r?.pressed ?? 1) : "ok"; }
+  async key(app, key, repeat) { if (await this.viaCdp("key", { app, key })) return "ok"; const r = await this.op("key", { app, key, ...(repeat > 1 && { repeat }) }); return repeat > 1 ? (r?.pressed ?? 1) : (this.canvasClick && (await keyAfterFrontClick(this, app, key, r))) || "ok"; }
   async drag(app, from, to, { modifiers } = {}) { if (await this.viaCdp("drag", { app, from, to, modifiers })) return "ok"; await this.op("drag", { app, from, to, ...(modifiers && { modifiers }), ...this.measured(app, from) }); return "ok"; }
 
   // Polylines: each segment is one background drag. Returns the number of segments drawn.

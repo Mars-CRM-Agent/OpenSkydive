@@ -7,7 +7,7 @@
 // target in frame pixels when the step has one (the HUD's cursor companion moves there).
 import { shiftStep } from "./shift.js";
 import { stateFor } from "./state.js";
-import { keyboardRefusal, needsFront } from "./keyguard.js";
+import { highRiskRefusal, keyboardRefusal, needsFront } from "./keyguard.js";
 import { canFront, frontPlan } from "./frontplan.js";
 import { fillStep } from "./sheet.js";
 import { isSheetStep, sheetStep } from "./sheetwrite.js";
@@ -19,6 +19,7 @@ import { canvasOf, fitLines } from "./canvas.js";
 import { pressKey } from "./keyrepeat.js";
 import { resultForStep, resultForError, summarizeEffects } from "./action-result.js";
 import { checkChatTyping } from "./chatguard.js";
+import { checkSecureTyping, fillPassword } from "./secrets/index.js";
 
 export { penLines };
 const q = (v) => JSON.stringify(v);
@@ -40,9 +41,7 @@ function sleep(ms, signal) {
   });
 }
 
-function checkAbort(signal) {
-  if (signal?.aborted) throw abortError(signal);
-}
+function checkAbort(signal) { if (signal?.aborted) throw abortError(signal); }
 
 // Only for model calls (vision). Never race an executor call: it runs inside the Runtime queue,
 // and returning early would let the next request or reset() start while the kernel still acts.
@@ -145,7 +144,8 @@ export class Engine {
       const r = await this.x.click(app, t, Object.keys(opts).length ? opts : undefined);
       return typeof r === "string" && r.startsWith("clicked; ") ? r : "clicked";
     }
-    if ("type" in step) { await on("type", null, null, step.type); checkAbort(sig); await checkChatTyping(this, app, step, sig); return this.typeText(app, step.type, sig); }
+    if ("type" in step) { await on("type", null, null, step.type); checkAbort(sig); await checkChatTyping(this, app, step, sig); await checkSecureTyping(this.x, app); return this.typeText(app, step.type, sig); }
+    if ("fill_password" in step) { await on("fill_password", null, null, "••••"); checkAbort(sig); return fillPassword(this.x, app, step.fill_password ?? {}); } // never shown, logged or traced (secrets/)
     if ("key" in step) { await on("key", null, null, step.key); checkAbort(sig); return pressKey(this.x, app, step.key, step.repeat ?? 1, sig); }
     if ("scroll" in step) {
       const { direction, pages } = step.scroll;
@@ -252,12 +252,10 @@ export class Engine {
     const all = [...steps, ...(until ? [{ wait: until }] : [])];
     const needHash = all.some((s) => s.wait?.screen_changed);
     const events = [];
-    let baseline = null;
-    let failed = null;
-    let pre = [];
+    let baseline = null, failed = null, pre = [], waitMs = 0; // waitMs: time in wait steps, part of steps_ms
     const target = elementTargets(this.x, app, args.capture_id ?? null);
-    // WeChat takes input only in the foreground (frontplan.js); other steps refuse the plan before any runs.
-    const refused = keyboardRefusal(app, all, { front: this.front || canFront(this.x), window: args.window });
+    // High-risk apps take no input at all; WeChat takes it only in the foreground (frontplan.js). Either refuses the plan before any step runs.
+    const refused = (await highRiskRefusal(app, all, this.x)) ?? keyboardRefusal(app, all, { front: this.front || canFront(this.x), window: args.window });
     if (!refused && !this.front && canFront(this.x) && needsFront(app, all)) return frontPlan(this, args, hooks);
     if (refused) {
       failed = { ...refused, step: brief(all[refused.i]), aborted: false };
@@ -276,7 +274,7 @@ export class Engine {
           note = await this.act(app, step, "locate_click" in step ? pre.shift() : undefined, { ...hooks, maxWidth: max_width, target, captureId: args.capture_id ?? null });
         }
         const ar = resultForStep(step, note, step.wait ? null : this.x.takeLastAction?.(app));
-        events.push({ i, step: q(step).slice(0, 120), ms: Date.now() - s0, note, ...ar });
+        events.push({ i, step: q(step).slice(0, 120), ms: Date.now() - s0, note, ...ar }); if (step.wait) waitMs += Date.now() - s0;
       } catch (e) {
         const abortedStep = !!hooks.signal?.aborted;
         failed = { i, error: e.message, step: brief(step), aborted: abortedStep };
@@ -284,16 +282,17 @@ export class Engine {
         break;
       }
     }
-    const aborted = !!hooks.signal?.aborted;
-    const t1 = Date.now();
-    const last = all.at(-1);
+    const aborted = !!hooks.signal?.aborted, t1 = Date.now(), last = all.at(-1);
     const fresh = !failed && last?.wait && ("ax_contains" in last.wait || "ax_absent" in last.wait) ? (this.lastDumps.get(app) ?? null) : null;
-    const gone = !failed && all.some((s) => isQuitStep(s, this.x)) && this.x.quits?.since(app) != null;
+    const gone = !failed && all.some((s) => isQuitStep(s, this.x)) && this.x.quits?.since(app) != null, skipState = !failed && hooks.skipState?.();
     this.lastDumps.delete(app);
-    const state = aborted ? "" : gone ? `${app} is no longer running` : await stateFor(this.x, app, stateMode, fresh);
-    const t2 = Date.now();
-    const image = !aborted && !gone && (screenshot || failed) ? await this.x.frame(app, max_width ? { maxWidth: max_width } : undefined).catch(() => null) : null;
-    const timing = { steps_ms: t1 - t0, state_ms: t2 - t1, image_ms: Date.now() - t2 };
+    const needState = !aborted && !gone && !skipState, needImage = !aborted && !gone && (screenshot || failed);
+    let stateMs = 0, imageMs = 0;
+    const [state, image] = await Promise.all([
+      needState ? stateFor(this.x, app, stateMode, fresh).then((s) => ((stateMs = Date.now() - t1), s)) : Promise.resolve(aborted || skipState ? "" : `${app} is no longer running`),
+      needImage ? this.x.frame(app, max_width ? { maxWidth: max_width } : undefined).catch(() => null).then((im) => ((imageMs = Date.now() - t1), im)) : Promise.resolve(null),
+    ]);
+    const timing = { steps_ms: t1 - t0, wait_ms: waitMs, state_ms: stateMs, image_ms: imageMs };
     const captureId = this.x.lastCaptureId?.(app) ?? null;
     return { ok: !failed, effect: summarizeEffects(events), ...(captureId && { capture_id: captureId }), failed, total_ms: Date.now() - t0, timing, events, state, image };
   }

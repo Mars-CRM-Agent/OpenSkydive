@@ -34,7 +34,9 @@ node bench/compare-video/compose.js --reel --out <dir>
    hidden (and shown again after), the appearance is Dark unless the scenario owns it, the keyboard
    input source is ABC (an input method would rewrite the typed prompt), and the pointer waits
    outside the recorded region. Only an 800x1340-point region at the top centre of the main display
-   is recorded; the scenario's windows are parked inside it. Personal text the scenario apps show
+   is recorded; the scenario's windows are parked inside it. A window the task opens later (a new document, the
+   browser window that shows a saved page) is moved into the region as it appears
+   ([`lib/follow.js`](lib/follow.js); the row lists it under `followed`), so the clip shows the result. Personal text the scenario apps show
    (the user's name, email addresses, the Family row) is found by accessibility and blacked out
    while recording. Any other window that enters the region is logged in the row's `dirty` list.
 4. Scenario setup; the readback must fail before the instruction is given.
@@ -136,14 +138,24 @@ node bench/compare-video/export-raw.js --out <current round dir> --base <first r
 # 4. summary, posters, upload and pages (overview + ten task pages in three languages, everyday.json and .md,
 #    the sitemap and llms.txt blocks); --upload copies each clip to the media bucket under a new name only
 node bench/compare-video/summary.js --base <first round dir> --round 1=<dir> --round 2=<dir> ... --out <dir>/summary.json
+#    a round recorded several times takes its dirs comma-separated (--round 9=<rep1>,<rep2>,<rep3>): each task keeps the
+#    median take (a FAIL counts as slower than any pass, never the fastest), and every take of the round is listed;
+#    compose.js then gets a round dir whose results.json holds those median takes
 node bench/site-everyday.js <dir>/summary.json --clips <public dir> --upload
+#    cost per task (bench/everyday-cost.js): OpenSkydive's usage from the bench service's traces folder
+#    (OPENSKYDIVE_TRACES_DIR) for every take the page counts, its median take by credits; Skydive's share of the
+#    weekly limit from bench/results/everyday-skydive.json; --render rewrites the JSON/.md and the overview pages
+node bench/everyday-cost.js --traces <bench service traces dir> --takes <rep1>/results.json <rep2>/results.json ... --render
 # 5. after the push has deployed: every number on the pages against the JSON, as an agent without JavaScript reads it
 node bench/site-everyday-check.js https://openskydive.bot
 ```
 
 `privacy.js`'s pattern (`PRIVATE`) covers home paths, the account name, e-mail addresses, the browser's account
 chip and bookmarks bar (blurred across the whole bar), iCloud document lists and Chrome's New Tab page
-(everything below its search box: the shortcut tiles are the user's own sites). Every public video is still looked
+(everything below its search box: the shortcut tiles are the user's own sites). In shortcuts-build and rename-files
+(`lib/privacyText.js` `SCENE_TEXT`) it blurs every line inside compose.js's fixed areas that is not the app's own UI,
+the task's words or a fixture, and those boxes replace the fixed areas, so a window the task opens over them (the
+shortcut editor, the renamed files) stays readable. Every public video is still looked
 at frame by frame (contact sheet) before it is uploaded: OCR can miss a frame. The videos are not in this
 repository; they are uploaded beside the site, and the page links them. The summary lists discarded takes by
 reason category only, never their free-text note, which can name what was on screen.

@@ -15,13 +15,18 @@ test("macOS: the prompts and tool descriptions keep their exact text", () => {
   // prompt since its rule 7 asks for a look at each changed app before "done" (verify.js), and
   // since rule 2 enters a table in one type_text (tabs between values, Return after every row) and
   // rule 3 selects canvas objects instead of inserting new ones; the click tool takes option (a pop-up
-  // or menu button's item); rule 3 sends a chat message only with type_text to, after the chat's header shows the name.
-  assert.deepEqual(prompts("darwin").map(sha), ["42a17b20ab00f74f", "6f9c1178eea62155", "c89ce906168f8ee2", "41362fe22ca37aac", "766b3621596605c0"]);
+  // or menu button's item); rule 3 sends a chat message only with type_text to, after the chat's header shows the name;
+  // rule 7 starts an answer that the task could not be done with "NOT DONE:" (an unfinished run is refunded, refund.js).
+  // rule 3 searches the web or opens a website with open_app search or url, never the address bar (weblink.js).
+  // A browser the user does not name is app "browser": the default browser or the one open (browser.js, #42).
+  assert.deepEqual(prompts("darwin").map(sha), ["4e1d8c04b3ca7f15", "6f9c1178eea62155", "c89ce906168f8ee2", "669a040ac3dbf48b", "766b3621596605c0"]);
   assert.match(systemPromptFor("darwin"), /^You operate macOS apps for the user/);
   assert.match(systemPromptFor("darwin"), /cmd\+a in a text field/);
   assert.match(systemPromptFor("darwin"), /whole table in one type_text: each row's values separated by a tab character \(\\t\), and a newline \(\\n\) after every row, the last row too/);
   assert.match(describe("darwin", "type_text"), /\(\\t\) in text presses Tab and a newline \(\\n\) presses Return/);
-  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "8a84fdd7f3e9b73d", "every Mac tool description and schema (type_text takes to, the chat a message is for)");
+  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "d428d4a29849c025", "every Mac tool description and schema (native-tools fast paths; mark_screen draws on screen like a pen; press_key accepts keys sequence; forward_points; type_text to; open_app url/search; change_settings; fill_password)");
+  assert.match(systemPromptFor("win32"), /A browser the user does not name \(浏览器, the browser\) is app "browser"/);
+  assert.match(systemPromptFor("darwin"), /call open_app on that browser with search \(the words\) or url \(the address\) instead of typing into its address bar/);
 });
 
 test("Windows: the prompts name Windows and teach ctrl+, never macOS or cmd+", () => {

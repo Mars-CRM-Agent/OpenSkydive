@@ -41,7 +41,9 @@ may not write into Excel's container (EPERM). Measured: 3 icons at 28 pt in 1.4 
 - Excel stops redrawing a window that other windows cover completely. The content still lands, but
   to watch it, Excel's window must be at least partly visible. An `AXRaise` of the window brings it
   above other apps without activating Excel.
-- Each Excel call is one `osascript` (about 0.25 s alone, 0.4 s with the next cell's geometry). With
+- Each Excel call is one AppleScript run in the service's resident osascript worker (`src/osa/pool.js`). When
+  each call was its own `osascript` process (2026-12-16) it took about 0.25 s alone, 0.4 s with the next cell's
+  geometry. With
   four plans writing at once into a visible sheet at 200% zoom, a cell took 0.7-1.3 s, since Excel
   recalculates formulas and redraws charts over the data after each value.
 

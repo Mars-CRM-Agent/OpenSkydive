@@ -10,10 +10,12 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { Runtime, VERSION } from "./tools.js";
 import { RunManager } from "./agent/runs.js";
 import { agentRoute } from "./agent/http.js";
+import { pointRoute } from "./point/http.js";
 import { platform } from "./platform/index.js";
 import { mcpLine } from "./mcplog.js";
 import { modelStatus, noteClient, isLocal } from "./status.js";
 import { Account } from "./account/index.js";
+import { applyProxy } from "./net/proxy.js";
 import { UsageLog } from "./telemetry/usage.js";
 import { deviceInfo } from "./telemetry/device.js";
 import { startTraces, startLifecycle } from "./telemetry/wire.js";
@@ -25,6 +27,9 @@ import { audioUpgrade } from "./agent/audio.js";
 import { doctorLines } from "./executor/native/doctor.js";
 import { guidesRoute } from "./guides.js";
 import { providersRoute } from "./provider-ops.js";
+import { browserList } from "./executor/browsers.js";
+import { osaStats } from "./osa/pool.js";
+import { mcpBrowserAllowed } from "./executor/mcp-browser.js";
 import { TokenStore, authenticateRequest, defaultTokensPath, httpErrorJson } from "./tokens.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
@@ -79,6 +84,8 @@ export function authorizeHttp(req, res, url, { masterToken = null, store = null 
 
 export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OPENSKYDIVE_TOKEN, tokensFile = defaultTokensPath() } = {}) {
   const rt = new Runtime(undefined, { desk: "front" }); // foreground requests hold the host-wide desk (desk.js)
+  // The browser's route for our own HTTPS calls: a system proxy the browser follows (src/net/proxy.js).
+  const proxied = applyProxy().then((line) => rt.log(line));
   // The optional account (docs/account.md) before the runs, so its hosted model is a provider.
   rt.account = new Account({ cfg: rt.cfg, port, log: rt.log });
   // No local vision model (a fresh install): ground clicks on the account's hosted model instead.
@@ -96,7 +103,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   rt.account.usage = rt.usage;
   rt.usage.start();
   rt.account.orders.resume(); // a checkout still waiting from before a restart
-  rt.account.refresh()
+  proxied.then(() => rt.account.refresh())
     .then(() => Promise.all([rt.cloud.pullMemory(), rt.cloud.pullSkills()]))
     .catch((e) => rt.log(`account: not refreshed: ${e.message}`));
   const skillsPollMs = Math.max(1000, Number(process.env.OPENSKYDIVE_SKILLS_POLL_MS) || 5 * 60_000);
@@ -105,6 +112,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   }, skillsPollMs);
   skillsTimer.unref?.();
   runs = new RunManager(rt);
+  rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   if (traces) runs.subscribe((ev) => traces.event(ev));
   rt.lifecycle = startLifecycle(rt, { version: VERSION, check: () => doctorLines(rt.cfg.executor) });
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
@@ -121,7 +129,8 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
       res.end(JSON.stringify({ name: "openskydive", version: VERSION, started, provider: rt.cfg.provider.name, model: rt.cfg.provider.model,
         mcp_output_mode: rt.cfg.mcpOutputMode ?? "compatible",
         agent: { provider: rt.cfg.agent?.provider ?? rt.cfg.provider.name, active_run: runs.active && !runs.active.result ? runs.active.id : null },
-        models: modelStatus(rt, seen, runs.channel), decider: runs.deciderInfo(), lanes: rt.lanes.detail(), ax_trusted: ax }));
+        models: modelStatus(rt, seen, runs.channel), decider: runs.deciderInfo(), lanes: rt.lanes.detail(), ax_trusted: ax,
+        osa: osaStats() }));
       return;
     }
     if (url.pathname === "/account/callback" && req.method === "GET") return accountCallback(req, res, url, rt.account, rt.cloud);
@@ -135,10 +144,13 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     }
     if (url.pathname === "/account" || url.pathname.startsWith("/account/")) return accountRoute(req, res, url, { account: rt.account, cloud: rt.cloud });
     if (url.pathname === "/events" || url.pathname.startsWith("/agent")) return agentRoute(req, res, url, runs);
+    if (url.pathname === "/point" || url.pathname.startsWith("/point/")) return pointRoute(req, res, url, rt.points);
     if (url.pathname.startsWith("/channel/")) return runs.channel.route(req, res, url);
     if (url.pathname.startsWith("/voice/")) return voiceRoute(req, res, url, voice);
     if (url.pathname === "/guides" || url.pathname.startsWith("/guides/")) return guidesRoute(req, res, url);
     if (url.pathname === "/providers" || url.pathname.startsWith("/providers/")) return providersRoute(req, res, url, rt);
+    // Settings › Browsers: the installed browsers and their switches, read only; only the app writes them (browsers.js).
+    if (url.pathname === "/browsers" && req.method === "GET") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ browsers: browserList(), mcp: mcpBrowserAllowed() })); return; }
     if (url.pathname !== "/mcp") { res.writeHead(404).end(); return; }
     try {
       const chunks = [];

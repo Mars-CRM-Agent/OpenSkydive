@@ -137,6 +137,15 @@ internal static class SettingsIcons
                 }
                 break;
 
+            case SettingsPaneId.Browsers:
+                // A globe: meridian, equator and two parallels, as the macOS glyph.
+                ds.DrawCircle(0.5f, 0.5f, 0.29f, white, 0.06f, stroke);
+                ds.DrawEllipse(0.5f, 0.5f, 0.13f, 0.29f, white, 0.05f, stroke);
+                ds.DrawLine(0.21f, 0.5f, 0.79f, 0.5f, white, 0.05f, stroke);
+                ds.DrawLine(0.28f, 0.36f, 0.72f, 0.36f, white, 0.045f, stroke);
+                ds.DrawLine(0.28f, 0.64f, 0.72f, 0.64f, white, 0.045f, stroke);
+                break;
+
             case SettingsPaneId.Support:
                 // A speech bubble with three dots, as the macOS glyph.
                 using (var pb = new CanvasPathBuilder(res))

@@ -3,10 +3,16 @@
 // background execution, local waits and step events. Invalid arguments come back to the model
 // as a tool error, never reach the executor.
 import { platform } from "../platform/index.js";
+import { webTarget } from "./weblink.js";
+export { openWeb } from "./weblink.js";
+export { browserPlan } from "./browser.js";
 import { penLines } from "../engine.js";
 import { barHelp, BAR_PROPERTIES, wantsResize } from "./bar.js";
 import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./appsettings.js";
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
+import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
+import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
+import { hiddenNativeTools, isNativeTool, nativeTools } from "./native-tools/index.js";
 
 // Shared with the channel tool of the same name (channel.js), so every decider reads one rule.
 export const SETTINGS_HELP = "Open OpenSkydive's own Settings window (models, voice, shortcuts, permissions) in front of the user. " +
@@ -18,7 +24,12 @@ export const appParam = (os = platform.name) => ({ type: "string", description: 
   : "App bundle id (com.apple.calculator) or name (Calculator)" });
 // press_key repeat: one call presses the key this many times, in order (step frames, pages, list rows).
 export const MAX_REPEAT = 100;
+export const WEB = {
+  url: { type: "string", description: "Optional, browsers only: a web address to open (pinterest.com or https://…)" },
+  search: { type: "string", description: "Optional, browsers only: words to search the web for (the browser's search page opens with them)" },
+};
 const REPEAT = { type: "integer", description: `Press it this many times in a row (1-${MAX_REPEAT}, default 1)` };
+const KEYS_SEQ = { type: "array", items: { type: "string" }, description: "Optional sequence of keys to press in order (e.g. [\"Up\", \"Left\", \"Down\", \"Right\"]); repeat repeats the whole sequence" };
 // type_text to: in a chat app the text goes into a chat's message box only when it names the chat (src/chatguard.js).
 const TO = { type: "string", description: "In a chat app (QQ, Telegram, Slack…), the contact or group a message is for, exactly as the chat shows its name; typing into a message box is refused without it or when another chat is open. Leave it out when typing into a search box." };
 
@@ -42,13 +53,16 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
     "double true double-clicks: it opens an item in a list (a file) or adds an item from a library (an action into a shortcut) where a single click only selects it.",
     { app: APP, element: { type: "integer" }, description: { type: "string" }, x: { type: "number" }, y: { type: "number" }, option: { type: "string" }, double: { type: "boolean" } }, ["app"]),
   fn("type_text", "Type text into the focused field of the app (the field you clicked last). A tab (\\t) in text presses Tab and a newline (\\n) presses Return.", { app: APP, text: { type: "string" }, to: TO }, ["app", "text"]),
-  fn("press_key", `Press one key or chord, e.g. Return, Escape, Tab, ${w.keys}.`, { app: APP, key: { type: "string" }, repeat: REPEAT }, ["app", "key"]),
+  fn("fill_password", "Fill the focused password field with the password the user saved for site in the system's password store (Keychain, or Credential Manager on Windows). The password never reaches you. Click the password field first. Never ask the user for a password.",
+    { app: APP, site: { type: "string", description: "The address the password is saved under, e.g. github.com" }, account: { type: "string", description: "The user name, when the user saved several for the site" } }, ["app", "site"]),
+  fn("press_key", `Press one key or chord, e.g. Return, Escape, Tab, ${w.keys}, or a sequence via keys.`, { app: APP, key: { type: "string" }, keys: KEYS_SEQ, repeat: REPEAT }, ["app"]),
   fn("scroll", "Scroll an element (index) in a direction by pages.",
     { app: APP, element: { type: "integer" }, direction: { type: "string", enum: ["up", "down", "left", "right"] }, pages: { type: "number" } }, ["app", "element", "direction"]),
   fn("wait_for", "Wait until the app shows text (contains), stops showing text (gone), or a yes/no question about the screen becomes yes (question).",
     { app: APP, contains: { type: "string" }, gone: { type: "string" }, question: { type: "string" }, timeout_ms: { type: "integer" } }, ["app"]),
-  fn("open_app", "Launch an app in the background (it is never brought to the front). Pass file (a local path, ~ allowed) to open that file directly in the app.",
-    { app: APP, file: { type: "string", description: "Optional local file path to open in the app (~ expands to the home folder)" } }, ["app"]),
+  fn("open_app", "Launch an app in the background (it is never brought to the front). Pass file (a local path, ~ allowed) to open that file directly in the app. " +
+    "In a browser, pass url to open a website, or search to search the web for words: the browser shows the page (Chrome and Edge come to the front) and the result says which page it shows.",
+    { app: APP, file: { type: "string", description: "Optional local file path to open in the app (~ expands to the home folder)" }, ...WEB }, ["app"]),
   fn("activate_app", "Bring an app to the front, launching it if needed. This moves the user's focus: use it only when the user asks to switch to, show or bring up an app.",
     { app: APP }, ["app"]),
   fn("draw", "Draw on an open drawing canvas with the real mouse (select the pen first). lines: the whole picture as polylines in window screenshot pixels, the coordinates of observe's screenshot, e.g. [[[100, 200], [140, 180], [180, 200]], ...]. The app is in front while drawing; the previous app comes back after.",
@@ -60,6 +74,9 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
   fn("resize_bar", barHelp(os), BAR_PROPERTIES, []),
   fn("change_settings", appSettingsHelp(os), appSettingsProperties(os), []),
   fn("product_docs", PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, []),
+  fn("forward_points", FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, []),
+  fn("mark_screen", MARK_HELP, MARK_PROPERTIES, []),
+  ...nativeTools(os),
 ];
 export const AGENT_TOOLS = agentTools();
 
@@ -78,10 +95,13 @@ export const wantsQuit = (messages) => messages.some((m) => m.role === "user" &&
 // open_settings brings a window up, so like activate_app it exists once the user named settings.
 const SETTINGS = /设置|設定|偏好|配置|\b(settings?|preferences|prefs|config(uration)?)\b/i;
 export const wantsSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && SETTINGS.test(m.content));
-export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false } = {}) {
+// shots: the run carries point shots (context.point), so forward_points and mark_screen are offered whatever the words.
+export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false, shots = false } = {}) {
   const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && (drawing || wantsDraw(messages)) ? [] : ["draw"]),
     ...(wantsSettings(messages) ? [] : ["open_settings"]), ...(wantsResize(messages) ? [] : ["resize_bar"]),
-    ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"])]);
+    ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"]), ...(shots || wantsForward(messages) ? [] : ["forward_points"]),
+    ...(shots || wantsMark(messages) ? [] : ["mark_screen"]),
+    ...hiddenNativeTools(messages, platform.name)]);
   return AGENT_TOOLS.filter((t) => !hide.has(t.function.name));
 }
 
@@ -140,11 +160,19 @@ export function toPlan(name, a = {}) {
   if (name === "resize_bar") return { bar: a };
   if (name === "change_settings") return { appSettings: a };
   if (name === "product_docs") return { productDocs: a };
+  if (name === "forward_points") return { forward: a };
+  if (name === "mark_screen") return { mark: a };
+  if (isNativeTool(name)) return { native: { name, args: a } };
   if (!str(a.app)) return { error: "app is required" };
   const app = a.app;
   switch (name) {
     case "observe": return { observe: { app, screenshot: !!a.screenshot } };
-    case "open_app": return { open: app, ...(str(a.file) && { file: a.file }) };
+    case "open_app": {
+      const web = webTarget(app, a);
+      if (web?.error) return { error: web.error };
+      if (web && str(a.file)) return { error: "give file or a web address, not both" };
+      return { open: app, ...(str(a.file) && { file: a.file }), ...(web && { web }) };
+    }
     case "activate_app": return { open: app, front: true };
     case "quit_app": return { plan: { app, steps: [{ quit: true }], state: "none" } };
     case "click": {
@@ -159,11 +187,19 @@ export function toPlan(name, a = {}) {
     case "draw": {
       try { return { plan: { app, steps: [{ draw: penLines(a.lines) }], screenshot: true } }; } catch (e) { return { error: e.message }; }
     }
+    case "fill_password": return str(a.site) ? { plan: { app, steps: [{ fill_password: { site: a.site, ...(str(a.account) && { account: a.account }) } }] } } : { error: "site is required" };
     case "type_text": return typeof a.text === "string" ? { plan: { app, steps: [{ type: unescapeNewlines(tableText(a.text)), ...(str(a.to) && { to: a.to }) }] } } : { error: "text is required" };
     case "press_key": {
-      if (!str(a.key)) return { error: "key is required" };
-      if (a.repeat != null && !(Number.isInteger(a.repeat) && a.repeat >= 1 && a.repeat <= MAX_REPEAT)) return { error: `repeat must be a whole number from 1 to ${MAX_REPEAT}` };
-      return { plan: { app, steps: [a.repeat > 1 ? { key: a.key, repeat: a.repeat } : { key: a.key }] } };
+      const hasKey = str(a.key), hasKeys = Array.isArray(a.keys) && a.keys.length > 0 && a.keys.every(str);
+      if (hasKey === hasKeys) return { error: "give either key (a string) or keys (a non-empty array of key names)" };
+      const rep = a.repeat ?? 1;
+      if (!(Number.isInteger(rep) && rep >= 1 && rep <= MAX_REPEAT)) return { error: `repeat must be a whole number from 1 to ${MAX_REPEAT}` };
+      if (hasKeys) {
+        if (a.keys.length * rep > MAX_REPEAT) return { error: `keys length * repeat must be at most ${MAX_REPEAT}` };
+        const steps = Array.from({ length: rep }, () => a.keys.map((key) => ({ key }))).flat();
+        return { plan: { app, steps } };
+      }
+      return { plan: { app, steps: [rep > 1 ? { key: a.key, repeat: rep } : { key: a.key }] } };
     }
     case "scroll":
       if (!Number.isInteger(a.element) || !["up", "down", "left", "right"].includes(a.direction)) return { error: "element and direction are required" };
@@ -195,10 +231,10 @@ export const systemPromptFor = (os = platform.name, w = osWords(os)) => `You ope
 Every action runs without moving the user's pointer or changing the front app, except activate_app,
 which brings an app to the front, draw, which draws with the real mouse, open_settings, which shows OpenSkydive's own Settings window, resize_bar, which makes this command bar smaller or larger, and change_settings, which changes OpenSkydive's own language and other settings in place. Call activate_app only when the user asks to switch to, show or bring up an app;
 the other tools work on background apps, so never activate an app just to operate it.
-To close or quit an app (关闭浏览器, close ${w.browser}), call quit_app once: it closes every window and tab. To close one window only, click its "close button" element.
+To close or quit an app (关闭浏览器, close ${w.browser}), call quit_app once: it closes every window and tab. A browser the user does not name (浏览器, the browser) is app "browser": it stands for their default browser, or the one that is open. To close one window only, click its "close button" element.
 
 How to work:
-1. Start with observe on the app unless you already know its elements.
+1. When a dedicated tool is provided for the requested app or operation, prefer it over manual UI clicking. Otherwise, start with observe on the app unless you already know its elements.
 2. Prefer the keyboard: type_text enters numbers, words and whole expressions at once (in Calculator, type_text "144/12=" computes it). Click only what the keyboard cannot reach.
    Typing adds to what is already there, so clear first when you enter a new value: Escape in Calculator, ${w.mod}+a in a text field to replace it.
    To put a table into a spreadsheet, select the cell where its top-left value goes, then send the whole table in one type_text: each row's values separated by a tab character (\\t), and a newline (\\n) after every row, the last row too (a cell keeps typed text only once Return or Tab ends it). Never enter a table cell by cell, and never press Tab after the last value of a row.
@@ -206,11 +242,12 @@ How to work:
 3. To click, use the element index exactly as observe printed it, after checking its label; use description only when the tree has no suitable element.
    Objects on a canvas (a chart, shape or picture on a slide or page) are often missing from the tree: select one by clicking it on the screenshot, and if the format sidebar does not change to that object's options, press Tab to step through the objects until it does. Toolbar and menu buttons that add or insert create a new object: to change an object that is already there, select it and use its own options, never insert another.
    To message someone in a chat app (QQ, Telegram, Slack…): click the search box, type the name, open their chat from the results, check that the chat's header shows the name, then type the message with type_text to set to that name. A type_text result that says nothing was typed is a refusal: do what it says, never repeat the call as it was.
+   To search the web or open a website in a browser (在浏览器搜索 X, 打开 X 网站), call open_app on that browser with search (the words) or url (the address) instead of typing into its address bar: it checks that the page loaded, while a typed Return in a background browser's address bar may load nothing.
    ${w.rename} Rename one item per turn and observe before the next: the list re-sorts and its element numbers change.
 4. Call every tool you already know you need in the same turn. Calls on one app run in order; calls on different apps run at the same time, each with its own cursor on screen, so several cursors can work at once.
 5. A tool result that starts with "ok" means the action happened exactly once, completely (every typed character and key was delivered). Never repeat it to make sure: repeating keys such as = or Return changes the result. Read the outcome from the "Changed on screen" lines and the app state in the last result of each turn; a result field showing a value is the answer, even when it shows no "=" sign. Use wait_for when something takes time.
 6. Text you write is not an action. Never say you did something unless a tool result shows it. When the user asks about OpenSkydive itself (features, virtual cursors, permissions, shortcuts, models, MCP or troubleshooting), call product_docs and answer accurately from the returned section without operating desktop apps.
-7. Before you say a task is done, observe each app you changed (screenshot true) and check that it shows every part of the request; an action that returned ok may still have missed. When the task is done, or cannot be done, answer in one or two short sentences with no tool call. Report values you read (for example a calculator result) exactly as the app shows them.
+7. Read the state each action returns: an action that returned ok may still have missed. When that state shows every part of the request, answer at once, without another observe: OpenSkydive then looks at each app you changed on a fresh screenshot and sends you back with what is missing. Observe again only when the returned state cannot show the result (a canvas, a picture, a chart). When the task is done, or cannot be done, answer in one or two short sentences with no tool call. If it cannot be done, or only part of it was done, start that answer with "NOT DONE:" and then say what is not done. Report values you read (for example a calculator result) exactly as the app shows them.
 8. If the user sends a new message while you work, it replaces or corrects the task: follow the newest message.`;
 export const SYSTEM_PROMPT = systemPromptFor();
 

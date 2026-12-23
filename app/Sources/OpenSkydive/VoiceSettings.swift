@@ -1,6 +1,6 @@
 // Settings > Voice: first the voice model cards (VoiceLocalSection: local, built-in and online, to
-// download, use, set up or delete), then realtime audio, listen on open, the vocabulary, the rewrite and
-// the pause that sends a take in voice mode (VoicePause).
+// download, use, set up or delete), then realtime audio, listen on open, the vocabulary, the rewrite,
+// the pause that sends a take in voice mode (VoicePause) and point shots.
 import SwiftUI
 
 struct VoiceSettingsSection: View {
@@ -21,7 +21,9 @@ struct VoiceSettingsSection: View {
         }
         Section("Voice") {
             Toggle("Start listening when the command bar opens", isOn: $settings.listenOnOpen)
-            Toggle("Speak replies aloud", isOn: $settings.speakReplies)
+            Toggle("Voice feedback", isOn: $settings.speakReplies)
+            Text("Mars says what it starts, how it goes and the result in a Gemini voice, never a system voice: with Live video on (Settings > Model) the live model speaks itself; otherwise short lines are spoken through your plan, about 0.3 credits a task. Without an online voice it stays silent and the command bar says why. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off.")
+                .font(.caption).foregroundStyle(.secondary)
             VocabularyRow(settings: settings)
             Toggle("Rewrite what I say before sending", isOn: $settings.voiceRewrite)
             Text("The agent's model fixes misheard words against the vocabulary, adds punctuation and drops filler words, in the same call that checks a take is meant for the agent.")
@@ -36,6 +38,7 @@ struct VoiceSettingsSection: View {
             Text("In voice mode, what you said is sent once you have stopped talking for this long. Make it longer if a pause to think sends half an instruction, shorter to send sooner.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        PointSettingsSection(settings: settings)
         }
     }
 

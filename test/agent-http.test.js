@@ -128,3 +128,26 @@ test("reasoning stream emits status thinking once per turn", async () => {
     srv.closeAllConnections(); srv.close(); llm.close();
   }
 });
+
+test("POST /agent/early leaves out a partial that echoes spoken feedback", async () => {
+  const llm = await fakeLLM([]);
+  const provider = { name: "fake", baseUrl: llm.url, model: "m" };
+  const rt = { cfg: { provider, providers: [provider], agent: {}, logDir: mkdtempSync(join(tmpdir(), "osd-")) }, run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log() {} };
+  const runs = new RunManager(rt);
+  const heard = [];
+  runs.early.heard = async (take, t) => { heard.push(t); return { app: "Photos" }; };
+  const srv = createServer((req, res) => agentRoute(req, res, new URL(req.url, "http://h"), runs));
+  await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    runs.voice.runOf = () => "r1"; // a live planner of run r1 says this aloud (voiceout.js)
+    runs.voice.hear({}, { serverContent: { outputTranscription: { text: "好的，正在打开相册" } } });
+    assert.deepEqual(await (await post(base, "/agent/early", { take: "t1", text: "正在打开相册" })).json(), { app: null, echo: true });
+    assert.deepEqual(heard, []);
+    assert.deepEqual(await (await post(base, "/agent/early", { take: "t2", text: "打开备忘录" })).json(), { app: "Photos" });
+    assert.deepEqual(heard, ["打开备忘录"]);
+    runs.early.takes.set("t2", { app: "Notes" }); // t2 started an action: its echo-like text still reaches it
+    assert.deepEqual(await (await post(base, "/agent/early", { take: "t2", text: "正在打开相册" })).json(), { app: "Photos" });
+    assert.deepEqual(heard, ["打开备忘录", "正在打开相册"]);
+  } finally { srv.close(); llm.close?.(); }
+});

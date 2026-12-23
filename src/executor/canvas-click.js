@@ -9,7 +9,7 @@
 // on no control, it is sent once more with the app briefly in front (front-input.js FrontSession), holding the host-wide desk, and the previous front app and
 // the pointer come back. A click on a control, text or web content, or one that changed anything on
 // screen, is never sent twice.
-import { execFile } from "node:child_process";
+import { jxa } from "../osa/pool.js";
 import { holdDesk, DESK_DIR } from "../desk.js";
 import { holderOf } from "../live-queue.js";
 import { resolveApp } from "./app-id.js";
@@ -18,6 +18,16 @@ import { toScreen } from "./window.js";
 
 const POLLS = 4; // hash reads after the background click
 const GAP_MS = 175;
+
+// AX roles as an AX dump line names them ("12 button Continue", "18 checkbox Title"): the dump-side
+// names of the NOT_CANVAS roles below.
+const CONTROL_LINE = /^(button|menu button|pop ?up button|pop-up button|checkbox|check box|radio button|disclosure triangle|incrementor|slider|scroll bar|splitter|color well|combo box|text field|search field|text area|text|link|row|cell|outline|table|list|menu|menu bar|menu item|menu bar item|toolbar|tab group|tab|sheet)\b/i;
+// Whether the element `index` of an AX dump is a control (never clicked twice, see notCanvas).
+export function isControl(dump, index) {
+  if (typeof dump !== "string" || !Number.isInteger(index)) return false;
+  const line = dump.split("\n").find((l) => l.trimStart().startsWith(`${index} `));
+  return !!line && CONTROL_LINE.test(line.trimStart().slice(String(index).length + 1));
+}
 
 // Roles a second click must never reach: a control acts twice, text moves its caret or selection,
 // and web content runs its own handlers.
@@ -66,8 +76,7 @@ function run(argv) {
 
 export async function hitAt(app, point) {
   const target = await resolveApp(app);
-  return new Promise((ok) => execFile("osascript", ["-l", "JavaScript", "-e", JXA, String(target), JSON.stringify(point)], { timeout: 5000 },
-    (e, out) => { try { ok(e ? null : JSON.parse(out.trim())); } catch { ok(null); } }));
+  try { return JSON.parse(await jxa(JXA, [String(target), JSON.stringify(point)], { timeout: 5000 })); } catch { return null; }
 }
 
 // A hit that names only the menu bar itself for a point inside the app's own window is a miss of the
@@ -136,9 +145,13 @@ async function aim(x, app, target, size, win) {
 // what NativeExecutor.click returns: "ok", or a "clicked; ..." note when the app was briefly in front.
 export async function canvasClick(x, app, target, opts, send, deps = {}) {
   const d = { hit: hitAt, session: (a, o) => new FrontSession(a, o).start(), desk: takeDesk, polls: POLLS, gapMs: GAP_MS, ...deps };
+  rememberClick(x, app, target, opts);
   const size = x.lastSize(app);
   const win = x.windows.get(app);
   if (!PLAIN(opts) || !size || !win?.id || !(Array.isArray(target) || Number.isInteger(target))) return send();
+  // An element the last AX read names as a control is never clicked twice (notCanvas below), so the
+  // screen hashes that only decide a second click are skipped: they cost 1-2 s a click (2026-12-21).
+  if (Number.isInteger(target) && isControl(x.dumps?.get(app), target)) return send();
   const before = await x.hash(app).catch(() => null);
   const r = await send();
   if (before === null || r !== "ok") return r;
@@ -158,4 +171,40 @@ export async function canvasClick(x, app, target, opts, send, deps = {}) {
     return `clicked; the background click changed nothing there, and clicking it again with ${app} in front failed: ${e.message}`;
   } finally { release(); }
   return `clicked; the background click changed nothing there (a canvas), so it was clicked once more with ${app} briefly in front; the previous front app and the pointer were restored. What it selected changes the window's elements: observe again before clicking an element number from an earlier observe. A text field or text entry it opened takes type_text now`;
+}
+
+// A named-key chord whose menu item stayed disabled with the app in front (the helper's
+// suspected_noop "stayed disabled"): the plain click before it selected the item for the
+// accessibility tree only. Photos after a fresh launch kept its sidebar as the first responder,
+// so "删除照片" stayed disabled although the grid cell read as selected (2026-12-21). The last
+// plain click on that app (two minutes at most) is sent once more with the app briefly in front,
+// which makes the selection real, and the key is pressed again.
+const lastClicks = new WeakMap(); // NativeExecutor -> Map(app -> {target, at})
+const CLICK_MAX_AGE_MS = 120000;
+
+export function rememberClick(x, app, target, opts) {
+  if (!PLAIN(opts) || !(Array.isArray(target) || Number.isInteger(target))) return;
+  if (!lastClicks.has(x)) lastClicks.set(x, new Map());
+  lastClicks.get(x).set(app, { target, at: Date.now() });
+}
+
+// r: the helper's reply to the key. Resolves a note when the key was pressed again after the
+// front click and chose its item, else null (the key's own result stands).
+export async function keyAfterFrontClick(x, app, key, r, deps = {}) {
+  const d = { session: (a, o) => new FrontSession(a, o).start(), desk: takeDesk, ...deps };
+  if (r?.effect !== "suspected_noop" || !/stayed disabled/.test(r?.evidence ?? "")) return null;
+  const last = lastClicks.get(x)?.get(app);
+  if (!last || Date.now() - last.at > CLICK_MAX_AGE_MS) return null;
+  const size = x.lastSize(app);
+  const win = x.windows.get(app);
+  const at = size && win?.id ? await aim(x, app, last.target, size, win) : null;
+  if (!at?.px) return null;
+  const release = await d.desk();
+  try {
+    await x.reset(app);
+    const s = await d.session(app, { size, window: win });
+    try { await s.click(at.px); } finally { await s.end(); }
+  } catch { return null; } finally { release(); }
+  const again = await x.op("key", { app, key });
+  return again?.effect === "confirmed" ? `pressed; the first press did nothing (its menu item was disabled), so the selected item was clicked again with ${app} briefly in front and the key pressed once more` : null;
 }

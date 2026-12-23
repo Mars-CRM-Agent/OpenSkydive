@@ -1,0 +1,3 @@
+{
+ "_about": "Takes the everyday benchmark pages (bench/site-everyday.js) mark Not applicable: the take stays published as recorded, but it no longer counts toward the tool's score because the current release cannot do the task by design. Keyed by <scenario>-<tool>. Remove an entry when the task applies again (issue #65: per-browser opt-in)."
+}

@@ -2,17 +2,19 @@
 // Public summary of the recorded comparison (OpenSkydive / Skydive / Freefall, ten scenarios), for
 // bench/site-everyday.js.
 //
-//   node bench/compare-video/summary.js --base <dir> --round <n>=<dir>... --out <summary.json>
+//   node bench/compare-video/summary.js --base <dir> --round <n>=<dir>[,<dir>...]... --out <summary.json>
 //
 // --base is the first round's results dir: Skydive's and Freefall's takes come from it. Each --round
 // is one OpenSkydive round (the last one is the current result; earlier ones give the history). The
 // kept take of a scenario and tool is the newest row that is not discarded (lib/results.js latest).
+// A round given several dirs was recorded once per dir: its kept take is the median of them
+// (lib/results.js medianOfReps), and the take lists every repetition.
 // Discarded takes are listed with a reason category, never the free-text note, which can name what
 // was on the screen. No path, host or account name leaves this file: takes are named by
 // <scenario>-<tool>.
 import { readFileSync, writeFileSync } from "node:fs";
 import { cpus, totalmem } from "node:os";
-import { latest, readRows } from "./lib/results.js";
+import { latest, medianOfReps, readRows } from "./lib/results.js";
 import { SCENARIOS } from "./scenarios/index.js";
 import { run } from "./lib/sh.js";
 
@@ -45,6 +47,7 @@ function take(r, round = null) {
     // Freefall with confirmations off: the steps that would have waited for a person (freefall-verdicts.js).
     would_confirm: r.would_confirm?.map(({ at_s, what }) => ({ at_s, what: scrub(what) })) ?? null,
     round,
+    reps: r.reps ?? null,
     take: `${r.scenario}-${r.tool}`,
   };
 }
@@ -53,20 +56,23 @@ async function main() {
   const args = process.argv.slice(2);
   const all = (n) => args.flatMap((a, i) => (args[i - 1] === n ? [a] : []));
   const base = all("--base")[0], out = all("--out")[0];
-  const rounds = all("--round").map((s) => { const [n, dir] = s.split("="); return { n: Number(n), dir }; }).sort((a, b) => a.n - b.n);
+  const rounds = all("--round").map((s) => { const [n, dir] = s.split("="); return { n: Number(n), dirs: dir.split(",") }; }).sort((a, b) => a.n - b.n);
   if (!base || !out || !rounds.length) { console.error("usage: summary.js --base <dir> --round <n>=<dir>... --out <summary.json>"); return 2; }
   const ids = SCENARIOS.map((s) => s.id);
   const baseRows = readRows(base), keptBase = latest(baseRows);
-  const history = rounds.map(({ n, dir }) => {
-    const kept = latest(n === 1 ? baseRows : readRows(dir));
+  // The kept takes of a round: the newest of its one dir, or the median of its repetitions.
+  const keptOf = ({ n, dirs }) => (n === 1 ? latest(baseRows) : dirs.length === 1 ? latest(readRows(dirs[0])) : medianOfReps(dirs.map((d) => latest(readRows(d)))));
+  const history = rounds.map((rd) => {
+    const { n } = rd, kept = keptOf(rd);
     const rows = ids.map((id) => kept[id]?.osd).filter(Boolean);
     return { round: n, versions: [...new Set(rows.map((r) => r.version))], models: [...new Set(rows.map((r) => r.model))],
-      passes: rows.filter((r) => r.pass).length, takes: rows.length, results: Object.fromEntries(rows.map((r) => [r.scenario, { pass: !!r.pass, ms: r.ms }])) };
+      passes: rows.filter((r) => r.pass).length, takes: rows.length, reps: rd.dirs.length,
+      results: Object.fromEntries(rows.map((r) => [r.scenario, { pass: !!r.pass, ms: r.ms, ...(r.reps && { reps: r.reps }) }])) };
   });
-  const cur = rounds.at(-1), curRows = cur.n === 1 ? baseRows : readRows(cur.dir);
+  const cur = rounds.at(-1), curRows = cur.n === 1 ? baseRows : cur.dirs.flatMap((d) => readRows(d));
   // OpenSkydive's take of a scenario is the current round's; a scenario the current round has not recorded yet keeps
   // its newest earlier take, with that round's number.
-  const kept = rounds.map(({ n, dir }) => ({ n, rows: latest(n === 1 ? baseRows : readRows(dir)) }));
+  const kept = rounds.map((rd) => ({ n: rd.n, rows: keptOf(rd) }));
   const osdTake = (id) => { for (const k of [...kept].reverse()) if (k.rows[id]?.osd) return take(k.rows[id].osd, k.n); return null; };
   const results = ids.flatMap((id) => TOOLS.map((t) => (t === "osd" ? osdTake(id) : keptBase[id]?.[t] ? take(keptBase[id][t]) : null)).filter(Boolean));
   const discarded = [...baseRows.filter((r) => r.tool !== "osd" || cur.n === 1), ...(cur.n === 1 ? [] : curRows)]
