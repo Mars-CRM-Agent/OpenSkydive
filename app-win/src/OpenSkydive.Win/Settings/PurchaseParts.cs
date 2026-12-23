@@ -16,7 +16,7 @@ namespace OpenSkydive.Win.Settings;
 /// <summary>The chosen plan (macOS PurchasePlanCard): name, what it is for, the price and what it adds, over the website's glow.</summary>
 internal sealed class PurchasePlanCard
 {
-    readonly Grid details = new() { Padding = new Thickness(20, 20, 20, 54) };
+    readonly Grid details = new() { Padding = new Thickness(20, 16, 20, 38) };
     public PurchaseGlow Glow { get; } = new();
     public FrameworkElement Element { get; }
 
@@ -94,7 +94,7 @@ internal sealed class PurchasePlanCard
 internal sealed class PurchaseMethods
 {
     const double RowHeight = 56, Gap = 8;
-    readonly List<(string Id, Button Row, Border Dot)> rows = [];
+    readonly List<(string Id, Button Row, Border Ring, Border Dot)> rows = [];
     readonly Border frame = new()
     {
         Height = RowHeight, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(16), IsHitTestVisible = false,
@@ -144,7 +144,7 @@ internal sealed class PurchaseMethods
         row.Height = RowHeight;
         AutomationProperties.SetName(row, name);
         AutomationProperties.SetAutomationId(row, $"pay-{id}");
-        rows.Add((id, row, dot));
+        rows.Add((id, row, ring, dot));
         return row;
     }
 
@@ -153,11 +153,11 @@ internal sealed class PurchaseMethods
         var index = Math.Max(0, rows.FindIndex(r => r.Id == Selected));
         var at = new Vector3(0, (float)(index * (RowHeight + Gap)), 0);
         if (animated) SkydiveMotion.Translate(frame, at, PurchaseStyle.Move()); else SkydiveMotion.Place(frame, at);
-        foreach (var (id, row, dot) in rows)
+        foreach (var (id, row, ring, dot) in rows)
         {
             var on = id == Selected;
             AutomationProperties.SetItemStatus(row, on ? "selected" : "");
-            ((Border)dot.Parent).BorderBrush = PurchaseStyle.Brush(on ? PurchaseStyle.Orange : PurchaseStyle.Alpha(PurchaseStyle.Muted, 0.5));
+            ring.BorderBrush = PurchaseStyle.Brush(on ? PurchaseStyle.Orange : PurchaseStyle.Alpha(PurchaseStyle.Muted, 0.5));
             SkydiveMotion.VisualOf(dot).CenterPoint = new Vector3(4.5f, 4.5f, 0);
             foreach (var axis in new[] { "Scale.X", "Scale.Y" })
                 SkydiveMotion.Animate(dot, axis, on ? 1 : 0, animated ? PurchaseStyle.Move() : PurchaseStyle.Move(0.001f));
@@ -186,29 +186,39 @@ internal static class PurchaseResult
         return column;
     }
 
-    static void Draw(UIElement host, Kind kind)
+    /// <summary>The turning ring of a wait. Still while motion is off.</summary>
+    public static ShapeVisual Arc(UIElement host, float size, float thickness, Color colour)
     {
         var compositor = SkydiveMotion.VisualOf(host).Compositor;
         var shapes = compositor.CreateShapeVisual();
+        shapes.Size = new Vector2(size);
+        shapes.CenterPoint = new Vector3(size / 2, size / 2, 0);
+        var ring = compositor.CreateEllipseGeometry();
+        ring.Center = new Vector2(size / 2);
+        ring.Radius = new Vector2((size - thickness) / 2);
+        ring.TrimEnd = 0.28f;
+        shapes.Shapes.Add(Stroke(compositor, ring, compositor.CreateColorBrush(colour), thickness));
+        if (!SkydiveMotion.Enabled) return shapes;
+        var turn = compositor.CreateScalarKeyFrameAnimation();
+        turn.InsertKeyFrame(1, 360, compositor.CreateLinearEasingFunction());
+        turn.Duration = TimeSpan.FromSeconds(1);
+        turn.IterationBehavior = AnimationIterationBehavior.Forever;
+        shapes.StartAnimation("RotationAngleInDegrees", turn);
+        return shapes;
+    }
+
+    static void Draw(UIElement host, Kind kind)
+    {
+        if (kind == Kind.Waiting) { ElementCompositionPreview.SetElementChildVisual(host, Arc(host, 64, 3.5f, PurchaseStyle.Orange)); return; }
+        var compositor = SkydiveMotion.VisualOf(host).Compositor;
+        var shapes = compositor.CreateShapeVisual();
         shapes.Size = new Vector2(64);
-        shapes.CenterPoint = new Vector3(32, 32, 0);
-        var ink = compositor.CreateColorBrush(kind == Kind.Paid ? PurchaseStyle.Done : kind == Kind.Expired ? PurchaseStyle.Danger : PurchaseStyle.Orange);
+        var ink = compositor.CreateColorBrush(kind == Kind.Paid ? PurchaseStyle.Done : PurchaseStyle.Danger);
         var ring = compositor.CreateEllipseGeometry();
         ring.Center = new Vector2(32);
         ring.Radius = new Vector2(30);
         shapes.Shapes.Add(Stroke(compositor, ring, ink));
         ElementCompositionPreview.SetElementChildVisual(host, shapes);
-        if (kind == Kind.Waiting)
-        {
-            ring.TrimEnd = 0.28f;
-            if (!SkydiveMotion.Enabled) return;
-            var turn = compositor.CreateScalarKeyFrameAnimation();
-            turn.InsertKeyFrame(1, 360, compositor.CreateLinearEasingFunction());
-            turn.Duration = TimeSpan.FromSeconds(1);
-            turn.IterationBehavior = AnimationIterationBehavior.Forever;
-            shapes.StartAnimation("RotationAngleInDegrees", turn);
-            return;
-        }
         var mark = compositor.CreatePathGeometry(new CompositionPath(Mark(kind == Kind.Expired)));
         shapes.Shapes.Add(Stroke(compositor, mark, ink));
         if (!SkydiveMotion.Enabled) return;
@@ -216,11 +226,11 @@ internal static class PurchaseResult
         Trace(mark, 0.36f, 0.36f);
     }
 
-    static CompositionSpriteShape Stroke(Compositor compositor, CompositionGeometry geometry, CompositionBrush ink)
+    static CompositionSpriteShape Stroke(Compositor compositor, CompositionGeometry geometry, CompositionBrush ink, float thickness = 3.5f)
     {
         var shape = compositor.CreateSpriteShape(geometry);
         shape.StrokeBrush = ink;
-        shape.StrokeThickness = 3.5f;
+        shape.StrokeThickness = thickness;
         shape.StrokeStartCap = shape.StrokeEndCap = CompositionStrokeCap.Round;
         shape.StrokeLineJoin = CompositionStrokeLineJoin.Round;
         return shape;

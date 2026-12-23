@@ -17,7 +17,7 @@ internal sealed class PurchaseDialog
 {
     readonly AccountPane pane;
     readonly ContentDialog dialog;
-    readonly ScrollViewer middle = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollMode = ScrollMode.Disabled };
+    readonly ScrollViewer middle = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollMode = ScrollMode.Disabled, IsTabStop = true, UseSystemFocusVisuals = false };
     readonly StackPanel foot = new() { Spacing = 10 };
     readonly Border banner = new() { Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(12), Background = PurchaseStyle.Brush(PurchaseStyle.Alpha(PurchaseStyle.Danger, 0.12)), Visibility = Visibility.Collapsed };
     AccountPlansResult offer = new([], false, []);
@@ -38,7 +38,7 @@ internal sealed class PurchaseDialog
     PurchaseDialog(AccountPane pane, XamlRoot root)
     {
         this.pane = pane;
-        var page = new Grid { Width = 432, RowSpacing = 16, MaxHeight = Math.Max(320, root.Size.Height - 72) };
+        var page = new Grid { Width = 432, RowSpacing = 14, MaxHeight = Math.Max(320, root.Size.Height - 72) };
         foreach (var height in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) page.RowDefinitions.Add(new RowDefinition { Height = height });
         page.Children.Add(Header());
         Grid.SetRow(middle, 1);
@@ -53,6 +53,7 @@ internal sealed class PurchaseDialog
         AutomationProperties.SetName(dialog, Loc.T("Account_ChoosePlan"));
         dialog.Resources["ContentDialogTopOverlay"] = PurchaseStyle.Brush(PurchaseStyle.Stage);
         dialog.Resources["ContentDialogMaxHeight"] = 900.0;
+        dialog.Opened += (_, _) => Rest();
         dialog.Closed += (_, _) => closed = true;
     }
 
@@ -84,12 +85,15 @@ internal sealed class PurchaseDialog
         return row;
     }
 
+    /// <summary>Keeps the focus in the page after its content changed, with no ring on the close button; Tab goes on from here.</summary>
+    void Rest() => middle.Focus(FocusState.Pointer);
+
     // Choosing
 
     void Choose()
     {
         order++;
-        var body = new StackPanel { Spacing = 16 };
+        var body = new StackPanel { Spacing = 12 };
         foot.Children.Clear();
         if (Trial() is { } trial) body.Children.Add(trial);
         if (offer.Plans.Count > 0)
@@ -118,6 +122,7 @@ internal sealed class PurchaseDialog
         for (var i = 0; i < body.Children.Count; i++) PurchaseStyle.Rise(body.Children[i], i);
         PurchaseStyle.Rise(foot, body.Children.Count);
         middle.Content = body;
+        Rest();
     }
 
     /// <summary>WeChat Pay only when the live server offers it. US dollars name no way: Stripe offers its own list.</summary>
@@ -192,6 +197,7 @@ internal sealed class PurchaseDialog
         if (!Status.SignedIn) { dialog.Hide(); await pane.SignInFromPlans(); return; }
         opening = true;
         Fail(null);
+        Rest(); // before the button turns off and hands its focus to the close button
         Refresh();
         var paidBefore = Status.PaidOrderNo;
         string? url = null;
@@ -229,5 +235,6 @@ internal sealed class PurchaseDialog
         }
         SkydiveMotion.Enter(view, PurchaseStyle.Enter);
         SkydiveMotion.Enter(foot, PurchaseStyle.Enter);
+        Rest();
     }
 }

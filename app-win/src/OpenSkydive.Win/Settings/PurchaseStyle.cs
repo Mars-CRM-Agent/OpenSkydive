@@ -4,6 +4,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using OpenSkydive.Design.Motion;
 using OpenSkydive.Win.Shell;
@@ -71,14 +72,15 @@ internal static class PurchaseStyle
 internal sealed class PurchaseButton
 {
     readonly TextBlock label;
-    readonly ProgressRing ring;
+    // Drawn here: the WinUI ProgressRing ends the process when the page fades in (no other window uses one).
+    readonly Border ring = new() { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+    readonly Color ink;
     public Button Element { get; }
 
     public PurchaseButton(string title, bool quiet, Action onClick, string? id = null)
     {
-        var ink = quiet ? PurchaseStyle.Text : Microsoft.UI.Colors.White;
+        ink = quiet ? PurchaseStyle.Text : Microsoft.UI.Colors.White;
         label = PurchaseStyle.Label(title, 15, ink, strong: true);
-        ring = new ProgressRing { Width = 16, Height = 16, MinWidth = 16, MinHeight = 16, IsActive = false, Visibility = Visibility.Collapsed, Foreground = PurchaseStyle.Brush(ink) };
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(ring);
         row.Children.Add(label);
@@ -97,7 +99,7 @@ internal sealed class PurchaseButton
     {
         Element.IsEnabled = enabled;
         Element.Opacity = enabled || busy ? 1 : 0.5;
-        ring.IsActive = busy;
+        ElementCompositionPreview.SetElementChildVisual(ring, busy ? PurchaseResult.Arc(ring, 16, 2, ink) : null);
         ring.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         if (label.Text == title) return;
         label.Text = title;

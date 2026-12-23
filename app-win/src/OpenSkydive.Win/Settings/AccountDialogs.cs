@@ -34,7 +34,12 @@ internal static class AccountDialogs
         CloseButtonText = Loc.T("Account_Close")
     };
 
-    public static Task ShowPlans(AccountPane pane, XamlRoot root) => PurchaseDialog.Show(pane, root);
+    /// <summary>Callers do not wait for the page, so a failure to build it is logged and shown in the pane.</summary>
+    public static async Task ShowPlans(AccountPane pane, XamlRoot root)
+    {
+        try { await PurchaseDialog.Show(pane, root); }
+        catch (Exception e) { CrashLog.Write("plans-open failed", e); pane.SetError(e.Message); }
+    }
 
     public static async Task ShowLogs(XamlRoot root)
     {
