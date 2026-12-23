@@ -72,7 +72,9 @@ export function withoutPrintedStrokes(blanks, lines, look) {
   const s = look.display.width / look.image.width, X = (x) => look.display.x + x * s, Y = (y) => look.display.y + y * s;
   const strokes = lines.flatMap((l) => l.tokens).flatMap((t) => {
     const cs = [...String(t[0])], w = t[3] / Math.max(1, cs.length);
-    return cs.map((c, k) => (/[一\-−–—－_]/.test(c) && !/^[_＿]+$/.test(String(t[0])) ? { x0: X(t[1] + k * w), x1: X(t[1] + (k + 1) * w), y0: Y(t[2]), y1: Y(t[2] + t[4]) } : null)).filter(Boolean);
+    // Only a stroke about one character wide: a blank read as "———" or one long "—" is still a blank.
+    if (w > t[4] * 1.6) return [];
+    return cs.map((c, k) => (/[一\-−–—－]/.test(c) ? { x0: X(t[1] + k * w), x1: X(t[1] + (k + 1) * w), y0: Y(t[2]), y1: Y(t[2] + t[4]) } : null)).filter(Boolean);
   });
   return blanks.filter((b) => !strokes.some((c) => b.y >= c.y0 - 2 && b.y <= c.y1 + 2 && Math.min(b.x1, c.x1) - Math.max(b.x0, c.x0) >= (b.x1 - b.x0) * 0.6));
 }

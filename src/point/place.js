@@ -29,15 +29,19 @@ export function blanksOf(look) {
       // screen, not a blank: real blanks here run six cells and more, with a space before them.
       const tall = (k) => k >= 0 && k < g.cols && [r - 1, r, r + 1].some((y) => at(y, k) && g.inkH[y * g.cols + k] > 3);
       const stroke = e - c < 4 && tall(c - 1) && tall(e);
-      if (e - c >= 3 && !stroke) {
+      if (e - c >= 2 && !stroke) {
         let ys = 0;
         for (let k = c; k < e; k++) ys += g.inkY[r * g.cols + k];
-        out.push({ x0: look.display.x + c * g.cell * s, x1: look.display.x + e * g.cell * s, y: look.display.y + (ys / (e - c)) * s });
+        const piece = { x0: look.display.x + c * g.cell * s, x1: look.display.x + e * g.cell * s, y: look.display.y + (ys / (e - c)) * s, r, c, e };
+        // One blank drawn faint at low resolution breaks into pieces a cell or two apart: they are one blank.
+        const last = out.at(-1);
+        if (last && last.r === r && c - last.e <= 2) { last.y = (last.y * (last.e - last.c) + piece.y * (e - c)) / (last.e - last.c + e - c); last.x1 = piece.x1; last.e = e; }
+        else out.push(piece);
       }
       c = e;
     }
   }
-  return out;
+  return out.filter((b) => b.e - b.c >= 3).map(({ r, c, e, ...b }) => b);
 }
 
 /**
@@ -95,10 +99,12 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
       b.w *= [...t.lines[0]].length / Math.max(1, [...before].length);
     }
     // An answer longer than its blank is set smaller to fit it (down to 70 %), so it does not run over the print after.
+    // Widths are estimates (a font may set Latin letters wider than 0.58 em): keep a tenth in hand, and centre only
+    // an answer that clearly fits; a long one starts at the blank's left end.
     const room = l.x1 - l.x0 - 4 * k;
-    if (b.w > room) { const f = Math.max(0.7, room / b.w); t.size = r1v(t.size * f); b.w *= f; b.h *= f; }
+    if (b.w > room * 0.9) { const f = Math.max(0.7, (room * 0.9) / b.w); t.size = r1v(t.size * f); b.w *= f; b.h *= f; }
     const w = b.w;
-    const x = r1v(l.x1 - l.x0 >= w + 4 * k ? (l.x0 + l.x1 - w) / 2 : l.x0 + 2 * k), y = r1v(l.y - t.size * 1.12 - 2 * k);
+    const x = r1v(w <= room * 0.8 ? (l.x0 + l.x1 - w) / 2 : l.x0 + 2 * k), y = r1v(l.y - t.size * 1.12 - 2 * k);
     b.x += x - t.x; b.y += y - t.y; t.x = x; t.y = y;
     out.push(b.item + 1);
   }
