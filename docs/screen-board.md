@@ -18,6 +18,12 @@ Open a page (a PDF, a web page, a worksheet in any app) with some empty space be
 | 帮我批注这页英语：把答案写在空格旁边，圈出意思是 very tired 的词，划出主旨句 / "Annotate this page: answers by the blanks, circle the word meaning very tired, underline the main idea" | Answers by the blanks, the word circled, the sentence underlined. |
 | 擦掉 / "Clear" | The writing goes away at once (no model is asked). |
 
+What it looks like (real runs on a MacBook Air with the default model, on practice pages written for these tests):
+
+| 做这张试卷 | 讲一下第2题，并把它的图像画出来 | 把第1题的图画出来，并写出解题过程 |
+|---|---|---|
+| ![Answers on their blanks, option C circled](images/screen-board-solve.png) | ![Working, axes, the line and the open point, option B circled](images/screen-board-explain.png) | ![Hexagon, square, arc and the 150° mark, with the working](images/screen-board-geometry.png) |
+
 The writing stays until you clear it. Three ways:
 
 - Say or type **擦掉**, **清除**, **全部擦掉** or **clear** in the command bar.
