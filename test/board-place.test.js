@@ -124,3 +124,17 @@ test("working that runs out of its empty area onto the page is set smaller to fi
   assert.equal(long.size, 7.5);
   assert.match(text, /item 2 \(text\) runs out of its empty area/);
 });
+
+test("a board request that answers without drawing is sent back once to draw", async () => {
+  const { guardDrawn } = await import("../src/point/board-run.js");
+  const seen = [];
+  const run = { emit: (e) => seen.push(e), verifier: { review: async () => ({ ok: true }) } };
+  guardDrawn(run);
+  assert.match((await run.verifier.review()).push, /Nothing is drawn on the screen in this request yet/);
+  assert.deepEqual(await run.verifier.review(), { ok: true }, "only once");
+  const drawn = { emit: (e) => seen.push(e), verifier: { review: async () => ({ ok: true }) } };
+  guardDrawn(drawn);
+  drawn.emit({ type: "mark", shape: "board", board: { id: "x" } });
+  assert.deepEqual(await drawn.verifier.review(), { ok: true });
+  assert.equal(seen.length, 1);
+});
