@@ -12,6 +12,8 @@
 // aloud and be left out. A left-out take is held for a moment (HeldTake) and shown with the next one
 // ("before"): when the model says the new take continues it ("joins"), the two are sent as one.
 
+import { noteAsk } from "./clarify.js";
+
 export const INTENT_PROMPT = `You sit between an always-on microphone and an agent that operates the user's Mac.
 Decide whether the user's latest utterance is meant for the agent.
 
@@ -39,9 +41,12 @@ vocabulary (use the vocabulary's exact spelling) and homophones that do not fit 
 "open sky dive" → OpenSkydive when it is in the vocabulary), add punctuation, drop filler words, and when the user
 corrects themselves keep only the corrected version. Keep the user's language, meaning and wording otherwise:
 never add details, answer the request or translate it. When nothing needs fixing, return it unchanged.
+Only when the utterance, as heard, could really mean two different things to act on (a heard word that may be an
+app or site name or a different, common word, e.g. "打开 term 后台": the Temu seller center or a terminal), add
+"ask": one short question in the user's language naming both meanings. Leave "ask" out whenever one meaning is clear.
 
 Answer with exactly one JSON object and nothing else, keys in this order:
-{"instruction": true or false, "reason": "<a few words>", "text": "<the rewritten utterance>"}`;
+{"instruction": true or false, "reason": "<a few words>", "text": "<the rewritten utterance>", "ask"?: "<question>"}`;
 
 export const JOIN_PROMPT = `
 
@@ -90,6 +95,7 @@ export function parseVerdict(reply) {
       const out = { instruction: o.instruction, reason: typeof o.reason === "string" ? o.reason : "" };
       if (typeof o.text === "string") out.text = o.text;
       if (typeof o.joins === "boolean") out.joins = o.joins;
+      if (typeof o.ask === "string" && o.ask.trim()) out.ask = o.ask.trim();
       return out;
     }
   } catch { /* a truncated or chatty reply: fall back to the patterns below */ }
@@ -109,6 +115,7 @@ export function parseVerdict(reply) {
  */
 export async function classifyIntent(brain, text, context = {}, options = {}) {
   const verdict = await classify(brain, text, context, options);
+  noteAsk(text, verdict); // clarify.js: the run of this take asks before it acts
   const { text: rewritten, joins, ...rest } = verdict;
   if (joins && rest.instruction && context.before) {
     const whole = joinTakes(context.before, text);

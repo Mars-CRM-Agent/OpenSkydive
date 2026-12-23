@@ -38,6 +38,7 @@
 import { assertCanRun } from "./permgate.js";
 import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict } from "./voicecmd.js";
+import { withBuiltinNames } from "../voice/names.js";
 import { agentSettings, saveAgentSettings } from "./settings.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
@@ -100,7 +101,7 @@ export async function agentRoute(req, res, url, runs) {
     }
     if (url.pathname === "/agent/intent") {
       if (typeof body.text !== "string") throw new Error("text is required");
-      const vocabulary = Array.isArray(body.vocabulary) ? body.vocabulary.filter((w) => typeof w === "string") : [];
+      const vocabulary = withBuiltinNames(Array.isArray(body.vocabulary) ? body.vocabulary.filter((w) => typeof w === "string") : []); // names.js
       // Spoken feedback's echo and its voice commands are answered without a model (voicecmd.js).
       const spoken = Array.isArray(body.spoken) ? body.spoken.filter((w) => typeof w === "string").slice(-6) : null;
       const pre = preVerdict(body.text, { spoken, said: runs.active?.said ?? [] });

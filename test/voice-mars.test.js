@@ -7,6 +7,7 @@ import { acceptWebSocket, connectWebSocket } from "../src/voice/ws.js";
 import { SegmentMapper, pcm16, marsVoiceWords, forgetRefusal } from "../src/voice/mars.js";
 import { connect } from "node:net";
 import { voiceUpgrade } from "../src/voice/routes.js";
+import { phrasesWithNames } from "../src/voice/names.js";
 
 const PATH = "/api/openskydive/v1/transcriptions/stream";
 
@@ -70,7 +71,7 @@ test("a take reaches Mars Voice with the token, locale and vocabulary; settled t
   const svc = await service(account(mars.base, "osd_good"));
   try {
     const got = await take(`${svc.url}?model=mars&locale=zh-CN&phrases=OpenSkydive,Device%20Hub`);
-    assert.deepEqual(mars.seen.queries, [{ locale: "zh-CN", phrases: "OpenSkydive,Device Hub" }]);
+    assert.deepEqual(mars.seen.queries, [{ locale: "zh-CN", phrases: phrasesWithNames("OpenSkydive,Device Hub") }]); // the user's words first, then the built-in names (names.js)
     assert.equal(mars.seen.bytes, 32000, "the 0.5 s of speech with its pre-roll, as 16-bit PCM");
     assert.equal(mars.seen.stops, 1);
     const finals = got.filter((r) => r.is_final).map((r) => r.text);
