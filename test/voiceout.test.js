@@ -117,17 +117,28 @@ test("change_settings: voice and pace go to the service's config, volume to the 
 test("a live generation that ends with words and no audio is handed on to be spoken; one with audio is not", () => {
   const cast = [];
   const unvoiced = [];
-  const v = new VoiceOut({ cast: (ev) => cast.push(ev), runOf: () => "r1", unvoiced: (run, text) => unvoiced.push([run, text]) });
+  const v = new VoiceOut({ cast: (ev) => cast.push(ev), runOf: () => "r1", unvoiced: (run, text, gen) => unvoiced.push([run, text, gen]) });
   const brain = {};
   v.hear(brain, { serverContent: { outputTranscription: { text: "计算结果是 " } } });
   v.hear(brain, { serverContent: { outputTranscription: { text: "5,499。" } } });
   v.hear(brain, { serverContent: { generationComplete: true } });
   v.hear(brain, { serverContent: { turnComplete: true } });
-  assert.deepEqual(unvoiced, [["r1", "计算结果是 5,499。"]]);
+  assert.deepEqual(unvoiced, [["r1", "计算结果是 5,499。", 1]]);
   v.hear(brain, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: "AAA=" } }] }, outputTranscription: { text: "好的" } } });
   v.hear(brain, { serverContent: { generationComplete: true } });
   assert.equal(unvoiced.length, 1, "audio came, nothing to add");
   v.hearRun("r1", { serverContent: { outputTranscription: { text: "一句 TTS 的话" } } });
   v.hearRun("r1", { serverContent: { turnComplete: true } });
   assert.equal(unvoiced.length, 1, "a TTS line that failed is not sent back to TTS");
+});
+
+test("the fill-in plays under the silent generation's number while the live voice goes on in the next", () => {
+  const cast = [];
+  const v = new VoiceOut({ cast: (ev) => cast.push(ev), runOf: () => "r1", unvoiced: () => {} });
+  v.hear({}, { serverContent: { outputTranscription: { text: "结果是 5,499。" } } });
+  v.hear({}, { serverContent: { generationComplete: true } });
+  v.hear({}, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: "LIVE" } }] } } });
+  v.fill("r1", 1, "FILL");
+  v.hear({}, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: "LIVE2" } }] } } });
+  assert.deepEqual(cast.filter((e) => e.audio).map((e) => [e.gen, e.audio]), [[2, "LIVE"], [1, "FILL"], [2, "LIVE2"]]);
 });

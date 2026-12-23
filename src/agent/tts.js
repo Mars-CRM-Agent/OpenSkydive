@@ -44,23 +44,24 @@ export class SpokenLines {
   }
 
   /** Queues one line of a run: lines are spoken in order, each as its own generation. */
-  say(run, text, { quiet = false } = {}) {
+  say(run, text, { gen = null } = {}) {
     const line = String(text ?? "").trim().slice(0, MAX_CHARS);
     if (!run || !line) return Promise.resolve();
-    const next = (this.queues.get(run) ?? Promise.resolve()).then(() => this.speak(run, line, { quiet })).catch((e) => this.log(`tts: ${e.message}`));
+    const next = (this.queues.get(run) ?? Promise.resolve()).then(() => this.speak(run, line, { gen })).catch((e) => this.log(`tts: ${e.message}`));
     this.queues.set(run, next);
     if (this.queues.size > 20) this.queues.delete(this.queues.keys().next().value);
     return next;
   }
 
   /** A live run's generation that came with words and no audio (voiceout.js): spoken here when the app wants voice. */
-  unvoiced(run, text) {
+  unvoiced(run, text, gen) {
     if (!this.runs.runs.get(run)?.speak) return Promise.resolve();
     this.log(`tts: run ${run} live answer had no audio; speaking its words`);
-    return this.say(run, text, { quiet: true });
+    return this.say(run, text, { gen });
   }
 
-  async speak(run, text, { quiet = false } = {}) {
+  // `gen`: a live generation's number to speak under (its words were already cast); else a line of its own.
+  async speak(run, text, { gen = null } = {}) {
     const account = this.runs.rt?.account;
     const api = this.runs.rt?.cfg?.account?.api;
     if (this.now() < this.offUntil) return this.unavailable(run, "unavailable");
@@ -81,10 +82,14 @@ export class SpokenLines {
       return this.unavailable(run, speechError(res.status, code));
     }
     const voiceOut = this.runs.voice;
-    if (!quiet) voiceOut.hearRun(run, { serverContent: { outputTranscription: { text } } });
+    const fill = gen != null;
+    if (!fill) voiceOut.hearRun(run, { serverContent: { outputTranscription: { text } } });
     let ok = false;
     for await (const ev of ndjson(res.body)) {
-      if (ev.type === "audio" && ev.pcm) voiceOut.hearRun(run, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: ev.pcm } }] } } });
+      if (ev.type === "audio" && ev.pcm) {
+        if (fill) voiceOut.fill(run, gen, ev.pcm);
+        else voiceOut.hearRun(run, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: ev.pcm } }] } } });
+      }
       if (ev.type === "done") {
         ok = true;
         this.spent.push({ run, credits: ev.credits ?? null, seconds: ev.seconds ?? null });
@@ -93,7 +98,7 @@ export class SpokenLines {
       }
       if (ev.type === "error") break;
     }
-    voiceOut.hearRun(run, { serverContent: { turnComplete: true } });
+    if (!fill) voiceOut.hearRun(run, { serverContent: { turnComplete: true } });
     if (!ok) this.unavailable(run, "speech_failed");
   }
 

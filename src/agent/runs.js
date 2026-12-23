@@ -32,6 +32,7 @@ import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.j
 import { wordsLang } from "./narrate.js";
 import { VoiceOut } from "./voiceout.js";
 import { SpokenLines } from "./tts.js";
+import { refreshCatalog } from "./voiceconf.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -58,7 +59,8 @@ export class RunManager {
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
     this.voiceSubs = new Set(); // spoken feedback: a live-video planner's own voice and its settings (voiceout.js)
-    this.voice = new VoiceOut({ cast: (ev) => this.cast(ev), runOf: (b) => this.runOfBrain(b), save: rt?.cfg && ((v) => saveAgentSettings(rt, { voice: v }).voice), read: () => rt?.cfg && agentSettings(rt).voice, unvoiced: (run, text) => this.lines.unvoiced(run, text) });
+    this.voice = new VoiceOut({ cast: (ev) => this.cast(ev), runOf: (b) => this.runOfBrain(b), save: rt?.cfg && ((v) => saveAgentSettings(rt, { voice: v }).voice), read: () => rt?.cfg && agentSettings(rt).voice, unvoiced: (run, text, gen) => this.lines.unvoiced(run, text, gen), refresh: () => refreshCatalog(rt?.cfg?.account?.api, undefined, { force: true }) });
+    refreshCatalog(rt?.cfg?.account?.api).catch(() => {}); // the voices the account offers (voiceconf.js)
     this.lines = new SpokenLines(this, { log: (s) => rt?.log?.(s) }); // outside live video: Gemini TTS through the account (tts.js)
   }
 

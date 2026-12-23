@@ -53,7 +53,8 @@ const LOCALE = /^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/;
 // The voice and pace live in the service's config (voiceconf.js); RunManager registers the saver and the reader.
 let saveVoice = null;
 let readVoice = () => null;
-export const setVoiceSaver = (fn, read) => { saveVoice = fn; if (read) readVoice = read; };
+let refreshVoices = async () => {};
+export const setVoiceSaver = (fn, read, refresh) => { saveVoice = fn; if (read) readVoice = read; if (refresh) refreshVoices = refresh; };
 
 // Tool arguments -> {query: {linkKey: value}, said: [...], voice?: {name?, pace?}} or {error} for the model.
 export function settingsChange(a = {}, os = platform.name) {
@@ -116,6 +117,7 @@ export function settingsNote(c, os = platform.name) {
 
 // Runs the tool: the result text for the model; throws when the app cannot be reached.
 export async function changeSettings(args, open = platform.openAppLink) {
+  if (args?.voice_name != null) await refreshVoices().catch(() => {}); // the voices the account offers now
   const c = settingsChange(args);
   if (c.error) return `error: ${c.error}`;
   if (c.current) return `ok: ${c.current}`;

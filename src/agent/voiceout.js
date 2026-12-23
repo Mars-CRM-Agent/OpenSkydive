@@ -48,11 +48,11 @@ const rateOf = (mime) => Number(/rate=(\d+)/.exec(mime ?? "")?.[1]) || 24000;
 export class VoiceOut {
   // cast(ev): to the apps now, not kept; runOf(brain): the run a brain plans for (null once it ended);
   // save({name?, pace?}) and read(): store and read the voice settings change_settings changes (appsettings.js);
-  // unvoiced(run, text): a live generation ended with words but no audio (Gemini Live sent only its transcription in 6
+  // unvoiced(run, text, gen): a live generation ended with words but no audio (Gemini Live sent only its transcription in 6
   // of 9 Windows runs, 2026-12-22), so the words are spoken another way (tts.js).
-  constructor({ cast, runOf, save, read, unvoiced, now = () => Date.now() }) {
+  constructor({ cast, runOf, save, read, refresh, unvoiced, now = () => Date.now() }) {
     Object.assign(this, { cast, runOf, unvoiced, now });
-    if (save) setVoiceSaver(save, read);
+    if (save) setVoiceSaver(save, read, refresh);
     this.gens = new Map(); // run id -> {gen, open: the generation has spoken, line: its echo entry}
     this.voiced = []; // [{at, text}]: what the apps were given to say lately
     this.sent = []; // [{at, ev}]: voice events of the last RECENT_MS, for an app that connects only now
@@ -89,13 +89,17 @@ export class VoiceOut {
       if (repeats(g.prev, g.line.text)) { this.cast({ type: "voice", run_id: run, gen: g.gen, flush: "repeat" }); g.muted = true; }
     }
     if (live && said.ended && g.said.trim() && !g.audio && !g.muted) {
-      const text = g.said.trim();
+      // The fill-in keeps this generation's number; the live voice goes on in the next one, so the two never mix.
+      const text = g.said.trim(), gen = g.gen;
       this.next(g);
-      this.unvoiced?.(run, text);
+      this.unvoiced?.(run, text, gen);
       return;
     }
     if (said.done && g.open) this.next(g);
   }
+
+  /** Audio spoken for a live generation that came without it (tts.js), cast under that generation's number. */
+  fill(run, gen, data, rate = 24000) { this.cast({ type: "voice", run_id: run, gen, audio: data, rate }); }
 
   /** The run ended: what the apps hold of its answer still plays; a live brain's later messages are dropped (runOf
    * is null), while a spoken answer line (tts.js) still counts on from the run's last generation. */

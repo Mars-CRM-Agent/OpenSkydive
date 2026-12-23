@@ -63,6 +63,9 @@ internal sealed partial class VoicePane
                 row.Children.Add(play);
             }
             row.Tapped += (_, e) => { if (e.OriginalSource is not Button) VoiceOutput.Pick(voice.Name); };
+            // A unique name and the label, so UI Automation (screen readers, scripted checks) finds and picks the row.
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(row, $"voicePicker.{v.Name}");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"{VoiceOutput.Title(v)}, {VoiceOutput.Detail(v)}");
             rows.Add(row);
         }
         voicesHost.Children.Clear();

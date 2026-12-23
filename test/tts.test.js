@@ -69,9 +69,9 @@ test("a preview asks the route for the voice's free sample and returns the whole
 
 test("a live run's words without audio are spoken without casting the words again, only when the app wants voice", async () => {
   const { lines, cast, calls } = harness({ live: true, reply: () => ok([{ type: "started" }, { type: "audio", pcm: "AAA=" }, { type: "done", seconds: 1, credits: 0.05 }]) });
-  await lines.unvoiced("r1", "计算结果是 5,499。");
+  await lines.unvoiced("r1", "计算结果是 5,499。", 7);
   assert.equal(JSON.parse(calls[0].init.body).text, "计算结果是 5,499。");
-  assert.deepEqual(cast.map((e) => e.text ?? e.audio).filter(Boolean), ["AAA="]);
+  assert.deepEqual(cast.map((e) => [e.gen, e.text ?? e.audio]), [[7, "AAA="]], "only the audio, under the live generation's number");
   const quiet = harness({ live: true, speak: false, reply: () => ok([]) });
   await quiet.lines.unvoiced("r1", "不出声");
   assert.equal(quiet.calls.length, 0);
