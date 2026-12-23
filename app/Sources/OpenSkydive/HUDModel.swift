@@ -44,7 +44,9 @@ final class HUDModel: ObservableObject {
     }
     private var streaming = false
     /// Under "I'm all ears…": the language, or what became of the last take (sent or left out).
-    @Published var listeningLanguage = ""
+    @Published var listeningLanguage = "" { didSet { listeningLocalModel = nil } }
+    /// The on-device model hearing the take while the line is "Listening · <model> · on this computer" (set after the line).
+    @Published var listeningLocalModel: String?
     @Published private(set) var queued: [String] = []
     /// Bumped whenever the bar takes key, so the view puts the caret in the input field.
     @Published var focusRequest = 0
@@ -95,6 +97,7 @@ final class HUDModel: ObservableObject {
             Task { @MainActor in
                 self?.listeningLanguage = first ? String(ui: "Listening · \(name) · on this computer")
                     : String(ui: "Mars Voice unavailable · listening with \(name) on this computer")
+                if first { self?.listeningLocalModel = name }
             }
         }
         // Subscribe to /events on launch so direct MCP agents show their cursors even before the bar opens.

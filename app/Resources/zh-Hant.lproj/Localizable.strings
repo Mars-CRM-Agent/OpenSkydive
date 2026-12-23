@@ -1009,3 +1009,9 @@
 
 /* Settings › Voice: the pause slider value, seconds */
 "%@ s" = "%@ 秒";
+
+/* Command bar listening line on an on-device model, when the full line does not fit: model name, then where it listens */
+"%@ · on this computer" = "%@ · 本機";
+
+/* Command bar listening line: the place, kept whole after a shortened model name */
+" · on this computer" = " · 本機";

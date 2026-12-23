@@ -52,6 +52,9 @@ extension HUDModel {
         voice.quickEmptyTakes = 0
         isListening = true
         listeningLanguage = languageLine
+        if case .local(let id, _) = engine, settings.speechEngine != LiveAudio.engine {
+            listeningLocalModel = LocalVoiceModels.shared.model(id)?.displayName ?? id
+        }
         listen()
     }
 

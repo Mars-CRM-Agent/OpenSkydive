@@ -129,11 +129,11 @@ extension HUDModel {
     /// A shot was kept: the listening line says so for a moment, then shows the language again.
     func pointShot(_ n: Int) {
         guard isListening else { return }
-        let line = listeningLanguage, saved = String(ui: "Point shot \(n) saved")
+        let line = listeningLanguage, local = listeningLocalModel, saved = String(ui: "Point shot \(n) saved")
         listeningLanguage = saved
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 1_500_000_000)
-            if let self, self.listeningLanguage == saved { self.listeningLanguage = line }
+            if let self, self.listeningLanguage == saved { self.listeningLanguage = line; self.listeningLocalModel = local }
         }
     }
 }
