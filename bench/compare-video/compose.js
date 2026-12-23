@@ -162,7 +162,9 @@ export async function composeScenario(out, id, rows) {
     if (!t.row) return;
     const start = Math.max(0, t.row.t0_offset_s - PRE);
     // trim_at_s (set by hand in results.json): from that recording time on, the pane holds its frame.
-    const len = Math.min(PRE + t.out.end + TAIL, t.row.trim_at_s ? t.row.trim_at_s - start : Infinity);
+    // Include readback_ms so a slow readback (e.g. macOS appearance switch) never cuts the pane before the change shows.
+    const rbS = t.row.pass && t.row.readback_ms > 1000 ? t.row.readback_ms / 1000 : 0;
+    const len = Math.min(PRE + t.out.end + rbS + TAIL, t.row.trim_at_s ? t.row.trim_at_s - start : Infinity);
     inputs.push("-hwaccel", "videotoolbox", "-hwaccel_output_format", "videotoolbox_vld", "-ss", start.toFixed(3), "-t", len.toFixed(3), "-i", t.row.file);
     const edge = (PRE + t.out.end).toFixed(3);
     const k = PANE_W / REGION_W;

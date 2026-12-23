@@ -31,7 +31,7 @@ The [everyday benchmark on openskydive.bot](https://openskydive.bot/benchmarks-e
 
 | # | Task | OpenSkydive | Skydive (ChatGPT app) | Freefall |
 |---|---|---|---|---|
-| 1 | [Turn on Dark Mode](https://openskydive.bot/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 2.1 s | ✅ 10.0 s | ✅ 4.9 s |
+| 1 | [Turn on Dark Mode](https://openskydive.bot/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 2 s ±4 | ✅ 10.0 s | ✅ 4.9 s |
 | 2 | [Play 2048 in Chrome](https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 s | ✅ 9.8 s | ✅ 89.3 s |
 | 3 | [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 6.3 s | ✅ 30.4 s | ❌ 180.0 s |
 | 4 | [Write a letter in Pages](https://openskydive.bot/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 3.8 s | ✅ 10.2 s | ✅ 7.0 s |
@@ -39,7 +39,7 @@ The [everyday benchmark on openskydive.bot](https://openskydive.bot/benchmarks-e
 | 6 | [Find the red frame in QuickTime](https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme) | ✅ 7.6 s | ✅ 42.2 s | ❌ 180.2 s |
 | 7 | [Build a shortcut](https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme) | ✅ 2.5 s | ✅ 22.5 s | ❌ 180.2 s |
 | 8 | [Rename five photos](https://openskydive.bot/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme) | ✅ 6.3 s | ❌ 180.2 s | ✅ 22.3 s |
-| 9 | [Copy a PDF table into Numbers](https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme) | ✅ 8.0 s | ✅ 9.9 s | ❌ 180.3 s |
+| 9 | [Copy a PDF table into Numbers](https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme) | ✅ 6.4 s | ✅ 9.9 s | ❌ 180.3 s |
 | 10 | [Add a reminder](https://openskydive.bot/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme) | ✅ 3 s ±5 | ✅ 10 s ±5 | ❌ 180.0 s |
 
 Each run below is a GIF of the real side-by-side recording, started together at the instruction and sped up as labelled; the last frame, with every tool's final result, is held at the end. Click a GIF for the task page with the readback; **HD video** opens the full recording at real speed.
@@ -48,7 +48,7 @@ Each run below is a GIF of the real side-by-side recording, started together at 
 
 > “Turn on Dark Mode.”
 
-<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-68693608.gif" width="720" alt="Turn on Dark Mode: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 2.1 s · Skydive (ChatGPT app) ✅ 10.0 s · Freefall ✅ 4.9 s"></a><br><sub>OpenSkydive ✅ 2.1 s · Skydive (ChatGPT app) ✅ 10.0 s · Freefall ✅ 4.9 s · real speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-1824a290.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-314afb7e.gif" width="720" alt="Turn on Dark Mode: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 2 s ±4 · Skydive (ChatGPT app) ✅ 10.0 s · Freefall ✅ 4.9 s"></a><br><sub>OpenSkydive ✅ 2 s ±4 · Skydive (ChatGPT app) ✅ 10.0 s · Freefall ✅ 4.9 s · real speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-0229c62f.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
 
 ### 2. Play 2048 in Chrome
 
@@ -84,7 +84,7 @@ Each run below is a GIF of the real side-by-side recording, started together at 
 
 > “Create a shortcut named 'Say Hello' that shows the text Hello.”
 
-<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-4a63deeb.gif" width="720" alt="Build a shortcut: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 2.5 s · Skydive (ChatGPT app) ✅ 22.5 s · Freefall ❌ 180.2 s"></a><br><sub>OpenSkydive ✅ 2.5 s · Skydive (ChatGPT app) ✅ 22.5 s · Freefall ❌ 180.2 s · Freefall would have asked a person 4× · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-dcfc7cfa.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-b1836aa8.gif" width="720" alt="Build a shortcut: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 2.5 s · Skydive (ChatGPT app) ✅ 22.5 s · Freefall ❌ 180.2 s"></a><br><sub>OpenSkydive ✅ 2.5 s · Skydive (ChatGPT app) ✅ 22.5 s · Freefall ❌ 180.2 s · Freefall would have asked a person 4× · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-df83cca0.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
 
 ### 8. Rename five photos
 
@@ -96,13 +96,13 @@ Each run below is a GIF of the real side-by-side recording, started together at 
 
 > “Copy the table from sales.pdf into a new Numbers sheet.”
 
-<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-3cf832bc.gif" width="720" alt="Copy a PDF table into Numbers: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 8.0 s · Skydive (ChatGPT app) ✅ 9.9 s · Freefall ❌ 180.3 s"></a><br><sub>OpenSkydive ✅ 8.0 s · Skydive (ChatGPT app) ✅ 9.9 s · Freefall ❌ 180.3 s · Freefall would have asked a person 5× · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-fa14cf57.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-464e634b.gif" width="720" alt="Copy a PDF table into Numbers: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 6.4 s · Skydive (ChatGPT app) ✅ 9.9 s · Freefall ❌ 180.3 s"></a><br><sub>OpenSkydive ✅ 6.4 s · Skydive (ChatGPT app) ✅ 9.9 s · Freefall ❌ 180.3 s · Freefall would have asked a person 5× · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-75f87f68.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
 
 ### 10. Add a reminder
 
 > “Add a reminder 'Call the dentist' for tomorrow at 9 AM.”
 
-<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-2c26139c.gif" width="720" alt="Add a reminder: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 3 s ±5 · Skydive (ChatGPT app) ✅ 10 s ±5 · Freefall ❌ 180.0 s"></a><br><sub>OpenSkydive ✅ 3 s ±5 · Skydive (ChatGPT app) ✅ 10 s ±5 · Freefall ❌ 180.0 s · Freefall would have asked a person 4× · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-34e5a085.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-aa5253c1.gif" width="720" alt="Add a reminder: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 3 s ±5 · Skydive (ChatGPT app) ✅ 10 s ±5 · Freefall ❌ 180.0 s"></a><br><sub>OpenSkydive ✅ 3 s ±5 · Skydive (ChatGPT app) ✅ 10 s ±5 · Freefall ❌ 180.0 s · Freefall would have asked a person 4× · 2× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-705b8af7.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
 <!-- everyday:end -->
 
 # OpenSkydive

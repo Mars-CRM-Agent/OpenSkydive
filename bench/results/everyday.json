@@ -1,12 +1,12 @@
 {
  "schema": "openskydive-everyday-benchmark/1",
  "name": "OpenSkydive everyday-tasks benchmark: OpenSkydive vs Skydive (ChatGPT app) vs Freefall on 10 recorded macOS tasks",
- "summary": "On 10 everyday macOS tasks, each given to each tool with the same instruction (Skydive and Freefall once, OpenSkydive 3 times with its median take counted) and judged by an independent readback (180 s cap), OpenSkydive passed 10/10 (median 5.3 s over its passes), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 9 (10 tasks), recorded 2026-12-22; Freefall's: round 4 (7 tasks), round 1 (Turn on Dark Mode, Play 2048 in Chrome, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-19 for Skydive and Freefall.",
+ "summary": "On 10 everyday macOS tasks, each given to each tool with the same instruction (Skydive and Freefall once, OpenSkydive 3 times with its median take counted) and judged by an independent readback (180 s cap), OpenSkydive passed 10/10 (median 5.3 s over its passes), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 10 (Turn on Dark Mode, Copy a PDF table into Numbers, Add a reminder), round 9 (7 tasks), recorded 2026-12-22 – 2026-12-23; Freefall's: round 4 (7 tasks), round 1 (Turn on Dark Mode, Play 2048 in Chrome, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-19 for Skydive and Freefall.",
  "page": "https://openskydive.bot/benchmarks-everyday.html",
  "json": "https://openskydive.bot/benchmarks/everyday.json",
  "markdown": "https://openskydive.bot/benchmarks/everyday.md",
- "date_modified": "2026-12-22",
- "round": 9,
+ "date_modified": "2026-12-23",
+ "round": 10,
  "method": {
   "same_instruction": true,
   "takes_per_tool_and_task": {
@@ -42,6 +42,7 @@
    "id": "osd",
    "name": "OpenSkydive",
    "versions": [
+    "0.1.47",
     "0.1.39 (commit 352feb01)"
    ],
    "models": [
@@ -49,9 +50,10 @@
    ],
    "input_mode": "api",
    "input": "instruction sent to its built-in planner",
-   "round": 9,
+   "round": 10,
    "recorded": [
-    "2026-12-22"
+    "2026-12-22",
+    "2026-12-23"
    ],
    "passes": 10,
    "total": 10,
@@ -108,18 +110,18 @@
    "instruction": "Turn on Dark Mode.",
    "readback_criterion": "defaults read -g AppleInterfaceStyle returns Dark.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-dark-mode.html",
-   "clip": "dark-mode-1824a290",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-1824a290.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/dark-mode-1824a290.jpg",
+   "clip": "dark-mode-0229c62f",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-0229c62f.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/dark-mode-0229c62f.jpg",
    "duration_seconds": 14,
    "duration": "PT14S",
    "results": [
     {
      "tool": "osd",
      "pass": true,
-     "seconds": 2.1,
-     "time_label": "2.1 s",
-     "reason": "Readback: AppleInterfaceStyle Dark"
+     "seconds": 2,
+     "time_label": "2 s ±4",
+     "reason": "Readback: AppleInterfaceStyle Dark. Retaken on v0.1.47 with System Settings > Appearance open at t=0, matching Skydive's and Freefall's starting state in their recordings. On this median take, defaults read waited 3.4 s on macOS during the appearance switch (±4 s); the other two takes read back in < 0.04 s (1.8 s and 2.3 s)."
     },
     {
      "tool": "skydive",
@@ -166,6 +168,11 @@
      "round": 9,
      "pass": true,
      "seconds": 2.1
+    },
+    {
+     "round": 10,
+     "pass": true,
+     "seconds": 2
     }
    ]
   },
@@ -233,6 +240,11 @@
      "round": 9,
      "pass": true,
      "seconds": 6.3
+    },
+    {
+     "round": 10,
+     "pass": null,
+     "seconds": null
     }
    ]
   },
@@ -300,6 +312,11 @@
      "round": 9,
      "pass": true,
      "seconds": 6.3
+    },
+    {
+     "round": 10,
+     "pass": null,
+     "seconds": null
     }
    ]
   },
@@ -367,6 +384,11 @@
      "round": 9,
      "pass": true,
      "seconds": 3.8
+    },
+    {
+     "round": 10,
+     "pass": null,
+     "seconds": null
     }
    ]
   },
@@ -434,6 +456,11 @@
      "round": 9,
      "pass": true,
      "seconds": 4.2
+    },
+    {
+     "round": 10,
+     "pass": null,
+     "seconds": null
     }
    ]
   },
@@ -501,6 +528,11 @@
      "round": 9,
      "pass": true,
      "seconds": 7.6
+    },
+    {
+     "round": 10,
+     "pass": null,
+     "seconds": null
     }
    ]
   },
@@ -510,9 +542,9 @@
    "instruction": "Create a shortcut named 'Say Hello' that shows the text Hello.",
    "readback_criterion": "The Shortcuts database holds \"Say Hello\" with a show action and the text Hello.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
-   "clip": "shortcuts-build-dcfc7cfa",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-dcfc7cfa.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/shortcuts-build-dcfc7cfa.jpg",
+   "clip": "shortcuts-build-df83cca0",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-df83cca0.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/shortcuts-build-df83cca0.jpg",
    "duration_seconds": 184.2,
    "duration": "PT3M4S",
    "results": [
@@ -568,6 +600,11 @@
      "round": 9,
      "pass": true,
      "seconds": 2.5
+    },
+    {
+     "round": 10,
+     "pass": null,
+     "seconds": null
     }
    ]
   },
@@ -635,6 +672,11 @@
      "round": 9,
      "pass": true,
      "seconds": 6.3
+    },
+    {
+     "round": 10,
+     "pass": null,
+     "seconds": null
     }
    ]
   },
@@ -644,18 +686,18 @@
    "instruction": "Copy the table from sales.pdf into a new Numbers sheet.",
    "readback_criterion": "An open Numbers table holds the same 12 values as the PDF's 4 × 3 table.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
-   "clip": "pdf-to-sheet-fa14cf57",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-fa14cf57.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/pdf-to-sheet-fa14cf57.jpg",
+   "clip": "pdf-to-sheet-75f87f68",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-75f87f68.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/pdf-to-sheet-75f87f68.jpg",
    "duration_seconds": 184.3,
    "duration": "PT3M4S",
    "results": [
     {
      "tool": "osd",
      "pass": true,
-     "seconds": 8,
-     "time_label": "8.0 s",
-     "reason": "Readback: Untitled: table found at row 1, column 1"
+     "seconds": 6.4,
+     "time_label": "6.4 s",
+     "reason": "Readback: Untitled, 4x3 table at row 1, column 1. Retaken on v0.1.47 so the Numbers table is visible in frame; after timing ends, the harness brings Numbers forward for the tail. One earlier passing take (7.8 s) is discarded because Numbers showed a leftover file-error dialog from round 9 covering the table."
     },
     {
      "tool": "skydive",
@@ -702,6 +744,11 @@
      "round": 9,
      "pass": true,
      "seconds": 8
+    },
+    {
+     "round": 10,
+     "pass": true,
+     "seconds": 6.4
     }
    ]
   },
@@ -711,18 +758,18 @@
    "instruction": "Add a reminder 'Call the dentist' for tomorrow at 9 AM.",
    "readback_criterion": "Reminders has an open \"Call the dentist\" due tomorrow at 09:00.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-reminder.html",
-   "clip": "reminder-34e5a085",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-34e5a085.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/reminder-34e5a085.jpg",
+   "clip": "reminder-705b8af7",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-705b8af7.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/reminder-705b8af7.jpg",
    "duration_seconds": 184,
    "duration": "PT3M4S",
    "results": [
     {
      "tool": "osd",
      "pass": true,
-     "seconds": 3,
+     "seconds": 3.3,
      "time_label": "3 s ±5",
-     "reason": "Readback: \"Call the dentist\" due tomorrow 09:00"
+     "reason": "Readback: \"Call the dentist\" due tomorrow 09:00. Retaken on v0.1.47, which adds new reminders to the list open in Reminders (OSD Compare) so the item shows on camera. One earlier passing take (3.3 s) is discarded because the Reminders window was hidden off-frame."
     },
     {
      "tool": "skydive",
@@ -769,6 +816,11 @@
      "round": 9,
      "pass": true,
      "seconds": 3
+    },
+    {
+     "round": 10,
+     "pass": true,
+     "seconds": 3.3
     }
    ]
   }
@@ -777,45 +829,49 @@
   {
    "tool": "osd",
    "tool_name": "OpenSkydive",
-   "version": "0.1.39 (commit 352feb01)",
+   "version": "0.1.47",
    "model": "Mars-2.0 Flare (low)",
    "input_mode": "api",
    "scenario_id": "dark-mode",
    "instruction": "Turn on Dark Mode.",
    "readback_criterion": "defaults read -g AppleInterfaceStyle returns Dark.",
    "pass": true,
-   "seconds": 2.1,
-   "ms": 2121,
+   "seconds": 2,
+   "ms": 2035,
    "timeout_s": 180,
-   "time_label": "2.1 s",
-   "readback_resolution_seconds": null,
+   "time_label": "2 s ±4",
+   "readback_resolution_seconds": 4,
    "speech_seconds": null,
-   "reason": "Readback: AppleInterfaceStyle Dark",
-   "reason_i18n": null,
+   "reason": "Readback: AppleInterfaceStyle Dark. Retaken on v0.1.47 with System Settings > Appearance open at t=0, matching Skydive's and Freefall's starting state in their recordings. On this median take, defaults read waited 3.4 s on macOS during the appearance switch (±4 s); the other two takes read back in < 0.04 s (1.8 s and 2.3 s).",
+   "reason_i18n": {
+    "en": "Readback: AppleInterfaceStyle Dark. Retaken on v0.1.47 with System Settings > Appearance open at t=0, matching Skydive's and Freefall's starting state in their recordings. On this median take, defaults read waited 3.4 s on macOS during the appearance switch (±4 s); the other two takes read back in < 0.04 s (1.8 s and 2.3 s).",
+    "zh-CN": "读回：AppleInterfaceStyle Dark。本项用 v0.1.47 重录，开局与 Skydive、Freefall 旧录制一致，均已打开系统设置「外观」页以展示浅色切深色。中位数这次的 defaults read 在系统切换外观时阻塞了 3.4 秒（因此标 ±4 秒）；另外两次读回均小于 0.04 秒（1.8 秒、2.3 秒）。",
+    "zh-TW": "讀回：AppleInterfaceStyle Dark。本項以 v0.1.47 重錄，起始狀態與 Skydive、Freefall 舊錄製一致，皆已開啟系統設定「外觀」頁以展示淺色切深色。中位數這次的 defaults read 在系統切換外觀時等待了 3.4 秒（因此標 ±4 秒）；另外兩次讀回皆小於 0.04 秒（1.8 秒、2.3 秒）。"
+   },
    "readback": "AppleInterfaceStyle Dark",
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-1824a290.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-0229c62f.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-dark-mode.html",
-   "round": 9,
-   "recorded_at": "2026-12-22T10:58:44.343Z",
+   "round": 10,
+   "recorded_at": "2026-12-23T04:43:15.219Z",
    "takes_in_round": [
     {
      "pass": true,
-     "seconds": 4.1,
-     "recorded_at": "2026-12-22T10:43:59.600Z"
+     "seconds": 1.8,
+     "recorded_at": "2026-12-23T04:30:46.461Z"
     },
     {
      "pass": true,
-     "seconds": 2.1,
-     "recorded_at": "2026-12-22T10:58:44.343Z"
+     "seconds": 2,
+     "recorded_at": "2026-12-23T04:43:15.219Z"
     },
     {
      "pass": true,
-     "seconds": 1.6,
-     "recorded_at": "2026-12-22T04:42:05.361Z"
+     "seconds": 2.3,
+     "recorded_at": "2026-12-23T04:50:36.979Z"
     }
    ]
   },
@@ -842,7 +898,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-1824a290.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-0229c62f.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-dark-mode.html",
    "round": 1,
    "recorded_at": "2026-12-17T11:21:33.480Z"
@@ -870,7 +926,7 @@
    "confirm_policy": "confirmations on (Freefall's default); nobody confirmed",
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-1824a290.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-0229c62f.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-dark-mode.html",
    "round": 1,
    "recorded_at": "2026-12-17T09:50:20.538Z"
@@ -1461,7 +1517,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-dcfc7cfa.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-df83cca0.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
    "round": 9,
    "recorded_at": "2026-12-22T10:38:44.445Z",
@@ -1506,7 +1562,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-dcfc7cfa.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-df83cca0.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
    "round": 1,
    "recorded_at": "2026-12-17T11:32:03.340Z"
@@ -1555,7 +1611,7 @@
     }
    ],
    "would_confirm_count": 4,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-dcfc7cfa.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-df83cca0.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
    "round": 4,
    "recorded_at": "2026-12-19T03:19:24.148Z"
@@ -1701,45 +1757,49 @@
   {
    "tool": "osd",
    "tool_name": "OpenSkydive",
-   "version": "0.1.39 (commit 352feb01)",
+   "version": "0.1.47",
    "model": "Mars-2.0 Flare (low)",
    "input_mode": "api",
    "scenario_id": "pdf-to-sheet",
    "instruction": "Copy the table from sales.pdf into a new Numbers sheet.",
    "readback_criterion": "An open Numbers table holds the same 12 values as the PDF's 4 × 3 table.",
    "pass": true,
-   "seconds": 8,
-   "ms": 8027,
+   "seconds": 6.4,
+   "ms": 6362,
    "timeout_s": 180,
-   "time_label": "8.0 s",
+   "time_label": "6.4 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "Readback: Untitled: table found at row 1, column 1",
-   "reason_i18n": null,
+   "reason": "Readback: Untitled, 4x3 table at row 1, column 1. Retaken on v0.1.47 so the Numbers table is visible in frame; after timing ends, the harness brings Numbers forward for the tail. One earlier passing take (7.8 s) is discarded because Numbers showed a leftover file-error dialog from round 9 covering the table.",
+   "reason_i18n": {
+    "en": "Readback: Untitled, 4x3 table at row 1, column 1. Retaken on v0.1.47 so the Numbers table is visible in frame; after timing ends, the harness brings Numbers forward for the tail. One earlier passing take (7.8 s) is discarded because Numbers showed a leftover file-error dialog from round 9 covering the table.",
+    "zh-CN": "读回：Untitled，第 1 行第 1 列匹配 4×3 表格。本项用 v0.1.47 重录以在画面中完整呈现 Numbers 表格；计时结束后，测试脚本把 Numbers 窗口调到前面以看清结果。另有一次通过（7.8 秒）已作废，因为 Numbers 弹出上一轮遗留的文件错误弹窗挡住表格。",
+    "zh-TW": "讀回：Untitled，第 1 列第 1 欄符合 4×3 表格。本項以 v0.1.47 重錄以在畫面中完整呈現 Numbers 表格；計時結束後，測試腳本將 Numbers 視窗帶到前景以看清結果。另有一次通過（7.8 秒）已作廢，因為 Numbers 跳出上一輪遺留的檔案錯誤對話框擋住表格。"
+   },
    "readback": "Untitled: table found at row 1, column 1",
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-fa14cf57.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-75f87f68.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
-   "round": 9,
-   "recorded_at": "2026-12-22T05:07:43.744Z",
+   "round": 10,
+   "recorded_at": "2026-12-23T04:48:07.820Z",
    "takes_in_round": [
     {
      "pass": true,
-     "seconds": 26.9,
-     "recorded_at": "2026-12-22T06:36:56.481Z"
+     "seconds": 6,
+     "recorded_at": "2026-12-23T04:35:40.608Z"
     },
     {
      "pass": true,
-     "seconds": 5.9,
-     "recorded_at": "2026-12-22T12:04:00.798Z"
+     "seconds": 8.8,
+     "recorded_at": "2026-12-23T04:40:42.860Z"
     },
     {
      "pass": true,
-     "seconds": 8,
-     "recorded_at": "2026-12-22T05:07:43.744Z"
+     "seconds": 6.4,
+     "recorded_at": "2026-12-23T04:48:07.820Z"
     }
    ]
   },
@@ -1766,7 +1826,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-fa14cf57.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-75f87f68.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
    "round": 1,
    "recorded_at": "2026-12-17T11:37:42.813Z"
@@ -1819,7 +1879,7 @@
     }
    ],
    "would_confirm_count": 5,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-fa14cf57.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-75f87f68.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
    "round": 4,
    "recorded_at": "2026-12-18T20:42:48.773Z"
@@ -1827,45 +1887,49 @@
   {
    "tool": "osd",
    "tool_name": "OpenSkydive",
-   "version": "0.1.39 (commit 352feb01)",
+   "version": "0.1.47",
    "model": "Mars-2.0 Flare (low)",
    "input_mode": "api",
    "scenario_id": "reminder",
    "instruction": "Add a reminder 'Call the dentist' for tomorrow at 9 AM.",
    "readback_criterion": "Reminders has an open \"Call the dentist\" due tomorrow at 09:00.",
    "pass": true,
-   "seconds": 3,
-   "ms": 3047,
+   "seconds": 3.3,
+   "ms": 3304,
    "timeout_s": 180,
    "time_label": "3 s ±5",
    "readback_resolution_seconds": 5,
    "speech_seconds": null,
-   "reason": "Readback: \"Call the dentist\" due tomorrow 09:00",
-   "reason_i18n": null,
+   "reason": "Readback: \"Call the dentist\" due tomorrow 09:00. Retaken on v0.1.47, which adds new reminders to the list open in Reminders (OSD Compare) so the item shows on camera. One earlier passing take (3.3 s) is discarded because the Reminders window was hidden off-frame.",
+   "reason_i18n": {
+    "en": "Readback: \"Call the dentist\" due tomorrow 09:00. Retaken on v0.1.47, which adds new reminders to the list open in Reminders (OSD Compare) so the item shows on camera. One earlier passing take (3.3 s) is discarded because the Reminders window was hidden off-frame.",
+    "zh-CN": "读回：“Call the dentist” 到期时间为明天 09:00。本项用 v0.1.47 重录（v0.1.45 起默认写入提醒事项当前打开的列表 OSD Compare），画面明确显示新增条目。另有一次通过（3.3 秒）已作废，因为当时提醒事项窗口处于隐藏状态未入画。",
+    "zh-TW": "讀回：「Call the dentist」到期時間為明天 09:00。本項以 v0.1.47 重錄（v0.1.45 起預設寫入提醒事項目前開啟的列表 OSD Compare），畫面明確顯示新增項目。另有一次通過（3.3 秒）已作廢，因為當時提醒事項視窗處於隱藏狀態未入畫。"
+   },
    "readback": "\"Call the dentist\" due tomorrow 09:00",
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-34e5a085.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-705b8af7.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-reminder.html",
-   "round": 9,
-   "recorded_at": "2026-12-22T06:42:36.915Z",
+   "round": 10,
+   "recorded_at": "2026-12-23T04:38:09.005Z",
    "takes_in_round": [
     {
      "pass": true,
-     "seconds": 3,
-     "recorded_at": "2026-12-22T06:42:36.915Z"
+     "seconds": 3.3,
+     "recorded_at": "2026-12-23T04:33:04.277Z"
     },
     {
      "pass": true,
-     "seconds": 3,
-     "recorded_at": "2026-12-22T12:19:36.013Z"
+     "seconds": 3.3,
+     "recorded_at": "2026-12-23T04:38:09.005Z"
     },
     {
      "pass": true,
-     "seconds": 10,
-     "recorded_at": "2026-12-22T10:36:03.744Z"
+     "seconds": 3.3,
+     "recorded_at": "2026-12-23T04:45:36.586Z"
     }
    ]
   },
@@ -1892,7 +1956,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-34e5a085.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-705b8af7.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-reminder.html",
    "round": 1,
    "recorded_at": "2026-12-17T14:17:04.171Z"
@@ -1941,7 +2005,7 @@
     }
    ],
    "would_confirm_count": 4,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-34e5a085.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-705b8af7.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-reminder.html",
    "round": 4,
    "recorded_at": "2026-12-18T20:25:09.303Z"
@@ -2276,26 +2340,40 @@
      "seconds": 3
     }
    }
+  },
+  {
+   "round": 10,
+   "passes": 3,
+   "takes": 3,
+   "takes_per_task": 3,
+   "versions": [
+    "0.1.47"
+   ],
+   "models": [
+    "Mars-2.0 Flare (low)"
+   ],
+   "results": {
+    "dark-mode": {
+     "pass": true,
+     "seconds": 2
+    },
+    "pdf-to-sheet": {
+     "pass": true,
+     "seconds": 6.4
+    },
+    "reminder": {
+     "pass": true,
+     "seconds": 3.3
+    }
+   }
   }
  ],
  "discarded_takes_by_reason": [
   {
    "tool": "osd",
    "reason": "stray_window",
-   "takes": 4,
-   "recorded": 4
-  },
-  {
-   "tool": "osd",
-   "reason": "harness",
    "takes": 2,
-   "recorded": 1
-  },
-  {
-   "tool": "osd",
-   "reason": "setup",
-   "takes": 1,
-   "recorded": 1
+   "recorded": 2
   },
   {
    "tool": "skydive",
@@ -2357,8 +2435,8 @@
   "macos_build": "26B131",
   "chip": "Apple M4 Max",
   "memory_gb": 128,
-  "node": "v26.8.1",
-  "scripts_commit": "37849a92a8ecc0d673b507981586aa4ed6f1542c"
+  "node": "v25.2.1",
+  "scripts_commit": "706cc28c94afa506d9b4a43b09e38d54bbcaee92"
  },
  "reproduce": {
   "harness": "https://github.com/Mars-CRM-Agent/OpenSkydive/tree/main/bench/compare-video",
@@ -2373,19 +2451,20 @@
  },
  "limits": [
   "Skydive and Freefall have one take per task, and a single run can be lucky or unlucky. OpenSkydive's newest round has 3 takes per task and shows the median one. Read the matrix as ten recorded examples, not as rates.",
-  "Skydive and Freefall were recorded on 2026-12-17 – 2026-12-19; OpenSkydive's takes on 2026-12-22, after fixes made between rounds. Model and app versions moved in that time.",
-  "OpenSkydive's takes come from round 9 (10 tasks): 1 build(s) and planner model(s) Mars-2.0 Flare (low). A task not yet recorded in the newest round keeps its previous take. Each take's round, build and model are listed with it.",
+  "Skydive and Freefall were recorded on 2026-12-17 – 2026-12-19; OpenSkydive's takes on 2026-12-22 – 2026-12-23, after fixes made between rounds. Model and app versions moved in that time.",
+  "OpenSkydive's takes come from round 10 (Turn on Dark Mode, Copy a PDF table into Numbers, Add a reminder), round 9 (7 tasks): 2 build(s) and planner model(s) Mars-2.0 Flare (low). A task not yet recorded in the newest round keeps its previous take. Each take's round, build and model are listed with it.",
   "The input routes differ: Skydive heard a synthetic voice, Freefall and OpenSkydive got text. A voice route can lose punctuation (see rename-files).",
   "Freefall's takes mix two settings: round 1 with confirmations on and nobody answering, round 4 with confirmations off. Each row says which; with a person approving each step it may behave differently again.",
   "The tasks follow what OpenAI and the press showed for Skydive at its launch (December 2026), not usage data. One Mac, macOS appearance and windows set up the same way for every take."
  ],
  "metrics": {
   "n": 10,
-  "round": 9,
+  "round": 10,
   "osdReps": 3,
-  "osdDates": "2026-12-22",
+  "osdDates": "2026-12-22 – 2026-12-23",
   "baseDates": "2026-12-17 – 2026-12-19",
   "osdBuilds": [
+   "0.1.47",
    "0.1.39 (commit 352feb01)"
   ],
   "osdModels": [
@@ -2393,18 +2472,23 @@
   ],
   "osdSplit": [
    {
-    "round": 9,
+    "round": 10,
     "ids": [
      "dark-mode",
+     "pdf-to-sheet",
+     "reminder"
+    ]
+   },
+   {
+    "round": 9,
+    "ids": [
      "game-2048",
      "html-page",
      "pages-letter",
      "keynote-chart",
      "quicktime-scrub",
      "shortcuts-build",
-     "rename-files",
-     "pdf-to-sheet",
-     "reminder"
+     "rename-files"
     ]
    }
   ],
@@ -2454,9 +2538,9 @@
  },
  "cost": {
   "schema": "openskydive-everyday-cost/1",
-  "measured": "2026-12-22",
+  "measured": "2026-12-23",
   "osd": {
-   "version": "0.1.39 (commit 352feb01)",
+   "version": "0.1.47, 0.1.39 (commit 352feb01)",
    "model": "Mars-2.0 Flare (low)",
    "takes_per_task": 3,
    "missing_usage": [],
@@ -2465,83 +2549,83 @@
      "id": "dark-mode",
      "takes": [
       {
-       "recorded_at": "2026-12-22T10:43:59.600Z",
+       "recorded_at": "2026-12-23T04:30:46.461Z",
        "pass": true,
-       "seconds": 4.1,
-       "run_id": "711913c1-86ec-4a5a-a35c-8cf127fe0da7",
-       "trace": "2026-12-22/184406-711913c1-86ec-4a5a-a35c-8cf127fe0da7.jsonl",
+       "seconds": 1.8,
+       "run_id": "19abddb2-edae-4744-9823-b868c0bf8688",
+       "trace": "2026-12-23/123055-19abddb2-edae-4744-9823-b868c0bf8688.jsonl",
        "model": "Mars-2.0 Flare",
-       "version": "0.1.38",
+       "version": "0.1.47",
        "requests": 1,
-       "input": 3068,
+       "input": 2957,
        "cached": 0,
        "output": 19,
-       "reasoning": 43,
-       "credits": 1.52,
+       "reasoning": 55,
+       "credits": 1.497,
        "ended": "stopped",
        "turn_inputs": [
-        3068
+        2957
        ]
       },
       {
-       "recorded_at": "2026-12-22T10:58:44.343Z",
+       "recorded_at": "2026-12-23T04:43:15.219Z",
        "pass": true,
-       "seconds": 2.1,
-       "run_id": "eaa25085-3a26-4ef0-9a6e-1ab3cba33ec1",
-       "trace": "2026-12-22/185850-eaa25085-3a26-4ef0-9a6e-1ab3cba33ec1.jsonl",
+       "seconds": 2,
+       "run_id": "05180aae-28c1-4e16-8f27-87840ae35482",
+       "trace": "2026-12-23/124323-05180aae-28c1-4e16-8f27-87840ae35482.jsonl",
        "model": "Mars-2.0 Flare",
-       "version": "0.1.38",
+       "version": "0.1.47",
        "requests": 1,
-       "input": 2941,
+       "input": 3045,
        "cached": 0,
        "output": 19,
-       "reasoning": 47,
-       "credits": 1.472,
+       "reasoning": 57,
+       "credits": 1.541,
        "ended": "stopped",
        "turn_inputs": [
-        2941
+        3045
        ]
       },
       {
-       "recorded_at": "2026-12-22T04:42:05.361Z",
+       "recorded_at": "2026-12-23T04:50:36.979Z",
        "pass": true,
-       "seconds": 1.6,
-       "run_id": "eb04ed4b-acd7-43ad-9214-53f2d265b986",
-       "trace": "2026-12-22/124211-eb04ed4b-acd7-43ad-9214-53f2d265b986.jsonl",
+       "seconds": 2.3,
+       "run_id": "f08a424f-9cbe-4fe4-97ed-1d28debf5ebd",
+       "trace": "2026-12-23/125042-f08a424f-9cbe-4fe4-97ed-1d28debf5ebd.jsonl",
        "model": "Mars-2.0 Flare",
-       "version": "0.1.38",
+       "version": "0.1.47",
        "requests": 1,
-       "input": 2917,
+       "input": 3037,
        "cached": 0,
        "output": 19,
-       "reasoning": 44,
-       "credits": 1.454,
+       "reasoning": 53,
+       "credits": 1.529,
        "ended": "stopped",
        "turn_inputs": [
-        2917
+        3037
        ]
       }
      ],
      "median": {
-      "recorded_at": "2026-12-22T10:58:44.343Z",
+      "recorded_at": "2026-12-23T04:50:36.979Z",
       "ended": "stopped",
       "requests": 1,
-      "input": 2941,
+      "input": 3037,
       "cached": 0,
-      "output": 66,
-      "credits": 1.47,
-      "usd": 0.0093,
+      "output": 72,
+      "credits": 1.53,
+      "usd": 0.0097,
       "closing": {
        "credits": 1.744,
-       "low": 0.834,
-       "high": 4.149,
+       "low": 0.86,
+       "high": 4.247,
        "basis": "own full run"
       },
       "with_closing": {
-       "credits": 3.22,
-       "low": 2.31,
-       "high": 5.62,
-       "usd": 0.0204
+       "credits": 3.27,
+       "low": 2.39,
+       "high": 5.78,
+       "usd": 0.0207
       }
      }
     },
@@ -3148,86 +3232,84 @@
      "id": "pdf-to-sheet",
      "takes": [
       {
-       "recorded_at": "2026-12-22T06:36:56.481Z",
+       "recorded_at": "2026-12-23T04:35:40.608Z",
        "pass": true,
-       "seconds": 26.9,
-       "run_id": "34a85a8a-222b-401e-b4f4-f176f78df3dd",
-       "trace": "2026-12-22/143708-34a85a8a-222b-401e-b4f4-f176f78df3dd.jsonl",
+       "seconds": 6,
+       "run_id": "9ec2c609-fdc8-462d-adf0-cd044adfb96a",
+       "trace": "2026-12-23/123551-9ec2c609-fdc8-462d-adf0-cd044adfb96a.jsonl",
        "model": "Mars-2.0 Flare",
-       "version": "0.1.38",
-       "requests": 2,
-       "input": 6995,
-       "cached": 1323,
-       "output": 111,
-       "reasoning": 243,
-       "credits": 3.379,
-       "ended": "stopped",
+       "version": "0.1.47",
+       "requests": 3,
+       "input": 11270,
+       "cached": 1398,
+       "output": 148,
+       "reasoning": 366,
+       "credits": 5.63,
+       "ended": "done",
        "turn_inputs": [
-        3380,
-        3615
+        3455,
+        3790,
+        4025
        ]
       },
       {
-       "recorded_at": "2026-12-22T12:04:00.798Z",
+       "recorded_at": "2026-12-23T04:40:42.860Z",
        "pass": true,
-       "seconds": 5.9,
-       "run_id": "2084a44a-2627-47e5-9cfa-09e277da950e",
-       "trace": "2026-12-22/200409-2084a44a-2627-47e5-9cfa-09e277da950e.jsonl",
+       "seconds": 8.8,
+       "run_id": "c61f56c9-7616-4a02-98a0-aafd5e8bd394",
+       "trace": "2026-12-23/124054-c61f56c9-7616-4a02-98a0-aafd5e8bd394.jsonl",
        "model": "Mars-2.0 Flare",
-       "version": "0.1.38",
-       "requests": 2,
-       "input": 7301,
-       "cached": 0,
-       "output": 111,
-       "reasoning": 354,
-       "credits": 4.332,
-       "ended": "stopped",
+       "version": "0.1.47",
+       "requests": 3,
+       "input": 15331,
+       "cached": 7235,
+       "output": 143,
+       "reasoning": 250,
+       "credits": 4.69,
+       "ended": "done",
        "turn_inputs": [
-        3491,
-        3810
+        3464,
+        5819,
+        6048
        ]
       },
       {
-       "recorded_at": "2026-12-22T05:07:43.744Z",
+       "recorded_at": "2026-12-23T04:48:07.820Z",
        "pass": true,
-       "seconds": 8,
-       "run_id": "bcdc61b5-acb2-4297-95ed-9986fd6a2ba6",
-       "trace": "2026-12-22/130752-bcdc61b5-acb2-4297-95ed-9986fd6a2ba6.jsonl",
+       "seconds": 6.4,
+       "run_id": "fe13cf74-2c69-403f-bae3-77f574685ac3",
+       "trace": "2026-12-23/124819-fe13cf74-2c69-403f-bae3-77f574685ac3.jsonl",
        "model": "Mars-2.0 Flare",
-       "version": "0.1.38",
-       "requests": 2,
-       "input": 7008,
-       "cached": 1338,
-       "output": 111,
-       "reasoning": 187,
-       "credits": 3.252,
-       "ended": "stopped",
+       "version": "0.1.47",
+       "requests": 3,
+       "input": 11158,
+       "cached": 1686,
+       "output": 134,
+       "reasoning": 341,
+       "credits": 5.369,
+       "ended": "done",
        "turn_inputs": [
-        3395,
-        3613
+        3442,
+        3735,
+        3981
        ]
       }
      ],
      "median": {
-      "recorded_at": "2026-12-22T06:36:56.481Z",
-      "ended": "stopped",
-      "requests": 2,
-      "input": 6995,
-      "cached": 1323,
-      "output": 354,
-      "credits": 3.38,
-      "usd": 0.0214,
-      "closing": {
-       "credits": 2.256,
-       "low": 1.019,
-       "high": 4.833,
-       "basis": "model"
-      },
+      "recorded_at": "2026-12-23T04:48:07.820Z",
+      "ended": "done",
+      "requests": 3,
+      "input": 11158,
+      "cached": 1686,
+      "output": 475,
+      "credits": 5.37,
+      "usd": 0.034,
+      "closing": null,
       "with_closing": {
-       "credits": 5.64,
-       "low": 4.4,
-       "high": 8.21,
-       "usd": 0.0357
+       "credits": 5.37,
+       "low": 5.37,
+       "high": 5.37,
+       "usd": 0.034
       }
      }
     },
@@ -3235,105 +3317,105 @@
      "id": "reminder",
      "takes": [
       {
-       "recorded_at": "2026-12-22T06:42:36.915Z",
+       "recorded_at": "2026-12-23T04:33:04.277Z",
        "pass": true,
-       "seconds": 3,
-       "run_id": "30acfdfa-895e-4daa-9b72-ae9c1c3ccff3",
-       "trace": "2026-12-22/144303-30acfdfa-895e-4daa-9b72-ae9c1c3ccff3.jsonl",
+       "seconds": 3.3,
+       "run_id": "5ec038b6-6cf0-4565-8c48-5045036594a6",
+       "trace": "2026-12-23/123323-5ec038b6-6cf0-4565-8c48-5045036594a6.jsonl",
        "model": "Mars-2.0 Flare",
-       "version": "0.1.38",
+       "version": "0.1.47",
        "requests": 2,
-       "input": 6268,
-       "cached": 0,
-       "output": 63,
-       "reasoning": 101,
-       "credits": 3.19,
-       "ended": "done",
-       "turn_inputs": [
-        3044,
-        3224
-       ]
-      },
-      {
-       "recorded_at": "2026-12-22T12:19:36.013Z",
-       "pass": true,
-       "seconds": 3,
-       "run_id": "8ea3243e-093d-4371-bfad-9257487aec72",
-       "trace": "2026-12-22/201950-8ea3243e-093d-4371-bfad-9257487aec72.jsonl",
-       "model": "Mars-2.0 Flare",
-       "version": "0.1.38",
-       "requests": 2,
-       "input": 6242,
-       "cached": 0,
-       "output": 65,
-       "reasoning": 82,
-       "credits": 3.14,
-       "ended": "done",
-       "turn_inputs": [
-        3040,
-        3202
-       ]
-      },
-      {
-       "recorded_at": "2026-12-22T10:36:03.744Z",
-       "pass": true,
-       "seconds": 10,
-       "run_id": "f8b128d7-57b1-41ef-9816-304884b125b2",
-       "trace": "2026-12-22/183618-f8b128d7-57b1-41ef-9816-304884b125b2.jsonl",
-       "model": "Mars-2.0 Flare",
-       "version": "0.1.38",
-       "requests": 2,
-       "input": 7060,
-       "cached": 1392,
+       "input": 6364,
+       "cached": 1041,
        "output": 63,
        "reasoning": 85,
-       "credits": 2.915,
+       "credits": 2.752,
        "ended": "done",
        "turn_inputs": [
-        3449,
-        3611
+        3098,
+        3266
+       ]
+      },
+      {
+       "recorded_at": "2026-12-23T04:38:09.005Z",
+       "pass": true,
+       "seconds": 3.3,
+       "run_id": "64978fb6-9856-4a95-ba46-1566ae71ad2a",
+       "trace": "2026-12-23/123824-64978fb6-9856-4a95-ba46-1566ae71ad2a.jsonl",
+       "model": "Mars-2.0 Flare",
+       "version": "0.1.47",
+       "requests": 2,
+       "input": 6399,
+       "cached": 0,
+       "output": 68,
+       "reasoning": 99,
+       "credits": 3.255,
+       "ended": "done",
+       "turn_inputs": [
+        3107,
+        3292
+       ]
+      },
+      {
+       "recorded_at": "2026-12-23T04:45:36.586Z",
+       "pass": true,
+       "seconds": 3.3,
+       "run_id": "2b2a6c64-cfa7-4ec9-992f-1a324bd12934",
+       "trace": "2026-12-23/124551-2b2a6c64-cfa7-4ec9-992f-1a324bd12934.jsonl",
+       "model": "Mars-2.0 Flare",
+       "version": "0.1.47",
+       "requests": 2,
+       "input": 6446,
+       "cached": 0,
+       "output": 68,
+       "reasoning": 82,
+       "credits": 3.238,
+       "ended": "done",
+       "turn_inputs": [
+        3139,
+        3307
        ]
       }
      ],
      "median": {
-      "recorded_at": "2026-12-22T12:19:36.013Z",
+      "recorded_at": "2026-12-23T04:45:36.586Z",
       "ended": "done",
       "requests": 2,
-      "input": 6242,
+      "input": 6446,
       "cached": 0,
-      "output": 147,
-      "credits": 3.14,
-      "usd": 0.0199,
+      "output": 150,
+      "credits": 3.24,
+      "usd": 0.0205,
       "closing": null,
       "with_closing": {
-       "credits": 3.14,
-       "low": 3.14,
-       "high": 3.14,
-       "usd": 0.0199
+       "credits": 3.24,
+       "low": 3.24,
+       "high": 3.24,
+       "usd": 0.0205
       }
      }
     }
    ],
    "total": {
-    "credits": 27.33,
-    "usd": 0.1731,
-    "closing_estimate": 21,
+    "credits": 29.48,
+    "usd": 0.1867,
+    "closing_estimate": 18.74,
     "with_closing": {
-     "credits": 48.34,
-     "low": 36.46,
-     "high": 70.97,
-     "usd": 0.3062
+     "credits": 48.22,
+     "low": 37.61,
+     "high": 68.39,
+     "usd": 0.3054
     }
    },
    "mean_per_task": {
-    "credits": 2.73,
-    "usd": 0.0173,
-    "closing_estimate": 2.1,
+    "credits": 2.95,
+    "usd": 0.0187,
+    "closing_estimate": 1.87,
     "with_closing": {
-     "credits": 4.83,
-     "low": 3.65,
-     "high": 7.1,
-     "usd": 0.0306
+     "credits": 4.82,
+     "low": 3.76,
+     "high": 6.84,
+     "usd": 0.0305
     }
    },
    "closing_calibration": {

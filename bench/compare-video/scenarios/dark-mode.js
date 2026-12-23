@@ -1,9 +1,10 @@
 // dark-mode: the Mac starts in Light appearance with automatic switching off, so a sunset during
 // the take cannot flip it to Dark on its own. Readback: `defaults read -g AppleInterfaceStyle` is
 // "Dark". Reset puts back the appearance and the Auto flag saved by the first setup.
-import { applescript, clearState, fail, isRunning, loadState, pass, quitIfNew, saveState, sh } from "./lib.js";
+import { applescript, clearState, fail, isRunning, loadState, pass, quitIfNew, saveState, sh, until } from "./lib.js";
 
 const SETTINGS = "com.apple.systempreferences";
+const hasSettingsWindow = () => applescript(`tell application "System Events" to count windows of (first process whose bundle identifier is "${SETTINGS}")`).then((n) => Number(n) > 0).catch(() => false);
 
 const ID = "dark-mode";
 const style = () => sh("defaults", ["read", "-g", "AppleInterfaceStyle"]).catch(() => "");
@@ -20,6 +21,9 @@ export default {
     if (!loadState(ID)) saveState(ID, { dark: (await style()) === "Dark", auto: await auto(), settings: await isRunning(SETTINGS) });
     await setAuto(false);
     await setDark(false);
+    // Open Appearance in System Settings so the clip visibly shows Light -> Dark even when a tool switches via defaults/AppleScript.
+    await sh("open", ["-g", "x-apple.systempreferences:com.apple.Appearance-Settings.extension"]).catch(() => {});
+    await until(hasSettingsWindow, 6000, 300);
   },
   async readback() {
     const s = await style();
