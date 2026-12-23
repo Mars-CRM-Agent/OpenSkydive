@@ -527,6 +527,11 @@ default, or Ollama, LM Studio, vLLM, llama.cpp or a hosted open-model gateway.
   bar, its answer card and task rows in proportion, text and size together, and keeps the size. The
   planner gets `resize_bar` once the user speaks about size; it opens `openskydive://scale`. In the bar,
   ⌘- / ⌘= / ⌘0 do the same, and Settings › General has a slider (70% to 160%).
+- **A command bar moved and locked by voice.** "移到左上角", "down a bit", "lock your position" or
+  "重置居中" move the bar, lock it where it is, or put it back at the top centre; the model decides by
+  meaning, with no word list (`place_bar`, `openskydive://set?barPlace=…`, `barNudge`, `barLocked`).
+  Dragging works as before and the place is remembered; while the bar is locked, a drag does not move it.
+  Settings › General has the same lock switch and a "Reset to center" button.
 - **Front only on request.** `activate_app` brings an app to the front. The model is offered it only
   after the user asks for that in words ("bring Calculator to the front", "把计算器切到前台"); otherwise
   every app stays in the background and an unrequested call is refused.
