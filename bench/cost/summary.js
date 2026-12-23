@@ -6,13 +6,13 @@
 //
 // Active minute = a run's wall time (POST to the run's end), so a slow model is not made cheap by
 // spreading the same tokens over more minutes: CNY per successful task is the first column to read.
-// Failed calls and the waits before their retries are taken out (outage.js), and reported as outage_s.
+// Failed calls, the waits before their retries and hung requests are taken out (outage.js), reported as outage_s.
 // Own-key cost: the vendor's list price (DeepSeek at its peak rate), cached tokens at the cache price.
 // Hosted (ember, flare, blaze): credits at list x3 with cached input billed at the cached rate
 // (production OPENSKYDIVE_CACHE_BILLING=on since 2026-12-21), plus full-priced for comparison; CNY at the Starter rate.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { outageMs } from "./outage.js";
+import { outageMs, stallMs } from "./outage.js";
 import { CNY_PER_CREDIT, HOSTED, costCny, hostedCredits } from "./prices.js";
 
 const args = process.argv.slice(2);
@@ -37,7 +37,7 @@ export function summarize(list) {
     const hosted = HOSTED[provider];
     const upstream = hosted?.upstream ?? model;
     const u = { input: sum(rs.map((r) => r.usage?.input)), cached: sum(rs.map((r) => r.usage?.cached)), output: sum(rs.map((r) => (r.usage?.output ?? 0) + (r.usage?.thoughts ?? 0))), requests: sum(rs.map((r) => r.usage?.requests)), bytes: sum(rs.map((r) => r.usage?.bytes)) };
-    const outage = sum(rs.map((r) => outageMs(r.trace)));
+    const outage = sum(rs.map((r) => outageMs(r.trace))) + stallMs(rs.map((r) => r.trace));
     const minutes = (sum(rs.map((r) => r.run_ms)) - outage) / 60000;
     const passes = rs.filter((r) => r.pass).length;
     const own = costCny(upstream, u);
