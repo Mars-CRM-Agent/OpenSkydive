@@ -13,7 +13,7 @@
 // config.json when picked, as Settings > Model > Live video adds it (app LiveVideo.swift / LiveVideoPane.cs); its key
 // comes from there or from the environment, and a missing key makes the run fall back to the cloud model (fallback.js).
 import { agentSettings, livePlanner, saveAgentSettings } from "./settings.js";
-import { readRoot } from "../providers.js";
+import { providersOf, readRoot } from "../providers.js";
 import { writeAtomic } from "../provider-keys.js";
 import { DOUBAO_MODEL } from "./doubao.js";
 import { reasoningLevels, reasoningLevel, CLAUDE_MODELS, CLAUDE_EFFORTS, DEFAULT_CLAUDE_EFFORT } from "./reasoning.js";
@@ -99,7 +99,8 @@ export function setDecider(runs, { decider, provider, bridge_id, claude_model, c
   return deciderInfo(runs);
 }
 
-// A live service picked before config.json lists it: its entry is added (file and memory), with no key in it.
+// A live service picked before config.json lists it: its entry is added (file and memory), with no key in it, after
+// the built-in preset when the file listed nothing, so it is never the only provider (issue #158).
 function addLiveService(runs, name) {
   const v = LIVE_SERVICES.find((x) => x.name === name);
   const cfg = runs.rt.cfg;
@@ -108,6 +109,6 @@ function addLiveService(runs, name) {
   cfg.providers = [...(cfg.providers ?? []), { ...entry, baseUrl: "" }];
   if (!cfg.file) return;
   const root = readRoot(cfg.file);
-  root.providers = [...(Array.isArray(root.providers) ? root.providers : []).filter((p) => p?.name !== name), entry];
+  root.providers = [...providersOf(root).filter((p) => p.name !== name), entry];
   writeAtomic(cfg.file, `${JSON.stringify(root, null, 2)}\n`, 0o644);
 }
