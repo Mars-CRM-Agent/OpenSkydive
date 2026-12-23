@@ -52,9 +52,9 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    | type | fields |
    |---|---|
    | `text` | `x`, `y` (top-left), `text` (lines split by `\n`), `size` (letter height in picture pixels, default 16, at most 30) |
-   | `line`, `arrow`, `underline` | `from`, `to` (`[x, y]`), `dashed`; an underline is moved just under the print it is on |
+   | `line`, `arrow`, `underline` | `from`, `to` (`[x, y]`), `dashed`; an underline takes `text` (below) |
    | `polyline` | `points` |
-   | `circle` | `x`, `y`, `r`, or `rx`, `ry` |
+   | `circle` | `x`, `y`, `r`, or `rx`, `ry`; takes `text` (below) |
    | `angle` | `x`, `y` (the vertex), `from`, `to` (a point on each ray), `r`, `label` |
    | `arc` | `x`, `y` (the centre), `from`, `to` (its ends; the smaller arc unless `major`), `label`; or `r`, `start`, `end` in degrees |
    | `polygon` | `points`, or `x`, `y`, `r`, `sides`, `rotate` and `labels` (one per vertex, first at the top, counter-clockwise) |
@@ -69,16 +69,25 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    The service maps each shape's centre to the screen and builds the shape there, so a hexagon stays regular
    whatever the picture's scale: macOS screen points with a top-left origin on the main display, Windows
    physical pixels, any display, any scale (`spaceOf`, tests in `test/board.test.js`).
-5. **Placement** before anything shows (`src/point/check.js`, `place.js`): a text block that covers print is
-   nudged a few points off it, or moved into the nearest empty area that holds it; an underline drops under
-   its line. A block over print that cannot be moved, a block over another block or over the axes, and an item
+5. **On the words** (`src/point/snap.js`): the look's words are recognized on the device while the planner thinks
+   (Apple Vision, `src/point/ocr-darwin.js`; Windows.Media.Ocr, `src/point/ocr-win32.js`; 0.3-0.9 s a look, so items
+   wait 0 ms in practice, at most 3 s). A circle or underline with `text` (the printed words it marks: "exhausted",
+   "C", a sentence) is drawn on them, and may leave its coordinates out when the text is printed once; a choice letter
+   goes round the printed option label ("B.") rather than the same letter inside a question. Without `text`, a small
+   circle goes round the word at its centre and an underline goes under the printed line it was drawn on, from the
+   first to the last word it covers. A sentence the planner filled in is found by its first and last words; one that
+   wraps gets one stroke per line.
+6. **Placement** before anything shows (`src/point/check.js`, `place.js`): a text block that covers print is
+   nudged a few points off it, or moved into the nearest empty area that holds it; a one-line answer goes onto the
+   blank it was meant for (an underline with nothing printed above it), centred and standing on the line; working
+   that starts in an empty area and runs onto the page is set smaller to fit (down to three quarters). A block over print that cannot be moved, a block over another block or over the axes, and an item
    off the picture are named to the planner, which may send the board once more with `clear: true` (once per
    look; after that the board stays as drawn).
-6. **The event**: one call is one `mark` event on `GET /events`:
+7. **The event**: one call is one `mark` event on `GET /events`:
    `{type: "mark", shape: "board", x, y, clear?, board: {id, paths: [{pts, color, width, fill?, fillColor?, dash?, item}], texts: [{x, y, lines, color, size, item}], anchor?}}`.
    A wipe alone is `{type: "mark", shape: "board", clear: true}`. Rings and pen strokes (`shape` ring, box,
    arrow, underline, cross, check, freehand) are unchanged (docs/point-shots.md).
-7. **The apps** draw it and keep it with its page:
+8. **The apps** draw it and keep it with its page:
    - macOS `BoardModel.swift`, `BoardOverlay.swift`, `BoardWatch.swift`: one click-through, non-activating panel
      per display; items fade in about 70 ms apart; text in the system font with a soft halo (dark under light
      colours, light under dark ones).
