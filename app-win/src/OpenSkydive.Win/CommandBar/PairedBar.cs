@@ -25,7 +25,7 @@ public static class PairedBar
     public static event Action<PairRequest>? Pair;
     public static event Action<string>? PairClosed;
 
-    public sealed record PairRequest(string Id, string ClientName, string Code, DateTime Expires);
+    public sealed record PairRequest(string Id, string ClientName, string Code, DateTime Expires, IReadOnlyList<string>? Scopes = null);
     public sealed record PairedApp(string Id, string Name, string? Platform, IReadOnlyList<string> Scopes, string Created);
 
     public static void Attach(HudWindow window, string serviceUrl, DispatcherQueue queue)
@@ -89,7 +89,8 @@ public static class PairedBar
                 case "pair":
                     var ttl = o.TryGetProperty("expires_in", out var e) && e.TryGetDouble(out var s) ? s : 120;
                     if (Str(o, "pair_id") is { } id && Str(o, "code") is { } code)
-                        Pair?.Invoke(new PairRequest(id, Str(o, "client_name") ?? "?", code, DateTime.UtcNow.AddSeconds(ttl)));
+                        Pair?.Invoke(new PairRequest(id, Str(o, "client_name") ?? "?", code, DateTime.UtcNow.AddSeconds(ttl),
+                            o.TryGetProperty("scopes", out var sc) && sc.ValueKind == JsonValueKind.Array ? sc.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : null));
                     break;
                 case "pair_closed":
                     if (Str(o, "pair_id") is { } closed) PairClosed?.Invoke(closed);

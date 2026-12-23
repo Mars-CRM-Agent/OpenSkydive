@@ -15,6 +15,7 @@ import { Handoff } from "../account/handoff.js";
 import { assertCanRun } from "../agent/permgate.js";
 import { MarsGuards } from "../mars/guards.js";
 
+const PAIRED_APPROVAL_S = 60;
 const NEW = /^\/(pair(\/.*)?|ui\/.+|account\/handoff\/(start|complete))$/;
 
 export function marsBridge({ rt, runs, port, stateDir, now, approvalMs, ackMs, store, marsFetch }) {
@@ -81,7 +82,10 @@ export function marsBridge({ rt, runs, port, stateDir, now, approvalMs, ackMs, s
     if (path === "/agent/task") {
       try { await assertCanRun(runs); } catch (e) { throw new ApiError(423, "permission_needed", e.message, { missing: e.extra?.missing ?? [] }); }
       let run;
-      try { run = runs.tasks.start(body, rec.client_name); } catch (e) { throw new ApiError(e.status ?? 400, e.status === 409 ? "run_in_progress" : "invalid_body", e.message, e.extra); }
+      // A paired app's task always holds each input step for its approval, and an unanswered step is denied after
+      // 60 s, as on its command bar: approve "none" and longer waits are not offered to a pairing.
+      const held = { ...body, approve: "acts", approval_seconds: Math.min(Number.isInteger(body.approval_seconds) ? body.approval_seconds : PAIRED_APPROVAL_S, PAIRED_APPROVAL_S) };
+      try { run = runs.tasks.start(held, rec.client_name); } catch (e) { throw new ApiError(e.status ?? 400, e.status === 409 ? "run_in_progress" : "invalid_body", e.message, e.extra); }
       events.own(rec.id, run.id);
       return send(res, 200, { run_id: run.id }), true;
     }

@@ -8,6 +8,9 @@ import { writeAtomic } from "../runtime-file.js";
 import { ApiError, PAIR_PREFIX } from "./guard.js";
 
 export const SCOPES = ["ui.command_bar", "account.handoff", "agent.task", "events", "mcp"];
+// What a pairing gets when it names no scopes. "mcp" only when asked for: MCP tool calls act at once, without the
+// per-step approval, so the pairing window says so whenever it is part of a request (docs/clients/pairing.md).
+export const DEFAULT_SCOPES = SCOPES.filter((s) => s !== "mcp");
 const KEEP_REVOKED = 50;
 
 export const tokenHash = (secret) => createHash("sha256").update(String(secret), "utf8").digest();

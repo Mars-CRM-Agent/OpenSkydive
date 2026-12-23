@@ -28,7 +28,7 @@ Find the service first with `runtime.json` and `GET /health` (`docs/clients/disc
 
 | Route | Request | Answer |
 |---|---|---|
-| `POST /pair/start` (no token) | `{client, client_name, client_version?, platform?: "mac"\|"windows", nonce, scopes?}`. `nonce` is 32 hex digits. `scopes` defaults to all five | `200 {pair_id, code, expires_in: 120}`. OpenSkydive shows its window: "Allow Mars to use OpenSkydive?", the 6-digit code, and **Deny** as the default button. Show the same code in your app |
+| `POST /pair/start` (no token) | `{client, client_name, client_version?, platform?: "mac"\|"windows", nonce, scopes?}`. `nonce` is 32 hex digits. `scopes` defaults to all but `mcp` | `200 {pair_id, code, expires_in: 120}`. OpenSkydive shows its window: "Allow Mars to use OpenSkydive?", the 6-digit code, and **Deny** as the default button. Show the same code in your app |
 | `GET /pair/{pair_id}?nonce=` (no token) | long poll, up to 30 s (`wait=<seconds>` for less) | `{state: "pending"\|"approved"\|"denied"}`. On the first `approved` answer also `token`, `token_id` and `scopes`; the token is never returned again. A wrong nonce gives `404`, an expired request `410 pair_expired` |
 
 - Errors: `429 pair_rate_limited` (one request waiting at a time, three starts a minute) and `503 app_unavailable`
@@ -36,9 +36,12 @@ Find the service first with `runtime.json` and `GET /health` (`docs/clients/disc
 - Scopes:
   - `ui.command_bar`: `POST /ui/command-bar`.
   - `account.handoff`: `/account/handoff/*`.
-  - `agent.task`: `/agent/task*`. `/agent/stop` stops only the runs this pairing started.
+  - `agent.task`: `/agent/task*`. A paired app's task always holds each input step for its approval (`approve` is
+    forced to `"acts"`, and an unanswered step is denied after at most 60 s). Only the pairing that started it may
+    approve. `/agent/stop` stops only the runs this pairing started.
   - `events`: `GET /events`, which carries only this pairing's bar sessions and runs.
-  - `mcp`: `/mcp`.
+  - `mcp`: `/mcp`, only when asked for by name. MCP tool calls act at once and are not held for approval, so the
+    pairing window says so whenever a request includes `mcp`. Mars's first version does not ask for it.
   - No scope reaches `/shutdown`, sign-out or settings.
 - Storage: OpenSkydive keeps only the token's SHA-256, in `pairing.json` in its state folder (owner-only). Keep the
   token in the Keychain (macOS) or Credential Manager (Windows). After `401 token_revoked`, pair again.

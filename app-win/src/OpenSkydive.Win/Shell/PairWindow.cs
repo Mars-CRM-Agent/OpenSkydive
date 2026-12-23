@@ -44,7 +44,7 @@ public sealed class PairWindow : Window
         var fg = new SolidColorBrush(WindowChrome.TextPrimary);
         var muted = new SolidColorBrush(WindowChrome.TextSecondary);
         var stack = new StackPanel { Spacing = 14, Padding = new Thickness(24, 44, 24, 24) };
-        stack.Children.Add(new FontIcon { Glyph = "\uE71B", FontSize = 32, Foreground = new SolidColorBrush(WindowChrome.BrandOrange), HorizontalAlignment = HorizontalAlignment.Center });
+        stack.Children.Add(LinkPlusIcon());
         stack.Children.Add(new TextBlock { Text = Loc.Format("Pair_Title", request.ClientName), FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = fg });
         var codeBox = new StackPanel { Spacing = 4 };
         codeBox.Children.Add(new TextBlock { Text = Loc.T("Pair_CodeLabel"), FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, Foreground = muted });
@@ -53,12 +53,17 @@ public sealed class PairWindow : Window
         stack.Children.Add(new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(0, 12, 0, 12), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(16, 255, 255, 255)), Child = codeBox });
         stack.Children.Add(new TextBlock { Text = Loc.Format("Pair_Check", request.ClientName), FontSize = 13, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = muted });
         stack.Children.Add(new TextBlock { Text = Loc.Format("Pair_Scope", request.ClientName), FontSize = 11, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = muted });
+        // MCP tool calls act at once: the per-step approval does not cover them (docs/clients/pairing.md).
+        if (request.Scopes?.Contains("mcp") == true)
+            stack.Children.Add(new TextBlock { Text = "\u26A0 " + Loc.T("Pair_McpNote"), FontSize = 11, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Foreground = new SolidColorBrush(WindowChrome.StatusAmber) });
         var buttons = new Grid { ColumnSpacing = 10 };
         buttons.ColumnDefinitions.Add(new ColumnDefinition());
         buttons.ColumnDefinitions.Add(new ColumnDefinition());
-        var allow = new Button { Content = Loc.T("Pair_Allow"), HorizontalAlignment = HorizontalAlignment.Stretch, Height = 34 };
+        var allow = new Button { Content = Loc.T("Pair_Allow"), HorizontalAlignment = HorizontalAlignment.Stretch, Height = 34, CornerRadius = new CornerRadius(7) };
         allow.Click += (_, _) => Answer(true);
-        var deny = new Button { Content = Loc.T("Pair_Deny"), HorizontalAlignment = HorizontalAlignment.Stretch, Height = 34, Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        // The default button in macOS's accent blue, as on the Mac (PairWindow.swift: .keyboardShortcut(.defaultAction)).
+        var deny = new Button { Content = Loc.T("Pair_Deny"), HorizontalAlignment = HorizontalAlignment.Stretch, Height = 34, CornerRadius = new CornerRadius(7),
+            Style = (Style)Application.Current.Resources["AccentButtonStyle"], Background = new SolidColorBrush(MacBlue), Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) };
         deny.Click += (_, _) => Answer(false);
         var enter = new KeyboardAccelerator { Key = VirtualKey.Enter };
         enter.Invoked += (_, e) => { e.Handled = true; Answer(false); };
@@ -77,6 +82,21 @@ public sealed class PairWindow : Window
             timer.Tick += (t, _) => { t.Stop(); CloseQuietly(); };
             timer.Start();
         }
+    }
+
+    // macOS's system blue in dark appearance (the Mac window's accent colour).
+    static readonly Windows.UI.Color MacBlue = WindowChrome.Hex(0x0A84FF);
+
+    /// The Mac's "link.badge.plus": a link with a filled plus badge at its lower right, in the same blue.
+    static FrameworkElement LinkPlusIcon()
+    {
+        var g = new Grid { Width = 44, Height = 40, HorizontalAlignment = HorizontalAlignment.Center };
+        g.Children.Add(new FontIcon { Glyph = "\uE71B", FontSize = 30, Foreground = new SolidColorBrush(MacBlue), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top });
+        var badge = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(MacBlue), BorderBrush = new SolidColorBrush(WindowChrome.BgWindow), BorderThickness = new Thickness(2),
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+            Child = new FontIcon { Glyph = "\uE710", FontSize = 9, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) } };
+        g.Children.Add(badge);
+        return g;
     }
 
     void Answer(bool allow)

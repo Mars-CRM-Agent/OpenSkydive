@@ -828,4 +828,5 @@
   <data name="Pair_ScopeSignIn" xml:space="preserve"><value>Sign-in</value></data>
   <data name="Pair_ScopeTasks" xml:space="preserve"><value>Tasks</value></data>
   <data name="Pair_ServiceUnreachable" xml:space="preserve"><value>the service is not reachable</value></data>
+  <data name="Pair_McpNote" xml:space="preserve"><value>It also asked to use OpenSkydive over MCP. Steps it takes that way run without asking you.</value></data>
 </root>

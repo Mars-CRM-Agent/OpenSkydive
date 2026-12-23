@@ -101,11 +101,14 @@ test("tokens: missing, unknown, revoked and out of scope", async () => {
     assert.deepEqual([other.status, other.body.error], [403, "token_scope_denied"], "no /shutdown, sign-out or settings");
     const mcp = await t.call("POST", "/mcp", { token: narrow.token, body: {} });
     assert.deepEqual([mcp.status, mcp.body.error], [403, "token_scope_denied"]);
-    const full = await pair(t);
-    assert.equal((await t.call("POST", "/mcp", { token: full.token, body: {} })).status, 299, "scope mcp reaches /mcp as an authorised call");
+    const plain = await pair(t);
+    const noMcp = await t.call("POST", "/mcp", { token: plain.token, body: {} });
+    assert.deepEqual([noMcp.status, noMcp.body.error], [403, "token_scope_denied"], "a pairing that names no scopes gets no mcp");
+    const full = await pair(t, { scopes: ["ui.command_bar", "account.handoff", "agent.task", "events", "mcp"] });
+    assert.equal((await t.call("POST", "/mcp", { token: full.token, body: {} })).status, 299, "scope mcp, when asked for, reaches /mcp as an authorised call");
     assert.equal(t.fallthrough.at(-1).auth.kind, "pair");
     const list = await t.call("GET", "/ui/paired", { headers: t.uiHeaders });
-    assert.equal(list.body.clients.length, 2);
+    assert.equal(list.body.clients.length, 3);
     assert.ok(!JSON.stringify(list.body).includes(full.token));
     await t.call("POST", "/ui/paired/revoke", { body: { id: full.id }, headers: t.uiHeaders });
     const revoked = await t.call("POST", "/ui/command-bar", { token: full.token, body: { region: "intl" } });
@@ -131,4 +134,19 @@ test("proof: right token and port only; a relaying impostor on another port fail
 test("proof test vector (docs/clients/pairing.md)", () => {
   const key = createHash("sha256").update("osd_pair_000000000000000000000000000000000000000000000000").digest();
   assert.equal(proofOf(key, 18790, "00112233445566778899aabbccddeeff"), "4c53b7860f907d6ed8ce4ddbea6c743c8a2b4de6738848af4de641afd1d62b83");
+});
+
+test("a paired token's /agent/task always waits for approval: approve none and long waits are overridden", async () => {
+  const t = await startBridge();
+  try {
+    const { token } = await pair(t);
+    const r = await t.call("POST", "/agent/task", { token, body: { instruction: "open Notes", apps: ["Notes"], approve: "none", approval_seconds: 900 } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const sent = t.runs.tasks.started.at(-1);
+    assert.deepEqual([sent.body.approve, sent.body.approval_seconds, sent.client], ["acts", 60, "Mars"]);
+    const other = await pair(t);
+    const steal = await t.call("POST", "/agent/task/approve", { token: other.token, body: { run_id: r.body.run_id, approval_id: "x", allow: true } });
+    assert.deepEqual([steal.status, steal.body.error], [403, "approver_mismatch"], "only the pairing that started it approves");
+    assert.equal(t.runs.tasks.approvals.length, 0);
+  } finally { await t.close(); }
 });
