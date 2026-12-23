@@ -19,7 +19,8 @@ enum OfflineLogs {
     }
 
     private static func run(_ args: [String], stdin: Data?) async throws -> Data {
-        guard let node = ServiceSupervisor.nodeBinary(), let script = ServiceSupervisor.serviceScript() else {
+        let found = await MainActor.run { (ServiceSupervisor.nodeBinary(), ServiceSupervisor.serviceScript()) }
+        guard let node = found.0, let script = found.1 else {
             throw AccountError(message: String(ui: "Node.js or the service files were not found"))
         }
         return try await withCheckedThrowingContinuation { cont in
