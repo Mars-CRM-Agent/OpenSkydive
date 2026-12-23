@@ -13,6 +13,7 @@ import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
 import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
 import { wantsBoard } from "../point/board-words.js";
+export { boardWords } from "../point/board-words.js";
 import { hiddenNativeTools, isNativeTool, nativeTools } from "./native-tools/index.js";
 
 // Shared with the channel tool of the same name (channel.js), so every decider reads one rule.

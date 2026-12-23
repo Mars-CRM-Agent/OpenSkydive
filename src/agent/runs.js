@@ -13,7 +13,7 @@ import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
 import { contextTokens } from "../config.js";
 import { Channel } from "./channel.js";
-import { wantsDraw, drawNote, osWords } from "./tools.js";
+import { wantsDraw, drawNote, osWords, boardWords } from "./tools.js";
 import { taskNotes } from "./notes.js";
 import { isLocal } from "../status.js";
 import { isCloud } from "../account/index.js";
@@ -154,7 +154,7 @@ export class RunManager {
     const fallback = this.brains.planner ? null : new CloudFallback({ provider: p, providers: this.rt.cfg.providers, account: this.rt.account, build: (c) => this.brain(c, settings) });
     const prev = this.active;
     if (prev && !prev.result) prev.stop();
-    const t = this.threads.pick(thread);
+    const t = this.threads.pick(boardWords(instruction) ? "new" : thread); // a screen-board request reads the screen afresh (point/board-words.js)
     const limits = limitsFor(contextTokens(p));
     // A picture needs a planner that can design one: a local model only says so (provider canDraw
     // overrides). "continue" on a drawing task keeps it a drawing task.
@@ -196,7 +196,7 @@ export class RunManager {
   delegate(instruction, { context, thread = "continue", settings = agentSettings(this.rt) } = {}) {
     const prev = this.active;
     if (prev && !prev.result) prev.stop();
-    const t = this.threads.pick(thread);
+    const t = this.threads.pick(boardWords(instruction) ? "new" : thread);
     let p = this.rt.cfg.provider;
     try { p = this.provider(undefined, settings); } catch { /* keep the vision provider */ }
     const limits = limitsFor(contextTokens(p));
