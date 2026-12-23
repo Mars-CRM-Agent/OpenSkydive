@@ -7,7 +7,7 @@ export async function lookFor(run, app, signal) {
   if (signal?.aborted || !run.rt?.run) return null;
   run.emit({ type: "tool", name: "observe", args: { app, screenshot: true, check: true }, state: "started" });
   const t0 = Date.now();
-  const out = await run.rt.run(() => run.observe({ app, screenshot: true }), { reset: false, app, owner: OWNER, label: `OpenSkydive check ${app}` })
+  const out = await run.rt.run(() => run.observe({ app, screenshot: true, check: true }), { reset: false, app, owner: OWNER, label: `OpenSkydive check ${app}` })
     .catch((e) => ({ text: `error: ${e.message}` }));
   run.emit({ type: "tool", name: "observe", state: out.state ? "done" : "failed", ms: Date.now() - t0, note: out.text.slice(0, 300), ...(out.timing && { timing: out.timing }) });
   if (out.state) run.latest?.set(app, out.state);

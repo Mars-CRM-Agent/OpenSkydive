@@ -28,7 +28,7 @@ import { observeApp } from "../screentext.js";
 import { laneOf } from "../tools.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
-import { showOpened } from "./front.js";
+import { showOpened } from "./front.js"; import { prefetchFor, UNCHANGED_SHOT } from "./prefetch.js";
 
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
 const KEEP = { reset: false }, OWNER = "openskydive:agent", STOPPED = "(Stopped by the user before finishing.)";
@@ -80,15 +80,15 @@ export class AgentRun {
     this.said.push(text); this.partial = ""; this.context = pointedContext(this.context, context); // a take may bring point shots (mark_screen)
     this.inbox.push(withContext(text, context));
     this.emit({ type: "status", state: "planning", message: "steered" });
-    this.ctl?.abort(new Error("steered"));
+    this.ctl?.abort(new Error("steered")); this.prefetch?.drop();
   }
 
-  stop() { this.stopped = true; this.ctl?.abort(new Error("stopped")); }
+  stop() { this.stopped = true; this.ctl?.abort(new Error("stopped")); this.prefetch?.drop(); }
   status(state, message) { this.emit({ type: "status", state, ...(message && { message }) }); }
 
   finish(ok, text, state = ok ? "done" : "error", message) {
     if (this.result) return this.result;
-    if (this.video) { this.stats.video_frames = this.video.sent; this.video.stop().catch(() => {}); }
+    if (this.video) { this.stats.video_frames = this.video.sent; this.video.stop().catch(() => {}); } if (this.prefetch) { this.stats.prefetch = this.prefetch.stats; this.prefetch.stop().catch(() => {}); } // prefetch.js, off by default
     this.brain.close?.(); // a realtime brain holds a session per run
     const t = this.thread; text = withBrowserNotice(text, this.said); // the one-time "browser control can be turned off" sentence
     if (this.runStart !== undefined) t.push({ role: "assistant", content: state === "stopped" ? STOPPED : answerTail(this, text) }, { kind: "answer", run: this.id });
@@ -127,7 +127,7 @@ export class AgentRun {
       const c = await this.preflight().catch((e) => ({ ok: false, code: "not_ready", message: e.message }));
       if (c?.ok === false) { this.code = c.code ?? "not_ready"; return this.finish(false, c.message || "OpenSkydive is not ready yet.", "error", c.message); }
     }
-    this.video = videoFor(this.brain, this.rt); // live frames of the app being worked on (video.js)
+    this.video = videoFor(this.brain, this.rt); this.prefetch = prefetchFor(this.prefetchOn, this.rt); // live frames (video.js); settled frames ready for the next observe (prefetch.js)
     const seen = this.screen ? await this.screen().catch(() => "") : "";
     t.push({ role: "user", content: (seen ? `${seen}\n` : "") + withContext(this.instruction, this.context) }, { kind: "instruction", run: this.id });
     this.status("planning");
@@ -219,7 +219,7 @@ export class AgentRun {
     return this.finish(false, text || `Paused: ${why}. Reply "continue" to resume.`, "error", `paused: ${why}`);
   }
 
-  saidMessages() { return this.said.map((content) => ({ role: "user", content })); }
+  saidMessages() { return this.said.map((content) => ({ role: "user", content })); } frameOpts() { return this.canDraw && (this.drawing || wantsDraw(this.saidMessages())) ? {} : { maxWidth: this.shots.maxWidth, format: "jpeg" }; } // what observe asks the helper for
 
   tools() {
     const all = toolsFor(this.saidMessages(), { canDraw: this.canDraw, drawing: this.drawing, canQuit: !!this.rt.engine?.x?.canQuit, shots: !!this.context?.point?.batch });
@@ -236,7 +236,7 @@ export class AgentRun {
     const p = guard && !guard[0](this.saidMessages()) ? { error: guard[1] } : await browserPlan(name, args, toPlan);
     const denied = p.error || !this.gate ? null : await this.gate(name, args, signal);
     if (signal.aborted) return { call, text: "cancelled: the user interrupted before this ran" };
-    this.emit({ type: "tool", name, args, state: "started" });
+    this.emit({ type: "tool", name, args, state: "started" }); if (!p.observe) this.prefetch?.drop(); // any other call may change a window
     this.status("acting", name);
     const t0 = Date.now();
     let out;
@@ -266,7 +266,7 @@ export class AgentRun {
     }
     if (out.state) this.latest.set(out.app, out.state);
     const ok = !out.text.startsWith("error") && !out.text.startsWith("failed");
-    if (ok && out.app) this.video?.watch(out.app);
+    if (ok && out.app) this.video?.watch(out.app); if (out.image && !p.observe) this.prefetch?.sentOther(); if (ok && p.plan && !signal.aborted) this.prefetch?.arm(out.app, this.frameOpts());
     const tool = p.observe ? "observe" : p.open ? "open_app" : p.plan ? "act" : null;
     if (tool) {
       const app = p.observe?.app ?? p.plan?.app ?? p.open;
@@ -277,12 +277,12 @@ export class AgentRun {
     return { call, ...out };
   }
 
-  async observe({ app, screenshot }) {
-    const drawMode = this.canDraw && (this.drawing || wantsDraw(this.saidMessages()));
-    const { text, png, timing } = await observeApp(this.rt.engine.x, { app, screenshot, ...(screenshot && !drawMode && { max_width: this.shots.maxWidth, format: "jpeg" }) }), f0 = Date.now();
-    const image = await this.shots.fit(app, png, { keepSize: quotesPixels(text) }); timing.fit_ms = Date.now() - f0;
+  async observe({ app, screenshot, check = false }) { // check: the answer check's own look (look.js), never sent to the planner
+    const o = this.frameOpts(), drawMode = !o.maxWidth, x = this.prefetch?.reader() ?? this.rt.engine.x; // through prefetch.js when on
+    const { text, png, timing } = await observeApp(x, { app, screenshot, ...(screenshot && !drawMode && { max_width: o.maxWidth, format: o.format }) }), f0 = Date.now();
+    const same = !check && this.prefetch?.unchanged(app, png), image = await this.shots.fit(app, png, { keepSize: quotesPixels(text) }); timing.fit_ms = Date.now() - f0; if (same) timing.unchanged = true;
     const canvas = png && drawMode ? canvasNote(png, this.shots.scaleOf(app)) : "";
-    return { app, text: `ok: state of ${app} follows`, state: canvas ? `${text}\n\n${canvas}` : text, image, timing };
+    return { app, text: same ? `ok: state of ${app} follows. ${UNCHANGED_SHOT(app)}` : `ok: state of ${app} follows`, state: canvas ? `${text}\n\n${canvas}` : text, image, ...(same && { unsent: true }), timing }; // unsent: the answer check still sees it
   }
 
   async plan(plan, signal, slot = 0, skipState = null) {

@@ -37,6 +37,7 @@ export function record(thread, text, results, seen, run) {
       thread.push({ role: "tool", tool_call_id: x.call.id, content: x.text }, { kind: "result", run });
     }
   });
-  const images = results.filter((x) => x.image).map((x) => ({ type: "image_url", image_url: { url: `data:${imageSize(x.image)?.mime ?? "image/jpeg"};base64,${x.image.toString("base64")}` } }));
+  // unsent: byte-identical to the newest screenshot the model has (prefetch.js), not uploaded again.
+  const images = results.filter((x) => x.image && !x.unsent).map((x) => ({ type: "image_url", image_url: { url: `data:${imageSize(x.image)?.mime ?? "image/jpeg"};base64,${x.image.toString("base64")}` } }));
   if (images.length) thread.push({ role: "user", content: [...images, { type: "text", text: "Screenshot of the window from the tool results above." }] }, { kind: "screenshot", run });
 }

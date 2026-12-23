@@ -123,6 +123,6 @@ export async function observeApp(x, { app, screenshot = false, ocr, max_width, f
     else png = (!reopened && preFrame ? await preFrame : null) ?? await x.frame(app, frameOpts);
   }
   if (png && x.lastBlank?.(app)) parts.push(BLANK);
-  const timing = { state_ms: t1 - t0, image_ms: Date.now() - t1 }; // the AX read; OCR and screenshot
+  const timing = { state_ms: t1 - t0, image_ms: Date.now() - t1, ...(png && { shot: true }) }; // the AX read; OCR and screenshot; whether a picture was read
   return { ax, text: parts.join("\n\n"), png, capture_id: x.lastCaptureId?.(app) ?? null, timing };
 }
