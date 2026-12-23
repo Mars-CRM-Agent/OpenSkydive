@@ -5,7 +5,8 @@
 //                                              notarized candidate of origin/main from a fresh clone (no push),
 //                                              plus its Windows installer built on OPENSKYDIVE_WIN_HOST
 //   node bin/release.js publish --version X --yes [--unsigned-windows] [--skip-oss]
-//                                              version commit, tag vX, GitHub release and OSS CDN mirror
+//                                              version commit, wait for its Windows tests (up to 40 min), then tag vX,
+//                                              GitHub release and OSS CDN mirror; nothing is tagged unless they passed
 //   node bin/release.js sync-cdn --version X   upload an already-published GitHub release's assets to OSS
 //   node bin/release.js windows --version X [--ref <rev>] [--out <dir>]
 //                                              trial Windows installer of any commit; touches no candidate

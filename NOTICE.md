@@ -54,3 +54,27 @@ FunAudioLLM (Alibaba Tongyi) mark for SenseVoice, the Qwen mark (Alibaba Cloud) 
 names are trademarks of their respective owners; OpenSkydive is not affiliated with or endorsed by
 them. The image files are in `app/Resources/Brands/`, taken from each maker's official website or
 GitHub organisation, and are not covered by this project's license.
+
+## Agent icons
+
+Settings > Connected Agents shows each agent with its own icon, only to say which agent a card sets up.
+The files are in `app/Resources/Brands/` (`<agent id>.png`, 256 px, the transparent margin of macOS app
+icons cropped, otherwise unchanged) and ship with the app; nothing is loaded at run time:
+
+| Agent | Owner | Source |
+|---|---|---|
+| Claude Code | Anthropic | the App Store icon of [Claude by Anthropic](https://apps.apple.com/us/app/id6473753684) (the Claude spark), with the macOS rounded-corner mask the App Store image lacks; Claude and the spark are trademarks of Anthropic, PBC ([trademark guidelines](https://www.anthropic.com/legal/trademark-guidelines)) |
+| Codex | OpenAI | the Codex icon in the ChatGPT desktop app (`icon-codex-light.png`); [openai.com/brand](https://openai.com/brand/) |
+| DeepSeek Harness | DeepSeek | `apps/desktop/resources/icon-macos.png` in [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) (its `BRAND_GUIDELINES.md`) |
+| OpenCode | Anomaly | `opencode-logo-light-square.png` from [opencode.ai/brand](https://opencode.ai/brand) |
+| Oh My Pi | can1357 | `site/public/favicon-512x512.png` in [can1357/oh-my-pi](https://github.com/can1357/oh-my-pi) |
+| OpenClaw | OpenClaw | the iOS app icon (`apps/ios/.../AppIcon.appiconset/1024.png`) in [openclaw/openclaw](https://github.com/openclaw/openclaw) |
+| Hermes Agent | Nous Research | the App Store icon of [Hermes Agent by Nous Research](https://apps.apple.com/us/app/id6807440627) |
+| WorkBuddy | Tencent | the WorkBuddy desktop app icon |
+| Cindy | XD | the Cindy desktop app icon |
+| Orca | Stably AI | the Orca desktop app icon |
+| Grok Bot | Anysphere | the Grok Bot desktop app icon |
+
+These names and icons are trademarks of their
+respective owners; OpenSkydive is not affiliated with or endorsed by them, and the files are not covered by this
+project's license.

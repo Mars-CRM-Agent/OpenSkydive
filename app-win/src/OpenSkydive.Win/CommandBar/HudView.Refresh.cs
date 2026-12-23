@@ -92,9 +92,9 @@ public sealed partial class HudView
         UIElement second;
         if (model.Health?.Models is { } m)
         {
-            // Every capsule fits its content (founder 2026-12-22, as macOS HUDView.status); a long name trims.
+            // The Agent capsule stretches to the speaker (as macOS HUDView.status): left and right outer gaps are both 8 DIP.
             var agentBtn = ControlPalette.CreateBareButton();
-            agentBtn.HorizontalAlignment = HorizontalAlignment.Left;
+            agentBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
             agentBtn.Content = MakeAgentPill(m.AgentGlyph, Loc.Format("Bar_AgentPill", AgentTitle(m.AgentLabel)), agentMenuOpen);
             agentBtn.Click += (_, _) => SetAgentMenuOpen(!agentMenuOpen);
             agentPill = agentBtn;
@@ -124,20 +124,20 @@ public sealed partial class HudView
     }
 
     static Grid MakeAgentPill(string glyph, string text, bool open) =>
-        MakeMenuPill(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = new SolidColorBrush(Colors.White) }, text, open, double.PositiveInfinity, double.PositiveInfinity);
+        MakeMenuPill(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = new SolidColorBrush(Colors.White) }, text, open, double.PositiveInfinity, double.PositiveInfinity, fills: true);
 
-    /// <summary>A capsule that fits its text and chevron; given less room, the text trims with an ellipsis.</summary>
-    static Grid MakeMenuPill(UIElement icon, string text, bool open, double maxWidth, double textMax)
+    /// <summary>`fills`: the capsule takes the row's remaining width, text left-aligned and the chevron at its right end; given less room, the text trims with an ellipsis.</summary>
+    static Grid MakeMenuPill(UIElement icon, string text, bool open, double maxWidth, double textMax, bool fills = false)
     {
         var host = new Grid
         {
             Height = 40,
             MaxWidth = maxWidth,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalAlignment = fills ? HorizontalAlignment.Stretch : HorizontalAlignment.Left,
             CornerRadius = new CornerRadius(20),
         };
         HudGlass.Dress(host, 20);
-        var row = new Grid { ColumnSpacing = 8, Padding = new Thickness(16, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+        var row = new Grid { ColumnSpacing = 8, Padding = new Thickness(16, 0, fills ? 16 : 14, 0), VerticalAlignment = VerticalAlignment.Center };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         // Star, not Auto: an Auto column measures its text without a limit, so the text was cut off instead of trimmed.
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -152,6 +152,7 @@ public sealed partial class HudView
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = 1,
             MaxWidth = textMax,
+            HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
         };
         var chevron = new FontIcon
