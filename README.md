@@ -323,6 +323,7 @@ Configuration lines and per-client guides are in [Connect your agent](#connect-y
 ## Built on OpenSkydive
 
 - **[Mars (MarsDataAI)](docs/clients/mars.md)** — Cloud assistant whose macOS background helper connects to local OpenSkydive over MCP and `POST /agent/task`, with per-computer opt-in and user confirmation gates before sensitive actions.
+- **[Find and install OpenSkydive from another app](docs/clients/discovery.md)** — `latest.json` (download URL, size, SHA-256, minimum OS, signature) and `runtime.json` (the running service's port, pid and app), for apps that install or reuse OpenSkydive.
 - **[Orca plugin (`mars-crm-agent.openskydive`)](docs/clients/orca.md)** — Declarative community-catalog plugin ([source](https://github.com/Mars-CRM-Agent/openskydive-orca)) that registers OpenSkydive's MCP endpoint for every agent Orca launches.
 - **Command-bar deciders ([Claude Code](docs/clients/claude-code-channel.md) · [Antigravity](docs/clients/antigravity.md))** — Hand command-bar tasks to a live Claude Code (`openskydive claude`) or Antigravity (`openskydive antigravity`) session over the local channel bridge, with the built-in planner as fallback.
 

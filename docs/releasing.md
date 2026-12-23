@@ -47,6 +47,11 @@ node bin/release.js discard           # drop a ready candidate
     `OPENSKYDIVE_OSS_ACCESS_KEY_ID` and `OPENSKYDIVE_OSS_ACCESS_KEY_SECRET` (or a local `~/.config/openskydive/release.json`
     outside the repository). When unconfigured, `publish` skips the OSS step cleanly; `node bin/release.js sync-cdn --version X.Y.Z`
     re-uploads an already-published GitHub release after verifying SHA-256 digests.
+  - `latest.json` is schema 2 (`docs/clients/discovery.md`): the legacy `mac` / `windows` keys the edge reads, plus
+    `platforms` with URL, size, SHA-256, minimum OS, CPUs and signature facts read from the release files. `publish` and
+    `sync-cdn` refuse to replace a newer manifest with an older version (`sync-cdn --force` overrides).
+    `node bin/release.js manifest --version X.Y.Z` builds it from a published release without uploading;
+    `node bin/release.js verify-manifest` downloads every URL it names and compares size and SHA-256.
 - `publish` refuses when `origin/main` moved after `prepare` (prepare again) or when the zip changed.
 - The candidate and its clone live in `~/.local/state/openskydive/release` (`OPENSKYDIVE_RELEASE_DIR` overrides).
 

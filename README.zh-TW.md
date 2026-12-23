@@ -282,6 +282,7 @@ OpenSkydive 不借用其他產品的執行環境，macOS 核心在本儲存庫�
 ## 基於 OpenSkydive 建置
 
 - **[Mars（MarsDataAI）](docs/clients/mars.md)** — 雲端助理，其 macOS 背景輔助程序透過 MCP 與 `POST /agent/task` 呼叫本機 OpenSkydive，依電腦個別開啟授權，並在敏感操作前請使用者確認。
+- **[從其他應用程式探索與安裝 OpenSkydive](docs/clients/discovery.md)** — `latest.json`（下載網址、大小、SHA-256、最低系統、簽章）與 `runtime.json`（執行中服務的連接埠、程序與應用程式路徑），供安裝或重複使用 OpenSkydive 的應用程式讀取。
 - **[Orca 外掛（`mars-crm-agent.openskydive`）](docs/clients/orca.md)** — 社群外掛目錄中的宣告式外掛（[原始碼](https://github.com/Mars-CRM-Agent/openskydive-orca)），為 Orca 啟動的每個 agent 自動註冊 OpenSkydive 的 MCP 端點。
 - **指令列決策器（[Claude Code](docs/clients/claude-code-channel.md) · [Antigravity](docs/clients/antigravity.md)）** — 透過本機通道橋接，將指令列任務交由執行中的 Claude Code（`openskydive claude`）或 Antigravity（`openskydive antigravity`）工作階段決策，未接入時由內建規劃器接手。
 

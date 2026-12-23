@@ -6,13 +6,22 @@
 //                                              plus its Windows installer built on OPENSKYDIVE_WIN_HOST
 //   node bin/release.js publish --version X --yes [--unsigned-windows] [--skip-oss]
 //                                              version commit, tag vX, GitHub release and OSS CDN mirror
-//   node bin/release.js sync-cdn --version X   upload an already-published GitHub release's assets to OSS
+//   node bin/release.js sync-cdn --version X [--force]
+//                                              upload an already-published GitHub release's assets to OSS
+//   node bin/release.js manifest --version X [--out <file>]
+//                                              dry run: latest.json from that GitHub release's files, no upload
+//   node bin/release.js verify-manifest [--url <latest.json url> | --file <path>] [--no-mirrors]
+//                                              download every URL the manifest names and compare size and sha256
 //   node bin/release.js windows --version X [--ref <rev>] [--out <dir>]
 //                                              trial Windows installer of any commit; touches no candidate
 //   node bin/release.js discard                drop the ready candidate
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { discard, prepare, publish, status, syncCdn, STATE } from "../src/release/run.js";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { currentManifest, verifyManifest } from "../src/release/latest.js";
+import { MANIFEST_URL } from "../src/release/manifest.js";
+import { discard, manifestOf, prepare, publish, status, syncCdn, STATE } from "../src/release/run.js";
 import { buildWindows } from "../src/release/windows.js";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -34,7 +43,22 @@ try {
   } else if (command === "sync-cdn") {
     const version = value("--version");
     if (!version) throw new Error("sync-cdn needs --version <x.y.z>");
-    print(await syncCdn(version));
+    print(await syncCdn(repo, version, { force: flag("--force") }));
+  } else if (command === "manifest") {
+    const version = value("--version");
+    if (!version) throw new Error("manifest needs --version <x.y.z>");
+    const dir = mkdtempSync(join(tmpdir(), `openskydive-manifest-${version}-`));
+    try {
+      const { manifest } = manifestOf(repo, version, dir);
+      if (value("--out")) writeFileSync(resolve(value("--out")), `${JSON.stringify(manifest, null, 2)}\n`);
+      print(manifest);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  } else if (command === "verify-manifest") {
+    const manifest = value("--file") ? JSON.parse(readFileSync(resolve(value("--file")), "utf8")) : await currentManifest(value("--url") ?? MANIFEST_URL);
+    if (!manifest) throw new Error(`no manifest at ${value("--url") ?? MANIFEST_URL}`);
+    const result = await verifyManifest(manifest, { mirrors: !flag("--no-mirrors") });
+    print(result);
+    if (!result.ok) process.exitCode = 1;
   } else if (command === "windows") {
     const version = value("--version");
     if (!version) throw new Error("windows needs --version <x.y.z>");
@@ -44,7 +68,7 @@ try {
   } else if (command === "discard") {
     print(discard());
   } else {
-    console.error("usage: node bin/release.js status [--json] | prepare [--notes-only] [--no-windows] | publish --version X --yes [--unsigned-windows] [--skip-oss] | sync-cdn --version X | windows --version X [--ref <rev>] [--out <dir>] | discard");
+    console.error("usage: node bin/release.js status [--json] | prepare [--notes-only] [--no-windows] | publish --version X --yes [--unsigned-windows] [--skip-oss] | sync-cdn --version X [--force] | manifest --version X [--out <file>] | verify-manifest [--url U | --file F] [--no-mirrors] | windows --version X [--ref <rev>] [--out <dir>] | discard");
     process.exit(2);
   }
 } catch (error) {
