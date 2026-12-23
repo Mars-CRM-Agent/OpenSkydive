@@ -177,3 +177,117 @@ test("queue --app on Windows keys apps as trust does and leaves the start to the
   assert.match(said.join("\n"), /left for the helper to start in the background/);
   assert.equal(await queueCommand(["--app", "a/b?c", "--", process.execPath, "-e", "0"], { dir, approvals, os }), 2);
 });
+
+test("ps start time is cached across polls, trimmed, and re-verified fresh before acquiring lock", async () => {
+  const dir = scratch();
+  mkdirSync(dir, { recursive: true });
+  let clock = 1000;
+  const calls = [];
+  const starts = new Map([[101, "Wed Dec 23 18:00:00 2026   \n"], [process.pid, "Wed Dec 23 18:01:00 2026  "]]);
+  const alivePids = new Set([101, process.pid]);
+  const getStart = (pid) => { calls.push(pid); return starts.get(pid) ?? null; };
+  const killCheck = (pid) => alivePids.has(pid);
+
+  // Holder 101 holds the lock; ticket has trimmed start while ps returns trailing spaces.
+  const hTicket = { pid: 101, start: "Wed Dec 23 18:00:00 2026", label: "H", at: new Date().toISOString() };
+  writeFileSync(join(dir, "0000000000001-101.json"), JSON.stringify(hTicket));
+  writeFileSync(join(dir, HOLDER), JSON.stringify({ ...hTicket, ticket: "0000000000001-101.json" }));
+
+  const waiter = enterLiveQueue("W", { dir, pollMs: 20, log() {}, startCacheMs: 10_000, getStart, now: () => clock, killCheck });
+  await new Promise((ok) => setTimeout(ok, 180));
+  // Many 20ms polls ran, yet pid 101 was only queried once (cached for 10s) and self once on entry.
+  assert.equal(calls.filter((p) => p === 101).length, 1, `expected 1 ps for holder 101, got ${calls.filter((p) => p === 101).length}`);
+
+  // Holder exits: killCheck returns false -> dropped without any extra ps for 101; waiter re-verifies self fresh before tryHold.
+  const callsBeforeExit = calls.length;
+  alivePids.delete(101);
+  const release = await waiter;
+  assert.equal(calls.filter((p) => p === 101).length, 1, "dead holder needed no ps call");
+  assert.ok(calls.length > callsBeforeExit, "re-verified without cache before acquiring lock");
+  release();
+});
+
+test("pid reuse is detected within one cache TTL and never grants two locks", async () => {
+  const dir = scratch();
+  mkdirSync(dir, { recursive: true });
+  let clock = 1000;
+  let holderStart = "Wed Dec 23 18:00:00 2026";
+  const getStart = (pid) => (pid === 202 ? holderStart : "Wed Dec 23 18:01:00 2026");
+  const killCheck = () => true; // pid 202 stays alive (reused by another process)
+
+  const hTicket = { pid: 202, start: holderStart, label: "reused-holder", at: new Date().toISOString() };
+  writeFileSync(join(dir, "0000000000001-202.json"), JSON.stringify(hTicket));
+  writeFileSync(join(dir, HOLDER), JSON.stringify({ ...hTicket, ticket: "0000000000001-202.json" }));
+
+  let acquired = false;
+  const waiter = enterLiveQueue("W", { dir, pollMs: 20, log() {}, startCacheMs: 10_000, getStart, now: () => clock, killCheck })
+    .then((rel) => { acquired = true; return rel; });
+
+  await new Promise((ok) => setTimeout(ok, 80));
+  assert.equal(acquired, false, "must not acquire while holder is live");
+
+  // Simulate pid 202 reused by a new process with a different start time.
+  holderStart = "Wed Dec 23 18:05:00 2026";
+  await new Promise((ok) => setTimeout(ok, 60));
+  assert.equal(acquired, false, "within cache TTL wait continues safely without double lock");
+
+  // Advance clock past one cache TTL (10s): reuse is detected, stale lock reaped, waiter acquires.
+  clock += 10_001;
+  const release = await waiter;
+  assert.equal(acquired, true);
+  assert.equal(holderOf(dir, { getStart, killCheck })?.pid, process.pid);
+  release();
+});
+
+test("ticket file change invalidates cache and EPERM counts as alive", () => {
+  const dir = scratch();
+  mkdirSync(dir, { recursive: true });
+  const cache = new Map();
+  const seenFiles = new Map();
+  let psCalls = 0;
+  const getStart = () => { psCalls++; return "Wed Dec 23 18:00:00 2026 "; };
+  const killCheck = () => true; // simulates process.kill(pid,0) succeeding or EPERM
+  const opts = { cache, seenFiles, cacheMs: 10_000, getStart, now: () => 5000, killCheck };
+
+  const p = join(dir, "0000000000001-303.json");
+  writeFileSync(p, JSON.stringify({ pid: 303, start: "Wed Dec 23 18:00:00 2026", label: "v1" }));
+  assert.equal(listQueue(dir, opts).length, 1);
+  assert.equal(psCalls, 1);
+  assert.equal(listQueue(dir, opts).length, 1);
+  assert.equal(psCalls, 1, "unchanged file hits cache");
+
+  // Mutate the ticket file: must re-query ps even within TTL.
+  writeFileSync(p, JSON.stringify({ pid: 303, start: "Wed Dec 23 18:00:00 2026", label: "v2" }));
+  assert.equal(listQueue(dir, opts).length, 1);
+  assert.equal(psCalls, 2, "changed ticket file invalidated cache");
+});
+
+test("a waiter killed mid-wait is dropped and later waiters proceed in order", async () => {
+  const dir = scratch();
+  const out = join(scratch(), "log");
+  const releaseA = await enterLiveQueue("A", { dir, ...quiet });
+
+  // Spawn waiter B and kill it mid-wait before A releases.
+  const bCode = `import { enterLiveQueue } from ${JSON.stringify(MODULE)};
+    await enterLiveQueue("B", { dir: ${JSON.stringify(dir)}, pollMs: 30, log() {} });`;
+  const env = { ...process.env };
+  delete env[HELD_ENV];
+  delete env[SHARED_HELD_ENV];
+  const procB = spawn(process.execPath, ["--input-type=module", "-e", bCode], { env });
+  await new Promise((ok) => setTimeout(ok, 150));
+
+  const procC = holder(dir, out, "C", 50);
+  await new Promise((ok) => setTimeout(ok, 150));
+  assert.equal(listQueue(dir).length, 3, "A, B, C all queued");
+
+  procB.kill("SIGKILL");
+  await new Promise((ok) => procB.on("exit", ok));
+  releaseA();
+  await procC;
+
+  const lines = readFileSync(out, "utf8").trim().split("\n");
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /^start C /);
+  assert.match(lines[1], /^end C /);
+  assert.deepEqual(listQueue(dir), []);
+});

@@ -25,42 +25,84 @@ export const QUEUE_DIR = process.env.OPENSKYDIVE_QUEUE_DIR || join(platform.stat
 export const HELD_ENV = "OPENSKYDIVE_QUEUE_HELD";
 export const SHARED_HELD_ENV = "TEST_QUEUE_HELD";
 export const HOLDER = "holder.lock";
+export const START_CACHE_TTL_MS = 10_000;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const short = (s) => { const one = String(s ?? "").split(/\s+/).filter(Boolean).join(" "); return one.length <= 100 ? one : `${one.slice(0, 99)}…`; };
-const readJson = (path) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch { return null; } };
+const normStart = (s) => (typeof s === "string" ? s.trim() || null : null);
+const readFile = (path) => {
+  try {
+    const raw = readFileSync(path, "utf8");
+    return { data: JSON.parse(raw), raw };
+  } catch { return null; }
+};
+const readJson = (path) => readFile(path)?.data ?? null;
 
 // The process start time guards against pid reuse: a ticket is live only while the same process runs.
-export function startOf(pid) { return platform.processStart(pid); }
+export function startOf(pid) { return normStart(platform.processStart(pid)); }
 const SEP = platform.heldSeparator;
 
-function alive(t) {
-  try { process.kill(t.pid, 0); } catch (e) { if (e.code !== "EPERM") return false; }
-  return startOf(t.pid) === t.start;
+function isPidAlive(pid) {
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; }
+}
+
+function alive(t, opts = {}, filePath = null, raw = null) {
+  if (!t || typeof t.pid !== "number") return false;
+  const { cache, seenFiles, cacheMs = START_CACHE_TTL_MS, fresh = false, getStart = startOf, now = Date.now, killCheck = isPidAlive } = opts;
+  const want = normStart(t.start);
+  const key = want ? `${t.pid}\0${want}` : null;
+  if (!killCheck(t.pid)) {
+    if (cache && key) cache.delete(key);
+    if (seenFiles && filePath) seenFiles.delete(filePath);
+    return false;
+  }
+  if (!want) return false;
+  let fileChanged = false;
+  if (seenFiles && filePath && raw !== null) {
+    const prev = seenFiles.get(filePath);
+    if (prev !== undefined && prev !== raw) fileChanged = true;
+    seenFiles.set(filePath, raw);
+  }
+  if (!fresh && !fileChanged && cache && cacheMs > 0) {
+    const hit = cache.get(key);
+    if (hit !== undefined && (now() - hit) < cacheMs) return true;
+  }
+  const cur = normStart(getStart(t.pid));
+  if (cur === want) {
+    if (cache) cache.set(key, now());
+    return true;
+  }
+  if (cache) cache.delete(key);
+  if (seenFiles && filePath) seenFiles.delete(filePath);
+  return false;
 }
 
 // Live tickets in queue order; dead ones are removed on the way.
-export function listQueue(dir = QUEUE_DIR) {
+export function listQueue(dir = QUEUE_DIR, opts = {}) {
   let names;
   try { names = readdirSync(dir).filter((n) => n.endsWith(".json")).sort(); } catch { return []; }
   const out = [];
   for (const name of names) {
-    const t = readJson(join(dir, name));
-    if (!t) continue;
-    if (alive(t)) out.push({ ...t, name });
-    else try { unlinkSync(join(dir, name)); } catch { /* another waiter removed it */ }
+    const p = join(dir, name);
+    const entry = readFile(p);
+    if (!entry) continue;
+    if (alive(entry.data, opts, p, entry.raw)) out.push({ ...entry.data, name });
+    else try { unlinkSync(p); } catch { /* another waiter removed it */ }
   }
   return out;
 }
 
 // The live holder, or null; a dead holder's lock is reaped on the way.
-export function holderOf(dir = QUEUE_DIR) {
-  const h = readJson(join(dir, HOLDER));
-  if (!h || alive(h)) return h;
+export function holderOf(dir = QUEUE_DIR, opts = {}) {
+  const p = join(dir, HOLDER);
+  const entry = readFile(p);
+  if (!entry) return null;
+  const h = entry.data;
+  if (alive(h, opts, p, entry.raw)) return h;
   const aside = join(dir, `.reap-${process.pid}-${Date.now()}`);
-  try { renameSync(join(dir, HOLDER), aside); } catch { return null; }
+  try { renameSync(p, aside); } catch { return null; }
   const got = readJson(aside);
   // Between the read and the rename a new holder may have taken the lock: put that one back.
-  if (got && (got.pid !== h.pid || got.start !== h.start)) try { linkSync(aside, join(dir, HOLDER)); } catch { /* taken again */ }
+  if (got && (got.pid !== h.pid || normStart(got.start) !== normStart(h.start))) try { linkSync(aside, p); } catch { /* taken again */ }
   try { unlinkSync(aside); } catch { /* gone */ }
   return null;
 }
@@ -72,8 +114,8 @@ export function tryHold(dir, name, ticket) {
 }
 
 const heldEntry = (dir, name) => `${realpathSync(dir)}/${name}`;
-function heldByAncestor(dir) {
-  const h = holderOf(dir);
+function heldByAncestor(dir, opts = {}) {
+  const h = holderOf(dir, opts);
   if (!h) return false;
   if (process.env[HELD_ENV] === h.ticket) return true;
   try { return (process.env[SHARED_HELD_ENV] ?? "").split(SEP).includes(heldEntry(dir, h.ticket)); } catch { return false; }
@@ -81,14 +123,23 @@ function heldByAncestor(dir) {
 
 // Waits until this process holds the queue; resolves a release function. Releases on exit, and
 // unless `signals` is false on SIGINT/SIGTERM/SIGHUP (then re-raises the signal).
-export async function enterLiveQueue(label, { dir = QUEUE_DIR, pollMs = 500, log = (m) => console.error(m), signals = true } = {}) {
-  if (heldByAncestor(dir)) return () => {};
+export async function enterLiveQueue(label, { dir = QUEUE_DIR, pollMs = 500, log = (m) => console.error(m), signals = true, startCacheMs = START_CACHE_TTL_MS, getStart = startOf, now = Date.now, killCheck = isPidAlive } = {}) {
+  const cache = new Map();
+  const seenFiles = new Map();
+  const checkOpts = { cache, seenFiles, cacheMs: startCacheMs, getStart, now, killCheck };
+  if (heldByAncestor(dir, checkOpts)) return () => {};
   mkdirSync(dir, { recursive: true });
-  const ticket = { pid: process.pid, start: startOf(process.pid), label, cwd: process.cwd(), at: new Date().toISOString() };
+  const myStart = normStart(getStart(process.pid));
+  const ticket = { pid: process.pid, start: myStart, label, cwd: process.cwd(), at: new Date().toISOString() };
   const name = `${String(Date.now()).padStart(13, "0")}-${process.pid}.json`;
   const path = join(dir, name);
-  writeFileSync(`${path}.tmp`, JSON.stringify(ticket));
+  const ticketRaw = JSON.stringify(ticket);
+  writeFileSync(`${path}.tmp`, ticketRaw);
   renameSync(`${path}.tmp`, path);
+  if (myStart) {
+    cache.set(`${process.pid}\0${myStart}`, now());
+    seenFiles.set(path, ticketRaw);
+  }
   const shared = process.env[SHARED_HELD_ENV];
   let released = false;
   const release = () => {
@@ -107,11 +158,19 @@ export async function enterLiveQueue(label, { dir = QUEUE_DIR, pollMs = 500, log
   const t0 = Date.now();
   let shown = null;
   for (;;) {
-    const q = listQueue(dir);
+    const q = listQueue(dir, checkOpts);
     const i = q.findIndex((t) => t.name === name);
     if (i < 0) { release(); throw new Error(`live queue ticket ${path} vanished`); }
-    const h = holderOf(dir);
-    if (i === 0 && !h && tryHold(dir, name, ticket)) break;
+    const h = holderOf(dir, checkOpts);
+    if (i === 0 && !h) {
+      // Re-verify head and holder without cache before acquiring the lock.
+      const freshOpts = { ...checkOpts, fresh: true };
+      const fq = listQueue(dir, freshOpts);
+      const fi = fq.findIndex((t) => t.name === name);
+      if (fi < 0) { release(); throw new Error(`live queue ticket ${path} vanished`); }
+      const fh = holderOf(dir, freshOpts);
+      if (fi === 0 && !fh && tryHold(dir, name, ticket)) break;
+    }
     const ahead = h && h.ticket !== name ? h : q[0];
     if (shown !== (ahead.ticket ?? ahead.name)) {
       shown = ahead.ticket ?? ahead.name;
