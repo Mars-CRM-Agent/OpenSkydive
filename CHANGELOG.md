@@ -3,6 +3,22 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.48](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.48) - 2026-12-23
+
+### New
+
+- **Choose OpenSkydive's voice:** Settings › Voice has a new Voices list, and the voice menu in the command bar has a Voice output section. Each voice shows its name, whether it is female or male, and its style (for example Aurora, female, calm; Cedar, male, steady), with a Preview button to hear it before you pick it. Your choice is kept after a restart.
+- **Switch voice by talking:** say "switch to a female voice", "switch to a male voice" or a voice's name (in Chinese, 「换成女声」「换成男声」「换成雪松」), and OpenSkydive confirms in the new voice.
+- **Spoken feedback without live video:** with live video off, OpenSkydive now reads its short progress and result lines aloud in your chosen voice through your signed-in account. When the online voice is unavailable (offline, signed out, or out of credits), it stays silent and the command bar says why. It never falls back to a system voice.
+- **Pause before sending:** Settings › Voice has a "Send after a pause of" slider (default 2.0 s). In voice mode, OpenSkydive waits this long after you stop talking before it sends, so a short pause no longer sends half a sentence.
+- **Onboarding:** the permission and setup pages have a cleaner left-hand list and card backgrounds.
+
+### Fixed
+
+- **The app starts again when a live video service is the only model in config.json (#158):** before, such a configuration stopped the service from starting at all; it now starts and uses the built-in model for screenshots.
+- **Windows command bar glass (#149):** the command bar's glass no longer keeps showing an old copy of the desktop after windows behind it change. A dark edge can still appear briefly while the bar is being dragged; that is being worked on separately.
+- **Live video answers are always spoken:** when the live video model sent an answer as text without audio (seen on Windows), OpenSkydive now speaks it in your chosen voice instead of staying silent.
+
 ## [v0.1.47](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.47) - 2026-12-22
 
 ### Fixed
