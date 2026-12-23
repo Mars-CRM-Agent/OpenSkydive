@@ -3,7 +3,7 @@
 // with GET /pair/{id}?nonce= (long poll). At most one request waits at a time and three may start per minute.
 import { randomBytes, randomInt } from "node:crypto";
 import { ApiError } from "./guard.js";
-import { SCOPES, proofOf } from "./store.js";
+import { DEFAULT_SCOPES, SCOPES, proofOf } from "./store.js";
 
 export const PAIR_TTL_MS = 120_000;
 const POLL_MAX_MS = 30_000;
@@ -24,7 +24,7 @@ export class Pairing {
     const client = text(body.client, 40), name = text(body.client_name, 60);
     if (!client || !name || !HEX(32).test(String(body.nonce ?? ""))) throw new ApiError(400, "invalid_body", "client, client_name and a 32-hex-digit nonce are required");
     if (body.platform !== undefined && body.platform !== "mac" && body.platform !== "windows") throw new ApiError(400, "invalid_body", 'platform must be "mac" or "windows"');
-    const scopes = body.scopes === undefined ? SCOPES : body.scopes;
+    const scopes = body.scopes === undefined ? DEFAULT_SCOPES : body.scopes;
     if (!Array.isArray(scopes) || !scopes.length || !scopes.every((s) => SCOPES.includes(s))) throw new ApiError(400, "invalid_body", `scopes: any of ${SCOPES.join(", ")}`);
     this.sweep();
     const t = this.now();

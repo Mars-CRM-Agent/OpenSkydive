@@ -33,9 +33,17 @@ internal static class PairedAppsSection
             }
         }
         _ = Reload();
-        var reloadBtn = new Button { Content = Loc.T("Common_Reload") };
-        reloadBtn.Click += (_, _) => _ = Reload();
-        return [WindowChrome.MakeSectionLabel(Loc.T("Pair_ListTitle")), WindowChrome.MakeGroupedCard([listHost, reloadBtn])];
+        // As on the Mac: a refresh icon at the right of the section title, no button inside the card.
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new ColumnDefinition());
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.Children.Add(WindowChrome.MakeSectionLabel(Loc.T("Pair_ListTitle")));
+        var refresh = new Button { Content = new FontIcon { Glyph = "\uE72C", FontSize = 12 }, Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0), Padding = new Thickness(6), Margin = new Thickness(0, 6, 6, 0), VerticalAlignment = VerticalAlignment.Bottom };
+        ToolTipService.SetToolTip(refresh, Loc.T("Common_Reload"));
+        refresh.Click += (_, _) => _ = Reload();
+        Grid.SetColumn(refresh, 1);
+        header.Children.Add(refresh);
+        return [header, WindowChrome.MakeGroupedCard([listHost])];
     }
 
     static async Task Confirm(FrameworkElement anchor, PairedBar.PairedApp app, Func<Task> reload)

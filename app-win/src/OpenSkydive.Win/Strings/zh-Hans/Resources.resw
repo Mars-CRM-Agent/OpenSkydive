@@ -828,4 +828,5 @@
   <data name="Pair_ScopeSignIn" xml:space="preserve"><value>登录</value></data>
   <data name="Pair_ScopeTasks" xml:space="preserve"><value>任务</value></data>
   <data name="Pair_ServiceUnreachable" xml:space="preserve"><value>连不上服务</value></data>
+  <data name="Pair_McpNote" xml:space="preserve"><value>它还申请了通过 MCP 使用 OpenSkydive。经 MCP 执行的步骤不会先问你。</value></data>
 </root>

@@ -23,7 +23,7 @@ struct PairedAppsSection: View {
             }
             ForEach(apps) { app in
                 HStack(spacing: 10) {
-                    Image(systemName: "link").foregroundStyle(.secondary)
+                    Image(systemName: "link").foregroundColor(Color(nsColor: .secondaryLabelColor)) // .secondary drew white in light mode here
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: app.name).font(.system(size: 13, weight: .semibold))
                         Text("Paired \(app.created) · \(scopeLine(app))")

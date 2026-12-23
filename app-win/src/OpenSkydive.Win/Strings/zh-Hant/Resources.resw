@@ -828,4 +828,5 @@
   <data name="Pair_ScopeSignIn" xml:space="preserve"><value>登入</value></data>
   <data name="Pair_ScopeTasks" xml:space="preserve"><value>任務</value></data>
   <data name="Pair_ServiceUnreachable" xml:space="preserve"><value>連不上服務</value></data>
+  <data name="Pair_McpNote" xml:space="preserve"><value>它還申請了透過 MCP 使用 OpenSkydive。經 MCP 執行的步驟不會先詢問你。</value></data>
 </root>

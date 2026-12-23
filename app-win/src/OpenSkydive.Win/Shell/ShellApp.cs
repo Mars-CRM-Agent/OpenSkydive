@@ -227,10 +227,10 @@ public sealed partial class ShellApp : IDisposable
         switch (surface.ToLowerInvariant())
         {
             case "pair":
-                PairWindow.Present(new OpenSkydive.CommandBar.PairedBar.PairRequest("preview", "Mars", "482913", DateTime.MaxValue), decide: false);
+                PairWindow.Present(new OpenSkydive.CommandBar.PairedBar.PairRequest("preview", "Mars", "482913", DateTime.MaxValue, (ReadOption(args, "--pair-scopes") ?? "ui.command_bar,account.handoff,agent.task,events").Split(',')), decide: false);
                 break;
             case "paired":
-                OpenSkydive.Win.Settings.PairedAppsSection.Sample = [new("pair_preview", "Mars", "windows", ["ui.command_bar", "account.handoff", "agent.task", "events", "mcp"], "2026-12-23")];
+                OpenSkydive.Win.Settings.PairedAppsSection.Sample = [new("pair_preview", "Mars", "windows", ["ui.command_bar", "account.handoff", "agent.task", "events"], "2026-12-23")];
                 ShowSettings(SettingsPaneId.Agents);
                 break;
             case "onboarding":

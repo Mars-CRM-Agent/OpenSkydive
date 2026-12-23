@@ -33,6 +33,13 @@ struct PairView: View {
                 .font(.caption).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+            if request.scopes.contains("mcp") {
+                // MCP tool calls act at once: the per-step approval above does not cover them (docs/clients/pairing.md).
+                Label("It also asked to use OpenSkydive over MCP. Steps it takes that way run without asking you.", systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: 10) {
                 Button { answer(true) } label: { Text("Allow").frame(maxWidth: .infinity) }
                     .controlSize(.large)

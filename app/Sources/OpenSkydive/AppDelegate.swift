@@ -159,10 +159,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "notice": NoticeCenter.shared.start(base: supervisor.baseURL); Task { await NoticeCenter.shared.check(activate: false) }
         case "typing", "steer", "stopped", "finished", "output", "thinking", "nomodel", "permission": hud.show(takeKey: false); hud.model.preview(surface)
         case "companion": hud.companion.preview()
-        case "pair": PairWindow.shared.present(.init(id: "preview", clientName: "Mars", code: "482913", expires: .distantFuture), activate: false, decide: false)
+        case "pair": // In front (as a real request comes), so the capture shows Deny as the default button.
+            PairWindow.shared.present(.init(id: "preview", clientName: "Mars", code: "482913", expires: .distantFuture, scopes: launchOption("--pair-scopes")?.split(separator: ",").map(String.init) ?? ["ui.command_bar", "account.handoff", "agent.task", "events"]), activate: true, decide: false)
         case "paired":
-            PairedAppsSection.sample = [PairedApp(id: "pair_preview", name: "Mars", platform: "mac", scopes: ["ui.command_bar", "account.handoff", "agent.task", "events", "mcp"], created: "2026-12-23")]
-            AgentsSettings.startFilter = .connected // the cards that called OpenSkydive, so the Paired apps section is in view
+            PairedAppsSection.sample = [PairedApp(id: "pair_preview", name: "Mars", platform: "mac", scopes: ["ui.command_bar", "account.handoff", "agent.task", "events"], created: "2026-12-23")]
             SettingsView.request(.agents); showSettings(activate: false)
         case "draghelper":
             NSWorkspace.shared.open(Permission.accessibility.settingsURL, configuration: Self.background)

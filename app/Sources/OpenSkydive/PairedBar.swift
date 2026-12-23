@@ -24,6 +24,8 @@ final class PairedBar {
         let clientName: String
         let code: String
         let expires: Date
+        /// What it asked for (src/pair/store.js SCOPES); "mcp" is called out in the window.
+        var scopes: [String] = []
     }
 
     func start(base: URL, hud: HUDController) {
@@ -64,7 +66,7 @@ final class PairedBar {
         case "pair":
             guard let id = o["pair_id"] as? String, let code = o["code"] as? String else { return }
             let ttl = o["expires_in"] as? Double ?? 120
-            onPair?(PairRequest(id: id, clientName: o["client_name"] as? String ?? "?", code: code, expires: Date().addingTimeInterval(ttl)))
+            onPair?(PairRequest(id: id, clientName: o["client_name"] as? String ?? "?", code: code, expires: Date().addingTimeInterval(ttl), scopes: o["scopes"] as? [String] ?? []))
         case "pair_closed":
             if let id = o["pair_id"] as? String { onPairClosed?(id) }
         case "bar_open":

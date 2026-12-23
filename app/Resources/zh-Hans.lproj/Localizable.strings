@@ -1015,3 +1015,4 @@
 "Sign-in" = "登录";
 "Tasks" = "任务";
 "the service is not reachable" = "连不上服务";
+"It also asked to use OpenSkydive over MCP. Steps it takes that way run without asking you." = "它还申请了通过 MCP 使用 OpenSkydive。经 MCP 执行的步骤不会先问你。";
