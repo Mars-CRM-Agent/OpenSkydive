@@ -63,6 +63,7 @@ icons cropped, otherwise unchanged) and ship with the app; nothing is loaded at 
 
 | Agent | Owner | Source |
 |---|---|---|
+| Claude Code | Anthropic | the App Store icon of [Claude by Anthropic](https://apps.apple.com/us/app/id6473753684) (the Claude spark); Claude and the spark are trademarks of Anthropic, PBC ([trademark guidelines](https://www.anthropic.com/legal/trademark-guidelines)) |
 | Codex | OpenAI | the Codex icon in the ChatGPT desktop app (`icon-codex-light.png`); [openai.com/brand](https://openai.com/brand/) |
 | DeepSeek Harness | DeepSeek | `apps/desktop/resources/icon-macos.png` in [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) (its `BRAND_GUIDELINES.md`) |
 | OpenCode | Anomaly | `opencode-logo-light-square.png` from [opencode.ai/brand](https://opencode.ai/brand) |
@@ -74,7 +75,6 @@ icons cropped, otherwise unchanged) and ship with the app; nothing is loaded at 
 | Orca | Stably AI | the Orca desktop app icon |
 | Grok Bot | Anysphere | the Grok Bot desktop app icon |
 
-Claude Code keeps its initials: Anthropic's [trademark guidelines](https://www.anthropic.com/legal/trademark-guidelines)
-allow its marks only in materials Anthropic approves beforehand. These names and icons are trademarks of their
+These names and icons are trademarks of their
 respective owners; OpenSkydive is not affiliated with or endorsed by them, and the files are not covered by this
 project's license.

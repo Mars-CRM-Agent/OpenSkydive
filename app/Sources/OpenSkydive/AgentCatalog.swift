@@ -35,12 +35,6 @@ struct AgentSpec: Identifiable {
 enum AgentCatalog {
     private typealias P = AgentPrompts
 
-    /// Initials for an agent whose maker does not let us show its mark without approval (Claude: Anthropic's
-    /// trademark guidelines require approval beforehand).
-    private static func tile(_ letters: String, _ a: UInt32, _ b: UInt32, symbol: String? = nil) -> AnyView {
-        AnyView(MonogramTile(letters: letters, colors: (SettingsPane.hex(a), SettingsPane.hex(b)), symbol: symbol))
-    }
-
     /// The agent's own icon from Resources/Brands (sources in NOTICE.md), shipped with the app.
     private static func brand(_ name: String) -> AnyView { AnyView(BrandTile(brand: name)) }
 
@@ -93,7 +87,7 @@ enum AgentCatalog {
                       pasteHint: String(ui: "Paste it into any Cindy chat: Cindy opens the form filled in; click Save."),
                       hand: [String(ui: "Settings → Tools → External tools → Add MCP server: name openskydive, transport HTTP, this URL, no token or headers. Save.")],
                       snippet: cindyURL),
-            commandAgent("claude-code", "Claude Code", tile: tile("CC", 0xE08A5F, 0xC2552E), summary: String(ui: "Anthropic's coding agent, in the terminal or an editor."),
+            commandAgent("claude-code", "Claude Code", tile: brand("claude-code"), summary: String(ui: "Anthropic's coding agent, in the terminal or an editor."),
                          aliases: ["claude-code"], guide: nil, command: { "claude mcp add --scope user --transport http openskydive '\($0)'" }),
             commandAgent("codex", "Codex", tile: brand("codex"), summary: String(ui: "OpenAI's coding agent CLI."),
                          aliases: ["codex"], guide: nil, command: { "codex mcp add openskydive --url '\($0)'" }),
