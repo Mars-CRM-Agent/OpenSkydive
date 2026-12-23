@@ -58,7 +58,7 @@ const show = async (page) => {
 const find = async (label) => {
   for (let t = 0; t < 6; t++) {
     const seen = (await call("observe", { app })).content.map((x) => x.text ?? "").join("\n");
-    const i = Number(new RegExp(`^\\s*(\\d+) (?:standard )?button "?${label}"?`, "m").exec(seen)?.[1]), box = Number(/^\s*(\d+) text area/m.exec(seen)?.[1]);
+    const i = Number(new RegExp(`^\\s*(\\d+) (?:standard )?button "?${label}"?`, "m").exec(seen)?.[1]), box = Number(/^\s*(\d+) text (?:entry )?area/m.exec(seen)?.[1]);
     if (Number.isFinite(i)) return { i, box };
     await sleep(700);
   }

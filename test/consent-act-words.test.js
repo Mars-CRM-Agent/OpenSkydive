@@ -7,6 +7,8 @@ import { spokenAnswer } from "../src/consent/phrase.js";
 import { actQuestion } from "../src/consent/act-text.js";
 import { fakeActApp, declined } from "./consent-act-fakes.js";
 import { checkNamed, withConsentScope } from "../src/consent/index.js";
+import { axItems, fromAx } from "../src/consent/page.js";
+import { boxText } from "../src/consent/act-facts.js";
 
 test("labels: delete, remove, publish, opener, send, attach, and everything else", () => {
   const want = {
@@ -80,4 +82,21 @@ test("an attachment makes the message unclear, so it waits", async () => {
   await f.x.ax("QQ"); await f.x.type("QQ", "我到了"); await f.x.click("QQ", f.x.at("附件"));
   f.x.reply = () => false;
   await assert.rejects(withConsentScope({ run: "a", said: ["给测试联系人甲发：我到了"] }, () => f.x.click("QQ", f.x.at("发送"))), declined("message"));
+});
+
+test("Safari dump: a text entry area is a text area, and attributes alone are no name", () => {
+  const dump = [
+    'Window: "Compose", App: Safari.',
+    "\t3 row Secondary Actions: Show Menu, Scroll To Visible",
+    "\t\t4 text report.pdf",
+    "\t5 text entry area Message, Value: See you Friday",
+    "\t6 button ID: sendButton",
+    "\t7 button Help: Delete file",
+  ].join("\n");
+  const [row, , box, send, del] = axItems(dump);
+  assert.equal(row.label, "");
+  assert.deepEqual([box.role, box.label, box.value], ["text area", "Message", "See you Friday"]);
+  assert.equal(send.label, "send");
+  assert.equal(del.label, "Delete file");
+  assert.equal(boxText(fromAx(dump)), "See you Friday");
 });

@@ -6,20 +6,23 @@ import { parseAxLine } from "../executor/axframe.js";
 import { amounts, CHECKOUT_WORDS, key, labelKind, norm, RECURRING, TITLE, TOTALS, URL_PAY } from "./words.js";
 
 const LINE = /^\s*(\d+)\s+(.*)$/;
+// macOS prints an AXTextArea as "text entry area"; one name for it from here on.
+const ALIAS = { "text entry area": "text area" };
 // Longest first, as roles are printed ("menu button", "radio button", "text field").
-const ROLES = ["pop up button", "pop-up button", "menu button", "radio button", "close button", "minimize button", "zoom button", "full screen button", "disclosure triangle", "check box", "checkbox", "combo box", "search text field", "secure text field", "text field", "text area", "edit", "tab item", "list item", "tree item", "data item", "menu item", "menu bar", "menu", "hyperlink", "link", "button", "switch", "slider", "heading", "image", "text", "tab", "row", "cell", "group", "container", "html content", "document"];
+const ROLES = ["pop up button", "pop-up button", "menu button", "radio button", "close button", "minimize button", "zoom button", "full screen button", "disclosure triangle", "check box", "checkbox", "combo box", "search text field", "secure text field", "text field", "text entry area", "text area", "edit", "tab item", "list item", "tree item", "data item", "menu item", "menu bar", "menu", "hyperlink", "link", "button", "switch", "slider", "heading", "image", "text", "tab", "row", "cell", "group", "container", "html content", "document"];
 // Controls a click only selects, opens or focuses. Anything else at an index can act.
 const PASSIVE = new Set(["radio button", "close button", "minimize button", "zoom button", "full screen button", "disclosure triangle", "check box", "checkbox", "combo box", "search text field", "secure text field", "text field", "text area", "edit", "tab item", "tab", "menu bar", "menu", "pop up button", "pop-up button", "slider", "switch"]);
 
 const labelOf = (rest, role) => {
   const p = parseAxLine(`0 ${rest}`);
   if (p.text) return norm(p.text);
-  const bare = rest.slice(role ? role.length : 0).replace(/^\s*\([^)]*\)/, "").split(/, (?:Description|ID|Value|Help|Secondary Actions|URL):? /)[0];
+  // A nameless element prints its attributes right after the role: they are not its name.
+  const bare = rest.slice(role ? role.length : 0).replace(/^\s*\([^)]*\)/, "").replace(/^\s*(?:ID|Help|Secondary Actions|URL): .*$/, "").split(/, (?:Description|ID|Value|Help|Secondary Actions|URL):? /)[0];
   return norm(bare.replace(/^\s*(?:Description|Value): /, "").split(", ID: ")[0]);
 };
 
 // A button without a name: its tooltip, else an identifier that says what it does.
-const hintOf = (rest) => norm(/, Help: (.*?)(?:, (?:Secondary Actions|ID|URL): |$)/.exec(rest)?.[1]) || (/, ID: ([\w.:-]*)/.exec(rest)?.[1] ?? "").match(/(?:^|[^a-z])(send|delete|trash)(?:[^a-z]|button|$)/i)?.[1]?.toLowerCase() || "";
+const hintOf = (rest) => norm(/(?:^|, |\s)Help: (.*?)(?:, (?:Secondary Actions|ID|URL): |$)/.exec(rest)?.[1]) || (/(?:^|, |\s)ID: ([\w.:-]*)/.exec(rest)?.[1] ?? "").match(/(?:^|[^a-z])(send|delete|trash)(?:[^a-z]|button|$)/i)?.[1]?.toLowerCase() || "";
 
 /** One element of an accessibility dump: {index, role, depth, selected, label, value, disabled}. */
 export function axItems(dump) {
@@ -28,9 +31,10 @@ export function axItems(dump) {
     const m = LINE.exec(raw);
     if (!m) continue;
     if (m[2] === "menu bar") break; // the app's menus name payments nobody is making
-    const role = ROLES.find((r) => m[2] === r || m[2].startsWith(`${r} `) || m[2].startsWith(`${r},`)) ?? null;
-    const value = norm(/(?:^|, |\s)Value: (.*?)(?:, (?:Help|ID|Secondary Actions|Description): |$)/.exec(m[2])?.[1]);
-    out.push({ index: Number(m[1]), role, depth: /^\s*/.exec(raw)[0].length, selected: /^[^"]*\((?:[^()]*, )?selected[,)]/.test(m[2]), label: labelOf(m[2], role) || hintOf(m[2]), value, disabled: /\(disabled\)|\bdisabled\b/i.test(m[2].split(", ID:")[0]) });
+    const said = ROLES.find((r) => m[2] === r || m[2].startsWith(`${r} `) || m[2].startsWith(`${r},`)) ?? null, role = ALIAS[said] ?? said;
+    const line = role === said ? m[2] : role + m[2].slice(said.length);
+    const value = norm(/(?:^|, |\s)Value: (.*?)(?:, (?:Help|ID|Secondary Actions|Description): |$)/.exec(line)?.[1]);
+    out.push({ index: Number(m[1]), role, depth: /^\s*/.exec(raw)[0].length, selected: /^[^"]*\((?:[^()]*, )?selected[,)]/.test(line), label: labelOf(line, role) || hintOf(line), value, disabled: /\(disabled\)|\bdisabled\b/i.test(line.split(", ID:")[0]) });
   }
   return out;
 }
