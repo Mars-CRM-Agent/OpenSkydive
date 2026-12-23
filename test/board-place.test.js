@@ -172,3 +172,40 @@ test("an answer that slid one line under its blank goes back up onto it", async 
   const t = events[0].board.texts[0];
   assert.ok(Math.abs(t.y + t.size * 1.12 + 2 - 75) < 1, `seated on the blank above: ${t.y}`);
 });
+
+test("a fix sent again without clear replaces the board instead of doubling it; a new board does not", async () => {
+  forgetLook();
+  await takeLook({ take, encode });
+  const events = [];
+  const items = [{ type: "text", x: 10, y: 120, text: "watered", size: 14 }, { type: "text", x: 10, y: 150, text: "bigger", size: 14 }];
+  await markScreen({ args: { items }, emit: (e) => events.push(e) });
+  await markScreen({ args: { items }, emit: (e) => events.push(e) });
+  await markScreen({ args: { items: [{ type: "text", x: 10, y: 180, text: "other", size: 14 }] }, emit: (e) => events.push(e) });
+  assert.equal(events[0].clear, undefined);
+  assert.equal(events[1].clear, true, "the same words again replace");
+  assert.equal(events[2].clear, undefined, "new words add");
+});
+
+test("a numbered answer in the margin lands on its blank without its number", async () => {
+  forgetLook();
+  await takeLook({ take, encode });
+  const events = [];
+  await markScreen({ args: { items: [{ type: "text", x: 370, y: 128, text: "2. watered", size: 14 }] }, emit: (e) => events.push(e) });
+  const t = events[0].board.texts[0];
+  assert.equal(t.lines[0], "watered");
+  assert.ok(t.x >= 108 && t.x < 150, `onto the blank: ${t.x}`);
+});
+
+test("a figure's point letters and labels next to its shapes stay where the planner put them", async () => {
+  forgetLook();
+  await takeLook({ take, encode });
+  const events = [];
+  // Under the blank of the first line: a point letter, and a number beside a drawn segment.
+  await markScreen({ args: { items: [
+    { type: "line", from: [230, 100], to: [290, 100] },
+    { type: "text", x: 225, y: 135, text: "A", size: 14 },
+    { type: "text", x: 265, y: 135, text: "70", size: 14 },
+  ] }, emit: (e) => events.push(e) });
+  // Picture row 150 is the blank (screen y 75): neither label is seated on it.
+  for (const t of events[0].board.texts) assert.ok(Math.abs(t.y + t.size * 1.12 + 2 - 75) >= 1, `${t.lines[0]} left off the blank: ${t.y}`);
+});

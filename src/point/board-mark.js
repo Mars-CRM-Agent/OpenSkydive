@@ -41,7 +41,12 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
   const anchor = look?.window ? { id: look.window.id, pid: look.window.pid, x: look.window.x, y: look.window.y, width: look.window.width, height: look.window.height } : null;
   const board = { id: randomUUID().slice(0, 8), paths, texts, ...(anchor && { anchor }) };
-  emit({ type: "mark", shape: "board", x: Math.round(all.x + all.w / 2), y: Math.round(all.y + all.h / 2), ...(args.clear === true && { clear: true }), board });
+  // A call that writes the same words again (a fix sent without clear) replaces the board instead of doubling it.
+  const said = new Set(texts.flatMap((t) => t.lines));
+  const again = look?.lastWords ? [...said].filter((w) => look.lastWords.has(w)).length : 0;
+  const replace = args.clear === true || (said.size > 0 && again >= Math.max(1, said.size / 2));
+  if (look) look.lastWords = said;
+  emit({ type: "mark", shape: "board", x: Math.round(all.x + all.w / 2), y: Math.round(all.y + all.h / 2), ...(replace && { clear: true }), board });
   const placed = look ? placementWarnings(look, boxes, texts) : [];
   const notes = [...warnings, ...placed, ...selfOverlaps(boxes), ...fit.over.map((n) => `item ${n} (text) runs out of its empty area onto the page: break its long lines`)];
   // One fix call per look: after it, what is left is reported, not asked for again (each call costs a model turn).

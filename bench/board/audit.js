@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// Placement audit of live screen-board takes (docs/screen-board.md), for the test report: for every take, the board
+// as it was drawn (the service's events) and as the current code places the planner's same items (a replay on the
+// look the planner saw, OPENSKYDIVE_BOARD_DUMP), each checked against the picture's printed words (this Mac's text
+// recognition): which word each circle goes round, and whether each short answer stands on a blank. Both boards are
+// laid side by side on the look with headless Chrome for the eye check that decides.
+//   node bench/board/audit.js <session out dir> <out dir> [take...]
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { runOf } from "./run-of.js";
+import { ocrDarwin } from "../../src/point/ocr-darwin.js";
+import { readingOrder } from "../../src/point/snap.js";
+import { blanksOf } from "../../src/point/place.js";
+import { forgetLook, takeLook, latestLook } from "../../src/point/look.js";
+import { markScreen } from "../../src/point/mark.js";
+
+const [dir, out, ...only] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const looks = readdirSync(join(dir, "dump")).filter((f) => f.endsWith("-look.json")).map((f) => ({ at: Number(f.split("-")[0]), file: join(dir, "dump", f.replace(".json", ".png")), ...JSON.parse(readFileSync(join(dir, "dump", f), "utf8")) }));
+const page = (id) => id.replace(/^(blaze|r|w|dark|final)-/, "").replace(/-\d+$/, "");
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+// The final board of a run: from the last call that wiped first.
+function finalBoard(marks) {
+  const last = marks.findLastIndex((m) => m.clear);
+  const shown = last > 0 ? marks.slice(last) : marks;
+  return { paths: shown.flatMap((m) => m.board.paths), texts: shown.flatMap((m) => m.board.texts) };
+}
+
+// What the board does on the picture: circled words and answers on blanks.
+function check(board, look, lines, crops = []) {
+  const s = look.display.width / look.image.width, X = (x) => (x - look.display.x) / s, Y = (y) => (y - look.display.y) / s;
+  const tokens = lines.flatMap((l) => l.tokens);
+  const circles = board.paths.filter((p) => p.closed && !p.fill && p.pts.length > 40).map((p) => {
+    const xs = p.pts.map((q) => X(q[0])), ys = p.pts.map((q) => Y(q[1]));
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    // A choice label read together with its choice counts by the label's own share of the token.
+    const part = (t) => { const m = /^[(（]?[A-H][.．、)）]/.exec(String(t[0])); return m ? [m[0], t[1], t[2], (t[3] * m[0].length) / [...String(t[0])].length, t[4]] : t; };
+    const near = tokens.map(part).map((t) => ({ t, d: Math.hypot(t[1] + t[3] / 2 - cx, t[2] + t[4] / 2 - cy) })).sort((a, b) => a.d - b.d)[0];
+    crops.push([cx, cy, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]);
+    return near ? `${near.t[0]}${near.d > 20 ? `（偏 ${Math.round(near.d)}px）` : ""}` : "?";
+  });
+  // Short one-line answers on the page (light background) are expected on a blank.
+  const blanks = blanksOf(look);
+  const g = look.grid, light = (t) => { const c = Math.floor(X(t.x + t.size) / g.cell), r = Math.floor(Y(t.y + t.size * 0.6) / g.cell); return (g.lum[r * g.cols + c] ?? 0) > 150; };
+  // A choice letter goes in the question's brackets, not on a blank.
+  const answers = board.texts.filter((t) => t.lines.length === 1 && t.lines[0].length <= 24 && !/^[A-D]$/.test(t.lines[0].trim()) && light(t)).map((t) => {
+    const bottom = t.y + t.size * 1.12;
+    const on = blanks.some((l) => Math.abs(l.y - bottom) <= t.size * 0.45 + 2 && l.x0 < t.x + t.size && l.x1 > t.x);
+    return { text: t.lines[0], on };
+  });
+  return { circles, answers, svg: svgOf(board, X, Y, s) };
+}
+
+function svgOf(board, X, Y, s) {
+  const paths = board.paths.map((p) => `<polyline points="${p.pts.map(([x, y]) => `${X(x)},${Y(y)}`).join(" ")}" fill="${p.fill ? (p.fillColor ?? p.color) : "none"}" stroke="${p.color}" stroke-width="${p.width / s}"/>`).join("");
+  const texts = board.texts.map((t) => t.lines.map((l, i) => `<text x="${X(t.x)}" y="${Y(t.y) + (t.size / s) * (i * 1.3 + 1)}" font-size="${t.size / s}" fill="${t.color}">${esc(l)}</text>`).join("")).join("");
+  return paths + texts;
+}
+
+const rows = [];
+for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "events.txt")) && (!only.length || only.includes(d))).sort()) {
+  const launch = Number(readFileSync(join(dir, take, "launch.ms"), "utf8").replace(/^\uFEFF/, "").trim());
+  const run = runOf(readFileSync(join(dir, take, "events.txt"), "utf8"), launch);
+  if (!run) continue;
+  const calls = run.events.filter((e) => e.type === "tool" && e.name === "mark_screen" && e.state === "started" && Array.isArray(e.args?.items));
+  const marks = run.events.filter((e) => e.type === "mark" && e.board);
+  if (!calls.length || !marks.length) continue;
+  const look = looks.filter((l) => l.at <= calls[0].t).at(-1);
+  if (!look) continue;
+  const png = readFileSync(look.file);
+  // A Windows look is read by Windows' own recognizer (<look>.ocr.json, from ocr-win32.js on the Windows PC), as live.
+  const saved = look.file.replace(/\.png$/, ".ocr.json");
+  const lines = readingOrder(existsSync(saved) ? JSON.parse(readFileSync(saved, "utf8").replace(/^\uFEFF/, "")) : await ocrDarwin(look.file, look.image.width, look.image.height));
+  forgetLook();
+  await takeLook({ norm: look.norm, take: async () => ({ display: look.display, dpi: look.dpi, window: look.window, png }), encode: async (p) => p, ocr: async () => lines });
+  const lookNow = latestLook();
+  const asTested = check(finalBoard(marks), lookNow, lines);
+  // Replay: every call of the run, in order, through the current code.
+  const events = [];
+  for (const c of calls) await markScreen({ args: c.args, context: { board: { norm: look.norm } }, emit: (e) => events.push(e) });
+  const crops = [];
+  const now = check(finalBoard(events.filter((e) => e.board)), lookNow, lines, crops);
+  const W = look.image.width, H = look.image.height;
+  const html = join(out, `${take}.html`), shot = join(out, `${take}.png`);
+  writeFileSync(html, `<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#111;display:flex;gap:8px">` +
+    [["实测（原样）", asTested.svg], ["按最新代码回放", now.svg]].map(([label, svg]) => `<div style="position:relative;width:${W}px;height:${H}px"><img src="file://${look.file}" style="position:absolute;left:0;top:0"><svg style="position:absolute;left:0;top:0" width="${W}" height="${H}" font-family="PingFang SC">${svg}</svg><div style="position:absolute;left:12px;top:12px;font:600 28px PingFang SC;color:#fff;background:#0a84ff;padding:4px 12px;border-radius:8px">${label}</div></div>`).join(""));
+  try { execFileSync(CHROME, ["--headless=new", "--disable-gpu", "--hide-scrollbars", `--user-data-dir=${join(out, "chrome-profile")}`, `--window-size=${2 * W + 8},${H}`, "--force-device-scale-factor=1", "--allow-file-access-from-files", `--screenshot=${shot}`, `file://${html}`], { stdio: "ignore", timeout: 60000 }); } catch { /* the screenshot decides */ }
+  // A close-up of each circle on the replay side, for the eye check.
+  crops.forEach(([cx, cy, w, h], n) => {
+    const cw = Math.round(Math.max(260, w * 3)), ch = Math.round(Math.max(120, h * 3));
+    const x = Math.round(Math.max(0, Math.min(W - cw, cx - cw / 2)) + W + 8), y = Math.round(Math.max(0, Math.min(H - ch, cy - ch / 2)));
+    try { execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", shot, "-vf", `crop=${cw}:${ch}:${x}:${y}`, join(out, `${take}-circle${n + 1}.png`)]); } catch { /* the full picture still shows it */ }
+  });
+  const tally = (a) => `${a.answers.filter((x) => x.on).length}/${a.answers.length}`;
+  rows.push({ take, page: page(take), circles_as_tested: asTested.circles, circles_now: now.circles, answers_on_blank_as_tested: tally(asTested), answers_on_blank_now: tally(now),
+    off_blank_as_tested: asTested.answers.filter((x) => !x.on).map((x) => x.text), off_blank_now: now.answers.filter((x) => !x.on).map((x) => x.text), shot });
+  console.log(JSON.stringify(rows.at(-1)));
+}
+rmSync(join(out, "chrome-profile"), { recursive: true, force: true });
+writeFileSync(join(out, "audit.json"), JSON.stringify(rows, null, 1));

@@ -104,6 +104,14 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       } else {
         const near = all.map((t) => ({ t, d: Math.hypot(t[1] + t[3] / 2 - cx, t[2] + t[4] / 2 - cy) })).sort((a, b) => a.d - b.d)[0];
         if (near && near.d <= Math.max(14, r * 1.5) && near.t[3] <= r * 3.2) target = box([near.t]);
+        // A circle beside a choice label read together with its choice ("B. 去掉点 (1, 2) 的直线"): the label's share of it.
+        if (!target) {
+          const label = all.map((t) => { const m = /^[(（]?[A-H][.．、)）]/.exec(String(t[0])); if (!m) return null;
+            const w = (t[3] * m[0].length) / Math.max(1, [...String(t[0])].length);
+            return { b: { x: t[1], y: t[2], w, h: t[4] }, d: Math.hypot(t[1] + w / 2 - cx, t[2] + t[4] / 2 - cy) }; })
+            .filter(Boolean).sort((p, q) => p.d - q.d)[0];
+          if (label && label.d <= Math.max(40, r * 3)) target = label.b;
+        }
       }
       if (!target) return out.push(it);
       const padX = Math.max(6, target.h * 0.35), padY = Math.max(5, target.h * 0.4);

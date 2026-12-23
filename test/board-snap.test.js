@@ -108,3 +108,9 @@ test("a choice letter never goes round the same letter inside a question; with n
   assert.deepEqual(snapItems([{ type: "circle", text: "B" }], page).items[0], { type: "circle", text: "B" }, "not found: left for the planner to place");
   assert.equal(snapItems([{ type: "circle", x: 368, y: 229, r: 12, text: "B" }], page).items[0].x, 370, "a bare letter right at the spot is fine");
 });
+
+test("a circle beside a choice label read together with its choice goes round the label", () => {
+  const page = [{ text: "B. 去掉点 (1, 2) 的直线 y = x + 1", tokens: [["B. 去掉点 (1, 2) 的直线 y = x + 1", 600, 300, 300, 20]] }];
+  const it = snapItems([{ type: "circle", x: 575, y: 310, r: 16 }], page).items[0];
+  assert.ok(it.x > 600 && it.x < 625 && Math.abs(it.y - 310) < 2, `round "B.": ${it.x},${it.y}`);
+});

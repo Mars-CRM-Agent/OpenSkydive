@@ -43,23 +43,38 @@ export function blanksOf(look) {
 export function seatOnBlanks(look, texts, boxes) {
   const blanks = blanksOf(look), k = look?.dpi ?? 1, out = [], used = new Set();
   if (!blanks.length) return out;
+  // A figure's own labels (a point's letter, an angle's degrees, anything on or next to a drawn shape) are not answers.
+  const pad = 24 * k, figure = boxes.filter((x) => !["text", "circle", "underline"].includes(x.kind));
+  const onFigure = (b) => figure.some((f) => b.x < f.x + f.w + pad && b.x + b.w > f.x - pad && b.y < f.y + f.h + pad && b.y + b.h > f.y - pad);
   for (const b of boxes.filter((x) => x.kind === "text")) {
     const t = texts.find((x) => x.item === b.item);
-    if (!t || t.lines.length !== 1) continue;
+    if (!t || t.lines.length !== 1 || /^\s*[A-Za-z]'?\s*$/.test(t.lines[0]) || onFigure(b)) continue;
     let best = null;
     blanks.forEach((l, i) => {
       // Near the block, anywhere to its left on the same printed line (an answer the planner put in the margin), or
       // on the printed line just above it when the block sits under that blank (it slid one line down).
       const above = l.y < b.y - 6 * k && l.y >= b.y - b.h * 1.8 && l.x0 < b.x + b.w && l.x1 > b.x;
-      if (used.has(i) || (l.y < b.y - 6 * k && !above) || l.y > b.y + b.h + 24 * k || l.x0 > b.x + b.w + 60 * k) return;
-      const sameLine = Math.abs(l.y - (b.y + b.h)) <= 14 * k;
+      // ... or on the printed line just below, under the block, when it was written one line too high.
+      const below = l.y > b.y + b.h + 24 * k && l.y <= b.y + b.h * 2.8 && l.x0 < b.x + b.w && l.x1 > b.x;
+      if (used.has(i) || (l.y < b.y - 6 * k && !above) || (l.y > b.y + b.h + 24 * k && !below) || l.x0 > b.x + b.w + 60 * k) return;
+      // Its line runs through the block's lower part, whatever its size; for a block in the margin right of the blank,
+      // anywhere from a little above the block to just under it (a margin list is spaced its own way).
+      const right = l.x1 <= b.x + 4 * k;
+      const sameLine = right ? l.y >= b.y - b.h * 0.4 && l.y <= b.y + b.h + 10 * k : l.y >= b.y + b.h * 0.3 && l.y <= b.y + b.h + 10 * k;
       if (l.x1 < b.x - 30 * k && !sameLine) return;
-      const d = Math.abs(l.y - (b.y + b.h * 0.8)) + Math.max(0, l.x0 - b.x) * 0.3 + Math.max(0, b.x - l.x1) * 0.05;
+      const d = Math.abs(l.y - (b.y + b.h * 0.8)) + Math.max(0, l.x0 - b.x) * 0.3 + Math.max(0, b.x - l.x1) * 0.05 + (below ? 40 * k : 0);
       if (!best || d < best.d) best = { i, l, d };
     });
     if (!best) continue;
     used.add(best.i);
-    const { l } = best, w = b.w;
+    const { l } = best;
+    // A margin list's numbering ("2. watered") does not belong on the blank.
+    if (l.x1 <= b.x + 4 * k && /^\s*\d+[.、)）]\s*\S/.test(t.lines[0])) {
+      const before = t.lines[0];
+      t.lines[0] = before.replace(/^\s*\d+[.、)）]\s*/, "");
+      b.w *= [...t.lines[0]].length / Math.max(1, [...before].length);
+    }
+    const w = b.w;
     const x = r1v(l.x1 - l.x0 >= w + 4 * k ? (l.x0 + l.x1 - w) / 2 : l.x0 + 2 * k), y = r1v(l.y - t.size * 1.12 - 2 * k);
     b.x += x - t.x; b.y += y - t.y; t.x = x; t.y = y;
     out.push(b.item + 1);
