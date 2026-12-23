@@ -14,17 +14,20 @@ import { BarSessions } from "../bar/session.js";
 import { Handoff } from "../account/handoff.js";
 import { assertCanRun } from "../agent/permgate.js";
 import { MarsGuards } from "../mars/guards.js";
+import { MarsBars } from "../mars/bar-flow.js";
 
 const PAIRED_APPROVAL_S = 60;
 const NEW = /^\/(pair(\/.*)?|ui\/.+|account\/handoff\/(start|complete))$/;
 
-export function marsBridge({ rt, runs, port, stateDir, now, approvalMs, ackMs, store, marsFetch }) {
+export function marsBridge({ rt, runs, port, stateDir, now, approvalMs, ackMs, store, marsFetch, env }) {
   const portOf = typeof port === "function" ? port : () => port;
   const pairs = store ?? new PairStore(stateDir, { now });
   const ui = new UiChannel();
   const events = new PairEvents(runs);
   const runner = new BarRunner({ runs, events, store: pairs, approvalMs, marsFetch, ...(now && { now }) });
-  const bars = new BarSessions({ ui, events, runner, runs, now, ackMs });
+  const mars = new MarsBars({ runs, ui, events, cfg: () => rt.cfg ?? runs.rt?.cfg, ...(env && { env }), ...(marsFetch && { fetchImpl: marsFetch }), ...(now && { now }), log: (m) => rt.log?.(m) ?? runs.rt?.log?.(m) });
+  runner.mars = mars;
+  const bars = new BarSessions({ ui, events, runner, runs, mars, now, ackMs });
   const pairing = new Pairing({ store: pairs, ui, now });
   const handoff = new Handoff(rt.account, { now });
   const key = uiKey(stateDir);
@@ -36,11 +39,11 @@ export function marsBridge({ rt, runs, port, stateDir, now, approvalMs, ackMs, s
   async function route(req, res, url) {
     const path = url.pathname;
     const secret = pairSecret(req);
-    if (guards.voiceBlocked(path)) { fail(res, new ApiError(409, "mars_task_voice_off", "Voice is not available during a Mars task")); return true; }
+    if (guards.voiceBlocked(path, url.searchParams)) { fail(res, new ApiError(409, "mars_task_voice_off", "Voice is not available during a Mars task")); return true; }
     if (!NEW.test(path) && !(secret && secret !== "")) return false;
     try {
       checkSource(req, portOf());
-      if (path.startsWith("/ui/") && path !== "/ui/command-bar") return await uiRoute(req, res, url);
+      if (path.startsWith("/ui/") && !path.startsWith("/ui/command-bar")) return await uiRoute(req, res, url);
       if (path === "/pair/start" && req.method === "POST") return send(res, 200, pairing.start(await readJson(req))), true;
       if (path === "/pair/proof" && req.method === "GET") return send(res, 200, pairing.proof(url.searchParams.get("token_id"), url.searchParams.get("challenge"), portOf())), true;
       const m = /^\/pair\/(pr_[0-9a-f]+)$/.exec(path);
@@ -61,6 +64,9 @@ export function marsBridge({ rt, runs, port, stateDir, now, approvalMs, ackMs, s
     const path = url.pathname;
     if (path === "/mcp") { requireScope(rec, "mcp"); return { auth: { ok: true, kind: "pair", token: null, pair: rec } }; }
     if (path === "/events" && req.method === "GET") { requireScope(rec, "events"); events.open(req, res, url, rec.id); return true; }
+    if (path === "/ui/command-bar/prepare" && req.method === "POST") { requireScope(rec, "ui.command_bar"); return send(res, 200, mars.prepare(rec, await readJson(req))), true; }
+    // Mars's account signed out (or the user left Mars's integration): end that pairing's Mars-owned bars.
+    if (path === "/ui/command-bar/end" && req.method === "POST") { requireScope(rec, "ui.command_bar"); const b = await readJson(req); return send(res, 200, await bars.endFor(rec.id, "mars_signed_out", typeof b.bar_session === "string" ? b.bar_session : null)), true; }
     if (path === "/ui/command-bar" && req.method === "POST") { requireScope(rec, "ui.command_bar"); return send(res, 200, await bars.open(rec, await readJson(req))), true; }
     if (path === "/account/handoff/start" && req.method === "POST") { requireScope(rec, "account.handoff"); await readJson(req); return send(res, 200, handoff.start(rec.id)), true; }
     if (path === "/account/handoff/complete" && req.method === "POST") { requireScope(rec, "account.handoff"); return send(res, 200, await handoff.complete(rec.id, await readJson(req))), true; }
@@ -119,6 +125,7 @@ export function marsBridge({ rt, runs, port, stateDir, now, approvalMs, ackMs, s
     if (path === "/ui/paired/revoke") {
       const done = pairs.revoke(String(body.id ?? ""));
       if (!done) throw new ApiError(404, "not_found", "No such pairing");
+      await bars.endFor(done.id, "unpaired");
       events.drop(done.id);
       return send(res, 200, { revoked: done }), true;
     }
@@ -127,5 +134,5 @@ export function marsBridge({ rt, runs, port, stateDir, now, approvalMs, ackMs, s
     throw new ApiError(404, "not_found", "Unknown route");
   }
 
-  return { route, guards, pairs, pairing, ui, events, runner, bars, handoff, key, uiKeyFile: join(stateDir, "ui-key.json") };
+  return { route, guards, mars, pairs, pairing, ui, events, runner, bars, handoff, key, uiKeyFile: join(stateDir, "ui-key.json") };
 }

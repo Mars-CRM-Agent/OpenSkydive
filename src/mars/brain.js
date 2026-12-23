@@ -5,32 +5,24 @@
 //   - 401, 402, 403 and 409 stop the task at once (invalid credential, credits exhausted, segment paused, a call in
 //     progress or already settled): no retry, no fallback, no switch to OpenSkydive's own route
 //   - the credential is held in a private field and sent only as Authorization: Bearer
-//   - no new call starts when expires_at is too close (the credential is not renewed in v1): the task stops and says why
-//   - text and function tools only: images (screenshots) and audio are taken out of every request, and the planner is
-//     told that this step cannot use a picture; nothing goes to the OpenSkydive account instead
+//   - the task grant is asked for at the first call (acquire), so a run starts at once; when its credential is about to
+//     expire it is renewed with the bar credential (refresh); without a way to renew, the task stops and says why
+//   - text, function tools and inline PNG/JPEG pictures within Mars's limits (media.js); audio, video, external URLs and
+//     pictures past the limits are taken out, with a note the planner reads; nothing goes to the OpenSkydive account
 import { randomUUID } from "node:crypto";
 import { ChatBrain } from "../agent/chat.js";
 import { postChat } from "../relay/transport.js";
 import { HOSTED_DEFAULT_MODEL } from "../agent/planner-pick.js";
+import { forMars } from "./media.js";
+
+/** The request as Mars takes it (media.js); the first version's name. */
+export const textOnly = (body) => forMars(body);
 
 export const MARS_PROVIDER = "mars-skydive";
 const RETRY = new Set([429, 502, 503, 529]);
 const MAX_RETRIES = 2;
 const STOPS = new Set([401, 402, 403, 409]);
-const MEDIA = new Set(["image_url", "image", "input_image", "input_audio", "audio", "video", "video_url", "file"]);
-export const NO_PICTURE = "[A picture of the screen is not sent in a Mars task: plan from the accessibility text. If this step needs to see the screen, say it cannot be done now.]";
-
-/** The request without any image, audio or video part; each removed part becomes one note the planner can read. */
-export function textOnly(body) {
-  let removed = 0;
-  const messages = (body.messages ?? []).map((m) => {
-    if (!Array.isArray(m.content)) return m;
-    const parts = m.content.filter((p) => { const media = MEDIA.has(p?.type); if (media) removed++; return !media; });
-    if (parts.length === m.content.length) return m;
-    return { ...m, content: [...parts, { type: "text", text: NO_PICTURE }] };
-  });
-  return { body: removed ? { ...body, messages } : body, removed };
-}
+export { NO_PICTURE } from "./media.js";
 
 export class MarsStop extends Error {
   constructor(status, code, message) { super(message); Object.assign(this, { status, code, switches: false }); }
@@ -46,15 +38,18 @@ export function noRedirect(fetchImpl) {
 }
 
 export function marsProvider(task) {
-  return { name: MARS_PROVIDER, baseUrl: task.baseUrl, model: HOSTED_DEFAULT_MODEL, convention: "norm1000", contextTokens: 65536 };
+  return { name: MARS_PROVIDER, baseUrl: task?.baseUrl ?? "https://marsdata.ai/api/openskydive/mars/v1", model: HOSTED_DEFAULT_MODEL, convention: "norm1000", contextTokens: 65536 };
 }
 
 export class MarsBrain extends ChatBrain {
   #task;
   #fetch;
-  constructor(task, { fetchImpl = globalThis.fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now } = {}) {
-    super(marsProvider(task));
+  constructor(task, { fetchImpl = globalThis.fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now, acquire = null, refresh = null, baseUrl } = {}) {
+    super(marsProvider(task ?? (baseUrl ? { baseUrl } : null)));
     this.#task = task;
+    this.acquire = acquire; // () => MarsTask: the task grant, asked for at the first call
+    this.refresh = refresh; // (taskId) => MarsTask: a fresh credential for the same segment
+    this.stopCode = null; // the Mars code that stopped this run (segment_paused, credits_exhausted, …)
     this.#fetch = noRedirect(fetchImpl);
     this.sleep = sleep;
     this.marsCalls = []; // the call ids this run used, for the outcome report; `calls` stays empty (no OpenSkydive receipts)
@@ -63,10 +58,24 @@ export class MarsBrain extends ChatBrain {
     this.now = now;
   }
 
+  get marsTask() { return this.#task; } // (AgentRun uses brain.task for its own run id)
+
   async postTo(c, raw, signal, onRetry) {
-    // A call may take up to timeoutMs: none starts when the credential would expire before it ends.
-    if (this.#task.expiresAt - this.now() < this.timeoutMs + 5000) throw new MarsStop(0, "mars_task_expiring", "This Mars task reached its time limit; start it again from Mars");
-    const { body, removed } = textOnly(raw);
+    try { return await this.postOnce(c, raw, signal, onRetry); } catch (e) { this.stopCode ??= e.code ?? null; throw e; }
+  }
+
+  async postOnce(c, raw, signal, onRetry) {
+    if (!this.#task) {
+      if (!this.acquire) throw new MarsStop(0, "mars_no_task", "No Mars task for this run");
+      this.#task = await this.acquire();
+      this.baseUrl = this.#task.baseUrl.replace(/\/+$/, "");
+    }
+    // A call may take up to timeoutMs: none starts when the credential would expire before it ends; renew it first.
+    if (this.#task.expiresAt - this.now() < this.timeoutMs + 5000) {
+      if (!this.refresh) throw new MarsStop(0, "mars_task_expiring", "This Mars task reached its time limit; start it again from Mars");
+      this.#task = await this.refresh(this.#task.taskId);
+    }
+    const { body, removed } = forMars(raw);
     this.mediaRemoved += removed;
     const id = randomUUID(); // one logical call: the same id on every retry
     this.marsCalls.push(id);

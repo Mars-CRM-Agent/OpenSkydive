@@ -98,6 +98,10 @@ public static class PairedBar
                 case "bar_open":
                     Open(o);
                     break;
+                case "bar_close":
+                    // The service ended a Mars-owned bar (Mars signed out, the pairing was removed): close it, quietly.
+                    if (Str(o, "bar_session") is { } closing && closing == session) { session = null; hud?.Hide(); }
+                    break;
             }
         }
         catch (Exception ex) { CrashLog.Note($"paired bar event: {ex.Message}"); }

@@ -24,12 +24,14 @@ export class MarsGuards {
   active() {
     const run = this.runs.active;
     if (run?.mars && !run.result) return true;
-    for (const s of this.bars.sessions.values()) if (s.mars && s.state !== "hidden") return true;
+    for (const s of this.bars.sessions.values()) if (s.mars && !s.marsEnded && s.state !== "hidden") return true;
     return false;
   }
 
   /** Voice routes and audio sockets are refused during a Mars task (recognition would use the OpenSkydive account). */
-  voiceBlocked(pathname) {
-    return this.active() && (pathname.startsWith("/voice/") || pathname === "/agent/audio");
+  // Mars Voice (cloud dictation on the OpenSkydive account) and realtime audio; on-device recognition stays available.
+  voiceBlocked(pathname, query = new URLSearchParams()) {
+    if (!this.active()) return false;
+    return pathname === "/agent/audio" || (pathname.startsWith("/voice/") && query.get("model") === "mars");
   }
 }
