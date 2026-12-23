@@ -5,6 +5,7 @@ import { execFile } from "node:child_process";
 import { psError } from "./paste-win32.js";
 
 const PS = String.raw`$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $a = $env:OSD_OCR_ARGS | ConvertFrom-Json
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
