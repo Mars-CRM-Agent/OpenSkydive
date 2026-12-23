@@ -65,8 +65,11 @@ function findExact(lines, text) {
           for (const s of seq.slice(a, b + 1)) parts.set(s.line, [...(parts.get(s.line) ?? []), s.t]);
           // exact: the match is whole words (an option's "B." for "B"), not part of a longer printed word ("B，O").
           // option: a single letter printed as a choice label ("B." "B、" "(B)"), the usual meaning of circling "B".
-          const option = want.length === 1 && b === a && /^[(（]?[A-Za-z][.．、)）]$/.test(seq[a].t[0]);
-          out.push({ lines: [...parts.values()], exact: acc === want, option });
+          // A label read together with its choice ("C.ao" for "C. a⁶") is an option too; label: its share of the piece.
+          const m = want.length === 1 && b === a ? /^[(（]?[A-Za-z][.．、)）]/.exec(seq[a].t[0]) : null;
+          const option = !!m && norm(m[0]) === want;
+          const t = seq[a].t, label = option && m[0].length < [...String(t[0])].length ? [[m[0], t[1], t[2], (t[3] * m[0].length) / [...String(t[0])].length, t[4]]] : null;
+          out.push({ lines: label ? [label] : [...parts.values()], exact: acc === want || option, option });
           break;
         }
       }

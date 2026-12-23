@@ -79,16 +79,23 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    (Apple Vision, `src/point/ocr-darwin.js`; Windows.Media.Ocr, `src/point/ocr-win32.js`; 0.3-0.9 s a look, so items
    wait 0 ms in practice, at most 3 s). A circle or underline with `text` (the printed words it marks: "exhausted",
    "C", a sentence) is drawn on them, and may leave its coordinates out when the text is printed once; a choice letter
-   goes round the printed option label ("B.") rather than the same letter inside a question. Without `text`, a small
+   goes round the printed option label ("B.") rather than the same letter inside a question; when recognition did
+   not read that label, the circle stays where the planner put it. A circle beside a label read together with its
+   choice ("B. 去掉点 (1, 2) …") goes round the label's share of it. A one-letter answer ("B") goes into the empty
+   brackets of its question ("的图像是（　）"), also when recognition read the pair as one piece or missed the ")". Without `text`, a small
    circle goes round the word at its centre and an underline goes under the printed line it was drawn on, from the
    first to the last word it covers. A sentence the planner filled in is found by its first and last words; one that
    wraps gets one stroke per line.
 6. **Placement** before anything shows (`src/point/check.js`, `place.js`): a text block that covers print is
    nudged a few points off it, or moved into the nearest empty area that holds it; a one-line answer goes onto the
-   blank it was meant for (an underline with nothing printed above it), centred and standing on the line; working
+   blank it was meant for (an underline with nothing printed above it), centred and standing on the line, also when
+   text follows the blank ("____°。"), when it slid one line down or up, or when the planner wrote a numbered list
+   beside the page ("1. started", "2. watered": the blanks in reading order). A figure's own labels stay put. Working
    that starts in an empty area and runs onto the page is set smaller to fit (down to three quarters). A block over print that cannot be moved, a block over another block or over the axes, and an item
    off the picture are named to the planner, which may send the board once more with `clear: true` (once per
    look; after that the board stays as drawn).
+   A request starts on a clean screen: the run clears earlier writing before its look, so the picture never shows
+   the last answers as part of the page; a call that repeats most of the last call's words replaces that board.
 7. **The event**: one call is one `mark` event on `GET /events`:
    `{type: "mark", shape: "board", x, y, clear?, board: {id, paths: [{pts, color, width, fill?, fillColor?, dash?, item}], texts: [{x, y, lines, color, size, item}], anchor?}}`.
    A wipe alone is `{type: "mark", shape: "board", clear: true}`. Rings and pen strokes (`shape` ring, box,

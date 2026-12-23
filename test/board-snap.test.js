@@ -137,3 +137,12 @@ test("an opening bracket with its closing one unread still takes the choice lett
   const it = snapItems([{ type: "text", x: 380, y: 270, text: "C", size: 16 }], page).items[0];
   assert.ok(Math.abs(it.x + 16 * 0.3 - 420) < 1 && Math.abs(it.y + 16 * 0.6 - 310) < 1, `after the bracket: ${it.x},${it.y}`);
 });
+
+test("a choice label read together with its choice is still the option a letter circle goes round", () => {
+  const page = [
+    { text: "A.a2•a3=ao", tokens: [["A.a2•a3=ao", 705, 686, 121, 17]] },
+    { text: "C.ao + a=as", tokens: [["C.ao", 705, 721, 51, 17], ["+", 754, 721, 25, 17], ["a=as", 777, 721, 60, 17]] },
+  ];
+  const it = snapItems([{ type: "circle", x: 690, y: 740, text: "C." }], page).items[0];
+  assert.ok(Math.abs(it.x - 717.75) < 1 && Math.abs(it.y - 729.5) < 1, `round "C.": ${it.x},${it.y}`);
+});
