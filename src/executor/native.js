@@ -31,7 +31,7 @@ export class NativeExecutor {
     this.sizes = new Map(); this.blanks = new Map(); // app -> size of the last frame; whether it was blank
     this.scales = new Map(); // app -> frame scale (DPI / 96), for CDP CSS pixel mapping
     this.windows = new Map(); // app -> window of the last frame captured ({x, y, width, height, id})
-    this.cdp = deps.cdp !== undefined ? deps.cdp : (platform.name === "win32" ? new CdpBridge(log) : null);
+    this.cdp = deps.cdp !== undefined ? deps.cdp : (platform.name === "win32" ? new CdpBridge(log, { identify: (app) => this.op("pid", { app }, 1000) }) : null);
     this.names = deps.names ?? new AppNames();
     this.dumps = new Map(); this.captureIds = new Map(); // app -> last AX dump; last capture_id
     this.supportsTokens = true;
