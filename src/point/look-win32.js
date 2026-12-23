@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { psError } from "./paste-win32.js";
 
 const PS = String.raw`$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $a = $env:OSD_LOOK_ARGS | ConvertFrom-Json
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type @'
