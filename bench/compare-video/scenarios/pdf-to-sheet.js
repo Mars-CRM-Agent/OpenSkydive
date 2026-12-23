@@ -82,6 +82,9 @@ export default {
     }
     return fail(list.length ? `no matching 4x3 block in ${list.length} table(s)` : "no Numbers document open");
   },
+  async reveal() {
+    await applescript(`tell application id ${asq(NUMBERS)} to activate`);
+  },
   async reset() {
     const st = loadState(ID) ?? { numbers: true, preview: true, docs: [] };
     // Numbers saves a new document to its iCloud folder on its own, so "saving no" still leaves a file
