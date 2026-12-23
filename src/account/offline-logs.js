@@ -8,6 +8,23 @@
 import { Cloud } from "./cloud.js";
 import { AccountStore } from "./store.js";
 import { AccountApi } from "./api.js";
+import { join } from "node:path";
+import { platform } from "../platform/index.js";
+
+// The service config, or, when reading it throws (the reason the service stopped, issue #157), the few
+// settings the upload needs, taken the same way loadConfig takes them: the account file and server, the log folder.
+export function logsConfig(load, env = process.env) {
+  try { return load(env); } catch {
+    return {
+      account: {
+        api: String(env.OPENSKYDIVE_ACCOUNT_API || "https://marsdata.ai").replace(/\/+$/, ""),
+        file: env.OPENSKYDIVE_ACCOUNT_FILE || join(platform.stateDir(), "account.json"),
+      },
+      logDir: env.OPENSKYDIVE_LOG_DIR || platform.stateDir(),
+      executor: {},
+    };
+  }
+}
 
 async function readStdin(input) {
   if (!input || input.isTTY) return {};

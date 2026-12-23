@@ -104,3 +104,15 @@ test("openskydive logs --preview runs as a command and exits", () => {
   assert.equal(r.status, 0, r.stderr);
   assert.ok(JSON.parse(r.stdout.trim().split("\n").at(-1)).files.some((f) => f.name === "system.txt"));
 });
+
+test("openskydive logs still works when the config stops the service", () => {
+  const dir = mkdtempSync(join(tmpdir(), "osd-offline-"));
+  writeFileSync(join(dir, "config.json"), '{"providers":[]}');
+  writeFileSync(join(dir, "openskydive.log"), "app: stopped by startup: Error: provider missing\n");
+  const env = { ...process.env, OPENSKYDIVE_LOG_DIR: dir, OPENSKYDIVE_ACCOUNT_FILE: join(dir, "account.json"),
+    OPENSKYDIVE_CONFIG: join(dir, "config.json"), OPENSKYDIVE_PROVIDER: "not-there" };
+  const r = spawnSync(process.execPath, [BIN, "logs", "--preview"], { encoding: "utf8", env, timeout: 30000 });
+  assert.equal(r.status, 0, r.stderr);
+  const files = JSON.parse(r.stdout.trim().split("\n").at(-1)).files;
+  assert.ok(files.find((f) => f.name === "openskydive.log").bytes > 0);
+});

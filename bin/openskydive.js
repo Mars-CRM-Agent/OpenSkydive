@@ -79,7 +79,8 @@ if (cmd === "serve") {
   const { logsCommand } = await import("../src/account/offline-logs.js");
   const { readFileSync } = await import("node:fs");
   const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
-  const cfg = loadConfig();
+  const { logsConfig } = await import("../src/account/offline-logs.js");
+  const cfg = logsConfig(loadConfig); // a config that stops the service must not stop its log upload
   const { doctorLines } = await import("../src/executor/native/doctor.js");
   const { applyProxy } = await import("../src/net/proxy.js");
   await applyProxy().catch(() => {}); // the same route to the account server as the service takes
