@@ -75,3 +75,13 @@ test("an option letter goes round the option, not the same letter inside a longe
   const { items } = snapItems([{ type: "circle", text: "B" }], page);
   assert.equal(items[0].x, 609);
 });
+
+test("a choice letter prefers the printed option label when a recognizer splits words into letters (Windows)", () => {
+  const page = [
+    { text: "交 于 点 B ， O", tokens: [["点", 300, 100, 18, 18], ["B", 318, 100, 12, 18], ["，", 330, 100, 8, 18]] },
+    { text: "（ 1 ） 求 点 A 、 B 的 坐 标", tokens: [["、", 340, 140, 10, 18], ["B", 352, 140, 12, 18]] },
+    { text: "B. 去 掉 点", tokens: [["B.", 600, 200, 18, 18], ["去", 624, 200, 18, 18]] },
+  ];
+  assert.equal(snapItems([{ type: "circle", text: "B" }], page).items[0].x, 609);
+  assert.equal(findText(page, "B").filter((h) => h.lines[0][0][0] === "、").length, 0);
+});

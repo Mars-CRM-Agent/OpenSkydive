@@ -53,6 +53,7 @@ function findExact(lines, text) {
     for (let j = i; j < Math.min(lines.length, i + 3); j++) for (const t of lines[j].tokens) seq.push({ t, line: j });
     const keys = seq.map((s) => norm(s.t[0]));
     for (let a = 0; a < seq.length && seq[a].line === i; a++) {
+      if (!keys[a]) continue; // a match starts on a word, not on punctuation
       let acc = "";
       for (let b = a; b < seq.length; b++) {
         acc += keys[b];
@@ -61,13 +62,15 @@ function findExact(lines, text) {
           const parts = new Map();
           for (const s of seq.slice(a, b + 1)) parts.set(s.line, [...(parts.get(s.line) ?? []), s.t]);
           // exact: the match is whole words (an option's "B." for "B"), not part of a longer printed word ("B，O").
-          out.push({ lines: [...parts.values()], exact: acc === want });
+          // option: a single letter printed as a choice label ("B." "B、" "(B)"), the usual meaning of circling "B".
+          const option = want.length === 1 && b === a && /^[(（]?[A-Za-z][.．、)）]$/.test(seq[a].t[0]);
+          out.push({ lines: [...parts.values()], exact: acc === want, option });
           break;
         }
       }
     }
   }
-  return out.sort((x, y) => Number(y.exact) - Number(x.exact));
+  return out.sort((x, y) => Number(y.option) - Number(x.option) || Number(y.exact) - Number(x.exact));
 }
 
 /**
@@ -88,7 +91,7 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       let target = null;
       if (it.text) {
         // Whole-word matches first; among them the one nearest the planner's spot (a part of a longer word counts 200 px further).
-        const hits = findText(lines, it.text).map((h) => ({ ...box(h.lines.flat()), far: h.exact ? 0 : 200 }));
+        const hits = findText(lines, it.text).map((h) => ({ ...box(h.lines.flat()), far: h.option ? 0 : h.exact ? 100 : 200 }));
         const dist = (a) => (placed ? Math.hypot(a.x + a.w / 2 - cx, a.y + a.h / 2 - cy) : 0) + a.far;
         target = hits.sort((a, b) => dist(a) - dist(b))[0] ?? null;
         if (placed && target && Math.hypot(target.x + target.w / 2 - cx, target.y + target.h / 2 - cy) > Math.max(160, 4 * r)) target = null;
