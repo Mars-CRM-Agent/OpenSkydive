@@ -45,7 +45,7 @@ internal sealed partial class VoicePane
             var voice = v;
             // As on macOS: a filled accent circle with a check for the voice in use, an empty circle for the others.
             var picked = VoiceOutput.Name == v.Name;
-            var check = new FontIcon { Glyph = picked ? "\uE930" : "\uEA3A", FontSize = 16, Width = 20, VerticalAlignment = VerticalAlignment.Center,
+            var check = new FontIcon { Glyph = picked ? "\uEC61" : "\uEA3A", FontSize = 16, Width = 20, VerticalAlignment = VerticalAlignment.Center,
                 Foreground = new SolidColorBrush(picked ? VoiceParts.Accent : WindowChrome.TextSecondary) };
             var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
             var title = new TextBlock { Text = VoiceOutput.Title(v), FontSize = 13, Foreground = new SolidColorBrush(WindowChrome.TextPrimary) };
