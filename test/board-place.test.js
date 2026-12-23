@@ -234,3 +234,11 @@ test("a board request clears earlier writing before it looks at the screen", asy
   assert.deepEqual(order.find((e) => e?.type === "mark"), { type: "mark", clear: true, shape: "board" });
   assert.equal(pushed.length, 1, "then the look goes into the thread");
 });
+
+test("an angle label that runs into a point letter steps aside", async () => {
+  const { separateLabels } = await import("../src/point/place.js");
+  const texts = [{ x: 100, y: 100, size: 16, lines: ["A"], item: 0 }, { x: 104, y: 102, size: 16, lines: ["150°"], item: 1 }];
+  assert.deepEqual(separateLabels(texts), [2]);
+  assert.ok(texts[1].x >= 100 + 16 * 0.58, `clear of "A": ${texts[1].x}`);
+  assert.deepEqual(separateLabels([{ x: 0, y: 0, size: 16, lines: ["A"], item: 0 }, { x: 40, y: 0, size: 16, lines: ["B"], item: 1 }]), [], "apart: unchanged");
+});

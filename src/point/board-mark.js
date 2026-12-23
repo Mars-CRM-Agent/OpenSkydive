@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { buildBoard, bounds, spaceOf, textCorners } from "./board.js";
 import { bgAt, nudgeTexts, placementWarnings } from "./check.js";
-import { fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, snapUnderlines } from "./place.js";
+import { fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separateLabels, snapUnderlines } from "./place.js";
 import { snapItems } from "./snap.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
@@ -38,6 +38,7 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   if (look) seatOnBlanks(look, texts, boxes);
   const fit = look ? fitToAreas(look, texts, boxes) : { fitted: [], over: [] };
   const moved = look ? [...nudgeTexts(look, texts, boxes), ...relocateTexts(look, texts, boxes)] : [];
+  separateLabels(texts);
   const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
   const anchor = look?.window ? { id: look.window.id, pid: look.window.pid, x: look.window.x, y: look.window.y, width: look.window.width, height: look.window.height } : null;
   const board = { id: randomUUID().slice(0, 8), paths, texts, ...(anchor && { anchor }) };

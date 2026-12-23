@@ -3,6 +3,7 @@
 // print, and a text block that still covers print after the small nudge (check.js nudgeTexts) moves whole into
 // the nearest empty area that holds it. Overlaps between the planner's own items are only reported.
 import { LIMIT, inkShare, printShare } from "./check.js";
+import { textCorners } from "./board.js";
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -170,5 +171,23 @@ export function fitToAreas(look, texts, boxes) {
     t.size = Math.round(t.size * k * 10) / 10; b.w *= k; b.h *= k;
     (b.x + b.w <= a.x + a.w - pad + 1 ? out.fitted : out.over).push(b.item + 1);
   }
+  return out;
+}
+
+/**
+ * Short labels of a figure that run into each other ("150°" over the point letter "A", read as "A50°") move apart
+ * sideways: the later one steps away from the earlier by what they overlap. Returns the moved items' numbers.
+ */
+export function separateLabels(texts) {
+  const out = [], box = (t) => { const [[x0, y0], [x1, y1]] = textCorners(t); return { x0, y0, x1, y1 }; };
+  const labels = texts.filter((t) => t.lines.length === 1 && [...t.lines[0]].length <= 8);
+  labels.forEach((t, i) => {
+    for (const o of labels.slice(0, i)) {
+      const a = box(t), b = box(o), w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+      if (w <= 0 || h <= t.size * 0.3) continue;
+      t.x += (a.x0 + a.x1 >= b.x0 + b.x1 ? 1 : -1) * (w + t.size * 0.5); // widths are estimates: leave half an em
+      out.push(t.item + 1);
+    }
+  });
   return out;
 }
