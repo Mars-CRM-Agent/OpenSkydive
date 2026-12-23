@@ -21,7 +21,10 @@ export function blanksOf(look) {
   for (let r = 0; r < g.rows; r++) {
     let c = 0;
     while (c < g.cols) {
-      const thin = (k) => rule(r, k) && !at(r - 1, k) && (!at(r + 1, k) || (rule(r + 1, k) && !at(r + 2, k)));
+      // Print in the cell below counts only when it starts close under the line: the tops of the next line's letters
+      // 8 picture pixels and more below it (tight line spacing) leave the blank whole.
+      const far = (k) => g.inkY[(r + 1) * g.cols + k] - g.inkH[(r + 1) * g.cols + k] - g.inkY[r * g.cols + k] >= 8;
+      const thin = (k) => rule(r, k) && !at(r - 1, k) && (!at(r + 1, k) || far(k) || (rule(r + 1, k) && !at(r + 2, k)));
       if (!thin(c)) { c++; continue; }
       let e = c;
       while (e < g.cols && thin(e)) e++;

@@ -23,3 +23,18 @@ test("a blank just above the page window's bottom edge is still a blank", () => 
   const b = blanksOf(look(inkGrid(page(), 10, { y: 64, x0: 0, x1: 300 })));
   assert.deepEqual(b.map((x) => [x.x0, x.x1, Math.round(x.y)]), [[100, 180, 63]]);
 });
+
+test("the next line's letter tops under a blank leave it whole; print close under the line does not", () => {
+  // Row 5 holds a rule at y 55 over cells 10-24; row 6 has letter tops at y 66-68 under cells 11, 14, 18 and 22.
+  const cols = 30, rows = 12, n = cols * rows;
+  const grid = (topY, topH) => {
+    const g = { cell: 10, cols, rows, ink: new Uint8Array(n), inkY: new Float32Array(n), inkH: new Uint8Array(n), lum: new Uint8Array(n).fill(240) };
+    const put = (r, c, y, h) => { g.ink[r * cols + c] = 1; g.inkY[r * cols + c] = y; g.inkH[r * cols + c] = h; };
+    for (let c = 10; c < 25; c++) put(5, c, 55, 1);
+    for (const c of [11, 14, 18, 22]) { put(6, c, topY, topH); put(7, c, 75, 8); }
+    return g;
+  };
+  const view = (g) => ({ display: { x: 0, y: 0, width: 300, height: 120 }, image: { width: 300, height: 120 }, grid: g });
+  assert.deepEqual(blanksOf(view(grid(68, 3))).map((b) => [b.x0, b.x1]), [[100, 250]]);
+  assert.notDeepEqual(blanksOf(view(grid(58, 2))).map((b) => [b.x0, b.x1]), [[100, 250]]);
+});
