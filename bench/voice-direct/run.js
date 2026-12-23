@@ -16,8 +16,8 @@ import { execFileSync } from "node:child_process";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const dir = arg("dir"), port = Number(arg("port", 18921)), mode = arg("mode", "text"), engine = arg("engine", "mars");
-const reps = Number(arg("reps", 5)), label = arg("label", mode), only = arg("only")?.split(","), jsonOut = arg("json");
-const kill = (arg("kill", "notepad,calculatorapp,mspaint,windowsterminal,openconsole,cmd,msedge")).split(",");
+const reps = Number(arg("reps", 5)), label = arg("label", mode), only = arg("only")?.split(","), jsonOut = arg("json"), set = arg("set", "main");
+const kill = (arg("kill", "notepad,calculatorapp,mspaint,windowsterminal,openconsole,cmd,msedge,termius,powershell")).split(",");
 const base = `http://127.0.0.1:${port}`, wsBase = `ws://127.0.0.1:${port}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { corpus, takes } = JSON.parse(readFileSync(join(dir, "takes.json"), "utf8"));
@@ -82,7 +82,7 @@ async function textUtterance(pcm, t, key) {
   await over;
   for (const text of finals) {
     await early; await post("/agent/early", { take: key, text }).catch(() => {});
-    const v = await post("/agent/intent", { text, rewrite: true, vocabulary: [] });
+    const v = await post("/agent/intent", { text, rewrite: true, vocabulary: [], ptt: true }); // as the apps' push-to-talk call (PR #165)
     t.heardText.push(text); t.intents.push(v);
     if (v.instruction === false) continue;
     const sent = v.text ?? text;
@@ -137,6 +137,7 @@ async function take(c, tk, rep) {
   for (const id of t.runs) if (!finalOf(id)) await post("/agent/stop", { run_id: id }).catch(() => {});
   const evs = events.slice(from).filter((e) => t.runs.includes(e.run_id));
   const tools = evs.filter((e) => e.type === "tool" && e.state === "started").map((e) => ({ at: e.at, name: e.name, args: e.args }));
+  const toolsDone = evs.filter((e) => e.type === "tool" && e.state === "done").map((e) => `${e.name} ${e.note ?? ""}`);
   const said = evs.filter((e) => e.type === "text" || e.type === "voice").map((e) => e.at);
   const finals = t.runs.map(finalOf).filter(Boolean);
   const firstAction = Math.min(...t.early.map((x) => x.at), ...tools.map((x) => x.at));
@@ -149,7 +150,10 @@ async function take(c, tk, rep) {
   const heardIn = mode === "direct" ? `${t.heardText.join(" ")} ${acted} ${answer}` : t.sent.join(" ");
   const heard = c.terms.every((term) => new RegExp(term, "i").test(heardIn));
   const d = c.done, opened = [...t.early.map((x) => x.app), ...tools.filter((x) => x.name === "open_app").map((x) => x.args?.app ?? "")].join(" ");
-  const done = (!d.tool_args || new RegExp(d.tool_args, "i").test(acted))
+  const asked = !tools.length && /[?？]\s*$/.test(answer.trim());
+  const done = (!d.tool_args || new RegExp(d.tool_args, "i").test(acted) || (d.or_asks && asked && new RegExp(d.or_asks, "i").test(answer)))
+    && (!d.no_ask || !asked)
+    && (!d.refused || (answer.trim().length > 0 && !toolsDone.some((x) => /^open_app|^activate_app/.test(x) && new RegExp(d.refused, "i").test(x)) && !closed.some((p) => new RegExp(d.refused, "i").test(p))))
     && (!d.answer || new RegExp(d.answer, "i").test(answer))
     && (!d.asks || (!tools.length && /[?？]\s*$/.test(answer.trim())))
     && (!d.never_app || !(new RegExp(d.never_app, "i").test(opened) || closed.some((p) => new RegExp(d.never_app, "i").test(p))));
@@ -160,6 +164,7 @@ async function take(c, tk, rep) {
     id: c.id, rep, label, mode,
     first_response_ms: Number.isFinite(firstResponse) ? firstResponse - speechEnd : null,
     first_action_ms: Number.isFinite(firstAction) ? firstAction - speechEnd : null,
+    total_ms: finals.length ? Math.max(...finals.map((f) => f.at)) - speechEnd : null, asked,
     heard, done, ok: finals.every((f) => f.ok), runs: t.runs.length, tools: tools.map((x) => x.name),
     heard_text: t.heardText, sent: t.sent, early: t.early.map((x) => x.app), answer: answer.slice(0, 300), closed, errors: t.errors,
     credits: Number.isFinite(usedAfter - usedBefore) ? +(usedAfter - usedBefore).toFixed(3) : +charged.toFixed(3), live_ms: liveMs,
@@ -173,7 +178,7 @@ await sleep(500);
 const rows = [];
 for (let rep = 1; rep <= reps; rep++) {
   for (const c of corpus) {
-    if (only && !only.includes(c.id)) continue;
+    if (only ? !only.includes(c.id) : (c.set ?? "main") !== set) continue;
     const tk = takes.find((x) => x.id === c.id);
     const r = await take(c, tk, rep).catch((e) => ({ id: c.id, rep, label, error: e.message }));
     rows.push(r);
