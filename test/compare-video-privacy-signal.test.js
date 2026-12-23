@@ -12,7 +12,11 @@ const START_MS = 60_000;
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const kill = (pid) => { try { process.kill(pid, "SIGKILL"); } catch {} };
 
-test("scanTake removes osd-privacy-* temp dir on SIGTERM interruption", { timeout: START_MS + 30_000 }, async () => {
+// Windows cannot run the fake ffmpeg (an sh script) and ends a process on SIGTERM without running its handlers;
+// scanTake itself only runs on macOS (ffmpeg with VideoToolbox).
+const SKIP = process.platform === "win32" && "needs POSIX signals and sh";
+
+test("scanTake removes osd-privacy-* temp dir on SIGTERM interruption", { skip: SKIP, timeout: START_MS + 30_000 }, async () => {
   const scratch = mkdtempSync(join(tmpdir(), "privacy-sigterm-test-"));
   const fakeBin = join(scratch, "bin");
   const marker = join(scratch, "dir-path.txt");
