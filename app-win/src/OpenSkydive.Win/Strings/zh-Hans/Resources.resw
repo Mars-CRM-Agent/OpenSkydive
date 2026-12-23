@@ -99,6 +99,9 @@
   <data name="Bar_VoiceFeedbackUnmute" xml:space="preserve"><value>语音反馈已关闭：点按打开</value></data>
   <data name="Voice_Rewrite" xml:space="preserve"><value>发送前改写我说的话</value></data>
   <data name="Voice_RewriteDetail" xml:space="preserve"><value>纠正听错的词、补全标点并去掉口头语。</value></data>
+  <data name="Voice_Pause" xml:space="preserve"><value>说话停顿多久后发送</value></data>
+  <data name="Voice_PauseValue" xml:space="preserve"><value>{0} 秒</value></data>
+  <data name="Voice_PauseHint" xml:space="preserve"><value>语音模式下，你停止说话这么久之后才发送。如果想一想的停顿会把半句指令发出去，就调长一些；想更快发送就调短。</value></data>
   <data name="Voice_Vocabulary" xml:space="preserve"><value>语音识别词库</value></data>
   <data name="Voice_VocabPlaceholder" xml:space="preserve"><value>逗号或换行分隔的专有词，支持“听错 =&gt; 正确”替换</value></data>
   <data name="Model_ProviderSection" xml:space="preserve"><value>提供方</value></data>

@@ -894,6 +894,8 @@
 "You install, run and update the model. Want it ready-made? Go back and pick the Convenient edition." = "模型由你安裝、執行和更新。想要開箱即用？返回選擇便捷版。";
 "Use my own model instead (Geek edition)" = "改用自己的模型（極客版）";
 "Use a relay (中转站) or any OpenAI- or Anthropic-format API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it. A Geek edition feature: you deploy and connect it yourself." = "使用中轉站或任何 OpenAI / Anthropic 格式的 API：填寫 Base URL、你的金鑰和模型。可在這裡切換，也可以讓任何已連接的代理程式代勞。這是極客版功能：需要你自行部署和連接。";
+"Send after a pause of" = "說話停頓多久後送出";
+"In voice mode, what you said is sent once you have stopped talking for this long. Make it longer if a pause to think sends half an instruction, shorter to send sooner." = "語音模式下，你停止說話這麼久之後才送出。如果想一想的停頓會把半句指令送出去，就調長一些；想更快送出就調短。";
 
 /* Command bar: model source and cloud fallback (CloudFallbackText.swift, issue #43) */
 "Your API key" = "自己的金鑰";

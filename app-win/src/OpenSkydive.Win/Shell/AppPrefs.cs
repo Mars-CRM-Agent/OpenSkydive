@@ -43,7 +43,6 @@ public sealed class AppPrefs
     public string PointForwardMode { get; set; } = "background";
     /// <summary>Mars Voice moves to an on-device model when it cannot serve a take (src/voice/fallback.js).</summary>
     public bool VoiceFallback { get; set; } = true;
-    /// <summary>Speak command bar replies aloud using the system speech synthesizer.</summary>
     /// <summary>Voice feedback (HudModel.Speech): on by default since 2026-12-21.</summary>
     public bool SpeakReplies { get; set; }
     /// <summary>Loudness of the live model's voice, 0.1 to 1 (change_settings voice_volume: "小声一点").</summary>
@@ -57,6 +56,8 @@ public sealed class AppPrefs
     public int MessageDefaults { get; set; }
     /// <summary>Results show under the command bar or RunBadge, where the user looks (default); off: where the run acted.</summary>
     public bool ResultsAtBar { get; set; } = true;
+    /// <summary>Voice mode sends what was heard after this many seconds of quiet (UtterancePause, 1-4; issue #49).</summary>
+    public double VoicePause { get; set; } = 2;
     /// <summary>Mars Voice was picked once for this PC (MarsVoice): a later pick of the user's stands.</summary>
     public bool MarsVoiceOffered { get; set; }
     /// <summary>The last account answer (MarsVoice), so a take right after launch already uses Mars Voice.</summary>
@@ -125,6 +126,7 @@ public sealed class AppPrefs
                     // Every saved file holds MessageSeconds; the old default 5 moves to the new one once.
                     if (loaded.MessageDefaults < 1) { if (loaded.MessageSeconds == 5) loaded.MessageSeconds = 20; loaded.MessageDefaults = 1; }
                     loaded.MessageSeconds = Math.Clamp(loaded.MessageSeconds, 2, 60);
+                    loaded.VoicePause = OpenSkydive.CommandBar.UtterancePause.Clamp(loaded.VoicePause);
                     if (loaded.ShortcutDefaults < 1) MigrateLauncher(loaded);
                     // 2026-12-21: "Speak replies aloud" became voice feedback, on by default; files saved before it was
                     // offered as such turn it on once.

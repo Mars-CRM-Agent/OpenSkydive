@@ -34,6 +34,8 @@ final class AppSettings: ObservableObject {
     @Published var vocabulary: String { didSet { d.set(vocabulary, forKey: "voiceVocabulary") } }
     /// Voice takes are rewritten (recognition errors fixed, fillers dropped) in the intent check's model call.
     @Published var voiceRewrite: Bool { didSet { d.set(voiceRewrite, forKey: "voiceRewrite") } }
+    /// Voice mode sends what was heard after this many seconds of quiet (VoicePause, 2 by default; issue #49).
+    @Published var voicePause: Double { didSet { d.set(voicePause, forKey: "voicePause") } }
     /// A pointing word heard while listening ("this", "这个") takes a point shot where the pointer is (PointMarks).
     @Published var pointShots: Bool { didSet { d.set(pointShots, forKey: "pointShots") } }
     /// A click while listening also takes a point shot there; the click still reaches the app under it.
@@ -83,6 +85,7 @@ final class AppSettings: ObservableObject {
         // "doubaoHotwords" is the vocabulary's key from when only Doubao took hotwords.
         vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true
+        voicePause = VoicePause.clamp(d.object(forKey: "voicePause") == nil ? VoicePause.standard : d.double(forKey: "voicePause"))
         pointShots = d.object(forKey: "pointShots") as? Bool ?? true
         pointClickMarks = d.object(forKey: "pointClickMarks") as? Bool ?? true
         pointForwardMode = d.string(forKey: "pointForwardMode") == "paste" ? "paste" : "background"

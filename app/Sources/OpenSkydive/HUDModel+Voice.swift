@@ -127,6 +127,7 @@ extension HUDModel {
             engine: engine,
             vocabulary: voice.vocabulary,
             continuous: voice.continuous,
+            pause: settings.voicePause,
             onPartial: { [weak self] in
                 guard let self else { return }
                 text = Vocabulary.correct($0, extra: fixes)
@@ -139,8 +140,8 @@ extension HUDModel {
             onEnd: { [weak self] final, error in self?.takeEnded(final, error: error) })
     }
 
-    /// A finished utterance in continuous mode (Doubao's server VAD, or AppleASR segments joined at a pause):
-    /// deliver while the mic stays live.
+    /// A finished utterance in continuous mode (the recognizer's segments joined until the speaker pauses,
+    /// SpeechInput+Pause.swift): deliver while the mic stays live.
     private func utteranceHeard(_ raw: String) {
         let heard = Vocabulary.correct(raw, extra: settings.vocabulary).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !heard.isEmpty else { return }

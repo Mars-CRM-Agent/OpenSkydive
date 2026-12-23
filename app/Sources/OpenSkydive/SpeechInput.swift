@@ -1,18 +1,12 @@
 // Voice input. Engines behind one StreamingRecognizer contract: Apple on this Mac (AppleASR: SpeechAnalyzer
 // dictation on macOS 26+, streaming, with the user's vocabulary; LegacyASR: SFSpeechRecognizer before that),
 // Doubao streaming ASR on Volcengine (DoubaoASR, cloud), a local model the service runs (LocalASR), or Mars Voice,
-// the account's cloud model the service relays (LocalASR with model "mars", MarsVoice). In continuous mode with AppleASR, Doubao or a local model the
-// microphone stays open across utterances, so nothing is lost to a restart. Doubao's server VAD delivers
-// whole utterances. AppleASR finalizes segments at short pauses, even at a comma, so its segments are joined
-// until a 1.2 s pause and then delivered as one utterance (a 0.7 s pause first asks it to finalize). Text that
-// does not end a sentence (no 。？！.?!) waits for a 2.2 s pause instead: a speaker thinking mid-instruction
-// is not cut off, and the service still joins a take that was (intent.js).
-// Otherwise a take ends after a 1.6 s pause. A silent take recycles after 45 s so neither recognizer
-// nor socket times out; on Mars Voice the service sends nothing upstream until it hears speech (src/voice/gate.js).
-// A take whose microphone delivers nothing for 3 s (an input device that went away, a route change on Bluetooth
-// headphones) ends with an error, which closes its socket; voice mode starts the next take on a fresh engine.
-// Realtime audio (LiveAudio) sends the microphone to the agent itself: its stream stays
-// open through silence (the Live session keeps up), and it delivers no utterances.
+// the account's cloud model the service relays (LocalASR "mars", MarsVoice). In continuous mode the microphone stays
+// open and the recognizer's utterances are joined until the speaker pauses (SpeechInput+Pause.swift, issue #49);
+// LegacyASR takes end at that pause, a single take at 1.6 s. A silent take recycles after 45 s; Mars Voice sends
+// nothing upstream until it hears speech (src/voice/gate.js). A take whose microphone delivers nothing for 3 s ends
+// with an error and voice mode starts the next one. Realtime audio (LiveAudio) sends the microphone to the agent
+// itself: its stream stays open through silence, and it delivers no utterances.
 import AVFoundation
 import Speech
 
@@ -37,8 +31,14 @@ final class SpeechInput {
     private var streamingUtterances = false
     /// Realtime audio: no recycle of a silent take, and more time for the last words after finishNow.
     private var keepsOpen = false
-    /// AppleASR in continuous mode: segments are joined into utterances here, at pauses.
+    /// Continuous mode (all but realtime audio): segments are joined into utterances here, at pauses.
     private var joinsSegments = false
+    /// The recognizer ends utterances at its own endpoint (Doubao, local models, Mars Voice), so `cut` is not needed.
+    private var endpointed = false
+    /// Seconds of quiet after a finished sentence that deliver the joined segments (VoicePause).
+    private var basePause = VoicePause.standard
+    /// When the microphone last heard sound: speech that resumes holds delivery before any word is recognized.
+    var sound = SoundGate()
     /// The live text of the segment in progress (joinsSegments), empty once it is finalized.
     private var segment = ""
     /// When the recognizer last reported new words: a pause is measured from here, not from a finalization.
@@ -54,7 +54,7 @@ final class SpeechInput {
     private var onEnd: ((String?, String?) -> Void)?
     private var flush: () -> Void = {}
 
-    func start(engine choice: SpeechEngine, vocabulary: [String] = [], continuous: Bool = false,
+    func start(engine choice: SpeechEngine, vocabulary: [String] = [], continuous: Bool = false, pause: TimeInterval = VoicePause.standard,
                onPartial: @escaping (String) -> Void, onUtterance: @escaping (String) -> Void = { _ in },
                onLevel: @escaping (CGFloat) -> Void, onEnd: @escaping (String?, String?) -> Void) {
         self.onEnd = onEnd
@@ -62,6 +62,9 @@ final class SpeechInput {
         committed = []
         streamingUtterances = false
         joinsSegments = false
+        endpointed = false
+        basePause = continuous ? VoicePause.clamp(pause) : 1.6 // a single take (push-to-talk, onboarding) keeps 1.6 s
+        sound = SoundGate()
         keepsOpen = false
         segment = ""
         cutSent = false
@@ -84,6 +87,10 @@ final class SpeechInput {
         let finished = onMain { $0.end(error: nil) }
         flush = { [weak self] in self?.flushSegments(onPartial: onPartial, onUtterance: onUtterance) }
         let failed: (String) -> Void = { message in onMain { $0.end(error: message) }() }
+        let level: (CGFloat) -> Void = { value in
+            DispatchQueue.main.async { onLevel(value) }
+            onMain { $0.sound.hear(value) }()
+        }
         Task {
             // Only Apple needs Speech Recognition; Doubao and local models only need the microphone.
             var isApple = false
@@ -97,17 +104,20 @@ final class SpeechInput {
             case .doubao(let credentials):
                 recognizer = DoubaoASR(credentials: credentials, hotwords: vocabulary, onPartial: partial,
                                        onUtterance: utterance, onFinished: finished, onError: failed)
-                streamingUtterances = continuous
+                joinsSegments = continuous
+                endpointed = true
             case .local(let model, let port):
                 recognizer = LocalASR(model: model, port: port, query: ["phrases": vocabulary.joined(separator: ",")], onPartial: partial, onUtterance: utterance,
                                       onFinished: finished, onError: failed)
-                streamingUtterances = continuous
+                joinsSegments = continuous
+                endpointed = true
             case .mars(let port, let locale):
                 recognizer = LocalASR(model: MarsVoice.engine, port: port, label: String(ui: "Mars Voice"),
                                       query: ["locale": locale.identifier(.bcp47), "phrases": vocabulary.joined(separator: ","),
                                               "fallback": AppSettings.shared.voiceFallback ? "auto" : "off"],
                                       onPartial: partial, onUtterance: utterance, onFinished: finished, onError: failed)
-                streamingUtterances = continuous
+                joinsSegments = continuous
+                endpointed = true
             case .live(let port, let pushToTalk, let context, let onEvent):
                 recognizer = LiveAudioInput(port: port, pushToTalk: pushToTalk, context: context, onPartial: partial,
                                             onEvent: { e in onMain { _ in onEvent(e) }() }, onFinished: finished, onError: failed)
@@ -135,8 +145,7 @@ final class SpeechInput {
                 // The scripted take drives the level meter too, so a recording shows the voice waveform.
                 let metered: (AVAudioPCMBuffer) -> Void = { buffer in
                     sink(buffer)
-                    let level = Self.rms(buffer)
-                    DispatchQueue.main.async { onLevel(level) }
+                    level(Self.rms(buffer))
                 }
                 startSilenceTimer()
                 if take <= scripted.count { Self.feed(file: URL(fileURLWithPath: scripted[take - 1]), into: metered) }
@@ -157,8 +166,7 @@ final class SpeechInput {
             if tapInstalled { input.removeTap(onBus: 0); tapInstalled = false }
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
                 sink(buffer)
-                let level = Self.rms(buffer)
-                DispatchQueue.main.async { onLevel(level) }
+                level(Self.rms(buffer))
                 onMain { $0.lastAudio = Date() }()
             }
             tapInstalled = true
@@ -176,13 +184,13 @@ final class SpeechInput {
 
     /// Live text after the last finalized utterance (streaming), or all of the take so far.
     private func heard(partial: String, onPartial: (String) -> Void) {
-        if partial != segment { lastWords = Date() }
+        // A partial emptied after a finalization is no new word: the pause still counts from the last one.
+        if partial != segment, !partial.isEmpty { lastWords = Date() }
         segment = partial
         let display = streamingUtterances ? partial : Self.join(committed + (partial.isEmpty ? [] : [partial]))
         guard display != latest else { return }
         latest = display
-        lastChange = Date()
-        lastActivity = Date()
+        lastChange = Date(); lastActivity = Date()
         cutSent = false
         onPartial(display)
     }
@@ -191,10 +199,11 @@ final class SpeechInput {
         lastActivity = Date()
         cutSent = false
         if streamingUtterances {
-            latest = ""
-            onPartial("")
-            onUtterance(utterance)
+            latest = ""; onPartial(""); onUtterance(utterance)
         } else {
+            // No words before it (Mars Voice, an offline model's placeholder): the speech ended with the last sound.
+            if endpointed, segment.isEmpty || segment == Self.speaking { lastWords = speechEnd(after: lastWords) }
+            Self.logUtterance(utterance, held: committed.count, since: lastWords)
             segment = ""
             committed.append(utterance)
             latest = Self.join(committed)
@@ -205,29 +214,15 @@ final class SpeechInput {
 
     /// Delivers the joined segments as one utterance (joinsSegments) and starts the next one.
     private func flushSegments(onPartial: (String) -> Void, onUtterance: (String) -> Void) {
-        let text = Self.join(committed + (segment.isEmpty ? [] : [segment]))
-        committed = []
-        segment = ""
-        latest = ""
+        let text = heardSoFar
+        committed = []; segment = ""; latest = ""
         cutSent = false
         onPartial("")
         if !text.isEmpty { onUtterance(text) }
     }
 
-    /// Joins segments: a space between two Latin words or numbers, nothing between Chinese ones.
-    static func join(_ parts: [String]) -> String {
-        parts.reduce("") { acc, next in
-            guard let a = acc.last, let b = next.first else { return acc + next }
-            let latin: (Character) -> Bool = { $0.isASCII && ($0.isLetter || $0.isNumber || ",.?!;:".contains($0)) }
-            return acc + (latin(a) && latin(b) ? " " : "") + next
-        }
-    }
-
-    /// How long a pause delivers the joined segments: short after a finished sentence, longer mid-sentence.
-    static func pauseToDeliver(_ text: String) -> TimeInterval {
-        guard let last = text.trimmingCharacters(in: .whitespaces).last else { return 1.2 }
-        return "。？！.?!".contains(last) ? 1.2 : 2.2
-    }
+    /// The joined segments and the live one, without the speaking placeholder.
+    private var heardSoFar: String { Self.join(committed + (segment.isEmpty || segment == Self.speaking ? [] : [segment])) }
 
     private static let scripted = ProcessInfo.processInfo.environment["OPENSKYDIVE_VOICE_FILE"]?
         .split(separator: ":").map(String.init)
@@ -249,10 +244,14 @@ final class SpeechInput {
                         self.cutSent = true
                         self.recognizer?.cut()
                     }
-                    // Finalized by then, or the recognizer never finalized: deliver what is there.
-                    let pause = Self.pauseToDeliver(self.latest)
-                    if (quiet > pause && self.segment.isEmpty) || quiet > pause + 1.3 { self.flush() }
-                } else if !self.streamingUtterances, !self.latest.isEmpty, quiet > 1.6 {
+                    // Sound that goes on without new words for long (music, a noisy room) does not hold it forever.
+                    let heard = self.sound.known ? Date().timeIntervalSince(self.sound.last) : quiet
+                    let silent = quiet > self.basePause + 6 ? quiet : heard
+                    if Self.deliversNow(segment: self.segment, quiet: silent, pause: self.basePause, endpointed: self.endpointed) {
+                        Self.logSend(self.latest, quiet: silent, words: quiet)
+                        self.flush()
+                    }
+                } else if !self.streamingUtterances, !self.latest.isEmpty, quiet > self.basePause {
                     self.finishNow()
                 }
             }
@@ -295,6 +294,7 @@ final class SpeechInput {
         generation += 1
         let callback = onEnd
         onEnd = nil
-        callback?(error == nil ? latest : nil, error)
+        let heard = joinsSegments ? heardSoFar : latest
+        callback?(error == nil ? heard : nil, error)
     }
 }
