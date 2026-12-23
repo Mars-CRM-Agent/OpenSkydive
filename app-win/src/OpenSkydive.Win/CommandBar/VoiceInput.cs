@@ -160,7 +160,13 @@ public sealed class VoiceInput : IDisposable
             var inner = feed;
             feed = pcm => { if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks); inner(pcm); };
             var micErr = mic.Start(feed, Level, scripted);
-            if (micErr is not null) { Trouble = SpeechTrouble.NoMic; End(SpeechTroubles.Guide(SpeechTrouble.NoMic, "", micErr)); return; }
+            if (micErr is not null)
+            {
+                var micFail = mic.LastFailureTrouble == SpeechTrouble.None ? SpeechTrouble.NoMic : mic.LastFailureTrouble;
+                Trouble = micFail;
+                End(SpeechTroubles.Guide(micFail, "", micErr));
+                return;
+            }
             StartSilenceTimer();
         }
 
@@ -168,7 +174,7 @@ public sealed class VoiceInput : IDisposable
         // so a take would listen forever and hear nothing: say what to turn on instead.
         if (string.IsNullOrEmpty(scripted) && SpeechTroubles.Microphone() is not SpeechTrouble.None and var micTrouble)
         {
-            CrashLog.Write($"voice: microphone unusable ({micTrouble})", null);
+            CrashLog.Write($"voice: microphone unusable ({micTrouble}; {RequirementsChecker.DescribeMicrophoneState()})", null);
             Trouble = micTrouble;
             End(SpeechTroubles.Guide(micTrouble, "", null));
             return;
