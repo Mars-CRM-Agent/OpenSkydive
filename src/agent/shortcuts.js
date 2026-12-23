@@ -235,7 +235,7 @@ export function resolveShortcutReply(body) {
 }
 
 const SHORTCUT_WORDS = /快捷键|快速鍵|热键|熱鍵|语音键|語音鍵|语音输入键|語音輸入鍵|命令条|命令條|命令栏|命令欄|命令列|停止键|停止鍵|停止任务|停止任務|改键|改鍵|按键|按鍵|\b(shortcuts?|hotkeys?|keybinds?|voice\s*key|command\s*bar\s*(key|shortcut)|launcher\s*(key|shortcut)|stop\s*(key|shortcut))\b/i;
-const UNDO_WORDS = /改回去|换回去|換回去|撤销|撤銷|撤回|还原|還原|恢复|恢復|\b(undo|revert|change\s+it\s+back|switch\s+back|restore)\b/i;
+const UNDO_WORDS = /改回去|改回来|改回來|换回去|換回去|换回来|換回來|撤销|撤銷|撤回|还原|還原|恢复|恢復|\b(undo|revert|change\s+it\s+back|switch\s+back|restore)\b/i;
 
 /** True only when the user's own command-bar words asked to change, inspect, reset, or undo shortcuts. */
 export const wantsShortcutChange = (messages) => messages.some((m) =>
