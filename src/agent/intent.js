@@ -12,7 +12,7 @@
 // aloud and be left out. A left-out take is held for a moment (HeldTake) and shown with the next one
 // ("before"): when the model says the new take continues it ("joins"), the two are sent as one.
 
-import { noteAsk } from "./clarify.js";
+import { noteAsk, swapAsk } from "./clarify.js";
 
 export const INTENT_PROMPT = `You sit between an always-on microphone and an agent that operates the user's Mac.
 Decide whether the user's latest utterance is meant for the agent.
@@ -115,6 +115,8 @@ export function parseVerdict(reply) {
  */
 export async function classifyIntent(brain, text, context = {}, options = {}) {
   const verdict = await classify(brain, text, context, options);
+  const swap = options.rewrite && verdict.instruction !== false && !verdict.ask ? swapAsk(text, verdict.text, options.vocabulary) : null;
+  if (swap) verdict.ask = swap;
   noteAsk(text, verdict); // clarify.js: the run of this take asks before it acts
   const { text: rewritten, joins, ...rest } = verdict;
   if (joins && rest.instruction && context.before) {

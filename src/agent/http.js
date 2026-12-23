@@ -5,7 +5,7 @@
 //   POST /agent/steer  {run_id?, text, context?}            -> {run_id, thread_id}  (a finished run
 //                      continues: the text starts a new run on the same thread)
 //   POST /agent/stop   {run_id?}                            -> {run_id, stopped}
-//   POST /agent/intent {text, rewrite?, vocabulary?}        -> {instruction, reason, by, text?}  (is a
+//   POST /agent/intent {text, rewrite?, vocabulary?, ptt?}  -> {instruction, reason, by, text?}  (is a
 //                      voice take meant for the agent? with rewrite, also the take cleaned up; never starts a run)
 //                      spoken?: [what the app said aloud lately]: a take that is its echo is left out (by "echo");
 //                      "别说话了"-style commands answer {by: "command", voice_feedback} (voicecmd.js);
@@ -41,6 +41,7 @@ import { assertCanRun } from "./permgate.js";
 import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict } from "./voicecmd.js";
 import { withBuiltinNames } from "../voice/names.js";
+import { needsRewrite } from "../voice/rewrite-need.js";
 import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
 import { agentSettings, saveAgentSettings } from "./settings.js";
 
@@ -114,6 +115,8 @@ export async function agentRoute(req, res, url, runs) {
       const pre = preVerdict(body.text, { spoken, said: runs.active?.said ?? [] });
       if (pre) { runs.rt.log?.(`agent intent ignored by ${pre.by}`); return json(res, 200, pre); }
       if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command" });
+      // Push-to-talk (ptt): meant for the agent; the rewrite runs only when the take may hold a misheard word (rewrite-need.js).
+      if (body.ptt === true && body.rewrite === true && !needsRewrite(body.text, vocabulary)) { runs.rt.log?.("agent intent instruction by ptt 0ms"); return json(res, 200, { instruction: true, reason: "push-to-talk, nothing to correct", by: "ptt", text: body.text.trim() }); }
       return json(res, 200, await runs.intent(body.text, { rewrite: body.rewrite === true, vocabulary }));
     }
     if (url.pathname === "/agent/decider") {

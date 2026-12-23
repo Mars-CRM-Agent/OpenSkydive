@@ -28,7 +28,26 @@ export function takeAsk(text, now = Date.now()) {
 
 /** The context line that tells the planner to ask first. */
 export function askNote(ask) {
-  return ask ? `Ask first: this spoken request may mean two different things. Call no tool yet: ask the user exactly this one question, in their language, and wait for the answer: ${ask}` : "";
+  return ask ? `Ask first: this spoken request may mean two different things. Call no tool yet: ask the user one short question, in their language, and wait for the answer. The question: ${ask}` : "";
 }
 
 export function forgetAsks() { asked.clear(); }
+
+// When to ask (founder's rule 2026-12-23: "拿不准时宁可问一句，但普通指令不能多问"). The rewrite replaced a heard Latin
+// word with a vocabulary name, and the heard word is itself a real, different thing the user could mean: an app, a
+// command or a common word (term -> Temu, turn -> Temu, Tim -> Temu; TIM is also an app). A word that is only a
+// misspelling of the name (shoppie -> Shopee, h -> Edge) is corrected without asking, and a take the rewrite left
+// alone, or a Chinese take, never asks.
+const REAL = new Set(["term", "terminal", "cmd", "shell", "powershell", "bash", "console", "turn", "team", "teams", "time",
+  "tim", "qq", "wps", "word", "excel", "edge", "mail", "notes", "photos", "music", "maps", "safari", "chrome", "finder",
+  "notepad", "paint", "calculator", "calendar", "settings", "store", "teams", "zoom", "line", "telegram", "wechat"]);
+
+/** The question to ask when the rewrite swapped a real word for a vocabulary name, else null. */
+export function swapAsk(heard, rewritten, vocabulary = []) {
+  if (typeof rewritten !== "string") return null;
+  const low = rewritten.toLowerCase(), was = String(heard ?? "").toLowerCase();
+  const gone = (was.match(/[a-z][a-z0-9+.-]*/g) ?? []).filter((w) => !new RegExp(`(^|[^a-z])${w.replace(/[.+]/g, "\\export function forgetAsks() { asked.clear(); }")}([^a-z]|$)`).test(low));
+  const real = gone.find((w) => REAL.has(w));
+  const name = vocabulary.find((v) => typeof v === "string" && v.trim() && low.includes(v.toLowerCase()) && !was.includes(v.toLowerCase()));
+  return real && name ? `whether they mean ${name} or "${real}" (the word as heard)` : null;
+}

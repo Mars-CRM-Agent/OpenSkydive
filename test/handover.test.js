@@ -22,7 +22,7 @@ test("the run waits, says so in the user's language, and goes on once the window
   let i = 0;
   const out = await runHandover({ app: "msedge", reason: "点一下「确认是真人」" }, { run, signal: new AbortController().signal }, { ...c, read: async () => screens[Math.min(i++, screens.length - 1)] });
   assert.match(out.text, /^ok: the user finished/);
-  assert.deepEqual(lines[0], ["waiting", "需要你亲自完成验证：点一下「确认是真人」。完成后我会自动继续"]);
+  assert.deepEqual(lines[0], ["waiting", "请你完成验证，完成后自动继续"]);
   assert.equal(lines.at(-1)[0], "planning");
   assert.equal(run.ended, undefined, "never ends the run when the user finished");
 });
@@ -41,7 +41,7 @@ test("past five minutes the line says the task stays paused; at thirty the run e
   const c = clock();
   const out = await runHandover({ app: "msedge", reason: "滑块验证" }, { run, signal: new AbortController().signal }, { ...c, read: async () => "captcha" });
   assert.match(out.text, /^cancelled: the run paused/);
-  assert.ok(lines.some(([s, m]) => s === "waiting" && /任务保持暂停/.test(m)));
+  assert.ok(lines.some(([s, m]) => s === "waiting" && m === "仍在等你验证，任务已暂停"));
   assert.equal(run.ended.ok, false);
   assert.match(run.ended.message, /^paused: /, "a paused run asks for no refund (receipts.js)");
   assert.match(run.ended.text, /等了 30 分钟/);
@@ -53,5 +53,5 @@ test("a run asks the user at most three times", async () => {
   run.handovers = 3;
   const out = await runHandover({ reason: "x" }, { run }, { ...clock(), read: async () => "a" });
   assert.match(out.text, /^error: .*NOT DONE/);
-  assert.match(handoverLine("tick the box", "open it"), /^Please finish this check yourself: tick the box/);
+  assert.equal(handoverLine("tick the box", "open it"), "Finish the check; I'll continue after");
 });
