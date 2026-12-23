@@ -26,7 +26,7 @@ import { CloudFallback } from "./fallback.js";
 import { switchRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
-import { EarlyActions } from "./early.js";
+import { EarlyActions } from "./early.js"; import { directConfig } from "./voice-direct.js";
 import { preflightFor } from "./preflight.js";
 import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.js";
 import { wordsLang } from "./narrate.js";
@@ -107,7 +107,7 @@ export class RunManager {
   brain(p, settings = {}) {
     if (this.brains.planner) return this.brains.planner(p);
     if (p.realtime) {
-      if (!(settings.realtime ?? this.rt.cfg.agent?.realtime)) throw new Error(`provider "${p.name}" is a realtime brain; enable agent.realtime in the config first`);
+      if (!(settings.realtime ?? this.rt.cfg.agent?.realtime) && !directConfig(this.rt.cfg).enabled) throw new Error(`provider "${p.name}" is a realtime brain; enable agent.realtime in the config first`);
       const b = p.realtime === "doubao" ? new DoubaoBrain(p) : new RealtimeBrain(p);
       return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v) }); // its own voice is the spoken feedback
     }

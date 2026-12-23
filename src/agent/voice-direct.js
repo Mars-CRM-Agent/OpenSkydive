@@ -120,7 +120,10 @@ export class DirectSession {
     const pcm = this.gain.apply(raw);
     if (this.takeMs < TAKE_MS) { this.take.push(Buffer.from(pcm)); this.takeMs += pcm.length / 32; }
     if (this.gain.loud) { if (!this.quietSince || this.now() - this.quietSince > ONSET_GAP_MS) this.onset(); this.quietSince = this.now(); }
-    if (!this.run) { if (!this.gain.loud && !this.buffer.length) return; this.attach(); }
+    if (!this.run) {
+      if (!this.gain.loud && !this.buffer.length) return;
+      try { this.attach(); } catch (e) { return this.refuse(e.message); } // never takes the service down
+    }
     const b64 = Buffer.from(pcm).toString("base64");
     if (!this.buffer.length && this.run.brain.sendAudio(b64)) return;
     this.buffer.push(pcm); this.buffered += pcm.length / 32; // ms of 16 kHz PCM16

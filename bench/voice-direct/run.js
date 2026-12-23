@@ -23,6 +23,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { corpus, takes } = JSON.parse(readFileSync(join(dir, "takes.json"), "utf8"));
 const post = async (path, body) => (await fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
 
+// Credits the account has used (the server's number): read before and after each take, since a run that ends well
+// carries no billing in its final event.
+const used = async () => { try { return Number((await post("/account/refresh", {})).credits?.used ?? NaN); } catch { return NaN; } };
+
 // PCM16 samples of a WAV (the 44-byte header make.js writes).
 const pcmOf = (file) => readFileSync(join(dir, file)).subarray(44);
 
@@ -113,6 +117,7 @@ async function directUtterance(pcm, t) {
 async function take(c, tk, rep) {
   const t = { id: c.id, rep, runs: [], early: [], heardText: [], sent: [], intents: [], errors: [], ended: new Set() };
   const before = pids();
+  const usedBefore = await used();
   const pcm = pcmOf(tk.file);
   const t0 = Date.now() + 300;
   const from = events.length;
@@ -138,6 +143,8 @@ async function take(c, tk, rep) {
   const firstResponse = Math.min(firstAction, ...said);
   const answer = finals.map((f) => f.text ?? "").join("\n");
   const closed = cleanup(before);
+  await sleep(3000); // receipts (Mars Voice, the planner's calls) land a moment after the run
+  const usedAfter = await used();
   const acted = JSON.stringify(tools.map((x) => x.args ?? {}));
   const heardIn = mode === "direct" ? `${t.heardText.join(" ")} ${acted} ${answer}` : t.sent.join(" ");
   const heard = c.terms.every((term) => new RegExp(term, "i").test(heardIn));
@@ -155,7 +162,7 @@ async function take(c, tk, rep) {
     first_action_ms: Number.isFinite(firstAction) ? firstAction - speechEnd : null,
     heard, done, ok: finals.every((f) => f.ok), runs: t.runs.length, tools: tools.map((x) => x.name),
     heard_text: t.heardText, sent: t.sent, early: t.early.map((x) => x.app), answer: answer.slice(0, 300), closed, errors: t.errors,
-    credits: +charged.toFixed(3), live_ms: liveMs,
+    credits: Number.isFinite(usedAfter - usedBefore) ? +(usedAfter - usedBefore).toFixed(3) : +charged.toFixed(3), live_ms: liveMs,
     // Doubao own key: what the session would cost as credits (0.4 yuan/min with video, 7.1 yuan/USD, x3, 100/USD).
     credits_equivalent: liveMs ? +((liveMs / 60000) * 0.4 / 7.1 * 300).toFixed(3) : null, usage,
   };
