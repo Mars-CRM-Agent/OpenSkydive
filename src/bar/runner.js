@@ -14,6 +14,8 @@ import { agentName } from "../step.js";
 import { elementLine } from "../agent/tasks.js";
 import { ApiError } from "../pair/guard.js";
 import { googleRealtime } from "./region.js";
+import { MarsBrain, marsProvider } from "../mars/brain.js";
+import { reportOutcome } from "../mars/outcome.js";
 
 export const APPROVAL_MS = 60_000;
 const READS = new Set(["observe", "wait_for", "product_docs"]);
@@ -22,8 +24,8 @@ export const BAR_TOOLS = new Set(AGENT_TOOLS.map((t) => t.function?.name ?? t.na
 
 export class BarRunner {
   // runs: RunManager; events: PairEvents; store: PairStore
-  constructor({ runs, events, store, approvalMs = APPROVAL_MS }) {
-    Object.assign(this, { runs, events, store, approvalMs });
+  constructor({ runs, events, store, approvalMs = APPROVAL_MS, marsFetch = globalThis.fetch, now = Date.now }) {
+    Object.assign(this, { runs, events, store, approvalMs, marsFetch, now });
     this.byRun = new Map(); // run_id -> {session, pending: Map}
   }
 
@@ -38,7 +40,14 @@ export class BarRunner {
     if (busy) busy.stop();
     const settings = agentSettings(runs.rt);
     let p, brain;
-    try { p = runs.provider(undefined, settings); brain = runs.brain(p, settings); } catch (e) { throw new ApiError(503, "no_planner", e.message); }
+    if (session.mars) {
+      // A Mars-billed task plans only on its own endpoint and credential (docs/clients/mars-billing.md).
+      if (session.mars.expiresAt <= this.now()) throw new ApiError(410, "mars_task_expired", "This Mars task expired; start it again from Mars");
+      p = marsProvider(session.mars);
+      brain = new MarsBrain(session.mars, { fetchImpl: this.marsFetch, now: this.now });
+    } else {
+      try { p = runs.provider(undefined, settings); brain = runs.brain(p, settings); } catch (e) { throw new ApiError(503, "no_planner", e.message); }
+    }
     if (session.region === "CN" && googleRealtime(p)) throw new ApiError(451, "voice_region_blocked", "The live video model goes through Google, which is not used in mainland China. Pick another model and try again.");
     const id = randomUUID();
     const info = { session, pending: new Map() };
@@ -51,8 +60,12 @@ export class BarRunner {
       gate: (name, args, signal) => this.gate(run, info, name, args, signal),
     });
     // Mainland China: no spoken feedback through Gemini TTS; a Doubao realtime planner speaks with its own voice.
-    Object.assign(run, { provider: p.name, speak: false, live: !!p.realtime, barSession: session.id });
-    run.closed = run.start(busy?.closed).then(() => { this.clear(info, "the run ended"); run.release(); });
+    Object.assign(run, { provider: p.name, speak: false, live: !!p.realtime, barSession: session.id, mars: !!session.mars });
+    run.closed = run.start(busy?.closed).then(async () => {
+      this.clear(info, "the run ended");
+      if (session.mars) run.marsOutcome = await reportOutcome(session.mars, run, { fetchImpl: this.marsFetch, log: (m) => runs.rt?.log?.(m) });
+      run.release();
+    });
     this.byRun.set(id, info);
     if (this.byRun.size > 50) this.byRun.delete(this.byRun.keys().next().value);
     runs.runs.set(id, run);

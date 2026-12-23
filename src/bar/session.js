@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { ApiError } from "../pair/guard.js";
 import { checkRegion, googleRealtime } from "./region.js";
 import { agentSettings } from "../agent/settings.js";
+import { marsTask } from "../mars/task.js";
 
 const ACK_MS = 4000;
 const SESSION_TTL_MS = 30 * 60_000;
@@ -26,13 +27,14 @@ export class BarSessions {
     if (bad) throw new ApiError(400, bad.error, bad.message);
     if (body.prefill !== undefined && (typeof body.prefill !== "string" || body.prefill.length > 2000)) throw new ApiError(400, "invalid_body", "prefill: a string of at most 2000 characters");
     if (body.locale !== undefined && (typeof body.locale !== "string" || body.locale.length > 20)) throw new ApiError(400, "invalid_body", "locale: a language tag");
+    const mars = marsTask(body, { cfg: this.runs.rt?.cfg, now: this.now }); // Mars-billed (docs/clients/mars-billing.md); null for standalone work
     const busy = this.runs.active && !this.runs.active.result ? this.runs.active : null;
     if (busy) throw new ApiError(409, "run_in_progress", "A task is running", { run_id: busy.id });
     if (mode === "voice" && body.region === "CN" && this.liveGoogle()) throw new ApiError(451, "voice_region_blocked", "Voice here would go through Google, which is not used in mainland China; use text, or pick another model in OpenSkydive");
     if (!this.ui.connected) throw new ApiError(503, "app_unavailable", "The OpenSkydive app is not running");
     this.sweep();
     const id = `bar_${randomBytes(8).toString("hex")}`;
-    const s = { id, owner: rec.id, client_name: rec.client_name, mode, region: body.region, locale: body.locale ?? null, created: this.now(), state: "opening", thread: null, ack: null };
+    const s = { id, owner: rec.id, client_name: rec.client_name, mode, region: body.region, locale: body.locale ?? null, created: this.now(), state: "opening", thread: null, ack: null, mars };
     this.sessions.set(id, s);
     const answer = new Promise((resolve) => { s.ack = resolve; });
     this.ui.cast({ type: "bar_open", bar_session: id, mode, prefill: body.prefill ?? "", focus: body.focus !== false, region: s.region, locale: s.locale, client_name: rec.client_name });

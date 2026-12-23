@@ -13,19 +13,21 @@ import { BarRunner } from "../bar/runner.js";
 import { BarSessions } from "../bar/session.js";
 import { Handoff } from "../account/handoff.js";
 import { assertCanRun } from "../agent/permgate.js";
+import { MarsGuards } from "../mars/guards.js";
 
 const NEW = /^\/(pair(\/.*)?|ui\/.+|account\/handoff\/(start|complete))$/;
 
-export function marsBridge({ rt, runs, port, stateDir, now, approvalMs, ackMs, store }) {
+export function marsBridge({ rt, runs, port, stateDir, now, approvalMs, ackMs, store, marsFetch }) {
   const portOf = typeof port === "function" ? port : () => port;
   const pairs = store ?? new PairStore(stateDir, { now });
   const ui = new UiChannel();
   const events = new PairEvents(runs);
-  const runner = new BarRunner({ runs, events, store: pairs, approvalMs });
+  const runner = new BarRunner({ runs, events, store: pairs, approvalMs, marsFetch, ...(now && { now }) });
   const bars = new BarSessions({ ui, events, runner, runs, now, ackMs });
   const pairing = new Pairing({ store: pairs, ui, now });
   const handoff = new Handoff(rt.account, { now });
   const key = uiKey(stateDir);
+  const guards = new MarsGuards({ runs, bars, rt });
   // A steer on a bar run stays gated: it continues on the bar's session (runs.steer is the HUD's /agent/steer).
   const steer = runs.steer.bind(runs);
   runs.steer = (id, text, context) => bars.steer(id ?? runs.active?.id, text, context) ?? steer(id, text, context);
@@ -33,6 +35,7 @@ export function marsBridge({ rt, runs, port, stateDir, now, approvalMs, ackMs, s
   async function route(req, res, url) {
     const path = url.pathname;
     const secret = pairSecret(req);
+    if (guards.voiceBlocked(path)) { fail(res, new ApiError(409, "mars_task_voice_off", "Voice is not available during a Mars task")); return true; }
     if (!NEW.test(path) && !(secret && secret !== "")) return false;
     try {
       checkSource(req, portOf());
@@ -120,5 +123,5 @@ export function marsBridge({ rt, runs, port, stateDir, now, approvalMs, ackMs, s
     throw new ApiError(404, "not_found", "Unknown route");
   }
 
-  return { route, pairs, pairing, ui, events, runner, bars, handoff, key, uiKeyFile: join(stateDir, "ui-key.json") };
+  return { route, guards, pairs, pairing, ui, events, runner, bars, handoff, key, uiKeyFile: join(stateDir, "ui-key.json") };
 }

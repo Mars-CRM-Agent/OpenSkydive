@@ -36,10 +36,10 @@ export function fakeAccount(api = { calls: [], answers: [] }) {
   };
 }
 
-export async function startBridge({ account = fakeAccount(), runs = fakeRuns(), now, approvalMs = 200, ackMs = 300 } = {}) {
+export async function startBridge({ account = fakeAccount(), runs = fakeRuns(), now, approvalMs = 200, ackMs = 300, marsFetch } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "osd-pair-"));
   let port = 0;
-  const bridge = marsBridge({ rt: { account, cfg: {} }, runs, port: () => port, stateDir: dir, now, approvalMs, ackMs });
+  const bridge = marsBridge({ rt: { account, cfg: {}, get engine() { return runs.rt.engine; } }, runs, port: () => port, stateDir: dir, now, approvalMs, ackMs, marsFetch });
   const fallthrough = [];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);

@@ -284,6 +284,7 @@ OpenSkydive 不借用其他产品的运行时，macOS 内核在本仓库中自�
 - **[Mars（MarsDataAI）](docs/clients/mars.md)** — 云端助手，其 macOS 后台辅助进程通过 MCP 与 `POST /agent/task` 调用本地 OpenSkydive，按电脑单独授权，并在敏感操作前弹出用户确认。
 - **[从其他应用发现与安装 OpenSkydive](docs/clients/discovery.md)** — `latest.json`（下载地址、大小、SHA-256、最低系统、签名）和 `runtime.json`（运行中服务的端口、进程和应用路径），供安装或复用 OpenSkydive 的应用读取。
 - **[其他应用与 OpenSkydive 配对](docs/clients/pairing.md)** — 在 OpenSkydive 自己的窗口里批准、按作用域授权、可撤销的令牌，用于唤起命令栏（每一步都等配对应用批准）、交接登录和发起任务。
+- **[由 Mars 计费的命令栏任务](docs/clients/mars-billing.md)** — 默认关闭：从 Mars 发起的任务只用 Mars 给的模型地址和凭证，由 Mars 账号扣费；OpenSkydive 自己的登录和扣费仍是默认。
 - **[Orca 插件（`mars-crm-agent.openskydive`）](docs/clients/orca.md)** — 社区插件目录中的声明式插件（[源码](https://github.com/Mars-CRM-Agent/openskydive-orca)），为 Orca 启动的每个 agent 自动挂载 OpenSkydive 的 MCP 接口。
 - **命令栏决策器（[Claude Code](docs/clients/claude-code-channel.md) · [Antigravity](docs/clients/antigravity.md)）** — 通过本地通道桥接，将命令栏任务交给在线的 Claude Code（`openskydive claude`）或 Antigravity（`openskydive antigravity`）会话决策，未接入时由内置规划器兜底。
 
