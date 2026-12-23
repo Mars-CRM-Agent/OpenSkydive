@@ -32,7 +32,7 @@
 | # | 任務 | OpenSkydive | Skydive（ChatGPT App） | Freefall |
 |---|---|---|---|---|
 | 1 | [開啟深色模式](https://openskydive.bot/zh-TW/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 2 秒 ±4 | ✅ 10.0 秒 | ✅ 4.9 秒 |
-| 2 | [在 Chrome 裡玩 2048](https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ✅ 9.8 秒 | ✅ 89.3 秒 |
+| 2 | [在 Chrome 裡玩 2048](https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ✅ 9.8 秒 | ✅ 31.4 秒 |
 | 3 | [用文字編輯寫一個 HTML 頁面](https://openskydive.bot/zh-TW/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ✅ 30.4 秒 | ❌ 180.0 秒 |
 | 4 | [用 Pages 寫一封信](https://openskydive.bot/zh-TW/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 3.8 秒 | ✅ 10.2 秒 | ✅ 7.0 秒 |
 | 5 | [修改 Keynote 圖表](https://openskydive.bot/zh-TW/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme) | ✅ 4 秒 ±2 | ✅ 9.9 秒 | ❌ 180.8 秒 |
@@ -54,7 +54,7 @@
 
 > “Play 2048: press up, left, down, right five times.”
 
-<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-944817aa.gif" width="720" alt="在 Chrome 裡玩 2048：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 89.3 秒"></a><br><sub>OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 89.3 秒 · 7 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-28113c99.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-258596d2.gif" width="720" alt="在 Chrome 裡玩 2048：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 31.4 秒"></a><br><sub>OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 31.4 秒 · 3 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
 
 ### 3. 用文字編輯寫一個 HTML 頁面
 

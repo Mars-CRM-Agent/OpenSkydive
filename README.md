@@ -32,7 +32,7 @@ The [everyday benchmark on openskydive.bot](https://openskydive.bot/benchmarks-e
 | # | Task | OpenSkydive | Skydive (ChatGPT app) | Freefall |
 |---|---|---|---|---|
 | 1 | [Turn on Dark Mode](https://openskydive.bot/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 2 s ±4 | ✅ 10.0 s | ✅ 4.9 s |
-| 2 | [Play 2048 in Chrome](https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 s | ✅ 9.8 s | ✅ 89.3 s |
+| 2 | [Play 2048 in Chrome](https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 s | ✅ 9.8 s | ✅ 31.4 s |
 | 3 | [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 6.3 s | ✅ 30.4 s | ❌ 180.0 s |
 | 4 | [Write a letter in Pages](https://openskydive.bot/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 3.8 s | ✅ 10.2 s | ✅ 7.0 s |
 | 5 | [Change a Keynote chart](https://openskydive.bot/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme) | ✅ 4 s ±2 | ✅ 9.9 s | ❌ 180.8 s |
@@ -54,7 +54,7 @@ Each run below is a GIF of the real side-by-side recording, started together at 
 
 > “Play 2048: press up, left, down, right five times.”
 
-<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-944817aa.gif" width="720" alt="Play 2048 in Chrome: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 89.3 s"></a><br><sub>OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 89.3 s · 7× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-28113c99.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-258596d2.gif" width="720" alt="Play 2048 in Chrome: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 31.4 s"></a><br><sub>OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 31.4 s · 3× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
 
 ### 3. Write an HTML page in TextEdit
 

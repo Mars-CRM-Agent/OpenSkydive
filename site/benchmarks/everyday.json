@@ -1,7 +1,7 @@
 {
  "schema": "openskydive-everyday-benchmark/1",
  "name": "OpenSkydive everyday-tasks benchmark: OpenSkydive vs Skydive (ChatGPT app) vs Freefall on 10 recorded macOS tasks",
- "summary": "On 10 everyday macOS tasks, each given to each tool with the same instruction (Skydive and Freefall once, OpenSkydive 3 times with its median take counted) and judged by an independent readback (180 s cap), OpenSkydive passed 10/10 (median 5.3 s over its passes), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 10 (Turn on Dark Mode, Copy a PDF table into Numbers, Add a reminder), round 9 (7 tasks), recorded 2026-12-22 – 2026-12-23; Freefall's: round 4 (7 tasks), round 1 (Turn on Dark Mode, Play 2048 in Chrome, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-19 for Skydive and Freefall.",
+ "summary": "On 10 everyday macOS tasks, each given to each tool with the same instruction (Skydive and Freefall once, OpenSkydive 3 times with its median take counted) and judged by an independent readback (180 s cap), OpenSkydive passed 10/10 (median 5.3 s over its passes), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 10 (Turn on Dark Mode, Copy a PDF table into Numbers, Add a reminder), round 9 (7 tasks), recorded 2026-12-22 – 2026-12-23; Freefall's: round 4 (8 tasks), round 1 (Turn on Dark Mode, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-23 for Skydive and Freefall.",
  "page": "https://openskydive.bot/benchmarks-everyday.html",
  "json": "https://openskydive.bot/benchmarks/everyday.json",
  "markdown": "https://openskydive.bot/benchmarks/everyday.md",
@@ -95,7 +95,8 @@
    "recorded": [
     "2026-12-17",
     "2026-12-18",
-    "2026-12-19"
+    "2026-12-19",
+    "2026-12-23"
    ],
    "passes": 4,
    "total": 10,
@@ -182,11 +183,11 @@
    "instruction": "Play 2048: press up, left, down, right five times.",
    "readback_criterion": "The local 2048 page counted at least 20 arrow keys (shown in its title).",
    "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
-   "clip": "game-2048-28113c99",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-28113c99.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/game-2048-28113c99.jpg",
-   "duration_seconds": 93.3,
-   "duration": "PT1M33S",
+   "clip": "game-2048-c1c533bb",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/game-2048-c1c533bb.jpg",
+   "duration_seconds": 35.4,
+   "duration": "PT35S",
    "results": [
     {
      "tool": "osd",
@@ -205,9 +206,9 @@
     {
      "tool": "freefall",
      "pass": true,
-     "seconds": 89.3,
-     "time_label": "89.3 s",
-     "reason": "Readback: 2048 · keys 20 · score 88"
+     "seconds": 31.4,
+     "time_label": "31.4 s",
+     "reason": "Retaken on MacBook Pro (Mac16,5, Apple M4 Max 16-core, macOS 27.2.1, 2026-12-23) with confirmations off; full 2048 board in frame. Readback: 2048 · keys 20 · score 88."
     }
    ],
    "openskydive_history": [
@@ -954,7 +955,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-28113c99.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
    "round": 9,
    "recorded_at": "2026-12-22T04:44:22.905Z",
@@ -999,7 +1000,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-28113c99.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
    "round": 1,
    "recorded_at": "2026-12-17T11:26:31.850Z"
@@ -1014,23 +1015,27 @@
    "instruction": "Play 2048: press up, left, down, right five times.",
    "readback_criterion": "The local 2048 page counted at least 20 arrow keys (shown in its title).",
    "pass": true,
-   "seconds": 89.3,
-   "ms": 89269,
+   "seconds": 31.4,
+   "ms": 31434,
    "timeout_s": 180,
-   "time_label": "89.3 s",
+   "time_label": "31.4 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "Readback: 2048 · keys 20 · score 88",
-   "reason_i18n": null,
+   "reason": "Retaken on MacBook Pro (Mac16,5, Apple M4 Max 16-core, macOS 27.2.1, 2026-12-23) with confirmations off; full 2048 board in frame. Readback: 2048 · keys 20 · score 88.",
+   "reason_i18n": {
+    "en": "Retaken on MacBook Pro (Mac16,5, Apple M4 Max 16-core, macOS 27.2.1, 2026-12-23) with confirmations off; full 2048 board in frame. Readback: 2048 · keys 20 · score 88.",
+    "zh-CN": "于 2026-12-23 在 MacBook Pro（Mac16,5，Apple M4 Max 16 核，macOS 27.2.1）关闭确认重录，2048 棋盘完整入画。读回：2048 · keys 20 · score 88。",
+    "zh-TW": "於 2026-12-23 在 MacBook Pro（Mac16,5，Apple M4 Max 16 核心，macOS 27.2.1）關閉確認重錄，2048 棋盤完整入畫。讀回：2048 · keys 20 · score 88。"
+   },
    "readback": "2048 · keys 20 · score 88",
-   "confirmations": "unanswered",
-   "confirm_policy": "confirmations on (Freefall's default); nobody confirmed",
-   "would_confirm": null,
-   "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-28113c99.mp4",
+   "confirmations": "off",
+   "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+   "would_confirm": [],
+   "would_confirm_count": 0,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
-   "round": 1,
-   "recorded_at": "2026-12-17T13:40:22.865Z"
+   "round": 4,
+   "recorded_at": "2026-12-23T08:10:02.774Z"
   },
   {
    "tool": "osd",
@@ -2451,18 +2456,18 @@
  },
  "limits": [
   "Skydive and Freefall have one take per task, and a single run can be lucky or unlucky. OpenSkydive's newest round has 3 takes per task and shows the median one. Read the matrix as ten recorded examples, not as rates.",
-  "Skydive and Freefall were recorded on 2026-12-17 – 2026-12-19; OpenSkydive's takes on 2026-12-22 – 2026-12-23, after fixes made between rounds. Model and app versions moved in that time.",
+  "Skydive and Freefall were recorded on 2026-12-17 – 2026-12-23; OpenSkydive's takes on 2026-12-22 – 2026-12-23, after fixes made between rounds. Model and app versions moved in that time.",
   "OpenSkydive's takes come from round 10 (Turn on Dark Mode, Copy a PDF table into Numbers, Add a reminder), round 9 (7 tasks): 2 build(s) and planner model(s) Mars-2.0 Flare (low). A task not yet recorded in the newest round keeps its previous take. Each take's round, build and model are listed with it.",
   "The input routes differ: Skydive heard a synthetic voice, Freefall and OpenSkydive got text. A voice route can lose punctuation (see rename-files).",
   "Freefall's takes mix two settings: round 1 with confirmations on and nobody answering, round 4 with confirmations off. Each row says which; with a person approving each step it may behave differently again.",
-  "The tasks follow what OpenAI and the press showed for Skydive at its launch (December 2026), not usage data. One Mac, macOS appearance and windows set up the same way for every take."
+  "The tasks follow what OpenAI and the press showed for Skydive at its launch (December 2026), not usage data. Most takes ran on one Mac (Mac Studio), while Freefall's game-2048 retake (2026-12-23) ran on a MacBook Pro (Mac16,5, Apple M4 Max, 16-core, macOS 27.2.1) with the same appearance and window layout; timing differences may reflect the different machine."
  ],
  "metrics": {
   "n": 10,
   "round": 10,
   "osdReps": 3,
   "osdDates": "2026-12-22 – 2026-12-23",
-  "baseDates": "2026-12-17 – 2026-12-19",
+  "baseDates": "2026-12-17 – 2026-12-23",
   "osdBuilds": [
    "0.1.47",
    "0.1.39 (commit 352feb01)"
@@ -2496,6 +2501,7 @@
    {
     "round": 4,
     "ids": [
+     "game-2048",
      "html-page",
      "pages-letter",
      "quicktime-scrub",
@@ -2509,7 +2515,6 @@
     "round": 1,
     "ids": [
      "dark-mode",
-     "game-2048",
      "keynote-chart"
     ]
    }

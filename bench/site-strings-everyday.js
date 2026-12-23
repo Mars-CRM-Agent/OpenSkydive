@@ -50,7 +50,7 @@ const EN = {
     `OpenSkydive's takes come from ${parts(m.osdSplit)}: ${m.osdBuilds.length} build(s) and planner model(s) ${m.osdModels.join(", ")}. A task not yet recorded in the newest round keeps its previous take. Each take's round, build and model are listed with it.`,
     "The input routes differ: Skydive heard a synthetic voice, Freefall and OpenSkydive got text. A voice route can lose punctuation (see rename-files).",
     "Freefall's takes mix two settings: round 1 with confirmations on and nobody answering, round 4 with confirmations off. Each row says which; with a person approving each step it may behave differently again.",
-    "The tasks follow what OpenAI and the press showed for Skydive at its launch (December 2026), not usage data. One Mac, macOS appearance and windows set up the same way for every take.",
+    "The tasks follow what OpenAI and the press showed for Skydive at its launch (December 2026), not usage data. Most takes ran on one Mac (Mac Studio), while Freefall's game-2048 retake (2026-12-23) ran on a MacBook Pro (Mac16,5, Apple M4 Max, 16-core, macOS 27.2.1) with the same appearance and window layout; timing differences may reflect the different machine.",
   ],
   data: "Data for agents and scripts",
   dataText: "Every number on this page, per take, with versions, models, input route, readback, video URL and page URL:",
