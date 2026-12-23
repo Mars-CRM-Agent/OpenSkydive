@@ -8,6 +8,7 @@
 // different apps run at the same time, those on one app in order, and the turn ends with one
 // reset per app it touched.
 import { resizeBar, wantsResize } from "./bar.js";
+import { placeBar } from "./barplace.js";
 import { changeSettings, wantsAppSettings } from "./appsettings.js";
 import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
 import { PermissionError } from "./permgate.js";
@@ -263,7 +264,7 @@ export class AgentRun {
         out = read?.missing ? { text: read.missing } : { ...(state && { app: appName, state }), text: p.file ? `ok: opened ${p.file} in ${as} (in the background)` : (p.front ? `ok: ${as} is now the front app` : `ok: ${as} is running in the background`) };
       }
       else if (p.settings) { await this.rt.run(() => openSettings(), { ...KEEP, exclusive: true, label: "OpenSkydive open_settings" }); out = { text: "ok: OpenSkydive Settings is open in front of the user" }; }
-      else if (p.bar) out = { text: await resizeBar(p.bar) };
+      else if (p.bar || p.place) out = { text: p.bar ? await resizeBar(p.bar) : await placeBar(p.place) };
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
       else if (p.forward || p.mark) out = { text: p.mark ? await markScreen({ args: p.mark, context: this.context, emit: this.emit, points: this.rt.points }) : await forwardPoints(this.rt.points, p.forward) };

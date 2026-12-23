@@ -53,15 +53,15 @@ final class HUDController {
     let board = TaskBoard()
     /// Set by AppDelegate: the gear capsule in the status row opens the Settings window.
     var onOpenSettings: (() -> Void)?
-    private let settings: AppSettings
-    private let panel: HUDPanel
+    let settings: AppSettings
+    let panel: HUDPanel
     private let flight = PanelFlight()
     /// The factor the panel was last sized for; the content draws at it (ScaledContent).
     private let contentScale: PanelScale
     /// The run's result, floating where the run acted rather than under the bar.
-    private var output: OutputFloat!
+    var output: OutputFloat!
     /// While the run goes on with the bar away: our mark and a small status capsule at the top.
-    private var badge: RunBadge!
+    var badge: RunBadge!
     private let voiceKey = VoiceKeyMonitor()
     /// The bar's state when a voice-key hold began, kept so an aborted hold can put it back.
     private var beforeHold: (visible: Bool, text: String)?
@@ -76,8 +76,9 @@ final class HUDController {
     private var boardSub: AnyCancellable?
     private var creditsSub: AnyCancellable?
     private var scaleSub: AnyCancellable?
+    var lockSub: AnyCancellable?
     /// Top-left corner the app last placed the bar at; a move away from it, outside a flight, is a user drag.
-    private var placedTopLeft: NSPoint?
+    var placedTopLeft: NSPoint?
 
     init(settings: AppSettings, supervisor: ServiceSupervisor) {
         self.settings = settings
@@ -92,7 +93,7 @@ final class HUDController {
         panel.isOpaque = false
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
-        panel.isMovableByWindowBackground = true
+        panel.isMovableByWindowBackground = !settings.barLocked
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         let view = ScaledContent(scale: contentScale) {
             HUDView(model: model, supervisor: supervisor, board: board, openSettings: { [weak self] in self?.onOpenSettings?() })
@@ -137,6 +138,7 @@ final class HUDController {
         scaleSub = settings.$hudScale.removeDuplicates().sink { [weak self] s in
             Task { @MainActor in self?.resize(scale: s) }
         }
+        watchPlace()
         model.onStep = { [weak self] id, agent, point, label in
             guard let self else { return }
             self.companion.follow(id: id, agent: agent, point: point, label: label)
@@ -284,7 +286,7 @@ final class HUDController {
     }
 
     /// The bar, its status row (taller while the Agent menu is open), the credits strip and one row per other task, times the bar's scale.
-    private func panelSize(expanded: Bool? = nil, rows: CGFloat? = nil, scale: Double? = nil, credits: Bool? = nil) -> NSSize {
+    func panelSize(expanded: Bool? = nil, rows: CGFloat? = nil, scale: Double? = nil, credits: Bool? = nil) -> NSSize {
         let s = CGFloat(scale ?? settings.hudScale)
         let h = Self.size.height + ((expanded ?? model.expanded) ? Self.menuExtra : 0) + (rows ?? TaskBoard.height(for: board.items))
             + ((credits ?? (CreditsWatch.shared.left != nil)) ? CreditsWatch.rowHeight : 0)
@@ -301,10 +303,14 @@ final class HUDController {
         f.origin.x = f.midX - size.width / 2
         f.origin.y = f.maxY - size.height
         f.size = size
+        // A larger bar at the edge of its screen stays whole; an open menu's extra room is no part of it.
+        if scale != nil, !model.expanded, let vf = panel.screen?.visibleFrame {
+            f = HUDPlacement.rect(BarMove.clamped(NSPoint(x: f.minX, y: f.maxY), size: size, in: vf), size)
+        }
         let corner = NSPoint(x: f.minX, y: f.maxY)
         // A bar the user placed stays centred on its place at the new size, on later opens too. The menu's
         // wider panel is not a new place.
-        if placedTopLeft != nil, abs(corner.x - (placedTopLeft?.x ?? 0)) > 0.5 {
+        if let was = placedTopLeft, abs(corner.x - was.x) > 0.5 || abs(corner.y - was.y) > 0.5 {
             placedTopLeft = corner // so noteMove does not take this move for a drag
             if scale != nil, HUDPlacement.saved != nil { HUDPlacement.save(topLeft: corner) }
         }
@@ -326,6 +332,7 @@ final class HUDController {
         guard panel.isVisible, !flight.isFlying else { return }
         let corner = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
         if let placed = placedTopLeft, abs(placed.x - corner.x) < 0.5, abs(placed.y - corner.y) < 0.5 { return }
+        if settings.barLocked { return } // not a drag: macOS moved the panel, such as off a display that went away
         placedTopLeft = corner
         HUDPlacement.save(topLeft: corner)
     }
