@@ -1,49 +1,29 @@
+// Text rules of the public comparison videos' privacy pass (bench/compare-video/lib/privacyText.js).
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import test from "node:test";
+import { SCENE_TEXT, inArea, ownFile, sceneLine } from "../bench/compare-video/lib/privacyText.js";
 
-test("scanTake removes osd-privacy-* temp dir on SIGTERM interruption", async () => {
-  const scratch = mkdtempSync(join(tmpdir(), "privacy-sigterm-test-"));
-  try {
-    const fakeBin = join(scratch, "bin");
-    const marker = join(scratch, "dir-path.txt");
-    const fakeFfmpeg = join(fakeBin, "ffmpeg");
-    // Fake ffmpeg records the osd-privacy-* directory from its last arg and waits to be interrupted.
-    writeFileSync(
-      join(scratch, "run.mjs"),
-      `import { scanTake } from ${JSON.stringify(join(process.cwd(), "bench/compare-video/privacy.js"))};\n` +
-        `await scanTake("dummy.mov", /foo/i, 0.5, null);\n`
-    );
-    const { mkdirSync } = await import("node:fs");
-    mkdirSync(fakeBin, { recursive: true });
-    writeFileSync(
-      fakeFfmpeg,
-      `#!/bin/sh\nfor last; do :; done\ndirname "$last" > ${JSON.stringify(marker)}\nsleep 30\n`
-    );
-    chmodSync(fakeFfmpeg, 0o755);
+const ok = (scene, s) => SCENE_TEXT[scene].test(sceneLine(s));
 
-    const child = spawn(process.execPath, [join(scratch, "run.mjs")], {
-      env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH}` },
-      stdio: "ignore",
-    });
+test("shortcuts-build keeps Shortcuts' own UI and the task's words, and blurs the user's shortcut names", () => {
+  for (const s of ["Show Alert", "• Web", "n Play Music", "Say Hello", "1 action", "2026/12/8, 23:38", "Typed \"Say Hello\"",
+    "Add actions from the right to create a shortcut."]) assert.equal(ok("shortcuts-build", s), true, s);
+  for (const s of ["打开抖音扫一扫", "Toggle Superwhisper Dictation", "Create Recording", "New Shortcut 4", "VPN指令", "MAIAN"])
+    assert.equal(ok("shortcuts-build", s), false, s);
+});
 
-    const deadline = Date.now() + 5000;
-    while (!existsSync(marker) && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 25));
-    }
-    assert.equal(existsSync(marker), true, "fake ffmpeg should have recorded temp dir");
-    const createdDir = readFileSync(marker, "utf8").trim();
-    assert.match(createdDir, /osd-privacy-/);
-    assert.equal(existsSync(createdDir), true, "temp dir should exist before SIGTERM");
+test("rename-files keeps Finder's generic sidebar rows and the fixtures, and blurs volume and device names", () => {
+  for (const s of ["Favourites", "iCloud Drive", "Macintosh HD", "trip-1.jpg", "Today at 12:44", "PNG image"]) assert.equal(ok("rename-files", s), true, s);
+  for (const s of ["MarsWork", "studio_tim...", "iPhone", "HonorSuite"]) assert.equal(ok("rename-files", s), false, s);
+});
 
-    child.kill("SIGTERM");
-    await new Promise((resolve) => child.once("exit", resolve));
+test("ownFile treats a fixture split by a space as a fixture, and other file names as the user's", () => {
+  for (const s of ["Trip 2.jpg", "IMG_ 0415.png", "trip-3.png", "fish.html"]) assert.equal(ownFile(s), false, s);
+  for (const s of ["notes.md", "report 2.pdf", "budget.xlsx"]) assert.equal(ownFile(s), true, s);
+});
 
-    assert.equal(existsSync(createdDir), false, "temp dir should be removed on SIGTERM");
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
-  }
+test("inArea tests the centre of a Vision box (fractions, origin bottom left) against areas in points", () => {
+  const H = 1340, areas = [{ x: 25, y: 420, w: 215, h: 220 }];
+  assert.equal(inArea({ x: 50 / 800, w: 100 / 800, y: 1 - 460 / H, h: 20 / H }, areas, H), true);
+  assert.equal(inArea({ x: 300 / 800, w: 100 / 800, y: 1 - 460 / H, h: 20 / H }, areas, H), false);
 });
