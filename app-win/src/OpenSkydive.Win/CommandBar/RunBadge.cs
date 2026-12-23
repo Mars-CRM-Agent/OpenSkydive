@@ -164,6 +164,9 @@ internal sealed class RunBadge : IDisposable
         Sync();
     }
 
+    /// <summary>The bar was given another place while it is away: the mark and its capsule go there.</summary>
+    public void Moved() { if (visible) Place(); }
+
     void Place()
     {
         var bar = barFrame();

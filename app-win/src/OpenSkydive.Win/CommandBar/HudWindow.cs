@@ -92,6 +92,7 @@ public sealed partial class HudWindow : IDisposable
         hotkeys.RegisterFromPrefs(summon: Toggle, stop: () => Model.Stop());
         view.Refresh(); GuardClose();
 
+        WatchPlace();
         voiceKey = new VoiceKeyMonitor(window.DispatcherQueue);
         WatchVoiceKey();
 
@@ -236,16 +237,13 @@ public sealed partial class HudWindow : IDisposable
 
     (int X, int Y, int W, int H) BarFramePx()
     {
-        var (wPx, hPx) = TargetPixelSize();
-        if (hasPlaced) return (placedX, placedY, placedW, hPx);
-        var (x, y, _) = HudPlacement.ComputePosition(wPx, hPx);
-        return (x, y, wPx, hPx);
+        if (hasPlaced) return (placedX, placedY, placedW, TargetPixelSize().H);
+        return HudPlacement.ComputePosition(d => PixelSize(d, Model.Expanded));
     }
 
     void PositionAndResize()
     {
-        var (wPx, hPx) = TargetPixelSize();
-        var (x, y, _) = HudPlacement.ComputePosition(wPx, hPx);
+        var (x, y, wPx, hPx) = HudPlacement.ComputePosition(d => PixelSize(d, Model.Expanded));
         placedX = x;
         placedY = y;
         placedW = wPx;
@@ -261,6 +259,7 @@ public sealed partial class HudWindow : IDisposable
         if (!hasPlaced) { PositionAndResize(); return; }
         var newX = placedX + (placedW - wPx) / 2;
         placedX = newX;
+        if (placedW != wPx) KeepOnScreen();
         placedW = wPx;
         // Mid-flight the flight owns the position; only the size follows the content.
         HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, placedX, placedY, wPx, hPx,
@@ -268,16 +267,18 @@ public sealed partial class HudWindow : IDisposable
         UpdateBackdropShapes();
     }
 
-    (int W, int H) TargetPixelSize()
+    (int W, int H) TargetPixelSize() => PixelSize(Math.Max(96u, HudWin32.GetDpiForWindow(hwnd)), Model.Expanded);
+
+    (int W, int H) PixelSize(uint dpi, bool expanded)
     {
-        var dpi = Math.Max(96u, HudWin32.GetDpiForWindow(hwnd));
-        var dipH = BaseHeight + (Model.Expanded ? ExpandedExtra : 0) + board.HeightForItems()
+        var dipH = BaseHeight + (expanded ? ExpandedExtra : 0) + board.HeightForItems()
             + (CreditsWatch.Left is null ? 0 : CreditsWatch.RowHeight);
         return ((int)Math.Ceiling(BaseWidth * scale * dpi / 96.0), (int)Math.Ceiling(dipH * scale * dpi / 96.0));
     }
 
     void BeginWindowDrag()
     {
+        if (AppPrefs.Shared.BarLocked) return;
         HudWin32.ReleaseCapture();
         HudWin32.SendMessage(hwnd, 0x00A1 /* WM_NCLBUTTONDOWN */, 2 /* HTCAPTION */, 0);
         var pos = window.AppWindow.Position;

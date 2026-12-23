@@ -100,8 +100,17 @@ internal static class GeneralPanes
         var atBar = WindowChrome.MakeMacSwitch(prefs.ResultsAtBar, on => { prefs.ResultsAtBar = on; prefs.Save(); });
         var mouseSlider = WindowChrome.MakeMacSlider(0.5, 2.0, 0.15, 1.0, enabled: false, null);
 
+        var resetPlace = WindowChrome.MakeMacButton(Loc.T("General_BarReset"), () => OpenSkydive.CommandBar.HudPlacement.Move(OpenSkydive.CommandBar.BarMove.Default));
+        var lockSwitch = WindowChrome.MakeMacSwitch(prefs.BarLocked, on => { prefs.BarLocked = on; prefs.Save(); });
+        // Asking the command bar to lock or unlock itself flips the switch of an open window too.
+        void OnPrefs() => lockSwitch.DispatcherQueue.TryEnqueue(() => lockSwitch.Show(prefs.BarLocked));
+        lockSwitch.Loaded += (_, _) => { prefs.Changed -= OnPrefs; prefs.Changed += OnPrefs; OnPrefs(); };
+        lockSwitch.Unloaded += (_, _) => prefs.Changed -= OnPrefs;
+
         root.Children.Add(WindowChrome.MakeGroupedCard([
             WindowChrome.MakeLabeledRow(Loc.T("General_BarSize"), scaleRow, Loc.T("General_BarSizeHint")),
+            WindowChrome.MakeLabeledRow(Loc.T("General_BarPosition"), resetPlace),
+            WindowChrome.MakeLabeledRow(Loc.T("General_BarLock"), lockSwitch, Loc.T("General_BarLockHint")),
             WindowChrome.MakeLabeledRow(Loc.T("General_MessageSeconds"), secondsRow, Loc.T("General_MessageSecondsHint")),
             WindowChrome.MakeLabeledRow(Loc.T("General_ResultsAtBar"), atBar, Loc.T("General_ResultsAtBarHint")),
             WindowChrome.MakeLabeledRow(Loc.T("General_MouseSpeed"), mouseSlider)
