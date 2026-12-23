@@ -114,3 +114,20 @@ test("a circle beside a choice label read together with its choice goes round th
   const it = snapItems([{ type: "circle", x: 575, y: 310, r: 16 }], page).items[0];
   assert.ok(it.x > 600 && it.x < 625 && Math.abs(it.y - 310) < 2, `round "B.": ${it.x},${it.y}`);
 });
+
+test("a choice letter written as the answer goes into its question's empty brackets", () => {
+  const page = [
+    { text: "2. 函数的图像是（ ）", tokens: [["2. 函数的图像是（", 300, 300, 160, 20], ["）", 500, 300, 20, 20]] },
+    { text: "A. 直线 y = x + 1", tokens: [["A. 直线 y = x + 1", 320, 340, 140, 20]] },
+  ];
+  const it = snapItems([{ type: "text", x: 420, y: 330, text: "B", size: 16 }], page).items[0];
+  // The pair's inside runs from 460 to 500: the letter (about 10 px wide) sits in the middle, level with the line.
+  assert.ok(Math.abs(it.x + 16 * 0.3 - 480) < 1 && Math.abs(it.y + 16 * 0.6 - 310) < 1, `in the brackets: ${it.x},${it.y}`);
+  assert.deepEqual(snapItems([{ type: "text", x: 900, y: 900, text: "B" }], page).items[0], { type: "text", x: 900, y: 900, text: "B" }, "far away: left");
+});
+
+test("an empty bracket pair read as one piece still takes the choice letter", () => {
+  const page = [{ text: "图像是（）", tokens: [["是", 869, 384, 24, 26], ["（）", 894, 384, 57, 26]] }];
+  const it = snapItems([{ type: "text", x: 1000, y: 430, text: "B", size: 16 }], page).items[0];
+  assert.ok(Math.abs(it.x + 16 * 0.3 - 922.5) < 1 && Math.abs(it.y + 16 * 0.6 - 397) < 1, `in the pair: ${it.x},${it.y}`);
+});

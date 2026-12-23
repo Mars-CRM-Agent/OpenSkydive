@@ -6,6 +6,8 @@
 // - an underline with text goes under that text, one stroke per printed line it spans; without text, it goes under
 //   the printed line it was drawn on, from the first to the last word it covers.
 // Items on axes, and circles far from any word, keep their coordinates.
+import { emptyBrackets } from "./snap-bracket.js";
+
 const fin = Number.isFinite;
 const norm = (s) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[\s.,;:!?'"“”‘’()（）、，。：；！？·]/g, "");
 const box = (ts) => {
@@ -145,6 +147,16 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       out.push({ ...it, from: segments[0][0], to: segments[0][1], segments, snapped: true });
       snapped.push(i + 1);
       return;
+    }
+    // A choice letter written as the answer goes in its question's empty brackets nearby.
+    if ((it.type ?? "text") === "text" && placed && /^\s*[A-H]\s*$/.test(String(it.text ?? ""))) {
+      const size = fromItem(fin(it.size) ? it.size : 16);
+      const at = emptyBrackets(lines, fromItem(it.x) + size * 0.3, fromItemY(it.y) + size * 0.6, Math.max(160, size * 8));
+      if (at) {
+        out.push({ ...it, x: toItem(at.x - size * 0.3), y: toItemY(at.y - size * 0.6) });
+        snapped.push(i + 1);
+        return;
+      }
     }
     out.push(it);
   });

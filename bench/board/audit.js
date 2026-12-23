@@ -19,7 +19,7 @@ const [dir, out, ...only] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const looks = readdirSync(join(dir, "dump")).filter((f) => f.endsWith("-look.json")).map((f) => ({ at: Number(f.split("-")[0]), file: join(dir, "dump", f.replace(".json", ".png")), ...JSON.parse(readFileSync(join(dir, "dump", f), "utf8")) }));
-const page = (id) => id.replace(/^(blaze|r|w|dark|final)-/, "").replace(/-\d+$/, "");
+const page = (id) => id.replace(/^(blaze|r|w|dark|final|v2)-/, "").replace(/-\d+$/, "");
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 // The final board of a run: from the last call that wiped first.
@@ -80,7 +80,8 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   forgetLook();
   await takeLook({ norm: look.norm, take: async () => ({ display: look.display, dpi: look.dpi, window: look.window, png }), encode: async (p) => p, ocr: async () => lines });
   const lookNow = latestLook();
-  const asTested = check(finalBoard(marks), lookNow, lines);
+  const tested = [];
+  const asTested = check(finalBoard(marks), lookNow, lines, tested);
   // Replay: every call of the run, in order, through the current code.
   const events = [];
   for (const c of calls) await markScreen({ args: c.args, context: { board: { norm: look.norm } }, emit: (e) => events.push(e) });
@@ -91,11 +92,11 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   writeFileSync(html, `<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#111;display:flex;gap:8px">` +
     [["实测（原样）", asTested.svg], ["按最新代码回放", now.svg]].map(([label, svg]) => `<div style="position:relative;width:${W}px;height:${H}px"><img src="file://${look.file}" style="position:absolute;left:0;top:0"><svg style="position:absolute;left:0;top:0" width="${W}" height="${H}" font-family="PingFang SC">${svg}</svg><div style="position:absolute;left:12px;top:12px;font:600 28px PingFang SC;color:#fff;background:#0a84ff;padding:4px 12px;border-radius:8px">${label}</div></div>`).join(""));
   try { execFileSync(CHROME, ["--headless=new", "--disable-gpu", "--hide-scrollbars", `--user-data-dir=${join(out, "chrome-profile")}`, `--window-size=${2 * W + 8},${H}`, "--force-device-scale-factor=1", "--allow-file-access-from-files", `--screenshot=${shot}`, `file://${html}`], { stdio: "ignore", timeout: 60000 }); } catch { /* the screenshot decides */ }
-  // A close-up of each circle on the replay side, for the eye check.
-  crops.forEach(([cx, cy, w, h], n) => {
+  // A close-up of each circle on both sides, for the eye check.
+  [...tested.map((c) => [...c, 0, "tested"]), ...crops.map((c) => [...c, W + 8, "now"])].forEach(([cx, cy, w, h, dx, side], n) => {
     const cw = Math.round(Math.max(260, w * 3)), ch = Math.round(Math.max(120, h * 3));
-    const x = Math.round(Math.max(0, Math.min(W - cw, cx - cw / 2)) + W + 8), y = Math.round(Math.max(0, Math.min(H - ch, cy - ch / 2)));
-    try { execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", shot, "-vf", `crop=${cw}:${ch}:${x}:${y}`, join(out, `${take}-circle${n + 1}.png`)]); } catch { /* the full picture still shows it */ }
+    const x = Math.round(Math.max(0, Math.min(W - cw, cx - cw / 2)) + dx), y = Math.round(Math.max(0, Math.min(H - ch, cy - ch / 2)));
+    try { execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", shot, "-vf", `crop=${cw}:${ch}:${x}:${y}`, join(out, `${take}-${side}-circle${n + 1}.png`)]); } catch { /* the full picture still shows it */ }
   });
   const tally = (a) => `${a.answers.filter((x) => x.on).length}/${a.answers.length}`;
   rows.push({ take, page: page(take), circles_as_tested: asTested.circles, circles_now: now.circles, answers_on_blank_as_tested: tally(asTested), answers_on_blank_now: tally(now),
