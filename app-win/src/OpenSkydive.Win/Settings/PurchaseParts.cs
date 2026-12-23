@@ -40,7 +40,6 @@ internal sealed class PurchasePlanCard
         details.Children.Add(column);
         if (direction == 0) return;
         SkydiveMotion.Enter(column, PurchaseStyle.Enter, 0, direction * 24);
-        SkydiveMotion.Enter(Glow.Element, PurchaseStyle.Enter, 0);
     }
 
     static StackPanel Details(AccountPlan plan, double? trialCredits, bool smallest)
