@@ -62,6 +62,7 @@ struct AccountSettings: View {
     @ObservedObject var model: AccountModel
     @State private var showPlans = false
     @State private var showLogs = false
+    @State private var showDelete = false
 
     var body: some View {
         SettingsPage(pane: .account) {
@@ -72,6 +73,7 @@ struct AccountSettings: View {
         }
         .sheet(isPresented: $showPlans) { AccountPlansSheet(model: model) }
         .sheet(isPresented: $showLogs) { AccountLogsSheet(client: model.client) }
+        .sheet(isPresented: $showDelete) { AccountDeleteSheet(model: model) }
     }
 
     @ViewBuilder private var signedOut: some View {
@@ -139,6 +141,13 @@ struct AccountSettings: View {
             PaneLinkRow(pane: .memory, detail: model.status.memorySync ? String(ui: "On") : String(ui: "Off"))
         } header: {
             Text("Skills and memory")
+        }
+        Section {
+            HStack {
+                Text("Delete your OpenSkydive data, or your whole account.").foregroundStyle(.secondary)
+                Spacer()
+                Button("Delete data or account…", role: .destructive) { showDelete = true }
+            }
         }
     }
 

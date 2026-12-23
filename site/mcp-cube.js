@@ -1,18 +1,18 @@
 // The poster works without WebGL. Only fetch the renderer for a visible,
-// playing scene after page load. Narrow and touch screens opt in.
+// playing scene after page load. Data saver keeps the poster until tapped.
 const host = document.querySelector('.mcp-cube');
 const button = host.querySelector('button');
 const canvas = document.createElement('canvas');
 canvas.setAttribute('aria-hidden', 'true');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const small = matchMedia('(max-width: 720px)');
-const mobile = matchMedia('(max-width: 720px), (pointer: coarse)');
 let loaded = document.readyState === 'complete';
 let visible = false, pending = false, failed = false, draw;
 let userChoice, frame, last, width, height, time = 0;
 
 function measure() {
-  const scale = Math.min(devicePixelRatio, 2, (small.matches ? 800 : 1600) / host.clientWidth);
+  if (!host.clientWidth || !host.clientHeight) return;
+  const scale = Math.min(devicePixelRatio || 1, small.matches ? 1.5 : 2, (small.matches ? 640 : 1600) / host.clientWidth);
   width = Math.round(host.clientWidth * scale);
   height = Math.round(host.clientHeight * scale);
 }
@@ -38,7 +38,7 @@ function tick(now) {
 }
 
 function playing() {
-  return userChoice ?? !(mobile.matches || navigator.connection?.saveData);
+  return userChoice ?? !navigator.connection?.saveData;
 }
 
 async function update() {
@@ -87,6 +87,6 @@ new IntersectionObserver(([entry]) => {
   update();
 }).observe(host);
 reduced.addEventListener('change', update);
-mobile.addEventListener('change', update);
+navigator.connection?.addEventListener?.('change', update);
 document.addEventListener('visibilitychange', update);
 window.addEventListener('load', () => { loaded = true; update(); }, { once: true });

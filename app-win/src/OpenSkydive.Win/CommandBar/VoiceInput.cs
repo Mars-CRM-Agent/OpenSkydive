@@ -31,6 +31,9 @@ public sealed class VoiceInput : IDisposable
     long lastPcm;
     bool streamingUtterances;
     bool finishing;
+    /// <summary>Voice mode: utterances are joined until the speaker pauses (issue #49), then sent through <see cref="sendJoined"/>.</summary>
+    readonly UtteranceJoiner joiner = new();
+    Action<string> sendJoined = _ => { };
     int generation;
 
     string activeEngineLabel = "";
@@ -95,6 +98,7 @@ public sealed class VoiceInput : IDisposable
         streamingUtterances = continuous;
         finishing = false;
         lastChange = lastActivity = DateTime.UtcNow;
+        joiner.Reset(AppPrefs.Shared.VoicePause);
         var take = ++generation;
         Trouble = SpeechTrouble.None;
         Interlocked.Exchange(ref lastPcm, 0);
@@ -104,11 +108,14 @@ public sealed class VoiceInput : IDisposable
         var via = kind == "local" ? "local:" + arg : kind;
 
         void OnMain(Action body) => dispatcher.TryEnqueue(() => { if (take == generation) body(); });
-        void Partial(string p) => OnMain(() => { latest = p; lastChange = lastActivity = DateTime.UtcNow; onPartial(p); });
+        sendJoined = text => { if (!string.IsNullOrEmpty(scripted)) CrashLog.Write($"voice: sent \"{text}\"", null); onPartial(""); onUtterance(text); };
+        void Level(double lvl) => OnMain(() => { joiner.Hear(lvl); onLevel(lvl); });
+        void Partial(string p) => OnMain(() => { latest = continuous ? joiner.Partial(p) : p; lastChange = lastActivity = DateTime.UtcNow; onPartial(latest); });
         void Utterance(string u) => OnMain(() =>
         {
             if (!string.IsNullOrEmpty(scripted)) CrashLog.Write($"voice: heard \"{u}\" ({via})", null);
-            latest = ""; lastActivity = DateTime.UtcNow; onPartial(""); onUtterance(u);
+            lastActivity = DateTime.UtcNow;
+            if (continuous) { latest = joiner.Commit(u); lastChange = DateTime.UtcNow; onPartial(latest); } else { latest = ""; onPartial(""); onUtterance(u); }
         });
 
         // Local models, Mars Voice and Doubao stream the microphone themselves.
@@ -143,7 +150,7 @@ public sealed class VoiceInput : IDisposable
             if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks);
             var inner = feed;
             feed = pcm => { if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks); inner(pcm); };
-            var micErr = mic.Start(feed, lvl => OnMain(() => onLevel(lvl)), scripted);
+            var micErr = mic.Start(feed, Level, scripted);
             if (micErr is not null) { Trouble = SpeechTrouble.NoMic; End(SpeechTroubles.Guide(SpeechTrouble.NoMic, "", micErr)); return; }
             StartSilenceTimer();
         }
@@ -167,12 +174,12 @@ public sealed class VoiceInput : IDisposable
             ? Loc.Format("Voice_FallbackWindows", picked, SpeechLanguages.Name(arg))
             : Loc.Format("Voice_ListeningIn", SpeechLanguages.Name(arg));
         // A lightweight mic RMS meter alongside Windows speech keeps the waveform live.
-        _ = mic.Start(_ => { }, lvl => OnMain(() => onLevel(lvl)));
+        _ = mic.Start(_ => { }, Level);
         void Heard(string utt) => OnMain(() =>
         {
             if (!string.IsNullOrEmpty(scripted)) CrashLog.Write($"voice: heard \"{utt}\" (windows{(sapiAsr is null ? "" : ":offline")} {arg})", null);
             lastActivity = DateTime.UtcNow;
-            if (continuous) { latest = ""; onPartial(""); onUtterance(utt); }
+            if (continuous) { latest = joiner.Commit(utt); lastChange = DateTime.UtcNow; onPartial(latest); }
             else { latest = utt; lastChange = DateTime.UtcNow; onPartial(utt); }
         });
         void Finished() => OnMain(() => End(null));
@@ -255,6 +262,8 @@ public sealed class VoiceInput : IDisposable
                 FinishNow();
             else if (!streamingUtterances && !string.IsNullOrEmpty(latest) && (now - lastChange).TotalSeconds > 1.6)
                 FinishNow();
+            else if (streamingUtterances && joiner.Due(now, out var quiet))
+            { CrashLog.Write($"voice: pause of {quiet:0.00} s, sending the joined take", null); latest = ""; sendJoined(joiner.Take()); }
         };
         silenceTimer.Start();
     }
@@ -270,17 +279,12 @@ public sealed class VoiceInput : IDisposable
         if (winAsr is not null) _ = winAsr.FinishAsync();
         sapiAsr?.Finish();
         finalTimer = dispatcher.CreateTimer();
-        finalTimer.Interval = TimeSpan.FromSeconds(4);
-        finalTimer.IsRepeating = false;
+        finalTimer.Interval = TimeSpan.FromSeconds(4); finalTimer.IsRepeating = false;
         finalTimer.Tick += (_, _) => End(null);
         finalTimer.Start();
     }
 
-    public void Stop()
-    {
-        onEnd = null;
-        End(null);
-    }
+    public void Stop() { onEnd = null; End(null); }
 
     void End(string? error)
     {
@@ -293,9 +297,8 @@ public sealed class VoiceInput : IDisposable
         localAsr?.Dispose(); localAsr = null;
         winAsr?.Dispose(); winAsr = null;
         sapiAsr?.Dispose(); sapiAsr = null;
-        var cb = onEnd;
-        onEnd = null;
-        cb?.Invoke(error is null ? latest : null, error);
+        var cb = onEnd; onEnd = null;
+        cb?.Invoke(error is null ? (streamingUtterances ? joiner.Take() : latest) : null, error);
     }
 
     public void Dispose() => Stop();

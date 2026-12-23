@@ -60,7 +60,7 @@ public sealed partial class HudWindow : IDisposable
         outputFloat = new OutputFloat(Model, BarFramePx, () => visible);
         view = new HudView(Model, board, onOpenSettings ?? (() => { }), ResizeForContent);
         Model.OpenAccount = () => { VoiceMenuCard.RequestAccountPane(); onOpenSettings?.Invoke(); };
-        Model.OpenBrowsers = () => { SettingsPanes.Request(SettingsPaneId.Browsers); onOpenSettings?.Invoke(); };
+        Model.TurnOnBrowser = id => { BrowserControl.RequestConfirm(id); SettingsPanes.Request(SettingsPaneId.Browsers); onOpenSettings?.Invoke(); };
         Model.OpenSetup = onOpenSetup; Model.OpenSettings = onOpenSettings;
         CreditsWatch.OpenAccount = Model.OpenAccount;
         view.DragStarted += BeginWindowDrag;
@@ -139,8 +139,8 @@ public sealed partial class HudWindow : IDisposable
         {
             window.AppWindow.Show(activateWindow: false);
         }
-        if (window.AppWindow.Presenter is OverlappedPresenter p) p.IsAlwaysOnTop = true;
-        HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, 0, 0, 0, 0,
+        if (window.AppWindow.Presenter is OverlappedPresenter p) p.IsAlwaysOnTop = !HudWin32.SteppedBack;
+        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, 0, 0, 0, 0,
             HudWin32.SWP_NOMOVE | HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE | HudWin32.SWP_SHOWWINDOW);
         visible = true;
         MarkShown();
@@ -250,7 +250,7 @@ public sealed partial class HudWindow : IDisposable
         placedY = y;
         placedW = wPx;
         hasPlaced = true;
-        HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
+        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
         UpdateBackdropShapes();
     }
 
@@ -263,7 +263,7 @@ public sealed partial class HudWindow : IDisposable
         placedX = newX;
         placedW = wPx;
         // Mid-flight the flight owns the position; only the size follows the content.
-        HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, placedX, placedY, wPx, hPx,
+        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, placedX, placedY, wPx, hPx,
             HudWin32.SWP_NOACTIVATE | (flight.IsFlying ? HudWin32.SWP_NOMOVE : 0));
         UpdateBackdropShapes();
     }

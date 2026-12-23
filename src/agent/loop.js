@@ -26,7 +26,7 @@ import { record } from "./record.js";
 import { Budget, wrapUp } from "./budget.js";
 import { observeApp } from "../screentext.js";
 import { laneOf } from "../tools.js";
-import { canvasNote } from "../canvas.js";
+import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
 import { showOpened } from "./front.js";
 
@@ -77,7 +77,7 @@ export class AgentRun {
   }
 
   steer(text, context) {
-    this.said.push(text); this.context = pointedContext(this.context, context); // a take may bring point shots (mark_screen)
+    this.said.push(text); this.partial = ""; this.context = pointedContext(this.context, context); // a take may bring point shots (mark_screen)
     this.inbox.push(withContext(text, context));
     this.emit({ type: "status", state: "planning", message: "steered" });
     this.ctl?.abort(new Error("steered"));
@@ -91,7 +91,7 @@ export class AgentRun {
     if (this.video) { this.stats.video_frames = this.video.sent; this.video.stop().catch(() => {}); }
     this.brain.close?.(); // a realtime brain holds a session per run
     const t = this.thread; text = withBrowserNotice(text, this.said); // the one-time "browser control can be turned off" sentence
-    if (this.runStart !== undefined) t.push({ role: "assistant", content: state === "stopped" ? STOPPED : text }, { kind: "answer", run: this.id });
+    if (this.runStart !== undefined) t.push({ role: "assistant", content: state === "stopped" ? STOPPED : answerTail(this, text) }, { kind: "answer", run: this.id });
     t.busy = false;
     t.lastActive = Date.now();
     const ms = Date.now() - this.stats.started;
@@ -178,7 +178,7 @@ export class AgentRun {
       this.emit({ type: "turn", n: turn, ms: r?.ms ?? null, first_token_ms: r?.firstTokenMs ?? null, sent_ms: r?.sentMs ?? null, bytes: r?.usage?.bytes ?? null, input: r?.usage?.input ?? null, tool_calls: results.map((x) => x.call.function.name), interrupted: signal.aborted });
       if (results.length) record(t, r?.text ?? "", results, this.seen, this.id);
       if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log) || this.fallback?.take(err, this)) continue; throw err; }
-      if (signal.aborted) continue;
+      if (signal.aborted || goOn(this, t, r, results)) continue; // an answer the output limit cut off goes on (#135)
       budget.settle(results);
       this.verifier.note(results);
       const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)

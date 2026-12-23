@@ -129,231 +129,231 @@
   <url><loc>https://openskydive.bot/llms.txt</loc><lastmod>2026-12-17</lastmod><priority>0.3</priority></url>
   <!-- everyday:start (bench/site-everyday.js) -->
   <url>
-    <loc>https://openskydive.bot/benchmarks-everyday.html</loc><lastmod>2026-12-22</lastmod><priority>0.7</priority>
+    <loc>https://openskydive.bot/benchmarks-everyday.html</loc><lastmod>2026-12-23</lastmod><priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday.html</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority>
+    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday.html</loc><lastmod>2026-12-23</lastmod><priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday.html</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority>
+    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday.html</loc><lastmod>2026-12-23</lastmod><priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/benchmarks-everyday-dark-mode.html</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority>
+    <loc>https://openskydive.bot/benchmarks-everyday-dark-mode.html</loc><lastmod>2026-12-23</lastmod><priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-dark-mode.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-dark-mode.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-dark-mode.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-dark-mode.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-dark-mode.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-dark-mode.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-dark-mode.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-dark-mode.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-dark-mode.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-dark-mode.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-dark-mode.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-dark-mode.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-dark-mode.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-dark-mode.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-dark-mode.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-dark-mode.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/benchmarks-everyday-game-2048.html</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority>
+    <loc>https://openskydive.bot/benchmarks-everyday-game-2048.html</loc><lastmod>2026-12-23</lastmod><priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-game-2048.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-game-2048.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-game-2048.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-game-2048.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-game-2048.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-game-2048.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/benchmarks-everyday-html-page.html</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority>
+    <loc>https://openskydive.bot/benchmarks-everyday-html-page.html</loc><lastmod>2026-12-23</lastmod><priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-html-page.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-html-page.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-html-page.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-html-page.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-html-page.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-html-page.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-html-page.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-html-page.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-html-page.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-html-page.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-html-page.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-html-page.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-html-page.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-html-page.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-html-page.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-html-page.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/benchmarks-everyday-pages-letter.html</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority>
+    <loc>https://openskydive.bot/benchmarks-everyday-pages-letter.html</loc><lastmod>2026-12-23</lastmod><priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-pages-letter.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-pages-letter.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-pages-letter.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-pages-letter.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-pages-letter.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-pages-letter.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-pages-letter.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-pages-letter.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-pages-letter.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-pages-letter.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-pages-letter.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-pages-letter.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-pages-letter.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-pages-letter.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-pages-letter.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-pages-letter.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/benchmarks-everyday-keynote-chart.html</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority>
+    <loc>https://openskydive.bot/benchmarks-everyday-keynote-chart.html</loc><lastmod>2026-12-23</lastmod><priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-keynote-chart.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-keynote-chart.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-keynote-chart.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-keynote-chart.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-keynote-chart.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-keynote-chart.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-keynote-chart.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-keynote-chart.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-keynote-chart.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-keynote-chart.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-keynote-chart.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-keynote-chart.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-keynote-chart.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-keynote-chart.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-keynote-chart.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-keynote-chart.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority>
+    <loc>https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html</loc><lastmod>2026-12-23</lastmod><priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-quicktime-scrub.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-quicktime-scrub.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-quicktime-scrub.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-quicktime-scrub.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-quicktime-scrub.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-quicktime-scrub.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-quicktime-scrub.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-quicktime-scrub.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-quicktime-scrub.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-quicktime-scrub.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/benchmarks-everyday-shortcuts-build.html</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority>
+    <loc>https://openskydive.bot/benchmarks-everyday-shortcuts-build.html</loc><lastmod>2026-12-23</lastmod><priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-shortcuts-build.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-shortcuts-build.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-shortcuts-build.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-shortcuts-build.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-shortcuts-build.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-shortcuts-build.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-shortcuts-build.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-shortcuts-build.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-shortcuts-build.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-shortcuts-build.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-shortcuts-build.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/benchmarks-everyday-rename-files.html</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority>
+    <loc>https://openskydive.bot/benchmarks-everyday-rename-files.html</loc><lastmod>2026-12-23</lastmod><priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-rename-files.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-rename-files.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-rename-files.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-rename-files.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-rename-files.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-rename-files.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-rename-files.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-rename-files.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-rename-files.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-rename-files.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-rename-files.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-rename-files.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-rename-files.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-rename-files.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-rename-files.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-rename-files.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority>
+    <loc>https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html</loc><lastmod>2026-12-23</lastmod><priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-pdf-to-sheet.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-pdf-to-sheet.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-pdf-to-sheet.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-pdf-to-sheet.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-pdf-to-sheet.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-pdf-to-sheet.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-pdf-to-sheet.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-pdf-to-sheet.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-pdf-to-sheet.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-pdf-to-sheet.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/benchmarks-everyday-reminder.html</loc><lastmod>2026-12-22</lastmod><priority>0.6</priority>
+    <loc>https://openskydive.bot/benchmarks-everyday-reminder.html</loc><lastmod>2026-12-23</lastmod><priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-reminder.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-reminder.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-reminder.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-reminder.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-reminder.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-CN/benchmarks-everyday-reminder.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-reminder.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-reminder.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-reminder.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/benchmarks-everyday-reminder.html"/>
   </url>
   <url>
-    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-reminder.html</loc><lastmod>2026-12-22</lastmod><priority>0.5</priority>
+    <loc>https://openskydive.bot/zh-TW/benchmarks-everyday-reminder.html</loc><lastmod>2026-12-23</lastmod><priority>0.5</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/benchmarks-everyday-reminder.html"/>
     <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/benchmarks-everyday-reminder.html"/>
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/benchmarks-everyday-reminder.html"/>

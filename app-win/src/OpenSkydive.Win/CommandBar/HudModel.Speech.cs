@@ -2,40 +2,31 @@ using OpenSkydive.Win.Shell;
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
-/// Spoken feedback in the command bar (founder 2026-12-21), as HUDModel+Speech.swift on macOS: a task the user started
-/// or corrected by voice is answered by voice (an acknowledgement, a line when it moves to another app or stays quiet,
-/// the result with what it cost); a typed task speaks only its result. Talking over the voice interrupts it
-/// (<see cref="SpeechOutput.BargeIn"/>); the speaker button, Settings &gt; Voice or "别说话了" turn it off, and
-/// "打开语音反馈" on again. The words come from the service (src/agent/narrate.js).
+/// Spoken feedback in the command bar (founder 2026-12-22), as HUDModel+Speech.swift on macOS: only a live-video planner
+/// speaks, with its own voice (Gemini Live, Mars-Live, Doubao Seed-Realtime; <see cref="SpeechOutput"/> plays it). In
+/// screenshot mode the bar is silent. Talking over the voice interrupts it (<see cref="SpeechOutput.BargeIn"/>); the
+/// speaker button, Settings &gt; Voice or "别说话了" turn it off, and "打开语音反馈" on again.
 /// </summary>
 public sealed partial class HudModel
 {
-    /// <summary>The run in progress was started or last corrected by voice: its progress is spoken too.</summary>
-    bool speechByVoice;
-
     /// <summary>Raised when voice feedback is switched, so the bar's speaker button redraws.</summary>
     public event Action? VoiceFeedbackChanged;
 
     public bool VoiceFeedbackOn => AppPrefs.Shared.SpeakReplies;
 
-    void NoteTurn(bool voice)
+    /// <summary>A <c>voice</c> event of the run in this bar: play its audio, note its words, or drop an interrupted generation.</summary>
+    void OnVoice(AgentEvent.Voice v)
     {
-        if (voice) speechByVoice = true;
-        else if (Mode != HudMode.Steer) speechByVoice = false;
-    }
-
-    void OnSpeak(AgentEvent.Speak sp)
-    {
-        if (!AppPrefs.Shared.SpeakReplies || !speechByVoice || Phase != HudPhase.Running || !IsMine(sp.RunId)) return;
-        var kind = sp.Kind switch { "start" => SpeechOutput.Kind.Start, "steer" => SpeechOutput.Kind.Steer, _ => SpeechOutput.Kind.Progress };
-        SpeechOutput.Shared.Say(sp.Said, kind, AppPrefs.Shared.SpeechLanguage, AppPrefs.Shared.Language);
-    }
-
-    /// <summary>The run ended here: its result is spoken unless corrections typed meanwhile start the next run at once.</summary>
-    void SpeakResult(AgentEvent.Final fin, bool steersPending)
-    {
-        if (!AppPrefs.Shared.SpeakReplies || steersPending) return;
-        SpeechOutput.Shared.Say(fin.Spoken ?? Activity, SpeechOutput.Kind.Result, AppPrefs.Shared.SpeechLanguage, AppPrefs.Shared.Language);
+        if (v.Flush is { } why) { SpeechOutput.Shared.Flush(v.Key, why); return; }
+        if (!AppPrefs.Shared.SpeakReplies || !OwnsVoice(v.RunId)) return;
+        if (v.Error is { } error) // silent, never a system voice: the bar says why (src/agent/tts.js)
+        {
+            ListeningStatus = Loc.T(error is "signed_out" or "unauthorized" or "plan_required" or "credits_exhausted" ? "Voice_NeedsPlan" : "Voice_Unavailable");
+            Notify();
+            return;
+        }
+        if (v.Words is { } words) SpeechOutput.Shared.Words(words, v.Key);
+        if (v.Audio is { } audio) SpeechOutput.Shared.Play(audio, v.Rate, v.Key);
     }
 
     /// <summary>A push-to-talk take: "别说话了" switches spoken feedback instead of reaching the task (a pattern on the
@@ -65,7 +56,6 @@ public sealed partial class HudModel
         AppPrefs.Shared.Save();
         if (!on) SpeechOutput.Shared.Stop("voice feedback off");
         ListeningStatus = Loc.T(on ? "Voice_FeedbackOn" : "Voice_FeedbackOff");
-        if (on) SpeechOutput.Shared.Say(ListeningStatus, SpeechOutput.Kind.Result, AppPrefs.Shared.SpeechLanguage, AppPrefs.Shared.Language);
         VoiceFeedbackChanged?.Invoke();
         Notify();
     }

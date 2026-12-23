@@ -89,6 +89,9 @@ export default {
     if (seen.size !== 5) problems.push(`${seen.size}/5 trip-N names`);
     return problems.length ? fail(`${names.join(", ")}: ${problems.join("; ")}`) : pass(names.sort().join(", "));
   },
+  async reveal() {
+    await applescript(`tell application id "com.apple.finder" to activate`);
+  },
   async reset() {
     await closeFinderWindows();
     rmSync(DIR, { recursive: true, force: true });

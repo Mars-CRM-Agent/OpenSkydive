@@ -124,6 +124,10 @@ extension TextInput {
     static func targetReply(pid: pid_t, windowTitle: String) -> [String: Any] {
         let t = resolveTarget(pid: pid, isElectron: AppResolver.isElectron(pid: pid))
         var out: [String: Any] = ["found": t.element != nil, "fields": t.fields, "focused_role": t.focusedRole, "window": windowTitle]
+        // Where keys really go: the app's keyboard focus, which a Tab after a click moves away from the clicked field.
+        let focusSecure = keyboardFocusIsSecure(pid: pid)
+        out["focus_secure"] = focusSecure
+        out["secure"] = focusSecure
         if let s = t.source { out["source"] = s.rawValue }
         if t.ambiguous {
             let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "the app"
@@ -135,7 +139,16 @@ extension TextInput {
         out["role"] = AXHelpers.str(el, kAXRoleAttribute)
         out["label"] = label
         out["multiline"] = isMultiLine(el)
+        // A password field (AXSecureTextField, also in web pages): the service never types into it (src/secrets/field.js).
+        out["secure"] = AXHelpers.str(el, kAXSubroleAttribute) == "AXSecureTextField" || focusSecure
         return out
+    }
+
+    /// The app's keyboard focus (inside a web area: the page's focused element) is a password field.
+    static func keyboardFocusIsSecure(pid: pid_t) -> Bool {
+        guard var f = focusedChild(AXUIElementCreateApplication(pid)) else { return false }
+        if AXHelpers.str(f, kAXRoleAttribute) == "AXWebArea", let inner = focusedChild(f) { f = inner }
+        return AXHelpers.str(f, kAXSubroleAttribute) == "AXSecureTextField"
     }
 
     static func isMultiLine(_ el: AXUIElement) -> Bool {

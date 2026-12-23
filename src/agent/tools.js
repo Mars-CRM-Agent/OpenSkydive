@@ -53,6 +53,8 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
     "double true double-clicks: it opens an item in a list (a file) or adds an item from a library (an action into a shortcut) where a single click only selects it.",
     { app: APP, element: { type: "integer" }, description: { type: "string" }, x: { type: "number" }, y: { type: "number" }, option: { type: "string" }, double: { type: "boolean" } }, ["app"]),
   fn("type_text", "Type text into the focused field of the app (the field you clicked last). A tab (\\t) in text presses Tab and a newline (\\n) presses Return.", { app: APP, text: { type: "string" }, to: TO }, ["app", "text"]),
+  fn("fill_password", "Fill the focused password field with the password the user saved for site in the system's password store (Keychain, or Credential Manager on Windows). The password never reaches you. Click the password field first. Never ask the user for a password.",
+    { app: APP, site: { type: "string", description: "The address the password is saved under, e.g. github.com" }, account: { type: "string", description: "The user name, when the user saved several for the site" } }, ["app", "site"]),
   fn("press_key", `Press one key or chord, e.g. Return, Escape, Tab, ${w.keys}, or a sequence via keys.`, { app: APP, key: { type: "string" }, keys: KEYS_SEQ, repeat: REPEAT }, ["app"]),
   fn("scroll", "Scroll an element (index) in a direction by pages.",
     { app: APP, element: { type: "integer" }, direction: { type: "string", enum: ["up", "down", "left", "right"] }, pages: { type: "number" } }, ["app", "element", "direction"]),
@@ -185,6 +187,7 @@ export function toPlan(name, a = {}) {
     case "draw": {
       try { return { plan: { app, steps: [{ draw: penLines(a.lines) }], screenshot: true } }; } catch (e) { return { error: e.message }; }
     }
+    case "fill_password": return str(a.site) ? { plan: { app, steps: [{ fill_password: { site: a.site, ...(str(a.account) && { account: a.account }) } }] } } : { error: "site is required" };
     case "type_text": return typeof a.text === "string" ? { plan: { app, steps: [{ type: unescapeNewlines(tableText(a.text)), ...(str(a.to) && { to: a.to }) }] } } : { error: "text is required" };
     case "press_key": {
       const hasKey = str(a.key), hasKeys = Array.isArray(a.keys) && a.keys.length > 0 && a.keys.every(str);

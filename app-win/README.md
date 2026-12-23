@@ -47,3 +47,5 @@ transparency off or high contrast the glass is a solid fill.
 | `OPENSKYDIVE_LIQUID_GLASS=1` | Liquid glass even where the policy would step down (tests) |
 | `OPENSKYDIVE_GLASS_TUNE="Name=value;…"` | Overrides LiquidGlassBrush properties by name; `Bar.` or `Reading.` limits one to the bar or the cards; `XamlRim=0` drops the XAML rim |
 | `OPENSKYDIVE_GLASS_TRACE=1` | Appends glass decisions to `liquid-glass.log` in the log dir |
+| `OPENSKYDIVE_GLASS_HEARTBEAT=0` | Turns off the check that a shown desktop copy still follows the desktop (`CommandBar/FeedHeartbeat.cs`; a copy that stops is started again once, then the bar steps down to the blur backdrop) |
+| `OPENSKYDIVE_GLASS_FEED_FREEZE=hide\|drop` | Test hook: freezes a working desktop copy `OPENSKYDIVE_GLASS_FEED_FREEZE_MS` (default 3000) after its first frame; `hide` stops the magnifier drawing, `drop` stops frames reaching the glass |

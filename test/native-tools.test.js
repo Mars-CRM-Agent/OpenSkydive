@@ -45,7 +45,7 @@ test("reminders: parseDueDateTime and add action", async () => {
   let script = "";
   const r = await runReminders({ action: "add", title: "Call the dentist", due_date: "tomorrow", due_time: "9 AM" }, {
     now: () => base,
-    run: async (_cmd, args) => { script = args[1]; return "OSD Compare"; },
+    run: async (_cmd, args) => { if (args[0] === "-l") return "OSD Compare"; script = args[1]; return "shown\nOSD Compare"; },
   });
   assert.match(r.text, /^ok: added reminder "Call the dentist" due 2026-12-23 09:00 in list "OSD Compare"/);
   assert.match(script, /set year of d to 2026/);

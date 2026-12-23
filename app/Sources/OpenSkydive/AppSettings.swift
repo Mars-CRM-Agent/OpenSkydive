@@ -36,14 +36,18 @@ final class AppSettings: ObservableObject {
     @Published var vocabulary: String { didSet { d.set(vocabulary, forKey: "voiceVocabulary") } }
     /// Voice takes are rewritten (recognition errors fixed, fillers dropped) in the intent check's model call.
     @Published var voiceRewrite: Bool { didSet { d.set(voiceRewrite, forKey: "voiceRewrite") } }
+    /// Voice mode sends what was heard after this many seconds of quiet (VoicePause, 2 by default; issue #49).
+    @Published var voicePause: Double { didSet { d.set(voicePause, forKey: "voicePause") } }
     /// A pointing word heard while listening ("this", "这个") takes a point shot where the pointer is (PointMarks).
     @Published var pointShots: Bool { didSet { d.set(pointShots, forKey: "pointShots") } }
     /// A click while listening also takes a point shot there; the click still reaches the app under it.
     @Published var pointClickMarks: Bool { didSet { d.set(pointClickMarks, forKey: "pointClickMarks") } }
     /// How point shots are forwarded when the user asks: "background" (Orca bot or terminal, the model) or "paste" (into the app named).
     @Published var pointForwardMode: String { didSet { d.set(pointForwardMode, forKey: "pointForwardMode") } }
-    /// Speak command bar replies aloud using the system's built-in speech synthesizer.
+    /// Play the live-video planner's own voice in the command bar (SpeechOutput.swift); nothing is synthesized here.
     @Published var speakReplies: Bool { didSet { d.set(speakReplies, forKey: "speakReplies"); if !speakReplies { SpeechOutput.shared.stop() } } }
+    /// Loudness of that voice, 0…1 (change_settings voice_volume: "小声一点").
+    @Published var voiceVolume: Double { didSet { d.set(voiceVolume, forKey: "voiceVolume"); SpeechOutput.shared.volume = Float(voiceVolume) } }
     /// Reserved: the executor moves no visible pointer today; kept for a future native backend.
     @Published var mouseSpeed: Double { didSet { d.set(mouseSpeed, forKey: "mouseSpeed") } }
     @Published var onboardingDone: Bool { didSet { d.set(onboardingDone, forKey: "onboardingDone") } }
@@ -84,11 +88,13 @@ final class AppSettings: ObservableObject {
         // "doubaoHotwords" is the vocabulary's key from when only Doubao took hotwords.
         vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true
+        voicePause = VoicePause.clamp(d.object(forKey: "voicePause") == nil ? VoicePause.standard : d.double(forKey: "voicePause"))
         pointShots = d.object(forKey: "pointShots") as? Bool ?? true
         pointClickMarks = d.object(forKey: "pointClickMarks") as? Bool ?? true
         pointForwardMode = d.string(forKey: "pointForwardMode") == "paste" ? "paste" : "background"
         speakReplies = d.object(forKey: "speakReplies") as? Bool ?? true // voice feedback, on unless turned off (2026-12-21)
         mouseSpeed = d.object(forKey: "mouseSpeed") as? Double ?? 1.0
+        voiceVolume = min(1, max(0, d.object(forKey: "voiceVolume") as? Double ?? 1.0))
         onboardingDone = d.bool(forKey: "onboardingDone")
         onboardingPage = min(max(0, d.integer(forKey: "onboardingPage")), OnboardingView.pageCount - 1)
         edition = d.string(forKey: "edition").flatMap(Edition.init(rawValue:))

@@ -1,112 +1,112 @@
 {
  "pdf-to-sheet": {
-  "clip": "pdf-to-sheet-c85d7952",
-  "gif": "pdf-to-sheet-a388f605.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-a388f605.gif",
-  "bytes": 2388378,
+  "clip": "pdf-to-sheet-75f87f68",
+  "gif": "pdf-to-sheet-464e634b.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-464e634b.gif",
+  "bytes": 843027,
+  "width": 720,
+  "fps": 10,
+  "speed": 2,
+  "source_seconds": 14.9,
+  "shown_seconds": 10
+ },
+ "dark-mode": {
+  "clip": "dark-mode-0229c62f",
+  "gif": "dark-mode-314afb7e.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-314afb7e.gif",
+  "bytes": 1186245,
+  "width": 720,
+  "fps": 10,
+  "speed": 1,
+  "source_seconds": 14,
+  "shown_seconds": 16.5
+ },
+ "game-2048": {
+  "clip": "game-2048-c1c533bb",
+  "gif": "game-2048-258596d2.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-258596d2.gif",
+  "bytes": 912732,
   "width": 720,
   "fps": 10,
   "speed": 3,
-  "source_seconds": 38.4,
-  "shown_seconds": 15.3
+  "source_seconds": 35.4,
+  "shown_seconds": 14.3
  },
- "dark-mode": {
-  "clip": "dark-mode-c1afb5da",
-  "gif": "dark-mode-0010d94c.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-0010d94c.gif",
-  "bytes": 2979436,
+ "html-page": {
+  "clip": "html-page-6c3f629f",
+  "gif": "html-page-030e287d.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-030e287d.gif",
+  "bytes": 889013,
+  "width": 720,
+  "fps": 10,
+  "speed": 3,
+  "source_seconds": 35.4,
+  "shown_seconds": 14.3
+ },
+ "pages-letter": {
+  "clip": "pages-letter-2c922421",
+  "gif": "pages-letter-079f2740.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pages-letter-079f2740.gif",
+  "bytes": 699237,
   "width": 720,
   "fps": 10,
   "speed": 2,
   "source_seconds": 14.2,
   "shown_seconds": 9.6
  },
- "game-2048": {
-  "clip": "game-2048-740b2111",
-  "gif": "game-2048-400a5be4.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-400a5be4.gif",
-  "bytes": 4599033,
-  "width": 640,
-  "fps": 8,
-  "speed": 7,
-  "source_seconds": 93.3,
-  "shown_seconds": 15.8
+ "keynote-chart": {
+  "clip": "keynote-chart-bfd624ea",
+  "gif": "keynote-chart-6c13bfa9.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/keynote-chart-6c13bfa9.gif",
+  "bytes": 804292,
+  "width": 720,
+  "fps": 10,
+  "speed": 2,
+  "source_seconds": 14.9,
+  "shown_seconds": 10
  },
- "html-page": {
-  "clip": "html-page-6184ade0",
-  "gif": "html-page-5fce4e9e.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-5fce4e9e.gif",
-  "bytes": 2911396,
+ "quicktime-scrub": {
+  "clip": "quicktime-scrub-03574c03",
+  "gif": "quicktime-scrub-08df7254.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/quicktime-scrub-08df7254.gif",
+  "bytes": 1581112,
   "width": 720,
   "fps": 10,
   "speed": 4,
-  "source_seconds": 48.9,
-  "shown_seconds": 14.7
- },
- "pages-letter": {
-  "clip": "pages-letter-18427f37",
-  "gif": "pages-letter-0f2d994c.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pages-letter-0f2d994c.gif",
-  "bytes": 1564640,
-  "width": 720,
-  "fps": 10,
-  "speed": 2,
-  "source_seconds": 15.6,
-  "shown_seconds": 10.3
- },
- "keynote-chart": {
-  "clip": "keynote-chart-43ff5b58",
-  "gif": "keynote-chart-5555420b.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/keynote-chart-5555420b.gif",
-  "bytes": 2825711,
-  "width": 720,
-  "fps": 10,
-  "speed": 2,
-  "source_seconds": 20.6,
-  "shown_seconds": 12.8
- },
- "quicktime-scrub": {
-  "clip": "quicktime-scrub-490f7077",
-  "gif": "quicktime-scrub-f8386fab.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/quicktime-scrub-f8386fab.gif",
-  "bytes": 3743364,
-  "width": 640,
-  "fps": 8,
-  "speed": 5,
-  "source_seconds": 58.9,
+  "source_seconds": 47.2,
   "shown_seconds": 14.3
  },
  "shortcuts-build": {
-  "clip": "shortcuts-build-8dbcc617",
-  "gif": "shortcuts-build-5fa8397b.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-5fa8397b.gif",
-  "bytes": 1170173,
+  "clip": "shortcuts-build-df83cca0",
+  "gif": "shortcuts-build-b1836aa8.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-b1836aa8.gif",
+  "bytes": 1304343,
   "width": 720,
   "fps": 10,
-  "speed": 3,
-  "source_seconds": 29.9,
-  "shown_seconds": 12.5
+  "speed": 2,
+  "source_seconds": 27.5,
+  "shown_seconds": 16.3
  },
  "rename-files": {
-  "clip": "rename-files-4b14450c",
-  "gif": "rename-files-2cfcc549.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/rename-files-2cfcc549.gif",
-  "bytes": 1207228,
+  "clip": "rename-files-8f196fa3",
+  "gif": "rename-files-c75b9ecd.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/rename-files-c75b9ecd.gif",
+  "bytes": 1109980,
   "width": 720,
   "fps": 10,
-  "speed": 3,
-  "source_seconds": 37.6,
-  "shown_seconds": 15
+  "speed": 2,
+  "source_seconds": 27.3,
+  "shown_seconds": 16.2
  },
  "reminder": {
-  "clip": "reminder-74a5035f",
-  "gif": "reminder-abe06b1a.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-abe06b1a.gif",
-  "bytes": 3526861,
+  "clip": "reminder-705b8af7",
+  "gif": "reminder-aa5253c1.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-aa5253c1.gif",
+  "bytes": 744533,
   "width": 720,
   "fps": 10,
-  "speed": 6,
-  "source_seconds": 74.6,
-  "shown_seconds": 14.9
+  "speed": 2,
+  "source_seconds": 15.4,
+  "shown_seconds": 10.2
  }
 }

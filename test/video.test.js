@@ -5,6 +5,7 @@ import { tc } from "./fake-brain.js";
 import { AgentRun } from "../src/agent/loop.js";
 import { RealtimeBrain, VIDEO_NOTE, VIDEO_TURN } from "../src/agent/realtime.js";
 import { VideoPump, videoFor } from "../src/agent/video.js";
+import { VOICE_NOTE } from "../src/agent/voiceout.js";
 import { limitsFor } from "../src/agent/projection.js";
 import { Engine } from "../src/engine.js";
 
@@ -87,10 +88,10 @@ async function setupOf(cfg) {
 test("with video the session gets a sliding context window and the video note; without, neither", async () => {
   const on = await setupOf({});
   assert.deepEqual(on.contextWindowCompression, { slidingWindow: {} });
-  assert.equal(on.systemInstruction.parts[0].text, `SYS\n\n${VIDEO_NOTE}`);
+  assert.equal(on.systemInstruction.parts[0].text, `SYS\n\n${VIDEO_NOTE}\n\n${VOICE_NOTE}`);
   const off = await setupOf({ video: false });
   assert.equal(off.contextWindowCompression, undefined);
-  assert.equal(off.systemInstruction.parts[0].text, "SYS");
+  assert.equal(off.systemInstruction.parts[0].text, `SYS\n\n${VOICE_NOTE}`);
 });
 
 class FrameExecutor extends FakeExecutor {

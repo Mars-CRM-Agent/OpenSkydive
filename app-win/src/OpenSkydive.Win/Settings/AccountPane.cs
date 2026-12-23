@@ -186,6 +186,22 @@ internal sealed partial class AccountPane
             host.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Account_UseHostedNote")));
         }
         Troubleshooting();
+        DeleteSection();
+    }
+
+    /// <summary>Delete the OpenSkydive data or the whole account (AccountDeleteDialog.cs).</summary>
+    void DeleteSection()
+    {
+        host.Children.Add(new Border { Height = 14 });
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(Note(Loc.T("Account_DeleteRow"), WindowChrome.TextSecondary));
+        var button = WindowChrome.MakeMacButton(Loc.T("Account_DeleteButton"), () => _ = AccountDeleteDialog.Show(this, host.XamlRoot));
+        ((TextBlock)button.Content).Foreground = new SolidColorBrush(WindowChrome.Hex(0xFF453A));
+        Grid.SetColumn(button, 1);
+        row.Children.Add(button);
+        host.Children.Add(WindowChrome.MakeGroupedCard([row]));
     }
 
     void Troubleshooting()
@@ -261,4 +277,6 @@ internal sealed partial class AccountPane
     internal AccountStatus Current => status;
     internal Task SignInFromPlans() => SignIn();
     internal void SetError(string? message) { error = message; Render(); }
+    /// <summary>A status from a call made outside the pane (the delete dialog): signed out after a deletion.</summary>
+    internal void Apply(AccountStatus s) { status = s; error = null; MarsVoice.Refresh(); Render(); }
 }

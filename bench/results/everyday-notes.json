@@ -40,6 +40,11 @@
     "zh-CN": "五个文件都改成了“Trip 1”…“Trip 5”（大写 T，用空格代替连字符）。口述的指令听不出连字符，所以这次失败有一部分来自语音输入方式。",
     "zh-TW": "五個檔案都改成了「Trip 1」…「Trip 5」（大寫 T，用空格代替連字號）。口述的指令聽不出連字號，所以這次失敗有一部分來自語音輸入方式。"
   },
+  "game-2048-freefall@2026-12-23T08:10:02.774Z": {
+    "en": "Retaken on MacBook Pro (Mac16,5, Apple M4 Max 16-core, macOS 27.2.1, 2026-12-23) with confirmations off; full 2048 board in frame. Readback: 2048 · keys 20 · score 88.",
+    "zh-CN": "于 2026-12-23 在 MacBook Pro（Mac16,5，Apple M4 Max 16 核，macOS 27.2.1）关闭确认重录，2048 棋盘完整入画。读回：2048 · keys 20 · score 88。",
+    "zh-TW": "於 2026-12-23 在 MacBook Pro（Mac16,5，Apple M4 Max 16 核心，macOS 27.2.1）關閉確認重錄，2048 棋盤完整入畫。讀回：2048 · keys 20 · score 88。"
+  },
   "rename-files-freefall@2026-12-18T19:14:03.982Z": {
     "en": "No file was renamed within the 180 s cap.",
     "zh-CN": "180 秒内没有改名任何文件。",
@@ -89,5 +94,25 @@
     "en": "No 'Call the dentist' reminder within the 180 s cap.",
     "zh-CN": "180 秒内没有出现“Call the dentist”提醒事项。",
     "zh-TW": "180 秒內沒有出現「Call the dentist」提醒事項。"
+  },
+  "html-page-osd@2026-12-22T17:04:18.619Z": {
+    "en": "Readback: heading Fish facts, 3 items, open in Safari. Retaken on 2026-12-23 because the earlier recording showed the page mostly covered by another window; same build as round 9, only the recording's window placement changed. Two more passing takes are not counted: 5.3 s (Safari was not in frame) and 20.3 s (the recording was not saved).",
+    "zh-CN": "读回：标题 Fish facts，3 个列表项，已在 Safari 中打开。本项于 2026-12-23 重录，因为之前的录像里网页大半被别的窗口挡住；版本与第 9 轮相同，只调整了录制时的窗口摆放。另有两次通过未计入：5.3 秒（Safari 不在画面里）和 20.3 秒（录像没有保存下来）。",
+    "zh-TW": "讀回：標題 Fish facts，3 個清單項目，已在 Safari 中開啟。本項於 2026-12-23 重錄，因為先前的錄影裡網頁大半被別的視窗擋住；版本與第 9 輪相同，只調整了錄製時的視窗擺放。另有兩次通過未計入：5.3 秒（Safari 不在畫面裡）和 20.3 秒（錄影沒有儲存下來）。"
+  },
+  "pdf-to-sheet-osd@2026-12-23T04:48:07.820Z": {
+    "en": "Readback: Untitled, 4x3 table at row 1, column 1. Retaken on v0.1.47 so the Numbers table is visible in frame; after timing ends, the harness brings Numbers forward for the tail. One earlier passing take (7.8 s) is discarded because Numbers showed a leftover file-error dialog from round 9 covering the table.",
+    "zh-CN": "读回：Untitled，第 1 行第 1 列匹配 4×3 表格。本项用 v0.1.47 重录以在画面中完整呈现 Numbers 表格；计时结束后，测试脚本把 Numbers 窗口调到前面以看清结果。另有一次通过（7.8 秒）已作废，因为 Numbers 弹出上一轮遗留的文件错误弹窗挡住表格。",
+    "zh-TW": "讀回：Untitled，第 1 列第 1 欄符合 4×3 表格。本項以 v0.1.47 重錄以在畫面中完整呈現 Numbers 表格；計時結束後，測試腳本將 Numbers 視窗帶到前景以看清結果。另有一次通過（7.8 秒）已作廢，因為 Numbers 跳出上一輪遺留的檔案錯誤對話框擋住表格。"
+  },
+  "reminder-osd@2026-12-23T04:38:09.005Z": {
+    "en": "Readback: \"Call the dentist\" due tomorrow 09:00. Retaken on v0.1.47, which adds new reminders to the list open in Reminders (OSD Compare) so the item shows on camera. One earlier passing take (3.3 s) is discarded because the Reminders window was hidden off-frame.",
+    "zh-CN": "读回：“Call the dentist” 到期时间为明天 09:00。本项用 v0.1.47 重录（v0.1.45 起默认写入提醒事项当前打开的列表 OSD Compare），画面明确显示新增条目。另有一次通过（3.3 秒）已作废，因为当时提醒事项窗口处于隐藏状态未入画。",
+    "zh-TW": "讀回：「Call the dentist」到期時間為明天 09:00。本項以 v0.1.47 重錄（v0.1.45 起預設寫入提醒事項目前開啟的列表 OSD Compare），畫面明確顯示新增項目。另有一次通過（3.3 秒）已作廢，因為當時提醒事項視窗處於隱藏狀態未入畫。"
+  },
+  "dark-mode-osd@2026-12-23T04:43:15.219Z": {
+    "en": "Readback: AppleInterfaceStyle Dark. Retaken on v0.1.47 with System Settings > Appearance open at t=0, matching Skydive's and Freefall's starting state in their recordings. On this median take, defaults read waited 3.4 s on macOS during the appearance switch (±4 s); the other two takes read back in < 0.04 s (1.8 s and 2.3 s).",
+    "zh-CN": "读回：AppleInterfaceStyle Dark。本项用 v0.1.47 重录，开局与 Skydive、Freefall 旧录制一致，均已打开系统设置「外观」页以展示浅色切深色。中位数这次的 defaults read 在系统切换外观时阻塞了 3.4 秒（因此标 ±4 秒）；另外两次读回均小于 0.04 秒（1.8 秒、2.3 秒）。",
+    "zh-TW": "讀回：AppleInterfaceStyle Dark。本項以 v0.1.47 重錄，起始狀態與 Skydive、Freefall 舊錄製一致，皆已開啟系統設定「外觀」頁以展示淺色切深色。中位數這次的 defaults read 在系統切換外觀時等待了 3.4 秒（因此標 ±4 秒）；另外兩次讀回皆小於 0.04 秒（1.8 秒、2.3 秒）。"
   }
 }

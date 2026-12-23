@@ -304,7 +304,9 @@
 "Vocabulary" = "词库";
 "Speak replies aloud" = "语音播报回复";
 "Voice feedback" = "语音反馈";
-"Tasks you start by voice answer by voice: what is starting, how it goes and the result, with what it cost. Typed tasks speak only the result. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off." = "用语音发起的任务会用语音回应：开始做什么、进展如何、结果怎样，以及花了多少积分。打字发起的任务只播报结果。直接说话即可打断；说“别说话了”或点指令栏的喇叭按钮即可关闭。";
+"Mars says what it starts, how it goes and the result in a Gemini voice, never a system voice: with Live video on (Settings > Model) the live model speaks itself; otherwise short lines are spoken through your plan, about 0.3 credits a task. Without an online voice it stays silent and the command bar says why. Talk over it to interrupt; say \"stop talking\" or use the speaker button in the command bar to turn it off." = "Mars 用 Gemini 声音说出开始做什么、进展和结果，从不使用系统合成声：打开实时视频（设置 > 模型）时由实时模型自己说；否则通过你的套餐朗读简短的句子，每个任务约 0.3 积分。没有线上声音时保持静默，并在命令条说明原因。说话即可打断；说「别说话了」或点命令条的扬声器按钮可关闭。";
+"Voice feedback needs a signed-in plan" = "语音反馈需要登录并有套餐";
+"Voice feedback is unavailable right now" = "语音反馈暂时不可用";
 "Voice feedback is on: click to mute" = "语音反馈已打开：点按静音";
 "Voice feedback is off: click to turn it on" = "语音反馈已关闭：点按打开";
 "Voice feedback on" = "语音反馈已打开";
@@ -892,6 +894,8 @@
 "You install, run and update the model. Want it ready-made? Go back and pick the Convenient edition." = "模型由你安装、运行和更新。想要开箱即用？返回选择便捷版。";
 "Use my own model instead (Geek edition)" = "改用自己的模型（极客版）";
 "Use a relay (中转站) or any OpenAI- or Anthropic-format API: its base URL, your key and a model. Switch between them here, or ask any connected agent to do it. A Geek edition feature: you deploy and connect it yourself." = "使用中转站或任意 OpenAI / Anthropic 格式的 API：填写 Base URL、你的 Key 和模型。可在这里切换，也可以让任意已连接的智能体代劳。这是极客版功能：需要你自己部署和接入。";
+"Send after a pause of" = "说话停顿多久后发送";
+"In voice mode, what you said is sent once you have stopped talking for this long. Make it longer if a pause to think sends half an instruction, shorter to send sooner." = "语音模式下，你停止说话这么久之后才发送。如果想一想的停顿会把半句指令发出去，就调长一些；想更快发送就调短。";
 
 /* Command bar: model source and cloud fallback (CloudFallbackText.swift, issue #43) */
 "Your API key" = "自己的 Key";
@@ -963,3 +967,45 @@
 "Let OpenSkydive click and type in %@. You can turn it off in Settings › Browsers." = "允许 OpenSkydive 在 %@ 里点击和输入。可在“设置 › 浏览器”中关闭。";
 "Listen on this computer first" = "先用本机模型聆听";
 "With a downloaded model, takes run on this Mac: in tests with real mixed Chinese-English speech it was more accurate and faster than Mars Voice, and it uses no credits. Mars Voice listens when no model is ready." = "已下载本机模型时，语音输入直接在这台 Mac 上识别：在真人中英混说测试中比 Mars 语音更准、更快，而且不耗额度。没有可用的本机模型时由 Mars 语音聆听。";
+
+/* Settings > Account > Delete data or account (AccountDeleteSheet.swift) */
+"Delete data or account" = "删除数据或注销账号";
+"Delete data or account…" = "删除数据或注销账号…";
+"Delete your OpenSkydive data, or your whole account." = "删除你的 OpenSkydive 数据，或注销整个账号。";
+"Delete my OpenSkydive data" = "删除我的 OpenSkydive 数据";
+"Delete my account" = "注销我的账号";
+"Now: signs out every device and deletes your memory, skills, uploaded logs and usage history. Your account, purchases, plan and credits stay." = "立即生效：退出所有设备的登录，删除你的记忆、技能、已上传的日志和使用记录。账号、购买记录、套餐和积分会保留。";
+"Deletes your account and everything in it, unused credits included, after 7 days. Orders stay only as anonymous billing records. Every device is signed out now. A code goes to your email or phone first." = "7 天后删除你的账号及其中的全部内容，包括未用完的积分。订单只以匿名账单记录保留。所有设备立即退出登录。提交前会先向你的邮箱或手机发送验证码。";
+"I understand this cannot be undone." = "我了解此操作无法撤销。";
+"Send code" = "发送验证码";
+"Send a new code" = "重新发送验证码";
+"Code" = "验证码";
+"We sent a code to %@." = "验证码已发送至 %@。";
+"Delete…" = "删除…";
+"Working…" = "正在处理…";
+"Delete your OpenSkydive data?" = "删除你的 OpenSkydive 数据？";
+"Delete your account?" = "注销你的账号？";
+"Every device is signed out and your memory, skills, logs and usage history are deleted now. This cannot be undone." = "所有设备将退出登录，你的记忆、技能、日志和使用记录会立即删除。此操作无法撤销。";
+"Every device is signed out now and your account is deleted in 7 days. Sign in again before then to keep it." = "所有设备将立即退出登录，账号会在 7 天后删除。在此之前重新登录即可保留账号。";
+"Your account will be deleted on %@. Every device is signed out." = "你的账号将于 %@ 删除。所有设备已退出登录。";
+"Changed your mind? Sign in again before then and your account stays." = "改变主意了？在此之前重新登录，账号就会保留。";
+"Your OpenSkydive data was deleted. Every device is signed out." = "你的 OpenSkydive 数据已删除。所有设备已退出登录。";
+"Your account, purchases, plan and credits stay. Sign in again any time." = "账号、购买记录、套餐和积分都已保留，随时可以重新登录。";
+"Enter the code we sent you." = "请输入我们发送给你的验证码。";
+"The code is wrong or expired. Send a new one." = "验证码错误或已过期，请重新发送。";
+"Could not reach OpenSkydive. Check your network and try again." = "无法连接 OpenSkydive，请检查网络后重试。";
+"Let connected agents control browsers" = "允许已连接的智能体控制浏览器";
+"Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this." = "通过 MCP 连接的智能体（Claude Code、Cursor 等）需要你在这里允许一次，才能在上面的浏览器里点击和输入。允许后会一直保留，直到你关闭。命令栏不需要这项授权。";
+/* Voice menu > Voice output (VoiceOutput.swift) */
+"Voice output" = "语音输出";
+"Default voice" = "默认声音";
+"Voices" = "声音";
+"Preview" = "试听";
+"Doubao" = "豆包";
+"Sign in to hear the voices" = "登录后才能试听声音";
+"Mars speaks in this voice. You can also just say \"switch to a female voice\", \"switch to a male voice\" or a voice's name, such as \"switch to Cedar\". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent." = "Mars 用这个声音说话。也可以直接说「换成女声」「换成男声」或说出声音名称，比如「换成雪松」。试听免费；语音反馈每个任务约 0.3 积分。在线声音不可用时保持静默。";
+"Female" = "女声";
+"Male" = "男声";
+
+/* Settings › Voice: the pause slider value, seconds (founder 2026-12-23: 秒 in Chinese) */
+"%@ s" = "%@ 秒";

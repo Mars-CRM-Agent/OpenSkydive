@@ -15,7 +15,7 @@ internal sealed partial class OutputFloat
         var (x, y) = FrameUnderBar(placedW, placedH, Math.Max(96u, HudWin32.GetDpiForWindow(hwnd)));
         if (Math.Abs(x - placedX) <= 2 && Math.Abs(y - placedY) <= 2) return;
         placedX = x; placedY = y;
-        HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, x, y, placedW, placedH, HudWin32.SWP_NOACTIVATE);
+        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, placedW, placedH, HudWin32.SWP_NOACTIVATE);
         UpdateBackdropShapes();
     }
 

@@ -54,6 +54,8 @@ export async function showList(id) {
     await sleep(600);
   }
   if (!(await windowFrame(APP))) throw new Error("Reminders shows no window");
+  await applescript(`tell application "System Events" to set visible of (${PROC}) to true`).catch(() => {});
+  await applescript(`tell application id ${asq(APP)} to activate`).catch(() => {});
   await setWindowFrame(APP, { x: PARK.x, y: PARK.y, w: PARK.w, h: 820 });
   await sleep(500);
   const before = await sidebarShown();

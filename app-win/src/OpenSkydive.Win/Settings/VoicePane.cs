@@ -8,7 +8,7 @@ namespace OpenSkydive.Win.Settings;
 /// <summary>
 /// Settings &gt; Voice (macOS VoiceSettings.swift + VoiceLocalSection.swift + VoiceMarsCard.swift): first every voice input model as a card,
 /// filtered by chips (All / Online / Local / API key / Fast / Accurate / Punctuation), then listen on open, the
-/// vocabulary and the rewrite. While a download runs only the cards are rebuilt, never the page, so text in the
+/// vocabulary, the rewrite and the pause that sends a take in voice mode. While a download runs only the cards are rebuilt, never the page, so text in the
 /// Doubao fields and the "Add model" form stays.
 /// </summary>
 internal sealed partial class VoicePane
@@ -58,6 +58,7 @@ internal sealed partial class VoicePane
         root.Children.Add(cardsHost);
         root.Children.Add(addHost);
         root.Children.Add(BuildVoiceSection());
+        root.Children.Add(BuildVoicesSection());
         root.Children.Add(BuildPointSection());
 
         void OnModels() => Render();
@@ -65,7 +66,11 @@ internal sealed partial class VoicePane
         store.Changed += OnModels;
         AppPrefs.Shared.Changed += OnPrefs;
         MarsVoice.Changed += OnPrefs;
-        retry.Tick += (_, _) => { if (store.List is null || store.Problem is not null) store.Refresh(); };
+        retry.Tick += (_, _) =>
+        {
+            if (store.List is null || store.Problem is not null) store.Refresh();
+            if (OpenSkydive.CommandBar.VoiceOutput.Voices.Count == 0) OpenSkydive.CommandBar.VoiceOutput.Refresh(); // the service was not up yet when the pane opened
+        };
         root.Loaded += (_, _) => { retry.Start(); MarsVoice.Refresh(); };
         root.Unloaded += (_, _) => { store.Changed -= OnModels; AppPrefs.Shared.Changed -= OnPrefs; MarsVoice.Changed -= OnPrefs; retry.Stop(); };
         // Settings asks for the list itself when it opens (it may open before the command bar ever did).
@@ -156,11 +161,27 @@ internal sealed partial class VoicePane
         var box = new TextBox { Text = prefs.Vocabulary, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 76, PlaceholderText = Loc.T("Voice_VocabPlaceholder"), UseSystemFocusVisuals = false };
         box.TextChanged += (_, _) => { prefs.Vocabulary = box.Text; prefs.Save(); };
         vocab.Children.Add(box);
+        // The pause that sends what was said in voice mode (UtterancePause, issue #49).
+        var pauseText = new TextBlock { Text = Loc.Format("Voice_PauseValue", prefs.VoicePause.ToString("0.0")), Width = 44, FontSize = 13,
+            TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(WindowChrome.TextSecondary) };
+        var pauseSlider = WindowChrome.MakeMacSlider(OpenSkydive.CommandBar.UtterancePause.Min, OpenSkydive.CommandBar.UtterancePause.Max,
+            OpenSkydive.CommandBar.UtterancePause.Step, prefs.VoicePause, enabled: true, v =>
+        {
+            var seconds = OpenSkydive.CommandBar.UtterancePause.Clamp(v);
+            pauseText.Text = Loc.Format("Voice_PauseValue", seconds.ToString("0.0"));
+            if (seconds == prefs.VoicePause) return;
+            prefs.VoicePause = seconds;
+            prefs.Save();
+        });
+        var pauseRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        pauseRow.Children.Add(pauseSlider);
+        pauseRow.Children.Add(pauseText);
         section.Children.Add(WindowChrome.MakeGroupedCard([
             WindowChrome.MakeLabeledRow(Loc.T("Voice_ListenOnOpen"), listen),
             WindowChrome.MakeLabeledRow(Loc.T("Voice_SpeakReplies"), speak),
             vocab,
             WindowChrome.MakeLabeledRow(Loc.T("Voice_Rewrite"), rewrite),
+            WindowChrome.MakeLabeledRow(Loc.T("Voice_Pause"), pauseRow, Loc.T("Voice_PauseHint")),
         ]));
         section.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Voice_RewriteDetail")));
         section.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Voice_FeedbackDetail")));
