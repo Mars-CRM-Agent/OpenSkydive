@@ -474,7 +474,7 @@ Full method and footnotes: [docs/usage-cost.md](docs/usage-cost.md).
 | Gemini 3.5 Flash-Lite (own key) | 45–65 min | 65–95 min | ~¥0.02 | 10/10 |
 | Doubao Seed 2.1 Pro (own key) | 20–30 min | 30–45 min | ~¥0.05 | 10/10 |
 
-Every model was measured on 2026-12-23 with the same OpenSkydive 0.1.39 service, 10 runs each.
+Every model except Mars-Live was measured on 2026-12-23 with the same OpenSkydive 0.1.39 service, 10 runs each.
 
 ## Tools
 

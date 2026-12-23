@@ -1,6 +1,6 @@
 # How long does ¥10 / US$1 last?
 
-> Measured 2026-12-23 with `bench/cost`: every model on the same OpenSkydive 0.1.39 service (method at the end).
+> Measured 2026-12-23 with `bench/cost`: every model except Mars-Live on the same OpenSkydive 0.1.39 service (method at the end).
 > Figures are about ±20 %: they depend on the task, how many steps it takes and how big the app's window is.
 
 "Active minute" means a minute in which the agent is working on a task (thinking, clicking, typing). Time with
@@ -41,7 +41,7 @@ not finish the task is not cheap.
 
 # ¥10 / US$1 大约能用多久？
 
-> 2026-12-23 用 `bench/cost` 实测：全部模型跑在同一版 OpenSkydive 0.1.39 服务上（方法见文末）。
+> 2026-12-23 用 `bench/cost` 实测：除 Mars-Live 外，全部模型跑在同一版 OpenSkydive 0.1.39 服务上（方法见文末）。
 > 数字约 ±20%，取决于任务本身、需要几步和应用窗口大小。
 
 "活跃分钟"指智能体正在执行任务（思考、点击、输入）的分钟数。打开 OpenSkydive 但不使用不花钱。
