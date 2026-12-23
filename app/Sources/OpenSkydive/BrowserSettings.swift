@@ -8,6 +8,7 @@ struct BrowserSettings: View {
     @State private var browsers: [Row] = []
     @State private var loaded = false
     @State private var failed = false
+    @State private var mcp = BrowserControl.mcpAllowed()
 
     struct Row: Identifiable, Decodable { let id: String; let name: String; var on: Bool }
 
@@ -33,6 +34,13 @@ struct BrowserSettings: View {
                 Text("Browsers OpenSkydive may control")
             } footer: {
                 Text("On by default. A browser holds your signed-in accounts, so turn off any browser you do not want OpenSkydive to use. Password managers and terminals are never controlled.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Section {
+                Toggle("Let connected agents control browsers", isOn: Binding(get: { mcp }, set: { on in BrowserControl.setMcp(on); mcp = BrowserControl.mcpAllowed() }))
+            } footer: {
+                Text("Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.")
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

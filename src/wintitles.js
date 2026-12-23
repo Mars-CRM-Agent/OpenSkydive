@@ -2,8 +2,8 @@
 // its windows' sharing type to none, and its AX tree is empty). A WeChat chat opened as its own
 // window (double-click in the chat list) is titled with the chat's name, so act {window: title}
 // can aim keys and text at one chat without a screenshot (frontplan.js). macOS only.
-import { execFile } from "node:child_process";
 import { resolveBundleId } from "./executor/app-id.js";
+import { jxa } from "./osa/pool.js";
 import { platform } from "./platform/index.js";
 
 const JXA = `ObjC.import('AppKit'); ObjC.import('CoreGraphics');
@@ -20,8 +20,7 @@ function run(argv) {
 export async function appWindows(app) {
   if (platform.name !== "darwin") return [];
   const name = (await resolveBundleId(app)) ?? String(app).split("/").filter(Boolean).pop().replace(/\.app$/i, "");
-  return new Promise((ok) => execFile("osascript", ["-l", "JavaScript", "-e", JXA, name], { timeout: 5000 },
-    (e, out) => { try { ok(e ? [] : JSON.parse(out.trim())); } catch { ok([]); } }));
+  try { return JSON.parse(await jxa(JXA, [name], { timeout: 5000 })); } catch { return []; }
 }
 
 // One line per on-screen titled window, for observe.

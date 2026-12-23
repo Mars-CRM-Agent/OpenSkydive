@@ -7,8 +7,8 @@
 // Active minute = a run's wall time (POST to the run's end), so a slow model is not made cheap by
 // spreading the same tokens over more minutes: CNY per successful task is the first column to read.
 // Own-key cost: the vendor's list price (DeepSeek at its peak rate), cached tokens at the cache price.
-// Hosted (ember, flare, blaze): credits at list x3 with cached input at the cached rate (production
-// billing since 2026-12-21), and also at the earlier full-price billing; CNY at the Starter rate.
+// Hosted (ember, flare, blaze): credits at list x3 with cached input billed at the cached rate
+// (production OPENSKYDIVE_CACHE_BILLING=on since 2026-12-21), plus full-priced for comparison; CNY at the Starter rate.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { CNY_PER_CREDIT, HOSTED, costCny, hostedCredits } from "./prices.js";

@@ -9,8 +9,14 @@ import { USD_CNY, CNY_PER_CREDIT, CREDITS_PER_PLAN_USD, HOSTED } from "./prices.
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
 const rows = JSON.parse(readFileSync(arg("in"), "utf8")).filter((r) => r.label === arg("label", "after"));
 const PASS_FLOOR = 0.7;
-const OWN = { "ds-flash": "DeepSeek V4.1 Flash (deepseek-flash)", "gem-lite": "Gemini 3.5 Flash-Lite", doubao: "Doubao Seed 2.1 Pro",
-  "doubao-pro": "Doubao Seed 2.1 Pro", "doubao-turbo": "Doubao Seed 2.2 Turbo", "doubao-lite": "Doubao Seed 2.1 Lite" };
+const OWN = {
+  "ds-flash": "DeepSeek V4.1 Flash (deepseek-flash)",
+  "gem-lite": "Gemini 3.5 Flash-Lite",
+  doubao: "Doubao Seed 2.1 Pro",
+  "doubao-pro": "Doubao Seed 2.1 Pro",
+  "doubao-turbo": "Doubao Seed 2.2 Turbo",
+  "doubao-lite": "Doubao Seed 2.1 Lite",
+};
 const round = (x) => (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10);
 const range = (m) => `${round(m * 0.8)}–${round(m * 1.2)}`;
 

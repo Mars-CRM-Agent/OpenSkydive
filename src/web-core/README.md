@@ -7,8 +7,8 @@ from the rest of OpenSkydive, so other tools can use it as is.
 | Export | Does |
 |---|---|
 | `activePort(id)`, `envPorts()` | The browser's DevTools port: its `DevToolsActivePort` file, or `OPENSKYDIVE_BROWSER_CDP` |
-| `openBackground(id, url)` | Opens `url` in a background tab (no focus taken) and leases it |
-| `openPage(id)` | The leased page, else the front page: a `WebPage` |
+| `openBackground(id, url, {endpoint?})` | Opens `url` in a background tab (no focus taken) and leases it |
+| `openPage(id, {endpoint?})` | The leased page, else the front page: a `WebPage`; `endpoint` drives a gateway lease (its http endpoint) instead of a port |
 | `WebPage#clickText(text)` | Clicks the element whose accessible name or text matches, at its centre |
 | `WebPage#insertText(text)` | Inserts text into the focused element |
 | `WebPage#elementAt(x, y)`, `WebPage#markedShot(marks)` | The element under a viewport point; a PNG with numbered, captioned element boxes |

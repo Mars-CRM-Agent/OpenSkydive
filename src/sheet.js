@@ -5,7 +5,7 @@
 // paints a whole picture in about 2-3 s, and each row is visible as it lands.
 // A picture is a grid of strings (one character per cell, "." or " " for an empty cell) plus a
 // palette {char: "#RRGGBB"}; named pictures live in skills/<name>/pattern.json.
-import { execFile } from "node:child_process";
+import { applescript } from "./osa/pool.js";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -109,12 +109,9 @@ export function paintPlan(grid, row0, col0, palette) {
   return { rows, details };
 }
 
-const osa = (script, signal) => new Promise((ok, fail) => {
-  execFile("osascript", ["-e", script], { timeout: 15000, signal }, (err, out, stderr) => {
-    if (signal?.aborted) return fail(new Error("interrupted while painting"));
-    if (err) return fail(new Error(`Excel: ${(stderr || err.message).trim().replace(/^\d+:\d+: execution error: /, "")}`));
-    ok(String(out).trim());
-  });
+const osa = (script, signal) => applescript(script, { timeout: 15000, signal }).catch((err) => {
+  if (signal?.aborted) throw new Error("interrupted while painting");
+  throw new Error(`Excel: ${err.message.replace(/^execution error: /, "")}`);
 });
 
 const TELL = 'tell application id "com.microsoft.Excel"';
@@ -139,7 +136,7 @@ end tell`;
 }
 
 // One osascript call paints the whole plan, pausing rowMs between rows so each shows as it lands; a
-// stop request kills it at once (the signal reaches execFile).
+// stop request kills it at once (the signal kills the resident worker running it).
 export function paintScript({ rows, details }, rowMs, clearBox) {
   const set = (r) => `set color of interior object of range "${r.ranges}" of sh to {${r.rgb.join(", ")}}`;
   const lines = [TELL, "set sh to active sheet"];

@@ -8,7 +8,7 @@
 // - Replies start on speech only. A user text item (conversation.item.create) is stored but answers nothing,
 //   and response.create is refused as an unknown event. The run therefore travels as text in the session
 //   instructions (rebuilt with session.update when the user adds a message), and a short phrase spoken by the
-//   system voice (doubao-cue.js) starts the reply: with the task in the instructions, a frame of a code word
+//   recorded clip (doubao-cue.js, never the system voice) starts the reply: with the task in the instructions, a frame of a code word
 //   and "请继续" the model read the frame, did the sum and called the tool with it.
 // - Tool calls arrive as response.function_call_arguments.done; results go back as conversation.item.create
 //   (role tool, content input_text) and the model continues by itself, after all of them (a 4 s late
@@ -16,10 +16,13 @@
 //   after the voice, and carries only billed durations (vision and audio milliseconds).
 // - Frames must be the session's frame_format (JPEG here: the helper's stream) and at most 2 per second;
 //   the gateway drops faster ones without an error, so sendFrame refuses them instead.
-// - The model's voice (TTS audio) is ignored; only its text is used. The microphone stays muted between cues.
+// - The model's voice (TTS audio, PCM16 24 kHz) is the user's spoken feedback: every message also goes to onVoice
+//   (voiceout.js); its text is what the run uses. The microphone stays muted between cues.
 import { resolveApiKey } from "../config.js";
 import { cuePcm } from "./doubao-cue.js";
 import { VIDEO_NOTE } from "./realtime.js";
+import { VOICE_NOTE } from "./voiceout.js";
+import { paceNote, realtimeSpeaker } from "./voiceconf.js";
 
 const URL_BASE = "wss://openspeech.bytedance.com/api/v3/realtime";
 export const DOUBAO_MODEL = "1.3.0.0";
@@ -42,7 +45,8 @@ export class DoubaoBrain {
     this.model = cfg.model || DOUBAO_MODEL;
     this.apiKey = resolveApiKey(cfg);
     this.url = cfg.baseUrl || URL_BASE; // the app may store an empty baseUrl
-    this.voice = cfg.voice || VOICE;
+    this.voice = cfg.voice || realtimeSpeaker(cfg.speech) || VOICE; // a provider pin, else the picked Doubao voice
+    this.speech = cfg.speech ?? null; // agent.voice (voiceconf.js): a Doubao voice and the pace
     this.WS = deps.WebSocket ?? globalThis.WebSocket;
     this.cue = deps.cue ?? (() => cuePcm({ file: cfg.cue }));
     this.pace = deps.pace ?? 20;
@@ -80,7 +84,7 @@ export class DoubaoBrain {
     // The newest user message again, on its own: as one line of the history, a check sent back after an answer
     // ("do it in the app first") was answered with small talk instead of the work (2026-12-20).
     const last = messages.at(-1)?.role === "user" ? textOf(messages.at(-1).content) : "";
-    return [system, this.video && VIDEO_NOTE, `## The run so far\n${past}`, last && `## Act on this now\n${last}`, CUE_NOTE].filter(Boolean).join("\n\n");
+    return [system, this.video && VIDEO_NOTE, [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" "), `## The run so far\n${past}`, last && `## Act on this now\n${last}`, CUE_NOTE].filter(Boolean).join("\n\n");
   }
 
   session(messages, tools) {
@@ -112,7 +116,7 @@ export class DoubaoBrain {
       ws.onmessage = async (m) => { const v = JSON.parse(await text(m.data)); if (v.type === "session.created") ok(); else if (v.type === "error") fail(new Error(`${this.name}: ${describe(v)}`)); };
       ws.onclose = (e) => fail(new Error(`${this.name}: closed during setup (${e.code} ${e.reason})`));
     });
-    ws.onmessage = async (m) => { const v = JSON.parse(await text(m.data)); this.track(v); this.handlers?.(v); };
+    ws.onmessage = async (m) => { const v = JSON.parse(await text(m.data)); this.track(v); this.onVoice?.(v); this.handlers?.(v); };
     ws.onclose = (e) => { this.ws = null; this.handlers?.({ type: "closed", reason: `${e.code} ${e.reason}` }); };
     if (this.closed) { ws.close(); throw new Error(`${this.name}: closed`); }
     ws.send(JSON.stringify({ type: "input_audio_mute.commit" }));

@@ -10,7 +10,10 @@
 //                      spoken?: [what the app said aloud lately]: a take that is its echo is left out (by "echo");
 //                      "别说话了"-style commands answer {by: "command", voice_feedback} (voicecmd.js);
 //                      commands_only: only that check, no model (push-to-talk)
-//   GET  /events speak events {type: "speak", run_id, kind, text, lang} and final.spoken: narrate.js
+//   GET  /events voice events {type: "voice", run_id, gen, audio | text | flush}: a live-video planner's own voice,
+//                sent live with no id and never replayed (voiceout.js)
+//   GET  /agent/voice  the live model's voice {name, pace, paces, voices: [{name, style}], all} (voiceconf.js);
+//   POST /agent/voice  {name?, pace?} stores them in config.json agent.voice, from the next task
 //   POST /agent/early  {take, text, drop?}                 -> {app}  (a voice take's text so far: an "open X" at its head
 //                      is started now, before the take ends; drop takes the action back: early.js); a text that is
 //                      the apps' own spoken feedback of the last 15 s is left out ({app: null, echo: true})
@@ -37,6 +40,8 @@
 import { assertCanRun } from "./permgate.js";
 import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict } from "./voicecmd.js";
+import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
+import { agentSettings, saveAgentSettings } from "./settings.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 
@@ -52,6 +57,10 @@ export async function agentRoute(req, res, url, runs) {
   if (req.method === "GET" && url.pathname === "/events") return events(req, res, url, runs);
   if (req.method === "GET" && url.pathname === "/agent/thread") return json(res, 200, runs.threadInfo());
   if (req.method === "GET" && url.pathname === "/agent/decider") return json(res, 200, runs.deciderInfo());
+  if (req.method === "GET" && url.pathname === "/agent/voice") {
+    await refreshCatalog(runs.rt?.cfg?.account?.api);
+    return json(res, 200, voiceState(agentSettings(runs.rt)));
+  }
   if (req.method === "GET" && url.pathname === "/agent/task") {
     const task = runs.tasks.read(url.searchParams.get("run_id"));
     return task ? json(res, 200, task) : json(res, 404, { error: "no such task" });
@@ -65,7 +74,7 @@ export async function agentRoute(req, res, url, runs) {
       if (body.thread !== undefined && body.thread !== "continue" && body.thread !== "new") throw new Error('thread must be "continue" or "new"');
       await assertCanRun(runs, body.provider);
       const context = await withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log);
-      const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread });
+      const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true });
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
     }
     if (url.pathname === "/agent/task") {
@@ -109,6 +118,11 @@ export async function agentRoute(req, res, url, runs) {
     if (url.pathname === "/agent/decider") {
       return json(res, 200, runs.setDecider(body));
     }
+    if (url.pathname === "/agent/voice/preview") { // the Settings picker's sample: {audio, rate} or {error}
+      const voice = voiceName(body.name);
+      return voice ? json(res, 200, await runs.lines.preview(voice, String(body.lang ?? "en"))) : json(res, 400, { error: "unknown voice" });
+    }
+    if (url.pathname === "/agent/voice") return json(res, 200, voiceState(saveAgentSettings(runs.rt, { voice: Object.fromEntries(["name", "pace"].filter((k) => body[k] !== undefined).map((k) => [k, body[k]])) })));
     if (url.pathname === "/agent/memory/reset") {
       runs.resetMemory();
       return json(res, 200, { reset: true });
@@ -140,6 +154,7 @@ function events(req, res, url, runs) {
     res.write(`id: ${seq}\ndata: ${JSON.stringify(rest)}\n\n`);
   };
   const off = runs.subscribe(send, after);
+  const offVoice = runs.listenVoice?.((ev) => { if (!only || ev.run_id === only) res.write(`data: ${JSON.stringify(ev)}\n\n`); }, raw == null || raw === "");
   const beat = setInterval(() => res.write(": ping\n\n"), 15000);
-  req.on("close", () => { clearInterval(beat); off(); });
+  req.on("close", () => { clearInterval(beat); off(); offVoice?.(); });
 }

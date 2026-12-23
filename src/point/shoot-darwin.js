@@ -3,11 +3,13 @@
 // so Chinese captions render with the system fonts. Nothing moves, nothing comes to the front.
 // Points are global screen points with a top-left origin on the main display (PointerContext.swift).
 import { execFile } from "node:child_process";
+import { jxa as osaJxa } from "../osa/pool.js";
 
 const run = (file, args, timeout = 10000) => new Promise((ok, fail) =>
   execFile(file, args, { timeout, maxBuffer: 1 << 20 }, (e, out, err) => (e ? fail(new Error(`${file.split("/").pop()}: ${String(err || e.message).trim()}`)) : ok(String(out).trim()))));
 
-const jxa = (src, arg) => run("/usr/bin/osascript", ["-l", "JavaScript", "-e", src, JSON.stringify(arg)]);
+// The AppKit drawing runs in the service's resident osascript worker (src/osa/pool.js).
+const jxa = (src, arg) => osaJxa(src, [JSON.stringify(arg)], { timeout: 10000 }).catch((e) => { throw new Error(`osascript: ${e.message}`); });
 
 // Where the pointer is (when x/y are not given) and the frame of the display that holds it.
 const WHERE = `ObjC.import('AppKit');

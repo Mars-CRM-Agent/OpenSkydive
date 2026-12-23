@@ -21,6 +21,23 @@ public static class BrowserControl
     };
     const string Key = "browserControlOff";
 
+    /// <summary>Raised after a browser was turned on or off here: the command bar drops its offer once that browser is on.</summary>
+    public static event Action<string, bool>? Changed;
+    static (string Id, DateTime At)? confirmRequest;
+
+    /// <summary>The command bar's "Turn On …" offer: Settings › Browsers opens and asks at once to turn <paramref name="id"/> on,
+    /// as one press on the macOS card asks to confirm.</summary>
+    public static void RequestConfirm(string id) => confirmRequest = (id, DateTime.UtcNow);
+
+    /// <summary>The browser to ask about, once: taken by the page on screen when its list is in. A request older than a minute
+    /// (the service never answered) is dropped, so a later visit to the page never asks out of the blue.</summary>
+    public static string? TakeConfirmRequest()
+    {
+        var r = confirmRequest;
+        confirmRequest = null;
+        return r is { } q && DateTime.UtcNow - q.At < TimeSpan.FromMinutes(1) ? q.Id : null;
+    }
+
     static string ConfigPath
     {
         get
@@ -69,6 +86,26 @@ public static class BrowserControl
             var tmp = ConfigPath + ".browsers.tmp";
             File.WriteAllText(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
             File.Move(tmp, ConfigPath, overwrite: true);
+            Changed?.Invoke(id, on);
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Connected agents (MCP clients) may act in browsers: config.json "mcpBrowserControl" (src/executor/mcp-browser.js).</summary>
+    public static bool McpAllowed() => ReadRoot()?["mcpBrowserControl"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+
+    /// <summary>Sets or clears the connected-agents grant, keeping every other key.</summary>
+    public static bool SetMcp(bool on)
+    {
+        var root = ReadRoot();
+        if (root is null) return false;
+        if (on) root["mcpBrowserControl"] = true; else root.Remove("mcpBrowserControl");
+        try
+        {
+            var tmp = ConfigPath + ".browsers.tmp";
+            File.WriteAllText(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(tmp, ConfigPath, overwrite: true);
             return true;
         }
         catch { return false; }
@@ -86,7 +123,10 @@ public static class BrowserControl
             CloseButtonText = Loc.T("Browsers_Cancel"),
             DefaultButton = ContentDialogButton.Close,
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return false;
+        // The command bar's windows float above everything; they step back while the dialog is open so they never cover it.
+        OpenSkydive.CommandBar.HudWin32.StepBack(true);
+        try { if (await dialog.ShowAsync() != ContentDialogResult.Primary) return false; }
+        finally { OpenSkydive.CommandBar.HudWin32.StepBack(false); }
         return Set(id, true);
     }
 }

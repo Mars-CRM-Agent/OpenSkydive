@@ -3,6 +3,70 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.47](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.47) - 2026-12-22
+
+### Fixed
+
+- **Windows command bar black backdrop (#146):** On Windows systems where desktop capture behind the command bar returns blank frames (such as some Intel integrated graphics setups), the command bar, run badge, and output card now skip blank frames and fall back smoothly to the blurred glass backdrop instead of showing a black box.
+
+### Improvements
+
+- **Windows backdrop diagnostics:** Added optional glass-trace logging for skipped blank frames to help diagnose display capture issues in support logs.
+
+## [v0.1.46](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.46) - 2026-12-22
+
+### Fixed
+
+- **Windows liquid-glass alignment at high display scales**: Fixed an issue where the Windows command bar, run badge, and output card showed a magnified, offset desktop backdrop with a hard-edged box when display scaling was above 100% (such as 150% or 175%) (#145).
+
+## [v0.1.45](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.45) - 2026-12-22
+
+### What's New
+
+- **Delete your OpenSkydive data or your whole account from Settings.** On Mac and Windows, Settings › Account › Delete data or account… offers two choices, each confirmed twice. Delete my OpenSkydive data removes your memory, skills, uploaded logs and usage history right away, and keeps your account, purchases, plan and credits. Delete my account deletes the account and everything in it, unused credits included, after 7 days; a code sent to your email or phone confirms it, and signing in again within the 7 days cancels it. Orders stay only as anonymous billing records. Both choices sign out every device at once.
+
+### Fixed
+
+- **Reminders: a new reminder goes to the list you have open.** With a list open in Reminders, asking OpenSkydive to add a reminder now adds it to that list, in any app language, instead of a list named "Reminders" or the default list. When the open list cannot be used (a smart list such as Today, or two lists with the same name), the reminder goes to the default list and the answer says which list. More ways of asking, such as "新建一条提醒" or "加个提醒", now reach the Reminders tool directly.
+
+## [v0.1.44](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.44) - 2026-12-22
+
+### Fixed
+
+- **Windows: turning a browser back on from the command bar works smoothly.** When a task stops because a browser is turned off in Settings › Browsers, the "Turn On <browser>…" button now stays on the result until you use it instead of fading away after 20 seconds. One press opens the confirmation right away, the result no longer covers the confirmation, and the button disappears once the browser is on.
+- **Windows: Settings switches work with screen readers and the keyboard.** Every switch in Settings can now be found, read and flipped by screen readers and other accessibility tools, and with Space or Enter.
+
+## [v0.1.43](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.43) - 2026-12-22
+
+### What's New
+
+- **Saved passwords, filled safely:** OpenSkydive never types a password into a password field itself. When you ask it to sign in somewhere, it fills the password you saved in the macOS Keychain or the Windows Credential Manager under that site's address, only into the password field that has the focus, and the password never reaches the AI model, logs or history. On Windows you confirm each fill once in a dialog; on a Mac the Keychain asks you itself.
+- **You decide whether connected agents may use your browsers:** agents that connect to OpenSkydive over MCP (Claude Code, Cursor and others) can click and type in your browsers only after you allow it once in **Settings > Browsers > Let connected agents control browsers**. You can turn it off there at any time. The command bar itself needs no such permission.
+
+### Improvements
+
+- **Browser core for other tools:** the web-page engine inside OpenSkydive (`src/web-core`) can now drive a page through a browser endpoint another tool hands it, not only through the browser's own port. Nothing changes in how you use OpenSkydive.
+
+## [v0.1.42](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.42) - 2026-12-22
+
+### Fixed
+
+- **Long answers:** when an answer reaches the model's output limit, OpenSkydive now asks the model to continue it instead of showing the cut-off text as complete.
+
+### Improvements
+
+- **No more system voice:** spoken feedback no longer uses the speech synthesizer built into macOS or Windows. With live video on, you hear the live model's own voice (Gemini Live, Mars-Live or Doubao Seed-Realtime). Otherwise OpenSkydive stays silent, and the command bar tells you why when it is open. The speaker button, Settings > Voice and saying "别说话了" still turn voice feedback off.
+
+## [v0.1.41](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.41) - 2026-12-22
+
+### Fixed
+
+- **Windows command bar:** opening and closing the command bar no longer stutters, and its backdrop keeps up.
+
+### Improvements
+
+- **Lighter on macOS:** OpenSkydive now runs its AppleScript and JavaScript for Automation steps in one long-lived helper process instead of starting a new `osascript` process each time. On a test Mac, the processes it started during a set of everyday tasks fell from 100 to 4. The system's window server also built up stale connections about a third more slowly, and the tasks finished slightly faster.
+
 ## [v0.1.40](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.40) - 2026-12-22
 
 ### What's New

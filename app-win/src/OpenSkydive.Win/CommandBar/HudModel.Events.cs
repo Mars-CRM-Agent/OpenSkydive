@@ -61,15 +61,17 @@ public sealed partial class HudModel
                 OffersSignIn = fin.Code is "no_model" or "no_plan" or "free_used"; // all fixed under Settings > Account
                 OffersSetup = fin.Code is "not_ready" or "permission"; // fixed in Onboarding Setup
                 OffersBrowser = fin.Code is { } c && c.StartsWith("browser_off:", StringComparison.Ordinal) ? c["browser_off:".Length..] : null;
-                var speakIt = Phase == HudPhase.Running && pendingSteers.Count == 0; // the result of this bar's run
                 Finish(fin.RunId, fin.Ok, fin.Result);
-                if (speakIt) SpeakResult(fin, steersPending: false);
                 break;
-            case AgentEvent.Speak sp:
-                OnSpeak(sp);
+            case AgentEvent.Voice v:
+                OnVoice(v);
                 break;
         }
     }
+
+    /// <summary>A voice event of this bar's run, also once it ended: the spoken answer arrives after the final event, so
+    /// an ended run of ours still speaks; another client's run never does (HUDModel.ownsVoice on macOS).</summary>
+    bool OwnsVoice(string? run) => run is null || run == runId || (!foreignRuns.Contains(run) && (endedRuns.Contains(run) || run == LastRunId));
 
     bool IsMine(string? run) => run is null || (runId is not null ? run == runId : !endedRuns.Contains(run) && !foreignRuns.Contains(run) && run != LastRunId);
 

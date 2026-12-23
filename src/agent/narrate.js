@@ -1,13 +1,10 @@
-// Spoken feedback for the command bar (founder 2026-12-21: "操作完成后告知用户操作进度和情况，与用户进行实时对话").
-// The service decides what to say; the apps only speak it (SpeechOutput.swift, SpeechOutput.cs), so macOS and
-// Windows say the same words. A run publishes `speak` events beside its own:
-//   {type: "speak", run_id, kind: "start" | "steer" | "progress", text, lang}
-// and its final event carries `spoken`: the answer cut to what is worth saying aloud. The apps put the result
-// card's credit sentences (CloudFallbackText) before `spoken`, so voice and card never disagree on credits.
+// What spoken feedback says outside live video (founder 2026-12-21: "操作完成后告知用户操作进度和情况"; 2026-12-22: the
+// voice is Gemini's, through the account, never the system synthesizer): tts.js speaks these lines with Gemini TTS
+// for runs whose app asked for voice. A live-video planner speaks for itself (voiceout.js) and gets none of them.
 // Lines are short and natural: an acknowledgement as the run starts, a progress line when the task moves to
-// another app or stays quiet for a long time, never more often than PROGRESS_GAP_MS. The language follows the
-// user's words (a Chinese instruction is answered in Chinese whatever the UI language), Traditional when the
-// instruction is written in Traditional characters.
+// another app or stays quiet for a long time, never more often than PROGRESS_GAP_MS, and the answer cut for speech
+// (briefAnswer). The language follows the user's words (a Chinese instruction is answered in Chinese whatever the UI
+// language), Traditional when the instruction is written in Traditional characters.
 
 export const PROGRESS_GAP_MS = 8000;
 export const QUIET_MS = 25000;

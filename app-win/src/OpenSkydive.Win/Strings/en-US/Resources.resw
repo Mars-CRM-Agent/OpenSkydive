@@ -92,13 +92,16 @@
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>Restore default shortcuts</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows Speech</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>Voice feedback</value></data>
-  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>Voice feedback: tasks you start by voice answer by voice (what is starting, how it goes and the result, with what it cost); typed tasks speak only the result. Talk over it to interrupt; say "stop talking" or use the speaker button in the command bar to turn it off.</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>Voice feedback: Mars says what it starts, how it goes and the result in a Gemini voice, never a system voice. With Live video on (Settings &gt; Model) the live model speaks itself; otherwise short lines are spoken through your plan, about 0.3 credits a task. Without an online voice it stays silent and the command bar says why. Talk over it to interrupt; say "stop talking" or use the speaker button in the command bar to turn it off.</value></data>
   <data name="Voice_FeedbackOn" xml:space="preserve"><value>Voice feedback on</value></data>
   <data name="Voice_FeedbackOff" xml:space="preserve"><value>Voice feedback off</value></data>
   <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>Voice feedback is on: click to mute</value></data>
   <data name="Bar_VoiceFeedbackUnmute" xml:space="preserve"><value>Voice feedback is off: click to turn it on</value></data>
   <data name="Voice_Rewrite" xml:space="preserve"><value>Rewrite what I say before sending</value></data>
   <data name="Voice_RewriteDetail" xml:space="preserve"><value>Fixes misheard words, adds punctuation and drops filler words.</value></data>
+  <data name="Voice_Pause" xml:space="preserve"><value>Send after a pause of</value></data>
+  <data name="Voice_PauseValue" xml:space="preserve"><value>{0} s</value></data>
+  <data name="Voice_PauseHint" xml:space="preserve"><value>In voice mode, what you said is sent once you have stopped talking for this long. Make it longer if a pause to think sends half an instruction, shorter to send sooner.</value></data>
   <data name="Voice_Vocabulary" xml:space="preserve"><value>Speech recognition vocabulary</value></data>
   <data name="Voice_VocabPlaceholder" xml:space="preserve"><value>Comma- or newline-separated terms and "heard =&gt; meant" fixes</value></data>
   <data name="Model_ProviderSection" xml:space="preserve"><value>Provider</value></data>
@@ -778,4 +781,39 @@
   <data name="Browsers_TurnOn" xml:space="preserve"><value>Turn On {0}</value></data>
   <data name="Browsers_Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Browsers_BarTurnOn" xml:space="preserve"><value>Turn On {0}…</value></data>
+  <data name="Account_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Account_Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Account_DeleteRow" xml:space="preserve"><value>Delete your OpenSkydive data, or your whole account.</value></data>
+  <data name="Account_DeleteButton" xml:space="preserve"><value>Delete data or account…</value></data>
+  <data name="Account_DeleteTitle" xml:space="preserve"><value>Delete data or account</value></data>
+  <data name="Account_DeleteDataTitle" xml:space="preserve"><value>Delete my OpenSkydive data</value></data>
+  <data name="Account_DeleteDataDetail" xml:space="preserve"><value>Now: signs out every device and deletes your memory, skills, uploaded logs and usage history. Your account, purchases, plan and credits stay.</value></data>
+  <data name="Account_DeleteAccountTitle" xml:space="preserve"><value>Delete my account</value></data>
+  <data name="Account_DeleteAccountDetail" xml:space="preserve"><value>Deletes your account and everything in it, unused credits included, after 7 days. Orders stay only as anonymous billing records. Every device is signed out now. A code goes to your email or phone first.</value></data>
+  <data name="Account_DeleteUnderstood" xml:space="preserve"><value>I understand this cannot be undone.</value></data>
+  <data name="Account_DeleteSendCode" xml:space="preserve"><value>Send code</value></data>
+  <data name="Account_DeleteResend" xml:space="preserve"><value>Send a new code</value></data>
+  <data name="Account_DeleteCode" xml:space="preserve"><value>Code</value></data>
+  <data name="Account_DeleteSent" xml:space="preserve"><value>We sent a code to {0}.</value></data>
+  <data name="Account_DeleteEllipsis" xml:space="preserve"><value>Delete…</value></data>
+  <data name="Account_DeleteDataConfirm" xml:space="preserve"><value>Delete your OpenSkydive data? Every device is signed out and your memory, skills, logs and usage history are deleted now. This cannot be undone.</value></data>
+  <data name="Account_DeleteAccountConfirm" xml:space="preserve"><value>Delete your account? Every device is signed out now and your account is deleted in 7 days. Sign in again before then to keep it.</value></data>
+  <data name="Account_DeleteAccountDone" xml:space="preserve"><value>Your account will be deleted on {0}. Every device is signed out. Changed your mind? Sign in again before then and your account stays.</value></data>
+  <data name="Account_DeleteDataDone" xml:space="preserve"><value>Your OpenSkydive data was deleted. Every device is signed out. Your account, purchases, plan and credits stay. Sign in again any time.</value></data>
+  <data name="Account_DeleteNeedCode" xml:space="preserve"><value>Enter the code we sent you.</value></data>
+  <data name="Account_DeleteBadCode" xml:space="preserve"><value>The code is wrong or expired. Send a new one.</value></data>
+  <data name="Account_DeleteUnreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
+  <data name="Browsers_Mcp" xml:space="preserve"><value>Let connected agents control browsers</value></data>
+  <data name="Browsers_McpFooter" xml:space="preserve"><value>Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.</value></data>
+  <data name="VoiceOutput_Header" xml:space="preserve"><value>Voice output</value></data>
+  <data name="VoiceOutput_Default" xml:space="preserve"><value>Default voice</value></data>
+  <data name="VoiceOutput_Female" xml:space="preserve"><value>Female</value></data>
+  <data name="VoiceOutput_Male" xml:space="preserve"><value>Male</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>Voice feedback needs a signed-in plan</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>Voice feedback is unavailable right now</value></data>
+  <data name="VoiceOutput_Voices" xml:space="preserve"><value>Voices</value></data>
+  <data name="VoiceOutput_Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="VoiceOutput_Doubao" xml:space="preserve"><value>Doubao</value></data>
+  <data name="VoiceOutput_SignIn" xml:space="preserve"><value>Sign in to hear the voices</value></data>
+  <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars speaks in this voice. You can also just say "switch to a female voice", "switch to a male voice" or a voice's name, such as "switch to Cedar". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.</value></data>
 </root>

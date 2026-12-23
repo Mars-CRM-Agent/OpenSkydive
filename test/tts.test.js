@@ -1,0 +1,78 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { SpokenLines, SPEECH_PATH } from "../src/agent/tts.js";
+import { VoiceOut } from "../src/agent/voiceout.js";
+
+// A RunManager stand-in: one run, the account, the voice channel.
+function harness({ live = false, speak = true, token = "osd_t", reply } = {}) {
+  const cast = [];
+  const runs = { runs: new Map([["r1", { instruction: "打开计算器", speak, live }]]), rt: { account: { token }, cfg: { account: { api: "https://mars.example/api/openskydive/" } } }, cast: (ev) => cast.push(ev) };
+  runs.voice = new VoiceOut({ cast: (ev) => cast.push(ev), runOf: () => null });
+  const calls = [];
+  const fetch = async (url, init) => { calls.push({ url: String(url), init }); return reply(); };
+  return { lines: new SpokenLines(runs, { fetch }), cast, calls };
+}
+const body = (events) => [new TextEncoder().encode(events.map((e) => JSON.stringify(e)).join("\n") + "\n")];
+const ok = (events) => ({ ok: true, status: 200, body: body(events) });
+
+test("a line goes to the account's speech route with the device token, and plays as voice events", async () => {
+  const { lines, cast, calls } = harness({ reply: () => ok([{ type: "started" }, { type: "audio", pcm: "AAA=" }, { type: "audio", pcm: "BBB=" }, { type: "done", seconds: 1.2, credits: 0.06 }]) });
+  await lines.say("r1", "好的，正在打开计算器");
+  assert.equal(calls[0].url, `https://mars.example${SPEECH_PATH}`);
+  assert.equal(calls[0].init.headers.authorization, "Bearer osd_t");
+  assert.deepEqual(JSON.parse(calls[0].init.body), { text: "好的，正在打开计算器", voice: "aurora", lang: "zh-CN" });
+  assert.deepEqual(cast.map((e) => [e.gen, e.text ?? e.audio]), [[1, "好的，正在打开计算器"], [1, "AAA="], [1, "BBB="]]);
+  assert.deepEqual(lines.spent, [{ run: "r1", credits: 0.06, seconds: 1.2 }]);
+});
+
+test("only runs that asked for voice and have no live voice of their own speak", () => {
+  assert.equal(harness({ reply: () => ok([]) }).lines.wants("r1"), true);
+  assert.equal(harness({ live: true, reply: () => ok([]) }).lines.wants("r1"), false);
+  assert.equal(harness({ speak: false, reply: () => ok([]) }).lines.wants("r1"), false);
+});
+
+test("signed out, a refusal or a network failure stays silent and tells the apps once; a refusal pauses the calls", async () => {
+  const out = harness({ token: null, reply: () => ok([]) });
+  await out.lines.say("r1", "x");
+  assert.deepEqual(out.cast, [{ type: "voice", run_id: "r1", error: "signed_out" }]);
+  const plan = harness({ reply: () => ({ ok: false, status: 402, json: async () => ({ error: "plan_required" }) }) });
+  await plan.lines.say("r1", "一");
+  await plan.lines.say("r1", "二");
+  assert.equal(plan.calls.length, 1);
+  assert.deepEqual(plan.cast, [{ type: "voice", run_id: "r1", error: "plan_required" }]);
+  const net = harness({ reply: () => { throw new Error("offline"); } });
+  await net.lines.say("r1", "x");
+  assert.deepEqual(net.cast, [{ type: "voice", run_id: "r1", error: "network" }]);
+});
+
+test("a final event of a voiced run speaks the answer cut for speech, after the lines before it", async () => {
+  const { lines, calls } = harness({ reply: () => ok([{ type: "audio", pcm: "AAA=" }, { type: "done" }]) });
+  lines.observe({ type: "final", run_id: "r1", ok: true, text: "**结果** 是 5499。" });
+  await lines.queues.get("r1");
+  assert.equal(JSON.parse(calls.at(-1).init.body).text, "结果 是 5499。");
+});
+
+test("a preview asks the route for the voice's free sample and returns the whole clip", async () => {
+  const { SpokenLines } = await import("../src/agent/tts.js");
+  const calls = [];
+  const body = [JSON.stringify({ type: "started" }), JSON.stringify({ type: "audio", pcm: Buffer.from([1, 2]).toString("base64") }),
+    JSON.stringify({ type: "audio", pcm: Buffer.from([3]).toString("base64") }), JSON.stringify({ type: "done", credits: 0 })].join("\n");
+  const fetch = async (url, init) => { calls.push({ url: String(url), init }); return new Response(body, { status: 200 }); };
+  const runs = { runs: new Map(), rt: { account: { token: "osd_t" }, cfg: { account: { api: "https://mars.example/" } } }, cast: () => {} };
+  const lines = new SpokenLines(runs, { fetch });
+  assert.deepEqual(await lines.preview("yuanshan", "zh"), { audio: Buffer.from([1, 2, 3]).toString("base64"), rate: 24000 });
+  assert.deepEqual(JSON.parse(calls[0].init.body), { preview: true, voice: "yuanshan", lang: "zh" });
+  assert.equal(calls[0].url, "https://mars.example/api/openskydive/v1/speech");
+  runs.rt.account = null;
+  assert.deepEqual(await lines.preview("yuanshan"), { error: "signed_out" });
+});
+
+test("a live run's words without audio are spoken without casting the words again, only when the app wants voice", async () => {
+  const { lines, cast, calls } = harness({ live: true, reply: () => ok([{ type: "started" }, { type: "audio", pcm: "AAA=" }, { type: "done", seconds: 1, credits: 0.05 }]) });
+  await lines.unvoiced("r1", "计算结果是 5,499。", 7);
+  assert.equal(JSON.parse(calls[0].init.body).text, "计算结果是 5,499。");
+  assert.deepEqual(cast.map((e) => [e.gen, e.text ?? e.audio]), [[7, "AAA="]], "only the audio, under the live generation's number");
+  const quiet = harness({ live: true, speak: false, reply: () => ok([]) });
+  await quiet.lines.unvoiced("r1", "不出声");
+  assert.equal(quiet.calls.length, 0);
+});

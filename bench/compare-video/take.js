@@ -174,6 +174,8 @@ async function record(scenario, tool, file, dir, row, live) {
     await sleep(Math.max(0, 250 - (Date.now() - at)));
   }
   const endAt = passAt ?? Date.now();
+  // Bring the result window forward after passAt is recorded so the 3.5 s tail shows it clearly (timing is untouched).
+  if (passAt && scenario.reveal) await scenario.reveal().catch(() => {});
   // A window opened just before the pass (Safari showing the saved page) is still brought into frame for the tail.
   await follow?.sample(Date.now() - t0);
   await tool.stop();

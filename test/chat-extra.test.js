@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { fakeLLM, text, call, finish } from "./fake-llm.js";
-import { ChatBrain, isThought, repairArgs } from "../src/agent/chat.js";
+import { ChatBrain, isThought, readUsage, repairArgs } from "../src/agent/chat.js";
 import { errorCode } from "../src/telemetry/record.js";
 
 // The OpenSkydive gateway renames Google's extra_content.google to extra_content.mars: thought
@@ -129,4 +129,14 @@ test("a Doubao point written as one x pair is read as x and y", async () => {
   await new ChatBrain({ name: "fake", baseUrl: llm.url, model: "m" }).turn({ messages: [], tools: [], onToolCall: (c) => got.push(JSON.parse(c.function.arguments)) });
   assert.deepEqual(got, [{ x: 169, y: 18 }]);
   llm.close();
+});
+
+test("thoughts Gemini counts only in total_tokens join the output; a vendor that itemises them is not counted twice", () => {
+  const gemini = readUsage({ prompt_tokens: 36, completion_tokens: 2, total_tokens: 57 });
+  assert.equal(gemini.output, 21);
+  assert.equal(gemini.reasoning, 19);
+  const deepseek = readUsage({ prompt_tokens: 32, completion_tokens: 16, total_tokens: 48, completion_tokens_details: { reasoning_tokens: 14 } });
+  assert.equal(deepseek.output, 16);
+  assert.equal(deepseek.reasoning, 14);
+  assert.equal(readUsage({ prompt_tokens: 10, completion_tokens: 3 }).output, 3);
 });

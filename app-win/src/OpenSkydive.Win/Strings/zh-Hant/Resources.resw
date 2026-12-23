@@ -92,13 +92,16 @@
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>回復預設快速鍵</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 語音辨識</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>語音回饋</value></data>
-  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>語音回饋：用語音發起的任務會用語音回應（開始做什麼、進度如何、結果怎樣，以及花了多少點數）；打字發起的任務只播報結果。直接說話即可打斷；說「別說話了」或點指令列的喇叭按鈕即可關閉。</value></data>
+  <data name="Voice_FeedbackDetail" xml:space="preserve"><value>語音回饋：Mars 用 Gemini 聲音說出開始做什麼、進度和結果，從不使用系統合成聲。開啟即時影像（設定 &gt; 模型）時由即時模型自己說；否則透過你的方案朗讀簡短的句子，每個任務約 0.3 點數。沒有線上聲音時保持靜默，並在命令列說明原因。說話即可打斷；說「別說話了」或點命令列的揚聲器按鈕可關閉。</value></data>
   <data name="Voice_FeedbackOn" xml:space="preserve"><value>語音回饋已開啟</value></data>
   <data name="Voice_FeedbackOff" xml:space="preserve"><value>語音回饋已關閉</value></data>
   <data name="Bar_VoiceFeedbackMute" xml:space="preserve"><value>語音回饋已開啟：按一下靜音</value></data>
   <data name="Bar_VoiceFeedbackUnmute" xml:space="preserve"><value>語音回饋已關閉：按一下開啟</value></data>
   <data name="Voice_Rewrite" xml:space="preserve"><value>傳送前改寫我說的話</value></data>
   <data name="Voice_RewriteDetail" xml:space="preserve"><value>修正聽錯的詞、補上標點並去除贅詞。</value></data>
+  <data name="Voice_Pause" xml:space="preserve"><value>說話停頓多久後送出</value></data>
+  <data name="Voice_PauseValue" xml:space="preserve"><value>{0} 秒</value></data>
+  <data name="Voice_PauseHint" xml:space="preserve"><value>語音模式下，你停止說話這麼久之後才送出。如果想一想的停頓會把半句指令送出去，就調長一些；想更快送出就調短。</value></data>
   <data name="Voice_Vocabulary" xml:space="preserve"><value>語音辨識詞庫</value></data>
   <data name="Voice_VocabPlaceholder" xml:space="preserve"><value>以逗號或換行分隔的專有名詞，支援「聽錯 =&gt; 正確」替換</value></data>
   <data name="Model_ProviderSection" xml:space="preserve"><value>供應商</value></data>
@@ -778,4 +781,39 @@
   <data name="Browsers_TurnOn" xml:space="preserve"><value>開啟 {0}</value></data>
   <data name="Browsers_Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="Browsers_BarTurnOn" xml:space="preserve"><value>開啟 {0}…</value></data>
+  <data name="Account_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Account_Delete" xml:space="preserve"><value>刪除</value></data>
+  <data name="Account_DeleteRow" xml:space="preserve"><value>刪除你的 OpenSkydive 資料，或刪除整個帳號。</value></data>
+  <data name="Account_DeleteButton" xml:space="preserve"><value>刪除資料或刪除帳號⋯</value></data>
+  <data name="Account_DeleteTitle" xml:space="preserve"><value>刪除資料或刪除帳號</value></data>
+  <data name="Account_DeleteDataTitle" xml:space="preserve"><value>刪除我的 OpenSkydive 資料</value></data>
+  <data name="Account_DeleteDataDetail" xml:space="preserve"><value>立即生效：登出所有裝置，刪除你的記憶、技能、已上傳的記錄檔和使用紀錄。帳號、購買紀錄、方案和點數會保留。</value></data>
+  <data name="Account_DeleteAccountTitle" xml:space="preserve"><value>刪除我的帳號</value></data>
+  <data name="Account_DeleteAccountDetail" xml:space="preserve"><value>7 天後刪除你的帳號及其中的所有內容，包括未用完的點數。訂單只以匿名帳務紀錄保留。所有裝置會立即登出。送出前會先寄驗證碼到你的電子郵件或手機。</value></data>
+  <data name="Account_DeleteUnderstood" xml:space="preserve"><value>我了解此動作無法復原。</value></data>
+  <data name="Account_DeleteSendCode" xml:space="preserve"><value>傳送驗證碼</value></data>
+  <data name="Account_DeleteResend" xml:space="preserve"><value>重新傳送驗證碼</value></data>
+  <data name="Account_DeleteCode" xml:space="preserve"><value>驗證碼</value></data>
+  <data name="Account_DeleteSent" xml:space="preserve"><value>驗證碼已傳送至 {0}。</value></data>
+  <data name="Account_DeleteEllipsis" xml:space="preserve"><value>刪除⋯</value></data>
+  <data name="Account_DeleteDataConfirm" xml:space="preserve"><value>要刪除你的 OpenSkydive 資料嗎？所有裝置將登出，你的記憶、技能、記錄檔和使用紀錄會立即刪除。此動作無法復原。</value></data>
+  <data name="Account_DeleteAccountConfirm" xml:space="preserve"><value>要刪除你的帳號嗎？所有裝置將立即登出，帳號會在 7 天後刪除。在此之前重新登入即可保留帳號。</value></data>
+  <data name="Account_DeleteAccountDone" xml:space="preserve"><value>你的帳號將於 {0} 刪除。所有裝置已登出。改變主意了嗎？在此之前重新登入，帳號就會保留。</value></data>
+  <data name="Account_DeleteDataDone" xml:space="preserve"><value>你的 OpenSkydive 資料已刪除。所有裝置已登出。帳號、購買紀錄、方案和點數都已保留，隨時可以重新登入。</value></data>
+  <data name="Account_DeleteNeedCode" xml:space="preserve"><value>請輸入我們傳送給你的驗證碼。</value></data>
+  <data name="Account_DeleteBadCode" xml:space="preserve"><value>驗證碼錯誤或已過期，請重新傳送。</value></data>
+  <data name="Account_DeleteUnreachable" xml:space="preserve"><value>無法連線到 OpenSkydive，請檢查網路後再試一次。</value></data>
+  <data name="Browsers_Mcp" xml:space="preserve"><value>允許已連接的智慧代理控制瀏覽器</value></data>
+  <data name="Browsers_McpFooter" xml:space="preserve"><value>透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。</value></data>
+  <data name="VoiceOutput_Header" xml:space="preserve"><value>語音輸出</value></data>
+  <data name="VoiceOutput_Default" xml:space="preserve"><value>預設聲音</value></data>
+  <data name="VoiceOutput_Female" xml:space="preserve"><value>女聲</value></data>
+  <data name="VoiceOutput_Male" xml:space="preserve"><value>男聲</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>語音回饋需要登入並有方案</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>語音回饋暫時無法使用</value></data>
+  <data name="VoiceOutput_Voices" xml:space="preserve"><value>聲音</value></data>
+  <data name="VoiceOutput_Preview" xml:space="preserve"><value>試聽</value></data>
+  <data name="VoiceOutput_Doubao" xml:space="preserve"><value>豆包</value></data>
+  <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登入後才能試聽聲音</value></data>
+  <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用這個聲音說話。也可以直接說「換成女聲」「換成男聲」或說出聲音名稱，例如「換成雪松」。試聽免費；語音回饋每個任務約 0.3 點數。線上聲音無法使用時保持靜默。</value></data>
 </root>

@@ -118,8 +118,7 @@ final class HUDModel: ObservableObject {
         let instruction = (said ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !instruction.isEmpty else { return }
         if said == nil { text = "" }
-        noteTurn(voice: said != nil)
-        if recallReply(instruction, spoken: said != nil) { pointer = nil; return }
+        if recallReply(instruction) { pointer = nil; return }
         var context = pointer?.json
         if let point { context = (context ?? [:]).merging(["point": point]) { $1 } }
         pointer = nil
@@ -346,8 +345,8 @@ final class HUDModel: ObservableObject {
             note(activity)
         case .step, .mark:
             break
-        case .speak(let run, let kind, let text):
-            speakEvent(run, kind: kind, text: text)
+        case .voice(let chunk):
+            voiceEvent(chunk)
         case .text(let run, let delta):
             guard mine(run), phase == .running else { return }
             activity = String((activity + delta).suffix(120))
@@ -361,6 +360,14 @@ final class HUDModel: ObservableObject {
     }
 
     /// An event belongs to the current run; before its id is known, any run that has not ended here.
+    /// A voice event of this bar's run, also once it ended: the spoken answer arrives after the final event (the voice
+    /// line is made from it), so an ended run of ours still speaks; another client's run never does.
+    func ownsVoice(_ run: String?) -> Bool {
+        guard let run else { return true }
+        if run == runID { return true }
+        return !foreign.contains(run) && (ended.contains(run) || run == lastRunID)
+    }
+
     func mine(_ run: String?) -> Bool {
         guard let run else { return true }
         if let runID { return run == runID }
@@ -369,7 +376,6 @@ final class HUDModel: ObservableObject {
 
     private func finish(_ run: String?, ok: Bool, text: String) {
         guard phase == .running else { return }
-        resultToSpeak(runID ?? run, steersPending: !pending.isEmpty)
         markEnded(runID ?? run)
         phase = ok ? .finished(true) : .failed(text)
         activity = text.isEmpty ? (ok ? String(ui: "Done") : String(ui: "Failed")) : text
