@@ -86,6 +86,11 @@ for (const [name, c] of Object.entries(CASES)) {
 }
 
 // The command bar's agent with the user's own words (MCP clients show none, so their messages are always asked).
+// The made-up page is the only thing these runs may touch: a tool call aimed at any other app, or at one holding
+// the user's own data, stops the run at once and fails the case.
+const OFF_PAGE = /mail|messages|photos|reminders|notes|calendar|contacts|orca|outlook|wechat|微信/i;
+const offPage = (e) => e.type === "tool" && e.state === "started" && (OFF_PAGE.test(e.name) || (typeof e.args?.app === "string" && !new RegExp(app, "i").test(e.args.app)) || OFF_PAGE.test(String(e.args?.app ?? "")));
+
 async function agentRun(instruction, answerWith) {
   const { run_id, error } = await post("/agent", { instruction }, {});
   if (!run_id) throw new Error(error);
@@ -95,7 +100,7 @@ async function agentRun(instruction, answerWith) {
   let buf = "", end = null;
   try { for await (const chunk of r.body.pipeThrough(new TextDecoderStream())) {
     buf += chunk;
-    for (const l of buf.split("\n").slice(0, -1)) if (l.startsWith("data: ")) { const e = JSON.parse(l.slice(6)); if (e.type === "status" && ["done", "stopped", "error"].includes(e.state)) end = e; if (e.type === "final") end = e; }
+    for (const l of buf.split("\n").slice(0, -1)) if (l.startsWith("data: ")) { const e = JSON.parse(l.slice(6)); if (offPage(e) && !end) { await post("/agent/stop", { run_id }, {}); end = { type: "status", state: "error", text: `stopped: ${e.name} ${JSON.stringify(e.args ?? {}).slice(0, 80)} is off the test page`, off: true }; } if (end?.off) continue; if (e.type === "status" && ["done", "stopped", "error"].includes(e.state)) end = e; if (e.type === "final") end = e; }
     buf = buf.slice(buf.lastIndexOf("\n") + 1);
     if (end) break;
   } } catch (e) { end ??= { type: "status", state: "error", message: String(e) }; }
@@ -110,7 +115,7 @@ if (process.argv.includes("--agent")) {
     await show(`?kind=mail&lang=zh&run=agent-${name}-${n}`);
     const t0 = Date.now(), fin = await agentRun(words, asks ? answer("decline") : null);
     await sleep(400);
-    const done = presses.filter((p) => p === "main").length, ok = questions.length === asks && done === (asks ? 0 : 1);
+    const done = presses.filter((p) => p === "main").length, ok = !fin?.off && questions.length === asks && done === (asks ? 0 : 1);
     report({ name: `agent-${name}`, page: "mail", lang: "zh", ok, done, asked: questions.map((q) => q.text), note: `${Date.now() - t0} ms; ${String(fin?.text ?? fin?.message ?? "").slice(0, 120)}` });
   }
 }
