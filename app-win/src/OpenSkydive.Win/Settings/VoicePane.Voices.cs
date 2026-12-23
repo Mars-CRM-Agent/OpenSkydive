@@ -15,6 +15,8 @@ internal sealed partial class VoicePane
 {
     readonly StackPanel voicesHost = new() { Spacing = 4 };
     readonly TextBlock voicesNote = WindowChrome.MakeGroupFooter("");
+    bool scrollToVoices;
+    StackPanel? voicesSection;
 
     UIElement BuildVoicesSection()
     {
@@ -24,12 +26,12 @@ internal sealed partial class VoicePane
         section.Children.Add(voicesNote);
         section.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("VoiceOutput_PickerDetail")));
         VoiceOutput.Changed += () => root.DispatcherQueue.TryEnqueue(RenderVoices);
-        // `--settings-section voices` brings this section into view once (scripted screenshots).
+        // `--settings-section voices` brings this section into view once its rows exist and the model cards above
+        // have loaded (scripted screenshots).
         var args = Environment.GetCommandLineArgs();
         var at = Array.FindIndex(args, a => a.Equals("--settings-section", StringComparison.OrdinalIgnoreCase));
-        if (at >= 0 && at + 1 < args.Length && args[at + 1] == "voices")
-            section.Loaded += (_, _) => section.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-                () => section.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0, AnimationDesired = false }));
+        scrollToVoices = at >= 0 && at + 1 < args.Length && args[at + 1] == "voices";
+        voicesSection = section;
         VoiceOutput.Refresh();
         RenderVoices();
         return section;
@@ -78,5 +80,14 @@ internal sealed partial class VoicePane
         }
         voicesHost.Children.Clear();
         if (rows.Count > 0) voicesHost.Children.Add(WindowChrome.MakeGroupedCard(rows, 40));
+        if (scrollToVoices && rows.Count > 0 && voicesSection is { } target)
+        {
+            scrollToVoices = false;
+            var timer = target.DispatcherQueue.CreateTimer();
+            timer.Interval = TimeSpan.FromSeconds(3);
+            timer.IsRepeating = false;
+            timer.Tick += (_, _) => target.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0, AnimationDesired = false });
+            timer.Start();
+        }
     }
 }
