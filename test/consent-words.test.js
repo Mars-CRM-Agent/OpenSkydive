@@ -43,7 +43,7 @@ test("the question names only what was read", () => {
 });
 
 test("only a whole, plain answer counts", () => {
-  for (const s of ["同意", "同意。", "我同意", "同意付款", "确认支付", "Agree", "I agree.", "Yes, I agree"]) assert.equal(spokenAnswer(s), true, s);
+  for (const s of ["同意", "同意。", "我同意", "同意付款", "确认支付", "Agree", "I agree.", "Yes, I agree", "Approve", "Approved."]) assert.equal(spokenAnswer(s), true, s);
   for (const s of ["拒绝", "我拒绝。", "不同意", "不要付款", "取消", "停止", "拒絕", "Decline", "No", "Cancel", "I don't agree", "Don't pay"]) assert.equal(spokenAnswer(s), false, s);
   for (const s of ["", "嗯", "好", "是", "同意吗", "同意吗？", "要付款 99 元给蓝山咖啡，同意吗？", "同意 拒绝", "他说同意", "我不确定要不要同意", "同意个头", "统一", "yes", "ok", "agree with him", "do you agree", "同意付款 99 元"]) assert.equal(spokenAnswer(s), null, s);
 });

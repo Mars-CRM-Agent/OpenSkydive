@@ -33,13 +33,16 @@ export function question({ action = "pay", amount, payee, changed = false }, lan
   }
   const t = lang === "zh-Hant", [verb, to, what = ""] = (t ? TW : ZH)[action] ?? ZH.pay;
   const head = changed ? (t ? "付款內容變了，" : "付款内容变了，") : "";
-  const who = payee ? `${to}${payee}` : "";
+  const latin = (s) => /[A-Za-z0-9]/.test(s ?? "");
+  const sum = amount && money(amount, lang), gap = to.startsWith("，") ? "" : " ";
+  // A space between Chinese and Latin text: "$99 给 Blue Hill".
+  const who = payee ? `${sum && !what && latin(sum.at(-1)) ? gap : ""}${to}${latin(payee[0]) ? " " : ""}${payee}` : "";
   const ask = t ? "同意嗎？" : "同意吗？";
   if (!amount) return `${head}要${verb}${what}${who}，${t ? "看不清金額，請核對螢幕" : "看不清金额，请核对屏幕"}。${ask}`;
-  return `${head}要${verb} ${money(amount, lang)}${what}${who}，${ask}`;
+  return `${head}要${verb} ${sum}${what && latin(sum.at(-1)) ? " " : ""}${what}${who}，${ask}`;
 }
 
-const YES = /^(?:我)?同意(?:付款|支付|付|转账|轉帳|了)?$|^(?:确认|確認)(?:付款|支付)$|^(?:yes )?i? ?agree(?: to pay)?$|^(?:i )?approve(?: (?:it|this|the payment))?$/;
+const YES = /^(?:我)?同意(?:付款|支付|付|转账|轉帳|了)?$|^(?:确认|確認)(?:付款|支付)$|^(?:yes )?i? ?agree(?: to pay)?$|^(?:i )?approved?(?: (?:it|this|the payment))?$/;
 const NO = /^(?:我)?(?:拒绝|拒絕|不同意)(?:付款|支付|了)?$|^(?:不|别|別|不要|不用|先不|先别|先別)(?:要)?(?:付|付款|支付|付了|转账|轉帳)(?:了)?$|^(?:取消|停止|停下|停)(?:付款|支付|任务|任務)?(?:了)?$|^(?:i )?(?:decline|disagree|refuse)(?: (?:it|this|the payment))?$|^(?:no|no thanks|no thank you|i (?:don t|do not) agree|(?:don t|do not) pay|cancel|cancel (?:it|the payment)|stop|stop it)$/;
 
 /** true, false, or null (not an answer: unclear, more than the answer, several people, the question's echo). */

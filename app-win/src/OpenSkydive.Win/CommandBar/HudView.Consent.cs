@@ -64,7 +64,11 @@ public sealed partial class HudView
     {
         var ink = new SolidColorBrush(light ? Color.FromArgb(224, 0, 0, 0) : Colors.White);
         var host = new Grid { Height = 40, CornerRadius = new CornerRadius(20) };
-        if (light) host.Background = new SolidColorBrush(Colors.White);
+        if (light)
+        {
+            host.Background = new SolidColorBrush(Colors.White);
+            HudGlass.Register(host, 20); // the window shows only registered shapes; without this the capsule is cut off
+        }
         else HudGlass.Dress(host, 20);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = ink });
