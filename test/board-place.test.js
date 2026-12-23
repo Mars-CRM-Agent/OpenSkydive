@@ -256,9 +256,9 @@ test("an answer that names its question goes on that question's blank, not the n
   const look = { display: { x: 0, y: 0, width: 400, height: 300 }, image: { width: 400, height: 300 } };
   // Questions 10-12 a line apart, each with a blank; Windows reads "1 1 ." for "11.".
   const lines = [
-    { text: "10. 若 a = 3，则 a - b = ____", tokens: [["10.", 20, 100, 20, 14]] },
-    { text: "1 1 . 1/2 + 1/3 = ____", tokens: [["1", 20, 130, 6, 14], ["1", 27, 130, 6, 14], [".", 34, 130, 4, 14]] },
-    { text: "12. 若 3(x - 1) = 9，则 x = ____", tokens: [["12.", 20, 160, 20, 14]] },
+    { text: "10. 若 a = 3，则 a - b = ____", tokens: [["10.", 20, 100, 20, 14], ["a - b =", 150, 100, 40, 14]] },
+    { text: "1 1 . 1/2 + 1/3 = ____", tokens: [["1", 20, 130, 6, 14], ["1", 27, 130, 6, 14], [".", 34, 130, 4, 14], ["1/3 =", 150, 130, 40, 14]] },
+    { text: "12. 若 3(x - 1) = 9，则 x = ____", tokens: [["12.", 20, 160, 20, 14], ["x =", 160, 160, 30, 14]] },
   ];
   const blanks = [{ x0: 200, x1: 260, y: 114 }, { x0: 200, x1: 260, y: 144 }, { x0: 200, x1: 260, y: 174 }];
   // "5/6" was written up at question 10's height; with q it still goes to question 11's blank.

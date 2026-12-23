@@ -12,6 +12,7 @@ import { runOf } from "./run-of.js";
 import { ocrDarwin } from "../../src/point/ocr-darwin.js";
 import { readingOrder } from "../../src/point/snap.js";
 import { emptyBrackets } from "../../src/point/snap-bracket.js";
+import { printedBlanks } from "../../src/point/place-question.js";
 import { blanksOf } from "../../src/point/place.js";
 import { forgetLook, takeLook, latestLook } from "../../src/point/look.js";
 import { markScreen } from "../../src/point/mark.js";
@@ -56,7 +57,7 @@ function check(board, look, lines, crops = [], key = null) {
     const bottom = t.y + t.size * 1.12;
     const at = blanks.findIndex((l) => Math.abs(l.y - bottom) <= t.size * 0.45 + 2 && l.x0 < t.x + t.size && l.x1 > t.x);
     // The right blank: the page's blanks in reading order against the key's answers in the same order.
-    const order = [...blanks.keys()].sort((p, q) => (Math.abs(blanks[p].y - blanks[q].y) > 8 ? blanks[p].y - blanks[q].y : blanks[p].x0 - blanks[q].x0));
+    const order = printedBlanks(lines, blanks, look).sort((p, q) => (Math.abs(blanks[p].y - blanks[q].y) > 8 ? blanks[p].y - blanks[q].y : blanks[p].x0 - blanks[q].x0));
     const rank = at < 0 ? -1 : order.indexOf(at), want = key?.blanks?.[rank];
     const right = want == null ? null : want.split("|").some((w) => flat(t.lines[0]).includes(flat(w)));
     return { text: t.lines[0], on: at >= 0, right };
