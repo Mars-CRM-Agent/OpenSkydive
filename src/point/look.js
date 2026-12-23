@@ -143,5 +143,5 @@ export function lookText(look) {
   const win = look.window ? `The front window (${look.window.owner}${look.window.title ? `: ${look.window.title.slice(0, 60)}` : ""}) spans ${area(look.windowImg)}; drawings stay with it and are cleared when it scrolls or moves.` : "No front window was found.";
   const empty = look.empty.length ? look.empty.map((r) => `[${area(r)}]`).join(", ") : "none large";
   return `ok: the user's screen follows as a picture. Give item coordinates ${space}. ${win} Empty areas (no print): ${empty}. ` +
-    "Read the page on the picture, then draw everything in one mark_screen call with items. Never cover printed text: write answers just right of a blank or in the margin on the same line, and longer working in an empty area.";
+    "Read the page on the picture, then draw everything in one mark_screen call with items. Never cover printed text: write each short answer on its blank, and longer working in an empty area.";
 }

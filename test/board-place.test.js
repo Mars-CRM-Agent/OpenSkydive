@@ -152,3 +152,13 @@ test("擦掉 after a finished run (the bar continues it with a steer) still wipe
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(published[0].clear, true);
 });
+
+test("an answer the planner wrote in the margin goes onto the blank of its line", async () => {
+  forgetLook();
+  await takeLook({ take, encode });
+  const events = [];
+  // The blank's underline runs at picture row 150 (screen y 75), x 220-300 (screen 110-150); the answer sits at the far right.
+  await markScreen({ args: { items: [{ type: "text", x: 370, y: 134, text: "watered", size: 14 }] }, emit: (e) => events.push(e) });
+  const t = events[0].board.texts[0];
+  assert.ok(t.x >= 108 && t.x < 150, `onto the blank: ${t.x}`);
+});

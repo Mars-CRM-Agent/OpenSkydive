@@ -85,3 +85,14 @@ test("a choice letter prefers the printed option label when a recognizer splits 
   assert.equal(snapItems([{ type: "circle", text: "B" }], page).items[0].x, 609);
   assert.equal(findText(page, "B").filter((h) => h.lines[0][0][0] === "、").length, 0);
 });
+
+test("an underline drawn across a line that a blank splits in two goes under both pieces, and not under the next word", () => {
+  const page = [
+    { text: "The garden taught us that patience is", tokens: [["The", 100, 240, 30, 18], ["garden", 136, 240, 52, 18], ["is", 382, 240, 14, 18]] },
+    { text: "(important) thing in growing", tokens: [["(important)", 500, 240, 80, 18], ["thing", 586, 240, 40, 18], ["growing", 660, 240, 56, 18]] },
+    { text: "food. Now the whole school", tokens: [["food.", 100, 270, 38, 18], ["Now", 144, 270, 32, 18]] },
+  ];
+  const [a, b] = snapItems([{ type: "underline", from: [98, 252], to: [720, 252] }, { type: "underline", from: [98, 282], to: [140, 282] }], page).items;
+  assert.equal(a.from[0], 100); assert.equal(a.to[0], 716);
+  assert.equal(b.to[0], 138, "stops after food.");
+});

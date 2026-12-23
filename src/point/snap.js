@@ -118,8 +118,11 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
         const line = lines.map((l) => box(l.tokens)).filter((b) => y >= b.y - b.h * 0.2 && y <= b.y + b.h * 1.8 && b.x < Math.max(fx, tx) && b.x + b.w > Math.min(fx, tx))
           .sort((a, b) => Math.abs(a.y + a.h - y) - Math.abs(b.y + b.h - y))[0];
         if (line) {
-          const l = lines.find((l2) => box(l2.tokens).y === line.y && box(l2.tokens).x === line.x);
-          const covered = l.tokens.filter((t) => t[1] + t[3] > Math.min(fx, tx) + 2 && t[1] < Math.max(fx, tx) - 2);
+          // Every recognized piece of that printed line (a blank splits one line into pieces), and the words whose middle
+          // the drawn line passes under.
+          const mid = line.y + line.h / 2;
+          const row = lines.filter((l2) => { const bb = box(l2.tokens); return Math.abs(bb.y + bb.h / 2 - mid) < Math.min(bb.h, line.h) * 0.5; }).flatMap((l2) => l2.tokens);
+          const covered = row.filter((t) => t[1] + t[3] / 2 >= Math.min(fx, tx) && t[1] + t[3] / 2 <= Math.max(fx, tx));
           if (covered.length) parts = [box(covered)];
         }
       }

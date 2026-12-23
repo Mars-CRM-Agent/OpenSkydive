@@ -36,7 +36,8 @@ export function blanksOf(look) {
 
 /**
  * Seats each one-line answer on the blank it was meant for: the nearest blank whose line lies from just above the
- * block to a little below it and starts left of the block's end, within about 60 points to its right. The answer
+ * block to a little below it and starts left of the block's end, within about 60 points to its right, or a blank
+ * anywhere to its left on the same printed line (an answer written in the margin). The answer
  * then stands centred on the line instead of being struck through by it or covering the print before it.
  */
 export function seatOnBlanks(look, texts, boxes) {
@@ -47,8 +48,11 @@ export function seatOnBlanks(look, texts, boxes) {
     if (!t || t.lines.length !== 1) continue;
     let best = null;
     blanks.forEach((l, i) => {
-      if (used.has(i) || l.y < b.y - 6 * k || l.y > b.y + b.h + 24 * k || l.x0 > b.x + b.w + 60 * k || l.x1 < b.x - 30 * k) return;
-      const d = Math.abs(l.y - (b.y + b.h * 0.8)) + Math.max(0, l.x0 - b.x) * 0.3;
+      // Near the block, or anywhere to its left on the same printed line (an answer the planner put in the margin).
+      if (used.has(i) || l.y < b.y - 6 * k || l.y > b.y + b.h + 24 * k || l.x0 > b.x + b.w + 60 * k) return;
+      const sameLine = Math.abs(l.y - (b.y + b.h)) <= 14 * k;
+      if (l.x1 < b.x - 30 * k && !sameLine) return;
+      const d = Math.abs(l.y - (b.y + b.h * 0.8)) + Math.max(0, l.x0 - b.x) * 0.3 + Math.max(0, b.x - l.x1) * 0.05;
       if (!best || d < best.d) best = { i, l, d };
     });
     if (!best) continue;
