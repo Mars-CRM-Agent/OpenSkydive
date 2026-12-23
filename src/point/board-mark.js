@@ -49,7 +49,7 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   if (look) look.lastWords = said;
   emit({ type: "mark", shape: "board", x: Math.round(all.x + all.w / 2), y: Math.round(all.y + all.h / 2), ...(replace && { clear: true }), board });
   const placed = look ? placementWarnings(look, boxes, texts) : [];
-  const notes = [...warnings, ...placed, ...selfOverlaps(boxes), ...fit.over.map((n) => `item ${n} (text) runs out of its empty area onto the page: break its long lines`)];
+  const notes = [...warnings, ...placed, ...selfOverlaps(boxes, paths, texts), ...fit.over.map((n) => `item ${n} (text) runs out of its empty area onto the page: break its long lines`)];
   // One fix call per look: after it, what is left is reported, not asked for again (each call costs a model turn).
   const ask = notes.length > 0 && !(look?.fixes > 0);
   if (ask && look) look.fixes = 1;

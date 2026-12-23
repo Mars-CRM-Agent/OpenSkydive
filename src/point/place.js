@@ -3,7 +3,7 @@
 // print, and a text block that still covers print after the small nudge (check.js nudgeTexts) moves whole into
 // the nearest empty area that holds it. Overlaps between the planner's own items are only reported.
 import { LIMIT, inkShare, printShare } from "./check.js";
-import { textCorners } from "./board.js";
+import { textCorners, textWidth } from "./board.js";
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -141,8 +141,20 @@ const meet = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x
 
 /** "item 3 (text) overlaps item 5 (axes)": a text block more than a fifth covered by another text block or by axes (shapes
  * hold their own labels, so only those two count). */
-export function selfOverlaps(boxes) {
+export function selfOverlaps(boxes, paths = [], texts = []) {
   const out = [];
+  // A drawn line or curve through a block of text (a graph's line across the working): test the strokes themselves,
+  // not their bounding boxes, which a slanted line makes far too big. Figure labels sit on their lines by design.
+  const cross = (r, [x0, y0], [x1, y1]) => {
+    for (let k = 0; k <= 16; k++) { const x = x0 + ((x1 - x0) * k) / 16, y = y0 + ((y1 - y0) * k) / 16; if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return true; }
+    return false;
+  };
+  for (const t of texts.filter((x) => x.lines.length > 1)) {
+    // Each line by its own width: a short last line ("答案：B") leaves room beside it.
+    const rs = t.lines.map((l, i) => ({ x0: t.x + 2, x1: t.x + textWidth(l, t.size) - 2, y0: t.y + (i * 1.3 + 0.2) * t.size, y1: t.y + (i * 1.3 + 0.95) * t.size }));
+    const hit = paths.find((p) => p.item !== t.item && !p.fill && !p.underline && p.pts.some((q, i) => i > 0 && rs.some((r) => cross(r, p.pts[i - 1], q))));
+    if (hit) out.push(`item ${t.item + 1} (text) is crossed by the stroke of item ${hit.item + 1}: move the figure or the text apart`);
+  }
   for (const t of boxes.filter((b) => b.kind === "text" && b.w * b.h > 0)) {
     for (const o of boxes.filter((b) => b.kind === "text" || b.kind === "axes")) {
       if (o.item === t.item || meet(t, o) / (t.w * t.h) <= 0.2) continue;

@@ -242,3 +242,11 @@ test("an angle label that runs into a point letter steps aside", async () => {
   assert.ok(texts[1].x >= 100 + 16 * 0.58, `clear of "A": ${texts[1].x}`);
   assert.deepEqual(separateLabels([{ x: 0, y: 0, size: 16, lines: ["A"], item: 0 }, { x: 40, y: 0, size: 16, lines: ["B"], item: 1 }]), [], "apart: unchanged");
 });
+
+test("a drawn line through a block of working is named; one beside it is not", async () => {
+  const { selfOverlaps } = await import("../src/point/place.js");
+  const texts = [{ x: 100, y: 100, size: 16, lines: ["1. 分母 x - 1 ≠ 0", "2. 化简 y = x + 1"], item: 0 }];
+  const through = [{ item: 1, pts: [[90, 140], [300, 90]] }], beside = [{ item: 1, pts: [[90, 200], [300, 260]] }];
+  assert.match(selfOverlaps([], through, texts).join(), /item 1 \(text\) is crossed by the stroke of item 2/);
+  assert.deepEqual(selfOverlaps([], beside, texts), []);
+});

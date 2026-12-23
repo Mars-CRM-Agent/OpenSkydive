@@ -90,7 +90,8 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   const asTested = check(finalBoard(marks), lookNow, lines, tested);
   // Replay: every call of the run, in order, through the current code.
   const events = [];
-  for (const c of calls) await markScreen({ args: c.args, context: { board: { norm: look.norm } }, emit: (e) => events.push(e) });
+  const asks = [];
+  for (const c of calls) { const said = await markScreen({ args: c.args, context: { board: { norm: look.norm } }, emit: (e) => events.push(e) }); if (/crossed by/.test(String(said))) asks.push(String(said).match(/item \d+ \(text\) is crossed[^;.]*/g)?.join("; ")); }
   const crops = [];
   const now = check(finalBoard(events.filter((e) => e.board)), lookNow, lines, crops);
   const W = look.image.width, H = look.image.height;
@@ -106,6 +107,7 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   });
   const tally = (a) => `${a.answers.filter((x) => x.on).length}/${a.answers.length}`;
   rows.push({ take, page: page(take), circles_as_tested: asTested.circles, circles_now: now.circles, answers_on_blank_as_tested: tally(asTested), answers_on_blank_now: tally(now),
+    crossed_now: asks,
     letters_as_tested: asTested.letters, letters_now: now.letters,
     off_blank_as_tested: asTested.answers.filter((x) => !x.on).map((x) => x.text), off_blank_now: now.answers.filter((x) => !x.on).map((x) => x.text), shot });
   console.log(JSON.stringify(rows.at(-1)));

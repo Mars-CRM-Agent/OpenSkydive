@@ -22,7 +22,11 @@ What it looks like (real runs on a MacBook Air with the default model, on practi
 
 | 做这张试卷 | 讲一下第2题，并把它的图像画出来 | 把第1题的图画出来，并写出解题过程 |
 |---|---|---|
-| ![Answers on their blanks, option C circled](images/screen-board-solve.png) | ![Working, axes, the line and the open point, option B circled](images/screen-board-explain.png) | ![Hexagon, square, arc and the 150° mark, with the working](images/screen-board-geometry.png) |
+| ![Answers on their blanks, C in the brackets, option C circled](images/screen-board-solve.png) | ![Working, axes, the line and the open point, option B circled and B in the brackets](images/screen-board-explain.png) | ![Hexagon, square, arc and the 150° mark, with the working](images/screen-board-geometry.png) |
+
+| 帮我批注这页英语：… | 擦掉 |
+|---|---|
+| ![Answers on the blanks, "exhausted" circled, the main idea underlined](images/screen-board-english.png) | ![The same page after 擦掉: the writing is gone](images/screen-board-clear.png) |
 
 The writing stays until you clear it. Three ways:
 
