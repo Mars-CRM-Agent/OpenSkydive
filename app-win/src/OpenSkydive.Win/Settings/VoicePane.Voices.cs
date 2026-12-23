@@ -37,7 +37,12 @@ internal sealed partial class VoicePane
             var voice = v;
             var check = new FontIcon { Glyph = VoiceOutput.Name == v.Name ? "\uE73E" : "", FontSize = 12, Width = 16, Foreground = new SolidColorBrush(WindowChrome.TextPrimary) };
             var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = VoiceOutput.Title(v), FontSize = 13, Foreground = new SolidColorBrush(WindowChrome.TextPrimary) });
+            var title = new TextBlock { Text = VoiceOutput.Title(v), FontSize = 13, Foreground = new SolidColorBrush(WindowChrome.TextPrimary) };
+            // A panel has no automation peer, so the row's id and full name sit on its title, which UI Automation (screen
+            // readers, scripted checks) finds; a click on it reaches the row's pick.
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(title, $"voicePicker.{v.Name}");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(title, $"{VoiceOutput.Title(v)}, {VoiceOutput.Detail(v)}");
+            text.Children.Add(title);
             if (v.Name.Length > 0 && VoiceOutput.Detail(v) is { } detail) text.Children.Add(WindowChrome.MakeCaption(detail, 11));
             var row = new Grid { ColumnSpacing = 10, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -63,9 +68,6 @@ internal sealed partial class VoicePane
                 row.Children.Add(play);
             }
             row.Tapped += (_, e) => { if (e.OriginalSource is not Button) VoiceOutput.Pick(voice.Name); };
-            // A unique name and the label, so UI Automation (screen readers, scripted checks) finds and picks the row.
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(row, $"voicePicker.{v.Name}");
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"{VoiceOutput.Title(v)}, {VoiceOutput.Detail(v)}");
             rows.Add(row);
         }
         voicesHost.Children.Clear();
