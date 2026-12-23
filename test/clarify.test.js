@@ -37,3 +37,14 @@ test("an early-opened lead skips the model only when the take says nothing more"
   assert.ok(more.early && more.verdict === null, "rewritten: the message may hold a misheard name");
   assert.equal(early.shortcut("打开微信，给 term 发消息", { rewrite: false }).verdict.by, "early");
 });
+
+test("asks when a real word was swapped for a name; corrects a misspelling without asking", async () => {
+  const { swapAsk } = await import("../src/agent/clarify.js");
+  const V = withBuiltinNames([]);
+  assert.match(swapAsk("打开 term 后台", "打开 Temu 后台", V), /Temu or "term"/);
+  assert.match(swapAsk("打开 Tim 后台。", "打开 Temu 后台。", V), /Temu or "tim"/);
+  assert.match(swapAsk("打开 turn 后台", "打开 Temu 后台", V), /"turn"/);
+  assert.equal(swapAsk("帮我在 h 里 search 一下 shoppie seller center", "帮我在 Edge 里 search 一下 Shopee seller center", V), null);
+  assert.equal(swapAsk("打开 turn 后台", "打开 turn 后台", V), null, "nothing swapped");
+  assert.equal(swapAsk("用 Edge 搜索今天的新闻", "用 Edge 搜索今天的新闻。", V), null, "an ordinary take");
+});

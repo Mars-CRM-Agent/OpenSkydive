@@ -67,3 +67,10 @@ test("browserPlan: a generic browser becomes the chosen one; named apps pass thr
   assert.deepEqual(await browserPlan("quit_app", {}, toPlan, never), { error: "app is required" });
   assert.match((await browserPlan("quit_app", { app: "the browser" }, toPlan, probe(null, ["Safari", "Firefox"]))).error, /several browsers/);
 });
+
+test("opening a browser reads only the default: the running list (tasklist) is not read when a default is set", async () => {
+  let listed = 0;
+  const p = { fallback: "msedge.exe", defaultBrowser: async () => "chrome.exe", running: async () => { listed++; return ["msedge.exe"]; } };
+  assert.deepEqual(await whichBrowser("open_app", p), { app: "chrome.exe" });
+  assert.equal(listed, 0);
+});

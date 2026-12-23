@@ -88,7 +88,7 @@ public sealed partial class AgentClient
     /// <summary><paramref name="spoken"/>: what spoken feedback said lately, so its echo is left out;
     /// <paramref name="commandsOnly"/>: only the voice-command check, no model (push-to-talk).</summary>
     public async Task<IntentVerdict?> IntentAsync(string text, bool rewrite = false, IReadOnlyList<string>? vocabulary = null, int timeoutSeconds = 10,
-        IReadOnlyList<string>? spoken = null, bool commandsOnly = false)
+        IReadOnlyList<string>? spoken = null, bool commandsOnly = false, bool ptt = false)
     {
         var body = new Dictionary<string, object?>
         {
@@ -98,6 +98,7 @@ public sealed partial class AgentClient
         };
         if (spoken is { Count: > 0 }) body["spoken"] = spoken;
         if (commandsOnly) body["commands_only"] = true;
+        if (ptt) body["ptt"] = true; // push-to-talk: the service skips the rewrite when nothing may be misheard
         try
         {
             var (status, doc) = await PostAsync("agent/intent", body, TimeSpan.FromSeconds(timeoutSeconds));

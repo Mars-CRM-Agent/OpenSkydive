@@ -12,13 +12,14 @@
 // nothing. The text goes to the echo filter (voicedLately, voicecmd.js), so the computer's own voice heard by a
 // microphone is never taken as a new instruction.
 
+import { setVoiceSaver } from "./appsettings.js";
 
 const ECHO_LINES = 6;
 const RECENT_MS = 8000;
 
 /** What one planner message says about its voice: audio chunks, transcription, or an interruption. */
 export function voiceOf(v) {
-  const out = { audio: [], text: "", flush: null, done: false };
+  const out = { audio: [], text: "", flush: null, done: false, ended: false };
   if (!v || typeof v !== "object") return out;
   // Gemini Live / Mars-Live (BidiGenerateContent).
   const sc = v.serverContent;
@@ -30,13 +31,14 @@ export function voiceOf(v) {
   if (sc?.interrupted) out.flush = "interrupted";
   if (v.toolCallCancellation) out.flush = "cancelled";
   if (sc?.turnComplete || v.toolCall) out.done = true;
+  if (sc?.generationComplete || out.done) out.ended = true;
   // Doubao Seed-Realtime (OpenAI-realtime-like events: response.output_audio.delta measured 2026-12-22).
   if (typeof v.type === "string") {
     if (/^response\.(?:output_)?audio\.delta$/.test(v.type) && v.delta) out.audio.push({ data: v.delta, rate: 24000 });
     // Its reply text is what its voice says (measured 2026-12-22: output_text.delta, then output_audio.delta).
     if (/^response\.(?:output_text|(?:output_)?audio_transcript)\.delta$/.test(v.type) && v.delta) out.text += v.delta;
     if (v.type === "response.canceled") out.flush = "interrupted";
-    if (v.type === "response.done") out.done = true;
+    if (v.type === "response.done") out.done = out.ended = true;
   }
   return out;
 }
@@ -45,8 +47,12 @@ const rateOf = (mime) => Number(/rate=(\d+)/.exec(mime ?? "")?.[1]) || 24000;
 
 export class VoiceOut {
   // cast(ev): to the apps now, not kept; runOf(brain): the run a brain plans for (null once it ended);
-  constructor({ cast, runOf, now = () => Date.now() }) {
-    Object.assign(this, { cast, runOf, now });
+  // save({name?, pace?}) and read(): store and read the voice settings change_settings changes (appsettings.js);
+  // unvoiced(run, text, gen): a live generation ended with words but no audio (Gemini Live sent only its transcription in 6
+  // of 9 Windows runs, 2026-12-22), so the words are spoken another way (tts.js).
+  constructor({ cast, runOf, save, read, refresh, unvoiced, now = () => Date.now() }) {
+    Object.assign(this, { cast, runOf, unvoiced, now });
+    if (save) setVoiceSaver(save, read, refresh);
     this.gens = new Map(); // run id -> {gen, open: the generation has spoken, line: its echo entry}
     this.voiced = []; // [{at, text}]: what the apps were given to say lately
     this.sent = []; // [{at, ev}]: voice events of the last RECENT_MS, for an app that connects only now
@@ -55,40 +61,51 @@ export class VoiceOut {
   /** Every message of a realtime brain. */
   hear(brain, v) {
     const run = this.runOf(brain);
-    if (run) this.hearRun(run, v);
+    if (run) this.hearRun(run, v, { live: true });
   }
 
-  /** A message in the Live shape for a known run (a live brain's, or a Gemini TTS line from tts.js). */
-  hearRun(run, v) {
+  /** A message in the Live shape for a known run (a live brain's, `live`, or a Gemini TTS line from tts.js). */
+  hearRun(run, v, { live = false } = {}) {
     const said = voiceOf(v);
     let g = this.gens.get(run);
     if (!g) {
-      g = { gen: 1, open: false, line: null, prev: "", muted: false };
+      g = { gen: 1, open: false, line: null, prev: "", muted: false, audio: false, said: "" };
       this.gens.set(run, g);
       if (this.gens.size > 20) this.gens.delete(this.gens.keys().next().value);
     }
     if (said.flush && g.open) { this.cast({ type: "voice", run_id: run, gen: g.gen, flush: said.flush }); this.next(g); }
     if (g.muted) { if (said.done) this.next(g); return; }
     for (const a of said.audio) {
-      g.open = true;
+      g.open = g.audio = true;
       this.cast({ type: "voice", run_id: run, gen: g.gen, audio: a.data, rate: a.rate });
     }
     if (said.text) {
       g.open = true;
+      g.said += said.text;
       this.cast({ type: "voice", run_id: run, gen: g.gen, text: said.text });
       this.echo(g, said.text);
       // A generation that only says again what the last one said (Live repeats its answer after a nudge or a
       // check turn; three times in one run on 2026-12-22) is cut: the apps drop the rest of it.
       if (repeats(g.prev, g.line.text)) { this.cast({ type: "voice", run_id: run, gen: g.gen, flush: "repeat" }); g.muted = true; }
     }
+    if (live && said.ended && g.said.trim() && !g.audio && !g.muted) {
+      // The fill-in keeps this generation's number; the live voice goes on in the next one, so the two never mix.
+      const text = g.said.trim(), gen = g.gen;
+      this.next(g);
+      this.unvoiced?.(run, text, gen);
+      return;
+    }
     if (said.done && g.open) this.next(g);
   }
+
+  /** Audio spoken for a live generation that came without it (tts.js), cast under that generation's number. */
+  fill(run, gen, data, rate = 24000) { this.cast({ type: "voice", run_id: run, gen, audio: data, rate }); }
 
   /** The run ended: what the apps hold of its answer still plays; a live brain's later messages are dropped (runOf
    * is null), while a spoken answer line (tts.js) still counts on from the run's last generation. */
   end(run) { const g = this.gens.get(run); if (g?.open) this.next(g); }
 
-  next(g) { if (g.line?.text.trim() && !g.muted) g.prev = g.line.text; g.gen++; g.open = false; g.line = null; g.muted = false; }
+  next(g) { if (g.line?.text.trim() && !g.muted) g.prev = g.line.text; g.gen++; g.open = g.audio = false; g.line = null; g.muted = false; g.said = ""; }
 
   // The generation's words so far, as one echo line that grows while it speaks.
   echo(g, text) {

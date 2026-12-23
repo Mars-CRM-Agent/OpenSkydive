@@ -20,7 +20,7 @@ const VISION_TOKENS = 2048;
 const b64url = (buf) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 export class Account {
-  // cfg: the service config (cfg.account.{api,file}, cfg.providers); deps (tests): {fetch, now, orders}.
+  // cfg: the service config (cfg.account.{api,file}, cfg.providers); deps (tests): {fetch, now, orders, reach}.
   constructor({ cfg, port = 18790, log = () => {}, deps = {} }) {
     this.cfg = cfg;
     this.port = port;
@@ -34,6 +34,7 @@ export class Account {
     this.notices = new Notices(this); // one-time messages from OpenSkydive, shown once by the app
     this.free = new FreeCredits(this, { file: deps.freeFile }); // 200 credits before any sign-in (free.js)
     this.signin = new SignInLog(this, deps.signin); // why a sign-in did not finish (signin.js)
+    this.reach = deps.reach ?? {}; // the token exchange's retry waits (api.js callReaching)
     this.applyProvider();
   }
 
@@ -124,7 +125,8 @@ export class Account {
     }
     const code = params.get("code");
     if (!code) throw new AccountApiError(400, "no_code", "The website sent no sign-in code.");
-    const r = await this.api.call("POST", "/api/openskydive/device/token", { body: { code, code_verifier: p.verifier, redirect_uri: p.redirect } });
+    const onRetry = (e, n) => this.log(`account: code exchange try ${n} did not reach the server (${e.message}); trying again`);
+    const r = await this.api.callReaching("POST", "/api/openskydive/device/token", { body: { code, code_verifier: p.verifier, redirect_uri: p.redirect } }, { ...this.reach, onRetry });
     if (!r.token) throw new AccountApiError(502, "no_token", "The server answered without a token.");
     // A fresh sign-in plans on the hosted model again, whatever was picked while signed out.
     this.store.save({ ...this.store.load(), token: r.token, account: r.account ?? null, memory_sent: [], use_hosted: undefined });

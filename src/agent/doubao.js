@@ -23,6 +23,7 @@ import { cuePcm } from "./doubao-cue.js";
 import { VIDEO_NOTE } from "./realtime.js";
 import { VOICE_NOTE } from "./voiceout.js";
 import { BUILTIN_NAMES } from "../voice/names.js";
+import { paceNote, realtimeSpeaker } from "./voiceconf.js";
 
 const URL_BASE = "wss://openspeech.bytedance.com/api/v3/realtime";
 export const DOUBAO_MODEL = "1.3.0.0";
@@ -51,7 +52,8 @@ export class DoubaoBrain {
     this.model = cfg.model || DOUBAO_MODEL;
     this.apiKey = resolveApiKey(cfg);
     this.url = cfg.baseUrl || URL_BASE; // the app may store an empty baseUrl
-    this.voice = cfg.voice || VOICE;
+    this.voice = cfg.voice || realtimeSpeaker(cfg.speech) || VOICE; // a provider pin, else the picked Doubao voice
+    this.speech = cfg.speech ?? null; // agent.voice (voiceconf.js): a Doubao voice and the pace
     this.WS = deps.WebSocket ?? globalThis.WebSocket;
     this.cue = deps.cue ?? (() => cuePcm({ file: cfg.cue }));
     this.pace = deps.pace ?? 20;
@@ -110,8 +112,9 @@ export class DoubaoBrain {
     // The newest user message again, on its own: as one line of the history, a check sent back after an answer
     // ("do it in the app first") was answered with small talk instead of the work (2026-12-20).
     const last = messages.at(-1)?.role === "user" ? textOf(messages.at(-1).content) : "";
-    if (this.direct) return [system, this.video && VIDEO_NOTE, VOICE_NOTE, `## The run so far\n${past}`, LISTEN_NOTE].filter(Boolean).join("\n\n");
-    return [system, this.video && VIDEO_NOTE, VOICE_NOTE, `## The run so far\n${past}`, last && `## Act on this now\n${last}`, CUE_NOTE].filter(Boolean).join("\n\n");
+    const voice = [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ");
+    if (this.direct) return [system, this.video && VIDEO_NOTE, voice, `## The run so far\n${past}`, LISTEN_NOTE].filter(Boolean).join("\n\n");
+    return [system, this.video && VIDEO_NOTE, voice, `## The run so far\n${past}`, last && `## Act on this now\n${last}`, CUE_NOTE].filter(Boolean).join("\n\n");
   }
 
   session(messages, tools) {

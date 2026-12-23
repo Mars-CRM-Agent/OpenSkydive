@@ -91,15 +91,17 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
       try { return parseNetstat(runSync("netstat", ["-ano", "-p", "TCP"], { windowsHide: true }).toString(), port); } catch { return null; }
     },
 
-    // Start time in UTC, read once per pid with PowerShell (about a third of a second) and cached.
-    processStart(pid) {
-      if (starts.has(pid)) return starts.get(pid);
+    // Start time in UTC, read once per pid with PowerShell (about a third of a second) and cached
+    // unless `fresh: true` asks to bypass the cache (live-queue TTL expiry and pre-lock re-verify).
+    processStart(pid, { fresh = false } = {}) {
+      if (!fresh && starts.has(pid)) return starts.get(pid);
       let v = null;
       try {
         v = runSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
           `(Get-Process -Id ${Number(pid)} -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o')`], { windowsHide: true, timeout: 10000 }).toString().trim() || null;
       } catch { v = null; }
       if (v) starts.set(pid, v);
+      else starts.delete(pid);
       return v;
     },
 

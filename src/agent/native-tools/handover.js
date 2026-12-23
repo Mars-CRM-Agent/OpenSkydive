@@ -28,15 +28,10 @@ export const HANDOVER_PROPERTIES = {
 
 const zh = (said) => /[\u3400-\u9fff]/.test(String(said ?? ""));
 
-/** The status line, in the language of the user's words. */
+/** The status line, in the language of the user's words: short, so the command bar shows it whole (founder 2026-12-23). */
 export function handoverLine(reason, said, { late = false } = {}) {
-  const r = String(reason ?? "").trim().slice(0, 80);
-  if (zh(said)) return late
-    ? `仍在等你完成验证${r ? `（${r}）` : ""}，任务保持暂停；完成后会自动继续，也可以说「继续」`
-    : `需要你亲自完成验证${r ? `：${r}` : ""}。完成后我会自动继续`;
-  return late
-    ? `Still waiting for you to finish the check${r ? ` (${r})` : ""}; the task stays paused and goes on by itself once you finish, or say "continue"`
-    : `Please finish this check yourself${r ? `: ${r}` : ""}. I'll go on by myself once you're done`;
+  if (zh(said)) return late ? "仍在等你验证，任务已暂停" : "请你完成验证，完成后自动继续";
+  return late ? "Still waiting for the check; task paused" : "Finish the check; I'll continue after";
 }
 
 /** Runs the tool for `run` (an AgentRun). `deps` (tests): read(app) -> text, sleep(ms, signal), now(). */

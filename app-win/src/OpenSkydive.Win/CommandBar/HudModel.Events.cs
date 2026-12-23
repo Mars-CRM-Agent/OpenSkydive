@@ -69,6 +69,10 @@ public sealed partial class HudModel
         }
     }
 
+    /// <summary>A voice event of this bar's run, also once it ended: the spoken answer arrives after the final event, so
+    /// an ended run of ours still speaks; another client's run never does (HUDModel.ownsVoice on macOS).</summary>
+    bool OwnsVoice(string? run) => run is null || run == runId || (!foreignRuns.Contains(run) && (endedRuns.Contains(run) || run == LastRunId));
+
     bool IsMine(string? run) => run is null || (runId is not null ? run == runId : !endedRuns.Contains(run) && !foreignRuns.Contains(run) && run != LastRunId);
 
     void Finish(string? run, bool ok, string result)

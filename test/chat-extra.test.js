@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { fakeLLM, text, call, finish } from "./fake-llm.js";
-import { ChatBrain, isThought, repairArgs } from "../src/agent/chat.js";
+import { ChatBrain, isThought, readUsage, repairArgs } from "../src/agent/chat.js";
 import { errorCode } from "../src/telemetry/record.js";
 
 // The OpenSkydive gateway renames Google's extra_content.google to extra_content.mars: thought
@@ -94,7 +94,7 @@ test("ChatBrain reads the usage chunk and sums it over turns", async () => {
   assert.ok(r.usage.bytes > 0);
   const { bytes, ...sum } = brain.usage;
   assert.ok(bytes > 0);
-  assert.deepEqual(sum, { requests: 2, reported: 2, input: 1500, cached: 1000, output: 30, reasoning: 5, image: 900 });
+  assert.deepEqual(sum, { requests: 2, reported: 2, input: 1500, cached: 1000, output: 30, reasoning: 5, thoughts: 0, image: 900 });
   llm.close();
 });
 
@@ -129,4 +129,14 @@ test("a Doubao point written as one x pair is read as x and y", async () => {
   await new ChatBrain({ name: "fake", baseUrl: llm.url, model: "m" }).turn({ messages: [], tools: [], onToolCall: (c) => got.push(JSON.parse(c.function.arguments)) });
   assert.deepEqual(got, [{ x: 169, y: 18 }]);
   llm.close();
+});
+
+test("readUsage reports tokens only total_tokens counts as thoughts; output and reasoning keep the vendor's own counts", () => {
+  const studio = readUsage({ prompt_tokens: 36, completion_tokens: 2, total_tokens: 57 });
+  assert.deepEqual([studio.output, studio.reasoning, studio.thoughts], [2, 0, 19]);
+  const vertex = readUsage({ prompt_tokens: 36, completion_tokens: 2, total_tokens: 57, completion_tokens_details: { reasoning_tokens: 19 } });
+  assert.deepEqual([vertex.output, vertex.reasoning, vertex.thoughts], [2, 19, 19]);
+  const deepseek = readUsage({ prompt_tokens: 32, completion_tokens: 16, total_tokens: 48, completion_tokens_details: { reasoning_tokens: 14 } });
+  assert.deepEqual([deepseek.output, deepseek.reasoning, deepseek.thoughts], [16, 14, 0]);
+  assert.equal(readUsage({ prompt_tokens: 10, completion_tokens: 3 }).thoughts, 0);
 });

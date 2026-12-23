@@ -44,8 +44,14 @@ each way it can stop, one line each, without the code, verifier, state or e-mail
 | `sign-in link expired after N min` | the same, found when the 10-minute link expired; the service also reports it to the server (below) | `timeout` |
 | `sign-in failed at link: bad_state` | the link is unknown (the service restarted after it opened; the log gives the uptime) or expired | `not_found` |
 | `sign-in failed at website` | the user cancelled, or the website sent no code | `aborted` |
-| `sign-in failed at network: unreachable` | the browser came back but the service could not reach the server (see Proxy); the page tells the user | `other` |
+| `sign-in failed at network: unreachable … (3 tries)` | the browser came back but the service could not reach the server in three tries (see Proxy and below); the page tells the user | `other` |
 | `sign-in failed at exchange` | the server refused the code | `invalid_args` |
+
+The code exchange (`POST /api/openskydive/device/token`) is the one call a sign-in cannot repeat later, so the service
+tries it up to three times, 1 s and then 4 s apart, while the server was not reached at all (no connection, a reset,
+a timeout: `AccountApi.callReaching`); each retry logs `code exchange try N did not reach the server`. A proxy or
+VPN that drops one connection no longer ends the sign-in. A refusal from the server is never sent again. The three
+tries end within 50 s, before the browser gives up on the callback page and well inside the code's 5 minutes.
 
 Each also queues a `sign_in` usage event with `ok` false (docs/usage-log.md); signed out it is held and sent
 with the sign-in that finally works, so attempts before a success are counted.
