@@ -42,6 +42,7 @@ import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict } from "./voicecmd.js";
 import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
 import { agentSettings, saveAgentSettings } from "./settings.js";
+import { resolveShortcutReply } from "./shortcuts.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 
@@ -123,6 +124,7 @@ export async function agentRoute(req, res, url, runs) {
       return voice ? json(res, 200, await runs.lines.preview(voice, String(body.lang ?? "en"))) : json(res, 400, { error: "unknown voice" });
     }
     if (url.pathname === "/agent/voice") return json(res, 200, voiceState(saveAgentSettings(runs.rt, { voice: Object.fromEntries(["name", "pace"].filter((k) => body[k] !== undefined).map((k) => [k, body[k]])) })));
+    if (url.pathname === "/agent/shortcut-reply") return json(res, 200, { ok: resolveShortcutReply(body) });
     if (url.pathname === "/agent/memory/reset") {
       runs.resetMemory();
       return json(res, 200, { reset: true });

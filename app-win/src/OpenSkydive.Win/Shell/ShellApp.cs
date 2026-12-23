@@ -90,6 +90,7 @@ public sealed partial class ShellApp : IDisposable
         OpenSkydive.CommandBar.CreditsWatch.OpenPlans = () => _dispatcher.TryEnqueue(() => ShowSurface("plans", []));
         if (!scripted) OpenSkydive.CommandBar.CreditsWatch.Start(_dispatcher);
         if (!scripted) NoticeWindow.StartPolling(_dispatcher, ShowSupport);
+        if (!scripted && AppPrefs.Shared.VoiceKeyMigrationNoticePending) _dispatcher.TryEnqueue(ShowVoiceKeyNotice);
         _updates.OnPrepareQuit = () =>
         {
             // The single-instance lock stays held until the process exits (Quit), so a launch while the service
@@ -251,6 +252,9 @@ public sealed partial class ShellApp : IDisposable
             case "update":
                 _updates.PreviewBanner();
                 break;
+            case "voice-key-notice":
+                ShowVoiceKeyNotice();
+                break;
             case "hud":
                 CommandBar.Show(takeFocus: false);
                 break;
@@ -345,6 +349,18 @@ public sealed partial class ShellApp : IDisposable
         _supportWindow = new SupportWindow(Supervisor.Port);
         _supportWindow.Closed += (_, _) => _supportWindow = null;
         _supportWindow.Activate();
+    }
+
+    private VoiceKeyNoticeBanner? _voiceKeyNotice;
+
+    public void ShowVoiceKeyNotice()
+    {
+        if (_voiceKeyNotice == null)
+        {
+            _voiceKeyNotice = new VoiceKeyNoticeBanner();
+            _voiceKeyNotice.Closed += (_, _) => _voiceKeyNotice = null;
+        }
+        _voiceKeyNotice.ShowNoActivate();
     }
 
     public void ShowUpdateBanner()

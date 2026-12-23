@@ -9,6 +9,7 @@
 // reset per app it touched.
 import { resizeBar, wantsResize } from "./bar.js";
 import { changeSettings, wantsAppSettings } from "./appsettings.js";
+import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
 import { lookupProductDocs } from "./product-docs.js";
 import { forwardPoints, markScreen, pointedContext } from "../point/agent-tool.js";
 import { runNativeTool } from "./native-tools/index.js";
@@ -233,7 +234,9 @@ export class AgentRun {
     let args;
     try { args = this.shots.toFrame(name, JSON.parse(call.function.arguments || "{}")); } catch { return { call, text: "error: arguments are not valid JSON" }; }
     const guard = GUARDS[name];
-    const p = guard && !guard[0](this.saidMessages()) ? { error: guard[1] } : await browserPlan(name, args, toPlan);
+    const shortcutBlocked = name === "change_settings" && hasShortcutArgs(args) && !wantsShortcutChange(this.saidMessages());
+    const p = shortcutBlocked ? { error: "shortcuts can only be changed when the user directly asks to change them" }
+      : guard && !guard[0](this.saidMessages()) ? { error: guard[1] } : await browserPlan(name, args, toPlan);
     const denied = p.error || !this.gate ? null : await this.gate(name, args, signal);
     if (signal.aborted) return { call, text: "cancelled: the user interrupted before this ran" };
     this.emit({ type: "tool", name, args, state: "started" });
