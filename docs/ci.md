@@ -9,6 +9,11 @@ Cloud Build and are not posted back to GitHub.
 | `osd-windows` | a push to `main` that changes `src/`, `bin/`, `test/`, `native-win/`, `ci/gcp/` or `package*.json`; every `v*` tag | `npm test` (unit tests: fakes, temp dirs, port 0) and native-win's `cargo test --locked` on Windows Server 2025 |
 | `osd-site` | a push to `main` that changes `site/` | publishes `site/` of `main` to `gs://mars-crm-public-media/openskydive-site`, which https://openskydive.bot serves |
 
+Both builds run on the Cloud Build private pool `mars-crm-rollout` (e2-standard-2, `options.pool` in each
+`*.cloudbuild.yaml`), not on the default pool, whose CPU quota other builds need. A worker takes about 50 s to
+start, and private-pool minutes have no free tier. The triggers and the pool are in one project, so the build
+service accounts need no extra role. To go back, remove `options.pool` from both files and run `ci/gcp/setup.sh`.
+
 Live tests (`test/e2e-*.js`) need a signed-in desktop and still run on a real PC. Pull requests are not built:
 the webhook triggers take pushes to this repository only, so no outside code runs with project credentials.
 

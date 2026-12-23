@@ -19,5 +19,7 @@ steps:
         exec bash ci/gcp/site.sh
 timeout: 3600s
 options:
+  pool: # own quota, so these builds never hold the default pool's CPUs; a worker takes about 50 s to start
+    name: projects/mars-gfs-canary-test/locations/asia-southeast1/workerPools/mars-crm-rollout
   logging: CLOUD_LOGGING_ONLY
   substitutionOption: ALLOW_LOOSE # _DELETED is used only by the trigger filter
