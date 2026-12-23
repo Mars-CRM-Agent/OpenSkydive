@@ -143,7 +143,8 @@ export class DirectSession {
     this.flush();
     const t = v.serverContent?.inputTranscription?.text ?? (/input_audio_transcription\.delta$/.test(v.type ?? "") ? v.delta : null);
     const whole = /input_audio_transcription\.completed$/.test(v.type ?? "") ? (v.transcript ?? v.text ?? "") : null;
-    if (t) { this.heard += t; this.send({ type: "transcript", text: tidy(this.heard), final: false }); }
+    // Doubao's deltas carry the whole utterance so far; Gemini's only the new words.
+    if (t) { this.heard = this.heard && t.startsWith(this.heard) ? t : this.heard + t; this.send({ type: "transcript", text: tidy(this.heard), final: false }); }
     if (whole !== null && whole.trim()) this.heard = whole;
     const over = whole !== null || v.toolCall || v.serverContent?.turnComplete || /^response\.function_call_arguments\.done$/.test(v.type ?? "");
     if (!over || !this.heard.trim()) return;

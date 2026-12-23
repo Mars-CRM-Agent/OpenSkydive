@@ -22,6 +22,7 @@ import { resolveApiKey } from "../config.js";
 import { cuePcm } from "./doubao-cue.js";
 import { VIDEO_NOTE } from "./realtime.js";
 import { VOICE_NOTE } from "./voiceout.js";
+import { BUILTIN_NAMES } from "../voice/names.js";
 
 const URL_BASE = "wss://openspeech.bytedance.com/api/v3/realtime";
 export const DOUBAO_MODEL = "1.3.0.0";
@@ -40,7 +41,8 @@ export const CUE_NOTE = "The user's messages and the run so far are written abov
 // Voice-direct (voice-direct.js): the user's own microphone is the trigger, so no cue is spoken and the run's text is context.
 export const LISTEN_NOTE = "The user talks to you directly by voice; the text above is context. Act on what they say: " +
   "call the next tool, or, when the task is done, give the final answer in one or two sentences in the language they speak, " +
-  "stating the result itself. If what they said could mean two different things, ask one short question first.";
+  "stating the result itself. If what they said could mean two different things, ask one short question first. " +
+  `Speech recognition often mishears product names; when a heard word sounds like one of these, the user most likely means it: ${BUILTIN_NAMES.join(", ")}.`;
 
 export class DoubaoBrain {
   // deps (tests): WebSocket, cue() -> PCM Buffer, pace (ms between audio packets).
