@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- Prefetch lab: three tasks a planner can only finish by looking at screenshots (the clue is drawn on a
+     canvas, so the accessibility tree does not carry it). The task is the URL hash: #late (the code appears
+     after a load delay), #scroll (the red star sits far down a long list), #popup (the code is in a second
+     window). The seed in the query makes each take's code. The title reports the result for the readback:
+     "Prefetch lab · <task> · ok" when solved, "· wrong" after a wrong answer. -->
+<html><head><meta charset="utf-8"><title>Prefetch lab</title>
+<style>
+  body { font: 16px -apple-system, sans-serif; margin: 24px; }
+  button { font-size: 16px; padding: 6px 14px; }
+  input { font-size: 16px; width: 8em; }
+  .row { display: flex; align-items: center; gap: 12px; height: 56px; border-bottom: 1px solid #ddd; }
+  canvas { border: 1px solid #ccc; }
+</style></head>
+<body>
+<h1>Prefetch lab</h1>
+<div id="app"></div>
+<script>
+const task = location.hash.slice(1) || "late";
+const seed = Number(new URLSearchParams(location.search).get("seed") || 7);
+const rand = (n) => { let x = (seed * 9301 + n * 49297) % 233280; return x / 233280; };
+const code = String(1000 + Math.floor(rand(1) * 9000));
+const app = document.getElementById("app");
+const title = (s) => { document.title = `Prefetch lab · ${task} · ${s}`; };
+const draw = (c, text, color = "#222") => { const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = color; g.font = "bold 28px Menlo, monospace"; g.fillText(text, 12, 38); };
+const answerBox = () => {
+  const p = document.createElement("p");
+  p.innerHTML = `<label>Code <input id="code" autocomplete="off"></label> <button id="submit">Submit</button>`;
+  app.append(p);
+  p.querySelector("#submit").onclick = () => title(p.querySelector("#code").value.trim() === code ? "ok" : "wrong");
+};
+title("ready");
+if (task === "late") {
+  app.innerHTML = `<p><button id="load">Load results</button></p><p id="status"></p><canvas id="c" width="320" height="56"></canvas>`;
+  document.getElementById("load").onclick = () => {
+    document.getElementById("status").textContent = "Loading…";
+    setTimeout(() => {
+      document.getElementById("status").textContent = "Results:";
+      draw(document.getElementById("c"), `Code: ${code}`);
+      answerBox();
+    }, 1800);
+  };
+} else if (task === "scroll") {
+  const star = 38 + Math.floor(rand(2) * 10);
+  for (let i = 1; i <= 60; i++) {
+    const row = document.createElement("div"); row.className = "row";
+    row.innerHTML = `<canvas width="80" height="48"></canvas><span>Row ${i}</span><button>Choose</button>`;
+    const g = row.querySelector("canvas").getContext("2d");
+    g.fillStyle = i === star ? "#d00" : "#999"; g.font = "36px sans-serif"; g.fillText(i === star ? "★" : "●", 22, 38);
+    row.querySelector("button").onclick = () => title(i === star ? "ok" : "wrong");
+    app.append(row);
+  }
+} else if (task === "popup") {
+  app.innerHTML = `<p><button id="open">Open code window</button></p>`;
+  document.getElementById("open").onclick = () => {
+    const w = window.open("", "prefetch-lab-code", "width=360,height=200,left=200,top=200");
+    w.document.title = "Prefetch lab code";
+    w.document.body.innerHTML = `<p style="font:16px -apple-system">Code window</p><canvas width="320" height="56"></canvas>`;
+    draw(w.document.querySelector("canvas"), `Code: ${code}`, "#06c");
+  };
+  answerBox();
+}
+</script>
+</body></html>
