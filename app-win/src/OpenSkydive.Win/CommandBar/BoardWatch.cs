@@ -127,7 +127,10 @@ internal sealed class BoardWatch
     {
         if (overlay.Anchor is not { } a || overlay.Hidden || x < a.X || y < a.Y || x > a.X + a.Width || y > a.Y + a.Height) return;
         net += delta;
+        // A slight scroll moves the drawings with the page: a notch (120) scrolls about 100 pixels at 100% in browsers
+        // and document viewers. Past the limit the page may have moved otherwise (smooth scrolling, a jump), so it clears.
         if (Math.Abs(net) > WheelLimit) Clear(Reason.Scrolled);
+        else overlay.SetOffset((int)Math.Round(net * 100.0 / 120 * Math.Max(1, GetDpiForWindow((nint)a.Window) / 96.0)));
     }
 
     delegate nint HookProc(int code, nint wParam, nint lParam);
@@ -135,6 +138,7 @@ internal sealed class BoardWatch
     [StructLayout(LayoutKind.Sequential)] struct PT { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] struct MSLLHOOKSTRUCT { public PT pt; public uint mouseData, flags, time; public nint extra; }
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(nint h);
     [DllImport("user32.dll", SetLastError = true)] static extern nint SetWindowsHookEx(int id, HookProc proc, nint mod, uint thread);
     [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(nint h);
     [DllImport("user32.dll")] static extern nint CallNextHookEx(nint h, int code, nint w, nint l);

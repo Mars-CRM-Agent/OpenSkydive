@@ -30,6 +30,7 @@ final class BoardWatch {
     /// A board was added: start watching (again) from its page as it is now.
     func start() {
         net = .zero
+        overlay.setOffset(.zero)
         guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in Task { @MainActor in self?.check() } }
         monitors.append(NSEvent.addGlobalMonitorForEvents(matching: [.scrollWheel]) { [weak self] e in
@@ -91,7 +92,9 @@ final class BoardWatch {
         let mainH = NSScreen.screens.first?.frame.height ?? 0
         guard anchor.frame.contains(CGPoint(x: bottomLeft.x, y: mainH - bottomLeft.y)) else { return }
         net.x += d.x; net.y += d.y
-        if hypot(net.x, net.y) > Self.scrollLimit { clear(.scrolled) }
+        // A slight scroll moves the drawings with the page (the deltas are the content's own movement); past the
+        // limit the page may have moved by more than the deltas say (smooth scrolling, a page jump), so it clears.
+        if hypot(net.x, net.y) > Self.scrollLimit { clear(.scrolled) } else { overlay.setOffset(net) }
     }
 
     private func key(_ code: UInt16) {

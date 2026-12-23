@@ -27,7 +27,7 @@ The writing stays until you clear it. Three ways:
 
 While another window is in front of the page, the writing is hidden; it comes back when the page is in front
 again, unchanged. A very small scroll (less than about 12 points on a Mac, 12 pixels on Windows) does not clear
-it.
+it: the writing moves with the page.
 
 Requests about a page or a question (做这张试卷, 讲一下这题, 第 3 题怎么做, 把这题的图画出来, solve this page,
 explain question 2, fill in the blanks, annotate this page) use the screen board. Other requests are unchanged:
@@ -103,9 +103,10 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
 
 ### Why 12 points
 
-An answer sits on its blank only while the page has moved less than about half a line (the practice pages print
-about 30 points a line), so the limit is 12 points: a slight scroll keeps the board a few points off, a scroll
-of a line clears it. Windows wheels send 120 per notch (about 100 pixels of page), so one notch always clears;
+A slight scroll moves the drawings with the page: on a Mac by the scroll's own deltas (they are the content's
+movement), on Windows by about 100 pixels a notch (120 wheel units) times the window's scale, the step of browsers
+and document viewers. Past 12 points the page may have moved otherwise (smooth scrolling, a jump to a page), and an
+answer would leave its blank, so the board clears and the bar says why. Windows wheels send 120 per notch (about 100 pixels of page), so one notch always clears;
 precision touchpads send small steps and the first 15 units are kept. The measurements are in the test report
 of 2026-12-23 (a 6-point scroll and a further 14 points on the Mac; 10 units and a further notch on Windows).
 

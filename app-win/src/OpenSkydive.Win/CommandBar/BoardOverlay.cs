@@ -61,6 +61,12 @@ internal sealed class BoardOverlay
     }
 
     /// <summary>Out of sight while its page is not in front; the drawings stay and come back with it.</summary>
+    /// <summary>A slight scroll moves the drawings with the page (dy in physical pixels; BoardWatch).</summary>
+    public void SetOffset(int dy)
+    {
+        foreach (var w in windows) w.Move(dy);
+    }
+
     public void SetHidden(bool value)
     {
         if (value == Hidden || windows.Count == 0) return;
@@ -130,7 +136,16 @@ internal sealed class BoardOverlay
                     }
                 }
             }
-            Layered.Present(hwnd, target.GetPixelBytes(), (int)target.SizeInPixels.Width, (int)target.SizeInPixels.Height, (int)Math.Round(left), (int)Math.Round(top), !hidden);
+            Layered.Present(hwnd, target.GetPixelBytes(), (int)target.SizeInPixels.Width, (int)target.SizeInPixels.Height, (int)Math.Round(left), (int)Math.Round(top) + moved, !hidden);
+        }
+
+        int moved;
+        /// <summary>Moves the window dy physical pixels from where it was drawn, without drawing it again.</summary>
+        public void Move(int dy)
+        {
+            if (hwnd == 0 || dy == moved) return;
+            moved = dy;
+            HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, (int)Math.Round(left), (int)Math.Round(top) + dy, 0, 0, 0x0001 | HudWin32.SWP_NOACTIVATE); // SWP_NOSIZE
         }
 
         public void Show(bool on) { if (hwnd != 0) Layered.ShowWindow(hwnd, on ? 4 : 0); } // SW_SHOWNOACTIVATE, SW_HIDE

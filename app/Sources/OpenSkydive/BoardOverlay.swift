@@ -11,6 +11,14 @@ final class BoardOverlay {
     private var panels: [CGDirectDisplayID: NSPanel] = [:]
     private var tick: Timer?
     private(set) var hidden = false
+    /// How far the page scrolled under the board (points): a slight scroll moves the drawings with it (BoardWatch).
+    private(set) var offset = CGPoint.zero
+
+    func setOffset(_ value: CGPoint) {
+        guard value != offset else { return }
+        offset = value
+        redraw()
+    }
 
     var isEmpty: Bool { boards.isEmpty }
 
@@ -29,6 +37,7 @@ final class BoardOverlay {
     func clear() {
         tick?.invalidate(); tick = nil
         boards = []
+        offset = .zero
         for p in panels.values { p.orderOut(nil) }
         panels = [:]
         hidden = false
@@ -75,7 +84,7 @@ final class BoardOverlay {
         let mainH = NSScreen.screens.first?.frame.height ?? 0
         for p in panels.values {
             guard let view = p.contentView as? BoardView else { continue }
-            view.origin = CGPoint(x: p.frame.minX, y: mainH - p.frame.maxY)
+            view.origin = CGPoint(x: p.frame.minX - offset.x, y: mainH - p.frame.maxY - offset.y)
             view.boards = boards
             view.needsDisplay = true
         }
