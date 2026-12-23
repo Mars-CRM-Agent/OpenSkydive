@@ -182,8 +182,8 @@ export class AgentRun {
       if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log) || this.fallback?.take(err, this)) continue; throw err; }
       if (signal.aborted || goOn(this, t, r, results)) continue; // an answer the output limit cut off goes on (#135)
       budget.settle(results);
-      this.verifier.note(results); const closed = await closeEarly(this, results); if (closed) return closed; // a verified last step ends the run without a closing call
-      const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)
+      this.verifier.note(results); const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)
+      const closed = await closeEarly(this, results); if (closed) return closed; // after every stop check: a verified last step ends the run without a closing call
       if (!results.length && !r.text && !this.nudged) {
         // An empty reply is neither an action nor an answer: ask once more.
         this.nudged = true;
