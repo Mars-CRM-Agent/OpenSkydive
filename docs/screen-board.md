@@ -1,0 +1,112 @@
+# Writing on the screen (screen board)
+
+Ask OpenSkydive to work on the page in front of you, and it writes on your screen like a teacher at a
+whiteboard: it circles the right option, writes each answer next to its blank, writes the working in the empty
+space beside the page, and draws figures (axes with a line and an open point, polygons, arcs, angle marks) in
+white, blue, yellow or green. Nothing on the page is clicked or typed, the writing never takes the keyboard
+or the mouse, and clicks pass straight through it.
+
+## Try it
+
+Open a page (a PDF, a web page, a worksheet in any app) with some empty space beside it, then say or type:
+
+| Say | What appears |
+|---|---|
+| 做这张试卷 / "Solve this page" | Each answer next to its blank, the chosen option circled. |
+| 讲一下第 2 题，并把它的图像画出来 / "Explain question 2 and draw its graph" | Numbered working beside the page, then the graph: axes, the line, an open point where the function is not defined. |
+| 把第 1 题的图画出来，并写出解题过程 / "Draw the figure for question 1 and write the solution" | The figure (a regular hexagon and a square, the arc, the angle marked 150°) with the working under it. |
+| 帮我批注这页英语：把答案写在空格旁边，圈出意思是 very tired 的词，划出主旨句 / "Annotate this page: answers by the blanks, circle the word meaning very tired, underline the main idea" | Answers by the blanks, the word circled, the sentence underlined. |
+| 擦掉 / "Clear" | The writing goes away at once (no model is asked). |
+
+The writing stays until you clear it. Three ways:
+
+- Say or type **擦掉**, **清除**, **全部擦掉** or **clear** in the command bar.
+- Press **Esc** anywhere (the key still reaches the app you are in).
+- Scroll or move the page: the writing would no longer sit where it belongs, so it is cleared and the command
+  bar says why ("页面滚动了，屏幕上的书写已清除。再说一次即可重画。"). Say the request again to redraw it.
+
+While another window is in front of the page, the writing is hidden; it comes back when the page is in front
+again, unchanged. A very small scroll (less than about 12 points on a Mac, 12 pixels on Windows) does not clear
+it.
+
+Requests about a page or a question (做这张试卷, 讲一下这题, 第 3 题怎么做, 把这题的图画出来, solve this page,
+explain question 2, fill in the blanks, annotate this page) use the screen board. Other requests are unchanged:
+"打开画图，画一只鹈鹕" still draws in Paint or Notes, and everyday tasks get no extra step.
+
+## How it works
+
+1. **The words** (`src/point/board-words.js`): a request about a paper, a question or writing on the screen
+   offers `mark_screen` and adds the board note to the planner's prompt (`src/agent/notes.js`). The same words
+   keep a question's figure off the canvas apps (`wantsDraw` in `src/agent/tools.js`). A whole utterance that
+   asks to wipe ("擦掉", "清除标注", "clear") is handled in `switchRun` with no model turn
+   (`src/point/board-clear.js`).
+2. **The look** (`src/point/look.js`, `look-darwin.js`, `look-win32.js`): a built-in run starts with a picture
+   of the display under the frontmost ordinary window (not OpenSkydive's own), 1600 pixels wide, sent with the
+   request, so the planner reads the page and writes in its first turn (`src/point/board-run.js`). The text with
+   it names the coordinate space, the front window and the empty areas, found on a grid of 10-pixel cells that
+   are either one flat colour or not. An MCP decider asks for it with `mark_screen` `look: true` and gets the
+   picture as an image.
+3. **The items** (`src/point/board.js`): one `mark_screen` call with `items` draws a whole answer. Every item has
+   a `type` and a `color` (white, blue, yellow, green, red, orange, purple, black):
+
+   | type | fields |
+   |---|---|
+   | `text` | `x`, `y` (top-left), `text` (lines split by `\n`), `size` (letter height in picture pixels, default 16, at most 30) |
+   | `line`, `arrow`, `underline` | `from`, `to` (`[x, y]`), `dashed`; an underline is moved just under the print it is on |
+   | `polyline` | `points` |
+   | `circle` | `x`, `y`, `r`, or `rx`, `ry` |
+   | `angle` | `x`, `y` (the vertex), `from`, `to` (a point on each ray), `r`, `label` |
+   | `arc` | `x`, `y` (the centre), `from`, `to` (its ends; the smaller arc unless `major`), `label`; or `r`, `start`, `end` in degrees |
+   | `polygon` | `points`, or `x`, `y`, `r`, `sides`, `rotate` and `labels` (one per vertex, first at the top, counter-clockwise) |
+   | `rect` | `x`, `y`, `w`, `h` |
+   | `axes` | `x`, `y` (the origin), `unit` (pixels per 1), `xmin`, `xmax`, `ymin`, `ymax`, `xticks`, `yticks`; later items with `on: "axes"` give their coordinates in maths units |
+   | `point` | `x`, `y`, `open`, `label`; an open point is filled with the background under it |
+
+   Text takes LaTeX or plain maths and shows what a school paper prints (`src/point/mathtext.js`):
+   `\sqrt{12}` √12, `\frac{22\pi}{5}` 22π/5, `x^2` x², `y_1` y₁, `\angle BAC` ∠BAC, `\neq` ≠, `\Rightarrow` ⇒,
+   `132^\circ` 132°, `\therefore` ∴, `>=` ≥.
+4. **Coordinates**: items are in the picture's pixels (or on the 0-1000 grid that the hosted models answer on).
+   The service maps each shape's centre to the screen and builds the shape there, so a hexagon stays regular
+   whatever the picture's scale: macOS screen points with a top-left origin on the main display, Windows
+   physical pixels, any display, any scale (`spaceOf`, tests in `test/board.test.js`).
+5. **Placement** before anything shows (`src/point/check.js`, `place.js`): a text block that covers print is
+   nudged a few points off it, or moved into the nearest empty area that holds it; an underline drops under
+   its line. A block over print that cannot be moved, a block over another block or over the axes, and an item
+   off the picture are named to the planner, which may send the board once more with `clear: true` (once per
+   look; after that the board stays as drawn).
+6. **The event**: one call is one `mark` event on `GET /events`:
+   `{type: "mark", shape: "board", x, y, clear?, board: {id, paths: [{pts, color, width, fill?, fillColor?, dash?, item}], texts: [{x, y, lines, color, size, item}], anchor?}}`.
+   A wipe alone is `{type: "mark", shape: "board", clear: true}`. Rings and pen strokes (`shape` ring, box,
+   arrow, underline, cross, check, freehand) are unchanged (docs/point-shots.md).
+7. **The apps** draw it and keep it with its page:
+   - macOS `BoardModel.swift`, `BoardOverlay.swift`, `BoardWatch.swift`: one click-through, non-activating panel
+     per display; items fade in about 70 ms apart; text in the system font with a soft halo (dark under light
+     colours, light under dark ones).
+   - Windows `BoardModel.cs`, `BoardOverlay.cs`, `BoardLayered.cs`, `BoardWatch.cs`: one layered, topmost,
+     never-activated window per drawing, drawn with Win2D in physical pixels.
+   - Both watch the anchor (the front window of the look) four times a second: hidden while another ordinary
+     window is in front, cleared when its frame moves by more than 4 points (6 pixels on Windows). Scrolling
+     over it clears the board once the net scroll passes 12 points on macOS (global scroll-wheel monitor) or 15
+     wheel units on Windows (a low-level mouse hook, installed only while a board is up; a notch is 120); Page
+     Up, Page Down, Home, End, Space and the arrow keys clear it while the page is in front; Esc clears it
+     anywhere. Nothing is consumed. A board without an anchor (screen coordinates from an MCP agent) stays
+     until cleared.
+
+### Why 12 points
+
+An answer sits on its blank only while the page has moved less than about half a line (the practice pages print
+about 30 points a line), so the limit is 12 points: a slight scroll keeps the board a few points off, a scroll
+of a line clears it. Windows wheels send 120 per notch (about 100 pixels of page), so one notch always clears;
+precision touchpads send small steps and the first 15 units are kept. The measurements are in the test report
+of 2026-12-23 (a 6-point scroll and a further 14 points on the Mac; 10 units and a further notch on Windows).
+
+## Testing
+
+- Unit tests: `test/board.test.js` (maths text, shapes, coordinate mapping on Retina, second and scaled
+  displays, the 0-1000 grid, which words offer the board), `test/board-place.test.js` (the look, empty areas,
+  placement fixes, one fix request per look, events, the MCP image result, "擦掉" with no model turn).
+- Offline (`bench/board/offline.js`): four practice pages written for this (`bench/board/pages/`), rendered with
+  headless Chrome and given to the planner in place of the screen (`OPENSKYDIVE_LOOK_FILE`); the board is laid
+  over the page and scored against `bench/board/answers.json`, written before any run.
+- Live (`bench/board/live-score.js`): a test Mac and the Windows PC, the app with `--run "<sentence>"`, the
+  service's events and `OPENSKYDIVE_BOARD_DUMP=<dir>` (each look and board with its checks).
