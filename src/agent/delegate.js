@@ -24,6 +24,7 @@ import { agentName, resolveStep } from "../step.js";
 import { isDrawAction } from "../discovery/index.js";
 import { togetherPlans, drawsIn, actTogether } from "./together.js";
 import { DelegateOutcome } from "./delegate-verdict.js";
+import { asRun, paymentIn } from "../consent/index.js";
 
 export const CLIENT = "claude-code-channel"; // log name of calls that come through the bridge
 const STEER_PUSH_MS = 4000;
@@ -199,8 +200,8 @@ export class DelegateRun {
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
         : name === "mark_screen" ? await this.markScreen(args)
-        : together ? await actTogether(together.plans, (plan, cursor) => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.onStep(s, cursor) }))
-          : await this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.onStep(s) });
+        : together ? await actTogether(together.plans, (plan, cursor) => asRun(this, signal, () => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.onStep(s, cursor) })))
+          : await asRun(this, signal, () => this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.onStep(s) }));
     } catch (e) {
       result = text(`error: ${e.message}`, true);
     } finally { this.ctls.delete(ctl); }
@@ -208,6 +209,8 @@ export class DelegateRun {
     const note = result.content?.find((c) => c.type === "text")?.text ?? "";
     this.remember(name, args, note);
     this.emit({ type: "tool", name, state: result.isError ? "failed" : "done", ms: Date.now() - t0, note: note.slice(0, 300) });
+    const unpaid = result.isError && !this.result ? paymentIn(note, this.said.at(-1)) : null; // the user said no: the run ends here
+    if (unpaid) { this.code = "payment"; this.finish(false, unpaid, "error", "payment not approved"); }
     if (!this.result) this.status("planning");
     return result;
   }
