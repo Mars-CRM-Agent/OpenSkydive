@@ -68,6 +68,9 @@ public sealed partial class HudView : Grid
             Width = 560,
             Height = 56,
             CornerRadius = new CornerRadius(28),
+            // Clear but hit-testable: the glass under it takes no input, so without a brush a press on the capsule's
+            // empty part reached no element and dragging the bar (BeginWindowDrag) never started.
+            Background = new SolidColorBrush(Colors.Transparent),
         };
         HudGlass.Register(barHost, 28);
         var barGlass = new GlassSurface
