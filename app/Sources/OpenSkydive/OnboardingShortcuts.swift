@@ -54,7 +54,7 @@ struct ShortcutsPage: View {
                 HStack(alignment: .center, spacing: 44) {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(ShortcutScene.allCases) { scene in
-                            FeatureRow(title: scene.title, active: ShortcutScene.at(t) == scene, progress: scene.progress(t)) {
+                            FeatureRow(title: scene.title, active: ShortcutScene.at(t) == scene) {
                                 KeyChip(keys: scene.keys(settings)).fixedSize().frame(width: 104, alignment: .leading)
                             } action: {
                                 start = Date().addingTimeInterval(-scene.start)

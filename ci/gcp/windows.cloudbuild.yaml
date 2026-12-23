@@ -12,12 +12,15 @@ steps:
         git clone -q https://github.com/Mars-CRM-Agent/OpenSkydive.git w && cd w
         case "$$REF" in
           refs/heads/main) git merge-base --is-ancestor "$$SHA" origin/main ;;
-          refs/tags/v*) test "$$(git rev-parse "$$REF^{commit}")" = "$$SHA" ;;
+          # A push of an annotated tag names the tag object, not its commit: SHA becomes the commit it points to.
+          refs/tags/v*) SHA=$$(git rev-parse -q --verify "$$SHA^{commit}") && test "$$(git rev-parse "$$REF^{commit}")" = "$$SHA" ;;
           *) false ;;
         esac || { echo "$$SHA is not on main or the tag $$REF"; exit 1; }
         git checkout -q "$$SHA"
         exec bash ci/gcp/windows.sh
 timeout: 3600s
 options:
+  pool: # own quota, so these builds never hold the default pool's CPUs; a worker takes about 50 s to start
+    name: projects/mars-gfs-canary-test/locations/asia-southeast1/workerPools/mars-crm-rollout
   logging: CLOUD_LOGGING_ONLY
   substitutionOption: ALLOW_LOOSE # _DELETED is used only by the trigger filter

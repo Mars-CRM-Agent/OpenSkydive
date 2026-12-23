@@ -1016,3 +1016,17 @@
 "Tasks" = "任务";
 "the service is not reachable" = "连不上服务";
 "It also asked to use OpenSkydive over MCP. Steps it takes that way run without asking you." = "它还申请了通过 MCP 使用 OpenSkydive。经 MCP 执行的步骤不会先问你。";
+
+/* Voice menu > Voice output (VoiceOutput.swift) */
+"Voice output" = "语音输出";
+"Default voice" = "默认声音";
+"Voices" = "声音";
+"Preview" = "试听";
+"Doubao" = "豆包";
+"Sign in to hear the voices" = "登录后才能试听声音";
+"Mars speaks in this voice. You can also just say \"switch to a female voice\", \"switch to a male voice\" or a voice's name, such as \"switch to Cedar\". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent." = "Mars 用这个声音说话。也可以直接说「换成女声」「换成男声」或说出声音名称，比如「换成雪松」。试听免费；语音反馈每个任务约 0.3 积分。在线声音不可用时保持静默。";
+"Female" = "女声";
+"Male" = "男声";
+
+/* Settings › Voice: the pause slider value, seconds (founder 2026-12-23: 秒 in Chinese) */
+"%@ s" = "%@ 秒";

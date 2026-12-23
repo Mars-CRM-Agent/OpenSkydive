@@ -32,6 +32,7 @@
 // (voiceout.js), and VOICE_NOTE tells the model how to speak.
 import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE } from "./voiceout.js";
+import { speechConfig, paceNote } from "./voiceconf.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
@@ -43,6 +44,7 @@ export class RealtimeBrain {
     this.modality = cfg.responseModality ?? "AUDIO";
     this.url = cfg.baseUrl || URL_BASE; // the app may store an empty baseUrl
     this.hosted = cfg.realtime === "mars-live";
+    this.speech = cfg.speech ?? null; // agent.voice {name, pace} (voiceconf.js)
     this.ws = null;
     this.sent = 0; // messages already in the session
     this.handlers = null;
@@ -107,10 +109,10 @@ export class RealtimeBrain {
       : new WebSocket(`${this.url}?key=${encodeURIComponent(this.apiKey ?? "")}`);
     await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error(`${this.name}: websocket failed`)); });
     const base = messages.find((m) => m.role === "system")?.content;
-    const system = base && [base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && VOICE_NOTE].filter(Boolean).join("\n\n");
+    const system = base && [base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
     const setup = {
       model: this.model,
-      generationConfig: { responseModalities: [this.modality] },
+      generationConfig: { responseModalities: [this.modality], ...(this.modality === "AUDIO" && speechConfig(this.speech)) },
       ...(this.modality === "AUDIO" && { outputAudioTranscription: {} }),
       inputAudioTranscription: {}, // what the user says into the session, shown while they speak
       realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: SILENCE_MS } },

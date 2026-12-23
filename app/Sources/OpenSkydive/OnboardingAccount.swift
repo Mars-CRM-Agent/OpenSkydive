@@ -74,6 +74,8 @@ struct AccountPage: View {
     /// Switches to the Geek edition: connect a local model or a relay instead of signing in.
     var useOwnModel: () -> Void
     @StateObject private var model = OnboardingAccountModel()
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         HStack(alignment: .center, spacing: 48) {
@@ -110,8 +112,8 @@ struct AccountPage: View {
         }
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.07)))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.1)))
+        .background(RoundedRectangle(cornerRadius: 18)
+            .fill(Onb.surfaceFill(0.12, reduceTransparency: reduceTransparency, highContrast: contrast == .increased)))
     }
 
     @ViewBuilder private var statusBody: some View {

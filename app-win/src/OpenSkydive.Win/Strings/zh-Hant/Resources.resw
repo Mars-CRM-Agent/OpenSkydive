@@ -88,7 +88,9 @@
   <data name="Shortcuts_Stop" xml:space="preserve"><value>停止目前的任務</value></data>
   <data name="Shortcuts_VoiceKey" xml:space="preserve"><value>語音輸入鍵</value></data>
   <data name="Shortcuts_VoiceKeyDetail" xml:space="preserve"><value>輕點開始說話，再點一下傳送；也可以按住說話。</value></data>
-  <data name="Shortcuts_Hint" xml:space="preserve"><value>按一下快速鍵，然後按下新的組合鍵（Esc 取消）。在任何地方單獨輕按左側 Ctrl，即可打開命令列並開始說話，再按一次傳送。也可以按住左側 Ctrl 說話，放開即傳送。任務執行時，輕按一下即可停止任務，並打開命令列重新輸入。在命令列中按 Esc 先停止聆聽，再按停止任務。</value></data>
+  <data name="Shortcuts_Hint" xml:space="preserve"><value>按一下快速鍵，然後按下新的組合鍵（Esc 取消）。在任何地方單獨輕按左側 Alt，即可打開命令列並開始說話，再按一次傳送。也可以按住左側 Alt 說話，放開即傳送。任務執行時，輕按一下即可停止任務，並打開命令列重新輸入。在命令列中按 Esc 先停止聆聽，再按停止任務。</value></data>
+  <data name="Shortcuts_HintFmt" xml:space="preserve"><value>按一下快速鍵，然後按下新的組合鍵（Esc 取消）。在任何地方單獨輕按{0}，即可打開命令列並開始說話，再按一次傳送。也可以按住{0}說話，放開即傳送。任務執行時，輕按一下即可停止任務，並打開命令列重新輸入。在命令列中按 Esc 先停止聆聽，再按停止任務。</value></data>
+  <data name="Shortcuts_HintOff" xml:space="preserve"><value>按一下快速鍵，然後按下新的組合鍵（Esc 取消）。語音輸入鍵已關閉；按一下命令列中的波形按鈕即可說話。在命令列中按 Esc 先停止聆聽，再按停止任務。</value></data>
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>回復預設快速鍵</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 語音辨識</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>語音回饋</value></data>
@@ -293,9 +295,14 @@
   <data name="Shortcuts_Press" xml:space="preserve"><value>請按下快速鍵…</value></data>
   <data name="Shortcuts_Taken" xml:space="preserve"><value>{0} 已被其他 App 佔用，請換一個快速鍵。</value></data>
   <data name="Key_LeftCtrl" xml:space="preserve"><value>左側 Ctrl</value></data>
+  <data name="Key_RightCtrl" xml:space="preserve"><value>右側 Ctrl</value></data>
   <data name="Key_LeftAlt" xml:space="preserve"><value>左側 Alt</value></data>
   <data name="Key_RightAlt" xml:space="preserve"><value>右側 Alt</value></data>
   <data name="Key_Off" xml:space="preserve"><value>關閉</value></data>
+  <data name="VoiceKeyNotice_Title" xml:space="preserve"><value>語音快速鍵已改為左側 Alt</value></data>
+  <data name="VoiceKeyNotice_Body" xml:space="preserve"><value>為避免與日常 Ctrl 操作衝突，預設語音鍵已改為左側 Alt。如需繼續使用左側 Ctrl，可在設定中改回，或直接說「把語音鍵改回左側 Ctrl」。</value></data>
+  <data name="VoiceKeyNotice_GotIt" xml:space="preserve"><value>知道了</value></data>
+  <data name="VoiceKeyNotice_KeepLeftCtrl" xml:space="preserve"><value>改回左側 Ctrl</value></data>
   <data name="Demo_Groceries" xml:space="preserve"><value>購物清單</value></data>
   <data name="Demo_Notes" xml:space="preserve"><value>筆記</value></data>
   <data name="Demo_Bread" xml:space="preserve"><value>麵包</value></data>
@@ -803,10 +810,6 @@
   <data name="Account_DeleteNeedCode" xml:space="preserve"><value>請輸入我們傳送給你的驗證碼。</value></data>
   <data name="Account_DeleteBadCode" xml:space="preserve"><value>驗證碼錯誤或已過期，請重新傳送。</value></data>
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>無法連線到 OpenSkydive，請檢查網路後再試一次。</value></data>
-  <data name="Voice_NeedsPlan" xml:space="preserve"><value>語音回饋需要登入並有方案</value></data>
-  <data name="Voice_Unavailable" xml:space="preserve"><value>語音回饋暫時無法使用</value></data>
-  <data name="Voice_NoWords" xml:space="preserve"><value>麥克風有聲音，但 Windows 語音辨識沒有出字。請在 OpenSkydive 設定 › 語音 下載本機模型（如 X-ASR）或切換語音引擎。</value></data>
-  <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>Windows 語音未出字 · 已改用 {0}，請再說一遍</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>允許已連接的智慧代理控制瀏覽器</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。</value></data>
   <!-- Pairing with another app (PairWindow.cs, PairedAppsSection.cs, PairedBar.cs) -->
@@ -829,4 +832,16 @@
   <data name="Pair_ScopeTasks" xml:space="preserve"><value>任務</value></data>
   <data name="Pair_ServiceUnreachable" xml:space="preserve"><value>連不上服務</value></data>
   <data name="Pair_McpNote" xml:space="preserve"><value>它還申請了透過 MCP 使用 OpenSkydive。經 MCP 執行的步驟不會先詢問你。</value></data>
+
+  <data name="VoiceOutput_Header" xml:space="preserve"><value>語音輸出</value></data>
+  <data name="VoiceOutput_Default" xml:space="preserve"><value>預設聲音</value></data>
+  <data name="VoiceOutput_Female" xml:space="preserve"><value>女聲</value></data>
+  <data name="VoiceOutput_Male" xml:space="preserve"><value>男聲</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>語音回饋需要登入並有方案</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>語音回饋暫時無法使用</value></data>
+  <data name="VoiceOutput_Voices" xml:space="preserve"><value>聲音</value></data>
+  <data name="VoiceOutput_Preview" xml:space="preserve"><value>試聽</value></data>
+  <data name="VoiceOutput_Doubao" xml:space="preserve"><value>豆包</value></data>
+  <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登入後才能試聽聲音</value></data>
+  <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用這個聲音說話。也可以直接說「換成女聲」「換成男聲」或說出聲音名稱，例如「換成雪松」。試聽免費；語音回饋每個任務約 0.3 點數。線上聲音無法使用時保持靜默。</value></data>
 </root>

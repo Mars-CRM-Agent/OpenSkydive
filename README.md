@@ -32,7 +32,7 @@ The [everyday benchmark on openskydive.bot](https://openskydive.bot/benchmarks-e
 | # | Task | OpenSkydive | Skydive (ChatGPT app) | Freefall |
 |---|---|---|---|---|
 | 1 | [Turn on Dark Mode](https://openskydive.bot/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 2 s ±4 | ✅ 10.0 s | ✅ 4.9 s |
-| 2 | [Play 2048 in Chrome](https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 s | ✅ 9.8 s | ✅ 89.3 s |
+| 2 | [Play 2048 in Chrome](https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 s | ✅ 9.8 s | ✅ 31.4 s |
 | 3 | [Write an HTML page in TextEdit](https://openskydive.bot/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 6.3 s | ✅ 30.4 s | ❌ 180.0 s |
 | 4 | [Write a letter in Pages](https://openskydive.bot/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 3.8 s | ✅ 10.2 s | ✅ 7.0 s |
 | 5 | [Change a Keynote chart](https://openskydive.bot/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme) | ✅ 4 s ±2 | ✅ 9.9 s | ❌ 180.8 s |
@@ -54,7 +54,7 @@ Each run below is a GIF of the real side-by-side recording, started together at 
 
 > “Play 2048: press up, left, down, right five times.”
 
-<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-944817aa.gif" width="720" alt="Play 2048 in Chrome: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 89.3 s"></a><br><sub>OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 89.3 s · 7× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-28113c99.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-258596d2.gif" width="720" alt="Play 2048 in Chrome: OpenSkydive, Skydive and Freefall side by side. OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 31.4 s"></a><br><sub>OpenSkydive ✅ 6.3 s · Skydive (ChatGPT app) ✅ 9.8 s · Freefall ✅ 31.4 s · 3× speed · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4">HD video</a> · <a href="https://openskydive.bot/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">Task page</a></sub></p>
 
 ### 3. Write an HTML page in TextEdit
 
@@ -466,17 +466,17 @@ Full method and footnotes: [docs/usage-cost.md](docs/usage-cost.md).
 | Route / model | US$1 lasts about | ¥10 lasts about | One everyday task | Tasks done |
 |---|---|---|---|---|
 | Your own agent over MCP / local model | Free | Free | Free | — |
-| Mars-1.8 Ember (hosted) | 25–35 min | 35–55 min | ~4 credits | 8/10 |
-| Mars-2.0 Flare (hosted, default) | 6–10 min | 10–14 min | ~15 credits | 9/9 |
-| Mars-2.0 Blaze (hosted) | 4.5–6.5 min | 7–10 min | ~31 credits | 9/9 |
+| Mars-1.8 Ember (hosted) | 15–20 min | 20–30 min | ~1.2 credits | 9/10 |
+| Mars-2.0 Flare (hosted, default) | 7.5–11 min | 11–17 min | ~4.6 credits | 10/10 |
+| Mars-2.0 Blaze (hosted) | 3.5–5.5 min | 5.5–8 min | ~9.8 credits | 10/10 |
 | Mars-Live (hosted live video) | ~2 min | ~3 min | ~5 credits | not re-measured |
-| DeepSeek V4.1 Flash (own key, peak; 2× off-peak) | 55–80 min | 80–120 min | ~¥0.13 | 7/9 |
-| Doubao Seed 2.1 Lite (own key) | 50–75 min | 75–115 min | ~¥0.04\* | 9/9 |
-| Doubao Seed 2.2 Turbo (own key) | 30–45 min | 45–70 min | ~¥0.10\* | 8/9 |
-| Gemini 3.5 Flash-Lite (own key) | 30–45 min | 45–65 min | ~¥0.21 | 14/20 |
-| Doubao Seed 2.1 Pro (own key) | 15–25 min | 25–40 min | ~¥0.06\* | 9/9 |
+| DeepSeek V4.1 Flash (own key, peak; 2× off-peak) | 50–75 min | 75–110 min | ~¥0.02 | 10/10 |
+| Doubao Seed 2.1 Lite (own key) | 50–80 min | 80–120 min | ~¥0.02 | 10/10 |
+| Doubao Seed 2.2 Turbo (own key) | 40–60 min | 60–85 min | ~¥0.04 | 10/10 |
+| Gemini 3.5 Flash-Lite (own key) | 45–65 min | 65–95 min | ~¥0.02 | 10/10 |
+| Doubao Seed 2.1 Pro (own key) | 20–30 min | 30–45 min | ~¥0.05 | 10/10 |
 
-\*Measured on 0.1.39 (native fast-path tools lowered per-task cost; per-minute cost is comparable to 0.1.31).
+Every model except Mars-Live was measured on 2026-12-23 with the same OpenSkydive 0.1.39 service, 10 runs each.
 
 ## Tools
 

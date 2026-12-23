@@ -36,7 +36,7 @@ test("deictic words: Chinese and English pointing words count, fillers and gramm
 });
 
 test("config: default folder per OS, env and config.json override, forward settings", () => {
-  assert.match(defaultPointDir("darwin", {}, "/Users/u"), /Library\/Application Support\/OpenSkydive\/Points$/);
+  assert.equal(defaultPointDir("darwin", {}, "/Users/u"), join("/Users/u", "Library", "Application Support", "OpenSkydive", "Points"));
   assert.match(defaultPointDir("win32", { LOCALAPPDATA: "C:\\L" }, "C:\\U"), /OpenSkydive[\\/]Points$/);
   const c = pointConfig({ OPENSKYDIVE_POINT_DIR: "/tmp/p" }, { point: { forward: { target: "model", bot: "QA bot" }, caption: false } }, "darwin");
   assert.equal(c.dir, "/tmp/p");
@@ -120,7 +120,13 @@ test("orca: the CLI gets a handoff to the bot with the notes as body", async () 
   assert.match(bodyOf(b, ""), /Folder: /);
   assert.match(bodyOf(b, "做这个", "【测试】"), /^【测试】\n\n做这个\n\n# Point shots/);
   assert.equal(orcaCli({ orcaCli: "/c/orca" }), "/c/orca");
-  assert.equal(orcaCli({}, { PATH: "/a:/b" }, (p) => p === "/b/orca"), "/b/orca");
+  const has = (...files) => (p) => files.includes(p);
+  assert.equal(orcaCli({}, { PATH: "/a:/b" }, has(join("/b", "orca")), "darwin"), join("/b", "orca"));
+  // Windows: Orca's folder holds orca.cmd and orca.exe; Node cannot start the .cmd, so it is never chosen.
+  const [cmd, exe] = ["orca.cmd", "orca.exe"].map((n) => join("C:\\Orca\\resources\\bin", n));
+  const PATH = "C:\\Windows;C:\\Orca\\resources\\bin";
+  assert.equal(orcaCli({}, { PATH }, has(cmd, exe), "win32"), exe);
+  assert.equal(orcaCli({}, { PATH }, has(cmd), "win32"), null);
 });
 
 test("model: the newest marked image and the words go to the vision model", async () => {
