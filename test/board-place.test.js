@@ -138,3 +138,17 @@ test("a board request that answers without drawing is sent back once to draw", a
   assert.deepEqual(await drawn.verifier.review(), { ok: true });
   assert.equal(seen.length, 1);
 });
+
+test("擦掉 after a finished run (the bar continues it with a steer) still wipes with no model turn", async () => {
+  const { RunManager } = await import("../src/agent/runs.js");
+  const published = [];
+  const runs = Object.create(RunManager.prototype);
+  Object.assign(runs, { threads: { current: null }, runs: new Map(), publish: (e) => published.push(e), rt: { cfg: { providers: [] }, log: () => {} }, early: { into: (_t, c) => c } });
+  const prev = { id: "p", result: { ok: true }, provider: "openskydive-cloud", threadId: null, speak: false };
+  runs.runs.set("p", prev);
+  runs.find = (id) => runs.runs.get(id);
+  const run = runs.steer("p", "擦掉");
+  assert.equal(run.result.text, "已擦掉屏幕上的书写。");
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(published[0].clear, true);
+});

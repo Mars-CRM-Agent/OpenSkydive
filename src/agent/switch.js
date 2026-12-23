@@ -7,6 +7,7 @@
 import { randomUUID } from "node:crypto";
 import { CLAUDE_MODELS, CLAUDE_EFFORTS, reasoningLevels } from "./reasoning.js";
 import { clearRun } from "../point/board-clear.js";
+export { clearRun };
 
 const LEVEL_WORDS = [
   ["xhigh", /\b(xhigh|extra[- ]?high)\b|超高|极高/i],

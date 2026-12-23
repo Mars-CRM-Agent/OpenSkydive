@@ -23,7 +23,7 @@ import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
 import { CloudFallback } from "./fallback.js";
-import { switchRun } from "./switch.js";
+import { switchRun, clearRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
 import { EarlyActions } from "./early.js";
@@ -143,7 +143,7 @@ export class RunManager {
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
     context = this.early.into(instruction, context);
-    const switched = provider ? null : switchRun(this, instruction);
+    const switched = clearRun(this, instruction) ?? (provider ? null : switchRun(this, instruction)); // "擦掉" also after a finished run (steer)
     if (switched) return switched;
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;
