@@ -243,7 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let model = AccountModel(base: supervisor.baseURL)
         Task { await model.load() }
         let sheet = AccountPlansSheet(model: model, initialPickPlan: launchOption("--pick-plan"))
-        present(makeWindow(title: String(ui: "Choose a plan"), view: sheet, size: NSSize(width: 560, height: 520)), activate: activate)
+        present(makeWindow(title: String(ui: "Choose a plan"), view: sheet, size: NSSize(width: 480, height: 640)), activate: activate)
     }
 
     /// User-initiated opens activate the app; scripted opens (launch options) only order front.

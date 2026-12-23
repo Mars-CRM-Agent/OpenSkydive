@@ -55,6 +55,12 @@ names are trademarks of their respective owners; OpenSkydive is not affiliated w
 them. The image files are in `app/Resources/Brands/`, taken from each maker's official website or
 GitHub organisation, and are not covered by this project's license.
 
+## Payment marks
+
+The purchase page shows the WeChat Pay and Alipay marks beside those two ways to pay, only to say which one a row opens.
+The files are `app/Resources/Payment/{wechat,alipay}.svg`; the marks are trademarks of Tencent and Ant Group. The card
+glyph beside them is our own.
+
 ## Agent icons
 
 Settings > Connected Agents shows each agent with its own icon, only to say which agent a card sets up.

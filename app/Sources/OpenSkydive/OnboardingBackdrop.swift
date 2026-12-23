@@ -33,9 +33,13 @@ struct OnboardingBackdrop: View {
 }
 
 /// The shader layer. Its centre is animatable, so a page change slides the glow instead of jumping.
-private struct ASCIIGlow: View, Animatable {
+struct ASCIIGlow: View, Animatable {
     let library: ShaderLibrary
     var centreX: Double
+    /// The size of one glyph cell in points.
+    var cell: Float = 22
+    /// The glow from its rim to its core, as OKLab.
+    var colours = Self.ramp
     var animatableData: Double {
         get { centreX }
         set { centreX = newValue }
@@ -62,13 +66,13 @@ private struct ASCIIGlow: View, Animatable {
                     // scale, softness, flow, variation
                     .float4(1.0, 0.5, 1, 10),
                     // cell size, density, glyph opacity, flicker
-                    .float4(22, 0.8, 0.85, reduceMotion ? 0 : 0.2),
+                    .float4(cell, 0.8, 0.85, reduceMotion ? 0 : 0.2),
                     // gradient opacity, glow, glyph count, centre
                     .float4(0.9, 0.2, Float(Self.characters.count), Float(centreX)),
-                    .float3(Self.ramp[0].x, Self.ramp[0].y, Self.ramp[0].z),
-                    .float3(Self.ramp[1].x, Self.ramp[1].y, Self.ramp[1].z),
-                    .float3(Self.ramp[2].x, Self.ramp[2].y, Self.ramp[2].z),
-                    .float3(Self.ramp[3].x, Self.ramp[3].y, Self.ramp[3].z),
+                    .float3(colours[0].x, colours[0].y, colours[0].z),
+                    .float3(colours[1].x, colours[1].y, colours[1].z),
+                    .float3(colours[2].x, colours[2].y, colours[2].z),
+                    .float3(colours[3].x, colours[3].y, colours[3].z),
                     .image(Self.atlas)))
             }
         }

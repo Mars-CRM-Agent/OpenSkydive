@@ -256,6 +256,14 @@ hosted-model usage, 1 credit = US$0.01: Starter 300, Pro 4,500, Max 18,000. The 
 picks another. Model ids are these product names: the gateway maps each to the model behind it, and no response
 names the vendor or its model id.
 
+### Purchase page
+
+Every way to buy in the apps (Settings > Account, the credits strip's Plans, `openskydive://plans`) opens one page
+(`AccountPlansSheet.swift`, `PurchaseDialog.cs`): plan tabs, the picked plan's card, the payment ways and one pay button.
+During the free trial the trial button leads and paying is the quiet second one. After the payment page opens the same
+page waits for the order, then shows it paid or expired. Colours follow the website; motion follows Mars CRM's
+subscribe page and stops under the system's Reduce Motion. The two apps keep the same layout, copy and timing.
+
 ### Payment
 
 As in Mars CRM, the order is polled, not guessed. `POST /account/checkout` answers `{url, order_no}` and the service
