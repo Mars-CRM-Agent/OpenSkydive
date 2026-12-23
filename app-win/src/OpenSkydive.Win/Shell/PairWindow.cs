@@ -91,7 +91,9 @@ public sealed class PairWindow : Window
     static FrameworkElement LinkPlusIcon()
     {
         var g = new Grid { Width = 44, Height = 40, HorizontalAlignment = HorizontalAlignment.Center };
-        g.Children.Add(new FontIcon { Glyph = "\uE71B", FontSize = 30, Foreground = new SolidColorBrush(MacBlue), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top });
+        // Segoe's link is horizontal; the Mac symbol runs from lower left to upper right, so it is turned by -45°.
+        g.Children.Add(new FontIcon { Glyph = "\uE71B", FontSize = 30, Foreground = new SolidColorBrush(MacBlue), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+            RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5), RenderTransform = new RotateTransform { Angle = -45 } });
         var badge = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(MacBlue), BorderBrush = new SolidColorBrush(WindowChrome.BgWindow), BorderThickness = new Thickness(2),
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
             Child = new FontIcon { Glyph = "\uE710", FontSize = 9, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) } };
