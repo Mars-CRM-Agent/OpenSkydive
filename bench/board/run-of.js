@@ -8,7 +8,8 @@ export function runOf(text, launchMs) {
   for (const e of events) if (e.run_id && e.t && !first.has(e.run_id)) first.set(e.run_id, e.t);
   for (const [run, t] of first) {
     if (t < launchMs - 200) continue;
-    const final = events.find((e) => e.run_id === run && e.type === "final" && e.text !== "Stopped.");
+    // skip a run the bar stopped at once ("Stopped.") and a take's warm-up wipe (the Windows takes open with 擦掉)
+    const final = events.find((e) => e.run_id === run && e.type === "final" && e.text !== "Stopped." && !/^已擦掉屏幕上的书写/.test(e.text ?? ""));
     if (final) return { run, events: events.filter((e) => e.run_id === run), final };
   }
   return null;
