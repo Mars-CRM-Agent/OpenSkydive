@@ -124,11 +124,16 @@ export async function refreshCatalog(api, fetchImpl = globalThis.fetch, { force 
     const body = r.ok ? await r.json() : null;
     const ids = [];
     for (const s of Array.isArray(body?.voices) ? body.voices : []) {
-      const x = voiceOf(s?.id);
-      if (!x) continue; // a voice this build does not know (no realtime speaker, no style): left out until an update
+      if (typeof s?.id !== "string" || !/^[a-z0-9_-]+$/.test(s.id)) continue;
+      // A voice this build does not list yet joins with the server's names and style (no realtime speaker).
+      let x = voiceOf(s.id);
+      if (!x && !["male", "female"].includes(s.gender)) continue;
+      if (!x) { x = v(s.id, s.provider === "doubao" ? "doubao" : "gemini", s.gender, s.id, three(s.id, s.id), three("", "")); CATALOG.push(x); }
       ids.push(x.id);
-      const n = s.names ?? {};
+      const n = s.names ?? {}, d = s.descriptions ?? {};
+      const style = (t) => (typeof t === "string" ? t.split(" · ")[0] : undefined); // "沉稳 · 女声" -> "沉稳"
       x.name = { en: n.en ?? x.name.en, "zh-Hans": n["zh-CN"] ?? x.name["zh-Hans"], "zh-Hant": n["zh-TW"] ?? x.name["zh-Hant"] };
+      x.style = { en: style(d.en) ?? x.style.en, "zh-Hans": style(d["zh-CN"]) ?? x.style["zh-Hans"], "zh-Hant": style(d["zh-TW"]) ?? x.style["zh-Hant"] };
     }
     if (ids.length) Object.assign(offer, { ids, default: ids.includes(body.default) ? body.default : ids[0] });
   } catch { /* offline: the last offer stands */ }

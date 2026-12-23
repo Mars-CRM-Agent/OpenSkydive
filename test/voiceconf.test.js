@@ -45,12 +45,15 @@ test("the server's offer replaces the list: mainland China gets Doubao voices an
   const reply = { region: "mainland_china", default: "songyan", voices: [
     { id: "songyan", names: { en: "Pine Mist", "zh-CN": "松烟", "zh-TW": "松煙" }, gender: "male", provider: "doubao" },
     { id: "qinglan", names: { en: "Clear Mist", "zh-CN": "晴岚", "zh-TW": "晴嵐" }, gender: "female", provider: "doubao" },
-    { id: "unknown-new", names: { en: "New" }, gender: "male", provider: "doubao" },
+    { id: "qiusheng", names: { en: "Autumn Sound", "zh-CN": "秋声", "zh-TW": "秋聲" }, descriptions: { "zh-CN": "低沉 · 男声" }, gender: "male", provider: "doubao" },
+    { id: "bad id!", names: { en: "Bad" }, gender: "male", provider: "doubao" },
   ] };
   const fetch = async () => ({ ok: true, json: async () => reply });
   await refreshCatalog("https://mars.example/", fetch, { force: true });
   try {
-    assert.deepEqual(offered().map((x) => x.id), ["songyan", "qinglan"]);
+    assert.deepEqual(offered().map((x) => x.id), ["songyan", "qinglan", "qiusheng"], "a voice this build did not list joins; a bad id does not");
+    assert.equal(describeVoice("qiusheng"), "秋声（男声，豆包，低沉）");
+    assert.deepEqual(cleanVoice({ name: "秋声" }), { name: "qiusheng" });
     assert.equal(voiceState({}).name, "songyan");
     assert.deepEqual(cleanVoice({ name: "女声" }), { name: "qinglan" });
   } finally {
