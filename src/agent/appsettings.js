@@ -5,6 +5,7 @@
 // the command bar included; on Windows, as in its Settings window, once the app is opened again.
 // Windows has no Dock: show_in_dock is refused there. The bar's size stays with resize_bar (bar.js).
 import { platform } from "../platform/index.js";
+import { PACES, cleanVoice, describeVoice, offered, paceNote } from "./voiceconf.js";
 
 export const LANGUAGES = { system: "the macOS language", en: "English", "zh-Hans": "简体中文", "zh-Hant": "繁體中文" };
 
@@ -13,7 +14,8 @@ export const LANGUAGES = { system: "the macOS language", en: "English", "zh-Hans
 export const appSettingsHelp = (os = platform.name, win = os === "win32") => "Change OpenSkydive's own settings in place, without opening the Settings window: " +
   `language (the interface language; system follows ${win ? "Windows" : "macOS"}, for 跟随系统, 自适应 or automatic), ${win ? "" : "show_in_dock, "}` +
   "listen_on_open (start listening when the bar opens), " +
-  "speak_replies (speak command bar replies aloud), " +
+  "speak_replies (voice feedback on or off; for \"别说话了\" or \"stop talking\" it is false), " +
+  "voice_name, voice_pace and voice_volume (your own voice: a voice by id, male or female, slow/normal/fast, quieter/louder or a percent; for \"换成男声\", \"换个温柔的声音\", \"换成远山\", \"说慢一点\", \"小声一点\"; voice_name current tells which voice you speak in, for \"你现在是什么声音\"), " +
   "voice_rewrite (fix what the user said before sending), speech_language (voice input language: a locale such as zh-CN or en-US, or auto) " +
   "message_seconds (how long a finished task's result stays on screen before it disappears, 2 to 60 seconds; for \"消息保留久一点\" or \"来不及看\" as a setting) " +
   "and results_at_bar (show results under the command bar, where the user looks, or off: next to where the task acted). " +
@@ -31,7 +33,12 @@ export const appSettingsProperties = (os = platform.name, win = os === "win32") 
   language: { type: "string", enum: Object.keys(LANGUAGES), description: `interface language; system follows ${win ? "Windows" : "macOS"}` },
   ...(!win && { show_in_dock: BOOL("show OpenSkydive in the Dock and the app switcher") }),
   listen_on_open: BOOL("start listening when the command bar opens"),
-  speak_replies: BOOL("speak command bar replies aloud"),
+  speak_replies: BOOL("voice feedback: you speak as you work"),
+  voice_name: { type: "string", description: "your voice: current, male, female, default, or a voice by id or name (" +
+    offered().map((x) => `${x.id}: ${x.name["zh-Hans"]} / ${x.name.en}, ${x.gender}, ${x.style.en.toLowerCase()}`).join("; ") +
+    "); male or female picks another voice of that gender; when the user names a trait (温柔, 低沉, bright) pick the voice that fits best; default is the default voice; current changes nothing and tells which voice you speak in" },
+  voice_pace: { type: "string", enum: PACES, description: "how fast you speak" },
+  voice_volume: { type: "string", description: "voice loudness: quieter, louder, or a percent from 0 to 100" },
   voice_rewrite: BOOL("rewrite what the user says before sending"),
   speech_language: { type: "string", description: "voice input language: a locale such as zh-CN, en-US, zh-TW, or auto" },
   results_at_bar: BOOL("show results under the command bar (true) or next to where the task acted (false)"),
@@ -43,11 +50,35 @@ export const APP_SETTINGS_PROPERTIES = appSettingsProperties();
 const KEYS = { language: "language", show_in_dock: "showInDock", listen_on_open: "listenOnOpen", speak_replies: "speakReplies", voice_rewrite: "voiceRewrite", speech_language: "speechLanguage", message_seconds: "messageSeconds", results_at_bar: "resultsAtBar" };
 const LOCALE = /^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/;
 
-// Tool arguments -> {query: {linkKey: value}, said: [...]} or {error} for the model.
+// The voice and pace live in the service's config (voiceconf.js); RunManager registers the saver and the reader.
+let saveVoice = null;
+let readVoice = () => null;
+export const setVoiceSaver = (fn, read) => { saveVoice = fn; if (read) readVoice = read; };
+
+// Tool arguments -> {query: {linkKey: value}, said: [...], voice?: {name?, pace?}} or {error} for the model.
 export function settingsChange(a = {}, os = platform.name) {
   if (os === "win32" && a.show_in_dock != null) return { error: "show_in_dock is a macOS setting: Windows has no Dock" };
   const query = {};
   const said = [];
+  let voice;
+  const current = readVoice()?.name ?? "";
+  if (/^current$/i.test(String(a.voice_name ?? ""))) {
+    if (a.voice_pace == null) return { current: `you speak in ${describeVoice(current)}, pace ${readVoice()?.pace ?? "normal"}` };
+    delete a.voice_name;
+  }
+  if (a.voice_name != null || a.voice_pace != null) {
+    try { voice = cleanVoice({ name: a.voice_name, pace: a.voice_pace }, current) ?? {}; } catch (e) { return { error: e.message }; }
+    if (a.voice_name != null) said.push(`voice: ${describeVoice(voice.name ?? "")}`);
+    if (a.voice_pace != null) said.push(`pace: ${a.voice_pace}`);
+    voice = { ...(a.voice_name != null && { name: voice.name ?? "" }), ...(a.voice_pace != null && { pace: a.voice_pace }) };
+  }
+  if (a.voice_volume != null) {
+    const v = String(a.voice_volume).trim().toLowerCase().replace(/%$/, "");
+    const n = Number(v);
+    if (!["quieter", "louder"].includes(v) && !(Number.isInteger(n) && n >= 0 && n <= 100)) return { error: "voice_volume must be quieter, louder or a percent from 0 to 100" };
+    query.voiceVolume = v === "quieter" ? "down" : v === "louder" ? "up" : String(n);
+    said.push(`voice volume: ${v === "quieter" || v === "louder" ? v : `${n}%`}`);
+  }
   for (const [arg, key] of Object.entries(KEYS)) {
     const v = a[arg];
     if (v === undefined || v === null) continue;
@@ -71,8 +102,8 @@ export function settingsChange(a = {}, os = platform.name) {
       said.push(`${arg}: ${v ? "on" : "off"}`);
     }
   }
-  if (!said.length) return { error: `give at least one of ${Object.keys(KEYS).join(", ")} (the bar's size is resize_bar)` };
-  return { query, said };
+  if (!said.length) return { error: `give at least one of ${[...Object.keys(KEYS), "voice_name", "voice_pace", "voice_volume"].join(", ")} (the bar's size is resize_bar)` };
+  return { query, said, ...(voice && { voice }) };
 }
 
 export const settingsLink = (c) => `openskydive://set?${new URLSearchParams(c.query)}`;
@@ -87,11 +118,19 @@ export function settingsNote(c, os = platform.name) {
 export async function changeSettings(args, open = platform.openAppLink) {
   const c = settingsChange(args);
   if (c.error) return `error: ${c.error}`;
-  await open(settingsLink(c));
-  return settingsNote(c);
+  if (c.current) return `ok: ${c.current}`;
+  if (c.voice) {
+    if (!saveVoice) return "error: the live model's voice is set in OpenSkydive's service, which is not reachable here";
+    const v = saveVoice(c.voice);
+    if (!Object.keys(c.query).length) return `ok: ${c.said.join(", ")}; your answer is spoken in the new voice now (with live video, from the next task); confirm the change in one short sentence${paceNote(v) ? `; from now on: ${paceNote(v)}` : ""}`;
+  }
+  if (Object.keys(c.query).length) await open(settingsLink(c));
+  return settingsNote(c) + (c.voice ? " (the voice speaks your answer now; with live video, from the next task)" : "");
 }
 
 // The built-in planner is offered change_settings once the user named settings or one of them: a small
 // model given the tool also "fixes" settings on unrelated tasks.
-const WORDS = /设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|消失|消息|訊息|\b(settings?|preferences|language|english|chinese|dock|listen(ing)?|voice|speech|speak|tts|read\s+aloud|disappear|dismiss)\b/i;
-export const wantsAppSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && WORDS.test(m.content));
+const WORDS = /声音|聲音|音量|大声|大聲|小声|小聲|说慢|說慢|说快|說快|语速|語速|男声|女声|男聲|女聲|设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|消失|消息|訊息|\b(settings?|preferences|language|english|chinese|dock|listen(ing)?|voice|speech|speak|tts|read\s+aloud|disappear|dismiss|slower|faster|louder|quieter|volume)\b/i;
+// A voice named by itself ("换成极光", "use Atlas") also counts.
+const named = (text) => offered().some((x) => Object.values(x.name).some((n) => text.toLowerCase().includes(n.toLowerCase())));
+export const wantsAppSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && (WORDS.test(m.content) || named(m.content)));

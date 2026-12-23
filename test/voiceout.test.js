@@ -93,3 +93,41 @@ test("the last seconds of voice are kept for a connection that opens only now, a
   t += 4000;
   assert.deepEqual(v.recent().map((e) => e.audio), ["A2"]);
 });
+
+test("change_settings: voice and pace go to the service's config, volume to the app", async () => {
+  const { changeSettings, setVoiceSaver, settingsChange } = await import("../src/agent/appsettings.js");
+  const saved = [];
+  const opened = [];
+  let now = { name: "aurora" };
+  setVoiceSaver((v) => { saved.push(v); now = { name: v.name ?? now.name, pace: v.pace }; return now; }, () => now);
+  const note = await changeSettings({ voice_name: "kore", voice_pace: "slow" }, async (u) => opened.push(u));
+  assert.deepEqual(saved, [{ name: "aurora", pace: "slow" }]);
+  assert.deepEqual(opened, []);
+  assert.match(note, /new voice now.*slowly/);
+  assert.match(await changeSettings({ voice_name: "男声" }), /voice: 溪流（男声，Gemini/);
+  assert.deepEqual(saved.at(-1), { name: "river" });
+  assert.match(await changeSettings({ voice_name: "current" }), /you speak in 溪流（男声，Gemini/);
+  assert.equal(saved.length, 2, "current changes nothing");
+  await changeSettings({ voice_volume: "quieter" }, async (u) => opened.push(u));
+  assert.deepEqual(opened, ["openskydive://set?voiceVolume=down"]);
+  assert.match(settingsChange({ voice_volume: "150" }).error, /percent from 0 to 100/);
+  assert.deepEqual(settingsChange({ voice_name: "default" }).voice, { name: "" });
+});
+
+test("a live generation that ends with words and no audio is handed on to be spoken; one with audio is not", () => {
+  const cast = [];
+  const unvoiced = [];
+  const v = new VoiceOut({ cast: (ev) => cast.push(ev), runOf: () => "r1", unvoiced: (run, text) => unvoiced.push([run, text]) });
+  const brain = {};
+  v.hear(brain, { serverContent: { outputTranscription: { text: "计算结果是 " } } });
+  v.hear(brain, { serverContent: { outputTranscription: { text: "5,499。" } } });
+  v.hear(brain, { serverContent: { generationComplete: true } });
+  v.hear(brain, { serverContent: { turnComplete: true } });
+  assert.deepEqual(unvoiced, [["r1", "计算结果是 5,499。"]]);
+  v.hear(brain, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: "AAA=" } }] }, outputTranscription: { text: "好的" } } });
+  v.hear(brain, { serverContent: { generationComplete: true } });
+  assert.equal(unvoiced.length, 1, "audio came, nothing to add");
+  v.hearRun("r1", { serverContent: { outputTranscription: { text: "一句 TTS 的话" } } });
+  v.hearRun("r1", { serverContent: { turnComplete: true } });
+  assert.equal(unvoiced.length, 1, "a TTS line that failed is not sent back to TTS");
+});

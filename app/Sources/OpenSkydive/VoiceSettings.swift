@@ -1,6 +1,6 @@
 // Settings > Voice: first the voice model cards (VoiceLocalSection: local, built-in and online, to
-// download, use, set up or delete), then realtime audio, listen on open, the vocabulary, the rewrite,
-// the pause that sends a take in voice mode (VoicePause) and point shots.
+// download, use, set up or delete), then realtime audio, listen on open, the vocabulary, the rewrite, the voice Mars
+// speaks in (VoicePicker) and point shots.
 import SwiftUI
 
 struct VoiceSettingsSection: View {
@@ -38,6 +38,7 @@ struct VoiceSettingsSection: View {
             Text("In voice mode, what you said is sent once you have stopped talking for this long. Make it longer if a pause to think sends half an instruction, shorter to send sooner.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        VoicePicker()
         PointSettingsSection(settings: settings)
         }
     }

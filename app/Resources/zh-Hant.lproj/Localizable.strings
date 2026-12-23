@@ -998,3 +998,13 @@
 "Microphone hears sound, but Apple speech produced no text. Download a local model or pick another engine in Settings › Voice." = "麥克風有聲音，但 Apple 語音辨識沒有出字。請在設定 › 語音 下載本機模型或切換語音引擎。";
 "Get X-ASR" = "下載 X-ASR";
 "Open Settings › Voice" = "開啟設定 › 語音";
+/* Voice menu > Voice output (VoiceOutput.swift) */
+"Voice output" = "語音輸出";
+"Default voice" = "預設聲音";
+"Voices" = "聲音";
+"Preview" = "試聽";
+"Doubao" = "豆包";
+"Sign in to hear the voices" = "登入後才能試聽聲音";
+"Mars speaks in this voice. You can also just say \"switch to a female voice\", \"switch to a male voice\" or a voice's name, such as \"switch to Cedar\". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent." = "Mars 用這個聲音說話。也可以直接說「換成女聲」「換成男聲」或說出聲音名稱，例如「換成雪松」。試聽免費；語音回饋每個任務約 0.3 點數。線上聲音無法使用時保持靜默。";
+"Female" = "女聲";
+"Male" = "男聲";

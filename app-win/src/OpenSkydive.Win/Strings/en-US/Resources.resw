@@ -803,10 +803,19 @@
   <data name="Account_DeleteNeedCode" xml:space="preserve"><value>Enter the code we sent you.</value></data>
   <data name="Account_DeleteBadCode" xml:space="preserve"><value>The code is wrong or expired. Send a new one.</value></data>
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
-  <data name="Voice_NeedsPlan" xml:space="preserve"><value>Voice feedback needs a signed-in plan</value></data>
-  <data name="Voice_Unavailable" xml:space="preserve"><value>Voice feedback is unavailable right now</value></data>
   <data name="Voice_NoWords" xml:space="preserve"><value>Microphone hears sound, but Windows speech produced no text. Download a local model (like X-ASR) or switch voice engine in OpenSkydive Settings › Voice.</value></data>
   <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>Windows speech heard no words · switched to {0}, please speak again</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>Let connected agents control browsers</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.</value></data>
+  <data name="VoiceOutput_Header" xml:space="preserve"><value>Voice output</value></data>
+  <data name="VoiceOutput_Default" xml:space="preserve"><value>Default voice</value></data>
+  <data name="VoiceOutput_Female" xml:space="preserve"><value>Female</value></data>
+  <data name="VoiceOutput_Male" xml:space="preserve"><value>Male</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>Voice feedback needs a signed-in plan</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>Voice feedback is unavailable right now</value></data>
+  <data name="VoiceOutput_Voices" xml:space="preserve"><value>Voices</value></data>
+  <data name="VoiceOutput_Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="VoiceOutput_Doubao" xml:space="preserve"><value>Doubao</value></data>
+  <data name="VoiceOutput_SignIn" xml:space="preserve"><value>Sign in to hear the voices</value></data>
+  <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars speaks in this voice. You can also just say "switch to a female voice", "switch to a male voice" or a voice's name, such as "switch to Cedar". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.</value></data>
 </root>
