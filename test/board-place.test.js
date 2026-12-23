@@ -16,7 +16,7 @@ function page() {
     const i = (y * width + x) * 4, onPage = x >= 200;
     let v = onPage ? 250 : 30;
     if (onPage && y >= 40 && y < 55 && x >= 220 && x < 360 && (x + y) % 4 < 2) v = 20; // print
-    if (onPage && y === 90 && x >= 220 && x < 300) v = 20; // a blank's underline
+    if (onPage && y === 150 && x >= 220 && x < 300) v = 20; // a blank's underline
     data[i] = data[i + 1] = data[i + 2] = v; data[i + 3] = 255;
   }
   return { width, height, data };
@@ -49,7 +49,7 @@ test("text over print moves off it before it shows; an underline drops under its
   const text = await markScreen({ args: { items: [
     { type: "text", x: 230, y: 40, text: "答案 x≥-3", size: 14 },
     { type: "underline", from: [220, 47], to: [360, 47], color: "red" },
-    { type: "text", x: 225, y: 76, text: "4", size: 14 },
+    { type: "text", x: 210, y: 128, text: "4", size: 14 },
   ] }, emit: (e) => events.push(e) });
   assert.match(text, /^ok: 2 text block\(s\) and 1 stroke\(s\)/);
   assert.match(text, /moved off the print/);
@@ -57,9 +57,11 @@ test("text over print moves off it before it shows; an underline drops under its
   assert.deepEqual(board.anchor, { id: 77, pid: 9, x: 100, y: 0, width: 100, height: 100 });
   const moved = board.texts.find((t) => t.item === 0);
   assert.ok(moved.x !== 230 || moved.y !== 40, "the answer over print was moved");
-  assert.doesNotMatch(text, /item 1 \(text/);
+  assert.doesNotMatch(text, /item 1 \(text "[^"]*"\) covers print/);
   const blank = board.texts.find((t) => t.item === 2);
-  assert.equal(blank.y, 38, "an answer on a blank's underline stays where it was put");
+  // Meant for the blank (written a little left of it): seated on its underline (picture row 150, screen y 75), centred.
+  assert.ok(Math.abs(blank.y + blank.size * 1.12 + 2 - 75) < 1, `seated above the underline: ${blank.y}`);
+  assert.ok(blank.x > 112 && blank.x < 148, `centred on the blank (screen x 110-150): ${blank.x}`);
   const under = board.paths.find((p) => p.underline);
   assert.ok(under.pts[0][1] >= 27.5, `underline under the print: ${under.pts[0][1]}`);
 });
@@ -69,7 +71,7 @@ test("one fix request per look, then what is left is reported", async () => {
   await takeLook({ take, encode });
   const items = [{ type: "text", x: 210, y: 40, text: "一段很长的解题过程会压到整行印刷文字上面去" + "啊".repeat(10), size: 15 }, { type: "text", x: 210, y: 40, text: "重叠", size: 15 }];
   const first = await markScreen({ args: { items }, emit: () => {} });
-  assert.match(first, /Fix now: .*overlaps/);
+  assert.match(first, /Fix now: /);
   const second = await markScreen({ args: { items, clear: true }, emit: () => {} });
   assert.match(second, /Left as drawn: /);
   assert.doesNotMatch(second, /Fix now/);

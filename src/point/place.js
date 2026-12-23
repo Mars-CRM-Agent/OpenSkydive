@@ -6,6 +6,62 @@ import { LIMIT, inkShare, printShare } from "./check.js";
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
+/**
+ * The blanks of a page: underlines with nothing printed right above or below them (a thin line runs through one
+ * grid row, or two when it lies on a cell edge), at least three cells long. Screen coordinates: {x0, x1, y}.
+ */
+export function blanksOf(look) {
+  const g = look?.grid;
+  if (!g?.inkH) return [];
+  const s = look.display.width / look.image.width, at = (r, c) => (r < 0 || r >= g.rows ? 0 : g.ink[r * g.cols + c]);
+  const rule = (r, c) => at(r, c) && g.inkH[r * g.cols + c] <= 3; // a rule, not letters
+  const out = [];
+  for (let r = 0; r < g.rows; r++) {
+    let c = 0;
+    while (c < g.cols) {
+      const thin = (k) => rule(r, k) && !at(r - 1, k) && (!at(r + 1, k) || (rule(r + 1, k) && !at(r + 2, k)));
+      if (!thin(c)) { c++; continue; }
+      let e = c;
+      while (e < g.cols && thin(e)) e++;
+      if (e - c >= 3) {
+        let ys = 0;
+        for (let k = c; k < e; k++) ys += g.inkY[r * g.cols + k];
+        out.push({ x0: look.display.x + c * g.cell * s, x1: look.display.x + e * g.cell * s, y: look.display.y + (ys / (e - c)) * s });
+      }
+      c = e;
+    }
+  }
+  return out;
+}
+
+/**
+ * Seats each one-line answer on the blank it was meant for: the nearest blank whose line lies from just above the
+ * block to a little below it and starts left of the block's end, within about 60 points to its right. The answer
+ * then stands centred on the line instead of being struck through by it or covering the print before it.
+ */
+export function seatOnBlanks(look, texts, boxes) {
+  const blanks = blanksOf(look), k = look?.dpi ?? 1, out = [], used = new Set();
+  if (!blanks.length) return out;
+  for (const b of boxes.filter((x) => x.kind === "text")) {
+    const t = texts.find((x) => x.item === b.item);
+    if (!t || t.lines.length !== 1) continue;
+    let best = null;
+    blanks.forEach((l, i) => {
+      if (used.has(i) || l.y < b.y - 6 * k || l.y > b.y + b.h + 24 * k || l.x0 > b.x + b.w + 60 * k || l.x1 < b.x - 30 * k) return;
+      const d = Math.abs(l.y - (b.y + b.h * 0.8)) + Math.max(0, l.x0 - b.x) * 0.3;
+      if (!best || d < best.d) best = { i, l, d };
+    });
+    if (!best) continue;
+    used.add(best.i);
+    const { l } = best, w = b.w;
+    const x = r1v(l.x1 - l.x0 >= w + 4 * k ? (l.x0 + l.x1 - w) / 2 : l.x0 + 2 * k), y = r1v(l.y - t.size * 1.12 - 2 * k);
+    b.x += x - t.x; b.y += y - t.y; t.x = x; t.y = y;
+    out.push(b.item + 1);
+  }
+  return out;
+}
+const r1v = (v) => Math.round(v * 10) / 10;
+
 /** Moves each underline down (up to about 24 points) to the first row under it that is free of print. */
 export function snapUnderlines(look, paths) {
   if (!look?.grid) return 0;

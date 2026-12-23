@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { buildBoard, bounds, spaceOf, textCorners } from "./board.js";
 import { bgAt, nudgeTexts, placementWarnings } from "./check.js";
-import { relocateTexts, selfOverlaps, snapUnderlines } from "./place.js";
+import { relocateTexts, seatOnBlanks, selfOverlaps, snapUnderlines } from "./place.js";
 import { dump, forgetLook, latestLook, takeLook } from "./look.js";
 import { CLEAR_EVENT } from "./board-clear.js";
 
@@ -27,6 +27,7 @@ export function boardItems(args, emit, { look = latestLook(), os = process.platf
   if (!paths.length && !texts.length) return `error: nothing to draw${warnings.length ? `: ${warnings.join("; ")}` : ""}`;
   // Fixes before anything shows (place.js): underlines under their print, text off the print.
   snapUnderlines(look, paths);
+  if (look) seatOnBlanks(look, texts, boxes);
   const moved = look ? [...nudgeTexts(look, texts, boxes), ...relocateTexts(look, texts, boxes)] : [];
   const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
   const anchor = look?.window ? { id: look.window.id, pid: look.window.pid, x: look.window.x, y: look.window.y, width: look.window.width, height: look.window.height } : null;

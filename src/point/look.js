@@ -28,9 +28,11 @@ function fileLook({ width: w = LOOK_WIDTH } = {}) {
 export const platformLook = (os = process.platform) => (process.env.OPENSKYDIVE_LOOK_FILE ? fileLook : process.env.NODE_TEST_CONTEXT ? null
   : os === "darwin" ? lookDarwin : os === "win32" ? lookWin32 : null);
 
-/** Grid of the picture: cells of CELL pixels, 1 where the cell is not one flat colour (print, lines, photos). */
+/** Grid of the picture: cells of CELL pixels, 1 where the cell is not one flat colour (print, lines, photos); inkY: the mean
+ * picture row of a cell's dark pixels (where a blank's underline runs); inkH: how many rows its dark pixels span (a rule is
+ * 1-3, a letter more). */
 export function inkGrid(img, cell = CELL) {
-  const cols = Math.ceil(img.width / cell), rows = Math.ceil(img.height / cell), ink = new Uint8Array(cols * rows), lum = new Float32Array(cols * rows);
+  const cols = Math.ceil(img.width / cell), rows = Math.ceil(img.height / cell), ink = new Uint8Array(cols * rows), lum = new Float32Array(cols * rows), inkY = new Float32Array(cols * rows), inkH = new Uint8Array(cols * rows);
   const d = img.data;
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     let lo = 255, hi = 0, sum = 0, n = 0;
@@ -40,8 +42,18 @@ export function inkGrid(img, cell = CELL) {
     }
     ink[r * cols + c] = hi - lo > 28 ? 1 : 0;
     lum[r * cols + c] = n ? sum / n : 0;
+    if (hi - lo > 28) {
+      let ys = 0, k = 0, top = Infinity, bottom = -1;
+      const mid = (hi + lo) / 2;
+      for (let y = r * cell; y < Math.min(img.height, (r + 1) * cell); y++) for (let x = c * cell; x < Math.min(img.width, (c + 1) * cell); x++) {
+        const i = (y * img.width + x) * 4;
+        if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] < mid) { ys += y; k++; if (y < top) top = y; bottom = y; }
+      }
+      inkY[r * cols + c] = k ? ys / k : r * cell + cell / 2;
+      inkH[r * cols + c] = k ? Math.min(255, bottom - top + 1) : 0;
+    }
   }
-  return { cols, rows, cell, ink, lum };
+  return { cols, rows, cell, ink, lum, inkY, inkH };
 }
 
 /** Up to `max` large empty rectangles of the grid, biggest first, in picture pixels. */
