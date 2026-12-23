@@ -9,17 +9,17 @@
 //   - no user message is waiting, no check verdict said NOT DONE, and no app changed by clicks or typing is
 //     still unchecked (those keep the answer check of verify.js).
 // A failed readback is told to the model, so it fixes or reports the gap instead of answering "done".
+// The note and done_message go only into a request that offers a tool with a readback (speedNote below).
 import { isNativeTool } from "./native-tools/index.js";
 import { hasReadback, readback } from "./native-tools/readback.js";
-import { MERGE_NOTE, guardTurns, mergeStepsOn, withCombined } from "./merge.js";
+import { guardTurns, mergeNote, mergeStepsOn, withCombined } from "./merge.js";
 
 export const skipClosingOn = (settings, env = process.env) => settings?.skipClosingCall === true || env.OPENSKYDIVE_SKIP_CLOSING === "1";
 
-export const CLOSING_NOTE = "\n\nFinishing: when your last call completes everything the user asked, put the answer for the user in that " +
-  "call's done_message (in the user's language). The run then ends as soon as the app confirms the change, without another turn. " +
-  "Never set done_message while anything is left to do, to check or to read for the answer.";
+export const CLOSING_NOTE = "\n\nIf your last call finishes everything the user asked, put the answer for the user (in their language) in its " +
+  "done_message; the run ends once the app confirms it. Never set done_message while anything is left to do, check or read.";
 
-const DONE = { done_message: { type: "string", description: "Only when this call alone finishes everything the user asked: the short answer to give the user once it has succeeded. Leave it out when anything else remains." } };
+const DONE = { done_message: { type: "string", description: "Only if this call alone finishes everything asked: the answer for the user. Omit it if anything else remains." } };
 
 export function withDone(tools) {
   return tools.map((t) => (hasReadback(t.function?.name) ? { ...t, function: { ...t.function, parameters: { ...t.function.parameters, properties: { ...t.function.parameters.properties, ...DONE } } } } : t));
@@ -44,13 +44,25 @@ export async function closeEarly(run, results, { read = readback } = {}) {
   return run.finish(true, answer);
 }
 
-// Install the switched-on speed features on a run (loop.js, once per run): tool schemas, prompt notes, the
-// turn guard. Flags come from the run (runs.js sets skipClosing and mergeSteps from the agent settings).
+// What one request gets, from the tools that request offers: done_message and its note only when one of
+// them can be read back; the merge note only when one is a native tool, naming only the combined actions
+// offered. A request with neither is byte for byte the one the switches off would send.
+const readable = (t) => isNativeTool(t.function?.name) && hasReadback(t.function?.name);
+export const speedTools = (run, t) => { if (run.mergeSteps) t = withCombined(t); return run.skipClosing ? withDone(t) : t; };
+export const speedNote = (run, t) => (run.skipClosing && t.some(readable) ? CLOSING_NOTE : "") + (run.mergeSteps ? mergeNote(t) : "");
+
+// Install the switched-on speed features on a run (loop.js, once per run): tool schemas and prompt notes per
+// request, the turn guard. Flags come from the run (runs.js sets skipClosing and mergeSteps from the settings).
 export function installSpeedups(run) {
   if (!run.skipClosing && !run.mergeSteps) return;
-  const tools = run.tools.bind(run);
-  run.tools = () => { let t = tools(); if (run.mergeSteps) t = withCombined(t); return run.skipClosing ? withDone(t) : t; };
-  run.system += (run.skipClosing ? CLOSING_NOTE : "") + (run.mergeSteps ? MERGE_NOTE : "");
+  const tools = run.tools.bind(run), view = run.view.bind(run);
+  run.tools = () => speedTools(run, tools());
+  run.view = () => {
+    const note = speedNote(run, tools()), system = run.system;
+    if (!note) return view();
+    run.system = system + note;
+    try { return view(); } finally { run.system = system; }
+  };
   if (run.mergeSteps) guardTurns(run);
 }
 

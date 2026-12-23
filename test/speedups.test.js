@@ -12,6 +12,9 @@ import { patternPairs, runFiles } from "../src/agent/native-tools/files.js";
 import { firstColorTime, isColor, means } from "../src/agent/native-tools/quickfind.js";
 import { nativeTools } from "../src/agent/native-tools/index.js";
 import { tc } from "./fake-brain.js";
+import { FakeExecutor } from "./fake-llm.js";
+import { Runtime } from "../src/tools.js";
+import { AgentRun } from "../src/agent/loop.js";
 
 const call = (name, args) => tc("c", name, args);
 const fakeRun = (extra = {}) => {
@@ -179,4 +182,45 @@ test("in a run: switched on, the prompt and schemas carry both features, and a r
   const sys = brain.requests[0].messages[0].content;
   assert.match(sys, /done_message/);
   assert.match(sys, /rename_all/);
+});
+
+// A brain that keeps each request whole (system prompt, messages, full tool schemas), as it would go out.
+class KeepBrain {
+  constructor(replies) { this.replies = replies; this.sent = []; }
+  async turn({ messages, tools, onToolCall }) {
+    this.sent.push(JSON.stringify({ messages, tools }));
+    const r = this.replies[Math.min(this.sent.length - 1, this.replies.length - 1)];
+    for (const c of r.calls ?? []) onToolCall?.(c);
+    return { text: r.text ?? "", toolCalls: r.calls ?? [], ms: 1, firstTokenMs: 1 };
+  }
+}
+async function requestsFor(instruction, replies, on) {
+  const brain = new KeepBrain(replies);
+  const rt = new Runtime({ pollMs: 5 }, { executor: Object.assign(new FakeExecutor(), { async reset() {} }), vision: {}, log() {} });
+  const run = new AgentRun({ id: "r", instruction, brain, rt, emit() {}, verify: false });
+  Object.assign(run, { skipClosing: on, mergeSteps: on });
+  await run.start();
+  return brain.sent;
+}
+
+test("a request with no native tool is byte for byte the same with both switches on as with both off", async () => {
+  const replies = [{ calls: [tc("k", "press_key", { app: "Calculator", keys: ["Up", "Left", "Down", "Right"] })] }, { text: "Played." }];
+  const ins = "Play 2048: press up, left, down, right five times.";
+  const off = await requestsFor(ins, replies, false), on = await requestsFor(ins, replies, true);
+  assert.equal(off.length, 2);
+  assert.deepEqual(on, off);
+  assert.doesNotMatch(on.join(""), /done_message|in one turn/);
+});
+
+test("with a native tool the request carries only the notes and schemas that tool can use", async () => {
+  const [dark] = await requestsFor("Turn on dark mode.", [{ text: "Done." }], true);
+  assert.match(dark, /done_message/);
+  assert.match(dark, /Never set done_message while anything is left to do, check or read/, "the false-done rule stays");
+  assert.match(dark, /in one turn, in order/);
+  assert.doesNotMatch(dark, /rename_all|find_color|open_with/, "no combined action of a tool this request lacks");
+  const [rename] = await requestsFor("Rename the photos in the trip folder to trip-1, trip-2 and so on.", [{ text: "Done." }], true);
+  assert.match(rename, /files rename_all renames/);
+  assert.doesNotMatch(rename, /find_color|open_with/);
+  const [plain] = await requestsFor("Turn on dark mode.", [{ text: "Done." }], false);
+  assert.doesNotMatch(plain, /done_message|in one turn/, "off: nothing added");
 });

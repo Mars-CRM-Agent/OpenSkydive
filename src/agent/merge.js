@@ -1,5 +1,5 @@
 // Merged steps (off by default: config agent.mergeSteps, or OPENSKYDIVE_MERGE_STEPS=1): fewer model turns
-// per task. The planner is told to send every step it can already fully specify in one turn, and gets
+// per task. A request offering a native tool tells the planner to send every step it can already fully specify in one turn, and gets
 // combined actions that do in one call what took a call and a look each: textedit save_path + open_with,
 // files rename_all, quicktime find_color (native-tools/). Calls of one turn already run in order per app.
 // A batch stops early, so the model looks again before going on:
@@ -11,11 +11,15 @@ import { isNativeTool } from "./native-tools/index.js";
 
 export const mergeStepsOn = (settings, env = process.env) => settings?.mergeSteps === true || env.OPENSKYDIVE_MERGE_STEPS === "1";
 
-export const MERGE_NOTE = "\n\nFewer turns: when you already know the arguments of several steps, call them all in the same turn, in order; " +
-  "they run one after another, and the rest of a turn is cancelled when a step fails or the screen changes, so you look again then. " +
-  "Prefer one call that does several steps: textedit with save_path and open_with opens the saved file in a browser, files rename_all " +
-  "renames every file of a folder from a pattern, quicktime find_color jumps to the first frame of a colour. A step that sends, pays, " +
-  "buys, deletes, quits an app or asks for confirmation always goes in a turn of its own.";
+const HINTS = { textedit: "textedit save_path with open_with opens the saved file in an app", files: "files rename_all renames a whole folder from a pattern", quicktime: "quicktime find_color jumps to the first frame of a colour" };
+// The merge note for a request offering these tools, or "" when none is a native tool (nothing to merge safely).
+export function mergeNote(tools) {
+  const names = tools.map((t) => t.function?.name);
+  if (!names.some(isNativeTool)) return "";
+  const hints = names.filter((n) => HINTS[n]).map((n) => HINTS[n]);
+  return "\n\nCall steps whose arguments you already know in one turn, in order; the turn stops at a failed step or a screen change. " +
+    (hints.length ? `One call can do several steps: ${hints.join("; ")}. ` : "") + "A step that sends, pays, buys, deletes, quits or confirms goes in a turn of its own.";
+}
 
 // Extra properties and actions of the combined calls, merged into the native tool schemas.
 const COMBINED = {
