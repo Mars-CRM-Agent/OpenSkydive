@@ -366,6 +366,14 @@ final class HUDModel: ObservableObject {
     }
 
     /// An event belongs to the current run; before its id is known, any run that has not ended here.
+    /// A voice event of this bar's run, also once it ended: the spoken answer arrives after the final event (the voice
+    /// line is made from it), so an ended run of ours still speaks; another client's run never does.
+    func ownsVoice(_ run: String?) -> Bool {
+        guard let run else { return true }
+        if run == runID { return true }
+        return !foreign.contains(run) && (ended.contains(run) || run == lastRunID)
+    }
+
     func mine(_ run: String?) -> Bool {
         guard let run else { return true }
         if let runID { return run == runID }
