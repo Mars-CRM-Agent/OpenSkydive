@@ -30,6 +30,8 @@ pub struct AxNode {
     pub value: Option<String>,
     /// Supported action patterns, in the contract's names (`Invoke`, `Toggle`, ...).
     pub actions: Vec<&'static str>,
+    /// SelectionItem IsSelected: printed `(selected)` after the role, as the macOS helper does.
+    pub selected: bool,
 }
 
 /// Collapses line breaks and tabs, which would break the one-element-per-line format.
@@ -45,7 +47,7 @@ pub fn clean(s: &str) -> String {
     out.trim().to_string()
 }
 
-/// `\t\t17 button Five, ID: num5Button, Secondary Actions: Invoke`
+/// `\t\t17 button Five, ID: num5Button, Secondary Actions: Invoke`; a selected row is `3 list item (selected) a.txt`.
 pub fn format_line(depth: usize, index: usize, n: &AxNode) -> String {
     let mut parts: Vec<String> = Vec::new();
     let name = clean(&n.name);
@@ -68,6 +70,9 @@ pub fn format_line(depth: usize, index: usize, n: &AxNode) -> String {
     }
     let mut line = "\t".repeat(depth.min(MAX_DEPTH));
     line.push_str(&format!("{index} {}", role_noun(n.control_type)));
+    if n.selected {
+        line.push_str(" (selected)");
+    }
     if !parts.is_empty() {
         line.push(' ');
         line.push_str(&parts.join(", "));
@@ -122,6 +127,14 @@ mod tests {
         assert_eq!(role_noun(50040), "app bar");
         assert_eq!(role_noun(49999), "element");
         assert_eq!(role_noun(50041), "element");
+    }
+
+    #[test]
+    fn a_selected_item_says_so_after_its_role() {
+        let mut row = node(50007, "a.txt");
+        row.selected = true;
+        assert_eq!(format_line(2, 3, &row), "\t\t3 list item (selected) a.txt");
+        assert_eq!(format_line(0, 4, &node(50007, "b.txt")), "4 list item b.txt");
     }
 
     #[test]

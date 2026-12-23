@@ -50,6 +50,7 @@ export async function frontPlan(engine, args, hooks = {}) {
   // The payment check stands in front of this route too (consent/guard.js): it asks before the app comes forward.
   const checked = (name, send) => async (app, arg) => (x.checkStep ? x.checkStep(name, app, [arg], ([a]) => send(a)) : send(arg));
   fx.click = checked("click", async (target) => { await (await open()).click(target); return "ok"; });
+  if (args.window) await x.draftInto?.(args.app, { to: args.window, sure: true }); // openSession checks that title before anything is sent
   fx.type = checked("type", async (text) => (await open()).type(text));
   fx.key = checked("key", async (spec) => (await open()).key(spec));
   // One paste per type step: chunks would be separate cmd+V presses for nothing.

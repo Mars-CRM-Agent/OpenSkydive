@@ -4,6 +4,7 @@
 // client that went away, a closed command bar or an app that is not there all mean no.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
+import { nounOf } from "./act-text.js";
 import { spokenAnswer } from "./phrase.js";
 
 export const TIMEOUT_MS = 60_000;
@@ -12,17 +13,18 @@ const REPEAT_MS = 30_000; // a payment just refused is not asked again for an ou
 const AFTER_QUESTION_MS = 300; // speech counts from this long after the question stopped playing
 const NO_START_MS = 1200; // the same for an engine that cannot say when speech began
 
-// Who is acting: {run, client, signal, words}, set where a request enters (Runtime.call, AgentRun.exec).
+// Who is acting: {run, client, signal, words, said}: words of the user, never of a page or a model, set where a request enters (Runtime.call, AgentRun.exec).
 const scope = new AsyncLocalStorage();
 export const withConsentScope = (who, fn) => scope.run(who, fn);
 export const consentScope = () => scope.getStore() ?? {};
 
 /** Thrown instead of the step. Its message is what a model reads; `payment` ends a run (verify.js paymentStop). */
 export class PaymentDeclined extends Error {
-  constructor(reason, lang = "en") {
-    super(`payment not approved (${reason}): the user did not agree to this payment, so nothing was sent. Do not repeat it and do not look for another way to pay. Tell the user nothing was paid, and stop.`);
+  constructor(reason, lang = "en", kind = "payment") {
+    const noun = nounOf(kind), verb = { payment: "pay", deletion: "delete it", post: "post it", message: "send it" }[noun], done = { payment: "paid", deletion: "deleted", post: "posted", message: "sent" }[noun];
+    super(`${noun} not approved (${reason}): the user did not agree to this ${noun}, so nothing was ${kind === "payment" ? "sent" : "done"}. Do not repeat it and do not look for another way to ${verb}. Tell the user nothing was ${done}, and stop.`);
     this.code = "payment_declined";
-    this.payment = { reason, lang };
+    this.payment = { reason, lang, kind };
   }
 }
 
@@ -61,8 +63,8 @@ export class ConsentGate {
       who.signal?.addEventListener("abort", onAbort, { once: true });
       const done = (r) => { clearTimeout(timer); who.signal?.removeEventListener("abort", onAbort); resolve(r); };
       this.current = { id, done, askedAt: null, run: who.run ?? null, text: info.text, until: this.now() + this.timeoutMs,
-        event: { type: "consent", kind: "payment", consent_id: id, run_id: who.run ?? null, client: who.run ? null : who.client ?? null, text: info.text, lang: info.lang, action: info.action, amount: info.amount ? { value: info.amount.value, currency: info.amount.currency } : null, payee: info.payee ?? null, app: info.app } };
-      this.log(`consent: asked (${info.action}, amount ${info.amount ? "read" : "unclear"}, payee ${info.payee ? "read" : "unclear"}, ${info.why})`);
+        event: { type: "consent", kind: info.kind ?? "payment", consent_id: id, run_id: who.run ?? null, client: who.run ? null : who.client ?? null, text: info.text, lang: info.lang, action: info.action, amount: info.amount ? { value: info.amount.value, currency: info.amount.currency } : null, payee: info.payee ?? null, app: info.app } };
+      this.log(info.kind ? `consent: asked (${info.kind}, ${info.why})` : `consent: asked (${info.action}, amount ${info.amount ? "read" : "unclear"}, payee ${info.payee ? "read" : "unclear"}, ${info.why})`);
       this.cast(this.shown());
     });
     if (!res.allowed && res.reason === "declined") { this.refused.set(mark, this.now() + REPEAT_MS); if (this.refused.size > 50) this.refused.delete(this.refused.keys().next().value); }
@@ -90,7 +92,7 @@ export class ConsentGate {
     const c = this.current;
     if (!c || c.id !== id) return { answer: null, open: false };
     const late = c.askedAt != null && (Number.isFinite(startedAgo) ? this.now() - startedAgo >= c.askedAt + AFTER_QUESTION_MS : this.now() >= c.askedAt + NO_START_MS);
-    const answer = late ? spokenAnswer(text) : null;
+    const answer = late ? spokenAnswer(text, c.event.kind) : null;
     if (answer !== null) this.settle(id, answer, answer ? "agreed by voice" : "declined");
     else this.log(`consent: heard no answer (${late ? "not a plain yes or no" : "before the question ended"})`);
     return { answer, open: answer === null };

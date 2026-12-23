@@ -7,7 +7,7 @@ import { amounts, CHECKOUT_WORDS, key, labelKind, norm, RECURRING, TITLE, TOTALS
 
 const LINE = /^\s*(\d+)\s+(.*)$/;
 // Longest first, as roles are printed ("menu button", "radio button", "text field").
-const ROLES = ["pop up button", "pop-up button", "menu button", "radio button", "close button", "minimize button", "zoom button", "full screen button", "disclosure triangle", "check box", "checkbox", "combo box", "search text field", "secure text field", "text field", "text area", "edit", "tab item", "list item", "menu item", "menu bar", "menu", "hyperlink", "link", "button", "switch", "slider", "heading", "image", "text", "tab", "row", "cell", "group", "container", "html content", "document"];
+const ROLES = ["pop up button", "pop-up button", "menu button", "radio button", "close button", "minimize button", "zoom button", "full screen button", "disclosure triangle", "check box", "checkbox", "combo box", "search text field", "secure text field", "text field", "text area", "edit", "tab item", "list item", "tree item", "data item", "menu item", "menu bar", "menu", "hyperlink", "link", "button", "switch", "slider", "heading", "image", "text", "tab", "row", "cell", "group", "container", "html content", "document"];
 // Controls a click only selects, opens or focuses. Anything else at an index can act.
 const PASSIVE = new Set(["radio button", "close button", "minimize button", "zoom button", "full screen button", "disclosure triangle", "check box", "checkbox", "combo box", "search text field", "secure text field", "text field", "text area", "edit", "tab item", "tab", "menu bar", "menu", "pop up button", "pop-up button", "slider", "switch"]);
 
@@ -18,7 +18,10 @@ const labelOf = (rest, role) => {
   return norm(bare.replace(/^\s*(?:Description|Value): /, "").split(", ID: ")[0]);
 };
 
-/** One element of an accessibility dump: {index, role, label, value}. */
+// A button without a name: its tooltip, else an identifier that says what it does.
+const hintOf = (rest) => norm(/, Help: (.*?)(?:, (?:Secondary Actions|ID|URL): |$)/.exec(rest)?.[1]) || (/, ID: ([\w.:-]*)/.exec(rest)?.[1] ?? "").match(/(?:^|[^a-z])(send|delete|trash)(?:[^a-z]|button|$)/i)?.[1]?.toLowerCase() || "";
+
+/** One element of an accessibility dump: {index, role, depth, selected, label, value, disabled}. */
 export function axItems(dump) {
   const out = [];
   for (const raw of String(dump ?? "").split("\n")) {
@@ -27,7 +30,7 @@ export function axItems(dump) {
     if (m[2] === "menu bar") break; // the app's menus name payments nobody is making
     const role = ROLES.find((r) => m[2] === r || m[2].startsWith(`${r} `) || m[2].startsWith(`${r},`)) ?? null;
     const value = norm(/(?:^|, |\s)Value: (.*?)(?:, (?:Help|ID|Secondary Actions|Description): |$)/.exec(m[2])?.[1]);
-    out.push({ index: Number(m[1]), role, label: labelOf(m[2], role), value, disabled: /\(disabled\)|\bdisabled\b/i.test(m[2].split(", ID:")[0]) });
+    out.push({ index: Number(m[1]), role, depth: /^\s*/.exec(raw)[0].length, selected: /^[^"]*\((?:[^()]*, )?selected[,)]/.test(m[2]), label: labelOf(m[2], role) || hintOf(m[2]), value, disabled: /\(disabled\)|\bdisabled\b/i.test(m[2].split(", ID:")[0]) });
   }
   return out;
 }
@@ -54,7 +57,7 @@ export function fromOcr(shot, { title = "" } = {}) {
   }
   const ordered = sorted.flatMap((r) => r.list.sort((a, b) => a.x - b.x));
   const items = ordered.map((b) => ({ index: null, role: null, label: norm(b.text), value: "", box: b }));
-  return finish({ source: "ocr", title: norm(title), url: "", items, lines: items.map((i) => i.label), thin: items.length === 0, width: shot?.width });
+  return finish({ source: "ocr", title: norm(title), url: "", items, lines: items.map((i) => i.label), thin: items.length === 0, width: shot?.width, height: shot?.height });
 }
 
 function finish(p) {

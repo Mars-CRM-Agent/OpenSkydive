@@ -1,10 +1,14 @@
-// The payment check in front of every input an executor sends (docs/payment-consent.md). It wraps the input methods
+// The check in front of every input an executor sends (docs/payment-consent.md): payments here, and deletions, public posts and messages in act.js. It wraps the input methods
 // and the helper's own input requests, as guard.js does for high-risk apps, so every way in passes it: act and its
 // batches, coordinate clicks, keys, typed line breaks, drags, the built-in planners, live models, delegated and MCP
 // agents, repeats. The foreground route (frontplan.js) and Shortcuts call `checkStep` / `checkNamed` themselves.
 // The words on the page decide, never what a model says about its step. A step that may pay waits for gate.js; after
 // the user agrees, the window is read again and only the same button, amount, payee and page goes through.
 import { AsyncLocalStorage } from "node:async_hooks";
+import { Acts } from "./act.js";
+import { actSight } from "./act-see.js";
+import { actQuestion } from "./act-text.js";
+import { actKind } from "./act-words.js";
 import { PaymentDeclined, consentScope } from "./gate.js";
 import { Looks, plainApp } from "./look.js";
 import { amountOf, isPassive, itemAt, payeeOf, sameLabel } from "./page.js";
@@ -58,6 +62,10 @@ export function consentInputs(x, gate, { log = () => {} } = {}) {
     const size = x.lastSize?.(app);
     return size?.width && page.width ? [(p[0] * page.width) / size.width, (p[1] * page.width) / size.width] : p;
   };
+
+  const acts = new Acts(), sight = actSight(x, { acts, looks, reread, liveLabel, toFrame, scope: consentScope });
+  // The engine says which chat or search box the next text goes into (chatguard.js).
+  x.draftInto = async (app, where) => { if (where) acts.drafts.into(await idOf(app), where); };
 
   // What the step aims at and the page it is on, or null when it cannot pay.
   async function see(method, app, id, [target, more]) {
@@ -122,26 +130,31 @@ export function consentInputs(x, gate, { log = () => {} } = {}) {
   async function step(method, app, given, send) {
     const id = await idOf(app), token = typeof given[0] === "string" && /^(?:click|scroll)$/.test(method) ? TOKEN.exec(given[0]) : null;
     let args = token ? [Number(token[1]), ...given.slice(1)] : given;
-    if (gate.pending && (method === "drawFront" || OWN.test(String(app ?? "").trim()))) throw new Error("OpenSkydive is asking the user about a payment; nothing was sent. Wait for the user's answer.");
-    if (Number.isInteger(args[0]) && (method === "click" || method === "scroll") && looks.moved(id)) throw new Error(`the elements of ${app} were renumbered while the user was asked about a payment; nothing was sent. Observe the app again.`);
+    if (gate.pending && (method === "drawFront" || OWN.test(String(app ?? "").trim()))) throw new Error("OpenSkydive is asking the user about a step; nothing was sent. Wait for the user's answer.");
+    if (Number.isInteger(args[0]) && (method === "click" || method === "scroll") && looks.moved(id)) throw new Error(`the elements of ${app} were renumbered while the user was asked about a step; nothing was sent. Observe the app again.`);
     try {
       if (method === "scroll" || method === "drawFront") return await send(given);
-      let want = await assess(method, app, id, args);
-      if (!want) return await send(given);
+      const pays = await assess(method, app, id, args), seen = pays ? {} : await sight(method, app, id, args);
+      let want = pays ?? (seen.act && !seen.act.clear ? seen.act : null);
+      if (!want) { const r = await send(seen.act ? seen.act.args : given); acts.sent(id, method, args, seen.t, seen.act); return r; }
+      const kind = want.kind, look = (a, w) => (kind ? sight(method, app, id, a, w).then((s) => s.act ?? null) : assess(method, app, id, a, w)), words = (w, lang) => (kind ? actQuestion : question)(w, lang);
       for (let round = 0, changed = false; want; round++, changed = true) {
         const lang = langOf(consentScope().words, want.said);
-        if (round >= ROUNDS) throw new PaymentDeclined("changed", lang);
-        const r = await gate.ask({ ...want, changed, lang, text: question({ ...want, changed }, lang) });
-        if (!r.allowed) throw new PaymentDeclined(r.reason, lang);
-        const now = await assess(method, app, id, want.args, want);
-        if (!now) throw new Error("the page changed while the user was asked about the payment; nothing was sent. Observe the app again.");
+        if (round >= ROUNDS) throw new PaymentDeclined("changed", lang, kind);
+        const r = await gate.ask({ ...want, changed, lang, text: words({ ...want, changed }, lang) });
+        looks.shots.delete(id);
+        if (!r.allowed) throw new PaymentDeclined(r.reason, lang, kind);
+        const now = await look(want.args, want);
+        if (!now) throw new Error("the page changed while the user was asked about this step; nothing was sent. Observe the app again.");
         args = now.args;
         if (now.mark === want.mark && now.title === want.title) break;
-        log("consent: the payment changed after the answer; asking again");
+        log("consent: the step changed after the answer; asking again");
         want = now;
       }
-      if (consentScope().signal?.aborted) throw new PaymentDeclined("stopped", want.lang);
-      return await send(args);
+      if (consentScope().signal?.aborted) throw new PaymentDeclined("stopped", langOf(consentScope().words, want.said), kind);
+      const r = await send(args);
+      acts.sent(id, method, args, seen.t, kind ? want : null);
+      return r;
     } finally { looks.touched(id); }
   }
   x.checkStep = (method, app, args, send) => (inside.getStore() ? send(args) : step(method, app, args, (a) => inside.run(true, () => send(a))));
@@ -162,11 +175,14 @@ export function consentInputs(x, gate, { log = () => {} } = {}) {
   return x;
 }
 
-/** A step known only by its name (a Shortcut): asked about when the name says it pays. */
+/** A step known only by its name (a Shortcut): asked about when the name says it pays, deletes, posts or sends. */
 export async function checkNamed(gate, name, app) {
-  const kind = labelKind(name);
-  if (!gate || (kind !== "pay" && kind !== "bare" && !/支付|付款|转账|轉帳|充值|打赏|\b(?:pay|payment|transfer|donate|top[- ]?up)\b/i.test(String(name)))) return;
-  const lang = langOf(consentScope().words, name), info = { action: actionOf(name), amount: null, payee: null, app, why: "a named automation", mark: `${app}|${labelKey(name)}` };
-  const r = await gate.ask({ ...info, lang, text: question(info, lang) });
-  if (!r.allowed) throw new PaymentDeclined(r.reason, lang);
+  if (!gate) return;
+  const pays = ["pay", "bare"].includes(labelKind(name)) || /支付|付款|转账|轉帳|充值|打赏|\b(?:pay|payment|transfer|donate|top[- ]?up)\b/i.test(String(name));
+  const kind = pays ? undefined : { delete: "delete", remove: "delete", publish: "publish", send: "message" }[actKind(name)];
+  if (!pays && !kind) return;
+  const lang = langOf(consentScope().words, name), why = "a named automation", mark = `${app}|${labelKey(name)}`;
+  const info = kind ? { kind, action: kind, what: name, text: name, to: null, app, why, mark } : { action: actionOf(name), amount: null, payee: null, app, why, mark };
+  const r = await gate.ask({ ...info, lang, text: (kind ? actQuestion : question)(info, lang) });
+  if (!r.allowed) throw new PaymentDeclined(r.reason, lang, kind);
 }
