@@ -4,10 +4,16 @@
 // promise to new allocations, RAM plus page file) covers the build's peak with room to spare.
 //   OPENSKYDIVE_WIN_MIN_COMMIT_GIB  override the threshold (GiB)
 
-/** Peak commit the Windows build adds, measured on the ROG during the v0.1.49 prepare. */
-export const BUILD_PEAK_GIB = 16;
-/** Free commit needed before the build starts: the peak plus headroom for everything else on the host. */
-export const MIN_FREE_COMMIT_GIB = 28;
+/**
+ * Peak commit of the build's own processes (cargo, rustc, dotnet, MSBuild, node, ISCC), rounded up. Measured on the
+ * ROG on 2026-12-24 for v0.1.49, sampled every 5 s: 2.2 GiB before the build, 5.0 GiB at the peak (rustc 2.4 GiB).
+ */
+export const BUILD_PEAK_GIB = 5;
+/**
+ * Free commit needed before the build starts: the peak plus room for the rest of the host, which moved free commit
+ * by up to 30 GiB in five minutes during the same measurement (WSL and emulators growing and shrinking).
+ */
+export const MIN_FREE_COMMIT_GIB = 20;
 export const RETRY_MS = 60_000;
 export const WAIT_MS = 30 * 60_000;
 
