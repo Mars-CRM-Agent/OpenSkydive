@@ -32,83 +32,6 @@ struct SoundGate {
     }
 }
 
-/// Watches an Apple speech take for speech-level microphone audio that produces no partial or utterance (issue #136):
-/// tracks active speech in a sliding `windowSeconds` window, resets after `quietResetSeconds` of quiet when below
-/// `minSpeechSeconds` so sparse clicks never accumulate, and triggers `due()` after `minSpeechSeconds` of speech
-/// in the window and `waitSeconds` elapsed with no words.
-struct SilentSpeechWatch {
-    static let minSpeechSeconds: TimeInterval = 1.2
-    static let waitSeconds: TimeInterval = 4.5
-    static let windowSeconds: TimeInterval = 6.0
-    static let quietResetSeconds: TimeInterval = 2.0
-    private var samples: [(at: Date, dt: TimeInterval)] = []
-    private var floor: CGFloat = 0.02
-    private var firstSpeech: Date?
-    private var lastSound: Date?
-    private var lastSample: Date?
-    private var disabled = true
-
-    mutating func reset(enabled: Bool) {
-        samples.removeAll()
-        floor = 0.02
-        firstSpeech = nil
-        lastSound = nil
-        lastSample = nil
-        disabled = !enabled
-    }
-
-    mutating func noteWords() { disabled = true }
-
-    mutating func hadSpeech(at now: Date = Date()) -> Bool {
-        guard !disabled else { return false }
-        prune(at: now)
-        return windowSpeech() >= Self.minSpeechSeconds
-    }
-
-    mutating func hear(_ level: CGFloat, at now: Date = Date()) {
-        guard !disabled else { return }
-        prune(at: now)
-        floor = level < floor ? level : floor + (level - floor) * 0.002
-        if level > max(0.08, floor * 3) {
-            if firstSpeech == nil { firstSpeech = now }
-            lastSound = now
-            if let prev = lastSample {
-                let dt = now.timeIntervalSince(prev)
-                if dt > 0, dt <= 0.5 { samples.append((now, dt)) }
-            }
-        } else if let last = lastSound, now.timeIntervalSince(last) >= Self.quietResetSeconds, windowSpeech() < Self.minSpeechSeconds {
-            samples.removeAll()
-            firstSpeech = nil
-            lastSound = nil
-        }
-        lastSample = now
-    }
-
-    mutating func due(at now: Date = Date()) -> TimeInterval? {
-        guard !disabled else { return nil }
-        prune(at: now)
-        if samples.isEmpty { firstSpeech = nil; return nil }
-        if let last = lastSound, now.timeIntervalSince(last) >= Self.quietResetSeconds, windowSpeech() < Self.minSpeechSeconds {
-            samples.removeAll()
-            firstSpeech = nil
-            lastSound = nil
-            return nil
-        }
-        guard let start = firstSpeech, windowSpeech() >= Self.minSpeechSeconds else { return nil }
-        let elapsed = now.timeIntervalSince(start)
-        return elapsed >= Self.waitSeconds ? elapsed : nil
-    }
-
-    private mutating func prune(at now: Date) {
-        samples.removeAll { now.timeIntervalSince($0.at) > Self.windowSeconds }
-        if samples.isEmpty, lastSound == nil || now.timeIntervalSince(lastSound!) >= Self.quietResetSeconds {
-            firstSpeech = nil
-        }
-    }
-
-    private func windowSpeech() -> TimeInterval { samples.reduce(0) { $0 + $1.dt } }
-}
-
 extension SpeechInput {
     /// Voice-mode timing (lengths and seconds only, never the words): `log stream --predicate 'category == "voice"'`.
     static let log = Logger(subsystem: "fun.brezza.openskydive.app", category: "voice")
@@ -119,10 +42,6 @@ extension SpeechInput {
 
     static func logSend(_ text: String, quiet: TimeInterval, words: TimeInterval) {
         note(String(format: "send %d chars after %.2f s quiet (no new words for %.2f s)", text.count, quiet, words))
-    }
-
-    static func logNoWords(_ elapsed: TimeInterval) {
-        note(String(format: "no words after %.2f s of speech-level audio", elapsed))
     }
 
     /// Scripted checks also get the lines in OPENSKYDIVE_VOICE_LOG: the unified log drops a busy process's lines.

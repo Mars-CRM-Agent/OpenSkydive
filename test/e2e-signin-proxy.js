@@ -6,6 +6,7 @@
 //   1. OPENSKYDIVE_PROXY=off: the browser leg finishes, the exchange cannot reach the server, and the callback
 //      page says so; the service log names the stage ("sign-in failed at network").
 //   2. OPENSKYDIVE_PROXY=<the proxy>: the same sign-in finishes, and the proxy carried the exchange.
+//   3. The proxy drops the first token call (a VPN losing one connection): the service tries again and finishes.
 // Waits its turn in the live-test queue (it starts services; it drives no app).
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -22,10 +23,14 @@ await liveSetup("test/e2e-signin-proxy.js", []);
 const fake = await fakeAccountServer({}).start();
 const fakePort = new URL(fake.base).port;
 const seen = [];
+// Token calls the proxy still has to drop, by path: a plain proxy request names it, and the fake's plain HTTP shows it
+// inside a CONNECT tunnel too (one the service may already hold open from an earlier call).
+let dropToken = 0;
 // Node tunnels with CONNECT, or (Node 26) sends an http:// URL as a plain proxy request: serve both, to the fake.
 const proxy = http.createServer((req, res) => {
   const target = new URL(req.url);
   seen.push(target.host);
+  if (target.pathname.endsWith("/device/token") && dropToken > 0) { dropToken--; req.socket.destroy(); return; }
   const up = http.request({ host: "127.0.0.1", port: target.port, path: target.pathname + target.search, method: req.method, headers: req.headers }, (r) => {
     res.writeHead(r.statusCode, r.headers);
     r.pipe(res);
@@ -35,7 +40,11 @@ const proxy = http.createServer((req, res) => {
 });
 proxy.on("connect", (req, sock, head) => {
   seen.push(req.url);
-  const up = net.connect(Number(req.url.split(":").pop()), "127.0.0.1", () => { sock.write("HTTP/1.1 200 Connection Established\r\n\r\n"); up.write(head); up.pipe(sock); sock.pipe(up); });
+  const up = net.connect(Number(req.url.split(":").pop()), "127.0.0.1", () => { sock.write("HTTP/1.1 200 Connection Established\r\n\r\n"); up.write(head); up.pipe(sock); });
+  sock.on("data", (d) => {
+    if (dropToken > 0 && d.includes("/device/token")) { dropToken--; sock.destroy(); up.destroy(); return; }
+    up.write(d);
+  });
   up.on("error", () => sock.destroy());
   sock.on("error", () => up.destroy());
 });
@@ -74,11 +83,12 @@ async function start(proxySetting) {
 
 // The app's step (POST /account/login), then the browser's: the website (reached directly, as the browser's own
 // route does) approves and sends it back to the loopback callback.
-async function signIn(s) {
+async function signIn(s, { drop = 0 } = {}) {
   const { url } = await fetch(`${s.base}/account/login`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then((r) => r.json());
   const site = new URL(url);
   site.host = `127.0.0.1:${fakePort}`;
   const back = (await fetch(site, { redirect: "manual" })).headers.get("location");
+  dropToken = drop;
   const page = await fetch(back, { headers: { "accept-language": "en" } });
   return { status: page.status, html: await page.text() };
 }
@@ -96,4 +106,9 @@ check("the service log names the proxy it uses", /proxy: http:\/\/127\.0\.0\.1:\
 check("the proxy carried the account calls", seen.some((h) => h.startsWith("osd-fake.test:")), JSON.stringify(seen));
 const me = await fetch(`${viaProxy.base}/account`).then((r) => r.json());
 check("the service is signed in", me.signed_in === true);
+
+const flaky = await start(`http://127.0.0.1:${proxy.address().port}`);
+const c = await signIn(flaky, { drop: 1 });
+check("a token call the proxy dropped is tried again and the sign-in finishes", c.status === 200 && /OpenSkydive is connected/.test(c.html), `status ${c.status}`);
+check("the service log names the retry", /code exchange try 1 did not reach the server/.test(flaky.log()) && !/sign-in failed/.test(flaky.log()), flaky.log().slice(-400));
 await done(failures ? 1 : 0);

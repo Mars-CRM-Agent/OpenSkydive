@@ -226,13 +226,13 @@ public sealed partial class OnboardingWindow
     }
 
     internal static Border CreateSceneRow(
-        List<(Border Row, Border Bar, FrameworkElement Icon, TextBlock Title)> list,
+        List<(Border Row, FrameworkElement Icon, TextBlock Title)> list,
         FrameworkElement lead, string title, int sceneIndex, double textMaxWidth, Action<int> onPick)
     {
         var titleBlock = new TextBlock
         {
             Text = title, FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.Medium,
-            Foreground = new SolidColorBrush(Secondary), TextWrapping = TextWrapping.Wrap,
+            Foreground = new SolidColorBrush(RowInactive), TextWrapping = TextWrapping.Wrap,
             MaxWidth = textMaxWidth, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center
         };
         var row = new Grid { ColumnSpacing = 14 };
@@ -241,17 +241,9 @@ public sealed partial class OnboardingWindow
         lead.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(lead, 0); row.Children.Add(lead);
         Grid.SetColumn(titleBlock, 1); row.Children.Add(titleBlock);
-        var bar = new Border
-        {
-            Height = 2, Width = 0, CornerRadius = new CornerRadius(1),
-            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(0, 8, 0, 0), Background = new SolidColorBrush(Ember)
-        };
-        var content = new StackPanel();
-        content.Children.Add(row); content.Children.Add(bar);
-        var wrap = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(20, 16, 20, 12), Child = content };
+        var wrap = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(20, 19, 20, 19), Child = row };
         wrap.PointerPressed += (_, _) => onPick(sceneIndex);
-        list.Add((wrap, bar, lead, titleBlock));
+        list.Add((wrap, lead, titleBlock));
         return wrap;
     }
 }

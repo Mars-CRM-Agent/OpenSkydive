@@ -10,6 +10,8 @@ struct VoicePage: View {
     var permissions: () -> Void
     var next: () -> Void
     @StateObject private var model = OnboardingVoiceModel()
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var voiceKey: String { (VoiceKey(rawValue: settings.voiceKey) ?? .standard).symbol }
     private var prompts: [(String, String)] {
@@ -58,8 +60,8 @@ struct VoicePage: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.06)))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.white.opacity(0.09)))
+                .background(RoundedRectangle(cornerRadius: 14)
+                    .fill(Onb.surfaceFill(0.11, reduceTransparency: reduceTransparency, highContrast: contrast == .increased)))
             }
             Text("Mars Voice bills 0.08 credits/sec only while listening. Listening stops automatically when you finish or after 12 s of silence.")
                 .font(.system(size: 11)).foregroundStyle(Onb.secondary)

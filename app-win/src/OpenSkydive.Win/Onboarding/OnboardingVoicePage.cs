@@ -227,9 +227,7 @@ internal sealed partial class OnboardingVoicePage : IDisposable
         return new Border
         {
             CornerRadius = new CornerRadius(14),
-            Background = new SolidColorBrush(Color.FromArgb(16, 255, 255, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)),
-            BorderThickness = new Thickness(1),
+            Background = new SolidColorBrush(OnboardingWindow.SurfaceFill(28)),
             Padding = new Thickness(14, 10, 12, 10),
             Child = row
         };

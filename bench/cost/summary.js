@@ -6,11 +6,13 @@
 //
 // Active minute = a run's wall time (POST to the run's end), so a slow model is not made cheap by
 // spreading the same tokens over more minutes: CNY per successful task is the first column to read.
+// Failed calls, the waits before their retries and hung requests are taken out (outage.js), reported as outage_s.
 // Own-key cost: the vendor's list price (DeepSeek at its peak rate), cached tokens at the cache price.
 // Hosted (ember, flare, blaze): credits at list x3 with cached input billed at the cached rate
 // (production OPENSKYDIVE_CACHE_BILLING=on since 2026-12-21), plus full-priced for comparison; CNY at the Starter rate.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { outageMs, stallMs } from "./outage.js";
 import { CNY_PER_CREDIT, HOSTED, costCny, hostedCredits } from "./prices.js";
 
 const args = process.argv.slice(2);
@@ -34,8 +36,9 @@ export function summarize(list) {
     const model = rs[0]?.model ?? all[0].model;
     const hosted = HOSTED[provider];
     const upstream = hosted?.upstream ?? model;
-    const u = { input: sum(rs.map((r) => r.usage?.input)), cached: sum(rs.map((r) => r.usage?.cached)), output: sum(rs.map((r) => r.usage?.output)), requests: sum(rs.map((r) => r.usage?.requests)), bytes: sum(rs.map((r) => r.usage?.bytes)) };
-    const minutes = sum(rs.map((r) => r.run_ms)) / 60000;
+    const u = { input: sum(rs.map((r) => r.usage?.input)), cached: sum(rs.map((r) => r.usage?.cached)), output: sum(rs.map((r) => (r.usage?.output ?? 0) + (r.usage?.thoughts ?? 0))), requests: sum(rs.map((r) => r.usage?.requests)), bytes: sum(rs.map((r) => r.usage?.bytes)) };
+    const outage = sum(rs.map((r) => outageMs(r.trace))) + stallMs(rs.map((r) => r.trace));
+    const minutes = (sum(rs.map((r) => r.run_ms)) - outage) / 60000;
     const passes = rs.filter((r) => r.pass).length;
     const own = costCny(upstream, u);
     const credits = hosted ? hostedCredits(upstream, u) : null;
@@ -46,7 +49,7 @@ export function summarize(list) {
       label, provider, model: hosted ? `${hosted.name} (${upstream})` : model, runs: rs.length, harness_errors: all.length - rs.length,
       passes, success: r2(passes / Math.max(1, rs.length), 3), false_done: rs.filter((r) => r.false_done).length, timeouts: rs.filter((r) => r.timed_out).length,
       per_scenario: perScenario, median_run_s: r2(med(rs.map((r) => r.run_ms)) / 1000, 1), median_pass_s: r2(med(rs.filter((r) => r.pass).map((r) => r.pass_ms)) / 1000, 1),
-      active_min: r2(minutes, 2), calls_per_min: r2(u.requests / minutes, 1), latency_s: r2(sum(rs.map((r) => r.model_ms)) / Math.max(1, u.requests) / 1000, 2),
+      active_min: r2(minutes, 2), outage_s: r2(outage / 1000, 1), calls_per_min: r2(u.requests / minutes, 1), latency_s: r2((sum(rs.map((r) => r.model_ms)) - outage) / Math.max(1, u.requests) / 1000, 2),
       tokens_per_min: { input: Math.round(u.input / minutes), cached: Math.round(u.cached / minutes), output: Math.round(u.output / minutes) },
       tokens_per_run: Math.round((u.input + u.output) / Math.max(1, rs.length)), kib_per_run: Math.round(u.bytes / 1024 / Math.max(1, rs.length)),
       own_key_cny_per_min: r2(own / minutes, 3), own_key_min_per_10_cny: r2(10 / (own / minutes), 1), own_key_cny_per_pass: r2(own / Math.max(1, passes), 3),

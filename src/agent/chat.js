@@ -189,20 +189,23 @@ const sleepFor = (ms, signal) => new Promise((ok, fail) => {
 // Token use of one response, from the usage object of the OpenAI format and its common variants:
 // cached prompt tokens as prompt_tokens_details.cached_tokens (OpenAI, Gemini, Doubao) or
 // prompt_cache_hit_tokens (DeepSeek); reasoning as completion_tokens_details.reasoning_tokens.
+// thoughts: tokens total_tokens counts beyond prompt and completion (Gemini's thinking), billed as output on top of it.
 // A response without usage counts as one request with unknown tokens (reported 0).
 export function readUsage(u) {
   const n = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const thoughts = n(u?.total_tokens - n(u?.prompt_tokens) - n(u?.completion_tokens));
   return {
     requests: 1, reported: u ? 1 : 0,
     input: n(u?.prompt_tokens),
     cached: n(u?.prompt_tokens_details?.cached_tokens ?? u?.prompt_cache_hit_tokens),
     output: n(u?.completion_tokens),
     reasoning: n(u?.completion_tokens_details?.reasoning_tokens),
+    thoughts,
     image: n(u?.prompt_tokens_details?.image_tokens),
   };
 }
 
-export const emptyUsage = () => ({ requests: 0, reported: 0, input: 0, cached: 0, output: 0, reasoning: 0, image: 0, bytes: 0 });
+export const emptyUsage = () => ({ requests: 0, reported: 0, input: 0, cached: 0, output: 0, reasoning: 0, thoughts: 0, image: 0, bytes: 0 });
 
 export function addUsage(sum, u) {
   for (const k of Object.keys(emptyUsage())) sum[k] = (sum[k] ?? 0) + (u?.[k] ?? 0);

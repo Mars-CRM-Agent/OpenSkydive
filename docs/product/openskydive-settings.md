@@ -27,12 +27,13 @@ Three macOS permissions are requested during onboarding:
 
 - **Open / close command bar:** `Ctrl+Space` on macOS, `Ctrl+Alt+Space` on Windows (defaults; customizable in Settings → Shortcuts).
   Clicking the Dock icon also toggles the command bar.
-- **Voice input:** tap Left Control anywhere to start speaking, or hold Left Control while speaking
-  (customizable in Settings). OpenSkydive supports local voice models (Whisper, SenseVoice, Parakeet)
+- **Voice input:** tap Left Control (macOS) or Left Alt (Windows) anywhere to start speaking, or hold it while speaking
+  (customizable in Settings, or by telling OpenSkydive e.g. "change voice key to Right Ctrl"). OpenSkydive supports local voice models (Whisper, SenseVoice, Parakeet)
   downloadable directly in Settings → Voice, plus editable voice vocabulary replacements and optional
   rewrite before sending.
 - **Steer or stop a run:** type or speak a new message while a task runs to steer it immediately;
-  press `Ctrl+Option+Esc` (default) to stop a run at any time.
+  press `Ctrl+Option+Esc` (macOS) or `Ctrl+Alt+Esc` (Windows) to stop a run at any time.
+- **Change shortcuts by typing or speaking:** say e.g. "把语音键改成右 Ctrl", "把打开命令条改成 Alt+空格", "快捷键恢复默认" or "改回去" to undo. The stop shortcut cannot be cleared, and conflicts are rejected with a suggestion.
 
 ## Models, vision and deciding agents
 <!-- keywords: 模型,视觉,視覺,本地模型,gemini,live,视频流,視訊串流,ollama,lm studio,qwen,claude,antigravity,decider,model,vision,planner,provider,api key,streaming -->

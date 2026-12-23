@@ -89,7 +89,8 @@ Targets:
 - `orca`: `orca agent send` into the bot's Home Chat (or the chat id in `chat`, from `orca bot chats`), with the
   batch's notes as the text (words first, then the absolute image paths a bot on the same computer opens). A bot
   name said aloud matches the one bot whose name contains it. Needs the orca CLI (`point.forward.orcaCli` sets its
-  path); `orca orchestration send` is not used, since it needs a sending Orca terminal an app does not have.
+  path; on Windows it must be `orca.exe`, not `orca.cmd`); `orca orchestration send` is not used,
+  since it needs a sending Orca terminal an app does not have.
 - `terminal`: `orca terminal send` into the one live Orca terminal whose title contains `to` (or a `term_…`
   handle), as one line and Enter: the words, then the newest marked image and `notes.md` as absolute paths. One
   line, because a terminal runs what it gets line by line.

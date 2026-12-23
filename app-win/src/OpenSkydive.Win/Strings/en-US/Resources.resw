@@ -88,7 +88,9 @@
   <data name="Shortcuts_Stop" xml:space="preserve"><value>Stop the current task</value></data>
   <data name="Shortcuts_VoiceKey" xml:space="preserve"><value>Voice input key</value></data>
   <data name="Shortcuts_VoiceKeyDetail" xml:space="preserve"><value>Tap to talk and tap again to send, or hold while speaking.</value></data>
-  <data name="Shortcuts_Hint" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). Tap Left Ctrl on its own, anywhere, to open the bar and start talking; tap again to send. Or hold Left Ctrl while you talk and let go to send. While a task runs, a tap stops it and opens the bar for a new instruction. Esc in the bar stops listening, then the task.</value></data>
+  <data name="Shortcuts_Hint" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). Tap Left Alt on its own, anywhere, to open the bar and start talking; tap again to send. Or hold Left Alt while you talk and let go to send. While a task runs, a tap stops it and opens the bar for a new instruction. Esc in the bar stops listening, then the task.</value></data>
+  <data name="Shortcuts_HintFmt" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). Tap {0} on its own, anywhere, to open the bar and start talking; tap again to send. Or hold {0} while you talk and let go to send. While a task runs, a tap stops it and opens the bar for a new instruction. Esc in the bar stops listening, then the task.</value></data>
+  <data name="Shortcuts_HintOff" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). The voice key is off; click the waveform in the bar to speak. Esc in the bar stops listening, then the task.</value></data>
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>Restore default shortcuts</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows Speech</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>Voice feedback</value></data>
@@ -293,9 +295,14 @@
   <data name="Shortcuts_Press" xml:space="preserve"><value>Press a shortcut…</value></data>
   <data name="Shortcuts_Taken" xml:space="preserve"><value>{0} is taken by another app. Pick another shortcut.</value></data>
   <data name="Key_LeftCtrl" xml:space="preserve"><value>Left Ctrl</value></data>
+  <data name="Key_RightCtrl" xml:space="preserve"><value>Right Ctrl</value></data>
   <data name="Key_LeftAlt" xml:space="preserve"><value>Left Alt</value></data>
   <data name="Key_RightAlt" xml:space="preserve"><value>Right Alt</value></data>
   <data name="Key_Off" xml:space="preserve"><value>Off</value></data>
+  <data name="VoiceKeyNotice_Title" xml:space="preserve"><value>Voice key is now Left Alt</value></data>
+  <data name="VoiceKeyNotice_Body" xml:space="preserve"><value>To avoid conflicts with everyday Ctrl shortcuts, the default voice key moved to Left Alt. You can switch back in Settings or say "change voice key back to Left Ctrl".</value></data>
+  <data name="VoiceKeyNotice_GotIt" xml:space="preserve"><value>Got it</value></data>
+  <data name="VoiceKeyNotice_KeepLeftCtrl" xml:space="preserve"><value>Use Left Ctrl</value></data>
   <data name="Demo_Groceries" xml:space="preserve"><value>Groceries</value></data>
   <data name="Demo_Notes" xml:space="preserve"><value>Notes</value></data>
   <data name="Demo_Bread" xml:space="preserve"><value>Bread</value></data>
@@ -803,10 +810,17 @@
   <data name="Account_DeleteNeedCode" xml:space="preserve"><value>Enter the code we sent you.</value></data>
   <data name="Account_DeleteBadCode" xml:space="preserve"><value>The code is wrong or expired. Send a new one.</value></data>
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
-  <data name="Voice_NeedsPlan" xml:space="preserve"><value>Voice feedback needs a signed-in plan</value></data>
-  <data name="Voice_Unavailable" xml:space="preserve"><value>Voice feedback is unavailable right now</value></data>
-  <data name="Voice_NoWords" xml:space="preserve"><value>Microphone hears sound, but Windows speech produced no text. Download a local model (like X-ASR) or switch voice engine in OpenSkydive Settings › Voice.</value></data>
-  <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>Windows speech heard no words · switched to {0}, please speak again</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>Let connected agents control browsers</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.</value></data>
+  <data name="VoiceOutput_Header" xml:space="preserve"><value>Voice output</value></data>
+  <data name="VoiceOutput_Default" xml:space="preserve"><value>Default voice</value></data>
+  <data name="VoiceOutput_Female" xml:space="preserve"><value>Female</value></data>
+  <data name="VoiceOutput_Male" xml:space="preserve"><value>Male</value></data>
+  <data name="Voice_NeedsPlan" xml:space="preserve"><value>Voice feedback needs a signed-in plan</value></data>
+  <data name="Voice_Unavailable" xml:space="preserve"><value>Voice feedback is unavailable right now</value></data>
+  <data name="VoiceOutput_Voices" xml:space="preserve"><value>Voices</value></data>
+  <data name="VoiceOutput_Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="VoiceOutput_Doubao" xml:space="preserve"><value>Doubao</value></data>
+  <data name="VoiceOutput_SignIn" xml:space="preserve"><value>Sign in to hear the voices</value></data>
+  <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars speaks in this voice. You can also just say "switch to a female voice", "switch to a male voice" or a voice's name, such as "switch to Cedar". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.</value></data>
 </root>
