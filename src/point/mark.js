@@ -24,7 +24,7 @@ export const MARK_HELP = "Draw on the user's screen like a pen, in red, for a fe
 
 // The board items, in the coordinates of the last look's picture. Kept in one string: the decider pays for it on every request.
 export const ITEMS_HELP = "Board items, all drawn at once. Every item: type, color (white, blue, yellow, green, red, orange, purple, black; default blue). " +
-  "text {x, y (top-left), text (lines split by \\n; LaTeX or plain maths: \\sqrt{12}, \\frac{22\\pi}{5}, x^2, \\angle, \\neq, \\Rightarrow, ^\\circ), size (letter height, default 16)}; " +
+  "text {x, y (top-left), q (an answer's question number as printed, \"11\": it goes on that question's blank), text (lines split by \\n; LaTeX or plain maths: \\sqrt{12}, \\frac{22\\pi}{5}, x^2, \\angle, \\neq, \\Rightarrow, ^\\circ), size (letter height, default 16)}; " +
   "line / arrow / underline {from: [x, y], to: [x, y], dashed?}; polyline {points: [[x, y], ...]}; circle {x, y, r} or {x, y, rx, ry}; " +
   "a circle or underline on print takes text: the printed words it marks, exactly as on the page (\"exhausted\", \"C\", a sentence); it is drawn on them, so its coordinates may be left out unless the text is printed more than once (always give x and y for a choice letter); " +
   "angle {x, y (vertex), from: [x, y], to: [x, y] (a point on each ray), label?} marks the angle between the rays; arc {x, y (centre), from, to (its ends), label?, major?} draws the smaller arc unless major; " +

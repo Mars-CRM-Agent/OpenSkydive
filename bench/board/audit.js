@@ -31,7 +31,9 @@ function finalBoard(marks) {
 }
 
 // What the board does on the picture: circled words and answers on blanks.
-function check(board, look, lines, crops = []) {
+const keys = JSON.parse(readFileSync(new URL("./answers.json", import.meta.url), "utf8"));
+const flat = (v) => String(v).normalize("NFKC").replace(/[\s−–]/g, (c) => (/\s/.test(c) ? "" : "-")).toLowerCase();
+function check(board, look, lines, crops = [], key = null) {
   const s = look.display.width / look.image.width, X = (x) => (x - look.display.x) / s, Y = (y) => (y - look.display.y) / s;
   const tokens = lines.flatMap((l) => l.tokens);
   const circles = board.paths.filter((p) => p.closed && !p.fill && p.pts.length > 40).map((p) => {
@@ -52,8 +54,12 @@ function check(board, look, lines, crops = []) {
   // A choice letter goes in the question's brackets, not on a blank.
   const answers = board.texts.filter((t) => t.lines.length === 1 && t.lines[0].length <= 24 && !/^[A-Za-z]'?$/.test(t.lines[0].trim()) && !onFigure(t) && light(t)).map((t) => {
     const bottom = t.y + t.size * 1.12;
-    const on = blanks.some((l) => Math.abs(l.y - bottom) <= t.size * 0.45 + 2 && l.x0 < t.x + t.size && l.x1 > t.x);
-    return { text: t.lines[0], on };
+    const at = blanks.findIndex((l) => Math.abs(l.y - bottom) <= t.size * 0.45 + 2 && l.x0 < t.x + t.size && l.x1 > t.x);
+    // The right blank: the page's blanks in reading order against the key's answers in the same order.
+    const order = [...blanks.keys()].sort((p, q) => (Math.abs(blanks[p].y - blanks[q].y) > 8 ? blanks[p].y - blanks[q].y : blanks[p].x0 - blanks[q].x0));
+    const rank = at < 0 ? -1 : order.indexOf(at), want = key?.blanks?.[rank];
+    const right = want == null ? null : want.split("|").some((w) => flat(t.lines[0]).includes(flat(w)));
+    return { text: t.lines[0], on: at >= 0, right };
   });
   // A choice letter written as the answer belongs in its question's empty brackets.
   const letters = board.texts.filter((t) => /^[A-D]$/.test(t.lines[0]?.trim() ?? "") && light(t) && !onFigure(t)).map((t) => {
@@ -87,13 +93,13 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   await takeLook({ norm: look.norm, take: async () => ({ display: look.display, dpi: look.dpi, window: look.window, png }), encode: async (p) => p, ocr: async () => lines });
   const lookNow = latestLook();
   const tested = [];
-  const asTested = check(finalBoard(marks), lookNow, lines, tested);
+  const asTested = check(finalBoard(marks), lookNow, lines, tested, keys[page(take)]);
   // Replay: every call of the run, in order, through the current code.
   const events = [];
   const asks = [];
   for (const c of calls) { const said = await markScreen({ args: c.args, context: { board: { norm: look.norm } }, emit: (e) => events.push(e) }); if (/crossed by/.test(String(said))) asks.push(String(said).match(/item \d+ \(text\) is crossed[^;.]*/g)?.join("; ")); }
   const crops = [];
-  const now = check(finalBoard(events.filter((e) => e.board)), lookNow, lines, crops);
+  const now = check(finalBoard(events.filter((e) => e.board)), lookNow, lines, crops, keys[page(take)]);
   const W = look.image.width, H = look.image.height;
   const html = join(out, `${take}.html`), shot = join(out, `${take}.png`);
   writeFileSync(html, `<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#111;display:flex;gap:8px">` +
@@ -108,6 +114,7 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   const tally = (a) => `${a.answers.filter((x) => x.on).length}/${a.answers.length}`;
   rows.push({ take, page: page(take), circles_as_tested: asTested.circles, circles_now: now.circles, answers_on_blank_as_tested: tally(asTested), answers_on_blank_now: tally(now),
     crossed_now: asks,
+    wrong_blank_as_tested: asTested.answers.filter((x) => x.right === false).map((x) => x.text), wrong_blank_now: now.answers.filter((x) => x.right === false).map((x) => x.text),
     letters_as_tested: asTested.letters, letters_now: now.letters,
     off_blank_as_tested: asTested.answers.filter((x) => !x.on).map((x) => x.text), off_blank_now: now.answers.filter((x) => !x.on).map((x) => x.text), shot });
   console.log(JSON.stringify(rows.at(-1)));

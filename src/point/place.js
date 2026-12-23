@@ -2,8 +2,9 @@
 // estimate on a page picture never costs another model turn: an underline drops into the gap under its line of
 // print, and a text block that still covers print after the small nudge (check.js nudgeTexts) moves whole into
 // the nearest empty area that holds it. Overlaps between the planner's own items are only reported.
-import { LIMIT, inkShare, printShare } from "./check.js";
+import { LIMIT, bgAt, inkShare, printShare } from "./check.js";
 import { textCorners, textWidth } from "./board.js";
+import { questionBlanks } from "./place-question.js";
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -41,9 +42,10 @@ export function blanksOf(look) {
  * anywhere to its left on the same printed line (an answer written in the margin). The answer
  * then stands centred on the line instead of being struck through by it or covering the print before it.
  */
-export function seatOnBlanks(look, texts, boxes) {
+export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
   const blanks = blanksOf(look), k = look?.dpi ?? 1, out = [], used = new Set();
   if (!blanks.length) return out;
+  const asked = questionBlanks(items, lines, blanks, look);
   // A figure's own labels (a point's letter, an angle's degrees, anything on or next to a drawn shape) are not answers.
   const pad = 24 * k, figure = boxes.filter((x) => !["text", "circle", "underline"].includes(x.kind));
   const onFigure = (b) => figure.some((f) => b.x < f.x + f.w + pad && b.x + b.w > f.x - pad && b.y < f.y + f.h + pad && b.y + b.h > f.y - pad);
@@ -57,7 +59,10 @@ export function seatOnBlanks(look, texts, boxes) {
   for (const b of boxes.filter((x) => x.kind === "text")) {
     const t = texts.find((x) => x.item === b.item);
     if (!t || t.lines.length !== 1 || /^\s*[A-Za-z]'?\s*$/.test(t.lines[0]) || onFigure(b)) continue;
-    let best = listed.has(b.item) && !used.has(listed.get(b.item)) ? { i: listed.get(b.item), l: blanks[listed.get(b.item)] } : null;
+    // Answers go on the paper; a line written on a dark empty area beside it is working, not an answer.
+    if (parseInt(bgAt(look, t.x + 2 * k, t.y + t.size * 0.6).slice(1, 3), 16) < 110) continue;
+    const own = asked.has(b.item) ? asked.get(b.item) : listed.get(b.item);
+    let best = own !== undefined && !used.has(own) ? { i: own, l: blanks[own] } : null;
     if (!best) blanks.forEach((l, i) => {
       // Near the block, anywhere to its left on the same printed line (an answer the planner put in the margin), or
       // on the printed line just above it when the block sits under that blank (it slid one line down).
@@ -82,6 +87,9 @@ export function seatOnBlanks(look, texts, boxes) {
       t.lines[0] = before.replace(/^\s*\d+[.、)）]\s*/, "");
       b.w *= [...t.lines[0]].length / Math.max(1, [...before].length);
     }
+    // An answer longer than its blank is set smaller to fit it (down to 70 %), so it does not run over the print after.
+    const room = l.x1 - l.x0 - 4 * k;
+    if (b.w > room) { const f = Math.max(0.7, room / b.w); t.size = r1v(t.size * f); b.w *= f; b.h *= f; }
     const w = b.w;
     const x = r1v(l.x1 - l.x0 >= w + 4 * k ? (l.x0 + l.x1 - w) / 2 : l.x0 + 2 * k), y = r1v(l.y - t.size * 1.12 - 2 * k);
     b.x += x - t.x; b.y += y - t.y; t.x = x; t.y = y;

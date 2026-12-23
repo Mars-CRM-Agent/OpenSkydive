@@ -35,7 +35,7 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   if (!paths.length && !texts.length) return `error: nothing to draw${warnings.length ? `: ${warnings.join("; ")}` : ""}`;
   // Fixes before anything shows (place.js): underlines under their print, text off the print.
   snapUnderlines(look, paths);
-  if (look) seatOnBlanks(look, texts, boxes);
+  if (look) seatOnBlanks(look, texts, boxes, items, words);
   const fit = look ? fitToAreas(look, texts, boxes) : { fitted: [], over: [] };
   const moved = look ? [...nudgeTexts(look, texts, boxes), ...relocateTexts(look, texts, boxes)] : [];
   separateLabels(texts);

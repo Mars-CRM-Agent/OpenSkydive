@@ -146,3 +146,14 @@ test("a choice label read together with its choice is still the option a letter 
   const it = snapItems([{ type: "circle", x: 690, y: 740, text: "C." }], page).items[0];
   assert.ok(Math.abs(it.x - 717.75) < 1 && Math.abs(it.y - 729.5) < 1, `round "C.": ${it.x},${it.y}`);
 });
+
+test("words recognition misread are still found, in order, across lines", () => {
+  const page = [
+    { text: "The garden taught us that pahence IS", tokens: [["The", 100, 400, 30, 16], ["garden", 134, 400, 50, 16], ["taught", 188, 400, 48, 16], ["us", 240, 400, 16, 16], ["that", 260, 400, 30, 16], ["pahence", 294, 400, 56, 16], ["IS", 354, 400, 14, 16]] },
+    { text: "thing in growing food. Now the", tokens: [["thing", 100, 436, 40, 16], ["in", 144, 436, 14, 16], ["growing", 162, 436, 56, 16], ["food.", 222, 436, 38, 16], ["Now", 264, 436, 30, 16], ["the", 298, 436, 24, 16]] },
+  ];
+  const [u] = snapItems([{ type: "underline", text: "The garden taught us that patience is" }], page).items;
+  assert.deepEqual([u.from[0], u.to[0]], [100, 368], "the whole first line");
+  const [v] = snapItems([{ type: "underline", text: "thing in growing food." }], page).items;
+  assert.equal(v.to[0], 260, "stops after food., not at Now");
+});

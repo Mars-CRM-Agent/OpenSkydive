@@ -7,6 +7,7 @@
 //   the printed line it was drawn on, from the first to the last word it covers.
 // Items on axes, and circles far from any word, keep their coordinates.
 import { emptyBrackets } from "./snap-bracket.js";
+import { findLoose } from "./snap-loose.js";
 
 const fin = Number.isFinite;
 const norm = (s) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[\s.,;:!?'"“”‘’()（）、，。：；！？·]/g, "");
@@ -26,6 +27,8 @@ export function readingOrder(lines) {
 export function findText(lines, text) {
   const exact = findExact(lines, text);
   if (exact.length) return exact;
+  const loose = findLoose(lines, text);
+  if (loose.length) return loose;
   const words = String(text ?? "").match(/[\u3400-\u9fff]|[^\s\u3400-\u9fff]+/g) ?? [];
   if (words.length < 6) return [];
   const n = Math.min(3, Math.floor(words.length / 2)), heads = findExact(lines, words.slice(0, n).join(" ")), tails = findExact(lines, words.slice(-n).join(" "));

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
+using OpenSkydive.Win.Shell;
 
 namespace OpenSkydive.CommandBar;
 
@@ -95,10 +96,21 @@ internal sealed class BoardWatch
         if (overlay.IsEmpty) { Stop(); return; }
         if (overlay.Anchor is not { } a) { overlay.SetHidden(false); return; }
         var h = (nint)a.Window;
-        if (!IsWindow(h) || !IsWindowVisible(h) || IsIconic(h) || Frame(h) is not { } f) { overlay.SetHidden(true); return; }
+        if (!IsWindow(h) || !IsWindowVisible(h) || IsIconic(h) || Frame(h) is not { } f) { Hide(true, h, 0); return; }
         if (Math.Abs(f.L - a.X) > MoveLimit || Math.Abs(f.T - a.Y) > MoveLimit || Math.Abs(f.R - f.L - a.Width) > MoveLimit || Math.Abs(f.B - f.T - a.Height) > MoveLimit)
         { Clear(Reason.Moved); return; }
-        overlay.SetHidden(Front() != h);
+        var front = Front();
+        Hide(front != h, h, front);
+    }
+
+    /// <summary>Hides or shows the board; each change is logged with the window judged in front, for field reports.</summary>
+    void Hide(bool hide, nint anchor, nint front)
+    {
+        if (hide == overlay.Hidden) return;
+        uint pid = 0;
+        if (front != 0) GetWindowThreadProcessId(front, out pid);
+        CrashLog.Write($"board: {(hide ? "hidden" : "shown")}; anchor 0x{anchor:x}, front 0x{front:x} (pid {pid})", null);
+        overlay.SetHidden(hide);
     }
 
     void Keys()

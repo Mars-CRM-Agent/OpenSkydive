@@ -250,3 +250,18 @@ test("a drawn line through a block of working is named; one beside it is not", a
   assert.match(selfOverlaps([], through, texts).join(), /item 1 \(text\) is crossed by the stroke of item 2/);
   assert.deepEqual(selfOverlaps([], beside, texts), []);
 });
+
+test("an answer that names its question goes on that question's blank, not the nearest one", async () => {
+  const { questionBlanks } = await import("../src/point/place-question.js");
+  const look = { display: { x: 0, y: 0, width: 400, height: 300 }, image: { width: 400, height: 300 } };
+  // Questions 10-12 a line apart, each with a blank; Windows reads "1 1 ." for "11.".
+  const lines = [
+    { text: "10. 若 a = 3，则 a - b = ____", tokens: [["10.", 20, 100, 20, 14]] },
+    { text: "1 1 . 1/2 + 1/3 = ____", tokens: [["1", 20, 130, 6, 14], ["1", 27, 130, 6, 14], [".", 34, 130, 4, 14]] },
+    { text: "12. 若 3(x - 1) = 9，则 x = ____", tokens: [["12.", 20, 160, 20, 14]] },
+  ];
+  const blanks = [{ x0: 200, x1: 260, y: 114 }, { x0: 200, x1: 260, y: 144 }, { x0: 200, x1: 260, y: 174 }];
+  // "5/6" was written up at question 10's height; with q it still goes to question 11's blank.
+  const got = questionBlanks([{ type: "text", text: "5/6", q: "11", x: 200, y: 100 }, { type: "text", text: "4", q: 12 }], lines, blanks, look);
+  assert.deepEqual([...got], [[0, 1], [1, 2]]);
+});
