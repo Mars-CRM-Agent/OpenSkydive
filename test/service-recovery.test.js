@@ -7,6 +7,7 @@ import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { installCrashLog, recordFatal, fatalSummary, FATAL_PREFIX } from "../src/crash-log.js";
 import { logsCommand } from "../src/account/offline-logs.js";
 import { Account } from "../src/account/index.js";
@@ -14,7 +15,7 @@ import { fakeAccountServer } from "./fake-account-server.js";
 
 const fakes = [];
 after(() => { for (const f of fakes) f.close(); });
-const BIN = new URL("../bin/openskydive.js", import.meta.url).pathname;
+const BIN = fileURLToPath(new URL("../bin/openskydive.js", import.meta.url));
 const sink = () => { const s = { text: "", write(t) { s.text += t; return true; } }; return s; };
 
 test("fatalSummary keeps the first line of the message", () => {
