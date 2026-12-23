@@ -3,7 +3,8 @@
 // microphone: 100 ms of audio every 100 ms, "Done" 300 ms after speech ends (a push-to-talk release). Meant for
 // Mars Voice (model=mars, billed to the signed-in account's credits) but takes any model id. firstMs: speech
 // onset to the first text; finalMs: "Done" to the end of the take. Uses the product words as phrases.
-//   node bench/asr-edge/cloud.js <set dir> [--model mars] [--port 18790] [--parallel 4] [--only id] [--json out]
+//   node bench/asr-edge/cloud.js <set dir> [--model mars] [--fallback auto|<id>] [--prefer local] [--port 18790] [--parallel 4] [--only id] [--json out]
+// --prefer local with --fallback runs the take on-device first, as the apps do with "Listen on this computer first".
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { connectWebSocket } from "../../src/voice/ws.js";
@@ -21,6 +22,7 @@ async function run(clip) {
   const { onset, end } = speechSpan(s);
   const q = new URLSearchParams({ model, locale: clip.lang === "zh" ? "zh-CN" : "en-US", phrases: (manifest.words ?? []).join(",") });
   if (arg("fallback")) q.set("fallback", arg("fallback"));
+  if (arg("prefer")) q.set("prefer", arg("prefer"));
   const ws = await connectWebSocket(`ws://127.0.0.1:${port}/voice/stream?${q}`);
   const t0 = Date.now();
   let finals = [], partial = "", firstMs = null, doneAt = 0, notice = null, error = null;
