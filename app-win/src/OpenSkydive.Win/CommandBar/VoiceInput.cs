@@ -31,6 +31,7 @@ public sealed class VoiceInput : IDisposable
     long lastPcm;
     bool streamingUtterances;
     bool finishing;
+    bool userCanceled;
     /// <summary>Voice mode: utterances are joined until the speaker pauses (issue #49), then sent through <see cref="sendJoined"/>.</summary>
     readonly UtteranceJoiner joiner = new();
     readonly SilentSpeechWatch silentWatch = new();
@@ -100,6 +101,7 @@ public sealed class VoiceInput : IDisposable
         latest = "";
         streamingUtterances = continuous;
         finishing = false;
+        userCanceled = false;
         lastChange = lastActivity = DateTime.UtcNow;
         joiner.Reset(AppPrefs.Shared.VoicePause);
         silentWatch.Reset(enabled: false);
@@ -215,6 +217,15 @@ public sealed class VoiceInput : IDisposable
 
         string? err = null;
         var trouble = SpeechTrouble.None;
+        // Scripted test hook for simulating a started-but-silent WindowsSpeechAsr on machines without Online Speech enabled.
+        if (!string.IsNullOrEmpty(scripted) && Environment.GetEnvironmentVariable("OPENSKYDIVE_TEST_SILENT_WIN_ASR") == "1")
+        {
+            CrashLog.Write("voice: injected silent WindowsSpeechAsr take (OPENSKYDIVE_TEST_SILENT_WIN_ASR=1)", null);
+            silentWatch.Reset(enabled: true);
+            onNoWords = HandleNoWords;
+            StartSilenceTimer();
+            return;
+        }
         if (WindowsSpeechAsr.IsLanguageSupported(arg))
         {
             var asr = new WindowsSpeechAsr();
@@ -314,12 +325,15 @@ public sealed class VoiceInput : IDisposable
         finalTimer.Start();
     }
 
-    public void Stop() { onEnd = null; End(null); }
+    public void Stop() { userCanceled = true; onEnd = null; End(null); }
 
     void End(string? error)
     {
         Interlocked.Exchange(ref lastPcm, 0);
+        var wasFinishing = finishing;
+        var wasCanceled = userCanceled;
         finishing = false;
+        userCanceled = false;
         silenceTimer?.Stop(); silenceTimer = null;
         finalTimer?.Stop(); finalTimer = null;
         mic.Stop();
@@ -327,7 +341,7 @@ public sealed class VoiceInput : IDisposable
         localAsr?.Dispose(); localAsr = null;
         winAsr?.Dispose(); winAsr = null;
         sapiAsr?.Dispose(); sapiAsr = null;
-        var hadSilentSpeech = error is null && !streamingUtterances && silentWatch.HadSpeech && string.IsNullOrEmpty(latest);
+        var hadSilentSpeech = error is null && !wasCanceled && wasFinishing && !streamingUtterances && silentWatch.HadSpeech(DateTime.UtcNow) && string.IsNullOrEmpty(latest);
         silentWatch.Reset(enabled: false);
         onNoWords = null;
         var cb = onEnd; onEnd = null;

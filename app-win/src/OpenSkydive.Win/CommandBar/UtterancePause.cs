@@ -117,44 +117,63 @@ internal sealed class UtteranceJoiner
 
 /// <summary>
 /// Watches a system speech take (Windows speech / SAPI) for speech-level microphone audio that produces no
-/// hypothesis or utterance (issue #136): after <see cref="MinSpeechSeconds"/> of sound above the adaptive noise floor
-/// and <see cref="WaitSeconds"/> elapsed with no words, <see cref="Due"/> returns true so <see cref="VoiceInput"/>
-/// can fall back to an installed local model or guide the user to Settings &gt; Voice.
+/// hypothesis or utterance (issue #136): tracks active speech in a sliding <see cref="WindowSeconds"/> window,
+/// resets after <see cref="QuietResetSeconds"/> of quiet when below <see cref="MinSpeechSeconds"/> so sparse
+/// clicks or door slams never accumulate, and triggers <see cref="Due"/> after <see cref="MinSpeechSeconds"/> of
+/// speech in the window and <see cref="WaitSeconds"/> elapsed with no words.
 /// </summary>
 internal sealed class SilentSpeechWatch
 {
     public const double MinSpeechSeconds = 1.2;
     public const double WaitSeconds = 4.5;
+    public const double WindowSeconds = 6.0;
+    public const double QuietResetSeconds = 2.0;
+    readonly List<(DateTime At, double Dt)> samples = [];
     double floor = 0.12;
-    double activeSeconds;
     DateTime? firstSpeech;
+    DateTime lastSound = DateTime.MinValue;
     DateTime lastSample = DateTime.MinValue;
     bool disabled = true;
 
     public void Reset(bool enabled)
     {
+        samples.Clear();
         floor = 0.12;
-        activeSeconds = 0;
         firstSpeech = null;
+        lastSound = DateTime.MinValue;
         lastSample = DateTime.MinValue;
         disabled = !enabled;
     }
 
     public void NoteWords() => disabled = true;
-    public bool HadSpeech => !disabled && activeSeconds >= MinSpeechSeconds;
+
+    public bool HadSpeech(DateTime now)
+    {
+        if (disabled) return false;
+        Prune(now);
+        return WindowSpeech() >= MinSpeechSeconds;
+    }
 
     public void Hear(double level, DateTime now)
     {
         if (disabled) return;
+        Prune(now);
         floor = level < floor ? level : floor + (level - floor) * 0.002;
         if (level > Math.Max(0.3, floor * 2.5))
         {
             firstSpeech ??= now;
+            lastSound = now;
             if (lastSample != DateTime.MinValue)
             {
                 var dt = (now - lastSample).TotalSeconds;
-                if (dt > 0 && dt <= 0.5) activeSeconds += dt;
+                if (dt > 0 && dt <= 0.5) samples.Add((now, dt));
             }
+        }
+        else if (lastSound != DateTime.MinValue && (now - lastSound).TotalSeconds >= QuietResetSeconds && WindowSpeech() < MinSpeechSeconds)
+        {
+            samples.Clear();
+            firstSpeech = null;
+            lastSound = DateTime.MinValue;
         }
         lastSample = now;
     }
@@ -162,8 +181,32 @@ internal sealed class SilentSpeechWatch
     public bool Due(DateTime now, out double elapsed)
     {
         elapsed = 0;
-        if (disabled || firstSpeech is not { } start || activeSeconds < MinSpeechSeconds) return false;
+        if (disabled) return false;
+        Prune(now);
+        if (samples.Count == 0) { firstSpeech = null; return false; }
+        if (lastSound != DateTime.MinValue && (now - lastSound).TotalSeconds >= QuietResetSeconds && WindowSpeech() < MinSpeechSeconds)
+        {
+            samples.Clear();
+            firstSpeech = null;
+            lastSound = DateTime.MinValue;
+            return false;
+        }
+        if (firstSpeech is not { } start || WindowSpeech() < MinSpeechSeconds) return false;
         elapsed = (now - start).TotalSeconds;
         return elapsed >= WaitSeconds;
+    }
+
+    void Prune(DateTime now)
+    {
+        samples.RemoveAll(s => (now - s.At).TotalSeconds > WindowSeconds);
+        if (samples.Count == 0 && (lastSound == DateTime.MinValue || (now - lastSound).TotalSeconds >= QuietResetSeconds))
+            firstSpeech = null;
+    }
+
+    double WindowSpeech()
+    {
+        double sum = 0;
+        foreach (var s in samples) sum += s.Dt;
+        return sum;
     }
 }

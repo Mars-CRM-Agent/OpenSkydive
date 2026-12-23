@@ -69,7 +69,7 @@ extension HUDModel {
         // when it hears speech), and a take without speech ends there with no text and no error.
         var marsHold = false
         if pushToTalk, case .mars = engine { marsHold = true }
-        if send, marsHold || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { voice.speech.finishNow(); return }
+        if send, marsHold || (pushToTalk && voice.speech.hadSilentSpeech) || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { voice.speech.finishNow(); return }
         if !send { voice.early.drop(client: client) }
         voice.speech.stop()
         voice.fallbackLocal = nil
@@ -155,7 +155,7 @@ extension HUDModel {
             .first
         if let model = installed, voice.continuous {
             voice.fallbackLocal = model.id
-            listeningLanguage = String(ui: "Apple speech heard no words · listening with \(model.displayName) on this Mac")
+            listeningLanguage = String(ui: "Apple speech heard no words · switched to \(model.displayName), please speak again")
             NSLog("OpenSkydive: Apple speech produced no words; falling back to local:\(model.id)")
             listen()
             return
