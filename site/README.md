@@ -19,7 +19,7 @@ and original pictograms. The two responsive WebP posters are transparent so the 
 art works on both themes. The text and posters work without JavaScript.
 
 `mcp-cube.js` waits for page load and intersection before importing the renderer.
-Small screens, coarse pointers and data saver start on the poster with a play button.
+All screens play by default once visible; data saver starts on the poster with a play button.
 Reduced motion keeps the poster. The scene pauses off screen or in a hidden tab.
 `assets/mcp/scene.js` animates a rounded cube and sticker meshes textured by `art.js`.
 To regenerate the posters, call the function returned by `await createScene(canvas)`
