@@ -265,3 +265,13 @@ test("an answer that names its question goes on that question's blank, not the n
   const got = questionBlanks([{ type: "text", text: "5/6", q: "11", x: 200, y: 100 }, { type: "text", text: "4", q: 12 }], lines, blanks, look);
   assert.deepEqual([...got], [[0, 1], [1, 2]]);
 });
+
+test("an answer with q and no coordinates is put at its question's blank", async () => {
+  const { placeByQuestion } = await import("../src/point/place-question.js");
+  const look = { display: { x: 0, y: 0, width: 400, height: 300 }, image: { width: 400, height: 300 } };
+  const lines = [{ text: "1. x =", tokens: [["1.", 20, 100, 14, 14], ["x =", 150, 100, 30, 14]] }, { text: "2. y =", tokens: [["2.", 20, 130, 14, 14], ["y =", 150, 130, 30, 14]] }];
+  const blanks = [{ x0: 200, x1: 260, y: 114 }, { x0: 200, x1: 260, y: 144 }];
+  const [a, b] = placeByQuestion([{ type: "text", text: "5", q: "2" }, { type: "text", text: "7", x: 1, y: 1 }], lines, blanks, look, { toItem: (v) => v, toItemY: (v) => v });
+  assert.deepEqual([a.x, a.y], [202, 122]);
+  assert.deepEqual([b.x, b.y], [1, 1], "given coordinates are kept");
+});

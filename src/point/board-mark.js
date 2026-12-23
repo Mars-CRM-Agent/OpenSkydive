@@ -6,7 +6,8 @@
 import { randomUUID } from "node:crypto";
 import { buildBoard, bounds, spaceOf, textCorners } from "./board.js";
 import { bgAt, nudgeTexts, placementWarnings } from "./check.js";
-import { fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separateLabels, snapUnderlines } from "./place.js";
+import { blanksOf, fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separateLabels, snapUnderlines } from "./place.js";
+import { placeByQuestion } from "./place-question.js";
 import { snapItems } from "./snap.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
@@ -30,7 +31,11 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   // Circles and underlines onto the printed words they mean (snap.js), in the items' own space.
   const w0 = Date.now(), words = look?.ocr ? await Promise.race([look.ocr, new Promise((r) => setTimeout(r, OCR_WAIT_MS, null))]) : null, ocrWait = Date.now() - w0;
   const kx = look?.norm ? 1000 / look.image.width : 1, ky = look?.norm ? 1000 / look.image.height : 1;
-  const { items, snapped } = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky });
+  const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky });
+  // Answers that name their question may leave x, y out: they go to that question's blank (place-question.js).
+  const sx = look ? look.display.width / look.image.width : 1;
+  const items = look ? placeByQuestion(snap.items, words, blanksOf(look), look, { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky }) : snap.items;
+  const { snapped } = snap;
   const { paths, texts, warnings, boxes } = buildBoard(items, sp, { bg: (x, y) => bgAt(look, x, y) });
   if (!paths.length && !texts.length) return `error: nothing to draw${warnings.length ? `: ${warnings.join("; ")}` : ""}`;
   // Fixes before anything shows (place.js): underlines under their print, text off the print.

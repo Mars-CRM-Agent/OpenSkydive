@@ -47,3 +47,17 @@ export function questionBlanks(items, lines, blanks, look) {
   });
   return out;
 }
+
+/**
+ * Answers that name their question but give no x, y are put at that question's blank (in the items' own space:
+ * toItem / toItemY map screen points back), so the planner may leave the coordinates to the page. Returns the items.
+ */
+export function placeByQuestion(items, lines, blanks, look, { toItem, toItemY }) {
+  const asked = questionBlanks(items, lines, blanks, look);
+  if (!asked.size) return items;
+  return items.map((it, i) => {
+    if (!asked.has(i) || (Number.isFinite(it.x) && Number.isFinite(it.y))) return it;
+    const b = blanks[asked.get(i)];
+    return { ...it, x: toItem(b.x0 + 2), y: toItemY(b.y - 22) }; // seatOnBlanks then stands it on the line
+  });
+}

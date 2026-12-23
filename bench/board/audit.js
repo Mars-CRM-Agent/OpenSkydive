@@ -58,7 +58,10 @@ function check(board, look, lines, crops = [], key = null) {
     const at = blanks.findIndex((l) => Math.abs(l.y - bottom) <= t.size * 0.45 + 2 && l.x0 < t.x + t.size && l.x1 > t.x);
     // The right blank: the page's blanks in reading order against the key's answers in the same order.
     const order = printedBlanks(lines, blanks, look).sort((p, q) => (Math.abs(blanks[p].y - blanks[q].y) > 8 ? blanks[p].y - blanks[q].y : blanks[p].x0 - blanks[q].x0));
-    const rank = at < 0 ? -1 : order.indexOf(at), want = key?.blanks?.[rank];
+    // Numbered pages: the question whose number is printed last at or above the blank; others: reading order.
+    const sc = look.display.width / look.image.width, qnum = (l) => /^\s*(\d{1,2})\s*[.．、]/.exec(l.text.replace(/(\d)\s+(?=[\d.．、])/g, "$1"))?.[1];
+    const qrow = at < 0 ? null : lines.map((l) => ({ n: qnum(l), top: look.display.y + Math.min(...l.tokens.map((t) => t[2])) * sc })).filter((q) => q.n && q.top <= blanks[at].y + 4).sort((p, q) => q.top - p.top)[0];
+    const rank = at < 0 ? -1 : order.indexOf(at), want = key?.byQ ? (qrow ? key.byQ[qrow.n] : null) : key?.blanks?.[rank];
     const right = want == null ? null : want.split("|").some((w) => flat(t.lines[0]).includes(flat(w)));
     return { text: t.lines[0], on: at >= 0, right };
   });

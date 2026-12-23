@@ -31,7 +31,11 @@ for (const id of readdirSync(dir).filter((d) => existsSync(join(dir, d, "events.
   const page = id.replace(/^((blaze|r|w|dark|final|v[0-9])-)+/, "").replace(/-\d+$/, "");
   const model = /(^|-)blaze-/.test(id) ? "blaze" : "flare";
   const key = answers[page];
-  const checks = key && !id.startsWith("plain") ? score(key, board) : null;
+  // A circled choice label answers its question as well as a written letter does (whether the circle is on the label
+  // is the placement audit's call, audit.js).
+  const circled = mine.filter((e) => e.type === "tool" && e.name === "mark_screen" && e.state === "started").flatMap((e) => e.args?.items ?? [])
+    .filter((i) => i?.type === "circle" && /^[(（]?[A-H][.．、)）]?$/.test(String(i.text ?? "").trim())).map((i) => String(i.text).trim().replace(/[^A-H]/g, ""));
+  const checks = key && !id.startsWith("plain") ? score(key, { ...board, texts: [...board.texts, ...(circled.length ? [{ lines: circled }] : [])] }) : null;
   const ids = new Set(shown.map((m) => m.board.id));
   const own = dumps.filter((d) => ids.has(d.board?.id));
   const notes = own.flatMap((d) => d.notes ?? []);
