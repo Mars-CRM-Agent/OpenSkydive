@@ -14,8 +14,8 @@ const STATES = new Set(["shown", "hidden", "submitted"]);
 
 export class BarSessions {
   // ui: UiChannel; events: PairEvents; runner: BarRunner; runs: RunManager
-  constructor({ ui, events, runner, runs, now = () => Date.now(), ackMs = ACK_MS }) {
-    Object.assign(this, { ui, events, runner, runs, now, ackMs });
+  constructor({ ui, events, runner, runs, mars = null, now = () => Date.now(), ackMs = ACK_MS }) {
+    Object.assign(this, { ui, events, runner, runs, mars, now, ackMs });
     this.sessions = new Map();
   }
 
@@ -31,16 +31,21 @@ export class BarSessions {
     if (mode === "voice" && body.region === "CN" && this.liveGoogle()) throw new ApiError(451, "voice_region_blocked", "Voice here would go through Google, which is not used in mainland China; use text, or pick another model in OpenSkydive");
     if (!this.ui.connected) throw new ApiError(503, "app_unavailable", "The OpenSkydive app is not running");
     this.sweep();
-    const id = `bar_${randomBytes(8).toString("hex")}`;
-    const s = { id, owner: rec.id, client_name: rec.client_name, mode, region: body.region, locale: body.locale ?? null, created: this.now(), state: "opening", thread: null, ack: null };
+    // A prepared Mars bar (mars/bar-flow.js): the code is redeemed first; a refused one opens nothing.
+    if (body.bar_session !== undefined && !this.mars) throw new ApiError(403, "mars_billing_disabled", "Mars-owned bars are turned off");
+    const marsBar = body.bar_session !== undefined ? await this.mars.redeem(rec, body) : null;
+    const id = marsBar ? body.bar_session : `bar_${randomBytes(8).toString("hex")}`;
+    const s = { id, owner: rec.id, client_name: rec.client_name, mode, region: body.region, locale: body.locale ?? null, created: this.now(), state: "opening", thread: null, ack: null, mars: !!marsBar, marsBar };
     this.sessions.set(id, s);
     const answer = new Promise((resolve) => { s.ack = resolve; });
     this.ui.cast({ type: "bar_open", bar_session: id, mode, prefill: body.prefill ?? "", focus: body.focus !== false, region: s.region, locale: s.locale, client_name: rec.client_name });
     const timer = new Promise((resolve) => setTimeout(() => resolve(null), this.ackMs).unref?.());
     const ack = await Promise.race([answer, timer]);
+    if ((!ack || ack.error) && marsBar) await this.mars.end(s, "not_opened", { close: false });
     if (!ack) { this.sessions.delete(id); throw new ApiError(504, "app_timeout", "The OpenSkydive app did not open its command bar"); }
     if (ack.error) { this.sessions.delete(id); throw new ApiError(ack.status ?? 423, ack.error, ack.message ?? "", ack.missing ? { missing: ack.missing } : {}); }
-    return { bar_session: id, mode, mic: ack.mic };
+    if (marsBar) this.mars.billing(s).catch(() => {});
+    return { bar_session: id, mode, mic: ack.mic, ...(marsBar && { billing_owner: "mars" }) };
   }
 
   liveGoogle() {
@@ -65,7 +70,7 @@ export class BarSessions {
     s.state = body.state;
     const ev = { type: "bar", bar_session: s.id, state: body.state, ...(typeof body.run_id === "string" && { run_id: body.run_id }) };
     this.events.cast(s.owner, ev);
-    if (body.state === "hidden") s.closedAt = this.now();
+    if (body.state === "hidden") { s.closedAt = this.now(); this.mars?.end(s, "closed", { close: false }).catch(() => {}); }
     return { bar_session: s.id, state: s.state };
   }
 
@@ -87,8 +92,20 @@ export class BarSessions {
     return run;
   }
 
+  /** Ends the Mars-owned bars of a pairing (all, or one): its account signed out, or the pairing was revoked. */
+  async endFor(owner, reason, barSession) {
+    const ended = [];
+    for (const s of this.sessions.values()) {
+      if (s.owner !== owner || !s.marsBar || s.marsEnded || (barSession && s.id !== barSession)) continue;
+      await this.mars.end(s, reason);
+      ended.push(s.id);
+    }
+    return { ended };
+  }
+
   live(id) {
     const s = this.sessions.get(id);
+    if (s?.marsBar) { if (s.marsEnded) throw new ApiError(410, "bar_session_expired", "This Mars session ended; open the bar from Mars again"); return s; } // the bar credential decides (≤ 12 h)
     if (!s || this.now() - s.created > SESSION_TTL_MS) throw new ApiError(410, "bar_session_expired", "This command bar session ended; open it again");
     if (this.runner.store.byId(s.owner)?.revoked_at) throw new ApiError(401, "token_revoked", "The pairing that opened this bar was revoked");
     return s;
@@ -96,6 +113,6 @@ export class BarSessions {
 
   sweep() {
     const t = this.now();
-    for (const [id, s] of this.sessions) if (t - s.created > SESSION_TTL_MS) this.sessions.delete(id);
+    for (const [id, s] of this.sessions) if (s.marsBar ? s.marsEnded : t - s.created > SESSION_TTL_MS) this.sessions.delete(id);
   }
 }

@@ -71,6 +71,9 @@ final class PairedBar {
             if let id = o["pair_id"] as? String { onPairClosed?(id) }
         case "bar_open":
             open(o)
+        case "bar_close":
+            // The service ended a Mars-owned bar (Mars signed out, the pairing was removed): close it, quietly.
+            if let id = o["bar_session"] as? String, session?.id == id { session = nil; hud?.hide() }
         default: break
         }
     }

@@ -190,6 +190,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     if (!auth.ok) { socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n"); return; }
     if (auth.kind === "client") { socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"); return; }
     const log = (m) => rt.log(m);
+    if (paired.guards.voiceBlocked(url.pathname, url.searchParams)) { socket.end("HTTP/1.1 409 Conflict\r\n\r\n"); return; } // a Mars task (src/mars/guards.js)
     if (!voiceUpgrade(req, socket, url, voice, log, rt.account) && !audioUpgrade(req, socket, url, runs, log)) socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
   });
   // Another program on the port: say so and exit with PORT_IN_USE, so the app picks a free port
