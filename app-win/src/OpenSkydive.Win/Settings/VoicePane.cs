@@ -66,7 +66,11 @@ internal sealed partial class VoicePane
         store.Changed += OnModels;
         AppPrefs.Shared.Changed += OnPrefs;
         MarsVoice.Changed += OnPrefs;
-        retry.Tick += (_, _) => { if (store.List is null || store.Problem is not null) store.Refresh(); };
+        retry.Tick += (_, _) =>
+        {
+            if (store.List is null || store.Problem is not null) store.Refresh();
+            if (VoiceOutput.Voices.Count == 0) VoiceOutput.Refresh(); // the service was not up yet when the pane opened
+        };
         root.Loaded += (_, _) => { retry.Start(); MarsVoice.Refresh(); };
         root.Unloaded += (_, _) => { store.Changed -= OnModels; AppPrefs.Shared.Changed -= OnPrefs; MarsVoice.Changed -= OnPrefs; retry.Stop(); };
         // Settings asks for the list itself when it opens (it may open before the command bar ever did).

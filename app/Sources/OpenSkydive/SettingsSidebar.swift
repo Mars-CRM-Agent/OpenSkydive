@@ -109,8 +109,11 @@ struct SettingsPage<Content: View>: View {
             .task {
                 // `--settings-section <id>` scrolls to that section once (scripted screenshots, e.g. "voices").
                 guard let i = CommandLine.arguments.firstIndex(of: "--settings-section"), i + 1 < CommandLine.arguments.count else { return }
-                try? await Task.sleep(for: .milliseconds(600))
-                proxy.scrollTo(CommandLine.arguments[i + 1], anchor: .top)
+                // Again as the page fills in (model cards and the voice list load after the window opens).
+                for delay in [1, 2, 2, 3] {
+                    try? await Task.sleep(for: .seconds(delay))
+                    proxy.scrollTo(CommandLine.arguments[i + 1], anchor: .top)
+                }
             }
         }
     }

@@ -36,6 +36,13 @@ struct VoicePicker: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .id("voices")
-        .onAppear { output.refresh() }
+        .task {
+            // Again every 2 s while the list is empty: Settings can open before the service answers.
+            output.refresh()
+            while output.voices.isEmpty, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                output.refresh()
+            }
+        }
     }
 }
