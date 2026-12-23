@@ -169,7 +169,8 @@ public sealed partial class HudView : Grid
         actionBtn.Content = btnVisual;
         actionBtn.Click += (_, _) =>
         {
-            if (model.IsListening) model.ToggleListening();
+            if (model.Consent is not null) model.Stop();
+            else if (model.IsListening) model.ToggleListening();
             else if (model.IsBusy) model.Stop();
             else model.ToggleListening();
         };
@@ -181,6 +182,7 @@ public sealed partial class HudView : Grid
         var inputSlot = new Grid();
         inputSlot.Children.Add(typingStack);
         inputSlot.Children.Add(listeningRow);
+        inputSlot.Children.Add(consentNotice);
         Grid.SetColumn(inputSlot, 0);
         Grid.SetColumn(levelMeter, 1);
         Grid.SetColumn(actionBtn, 2);
@@ -221,6 +223,7 @@ public sealed partial class HudView : Grid
         Grid.SetColumn(speakerBtn, 1);
         Grid.SetColumn(gearBtn, 2);
         statusIdleRow.Children.Add(idleCapsules);
+        statusIdleRow.Children.Add(consentButtons = MakeConsentButtons()); // HudView.Consent.cs
         statusIdleRow.Children.Add(speakerBtn);
         statusIdleRow.Children.Add(gearBtn);
 

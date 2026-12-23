@@ -18,6 +18,10 @@ final class VoiceSession {
     /// Takes are checked with the service before they are sent (voice mode, not push-to-talk).
     var checksIntent = false
     var takeStarted = Date()
+    /// When the words being said began, by the first partial of an engine that has them (payment answers).
+    var speechBegan: Date?
+    /// Listening was opened only to hear the answer to a payment question.
+    var openedForConsent = false
     /// Takes in a row that ended empty within a moment of starting: a recognizer that cannot run.
     var quickEmptyTakes = 0
     /// The last take being checked; the next one waits for it, so takes are sent in the order spoken.
@@ -119,6 +123,7 @@ extension HUDModel {
         pointMarks.begin()
         text = ""
         voice.takeStarted = Date()
+        voice.speechBegan = nil
         voice.direct = settings.speechEngine == LiveAudio.engine
         voice.vocabulary = Vocabulary.collect(extra: settings.vocabulary)
         voice.early.newTake()
@@ -131,6 +136,8 @@ extension HUDModel {
             onPartial: { [weak self] in
                 guard let self else { return }
                 text = Vocabulary.correct($0, extra: fixes)
+                if voice.speechBegan == nil, !$0.isEmpty { voice.speechBegan = Date() }
+                guard consent == nil else { return } // an answer to a payment question starts and corrects nothing
                 SpeechOutput.shared.bargeIn($0) // the user talks over spoken feedback: it stops at once
                 if early { voice.early.heard(text, client: client) } // the service leaves out its own voice (early.js)
                 pointMarks.heardSoFar(text)
@@ -172,6 +179,8 @@ extension HUDModel {
     /// In voice mode the service first says whether the take is meant for the agent; push-to-talk is
     /// always sent. With Rewrite on, both send the rewrite from that call (push-to-talk waits at most 3 s).
     private func deliver(_ heard: String, point: [String: Any]? = nil) {
+        if consentHeard(heard) { return }
+        voice.speechBegan = nil
         NSLog("OpenSkydive: voice take heard: \(heard)")
         SpeechOutput.shared.note("take heard \(heard) (speaking \(SpeechOutput.shared.isSpeaking))")
         // Engines without partial results (Mars Voice) interrupt here, when the user's words arrive whole.

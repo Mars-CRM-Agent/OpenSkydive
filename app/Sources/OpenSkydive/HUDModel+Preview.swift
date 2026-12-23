@@ -40,7 +40,7 @@ extension HUDModel {
 }
 
 extension HUDModel {
-    /// The other bar states for scripted screenshots (`--show typing|steer|stopped|finished|output|thinking|nomodel`).
+    /// The other bar states for scripted screenshots (`--show typing|steer|stopped|finished|output|thinking|nomodel|consent`).
     func preview(_ state: String) {
         let task = String(ui: "Open Calculator and add 12 and 44")
         switch state {
@@ -70,6 +70,11 @@ extension HUDModel {
             activity = String(ui: "Allow Screen Recording and Accessibility first: without them OpenSkydive cannot see or click, and no credits are used until then.")
             phase = .failed(activity)
             offersPermissions = true
+        case "consent":
+            // A payment held for the user's answer (ConsentBar); `--preview-result <text>` sets the question.
+            phase = .running
+            consent = PaymentConsent(id: "preview", runID: nil, text: Self.launchValue("--preview-result")
+                ?? String(ui: "Pay ¥99 to Blue Hill Coffee. Do you agree?"))
         case "nomodel":
             // Signed out with no model (code no_model): the card offers Sign in.
             let line = String(ui: "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.")

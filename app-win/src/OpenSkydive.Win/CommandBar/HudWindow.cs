@@ -107,12 +107,12 @@ public sealed partial class HudWindow : IDisposable
             }
             else board.Step(id, agent, line);
         };
-        Model.RunStarted += () => { if (!Model.IsListening) { HideForRun(); runBadge.Sync(running: true); } };
+        Model.RunStarted += () => { if (!Model.IsListening && Model.Consent is null) { HideForRun(); runBadge.Sync(running: true); } };
         Model.RunEnded += id => { if (id is not null) companion.Dismiss(id, 1.8); };
         window.Activated += (_, e) => OnActivated(e);
     }
 
-    public void Toggle() { if (visible) Hide(); else Show(takeKey: true); }
+    public void Toggle() { if (visible) { Model.RefuseConsent("closed"); Hide(); } else Show(takeKey: true); }
 
     public void Show(bool takeKey = true, bool listenOnOpen = true) => Show(takeKey, anchor: null, listenOnOpen: listenOnOpen);
 
@@ -232,7 +232,7 @@ public sealed partial class HudWindow : IDisposable
         backdrop.SetShapes(HudGlass.Shapes(scaleHost, root.RasterizationScale), new System.Numerics.Vector2(wPx, hPx), root.RasterizationScale);
     }
 
-    void HandleEscape() { if (Model.IsBusy) Model.Stop(); else Hide(); }
+    void HandleEscape() { if (Model.IsBusy || Model.Consent is not null) Model.Stop(); else Hide(); }
 
     (int X, int Y, int W, int H) BarFramePx()
     {

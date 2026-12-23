@@ -57,6 +57,7 @@ public sealed partial class HudModel
         pointer = PointerContext.Capture() ?? pointer;
         pointMarks.Begin();
         takeStarted = DateTime.UtcNow;
+        speechBegan = null;
         Early.NewTake();
         voice.Start(
             serviceUrl,
@@ -64,6 +65,8 @@ public sealed partial class HudModel
             onPartial: partial =>
             {
                 Text = Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary);
+                if (partial.Length > 0) speechBegan ??= DateTime.UtcNow;
+                if (Consent is not null) return; // an answer to a payment question starts and corrects nothing
                 SpeechOutput.Shared.BargeIn(partial); // the user talks over spoken feedback: it stops at once
                 Early.Heard(Text); // the service leaves out its own voice (early.js)
                 pointMarks.HeardSoFar(Text);
@@ -105,6 +108,8 @@ public sealed partial class HudModel
 
     void DeliverVoice(string heard, Dictionary<string, object?>? point = null)
     {
+        if (ConsentHeard(heard)) return;
+        speechBegan = null;
         var checkIntent = voiceChecksIntent;
         var rewrite = AppPrefs.Shared.VoiceRewrite;
         var vocabulary = Vocabulary.Terms(AppPrefs.Shared.Vocabulary);
