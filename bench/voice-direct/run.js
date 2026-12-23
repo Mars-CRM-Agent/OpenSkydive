@@ -10,12 +10,13 @@
 // done (the corpus check on tool arguments, the answer, a question, apps that must not open), credits.
 //   node bench/voice-direct/run.js --dir <takes dir> --port <n> --mode text|direct [--engine mars] [--reps 5]
 //     [--only temu,calc] [--json out.json] [--label name] [--kill notepad,calculatorapp,mspaint]
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const dir = arg("dir"), port = Number(arg("port", 18921)), mode = arg("mode", "text"), engine = arg("engine", "mars");
+const progress = arg("progress"); // a line per take, written as it ends (others can see the run is alive)
 const reps = Number(arg("reps", 5)), label = arg("label", mode), only = arg("only")?.split(","), jsonOut = arg("json"), set = arg("set", "main");
 const kill = (arg("kill", "notepad,calculatorapp,mspaint,windowsterminal,openconsole,cmd,msedge,termius,powershell")).split(",");
 const base = `http://127.0.0.1:${port}`, wsBase = `ws://127.0.0.1:${port}`;
@@ -161,7 +162,7 @@ async function take(c, tk, rep) {
   const charged = finals.reduce((n, f) => n + (f.billing?.charged ?? 0), 0);
   const liveMs = finals.reduce((n, f) => n + (f.usage?.visionMs != null || f.usage?.audioMs != null ? f.ms ?? 0 : 0), 0);
   return {
-    id: c.id, rep, label, mode,
+    id: c.id, rep, label, mode, at: new Date(t0).toISOString(), run_ids: t.runs,
     first_response_ms: Number.isFinite(firstResponse) ? firstResponse - speechEnd : null,
     first_action_ms: Number.isFinite(firstAction) ? firstAction - speechEnd : null,
     total_ms: finals.length ? Math.max(...finals.map((f) => f.at)) - speechEnd : null, asked,
@@ -176,13 +177,16 @@ async function take(c, tk, rep) {
 await listen();
 await sleep(500);
 const rows = [];
+const pairs = arg("pairs")?.split(",").map((p) => p.split(":")); // take:rep pairs to run again, e.g. temu:3,names:5
 for (let rep = 1; rep <= reps; rep++) {
   for (const c of corpus) {
-    if (only ? !only.includes(c.id) : (c.set ?? "main") !== set) continue;
+    if (pairs) { if (!pairs.some(([id, n]) => id === c.id && Number(n) === rep)) continue; }
+    else if (only ? !only.includes(c.id) : (c.set ?? "main") !== set) continue;
     const tk = takes.find((x) => x.id === c.id);
     const r = await take(c, tk, rep).catch((e) => ({ id: c.id, rep, label, error: e.message }));
     rows.push(r);
-    console.log(JSON.stringify({ id: r.id, rep, first_response_ms: r.first_response_ms, first_action_ms: r.first_action_ms, heard: r.heard, done: r.done, sent: r.sent, heard_text: r.heard_text, early: r.early, credits: r.credits, error: r.error }));
+    if (progress) appendFileSync(progress, `${new Date().toISOString()} ${label} ${r.id} rep ${rep} done=${r.done} first_action_ms=${r.first_action_ms}\n`);
+    console.log(JSON.stringify({ id: r.id, rep, at: r.at, first_response_ms: r.first_response_ms, first_action_ms: r.first_action_ms, heard: r.heard, done: r.done, sent: r.sent, heard_text: r.heard_text, early: r.early, credits: r.credits, error: r.error }));
     if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ label, mode, engine, port, rows }, null, 2));
     await sleep(2000);
   }
