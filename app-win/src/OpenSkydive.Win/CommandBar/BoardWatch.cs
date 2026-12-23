@@ -70,7 +70,7 @@ internal sealed class BoardWatch
         onClear(reason);
     }
 
-    RECT? Frame(nint h) => DwmGetWindowAttribute(h, 9, out var r, Marshal.SizeOf<RECT>()) == 0 ? r : null;
+    RECT? Frame(nint h) => DwmGetWindowAttribute(h, 9, out RECT r, Marshal.SizeOf<RECT>()) == 0 ? r : null;
 
     /// <summary>The topmost ordinary window: visible, not minimised, not a tool window, not cloaked, not ours.</summary>
     nint Front()
