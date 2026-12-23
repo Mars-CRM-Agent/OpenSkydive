@@ -4,7 +4,8 @@
 // which cells hold print. From the grid come the empty areas named to the planner and the placement check
 // (check.js). Platform capture: look-darwin.js, look-win32.js. OPENSKYDIVE_LOOK_FILE (a PNG, with
 // OPENSKYDIVE_LOOK_DISPLAY "x,y,width,height") stands in for the screen in offline runs (bench/board).
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { decodePng, encodePng, resize } from "../executor/native/png.js";
 import { encodeShot } from "../agent/shots.js";
 import { lookDarwin } from "./look-darwin.js";
@@ -87,9 +88,21 @@ export async function takeLook({ norm = false, take = platformLook(), encode = e
   look.windowImg = shot.window ? toImg(shot.window) : null;
   look.empty = emptyAreas(grid);
   latest = look;
+  dump(`${look.at}-look`, { display: look.display, dpi: look.dpi, window: look.window, image, empty: look.empty, norm }, shot.png);
   let jpeg;
   try { jpeg = await encode(shot.png, img.width); } catch { jpeg = shot.png; }
   return { look, text: lookText(look), image: jpeg };
+}
+
+/** OPENSKYDIVE_BOARD_DUMP=<dir>: each look's picture and facts, and each board with its checks, for test reports. */
+export function dump(name, json, png) {
+  const dir = process.env.OPENSKYDIVE_BOARD_DUMP;
+  if (!dir) return;
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, `${name}.json`), JSON.stringify(json));
+    if (png) writeFileSync(join(dir, `${name}.png`), png);
+  } catch { /* a test aid only */ }
 }
 
 const box = (r, k = 1) => `x ${Math.round(r.x / k)}-${Math.round((r.x + r.w) / k)}, y ${Math.round(r.y / k)}-${Math.round((r.y + r.h) / k)}`;

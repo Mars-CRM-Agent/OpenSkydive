@@ -12,7 +12,7 @@ final class BoardWatch {
     enum Reason { case user, scrolled, moved }
 
     /// Net scroll, in points, that clears the board (measured 2026-12-23, docs/screen-board.md).
-    static let scrollLimit: CGFloat = 24
+    static let scrollLimit: CGFloat = 12
     /// Frame change, in points, that counts as a move.
     static let moveLimit: CGFloat = 4
 

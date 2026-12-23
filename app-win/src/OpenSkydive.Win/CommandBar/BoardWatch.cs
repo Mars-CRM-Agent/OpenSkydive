@@ -17,8 +17,8 @@ internal sealed class BoardWatch
 {
     public enum Reason { User, Scrolled, Moved }
 
-    /// <summary>Net wheel delta that clears the board: half a notch (one notch is 120; measured 2026-12-23, docs/screen-board.md).</summary>
-    public const int WheelLimit = 60;
+    /// <summary>Net wheel delta that clears the board, about 12 px of page (a notch is 120; docs/screen-board.md has the measurements).</summary>
+    public const int WheelLimit = 15;
     /// <summary>Frame change, in physical pixels, that counts as a move.</summary>
     const int MoveLimit = 6;
     static readonly int[] PageKeys = [0x21, 0x22, 0x23, 0x24, 0x20, 0x26, 0x28]; // Page Up/Down, End, Home, Space, Up, Down

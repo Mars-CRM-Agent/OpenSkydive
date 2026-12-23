@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { buildBoard, bounds, spaceOf, textCorners } from "./board.js";
 import { bgAt, nudgeTexts, placementWarnings } from "./check.js";
 import { relocateTexts, selfOverlaps, snapUnderlines } from "./place.js";
-import { forgetLook, latestLook, takeLook } from "./look.js";
+import { dump, forgetLook, latestLook, takeLook } from "./look.js";
 import { CLEAR_EVENT } from "./board-clear.js";
 
 const fin = Number.isFinite;
@@ -38,6 +38,7 @@ export function boardItems(args, emit, { look = latestLook(), os = process.platf
   const ask = notes.length > 0 && !(look?.fixes > 0);
   if (ask && look) look.fixes = 1;
   const shifted = moved.length ? `Text item(s) ${[...new Set(moved)].join(", ")} were moved off the print. ` : "";
+  dump(`${Date.now()}-board`, { look: look?.at ?? null, notes, moved, ask, board });
   const where = look ? "on the screen" : "at those screen coordinates (no look was taken, so they are screen coordinates)";
   return `ok: ${texts.length} text block(s) and ${paths.length} stroke(s) are drawn ${where} and stay until the user clears them. ${shifted}` +
     (ask ? `Fix now: ${notes.join("; ")}. Call mark_screen once more with clear true and every item, these moved to free space; then answer. ` : `${notes.length ? `Left as drawn: ${notes.join("; ")}. ` : ""}Do not look again to check; answer in one short sentence. `) +
