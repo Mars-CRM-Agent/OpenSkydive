@@ -1,8 +1,8 @@
 {
  "schema": "openskydive-everyday-cost/1",
- "measured": "2026-12-22",
+ "measured": "2026-12-23",
  "osd": {
-  "version": "0.1.39 (commit 352feb01)",
+  "version": "0.1.47, 0.1.39 (commit 352feb01)",
   "model": "Mars-2.0 Flare (low)",
   "takes_per_task": 3,
   "missing_usage": [],
@@ -11,83 +11,83 @@
     "id": "dark-mode",
     "takes": [
      {
-      "recorded_at": "2026-12-22T10:43:59.600Z",
+      "recorded_at": "2026-12-23T04:30:46.461Z",
       "pass": true,
-      "seconds": 4.1,
-      "run_id": "711913c1-86ec-4a5a-a35c-8cf127fe0da7",
-      "trace": "2026-12-22/184406-711913c1-86ec-4a5a-a35c-8cf127fe0da7.jsonl",
+      "seconds": 1.8,
+      "run_id": "19abddb2-edae-4744-9823-b868c0bf8688",
+      "trace": "2026-12-23/123055-19abddb2-edae-4744-9823-b868c0bf8688.jsonl",
       "model": "Mars-2.0 Flare",
-      "version": "0.1.38",
+      "version": "0.1.47",
       "requests": 1,
-      "input": 3068,
+      "input": 2957,
       "cached": 0,
       "output": 19,
-      "reasoning": 43,
-      "credits": 1.52,
+      "reasoning": 55,
+      "credits": 1.497,
       "ended": "stopped",
       "turn_inputs": [
-       3068
+       2957
       ]
      },
      {
-      "recorded_at": "2026-12-22T10:58:44.343Z",
+      "recorded_at": "2026-12-23T04:43:15.219Z",
       "pass": true,
-      "seconds": 2.1,
-      "run_id": "eaa25085-3a26-4ef0-9a6e-1ab3cba33ec1",
-      "trace": "2026-12-22/185850-eaa25085-3a26-4ef0-9a6e-1ab3cba33ec1.jsonl",
+      "seconds": 2,
+      "run_id": "05180aae-28c1-4e16-8f27-87840ae35482",
+      "trace": "2026-12-23/124323-05180aae-28c1-4e16-8f27-87840ae35482.jsonl",
       "model": "Mars-2.0 Flare",
-      "version": "0.1.38",
+      "version": "0.1.47",
       "requests": 1,
-      "input": 2941,
+      "input": 3045,
       "cached": 0,
       "output": 19,
-      "reasoning": 47,
-      "credits": 1.472,
+      "reasoning": 57,
+      "credits": 1.541,
       "ended": "stopped",
       "turn_inputs": [
-       2941
+       3045
       ]
      },
      {
-      "recorded_at": "2026-12-22T04:42:05.361Z",
+      "recorded_at": "2026-12-23T04:50:36.979Z",
       "pass": true,
-      "seconds": 1.6,
-      "run_id": "eb04ed4b-acd7-43ad-9214-53f2d265b986",
-      "trace": "2026-12-22/124211-eb04ed4b-acd7-43ad-9214-53f2d265b986.jsonl",
+      "seconds": 2.3,
+      "run_id": "f08a424f-9cbe-4fe4-97ed-1d28debf5ebd",
+      "trace": "2026-12-23/125042-f08a424f-9cbe-4fe4-97ed-1d28debf5ebd.jsonl",
       "model": "Mars-2.0 Flare",
-      "version": "0.1.38",
+      "version": "0.1.47",
       "requests": 1,
-      "input": 2917,
+      "input": 3037,
       "cached": 0,
       "output": 19,
-      "reasoning": 44,
-      "credits": 1.454,
+      "reasoning": 53,
+      "credits": 1.529,
       "ended": "stopped",
       "turn_inputs": [
-       2917
+       3037
       ]
      }
     ],
     "median": {
-     "recorded_at": "2026-12-22T10:58:44.343Z",
+     "recorded_at": "2026-12-23T04:50:36.979Z",
      "ended": "stopped",
      "requests": 1,
-     "input": 2941,
+     "input": 3037,
      "cached": 0,
-     "output": 66,
-     "credits": 1.47,
-     "usd": 0.0093,
+     "output": 72,
+     "credits": 1.53,
+     "usd": 0.0097,
      "closing": {
       "credits": 1.744,
-      "low": 0.834,
-      "high": 4.149,
+      "low": 0.86,
+      "high": 4.247,
       "basis": "own full run"
      },
      "with_closing": {
-      "credits": 3.22,
-      "low": 2.31,
-      "high": 5.62,
-      "usd": 0.0204
+      "credits": 3.27,
+      "low": 2.39,
+      "high": 5.78,
+      "usd": 0.0207
      }
     }
    },
@@ -694,86 +694,84 @@
     "id": "pdf-to-sheet",
     "takes": [
      {
-      "recorded_at": "2026-12-22T06:36:56.481Z",
+      "recorded_at": "2026-12-23T04:35:40.608Z",
       "pass": true,
-      "seconds": 26.9,
-      "run_id": "34a85a8a-222b-401e-b4f4-f176f78df3dd",
-      "trace": "2026-12-22/143708-34a85a8a-222b-401e-b4f4-f176f78df3dd.jsonl",
+      "seconds": 6,
+      "run_id": "9ec2c609-fdc8-462d-adf0-cd044adfb96a",
+      "trace": "2026-12-23/123551-9ec2c609-fdc8-462d-adf0-cd044adfb96a.jsonl",
       "model": "Mars-2.0 Flare",
-      "version": "0.1.38",
-      "requests": 2,
-      "input": 6995,
-      "cached": 1323,
-      "output": 111,
-      "reasoning": 243,
-      "credits": 3.379,
-      "ended": "stopped",
+      "version": "0.1.47",
+      "requests": 3,
+      "input": 11270,
+      "cached": 1398,
+      "output": 148,
+      "reasoning": 366,
+      "credits": 5.63,
+      "ended": "done",
       "turn_inputs": [
-       3380,
-       3615
+       3455,
+       3790,
+       4025
       ]
      },
      {
-      "recorded_at": "2026-12-22T12:04:00.798Z",
+      "recorded_at": "2026-12-23T04:40:42.860Z",
       "pass": true,
-      "seconds": 5.9,
-      "run_id": "2084a44a-2627-47e5-9cfa-09e277da950e",
-      "trace": "2026-12-22/200409-2084a44a-2627-47e5-9cfa-09e277da950e.jsonl",
+      "seconds": 8.8,
+      "run_id": "c61f56c9-7616-4a02-98a0-aafd5e8bd394",
+      "trace": "2026-12-23/124054-c61f56c9-7616-4a02-98a0-aafd5e8bd394.jsonl",
       "model": "Mars-2.0 Flare",
-      "version": "0.1.38",
-      "requests": 2,
-      "input": 7301,
-      "cached": 0,
-      "output": 111,
-      "reasoning": 354,
-      "credits": 4.332,
-      "ended": "stopped",
+      "version": "0.1.47",
+      "requests": 3,
+      "input": 15331,
+      "cached": 7235,
+      "output": 143,
+      "reasoning": 250,
+      "credits": 4.69,
+      "ended": "done",
       "turn_inputs": [
-       3491,
-       3810
+       3464,
+       5819,
+       6048
       ]
      },
      {
-      "recorded_at": "2026-12-22T05:07:43.744Z",
+      "recorded_at": "2026-12-23T04:48:07.820Z",
       "pass": true,
-      "seconds": 8,
-      "run_id": "bcdc61b5-acb2-4297-95ed-9986fd6a2ba6",
-      "trace": "2026-12-22/130752-bcdc61b5-acb2-4297-95ed-9986fd6a2ba6.jsonl",
+      "seconds": 6.4,
+      "run_id": "fe13cf74-2c69-403f-bae3-77f574685ac3",
+      "trace": "2026-12-23/124819-fe13cf74-2c69-403f-bae3-77f574685ac3.jsonl",
       "model": "Mars-2.0 Flare",
-      "version": "0.1.38",
-      "requests": 2,
-      "input": 7008,
-      "cached": 1338,
-      "output": 111,
-      "reasoning": 187,
-      "credits": 3.252,
-      "ended": "stopped",
+      "version": "0.1.47",
+      "requests": 3,
+      "input": 11158,
+      "cached": 1686,
+      "output": 134,
+      "reasoning": 341,
+      "credits": 5.369,
+      "ended": "done",
       "turn_inputs": [
-       3395,
-       3613
+       3442,
+       3735,
+       3981
       ]
      }
     ],
     "median": {
-     "recorded_at": "2026-12-22T06:36:56.481Z",
-     "ended": "stopped",
-     "requests": 2,
-     "input": 6995,
-     "cached": 1323,
-     "output": 354,
-     "credits": 3.38,
-     "usd": 0.0214,
-     "closing": {
-      "credits": 2.256,
-      "low": 1.019,
-      "high": 4.833,
-      "basis": "model"
-     },
+     "recorded_at": "2026-12-23T04:48:07.820Z",
+     "ended": "done",
+     "requests": 3,
+     "input": 11158,
+     "cached": 1686,
+     "output": 475,
+     "credits": 5.37,
+     "usd": 0.034,
+     "closing": null,
      "with_closing": {
-      "credits": 5.64,
-      "low": 4.4,
-      "high": 8.21,
-      "usd": 0.0357
+      "credits": 5.37,
+      "low": 5.37,
+      "high": 5.37,
+      "usd": 0.034
      }
     }
    },
@@ -781,105 +779,105 @@
     "id": "reminder",
     "takes": [
      {
-      "recorded_at": "2026-12-22T06:42:36.915Z",
+      "recorded_at": "2026-12-23T04:33:04.277Z",
       "pass": true,
-      "seconds": 3,
-      "run_id": "30acfdfa-895e-4daa-9b72-ae9c1c3ccff3",
-      "trace": "2026-12-22/144303-30acfdfa-895e-4daa-9b72-ae9c1c3ccff3.jsonl",
+      "seconds": 3.3,
+      "run_id": "5ec038b6-6cf0-4565-8c48-5045036594a6",
+      "trace": "2026-12-23/123323-5ec038b6-6cf0-4565-8c48-5045036594a6.jsonl",
       "model": "Mars-2.0 Flare",
-      "version": "0.1.38",
+      "version": "0.1.47",
       "requests": 2,
-      "input": 6268,
-      "cached": 0,
-      "output": 63,
-      "reasoning": 101,
-      "credits": 3.19,
-      "ended": "done",
-      "turn_inputs": [
-       3044,
-       3224
-      ]
-     },
-     {
-      "recorded_at": "2026-12-22T12:19:36.013Z",
-      "pass": true,
-      "seconds": 3,
-      "run_id": "8ea3243e-093d-4371-bfad-9257487aec72",
-      "trace": "2026-12-22/201950-8ea3243e-093d-4371-bfad-9257487aec72.jsonl",
-      "model": "Mars-2.0 Flare",
-      "version": "0.1.38",
-      "requests": 2,
-      "input": 6242,
-      "cached": 0,
-      "output": 65,
-      "reasoning": 82,
-      "credits": 3.14,
-      "ended": "done",
-      "turn_inputs": [
-       3040,
-       3202
-      ]
-     },
-     {
-      "recorded_at": "2026-12-22T10:36:03.744Z",
-      "pass": true,
-      "seconds": 10,
-      "run_id": "f8b128d7-57b1-41ef-9816-304884b125b2",
-      "trace": "2026-12-22/183618-f8b128d7-57b1-41ef-9816-304884b125b2.jsonl",
-      "model": "Mars-2.0 Flare",
-      "version": "0.1.38",
-      "requests": 2,
-      "input": 7060,
-      "cached": 1392,
+      "input": 6364,
+      "cached": 1041,
       "output": 63,
       "reasoning": 85,
-      "credits": 2.915,
+      "credits": 2.752,
       "ended": "done",
       "turn_inputs": [
-       3449,
-       3611
+       3098,
+       3266
+      ]
+     },
+     {
+      "recorded_at": "2026-12-23T04:38:09.005Z",
+      "pass": true,
+      "seconds": 3.3,
+      "run_id": "64978fb6-9856-4a95-ba46-1566ae71ad2a",
+      "trace": "2026-12-23/123824-64978fb6-9856-4a95-ba46-1566ae71ad2a.jsonl",
+      "model": "Mars-2.0 Flare",
+      "version": "0.1.47",
+      "requests": 2,
+      "input": 6399,
+      "cached": 0,
+      "output": 68,
+      "reasoning": 99,
+      "credits": 3.255,
+      "ended": "done",
+      "turn_inputs": [
+       3107,
+       3292
+      ]
+     },
+     {
+      "recorded_at": "2026-12-23T04:45:36.586Z",
+      "pass": true,
+      "seconds": 3.3,
+      "run_id": "2b2a6c64-cfa7-4ec9-992f-1a324bd12934",
+      "trace": "2026-12-23/124551-2b2a6c64-cfa7-4ec9-992f-1a324bd12934.jsonl",
+      "model": "Mars-2.0 Flare",
+      "version": "0.1.47",
+      "requests": 2,
+      "input": 6446,
+      "cached": 0,
+      "output": 68,
+      "reasoning": 82,
+      "credits": 3.238,
+      "ended": "done",
+      "turn_inputs": [
+       3139,
+       3307
       ]
      }
     ],
     "median": {
-     "recorded_at": "2026-12-22T12:19:36.013Z",
+     "recorded_at": "2026-12-23T04:45:36.586Z",
      "ended": "done",
      "requests": 2,
-     "input": 6242,
+     "input": 6446,
      "cached": 0,
-     "output": 147,
-     "credits": 3.14,
-     "usd": 0.0199,
+     "output": 150,
+     "credits": 3.24,
+     "usd": 0.0205,
      "closing": null,
      "with_closing": {
-      "credits": 3.14,
-      "low": 3.14,
-      "high": 3.14,
-      "usd": 0.0199
+      "credits": 3.24,
+      "low": 3.24,
+      "high": 3.24,
+      "usd": 0.0205
      }
     }
    }
   ],
   "total": {
-   "credits": 27.33,
-   "usd": 0.1731,
-   "closing_estimate": 21,
+   "credits": 29.48,
+   "usd": 0.1867,
+   "closing_estimate": 18.74,
    "with_closing": {
-    "credits": 48.34,
-    "low": 36.46,
-    "high": 70.97,
-    "usd": 0.3062
+    "credits": 48.22,
+    "low": 37.61,
+    "high": 68.39,
+    "usd": 0.3054
    }
   },
   "mean_per_task": {
-   "credits": 2.73,
-   "usd": 0.0173,
-   "closing_estimate": 2.1,
+   "credits": 2.95,
+   "usd": 0.0187,
+   "closing_estimate": 1.87,
    "with_closing": {
-    "credits": 4.83,
-    "low": 3.65,
-    "high": 7.1,
-    "usd": 0.0306
+    "credits": 4.82,
+    "low": 3.76,
+    "high": 6.84,
+    "usd": 0.0305
    }
   },
   "closing_calibration": {

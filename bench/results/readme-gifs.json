@@ -1,9 +1,9 @@
 {
  "pdf-to-sheet": {
-  "clip": "pdf-to-sheet-fa14cf57",
-  "gif": "pdf-to-sheet-3cf832bc.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-3cf832bc.gif",
-  "bytes": 799009,
+  "clip": "pdf-to-sheet-75f87f68",
+  "gif": "pdf-to-sheet-464e634b.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-464e634b.gif",
+  "bytes": 843027,
   "width": 720,
   "fps": 10,
   "speed": 2,
@@ -11,10 +11,10 @@
   "shown_seconds": 10
  },
  "dark-mode": {
-  "clip": "dark-mode-1824a290",
-  "gif": "dark-mode-68693608.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-68693608.gif",
-  "bytes": 939305,
+  "clip": "dark-mode-0229c62f",
+  "gif": "dark-mode-314afb7e.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-314afb7e.gif",
+  "bytes": 1186245,
   "width": 720,
   "fps": 10,
   "speed": 1,
@@ -77,10 +77,10 @@
   "shown_seconds": 14.3
  },
  "shortcuts-build": {
-  "clip": "shortcuts-build-dcfc7cfa",
-  "gif": "shortcuts-build-4a63deeb.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-4a63deeb.gif",
-  "bytes": 1182689,
+  "clip": "shortcuts-build-df83cca0",
+  "gif": "shortcuts-build-b1836aa8.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-b1836aa8.gif",
+  "bytes": 1304343,
   "width": 720,
   "fps": 10,
   "speed": 2,
@@ -99,10 +99,10 @@
   "shown_seconds": 16.2
  },
  "reminder": {
-  "clip": "reminder-34e5a085",
-  "gif": "reminder-2c26139c.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-2c26139c.gif",
-  "bytes": 731962,
+  "clip": "reminder-705b8af7",
+  "gif": "reminder-aa5253c1.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-aa5253c1.gif",
+  "bytes": 744533,
   "width": 720,
   "fps": 10,
   "speed": 2,

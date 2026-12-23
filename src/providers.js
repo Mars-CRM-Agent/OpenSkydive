@@ -6,7 +6,7 @@
 // provider-keys.json in the state folder (mode 0600), never to config.json, and is read by resolveApiKey.
 // No function here logs or returns a key: results say only where a key comes from.
 import { existsSync, readFileSync } from "node:fs";
-import { storedKeyVar, DEFAULT_PROVIDER } from "./config.js";
+import { storedKeyVar, DEFAULT_PROVIDER, canGround } from "./config.js";
 import { isCloud } from "./account/index.js";
 
 import { readKeys, writeKeys, writeAtomic, savedKey } from "./provider-keys.js";
@@ -64,7 +64,15 @@ export function checkName(name, providers = []) {
   return n;
 }
 
-const providersOf = (root) => (Array.isArray(root.providers) && root.providers.length ? root.providers.filter((p) => p?.name) : [{ ...DEFAULT_PROVIDER }]);
+/** The entries of a config root. With none that reads screenshots (an empty list, or live video services only), the
+ *  built-in preset the service then runs on comes first, so a write keeps it (issue #158). */
+export function providersOf(root) {
+  const list = Array.isArray(root.providers) ? root.providers.filter((p) => p?.name) : [];
+  return list.some(canGround) || list.some((p) => p.name === DEFAULT_PROVIDER.name) ? list : [{ ...DEFAULT_PROVIDER }, ...list];
+}
+
+// The provider that reads screenshots, as loadConfig picks it: the saved one when it can, else the first that can.
+const visionOf = (root, list) => (list.find((p) => p.name === root.provider && canGround(p)) ?? list.find(canGround) ?? list[0]).name;
 
 /** Where a provider's key comes from: config, env, saved (provider-keys.json), app (the app's Keychain), command or none. */
 export function keySource(p, env = process.env) {
@@ -80,7 +88,7 @@ export function keySource(p, env = process.env) {
 export function listProviders(file, { env = process.env, hosted = null } = {}) {
   const root = readRoot(file);
   const list = providersOf(root);
-  const vision = list.some((p) => p.name === root.provider) ? root.provider : list[0].name;
+  const vision = visionOf(root, list);
   const chosenPlanner = list.some((p) => p.name === root.agent?.provider) ? root.agent.provider : vision;
   return {
     vision, planner: hosted ?? chosenPlanner, ...(hosted && { planner_note: `the hosted model ${hosted} plans while you are signed in with "Use the hosted model" on; ${chosenPlanner} plans once it is off` }),
@@ -123,19 +131,25 @@ export function setProvider(file, input, { env = process.env } = {}) {
     writeKeys({ ...readKeys(env), [name]: key }, env);
   }
   root.providers = old ? list.map((p) => (p.name === name ? entry : p)) : [...list, entry];
-  if (!root.provider) root.provider = list[0].name;
+  if (!root.provider) root.provider = visionOf(root, list);
   writeRoot(file, root);
   const used = input.use ? useProvider(file, { name, for: input.for }) : null;
   return { name, added: !old, base_url: entry.baseUrl, model: entry.model, format: entry.format ?? "openai", convention: entry.convention, ...(entry.fallbacks && { fallbacks: entry.fallbacks }), key: keySource(entry, env), ...(used && { switched: used.switched }) };
 }
 
-/** Make a provider the vision (grounding) provider, the planner, or both. */
+/** Make a provider the vision (grounding) provider, the planner, or both. A live video service only plans. */
 export function useProvider(file, { name, for: use = "both" } = {}) {
   if (!USES.includes(use)) throw new Error(`for must be one of ${USES.join(", ")}`);
   const root = readRoot(file);
   const list = providersOf(root);
-  if (!list.some((p) => p.name === name)) throw new Error(`unknown provider "${name}"; providers.list names them`);
-  if (!Array.isArray(root.providers) || !root.providers.length) root.providers = list;
+  const picked = list.find((p) => p.name === name);
+  if (!picked) throw new Error(`unknown provider "${name}"; providers.list names them`);
+  if (use !== "planner" && !canGround(picked)) {
+    if (!picked.realtime) throw new Error(`"${name}" has no base_url; set one first`);
+    if (use === "vision") throw new Error(`"${name}" is a live video service: it plans tasks and cannot read screenshots`);
+    use = "planner";
+  }
+  root.providers = list;
   if (use !== "planner") root.provider = name;
   if (use !== "vision") root.agent = { ...(root.agent ?? {}), provider: name };
   writeRoot(file, root);
@@ -149,7 +163,7 @@ export function removeProvider(file, { name } = {}, { env = process.env } = {}) 
   if (!list.some((p) => p.name === name)) throw new Error(`unknown provider "${name}"`);
   if (list.length < 2) throw new Error("the last provider cannot be removed");
   root.providers = list.filter((p) => p.name !== name);
-  if (root.provider === name || !root.provider) root.provider = root.providers[0].name;
+  if (root.provider === name || !root.provider) root.provider = visionOf(root, root.providers);
   if (root.agent?.provider === name) delete root.agent.provider;
   for (const p of root.providers) {
     if (!Array.isArray(p.fallbacks)) continue;

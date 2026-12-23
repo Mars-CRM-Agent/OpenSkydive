@@ -13,7 +13,7 @@ export const METHOD = {
       "time": "Time"
     },
     "condValues": {
-      "region": "An 800 × 1340-point region at the top centre of the main display, 2× pixels, 30 fps; the task's windows are parked inside it.",
+      "region": "An 800 × 1340-point region at the top centre of the main display, 2× pixels, 30 fps; the task's windows are parked inside it. After timing ends (once readback passes), the harness may bring the result window forward so the tail of the recording shows it clearly.",
       "clean": "Unrelated apps hidden, appearance Dark unless the task sets it, keyboard input source ABC, pointer outside the region. Personal text found by accessibility is blacked out while recording; text found later by OCR is blurred in the published videos.",
       "timeout": "180 s per take.",
       "readback": "Each task's own check of the app state, every 250 ms, until it passes, 180 s pass, or 10 s after the tool says it is done. A tool's own answer never counts.",
@@ -58,7 +58,7 @@ export const METHOD = {
       "time": "计时"
     },
     "condValues": {
-      "region": "主屏幕顶部居中 800 × 1340 点的区域，2 倍像素，30 帧/秒；任务窗口都放在这个区域里。",
+      "region": "主屏幕顶部居中 800 × 1340 点的区域，2 倍像素，30 帧/秒；任务窗口都放在这个区域里。计时结束后（读回通过后），测试脚本会把结果窗口调到前面，确保结尾画面能看清结果。",
       "clean": "无关应用隐藏；外观为深色（任务本身要改外观的除外）；输入法为 ABC；指针放在区域外。录制时用辅助功能找到的个人文字会被涂黑；之后用文字识别找到的会在公开视频里模糊处理。",
       "timeout": "每次 180 秒。",
       "readback": "每项任务自己检查应用状态，每 250 毫秒一次，直到通过、满 180 秒，或工具说完成后再过 10 秒。工具自己的回答从不算数。",
@@ -103,7 +103,7 @@ export const METHOD = {
       "time": "計時"
     },
     "condValues": {
-      "region": "主螢幕頂部置中 800 × 1340 點的區域，2 倍像素，30 fps；任務視窗都放在這個區域裡。",
+      "region": "主螢幕頂部置中 800 × 1340 點的區域，2 倍像素，30 fps；任務視窗都放在這個區域裡。計時結束後（讀回通過後），測試腳本會把結果視窗帶到前景，確保結尾畫面能看清結果。",
       "clean": "無關 App 隱藏；外觀為深色（任務本身要改外觀者除外）；輸入法為 ABC；指標放在區域外。錄製時以輔助使用找到的個人文字會塗黑；之後以文字辨識找到的會在公開影片中模糊處理。",
       "timeout": "每次 180 秒。",
       "readback": "每項任務自行檢查 App 狀態，每 250 毫秒一次，直到通過、滿 180 秒，或工具表示完成後再過 10 秒。工具自己的回答從不算數。",
