@@ -59,6 +59,33 @@ public sealed class PointMarks
         circles = new PointOverlay(dispatcher);
     }
 
+    BoardOverlay? boards;
+    BoardWatch? boardWatch;
+    /// <summary>The board was cleared because its page scrolled or moved, or by Esc (HudModel.Board.cs says so in the bar).</summary>
+    internal Action<BoardWatch.Reason>? BoardCleared { get; init; }
+
+    /// <summary>A mark event, shown whoever's run it is: true when it was one.</summary>
+    public bool Take(AgentEvent ev)
+    {
+        switch (ev)
+        {
+            case AgentEvent.Mark mk: Circle((int)Math.Round(mk.At.X), (int)Math.Round(mk.At.Y), mk.Label, mk.Seconds, mk.Strokes); return true;
+            case AgentEvent.Board b: Board(b.Drawing, b.Clear); return true;
+            default: return false;
+        }
+    }
+
+    /// <summary>The planner wrote on the screen (src/point/board-mark.js), or asked to wipe it.</summary>
+    public void Board(BoardDrawing? drawing, bool clear)
+    {
+        boards ??= new BoardOverlay(dispatcher);
+        boardWatch ??= new BoardWatch(boards, dispatcher, r => BoardCleared?.Invoke(r));
+        if (clear && drawing is null) { boards.Clear(); boardWatch.Stop(); return; }
+        if (drawing is null) return;
+        boards.Add(drawing, clear);
+        boardWatch.Start();
+    }
+
     /// <summary>The planner marked a spot (src/point/mark.js): a numbered ring, or its pen strokes, with the label under it, gone after <paramref name="seconds"/>.</summary>
     public void Circle(int x, int y, string? label, double seconds, IReadOnlyList<ScreenPoint[]>? strokes = null)
     {

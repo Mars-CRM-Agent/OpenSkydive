@@ -823,4 +823,6 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>豆包</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登录后才能试听声音</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用这个声音说话。也可以直接说「换成女声」「换成男声」或说出声音名称，比如「换成雪松」。试听免费；语音反馈每个任务约 0.3 积分。在线声音不可用时保持静默。</value></data>
+  <data name="Board_Scrolled" xml:space="preserve"><value>页面滚动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
+  <data name="Board_Moved" xml:space="preserve"><value>窗口移动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
 </root>

@@ -823,4 +823,6 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>Doubao</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>Sign in to hear the voices</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars speaks in this voice. You can also just say "switch to a female voice", "switch to a male voice" or a voice's name, such as "switch to Cedar". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.</value></data>
+  <data name="Board_Scrolled" xml:space="preserve"><value>The page scrolled, so the writing was cleared. Say it again to redraw it.</value></data>
+  <data name="Board_Moved" xml:space="preserve"><value>The window moved, so the writing was cleared. Say it again to redraw it.</value></data>
 </root>

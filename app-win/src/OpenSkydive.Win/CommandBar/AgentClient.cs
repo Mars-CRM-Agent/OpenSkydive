@@ -7,7 +7,7 @@ namespace OpenSkydive.CommandBar;
 
 public readonly record struct ScreenPoint(double X, double Y);
 
-public abstract record AgentEvent(string? RunId)
+public abstract partial record AgentEvent(string? RunId)
 {
     public sealed record Status(string? RunId, string State, string? Message) : AgentEvent(RunId);
     public sealed record Step(string? RunId, string? AgentId, string? Agent, string? App, string? Action, string? Label, ScreenPoint? Point) : AgentEvent(RunId);

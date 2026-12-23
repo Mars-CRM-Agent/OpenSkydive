@@ -6,6 +6,7 @@
 // decider as a task.
 import { randomUUID } from "node:crypto";
 import { CLAUDE_MODELS, CLAUDE_EFFORTS, reasoningLevels } from "./reasoning.js";
+import { clearRun } from "../point/board-clear.js";
 
 const LEVEL_WORDS = [
   ["xhigh", /\b(xhigh|extra[- ]?high)\b|超高|极高/i],
@@ -81,6 +82,8 @@ export function planSwitch(runs, sw, zh = false) {
 
 // A run that applies the switch and ends at once; null when the words are not a switch.
 export function switchRun(runs, instruction) {
+  const cleared = clearRun(runs, instruction); // "擦掉" wipes the screen board, also with no model turn
+  if (cleared) return cleared;
   const sw = parseSwitch(instruction, runs.rt.cfg.providers ?? []);
   if (!sw) return null;
   const id = randomUUID();

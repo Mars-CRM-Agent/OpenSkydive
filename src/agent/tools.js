@@ -12,6 +12,7 @@ import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./apps
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
 import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
+import { wantsBoard } from "../point/board-words.js";
 import { hiddenNativeTools, isNativeTool, nativeTools } from "./native-tools/index.js";
 
 // Shared with the channel tool of the same name (channel.js), so every decider reads one rule.
@@ -87,7 +88,8 @@ export const wantsFront = (messages) => messages.some((m) => m.role === "user" &
 // draw also moves the pointer and the front app, and needs a planner that can design a figure as
 // coordinates: it exists once the user asked for a picture and only for such a planner (canDraw).
 const DRAW = /画|绘|涂鸦|素描|\b(draw|drawing|sketch|paint|doodle)\b/i;
-export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content));
+// A figure for a question or on the screen itself ("把这题的图画出来", "在旁边画坐标系") goes on the screen board, never a canvas app.
+export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content)) && !wantsBoard(messages);
 // quit_app closes every window and tab of an app, so it exists once the user asked to close or quit
 // something, and only where the executor can quit (macOS).
 const QUIT = /关(闭|掉|了|上|一下)|退出|關(閉|掉|了|上)|\b(close|quit|exit)\b/i;

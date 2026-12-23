@@ -5,10 +5,19 @@ namespace OpenSkydive.CommandBar;
 /// <summary>The mark event (mark_screen, src/point/mark.js): a numbered ring or red pen strokes on the point overlay.</summary>
 public sealed partial class AgentClient
 {
-    static AgentEvent.Mark? DecodeMark(JsonElement root, string? run) =>
-        ParsePoint(root) is { } at
+    static AgentEvent? DecodeMark(JsonElement root, string? run) =>
+        GetString(root, "shape") == "board" ? DecodeBoard(root, run)
+        : ParsePoint(root) is { } at
             ? new AgentEvent.Mark(run, at, GetString(root, "label"), root.TryGetProperty("seconds", out var s) && s.TryGetDouble(out var sv) ? sv : 6, ParseStrokes(root))
             : null;
+
+    /// <summary>The screen board (BoardModel.cs): a drawing, a wipe, or both (a fix call wipes first).</summary>
+    static AgentEvent.Board? DecodeBoard(JsonElement root, string? run)
+    {
+        var drawing = root.TryGetProperty("board", out var b) && b.ValueKind == JsonValueKind.Object ? BoardDrawing.Parse(b) : null;
+        var clear = root.TryGetProperty("clear", out var c) && c.ValueKind == JsonValueKind.True;
+        return drawing is null && !clear ? null : new AgentEvent.Board(run, drawing, clear);
+    }
 
     /// <summary>A mark's pen strokes: [[[x, y], ...], ...], each with 2 or more points.</summary>
     static IReadOnlyList<ScreenPoint[]> ParseStrokes(JsonElement o)

@@ -76,7 +76,7 @@ public sealed partial class HudModel : IDisposable
         this.serviceUrl = serviceUrl;
         client = new AgentClient(serviceUrl);
         voice = new VoiceInput(dispatcher);
-        pointMarks = new PointMarks(client, dispatcher, () => Text, PointShot);
+        pointMarks = new PointMarks(client, dispatcher, () => Text, PointShot) { BoardCleared = BoardCleared };
         BrowserControl.Changed += OnBrowserChanged;
         // Windows speech may fall back to another engine after Start returned: show what this take really uses.
         voice.EngineLabelChanged += () =>

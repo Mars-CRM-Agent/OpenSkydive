@@ -1,0 +1,106 @@
+// A look for the screen board (docs/screen-board.md): the display the user's front window is on, as one picture
+// the planner reads (the paper, the page, the empty desktop beside it), plus what the service needs to place
+// items: the display's frame in screen coordinates, the front window (the drawings' anchor) and a coarse grid of
+// which cells hold print. From the grid come the empty areas named to the planner and the placement check
+// (check.js). Platform capture: look-darwin.js, look-win32.js. OPENSKYDIVE_LOOK_FILE (a PNG, with
+// OPENSKYDIVE_LOOK_DISPLAY "x,y,width,height") stands in for the screen in offline runs (bench/board).
+import { readFileSync } from "node:fs";
+import { decodePng, encodePng, resize } from "../executor/native/png.js";
+import { encodeShot } from "../agent/shots.js";
+import { lookDarwin } from "./look-darwin.js";
+import { lookWin32 } from "./look-win32.js";
+
+export const LOOK_WIDTH = 1600, CELL = 10;
+let latest = null;
+export const latestLook = (maxAgeMs = 30 * 60 * 1000) => (latest && Date.now() - latest.at < maxAgeMs ? latest : null);
+export const forgetLook = () => { latest = null; };
+
+function fileLook({ width: w = LOOK_WIDTH } = {}) {
+  const full = decodePng(readFileSync(process.env.OPENSKYDIVE_LOOK_FILE));
+  const [x, y, width, height] = (process.env.OPENSKYDIVE_LOOK_DISPLAY ?? "").split(",").map(Number);
+  const display = Number.isFinite(width) ? { x, y, width, height } : { x: 0, y: 0, width: full.width / 2, height: full.height / 2 };
+  const png = encodePng(full.width > w ? resize(full, w) : full);
+  return { display, dpi: 1, window: null, png };
+}
+
+// Unit tests (node --test) never capture the real screen: they pass their own take.
+export const platformLook = (os = process.platform) => (process.env.OPENSKYDIVE_LOOK_FILE ? fileLook : process.env.NODE_TEST_CONTEXT ? null
+  : os === "darwin" ? lookDarwin : os === "win32" ? lookWin32 : null);
+
+/** Grid of the picture: cells of CELL pixels, 1 where the cell is not one flat colour (print, lines, photos). */
+export function inkGrid(img, cell = CELL) {
+  const cols = Math.ceil(img.width / cell), rows = Math.ceil(img.height / cell), ink = new Uint8Array(cols * rows), lum = new Float32Array(cols * rows);
+  const d = img.data;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    let lo = 255, hi = 0, sum = 0, n = 0;
+    for (let y = r * cell; y < Math.min(img.height, (r + 1) * cell); y++) for (let x = c * cell; x < Math.min(img.width, (c + 1) * cell); x++) {
+      const i = (y * img.width + x) * 4, l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      if (l < lo) lo = l; if (l > hi) hi = l; sum += l; n++;
+    }
+    ink[r * cols + c] = hi - lo > 28 ? 1 : 0;
+    lum[r * cols + c] = n ? sum / n : 0;
+  }
+  return { cols, rows, cell, ink, lum };
+}
+
+/** Up to `max` large empty rectangles of the grid, biggest first, in picture pixels. */
+export function emptyAreas(grid, { max = 5, minW = 150, minH = 90 } = {}) {
+  const { cols, rows, cell } = grid, used = Uint8Array.from(grid.ink), out = [];
+  for (let k = 0; k < max; k++) {
+    const h = new Int32Array(cols);
+    let best = null;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) h[c] = used[r * cols + c] ? 0 : h[c] + 1;
+      const st = [];
+      for (let c = 0; c <= cols; c++) {
+        const v = c < cols ? h[c] : 0;
+        let start = c;
+        while (st.length && st.at(-1)[1] >= v) {
+          const [s, hv] = st.pop();
+          const area = hv * (c - s);
+          if (!best || area > best.area) best = { area, c0: s, c1: c, r1: r + 1, r0: r + 1 - hv };
+          start = s;
+        }
+        st.push([start, v]);
+      }
+    }
+    if (!best || (best.c1 - best.c0) * cell < minW || (best.r1 - best.r0) * cell < minH) break;
+    out.push({ x: best.c0 * cell, y: best.r0 * cell, w: (best.c1 - best.c0) * cell, h: (best.r1 - best.r0) * cell });
+    for (let r = best.r0; r < best.r1; r++) for (let c = best.c0; c < best.c1; c++) used[r * cols + c] = 1;
+  }
+  return out;
+}
+
+/**
+ * Takes a look: {text, image} for the planner, and keeps the look for the items that follow. norm: the planner
+ * answers on a 0-1000 grid. take: the platform capture (test seam).
+ */
+export async function takeLook({ norm = false, take = platformLook(), encode = encodeShot } = {}) {
+  if (!take) throw new Error(`the screen board is not available on ${process.platform}`);
+  const shot = await take({ width: LOOK_WIDTH });
+  const img = decodePng(shot.png);
+  const grid = inkGrid(img);
+  const image = { width: img.width, height: img.height };
+  const look = { at: Date.now(), display: shot.display, dpi: shot.dpi ?? 1, window: shot.window, image, grid, norm };
+  const s = shot.display.width / img.width;
+  const toImg = (r) => ({ x: Math.round((r.x - shot.display.x) / s), y: Math.round((r.y - shot.display.y) / s), w: Math.round(r.width / s), h: Math.round(r.height / s) });
+  look.windowImg = shot.window ? toImg(shot.window) : null;
+  look.empty = emptyAreas(grid);
+  latest = look;
+  let jpeg;
+  try { jpeg = await encode(shot.png, img.width); } catch { jpeg = shot.png; }
+  return { look, text: lookText(look), image: jpeg };
+}
+
+const box = (r, k = 1) => `x ${Math.round(r.x / k)}-${Math.round((r.x + r.w) / k)}, y ${Math.round(r.y / k)}-${Math.round((r.y + r.h) / k)}`;
+
+/** What the planner reads with the picture. */
+export function lookText(look) {
+  const { width, height } = look.image, k = look.norm ? width / 1000 : 1, ky = look.norm ? height / 1000 : 1;
+  const area = (r) => (look.norm ? `x ${Math.round(r.x / k)}-${Math.round((r.x + r.w) / k)}, y ${Math.round(r.y / ky)}-${Math.round((r.y + r.h) / ky)}` : box(r));
+  const space = look.norm ? "on a 0-1000 grid of the picture's width and height (x right, y down)" : `in this picture's pixels (${width}x${height}, x right, y down)`;
+  const win = look.window ? `The front window (${look.window.owner}${look.window.title ? `: ${look.window.title.slice(0, 60)}` : ""}) spans ${area(look.windowImg)}; drawings stay with it and are cleared when it scrolls or moves.` : "No front window was found.";
+  const empty = look.empty.length ? look.empty.map((r) => `[${area(r)}]`).join(", ") : "none large";
+  return `ok: the user's screen follows as a picture. Give item coordinates ${space}. ${win} Empty areas (no print): ${empty}. ` +
+    "Read the page on the picture, then draw everything in one mark_screen call with items. Never cover printed text: write answers just right of a blank or in the margin on the same line, and longer working in an empty area.";
+}

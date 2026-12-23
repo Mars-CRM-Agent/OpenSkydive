@@ -18,6 +18,9 @@ enum AgentEvent {
     /// What the planner drew on screen (mark_screen, src/point/mark.js): global points, shown for `seconds`; no strokes
     /// is a numbered ring at `point`, else red pen strokes (a box, an arrow, an underline, freehand).
     case mark(runID: String?, point: CGPoint, label: String?, seconds: Double, strokes: [[CGPoint]])
+    /// The screen board (mark_screen items, src/point/board-mark.js): a drawing kept until cleared; `clear` wipes the board
+    /// first (alone, with no drawing: just wipes it).
+    case board(runID: String?, drawing: BoardDrawing?, clear: Bool)
 }
 
 /// `refused`: the service will not start it until the user acts; "permission" is a hosted run while the macOS helper
@@ -130,6 +133,10 @@ struct AgentClient {
                          label: (o["label"] ?? o["description"]) as? String, point: point(o))
         case "text", "delta":
             return .text(runID: run, delta: (o["delta"] ?? o["text"]) as? String ?? "")
+        case "mark" where o["shape"] as? String == "board":
+            let drawing = (o["board"] as? [String: Any]).flatMap(BoardDrawing.init(json:))
+            let clear = o["clear"] as? Bool ?? false
+            return drawing == nil && !clear ? nil : .board(runID: run, drawing: drawing, clear: clear)
         case "mark":
             guard let p = point(o) else { return nil }
             let strokes = (o["strokes"] as? [[[Double]]] ?? []).map { $0.compactMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil } }.filter { $0.count >= 2 }
@@ -180,7 +187,7 @@ struct AgentClient {
 extension AgentEvent {
     var runID: String? {
         switch self {
-        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _), .mark(let r, _, _, _, _): return r
+        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _), .mark(let r, _, _, _, _), .board(let r, _, _): return r
         case .voice(let v): return v.runID
         }
     }

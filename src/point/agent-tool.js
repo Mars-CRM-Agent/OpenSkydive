@@ -37,3 +37,5 @@ export async function forwardPoints(points, args = {}) {
     return `error: ${e.message}`;
   }
 }
+export { markOut } from "./mark.js";
+export { boardFirst } from "./board-run.js";

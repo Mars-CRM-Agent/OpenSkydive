@@ -1,0 +1,109 @@
+// The screen board's look, placement fixes and events (docs/screen-board.md): empty areas from the picture, text
+// moved off print before it shows, underlines dropped under their line, one fix request per look, and the mark
+// events the apps decode.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { encodePng } from "../src/executor/native/png.js";
+import { inkGrid, emptyAreas, takeLook, forgetLook } from "../src/point/look.js";
+import { markScreen, mcpMark, markOut } from "../src/point/mark.js";
+import { clearRun } from "../src/point/board-clear.js";
+import { switchRun } from "../src/agent/switch.js";
+
+// A 400x200 picture: dark desktop on the left half, a white page on the right with one line of "print" at y 40-55.
+function page() {
+  const width = 400, height = 200, data = Buffer.alloc(width * height * 4);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 4, onPage = x >= 200;
+    let v = onPage ? 250 : 30;
+    if (onPage && y >= 40 && y < 55 && x >= 220 && x < 360 && (x + y) % 4 < 2) v = 20; // print
+    if (onPage && y === 90 && x >= 220 && x < 300) v = 20; // a blank's underline
+    data[i] = data[i + 1] = data[i + 2] = v; data[i + 3] = 255;
+  }
+  return { width, height, data };
+}
+const take = async () => ({ display: { x: 0, y: 0, width: 200, height: 100 }, dpi: 1, window: { id: 77, pid: 9, owner: "Preview", title: "paper", x: 100, y: 0, width: 100, height: 100 }, png: encodePng(page()) });
+const encode = async (png) => png;
+
+test("the grid finds print and the empty areas", () => {
+  const g = inkGrid(page());
+  assert.equal(g.ink[Math.floor(45 / 10) * g.cols + 25], 1);
+  assert.equal(g.ink[5 * g.cols + 5], 0);
+  const areas = emptyAreas(g, { minW: 60, minH: 60 });
+  assert.ok(areas[0].w >= 190 && areas[0].x === 0, JSON.stringify(areas));
+});
+
+test("a look returns the picture, its space and the front window, and items follow it", async () => {
+  const events = [];
+  const look = await markScreen({ args: { look: true }, emit: (e) => events.push(e), context: { board: { norm: false } }, take });
+  assert.ok(look.image?.length > 0);
+  assert.match(look.text, /in this picture's pixels \(400x200/);
+  assert.match(look.text, /front window \(Preview: paper\) spans x 200-400, y 0-200/);
+  assert.equal(events.length, 0);
+});
+
+test("text over print moves off it before it shows; an underline drops under its line", async () => {
+  forgetLook();
+  const { takeLook: tl } = await import("../src/point/look.js");
+  await tl({ take, encode });
+  const events = [];
+  const text = await markScreen({ args: { items: [
+    { type: "text", x: 230, y: 40, text: "答案 x≥-3", size: 14 },
+    { type: "underline", from: [220, 47], to: [360, 47], color: "red" },
+    { type: "text", x: 225, y: 76, text: "4", size: 14 },
+  ] }, emit: (e) => events.push(e) });
+  assert.match(text, /^ok: 2 text block\(s\) and 1 stroke\(s\)/);
+  assert.match(text, /moved off the print/);
+  const board = events[0].board;
+  assert.deepEqual(board.anchor, { id: 77, pid: 9, x: 100, y: 0, width: 100, height: 100 });
+  const moved = board.texts.find((t) => t.item === 0);
+  assert.ok(moved.x !== 230 || moved.y !== 40, "the answer over print was moved");
+  assert.doesNotMatch(text, /item 1 \(text/);
+  const blank = board.texts.find((t) => t.item === 2);
+  assert.equal(blank.y, 38, "an answer on a blank's underline stays where it was put");
+  const under = board.paths.find((p) => p.underline);
+  assert.ok(under.pts[0][1] >= 27.5, `underline under the print: ${under.pts[0][1]}`);
+});
+
+test("one fix request per look, then what is left is reported", async () => {
+  forgetLook();
+  await takeLook({ take, encode });
+  const items = [{ type: "text", x: 210, y: 40, text: "一段很长的解题过程会压到整行印刷文字上面去" + "啊".repeat(10), size: 15 }, { type: "text", x: 210, y: 40, text: "重叠", size: 15 }];
+  const first = await markScreen({ args: { items }, emit: () => {} });
+  assert.match(first, /Fix now: .*overlaps/);
+  const second = await markScreen({ args: { items, clear: true }, emit: () => {} });
+  assert.match(second, /Left as drawn: /);
+  assert.doesNotMatch(second, /Fix now/);
+});
+
+test("mark events: a board, a fix call that wipes first, a clear; classic marks unchanged", async () => {
+  forgetLook();
+  const events = [];
+  const noLook = await markScreen({ args: { items: [{ type: "circle", x: 50, y: 60, r: 10, color: "green" }] }, emit: (e) => events.push(e) });
+  assert.match(noLook, /screen coordinates/);
+  assert.equal(events[0].type, "mark"); assert.equal(events[0].shape, "board"); assert.equal(events[0].board.anchor, undefined);
+  assert.equal(events[0].board.paths[0].color, "#30D158");
+  await markScreen({ args: { clear: true, items: [{ type: "text", x: 1, y: 1, text: "a" }] }, emit: (e) => events.push(e) });
+  assert.equal(events[1].clear, true);
+  assert.match(await markScreen({ args: { clear: true }, emit: (e) => events.push(e) }), /cleared/);
+  assert.deepEqual(events[2], { type: "mark", clear: true, shape: "board" });
+  await markScreen({ args: { x: 5, y: 6 }, emit: (e) => events.push(e) });
+  assert.deepEqual(events[3], { type: "mark", x: 5, y: 6, seconds: 6, shape: "ring" });
+});
+
+test("a look goes to an MCP decider as an image; text results stay text", () => {
+  const r = mcpMark({ text: "ok: look", image: Buffer.from([0xff, 0xd8, 0xff]) });
+  assert.equal(r.content[1].type, "image"); assert.equal(r.content[1].mimeType, "image/jpeg");
+  assert.deepEqual(mcpMark("error: no"), { content: [{ type: "text", text: "error: no" }], isError: true });
+  assert.deepEqual(markOut("ok"), { text: "ok" });
+});
+
+test("擦掉 wipes the board with no model turn", async () => {
+  const published = [];
+  const runs = { threads: { current: null }, runs: new Map(), publish: (e) => published.push(e), rt: { cfg: { providers: [] }, log: () => {} } };
+  assert.equal(clearRun(runs, "打开计算器"), null);
+  const run = switchRun(runs, "擦掉");
+  assert.equal(run.result.text, "已擦掉屏幕上的书写。");
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(published[0].type, "mark"); assert.equal(published[0].clear, true);
+  assert.equal(published[1].type, "final");
+});

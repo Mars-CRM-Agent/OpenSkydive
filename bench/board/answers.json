@@ -1,0 +1,26 @@
+{
+  "_note": "Answer keys worked out by hand before any model run (2026-12-23). Each check is a regular expression run on the text the planner wrote on screen (spaces removed, Unicode minus and hyphen unified).",
+  "function": {
+    "say": "讲一下第2题，并把它的图像画出来",
+    "checks": { "q2 answer B": "B", "line y=x+1": "y=x\\+1", "open point (1,2)": "\\(1,2\\)" },
+    "figure": ["axes", "line", "open point"],
+    "worked": "y=(x²−1)/(x−1)=x+1 when x≠1, so the graph is the line y=x+1 without the point (1,2): B."
+  },
+  "geometry": {
+    "say": "把第1题的图画出来，并写出解题过程",
+    "checks": { "angle FAH 150": "150", "arc 5π": "5π" },
+    "figure": ["polygon 6", "polygon 4", "arc"],
+    "worked": "Interior angle of a regular hexagon 120°, of a square 90°; ∠FAH = 360° − 120° − 90° = 150°. AF = AB = 6, arc FH = 150/360 × 2π × 6 = 5π."
+  },
+  "blanks": {
+    "say": "做这张试卷",
+    "checks": { "1: x≥-3": "x≥-3", "2: a(a+2)(a-2)": "a\\(a\\+2\\)\\(a-2\\)|a\\(a-2\\)\\(a\\+2\\)", "3: √2": "√2", "4: other root 4": "(^|[^0-9-])4([^0-9]|$)", "4: m=-4": "m=-4|(^|[^0-9])-4", "5: 15π": "15π", "6: 55": "55", "7: C": "C" },
+    "worked": "1) x+3≥0, x≥−3. 2) a(a²−4)=a(a+2)(a−2). 3) 3√2−2√2=√2. 4) sum of roots 3, other root 4; product −4, m=−4. 5) πrl=15π. 6) 90−35=55. 7) a⁶÷a²=a⁴: C."
+  },
+  "english": {
+    "say": "帮我批注这页英语：把答案写在空格旁边，圈出意思是 very tired 的词，划出主旨句",
+    "checks": { "started": "started", "watered (past habit in a past narrative)": "watered", "bigger": "bigger", "the most important": "themostimportant" },
+    "figure": ["circle on exhausted", "underline main idea"],
+    "worked": "started (past), watered (a past habit: the passage is told in the past; the first key said 'water' and was corrected after run 1), bigger (comparative), the most important (superlative). 'exhausted' means very tired. Main idea: 'The garden taught us that patience is the most important thing in growing food.'"
+  }
+}

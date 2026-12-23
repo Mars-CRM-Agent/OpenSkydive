@@ -20,7 +20,7 @@ import { changeSettings } from "./appsettings.js";
 import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
 import { lookupProductDocs } from "./product-docs.js";
 import { forwardPoints } from "../point/agent-tool.js";
-import { markScreen } from "../point/mark.js";
+import { markScreen, mcpMark } from "../point/mark.js";
 import { agentName, resolveStep } from "../step.js";
 import { isDrawAction } from "../discovery/index.js";
 import { togetherPlans, drawsIn, actTogether } from "./together.js";
@@ -278,8 +278,7 @@ export class DelegateRun {
   }
 
   async markScreen(args) {
-    const note = await markScreen({ args, context: this.context, emit: this.emit, points: this.rt.points });
-    return text(note, note.startsWith("error"));
+    return mcpMark(await markScreen({ args, context: this.context, emit: this.emit, points: this.rt.points })); // a board look returns a picture
   }
 
   remember(name, args, note) {

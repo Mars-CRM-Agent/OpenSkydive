@@ -1,0 +1,60 @@
+// mark_screen's board calls (docs/screen-board.md): look (a picture of the screen for the planner), items
+// (text blocks and exact shapes, drawn together and kept until cleared) and clear. One mark event carries a
+// whole call: {type: "mark", shape: "board", board: {id, paths, texts, anchor}, x, y}, plus clear: true when the
+// call first wipes what is there. Anchor is the front window of the look: the apps hide the drawings while
+// another window is in front and drop them when it scrolls or moves (PointMarks.swift, BoardOverlay.cs).
+import { randomUUID } from "node:crypto";
+import { buildBoard, bounds, spaceOf, textCorners } from "./board.js";
+import { bgAt, nudgeTexts, placementWarnings } from "./check.js";
+import { relocateTexts, selfOverlaps, snapUnderlines } from "./place.js";
+import { forgetLook, latestLook, takeLook } from "./look.js";
+import { CLEAR_EVENT } from "./board-clear.js";
+
+const fin = Number.isFinite;
+
+/** {text, image} for the planner: the screen as a picture, its coordinate space and its empty areas. */
+export async function boardLook({ norm = false, take } = {}) {
+  try {
+    const r = await takeLook({ norm, ...(take && { take }) });
+    return { text: r.text, image: r.image };
+  } catch (e) { return { text: `error: could not see the screen: ${e.message}` }; }
+}
+
+/** Draws the items; returns the text the planner reads. */
+export function boardItems(args, emit, { look = latestLook(), os = process.platform } = {}) {
+  const sp = spaceOf(look, { norm: !!look?.norm, dpi: look?.dpi ?? (os === "win32" ? 1.5 : 1) });
+  const { paths, texts, warnings, boxes } = buildBoard(args.items, sp, { bg: (x, y) => bgAt(look, x, y) });
+  if (!paths.length && !texts.length) return `error: nothing to draw${warnings.length ? `: ${warnings.join("; ")}` : ""}`;
+  // Fixes before anything shows (place.js): underlines under their print, text off the print.
+  snapUnderlines(look, paths);
+  const moved = look ? [...nudgeTexts(look, texts, boxes), ...relocateTexts(look, texts, boxes)] : [];
+  const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
+  const anchor = look?.window ? { id: look.window.id, pid: look.window.pid, x: look.window.x, y: look.window.y, width: look.window.width, height: look.window.height } : null;
+  const board = { id: randomUUID().slice(0, 8), paths, texts, ...(anchor && { anchor }) };
+  emit({ type: "mark", shape: "board", x: Math.round(all.x + all.w / 2), y: Math.round(all.y + all.h / 2), ...(args.clear === true && { clear: true }), board });
+  const placed = look ? placementWarnings(look, boxes, texts) : [];
+  const notes = [...warnings, ...placed, ...selfOverlaps(boxes)];
+  // One fix call per look: after it, what is left is reported, not asked for again (each call costs a model turn).
+  const ask = notes.length > 0 && !(look?.fixes > 0);
+  if (ask && look) look.fixes = 1;
+  const shifted = moved.length ? `Text item(s) ${[...new Set(moved)].join(", ")} were moved off the print. ` : "";
+  const where = look ? "on the screen" : "at those screen coordinates (no look was taken, so they are screen coordinates)";
+  return `ok: ${texts.length} text block(s) and ${paths.length} stroke(s) are drawn ${where} and stay until the user clears them. ${shifted}` +
+    (ask ? `Fix now: ${notes.join("; ")}. Call mark_screen once more with clear true and every item, these moved to free space; then answer. ` : `${notes.length ? `Left as drawn: ${notes.join("; ")}. ` : ""}Do not look again to check; answer in one short sentence. `) +
+    "Never repeat the answers in your reply: they are on the screen.";
+}
+
+/** clear only: wipe the board. */
+export function boardClear(emit) {
+  forgetLook();
+  emit(CLEAR_EVENT);
+  return "ok: the writing on the screen is cleared.";
+}
+
+/** markScreen's board branch, or null when the call is a classic mark (ring, shape, strokes). */
+export async function boardCall(args, emit, { os, norm = false, take } = {}) {
+  if (args.look === true) return boardLook({ norm, take });
+  if (Array.isArray(args.items)) return boardItems(args, emit, { os });
+  if (args.clear === true && !fin(args.x) && !args.strokes) return boardClear(emit);
+  return null;
+}
