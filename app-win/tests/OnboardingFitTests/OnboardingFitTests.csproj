@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Lays out every onboarding page at the window sizes that display scales give, and fails when anything is cut off
-       (README.md here). Runs the app's own sources, so it needs Windows; no service, hotkey or focus is touched. -->
+  <!-- Lays out every onboarding page and the notice window at the window sizes that display scales give, and fails when
+       anything is cut off (README.md here). Runs the app's own sources, so it needs Windows; no service, hotkey or focus
+       is touched. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
