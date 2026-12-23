@@ -136,7 +136,7 @@ export function consentInputs(x, gate, { log = () => {} } = {}) {
       if (method === "scroll" || method === "drawFront") return await send(given);
       const pays = await assess(method, app, id, args), seen = pays ? {} : await sight(method, app, id, args);
       let want = pays ?? (seen.act && !seen.act.clear ? seen.act : null);
-      if (!want) { const r = await send(seen.act ? seen.act.args : given); acts.sent(id, method, args, seen.t, seen.act); return r; }
+      if (!want) { const r = await send(seen.act ? seen.act.args : given); acts.sent(id, method, args, seen.t ?? { page: looks.known(id) }, seen.act); return r; }
       const kind = want.kind, look = (a, w) => (kind ? sight(method, app, id, a, w).then((s) => s.act ?? null) : assess(method, app, id, a, w)), words = (w, lang) => (kind ? actQuestion : question)(w, lang);
       for (let round = 0, changed = false; want; round++, changed = true) {
         const lang = langOf(consentScope().words, want.said);

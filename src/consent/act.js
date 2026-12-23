@@ -5,7 +5,7 @@ import { aiPage, chat, deleteKey, editorApp, FILES, listApp, mailApp, SEND_KEYS,
 import { boxText, canAct, countIn, deletionOf, dialogOf, headerShows, isContent, mailTo, namedIn } from "./act-facts.js";
 import { actKind, CART, FOREVER, isYes, plain } from "./act-words.js";
 import { saidClearly } from "./clear.js";
-import { Drafts } from "./drafts.js";
+import { Drafts, pageKey } from "./drafts.js";
 import { itemAt } from "./page.js";
 import { key as labelKey } from "./words.js";
 
@@ -28,7 +28,7 @@ export class Acts {
     if (done?.kind === "message" || done?.kind === "publish") return d.left(id);
     if (done?.confirms) { done.confirms.used = true; return; }
     if (done?.kind === "delete") { this.agreed.set(id, { ...done, at: this.now() }); return; }
-    if (method === "type") return d.typed(id, target);
+    if (method === "type") return d.typed(id, target, pageKey(t?.page));
     if (method === "key") return d.key(id, target);
     if (/^click/.test(method) && t) { d.clicked(id, t.label, actKind(t.label) === "attach"); if (t.label && !actKind(t.label)) this.picked.set(id, t.label); }
   }
@@ -45,7 +45,7 @@ export class Acts {
    * Null when the step is none of the three; else the facts of the question, `clear` when the user's words settle it.
    */
   judge({ id, app, method, target, end = null, t, focus = null, said = [], shot = null }) {
-    const page = t?.page ?? null, draft = this.drafts.of(id);
+    const page = t?.page ?? null, draft = this.drafts.of(id, pageKey(page));
     if (KEYED.has(method)) return this.byKey({ id, app, method, target, page, draft, focus, said, shot });
     if (/^drag/.test(method)) return end && TRASH.test(plain(end)) ? this.deletion({ id, app, page, label: "", byKey: true }) : null;
     const item = t.item ?? { role: t.role, label: t.label };

@@ -44,7 +44,7 @@ export const isPassive = (item) => PASSIVE.has(item?.role);
 export function fromAx(dump) {
   const items = axItems(dump);
   const title = norm(/^Window: "(.*?)"(?:, App:|\.|$)/m.exec(String(dump ?? ""))?.[1] ?? items.find((i) => i.role === "html content")?.label);
-  const url = items.map((i) => (/(?:field|edit|combo box)$/.test(i.role ?? "") ? i.value || i.label : "")).find((v) => /^(?:https?:\/\/)?(?:[\w-]+\.)+[a-z]{2,}(?:[:/?#]|$)|^(?:https?|file):\/\//i.test(v)) ?? "";
+  const url = items.map((i) => (/(?:field|edit|combo box)$/.test(i.role ?? "") ? i.value || i.label : "")).find((v) => /^(?:https?:\/\/)?(?:(?:[\w-]+\.)+[a-z]{2,}|localhost|\d{1,3}(?:\.\d{1,3}){3})(?:[:/?#]|$)|^(?:https?|file):\/\//i.test(v)) ?? "";
   const lines = items.flatMap((i) => [i.label, i.value]).filter(Boolean);
   return finish({ source: "ax", title, url, items, lines, thin: lines.length < 6 });
 }
