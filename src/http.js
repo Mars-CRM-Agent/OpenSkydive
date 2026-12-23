@@ -31,6 +31,7 @@ import { browserList } from "./executor/browsers.js";
 import { osaStats } from "./osa/pool.js";
 import { mcpBrowserAllowed } from "./executor/mcp-browser.js";
 import { TokenStore, authenticateRequest, defaultTokensPath, httpErrorJson } from "./tokens.js";
+import { claimRuntime, releaseRuntime, runtimePath, runtimeRecord } from "./runtime-file.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
 const SELF_CLIENT = /^openskydive$/i;
@@ -126,7 +127,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     if (url.pathname === "/health") {
       const ax = await platform.axTrusted();
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ name: "openskydive", version: VERSION, started, provider: rt.cfg.provider.name, model: rt.cfg.provider.model,
+      res.end(JSON.stringify({ name: "openskydive", version: VERSION, pid: process.pid, started, provider: rt.cfg.provider.name, model: rt.cfg.provider.model,
         mcp_output_mode: rt.cfg.mcpOutputMode ?? "compatible",
         agent: { provider: rt.cfg.agent?.provider ?? rt.cfg.provider.name, active_run: runs.active && !runs.active.result ? runs.active.id : null },
         models: modelStatus(rt, seen, runs.channel), decider: runs.deciderInfo(), lanes: rt.lanes.detail(), ax_trusted: ax,
@@ -191,8 +192,15 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     rt.log(e.code === "EADDRINUSE" ? `app: port ${port} is in use by another program` : `app: cannot listen: ${e.message}`);
     process.exit(e.code === "EADDRINUSE" ? PORT_IN_USE : 1);
   });
-  http.listen(port, host, () => rt.log(`app: listening on http://${host}:${port}/mcp`));
-  const stop = async () => { clearInterval(skillsTimer); voice.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
+  // runtime.json once listening (docs/clients/discovery.md): the real port, for apps that look for the service.
+  const runtimeFile = runtimePath(platform.stateDir());
+  http.listen(port, host, () => {
+    rt.log(`app: listening on http://${host}:${port}/mcp`);
+    claimRuntime(runtimeFile, runtimeRecord({ port: http.address().port, host, started, serviceVersion: VERSION }), { log: rt.log })
+      .catch((e) => rt.log(`runtime.json: not written: ${e.message}`));
+  });
+  process.on("exit", () => { try { releaseRuntime(runtimeFile); } catch { /* exiting */ } });
+  const stop = async () => { releaseRuntime(runtimeFile); clearInterval(skillsTimer); voice.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, stop);
   return http;
 }

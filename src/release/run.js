@@ -7,6 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { addEntry } from "./changelog.js";
+import { assertNotOlder, currentManifest, downloadGithubRelease, issAt, manifestFromFiles, releaseFacts } from "./latest.js";
 import { loadOssConfig, uploadReleaseToOss } from "./oss.js";
 import { bumpVersion, draftNotes, nextVersion, shipped } from "./plan.js";
 import { buildWindows } from "./windows.js";
@@ -126,12 +127,15 @@ export async function publish(repo, version, { unsignedWindows = false, skipOss 
     const ossCfg = loadOssConfig();
     if (ossCfg) {
       log(`upload v${version} assets to OSS (${ossCfg.bucket}/${ossCfg.prefix})`);
+      assertNotOlder(await currentManifest(ossManifestUrl(ossCfg)), version);
+      const exePath = c.windows?.setup ?? null;
       oss = await uploadReleaseToOss(ossCfg, {
         version,
         publishedAt,
         dmgPath: c.dmg,
         zipPath: c.zip,
-        exePath: c.windows?.setup ?? null,
+        exePath,
+        facts: releaseFacts({ zipPath: c.zip, exePath, issText: exePath ? issAt({ src }) : null }),
       });
     }
   }
@@ -163,36 +167,26 @@ export function recordChangelog(src, version, date, notesPath) {
   }
 }
 
+const ossManifestUrl = (cfg) => `https://${cfg.bucket}.${cfg.endpoint}/${cfg.prefix ? `${cfg.prefix}/` : ""}latest.json`;
+
+/** Builds latest.json from a published GitHub release's files without uploading anything (a dry run). */
+export function manifestOf(repo, version, dir) {
+  const files = downloadGithubRelease(REPO, version, dir, { log });
+  return { files, manifest: manifestFromFiles({ version, ...files, issText: files.exePath ? issAt({ repo, version }) : null }) };
+}
+
 /** Downloads a published GitHub release's assets into a temp directory, verifies digests, and uploads them to OSS. */
-export async function syncCdn(version) {
+export async function syncCdn(repo, version, { force = false } = {}) {
   const ossCfg = loadOssConfig();
   if (!ossCfg) throw new Error("OSS upload is not configured (set OPENSKYDIVE_OSS_* or ~/.config/openskydive/release.json)");
-  const meta = JSON.parse(sh("gh", ["release", "view", `v${version}`, "--repo", REPO, "--json", "publishedAt,assets"]));
-  const byName = new Map(meta.assets.map((a) => [a.name, a]));
-  const dmgName = `OpenSkydive-${version}.dmg`;
-  const zipName = `OpenSkydive-${version}.zip`;
-  const exeName = `OpenSkydive-Setup-${version}.exe`;
-  if (!byName.has(dmgName)) throw new Error(`release v${version} is missing ${dmgName}`);
+  assertNotOlder(await currentManifest(ossManifestUrl(ossCfg)), version, { force });
+  git(repo, "fetch", "-q", "origin", "--tags", "--force");
   const dir = mkdtempSync(join(tmpdir(), `openskydive-sync-${version}-`));
   try {
-    const want = [dmgName, ...(byName.has(zipName) ? [zipName] : []), ...(byName.has(exeName) ? [exeName] : [])];
-    for (const name of want) {
-      log(`download ${name} from GitHub release v${version}`);
-      sh("gh", ["release", "download", `v${version}`, "--repo", REPO, "--pattern", name, "--dir", dir]);
-      const expected = byName.get(name)?.digest?.replace(/^sha256:/, "");
-      if (expected) {
-        const actual = createHash("sha256").update(readFileSync(join(dir, name))).digest("hex");
-        if (actual !== expected) throw new Error(`${name} sha256 mismatch: expected ${expected}, got ${actual}`);
-      }
-    }
+    const files = downloadGithubRelease(REPO, version, dir, { log });
+    const facts = releaseFacts({ zipPath: files.zipPath, exePath: files.exePath, issText: files.exePath ? issAt({ repo, version }) : null });
     log(`upload v${version} assets to OSS (${ossCfg.bucket}/${ossCfg.prefix})`);
-    return await uploadReleaseToOss(ossCfg, {
-      version,
-      publishedAt: meta.publishedAt,
-      dmgPath: join(dir, dmgName),
-      zipPath: byName.has(zipName) ? join(dir, zipName) : null,
-      exePath: byName.has(exeName) ? join(dir, exeName) : null,
-    });
+    return await uploadReleaseToOss(ossCfg, { version, ...files, facts });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

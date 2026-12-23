@@ -124,6 +124,9 @@ final class ServiceSupervisor: ObservableObject {
         p.currentDirectoryURL = script.deletingLastPathComponent().deletingLastPathComponent()
         var env = ProcessInfo.processInfo.environment
         env["OPENSKYDIVE_PORT"] = String(port)
+        // runtime.json names the app that runs the service (src/runtime-file.js).
+        env["OPENSKYDIVE_APP_PATH"] = Bundle.main.bundlePath
+        env["OPENSKYDIVE_APP_VERSION"] = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         ModelKeys.add(to: &env, config: ConfigFile.defaultURL) // keys pasted in Settings > Model (Keychain)
         p.environment = env
         let log = Self.logFile()

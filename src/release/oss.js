@@ -6,6 +6,7 @@ import { createHash, createHmac } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { buildManifest } from "./manifest.js";
 
 export const DEFAULT_CONFIG = join(homedir(), ".config/openskydive/release.json");
 
@@ -80,34 +81,19 @@ export async function putObject(cfg, { key, body, contentType, cacheControl }, f
   return { key: objectKey, size: buf.length, etag: res.headers.get("etag") };
 }
 
-/** Builds the latest.json manifest describing a published release's versioned installers. */
-export function buildLatestManifest({ version, publishedAt, dmg, zip, exe }) {
-  const manifest = {
-    version,
-    tag: `v${version}`,
-    published_at: publishedAt || new Date().toISOString(),
-    mac: {
-      dmg: `OpenSkydive-${version}.dmg`,
-      dmg_sha256: dmg.sha256,
-      dmg_size: dmg.size,
-      ...(zip ? { zip: `OpenSkydive-${version}.zip`, zip_sha256: zip.sha256, zip_size: zip.size } : {}),
-    },
-  };
-  if (exe) {
-    manifest.windows = {
-      exe: `OpenSkydive-Setup-${version}.exe`,
-      exe_sha256: exe.sha256,
-      exe_size: exe.size,
-    };
-  }
-  return manifest;
+/**
+ * Builds the latest.json manifest describing a published release's versioned installers (src/release/manifest.js):
+ * the legacy keys the download edge reads, plus schema 2's `platforms` with the signature facts in `mac` and `win`.
+ */
+export function buildLatestManifest({ version, publishedAt, dmg, zip, exe, mac = null, win = null }) {
+  return buildManifest({ version, publishedAt, dmg, zip, exe, mac, win });
 }
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const MANIFEST_CACHE = "public, max-age=60, must-revalidate";
 
 /** Uploads a release's versioned installers first, then latest.json so the manifest never names an unuploaded file. */
-export async function uploadReleaseToOss(cfg, { version, publishedAt, dmgPath, zipPath, exePath }, fetchImpl = fetch) {
+export async function uploadReleaseToOss(cfg, { version, publishedAt, dmgPath, zipPath, exePath, facts = {} }, fetchImpl = fetch) {
   const uploaded = [];
   const uploadFile = async (filePath, name, contentType) => {
     const body = readFileSync(filePath);
@@ -120,7 +106,7 @@ export async function uploadReleaseToOss(cfg, { version, publishedAt, dmgPath, z
   const dmg = await uploadFile(dmgPath, `OpenSkydive-${version}.dmg`, "application/x-apple-diskimage");
   const zip = zipPath ? await uploadFile(zipPath, `OpenSkydive-${version}.zip`, "application/zip") : null;
   const exe = exePath ? await uploadFile(exePath, `OpenSkydive-Setup-${version}.exe`, "application/vnd.microsoft.portable-executable") : null;
-  const manifest = buildLatestManifest({ version, publishedAt, dmg, zip, exe });
+  const manifest = buildLatestManifest({ version, publishedAt, dmg, zip, exe, mac: facts.mac, win: facts.win });
   const manifestRes = await putObject(cfg, {
     key: "latest.json",
     body: `${JSON.stringify(manifest, null, 2)}\n`,
