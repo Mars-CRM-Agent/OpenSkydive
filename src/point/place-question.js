@@ -36,7 +36,7 @@ export function questionBlanks(items, lines, blanks, look) {
     const q = String(it?.q ?? "").replace(/[^\d]/g, "");
     if (!q) return;
     const k = starts.findIndex((x) => x.n === q);
-    if (k < 0) return;
+    if (k < 0) return; // a misread number: no guess (seatOnBlanks then uses the planner's height)
     // From the question's own line to just above the next numbered line (a second answer of the same question
     // ("4: m = ___") takes the next blank).
     const from = starts[k].top - 4, to = k + 1 < starts.length ? starts[k + 1].top - 2 : Infinity;

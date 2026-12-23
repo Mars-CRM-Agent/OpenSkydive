@@ -61,7 +61,10 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
     if (!t || t.lines.length !== 1 || /^\s*[A-Za-z]'?\s*$/.test(t.lines[0]) || onFigure(b)) continue;
     // Answers go on the paper; a line written on a dark empty area beside it is working, not an answer.
     if (parseInt(bgAt(look, t.x + 2 * k, t.y + t.size * 0.6).slice(1, 3), 16) < 110) continue;
-    const own = asked.has(b.item) ? asked.get(b.item) : listed.get(b.item);
+    // The question's blank wins when it is within two lines of where the planner wrote (heights are often a line off);
+    // farther than that, the page was read wrong (a question number misread) and the nearest blank is safer.
+    const fromQ = asked.has(b.item) && Math.abs(blanks[asked.get(b.item)].y - (b.y + b.h)) <= b.h * 2.6 ? asked.get(b.item) : undefined;
+    const own = fromQ ?? listed.get(b.item);
     let best = own !== undefined && !used.has(own) ? { i: own, l: blanks[own] } : null;
     if (!best) blanks.forEach((l, i) => {
       // Near the block, anywhere to its left on the same printed line (an answer the planner put in the margin), or
