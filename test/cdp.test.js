@@ -109,3 +109,52 @@ test("NativeExecutor prefers CDP when available and falls back to helper otherwi
   assert.equal(calls.length, 1, "cursor.exe without CDP fell through to helper");
   assert.equal(calls[0].op, "type");
 });
+
+test("only a matching running Windows package bypasses port discovery", async () => {
+  const notepad = { pid: 42, image: "notepad.exe", aumid: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App" };
+  const paint = { pid: 84, image: "mspaint.exe", aumid: "Microsoft.Paint_8wekyb3d8bbwe!App" };
+  for (const [app, process, skip] of [
+    ["Notepad", notepad, true], ["MSPaint.exe", paint, true],
+    ["notepad", { ...notepad, aumid: "Other_8wekyb3d8bbwe!App" }, false],
+    ["notepad", { ...notepad, image: "code.exe" }, false],
+    ["notepad", { ...notepad, pid: 0 }, false],
+    ["notepad", { pid: 42 }, false], // old helper
+    ["notepad", null, false],
+  ]) {
+    let probes = 0;
+    const cdp = new CdpBridge(undefined, {
+      ports: {}, identify: async () => { if (!process) throw Error("offline"); return process; },
+      probePort: async () => { probes++; return null; },
+    });
+    assert.equal(await cdp.tryOp("type", { app, text: "hello" }), null);
+    assert.equal(probes, skip ? 0 : 1, JSON.stringify(process));
+  }
+});
+
+test("recheck identity across restarts, including reuse of a PID or a cached port", async () => {
+  const native = { pid: 42, image: "notepad.exe", aumid: "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App" };
+  let current = native, probes = 0;
+  const cdp = new CdpBridge(undefined, { ports: {}, identify: async () => current, probePort: async () => 9000 + ++probes });
+  assert.equal(await cdp.resolvePort("notepad"), null);
+  current = { ...native, pid: 43, aumid: null };
+  assert.equal(await cdp.resolvePort("notepad"), 9001);
+  current = { ...current, pid: 44 };
+  assert.equal(await cdp.resolvePort("notepad"), 9002);
+  current = { ...native, pid: 44 };
+  assert.equal(await cdp.resolvePort("notepad"), null);
+  current = { ...current, aumid: null };
+  assert.equal(await cdp.resolvePort("notepad"), 9003);
+});
+
+test("browser, Electron and WebView2 inputs retain discovery, and explicit ports take priority", async () => {
+  const probes = [], identities = [];
+  const cdp = new CdpBridge(undefined, {
+    ports: { notepad: 9224 }, identify: async (app) => identities.push(app),
+    probePort: async (image) => { probes.push(image); return null; },
+  });
+  const apps = ["chrome.exe", "code.exe", "msedgewebview2.exe"];
+  for (const app of apps) assert.equal(await cdp.tryOp("type", { app, text: "hello" }), null);
+  assert.equal(await cdp.resolvePort("notepad"), 9224);
+  assert.deepEqual(probes, apps);
+  assert.deepEqual(identities, []);
+});
