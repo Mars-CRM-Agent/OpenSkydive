@@ -20,8 +20,8 @@ export const PLACE_HELP = "Move, lock or unlock OpenSkydive's own command bar (�
 
 export const PLACE_PROPERTIES = {
   target: { type: "string", enum: TARGETS, description: "what the user's own words ask to lock or move: command_bar for this bar or when they name nothing (锁定位置, reset to center); " +
-    "app_window for any window (这个窗口, this window), screen for the screen itself (锁定屏幕, lock the screen), content for a title, text or picture" },
-  lock: { type: "boolean", description: "true locks the bar's position, false unlocks it" },
+    "app_window for any window (这个窗口, this window), screen for the screen itself (锁定屏幕, lock the screen), content for a title, text or picture (把标题居中, centre the title)" },
+  lock: { type: "boolean", description: "true locks the bar's position, false unlocks it; unlocking or unpinning leaves the bar where it is, so send lock alone" },
   to: { type: "string", enum: PLACES, description: "where to put the bar; left and right keep its height on the screen" },
   nudge: { type: "string", enum: NUDGES, description: "move the bar a little this way; not with to" },
   steps: { type: "integer", description: `how far to nudge: 1 for a bit (一点), 3 for a lot (1-${NUDGE_MAX})` },
