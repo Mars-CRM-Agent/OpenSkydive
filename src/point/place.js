@@ -4,7 +4,7 @@
 // the nearest empty area that holds it. Overlaps between the planner's own items are only reported.
 import { LIMIT, bgAt, inkShare, printShare } from "./check.js";
 import { textCorners, textWidth } from "./board.js";
-import { questionBlanks } from "./place-question.js";
+import { questionBlanks, withoutPrintedStrokes } from "./place-question.js";
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -25,7 +25,11 @@ export function blanksOf(look) {
       if (!thin(c)) { c++; continue; }
       let e = c;
       while (e < g.cols && thin(e)) e++;
-      if (e - c >= 3) {
+      // A short stroke with letters right up against both ends is a character (一, a minus) on a low-resolution
+      // screen, not a blank: real blanks here run six cells and more, with a space before them.
+      const tall = (k) => k >= 0 && k < g.cols && [r - 1, r, r + 1].some((y) => at(y, k) && g.inkH[y * g.cols + k] > 3);
+      const stroke = e - c < 4 && tall(c - 1) && tall(e);
+      if (e - c >= 3 && !stroke) {
         let ys = 0;
         for (let k = c; k < e; k++) ys += g.inkY[r * g.cols + k];
         out.push({ x0: look.display.x + c * g.cell * s, x1: look.display.x + e * g.cell * s, y: look.display.y + (ys / (e - c)) * s });
@@ -43,7 +47,7 @@ export function blanksOf(look) {
  * then stands centred on the line instead of being struck through by it or covering the print before it.
  */
 export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
-  const blanks = blanksOf(look), k = look?.dpi ?? 1, out = [], used = new Set();
+  const blanks = withoutPrintedStrokes(blanksOf(look), lines, look), k = look?.dpi ?? 1, out = [], used = new Set();
   if (!blanks.length) return out;
   const asked = questionBlanks(items, lines, blanks, look);
   // A figure's own labels (a point's letter, an angle's degrees, anything on or next to a drawn shape) are not answers.

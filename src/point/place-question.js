@@ -61,3 +61,18 @@ export function placeByQuestion(items, lines, blanks, look, { toItem, toItemY })
     return { ...it, x: toItem(b.x0 + 2), y: toItemY(b.y - 22) }; // seatOnBlanks then stands it on the line
   });
 }
+
+/**
+ * Rules that are print, not blanks: a stroke recognition read as a character ("一" of 一个, a minus, a dash) is thin
+ * enough to look like a short blank on a low-resolution screen (Windows at 0.85: "7. 一个三角形" got 70 written at
+ * its start). Returns the blanks without them.
+ */
+export function withoutPrintedStrokes(blanks, lines, look) {
+  if (!lines?.length) return blanks;
+  const s = look.display.width / look.image.width, X = (x) => look.display.x + x * s, Y = (y) => look.display.y + y * s;
+  const strokes = lines.flatMap((l) => l.tokens).flatMap((t) => {
+    const cs = [...String(t[0])], w = t[3] / Math.max(1, cs.length);
+    return cs.map((c, k) => (/[一\-−–—－_]/.test(c) && !/^[_＿]+$/.test(String(t[0])) ? { x0: X(t[1] + k * w), x1: X(t[1] + (k + 1) * w), y0: Y(t[2]), y1: Y(t[2] + t[4]) } : null)).filter(Boolean);
+  });
+  return blanks.filter((b) => !strokes.some((c) => b.y >= c.y0 - 2 && b.y <= c.y1 + 2 && Math.min(b.x1, c.x1) - Math.max(b.x0, c.x0) >= (b.x1 - b.x0) * 0.6));
+}

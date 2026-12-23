@@ -275,3 +275,24 @@ test("an answer with q and no coordinates is put at its question's blank", async
   assert.deepEqual([a.x, a.y], [202, 122]);
   assert.deepEqual([b.x, b.y], [1, 1], "given coordinates are kept");
 });
+
+test("the stroke of 一 or a minus read as print is not a blank", async () => {
+  const { withoutPrintedStrokes } = await import("../src/point/place-question.js");
+  const look = { display: { x: 0, y: 0, width: 400, height: 300 }, image: { width: 400, height: 300 } };
+  // Windows reads characters one by one: "7 . 一 个 三" with 一 at x 60-74; the real blank is at 200-260.
+  const lines = [{ text: "7 . 一 个 三 角 形", tokens: [["7", 20, 100, 8, 14], [".", 30, 100, 4, 14], ["一", 60, 100, 14, 14], ["个", 76, 100, 14, 14]] }];
+  const blanks = [{ x0: 58, x1: 76, y: 107 }, { x0: 200, x1: 260, y: 114 }];
+  assert.deepEqual(withoutPrintedStrokes(blanks, lines, look), [blanks[1]]);
+});
+
+test("a short stroke with letters against both ends is a character, not a blank", async () => {
+  const { blanksOf } = await import("../src/point/place.js");
+  // Row 5: "7 . 一 个" as cells: tall letters at 1-2, a thin stroke at 3-5 (一), a tall letter at 6; a real blank at 10-17.
+  const cols = 30, rows = 12, n = cols * rows, grid = { cell: 10, cols, rows, ink: new Uint8Array(n), inkY: new Float32Array(n), inkH: new Uint8Array(n), lum: new Uint8Array(n).fill(240) };
+  const put = (r, c, h) => { grid.ink[r * cols + c] = 1; grid.inkY[r * cols + c] = r * 10 + 5; grid.inkH[r * cols + c] = h; };
+  for (const c of [1, 2, 6]) put(5, c, 8);
+  for (let c = 3; c < 6; c++) put(5, c, 1);
+  for (let c = 10; c < 18; c++) put(5, c, 1);
+  const look = { display: { x: 0, y: 0, width: 300, height: 120 }, image: { width: 300, height: 120 }, grid };
+  assert.deepEqual(blanksOf(look).map((b) => [b.x0, b.x1]), [[100, 180]]);
+});
