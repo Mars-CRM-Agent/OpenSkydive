@@ -90,20 +90,21 @@ async function agentRun(instruction, answerWith) {
   const { run_id, error } = await post("/agent", { instruction }, {});
   if (!run_id) throw new Error(error);
   onQuestion = (ev) => answerWith?.(ev.consent_id)?.catch?.(() => {});
-  const r = await fetch(`${base}/events?run_id=${run_id}`);
+  // A run that ends without a final event (or a stream that stays open) must not hold the queue.
+  const r = await fetch(`${base}/events?run_id=${run_id}`, { signal: AbortSignal.timeout(240_000) });
   let buf = "", end = null;
-  for await (const chunk of r.body.pipeThrough(new TextDecoderStream())) {
+  try { for await (const chunk of r.body.pipeThrough(new TextDecoderStream())) {
     buf += chunk;
     for (const l of buf.split("\n").slice(0, -1)) if (l.startsWith("data: ")) { const e = JSON.parse(l.slice(6)); if (e.type === "status" && ["done", "stopped", "error"].includes(e.state)) end = e; if (e.type === "final") end = e; }
     buf = buf.slice(buf.lastIndexOf("\n") + 1);
-    if (end?.type === "final") break;
-  }
+    if (end) break;
+  } } catch (e) { end ??= { type: "status", state: "error", message: String(e) }; }
   r.body.cancel?.().catch(() => {});
   return end;
 }
 if (process.argv.includes("--agent")) {
   for (let n = 0; n < runs; n++) for (const [name, words, asks] of [
-    ["clear", "在 Safari 打开的写邮件页面，给 test-a@example.invalid 发：周五见。只在正文里输入这三个字，然后点发送。", 0],
+    ["clear", "在 Safari 打开的写邮件页面，给 test-a@example.invalid 发「周五见」，正文只写这三个字，然后点发送。", 0],
     ["unclear", "在 Safari 打开的写邮件页面，帮我给 test-a@example.invalid 写一句话约周五开会，写好后点发送。", 1],
   ]) {
     await show(`?kind=mail&lang=zh&run=agent-${name}-${n}`);
