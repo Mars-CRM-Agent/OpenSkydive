@@ -91,7 +91,13 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       let target = null;
       if (it.text) {
         // Whole-word matches first; among them the one nearest the planner's spot (a part of a longer word counts 200 px further).
-        const hits = findText(lines, it.text).map((h) => ({ ...box(h.lines.flat()), far: h.option ? 0 : h.exact ? 100 : 200 }));
+        let found = findText(lines, it.text);
+        // A choice letter ("B", "C.") is circled only where it is printed as a choice label; the same letter inside a
+        // question ("求点 A、B 的坐标") counts only right at the planner's own spot. Recognizers misread small labels
+        // ("B." as "&" on Windows), so with no label found the circle stays where the planner put it.
+        const letter = /^[(（]?[A-Za-z][.．、)）]?$/.test(String(it.text).trim());
+        if (letter) found = found.filter((h) => h.option || (placed && h.exact && Math.hypot(box(h.lines.flat()).x + box(h.lines.flat()).w / 2 - cx, box(h.lines.flat()).y + box(h.lines.flat()).h / 2 - cy) <= Math.max(24, 1.5 * r)));
+        const hits = found.map((h) => ({ ...box(h.lines.flat()), far: h.option ? 0 : h.exact ? 100 : 200 }));
         const dist = (a) => (placed ? Math.hypot(a.x + a.w / 2 - cx, a.y + a.h / 2 - cy) : 0) + a.far;
         target = hits.sort((a, b) => dist(a) - dist(b))[0] ?? null;
         if (placed && target && Math.hypot(target.x + target.w / 2 - cx, target.y + target.h / 2 - cy) > Math.max(160, 4 * r)) target = null;

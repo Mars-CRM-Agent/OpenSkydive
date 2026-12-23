@@ -162,3 +162,13 @@ test("an answer the planner wrote in the margin goes onto the blank of its line"
   const t = events[0].board.texts[0];
   assert.ok(t.x >= 108 && t.x < 150, `onto the blank: ${t.x}`);
 });
+
+test("an answer that slid one line under its blank goes back up onto it", async () => {
+  forgetLook();
+  await takeLook({ take, encode });
+  const events = [];
+  // The blank's underline is at screen y 75 (x 110-150); the answer was written just under the next line.
+  await markScreen({ args: { items: [{ type: "text", x: 230, y: 160, text: "the most", size: 14 }] }, emit: (e) => events.push(e) });
+  const t = events[0].board.texts[0];
+  assert.ok(Math.abs(t.y + t.size * 1.12 + 2 - 75) < 1, `seated on the blank above: ${t.y}`);
+});

@@ -96,3 +96,15 @@ test("an underline drawn across a line that a blank splits in two goes under bot
   assert.equal(a.from[0], 100); assert.equal(a.to[0], 716);
   assert.equal(b.to[0], 138, "stops after food.");
 });
+
+test("a choice letter never goes round the same letter inside a question; with no label found the circle stays put", () => {
+  // Windows read the option "B." as "&": only the question's B (求点 A、B 的坐标) is left.
+  const page = [
+    { text: "（1）求点 A 、 B 的坐标", tokens: [["求", 300, 220, 18, 18], ["A", 340, 220, 12, 18], ["、", 352, 220, 10, 18], ["B", 364, 220, 12, 18]] },
+    { text: "& 去掉点 (1, 2)", tokens: [["&", 600, 300, 14, 18], ["去", 620, 300, 18, 18]] },
+  ];
+  const at = { type: "circle", x: 606, y: 309, r: 12, text: "B." };
+  assert.deepEqual(snapItems([at], page).items[0], at, "kept at the planner's spot");
+  assert.deepEqual(snapItems([{ type: "circle", text: "B" }], page).items[0], { type: "circle", text: "B" }, "not found: left for the planner to place");
+  assert.equal(snapItems([{ type: "circle", x: 368, y: 229, r: 12, text: "B" }], page).items[0].x, 370, "a bare letter right at the spot is fine");
+});

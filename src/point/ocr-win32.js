@@ -16,14 +16,18 @@ function Await($op, [Type]$t) { $task = $asTask.MakeGenericMethod($t).Invoke($nu
 $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($a.path)) ([Windows.Storage.StorageFile])
 $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
 $dec = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
-$bmp = Await ($dec.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+# Small print reads far better enlarged: up to about 2560 px wide (under the engine's MaxImageDimension), boxes scaled back.
+$k = [Math]::Max(1.0, [Math]::Min(2.0, 2560.0 / $dec.PixelWidth))
+$tf = New-Object Windows.Graphics.Imaging.BitmapTransform
+$tf.ScaledWidth = [uint32][Math]::Round($dec.PixelWidth * $k); $tf.ScaledHeight = [uint32][Math]::Round($dec.PixelHeight * $k); $tf.InterpolationMode = 'Fant'
+$bmp = Await ($dec.GetSoftwareBitmapAsync([Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8, [Windows.Graphics.Imaging.BitmapAlphaMode]::Premultiplied, $tf, [Windows.Graphics.Imaging.ExifOrientationMode]::IgnoreExifOrientation, [Windows.Graphics.Imaging.ColorManagementMode]::DoNotColorManage)) ([Windows.Graphics.Imaging.SoftwareBitmap])
 $langs = [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages
 $engine = $null
 foreach ($want in @('zh-hans', 'zh-cn', 'zh-hant', 'zh-tw', 'en')) { $l = $langs | Where-Object { $_.LanguageTag.ToLower().StartsWith($want) } | Select-Object -First 1; if ($l) { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($l); break } }
 if (-not $engine) { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages() }
 $res = Await ($engine.RecognizeAsync($bmp)) ([Windows.Media.Ocr.OcrResult])
 $out = foreach ($line in $res.Lines) {
-  $tokens = @(foreach ($w in $line.Words) { , @($w.Text, [int]$w.BoundingRect.X, [int]$w.BoundingRect.Y, [int]$w.BoundingRect.Width, [int]$w.BoundingRect.Height) })
+  $tokens = @(foreach ($w in $line.Words) { , @($w.Text, [int]($w.BoundingRect.X / $k), [int]($w.BoundingRect.Y / $k), [int]($w.BoundingRect.Width / $k), [int]($w.BoundingRect.Height / $k)) })
   @{ text = (($line.Words | ForEach-Object { $_.Text }) -join ' '); tokens = $tokens }
 }
 ConvertTo-Json -InputObject @($out) -Depth 5 -Compress

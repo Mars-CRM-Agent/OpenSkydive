@@ -97,7 +97,7 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
           break;
         }
         case "circle": {
-          if (!fin(it.x) || !fin(it.y)) throw new Error("x and y are required");
+          if (!fin(it.x) || !fin(it.y)) throw new Error(it.text ? `"${it.text}" was not found as printed on the page: give x and y` : "x and y are required");
           const c = at(it.x, it.y), rx = len(fin(it.rx) ? it.rx : fin(it.r) ? it.r : 18), ry = len(fin(it.ry) ? it.ry : fin(it.r) ? it.r : fin(it.rx) ? it.rx : 18);
           add(Array.from({ length: 73 }, (_, k) => [r1(c[0] + rx * Math.cos(rad(k * 5))), r1(c[1] - ry * Math.sin(rad(k * 5)))]), { closed: true });
           break;

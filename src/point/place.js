@@ -48,8 +48,10 @@ export function seatOnBlanks(look, texts, boxes) {
     if (!t || t.lines.length !== 1) continue;
     let best = null;
     blanks.forEach((l, i) => {
-      // Near the block, or anywhere to its left on the same printed line (an answer the planner put in the margin).
-      if (used.has(i) || l.y < b.y - 6 * k || l.y > b.y + b.h + 24 * k || l.x0 > b.x + b.w + 60 * k) return;
+      // Near the block, anywhere to its left on the same printed line (an answer the planner put in the margin), or
+      // on the printed line just above it when the block sits under that blank (it slid one line down).
+      const above = l.y < b.y - 6 * k && l.y >= b.y - b.h * 1.8 && l.x0 < b.x + b.w && l.x1 > b.x;
+      if (used.has(i) || (l.y < b.y - 6 * k && !above) || l.y > b.y + b.h + 24 * k || l.x0 > b.x + b.w + 60 * k) return;
       const sameLine = Math.abs(l.y - (b.y + b.h)) <= 14 * k;
       if (l.x1 < b.x - 30 * k && !sameLine) return;
       const d = Math.abs(l.y - (b.y + b.h * 0.8)) + Math.max(0, l.x0 - b.x) * 0.3 + Math.max(0, b.x - l.x1) * 0.05;
