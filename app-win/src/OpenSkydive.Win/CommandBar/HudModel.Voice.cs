@@ -58,6 +58,7 @@ public sealed partial class HudModel
         pointMarks.Begin();
         takeStarted = DateTime.UtcNow;
         Early.NewTake();
+        voice.OnDirectStarted = DirectStarted; // HudModel.Direct.cs
         voice.Start(
             serviceUrl,
             voiceContinuous,
@@ -65,7 +66,7 @@ public sealed partial class HudModel
             {
                 Text = Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary);
                 SpeechOutput.Shared.BargeIn(partial); // the user talks over spoken feedback: it stops at once
-                Early.Heard(Text); // the service leaves out its own voice (early.js)
+                if (!voice.Direct) Early.Heard(Text); // the service leaves out its own voice (early.js); a direct take already runs
                 pointMarks.HeardSoFar(Text);
                 Notify();
             },

@@ -54,7 +54,11 @@ export class RealtimeBrain {
     this.onLive = null; // every Live message, for the voice route (input transcription)
     this.onCancel = null; // Live cancelled the calls whose steps are running (the user spoke)
     this.onVoice = null; // every Live message, for the spoken feedback (voiceout.js)
+    this.listen = false; // voice-direct.js: the first turn waits for the user's speech instead of asking with text
   }
+
+  // The take ended (voice-direct.js): Live closes the spoken turn without waiting for silence.
+  endAudio() { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); }
 
   // Microphone audio (base64 PCM16, 16 kHz mono) into the open session; false while there is none.
   sendAudio(data) {
@@ -159,14 +163,17 @@ export class RealtimeBrain {
     // content, and a turn sent after a frame took it in only 3 to 5 times in 10 (TextEdit code word).
     if (parts.length && this.frameAt) { parts.push({ inlineData: this.frame }); this.frameAt = null; }
     if (responses.length) this.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
-    if (parts.length) this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts }], turnComplete: true } }));
+    // Listening (voice-direct.js): the run's text is context only; the user's speech completes the turn.
+    const hear = this.listen && reconnect; // once: a session reopened later in the run goes on as usual
+    this.listen = false;
+    if (parts.length) this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts }], turnComplete: !hear } }));
     let out = "";
     let firstTokenMs = null;
     const calls = [];
     // Tool responses plus new user input in one turn yield two completions; the first is empty.
     let interrupted = responses.length > 0 && parts.length > 0;
     // Nothing sent: the turn waits for the answer to speech, which comes soon or not at all.
-    const quiet = !responses.length && !parts.length;
+    const quiet = (!responses.length && !parts.length) || hear;
     this.names ??= {};
     return new Promise((ok, fail) => {
       // Live sometimes goes silent while we wait (a run on Notes, 2026-12-18: an empty completion, then nothing
@@ -177,12 +184,12 @@ export class RealtimeBrain {
       const arm = () => {
         clearTimeout(idle);
         idle = setTimeout(() => {
-          if (nudged) return end(null, new Error(`${this.name}: no answer for ${Math.round(this.idleMs / 1000)} s`));
+          if (nudged || hear) return end(null, new Error(hear ? `${this.name}: no speech heard` : `${this.name}: no answer for ${Math.round(this.idleMs / 1000)} s`));
           nudged = true;
           interrupted = false;
           this.ws?.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: NUDGE }] }], turnComplete: true } }));
           arm();
-        }, quiet && !nudged ? Math.min(this.idleMs, 15000) : this.idleMs);
+        }, hear ? this.idleMs : quiet && !nudged ? Math.min(this.idleMs, 15000) : this.idleMs);
       };
       const end = (v, e) => { clearTimeout(idle); this.handlers = null; signal?.removeEventListener("abort", abort); e ? fail(e) : ok(v); };
       arm();

@@ -16,16 +16,19 @@ import { RealtimeBrain } from "./realtime.js";
 import { Listener } from "./listener.js";
 import { Gain } from "../voice/gain.js";
 import { tidy } from "../voice/live.js";
+import { DirectSession, directConfig } from "./voice-direct.js";
 
 const ONSET_GAP_MS = 600; // quiet before a loud chunk that makes it the start of a new utterance
 const END_WAIT_MS = 2500; // after "Done": time for the last words' dispatch before the socket closes
 
-export function audioUpgrade(req, socket, url, runs, log = () => {}, { open } = {}) {
+export function audioUpgrade(req, socket, url, runs, log = () => {}, { open, voice } = {}) {
   if (url.pathname !== "/agent/audio") return false;
   if (req.headers.origin) { socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"); return true; }
   const ws = acceptWebSocket(req, socket);
   if (!ws) return true;
-  const s = new AudioSession({ runs, ws, log, ptt: url.searchParams.get("ptt") === "1", open });
+  // Voice-direct (config agent.voiceDirect, off by default): the take goes straight into a realtime run (voice-direct.js).
+  const s = directConfig(runs.rt?.cfg).enabled ? new DirectSession({ runs, ws, log, voice })
+    : new AudioSession({ runs, ws, log, ptt: url.searchParams.get("ptt") === "1", open });
   ws.on("message", (m) => s.message(m));
   ws.on("close", () => s.close());
   s.start();
