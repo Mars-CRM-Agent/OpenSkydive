@@ -1,5 +1,5 @@
 // Release steps: status, prepare (a notarized candidate from a fresh clone of origin/main), publish (only on
-// an explicit confirmation) and discard. A candidate lives in ~/.local/state/openskydive/release until it is
+// an explicit confirmation and a passing Windows test run) and discard. A candidate lives in ~/.local/state/openskydive/release until it is
 // published or replaced; publish refuses a candidate whose base is no longer origin/main (docs/releasing.md).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -10,6 +10,7 @@ import { addEntry } from "./changelog.js";
 import { loadOssConfig, uploadReleaseToOss } from "./oss.js";
 import { bumpVersion, draftNotes, nextVersion, shipped } from "./plan.js";
 import { buildWindows } from "./windows.js";
+import { requireWindowsBuild } from "./windows-ci.js";
 
 export const REPO = "Mars-CRM-Agent/OpenSkydive";
 const URL = `https://github.com/${REPO}`;
@@ -98,14 +99,18 @@ export async function prepare(repo, { notesOnly = false, windows = true } = {}) 
   return candidate;
 }
 
-/** Publishes the ready candidate: version commit to main, tag, GitHub release, and OSS CDN upload (when configured). */
-export async function publish(repo, version, { unsignedWindows = false, skipOss = false } = {}) {
+/**
+ * Publishes the ready candidate: version commit to main, then, once the osd-windows run of that commit passed
+ * (windows-ci.js; no flag skips it), tag, GitHub release, and OSS CDN upload (when configured). After a stop at the
+ * gate the version commit stays on main and publish can be run again for the same candidate.
+ */
+export async function publish(repo, version, { unsignedWindows = false, skipOss = false } = {}, { gate = requireWindowsBuild, gh = (args) => sh("gh", args) } = {}) {
   const c = readCandidate();
   if (!c || c.state !== "ready") throw new Error("no ready candidate (node bin/release.js prepare)");
   if (c.version !== version) throw new Error(`the ready candidate is v${c.version}, not v${version}`);
   git(repo, "fetch", "-q", "origin");
   const head = git(repo, "rev-parse", "origin/main");
-  if (head !== c.base) throw new Error(`origin/main moved from ${c.base.slice(0, 7)} to ${head.slice(0, 7)}; prepare again`);
+  if (head !== c.base && head !== c.commit) throw new Error(`origin/main moved from ${c.base.slice(0, 7)} to ${head.slice(0, 7)}; prepare again`);
   if (createHash("sha256").update(readFileSync(c.zip)).digest("hex") !== c.sha256) throw new Error("the candidate zip changed since prepare");
   if (!c.dmg || createHash("sha256").update(readFileSync(c.dmg)).digest("hex") !== c.dmg_sha256) throw new Error("the candidate disk image is missing or changed since prepare");
   const winAssets = windowsAssets(c, { unsignedWindows });
@@ -114,10 +119,12 @@ export async function publish(repo, version, { unsignedWindows = false, skipOss 
   const stable = join(STATE, version, "OpenSkydive.dmg");
   copyFileSync(c.dmg, stable);
   const src = join(STATE, version, "src");
-  if (c.commit !== c.base) git(src, "push", "-q", "origin", "HEAD:refs/heads/main");
+  if (head !== c.commit) git(src, "push", "-q", "origin", `${c.commit}:refs/heads/main`);
+  const windowsRun = await gate(c.commit, { log });
+  log(`Windows tests passed: ${windowsRun.logUrl ?? windowsRun.id}`);
   git(src, "tag", "-a", `v${version}`, c.commit, "-m", `OpenSkydive v${version}`);
   git(src, "push", "-q", "origin", `v${version}`);
-  const url = sh("gh", ["release", "create", `v${version}`, c.dmg, stable, c.zip, ...winAssets, "--repo", REPO, "--title", `OpenSkydive v${version}`,
+  const url = gh(["release", "create", `v${version}`, c.dmg, stable, c.zip, ...winAssets, "--repo", REPO, "--title", `OpenSkydive v${version}`,
     "--notes-file", c.notes, "--verify-tag"]);
   const publishedAt = new Date().toISOString();
   const changelog = recordChangelog(src, version, publishedAt.slice(0, 10), c.notes);
@@ -135,7 +142,7 @@ export async function publish(repo, version, { unsignedWindows = false, skipOss 
       });
     }
   }
-  const done = { ...c, state: "published", url, published_at: publishedAt, changelog, ...(oss ? { oss: oss.uploaded } : {}) };
+  const done = { ...c, state: "published", url, published_at: publishedAt, windows_run: windowsRun.logUrl ?? windowsRun.id, changelog, ...(oss ? { oss: oss.uploaded } : {}) };
   writeFileSync(CANDIDATE, `${JSON.stringify(done, null, 2)}\n`);
   return done;
 }
@@ -146,6 +153,8 @@ export async function publish(repo, version, { unsignedWindows = false, skipOss 
  */
 export function recordChangelog(src, version, date, notesPath) {
   try {
+    // main may have moved while publish waited for the Windows tests.
+    git(src, "pull", "-q", "--ff-only", "origin", "main");
     const path = join(src, "CHANGELOG.md");
     const before = existsSync(path) ? readFileSync(path, "utf8") : "";
     const after = addEntry(before, version, date, readFileSync(notesPath, "utf8"), URL);
