@@ -1004,3 +1004,6 @@
 "Mars speaks in this voice. You can also just say \"switch to a female voice\", \"switch to a male voice\" or a voice's name, such as \"switch to Cedar\". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent." = "Mars 用这个声音说话。也可以直接说「换成女声」「换成男声」或说出声音名称，比如「换成雪松」。试听免费；语音反馈每个任务约 0.3 积分。在线声音不可用时保持静默。";
 "Female" = "女声";
 "Male" = "男声";
+
+/* Settings › Voice: the pause slider value, seconds (founder 2026-12-23: 秒 in Chinese) */
+"%@ s" = "%@ 秒";
