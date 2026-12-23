@@ -95,7 +95,7 @@ export class SignInLog {
     const { stage, code } = classify(e);
     const why = e.code === "bad_state"
       ? e.known ? "the link expired" : `the link is unknown to this service (up ${Math.round(this.uptime())} s): it restarted after the link opened, or the link came from another computer`
-      : e.message;
+      : `${e.message}${e.attempts > 1 ? ` (${e.attempts} tries)` : ""}`;
     this.account.log(`account: sign-in failed at ${stage}: ${e.code ?? `http_${e.status}`}: ${why}`);
     this.event(code);
   }
