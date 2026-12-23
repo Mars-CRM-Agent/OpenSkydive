@@ -34,6 +34,8 @@ public sealed class VoiceKeyMonitor : IDisposable
     const uint INPUT_KEYBOARD = 1;
     const uint KEYEVENTF_KEYUP = 0x0002;
     const ushort VK_MENU_MASK = 0xE8; // unassigned VK used to cancel SC_KEYMENU on solo Alt release
+    const nuint MaskExtraInfoTag = 0x4F534B4D; // 'OSKM' tag so our own mask injection never re-enters the hook
+    static readonly bool AllowInjected = Environment.GetEnvironmentVariable("OPENSKYDIVE_ALLOW_INJECTED_VOICE_KEY") == "1";
     static readonly TimeSpan HoldThreshold = TimeSpan.FromMilliseconds(400);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -117,7 +119,7 @@ public sealed class VoiceKeyMonitor : IDisposable
         if (nCode >= 0)
         {
             var info = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
-            if ((info.flags & LLKHF_INJECTED) == 0)
+            if (info.dwExtraInfo != MaskExtraInfoTag && ((info.flags & LLKHF_INJECTED) == 0 || AllowInjected))
             {
                 var msg = (int)wParam;
                 var isDown = msg is WM_KEYDOWN or WM_SYSKEYDOWN;
@@ -200,9 +202,9 @@ public sealed class VoiceKeyMonitor : IDisposable
     {
         var inputs = new INPUT[]
         {
-            new() { type = INPUT_KEYBOARD, u = new INPUTUNION { ki = new KEYBDINPUT { wVk = VK_MENU_MASK } } },
-            new() { type = INPUT_KEYBOARD, u = new INPUTUNION { ki = new KEYBDINPUT { wVk = VK_MENU_MASK, dwFlags = KEYEVENTF_KEYUP } } },
-            new() { type = INPUT_KEYBOARD, u = new INPUTUNION { ki = new KEYBDINPUT { wVk = altVk, dwFlags = KEYEVENTF_KEYUP } } },
+            new() { type = INPUT_KEYBOARD, u = new INPUTUNION { ki = new KEYBDINPUT { wVk = VK_MENU_MASK, dwExtraInfo = MaskExtraInfoTag } } },
+            new() { type = INPUT_KEYBOARD, u = new INPUTUNION { ki = new KEYBDINPUT { wVk = VK_MENU_MASK, dwFlags = KEYEVENTF_KEYUP, dwExtraInfo = MaskExtraInfoTag } } },
+            new() { type = INPUT_KEYBOARD, u = new INPUTUNION { ki = new KEYBDINPUT { wVk = altVk, dwFlags = KEYEVENTF_KEYUP, dwExtraInfo = MaskExtraInfoTag } } },
         };
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }

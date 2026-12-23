@@ -352,9 +352,21 @@ public sealed partial class ShellApp : IDisposable
     }
 
     private VoiceKeyNoticeBanner? _voiceKeyNotice;
+    private bool _voiceKeyNoticeQueued;
 
     public void ShowVoiceKeyNotice()
     {
+        if (!string.Equals(AppPrefs.Shared.VoiceKey, ActiveHotkeys.DefaultVoiceKey, StringComparison.OrdinalIgnoreCase)
+            && !Environment.GetCommandLineArgs().Contains("voice-key-notice", StringComparer.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        // Queue behind UpdateBanner so the two bottom-right notices never overlap.
+        if (_updateBanner != null)
+        {
+            _voiceKeyNoticeQueued = true;
+            return;
+        }
         if (_voiceKeyNotice == null)
         {
             _voiceKeyNotice = new VoiceKeyNoticeBanner();
@@ -365,10 +377,25 @@ public sealed partial class ShellApp : IDisposable
 
     public void ShowUpdateBanner()
     {
+        // If the migration notice is visible, defer it until the update banner closes so they never stack on the same spot.
+        if (_voiceKeyNotice != null)
+        {
+            _voiceKeyNoticeQueued = AppPrefs.Shared.VoiceKeyMigrationNoticePending;
+            _voiceKeyNotice.Close();
+            _voiceKeyNotice = null;
+        }
         if (_updateBanner == null)
         {
             _updateBanner = new UpdateBanner(_updates);
-            _updateBanner.Closed += (_, _) => _updateBanner = null;
+            _updateBanner.Closed += (_, _) =>
+            {
+                _updateBanner = null;
+                if (_voiceKeyNoticeQueued)
+                {
+                    _voiceKeyNoticeQueued = false;
+                    _dispatcher.TryEnqueue(ShowVoiceKeyNotice);
+                }
+            };
         }
         _updateBanner.ShowNoActivate();
     }

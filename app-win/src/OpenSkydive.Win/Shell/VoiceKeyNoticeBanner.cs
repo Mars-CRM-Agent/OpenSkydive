@@ -21,8 +21,10 @@ public sealed class VoiceKeyNoticeBanner : Window
 {
     const int WidthDip = 368;
     const int HeightDip = 136;
+    bool closing;
+    readonly Action onPrefsChanged;
 
-    public VoiceKeyNoticeBanner()
+    public VoiceKeyNoticeBanner(int extraBottomDip = 0)
     {
         Title = Loc.T("VoiceKeyNotice_Title");
         var hwnd = WindowNative.GetWindowHandle(this);
@@ -106,7 +108,20 @@ public sealed class VoiceKeyNoticeBanner : Window
         var h = (int)Math.Round(HeightDip * scale);
         var work = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary).WorkArea;
         var margin = (int)Math.Round(16 * scale);
-        appWindow.MoveAndResize(new RectInt32(work.X + work.Width - w - margin, work.Y + work.Height - h - margin, w, h));
+        var extraBottom = (int)Math.Round(extraBottomDip * scale);
+        appWindow.MoveAndResize(new RectInt32(work.X + work.Width - w - margin, work.Y + work.Height - h - margin - extraBottom, w, h));
+
+        // Auto-dismiss as soon as the user changes the voice key away from LeftAlt (via Settings or command bar).
+        onPrefsChanged = () => DispatcherQueue?.TryEnqueue(() =>
+        {
+            if (closing) return;
+            if (!string.Equals(AppPrefs.Shared.VoiceKey, ActiveHotkeys.DefaultVoiceKey, StringComparison.OrdinalIgnoreCase))
+            {
+                Dismiss(keepLeftCtrl: false);
+            }
+        });
+        AppPrefs.Shared.Changed += onPrefsChanged;
+        Closed += (_, _) => { closing = true; AppPrefs.Shared.Changed -= onPrefsChanged; };
     }
 
     public void ShowNoActivate()
@@ -117,14 +132,18 @@ public sealed class VoiceKeyNoticeBanner : Window
 
     void Dismiss(bool keepLeftCtrl)
     {
+        if (closing) return;
+        closing = true;
+        AppPrefs.Shared.Changed -= onPrefsChanged;
         var prefs = AppPrefs.Shared;
+        var dirty = prefs.VoiceKeyMigrationNoticePending || keepLeftCtrl;
         prefs.VoiceKeyMigrationNoticePending = false;
         if (keepLeftCtrl)
         {
             prefs.VoiceKey = ActiveHotkeys.OldDefaultVoiceKey;
             prefs.VoiceKeyUserChosen = true;
         }
-        prefs.Save();
+        if (dirty) prefs.Save();
         Close();
     }
 
