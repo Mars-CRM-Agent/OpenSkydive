@@ -74,8 +74,9 @@ async function main() {
       await sleep(500);
     }
     if (!run?.result) { row.timed_out = true; await api("/agent/stop", { run_id }).catch(() => null); await sleep(1500); run = await runOf(run_id); }
-    // A UI can take a moment to settle after the last action (a saved file, an export).
-    for (let i = 0; !passAt && i < 6; i++) { const r = await check(scenario); detail = r.detail; if (r.pass) passAt = Date.now(); else await sleep(500); }
+    // A UI can take a moment to settle after the last action (a saved file, an export), and Reminders hides a new
+    // reminder from Apple events for 3-6 s while they keep coming (reminder.js): up to 15 s more for the readback.
+    for (let i = 0; !passAt && i < 30; i++) { const r = await check(scenario); detail = r.detail; if (r.pass) passAt = Date.now(); else await sleep(500); }
     const res = run?.result ?? {};
     Object.assign(row, {
       pass: !!passAt, pass_ms: passAt ? passAt - t0 : null, run_ms: res.ms ?? Date.now() - t0, detail,

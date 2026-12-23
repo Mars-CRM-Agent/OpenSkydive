@@ -107,6 +107,21 @@ test("readbacks on disk: TextEdit's saved file and a rename, in a temporary home
   assert.ok(patternPairs(join(home, "photos"), { pattern: "no-number" }).error);
 });
 
+test("rename_all with one locked file renames nothing and says so (macOS file flags)", { skip: process.platform !== "darwin" }, async () => {
+  const { execFileSync } = await import("node:child_process");
+  const home = mkdtempSync(join(tmpdir(), "osd-lock-"));
+  mkdirSync(join(home, "p"));
+  for (const n of ["a.jpg", "b.jpg", "c.png"]) writeFileSync(join(home, "p", n), n);
+  execFileSync("chflags", ["uchg", join(home, "p", "b.jpg")]);
+  try {
+    const out = await runFiles({ action: "rename_all", path: "p", pattern: "day-{n}" }, { home });
+    assert.match(out.text, /^error: rename failed/);
+    const { readdirSync } = await import("node:fs");
+    assert.deepEqual(readdirSync(join(home, "p")).sort(), ["a.jpg", "b.jpg", "c.png"], "the files renamed before the locked one are put back");
+    assert.equal(out.renamed, undefined, "no readback data for a failed rename");
+  } finally { execFileSync("chflags", ["nouchg", join(home, "p", "b.jpg")]); }
+});
+
 test("find_color: the first frame of the colour, refined at 60 fps", async () => {
   const frame = (rgb) => Buffer.from(Array(64).fill(rgb).flat());
   assert.deepEqual(means(frame([200, 10, 10])).map((m) => m.map(Math.round)), [[200, 10, 10]]);
