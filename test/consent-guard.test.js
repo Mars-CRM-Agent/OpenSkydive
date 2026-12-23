@@ -11,7 +11,7 @@ const A = "Shop";
 const declined = (e) => e.code === "payment_declined";
 
 test("an element click on a payment button waits, says amount and payee, and goes through once", async () => {
-  for (const [page, label, text] of [["zhPay", "立即支付", "要付款 99 元给蓝山咖啡，同意吗？"], ["enPay", "Place order", "Pay $99 to Blue Hill Coffee. Do you agree?"], ["zhConfirm", "确认", "要付款 99 元给蓝山咖啡，同意吗？"], ["zhRenew", "立即开通", "要付款订阅 30 元，同意吗？"], ["enRenew", "Subscribe", "Subscribe and pay $9.99. Do you agree?"], ["noAmount", "确认付款", "要付款，看不清金额，请核对屏幕。同意吗？"]]) {
+  for (const [page, label, text] of [["zhPay", "立即支付", "要付款 99 元给蓝山咖啡，同意吗？"], ["enPay", "Place order", "Pay $99 to Blue Hill Coffee. Do you agree?"], ["zhConfirm", "确认", "要付款 99 元给蓝山咖啡，同意吗？"], ["zhRenew", "立即开通", "要付款 30 元订阅，同意吗？"], ["enRenew", "Subscribe", "Subscribe and pay $9.99. Do you agree?"], ["noAmount", "确认付款", "要付款，看不清金额，请核对屏幕。同意吗？"]]) {
     const { x, sent, asked } = fakeApp(PAGES[page]);
     await x.ax(A);
     let before = null;

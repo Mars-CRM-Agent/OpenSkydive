@@ -20,8 +20,8 @@ export function money({ value, currency }, lang) {
   return `${n} ${(lang === "zh-Hant" && HANT_NAMES[currency]) || NAMES[currency]?.[0] || currency}`;
 }
 
-const ZH = { pay: ["付款", "给"], transfer: ["转账", "给"], topup: ["充值", "给"], tip: ["打赏", "给"], subscribe: ["付款订阅", "，收款方是"] };
-const TW = { pay: ["付款", "給"], transfer: ["轉帳", "給"], topup: ["儲值", "給"], tip: ["打賞", "給"], subscribe: ["付款訂閱", "，收款方是"] };
+const ZH = { pay: ["付款", "给"], transfer: ["转账", "给"], topup: ["充值", "给"], tip: ["打赏", "给"], subscribe: ["付款", "，收款方是", "订阅"] };
+const TW = { pay: ["付款", "給"], transfer: ["轉帳", "給"], topup: ["儲值", "給"], tip: ["打賞", "給"], subscribe: ["付款", "，收款方是", "訂閱"] };
 const EN = { pay: ["Pay", "to"], transfer: ["Transfer", "to"], topup: ["Top up", "to"], tip: ["Tip", "to"], subscribe: ["Subscribe and pay", "to"] };
 
 /** The one sentence shown in the bar and spoken: "要付款 99 元给蓝山咖啡，同意吗？". */
@@ -31,12 +31,12 @@ export function question({ action = "pay", amount, payee, changed = false }, lan
     if (!amount) return `${head}${verb}${payee ? ` ${to} ${payee}` : ""}? The amount is not readable, so check the screen. Do you agree?`;
     return `${head}${verb} ${money(amount, lang)}${payee ? ` ${to} ${payee}` : ""}. Do you agree?`;
   }
-  const t = lang === "zh-Hant", [verb, to] = (t ? TW : ZH)[action] ?? ZH.pay;
+  const t = lang === "zh-Hant", [verb, to, what = ""] = (t ? TW : ZH)[action] ?? ZH.pay;
   const head = changed ? (t ? "付款內容變了，" : "付款内容变了，") : "";
   const who = payee ? `${to}${payee}` : "";
   const ask = t ? "同意嗎？" : "同意吗？";
-  if (!amount) return `${head}要${verb}${who}，${t ? "看不清金額，請核對螢幕" : "看不清金额，请核对屏幕"}。${ask}`;
-  return `${head}要${verb} ${money(amount, lang)}${who}，${ask}`;
+  if (!amount) return `${head}要${verb}${what}${who}，${t ? "看不清金額，請核對螢幕" : "看不清金额，请核对屏幕"}。${ask}`;
+  return `${head}要${verb} ${money(amount, lang)}${what}${who}，${ask}`;
 }
 
 const YES = /^(?:我)?同意(?:付款|支付|付|转账|轉帳|了)?$|^(?:确认|確認)(?:付款|支付)$|^(?:yes )?i? ?agree(?: to pay)?$|^(?:i )?approve(?: (?:it|this|the payment))?$/;
