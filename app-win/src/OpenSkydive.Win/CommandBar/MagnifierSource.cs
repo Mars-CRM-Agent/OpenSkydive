@@ -68,6 +68,7 @@ sealed class MagnifierSource : IDisposable
     int lastExcludedVersion = -1, blankFrames;
     bool disposed;
     readonly FeedPacing pacing = new();
+    readonly FeedHeartbeat heartbeat;
 
     public static bool TryInitialize()
     {
@@ -95,9 +96,10 @@ sealed class MagnifierSource : IDisposable
         mag = CreateWindowEx(0, "Magnifier", "OpenSkydiveGlassMagnifier", 0x40000000 | 0x10000000, 0, 0, 1, 1, host, 0, GetModuleHandle(null), 0);
         // The bar and every magnifier window (its own included) stay out of what the magnifiers draw.
         lock (excluded) { excluded.Add(target.Hwnd); excluded.Add(host); excludedVersion++; }
+        heartbeat = new FeedHeartbeat(mag, device);
         tick = queue.CreateTimer();
         tick.Interval = TimeSpan.FromMilliseconds(33);
-        tick.Tick += (_, _) => Follow();
+        tick.Tick += (_, _) => { Follow(); Beat(); };
     }
 
     /// <summary>Runs while the bar window is shown, stops (and hides the magnifier window) while it is hidden.</summary>
@@ -113,6 +115,7 @@ sealed class MagnifierSource : IDisposable
                 target.Frames = 0;
                 blankFrames = 0;
                 pacing.Shown();
+                heartbeat.Shown();
                 Follow();
                 if (disposed) return;
                 StartCapture();
@@ -151,10 +154,14 @@ sealed class MagnifierSource : IDisposable
         frameWatchdog.Start();
     }
 
-    void StopFrameWatchdog()
+    void StopFrameWatchdog() { frameWatchdog?.Stop(); frameWatchdog = null; }
+
+    /// <summary>A feed that stopped following the desktop after its first frame (issue #137): start it again, or fail.</summary>
+    void Beat()
     {
-        frameWatchdog?.Stop();
-        frameWatchdog = null;
+        var verdict = disposed ? FeedHeartbeat.Verdict.Fine : heartbeat.Tick();
+        if (verdict == FeedHeartbeat.Verdict.Fail) Fail("stale backdrop: the desktop copy stopped following the desktop");
+        else if (verdict == FeedHeartbeat.Verdict.Restart) { SetActive(false); SetActive(true); }
     }
 
     void Fail(string reason)
@@ -174,11 +181,7 @@ sealed class MagnifierSource : IDisposable
 
     void ClearSurface()
     {
-        try
-        {
-            using var ds = CanvasComposition.CreateDrawingSession(target.Surface);
-            ds.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0));
-        }
+        try { using var ds = CanvasComposition.CreateDrawingSession(target.Surface); ds.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0)); }
         catch { }
     }
 
@@ -246,7 +249,7 @@ sealed class MagnifierSource : IDisposable
     void Draw(Direct3D11CaptureFramePool sender)
     {
         using var frame = sender.TryGetNextFrame();
-        if (frame is null) return;
+        if (frame is null || FeedHeartbeat.Dropping) return;
         using var bitmap = CanvasBitmap.CreateFromDirect3D11Surface(device, frame.Surface);
         var (w, h) = (frame.ContentSize.Width, frame.ContentSize.Height);
         if (w <= 0 || h <= 0) return;
@@ -257,6 +260,7 @@ sealed class MagnifierSource : IDisposable
         if (target.Surface.SizeInt32.Width != w || target.Surface.SizeInt32.Height != h) CanvasComposition.Resize(target.Surface, new Size(w, h));
         using var ds = CanvasComposition.CreateDrawingSession(target.Surface, new Rect(0, 0, w, h), 96);
         ds.DrawImage(bitmap, new Rect(0, 0, w, h), new Rect(0, 0, w, h));
+        heartbeat.Frame(bitmap, w, h);
         if (target.Frames++ != 0) return;
         var verdict = pacing.FirstFrame();
         LiquidGlass.Trace($"magnifier first frame {w}x{h} after {verdict.Ms} ms");
@@ -285,6 +289,7 @@ sealed class MagnifierSource : IDisposable
         tick.Stop();
         StopFrameWatchdog();
         StopCapture();
+        heartbeat.Dispose();
         captureItem = null;
         lock (excluded) { excluded.Remove(target.Hwnd); excluded.Remove(host); excludedVersion++; }
         DestroyWindow(host);
