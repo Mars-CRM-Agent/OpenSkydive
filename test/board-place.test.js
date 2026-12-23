@@ -8,6 +8,7 @@ import { inkGrid, emptyAreas, takeLook, forgetLook } from "../src/point/look.js"
 import { markScreen, mcpMark, markOut } from "../src/point/mark.js";
 import { clearRun } from "../src/point/board-clear.js";
 import { switchRun } from "../src/agent/switch.js";
+import { seatOnBlanks } from "../src/point/place.js";
 
 // A 400x200 picture: dark desktop on the left half, a white page on the right with one line of "print" at y 40-55.
 function page() {
@@ -208,4 +209,28 @@ test("a figure's point letters and labels next to its shapes stay where the plan
   ] }, emit: (e) => events.push(e) });
   // Picture row 150 is the blank (screen y 75): neither label is seated on it.
   for (const t of events[0].board.texts) assert.ok(Math.abs(t.y + t.size * 1.12 + 2 - 75) >= 1, `${t.lines[0]} left off the blank: ${t.y}`);
+});
+
+test("a numbered list of answers beside the page goes onto the blanks in reading order", () => {
+  // A 40 x 30 grid of 10 px cells, picture = screen: blanks on rows 5 (cells 3-8) and 12 (cells 10-16).
+  const cols = 40, rows = 30, n = cols * rows, grid = { cell: 10, cols, rows, ink: new Uint8Array(n), inkY: new Float32Array(n), inkH: new Uint8Array(n), lum: new Uint8Array(n).fill(240) };
+  for (const [r, c0, c1] of [[5, 3, 9], [12, 10, 17]]) for (let c = c0; c < c1; c++) { grid.ink[r * cols + c] = 1; grid.inkY[r * cols + c] = r * 10 + 8; grid.inkH[r * cols + c] = 1; }
+  const look = { display: { x: 0, y: 0, width: 400, height: 300 }, image: { width: 400, height: 300 }, dpi: 1, grid };
+  const texts = [{ item: 0, x: 300, y: 200, size: 14, lines: ["2. watered"] }, { item: 1, x: 300, y: 180, size: 14, lines: ["1. started"] }];
+  const boxes = texts.map((t) => ({ item: t.item, kind: "text", x: t.x, y: t.y, w: 70, h: 16 }));
+  seatOnBlanks(look, texts, boxes);
+  const near = (t, y, x0, x1) => Math.abs(t.y + t.size * 1.12 + 2 - y) < 1 && t.x >= x0 && t.x < x1;
+  assert.equal(texts[1].lines[0], "started");
+  assert.ok(near(texts[1], 58, 30, 90), `1 on the first blank: ${texts[1].x},${texts[1].y}`);
+  assert.equal(texts[0].lines[0], "watered");
+  assert.ok(near(texts[0], 128, 100, 170), `2 on the second blank: ${texts[0].x},${texts[0].y}`);
+});
+
+test("a board request clears earlier writing before it looks at the screen", async () => {
+  const { boardFirst } = await import("../src/point/board-run.js");
+  const order = [], pushed = [];
+  const run = { id: "r1", clearMs: 0, saidMessages: () => [{ role: "user", content: "做这张试卷" }], emit: (e) => order.push(e), status: () => order.push("status"), thread: { push: (m) => pushed.push(m) } };
+  await boardFirst(run);
+  assert.deepEqual(order.find((e) => e?.type === "mark"), { type: "mark", clear: true, shape: "board" });
+  assert.equal(pushed.length, 1, "then the look goes into the thread");
 });

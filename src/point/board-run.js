@@ -3,6 +3,7 @@
 // turn, one model turn fewer than calling mark_screen look itself. The run's context remembers the coordinate
 // space its planner answers in (norm: the hosted 0-1000 models), which mark_screen's items then use.
 import { boardLook } from "./board-mark.js";
+import { CLEAR_EVENT } from "./board-clear.js";
 import { wantsBoard } from "./board-words.js";
 import { imageSize } from "../vision/grounding.js";
 
@@ -22,6 +23,9 @@ export async function boardFirst(run) {
   run.context = { ...run.context, board: { norm } };
   guardDrawn(run);
   run.status?.("planning", "looking at the screen");
+  // A new request starts on a clean screen: earlier writing goes first, so the look never shows it as part of the page.
+  run.emit?.(CLEAR_EVENT);
+  await new Promise((done) => setTimeout(done, run.clearMs ?? 250));
   const r = await boardLook({ norm });
   const content = r.image
     ? [{ type: "image_url", image_url: { url: `data:${imageSize(r.image)?.mime ?? "image/jpeg"};base64,${r.image.toString("base64")}` } }, { type: "text", text: r.text.replace(/^ok: /, "") }]

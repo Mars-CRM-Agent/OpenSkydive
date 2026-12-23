@@ -46,11 +46,18 @@ export function seatOnBlanks(look, texts, boxes) {
   // A figure's own labels (a point's letter, an angle's degrees, anything on or next to a drawn shape) are not answers.
   const pad = 24 * k, figure = boxes.filter((x) => !["text", "circle", "underline"].includes(x.kind));
   const onFigure = (b) => figure.some((f) => b.x < f.x + f.w + pad && b.x + b.w > f.x - pad && b.y < f.y + f.h + pad && b.y + b.h > f.y - pad);
+  // A numbered list of answers beside the page ("1. started", "2. watered", ...) goes onto the blanks in reading order.
+  const order = [...blanks.keys()].sort((p, q) => (Math.abs(blanks[p].y - blanks[q].y) > 8 * k ? blanks[p].y - blanks[q].y : blanks[p].x0 - blanks[q].x0));
+  const right = Math.max(...blanks.map((l) => l.x1)) - 4 * k, listed = new Map();
+  const numbered = boxes.filter((x) => x.kind === "text" && x.x >= right).map((x) => [x, /^\s*(\d+)[.、)）]\s*\S/.exec(texts.find((t) => t.item === x.item)?.lines?.[0] ?? "")]).filter(([, m]) => m);
+  if (numbered.length >= 2 && new Set(numbered.map(([, m]) => m[1])).size === numbered.length && numbered.every(([, m]) => +m[1] >= 1 && +m[1] <= order.length)) {
+    for (const [x, m] of numbered) listed.set(x.item, order[+m[1] - 1]);
+  }
   for (const b of boxes.filter((x) => x.kind === "text")) {
     const t = texts.find((x) => x.item === b.item);
     if (!t || t.lines.length !== 1 || /^\s*[A-Za-z]'?\s*$/.test(t.lines[0]) || onFigure(b)) continue;
-    let best = null;
-    blanks.forEach((l, i) => {
+    let best = listed.has(b.item) && !used.has(listed.get(b.item)) ? { i: listed.get(b.item), l: blanks[listed.get(b.item)] } : null;
+    if (!best) blanks.forEach((l, i) => {
       // Near the block, anywhere to its left on the same printed line (an answer the planner put in the margin), or
       // on the printed line just above it when the block sits under that blank (it slid one line down).
       const above = l.y < b.y - 6 * k && l.y >= b.y - b.h * 1.8 && l.x0 < b.x + b.w && l.x1 > b.x;

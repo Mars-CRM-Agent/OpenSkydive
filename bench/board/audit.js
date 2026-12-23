@@ -45,8 +45,11 @@ function check(board, look, lines, crops = []) {
   // Short one-line answers on the page (light background) are expected on a blank.
   const blanks = blanksOf(look);
   const g = look.grid, light = (t) => { const c = Math.floor(X(t.x + t.size) / g.cell), r = Math.floor(Y(t.y + t.size * 0.6) / g.cell); return (g.lum[r * g.cols + c] ?? 0) > 150; };
+  // A figure's labels (within 24 px of a drawn shape) are not answers either.
+  const figure = board.paths.filter((p) => !p.underline && !(p.closed && !p.fill && p.pts.length > 40)).map((p) => ({ x0: Math.min(...p.pts.map((q) => q[0])), x1: Math.max(...p.pts.map((q) => q[0])), y0: Math.min(...p.pts.map((q) => q[1])), y1: Math.max(...p.pts.map((q) => q[1])) }));
+  const onFigure = (t) => figure.some((f) => t.x < f.x1 + 24 && t.x + t.size * 2 > f.x0 - 24 && t.y < f.y1 + 24 && t.y + t.size > f.y0 - 24);
   // A choice letter goes in the question's brackets, not on a blank.
-  const answers = board.texts.filter((t) => t.lines.length === 1 && t.lines[0].length <= 24 && !/^[A-D]$/.test(t.lines[0].trim()) && light(t)).map((t) => {
+  const answers = board.texts.filter((t) => t.lines.length === 1 && t.lines[0].length <= 24 && !/^[A-Za-z]'?$/.test(t.lines[0].trim()) && !onFigure(t) && light(t)).map((t) => {
     const bottom = t.y + t.size * 1.12;
     const on = blanks.some((l) => Math.abs(l.y - bottom) <= t.size * 0.45 + 2 && l.x0 < t.x + t.size && l.x1 > t.x);
     return { text: t.lines[0], on };
