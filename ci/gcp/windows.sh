@@ -3,7 +3,11 @@
 # starts a Windows VM from the baked image (family osd-ci-win), whose startup script run-tests.ps1 tests
 # the commit, streams the VM's serial output into the build log and fails the build when the tests fail.
 # Env: SHA (the commit), REF (refs/heads/main or refs/tags/v…), BEFORE (the branch's previous commit), BUILD_ID.
+# The step output (results.buildStepOutputs in the Cloud Build API) says what the run did: {"tests":"full","exit":N}
+# or {"tests":"skipped"}. The release gate (src/release/windows-ci.js) and the main watch read it, since a skipped
+# run is green too.
 set -euo pipefail
+report() { [[ -z ${BUILDER_OUTPUT:-} ]] || printf '%s' "$1" >"$BUILDER_OUTPUT/output"; }
 here=$(cd "$(dirname "$0")" && pwd)
 source "$here/config.sh"
 # A branch push runs only when it changes what the tests cover (a tag always runs).
@@ -11,6 +15,7 @@ if [[ $REF == refs/heads/* ]] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/nul
   changed=$(git diff --name-only "$BEFORE" "$SHA") # not piped into grep -q: pipefail would see SIGPIPE
   if ! grep -qE '^(src/|bin/|test/|native-win/|ci/gcp/|package(-lock)?\.json$)' <<<"$changed"; then
     echo "nothing under src, bin, test, native-win or ci/gcp changed in ${BEFORE:0:7}..${SHA:0:7}: no Windows run"
+    report '{"tests":"skipped"}'
     exit 0
   fi
 fi
@@ -28,7 +33,7 @@ while ((SECONDS < deadline)); do
   # 2026-12-17T16:37:26.3772Z [INFO]: Metadata key("windows-startup-script-ps1"), command("powershell.exe"): <line>
   sed -n 's/^.*Metadata key("windows-startup-script-ps1"), command("powershell.exe"): //p' <<<"$out"
   result=$(sed -n 's/.*OSD-CI RESULT \([0-9]*\).*/\1/p' <<<"$out" | tail -1)
-  [[ -n $result ]] && { echo "Windows tests exit $result"; exit "$result"; }
+  [[ -n $result ]] && { echo "Windows tests exit $result"; report "{\"tests\":\"full\",\"exit\":$result}"; exit "$result"; }
   sleep 15
 done
 echo "no result from $name within 45 minutes"

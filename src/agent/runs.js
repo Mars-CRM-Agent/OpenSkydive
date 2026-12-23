@@ -7,7 +7,7 @@ import { AgentRun } from "./loop.js";
 import { ChatBrain } from "./chat.js";
 import { RealtimeBrain } from "./realtime.js";
 import { DoubaoBrain } from "./doubao.js";
-import { agentSettings, plannerConfig, systemPrompt, AgentMemory } from "./settings.js";
+import { agentSettings, plannerConfig, systemPrompt, AgentMemory, saveAgentSettings } from "./settings.js";
 import { Threads } from "./thread.js";
 import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
@@ -32,6 +32,7 @@ import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.j
 import { wordsLang } from "./narrate.js";
 import { VoiceOut } from "./voiceout.js";
 import { SpokenLines } from "./tts.js";
+import { refreshCatalog } from "./voiceconf.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -57,8 +58,9 @@ export class RunManager {
     this.early = new EarlyActions(rt); // "open X" started while the user still speaks (early.js)
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
-    this.voiceSubs = new Set(); // spoken feedback: a live planner's own voice, or Gemini TTS lines (voiceout.js, tts.js)
-    this.voice = new VoiceOut({ cast: (ev) => this.cast(ev), runOf: (b) => this.runOfBrain(b) });
+    this.voiceSubs = new Set(); // spoken feedback: a live-video planner's own voice and its settings (voiceout.js)
+    this.voice = new VoiceOut({ cast: (ev) => this.cast(ev), runOf: (b) => this.runOfBrain(b), save: rt?.cfg && ((v) => saveAgentSettings(rt, { voice: v }).voice), read: () => rt?.cfg && agentSettings(rt).voice, unvoiced: (run, text, gen) => this.lines.unvoiced(run, text, gen), refresh: () => refreshCatalog(rt?.cfg?.account?.api, undefined, { force: true }) });
+    refreshCatalog(rt?.cfg?.account?.api).catch(() => {}); // the voices the account offers (voiceconf.js)
     this.lines = new SpokenLines(this, { log: (s) => rt?.log?.(s) }); // outside live video: Gemini TTS through the account (tts.js)
   }
 
@@ -108,7 +110,7 @@ export class RunManager {
     if (this.brains.planner) return this.brains.planner(p);
     if (p.realtime) {
       if (!(settings.realtime ?? this.rt.cfg.agent?.realtime)) throw new Error(`provider "${p.name}" is a realtime brain; enable agent.realtime in the config first`);
-      const b = p.realtime === "doubao" ? new DoubaoBrain(p) : new RealtimeBrain(p);
+      const b = p.realtime === "doubao" ? new DoubaoBrain({ ...p, speech: settings.voice }) : new RealtimeBrain({ ...p, speech: settings.voice });
       return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v) }); // its own voice is the spoken feedback
     }
     return new ChatBrain(plannerConfig(p, settings));

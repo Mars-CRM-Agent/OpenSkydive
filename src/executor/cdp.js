@@ -8,6 +8,12 @@ import { HIGH_RISK } from "./approvals.js";
 import { CdpSocket, httpJson } from "./cdp-ws.js";
 
 const EXTRA_BLOCKED = new Set(["termius.exe"]);
+// The image name only selects candidates. Confirm the running Windows package
+// on every input, without reusing the executor's cached lane PID.
+const NATIVE_APPS = new Map([
+  ["notepad.exe", "microsoft.windowsnotepad_8wekyb3d8bbwe!app"],
+  ["mspaint.exe", "microsoft.paint_8wekyb3d8bbwe!app"],
+]);
 const MOD_BITS = { alt: 1, opt: 1, option: 1, ctrl: 2, control: 2, super: 2, cmd: 2, command: 2, primary: 2, meta: 4, win: 4, windows: 4, shift: 8 };
 const NAMED_KEYS = {
   return: ["Enter", "Enter", 13, "\r"], enter: ["Enter", "Enter", 13, "\r"],
@@ -91,9 +97,10 @@ export class CdpBridge {
     this.log = log;
     this.httpJson = deps.httpJson ?? httpJson;
     this.createSocket = deps.createSocket ?? ((url) => new CdpSocket(url));
+    this.identify = deps.identify;
     this.probePort = deps.probePort ?? (process.platform === "win32" ? queryWin32Port : async () => null);
     this.envPorts = deps.ports ? new Map(Object.entries(deps.ports).map(([k, v]) => [imageKey(k), Number(v)])) : null;
-    this.cache = new Map(); // imageKey -> { port, at }
+    this.cache = new Map(); // imageKey -> { port, at, pid }
     this.sockets = new Map(); // port -> { ws, dpr }
   }
 
@@ -102,10 +109,22 @@ export class CdpBridge {
     const img = imageKey(app);
     const configured = (this.envPorts ?? parseEnvPorts()).get(img);
     if (configured) return configured;
+    let pid;
+    const expected = NATIVE_APPS.get(img);
+    if (expected && this.identify) {
+      try {
+        const identity = await this.identify(app);
+        pid = identity.pid;
+        if (pid > 0 && identity.image === img && identity.aumid?.toLowerCase() === expected) {
+          this.cache.delete(img);
+          return null;
+        }
+      } catch { /* Older or unavailable helper: keep normal port discovery. */ }
+    }
     const hit = this.cache.get(img);
-    if (hit && Date.now() - hit.at < 5000) return hit.port;
+    if (hit && hit.pid === pid && Date.now() - hit.at < 5000) return hit.port;
     const port = await this.probePort(img);
-    this.cache.set(img, { port, at: Date.now() });
+    this.cache.set(img, { port, at: Date.now(), pid });
     return port;
   }
 

@@ -16,7 +16,7 @@ import { fakeAccountServer } from "./fake-account-server.js";
 const fakes = [];
 after(() => { for (const f of fakes) f.close(); });
 
-async function setup({ api, signin = {} } = {}) {
+async function setup({ api, signin = {}, fetch: fetchImpl } = {}) {
   let base = api;
   if (!base) { const fake = await fakeAccountServer({}).start(); fakes.push(fake); base = fake.base; }
   const dir = mkdtempSync(join(tmpdir(), "osd-signin-"));
@@ -25,7 +25,7 @@ async function setup({ api, signin = {} } = {}) {
   let clock = 1_000_000;
   const account = new Account({
     cfg: { account: { api: base, file: join(dir, "account.json") }, providers: [] }, port: 18790, log: (l) => lines.push(l),
-    deps: { playbookDir: join(dir, "pb"), now: () => clock, signin: { uptime: () => 12, ...signin } },
+    deps: { playbookDir: join(dir, "pb"), now: () => clock, signin: { uptime: () => 12, ...signin }, fetch: fetchImpl, reach: { delaysMs: [0, 0] } },
   });
   account.usage = { event: (r) => events.push(r), status: () => ({ usage_log: false, usage_queued: 0 }), signedIn() {} };
   return { account, lines, events, tick: (ms) => { clock += ms; } };
@@ -46,10 +46,45 @@ test("an unreachable account server is logged as a network failure and the page 
   const state = new URL(url).searchParams.get("state");
   const err = await account.callback(new URLSearchParams({ state, code: "c" })).catch((e) => e);
   assert.equal(err.code, "unreachable");
-  assert.match(lines.at(-1), /sign-in failed at network: unreachable: account server unreachable/);
+  assert.match(lines.at(-1), /sign-in failed at network: unreachable: account server unreachable.* \(3 tries\)$/);
+  assert.equal(lines.filter((l) => /code exchange try \d did not reach the server/.test(l)).length, 2);
   assert.equal(events.at(-1).error_code, "other");
   const page = callbackPage({ ok: false, message: err.message, code: err.code, acceptLanguage: "zh-CN" });
   assert.match(page, /连不上服务器/);
+});
+
+// A fetch that fails like undici behind a dropped VPN connection for the first `drops` token calls, then passes.
+function droppingFetch(drops) {
+  const calls = [];
+  const impl = (url, init) => {
+    calls.push(new URL(url).pathname);
+    if (url.endsWith("/device/token") && drops-- > 0) {
+      return Promise.reject(new TypeError("fetch failed", { cause: { code: "UND_ERR_CONNECT_TIMEOUT" } }));
+    }
+    return fetch(url, init);
+  };
+  return { impl, calls };
+}
+
+test("a token call that never reached the server is tried again and the sign-in finishes", async () => {
+  const net = droppingFetch(2);
+  const { account, lines, events } = await setup({ fetch: net.impl });
+  const s = await account.callback(await back(account.login().url));
+  assert.equal(s.signed_in, true);
+  assert.equal(net.calls.filter((p) => p.endsWith("/device/token")).length, 3);
+  assert.match(lines.find((l) => /code exchange try 1/.test(l)), /UND_ERR_CONNECT_TIMEOUT/);
+  assert.ok(!lines.some((l) => /sign-in failed/.test(l)) && !events.some((e) => e.ok === false));
+});
+
+test("a code the server refused is never sent again", async () => {
+  const net = droppingFetch(0);
+  const { account, lines } = await setup({ fetch: net.impl });
+  const sent = await back(account.login().url);
+  sent.set("code", "not-the-code");
+  const err = await account.callback(sent).catch((e) => e);
+  assert.equal(err.status, 400);
+  assert.equal(net.calls.filter((p) => p.endsWith("/device/token")).length, 1);
+  assert.ok(!lines.some((l) => /code exchange try/.test(l)) && !/tries\)/.test(lines.at(-1)));
 });
 
 test("a failed callback page reports to the website by beacon, with the link's challenge", async () => {

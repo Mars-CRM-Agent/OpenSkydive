@@ -12,6 +12,8 @@
 //                      commands_only: only that check, no model (push-to-talk)
 //   GET  /events voice events {type: "voice", run_id, gen, audio | text | flush}: a live-video planner's own voice,
 //                sent live with no id and never replayed (voiceout.js)
+//   GET  /agent/voice  the live model's voice {name, pace, paces, voices: [{name, style}], all} (voiceconf.js);
+//   POST /agent/voice  {name?, pace?} stores them in config.json agent.voice, from the next task
 //   POST /agent/early  {take, text, drop?}                 -> {app}  (a voice take's text so far: an "open X" at its head
 //                      is started now, before the take ends; drop takes the action back: early.js); a text that is
 //                      the apps' own spoken feedback of the last 15 s is left out ({app: null, echo: true})
@@ -39,6 +41,7 @@ import { assertCanRun } from "./permgate.js";
 import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict } from "./voicecmd.js";
 import { withBuiltinNames } from "../voice/names.js";
+import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
 import { agentSettings, saveAgentSettings } from "./settings.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
@@ -55,6 +58,10 @@ export async function agentRoute(req, res, url, runs) {
   if (req.method === "GET" && url.pathname === "/events") return events(req, res, url, runs);
   if (req.method === "GET" && url.pathname === "/agent/thread") return json(res, 200, runs.threadInfo());
   if (req.method === "GET" && url.pathname === "/agent/decider") return json(res, 200, runs.deciderInfo());
+  if (req.method === "GET" && url.pathname === "/agent/voice") {
+    await refreshCatalog(runs.rt?.cfg?.account?.api);
+    return json(res, 200, voiceState(agentSettings(runs.rt)));
+  }
   if (req.method === "GET" && url.pathname === "/agent/task") {
     const task = runs.tasks.read(url.searchParams.get("run_id"));
     return task ? json(res, 200, task) : json(res, 404, { error: "no such task" });
@@ -112,6 +119,11 @@ export async function agentRoute(req, res, url, runs) {
     if (url.pathname === "/agent/decider") {
       return json(res, 200, runs.setDecider(body));
     }
+    if (url.pathname === "/agent/voice/preview") { // the Settings picker's sample: {audio, rate} or {error}
+      const voice = voiceName(body.name);
+      return voice ? json(res, 200, await runs.lines.preview(voice, String(body.lang ?? "en"))) : json(res, 400, { error: "unknown voice" });
+    }
+    if (url.pathname === "/agent/voice") return json(res, 200, voiceState(saveAgentSettings(runs.rt, { voice: Object.fromEntries(["name", "pace"].filter((k) => body[k] !== undefined).map((k) => [k, body[k]])) })));
     if (url.pathname === "/agent/memory/reset") {
       runs.resetMemory();
       return json(res, 200, { reset: true });
