@@ -257,7 +257,8 @@ final class HUDController {
         voiceKey.onHoldStart = { [weak self] in
             guard let self, !self.model.isListening else { return }
             self.beforeHold = (self.isVisible, self.model.text)
-            self.startVoice(continuous: false)
+            // The answer to a payment question is spoken without taking the keyboard from the app in front.
+            if self.model.consent != nil { self.model.startVoice(continuous: false) } else { self.startVoice(continuous: false) }
         }
         voiceKey.onHoldEnd = { [weak self] in
             guard let self, self.model.isListening else { return }
@@ -268,6 +269,7 @@ final class HUDController {
         voiceKey.onHoldAbort = { [weak self] in
             guard let self, let before = self.beforeHold else { return }
             self.beforeHold = nil
+            if self.model.consent != nil { self.model.endVoice(send: false); return } // a shortcut is no answer to a payment
             if self.model.isListening { self.model.stop() }
             self.model.text = before.text
             if !before.visible, !self.model.isBusy { self.hide() }
