@@ -102,6 +102,8 @@ internal static class GeneralPanes
 
         var resetPlace = WindowChrome.MakeMacButton(Loc.T("General_BarReset"), () => OpenSkydive.CommandBar.HudPlacement.Move(OpenSkydive.CommandBar.BarMove.Default));
         var lockSwitch = WindowChrome.MakeMacSwitch(prefs.BarLocked, on => { prefs.BarLocked = on; prefs.Save(); });
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(resetPlace, Loc.T("General_BarReset"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(lockSwitch, Loc.T("General_BarLock"));
         // Asking the command bar to lock or unlock itself flips the switch of an open window too.
         void OnPrefs() => lockSwitch.DispatcherQueue.TryEnqueue(() => lockSwitch.Show(prefs.BarLocked));
         lockSwitch.Loaded += (_, _) => { prefs.Changed -= OnPrefs; prefs.Changed += OnPrefs; OnPrefs(); };
