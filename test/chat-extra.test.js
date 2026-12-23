@@ -94,7 +94,7 @@ test("ChatBrain reads the usage chunk and sums it over turns", async () => {
   assert.ok(r.usage.bytes > 0);
   const { bytes, ...sum } = brain.usage;
   assert.ok(bytes > 0);
-  assert.deepEqual(sum, { requests: 2, reported: 2, input: 1500, cached: 1000, output: 30, reasoning: 5, image: 900 });
+  assert.deepEqual(sum, { requests: 2, reported: 2, input: 1500, cached: 1000, output: 30, reasoning: 5, thoughts: 0, image: 900 });
   llm.close();
 });
 
@@ -131,12 +131,12 @@ test("a Doubao point written as one x pair is read as x and y", async () => {
   llm.close();
 });
 
-test("thoughts Gemini counts only in total_tokens join the output; a vendor that itemises them is not counted twice", () => {
-  const gemini = readUsage({ prompt_tokens: 36, completion_tokens: 2, total_tokens: 57 });
-  assert.equal(gemini.output, 21);
-  assert.equal(gemini.reasoning, 19);
+test("readUsage reports tokens only total_tokens counts as thoughts; output and reasoning keep the vendor's own counts", () => {
+  const studio = readUsage({ prompt_tokens: 36, completion_tokens: 2, total_tokens: 57 });
+  assert.deepEqual([studio.output, studio.reasoning, studio.thoughts], [2, 0, 19]);
+  const vertex = readUsage({ prompt_tokens: 36, completion_tokens: 2, total_tokens: 57, completion_tokens_details: { reasoning_tokens: 19 } });
+  assert.deepEqual([vertex.output, vertex.reasoning, vertex.thoughts], [2, 19, 19]);
   const deepseek = readUsage({ prompt_tokens: 32, completion_tokens: 16, total_tokens: 48, completion_tokens_details: { reasoning_tokens: 14 } });
-  assert.equal(deepseek.output, 16);
-  assert.equal(deepseek.reasoning, 14);
-  assert.equal(readUsage({ prompt_tokens: 10, completion_tokens: 3 }).output, 3);
+  assert.deepEqual([deepseek.output, deepseek.reasoning, deepseek.thoughts], [16, 14, 0]);
+  assert.equal(readUsage({ prompt_tokens: 10, completion_tokens: 3 }).thoughts, 0);
 });

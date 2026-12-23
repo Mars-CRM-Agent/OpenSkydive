@@ -34,7 +34,7 @@ export function summarize(list) {
     const model = rs[0]?.model ?? all[0].model;
     const hosted = HOSTED[provider];
     const upstream = hosted?.upstream ?? model;
-    const u = { input: sum(rs.map((r) => r.usage?.input)), cached: sum(rs.map((r) => r.usage?.cached)), output: sum(rs.map((r) => r.usage?.output)), requests: sum(rs.map((r) => r.usage?.requests)), bytes: sum(rs.map((r) => r.usage?.bytes)) };
+    const u = { input: sum(rs.map((r) => r.usage?.input)), cached: sum(rs.map((r) => r.usage?.cached)), output: sum(rs.map((r) => (r.usage?.output ?? 0) + (r.usage?.thoughts ?? 0))), requests: sum(rs.map((r) => r.usage?.requests)), bytes: sum(rs.map((r) => r.usage?.bytes)) };
     const minutes = sum(rs.map((r) => r.run_ms)) / 60000;
     const passes = rs.filter((r) => r.pass).length;
     const own = costCny(upstream, u);
