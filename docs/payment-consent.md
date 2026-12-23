@@ -88,6 +88,22 @@ Every request needs the header `X-OpenSkydive-Consent-Key`, the content of `cons
 
 With no app connected the service waits 2.5 s, then refuses the payment.
 
+## Checked
+
+`test/e2e-consent.js` on made-up pages only (a normal checkout, a wallet confirmation, a renewal; Chinese and English),
+signed in with a test account. macOS 27, December 2026; nothing was ever paid without a yes:
+
+| Answer | Result |
+|---|---|
+| Agree and Decline by click | 6 of 6; 11 of 12 (one click did not reach the button and the question ended after 60 s) |
+| Agree and Decline by voice | 6 of 6; 10 of 12 (one recorded "Decline" was not recognized, twice; the question ended after 60 s) |
+| Amount changed after the question | asked again, 3 of 3 |
+| Stop, closing the bar, no answer for 60 s | 6 of 6, 6 of 6, 3 of 3 |
+| An article about payment | no question, 3 of 3 |
+
+The question shows 0.05 to 0.35 s after the step reaches the service. Ten everyday tasks asked nothing. A click takes
+as long as before (46 ms with and without the check, 20 clicks each on Calculator).
+
 ## Known limits
 
 Questions that are not needed:

@@ -11,7 +11,8 @@ Releases are batched and published only after a maintainer confirms them. Each r
 node bin/release.js status            # shipped commits since the last v* tag, next version, ready candidate
 node bin/release.js prepare           # candidate of origin/main: fresh clone, version commit, npm ci, npm test,
                                       # app/build.sh --notarize; nothing is pushed
-node bin/release.js publish --version X.Y.Z --yes   # after confirmation: push the version commit, tag, release
+node bin/release.js publish --version X.Y.Z --yes   # after confirmation: push the version commit, wait for its
+                                      # Windows tests (up to 40 minutes), then tag and release
 node bin/release.js discard           # drop a ready candidate
 ```
 
@@ -47,8 +48,30 @@ node bin/release.js discard           # drop a ready candidate
     `OPENSKYDIVE_OSS_ACCESS_KEY_ID` and `OPENSKYDIVE_OSS_ACCESS_KEY_SECRET` (or a local `~/.config/openskydive/release.json`
     outside the repository). When unconfigured, `publish` skips the OSS step cleanly; `node bin/release.js sync-cdn --version X.Y.Z`
     re-uploads an already-published GitHub release after verifying SHA-256 digests.
-- `publish` refuses when `origin/main` moved after `prepare` (prepare again) or when the zip changed.
+- `publish` refuses when `origin/main` moved after `prepare` (prepare again) or when the zip changed. The candidate's
+  own version commit on main, pushed by an earlier `publish` that stopped at the Windows tests, does not count as moved.
 - The candidate and its clone live in `~/.local/state/openskydive/release` (`OPENSKYDIVE_RELEASE_DIR` overrides).
+
+## Windows tests
+
+`prepare` runs `npm test` on the Mac only. The Windows tests run on Cloud Build ([ci.md](ci.md)), so `publish` first
+pushes the version commit to `main`, which starts `osd-windows`, and then waits for that run
+(`src/release/windows-ci.js`). It tags and uploads only when a run of exactly that commit is `SUCCESS` and its step
+output says `{"tests":"full","exit":0}`. It stops, names the reason and the run's link, and leaves no tag, GitHub
+release or upload behind when:
+
+- the run failed, was cancelled or timed out;
+- the run skipped the tests, or does not say that it ran them;
+- no such run finished within 40 minutes;
+- the results could not be read five times in a row (`gcloud auth print-access-token` must work on the release host).
+
+No flag skips this. Run `publish` where a wait of up to 40 minutes survives (in the background, not under a short
+command timeout). After a stop, the version commit is already on `main`:
+
+- The tests found a problem: fix it on `main`, then `prepare` again. The version stays the same, and the candidate is
+  the new head without another version commit.
+- The run itself broke, or the head's only run skipped the tests: `ci/gcp/run.sh windows <commit>`, then the same
+  `publish` command again. A passing rerun of the same commit counts.
 
 ## Update check in the app
 
