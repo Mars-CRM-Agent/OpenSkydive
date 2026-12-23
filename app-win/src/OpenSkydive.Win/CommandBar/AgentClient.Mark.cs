@@ -14,6 +14,9 @@ public sealed partial class AgentClient
     /// <summary>The screen board (BoardModel.cs): a drawing, a wipe, or both (a fix call wipes first).</summary>
     static AgentEvent.Board? DecodeBoard(JsonElement root, string? run)
     {
+        // GET /events replays recent events to a new connection: a board drawn before this app connected belongs to a
+        // page that may have moved since, so only a fresh one (the service stamps t in ms) is drawn.
+        if (root.TryGetProperty("t", out var ts) && ts.TryGetDouble(out var t) && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - t > 15000) return null;
         var drawing = root.TryGetProperty("board", out var b) && b.ValueKind == JsonValueKind.Object ? BoardDrawing.Parse(b) : null;
         var clear = root.TryGetProperty("clear", out var c) && c.ValueKind == JsonValueKind.True;
         return drawing is null && !clear ? null : new AgentEvent.Board(run, drawing, clear);

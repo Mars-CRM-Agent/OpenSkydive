@@ -134,6 +134,9 @@ struct AgentClient {
         case "text", "delta":
             return .text(runID: run, delta: (o["delta"] ?? o["text"]) as? String ?? "")
         case "mark" where o["shape"] as? String == "board":
+            // GET /events replays recent events to a new connection: a board drawn before this app connected belongs
+            // to a page that may have moved since, so only a fresh one (the service stamps t in ms) is drawn.
+            if let t = o["t"] as? Double, Date().timeIntervalSince1970 - t / 1000 > 15 { return nil }
             let drawing = (o["board"] as? [String: Any]).flatMap(BoardDrawing.init(json:))
             let clear = o["clear"] as? Bool ?? false
             return drawing == nil && !clear ? nil : .board(runID: run, drawing: drawing, clear: clear)
