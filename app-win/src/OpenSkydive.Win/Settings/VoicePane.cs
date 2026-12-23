@@ -69,7 +69,7 @@ internal sealed partial class VoicePane
         retry.Tick += (_, _) =>
         {
             if (store.List is null || store.Problem is not null) store.Refresh();
-            if (VoiceOutput.Voices.Count == 0) VoiceOutput.Refresh(); // the service was not up yet when the pane opened
+            if (OpenSkydive.CommandBar.VoiceOutput.Voices.Count == 0) OpenSkydive.CommandBar.VoiceOutput.Refresh(); // the service was not up yet when the pane opened
         };
         root.Loaded += (_, _) => { retry.Start(); MarsVoice.Refresh(); };
         root.Unloaded += (_, _) => { store.Changed -= OnModels; AppPrefs.Shared.Changed -= OnPrefs; MarsVoice.Changed -= OnPrefs; retry.Stop(); };
