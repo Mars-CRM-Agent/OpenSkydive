@@ -33,6 +33,7 @@ internal static class SystemPanes
         ]));
         root.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("Agents_AntigravityCmd")));
 
+        foreach (var e in PairedAppsSection.Build()) root.Children.Add(e);
         root.Children.Add(WindowChrome.MakeSectionLabel(Loc.T("Agents_McpSection")));
         var listHost = new StackPanel { Spacing = 8 };
         void Reload()

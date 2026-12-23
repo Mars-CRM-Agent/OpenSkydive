@@ -58,6 +58,7 @@ struct AgentsSettings: View {
                 Section { Text("None of these agents has called OpenSkydive yet.").foregroundStyle(.secondary) }
             }
             ForEach(shown) { card($0) }
+            PairedAppsSection()
             activity
         }
         .onAppear {

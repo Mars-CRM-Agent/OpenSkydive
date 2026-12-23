@@ -184,7 +184,8 @@ final class HUDController {
     /// stays frontmost. Scripted opens pass false so they never capture the user's keystrokes.
     /// The pointer's context is noted before the bar appears, so "this" means what the user was
     /// pointing at, not the bar. `anchor` (a Dock click) makes the bar fly up out of that point.
-    func show(takeKey: Bool = true, from anchor: NSPoint? = nil) {
+    /// `listen: false` (a link, a paired app's bar): never starts listening on its own (docs/clients/pairing.md).
+    func show(takeKey: Bool = true, from anchor: NSPoint? = nil, listen: Bool = true) {
         model.capturePointer()
         position()
         let target = anchor.map { flight.prepare(panel, from: $0) }
@@ -199,11 +200,12 @@ final class HUDController {
         badge.sync()
         output.barChanged()
         // Listening also opens during a run, so the user can steer it by voice; scripted opens never listen.
-        if takeKey, settings.listenOnOpen, !model.isListening, SpeechInput.hasAudioInput { model.toggleListening() }
+        if listen, takeKey, settings.listenOnOpen, !model.isListening, SpeechInput.hasAudioInput { model.toggleListening() }
     }
 
     /// Closes the bar; one opened from the Dock flies back into the Dock tile.
     func hide() {
+        PairedBar.shared.barHidden()
         flight.land(panel) { [panel, weak self] in
             panel.orderOut(nil)
             CreditsWatch.shared.barClosed()

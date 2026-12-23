@@ -32,6 +32,8 @@ import { osaStats } from "./osa/pool.js";
 import { mcpBrowserAllowed } from "./executor/mcp-browser.js";
 import { TokenStore, authenticateRequest, defaultTokensPath, httpErrorJson } from "./tokens.js";
 import { claimRuntime, releaseRuntime, runtimePath, runtimeRecord } from "./runtime-file.js";
+import { marsBridge } from "./pair/routes.js";
+import { creditsSource } from "./account/credits-source.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
 const SELF_CLIENT = /^openskydive$/i;
@@ -121,13 +123,15 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   const seen = {};
   const sessions = new Map();
   const tokenStore = new TokenStore(tokensFile, (m) => rt.log(m));
+  // Paired apps: pairing, the command bar, sign-in handoff and the approval gate (docs/clients/pairing.md).
+  const paired = marsBridge({ rt, runs, port: () => http.address()?.port ?? port, stateDir: platform.stateDir() });
 
   const http = createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
     if (url.pathname === "/health") {
       const ax = await platform.axTrusted();
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ name: "openskydive", version: VERSION, pid: process.pid, started, provider: rt.cfg.provider.name, model: rt.cfg.provider.model,
+      res.end(JSON.stringify({ name: "openskydive", version: VERSION, api: 1, port: http.address()?.port ?? port, pid: process.pid, started, credits_source: creditsSource(rt.cfg), provider: rt.cfg.provider.name, model: rt.cfg.provider.model,
         mcp_output_mode: rt.cfg.mcpOutputMode ?? "compatible",
         agent: { provider: rt.cfg.agent?.provider ?? rt.cfg.provider.name, active_run: runs.active && !runs.active.result ? runs.active.id : null },
         models: modelStatus(rt, seen, runs.channel), decider: runs.deciderInfo(), lanes: rt.lanes.detail(), ax_trusted: ax,
@@ -135,7 +139,9 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
       return;
     }
     if (url.pathname === "/account/callback" && req.method === "GET") return accountCallback(req, res, url, rt.account, rt.cloud);
-    const auth = authorizeHttp(req, res, url, { masterToken: token, store: tokenStore });
+    const pre = await paired.route(req, res, url);
+    if (pre === true) return;
+    const auth = pre?.auth ?? authorizeHttp(req, res, url, { masterToken: token, store: tokenStore });
     if (!auth) return;
     if (url.pathname === "/shutdown" && req.method === "POST") {
       res.writeHead(200, { "content-type": "application/json" });

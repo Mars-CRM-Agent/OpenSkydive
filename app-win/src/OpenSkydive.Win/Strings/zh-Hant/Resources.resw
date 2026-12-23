@@ -809,4 +809,24 @@
   <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>Windows 語音未出字 · 已改用 {0}，請再說一遍</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>允許已連接的智慧代理控制瀏覽器</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。</value></data>
+  <!-- Pairing with another app (PairWindow.cs, PairedAppsSection.cs, PairedBar.cs) -->
+  <data name="Pair_WindowTitle" xml:space="preserve"><value>配對應用程式</value></data>
+  <data name="Pair_Title" xml:space="preserve"><value>允許 {0} 使用 OpenSkydive？</value></data>
+  <data name="Pair_CodeLabel" xml:space="preserve"><value>配對碼</value></data>
+  <data name="Pair_Check" xml:space="preserve"><value>請核對 {0} 顯示的是同一組配對碼。只有剛在那邊發起配對時才允許。</value></data>
+  <data name="Pair_Scope" xml:space="preserve"><value>允許後它可以叫出指令列、交接登入並發起任務。它發起的每一步都要你在 {0} 中核准。可以在「設定 › 已連線的代理程式」中移除。</value></data>
+  <data name="Pair_Allow" xml:space="preserve"><value>允許</value></data>
+  <data name="Pair_Deny" xml:space="preserve"><value>拒絕</value></data>
+  <data name="Pair_ListTitle" xml:space="preserve"><value>已配對的應用程式</value></data>
+  <data name="Pair_ListEmpty" xml:space="preserve"><value>尚無配對的應用程式。應用程式會在它自己的設定中發起配對，OpenSkydive 接著顯示配對碼。</value></data>
+  <data name="Pair_ListDetail" xml:space="preserve"><value>配對於 {0} · {1}</value></data>
+  <data name="Pair_Remove" xml:space="preserve"><value>移除</value></data>
+  <data name="Pair_RemoveTitle" xml:space="preserve"><value>移除 {0}？</value></data>
+  <data name="Pair_RemoveBody" xml:space="preserve"><value>移除後，它要重新配對才能叫出指令列或發起任務。</value></data>
+  <data name="Pair_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Pair_ScopeBar" xml:space="preserve"><value>指令列</value></data>
+  <data name="Pair_ScopeSignIn" xml:space="preserve"><value>登入</value></data>
+  <data name="Pair_ScopeTasks" xml:space="preserve"><value>任務</value></data>
+  <data name="Pair_ServiceUnreachable" xml:space="preserve"><value>連不上服務</value></data>
+  <data name="Pair_McpNote" xml:space="preserve"><value>它還申請了透過 MCP 使用 OpenSkydive。經 MCP 執行的步驟不會先詢問你。</value></data>
 </root>

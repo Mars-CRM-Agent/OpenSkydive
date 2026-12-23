@@ -998,3 +998,21 @@
 "Microphone hears sound, but Apple speech produced no text. Download a local model or pick another engine in Settings › Voice." = "麦克风有声音，但 Apple 语音识别没有出字。请在设置 › 语音 下载本地模型或切换语音引擎。";
 "Get X-ASR" = "下载 X-ASR";
 "Open Settings › Voice" = "打开设置 › 语音";
+
+/* Pairing with another app (PairWindow.swift, PairedAppsSection.swift, PairedBar.swift) */
+"Allow %@ to use OpenSkydive?" = "允许 %@ 使用 OpenSkydive？";
+"Pairing code" = "配对码";
+"Check that %@ shows the same code. Allow only if you just started pairing there." = "请核对 %@ 显示的是同一个配对码。只有刚在那边发起配对时才允许。";
+"It can then open the command bar, hand over its sign-in and start tasks. Each step it starts waits for your approval in %@. You can remove it in Settings › Connected Agents." = "允许后它可以唤起命令栏、交接登录和发起任务。它发起的每一步都要你在 %@ 里批准。可以在 设置 › 已连接的智能体 中移除。";
+"Deny" = "拒绝";
+"Pair an app" = "配对应用";
+"No app is paired. An app asks to pair from its own settings; OpenSkydive then shows a pairing code." = "还没有配对的应用。应用会在它自己的设置里发起配对，OpenSkydive 随后显示配对码。";
+"Paired %@ · %@" = "配对于 %@ · %@";
+"Paired apps" = "已配对的应用";
+"Remove %@?" = "移除 %@？";
+"It can no longer open the command bar or start tasks until it pairs again." = "移除后，它要重新配对才能唤起命令栏或发起任务。";
+"Command bar" = "命令栏";
+"Sign-in" = "登录";
+"Tasks" = "任务";
+"the service is not reachable" = "连不上服务";
+"It also asked to use OpenSkydive over MCP. Steps it takes that way run without asking you." = "它还申请了通过 MCP 使用 OpenSkydive。经 MCP 执行的步骤不会先问你。";

@@ -159,6 +159,7 @@ public sealed partial class HudWindow : IDisposable
     public void Hide()
     {
         if (!visible) return;
+        PairedBar.BarHidden();
         visible = false;
         focusPending = false;
         var (w, h) = TargetPixelSize();

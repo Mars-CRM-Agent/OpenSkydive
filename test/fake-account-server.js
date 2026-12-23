@@ -69,6 +69,14 @@ export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1
       res.writeHead(302, { location: `${redirect}?code=${code}&state=${encodeURIComponent(url.searchParams.get("state"))}` });
       return res.end();
     }
+    // Test double of the Mars side's handoff-code (contract §4.2): a one-time code for the challenge; body.as_user_id
+    // makes the code sign in another account, for the account_mismatch checks (docs/clients/pairing.md).
+    if (p === "/api/me/openskydive/handoff-code" && req.method === "POST") {
+      if (!/^http:\/\/127\.0\.0\.1:\d+\/account\/callback$/.test(body.redirect_uri ?? "")) return json(res, 400, { error: "invalid_redirect_uri" });
+      const code = b64url(randomBytes(16));
+      codes.set(code, { challenge: body.code_challenge, redirect: body.redirect_uri, user: body.as_user_id ?? null });
+      return json(res, 200, { code, expires_in: 60, account: { user_id: body.as_user_id ?? account().user_id, email_masked: "t***@example.com" } });
+    }
     // No token: the callback page's beacon and the service's no-return report carry none (docs/account.md).
     if (p === "/api/openskydive/signin/report" && req.method === "POST") { state.reports.push(body); res.writeHead(204); return res.end(); }
     if (p === "/api/openskydive/device/token" && req.method === "POST") {
@@ -78,7 +86,7 @@ export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1
       if (!ok) return json(res, 400, { error: "invalid_grant", message: "bad code" });
       const t = `osd_${b64url(randomBytes(24))}`;
       tokens.add(t);
-      return json(res, 200, { token: t, account: account() });
+      return json(res, 200, { token: t, account: c.user ? { ...account(), user_id: c.user, email: "other@example.com" } : account() });
     }
     if (p === "/api/openskydive/install/token" && req.method === "POST") {
       if (!state.freeIssue) return json(res, 429, { error: "too_many_installs", message: "Too many new installs from this network today." });
