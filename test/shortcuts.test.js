@@ -4,9 +4,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   parseVoiceKey, parseChord, validateShortcutArgs, applyShortcuts,
-  resolveShortcutReply, resetShortcutState, wantsShortcutChange, hasShortcutUndo,
+  resolveShortcutReply, resetShortcutState, wantsShortcutChange, hasShortcutUndo, isDirectShortcutOnly,
 } from "../src/agent/shortcuts.js";
 import { changeSettings, wantsAppSettings, appSettingsProperties } from "../src/agent/appsettings.js";
+import { assertCanRun, PermissionError } from "../src/agent/permgate.js";
+import { Verifier } from "../src/agent/verify.js";
+import { AgentRun } from "../src/agent/loop.js";
 import { DelegateRun } from "../src/agent/delegate.js";
 import { TASK_TOOLS } from "../src/agent/tasks.js";
 import { TOOLS } from "../src/tools.js";
@@ -189,4 +192,58 @@ test("security guard: only the user's own command-bar words can change shortcuts
 
   // Windows tool schema has no macOS/cmd+/Dock words
   assert.doesNotMatch(JSON.stringify(appSettingsProperties("win32")), /macOS|\bcmd\+|Dock/);
+});
+
+test("permgate: non-shortcut prompts still require Screen Recording; direct shortcut-only runs block other tools", async () => {
+  resetShortcutState();
+  // Arm undo stack so even with hasShortcutUndo() === true, non-shortcut undo/restore phrases stay blocked
+  const app = fakeApp({ os: "darwin" });
+  await applyShortcuts({ voice_key: "右 Option" }, { os: "darwin", open: app.open });
+  assert.ok(hasShortcutUndo());
+
+  const fakeRuns = {
+    rt: {
+      cfg: { providers: [], agent: {} },
+      executor: { client: { call: async () => ({ accessibility: true, screenRecording: false }) } },
+    },
+    provider: () => ({ name: "openskydive-cloud" }),
+    channel: { delegates: () => false },
+  };
+  const mac = { name: "darwin" };
+
+  // Must NOT skip permission check
+  for (const phrase of [
+    "打开系统设置，把按键重复调快",
+    "恢复刚才删掉的文件",
+    "撤销上一步",
+  ]) {
+    assert.equal(isDirectShortcutOnly(phrase), false, phrase);
+    await assert.rejects(() => assertCanRun(fakeRuns, undefined, mac, phrase), PermissionError, phrase);
+  }
+
+  // Direct shortcut change and bare undo succeed with shortcutOnly: true
+  const g1 = await assertCanRun(fakeRuns, undefined, mac, "把语音键改成右 Alt");
+  assert.deepEqual(g1, { shortcutOnly: true, missing: ["screen-recording"] });
+  const g2 = await assertCanRun(fakeRuns, undefined, mac, "改回来");
+  assert.deepEqual(g2, { shortcutOnly: true, missing: ["screen-recording"] });
+
+  // Inside AgentRun(shortcutOnly: true), calling any non-shortcut tool is refused with PermissionError
+  const run = new AgentRun({
+    id: "t-perm", instruction: "把语音键改成右 Alt", brain: {}, rt: { cfg: {} }, emit: () => {},
+    shortcutOnly: true, missingPermissions: ["screen-recording"],
+  });
+  const blockedOpen = await run.exec({ id: "1", function: { name: "open_app", arguments: JSON.stringify({ app: "System Settings" }) } }, new AbortController().signal);
+  assert.match(blockedOpen.text, /Screen Recording/i);
+  assert.equal(run.code, "permission");
+  const blockedLang = await run.exec({ id: "2", function: { name: "change_settings", arguments: JSON.stringify({ language: "en" }) } }, new AbortController().signal);
+  assert.match(blockedLang.text, /Screen Recording/i);
+});
+
+test("verifier: successful change_settings marks acted/looked so no extra verifying turn runs", async () => {
+  const v = new Verifier({ enabled: true, said: () => ["把语音键改成右 Alt"] });
+  v.note([{ call: { function: { name: "change_settings", arguments: '{"voice_key":"RightAlt"}' } }, text: "ok: shortcut updated (voice key: Right Alt)" }]);
+  assert.equal(v.acted, true);
+  assert.equal(v.looked, true);
+  const review = await v.review([{ function: { name: "observe" } }], null, "已将语音键更改为右 Alt。");
+  assert.equal(review, null);
 });

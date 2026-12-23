@@ -7,7 +7,7 @@
 import { platform } from "../platform/index.js";
 import { agentSettings } from "./settings.js";
 import { isCloud } from "../account/index.js";
-import { wantsShortcutChange } from "./shortcuts.js";
+import { isDirectShortcutOnly } from "./shortcuts.js";
 
 const HEALTH_MS = 3000;
 
@@ -37,16 +37,19 @@ export async function permissionGap(client, os = platform) {
 }
 
 // Throws PermissionError when a run started now would plan on a hosted model without the approvals it needs.
-// `provider`: the provider the request names, if any. Runs an attached MCP agent decides spend no credits,
-// and in-place OpenSkydive shortcut changes do not touch other apps or capture the screen.
+// `provider`: the provider the request names, if any. Runs an attached MCP agent decides spend no credits.
+// For a direct OpenSkydive shortcut change (isDirectShortcutOnly), returns { shortcutOnly: true, missing }
+// instead of throwing so the run may call ONLY change_settings with shortcut args; any other tool still fails
+// with PermissionError inside AgentRun.exec.
 export async function assertCanRun(runs, provider, os = platform, instruction = "") {
-  if (instruction && wantsShortcutChange([{ role: "user", content: instruction }])) return;
   const rt = runs.rt;
   const settings = agentSettings(rt);
-  if (runs.channel?.delegates?.(settings, provider)) return;
+  if (runs.channel?.delegates?.(settings, provider)) return null;
   let name;
-  try { name = runs.provider(provider, settings).name; } catch { return; }
-  if (!isCloud(name)) return;
+  try { name = runs.provider(provider, settings).name; } catch { return null; }
+  if (!isCloud(name)) return null;
   const missing = await permissionGap(rt.executor?.client, os);
-  if (missing) throw new PermissionError(missing);
+  if (!missing) return null;
+  if (isDirectShortcutOnly(instruction)) return { shortcutOnly: true, missing };
+  throw new PermissionError(missing);
 }

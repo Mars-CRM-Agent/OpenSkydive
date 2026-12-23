@@ -236,10 +236,20 @@ export function resolveShortcutReply(body) {
 
 const SHORTCUT_WORDS = /快捷键|快速鍵|热键|熱鍵|语音键|語音鍵|语音输入键|語音輸入鍵|命令条|命令條|命令栏|命令欄|命令列|停止键|停止鍵|停止任务|停止任務|改键|改鍵|按键|按鍵|\b(shortcuts?|hotkeys?|keybinds?|voice\s*key|command\s*bar\s*(key|shortcut)|launcher\s*(key|shortcut)|stop\s*(key|shortcut))\b/i;
 const UNDO_WORDS = /改回去|改回来|改回來|换回去|換回去|换回来|換回來|撤销|撤銷|撤回|还原|還原|恢复|恢復|\b(undo|revert|change\s+it\s+back|switch\s+back|restore)\b/i;
+const BARE_UNDO = /^\s*(改回去|改回来|改回來|换回去|換回去|换回来|換回來|撤销|撤銷|撤回|还原|還原|undo|revert|change\s+it\s+back|switch\s+back)[\s。！!.?？]*$/i;
+const EXTERNAL_TARGET = /系统设置|系統設定|system\s+settings|文件|檔案|\bfiles?\b|删掉|刪掉|删除|刪除|\bdelet(e|ed)\b|上一步|last\s+step|previous\s+step|浏览器|瀏覽器|\bbrowser\b|记事本|notepad|\b(word|excel|safari|chrome|edge|finder|notes|calculator)\b|重复|重複|\brepeat\b/i;
 
 /** True only when the user's own command-bar words asked to change, inspect, reset, or undo shortcuts. */
 export const wantsShortcutChange = (messages) => messages.some((m) =>
-  m.role === "user" && typeof m.content === "string" && (SHORTCUT_WORDS.test(m.content) || (hasShortcutUndo() && UNDO_WORDS.test(m.content))));
+  m.role === "user" && typeof m.content === "string" && (SHORTCUT_WORDS.test(m.content) || (hasShortcutUndo() && BARE_UNDO.test(m.content))));
+
+/** Strict gate for skipping macOS Screen Recording check: only a direct OpenSkydive shortcut request with no external app/file/OS target. */
+export function isDirectShortcutOnly(instruction) {
+  const s = String(instruction ?? "").trim();
+  if (!s || EXTERNAL_TARGET.test(s)) return false;
+  if (hasShortcutUndo() && BARE_UNDO.test(s)) return true;
+  return /快捷键|快速鍵|热键|熱鍵|语音键|語音鍵|语音输入键|語音輸入鍵|命令条|命令條|命令栏|命令欄|命令列|停止键|停止鍵|改键|改鍵|\b(shortcuts?|hotkeys?|keybinds?|voice\s*key|launcher\s*(key|shortcut)|stop\s*(key|shortcut))\b/i.test(s);
+}
 
 export function validateShortcutArgs(a = {}, os = platform.name) {
   const action = a.shortcuts_action != null ? String(a.shortcuts_action).trim().toLowerCase() : null;
