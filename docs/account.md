@@ -264,6 +264,15 @@ During the free trial the trial button leads and paying is the quiet second one.
 page waits for the order, then shows it paid or expired. Colours follow the website; motion follows Mars CRM's
 subscribe page and stops under the system's Reduce Motion. The two apps keep the same layout, copy and timing.
 
+- The page keeps one height while it goes from choosing to waiting to paid: the old content fades out before the new one
+  fades in, and the pay button stays where it is. The macOS window appears once the account is known, so it never resizes
+  in view.
+- A failed checkout says so in the interface's language in the line under the button. The service's own message is
+  English and is never shown.
+- Another plan than the running one starts a new 30 days, and the days left are lost. The page says so above the pay
+  button, as the website's order does: the payment page that opens next does not.
+- The card's flame and its benefit icons are the website's plan card (`site/pricing-field.js`, `site/pricing.css`).
+
 ### Payment
 
 As in Mars CRM, the order is polled, not guessed. `POST /account/checkout` answers `{url, order_no}` and the service

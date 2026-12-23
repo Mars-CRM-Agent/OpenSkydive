@@ -392,6 +392,10 @@
 "Choose another plan" = "选择其他套餐";
 "Choose a plan again" = "重新选择套餐";
 "This order passed its payment deadline. Choose a plan again." = "本次订单已超过付款时限，请重新选择套餐。";
+"The payment page did not open. Please try again." = "付款页没有打开，请重试。";
+"The plans did not load. Close this page and open it again." = "套餐没有加载出来，请关闭后重新打开。";
+"Switching plans starts a new 30 days today; the 1 day left on %@ is not kept." = "换成其他套餐会从今天起重新计 30 天，%@ 剩余的 1 天不保留。";
+"Switching plans starts a new 30 days today; the %lld days left on %@ are not kept." = "换成其他套餐会从今天起重新计 30 天，%2$@ 剩余的 %1$lld 天不保留。";
 "WeChat Pay" = "微信支付";
 "Alipay" = "支付宝";
 "Send logs to support" = "向客服发送日志";

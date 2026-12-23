@@ -22,26 +22,37 @@ struct PurchaseStyle {
 
 enum PurchaseMotion {
     /// Content that enters: 360 ms, the Mars CRM sheet curve.
-    static let enter = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.36)
+    static let enterSeconds = 0.36
+    static let enter = Animation.timingCurve(0.22, 1, 0.36, 1, duration: enterSeconds)
+    /// Content that leaves before the next comes in.
+    static let leaveSeconds = 0.12
+    static let leave = Animation.easeOut(duration: leaveSeconds)
     /// A choice that moves between places: 280 ms, the tab indicator's curve.
     static func move(_ seconds: Double = 0.28) -> Animation { .timingCurve(0.32, 0.72, 0, 1, duration: seconds) }
 }
 
-/// Fades a section in from 12 pt below, `order` steps of 60 ms after the page opens.
-private struct PurchaseRise: ViewModifier {
-    let order: Int
+/// New words in the same place: they replace the old ones at once and settle from a third of their ink, so no frame
+/// shows both or neither.
+private struct PurchaseRefresh<Value: Equatable>: ViewModifier {
+    let value: Value
+    let from: CGSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = false
     func body(content: Content) -> some View {
-        content
-            .opacity(shown || reduceMotion ? 1 : 0)
-            .offset(y: shown || reduceMotion ? 0 : 12)
-            .onAppear { withAnimation(reduceMotion ? nil : PurchaseMotion.enter.delay(Double(order) * 0.06)) { shown = true } }
+        content.contentTransition(.identity).transaction(value: value) { $0.animation = nil }
+            .keyframeAnimator(initialValue: 1.0, trigger: value) { view, at in
+                let p = reduceMotion ? 1 : at
+                view.opacity(0.35 + 0.65 * p).offset(x: from.width * (1 - p), y: from.height * (1 - p))
+            } keyframes: { _ in
+                MoveKeyframe(0)
+                LinearKeyframe(1, duration: 0.28, timingCurve: .bezier(startControlPoint: UnitPoint(x: 0.32, y: 0.72), endControlPoint: UnitPoint(x: 0, y: 1)))
+            }
     }
 }
 
 extension View {
-    func purchaseRise(_ order: Int) -> some View { modifier(PurchaseRise(order: order)) }
+    func purchaseRefresh<Value: Equatable>(_ value: Value, from: CGSize = CGSize(width: 0, height: 6)) -> some View {
+        modifier(PurchaseRefresh(value: value, from: from))
+    }
 }
 
 /// The plan rail. The indicator's leading edge arrives first and the trailing edge follows (Mars CRM's tabs).
@@ -97,9 +108,9 @@ struct PurchaseButton: View {
     let title: String
     var quiet = false
     var busy = false
+    var height: CGFloat = 44
     let action: () -> Void
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var enabled
 
     var body: some View {
@@ -107,18 +118,17 @@ struct PurchaseButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if busy { ProgressView().controlSize(.small).tint(quiet ? style.text : .white) }
-                Text(verbatim: title).font(.system(size: 15, weight: .semibold)).id(title)
-                    .transition(reduceMotion ? .identity : .asymmetric(insertion: .offset(y: 10).combined(with: .opacity), removal: .opacity))
+                Text(verbatim: title).font(.system(size: 15, weight: .semibold))
             }
+            .purchaseRefresh(title)
             .foregroundStyle(quiet ? style.text : .white)
-            .frame(maxWidth: .infinity).frame(height: 44)
+            .frame(maxWidth: .infinity).frame(height: height)
             .background { if quiet { Capsule().fill(style.chip) } else { Capsule().fill(PurchaseStyle.action) } }
             .contentShape(Capsule())
         }
         .buttonStyle(PurchasePress())
         .shadow(color: quiet || !enabled ? .clear : PurchaseStyle.orange.opacity(0.35), radius: 12, y: 6)
         .opacity(enabled || busy ? 1 : 0.5)
-        .animation(reduceMotion ? nil : PurchaseMotion.move(), value: title)
     }
 }
 

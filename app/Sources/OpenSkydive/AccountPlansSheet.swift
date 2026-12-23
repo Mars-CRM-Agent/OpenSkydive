@@ -5,22 +5,6 @@
 // end date, the main button keeps using it, and the plan says how many credits it adds to what is left.
 import SwiftUI
 
-/// Prices in yuan for a Mac set to mainland China, else in US dollars.
-enum PlanCurrency {
-    static var code: String {
-        if let override = ProcessInfo.processInfo.environment["OPENSKYDIVE_CURRENCY"]?.uppercased(),
-           override == "CNY" || override == "USD" { return override }
-        return Locale.current.region?.identifier == "CN" ? "CNY" : "USD"
-    }
-
-    static func price(_ p: AccountPlan) -> String {
-        if code == "CNY", let cny = p.cny { return "¥" + trim(cny) }
-        return "$" + trim(p.usd)
-    }
-
-    private static func trim(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v) }
-}
-
 /// A credit amount as the user reads it: whole, grouped (2,000), rounded down so "left" never overstates.
 func creditCount(_ v: Double) -> String { Int(v.rounded(.down)).formatted(.number.locale(AppLanguage.locale)) }
 
@@ -31,7 +15,9 @@ struct AccountPlansSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var plans: [AccountPlan] = []
+    /// Stand-ins until the service answers, drawn redacted: the page opens at its full height.
+    @State private var plans = Self.standIns
+    @State private var ready = false
     @State private var livePlans = false
     @State private var cnyMethods: [String] = []
     @State private var picked: String?
@@ -41,8 +27,19 @@ struct AccountPlansSheet: View {
     @State private var failure: String?
     /// The checkout this page opened: nil while choosing.
     @State private var checkout: Checkout?
+    /// The step on the page and whether it shows: a step leaves before the next one comes in.
+    @State private var step = Step.choice
+    @State private var lit = true
+    /// The height of the choosing step. The steps after it keep it, so the window and the button stay where they are.
+    @State private var room: CGFloat = 0
+    /// The first real content takes its place without moving.
+    @State private var settled = false
 
+    private enum Step { case choice, result, unavailable }
     private struct Checkout { let plan: String; let url: URL; let paidBefore: String?; var result = PurchaseResult.Kind.waiting }
+    private static let standIns = [("starter", "Starter"), ("pro", "Pro"), ("max", "Max")].map {
+        AccountPlan(id: $0.0, name: $0.1, usd: 100, cny: 100, period: nil, credits: 1000, features: nil)
+    }
 
     private var style: PurchaseStyle { PurchaseStyle(scheme) }
     /// Before sign-in, or while the trial still has credits: the trial is the main choice.
@@ -54,26 +51,42 @@ struct AccountPlansSheet: View {
     /// WeChat Pay only when the live server offers it. US dollars name no way: Stripe offers its own list.
     private var methods: [PurchaseMethod] {
         guard PlanCurrency.code == "CNY" else { return [.card] }
-        return livePlans && cnyMethods.contains("wechat_pay") ? [.wechat_pay, .alipay] : [.alipay]
+        return !ready || (livePlans && cnyMethods.contains("wechat_pay")) ? [.wechat_pay, .alipay] : [.alipay]
     }
     private var chosen: PurchaseMethod { method.flatMap { methods.contains($0) ? $0 : nil } ?? methods[0] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
-            if let checkout { result(checkout).transition(swap) } else { choice.transition(swap) }
+            Group {
+                switch step {
+                case .choice: choice.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
+                case .result: if let checkout { result(checkout).frame(height: room) }
+                case .unavailable: PurchaseNotice(text: failure, tint: style.danger)
+                }
+            }
+            .transition(.identity)
+            .opacity(lit ? 1 : 0)
+            // The main button is one view through every step: only its words change.
+            if step != .unavailable { foot }
         }
         .padding(24)
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
+        .purchaseWindow(opening: 676, ready: known || step == .unavailable)
         .background(style.stage)
-        .animation(reduceMotion ? nil : PurchaseMotion.enter, value: checkout?.result)
-        .animation(reduceMotion ? nil : PurchaseMotion.enter, value: failure)
         .task { await load() }
         .onChange(of: model.watchingPayment) { _, watching in if !watching { settle() } }
     }
 
-    private var swap: AnyTransition { reduceMotion ? .identity : .asymmetric(insertion: .offset(y: 12).combined(with: .opacity), removal: .opacity) }
+    /// The old step fades out, then the new one fades in.
+    private func turn(to next: Step, _ change: @escaping () -> Void = {}) {
+        guard !reduceMotion else { change(); step = next; return }
+        withAnimation(PurchaseMotion.leave) { lit = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + PurchaseMotion.leaveSeconds) {
+            withAnimation(PurchaseMotion.enter) { change(); step = next; lit = true }
+        }
+    }
 
     private var header: some View {
         HStack(spacing: 10) {
@@ -90,27 +103,67 @@ struct AccountPlansSheet: View {
 
     // MARK: Choosing
 
-    @ViewBuilder private var choice: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if let plan, model.loaded { // the status decides whether the trial comes first
-                trial.purchaseRise(0)
-                PurchaseTabs(plans: plans, selected: plan.id, onSelect: pick).purchaseRise(1)
-                PurchasePlanCard(plan: plan, trialCredits: model.status.trialCreditsLeft, smallest: isSmallest(plan), direction: direction)
-                    .purchaseRise(2)
-                PurchaseMethods(methods: methods, selected: chosen) { method = $0 }.purchaseRise(3)
-                VStack(spacing: 10) {
-                    if let failure { banner(failure).transition(swap) }
-                    buyButton(plan)
-                    Text("30-day plan, no auto-renewal").font(.system(size: 12)).foregroundStyle(style.muted)
+    /// The plans and the account are here; the account decides whether the trial comes first.
+    private var known: Bool { ready && model.loaded }
+    private var dense: Bool { known && trialFirst }
+
+    private var choice: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // The trial box makes the page taller: closer rows keep it on a 13-inch screen.
+            VStack(alignment: .leading, spacing: dense ? 12 : 16) {
+                if known { trial }
+                if let plan {
+                    PurchaseTabs(plans: plans, selected: plan.id, onSelect: pick).purchaseRefresh(known)
+                    PurchasePlanCard(plan: plan, trialCredits: model.status.trialCreditsLeft, smallest: isSmallest(plan), direction: direction)
+                    PurchaseMethods(methods: methods, selected: chosen, row: dense ? 50 : 56) { method = $0 }.purchaseRefresh(known)
                 }
-                .purchaseRise(4)
-            } else if let failure {
-                banner(failure)
-            } else {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 360)
             }
+            .redacted(reason: known ? [] : .placeholder)
+            .accessibilityHidden(!known)
+            PurchaseNotice(text: switchNote, tint: style.accent, opening: !settled)
         }
-        .disabled(opening)
+        .allowsHitTesting(known && !opening)
+        .animation(reduceMotion || !settled ? nil : PurchaseMotion.enter, value: [trialFirst, model.status.signedIn])
+        .onChange(of: known, initial: true) { _, now in if now { DispatchQueue.main.async { settled = true } } }
+    }
+
+    /// The main button and the line under it: what the plan is, why the payment page did not open, or the way back.
+    private var foot: some View {
+        VStack(spacing: 10) {
+            mainButton
+            ZStack {
+                if step == .result {
+                    Button("Choose another plan") { turn(to: .choice) { checkout = nil } }.buttonStyle(.plain)
+                        .opacity(checkout?.result == .waiting ? 1 : 0).disabled(checkout?.result != .waiting)
+                } else if let failure {
+                    Label { Text(verbatim: failure) } icon: { Image(systemName: "exclamationmark.circle.fill") }
+                        .labelStyle(.titleAndIcon).font(.system(size: 13, weight: .medium)).foregroundStyle(style.danger)
+                        .accessibilityIdentifier("purchase-failure")
+                } else {
+                    Text("30-day plan, no auto-renewal")
+                }
+            }
+            .font(.system(size: 12)).foregroundStyle(style.muted).frame(minHeight: 18)
+            .purchaseRefresh("\(step) \(failure ?? "")")
+        }
+    }
+
+    /// Another plan replaces the one that runs (the website's order says the same): its days left are not kept. The
+    /// free trial, the same plan and a plan that ended lose nothing.
+    private var switchNote: String? {
+        guard model.loaded, let id = model.status.plan, id != "trial", let plan, plan.id != id,
+              let ends = model.status.planEndsAt.flatMap(Self.date) else { return nil }
+        let days = Int((ends.timeIntervalSinceNow / 86_400).rounded(.up))
+        guard days > 0 else { return nil }
+        let name = plans.first { $0.id == id }?.name ?? id.capitalized
+        return days == 1 ? String(ui: "Switching plans starts a new 30 days today; the 1 day left on \(name) is not kept.")
+            : String(ui: "Switching plans starts a new 30 days today; the \(days) days left on \(name) are not kept.")
+    }
+
+    private static func date(_ iso: String) -> Date? {
+        let exact = ISO8601DateFormatter()
+        exact.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return exact.date(from: iso) ?? ISO8601DateFormatter().date(from: iso)
     }
 
     private func isSmallest(_ p: AccountPlan) -> Bool { (p.credits ?? 0) <= (plans.compactMap(\.credits).min() ?? 0) }
@@ -119,22 +172,29 @@ struct AccountPlansSheet: View {
         let from = plans.firstIndex { $0.id == plan?.id } ?? 0, to = plans.firstIndex { $0.id == id } ?? 0
         direction = to >= from ? 1 : -1
         failure = nil
-        withAnimation(reduceMotion ? nil : PurchaseMotion.move()) { picked = id }
+        picked = id
     }
 
-    private func buyButton(_ p: AccountPlan) -> some View {
-        let current = model.status.plan == p.id
-        let title = opening ? String(ui: "Opening the payment page…") : current ? String(ui: "Current plan")
-            : model.status.signedIn ? String(ui: "Pay \(PlanCurrency.price(p))") : String(ui: "Buy")
-        // While the trial is the main choice, buying is the second one.
-        return PurchaseButton(title: title, quiet: trialFirst, busy: opening) { buy(p) }
-            .disabled(current || opening).accessibilityIdentifier("purchase-pay")
-    }
-
-    private func banner(_ text: String) -> some View {
-        Text(verbatim: text).font(.system(size: 13)).foregroundStyle(style.danger).fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
-            .background(style.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    private var mainButton: some View {
+        var title = String(ui: "Buy"), usable = true, quiet = false
+        var action: () -> Void = { if let plan { buy(plan) } }
+        if step == .result, let checkout {
+            switch checkout.result {
+            case .waiting: title = String(ui: "Open the payment page again"); action = { NSWorkspace.shared.open(checkout.url) }
+            case .paid: title = String(ui: "Done"); action = { dismiss() }
+            case .expired: title = String(ui: "Choose a plan again"); action = { turn(to: .choice) { self.checkout = nil } }
+            }
+        } else {
+            let current = model.status.plan == plan?.id
+            title = opening ? String(ui: "Opening the payment page…") : current ? String(ui: "Current plan")
+                : model.status.signedIn ? String(ui: "Pay \(plan.map(PlanCurrency.price) ?? "")") : String(ui: "Buy")
+            usable = !current
+            quiet = trialFirst // while the trial is the main choice, buying is the second one
+        }
+        let loading = step == .choice && !known
+        return PurchaseButton(title: title, quiet: quiet, busy: opening, action: action)
+            .redacted(reason: loading ? .placeholder : []).allowsHitTesting(!loading)
+            .disabled(!usable).accessibilityIdentifier("purchase-pay")
     }
 
     /// The trial box: how to start it, or what is left of it. Nothing once it is used up or a plan was bought.
@@ -157,7 +217,7 @@ struct AccountPlansSheet: View {
     }
 
     private func trialBox(title: String, detail: String, button: String, action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "gift.fill").font(.system(size: 15)).foregroundStyle(style.accent)
                 VStack(alignment: .leading, spacing: 4) {
@@ -165,9 +225,9 @@ struct AccountPlansSheet: View {
                     Text(verbatim: detail).font(.system(size: 12)).foregroundStyle(style.muted).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            PurchaseButton(title: button, action: action).disabled(model.waiting)
+            PurchaseButton(title: button, height: 38, action: action).disabled(model.waiting)
         }
-        .padding(16)
+        .padding(12)
         .background(PurchaseStyle.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
@@ -175,20 +235,12 @@ struct AccountPlansSheet: View {
 
     private func result(_ c: Checkout) -> some View {
         let name = plans.first { $0.id == c.plan }?.name ?? c.plan
-        return VStack(spacing: 10) {
-            switch c.result {
-            case .waiting:
-                PurchaseResult(kind: .waiting, title: String(ui: "Waiting for your \(name) payment. The plan switches on by itself once it is paid."))
-                PurchaseButton(title: String(ui: "Open the payment page again")) { NSWorkspace.shared.open(c.url) }
-                Button("Choose another plan") { checkout = nil }.buttonStyle(.plain).foregroundStyle(style.muted).padding(.top, 4)
-            case .paid:
-                PurchaseResult(kind: .paid, title: String(ui: "Payment received: \(name) is active.")).id("paid")
-                PurchaseButton(title: String(ui: "Done")) { dismiss() }
-            case .expired:
-                PurchaseResult(kind: .expired, title: String(ui: "This order passed its payment deadline. Choose a plan again.")).id("expired")
-                PurchaseButton(title: String(ui: "Choose a plan again")) { checkout = nil }
-            }
+        let title = switch c.result {
+        case .waiting: String(ui: "Waiting for your \(name) payment. The plan switches on by itself once it is paid.")
+        case .paid: String(ui: "Payment received: \(name) is active.")
+        case .expired: String(ui: "This order passed its payment deadline. Choose a plan again.")
         }
+        return PurchaseResult(kind: c.result, title: title)
     }
 
     /// The service stopped watching: the order was paid, or it expired. An order still pending keeps the page waiting.
@@ -201,32 +253,42 @@ struct AccountPlansSheet: View {
     // MARK: Service calls
 
     private func load() async {
+        if picked == nil { picked = initialPickPlan }
         do {
             let r = try await model.client.plans()
             livePlans = r.live ?? false
             cnyMethods = r.cnyMethods ?? []
-            if picked == nil { picked = initialPickPlan }
             plans = r.plans
-        } catch { failure = error.localizedDescription }
+            ready = true
+        } catch {
+            turn(to: .unavailable) { failure = words(for: error, else: String(ui: "The plans did not load. Close this page and open it again.")) }
+        }
     }
 
     private func buy(_ p: AccountPlan) {
+        guard ready, model.loaded, !opening else { return }
         guard model.status.signedIn else { Task { await model.signIn() }; return }
-        guard !opening else { return }
         opening = true
         failure = nil
         let paidBefore = model.status.paidOrder?.orderNo
         // The service takes a method only where there is a choice: yuan with WeChat Pay on offer.
         let way = methods.count > 1 ? chosen.rawValue : nil
         Task {
-            defer { opening = false }
             do {
                 let url = try await model.client.checkoutURL(plan: p.id, currency: PlanCurrency.code, method: way)
                 NSWorkspace.shared.open(url)
                 model.error = nil
-                checkout = Checkout(plan: p.id, url: url, paidBefore: paidBefore)
-                Task { await model.watchPayment() }
-            } catch { failure = error.localizedDescription }
+                turn(to: .result) { opening = false; checkout = Checkout(plan: p.id, url: url, paidBefore: paidBefore) }
+                Task { await model.watchPayment(); settle() }
+            } catch {
+                opening = false
+                failure = words(for: error, else: String(ui: "The payment page did not open. Please try again."))
+            }
         }
+    }
+
+    /// The reason in the interface's language: the service's own message is English and names internals.
+    private func words(for error: Error, else fallback: String) -> String {
+        (error as? AccountError)?.code == "unreachable" ? String(ui: "Could not reach OpenSkydive. Check your network and try again.") : fallback
     }
 }
