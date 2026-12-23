@@ -27,6 +27,12 @@ export function emptyBrackets(lines, x, y, reach) {
   }
   for (const line of lines) {
     const cs = charsOf(line);
+    // An opening bracket with nothing read after it on its line, or a wide gap: the closing one went unread (Windows
+    // often drops "）"), so the inside starts right after it.
+    for (let k = 0; k < cs.length; k++) {
+      const c = cs[k], next = cs[k + 1];
+      if (/[(（]/.test(c.ch) && (!next || next.x - (c.x + c.w) > c.h * 2.5)) take(c.x + c.w + c.h, c.y + c.h / 2, c.h);
+    }
     for (let k = 0; k + 1 < cs.length; k++) {
       if (!/[(（]/.test(cs[k].ch) || !/[)）]/.test(cs[k + 1].ch)) continue;
       const a = cs[k], b = cs[k + 1], mx = (a.x + a.w + b.x) / 2, my = a.y + a.h / 2;

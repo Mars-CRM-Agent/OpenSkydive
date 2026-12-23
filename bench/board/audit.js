@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { runOf } from "./run-of.js";
 import { ocrDarwin } from "../../src/point/ocr-darwin.js";
 import { readingOrder } from "../../src/point/snap.js";
+import { emptyBrackets } from "../../src/point/snap-bracket.js";
 import { blanksOf } from "../../src/point/place.js";
 import { forgetLook, takeLook, latestLook } from "../../src/point/look.js";
 import { markScreen } from "../../src/point/mark.js";
@@ -54,7 +55,12 @@ function check(board, look, lines, crops = []) {
     const on = blanks.some((l) => Math.abs(l.y - bottom) <= t.size * 0.45 + 2 && l.x0 < t.x + t.size && l.x1 > t.x);
     return { text: t.lines[0], on };
   });
-  return { circles, answers, svg: svgOf(board, X, Y, s) };
+  // A choice letter written as the answer belongs in its question's empty brackets.
+  const letters = board.texts.filter((t) => /^[A-D]$/.test(t.lines[0]?.trim() ?? "") && light(t) && !onFigure(t)).map((t) => {
+    const cx = X(t.x + t.size * 0.3), cy = Y(t.y + t.size * 0.6), hit = emptyBrackets(lines, cx, cy, 400);
+    return { text: t.lines[0].trim(), in: !!hit && Math.abs(hit.x - cx) <= hit.h * 0.9 && Math.abs(hit.y - cy) <= hit.h * 0.6 };
+  });
+  return { circles, answers, letters, svg: svgOf(board, X, Y, s) };
 }
 
 function svgOf(board, X, Y, s) {
@@ -100,6 +106,7 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   });
   const tally = (a) => `${a.answers.filter((x) => x.on).length}/${a.answers.length}`;
   rows.push({ take, page: page(take), circles_as_tested: asTested.circles, circles_now: now.circles, answers_on_blank_as_tested: tally(asTested), answers_on_blank_now: tally(now),
+    letters_as_tested: asTested.letters, letters_now: now.letters,
     off_blank_as_tested: asTested.answers.filter((x) => !x.on).map((x) => x.text), off_blank_now: now.answers.filter((x) => !x.on).map((x) => x.text), shot });
   console.log(JSON.stringify(rows.at(-1)));
 }

@@ -131,3 +131,9 @@ test("an empty bracket pair read as one piece still takes the choice letter", ()
   const it = snapItems([{ type: "text", x: 1000, y: 430, text: "B", size: 16 }], page).items[0];
   assert.ok(Math.abs(it.x + 16 * 0.3 - 922.5) < 1 && Math.abs(it.y + 16 * 0.6 - 397) < 1, `in the pair: ${it.x},${it.y}`);
 });
+
+test("an opening bracket with its closing one unread still takes the choice letter", () => {
+  const page = [{ text: "正确的是（", tokens: [["正", 300, 300, 20, 20], ["确", 320, 300, 20, 20], ["的", 340, 300, 20, 20], ["是", 360, 300, 20, 20], ["（", 380, 300, 20, 20]] }];
+  const it = snapItems([{ type: "text", x: 380, y: 270, text: "C", size: 16 }], page).items[0];
+  assert.ok(Math.abs(it.x + 16 * 0.3 - 420) < 1 && Math.abs(it.y + 16 * 0.6 - 310) < 1, `after the bracket: ${it.x},${it.y}`);
+});
