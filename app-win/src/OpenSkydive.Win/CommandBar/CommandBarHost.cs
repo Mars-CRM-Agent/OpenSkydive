@@ -18,6 +18,7 @@ public sealed class CommandBarHost : ICommandBarHost, IDisposable
     public CommandBarHost(string serviceUrl = "http://127.0.0.1:18790", Action? onOpenSettings = null, Action? onOpenSetup = null)
     {
         hud = new HudWindow(serviceUrl, onOpenSettings, onOpenSetup);
+        PairedBar.Attach(hud, serviceUrl, Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()); // paired apps (docs/clients/pairing.md)
     }
 
     public HudWindow Window => hud;

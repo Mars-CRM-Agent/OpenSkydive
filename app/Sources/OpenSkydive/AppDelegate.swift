@@ -31,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !scripted { CreditsWatch.shared.start(base: supervisor.baseURL) }
         // A scripted launch (a screenshot or check, maybe of a copy outside /Applications) leaves the login item alone.
         if !scripted { LoginItem.apply(); NoticeCenter.shared.start(base: supervisor.baseURL) }
+        PairWindow.shared.install()
+        if !scripted { PairedBar.shared.start(base: supervisor.baseURL, hud: hud) } // paired apps (docs/clients/pairing.md)
         registerHotkeys()
         UpdateCheck.shared.onPrepareQuit = { [weak self] in self?.supervisor.stopOwnedService() }
         UpdateCheck.shared.start(resultPath: launchOption("--update-result"))
@@ -108,7 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case "support": SupportWindow.shared.show()
             case "plans": showPlans(activate: true)
             case "whats-new": showWhatsNew()
-            case "bar", "hud": if !hud.isVisible { hud.show(takeKey: false) } // an open bar keeps its focus
+            case "bar", "hud": openBarLink(url)
             case "scale":
                 let s = AppSettings.shared
                 if let target = HUDScale.target(of: url, from: s.hudScale) { s.hudScale = target } else { NSLog("OpenSkydive: unusable link \(url)") }
@@ -123,9 +125,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         UpdateCheck.shared.applyOnQuit()
     }
 
+    /// openskydive://bar?prefill=<text>&focus=1 brings the bar forward with the text filled in. A link never starts
+    /// listening and never sends (docs/clients/pairing.md); without focus=1 an open bar keeps its focus.
+    func openBarLink(_ url: URL) {
+        let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        if let prefill = q.first(where: { $0.name == "prefill" })?.value, !prefill.isEmpty { hud.model.text = String(prefill.prefix(2000)) }
+        let focus = q.first(where: { $0.name == "focus" })?.value == "1"
+        if focus { hud.show(takeKey: true, listen: false) } else if !hud.isVisible { hud.show(takeKey: false) }
+    }
+
     // MARK: Surfaces
 
     func show(surface: String) {
+        // --appearance light|dark: scripted captures of both themes without switching the system appearance.
+        if let a = launchOption("--appearance") { NSApp.appearance = NSAppearance(named: a == "light" ? .aqua : .darkAqua) }
         switch surface {
         case "onboarding": showOnboarding(activate: false, page: Int(launchOption("--onboarding-page") ?? "") ?? 0)
         case "settings": showSettings(activate: false)
@@ -146,6 +159,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "notice": NoticeCenter.shared.start(base: supervisor.baseURL); Task { await NoticeCenter.shared.check(activate: false) }
         case "typing", "steer", "stopped", "finished", "output", "thinking", "nomodel", "permission": hud.show(takeKey: false); hud.model.preview(surface)
         case "companion": hud.companion.preview()
+        case "pair": PairWindow.shared.present(.init(id: "preview", clientName: "Mars", code: "482913", expires: .distantFuture), activate: false, decide: false)
+        case "paired":
+            PairedAppsSection.sample = [PairedApp(id: "pair_preview", name: "Mars", platform: "mac", scopes: ["ui.command_bar", "account.handoff", "agent.task", "events", "mcp"], created: "2026-12-23")]
+            AgentsSettings.startFilter = .connected // the cards that called OpenSkydive, so the Paired apps section is in view
+            SettingsView.request(.agents); showSettings(activate: false)
         case "draghelper":
             NSWorkspace.shared.open(Permission.accessibility.settingsURL, configuration: Self.background)
             DragHelper.shared.present(for: .accessibility)

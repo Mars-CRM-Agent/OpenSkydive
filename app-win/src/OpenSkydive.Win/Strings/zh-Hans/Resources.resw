@@ -809,4 +809,23 @@
   <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>Windows 语音未出字 · 已改用 {0}，请再说一遍</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>允许已连接的智能体控制浏览器</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>通过 MCP 连接的智能体（Claude Code、Cursor 等）需要你在这里允许一次，才能在上面的浏览器里点击和输入。允许后会一直保留，直到你关闭。命令栏不需要这项授权。</value></data>
+  <!-- Pairing with another app (PairWindow.cs, PairedAppsSection.cs, PairedBar.cs) -->
+  <data name="Pair_WindowTitle" xml:space="preserve"><value>配对应用</value></data>
+  <data name="Pair_Title" xml:space="preserve"><value>允许 {0} 使用 OpenSkydive？</value></data>
+  <data name="Pair_CodeLabel" xml:space="preserve"><value>配对码</value></data>
+  <data name="Pair_Check" xml:space="preserve"><value>请核对 {0} 显示的是同一个配对码。只有刚在那边发起配对时才允许。</value></data>
+  <data name="Pair_Scope" xml:space="preserve"><value>允许后它可以唤起命令栏、交接登录和发起任务。它发起的每一步都要你在 {0} 里批准。可以在 设置 › 已连接的智能体 中移除。</value></data>
+  <data name="Pair_Allow" xml:space="preserve"><value>允许</value></data>
+  <data name="Pair_Deny" xml:space="preserve"><value>拒绝</value></data>
+  <data name="Pair_ListTitle" xml:space="preserve"><value>已配对的应用</value></data>
+  <data name="Pair_ListEmpty" xml:space="preserve"><value>还没有配对的应用。应用会在它自己的设置里发起配对，OpenSkydive 随后显示配对码。</value></data>
+  <data name="Pair_ListDetail" xml:space="preserve"><value>配对于 {0} · {1}</value></data>
+  <data name="Pair_Remove" xml:space="preserve"><value>移除</value></data>
+  <data name="Pair_RemoveTitle" xml:space="preserve"><value>移除 {0}？</value></data>
+  <data name="Pair_RemoveBody" xml:space="preserve"><value>移除后，它要重新配对才能唤起命令栏或发起任务。</value></data>
+  <data name="Pair_Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Pair_ScopeBar" xml:space="preserve"><value>命令栏</value></data>
+  <data name="Pair_ScopeSignIn" xml:space="preserve"><value>登录</value></data>
+  <data name="Pair_ScopeTasks" xml:space="preserve"><value>任务</value></data>
+  <data name="Pair_ServiceUnreachable" xml:space="preserve"><value>连不上服务</value></data>
 </root>

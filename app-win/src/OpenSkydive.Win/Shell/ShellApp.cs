@@ -86,6 +86,7 @@ public sealed partial class ShellApp : IDisposable
             Quit();
         });
         Supervisor.Start();
+        PairWindow.Install(_dispatcher);
         MarsVoice.Start(_dispatcher);
         OpenSkydive.CommandBar.CreditsWatch.OpenPlans = () => _dispatcher.TryEnqueue(() => ShowSurface("plans", []));
         if (!scripted) OpenSkydive.CommandBar.CreditsWatch.Start(_dispatcher);
@@ -197,7 +198,7 @@ public sealed partial class ShellApp : IDisposable
                 break;
             case "bar":
             case "hud":
-                if (!CommandBar.IsVisible) CommandBar.Show(takeFocus: false);
+                OpenBarLink(uri);
                 break;
             case "scale":
                 if (ProtocolRegistrar.ParseScaleTarget(uri, AppPrefs.Shared.HudScale) is { } target)
@@ -210,10 +211,28 @@ public sealed partial class ShellApp : IDisposable
         }
     }
 
+    /// <summary>openskydive://bar?prefill=&lt;text&gt;&amp;focus=1 brings the bar forward with the text filled in. A link never
+    /// starts listening and never sends (docs/clients/pairing.md); without focus=1 an open bar keeps its focus.</summary>
+    private void OpenBarLink(Uri uri)
+    {
+        var q = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        if (CommandBar is not OpenSkydive.CommandBar.CommandBarHost host) { if (!CommandBar.IsVisible) CommandBar.Show(takeFocus: false); return; }
+        if (q["prefill"] is { Length: > 0 } prefill) host.Window.Model.Text = prefill.Length > 2000 ? prefill[..2000] : prefill;
+        if (q["focus"] == "1") host.Window.Show(takeKey: true, listenOnOpen: false);
+        else if (!CommandBar.IsVisible) CommandBar.Show(takeFocus: false);
+    }
+
     private void ShowSurface(string surface, string[] args)
     {
         switch (surface.ToLowerInvariant())
         {
+            case "pair":
+                PairWindow.Present(new OpenSkydive.CommandBar.PairedBar.PairRequest("preview", "Mars", "482913", DateTime.MaxValue), decide: false);
+                break;
+            case "paired":
+                OpenSkydive.Win.Settings.PairedAppsSection.Sample = [new("pair_preview", "Mars", "windows", ["ui.command_bar", "account.handoff", "agent.task", "events", "mcp"], "2026-12-23")];
+                ShowSettings(SettingsPaneId.Agents);
+                break;
             case "onboarding":
                 var page = int.TryParse(ReadOption(args, "--onboarding-page"), out var p) ? p : 0;
                 ShowOnboarding(page);

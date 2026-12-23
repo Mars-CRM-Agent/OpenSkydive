@@ -6,7 +6,9 @@ import SwiftUI
 
 struct AgentsSettings: View {
     @State private var agents: [AgentUsage] = []
-    @State private var filter = Filter.all
+    @State private var filter = AgentsSettings.startFilter
+    /// The first filter (scripted captures: `--show paired`).
+    static var startFilter = Filter.all
     @State private var opened: AgentSpec?
     private let catalog = AgentCatalog.all()
 
@@ -58,6 +60,7 @@ struct AgentsSettings: View {
                 Section { Text("None of these agents has called OpenSkydive yet.").foregroundStyle(.secondary) }
             }
             ForEach(shown) { card($0) }
+            PairedAppsSection()
             activity
         }
         .onAppear {

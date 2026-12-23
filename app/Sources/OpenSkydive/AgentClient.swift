@@ -29,6 +29,7 @@ struct AgentClient {
 
     /// `thread` is "new" for a fresh start; nil keeps the server default ("continue").
     func run(_ instruction: String, context: [String: Any]? = nil, thread: String? = nil) async -> AgentStart {
+        if let start = await PairedBar.shared.submit(instruction, context: context) { return start } // a paired app's bar: gated (PairedBar.swift)
         var body: [String: Any] = ["instruction": instruction]
         if let context { body["context"] = context }
         if let thread { body["thread"] = thread }

@@ -56,6 +56,7 @@ public sealed partial class AgentClient
 
     public async Task<AgentStartResult> RunAsync(string instruction, Dictionary<string, object?>? context = null, string? thread = null)
     {
+        if (await PairedBar.SubmitAsync(instruction, context) is { } paired) return paired; // a paired app's bar: gated (PairedBar.cs)
         var body = new Dictionary<string, object?> { ["instruction"] = instruction };
         if (context is not null) body["context"] = context;
         if (thread is not null) body["thread"] = thread;
