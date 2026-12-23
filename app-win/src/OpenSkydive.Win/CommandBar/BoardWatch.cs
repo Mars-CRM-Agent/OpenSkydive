@@ -72,7 +72,8 @@ internal sealed class BoardWatch
 
     RECT? Frame(nint h) => DwmGetWindowAttribute(h, 9, out RECT r, Marshal.SizeOf<RECT>()) == 0 ? r : null;
 
-    /// <summary>The topmost ordinary window: visible, not minimised, not a tool window, not cloaked, not ours.</summary>
+    /// <summary>The front ordinary window: visible, not minimised, not always-on-top (a toast or another app's floating bar
+    /// is never the page losing the front), not a tool window, not cloaked, not ours.</summary>
     nint Front()
     {
         var me = (uint)Environment.ProcessId;
@@ -80,7 +81,7 @@ internal sealed class BoardWatch
         {
             if (!IsWindowVisible(h) || IsIconic(h)) continue;
             var ex = GetWindowLong(h, -20);
-            if ((ex & 0x80) != 0 || (ex & 0x08000000) != 0) continue;
+            if ((ex & 0x80) != 0 || (ex & 0x08000000) != 0 || (ex & 0x8) != 0) continue; // tool, no-activate, topmost
             if (DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0) continue;
             GetWindowThreadProcessId(h, out var pid);
             if (pid == me || Frame(h) is not { } f || f.R - f.L <= 120 || f.B - f.T <= 120) continue;

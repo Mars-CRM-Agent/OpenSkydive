@@ -40,7 +40,7 @@ while ($h -ne [IntPtr]::Zero) {
     $r = New-Object OsdLook+RECT; [void][OsdLook]::DwmGetWindowAttribute($h, 9, [ref]$r, 16)
     $cls = New-Object System.Text.StringBuilder 128; [void][OsdLook]::GetClassName($h, $cls, 128)
     $procId = [uint32]0; [void][OsdLook]::GetWindowThreadProcessId($h, [ref]$procId)
-    $ok = ($ex -band 0x80) -eq 0 -and ($ex -band 0x08000000) -eq 0 -and $cloak -eq 0 -and ($r.R - $r.L) -gt 120 -and ($r.B - $r.T) -gt 120 -and @('Shell_TrayWnd', 'Progman', 'WorkerW', 'Shell_SecondaryTrayWnd') -notcontains $cls.ToString()
+    $ok = ($ex -band 0x80) -eq 0 -and ($ex -band 0x08000000) -eq 0 -and ($ex -band 0x8) -eq 0 -and $cloak -eq 0 -and ($r.R - $r.L) -gt 120 -and ($r.B - $r.T) -gt 120 -and @('Shell_TrayWnd', 'Progman', 'WorkerW', 'Shell_SecondaryTrayWnd') -notcontains $cls.ToString()
     $name = if ($ok) { try { (Get-Process -Id $procId).ProcessName } catch { '' } } else { '' }
     if ($ok -and $skip -notcontains $name) {
       $t = New-Object System.Text.StringBuilder 256; [void][OsdLook]::GetWindowText($h, $t, 256)

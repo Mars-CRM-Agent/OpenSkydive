@@ -104,6 +104,7 @@ internal sealed class BoardOverlay
         public void Render(int items, bool hidden)
         {
             if (hwnd == 0) return;
+            drawn = Math.Max(drawn, items);
             var device = CanvasDevice.GetSharedDevice();
             using var target = new CanvasRenderTarget(device, width, height, 96);
             using (var ds = target.CreateDrawingSession())
@@ -148,7 +149,14 @@ internal sealed class BoardOverlay
             HudWin32.SetWindowPos(hwnd, HudWin32.HWND_TOPMOST, (int)Math.Round(left), (int)Math.Round(top) + dy, 0, 0, 0x0001 | HudWin32.SWP_NOACTIVATE); // SWP_NOSIZE
         }
 
-        public void Show(bool on) { if (hwnd != 0) Layered.ShowWindow(hwnd, on ? 4 : 0); } // SW_SHOWNOACTIVATE, SW_HIDE
+        int drawn;
+        /// <summary>Back in sight it is drawn again with every item revealed so far (frames posted while hidden may be lost).</summary>
+        public void Show(bool on)
+        {
+            if (hwnd == 0) return;
+            if (!on) { Layered.ShowWindow(hwnd, 0); return; } // SW_HIDE
+            try { Render(drawn, false); } catch (Exception e) { CrashLog.Write("board: not drawn", e); Layered.ShowWindow(hwnd, 4); } // SW_SHOWNOACTIVATE
+        }
 
         public void Dispose() { if (hwnd != 0) { Layered.DestroyWindow(hwnd); hwnd = 0; } }
     }
