@@ -2,12 +2,13 @@
 // ("打开 temu 后台" heard as "term", then "terminal"). They join the user's own vocabulary as recognizer
 // phrases (Mars Voice, local models with hotwords) and as the intent rewrite's vocabulary, so a misheard
 // name is spelled the way the user meant it before anything runs. The user's words come first: the
-// recognizers keep at most 100 distinct words.
+// recognizers keep at most 100 distinct words. "OpenSkydive" is left out: as a recognizer phrase it pulled "Open
+// Calculator" into "OpenSkydive" (ROG 2026-12-24, 4 of 5 takes).
 export const BUILTIN_NAMES = [
   "Temu", "拼多多", "淘宝", "天猫", "京东", "抖音", "快手", "小红书", "微信", "企业微信", "钉钉", "飞书",
   "支付宝", "闲鱼", "美团", "饿了么", "哔哩哔哩", "B站", "知乎", "微博", "百度", "高德地图", "剪映", "豆包",
   "Shopee", "Lazada", "TikTok", "Amazon", "Shopify", "WhatsApp", "Telegram", "YouTube", "ChatGPT", "Gemini",
-  "Excel", "Word", "PowerPoint", "Outlook", "Notion", "Figma", "Canva", "OpenSkydive", "Mars",
+  "Excel", "Word", "PowerPoint", "Outlook", "Notion", "Figma", "Canva",
 ];
 
 const MAX_WORDS = 100;
