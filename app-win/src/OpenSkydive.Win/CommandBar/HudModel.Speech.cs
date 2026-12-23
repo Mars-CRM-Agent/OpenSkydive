@@ -18,7 +18,7 @@ public sealed partial class HudModel
     void OnVoice(AgentEvent.Voice v)
     {
         if (v.Flush is { } why) { SpeechOutput.Shared.Flush(v.Key, why); return; }
-        if (!AppPrefs.Shared.SpeakReplies || !IsMine(v.RunId)) return;
+        if (!AppPrefs.Shared.SpeakReplies || !OwnsVoice(v.RunId)) return;
         if (v.Error is { } error) // silent, never a system voice: the bar says why (src/agent/tts.js)
         {
             ListeningStatus = Loc.T(error is "signed_out" or "unauthorized" or "plan_required" or "credits_exhausted" ? "Voice_NeedsPlan" : "Voice_Unavailable");

@@ -20,10 +20,7 @@ final class HUDModel: ObservableObject {
     @Published var offersPermissions = false
     /// A task refused in a browser that is off (issue #65): the card offers to turn it on, after a confirmation.
     @Published var offersBrowser: String?
-    /// System speech heard sound but produced no text (issue #136): the card offers Settings > Voice in one press.
-    @Published var offersVoiceSettings = false
     var openPermissions: (() -> Void)?
-    var openVoiceSettings: (() -> Void)?
     @Published var isListening = false
     @Published var text = ""
     @Published var levels: [CGFloat] = Array(repeating: 0.12, count: 5)
@@ -173,7 +170,6 @@ final class HUDModel: ObservableObject {
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
-        offersVoiceSettings = false
         phase = .idle
         activity = ""
         outputOpen = false
@@ -185,7 +181,6 @@ final class HUDModel: ObservableObject {
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
-        offersVoiceSettings = false
         activity = line
         transcript = [line]
         outputOpen = false
@@ -202,7 +197,6 @@ final class HUDModel: ObservableObject {
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
-        offersVoiceSettings = false
         phase = .running
         runID = nil
         activity = line
@@ -366,6 +360,14 @@ final class HUDModel: ObservableObject {
     }
 
     /// An event belongs to the current run; before its id is known, any run that has not ended here.
+    /// A voice event of this bar's run, also once it ended: the spoken answer arrives after the final event (the voice
+    /// line is made from it), so an ended run of ours still speaks; another client's run never does.
+    func ownsVoice(_ run: String?) -> Bool {
+        guard let run else { return true }
+        if run == runID { return true }
+        return !foreign.contains(run) && (ended.contains(run) || run == lastRunID)
+    }
+
     func mine(_ run: String?) -> Bool {
         guard let run else { return true }
         if let runID { return run == runID }

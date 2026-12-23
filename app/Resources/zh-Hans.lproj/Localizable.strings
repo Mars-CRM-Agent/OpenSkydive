@@ -994,7 +994,16 @@
 "Could not reach OpenSkydive. Check your network and try again." = "无法连接 OpenSkydive，请检查网络后重试。";
 "Let connected agents control browsers" = "允许已连接的智能体控制浏览器";
 "Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this." = "通过 MCP 连接的智能体（Claude Code、Cursor 等）需要你在这里允许一次，才能在上面的浏览器里点击和输入。允许后会一直保留，直到你关闭。命令栏不需要这项授权。";
-"Apple speech heard no words · switched to %@, please speak again" = "Apple 语音未出字 · 已改用本机 %@，请再说一遍";
-"Microphone hears sound, but Apple speech produced no text. Download a local model or pick another engine in Settings › Voice." = "麦克风有声音，但 Apple 语音识别没有出字。请在设置 › 语音 下载本地模型或切换语音引擎。";
-"Get X-ASR" = "下载 X-ASR";
-"Open Settings › Voice" = "打开设置 › 语音";
+/* Voice menu > Voice output (VoiceOutput.swift) */
+"Voice output" = "语音输出";
+"Default voice" = "默认声音";
+"Voices" = "声音";
+"Preview" = "试听";
+"Doubao" = "豆包";
+"Sign in to hear the voices" = "登录后才能试听声音";
+"Mars speaks in this voice. You can also just say \"switch to a female voice\", \"switch to a male voice\" or a voice's name, such as \"switch to Cedar\". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent." = "Mars 用这个声音说话。也可以直接说「换成女声」「换成男声」或说出声音名称，比如「换成雪松」。试听免费；语音反馈每个任务约 0.3 积分。在线声音不可用时保持静默。";
+"Female" = "女声";
+"Male" = "男声";
+
+/* Settings › Voice: the pause slider value, seconds (founder 2026-12-23: 秒 in Chinese) */
+"%@ s" = "%@ 秒";

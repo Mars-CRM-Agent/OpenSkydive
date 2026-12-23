@@ -7,6 +7,7 @@
 // and the agent memory (~/.local/state/openskydive/agent-memory.json): the last runs and the
 // current thread, shown to the planner as context. POST /agent/memory/reset clears it.
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdirSync } from "node:fs";
+import { cleanVoice } from "./voiceconf.js";
 import { dirname, join } from "node:path";
 import { loadConfig } from "../config.js";
 import { isCloud } from "../account/index.js";
@@ -76,6 +77,8 @@ export function saveAgentSettings(rt, patch = {}) {
   // Live video and the pinned pick (decider.js): a false or empty value removes the key, as the app's Settings do.
   if (patch.realtime !== undefined) { if (patch.realtime) next.realtime = true; else delete next.realtime; }
   if (patch.plannerPinned !== undefined) { if (patch.plannerPinned) next.plannerPinned = true; else delete next.plannerPinned; }
+  // The live model's voice (voiceconf.js): a patch merges into the stored {name, pace}; defaults remove the key.
+  if (patch.voice !== undefined) { const v = cleanVoice({ ...(next.voice ?? {}), ...patch.voice }); if (v) next.voice = v; else delete next.voice; }
   if (patch.beforeLive !== undefined) { if (patch.beforeLive) next.beforeLive = String(patch.beforeLive); else delete next.beforeLive; }
   if (patch.claudeModel !== undefined) {
     const m = String(patch.claudeModel).trim();
