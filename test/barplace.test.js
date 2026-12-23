@@ -8,6 +8,7 @@ import { CHANNEL_TOOLS } from "../src/agent/channel.js";
 import { ALLOWED } from "../src/channel/launch.js";
 import { instructions } from "../src/channel/instructions.js";
 
+const bar = (a) => ({ target: "command_bar", ...a });
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const names = (tools) => tools.map((t) => t.function.name);
 
@@ -22,14 +23,21 @@ test("place_bar needs no app and passes its arguments on", () => {
 });
 
 test("arguments become a place, a nudge, a lock or a clear refusal", () => {
-  assert.deepEqual(placeChange({ lock: true }), { lock: true });
-  assert.deepEqual(placeChange({ to: "top_left", lock: null }), { to: "top_left" });
-  assert.deepEqual(placeChange({ nudge: "down" }), { nudge: "down", steps: 1 });
-  assert.deepEqual(placeChange({ nudge: "left", steps: 3, lock: false }), { nudge: "left", steps: 3, lock: false });
+  assert.deepEqual(placeChange({ target: "command_bar", lock: true }), { lock: true });
+  assert.deepEqual(placeChange({ target: "command_bar", to: "top_left", lock: null }), { to: "top_left" });
+  assert.deepEqual(placeChange({ target: "command_bar", nudge: "down" }), { nudge: "down", steps: 1 });
+  assert.deepEqual(placeChange({ target: "command_bar", nudge: "left", steps: 3, lock: false }), { nudge: "left", steps: 3, lock: false });
   for (const [bad, why] of [[{}, /lock, to or nudge/], [{ lock: "yes" }, /true or false/], [{ to: "moon" }, /to must be/], [{ nudge: "in" }, /nudge must be/],
     [{ to: "top", nudge: "up" }, /not both/], [{ nudge: "up", steps: 0 }, /steps/], [{ nudge: "up", steps: 1.5 }, /steps/], [{ nudge: "up", steps: 11 }, /steps/]]) {
-    assert.match(placeChange(bad).error, why, JSON.stringify(bad));
+    assert.match(placeChange(bar(bad)).error, why, JSON.stringify(bad));
   }
+});
+
+test("a call about something else is refused: the model says what the user means", async () => {
+  const opened = [];
+  for (const target of ["app_window", "screen", "content"]) assert.match(await placeBar({ target, to: "middle" }, async (l) => opened.push(l)), /^error: nothing was moved/);
+  assert.match(await placeBar({ lock: true }, async (l) => opened.push(l)), /^error: target must be/);
+  assert.deepEqual(opened, []);
 });
 
 test("the link locks after a move and unlocks before it", () => {
@@ -41,8 +49,8 @@ test("the link locks after a move and unlocks before it", () => {
 test("placeBar opens the link once; bad arguments go back to the model without opening anything", async () => {
   const opened = [];
   const open = async (link) => { opened.push(link); };
-  assert.match(await placeBar({ to: "default" }, open), /^ok: .*top centre.*stays locked.*user's language/);
-  assert.match(await placeBar({ to: "sideways" }, open), /^error: /);
+  assert.match(await placeBar({ target: "command_bar", to: "default" }, open), /^ok: .*top centre.*stays locked.*language of the user/);
+  assert.match(await placeBar({ target: "command_bar", to: "sideways" }, open), /^error: /);
   assert.deepEqual(opened, ["openskydive://set?barPlace=default"]);
   assert.match(placeNote({ lock: true }), /locked: dragging does not move it/);
 });

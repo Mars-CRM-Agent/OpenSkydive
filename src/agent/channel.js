@@ -42,7 +42,7 @@ export const CHANNEL_TOOLS = [
   },
   { name: "open_settings", description: SETTINGS_HELP, inputSchema: { type: "object", properties: {} } },
   { name: "resize_bar", description: BAR_HELP, inputSchema: { type: "object", properties: BAR_PROPERTIES } },
-  { name: "place_bar", description: PLACE_HELP, inputSchema: { type: "object", properties: PLACE_PROPERTIES } },
+  { name: "place_bar", description: PLACE_HELP, inputSchema: { type: "object", required: ["target"], properties: PLACE_PROPERTIES } },
   { name: "change_settings", description: APP_SETTINGS_HELP, inputSchema: { type: "object", properties: APP_SETTINGS_PROPERTIES } },
   { name: "product_docs", description: PRODUCT_DOCS_HELP, inputSchema: { type: "object", properties: PRODUCT_DOCS_PROPERTIES } },
   { name: "forward_points", description: FORWARD_POINTS_HELP, inputSchema: { type: "object", properties: FORWARD_POINTS_PROPERTIES } },

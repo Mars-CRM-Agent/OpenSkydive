@@ -73,7 +73,7 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
     { app: APP }, ["app"]),
   fn("open_settings", SETTINGS_HELP, {}, []),
   fn("resize_bar", barHelp(os), BAR_PROPERTIES, []),
-  fn("place_bar", PLACE_HELP, PLACE_PROPERTIES, []),
+  fn("place_bar", PLACE_HELP, PLACE_PROPERTIES, ["target"]),
   fn("change_settings", appSettingsHelp(os), appSettingsProperties(os), []),
   fn("product_docs", PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, []),
   fn("forward_points", FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, []),
