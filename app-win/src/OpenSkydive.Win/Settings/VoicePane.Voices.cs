@@ -43,7 +43,10 @@ internal sealed partial class VoicePane
         foreach (var v in VoiceOutput.Voices)
         {
             var voice = v;
-            var check = new FontIcon { Glyph = VoiceOutput.Name == v.Name ? "\uE73E" : "", FontSize = 12, Width = 16, Foreground = new SolidColorBrush(WindowChrome.TextPrimary) };
+            // As on macOS: a filled accent circle with a check for the voice in use, an empty circle for the others.
+            var picked = VoiceOutput.Name == v.Name;
+            var check = new FontIcon { Glyph = picked ? "\uE930" : "\uEA3A", FontSize = 16, Width = 20, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = new SolidColorBrush(picked ? VoiceParts.Accent : WindowChrome.TextSecondary) };
             var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
             var title = new TextBlock { Text = VoiceOutput.Title(v), FontSize = 13, Foreground = new SolidColorBrush(WindowChrome.TextPrimary) };
             // A panel has no automation peer, so the row's id and full name sit on its title, which UI Automation (screen
@@ -61,15 +64,21 @@ internal sealed partial class VoicePane
             row.Children.Add(text);
             if (v.Name.Length > 0)
             {
-                Button? play = null;
-                play = WindowChrome.MakeMacButton(Loc.T("VoiceOutput_Preview"), async () =>
+                // As on macOS: a borderless "▶ Preview" beside the row, not a bordered button.
+                var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                label.Children.Add(new FontIcon { Glyph = "\uE768", FontSize = 13, Foreground = new SolidColorBrush(WindowChrome.TextSecondary) });
+                label.Children.Add(new TextBlock { Text = Loc.T("VoiceOutput_Preview"), FontSize = 13, Foreground = new SolidColorBrush(WindowChrome.TextPrimary) });
+                var play = new Button { Content = label, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0),
+                    Padding = new Thickness(6, 2, 6, 2), VerticalAlignment = VerticalAlignment.Center };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(play, Loc.T("VoiceOutput_Preview"));
+                play.Click += async (_, _) =>
                 {
-                    play!.IsEnabled = false;
+                    play.IsEnabled = false;
                     voicesNote.Text = "";
                     var failed = await VoiceOutput.Preview(voice.Name);
                     play.IsEnabled = true;
                     if (failed is not null) voicesNote.Text = failed;
-                });
+                };
                 play.Name = $"voicePicker.preview.{v.Name}";
                 play.Tapped += (_, e) => e.Handled = true; // a preview is not a pick
                 Grid.SetColumn(play, 2);
