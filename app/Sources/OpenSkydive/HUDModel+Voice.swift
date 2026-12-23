@@ -28,6 +28,8 @@ final class VoiceSession {
     var direct = false
     /// "Open <app>" at the head of a take starts while the user still speaks (EarlyVoice.swift).
     let early = EarlyVoice()
+    /// Installed local model id used as a session fallback when Apple speech hears audio but produces no text (issue #136).
+    var fallbackLocal: String?
 }
 
 extension HUDModel {
@@ -50,6 +52,8 @@ extension HUDModel {
         voice.continuous = continuous
         voice.checksIntent = continuous
         voice.quickEmptyTakes = 0
+        voice.fallbackLocal = nil
+        offersVoiceSettings = false
         isListening = true
         listeningLanguage = languageLine
         listen()
@@ -68,6 +72,7 @@ extension HUDModel {
         if send, marsHold || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { voice.speech.finishNow(); return }
         if !send { voice.early.drop(client: client) }
         voice.speech.stop()
+        voice.fallbackLocal = nil
         isListening = false
         pointMarks.end()
     }
@@ -85,6 +90,7 @@ extension HUDModel {
 
     /// Realtime audio is the command bar's own (onboarding listens with SpeechEngine.preferred, which never picks it).
     private var engine: SpeechEngine {
+        if let id = voice.fallbackLocal { return .local(model: id, port: settings.servicePort) }
         if settings.speechEngine == LiveAudio.engine {
             return .live(port: settings.servicePort, pushToTalk: !voice.continuous, context: pointer?.json) { [weak self] in self?.liveEvent($0) }
         }
@@ -137,7 +143,30 @@ extension HUDModel {
             },
             onUtterance: { [weak self] in self?.utteranceHeard($0) },
             onLevel: { [weak self] in self?.push(level: $0) },
+            onNoWords: { [weak self] in self?.voiceHeardNoWords() },
             onEnd: { [weak self] final, error in self?.takeEnded(final, error: error) })
+    }
+
+    /// Apple speech heard speech-level audio for several seconds with no text (issue #136): fall back only to an
+    /// already installed local model (never upload to cloud or auto-download), else guide to Settings > Voice.
+    private func voiceHeardNoWords() {
+        let installed = LocalVoiceModels.shared.installed
+            .sorted { ($0.recommended ?? false) && !($1.recommended ?? false) }
+            .first
+        if let model = installed, voice.continuous {
+            voice.fallbackLocal = model.id
+            listeningLanguage = String(ui: "Apple speech heard no words · listening with \(model.displayName) on this Mac")
+            NSLog("OpenSkydive: Apple speech produced no words; falling back to local:\(model.id)")
+            listen()
+            return
+        }
+        isListening = false
+        pointMarks.end()
+        voice.continuous = false
+        voice.fallbackLocal = nil
+        text = ""
+        offersVoiceSettings = true
+        voiceFailed(String(ui: "Microphone hears sound, but Apple speech produced no text. Download a local model or pick another engine in Settings › Voice."))
     }
 
     /// A finished utterance in continuous mode (the recognizer's segments joined until the speaker pauses,

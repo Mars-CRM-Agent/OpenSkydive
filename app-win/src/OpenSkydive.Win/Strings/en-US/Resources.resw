@@ -805,6 +805,8 @@
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
   <data name="Voice_NeedsPlan" xml:space="preserve"><value>Voice feedback needs a signed-in plan</value></data>
   <data name="Voice_Unavailable" xml:space="preserve"><value>Voice feedback is unavailable right now</value></data>
+  <data name="Voice_NoWords" xml:space="preserve"><value>Microphone hears sound, but Windows speech produced no text. Download a local model (like X-ASR) or switch voice engine in OpenSkydive Settings › Voice.</value></data>
+  <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>Windows speech heard no words · listening with {0}</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>Let connected agents control browsers</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.</value></data>
 </root>

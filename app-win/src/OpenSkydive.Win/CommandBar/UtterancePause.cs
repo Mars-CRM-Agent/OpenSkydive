@@ -114,3 +114,56 @@ internal sealed class UtteranceJoiner
         return text;
     }
 }
+
+/// <summary>
+/// Watches a system speech take (Windows speech / SAPI) for speech-level microphone audio that produces no
+/// hypothesis or utterance (issue #136): after <see cref="MinSpeechSeconds"/> of sound above the adaptive noise floor
+/// and <see cref="WaitSeconds"/> elapsed with no words, <see cref="Due"/> returns true so <see cref="VoiceInput"/>
+/// can fall back to an installed local model or guide the user to Settings &gt; Voice.
+/// </summary>
+internal sealed class SilentSpeechWatch
+{
+    public const double MinSpeechSeconds = 1.2;
+    public const double WaitSeconds = 4.5;
+    double floor = 0.12;
+    double activeSeconds;
+    DateTime? firstSpeech;
+    DateTime lastSample = DateTime.MinValue;
+    bool disabled = true;
+
+    public void Reset(bool enabled)
+    {
+        floor = 0.12;
+        activeSeconds = 0;
+        firstSpeech = null;
+        lastSample = DateTime.MinValue;
+        disabled = !enabled;
+    }
+
+    public void NoteWords() => disabled = true;
+    public bool HadSpeech => !disabled && activeSeconds >= MinSpeechSeconds;
+
+    public void Hear(double level, DateTime now)
+    {
+        if (disabled) return;
+        floor = level < floor ? level : floor + (level - floor) * 0.002;
+        if (level > Math.Max(0.3, floor * 2.5))
+        {
+            firstSpeech ??= now;
+            if (lastSample != DateTime.MinValue)
+            {
+                var dt = (now - lastSample).TotalSeconds;
+                if (dt > 0 && dt <= 0.5) activeSeconds += dt;
+            }
+        }
+        lastSample = now;
+    }
+
+    public bool Due(DateTime now, out double elapsed)
+    {
+        elapsed = 0;
+        if (disabled || firstSpeech is not { } start || activeSeconds < MinSpeechSeconds) return false;
+        elapsed = (now - start).TotalSeconds;
+        return elapsed >= WaitSeconds;
+    }
+}

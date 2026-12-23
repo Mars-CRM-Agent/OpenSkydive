@@ -32,6 +32,49 @@ struct SoundGate {
     }
 }
 
+/// Watches an Apple speech take for speech-level microphone audio that produces no partial or utterance (issue #136):
+/// after `minSpeechSeconds` of sound above the adaptive noise floor and `waitSeconds` elapsed with no words,
+/// `due()` returns the elapsed seconds so HUDModel can fall back to an installed local model or guide to Settings > Voice.
+struct SilentSpeechWatch {
+    static let minSpeechSeconds: TimeInterval = 1.2
+    static let waitSeconds: TimeInterval = 4.5
+    private var floor: CGFloat = 0.02
+    private var activeSeconds: TimeInterval = 0
+    private var firstSpeech: Date?
+    private var lastSample: Date?
+    private var disabled = true
+
+    mutating func reset(enabled: Bool) {
+        floor = 0.02
+        activeSeconds = 0
+        firstSpeech = nil
+        lastSample = nil
+        disabled = !enabled
+    }
+
+    mutating func noteWords() { disabled = true }
+    var hadSpeech: Bool { !disabled && activeSeconds >= Self.minSpeechSeconds }
+
+    mutating func hear(_ level: CGFloat, at now: Date = Date()) {
+        guard !disabled else { return }
+        floor = level < floor ? level : floor + (level - floor) * 0.002
+        if level > max(0.08, floor * 3) {
+            if firstSpeech == nil { firstSpeech = now }
+            if let prev = lastSample {
+                let dt = now.timeIntervalSince(prev)
+                if dt > 0, dt <= 0.5 { activeSeconds += dt }
+            }
+        }
+        lastSample = now
+    }
+
+    func due(at now: Date = Date()) -> TimeInterval? {
+        guard !disabled, let start = firstSpeech, activeSeconds >= Self.minSpeechSeconds else { return nil }
+        let elapsed = now.timeIntervalSince(start)
+        return elapsed >= Self.waitSeconds ? elapsed : nil
+    }
+}
+
 extension SpeechInput {
     /// Voice-mode timing (lengths and seconds only, never the words): `log stream --predicate 'category == "voice"'`.
     static let log = Logger(subsystem: "fun.brezza.openskydive.app", category: "voice")
@@ -42,6 +85,10 @@ extension SpeechInput {
 
     static func logSend(_ text: String, quiet: TimeInterval, words: TimeInterval) {
         note(String(format: "send %d chars after %.2f s quiet (no new words for %.2f s)", text.count, quiet, words))
+    }
+
+    static func logNoWords(_ elapsed: TimeInterval) {
+        note(String(format: "no words after %.2f s of speech-level audio", elapsed))
     }
 
     /// Scripted checks also get the lines in OPENSKYDIVE_VOICE_LOG: the unified log drops a busy process's lines.
