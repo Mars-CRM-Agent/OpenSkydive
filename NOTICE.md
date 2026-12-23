@@ -63,7 +63,7 @@ icons cropped, otherwise unchanged) and ship with the app; nothing is loaded at 
 
 | Agent | Owner | Source |
 |---|---|---|
-| Claude Code | Anthropic | the App Store icon of [Claude by Anthropic](https://apps.apple.com/us/app/id6473753684) (the Claude spark); Claude and the spark are trademarks of Anthropic, PBC ([trademark guidelines](https://www.anthropic.com/legal/trademark-guidelines)) |
+| Claude Code | Anthropic | the App Store icon of [Claude by Anthropic](https://apps.apple.com/us/app/id6473753684) (the Claude spark), with the macOS rounded-corner mask the App Store image lacks; Claude and the spark are trademarks of Anthropic, PBC ([trademark guidelines](https://www.anthropic.com/legal/trademark-guidelines)) |
 | Codex | OpenAI | the Codex icon in the ChatGPT desktop app (`icon-codex-light.png`); [openai.com/brand](https://openai.com/brand/) |
 | DeepSeek Harness | DeepSeek | `apps/desktop/resources/icon-macos.png` in [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) (its `BRAND_GUIDELINES.md`) |
 | OpenCode | Anomaly | `opencode-logo-light-square.png` from [opencode.ai/brand](https://opencode.ai/brand) |
