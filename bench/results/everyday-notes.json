@@ -40,6 +40,11 @@
     "zh-CN": "五个文件都改成了“Trip 1”…“Trip 5”（大写 T，用空格代替连字符）。口述的指令听不出连字符，所以这次失败有一部分来自语音输入方式。",
     "zh-TW": "五個檔案都改成了「Trip 1」…「Trip 5」（大寫 T，用空格代替連字號）。口述的指令聽不出連字號，所以這次失敗有一部分來自語音輸入方式。"
   },
+  "game-2048-freefall@2026-12-23T08:10:02.774Z": {
+    "en": "Retaken on MacBook Pro (Mac16,5, Apple M4 Max 16-core, macOS 27.2.1, 2026-12-23) with confirmations off; full 2048 board in frame. Readback: 2048 · keys 20 · score 88.",
+    "zh-CN": "于 2026-12-23 在 MacBook Pro（Mac16,5，Apple M4 Max 16 核，macOS 27.2.1）关闭确认重录，2048 棋盘完整入画。读回：2048 · keys 20 · score 88。",
+    "zh-TW": "於 2026-12-23 在 MacBook Pro（Mac16,5，Apple M4 Max 16 核心，macOS 27.2.1）關閉確認重錄，2048 棋盤完整入畫。讀回：2048 · keys 20 · score 88。"
+  },
   "rename-files-freefall@2026-12-18T19:14:03.982Z": {
     "en": "No file was renamed within the 180 s cap.",
     "zh-CN": "180 秒内没有改名任何文件。",
