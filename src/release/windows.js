@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { MIN_FREE_COMMIT_GIB, memoryScript, readMemory, waitForCommit } from "./win-memory.js";
 
 const sh = (cmd, args, opts = {}) => (execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...opts }) ?? "").trim();
 const log = (line) => process.stderr.write(`release: ${line}\n`);
@@ -97,6 +98,10 @@ export async function buildWindows({ src, rev = "HEAD", version, outDir, host = 
   const remoteZip = `${dir}\\source.zip`;
   await retry("upload", () => sh("scp", ["-q", "-o", "BatchMode=yes", archive, `${host}:${remoteZip.replace(/\\/g, "/")}`], { timeout: 600_000 }));
   rmSync(archive, { force: true });
+  // Too little free commit kills the build part-way (win-memory.js); wait for it before registering the task.
+  const min = Number(process.env.OPENSKYDIVE_WIN_MIN_COMMIT_GIB) || MIN_FREE_COMMIT_GIB;
+  const mem = await waitForCommit({ read: () => readMemory(remotePs(host, memoryScript())), min, sleep, log });
+  log(`windows: ${mem.commit_gib} GiB free commit, ${mem.phys_gib} GiB free physical`);
   await retry("start build", () => remotePs(host, [
     `Expand-Archive ${psq(remoteZip)} ${psq(`${dir}\\src`)} -Force`,
     `Set-Content -Encoding UTF8 ${psq(`${dir}\\build.ps1`)} -Value ${psq(taskScript(dir, version))}`,
