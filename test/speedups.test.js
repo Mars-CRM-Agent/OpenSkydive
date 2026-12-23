@@ -188,7 +188,7 @@ test("in a run: switched on, the prompt and schemas carry both features, and a r
 class KeepBrain {
   constructor(replies) { this.replies = replies; this.sent = []; }
   async turn({ messages, tools, onToolCall }) {
-    this.sent.push(JSON.stringify({ messages, tools }));
+    this.sent.push(JSON.stringify({ messages, tools }).replace(/\(\d+ ms\)/g, "(N ms)")); // tool timings vary run to run
     const r = this.replies[Math.min(this.sent.length - 1, this.replies.length - 1)];
     for (const c of r.calls ?? []) onToolCall?.(c);
     return { text: r.text ?? "", toolCalls: r.calls ?? [], ms: 1, firstTokenMs: 1 };
