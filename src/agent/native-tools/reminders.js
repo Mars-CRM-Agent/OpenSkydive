@@ -131,13 +131,13 @@ export async function runReminders(args = {}, { run = exec, now = () => new Date
     set how to "${args.list ? "named" : "default"}"
     tell application id ${asq(APP)}
       ${pick}
-      make new reminder at targetList with properties {${props.join(", ")}}
-      return how & linefeed & (name of targetList)
+      set r to make new reminder at targetList with properties {${props.join(", ")}}
+      return how & linefeed & (name of targetList) & linefeed & (id of r)
     end tell`, 30000, run);
-  const [how, ...rest] = out.split("\n"), listName = rest.join("\n");
+  const lines = out.split("\n"), how = lines[0], id = lines.length > 2 ? lines.at(-1) : null, listName = lines.slice(1, id ? -1 : undefined).join("\n");
   const where = how === "shown" ? ", the list open in Reminders" : how === "default"
     ? `, the default list, because the list open in Reminders could not be determined. Tell the user it was saved in "${listName}"` : "";
 
   const when = dt ? ` due ${dt.year}-${String(dt.month).padStart(2, "0")}-${String(dt.day).padStart(2, "0")} ${String(dt.hours).padStart(2, "0")}:${String(dt.minutes).padStart(2, "0")}` : "";
-  return { text: `ok: added reminder "${args.title}"${when} in list "${listName}"${where}` };
+  return { text: `ok: added reminder "${args.title}"${when} in list "${listName}"${where}`, ...(id && { reminder_id: id }) }; // reminder_id: for the readback (readback.js)
 }

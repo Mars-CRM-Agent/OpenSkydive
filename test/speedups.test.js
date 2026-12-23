@@ -81,10 +81,11 @@ test("readbacks: values come from the app or the disk, and a mismatch is no proo
   assert.equal((await readback("quicktime", { action: "seek", seconds: 12 }, { text: "ok" }, { run: osa("12.01\ttrue") })).ok, false, "still playing");
   assert.equal((await readback("pages", { text: "Hi Alex\nSee you Friday" }, { text: 'ok: wrote text into Pages document "Untitled 2"' }, { run: osa("Hi Alex\rSee you Friday") })).ok, true);
   assert.equal((await readback("pages", { text: "Hi Alex" }, { text: 'ok: wrote text into Pages document "Untitled 2"' }, { run: osa("") })).ok, false);
-  const reply = JSON.stringify(["2026 12 24 9 0"]);
-  const due = await readback("reminders", { action: "add", title: "Call", due_date: "2026-12-24", due_time: "9 AM" }, { text: "ok" }, { run: osa(reply) });
-  assert.equal(due.ok, true);
-  assert.equal((await readback("reminders", { action: "add", title: "Call", due_date: "2026-12-24", due_time: "10:00" }, { text: "ok" }, { run: osa(reply) })).ok, false);
+  const made = { text: "ok: added", reminder_id: "x-apple-reminder://R1" };
+  const reply = "Call\t2026 12 24 9 0\tfalse";
+  assert.equal((await readback("reminders", { action: "add", title: "Call", due_date: "2026-12-24", due_time: "9 AM" }, made, { run: osa(reply) })).ok, true);
+  assert.equal((await readback("reminders", { action: "add", title: "Call", due_date: "2026-12-24", due_time: "10:00" }, made, { run: osa(reply) })).ok, false);
+  assert.equal(await readback("reminders", { action: "add", title: "Call" }, { text: "ok: added" }, { run: osa(reply) }), null, "no id, no readback");
   assert.equal((await readback("numbers", { action: "create_table", rows: [["Region", "Q1"], ["North", "120"]] }, { text: 'ok: created Numbers document "S"' }, { run: osa("Region\tQ1\nNorth\t120.0") })).ok, true);
   assert.equal((await readback("files", { action: "list", path: "~" }, { text: "ok" }, {})), null, "a read-only action is never the end of a task");
 });

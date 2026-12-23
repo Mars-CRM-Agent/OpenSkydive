@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { platform } from "../../platform/index.js";
-import { asq, exec, jxa, osascript, resolveHomePath } from "./sh.js";
+import { asq, exec, osascript, resolveHomePath } from "./sh.js";
 import { parseDueDateTime } from "./reminders.js";
 import { CHART_TYPE_PREFS, isChartTypePopup, isLegendBox, parseAxLines } from "./keynote.js";
 
@@ -27,20 +27,22 @@ async function appearance(args, _out, { os, run }) {
   return dark === (want === "dark") ? yes(`appearance read back as ${dark ? "dark" : "light"}`) : no(`appearance reads ${dark ? "dark" : "light"}`);
 }
 
-async function reminders(args, _out, { run }) {
-  if (String(args.action) !== "add" || !args.title) return null;
+// The reminder the call made, by its id (reminders.js returns it): one lookup, not a scan of every list.
+async function reminders(args, out, { run }) {
+  if (String(args.action) !== "add" || !args.title || !out.reminder_id) return null;
   const due = parseDueDateTime(args.due_date, args.due_time);
-  const raw = await jxa(`const r = Application("com.apple.reminders");
-    const out = [];
-    r.lists().forEach((l) => l.reminders.whose({ name: ${JSON.stringify(String(args.title))}, completed: false })().forEach((x) => {
-      const d = x.dueDate(); out.push(d ? [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()].join(" ") : "none");
-    }));
-    JSON.stringify(out);`, 15000, run);
-  const found = JSON.parse(raw || "[]");
-  if (!found.length) return no(`no open reminder named "${args.title}"`);
-  if (!due) return yes(`reminder "${args.title}" read back from Reminders`);
+  const got = await osascript(`tell application id "com.apple.reminders"
+    set r to reminder id ${asq(out.reminder_id)}
+    set d to due date of r
+    set w to "none"
+    if d is not missing value then set w to ((year of d) as text) & " " & (((month of d) as integer) as text) & " " & ((day of d) as text) & " " & ((hours of d) as text) & " " & ((minutes of d) as text)
+    return (name of r) & tab & w & tab & ((completed of r) as text)
+  end tell`, 10000, run);
+  const [name, when, done] = got.split("\t");
+  if (name !== String(args.title) || done !== "false") return no(`the new reminder reads "${name}", completed ${done}`);
+  if (!due) return yes(`reminder "${name}" read back from Reminders`);
   const want = [due.year, due.month, due.day, due.hours, due.minutes].join(" ");
-  return found.includes(want) ? yes(`reminder "${args.title}" due ${want} read back`) : no(`reminder "${args.title}" is due ${found.join(", ")}, not ${want}`);
+  return when === want ? yes(`reminder "${name}" due ${want} read back`) : no(`reminder "${name}" is due ${when}, not ${want}`);
 }
 
 async function pages(args, out, { run }) {
@@ -133,7 +135,7 @@ async function shortcuts(args, _out, { run }) {
 async function keynote(args, _out, { rt }) {
   const x = rt?.engine?.x;
   if (!x?.ax || String(args.action) !== "update_chart") return null;
-  const KN = "com.apple.iWork.Keynote";
+  const KN = "com.apple.Keynote"; // the id keynote.js drives
   let els;
   try { els = parseAxLines(await x.ax(KN)); } finally { await x.reset?.(KN).catch(() => {}); } // no binding outlives the read
   if (typeof args.legend === "boolean") {
