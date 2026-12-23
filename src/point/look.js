@@ -36,13 +36,16 @@ export const platformLook = (os = process.platform) => (process.env.OPENSKYDIVE_
 
 /** Grid of the picture: cells of CELL pixels, 1 where the cell is not one flat colour (print, lines, photos); inkY: the mean
  * picture row of a cell's dark pixels (where a blank's underline runs); inkH: how many rows its dark pixels span (a rule is
- * 1-3, a letter more). */
-export function inkGrid(img, cell = CELL) {
+ * 1-3, a letter more). edge: the page window's bottom edge {y, x0, x1} in picture pixels; its frame and what lies
+ * below it in the same row of cells are left out there, so a blank just above the edge still reads as a thin rule. */
+export function inkGrid(img, cell = CELL, edge = null) {
   const cols = Math.ceil(img.width / cell), rows = Math.ceil(img.height / cell), ink = new Uint8Array(cols * rows), lum = new Float32Array(cols * rows), inkY = new Float32Array(cols * rows), inkH = new Uint8Array(cols * rows);
   const d = img.data;
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     let lo = 255, hi = 0, sum = 0, n = 0;
-    for (let y = r * cell; y < Math.min(img.height, (r + 1) * cell); y++) for (let x = c * cell; x < Math.min(img.width, (c + 1) * cell); x++) {
+    const cut = edge && c * cell >= edge.x0 && (c + 1) * cell <= edge.x1 && r * cell < edge.y && (r + 1) * cell > edge.y;
+    const y1 = Math.min(img.height, (r + 1) * cell, cut ? edge.y : Infinity);
+    for (let y = r * cell; y < y1; y++) for (let x = c * cell; x < Math.min(img.width, (c + 1) * cell); x++) {
       const i = (y * img.width + x) * 4, l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
       if (l < lo) lo = l; if (l > hi) hi = l; sum += l; n++;
     }
@@ -51,7 +54,7 @@ export function inkGrid(img, cell = CELL) {
     if (hi - lo > 28) {
       let ys = 0, k = 0, top = Infinity, bottom = -1;
       const mid = (hi + lo) / 2;
-      for (let y = r * cell; y < Math.min(img.height, (r + 1) * cell); y++) for (let x = c * cell; x < Math.min(img.width, (c + 1) * cell); x++) {
+      for (let y = r * cell; y < y1; y++) for (let x = c * cell; x < Math.min(img.width, (c + 1) * cell); x++) {
         const i = (y * img.width + x) * 4;
         if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] < mid) { ys += y; k++; if (y < top) top = y; bottom = y; }
       }
@@ -98,12 +101,15 @@ export async function takeLook({ norm = false, take = platformLook(), encode = e
   if (!take) throw new Error(`the screen board is not available on ${process.platform}`);
   const shot = await take({ width: LOOK_WIDTH });
   const img = decodePng(shot.png);
-  const grid = inkGrid(img);
-  const image = { width: img.width, height: img.height };
-  const look = { at: Date.now(), display: shot.display, dpi: shot.dpi ?? 1, window: shot.window, image, grid, norm };
   const s = shot.display.width / img.width;
   const toImg = (r) => ({ x: Math.round((r.x - shot.display.x) / s), y: Math.round((r.y - shot.display.y) / s), w: Math.round(r.width / s), h: Math.round(r.height / s) });
-  look.windowImg = shot.window ? toImg(shot.window) : null;
+  const windowImg = shot.window ? toImg(shot.window) : null;
+  // The window's frame line is about 2 px: the cells it crosses end above it.
+  const edge = windowImg && windowImg.y + windowImg.h < img.height - 2 ? { y: windowImg.y + windowImg.h - 2, x0: windowImg.x, x1: windowImg.x + windowImg.w } : null;
+  const grid = inkGrid(img, CELL, edge);
+  const image = { width: img.width, height: img.height };
+  const look = { at: Date.now(), display: shot.display, dpi: shot.dpi ?? 1, window: shot.window, image, grid, norm };
+  look.windowImg = windowImg;
   look.empty = emptyAreas(grid);
   latest = look;
   dump(`${look.at}-look`, { display: look.display, dpi: look.dpi, window: look.window, image, empty: look.empty, norm }, shot.png);

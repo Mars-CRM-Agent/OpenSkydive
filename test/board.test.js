@@ -17,6 +17,8 @@ test("school maths in LaTeX or ASCII becomes the Unicode a paper uses", () => {
   assert.equal(mathText("\\sqrt{x-2}"), "√(x-2)");
   assert.equal(mathText("\\frac{22\\pi}{5}"), "22π/5");
   assert.equal(mathText("\\frac{x+1}{x-1}"), "(x+1)/(x-1)");
+  assert.equal(mathText("\\\\frac{1}{4}"), "1/4"); // escaped twice by the planner (Windows run, 2026-12-23)
+  assert.equal(mathText("\\\\sqrt{3}"), "√3");
   assert.equal(mathText("m(m-1)^2"), "m(m-1)²");
   assert.equal(mathText("x^{2}+y_1"), "x²+y₁");
   assert.equal(mathText("\\angle BAC = 132^\\circ"), "∠BAC = 132°");
