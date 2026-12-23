@@ -994,3 +994,7 @@
 "Could not reach OpenSkydive. Check your network and try again." = "无法连接 OpenSkydive，请检查网络后重试。";
 "Let connected agents control browsers" = "允许已连接的智能体控制浏览器";
 "Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this." = "通过 MCP 连接的智能体（Claude Code、Cursor 等）需要你在这里允许一次，才能在上面的浏览器里点击和输入。允许后会一直保留，直到你关闭。命令栏不需要这项授权。";
+"Apple speech heard no words · switched to %@, please speak again" = "Apple 语音未出字 · 已改用本机 %@，请再说一遍";
+"Microphone hears sound, but Apple speech produced no text. Download a local model or pick another engine in Settings › Voice." = "麦克风有声音，但 Apple 语音识别没有出字。请在设置 › 语音 下载本地模型或切换语音引擎。";
+"Get X-ASR" = "下载 X-ASR";
+"Open Settings › Voice" = "打开设置 › 语音";

@@ -805,6 +805,8 @@
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>無法連線到 OpenSkydive，請檢查網路後再試一次。</value></data>
   <data name="Voice_NeedsPlan" xml:space="preserve"><value>語音回饋需要登入並有方案</value></data>
   <data name="Voice_Unavailable" xml:space="preserve"><value>語音回饋暫時無法使用</value></data>
+  <data name="Voice_NoWords" xml:space="preserve"><value>麥克風有聲音，但 Windows 語音辨識沒有出字。請在 OpenSkydive 設定 › 語音 下載本機模型（如 X-ASR）或切換語音引擎。</value></data>
+  <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>Windows 語音未出字 · 已改用 {0}，請再說一遍</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>允許已連接的智慧代理控制瀏覽器</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。</value></data>
 </root>
