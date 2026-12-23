@@ -6,8 +6,9 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { nounOf } from "./act-text.js";
 import { spokenAnswer } from "./phrase.js";
+import { consentTimeoutMs, DEFAULT_MS } from "./timeout.js";
 
-export const TIMEOUT_MS = 60_000;
+export const TIMEOUT_MS = DEFAULT_MS;
 const APP_WAIT_MS = 2500; // the app reconnects within this after a service restart
 const REPEAT_MS = 30_000; // a payment just refused is not asked again for an outside client that retries at once
 const AFTER_QUESTION_MS = 300; // speech counts from this long after the question stopped playing
@@ -29,7 +30,7 @@ export class PaymentDeclined extends Error {
 }
 
 export class ConsentGate {
-  constructor({ log = () => {}, now = () => Date.now(), timeoutMs = TIMEOUT_MS, appWaitMs = APP_WAIT_MS } = {}) {
+  constructor({ log = () => {}, now = () => Date.now(), timeoutMs = consentTimeoutMs(), appWaitMs = APP_WAIT_MS } = {}) {
     Object.assign(this, { log, now, timeoutMs, appWaitMs });
     this.apps = new Set(); // the app's open streams
     this.current = null;
