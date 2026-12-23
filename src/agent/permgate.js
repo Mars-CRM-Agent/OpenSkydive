@@ -7,6 +7,7 @@
 import { platform } from "../platform/index.js";
 import { agentSettings } from "./settings.js";
 import { isCloud } from "../account/index.js";
+import { wantsShortcutChange } from "./shortcuts.js";
 
 const HEALTH_MS = 3000;
 
@@ -36,8 +37,10 @@ export async function permissionGap(client, os = platform) {
 }
 
 // Throws PermissionError when a run started now would plan on a hosted model without the approvals it needs.
-// `provider`: the provider the request names, if any. Runs an attached MCP agent decides spend no credits.
-export async function assertCanRun(runs, provider, os = platform) {
+// `provider`: the provider the request names, if any. Runs an attached MCP agent decides spend no credits,
+// and in-place OpenSkydive shortcut changes do not touch other apps or capture the screen.
+export async function assertCanRun(runs, provider, os = platform, instruction = "") {
+  if (instruction && wantsShortcutChange([{ role: "user", content: instruction }])) return;
   const rt = runs.rt;
   const settings = agentSettings(rt);
   if (runs.channel?.delegates?.(settings, provider)) return;
