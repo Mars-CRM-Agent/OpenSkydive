@@ -35,6 +35,7 @@ struct VoicePicker: View {
             Text("Mars speaks in this voice. You can also just say \"switch to a female voice\", \"switch to a male voice\" or a voice's name, such as \"switch to Cedar\". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        .id("voices")
         .onAppear { output.refresh() }
     }
 }

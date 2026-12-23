@@ -99,12 +99,20 @@ struct SettingsPage<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        Form {
-            Section { SettingsPageHeader(pane: pane) }
-            content
+        ScrollViewReader { proxy in
+            Form {
+                Section { SettingsPageHeader(pane: pane) }
+                content
+            }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .task {
+                // `--settings-section <id>` scrolls to that section once (scripted screenshots, e.g. "voices").
+                guard let i = CommandLine.arguments.firstIndex(of: "--settings-section"), i + 1 < CommandLine.arguments.count else { return }
+                try? await Task.sleep(for: .milliseconds(600))
+                proxy.scrollTo(CommandLine.arguments[i + 1], anchor: .top)
+            }
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
     }
 }
 
