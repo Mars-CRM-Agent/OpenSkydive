@@ -90,6 +90,8 @@ test("Windows: process start times are read once per pid", () => {
   assert.equal(w.processStart(77), "2026-12-16T01:02:03.0000000Z");
   assert.equal(w.processStart(77), "2026-12-16T01:02:03.0000000Z");
   assert.equal(calls, 1);
+  assert.equal(w.processStart(77, { fresh: true }), "2026-12-16T01:02:03.0000000Z");
+  assert.equal(calls, 2);
   assert.equal(win({ runSync: () => { throw new Error("gone"); } }).processStart(5), null);
 });
 

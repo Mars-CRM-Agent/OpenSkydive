@@ -198,12 +198,11 @@ test("ps start time is cached across polls, trimmed, and re-verified fresh befor
   // Many 20ms polls ran, yet pid 101 was only queried once (cached for 10s) and self once on entry.
   assert.equal(calls.filter((p) => p === 101).length, 1, `expected 1 ps for holder 101, got ${calls.filter((p) => p === 101).length}`);
 
-  // Holder exits: killCheck returns false -> dropped without any extra ps for 101; waiter re-verifies self fresh before tryHold.
-  const callsBeforeExit = calls.length;
+  // Holder exits: killCheck returns false -> dropped without any extra ps for 101, and waiter acquires cleanly.
   alivePids.delete(101);
   const release = await waiter;
   assert.equal(calls.filter((p) => p === 101).length, 1, "dead holder needed no ps call");
-  assert.ok(calls.length > callsBeforeExit, "re-verified without cache before acquiring lock");
+  assert.equal(calls.filter((p) => p === process.pid).length, 1, "self pid queried only once on entry");
   release();
 });
 
@@ -277,7 +276,8 @@ test("a waiter killed mid-wait is dropped and later waiters proceed in order", a
   await new Promise((ok) => setTimeout(ok, 150));
 
   const procC = holder(dir, out, "C", 50);
-  await new Promise((ok) => setTimeout(ok, 150));
+  // Wait for B and C to stamp their tickets (PowerShell startOf on Windows takes ~400 ms per process).
+  for (let i = 0; i < 100 && listQueue(dir).length < 3; i++) await new Promise((ok) => setTimeout(ok, 50));
   assert.equal(listQueue(dir).length, 3, "A, B, C all queued");
 
   procB.kill("SIGKILL");

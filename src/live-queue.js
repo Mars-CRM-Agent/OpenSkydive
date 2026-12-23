@@ -38,7 +38,7 @@ const readFile = (path) => {
 const readJson = (path) => readFile(path)?.data ?? null;
 
 // The process start time guards against pid reuse: a ticket is live only while the same process runs.
-export function startOf(pid) { return normStart(platform.processStart(pid)); }
+export function startOf(pid, opts) { return normStart(platform.processStart(pid, opts)); }
 const SEP = platform.heldSeparator;
 
 function isPidAlive(pid) {
@@ -47,8 +47,9 @@ function isPidAlive(pid) {
 
 function alive(t, opts = {}, filePath = null, raw = null) {
   if (!t || typeof t.pid !== "number") return false;
-  const { cache, seenFiles, cacheMs = START_CACHE_TTL_MS, fresh = false, getStart = startOf, now = Date.now, killCheck = isPidAlive } = opts;
+  const { cache, seenFiles, cacheMs = START_CACHE_TTL_MS, fresh = false, getStart = startOf, now = Date.now, killCheck = isPidAlive, selfStart = null } = opts;
   const want = normStart(t.start);
+  if (selfStart && t.pid === process.pid && want === selfStart) return true;
   const key = want ? `${t.pid}\0${want}` : null;
   if (!killCheck(t.pid)) {
     if (cache && key) cache.delete(key);
@@ -66,7 +67,7 @@ function alive(t, opts = {}, filePath = null, raw = null) {
     const hit = cache.get(key);
     if (hit !== undefined && (now() - hit) < cacheMs) return true;
   }
-  const cur = normStart(getStart(t.pid));
+  const cur = normStart(getStart(t.pid, { fresh: true }));
   if (cur === want) {
     if (cache) cache.set(key, now());
     return true;
@@ -82,6 +83,7 @@ export function listQueue(dir = QUEUE_DIR, opts = {}) {
   try { names = readdirSync(dir).filter((n) => n.endsWith(".json")).sort(); } catch { return []; }
   const out = [];
   for (const name of names) {
+    if (opts.until && name > opts.until) break;
     const p = join(dir, name);
     const entry = readFile(p);
     if (!entry) continue;
@@ -126,10 +128,11 @@ function heldByAncestor(dir, opts = {}) {
 export async function enterLiveQueue(label, { dir = QUEUE_DIR, pollMs = 500, log = (m) => console.error(m), signals = true, startCacheMs = START_CACHE_TTL_MS, getStart = startOf, now = Date.now, killCheck = isPidAlive } = {}) {
   const cache = new Map();
   const seenFiles = new Map();
-  const checkOpts = { cache, seenFiles, cacheMs: startCacheMs, getStart, now, killCheck };
-  if (heldByAncestor(dir, checkOpts)) return () => {};
+  const baseOpts = { cache, seenFiles, cacheMs: startCacheMs, getStart, now, killCheck };
+  if (heldByAncestor(dir, baseOpts)) return () => {};
   mkdirSync(dir, { recursive: true });
   const myStart = normStart(getStart(process.pid));
+  const checkOpts = { ...baseOpts, selfStart: myStart };
   const ticket = { pid: process.pid, start: myStart, label, cwd: process.cwd(), at: new Date().toISOString() };
   const name = `${String(Date.now()).padStart(13, "0")}-${process.pid}.json`;
   const path = join(dir, name);
@@ -163,8 +166,8 @@ export async function enterLiveQueue(label, { dir = QUEUE_DIR, pollMs = 500, log
     if (i < 0) { release(); throw new Error(`live queue ticket ${path} vanished`); }
     const h = holderOf(dir, checkOpts);
     if (i === 0 && !h) {
-      // Re-verify head and holder without cache before acquiring the lock.
-      const freshOpts = { ...checkOpts, fresh: true };
+      // Re-verify tickets up to self and holder without cache before acquiring the lock.
+      const freshOpts = { ...checkOpts, fresh: true, until: name };
       const fq = listQueue(dir, freshOpts);
       const fi = fq.findIndex((t) => t.name === name);
       if (fi < 0) { release(); throw new Error(`live queue ticket ${path} vanished`); }
