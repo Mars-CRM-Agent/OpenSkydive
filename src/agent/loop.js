@@ -20,7 +20,7 @@ import { stepNote } from "../action-result.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../config.js";
 import { RealtimeBrain } from "./realtime.js";
 import { videoFor } from "./video.js";
-import { Thread, withContext } from "./thread.js";
+import { Thread, withContext, ASK_LEAD } from "./thread.js";
 import { limitsFor, shrinkOn413 } from "./projection.js";
 import { Shots, quotesPixels } from "./shots.js";
 import { Verifier, highRiskStop, judgeOf, notDoneClaim, withBrowserNotice } from "./verify.js";
@@ -131,7 +131,7 @@ export class AgentRun {
     }
     this.video = videoFor(this.brain, this.rt); installSpeedups(this); // live frames of the app being worked on (video.js); switched-on speedups (closing.js)
     const seen = this.screen ? await this.screen().catch(() => "") : "";
-    t.push({ role: "user", content: (seen ? `${seen}\n` : "") + withContext(this.instruction, this.context) }, { kind: "instruction", run: this.id });
+    const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + said }, { kind: "instruction", run: this.id });
     this.status("planning");
     const budget = new Budget(this.maxTurns);
     for (let turn = 1; ; turn++) {
@@ -156,7 +156,7 @@ export class AgentRun {
       try {
         await this.video?.flush();
         r = await this.brain.turn({
-          messages: this.view(), tools: this.tools(), signal,
+          messages: this.view(), tools: this.tools(), toolChoice: turn === 1 && askFirst ? "none" : undefined, signal,
           onThought: () => { if (!thinking) { thinking = true; this.status("thinking"); } },
           onText: (delta) => this.emit({ type: "text", delta }),
           onRetry: (r) => this.status(...retryStatus(r)),
@@ -267,7 +267,7 @@ export class AgentRun {
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
       else if (p.forward || p.mark) out = { text: p.mark ? await markScreen({ args: p.mark, context: this.context, emit: this.emit, points: this.rt.points }) : await forwardPoints(this.rt.points, p.forward) };
-      else if (p.native) out = await runNativeTool(p.native.name, p.native.args, { rt: this.rt });
+      else if (p.native) out = await runNativeTool(p.native.name, p.native.args, { rt: this.rt, run: this, signal });
       else if (p.observe) out = await this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, label: `OpenSkydive observe ${p.observe.app}` });
       else out = await this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, label: `OpenSkydive ${name} ${p.plan.app}` });
     } catch (e) {

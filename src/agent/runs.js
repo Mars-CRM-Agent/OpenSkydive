@@ -227,7 +227,7 @@ export class RunManager {
   // with reasoning off; the task in progress and the agent's last reply give the take its context.
   // `options` { rewrite, vocabulary }: the same call also returns the take cleaned up (intent.js).
   async intent(text, options = {}) {
-    if (this.early.matching(text)) { this.rt.log?.("agent intent instruction by early action 0ms"); return { instruction: true, reason: "its first words were already acted on", by: "early" }; }
+    const { early, verdict: fast } = this.early.shortcut(text, options); if (fast) return fast; // early.js: a lead already acted on
     let brain = null;
     if (this.brains.intent) brain = this.brains.intent();
     else {
@@ -246,7 +246,7 @@ export class RunManager {
     const lastAnswer = a?.result?.text ?? this.memory.load().at(-1)?.answer ?? null;
     const t0 = Date.now();
     const before = this.heldTake.take();
-    const verdict = await classifyIntent(brain, text, { running, lastAnswer, before }, options);
+    const verdict = await classifyIntent(brain, text, { running, lastAnswer, before }, options).then((v) => (early ? { ...v, instruction: true } : v));
     if (!verdict.instruction && verdict.by === "model") this.heldTake.hold(text);
     this.rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
     return verdict;
