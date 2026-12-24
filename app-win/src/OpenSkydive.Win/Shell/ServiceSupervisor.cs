@@ -181,9 +181,10 @@ public sealed partial class ServiceSupervisor : IDisposable
             Directory.CreateDirectory(AppPrefs.StateDir);
             AppendLog(logPath, $"[{DateTime.Now:O}] spawn: {node} \"{script}\" serve --port {Port}");
             proc.OutputDataReceived += (_, e) => AppendLog(logPath, e.Data);
-            proc.ErrorDataReceived += (_, e) => AppendLog(logPath, e.Data);
+            proc.ErrorDataReceived += (_, e) => { AppendLog(logPath, e.Data); NoteFatal(e.Data); };
             proc.Exited += (_, _) => OnChildExited(proc);
 
+            _lastFatal = null;
             proc.Start();
             ChildJob.Adopt(proc);
             proc.BeginOutputReadLine();
@@ -228,7 +229,7 @@ public sealed partial class ServiceSupervisor : IDisposable
         _child = null;
         if (_cts.IsCancellationRequested) return;
         AppendLog(Path.Combine(AppPrefs.StateDir, "service-host.log"), $"[{DateTime.Now:O}] exited: code {code}");
-        SetState(ServiceMode.Down, Loc.Format("Service_Exited", code));
+        SetState(ServiceMode.Down, ExitReason(code));
         if (code == PortInUse && MoveToFreePort()) return;
         var delay = code == 0 ? 0.3 : _restartDelaySec;
         if (code != 0) _restartDelaySec = Math.Min(_restartDelaySec * 2, 60.0);
@@ -268,12 +269,6 @@ public sealed partial class ServiceSupervisor : IDisposable
         catch { }
         _child = null;
         _stopping = false;
-    }
-
-    public void RestartOwnedService()
-    {
-        StopOwnedService();
-        Spawn();
     }
 
     private void SetState(ServiceMode mode, string reason)
