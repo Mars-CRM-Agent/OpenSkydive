@@ -104,7 +104,7 @@ final class PermissionStatus: ObservableObject {
     }
 
     func refresh() {
-        let now = Dictionary(uniqueKeysWithValues: Permission.allCases.map { ($0, $0.granted) })
+        let now = Self.preview ?? Dictionary(uniqueKeysWithValues: Permission.allCases.map { ($0, $0.granted) })
         if (granted[.screen] == false && now[.screen] == true)
             || (granted[.accessibility] == false && now[.accessibility] == true) {
             // A helper started before a grant (or by an older LaunchServices launch) restarts to pick it up.
@@ -115,4 +115,13 @@ final class PermissionStatus: ObservableObject {
 
     var allGranted: Bool { Permission.allCases.allSatisfy { granted[$0] == true } }
     var requiredGranted: Bool { granted[.screen] == true && granted[.accessibility] == true }
+
+    /// `--preview-granted screen,accessibility,microphone` with `--show onboarding`: those approvals are drawn as granted,
+    /// for scripted screenshots of the permissions page. Never read in a normal launch.
+    private static let preview: [Permission: Bool]? = {
+        let args = CommandLine.arguments
+        guard args.contains("--show"), let i = args.firstIndex(of: "--preview-granted"), i + 1 < args.count else { return nil }
+        let on = Set(args[i + 1].split(separator: ",").map(String.init))
+        return Dictionary(uniqueKeysWithValues: Permission.allCases.map { ($0, on.contains($0.rawValue)) })
+    }()
 }
