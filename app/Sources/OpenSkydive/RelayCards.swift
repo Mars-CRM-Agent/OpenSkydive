@@ -29,7 +29,12 @@ struct RelayCardsSection: View {
             }
             HStack {
                 Button { editing = RelayEdit(others: names) } label: { Label("Add a relay", systemImage: "plus") }.buttonStyle(.borderedProminent)
-                Button { editing = RelayEdit.openai(others: names) } label: { Label("Connect OpenAI", systemImage: "key") }
+                Button { editing = RelayEdit.openai(others: names) } label: {
+                    HStack(spacing: 5) {
+                        BrandGlyph(name: "openai")
+                        Text("Connect OpenAI")
+                    }
+                }
                 Button { agentOpen.toggle() } label: { Label("Let an agent set it up", systemImage: "sparkles") }
                 Spacer()
                 if let failure { Text(verbatim: failure).font(.caption).foregroundStyle(.red) }
@@ -152,5 +157,21 @@ struct RelayTestNote: View {
             }
         }
         .font(.caption).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Official monochrome brand mark from app/Resources/Brands inside a crisp white rounded mini-tile
+/// (matching BrandTile) so it stays sharp and legible in both light and dark modes without distortion.
+private struct BrandGlyph: View {
+    let name: String
+
+    var body: some View {
+        if let url = Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "Brands"),
+           let img = NSImage(contentsOf: url) {
+            Image(nsImage: img).resizable().interpolation(.high).scaledToFit().padding(1.5)
+                .frame(width: 15, height: 15)
+                .background(RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(.white))
+                .overlay(RoundedRectangle(cornerRadius: 3.5, style: .continuous).strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
+        }
     }
 }

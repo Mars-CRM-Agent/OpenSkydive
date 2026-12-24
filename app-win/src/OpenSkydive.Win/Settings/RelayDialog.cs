@@ -122,10 +122,19 @@ internal static class RelayDialog
         body.Children.Add(testRow);
         body.Children.Add(result);
 
+        var titleText = editing ? Loc.Format("Relay_EditTitle", existing!.Name) : Loc.T("Relay_Add");
+        object dialogTitle = titleText;
+        if (preset && existing?.Format == "openai")
+        {
+            var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+            header.Children.Add(VoiceParts.BrandTile("openai"));
+            header.Children.Add(new TextBlock { Text = titleText, VerticalAlignment = VerticalAlignment.Center });
+            dialogTitle = header;
+        }
         var dialog = new ContentDialog
         {
             XamlRoot = xamlRoot, RequestedTheme = ElementTheme.Dark,
-            Title = editing ? Loc.Format("Relay_EditTitle", existing!.Name) : Loc.T("Relay_Add"),
+            Title = dialogTitle,
             Content = new ScrollViewer { Content = body, MaxHeight = 560 },
             PrimaryButtonText = Loc.T("Relay_SaveUse"), SecondaryButtonText = Loc.T("Relay_Save"), CloseButtonText = Loc.T("Relay_Cancel"),
             DefaultButton = ContentDialogButton.Primary,
