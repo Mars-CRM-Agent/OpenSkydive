@@ -142,3 +142,28 @@ test("the fill-in plays under the silent generation's number while the live voic
   v.hear({}, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: "LIVE2" } }] } } });
   assert.deepEqual(cast.filter((e) => e.audio).map((e) => [e.gen, e.audio]), [[2, "LIVE"], [1, "FILL"], [2, "LIVE2"]]);
 });
+
+test("an interrupted generation's partial words do not mute the replacement generation as a repeat", () => {
+  const cast = [];
+  const v = new VoiceOut({ cast: (ev) => cast.push(ev), runOf: () => "r1" });
+  v.hear({}, audio("A1"));
+  v.hear({}, said("画面上有快捷指令和浏览器"));
+  v.hear({}, { serverContent: { interrupted: true } });
+  v.hear({}, { serverContent: { turnComplete: true } });
+  v.hear({}, audio("B1"));
+  v.hear({}, said("画面上有快捷指令和浏览器，还有终端。"));
+  v.hear({}, audio("B2"));
+  assert.deepEqual(cast.filter((e) => e.flush).map((e) => [e.gen, e.flush]), [[1, "interrupted"]]);
+  assert.deepEqual(cast.filter((e) => e.audio).map((e) => [e.gen, e.audio]), [[1, "A1"], [2, "B1"], [2, "B2"]]);
+});
+
+test("an interruption while a fill-in is in flight drops its late audio instead of overlapping", () => {
+  const cast = [];
+  const v = new VoiceOut({ cast: (ev) => cast.push(ev), runOf: () => "r1", unvoiced: () => {} });
+  v.hear({}, said("画面上是终端。"));
+  v.hear({}, { serverContent: { generationComplete: true } });
+  v.hear({}, { serverContent: { interrupted: true } });
+  assert.equal(v.isFlushed("r1", 1), true);
+  assert.equal(v.fill("r1", 1, "LATE"), false);
+  assert.deepEqual(cast.filter((e) => e.audio), []);
+});
