@@ -57,13 +57,14 @@ const show = async (page) => {
   await sleep(1500);
 };
 const find = async (label) => {
+  let seen = "";
   for (let t = 0; t < 6; t++) {
-    const seen = (await call("observe", { app })).content.map((x) => x.text ?? "").join("\n");
+    seen = (await call("observe", { app })).content.map((x) => x.text ?? "").join("\n");
     const i = Number(new RegExp(`^\\s*(\\d+) (?:standard )?button "?${label}"?`, "m").exec(seen)?.[1]), box = Number(/^\s*(\d+) text (?:entry )?area/m.exec(seen)?.[1]);
     if (Number.isFinite(i)) return { i, box };
     await sleep(700);
   }
-  throw new Error(`no ${label} button in ${app}`);
+  throw new Error(`no ${label} button in ${app}; it showed:\n${seen.slice(0, 600)}`);
 };
 
 const rows = [];
