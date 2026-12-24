@@ -34,6 +34,7 @@ import { TokenStore, authenticateRequest, defaultTokensPath, httpErrorJson } fro
 import { claimRuntime, releaseRuntime, runtimePath, runtimeRecord } from "./runtime-file.js";
 import { marsBridge } from "./pair/routes.js";
 import { creditsSource } from "./account/credits-source.js";
+import { setShortcutPort } from "./agent/shortcuts.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
 const SELF_CLIENT = /^openskydive$/i;
@@ -201,6 +202,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   // runtime.json once listening (docs/clients/discovery.md): the real port, for apps that look for the service.
   const runtimeFile = runtimePath(platform.stateDir());
   http.listen(port, host, () => {
+    setShortcutPort(http.address()?.port ?? port);
     rt.log(`app: listening on http://${host}:${port}/mcp`);
     claimRuntime(runtimeFile, runtimeRecord({ port: http.address().port, host, started, serviceVersion: VERSION }), { log: rt.log })
       .catch((e) => rt.log(`runtime.json: not written: ${e.message}`));

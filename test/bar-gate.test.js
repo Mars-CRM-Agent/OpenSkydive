@@ -195,3 +195,67 @@ test("bar runs: refused in mainland China on a Google live planner at submit; a 
     assert.equal(continued, "bar-run");
   } finally { stop(); await t.close(); }
 });
+
+test("bar submit: the paired app gets the user's words first, and again on reconnect with Last-Event-ID", async () => {
+  const t = await startBridge();
+  const stop = appAnswers(t);
+  try {
+    const a = await pair(t), b = await pair(t);
+    const ea = await listen(t, a.token), eb = await listen(t, b.token);
+    const bar = await openBar(t, a.token);
+    const session = t.bridge.bars.sessions.get(bar.body.bar_session);
+    const started = [];
+    t.bridge.runner.start = function (s, instruction) { // the gated start without a planner: own + instruction, then a step
+      const id = `run-${started.length + 1}`; started.push(id);
+      this.events.own(s.owner, id);
+      this.runs.publish({ type: "instruction", run_id: id, bar_session: s.id, text: instruction, t: 1 });
+      this.runs.publish({ type: "step", run_id: id, app: "Calculator", action: "click" });
+      return { id };
+    };
+    const real = (await import("../src/bar/runner.js")).BarRunner.prototype.start.toString();
+    assert.ok(real.indexOf("events.own") < real.indexOf("run.start("), "owned before the run starts, so no first event is lost");
+    assert.ok(real.indexOf('type: "instruction"') < real.indexOf("run.start("), "the words go out before the run's own events");
+    const r = await t.call("POST", "/ui/bar/submit", { body: { bar_session: session.id, instruction: "打开计算器算 12×34" }, headers: t.uiHeaders });
+    assert.equal(r.status, 200);
+    await sleep(40);
+    const mine = ea.got.filter((e) => e.run_id === "run-1");
+    assert.equal(mine[0].type, "instruction");
+    assert.deepEqual([mine[0].text, mine[0].bar_session], ["打开计算器算 12×34", session.id]);
+    assert.ok(!eb.got.some((e) => e.type === "instruction"), "another pairing never sees the words");
+    ea.close();
+    // Reconnect after the instruction: Last-Event-ID replays only what came after it.
+    const instr = t.runs.events.find((e) => e.type === "instruction");
+    const res = await fetch(`${t.base}/events`, { headers: { authorization: `Bearer ${a.token}`, "last-event-id": String(instr.seq - 1) } });
+    const reader = res.body.getReader(); let text = "";
+    for (let i = 0; i < 3 && !text.includes('"step"'); i++) text += new TextDecoder().decode((await reader.read()).value);
+    reader.cancel();
+    assert.match(text, /"type":"instruction"/);
+    assert.match(text, new RegExp(`id: ${instr.seq}\\n`));
+    eb.close();
+  } finally { stop(); await t.close(); }
+});
+
+test("gate: a step on a secure field never carries the typed text to the approving app", async () => {
+  const t = await startBridge({ approvalMs: 2000 });
+  const stop = appAnswers(t);
+  try {
+    const a = await pair(t);
+    const bar = await openBar(t, a.token);
+    const session = t.bridge.bars.sessions.get(bar.body.bar_session);
+    const ev = await listen(t, a.token);
+    const info = { session, pending: new Map() };
+    const run = fakeRun(t, "run-secure");
+    run.latest.set("Safari", "5 secure text field Password");
+    t.bridge.runner.byRun.set(run.id, info);
+    t.bridge.events.own(a.id, run.id);
+    const held = t.bridge.runner.gate(run, info, "type_text", { app: "Safari", element: 5, text: "hunter2" });
+    await sleep(40);
+    const approval = ev.got.find((e) => e.type === "approval");
+    assert.equal(approval.secure_field, true);
+    assert.equal(approval.args.text, undefined);
+    assert.ok(!JSON.stringify(ev.got).includes("hunter2"));
+    await t.call("POST", "/agent/task/approve", { token: a.token, body: { run_id: run.id, approval_id: approval.approval_id, allow: false } });
+    assert.match(await held, /not run/);
+    ev.close();
+  } finally { stop(); await t.close(); }
+});

@@ -22,15 +22,15 @@
   "shown_seconds": 16.5
  },
  "game-2048": {
-  "clip": "game-2048-28113c99",
-  "gif": "game-2048-944817aa.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-944817aa.gif",
-  "bytes": 1786893,
+  "clip": "game-2048-c1c533bb",
+  "gif": "game-2048-258596d2.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-258596d2.gif",
+  "bytes": 912732,
   "width": 720,
   "fps": 10,
-  "speed": 7,
-  "source_seconds": 93.3,
-  "shown_seconds": 15.8
+  "speed": 3,
+  "source_seconds": 35.4,
+  "shown_seconds": 14.3
  },
  "html-page": {
   "clip": "html-page-6c3f629f",

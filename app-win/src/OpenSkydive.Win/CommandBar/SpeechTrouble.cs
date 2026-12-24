@@ -14,8 +14,6 @@ public enum SpeechTrouble
     NoMic,
     /// <summary>No recognizer or speech pack serves the language, or any other start failure.</summary>
     NoRecognizer,
-    /// <summary>Microphone hears speech-level audio, but Windows speech produced no text (issue #136).</summary>
-    NoWords,
 }
 
 /// <summary>Maps start failures of Windows speech to a <see cref="SpeechTrouble"/> and to steps the user can take.</summary>
@@ -49,7 +47,6 @@ public static class SpeechTroubles
         SpeechTrouble.NoMic => 3,
         SpeechTrouble.OnlineSpeechOff => 2,
         SpeechTrouble.NoRecognizer => 1,
-        SpeechTrouble.NoWords => 1,
         _ => 0,
     };
 
@@ -64,7 +61,6 @@ public static class SpeechTroubles
             SpeechTrouble.MicDenied => Loc.T("Voice_MicDenied"),
             SpeechTrouble.NoMic => Loc.T("Voice_NoMic"),
             SpeechTrouble.OnlineSpeechOff => Loc.T("Voice_OnlineSpeechOffLocal"),
-            SpeechTrouble.NoWords => Loc.T("Voice_NoWords"),
             _ => Loc.Format("Voice_NoRecognizer", languageName),
         };
         return Code(detail) is { } code ? $"{text} ({code})" : text;

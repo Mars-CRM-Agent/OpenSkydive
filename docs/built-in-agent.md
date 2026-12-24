@@ -165,6 +165,19 @@ the built-in planner's provider. The run's `final` text says what changed, in th
   apps play it (macOS `SpeechOutput.swift`, AVAudioEngine; Windows `SpeechOutput.cs`, winmm), stop it when the
   user talks over it, and stay silent while voice feedback is off (speaker button, Settings > Voice, "别说话了").
   The Doubao start signal (`doubao-cue.js`) is a shipped clip made with Doubao speech synthesis, not `say`.
+  A live generation that ends with words but no audio (Gemini Live sent only its output transcription in 6 of 9
+  Windows runs on 2026-12-22) is spoken through the speech route instead, in the same voice
+  (`VoiceOut.unvoiced`, `SpokenLines.unvoiced`), so live video never goes silent while the account can speak.
+- **Voices.** `src/agent/voiceconf.js` holds the catalog (Mars Live's ids and names: 极光 Aurora, 雪松 Cedar, …,
+  each with a gender and a style) and `config.json` `agent.voice.name` the one picked; without a pick the default
+  (极光, female) speaks. The account server's `GET /api/openskydive/v1/speech/voices` says which voices it offers:
+  the 8 Gemini voices (4 female, 4 male), or Doubao voices only where no Gemini voice is offered (mainland China).
+  The speech route speaks the picked voice and falls back to a Doubao voice of the same gender only when Gemini
+  fails; with live video, Gemini Live gets the same voice through `speechConfig`. Settings > Voice > Voices (macOS
+  `VoicePicker.swift`, Windows `VoicePane.Voices.cs`) and the voice menu list them by name, gender and provider
+  with a free preview (`POST /agent/voice/preview`); `GET`/`POST /agent/voice` read and store the pick. The user
+  can also say "换成女声", "换成男声" or a voice's name: `change_settings` `voice_name` (`appsettings.js`) stores it
+  and the next line already speaks in it. The pick survives a restart (it is in `config.json`).
 
 
 ## Playbooks

@@ -91,6 +91,7 @@ public sealed partial class ShellApp : IDisposable
         OpenSkydive.CommandBar.CreditsWatch.OpenPlans = () => _dispatcher.TryEnqueue(() => ShowSurface("plans", []));
         if (!scripted) OpenSkydive.CommandBar.CreditsWatch.Start(_dispatcher);
         if (!scripted) NoticeWindow.StartPolling(_dispatcher, ShowSupport);
+        if (!scripted && AppPrefs.Shared.VoiceKeyMigrationNoticePending) _dispatcher.TryEnqueue(ShowVoiceKeyNotice);
         _updates.OnPrepareQuit = () =>
         {
             // The single-instance lock stays held until the process exits (Quit), so a launch while the service
@@ -270,6 +271,9 @@ public sealed partial class ShellApp : IDisposable
             case "update":
                 _updates.PreviewBanner();
                 break;
+            case "voice-key-notice":
+                ShowVoiceKeyNotice();
+                break;
             case "hud":
                 CommandBar.Show(takeFocus: false);
                 break;
@@ -366,12 +370,51 @@ public sealed partial class ShellApp : IDisposable
         _supportWindow.Activate();
     }
 
+    private VoiceKeyNoticeBanner? _voiceKeyNotice;
+    private bool _voiceKeyNoticeQueued;
+
+    public void ShowVoiceKeyNotice()
+    {
+        if (!string.Equals(AppPrefs.Shared.VoiceKey, ActiveHotkeys.DefaultVoiceKey, StringComparison.OrdinalIgnoreCase)
+            && !Environment.GetCommandLineArgs().Contains("voice-key-notice", StringComparer.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        // Queue behind UpdateBanner so the two bottom-right notices never overlap.
+        if (_updateBanner != null)
+        {
+            _voiceKeyNoticeQueued = true;
+            return;
+        }
+        if (_voiceKeyNotice == null)
+        {
+            _voiceKeyNotice = new VoiceKeyNoticeBanner();
+            _voiceKeyNotice.Closed += (_, _) => _voiceKeyNotice = null;
+        }
+        _voiceKeyNotice.ShowNoActivate();
+    }
+
     public void ShowUpdateBanner()
     {
+        // If the migration notice is visible, defer it until the update banner closes so they never stack on the same spot.
+        if (_voiceKeyNotice != null)
+        {
+            _voiceKeyNoticeQueued = AppPrefs.Shared.VoiceKeyMigrationNoticePending;
+            _voiceKeyNotice.Close();
+            _voiceKeyNotice = null;
+        }
         if (_updateBanner == null)
         {
             _updateBanner = new UpdateBanner(_updates);
-            _updateBanner.Closed += (_, _) => _updateBanner = null;
+            _updateBanner.Closed += (_, _) =>
+            {
+                _updateBanner = null;
+                if (_voiceKeyNoticeQueued)
+                {
+                    _voiceKeyNoticeQueued = false;
+                    _dispatcher.TryEnqueue(ShowVoiceKeyNotice);
+                }
+            };
         }
         _updateBanner.ShowNoActivate();
     }

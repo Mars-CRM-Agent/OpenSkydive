@@ -16,6 +16,7 @@ import { ApiError } from "../pair/guard.js";
 import { googleRealtime } from "./region.js";
 
 export const APPROVAL_MS = 60_000;
+const withoutText = (args) => { const { text, ...rest } = args ?? {}; return rest; };
 const READS = new Set(["observe", "wait_for", "product_docs"]);
 const BLOCKED = new Set(["fill_password", "change_settings"]); // never from a paired app's bar (contract §5: passwords)
 export const BAR_TOOLS = new Set(AGENT_TOOLS.map((t) => t.function?.name ?? t.name).filter((n) => n && !BLOCKED.has(n)));
@@ -52,12 +53,16 @@ export class BarRunner {
     });
     // Mainland China: no spoken feedback through Gemini TTS; a Doubao realtime planner speaks with its own voice.
     Object.assign(run, { provider: p.name, speak: false, live: !!p.realtime, barSession: session.id });
+    // Owned before the run starts, so its first events reach the paired app live. The words the user sent go out as
+    // the run's first event (seq'd, so a reconnect with Last-Event-ID replays them): the app that opened the bar can
+    // file the whole exchange in its own conversation (contract §3: input, steps, final).
+    this.events.own(session.owner, id);
+    runs.publish({ type: "instruction", run_id: id, bar_session: session.id, text: instruction, t: Date.now() });
     run.closed = run.start(busy?.closed).then(() => { this.clear(info, "the run ended"); run.release(); });
     this.byRun.set(id, info);
     if (this.byRun.size > 50) this.byRun.delete(this.byRun.keys().next().value);
     runs.runs.set(id, run);
     runs.active = run;
-    this.events.own(session.owner, id);
     return run;
   }
 
@@ -68,10 +73,12 @@ export class BarRunner {
     if (!rec || rec.revoked_at) return "the step was not run: the pairing was revoked";
     if (!this.events.connected(owner)) return `the step was not run: ${info.session.client_name} is not connected to approve it`;
     const state = run.latest?.get(args?.app) ?? null;
+    const secure = name === "type_text" && /secure text field/i.test(state ?? "");
     const approval = {
-      approval_id: randomUUID(), name, args, app: args?.app ?? null, bar_session: info.session.id,
+      // Contract §5: a step on a secure field never carries the typed text to the approving app.
+      approval_id: randomUUID(), name, args: secure ? withoutText(args) : args, app: args?.app ?? null, bar_session: info.session.id,
       target: name === "click" ? elementLine(state, args?.element) : null,
-      secure_field: name === "type_text" && /secure text field/i.test(state ?? ""), expires_in: this.approvalMs / 1000,
+      secure_field: secure, expires_in: this.approvalMs / 1000,
     };
     const answer = await new Promise((resolve) => {
       const done = (a) => { clearTimeout(timer); signal?.removeEventListener("abort", abort); offClose(); resolve(a); };

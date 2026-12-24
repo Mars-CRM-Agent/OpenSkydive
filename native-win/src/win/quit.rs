@@ -26,9 +26,10 @@ fn obj(v: Value) -> Map<String, Value> {
     }
 }
 
-/// `{pid}` of the running app, 0 when it is not running.
+/// Running process identity, or pid 0. An unpackaged app may have no AUMID.
 pub fn pid(raw: &str) -> OpResult {
-    Ok(obj(json!({ "pid": apps::find_running(raw)?.map(|a| a.pid).unwrap_or(0) })))
+    let Some(app) = apps::find_running(raw)? else { return Ok(obj(json!({ "pid": 0 }))) };
+    Ok(obj(json!({ "pid": app.pid, "image": app.image, "aumid": apps::aumid_of(app.pid) })))
 }
 
 fn exited(pid: u32) -> bool {

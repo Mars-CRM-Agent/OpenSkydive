@@ -37,8 +37,9 @@ final class SpeechInput {
     private var endpointed = false
     /// Seconds of quiet after a finished sentence that deliver the joined segments (VoicePause).
     private var basePause = VoicePause.standard
+    /// When the microphone last heard sound: speech that resumes holds delivery before any word is recognized.
     var sound = SoundGate()
-    private var silentWatch = SilentSpeechWatch()
+    /// The live text of the segment in progress (joinsSegments), empty once it is finalized.
     private var segment = ""
     /// When the recognizer last reported new words: a pause is measured from here, not from a finalization.
     private var lastWords = Date()
@@ -51,20 +52,12 @@ final class SpeechInput {
     private var silenceTimer: Timer?
     private var finalTimer: Timer?
     private var onEnd: ((String?, String?) -> Void)?
-    private var onNoWords: (() -> Void)?
-    private var finishing = false
-    private var userCanceled = false
     private var flush: () -> Void = {}
-
-    var hadSilentSpeech: Bool { silentWatch.hadSpeech() }
 
     func start(engine choice: SpeechEngine, vocabulary: [String] = [], continuous: Bool = false, pause: TimeInterval = VoicePause.standard,
                onPartial: @escaping (String) -> Void, onUtterance: @escaping (String) -> Void = { _ in },
-               onLevel: @escaping (CGFloat) -> Void, onNoWords: @escaping () -> Void = {}, onEnd: @escaping (String?, String?) -> Void) {
+               onLevel: @escaping (CGFloat) -> Void, onEnd: @escaping (String?, String?) -> Void) {
         self.onEnd = onEnd
-        self.onNoWords = onNoWords
-        finishing = false
-        userCanceled = false
         latest = ""
         committed = []
         streamingUtterances = false
@@ -72,7 +65,6 @@ final class SpeechInput {
         endpointed = false
         basePause = continuous ? VoicePause.clamp(pause) : 1.6 // a single take (push-to-talk, onboarding) keeps 1.6 s
         sound = SoundGate()
-        silentWatch.reset(enabled: false)
         keepsOpen = false
         segment = ""
         cutSent = false
@@ -97,7 +89,7 @@ final class SpeechInput {
         let failed: (String) -> Void = { message in onMain { $0.end(error: message) }() }
         let level: (CGFloat) -> Void = { value in
             DispatchQueue.main.async { onLevel(value) }
-            onMain { $0.sound.hear(value); $0.silentWatch.hear(value) }()
+            onMain { $0.sound.hear(value) }()
         }
         Task {
             // Only Apple needs Speech Recognition; Doubao and local models only need the microphone.
@@ -137,11 +129,9 @@ final class SpeechInput {
                     recognizer = AppleASR(locale: dictation, vocabulary: vocabulary, onPartial: partial,
                                           onUtterance: utterance, onFinished: finished, onError: failed)
                     joinsSegments = continuous
-                    silentWatch.reset(enabled: true)
                 } else if let legacy = LegacyASR(locale: locale, vocabulary: vocabulary, onPartial: partial,
                                                  onUtterance: utterance, onFinished: finished) {
                     recognizer = legacy
-                    silentWatch.reset(enabled: true)
                 } else {
                     end(error: String(ui: "Speech recognition is unavailable"))
                     return
@@ -194,7 +184,6 @@ final class SpeechInput {
 
     /// Live text after the last finalized utterance (streaming), or all of the take so far.
     private func heard(partial: String, onPartial: (String) -> Void) {
-        if !partial.isEmpty { silentWatch.noteWords() }
         // A partial emptied after a finalization is no new word: the pause still counts from the last one.
         if partial != segment, !partial.isEmpty { lastWords = Date() }
         segment = partial
@@ -207,7 +196,6 @@ final class SpeechInput {
     }
 
     private func heard(utterance: String, onPartial: (String) -> Void, onUtterance: (String) -> Void) {
-        if !utterance.isEmpty { silentWatch.noteWords() }
         lastActivity = Date()
         cutSent = false
         if streamingUtterances {
@@ -247,9 +235,6 @@ final class SpeechInput {
                 let quiet = Date().timeIntervalSince(self.lastChange)
                 if let heard = self.lastAudio, Date().timeIntervalSince(heard) > 3 {
                     self.end(error: String(ui: "The microphone stopped sending audio"))
-                } else if let elapsed = self.silentWatch.due() {
-                    Self.logNoWords(elapsed)
-                    self.endNoWords()
                 } else if self.latest.isEmpty && !self.keepsOpen && Date().timeIntervalSince(self.lastActivity) > 45 {
                     self.finishNow()
                 } else if self.joinsSegments {
@@ -275,7 +260,6 @@ final class SpeechInput {
 
     /// Ends the take and delivers what was heard. The recognizer gets up to 2 s to send its final text.
     func finishNow() {
-        finishing = true
         guard let recognizer else { end(error: nil); return }
         guard finalTimer == nil else { return }
         silenceTimer?.invalidate()
@@ -287,14 +271,7 @@ final class SpeechInput {
     }
 
     /// Ends the take without delivering it.
-    func stop() { userCanceled = true; onEnd = nil; onNoWords = nil; end(error: nil) }
-
-    private func endNoWords() {
-        let notify = onNoWords
-        onEnd = nil; onNoWords = nil
-        end(error: nil)
-        notify?()
-    }
+    func stop() { onEnd = nil; end(error: nil) }
 
     private func stopAudio() {
         if engine.isRunning { engine.stop() }
@@ -315,14 +292,9 @@ final class SpeechInput {
         lastAudio = nil
         // A start still waiting for access, and late callbacks of this take, see that it is over.
         generation += 1
-        let callback = onEnd, notifyNoWords = onNoWords
-        let wasFinishing = finishing, wasCanceled = userCanceled
-        finishing = false; userCanceled = false
-        onEnd = nil; onNoWords = nil
+        let callback = onEnd
+        onEnd = nil
         let heard = joinsSegments ? heardSoFar : latest
-        let silentEmpty = error == nil && !wasCanceled && wasFinishing && !joinsSegments && !keepsOpen && silentWatch.hadSpeech() && heard.isEmpty
-        silentWatch.reset(enabled: false)
-        if callback != nil, silentEmpty { notifyNoWords?(); return }
         callback?(error == nil ? heard : nil, error)
     }
 }

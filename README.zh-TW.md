@@ -32,7 +32,7 @@
 | # | 任務 | OpenSkydive | Skydive（ChatGPT App） | Freefall |
 |---|---|---|---|---|
 | 1 | [開啟深色模式](https://openskydive.bot/zh-TW/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 2 秒 ±4 | ✅ 10.0 秒 | ✅ 4.9 秒 |
-| 2 | [在 Chrome 裡玩 2048](https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ✅ 9.8 秒 | ✅ 89.3 秒 |
+| 2 | [在 Chrome 裡玩 2048](https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ✅ 9.8 秒 | ✅ 31.4 秒 |
 | 3 | [用文字編輯寫一個 HTML 頁面](https://openskydive.bot/zh-TW/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ✅ 30.4 秒 | ❌ 180.0 秒 |
 | 4 | [用 Pages 寫一封信](https://openskydive.bot/zh-TW/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 3.8 秒 | ✅ 10.2 秒 | ✅ 7.0 秒 |
 | 5 | [修改 Keynote 圖表](https://openskydive.bot/zh-TW/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme) | ✅ 4 秒 ±2 | ✅ 9.9 秒 | ❌ 180.8 秒 |
@@ -54,7 +54,7 @@
 
 > “Play 2048: press up, left, down, right five times.”
 
-<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-944817aa.gif" width="720" alt="在 Chrome 裡玩 2048：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 89.3 秒"></a><br><sub>OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 89.3 秒 · 7 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-28113c99.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-258596d2.gif" width="720" alt="在 Chrome 裡玩 2048：OpenSkydive、Skydive 與 Freefall 並排錄影。OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 31.4 秒"></a><br><sub>OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 31.4 秒 · 3 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4">高畫質影片</a> · <a href="https://openskydive.bot/zh-TW/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">任務頁</a></sub></p>
 
 ### 3. 用文字編輯寫一個 HTML 頁面
 
@@ -387,17 +387,17 @@ OpenSkydive 不需要帳號。登入後（設定 > 帳號 >「前往官網登入
 | 方式 / 模型 | US$1 約可用 | ¥10 約可用 | 一個日常任務 | 完成任務 |
 |---|---|---|---|---|
 | 自備 agent（MCP）/ 本機模型 | 免費 | 免費 | 免費 | — |
-| Mars-1.8 Ember（託管） | 25–35 分鐘 | 35–55 分鐘 | 約 4 點 | 8/10 |
-| Mars-2.0 Flare（託管，預設） | 6–10 分鐘 | 10–14 分鐘 | 約 15 點 | 9/9 |
-| Mars-2.0 Blaze（託管） | 4.5–6.5 分鐘 | 7–10 分鐘 | 約 31 點 | 9/9 |
+| Mars-1.8 Ember（託管） | 15–20 分鐘 | 20–30 分鐘 | 約 1.2 點 | 9/10 |
+| Mars-2.0 Flare（託管，預設） | 7.5–11 分鐘 | 11–17 分鐘 | 約 4.6 點 | 10/10 |
+| Mars-2.0 Blaze（託管） | 3.5–5.5 分鐘 | 5.5–8 分鐘 | 約 9.8 點 | 10/10 |
 | Mars-Live（託管即時影片） | 約 2 分鐘 | 約 3 分鐘 | 約 5 點 | 未重測 |
-| DeepSeek V4.1 Flash（自備 key，尖峰價，離峰加倍） | 55–80 分鐘 | 80–120 分鐘 | 約 ¥0.13 | 7/9 |
-| 豆包 Seed 2.1 Lite（自備 key） | 50–75 分鐘 | 75–115 分鐘 | 約 ¥0.04\* | 9/9 |
-| 豆包 Seed 2.2 Turbo（自備 key） | 30–45 分鐘 | 45–70 分鐘 | 約 ¥0.10\* | 8/9 |
-| Gemini 3.5 Flash-Lite（自備 key） | 30–45 分鐘 | 45–65 分鐘 | 約 ¥0.21 | 14/20 |
-| 豆包 Seed 2.1 Pro（自備 key） | 15–25 分鐘 | 25–40 分鐘 | 約 ¥0.06\* | 9/9 |
+| DeepSeek V4.1 Flash（自備 key，尖峰價，離峰加倍） | 50–75 分鐘 | 75–110 分鐘 | 約 ¥0.02 | 10/10 |
+| 豆包 Seed 2.1 Lite（自備 key） | 50–80 分鐘 | 80–120 分鐘 | 約 ¥0.02 | 10/10 |
+| 豆包 Seed 2.2 Turbo（自備 key） | 40–60 分鐘 | 60–85 分鐘 | 約 ¥0.04 | 10/10 |
+| Gemini 3.5 Flash-Lite（自備 key） | 45–65 分鐘 | 65–95 分鐘 | 約 ¥0.02 | 10/10 |
+| 豆包 Seed 2.1 Pro（自備 key） | 20–30 分鐘 | 30–45 分鐘 | 約 ¥0.05 | 10/10 |
 
-\*於 0.1.39 實測（新增原生 App 快速路徑工具，單任務花費顯著降低，每分鐘費率與 0.1.31 相近）。
+除 Mars-Live 外，全部模型於 2026-12-23 以同一版 OpenSkydive 0.1.39 服務實測，每個模型 10 次。
 
 ## 工具
 
