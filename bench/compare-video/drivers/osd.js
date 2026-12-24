@@ -9,7 +9,7 @@
 // OSD_INPUT=http keeps the earlier route: POST /agent with the planner's provider, the bar closed.
 import { OSD, closeOsdBar, hotkey } from "./common.js";
 import { focusedIn } from "../lib/ax.js";
-import { ENGLISH_INPUT, inputSource } from "../lib/mac.js";
+import { ENGLISH_INPUT, inputSource, windows } from "../lib/mac.js";
 import { applescript, cliclick, jxa, run, sleep, tryRun, until } from "../lib/sh.js";
 import { typeLiteral } from "../lib/typing.js";
 
@@ -25,29 +25,16 @@ async function copies() {
     .filter(([, , c]) => /\/OpenSkydive\.app\/Contents\/MacOS\/OpenSkydive(\s|$)/.test(c))
     .map(([, pid, c]) => ({ pid: Number(pid), mine: c === BIN || c.startsWith(`${BIN} `) }));
 }
-// Whether the bar shows: an accessibility window of the app that holds a text field. RunBadge and the result card are
-// panels of the same layer and about the same size (a size test took the result card for the bar, 2026-12-25).
-const BAR_OPEN = `ObjC.import('ApplicationServices');
-function run(argv) {
-  const app = $.AXUIElementCreateApplication(Number(argv[0]));
-  const get = (el, n) => { const r = Ref(); return $.AXUIElementCopyAttributeValue(el, $(n), r) === 0 ? ObjC.castRefToObject(r[0]) : null; };
-  const role = (el) => { const v = get(el, "AXRole"); return v ? ObjC.unwrap(v) : ""; };
-  const ws = get(app, "AXWindows");
-  for (let i = 0; ws && i < ws.count; i++) {
-    let level = [ws.objectAtIndex(i)];
-    for (let d = 0; d < 10 && level.length; d++) {
-      const next = [];
-      for (const el of level) {
-        if (/^AXText(Field|Area)$/.test(role(el))) return "true";
-        const kids = get(el, "AXChildren");
-        for (let k = 0; kids && k < kids.count; k++) next.push(kids.objectAtIndex(k));
-      }
-      level = next;
-    }
-  }
-  return "false";
-}`;
-const barOf = async (pid) => (await jxa(BAR_OPEN, [String(pid)])).trim() === "true";
+// Whether the bar shows. The bar, RunBadge and the result card are layer-3 panels of the app of about the same size, and
+// accessibility keeps listing the bar after it is ordered out (both seen 2026-12-25), so the bar is the on-screen
+// window whose frame was recorded when the hotkey opened it with its field focused; before that, the widest panel.
+let barFrame = null;
+const panels = async (pid) => (await windows()).filter((w) => w.pid === pid && w.layer === 3);
+const same = (a, b) => ["x", "y", "w", "h"].every((k) => Math.abs(a[k] - b[k]) <= 4);
+async function barOf(pid) {
+  const ps = await panels(pid);
+  return barFrame ? ps.some((w) => same(w, barFrame)) : ps.some((w) => w.w >= 500 && w.h >= 80);
+}
 // Closes the app's ordinary windows (Settings, onboarding, What's New) by their close buttons: one left open by
 // an earlier test sat in the recorded region (MBP, 2026-12-25). Returns their titles.
 const CLOSE_WINDOWS = `ObjC.import('ApplicationServices');
@@ -146,11 +133,16 @@ export default {
   async start(instruction, { submit = true } = {}) {
     if (INPUT === "http") return this.startHttp(instruction, { submit });
     const before = new Set((await runs()).map((r) => r.run_id));
-    const pid = this.pid, bar = () => barOf(pid);
+    const pid = this.pid;
+    const shown = (await panels(pid)).map((w) => `${w.x},${w.y},${w.w},${w.h}`);
+    const opened = async () => (await panels(pid)).find((w) => w.w >= 500 && w.h >= 80 && !shown.includes(`${w.x},${w.y},${w.w},${w.h}`));
     let focus = null;
+    barFrame = null;
     for (let i = 0; i < 2 && !isField(focus); i++) {
-      if (!(await bar())) await hotkey(49, ["control"]);
-      if (!(await until(bar, { timeout: 4000 }))) continue;
+      if (!(await barOf(pid))) await hotkey(49, ["control"]);
+      const w = await until(opened, { timeout: 4000 });
+      if (!w) continue;
+      barFrame = { x: w.x, y: w.y, w: w.w, h: w.h };
       focus = await until(async () => { const f = await focused(pid); return isField(f) ? f : null; }, { timeout: 3000 });
     }
     if (!isField(focus)) throw new Error("OpenSkydive's command bar did not open with its field focused");
@@ -224,3 +216,6 @@ export default {
     if (this.listen === null) await tryRun("defaults", ["delete", OSD, "listenOnOpen"]);
   },
 };
+
+// For a person or script tidying up after a crashed take.
+export { barOf as barOpen, closeBar };
