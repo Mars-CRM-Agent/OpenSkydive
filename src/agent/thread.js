@@ -7,6 +7,7 @@
 // Observations, the current task and the last activity time are persisted with the agent memory
 // (agent-memory.json), so a service restart keeps them; the raw log is not.
 import { askNote, takeAsk } from "./clarify.js";
+export { ASK_LEAD } from "./clarify.js";
 import { randomUUID } from "node:crypto";
 import { tag, project, prune, projectedTokens, compact, tokens } from "./projection.js";
 import { withPlaybooks } from "./playbooks.js";

@@ -48,3 +48,21 @@ test("asks when a real word was swapped for a name; corrects a misspelling witho
   assert.equal(swapAsk("打开 turn 后台", "打开 turn 后台", V), null, "nothing swapped");
   assert.equal(swapAsk("用 Edge 搜索今天的新闻", "用 Edge 搜索今天的新闻。", V), null, "an ordinary take");
 });
+
+test("a run with a pending question gets no tool on its first turn, and tools after the answer", async () => {
+  const { fakeLLM, text, finish, FakeExecutor } = await import("./fake-llm.js");
+  const { ChatBrain } = await import("../src/agent/chat.js");
+  const { AgentRun } = await import("../src/agent/loop.js");
+  const { Engine } = await import("../src/engine.js");
+  forgetAsks();
+  noteAsk("打开 turn 后台", { instruction: true, text: "打开 Temu 后台", ask: 'whether they mean Temu or "turn"' });
+  const llm = await fakeLLM([[text("你是要打开 Temu 后台，还是 turn？"), finish("stop")]]);
+  const rt = { run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log() {} };
+  const run = new AgentRun({ id: "a1", instruction: "打开 Temu 后台", brain: new ChatBrain({ name: "fake", baseUrl: llm.url, model: "m" }), rt, emit() {} });
+  await run.start();
+  const plain = new AgentRun({ id: "a2", instruction: "打开 Temu 后台", brain: new ChatBrain({ name: "fake", baseUrl: llm.url, model: "m" }), rt, emit() {} });
+  await plain.start();
+  llm.close();
+  assert.equal(llm.requests[0].tool_choice, "none", "asked: no tool on the first turn");
+  assert.equal(llm.requests[1].tool_choice, undefined, "the question is asked once; the next run has its tools");
+});

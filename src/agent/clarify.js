@@ -26,9 +26,12 @@ export function takeAsk(text, now = Date.now()) {
   return now - hit.at <= TTL_MS ? hit.ask : null;
 }
 
+/** The lead of the ask-first line; a run whose instruction carries it gets no tool on its first turn (loop.js). */
+export const ASK_LEAD = "Ask first: ";
+
 /** The context line that tells the planner to ask first. */
 export function askNote(ask) {
-  return ask ? `Ask first: this spoken request may mean two different things. Call no tool yet: ask the user one short question, in their language, and wait for the answer. The question: ${ask}` : "";
+  return ask ? `${ASK_LEAD}this spoken request may mean two different things. Call no tool yet: ask the user one short question, in their language, and wait for the answer. The question: ${ask}` : "";
 }
 
 export function forgetAsks() { asked.clear(); }
@@ -46,7 +49,7 @@ const REAL = new Set(["term", "terminal", "cmd", "shell", "powershell", "bash", 
 export function swapAsk(heard, rewritten, vocabulary = []) {
   if (typeof rewritten !== "string") return null;
   const low = rewritten.toLowerCase(), was = String(heard ?? "").toLowerCase();
-  const gone = (was.match(/[a-z][a-z0-9+.-]*/g) ?? []).filter((w) => !new RegExp(`(^|[^a-z])${w.replace(/[.+]/g, "\\export function forgetAsks() { asked.clear(); }")}([^a-z]|$)`).test(low));
+  const gone = (was.match(/[a-z][a-z0-9+.-]*/g) ?? []).filter((w) => !new RegExp(`(^|[^a-z])${w.replace(/[.+]/g, "\\$&")}([^a-z]|$)`).test(low));
   const real = gone.find((w) => REAL.has(w));
   const name = vocabulary.find((v) => typeof v === "string" && v.trim() && low.includes(v.toLowerCase()) && !was.includes(v.toLowerCase()));
   return real && name ? `whether they mean ${name} or "${real}" (the word as heard)` : null;
