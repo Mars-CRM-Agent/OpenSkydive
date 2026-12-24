@@ -25,7 +25,7 @@ import { Recorder } from "./lib/recorder.js";
 import { appendRow, outDir } from "./lib/results.js";
 import { loadScenario } from "./lib/scenarios.js";
 import { contactSheet } from "./lib/sheet.js";
-import { sleep } from "./lib/sh.js";
+import { applescript, sleep } from "./lib/sh.js";
 
 // Window owners of the tool being recorded. The other tools' windows count as dirty: another session's
 // OpenSkydive observe reopened its command bar, listening, in the middle of a Freefall take.
@@ -103,6 +103,14 @@ async function main() {
     // An app hidden a moment ago can still have a window on screen: hide what is there once more.
     let pw = frameWatch([...ownOwners(family), ...(await appNames(scenario.apps))]);
     await pw.sample(0);
+    // A menu-bar module left open (another test's Control Center dropdown, MBP 2026-12-25) puts full-screen
+    // click-catcher windows of Control Center over the region; Escape closes the dropdown and them.
+    if (pw.dirty().some((d) => d.owner === "Control Center")) {
+      await applescript('tell application "System Events" to key code 53').catch(() => {});
+      await sleep(800);
+      pw = frameWatch([...ownOwners(family), ...(await appNames(scenario.apps))]);
+      await pw.sample(0);
+    }
     if (pw.dirty().length) {
       const owners = new Set(pw.dirty().map((d) => d.owner));
       const pids = [...new Set((await windows()).filter((w) => owners.has(w.owner)).map((w) => w.pid))];

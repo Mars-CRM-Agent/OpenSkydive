@@ -290,7 +290,7 @@ async function main() {
   const own = readRows(out), base = flag("--base") ? readRows(flag("--base")) : [];
   const mine = new Set(own.map((r) => r.tool));
   const rows = [...base.filter((r) => !mine.has(r.tool)), ...own];
-  const id = args.find((a, i) => !a.startsWith("--") && !["--out", "--order", "--base", "--label", "--height", "--codec", "--privacy", "--dest", "--bitrate"].includes(args[i - 1]));
+  const id = args.find((a, i) => !a.startsWith("--") && !["--out", "--order", "--base", "--label", "--height", "--codec", "--privacy", "--dest", "--bitrate", "--pre"].includes(args[i - 1]));
   const res = args.includes("--reel") ? await reel(out, rows) : id ? await composeScenario(out, id, rows) : null;
   if (!res) { console.error("usage: compose.js <scenario> | --reel [--order a,b,c] [--out <dir>]"); return 2; }
   console.log(JSON.stringify(res, null, 1));
