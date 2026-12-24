@@ -24,6 +24,7 @@ import { appNames, apps, hidePids, mainDisplay, windows } from "./lib/mac.js";
 import { Recorder } from "./lib/recorder.js";
 import { appendRow, outDir } from "./lib/results.js";
 import { loadScenario } from "./lib/scenarios.js";
+import { requeueEnv } from "./lib/requeue-guard.js";
 import { contactSheet } from "./lib/sheet.js";
 import { sleep } from "./lib/sh.js";
 
@@ -205,7 +206,7 @@ function requeue(scenario) {
   const self = fileURLToPath(import.meta.url);
   const q = ["queue", ...scenario.apps.flatMap((a) => ["--app", a]), "--", process.execPath, self, ...args];
   return new Promise((ok) => {
-    const child = spawn("openskydive", q, { stdio: "inherit", env: { ...process.env, FOCUS_STEAL_OK: "1" } });
+    const child = spawn("openskydive", q, { stdio: "inherit", env: requeueEnv({ FOCUS_STEAL_OK: "1" }) });
     child.on("exit", (code) => ok(code ?? 1));
   });
 }
