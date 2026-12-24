@@ -153,7 +153,12 @@ internal static class SystemPanes
         }
         Action onGrantsChanged = () => root.DispatcherQueue?.TryEnqueue(() => _ = RefreshGrantsAsync());
         HighRiskConsentCenter.GrantsChanged += onGrantsChanged;
-        root.Unloaded += (_, _) => HighRiskConsentCenter.GrantsChanged -= onGrantsChanged;
+        supervisor.StateChanged += onGrantsChanged;
+        root.Unloaded += (_, _) =>
+        {
+            HighRiskConsentCenter.GrantsChanged -= onGrantsChanged;
+            supervisor.StateChanged -= onGrantsChanged;
+        };
         _ = RefreshGrantsAsync();
 
         var checking = false;

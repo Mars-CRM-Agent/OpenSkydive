@@ -36,7 +36,9 @@ public sealed class ConsentClient(Func<Uri> baseUri)
     {
         try
         {
-            var path = Path.Combine(AppPrefs.StateDir, "consent-key.json");
+            var envDir = Environment.GetEnvironmentVariable("OPENSKYDIVE_LOG_DIR");
+            var dir = string.IsNullOrWhiteSpace(envDir) ? AppPrefs.StateDir : envDir;
+            var path = Path.Combine(dir, "consent-key.json");
             using var doc = JsonDocument.Parse(File.ReadAllText(path));
             return doc.RootElement.TryGetProperty("key", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() : null;
         }
