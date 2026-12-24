@@ -13,6 +13,8 @@ import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./apps
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
 import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
+import { drawTarget, wantsScreenDraw } from "../point/screen-draw.js";
+export { drawTarget, screenDrawNote } from "../point/screen-draw.js";
 import { hiddenNativeTools, isNativeTool, nativeTools } from "./native-tools/index.js";
 
 // Shared with the channel tool of the same name (channel.js), so every decider reads one rule.
@@ -87,9 +89,10 @@ export const AGENT_TOOLS = agentTools();
 const FRONT = /前台|切到|切换到|切回|调出|置顶|\b(front|foreground|switch to|bring up|activate|focus)\b/i;
 export const wantsFront = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && FRONT.test(m.content));
 // draw also moves the pointer and the front app, and needs a planner that can design a figure as
-// coordinates: it exists once the user asked for a picture and only for such a planner (canDraw).
+// coordinates: it exists once the user asked for a picture and only for such a planner (canDraw). A picture on
+// the screen itself ("在我屏幕上画…") is a mark_screen drawing instead (point/screen-draw.js).
 const DRAW = /画|绘|涂鸦|素描|\b(draw|drawing|sketch|paint|doodle)\b/i;
-export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content));
+export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content)) && !wantsScreenDraw(messages);
 // quit_app closes every window and tab of an app, so it exists once the user asked to close or quit
 // something, and only where the executor can quit (macOS).
 const QUIT = /关(闭|掉|了|上|一下)|退出|關(閉|掉|了|上)|\b(close|quit|exit)\b/i;
@@ -98,11 +101,14 @@ export const wantsQuit = (messages) => messages.some((m) => m.role === "user" &&
 const SETTINGS = /设置|設定|偏好|配置|\b(settings?|preferences|prefs|config(uration)?)\b/i;
 export const wantsSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && SETTINGS.test(m.content));
 // shots: the run carries point shots (context.point), so forward_points and mark_screen are offered whatever the words.
-export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false, shots = false } = {}) {
-  const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && (drawing || wantsDraw(messages)) ? [] : ["draw"]),
+// screenDraw: the run draws on the screen (context.screenDraw, from the thread's words): mark_screen, never draw,
+// until the run's own words name an app to draw in.
+export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false, shots = false, screenDraw = false } = {}) {
+  const onScreen = screenDraw ? drawTarget(messages.filter((m) => m.role === "user").map((m) => m.content)) !== "canvas" : wantsScreenDraw(messages);
+  const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && !onScreen && (drawing || wantsDraw(messages)) ? [] : ["draw"]),
     ...(wantsSettings(messages) ? [] : ["open_settings"]), ...(wantsResize(messages) ? [] : ["resize_bar"]),
     ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"]), ...(shots || wantsForward(messages) ? [] : ["forward_points"]),
-    ...(shots || wantsMark(messages) ? [] : ["mark_screen"]),
+    ...(shots || onScreen || wantsMark(messages) ? [] : ["mark_screen"]),
     ...hiddenNativeTools(messages, platform.name)]);
   return AGENT_TOOLS.filter((t) => !hide.has(t.function.name));
 }

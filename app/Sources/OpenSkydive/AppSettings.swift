@@ -22,6 +22,13 @@ final class AppSettings: ObservableObject {
     /// Displays of hotkeys that macOS refused to register (another app holds them). Not stored.
     @Published var unavailableHotkeys: Set<String> = []
     @Published var listenOnOpen: Bool { didSet { d.set(listenOnOpen, forKey: "listenOnOpen") } }
+    /// What a click on our icon (the Dock tile, RunBadge's mark) opens, set by talking (change_settings icon_click);
+    /// nil (never set, or set back to default) follows listenOnOpen, as the click always did.
+    @Published var iconClick: IconClick? {
+        didSet { if let iconClick { d.set(iconClick.rawValue, forKey: "iconClick") } else { d.removeObject(forKey: "iconClick") } }
+    }
+    /// An icon click starts voice input.
+    var iconClickListens: Bool { iconClick.map { $0 == .voice } ?? listenOnOpen }
     /// Voice input language: a locale identifier such as "zh-CN", or "" (SpeechLanguage.automatic).
     @Published var speechLanguage: String { didSet { d.set(speechLanguage, forKey: "speechLanguage") } }
     /// Voice engine: "apple" (on-device Speech framework, the default) or "doubao" (Volcengine Doubao streaming ASR).
@@ -80,6 +87,7 @@ final class AppSettings: ObservableObject {
         voiceKey = d.string(forKey: "voiceKey") ?? VoiceKey.standard.rawValue
         // On unless the user turned it off: the bar opens listening, with the field ready for typing too.
         listenOnOpen = d.object(forKey: "listenOnOpen") as? Bool ?? true
+        iconClick = IconClick(rawValue: d.string(forKey: "iconClick") ?? "")
         speechLanguage = d.string(forKey: "speechLanguage") ?? SpeechLanguage.automatic
         speechEngine = d.string(forKey: "speechEngine") ?? "apple"
         doubaoAppID = d.string(forKey: "doubaoAppID") ?? ""
@@ -128,6 +136,11 @@ final class AppSettings: ObservableObject {
         guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(KeyCombo.self, from: data)
     }
+}
+
+/// A click on the app's icon: start voice input, or open the bar for typing.
+enum IconClick: String {
+    case voice, type
 }
 
 /// A global hotkey: a virtual key code plus Carbon modifier flags.

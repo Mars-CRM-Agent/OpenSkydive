@@ -231,7 +231,7 @@ Each step is fast as well. The same seven background tasks ran through three too
 
 | | OpenSkydive | ChatGPT app runtime | agent-desktop (20k+ ★) |
 |---|---|---|---|
-| Runs passed | 35/35 | 34/35 | 35/35 |
+| Runs passed | 35/35 | 35/35 | 35/35 |
 | Fastest of the three (7 tasks) | 6 | 0 | 1 (Finder scroll) |
 | Pointer moved or front app changed | never | never | never |
 | Extra system event taps while working | 0 | 1 to 6 | 0 |
@@ -410,7 +410,7 @@ Every MCP client connects to `http://127.0.0.1:18790/mcp` (Streamable HTTP) or r
 | OpenClaw | HTTP MCP | `openclaw mcp add openskydive --url http://127.0.0.1:18790/mcp --transport streamable-http` | [openclaw.md](docs/clients/openclaw.md) |
 | Hermes Agent | HTTP MCP | `~/.hermes/config.yaml`: `mcp_servers.openskydive` with `url: "http://127.0.0.1:18790/mcp"` and header `X-OpenSkydive-Client: hermes-agent` | [hermes-agent.md](docs/clients/hermes-agent.md) |
 | Cindy (desktop) | HTTP MCP | Settings → Tools → External tools → Add MCP server: HTTP, `http://127.0.0.1:18790/mcp` | [cindy.md](docs/clients/cindy.md) |
-| WorkBuddy (desktop) | HTTP MCP | `~/.workbuddy-ai/mcp.json`: `"openskydive": {"type": "http", "url": "http://127.0.0.1:18790/mcp"}`, then Trust under Custom connectors | [workbuddy.md](docs/clients/workbuddy.md) |
+| WorkBuddy (desktop) | HTTP MCP | `~/.workbuddy/mcp.json` (mainland China edition) or `~/.workbuddy-ai/mcp.json` (international edition): `"openskydive": {"type": "http", "url": "http://127.0.0.1:18790/mcp"}`, then Trust under Custom connectors | [workbuddy.md](docs/clients/workbuddy.md) |
 | 豆包工作 / Doubao (desktop) | HTTP MCP | 插件 · 技能 → 添加 → 新建自定义连接器: HTTP, `http://127.0.0.1:18790/mcp` | [doubao.md](docs/clients/doubao.md) |
 | Grok Bot (desktop) | Local curl | Calls `http://127.0.0.1:18790/mcp` through "Execution on this computer" (cloud connectors cannot reach localhost) | [grok-bot.md](docs/clients/grok-bot.md) |
 | Mars (MarsDataAI) | HTTP MCP · task API | Settings → Connected Platforms → **Allow Mars to control this computer** (macOS helper) | [mars.md](docs/clients/mars.md) |

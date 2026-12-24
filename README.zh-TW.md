@@ -199,7 +199,7 @@ agent 就會把它帶到前面（必要時先啟動），讓你看清每一步�
 
 | | OpenSkydive | ChatGPT 應用程式執行環境 | agent-desktop（2 萬+ 星） |
 |---|---|---|---|
-| 通過次數 | 35/35 | 34/35 | 35/35 |
+| 通過次數 | 35/35 | 35/35 | 35/35 |
 | 三者中最快的任務數（共 7 個） | 6 | 0 | 1（Finder 捲動） |
 | 移動滑鼠游標或切換前景應用程式 | 從不 | 從不 | 從不 |
 | 工作時額外增加的系統事件監聽 | 0 | 1 到 6 | 0 |
@@ -353,7 +353,7 @@ node test/e2e-win.js                          # 在計算機上做端對端檢�
 | OpenClaw | HTTP MCP | `openclaw mcp add openskydive --url http://127.0.0.1:18790/mcp --transport streamable-http` | [openclaw.md](docs/clients/openclaw.md) |
 | Hermes Agent | HTTP MCP | `~/.hermes/config.yaml`：`mcp_servers.openskydive`，`url: "http://127.0.0.1:18790/mcp"`，標頭 `X-OpenSkydive-Client: hermes-agent` | [hermes-agent.md](docs/clients/hermes-agent.md) |
 | Cindy（桌面） | HTTP MCP | Settings → Tools → External tools → Add MCP server：HTTP，`http://127.0.0.1:18790/mcp` | [cindy.md](docs/clients/cindy.md) |
-| WorkBuddy（桌面） | HTTP MCP | `~/.workbuddy-ai/mcp.json`：`"openskydive": {"type": "http", "url": "http://127.0.0.1:18790/mcp"}`，然後在 Custom connectors 中選擇 Trust | [workbuddy.md](docs/clients/workbuddy.md) |
+| WorkBuddy（桌面） | HTTP MCP | `~/.workbuddy/mcp.json`（中國大陸版）或 `~/.workbuddy-ai/mcp.json`（國際版）：`"openskydive": {"type": "http", "url": "http://127.0.0.1:18790/mcp"}`，然後在 Custom connectors 中選擇 Trust | [workbuddy.md](docs/clients/workbuddy.md) |
 | 豆包工作 / Doubao（桌面） | HTTP MCP | `插件 · 技能 → 添加 → 新建自定义连接器`：HTTP，`http://127.0.0.1:18790/mcp` | [doubao.md](docs/clients/doubao.md) |
 | Grok Bot（桌面） | 本機 curl | 透過「Execution on this computer」用 curl 呼叫 `http://127.0.0.1:18790/mcp`（雲端連接器無法連到 localhost） | [grok-bot.md](docs/clients/grok-bot.md) |
 | Mars（MarsDataAI） | HTTP MCP · 任務 API | Settings → Connected Platforms → **Allow Mars to control this computer**（macOS 輔助程序） | [mars.md](docs/clients/mars.md) |

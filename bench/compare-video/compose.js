@@ -79,6 +79,14 @@ export const BLUR = {
 // Public cut only (--privacy): areas blurred for a whole take of one tool. OpenSkydive's voice bar and HUD at the top
 // of the region can show words dictated at the Mac for other apps (round 3, 2026-12-18).
 export const PUBLIC_BLUR = { osd: [{ x: 30, y: 36, w: 700, h: 160 }] };
+// A take typed into OpenSkydive's command bar (drivers/osd.js, row.osd_input "bar") must show the bar, its status
+// capsule and result (founder 2026-12-25): its top strip is never blurred whole. The privacy pass (privacy.js boxes)
+// and the frame-by-frame sheet check still cover it; fixed BLUR areas are cut to start under the strip.
+export const BAR_STRIP = 200;
+const barTake = (row) => row?.tool === "osd" && row?.osd_input === "bar";
+export const publicBlur = (row) => (barTake(row) ? [] : PUBLIC_BLUR[row?.tool] ?? []);
+export const fixedBlur = (row, areas = []) => (!barTake(row) ? areas : areas
+  .filter((r) => r.y + r.h > BAR_STRIP).map((r) => (r.y >= BAR_STRIP ? r : { ...r, y: BAR_STRIP, h: r.y + r.h - BAR_STRIP })));
 const REGION_W = 800;
 
 const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
@@ -177,8 +185,8 @@ export async function composeScenario(out, id, rows) {
       return `drawbox=x=${x}:y=${y}:w=${w}:h=${h}:c=white:t=fill${on}`;
     };
     // A take privacy.js scanned for the scene's text (SCENE_TEXT, boxes with scene: true) has timed boxes instead of BLUR's.
-    const own = PRIVACY[t.row.file] ?? [], fixed = own.some((r) => r.scene) ? [] : BLUR[id] ?? [];
-    const areas = [...[...fixed, ...(flag("--privacy") ? PUBLIC_BLUR[t.id] ?? [] : [])].map((r) => area(r)), ...own.map((r) =>
+    const own = PRIVACY[t.row.file] ?? [], fixed = own.some((r) => r.scene) ? [] : fixedBlur(t.row, BLUR[id]);
+    const areas = [...[...fixed, ...(flag("--privacy") ? publicBlur(t.row) : [])].map((r) => area(r)), ...own.map((r) =>
       area(r, `:enable='between(t,${(r.from_s - start).toFixed(2)},${(r.to_s - start).toFixed(2)})'`))];
     const blurs = areas.length ? `split=3[m${i}][b${i}][k${i}];[k${i}]format=gray,lut=y=0,${areas.join(",")}[a${i}];`
       + `[b${i}]boxblur=24:2:12:2[bb${i}];[bb${i}][a${i}]alphamerge[ba${i}];[m${i}][ba${i}]overlay=format=yuv420,` : "";
