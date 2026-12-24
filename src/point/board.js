@@ -40,9 +40,11 @@ const P = (sp, x, y) => [r1(sp.ox + x * sp.nx * sp.s), r1(sp.oy + y * sp.ny * sp
 const L = (sp, v) => v * sp.nx * sp.s;
 
 // Points around a circle (screen units), maths angles in degrees counter-clockwise from east (screen y points down).
-function around(c, r, from, to, step = 6) {
+// With r2, the radius runs from r to r2, so an arc by points passes through both even when they are not quite the
+// same distance from its centre (a planner's AF and AH differ by a few units).
+function around(c, r, from, to, step = 6, r2 = r) {
   const n = Math.max(2, Math.ceil(Math.abs(to - from) / step));
-  return Array.from({ length: n + 1 }, (_, i) => { const a = rad(from + ((to - from) * i) / n); return [r1(c[0] + r * Math.cos(a)), r1(c[1] - r * Math.sin(a))]; });
+  return Array.from({ length: n + 1 }, (_, i) => { const a = rad(from + ((to - from) * i) / n), q = r + ((r2 - r) * i) / n; return [r1(c[0] + q * Math.cos(a)), r1(c[1] - q * Math.sin(a))]; });
 }
 function head(from, to, size) {
   const a = Math.atan2(to[1] - from[1], to[0] - from[0]), w = 0.45;
@@ -73,7 +75,7 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
     const label = (text, x, y, size = 15, anchor = "center") => {
       const t = mathText(text).slice(0, 40), sz = r1(Math.max(10 * sp.dpi, Math.min(60 * sp.dpi, L(sp, size)))), cw = textWidth(t, sz);
       const x0 = anchor === "center" ? x - cw / 2 : x;
-      texts.push({ x: r1(x0), y: r1(y - sz * 0.65), lines: [t], color, size: sz, item: i });
+      texts.push({ x: r1(x0), y: r1(y - sz * 0.65), lines: [t], color, size: sz, item: i, label: true });
     };
     try {
       switch (kind) {
@@ -105,7 +107,7 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
         case "arc": case "angle": {
           // By points (from, to: points on the two rays or ends): the smaller arc between them, the larger with major.
           // angle: a small arc at the vertex x, y between the rays to from and to, the angle a figure names.
-          let c, r, from, to;
+          let c, r, r2, from, to;
           if (pair(it.from) && pair(it.to) && fin(it.x) && fin(it.y)) {
             c = at(it.x, it.y);
             const a = at(it.from[0], it.from[1]), b = at(it.to[0], it.to[1]);
@@ -115,12 +117,13 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
             if ((sweep > 180) !== (it.major === true)) sweep -= 360;
             to = from + sweep;
             r = kind === "angle" ? (fin(it.r) ? len(it.r) : 16 * sp.dpi) : fin(it.r) ? len(it.r) : Math.hypot(a[0] - c[0], a[1] - c[1]);
+            if (kind === "arc" && !fin(it.r)) r2 = Math.hypot(b[0] - c[0], b[1] - c[1]);
           } else {
             if (!fin(it.x) || !fin(it.y) || !fin(it.r)) throw new Error("give x, y (centre or vertex) with from and to points, or x, y, r, start and end");
             c = at(it.x, it.y); r = len(it.r); from = fin(it.start) ? it.start : 0; to = fin(it.end) ? it.end : 90;
           }
-          add(around(c, r, from, to));
-          if (it.label) { const m = rad((from + to) / 2), d = r + L(sp, kind === "angle" ? 16 : 14); label(it.label, c[0] + d * Math.cos(m), c[1] - d * Math.sin(m)); }
+          add(around(c, r, from, to, 6, r2 ?? r));
+          if (it.label) { const m = rad((from + to) / 2), d = (r + (r2 ?? r)) / 2 + L(sp, kind === "angle" ? 16 : 14); label(it.label, c[0] + d * Math.cos(m), c[1] - d * Math.sin(m)); }
           break;
         }
         case "polygon": {
@@ -158,11 +161,11 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
           add([[X(xmin), o[1]], [X(xmax), o[1]]]); add(head([X(xmin), o[1]], [X(xmax), o[1]], hs), { fill: true, closed: true });
           add([[o[0], Y(ymin)], [o[0], Y(ymax)]]); add(head([o[0], Y(ymin)], [o[0], Y(ymax)], hs), { fill: true, closed: true });
           const t = 4 * sp.dpi, sz = 14;
-          for (const v of [].concat(it.xticks ?? []).filter(fin).slice(0, 30)) { add([[X(v), o[1] - t], [X(v), o[1] + t]]); label(fmt(v), X(v), o[1] + 13 * sp.dpi, sz); }
-          for (const v of [].concat(it.yticks ?? []).filter(fin).slice(0, 30)) { add([[o[0] - t, Y(v)], [o[0] + t, Y(v)]]); label(fmt(v), o[0] - 12 * sp.dpi, Y(v), sz); }
+          for (const v of [].concat(it.xticks ?? []).filter(fin).slice(0, 30)) { add([[X(v), o[1] - t], [X(v), o[1] + t]]); label(fmt(v), X(v), o[1] + 16 * sp.dpi, sz); }
+          for (const v of [].concat(it.yticks ?? []).filter(fin).slice(0, 30)) { add([[o[0] - t, Y(v)], [o[0] + t, Y(v)]]); label(fmt(v), o[0] - 14 * sp.dpi, Y(v), sz); }
           label(it.xlabel ?? "x", X(xmax) + 4 * sp.dpi, o[1] + 14 * sp.dpi, sz);
           label(it.ylabel ?? "y", o[0] + 12 * sp.dpi, Y(ymax) + 2 * sp.dpi, sz);
-          if (it.origin !== false) label("O", o[0] - 10 * sp.dpi, o[1] + 12 * sp.dpi, sz);
+          if (it.origin !== false) label("O", o[0] - 11 * sp.dpi, o[1] + 15 * sp.dpi, sz);
           break;
         }
         case "point": {

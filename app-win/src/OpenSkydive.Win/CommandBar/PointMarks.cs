@@ -60,6 +60,8 @@ public sealed class PointMarks
     }
 
     BoardOverlay? boards;
+    /// <summary>The board as the result card avoids it (OutputFloat).</summary>
+    internal BoardKeepOut? BoardKeepOut => boards?.KeepOut();
     BoardWatch? boardWatch;
     /// <summary>The board was cleared because its page scrolled or moved, or by Esc (HudModel.Board.cs says so in the bar).</summary>
     internal Action<BoardWatch.Reason>? BoardCleared { get; init; }

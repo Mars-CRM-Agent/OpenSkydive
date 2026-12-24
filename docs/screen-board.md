@@ -98,6 +98,13 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    that starts in an empty area and runs onto the page is set smaller to fit (down to three quarters). A block over print that cannot be moved, a block over another block or over the axes, and an item
    off the picture are named to the planner, which may send the board once more with `clear: true` (once per
    look; after that the board stays as drawn).
+   Figures keep their shape (`src/point/figure.js`, `labels.js`): the 0-1000 grid is wider than tall on most
+   screens, so a figure (polygons and arcs with the points, lines and short labels on them) is rescaled about its
+   centre to one unit both ways, shrinking as a whole rather than one way; an arc by points runs from one to the
+   other even when the planner's two radii differ a little. A figure or a pair of axes that runs into the working
+   moves off it (shrinking a little when the window ends), and each label (a shape's own words, or a short text in
+   a figure) moves to the nearest spot that touches no stroke, point or other text, never onto print or another
+   background; a point's label stays by its point.
    A request starts on a clean screen: the run clears earlier writing before its look, so the picture never shows
    the last answers as part of the page; a call that repeats most of the last call's words replaces that board.
 7. **The event**: one call is one `mark` event on `GET /events`:
@@ -110,6 +117,11 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
      colours, light under dark ones).
    - Windows `BoardModel.cs`, `BoardOverlay.cs`, `BoardLayered.cs`, `BoardWatch.cs`: one layered, topmost,
      never-activated window per drawing, drawn with Win2D in physical pixels.
+   - While a board is up, the result card keeps off it (`BoardKeepOut.swift`, `BoardKeepOut.cs`): of where it
+     would go, the screen's sides at that height, its corners and its bottom middle, it takes the spot that covers
+     the least writing, then the least of the anchor window. Without a board it goes where it always did.
+   - The line saying a scroll or a move cleared the board is in the language of the result that wrote it, like
+     the result card, whatever the interface language.
    - Both watch the anchor (the front window of the look) four times a second: hidden while another ordinary
      window is in front, cleared when its frame moves by more than 4 points (6 pixels on Windows). Scrolling
      over it clears the board once the net scroll passes 12 points on macOS (global scroll-wheel monitor) or 15
@@ -131,7 +143,12 @@ of 2026-12-23 (a 6-point scroll and a further 14 points on the Mac; 10 units and
 
 - Unit tests: `test/board.test.js` (maths text, shapes, coordinate mapping on Retina, second and scaled
   displays, the 0-1000 grid, which words offer the board), `test/board-place.test.js` (the look, empty areas,
-  placement fixes, one fix request per look, events, the MCP image result, "擦掉" with no model turn).
+  placement fixes, one fix request per look, events, the MCP image result, "擦掉" with no model turn),
+  `test/board-figure.test.js` (figures to scale, arcs through both ends, labels and axes kept clear).
+- Figure check (`src/point/figure-check.js`, `node bench/board/figure-check.js <session dir> [take...]`): each
+  live take's final board against the planner's items: a figure drawn out of proportion (its corner-to-corner
+  distances off by more than 3 %), an arc that ends away from the corner it was given, and a label touching a
+  stroke, a point or another text, or a figure running into the working. Exits 1 when any take has one.
 - Offline (`bench/board/offline.js`): four practice pages written for this (`bench/board/pages/`), rendered with
   headless Chrome and given to the planner in place of the screen (`OPENSKYDIVE_LOOK_FILE`); the board is laid
   over the page and scored against `bench/board/answers.json`, written before any run.

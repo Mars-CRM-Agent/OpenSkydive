@@ -160,6 +160,7 @@ struct AgentClient {
                 : (o["text"] ?? o["answer"]) as? String ?? ""
             let ok = o["ok"] as? Bool ?? true
             let billing = o["billing"] as? [String: Any]
+            AppLanguage.lastAnswer = o["lang"] as? String
             return AppLanguage.answering(o["lang"] as? String) { finalEvent(o, run: run, code: code, text: text, ok: ok, billing: billing) }
         default:
             return nil

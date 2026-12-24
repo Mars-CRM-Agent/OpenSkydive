@@ -40,6 +40,8 @@ final class PointMarks {
 
     /// The screen board (mark_screen items): kept until cleared, hidden while its page is not in front (BoardWatch).
     private let boards = BoardOverlay()
+    /// The board as the result card avoids it (OutputFloat).
+    var boardKeepOut: BoardKeepOut? { boards.keepOut() }
     private lazy var boardWatch = BoardWatch(overlay: boards) { [weak self] reason in self?.model.boardCleared(reason) }
 
     init(model: HUDModel) { self.model = model }
@@ -165,9 +167,11 @@ extension HUDModel {
     /// so the user knows saying it again redraws it. A wipe the user asked for (Esc) needs no line.
     func boardCleared(_ reason: BoardWatch.Reason) {
         guard reason != .user, phase != .running else { return }
-        let line = reason == .scrolled
-            ? String(ui: "The page scrolled, so the writing was cleared. Say it again to redraw it.")
-            : String(ui: "The window moved, so the writing was cleared. Say it again to redraw it.")
+        let line = AppLanguage.answering(AppLanguage.lastAnswer) {
+            reason == .scrolled
+                ? String(ui: "The page scrolled, so the writing was cleared. Say it again to redraw it.")
+                : String(ui: "The window moved, so the writing was cleared. Say it again to redraw it.")
+        }
         phase = .finished(true)
         activity = line
         note(line)

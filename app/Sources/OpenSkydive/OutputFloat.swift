@@ -31,6 +31,8 @@ final class OutputFloat {
     private let barFrame: () -> NSRect
     /// Whether the command bar is on screen; with it away the card goes under RunBadge (HUDController sets it).
     var barVisible: () -> Bool = { false }
+    /// The screen board while it shows (BoardKeepOut): the card stays off its writing and page.
+    var keepOut: () -> BoardKeepOut? = { nil }
     private var subs = Set<AnyCancellable>()
     /// Where the bar's run last acted (AppKit coordinates), from its steps; cleared by each new run.
     private var lastTip: NSPoint?
@@ -130,12 +132,13 @@ final class OutputFloat {
         pinned = false
         let size = size(open: false)
         contentScale.set(settings.hudScale)
-        let f: NSRect
+        var f: NSRect
         if let tip = lastTip, !settings.resultsAtBar {
             f = frame(near: tip, size: size)
         } else {
             f = barSlot(size)
         }
+        f = offBoard(f)
         quietUntil = Date().addingTimeInterval(0.3)
         panel.setFrame(f, display: true)
         panel.orderFrontRegardless()
@@ -155,7 +158,7 @@ final class OutputFloat {
     /// overlap. A card the user dragged, or one next to where the run acted, stays.
     func barChanged() {
         guard panel.isVisible, !pinned, settings.resultsAtBar || lastTip == nil else { return }
-        let f = barSlot(panel.frame.size)
+        let f = offBoard(barSlot(panel.frame.size))
         guard abs(f.minX - panel.frame.minX) > 2 || abs(f.minY - panel.frame.minY) > 2 else { return }
         quietUntil = Date().addingTimeInterval(0.6)
         NSAnimationContext.runAnimationGroup { ctx in
@@ -186,6 +189,12 @@ final class OutputFloat {
             f.origin.y = tip.y + scaled(Self.overTip) - m
         }
         return clamped(f, near: tip)
+    }
+
+    /// With writing on the screen, the card off it and off its page (BoardKeepOut); otherwise `f` as it is.
+    private func offBoard(_ f: NSRect) -> NSRect {
+        guard let keep = keepOut(), let vf = screen(at: NSPoint(x: f.midX, y: f.midY))?.visibleFrame else { return f }
+        return keep.place(f, in: vf, inset: scaled(Self.margin))
     }
 
     /// `f` moved fully onto the screen that holds `p`.

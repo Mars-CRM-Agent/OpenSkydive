@@ -167,7 +167,7 @@ internal sealed partial class OutputFloat : IDisposable
         var anchor = near is { } t ? ((int)Math.Round(t.X), (int)Math.Round(t.Y)) : BarAnchor();
         var dpi = HudWin32.MonitorDpiAt(anchor.Item1, anchor.Item2);
         var (wPx, hPx) = MeasurePixelSize(dpi);
-        var (x, y) = near is { } tip ? FrameNear(tip, wPx, hPx) : FrameUnderBar(wPx, hPx, dpi);
+        var (x, y) = OffBoard(near is { } tip ? FrameNear(tip, wPx, hPx) : FrameUnderBar(wPx, hPx, dpi), wPx, hPx, dpi);
         placedX = x; placedY = y; placedW = wPx; placedH = hPx;
         visible = true;
         HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);

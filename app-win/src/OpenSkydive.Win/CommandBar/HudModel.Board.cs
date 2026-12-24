@@ -12,7 +12,8 @@ public sealed partial class HudModel
     {
         if (reason == BoardWatch.Reason.User || Phase == HudPhase.Running) return;
         Phase = HudPhase.Finished;
-        Activity = Loc.T(reason == BoardWatch.Reason.Scrolled ? "Board_Scrolled" : "Board_Moved");
+        // In the language of the result that wrote the board, like its card (Loc.LastAnswer).
+        Activity = Loc.Answering(Loc.LastAnswer, () => Loc.T(reason == BoardWatch.Reason.Scrolled ? "Board_Scrolled" : "Board_Moved"));
         Note(Activity);
         Notify();
     }

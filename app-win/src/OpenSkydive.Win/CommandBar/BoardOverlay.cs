@@ -16,7 +16,7 @@ namespace OpenSkydive.CommandBar;
 /// one after another, about 70 ms apart, so a figure builds up as if written. BoardWatch hides the board while its
 /// page is not in front and clears it when the page scrolls or moves.
 /// </summary>
-internal sealed class BoardOverlay
+internal sealed partial class BoardOverlay
 {
     readonly DispatcherQueue dispatcher;
     readonly List<BoardWindow> windows = [];
@@ -25,6 +25,9 @@ internal sealed class BoardOverlay
     public BoardOverlay(DispatcherQueue dispatcher) { this.dispatcher = dispatcher; }
 
     public bool IsEmpty => windows.Count == 0;
+    /// <summary>How far the drawings moved with the page (physical pixels), and the drawings themselves (BoardKeepOut.cs).</summary>
+    int OffsetY { get; set; }
+    IEnumerable<BoardDrawing> Drawings => windows.Select(w => w.Board);
     public bool Hidden { get; private set; }
     /// <summary>The anchor of the newest drawing that has one.</summary>
     public BoardAnchor? Anchor => windows.LastOrDefault(w => w.Board.Anchor is not null)?.Board.Anchor;
@@ -58,12 +61,14 @@ internal sealed class BoardOverlay
         foreach (var w in windows) w.Dispose();
         windows.Clear();
         Hidden = false;
+        OffsetY = 0;
     }
 
     /// <summary>Out of sight while its page is not in front; the drawings stay and come back with it.</summary>
     /// <summary>A slight scroll moves the drawings with the page (dy in physical pixels; BoardWatch).</summary>
     public void SetOffset(int dy)
     {
+        OffsetY = dy;
         foreach (var w in windows) w.Move(dy);
     }
 
@@ -98,7 +103,7 @@ internal sealed class BoardOverlay
         public bool Created => hwnd != 0;
 
         // Letters a full em wide for CJK, about 0.58 em otherwise: the service's own estimate (board.js textWidth).
-        static float TextWidth(BoardText t) => t.Lines.Length == 0 ? 0 : t.Lines.Max(l => l.Sum(ch => ch >= 0x2E80 && ch <= 0x9FFF || ch >= 0xFF00 && ch <= 0xFFEF ? t.Size : t.Size * 0.58f));
+        internal static float TextWidth(BoardText t) => t.Lines.Length == 0 ? 0 : t.Lines.Max(l => l.Sum(ch => ch >= 0x2E80 && ch <= 0x9FFF || ch >= 0xFF00 && ch <= 0xFFEF ? t.Size : t.Size * 0.58f));
 
         /// <summary>Draws the first `items` items; hidden keeps the window out of sight.</summary>
         public void Render(int items, bool hidden)

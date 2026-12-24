@@ -5,10 +5,12 @@
 // another window is in front and drop them when it scrolls or moves (PointMarks.swift, BoardOverlay.cs).
 import { randomUUID } from "node:crypto";
 import { buildBoard, bounds, spaceOf, textCorners } from "./board.js";
-import { bgAt, nudgeTexts, placementWarnings } from "./check.js";
+import { bgAt, inkShare, nudgeTexts, placementWarnings } from "./check.js";
 import { blanksOf, fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separateLabels, snapUnderlines } from "./place.js";
 import { placeByQuestion, withoutPrintedStrokes } from "./place-question.js";
 import { snapItems } from "./snap.js";
+import { uniformFigures } from "./figure.js";
+import { clearFigures, clearLabels } from "./labels.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
 export const OCR_WAIT_MS = 3000;
@@ -34,8 +36,10 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky });
   // Answers that name their question may leave x, y out: they go to that question's blank (place-question.js).
   const sx = look ? look.display.width / look.image.width : 1;
-  const items = look ? placeByQuestion(snap.items, words, withoutPrintedStrokes(blanksOf(look), words, look), look, { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky }) : snap.items;
+  const placed0 = look ? placeByQuestion(snap.items, words, withoutPrintedStrokes(blanksOf(look), words, look), look, { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky }) : snap.items;
   const { snapped } = snap;
+  // Figures keep their proportions on a grid that is wider than it is tall (figure.js).
+  const { items, figures } = uniformFigures(placed0, sp);
   const { paths, texts, warnings, boxes } = buildBoard(items, sp, { bg: (x, y) => bgAt(look, x, y) });
   if (!paths.length && !texts.length) return `error: nothing to draw${warnings.length ? `: ${warnings.join("; ")}` : ""}`;
   // Fixes before anything shows (place.js): underlines under their print, text off the print.
@@ -44,6 +48,12 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   const fit = look ? fitToAreas(look, texts, boxes) : { fitted: [], over: [] };
   const moved = look ? [...nudgeTexts(look, texts, boxes), ...relocateTexts(look, texts, boxes)] : [];
   separateLabels(texts);
+  // Figures off the working they run into, then each label off strokes, points and other text (labels.js).
+  const groups = [...figures.map((f) => f.items), ...axesGroups(items)];
+  const area = look ? areaOf(look) : null, fits = fitsOn(look);
+  const inFigure = new Set(groups.flatMap((g) => [...g]));
+  const cleared = [...clearFigures(paths, texts, groups, { area, fits }), ...clearLabels(paths, texts, { area, fits, axes: new Set(axesGroups(items).map((g) => Math.min(...g))), only: (t) => t.label === true || inFigure.has(t.item) })];
+  for (const i of new Set(cleared)) refreshBox(boxes, i, paths, texts);
   const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
   const anchor = look?.window ? { id: look.window.id, pid: look.window.pid, x: look.window.x, y: look.window.y, width: look.window.width, height: look.window.height } : null;
   const board = { id: randomUUID().slice(0, 8), paths, texts, ...(anchor && { anchor }) };
@@ -66,6 +76,23 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
     "Never repeat the answers in your reply: they are on the screen.";
 }
 
+// Each axes item with the items drawn on it (on: "axes", up to the next axes).
+function axesGroups(items) {
+  const out = [];
+  (Array.isArray(items) ? items : []).forEach((it, i) => {
+    if (it?.type === "axes") out.push(new Set([i]));
+    else if (it?.on === "axes" && out.length) out.at(-1).add(i);
+  });
+  return out;
+}
+
+// An item's box after its strokes or texts moved.
+function refreshBox(boxes, i, paths, texts) {
+  const b = boxes.find((x) => x.item === i);
+  const own = [...paths.filter((p) => p.item === i).flatMap((p) => p.pts), ...texts.filter((t) => t.item === i).flatMap((t) => textCorners(t))];
+  if (b && own.length) Object.assign(b, bounds(own));
+}
+
 /** clear only: wipe the board. */
 export function boardClear(emit) {
   forgetLook();
@@ -79,4 +106,25 @@ export async function boardCall(args, emit, { os, norm = false, take } = {}) {
   if (Array.isArray(args.items)) return await boardItems(args, emit, { os });
   if (args.clear === true && !fin(args.x) && !args.strokes) return boardClear(emit);
   return null;
+}
+
+// Where a figure or label may move: the looked-at window, within the picture.
+function areaOf(look) {
+  const d = look.display, w = look.window;
+  const a = { x0: d.x, y0: d.y, x1: d.x + d.width, y1: d.y + d.height };
+  if (!(w?.width > 0 && w?.height > 0)) return a;
+  return { x0: Math.max(a.x0, w.x), y0: Math.max(a.y0, w.y), x1: Math.min(a.x1, w.x + w.width), y1: Math.min(a.y1, w.y + w.height) };
+}
+
+// A figure or label may move only onto the background it was on, and onto no print: an open point keeps its fill,
+// and nothing lands on the page's words.
+function fitsOn(look) {
+  if (!look?.grid) return () => true;
+  const lum = (x, y) => parseInt(bgAt(look, x, y).slice(1, 3), 16);
+  const box = (b) => ({ x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 });
+  return (b, was) => {
+    const bg = lum((was.x0 + was.x1) / 2, (was.y0 + was.y1) / 2);
+    const spots = [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1], [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]];
+    return spots.every(([x, y]) => Math.abs(lum(x, y) - bg) < 60) && inkShare(look, box(b)) <= Math.max(0.05, inkShare(look, box(was)) + 0.02);
+  };
 }
