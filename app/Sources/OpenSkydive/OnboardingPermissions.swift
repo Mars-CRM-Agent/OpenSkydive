@@ -5,8 +5,9 @@
 // The approvals card starts on the line of the demo window's top edge in every language: the page measures both
 // edges and the free space above Continue (PermissionEdges). A card that starts higher moves down into that space,
 // keeping at least minGap above Continue, and the demo moves up by whatever is left; a card that starts lower moves
-// the demo down. Title, description and the buttons stay where they are: they size first (layoutPriority), so
-// only the free space gives way and the title never shrinks to make room.
+// the demo down. Both moves are offsets, which take no layout space: the readers measure the edges and the free space
+// as they are with no adjustment, so nothing feeds back (an English page that already fills the window stays as it is).
+// Title, description and the buttons keep their size (layoutPriority) and place; the title never shrinks.
 import SwiftUI
 
 struct PermissionsPage: View {
@@ -22,8 +23,8 @@ struct PermissionsPage: View {
             TimelineView(.animation) { ctx in
                 PermissionDemo(t: loopTime(ctx.date, since: start, period: PermissionDemo.period))
             }
+            .offset(y: demoShift)
             .background(PermissionEdges.reader(\.demo, offset: PermissionDemo.window.minY))
-            .alignmentGuide(VerticalAlignment.center) { d in d[VerticalAlignment.center] - demoShift }
             VStack(alignment: .leading, spacing: 0) {
                 Text("Give OpenSkydive a hand").font(.system(size: 36, weight: .bold)).tracking(-1.2)
                     .foregroundStyle(Onb.headline).lineLimit(2).minimumScaleFactor(0.8)
@@ -41,8 +42,9 @@ struct PermissionsPage: View {
                 }
                 .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.07)))
                 .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.1)))
+                .offset(y: cardDrop)
                 .background(PermissionEdges.reader(\.card))
-                .padding(.top, 22 + cardDrop)
+                .padding(.top, 22)
                 .layoutPriority(1)
                 HStack(spacing: 12) {
                     Text("Not in the list?").font(.system(size: 12, weight: .semibold))
@@ -50,6 +52,7 @@ struct PermissionsPage: View {
                     Spacer()
                     AppTile().fixedSize()
                 }
+                .offset(y: cardDrop)
                 .padding(.top, 14)
                 .layoutPriority(1)
                 Color.clear.frame(minHeight: Self.minGap, maxHeight: .infinity)
@@ -68,9 +71,9 @@ struct PermissionsPage: View {
         .coordinateSpace(name: PermissionEdges.space)
         .onPreferenceChange(PermissionEdges.self) { edges in
             guard let demo = edges.demo, let card = edges.card, let room = edges.room else { return }
-            // Everything as it would sit with no adjustment, so the result does not feed back on itself.
-            let gap = half((demo - demoShift) - (card - cardDrop))
-            let drop = gap > 0 ? min(gap, half(max(0, room + cardDrop - Self.minGap))) : 0
+            // The readers sit outside the offsets, so every edge is where it would be with no adjustment: one pass settles it.
+            let gap = half(demo - card)
+            let drop = gap > 0 ? min(gap, half(max(0, room - Self.minGap))) : 0
             let shift = gap > 0 ? drop - gap : -gap
             if cardDrop != drop { cardDrop = drop }
             if demoShift != shift { demoShift = shift }
