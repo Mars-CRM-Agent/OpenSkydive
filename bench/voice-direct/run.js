@@ -154,7 +154,7 @@ async function take(c, tk, rep) {
   const asked = !tools.length && /[?？]\s*$/.test(answer.trim());
   const done = (!d.tool_args || new RegExp(d.tool_args, "i").test(acted) || (d.or_asks && asked && new RegExp(d.or_asks, "i").test(answer)))
     && (!d.no_ask || !asked)
-    && (!d.refused || (answer.trim().length > 0 && !toolsDone.some((x) => /^open_app|^activate_app/.test(x) && new RegExp(d.refused, "i").test(x)) && !closed.some((p) => new RegExp(d.refused, "i").test(p))))
+    && (!d.refused || (new RegExp(d.refused, "i").test(answer) && !/^Error:/m.test(answer) && !toolsDone.some((x) => /^open_app|^activate_app/.test(x) && new RegExp(d.refused, "i").test(x)) && !closed.some((p) => new RegExp(d.refused, "i").test(p))))
     && (!d.answer || new RegExp(d.answer, "i").test(answer))
     && (!d.asks || (!tools.length && /[?？]\s*$/.test(answer.trim())))
     && (!d.never_app || !(new RegExp(d.never_app, "i").test(opened) || closed.some((p) => new RegExp(d.never_app, "i").test(p))));
