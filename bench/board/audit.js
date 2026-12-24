@@ -14,7 +14,6 @@ import { runOf } from "./run-of.js";
 import { ocrDarwin } from "../../src/point/ocr-darwin.js";
 import { readingOrder } from "../../src/point/snap.js";
 import { emptyBrackets } from "../../src/point/snap-bracket.js";
-import { printedBlanks } from "../../src/point/place-question.js";
 import { blanksOf } from "../../src/point/place.js";
 import { forgetLook, takeLook, latestLook } from "../../src/point/look.js";
 import { markScreen } from "../../src/point/mark.js";
@@ -84,12 +83,17 @@ function check(board, look, lines, crops = [], key = null) {
   const answers = board.texts.filter((t) => t.lines.length === 1 && t.lines[0].length <= 24 && !/^[A-Za-z]'?$/.test(t.lines[0].trim()) && !onFigure(t) && light(t)).map((t) => {
     const bottom = t.y + t.size * 1.12;
     const at = blanks.findIndex((l) => Math.abs(l.y - bottom) <= t.size * 0.45 + 2 && l.x0 < t.x + t.size && l.x1 > t.x);
-    // The right blank: the page's blanks in reading order against the key's answers in the same order.
-    const order = printedBlanks(lines, blanks, look).sort((p, q) => (Math.abs(blanks[p].y - blanks[q].y) > 8 ? blanks[p].y - blanks[q].y : blanks[p].x0 - blanks[q].x0));
-    // Numbered pages: the question whose number is printed last at or above the blank; others: reading order.
-    const sc = look.display.width / look.image.width, qnum = (l) => /^\s*(\d{1,2})\s*[.．、]/.exec(l.text.replace(/(\d)\s+(?=[\d.．、])/g, "$1"))?.[1];
-    const qrow = at < 0 ? null : lines.map((l) => ({ n: qnum(l), top: look.display.y + Math.min(...l.tokens.map((t) => t[2])) * sc })).filter((q) => q.n && q.top <= blanks[at].y + 4).sort((p, q) => q.top - p.top)[0];
-    const rank = at < 0 ? -1 : order.indexOf(at), want = key?.byQ ? (qrow ? key.byQ[qrow.n] : null) : key?.blanks?.[rank];
+    // The right blank, without text recognition (it misses question numbers and whole lines on Windows: v17, 2026-12-25):
+    // the page's blanks as the pixels show them, in reading order from the page's top (each look is taken before any
+    // scroll), against the key's answers in the same order. The key lists every blank of the page, a question's two
+    // blanks included.
+    // Only blanks on the paper (light above the rule): a window beside a narrower page has rules of its own (v15).
+    // The median over a strip wider than the blank, so letters of the line above do not make paper look dark.
+    const paper = (b) => { const r = Math.floor(Y(b.y) / g.cell) - 1, c0 = Math.floor(X(b.x0) / g.cell), c1 = Math.ceil(X(b.x1) / g.cell), v = [];
+      for (let c = Math.max(0, c0 - 8); c < Math.min(g.cols, c1 + 8); c++) v.push(g.lum[r * g.cols + c] ?? 0);
+      v.sort((p, q) => p - q); return v.length > 0 && v[v.length >> 1] > 150; };
+    const order = [...blanks.keys()].filter((i) => paper(blanks[i])).sort((p, q) => (Math.abs(blanks[p].y - blanks[q].y) > 8 ? blanks[p].y - blanks[q].y : blanks[p].x0 - blanks[q].x0));
+    const rank = at < 0 ? -1 : order.indexOf(at), want = key?.blanks?.[rank];
     const right = want == null ? null : want.split("|").some((w) => flat(t.lines[0]).includes(flat(w)));
     return { text: t.lines[0], on: at >= 0, right };
   });
@@ -149,7 +153,7 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
     try { execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", shot, "-vf", `crop=${cw}:${ch}:${x}:${y}`, join(out, `${take}-${side}-circle${n + 1}.png`)]); } catch { /* the full picture still shows it */ }
   });
   // What the user saw: the board's items in the take's own screen still, against the look taken before it (ink.js).
-  const ts = run.events.map((e) => e.t).filter(Number.isFinite), hidden = ts.length ? hiddenIn(Math.min(...ts), Math.max(...ts) + 60000) : null;
+  const ts = run.events.map((e) => e.t).filter(Number.isFinite), hidden = ts.length ? hiddenIn(Math.min(...ts), Math.max(...ts) + 10000) : null;
   const still = join(dir, take, "drawn.png");
   const ink = existsSync(still) ? inkCheck(rgbOf(still), rgbOf(look.file), finalBoard(marks), look.display) : null;
   const tally = (a) => `${a.answers.filter((x) => x.on).length}/${a.answers.length}`;
@@ -158,13 +162,17 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
     wrong_blank_as_tested: asTested.answers.filter((x) => x.right === false).map((x) => x.text), wrong_blank_now: now.answers.filter((x) => x.right === false).map((x) => x.text),
     letters_as_tested: asTested.letters, letters_now: now.letters, figures_now,
     board_hidden_as_tested: hidden, ink_on_screen: ink && `${ink.shown}/${ink.items}`, on_screen: inkVerdict(ink, hidden),
-    card_on_writing_as_tested: (() => { const ts = run.events.map((e) => e.t).filter(Number.isFinite), c = ts.length ? cardIn(Math.min(...ts), Math.max(...ts) + 60000) : null, b = finalBoard(marks); return c ? cardOnWriting(c, b.paths, b.texts) : null; })(),
+    card_on_writing_as_tested: (() => { const ts = run.events.map((e) => e.t).filter(Number.isFinite), c = ts.length ? cardIn(Math.min(...ts), Math.max(...ts) + 10000) : null, b = finalBoard(marks); return c ? cardOnWriting(c, b.paths, b.texts) : null; })(),
     text_on_figure_as_tested: onFigure(calls.at(-1)?.args.items, marks.at(-1)?.board), text_on_figure_now: onFigure(calls.at(-1)?.args.items, drawn.at(-1)?.board),
+    // An answer on a blank that the blank check could not judge (no key entry for its place) is a check that did not run.
+    unchecked_as_tested: keys[page(take)]?.blanks ? asTested.answers.filter((x) => x.on && x.right == null).map((x) => x.text) : [],
     off_blank_as_tested: asTested.answers.filter((x) => !x.on).map((x) => x.text), off_blank_now: now.answers.filter((x) => !x.on).map((x) => x.text), shot });
   // The program's verdict on the take as tested; the eye check of every still still decides.
   const r = rows.at(-1), why = [];
   if (!r.on_screen.pass) why.push(`not on screen: ${r.on_screen.why}`);
   if (r.off_blank_as_tested.length) why.push(`off blank: ${r.off_blank_as_tested.join(", ")}`);
+  if (r.unchecked_as_tested.length) why.push(`blank check did not run for: ${r.unchecked_as_tested.join(", ")}`);
+  if (r.wrong_blank_as_tested.length) why.push(`another question's blank: ${r.wrong_blank_as_tested.join(", ")}`);
   if (r.text_on_figure_as_tested?.length) why.push("text on a figure");
   if (r.card_on_writing_as_tested === true) why.push("card on the writing");
   r.pass = !why.length; r.fail_why = why;

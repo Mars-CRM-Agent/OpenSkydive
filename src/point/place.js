@@ -60,7 +60,7 @@ export function blanksOf(look) {
 export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
   const blanks = withoutPrintedStrokes(blanksOf(look), lines, look), k = look?.dpi ?? 1, out = [], used = new Set();
   if (!blanks.length) return out;
-  const asked = questionBlanks(items, lines, blanks, look);
+  const asked = questionBlanks(items, lines, blanks, look), owned = new Set(asked.values());
   // A figure's own labels (a point's letter, an angle's degrees, anything on or next to a drawn shape) are not answers.
   const pad = 24 * k, figure = boxes.filter((x) => !["text", "circle", "underline"].includes(x.kind));
   const onFigure = (b) => figure.some((f) => b.x < f.x + f.w + pad && b.x + b.w > f.x - pad && b.y < f.y + f.h + pad && b.y + b.h > f.y - pad);
@@ -76,10 +76,8 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
     if (!t || t.lines.length !== 1 || /^\s*[A-Za-z]'?\s*$/.test(t.lines[0]) || onFigure(b)) continue;
     // Answers go on the paper; a line written on a dark empty area beside it is working, not an answer.
     if (parseInt(bgAt(look, t.x + 2 * k, t.y + t.size * 0.6).slice(1, 3), 16) < 110) continue;
-    // The question's blank wins when it is within two lines of where the planner wrote (heights are often a line off);
-    // farther than that, the page was read wrong (a question number misread) and the nearest blank is safer.
-    const fromQ = asked.has(b.item) && Math.abs(blanks[asked.get(b.item)].y - (b.y + b.h)) <= b.h * 2.6 ? asked.get(b.item) : undefined;
-    const own = fromQ ?? listed.get(b.item);
+    // The question's own blank wins wherever the planner wrote (questionBlanks ties it by number, not by place).
+    const own = asked.get(b.item) ?? listed.get(b.item);
     let best = own !== undefined && !used.has(own) ? { i: own, l: blanks[own] } : null;
     if (!best) blanks.forEach((l, i) => {
       // Near the block, anywhere to its left on the same printed line (an answer the planner put in the margin), or
@@ -87,7 +85,8 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
       const above = l.y < b.y - 6 * k && l.y >= b.y - b.h * 1.8 && l.x0 < b.x + b.w && l.x1 > b.x;
       // ... or on the printed line just below, under the block, when it was written one line too high.
       const below = l.y > b.y + b.h + 24 * k && l.y <= b.y + b.h * 2.8 && l.x0 < b.x + b.w && l.x1 > b.x;
-      if (used.has(i) || (l.y < b.y - 6 * k && !above) || (l.y > b.y + b.h + 24 * k && !below) || l.x0 > b.x + b.w + 60 * k) return;
+      // Another question's blank is never taken (Windows v17, 2026-12-25: five answers each one question down).
+      if (used.has(i) || owned.has(i) || (l.y < b.y - 6 * k && !above) || (l.y > b.y + b.h + 24 * k && !below) || l.x0 > b.x + b.w + 60 * k) return;
       // Its line runs through the block's lower part, whatever its size; for a block in the margin right of the blank,
       // anywhere from a little above the block to just under it (a margin list is spaced its own way).
       const right = l.x1 <= b.x + 4 * k;

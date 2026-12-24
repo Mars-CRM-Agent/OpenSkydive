@@ -23,28 +23,53 @@ export function printedBlanks(lines, blanks, look) {
     return inCol.some((r) => near(r) && r.y1 < b.y) && inCol.some((r) => near(r) && r.y0 > b.y); });
 }
 
-/** For each item with q, the index of its blank in `blanks` (a Map item → index), from the recognized `lines`. */
+/**
+ * For each item with q, the index of its blank in `blanks` (a Map item → index), by question number only, never by
+ * the order the answers come in (Windows v17, 2026-12-25: the recognizer read "10." without the rest of its line and
+ * missed "8.", "11." and "16."; answers then took the next question's blank, five in a row).
+ * 1. A recognized number: the blanks from its line down to the next question's line; one on its own row first, then
+ *    one tied to a printed line, then any right of the number (a line whose words were not read). When the next
+ *    number down is not the next question (one was not recognized), only its own row and the line under it count.
+ * 2. A number not recognized: the questions between two placed ones share the blanks between theirs, in order, only
+ *    when there are exactly as many blanks as answers. Otherwise none: the planner's own place stands.
+ * An answer whose blank is not found (cut off by the window) gets none, and no other question's blank either.
+ */
 export function questionBlanks(items, lines, blanks, look) {
   const out = new Map();
   if (!lines?.length || !blanks.length) return out;
   const s = look.display.width / look.image.width, Y = (y) => look.display.y + y * s, X = (x) => look.display.x + x * s;
   const starts = lines.map((l) => ({ n: num(l), x: X(Math.min(...l.tokens.map((t) => t[1]))), top: Y(Math.min(...l.tokens.map((t) => t[2]))), bottom: Y(Math.max(...l.tokens.map((t) => t[2] + t[4]))) }))
     .filter((q) => q.n).sort((a, b) => a.top - b.top);
-  const order = printedBlanks(lines, blanks, look).sort((p, q) => (Math.abs(blanks[p].y - blanks[q].y) > 8 ? blanks[p].y - blanks[q].y : blanks[p].x0 - blanks[q].x0));
-  const taken = new Set();
+  const before = (p, q) => (Math.abs(blanks[p].y - blanks[q].y) > 8 ? blanks[p].y - blanks[q].y : blanks[p].x0 - blanks[q].x0);
+  const all = [...blanks.keys()].sort(before), printed = new Set(printedBlanks(lines, blanks, look));
+  const col = starts.length ? Math.min(...starts.map((q) => q.x)) - 12 : -Infinity, top = starts.length ? starts[0].top - 4 : -Infinity;
+  const taken = new Set(), qOf = (it) => String(it?.q ?? "").replace(/[^\d]/g, ""), left = [];
   (items ?? []).forEach((it, i) => {
-    const q = String(it?.q ?? "").replace(/[^\d]/g, "");
+    const q = qOf(it);
     if (!q) return;
     const k = starts.findIndex((x) => x.n === q);
-    if (k < 0) return; // a misread number: no guess (seatOnBlanks then uses the planner's height)
-    // From the question's own line to just above the next numbered line (a second answer of the same question
-    // ("4: m = ___") takes the next blank).
-    const from = starts[k].top - 4, to = k + 1 < starts.length ? starts[k + 1].top - 2 : Infinity;
-    const hit = order.find((b) => !taken.has(b) && blanks[b].y >= from && blanks[b].y <= to + 6);
+    if (k < 0) { left.push(i); return; }
+    const st = starts[k], h = Math.max(8, st.bottom - st.top), next = starts[k + 1];
+    const to = next && Number(next.n) === Number(q) + 1 ? next.top - 2 + 6 : st.bottom + h * 1.6;
+    const free = all.filter((b) => !taken.has(b) && blanks[b].y >= st.top - 4 && blanks[b].y <= to && blanks[b].x0 >= st.x);
+    const hit = free.find((b) => blanks[b].y <= st.bottom + h * 0.9) ?? free.find((b) => printed.has(b)) ?? free[0];
     if (hit === undefined) return;
     taken.add(hit);
     out.set(i, hit);
   });
+  // Unrecognized numbers, by the gaps between placed questions.
+  const placed = [...out].map(([i, b]) => ({ q: Number(qOf(items[i])), r: all.indexOf(b) })).sort((a, b) => a.q - b.q || a.r - b.r);
+  const gaps = new Map();
+  for (const i of left) {
+    const q = Number(qOf(items[i])), lo = placed.filter((p) => p.q < q).at(-1), hi = placed.find((p) => p.q > q), key = `${lo?.q}-${hi?.q}`;
+    if (!gaps.has(key)) gaps.set(key, { lo: lo?.r ?? -1, hi: hi?.r ?? Infinity, items: [] });
+    gaps.get(key).items.push(i);
+  }
+  for (const g of gaps.values()) {
+    const free = all.filter((b, r) => !taken.has(b) && r > g.lo && r < g.hi && blanks[b].x0 >= col && blanks[b].y >= top);
+    if (free.length !== g.items.length) continue;
+    g.items.sort((a, b) => Number(qOf(items[a])) - Number(qOf(items[b])) || a - b).forEach((i, n) => { taken.add(free[n]); out.set(i, free[n]); });
+  }
   return out;
 }
 
