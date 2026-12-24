@@ -87,7 +87,7 @@ final class VoiceOutput: ObservableObject {
     /// "Female · Gemini · Calm".
     static func detail(_ v: Voice) -> Text? {
         let gender = v.gender == "male" ? String(ui: "Male") : String(ui: "Female")
-        let provider = v.provider == "doubao" ? String(ui: "Doubao") : "Gemini"
+        let provider: String? = PairedBarNames.active ? nil : v.provider == "doubao" ? String(ui: "Doubao") : "Gemini"
         let style = v.style[AppLanguage.running] ?? v.style["en"]
         return Text(verbatim: [gender, provider, style].compactMap { $0 }.joined(separator: " · "))
     }

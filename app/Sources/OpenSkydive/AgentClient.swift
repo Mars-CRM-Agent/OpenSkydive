@@ -122,7 +122,7 @@ struct AgentClient {
         let run = (o["run_id"] ?? o["run"]) as? String
         switch type {
         case "status":
-            return .status(runID: run, state: (o["state"] ?? o["status"]) as? String ?? "", message: o["message"] as? String)
+            return .status(runID: run, state: (o["state"] ?? o["status"]) as? String ?? "", message: (o["message"] as? String).map(PairedBarNames.neutral))
         case "step":
             let agent = (o["agent"] ?? o["client"]) as? String
             let agentID = (o["agent_id"] as? String) ?? agent ?? run
@@ -148,7 +148,7 @@ struct AgentClient {
                 ? String(ui: "Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model.")
                 : code == "no_agent"
                 ? String(ui: "No agent is connected to the command bar. Connect one over MCP (for Claude Code: openskydive claude), or switch to Auto or Built-in planner in the Agent menu.")
-                : (o["text"] ?? o["answer"]) as? String ?? ""
+                : PairedBarNames.neutral((o["text"] ?? o["answer"]) as? String ?? "")
             let ok = o["ok"] as? Bool ?? true
             let billing = o["billing"] as? [String: Any]
             return AppLanguage.answering(o["lang"] as? String) { finalEvent(o, run: run, code: code, text: text, ok: ok, billing: billing) }

@@ -73,7 +73,9 @@ extension HUDModel {
     }
 
     private var languageLine: String {
-        if settings.speechEngine == LiveAudio.engine { return String(ui: "Listening · Realtime audio · Gemini Live") }
+        if settings.speechEngine == LiveAudio.engine {
+            return PairedBarNames.active ? String(ui: "Listening · Realtime audio") : String(ui: "Listening · Realtime audio · Gemini Live")
+        }
         if case .doubao = engine { return String(ui: "Listening · Doubao (Volcengine)") }
         if case .mars = engine { return String(ui: "Listening · Mars Voice · cloud") }
         if case .local(let id, _) = engine {

@@ -54,7 +54,7 @@ struct VoiceMenu: View {
             settings.speechEngine = "doubao"
             if !doubaoReady { showVoiceSettings() }
         }
-        pick(Text("Realtime audio · Gemini Live"), LiveAudio.engine, dismiss, detail: Text("Direct"))
+        pick(PairedBarNames.active ? Text("Realtime audio") : Text("Realtime audio · Gemini Live"), LiveAudio.engine, dismiss, detail: Text("Direct"))
         ForEach(local.installed) { m in
             pick(Text(verbatim: m.displayName), LocalVoiceModels.prefix + m.id, dismiss, detail: Text("Local"))
         }

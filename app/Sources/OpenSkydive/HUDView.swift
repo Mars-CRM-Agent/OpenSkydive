@@ -173,10 +173,12 @@ struct HUDView: View {
         if let d = supervisor.health?.decider {
             // A Liquid Glass card that grows out of the capsule (NSMenu cannot draw Liquid Glass).
             AgentMenu(model: model, supervisor: supervisor, models: models, decider: d)
-                .help("Click to switch the command bar's decision model. Current: \(models.agent?.model ?? "?") (\(models.agent?.provider ?? "?")).")
+                .help(models.liveOnPairedBar ? Text("Live video")
+                      : Text("Click to switch the command bar's decision model. Current: \(models.agent?.model ?? "?") (\(models.agent?.provider ?? "?"))."))
         } else {
             capsule(models.agentSymbol, models.agentLabel, fills: true)
-                .help("The command bar's agent plans with \(models.agent?.model ?? "?") (\(models.agent?.provider ?? "?")).")
+                .help(models.liveOnPairedBar ? Text("Live video")
+                      : Text("The command bar's agent plans with \(models.agent?.model ?? "?") (\(models.agent?.provider ?? "?"))."))
         }
     }
 

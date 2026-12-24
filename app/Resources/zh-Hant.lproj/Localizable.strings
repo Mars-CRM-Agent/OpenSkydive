@@ -792,6 +792,8 @@
 "Direct" = "直連";
 "Realtime audio" = "即時原聲";
 "Listening · Realtime audio · Gemini Live" = "聆聽中 · 即時原聲 · Gemini Live";
+"Listening · Realtime audio" = "聆聽中 · 即時原聲";
+"Live video %lld" = "即時影像 %lld";
 "Heard: %@" = "聽到：%@";
 "Realtime audio: %@" = "即時原聲：%@";
 "Send my voice straight to the agent (Gemini Live)" = "把我的聲音直接交給代理程式（Gemini Live）";
