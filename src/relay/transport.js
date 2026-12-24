@@ -4,6 +4,7 @@
 // and back (anthropic-request.js, anthropic-response.js). docs/relay-providers.md.
 import { toAnthropic } from "./anthropic-request.js";
 import { fromMessage, streamToOpenAI } from "./anthropic-response.js";
+import { prepareOpenAIBody, learnOpenAI400 } from "./openai-compat.js";
 
 export const FORMATS = ["openai", "anthropic"];
 export const ANTHROPIC_VERSION = "2023-06-01";
@@ -46,12 +47,23 @@ function keptHeaders(res, type) {
 // headers, query: extra request headers and query (the hosted models' receipt id, src/agent/receipts.js).
 export async function postChat(p, body, { key, signal, headers = {}, query = "", fetch: f = fetch } = {}) {
   const anthropic = formatOf(p) === "anthropic";
-  const res = await f(query ? `${chatUrl(p)}?${query}` : chatUrl(p), {
-    method: "POST", headers: { ...headersFor(p, key), ...headers }, signal, body: JSON.stringify(anthropic ? toAnthropic(body) : body),
-  });
-  if (!anthropic || !res.ok) return res;
-  if (body.stream) return new Response(streamToOpenAI(res.body), { status: 200, headers: keptHeaders(res, "text/event-stream") });
-  return new Response(JSON.stringify(fromMessage(await res.json())), { status: 200, headers: keptHeaders(res, "application/json") });
+  const url = query ? `${chatUrl(p)}?${query}` : chatUrl(p);
+  const hdrs = { ...headersFor(p, key), ...headers };
+  if (anthropic) {
+    const res = await f(url, { method: "POST", headers: hdrs, signal, body: JSON.stringify(toAnthropic(body)) });
+    if (!res.ok) return res;
+    if (body.stream) return new Response(streamToOpenAI(res.body), { status: 200, headers: keptHeaders(res, "text/event-stream") });
+    return new Response(JSON.stringify(fromMessage(await res.json())), { status: 200, headers: keptHeaders(res, "application/json") });
+  }
+  for (let attempt = 0; ; attempt++) {
+    const wire = prepareOpenAIBody(p, body);
+    const res = await f(url, { method: "POST", headers: hdrs, signal, body: JSON.stringify(wire) });
+    if (res.status !== 400 || attempt >= 2) return res;
+    const text = await res.text();
+    if (!learnOpenAI400(p, wire, text)) {
+      return new Response(text, { status: res.status, statusText: res.statusText, headers: res.headers });
+    }
+  }
 }
 
 /** GET the model names a provider lists ({data: [{id}]} in both formats), or null. */
