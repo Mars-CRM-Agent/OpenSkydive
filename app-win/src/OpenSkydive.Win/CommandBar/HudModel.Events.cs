@@ -44,9 +44,9 @@ public sealed partial class HudModel
         switch (ev)
         {
             case AgentEvent.Status st when IsMine(st.RunId) && Phase == HudPhase.Running:
-                if (st.State is "stopped" or "error" or "done") { Finish(st.RunId, st.State == "done", st.Message ?? st.State); return; }
+                if (st.State is "stopped" or "error" or "done") { Finish(st.RunId, st.State == "done", MarsBarWords.Message(st.Message) ?? st.State); return; }
                 var state = Loc.Word(st.State.Length == 0 ? st.State : char.ToUpperInvariant(st.State[0]) + st.State[1..]);
-                Activity = string.IsNullOrEmpty(st.Message) ? state : $"{state} · {st.Message}";
+                Activity = string.IsNullOrEmpty(st.Message) ? state : $"{state} · {MarsBarWords.Message(st.Message)}";
                 Note(Activity);
                 Notify();
                 break;

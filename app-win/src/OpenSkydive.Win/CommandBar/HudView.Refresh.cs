@@ -80,7 +80,7 @@ public sealed partial class HudView
     {
         var key = string.Join("\u001f", LocalVoiceModels.ModelId(AppPrefs.Shared.SpeechEngine) is not null,
             VoiceMenuCard.Title(), voiceMenuOpen, agentMenuOpen, model.Health?.Ok, model.Health?.Model, model.Health?.Provider,
-            model.Health?.Models is { } km ? km.AgentGlyph + km.AgentLabel : null, Loc.T("Bar_Ready"));
+            model.Health?.Models is { } km ? km.AgentGlyph + MarsBarWords.Agent(km) : null, Loc.T("Bar_Ready"));
         if (key == capsulesKey) return;
         capsulesKey = key;
         idleCapsules.Children.Clear();
@@ -95,7 +95,7 @@ public sealed partial class HudView
             // The Agent capsule stretches to the speaker (as macOS HUDView.status): left and right outer gaps are both 8 DIP.
             var agentBtn = ControlPalette.CreateBareButton();
             agentBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
-            agentBtn.Content = MakeAgentPill(m.AgentGlyph, Loc.Format("Bar_AgentPill", AgentTitle(m.AgentLabel)), agentMenuOpen);
+            agentBtn.Content = MakeAgentPill(m.AgentGlyph, Loc.Format("Bar_AgentPill", AgentTitle(MarsBarWords.Agent(m))), agentMenuOpen);
             agentBtn.Click += (_, _) => SetAgentMenuOpen(!agentMenuOpen);
             agentPill = agentBtn;
             second = agentBtn;

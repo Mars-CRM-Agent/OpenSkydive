@@ -46,7 +46,7 @@ public sealed partial class AgentMenuCard : Grid
         // The bar refreshes on every /health poll: rebuilding the rows between a press and its release dropped the
         // click (issue #13), so the rows are rebuilt only when what they show changed.
         var liveOn = (decider?.Realtime ?? false) && !delegating;
-        var key = string.Join("|", mode, delegating, provider, liveOn, Loc.CurrentLanguage,
+        var key = string.Join("|", mode, delegating, provider, liveOn, Loc.CurrentLanguage, MarsBarWords.Active,
             string.Join(",", decider?.Bridges?.Select(b => $"{b.Id}:{b.Label}:{b.Active}") ?? []),
             string.Join(",", decider?.Providers?.Select(p => $"{p.Name}:{p.Model}:{p.Kind}") ?? []));
         if (key == shown && rows.Children.Count > 0) return;
@@ -83,7 +83,7 @@ public sealed partial class AgentMenuCard : Grid
             rows.Children.Add(MakeHeader(Loc.T("Agent_LiveVideo")));
             rows.Children.Add(MakeRow(Loc.T("Key_Off"), !liveOn, new() { ["realtime"] = false }));
             foreach (var p in lives)
-                rows.Children.Add(MakeRow(p.Label ?? p.Model, liveOn && provider == p.Name, new() { ["realtime"] = true, ["provider"] = p.Name }));
+                rows.Children.Add(MakeRow(MarsBarWords.LiveRow(p, lives), liveOn && provider == p.Name, new() { ["realtime"] = true, ["provider"] = p.Name }));
         }
     }
 

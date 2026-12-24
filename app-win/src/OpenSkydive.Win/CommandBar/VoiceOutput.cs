@@ -80,12 +80,12 @@ public static class VoiceOutput
 
     public static string Title(Voice v) => v.Name.Length == 0 ? Loc.T("VoiceOutput_Default") : v.Label.GetValueOrDefault(Table) ?? v.Label.GetValueOrDefault("en") ?? v.Name;
 
-    /// <summary>"Female · Gemini · Calm".</summary>
-    public static string? Detail(Voice v)
+    /// <summary>"Female · Gemini · Calm"; without the provider, "Female · Calm" (a paired app's bar, MarsBarWords).</summary>
+    public static string? Detail(Voice v, bool provider = true)
     {
         var gender = Loc.T(v.Gender == "male" ? "VoiceOutput_Male" : "VoiceOutput_Female");
-        var provider = v.Provider == "doubao" ? Loc.T("VoiceOutput_Doubao") : "Gemini";
+        var by = !provider ? null : v.Provider == "doubao" ? Loc.T("VoiceOutput_Doubao") : "Gemini";
         var style = v.Style.GetValueOrDefault(Table) ?? v.Style.GetValueOrDefault("en");
-        return string.Join(" · ", new[] { gender, provider, style }.Where(s => !string.IsNullOrEmpty(s)));
+        return string.Join(" · ", new[] { gender, by, style }.Where(s => !string.IsNullOrEmpty(s)));
     }
 }
