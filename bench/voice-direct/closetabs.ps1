@@ -1,4 +1,4 @@
-# Closes the Edge tabs whose UIAutomation runtime ids are given (tabs a take opened: run.js passes only ids that were
+﻿# Closes the Edge tabs whose UIAutomation runtime ids are given (tabs a take opened: run.js passes only ids that were
 # not in the read-back before the take), through each tab's own close button (Invoke, no focus or keys). Prints the
 # ids it closed, one per line; a tab it cannot find or whose close button it cannot see is left open.
 #   powershell -File closetabs.ps1 -Ids 42.1234.4.17,42.1234.4.18

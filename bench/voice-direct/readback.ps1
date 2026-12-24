@@ -1,4 +1,4 @@
-# Reads back what the apps show after a take (run.js state checks), as JSON: the text of each Notepad window's open
+﻿# Reads back what the apps show after a take (run.js state checks), as JSON: the text of each Notepad window's open
 # document, each Calculator's display, every Edge tab (runtime id and title), and the running process ids of the names asked.
 #   powershell -File readback.ps1 -Procs mspaint,notepad
 param([string]$Procs = "mspaint")
