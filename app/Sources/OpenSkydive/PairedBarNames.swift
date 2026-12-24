@@ -17,7 +17,7 @@ enum PairedBarNames {
     /// error starts with its id or name, as a status message or as a failed run's final text after "Error: "
     /// (src/agent/realtime.js "gemini-live: …", src/voice/live.js "Gemini Live: …"), and may quote the server's close
     /// reason, so there a bare Gemini or Google reads "Live video" too. Any other text, a run's answer included, only
-    /// has the whole name replaced, so "Opened Google Chrome" stays.
+    /// has the service's whole name or id replaced, so "Opened Google Chrome" stays.
     static func neutral(_ text: String) -> String {
         guard active else { return text }
         let word = String(ui: "Live video")
@@ -27,6 +27,6 @@ enum PairedBarNames {
                 return lead + word + ":" + rest
             }
         }
-        return text.replacingOccurrences(of: "Gemini Live", with: word)
+        return ["Gemini Live", "gemini-live"].reduce(text) { $0.replacingOccurrences(of: $1, with: word) }
     }
 }
