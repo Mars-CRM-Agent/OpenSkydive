@@ -15,6 +15,8 @@ const TEMP_REFUSED = /unsupported|not supported|only the default|does not suppor
 
 // Per-(baseUrl, model) quirks learned from HTTP 400 responses, so later turns do not pay an extra round-trip.
 const learned = new Map();
+// Base URLs that do not serve /responses (relays supporting Chat Completions only).
+const noResponses = new Set();
 
 export function isOpenAIHost(baseUrl) {
   try { return new URL(String(baseUrl ?? "")).hostname.toLowerCase() === "api.openai.com"; } catch { return false; }
@@ -23,6 +25,30 @@ export function isOpenAIHost(baseUrl) {
 export function isOpenAIReasoningModel(model) {
   const id = String(model ?? "").trim().toLowerCase().replace(/^openai\//, "");
   return /^o[134](?:$|[-.])/.test(id) || /^gpt-(?:[5-9]|[1-9]\d)(?:$|[-.])/.test(id);
+}
+
+const baseKey = (p) => String(p?.baseUrl ?? "").replace(/\/+$/, "").toLowerCase();
+
+/** Whether this OpenAI-format call should route to /responses (auto for reasoning models unless unsupported). */
+export function shouldUseResponses(p, body) {
+  if (!p || isCloud(p.name) || p.format === "anthropic") return false;
+  if (p.format === "openai-responses") return true;
+  if (noResponses.has(baseKey(p))) return false;
+  return isOpenAIReasoningModel(body?.model ?? p.model);
+}
+
+/** True when a /responses failure means the relay does not implement the Responses API. */
+export function isResponsesFallbackStatus(status, text = "") {
+  if ([404, 405, 501].includes(status)) return true;
+  if (status === 400 || status === 422) {
+    return /unknown\s+(url|endpoint|path|route)|not\s+(found|implemented|supported)|responses\s+api/i.test(String(text));
+  }
+  return false;
+}
+
+export function markNoResponses(p) {
+  const k = baseKey(p);
+  if (k) noResponses.add(k);
 }
 
 function cacheKey(p, body) {
@@ -83,4 +109,5 @@ export function learnOpenAI400(p, sentBody, errorText) {
 
 export function resetOpenAICompatCache() {
   learned.clear();
+  noResponses.clear();
 }

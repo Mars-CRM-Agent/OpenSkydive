@@ -4,7 +4,9 @@
 // and back (anthropic-request.js, anthropic-response.js). docs/relay-providers.md.
 import { toAnthropic } from "./anthropic-request.js";
 import { fromMessage, streamToOpenAI } from "./anthropic-response.js";
-import { prepareOpenAIBody, learnOpenAI400 } from "./openai-compat.js";
+import { toResponses } from "./responses-request.js";
+import { fromResponse, streamResponsesToOpenAI } from "./responses-response.js";
+import { prepareOpenAIBody, learnOpenAI400, shouldUseResponses, isResponsesFallbackStatus, markNoResponses } from "./openai-compat.js";
 
 export const FORMATS = ["openai", "anthropic"];
 export const ANTHROPIC_VERSION = "2023-06-01";
@@ -13,6 +15,7 @@ export const formatOf = (p) => (p?.format === "anthropic" ? "anthropic" : "opena
 const base = (p) => String(p.baseUrl ?? "").replace(/\/+$/, "");
 
 export const chatUrl = (p) => `${base(p)}/${formatOf(p) === "anthropic" ? "messages" : "chat/completions"}`;
+export const responsesUrl = (p) => `${base(p)}/responses`;
 export const modelsUrl = (p) => `${base(p)}/models`;
 
 /**
@@ -54,6 +57,20 @@ export async function postChat(p, body, { key, signal, headers = {}, query = "",
     if (!res.ok) return res;
     if (body.stream) return new Response(streamToOpenAI(res.body), { status: 200, headers: keptHeaders(res, "text/event-stream") });
     return new Response(JSON.stringify(fromMessage(await res.json())), { status: 200, headers: keptHeaders(res, "application/json") });
+  }
+  if (shouldUseResponses(p, body)) {
+    const rUrl = query ? `${responsesUrl(p)}?${query}` : responsesUrl(p);
+    const res = await f(rUrl, { method: "POST", headers: hdrs, signal, body: JSON.stringify(toResponses(body)) });
+    if (res.ok) {
+      if (body.stream) return new Response(streamResponsesToOpenAI(res.body), { status: 200, headers: keptHeaders(res, "text/event-stream") });
+      return new Response(JSON.stringify(fromResponse(await res.json())), { status: 200, headers: keptHeaders(res, "application/json") });
+    }
+    const text = await res.text();
+    if (p.format === "openai-responses" || !isResponsesFallbackStatus(res.status, text)) {
+      return new Response(text, { status: res.status, statusText: res.statusText, headers: res.headers });
+    }
+    // This relay does not serve /responses: remember that and fall back to Chat Completions.
+    markNoResponses(p);
   }
   for (let attempt = 0; ; attempt++) {
     const wire = prepareOpenAIBody(p, body);

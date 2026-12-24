@@ -102,26 +102,29 @@ test("old max_tokens-only relay and lenient relay stay untouched and succeed on 
       const vis = await new Provider(p).ask({ mime: "image/png", bytes: PNG }, "find");
       assert.equal(vis.text, "OK", mode);
       const posts = s.seen.filter((x) => x.url === "/v1/chat/completions");
-      assert.equal(posts.length, 3, `${mode} should make zero retry requests`);
+      const probes = s.seen.filter((x) => x.url === "/v1/responses");
+      assert.equal(probes.length, 1, `${mode} probes /responses once then caches fallback`);
+      assert.equal(posts.length, 3, `${mode} serves all three calls on /chat/completions`);
       for (const req of posts) assert.equal(req.body.max_completion_tokens, undefined);
     } finally { await s.close(); }
   }
 });
 
-test("official api.openai.com reasoning models proactively send max_completion_tokens and omit temperature", async () => {
+test("official api.openai.com reasoning models route to /v1/responses with max_output_tokens and no temperature", async () => {
   resetOpenAICompatCache();
   const seen = [];
   const fakeFetch = async (url, init) => {
     seen.push({ url, body: JSON.parse(init.body) });
-    return new Response(JSON.stringify({ choices: [{ message: { content: "OK" } }] }), { status: 200, headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify({ id: "resp_1", status: "completed", model: "gpt-6.2-sol", output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "OK" }] }] }), { status: 200, headers: { "content-type": "application/json" } });
   };
   const p = { name: "openai", baseUrl: "https://api.openai.com/v1", model: "gpt-6.2-sol", format: "openai" };
   const res = await postChat(p, { model: "gpt-6.2-sol", messages: [{ role: "user", content: "hi" }], max_tokens: 1, temperature: 0 }, { key: "sk-test", fetch: fakeFetch });
   assert.equal(res.status, 200);
   assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, "https://api.openai.com/v1/responses");
   assert.equal(seen[0].body.max_tokens, undefined);
   assert.equal(seen[0].body.temperature, undefined);
-  assert.equal(seen[0].body.max_completion_tokens, MIN_REASONING_TOKENS);
+  assert.equal(seen[0].body.max_output_tokens, MIN_REASONING_TOKENS);
 });
 
 test("DeepSeek, local models, gpt-4o and hosted openskydive-cloud are never rewritten", () => {
