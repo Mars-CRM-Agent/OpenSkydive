@@ -59,3 +59,11 @@ test("macOS live resolveBundleId finds Notes", { skip: process.platform !== "dar
   assert.equal(await resolveBundleId("Notes"), "com.apple.Notes");
   assert.equal(await resolveBundleId("/System/Applications/Notes.app"), "com.apple.Notes");
 });
+
+test("macOS live resolveBundleId finds a running app by its name in another language", { skip: process.platform !== "darwin" }, async () => {
+  clearBundleIdCache();
+  // Finder always runs; "访达" is its Simplified Chinese name whatever the system language is
+  // (on an English macOS it comes from its localized InfoPlist table, issue #210).
+  assert.equal(await resolveBundleId("访达"), "com.apple.finder");
+  assert.equal(await resolveBundleId("不存在的应用"), null);
+});

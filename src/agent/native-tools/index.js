@@ -40,6 +40,10 @@ export const hiddenNativeTools = (messages, os = platform.name) =>
 
 export const isNativeTool = (name) => BY_NAME.has(name);
 
+// What a run hands its native tools: the AgentRun goes in `agent`. `run` is each tool's command runner (sh.js exec by
+// default, which osascript sends to its resident worker), so it is set only when the run carries one (tests).
+export const nativeContext = (agent, signal) => ({ rt: agent.rt, agent, signal, ...(agent.nativeExec && { run: agent.nativeExec }) });
+
 export async function runNativeTool(name, args, ctx = {}) {
   const spec = BY_NAME.get(name);
   if (!spec) return { text: `error: unknown native tool ${name}` };
