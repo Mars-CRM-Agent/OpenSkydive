@@ -45,7 +45,7 @@ internal sealed partial class BoardOverlay
             foreach (var p in b.Paths)
                 rects.Add((p.Points.Min(q => q.X) - p.Width - 4, p.Points.Min(q => q.Y) - p.Width - 4 + OffsetY, p.Points.Max(q => q.X) + p.Width + 4, p.Points.Max(q => q.Y) + p.Width + 4 + OffsetY));
             foreach (var t in b.Texts)
-                rects.Add((t.X - 6, t.Y - 6 + OffsetY, t.X + BoardWindow.TextWidth(t) + 6, t.Y + t.Lines.Length * t.Size * 1.3f + 6 + OffsetY));
+                rects.Add((t.X - 6, t.Y - 6 + OffsetY, t.X + BoardWindow.TextWidth(t) + 6, t.Y + BoardLines.TotalHeight(t) + 6 + OffsetY));
         }
         var a = Anchor;
         return new BoardKeepOut(rects, a is null ? null : (a.X, a.Y, a.X + a.Width, a.Y + a.Height));

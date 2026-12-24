@@ -4,12 +4,12 @@
 // is laid out in screen units: a figure (axes with what is drawn on them, or a figure.js group) moves off a
 // multi-line text it runs into, then every short label moves to the nearest spot where it touches no stroke, no
 // point and no other text.
-import { textCorners, textWidth } from "./board.js";
+import { blockWidth, lineTop, textCorners, textHeight, textWidth } from "./textbox.js";
 
 /** The box a text's letters cover (tighter than textCorners, which keeps the whole line height). */
 export function inkBox(t) {
-  const w = Math.max(0, ...t.lines.map((l) => textWidth(l, t.size)));
-  return { x0: t.x, y0: t.y + t.size * 0.12, x1: t.x + w, y1: t.y + t.size * (t.lines.length - 1) * 1.3 + t.size * 1.08 };
+  const last = t.lines.length - 1, tail = t.fracs?.[last] ? textHeight(t) - lineTop(t, last) - t.size * 0.2 : t.size * 1.08;
+  return { x0: t.x, y0: t.y + t.size * 0.12, x1: t.x + blockWidth(t), y1: t.y + lineTop(t, last) + tail };
 }
 const pad = (b, m) => ({ x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m });
 const meets = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;

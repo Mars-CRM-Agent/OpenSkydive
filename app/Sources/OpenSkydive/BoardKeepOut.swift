@@ -47,8 +47,7 @@ extension BoardOverlay {
                 rects.append(flip(xs.min()!, ys.min()!, xs.max()!, ys.max()!, pad: p.width + 4))
             }
             for t in b.texts {
-                let w = t.lines.map { line in line.unicodeScalars.reduce(CGFloat(0)) { $0 + ($1.value >= 0x2E80 ? t.size : t.size * 0.58) } }.max() ?? 0
-                rects.append(flip(t.origin.x, t.origin.y, t.origin.x + w, t.origin.y + CGFloat(t.lines.count) * t.size * 1.3, pad: 6))
+                rects.append(flip(t.origin.x, t.origin.y, t.origin.x + t.estimatedWidth, t.origin.y + t.height, pad: 6))
             }
         }
         let page = boards.last(where: { $0.anchor != nil })?.anchor.map { a in

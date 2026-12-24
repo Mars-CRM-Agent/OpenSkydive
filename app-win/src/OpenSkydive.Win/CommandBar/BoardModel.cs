@@ -8,7 +8,7 @@ namespace OpenSkydive.CommandBar;
 public sealed record BoardPath(Vector2[] Points, Color Color, float Width, Color? Fill, bool Dashed, int Item);
 
 /// <summary>A text block of the screen board: top-left corner, lines, colour, letter size in physical pixels.</summary>
-public sealed record BoardText(float X, float Y, string[] Lines, Color Color, float Size, int Item);
+public sealed record BoardText(float X, float Y, string[] Lines, Color Color, float Size, int Item, BoardPiece[]?[]? Fracs = null);
 
 /// <summary>The window the drawings belong to (its handle and frame when the screen was looked at).</summary>
 public sealed record BoardAnchor(long Window, int X, int Y, int Width, int Height);
@@ -43,7 +43,7 @@ public sealed record BoardDrawing(string Id, IReadOnlyList<BoardPath> Paths, IRe
             {
                 if (!t.TryGetProperty("lines", out var ls) || ls.ValueKind != JsonValueKind.Array) continue;
                 var lines = ls.EnumerateArray().Select(l => l.GetString() ?? "").ToArray();
-                texts.Add(new BoardText((float)Num(t, "x", 0), (float)Num(t, "y", 0), lines, Hex(Str(t, "color")) ?? Blue, (float)Num(t, "size", 24), (int)Num(t, "item", 0)));
+                texts.Add(new BoardText((float)Num(t, "x", 0), (float)Num(t, "y", 0), lines, Hex(Str(t, "color")) ?? Blue, (float)Num(t, "size", 24), (int)Num(t, "item", 0), BoardLines.Parse(t, lines.Length)));
             }
         if (paths.Count == 0 && texts.Count == 0) return null;
         BoardAnchor? anchor = null;

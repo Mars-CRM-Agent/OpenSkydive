@@ -5,6 +5,7 @@
 // physical pixels). Shapes are built here, after mapping their centre to the screen, so a hexagon stays regular
 // whatever scale the picture had. The apps only stroke, fill and write (PointOverlay.swift, BoardOverlay.cs).
 import { mathText } from "./mathtext.js";
+import { splitFractions, textCorners, textWidth } from "./textbox.js";
 
 export const COLORS = { white: "#FFFFFF", blue: "#0A84FF", yellow: "#FFD60A", green: "#30D158", red: "#FF3B30",
   orange: "#FF9F0A", purple: "#BF5AF2", black: "#1C1C1E" };
@@ -81,10 +82,12 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
       switch (kind) {
         case "text": {
           if (!fin(it.x) || !fin(it.y)) throw new Error("x and y are required");
-          const lines = mathText(String(it.text ?? "").slice(0, MAX_CHARS)).split(/\r?\n/).slice(0, MAX_LINES);
+          // \frac{a}{b} drawn stacked (textbox.js): lines keep the plain a/b, fracs the pieces.
+          const split = mathText(String(it.text ?? "").slice(0, MAX_CHARS), { stack: true }).split(/\r?\n/).slice(0, MAX_LINES).map(splitFractions);
+          const lines = split.map((l) => l.line), fracs = split.some((l) => l.pieces) ? split.map((l) => l.pieces) : null;
           const size = r1(Math.max(10 * sp.dpi, Math.min(L(sp, MAX_TEXT), len(fin(it.size) ? it.size : 16))));
           const [x, y] = at(it.x, it.y);
-          texts.push({ x, y, lines, color, size, item: i });
+          texts.push({ x, y, lines, ...(fracs && { fracs }), color, size, item: i });
           break;
         }
         case "line": case "arrow": case "underline": case "polyline": {
@@ -190,17 +193,7 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
 
 const fmt = (v) => (Number.isInteger(v) ? String(v).replace("-", "−") : String(v));
 
-/** A text's width in screen units, roughly: CJK and full-width characters a full em, others about 0.58 em. */
-export function textWidth(line, size) {
-  let w = 0;
-  for (const ch of line) w += /[\u2e80-\u9fff\uff00-\uffef]/.test(ch) ? size : /[\u0300-\u036f]/.test(ch) ? 0 : size * 0.58;
-  return w;
-}
-const LINE = 1.3;
-export const textCorners = (t) => {
-  const w = Math.max(0, ...t.lines.map((l) => textWidth(l, t.size)));
-  return [[t.x, t.y], [t.x + w, t.y + t.lines.length * t.size * LINE]];
-};
+export { textWidth, textCorners } from "./textbox.js";
 export function bounds(pts) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }

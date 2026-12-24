@@ -19,6 +19,8 @@ struct BoardText {
     let color: NSColor
     let size: CGFloat
     let item: Int
+    /// Per line: nil, or its pieces with stacked fractions (BoardFraction.swift).
+    var fracs: [[BoardPiece]?] = []
 }
 
 /// The window the drawings belong to, as it was when the screen was looked at.
@@ -54,7 +56,8 @@ extension BoardDrawing {
         let texts: [BoardText] = (o["texts"] as? [[String: Any]] ?? []).compactMap { t in
             guard let x = t["x"] as? Double, let y = t["y"] as? Double, let lines = t["lines"] as? [String] else { return nil }
             return BoardText(origin: CGPoint(x: x, y: y), lines: lines, color: NSColor(boardHex: t["color"] as? String) ?? .systemBlue,
-                             size: CGFloat(t["size"] as? Double ?? 17), item: t["item"] as? Int ?? 0)
+                             size: CGFloat(t["size"] as? Double ?? 17), item: t["item"] as? Int ?? 0,
+                             fracs: BoardPiece.decode(t["fracs"], lines: lines.count))
         }
         guard !paths.isEmpty || !texts.isEmpty else { return nil }
         var anchor: BoardAnchor?
