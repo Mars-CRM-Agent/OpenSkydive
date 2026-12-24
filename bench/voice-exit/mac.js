@@ -12,6 +12,7 @@ import { readFileSync, statSync, writeFileSync, existsSync, mkdirSync } from "no
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { CASES } from "./cases.js";
+import { timeline } from "./timeline.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const app = arg("app"), bar = arg("bar"), label = arg("label", "run"), port = Number(arg("port", 18931));
@@ -24,12 +25,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sh = (cmd, args) => { try { return execFileSync(cmd, args, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return ""; } };
 const at = (line) => Date.parse(line.split(" ")[0]);
 
-/** A `say` clip, 16 kHz WAV, with `lead` ms of silence before the words; returns { path, ms } (its length). */
-function clip({ text, voice = "Tingting", lead = 0 }) {
+/** The case's takes as one timeline WAV (timeline.js), played as one take; returns { path, marks, exitEnd }. */
+function clip(c) {
   mkdirSync(CLIPS, { recursive: true });
-  const path = join(CLIPS, `${Buffer.from(`${voice}:${lead}:${text}`).toString("hex").slice(0, 60)}.wav`);
-  if (!existsSync(path)) execFileSync("say", ["-v", voice, "-o", path, "--file-format=WAVE", "--data-format=LEI16@16000", `${lead ? `[[slnc ${lead}]]` : ""}${text}`]);
-  return { path, ms: Math.round(((statSync(path).size - 44) / 32000) * 1000) };
+  const path = join(CLIPS, `${c.id}.wav`);
+  const t = timeline(c);
+  writeFileSync(path, t.data);
+  return { path, marks: t.marks, exitEnd: t.exitEnd };
 }
 
 const appPid = () => sh("pgrep", ["-f", `${app}/Contents/MacOS/OpenSkydive`]).split("\n")[0] || null;
@@ -78,6 +80,9 @@ async function quitCopy() {
   for (let i = 0; i < 40 && appPid(); i++) await sleep(250);
   const left = residue();
   if (left.app) sh("kill", ["-KILL", left.app]);
+  // A run the copy started lives on in this shared service (an app-owned service ends with the app): stop it, or
+  // it keeps acting during the next case.
+  await fetch(`http://127.0.0.1:${port}/agent/stop`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => {});
   return left;
 }
 
@@ -86,14 +91,14 @@ async function run(c, rep) {
   sh("osascript", ["-e", 'if application "Calculator" is running then quit application "Calculator"']);
   sh("open", ["-g", "-a", "Calculator"]); // what a mistaken "退出" as a task would act on: harmless
   await sleep(1200);
-  const clips = c.takes.map(clip);
+  const take = clip(c);
   // --rec: the first repetition of each case is filmed (screencapture keeps the video on SIGINT when run without -V)
   if (rec && rep === 1) mkdirSync(rec, { recursive: true });
   const film = rec && rep === 1 ? startFilm(join(rec, `${label}-${c.id}.mov`)) : null;
   const offset = statSync(LOG).size;
   const t0 = Date.now();
   execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${port}`, "--env", `OPENSKYDIVE_SPEECH_LOG=${SPEECH}`, "--env", "OPENSKYDIVE_UPDATE_FEED=http://127.0.0.1:9/none",
-    "--env", `OPENSKYDIVE_VOICE_FILE=${clips.map((x) => x.path).join(":")}`,
+    "--env", `OPENSKYDIVE_VOICE_FILE=${take.path}`,
     app, "--args", "--voice", "-speechEngine", "mars", "-speakReplies", c.speak ? "YES" : "NO", "-listenOnOpen", "NO"]);
   let pid = null;
   for (let i = 0; i < 40 && !pid; i++) { await sleep(250); pid = appPid(); }
@@ -116,19 +121,18 @@ async function run(c, rep) {
   const alive = !!appPid();
   const left = await quitCopy();
   if (film) await stopFilm(film);
-  return judge(c, rep, { lines, watch, clips, alive, left, pid });
+  return judge(c, rep, { lines, watch, take, alive, left, pid });
 }
 
-function judge(c, rep, { lines, watch, clips, alive, left, pid }) {
-  const n = (c.exitAt ?? c.takes.length - 1) + 1; // takes up to and including the exit take
-  const onset = lines.filter((l) => /voice: speech began/.test(l))[n - 1];
+function judge(c, rep, { lines, watch, take, alive, left, pid }) {
+  const onset = lines.find((l) => /voice: speech began/.test(l)); // the take opens; its file plays from there
   const into = onset ? Number(/(\d+) ms into the take/.exec(onset)?.[1] ?? 0) : 0;
-  const spokeEnd = onset ? at(onset) - into + clips[n - 1].ms : null; // a take plays its clip from its start
+  const spokeEnd = onset ? at(onset) - into + take.exitEnd : null; // the exit words end this far into the file
   const exit = lines.find((l) => /agent intent ignored by command \(exit/.test(l)) ?? null;
   const intents = lines.filter((l) => /agent intent /.test(l));
   const intent = exit ?? intents.at(-1) ?? null;
-  // The take after the exit ("你好") is played only if voice still listens: it must never reach the service.
-  const heardAfter = exit ? intents.some((l) => at(l) > at(exit)) || lines.some((l) => /voice: speech began/.test(l) && at(l) > at(exit)) : false;
+  // The "你好" after the exit is heard only if voice still listens: it must never reach the service.
+  const heardAfter = exit ? intents.some((l) => at(l) > at(exit)) : false;
   const planned = lines.filter((l) => / status planning/.test(l)).map(at);
   const stopped = lines.some((l) => / status stopped/.test(l));
   const gone = exit ? watch.find((x) => x.t >= at(exit) - 50 && x.windows.length === 0) : null;

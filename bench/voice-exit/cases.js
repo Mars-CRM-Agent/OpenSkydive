@@ -16,7 +16,7 @@ export const CASES = [
   voice("zh-stop", [zh("停止")]),
   voice("zh-close", [zh("关闭")]),
   voice("zh-end", [zh("结束")]),
-  voice("en-exit", [en("exit")]),
+  voice("en-exit", [en("exit please")]), // a bare synthetic "exit" is heard as "Ex."
   voice("en-stop", [en("stop")]),
   voice("en-never-mind", [en("never mind")]),
   voice("during-task", [TASK, zh("退出", 3000)], { running: true, seconds: 50 }),
