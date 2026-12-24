@@ -14,6 +14,9 @@ namespace OpenSkydive.CommandBar;
 internal static class UtterancePause
 {
     public const double Min = 1, Max = 4, Step = 0.5, Standard = 2;
+    /// <summary>Mars Voice ends a burst 2 s after its last voiced frame (src/voice/gate.js HANG) and marks that final an endpoint: the pause then
+    /// counts from the speech end it implies, not from the microphone level, which a noisy room keeps "loud" until the 6 s fallback.</summary>
+    public const double ServerHang = 2;
     public static double Clamp(double seconds) => Math.Clamp(Math.Round(seconds / Step) * Step, Min, Max);
 
     /// <summary>The partial an offline local model shows while the user speaks (src/voice/worker.js).</summary>
@@ -57,6 +60,8 @@ internal sealed class UtteranceJoiner
     /// <summary>The microphone level's slowly tracked noise floor (MicCapture levels are 0.12-1).</summary>
     double floor = 0.12;
     double basePause = UtterancePause.Standard;
+    /// <summary>Mars Voice's own speech end (<see cref="UtterancePause.ServerHang"/>), or null.</summary>
+    DateTime? serverEnded;
 
     public void Reset(double pause)
     {
@@ -65,6 +70,7 @@ internal sealed class UtteranceJoiner
         lastWords = DateTime.UtcNow;
         lastSound = DateTime.MinValue;
         basePause = UtterancePause.Clamp(pause);
+        serverEnded = null;
     }
 
     /// <summary>A microphone level: well above the noise floor is sound. A steady noise raises the floor within about 10 s.</summary>
@@ -78,7 +84,7 @@ internal sealed class UtteranceJoiner
     public string Partial(string partial)
     {
         // A partial emptied after a finalization is no new word: the pause still counts from the last one.
-        if (partial != segment && partial.Length > 0) lastWords = DateTime.UtcNow;
+        if (partial != segment && partial.Length > 0) { lastWords = DateTime.UtcNow; serverEnded = null; }
         segment = partial;
         return UtterancePause.Join([.. committed, partial]);
     }
@@ -94,13 +100,16 @@ internal sealed class UtteranceJoiner
         return UtterancePause.Join([.. committed]);
     }
 
+    /// <summary>Mars Voice marked the last utterance an endpoint: its gate heard the speech end <see cref="UtterancePause.ServerHang"/> ago.</summary>
+    public void Endpoint() => serverEnded = DateTime.UtcNow.AddSeconds(-UtterancePause.ServerHang);
+
     /// <summary>The joined text is due to be sent; <paramref name="quiet"/> is the pause it waited.</summary>
     public bool Due(DateTime now, out double quiet)
     {
         var words = (now - lastWords).TotalSeconds;
         var heard = lastSound == DateTime.MinValue ? words : (now - lastSound).TotalSeconds;
         // Sound that goes on without new words for long (music, a noisy room) does not hold it forever.
-        quiet = words > basePause + 6 ? words : heard;
+        quiet = serverEnded is DateTime ended ? (now - ended).TotalSeconds : words > basePause + 6 ? words : heard;
         if (committed.Count == 0 && segment.Length == 0) return false;
         return UtterancePause.DeliversNow(segment, quiet, basePause);
     }
@@ -111,6 +120,7 @@ internal sealed class UtteranceJoiner
         var text = UtterancePause.Join([.. committed, segment == UtterancePause.Speaking ? "" : segment]);
         committed.Clear();
         segment = "";
+        serverEnded = null;
         return text;
     }
 }

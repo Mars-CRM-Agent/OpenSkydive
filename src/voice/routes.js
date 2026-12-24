@@ -6,7 +6,7 @@
 //   POST /voice/models/add      {name, url, sha256?} | {name, path}   add a model by link or folder
 //   POST /voice/models/load     {id}        load the model now, so the first take starts without a wait
 //   WS   /voice/stream?model=<id>           binary frames: Float32 LE samples, 16 kHz mono; text "Done"
-//                                           ends the audio. Text frames back: {text, segment, is_final,
+//                                           ends the audio. Text frames back: {text, segment, is_final, endpoint?,
 //                                           is_eof} as sherpa-onnx's server sends, or {error}. model=mars
 //                                           is Mars Voice (mars.js), with &locale= and &phrases=; with
 //                                           &fallback=auto|<id> it moves to an on-device model when Mars
@@ -79,7 +79,7 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
     if (r.type === "error") { ws.send(JSON.stringify({ error: r.message })); ws.close(); return; }
     if (r.type === "notice") { ws.send(JSON.stringify({ notice: r.message, model: r.model })); return; }
     if (!worded && r.text && r.text !== "…") { worded = true; log(`voice: first words on ${id || "?"} ${onset ? Date.now() - onset : "?"} ms after speech began`); }
-    ws.send(JSON.stringify({ text: r.text, segment: r.segment, is_final: r.is_final, is_eof: r.is_eof }));
+    ws.send(JSON.stringify({ text: r.text, segment: r.segment, is_final: r.is_final, is_eof: r.is_eof, ...(r.endpoint && { endpoint: true }) }));
     if (r.is_eof) ws.close();
   }).then((s) => {
     if (closed) { s.close(); return; }
