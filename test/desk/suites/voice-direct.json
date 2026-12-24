@@ -1,0 +1,28 @@
+{
+ "suite": "voice-direct",
+ "platform": "win",
+ "about": "Voice-direct main set on Windows: each of the 10 recorded utterances is played once into this test's own service the way the Windows app sends a voice take (text mode, Mars Voice), and the corpus check decides it (bench/voice-direct/run.js on its branch).",
+ "script": "voice-direct.ps1",
+ "needs": ["CHECKOUT","SHA","HARNESS","TAKES","WIN_ROOT","CONFIG_FILE","ACCOUNT_FILE","NATIVE_APP","NODE","FFMPEG"],
+ "vars": {"PORT":"18796"},
+ "preflight": {"min_free_gib":1,"leftovers":["*{WIN_ROOT}\\voice-direct-*"],"build":{"checkout":"{CHECKOUT}","sha":"{SHA}"}},
+ "setup": [
+  {"name":"service","call":"Start-VoiceService","args":{"Checkout":"{CHECKOUT}","Port":"{PORT}","ConfigFile":"{CONFIG_FILE}","AccountFile":"{ACCOUNT_FILE}","NativeApp":"{NATIVE_APP}","Node":"{NODE}"},"expect":"service answers /health, test account signed in","est_s":8,"max_s":40,"rerun":true,"desktop":true}
+ ],
+ "teardown": [
+  {"name":"service-stop","call":"Stop-VoiceService","expect":"service stopped","est_s":1,"max_s":10,"rerun":true,"desktop":true}
+ ],
+ "each": {"call":"Invoke-VoiceTake","expect":"the corpus check passes (ok): what was heard kept the take's terms and the agent did what the take asks, or asked back where it must","est_s":35,"max_s":90,"rerun":true,"desktop":true,"optional":true,"args":{"Harness":"{HARNESS}","Takes":"{TAKES}","Port":"{PORT}","Node":"{NODE}","Ffmpeg":"{FFMPEG}"}},
+ "takes": [
+  {"name":"temu","feature":"open-app","args":{"Take":"temu"}},
+  {"name":"calc","feature":"calculator","args":{"Take":"calc"}},
+  {"name":"mixed","feature":"browser-search","args":{"Take":"mixed"}},
+  {"name":"change","feature":"self-correction","args":{"Take":"change"}},
+  {"name":"bargein","feature":"barge-in","args":{"Take":"bargein"}},
+  {"name":"ambiguous","feature":"ask-back","args":{"Take":"ambiguous"}},
+  {"name":"accent","feature":"calculator","args":{"Take":"accent"}},
+  {"name":"noise","feature":"noise","args":{"Take":"noise"}},
+  {"name":"names","feature":"browser-search","args":{"Take":"names"}},
+  {"name":"english","feature":"calculator","args":{"Take":"english"}}
+ ]
+}
