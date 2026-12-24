@@ -42,6 +42,9 @@ export function units(text) {
   return bare(text).match(/[\u3400-\u9fff]|[a-z0-9]+/g) ?? [];
 }
 
+/** How long after its audio ends a spoken line still counts as echo for the intent check (http.js). */
+export const ECHO_MS = 10_000;
+
 /**
  * Is `take` the computer's own voice? `spoken`: what the app said in the last seconds; `said`: the user's own
  * instructions in this conversation. Echo when at least 70% of the take's units come from the spoken lines and,
