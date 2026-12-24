@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Lays out every onboarding page at the window sizes that display scales give, and fails when anything is cut off
+       (README.md here). Runs the app's own sources, so it needs Windows; no service, hotkey or focus is touched. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <WindowsSdkPackageVersion>10.0.26100.87</WindowsSdkPackageVersion>
+    <RootNamespace>OpenSkydive.FitTests</RootNamespace>
+    <AssemblyName>OpenSkydive.OnboardingFitTests</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.9457" />
+    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.3.2" />
+    <PackageReference Include="System.Speech" Version="10.0.0" />
+    <PackageReference Include="WinUI.LiquidGlass" Version="1.4.0" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <AppSrc>..\..\src\OpenSkydive.Win</AppSrc>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(AppSrc)\**\*.cs" Exclude="$(AppSrc)\App.xaml.cs;$(AppSrc)\bin\**;$(AppSrc)\obj\**" Link="App\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Page Include="$(AppSrc)\Design\DesignTokens.xaml" Link="Design\DesignTokens.xaml" />
+    <Content Include="$(AppSrc)\Assets\**" Link="Assets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(AppSrc)\Strings\**\*.resw" Link="Strings\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="DropVCLibsSdkReference" BeforeTargets="ResolveSDKReferences">
+    <ItemGroup>
+      <SDKReference Remove="Microsoft.VCLibs.Desktop, Version=14.0" />
+    </ItemGroup>
+  </Target>
+</Project>
