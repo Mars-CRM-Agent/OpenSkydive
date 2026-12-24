@@ -45,11 +45,16 @@ test("signed out, a refusal or a network failure stays silent and tells the apps
   assert.deepEqual(net.cast, [{ type: "voice", run_id: "r1", error: "network" }]);
 });
 
-test("a final event of a voiced run speaks the answer cut for speech, after the lines before it", async () => {
+test("a final event of a voiced run joins the summary, spoken cut for speech when the stretch of work ends", async () => {
   const { lines, calls } = harness({ reply: () => ok([{ type: "audio", pcm: "AAA=" }, { type: "done" }]) });
-  lines.observe({ type: "final", run_id: "r1", ok: true, text: "**结果** 是 5499。" });
+  lines.observe({ type: "status", run_id: "r1", state: "planning" });
+  lines.observe({ type: "tool", run_id: "r1", name: "open_app", args: { app: "Calculator" }, state: "started" });
+  lines.observe({ type: "final", run_id: "r1", ok: true, text: "好的，**结果** 是 5499。" });
+  assert.equal(calls.length, 0, "nothing is said as the run starts, works or the moment it ends");
+  lines.summary.flush();
   await lines.queues.get("r1");
-  assert.equal(JSON.parse(calls.at(-1).init.body).text, "结果 是 5499。");
+  assert.equal(calls.length, 1);
+  assert.equal(JSON.parse(calls[0].init.body).text, "结果 是 5499。");
 });
 
 test("a preview asks the route for the voice's free sample and returns the whole clip", async () => {

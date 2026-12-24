@@ -156,9 +156,11 @@ export function repeats(before, now) {
   return b.length >= 6 && a.length >= 6 && (a.startsWith(b) || b.startsWith(a));
 }
 
-// How the planner speaks, added to a realtime brain's instructions: its voice is the user's spoken feedback.
+// How the planner speaks, added to a realtime brain's instructions: its voice is the user's spoken feedback. Since
+// 2026-12-24 it says the result once and nothing while it starts or works (founder: "不停地说『好的好的』").
 export const VOICE_NOTE = "Your voice: everything you say is played aloud to the user as you work. Speak briefly, " +
-  "in the language of the user's request: one short sentence as you start (such as \"好的，正在打开计算器\"), a few words " +
-  "when you move to another app, and the result in one or two sentences. Never read out long text, code, links or lists. " +
+  "in the language of the user's request. Say nothing as you start or while you work (the screen shows what you are doing); " +
+  "when the task is done, say the result once in one or two sentences, not starting with \"好的\", \"OK\" or \"Sure\". Speak earlier only " +
+  "to ask the user something or tell them what they must do themselves. Never read out long text, code, links or lists. " +
   "Never repeat an answer you already gave. When the task cannot be done, start with the marker in the user's language: " +
   "\"未完成：\" in Chinese, \"NOT DONE:\" in English.";

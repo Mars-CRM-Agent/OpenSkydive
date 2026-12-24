@@ -1,6 +1,6 @@
 // Spoken feedback outside live video (founder 2026-12-22: "语音默认输出声音用 Gemini API，而不是系统合成声音"): when the
 // planner is a screenshot-mode model (Flare, Ember, a local model) and the app asked for voice (POST /agent `speak`),
-// the lines narrate.js chooses (an acknowledgement, a progress line, the answer cut for speech) are spoken in the
+// the summary summary.js makes of a stretch of work (one line when it is done; a failure or question at once) is spoken in the
 // picked catalog voice (voiceconf.js; Gemini TTS, or Doubao speech synthesis for a Doubao voice) through the account:
 // POST <account api>/api/openskydive/v1/speech {text, voice} with the device token, answered
 // as NDJSON (`started`, base64 PCM16 24 kHz `audio`, `done` with the credits it cost, or `error`). Mars bills it in
@@ -9,7 +9,7 @@
 // the same. Nothing is synthesized on the computer: signed out, without a plan, offline or on a failed line the run
 // stays silent and the apps are told once ({type: "voice", run_id, error}) so they can say why.
 
-import { Narrator, briefAnswer } from "./narrate.js";
+import { Summary } from "./summary.js";
 import { speechVoice } from "./voiceconf.js";
 
 export const SPEECH_PATH = "/api/openskydive/v1/speech";
@@ -21,13 +21,13 @@ export const speechError = (status, code) => code ?? (status === 401 ? "unauthor
 
 export class SpokenLines {
   // runs: the RunManager (rt.account, rt.cfg.account.api, voice: VoiceOut, runs); fetch and now are injected by tests.
-  constructor(runs, { fetch = globalThis.fetch, now = () => Date.now(), log = () => {} } = {}) {
+  constructor(runs, { fetch = globalThis.fetch, now = () => Date.now(), log = () => {}, summary = {} } = {}) {
     Object.assign(this, { runs, fetch, now, log });
     this.queues = new Map(); // run id -> promise of the line being spoken
     this.told = new Set(); // runs whose apps were told the voice is unavailable
     this.offUntil = 0;
     this.spent = []; // [{run, credits, seconds}], the last lines' cost (tests, the e2e report)
-    this.narrator = new Narrator((ev) => this.say(ev.run_id, ev.text), { instructionOf: (id) => this.runs.runs.get(id)?.instruction });
+    this.summary = new Summary((run, text) => this.say(run, text), { busy: () => { const a = this.runs.active; return !!a && !a.result; }, ...summary });
   }
 
   /** A run speaks through Gemini TTS when the app asked for voice and its planner has no voice of its own. */
@@ -36,12 +36,16 @@ export class SpokenLines {
     return !!run?.speak && !run.live;
   }
 
-  /** Every published event: the narrator picks the lines; a final event speaks the answer. */
+  /** Every published event: a run's answer joins the summary; a run the user stopped says nothing. */
   observe(ev) {
-    if (!ev?.run_id || !this.wants(ev.run_id)) return;
-    if (ev.type === "final" && typeof ev.text === "string") this.say(ev.run_id, briefAnswer(ev.text));
-    this.narrator.observe(ev);
+    if (ev?.type !== "final" || typeof ev.text !== "string" || !ev.run_id || !this.wants(ev.run_id)) return;
+    const run = this.runs.runs.get(ev.run_id);
+    if (run?.result?.state === "stopped") return;
+    this.summary.result(ev.run_id, ev.text, { ok: ev.ok !== false, words: run?.instruction ?? "" });
   }
+
+  /** The user is speaking (POST /agent/early): the summary waits until they are done. */
+  heard() { this.summary.heard(); }
 
   /** Queues one line of a run: lines are spoken in order, each as its own generation. */
   say(run, text, { gen = null } = {}) {
