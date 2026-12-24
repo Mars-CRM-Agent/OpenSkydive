@@ -77,8 +77,32 @@ export function gridBrackets(grid, x, y, reach) {
         wy += inkY[i] * h; wh += h; top = Math.min(top, inkY[i] - h / 2); bottom = Math.max(bottom, inkY[i] + h / 2);
       }
       const mx = ((a + 1 + b) / 2) * cell, my = wh ? wy / wh : (r + 0.5) * cell, d = Math.hypot(mx - x, my - y);
-      if (d <= reach && (!best || d < best.d)) best = { x: mx, y: my, h: wh ? Math.max(cell * 1.2, bottom - top) : cell * 1.4, d };
+      if (d <= reach && (!best || d < best.d)) best = { x: mx, y: my, h: wh ? Math.max(cell * 1.2, bottom - top) : cell * 1.4, w: gap * cell, d };
     }
   }
   return best;
+}
+
+/**
+ * A choice the planner circled but whose letter it never wrote: the letter goes into the empty brackets of the question
+ * just above (Mac m23, 2026-12-25: option B circled, "( )" of question 2 left empty). Items in, items out; nothing
+ * changes when a letter text is already there or no empty brackets lie within a few lines above the circle.
+ */
+export function letterForCircles(items, lines, grid, { toItem, toItemY, fromItem, fromItemY }) {
+  const letters = new Set(items.filter((it) => (it.type ?? "text") === "text" && /^\s*[A-H]\s*$/.test(String(it.text ?? ""))).map((it) => it.text.trim()));
+  const extra = [];
+  for (const it of items) {
+    const m = it.type === "circle" && Number.isFinite(it.x) && Number.isFinite(it.y) && /^\s*[(（]?([A-H])[.．、)）]?\s*$/.exec(String(it.text ?? ""));
+    if (!m || letters.has(m[1])) continue;
+    const cx = fromItem(it.x), cy = fromItemY(it.y), up = (b) => b && b.y < cy - 4 && cy - b.y <= 160;
+    let at = lines ? emptyBrackets(lines, cx, cy, 260) : null;
+    at = up(at) ? at : null;
+    const gb = grid ? gridBrackets(grid, at?.x ?? cx, at?.y ?? cy - 30, at ? Math.max(40, at.h * 1.5) : 200) : null;
+    at = up(gb) ? gb : at;
+    if (!at) continue;
+    const z = Math.min(fromItem(16), at.h * 1.15, at.w ? at.w / 0.8 : Infinity);
+    extra.push({ type: "text", text: m[1], color: "blue", size: toItem(z), x: toItem(at.x - z * 0.34), y: toItemY(at.y - z * 0.6), fixed: true, added: "letter" });
+    letters.add(m[1]);
+  }
+  return extra.length ? [...items, ...extra] : items;
 }

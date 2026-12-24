@@ -184,10 +184,13 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
     if ((it.type ?? "text") === "text" && placed && /^\s*[A-H]\s*$/.test(String(it.text ?? ""))) {
       const size = fromItem(fin(it.size) ? it.size : 16);
       const bx = fromItem(it.x) + size * 0.3, by = fromItemY(it.y) + size * 0.6, reach = Math.max(160, size * 8);
-      const at = emptyBrackets(lines, bx, by, reach) ?? gridBrackets(grid, bx, by, reach);
+      // The brackets the words give, then their own ink: the words' line is as tall as a stacked fraction on it, so a
+      // letter sized and centred from it came out large and on ")" (Mac m23, 2026-12-25).
+      const ob = emptyBrackets(lines, bx, by, reach), gb = gridBrackets(grid, ob?.x ?? bx, ob?.y ?? by, ob ? Math.max(40, ob.h * 1.5) : reach);
+      const at = gb ?? ob;
       if (at) {
-        // As tall as the brackets' line and centred in them: a letter set by its own (larger) size ran onto ")" (Mac, 2026-12-25).
-        const z = Math.min(size, at.h * 1.15);
+        // As tall as the brackets and no wider than the gap between them (a capital is about 0.65 of its size wide).
+        const z = Math.min(size, at.h * 1.15, at.w ? at.w / 0.8 : Infinity);
         out.push({ ...it, ...(z < size && { size: toItem(z) }), x: toItem(at.x - z * 0.34), y: toItemY(at.y - z * 0.6), fixed: true });
         snapped.push(i + 1);
         return;

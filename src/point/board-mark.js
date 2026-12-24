@@ -9,7 +9,8 @@ import { bgAt, inkShare, nudgeTexts, placementWarnings } from "./check.js";
 import { keepInArea, dropCutAnswers, cutQuestions } from "./keep-in.js";
 import { blanksOf, fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separateLabels, snapUnderlines } from "./place.js";
 import { lineBoxes, placeByQuestion, withoutPrintedStrokes } from "./place-question.js";
-import { snapItems } from "./snap.js";
+import { letterForCircles } from "./snap-bracket.js";
+import { readingOrder, snapItems } from "./snap.js";
 import { uniformFigures } from "./figure.js";
 import { clearFigures, clearLabels } from "./labels.js";
 import { windowHolds, withoutWindow } from "./window-trust.js";
@@ -39,6 +40,8 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   // that printed choice: a planner that left out every type got a green "C." written under the page (Mac, 2026-12-25).
   if (Array.isArray(args.items)) args.items = args.items.map((it) => (it && typeof it === "object" && it.type == null && it.q == null && /^\s*[(（]?[A-H][.．、)）]\s*$/.test(String(it.text ?? "")) ? { ...it, type: "circle" } : it));
   const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, grid: look?.grid, window: look?.windowImg });
+  // A circled choice gets its letter in the question's empty brackets when the planner left them empty (snap-bracket.js).
+  if (look) snap.items = letterForCircles(snap.items, words ? readingOrder(words.filter((l) => l.tokens?.length)) : null, look.grid, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky });
   // A window that does not hold what the planner aimed at is not its page: no rule keeps to it (window-trust.js).
   const sx = look ? look.display.width / look.image.width : 1;
   const trusted = look ? windowHolds(look, snap.items, { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky }) : null;

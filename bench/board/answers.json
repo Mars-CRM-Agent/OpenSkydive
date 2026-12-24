@@ -23,6 +23,9 @@
   },
   "circles": [
    "B"
+  ],
+  "letters": [
+   "B"
   ]
  },
  "geometry": {
@@ -69,6 +72,9 @@
    "6": "55"
   },
   "circles": [
+   "C"
+  ],
+  "letters": [
    "C"
   ]
  },
@@ -146,5 +152,6 @@
    "16": "4"
   }
  },
- "_circles": "circles: the printed words a circle must ring (its nearest word starts with it, within 20 px), added 2026-12-25 after Mac m21 blanks-1 left question 7's C unringed"
+ "_circles": "circles: the printed words a circle must ring (its nearest word starts with it, within 20 px), added 2026-12-25 after Mac m21 blanks-1 left question 7's C unringed",
+ "_letters": "letters: choice answers that must be written in their question's brackets, added 2026-12-25 after Mac m23 function-2 only circled B"
 }

@@ -103,8 +103,11 @@ function check(board, look, lines, crops = [], key = null) {
   });
   // A choice letter written as the answer belongs in its question's empty brackets.
   const letters = board.texts.filter((t) => /^[A-D]$/.test(t.lines[0]?.trim() ?? "") && light(t) && !onFigure(t)).map((t) => {
-    const cx = X(t.x + t.size * 0.3), cy = Y(t.y + t.size * 0.6), hit = emptyBrackets(lines, cx, cy, 400) ?? gridBrackets(look.grid, cx, cy, 400);
-    return { text: t.lines[0].trim(), in: !!hit && Math.abs(hit.x - cx) <= hit.h * 0.9 && Math.abs(hit.y - cy) <= hit.h * 0.6 };
+    const cx = X(t.x + t.size * 0.3), cy = Y(t.y + t.size * 0.6), ob = emptyBrackets(lines, cx, cy, 400), hit = gridBrackets(look.grid, ob?.x ?? cx, ob?.y ?? cy, ob ? Math.max(40, ob.h * 1.5) : 400) ?? ob;
+    // Between the brackets: when their gap is known, the letter (about 0.65 of its size wide) stays inside it, so one on
+    // ")" fails (Mac m23 function-1/3, 2026-12-25, passed the looser centre test).
+    const half = (t.size * 0.65) / 2 / s, fits = !hit?.w || Math.abs(hit.x - cx) + half <= hit.w / 2 + 2;
+    return { text: t.lines[0].trim(), in: !!hit && fits && Math.abs(hit.x - cx) <= hit.h * 0.9 && Math.abs(hit.y - cy) <= hit.h * 0.6 };
   });
   // A page with blanks: a short answer written on the dark beside the page is off it (Mac, 2026-12-25: "bigger" found no
   // blank, was moved off the print and landed left of the page; the light filter above did not count it at all).
@@ -192,6 +195,9 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   const kp = keys[page(take)] ?? {};
   const outside = (r.letters_as_tested ?? []).filter((x) => !x.in).map((x) => x.text);
   if (outside.length) why.push(`choice letter not in its question's brackets: ${outside.join(", ")}`);
+  // The key's choice answers must be written in their brackets, not only circled (Mac m23 function-2, 2026-12-25).
+  const missing = (kp.letters ?? []).filter((l) => !(r.letters_as_tested ?? []).some((x) => x.text === l));
+  if (missing.length) why.push(`no letter in the brackets: ${missing.join(", ")}`);
   const ringed = (w) => (r.circles_as_tested ?? []).some((c) => !/偏/.test(c) && flat(c).startsWith(flat(w)));
   const unringed = (kp.circles ?? []).filter((w) => !ringed(w));
   if (unringed.length) why.push(`not circled: ${unringed.join(", ")}`);

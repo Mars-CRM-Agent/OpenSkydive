@@ -49,7 +49,20 @@ export function blanksOf(look) {
       c = e;
     }
   }
-  return out.filter((b) => b.e - b.c >= 3).map(({ r, c, e, ...b }) => b);
+  // Only the front window's blanks: a rule in another app's window beside it took question 1's answer (Mac m23,
+  // 2026-12-25: a Chrome page behind Safari).
+  const inWin = (b) => !(w?.width > 0) || ((b.x0 + b.x1) / 2 >= w.x && (b.x0 + b.x1) / 2 <= w.x + w.width && b.y >= w.y);
+  // A rule lying on a cell edge can read in one row for part of its length and in the next row for the rest: the two
+  // pieces end to end at nearly one height are one blank (Mac m23, 2026-12-25: "-4" took the right half of question
+  // 4's first blank).
+  for (let i = out.length - 1; i >= 0; i--) {
+    const p = out[i], q = out.find((o) => o !== p && Math.abs(o.r - p.r) === 1 && Math.abs(o.y - p.y) <= 6 * s && (o.e >= p.c - 1 && o.e <= p.c + 1 || p.e >= o.c - 1 && p.e <= o.c + 1));
+    if (!q) continue;
+    const n = q.e - q.c + p.e - p.c;
+    q.y = (q.y * (q.e - q.c) + p.y * (p.e - p.c)) / n; q.x0 = Math.min(q.x0, p.x0); q.x1 = Math.max(q.x1, p.x1); q.c = Math.min(q.c, p.c); q.e = Math.max(q.e, p.e);
+    out.splice(i, 1);
+  }
+  return out.filter((b) => b.e - b.c >= 3).map(({ r, c, e, ...b }) => b).filter(inWin);
 }
 
 /**
