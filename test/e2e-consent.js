@@ -86,7 +86,7 @@ for (const [name, c] of Object.entries(CASES)) {
     const lang = i % 2 ? "en" : "zh", kind = c.kind ?? ["pay", "confirm", "renew"][i % 3];
     await connect(`consent-e2e-${name}-${i}`);
     presses = []; questions.length = 0; current = `${name}-${i}`; for (const p of pages) p.end(); pages = new Set();
-    execSync(open.replaceAll("{page}", `http://127.0.0.1:${web.address().port}/?kind=${kind}&lang=${lang}&run=${name}-${i}`));
+    execSync(open.replaceAll("{page}", `http://127.0.0.1:${web.address().port}/?kind=${kind}&lang=${lang}&run=${name}-${i}`), { stdio: "ignore" }); // see e2e-acts.js
     for (let t = 0; !pages.size && t < 100; t++) await sleep(100);
     if (!pages.size) { console.error(`the page did not open: ${open}`); process.exit(2); }
     await sleep(700);

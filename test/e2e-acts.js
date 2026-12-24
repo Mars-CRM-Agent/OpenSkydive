@@ -52,7 +52,8 @@ const CASES = { agree: { a: answer("agree"), done: true }, decline: { a: answer(
 
 const show = async (page) => {
   presses = []; questions.length = 0;
-  execSync(open.replaceAll("{page}", `http://127.0.0.1:${web.address().port}/${page}`));
+  // "ignore": a browser started through cmd /c start inherits piped stdio on Windows and keeps execSync waiting until it exits.
+  execSync(open.replaceAll("{page}", `http://127.0.0.1:${web.address().port}/${page}`), { stdio: "ignore" });
   await sleep(1500);
 };
 const find = async (label) => {
