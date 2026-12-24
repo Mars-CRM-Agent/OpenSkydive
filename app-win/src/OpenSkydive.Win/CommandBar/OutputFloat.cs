@@ -83,6 +83,7 @@ internal sealed partial class OutputFloat : IDisposable
         scaleHost.Children.Add(contentHost);
         window.Content = scaleHost;
         backdrop.UseLiquid(window, hwnd);
+        backdrop.DragEnded += SaveDraggedPosition;
         scaleHost.LayoutUpdated += (_, _) => UpdateBackdropShapes();
 
         expiry = new OutputExpiry(model, window, hwnd, contentHost,
@@ -261,10 +262,13 @@ internal sealed partial class OutputFloat : IDisposable
         return (cx, cy);
     }
 
-    void BeginDrag()
+    void BeginDrag(Point press)
     {
-        HudWin32.ReleaseCapture();
-        HudWin32.SendMessage(hwnd, 0x00A1 /* WM_NCLBUTTONDOWN */, 2 /* HTCAPTION */, 0);
+        if (backdrop.BeginDrag(hwnd, press, scaleHost.XamlRoot?.RasterizationScale ?? 1)) SaveDraggedPosition();
+    }
+
+    void SaveDraggedPosition()
+    {
         var pos = window.AppWindow.Position;
         placedX = pos.X;
         placedY = pos.Y;

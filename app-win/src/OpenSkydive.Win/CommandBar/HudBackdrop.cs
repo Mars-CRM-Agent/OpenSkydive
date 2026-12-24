@@ -41,6 +41,9 @@ sealed class HudBackdrop : SystemBackdrop
     Vector2 size;
     LiquidLayer? liquid;
 
+    /// <summary>Raised when a liquid-glass drag that moved the window ends.</summary>
+    public event Action? DragEnded;
+
     /// <summary>
     /// Switches this window to refractive liquid glass when <see cref="LiquidGlass.Enabled"/>: the window drops
     /// this backdrop and its glass refracts a live copy of the desktop (<see cref="LiquidLayer"/>). Call after the
@@ -50,6 +53,7 @@ sealed class HudBackdrop : SystemBackdrop
     {
         if (!LiquidGlass.Enabled) return;
         liquid = new LiquidLayer(window, hwnd);
+        liquid.DragEnded += () => DragEnded?.Invoke();
         var queue = window.DispatcherQueue;
         void OnDisabled()
         {
@@ -129,25 +133,41 @@ sealed class HudBackdrop : SystemBackdrop
     /// <summary>In liquid mode, stops the desktop capture as soon as the window hides.</summary>
     public void OnHidden() => liquid?.OnHidden();
 
+    /// <summary>
+    /// Starts a mouse drag of the window from a left-button press. Liquid glass moves the window itself
+    /// (<see cref="GlassDrag"/>); the plain blur, which is live, uses the system move loop. Returns true when the move
+    /// has already ended (the system loop); a liquid-glass drag reports its end through <see cref="DragEnded"/>.
+    /// </summary>
+    /// <param name="press">Where the press happened, in DIPs from the window's content origin.</param>
+    public bool BeginDrag(nint hwnd, Windows.Foundation.Point press, double rasterScale)
+    {
+        if (BeginGlassDrag(press, rasterScale)) return false;
+        HudWin32.ReleaseCapture();
+        HudWin32.SendMessage(hwnd, 0x00A1 /* WM_NCLBUTTONDOWN */, 2 /* HTCAPTION */, 0);
+        return true;
+    }
+
+    /// <summary>Starts a liquid-glass drag (<see cref="GlassDrag"/>); false when this window has no liquid glass.</summary>
+    public bool BeginGlassDrag(Windows.Foundation.Point press, double rasterScale) => liquid?.BeginDrag(press, rasterScale) == true;
+
     /// <summary>Shows the blurred desktop inside these rounded rectangles (window pixels) of a window of this size.</summary>
     public void SetShapes(IReadOnlyList<(Rect Rect, float Radius)> next, Vector2 windowPixels, double rasterScale = 1)
     {
-        if (liquid is not null)
+        if (liquid is not null && !liquid.UsingBlur)
         {
             // A resize (a menu opening) moves the desktop copy at once instead of on the next tick.
             if (windowPixels != size) liquid.Follow(force: true);
-            shapes = next;
-            size = windowPixels;
             liquid.SetShapes(next, rasterScale);
-            return;
         }
+        else liquid?.RememberShapes(next, rasterScale);
         if (windowPixels == size && next.SequenceEqual(shapes)) return;
         shapes = next;
         size = windowPixels;
+        // In liquid mode too: the mask under the desktop copy stays current, so a drag shows it with no rebuild.
         Rebuild();
     }
 
-    void Rebuild()
+    internal void Rebuild()
     {
         if (compositor is null || maskShapes is null || maskSurface is null || maskFill is null) return;
         maskShapes.Shapes.Clear();

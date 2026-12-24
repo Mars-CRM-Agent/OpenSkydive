@@ -41,12 +41,12 @@ public sealed partial class OutputCard : Grid
     HudModel? shownModel;
     readonly Action onToggleExpand;
     readonly Action onDismiss;
-    readonly Action? onDragStarted;
+    readonly Action<Point>? onDragStarted;
     readonly Action? onRequestFocus;
     Point? dragOrigin;
     bool dragged;
 
-    public OutputCard(Action onToggleExpand, Action onDismiss, Action? onDragStarted = null, Action? onRequestFocus = null,
+    public OutputCard(Action onToggleExpand, Action onDismiss, Action<Point>? onDragStarted = null, Action? onRequestFocus = null,
         Action? onSignIn = null, Action? onSetup = null)
     {
         this.onToggleExpand = onToggleExpand;
@@ -158,7 +158,8 @@ public sealed partial class OutputCard : Grid
     void OnCardPointerPressed(object sender, PointerRoutedEventArgs e)
     {
         if (!e.GetCurrentPoint(cardHost).Properties.IsLeftButtonPressed) return;
-        dragOrigin = e.GetCurrentPoint(cardHost).Position;
+        // From the content origin, so the drag can start from where the press happened.
+        dragOrigin = e.GetCurrentPoint(null).Position;
         dragged = false;
     }
 
@@ -166,11 +167,11 @@ public sealed partial class OutputCard : Grid
     {
         if (dragOrigin is not { } start || onDragStarted is null) return;
         if (!e.GetCurrentPoint(cardHost).Properties.IsLeftButtonPressed) { dragOrigin = null; return; }
-        var cur = e.GetCurrentPoint(cardHost).Position;
+        var cur = e.GetCurrentPoint(null).Position;
         if (Math.Abs(cur.X - start.X) < 5 && Math.Abs(cur.Y - start.Y) < 5) return;
         dragOrigin = null;
         dragged = true;
-        onDragStarted();
+        onDragStarted(start);
     }
 
     public void Update(HudModel model)

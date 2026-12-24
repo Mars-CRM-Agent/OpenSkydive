@@ -1,7 +1,9 @@
+using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using OpenSkydive.Design.Glass;
 using Windows.Foundation;
 using Windows.UI;
 
@@ -22,8 +24,18 @@ static class HudGlass
     public static Color Tint => GlassPolicy.Opaque ? Color.FromArgb(255, 41, 41, 41) : Color.FromArgb(199, 41, 41, 41);
 
     static readonly List<(WeakReference<FrameworkElement> Element, double Radius, bool Reading)> registered = [];
+    static readonly List<WeakReference<GlassSurface>> surfaces = [];
+    static readonly ConditionalWeakTable<FrameworkElement, Brush> suspendedBrushes = new();
 
     public static Brush TintBrush() => new SolidColorBrush(Tint);
+
+    /// <summary>
+    /// Tint used on the DWM blur backdrop while dragging so the bar's lightness stays close to stationary liquid glass
+    /// (<see cref="LiquidGlassLook.BarTint"/> / <see cref="LiquidGlassLook.ReadingTint"/>) instead of jumping to the
+    /// darker 0.78 fallback tint.
+    /// </summary>
+    static Brush DragTintBrush(bool reading) => new SolidColorBrush(Color.FromArgb(
+        (byte)Math.Round((reading ? LiquidGlassLook.ReadingTint : LiquidGlassLook.BarTint) * 255), 41, 41, 41));
 
     /// <summary>The glass fill of a shape of this corner radius: refractive liquid glass, or the plain tint over the blur.</summary>
     static Brush Fill(FrameworkElement element, double radius, bool bare, bool reading)
@@ -97,15 +109,69 @@ static class HudGlass
         registered.Add((new WeakReference<FrameworkElement>(element), radius, reading));
     }
 
+    /// <summary>Registers a <see cref="GlassSurface"/> whose refractive BodyBrush should suspend during window drag.</summary>
+    public static void RegisterSurface(GlassSurface surface)
+    {
+        surfaces.RemoveAll(s => !s.TryGetTarget(out _));
+        surfaces.Add(new WeakReference<GlassSurface>(surface));
+    }
+
+    /// <summary>
+    /// Temporarily swaps refractive liquid-glass brushes under <paramref name="root"/> to the blur-backdrop fill while
+    /// the window is being dragged, and restores the exact same brushes (with current raster scale) once settled.
+    /// </summary>
+    public static void SetSuspended(UIElement root, bool suspended, double rasterScale = 0)
+    {
+        var xamlRoot = root.XamlRoot;
+        foreach (var (weak, _, reading) in registered)
+        {
+            if (!weak.TryGetTarget(out var el) || (xamlRoot is not null && el.XamlRoot != xamlRoot)) continue;
+            if (suspended)
+            {
+                if (el is Panel p && p.Background is WinUI.Composition.Hlsl.LiquidGlassBrush pb)
+                { suspendedBrushes.AddOrUpdate(el, pb); p.Background = DragTintBrush(reading); }
+                else if (el is Ellipse e && e.Fill is WinUI.Composition.Hlsl.LiquidGlassBrush eb)
+                { suspendedBrushes.AddOrUpdate(el, eb); e.Fill = DragTintBrush(reading); }
+            }
+            else if (suspendedBrushes.TryGetValue(el, out var saved))
+            {
+                suspendedBrushes.Remove(el);
+                if (!LiquidGlass.Enabled) continue;
+                if (rasterScale > 0 && saved is WinUI.Composition.Hlsl.LiquidGlassBrush lg) lg.RasterizationScale = rasterScale;
+                if (el is Panel p) p.Background = saved;
+                else if (el is Ellipse e) e.Fill = saved;
+            }
+        }
+        foreach (var weak in surfaces)
+        {
+            if (!weak.TryGetTarget(out var s) || (xamlRoot is not null && s.XamlRoot != xamlRoot)) continue;
+            if (suspended)
+            {
+                if (s.BodyBrush is WinUI.Composition.Hlsl.LiquidGlassBrush sb)
+                { suspendedBrushes.AddOrUpdate(s, sb); s.BodyBrush = DragTintBrush(reading: false); }
+            }
+            else if (suspendedBrushes.TryGetValue(s, out var saved))
+            {
+                suspendedBrushes.Remove(s);
+                if (!LiquidGlass.Enabled) continue;
+                if (rasterScale > 0 && saved is WinUI.Composition.Hlsl.LiquidGlassBrush lg) lg.RasterizationScale = rasterScale;
+                s.BodyBrush = saved;
+            }
+        }
+    }
+
     /// <summary>Replaces live liquid-glass fills with the blur-backdrop tint after a runtime fallback.</summary>
     public static void RefreshFallback()
     {
         foreach (var (weak, _, _) in registered)
         {
             if (!weak.TryGetTarget(out var el)) continue;
+            suspendedBrushes.Remove(el);
             if (el is Panel p && p.Background is WinUI.Composition.Hlsl.LiquidGlassBrush) p.Background = TintBrush();
             else if (el is Ellipse e && e.Fill is WinUI.Composition.Hlsl.LiquidGlassBrush) e.Fill = TintBrush();
         }
+        foreach (var weak in surfaces)
+            if (weak.TryGetTarget(out var s)) { suspendedBrushes.Remove(s); s.BodyBrush = null; }
     }
 
     /// <summary>The registered shapes that are on screen under <paramref name="root"/>, in window pixels.</summary>

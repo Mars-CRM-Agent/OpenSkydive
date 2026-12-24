@@ -1,0 +1,107 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+// Issue #161: dragging the Windows command bar with refractive liquid glass slid the stale desktop copy across the
+// screen. The system move loop moves the window on the first mouse message, before the compositor has hidden that
+// copy, and holding the loop back to wait for it dropped the mouse's travel. GlassDrag moves the window itself: the
+// press hides the copy (the live blur under it is always attached), the window moves only once that is on screen, and
+// always to the press position plus the cursor's travel, so no movement is lost.
+const win = (p) => readFileSync(new URL(`../app-win/src/OpenSkydive.Win/${p}`, import.meta.url), "utf8");
+const between = (src, a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a) + 1));
+
+test("GlassDrag tracks the cursor from the press and holds the window until the drag look is on screen", () => {
+  const src = win("CommandBar/GlassDrag.cs");
+  const begin = between(src, "public void Begin(", "public void Cancel()");
+  assert.match(begin, /ClientToScreen\(hwnd, ref startCursor\);[\s\S]*press\.X \* rasterScale/,
+    "the travel counts from the pointer event's own position, not from the cursor when a late handler runs");
+  assert.doesNotMatch(src, /GetMessagePos\(/, "the last message's position is as late as the cursor");
+  // A flick released before the press is handled lands at the queued button-up's position, not the cursor's now.
+  assert.match(begin, /if \(!ButtonDown\(\)\) \{ Track\(\); TrackRelease\(\); Release\(\); \}/);
+  assert.match(src, /PeekMessage\(out var m, 0, WM_LBUTTONUP, WM_LBUTTONUP, PM_NOREMOVE\)/);
+  assert.match(src, /target = \(start\.X \+ m\.Pt\.X - startCursor\.X, start\.Y \+ m\.Pt\.Y - startCursor\.Y\);/);
+  assert.match(begin, /startCursor\.X < rect\.Left[\s\S]*startCursor = now;/, "a position off the window falls back to the cursor");
+  assert.match(begin, /SetCapture\(hwnd\);\s*enter\(\);/, "the switch starts on the press, not on the first move");
+  assert.match(begin, /CompositionTarget\.Rendering \+= rendering;/);
+  const track = between(src, "void Track()", "void Apply()");
+  assert.match(track, /target = \(start\.X \+ p\.X - startCursor\.X, start\.Y \+ p\.Y - startCursor\.Y\);/,
+    "the window goes where the cursor says, so a move before the switch is shown is not lost");
+  const apply = between(src, "void Apply()", "void Release()");
+  assert.match(apply, /if \(!shown \|\| target == applied\) return;/);
+  assert.match(apply, /SetWindowPos\(hwnd, 0, target\.X, target\.Y/);
+  const shown = between(src, "void OnRendering(", "nint OnMessage(");
+  assert.match(shown, /DwmFlush\(\);\s*shown = true;[\s\S]*Apply\(\);\s*\}\s*if \(released\) Finish\(\);/,
+    "a release before the switch is shown still lands the window under the cursor");
+  assert.match(shown, /if \(!released\)\s*\{\s*Track\(\);\s*if \(!ButtonDown\(\)\) \{ TrackRelease\(\); Release\(\); \}/,
+    "every frame reads the cursor and the button, so a drag moves even when no mouse message reaches the window");
+  const msgs = between(src, "nint OnMessage(", "void Track()");
+  assert.doesNotMatch(between(msgs, "case WM_CAPTURECHANGED:", "break;"), /Release\(\)/,
+    "losing the capture does not end the drag while the button is still down");
+  assert.doesNotMatch(src, /WM_NCLBUTTONDOWN|SC_MOVE|PostMessage/, "no system move loop for liquid glass");
+});
+
+test("LiquidLayer keeps the blur backdrop attached under the copy and only hides the copy for a drag", () => {
+  const src = win("CommandBar/LiquidLayer.cs");
+  const ctor = between(src, "public LiquidLayer(", "public void BeginDrag()");
+  assert.doesNotMatch(ctor, /SystemBackdrop = null/);
+  assert.match(ctor, /new MARGINS \{ L = -1, R = -1, T = -1, B = -1 \}/);
+  const enter = between(src, "void EnterDragLook()", "void OnDragMoved()");
+  assert.match(enter, /sprite\.IsVisible = false;/);
+  assert.match(enter, /HudGlass\.SetSuspended\(content, true\);/);
+  assert.doesNotMatch(enter, /SetWindowRgn|SystemBackdrop|DwmExtendFrameIntoClientArea|SetActive/,
+    "nothing slow or outside the glass changes on the press");
+  const movedFn = between(src, "void OnDragMoved()", "void ExitDragLook(");
+  assert.match(movedFn, /stale = true;[\s\S]*target\.Paused = true;/);
+  const exit = between(src, "void ExitDragLook(", "void RestoreLook()");
+  assert.match(exit, /if \(!stale\)[\s\S]*RestoreLook\(\);/, "a click with no move restores at once");
+  assert.match(exit, /resuming = true;[\s\S]*SetActive\(false\);\s*window\.DispatcherQueue\.TryEnqueue\([\s\S]*SetActive\(true, afterMove: true\)/,
+    "the capture starts again on a later dispatcher turn, never in the call that stopped it");
+  const first = between(src, "void OnFirstFrame()", "public void RememberShapes(");
+  assert.match(first, /if \(reverted \|\| dragging\) return;/);
+  assert.match(first, /stale = false;\s*RestoreLook\(\);/);
+});
+
+test("HudBackdrop keeps the drag mask current at rest and routes drags", () => {
+  const backdrop = win("CommandBar/HudBackdrop.cs");
+  const setShapes = between(backdrop, "public void SetShapes(", "internal void Rebuild()");
+  assert.match(setShapes, /else liquid\?\.RememberShapes\(next, rasterScale\);/);
+  assert.match(setShapes, /size = windowPixels;[\s\S]*Rebuild\(\);/);
+  assert.match(backdrop, /BeginGlassDrag\(Windows\.Foundation\.Point press, double rasterScale\) => liquid\?\.BeginDrag\(press, rasterScale\) == true;/);
+  assert.match(backdrop, /if \(BeginGlassDrag\(press, rasterScale\)\) return false;/);
+  assert.match(win("CommandBar/LiquidLayer.cs"), /public bool BeginDrag\(Windows\.Foundation\.Point press, double rasterScale\) \{ if \(reverted\) return false;/);
+  assert.match(win("CommandBar/OutputFloat.cs"), /if \(backdrop\.BeginDrag\(hwnd, press, scaleHost\.XamlRoot\?\.RasterizationScale \?\? 1\)\) SaveDraggedPosition\(\);/);
+  // The bar keeps main's drag (lock, flight, settle) and hands the move to the glass from the press (#161, #177).
+  const drag = win("CommandBar/HudWindow.Drag.cs");
+  const start = between(drag, "bool StartDrag(", "void GlassDragEnded(");
+  assert.match(start, /BarLocked \|\| flight\.IsFlying\) return false;[\s\S]*dragOrigin = [\s\S]*if \(backdrop\.BeginGlassDrag\(press, scaleHost\.XamlRoot\?\.RasterizationScale \?\? 1\)\) return false;/);
+  assert.match(drag, /backdrop\.DragEnded \+= GlassDragEnded;/);
+  assert.match(between(drag, "void GlassDragEnded(", "void FollowDrag("), /Settle\(\);/);
+  assert.match(win("CommandBar/HudView.cs"), /BarDragStarting\?\.Invoke\(e\.GetCurrentPoint\(null\)\.Position\)/);
+  const card = win("CommandBar/OutputCard.cs");
+  assert.match(card, /dragOrigin = e\.GetCurrentPoint\(null\)\.Position;/);
+  assert.match(card, /onDragStarted\(start\);/, "the output card's drag starts from its press, not from the 5 DIP threshold");
+
+  const feed = win("CommandBar/DesktopFeed.cs");
+  assert.match(feed, /SetActive\(!t\.Paused && IsWindowVisible\(t\.Hwnd\)\)/);
+  const glass = win("CommandBar/HudGlass.cs");
+  assert.match(glass, /DragTintBrush\(bool reading\)[\s\S]*LiquidGlassLook\.BarTint/);
+});
+
+test("FeedHeartbeat never leaves the magnifier tinted or paints a faint box around the bar", () => {
+  const hb = win("CommandBar/FeedHeartbeat.cs");
+  assert.match(hb, /public bool SuppressDraw => nudged \|\| Environment\.TickCount64 < Interlocked\.Read\(ref settleUntilMs\);/,
+    "frames still carrying a cleared nudge are not drawn either");
+  const nudge = between(hb, "bool SetNudge(", "static double Mean(");
+  assert.ok(nudge.indexOf("if (on) nudged = true;") < nudge.indexOf("MagSetColorEffect("), "suppress before the nudge applies");
+  assert.match(nudge, /if \(!on\) \{ Interlocked\.Exchange\(ref settleUntilMs, Environment\.TickCount64 \+ SettleMs\); nudged = false; \}/);
+  assert.match(between(hb, "public void Frame(", "public void ClearNudge("), /SequenceEqual\(before\)\)\s*Interlocked\.Exchange\(ref settleUntilMs, 0\);/);
+  assert.match(hb, /public void ClearNudge\(\)/);
+  const probe = between(hb, "void Probe(", "bool SetNudge(");
+  assert.match(probe, /SetNudge\(true\)/, "probe pulses nudge on instead of toggling it on for a full interval");
+  const frame = between(hb, "public void Frame(", "public void ClearNudge(");
+  assert.match(frame, /onAnswered\?\.Invoke\(\);/, "probe clears the colour nudge immediately when answered");
+
+  const mag = win("CommandBar/MagnifierSource.cs") + "\n" + win("CommandBar/MagnifierSource.Draw.cs");
+  assert.match(mag, /SetLayeredWindowAttributes\(host, 0, 1, 2\);/, "magnifier host stays invisible on screen");
+  assert.match(mag, /if \(!heartbeat\.SuppressDraw\)/, "nudged probe frames are never drawn onto the glass surface");
+});
