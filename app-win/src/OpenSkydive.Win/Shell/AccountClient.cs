@@ -134,15 +134,25 @@ public static class AccountClient
         return new(list, live, cnyMethods);
     }
 
+    /// <summary>The files a log upload sends; read by the service, or without it while it is down (OfflineLogs, #157).</summary>
     public static async Task<List<AccountFile>> LogFiles()
     {
-        using var doc = await Call("GET", "account/logs");
+        JsonDocument doc;
+        try { doc = await Call("GET", "account/logs"); }
+        catch (AccountException e) when (e.Code == NoService) { return await OfflineLogs.Files(); }
+        using var _ = doc;
         if (!doc.RootElement.TryGetProperty("files", out var files) || files.ValueKind != JsonValueKind.Array) return [];
         return [.. files.EnumerateArray().Select(f => new AccountFile(Str(f, "name"), f.TryGetProperty("bytes", out var b) && b.ValueKind == JsonValueKind.Number ? b.GetInt64() : 0))];
     }
 
-    public static async Task<string> SendLogs(string note) =>
-        await StrCall("id", "POST", "account/logs", new JsonObject { ["note"] = note, ["client"] = "Windows app" });
+    public static async Task<string> SendLogs(string note)
+    {
+        try { return await StrCall("id", "POST", "account/logs", new JsonObject { ["note"] = note, ["client"] = "Windows app" }); }
+        catch (AccountException e) when (e.Code == NoService) { return await OfflineLogs.Send(note, "Windows app"); }
+    }
+
+    /// <summary>The <c>Code</c> of a call nobody answered on the service port (not running, or restarting).</summary>
+    public const string NoService = "no_service";
 
     /// <summary>Deleting from the app (docs/account.md): the OpenSkydive data now, or the whole account after the cooling period.</summary>
     public static Task<AccountDeletion> DeleteData() => Deletion(new JsonObject { ["scope"] = "data" });
@@ -185,6 +195,7 @@ public static class AccountClient
         if (body is not null) req.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
         HttpResponseMessage res;
         try { res = await Http.SendAsync(req); }
+        catch (HttpRequestException) { throw new AccountException(Loc.T("Account_NoAnswer"), NoService); }
         catch (Exception) { throw new AccountException(Loc.T("Account_NoAnswer")); }
         var text = await res.Content.ReadAsStringAsync();
         JsonDocument? doc = null;
