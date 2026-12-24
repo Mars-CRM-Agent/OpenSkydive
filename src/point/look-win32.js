@@ -1,9 +1,11 @@
 // Windows look for the screen board (look.js): the foreground window when it is an ordinary one, else the topmost
-// ordinary window in z-order (visible, not minimised, not a tool window, not cloaked, not OpenSkydive's own). The
-// foreground comes first: a hidden test window of another process ("W17 测试窗口", 2026-12-24) sat above the page in
-// z-order while drawing nothing, and the board fitted its writing to that window instead of the page's and the monitor it is on, captured with
-// Graphics.CopyFromScreen and scaled to the width the planner sees, in one hidden PowerShell process. The script
-// runs per-monitor DPI aware, so every coordinate is a physical pixel, the space the Windows app draws in.
+// ordinary window in z-order (visible, not minimised, not a tool window, not cloaked, not OpenSkydive's own) that
+// shows on screen, and the monitor it is on, captured with Graphics.CopyFromScreen and scaled to the width the
+// planner sees, in one hidden PowerShell process. "Shows" means WindowFromPoint finds it at one of nine points
+// inside it: a test window of another process ("W17 测试窗口", 2026-12-24) sat above the page in z-order while
+// nothing of it was on screen, and with OpenSkydive's own bar in the foreground the board fitted its writing to that
+// window instead of the page. With no window showing, the first ordinary one is used. The script runs per-monitor
+// DPI aware, so every coordinate is a physical pixel, the space the Windows app draws in.
 import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,6 +29,16 @@ public static class OsdLook {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
+  public static bool Shows(IntPtr h, int l, int t, int r, int b) {
+    for (int i = 1; i <= 3; i++) for (int j = 1; j <= 3; j++) {
+      var p = new POINT { X = l + (r - l) * i / 4, Y = t + (b - t) * j / 4 };
+      if (GetAncestor(WindowFromPoint(p), 2) == h) return true;
+    }
+    return false;
+  }
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n);
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -35,7 +47,7 @@ public static class OsdLook {
 '@
 [void][OsdLook]::SetProcessDpiAwarenessContext([IntPtr](-4))
 $skip = @($a.skip)
-$found = $null; $fg = [OsdLook]::GetForegroundWindow()
+$found = $null; $first_ok = $null; $fg = [OsdLook]::GetForegroundWindow()
 $h = $fg; $first = $true; if ($h -eq [IntPtr]::Zero) { $first = $false; $h = [OsdLook]::GetTopWindow([IntPtr]::Zero) }
 while ($h -ne [IntPtr]::Zero) {
   if ([OsdLook]::IsWindowVisible($h) -and -not [OsdLook]::IsIconic($h)) {
@@ -47,12 +59,14 @@ while ($h -ne [IntPtr]::Zero) {
     $name = if ($ok) { try { (Get-Process -Id $procId).ProcessName } catch { '' } } else { '' }
     if ($ok -and $skip -notcontains $name) {
       $t = New-Object System.Text.StringBuilder 256; [void][OsdLook]::GetWindowText($h, $t, 256)
-      $found = @{ id = [int64]$h; pid = $procId; owner = $name; title = $t.ToString(); x = $r.L; y = $r.T; width = $r.R - $r.L; height = $r.B - $r.T; dpi = [OsdLook]::GetDpiForWindow($h) }
-      break
+      $c = @{ id = [int64]$h; pid = $procId; owner = $name; title = $t.ToString(); x = $r.L; y = $r.T; width = $r.R - $r.L; height = $r.B - $r.T; dpi = [OsdLook]::GetDpiForWindow($h) }
+      if (-not $first_ok) { $first_ok = $c }
+      if ([OsdLook]::Shows($h, $r.L, $r.T, $r.R, $r.B)) { $found = $c; break }
     }
   }
   if ($first) { $first = $false; $h = [OsdLook]::GetTopWindow([IntPtr]::Zero) } else { $h = [OsdLook]::GetWindow($h, 2) }
 }
+if (-not $found) { $found = $first_ok }
 if ($found) { $pt = New-Object System.Drawing.Point([int]($found.x + $found.width / 2), [int]($found.y + $found.height / 2)) } else { $pt = [System.Windows.Forms.Cursor]::Position }
 $scr = [System.Windows.Forms.Screen]::FromPoint($pt).Bounds
 $bmp = New-Object System.Drawing.Bitmap($scr.Width, $scr.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
