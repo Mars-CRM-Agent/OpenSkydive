@@ -118,6 +118,11 @@ export async function runTextEdit(args = {}, { run = exec, home } = {}) {
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, args.text, "utf8");
     await run("/usr/bin/open", ["-g", "-b", TEXTEDIT, target], { timeout: 15000 }).catch(() => {});
+    // open_with (merged steps, merge.js): the saved file also opens in that app (a browser for HTML), in the background.
+    if (args.open_with) {
+      try { await run("/usr/bin/open", ["-g", "-a", String(args.open_with), target], { timeout: 15000 }); } catch (e) { return { text: `error: saved ${target} and opened it in TextEdit, but ${args.open_with} could not open it: ${e.message}` }; }
+      return { text: `ok: saved plain text to ${target}, opened it in TextEdit and in ${args.open_with}` };
+    }
     return { text: `ok: saved plain text to ${target} and opened it in TextEdit` };
   }
   const parts = args.text.replace(/\r\n/g, "\n").split("\n").map(asq).join(" & linefeed & ");
