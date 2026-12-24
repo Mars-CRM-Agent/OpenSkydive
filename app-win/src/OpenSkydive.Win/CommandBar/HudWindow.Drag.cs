@@ -16,9 +16,9 @@ public sealed partial class HudWindow
 
     void WatchDrag()
     {
-        view.DragStarting = StartDrag;
-        view.DragMoved += FollowDrag;
-        view.DragEnded += EndDrag;
+        view.BarDragStarting = StartDrag;
+        view.BarDragMoved += FollowDrag;
+        view.BarDragEnded += EndDrag;
     }
 
     bool StartDrag()

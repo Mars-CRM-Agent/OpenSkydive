@@ -43,9 +43,9 @@ public sealed partial class HudView : Grid
     bool agentMenuOpen;
 
     /// <summary>A press on the capsule outside the text box: true lets the drag start (HudWindow.Drag.cs).</summary>
-    public Func<bool>? DragStarting;
-    public event Action? DragMoved;
-    public event Action? DragEnded;
+    public Func<bool>? BarDragStarting;
+    public event Action? BarDragMoved;
+    public event Action? BarDragEnded;
     /// <summary>A press on the text box: the window may be no-activate after a run, so it asks for the keyboard.</summary>
     public event Action? InputPressed;
     public event Action<int>? ScaleRequested;
@@ -202,11 +202,11 @@ public sealed partial class HudView : Grid
         barHost.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(barHost).Properties.IsLeftButtonPressed || e.OriginalSource is TextBox) return;
-            dragging = DragStarting?.Invoke() == true && barHost.CapturePointer(e.Pointer);
+            dragging = BarDragStarting?.Invoke() == true && barHost.CapturePointer(e.Pointer);
             if (dragging) e.Handled = true;
         };
-        barHost.PointerMoved += (_, _) => { if (dragging) DragMoved?.Invoke(); };
-        void EndDrag() { if (!dragging) return; dragging = false; barHost.ReleasePointerCaptures(); DragEnded?.Invoke(); }
+        barHost.PointerMoved += (_, _) => { if (dragging) BarDragMoved?.Invoke(); };
+        void EndDrag() { if (!dragging) return; dragging = false; barHost.ReleasePointerCaptures(); BarDragEnded?.Invoke(); }
         barHost.PointerReleased += (_, _) => EndDrag();
         barHost.PointerCaptureLost += (_, _) => EndDrag();
 
