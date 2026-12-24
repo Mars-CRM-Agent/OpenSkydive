@@ -6,7 +6,7 @@
 //   arc:   an arc given by its centre and two points starts and ends on the corners or points drawn there;
 //   clear: a label (a shape's own words, or a short text in a figure) touches no stroke, point or other text, and
 //          no figure runs into the working written beside it.
-import { figuresOf } from "./figure.js";
+import { figuresOf, shapeSides, unevenness } from "./figure.js";
 import { clashes, inkBox, pathHits } from "./labels.js";
 
 const fin = Number.isFinite, pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
@@ -32,8 +32,23 @@ export function checkFigures(items, board) {
   const out = [], paths = board?.paths ?? [], texts = board?.texts ?? [];
   if (!Array.isArray(items)) return out;
   const figures = figuresOf(items);
-  // shape: within each figure, distances between drawn corners against the planner's.
+  // regular: a figure with a shape of five or more sides whose sides come out equal under some one-way stretch was
+  // meant regular; drawn unequal, it was stretched (by the grid or by the planner itself).
+  const judged = new Set();
   for (const f of figures) {
+    const drawn = shapeSides(items.map((it, i) => {
+      const p = f.items.has(i) && ["polygon", "polyline"].includes(it?.type) && paths.find((q) => q.item === i);
+      return p ? { type: p.closed ? "polygon" : "polyline", points: p.pts } : null;
+    }), f);
+    if (!drawn.some((sd) => sd.length >= 5)) continue;
+    judged.add(f);
+    const now = unevenness(drawn, 1, 1);
+    let best = now;
+    for (let k = 0.4; k <= 2.5; k += 0.01) best = Math.min(best, unevenness(drawn, 1, k));
+    if (now > 0.1 && best < 0.05) out.push({ rule: "shape", item: Math.min(...f.items) + 1, detail: `regular shape drawn stretched: its sides differ by ${say(now * 100)}%, equal under a one-way stretch` });
+  }
+  // shape: within each figure not judged above, distances between drawn corners against the planner's.
+  for (const f of figures.filter((g) => !judged.has(g))) {
     const pairs = [...f.items].flatMap((i) => corners(items[i], paths, i).map((c) => [...c, i]));
     const ratios = [];
     for (let a = 0; a < pairs.length; a++) for (let b = a + 1; b < pairs.length; b++) {

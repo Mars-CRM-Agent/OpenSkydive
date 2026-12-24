@@ -70,6 +70,32 @@ export function figuresOf(items) {
   return groups;
 }
 
+// The side vectors of a figure's shapes: polygons, and polylines of three or more sides.
+export function shapeSides(items, f) {
+  const out = [];
+  for (const i of f.items) {
+    const it = items[i];
+    if (!["polygon", "polyline"].includes(it?.type) || !Array.isArray(it.points)) continue;
+    const pts = it.points.filter(pair);
+    if (it.type === "polygon" && pts.length > 2) pts.push(pts[0]);
+    const sides = [];
+    for (let k = 1; k < pts.length; k++) if (pts[k][0] !== pts[k - 1][0] || pts[k][1] !== pts[k - 1][1]) sides.push([pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]]);
+    if (sides.length >= 3) out.push(sides);
+  }
+  return out;
+}
+
+/** How unequal a figure's sides are when units across count ax and down ay: the mean spread of each shape's sides. */
+export function unevenness(shapes, ax, ay) {
+  if (!shapes.length) return 0;
+  let sum = 0;
+  for (const sides of shapes) {
+    const L = sides.map(([dx, dy]) => Math.hypot(dx * ax, dy * ay)), mean = L.reduce((a, b) => a + b, 0) / L.length;
+    sum += Math.sqrt(L.reduce((a, b) => a + (b - mean) ** 2, 0) / L.length) / mean;
+  }
+  return sum / shapes.length;
+}
+
 /**
  * Items with every figure rescaled to one unit both ways, for a space whose item units differ across (nx) and down
  * (ny). Returns {items, figures}: a new list (the planner's own is kept for the dump), and the figures found.
@@ -80,6 +106,10 @@ export function uniformFigures(items, sp) {
   const m = Math.min(sp.nx, sp.ny), fx = m / sp.nx, fy = m / sp.ny;
   const out = items.slice();
   for (const f of figures) {
+    // A planner that already drew in screen proportions (a hexagon's sides equal only after the grid's stretch, Mac
+    // 2026-12-24) keeps them: rescaling would stretch it the other way. Only clear cases: equal one way, not the other.
+    const shapes = shapeSides(items, f);
+    if (shapes.length && unevenness(shapes, sp.nx, sp.ny) < 0.06 && unevenness(shapes, 1, 1) > 0.12) continue;
     const cx = (f.box.x0 + f.box.x1) / 2, cy = (f.box.y0 + f.box.y1) / 2;
     const P = (p) => [cx + (p[0] - cx) * fx, cy + (p[1] - cy) * fy];
     for (const i of f.items) {

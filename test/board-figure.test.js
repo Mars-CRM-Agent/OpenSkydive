@@ -130,3 +130,19 @@ test("a hexagon drawn as a polyline is a figure: kept to scale, its letters labe
   const hex = board.paths.find((p) => p.item === 0).pts, side = (k) => Math.hypot(hex[k + 1][0] - hex[k][0], hex[k + 1][1] - hex[k][1]);
   assert.ok(Math.abs(side(0) / side(1) - 1) < 0.03, `sides ${side(0)} and ${side(1)}`);
 });
+
+test("a hexagon the planner already drew in screen proportions is kept, not stretched the other way", () => {
+  // Mac 2026-12-24: the planner's square was 60 across and 96 down, square only once the grid's stretch applies.
+  const ax = wide.nx, ay = wide.ny, h = 60 * ax / ay;
+  const items = [
+    { type: "polyline", points: [[150, 280], [210, 280], [240, 280 - h * Math.sqrt(3) / 2], [210, 280 - h * Math.sqrt(3)], [150, 280 - h * Math.sqrt(3)], [120, 280 - h * Math.sqrt(3) / 2], [150, 280]] },
+    { type: "polyline", points: [[150, 280], [150, 280 + h], [210, 280 + h], [210, 280]] },
+  ];
+  const board = buildBoard(uniformFigures(items, wide).items, wide);
+  const L = board.paths.find((p) => p.item === 1).pts.slice(1).map((q, k, a) => Math.hypot(q[0] - (k ? a[k - 1] : board.paths.find((p) => p.item === 1).pts[0])[0], q[1] - (k ? a[k - 1] : board.paths.find((p) => p.item === 1).pts[0])[1]));
+  assert.ok(Math.max(...L) / Math.min(...L) < 1.03, `square sides ${L}`);
+  assert.deepEqual(checkFigures(items, board), []);
+  // Rescaled anyway, as before, the check calls it stretched.
+  const m = Math.min(ax, ay), stretched = buildBoard(items.map((it) => ({ ...it, points: it.points.map(([x, y]) => [x * m / ax, y * m / ay]) })), wide);
+  assert.ok(checkFigures(items, stretched).some((p) => p.rule === "shape"));
+});
