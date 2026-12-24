@@ -46,11 +46,15 @@ const parse = (expr) => {
 };
 
 // Every text and icon colour in the bar's own windows (capsule, status row, task rows, output card, menus).
-const files = ["HudView.cs", "HudView.Refresh.cs", "HudView.Voice.cs", "HudView.Speaker.cs", "OutputCard.cs", "MenuRows.cs", "RunBadge.cs"];
+const files = ["HudView.cs", "HudView.Refresh.cs", "HudView.Voice.cs", "HudView.Speaker.cs", "OutputCard.cs", "MenuRows.cs", "RunBadge.cs", "CreditsStrip.cs"];
 const inks = files.flatMap((f) =>
   [...win(f).matchAll(/(Placeholder)?Foreground = new SolidColorBrush\(([^;\n]*?\)?)\)[,;]/g)].map((m) => ({
     where: `${f}: ${m[0].slice(0, 70)}`, placeholder: !!m[1], color: parse(m[2].trim()),
-  })).filter((i) => i.color));
+  }))
+    // The credits strip's black "Top up" label sits on its own white capsule, not on the glass.
+    .filter((i) => i.color && !(f === "CreditsStrip.cs" && i.color[1] === 0)));
+// Text buttons take their colour as an argument (the credits strip's "Plans" and its close cross).
+inks.push(...[...win("CreditsStrip.cs").matchAll(/TextButton\([^,]+, (BarInk\.\w+|Colors\.White|Color\.FromArgb\([^)]*\))/g)].map((m) => ({ where: `CreditsStrip.cs: ${m[0]}`, placeholder: false, color: parse(m[1].trim()) })).filter((i) => i.color));
 
 test("the glass tint follows the desktop only where the desktop is bright", () => {
   assert.match(look, /var lifted = BackdropGain \* backdropGrey;\n\s+var need = lifted <= ReadableGrey \? 0 : \(lifted - ReadableGrey\) \/ \(lifted - RenderedTint\);/);
@@ -68,6 +72,7 @@ test("the glass tint follows the desktop only where the desktop is bright", () =
 test("every bar text stays readable over glass on any desktop", () => {
   assert.ok(inks.length >= 15, `found ${inks.length} text colours`);
   assert.ok(inks.some((i) => i.placeholder), "the placeholder colour is checked");
+  assert.equal(inks.filter((i) => i.where.startsWith("CreditsStrip.cs: TextButton")).length, 2, "Plans and the close cross");
   for (const base of [barTint, readingTint])
     for (let b = 0; b <= 255; b += 5) {
       const t = tintOver(b, base);
