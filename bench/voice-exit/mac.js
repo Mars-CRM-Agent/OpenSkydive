@@ -15,7 +15,7 @@ import { CASES } from "./cases.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const app = arg("app"), bar = arg("bar"), label = arg("label", "run"), port = Number(arg("port", 18931));
-const reps = Number(arg("reps", 3)), out = arg("out"), only = arg("cases")?.split(","), rec = arg("rec");
+const reps = Number(arg("reps", 3)), firstRep = Number(arg("first-rep", 1)), out = arg("out"), only = arg("cases")?.split(","), rec = arg("rec");
 if (!app || !bar) { console.error("usage: mac.js --app <OpenSkydive.app> --bar <compiled bar.swift> [--label l] [--reps n] [--cases a,b] [--out f]"); process.exit(2); }
 const LOG = join(homedir(), ".local/state/openskydive/openskydive.log");
 const CLIPS = join(tmpdir(), "osd-voice-exit-clips");
@@ -38,12 +38,38 @@ const servicePid = () => sh("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t
 const residue = () => ({ app: appPid(), helpers: sh("pgrep", ["-f", `${app}/Contents/Helpers`]) || null });
 
 // The copy talks to a service of its own build on --port (an app given OPENSKYDIVE_PORT does not start one).
-async function startService() {
+// `offline`: its cloud address points at a closed port, as with the network gone (Mars Voice then falls back to an
+// on-device model, and the exit words need no network at all).
+let service = null, serviceOffline = null;
+async function ensureService(offline) {
+  if (service && serviceOffline === offline) return;
+  if (service) { try { process.kill(-service.pid, "SIGTERM"); } catch { /* gone */ } for (let i = 0; i < 40 && servicePid(); i++) await sleep(250); }
+  serviceOffline = offline;
+  service = await startService(offline ? { OPENSKYDIVE_ACCOUNT_API: "http://127.0.0.1:9" } : {});
+}
+async function startService(env) {
   const node = [`${app}/Contents/Resources/runtime/node`, `${app}/Contents/Resources/node/bin/node`, process.execPath].find(existsSync);
-  const child = spawn(node, [`${app}/Contents/Resources/service/bin/openskydive.js`, "serve", "--port", String(port)], { stdio: "ignore", detached: true });
+  const child = spawn(node, [`${app}/Contents/Resources/service/bin/openskydive.js`, "serve", "--port", String(port)], { stdio: "ignore", detached: true, env: { ...process.env, ...env } });
   for (let i = 0; i < 60 && !servicePid(); i++) await sleep(250);
   if (!servicePid()) throw new Error("the service did not start");
   return child;
+}
+
+// A recorder over ssh has no Screen Recording grant of its own. Where ~/osd-rec/WallRec.app exists (a helper app with
+// that grant), screencapture runs under it as a one-shot launchd job (~/osd-rec/launch-once.sh); else directly.
+const WALLREC = join(homedir(), "osd-rec");
+function startFilm(file) {
+  const args = ["-v", "-x", "-C", file];
+  if (!existsSync(join(WALLREC, "WallRec.app"))) return { file, child: spawn("screencapture", args, { stdio: "ignore" }) };
+  sh("zsh", [join(WALLREC, "launch-once.sh"), "osd-voice-exit-rec", "-", "--", join(WALLREC, "WallRec.app/Contents/MacOS/wall-snap-rec"), "--exec", "/usr/sbin/screencapture", ...args]);
+  return { file, child: null };
+}
+async function stopFilm({ file, child }) {
+  await sleep(800);
+  if (child) { child.kill("SIGINT"); await new Promise((r) => { child.on("exit", r); setTimeout(r, 8000); }); return; }
+  sh("pkill", ["-INT", "-f", `screencapture -v -x -C ${file}`]); // without -V, SIGINT ends the film and keeps it
+  for (let i = 0; i < 32 && sh("pgrep", ["-f", `screencapture -v -x -C ${file}`]); i++) await sleep(250);
+  sh("launchctl", ["remove", "osd-voice-exit-rec"]);
 }
 
 async function quitCopy() {
@@ -56,16 +82,17 @@ async function quitCopy() {
 }
 
 async function run(c, rep) {
+  await ensureService(!!c.offline);
   sh("osascript", ["-e", 'if application "Calculator" is running then quit application "Calculator"']);
   sh("open", ["-g", "-a", "Calculator"]); // what a mistaken "退出" as a task would act on: harmless
   await sleep(1200);
   const clips = c.takes.map(clip);
   // --rec: the first repetition of each case is filmed (screencapture keeps the video on SIGINT when run without -V)
   if (rec && rep === 1) mkdirSync(rec, { recursive: true });
-  const film = rec && rep === 1 ? spawn("screencapture", ["-v", "-x", "-C", join(rec, `${label}-${c.id}.mov`)], { stdio: "ignore" }) : null;
+  const film = rec && rep === 1 ? startFilm(join(rec, `${label}-${c.id}.mov`)) : null;
   const offset = statSync(LOG).size;
   const t0 = Date.now();
-  execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${port}`, "--env", `OPENSKYDIVE_SPEECH_LOG=${SPEECH}`,
+  execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${port}`, "--env", `OPENSKYDIVE_SPEECH_LOG=${SPEECH}`, "--env", "OPENSKYDIVE_UPDATE_FEED=http://127.0.0.1:9/none",
     "--env", `OPENSKYDIVE_VOICE_FILE=${clips.map((x) => x.path).join(":")}`,
     app, "--args", "--voice", "-speechEngine", "mars", "-speakReplies", c.speak ? "YES" : "NO", "-listenOnOpen", "NO"]);
   let pid = null;
@@ -88,7 +115,7 @@ async function run(c, rep) {
   w?.kill();
   const alive = !!appPid();
   const left = await quitCopy();
-  if (film) { await sleep(800); film.kill("SIGINT"); await new Promise((r) => { film.on("exit", r); setTimeout(r, 8000); }); }
+  if (film) await stopFilm(film);
   return judge(c, rep, { lines, watch, clips, alive, left, pid });
 }
 
@@ -115,16 +142,17 @@ function judge(c, rep, { lines, watch, clips, alive, left, pid }) {
   else if (c.expect === "app") ok = !!exit && !alive && !residueLeft;
   else ok = !exit && !!intent && /instruction/.test(intent) && !residueLeft;
   return {
-    label, case: c.id, rep, expect: c.expect, ok, ms: c.expect === "voice" && gone && spokeEnd ? gone.t - spokeEnd : null, pid,
+    label, case: c.id, rep, expect: c.expect, ok, ms: c.expect === "voice" && gone && spokeEnd ? gone.t - spokeEnd : null,
+    // From the exit answer (the final words) to the bar gone: the part this change owns, without speech endpointing.
+    afterAnswerMs: gone && exit ? gone.t - at(exit) : null, pid,
     intent: intent ? /agent intent (.*)/.exec(intent)?.[1].slice(0, 100) ?? null : null,
     exitAnswered: !!exit, heardAfter, barGone: !!gone, stayedGone, alive, micAfter, runAfter, stopped, residue: residueLeft ? left : null,
     log: lines.filter((l) => /voice:|intent|status|tool started/.test(l)).map((l) => l.slice(11, 23) + l.slice(29, 150)),
   };
 }
 
-const service = await startService();
 const results = [];
-for (let rep = 1; rep <= reps; rep++) {
+for (let rep = firstRep; rep < firstRep + reps; rep++) { // batches of one repetition each: --first-rep 2, 3
   for (const c of CASES.filter((x) => !only || only.includes(x.id))) {
     const r = await run(c, rep);
     results.push(r);
@@ -132,4 +160,4 @@ for (let rep = 1; rep <= reps; rep++) {
     if (out) writeFileSync(out, JSON.stringify(results, null, 2)); // kept as it goes: a lost lease still leaves results
   }
 }
-try { process.kill(-service.pid, "SIGTERM"); } catch { /* gone */ }
+try { process.kill(-service?.pid, "SIGTERM"); } catch { /* gone */ }

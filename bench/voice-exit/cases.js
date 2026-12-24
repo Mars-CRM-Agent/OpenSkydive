@@ -22,6 +22,7 @@ export const CASES = [
   voice("during-task", [TASK, zh("退出", 3000)], { running: true, seconds: 50 }),
   voice("while-speaking", [ANSWER, zh("退出", 4000)], { speak: true, seconds: 50 }),
   voice("muted-during-answer", [ANSWER, zh("退出", 2500)], { speak: false, seconds: 50 }),
+  voice("offline", [zh("退出")], { offline: true }),
   { id: "quit-app", takes: [zh("退出 OpenSkydive")], expect: "app" },
   { id: "object-calculator", takes: [zh("退出计算器")], expect: "task", seconds: 40 },
 ];

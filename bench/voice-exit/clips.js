@@ -2,7 +2,9 @@
 // Makes the Windows timeline WAVs for win.ps1 on a Mac: each case's takes (cases.js) spoken by `say`, joined with
 // their leading silences into one 16 kHz mono 16-bit WAV with a plain 44-byte header (what the Windows scripted
 // microphone reads), plus manifest.json with where the exit words end in each file.
-//   node bench/voice-exit/clips.js <out dir>
+//   node bench/voice-exit/clips.js <out dir> [--warm <ms>]
+// --warm: silence before the first words (default 300 ms). An on-device engine loads its model when the take opens
+// (about 17 s for x-asr-zh-en on the ROG) and the scripted microphone plays in real time, so words before that are lost.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -11,6 +13,7 @@ import { CASES } from "./cases.js";
 
 const RATE = 16000;
 const out = process.argv[2];
+const warm = Number(process.argv[process.argv.indexOf("--warm") + 1]) || 300;
 if (!out) { console.error("usage: clips.js <out dir>"); process.exit(2); }
 mkdirSync(out, { recursive: true });
 
@@ -41,7 +44,7 @@ const manifest = CASES.map((c) => {
   const marks = [];
   let at = 0;
   c.takes.forEach((t, i) => {
-    const lead = Buffer.alloc(Math.round(((i === 0 ? 300 : t.lead || 1500) / 1000) * RATE) * 2);
+    const lead = Buffer.alloc(Math.round(((i === 0 ? warm : t.lead || 1500) / 1000) * RATE) * 2);
     const words = spoken(t.text, t.voice);
     parts.push(lead, words);
     at += lead.length;
@@ -52,7 +55,7 @@ const manifest = CASES.map((c) => {
   const file = `${c.id}.wav`;
   writeFileSync(join(out, file), wav(Buffer.concat(parts)));
   const exitAt = c.exitAt ?? c.takes.length - 1;
-  return { id: c.id, file, expect: c.expect, speak: !!c.speak, running: !!c.running, seconds: c.seconds ?? 45,
+  return { id: c.id, file, expect: c.expect, speak: !!c.speak, running: !!c.running, offline: !!c.offline, seconds: c.seconds ?? 45,
     firstWords: marks[0].start, exitEnd: marks[exitAt].end, marks };
 });
 writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest, null, 2));
