@@ -23,7 +23,7 @@ export function parseAxLines(dump) {
   return out;
 }
 
-const CHART_TYPE_PREFS = {
+export const CHART_TYPE_PREFS = {
   bar: ["2D Bar", "2D Column", "Bar", "Column"],
   column: ["2D Column", "2D Bar", "Column"],
   line: ["2D Line", "Line"],
@@ -32,9 +32,9 @@ const CHART_TYPE_PREFS = {
   scatter: ["2D Scatter", "Scatter"],
 };
 
-const isLegendBox = (e) => e.role.includes("check") && /\blegend\b|图例/i.test(e.text);
+export const isLegendBox = (e) => e.role.includes("check") && /\blegend\b|图例/i.test(e.text);
 const isChartTab = (e) => (e.role.includes("radio") || e.role.includes("button")) && /\bchart\b|图表/i.test(e.text) && !/add|insert|edit|data|type/i.test(e.text);
-const isChartTypePopup = (e) => e.role.includes("pop") && /\b(2d|3d)\s*(pie|bar|column|line|area|scatter|donut|bubble)|chart type|图表类型/i.test(e.text);
+export const isChartTypePopup = (e) => e.role.includes("pop") && /\b(2d|3d)\s*(pie|bar|column|line|area|scatter|donut|bubble)|chart type|图表类型/i.test(e.text);
 
 export async function runKeynote(args = {}, { rt } = {}) {
   const action = String(args.action ?? "").toLowerCase();

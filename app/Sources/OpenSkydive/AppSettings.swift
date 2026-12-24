@@ -86,8 +86,9 @@ final class AppSettings: ObservableObject {
         vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true
         voicePause = VoicePause.clamp(d.object(forKey: "voicePause") == nil ? VoicePause.standard : d.double(forKey: "voicePause"))
-        pointShots = d.object(forKey: "pointShots") as? Bool ?? true
-        pointClickMarks = d.object(forKey: "pointClickMarks") as? Bool ?? true
+        PointMarkDefaults.migrate(d) // off by default since 2026-12-24, once
+        pointShots = d.object(forKey: "pointShots") as? Bool ?? false
+        pointClickMarks = d.object(forKey: "pointClickMarks") as? Bool ?? false
         pointForwardMode = d.string(forKey: "pointForwardMode") == "paste" ? "paste" : "background"
         speakReplies = d.object(forKey: "speakReplies") as? Bool ?? true // voice feedback, on unless turned off (2026-12-21)
         mouseSpeed = d.object(forKey: "mouseSpeed") as? Double ?? 1.0

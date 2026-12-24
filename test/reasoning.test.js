@@ -107,3 +107,14 @@ test("a drawing run thinks at high on a hosted model unless the user picked a le
   const none = {};
   assert.equal(drawSettings(plain, none), none); // no known way to send a level: nothing changes
 });
+
+test("the official DeepSeek API plans with thinking off unless the user picks a level (#221)", () => {
+  const official = { name: "my-deepseek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-v4-flash" };
+  assert.deepEqual(reasoningLevels(official), ["off", "high", "max"]);
+  assert.deepEqual(plannerConfig(official, {}).agentExtraBody, { thinking: { type: "disabled" } });
+  const high = plannerConfig(official, { reasoningBy: { "my-deepseek": "high" } });
+  assert.deepEqual(high.agentExtraBody, { thinking: { type: "enabled" }, reasoning_effort: "high" });
+  // A style the user wrote wins, and other hosts still get nothing.
+  assert.deepEqual(reasoningLevels({ ...official, reasoningStyle: "openai" }), ["low", "medium", "high"]);
+  assert.equal(plannerConfig(plain, {}), plain);
+});

@@ -12,6 +12,12 @@ Shots of one request are kept together in a batch folder with a Markdown note, a
 batch when you ask: in the background to an Orca bot or terminal or to the model, or visibly, pasted into
 the input box of the app you name.
 
+Both switches (Settings > Voice > Point shots: pointing words, and clicks) are off by default since
+2026-12-24: with them on, every click while listening drew a ring. Turn them on there. An
+older version's stored values are turned off once on upgrade; a switch turned on after that stays on. While the
+word switch is off the bar sends `point: {shots: false}` with the pointer, so the service takes no shot of its own
+either: "把这个发给 X" then has no fresh shot to send.
+
 ## Where the files are
 
 | OS | Default folder |

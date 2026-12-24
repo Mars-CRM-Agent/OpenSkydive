@@ -163,3 +163,21 @@ test("the worker runs JXA and AppleScript the way osascript prints them (macOS)"
   await assert.rejects(applescript("set x to (1 +"), /syntax error/);
   assert.equal(osaStats().started, 1);
 });
+
+// Issue #215: the worker never runs its run loop on its own, so NSWorkspace's app list and front app
+// would keep the values of their first read. The worker runs it once before each script, and every
+// JXA poll of the front app runs it before each read.
+test("the worker and every front-app poll refresh NSWorkspace state first", () => {
+  const root = join(here, "..", "src");
+  const spin = "$.NSRunLoop.currentRunLoop.runModeBeforeDate($.NSDefaultRunLoopMode, $.NSDate.date)";
+  const worker = readFileSync(join(root, "osa/worker.jxa.js"), "utf8");
+  assert.ok(worker.includes(spin));
+  assert.match(worker, /try \{\s*fresh\(\);\s*const out = req\.lang/);
+  for (const rel of ["executor/pen.js", "executor/front-input.js", "point/paste.js"]) {
+    const src = readFileSync(join(root, rel), "utf8");
+    for (const m of src.matchAll(/frontmostApplication/g)) {
+      const before = src.slice(Math.max(0, m.index - 200), m.index);
+      assert.ok(before.includes(spin), `${rel}: frontmostApplication read without a run-loop pass`);
+    }
+  }
+});

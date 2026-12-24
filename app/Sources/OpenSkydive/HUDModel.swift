@@ -126,6 +126,8 @@ final class HUDModel: ObservableObject {
         if recallReply(instruction) { pointer = nil; return }
         var context = pointer?.json
         if let point { context = (context ?? [:]).merging(["point": point]) { $1 } }
+        // Point shots off: the service takes no shot of its own for "this" (src/point/context.js); the pointer still goes.
+        else if !settings.pointShots, context != nil { context?["point"] = ["shots": false] }
         pointer = nil
         switch mode {
         case .steer:
