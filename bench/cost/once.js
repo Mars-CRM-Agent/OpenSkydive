@@ -12,7 +12,7 @@
 // tokens cover the whole run. pass_ms is when the readback first passed; run_ms is the run's wall time.
 // --side sets the speed switches in the service's config file (OPENSKYDIVE_CONFIG, the file the service
 // re-reads for every run) before the run: base (both off), skip (agent.skipClosingCall), merge
-// (agent.mergeSteps) or both. The row keeps the side and the run's model requests and closing skips.
+// (agent.mergeSteps), both, or default (neither key: the shipped default). The row keeps the side and the run's model requests and closing skips.
 // The service is OPENSKYDIVE_URL (default http://127.0.0.1:18795, a spare one: never 18790 for a bench).
 import { spawn } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -29,14 +29,15 @@ const timeoutS = Number(flag("--timeout", 180));
 const out = flag("--out", fileURLToPath(new URL("./results/runs.jsonl", import.meta.url)));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const side = flag("--side", null);
-const SIDES = { base: [false, false], skip: [true, false], merge: [false, true], both: [true, true] };
+const SIDES = { base: [false, false], skip: [true, false], merge: [false, true], both: [true, true], default: null };
 
 // One side of the speed-switch comparison (src/agent/closing.js, merge.js), written before the run starts.
 function setSide(name) {
   const file = process.env.OPENSKYDIVE_CONFIG;
-  if (!file || !SIDES[name]) throw new Error("--side needs OPENSKYDIVE_CONFIG and one of base, skip, merge, both");
+  if (!file || !(name in SIDES)) throw new Error("--side needs OPENSKYDIVE_CONFIG and one of base, skip, merge, both, default");
   const cfg = JSON.parse(readFileSync(file, "utf8"));
-  cfg.agent = { ...(cfg.agent ?? {}), skipClosingCall: SIDES[name][0], mergeSteps: SIDES[name][1] };
+  const { skipClosingCall, mergeSteps, ...rest } = cfg.agent ?? {}; // default: neither key, so the shipped default applies
+  cfg.agent = SIDES[name] ? { ...rest, skipClosingCall: SIDES[name][0], mergeSteps: SIDES[name][1] } : rest;
   writeFileSync(file, JSON.stringify(cfg, null, 2));
 }
 

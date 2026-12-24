@@ -4,7 +4,7 @@
 // Rows have the shape of bench/cost/once.js, so bench/speedups-ab.js summarizes them.
 //
 //   OPENSKYDIVE_URL=http://127.0.0.1:<port> OPENSKYDIVE_CONFIG=<the service's config.json> \
-//     node bench/speedups-win.js --reps 2 [--from 1] --out <runs.jsonl> [--label win] [--tasks a,b] [--sides base,both]
+//     node bench/speedups-win.js --reps 2 [--from 1] --out <runs.jsonl> [--label win] [--tasks a,b] [--sides base,both|default]
 //
 // Setup and readback are local (the theme registry values, a folder under the home folder); the theme the
 // PC had before is restored at the end. The planner is the service's default provider. win-neg-* tasks cannot
@@ -19,7 +19,7 @@ const args = process.argv.slice(2);
 const flag = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const BASE = process.env.OPENSKYDIVE_URL;
 const out = flag("--out", "speedups-win.jsonl"), label = flag("--label", "win"), reps = Number(flag("--reps", 2)), from = Number(flag("--from", 1));
-const SIDES = flag("--sides", "base,skip,merge,both").split(","), FLAGS = { base: [false, false], skip: [true, false], merge: [false, true], both: [true, true] };
+const SIDES = flag("--sides", "base,skip,merge,both").split(","), FLAGS = { base: [false, false], skip: [true, false], merge: [false, true], both: [true, true], default: null };
 const ROOT = join(homedir(), "osd-speedups");
 const KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -66,7 +66,8 @@ async function api(path, body) {
 function setSide(side) {
   const file = process.env.OPENSKYDIVE_CONFIG;
   const cfg = JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
-  cfg.agent = { ...(cfg.agent ?? {}), skipClosingCall: FLAGS[side][0], mergeSteps: FLAGS[side][1] };
+  const { skipClosingCall, mergeSteps, ...rest } = cfg.agent ?? {}; // default: neither key, so the shipped default applies
+  cfg.agent = FLAGS[side] ? { ...rest, skipClosingCall: FLAGS[side][0], mergeSteps: FLAGS[side][1] } : rest;
   writeFileSync(file, JSON.stringify(cfg, null, 2));
 }
 
