@@ -42,7 +42,10 @@ public sealed partial class HudView : Grid
     bool updatingText;
     bool agentMenuOpen;
 
-    public event Action? DragStarted;
+    /// <summary>A press on the capsule outside the text box: true lets the drag start (HudWindow.Drag.cs).</summary>
+    public Func<bool>? BarDragStarting;
+    public event Action? BarDragMoved;
+    public event Action? BarDragEnded;
     /// <summary>A press on the text box: the window may be no-activate after a run, so it asks for the keyboard.</summary>
     public event Action? InputPressed;
     public event Action<int>? ScaleRequested;
@@ -68,6 +71,9 @@ public sealed partial class HudView : Grid
             Width = 560,
             Height = 56,
             CornerRadius = new CornerRadius(28),
+            // Clear but hit-testable: the glass under it takes no input, so without a brush a press on the capsule's
+            // empty part reached no element and dragging the bar (HudWindow.Drag.cs) never started.
+            Background = new SolidColorBrush(Colors.Transparent),
         };
         HudGlass.Register(barHost, 28);
         var barGlass = new GlassSurface
@@ -191,11 +197,18 @@ public sealed partial class HudView : Grid
         barHost.Children.Add(barGlass);
         barHost.Children.Add(voiceGlow);
         barHost.Children.Add(barRow);
+        // The drag follows the captured pointer and ends when the button comes up (HudWindow.Drag.cs).
+        var dragging = false;
         barHost.PointerPressed += (_, e) =>
         {
-            if (e.GetCurrentPoint(barHost).Properties.IsLeftButtonPressed && e.OriginalSource is not TextBox)
-                DragStarted?.Invoke();
+            if (!e.GetCurrentPoint(barHost).Properties.IsLeftButtonPressed || e.OriginalSource is TextBox) return;
+            dragging = BarDragStarting?.Invoke() == true && barHost.CapturePointer(e.Pointer);
+            if (dragging) e.Handled = true;
         };
+        barHost.PointerMoved += (_, _) => { if (dragging) BarDragMoved?.Invoke(); };
+        void EndDrag() { if (!dragging) return; dragging = false; barHost.ReleasePointerCaptures(); BarDragEnded?.Invoke(); }
+        barHost.PointerReleased += (_, _) => EndDrag();
+        barHost.PointerCaptureLost += (_, _) => EndDrag();
 
         // Status row (idle pills + settings gear, or output card)
         // Voice (auto) | Agent (fills to the gear, as macOS HUDView.status): every gap in the row is 8 DIP.

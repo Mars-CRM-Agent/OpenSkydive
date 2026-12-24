@@ -34,6 +34,8 @@ public sealed class AppPrefs
     public bool VoiceKeyMigrationNoticePending { get; set; }
     public bool ListenOnOpen { get; set; }
     public double HudScale { get; set; } = 1.0;
+    /// <summary>The command bar's position is locked: a drag does not move it (HudWindow.Place). Off by default.</summary>
+    public bool BarLocked { get; set; }
     public string SpeechEngine { get; set; } = "windows";
     public string SpeechLanguage { get; set; } = "";
     public string DoubaoAppId { get; set; } = "";

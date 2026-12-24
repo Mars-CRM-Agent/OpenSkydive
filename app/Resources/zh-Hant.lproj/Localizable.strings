@@ -419,6 +419,10 @@
 "Open full size" = "檢視原圖";
 "Command bar size" = "命令列大小";
 "Text and size change together. In the bar: ⌘- smaller, ⌘= larger, ⌘0 default; or say \"make the bar smaller\"." = "文字與尺寸一起縮放。在命令列中：⌘- 縮小，⌘= 放大，⌘0 恢復預設；也可以直接說「把輸入框變小一點」。";
+"Command bar position" = "命令列位置";
+"Reset to center" = "重設為置中";
+"Lock position" = "鎖定位置";
+"On: dragging does not move the command bar. Or just say \"lock your position\", \"move to the top left\" or \"reset to center\"." = "開啟後，拖曳不會移動命令列。也可以直接說「鎖定目前位置」、「移到左上角」或「重設為置中」。";
 "Messages disappear after" = "訊息自動消失時間";
 "A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say \"say that again\"." = "任務完成後的結果在這段時間後淡出。滑鼠停在上面時不會消失；需要你操作的結果會一直保留，直到你關閉。來不及看？說「再說一遍」。";
 "No earlier reply to show." = "沒有更早的回覆了。";

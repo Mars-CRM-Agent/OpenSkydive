@@ -70,6 +70,10 @@
   <data name="General_BarSize" xml:space="preserve"><value>Command bar size</value></data>
   <data name="General_BarSizeDetail" xml:space="preserve"><value>Text and layout scale together (70% to 160%).</value></data>
   <data name="General_BarSizeHint" xml:space="preserve"><value>Text and size change together. In the bar: Ctrl+- smaller, Ctrl+= larger, Ctrl+0 default; or say "make the bar smaller".</value></data>
+  <data name="General_BarPosition" xml:space="preserve"><value>Command bar position</value></data>
+  <data name="General_BarReset" xml:space="preserve"><value>Reset to center</value></data>
+  <data name="General_BarLock" xml:space="preserve"><value>Lock position</value></data>
+  <data name="General_BarLockHint" xml:space="preserve"><value>On: dragging does not move the command bar. Or just say "lock your position", "move to the top left" or "reset to center".</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>Messages disappear after</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} s</value></data>
   <data name="General_MessageSecondsHint" xml:space="preserve"><value>A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say “say that again”.</value></data>

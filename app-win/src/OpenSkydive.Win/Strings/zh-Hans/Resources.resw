@@ -70,6 +70,10 @@
   <data name="General_BarSize" xml:space="preserve"><value>命令栏大小</value></data>
   <data name="General_BarSizeDetail" xml:space="preserve"><value>文字与布局按同一比例缩放（70% 至 160%）。</value></data>
   <data name="General_BarSizeHint" xml:space="preserve"><value>文字与尺寸一起缩放。在命令栏按 Ctrl+- 缩小、Ctrl+= 放大、Ctrl+0 还原，或说“把命令栏变小一点”。</value></data>
+  <data name="General_BarPosition" xml:space="preserve"><value>命令栏位置</value></data>
+  <data name="General_BarReset" xml:space="preserve"><value>重置居中</value></data>
+  <data name="General_BarLock" xml:space="preserve"><value>锁定位置</value></data>
+  <data name="General_BarLockHint" xml:space="preserve"><value>开启后，拖动不会移动命令栏。也可以直接说“锁定当前位置”“移到左上角”或“重置居中”。</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>消息自动消失时间</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} 秒</value></data>
   <data name="General_MessageSecondsHint" xml:space="preserve"><value>任务完成后的结果在这段时间后淡出。鼠标停在上面时不会消失；需要你操作的结果会一直保留，直到你关闭。没来得及看？说“再说一遍”。</value></data>
