@@ -76,10 +76,12 @@ command timeout). After a stop, the version commit is already on `main`:
 ## Update check in the app
 
 The app reads `https://api.github.com/repos/Mars-CRM-Agent/OpenSkydive/releases/latest` 10 s after launch,
-every 24 h and from **Check for Updates…** (app menu and menu bar menu). Background auto-update stays on GitHub
-Releases for now: the GitHub API provides signed/canonical asset SHA-256 digests alongside release notes and
-draft/prerelease filtering, and background downloads are non-blocking; interactive website downloads use
-`https://openskydive.bot/download/*` for immediate mainland China CDN acceleration. For a scripted check,
+every 24 h and from **Check for Updates…** (app menu and menu bar menu). The feed stays on the GitHub API: it
+provides canonical asset SHA-256 digests alongside release notes and draft/prerelease filtering. The archive itself
+(Mac `OpenSkydive-X.Y.Z.zip`, Windows `OpenSkydive-Setup-X.Y.Z.exe`) is fetched through
+`https://openskydive.bot/download/<versioned name>` first, so mainland China gets the CDN mirror like the website
+buttons, with the GitHub asset URL as the fallback; the bytes are checked against the feed digest either way
+(`downloadURLs` in `UpdateInstaller.swift`, `DownloadUrls` in `UpdateInstaller.cs`; issue #213). For a scripted check,
 `OPENSKYDIVE_UPDATE_FEED=file:///path/release.json` replaces the feed and `--update-result <path>` writes one
 check's outcome as JSON.
 

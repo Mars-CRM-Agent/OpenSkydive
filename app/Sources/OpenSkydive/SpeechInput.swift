@@ -164,8 +164,8 @@ final class SpeechInput {
                 return
             }
             if tapInstalled { input.removeTap(onBus: 0); tapInstalled = false }
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-                sink(buffer)
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { tapped, _ in
+                let buffer = InputChannels.loudest(tapped); sink(buffer) // a mic on input 2+ of an interface (#206)
                 level(Self.rms(buffer))
                 onMain { $0.lastAudio = Date() }()
             }

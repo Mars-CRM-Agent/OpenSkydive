@@ -24,7 +24,9 @@ const MIN_PT = 200; // smaller than this, the window is still a Stage Manager th
 
 // mode "frame" (argv[1] = bundle id or name, argv[2] = CGWindowID or "") -> that on-screen window of
 // the app (without an id, its largest), or null, with top: no other app's window covers its centre;
-// "lift" (argv[1], argv[2]) -> AXRaise on that window (matched by its bounds), then activates the app;
+// "lift" (argv[1], argv[2]) -> AXRaise on that window (matched by its bounds), AXFrontmost on the app,
+// then activates it (activateWithOptions alone is refused while another app, OpenSkydive's own
+// Settings or support window included, stays active: issue #214);
 // "hit" (argv[1] = JSON points) -> per point the owner pid of the topmost window there (win) and the
 // AX roles from the element there up (a canvas may live in another process, e.g. PaperKitExtension);
 // "front" -> {pid, bundle} of the front app; "wait" (argv[1] = bundle id or name) -> whether
@@ -46,7 +48,8 @@ function run(argv) {
       const t = id ? cg($.kCGWindowListExcludeDesktopElements).find((w) => w.kCGWindowNumber === id) : null;
       const nums = (v) => (ObjC.unwrap(ObjC.castRefToObject(v).description).match(/-?\\d+(\\.\\d+)?/g) || []).slice(-2).map(Number);
       for (const pid of pids) {
-        const r = Ref(); if ($.AXUIElementCopyAttributeValue($.AXUIElementCreateApplication(pid), $('AXWindows'), r) !== 0) continue;
+        const ax = $.AXUIElementCreateApplication(pid); $.AXUIElementSetAttributeValue(ax, $('AXFrontmost'), $.kCFBooleanTrue);
+        const r = Ref(); if ($.AXUIElementCopyAttributeValue(ax, $('AXWindows'), r) !== 0) continue;
         const W = ObjC.castRefToObject(r[0]); let best = null, area = 0, exact = null;
         for (let i = 0; i < W.count; i++) {
           const w = W.objectAtIndex(i); const z = Ref(), o = Ref();
@@ -244,7 +247,12 @@ export async function bringUp(app, id, { run = jxa, launch = open, resolve = res
   const target = await resolve(app);
   await run("lift", target, String(id || ""));
   await launch(target);
-  if ((await run("wait", target)) !== "true") throw new Error(`${app} did not come to the front`);
+  // One more lift: an activation the system refused while another app was busy often goes through
+  // a moment later.
+  const front = async () => (await run("wait", target)) === "true";
+  if (!(await front()) && !(await run("lift", target, String(id || "")), await front())) {
+    throw new Error(`${app} did not come to the front; close OpenSkydive's Settings and support windows, click the app once, then try again`);
+  }
   return settledFrame(target, { id, ...(frameOf ? { frameOf } : {}), ...(after != null ? { after } : {}) });
 }
 
