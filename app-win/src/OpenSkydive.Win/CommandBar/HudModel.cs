@@ -176,6 +176,13 @@ public sealed partial class HudModel : IDisposable
     {
         SpeechOutput.Shared.Stop();
         if (IsListening) { EndVoice(send: false); return; }
+        StopRun();
+    }
+
+    /// <summary>Ends the bar's run; voice mode, if on, is left as it is.</summary>
+    void StopRun()
+    {
+        SpeechOutput.Shared.Stop();
         if (Phase != HudPhase.Running) return;
         var id = runId;
         _ = client.StopAsync(id);

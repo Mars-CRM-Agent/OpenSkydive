@@ -111,6 +111,8 @@ public sealed partial class HudModel
         var spoken = SpeechOutput.Shared.RecentLines;
         SpeechOutput.Shared.BargeIn(heard); // engines without partial results interrupt when the words arrive whole
         var settled = Early.Settle(heard);
+        var generation = exitGeneration;
+        ExitFirst(heard);
         if (!checkIntent)
         {
             if (!rewrite) { DeliverPushToTalk(heard, settled, point); return; }
@@ -122,7 +124,11 @@ public sealed partial class HudModel
                 await prev;
                 await settled();
                 var verdict = await client.IntentAsync(heard, rewrite: true, vocabulary: vocabulary, timeoutSeconds: 3, ptt: true);
-                dispatcher.TryEnqueue(() => { if (verdict?.Feedback is bool on) SetVoiceFeedback(on); else Submit(verdict?.Text ?? heard, point); });
+                dispatcher.TryEnqueue(() =>
+                {
+                    if (HandledExit(generation, verdict)) return;
+                    if (verdict?.Feedback is bool on) SetVoiceFeedback(on); else Submit(verdict?.Text ?? heard, point);
+                });
             });
             return;
         }
@@ -137,6 +143,7 @@ public sealed partial class HudModel
             var verdict = await client.IntentAsync(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken);
             dispatcher.TryEnqueue(() =>
             {
+                if (HandledExit(generation, verdict)) return;
                 if (verdict?.Feedback is bool on) { SetVoiceFeedback(on); return; }
                 if (verdict is { Instruction: false })
                 {

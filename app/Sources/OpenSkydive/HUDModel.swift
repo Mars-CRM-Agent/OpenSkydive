@@ -65,6 +65,8 @@ final class HUDModel: ObservableObject {
     var onRunStarted: (() -> Void)?
     /// A correction went to the running task: the bar steps aside again, like at the start of a run.
     var onSteered: (() -> Void)?
+    /// "退出" / "stop" said to the bar (HUDModel+Exit.swift): true quits the app, false collapses the bar.
+    var onExitVoice: ((Bool) -> Void)?
     let voice = VoiceSession()
     private var runID: String?
     private var activeAgentID: String?

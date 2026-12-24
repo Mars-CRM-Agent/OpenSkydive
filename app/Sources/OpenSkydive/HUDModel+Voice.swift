@@ -28,6 +28,10 @@ final class VoiceSession {
     var direct = false
     /// "Open <app>" at the head of a take starts while the user still speaks (EarlyVoice.swift).
     let early = EarlyVoice()
+    /// Bumped by an exit (HUDModel+Exit.swift): a take checked before it is never sent after it.
+    var generation = 0
+    /// Takes whose check is still in flight: a take heard meanwhile is checked for an exit at once.
+    var checking = 0
 }
 
 extension HUDModel {
@@ -179,6 +183,8 @@ extension HUDModel {
         let rewrite = settings.voiceRewrite, vocabulary = voice.vocabulary
         let spoken = SpeechOutput.shared.recentLines
         let settled = voice.early.settle(heard, client: client)
+        let generation = voice.generation
+        exitFirst(heard)
         guard voice.checksIntent else {
             guard rewrite else { deliverPushToTalk(heard, point: point, after: settled); return }
             listeningLanguage = String(ui: "Rewriting: \(heard)")
@@ -187,6 +193,8 @@ extension HUDModel {
                 await previous?.value
                 await settled()
                 let verdict = await client.intent(heard, rewrite: true, vocabulary: vocabulary, ptt: true, timeout: 3)
+                guard voice.generation == generation else { return }
+                if let exit = verdict?.exit { exitVoice(quitApp: exit == "app"); return }
                 if let on = verdict?.feedback { setVoiceFeedback(on); return }
                 submit(verdict?.text ?? heard, point: point)
             }
@@ -194,7 +202,9 @@ extension HUDModel {
         }
         listeningLanguage = String(ui: "Checking: \(heard)")
         let previous = voice.delivery
+        voice.checking += 1
         voice.delivery = Task {
+            defer { voice.checking -= 1 }
             await previous?.value
             await settled()
             var verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken)
@@ -205,6 +215,8 @@ extension HUDModel {
                 waited += 1
                 verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken)
             }
+            guard voice.generation == generation else { return } // an exit came first
+            if let exit = verdict?.exit { exitVoice(quitApp: exit == "app"); return }
             if let on = verdict?.feedback { setVoiceFeedback(on); return }
             SpeechOutput.shared.note("take verdict \(verdict?.instruction ?? true) \(verdict?.reason ?? "")")
             if verdict?.instruction == false {

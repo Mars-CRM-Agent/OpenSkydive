@@ -62,6 +62,7 @@ public sealed partial class HudWindow : IDisposable
         Model.OpenAccount = () => { VoiceMenuCard.RequestAccountPane(); onOpenSettings?.Invoke(); };
         Model.TurnOnBrowser = id => { BrowserControl.RequestConfirm(id); SettingsPanes.Request(SettingsPaneId.Browsers); onOpenSettings?.Invoke(); };
         Model.OpenSetup = onOpenSetup; Model.OpenSettings = onOpenSettings;
+        Model.ExitVoiceRequested = Hide; // "退出" said to the bar (HudModel.Exit.cs)
         CreditsWatch.OpenAccount = Model.OpenAccount;
         view.DragStarted += BeginWindowDrag;
         view.ScaleRequested += StepScale;

@@ -27,7 +27,7 @@ public abstract record AgentEvent(string? RunId)
 
 public readonly record struct AgentStartResult(bool Started, string Value);
 /// <summary><paramref name="Feedback"/>: the take was "别说话了" (false) or "打开语音反馈" (true) (src/agent/voicecmd.js).</summary>
-public readonly record struct IntentVerdict(bool Instruction, string Reason, string? Text, bool? Feedback = null);
+public readonly record struct IntentVerdict(bool Instruction, string Reason, string? Text, bool? Feedback = null, string? Exit = null);
 
 /// <summary>HTTP and SSE client for the local OpenSkydive service (<c>127.0.0.1:18790</c>).</summary>
 public sealed partial class AgentClient
@@ -105,7 +105,8 @@ public sealed partial class AgentClient
             if (status is < 200 or >= 300 || !doc.RootElement.TryGetProperty("instruction", out var inst) || inst.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 return new(true, $"HTTP {status}", null);
             bool? feedback = doc.RootElement.TryGetProperty("voice_feedback", out var vf) && vf.ValueKind is JsonValueKind.True or JsonValueKind.False ? vf.GetBoolean() : null;
-            return new(inst.GetBoolean(), GetString(doc, "reason") ?? "", GetString(doc, "text"), feedback);
+            // exit: "退出" / "stop" ("voice") or "quit OpenSkydive" ("app"), src/agent/exitcmd.js
+            return new(inst.GetBoolean(), GetString(doc, "reason") ?? "", GetString(doc, "text"), feedback, GetString(doc, "exit"));
         }
         catch { return null; }
     }

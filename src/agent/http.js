@@ -8,7 +8,8 @@
 //   POST /agent/intent {text, rewrite?, vocabulary?, ptt?}  -> {instruction, reason, by, text?}  (is a
 //                      voice take meant for the agent? with rewrite, also the take cleaned up; never starts a run)
 //                      spoken?: [what the app said aloud lately]: a take that is its echo is left out (by "echo");
-//                      "别说话了"-style commands answer {by: "command", voice_feedback} (voicecmd.js);
+//                      "别说话了"-style commands answer {by: "command", voice_feedback} (voicecmd.js); "退出" / "stop"
+//                      answer {by: "command", exit: "voice" | "app"} (exitcmd.js): the app ends voice and the task;
 //                      commands_only: only that check, no model (push-to-talk)
 //   GET  /events voice events {type: "voice", run_id, gen, audio | text | flush}: a live-video planner's own voice,
 //                sent live with no id and never replayed (voiceout.js)
@@ -114,7 +115,7 @@ export async function agentRoute(req, res, url, runs) {
       // Spoken feedback's echo and its voice commands are answered without a model (voicecmd.js).
       const spoken = Array.isArray(body.spoken) ? body.spoken.filter((w) => typeof w === "string").slice(-6) : null;
       const pre = preVerdict(body.text, { spoken, said: runs.active?.said ?? [] });
-      if (pre) { runs.rt.log?.(`agent intent ignored by ${pre.by}`); return json(res, 200, pre); }
+      if (pre) { runs.rt.log?.(`agent intent ignored by ${pre.by}${pre.exit ? ` (exit ${pre.exit})` : ""}`); return json(res, 200, pre); }
       if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command" });
       // Push-to-talk (ptt): meant for the agent; the rewrite runs only when the take may hold a misheard word (rewrite-need.js).
       if (body.ptt === true && body.rewrite === true && !needsRewrite(body.text, vocabulary)) { runs.rt.log?.("agent intent instruction by ptt 0ms"); return json(res, 200, { instruction: true, reason: "push-to-talk, nothing to correct", by: "ptt", text: body.text.trim() }); }

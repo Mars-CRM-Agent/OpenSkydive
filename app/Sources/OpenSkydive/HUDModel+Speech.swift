@@ -20,14 +20,18 @@ extension HUDModel {
         if let audio = chunk.audio { SpeechOutput.shared.play(audio, rate: chunk.rate, key: chunk.key) }
     }
 
-    /// A push-to-talk take: "别说话了" switches spoken feedback instead of reaching the task; the check is a pattern on
-    /// the service, no model, so the take is not held up. `settled`: the take's early action has been told its final text.
+    /// A push-to-talk take: "别说话了" switches spoken feedback and "退出" ends voice instead of reaching the task; the check
+    /// is a pattern on the service, no model, so the take is not held up. `settled`: the take's early action has been told its final text.
     func deliverPushToTalk(_ heard: String, point: [String: Any]? = nil, after settled: @escaping @MainActor () async -> Void = {}) {
+        let generation = voice.generation
         let previous = voice.delivery
         voice.delivery = Task {
             await previous?.value
             await settled()
-            if let on = await client.intent(heard, commandsOnly: true, timeout: 1)?.feedback { setVoiceFeedback(on); return }
+            let verdict = await client.intent(heard, commandsOnly: true, timeout: 1)
+            guard voice.generation == generation else { return } // an exit came first (HUDModel+Exit.swift)
+            if let exit = verdict?.exit { exitVoice(quitApp: exit == "app"); return }
+            if let on = verdict?.feedback { setVoiceFeedback(on); return }
             submit(heard, point: point)
         }
     }

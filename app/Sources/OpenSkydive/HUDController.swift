@@ -153,6 +153,10 @@ final class HUDController {
         CreditsWatch.shared.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
         model.onRunStarted = { [weak self] in self?.collapse() }
         model.onSteered = { [weak self] in self?.collapse() }
+        // "退出" said to the bar (HUDModel+Exit.swift): the bar collapses; "quit OpenSkydive" quits.
+        model.onExitVoice = { [weak self] quitApp in
+            if quitApp { NSApp.terminate(nil) } else { self?.hide() }
+        }
         model.onRunEnded = { [weak self] id in
             if let id { self?.companion.dismiss(id: id, after: 1.8) }
         }
