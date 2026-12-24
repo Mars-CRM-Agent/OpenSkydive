@@ -12,6 +12,8 @@ const osa = (js) => execFileSync("osascript", ["-l", "JavaScript", "-e", js]).to
 
 export const DEFAULT_KILL = mac ? "TextEdit,Calculator" : "notepad,calculatorapp,mspaint,windowsterminal,openconsole,cmd,msedge,termius,powershell";
 
+const SHARED = new Set(["msedge"]);
+
 /** "pid name" of every running process of these names. */
 export function pids(names) {
   try {
@@ -37,7 +39,9 @@ export function cleanup(names, before, written) {
         for (const d of te.documents()) { if (!d.path() && re.test(d.text())) d.close({ saving: "no" }); } } ""`);
     } catch { /* none open */ }
   }
-  const after = [...pids(names)].filter((p) => !before.has(p));
+  // A browser already running owns the processes a new tab starts (its renderers): never end those.
+  const had = (name) => [...before].some((p) => p.split(" ").slice(1).join(" ").toLowerCase() === name);
+  const after = [...pids(names)].filter((p) => !before.has(p) && !(SHARED.has(p.split(" ").slice(1).join(" ").toLowerCase()) && had(p.split(" ").slice(1).join(" ").toLowerCase())));
   for (const p of after) {
     const id = p.split(" ")[0];
     try { mac ? process.kill(Number(id), "SIGTERM") : execFileSync("taskkill", ["/F", "/PID", id], { stdio: "ignore" }); } catch { /* gone */ }
@@ -47,7 +51,7 @@ export function cleanup(names, before, written) {
 
 /**
  * What the apps show now, or null when it could not be read: { notepad: [document text], calculator: [display],
- * edge: [window title], procs: { name: [pid] } }. On macOS `notepad` is TextEdit's documents.
+ * edge: [{ id, name }] (every Edge tab: runtime id and title), edge_windows, procs: { name: [pid] } }. On macOS `notepad` is TextEdit's documents.
  */
 export function readback(procs) {
   try {
@@ -56,17 +60,17 @@ export function readback(procs) {
         else JSON.stringify(Application("TextEdit").documents().map((d) => d.text()))`) || "[]");
       const running = {};
       for (const n of procs) running[n] = [...pids([n])].map((p) => Number(p.split(" ")[0]));
-      return { notepad: docs, calculator: [], edge: [], procs: running };
+      return { notepad: docs, calculator: [], edge: [], edge_windows: 0, procs: running };
     }
     return JSON.parse(ps(["-File", join(here, "readback.ps1"), "-Procs", procs.join(",") || "mspaint"]).trim());
   } catch { return null; }
 }
 
 /**
- * Closes the last `n` Edge tabs whose title matches `pattern` (tabs a take opened; run.js counts them against the
- * read-back before the take). Windows only; returns how many it closed.
+ * Closes the Edge tabs with these UIAutomation runtime ids (tabs a take opened: ids not in the read-back before it).
+ * Windows only; returns the ids it closed.
  */
-export function closeTabs(pattern, n) {
-  if (mac || !(n > 0)) return 0;
-  try { return Number(ps(["-File", join(here, "closetabs.ps1"), "-Match", pattern, "-Count", String(n)]).trim()) || 0; } catch { return 0; }
+export function closeTabs(ids) {
+  if (mac || !ids.length) return [];
+  try { return ps(["-File", join(here, "closetabs.ps1"), "-Ids", ids.join(",")]).split(/\r?\n/).map((x) => x.trim()).filter(Boolean); } catch { return []; }
 }

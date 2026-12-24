@@ -381,19 +381,19 @@
       "set": "change-win",
       "parts": [
         {
-          "text": "打开计算器，不对，打开Edge，打开shopee官网",
+          "text": "打开计算器，不对，打开 Microsoft Edge，打开虾皮官网",
           "voice": "Tingting"
         }
       ],
       "terms": [
         "Edge|浏览器",
-        "shopee"
+        "shopee|虾皮"
       ],
       "done": {
-        "tool_args": "shopee"
+        "tool_args": "shopee|虾皮|xiapi"
       },
       "state": {
-        "edge": "shopee",
+        "edge": "shopee|虾皮",
         "absent": "calculatorapp",
         "keep_tabs": true
       },
@@ -406,7 +406,7 @@
       "set": "change-win",
       "parts": [
         {
-          "text": "打开计算器，算了，打开Edge，打开淘宝官网",
+          "text": "打开计算器，算了，打开 Microsoft Edge，打开淘宝官网",
           "voice": "Tingting"
         }
       ],
@@ -431,7 +431,7 @@
       "set": "change-win",
       "parts": [
         {
-          "text": "打开计算器，说错了，是Edge，打开京东官网",
+          "text": "打开计算器，说错了，是 Microsoft Edge，打开京东官网",
           "voice": "Tingting"
         }
       ],

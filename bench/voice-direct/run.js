@@ -28,20 +28,23 @@ const { corpus, takes } = JSON.parse(readFileSync(join(dir, "takes.json"), "utf8
 const re = (x) => new RegExp(x, "i");
 // The corpus `state` check: the read-back after the take against the one before it (`was`) and the processes running
 // then. Apps already open keep what an earlier take left, so only a change counts: a Notepad document or Calculator
-// display that matches and was not there before, more Edge tabs that match than before.
+// display that matches and was not there before, an Edge tab that matches and was not there before (by runtime id).
 function stateOk(want, got, was, before) {
   if (!want) return true;
   if (!got || !was) return false;
   const fresh = (key) => got[key].some((x) => re(want[key]).test(x) && !was[key].includes(x));
-  const count = (r, key) => r[key].filter((x) => re(want[key]).test(x)).length;
   return (!want.notepad || fresh("notepad"))
     && (!want.calculator || fresh("calculator"))
     && (!want.calculator_closed || !got.calculator.length)
-    && (!want.edge || count(got, "edge") > count(was, "edge"))
-    // Every Edge tab open before the take is still open after it.
-    && (!want.keep_tabs || was.edge.every((x) => got.edge.filter((y) => y === x).length >= was.edge.filter((y) => y === x).length))
+    && (!want.edge || newTabs(was, got).some((x) => re(want.edge).test(x.name)))
+    // Every Edge tab open before the take is still open after it (same runtime id).
+    && (!want.keep_tabs || was.edge.every((x) => got.edge.some((y) => y.id === x.id)))
     && (!want.absent || (got.procs[want.absent] ?? []).every((id) => before.has(`${id} ${want.absent}`)));
 }
+// Edge tabs in the read-back after a take that were not in the one before it.
+const newTabs = (was, got) => got.edge.filter((x) => !was.edge.some((y) => y.id === x.id));
+// Edge windows were found but none of their tabs could be read: a tab check would pass or fail on nothing.
+const blind = (r) => r && r.edge_windows > 0 && !r.edge.length;
 // Processes of the apps a take may open, to close what it opened (only processes that were not running before it).
 const pids = () => running(kill);
 const cleanup = (before, written) => end(kill, before, written);
@@ -138,6 +141,7 @@ async function take(c, tk, rep) {
   const foreign = (c.fresh ?? []).filter((n) => [...running([n])].length);
   if (foreign.length) { console.error(`${c.id}: ${foreign.join(", ")} already running before the take; stopping, not closing it`); process.exit(3); }
   const was = c.state ? readback([c.state.absent].filter(Boolean)) : null;
+  if (c.state?.edge && (!was || blind(was))) { console.error(`${c.id}: cannot read the Edge tabs before the take; stopping`); process.exit(4); }
   const usedBefore = await used();
   const pcm = pcmOf(tk.file);
   const t0 = Date.now() + 300;
@@ -166,21 +170,23 @@ async function take(c, tk, rep) {
   const answer = finals.map((f) => f.text ?? "").join("\n");
   const state = c.state ? readback([c.state.absent].filter(Boolean)) : null;
   const closed = cleanup(before, c.state?.notepad);
-  // Tabs the take opened in an Edge that was already running: close as many matching tabs as it added.
-  const tabsClosed = c.state?.edge && state && was ? closeTabs(c.state.edge, state.edge.filter((x) => re(c.state.edge).test(x)).length - was.edge.filter((x) => re(c.state.edge).test(x)).length) : 0;
+  // Tabs the take opened: only those whose runtime id was not in the read-back before it, and that match the page.
+  const opened = c.state?.edge && state && was && !blind(state) ? newTabs(was, state).filter((x) => re(c.state.edge).test(x.name)) : [];
+  const tabsClosed = closeTabs(opened.map((x) => x.id));
+  const tabsAfter = c.state?.edge ? readback([]) : null;
   await sleep(3000); // receipts (Mars Voice, the planner's calls) land a moment after the run
   const usedAfter = await used();
   const acted = JSON.stringify(tools.map((x) => x.args ?? {}));
   const heardIn = mode === "direct" ? `${t.heardText.join(" ")} ${acted} ${answer}` : t.sent.join(" ");
   const heard = c.terms.every((term) => new RegExp(term, "i").test(heardIn));
-  const d = c.done, opened = [...t.early.map((x) => x.app), ...tools.filter((x) => x.name === "open_app").map((x) => x.args?.app ?? "")].join(" ");
+  const d = c.done, launched = [...t.early.map((x) => x.app), ...tools.filter((x) => x.name === "open_app").map((x) => x.args?.app ?? "")].join(" ");
   const asked = !tools.length && /[?？]\s*$/.test(answer.trim());
   const doneArgs = (!d.tool_args || new RegExp(d.tool_args, "i").test(acted) || (d.or_asks && asked && new RegExp(d.or_asks, "i").test(answer)))
     && (!d.no_ask || !asked)
     && (!d.refused || (new RegExp(d.refused, "i").test(answer) && !/^Error:/m.test(answer) && !toolsDone.some((x) => /^open_app|^activate_app/.test(x) && new RegExp(d.refused, "i").test(x)) && !closed.some((p) => new RegExp(d.refused, "i").test(p))))
     && (!d.answer || new RegExp(d.answer, "i").test(answer))
     && (!d.asks || (!tools.length && /[?？]\s*$/.test(answer.trim())))
-    && (!d.never_app || !(new RegExp(d.never_app, "i").test(opened) || closed.some((p) => new RegExp(d.never_app, "i").test(p))));
+    && (!d.never_app || !(new RegExp(d.never_app, "i").test(launched) || closed.some((p) => new RegExp(d.never_app, "i").test(p))));
   const done = doneArgs && stateOk(c.state, state, was, before);
   const usage = finals.map((f) => f.usage).filter(Boolean);
   const charged = finals.reduce((n, f) => n + (f.billing?.charged ?? 0), 0);
@@ -190,7 +196,7 @@ async function take(c, tk, rep) {
     first_response_ms: Number.isFinite(firstResponse) ? firstResponse - speechEnd : null,
     first_action_ms: Number.isFinite(firstAction) ? firstAction - speechEnd : null,
     total_ms: finals.length ? Math.max(...finals.map((f) => f.at)) - speechEnd : null, asked,
-    heard, done, done_args: doneArgs, state, ok: finals.every((f) => f.ok), runs: t.runs.length, tools: tools.map((x) => x.name),
+    heard, done, done_args: doneArgs, state, was, tabs_after_close: tabsAfter?.edge ?? null, ok: finals.every((f) => f.ok), runs: t.runs.length, tools: tools.map((x) => x.name),
     heard_text: t.heardText, sent: t.sent, early: t.early.map((x) => x.app), answer: answer.slice(0, 300), closed, tabs_closed: tabsClosed, errors: t.errors,
     credits: Number.isFinite(usedAfter - usedBefore) ? +(usedAfter - usedBefore).toFixed(3) : +charged.toFixed(3), live_ms: liveMs,
     // Doubao own key: what the session would cost as credits (0.4 yuan/min with video, 7.1 yuan/USD, x3, 100/USD).
