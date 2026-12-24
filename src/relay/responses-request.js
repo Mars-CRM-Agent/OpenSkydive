@@ -66,6 +66,11 @@ export function toResponses(body) {
       continue;
     }
     if (m.role === "assistant") {
+      // Replay encrypted reasoning items captured from the previous stateless (/responses, store:false) turn.
+      const reasoningItems = m.extra_content?.openai_reasoning ?? m.tool_calls?.find((tc) => tc?.extra_content?.openai_reasoning)?.extra_content?.openai_reasoning;
+      if (Array.isArray(reasoningItems)) {
+        for (const r of reasoningItems) if (r?.type === "reasoning" && r.encrypted_content) input.push(r);
+      }
       const t = textOf(m.content);
       if (t) input.push({ type: "message", role: "assistant", content: [{ type: "output_text", text: t }] });
       for (const tc of m.tool_calls ?? []) {
@@ -77,7 +82,8 @@ export function toResponses(body) {
       continue;
     }
     if (m.role === "tool") {
-      input.push({ type: "function_call_output", call_id: m.tool_call_id, output: textOf(m.content) });
+      const hasImage = Array.isArray(m.content) && m.content.some((c) => c?.type === "image_url");
+      input.push({ type: "function_call_output", call_id: m.tool_call_id, output: hasImage ? userContent(m.content) : textOf(m.content) });
     }
   }
 
@@ -88,6 +94,7 @@ export function toResponses(body) {
   const reasoningModel = isOpenAIReasoningModel(body.model);
   if (body.reasoning && typeof body.reasoning === "object") out.reasoning = body.reasoning;
   else if (body.reasoning_effort && body.reasoning_effort !== "off") out.reasoning = { effort: body.reasoning_effort };
+  if (reasoningModel || out.reasoning) out.include = ["reasoning.encrypted_content"];
 
   const rawMax = body.max_output_tokens ?? body.max_completion_tokens ?? body.max_tokens;
   if (rawMax !== undefined) {

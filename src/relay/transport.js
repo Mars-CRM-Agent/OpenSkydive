@@ -6,7 +6,7 @@ import { toAnthropic } from "./anthropic-request.js";
 import { fromMessage, streamToOpenAI } from "./anthropic-response.js";
 import { toResponses } from "./responses-request.js";
 import { fromResponse, streamResponsesToOpenAI } from "./responses-response.js";
-import { prepareOpenAIBody, learnOpenAI400, shouldUseResponses, isResponsesFallbackStatus, markNoResponses } from "./openai-compat.js";
+import { prepareOpenAIBody, learnOpenAI400, shouldUseResponses, shouldFallbackResponses, shouldCacheNoResponses, markNoResponses, isOpenAIHost } from "./openai-compat.js";
 
 export const FORMATS = ["openai", "anthropic"];
 export const ANTHROPIC_VERSION = "2023-06-01";
@@ -43,6 +43,25 @@ function keptHeaders(res, type) {
   return out;
 }
 
+async function postChatCompletions(p, body, { url, hdrs, signal, f }) {
+  for (let attempt = 0; ; attempt++) {
+    const wire = prepareOpenAIBody(p, body);
+    const res = await f(url, { method: "POST", headers: hdrs, signal, body: JSON.stringify(wire) });
+    if (res.status !== 400 || attempt >= 2) return res;
+    const text = await res.text();
+    if (!learnOpenAI400(p, wire, text)) {
+      return new Response(text, { status: res.status, statusText: res.statusText, headers: res.headers });
+    }
+  }
+}
+
+function isValidResponsesJson(text) {
+  try {
+    const j = JSON.parse(text);
+    return j && typeof j === "object" && (Array.isArray(j.output) || j.object === "response") ? j : null;
+  } catch { return null; }
+}
+
 /**
  * POST one Chat Completions body to provider p. Resolves to a Response in the OpenAI shape (JSON, or SSE
  * when body.stream). A failed status comes back untouched, so callers read the relay's own error text.
@@ -61,26 +80,32 @@ export async function postChat(p, body, { key, signal, headers = {}, query = "",
   if (shouldUseResponses(p, body)) {
     const rUrl = query ? `${responsesUrl(p)}?${query}` : responsesUrl(p);
     const res = await f(rUrl, { method: "POST", headers: hdrs, signal, body: JSON.stringify(toResponses(body)) });
+    let failStatus = res.status;
+    let failText = null;
     if (res.ok) {
-      if (body.stream) return new Response(streamResponsesToOpenAI(res.body), { status: 200, headers: keptHeaders(res, "text/event-stream") });
-      return new Response(JSON.stringify(fromResponse(await res.json())), { status: 200, headers: keptHeaders(res, "application/json") });
+      const ct = res.headers?.get?.("content-type") ?? "";
+      if (body.stream) {
+        if (isOpenAIHost(p.baseUrl) || !ct || /event-stream/i.test(ct)) {
+          return new Response(streamResponsesToOpenAI(res.body), { status: 200, headers: keptHeaders(res, "text/event-stream") });
+        }
+        failText = await res.text();
+      } else {
+        const text = await res.text();
+        const parsed = isValidResponsesJson(text);
+        if (parsed) return new Response(JSON.stringify(fromResponse(parsed)), { status: 200, headers: keptHeaders(res, "application/json") });
+        failText = text;
+      }
+    } else {
+      failText = await res.text();
     }
-    const text = await res.text();
-    if (p.format === "openai-responses" || !isResponsesFallbackStatus(res.status, text)) {
-      return new Response(text, { status: res.status, statusText: res.statusText, headers: res.headers });
+    if (!shouldFallbackResponses(p, failStatus, failText)) {
+      return new Response(failText, { status: res.status, statusText: res.statusText, headers: res.headers });
     }
-    // This relay does not serve /responses: remember that and fall back to Chat Completions.
-    markNoResponses(p);
+    const cc = await postChatCompletions(p, body, { url, hdrs, signal, f });
+    if (cc.ok && shouldCacheNoResponses(failStatus)) markNoResponses(p, body);
+    return cc;
   }
-  for (let attempt = 0; ; attempt++) {
-    const wire = prepareOpenAIBody(p, body);
-    const res = await f(url, { method: "POST", headers: hdrs, signal, body: JSON.stringify(wire) });
-    if (res.status !== 400 || attempt >= 2) return res;
-    const text = await res.text();
-    if (!learnOpenAI400(p, wire, text)) {
-      return new Response(text, { status: res.status, statusText: res.statusText, headers: res.headers });
-    }
-  }
+  return postChatCompletions(p, body, { url, hdrs, signal, f });
 }
 
 /** GET the model names a provider lists ({data: [{id}]} in both formats), or null. */

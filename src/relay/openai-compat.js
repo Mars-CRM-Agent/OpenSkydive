@@ -15,8 +15,10 @@ const TEMP_REFUSED = /unsupported|not supported|only the default|does not suppor
 
 // Per-(baseUrl, model) quirks learned from HTTP 400 responses, so later turns do not pay an extra round-trip.
 const learned = new Map();
-// Base URLs that do not serve /responses (relays supporting Chat Completions only).
+// Per-(baseUrl, model) keys where a relay does not serve /responses (Chat Completions only).
 const noResponses = new Set();
+
+const MODEL_NOT_FOUND = /model_not_found|model[^.]{0,80}(not[ _]found|not exist|does not exist|unknown|invalid|no such)|(unknown|invalid|no such)[^.]{0,20}model/i;
 
 export function isOpenAIHost(baseUrl) {
   try { return new URL(String(baseUrl ?? "")).hostname.toLowerCase() === "api.openai.com"; } catch { return false; }
@@ -27,27 +29,28 @@ export function isOpenAIReasoningModel(model) {
   return /^o[134](?:$|[-.])/.test(id) || /^gpt-(?:[5-9]|[1-9]\d)(?:$|[-.])/.test(id);
 }
 
-const baseKey = (p) => String(p?.baseUrl ?? "").replace(/\/+$/, "").toLowerCase();
-
 /** Whether this OpenAI-format call should route to /responses (auto for reasoning models unless unsupported). */
 export function shouldUseResponses(p, body) {
   if (!p || isCloud(p.name) || p.format === "anthropic") return false;
   if (p.format === "openai-responses") return true;
-  if (noResponses.has(baseKey(p))) return false;
+  if (!isOpenAIHost(p.baseUrl) && noResponses.has(cacheKey(p, body))) return false;
   return isOpenAIReasoningModel(body?.model ?? p.model);
 }
 
-/** True when a /responses failure means the relay does not implement the Responses API. */
-export function isResponsesFallbackStatus(status, text = "") {
-  if ([404, 405, 501].includes(status)) return true;
-  if (status === 400 || status === 422) {
-    return /unknown\s+(url|endpoint|path|route)|not\s+(found|implemented|supported)|responses\s+api/i.test(String(text));
-  }
-  return false;
+/** True when a /responses failure on a relay should try /chat/completions. Official api.openai.com never falls back. */
+export function shouldFallbackResponses(p, status, text = "") {
+  if (!p || p.format === "openai-responses" || isOpenAIHost(p.baseUrl)) return false;
+  if ([401, 402, 429].includes(status)) return false;
+  if (status === 404 && MODEL_NOT_FOUND.test(String(text))) return false;
+  return true;
 }
 
-export function markNoResponses(p) {
-  const k = baseKey(p);
+/** Transient 5xx errors fall back for that request only; permanent 4xx / invalid-200 mismatches are cached. */
+export const shouldCacheNoResponses = (status) => status < 500;
+
+export function markNoResponses(p, body) {
+  if (!p || isOpenAIHost(p.baseUrl)) return;
+  const k = cacheKey(p, body);
   if (k) noResponses.add(k);
 }
 

@@ -149,3 +149,91 @@ test("streamResponsesToOpenAI surfaces SSE error and response.failed events inst
     for await (const _ of streamResponsesToOpenAI(sse)) { /* drain */ }
   }, /bad image/);
 });
+
+test("official api.openai.com 404 model_not_found never falls back or poisons subsequent valid model calls", async () => {
+  resetOpenAICompatCache();
+  const { postChat } = await import("../src/relay/transport.js");
+  const seen = [];
+  const fakeFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    seen.push({ url, model: body.model });
+    if (body.model === "gpt-6.2-typo") {
+      return new Response(JSON.stringify({ error: { message: "The model `gpt-6.2-typo` does not exist", code: "model_not_found" } }), { status: 404, headers: { "content-type": "application/json" } });
+    }
+    return new Response(JSON.stringify({ id: "resp_ok", status: "completed", model: body.model, output: [{ type: "message", content: [{ type: "output_text", text: "OK" }] }] }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const bad = await postChat({ name: "openai", baseUrl: "https://api.openai.com/v1", model: "gpt-6.2-typo" }, { model: "gpt-6.2-typo", messages: [{ role: "user", content: "hi" }] }, { key: "sk-test", fetch: fakeFetch });
+  assert.equal(bad.status, 404);
+  const good = await postChat({ name: "openai", baseUrl: "https://api.openai.com/v1", model: "gpt-6.2-sol" }, { model: "gpt-6.2-sol", messages: [{ role: "user", content: "hi" }] }, { key: "sk-test", fetch: fakeFetch });
+  assert.equal(good.status, 200);
+  assert.deepEqual(seen, [
+    { url: "https://api.openai.com/v1/responses", model: "gpt-6.2-typo" },
+    { url: "https://api.openai.com/v1/responses", model: "gpt-6.2-sol" },
+  ]);
+});
+
+test("relay fallback: 403 and 200 HTML fall back and cache per (baseUrl, model); 502 falls back once without caching; 401/402/429 and 404 model_not_found never fall back", async () => {
+  resetOpenAICompatCache();
+  const { postChat } = await import("../src/relay/transport.js");
+  const seen = [];
+  const fakeFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    seen.push({ url, model: body.model });
+    if (url.endsWith("/responses")) {
+      if (body.model === "gpt-6.2-html") return new Response("<html>not supported</html>", { status: 200, headers: { "content-type": "text/html" } });
+      if (body.model === "gpt-6.2-403") return new Response('{"error":"forbidden"}', { status: 403, headers: { "content-type": "application/json" } });
+      if (body.model === "gpt-6.2-502") return new Response("bad gateway", { status: 502 });
+      if (body.model === "gpt-6.2-401") return new Response('{"error":"bad key"}', { status: 401 });
+      if (body.model === "gpt-6.2-missing") return new Response('{"error":{"message":"model_not_found"}}', { status: 404 });
+      return new Response(JSON.stringify({ id: "resp_b", status: "completed", model: body.model, output: [{ type: "message", content: [{ type: "output_text", text: "OK" }] }] }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: "CC" } }] }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const base = "https://relay.example.com/v1";
+  // 200 HTML falls back and caches for gpt-6.2-html only.
+  assert.equal((await postChat({ name: "r", baseUrl: base, model: "gpt-6.2-html" }, { model: "gpt-6.2-html", messages: [] }, { key: "k", fetch: fakeFetch })).status, 200);
+  assert.equal((await postChat({ name: "r", baseUrl: base, model: "gpt-6.2-html" }, { model: "gpt-6.2-html", messages: [] }, { key: "k", fetch: fakeFetch })).status, 200);
+  // Different model on the SAME relay still uses /responses.
+  assert.equal((await postChat({ name: "r", baseUrl: base, model: "gpt-6.2-sol" }, { model: "gpt-6.2-sol", messages: [] }, { key: "k", fetch: fakeFetch })).status, 200);
+  // 502 falls back once without caching: second call retries /responses.
+  assert.equal((await postChat({ name: "r", baseUrl: base, model: "gpt-6.2-502" }, { model: "gpt-6.2-502", messages: [] }, { key: "k", fetch: fakeFetch })).status, 200);
+  assert.equal((await postChat({ name: "r", baseUrl: base, model: "gpt-6.2-502" }, { model: "gpt-6.2-502", messages: [] }, { key: "k", fetch: fakeFetch })).status, 200);
+  // 401 and 404 model_not_found never fall back.
+  assert.equal((await postChat({ name: "r", baseUrl: base, model: "gpt-6.2-401" }, { model: "gpt-6.2-401", messages: [] }, { key: "k", fetch: fakeFetch })).status, 401);
+  assert.equal((await postChat({ name: "r", baseUrl: base, model: "gpt-6.2-missing" }, { model: "gpt-6.2-missing", messages: [] }, { key: "k", fetch: fakeFetch })).status, 404);
+  assert.equal(seen.filter((x) => x.model === "gpt-6.2-html" && x.url.endsWith("/responses")).length, 1);
+  assert.equal(seen.filter((x) => x.model === "gpt-6.2-sol" && x.url.endsWith("/responses")).length, 1);
+  assert.equal(seen.filter((x) => x.model === "gpt-6.2-502" && x.url.endsWith("/responses")).length, 2);
+  assert.equal(seen.filter((x) => x.model === "gpt-6.2-401" && x.url.endsWith("/chat/completions")).length, 0);
+  assert.equal(seen.filter((x) => x.model === "gpt-6.2-missing" && x.url.endsWith("/chat/completions")).length, 0);
+});
+
+test("store:false requests encrypted_content and replays reasoning items across tool turns", async () => {
+  const { streamResponsesToOpenAI } = await import("../src/relay/responses-response.js");
+  const req1 = toResponses({ model: "gpt-6.2-sol", messages: [{ role: "user", content: "hi" }], stream: true });
+  assert.deepEqual(req1.include, ["reasoning.encrypted_content"]);
+  const sse = new ReadableStream({
+    start(c) {
+      const e = new TextEncoder();
+      c.enqueue(e.encode('event: response.output_item.done\ndata: {"type":"response.output_item.done","item":{"id":"rs_1","type":"reasoning","summary":[],"encrypted_content":"ENC_BLOB"}}\n\n'));
+      c.enqueue(e.encode('event: response.output_item.added\ndata: {"type":"response.output_item.added","output_index":1,"item":{"id":"fc_1","type":"function_call","call_id":"call_1","name":"act","arguments":"{}"}}\n\n'));
+      c.enqueue(e.encode('event: response.completed\ndata: {"type":"response.completed","response":{"id":"resp_1","status":"completed"}}\n\n'));
+      c.close();
+    },
+  });
+  let chunks = "";
+  for await (const ch of streamResponsesToOpenAI(sse)) chunks += new TextDecoder().decode(ch);
+  assert.match(chunks, /ENC_BLOB/);
+  const req2 = toResponses({
+    model: "gpt-6.2-sol",
+    messages: [
+      { role: "user", content: "hi" },
+      { role: "assistant", content: "", tool_calls: [{ id: "call_1", type: "function", extra_content: { openai_reasoning: [{ id: "rs_1", type: "reasoning", summary: [], encrypted_content: "ENC_BLOB" }] }, function: { name: "act", arguments: "{}" } }] },
+      { role: "tool", tool_call_id: "call_1", content: [{ type: "text", text: "ok" }, { type: "image_url", image_url: { url: "data:image/png;base64,AA==" } }] },
+    ],
+  });
+  assert.equal(req2.input[1].type, "reasoning");
+  assert.equal(req2.input[1].encrypted_content, "ENC_BLOB");
+  assert.equal(req2.input[2].type, "function_call");
+  assert.deepEqual(req2.input[3].output, [{ type: "input_text", text: "ok" }, { type: "input_image", image_url: "data:image/png;base64,AA==" }]);
+});
