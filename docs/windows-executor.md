@@ -99,6 +99,22 @@ back from medium integrity (`SetForegroundWindow` and `SwitchToThisWindow` measu
 the foreground and the reply still says `focusTaken: true`. The approvals list
 (`openskydive trust`) keys Windows apps by lower-case image name (`calculatorapp.exe`) or AUMID.
 
+When several processes of one app have windows (File Explorer folder windows in separate `explorer.exe`
+processes), the one whose window is in front wins; before, the process listed first did, whichever window the run
+was in.
+
+### Window binding
+
+A run works in one window of an app. `ax`, `frame` and `window` reply `bound`: the app window they used (the
+owner of a modal dialog they showed). The service sends it back as `bind` on that app's later ops
+(`src/executor/native/bind.js`); the helper then uses that window, or a window of another kind in front of it in
+the same process (a copy or conflict dialog, a modal dialog), never another window of the same kind (another folder
+window). When the bound window closed, or its handle now belongs to another app, the op answers
+`not-found: bound window <id> of <app> is gone`: a read is asked again without `bind` and binds the window it
+finds, an action fails, so keys and clicks never go to a window nobody looked at. `open_app` with a file drops the
+app's binding (the new window is the one to bind), and so does a quit. Helpers without binding (macOS, older Windows
+helpers) send no `bound`, and nothing changes for them.
+
 ## Operations
 
 Same table as `docs/native-executor.md`, with these Windows meanings:

@@ -4,6 +4,7 @@
 use super::shared::GATE;
 use super::{focus, geom, launch, session};
 use crate::appname::{self, AppQuery};
+use crate::binding::{self, Owner};
 use crate::error::OpError;
 use std::time::{Duration, Instant};
 use windows::core::PWSTR;
@@ -22,6 +23,8 @@ pub struct ResolvedApp {
     pub image: String,
     /// A launch took the foreground (and the helper tried to give it back).
     pub focus_taken: bool,
+    /// The window the request named with `bind` (resolve_bound), which replies name again.
+    pub bound: Option<HWND>,
 }
 
 const LAUNCH_WAIT: Duration = Duration::from_secs(12);
@@ -50,15 +53,16 @@ pub fn aumid_of(pid: u32) -> Option<String> {
 }
 
 fn make(pid: u32, image: String) -> ResolvedApp {
-    ResolvedApp { pid, hwnd: geom::main_window(pid), image, focus_taken: false }
+    ResolvedApp { pid, hwnd: geom::main_window(pid), image, focus_taken: false, bound: None }
 }
 
 /// Among candidate pids: one with an app window beats one without, and one we can drive
-/// (integrity not above ours) beats an elevated one; ties keep the first.
+/// (integrity not above ours) beats an elevated one; ties go to the one whose window is in front.
 fn pick(cands: Vec<(u32, String)>) -> Option<ResolvedApp> {
     let own = session::own_integrity();
     let mut best: Option<(u8, ResolvedApp)> = None;
-    for (pid, image) in cands {
+    let z = if cands.len() > 1 { geom::front_order() } else { Default::default() };
+    for (pid, image) in binding::front_first(cands, |p| z.get(&p).copied()) {
         let app = make(pid, image);
         let drivable = session::integrity_of(pid).is_some_and(|r| r <= own);
         let rank = 2 * app.hwnd.is_some() as u8 + drivable as u8;
@@ -150,6 +154,34 @@ fn running(q: &AppQuery) -> Option<ResolvedApp> {
             if img.as_ref().is_some_and(|a| a.hwnd.is_some()) { img } else { by_text(name).or(img) }
         }
     }
+}
+
+/// The window `id` a run is bound to (`bind`: the `bound` of an earlier reply) while it is still an
+/// app window of a process `raw` names, else "gone": never another window (src/executor/native/bind.js).
+/// A window of another kind in front of it in the same process (a copy or conflict dialog) is shown.
+pub fn resolve_bound(raw: &str, id: i64) -> Result<ResolvedApp, OpError> {
+    let q = appname::parse(raw).ok_or_else(|| OpError::InvalidArgs("missing app".into()))?;
+    let h = geom::hwnd_from(id);
+    let gone = || OpError::NotFound(format!("bound window {id} of {raw} is gone"));
+    if !geom::is_window(h) || !geom::is_app_window(h) {
+        return Err(gone());
+    }
+    let pid = geom::owner_pid(h);
+    let path = geom::image_path(pid);
+    let image = path.as_deref().map(appname::image_of_path).unwrap_or_default();
+    let same_image = matches!(&q, AppQuery::Image { image: i, .. } if *i == image);
+    let aumid = matches!(q, AppQuery::Aumid(_) | AppQuery::Uri { .. }).then(|| aumid_of(pid)).flatten();
+    let handler = match &q { AppQuery::Uri { scheme, .. } => super::protocol::handler_aumid(scheme), _ => None };
+    let description = if same_image { String::new() } else { path.as_deref().and_then(geom::file_description).unwrap_or_default() };
+    let owner = Owner { image: &image, path: path.as_deref(), aumid: aumid.as_deref(), title: &geom::title(h), description: &description };
+    if !binding::owned_by(&q, &owner, handler.as_deref()) {
+        return Err(gone());
+    }
+    let hwnd = match geom::main_window(pid) {
+        Some(f) if geom::base_window(f) != Some(h) && binding::shows_instead(&geom::class_name(h), &geom::class_name(f), geom::minimized(f)) => f,
+        _ => geom::with_dialog(h, pid),
+    };
+    Ok(ResolvedApp { pid, hwnd: Some(hwnd), image, focus_taken: false, bound: Some(h) })
 }
 
 /// The running app `raw` names, never launching it (the `pid` and `quit` ops).

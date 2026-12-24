@@ -58,7 +58,11 @@ impl Router {
             }
             _ => {}
         }
-        let mut app = apps::resolve(str_of(req, "app").unwrap_or(""))?;
+        let raw = str_of(req, "app").unwrap_or("");
+        let mut app = match int_of(req, "bind") {
+            Some(id) => apps::resolve_bound(raw, id)?,
+            None => apps::resolve(raw)?,
+        };
         let mut out = match op {
             "ax" => {
                 self.check_integrity(&app)?;
@@ -89,6 +93,10 @@ impl Router {
         }?;
         if app.focus_taken {
             out.insert("focusTaken".into(), Value::Bool(true));
+        }
+        // The window later ops of this run name with `bind` (src/executor/native/bind.js).
+        if let Some(b) = matches!(op, "ax" | "frame" | "window").then(|| app.bound.or_else(|| app.hwnd.and_then(geom::base_window))).flatten() {
+            out.insert("bound".into(), json!(geom::hwnd_id(b)));
         }
         Ok(out)
     }
