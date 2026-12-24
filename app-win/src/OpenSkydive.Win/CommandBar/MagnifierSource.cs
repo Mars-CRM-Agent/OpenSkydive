@@ -65,8 +65,8 @@ sealed partial class MagnifierSource : IDisposable
     GraphicsCaptureItem? captureItem;
     (int X, int Y, int W, int H) placed;
     long lastFollowMs;
-    int lastExcludedVersion = -1, blankFrames;
-    bool disposed;
+    int lastExcludedVersion = -1, blankFrames, skipFrames;
+    bool disposed, resumingFromMove;
     readonly FeedPacing pacing = new();
     readonly FeedHeartbeat heartbeat;
     readonly BackdropLuma luma;
@@ -90,14 +90,14 @@ sealed partial class MagnifierSource : IDisposable
         this.device = device;
         this.queue = queue;
         this.onFailed = onFailed;
-        // Layered, click-through, no taskbar button, never activated.
+        // Layered, click-through, no taskbar button, alpha 1/255 (invisible on screen; WGC still captures full opacity).
         host = CreateWindowEx(0x00080000 | 0x00000020 | 0x00000080 | 0x08000000, HostClass, "OpenSkydive Glass Backdrop",
             0x80000000, 0, 0, 1, 1, 0, 0, GetModuleHandle(null), 0);
-        SetLayeredWindowAttributes(host, 0, 255, 2);
+        SetLayeredWindowAttributes(host, 0, 1, 2);
         mag = CreateWindowEx(0, "Magnifier", "OpenSkydiveGlassMagnifier", 0x40000000 | 0x10000000, 0, 0, 1, 1, host, 0, GetModuleHandle(null), 0);
         // The bar and every magnifier window (its own included) stay out of what the magnifiers draw.
         lock (excluded) { excluded.Add(target.Hwnd); excluded.Add(host); excludedVersion++; }
-        heartbeat = new FeedHeartbeat(mag, device);
+        heartbeat = new FeedHeartbeat(mag, device, () => queue.TryEnqueue(() => { if (!disposed) heartbeat.ClearNudge(); }));
         luma = new BackdropLuma(device, queue, target.Hwnd);
         tick = queue.CreateTimer();
         tick.Interval = TimeSpan.FromMilliseconds(33);
@@ -105,18 +105,20 @@ sealed partial class MagnifierSource : IDisposable
     }
 
     /// <summary>Runs while the bar window is shown, stops (and hides the magnifier window) while it is hidden.</summary>
-    public void SetActive(bool active)
+    public void SetActive(bool active, bool afterMove = false)
     {
         if (disposed || active == tick.IsRunning) return;
         if (active)
         {
             try
             {
-                // A new show starts with nothing current on the surface: the last frame is from where the window was
-                // before and must not be refracted (users saw that stale copy smear across the bar as it opened).
                 target.Frames = 0;
                 blankFrames = 0;
-                pacing.Shown();
+                // A new show starts with nothing current on the surface: the last frame is from where the window was before and
+                // must not be refracted. A resume after a drag skips one frame instead and keeps the slow-feed budget out of it.
+                resumingFromMove = afterMove;
+                skipFrames = afterMove ? 1 : 0;
+                if (!afterMove) pacing.Shown();
                 heartbeat.Shown();
                 Follow();
                 if (disposed) return;

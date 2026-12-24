@@ -22,6 +22,8 @@ static class DesktopFeed
         public readonly CompositionDrawingSurface Surface = surface;
         /// <summary>Frames drawn since the window was last shown; 0 means the surface holds nothing current yet.</summary>
         public int Frames;
+        /// <summary>Paused while the window is being dragged on the blur backdrop: Reconcile must not restart capture.</summary>
+        public bool Paused;
         public MagnifierSource? Source;
         /// <summary>Raised on the window's dispatcher when the first frame of a show is on the surface.</summary>
         public Action? FirstFrame;
@@ -76,7 +78,7 @@ static class DesktopFeed
         lock (gate) snapshot = [.. targets];
         foreach (var t in snapshot)
         {
-            try { t.Source?.SetActive(IsWindowVisible(t.Hwnd)); }
+            try { t.Source?.SetActive(!t.Paused && IsWindowVisible(t.Hwnd)); }
             catch (Exception e)
             {
                 t.Source?.Dispose();
