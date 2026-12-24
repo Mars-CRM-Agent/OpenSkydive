@@ -102,8 +102,9 @@ Steps call these from `lib.ps1` instead of writing their own:
 - `Wait-DeskUntil { condition } <seconds>` polls; `Get-DeskMemory` reads free memory.
 
 The preflight in `entry.ps1` checks free memory, stops leftovers of earlier runs of the same test, checks the build
-(git HEAD, and an exe no older than the last commit to `build.source`), and, when `visible` is given, opens the test's window and reads it back with OCR. A failed
-preflight makes every step of the batch `void`, so an environment problem never reads as a product failure.
+(git HEAD, and an exe no older than the last commit to `build.source`). When `visible` is given, it then hides other
+jobs' windows, runs the setup steps (the window may need a server that setup starts), opens the test's window and reads
+it back with OCR. A failed makes every step of the batch `void`, so an environment problem never reads as a product failure.
 
 ## The checks
 

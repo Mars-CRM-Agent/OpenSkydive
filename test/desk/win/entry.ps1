@@ -59,6 +59,12 @@ function Test-DeskPreflight($spec) {
     }
     $notes += "build at $("$head".Substring(0, 8))"
   }
+  @{ ok = $true; note = ($notes -join '; ') }
+}
+
+# The visible check runs after other jobs' windows are hidden and setup has run, since the window it opens may need
+# a server that setup starts.
+function Test-DeskVisible($spec) {
   if ($spec.visible) {
     $shown = ConvertTo-DeskArgs $spec.visible.args
     $vis = & $spec.visible.call @shown
@@ -67,9 +73,9 @@ function Test-DeskPreflight($spec) {
     $closing = ConvertTo-DeskArgs $spec.visible.close_args
     if ($spec.visible.close) { & $spec.visible.close @closing | Out-Null }
     if (-not $seen.ok) { return @{ ok = $false; note = "'$($spec.visible.text)' is not on screen; OCR read: $($seen.head)"; evidence = $still } }
-    $notes += "'$($spec.visible.text)' is on screen"
+    return @{ ok = $true; note = "'$($spec.visible.text)' is on screen"; evidence = $still }
   }
-  @{ ok = $true; note = ($notes -join '; ') }
+  @{ ok = $true; note = 'no visible check' }
 }
 
 switch ($Mode) {
@@ -85,9 +91,15 @@ switch ($Mode) {
         if ($cfg.desktop) { $hid = Hide-DeskOthers; Write-DeskLog "hid $hid windows of other jobs" }
         $ready = $true
         foreach ($st in @($cfg.setup)) { if ($st -and (Invoke-DeskStep $st 'setup') -notin @('pass', 'done')) { $ready = $false; break } }
+        $why = 'setup did not finish'
+        if ($ready -and $cfg.desktop) {
+          $vis = Test-DeskVisible $cfg.preflight
+          Write-DeskEvent @{ state = 'preflight'; result = $(if ($vis.ok) { 'pass' } else { 'void' }); note = $vis.note; evidence = $vis.evidence }
+          if (-not $vis.ok) { $ready = $false; $why = "preflight: $($vis.note)" }
+        }
         foreach ($st in @($cfg.steps)) {
           if (-not $st) { continue }
-          if (-not $ready) { Write-DeskEvent @{ seq = $st.seq; name = $st.name; state = 'end'; result = 'void'; note = 'setup did not finish' }; $results[$st.name] = 'void'; continue }
+          if (-not $ready) { Write-DeskEvent @{ seq = $st.seq; name = $st.name; state = 'end'; result = 'void'; note = $why }; $results[$st.name] = 'void'; continue }
           $results[$st.name] = Invoke-DeskStep $st 'step'
           if ($results[$st.name] -eq 'fail' -and -not $st.optional) { $ready = $false }
         }
