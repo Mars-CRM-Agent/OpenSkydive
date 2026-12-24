@@ -2,18 +2,24 @@
 // of the part people get stuck on: dragging OpenSkydive from the helper panel into a System Settings
 // list and switching it on. Continue unlocks once everything is granted; Set up later moves on anyway.
 // Accessibility, the approval most often missed, stands out with a tinted row and a line pointing at the tile.
+// The approvals card starts on the line of the demo window's top edge in every language: the page measures both
+// edges (PermissionEdges) and lowers whichever starts higher, the card or the demo, by the difference.
 import SwiftUI
 
 struct PermissionsPage: View {
     @ObservedObject var status: PermissionStatus
     var next: () -> Void
     @State private var start = Date()
+    @State private var cardDrop: CGFloat = 0
+    @State private var demoDrop: CGFloat = 0
 
     var body: some View {
         HStack(alignment: .center, spacing: 48) {
             TimelineView(.animation) { ctx in
                 PermissionDemo(t: loopTime(ctx.date, since: start, period: PermissionDemo.period))
             }
+            .background(PermissionEdges.reader(\.demo, offset: PermissionDemo.window.minY))
+            .alignmentGuide(VerticalAlignment.center) { d in d[VerticalAlignment.center] - demoDrop }
             VStack(alignment: .leading, spacing: 0) {
                 Text("Give OpenSkydive a hand").font(.system(size: 36, weight: .bold)).tracking(-1.2)
                     .foregroundStyle(Onb.headline).lineLimit(2).minimumScaleFactor(0.8)
@@ -29,7 +35,8 @@ struct PermissionsPage: View {
                 }
                 .background(RoundedRectangle(cornerRadius: 18).fill(Color.white.opacity(0.07)))
                 .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.1)))
-                .padding(.top, 22)
+                .background(PermissionEdges.reader(\.card))
+                .padding(.top, 22 + cardDrop)
                 HStack(spacing: 12) {
                     Text("Not in the list?").font(.system(size: 12, weight: .semibold))
                     Text("Drag this tile into it.").font(.system(size: 12)).foregroundStyle(Onb.secondary)
@@ -48,6 +55,14 @@ struct PermissionsPage: View {
                 .padding(.top, 6)
             }
             .frame(width: 450)
+        }
+        .coordinateSpace(name: PermissionEdges.space)
+        .onPreferenceChange(PermissionEdges.self) { edges in
+            guard let demo = edges.demo, let card = edges.card else { return }
+            // Both edges as they would sit without the drops, so the result does not feed back on itself.
+            let gap = (((demo - demoDrop) - (card - cardDrop)) * 2).rounded() / 2
+            if cardDrop != max(0, gap) { cardDrop = max(0, gap) }
+            if demoDrop != max(0, -gap) { demoDrop = max(0, -gap) }
         }
         .padding(.top, 64)
         .padding(.horizontal, 48)
@@ -120,5 +135,31 @@ struct AppTile: View {
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.12)))
         .onDrag { NSItemProvider(object: Bundle.main.bundleURL as NSURL) }
         .help("Drag into the list in System Settings")
+    }
+}
+
+/// The top edges of the demo window and of the approvals card, in the page's coordinate space.
+struct PermissionEdges: PreferenceKey, Equatable {
+    static let space = "permissions-page"
+    var demo: CGFloat?
+    var card: CGFloat?
+    static let defaultValue = PermissionEdges()
+    static func reduce(value: inout PermissionEdges, nextValue: () -> PermissionEdges) {
+        let next = nextValue()
+        value.demo = next.demo ?? value.demo
+        value.card = next.card ?? value.card
+    }
+
+    /// Reports the view's top edge, plus `offset`, as `edge`.
+    static func reader(_ edge: WritableKeyPath<PermissionEdges, CGFloat?>, offset: CGFloat = 0) -> some View {
+        GeometryReader { geo in
+            Color.clear.preference(key: PermissionEdges.self, value: with(edge, geo.frame(in: .named(space)).minY + offset))
+        }
+    }
+
+    private static func with(_ edge: WritableKeyPath<PermissionEdges, CGFloat?>, _ y: CGFloat) -> PermissionEdges {
+        var edges = PermissionEdges()
+        edges[keyPath: edge] = y
+        return edges
     }
 }
