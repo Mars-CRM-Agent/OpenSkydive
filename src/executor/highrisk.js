@@ -40,7 +40,7 @@ const TABLE = [
   ["terminal", "Command Prompt", "cmd.exe", "cmd", "命令提示符"],
   ["terminal", "PowerShell", "powershell.exe", "pwsh.exe", "pwsh", "windows powershell"],
   ["sensitive", "iPhone Mirroring", "com.apple.screencontinuity", "iphone 镜像", "iphone 鏡像輸出"],
-  ["sensitive", "Codex", "com.openai.codex", "codex.exe"],
+  ["sensitive", "Codex", "com.openai.codex", "codex.exe", "openai.codex_2p2nqsd0c76g0!app"],
   ["self", "OpenSkydive", "fun.brezza.openskydive.app", "fun.brezza.openskydive.native", "openskydive.exe", "openskydive-native.exe"],
 ];
 
@@ -55,10 +55,10 @@ export function isConsentable(hit) {
 }
 
 export function canonicalHighRiskId(hit, os = platform.name) {
-  const raw = String(hit?.id ?? "").trim().toLowerCase();
-  if (raw.includes("!") || (os === "darwin" && /^[a-z0-9-]+(\.[a-z0-9-]+){2,}$/.test(raw)) || (os === "win32" && raw.endsWith(".exe"))) return raw;
   const ids = CONSENTABLE.get(String(hit?.name ?? "").toLowerCase());
-  return (os === "win32" ? ids?.win32 : ids?.darwin) ?? raw;
+  if (ids) return os === "win32" ? ids.win32 : ids.darwin;
+  const raw = String(hit?.id ?? "").trim().toLowerCase();
+  return raw;
 }
 
 export function highRiskGranted(hit, { hasGrantFn = hasGrant, os = platform.name } = {}) {

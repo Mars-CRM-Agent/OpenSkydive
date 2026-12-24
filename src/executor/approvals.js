@@ -23,7 +23,7 @@ export const HIGH_RISK = new Set([
   "powershell.exe", "pwsh.exe", "windowsterminal.exe", "wt.exe", "conhost.exe", "openconsole.exe", "mintty.exe",
   "wsl.exe", "bash.exe", "consent.exe", "logonui.exe", "credentialuibroker.exe", "lockapp.exe", "mstsc.exe",
   "msrdc.exe", "anydesk.exe", "teamviewer.exe", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App",
-  "codex.exe", "openskydive.exe", "openskydive-native.exe",
+  "codex.exe", "OpenAI.Codex_2p2nqsd0c76g0!App", "openskydive.exe", "openskydive-native.exe",
 ].map((id) => id.toLowerCase()));
 
 // The runtime's approval request for an app it may not control yet (an MCP form elicitation).
