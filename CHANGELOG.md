@@ -3,6 +3,42 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.49](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.49) - 2026-12-23
+
+### What's New
+
+- **Each connected agent shows its own icon:** Settings › Connected Agents now shows each agent's own app icon (Claude Code, Codex, DeepSeek Harness, WorkBuddy, Cindy, OpenCode, Oh My Pi, Hermes Agent, OpenClaw, Orca and Grok Bot) instead of initials.
+- **Change shortcuts by typing or talking:** tell the command bar what you want, such as which key should be the voice key, and OpenSkydive changes the shortcut on the spot. It warns you when the new keys clash with another shortcut, and you can undo the change or restore the defaults the same way. Works on Mac and Windows.
+- **Windows: the voice key is now Left Alt:** to stay clear of everyday Ctrl shortcuts, the default voice key on Windows is Left Alt. If you used the old default (Left Ctrl), a one-time notice after the update explains the change and offers "Use Left Ctrl" to switch back; you can also switch back in Settings or say "change voice key back to Left Ctrl". A voice key you chose yourself is kept. Tapping Left Alt on its own does not open the menu bar or Ribbon of the app you are in.
+
+### Fixed
+
+- **Windows: pointing screenshots reach Orca again:** forwarding a pointing screenshot to an Orca bot or terminal failed on Windows since v0.1.36; it works again.
+- **Mac: recording stops when you let go of the voice key:** if another key or device was holding the same modifier (the other Control key, Caps Lock remapped to Control, or a Karabiner virtual keyboard), letting go of the voice key did not end the recording. It now ends on the voice key's own release.
+- **Sign-in survives a brief network drop:** when a VPN or proxy dropped the connection at the moment of sign-in, the sign-in failed with "could not reach the server". OpenSkydive now retries automatically and finishes the sign-in.
+- **Windows: voice errors show their reason:** when the voice service refused a connection right away, Windows reported a plain disconnect; it now shows the reason.
+
+### Improvements
+
+- **Wider model pill:** the model pill in the command bar now fills the row, with equal gaps on both sides, so longer model names fit.
+- **Windows: faster start in Notepad and Paint:** OpenSkydive starts typing much sooner in the built-in Notepad and Paint apps.
+
+## [v0.1.48](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.48) - 2026-12-23
+
+### New
+
+- **Choose OpenSkydive's voice:** Settings › Voice has a new Voices list, and the voice menu in the command bar has a Voice output section. Each voice shows its name, whether it is female or male, and its style (for example Aurora, female, calm; Cedar, male, steady), with a Preview button to hear it before you pick it. Your choice is kept after a restart.
+- **Switch voice by talking:** say "switch to a female voice", "switch to a male voice" or a voice's name (in Chinese, 「换成女声」「换成男声」「换成雪松」), and OpenSkydive confirms in the new voice.
+- **Spoken feedback without live video:** with live video off, OpenSkydive now reads its short progress and result lines aloud in your chosen voice through your signed-in account. When the online voice is unavailable (offline, signed out, or out of credits), it stays silent and the command bar says why. It never falls back to a system voice.
+- **Pause before sending:** Settings › Voice has a "Send after a pause of" slider (default 2.0 s). In voice mode, OpenSkydive waits this long after you stop talking before it sends, so a short pause no longer sends half a sentence.
+- **Onboarding:** the permission and setup pages have a cleaner left-hand list and card backgrounds.
+
+### Fixed
+
+- **The app starts again when a live video service is the only model in config.json (#158):** before, such a configuration stopped the service from starting at all; it now starts and uses the built-in model for screenshots.
+- **Windows command bar glass (#149):** the command bar's glass no longer keeps showing an old copy of the desktop after windows behind it change. A dark edge can still appear briefly while the bar is being dragged; that is being worked on separately.
+- **Live video answers are always spoken:** when the live video model sent an answer as text without audio (seen on Windows), OpenSkydive now speaks it in your chosen voice instead of staying silent.
+
 ## [v0.1.47](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.47) - 2026-12-22
 
 ### Fixed

@@ -168,7 +168,7 @@ public sealed partial class HudModel
     /// <summary>Opens where <see cref="VoiceFix"/> is fixed: Windows privacy or sound settings, or Settings &gt; Voice for X-ASR.</summary>
     public void FixVoice()
     {
-        if (VoiceFix is SpeechTrouble.NoRecognizer or SpeechTrouble.NoWords) { VoiceMenuCard.RequestVoicePane(); OpenSettings?.Invoke(); }
+        if (VoiceFix == SpeechTrouble.NoRecognizer) { VoiceMenuCard.RequestVoicePane(); OpenSettings?.Invoke(); }
         else SpeechTroubles.OpenWindowsSettings(VoiceFix);
     }
 

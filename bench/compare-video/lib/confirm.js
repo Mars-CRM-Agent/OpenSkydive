@@ -15,7 +15,9 @@ import { mainDisplay, movePointer, pointer } from "./mac.js";
 import { cliclick, run, sleep } from "./sh.js";
 
 const OCR = fileURLToPath(new URL("./ocr.jxa.js", import.meta.url));
-const PERIOD_MS = 250;
+// Each check runs `agent-desktop find` as its own process, and WindowServer keeps one Mach port per
+// exited client until logout: at 250 ms a 180 s take ran about 700 of them (2026-12-23). Check once a second.
+const PERIOD_MS = 1000;
 
 // The "Now" button right of "Cancel" on one line, with the pill text left of "Cancel".
 export function findPill(words) {
@@ -66,7 +68,7 @@ export function answerConfirmations(t0) {
           confirms.push({ at_s: +((at - t0) / 1000).toFixed(2), clicked_s: +((Date.now() - t0) / 1000).toFixed(2), text: pill.text.slice(0, 160) });
           if (back) await movePointer(back.x, back.y);
         } else misses.push(+((at - t0) / 1000).toFixed(2));
-        while (on && (await waiting())) await sleep(200);
+        while (on && (await waiting())) await sleep(PERIOD_MS);
       }
       await sleep(Math.max(0, PERIOD_MS - (Date.now() - at)));
     }

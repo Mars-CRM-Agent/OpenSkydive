@@ -119,6 +119,12 @@ fn by_text(name: &str) -> Option<ResolvedApp> {
     None
 }
 
+/// The running app a URI opens (its protocol's packaged app), whatever page it shows. A high-risk
+/// app is never one: the service checks names, and a URI does not name the app it opens.
+fn by_handler(scheme: &str) -> Option<ResolvedApp> {
+    by_aumid(&super::protocol::handler_aumid(scheme)?).filter(|a| !crate::input::is_high_risk(&a.image))
+}
+
 fn wait_for(find: impl Fn() -> Option<ResolvedApp>) -> Option<ResolvedApp> {
     let start = Instant::now();
     let mut last = None;
@@ -138,6 +144,7 @@ fn running(q: &AppQuery) -> Option<ResolvedApp> {
     match q {
         AppQuery::ExePath(p) => by_path(p),
         AppQuery::Aumid(a) => by_aumid(a),
+        AppQuery::Uri { scheme, .. } => by_handler(scheme),
         AppQuery::Image { image, name } => {
             let img = by_image(image);
             if img.as_ref().is_some_and(|a| a.hwnd.is_some()) { img } else { by_text(name).or(img) }
@@ -210,6 +217,14 @@ fn launch_and_wait(q: &AppQuery) -> Result<Option<ResolvedApp>, OpError> {
         AppQuery::Aumid(a) => {
             let pid = launch::activate_aumid(a)?;
             wait_for(|| by_aumid(a).or_else(|| geom::main_window(pid).map(|_| make(pid, String::new()))))
+        }
+        // The shell opens the URI with its packaged app, whose window is then the one to find. A URI
+        // without one is not opened: the shell would ask which app to use, or start one we never find.
+        AppQuery::Uri { uri, scheme } => {
+            let missing = || OpError::NotFound(format!("no running app or program named {uri}"));
+            super::protocol::handler_aumid(scheme).ok_or_else(missing)?;
+            launch::shell_execute(uri).map_err(|_| missing())?;
+            wait_for(|| by_handler(scheme))
         }
         AppQuery::Image { image, name } => {
             launch::shell_execute(name).map_err(|_| OpError::NotFound(format!("no running app or program named {name}")))?;

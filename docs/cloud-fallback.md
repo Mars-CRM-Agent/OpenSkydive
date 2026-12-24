@@ -14,7 +14,9 @@ The Agent menu lists:
 - **Live video**: Off, or a live video service: Mars-Live (while the plan includes it), Gemini Live and Doubao
   Seed-Realtime 1.0 (always listed; one not set up yet gets its provider entry when picked, as Settings > Model >
   Live video adds it, and its key comes from that page). On writes the same keys that page writes (`agent.realtime`,
-  `agent.provider`) and remembers the model it replaced (`agent.beforeLive`); Off returns to it.
+  `agent.provider`) and remembers the model it replaced (`agent.beforeLive`); Off returns to it. A
+  live service plans only: it never reads screenshots, so `loadConfig` skips its entry when it picks the vision
+  provider and uses the built-in preset when no other entry has a `baseUrl`.
 
 Both go through `POST /agent/decider` (`src/agent/decider.js`), so typed switches ("切到 gemini") and agents use
 the same path. `GET /agent/decider` reports `realtime`, `live_provider` and each provider's `source`

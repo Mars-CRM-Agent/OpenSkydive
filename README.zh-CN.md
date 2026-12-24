@@ -32,7 +32,7 @@
 | # | 任务 | OpenSkydive | Skydive（ChatGPT App） | Freefall |
 |---|---|---|---|---|
 | 1 | [打开深色模式](https://openskydive.bot/zh-CN/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 2 秒 ±4 | ✅ 10.0 秒 | ✅ 4.9 秒 |
-| 2 | [在 Chrome 里玩 2048](https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ✅ 9.8 秒 | ✅ 89.3 秒 |
+| 2 | [在 Chrome 里玩 2048](https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ✅ 9.8 秒 | ✅ 31.4 秒 |
 | 3 | [用文本编辑写一个 HTML 页面](https://openskydive.bot/zh-CN/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ✅ 30.4 秒 | ❌ 180.0 秒 |
 | 4 | [用 Pages 写一封信](https://openskydive.bot/zh-CN/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 3.8 秒 | ✅ 10.2 秒 | ✅ 7.0 秒 |
 | 5 | [修改 Keynote 图表](https://openskydive.bot/zh-CN/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme) | ✅ 4 秒 ±2 | ✅ 9.9 秒 | ❌ 180.8 秒 |
@@ -54,7 +54,7 @@
 
 > “Play 2048: press up, left, down, right five times.”
 
-<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-944817aa.gif" width="720" alt="在 Chrome 里玩 2048：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 89.3 秒"></a><br><sub>OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 89.3 秒 · 7 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-28113c99.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-258596d2.gif" width="720" alt="在 Chrome 里玩 2048：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 31.4 秒"></a><br><sub>OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 31.4 秒 · 3 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
 
 ### 3. 用文本编辑写一个 HTML 页面
 
@@ -199,10 +199,10 @@ agent 就会把它带到前面（必要时先启动），让你看清每一步�
 
 | | OpenSkydive | ChatGPT 应用运行时 | agent-desktop（2 万+ 星） |
 |---|---|---|---|
-| 通过次数 | 35/35 | 34/35 | 33/35 |
+| 通过次数 | 35/35 | 34/35 | 35/35 |
 | 三者中最快的任务数（共 7 个） | 6 | 0 | 1（访达滚动） |
 | 移动鼠标指针或切换前台应用 | 从不 | 从不 | 从不 |
-| 工作时额外增加的系统事件监听 | 0 到 1 | 0 到 3 | 0 |
+| 工作时额外增加的系统事件监听 | 0 | 1 到 6 | 0 |
 | 按像素坐标点击 | 后台完成 | 后台完成 | 支持无界面的窗口内坐标点击；拖拽、悬停和滚轮需要 `--headed`，会移动鼠标指针 |
 | 按文字描述找目标 | 内置（`locate_click`，任意视觉模型） | 不支持，由 agent 自己的模型看截图 | 不支持，由 agent 自己读界面树 |
 | 依赖 | 自带辅助应用 | ChatGPT 桌面应用 | 命令行工具 |
@@ -385,17 +385,17 @@ OpenSkydive 不需要账户。登录后（设置 > 账户 >“前往官网登录
 | 方式 / 模型 | ¥10 约可用 | US$1 约可用 | 一个日常任务 | 完成任务 |
 |---|---|---|---|---|
 | 自带 agent（MCP）/ 本地模型 | 免费 | 免费 | 免费 | — |
-| Mars-1.8 Ember（托管） | 35–55 分钟 | 25–35 分钟 | 约 4 积分 | 8/10 |
-| Mars-2.0 Flare（托管，默认） | 10–14 分钟 | 6–10 分钟 | 约 15 积分 | 9/9 |
-| Mars-2.0 Blaze（托管） | 7–10 分钟 | 4.5–6.5 分钟 | 约 31 积分 | 9/9 |
+| Mars-1.8 Ember（托管） | 20–30 分钟 | 15–20 分钟 | 约 1.2 积分 | 9/10 |
+| Mars-2.0 Flare（托管，默认） | 11–17 分钟 | 7.5–11 分钟 | 约 4.6 积分 | 10/10 |
+| Mars-2.0 Blaze（托管） | 5.5–8 分钟 | 3.5–5.5 分钟 | 约 9.8 积分 | 10/10 |
 | Mars-Live（托管实时视频） | 约 3 分钟 | 约 2 分钟 | 约 5 积分 | 未重测 |
-| DeepSeek V4.1 Flash（自带 key，高峰价，非高峰翻倍） | 80–120 分钟 | 55–80 分钟 | 约 ¥0.13 | 7/9 |
-| 豆包 Seed 2.1 Lite（自带 key） | 75–115 分钟 | 50–75 分钟 | 约 ¥0.04\* | 9/9 |
-| 豆包 Seed 2.2 Turbo（自带 key） | 45–70 分钟 | 30–45 分钟 | 约 ¥0.10\* | 8/9 |
-| Gemini 3.5 Flash-Lite（自带 key） | 45–65 分钟 | 30–45 分钟 | 约 ¥0.21 | 14/20 |
-| 豆包 Seed 2.1 Pro（自带 key） | 25–40 分钟 | 15–25 分钟 | 约 ¥0.06\* | 9/9 |
+| DeepSeek V4.1 Flash（自带 key，高峰价，非高峰翻倍） | 75–110 分钟 | 50–75 分钟 | 约 ¥0.02 | 10/10 |
+| 豆包 Seed 2.1 Lite（自带 key） | 80–120 分钟 | 50–80 分钟 | 约 ¥0.02 | 10/10 |
+| 豆包 Seed 2.2 Turbo（自带 key） | 60–85 分钟 | 40–60 分钟 | 约 ¥0.04 | 10/10 |
+| Gemini 3.5 Flash-Lite（自带 key） | 65–95 分钟 | 45–65 分钟 | 约 ¥0.02 | 10/10 |
+| 豆包 Seed 2.1 Pro（自带 key） | 30–45 分钟 | 20–30 分钟 | 约 ¥0.05 | 10/10 |
 
-\*在 0.1.39 上实测（新增原生应用快路径工具，单任务花费显著降低，每分钟费率与 0.1.31 相近）。
+除 Mars-Live 外，全部模型于 2026-12-23 用同一版 OpenSkydive 0.1.39 服务实测，每个模型 10 次。
 
 ## 工具
 

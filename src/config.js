@@ -23,6 +23,10 @@ export const DEFAULT_PROVIDER = {
   extraBody: { chat_template_kwargs: { reasoning_effort: "off" } },
 };
 
+// A provider that can read a screenshot: one with an HTTP endpoint. A live video service (realtime) only plans, and
+// its entry has no baseUrl.
+export const canGround = (p) => !!p && !p.realtime && typeof p.baseUrl === "string" && p.baseUrl.trim() !== "";
+
 export const MCP_OUTPUT_MODES = ["compatible", "compact"];
 
 export function mcpOutputModeConfig(env = process.env, fromFile = {}, warnings = []) {
@@ -65,7 +69,7 @@ export function loadConfig(env = process.env) {
   const rawProviders = Array.isArray(fromFile.providers)
     ? fromFile.providers.filter((p) => p && typeof p === "object" && typeof p.name === "string" && p.name.trim())
     : [];
-  const providers = rawProviders.length ? rawProviders : [DEFAULT_PROVIDER];
+  let providers = rawProviders.length ? rawProviders : [DEFAULT_PROVIDER];
   if (Array.isArray(fromFile.providers) && !rawProviders.length) {
     warnings.push(`providers in ${file} is empty; falling back to "${DEFAULT_PROVIDER.name}"`);
   }
@@ -73,8 +77,17 @@ export function loadConfig(env = process.env) {
   let base = providers.find((p) => p.name === wanted);
   if (!base) {
     if (env.OPENSKYDIVE_PROVIDER) throw new Error(`provider "${wanted}" not in ${file}`);
-    base = providers[0];
+    base = providers.find(canGround) ?? providers[0];
     warnings.push(`provider "${wanted}" not in ${file}; falling back to "${base.name}"`);
+  }
+  // An entry that cannot read screenshots must not stop the service from starting (issue #158): the first one that
+  // can takes over, else the built-in preset. A live video service listed first or alone is normal, so no warning.
+  if (!canGround(base) && !env.OPENSKYDIVE_BASE_URL) {
+    if (env.OPENSKYDIVE_PROVIDER) throw new Error(`provider "${wanted}" in ${file} has no baseUrl to read screenshots with`);
+    const next = providers.find(canGround) ?? DEFAULT_PROVIDER;
+    if (!base.realtime) warnings.push(`provider "${base.name}" in ${file} has no baseUrl; falling back to "${next.name}"`);
+    base = next;
+    if (!providers.some((p) => p.name === base.name)) providers = [base, ...providers];
   }
   const provider = {
     ...base,

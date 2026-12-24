@@ -163,13 +163,27 @@ internal static class GeneralPanes
             v => { prefs.LauncherHotkey = v; prefs.Save(); }, () => ActiveHotkeys.LauncherDisplay);
         var stop = new ShortcutRecorder(Loc.T("Shortcuts_Stop"), () => prefs.StopHotkey,
             v => { prefs.StopHotkey = v; prefs.Save(); }, () => ActiveHotkeys.StopDisplay);
-        string[] voiceCodes = ["LeftCtrl", "LeftAlt", "RightAlt", "Off"];
+        string[] voiceCodes = ["LeftAlt", "LeftCtrl", "RightCtrl", "RightAlt", "Off"];
         string[] voiceLabels = [.. voiceCodes.Select(ActiveHotkeys.VoiceKeyLabel)];
-        var voicePopup = WindowChrome.MakeMacPopup(voiceLabels, Math.Max(0, Array.IndexOf(voiceCodes, prefs.VoiceKey)), i =>
+        var hint = WindowChrome.MakeCaption(ShortcutsHintFor(prefs.VoiceKey), 11);
+        var voiceHost = new ContentControl();
+        void RebuildVoicePopup()
         {
-            prefs.VoiceKey = voiceCodes[i];
-            prefs.Save();
+            voiceHost.Content = WindowChrome.MakeMacPopup(voiceLabels, Math.Max(0, Array.IndexOf(voiceCodes, prefs.VoiceKey)), i =>
+            {
+                prefs.VoiceKey = voiceCodes[i];
+                prefs.VoiceKeyUserChosen = true;
+                prefs.Save();
+            });
+        }
+        RebuildVoicePopup();
+        Action syncPrefs = () => root.DispatcherQueue?.TryEnqueue(() =>
+        {
+            RebuildVoicePopup();
+            hint.Text = ShortcutsHintFor(prefs.VoiceKey);
         });
+        prefs.Changed += syncPrefs;
+        root.Unloaded += (_, _) => prefs.Changed -= syncPrefs;
 
         var resetBtn = WindowChrome.MakeMacButton(Loc.T("Shortcuts_RestoreDefaults"), () =>
         {
@@ -179,12 +193,16 @@ internal static class GeneralPanes
         root.Children.Add(WindowChrome.MakeGroupedCard([
             WithNote(WindowChrome.MakeLabeledRow(Loc.T("Shortcuts_Launcher"), launcher.Element), launcher.Note),
             WithNote(WindowChrome.MakeLabeledRow(Loc.T("Shortcuts_Stop"), stop.Element), stop.Note),
-            WindowChrome.MakeLabeledRow(Loc.T("Shortcuts_VoiceKey"), voicePopup),
-            WindowChrome.MakeCaption(Loc.T("Shortcuts_Hint"), 11),
+            WindowChrome.MakeLabeledRow(Loc.T("Shortcuts_VoiceKey"), voiceHost),
+            hint,
             resetBtn
         ], rowMinHeight: 40));
         return root;
     }
+
+    static string ShortcutsHintFor(string code) => code == "Off"
+        ? Loc.T("Shortcuts_HintOff")
+        : Loc.Format("Shortcuts_HintFmt", ActiveHotkeys.VoiceKeyLabel(code));
 
     /// <summary>A row with its recorder note under it (collapsed until a key is refused), in one card row.</summary>
     static StackPanel WithNote(UIElement row, FrameworkElement note)

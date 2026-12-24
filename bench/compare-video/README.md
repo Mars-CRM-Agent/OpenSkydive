@@ -40,7 +40,14 @@ node bench/compare-video/compose.js --reel --out <dir>
    (the user's name, email addresses, the Family row) is found by accessibility and blacked out
    while recording. Any other window that enters the region is logged in the row's `dirty` list.
 4. Scenario setup; the readback must fail before the instruction is given.
-5. Records the region with ffmpeg (AVFoundation screen input, VideoToolbox HEVC, constant 30 fps).
+5. Records the region with `screencapture -v` (ScreenCaptureKit), re-encoded afterwards to constant 30 fps HEVC
+   on VideoToolbox (`COMPARE_RECORDER=avfoundation` uses ffmpeg's AVFoundation input instead). screencapture runs
+   under `lib/capture-guard.js`, which stops it with SIGINT (the video is kept) when the take ends, when the take
+   dies without stopping it, or at the take's timeout plus 120 s, and then checks that macOS's `replayd` no
+   longer writes the recording. A recording replayd still writes fails the take with the file's path under
+   `~/Library/Group Containers/group.com.apple.screencapture/ScreenRecordings/`; replayd itself is never stopped,
+   since other recordings use it. `screencapture -V` is not used: with it, SIGINT ends screencapture without
+   writing the video, and the limit counts recorded frames, so on a still screen it never runs out.
 6. Gives the instruction:
    - **OpenSkydive**: sends the instruction to the built-in planner (`POST /agent` with the
      planner's `provider`, so it is never handed to an attached MCP agent). The command bar stays
@@ -55,8 +62,9 @@ node bench/compare-video/compose.js --reel --out <dir>
    - **Freefall**: ⇧⌘Space opens its command box; the focused field is verified by accessibility,
      the prompt typed and read back, Return. "Let the model see Freefall" is turned on for the take
      so its pointer and pills appear in the recording, and put back after.
-7. t0 is that Return (or the request). The readback runs every 250 ms until it passes, 180 s pass,
-   or 10 s after the tool says it is done. `ms` runs from t0 to the start of the readback that
+7. t0 is that Return (or the request). The readback runs every 2 s until it passes, 180 s pass,
+   or 4 s after the tool says it is done (each round starts short-lived osascript clients, and
+   WindowServer keeps a port for every exited one until logout). `ms` runs from t0 to the start of the readback that
    passed; pass never rests on a tool's own answer.
 8. Stops the tool, records 2.5 s more, resets the scenario and puts everything back. What the clean
    frame changed is kept in `<dir>/.take-state.json` until it is undone, so a take that crashed is

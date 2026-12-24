@@ -30,6 +30,23 @@ public sealed partial class OnboardingWindow : Window
     internal static readonly Color Accent = WindowChrome.Hex(0xFD6C26);
     internal static readonly Color Ember = Accent;
     internal static readonly Color Secondary = Color.FromArgb(158, 255, 255, 255);
+    internal static readonly Color RowInactive = Color.FromArgb(184, 255, 255, 255);
+
+    private static readonly Windows.UI.ViewManagement.UISettings UiSettings = new();
+
+    internal static Color SurfaceFill(byte alpha)
+    {
+        try
+        {
+            if (!UiSettings.AdvancedEffectsEnabled)
+            {
+                var v = (byte)Math.Clamp(11 + (int)Math.Round(alpha * (244.0 / 255.0)), 0, 255);
+                return Color.FromArgb(255, v, v, (byte)Math.Min(255, v + 2));
+            }
+        }
+        catch { }
+        return Color.FromArgb(alpha, 255, 255, 255);
+    }
 
     private readonly Action _onFinish;
     private readonly Action? _onOpenAgents;
@@ -46,7 +63,7 @@ public sealed partial class OnboardingWindow : Window
     private ShortcutsDemoView? _shortcutsDemo;
     private OnboardingAccountPage? _accountPage;
     private OnboardingVoicePage? _voicePage;
-    private readonly List<(Border Row, Border Bar, FrameworkElement Icon, TextBlock Title)> _sceneRows = [];
+    private readonly List<(Border Row, FrameworkElement Icon, TextBlock Title)> _sceneRows = [];
 
     public OnboardingWindow(
         int startPage,
@@ -131,17 +148,13 @@ public sealed partial class OnboardingWindow : Window
     {
         var loop = t % 12.0;
         var activeIdx = Math.Min(2, (int)(loop / 4.0));
-        var frac = Math.Clamp((loop - activeIdx * 4.0) / 4.0, 0, 1);
         for (var i = 0; i < _sceneRows.Count; i++)
         {
             var isActive = i == activeIdx;
-            var (row, bar, icon, title) = _sceneRows[i];
-            row.Background = new SolidColorBrush(Color.FromArgb((byte)(isActive ? 23 : 0), 255, 255, 255));
-            bar.Width = isActive ? Math.Max(0, 300 * frac) : 0;
-            bar.Opacity = isActive ? 1 : 0;
-            var fg = new SolidColorBrush(isActive ? Colors.White : Secondary);
-            title.Foreground = fg;
-            if (icon is FontIcon fi) fi.Foreground = fg;
+            var (row, icon, title) = _sceneRows[i];
+            row.Background = new SolidColorBrush(isActive ? SurfaceFill(36) : Colors.Transparent);
+            title.Foreground = new SolidColorBrush(isActive ? Colors.White : RowInactive);
+            icon.Opacity = isActive ? 1.0 : 0.72;
         }
     }
 
