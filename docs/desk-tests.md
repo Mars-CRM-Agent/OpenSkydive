@@ -45,7 +45,7 @@ The runner works in this order:
 3. `hostq test plan` registers the steps; then each batch runs. A desktop batch waits its turn under
    `win-lock run` and gives the lock back within its worst case (at most 20 minutes, setup and teardown included); a
    batch that needs no desktop runs in session 0 without the lock. Events are read every 20 s and reported.
-4. Results, stills and recordings are copied back to `--out` (default `$TMPDIR/desk-runs/<run>`); `results.json` holds
+4. Each batch folder and the run's `out` folder (takes, stills, recordings) are copied back to `--out` (default `$TMPDIR/desk-runs/<run>`); `results.json` holds
    every step and the run's outcome.
 
 Exit codes: 0 every step passed or ran; 1 a step failed or was void; 2 refused by a check; 3 the run could not start.
@@ -58,7 +58,7 @@ Exit codes: 0 every step passed or ran; 1 a step failed or was void; 2 refused b
  "script": "voice-direct.ps1", "files": ["helper.js"],
  "needs": ["CHECKOUT", "SHA", "WIN_ROOT"], "vars": {"PORT": "18796"},
  "preflight": {"min_free_gib": 1, "leftovers": ["*{WIN_ROOT}\\voice-direct-*"],
-               "build": {"checkout": "{CHECKOUT}", "sha": "{SHA}", "exe": "{CHECKOUT}\\app.exe"},
+               "build": {"checkout": "{CHECKOUT}", "sha": "{SHA}", "exe": "{CHECKOUT}\\app.exe", "source": "app"},
                "visible": {"call": "Open-Page", "args": {}, "text": "多边形", "close": "Close-Page", "close_args": {}}},
  "fixtures": [{"ocr": "../fixtures/page-ocr.json", "text": "多边形"}],
  "stills": [{"png": "{STILL}", "text": "多边形"}],
@@ -102,7 +102,7 @@ Steps call these from `lib.ps1` instead of writing their own:
 - `Wait-DeskUntil { condition } <seconds>` polls; `Get-DeskMemory` reads free memory.
 
 The preflight in `entry.ps1` checks free memory, stops leftovers of earlier runs of the same test, checks the build
-(git HEAD and the exe), and, when `visible` is given, opens the test's window and reads it back with OCR. A failed
+(git HEAD, and an exe no older than the last commit to `build.source`), and, when `visible` is given, opens the test's window and reads it back with OCR. A failed
 preflight makes every step of the batch `void`, so an environment problem never reads as a product failure.
 
 ## The checks

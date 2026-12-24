@@ -2,7 +2,7 @@
 // Runs a desk test plan (docs/desk-tests.md): checks first, then each desktop batch under the shared desktop lock,
 // reporting every step through hostq (report.js). A test that fails a check is refused and never queues.
 //   node test/desk/run.js <plan.json> [--var K=V]... [--vars <local.json>] [--only <feature|step|seq,...>]
-//        [--check] [--owner <lock owner>] [--out <local folder>]
+//        [--check] [--owner <lock owner>] [--wait <seconds for the lock, default 21600>] [--out <local folder>]
 //   --check   only the checks (static and session 0), no lock, nothing reported
 // Exit: 0 every step passed or ran; 1 a step failed or was void; 2 refused by a check; 3 the run could not start.
 import { fileURLToPath } from "node:url";
@@ -77,7 +77,7 @@ for (const b of batches(plan)) {
   const tail = setInterval(() => { seen = feed(rep, readEvents(dir), seen); }, 20000);
   if (b.desktop) {
     const self = [process.execPath, join(here, "run.js"), "--inner", "--entry", entry, "--batch", winBatch, "--dir", dir, "--limit", String(limit)];
-    const code = await underLock(owner, self, { onLine: (l) => say(`  ${l}`) });
+    const code = await underLock(owner, self, { waitS: Number(opt("wait") ?? 21600), onLine: (l) => say(`  ${l}`) });
     say(`batch ${n} ended under the lock (exit ${code})`);
   } else {
     const r = winPs(`& ${psq(entry)} -Batch ${psq(winBatch)}`, { timeout: limit });
@@ -91,6 +91,10 @@ for (const b of batches(plan)) {
   const err = copyBack(dir, local);
   if (err) say(`copy back of ${dir}: ${err}`);
 }
+
+// Suites keep takes, stills and recordings in the run's out folder (shared by its batches): bring it back too.
+const outErr = copyBack(`${runDir}\\out`, local);
+if (outErr) say(`copy back of ${runDir}\\out: ${outErr}`);
 
 // 4. Outcome.
 const values = Object.values(results);

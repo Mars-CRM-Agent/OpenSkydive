@@ -44,7 +44,9 @@ function Test-DeskPreflight($spec) {
     if ("$head".Trim() -notlike "$($spec.build.sha)*") { return @{ ok = $false; note = "checkout is at $head, the plan wants $($spec.build.sha)" } }
     if ($spec.build.exe) {
       $made = (Get-Item $spec.build.exe -ErrorAction SilentlyContinue).LastWriteTime
-      $commit = [DateTime]::Parse((git -C $spec.build.checkout log -1 --format=%cI 2>$null))
+      # The newest commit that changed the app's sources (build.source), or the head commit when none is named.
+      $scope = if ($spec.build.source) { @('--', $spec.build.source) } else { @() }
+      $commit = [DateTime]::Parse((git -C $spec.build.checkout log -1 --format=%cI @scope 2>$null))
       if (-not $made -or $made -lt $commit) { return @{ ok = $false; note = "build $($spec.build.exe) is older than its commit ($made < $commit)" } }
     }
     $notes += "build at $("$head".Substring(0, 8))"
