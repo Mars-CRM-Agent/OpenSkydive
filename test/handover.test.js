@@ -20,7 +20,7 @@ test("the run waits, says so in the user's language, and goes on once the window
   const c = clock();
   const screens = ["captcha", "captcha", "captcha", "seller center", "seller center", "seller center"];
   let i = 0;
-  const out = await runHandover({ app: "msedge", reason: "点一下「确认是真人」" }, { run, signal: new AbortController().signal }, { ...c, read: async () => screens[Math.min(i++, screens.length - 1)] });
+  const out = await runHandover({ app: "msedge", reason: "点一下「确认是真人」" }, { agent: run, signal: new AbortController().signal }, { ...c, read: async () => screens[Math.min(i++, screens.length - 1)] });
   assert.match(out.text, /^ok: the user finished/);
   assert.deepEqual(lines[0], ["waiting", "请你完成验证，完成后自动继续"]);
   assert.equal(lines.at(-1)[0], "planning");
@@ -32,14 +32,14 @@ test("the user speaking ends the wait at once", async () => {
   const ctl = new AbortController();
   const c = clock();
   let reads = 0;
-  const out = await runHandover({ app: "Safari", reason: "tick I'm not a robot" }, { run, signal: ctl.signal }, { ...c, read: async () => { if (++reads === 3) ctl.abort(new Error("steered")); return "captcha"; } });
+  const out = await runHandover({ app: "Safari", reason: "tick I'm not a robot" }, { agent: run, signal: ctl.signal }, { ...c, read: async () => { if (++reads === 3) ctl.abort(new Error("steered")); return "captcha"; } });
   assert.match(out.text, /^cancelled/);
 });
 
 test("past five minutes the line says the task stays paused; at thirty the run ends paused, not failed", async () => {
   const { run, lines } = fakeRun();
   const c = clock();
-  const out = await runHandover({ app: "msedge", reason: "滑块验证" }, { run, signal: new AbortController().signal }, { ...c, read: async () => "captcha" });
+  const out = await runHandover({ app: "msedge", reason: "滑块验证" }, { agent: run, signal: new AbortController().signal }, { ...c, read: async () => "captcha" });
   assert.match(out.text, /^cancelled: the run paused/);
   assert.ok(lines.some(([s, m]) => s === "waiting" && m === "仍在等你验证，任务已暂停"));
   assert.equal(run.ended.ok, false);
@@ -51,7 +51,7 @@ test("past five minutes the line says the task stays paused; at thirty the run e
 test("a run asks the user at most three times", async () => {
   const { run } = fakeRun();
   run.handovers = 3;
-  const out = await runHandover({ reason: "x" }, { run }, { ...clock(), read: async () => "a" });
+  const out = await runHandover({ reason: "x" }, { agent: run }, { ...clock(), read: async () => "a" });
   assert.match(out.text, /^error: .*NOT DONE/);
   assert.equal(handoverLine("tick the box", "open it"), "Finish the check; I'll continue after");
 });
