@@ -152,7 +152,7 @@ final class LiveAudioInput: StreamingRecognizer, @unchecked Sendable {
         case "started":
             if let id = m.run_id { onEvent(.started(runID: id)) }
         case "error":
-            let text = PairedBarNames.neutral(localizedLookup(m.error ?? ""))
+            let text = PairedBarNames.neutral(localizedLookup(m.error ?? ""), serviceMessage: true)
             // A refused dispatch leaves the socket open; a refused session closes it.
             if m.code != nil { onEvent(.refused(text, code: m.code)); return true }
             queue.sync { over = true }
