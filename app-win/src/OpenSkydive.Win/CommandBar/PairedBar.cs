@@ -21,6 +21,8 @@ public static class PairedBar
     static DispatcherQueue? dispatcher;
     static CancellationTokenSource? cts;
     static string? session;
+    /// <summary>The visible bar was opened by a paired app (MarsBarWords).</summary>
+    public static bool Opened => session != null;
 
     public static event Action<PairRequest>? Pair;
     public static event Action<string>? PairClosed;

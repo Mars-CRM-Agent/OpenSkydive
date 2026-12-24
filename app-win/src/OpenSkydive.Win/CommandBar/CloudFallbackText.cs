@@ -17,9 +17,10 @@ public static class CloudFallbackText
 
     public static string Wrap(string answer, bool ok, JsonElement? fallback, JsonElement? billing)
     {
+        answer = MarsBarWords.Message(answer) ?? answer; // a paired app's bar names no live video vendor
         var reason = fallback is { } f && f.TryGetProperty("reason", out var r) && r.ValueKind == JsonValueKind.String
             ? (Reasons.Contains(r.GetString()) ? r.GetString()! : "error") : null;
-        var from = (fallback is { } f2 ? Str(f2, "from") : null) ?? Loc.T("Fallback_TheModel");
+        var from = MarsBarWords.Message(fallback is { } f2 ? Str(f2, "from") : null) ?? Loc.T("Fallback_TheModel");
         var to = fallback is { } f3 ? Str(f3, "to") : null;
         var hosted = fallback is { } f4 && f4.TryGetProperty("hosted", out var h) && h.ValueKind == JsonValueKind.True;
         var said = new List<string>();

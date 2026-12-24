@@ -63,7 +63,7 @@ public sealed partial class VoiceMenuCard : Grid
         rows.Children.Add(MenuRows.Separator());
         rows.Children.Add(MenuRows.Header(Loc.T("VoiceOutput_Header")));
         foreach (var v in VoiceOutput.Voices)
-            rows.Children.Add(MenuRows.Row(VoiceOutput.Title(v), VoiceOutput.Name == v.Name, () => { onClose(); VoiceOutput.Pick(v.Name); }, VoiceOutput.Detail(v)));
+            rows.Children.Add(MenuRows.Row(VoiceOutput.Title(v), VoiceOutput.Name == v.Name, () => { onClose(); VoiceOutput.Pick(v.Name); }, MarsBarWords.VoiceDetail(v)));
         VoiceOutput.Refresh();
 
         if (engine is not ("doubao") && LocalVoiceModels.ModelId(engine) is null)
