@@ -648,6 +648,7 @@
   <data name="Relay_NoService" xml:space="preserve"><value>Start the OpenSkydive service to manage relays here.</value></data>
   <data name="Relay_Empty" xml:space="preserve"><value>No relay yet. Add one with its base URL, API key and model, or let an agent set it up.</value></data>
   <data name="Relay_Add" xml:space="preserve"><value>Add a relay</value></data>
+  <data name="Relay_ConnectOpenAI" xml:space="preserve"><value>Connect OpenAI</value></data>
   <data name="Relay_AgentSetup" xml:space="preserve"><value>Let an agent set it up</value></data>
   <data name="Relay_AgentIntro" xml:space="preserve"><value>Paste this into Claude Code, Codex or any agent connected to OpenSkydive, with your relay's details in place of &lt;BASE_URL&gt;, &lt;API_KEY&gt; and &lt;MODEL&gt;. The agent adds the relay, tests it and switches to it.</value></data>
   <data name="Relay_CopyPrompt" xml:space="preserve"><value>Copy prompt</value></data>

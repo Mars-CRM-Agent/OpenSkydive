@@ -16,10 +16,10 @@ internal static class RelayDialog
 {
     static readonly string[] Formats = ["auto", "openai", "anthropic"];
 
-    /// <summary>Shows the dialog; true when something was saved.</summary>
-    public static async Task<bool> Show(XamlRoot xamlRoot, Uri service, RelayProvider? existing, List<string> names)
+    /// <summary>Shows the dialog; true when something was saved. When <paramref name="preset"/> is true, fields are pre-filled for a new entry.</summary>
+    public static async Task<bool> Show(XamlRoot xamlRoot, Uri service, RelayProvider? existing, List<string> names, bool preset = false)
     {
-        var editing = existing is not null;
+        var editing = existing is not null && !preset;
         var others = names.Where(n => n != existing?.Name).ToArray();
         var nameBox = WindowChrome.MakeMacTextField(existing?.Name ?? "", "my-relay", 260);
         nameBox.IsEnabled = !editing;

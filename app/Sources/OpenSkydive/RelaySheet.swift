@@ -20,6 +20,18 @@ struct RelayEdit: Identifiable {
     var others: [String] = []
 
     init(others: [String] = []) { self.others = others }
+    static func openai(others: [String]) -> RelayEdit {
+        var e = RelayEdit(others: others)
+        var name = "openai"
+        var n = 2
+        while others.contains(name) { name = "openai-\(n)"; n += 1 }
+        e.name = name
+        e.baseUrl = "https://api.openai.com/v1"
+        e.format = "openai"
+        e.model = "gpt-6.2-sol"
+        e.convention = "pixels"
+        return e
+    }
     init(_ p: RelayProvider, others: [String]) {
         self.others = others.filter { $0 != p.name }
         format = p.format ?? "openai"

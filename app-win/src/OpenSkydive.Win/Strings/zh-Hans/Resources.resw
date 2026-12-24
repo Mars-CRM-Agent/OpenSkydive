@@ -648,6 +648,7 @@
   <data name="Relay_NoService" xml:space="preserve"><value>启动 OpenSkydive 服务后即可在此管理中转站。</value></data>
   <data name="Relay_Empty" xml:space="preserve"><value>还没有中转站。填入 Base URL、API Key 和模型添加一个，或让 Agent 帮你配置。</value></data>
   <data name="Relay_Add" xml:space="preserve"><value>添加中转站</value></data>
+  <data name="Relay_ConnectOpenAI" xml:space="preserve"><value>接入 OpenAI</value></data>
   <data name="Relay_AgentSetup" xml:space="preserve"><value>让 Agent 配置</value></data>
   <data name="Relay_AgentIntro" xml:space="preserve"><value>把这段话粘贴到 Claude Code、Codex 或任何已连接 OpenSkydive 的 Agent，并把 &lt;BASE_URL&gt;、&lt;API_KEY&gt; 和 &lt;MODEL&gt; 换成你的中转站信息。Agent 会添加中转站、测试连通并切换过去。</value></data>
   <data name="Relay_CopyPrompt" xml:space="preserve"><value>复制提示词</value></data>

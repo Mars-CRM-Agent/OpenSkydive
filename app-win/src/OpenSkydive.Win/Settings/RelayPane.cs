@@ -67,11 +67,19 @@ internal static class RelayPane
             foreach (var p in relays) cards.Children.Add(Card(p));
         }
 
-        async Task Edit(RelayProvider? p)
+        async Task Edit(RelayProvider? p, bool preset = false)
         {
             if (root.XamlRoot is null) return;
-            try { if (await RelayDialog.Show(root.XamlRoot, supervisor.BaseUri, p, Names())) await Refresh(false); }
+            try { if (await RelayDialog.Show(root.XamlRoot, supervisor.BaseUri, p, Names(), preset)) await Refresh(false); }
             catch (Exception e) { CrashLog.Write("relay dialog", e); failure.Text = e.Message; }
+        }
+
+        RelayProvider OpenAIPreset()
+        {
+            var existing = Names();
+            var name = "openai";
+            for (var n = 2; existing.Contains(name); n++) name = $"openai-{n}";
+            return new RelayProvider { Name = name, BaseUrl = "https://api.openai.com/v1", Model = "gpt-6.2-sol", Convention = "pixels", Format = "openai", Key = "none" };
         }
 
         UIElement Card(RelayProvider p)
@@ -118,6 +126,7 @@ internal static class RelayPane
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         row.Children.Add(WindowChrome.MakeMacButton(Loc.T("Relay_Add"), async () => await Edit(null)));
+        row.Children.Add(WindowChrome.MakeMacButton(Loc.T("Relay_ConnectOpenAI"), async () => await Edit(OpenAIPreset(), preset: true)));
         row.Children.Add(WindowChrome.MakeMacButton(Loc.T("Relay_AgentSetup"), () =>
             agentBox.Visibility = agentBox.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible));
         row.Children.Add(failure);

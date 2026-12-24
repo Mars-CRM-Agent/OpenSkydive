@@ -29,6 +29,7 @@ struct RelayCardsSection: View {
             }
             HStack {
                 Button { editing = RelayEdit(others: names) } label: { Label("Add a relay", systemImage: "plus") }.buttonStyle(.borderedProminent)
+                Button { editing = RelayEdit.openai(others: names) } label: { Label("Connect OpenAI", systemImage: "key") }
                 Button { agentOpen.toggle() } label: { Label("Let an agent set it up", systemImage: "sparkles") }
                 Spacer()
                 if let failure { Text(verbatim: failure).font(.caption).foregroundStyle(.red) }
@@ -37,6 +38,7 @@ struct RelayCardsSection: View {
             .sheet(item: $editing, onDismiss: refresh) { RelaySheet(edit: $0, base: supervisor.baseURL) }
             .task {
                 if SettingsPane.initialSheet == "relay" { editing = RelayEdit(others: names) }
+                else if SettingsPane.initialSheet == "openai" { editing = RelayEdit.openai(others: names) }
                 await poll()
             }
             if agentOpen { agentPrompt }
@@ -50,6 +52,7 @@ struct RelayCardsSection: View {
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .textCase(nil)
+            .id("relays")
         } footer: {
             if let note = list?.planner_note { Text(verbatim: note).font(.caption).foregroundStyle(.orange) }
         }
