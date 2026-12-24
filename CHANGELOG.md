@@ -3,6 +3,19 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.53](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.53) - 2026-12-24
+
+### Improved
+
+- Tasks finish faster. When OpenSkydive can check the result of the last step directly in the app or on disk, it answers from that check instead of asking the model once more, and steps it already knows are sent together in one turn. A failed or doubtful step, or a new dialog, stops the rest of the turn; a step that sends, pays, deletes or confirms always runs on its own (#181).
+- If you added DeepSeek's official API yourself, planning starts right away: thinking is off by default for it, and you can still turn it up in the Agent menu (#221).
+
+### Fixed
+
+- Point marks no longer appear on every click or every "this" and "here" while OpenSkydive listens. Both point-mark switches in Settings are now off by default, and this update turns them off once; switch them back on in Settings if you want them (#220).
+- Signing in works even if creating your account on the website takes longer than 10 minutes, or OpenSkydive restarts meanwhile.
+- A spoken reply that would only repeat the previous one is no longer requested, so it no longer uses credits; what you hear is unchanged (#225).
+
 ## [v0.1.52](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.52) - 2026-12-24
 
 ### Fixed
