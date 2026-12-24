@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { buildBoard, bounds, spaceOf, textCorners } from "./board.js";
 import { bgAt, inkShare, nudgeTexts, placementWarnings } from "./check.js";
-import { keepInArea, dropCutAnswers } from "./keep-in.js";
+import { keepInArea, dropCutAnswers, cutQuestions } from "./keep-in.js";
 import { blanksOf, fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separateLabels, snapUnderlines } from "./place.js";
 import { lineBoxes, placeByQuestion, withoutPrintedStrokes } from "./place-question.js";
 import { snapItems } from "./snap.js";
@@ -35,7 +35,10 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   // Circles and underlines onto the printed words they mean (snap.js), in the items' own space.
   const w0 = Date.now(), words = look?.ocr ? await Promise.race([look.ocr, new Promise((r) => setTimeout(r, OCR_WAIT_MS, null))]) : null, ocrWait = Date.now() - w0;
   const kx = look?.norm ? 1000 / look.image.width : 1, ky = look?.norm ? 1000 / look.image.height : 1;
-  const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, grid: look?.grid });
+  // An item without a type that is only a choice's label ("C.", "(C)") and answers no question is the circle round
+  // that printed choice: a planner that left out every type got a green "C." written under the page (Mac, 2026-12-25).
+  if (Array.isArray(args.items)) args.items = args.items.map((it) => (it && typeof it === "object" && it.type == null && it.q == null && /^\s*[(（]?[A-H][.．、)）]\s*$/.test(String(it.text ?? "")) ? { ...it, type: "circle" } : it));
+  const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, grid: look?.grid, window: look?.windowImg });
   // A window that does not hold what the planner aimed at is not its page: no rule keeps to it (window-trust.js).
   const sx = look ? look.display.width / look.image.width : 1;
   const trusted = look ? windowHolds(look, snap.items, { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky }) : null;
@@ -63,6 +66,7 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   const area = look ? areaOf(lk) : null, fits = fitsOn(look);
   const inFigure = new Set(groups.flatMap((g) => [...g]));
   const cut = dropCutAnswers(texts, items, area);
+  for (const q of cutQuestions(words, lk, items, texts, area)) if (!cut.includes(q)) cut.push(q);
   for (let k = boxes.length - 1; k >= 0; k--) if (cut.includes(String(items[boxes[k].item]?.q)) && !texts.some((t) => t.item === boxes[k].item)) boxes.splice(k, 1);
   // Everything back inside the window first (keep-in.js), then figures and labels make way for each other there.
   const cleared = [...keepInArea(paths, texts, groups, area), ...clearFigures(paths, texts, groups, { area, fits }), ...clearLabels(paths, texts, { area, fits, axes: new Set(axesGroups(items).map((g) => Math.min(...g))), only: (t) => t.label === true || inFigure.has(t.item) })];

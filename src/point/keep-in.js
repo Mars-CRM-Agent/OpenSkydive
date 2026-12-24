@@ -74,3 +74,35 @@ export function dropCutAnswers(texts, items, area, { margin = 4 } = {}) {
   }
   return out;
 }
+
+/**
+ * Numbered questions whose printed line the area's bottom edge cuts, that the board wrote no answer for: the planner
+ * skipped them and then said every blank was filled (Mac long page, 2026-12-25: question 16 half under the window's
+ * edge). lines: the look's words in picture pixels; s: display points per picture pixel. Returns their numbers.
+ */
+export function cutQuestions(lines, look, items, texts, area, { margin = 4 } = {}) {
+  if (!area || !lines?.length || !look?.display || !look.image) return [];
+  const s = look.display.width / look.image.width, Y = (y) => look.display.y + y * s;
+  const said = new Set([...texts.map((t) => items[t.item]?.q), ...items.map((it) => it?.q)].filter((q) => q != null).map(String));
+  const on = (y0, y1) => texts.some((t) => { const b = box(textCorners(t)); return b.y1 > y0 && b.y0 < y1; });
+  const out = [], numbered = [];
+  for (const l of lines) {
+    const ts = l.tokens ?? [], m = /^(\d{1,2})[.．、]/.exec(String(ts[0]?.[0] ?? ""));
+    if (!m) continue;
+    const y0 = Math.min(...ts.map((t) => t[2])), y1 = Math.max(...ts.map((t) => t[2] + t[4]));
+    numbered.push({ q: Number(m[1]), x: ts[0][1], y0, y1 });
+    // A text written on that line answers it even without its number.
+    if (!said.has(m[1]) && Y(y1) >= area.y1 - margin && Y(y0) <= area.y1 && !on(Y(y0), Y(y1))) out.push(m[1]);
+  }
+  // A line cut in half is often not read at all: ink between the last numbered line and the edge, right under its
+  // number, is the next question's (its number one more).
+  const g = look.grid, last = numbered.sort((p, q) => p.y1 - q.y1).at(-1);
+  if (g && last && !out.length && !said.has(String(last.q + 1))) {
+    const edge = (area.y1 - look.display.y) / s, r0 = Math.ceil((last.y1 + 4) / g.cell), r1 = Math.floor(edge / g.cell) - 1;
+    const c0 = Math.floor(last.x / g.cell), c1 = Math.min(g.cols, c0 + 6);
+    let ink = false;
+    for (let r = Math.max(r0, r1 - 1); r <= r1 && !ink; r++) for (let c = c0; c < c1 && !ink; c++) ink = !!g.ink[r * g.cols + c];
+    if (ink && edge - last.y1 < (last.y1 - last.y0) * 4 && !on(Y(last.y1 + 2), area.y1)) out.push(String(last.q + 1));
+  }
+  return out;
+}

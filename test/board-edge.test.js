@@ -37,4 +37,6 @@ test("the next line's letter tops under a blank leave it whole; print close unde
   const view = (g) => ({ display: { x: 0, y: 0, width: 300, height: 120 }, image: { width: 300, height: 120 }, grid: g });
   assert.deepEqual(blanksOf(view(grid(68, 3))).map((b) => [b.x0, b.x1]), [[100, 250]]);
   assert.notDeepEqual(blanksOf(view(grid(58, 2))).map((b) => [b.x0, b.x1]), [[100, 250]]);
+  // Mac English page (2026-12-25): the next line's tops 7.5 px under the rule.
+  assert.deepEqual(blanksOf(view(grid(64.5, 2))).map((b) => [b.x0, b.x1]), [[100, 250]]);
 });

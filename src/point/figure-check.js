@@ -6,7 +6,9 @@
 //   arc:   an arc given by its centre and two points starts and ends on the corners or points drawn there;
 //   clear: a label (a shape's own words, or a short text in a figure) touches no stroke, point or other text, and
 //          no figure runs into the working written beside it;
-//   near:  a point's label is nearest its own point, by more than half a letter, and within two letter heights.
+//   near:  a point's label is nearest its own point, by more than half a letter, and within two letter heights;
+//   vertex: each of a polygon's letters (its labels) is nearer its own corner than any other corner of it (Mac,
+//          2026-12-25: A, B and F of a hexagon were moved inside it and to its left).
 import { figuresOf, shapeSides, unevenness } from "./figure.js";
 import { away, clashes, dotsOf, inkBox, pathHits } from "./labels.js";
 
@@ -92,5 +94,17 @@ export function checkFigures(items, board) {
     if (other) out.push({ rule: "near", item: t.item + 1, detail: `label "${t.lines[0]}" sits as near item ${other[0] + 1}'s point as its own` });
     else if (mine > t.size * 2) out.push({ rule: "near", item: t.item + 1, detail: `label "${t.lines[0]}" is ${Math.round(mine)} px from its point` });
   }
+  items.forEach((it, i) => {
+    if (it?.type !== "polygon" || !Array.isArray(it.labels)) return;
+    const p = paths.find((q) => q.item === i && q.closed), mine = texts.filter((t) => t.item === i);
+    if (!p) return;
+    const corners = p.pts.slice(0, -1);
+    it.labels.slice(0, corners.length).forEach((name, k) => {
+      const t = name && mine.find((x) => x.lines[0] === String(name));
+      if (!t) return;
+      const b = inkBox(t), own = away(b, corners[k]), j = corners.findIndex((c, n) => n !== k && away(b, c) < own - t.size * 0.3);
+      if (j >= 0) out.push({ rule: "vertex", item: i + 1, detail: `label "${name}" sits nearer corner ${it.labels[j] ?? j + 1} than its own` });
+    });
+  });
   return out;
 }

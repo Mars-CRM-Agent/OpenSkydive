@@ -20,7 +20,10 @@
   "byQ": {
    "3": "3.5|7/2",
    "4": "y=2x-1"
-  }
+  },
+  "circles": [
+   "B"
+  ]
  },
  "geometry": {
   "say": "把第1题的图画出来，并写出解题过程",
@@ -64,7 +67,10 @@
    "4": "4|-4|m=-4",
    "5": "15π",
    "6": "55"
-  }
+  },
+  "circles": [
+   "C"
+  ]
  },
  "english": {
   "say": "帮我批注这页英语：把答案写在空格旁边，圈出意思是 very tired 的词，划出主旨句",
@@ -78,13 +84,19 @@
    "circle on exhausted",
    "underline main idea"
   ],
-  "sentence": { "from": "The garden taught", "to": "food." },
+  "sentence": {
+   "from": "The garden taught",
+   "to": "food."
+  },
   "worked": "started (past), watered (a past habit: the passage is told in the past; the first key said 'water' and was corrected after run 1), bigger (comparative), the most important (superlative). 'exhausted' means very tired. Main idea: 'The garden taught us that patience is the most important thing in growing food.'",
   "blanks": [
    "started",
    "watered",
    "bigger",
    "the most important"
+  ],
+  "circles": [
+   "exhausted"
   ]
  },
  "long": {
@@ -133,5 +145,6 @@
    "15": "16",
    "16": "4"
   }
- }
+ },
+ "_circles": "circles: the printed words a circle must ring (its nearest word starts with it, within 20 px), added 2026-12-25 after Mac m21 blanks-1 left question 7's C unringed"
 }

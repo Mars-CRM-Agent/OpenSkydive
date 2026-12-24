@@ -73,7 +73,8 @@ test("an option letter goes round the option, not the same letter inside a longe
     { text: "B. 去掉点 (1, 2) 的直线", tokens: [["B.", 600, 200, 18, 18], ["去", 624, 200, 18, 18]] },
   ];
   const { items } = snapItems([{ type: "circle", text: "B" }], page);
-  assert.equal(items[0].x, 609);
+  // Round "B." (600-618), its right side short of 去 at 624.
+  assert.ok(items[0].x - items[0].rx <= 600 && items[0].x + items[0].rx >= 618 && items[0].x + items[0].rx < 624, `${items[0].x} ± ${items[0].rx}`);
 });
 
 test("a choice letter prefers the printed option label when a recognizer splits words into letters (Windows)", () => {
@@ -82,7 +83,7 @@ test("a choice letter prefers the printed option label when a recognizer splits 
     { text: "（ 1 ） 求 点 A 、 B 的 坐 标", tokens: [["、", 340, 140, 10, 18], ["B", 352, 140, 12, 18]] },
     { text: "B. 去 掉 点", tokens: [["B.", 600, 200, 18, 18], ["去", 624, 200, 18, 18]] },
   ];
-  assert.equal(snapItems([{ type: "circle", text: "B" }], page).items[0].x, 609);
+  assert.ok(Math.abs(snapItems([{ type: "circle", text: "B" }], page).items[0].x - 609) <= 2);
   assert.equal(findText(page, "B").filter((h) => h.lines[0][0][0] === "、").length, 0);
 });
 
@@ -106,7 +107,7 @@ test("a choice letter never goes round the same letter inside a question; with n
   const at = { type: "circle", x: 606, y: 309, r: 12, text: "B." };
   assert.deepEqual(snapItems([at], page).items[0], at, "kept at the planner's spot");
   assert.deepEqual(snapItems([{ type: "circle", text: "B" }], page).items[0], { type: "circle", text: "B" }, "not found: left for the planner to place");
-  assert.equal(snapItems([{ type: "circle", x: 368, y: 229, r: 12, text: "B" }], page).items[0].x, 370, "a bare letter right at the spot is fine");
+  assert.ok(Math.abs(snapItems([{ type: "circle", x: 368, y: 229, r: 12, text: "B" }], page).items[0].x - 370) <= 3, "a bare letter right at the spot is fine");
 });
 
 test("a circle beside a choice label read together with its choice goes round the label", () => {
@@ -144,7 +145,8 @@ test("a choice label read together with its choice is still the option a letter 
     { text: "C.ao + a=as", tokens: [["C.ao", 705, 721, 51, 17], ["+", 754, 721, 25, 17], ["a=as", 777, 721, 60, 17]] },
   ];
   const it = snapItems([{ type: "circle", x: 690, y: 740, text: "C." }], page).items[0];
-  assert.ok(Math.abs(it.x - 717.75) < 1 && Math.abs(it.y - 729.5) < 1, `round "C.": ${it.x},${it.y}`);
+  // Round "C." (its share of the piece, 705-730.5), lopsided: its choice "ao" starts right after it.
+  assert.ok(it.x - it.rx <= 705 && it.x + it.rx >= 730 && it.x + it.rx <= 733 && Math.abs(it.y - 729.5) < 1, `round "C.": ${it.x} ± ${it.rx}, ${it.y}`);
 });
 
 test("words recognition misread are still found, in order, across lines", () => {

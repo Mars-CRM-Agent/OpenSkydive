@@ -10,7 +10,10 @@ const key = (s) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[^\p
 /** {pass, why, rows: [share of each row underlined], colours} for `want` {from, to}; null when there is no sentence. */
 export function underlineCheck(lines, paths, want, look) {
   if (!want) return null;
-  const flat = lines.flatMap((l) => l.tokens), hit = findText(lines, want.from)[0];
+  // Only the front window's words (snap.js): another app's words beside the page are no row of its sentence.
+  const sc = look.display.width / look.image.width, w = look.window && { x0: (look.window.x - look.display.x) / sc, y0: (look.window.y - look.display.y) / sc, x1: (look.window.x + look.window.width - look.display.x) / sc, y1: (look.window.y + look.window.height - look.display.y) / sc };
+  const inWin = (t) => !w || (t[1] + t[3] / 2 >= w.x0 && t[1] + t[3] / 2 <= w.x1 && t[2] + t[4] / 2 >= w.y0 && t[2] + t[4] / 2 <= w.y1);
+  const flat = lines.flatMap((l) => l.tokens).filter(inWin), hit = findText(lines, want.from)[0];
   const a = hit ? flat.indexOf(hit.lines[0][0]) : -1;
   const b = a < 0 ? -1 : flat.findIndex((t, k) => k > a && key(t[0]) === key(want.to));
   if (a < 0 || b < 0 || b - a > 60) return { pass: false, why: "sentence not found in the page's text", rows: [], colours: [] };

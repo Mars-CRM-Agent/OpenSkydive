@@ -108,6 +108,10 @@ const TICK = /^[−-]?\d+(\.\d+)?$/;
 
 export function clearLabels(paths, texts, { area = null, only = null, axes = null, fits = () => true } = {}) {
   const moved = [], dropped = new Set(), dots = dotsOf(paths), corners = cornersOf(paths, dots);
+  // Each vertex letter has its own corner, by text: a polygon's labels are one item, and keyed by item all six took
+  // the first one's corner and were pulled round it (Mac hexagon, 2026-12-25: A, B and F inside and left of it).
+  const vtx = new Map(), pt = (t) => vtx.get(t) ?? dots.get(t.item), has = (t) => pt(t) != null;
+  const others = (t) => [...[...dots].filter(([i]) => i !== t.item).map(([, d]) => d), ...[...vtx].filter(([o]) => o !== t).map(([, d]) => d)];
   // A vertex's letter written as text (not a point's label) belongs to the corner nearest it, within two letter
   // heights: it is placed by that corner, as a point's label by its point ("A" inside the square, 2026-12-24).
   // Not an axes' label ("O" is the origin, not a vertex: as one, every tick of those axes read as
@@ -116,30 +120,37 @@ export function clearLabels(paths, texts, { area = null, only = null, axes = nul
     if (dots.has(t.item) || t.of === "axes" || !VERTEX.test(t.lines[0]?.trim() ?? "") || t.lines.length !== 1 || t.seated || (only && !only(t))) continue;
     const b = inkBox(t), m = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
     const near = corners.map((q) => [q, Math.hypot(q[0] - m[0], q[1] - m[1])]).sort((a, z) => a[1] - z[1])[0];
-    if (near && near[1] <= t.size * 2) dots.set(t.item, near[0]);
+    if (near && near[1] <= t.size * 2) vtx.set(t, near[0]);
   }
   // Points' labels first: they have one place to be, by their point; an angle's or an arc's label then keeps off them.
-  const order = [...texts.filter((t) => dots.has(t.item)), ...texts.filter((t) => !dots.has(t.item) && t.of === "angle"), ...texts.filter((t) => !dots.has(t.item) && t.of !== "angle")];
+  const order = [...texts.filter(has), ...texts.filter((t) => !has(t) && t.of === "angle"), ...texts.filter((t) => !has(t) && t.of !== "angle")];
   for (const t of order) {
     if (!isLabel(t) || t.seated || (only && !only(t))) continue;
     // A label of axes may touch its own ticks where it was put; once it moves, it touches nothing, its own axes
     // included ("O" moved onto the y axis, 2026-12-24).
     // The label at another spot never clashes with itself where it was; a point's label goes first and does not
     // make way for an angle's or an arc's label that moves after it (they keep off it then).
-    const rest = texts.filter((o) => o !== t && !(dots.has(t.item) && isLabel(o) && !dots.has(o.item) && !o.seated && (o.label === true || (only && only(o)))));
+    const rest = texts.filter((o) => o !== t && !(has(t) && isLabel(o) && !has(o) && !o.seated && (o.label === true || (only && only(o)))));
     // Crossing a figure's side or another text reads worse than touching an arc: it counts twice.
     const hit = (x, y) => { const c = clashes({ ...t, x, y }, paths, rest); return c.paths.reduce((n, p) => n + (outlines(p) ? 2 : 1), 0) + 2 * c.texts.length; };
-    const c0 = clashes(t, paths, texts, { axes }), d0 = dots.get(t.item), b0 = inkBox(t);
-    const astray = d0 && [...dots].some(([i, d]) => i !== t.item && away(b0, d) <= away(b0, d0) + t.size * 0.5);
+    const c0 = clashes(t, paths, texts, { axes }), d0 = pt(t), b0 = inkBox(t);
+    const astray = d0 && others(t).some((d) => away(b0, d) <= away(b0, d0) + t.size * 0.5);
     // A point's or a vertex's label inside a figure reads as something in it: it goes outside.
-    const shut = d0 && inFigure([(b0.x0 + b0.x1) / 2, (b0.y0 + b0.y1) / 2], paths, t.item);
+    // (A polygon's own letters count its own outline: they are its item.)
+    const self = vtx.has(t) ? -1 : t.item;
+    const shut = d0 && inFigure([(b0.x0 + b0.x1) / 2, (b0.y0 + b0.y1) / 2], paths, self);
     if (!c0.paths.length && !c0.texts.length && !astray && !shut) continue;
+    // A point's or a vertex's label too big for the room by its point (between an angle's small arc and an arc round
+    // the same corner, Mac 2026-12-25) tries smaller sizes before it settles on touching a stroke.
+    const size0 = t.size, tries = [];
+    for (const z of [1, 0.85, 0.7]) {
+    t.size = Math.round(size0 * z * 10) / 10;
     const w = textWidth(t.lines[0], t.size), inside = (x, y) => !area || (x >= area.x0 && y >= area.y0 && x + w <= area.x1 && y + t.size * 1.2 <= area.y1);
     const ink = inkBox(t), bw = ink.x1 - ink.x0, bh = ink.y1 - ink.y0;
     const was = inkBox(t), ok = (x, y) => inside(x, y) && fits(inkBox({ ...t, x, y }), was);
     // A point's label stays nearest its point; any other label nearest where it was.
     const own = paths.filter((p) => p.item === t.item), xs = own.flatMap((p) => p.pts.map((q) => q[0])), ys = own.flatMap((p) => p.pts.map((q) => q[1]));
-    const dot = dots.get(t.item) ?? null;
+    const dot = pt(t) ?? null;
     // Any other label keeps to the side of its own mark it was put on (an angle's 150° stays in the angle, not
     // across the vertex inside the polygon): a spot on the far side costs more than any spot on the near side.
     const mid = (b) => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2], ctr = xs.length ? [xs.reduce((a, v) => a + v, 0) / xs.length, ys.reduce((a, v) => a + v, 0) / ys.length] : null;
@@ -147,13 +158,13 @@ export function clearLabels(paths, texts, { area = null, only = null, axes = nul
     const home = t.at ? [t.at[0] - (ink.x1 - ink.x0) / 2 + (t.x - ink.x0), t.at[1] - (ink.y1 - ink.y0) / 2 + (t.y - ink.y0)] : [t.x, t.y];
     const side = (b) => { if (!ctr) return 0; const m0 = mid(inkBox({ ...t, x: home[0], y: home[1] })), m1 = mid(b); return (m0[0] - ctr[0]) * (m1[0] - ctr[0]) + (m0[1] - ctr[1]) * (m1[1] - ctr[1]) < 0 ? FAR : 0; };
     // Labels stand outside the figures they name (a vertex letter inside the hexagon read as another point's, 2026-12-24).
-    const inFig = (b) => (inFigure(mid(b), paths, t.item) ? 1 : 0);
+    const inFig = (b) => (inFigure(mid(b), paths, self) ? 1 : 0);
     const cost = (x, y) => {
       if (!dot) return Math.hypot(x - home[0], y - home[1]) + side(inkBox({ ...t, x, y }));
       // A point's label is read as the label of the nearest point: one nearer another point ("(1, 2)" beside
       // "(0, 1)", 2026-12-24) costs more than any spot nearer its own.
       const b = inkBox({ ...t, x, y }), mine = away(b, dot);
-      return mine + ([...dots].some(([i, d]) => i !== t.item && away(b, d) <= mine + t.size * 0.5) ? FAR : 0);
+      return mine + (others(t).some((d) => away(b, d) <= mine + t.size * 0.5) ? FAR : 0);
     };
     // A point's label is tried right around its point (its box at growing gaps in 16 directions); any other
     // label around where it was meant to be.
@@ -188,6 +199,12 @@ export function clearLabels(paths, texts, { area = null, only = null, axes = nul
       if (best?.n === 0 && best.far === 0) break;
     }
     const c1 = cost(t.x, t.y), n1 = hit(t.x, t.y), f1 = (c1 >= FAR ? 2 : 0) + inFig(inkBox(t));
+    tries.push({ z: t.size, best, c1, n1, f1, tick });
+    if (!dot || tick || (best?.n === 0 && best.far === 0)) break;
+    }
+    const pick = tries.find((r) => r.best?.n === 0 && r.best.far === 0) ?? tries[0];
+    t.size = pick.z;
+    const { best, c1, n1, f1, tick } = pick;
     // ("1" by the point (0, 1) whose label took its spot moved up beside "2" and read as 12, 2026-12-24.)
     if (tick && !(best?.n === 0 && best.far === 0) && n1 > 0) { dropped.add(t); moved.push(t.item); continue; }
     if (best && (best.far < f1 || (best.far === f1 && (best.n < n1 || (best.n === n1 && best.c < c1 - t.size * 0.5))))) { t.x = Math.round(best.x * 10) / 10; t.y = Math.round(best.y * 10) / 10; moved.push(t.item); }

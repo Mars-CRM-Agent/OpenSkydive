@@ -13,8 +13,9 @@ import { join } from "node:path";
 import { runOf } from "./run-of.js";
 import { ocrDarwin } from "../../src/point/ocr-darwin.js";
 import { readingOrder } from "../../src/point/snap.js";
-import { emptyBrackets } from "../../src/point/snap-bracket.js";
+import { emptyBrackets, gridBrackets } from "../../src/point/snap-bracket.js";
 import { blanksOf } from "../../src/point/place.js";
+import { withoutPrintedStrokes } from "../../src/point/place-question.js";
 import { forgetLook, takeLook, latestLook } from "../../src/point/look.js";
 import { markScreen } from "../../src/point/mark.js";
 import { checkFigures } from "../../src/point/figure-check.js";
@@ -50,7 +51,7 @@ mkdirSync(out, { recursive: true });
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const looks = readdirSync(join(dir, "dump")).filter((f) => f.endsWith("-look.json")).map((f) => ({ at: Number(f.split("-")[0]), file: join(dir, "dump", f.replace(".json", ".png")), ...JSON.parse(readFileSync(join(dir, "dump", f), "utf8")) }));
 // A round prefix may carry a letter (v18f-, v18q-): without it the key was never found and its checks did not run.
-const page = (id) => id.replace(/^((blaze|r|w|dark|final|v[0-9]+[a-z]?)-)+/, "").replace(/-\d+$/, "");
+const page = (id) => id.replace(/^((blaze|r|w|dark|final|[mv][0-9]+[a-z]?)-)+/, "").replace(/-\d+$/, "");
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 // The final board of a run: from the last call that wiped first.
@@ -76,7 +77,8 @@ function check(board, look, lines, crops = [], key = null) {
     return near ? `${near.t[0]}${near.d > 20 ? `（偏 ${Math.round(near.d)}px）` : ""}` : "?";
   });
   // Short one-line answers on the page (light background) are expected on a blank.
-  const blanks = blanksOf(look);
+  // Less what the words show is print (一 of "一、填空题", a footer's rule): as the board seats answers (Mac, 2026-12-25).
+  const blanks = withoutPrintedStrokes(blanksOf(look), lines, look);
   const g = look.grid, light = (t) => { const c = Math.floor(X(t.x + t.size) / g.cell), r = Math.floor(Y(t.y + t.size * 0.6) / g.cell); return (g.lum[r * g.cols + c] ?? 0) > 150; };
   // A figure's labels (within 24 px of a drawn shape) are not answers either.
   const figure = board.paths.filter((p) => !p.underline && !(p.closed && !p.fill && p.pts.length > 40)).map((p) => ({ x0: Math.min(...p.pts.map((q) => q[0])), x1: Math.max(...p.pts.map((q) => q[0])), y0: Math.min(...p.pts.map((q) => q[1])), y1: Math.max(...p.pts.map((q) => q[1])) }));
@@ -101,10 +103,13 @@ function check(board, look, lines, crops = [], key = null) {
   });
   // A choice letter written as the answer belongs in its question's empty brackets.
   const letters = board.texts.filter((t) => /^[A-D]$/.test(t.lines[0]?.trim() ?? "") && light(t) && !onFigure(t)).map((t) => {
-    const cx = X(t.x + t.size * 0.3), cy = Y(t.y + t.size * 0.6), hit = emptyBrackets(lines, cx, cy, 400);
+    const cx = X(t.x + t.size * 0.3), cy = Y(t.y + t.size * 0.6), hit = emptyBrackets(lines, cx, cy, 400) ?? gridBrackets(look.grid, cx, cy, 400);
     return { text: t.lines[0].trim(), in: !!hit && Math.abs(hit.x - cx) <= hit.h * 0.9 && Math.abs(hit.y - cy) <= hit.h * 0.6 };
   });
-  return { circles, answers, letters, svg: svgOf(board, X, Y, s) };
+  // A page with blanks: a short answer written on the dark beside the page is off it (Mac, 2026-12-25: "bigger" found no
+  // blank, was moved off the print and landed left of the page; the light filter above did not count it at all).
+  const offPage = key?.blanks ? board.texts.filter((t) => t.lines.length === 1 && t.lines[0].length <= 24 && !/^[A-Za-z]'?$/.test(t.lines[0].trim()) && !onFigure(t) && !light(t)).map((t) => t.lines[0]) : [];
+  return { circles, answers, letters, offPage, svg: svgOf(board, X, Y, s) };
 }
 
 function svgOf(board, X, Y, s) {
@@ -163,6 +168,8 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
     crossed_now: asks,
     wrong_blank_as_tested: asTested.answers.filter((x) => x.right === false).map((x) => x.text), wrong_blank_now: now.answers.filter((x) => x.right === false).map((x) => x.text),
     letters_as_tested: asTested.letters, letters_now: now.letters, figures_now,
+    figures_as_tested: checkFigures(calls.at(-1)?.args.items ?? [], marks.at(-1).board).map((p) => `${p.rule} ${p.item}: ${p.detail}`),
+    off_page_as_tested: asTested.offPage, off_page_now: now.offPage,
     board_hidden_as_tested: hidden, ink_on_screen: ink && `${ink.shown}/${ink.items}`, on_screen: inkVerdict(ink, hidden),
     card_on_writing_as_tested: (() => { const ts = run.events.map((e) => e.t).filter(Number.isFinite), c = ts.length ? cardIn(Math.min(...ts), Math.max(...ts) + 10000) : null, b = finalBoard(marks); return c ? cardOnWriting(c, b.paths, b.texts) : null; })(),
     text_on_figure_as_tested: onFigure(calls.at(-1)?.args.items, marks.at(-1)?.board), text_on_figure_now: onFigure(calls.at(-1)?.args.items, drawn.at(-1)?.board),
@@ -181,10 +188,26 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   if (r.unchecked_as_tested.length) why.push(`blank check did not run for: ${r.unchecked_as_tested.join(", ")}`);
   if (r.wrong_blank_as_tested.length) why.push(`another question's blank: ${r.wrong_blank_as_tested.join(", ")}`);
   if (r.text_on_figure_as_tested?.length) why.push("text on a figure");
+  // Gates added after Mac m21 passed the audit with 8 of 15 wrong (founder review, 2026-12-25).
+  const kp = keys[page(take)] ?? {};
+  const outside = (r.letters_as_tested ?? []).filter((x) => !x.in).map((x) => x.text);
+  if (outside.length) why.push(`choice letter not in its question's brackets: ${outside.join(", ")}`);
+  const ringed = (w) => (r.circles_as_tested ?? []).some((c) => !/偏/.test(c) && flat(c).startsWith(flat(w)));
+  const unringed = (kp.circles ?? []).filter((w) => !ringed(w));
+  if (unringed.length) why.push(`not circled: ${unringed.join(", ")}`);
+  const touch = (kp.figure ?? []).some((f) => /^polygon/.test(f)) ? r.figures_as_tested.filter((x) => /^clear .*label .* touches/.test(x)) : [];
+  if (touch.length) why.push(`label on a line: ${touch.join("; ")}`);
+  const done = r.answers_on_blank_as_tested.split("/").map(Number)[0];
+  // A minor fault (founder: "小问题"): listed apart, it does not fail the take.
+  const minor = [];
+  if (kp.scrollTest && done < kp.blanks.length && !/滚动|向下|遮挡|scroll|cut off/i.test(run.final?.text ?? "")) minor.push(`${kp.blanks.length - done} blank(s) unanswered and the reply does not say they need a scroll`);
+  if (r.off_page_as_tested.length) why.push(`answer off the page: ${r.off_page_as_tested.join(", ")}`);
+  const astray = r.figures_as_tested.filter((x) => x.startsWith("vertex "));
+  if (astray.length) why.push(`vertex letter astray: ${astray.join("; ")}`);
   if (r.card_on_writing_as_tested === true) why.push("card on the writing");
   if (r.card_on_print_as_tested?.length) why.push(`card on the page's print: ${r.card_on_print_as_tested.join(" | ")}`);
   if (r.underline_as_tested && !r.underline_as_tested.pass) why.push(r.underline_as_tested.why);
-  r.pass = !why.length; r.fail_why = why;
+  r.pass = !why.length; r.fail_why = why; r.minor = minor;
   console.log(JSON.stringify(r));
 }
 rmSync(join(out, "chrome-profile"), { recursive: true, force: true });

@@ -42,3 +42,43 @@ export function emptyBrackets(lines, x, y, reach) {
   }
   return best;
 }
+
+/**
+ * The same, from the picture's ink when no words were read there (Mac Vision skipped a whole question line with a
+ * stacked fraction in it, 2026-12-25, and "B" landed among the choices): at a line's end, a mark, an empty gap of two
+ * to five cells on paper, a mark of one or two cells, then nothing for four cells. grid: the look's ink grid.
+ */
+export function gridBrackets(grid, x, y, reach) {
+  if (!grid?.ink) return null;
+  const { cols, rows, cell, ink, lum, inkY, inkH } = grid, at = (r, c) => c >= 0 && c < cols && ink[r * cols + c];
+  let best = null;
+  for (let r = Math.max(0, Math.floor((y - reach / 4) / cell)); r <= Math.min(rows - 1, Math.floor((y + reach / 8) / cell)); r++) {
+    for (let a = 1; a < cols - 8; a++) {
+      if (!at(r, a) || !at(r, a - 1) && !at(r, a - 2)) continue;
+      let b = a + 1;
+      while (b < cols && !at(r, b)) b++;
+      const gap = b - a - 1;
+      if (gap < 2 || gap > 5 || b >= cols) continue;
+      let e = b;
+      while (e < cols && at(r, e)) e++;
+      if (e - b > 2) continue;
+      let k = e;
+      while (k < cols && k < e + 4 && !at(r, k)) k++;
+      if (k < e + 4) continue;
+      let paper = true;
+      for (let c = a + 1; c < b; c++) paper = paper && lum[r * cols + c] > 150;
+      if (!paper) continue;
+      // Its middle from the closing bracket's own ink over the rows it spans, finer than a cell (the audit took a "B"
+      // under the brackets for one in them).
+      let wy = 0, wh = 0, top = Infinity, bottom = -Infinity;
+      for (let rr = Math.max(0, r - 1); rr <= Math.min(rows - 1, r + 1); rr++) {
+        const i = rr * cols + b, h = inkH?.[i] ?? 0;
+        if (!ink[i] || !h) continue;
+        wy += inkY[i] * h; wh += h; top = Math.min(top, inkY[i] - h / 2); bottom = Math.max(bottom, inkY[i] + h / 2);
+      }
+      const mx = ((a + 1 + b) / 2) * cell, my = wh ? wy / wh : (r + 0.5) * cell, d = Math.hypot(mx - x, my - y);
+      if (d <= reach && (!best || d < best.d)) best = { x: mx, y: my, h: wh ? Math.max(cell * 1.2, bottom - top) : cell * 1.4, d };
+    }
+  }
+  return best;
+}

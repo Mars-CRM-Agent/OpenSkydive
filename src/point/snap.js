@@ -6,7 +6,7 @@
 // - an underline with text goes under that text, one stroke per printed line it spans; without text, it goes under
 //   the printed line it was drawn on, from the first to the last word it covers.
 // Items on axes, and circles far from any word, keep their coordinates.
-import { emptyBrackets } from "./snap-bracket.js";
+import { emptyBrackets, gridBrackets } from "./snap-bracket.js";
 import { findLoose } from "./snap-loose.js";
 import { findApprox, mergeUnderlines, rowBoxes, wholeSentence } from "./snap-sentence.js";
 import { missingChoice } from "./snap-option.js";
@@ -89,10 +89,16 @@ function findExact(lines, text) {
  * Items with circles and underlines moved onto the printed words. ocr: the look's lines in picture pixels; toItem /
  * fromItem convert between picture pixels and the items' space. Returns {items, snapped} (snapped: item numbers).
  */
-export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fromItem = (v) => v, fromItemY = fromItem, grid = null } = {}) {
+export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fromItem = (v) => v, fromItemY = fromItem, grid = null, window: win = null } = {}) {
   if (!Array.isArray(items) || !ocr?.length) return { items, snapped: [] };
   const lines = readingOrder(ocr.filter((l) => l.tokens?.length));
   const all = lines.flatMap((l) => l.tokens);
+  // A sentence runs on through the words of the front window only: another app's words beside the page fell between
+  // its rows in reading order, so "The garden taught us that patience is" read as no sentence's start and was
+  // underlined to the blank only (Mac settings window beside Safari, 2026-12-25). The page outside that window
+  // (or no window) reads all words.
+  const inWin = (t) => !win || (t[1] + t[3] / 2 >= win.x && t[1] + t[3] / 2 <= win.x + win.w && t[2] + t[4] / 2 >= win.y && t[2] + t[4] / 2 <= win.y + win.h);
+  const seq = all.filter(inWin), flatOf = (ts) => (ts.every((t) => seq.includes(t)) ? seq : null);
   const out = [], snapped = [], spans = [];
   const segmentsOf = (parts) => parts.map((p) => { const yy = toItemY(p.y + p.h + Math.max(2, p.h * 0.12)); return [[toItem(p.x), yy], [toItem(p.x + p.w), yy]]; });
   items.forEach((it, i) => {
@@ -131,8 +137,16 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       }
       if (!target) return out.push(it);
       const padX = Math.max(6, target.h * 0.35), padY = Math.max(5, target.h * 0.4);
+      // Each side no further than the gap to the next printed word on its row (the ring round "B." ran over 去, round
+      // "C." over a⁶: Mac, 2026-12-25): a lopsided ring keeps clear of both.
+      const row = all.filter((t) => Math.abs(t[2] + t[4] / 2 - (target.y + target.h / 2)) < target.h * 0.6);
+      // (A label read together with its choice, "C.ao", has its choice right after it: no gap.)
+      const joined = row.some((t) => t[1] <= target.x + 1 && t[1] + t[3] > target.x + target.w + 2);
+      const gapR = joined ? 0 : Math.min(Infinity, ...row.map((t) => t[1] - (target.x + target.w)).filter((g) => g >= -1));
+      const gapL = Math.min(Infinity, ...row.map((t) => target.x - (t[1] + t[3])).filter((g) => g >= -1));
+      const pr = Math.min(padX, Math.max(2, gapR * 0.8)), pl = Math.min(padX, Math.max(2, gapL * 0.8));
       const { r: _r, ...rest } = it;
-      out.push({ ...rest, x: toItem(target.x + target.w / 2), y: toItemY(target.y + target.h / 2), rx: toItem(target.w / 2 + padX), ry: toItem(target.h / 2 + padY) });
+      out.push({ ...rest, x: toItem(target.x + (target.w + pr - pl) / 2), y: toItemY(target.y + target.h / 2), rx: toItem((target.w + pl + pr) / 2), ry: toItem(target.h / 2 + padY) });
       snapped.push(i + 1);
       return;
     }
@@ -144,8 +158,8 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
         const hits = findText(lines, it.text);
         const pick = !drawn ? hits[0] : hits.sort((a, b) => Math.abs(box(a.lines[0]).y - y) - Math.abs(box(b.lines[0]).y - y))[0];
         // The whole sentence it starts, one stroke per printed row (snap-sentence.js).
-        const range = pick && wholeSentence(all, pick.lines, it.text);
-        if (range) { parts = rowBoxes(all, range); spans.push({ i: out.length, range }); } else if (pick) parts = pick.lines.map(box);
+        const flat = pick && flatOf(pick.lines.flat()), range = flat && wholeSentence(flat, pick.lines, it.text);
+        if (range) { parts = rowBoxes(flat, range); spans.push({ i: out.length, range }); } else if (pick) parts = pick.lines.map(box);
       } else {
         const line = lines.map((l) => box(l.tokens)).filter((b) => y >= b.y - b.h * 0.2 && y <= b.y + b.h * 1.8 && b.x < Math.max(fx, tx) && b.x + b.w > Math.min(fx, tx))
           .sort((a, b) => Math.abs(a.y + a.h - y) - Math.abs(b.y + b.h - y))[0];
@@ -156,8 +170,8 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
           const row = lines.filter((l2) => { const bb = box(l2.tokens); return Math.abs(bb.y + bb.h / 2 - mid) < Math.min(bb.h, line.h) * 0.5; }).flatMap((l2) => l2.tokens);
           const covered = row.filter((t) => t[1] + t[3] / 2 >= Math.min(fx, tx) && t[1] + t[3] / 2 <= Math.max(fx, tx));
           // A sentence it starts runs on to its end (snap-sentence.js), as an underline with text does.
-          const range = covered.length ? wholeSentence(all, [covered], covered.map((t) => t[0]).join(" ")) : null;
-          if (range && range[1] > all.indexOf(covered.at(-1))) { parts = rowBoxes(all, range); spans.push({ i: out.length, range }); } else if (covered.length) parts = [box(covered)];
+          const flat = covered.length ? flatOf(covered) : null, range = flat && wholeSentence(flat, [covered], covered.map((t) => t[0]).join(" "));
+          if (range && range[1] > flat.indexOf(covered.at(-1))) { parts = rowBoxes(flat, range); spans.push({ i: out.length, range }); } else if (covered.length) parts = [box(covered)];
         }
       }
       if (!parts?.length) return out.push(it);
@@ -169,15 +183,18 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
     // A choice letter written as the answer goes in its question's empty brackets nearby.
     if ((it.type ?? "text") === "text" && placed && /^\s*[A-H]\s*$/.test(String(it.text ?? ""))) {
       const size = fromItem(fin(it.size) ? it.size : 16);
-      const at = emptyBrackets(lines, fromItem(it.x) + size * 0.3, fromItemY(it.y) + size * 0.6, Math.max(160, size * 8));
+      const bx = fromItem(it.x) + size * 0.3, by = fromItemY(it.y) + size * 0.6, reach = Math.max(160, size * 8);
+      const at = emptyBrackets(lines, bx, by, reach) ?? gridBrackets(grid, bx, by, reach);
       if (at) {
-        out.push({ ...it, x: toItem(at.x - size * 0.3), y: toItemY(at.y - size * 0.6), fixed: true });
+        // As tall as the brackets' line and centred in them: a letter set by its own (larger) size ran onto ")" (Mac, 2026-12-25).
+        const z = Math.min(size, at.h * 1.15);
+        out.push({ ...it, ...(z < size && { size: toItem(z) }), x: toItem(at.x - z * 0.34), y: toItemY(at.y - z * 0.6), fixed: true });
         snapped.push(i + 1);
         return;
       }
     }
     out.push(it);
   });
-  mergeUnderlines(out, spans, all, segmentsOf);
+  mergeUnderlines(out, spans, seq, segmentsOf);
   return { items: out, snapped };
 }

@@ -26,8 +26,9 @@ export function blanksOf(look) {
     let c = 0;
     while (c < g.cols) {
       // Print in the cell below counts only when it starts close under the line: the tops of the next line's letters
-      // 8 picture pixels and more below it (tight line spacing) leave the blank whole.
-      const far = (k) => g.inkY[(r + 1) * g.cols + k] - g.inkH[(r + 1) * g.cols + k] - g.inkY[r * g.cols + k] >= 8;
+      // 7 picture pixels and more below it (tight line spacing) leave the blank whole (Mac English page, 2026-12-25:
+      // at 7.5 px, "the most important" found 64 of its 150 pixels and ran over "(important)").
+      const far = (k) => g.inkY[(r + 1) * g.cols + k] - g.inkH[(r + 1) * g.cols + k] - g.inkY[r * g.cols + k] >= 7;
       const thin = (k) => rule(r, k) && !at(r - 1, k) && (!at(r + 1, k) || far(k) || (rule(r + 1, k) && !at(r + 2, k)));
       if (!thin(c)) { c++; continue; }
       let e = c;
@@ -92,7 +93,10 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
       const right = l.x1 <= b.x + 4 * k;
       const sameLine = right ? l.y >= b.y - b.h * 0.4 && l.y <= b.y + b.h + 10 * k : l.y >= b.y + b.h * 0.3 && l.y <= b.y + b.h + 10 * k;
       if (l.x1 < b.x - 30 * k && !sameLine) return;
-      const d = Math.abs(l.y - (b.y + b.h * 0.8)) + Math.max(0, l.x0 - b.x) * 0.3 + Math.max(0, b.x - l.x1) * 0.05 + (below ? 40 * k : 0);
+      // A blank the block covers only at one end is less likely its own than one it spans (Mac, 2026-12-25: "watered",
+      // its top on its own blank, went to the next one down, 13 px of which ran under its end).
+      const ov = Math.max(0, Math.min(l.x1, b.x + b.w) - Math.max(l.x0, b.x)), miss = l.x1 > b.x + 4 * k ? (1 - ov / Math.max(1, l.x1 - l.x0)) * 30 * k : 0;
+      const d = Math.abs(l.y - (b.y + b.h * 0.8)) + Math.max(0, l.x0 - b.x) * 0.3 + Math.max(0, b.x - l.x1) * 0.05 + (below ? 40 * k : 0) + miss;
       if (!best || d < best.d) best = { i, l, d };
     });
     if (!best) continue;

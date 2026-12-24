@@ -111,5 +111,10 @@ export function withoutPrintedStrokes(blanks, lines, look) {
   const words = lines.flatMap((l) => l.tokens).map((t) => ({ x0: X(t[1]), x1: X(t[1] + t[3]), y0: Y(t[2]), y1: Y(t[2] + t[4]) }));
   const inWords = (b) => words.filter((w) => b.y > w.y0 - 2 && b.y < w.y1 - (w.y1 - w.y0) * 0.25)
     .reduce((n, w) => n + Math.max(0, Math.min(b.x1, w.x1) - Math.max(b.x0, w.x0)), 0) >= (b.x1 - b.x0) * 0.5;
-  return blanks.filter((b) => !inWords(b) && !strokes.some((c) => b.y >= c.y0 - 2 && b.y <= c.y1 + 2 && Math.min(b.x1, c.x1) - Math.max(b.x0, c.x0) >= (b.x1 - b.x0) * 0.6));
+  // ... unless the recognizer read the blank itself: a dash token at the rule's left end, the rule three times as wide
+  // (Mac English page, 2026-12-25: "were ____ (big)" read as "-" plus a "（big）" box reaching back over the blank, and
+  // "bigger" found no blank and was moved off the page).
+  const dashes = lines.flatMap((l) => l.tokens).filter((t) => /^[-_—–−－]+$/.test(String(t[0]))).map((t) => ({ x0: X(t[1]), x1: X(t[1] + t[3]), y0: Y(t[2]), y1: Y(t[2] + t[4]) }));
+  const read = (b) => dashes.some((d) => Math.abs(d.x0 - b.x0) <= d.y1 - d.y0 && b.y > d.y0 - 4 && b.y < d.y1 + 4 && b.x1 - b.x0 >= 3 * (d.x1 - d.x0));
+  return blanks.filter((b) => !(inWords(b) && !read(b)) && !strokes.some((c) => b.y >= c.y0 - 2 && b.y <= c.y1 + 2 && Math.min(b.x1, c.x1) - Math.max(b.x0, c.x0) >= (b.x1 - b.x0) * 0.6));
 }
