@@ -18,7 +18,9 @@ export function underlineCheck(lines, paths, want, look) {
   const b = a < 0 ? -1 : flat.findIndex((t, k) => k > a && key(t[0]) === key(want.to));
   if (a < 0 || b < 0 || b - a > 60) return { pass: false, why: "sentence not found in the page's text", rows: [], colours: [] };
   const s = look.display.width / look.image.width, X = (x) => (x - look.display.x) / s, Y = (y) => (y - look.display.y) / s;
-  const strokes = paths.filter((p) => p.underline).flatMap((p) => p.pts.slice(1).map((q, i) => ({ x0: Math.min(X(p.pts[i][0]), X(q[0])), x1: Math.max(X(p.pts[i][0]), X(q[0])), y: (Y(p.pts[i][1]) + Y(q[1])) / 2, color: p.color })));
+  // A stroke shows half its width past each end point (round caps): a short last row ("food.", Windows v21) read 89%
+  // from the centreline while the line on the screen covered the word whole.
+  const strokes = paths.filter((p) => p.underline).flatMap((p) => { const c = (p.width ?? 3) / 2 / s; return p.pts.slice(1).map((q, i) => ({ x0: Math.min(X(p.pts[i][0]), X(q[0])) - c, x1: Math.max(X(p.pts[i][0]), X(q[0])) + c, y: (Y(p.pts[i][1]) + Y(q[1])) / 2, color: p.color })); });
   const colours = new Set(), rows = rowBoxes(flat, [a, b]).map((r) => {
     // Strokes under this row: between its middle and two of its heights below its top.
     const under = strokes.filter((st) => st.y >= r.y + r.h * 0.5 && st.y <= r.y + r.h * 2 && st.x1 > r.x && st.x0 < r.x + r.w);

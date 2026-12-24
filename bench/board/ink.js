@@ -43,9 +43,12 @@ export function inkCheck(drawn, before, board, display, { tol = 90 } = {}) {
     for (let y = Math.max(0, y0); y < Math.min(drawn.h, y1); y += 1)
       for (let x = Math.max(0, x0); x < Math.min(drawn.w, x1); x += 1) {
         area += 1;
-        if (!near(drawn, x, y, col, tol)) continue;
+        // A glyph's anti-aliased strokes rarely reach its full colour: a 14 px "1" tick label on the Windows still (v21,
+        // 2026-12-25) had 3 pixels within 90 of white and read as missing while plainly on screen.
+        const t = b.kind === "text" ? Math.max(tol, 150) : tol;
+        if (!near(drawn, x, y, col, t)) continue;
         const [bx, by] = [Math.min(before.w - 1, Math.round(x * before.w / drawn.w)), Math.min(before.h - 1, Math.round(y * before.h / drawn.h))];
-        if (!near(before, bx, by, col, tol)) hits += 1;
+        if (!near(before, bx, by, col, t)) hits += 1;
       }
     if (hits < Math.max(4, area * 0.005)) missing.push(n);
   });
