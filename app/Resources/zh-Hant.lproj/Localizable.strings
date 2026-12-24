@@ -834,6 +834,7 @@
 "Start the OpenSkydive service to manage relays here." = "啟動 OpenSkydive 服務後即可在此管理中轉站。";
 "No relay yet. Add one with its base URL, API key and model, or let an agent set it up." = "還沒有中轉站。填入 Base URL、API 金鑰和模型新增一個，或讓 Agent 幫你設定。";
 "Add a relay" = "新增中轉站";
+"Connect OpenAI" = "接入 OpenAI";
 "Let an agent set it up" = "讓 Agent 設定";
 "Relays and custom APIs" = "中轉站與自訂 API";
 "In use for clicks" = "用於點按定位";
