@@ -120,7 +120,7 @@ function Save-DeskStill([string]$Path) {
 }
 
 # Screen recording on the GPU (desktop duplication into NVENC); stopped with q so the file is finalised.
-function Start-DeskRecording([string]$File, [string]$Ffmpeg = 'ffmpeg.exe') {
+function Start-DeskRecording([string]$Path, [string]$Ffmpeg = 'ffmpeg.exe') {
   $psi = New-Object System.Diagnostics.ProcessStartInfo $Ffmpeg, "-loglevel error -f lavfi -i ddagrab=output_idx=0:framerate=30:draw_mouse=1 -vf hwdownload,format=bgra -c:v h264_nvenc -preset p5 -rc constqp -qp 22 -g 30 -y `"$Path`""
   $psi.UseShellExecute = $false; $psi.RedirectStandardInput = $true; $psi.CreateNoWindow = $true
   $rec = [System.Diagnostics.Process]::Start($psi)
