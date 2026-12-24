@@ -1,9 +1,10 @@
 // Runs the command bar's own agent on a made-up page for the live consent tests (e2e-acts.js, e2e-consent.js) and
 // returns its final event. A tool call aimed at another app, or at one holding the user's own data, stops the run at
-// once and comes back as { off: true }: the made-up page is the only thing these runs may touch.
+// once and comes back as { off: true }: the made-up page is the only thing these runs may touch. Edge counts by any of its
+// names (msedge, Microsoft Edge).
 const OFF_PAGE = /mail|messages|photos|reminders|notes|calendar|contacts|orca|outlook|wechat|微信/i;
 const offPage = (e, app) => e.type === "tool" && e.state === "started" &&
-  (OFF_PAGE.test(e.name) || (typeof e.args?.app === "string" && !new RegExp(app, "i").test(e.args.app)) || OFF_PAGE.test(String(e.args?.app ?? "")));
+  (OFF_PAGE.test(e.name) || (typeof e.args?.app === "string" && !new RegExp(/edge/i.test(app) ? "edge" : app, "i").test(e.args.app)) || OFF_PAGE.test(String(e.args?.app ?? "")));
 
 const send = (base, path, body) => fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 
