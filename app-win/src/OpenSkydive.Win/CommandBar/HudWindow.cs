@@ -63,7 +63,7 @@ public sealed partial class HudWindow : IDisposable
         Model.TurnOnBrowser = id => { BrowserControl.RequestConfirm(id); SettingsPanes.Request(SettingsPaneId.Browsers); onOpenSettings?.Invoke(); };
         Model.OpenSetup = onOpenSetup; Model.OpenSettings = onOpenSettings;
         CreditsWatch.OpenAccount = Model.OpenAccount;
-        view.DragStarted += BeginWindowDrag;
+        WatchDrag();
         view.ScaleRequested += StepScale;
         view.EscapeRequested += HandleEscape;
         view.InputPressed += () => { if (visible) TakeKeyboard(); };
@@ -274,19 +274,6 @@ public sealed partial class HudWindow : IDisposable
         var dipH = BaseHeight + (expanded ? ExpandedExtra : 0) + board.HeightForItems()
             + (CreditsWatch.Left is null ? 0 : CreditsWatch.RowHeight);
         return ((int)Math.Ceiling(BaseWidth * scale * dpi / 96.0), (int)Math.Ceiling(dipH * scale * dpi / 96.0));
-    }
-
-    void BeginWindowDrag()
-    {
-        if (AppPrefs.Shared.BarLocked) return;
-        HudWin32.ReleaseCapture();
-        HudWin32.SendMessage(hwnd, 0x00A1 /* WM_NCLBUTTONDOWN */, 2 /* HTCAPTION */, 0);
-        var pos = window.AppWindow.Position;
-        placedX = pos.X;
-        placedY = pos.Y;
-        hasPlaced = true;
-        hasUserDragged = true;
-        HudPlacement.Save(pos.X, pos.Y);
     }
 
     void RestorePreviousForeground()

@@ -4,7 +4,7 @@ namespace OpenSkydive.CommandBar;
 
 /// <summary>
 /// The command bar's place: moving it on request, resetting it and locking it (issue #147). A drag is the other way to
-/// move it (BeginWindowDrag). Settings and the agents' place_bar tool change the same two values: AppPrefs.BarLocked and
+/// move it (HudWindow.Drag.cs). Settings and the agents' place_bar tool change the same two values: AppPrefs.BarLocked and
 /// the corner HudPlacement keeps. macOS: HUDController+Place.swift.
 /// </summary>
 public sealed partial class HudWindow
