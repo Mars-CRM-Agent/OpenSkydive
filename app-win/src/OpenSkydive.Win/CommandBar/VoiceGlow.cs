@@ -32,6 +32,14 @@ public sealed partial class VoiceGlow : Grid
     double lastRenderTime;
     bool reducedMotion;
     bool hooked;
+    TextBlock[] shielded = [];
+
+    /// <summary>
+    /// Text drawn over the glow: under each one the glow is dimmed as far as its colour needs to keep 4.5:1 over the
+    /// glass (<see cref="GlowShield"/>), so a bright lobe never washes out the words. Colours, shape and motion elsewhere
+    /// are unchanged.
+    /// </summary>
+    public void Shield(params TextBlock[] texts) => shielded = texts;
 
     public VoiceGlow()
     {
@@ -88,6 +96,21 @@ public sealed partial class VoiceGlow : Grid
         if (frame.Presence > 0.002) canvas.Invalidate();
     }
 
+    void ShieldText(double w, double h)
+    {
+        double sx = w / renderer.BufferWidth, sy = h / renderer.BufferHeight;
+        foreach (var text in shielded)
+        {
+            if (text.Visibility != Visibility.Visible || text.ActualWidth <= 0 || string.IsNullOrEmpty(text.Text)) continue;
+            if (text.Foreground is not SolidColorBrush ink) continue;
+            Rect box;
+            try { box = text.TransformToVisual(this).TransformBounds(new Rect(0, 0, text.ActualWidth, text.ActualHeight)); }
+            catch (ArgumentException) { continue; } // not in the same tree yet
+            GlowShield.Apply(renderer.Bytes, renderer.BufferWidth, renderer.BufferHeight, sx, sy,
+                box.Left, box.Top, box.Right, box.Bottom, LiquidGlassLook.ReadableGrey, BarInk.MaxBackdropGrey(ink.Color));
+        }
+    }
+
     void OnCreateResources(CanvasControl sender, CanvasCreateResourcesEventArgs args)
     {
         // A new device invalidates the bitmap; it is recreated on the next draw.
@@ -101,6 +124,7 @@ public sealed partial class VoiceGlow : Grid
         if (w <= 0 || h <= 0 || frame.Presence <= 0.002) return;
 
         renderer.Render(frame, w, h);
+        ShieldText(w, h);
         CanvasBitmap? image = bitmap;
         if (image == null || renderer.Resized)
         {
