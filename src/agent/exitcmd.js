@@ -20,7 +20,8 @@ const CJK_TARGET = "(?:语音模式|語音模式|语音输入|語音輸入|语�
 const CJK_VOICE = new RegExp(`^(?:${CJK_WORDS})${CJK_TARGET}$`, "u");
 // "退出语音" / "结束语音": "关闭语音" and "停止语音" stay the voice-feedback switch (voicecmd.js), checked first.
 const CJK_VOICE_WORD = /^(?:退出|结束|結束)(?:语音|語音)$/u;
-const APP_NAMES = "openskydive|open sky dive|opensky dive|open skydive|skydive|sky dive";
+// Speech engines also write the name as "opens skydive" (Mars Voice, 2026-12-25 bench).
+const APP_NAMES = "openskydive|open sky dive|opensky dive|open skydive|opens skydive|opens sky dive|skydive|sky dive";
 const CJK_APP = new RegExp(`^(?:退出|关闭|关掉|關閉|關掉|结束|結束)(?:${APP_NAMES.replace(/ /g, "")}|整个应用|整個應用|整个程序|整個程式)(?:应用|應用|程序|程式|app)?$`, "u");
 
 const EN_HEAD = /^(?:(?:ok|okay|alright|all right|hey|please|no|just|ok then|okay then)\s+)+/;

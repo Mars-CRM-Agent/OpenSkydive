@@ -138,16 +138,21 @@ function judge(c, rep, { lines, said, watch, take, alive, left, pid }) {
   // exit can be an earlier take whose model check answered late, which the app drops.
   const quit = said.findIndex((l) => / voice exit /.test(l));
   const heardAfter = quit >= 0 && said.slice(quit + 1).some((l) => / take heard /.test(l));
-  const planned = lines.filter((l) => / status planning/.test(l)).map(at);
+  // Each run's first and last status. A check that answered just before the exit can start a run a few ms after it;
+  // the exit must stop that one too. A run started well after the exit, or any run still going, fails the case.
+  const runs = new Map();
+  for (const l of lines) { const m = / agent (\S+) status (\w+)/.exec(l); if (m) runs.set(m[1], { first: runs.get(m[1])?.first ?? at(l), last: m[2] }); }
+  const ended = (r) => /^(stopped|done|error)$/.test(r.last);
   const stopped = lines.some((l) => / status stopped/.test(l));
   const gone = exit ? watch.find((x) => x.t >= at(exit) - 50 && x.windows.length === 0) : null;
   const after = gone ? watch.filter((x) => x.t > gone.t) : [];
   const stayedGone = after.every((x) => x.windows.length === 0);
   const micAfter = (gone ? [gone, ...after] : watch.slice(-1)).some((x) => x.mic);
-  const runAfter = exit ? planned.some((t) => t > at(exit)) : false;
+  const runAfter = exit ? [...runs.values()].some((r) => r.first > at(exit) + 500 || (r.first > at(exit) && !ended(r))) : false;
+  const runLeft = [...runs.values()].some((r) => !ended(r));
   const residueLeft = !!(left.app || left.helpers);
   let ok;
-  if (c.expect === "voice") ok = !!exit && !!gone && stayedGone && alive && !heardAfter && !runAfter && (!c.running || stopped) && !residueLeft;
+  if (c.expect === "voice") ok = !!exit && !!gone && stayedGone && alive && !heardAfter && !runAfter && !runLeft && !residueLeft;
   else if (c.expect === "app") ok = !!exit && !alive && !residueLeft;
   else ok = !exit && !!intent && /instruction/.test(intent) && !residueLeft;
   return {
@@ -155,7 +160,7 @@ function judge(c, rep, { lines, said, watch, take, alive, left, pid }) {
     // From the exit answer (the final words) to the bar gone: the part this change owns, without speech endpointing.
     afterAnswerMs: gone && exit ? gone.t - at(exit) : null, pid,
     intent: intent ? /agent intent (.*)/.exec(intent)?.[1].slice(0, 100) ?? null : null,
-    exitAnswered: !!exit, heardAfter, barGone: !!gone, stayedGone, alive, micAfter, runAfter, stopped, residue: residueLeft ? left : null,
+    exitAnswered: !!exit, heardAfter, barGone: !!gone, stayedGone, alive, micAfter, runAfter, runLeft, stopped, residue: residueLeft ? left : null,
     heard: said.filter((l) => / take heard | voice exit /.test(l)).map((l) => l.slice(11, 120)), // the app's side: what it heard
     log: lines.filter((l) => /voice:|intent|status|tool started/.test(l)).map((l) => l.slice(11, 23) + l.slice(29, 150)),
   };

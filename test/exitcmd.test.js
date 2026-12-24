@@ -12,7 +12,7 @@ test("a bare exit word ends this voice session", () => {
 });
 
 test("only naming OpenSkydive quits the app", () => {
-  for (const s of ["退出 OpenSkydive", "退出OpenSkydive。", "关闭 Open Sky Dive", "quit OpenSkydive", "Exit open sky dive.", "close OpenSkydive app", "退出整个应用"]) {
+  for (const s of ["退出 OpenSkydive", "退出OpenSkydive。", "关闭 Open Sky Dive", "quit OpenSkydive", "Exit open sky dive.", "close OpenSkydive app", "退出整个应用", "退出 opens skydive。"]) {
     assert.equal(exitCommand(s), "app", s);
   }
 });

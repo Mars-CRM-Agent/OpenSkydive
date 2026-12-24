@@ -10,11 +10,11 @@
 // is decoded whole, so the only partial is "…" while the user speaks, then is_final with the text.
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { asrText } from "./asr-text.js";
+import { asrText, vocabularyEcho } from "./asr-text.js";
 
 const SAMPLE_RATE = 16000;
 const VAD_WINDOW = 512;
-let sherpa = null, recognizer = null, mode = "online", vadConfig = null;
+let sherpa = null, recognizer = null, mode = "online", vadConfig = null, hotwords = "";
 const streams = new Map();
 
 function send(msg) { process.send?.(msg); }
@@ -23,6 +23,7 @@ function load({ runtime, mode: m = "online", modelConfig, vad, numThreads = 2 })
   const require = createRequire(join(runtime, "node_modules", "openskydive-voice.cjs"));
   sherpa = require("sherpa-onnx-node");
   mode = m;
+  hotwords = modelConfig?.qwen3Asr?.hotwords ?? "";
   const common = { featConfig: { sampleRate: SAMPLE_RATE, featureDim: 80 }, modelConfig: { ...modelConfig, numThreads, provider: "cpu", debug: 0 },
     decodingMethod: "greedy_search" };
   if (mode === "offline") {
@@ -66,7 +67,8 @@ function decodeSegments(sid, s) {
     const stream = recognizer.createStream();
     stream.acceptWaveform({ samples: seg.samples, sampleRate: SAMPLE_RATE });
     recognizer.decode(stream);
-    const text = asrText(recognizer.getResult(stream).text);
+    const heard = asrText(recognizer.getResult(stream).text);
+    const text = vocabularyEcho(heard, hotwords) ? "" : heard;
     if (text) { result(sid, s, text, true); s.segment += 1; }
     s.speaking = false;
   }
