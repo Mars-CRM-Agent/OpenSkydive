@@ -78,6 +78,7 @@ function RunCase($c, $rep) {
   Start-Sleep -Seconds 2
   $left = @(Apps | ForEach-Object { "$($_.Name) $($_.ProcessId)" })
   Apps | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Get-Process CalculatorApp -ErrorAction SilentlyContinue | Stop-Process -Force # the one this case opened: other tests need the desktop
   $crash = Join-Path $appDir "crash.log"
   [pscustomobject]@{ label = $Label; case = $c.id; rep = $rep; expect = $c.expect; t0 = $t0; alive = $alive; residue = $left
     watch = $watch; log = @($lines); app = @(if (Test-Path $crash) { Get-Content $crash -Encoding UTF8 | Where-Object { $_ -match "voice:" } }) }
