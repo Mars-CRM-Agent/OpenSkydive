@@ -13,7 +13,7 @@ using Windows.Graphics.Imaging;
 
 namespace OpenSkydive.FitTests;
 
-/// <summary>`--out dir [--lang en-US|zh-Hans|zh-Hant|long] [--shots 1366x768@125,…] [--text-scale n] [--page name]`; exit code 1 when anything is cut.</summary>
+/// <summary>`--out dir [--lang en-US|zh-Hans|zh-Hant|long] [--shots 1366x768@125,…] [--text-scale n] [--page name|notice]`; exit code 1 when anything is cut.</summary>
 public partial class App : Application
 {
     private readonly Grid _stage = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
@@ -21,6 +21,8 @@ public partial class App : Application
     private readonly StringBuilder _log = new();
     private Window? _window;
     private string _out = ".";
+    private string[] _shots = [];
+    private int _checks, _bad, _badOffered;
 
     public App() => InitializeComponent();
 
@@ -37,6 +39,8 @@ public partial class App : Application
 
     private async Task<int> RunAll()
     {
+        // A closed notice is reported as seen: nothing listens on this port, so no real service hears of it.
+        Environment.SetEnvironmentVariable("OPENSKYDIVE_PORT", "9");
         // Off every screen and never activated, so a run does not disturb whoever uses the PC.
         _window = new Window { Content = new Grid { Children = { new Canvas { Opacity = 0, Children = { _probe } }, _stage } } };
         _window.AppWindow.MoveAndResize(new RectInt32(-20000, -20000, 1100, 760));
@@ -44,9 +48,8 @@ public partial class App : Application
         _window.AppWindow.Show(activateWindow: false);
 
         var langs = (Option("--lang") ?? "en-US,zh-Hans,zh-Hant,long").Split(',');
-        var shots = (Option("--shots") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+        _shots = (Option("--shots") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
         var sizes = Screen.All.GroupBy(s => s.Page(1000, 688)).ToList();
-        int checks = 0, bad = 0, badOffered = 0;
         _log.AppendLine($"text scale {new Windows.UI.ViewManagement.UISettings().TextScaleFactor * 100:0} %");
         foreach (var lang in langs)
         {
@@ -67,33 +70,40 @@ public partial class App : Application
                 {
                     (_stage.Width, _stage.Height) = size.Key;
                     await Settle();
-                    var check = new ClipCheck(_stage, _probe);
-                    check.Run();
-                    if (check.Issues.Count > 0)
-                    {
-                        // Only what stays cut counts: a page may still be one layout pass from its final sizes here.
-                        await Task.Delay(120);
-                        await Settle();
-                        check = new ClipCheck(_stage, _probe);
-                        check.Run();
-                    }
-                    var offered = size.Where(s => s.Offered).Select(s => s.Name).ToList();
-                    var names = string.Join(" ", offered.Count > 0 ? offered : size.Select(s => s.Name));
-                    checks++;
-                    if (check.Issues.Count > 0) { bad++; if (offered.Count > 0) badOffered++; }
-                    _log.AppendLine($"{(check.Issues.Count > 0 ? "FAIL" : "ok  ")} {(offered.Count > 0 ? "offered" : "beyond ")} {lang,-7} {state.Name,-20} {size.Key.W:0}x{size.Key.H:0} text={check.TextShrink:0.00}{(check.Scrolls ? " scrolls" : "")} [{names}]");
-                    foreach (var issue in check.Issues.Distinct().Take(8)) _log.AppendLine("       " + issue);
-                    if (size.FirstOrDefault(s => shots.Contains(s.Name)) is { } shot)
-                    {
-                        await Task.Delay(350); // the icon file and a button's state change arrive after the layout
-                        await Save($"{lang}_{state.Name}_{shot.Name.Replace('@', '_')}");
-                    }
+                    await Judge(lang, state.Name, size.ToList());
                 }
                 win.Close();
             }
+            await RunNotices(lang);
         }
-        _log.AppendLine($"{checks} layouts, {bad} with something cut, {badOffered} of them at a scale Windows offers");
-        return badOffered == 0 ? 0 : 1;
+        _log.AppendLine($"{_checks} layouts, {_bad} with something cut, {_badOffered} of them at a scale Windows offers");
+        return _badOffered == 0 ? 0 : 1;
+    }
+
+    /// <summary>Checks the stage as it is laid out now, for the screens that give it this size.</summary>
+    private async Task Judge(string lang, string name, List<Screen> screens, Func<IEnumerable<string>>? more = null)
+    {
+        List<string> issues = [];
+        ClipCheck check = null!;
+        // Only what stays cut counts: a page may still be one layout pass from its final sizes the first time.
+        for (var round = 0; round < 2 && (round == 0 || issues.Count > 0); round++)
+        {
+            if (round > 0) { await Task.Delay(120); await Settle(); }
+            check = new ClipCheck(_stage, _probe);
+            check.Run();
+            issues = [.. check.Issues.Distinct(), .. more?.Invoke() ?? []];
+        }
+        var offered = screens.Where(s => s.Offered).Select(s => s.Name).ToList();
+        var names = string.Join(" ", offered.Count > 0 ? offered : screens.Select(s => s.Name));
+        _checks++;
+        if (issues.Count > 0) { _bad++; if (offered.Count > 0) _badOffered++; }
+        _log.AppendLine($"{(issues.Count > 0 ? "FAIL" : "ok  ")} {(offered.Count > 0 ? "offered" : "beyond ")} {lang,-7} {name,-20} {_stage.Width:0}x{_stage.Height:0} text={check.TextShrink:0.00}{(check.Scrolls ? " scrolls" : "")} [{names}]");
+        foreach (var issue in issues.Take(8)) _log.AppendLine("       " + issue);
+        if (screens.FirstOrDefault(s => _shots.Contains(s.Name)) is { } shot)
+        {
+            await Task.Delay(350); // the icon file and a button's state change arrive after the layout
+            await Save($"{lang}_{name}_{shot.Name.Replace('@', '_')}");
+        }
     }
 
     private async Task Settle()

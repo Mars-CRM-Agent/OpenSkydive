@@ -15,7 +15,7 @@ Native WinUI 3 desktop app for OpenSkydive on Windows 10 (19041+) and Windows 11
 | `src/OpenSkydive.Win/Settings/` | Sidebar settings window and config/requirements panes |
 | `src/OpenSkydive.Win/Onboarding/` | First-run pages; `OnboardingFit.cs` fits them to small windows and large text |
 | `src/OpenSkydive.Win/Strings/` | `.resw` localization tables (`en-US`, `zh-Hans`, `zh-Hant`) |
-| `tests/OnboardingFitTests/` | Lays out the first-run pages at every display scale and fails when something is cut |
+| `tests/OnboardingFitTests/` | Lays out the first-run pages and the notice window at every display scale and fails when something is cut |
 
 ## Build
 
