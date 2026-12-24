@@ -6,7 +6,9 @@ namespace OpenSkydive.CommandBar;
 /// Dragging the command bar by its capsule (issue #147). The window follows the pointer while the button is down and
 /// stops, and its place is saved, when the button comes up. It used to hand the drag to Windows (WM_NCLBUTTONDOWN with
 /// HTCAPTION); that move loop could start as if the button were already up, follow the pointer until the next click,
-/// carry that click's drag past the lock and save the place one drag late. A locked bar starts no drag.
+/// carry that click's drag past the lock and save the place one drag late. A locked bar starts no drag. Under liquid
+/// glass the window moves itself from the press (<see cref="GlassDrag"/>, issue #161), so the desktop copy never
+/// trails it, and its end settles the place here.
 /// </summary>
 public sealed partial class HudWindow
 {
@@ -19,14 +21,24 @@ public sealed partial class HudWindow
         view.BarDragStarting = StartDrag;
         view.BarDragMoved += FollowDrag;
         view.BarDragEnded += EndDrag;
+        backdrop.DragEnded += GlassDragEnded;
     }
 
-    bool StartDrag()
+    bool StartDrag(Windows.Foundation.Point press)
     {
-        if (AppPrefs.Shared.BarLocked || flight.IsFlying || !HudWin32.GetCursorPos(out dragFrom)) return false;
+        if (AppPrefs.Shared.BarLocked || flight.IsFlying) return false;
         var pos = window.AppWindow.Position;
         dragOrigin = (pos.X, pos.Y);
+        if (backdrop.BeginGlassDrag(press, scaleHost.XamlRoot?.RasterizationScale ?? 1)) return false;
+        if (!HudWin32.GetCursorPos(out dragFrom)) return false;
         return dragOn = true;
+    }
+
+    void GlassDragEnded()
+    {
+        var pos = window.AppWindow.Position;
+        (placedX, placedY, hasPlaced) = (pos.X, pos.Y, true);
+        Settle();
     }
 
     void FollowDrag()
@@ -45,6 +57,11 @@ public sealed partial class HudWindow
         if (!dragOn) return;
         FollowDrag();
         dragOn = false;
+        Settle();
+    }
+
+    void Settle()
+    {
         if (placedX == dragOrigin.X && placedY == dragOrigin.Y) return;
         hasUserDragged = true;
         HudPlacement.Save(placedX, placedY);

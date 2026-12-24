@@ -42,8 +42,11 @@ public sealed partial class HudView : Grid
     bool updatingText;
     bool agentMenuOpen;
 
-    /// <summary>A press on the capsule outside the text box: true lets the drag start (HudWindow.Drag.cs).</summary>
-    public Func<bool>? BarDragStarting;
+    /// <summary>
+    /// A press on the capsule outside the text box, with where it happened in DIPs from the window's content origin:
+    /// true lets this view follow the pointer (HudWindow.Drag.cs); false when the window moves itself or stays put.
+    /// </summary>
+    public Func<Windows.Foundation.Point, bool>? BarDragStarting;
     public event Action? BarDragMoved;
     public event Action? BarDragEnded;
     /// <summary>A press on the text box: the window may be no-activate after a run, so it asks for the keyboard.</summary>
@@ -87,6 +90,7 @@ public sealed partial class HudView : Grid
         {
             barGlass.BodyBrush = LiquidGlass.Dark(28);
             LiquidGlass.Bind(barGlass, barGlass.BodyBrush);
+            HudGlass.RegisterSurface(barGlass);
             if (barGlass.BodyBrush is WinUI.Composition.Hlsl.LiquidGlassBrush lit) GlassLight.Track(barGlass, lit);
             LiquidGlass.Disabled += () => barGlass.DispatcherQueue?.TryEnqueue(() => barGlass.BodyBrush = null);
         }
@@ -202,7 +206,7 @@ public sealed partial class HudView : Grid
         barHost.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(barHost).Properties.IsLeftButtonPressed || e.OriginalSource is TextBox) return;
-            dragging = BarDragStarting?.Invoke() == true && barHost.CapturePointer(e.Pointer);
+            dragging = BarDragStarting?.Invoke(e.GetCurrentPoint(null).Position) == true && barHost.CapturePointer(e.Pointer);
             if (dragging) e.Handled = true;
         };
         barHost.PointerMoved += (_, _) => { if (dragging) BarDragMoved?.Invoke(); };

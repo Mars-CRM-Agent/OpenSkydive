@@ -25,6 +25,8 @@ sealed class FeedHeartbeat : IDisposable
     /// <summary>Missed probes in a row that make the feed stale; after a restart one more miss fails it.</summary>
     public const int Misses = 2;
     const int NudgeLevels = 2, Side = 16;
+    /// <summary>Longest wait after a nudge is cleared for the magnifier's first frame drawn without it.</summary>
+    const int SettleMs = 250;
 
     [StructLayout(LayoutKind.Sequential)] struct ColorEffect { [MarshalAs(UnmanagedType.ByValArray, SizeConst = 25)] public float[] M; }
     [DllImport("Magnification.dll")] static extern bool MagSetColorEffect(nint hwnd, ref ColorEffect effect);
@@ -45,16 +47,25 @@ sealed class FeedHeartbeat : IDisposable
 
     readonly nint mag;
     readonly CanvasRenderTarget small;
+    readonly Action? onAnswered;
     readonly object gate = new();
     byte[]? before;
-    long nextProbeMs, answerByMs, composedAtNudge, firstFrameMs = -1;
-    volatile bool waiting, answered;
-    bool nudged, broken, restarted;
+    long nextProbeMs, answerByMs, composedAtNudge, firstFrameMs = -1, settleUntilMs;
+    volatile bool waiting, answered, nudged;
+    bool broken, restarted;
     int misses, sign = 1;
 
-    public FeedHeartbeat(nint mag, CanvasDevice device)
+    /// <summary>
+    /// True while a heartbeat colour nudge is on the magnifier, and after it is cleared until a frame drawn without it
+    /// arrives (at most <see cref="SettleMs"/>): frames captured before the magnifier repainted still carry the nudge,
+    /// and drawing them lit the whole bar by 2-3 grey levels for about 4 frames a second after each drag (ROG run b8).
+    /// </summary>
+    public bool SuppressDraw => nudged || Environment.TickCount64 < Interlocked.Read(ref settleUntilMs);
+
+    public FeedHeartbeat(nint mag, CanvasDevice device, Action? onAnswered = null)
     {
         this.mag = mag;
+        this.onAnswered = onAnswered;
         small = new CanvasRenderTarget(device, Side, Side, 96);
     }
 
@@ -81,9 +92,23 @@ sealed class FeedHeartbeat : IDisposable
             if (broken) return;
             using (var ds = small.CreateDrawingSession())
                 ds.DrawImage(bitmap, new Rect(0, 0, Side, Side), new Rect(0, 0, w, h), 1, CanvasImageInterpolation.Linear);
+            // The first frame like the one before the probe is drawn without the nudge: drawing may go on.
+            if (Interlocked.Read(ref settleUntilMs) != 0 && before is not null && small.GetPixelBytes().AsSpan().SequenceEqual(before))
+                Interlocked.Exchange(ref settleUntilMs, 0);
             if (!waiting || before is null) return;
-            if (!small.GetPixelBytes().AsSpan().SequenceEqual(before)) { answered = true; waiting = false; }
+            if (!small.GetPixelBytes().AsSpan().SequenceEqual(before))
+            {
+                answered = true;
+                waiting = false;
+                onAnswered?.Invoke();
+            }
         }
+    }
+
+    /// <summary>Clears the probe colour nudge on the UI thread right after a probe answers so the magnifier never sits tinted.</summary>
+    public void ClearNudge()
+    {
+        if (nudged && !broken) SetNudge(false);
     }
 
     /// <summary>Runs on the source's follow tick (UI thread): starts probes, reads their answers.</summary>
@@ -95,6 +120,7 @@ sealed class FeedHeartbeat : IDisposable
         if (answered)
         {
             answered = false;
+            ClearNudge();
             if (misses > 0 || restarted) LiquidGlass.Trace("magnifier heartbeat answered again");
             misses = 0;
             restarted = false;
@@ -102,6 +128,7 @@ sealed class FeedHeartbeat : IDisposable
         if (waiting && now >= answerByMs)
         {
             waiting = false;
+            ClearNudge();
             if (!Composing() || Locked()) LiquidGlass.Trace("magnifier heartbeat unanswered while the screen is idle or locked, not counted");
             else if (++misses >= (restarted ? 1 : Misses))
             {
@@ -129,7 +156,7 @@ sealed class FeedHeartbeat : IDisposable
         composedAtNudge = ComposedFrames();
         answerByMs = now + AnswerMs;
         waiting = true;
-        if (!SetNudge(!nudged)) { waiting = false; lock (gate) broken = true; LiquidGlass.Trace("magnifier colour effect refused, heartbeat off"); }
+        if (!SetNudge(true)) { waiting = false; lock (gate) broken = true; LiquidGlass.Trace("magnifier colour effect refused, heartbeat off"); }
     }
 
     bool SetNudge(bool on)
@@ -138,8 +165,10 @@ sealed class FeedHeartbeat : IDisposable
         for (var i = 0; i < 5; i++) m[i * 6] = 1;
         if (on) m[20] = m[21] = m[22] = sign * NudgeLevels / 255f;
         var effect = new ColorEffect { M = m };
-        if (!MagSetColorEffect(mag, ref effect)) return false;
-        nudged = on;
+        // On: suppress before the effect applies, so no nudged frame slips through. Off: keep suppressing until settled.
+        if (on) nudged = true;
+        if (!MagSetColorEffect(mag, ref effect)) { if (on) nudged = false; return false; }
+        if (!on) { Interlocked.Exchange(ref settleUntilMs, Environment.TickCount64 + SettleMs); nudged = false; }
         InvalidateRect(mag, 0, false);
         return true;
     }
