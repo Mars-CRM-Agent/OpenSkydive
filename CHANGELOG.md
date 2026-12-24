@@ -3,6 +3,18 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.52](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.52) - 2026-12-24
+
+### Fixed
+
+- macOS: OpenSkydive can now bring an app to the front and type into it even while OpenSkydive's own window is the active one (#214).
+- macOS: apps you open after OpenSkydive has started, and the app currently in front, are now recognised right away when OpenSkydive pastes or types into them.
+- macOS: you can name an app in another language and OpenSkydive finds it, for example "微信" for WeChat (#212).
+
+### Improved
+
+- Updates download through openskydive.bot first, so networks that cannot reach GitHub's download servers (including mainland China) still get new versions. The download is checked against the same SHA-256 either way, and GitHub stays as the fallback.
+
 ## [v0.1.51](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.51) - 2026-12-24
 
 ### Fixed
