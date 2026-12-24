@@ -31,7 +31,7 @@ import { preflightFor } from "./preflight.js";
 import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.js";
 import { wordsLang } from "./narrate.js";
 import { VoiceOut } from "./voiceout.js";
-import { SpokenLines } from "./tts.js";
+import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
 import { refreshCatalog } from "./voiceconf.js";
 
 const KEEP_EVENTS = 2000;
@@ -173,7 +173,7 @@ export class RunManager {
       shortcutOnly, missingPermissions,
       system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : "") + taskNotes(said, { mod: osWords().mod }),
     });
-    Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime }); // speak: the app wants voice (tts.js)
+    Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);

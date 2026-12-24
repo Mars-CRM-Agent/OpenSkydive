@@ -15,7 +15,7 @@
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:locale:alternate" content="zh_CN">
   <meta property="og:title" content="OpenSkydive：生於 Computer Use，通向所有 Agent">
-  <meta property="og:description" content="每個意圖一次呼叫，本機等待，所有操作都在背景進行。MIT 授權，支援 macOS。">
+  <meta property="og:description" content="每個意圖一次呼叫，本機等待，所有操作都在背景進行。MIT 授權，支援 macOS 和 Windows。">
   <meta property="og:image" content="https://openskydive.bot/assets/demo/demo-notes-pelican.jpg">
   <meta property="og:url" content="https://openskydive.bot/zh-TW/">
   <meta name="twitter:card" content="summary_large_image">
@@ -64,7 +64,7 @@
         <span class="cmd-label">接入 Claude Code 或任何 MCP 用戶端</span>
         <div class="cmd-row"><code><span class="cmd-dollar">$</span> claude mcp add --transport http openskydive http://127.0.0.1:18790/mcp</code><button type="button" class="cmd-copy" data-copy="claude mcp add --transport http openskydive http://127.0.0.1:18790/mcp">複製</button></div>
       </div>
-      <ul class="platforms"><li>macOS · 已推出</li><li>Windows 11 · 預覽版</li></ul>
+      <ul class="platforms"><li>macOS · 已推出</li><li>Windows · 已推出</li></ul>
       <div class="cta">
         <a class="btn" href="/download/OpenSkydive.dmg" data-mac-download hidden>下載 Mac 版</a>
         <a class="btn" href="/download/OpenSkydive-Setup.exe" data-win-download hidden>下載 Windows 版</a>
@@ -195,12 +195,12 @@
 
     <section id="platforms" class="wrap">
       <div class="scene-head">
-        <h2>macOS 已可用，Windows 預覽中。</h2>
+        <h2>macOS 和 Windows<br>都能用。</h2>
         <p>每個系統都是同樣兩個 MCP 工具 observe 和 act，背後是同一個執行器介面。</p>
       </div>
       <div class="plat">
-        <article><div class="plat-top"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><h3>macOS</h3><span class="plat-status">已推出</span></div><p>服務、MCP 端點和自己的原生執行器。選單列 App 和指令列為預覽版。</p></article>
-        <article><div class="plat-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l7-1v7H4zM13 4l7-1v8h-7zM4 13h7v7l-7-1zM13 13h7v8l-7-1z"/></svg><h3>Windows 11</h3><span class="plat-status">預覽版</span></div><p>傳統 Win32、檔案總管和 XAML 應用程式在背景執行。Chromium 和 Electron 應用程式回傳 needs-focus。</p></article>
+        <article><div class="plat-top"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><h3>macOS</h3><span class="plat-status">已推出</span></div><p>服務、MCP 端點和自己的原生執行器，以及選單列 App 和指令列。</p></article>
+        <article><div class="plat-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l7-1v7H4zM13 4l7-1v8h-7zM4 13h7v7l-7-1zM13 13h7v8l-7-1z"/></svg><h3>Windows</h3><span class="plat-status">已推出</span></div><p>支援 Windows 10（19041+）和 11。傳統 Win32、檔案總管和 XAML 應用程式在背景執行。Chromium 和 Electron 應用程式短暫聚焦後交還前景，開放偵錯連接埠時走 CDP。</p></article>
         <article><div class="plat-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 10l3 2-3 2M12 15h5"/></svg><h3>Linux</h3><span class="plat-status">規劃中</span></div><p>接在同一個執行器介面後面，agent 的呼叫方式不變。</p></article>
       </div>
     </section>
