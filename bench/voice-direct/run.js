@@ -15,7 +15,7 @@
 //     [--only temu,calc] [--json out.json] [--label name] [--kill notepad,calculatorapp,mspaint]
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_KILL, cleanup as end, freshen, pids as running, readback } from "./host.js";
+import { DEFAULT_KILL, cleanup as end, closeTabs, pids as running, readback } from "./host.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const dir = arg("dir"), port = Number(arg("port", 18921)), mode = arg("mode", "text"), engine = arg("engine", "mars");
@@ -38,6 +38,8 @@ function stateOk(want, got, was, before) {
     && (!want.calculator || fresh("calculator"))
     && (!want.calculator_closed || !got.calculator.length)
     && (!want.edge || count(got, "edge") > count(was, "edge"))
+    // Every Edge tab open before the take is still open after it.
+    && (!want.keep_tabs || was.edge.every((x) => got.edge.filter((y) => y === x).length >= was.edge.filter((y) => y === x).length))
     && (!want.absent || (got.procs[want.absent] ?? []).every((id) => before.has(`${id} ${want.absent}`)));
 }
 // Processes of the apps a take may open, to close what it opened (only processes that were not running before it).
@@ -131,8 +133,10 @@ async function directUtterance(pcm, t) {
 
 async function take(c, tk, rep) {
   const t = { id: c.id, rep, runs: [], early: [], heardText: [], sent: [], intents: [], errors: [], ended: new Set() };
-  await freshen(c.fresh);
   const before = pids();
+  // An app the take must open itself (`fresh`) that is already running is someone's: stop rather than touch it.
+  const foreign = (c.fresh ?? []).filter((n) => [...running([n])].length);
+  if (foreign.length) { console.error(`${c.id}: ${foreign.join(", ")} already running before the take; stopping, not closing it`); process.exit(3); }
   const was = c.state ? readback([c.state.absent].filter(Boolean)) : null;
   const usedBefore = await used();
   const pcm = pcmOf(tk.file);
@@ -162,6 +166,8 @@ async function take(c, tk, rep) {
   const answer = finals.map((f) => f.text ?? "").join("\n");
   const state = c.state ? readback([c.state.absent].filter(Boolean)) : null;
   const closed = cleanup(before, c.state?.notepad);
+  // Tabs the take opened in an Edge that was already running: close as many matching tabs as it added.
+  const tabsClosed = c.state?.edge && state && was ? closeTabs(c.state.edge, state.edge.filter((x) => re(c.state.edge).test(x)).length - was.edge.filter((x) => re(c.state.edge).test(x)).length) : 0;
   await sleep(3000); // receipts (Mars Voice, the planner's calls) land a moment after the run
   const usedAfter = await used();
   const acted = JSON.stringify(tools.map((x) => x.args ?? {}));
@@ -185,7 +191,7 @@ async function take(c, tk, rep) {
     first_action_ms: Number.isFinite(firstAction) ? firstAction - speechEnd : null,
     total_ms: finals.length ? Math.max(...finals.map((f) => f.at)) - speechEnd : null, asked,
     heard, done, done_args: doneArgs, state, ok: finals.every((f) => f.ok), runs: t.runs.length, tools: tools.map((x) => x.name),
-    heard_text: t.heardText, sent: t.sent, early: t.early.map((x) => x.app), answer: answer.slice(0, 300), closed, errors: t.errors,
+    heard_text: t.heardText, sent: t.sent, early: t.early.map((x) => x.app), answer: answer.slice(0, 300), closed, tabs_closed: tabsClosed, errors: t.errors,
     credits: Number.isFinite(usedAfter - usedBefore) ? +(usedAfter - usedBefore).toFixed(3) : +charged.toFixed(3), live_ms: liveMs,
     // Doubao own key: what the session would cost as credits (0.4 yuan/min with video, 7.1 yuan/USD, x3, 100/USD).
     credits_equivalent: liveMs ? +((liveMs / 60000) * 0.4 / 7.1 * 300).toFixed(3) : null, usage,

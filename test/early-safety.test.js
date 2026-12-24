@@ -98,3 +98,16 @@ test("a correction long after the window came up still keeps a window that chang
   assert.equal(await early.heard("k", "打开画图，不对"), null);
   assert.deepEqual(calls, [["open", "mspaint"]]);
 });
+
+test("打开计算器，不对: a quick correction never quits a Calculator that was open before the take", async () => {
+  const { early, calls, tick, clock } = setup({ running: ["Calculator"] });
+  const p = early.heard("c", "打开计算器");
+  await tick();
+  await p;
+  clock.t += 200; // inside the window where a fresh app would be quit unchecked
+  assert.equal(await early.heard("c", "打开计算器，不对"), null);
+  const q = early.heard("c", "打开计算器，不对，打开 Edge");
+  await tick();
+  await q;
+  assert.deepEqual(calls.filter(([op]) => op === "quit"), []);
+});

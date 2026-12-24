@@ -63,18 +63,10 @@ export function readback(procs) {
 }
 
 /**
- * Before a take: closes the untitled windows of these apps the polite way (a titled document is someone's: left
- * alone). On macOS the names are apps with no documents (Calculator), asked to quit.
+ * Closes the last `n` Edge tabs whose title matches `pattern` (tabs a take opened; run.js counts them against the
+ * read-back before the take). Windows only; returns how many it closed.
  */
-export async function freshen(names) {
-  if (!names?.length) return;
-  if (mac) {
-    for (const n of names) { try { osa(`const a = Application(${JSON.stringify(n)}); if (a.running()) a.quit(); ""`); } catch { /* not running */ } }
-    await sleep(1500);
-    return;
-  }
-  try {
-    ps(["-Command", `Get-Process ${names.join(",")} -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -match '无标题|Untitled' } | ForEach-Object { [void]$_.CloseMainWindow() }; Stop-Process -Name ${names.filter((n) => n === "calculatorapp").join(",") || "none-such"} -ErrorAction SilentlyContinue`]);
-  } catch { /* none */ }
-  await sleep(1500);
+export function closeTabs(pattern, n) {
+  if (mac || !(n > 0)) return 0;
+  try { return Number(ps(["-File", join(here, "closetabs.ps1"), "-Match", pattern, "-Count", String(n)]).trim()) || 0; } catch { return 0; }
 }
