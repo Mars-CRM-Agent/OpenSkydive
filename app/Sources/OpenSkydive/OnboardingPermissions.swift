@@ -3,7 +3,9 @@
 // list and switching it on. Continue unlocks once everything is granted; Set up later moves on anyway.
 // Accessibility, the approval most often missed, stands out with a tinted row and a line pointing at the tile.
 // The approvals card starts on the line of the demo window's top edge in every language: the page measures both
-// edges (PermissionEdges) and lowers whichever starts higher, the card or the demo, by the difference.
+// edges and the free space above Continue (PermissionEdges). A card that starts higher moves down into that space,
+// keeping at least minGap above Continue, and the demo moves up by whatever is left; a card that starts lower moves
+// the demo down. Title, description and the buttons stay where they are.
 import SwiftUI
 
 struct PermissionsPage: View {
@@ -11,7 +13,8 @@ struct PermissionsPage: View {
     var next: () -> Void
     @State private var start = Date()
     @State private var cardDrop: CGFloat = 0
-    @State private var demoDrop: CGFloat = 0
+    @State private var demoShift: CGFloat = 0
+    private static let minGap: CGFloat = 16
 
     var body: some View {
         HStack(alignment: .center, spacing: 48) {
@@ -19,7 +22,7 @@ struct PermissionsPage: View {
                 PermissionDemo(t: loopTime(ctx.date, since: start, period: PermissionDemo.period))
             }
             .background(PermissionEdges.reader(\.demo, offset: PermissionDemo.window.minY))
-            .alignmentGuide(VerticalAlignment.center) { d in d[VerticalAlignment.center] - demoDrop }
+            .alignmentGuide(VerticalAlignment.center) { d in d[VerticalAlignment.center] - demoShift }
             VStack(alignment: .leading, spacing: 0) {
                 Text("Give OpenSkydive a hand").font(.system(size: 36, weight: .bold)).tracking(-1.2)
                     .foregroundStyle(Onb.headline).lineLimit(2).minimumScaleFactor(0.8)
@@ -44,7 +47,8 @@ struct PermissionsPage: View {
                     AppTile().fixedSize()
                 }
                 .padding(.top, 14)
-                Spacer(minLength: 16)
+                Color.clear.frame(minHeight: Self.minGap, maxHeight: .infinity)
+                    .background(PermissionEdges.reader(\.room, height: true))
                 OnbPrimaryButton(title: String(ui: "Continue"), wide: true, action: next)
                     .disabled(!status.requiredGranted)
                 Button(action: next) {
@@ -58,17 +62,21 @@ struct PermissionsPage: View {
         }
         .coordinateSpace(name: PermissionEdges.space)
         .onPreferenceChange(PermissionEdges.self) { edges in
-            guard let demo = edges.demo, let card = edges.card else { return }
-            // Both edges as they would sit without the drops, so the result does not feed back on itself.
-            let gap = (((demo - demoDrop) - (card - cardDrop)) * 2).rounded() / 2
-            if cardDrop != max(0, gap) { cardDrop = max(0, gap) }
-            if demoDrop != max(0, -gap) { demoDrop = max(0, -gap) }
+            guard let demo = edges.demo, let card = edges.card, let room = edges.room else { return }
+            // Everything as it would sit with no adjustment, so the result does not feed back on itself.
+            let gap = half((demo - demoShift) - (card - cardDrop))
+            let drop = gap > 0 ? min(gap, half(max(0, room + cardDrop - Self.minGap))) : 0
+            let shift = gap > 0 ? drop - gap : -gap
+            if cardDrop != drop { cardDrop = drop }
+            if demoShift != shift { demoShift = shift }
         }
         .padding(.top, 64)
         .padding(.horizontal, 48)
         .padding(.bottom, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+
+    private func half(_ v: CGFloat) -> CGFloat { (v * 2).rounded() / 2 }
 }
 
 /// One approval: its symbol, name and purpose, and Grant access or a granted check.
@@ -138,22 +146,26 @@ struct AppTile: View {
     }
 }
 
-/// The top edges of the demo window and of the approvals card, in the page's coordinate space.
+/// The top edges of the demo window and of the approvals card in the page's coordinate space, and the height of
+/// the free space above Continue.
 struct PermissionEdges: PreferenceKey, Equatable {
     static let space = "permissions-page"
     var demo: CGFloat?
     var card: CGFloat?
+    var room: CGFloat?
     static let defaultValue = PermissionEdges()
     static func reduce(value: inout PermissionEdges, nextValue: () -> PermissionEdges) {
         let next = nextValue()
         value.demo = next.demo ?? value.demo
         value.card = next.card ?? value.card
+        value.room = next.room ?? value.room
     }
 
-    /// Reports the view's top edge, plus `offset`, as `edge`.
-    static func reader(_ edge: WritableKeyPath<PermissionEdges, CGFloat?>, offset: CGFloat = 0) -> some View {
+    /// Reports the view's top edge plus `offset`, or its height, as `edge`.
+    static func reader(_ edge: WritableKeyPath<PermissionEdges, CGFloat?>, offset: CGFloat = 0, height: Bool = false) -> some View {
         GeometryReader { geo in
-            Color.clear.preference(key: PermissionEdges.self, value: with(edge, geo.frame(in: .named(space)).minY + offset))
+            let frame = geo.frame(in: .named(space))
+            Color.clear.preference(key: PermissionEdges.self, value: with(edge, height ? frame.height : frame.minY + offset))
         }
     }
 
