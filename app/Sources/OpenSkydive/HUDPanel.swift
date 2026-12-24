@@ -40,7 +40,6 @@ final class HUDPanel: NSPanel {
             makeKey()
             onUserClick?()
         }
-        if dragPress.handle(event, in: self) { return }
-        super.sendEvent(event)
+        if let event = dragPress.filter(event, in: self) { super.sendEvent(event) }
     }
 }

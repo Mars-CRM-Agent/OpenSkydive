@@ -16,8 +16,7 @@ private final class OutputPanel: NSPanel {
     override var canBecomeKey: Bool { allowsKey }
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown, !isKeyWindow { allowsKey = true; makeKey() }
-        if dragPress.handle(event, in: self) { return }
-        super.sendEvent(event)
+        if let event = dragPress.filter(event, in: self) { super.sendEvent(event) }
     }
     override var canBecomeMain: Bool { false }
 }
