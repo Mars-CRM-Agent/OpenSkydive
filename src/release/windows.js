@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { MIN_FREE_COMMIT_GIB, memoryScript, readMemory, waitForCommit } from "./win-memory.js";
 
 const sh = (cmd, args, opts = {}) => (execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...opts }) ?? "").trim();
 const log = (line) => process.stderr.write(`release: ${line}\n`);
@@ -43,6 +44,29 @@ export function taskScript(dir, version) {
   ].join("\n");
 }
 
+/**
+ * One poll of the build: the exit code from done.txt; else "running" while the task runs, or "stopped <result>"
+ * when it ended without writing done.txt (package.ps1 died, e.g. out of memory on 2026-12-24).
+ */
+export function pollScript(dir, task) {
+  return [
+    `if (Test-Path ${psq(`${dir}\\done.txt`)}) { (Get-Content ${psq(`${dir}\\done.txt`)} -Raw).Trim(); return }`,
+    `$t = Get-ScheduledTask -TaskName ${psq(task)} -ErrorAction SilentlyContinue`,
+    "if ($t -and $t.State -in 'Running', 'Queued') { 'running'; return }",
+    "$r = if ($t) { ($t | Get-ScheduledTaskInfo).LastTaskResult } else { 'missing' }",
+    "\"stopped $r\"",
+  ].join("\n");
+}
+
+/** Reads one poll's output: { code } when done, { stopped } when the task ended without done.txt, else running. */
+export function readPoll(out) {
+  const s = String(out ?? "").trim();
+  if (s === "" || s === "running") return {};
+  const m = /^stopped (.*)$/.exec(s);
+  if (m) return { stopped: m[1] };
+  return { code: Number(s) };
+}
+
 async function retry(what, fn, tries = 5) {
   for (let i = 1; ; i++) {
     try { return fn(); } catch (e) {
@@ -74,6 +98,10 @@ export async function buildWindows({ src, rev = "HEAD", version, outDir, host = 
   const remoteZip = `${dir}\\source.zip`;
   await retry("upload", () => sh("scp", ["-q", "-o", "BatchMode=yes", archive, `${host}:${remoteZip.replace(/\\/g, "/")}`], { timeout: 600_000 }));
   rmSync(archive, { force: true });
+  // Too little free commit kills the build part-way (win-memory.js); wait for it before registering the task.
+  const min = Number(process.env.OPENSKYDIVE_WIN_MIN_COMMIT_GIB) || MIN_FREE_COMMIT_GIB;
+  const mem = await waitForCommit({ read: () => readMemory(remotePs(host, memoryScript())), min, sleep, log });
+  log(`windows: ${mem.commit_gib} GiB free commit, ${mem.phys_gib} GiB free physical`);
   await retry("start build", () => remotePs(host, [
     `Expand-Archive ${psq(remoteZip)} ${psq(`${dir}\\src`)} -Force`,
     `Set-Content -Encoding UTF8 ${psq(`${dir}\\build.ps1`)} -Value ${psq(taskScript(dir, version))}`,
@@ -86,13 +114,16 @@ export async function buildWindows({ src, rev = "HEAD", version, outDir, host = 
   log("windows: building (app-win/package.ps1)");
   const deadline = Date.now() + timeoutMin * 60_000;
   let code = null;
+  let stops = 0;
   while (code === null) {
     if (Date.now() > deadline) throw new Error(`windows build did not finish in ${timeoutMin} min (${dir}\\build.log)`);
     await sleep(20_000);
-    try {
-      const out = remotePs(host, `if (Test-Path ${psq(`${dir}\\done.txt`)}) { (Get-Content ${psq(`${dir}\\done.txt`)} -Raw).Trim() } else { 'running' }`);
-      if (out !== "running" && out !== "") code = Number(out);
-    } catch { /* the host dropped the connection; the task keeps running */ }
+    let poll;
+    try { poll = readPoll(remotePs(host, pollScript(dir, task))); } catch { continue; /* the host dropped the connection; the task keeps running */ }
+    if (poll.code !== undefined) code = poll.code;
+    else if (poll.stopped === undefined) stops = 0;
+    // Twice in a row, so done.txt written just after the first look still counts.
+    else if (++stops >= 2) throw new Error(`windows build task stopped without done.txt (last result ${poll.stopped}); see ${dir}\\build.log on ${host}`);
   }
   const buildLog = join(outDir, "windows-build.log");
   await retry("download log", () => sh("scp", ["-q", "-o", "BatchMode=yes", `${host}:${dir.replace(/\\/g, "/")}/build.log`, buildLog]));

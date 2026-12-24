@@ -44,6 +44,7 @@ import { withBuiltinNames } from "../voice/names.js";
 import { needsRewrite } from "../voice/rewrite-need.js";
 import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
 import { agentSettings, saveAgentSettings } from "./settings.js";
+import { resolveShortcutReply } from "./shortcuts.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 
@@ -74,9 +75,9 @@ export async function agentRoute(req, res, url, runs) {
   try {
     if (url.pathname === "/agent") {
       if (body.thread !== undefined && body.thread !== "continue" && body.thread !== "new") throw new Error('thread must be "continue" or "new"');
-      await assertCanRun(runs, body.provider);
+      const gate = await assertCanRun(runs, body.provider, undefined, body.instruction);
       const context = await withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log);
-      const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true });
+      const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
     }
     if (url.pathname === "/agent/task") {
@@ -127,6 +128,7 @@ export async function agentRoute(req, res, url, runs) {
       return voice ? json(res, 200, await runs.lines.preview(voice, String(body.lang ?? "en"))) : json(res, 400, { error: "unknown voice" });
     }
     if (url.pathname === "/agent/voice") return json(res, 200, voiceState(saveAgentSettings(runs.rt, { voice: Object.fromEntries(["name", "pace"].filter((k) => body[k] !== undefined).map((k) => [k, body[k]])) })));
+    if (url.pathname === "/agent/shortcut-reply") return json(res, 200, { ok: resolveShortcutReply(body) });
     if (url.pathname === "/agent/memory/reset") {
       runs.resetMemory();
       return json(res, 200, { reset: true });

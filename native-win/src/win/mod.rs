@@ -11,6 +11,7 @@ pub mod ocr;
 pub mod quit;
 pub mod pipe;
 pub mod printwin;
+pub mod protocol;
 pub mod router;
 pub mod router_input;
 pub mod session;

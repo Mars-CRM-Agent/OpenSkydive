@@ -24,10 +24,14 @@ public sealed class AppPrefs
     public string Language { get; set; } = "";
     /// <summary>Ctrl+Alt+Space by default: Microsoft Pinyin and other Chinese input methods own Ctrl+Space.</summary>
     public string LauncherHotkey { get; set; } = ActiveHotkeys.DefaultLauncher;
-    /// <summary>1 once the launcher default moved to Ctrl+Alt+Space (0.1.6); a file from an older version reads 0.</summary>
+    /// <summary>1 once launcher moved to Ctrl+Alt+Space (0.1.6); 2 once default voice key moved to LeftAlt.</summary>
     public int ShortcutDefaults { get; set; }
-    public string StopHotkey { get; set; } = "Ctrl+Alt+Esc";
-    public string VoiceKey { get; set; } = "LeftCtrl";
+    public string StopHotkey { get; set; } = ActiveHotkeys.DefaultStop;
+    public string VoiceKey { get; set; } = ActiveHotkeys.DefaultVoiceKey;
+    /// <summary>True once the user explicitly picked a voice key in Settings or by command (prevents default migration from overriding it).</summary>
+    public bool VoiceKeyUserChosen { get; set; }
+    /// <summary>True after a legacy default LeftCtrl migrated to LeftAlt, until the one-time notice is dismissed.</summary>
+    public bool VoiceKeyMigrationNoticePending { get; set; }
     public bool ListenOnOpen { get; set; }
     public double HudScale { get; set; } = 1.0;
     public string SpeechEngine { get; set; } = "windows";
@@ -109,7 +113,8 @@ public sealed class AppPrefs
     {
         LauncherHotkey = ActiveHotkeys.DefaultLauncher;
         StopHotkey = ActiveHotkeys.DefaultStop;
-        VoiceKey = "LeftCtrl";
+        VoiceKey = ActiveHotkeys.DefaultVoiceKey;
+        VoiceKeyUserChosen = false;
         Save();
     }
 
@@ -127,7 +132,10 @@ public sealed class AppPrefs
                     if (loaded.MessageDefaults < 1) { if (loaded.MessageSeconds == 5) loaded.MessageSeconds = 20; loaded.MessageDefaults = 1; }
                     loaded.MessageSeconds = Math.Clamp(loaded.MessageSeconds, 2, 60);
                     loaded.VoicePause = OpenSkydive.CommandBar.UtterancePause.Clamp(loaded.VoicePause);
-                    if (loaded.ShortcutDefaults < 1) MigrateLauncher(loaded);
+                    ApplyShortcutMigrations(loaded, p =>
+                    {
+                        try { File.WriteAllText(PrefsPath, JsonSerializer.Serialize(p, JsonOpts)); } catch { }
+                    });
                     // 2026-12-21: "Speak replies aloud" became voice feedback, on by default; files saved before it was
                     // offered as such turn it on once.
                     if (loaded.VoiceFeedbackDefaults < 1) { loaded.SpeakReplies = true; loaded.VoiceFeedbackDefaults = 1; }
@@ -138,19 +146,28 @@ public sealed class AppPrefs
         catch { }
         // First launch: the installer's "Start OpenSkydive when I sign in" choice (the Run value) is the default, so
         // StartupRegistrar.Apply at launch keeps it instead of removing it.
-        return new AppPrefs { StartAtLogin = StartupRegistrar.IsEnabled(), ShortcutDefaults = 1, MessageDefaults = 1, SpeakReplies = true, VoiceFeedbackDefaults = 1 };
+        return new AppPrefs { StartAtLogin = StartupRegistrar.IsEnabled(), ShortcutDefaults = 2, MessageDefaults = 1, SpeakReplies = true, VoiceFeedbackDefaults = 1 };
     }
 
-    /// <summary>Before 0.1.6 the launcher default was Ctrl+Space, which Microsoft Pinyin swallows, so the bar did not
-    /// open; a file that still holds that old default moves to Ctrl+Alt+Space once. A key the user changed stays.</summary>
-    static void MigrateLauncher(AppPrefs prefs)
+    /// <summary>
+    /// Runs one-time shortcut default migrations:
+    /// 1) 0 -> 1: launcher Ctrl+Space -> Ctrl+Alt+Space (Microsoft Pinyin owns Ctrl+Space).
+    /// 2) 1 -> 2: voice key LeftCtrl -> LeftAlt for legacy files that never recorded an explicit user pick;
+    ///    non-default picks (LeftAlt, RightAlt, RightCtrl, Off) or files with VoiceKeyUserChosen stay untouched.
+    /// </summary>
+    internal static void ApplyShortcutMigrations(AppPrefs prefs, Action<AppPrefs>? persist = null)
     {
-        if (prefs.LauncherHotkey == ActiveHotkeys.OldDefaultLauncher) prefs.LauncherHotkey = ActiveHotkeys.DefaultLauncher;
-        prefs.ShortcutDefaults = 1;
-        try
-        {
-            File.WriteAllText(PrefsPath, JsonSerializer.Serialize(prefs, JsonOpts));
-        }
-        catch { }
+        var sd = prefs.ShortcutDefaults;
+        var launcher = prefs.LauncherHotkey;
+        var voice = prefs.VoiceKey;
+        var chosen = prefs.VoiceKeyUserChosen;
+        var notice = prefs.VoiceKeyMigrationNoticePending;
+        if (!ShortcutMigration.Apply(ref sd, ref launcher, ref voice, ref chosen, ref notice)) return;
+        prefs.ShortcutDefaults = sd;
+        prefs.LauncherHotkey = launcher;
+        prefs.VoiceKey = voice;
+        prefs.VoiceKeyUserChosen = chosen;
+        prefs.VoiceKeyMigrationNoticePending = notice;
+        persist?.Invoke(prefs);
     }
 }

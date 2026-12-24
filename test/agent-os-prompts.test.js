@@ -25,7 +25,7 @@ test("macOS: the prompts and tool descriptions keep their exact text", () => {
   assert.match(systemPromptFor("darwin"), /cmd\+a in a text field/);
   assert.match(systemPromptFor("darwin"), /whole table in one type_text: each row's values separated by a tab character \(\\t\), and a newline \(\\n\) after every row, the last row too/);
   assert.match(describe("darwin", "type_text"), /\(\\t\) in text presses Tab and a newline \(\\n\) presses Return/);
-  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "c65fd29de55a6495", "every Mac tool description and schema (native-tools fast paths; hand_to_user; mark_screen draws on screen like a pen; press_key accepts keys sequence; forward_points; type_text to; open_app url/search; change_settings with voice_name, voice_pace, voice_volume; fill_password)");
+  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "75c9a028c655ff19", "every Mac tool description and schema (native-tools fast paths; hand_to_user; mark_screen draws on screen like a pen; press_key accepts keys sequence; forward_points; type_text to; open_app url/search; change_settings with voice_name, voice_pace, voice_volume, shortcuts; fill_password)");
   assert.match(systemPromptFor("win32"), /A browser the user does not name \(浏览器, the browser\) is app "browser"/);
   assert.match(systemPromptFor("darwin"), /call open_app on that browser with search \(the words\) or url \(the address\) instead of typing into its address bar/);
 });

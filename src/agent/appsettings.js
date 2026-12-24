@@ -6,6 +6,7 @@
 // Windows has no Dock: show_in_dock is refused there. The bar's size stays with resize_bar (bar.js).
 import { platform } from "../platform/index.js";
 import { PACES, cleanVoice, describeVoice, offered, paceNote } from "./voiceconf.js";
+import { SHORTCUT_ARGS, hasShortcutArgs, wantsShortcutChange, applyShortcuts } from "./shortcuts.js";
 
 export const LANGUAGES = { system: "the macOS language", en: "English", "zh-Hans": "简体中文", "zh-Hant": "繁體中文" };
 
@@ -17,8 +18,10 @@ export const appSettingsHelp = (os = platform.name, win = os === "win32") => "Ch
   "speak_replies (voice feedback on or off; for \"别说话了\" or \"stop talking\" it is false), " +
   "voice_name, voice_pace and voice_volume (your own voice: a voice by id, male or female, slow/normal/fast, quieter/louder or a percent; for \"换成男声\", \"换个温柔的声音\", \"换成远山\", \"说慢一点\", \"小声一点\"; voice_name current tells which voice you speak in, for \"你现在是什么声音\"), " +
   "voice_rewrite (fix what the user said before sending), speech_language (voice input language: a locale such as zh-CN or en-US, or auto) " +
-  "message_seconds (how long a finished task's result stays on screen before it disappears, 2 to 60 seconds; for \"消息保留久一点\" or \"来不及看\" as a setting) " +
-  "and results_at_bar (show results under the command bar, where the user looks, or off: next to where the task acted). " +
+  "message_seconds (how long a finished task's result stays on screen before it disappears, 2 to 60 seconds; for \"消息保留久一点\" or \"来不及看\" as a setting), " +
+  "results_at_bar (show results under the command bar, where the user looks, or off: next to where the task acted), " +
+  `and shortcuts: launcher_shortcut (open/close command bar, e.g. ${win ? "Alt+Space" : "Option+Space"}), stop_shortcut (stop current task, cannot be cleared), voice_key (${win ? "LeftAlt, LeftCtrl, RightCtrl, RightAlt, Off" : "leftControl, fn, leftOption, rightOption, rightCommand, off"}), or shortcuts_action (reset, undo for \"改回去\", current). ` +
+  "If a shortcut request is ambiguous (e.g. does not name which shortcut, or says Alt/Ctrl without left or right for voice_key), ask one short clarifying question instead of guessing. " +
   "To see the last reply again (\"再说一遍\", \"刚才说什么\") the apps reshow it themselves: that is not a settings change. " +
   "Use it when the user asks to change one of these for OpenSkydive, this app or this command bar (\"把 OpenSkydive 的语言换成中文\") and names no other app. " +
   `Give only the settings the user asked for. ${win ? "A new language shows once OpenSkydive is opened again" : "A new language shows at once, without a relaunch"}. ` +
@@ -43,6 +46,10 @@ export const appSettingsProperties = (os = platform.name, win = os === "win32") 
   speech_language: { type: "string", description: "voice input language: a locale such as zh-CN, en-US, zh-TW, or auto" },
   results_at_bar: BOOL("show results under the command bar (true) or next to where the task acted (false)"),
   message_seconds: { type: "integer", minimum: MESSAGE_SECONDS.min, maximum: MESSAGE_SECONDS.max, description: "seconds a finished task's result stays on screen before it disappears" },
+  launcher_shortcut: { type: "string", description: `shortcut to open or close the command bar (e.g. ${win ? "Alt+Space, Ctrl+Alt+Space" : "Option+Space, Ctrl+Space"}, or default)` },
+  stop_shortcut: { type: "string", description: `shortcut to stop the current task (e.g. ${win ? "Ctrl+Alt+Esc" : "Ctrl+Option+Esc"}, or default; cannot be cleared or disabled)` },
+  voice_key: { type: "string", description: `single modifier key for voice input (${win ? "LeftAlt, LeftCtrl, RightCtrl, RightAlt, Off" : "leftControl, fn, leftOption, rightOption, rightCommand, off"}, or default)` },
+  shortcuts_action: { type: "string", enum: ["reset", "undo", "current"], description: "reset restores default shortcuts, undo reverts the last shortcut change (\"改回去\"), current reads current shortcuts" },
 });
 export const APP_SETTINGS_PROPERTIES = appSettingsProperties();
 
@@ -103,7 +110,7 @@ export function settingsChange(a = {}, os = platform.name) {
       said.push(`${arg}: ${v ? "on" : "off"}`);
     }
   }
-  if (!said.length) return { error: `give at least one of ${[...Object.keys(KEYS), "voice_name", "voice_pace", "voice_volume"].join(", ")} (the bar's size is resize_bar)` };
+  if (!said.length) return { error: `give at least one of ${[...Object.keys(KEYS), "voice_name", "voice_pace", "voice_volume", ...SHORTCUT_ARGS].join(", ")} (the bar's size is resize_bar)` };
   return { query, said, ...(voice && { voice }) };
 }
 
@@ -117,6 +124,13 @@ export function settingsNote(c, os = platform.name) {
 
 // Runs the tool: the result text for the model; throws when the app cannot be reached.
 export async function changeSettings(args, open = platform.openAppLink) {
+  if (hasShortcutArgs(args)) {
+    const shortcutNote = await applyShortcuts(args, { open });
+    const other = Object.fromEntries(Object.entries(args ?? {}).filter(([k]) => !SHORTCUT_ARGS.includes(k)));
+    if (!Object.keys(other).length || shortcutNote.startsWith("error:")) return shortcutNote;
+    const rest = await changeSettings(other, open);
+    return `${shortcutNote}; ${rest}`;
+  }
   if (args?.voice_name != null) await refreshVoices().catch(() => {}); // the voices the account offers now
   const c = settingsChange(args);
   if (c.error) return `error: ${c.error}`;
@@ -135,4 +149,4 @@ export async function changeSettings(args, open = platform.openAppLink) {
 const WORDS = /声音|聲音|音量|大声|大聲|小声|小聲|说慢|說慢|说快|說快|语速|語速|男声|女声|男聲|女聲|设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|消失|消息|訊息|\b(settings?|preferences|language|english|chinese|dock|listen(ing)?|voice|speech|speak|tts|read\s+aloud|disappear|dismiss|slower|faster|louder|quieter|volume)\b/i;
 // A voice named by itself ("换成极光", "use Atlas") also counts.
 const named = (text) => offered().some((x) => Object.values(x.name).some((n) => text.toLowerCase().includes(n.toLowerCase())));
-export const wantsAppSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && (WORDS.test(m.content) || named(m.content)));
+export const wantsAppSettings = (messages) => wantsShortcutChange(messages) || messages.some((m) => m.role === "user" && typeof m.content === "string" && (WORDS.test(m.content) || named(m.content)));
