@@ -115,7 +115,8 @@ final class HUDModel: ObservableObject {
     // MARK: Sending
 
     /// Sends the field, or `said` (a voice take) while the field keeps showing the next take.
-    func submit(_ said: String? = nil, point: [String: Any]? = nil) {
+    /// `voice`: the words came by voice (a take of voice mode or push-to-talk); the service then shows the task's steps in front (src/agent/stage.js).
+    func submit(_ said: String? = nil, point: [String: Any]? = nil, voice: Bool = false) {
         let instruction = (said ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !instruction.isEmpty else { return }
         if said == nil { text = "" }
@@ -124,6 +125,7 @@ final class HUDModel: ObservableObject {
         if let point { context = (context ?? [:]).merging(["point": point]) { $1 } }
         // Point shots off: the service takes no shot of its own for "this" (src/point/context.js); the pointer still goes.
         else if !settings.pointShots, context != nil { context?["point"] = ["shots": false] }
+        if voice { context = (context ?? [:]).merging(["input": "voice"]) { $1 } }
         pointer = nil
         switch mode {
         case .steer:

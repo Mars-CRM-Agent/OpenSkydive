@@ -23,8 +23,9 @@ export function toShow(said, verifier) {
 
 // Bring that app up (one foreground action for the host, like activate_app). Never throws: the
 // answer stands even when the raise fails. Returns the app shown, or null.
+// A task an outside app handed over (tasks.js) stays in the background: only the user may ask for the front.
 export async function showOpened(run) {
-  const app = toShow(run.said, run.verifier);
+  const app = run.external ? null : toShow(run.said, run.verifier);
   if (!app) return null;
   const x = run.rt.engine?.x;
   try {
