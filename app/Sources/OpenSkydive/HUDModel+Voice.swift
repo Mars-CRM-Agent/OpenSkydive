@@ -231,7 +231,7 @@ extension HUDModel {
                 let verdict = await client.intent(heard, rewrite: true, vocabulary: vocabulary, spoken: spoken, ptt: true, timeout: 3)
                 if let on = verdict?.feedback { setVoiceFeedback(on); return }
                 if verdict?.onlyEcho == true { listeningLanguage = String(ui: "Not for me: \(heard)"); return }
-                submit(verdict?.text ?? heard, point: point)
+                submit(verdict?.text ?? heard, point: point, voice: true)
             }
             return
         }
@@ -258,7 +258,7 @@ extension HUDModel {
             let sent = verdict?.text ?? heard
             listeningLanguage = String(ui: "Sent: \(sent)")
             if sent != heard { NSLog("OpenSkydive: voice take rewritten: \(heard) -> \(sent)") }
-            submit(sent, point: point)
+            submit(sent, point: point, voice: true)
         }
     }
 

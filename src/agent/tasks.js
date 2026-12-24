@@ -68,6 +68,7 @@ export class Tasks {
       agent: agentName(p.model || p.name), maxTurns, system, only: TASK_TOOLS, gate: (name, args, signal) => this.gate(run, info, name, args, signal),
     });
     run.provider = p.name;
+    run.external = true; // an outside app's task works in the background throughout (front.js, stage.js)
     run.closed = run.start().then(() => { clearTimeout(info.timer); this.clearPending(info, "the task ended"); run.release(); });
     info.timer = setTimeout(() => { info.timedOut = true; run.stop(); }, maxSeconds * 1000);
     info.timer.unref?.();

@@ -36,6 +36,7 @@ import { wordsLang } from "./narrate.js";
 import { VoiceOut } from "./voiceout.js";
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
 import { refreshCatalog } from "./voiceconf.js";
+import { steerRun, voiceStart } from "./steer.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -179,6 +180,7 @@ export class RunManager {
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     run.lead = mcpLead(this, settings, instruction); // "mcp" with no agent attached: this planner stands in and says so
+    voiceStart(run, context, this.brains.stage?.() ?? this.rt); // a spoken instruction works in front of the user (steer.js)
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
@@ -243,7 +245,7 @@ export class RunManager {
       const same = run.threadId != null && run.threadId === this.threads.current?.id;
       return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue", speak: run.speak });
     }
-    run.steer(text, this.early.into(text, context));
+    steerRun(run, text, this.early.into(text, context), this.brains.stage?.() ?? this.rt); // spoken: in front, additions queued (steer.js)
     return run;
   }
 
