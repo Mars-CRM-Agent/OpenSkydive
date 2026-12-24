@@ -88,7 +88,9 @@
   <data name="Shortcuts_Stop" xml:space="preserve"><value>停止目前的任務</value></data>
   <data name="Shortcuts_VoiceKey" xml:space="preserve"><value>語音輸入鍵</value></data>
   <data name="Shortcuts_VoiceKeyDetail" xml:space="preserve"><value>輕點開始說話，再點一下傳送；也可以按住說話。</value></data>
-  <data name="Shortcuts_Hint" xml:space="preserve"><value>按一下快速鍵，然後按下新的組合鍵（Esc 取消）。在任何地方單獨輕按左側 Ctrl，即可打開命令列並開始說話，再按一次傳送。也可以按住左側 Ctrl 說話，放開即傳送。任務執行時，輕按一下即可停止任務，並打開命令列重新輸入。在命令列中按 Esc 先停止聆聽，再按停止任務。</value></data>
+  <data name="Shortcuts_Hint" xml:space="preserve"><value>按一下快速鍵，然後按下新的組合鍵（Esc 取消）。在任何地方單獨輕按左側 Alt，即可打開命令列並開始說話，再按一次傳送。也可以按住左側 Alt 說話，放開即傳送。任務執行時，輕按一下即可停止任務，並打開命令列重新輸入。在命令列中按 Esc 先停止聆聽，再按停止任務。</value></data>
+  <data name="Shortcuts_HintFmt" xml:space="preserve"><value>按一下快速鍵，然後按下新的組合鍵（Esc 取消）。在任何地方單獨輕按{0}，即可打開命令列並開始說話，再按一次傳送。也可以按住{0}說話，放開即傳送。任務執行時，輕按一下即可停止任務，並打開命令列重新輸入。在命令列中按 Esc 先停止聆聽，再按停止任務。</value></data>
+  <data name="Shortcuts_HintOff" xml:space="preserve"><value>按一下快速鍵，然後按下新的組合鍵（Esc 取消）。語音輸入鍵已關閉；按一下命令列中的波形按鈕即可說話。在命令列中按 Esc 先停止聆聽，再按停止任務。</value></data>
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>回復預設快速鍵</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows 語音辨識</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>語音回饋</value></data>
@@ -293,9 +295,14 @@
   <data name="Shortcuts_Press" xml:space="preserve"><value>請按下快速鍵…</value></data>
   <data name="Shortcuts_Taken" xml:space="preserve"><value>{0} 已被其他 App 佔用，請換一個快速鍵。</value></data>
   <data name="Key_LeftCtrl" xml:space="preserve"><value>左側 Ctrl</value></data>
+  <data name="Key_RightCtrl" xml:space="preserve"><value>右側 Ctrl</value></data>
   <data name="Key_LeftAlt" xml:space="preserve"><value>左側 Alt</value></data>
   <data name="Key_RightAlt" xml:space="preserve"><value>右側 Alt</value></data>
   <data name="Key_Off" xml:space="preserve"><value>關閉</value></data>
+  <data name="VoiceKeyNotice_Title" xml:space="preserve"><value>語音快速鍵已改為左側 Alt</value></data>
+  <data name="VoiceKeyNotice_Body" xml:space="preserve"><value>為避免與日常 Ctrl 操作衝突，預設語音鍵已改為左側 Alt。如需繼續使用左側 Ctrl，可在設定中改回，或直接說「把語音鍵改回左側 Ctrl」。</value></data>
+  <data name="VoiceKeyNotice_GotIt" xml:space="preserve"><value>知道了</value></data>
+  <data name="VoiceKeyNotice_KeepLeftCtrl" xml:space="preserve"><value>改回左側 Ctrl</value></data>
   <data name="Demo_Groceries" xml:space="preserve"><value>購物清單</value></data>
   <data name="Demo_Notes" xml:space="preserve"><value>筆記</value></data>
   <data name="Demo_Bread" xml:space="preserve"><value>麵包</value></data>
@@ -477,13 +484,33 @@
   <data name="Account_FreeTrial" xml:space="preserve"><value>免費試用</value></data>
   <data name="Account_FreeTrialEnds" xml:space="preserve"><value>免費試用，{0} 到期</value></data>
   <data name="Account_Close" xml:space="preserve"><value>關閉</value></data>
-  <data name="Account_PlansIntro" xml:space="preserve"><value>每個方案都贈送託管模型點數，並包含記錄檔上傳和長期記憶；方案越高，點數越多。方案效期 30 天，到期不自動續訂。</value></data>
-  <data name="Account_PerMonth" xml:space="preserve"><value>/ 月</value></data>
   <data name="Account_CurrentPlan" xml:space="preserve"><value>目前方案</value></data>
   <data name="Account_Buy" xml:space="preserve"><value>購買</value></data>
-  <data name="Account_ChoosePaymentMethod" xml:space="preserve"><value>選擇付款方式</value></data>
   <data name="Account_WeChatPay" xml:space="preserve"><value>微信支付</value></data>
   <data name="Account_Alipay" xml:space="preserve"><value>支付寶</value></data>
+  <data name="Account_Per30Days" xml:space="preserve"><value>/30 天</value></data>
+  <data name="Account_NoRenew" xml:space="preserve"><value>30 天方案、不自動續訂</value></data>
+  <data name="Account_Pay" xml:space="preserve"><value>支付 {0}</value></data>
+  <data name="Account_PayOpening" xml:space="preserve"><value>正在開啟付款頁⋯</value></data>
+  <data name="Account_PayAgain" xml:space="preserve"><value>重新開啟付款頁</value></data>
+  <data name="Account_OtherPlan" xml:space="preserve"><value>選擇其他方案</value></data>
+  <data name="Account_PickAgain" xml:space="preserve"><value>重新選擇方案</value></data>
+  <data name="Account_Done" xml:space="preserve"><value>完成</value></data>
+  <data name="Account_OrderExpired" xml:space="preserve"><value>本次訂單已超過付款時限，請重新選擇方案。</value></data>
+  <data name="Account_PayFailed" xml:space="preserve"><value>付款頁沒有開啟，請再試一次。</value></data>
+  <data name="Account_PlansFailed" xml:space="preserve"><value>方案沒有載入，請關閉後重新開啟。</value></data>
+  <data name="Account_SwitchDrops" xml:space="preserve"><value>換成其他方案會從今天起重新計 30 天，{0} 剩餘的 {1} 天不保留。</value></data>
+  <data name="Account_SwitchDropsDay" xml:space="preserve"><value>換成其他方案會從今天起重新計 30 天，{0} 剩餘的 1 天不保留。</value></data>
+  <data name="Account_PayMethod" xml:space="preserve"><value>付款方式</value></data>
+  <data name="Account_Card" xml:space="preserve"><value>信用卡 / 簽帳卡</value></data>
+  <data name="Account_CardDetail" xml:space="preserve"><value>信用卡等方式，在 Stripe 頁面完成</value></data>
+  <data name="Account_AlipayDetail" xml:space="preserve"><value>使用支付寶安全付款</value></data>
+  <data name="Account_WeChatPayDetail" xml:space="preserve"><value>使用微信安全付款</value></data>
+  <data name="Account_PurposeStarter" xml:space="preserve"><value>先在小任務上試試託管模型</value></data>
+  <data name="Account_PurposePro" xml:space="preserve"><value>跨 App 的日常使用</value></data>
+  <data name="Account_PurposeMax" xml:space="preserve"><value>全天候重度自動化</value></data>
+  <data name="Account_PlanVision" xml:space="preserve"><value>託管視覺模型，無需自備金鑰</value></data>
+  <data name="Account_PlanMemory" xml:space="preserve"><value>記錄檔上傳和長期記憶</value></data>
   <data name="Account_LogsIntro" xml:space="preserve"><value>以下檔案會傳給 OpenSkydive 客服，用來排查問題。金鑰和權杖會先被移除；截圖和螢幕內容不會傳送。</value></data>
   <data name="Account_LogsNote" xml:space="preserve"><value>發生了什麼事？（選填）</value></data>
   <data name="Account_Send" xml:space="preserve"><value>傳送</value></data>

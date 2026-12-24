@@ -14,6 +14,7 @@ mod post;
 mod send;
 mod surface;
 
+pub use brief_focus::is_high_risk;
 use keyname::{Key, Mod};
 use serde_json::{Map, Value};
 use surface::{child_at, focus_of, hwnd, kind, Kind};

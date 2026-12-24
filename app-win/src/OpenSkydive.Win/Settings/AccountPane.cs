@@ -275,6 +275,7 @@ internal sealed partial class AccountPane
     }
 
     internal AccountStatus Current => status;
+    internal bool WatchingPayment => watchingPayment;
     internal Task SignInFromPlans() => SignIn();
     internal void SetError(string? message) { error = message; Render(); }
     /// <summary>A status from a call made outside the pane (the delete dialog): signed out after a deletion.</summary>

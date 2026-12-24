@@ -88,7 +88,9 @@
   <data name="Shortcuts_Stop" xml:space="preserve"><value>Stop the current task</value></data>
   <data name="Shortcuts_VoiceKey" xml:space="preserve"><value>Voice input key</value></data>
   <data name="Shortcuts_VoiceKeyDetail" xml:space="preserve"><value>Tap to talk and tap again to send, or hold while speaking.</value></data>
-  <data name="Shortcuts_Hint" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). Tap Left Ctrl on its own, anywhere, to open the bar and start talking; tap again to send. Or hold Left Ctrl while you talk and let go to send. While a task runs, a tap stops it and opens the bar for a new instruction. Esc in the bar stops listening, then the task.</value></data>
+  <data name="Shortcuts_Hint" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). Tap Left Alt on its own, anywhere, to open the bar and start talking; tap again to send. Or hold Left Alt while you talk and let go to send. While a task runs, a tap stops it and opens the bar for a new instruction. Esc in the bar stops listening, then the task.</value></data>
+  <data name="Shortcuts_HintFmt" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). Tap {0} on its own, anywhere, to open the bar and start talking; tap again to send. Or hold {0} while you talk and let go to send. While a task runs, a tap stops it and opens the bar for a new instruction. Esc in the bar stops listening, then the task.</value></data>
+  <data name="Shortcuts_HintOff" xml:space="preserve"><value>Click a shortcut, then press the new keys (Esc cancels). The voice key is off; click the waveform in the bar to speak. Esc in the bar stops listening, then the task.</value></data>
   <data name="Shortcuts_RestoreDefaults" xml:space="preserve"><value>Restore default shortcuts</value></data>
   <data name="Voice_EngineWindows" xml:space="preserve"><value>Windows Speech</value></data>
   <data name="Voice_SpeakReplies" xml:space="preserve"><value>Voice feedback</value></data>
@@ -293,9 +295,14 @@
   <data name="Shortcuts_Press" xml:space="preserve"><value>Press a shortcut…</value></data>
   <data name="Shortcuts_Taken" xml:space="preserve"><value>{0} is taken by another app. Pick another shortcut.</value></data>
   <data name="Key_LeftCtrl" xml:space="preserve"><value>Left Ctrl</value></data>
+  <data name="Key_RightCtrl" xml:space="preserve"><value>Right Ctrl</value></data>
   <data name="Key_LeftAlt" xml:space="preserve"><value>Left Alt</value></data>
   <data name="Key_RightAlt" xml:space="preserve"><value>Right Alt</value></data>
   <data name="Key_Off" xml:space="preserve"><value>Off</value></data>
+  <data name="VoiceKeyNotice_Title" xml:space="preserve"><value>Voice key is now Left Alt</value></data>
+  <data name="VoiceKeyNotice_Body" xml:space="preserve"><value>To avoid conflicts with everyday Ctrl shortcuts, the default voice key moved to Left Alt. You can switch back in Settings or say "change voice key back to Left Ctrl".</value></data>
+  <data name="VoiceKeyNotice_GotIt" xml:space="preserve"><value>Got it</value></data>
+  <data name="VoiceKeyNotice_KeepLeftCtrl" xml:space="preserve"><value>Use Left Ctrl</value></data>
   <data name="Demo_Groceries" xml:space="preserve"><value>Groceries</value></data>
   <data name="Demo_Notes" xml:space="preserve"><value>Notes</value></data>
   <data name="Demo_Bread" xml:space="preserve"><value>Bread</value></data>
@@ -477,13 +484,33 @@
   <data name="Account_FreeTrial" xml:space="preserve"><value>Free trial</value></data>
   <data name="Account_FreeTrialEnds" xml:space="preserve"><value>Free trial, ends {0}</value></data>
   <data name="Account_Close" xml:space="preserve"><value>Close</value></data>
-  <data name="Account_PlansIntro" xml:space="preserve"><value>Each plan adds credits for the hosted models, plus log upload and long-term memory; higher plans include more credits. A plan runs 30 days and does not renew.</value></data>
-  <data name="Account_PerMonth" xml:space="preserve"><value>/ month</value></data>
   <data name="Account_CurrentPlan" xml:space="preserve"><value>Current plan</value></data>
   <data name="Account_Buy" xml:space="preserve"><value>Buy</value></data>
-  <data name="Account_ChoosePaymentMethod" xml:space="preserve"><value>Choose a payment method</value></data>
   <data name="Account_WeChatPay" xml:space="preserve"><value>WeChat Pay</value></data>
   <data name="Account_Alipay" xml:space="preserve"><value>Alipay</value></data>
+  <data name="Account_Per30Days" xml:space="preserve"><value>/ 30 days</value></data>
+  <data name="Account_NoRenew" xml:space="preserve"><value>30-day plan, no auto-renewal</value></data>
+  <data name="Account_Pay" xml:space="preserve"><value>Pay {0}</value></data>
+  <data name="Account_PayOpening" xml:space="preserve"><value>Opening the payment page…</value></data>
+  <data name="Account_PayAgain" xml:space="preserve"><value>Open the payment page again</value></data>
+  <data name="Account_OtherPlan" xml:space="preserve"><value>Choose another plan</value></data>
+  <data name="Account_PickAgain" xml:space="preserve"><value>Choose a plan again</value></data>
+  <data name="Account_Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Account_OrderExpired" xml:space="preserve"><value>This order passed its payment deadline. Choose a plan again.</value></data>
+  <data name="Account_PayFailed" xml:space="preserve"><value>The payment page did not open. Please try again.</value></data>
+  <data name="Account_PlansFailed" xml:space="preserve"><value>The plans did not load. Close this page and open it again.</value></data>
+  <data name="Account_SwitchDrops" xml:space="preserve"><value>Switching plans starts a new 30 days today; the {1} days left on {0} are not kept.</value></data>
+  <data name="Account_SwitchDropsDay" xml:space="preserve"><value>Switching plans starts a new 30 days today; the 1 day left on {0} is not kept.</value></data>
+  <data name="Account_PayMethod" xml:space="preserve"><value>Payment method</value></data>
+  <data name="Account_Card" xml:space="preserve"><value>Card</value></data>
+  <data name="Account_CardDetail" xml:space="preserve"><value>Card and more, on Stripe</value></data>
+  <data name="Account_AlipayDetail" xml:space="preserve"><value>Pay securely with Alipay</value></data>
+  <data name="Account_WeChatPayDetail" xml:space="preserve"><value>Pay securely with WeChat Pay</value></data>
+  <data name="Account_PurposeStarter" xml:space="preserve"><value>Try hosted models on small tasks</value></data>
+  <data name="Account_PurposePro" xml:space="preserve"><value>Everyday use across apps</value></data>
+  <data name="Account_PurposeMax" xml:space="preserve"><value>Heavy, all-day automation</value></data>
+  <data name="Account_PlanVision" xml:space="preserve"><value>Hosted vision model, no key needed</value></data>
+  <data name="Account_PlanMemory" xml:space="preserve"><value>Log upload and long-term memory</value></data>
   <data name="Account_LogsIntro" xml:space="preserve"><value>These files go to OpenSkydive support so they can find what went wrong. Keys and tokens are removed first; screenshots and screen contents are never sent.</value></data>
   <data name="Account_LogsNote" xml:space="preserve"><value>What happened? (optional)</value></data>
   <data name="Account_Send" xml:space="preserve"><value>Send</value></data>

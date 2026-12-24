@@ -138,6 +138,7 @@ export class Verifier {
     for (const r of results) {
       const name = r.call.function.name;
       if (isNativeTool(name) && ok(r.text)) { this.acted = true; this.looked = true; continue; }
+      if ((name === "change_settings" || name === "resize_bar") && ok(r.text)) { this.acted = true; this.looked = true; continue; }
       const app = r.app ?? appOf(r.call);
       if (!app) continue;
       const key = app.toLowerCase();

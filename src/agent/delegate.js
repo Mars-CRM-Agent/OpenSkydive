@@ -17,6 +17,7 @@ import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { openWeb, webTarget } from "./weblink.js";
 import { resizeBar } from "./bar.js";
 import { changeSettings } from "./appsettings.js";
+import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
 import { lookupProductDocs } from "./product-docs.js";
 import { forwardPoints } from "../point/agent-tool.js";
 import { markScreen } from "../point/mark.js";
@@ -262,6 +263,9 @@ export class DelegateRun {
   }
 
   async changeSettings(args) {
+    if (hasShortcutArgs(args) && !wantsShortcutChange(this.said.map((content) => ({ role: "user", content })))) {
+      return text("error: shortcuts can only be changed when the user directly asks to change them in the command bar", true);
+    }
     const note = await changeSettings(args);
     return text(note, note.startsWith("error"));
   }

@@ -81,7 +81,11 @@ with `reset` of its app only. Inside the helper:
 
 ## What `app` names
 
-In this order: an absolute `.exe` path; an AppUserModelID (contains `!`, such as
+In this order: an absolute `.exe` path; a URI (`scheme:rest`, a scheme of two characters or more and no white space,
+such as `ms-settings:display`), which names the packaged app its protocol opens (the AppUserModelID the shell gives
+for the protocol; #195: a Settings page is SystemSettings.exe), whatever page that app shows, never a high-risk app,
+and is opened with `ShellExecuteEx` when that app is not running (a URI with no packaged app is not opened and
+answers `not-found`); an AppUserModelID (contains `!`, such as
 `Microsoft.WindowsCalculator_8wekyb3d8bbwe!App`); an image name, case-insensitive, `.exe` optional (`notepad`,
 `CalculatorApp.exe`); the FileDescription or main window title of a running process (`Calculator`). The helper
 resolves it to the process's top-level visible window that is not a tool window; for an app that is not running it
