@@ -45,6 +45,7 @@ import { needsRewrite } from "../voice/rewrite-need.js";
 import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
 import { agentSettings, saveAgentSettings } from "./settings.js";
 import { resolveShortcutReply } from "./shortcuts.js";
+import { onEarly } from "./preconnect.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 
@@ -101,6 +102,7 @@ export async function agentRoute(req, res, url, runs) {
       return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/early") {
+      onEarly(runs.rt, body); // live video: the Live socket opens while the user still speaks (preconnect.js)
       if (body.drop) { await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
       // A partial that is the computer's own spoken feedback ("好的，正在打开相册") never starts an early action. A take
       // that already started one is always passed on, so its later text can still settle or undo it.

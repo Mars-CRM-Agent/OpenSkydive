@@ -33,8 +33,12 @@
 import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE } from "./voiceout.js";
 import { speechConfig, paceNote } from "./voiceconf.js";
+import { preconnect } from "./preconnect.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+
+// The Gemini Live URL of a provider on the user's own key (the key goes in the query, as Live asks).
+export const liveUrl = (cfg) => `${cfg.baseUrl || URL_BASE}?key=${encodeURIComponent(resolveApiKey(cfg) ?? "")}`;
 
 export class RealtimeBrain {
   constructor(cfg) {
@@ -104,10 +108,12 @@ export class RealtimeBrain {
     if (this.ws) return;
     // Node gained a global WebSocket in 22; the apps bundle a newer Node, a CLI install may run 20.
     if (typeof globalThis.WebSocket !== "function") throw new Error(`${this.name}: live video needs Node 22 or later (this is Node ${process.versions.node})`);
+    // A socket preconnect.js opened while the user spoke (Gemini Live on the user's key only) saves the handshake.
+    const url = `${this.url}?key=${encodeURIComponent(this.apiKey ?? "")}`;
     const ws = this.hosted
       ? new WebSocket(this.url, { headers: { authorization: `Bearer ${this.apiKey ?? ""}` } })
-      : new WebSocket(`${this.url}?key=${encodeURIComponent(this.apiKey ?? "")}`);
-    await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error(`${this.name}: websocket failed`)); });
+      : (await preconnect.take(url)) ?? new WebSocket(url);
+    if (ws.readyState !== 1) await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error(`${this.name}: websocket failed`)); });
     const base = messages.find((m) => m.role === "system")?.content;
     const system = base && [base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
     const setup = {
