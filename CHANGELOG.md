@@ -3,6 +3,27 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.54](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.54) - 2026-12-24
+
+### New
+
+- Connect OpenAI with your own API address and key. Settings › Models has a new "Connect OpenAI" button: it opens the relay form with the name, the model (gpt-6.2-sol) and the coordinates already filled in. You enter your own API address (for example OpenAI's official one) and your own OpenAI API key, then click Test connection. OpenSkydive does not include or provide any OpenAI key or address; requests go to the address you enter and are billed to your own key (#232).
+- OpenAI reasoning models (GPT 6.1, 6.2 and 6.3) now work with your own key, on OpenAI's API or on a relay that serves them, and can use tools while they reason. A relay without the Responses API falls back to Chat Completions. On macOS, the command bar offers thinking levels for these models (#230, #231, #232).
+- Move, lock or re-centre the command bar by asking, for example "move the bar to the top" or "lock the bar". Settings › General has "Command bar position / Reset to center" and "Lock position" on macOS and Windows. A locked bar does not move when dragged, and the bar always stays whole on its screen (#177).
+
+### Improved
+
+- Point marks appear only when you ask OpenSkydive to mark the screen. Clicks are not marked unless you asked for a mark or turned the switch on in Settings, and you can say "turn off click marks" or "turn on click marks" (#219).
+- Windows: in the light theme, the command bar's text and icons stay readable over bright desktops (#192).
+- When you pick a relay for planning, OpenSkydive uses it right away instead of its hosted model (#230).
+
+### Fixed
+
+- Asking for the same thing again in one conversation now does it again, instead of answering that it was already done (#234).
+- OpenSkydive no longer shows its service as stopped when its sign-in file on your computer was left empty or damaged; it now reads as signed out right away and you can sign in again.
+- Windows: the command bar can be dragged again (#177).
+- Windows: an update no longer stops halfway while OpenSkydive's helper is still running. The installer now closes it and checks that its files are free first; if an update still cannot go ahead, your current version keeps running and the update is tried again later (#200).
+
 ## [v0.1.53](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.53) - 2026-12-24
 
 ### Improved

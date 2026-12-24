@@ -8,6 +8,7 @@
 // different apps run at the same time, those on one app in order, and the turn ends with one
 // reset per app it touched.
 import { resizeBar, wantsResize } from "./bar.js";
+import { placeBar } from "./barplace.js";
 import { changeSettings, wantsAppSettings } from "./appsettings.js";
 import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
 import { PermissionError } from "./permgate.js";
@@ -30,7 +31,7 @@ import { observeApp } from "../screentext.js";
 import { laneOf } from "../tools.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
-import { showOpened } from "./front.js"; import { closeEarly, installSpeedups } from "./closing.js";
+import { showOpened } from "./front.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js";
 
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
 const KEEP = { reset: false }, OWNER = "openskydive:agent", STOPPED = "(Stopped by the user before finishing.)";
@@ -65,7 +66,7 @@ export class AgentRun {
     this.appsUsed = new Set(); // apps it acted on, for the usage log
     this.shots = new Shots({ norm: brain.convention === "norm1000yx" }); // screenshots as the model sees them, and its pixels mapped back (shots.js)
     // No answer before a look at what changed; a live planner also not before acting in the app it opened (verify.js).
-    this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said });
+    this.repeat = this.thread.asked.repeats(instruction); this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said, repeat: this.repeat }); // repeat: the newest earlier run with these words, if it finished and made content (repeat.js)
   }
 
   // Start once `after` (the previous run on this thread) has settled: the log is touched by one
@@ -94,7 +95,7 @@ export class AgentRun {
     this.brain.close?.(); // a realtime brain holds a session per run
     const t = this.thread; text = withBrowserNotice(text, this.said); // the one-time "browser control can be turned off" sentence
     if (this.runStart !== undefined) t.push({ role: "assistant", content: state === "stopped" ? STOPPED : answerTail(this, text) }, { kind: "answer", run: this.id });
-    t.busy = false;
+    t.busy = false; t.asked.add(this.instruction, { ok: ok && state !== "stopped", made: this.verifier.made }); // a retry after a failed or stopped run is no repeat
     t.lastActive = Date.now();
     const ms = Date.now() - this.stats.started;
     // Token use of the run's model calls (planner, wrap-up, judge): a chat brain's counts its requests, a realtime one its turns.
@@ -131,7 +132,7 @@ export class AgentRun {
     }
     this.video = videoFor(this.brain, this.rt); installSpeedups(this); // live frames of the app being worked on (video.js); switched-on speedups (closing.js)
     const seen = this.screen ? await this.screen().catch(() => "") : "";
-    const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + said }, { kind: "instruction", run: this.id });
+    const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + (this.repeat ? `${REPEAT_NOTE}\n` : "") + said }, { kind: "instruction", run: this.id });
     this.status("planning");
     const budget = new Budget(this.maxTurns);
     for (let turn = 1; ; turn++) {
@@ -224,7 +225,7 @@ export class AgentRun {
   saidMessages() { return this.said.map((content) => ({ role: "user", content })); }
 
   tools() {
-    const all = toolsFor(this.saidMessages(), { canDraw: this.canDraw, drawing: this.drawing, canQuit: !!this.rt.engine?.x?.canQuit, shots: !!this.context?.point?.batch });
+    const all = toolsFor(this.saidMessages(), { canDraw: this.canDraw, drawing: this.drawing, canQuit: !!this.rt.engine?.x?.canQuit, shots: !!this.context?.point?.batch, screenDraw: !!this.context?.screenDraw });
     return this.shots.tools(this.only ? all.filter((t) => this.only.has(t.function.name)) : all);
   }
 
@@ -263,7 +264,7 @@ export class AgentRun {
         out = read?.missing ? { text: read.missing } : { ...(state && { app: appName, state }), text: p.file ? `ok: opened ${p.file} in ${as} (in the background)` : (p.front ? `ok: ${as} is now the front app` : `ok: ${as} is running in the background`) };
       }
       else if (p.settings) { await this.rt.run(() => openSettings(), { ...KEEP, exclusive: true, label: "OpenSkydive open_settings" }); out = { text: "ok: OpenSkydive Settings is open in front of the user" }; }
-      else if (p.bar) out = { text: await resizeBar(p.bar) };
+      else if (p.bar || p.place) out = { text: p.bar ? await resizeBar(p.bar) : await placeBar(p.place) };
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
       else if (p.forward || p.mark) out = { text: p.mark ? await markScreen({ args: p.mark, context: this.context, emit: this.emit, points: this.rt.points }) : await forwardPoints(this.rt.points, p.forward) };

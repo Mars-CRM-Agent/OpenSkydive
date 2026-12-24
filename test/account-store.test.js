@@ -65,13 +65,18 @@ test("a save off Windows leaves no temporary file and keeps mode 0600", { skip: 
   assert.deepEqual(store.load(), { token: "a", plan: "pro" });
 });
 
-test("an old account file that does not parse reads as signed out at once, without waiting out the retries", async () => {
-  const { writeFileSync, utimesSync } = await import("node:fs");
+// An empty or broken account file that does not change reads as signed out at once: /health reads the token
+// several times, and a wait on every read kept it past the app's 1.5 s probe on Windows (2026-12-25).
+test("an unchanged empty or broken account file is not read again and again", async () => {
+  const { writeFileSync } = await import("node:fs");
   const file = join(mkdtempSync(join(tmpdir(), "osd-store-")), "account.json");
-  writeFileSync(file, ""); // an empty account.json left from an earlier version
-  const old = new Date(Date.now() - 60_000); utimesSync(file, old, old);
+  writeFileSync(file, "");
   const store = new AccountStore(file, { restrict: async () => false });
   const t0 = performance.now();
-  for (let i = 0; i < 20; i++) assert.deepEqual(store.load(), {});
-  assert.ok(performance.now() - t0 < 50, "20 reads of a stale unparseable file must not wait");
+  for (let i = 0; i < 50; i++) assert.deepEqual(store.load(), {});
+  assert.ok(performance.now() - t0 < 500, `50 reads of an empty file took ${Math.round(performance.now() - t0)} ms`);
+  writeFileSync(file, "{\"token\":");
+  assert.deepEqual(store.load(), {}, "a broken file reads as signed out");
+  writeFileSync(file, JSON.stringify({ token: "t" }));
+  assert.deepEqual(store.load(), { token: "t" }, "the file is read again once it changes");
 });

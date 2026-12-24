@@ -1,9 +1,31 @@
 # Point shots
 
-Say "this", "here", "这个" or "这里" while the command bar listens, and OpenSkydive keeps a picture of what
-you point at: the display under the pointer with a numbered red ring where the pointer was, your words as a
-caption, and a close-up crop. A click while listening does the same at the click. The click still reaches
-the app under it; nothing moves, nothing comes to the front, nothing is typed.
+Ask the command bar to mark ("标注一下", "我来标注", "圈一下这里", "截图标注", "mark this"; 繁體 too), then say "this",
+"here", "这个" or "这里", and OpenSkydive keeps a picture of what you point at: the display under the pointer with a
+numbered red ring where the pointer was, your words as a caption, and a close-up crop. A click while marking does
+the same at the click. The click still reaches the app under it; nothing moves, nothing comes to the front, nothing
+is typed.
+
+## Marking only when asked
+
+Until you ask (and with both Settings switches off, the default), nothing is marked: a click or a pointing word while listening takes no shot, draws no ring and
+saves no file. The words that ask and the words that stop are in `src/point/invoke.js` (macOS `MarkIntent.swift`,
+Windows `MarkIntent.cs`; `test/fixtures/mark-intent.json` holds the sentences all three are checked against).
+
+- A bare request ("标注一下", "我来标注") is the bar's own: it is not sent to the agent, and marking stays on for
+  the next take, so you can say it, then point and talk. Clicks that land before it ends are kept and go with
+  the next take.
+- A take that says more ("圈一下这里", "这里和这里有问题") is sent with its shots, and marking ends with it.
+- "关闭标注", "别标了", "stop marking" end marking at once and clear the rings on screen; said alone, they are not
+  sent either. Voice mode ending also ends marking.
+- A sentence that only mentions marking ("标注功能有问题", "关闭点击标注") does not ask. "关闭点击标注" and "打开点击标注"
+  change the click setting (`change_settings` `click_marks`; `word_marks` for pointing words).
+- The two Settings switches are off by default. Asking marks whatever they say. A switch the user turns on marks
+  without asking, as before (clicks, or pointing words); a value an older version saved was turned off once.
+
+Without marking, "把这个发给 X" still reads "this" from the pointer the bar sends: the service takes one shot for
+it only because the request asks to send. Rings the planner draws (`mark_screen`) and screen drawing are not
+affected.
 
 Each shot shows on screen as it is taken: a numbered red ring pops in where the pointer was, and a bubble
 under it shows your words as they are heard. The marks fade a few seconds after you stop talking.
@@ -41,11 +63,12 @@ A batch stays open for new shots until it is forwarded or ten minutes pass witho
 
 ## How a shot is taken
 
-- **The command bar** (macOS `PointMarks.swift`, Windows `PointMarks.cs`): a new pointing word in what is
-  heard so far, or a left click while listening, posts `POST /point` with the pointer position. The take's
+- **The command bar** (macOS `PointMarks.swift`, Windows `PointMarks.cs`): while marking, a new pointing word in
+  what is heard so far, or a left click, posts `POST /point` with the pointer position. The take's
   shots go with the request as `context.point`.
-- **The service**: a typed or spoken request whose words point (`src/point/deixis.js`) and whose context has a
-  pointer gets one shot before the run starts, unless the bar already took them.
+- **The service**: a typed or spoken request whose words point (`src/point/deixis.js`), whose context has a
+  pointer and that asks to mark or to send (`wantsShot` in `src/point/context.js`) gets one shot before the run
+  starts, unless the bar already took them. Pointing words alone take none.
 - **An agent over MCP**: `execute_action` with `point.capture`, `point.list` or `point.forward` (domain
   `point`; find them with `list_apps` / `search_actions`).
 

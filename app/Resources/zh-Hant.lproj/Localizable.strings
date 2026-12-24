@@ -419,6 +419,10 @@
 "Open full size" = "檢視原圖";
 "Command bar size" = "命令列大小";
 "Text and size change together. In the bar: ⌘- smaller, ⌘= larger, ⌘0 default; or say \"make the bar smaller\"." = "文字與尺寸一起縮放。在命令列中：⌘- 縮小，⌘= 放大，⌘0 恢復預設；也可以直接說「把輸入框變小一點」。";
+"Command bar position" = "命令列位置";
+"Reset to center" = "重設為置中";
+"Lock position" = "鎖定位置";
+"On: dragging does not move the command bar. Or just say \"lock your position\", \"move to the top left\" or \"reset to center\"." = "開啟後，拖曳不會移動命令列。也可以直接說「鎖定目前位置」、「移到左上角」或「重設為置中」。";
 "Messages disappear after" = "訊息自動消失時間";
 "A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say \"say that again\"." = "任務完成後的結果在這段時間後淡出。滑鼠停在上面時不會消失；需要你操作的結果會一直保留，直到你關閉。來不及看？說「再說一遍」。";
 "No earlier reply to show." = "沒有更早的回覆了。";
@@ -834,6 +838,7 @@
 "Start the OpenSkydive service to manage relays here." = "啟動 OpenSkydive 服務後即可在此管理中轉站。";
 "No relay yet. Add one with its base URL, API key and model, or let an agent set it up." = "還沒有中轉站。填入 Base URL、API 金鑰和模型新增一個，或讓 Agent 幫你設定。";
 "Add a relay" = "新增中轉站";
+"Connect OpenAI" = "接入 OpenAI";
 "Let an agent set it up" = "讓 Agent 設定";
 "Relays and custom APIs" = "中轉站與自訂 API";
 "In use for clicks" = "用於點按定位";

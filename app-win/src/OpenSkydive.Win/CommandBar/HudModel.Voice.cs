@@ -75,7 +75,8 @@ public sealed partial class HudModel
                 if (heard.Length == 0) return;
                 quickEmptyTakes = 0;
                 pointer = PointerContext.Capture() ?? pointer;
-                DeliverVoice(heard, pointMarks.Finish());
+                var (send, point) = pointMarks.Finish(heard);
+                if (send) DeliverVoice(heard, point); else KeepMarkCommand();
             },
             onLevel: PushLevel,
             onEnd: TakeEnded);
@@ -88,8 +89,8 @@ public sealed partial class HudModel
         var heard = Vocabulary.Correct(final ?? "", AppPrefs.Shared.Vocabulary).Trim();
         var age = (DateTime.UtcNow - takeStarted).TotalSeconds;
         quickEmptyTakes = heard.Length == 0 && age < 1.5 ? quickEmptyTakes + 1 : 0;
-        var point = pointMarks.Finish();
-        if (heard.Length > 0) DeliverVoice(heard, point);
+        var (send, point) = pointMarks.Finish(heard);
+        if (send) DeliverVoice(heard, point); else if (heard.Length > 0) KeepMarkCommand();
 
         var recoverable = error is null ? quickEmptyTakes < 3 : age > 5;
         if (voiceContinuous && recoverable) { Listen(); return; }
@@ -101,6 +102,13 @@ public sealed partial class HudModel
         if (error is not null) VoiceFailed(error);
         else if (quickEmptyTakes >= 3) VoiceFailed(Loc.T("Voice_KeepsStopping"));
         Notify();
+    }
+
+    /// <summary>A bare "标注一下" or "关闭标注" is the bar's own (PointMarks): it is not sent, and its early action is dropped.</summary>
+    void KeepMarkCommand()
+    {
+        Early.Drop();
+        Early.NewTake();
     }
 
     void DeliverVoice(string heard, Dictionary<string, object?>? point = null)
