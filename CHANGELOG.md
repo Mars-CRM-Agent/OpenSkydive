@@ -3,6 +3,20 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.51](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.51) - 2026-12-24
+
+### Fixed
+
+- macOS voice input now hears a microphone plugged into the second (or any later) input of a multi-channel USB audio interface. Before, only the first input was used, so the waveform stayed flat and no words came through (#206).
+- Windows: clicking Restart service (or any action that refreshes a Settings page) no longer moves the cursor into the sidebar search box (#190).
+- Windows: notice windows now grow with their text. With a larger Windows text size, or a long message, the whole message and every button stay in view and can be clicked (#186).
+- Signing in stays in place when two OpenSkydive services share one account on the same machine (#201).
+
+### Improved
+
+- Voice commands act faster and more safely: OpenSkydive starts on clear commands sooner, asks one short question when it may have misheard you, and never opens a terminal on a guess (#165).
+- When a task reaches a step only you can do (for example a sign-in check), OpenSkydive pauses with a short waiting line and continues by itself once you are done (#165).
+
 ## [v0.1.50](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.50) - 2026-12-24
 
 ### New
