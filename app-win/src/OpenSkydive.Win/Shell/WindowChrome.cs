@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Windows.Graphics;
 using Windows.UI;
 using WinRT.Interop;
 
@@ -66,27 +65,7 @@ public static class WindowChrome
             tb.ButtonHoverForegroundColor = Colors.White;
         }
 
-        // Sizes are DIPs; AppWindow takes physical pixels, so scale by the window's DPI (150 % display: 1000 -> 1500).
-        var display = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary);
-        var work = display.WorkArea;
-        var dpiScale = Math.Max(96u, GetDpiForWindow(hwnd)) / 96.0;
-        var targetW = Math.Min((int)Math.Ceiling(visibleWidth * dpiScale), Math.Max(400, work.Width - 20));
-        var targetH = Math.Min((int)Math.Ceiling(visibleHeight * dpiScale), Math.Max(320, work.Height - 20));
-
-        appWindow.Resize(new SizeInt32(targetW, targetH));
-        var padW = 14;
-        var padH = 7;
-        if (GetWindowRect(hwnd, out var winRect) && DwmGetWindowAttribute(hwnd, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, out RECT extRect, Marshal.SizeOf<RECT>()) == 0)
-        {
-            padW = Math.Max(0, (winRect.Right - winRect.Left) - (extRect.Right - extRect.Left));
-            padH = Math.Max(0, (winRect.Bottom - winRect.Top) - (extRect.Bottom - extRect.Top));
-        }
-
-        var finalW = targetW + padW;
-        var finalH = targetH + padH;
-        var x = work.X + (work.Width - finalW) / 2;
-        var y = work.Y + (work.Height - finalH) / 2;
-        appWindow.MoveAndResize(new RectInt32(x, y, finalW, finalH));
+        WindowFit.Place(hwnd, appWindow, visibleWidth, visibleHeight);
     }
 
     /// <summary>
@@ -397,11 +376,5 @@ public static class WindowChrome
     public static Color Hex(uint rgb) =>
         Color.FromArgb(255, (byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF));
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct RECT { public int Left, Top, Right, Bottom; }
-
-    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out RECT rect);
-    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint hwnd);
-    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint hwnd, int attr, out RECT rect, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int val, int size);
 }

@@ -23,6 +23,9 @@ public sealed record AccountStatus(
     /// <summary>The free trial runs and has credits left: buying now only adds a plan's credits to these.</summary>
     public double? TrialCreditsLeft => Plan == "trial" && CreditsLimit is > 0 && CreditsLimit.Value - (CreditsUsed ?? 0) is > 0 and var left ? left : null;
 
+    /// <summary>The last paid order's number: the purchase page tells a new payment from an earlier one by it.</summary>
+    public string? PaidOrderNo { get; init; }
+
     public static readonly AccountStatus SignedOut = new(false, null, null, null, null, null, null, null, false, true, false, null, null);
 
     public static AccountStatus Parse(JsonElement r)
@@ -36,7 +39,7 @@ public sealed record AccountStatus(
         return new(B("signed_in", false), S(r, "user_id"), S(r, "email"), S(r, "plan"), S(r, "plan_ends_at"),
             D(O("credits"), "used"), D(O("credits"), "limit"), S(r, "hosted_model"), B("voice", false), B("use_hosted", true),
             B("usage_log", false), pending.ValueKind == JsonValueKind.Object ? S(pending, "plan") ?? "" : null,
-            paid.ValueKind == JsonValueKind.Object ? S(paid, "plan") ?? "" : null) { Notices = AccountNotice.ParseAll(O("notices")), Live = S(r, "live"), FreeUsed = D(O("free_credits"), "used"), FreeLimit = D(O("free_credits"), "limit") };
+            paid.ValueKind == JsonValueKind.Object ? S(paid, "plan") ?? "" : null) { PaidOrderNo = S(paid, "order_no"), Notices = AccountNotice.ParseAll(O("notices")), Live = S(r, "live"), FreeUsed = D(O("free_credits"), "used"), FreeLimit = D(O("free_credits"), "limit") };
     }
 }
 
@@ -131,15 +134,25 @@ public static class AccountClient
         return new(list, live, cnyMethods);
     }
 
+    /// <summary>The files a log upload sends; read by the service, or without it while it is down (OfflineLogs, #157).</summary>
     public static async Task<List<AccountFile>> LogFiles()
     {
-        using var doc = await Call("GET", "account/logs");
+        JsonDocument doc;
+        try { doc = await Call("GET", "account/logs"); }
+        catch (AccountException e) when (e.Code == NoService) { return await OfflineLogs.Files(); }
+        using var _ = doc;
         if (!doc.RootElement.TryGetProperty("files", out var files) || files.ValueKind != JsonValueKind.Array) return [];
         return [.. files.EnumerateArray().Select(f => new AccountFile(Str(f, "name"), f.TryGetProperty("bytes", out var b) && b.ValueKind == JsonValueKind.Number ? b.GetInt64() : 0))];
     }
 
-    public static async Task<string> SendLogs(string note) =>
-        await StrCall("id", "POST", "account/logs", new JsonObject { ["note"] = note, ["client"] = "Windows app" });
+    public static async Task<string> SendLogs(string note)
+    {
+        try { return await StrCall("id", "POST", "account/logs", new JsonObject { ["note"] = note, ["client"] = "Windows app" }); }
+        catch (AccountException e) when (e.Code == NoService) { return await OfflineLogs.Send(note, "Windows app"); }
+    }
+
+    /// <summary>The <c>Code</c> of a call nobody answered on the service port (not running, or restarting).</summary>
+    public const string NoService = "no_service";
 
     /// <summary>Deleting from the app (docs/account.md): the OpenSkydive data now, or the whole account after the cooling period.</summary>
     public static Task<AccountDeletion> DeleteData() => Deletion(new JsonObject { ["scope"] = "data" });
@@ -182,6 +195,7 @@ public static class AccountClient
         if (body is not null) req.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
         HttpResponseMessage res;
         try { res = await Http.SendAsync(req); }
+        catch (HttpRequestException) { throw new AccountException(Loc.T("Account_NoAnswer"), NoService); }
         catch (Exception) { throw new AccountException(Loc.T("Account_NoAnswer")); }
         var text = await res.Content.ReadAsStringAsync();
         JsonDocument? doc = null;

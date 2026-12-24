@@ -1,9 +1,11 @@
 using System.Runtime.InteropServices;
+using OpenSkydive.Win.Shell;
 
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
 /// Captures 16 kHz mono 16-bit PCM audio from the default Windows microphone via <c>winmm.dll</c>
+/// with automatic shared-mode <see cref="WasapiCapture"/> and explicit device-index fallback
 /// (or feeds a scripted WAV file when <c>OPENSKYDIVE_VOICE_FILE</c> is set), emitting raw PCM chunks and RMS levels.
 /// </summary>
 public sealed class MicCapture : IDisposable
@@ -15,7 +17,7 @@ public sealed class MicCapture : IDisposable
     const uint WIM_DATA = 0x3C0;
     const uint WAVE_MAPPER = unchecked((uint)-1);
 
-    [StructLayout(LayoutKind.Sequential)]
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
     struct WAVEFORMATEX
     {
         public ushort wFormatTag, nChannels;
@@ -35,6 +37,7 @@ public sealed class MicCapture : IDisposable
 
     delegate void WaveInProc(nint hwi, uint uMsg, nint dwInstance, nint dwParam1, nint dwParam2);
 
+    [DllImport("winmm.dll")] static extern uint waveInGetNumDevs();
     [DllImport("winmm.dll")] static extern uint waveInOpen(out nint phwi, uint uDeviceID, ref WAVEFORMATEX pwfx, WaveInProc dwCallback, nint dwInstance, uint fdwOpen);
     [DllImport("winmm.dll")] static extern uint waveInPrepareHeader(nint hwi, nint pwh, uint cbwh);
     [DllImport("winmm.dll")] static extern uint waveInUnprepareHeader(nint hwi, nint pwh, uint cbwh);
@@ -45,17 +48,22 @@ public sealed class MicCapture : IDisposable
 
     readonly WaveInProc callback;
     readonly List<(nint Header, GCHandle BufferHandle, byte[] Buffer)> buffers = [];
+    WasapiCapture? wasapi;
     nint handle;
     volatile bool running;
     Action<byte[]>? onPcm;
     Action<double>? onLevel;
     CancellationTokenSource? scriptedCts;
 
+    /// <summary>What kind of microphone failure the last <see cref="Start"/> hit, for user guidance.</summary>
+    public SpeechTrouble LastFailureTrouble { get; private set; } = SpeechTrouble.None;
+
     public MicCapture() => callback = OnWaveIn;
 
     public string? Start(Action<byte[]> onPcm, Action<double> onLevel, string? scriptedWavPath = null)
     {
         Stop();
+        LastFailureTrouble = SpeechTrouble.None;
         this.onPcm = onPcm;
         this.onLevel = onLevel;
 
@@ -68,6 +76,52 @@ public sealed class MicCapture : IDisposable
             return null;
         }
 
+        // Test hook to exercise the WASAPI fallback path directly on machines where winmm works.
+        var forceWasapi = Environment.GetEnvironmentVariable("OPENSKYDIVE_MIC_FORCE_WASAPI") == "1";
+        uint winmmErr = 0;
+        var winmmStep = "open";
+        if (!forceWasapi)
+        {
+            if (TryStartWinmm(WAVE_MAPPER, out winmmErr, out winmmStep)) return null;
+            CrashLog.Write($"voice: winmm WAVE_MAPPER {winmmStep} failed (err={winmmErr}/0x{winmmErr:X}); trying WASAPI", null);
+        }
+
+        var w = new WasapiCapture();
+        var wasapiErr = w.Start(onPcm, onLevel);
+        if (wasapiErr is null)
+        {
+            wasapi = w;
+            if (!forceWasapi) CrashLog.Write($"voice: mic fallback to WASAPI succeeded after winmm {winmmStep} error {winmmErr}", null);
+            return null;
+        }
+        var accessDenied = w.AccessDenied;
+        w.Dispose();
+
+        // Final fallback: try explicit winmm capture device indices 0..N-1 in case WAVE_MAPPER alone failed.
+        var devCount = 0u;
+        if (!forceWasapi)
+        {
+            try { devCount = waveInGetNumDevs(); } catch { }
+            for (uint i = 0; i < devCount; i++)
+            {
+                if (TryStartWinmm(i, out _, out _))
+                {
+                    CrashLog.Write($"voice: mic fallback to winmm device #{i} succeeded after WAVE_MAPPER error {winmmErr} and {wasapiErr}", null);
+                    return null;
+                }
+            }
+        }
+
+        LastFailureTrouble = accessDenied ? SpeechTrouble.MicDenied : SpeechTrouble.NoMic;
+        var detail = forceWasapi
+            ? wasapiErr
+            : $"winmm {winmmStep} error {winmmErr} (devs={devCount}); {wasapiErr}";
+        CrashLog.Write($"voice: mic capture failed ({LastFailureTrouble}): {detail}", null);
+        return detail;
+    }
+
+    bool TryStartWinmm(uint deviceId, out uint err, out string step)
+    {
         var fmt = new WAVEFORMATEX
         {
             wFormatTag = 1, // PCM
@@ -78,8 +132,8 @@ public sealed class MicCapture : IDisposable
             nAvgBytesPerSec = SampleRate * 2,
             cbSize = 0,
         };
-        var res = waveInOpen(out handle, WAVE_MAPPER, ref fmt, callback, 0, CALLBACK_FUNCTION);
-        if (res != 0) return $"Microphone could not open (winmm error {res})";
+        err = waveInOpen(out handle, deviceId, ref fmt, callback, 0, CALLBACK_FUNCTION);
+        if (err != 0) { step = "open"; return false; }
 
         var hdrSize = (uint)Marshal.SizeOf<WAVEHDR>();
         for (var i = 0; i < BufferCount; i++)
@@ -88,15 +142,18 @@ public sealed class MicCapture : IDisposable
             var pin = GCHandle.Alloc(buf, GCHandleType.Pinned);
             var hdrPtr = Marshal.AllocHGlobal((int)hdrSize);
             Marshal.StructureToPtr(new WAVEHDR { lpData = pin.AddrOfPinnedObject(), dwBufferLength = BufferBytes }, hdrPtr, false);
-            waveInPrepareHeader(handle, hdrPtr, hdrSize);
-            waveInAddBuffer(handle, hdrPtr, hdrSize);
+            err = waveInPrepareHeader(handle, hdrPtr, hdrSize);
+            if (err != 0) { Marshal.FreeHGlobal(hdrPtr); pin.Free(); StopWinmm(); step = "prepare"; return false; }
+            err = waveInAddBuffer(handle, hdrPtr, hdrSize);
+            if (err != 0) { buffers.Add((hdrPtr, pin, buf)); StopWinmm(); step = "addBuffer"; return false; }
             buffers.Add((hdrPtr, pin, buf));
         }
 
         running = true;
-        res = waveInStart(handle);
-        if (res != 0) { Stop(); return $"Microphone could not start (winmm error {res})"; }
-        return null;
+        err = waveInStart(handle);
+        if (err != 0) { StopWinmm(); step = "start"; return false; }
+        step = "ok";
+        return true;
     }
 
     void OnWaveIn(nint hwi, uint uMsg, nint dwInstance, nint dwParam1, nint dwParam2)
@@ -160,23 +217,29 @@ public sealed class MicCapture : IDisposable
         running = false;
         scriptedCts?.Cancel();
         scriptedCts = null;
-        if (handle != 0)
-        {
-            var h = handle;
-            handle = 0;
-            waveInReset(h);
-            var hdrSize = (uint)Marshal.SizeOf<WAVEHDR>();
-            foreach (var (hdrPtr, pin, _) in buffers)
-            {
-                waveInUnprepareHeader(h, hdrPtr, hdrSize);
-                Marshal.FreeHGlobal(hdrPtr);
-                if (pin.IsAllocated) pin.Free();
-            }
-            buffers.Clear();
-            waveInClose(h);
-        }
+        wasapi?.Dispose();
+        wasapi = null;
+        StopWinmm();
         onPcm = null;
         onLevel = null;
+    }
+
+    void StopWinmm()
+    {
+        running = false;
+        if (handle == 0) return;
+        var h = handle;
+        handle = 0;
+        waveInReset(h);
+        var hdrSize = (uint)Marshal.SizeOf<WAVEHDR>();
+        foreach (var (hdrPtr, pin, _) in buffers)
+        {
+            waveInUnprepareHeader(h, hdrPtr, hdrSize);
+            Marshal.FreeHGlobal(hdrPtr);
+            if (pin.IsAllocated) pin.Free();
+        }
+        buffers.Clear();
+        waveInClose(h);
     }
 
     public void Dispose() => Stop();

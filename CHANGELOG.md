@@ -3,6 +3,44 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.50](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.50) - 2026-12-24
+
+### New
+
+- **A simpler purchase page (Mac and Windows):** the plan window is now one page with plan tabs, one plan card, your payment methods and a single pay button, with clear waiting, paid, expired and error states in your interface language. It also tells you that switching plans starts a new 30 days and that the days left are not kept.
+- **Restart a stopped service from Settings (Mac and Windows):** if the local service stops, Settings › Service shows why it stopped, lets you start it again, and offers "Send logs to support…". You can also send logs with `openskydive logs` when the service is not running.
+
+### Improved
+
+- **Windows first-run setup fits small windows and large text:** the setup pages now adapt to small screens and large text settings. Text stays readable and wraps, anything that does not fit scrolls, and the main button is always visible.
+- **Windows microphone:** when the standard Windows audio path cannot open your microphone, OpenSkydive now tries another one (WASAPI) before giving up. If microphone access is turned off in Windows privacy settings, it says so instead of reporting that no microphone was found.
+- **Windows Settings › Voice:** the Mars Voice card now shows the Mars logo, as it does on Mac.
+
+### Fixed
+
+- **macOS: opening an openskydive:// link no longer crashes the app when it is not yet running.** A link that starts OpenSkydive now waits until the app has finished launching, then runs as expected.
+- **Windows: Settings pages named by their link work.** A task that names a Settings page such as `ms-settings:display` now finds and reads the Settings window in about a second, instead of waiting 12 seconds and reporting that nothing was found. An unknown link answers right away and opens nothing.
+
+## [v0.1.49](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.49) - 2026-12-23
+
+### What's New
+
+- **Each connected agent shows its own icon:** Settings › Connected Agents now shows each agent's own app icon (Claude Code, Codex, DeepSeek Harness, WorkBuddy, Cindy, OpenCode, Oh My Pi, Hermes Agent, OpenClaw, Orca and Grok Bot) instead of initials.
+- **Change shortcuts by typing or talking:** tell the command bar what you want, such as which key should be the voice key, and OpenSkydive changes the shortcut on the spot. It warns you when the new keys clash with another shortcut, and you can undo the change or restore the defaults the same way. Works on Mac and Windows.
+- **Windows: the voice key is now Left Alt:** to stay clear of everyday Ctrl shortcuts, the default voice key on Windows is Left Alt. If you used the old default (Left Ctrl), a one-time notice after the update explains the change and offers "Use Left Ctrl" to switch back; you can also switch back in Settings or say "change voice key back to Left Ctrl". A voice key you chose yourself is kept. Tapping Left Alt on its own does not open the menu bar or Ribbon of the app you are in.
+
+### Fixed
+
+- **Windows: pointing screenshots reach Orca again:** forwarding a pointing screenshot to an Orca bot or terminal failed on Windows since v0.1.36; it works again.
+- **Mac: recording stops when you let go of the voice key:** if another key or device was holding the same modifier (the other Control key, Caps Lock remapped to Control, or a Karabiner virtual keyboard), letting go of the voice key did not end the recording. It now ends on the voice key's own release.
+- **Sign-in survives a brief network drop:** when a VPN or proxy dropped the connection at the moment of sign-in, the sign-in failed with "could not reach the server". OpenSkydive now retries automatically and finishes the sign-in.
+- **Windows: voice errors show their reason:** when the voice service refused a connection right away, Windows reported a plain disconnect; it now shows the reason.
+
+### Improvements
+
+- **Wider model pill:** the model pill in the command bar now fills the row, with equal gaps on both sides, so longer model names fit.
+- **Windows: faster start in Notepad and Paint:** OpenSkydive starts typing much sooner in the built-in Notepad and Paint apps.
+
 ## [v0.1.48](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.48) - 2026-12-23
 
 ### New
