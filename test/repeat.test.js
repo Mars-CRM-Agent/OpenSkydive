@@ -120,3 +120,21 @@ test("with the completion check off, a repeat is only marked", async () => {
   assert.equal(brain.requests.length, 1);
   assert.equal(res.ok, true);
 });
+
+test("a repeat that ends not done asks the server to refund its calls (refund.js)", async () => {
+  const thread = new Thread();
+  await doneOnce(thread);
+  const posted = [];
+  const account = { token: "t", api: { async call(method, path, { body } = {}) {
+    if (method === "POST") { posted.push({ path, body }); return { refunded: 5.33, calls: 1 }; }
+    return { account: {}, calls: [{ id: "osd-r1", outcome: "ok", credits: 5.33 }] };
+  } } };
+  const brain = new ScriptBrain([{ calls: [tc("o", "observe", { app: "Calculator" })] }, { text: "已输入好了 42。" }, { text: "已输入好了 42。" }]);
+  brain.calls = ["osd-r1"];
+  const finals = [];
+  const run = new AgentRun({ id: "4f1c2d3e-0000-4000-8000-0000000000aa", instruction: DRAW, brain, rt: { ...rt(), account }, emit: (e) => e.type === "final" && finals.push(e), thread });
+  const res = await run.start();
+  assert.equal(res.ok, false);
+  assert.deepEqual(posted, [{ path: "/api/openskydive/refund", body: { task: "4f1c2d3e-0000-4000-8000-0000000000aa", calls: ["osd-r1"] } }]);
+  assert.equal(finals[0].billing.refunded, 5.33);
+});
