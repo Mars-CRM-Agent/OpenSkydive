@@ -69,6 +69,7 @@ sealed class MagnifierSource : IDisposable
     bool disposed;
     readonly FeedPacing pacing = new();
     readonly FeedHeartbeat heartbeat;
+    readonly BackdropLuma luma;
 
     public static bool TryInitialize()
     {
@@ -97,6 +98,7 @@ sealed class MagnifierSource : IDisposable
         // The bar and every magnifier window (its own included) stay out of what the magnifiers draw.
         lock (excluded) { excluded.Add(target.Hwnd); excluded.Add(host); excludedVersion++; }
         heartbeat = new FeedHeartbeat(mag, device);
+        luma = new BackdropLuma(device, queue, target.Hwnd);
         tick = queue.CreateTimer();
         tick.Interval = TimeSpan.FromMilliseconds(33);
         tick.Tick += (_, _) => { Follow(); Beat(); };
@@ -261,6 +263,7 @@ sealed class MagnifierSource : IDisposable
         using var ds = CanvasComposition.CreateDrawingSession(target.Surface, new Rect(0, 0, w, h), 96);
         ds.DrawImage(bitmap, new Rect(0, 0, w, h), new Rect(0, 0, w, h));
         heartbeat.Frame(bitmap, w, h);
+        luma.Frame(bitmap, w, h);
         if (target.Frames++ != 0) return;
         var verdict = pacing.FirstFrame();
         LiquidGlass.Trace($"magnifier first frame {w}x{h} after {verdict.Ms} ms");
@@ -290,6 +293,7 @@ sealed class MagnifierSource : IDisposable
         StopFrameWatchdog();
         StopCapture();
         heartbeat.Dispose();
+        luma.Dispose();
         captureItem = null;
         lock (excluded) { excluded.Remove(target.Hwnd); excluded.Remove(host); excludedVersion++; }
         DestroyWindow(host);

@@ -77,7 +77,7 @@ public sealed partial class OutputCard : Grid
         {
             Glyph = "\uE70D",
             FontSize = 12,
-            Foreground = new SolidColorBrush(Color.FromArgb(170, 255, 255, 255)),
+            Foreground = new SolidColorBrush(BarInk.Secondary),
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 5, 0, 0),
         };

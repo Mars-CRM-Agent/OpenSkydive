@@ -91,7 +91,7 @@ public sealed partial class HudView : Grid
             FontFamily = new FontFamily("Segoe UI Variable Small"),
             FontSize = 11,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromArgb(255, 0x74, 0x74, 0x74)),
+            Foreground = new SolidColorBrush(BarInk.Secondary),
             Visibility = Visibility.Collapsed,
         };
         inputBox = new TextBox
@@ -101,7 +101,7 @@ public sealed partial class HudView : Grid
             FontSize = 17,
             FontWeight = Microsoft.UI.Text.FontWeights.Medium,
             Foreground = new SolidColorBrush(Colors.White),
-            PlaceholderForeground = new SolidColorBrush(Color.FromArgb(255, 0x68, 0x68, 0x68)),
+            PlaceholderForeground = new SolidColorBrush(BarInk.Placeholder),
             Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0, 2, 0, 2),
@@ -138,7 +138,7 @@ public sealed partial class HudView : Grid
         {
             FontSize = 15,
             FontWeight = Microsoft.UI.Text.FontWeights.Medium,
-            Foreground = new SolidColorBrush(Color.FromArgb(190, 255, 255, 255)),
+            Foreground = new SolidColorBrush(BarInk.Secondary),
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = 1,
             VerticalAlignment = VerticalAlignment.Center,
