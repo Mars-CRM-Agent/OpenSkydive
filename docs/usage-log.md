@@ -92,7 +92,7 @@ can both be counted.
 | `permission` | Accessibility or Screen Recording missing, the app not approved, or the screen locked |
 | `app_not_running` | the target app was not running or could not be opened |
 | `timeout` | a step or wait ran out of time |
-| `aborted` | the user stopped it, steered, or the client cancelled |
+| `aborted` | the user stopped it, steered, said no to a payment, deletion, public post or message (docs/action-consent.md), or the client cancelled |
 | `renumbered` | element indices changed under another agent's read |
 | `vision` | the vision model could not locate the target |
 | `executor` | the executor helper could not be reached or crashed |

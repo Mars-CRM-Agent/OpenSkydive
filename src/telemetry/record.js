@@ -8,7 +8,7 @@ const MAX_APPS = 20;
 
 // Error text -> code, first match wins. Order matters: an abort can mention a timeout.
 const CODES = [
-  ["aborted", /\b(aborted|interrupted|stopped by the user|cancell?ed|steered)\b/i],
+  ["aborted", /\b(aborted|interrupted|stopped by the user|cancell?ed|steered)\b|\b(payment|deletion|post|message) not approved\b/i], // the user said no to a step (consent/)
   ["quota", /\b(402|plan_required|credits_exhausted|credits ran out|no active plan)\b/i],
   ["permission", /\b(accessibility|screen recording|not trusted|ax_trusted|permission|not allowed|denied|not approved|dropped the mouse events)\b|\b(screen-locked|no-desktop)\b/i],
   ["renumbered", /\belement indices may have changed\b/i],
