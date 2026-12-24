@@ -35,7 +35,7 @@ export function serviceEvents(text) {
     let x;
     if ((x = /^voice: Mars Voice burst (\d+) stopped \((.+)\)$/.exec(s))) out.push({ at, kind: "stop", burst: +x[1], why: x[2] });
     else if ((x = /^voice: Mars Voice burst (\d+) closed after/.exec(s))) out.push({ at, kind: "closed", burst: +x[1] });
-    else if ((x = /^agent intent (instruction|ignored) by (\S+) (\d+)ms/.exec(s))) out.push({ at, kind: "intent", instruction: x[1] === "instruction", by: x[2], ms: +x[3] });
+    else if ((x = /^agent intent (instruction|ignored) by (.+?) (\d+)ms/.exec(s))) out.push({ at, kind: "intent", instruction: x[1] === "instruction", by: x[2], ms: +x[3] });
     else if ((x = /^agent (\S+) status (\S+)(?: (.*))?$/.exec(s))) out.push({ at, kind: "status", run: x[1], state: x[2], note: x[3] ?? "" });
     else if ((x = /^agent (\S+) tool (started|done|failed) (\S+)$/.exec(s))) out.push({ at, kind: x[2] === "started" ? "tool" : "tooldone", run: x[1], name: x[3] });
     else if ((x = /^agent (\S+) final$/.exec(s))) out.push({ at, kind: "final", run: x[1] });

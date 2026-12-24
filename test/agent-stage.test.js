@@ -140,3 +140,17 @@ test("a task an outside app hands over never comes to the front at its end", asy
   assert.equal(raised, 0);
   assert.deepEqual(d.raised, []);
 });
+
+test("a generic browser brings up the browser the tool acts on, not the word", async () => {
+  const d = desk();
+  const asked = [];
+  const stage = new Stage({ ...d.deps, resolve: async (name, app) => { asked.push([name, app]); return /^(browser|浏览器)$/.test(app) ? "Safari" : app; } });
+  await stage.before("open_app", { app: "browser", search: "weather" });
+  assert.deepEqual(d.raised, ["Safari"]);
+  assert.deepEqual(asked, [["open_app", "browser"]]);
+  await stage.before("observe", { app: "浏览器" }); // Safari is in front now: nothing more to raise
+  assert.deepEqual(d.raised, ["Safari"]);
+  assert.equal(d.logs.length, 0);
+  const none = new Stage({ ...desk().deps, resolve: async () => null });
+  assert.equal(await none.before("open_app", { app: "browser" }), null); // nothing resolved: nothing raised
+});
