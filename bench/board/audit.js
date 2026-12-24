@@ -27,6 +27,13 @@ import { cardOnWriting, textOnFigure } from "../../src/point/board-checks.js";
 let cardCache = null;
 const cardLines = () => cardCache ??= existsSync(join(dir, "crash.log")) ? readFileSync(join(dir, "crash.log"), "utf8").split("\n").map((l) => /^(\S+) \[\d+\] board: card at (-?\d+),(-?\d+),(-?\d+),(-?\d+)/.exec(l)).filter(Boolean)
   .map((m) => ({ t: Date.parse(m[1]), box: { x0: +m[2], y0: +m[3], x1: +m[4], y1: +m[5] } })) : [];
+// The Windows app hides a board while it judges another window in front ("board: hidden"): a take whose board was
+// hidden and not shown again before it ended showed nothing (v16, 2026-12-24).
+const hiddenIn = (t0, t1) => {
+  const log = existsSync(join(dir, "crash.log")) ? readFileSync(join(dir, "crash.log"), "utf8").split("\n") : [];
+  const ev = log.map((l) => /^(\S+) \[\d+\] board: (hidden|shown);/.exec(l)).filter(Boolean).map((m) => ({ t: Date.parse(m[1]), hidden: m[2] === "hidden" })).filter((e) => e.t >= t0 && e.t <= t1);
+  return ev.length ? ev.at(-1).hidden : false;
+};
 const cardIn = (t0, t1) => cardLines().filter((c) => c.t >= t0 && c.t <= t1).at(-1)?.box ?? null;
 
 // Working a figure runs into, on the last call's board (board-checks.js): each drawn item but text, circles and
@@ -145,6 +152,7 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
     crossed_now: asks,
     wrong_blank_as_tested: asTested.answers.filter((x) => x.right === false).map((x) => x.text), wrong_blank_now: now.answers.filter((x) => x.right === false).map((x) => x.text),
     letters_as_tested: asTested.letters, letters_now: now.letters, figures_now,
+    board_hidden_as_tested: (() => { const ts = run.events.map((e) => e.t).filter(Number.isFinite); return ts.length ? hiddenIn(Math.min(...ts), Math.max(...ts) + 60000) : null; })(),
     card_on_writing_as_tested: (() => { const ts = run.events.map((e) => e.t).filter(Number.isFinite), c = ts.length ? cardIn(Math.min(...ts), Math.max(...ts) + 60000) : null, b = finalBoard(marks); return c ? cardOnWriting(c, b.paths, b.texts) : null; })(),
     text_on_figure_as_tested: onFigure(calls.at(-1)?.args.items, marks.at(-1)?.board), text_on_figure_now: onFigure(calls.at(-1)?.args.items, drawn.at(-1)?.board),
     off_blank_as_tested: asTested.answers.filter((x) => !x.on).map((x) => x.text), off_blank_now: now.answers.filter((x) => !x.on).map((x) => x.text), shot });
