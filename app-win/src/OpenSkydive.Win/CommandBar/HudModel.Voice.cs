@@ -126,7 +126,7 @@ public sealed partial class HudModel
             {
                 await prev;
                 await settled();
-                var verdict = await client.IntentAsync(heard, rewrite: true, vocabulary: vocabulary, timeoutSeconds: 3);
+                var verdict = await client.IntentAsync(heard, rewrite: true, vocabulary: vocabulary, timeoutSeconds: 3, ptt: true);
                 dispatcher.TryEnqueue(() => { if (verdict?.Feedback is bool on) SetVoiceFeedback(on); else Submit(verdict?.Text ?? heard, point); });
             });
             return;

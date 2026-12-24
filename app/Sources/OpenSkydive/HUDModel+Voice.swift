@@ -195,7 +195,7 @@ extension HUDModel {
             voice.delivery = Task {
                 await previous?.value
                 await settled()
-                let verdict = await client.intent(heard, rewrite: true, vocabulary: vocabulary, timeout: 3)
+                let verdict = await client.intent(heard, rewrite: true, vocabulary: vocabulary, ptt: true, timeout: 3)
                 if let on = verdict?.feedback { setVoiceFeedback(on); return }
                 submit(verdict?.text ?? heard, point: point)
             }
