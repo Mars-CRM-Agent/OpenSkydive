@@ -15,6 +15,60 @@ const TEMP_REFUSED = /unsupported|not supported|only the default|does not suppor
 
 // Per-(baseUrl, model) quirks learned from HTTP 400 responses, so later turns do not pay an extra round-trip.
 const learned = new Map();
+// Per-(baseUrl, model) keys where a relay does not serve /responses (Chat Completions only).
+const noResponses = new Set();
+// In-memory encrypted reasoning items keyed by tool call_id, scoped to (baseUrl, model, task) so they
+// never persist to disk or leak across models, keys, runs or non-OpenAI providers.
+const reasoningStore = new Map();
+const MAX_REASONING_ENTRIES = 256;
+
+const normBase = (u) => String(u ?? "").replace(/\/+$/, "").toLowerCase();
+const normModel = (m) => String(m ?? "").trim().toLowerCase();
+
+export function rememberReasoning(callId, { baseUrl, model, task = null, items } = {}) {
+  if (!callId || !Array.isArray(items) || !items.length) return;
+  if (reasoningStore.size >= MAX_REASONING_ENTRIES) reasoningStore.delete(reasoningStore.keys().next().value);
+  reasoningStore.set(callId, { baseUrl: normBase(baseUrl), model: normModel(model), task: task ?? null, items });
+}
+
+export function recallReasoning(callId, { baseUrl, model, task = null } = {}) {
+  if (!callId) return null;
+  const entry = reasoningStore.get(callId);
+  if (!entry) return null;
+  if (entry.baseUrl !== normBase(baseUrl) || entry.model !== normModel(model) || entry.task !== (task ?? null)) return null;
+  return entry.items;
+}
+
+/** Remove any extra_content.openai_reasoning before sending to Chat Completions / other providers; keeps Gemini thought_signature. */
+export function stripOpenAIReasoning(body) {
+  if (!body || !Array.isArray(body.messages)) return body;
+  let changed = false;
+  const messages = body.messages.map((m) => {
+    if (!m || typeof m !== "object") return m;
+    let mNext = m;
+    if (m.extra_content?.openai_reasoning !== undefined) {
+      const { openai_reasoning: _, ...rest } = m.extra_content;
+      mNext = { ...mNext };
+      if (Object.keys(rest).length) mNext.extra_content = rest; else delete mNext.extra_content;
+      changed = true;
+    }
+    if (Array.isArray(m.tool_calls) && m.tool_calls.some((tc) => tc?.extra_content?.openai_reasoning !== undefined)) {
+      const tool_calls = m.tool_calls.map((tc) => {
+        if (!tc?.extra_content || tc.extra_content.openai_reasoning === undefined) return tc;
+        const { openai_reasoning: _, ...rest } = tc.extra_content;
+        const next = { ...tc };
+        if (Object.keys(rest).length) next.extra_content = rest; else delete next.extra_content;
+        return next;
+      });
+      mNext = mNext === m ? { ...m, tool_calls } : { ...mNext, tool_calls };
+      changed = true;
+    }
+    return mNext;
+  });
+  return changed ? { ...body, messages } : body;
+}
+
+const MODEL_NOT_FOUND = /model_not_found|model[^.]{0,80}(not[ _]found|not exist|does not exist|unknown|invalid|no such)|(unknown|invalid|no such)[^.]{0,20}model/i;
 
 export function isOpenAIHost(baseUrl) {
   try { return new URL(String(baseUrl ?? "")).hostname.toLowerCase() === "api.openai.com"; } catch { return false; }
@@ -23,6 +77,31 @@ export function isOpenAIHost(baseUrl) {
 export function isOpenAIReasoningModel(model) {
   const id = String(model ?? "").trim().toLowerCase().replace(/^openai\//, "");
   return /^o[134](?:$|[-.])/.test(id) || /^gpt-(?:[5-9]|[1-9]\d)(?:$|[-.])/.test(id);
+}
+
+/** Whether this OpenAI-format call should route to /responses (auto for reasoning models unless unsupported). */
+export function shouldUseResponses(p, body) {
+  if (!p || isCloud(p.name) || p.format === "anthropic") return false;
+  if (p.format === "openai-responses") return true;
+  if (!isOpenAIHost(p.baseUrl) && noResponses.has(cacheKey(p, body))) return false;
+  return isOpenAIReasoningModel(body?.model ?? p.model);
+}
+
+/** True when a /responses failure on a relay should try /chat/completions. Official api.openai.com never falls back. */
+export function shouldFallbackResponses(p, status, text = "") {
+  if (!p || p.format === "openai-responses" || isOpenAIHost(p.baseUrl)) return false;
+  if ([401, 402, 429].includes(status)) return false;
+  if (status === 404 && MODEL_NOT_FOUND.test(String(text))) return false;
+  return true;
+}
+
+/** Transient 5xx errors fall back for that request only; permanent 4xx / invalid-200 mismatches are cached. */
+export const shouldCacheNoResponses = (status) => status < 500;
+
+export function markNoResponses(p, body) {
+  if (!p || isOpenAIHost(p.baseUrl)) return;
+  const k = cacheKey(p, body);
+  if (k) noResponses.add(k);
 }
 
 function cacheKey(p, body) {
@@ -83,4 +162,6 @@ export function learnOpenAI400(p, sentBody, errorText) {
 
 export function resetOpenAICompatCache() {
   learned.clear();
+  noResponses.clear();
+  reasoningStore.clear();
 }
