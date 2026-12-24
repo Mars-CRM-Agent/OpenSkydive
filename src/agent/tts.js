@@ -66,6 +66,8 @@ export class SpokenLines {
     const api = this.runs.rt?.cfg?.account?.api;
     if (this.now() < this.offUntil) return this.unavailable(run, "unavailable");
     if (!account?.token || !api) return this.unavailable(run, "signed_out");
+    // A repeat of the last line is muted (voiceout.js): asking for it would bill audio nobody hears (#225).
+    if (gen == null && this.runs.voice.wouldRepeat(run, text)) return;
     const voice = speechVoice(this.runs.rt?.cfg?.agent?.voice);
     let res;
     try {

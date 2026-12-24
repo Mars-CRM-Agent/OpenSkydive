@@ -103,6 +103,8 @@ public sealed partial class HudModel : IDisposable
         if (RecallReply(instruction)) { pointer = null; return; }
         var context = (pointer ?? PointerContext.Capture())?.Json();
         if (point is not null) (context ??= [])["point"] = point;
+        // Point shots off: the service takes no shot of its own for "this" (src/point/context.js); the pointer still goes.
+        else if (!AppPrefs.Shared.PointShots && context is not null) context["point"] = new Dictionary<string, object?> { ["shots"] = false };
         pointer = null;
         switch (Mode)
         {

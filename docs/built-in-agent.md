@@ -60,6 +60,16 @@ the desktop. `OPENSKYDIVE_TOKEN` applies here as well.
   the work (a hard puzzle ran past 16000 thinking tokens with it on); `reasoning_effort` low, high and max
   differed little. Calculator benchmark (`test/e2e-agent.js`, 5 tasks): off 5/5, median 7.7 s; high 5/5, 8.6 s.
 
+- `skipClosingCall` and `mergeSteps` (both on by default; `false` turns one off, as does
+  `OPENSKYDIVE_SKIP_CLOSING=0` or `OPENSKYDIVE_MERGE_STEPS=0`, which win over the config). With
+  `skipClosingCall` the planner may end a run with the call that finishes it, by writing the answer in that
+  call's `done_message`; the run ends only when the app reads back what the call asked for, every call of
+  the turn succeeded and no stop or confirmation check is pending. With `mergeSteps` the planner sends the
+  steps it can already fully specify in one turn; a step that sends, pays, buys, deletes, quits or confirms
+  always goes in a turn of its own. Both add their notes and fields only to requests whose tools can use
+  them, so other requests are unchanged. Measured 2026-12-24 (13 tasks on macOS and Windows, 5 runs per
+  side): every median faster (QuickTime 12.1 to 3.1 s), 0 false "done" in 18 failing or partial tasks.
+
 ## Switching by typing
 
 Words typed (or spoken) into the command bar that are only a switch are applied at once, with no model

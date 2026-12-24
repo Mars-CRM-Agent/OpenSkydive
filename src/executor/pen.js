@@ -33,7 +33,7 @@ const MIN_PT = 200; // smaller than this, the window is still a Stage Manager th
 // it became the front app within 3 s; "draw" (argv[1] = JSON lines) -> segments drawn; "point"
 // -> pointer location; "move" (argv[1] = JSON [x, y]); "raise" (argv[1] = pid) -> activates it.
 const JXA = `ObjC.import('AppKit'); ObjC.import('CoreGraphics'); ObjC.import('ApplicationServices');
-function front() { const a = $.NSWorkspace.sharedWorkspace.frontmostApplication; return { pid: a.processIdentifier, bundle: ObjC.unwrap(a.bundleIdentifier), name: ObjC.unwrap(a.localizedName) }; }
+function front() { $.NSRunLoop.currentRunLoop.runModeBeforeDate($.NSDefaultRunLoopMode, $.NSDate.date); const a = $.NSWorkspace.sharedWorkspace.frontmostApplication; return { pid: a.processIdentifier, bundle: ObjC.unwrap(a.bundleIdentifier), name: ObjC.unwrap(a.localizedName) }; }
 function post(type, p) { $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateMouseEvent($(), type, { x: p[0], y: p[1] }, $.kCGMouseButtonLeft)); }
 function run(argv) {
   const mode = argv[0];

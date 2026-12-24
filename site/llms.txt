@@ -2,7 +2,7 @@
 
 > Agent infra, born from computer use and built for every agent. Open-source (MIT) computer use for any MCP agent on macOS. One MCP call per intent, waits checked on the local machine, and every action in the background: the user's pointer and front app do not move. Vision runs on any OpenAI-compatible model, local or hosted.
 
-OpenSkydive exposes two MCP tools, `observe` and `act`, at `http://127.0.0.1:18790/mcp` (or stdio: `openskydive mcp`). Its macOS executor is its own helper app with Accessibility and Screen Recording grants; it needs no ChatGPT or Codex account. Windows 11 is in preview; Linux is planned.
+OpenSkydive exposes two MCP tools, `observe` and `act`, at `http://127.0.0.1:18790/mcp` (or stdio: `openskydive mcp`). Its macOS executor is its own helper app with Accessibility and Screen Recording grants; it needs no ChatGPT or Codex account. Windows 10 (19041+) and 11 are available too, with an installer that needs no administrator rights; Linux is planned.
 
 ## Benchmarks
 

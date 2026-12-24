@@ -10,6 +10,8 @@ const VERSION = JSON.parse(readFileSync(new URL("../../package.json", import.met
 
 // A newer sign-in link opened this long after an earlier one means the earlier one never came back.
 const ABANDON_MS = 20_000;
+// A link whose browser has not come back after this long is reported, though it still works (links.js LINK_LIFE_MS).
+const NO_RETURN_MS = 10 * 60_000;
 const OSES = ["darwin", "win32", "linux"];
 
 // The stage and the usage-log error code (the server's list) of a callback failure.
@@ -36,27 +38,25 @@ export function reportBeacon(e, params, { api, version = VERSION, os = process.p
 
 export class SignInLog {
   // account: the Account (log, usage, now); uptime (tests): seconds this service has run.
-  // linkTtlMs (tests): overrides the link life watch() waits for.
-  constructor(account, { uptime = () => process.uptime(), linkTtlMs } = {}) {
+  // noReturnMs (tests): how long watch() waits for the browser.
+  constructor(account, { uptime = () => process.uptime(), noReturnMs = NO_RETURN_MS } = {}) {
     this.account = account;
     this.uptime = uptime;
-    this.linkTtlMs = linkTtlMs;
+    this.noReturnMs = noReturnMs;
   }
 
-  // When a link's life (ttlMs) runs out and the browser never came back, log it and tell the server itself: the
-  // callback page, which reports every other failure, never loaded, so without this the server sees an approved code
-  // that nobody exchanged and nothing else. The life outlasts the code's five minutes, so the report can only burn a
-  // code that could no longer be exchanged. The link stays pending until the next login() drops it, so a browser
-  // that comes back later still hears that the link expired.
-  watch(pending, state, ttlMs) {
+  // When the browser has not come back after noReturnMs, log it and tell the server itself: the callback page, which
+  // reports every other failure, never loaded, so without this the server sees an approved code that nobody
+  // exchanged and nothing else. The link keeps working: a user still signing up on the website finishes later.
+  watch(links, state) {
     const timer = setTimeout(() => {
-      const p = pending.get(state);
+      const p = links.get(state);
       if (!p || p.told) return;
       p.told = true;
-      this.expired(p);
+      this.waiting(p, "still open");
       p.reported = true;
       this.report(p);
-    }, this.linkTtlMs ?? ttlMs);
+    }, this.noReturnMs);
     timer.unref?.();
   }
 
@@ -64,7 +64,7 @@ export class SignInLog {
   report(p, { version = VERSION, os = process.platform } = {}) {
     const body = { challenge: p.challenge, stage: "link", error: "no_return", version, ...(OSES.includes(os) && { os }) };
     return this.account.api.call("POST", "/api/openskydive/signin/report", { body, timeoutMs: 10_000 })
-      .then(() => this.account.log("account: told the server the sign-in link never came back"))
+      .then(() => this.account.log("account: told the server the sign-in link has not come back"))
       .catch((e) => this.account.log(`account: sign-in report not sent: ${e.message}`));
   }
 
@@ -73,9 +73,9 @@ export class SignInLog {
   }
 
   // A new link is opening: every earlier one still waiting never brought the browser back.
-  opening(pending) {
+  opening(links) {
     const now = this.account.now();
-    for (const p of pending.values()) {
+    for (const p of links.values()) {
       if (p.reported || now - p.at < ABANDON_MS) continue;
       p.reported = true;
       this.account.log(`account: sign-in link opened ${Math.round((now - p.at) / 1000)} s ago never came back to 127.0.0.1:${this.account.port}; a new one is opening`);
@@ -83,10 +83,12 @@ export class SignInLog {
     }
   }
 
-  // Links dropped after STATE_TTL_MS without a return.
-  expired(p) {
+  // Links dropped at the end of their life without a return.
+  expired(p) { this.waiting(p, "expired"); }
+
+  waiting(p, what) {
     if (p.reported) return;
-    this.account.log(`account: sign-in link expired after ${Math.round((this.account.now() - p.at) / 60000)} min without the browser coming back to 127.0.0.1:${this.account.port}`);
+    this.account.log(`account: sign-in link ${what} after ${Math.round((this.account.now() - p.at) / 60000)} min without the browser coming back to 127.0.0.1:${this.account.port}`);
     this.event("timeout");
   }
 
@@ -94,7 +96,7 @@ export class SignInLog {
   failed(e) {
     const { stage, code } = classify(e);
     const why = e.code === "bad_state"
-      ? e.known ? "the link expired" : `the link is unknown to this service (up ${Math.round(this.uptime())} s): it restarted after the link opened, or the link came from another computer`
+      ? e.known ? "the link expired" : `the link is unknown to this service (up ${Math.round(this.uptime())} s): the link was used already, or it came from another computer or another OpenSkydive`
       : `${e.message}${e.attempts > 1 ? ` (${e.attempts} tries)` : ""}`;
     this.account.log(`account: sign-in failed at ${stage}: ${e.code ?? `http_${e.status}`}: ${why}`);
     this.event(code);

@@ -10,12 +10,12 @@ import { OrderWatch } from "./orders.js";
 import { Notices } from "./notices.js";
 import { FreeCredits } from "./free.js";
 import { SignInLog } from "./signin.js";
+import { SignInLinks, LINK_LIFE_MS } from "./links.js";
 import { playbookDir } from "../agent/playbooks.js";
 
 export const CLOUD_PROVIDER = "openskydive-cloud";
 // Mars-Live, the hosted live-video planner of a running plan (account.live): a streaming provider under this name.
 export const LIVE_PROVIDER = `${CLOUD_PROVIDER}-live`;
-const STATE_TTL_MS = 10 * 60_000;
 const VISION_TOKENS = 2048;
 const b64url = (buf) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
@@ -29,7 +29,7 @@ export class Account {
     this.playbookDir = deps.playbookDir ?? playbookDir();
     this.store = new AccountStore(cfg.account.file);
     this.api = new AccountApi(cfg.account.api, deps.fetch);
-    this.pending = new Map(); // state -> {verifier, redirect, at}
+    this.links = new SignInLinks({ accountFile: cfg.account.file, now: () => this.now(), log: (l) => this.log(l) }); // open sign-in links (links.js)
     this.orders = new OrderWatch(this, deps.orders); // a checkout's order, watched until paid
     this.notices = new Notices(this); // one-time messages from OpenSkydive, shown once by the app
     this.free = new FreeCredits(this, { file: deps.freeFile }); // 200 credits before any sign-in (free.js)
@@ -87,21 +87,22 @@ export class Account {
 
   // Step 1-2 of the sign-in: a URL for the default browser.
   login({ returnTo } = {}) {
-    for (const [k, v] of this.pending) if (this.now() - v.at > STATE_TTL_MS) { this.signin.expired(v); this.pending.delete(k); }
-    this.signin.opening(this.pending);
+    for (const p of this.links.prune()) this.signin.expired(p);
+    this.signin.opening(this.links);
     const state = b64url(randomBytes(24));
     const verifier = b64url(randomBytes(32));
     const challenge = b64url(createHash("sha256").update(verifier).digest());
     const target = returnTo === "onboarding" ? "onboarding" : "settings";
-    this.pending.set(state, { verifier, challenge, redirect: this.redirectUri(), at: this.now(), returnTo: target });
-    this.signin.watch(this.pending, state, STATE_TTL_MS); // a link that never comes back is reported (signin.js)
+    this.links.add(state, { verifier, challenge, redirect: this.redirectUri(), at: this.now(), returnTo: target });
+    this.signin.watch(this.links, state); // a link that never comes back is reported (signin.js)
     const q = new URLSearchParams({
       state, code_challenge: challenge, code_challenge_method: "S256", redirect_uri: this.redirectUri(), device: hostname().slice(0, 60),
+      expires_in: String(LINK_LIFE_MS / 1000), // the page refuses to approve a link past this; without it, past 10 minutes
     });
     return { url: `${this.cfg.account.api}/openskydive/connect?${q}`, state };
   }
 
-  returnTarget(state) { return (state && this.pending.get(state)?.returnTo) || "settings"; }
+  returnTarget(state) { return (state && this.links.get(state)?.returnTo) || "settings"; }
 
   // Step 4: the browser came back with ?code&state (or ?error). A failure is logged with its stage (signin.js).
   async callback(params) {
@@ -110,11 +111,11 @@ export class Account {
 
   async exchange(params) {
     const state = params.get("state");
-    const p = state && this.pending.get(state);
-    if (!p || this.now() - p.at > STATE_TTL_MS) {
+    const p = state && this.links.get(state);
+    if (!p || this.links.expired(p)) {
       throw Object.assign(new AccountApiError(400, "bad_state", "This sign-in link expired. Start again from OpenSkydive."), { known: !!p });
     }
-    this.pending.delete(state);
+    this.links.take(state);
     // The challenge names this link to the server in the callback page's failure report (signin.js reportBeacon).
     try { return await this.finish(p, params); } catch (e) { e.challenge ??= p.challenge; throw e; }
   }
