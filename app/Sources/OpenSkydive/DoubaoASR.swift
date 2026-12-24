@@ -32,13 +32,14 @@ final class DoubaoASR: @unchecked Sendable {
     /// `onPartial` carries the live in-progress text after the last committed utterance, and
     /// `onFinished` fires when the server closes the stream after `finish()`.
     init(credentials: Credentials, hotwords: [String] = [], endWindowMs: Int = 1000,
-         onPartial: @escaping (String) -> Void, onUtterance: @escaping (String) -> Void,
+         endpoint: URL? = nil, onPartial: @escaping (String) -> Void, onUtterance: @escaping (String) -> Void,
          onFinished: @escaping () -> Void, onError: @escaping (String) -> Void) {
         self.onPartial = onPartial
         self.onUtterance = onUtterance
         self.onFinished = onFinished
         self.onError = onError
-        var request = URLRequest(url: Self.endpoint)
+        let env = ProcessInfo.processInfo.environment["OPENSKYDIVE_DOUBAO_URL"]
+        var request = URLRequest(url: endpoint ?? Self.localEndpoint(env) ?? Self.endpoint)
         for (name, value) in Self.authHeaders(for: credentials) {
             request.setValue(value, forHTTPHeaderField: name)
         }
@@ -115,7 +116,7 @@ final class DoubaoASR: @unchecked Sendable {
         withUnsafeBytes(of: UInt32(payload.count).bigEndian) { frame.append(contentsOf: $0) }
         frame.append(payload)
         task.send(.data(frame)) { [weak self] error in
-            if let error, self?.finished == false { self?.onError("Doubao: \(error.localizedDescription)") }
+            if let error, let self, !self.finished { self.fail(error) }
         }
     }
 
@@ -124,13 +125,37 @@ final class DoubaoASR: @unchecked Sendable {
             guard let self else { return }
             switch result {
             case .failure(let error):
-                if !self.finished { self.onError("Doubao: \(error.localizedDescription)") }
+                if !self.finished { self.fail(error) }
             case .success(.data(let data)):
                 if self.handle(data) { self.receive() }
             case .success:
                 self.receive()
             }
         }
+    }
+
+    /// A refused handshake (401, 403) says what to fix; any other failure keeps the system's words.
+    private func fail(_ error: Error) {
+        let status = (task.response as? HTTPURLResponse)?.statusCode
+        onError(Self.handshakeMessage(status: status) ?? "Doubao: \(error.localizedDescription)")
+    }
+
+    /// What a refused handshake means: 401, Volcengine did not accept the key; 403, the key is valid but its
+    /// project cannot use the streaming ASR 2.0 hourly edition (not activated, out of quota or overdue).
+    static func handshakeMessage(status: Int?) -> String? {
+        switch status {
+        case 401: return String(ui: "Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice to keep talking.")
+        case 403: return String(ui: "Doubao accepted the key, but its project hasn't activated Doubao streaming ASR 2.0 (hourly), or is out of quota or overdue. Or switch to Mars Voice to keep talking.")
+        default: return nil
+        }
+    }
+
+    /// A test endpoint from OPENSKYDIVE_DOUBAO_URL: only ws:// on this machine (a fake server in tests and captures),
+    /// so the setting can never send speech or the key anywhere else.
+    static func localEndpoint(_ value: String?) -> URL? {
+        guard let value, let url = URL(string: value), url.scheme == "ws",
+              let host = url.host, ["127.0.0.1", "localhost", "::1"].contains(host) else { return nil }
+        return url
     }
 
     /// Returns false once the stream is over (final result or server error).
