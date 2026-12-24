@@ -36,6 +36,10 @@ test("speech that does not start with the action taken is still judged by the mo
   assert.equal(early.shortcut("今天中午吃什么", { rewrite: true }).verdict, null, "a bystander's sentence");
   assert.equal(early.shortcut("打开备忘录，记一下买牛奶", { rewrite: true }).verdict, null, "another app than the one opened");
   assert.equal(early.shortcut("打开计算器，不对，打开备忘录", { rewrite: true }).verdict, null, "the app taken back");
+  for (const talk of ["打开计算器那个事儿先别管了，我们吃饭吧", "打开计算器了吗？", "打开计算器，你看他多厉害"]) {
+    const { early: e } = await heardOnce(talk);
+    assert.equal(e.shortcut(talk, { rewrite: true }).verdict, null, `talk, not a task: ${talk}`);
+  }
   const none = await heardOnce("你好呀");
   assert.equal(none.early.shortcut("你好呀，今天天气不错", { rewrite: true }).verdict, null, "nothing was opened");
 });

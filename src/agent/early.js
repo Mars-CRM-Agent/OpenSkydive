@@ -27,6 +27,9 @@ const RETRACT = /不对|算了|说错了|搞错了|不要了|不用了|\b(?:no w
 const STOP = /[，,。.;；！!？?、\n]|然后|再|并且|\b(?:and|then)\b/i;
 const TAIL = /\s*(?:app|应用|软件|程序|一下|吧|呀|啊)$/i;
 const RECENT_MS = 60_000;
+// The rest of a take that may not be a task for the app (a bystander, a question, a change of mind): negation,
+// a question, someone else talked about. Such a take still goes to the model, which may set it aside.
+const CHAT = /[不别没]|吗|呢|[？?]|[他她]们?|我们|咱们|你看|你说|觉得|事儿|\b(?:not|don'?t|no|he|she|they|we)\b/i;
 const STABLE_MS = 600;
 const FRESH_MS = 3000;
 // Command lines are never opened from a partial: a misheard word ("term", "terminal") must not start a shell.
@@ -198,14 +201,15 @@ export class EarlyActions {
   /**
    * The intent check of a take whose lead was already acted on: { early, verdict }. The verdict (no model call) comes
    * when the take is only that lead, no rewrite is asked, or the rest has nothing a rewrite would fix: Latin words
-   * or a near miss of a vocabulary term (rewrite-need.js) still go to the rewrite model (term / temu ask first).
+   * or a near miss of a vocabulary term (rewrite-need.js) still go to the rewrite model (term / temu ask first),
+   * and so does a rest that reads as talk rather than a task (CHAT: "打开计算器那个事儿先别管了", "…了吗？").
    * MBP 2026-12-25: the model call cost 2.3 to 3.7 s on whole Chinese sentences it returned unchanged.
    */
   shortcut(text, { rewrite = false, vocabulary = [] } = {}) {
     const early = this.matching(text);
     if (!early) return { early, verdict: null };
     const more = rewrite && beyondLead(text, early.said);
-    if (more && needsRewrite(text, vocabulary)) return { early, verdict: null };
+    if (more && (needsRewrite(text, vocabulary) || CHAT.test(text))) return { early, verdict: null };
     this.rt.log?.(`agent intent instruction by early action 0ms${more ? " (nothing to correct)" : ""}`);
     return { early, verdict: { instruction: true, reason: "its first words were already acted on", by: "early", ...(more && { text: String(text).trim() }) } };
   }
