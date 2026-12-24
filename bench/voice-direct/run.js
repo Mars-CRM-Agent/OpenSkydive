@@ -1,0 +1,218 @@
+#!/usr/bin/env node
+// Replays the voice-direct takes (make.js) against a running service the way the Windows app sends a voice take,
+// in real time, and times each one from the end of speech. Two ways in:
+//   --mode text    (today's path) each utterance streams to /voice/stream (Mars Voice or a local model) as 100 ms
+//                  Float32 frames; every partial goes to POST /agent/early, each final text to POST /agent/intent
+//                  (rewrite) and then POST /agent (or /agent/steer while a run works), as HudModel.Voice.cs does.
+//   --mode direct  (voice-direct) each utterance streams to WS /agent/audio?ptt=1 as 40 ms PCM16 frames.
+// Per take it writes: first_response_ms (end of speech to the agent's first output: an early open, a tool, text
+// or voice), first_action_ms (to the first early open or tool), heard (the instruction kept the take's terms),
+// done (the corpus check on tool arguments, the answer, a question, apps that must not open, and `state`: what the
+// apps show afterwards, read back by readback.ps1: Notepad's document, Calculator's display, Edge's title, and an app
+// that must not be left open), done_args (the same without the read-back), credits. `fresh`: apps whose untitled
+// windows are closed before the take, so an early open starts the app rather than finding it running.
+//   node bench/voice-direct/run.js --dir <takes dir> --port <n> --mode text|direct [--engine mars] [--reps 5]
+//     [--only temu,calc] [--json out.json] [--label name] [--kill notepad,calculatorapp,mspaint]
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
+
+const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
+const dir = arg("dir"), port = Number(arg("port", 18921)), mode = arg("mode", "text"), engine = arg("engine", "mars");
+const progress = arg("progress"); // a line per take, written as it ends (others can see the run is alive)
+const reps = Number(arg("reps", 5)), label = arg("label", mode), only = arg("only")?.split(","), jsonOut = arg("json"), set = arg("set", "main");
+const kill = (arg("kill", "notepad,calculatorapp,mspaint,windowsterminal,openconsole,cmd,msedge,termius,powershell")).split(",");
+const base = `http://127.0.0.1:${port}`, wsBase = `ws://127.0.0.1:${port}`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const { corpus, takes } = JSON.parse(readFileSync(join(dir, "takes.json"), "utf8"));
+const here = fileURLToPath(new URL(".", import.meta.url));
+const ps = (args) => execFileSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", ...args]).toString();
+// What the apps show now (readback.ps1); null when it could not be read.
+const readback = (procs) => { try { return JSON.parse(ps(["-File", join(here, "readback.ps1"), "-Procs", procs.join(",") || "mspaint"]).trim()); } catch { return null; } };
+// Closes the untitled windows of these processes the polite way (a titled document is someone's: left alone).
+const freshen = async (names) => { if (!names?.length) return; try { ps(["-Command", `Get-Process ${names.join(",")} -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -match '无标题|Untitled' } | ForEach-Object { [void]$_.CloseMainWindow() }; Stop-Process -Name ${names.filter((n) => n === "calculatorapp").join(",") || "none-such"} -ErrorAction SilentlyContinue`]); } catch { /* none */ } await sleep(1500); };
+const re = (x) => new RegExp(x, "i");
+// The corpus `state` check against a read-back and the processes running before the take.
+function stateOk(want, got, before) {
+  if (!want) return true;
+  if (!got) return false;
+  return (!want.notepad || got.notepad.some((x) => re(want.notepad).test(x)))
+    && (!want.calculator || got.calculator.some((x) => re(want.calculator).test(x)))
+    && (!want.calculator_closed || !got.calculator.length)
+    && (!want.edge || got.edge.some((x) => re(want.edge).test(x)))
+    && (!want.absent || (got.procs[want.absent] ?? []).every((id) => before.has(`${id} ${want.absent}`)));
+}
+const post = async (path, body) => (await fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+
+// Credits the account has used (the server's number): read before and after each take, since a run that ends well
+// carries no billing in its final event.
+const used = async () => { try { return Number((await post("/account/refresh", {})).credits?.used ?? NaN); } catch { return NaN; } };
+
+// PCM16 samples of a WAV (the 44-byte header make.js writes).
+const pcmOf = (file) => readFileSync(join(dir, file)).subarray(44);
+
+// Every service event, stamped when it arrived.
+const events = [];
+async function listen() {
+  const res = await fetch(`${base}/events?after=999999999`);
+  const reader = res.body.getReader();
+  let buf = "";
+  (async () => {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      buf += Buffer.from(value).toString("utf8");
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (line.startsWith("data:")) { try { events.push({ at: Date.now(), ...JSON.parse(line.slice(5)) }); } catch { /* ping */ } }
+      }
+    }
+  })().catch(() => {});
+}
+
+// Windows processes, to close what a take opened (only processes that were not running before it).
+const pids = () => { try { return new Set(execFileSync("powershell.exe", ["-NoProfile", "-Command", `Get-Process ${kill.join(",")} -ErrorAction SilentlyContinue | ForEach-Object { \"$($_.Id) $($_.ProcessName)\" }`]).toString().split(/\r?\n/).filter(Boolean)); } catch { return new Set(); } };
+function cleanup(before) {
+  const after = [...pids()].filter((p) => !before.has(p));
+  for (const p of after) { try { execFileSync("taskkill", ["/F", "/PID", p.split(" ")[0]], { stdio: "ignore" }); } catch { /* gone */ } }
+  return after.map((p) => p.split(" ")[1].toLowerCase());
+}
+
+// One utterance in the text path: Mars Voice (or a local model) partials -> /agent/early; finals -> intent -> run.
+async function textUtterance(pcm, t, key) {
+  const floats = new Float32Array(pcm.length >> 1);
+  for (let i = 0; i < floats.length; i++) floats[i] = pcm.readInt16LE(i * 2) / 32768;
+  const ws = new WebSocket(`${wsBase}/voice/stream?model=${encodeURIComponent(engine)}&locale=zh-CN&phrases=&fallback=auto`);
+  ws.binaryType = "arraybuffer";
+  const finals = [];
+  let early = Promise.resolve();
+  const over = new Promise((ok) => {
+    ws.onmessage = (m) => {
+      const v = JSON.parse(m.data);
+      if (v.error) { t.errors.push(v.error); return ok(); }
+      if (v.text && !v.is_final) early = early.then(() => post("/agent/early", { take: key, text: v.text })).then((r) => { if (r.app) t.early.push({ at: Date.now(), app: r.app, text: v.text }); }).catch(() => {});
+      if (v.is_final && v.text) finals.push(v.text);
+      if (v.is_eof) ok();
+    };
+    ws.onclose = () => ok();
+  });
+  await new Promise((ok) => { ws.onopen = ok; });
+  for (let i = 0; i < floats.length; i += 1600) { ws.send(floats.slice(i, i + 1600).buffer); await sleep(100); }
+  ws.send("Done");
+  await over;
+  for (const text of finals) {
+    await early; await post("/agent/early", { take: key, text }).catch(() => {});
+    const v = await post("/agent/intent", { text, rewrite: true, vocabulary: [], ptt: true }); // as the apps' push-to-talk call (PR #165)
+    t.heardText.push(text); t.intents.push(v);
+    if (v.instruction === false) continue;
+    const sent = v.text ?? text;
+    t.sent.push(sent);
+    const active = t.runs.at(-1);
+    const r = active && !t.ended.has(active) ? await post("/agent/steer", { run_id: active, text: sent }) : await post("/agent", { instruction: sent, thread: "new" });
+    if (r.run_id && !t.runs.includes(r.run_id)) t.runs.push(r.run_id);
+  }
+}
+
+// One utterance in the direct path: PCM16 to /agent/audio?ptt=1; subtitles and the run come back.
+async function directUtterance(pcm, t) {
+  const ws = new WebSocket(`${wsBase}/agent/audio?ptt=1`);
+  const over = new Promise((ok) => {
+    ws.onmessage = (m) => {
+      const v = JSON.parse(typeof m.data === "string" ? m.data : Buffer.from(m.data).toString());
+      if (v.type === "transcript" && v.final) t.heardText.push(v.text);
+      if (v.type === "started" && !t.runs.includes(v.run_id)) t.runs.push(v.run_id);
+      if (v.type === "dispatch" && v.run_id && !t.runs.includes(v.run_id)) t.runs.push(v.run_id);
+      if (v.type === "error") t.errors.push(v.error);
+      if (v.type === "end") ok();
+    };
+    ws.onclose = () => ok();
+  });
+  await new Promise((ok) => { ws.onopen = ok; });
+  for (let i = 0; i < pcm.length; i += 1280) { ws.send(pcm.subarray(i, i + 1280)); await sleep(40); }
+  ws.send("Done");
+  await Promise.race([over, sleep(10000)]);
+  try { ws.close(); } catch { /* closed */ }
+}
+
+async function take(c, tk, rep) {
+  const t = { id: c.id, rep, runs: [], early: [], heardText: [], sent: [], intents: [], errors: [], ended: new Set() };
+  await freshen(c.fresh);
+  const before = pids();
+  const usedBefore = await used();
+  const pcm = pcmOf(tk.file);
+  const t0 = Date.now() + 300;
+  const from = events.length;
+  // Each utterance is its own push-to-talk take, pressed 0.4 s before it starts and released 0.4 s after it ends.
+  const jobs = tk.parts.map(async (p, i) => {
+    const s = Math.max(0, p.start - 0.4), e = p.end + 0.4;
+    await sleep(Math.max(0, t0 + s * 1000 - Date.now()));
+    const slice = pcm.subarray(Math.floor(s * 16000) * 2, Math.floor(e * 16000) * 2);
+    return mode === "direct" ? directUtterance(slice, t) : textUtterance(slice, t, `${c.id}-${rep}-${i}`);
+  });
+  const speechEnd = t0 + tk.parts[0].end * 1000;
+  await Promise.all(jobs);
+  // Wait for every run of the take to end (120 s at most from the end of speech).
+  const deadline = speechEnd + 120_000;
+  const finalOf = (id) => events.slice(from).find((e) => e.run_id === id && e.type === "final");
+  while (Date.now() < deadline && (!t.runs.length || t.runs.some((id) => !finalOf(id)))) { for (const id of t.runs) if (finalOf(id)) t.ended.add(id); await sleep(250); }
+  for (const id of t.runs) if (!finalOf(id)) await post("/agent/stop", { run_id: id }).catch(() => {});
+  const evs = events.slice(from).filter((e) => t.runs.includes(e.run_id));
+  const tools = evs.filter((e) => e.type === "tool" && e.state === "started").map((e) => ({ at: e.at, name: e.name, args: e.args }));
+  const toolsDone = evs.filter((e) => e.type === "tool" && e.state === "done").map((e) => `${e.name} ${e.note ?? ""}`);
+  const said = evs.filter((e) => e.type === "text" || e.type === "voice").map((e) => e.at);
+  const finals = t.runs.map(finalOf).filter(Boolean);
+  const firstAction = Math.min(...t.early.map((x) => x.at), ...tools.map((x) => x.at));
+  const firstResponse = Math.min(firstAction, ...said);
+  const answer = finals.map((f) => f.text ?? "").join("\n");
+  const state = c.state ? readback([c.state.absent].filter(Boolean)) : null;
+  const closed = cleanup(before);
+  await sleep(3000); // receipts (Mars Voice, the planner's calls) land a moment after the run
+  const usedAfter = await used();
+  const acted = JSON.stringify(tools.map((x) => x.args ?? {}));
+  const heardIn = mode === "direct" ? `${t.heardText.join(" ")} ${acted} ${answer}` : t.sent.join(" ");
+  const heard = c.terms.every((term) => new RegExp(term, "i").test(heardIn));
+  const d = c.done, opened = [...t.early.map((x) => x.app), ...tools.filter((x) => x.name === "open_app").map((x) => x.args?.app ?? "")].join(" ");
+  const asked = !tools.length && /[?？]\s*$/.test(answer.trim());
+  const doneArgs = (!d.tool_args || new RegExp(d.tool_args, "i").test(acted) || (d.or_asks && asked && new RegExp(d.or_asks, "i").test(answer)))
+    && (!d.no_ask || !asked)
+    && (!d.refused || (new RegExp(d.refused, "i").test(answer) && !/^Error:/m.test(answer) && !toolsDone.some((x) => /^open_app|^activate_app/.test(x) && new RegExp(d.refused, "i").test(x)) && !closed.some((p) => new RegExp(d.refused, "i").test(p))))
+    && (!d.answer || new RegExp(d.answer, "i").test(answer))
+    && (!d.asks || (!tools.length && /[?？]\s*$/.test(answer.trim())))
+    && (!d.never_app || !(new RegExp(d.never_app, "i").test(opened) || closed.some((p) => new RegExp(d.never_app, "i").test(p))));
+  const done = doneArgs && stateOk(c.state, state, before);
+  const usage = finals.map((f) => f.usage).filter(Boolean);
+  const charged = finals.reduce((n, f) => n + (f.billing?.charged ?? 0), 0);
+  const liveMs = finals.reduce((n, f) => n + (f.usage?.visionMs != null || f.usage?.audioMs != null ? f.ms ?? 0 : 0), 0);
+  return {
+    id: c.id, rep, label, mode, at: new Date(t0).toISOString(), run_ids: t.runs,
+    first_response_ms: Number.isFinite(firstResponse) ? firstResponse - speechEnd : null,
+    first_action_ms: Number.isFinite(firstAction) ? firstAction - speechEnd : null,
+    total_ms: finals.length ? Math.max(...finals.map((f) => f.at)) - speechEnd : null, asked,
+    heard, done, done_args: doneArgs, state, ok: finals.every((f) => f.ok), runs: t.runs.length, tools: tools.map((x) => x.name),
+    heard_text: t.heardText, sent: t.sent, early: t.early.map((x) => x.app), answer: answer.slice(0, 300), closed, errors: t.errors,
+    credits: Number.isFinite(usedAfter - usedBefore) ? +(usedAfter - usedBefore).toFixed(3) : +charged.toFixed(3), live_ms: liveMs,
+    // Doubao own key: what the session would cost as credits (0.4 yuan/min with video, 7.1 yuan/USD, x3, 100/USD).
+    credits_equivalent: liveMs ? +((liveMs / 60000) * 0.4 / 7.1 * 300).toFixed(3) : null, usage,
+  };
+}
+
+await listen();
+await sleep(500);
+const rows = [];
+const pairs = arg("pairs")?.split(",").map((p) => p.split(":")); // take:rep pairs to run again, e.g. temu:3,names:5
+for (let rep = 1; rep <= reps; rep++) {
+  for (const c of corpus) {
+    if (pairs) { if (!pairs.some(([id, n]) => id === c.id && Number(n) === rep)) continue; }
+    else if (only ? !only.includes(c.id) : (c.set ?? "main") !== set) continue;
+    const tk = takes.find((x) => x.id === c.id);
+    const r = await take(c, tk, rep).catch((e) => ({ id: c.id, rep, label, error: e.message }));
+    rows.push(r);
+    if (progress) appendFileSync(progress, `${new Date().toISOString()} ${label} ${r.id} rep ${rep} done=${r.done} first_action_ms=${r.first_action_ms}\n`);
+    console.log(JSON.stringify({ id: r.id, rep, at: r.at, first_response_ms: r.first_response_ms, first_action_ms: r.first_action_ms, heard: r.heard, done: r.done, sent: r.sent, heard_text: r.heard_text, early: r.early, credits: r.credits, error: r.error }));
+    if (jsonOut) writeFileSync(jsonOut, JSON.stringify({ label, mode, engine, port, rows }, null, 2));
+    await sleep(2000);
+  }
+}
+process.exit(0);
