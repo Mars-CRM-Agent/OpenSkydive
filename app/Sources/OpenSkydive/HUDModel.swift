@@ -257,10 +257,11 @@ final class HUDModel: ObservableObject {
         submit()
     }
 
+    /// The Stop button and Esc while busy: one press ends voice mode (the microphone) and the task (its live video)
+    /// together, as the voice key does; stopping only the microphone left the run and its screen capture going.
     func stop() {
         SpeechOutput.shared.stop()
-        if isListening { endVoice(send: false); return }
-        stopRun()
+        stopRunAndVoice()
     }
 
     /// The voice key's tap and RunBadge's stop control during a run: drops any take in progress, ends voice

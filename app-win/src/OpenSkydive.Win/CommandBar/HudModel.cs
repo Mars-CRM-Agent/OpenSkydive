@@ -172,10 +172,12 @@ public sealed partial class HudModel : IDisposable
         Notify();
     }
 
+    /// <summary>The Stop button, Esc and the voice key during a run: one press ends voice mode (the microphone) and the
+    /// task (its live video) together; stopping only the microphone left the run and its screen capture going.</summary>
     public void Stop()
     {
         SpeechOutput.Shared.Stop();
-        if (IsListening) { EndVoice(send: false); return; }
+        if (IsListening) EndVoice(send: false);
         StopRun();
     }
 

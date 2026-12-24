@@ -1,0 +1,57 @@
+// Every way out of the command bar stops what voice started (founder 2026-12-24): the Stop button and Esc end the
+// microphone and the task in one press, a collapsed bar never keeps listening, and the voice key during a run stops
+// everything without listening again. Checked in the macOS and Windows sources, since neither app runs in npm test.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const body = (text, signature) => {
+  const at = text.indexOf(signature);
+  assert.ok(at >= 0, `missing ${signature}`);
+  let depth = 0;
+  for (let i = text.indexOf("{", at); i < text.length; i++) {
+    if (text[i] === "{") depth++;
+    else if (text[i] === "}" && --depth === 0) return text.slice(at, i + 1);
+  }
+  throw new Error(`unclosed ${signature}`);
+};
+
+const MAC = "app/Sources/OpenSkydive/";
+const WIN = "app-win/src/OpenSkydive.Win/CommandBar/";
+
+test("macOS: Stop and Esc end voice and the task together", () => {
+  const stop = body(src(`${MAC}HUDModel.swift`), "func stop() {");
+  assert.match(stop, /stopRunAndVoice\(\)/);
+  assert.doesNotMatch(stop, /return/);
+  assert.match(body(src(`${MAC}HUDController.swift`), "private func escape()"), /model\.stop\(\)/);
+});
+
+test("macOS: closing the bar always stops listening, also during a run", () => {
+  const close = body(src(`${MAC}HUDController.swift`), "private func close()");
+  assert.match(close, /if model\.isListening \{ model\.endVoice\(send: false\) \}/);
+  assert.doesNotMatch(close, /phase/);
+});
+
+test("macOS: the voice key during a run stops the run and voice", () => {
+  const key = body(src(`${MAC}HUDController.swift`), "func watchVoiceKey(");
+  assert.match(key, /phase == \.running \{[^}]*stopRunAndVoice\(\)/s);
+});
+
+test("Windows: Stop and Esc end voice and the task together", () => {
+  const stop = body(src(`${WIN}HudModel.cs`), "public void Stop()");
+  assert.match(stop, /EndVoice\(send: false\)/);
+  assert.match(stop, /StopRun\(\)/);
+  assert.doesNotMatch(stop, /return/);
+  assert.match(src(`${WIN}HudWindow.cs`), /void HandleEscape\(\) \{ if \(Model\.IsBusy\) Model\.Stop\(\); else Hide\(\); \}/);
+});
+
+test("Windows: hiding the bar (hotkey, tray icon) always stops listening", () => {
+  assert.match(body(src(`${WIN}HudWindow.cs`), "public void Hide()"), /if \(Model\.IsListening\) Model\.EndVoice\(send: false\)/);
+});
+
+test("Windows: the voice key during a run stops everything and does not listen again", () => {
+  const running = body(src(`${WIN}HudWindow.VoiceKey.cs`), "if (Model.Phase == HudPhase.Running)");
+  assert.match(running, /Model\.Stop\(\)/);
+  assert.doesNotMatch(running, /StartVoice/);
+});

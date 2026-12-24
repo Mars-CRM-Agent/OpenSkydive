@@ -178,8 +178,9 @@ final class HUDController {
 
     /// The user closes the bar (hotkey, Dock): voice mode that its open started ends too, or RunBadge's
     /// "Listening" capsule would stay up. During a run voice mode stays, to steer it.
+    /// A collapsed bar never keeps listening: the microphone stops with it, also while a task runs on.
     private func close() {
-        if model.isListening, model.phase != .running { model.endVoice(send: false) }
+        if model.isListening { model.endVoice(send: false) }
         hide()
     }
 

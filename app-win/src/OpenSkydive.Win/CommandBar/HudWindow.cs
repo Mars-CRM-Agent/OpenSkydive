@@ -160,6 +160,7 @@ public sealed partial class HudWindow : IDisposable
     public void Hide()
     {
         if (!visible) return;
+        if (Model.IsListening) Model.EndVoice(send: false); // a collapsed bar never keeps the microphone open
         visible = false;
         focusPending = false;
         var (w, h) = TargetPixelSize();
