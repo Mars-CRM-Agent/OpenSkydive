@@ -818,7 +818,7 @@
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用这个声音说话。也可以直接说「换成女声」「换成男声」或说出声音名称，比如「换成雪松」。试听免费；语音反馈每个任务约 0.3 积分。在线声音不可用时保持静默。</value></data>
   <data name="Consent_Agree" xml:space="preserve"><value>同意</value></data>
   <data name="Consent_Decline" xml:space="preserve"><value>拒绝</value></data>
-  <data name="Consent_AgreeHelp" xml:space="preserve"><value>只放行这一次付款</value></data>
-  <data name="Consent_DeclineHelp" xml:space="preserve"><value>不付款，并停下任务</value></data>
+  <data name="Consent_AgreeHelp" xml:space="preserve"><value>只放行这一次</value></data>
+  <data name="Consent_DeclineHelp" xml:space="preserve"><value>不做这一步，并停下任务</value></data>
   <data name="Preview_Consent" xml:space="preserve"><value>要付款 99 元给蓝山咖啡，同意吗？</value></data>
 </root>

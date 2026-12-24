@@ -41,7 +41,7 @@ struct ConsentButtons: View {
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .help("Allow this one payment")
+            .help("Allow this one action")
             .accessibilityIdentifier("consentAgree")
             Button { answer(false) } label: {
                 label("xmark", "Decline")
@@ -49,7 +49,7 @@ struct ConsentButtons: View {
                     .darkGlass(in: Capsule())
             }
             .buttonStyle(.plain)
-            .help("Do not pay, and stop the task")
+            .help("Do not do it, and stop the task")
             .accessibilityIdentifier("consentDecline")
         }
         .frame(maxWidth: .infinity)

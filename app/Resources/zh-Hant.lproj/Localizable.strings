@@ -1011,6 +1011,6 @@
 /* Payment question in the command bar (ConsentBar) */
 "Agree" = "同意";
 "Decline" = "拒絕";
-"Allow this one payment" = "只放行這一次付款";
-"Do not pay, and stop the task" = "不付款，並停下任務";
+"Allow this one action" = "只放行這一次";
+"Do not do it, and stop the task" = "不做這一步，並停下任務";
 "Pay ¥99 to Blue Hill Coffee. Do you agree?" = "要付款 99 元給藍山咖啡，同意嗎？";
