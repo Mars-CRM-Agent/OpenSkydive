@@ -204,14 +204,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return c
     }
 
-    private func makeWindow<V: View>(title: String, view: V, size: NSSize) -> NSWindow {
+    /// `sizesItself`: the view gives the window its height, and shows it once that height is final (PurchaseWindow.swift).
+    private func makeWindow<V: View>(title: String, view: V, size: NSSize, sizesItself: Bool = false) -> NSWindow {
         let w = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
         w.title = title
         w.titlebarAppearsTransparent = true
         w.isReleasedWhenClosed = false
-        w.contentView = NSHostingView(rootView: LocalizedRoot { view })
+        let hosting = NSHostingView(rootView: LocalizedRoot { view })
+        if sizesItself {
+            hosting.sizingOptions = []
+            w.alphaValue = 0
+        }
+        w.contentView = hosting
         w.center()
         return w
     }
@@ -221,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let model = AccountModel(base: supervisor.baseURL)
         Task { await model.load() }
         let sheet = AccountPlansSheet(model: model, initialPickPlan: launchOption("--pick-plan"))
-        present(makeWindow(title: String(ui: "Choose a plan"), view: sheet, size: NSSize(width: 560, height: 520)), activate: activate)
+        present(makeWindow(title: String(ui: "Choose a plan"), view: sheet, size: NSSize(width: 480, height: 676), sizesItself: true), activate: activate)
     }
 
     /// User-initiated opens activate the app; scripted opens (launch options) only order front.

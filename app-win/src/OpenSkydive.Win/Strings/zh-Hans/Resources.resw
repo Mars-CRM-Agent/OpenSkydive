@@ -484,13 +484,33 @@
   <data name="Account_FreeTrial" xml:space="preserve"><value>免费试用</value></data>
   <data name="Account_FreeTrialEnds" xml:space="preserve"><value>免费试用，{0} 到期</value></data>
   <data name="Account_Close" xml:space="preserve"><value>关闭</value></data>
-  <data name="Account_PlansIntro" xml:space="preserve"><value>每个套餐都赠送托管模型积分，并包含日志上传和长期记忆；套餐越高，积分越多。套餐有效期 30 天，到期不自动续费。</value></data>
-  <data name="Account_PerMonth" xml:space="preserve"><value>/ 月</value></data>
   <data name="Account_CurrentPlan" xml:space="preserve"><value>当前套餐</value></data>
   <data name="Account_Buy" xml:space="preserve"><value>购买</value></data>
-  <data name="Account_ChoosePaymentMethod" xml:space="preserve"><value>选择支付方式</value></data>
   <data name="Account_WeChatPay" xml:space="preserve"><value>微信支付</value></data>
   <data name="Account_Alipay" xml:space="preserve"><value>支付宝</value></data>
+  <data name="Account_Per30Days" xml:space="preserve"><value>/30 天</value></data>
+  <data name="Account_NoRenew" xml:space="preserve"><value>30 天套餐、不自动续费</value></data>
+  <data name="Account_Pay" xml:space="preserve"><value>支付 {0}</value></data>
+  <data name="Account_PayOpening" xml:space="preserve"><value>正在打开付款页…</value></data>
+  <data name="Account_PayAgain" xml:space="preserve"><value>重新打开付款页</value></data>
+  <data name="Account_OtherPlan" xml:space="preserve"><value>选择其他套餐</value></data>
+  <data name="Account_PickAgain" xml:space="preserve"><value>重新选择套餐</value></data>
+  <data name="Account_Done" xml:space="preserve"><value>完成</value></data>
+  <data name="Account_OrderExpired" xml:space="preserve"><value>本次订单已超过付款时限，请重新选择套餐。</value></data>
+  <data name="Account_PayFailed" xml:space="preserve"><value>付款页没有打开，请重试。</value></data>
+  <data name="Account_PlansFailed" xml:space="preserve"><value>套餐没有加载出来，请关闭后重新打开。</value></data>
+  <data name="Account_SwitchDrops" xml:space="preserve"><value>换成其他套餐会从今天起重新计 30 天，{0} 剩余的 {1} 天不保留。</value></data>
+  <data name="Account_SwitchDropsDay" xml:space="preserve"><value>换成其他套餐会从今天起重新计 30 天，{0} 剩余的 1 天不保留。</value></data>
+  <data name="Account_PayMethod" xml:space="preserve"><value>支付方式</value></data>
+  <data name="Account_Card" xml:space="preserve"><value>银行卡</value></data>
+  <data name="Account_CardDetail" xml:space="preserve"><value>银行卡等方式，在 Stripe 页面完成</value></data>
+  <data name="Account_AlipayDetail" xml:space="preserve"><value>使用支付宝安全支付</value></data>
+  <data name="Account_WeChatPayDetail" xml:space="preserve"><value>使用微信安全支付</value></data>
+  <data name="Account_PurposeStarter" xml:space="preserve"><value>先在小任务上试试托管模型</value></data>
+  <data name="Account_PurposePro" xml:space="preserve"><value>跨 App 的日常使用</value></data>
+  <data name="Account_PurposeMax" xml:space="preserve"><value>全天候重度自动化</value></data>
+  <data name="Account_PlanVision" xml:space="preserve"><value>托管视觉模型，无需自备密钥</value></data>
+  <data name="Account_PlanMemory" xml:space="preserve"><value>日志上传和长期记忆</value></data>
   <data name="Account_LogsIntro" xml:space="preserve"><value>以下文件会发给 OpenSkydive 客服，用来排查问题。密钥和令牌会先被删除；截图和屏幕内容不会发送。</value></data>
   <data name="Account_LogsNote" xml:space="preserve"><value>发生了什么？（可选）</value></data>
   <data name="Account_Send" xml:space="preserve"><value>发送</value></data>
