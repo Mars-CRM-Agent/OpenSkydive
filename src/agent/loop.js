@@ -18,7 +18,7 @@ import { stepNote } from "../action-result.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../config.js";
 import { RealtimeBrain } from "./realtime.js";
 import { videoFor } from "./video.js";
-import { Thread, withContext } from "./thread.js";
+import { Thread, withContext, ASK_LEAD } from "./thread.js";
 import { limitsFor, shrinkOn413 } from "./projection.js";
 import { Shots, quotesPixels } from "./shots.js";
 import { Verifier, highRiskStop, judgeOf, notDoneClaim, withBrowserNotice } from "./verify.js";
@@ -129,7 +129,7 @@ export class AgentRun {
     }
     this.video = videoFor(this.brain, this.rt); // live frames of the app being worked on (video.js)
     const seen = this.screen ? await this.screen().catch(() => "") : "";
-    t.push({ role: "user", content: (seen ? `${seen}\n` : "") + withContext(this.instruction, this.context) }, { kind: "instruction", run: this.id });
+    const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + said }, { kind: "instruction", run: this.id });
     this.status("planning");
     const budget = new Budget(this.maxTurns);
     for (let turn = 1; ; turn++) {
@@ -154,7 +154,7 @@ export class AgentRun {
       try {
         await this.video?.flush();
         r = await this.brain.turn({
-          messages: this.view(), tools: this.tools(), signal,
+          messages: this.view(), tools: this.tools(), toolChoice: turn === 1 && askFirst ? "none" : undefined, signal,
           onThought: () => { if (!thinking) { thinking = true; this.status("thinking"); } },
           onText: (delta) => this.emit({ type: "text", delta }),
           onRetry: (r) => this.status(...retryStatus(r)),
