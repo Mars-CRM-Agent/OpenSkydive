@@ -134,7 +134,7 @@ returns once, with timings and the final state.
   soon as its coordinates arrive.
 - **Its own macOS executor.** It needs only Accessibility and Screen Recording. No ChatGPT or Codex
   app, account or sign-in.
-- **A macOS app (preview).** Menu bar and Dock, permission onboarding, settings and a command bar
+- **A macOS app.** Menu bar and Dock, permission onboarding, settings and a command bar
   (Ctrl+Space opens and closes it by default). Type or speak an instruction, in English or Chinese:
   tap Left Control anywhere to start talking, or hold it while you talk. Ctrl+Option+Esc stops a run. All three
   keys can be changed in Settings.
@@ -297,7 +297,7 @@ Settings: shortcuts, the model provider and the agents connected to the service.
 
 | Operating system | Status |
 |---|---|
-| macOS | Available: service, MCP endpoint, native executor; menu-bar app and command bar in preview |
+| macOS | Available: service, MCP endpoint, native executor, menu-bar app and command bar |
 | Windows 10 (19041+) and 11 | Available: service, MCP endpoint and native executor (`native-win/`, [contract](docs/windows-executor.md)); classic Win32, Explorer and XAML apps in the background; Chromium and Electron apps through CDP when they expose a debugging port, else a brief focus that is handed back; terminals and password managers answer `needs-focus`; desktop app (tray, command bar, settings) with a per-user installer |
 | Linux | Planned, behind the same executor interface (`src/executor/`) |
 
