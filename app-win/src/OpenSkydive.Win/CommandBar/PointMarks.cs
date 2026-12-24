@@ -78,7 +78,7 @@ public sealed class PointMarks
     /// and is not sent; marking then carries on (or stops) into the next take.</summary>
     public (bool Send, Dictionary<string, object?>? Point) Finish(string heard)
     {
-        var send = session.End(heard, taken);
+        var send = session.End(heard);
         WatchClicks(session.Armed || AppPrefs.Shared.PointClickMarks);
         if (session.Armed) return (send, null);
         overlay.Finish();

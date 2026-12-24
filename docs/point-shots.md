@@ -13,7 +13,8 @@ saves no file. The words that ask and the words that stop are in `src/point/invo
 Windows `MarkIntent.cs`; `test/fixtures/mark-intent.json` holds the sentences all three are checked against).
 
 - A bare request ("标注一下", "我来标注") is the bar's own: it is not sent to the agent, and marking stays on for
-  the next take, so you can say it, then point and talk.
+  the next take, so you can say it, then point and talk. Clicks that land before it ends are kept and go with
+  the next take.
 - A take that says more ("圈一下这里", "这里和这里有问题") is sent with its shots, and marking ends with it.
 - "关闭标注", "别标了", "stop marking" end marking at once and clear the rings on screen; said alone, they are not
   sent either. Voice mode ending also ends marking.

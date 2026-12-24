@@ -20,15 +20,15 @@ foreach (var c in root.GetProperty("intent").EnumerateArray())
 foreach (var s in root.GetProperty("sessions").EnumerateArray())
 {
     var session = new MarkSession();
-    int shots = 0, take = 0;
+    int shots = 0;
     var cleared = false;
     var delivered = new List<bool>();
     bool words = s.GetProperty("words").GetBoolean(), clicks = s.GetProperty("clicks").GetBoolean();
     foreach (var step in s.GetProperty("steps").EnumerateArray())
     {
-        if (step.TryGetProperty("heard", out var h)) { var r = session.Heard(h.GetString()!, words); if (r.Shoot) { shots++; take++; } if (r.Clear) cleared = true; }
-        if (step.TryGetProperty("click", out var k)) for (var i = 0; i < k.GetInt32(); i++) if (session.Click(clicks)) { shots++; take++; }
-        if (step.TryGetProperty("end", out var e)) { delivered.Add(session.End(e.GetString()!, take)); take = 0; }
+        if (step.TryGetProperty("heard", out var h)) { var r = session.Heard(h.GetString()!, words); if (r.Shoot) shots++; if (r.Clear) cleared = true; }
+        if (step.TryGetProperty("click", out var k)) for (var i = 0; i < k.GetInt32(); i++) if (session.Click(clicks)) shots++;
+        if (step.TryGetProperty("end", out var e)) { delivered.Add(session.End(e.GetString()!)); }
         if (step.TryGetProperty("stop", out _)) session.Stop();
     }
     var name = s.GetProperty("name").GetString();

@@ -46,7 +46,7 @@ final class PointMarks {
     /// or to stop is the bar's own and is not sent; marking then carries on (or stops) into the next take.
     /// A shot still on its way has no batch yet: "taken" tells the service to wait for it.
     func finish(_ heard: String) -> (send: Bool, point: [String: Any]?) {
-        let send = session.end(heard, shots: taken)
+        let send = session.end(heard)
         watchClicks(session.armed || model.settings.pointClickMarks)
         if session.armed { return (send, nil) }
         defer { batch = nil; taken = 0 }

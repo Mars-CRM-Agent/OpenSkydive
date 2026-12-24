@@ -17,17 +17,17 @@ for c in fixture["intent"] as! [[String: Any]] {
 
 for s in fixture["sessions"] as! [[String: Any]] {
     var session = MarkSession()
-    var shots = 0, take = 0, cleared = false
+    var shots = 0, cleared = false
     var delivered: [Bool] = []
     let words = s["words"] as! Bool, clicks = s["clicks"] as! Bool
     for step in s["steps"] as! [[String: Any]] {
         if let t = step["heard"] as? String {
             let r = session.heard(t, words: words)
-            if r.shoot { shots += 1; take += 1 }
+            if r.shoot { shots += 1 }
             if r.clear { cleared = true }
         }
-        if let n = step["click"] as? Int { for _ in 0..<n where session.click(enabled: clicks) { shots += 1; take += 1 } }
-        if let t = step["end"] as? String { delivered.append(session.end(t, shots: take)); take = 0 }
+        if let n = step["click"] as? Int { for _ in 0..<n where session.click(enabled: clicks) { shots += 1 } }
+        if let t = step["end"] as? String { delivered.append(session.end(t)) }
         if step["stop"] != nil { session.stop() }
     }
     let name = s["name"] as! String

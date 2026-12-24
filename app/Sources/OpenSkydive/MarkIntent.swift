@@ -96,15 +96,15 @@ struct MarkSession {
 
     func click(enabled: Bool) -> Bool { armed || enabled }
 
-    /// The take ends with `text`: true to send it. A bare request with no shot yet keeps marking on and is not
-    /// sent; once it took shots (the user clicked while saying "我来标注") it is sent with them.
-    mutating func end(_ text: String, shots: Int = 0) -> Bool {
+    /// The take ends with `text`: true to send it. A bare request ("我来标注") is the bar's own: marking stays on
+    /// and it is not sent, even when the user already clicked before it ended; those shots go with the next take.
+    mutating func end(_ text: String) -> Bool {
         pointed = 0
         let s = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return false }
         let kind = MarkIntent.kind(s), bare = MarkIntent.bare(s)
         if kind == .exit { armed = false; return !bare }
-        if kind == .invoke, bare, shots == 0 { armed = true; return false }
+        if kind == .invoke, bare { armed = true; return false }
         armed = false
         return true
     }

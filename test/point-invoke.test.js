@@ -16,12 +16,12 @@ test("intent: asking, stopping and only mentioning marking", () => {
 
 // Runs one fixture session; returns {shots, delivered, armed, cleared}.
 function runSession(s, session = new MarkSession()) {
-  let shots = 0, take = 0, cleared = false;
+  let shots = 0, cleared = false;
   const delivered = [];
   for (const step of s.steps) {
-    if (step.heard != null) { const r = session.heard(step.heard, { words: s.words }); if (r.shoot) { shots++; take++; } if (r.clear) cleared = true; }
-    if (step.click) for (let i = 0; i < step.click; i++) if (session.click({ clicks: s.clicks })) { shots++; take++; }
-    if (step.end != null) { delivered.push(session.end(step.end, { shots: take })); take = 0; }
+    if (step.heard != null) { const r = session.heard(step.heard, { words: s.words }); if (r.shoot) shots++; if (r.clear) cleared = true; }
+    if (step.click) for (let i = 0; i < step.click; i++) if (session.click({ clicks: s.clicks })) shots++;
+    if (step.end != null) { delivered.push(session.end(step.end)); }
     if (step.stop) session.stop();
   }
   return { shots, delivered, armed: session.armed, cleared };

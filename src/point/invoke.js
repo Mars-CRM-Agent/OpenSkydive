@@ -77,15 +77,15 @@ export class MarkSession {
 
   click({ clicks = false } = {}) { return this.armed || clicks; }
 
-  /** The take ends with `text`: true to send it. A bare request with no shot yet keeps marking on and is not
-   * sent; once it took shots (the user clicked while saying "我来标注") it is sent with them. */
-  end(text, { shots = 0 } = {}) {
+  /** The take ends with `text`: true to send it. A bare request ("我来标注") is the bar's own: marking stays on
+   * and it is not sent, even when the user already clicked before it ended; those shots go with the next take. */
+  end(text) {
     this.#pointed = 0;
     const s = String(text ?? "").trim();
     if (!s) return false;
     const kind = markIntent(s), bare = bareMarkCommand(s);
     if (kind === "exit") { this.armed = false; return !bare; }
-    if (kind === "invoke" && bare && !shots) { this.armed = true; return false; }
+    if (kind === "invoke" && bare) { this.armed = true; return false; }
     this.armed = false;
     return true;
   }

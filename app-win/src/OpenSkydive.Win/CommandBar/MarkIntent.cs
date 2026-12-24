@@ -95,9 +95,10 @@ public sealed class MarkSession
 
     public bool Click(bool enabled) => Armed || enabled;
 
-    /// <summary>The take ends with <paramref name="text"/>: true to send it. A bare request with no shot yet keeps
-    /// marking on and is not sent; once it took shots (a click while saying "我来标注") it is sent with them.</summary>
-    public bool End(string text, int shots = 0)
+    /// <summary>The take ends with <paramref name="text"/>: true to send it. A bare request ("我来标注") is the bar's
+    /// own: marking stays on and it is not sent, even when the user already clicked before it ended; those shots go
+    /// with the next take.</summary>
+    public bool End(string text)
     {
         pointed = 0;
         var s = text.Trim();
@@ -105,7 +106,7 @@ public sealed class MarkSession
         var kind = MarkIntent.KindOf(s);
         var bare = MarkIntent.Bare(s);
         if (kind == MarkIntent.Kind.Exit) { Armed = false; return !bare; }
-        if (kind == MarkIntent.Kind.Invoke && bare && shots == 0) { Armed = true; return false; }
+        if (kind == MarkIntent.Kind.Invoke && bare) { Armed = true; return false; }
         Armed = false;
         return true;
     }

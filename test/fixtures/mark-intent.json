@@ -362,7 +362,7 @@
       "armed": false
     },
     {
-      "name": "a bare request that already took shots is sent with them",
+      "name": "a click before a bare request ends keeps marking; its shots go with the next request",
       "clicks": false,
       "words": false,
       "steps": [
@@ -377,10 +377,20 @@
         },
         {
           "click": 2
+        },
+        {
+          "heard": "这里有问题"
+        },
+        {
+          "end": "这里有问题"
+        },
+        {
+          "click": 1
         }
       ],
-      "shots": 2,
+      "shots": 5,
       "delivered": [
+        false,
         true
       ],
       "armed": false
