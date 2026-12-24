@@ -54,6 +54,8 @@ public static class UpdateInProgress
             var at = DateTime.TryParse(node?["started_at"]?.GetValue<string>(), CultureInfo.InvariantCulture,
                 DateTimeStyles.RoundtripKind, out var t) ? t : DateTime.MinValue;
             if (pid > 0 && DateTime.UtcNow - at.ToUniversalTime() < MaxAge && IsSetup(pid)) return true;
+            if (!string.IsNullOrEmpty(version) && UpdateCheck.IsNewer(version, UpdateCheck.Current))
+                CrashLog.Note($"previous update to {version} did not complete (still {UpdateCheck.Current}); will retry");
         }
         catch { }
         Clear();

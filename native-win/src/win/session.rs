@@ -9,8 +9,8 @@ use windows::Win32::Security::{
 };
 use windows::Win32::System::StationsAndDesktops::{CloseDesktop, OpenInputDesktop, DESKTOP_CONTROL_FLAGS, DESKTOP_READOBJECTS};
 use windows::Win32::System::Threading::{
-    CreateMutexW, GetCurrentProcess, GetCurrentProcessId, OpenProcess, OpenProcessToken,
-    PROCESS_QUERY_LIMITED_INFORMATION,
+    CreateMutexW, GetCurrentProcess, GetCurrentProcessId, OpenProcess, OpenProcessToken, WaitForSingleObject,
+    INFINITE, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
 };
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::WindowsProgramming::GetUserNameW;
@@ -130,6 +130,29 @@ pub fn single_instance(pipe: &str) -> Option<HANDLE> {
         return None;
     }
     Some(h)
+}
+
+/// Exits the helper as soon as any listed owner process (the Node service or hosting app) exits,
+/// crashes or is force-killed, so the helper never lingers holding its executable locked.
+pub fn watch_owners(pids: Vec<u32>) {
+    let me = unsafe { GetCurrentProcessId() };
+    for pid in pids {
+        if pid == me {
+            continue;
+        }
+        let Ok(h) = (unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }) else {
+            log(&format!("owner pid {pid} already exited; stopping"));
+            std::process::exit(0);
+        };
+        let raw = h.0 as usize;
+        std::thread::spawn(move || {
+            let handle = HANDLE(raw as *mut _);
+            let _ = unsafe { WaitForSingleObject(handle, INFINITE) };
+            let _ = unsafe { CloseHandle(handle) };
+            log(&format!("owner pid {pid} exited; stopping"));
+            std::process::exit(0);
+        });
+    }
 }
 
 /// Appends one line to %LOCALAPPDATA%\OpenSkydive\native.log (best effort; the helper has no console).

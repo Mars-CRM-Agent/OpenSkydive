@@ -174,6 +174,7 @@ public sealed partial class ServiceSupervisor : IDisposable
                 RedirectStandardError = true
             };
             psi.Environment["OPENSKYDIVE_PORT"] = Port.ToString();
+            psi.Environment["OPENSKYDIVE_APP_PID"] = Environment.ProcessId.ToString();
             ModelKeys.AddTo(psi.Environment); // keys pasted in Settings > Model (Credential Manager)
 
             var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
@@ -269,6 +270,7 @@ public sealed partial class ServiceSupervisor : IDisposable
         catch { }
         _child = null;
         _stopping = false;
+        ChildJob.StopHelperInDirectory(AppContext.BaseDirectory);
     }
 
     private void SetState(ServiceMode mode, string reason)

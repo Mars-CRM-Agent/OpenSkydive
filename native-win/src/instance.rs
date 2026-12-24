@@ -11,9 +11,24 @@ pub fn mutex_name(pipe: &str) -> String {
     format!("Local\\openskydive-native-pipe-{safe}")
 }
 
+/// Parses comma-separated owner process IDs from `OPENSKYDIVE_OWNER_PID` / `OPENSKYDIVE_APP_PID`.
+/// Duplicates and non-positive or malformed entries are ignored.
+pub fn owner_pids(raw: Option<&str>) -> Vec<u32> {
+    let mut out = Vec::new();
+    let Some(s) = raw else { return out };
+    for part in s.split(',') {
+        if let Ok(pid) = part.trim().parse::<u32>() {
+            if pid > 0 && !out.contains(&pid) {
+                out.push(pid);
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
-    use super::mutex_name;
+    use super::{mutex_name, owner_pids};
 
     #[test]
     fn one_mutex_per_pipe() {
@@ -29,5 +44,13 @@ mod tests {
         let n = mutex_name("\\\\.\\pipe\\a\\b c");
         assert_eq!(n.matches('\\').count(), 1);
         assert!(n.ends_with("a-b-c"));
+    }
+
+    #[test]
+    fn parses_unique_positive_owner_pids() {
+        assert_eq!(owner_pids(None), Vec::<u32>::new());
+        assert_eq!(owner_pids(Some("")), Vec::<u32>::new());
+        assert_eq!(owner_pids(Some("42")), vec![42]);
+        assert_eq!(owner_pids(Some("100, 200, 100, 0, bad, -5")), vec![100, 200]);
     }
 }
