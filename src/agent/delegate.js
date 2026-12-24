@@ -25,6 +25,7 @@ import { agentName, resolveStep } from "../step.js";
 import { isDrawAction } from "../discovery/index.js";
 import { togetherPlans, drawsIn, actTogether } from "./together.js";
 import { DelegateOutcome } from "./delegate-verdict.js";
+import { inlineMath } from "../point/mathtext.js";
 
 export const CLIENT = "claude-code-channel"; // log name of calls that come through the bridge
 const STEER_PUSH_MS = 4000;
@@ -153,10 +154,10 @@ export class DelegateRun {
       t.busy = false;
       t.lastActive = Date.now();
     }
-    this.result = { ok, text: answer, state, ...(this.code && { code: this.code }), ...this.stats, ms };
+    this.result = { ok, text: inlineMath(answer), state, ...(this.code && { code: this.code }), ...this.stats, ms };
     // The agent decides on its own model: a delegated run makes no hosted call (receipts.js), so an unfinished one says it cost nothing.
     const billing = !ok && state !== "stopped" && !this.code ? { calls: 0, failed: 0, failed_credits: 0, waived: 0, charged: 0 } : null;
-    this.emit({ type: "final", ok, text: answer, ...(this.code && { code: this.code }), ...(billing && { billing }), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t?.id ?? null });
+    this.emit({ type: "final", ok, text: this.result.text, ...(this.code && { code: this.code }), ...(billing && { billing }), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t?.id ?? null });
     this.status(state, message);
     this.settle(this.result);
     return this.result;

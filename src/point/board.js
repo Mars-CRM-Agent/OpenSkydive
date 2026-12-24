@@ -161,11 +161,15 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
           add([[X(xmin), o[1]], [X(xmax), o[1]]]); add(head([X(xmin), o[1]], [X(xmax), o[1]], hs), { fill: true, closed: true });
           add([[o[0], Y(ymin)], [o[0], Y(ymax)]]); add(head([o[0], Y(ymin)], [o[0], Y(ymax)], hs), { fill: true, closed: true });
           const t = 4 * sp.dpi, sz = 14;
-          for (const v of [].concat(it.xticks ?? []).filter(fin).slice(0, 30)) { add([[X(v), o[1] - t], [X(v), o[1] + t]]); label(fmt(v), X(v), o[1] + 16 * sp.dpi, sz); }
-          for (const v of [].concat(it.yticks ?? []).filter(fin).slice(0, 30)) { add([[o[0] - t, Y(v)], [o[0] + t, Y(v)]]); label(fmt(v), o[0] - 14 * sp.dpi, Y(v), sz); }
-          label(it.xlabel ?? "x", X(xmax) + 4 * sp.dpi, o[1] + 14 * sp.dpi, sz);
-          label(it.ylabel ?? "y", o[0] + 12 * sp.dpi, Y(ymax) + 2 * sp.dpi, sz);
-          if (it.origin !== false) label("O", o[0] - 11 * sp.dpi, o[1] + 15 * sp.dpi, sz);
+          // Labels keep a gap from the axes in their own letter size (the tick "1" sat on the x axis and "O" on the
+          // y axis when the gap was in points and the letters in screen units, 2026-12-24): a tick's number below
+          // or left of its tick, "O" below and left of the origin, clear of both axes.
+          const S = L(sp, sz), g = t + S * 0.3, wd = (v) => textWidth(mathText(v), S);
+          for (const v of [].concat(it.xticks ?? []).filter(fin).slice(0, 30)) { add([[X(v), o[1] - t], [X(v), o[1] + t]]); label(fmt(v), X(v), o[1] + g + S * 0.55, sz); }
+          for (const v of [].concat(it.yticks ?? []).filter(fin).slice(0, 30)) { add([[o[0] - t, Y(v)], [o[0] + t, Y(v)]]); label(fmt(v), o[0] - g - wd(fmt(v)) / 2, Y(v), sz); }
+          label(it.xlabel ?? "x", X(xmax) + g, o[1] + g + S * 0.55, sz, "left");
+          label(it.ylabel ?? "y", o[0] + g, Y(ymax) + S * 0.4, sz, "left");
+          if (it.origin !== false) label("O", o[0] - g - wd("O") / 2, o[1] + g + S * 0.55, sz);
           break;
         }
         case "point": {

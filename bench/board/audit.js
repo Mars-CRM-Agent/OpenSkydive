@@ -16,6 +16,7 @@ import { printedBlanks } from "../../src/point/place-question.js";
 import { blanksOf } from "../../src/point/place.js";
 import { forgetLook, takeLook, latestLook } from "../../src/point/look.js";
 import { markScreen } from "../../src/point/mark.js";
+import { checkFigures } from "../../src/point/figure-check.js";
 
 const [dir, out, ...only] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
@@ -104,6 +105,8 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   for (const c of calls) { const said = await markScreen({ args: c.args, context: { board: { norm: look.norm } }, emit: (e) => events.push(e) }); if (/crossed by/.test(String(said))) asks.push(String(said).match(/item \d+ \(text\) is crossed[^;.]*/g)?.join("; ")); }
   const crops = [];
   const now = check(finalBoard(events.filter((e) => e.board)), lookNow, lines, crops, keys[page(take)]);
+  // The figure check (shape, arc, clear, near) on each replayed call's board, as figure-check.js does on the take.
+  const drawn = events.filter((e) => e.board), figures_now = calls.slice(-drawn.length).flatMap((c, k) => checkFigures(c.args.items, drawn[k].board).map((p) => `${p.rule} ${p.item}: ${p.detail}`));
   const W = look.image.width, H = look.image.height;
   const html = join(out, `${take}.html`), shot = join(out, `${take}.png`);
   writeFileSync(html, `<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#111;display:flex;gap:8px">` +
@@ -119,7 +122,7 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   rows.push({ take, page: page(take), circles_as_tested: asTested.circles, circles_now: now.circles, answers_on_blank_as_tested: tally(asTested), answers_on_blank_now: tally(now),
     crossed_now: asks,
     wrong_blank_as_tested: asTested.answers.filter((x) => x.right === false).map((x) => x.text), wrong_blank_now: now.answers.filter((x) => x.right === false).map((x) => x.text),
-    letters_as_tested: asTested.letters, letters_now: now.letters,
+    letters_as_tested: asTested.letters, letters_now: now.letters, figures_now,
     off_blank_as_tested: asTested.answers.filter((x) => !x.on).map((x) => x.text), off_blank_now: now.answers.filter((x) => !x.on).map((x) => x.text), shot });
   console.log(JSON.stringify(rows.at(-1)));
 }

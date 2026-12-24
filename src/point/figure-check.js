@@ -1,13 +1,14 @@
 // Checks a drawn screen board's figures (docs/screen-board.md), for tests and the live-test audit: what the planner
 // asked for (its mark_screen items) against what was drawn (the mark event's board). Three rules, each from a
-// review of live takes (2026-12-23):
+// review of live takes (2026-12-23), and a fourth from the founder's (2026-12-24):
 //   shape: a figure is drawn the shape it was given: every distance between its corners keeps the same ratio to
 //          the planner's own (a regular hexagon stays regular, a square square), within 3 %;
 //   arc:   an arc given by its centre and two points starts and ends on the corners or points drawn there;
 //   clear: a label (a shape's own words, or a short text in a figure) touches no stroke, point or other text, and
-//          no figure runs into the working written beside it.
+//          no figure runs into the working written beside it;
+//   near:  a point's label is nearest its own point, by more than half a letter, and within two letter heights.
 import { figuresOf, shapeSides, unevenness } from "./figure.js";
-import { clashes, inkBox, pathHits } from "./labels.js";
+import { away, clashes, dotsOf, inkBox, pathHits } from "./labels.js";
 
 const fin = Number.isFinite, pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -84,6 +85,12 @@ export function checkFigures(items, board) {
   for (const t of texts.filter((x) => !label(x) && x.lines.length > 1)) {
     const b = inkBox(t), m = t.size * 0.2, r = { x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m }, hit = paths.filter((p) => inFigure.has(p.item) && pathHits(p, r));
     if (hit.length) out.push({ rule: "clear", item: t.item + 1, detail: `figure item(s) ${[...new Set(hit.map((p) => p.item + 1))].join(", ")} run into the text` });
+  }
+  const dots = dotsOf(paths);
+  for (const t of texts.filter((x) => x.label === true && dots.has(x.item))) {
+    const b = inkBox(t), mine = away(b, dots.get(t.item)), other = [...dots].find(([i, d]) => i !== t.item && away(b, d) <= mine + t.size * 0.5);
+    if (other) out.push({ rule: "near", item: t.item + 1, detail: `label "${t.lines[0]}" sits as near item ${other[0] + 1}'s point as its own` });
+    else if (mine > t.size * 2) out.push({ rule: "near", item: t.item + 1, detail: `label "${t.lines[0]}" is ${Math.round(mine)} px from its point` });
   }
   return out;
 }

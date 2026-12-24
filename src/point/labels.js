@@ -54,37 +54,74 @@ export function clashes(t, paths, texts, { axes = null } = {}) {
  */
 const FAR = 1e4;
 
+// The middle of each point (a small closed mark that is its item's only stroke), by item.
+export function dotsOf(paths) {
+  const by = new Map();
+  for (const p of paths) by.set(p.item, [...(by.get(p.item) ?? []), p]);
+  const dots = new Map();
+  for (const [item, own] of by) {
+    if (own.length !== 1 || !own[0].closed) continue;
+    const xs = own[0].pts.map((q) => q[0]), ys = own[0].pts.map((q) => q[1]);
+    if (Math.max(...xs) - Math.min(...xs) < 24) dots.set(item, [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]);
+  }
+  return dots;
+}
+export const away = (b, d) => Math.hypot(Math.max(b.x0 - d[0], 0, d[0] - b.x1), Math.max(b.y0 - d[1], 0, d[1] - b.y1));
+
 export function clearLabels(paths, texts, { area = null, only = null, axes = null, fits = () => true } = {}) {
-  const moved = [];
+  const moved = [], dots = dotsOf(paths);
   for (const t of texts) {
     if (!isLabel(t) || t.seated || (only && !only(t))) continue;
-    const hit = (x, y) => { const c = clashes({ ...t, x, y }, paths, texts, { axes }); return c.paths.length + c.texts.length; };
-    if (!hit(t.x, t.y)) continue;
+    // A label of axes may touch its own ticks where it was put; once it moves, it touches nothing, its own axes
+    // included ("O" moved onto the y axis, 2026-12-24).
+    const rest = texts.filter((o) => o !== t); // the label at another spot never clashes with itself where it was
+    const hit = (x, y) => { const c = clashes({ ...t, x, y }, paths, rest); return c.paths.length + c.texts.length; };
+    const c0 = clashes(t, paths, texts, { axes }), d0 = dots.get(t.item), b0 = inkBox(t);
+    const astray = d0 && [...dots].some(([i, d]) => i !== t.item && away(b0, d) <= away(b0, d0) + t.size * 0.5);
+    if (!c0.paths.length && !c0.texts.length && !astray) continue;
     const w = textWidth(t.lines[0], t.size), inside = (x, y) => !area || (x >= area.x0 && y >= area.y0 && x + w <= area.x1 && y + t.size * 1.2 <= area.y1);
     const was = inkBox(t), ok = (x, y) => inside(x, y) && fits(inkBox({ ...t, x, y }), was);
     // A point's label stays nearest its point; any other label nearest where it was.
     const own = paths.filter((p) => p.item === t.item), xs = own.flatMap((p) => p.pts.map((q) => q[0])), ys = own.flatMap((p) => p.pts.map((q) => q[1]));
-    const dot = own.length === 1 && own[0].closed && Math.max(...xs) - Math.min(...xs) < 24 ? [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] : null;
+    const dot = dots.get(t.item) ?? null;
     // Any other label keeps to the side of its own mark it was put on (an angle's 150° stays in the angle, not
     // across the vertex inside the polygon): a spot on the far side costs more than any spot on the near side.
     const mid = (b) => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2], ctr = xs.length ? [xs.reduce((a, v) => a + v, 0) / xs.length, ys.reduce((a, v) => a + v, 0) / ys.length] : null;
     const side = (b) => { if (!ctr) return 0; const m0 = mid(was), m1 = mid(b); return (m0[0] - ctr[0]) * (m1[0] - ctr[0]) + (m0[1] - ctr[1]) * (m1[1] - ctr[1]) < 0 ? FAR : 0; };
     const cost = (x, y) => {
       if (!dot) return Math.hypot(x - t.x, y - t.y) + side(inkBox({ ...t, x, y }));
-      const b = inkBox({ ...t, x, y });
-      return Math.hypot(Math.max(b.x0 - dot[0], 0, dot[0] - b.x1), Math.max(b.y0 - dot[1], 0, dot[1] - b.y1));
+      // A point's label is read as the label of the nearest point: one nearer another point ("(1, 2)" beside
+      // "(0, 1)", 2026-12-24) costs more than any spot nearer its own.
+      const b = inkBox({ ...t, x, y }), mine = away(b, dot);
+      return mine + ([...dots].some(([i, d]) => i !== t.item && away(b, d) <= mine + t.size * 0.5) ? FAR : 0);
     };
+    // A point's label is tried right around its point (its box at growing gaps in 16 directions); any other
+    // label around where it was.
+    const ink = inkBox(t), bw = ink.x1 - ink.x0, bh = ink.y1 - ink.y0;
+    const spots = [];
+    for (const k of dot ? [0.2, 0.35, 0.5, 0.75, 1, 1.4, 1.9, 2.5] : [0.4, 0.7, 1, 1.4, 1.8, 2.3, 3]) {
+      const ring = [];
+      if (!dot) for (let d = 0; d < 16; d++) { const a = (d * Math.PI) / 8; ring.push([t.x + Math.cos(a) * k * t.size * 1.2, t.y - Math.sin(a) * k * t.size]); }
+      else {
+        // Its box k letters off the point: right, left, below, above, and the four corners.
+        const g = k * t.size, xs0 = [dot[0] + g, dot[0] - bw / 2, dot[0] - bw - g], ys0 = [dot[1] + g, dot[1] - bh / 2, dot[1] - bh - g];
+        // A spot past the area's edge slides back in along it (a point by the screen's left edge keeps its label
+        // above and left of it, not across the figure).
+        const inX = (v) => (area ? Math.min(Math.max(v, area.x0), area.x1 - bw) : v), inY = (v) => (area ? Math.min(Math.max(v, area.y0), area.y1 - bh) : v);
+        for (const x0 of xs0) for (const y0 of ys0) if (x0 !== xs0[1] || y0 !== ys0[1]) ring.push([inX(x0) + (t.x - ink.x0), inY(y0) + (t.y - ink.y0)]);
+      }
+      spots.push(ring);
+    }
     let best = null;
-    for (const k of [0.4, 0.7, 1, 1.4, 1.8, 2.3, 3]) {
-      for (let d = 0; d < 16; d++) {
-        const a = (d * Math.PI) / 8, x = t.x + Math.cos(a) * k * t.size * 1.2, y = t.y - Math.sin(a) * k * t.size;
+    for (const ring of spots) {
+      for (const [x, y] of ring) {
         if (!ok(x, y)) continue;
         const n = hit(x, y), c = cost(x, y);
         if (!best || n < best.n || (n === best.n && c < best.c)) best = { x, y, n, c };
       }
-      if (best?.n === 0 && !dot && best.c < FAR) break;
+      if (best?.n === 0 && best.c < FAR) break;
     }
-    if (best && best.n < hit(t.x, t.y)) { t.x = Math.round(best.x * 10) / 10; t.y = Math.round(best.y * 10) / 10; moved.push(t.item); }
+    if (best && (best.n < hit(t.x, t.y) || (best.n === 0 && best.c < FAR && cost(t.x, t.y) >= FAR))) { t.x = Math.round(best.x * 10) / 10; t.y = Math.round(best.y * 10) / 10; moved.push(t.item); }
   }
   return [...new Set(moved)];
 }

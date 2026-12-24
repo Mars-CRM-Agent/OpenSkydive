@@ -94,3 +94,16 @@ function convert(s) {
   }
   return out;
 }
+
+/**
+ * Maths spans in prose (an answer the result card shows): "$(1, 2)$" and "\(x \neq 1\)" become plain Unicode, the
+ * rest of the text is kept. A "$" opens a span only when a non-space follows it, and closes one only when a
+ * non-space precedes it and no digit follows (the pandoc rule), so "costs $5 and $10" stays as it is.
+ */
+export function inlineMath(input) {
+  return String(input ?? "")
+    .replace(/\\\((.+?)\\\)/gs, (_, m) => mathText(m))
+    .replace(/\\\[(.+?)\\\]/gs, (_, m) => mathText(m))
+    .replace(/\$\$(\S(?:[^$]*?\S)?)\$\$/g, (_, m) => mathText(m))
+    .replace(/\$(\S(?:[^$\n]*?\S)?)\$(?!\d)/g, (_, m) => mathText(m));
+}
