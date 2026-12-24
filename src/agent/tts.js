@@ -134,9 +134,9 @@ export class SpokenLines {
     if (fill && voiceOut.isFlushed?.(run, gen)) return;
     let res;
     try {
-      res = await this.fetch(`${GEMINI_TTS_BASE}/${GEMINI_TTS_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      res = await this.fetch(`${GEMINI_TTS_BASE}/${GEMINI_TTS_MODEL}:generateContent`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: `Read aloud verbatim: ${text}` }] }],
           generationConfig: { responseModalities: ["AUDIO"], ...speechConfig(this.runs.rt?.cfg?.agent?.voice) },
