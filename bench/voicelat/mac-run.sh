@@ -14,10 +14,12 @@ export PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH
 mkdir -p $OUT
 SOCK=${VL_SOCK:-/tmp/osd-voicelat.sock}; [[ -z ${VL_SOCK:-} ]] && pgrep -x OSDNative >/dev/null && SOCK=$HOME/.local/state/openskydive/native.sock
 # Every take starts from the same screen, whichever arm ran before it: the Finder window in front shows the home
-# folder (not Downloads), and Safari's front tab is not the weather search. Both open in the background.
+# folder (not Downloads), Safari's front tab is not the weather search and System Settings shows Displays (not
+# Sound). All open in the background.
 prep() { case $1 in
   finder) open -g "$HOME" ;;
   search) open -g -a Safari "https://example.com/" ;;
+  settings) open -g "x-apple.systempreferences:com.apple.Displays-Settings.extension" ;;
 esac; sleep 1; }
 load1() { sysctl -n vm.loadavg | awk '{printf "%d", $2}'; }
 MAXLOAD=${VL_MAXLOAD:-$(sysctl -n hw.ncpu)}
