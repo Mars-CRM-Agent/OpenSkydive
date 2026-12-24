@@ -65,7 +65,7 @@ internal sealed partial class OutputFloat : IDisposable
             onDragStarted: StartDrag,
             onDragMoved: FollowDrag,
             onRequestFocus: TakeFocusForCopy,
-            onSignIn: () => model.OpenAccount?.Invoke(),
+            onSignIn: () => { model.DismissOutput(); model.OpenAccount?.Invoke(); },
             onSetup: () => { if (model.VoiceFix != SpeechTrouble.None) model.FixVoice(); else model.OpenSetup?.Invoke(); });
         card.SizeChanged += (_, _) => { if (visible) ResizeForContent(); };
 

@@ -39,4 +39,8 @@ test("macOS and Windows localize all DelegateRun noAgent service codes", () => {
       assert.match(resw, new RegExp(`name="${key}"`), `${lang}/Resources.resw missing ${key}`);
     }
   }
+  const macCard = readFileSync(new URL("../app/Sources/OpenSkydive/OutputCard.swift", import.meta.url), "utf8");
+  const winFloat = readFileSync(new URL("../app-win/src/OpenSkydive.Win/CommandBar/OutputFloat.cs", import.meta.url), "utf8");
+  assert.match(macCard, /dismissOutput\(expired: true\);\s*model\.openAccount\?\(\)/, "macOS Sign in dismisses output card");
+  assert.match(winFloat, /onSignIn:\s*\(\)\s*=>\s*\{\s*model\.DismissOutput\(\);\s*model\.OpenAccount\?\.Invoke\(\);\s*\}/, "Windows Sign in dismisses output card");
 });
