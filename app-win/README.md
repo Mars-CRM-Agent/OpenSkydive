@@ -13,8 +13,9 @@ Native WinUI 3 desktop app for OpenSkydive on Windows 10 (19041+) and Windows 11
 | `src/OpenSkydive.Win/Companion/` | Click-through cursor companion overlay |
 | `src/OpenSkydive.Win/Shell/` | Tray icon, single-instance bridge, `openskydive://` protocol, service supervisor, What's New, Contact Support |
 | `src/OpenSkydive.Win/Settings/` | Sidebar settings window and config/requirements panes |
-| `src/OpenSkydive.Win/Onboarding/` | Three-page onboarding flow |
+| `src/OpenSkydive.Win/Onboarding/` | First-run pages; `OnboardingFit.cs` fits them to small windows and large text |
 | `src/OpenSkydive.Win/Strings/` | `.resw` localization tables (`en-US`, `zh-Hans`, `zh-Hant`) |
+| `tests/OnboardingFitTests/` | Lays out the first-run pages at every display scale and fails when something is cut |
 
 ## Build
 

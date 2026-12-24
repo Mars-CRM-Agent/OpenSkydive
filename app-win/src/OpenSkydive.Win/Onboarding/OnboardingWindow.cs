@@ -25,6 +25,9 @@ public sealed partial class OnboardingWindow : Window
     private const int PageCount = 6;
 
     private const int PageWidth = 1000, PageHeight = 688;
+    private const double BackHeight = 26;
+    /// <summary>What the window's own frame takes from the design size: a pixel or two on each side, 3 DIP at most.</summary>
+    private const double Frame = 4;
     /// <summary>The one accent (the brand ring's ember, the Figma OB flow's buttons): main actions, step numbers,
     /// progress and warnings. Everything else is white or grey; green (WindowChrome.StatusGreen) only says "set up".</summary>
     internal static readonly Color Accent = WindowChrome.Hex(0xFD6C26);
@@ -55,6 +58,11 @@ public sealed partial class OnboardingWindow : Window
     private readonly OnboardingBackdrop _backdrop = new();
     private readonly StackPanel _pager = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
     private readonly Grid _stage = new();
+    private readonly Grid _root;
+    private readonly Grid _host;
+    private readonly OnboardingFit _fit = new(PageWidth);
+    private Button? _back;
+    private bool _fitQueued;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     private double _demoTime;
     private int _page;
@@ -80,33 +88,69 @@ public sealed partial class OnboardingWindow : Window
 
         WindowChrome.Configure(this, Loc.T("Onboarding_Title"), PageWidth, PageHeight, resizable: false);
 
-        var root = new Grid
+        WindowFit.Follow(this, PageWidth, PageHeight);
+
+        _root = new Grid { Children = { _backdrop.Element, _stage, _pager } };
+        WindowChrome.AttachFixedCaption(this, _root);
+        _host = new Grid
         {
             RequestedTheme = ElementTheme.Dark,
             Background = new SolidColorBrush(WindowChrome.Hex(0x0B0B0D)),
-            Width = PageWidth,
-            Height = PageHeight
+            Children = { _root }
         };
-        root.Children.Add(_backdrop.Element);
-        root.Children.Add(_stage);
-
-        _pager.Margin = new Thickness(0, 44, 0, 0);
-        root.Children.Add(_pager);
-
-        WindowChrome.AttachFixedCaption(this, root);
-        Content = FitToWindow(root);
+        _host.SizeChanged += (_, _) => FitPage();
+        _fit.ContentChanged += FitPageSoon;
+        UiSettings.TextScaleFactorChanged += OnTextScaleChanged;
+        Content = _host;
         _timer.Tick += OnTick;
         ActiveHotkeys.Changed += OnHotkeysChanged;
         Closed += (_, _) =>
         {
             _timer.Stop();
             ActiveHotkeys.Changed -= OnHotkeysChanged;
+            UiSettings.TextScaleFactorChanged -= OnTextScaleChanged;
             DisposeActivePages();
         };
         _timer.Start();
 
         Render();
     }
+
+    /// <summary>
+    /// Gives the page the window, up to the design size, and lets <see cref="_fit"/> choose the sizes on it. The pager
+    /// and the back button move up with the page's top padding.
+    /// </summary>
+    private void FitPage()
+    {
+        double width = Room(PageWidth, _host.ActualWidth), height = Room(PageHeight, _host.ActualHeight);
+        if (width <= 0 || height <= 0 || _stage.Children.Count == 0) return;
+        (_root.Width, _root.Height) = (width, height);
+        var extraTop = 0.0;
+        if (_back is not null)
+        {
+            // Large Windows text makes the button taller; the page then starts lower.
+            _back.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
+            extraTop = Math.Max(0, _back.DesiredSize.Height - _back.Margin.Top - BackHeight);
+        }
+        _fit.Apply((FrameworkElement)_stage.Children[0], width, height, extraTop);
+        _pager.Margin = new Thickness(0, _fit.Of(44, 32), 0, 0);
+        if (_back is not null) _back.Margin = new Thickness(40, _fit.Of(38, 30), 0, 0);
+    }
+
+    /// <summary>
+    /// The design size also when only the frame is missing: those pixels are empty page edge, while text laid out two
+    /// pixels narrower wraps in other places.
+    /// </summary>
+    private static double Room(double design, double actual) => actual >= design - Frame ? design : actual;
+
+    private void FitPageSoon()
+    {
+        if (_fitQueued) return;
+        _fitQueued = DispatcherQueue.TryEnqueue(() => { _fitQueued = false; FitPage(); });
+    }
+
+    /// <summary>Raised on a background thread.</summary>
+    private void OnTextScaleChanged(Windows.UI.ViewManagement.UISettings sender, object args) => DispatcherQueue.TryEnqueue(FitPageSoon);
 
     private void OnHotkeysChanged()
     {
@@ -185,6 +229,7 @@ public sealed partial class OnboardingWindow : Window
         _welcomeDemo = null;
         _shortcutsDemo = null;
         _stage.Children.Clear();
+        _fit.Clear();
         _stage.Children.Add(_page switch
         {
             PageWelcome => BuildWelcomePage(),
@@ -195,105 +240,8 @@ public sealed partial class OnboardingWindow : Window
             PageVoice => BuildVoicePage(),
             _ => BuildShortcutsPage()
         });
-        if (_page > 0) _stage.Children.Add(MakeBackButton(() => GoToPage(_page - 1)));
+        _back = _page > 0 ? MakeBackButton(() => GoToPage(_page - 1)) : null;
+        if (_back is not null) _stage.Children.Add(_back);
+        FitPage();
     }
-
-    private UIElement BuildWelcomePage()
-    {
-        var grid = new Grid { Padding = new Thickness(48, 86, 48, 36), RowSpacing = 20 };
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-        grid.Children.Add(MakeHeader(Loc.T("Onb_WelcomeTitle"), Loc.T("Onb_WelcomeSubtitle")));
-
-        var mid = new Grid { ColumnSpacing = 44, VerticalAlignment = VerticalAlignment.Center };
-        mid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(380) });
-        mid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var features = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        features.Children.Add(AddSceneRow(MakeFeatureGlyph(0), Loc.T("Onb_Feature1"), 0));
-        features.Children.Add(AddSceneRow(MakeFeatureGlyph(1), Loc.T("Onb_Feature2"), 1));
-        features.Children.Add(AddSceneRow(MakeFeatureGlyph(2), Loc.T("Onb_Feature3"), 2));
-        Grid.SetColumn(features, 0);
-        mid.Children.Add(features);
-
-        _welcomeDemo = new WelcomeDemoView();
-        Grid.SetColumn(_welcomeDemo.Element, 1);
-        mid.Children.Add(_welcomeDemo.Element);
-
-        Grid.SetRow(mid, 1);
-        grid.Children.Add(mid);
-
-        var footer = new Grid();
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var badge = MakeTrialPill(Loc.T("Onb_FreeTrialBadge"));
-        badge.VerticalAlignment = VerticalAlignment.Center;
-        footer.Children.Add(badge);
-
-        var nextBtn = MakePrimaryButton(Loc.T("Onb_GetStarted"), wide: false, () => GoToPage(PageEdition));
-        Grid.SetColumn(nextBtn, 1);
-        footer.Children.Add(nextBtn);
-        Grid.SetRow(footer, 2);
-        grid.Children.Add(footer);
-        UpdateSceneRows(0);
-        return grid;
-    }
-
-    private UIElement BuildShortcutsPage()
-    {
-        var prefs = AppPrefs.Shared;
-        var grid = new Grid { Padding = new Thickness(48, 86, 48, 36), RowSpacing = 20 };
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-        grid.Children.Add(MakeHeader(Loc.T("Onb_ShortcutsTitle"), Loc.T("Onb_ShortcutsSubtitle")));
-
-        var mid = new Grid { ColumnSpacing = 44, VerticalAlignment = VerticalAlignment.Center };
-        mid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(380) });
-        mid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var rows = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        rows.Children.Add(AddSceneRow(MakeKeyChip(ActiveHotkeys.LauncherDisplay), Loc.T("Onb_KeyOpen"), 0, textMaxWidth: 175));
-        rows.Children.Add(AddSceneRow(MakeKeyChip(ActiveHotkeys.VoiceKeyLabel(prefs.VoiceKey)), Loc.T("Onb_KeyVoice"), 1, textMaxWidth: 175));
-        rows.Children.Add(AddSceneRow(MakeKeyChip(ActiveHotkeys.StopDisplay), Loc.T("Onb_KeyStop"), 2, textMaxWidth: 175));
-        Grid.SetColumn(rows, 0);
-        mid.Children.Add(rows);
-
-        _shortcutsDemo = new ShortcutsDemoView();
-        Grid.SetColumn(_shortcutsDemo.Element, 1);
-        mid.Children.Add(_shortcutsDemo.Element);
-
-        Grid.SetRow(mid, 1);
-        grid.Children.Add(mid);
-
-        var footer = new Grid();
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        if (_onOpenAgents is not null)
-        {
-            var mcpLink = MakeSecondaryLink(Loc.T("Onb_AdvancedMcpLink"), () =>
-            {
-                _onFinish();
-                _onOpenAgents();
-            });
-            mcpLink.HorizontalAlignment = HorizontalAlignment.Left;
-            mcpLink.VerticalAlignment = VerticalAlignment.Center;
-            footer.Children.Add(mcpLink);
-        }
-
-        var finishBtn = MakePrimaryButton(Loc.T("Onb_StartUsing"), wide: false, _onFinish);
-        Grid.SetColumn(finishBtn, 1);
-        footer.Children.Add(finishBtn);
-        Grid.SetRow(footer, 2);
-        grid.Children.Add(footer);
-        UpdateSceneRows(0);
-        return grid;
-    }
-
-    private Border AddSceneRow(FrameworkElement lead, string title, int sceneIndex, double textMaxWidth = double.PositiveInfinity) =>
-        CreateSceneRow(_sceneRows, lead, title, sceneIndex, textMaxWidth, idx => _demoTime = idx * 4.0);
 }
