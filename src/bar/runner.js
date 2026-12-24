@@ -67,7 +67,7 @@ export class BarRunner {
   }
 
   async gate(run, info, name, args, signal) {
-    if (READS.has(name)) return null;
+    if (READS.has(name)) return this.readGate(run, info, args, signal);
     const { owner } = info.session;
     const rec = this.store.byId(owner);
     if (!rec || rec.revoked_at) return "the step was not run: the pairing was revoked";
@@ -90,7 +90,24 @@ export class BarRunner {
       run.emit({ type: "approval", run_id: run.id, ...approval });
     });
     info.pending.delete(approval.approval_id);
+    if (name === "open_app" && typeof args?.app === "string") (info.apps ??= new Map()).set(args.app.toLowerCase(), answer.allow ? "open" : "declined");
     return answer.allow ? null : `the step was not run: ${answer.reason || "declined"}`;
+  }
+
+  // Both native helpers start an app that is not running for any read that names it (Windows apps::resolve, macOS
+  // AppResolver.resolve), so an observe could launch the very app the paired app just declined to open. A read of an
+  // app that is not running is therefore asked as open_app; once opening it was declined in this run, it is refused.
+  async readGate(run, info, args, signal) {
+    const app = typeof args?.app === "string" && args.app.trim() ? args.app : null;
+    const x = run.rt?.engine?.x;
+    if (!app || !x?.op) return null; // no app named, or no helper that could start one
+    const key = app.toLowerCase(), seen = info.apps?.get(key);
+    if (seen === "open") return null;
+    let pid = 0;
+    try { ({ pid = 0 } = (await x.op("pid", { app }, 3000)) ?? {}); } catch { /* unknown: treat as not running */ }
+    if (pid > 0) { (info.apps ??= new Map()).set(key, "open"); return null; }
+    if (seen === "declined") return `the step was not run: ${app} is not running and opening it was declined`;
+    return this.gate(run, info, "open_app", { app }, signal);
   }
 
   /** POST /agent/task/approve for a bar run: only the pairing that opened the bar may answer. */

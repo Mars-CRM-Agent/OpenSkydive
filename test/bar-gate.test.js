@@ -259,3 +259,42 @@ test("gate: a step on a secure field never carries the typed text to the approvi
     ev.close();
   } finally { stop(); await t.close(); }
 });
+
+test("gate: a read never starts an app the paired app did not let it open", async () => {
+  const t = await startBridge({ approvalMs: 2000 });
+  const stop = appAnswers(t);
+  try {
+    const a = await pair(t);
+    const bar = await openBar(t, a.token);
+    const session = t.bridge.bars.sessions.get(bar.body.bar_session);
+    const ev = await listen(t, a.token);
+    const info = { session, pending: new Map() };
+    const pids = { Calculator: 42 }, asked = [];
+    const x = { op: async (op, args) => { asked.push(`${op} ${args.app}`); return { pid: pids[args.app] ?? 0 }; } };
+    const run = { ...fakeRun(t), rt: { engine: { x } } };
+    t.bridge.runner.byRun.set(run.id, info);
+    t.bridge.events.own(a.id, run.id);
+    const answer = async (allow) => {
+      await sleep(40);
+      const ap = ev.got.filter((e) => e.type === "approval").at(-1);
+      await t.call("POST", "/agent/task/approve", { token: a.token, body: { run_id: run.id, approval_id: ap.approval_id, allow } });
+      return ap;
+    };
+    assert.equal(await t.bridge.runner.gate(run, info, "observe", { app: "Calculator" }), null, "running: the read passes");
+    const denied = t.bridge.runner.gate(run, info, "open_app", { app: "Settings" });
+    await answer(false);
+    assert.match(await denied, /not run/);
+    const n = ev.got.filter((e) => e.type === "approval").length;
+    assert.match(await t.bridge.runner.gate(run, info, "observe", { app: "Settings" }), /not running and opening it was declined/);
+    assert.equal(ev.got.filter((e) => e.type === "approval").length, n, "refused without asking again");
+    const held = t.bridge.runner.gate(run, info, "wait_for", { app: "Notes", contains: "x" });
+    const ap = await answer(true);
+    assert.deepEqual([ap.name, ap.args], ["open_app", { app: "Notes" }], "a read of an app that is not running is asked as opening it");
+    assert.equal(await held, null);
+    assert.equal(await t.bridge.runner.gate(run, info, "observe", { app: "Notes" }), null, "opened once: later reads pass");
+    pids.Settings = 7;
+    assert.equal(await t.bridge.runner.gate(run, info, "observe", { app: "Settings" }), null, "the user opened it: the read passes");
+    assert.ok(asked.every((s) => s.startsWith("pid ")), "only the pid op, which never launches");
+    ev.close();
+  } finally { stop(); await t.close(); }
+});
