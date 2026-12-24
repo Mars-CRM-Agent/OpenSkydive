@@ -25,6 +25,12 @@ internal static class RelayDialog
         nameBox.IsEnabled = !editing;
         var urlBox = WindowChrome.MakeMacTextField(existing?.BaseUrl ?? "", "https://relay.example.com/v1", 260);
         var modelBox = WindowChrome.MakeMacTextField(existing?.Model ?? "", "gpt-4o", 200);
+        // Set PlaceholderForeground directly on this dialog's TextBoxes so empty fields read as muted grey
+        // like PasswordBox and macOS (MacField only sets the resource brush, which ContentDialog overrides).
+        var mutedPlaceholder = new SolidColorBrush(Windows.UI.Color.FromArgb(110, 255, 255, 255));
+        nameBox.PlaceholderForeground = mutedPlaceholder;
+        urlBox.PlaceholderForeground = mutedPlaceholder;
+        modelBox.PlaceholderForeground = mutedPlaceholder;
         var keyBox = OpenSkydive.Design.Controls.MacField.Apply(new PasswordBox
         {
             Width = 260, FontSize = 13, MinHeight = 22, UseSystemFocusVisuals = false,

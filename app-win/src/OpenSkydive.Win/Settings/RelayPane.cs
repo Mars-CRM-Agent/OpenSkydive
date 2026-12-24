@@ -137,7 +137,7 @@ internal static class RelayPane
                 Background = new SolidColorBrush(Colors.White), VerticalAlignment = VerticalAlignment.Center,
                 Child = new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(brandPath)), Stretch = Stretch.Uniform },
             });
-            content.Children.Add(new TextBlock { Text = Loc.T("Relay_ConnectOpenAI"), VerticalAlignment = VerticalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = Loc.T("Relay_ConnectOpenAI"), FontSize = 12, Foreground = new SolidColorBrush(WindowChrome.TextPrimary), VerticalAlignment = VerticalAlignment.Center });
             openaiBtn.Content = content;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(openaiBtn, Loc.T("Relay_ConnectOpenAI"));
         }
