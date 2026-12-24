@@ -18,7 +18,8 @@ export async function withPointShots(points, instruction, context, log = () => {
       const b = points.describe(context.point.batch ?? null, instruction);
       return b ? { ...context, point: summary(b, modeOf(points, context)) } : context;
     }
-    if (context.point === false || !finite(context.pointer) || !isDeictic(instruction)) return context;
+    // The bar's point shots are off (context.point = false, or {shots: false}): no shot here either.
+    if (context.point === false || context.point?.shots === false || !finite(context.pointer) || !isDeictic(instruction)) return context;
     const r = await points.capture({
       x: context.pointer.x, y: context.pointer.y, said: instruction, source: "voice",
       app: context.app_name ?? context.app, window: context.window_title,
