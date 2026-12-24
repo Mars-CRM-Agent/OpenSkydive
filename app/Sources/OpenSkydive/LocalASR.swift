@@ -25,6 +25,8 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
     private var movedOnDevice = false
     /// What errors are prefixed with: the local model, or Mars Voice.
     private let label: String
+    /// Mars Voice: the final just delivered ended the speech by the service's own gate (2 s of silence; src/voice/mars-relay.js).
+    var onEndpoint: (() -> Void)?
 
     /// Callbacks arrive on a background queue.
     /// `query`: more parameters for the service (Mars Voice: locale and phrases).
@@ -110,7 +112,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
         }
     }
 
-    private struct Result: Decodable { var text: String?; var segment: Int?; var is_final: Bool?; var is_eof: Bool?; var error: String?; var notice: String?; var model: String? }
+    private struct Result: Decodable { var text: String?; var segment: Int?; var is_final: Bool?; var is_eof: Bool?; var endpoint: Bool?; var error: String?; var notice: String?; var model: String? }
 
     /// Returns false once the stream is over (is_eof or an error).
     private func handle(_ message: String) -> Bool {
@@ -128,6 +130,7 @@ final class LocalASR: StreamingRecognizer, @unchecked Sendable {
             if !text.isEmpty, (r.segment ?? 0) != lastSegment || r.is_eof != true {
                 lastSegment = r.segment ?? 0
                 onUtterance(text)
+                if r.endpoint == true { onEndpoint?() }
             }
             if r.is_eof == true { onFinished(); return false }
             onPartial("")
