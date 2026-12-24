@@ -15,6 +15,7 @@ namespace OpenSkydive.Win.Onboarding;
 /// </summary>
 internal sealed class OnboardingAccountPage : IDisposable
 {
+    private readonly OnboardingFit _fit;
     private readonly DispatcherQueue _dispatcher;
     private readonly Action _onContinue;
     private readonly Action _onSkip;
@@ -30,91 +31,49 @@ internal sealed class OnboardingAccountPage : IDisposable
     public UIElement Element { get; }
 
     public OnboardingAccountPage(
+        OnboardingFit fit,
         DispatcherQueue dispatcher,
         Action onContinue,
         Action onSkip,
         Action? onOpenAccountSettings)
     {
+        _fit = fit;
         _dispatcher = dispatcher;
         _onContinue = onContinue;
         _onSkip = onSkip;
         _onOpenAccountSettings = onOpenAccountSettings;
 
-        var cols = new Grid { Padding = new Thickness(48, 90, 48, 28), ColumnSpacing = 48 };
-        cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(440) });
-        cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(450) });
-
-        var leftCard = BuildBenefitsCard();
-        Grid.SetColumn(leftCard, 0);
-        cols.Children.Add(leftCard);
-
-        var right = new Grid();
-        right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-        var head = new StackPanel { Spacing = 10 };
-        head.Children.Add(new TextBlock
+        var statusCard = fit.Set(new Border
         {
-            Text = Loc.T("Onb_AccountTitle"),
-            FontSize = 36,
-            FontWeight = Microsoft.UI.Text.FontWeights.Bold,
-            Foreground = OnboardingWindow.MakeHeadlineBrush(),
-            TextWrapping = TextWrapping.Wrap
-        });
-        head.Children.Add(new TextBlock
-        {
-            Text = Loc.T("Onb_AccountSubtitle"),
-            FontSize = 14,
-            Foreground = new SolidColorBrush(OnboardingWindow.Secondary),
-            TextWrapping = TextWrapping.Wrap
-        });
-        Grid.SetRow(head, 0);
-        right.Children.Add(head);
-
-        var statusCard = new Border
-        {
-            Margin = new Thickness(0, 22, 0, 16),
-            VerticalAlignment = VerticalAlignment.Top,
             Background = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(18),
             Padding = new Thickness(18, 16, 18, 16),
             Child = _statusCardBody
-        };
-        Grid.SetRow(statusCard, 1);
-        right.Children.Add(statusCard);
-
-        Grid.SetRow(_footerHost, 2);
-        right.Children.Add(_footerHost);
-
-        Grid.SetColumn(right, 1);
-        cols.Children.Add(right);
-        Element = cols;
+        }, c => c.Margin = new Thickness(0, fit.Of(22, 12), 0, fit.Of(16, 10)));
+        Element = OnboardingWindow.MakeSplitPage(fit, BuildBenefitsCard(fit),
+            [OnboardingWindow.MakeSplitHead(fit, Loc.T("Onb_AccountTitle"), Loc.T("Onb_AccountSubtitle")), statusCard], _footerHost);
 
         RenderState();
         _ = LoadAsync();
     }
 
-    private static Border BuildBenefitsCard()
+    private static Border BuildBenefitsCard(OnboardingFit fit)
     {
-        var items = new StackPanel { Spacing = 16, VerticalAlignment = VerticalAlignment.Center };
+        var items = fit.Set(new StackPanel { VerticalAlignment = VerticalAlignment.Center }, s => s.Spacing = fit.Of(16, 10));
         items.Children.Add(OnboardingWindow.MakeTrialPill(Loc.T("Onb_TrialPillTitle")));
         items.Children.Add(MakeBenefitRow("\uE823", Loc.T("Onb_BenefitTrialTitle"), Loc.T("Onb_BenefitTrialBody")));
         items.Children.Add(MakeBenefitRow("\uE950", Loc.T("Onb_BenefitModelTitle"), Loc.T("Onb_BenefitModelBody")));
         items.Children.Add(MakeBenefitRow("\uE720", Loc.T("Onb_BenefitVoiceTitle"), Loc.T("Onb_BenefitVoiceBody")));
 
-        return new Border
+        return fit.Set(new Border
         {
-            Width = 440,
-            Height = 420,
             CornerRadius = new CornerRadius(18),
             Background = new SolidColorBrush(OnboardingWindow.SurfaceFill(31)),
-            Padding = new Thickness(28),
             VerticalAlignment = VerticalAlignment.Center,
             Child = items
-        };
+        }, c => (c.MinHeight, c.Padding) = (fit.Of(420, 0), new Thickness(fit.Of(28, 18))));
     }
 
     internal static Grid MakeBenefitRow(string glyph, string title, string body)
@@ -130,12 +89,12 @@ internal sealed class OnboardingAccountPage : IDisposable
             CornerRadius = new CornerRadius(11),
             Background = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)),
             VerticalAlignment = VerticalAlignment.Top,
-            Child = new FontIcon { Glyph = glyph, FontSize = 18, Foreground = new SolidColorBrush(Colors.White) }
+            Child = new FontIcon { Glyph = glyph, FontSize = 18, IsTextScaleFactorEnabled = false, Foreground = new SolidColorBrush(Colors.White) }
         };
         g.Children.Add(tile);
 
         var text = new StackPanel { Spacing = 3 };
-        text.Children.Add(new TextBlock { Text = title, FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White) });
+        text.Children.Add(new TextBlock { Text = title, FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White), TextWrapping = TextWrapping.Wrap });
         text.Children.Add(new TextBlock { Text = body, FontSize = 12, Foreground = new SolidColorBrush(OnboardingWindow.Secondary), TextWrapping = TextWrapping.Wrap });
         Grid.SetColumn(text, 1);
         g.Children.Add(text);
@@ -204,14 +163,13 @@ internal sealed class OnboardingAccountPage : IDisposable
 
         if (_loading)
         {
-            _statusCardBody.Children.Add(new TextBlock { Text = Loc.T("Onb_AccountChecking"), FontSize = 14, Foreground = new SolidColorBrush(OnboardingWindow.Secondary) });
+            _statusCardBody.Children.Add(new TextBlock { Text = Loc.T("Onb_AccountChecking"), FontSize = 14, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(OnboardingWindow.Secondary) });
         }
         else if (_status.SignedIn)
         {
-            var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            top.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 16, Foreground = new SolidColorBrush(WindowChrome.StatusGreen) });
-            top.Children.Add(new TextBlock { Text = _status.Email ?? Loc.T("Onb_AccountSignedIn"), FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White) });
-            _statusCardBody.Children.Add(top);
+            _statusCardBody.Children.Add(OnboardingWindow.MakeRow(8, 1,
+                new FontIcon { Glyph = "\uE73E", FontSize = 16, Foreground = new SolidColorBrush(WindowChrome.StatusGreen) },
+                new TextBlock { Text = _status.Email ?? Loc.T("Onb_AccountSignedIn"), FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White), TextWrapping = TextWrapping.Wrap }));
 
             var planSummary = FormatPlanSummary(_status);
             _statusCardBody.Children.Add(new TextBlock { Text = planSummary, FontSize = 13, Foreground = new SolidColorBrush(WindowChrome.StatusGreen), TextWrapping = TextWrapping.Wrap });
@@ -227,12 +185,12 @@ internal sealed class OnboardingAccountPage : IDisposable
                 _statusCardBody.Children.Add(new TextBlock { Text = Loc.T("Onb_AccountReadyNote"), FontSize = 12, Foreground = new SolidColorBrush(OnboardingWindow.Secondary), TextWrapping = TextWrapping.Wrap });
             }
 
-            _footerHost.Children.Add(OnboardingWindow.MakePrimaryButton(Loc.T("Onb_Continue"), wide: true, _onContinue));
+            _footerHost.Children.Add(OnboardingWindow.MakePrimaryButton(_fit, Loc.T("Onb_Continue"), wide: true, _onContinue));
             return;
         }
         else if (_waitingBrowser)
         {
-            _statusCardBody.Children.Add(new TextBlock { Text = Loc.T("Onb_AccountWaitingTitle"), FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White) });
+            _statusCardBody.Children.Add(new TextBlock { Text = Loc.T("Onb_AccountWaitingTitle"), FontSize = 15, TextWrapping = TextWrapping.Wrap, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White) });
             _statusCardBody.Children.Add(new TextBlock { Text = Loc.T("Onb_AccountWaitingBody"), FontSize = 12, Foreground = new SolidColorBrush(OnboardingWindow.Secondary), TextWrapping = TextWrapping.Wrap });
             var cancelRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 0) };
             cancelRow.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Voice_Cancel"), () => { _waitingBrowser = false; RenderState(); }, accent: false));
@@ -240,7 +198,7 @@ internal sealed class OnboardingAccountPage : IDisposable
         }
         else
         {
-            _statusCardBody.Children.Add(new TextBlock { Text = Loc.T("Onb_AccountSignedOutTitle"), FontSize = 15, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White) });
+            _statusCardBody.Children.Add(new TextBlock { Text = Loc.T("Onb_AccountSignedOutTitle"), FontSize = 15, TextWrapping = TextWrapping.Wrap, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White) });
             _statusCardBody.Children.Add(new TextBlock { Text = Loc.T("Onb_AccountSignedOutBody"), FontSize = 12, Foreground = new SolidColorBrush(OnboardingWindow.Secondary), TextWrapping = TextWrapping.Wrap });
         }
 
@@ -251,7 +209,7 @@ internal sealed class OnboardingAccountPage : IDisposable
         }
 
         var signInBtn = OnboardingWindow.MakePrimaryButton(
-            Loc.T(_waitingBrowser ? "Account_Waiting" : "Onb_SignInAction"), wide: true, () => _ = SignInAsync());
+            _fit, Loc.T(_waitingBrowser ? "Account_Waiting" : "Onb_SignInAction"), wide: true, () => _ = SignInAsync());
         signInBtn.IsEnabled = !_waitingBrowser && !_loading;
         _footerHost.Children.Add(signInBtn);
         _footerHost.Children.Add(OnboardingWindow.MakeSecondaryLink(Loc.T("Onb_UseOwnModel"), _onSkip));
