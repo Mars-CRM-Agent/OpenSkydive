@@ -21,7 +21,7 @@ const [dir, out, ...only] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const looks = readdirSync(join(dir, "dump")).filter((f) => f.endsWith("-look.json")).map((f) => ({ at: Number(f.split("-")[0]), file: join(dir, "dump", f.replace(".json", ".png")), ...JSON.parse(readFileSync(join(dir, "dump", f), "utf8")) }));
-const page = (id) => id.replace(/^((blaze|r|w|dark|final|v[0-9])-)+/, "").replace(/-\d+$/, "");
+const page = (id) => id.replace(/^((blaze|r|w|dark|final|v[0-9]+)-)+/, "").replace(/-\d+$/, "");
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 // The final board of a run: from the last call that wiped first.

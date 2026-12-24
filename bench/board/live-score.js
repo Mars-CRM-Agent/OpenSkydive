@@ -28,7 +28,7 @@ for (const id of readdirSync(dir).filter((d) => existsSync(join(dir, d, "events.
   const last = marks.findLastIndex((m) => m.clear);
   const shown = last > 0 ? marks.slice(last) : marks;
   const board = { paths: shown.flatMap((m) => m.board.paths), texts: shown.flatMap((m) => m.board.texts) };
-  const page = id.replace(/^((blaze|r|w|dark|final|v[0-9])-)+/, "").replace(/-\d+$/, "");
+  const page = id.replace(/^((blaze|r|w|dark|final|v[0-9]+)-)+/, "").replace(/-\d+$/, "");
   const model = /(^|-)blaze-/.test(id) ? "blaze" : "flare";
   const key = answers[page];
   // A circled choice label answers its question as well as a written letter does (whether the circle is on the label
