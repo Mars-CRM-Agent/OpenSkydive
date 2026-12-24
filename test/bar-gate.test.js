@@ -279,3 +279,19 @@ test("a steer from a bar the pairing opened again runs on that newest bar sessio
     assert.equal(started.at(-1), first, "with the newest bar gone, the run's own session");
   } finally { stop(); await t.close(); }
 });
+
+test("a steer after the app paired again runs on the bar it opened with the new token", async () => {
+  const t = await startBridge();
+  const stop = appAnswers(t);
+  try {
+    const { token: oldToken } = await pair(t);
+    const first = (await openBar(t, oldToken)).body.bar_session;
+    const started = [];
+    t.bridge.runner.start = (s) => { started.push(s.id); return { id: `run-${started.length}` }; };
+    t.bridge.runner.byRun.set("run-a", { session: t.bridge.bars.sessions.get(first), pending: new Map() });
+    const { token: newToken } = await pair(t);
+    const second = (await openBar(t, newToken)).body.bar_session;
+    t.bridge.bars.steer("run-a", "and now the next one");
+    assert.equal(started.at(-1), second, "the follow-up runs on the bar the new pairing opened, whose app is connected");
+  } finally { stop(); await t.close(); }
+});

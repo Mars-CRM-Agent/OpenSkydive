@@ -17,7 +17,7 @@ export class BarSessions {
   constructor({ ui, events, runner, runs, now = () => Date.now(), ackMs = ACK_MS }) {
     Object.assign(this, { ui, events, runner, runs, now, ackMs });
     this.sessions = new Map();
-    this.latest = new Map(); // pairing (token id) -> the bar session it opened last
+    this.newest = null; // the bar session opened last by any pairing: the bar on screen
   }
 
   async open(rec, body) {
@@ -35,7 +35,7 @@ export class BarSessions {
     const id = `bar_${randomBytes(8).toString("hex")}`;
     const s = { id, owner: rec.id, client_name: rec.client_name, mode, region: body.region, locale: body.locale ?? null, created: this.now(), state: "opening", thread: null, ack: null };
     this.sessions.set(id, s);
-    this.latest.set(rec.id, id);
+    this.newest = id;
     const answer = new Promise((resolve) => { s.ack = resolve; });
     this.ui.cast({ type: "bar_open", bar_session: id, mode, prefill: body.prefill ?? "", focus: body.focus !== false, region: s.region, locale: s.locale, client_name: rec.client_name });
     const timer = new Promise((resolve) => setTimeout(() => resolve(null), this.ackMs).unref?.());
@@ -91,11 +91,11 @@ export class BarSessions {
     return run;
   }
 
-  /** The pairing's most recent live bar session, else `session` itself (which must still be live). */
+  /** The bar opened last while it is live (the one on screen, even when the app paired again and opened it with a
+   *  new token), else `session` itself (which must still be live). */
   current(session) {
-    const latest = this.latest.get(session.owner);
-    if (latest && latest !== session.id) {
-      try { return this.live(latest); } catch { /* expired or revoked: fall back to the run's own session */ }
+    if (this.newest && this.newest !== session.id) {
+      try { return this.live(this.newest); } catch { /* expired or revoked: fall back to the run's own session */ }
     }
     return this.live(session.id);
   }
