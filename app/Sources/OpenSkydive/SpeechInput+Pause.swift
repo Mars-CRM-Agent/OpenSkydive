@@ -16,6 +16,10 @@ enum VoicePause {
     static let step = 0.5
     static let standard = 2.0
     static func clamp(_ seconds: Double) -> Double { min(max((seconds / step).rounded() * step, range.lowerBound), range.upperBound) }
+    /// Mars Voice ends a burst 2 s after its last voiced frame (src/voice/gate.js HANG) and marks that final an endpoint:
+    /// the pause then counts from the speech end it implies, not from the microphone level, which a noisy room keeps
+    /// "loud" until the 6 s fallback below (7.5 s waits after each command on the Air, 2026-12-24).
+    static let serverHang: TimeInterval = 2
 }
 
 /// Speech onset from the microphone level (SpeechInput.rms, 0-1): a level well above the slowly tracked noise

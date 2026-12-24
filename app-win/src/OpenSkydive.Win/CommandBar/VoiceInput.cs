@@ -141,6 +141,7 @@ public sealed class VoiceInput : IDisposable
                 localAsr = new LocalAsr(serviceUrl, engine, Partial, Utterance, () => OnMain(() => End(null)),
                     err => OnMain(() => End(err)), query, mars ? Loc.T("Voice_MarsName") : null,
                     model => OnMain(() => ActiveEngineLabel = Loc.Format("Voice_ListeningFallback", LocalVoiceModels.Shared.Model(model)?.DisplayName ?? model)));
+                if (mars) localAsr.OnEndpoint = () => OnMain(joiner.Endpoint);
                 feed = pcm => localAsr?.AppendPcm(pcm);
             }
             // The microphone watchdog: armed now, so a capture that never delivers is caught too.

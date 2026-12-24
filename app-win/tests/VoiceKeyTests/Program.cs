@@ -149,4 +149,20 @@ foreach (var other in new[] { VK_TAB, VK_F4, VK_A, VK_LSHIFT })
     Assert(PointMarkMigration.Apply(ref pmd, ref shots, ref clicks) && !shots && !clicks, "old file already off stays off");
 }
 
-Console.WriteLine("PASS: all 10 VoiceKeyState + ShortcutMigration + PointMarkMigration test groups passed");
+// 11. Mars Voice endpoint: a final its gate closed on 2 s of silence is sent once the pause has passed since the speech
+//     ended, even while the microphone still hears a noisy room (the 7.5 s waits of 2026-12-24); new words cancel it.
+{
+    var j = new UtteranceJoiner();
+    j.Reset(2);
+    j.Commit("打开计算器");
+    j.Hear(0.12); j.Hear(0.9); // the room is loud right now
+    Assert(!j.Due(DateTime.UtcNow, out _), "without an endpoint a loud room holds the take");
+    j.Endpoint();
+    Assert(j.Due(DateTime.UtcNow.AddSeconds(0.1), out var q) && q > 2, "an endpoint sends it once 2 s have passed since the speech ended");
+    j.Partial("算一下");
+    Assert(!j.Due(DateTime.UtcNow.AddSeconds(0.1), out _), "new words cancel the endpoint");
+    j.Commit("算一下"); j.Endpoint();
+    Assert(j.Take() == "打开计算器算一下", "the take joins both sentences");
+}
+
+Console.WriteLine("PASS: all 11 VoiceKeyState + ShortcutMigration + PointMarkMigration + UtteranceJoiner test groups passed");

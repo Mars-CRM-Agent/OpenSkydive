@@ -106,6 +106,7 @@ export class SpokenLines {
     }
     const voice = speechVoice(this.runs.rt?.cfg?.agent?.voice);
     let res;
+    const asked = this.now();
     try {
       res = await this.fetch(new URL(SPEECH_PATH, api), {
         method: "POST",
@@ -126,10 +127,11 @@ export class SpokenLines {
     const voiceOut = this.runs.voice;
     const fill = gen != null;
     if (!fill) voiceOut.hearRun(run, { serverContent: { outputTranscription: { text } } });
-    let ok = false;
+    let ok = false, heard = false;
     for await (const ev of ndjson(res.body)) {
       if (fill && voiceOut.isFlushed?.(run, gen)) return;
       if (ev.type === "audio" && ev.pcm) {
+        if (!heard) { heard = true; this.log(`tts: run ${run} first audio ${this.now() - asked} ms after the line was asked`); }
         if (fill) voiceOut.fill(run, gen, ev.pcm);
         else voiceOut.hearRun(run, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: ev.pcm } }] } } });
       }
