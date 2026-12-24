@@ -34,8 +34,8 @@ export function handoverLine(reason, said, { late = false } = {}) {
   return late ? "Still waiting for the check; task paused" : "Finish the check; I'll continue after";
 }
 
-/** Runs the tool for `run` (an AgentRun). `deps` (tests): read(app) -> text, sleep(ms, signal), now(). */
-export async function runHandover(args, { rt, run, signal } = {}, deps = {}) {
+/** Runs the tool for `agent` (the AgentRun, from nativeContext). `deps` (tests): read(app) -> text, sleep(ms, signal), now(). */
+export async function runHandover(args, { rt, agent: run, signal } = {}, deps = {}) {
   const app = String(args?.app ?? "").trim();
   if (!run) return { text: "error: hand_to_user works only inside a run" };
   run.handovers = (run.handovers ?? 0) + 1;
