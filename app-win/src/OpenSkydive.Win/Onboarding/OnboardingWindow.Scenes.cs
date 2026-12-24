@@ -38,9 +38,10 @@ public sealed partial class OnboardingWindow
         var footer = MakeFooter(mcpLink, MakePrimaryButton(_fit, Loc.T("Onb_StartUsing"), wide: false, _onFinish));
         return BuildScenePage(Loc.T("Onb_ShortcutsTitle"), Loc.T("Onb_ShortcutsSubtitle"),
         [
-            AddSceneRow(MakeKeyChip(ActiveHotkeys.LauncherDisplay), Loc.T("Onb_KeyOpen"), 0, textMaxWidth: 175),
-            AddSceneRow(MakeKeyChip(ActiveHotkeys.VoiceKeyLabel(prefs.VoiceKey)), Loc.T("Onb_KeyVoice"), 1, textMaxWidth: 175),
-            AddSceneRow(MakeKeyChip(ActiveHotkeys.StopDisplay), Loc.T("Onb_KeyStop"), 2, textMaxWidth: 175)
+            // Only the launcher stands out (OnboardingWindow.ShortcutRows.cs); the voice and stop keys are small rows.
+            MakeLauncherCard(_fit, ActiveHotkeys.LauncherDisplay, () => _demoTime = 0),
+            MakeMinorKeyRow(_fit, ActiveHotkeys.VoiceKeyLabel(prefs.VoiceKey), Loc.T("Onb_KeyVoice"), () => _demoTime = 4.0),
+            MakeMinorKeyRow(_fit, ActiveHotkeys.StopDisplay, Loc.T("Onb_KeyStop"), () => _demoTime = 8.0)
         ], _shortcutsDemo.Element, footer);
     }
 

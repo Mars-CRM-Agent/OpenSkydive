@@ -1,6 +1,7 @@
 // Onboarding page 5: the keys that call OpenSkydive from any app, read from the user's settings, beside
 // a 12-second demo: the launcher opens the command bar, the voice key takes a spoken task, and the stop
-// keys halt a running one. Start using OpenSkydive ends onboarding; the advanced link connects an MCP agent.
+// keys halt a running one. Only the launcher stands out (LauncherRow), so the one key to remember today is
+// plain; the voice and stop keys are two small rows under it. Start using OpenSkydive ends onboarding; the advanced link connects an MCP agent.
 import SwiftUI
 
 enum ShortcutScene: Int, CaseIterable, Identifiable {
@@ -52,11 +53,12 @@ struct ShortcutsPage: View {
                           subtitle: String(ui: "Change these keys any time in Settings › Shortcuts."))
                 Spacer(minLength: 20)
                 HStack(alignment: .center, spacing: 44) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(ShortcutScene.allCases) { scene in
-                            FeatureRow(title: scene.title, active: ShortcutScene.at(t) == scene) {
-                                KeyChip(keys: scene.keys(settings)).fixedSize().frame(width: 104, alignment: .leading)
-                            } action: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        LauncherRow(keys: ShortcutScene.open.keys(settings), display: settings.launcherHotkey.display) {
+                            start = Date()
+                        }
+                        ForEach([ShortcutScene.voice, .stop]) { scene in
+                            MinorKeyRow(title: scene.title, keys: scene.keys(settings)) {
                                 start = Date().addingTimeInterval(-scene.start)
                             }
                         }

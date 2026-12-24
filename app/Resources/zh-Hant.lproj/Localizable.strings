@@ -661,13 +661,8 @@
 "Not signed in yet" = "尚未登入";
 "Try your first voice task" = "用語音完成第一個任務";
 "Click the mic button below — or press %@ anywhere — speak one sentence, and watch OpenSkydive do it." = "按下方麥克風按鈕（或在任意畫面按 %@）說一句話，看 OpenSkydive 替你完成。";
-"Examples that work on any Mac — speak one or click Try:" = "推薦示範指令（開口說一句，或按右側「試跑」）：";
 "Open Calculator and compute 128 times 36" = "打開計算機，算一下 128 乘以 36";
 "macOS Calculator" = "macOS 計算機";
-"Open Notes and type Hello OpenSkydive" = "打開備忘錄，寫一句你好 OpenSkydive";
-"macOS Notes" = "macOS 備忘錄";
-"Open System Settings and check the current system version" = "打開系統設定，查看目前系統版本";
-"macOS System Settings" = "macOS 系統設定";
 "Mars Voice bills 0.08 credits/sec only while listening. Listening stops automatically when you finish or after 12 s of silence." = "Mars Voice 僅在收音時按秒計費（0.08 點數/秒）。說完會自動送出，12 秒無聲也會自動停止，不會空跑。";
 "Try" = "試跑";
 "Click to speak" = "點擊開始說話";
@@ -1026,3 +1021,15 @@
 
 /* Settings › Voice: the pause slider value, seconds */
 "%@ s" = "%@ 秒";
+
+/* Onboarding: one example, then the user's own task; the launcher stands out (2026-12-24) */
+"Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it." = "先看它做一次：10–20 秒內會打開計算機算出結果，期間不用停。";
+"Now your own task: for example, “Create a note in Notes and write down three things to do tomorrow.”" = "現在換成你自己的事：比如『在備忘錄新增一則，寫下明天要做的三件事』。";
+"Apple Notes" = "備忘錄";
+"Finder" = "Finder";
+"WeChat" = "微信";
+"Open Notes, " = "打開備忘錄，";
+"Open Finder, " = "打開 Finder，";
+"Open WeChat, " = "打開微信，";
+"Your own task is done!" = "你自己的一件事完成了！";
+"Next time today you want to do this, press %@ to call it." = "今天下次想做這件事時，按 %@ 叫它。";
