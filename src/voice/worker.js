@@ -10,6 +10,7 @@
 // is decoded whole, so the only partial is "…" while the user speaks, then is_final with the text.
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { asrText } from "./asr-text.js";
 
 const SAMPLE_RATE = 16000;
 const VAD_WINDOW = 512;
@@ -44,7 +45,7 @@ function result(sid, s, text, isFinal, eof = false) {
 
 function stepOnline(sid, s, eof = false) {
   while (recognizer.isReady(s.stream)) recognizer.decode(s.stream);
-  const text = recognizer.getResult(s.stream).text.trim();
+  const text = asrText(recognizer.getResult(s.stream).text);
   if (eof) return result(sid, s, text, true, true);
   if (recognizer.isEndpoint(s.stream)) {
     if (text) result(sid, s, text, true);
@@ -65,7 +66,7 @@ function decodeSegments(sid, s) {
     const stream = recognizer.createStream();
     stream.acceptWaveform({ samples: seg.samples, sampleRate: SAMPLE_RATE });
     recognizer.decode(stream);
-    const text = recognizer.getResult(stream).text.trim();
+    const text = asrText(recognizer.getResult(stream).text);
     if (text) { result(sid, s, text, true); s.segment += 1; }
     s.speaking = false;
   }

@@ -74,7 +74,7 @@ async function stopFilm({ file, child }) {
   sh("launchctl", ["remove", "osd-voice-exit-rec"]);
 }
 
-async function quitCopy() {
+async function quitCopy(lines = []) {
   const pid = appPid();
   if (pid) sh("kill", ["-TERM", pid]); // AppDelegate: SIGTERM goes through terminate, like the menu's Quit
   for (let i = 0; i < 40 && appPid(); i++) await sleep(250);
@@ -82,7 +82,8 @@ async function quitCopy() {
   if (left.app) sh("kill", ["-KILL", left.app]);
   // A run the copy started lives on in this shared service (an app-owned service ends with the app): stop it, or
   // it keeps acting during the next case.
-  await fetch(`http://127.0.0.1:${port}/agent/stop`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => {});
+  for (const id of new Set(lines.map((l) => / agent ([0-9a-f-]{36}) status /.exec(l)?.[1]).filter(Boolean)))
+    await fetch(`http://127.0.0.1:${port}/agent/stop`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ run_id: id }) }).catch(() => {});
   return left;
 }
 
@@ -95,7 +96,7 @@ async function run(c, rep) {
   // --rec: the first repetition of each case is filmed (screencapture keeps the video on SIGINT when run without -V)
   if (rec && rep === 1) mkdirSync(rec, { recursive: true });
   const film = rec && rep === 1 ? startFilm(join(rec, `${label}-${c.id}.mov`)) : null;
-  const offset = statSync(LOG).size;
+  const offset = statSync(LOG).size, spoken = existsSync(SPEECH) ? statSync(SPEECH).size : 0;
   const t0 = Date.now();
   execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${port}`, "--env", `OPENSKYDIVE_SPEECH_LOG=${SPEECH}`, "--env", "OPENSKYDIVE_UPDATE_FEED=http://127.0.0.1:9/none",
     "--env", `OPENSKYDIVE_VOICE_FILE=${take.path}`,
@@ -119,12 +120,13 @@ async function run(c, rep) {
   }
   w?.kill();
   const alive = !!appPid();
-  const left = await quitCopy();
+  const left = await quitCopy(lines);
+  const said = existsSync(SPEECH) ? readFileSync(SPEECH).subarray(spoken).toString("utf8").split("\n").filter(Boolean) : [];
   if (film) await stopFilm(film);
-  return judge(c, rep, { lines, watch, take, alive, left, pid });
+  return judge(c, rep, { lines, said, watch, take, alive, left, pid });
 }
 
-function judge(c, rep, { lines, watch, take, alive, left, pid }) {
+function judge(c, rep, { lines, said, watch, take, alive, left, pid }) {
   const onset = lines.find((l) => /voice: speech began/.test(l)); // the take opens; its file plays from there
   const into = onset ? Number(/(\d+) ms into the take/.exec(onset)?.[1] ?? 0) : 0;
   const spokeEnd = onset ? at(onset) - into + take.exitEnd : null; // the exit words end this far into the file
@@ -132,7 +134,10 @@ function judge(c, rep, { lines, watch, take, alive, left, pid }) {
   const intents = lines.filter((l) => /agent intent /.test(l));
   const intent = exit ?? intents.at(-1) ?? null;
   // The "你好" after the exit is heard only if voice still listens: it must never reach the service.
-  const heardAfter = exit ? intents.some((l) => at(l) > at(exit)) : false;
+  // The app's own log (OPENSKYDIVE_SPEECH_LOG): a take heard after its "voice exit". A service intent line after the
+  // exit can be an earlier take whose model check answered late, which the app drops.
+  const quit = said.findIndex((l) => / voice exit /.test(l));
+  const heardAfter = quit >= 0 && said.slice(quit + 1).some((l) => / take heard /.test(l));
   const planned = lines.filter((l) => / status planning/.test(l)).map(at);
   const stopped = lines.some((l) => / status stopped/.test(l));
   const gone = exit ? watch.find((x) => x.t >= at(exit) - 50 && x.windows.length === 0) : null;
@@ -151,6 +156,7 @@ function judge(c, rep, { lines, watch, take, alive, left, pid }) {
     afterAnswerMs: gone && exit ? gone.t - at(exit) : null, pid,
     intent: intent ? /agent intent (.*)/.exec(intent)?.[1].slice(0, 100) ?? null : null,
     exitAnswered: !!exit, heardAfter, barGone: !!gone, stayedGone, alive, micAfter, runAfter, stopped, residue: residueLeft ? left : null,
+    heard: said.filter((l) => / take heard | voice exit /.test(l)).map((l) => l.slice(11, 120)), // the app's side: what it heard
     log: lines.filter((l) => /voice:|intent|status|tool started/.test(l)).map((l) => l.slice(11, 23) + l.slice(29, 150)),
   };
 }
