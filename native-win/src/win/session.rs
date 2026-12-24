@@ -140,9 +140,25 @@ pub fn watch_owners(pids: Vec<u32>) {
         if pid == me {
             continue;
         }
-        let Ok(h) = (unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }) else {
-            log(&format!("owner pid {pid} already exited; stopping"));
-            std::process::exit(0);
+        let h = match unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) } {
+            Ok(h) => h,
+            Err(_) => {
+                let code = unsafe { GetLastError() }.0;
+                match crate::instance::classify_open_process_error(code) {
+                    crate::instance::OpenOwnerError::Gone => {
+                        log(&format!("owner pid {pid} already exited; stopping"));
+                        std::process::exit(0);
+                    }
+                    crate::instance::OpenOwnerError::AccessDenied => {
+                        log(&format!("owner pid {pid} still running (access denied); skipping watch"));
+                        continue;
+                    }
+                    crate::instance::OpenOwnerError::Other(c) => {
+                        log(&format!("owner pid {pid}: OpenProcess failed (win32 {c}); skipping watch"));
+                        continue;
+                    }
+                }
+            }
         };
         let raw = h.0 as usize;
         std::thread::spawn(move || {

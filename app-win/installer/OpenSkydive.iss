@@ -160,7 +160,7 @@ begin
     '', SW_HIDE, ewWaitUntilTerminated, Code) then
   begin
     Log('StopInstalledProcesses: failed to launch 64-bit PowerShell');
-    Result := 'OpenSkydive could not check running processes before updating. Close OpenSkydive and try again.';
+    Result := SetupMessage(msgErrorCloseApplications);
     Exit;
   end;
   if Code <> 0 then
@@ -168,15 +168,28 @@ begin
     Detail := '';
     if FileExists(StatusFile) then LoadStringFromFile(StatusFile, Detail);
     Log('StopInstalledProcesses failed (exit ' + IntToStr(Code) + '): ' + Trim(String(Detail)));
-    Result := 'OpenSkydive files are still in use (' + Trim(String(Detail)) + '). Close OpenSkydive and try again.';
+    Result := SetupMessage(msgErrorCloseApplications);
     Exit;
   end;
   Log('StopInstalledProcesses: install directory clear');
 end;
 
+procedure RelaunchExistingIfSilent;
+var
+  Exe: String;
+  Code: Integer;
+begin
+  if not RelaunchAfterSilent then Exit;
+  Exe := ExpandConstant('{app}\OpenSkydive.exe');
+  if not FileExists(Exe) then Exit;
+  Log('PrepareToInstall aborted: relaunching existing ' + Exe);
+  Exec(Exe, '--after-update', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code);
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := StopInstalledProcesses(ExpandConstant('{app}'));
+  if Result <> '' then RelaunchExistingIfSilent;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
