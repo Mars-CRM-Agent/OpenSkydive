@@ -1,9 +1,9 @@
-# Usage log
+(Accessibility, Screen Recording or the helper changed since the last check), `sign_in`, or one of the onboarding first-task step: `onboarding_own_seen` (the first-task page was shown), `onboarding_own_started` (the user's own task started, typed, from a template or spoken) and `onboarding_own_done` (that task ended) |or `event` (one install-path or onboarding event) |# Usage log
 
 A signed-in device records what OpenSkydive did, so support can find a user's failures by user ID and the team can
 see which use keeps people paying. It records **what kind of action ran, on which app, and whether it worked**, the
 **run trajectory** (each model turn and tool call of a built-in run, as kinds, apps, codes and times) and the
-**install path** (install, updates, launches, permissions, sign-in): never what the user typed or said, what was on
+**install path** (install, updates, launches, permissions, sign-in) and the onboarding first-task step (page shown, own task started, and whether it worked): never what the user typed or said, what was on
 screen, or any file. The full words of every run stay on the machine, in the local run traces
 ([run-traces.md](run-traces.md)).
 
@@ -78,6 +78,10 @@ An `event` adds:
 An event's `ok` is false, with `error_code` `permission` or `executor`, when a check failed. A `sign_in` event
 with `ok` false is a sign-in that did not finish; its `error_code` says where (docs/account.md "When a sign-in
 does not finish"). `ms` is 0.
+An onboarding event carries only `name`, `at`, `ok` and `error_code` beside the `id`, `kind`, `ms` (0) and `source` (`app`)
+every record has; `from_version`, `ax`, `screen` and `helper` are null. `onboarding_own_done` takes `ok` and `error_code`
+from the run itself, as its `run` record does; the other two are always `ok`. The task's words and what the apps showed
+are never in them. They follow the log's switch like every record: nothing is kept while "Share usage log" is off.
 Checks run 20 s after the service starts and every 6 hours.
 
 `source` and `app` keep only `[a-z0-9._:-]` after lowercasing, at most 64 characters; anything else reads `other`.

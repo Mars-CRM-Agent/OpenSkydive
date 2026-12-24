@@ -61,6 +61,7 @@ internal sealed partial class OnboardingVoicePage : IDisposable
         var baseUrl = $"http://127.0.0.1:{AppPrefs.Shared.ServicePort}";
         _voice = new VoiceInput(dispatcher);
         _client = new AgentClient(baseUrl);
+        _ = _client.OnboardingSeenAsync();
 
         // 12-second idle guard so Mars Voice (0.08 credits/sec) never runs idle in onboarding.
         _idleGuard = dispatcher.CreateTimer();

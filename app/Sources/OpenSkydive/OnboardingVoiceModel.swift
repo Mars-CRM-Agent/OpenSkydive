@@ -46,6 +46,7 @@ final class OnboardingVoiceModel: ObservableObject {
             detail = String(ui: "Type a task above, or click Try next to any example. Nothing runs until you start.")
         }
         guard events == nil else { return }
+        Task { [client] in await client.onboardingSeen() }
         events = Task { [weak self, client] in
             for await event in client.events() {
                 guard let self, !Task.isCancelled else { return }
@@ -142,7 +143,7 @@ final class OnboardingVoiceModel: ObservableObject {
         fallback = .none
         set(String(ui: "Running “\(instruction)”"), String(ui: "Planning…"), .working)
         Task {
-            switch await client.run(instruction, thread: "new") {
+            switch await client.run(instruction, thread: "new", onboarding: kind == .own) {
             case .started(let id): runID = id
             case .refused:
                 running = false

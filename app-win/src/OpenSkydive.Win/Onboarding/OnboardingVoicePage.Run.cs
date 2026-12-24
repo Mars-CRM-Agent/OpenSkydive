@@ -124,14 +124,14 @@ internal sealed partial class OnboardingVoicePage
         _fallbackActions.Children.Clear();
         SetStatus(Loc.Format("Onb_VoiceRunning", instruction), Loc.T("Bar_Planning"), Colors.White);
 
-        var res = await _client.RunAsync(instruction, thread: "new");
+        var res = await _client.RunAsync(instruction, thread: "new", onboarding: own);
         _dispatcher.TryEnqueue(() =>
         {
             if (_disposed) return;
             if (!res.Started)
             {
                 SetStatus(Loc.T("Onb_VoiceServiceError"), res.Value, OnboardingWindow.Accent);
-                _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = RunPromptAsync(instruction)));
+                _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = RunPromptAsync(instruction, own)));
                 return;
             }
             _activeRunId = res.Value;

@@ -1,5 +1,8 @@
 // HTTP routes of the built-in agent, for the HUD:
-//   POST /agent        {instruction, provider?, max_turns?, context?, thread?} -> {run_id, thread_id}
+//   POST /agent        {instruction, provider?, max_turns?, context?, thread?, onboarding?} -> {run_id, thread_id}
+//                      onboarding "own": the onboarding page's own task; its start and end go to the usage log
+//                      as onboarding_own_started and onboarding_own_done (record.js onboardingRecord)
+//   POST /agent/onboarding {event: "seen"}                -> {ok}  (the first-task page was shown; kept only while the usage log is on)
 //                      thread "continue" (default) joins the current thread unless it has been idle
 //                      for 15 min; "new" starts one. A run in progress is stopped first.
 //   POST /agent/steer  {run_id?, text, context?}            -> {run_id, thread_id}  (a finished run
@@ -38,6 +41,7 @@
 // and POSTs that are not application/json (no CORS-simple form posts).
 
 import { assertCanRun } from "./permgate.js";
+import { onboardingRecord } from "../telemetry/record.js";
 import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict } from "./voicecmd.js";
 import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
@@ -73,10 +77,24 @@ export async function agentRoute(req, res, url, runs) {
   try {
     if (url.pathname === "/agent") {
       if (body.thread !== undefined && body.thread !== "continue" && body.thread !== "new") throw new Error('thread must be "continue" or "new"');
-      const gate = await assertCanRun(runs, body.provider, undefined, body.instruction);
-      const context = await withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log);
-      const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
+      const own = body.onboarding === "own";
+      if (own) onboarding(runs, "onboarding_own_started");
+      let run;
+      try {
+        const gate = await assertCanRun(runs, body.provider, undefined, body.instruction);
+        const context = await withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log);
+        run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
+      } catch (e) {
+        if (own) onboarding(runs, "onboarding_own_done", { result: { ok: false, state: "error" }, message: e.message });
+        throw e;
+      }
+      if (own) run.closed.then(() => onboarding(runs, "onboarding_own_done", { result: run.result, message: run.endMessage }), () => {});
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
+    }
+    if (url.pathname === "/agent/onboarding") {
+      if (body.event !== "seen") throw new Error('event must be "seen"');
+      onboarding(runs, "onboarding_own_seen");
+      return json(res, 200, { ok: true });
     }
     if (url.pathname === "/agent/task") {
       const client = String(req.headers["x-openskydive-client"] ?? "").trim().slice(0, 60) || "another app";
@@ -159,4 +177,9 @@ function events(req, res, url, runs) {
   const offVoice = runs.listenVoice?.((ev) => { if (!only || ev.run_id === only) res.write(`data: ${JSON.stringify(ev)}\n\n`); }, raw == null || raw === "");
   const beat = setInterval(() => res.write(": ping\n\n"), 15000);
   req.on("close", () => { clearInterval(beat); off(); offVoice?.(); });
+}
+
+// One onboarding first-task event to the usage log, which keeps it only while the log is on (usage.js event()).
+function onboarding(runs, name, run = null) {
+  try { runs.rt?.usage?.event(onboardingRecord({ name, run })); } catch { /* never fails the request */ }
 }
