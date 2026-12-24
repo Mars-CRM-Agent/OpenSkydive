@@ -4,11 +4,11 @@ using WinUI.Composition.Hlsl;
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
-/// Keeps the bar's white text readable over a light desktop. The liquid glass's tint (0.45, founder 2026-12-19) lets a
-/// white window behind the bar show through as mid-grey, where white labels reached about 3:1. macOS liquid glass
+/// Keeps the bar's white text readable over a light desktop. At the liquid glass's tint (0.45, founder 2026-12-19) the
+/// shader renders a white window behind the bar as pure white, so the white labels and icons vanish. macOS liquid glass
 /// darkens itself over bright content; here each glass brush's tint rises with the brightest part of the desktop
-/// behind its window (<see cref="BackdropLuma"/>), only as far as the text needs and at most to macOS darkGlass's
-/// 0.78 (<see cref="LiquidGlassLook.TintOver"/>). Over a dark or mid-tone desktop nothing changes.
+/// behind its window (<see cref="BackdropLuma"/>), only as far as the text needs (<see cref="LiquidGlassLook.TintOver"/>),
+/// so the glass reads no lighter than macOS darkGlass over white. Over a dark desktop nothing changes.
 /// </summary>
 static class GlassLegibility
 {

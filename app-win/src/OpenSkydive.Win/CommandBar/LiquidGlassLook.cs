@@ -27,23 +27,31 @@ static class LiquidGlassLook
     /// <summary>The bar's tint over the glass (macOS darkGlass grey 0.16).</summary>
     const double Grey = 41 / 255.0;
 
-    /// <summary>
-    /// Tint over text-bearing cards (output, Agent and voice menus). At the bar's 0.45 a white backdrop shows through
-    /// as #9C9C9C and white body text reaches only 2.8:1; 0.66 keeps it at 4.5:1 (WCAG AA) over white.
-    /// </summary>
+    /// <summary>Tint over text-bearing cards (output, Agent and voice menus); a bright desktop raises it further.</summary>
     public const double ReadingTint = 0.66;
 
     /// <summary>The bar's tint (founder 2026-12-19: macOS liquid glass reads mid-grey over a light window).</summary>
     public const double BarTint = 0.45;
 
-    /// <summary>The densest the tint goes over a bright desktop: macOS darkGlass's opacity (Glass.swift, white 0.16 at 0.78).</summary>
-    public const double MaxTint = 0.78;
+    /// <summary>The densest the tint goes: fully tinted glass, which the shader still lifts to <see cref="RenderedTint"/>.</summary>
+    public const double MaxTint = 1.0;
 
     /// <summary>
     /// The lightest grey the glass may read as under text: white body text keeps 7.1:1 on it and the bar's secondary
-    /// text (<see cref="BarInk.Secondary"/>) 4.8:1.
+    /// text (<see cref="BarInk.Secondary"/>) 4.8:1. macOS darkGlass over a white window reads about the same (#585858).
     /// </summary>
     public const double ReadableGrey = 88;
+
+    /// <summary>
+    /// How the shader renders the tint, measured on the ROG over a white desktop (ddagrab, 2026-12-24): tint 0.45, 0.6,
+    /// 0.78, 0.9 and 1.0 read #FFFFFF, #DCDCDC, #9C9C9C, #727272 and #4F4F4F, a straight line in sRGB of
+    /// <c>RenderedTint × t + (1 − t) × BackdropGain × backdrop</c>. Glare, Fresnel and saturation lift the backdrop well
+    /// above a plain blend, so at the bar's 0.45 a white desktop shows through untouched and white text disappears.
+    /// </summary>
+    public const double RenderedTint = 79;
+
+    /// <inheritdoc cref="RenderedTint"/>
+    public const double BackdropGain = 1.68;
 
     /// <summary>
     /// The tint over a desktop whose brightest part is <paramref name="backdropGrey"/> (sRGB grey 0-255): the base tint,
@@ -51,7 +59,8 @@ static class LiquidGlassLook
     /// </summary>
     public static double TintOver(double backdropGrey, double baseTint)
     {
-        var need = backdropGrey <= ReadableGrey ? 0 : (backdropGrey - ReadableGrey) / (backdropGrey - Grey * 255);
+        var lifted = BackdropGain * backdropGrey;
+        var need = lifted <= ReadableGrey ? 0 : (lifted - ReadableGrey) / (lifted - RenderedTint);
         return Math.Max(baseTint, Math.Min(need, MaxTint));
     }
 

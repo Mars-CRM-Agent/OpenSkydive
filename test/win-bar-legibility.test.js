@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-// The Windows command bar's white text vanished over a white desktop: its 0.45 glass tint let the window behind show
-// through as mid-grey (#969696 on the ROG), so white labels reached about 3:1 and the #686868 placeholder 1.6:1.
+// The Windows command bar's white text vanished over a white desktop: at its 0.45 tint the glass shader renders the
+// window behind as pure white (ddagrab on the ROG), so white labels and icons had no contrast at all.
 // The app has no .NET test project, so this reads the source, as the other app-win tests do: it takes the glass
 // constants, mirrors LiquidGlassLook.TintOver, and checks every text colour of the bar over glass on any desktop grey.
 const win = (p) => readFileSync(new URL(`../app-win/src/OpenSkydive.Win/CommandBar/${p}`, import.meta.url), "utf8");
@@ -13,14 +13,17 @@ const num = (name) => {
   assert.ok(m, `${name} in LiquidGlassLook.cs`);
   return Function(`return ${m[1]}`)();
 };
-const grey = num("Grey") * 255;
 const barTint = num("BarTint");
 const readingTint = num("ReadingTint");
 const maxTint = num("MaxTint");
 const readable = num("ReadableGrey");
+const rendered = num("RenderedTint");
+const gain = num("BackdropGain");
+// The grey the shader shows for tint t over desktop grey b (LiquidGlassLook.RenderedTint, measured).
+const glassGrey = (t, b) => Math.min(255, rendered * t + (1 - t) * gain * b);
 
 // Mirrors LiquidGlassLook.TintOver; the source check below keeps the two in step.
-const tintOver = (b, base) => Math.max(base, Math.min(b <= readable ? 0 : (b - readable) / (b - grey), maxTint));
+const tintOver = (b, base) => Math.max(base, Math.min(gain * b <= readable ? 0 : (gain * b - readable) / (gain * b - rendered), maxTint));
 
 const lin = (c) => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
 const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
@@ -50,13 +53,16 @@ const inks = files.flatMap((f) =>
   })).filter((i) => i.color));
 
 test("the glass tint follows the desktop only where the desktop is bright", () => {
-  assert.match(look, /var need = backdropGrey <= ReadableGrey \? 0 : \(backdropGrey - ReadableGrey\) \/ \(backdropGrey - Grey \* 255\);/);
+  assert.match(look, /var lifted = BackdropGain \* backdropGrey;\n\s+var need = lifted <= ReadableGrey \? 0 : \(lifted - ReadableGrey\) \/ \(lifted - RenderedTint\);/);
   assert.match(look, /return Math\.Max\(baseTint, Math\.Min\(need, MaxTint\)\);/);
-  // Over a dark or mid-tone desktop the founder's 0.45 look stays as it was.
-  for (const b of [0, 30, 60, readable]) assert.equal(tintOver(b, barTint), barTint, `desktop grey ${b}`);
-  // Never denser than macOS darkGlass.
-  assert.equal(tintOver(255, barTint), maxTint);
-  assert.ok(maxTint <= 0.78);
+  // Over a dark desktop the founder's 0.45 look stays as it was.
+  for (const b of [0, 30, 50]) assert.equal(tintOver(b, barTint), barTint, `desktop grey ${b}`);
+  // The calibration points: 0.45 over white renders white (the bug), 1.0 the measured #4F.
+  assert.equal(glassGrey(barTint, 255), 255);
+  assert.ok(Math.abs(glassGrey(1, 255) - 0x4f) <= 2 && Math.abs(glassGrey(0.78, 255) - 0x9c) <= 4);
+  // Over white the glass goes as dark as the text needs, no darker than fully tinted.
+  assert.ok(Math.abs(glassGrey(tintOver(255, barTint), 255) - readable) < 0.5);
+  assert.ok(maxTint <= 1);
 });
 
 test("every bar text stays readable over glass on any desktop", () => {
@@ -65,7 +71,7 @@ test("every bar text stays readable over glass on any desktop", () => {
   for (const base of [barTint, readingTint])
     for (let b = 0; b <= 255; b += 5) {
       const t = tintOver(b, base);
-      const glass = [0, 1, 2].map(() => t * grey + (1 - t) * b);
+      const glass = [0, 1, 2].map(() => glassGrey(t, b));
       for (const { where, placeholder, color } of inks) {
         const ratio = contrast(over(color, glass), glass);
         const min = placeholder ? 3 : 4.5;
