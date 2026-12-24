@@ -3,7 +3,7 @@ using OpenSkydive.Win.Shell;
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
-/// The voice key picked in Settings (Left Ctrl by default) works anywhere: a tap opens the bar and starts
+/// The voice key picked in Settings (Left Alt by default) works anywhere: a tap opens the bar and starts
 /// voice mode, or ends it and sends the take in progress; a hold talks until the key is released. While
 /// the bar's task runs, a tap stops it and reopens the bar listening for a new instruction; a hold still steers it
 /// (macOS HUDController.watchVoiceKey).
@@ -59,10 +59,10 @@ public sealed partial class HudWindow
 
     internal static VoiceKeyChoice ChoiceFor(string code) => code switch
     {
-        "LeftAlt" => VoiceKeyChoice.LeftAlt,
-        "RightAlt" => VoiceKeyChoice.RightAlt,
+        "LeftCtrl" => VoiceKeyChoice.LeftControl,
         "RightCtrl" => VoiceKeyChoice.RightControl,
+        "RightAlt" => VoiceKeyChoice.RightAlt,
         "Off" => VoiceKeyChoice.Off,
-        _ => VoiceKeyChoice.LeftControl,
+        _ => VoiceKeyChoice.LeftAlt,
     };
 }

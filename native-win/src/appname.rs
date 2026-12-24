@@ -1,5 +1,6 @@
-//! What an `app` argument names, in the contract's order: an absolute `.exe` path, an
-//! AppUserModelID, an image name, or the FileDescription / main window title of a running process.
+//! What an `app` argument names, in the contract's order: an absolute `.exe` path, a URI
+//! (`ms-settings:display`), an AppUserModelID, an image name, or the FileDescription / main window
+//! title of a running process.
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppQuery {
@@ -7,6 +8,9 @@ pub enum AppQuery {
     ExePath(String),
     /// AppUserModelID such as `Microsoft.WindowsCalculator_8wekyb3d8bbwe!App`.
     Aumid(String),
+    /// A URI the shell opens with its protocol's app (`ms-settings:display` opens Settings). `scheme`
+    /// is lower case, without the colon.
+    Uri { uri: String, scheme: String },
     /// Lower-case image name with `.exe` (`notepad` becomes `notepad.exe`). `name` keeps the
     /// original text, which may also be a description or a title (`Calculator`).
     Image { image: String, name: String },
@@ -20,10 +24,26 @@ pub fn parse(raw: &str) -> Option<AppQuery> {
     if is_absolute_path(q) {
         return Some(AppQuery::ExePath(q.to_string()));
     }
+    if let Some(scheme) = uri_scheme(q) {
+        return Some(AppQuery::Uri { uri: q.to_string(), scheme });
+    }
     if q.contains('!') && !q.contains(char::is_whitespace) {
         return Some(AppQuery::Aumid(q.to_string()));
     }
     Some(AppQuery::Image { image: image_name(q), name: q.to_string() })
+}
+
+/// The scheme of `scheme:rest`: a letter, then letters, digits, `+`, `-` or `.`; two characters at
+/// least, so a drive letter (`c:`) is none; no white space anywhere, so a sentence is none.
+fn uri_scheme(q: &str) -> Option<String> {
+    let (scheme, _) = q.split_once(':')?;
+    let mut chars = scheme.chars();
+    let first = chars.next()?;
+    let ok = first.is_ascii_alphabetic()
+        && scheme.len() >= 2
+        && chars.all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+        && !q.contains(char::is_whitespace);
+    ok.then(|| scheme.to_ascii_lowercase())
 }
 
 fn is_absolute_path(q: &str) -> bool {
@@ -72,6 +92,19 @@ mod tests {
         assert_eq!(parse(a), Some(AppQuery::Aumid(a.into())));
         // An exclamation mark inside a sentence is a title, not an AUMID.
         assert!(matches!(parse("Hello there!"), Some(AppQuery::Image { .. })));
+    }
+
+    #[test]
+    fn uris() {
+        // #195: the planner names a Settings page as ms-settings:<page>; it is no image name.
+        assert_eq!(parse("ms-settings:display"), Some(AppQuery::Uri { uri: "ms-settings:display".into(), scheme: "ms-settings".into() }));
+        assert_eq!(parse("MS-Settings:"), Some(AppQuery::Uri { uri: "MS-Settings:".into(), scheme: "ms-settings".into() }));
+        assert_eq!(parse("ms-photos:viewer?fileName=x"), Some(AppQuery::Uri { uri: "ms-photos:viewer?fileName=x".into(), scheme: "ms-photos".into() }));
+        // A drive letter, a clock time or a sentence with a colon is no URI.
+        assert!(matches!(parse("C:\\Windows\\notepad.exe"), Some(AppQuery::ExePath(_))));
+        assert!(matches!(parse("c:"), Some(AppQuery::Image { .. })));
+        assert!(matches!(parse("10:30"), Some(AppQuery::Image { .. })));
+        assert!(matches!(parse("Note: draft"), Some(AppQuery::Image { .. })));
     }
 
     #[test]

@@ -72,7 +72,7 @@ internal static class SystemPanes
         homeBox.TextChanged += (_, _) => { AppPrefs.Shared.ServiceHome = homeBox.Text.Trim(); AppPrefs.Shared.Save(); };
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var restartBtn = new Button { Content = Loc.T("Service_Restart"), IsEnabled = supervisor.OwnsService };
+        var restartBtn = new Button { Content = Loc.T("Service_Restart"), IsEnabled = supervisor.CanRestart }; // also after the service exited (#157)
         restartBtn.Click += (_, _) => supervisor.RestartOwnedService();
         var logBtn = new Button { Content = Loc.T("Service_OpenLog") };
         logBtn.Click += (_, _) =>
@@ -83,6 +83,13 @@ internal static class SystemPanes
         };
         actions.Children.Add(restartBtn);
         actions.Children.Add(logBtn);
+        if (supervisor.IsDown)
+        {
+            // The Account page cannot reach a stopped service; logs still go, without it (AccountClient, OfflineLogs).
+            var sendBtn = new Button { Content = Loc.T("Account_SendLogsEllipsis") };
+            sendBtn.Click += (_, _) => _ = AccountDialogs.ShowLogs(sendBtn.XamlRoot);
+            actions.Children.Add(sendBtn);
+        }
 
         root.Children.Add(WindowChrome.MakeGroupedCard([
             MakeValueRow(Loc.T("Service_StatusLabel"), supervisor.StatusText),
@@ -96,7 +103,7 @@ internal static class SystemPanes
             actions
         ]));
         root.Children.Add(WindowChrome.MakeGroupFooter(
-            supervisor.OwnsService ? Loc.T("Service_OwnedNote") : Loc.T("Service_ExternalNote")));
+            supervisor.CanRestart ? Loc.T("Service_OwnedNote") : Loc.T("Service_ExternalNote")));
         return root;
     }
 

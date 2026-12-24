@@ -32,6 +32,7 @@ import { osaStats } from "./osa/pool.js";
 import { mcpBrowserAllowed } from "./executor/mcp-browser.js";
 import { TokenStore, authenticateRequest, defaultTokensPath, httpErrorJson } from "./tokens.js";
 import { consentKey, consentRoute } from "./consent/index.js";
+import { setShortcutPort } from "./agent/shortcuts.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
 const SELF_CLIENT = /^openskydive$/i;
@@ -194,7 +195,10 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     rt.log(e.code === "EADDRINUSE" ? `app: port ${port} is in use by another program` : `app: cannot listen: ${e.message}`);
     process.exit(e.code === "EADDRINUSE" ? PORT_IN_USE : 1);
   });
-  http.listen(port, host, () => rt.log(`app: listening on http://${host}:${port}/mcp`));
+  http.listen(port, host, () => {
+    setShortcutPort(http.address()?.port ?? port);
+    rt.log(`app: listening on http://${host}:${port}/mcp`);
+  });
   const stop = async () => { clearInterval(skillsTimer); voice.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, stop);
   return http;

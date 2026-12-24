@@ -9,6 +9,8 @@
 // reset per app it touched.
 import { resizeBar, wantsResize } from "./bar.js";
 import { changeSettings, wantsAppSettings } from "./appsettings.js";
+import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
+import { PermissionError } from "./permgate.js";
 import { lookupProductDocs } from "./product-docs.js";
 import { forwardPoints, markScreen, pointedContext } from "../point/agent-tool.js";
 import { runNativeTool } from "./native-tools/index.js";
@@ -43,9 +45,9 @@ const GUARDS = {
 
 export class AgentRun {
   // canDraw: the planner may get the draw tool; drawing: the thread was already about a picture.
-  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "OpenSkydive", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null, creditCap }) {
+  constructor({ id, instruction, brain, rt, emit, maxTurns = 12, system = SYSTEM_PROMPT, thread, limits, context, canDraw = false, drawing = false, agent = "OpenSkydive", only = null, gate = null, verify = true, screen = null, judge = false, preflight = null, fallback = null, creditCap, shortcutOnly = false, missingPermissions = null }) {
     // fallback: moves the run to the cloud model when the picked planner fails (fallback.js).
-    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight, fallback, creditCap }); if (brain) brain.task = id; // hosted calls name their task (refund.js)
+    Object.assign(this, { id, instruction, brain, rt, maxTurns, system, context, canDraw, drawing, agent, only, gate, screen, judge, preflight, fallback, creditCap, shortcutOnly, missingPermissions }); if (brain) brain.task = id; // hosted calls name their task (refund.js)
     this.thread = thread ?? new Thread();
     this.threadId = this.thread.id;
     this.limits = limits ?? limitsFor(DEFAULT_CONTEXT_TOKENS);
@@ -233,7 +235,14 @@ export class AgentRun {
     let args;
     try { args = this.shots.toFrame(name, JSON.parse(call.function.arguments || "{}")); } catch { return { call, text: "error: arguments are not valid JSON" }; }
     const guard = GUARDS[name];
-    const p = guard && !guard[0](this.saidMessages()) ? { error: guard[1] } : await browserPlan(name, args, toPlan);
+    if (this.shortcutOnly && !(name === "change_settings" && hasShortcutArgs(args))) {
+      const err = new PermissionError(this.missingPermissions ?? ["screen-recording"]);
+      this.code = "permission";
+      return { call, text: `error: ${err.message}` };
+    }
+    const shortcutBlocked = name === "change_settings" && hasShortcutArgs(args) && !wantsShortcutChange(this.saidMessages());
+    const p = shortcutBlocked ? { error: "shortcuts can only be changed when the user directly asks to change them" }
+      : guard && !guard[0](this.saidMessages()) ? { error: guard[1] } : await browserPlan(name, args, toPlan);
     const denied = p.error || !this.gate ? null : await this.gate(name, args, signal);
     if (signal.aborted) return { call, text: "cancelled: the user interrupted before this ran" };
     this.emit({ type: "tool", name, args, state: "started" });

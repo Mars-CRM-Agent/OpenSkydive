@@ -1,6 +1,6 @@
 {
   "name": "openskydive",
-  "version": "0.1.48",
+  "version": "0.1.50",
   "description": "Intent-level, background computer use for any AI agent: one MCP call per intent, local waits, pluggable local/open/streaming vision models.",
   "type": "module",
   "license": "MIT",
