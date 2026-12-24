@@ -3,7 +3,7 @@
 
 use super::shared::GATE;
 use super::{focus, geom, launch, session};
-use crate::appname::{self, AppQuery};
+use crate::appname::{self, AppQuery, ShellResolution, ShellWindows};
 use crate::error::OpError;
 use std::time::{Duration, Instant};
 use windows::core::PWSTR;
@@ -140,7 +140,26 @@ fn wait_for(find: impl Fn() -> Option<ResolvedApp>) -> Option<ResolvedApp> {
     last
 }
 
+fn shell_windows() -> ShellWindows {
+    ShellWindows {
+        desktop: geom::desktop().map(geom::hwnd_id),
+        taskbar: geom::taskbar().map(geom::hwnd_id),
+        folder: geom::explorer_folder_window().map(geom::hwnd_id),
+    }
+}
+
+fn app_from_hwnd(h: HWND) -> ResolvedApp {
+    let pid = geom::raw_pid(h);
+    ResolvedApp { pid, hwnd: Some(h), image: "explorer.exe".into(), focus_taken: false }
+}
+
 fn running(q: &AppQuery) -> Option<ResolvedApp> {
+    if let Some(res) = appname::select_shell_window(q, shell_windows()) {
+        return match res {
+            ShellResolution::Window(id) => Some(app_from_hwnd(geom::hwnd_from(id))),
+            ShellResolution::LaunchExplorer | ShellResolution::Missing => None,
+        };
+    }
     match q {
         AppQuery::ExePath(p) => by_path(p),
         AppQuery::Aumid(a) => by_aumid(a),
@@ -149,6 +168,7 @@ fn running(q: &AppQuery) -> Option<ResolvedApp> {
             let img = by_image(image);
             if img.as_ref().is_some_and(|a| a.hwnd.is_some()) { img } else { by_text(name).or(img) }
         }
+        AppQuery::Desktop | AppQuery::Taskbar | AppQuery::FileExplorer => None,
     }
 }
 
@@ -174,6 +194,15 @@ fn ready(q: &AppQuery) -> Result<ResolvedApp, Option<ResolvedApp>> {
 
 pub fn resolve(raw: &str) -> Result<ResolvedApp, OpError> {
     let q = appname::parse(raw).ok_or_else(|| OpError::InvalidArgs("missing app".into()))?;
+    if let Some(res) = appname::select_shell_window(&q, shell_windows()) {
+        match res {
+            ShellResolution::Window(id) => return Ok(app_from_hwnd(geom::hwnd_from(id))),
+            ShellResolution::Missing => {
+                return Err(OpError::NotFound(format!("{raw} window is not available; observe a specific app or use full-screen capture")));
+            }
+            ShellResolution::LaunchExplorer => {}
+        }
+    }
     if let Ok(a) = ready(&q) {
         return Ok(a);
     }
@@ -226,6 +255,11 @@ fn launch_and_wait(q: &AppQuery) -> Result<Option<ResolvedApp>, OpError> {
             launch::shell_execute(uri).map_err(|_| missing())?;
             wait_for(|| by_handler(scheme))
         }
+        AppQuery::FileExplorer => {
+            launch::shell_execute("explorer.exe").map_err(|_| OpError::NotFound("failed to launch File Explorer".into()))?;
+            wait_for(|| geom::explorer_folder_window().map(app_from_hwnd))
+        }
+        AppQuery::Desktop | AppQuery::Taskbar => None,
         AppQuery::Image { image, name } => {
             launch::shell_execute(name).map_err(|_| OpError::NotFound(format!("no running app or program named {name}")))?;
             wait_for(|| by_image(image).filter(|a| a.hwnd.is_some()).or_else(|| by_text(name)))
