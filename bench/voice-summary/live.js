@@ -1,0 +1,103 @@
+// Live check of spoken feedback in a row of voice instructions (founder 2026-12-24 19:34: "不停地说『好的好的』"):
+// the computer's speaker says five instructions one after another, the app's voice test copy hears them through the
+// real microphone, and the service's voice events are counted per round: lines spoken, how many say "好的", runs
+// started, and runs whose instruction is the computer's own words. The room is recorded with the screen.
+//   node bench/voice-summary/live.js --port 18932 --log-dir <service OPENSKYDIVE_LOG_DIR> --out <dir> [--rounds 3]
+// Run it inside `openskydive queue --app <calculator>` on a test machine whose speaker the microphone hears.
+// Instructions only touch the calculator and the clock: nothing is deleted, sent or bought.
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from "node:fs";
+import { join } from "node:path";
+
+const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
+const PORT = Number(arg("port", 18932)), LOGDIR = arg("log-dir"), OUT = arg("out", "out"), ROUNDS = Number(arg("rounds", 3));
+const LABEL = arg("label", "run"), GAP_MS = Number(arg("gap", 4000));
+const win = process.platform === "win32";
+const FFMPEG = process.env.FFMPEG || "ffmpeg";
+const APP = arg("app", win ? `${process.env.LOCALAPPDATA}\\Programs\\OpenSkydive\\OpenSkydive.exe` : "/Applications/OpenSkydive.app");
+const SAY = ["打开计算器。", "在计算器里算一下十二乘以八。", "再加上一百。", "现在几点了？", "把计算器清零。"];
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const sh = (cmd, args) => { try { return execFileSync(cmd, args, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return ""; } };
+
+const host = win ? {
+  speak: (text) => spawnSync("powershell.exe", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SelectVoice('Microsoft Huihui Desktop'); $s.Speak('${text}')`]),
+  launch() {
+    const p = spawn(APP, ["--allow-multiple", "--show", "voice"], { detached: true, stdio: "ignore", env: { ...process.env, OPENSKYDIVE_PORT: String(PORT) } });
+    p.unref();
+    return () => sh("taskkill", ["/PID", String(p.pid), "/T", "/F"]);
+  },
+  record: (file) => spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab", "-framerate", "15", "-i", "desktop", "-f", "dshow", "-i", `audio=${arg("mic", "Front Mic (Realtek USB Audio)")}`,
+    "-c:v", "h264_nvenc", "-preset", "p5", "-rc", "constqp", "-qp", "24", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", "240", file], { stdio: ["pipe", "ignore", "inherit"] }),
+} : {
+  speak: (text) => spawnSync("say", ["-v", arg("voice", "Tingting"), text]),
+  launch() {
+    execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${PORT}`, APP, "--args", "--voice", "-speechEngine", "mars"]);
+    return () => { for (const pid of sh("pgrep", ["-f", `${APP}/Contents/MacOS/OpenSkydive`]).split("\n").filter(Boolean)) if (sh("ps", ["-o", "command=", "-p", pid]).includes("--voice")) sh("kill", [pid]); };
+  },
+  record(file) {
+    const list = spawnSync(FFMPEG, ["-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""]).stderr?.toString() ?? "";
+    const screen = list.match(/\[(\d+)\] Capture screen 0/)?.[1], mic = list.match(new RegExp(`\\[(\\d+)\\] ${arg("mic", "Studio Display Microphone")}`))?.[1];
+    if (screen == null) return null;
+    return spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-f", "avfoundation", "-framerate", "15", "-pixel_format", "nv12", "-i", `${screen}:${mic ?? "none"}`,
+      "-c:v", "hevc_videotoolbox", "-b:v", "10M", "-tag:v", "hvc1", "-c:a", "aac", "-t", "240", file], { stdio: ["pipe", "ignore", "inherit"] });
+  },
+};
+
+// The service's event stream: voice lines (a new generation with words) and run starts.
+function listen(port, sink) {
+  const ctl = new AbortController();
+  (async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/events?after=999999999`, { signal: ctl.signal });
+    let buf = "";
+    for await (const chunk of res.body) {
+      buf += Buffer.from(chunk).toString();
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) { const block = buf.slice(0, i); buf = buf.slice(i + 2); const d = block.match(/^data: (.*)$/m)?.[1]; if (d) try { sink(JSON.parse(d), Date.now()); } catch {} }
+    }
+  })().catch(() => {});
+  return () => ctl.abort();
+}
+
+const bare = (s) => String(s ?? "").replace(/[\p{P}\p{S}\s]+/gu, "");
+const instructionOf = (id) => {
+  const dir = join(LOGDIR, "traces");
+  for (const day of existsSync(dir) ? readdirSync(dir).filter((d) => /^\d{4}-/.test(d)) : []) {
+    const f = readdirSync(join(dir, day)).find((n) => n.includes(id));
+    if (f) return readFileSync(join(dir, day, f), "utf8").match(/"instruction":"([^"]*)"/)?.[1] ?? null;
+  }
+  return null;
+};
+// The computer's words as a task: a run of 4+ characters of a spoken line that is not in what was said to it.
+const selfWords = (instruction, lines) => { const b = bare(instruction); return lines.some((l) => { const x = bare(l); for (let i = 0; i + 4 <= x.length; i++) { const w = x.slice(i, i + 4); if (b.includes(w) && !SAY.some((s) => bare(s).includes(w))) return true; } return false; }); };
+
+mkdirSync(OUT, { recursive: true });
+const rows = [];
+for (let round = 1; round <= ROUNDS; round++) {
+  const lines = new Map(), runs = new Map();
+  let last = Date.now();
+  const since = Date.now() + 1000; // the stream first replays the last run's events: skipped
+  const stopListen = listen(PORT, (ev, at) => {
+    if (at < since) return;
+    if (ev.type === "voice" && typeof ev.text === "string" && ev.text.trim()) { const k = `${ev.run_id}:${ev.gen}`; lines.set(k, (lines.get(k) ?? "") + ev.text); last = at; }
+    if (ev.type === "voice" && ev.audio) last = at;
+    if (ev.type === "status" && ev.run_id && !runs.has(ev.run_id)) runs.set(ev.run_id, at);
+    if (ev.type === "status" && ["done", "error", "stopped"].includes(ev.state)) last = at;
+  });
+  const video = join(OUT, `${LABEL}-round${round}.${win ? "mp4" : "mov"}`), rec = host.record(video);
+  const quit = host.launch();
+  await sleep(8000); // the voice bar starts listening
+  const t0 = Date.now();
+  for (const s of SAY) { host.speak(s); await sleep(GAP_MS); }
+  while (Date.now() - last < 25_000 && Date.now() - t0 < 180_000) await sleep(1000);
+  quit(); stopListen();
+  if (rec) { rec.stdin.end("q"); await new Promise((ok) => { rec.on("exit", ok); setTimeout(ok, 8000); }); }
+  const spoken = [...lines.values()];
+  const tasks = [...runs.keys()].map((id) => ({ id, instruction: instructionOf(id) }));
+  const row = { label: LABEL, round, spoken, lines: spoken.length, ok: spoken.join("").split("好的").length - 1, tasks, self: tasks.filter((t) => t.instruction && selfWords(t.instruction, spoken)).length, video: rec ? video : null };
+  rows.push(row);
+  console.log(`${LABEL} round ${round}: ${row.lines} lines, ${row.ok} 好的, ${tasks.length} tasks, ${row.self} from its own words`);
+  for (const l of spoken) console.log(`  said: ${l}`);
+  for (const t of tasks) console.log(`  task: ${t.instruction}`);
+  await sleep(5000);
+}
+writeFileSync(join(OUT, `${LABEL}-rows.json`), JSON.stringify(rows, null, 1));
