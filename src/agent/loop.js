@@ -31,7 +31,7 @@ import { observeApp } from "../screentext.js";
 import { laneOf } from "../tools.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
-import { showOpened } from "./front.js"; import { closeEarly, installSpeedups } from "./closing.js";
+import { showOpened } from "./front.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js";
 
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
 const KEEP = { reset: false }, OWNER = "openskydive:agent", STOPPED = "(Stopped by the user before finishing.)";
@@ -66,7 +66,7 @@ export class AgentRun {
     this.appsUsed = new Set(); // apps it acted on, for the usage log
     this.shots = new Shots({ norm: brain.convention === "norm1000yx" }); // screenshots as the model sees them, and its pixels mapped back (shots.js)
     // No answer before a look at what changed; a live planner also not before acting in the app it opened (verify.js).
-    this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said });
+    this.repeat = this.thread.asked.repeats(instruction); this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said, repeat: this.repeat }); // repeat: the words of an earlier run that changed an app (repeat.js)
   }
 
   // Start once `after` (the previous run on this thread) has settled: the log is touched by one
@@ -95,7 +95,7 @@ export class AgentRun {
     this.brain.close?.(); // a realtime brain holds a session per run
     const t = this.thread; text = withBrowserNotice(text, this.said); // the one-time "browser control can be turned off" sentence
     if (this.runStart !== undefined) t.push({ role: "assistant", content: state === "stopped" ? STOPPED : answerTail(this, text) }, { kind: "answer", run: this.id });
-    t.busy = false;
+    t.busy = false; t.asked.add(this.instruction, this.verifier.acted);
     t.lastActive = Date.now();
     const ms = Date.now() - this.stats.started;
     // Token use of the run's model calls (planner, wrap-up, judge): a chat brain's counts its requests, a realtime one its turns.
@@ -132,7 +132,7 @@ export class AgentRun {
     }
     this.video = videoFor(this.brain, this.rt); installSpeedups(this); // live frames of the app being worked on (video.js); switched-on speedups (closing.js)
     const seen = this.screen ? await this.screen().catch(() => "") : "";
-    const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + said }, { kind: "instruction", run: this.id });
+    const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + (this.repeat ? `${REPEAT_NOTE}\n` : "") + said }, { kind: "instruction", run: this.id });
     this.status("planning");
     const budget = new Budget(this.maxTurns);
     for (let turn = 1; ; turn++) {

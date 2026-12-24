@@ -24,6 +24,7 @@ import { IdleCheck } from "./idle.js";
 import { lookFor } from "./look.js";
 import { webStuck, WEB_PUSH, LOOK_AGAIN } from "./webcheck.js";
 import { isNativeTool } from "./native-tools/index.js";
+import { RepeatCheck } from "./repeat.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
 const CHECKS = new Set(["observe", "wait_for"]);
@@ -67,8 +68,10 @@ export const judgeOf = (run, signal) => (run.judge && !run.stateful ? { brain: r
 export class Verifier {
   // actFirst: send an answer back once when the run opened an app but acted in none (live planners, loop.js).
   // said: the user's words of this run (AgentRun.said, kept current by steers), as a function.
-  constructor({ enabled = true, actFirst = false, said = () => [] } = {}) {
+  // repeat: the request repeats one an earlier run of the thread did (repeat.js).
+  constructor({ enabled = true, actFirst = false, said = () => [], repeat = false } = {}) {
     this.enabled = enabled;
+    this.repeat = new RepeatCheck(repeat);
     this.said = said; // the user's words of the run (webcheck.js)
     this.actFirst = actFirst;
     this.idle = new IdleCheck(said);
@@ -100,6 +103,8 @@ export class Verifier {
       this.blockAsked = true;
       return { push: LOOK_FIRST };
     }
+    const again = this.enabled ? this.repeat.review(this, answer, judge?.said ?? this.said() ?? []) : null;
+    if (again) return again;
     if (this.enabled && this.actFirst && !this.acted && !this.actAsked && this.opened.size) {
       this.actAsked = true;
       return { push: ACT_FIRST([...this.opened.values()].map((a) => `"${a}"`).join(", ")) };
