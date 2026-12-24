@@ -112,7 +112,7 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
     if (b.w > room * 0.9) { const f = Math.max(0.7, (room * 0.9) / b.w); t.size = r1v(t.size * f); b.w *= f; b.h *= f; }
     const w = b.w;
     const x = r1v(w <= room * 0.8 ? (l.x0 + l.x1 - w) / 2 : l.x0 + 2 * k), y = r1v(l.y - t.size * 1.12 - 2 * k);
-    b.x += x - t.x; b.y += y - t.y; t.x = x; t.y = y;
+    b.x += x - t.x; b.y += y - t.y; t.x = x; t.y = y; t.seated = true;
     out.push(b.item + 1);
   }
   return out;
@@ -143,7 +143,8 @@ export function relocateTexts(look, texts, boxes, { limit = LIMIT } = {}) {
   const taken = [];
   const out = [];
   for (const b of boxes.filter((x) => x.kind === "text")) {
-    if (printShare(look, b, texts.find((x) => x.item === b.item)) <= limit) continue;
+    const t0 = texts.find((x) => x.item === b.item);
+    if (!t0 || t0.seated || printShare(look, b, t0) <= limit) continue;
     const pad = 8 * (look.dpi ?? 1);
     let best = null;
     for (const a of areas) {
@@ -205,7 +206,7 @@ export function fitToAreas(look, texts, boxes) {
   const areas = look.empty.map((a) => ({ x: look.display.x + a.x * s, y: look.display.y + a.y * s, w: a.w * s, h: a.h * s }));
   for (const b of boxes.filter((x) => x.kind === "text")) {
     const t = texts.find((x) => x.item === b.item);
-    const a = t && areas.find((r) => b.x >= r.x - pad && b.x < r.x + r.w && b.y >= r.y - pad && b.y < r.y + r.h);
+    const a = t && !t.seated && areas.find((r) => b.x >= r.x - pad && b.x < r.x + r.w && b.y >= r.y - pad && b.y < r.y + r.h);
     if (!a || b.x + b.w <= a.x + a.w - pad) continue;
     const k = Math.max(0.75, (a.x + a.w - pad - b.x) / b.w);
     t.size = Math.round(t.size * k * 10) / 10; b.w *= k; b.h *= k;
@@ -222,6 +223,7 @@ export function separateLabels(texts) {
   const out = [], box = (t) => { const [[x0, y0], [x1, y1]] = textCorners(t); return { x0, y0, x1, y1 }; };
   const labels = texts.filter((t) => t.lines.length === 1 && [...t.lines[0]].length <= 8);
   labels.forEach((t, i) => {
+    if (t.seated) return; // an answer on its blank stays; the other label makes way
     for (const o of labels.slice(0, i)) {
       const a = box(t), b = box(o), w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
       if (w <= 0 || h <= t.size * 0.3) continue;

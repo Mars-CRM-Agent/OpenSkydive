@@ -82,7 +82,8 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
         case "text": {
           if (!fin(it.x) || !fin(it.y)) throw new Error("x and y are required");
           const lines = mathText(String(it.text ?? "").slice(0, MAX_CHARS)).split(/\r?\n/).slice(0, MAX_LINES);
-          const size = r1(Math.max(10 * sp.dpi, Math.min(L(sp, MAX_TEXT), len(fin(it.size) ? it.size : 16))));
+          // A size is in board units also for text on axes (as axes units, 14 became the largest size there is, 2026-12-24).
+          const size = r1(Math.max(10 * sp.dpi, Math.min(L(sp, MAX_TEXT), L(sp, fin(it.size) ? it.size : 16))));
           const [x, y] = at(it.x, it.y);
           texts.push({ x, y, lines, color, size, item: i });
           break;

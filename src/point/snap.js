@@ -163,7 +163,7 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       const size = fromItem(fin(it.size) ? it.size : 16);
       const at = emptyBrackets(lines, fromItem(it.x) + size * 0.3, fromItemY(it.y) + size * 0.6, Math.max(160, size * 8));
       if (at) {
-        out.push({ ...it, x: toItem(at.x - size * 0.3), y: toItemY(at.y - size * 0.6) });
+        out.push({ ...it, x: toItem(at.x - size * 0.3), y: toItemY(at.y - size * 0.6), fixed: true });
         snapped.push(i + 1);
         return;
       }

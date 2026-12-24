@@ -78,7 +78,7 @@ export function nudgeTexts(look, texts, boxes, { limit = LIMIT } = {}) {
   const moved = [], k = look.dpi ?? 1;
   for (const b of boxes) {
     const t = texts.find((x) => x.item === b.item);
-    if (b.kind !== "text" || printShare(look, b, t) <= limit) continue;
+    if (b.kind !== "text" || !t || t.seated || printShare(look, b, t) <= limit) continue;
     let best = null;
     for (let dy = -24; dy <= 24; dy += 4) for (let dx = -16; dx <= 60; dx += 4) {
       const share = printShare(look, { ...b, x: b.x + dx * k, y: b.y + dy * k }, t);

@@ -12,7 +12,7 @@ const into = (a0, a1, z0, z1) => (a0 < z0 ? z0 - a0 : a1 > z1 ? z1 - a1 : 0);
 
 /**
  * Moves texts and figures that run out of the area back into it, smaller when they cannot fit (a text taller than
- * the area down to 0.6 of its size, figures down to 0.5). groups: [Set of item indices] (a figure's items); seated
+ * the area down to 0.6 of its size, figures down to 0.5, their labels to 0.7). groups: [Set of item indices] (a figure's items); seated
  * texts (on a blank) and labels of a figure stay with their own. Returns the items that moved.
  */
 export function keepInArea(paths, texts, groups, area, { margin = 4 } = {}) {
@@ -41,11 +41,14 @@ export function keepInArea(paths, texts, groups, area, { margin = 4 } = {}) {
     const dx = into(s.x0, s.x1, z.x0, z.x1), dy = into(s.y0, s.y1, z.y0, z.y1);
     const T = (q) => [r1(c[0] + (q[0] - c[0]) * k + dx), r1(c[1] + (q[1] - c[1]) * k + dy)];
     for (const p of gp) p.pts = p.pts.map(T);
-    // A label keeps its size; its middle follows the figure, and so does where it was meant to be (labels.js).
+    // A label shrinks with the figure, down to 0.7 (ticks of smaller axes would run into each other at full size); its
+    // middle follows the figure, and so does where it was meant to be (labels.js).
     for (const t of gt) {
-      const m = box(textCorners(t)), q = T([(m.x0 + m.x1) / 2, (m.y0 + m.y1) / 2]), ex = q[0] - (m.x0 + m.x1) / 2, ey = q[1] - (m.y0 + m.y1) / 2;
+      const m = box(textCorners(t)), q = T([(m.x0 + m.x1) / 2, (m.y0 + m.y1) / 2]);
+      if (k < 1) t.size = r1(t.size * Math.max(0.7, k));
+      const n = box(textCorners(t)), ex = q[0] - (n.x0 + n.x1) / 2, ey = q[1] - (n.y0 + n.y1) / 2;
       t.x = r1(t.x + ex); t.y = r1(t.y + ey);
-      if (t.at) t.at = [r1(t.at[0] + ex), r1(t.at[1] + ey)];
+      if (t.at) t.at = T(t.at);
     }
     moved.push(...g);
   }

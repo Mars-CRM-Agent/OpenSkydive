@@ -112,7 +112,7 @@ export async function takeLook({ norm = false, take = platformLook(), encode = e
   look.windowImg = windowImg;
   look.empty = emptyAreas(grid);
   latest = look;
-  dump(`${look.at}-look`, { display: look.display, dpi: look.dpi, window: look.window, image, empty: look.empty, norm }, shot.png);
+  dump(`${look.at}-look`, { display: look.display, dpi: look.dpi, window: look.window, ...(shot.windows && { windows: shot.windows }), image, empty: look.empty, norm }, shot.png);
   if (ocr) look.ocr = readWords(ocr, shot.png, image, look);
   let jpeg;
   try { jpeg = await encode(shot.png, img.width); } catch { jpeg = shot.png; }

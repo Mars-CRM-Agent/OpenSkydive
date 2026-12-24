@@ -25,8 +25,10 @@ internal sealed partial class OutputFloat
     {
         if (model.BoardKeepOut is not { } keep) return at;
         var work = HudPlacement.WorkAreaAt(at.X + wPx / 2, at.Y + hPx / 2);
-        var to = keep.Place(at.X, at.Y, wPx, hPx, work, (int)Math.Round(MarginDip * scale * dpi / 96.0));
-        if (to != at) CrashLog.Write($"board: card {wPx}x{hPx} moved off the writing from {at} to {to}", null);
+        var inset = (int)Math.Round(MarginDip * scale * dpi / 96.0);
+        var to = keep.Place(at.X, at.Y, wPx, hPx, work, inset);
+        // The card as it shows (without its clear margin), for the audit of live rounds (bench/board/audit.js).
+        CrashLog.Write($"board: card at {to.X + inset},{to.Y + inset},{to.X + wPx - inset},{to.Y + hPx - inset} (asked {at.X},{at.Y})", null);
         return to;
     }
 

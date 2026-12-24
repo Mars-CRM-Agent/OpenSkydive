@@ -5,6 +5,8 @@
 // recognition): which word each circle goes round, and whether each short answer stands on a blank. Both boards are
 // laid side by side on the look with headless Chrome for the eye check that decides.
 //   node bench/board/audit.js <session out dir> <out dir> [take...]
+// The window is picked as live picks it (pickWindow) from the look's window list. A round recorded before looks kept
+// that list takes one rebuilt from what was on that screen: AUDIT_WINDOWS=<json file of the list>.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,8 +19,25 @@ import { blanksOf } from "../../src/point/place.js";
 import { forgetLook, takeLook, latestLook } from "../../src/point/look.js";
 import { markScreen } from "../../src/point/mark.js";
 import { checkFigures } from "../../src/point/figure-check.js";
+import { pickWindow } from "../../src/point/look-win32.js";
+import { cardOnWriting, textOnFigure } from "../../src/point/board-checks.js";
+
+// The Windows app's result card while the board showed: the last "board: card at x0,y0,x1,y1" line of its crash.log
+// (copied into the session dir) within the take, in screen pixels as the board's own.
+let cardCache = null;
+const cardLines = () => cardCache ??= existsSync(join(dir, "crash.log")) ? readFileSync(join(dir, "crash.log"), "utf8").split("\n").map((l) => /^(\S+) \[\d+\] board: card at (-?\d+),(-?\d+),(-?\d+),(-?\d+)/.exec(l)).filter(Boolean)
+  .map((m) => ({ t: Date.parse(m[1]), box: { x0: +m[2], y0: +m[3], x1: +m[4], y1: +m[5] } })) : [];
+const cardIn = (t0, t1) => cardLines().filter((c) => c.t >= t0 && c.t <= t1).at(-1)?.box ?? null;
+
+// Working a figure runs into, on the last call's board (board-checks.js): each drawn item but text, circles and
+// underlines is a figure with its labels.
+const onFigure = (items, board) => {
+  const figs = new Set((items ?? []).map((it, i) => (["text", "circle", "underline", undefined].includes(it?.type) ? -1 : i)).filter((i) => i >= 0));
+  return board ? textOnFigure(board.paths, board.texts, [...figs].map((i) => new Set([i]))).map((c) => `text ${c.text} on figure ${c.figure}`) : [];
+};
 
 const [dir, out, ...only] = process.argv.slice(2);
+const rebuilt = process.env.AUDIT_WINDOWS ? JSON.parse(readFileSync(process.env.AUDIT_WINDOWS, "utf8")) : null;
 mkdirSync(out, { recursive: true });
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const looks = readdirSync(join(dir, "dump")).filter((f) => f.endsWith("-look.json")).map((f) => ({ at: Number(f.split("-")[0]), file: join(dir, "dump", f.replace(".json", ".png")), ...JSON.parse(readFileSync(join(dir, "dump", f), "utf8")) }));
@@ -95,7 +114,10 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   const saved = look.file.replace(/\.png$/, ".ocr.json");
   const lines = readingOrder(existsSync(saved) ? JSON.parse(readFileSync(saved, "utf8").replace(/^\uFEFF/, "")) : await ocrDarwin(look.file, look.image.width, look.image.height));
   forgetLook();
-  await takeLook({ norm: look.norm, take: async () => ({ display: look.display, dpi: look.dpi, window: look.window, png }), encode: async (p) => p, ocr: async () => lines });
+  // The window as live picks it: from the round's own window list when the look kept one (Windows), else as recorded.
+  const windows = Array.isArray(look.windows) ? look.windows : rebuilt;
+  const window = windows ? pickWindow(windows, ["OpenSkydive", "OpenSkydive.Win", "openskydive-native"]) : look.window;
+  await takeLook({ norm: look.norm, take: async () => ({ display: look.display, dpi: look.dpi, window, windows, png }), encode: async (p) => p, ocr: async () => lines });
   const lookNow = latestLook();
   const tested = [];
   const asTested = check(finalBoard(marks), lookNow, lines, tested, keys[page(take)]);
@@ -123,6 +145,8 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
     crossed_now: asks,
     wrong_blank_as_tested: asTested.answers.filter((x) => x.right === false).map((x) => x.text), wrong_blank_now: now.answers.filter((x) => x.right === false).map((x) => x.text),
     letters_as_tested: asTested.letters, letters_now: now.letters, figures_now,
+    card_on_writing_as_tested: (() => { const ts = run.events.map((e) => e.t).filter(Number.isFinite), c = ts.length ? cardIn(Math.min(...ts), Math.max(...ts) + 60000) : null, b = finalBoard(marks); return c ? cardOnWriting(c, b.paths, b.texts) : null; })(),
+    text_on_figure_as_tested: onFigure(calls.at(-1)?.args.items, marks.at(-1)?.board), text_on_figure_now: onFigure(calls.at(-1)?.args.items, drawn.at(-1)?.board),
     off_blank_as_tested: asTested.answers.filter((x) => !x.on).map((x) => x.text), off_blank_now: now.answers.filter((x) => !x.on).map((x) => x.text), shot });
   console.log(JSON.stringify(rows.at(-1)));
 }

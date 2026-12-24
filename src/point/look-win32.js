@@ -4,7 +4,8 @@
 // planner sees, in one hidden PowerShell process. "Shows" means WindowFromPoint finds it at one of nine points
 // inside it: a test window of another process ("W17 测试窗口", 2026-12-24) sat above the page in z-order while
 // nothing of it was on screen, and with OpenSkydive's own bar in the foreground the board fitted its writing to that
-// window instead of the page. With no window showing, the first ordinary one is used. The script runs per-monitor
+// window instead of the page. A window that shows nowhere is never picked. The list goes into the look (and its dump),
+// so a round can be replayed with the windows it really had (pickWindow). The script runs per-monitor
 // DPI aware, so every coordinate is a physical pixel, the space the Windows app draws in.
 import { execFile } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -47,26 +48,27 @@ public static class OsdLook {
 '@
 [void][OsdLook]::SetProcessDpiAwarenessContext([IntPtr](-4))
 $skip = @($a.skip)
-$found = $null; $first_ok = $null; $fg = [OsdLook]::GetForegroundWindow()
-$h = $fg; $first = $true; if ($h -eq [IntPtr]::Zero) { $first = $false; $h = [OsdLook]::GetTopWindow([IntPtr]::Zero) }
-while ($h -ne [IntPtr]::Zero) {
+# Every visible window in z-order with what pickWindow (below, in JS) decides by; the pick here only chooses the
+# monitor to capture and follows the same rule.
+$fg = [OsdLook]::GetForegroundWindow(); $list = New-Object System.Collections.ArrayList; $names = @{}
+$h = [OsdLook]::GetTopWindow([IntPtr]::Zero)
+while ($h -ne [IntPtr]::Zero -and $list.Count -lt 80) {
   if ([OsdLook]::IsWindowVisible($h) -and -not [OsdLook]::IsIconic($h)) {
     $ex = [OsdLook]::GetWindowLong($h, -20); $cloak = 0; [void][OsdLook]::DwmGetWindowAttribute($h, 14, [ref]$cloak, 4)
     $r = New-Object OsdLook+RECT; [void][OsdLook]::DwmGetWindowAttribute($h, 9, [ref]$r, 16)
     $cls = New-Object System.Text.StringBuilder 128; [void][OsdLook]::GetClassName($h, $cls, 128)
     $procId = [uint32]0; [void][OsdLook]::GetWindowThreadProcessId($h, [ref]$procId)
-    $ok = ($ex -band 0x80) -eq 0 -and ($ex -band 0x08000000) -eq 0 -and ($ex -band 0x8) -eq 0 -and $cloak -eq 0 -and ($r.R - $r.L) -gt 120 -and ($r.B - $r.T) -gt 120 -and @('Shell_TrayWnd', 'Progman', 'WorkerW', 'Shell_SecondaryTrayWnd') -notcontains $cls.ToString()
-    $name = if ($ok) { try { (Get-Process -Id $procId).ProcessName } catch { '' } } else { '' }
-    if ($ok -and $skip -notcontains $name) {
-      $t = New-Object System.Text.StringBuilder 256; [void][OsdLook]::GetWindowText($h, $t, 256)
-      $c = @{ id = [int64]$h; pid = $procId; owner = $name; title = $t.ToString(); x = $r.L; y = $r.T; width = $r.R - $r.L; height = $r.B - $r.T; dpi = [OsdLook]::GetDpiForWindow($h) }
-      if (-not $first_ok) { $first_ok = $c }
-      if ([OsdLook]::Shows($h, $r.L, $r.T, $r.R, $r.B)) { $found = $c; break }
-    }
+    if (-not $names.ContainsKey($procId)) { $names[$procId] = try { (Get-Process -Id $procId).ProcessName } catch { '' } }
+    $t = New-Object System.Text.StringBuilder 256; [void][OsdLook]::GetWindowText($h, $t, 256)
+    [void]$list.Add(@{ id = [int64]$h; pid = $procId; owner = $names[$procId]; title = $t.ToString(); cls = $cls.ToString(); ex = $ex; cloak = $cloak
+      x = $r.L; y = $r.T; width = $r.R - $r.L; height = $r.B - $r.T; dpi = [OsdLook]::GetDpiForWindow($h); fg = ($h -eq $fg)
+      shows = [OsdLook]::Shows($h, $r.L, $r.T, $r.R, $r.B) })
   }
-  if ($first) { $first = $false; $h = [OsdLook]::GetTopWindow([IntPtr]::Zero) } else { $h = [OsdLook]::GetWindow($h, 2) }
+  $h = [OsdLook]::GetWindow($h, 2)
 }
-if (-not $found) { $found = $first_ok }
+$skip = @($a.skip)
+$ok = { param($w) ($w.ex -band 0x80) -eq 0 -and ($w.ex -band 0x08000000) -eq 0 -and ($w.ex -band 0x8) -eq 0 -and $w.cloak -eq 0 -and $w.width -gt 120 -and $w.height -gt 120 -and @('Shell_TrayWnd', 'Progman', 'WorkerW', 'Shell_SecondaryTrayWnd') -notcontains $w.cls -and $skip -notcontains $w.owner -and $w.shows }
+$found = @($list | Where-Object { $_.fg -and (& $ok $_) }) + @($list | Where-Object { & $ok $_ }) | Select-Object -First 1
 if ($found) { $pt = New-Object System.Drawing.Point([int]($found.x + $found.width / 2), [int]($found.y + $found.height / 2)) } else { $pt = [System.Windows.Forms.Cursor]::Position }
 $scr = [System.Windows.Forms.Screen]::FromPoint($pt).Bounds
 $bmp = New-Object System.Drawing.Bitmap($scr.Width, $scr.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -76,12 +78,26 @@ $small = New-Object System.Drawing.Bitmap($w, $hh)
 $g = [System.Drawing.Graphics]::FromImage($small); $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($bmp, 0, 0, $w, $hh); $g.Dispose(); $bmp.Dispose()
 $small.Save($a.out, [System.Drawing.Imaging.ImageFormat]::Png); $small.Dispose()
 $dpi = if ($found -and $found.dpi -gt 0) { $found.dpi / 96 } else { [Math]::Max(1, $scr.Height / 1080) }
-@{ display = @{ x = $scr.X; y = $scr.Y; width = $scr.Width; height = $scr.Height }; dpi = $dpi; window = $found } | ConvertTo-Json -Compress -Depth 4
+@{ display = @{ x = $scr.X; y = $scr.Y; width = $scr.Width; height = $scr.Height }; dpi = $dpi; windows = @($list) } | ConvertTo-Json -Compress -Depth 4
 `;
 
 const encoded = () => Buffer.from(PS, "utf16le").toString("base64");
 
-/** {display, dpi, window, png}: png is the monitor at `width` pixels wide (PNG). */
+const SHELL = ["Shell_TrayWnd", "Progman", "WorkerW", "Shell_SecondaryTrayWnd"];
+const ordinary = (w, skip) => !(w.ex & 0x80) && !(w.ex & 0x08000000) && !(w.ex & 0x8) && !w.cloak && w.width > 120 && w.height > 120 && !SHELL.includes(w.cls) && !skip.includes(w.owner);
+
+/**
+ * The window the board is for, from the z-ordered window list: the foreground window when it is an ordinary one that
+ * shows on screen, else the topmost such window, else none (a window that shows nothing is never the page). Ordinary:
+ * not a tool, no-activate or topmost window, not cloaked, over 120 px each way, not the shell, not OpenSkydive's own.
+ */
+export function pickWindow(list, skip = []) {
+  const fit = (list ?? []).filter((w) => w?.shows && ordinary(w, skip));
+  const w = fit.find((x) => x.fg) ?? fit[0];
+  return w ? { id: w.id, pid: w.pid, owner: w.owner, title: w.title, x: w.x, y: w.y, width: w.width, height: w.height, dpi: w.dpi } : null;
+}
+
+/** {display, dpi, window, windows, png}: png is the monitor at `width` pixels wide (PNG). */
 export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Win", "openskydive-native"] } = {}, run = execFile) {
   const dir = mkdtempSync(join(tmpdir(), "osd-look-")), out = join(dir, "look.png");
   const env = { ...process.env, OSD_LOOK_ARGS: JSON.stringify({ width, skip, out }) };
@@ -91,7 +107,8 @@ export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Wi
       try {
         if (e) return fail(new Error(`look: ${psError(err) || e.message}`));
         const r = JSON.parse(String(stdout).trim().split("\n").pop());
-        ok({ display: r.display, dpi: r.dpi || 1, window: r.window ?? null, png: readFileSync(out) });
+        const windows = Array.isArray(r.windows) ? r.windows : [];
+        ok({ display: r.display, dpi: r.dpi || 1, window: pickWindow(windows, skip), windows, png: readFileSync(out) });
       } catch (x) { fail(new Error(`look: ${x.message}`)); } finally { rmSync(dir, { recursive: true, force: true }); }
     });
   });

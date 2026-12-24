@@ -43,7 +43,8 @@ export function pathHits(p, r) {
  * arms by design, so with axes set (the axes items) its own item's strokes do not count.
  */
 export function clashes(t, paths, texts, { axes = null } = {}) {
-  const r = inkBox(t), gap = t.size * 0.15, own = axes?.has(t.item);
+  // A caption longer than a label keeps a wider gap: one 7 px off the y axis read as written on it (2026-12-24).
+  const r = inkBox(t), gap = t.size * ([...(t.lines[0] ?? "")].length > 8 ? 0.5 : 0.15), own = axes?.has(t.item);
   return { paths: paths.filter((p) => !(own && p.item === t.item) && pathHits(p, pad(r, gap))), texts: texts.filter((o) => o !== t && meets(pad(r, gap), inkBox(o))) };
 }
 
@@ -103,13 +104,16 @@ function cornersOf(paths, dots) {
 }
 // A text that names a vertex: one capital letter, maybe primed or numbered (A, B', C1).
 const VERTEX = /^[A-Z]['′’]?[0-9₀-₉]?$/;
+const TICK = /^[−-]?\d+(\.\d+)?$/;
 
 export function clearLabels(paths, texts, { area = null, only = null, axes = null, fits = () => true } = {}) {
-  const moved = [], dots = dotsOf(paths), corners = cornersOf(paths, dots);
+  const moved = [], dropped = new Set(), dots = dotsOf(paths), corners = cornersOf(paths, dots);
   // A vertex's letter written as text (not a point's label) belongs to the corner nearest it, within two letter
   // heights: it is placed by that corner, as a point's label by its point ("A" inside the square, 2026-12-24).
+  // Not an axes' label ("O" is the origin, not a vertex: as one, every tick of those axes read as
+  // astray from it and moved, 2026-12-24).
   for (const t of texts) {
-    if (dots.has(t.item) || !VERTEX.test(t.lines[0]?.trim() ?? "") || t.lines.length !== 1 || t.seated || (only && !only(t))) continue;
+    if (dots.has(t.item) || t.of === "axes" || !VERTEX.test(t.lines[0]?.trim() ?? "") || t.lines.length !== 1 || t.seated || (only && !only(t))) continue;
     const b = inkBox(t), m = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
     const near = corners.map((q) => [q, Math.hypot(q[0] - m[0], q[1] - m[1])]).sort((a, z) => a[1] - z[1])[0];
     if (near && near[1] <= t.size * 2) dots.set(t.item, near[0]);
@@ -154,7 +158,9 @@ export function clearLabels(paths, texts, { area = null, only = null, axes = nul
     // A point's label is tried right around its point (its box at growing gaps in 16 directions); any other
     // label around where it was meant to be.
     const spots = [];
-    for (const k of dot ? [0.2, 0.35, 0.5, 0.75, 1, 1.4, 1.9, 2.5] : [0.4, 0.7, 1, 1.4, 1.8, 2.3, 3]) {
+    // A tick's number is read by its tick: it looks only close by, and is left out when it finds no free spot there.
+    const tick = t.of === "axes" && TICK.test(t.lines[0] ?? "");
+    for (const k of dot ? [0.2, 0.35, 0.5, 0.75, 1, 1.4, 1.9, 2.5] : tick ? [0.4, 0.7] : [0.4, 0.7, 1, 1.4, 1.8, 2.3, 3]) {
       const ring = [];
       if (!dot) for (let d = 0; d < 16; d++) { const a = (d * Math.PI) / 8; ring.push([home[0] + Math.cos(a) * k * t.size * 1.2, home[1] - Math.sin(a) * k * t.size]); }
       else {
@@ -182,8 +188,11 @@ export function clearLabels(paths, texts, { area = null, only = null, axes = nul
       if (best?.n === 0 && best.far === 0) break;
     }
     const c1 = cost(t.x, t.y), n1 = hit(t.x, t.y), f1 = (c1 >= FAR ? 2 : 0) + inFig(inkBox(t));
+    // ("1" by the point (0, 1) whose label took its spot moved up beside "2" and read as 12, 2026-12-24.)
+    if (tick && !(best?.n === 0 && best.far === 0) && n1 > 0) { dropped.add(t); moved.push(t.item); continue; }
     if (best && (best.far < f1 || (best.far === f1 && (best.n < n1 || (best.n === n1 && best.c < c1 - t.size * 0.5))))) { t.x = Math.round(best.x * 10) / 10; t.y = Math.round(best.y * 10) / 10; moved.push(t.item); }
   }
+  for (let i = texts.length - 1; i >= 0; i--) if (dropped.has(texts[i])) texts.splice(i, 1);
   return [...new Set(moved)];
 }
 
@@ -210,8 +219,9 @@ export function clearFigures(paths, texts, groups, { area = null, fits = () => t
     let pick = null;
     for (const k of [1, 0.9, 0.8, 0.7, 0.6]) {
       const T = (p, dx, dy) => [c[0] + (p[0] - c[0]) * k + dx, c[1] + (p[1] - c[1]) * k + dy];
-      // A text keeps its size: its middle follows the figure.
-      const Tt = (t, dx, dy) => { const w = inkBox(t), q = T([(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2], dx, dy); return { ...t, x: t.x + q[0] - (w.x0 + w.x1) / 2, y: t.y + q[1] - (w.y0 + w.y1) / 2 }; };
+      // A label shrinks with the figure (down to 0.7, so the ticks of smaller axes do not run into each other); its
+      // middle follows the figure.
+      const Tt = (t, dx, dy) => { const w = inkBox(t), q = T([(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2], dx, dy), s = { ...t, size: Math.round(t.size * Math.max(0.7, k) * 10) / 10 }, v = inkBox(s); return { ...s, x: s.x + q[0] - (v.x0 + v.x1) / 2, y: s.y + q[1] - (v.y0 + v.y1) / 2 }; };
       const b = { x0: c[0] + (b0.x0 - c[0]) * k, y0: c[1] + (b0.y0 - c[1]) * k, x1: c[0] + (b0.x1 - c[0]) * k, y1: c[1] + (b0.y1 - c[1]) * k };
       const ways = [[0, 0], ...hits.flatMap((o) => { const r = inkBox(o); return [[0, r.y1 + m - b.y0], [0, r.y0 - m - b.y1], [r.x1 + m - b.x0, 0], [r.x0 - m - b.x1, 0]]; })];
       const at = ([dx, dy]) => {
@@ -224,11 +234,37 @@ export function clearFigures(paths, texts, groups, { area = null, fits = () => t
       for (const w of ways.sort((p, q) => Math.hypot(...p) - Math.hypot(...q))) if ((pick = at(w))) break;
       if (pick) break;
     }
-    if (!pick) continue;
+    if (!pick) { moved.push(...textAside(hits, gp, gt, texts, { area, fits, m, box: box() })); continue; }
     const r1 = (v) => Math.round(v * 10) / 10;
     gp.forEach((p, i) => { p.pts = pick.sp[i].pts.map((q) => [r1(q[0]), r1(q[1])]); });
-    gt.forEach((t, i) => { const dx = pick.st[i].x - t.x, dy = pick.st[i].y - t.y; t.x = r1(pick.st[i].x); t.y = r1(pick.st[i].y); if (t.at) t.at = [r1(t.at[0] + dx), r1(t.at[1] + dy)]; });
+    gt.forEach((t, i) => { const dx = pick.st[i].x - t.x, dy = pick.st[i].y - t.y; t.x = r1(pick.st[i].x); t.y = r1(pick.st[i].y); t.size = pick.st[i].size; if (t.at) t.at = [r1(t.at[0] + dx), r1(t.at[1] + dy)]; });
     moved.push(...g);
   }
   return [...new Set(moved)];
+}
+
+// A figure that cannot get off a text (no room in the window): the text goes beside the figure instead, above, below,
+// left or right, set smaller (down to 0.8) when it does not fit there. Seated answers stay. Returns the moved items.
+function textAside(hits, gp, gt, texts, { area, fits, m, box: fb }) {
+  const out = [];
+  for (const o of hits) {
+    if (o.seated) continue;
+    const rest = texts.filter((t) => t !== o && !gt.includes(t));
+    for (const k of [1, 0.9, 0.8]) {
+      const s = { ...o, size: Math.round(o.size * k * 10) / 10 }, r = inkBox(s);
+      const ways = [[0, fb.y0 - m - r.y1], [0, fb.y1 + m - r.y0], [fb.x0 - m - r.x1, 0], [fb.x1 + m - r.x0, 0]].sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
+      const ok = ways.find(([dx, dy]) => {
+        const b = { x0: r.x0 + dx, y0: r.y0 + dy, x1: r.x1 + dx, y1: r.y1 + dy };
+        if (area && (b.x0 < area.x0 || b.y0 < area.y0 || b.x1 > area.x1 || b.y1 > area.y1)) return false;
+        if (!fits(b, r)) return false;
+        const q = pad(b, s.size * 0.3);
+        return !gp.some((p) => pathHits(p, q)) && !gt.some((t) => meets(q, inkBox(t))) && !rest.some((t) => meets(q, inkBox(t)));
+      });
+      if (!ok) continue;
+      o.size = s.size; o.x = Math.round((o.x + ok[0]) * 10) / 10; o.y = Math.round((o.y + ok[1]) * 10) / 10;
+      out.push(o.item);
+      break;
+    }
+  }
+  return out;
 }

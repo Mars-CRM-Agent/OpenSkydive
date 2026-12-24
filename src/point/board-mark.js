@@ -12,6 +12,7 @@ import { placeByQuestion, withoutPrintedStrokes } from "./place-question.js";
 import { snapItems } from "./snap.js";
 import { uniformFigures } from "./figure.js";
 import { clearFigures, clearLabels } from "./labels.js";
+import { windowHolds, withoutWindow } from "./window-trust.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
 export const OCR_WAIT_MS = 3000;
@@ -35,9 +36,12 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   const w0 = Date.now(), words = look?.ocr ? await Promise.race([look.ocr, new Promise((r) => setTimeout(r, OCR_WAIT_MS, null))]) : null, ocrWait = Date.now() - w0;
   const kx = look?.norm ? 1000 / look.image.width : 1, ky = look?.norm ? 1000 / look.image.height : 1;
   const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, grid: look?.grid });
-  // Answers that name their question may leave x, y out: they go to that question's blank (place-question.js).
+  // A window that does not hold what the planner aimed at is not its page: no rule keeps to it (window-trust.js).
   const sx = look ? look.display.width / look.image.width : 1;
-  const placed0 = look ? placeByQuestion(snap.items, words, withoutPrintedStrokes(blanksOf(look), words, look), look, { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky }) : snap.items;
+  const trusted = look ? windowHolds(look, snap.items, { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky }) : null;
+  const lk = trusted === false ? withoutWindow(look) : look;
+  // Answers that name their question may leave x, y out: they go to that question's blank (place-question.js).
+  const placed0 = look ? placeByQuestion(snap.items, words, withoutPrintedStrokes(blanksOf(lk), words, lk), lk, { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky }) : snap.items;
   const { snapped } = snap;
   // Figures keep their proportions on a grid that is wider than it is tall (figure.js).
   const { items, figures } = uniformFigures(placed0, sp);
@@ -45,19 +49,24 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   if (!paths.length && !texts.length) return `error: nothing to draw${warnings.length ? `: ${warnings.join("; ")}` : ""}`;
   // Fixes before anything shows (place.js): underlines under their print, text off the print.
   snapUnderlines(look, paths);
-  if (look) seatOnBlanks(look, texts, boxes, items, words);
+  // Answers on their blank or in their brackets are where they belong: no later rule moves them (t.seated).
+  for (const t of texts) if (items[t.item]?.fixed) t.seated = true;
+  // A caption written on axes ("y = x + 1 (x ≠ 1)") makes way for their strokes as a label does (it sat on the axis,
+  // 2026-12-24).
+  for (const t of texts) if (items[t.item]?.type === "text" && items[t.item]?.on === "axes") t.label = true;
+  if (look) seatOnBlanks(lk, texts, boxes, items, words);
   const fit = look ? fitToAreas(look, texts, boxes) : { fitted: [], over: [] };
   const moved = look ? [...nudgeTexts(look, texts, boxes), ...relocateTexts(look, texts, boxes)] : [];
   separateLabels(texts);
   // Figures off the working they run into, then each label off strokes, points and other text (labels.js).
   const groups = [...figures.map((f) => f.items), ...axesGroups(items)];
-  const area = look ? areaOf(look) : null, fits = fitsOn(look);
+  const area = look ? areaOf(lk) : null, fits = fitsOn(look);
   const inFigure = new Set(groups.flatMap((g) => [...g]));
   // Everything back inside the window first (keep-in.js), then figures and labels make way for each other there.
   const cleared = [...keepInArea(paths, texts, groups, area), ...clearFigures(paths, texts, groups, { area, fits }), ...clearLabels(paths, texts, { area, fits, axes: new Set(axesGroups(items).map((g) => Math.min(...g))), only: (t) => t.label === true || inFigure.has(t.item) })];
   for (const i of new Set(cleared)) refreshBox(boxes, i, paths, texts);
   const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
-  const anchor = look?.window ? { id: look.window.id, pid: look.window.pid, x: look.window.x, y: look.window.y, width: look.window.width, height: look.window.height } : null;
+  const lw = lk?.window, anchor = lw ? { id: lw.id, pid: lw.pid, x: lw.x, y: lw.y, width: lw.width, height: lw.height } : null;
   const board = { id: randomUUID().slice(0, 8), paths, texts, ...(anchor && { anchor }) };
   // A call that writes the same words again (a fix sent without clear) replaces the board instead of doubling it.
   const said = new Set(texts.flatMap((t) => t.lines));
@@ -71,7 +80,7 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   const ask = notes.length > 0 && !(look?.fixes > 0);
   if (ask && look) look.fixes = 1;
   const shifted = moved.length ? `Text item(s) ${[...new Set(moved)].join(", ")} were moved off the print. ` : "";
-  dump(`${Date.now()}-board`, { look: look?.at ?? null, items: args.items, notes, moved, ask, snapped, ocr_ms: look?.ocrMs ?? null, ocr_wait_ms: ocrWait, words: words?.length ?? null, board });
+  dump(`${Date.now()}-board`, { look: look?.at ?? null, items: args.items, notes, moved, ask, snapped, ocr_ms: look?.ocrMs ?? null, ocr_wait_ms: ocrWait, words: words?.length ?? null, window_trusted: trusted, board });
   const where = look ? "on the screen" : "at those screen coordinates (no look was taken, so they are screen coordinates)";
   return `ok: ${texts.length} text block(s) and ${paths.length} stroke(s) are drawn ${where} and stay until the user clears them. ${shifted}` +
     (ask ? `Fix now: ${notes.join("; ")}. Call mark_screen once more with clear true and every item, these moved to free space; then answer. ` : `${notes.length ? `Left as drawn: ${notes.join("; ")}. ` : ""}Do not look again to check; answer in one short sentence. `) +
