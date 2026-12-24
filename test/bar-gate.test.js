@@ -259,3 +259,23 @@ test("gate: a step on a secure field never carries the typed text to the approvi
     ev.close();
   } finally { stop(); await t.close(); }
 });
+
+test("a steer from a bar the pairing opened again runs on that newest bar session, else on the run's own", async () => {
+  const t = await startBridge();
+  const stop = appAnswers(t);
+  try {
+    const { token } = await pair(t);
+    const first = (await openBar(t, token)).body.bar_session;
+    const sessionA = t.bridge.bars.sessions.get(first);
+    const started = [];
+    t.bridge.runner.start = (s) => { started.push(s.id); return { id: `run-${started.length}` }; };
+    t.bridge.runner.byRun.set("run-a", { session: sessionA, pending: new Map() });
+    const second = (await openBar(t, token)).body.bar_session;
+    assert.notEqual(second, first);
+    t.bridge.bars.steer("run-a", "and now the next one");
+    assert.equal(started.at(-1), second, "the follow-up belongs to the bar opened last");
+    t.bridge.bars.sessions.delete(second);
+    t.bridge.bars.steer("run-a", "again");
+    assert.equal(started.at(-1), first, "with the newest bar gone, the run's own session");
+  } finally { stop(); await t.close(); }
+});
