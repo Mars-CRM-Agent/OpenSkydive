@@ -38,8 +38,10 @@ const host = win ? {
     const list = spawnSync(FFMPEG, ["-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""]).stderr?.toString() ?? "";
     const screen = list.match(/\[(\d+)\] Capture screen 0/)?.[1], mic = list.match(new RegExp(`\\[(\\d+)\\] ${arg("mic", "Studio Display Microphone")}`))?.[1];
     if (screen == null) return null;
-    return spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-f", "avfoundation", "-framerate", "15", "-pixel_format", "nv12", "-i", `${screen}:${mic ?? "none"}`,
-      "-c:v", "hevc_videotoolbox", "-b:v", "10M", "-tag:v", "hvc1", "-c:a", "aac", "-t", "240", file], { stdio: ["pipe", "ignore", "inherit"] });
+    // Screen and microphone as two inputs: one "screen:mic" device pair failed to open on the test Mac.
+    const audio = mic == null ? [] : ["-f", "avfoundation", "-i", `:${mic}`];
+    return spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-f", "avfoundation", "-framerate", "15", "-pixel_format", "nv12", "-i", `${screen}:none`, ...audio,
+      "-c:v", "hevc_videotoolbox", "-b:v", "10M", "-tag:v", "hvc1", ...(audio.length ? ["-c:a", "aac"] : []), "-t", "240", file], { stdio: ["pipe", "ignore", "inherit"] });
   },
 };
 
