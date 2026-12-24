@@ -1,0 +1,61 @@
+// Is the board on the screen? The service's events say what it sent; only the take's own screen still (drawn.png)
+// says what the user saw. A round on the Windows PC (v16, 2026-12-24) placed every answer right while the app had
+// hidden the board, so a check on events alone passed a take with nothing on the screen.
+// Each text block and stroke of the final board is looked for in the still: pixels near its colour, inside its box,
+// that the look the planner saw (taken before the board) did not have there. A take passes when nearly every item
+// shows; a board the app logged hidden fails whatever the pixels say.
+import { execFileSync } from "node:child_process";
+
+/** A PNG -> {w, h, px: Buffer of RGB}, decoded by ffmpeg (no image library in the repository). */
+export function rgbOf(file) {
+  const [w, h] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v", "-show_entries", "stream=width,height", "-of", "csv=p=0", file], { encoding: "utf8" }).trim().split(",").map(Number);
+  const px = execFileSync("ffmpeg", ["-loglevel", "error", "-i", file, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: w * h * 3 + 1024 });
+  return { w, h, px };
+}
+
+const hex = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c ?? "")); const n = m ? parseInt(m[1], 16) : 0x0a84ff; return [n >> 16, (n >> 8) & 255, n & 255]; };
+const near = (img, x, y, [r, g, b], tol) => { const i = (y * img.w + x) * 3; return Math.abs(img.px[i] - r) + Math.abs(img.px[i + 1] - g) + Math.abs(img.px[i + 2] - b) <= tol; };
+
+/** Screen boxes of the board's items: {box: [x0, y0, x1, y1], color, kind}. A text box is generous: ink is counted in it. */
+export function inkBoxes(board) {
+  const out = [];
+  for (const t of board.texts ?? []) {
+    const chars = Math.max(1, ...t.lines.map((l) => [...l].length));
+    out.push({ kind: "text", color: t.color, box: [t.x - 2, t.y - 2, t.x + chars * t.size + 2, t.y + t.lines.length * t.size * 1.3 + 2] });
+  }
+  for (const p of board.paths ?? []) {
+    const xs = p.pts.map((q) => q[0]), ys = p.pts.map((q) => q[1]), w = (p.width ?? 3) + 2;
+    out.push({ kind: "path", color: p.color, box: [Math.min(...xs) - w, Math.min(...ys) - w, Math.max(...xs) + w, Math.max(...ys) + w] });
+  }
+  return out;
+}
+
+/**
+ * {shown, items, missing}: how many items have new ink of their colour in the still. display: the screen rectangle the
+ * board's coordinates are in; both pictures are scaled to it. A box counts with at least 4 new pixels (0.5% of a large one).
+ */
+export function inkCheck(drawn, before, board, display, { tol = 90 } = {}) {
+  const boxes = inkBoxes(board), missing = [];
+  const at = (img, x, y) => [Math.round((x - display.x) * img.w / display.width), Math.round((y - display.y) * img.h / display.height)];
+  boxes.forEach((b, n) => {
+    const col = hex(b.color), [x0, y0] = at(drawn, b.box[0], b.box[1]), [x1, y1] = at(drawn, b.box[2], b.box[3]);
+    let hits = 0, area = 0;
+    for (let y = Math.max(0, y0); y < Math.min(drawn.h, y1); y += 1)
+      for (let x = Math.max(0, x0); x < Math.min(drawn.w, x1); x += 1) {
+        area += 1;
+        if (!near(drawn, x, y, col, tol)) continue;
+        const [bx, by] = [Math.min(before.w - 1, Math.round(x * before.w / drawn.w)), Math.min(before.h - 1, Math.round(y * before.h / drawn.h))];
+        if (!near(before, bx, by, col, tol)) hits += 1;
+      }
+    if (hits < Math.max(4, area * 0.005)) missing.push(n);
+  });
+  return { items: boxes.length, shown: boxes.length - missing.length, missing };
+}
+
+/** The verdict: fails when the app hid the board, when nothing was drawn, or when more than a tenth of the items is not on the still. */
+export function inkVerdict(ink, hidden) {
+  if (hidden) return { pass: false, why: "the app hid the board" };
+  if (!ink) return { pass: false, why: "no screen still" };
+  if (!ink.items) return { pass: false, why: "empty board" };
+  return ink.shown >= Math.ceil(ink.items * 0.9) ? { pass: true } : { pass: false, why: `${ink.items - ink.shown} of ${ink.items} items not on the screen` };
+}

@@ -21,6 +21,7 @@ import { markScreen } from "../../src/point/mark.js";
 import { checkFigures } from "../../src/point/figure-check.js";
 import { pickWindow } from "../../src/point/look-win32.js";
 import { cardOnWriting, textOnFigure } from "../../src/point/board-checks.js";
+import { inkCheck, inkVerdict, rgbOf } from "./ink.js";
 
 // The Windows app's result card while the board showed: the last "board: card at x0,y0,x1,y1" line of its crash.log
 // (copied into the session dir) within the take, in screen pixels as the board's own.
@@ -147,16 +148,27 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
     const x = Math.round(Math.max(0, Math.min(W - cw, cx - cw / 2)) + dx), y = Math.round(Math.max(0, Math.min(H - ch, cy - ch / 2)));
     try { execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", shot, "-vf", `crop=${cw}:${ch}:${x}:${y}`, join(out, `${take}-${side}-circle${n + 1}.png`)]); } catch { /* the full picture still shows it */ }
   });
+  // What the user saw: the board's items in the take's own screen still, against the look taken before it (ink.js).
+  const ts = run.events.map((e) => e.t).filter(Number.isFinite), hidden = ts.length ? hiddenIn(Math.min(...ts), Math.max(...ts) + 60000) : null;
+  const still = join(dir, take, "drawn.png");
+  const ink = existsSync(still) ? inkCheck(rgbOf(still), rgbOf(look.file), finalBoard(marks), look.display) : null;
   const tally = (a) => `${a.answers.filter((x) => x.on).length}/${a.answers.length}`;
   rows.push({ take, page: page(take), circles_as_tested: asTested.circles, circles_now: now.circles, answers_on_blank_as_tested: tally(asTested), answers_on_blank_now: tally(now),
     crossed_now: asks,
     wrong_blank_as_tested: asTested.answers.filter((x) => x.right === false).map((x) => x.text), wrong_blank_now: now.answers.filter((x) => x.right === false).map((x) => x.text),
     letters_as_tested: asTested.letters, letters_now: now.letters, figures_now,
-    board_hidden_as_tested: (() => { const ts = run.events.map((e) => e.t).filter(Number.isFinite); return ts.length ? hiddenIn(Math.min(...ts), Math.max(...ts) + 60000) : null; })(),
+    board_hidden_as_tested: hidden, ink_on_screen: ink && `${ink.shown}/${ink.items}`, on_screen: inkVerdict(ink, hidden),
     card_on_writing_as_tested: (() => { const ts = run.events.map((e) => e.t).filter(Number.isFinite), c = ts.length ? cardIn(Math.min(...ts), Math.max(...ts) + 60000) : null, b = finalBoard(marks); return c ? cardOnWriting(c, b.paths, b.texts) : null; })(),
     text_on_figure_as_tested: onFigure(calls.at(-1)?.args.items, marks.at(-1)?.board), text_on_figure_now: onFigure(calls.at(-1)?.args.items, drawn.at(-1)?.board),
     off_blank_as_tested: asTested.answers.filter((x) => !x.on).map((x) => x.text), off_blank_now: now.answers.filter((x) => !x.on).map((x) => x.text), shot });
-  console.log(JSON.stringify(rows.at(-1)));
+  // The program's verdict on the take as tested; the eye check of every still still decides.
+  const r = rows.at(-1), why = [];
+  if (!r.on_screen.pass) why.push(`not on screen: ${r.on_screen.why}`);
+  if (r.off_blank_as_tested.length) why.push(`off blank: ${r.off_blank_as_tested.join(", ")}`);
+  if (r.text_on_figure_as_tested?.length) why.push("text on a figure");
+  if (r.card_on_writing_as_tested === true) why.push("card on the writing");
+  r.pass = !why.length; r.fail_why = why;
+  console.log(JSON.stringify(r));
 }
 rmSync(join(out, "chrome-profile"), { recursive: true, force: true });
 writeFileSync(join(out, "audit.json"), JSON.stringify(rows, null, 1));
