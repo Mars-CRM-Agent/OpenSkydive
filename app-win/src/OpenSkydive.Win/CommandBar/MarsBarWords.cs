@@ -26,7 +26,7 @@ static class MarsBarWords
     /// <summary>A voice's detail in the Voice menu: gender and style, without the provider.</summary>
     public static string? VoiceDetail(VoiceOutput.Voice v) => VoiceOutput.Detail(v, provider: !Active);
 
-    /// <summary>A message the service sends about a run (`final`: the run's answer), its live service named "Live video".</summary>
-    public static string? Message(string? text, bool final = false) =>
-        !Active || string.IsNullOrEmpty(text) ? text : MarsBarNames.Scrub(text, LiveVideo, final);
+    /// <summary>A message or final text the service sends about a run, its live service named "Live video".</summary>
+    public static string? Message(string? text) =>
+        !Active || string.IsNullOrEmpty(text) ? text : MarsBarNames.Scrub(text, LiveVideo);
 }
