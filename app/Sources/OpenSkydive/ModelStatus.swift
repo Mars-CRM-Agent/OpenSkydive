@@ -45,9 +45,15 @@ struct ModelStatus: Decodable, Equatable {
     /// "qwen4 · local", "gemini-3.1-flash-live-preview · streaming".
     /// With a source (cloud, local, key, live: src/status.js), the Agent menu's word for it.
     var agentLabel: String {
+        if liveOnPairedBar { return String(ui: "Live video") }
         let name = agent?.model ?? agent?.provider ?? String(ui: "model")
         guard let a = agent, let source = a.source, a.kind != "mcp" else { return "\(name) · \(localizedLookup(agent?.kind ?? "local"))" }
         return "\(name) · \(MenuNames.source(DeciderStatus.Provider(name: a.provider ?? "", model: name, kind: a.kind ?? "", source: source)))"
+    }
+
+    /// Live video runs the agent and the bar on screen was opened by a paired app (PairedBarNames).
+    var liveOnPairedBar: Bool {
+        PairedBarNames.active && (agent?.kind == "streaming" || agent?.source == "live")
     }
 
     var agentSymbol: String {

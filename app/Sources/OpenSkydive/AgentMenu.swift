@@ -79,8 +79,9 @@ struct AgentMenu: View {
             separator
             header("Live video")
             item(Text("Off"), !liveOn, dismiss) { ["realtime": false] }
-            ForEach(lives) { p in
-                item(Text(verbatim: p.label ?? p.model), liveOn && decider.provider == p.name, dismiss) { ["realtime": true, "provider": p.name] }
+            ForEach(Array(lives.enumerated()), id: \.element.id) { i, p in
+                let name = PairedBarNames.active ? PairedBarNames.liveRow(i, of: lives.count) : p.label ?? p.model
+                item(Text(verbatim: name), liveOn && decider.provider == p.name, dismiss) { ["realtime": true, "provider": p.name] }
             }
         }
         if let t = thinking {

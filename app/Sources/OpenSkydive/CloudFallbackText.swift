@@ -10,7 +10,7 @@ enum CloudFallbackText {
     /// The answer with the sentences before it. `ok`: the run ended with an answer.
     static func wrap(_ answer: String, ok: Bool, fallback: [String: Any]?, billing: [String: Any]?) -> String {
         let f = fallback, reason = f?["reason"] as? String
-        let from = f?["from"] as? String ?? String(ui: "The model")
+        let from = PairedBarNames.neutral(f?["from"] as? String ?? String(ui: "The model"))
         let hosted = f?["hosted"] as? Bool ?? false
         var said: [String] = []
         var detail = answer

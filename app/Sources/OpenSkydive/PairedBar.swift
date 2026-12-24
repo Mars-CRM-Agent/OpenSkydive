@@ -15,7 +15,9 @@ final class PairedBar {
     private weak var hud: HUDController?
     private var stream: Task<Void, Never>?
     /// The bar session a paired app opened, while that bar is open.
-    private(set) var session: (id: String, client: String, region: String)?
+    private(set) var session: (id: String, client: String, region: String)? {
+        didSet { PairedBarNames.active = session != nil }
+    }
     var onPair: ((PairRequest) -> Void)?
     var onPairClosed: ((String) -> Void)?
 

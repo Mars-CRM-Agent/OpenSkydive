@@ -16,7 +16,7 @@ extension AgentClient {
         let audio = (o["audio"] as? String).flatMap { Data(base64Encoded: $0) }
         return .voice(VoiceChunk(runID: o["run_id"] as? String, gen: o["gen"] as? Int ?? 0, audio: audio,
                                  rate: o["rate"] as? Double ?? 24000, text: o["text"] as? String, flush: o["flush"] as? String,
-                                 error: o["error"] as? String))
+                                 error: (o["error"] as? String).map(PairedBarNames.neutral)))
     }
 }
 
