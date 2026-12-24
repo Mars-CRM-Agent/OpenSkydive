@@ -9,6 +9,14 @@
 param([string]$Batch, [string]$Mode = 'run', [string]$Dir = '')
 . "$PSScriptRoot\lib.ps1"
 $cfg = if ($Batch) { Get-Content $Batch -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null }
+# git as the desktop task sees it: its PATH may lack git, and a checkout made over SSH has another owner.
+function Invoke-DeskGit([string]$Repo) {
+  $gitExe = (Get-Command git -ErrorAction SilentlyContinue).Source
+  if (-not $gitExe) { $gitExe = @("$env:ProgramFiles\Git\cmd\git.exe", "$env:ProgramFiles\Git\bin\git.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
+  if (-not $gitExe) { return "(no git found)" }
+  $said = & $gitExe -c safe.directory=* -C $Repo @args 2>&1
+  "$(@($said) -join " ")".Trim()
+}
 function ConvertTo-DeskArgs($obj) { $table = @{}; if ($obj) { foreach ($p in $obj.PSObject.Properties) { $table[$p.Name] = $p.Value } }; $table }
 
 function Invoke-DeskStep($step, [string]$kind) {
@@ -40,13 +48,13 @@ function Test-DeskPreflight($spec) {
     if ($left.Count) { $notes += "closed $($left.Count) leftovers of this test ($pat)" }
   }
   if ($spec.build) {
-    $head = (git -C $spec.build.checkout rev-parse HEAD 2>$null)
+    $head = (Invoke-DeskGit $spec.build.checkout rev-parse HEAD)
     if ("$head".Trim() -notlike "$($spec.build.sha)*") { return @{ ok = $false; note = "checkout is at $head, the plan wants $($spec.build.sha)" } }
     if ($spec.build.exe) {
       $made = (Get-Item $spec.build.exe -ErrorAction SilentlyContinue).LastWriteTime
       # The newest commit that changed the app's sources (build.source), or the head commit when none is named.
       $scope = if ($spec.build.source) { @('--', $spec.build.source) } else { @() }
-      $commit = [DateTime]::Parse((git -C $spec.build.checkout log -1 --format=%cI @scope 2>$null))
+      $commit = [DateTime]::Parse((Invoke-DeskGit $spec.build.checkout log -1 --format=%cI @scope))
       if (-not $made -or $made -lt $commit) { return @{ ok = $false; note = "build $($spec.build.exe) is older than its commit ($made < $commit)" } }
     }
     $notes += "build at $("$head".Substring(0, 8))"
