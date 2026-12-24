@@ -64,7 +64,8 @@ public static class HighRiskConsentCenter
     static void ShowWindow(HighRiskConsent consent, ElementTheme theme)
     {
         _open?.DismissSilently();
-        var win = new HighRiskConsentWindow(consent, theme, (decision, reason) =>
+        HighRiskConsentWindow? win = null;
+        win = new HighRiskConsentWindow(consent, theme, (decision, reason) =>
         {
             if (ReferenceEquals(_open, win)) _open = null;
             if (consent.Id == "preview" || _client is null) return;
