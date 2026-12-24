@@ -29,6 +29,7 @@ final class HUDModel: ObservableObject {
     @Published private(set) var transcript: [String] = []
     /// The floating output card shows the whole transcript (OutputFloat grows its panel downward).
     @Published var outputOpen = false
+    @Published var outputSmall = false // no room off the screen board: the closed card is a one-line capsule (BoardKeepOut)
     /// The Agent menu's card is open: HUDController grows the bar's panel for it.
     @Published var expanded = false
     /// Set with `expanded` while a status-row menu's card (Voice or Agent) is open.

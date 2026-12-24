@@ -54,3 +54,10 @@ test("the last question's blank cut off by the window: no blank for it, and none
   assert.equal(m2.has(5), false);
   for (const [item, q] of qOfBlank(m2, p2.blanks)) assert.equal(q, item);
 });
+
+test("each recognized line's box in global coordinates, for the result card to keep off (print)", async () => {
+  const { lineBoxes } = await import("../src/point/place-question.js");
+  const look = { display: { x: 100, y: 50, width: 2000 }, image: { width: 1000 } };
+  const [b] = lineBoxes([{ tokens: [["1.", 10, 20, 12, 16], ["若", 30, 18, 16, 20]] }], look);
+  assert.deepEqual(b, { x0: 120, x1: 192, y0: 86, y1: 126 });
+});

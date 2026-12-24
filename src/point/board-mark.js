@@ -8,7 +8,7 @@ import { buildBoard, bounds, spaceOf, textCorners } from "./board.js";
 import { bgAt, inkShare, nudgeTexts, placementWarnings } from "./check.js";
 import { keepInArea } from "./keep-in.js";
 import { blanksOf, fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separateLabels, snapUnderlines } from "./place.js";
-import { placeByQuestion, withoutPrintedStrokes } from "./place-question.js";
+import { lineBoxes, placeByQuestion, withoutPrintedStrokes } from "./place-question.js";
 import { snapItems } from "./snap.js";
 import { uniformFigures } from "./figure.js";
 import { clearFigures, clearLabels } from "./labels.js";
@@ -67,7 +67,10 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   for (const i of new Set(cleared)) refreshBox(boxes, i, paths, texts);
   const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
   const lw = lk?.window, anchor = lw ? { id: lw.id, pid: lw.pid, x: lw.x, y: lw.y, width: lw.width, height: lw.height } : null;
-  const board = { id: randomUUID().slice(0, 8), paths, texts, ...(anchor && { anchor }) };
+  // The page's printed lines inside the window, [x0, y0, x1, y1]: the result card keeps off them as well as off the
+  // writing (the window itself filled the screen, so avoiding it left the card on question 1, Windows v18, 2026-12-25).
+  const print = words?.length && area ? lineBoxes(words, lk).filter((b) => b.x0 >= area.x0 && b.x1 <= area.x1 && b.y0 >= area.y0 && b.y1 <= area.y1).map((b) => [b.x0, b.y0, b.x1, b.y1].map(Math.round)) : [];
+  const board = { id: randomUUID().slice(0, 8), paths, texts, ...(anchor && { anchor }), ...(print.length && { print }) };
   // A call that writes the same words again (a fix sent without clear) replaces the board instead of doubling it.
   const said = new Set(texts.flatMap((t) => t.lines));
   const again = look?.lastWords ? [...said].filter((w) => look.lastWords.has(w)).length : 0;

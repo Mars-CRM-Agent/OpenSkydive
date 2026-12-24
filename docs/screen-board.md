@@ -89,7 +89,10 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    brackets of its question ("的图像是（　）"), also when recognition read the pair as one piece or missed the ")". Without `text`, a small
    circle goes round the word at its centre and an underline goes under the printed line it was drawn on, from the
    first to the last word it covers. A sentence the planner filled in is found by its first and last words; one that
-   wraps gets one stroke per line.
+   wraps gets one stroke per printed row, also under a blank inside it. Words recognition misread or split
+   ("growing" as "groy 、 l-ng") are matched letter by letter. An underline of five or more words that starts a
+   sentence runs on to the sentence's end, and underlines that continue one another (a sentence given one item per
+   line) become one, in the first one's colour (`src/point/snap-sentence.js`).
 6. **Placement** before anything shows (`src/point/check.js`, `place.js`): a text block that covers print is
    nudged a few points off it, or moved into the nearest empty area that holds it; a one-line answer goes onto the
    blank it was meant for (an underline with nothing printed above it), centred and standing on the line, also when
@@ -119,7 +122,10 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
      never-activated window per drawing, drawn with Win2D in physical pixels.
    - While a board is up, the result card keeps off it (`BoardKeepOut.swift`, `BoardKeepOut.cs`): of where it
      would go, the screen's sides at that height, its corners and its bottom middle, it takes the spot that covers
-     the least writing, then the least of the anchor window. Without a board it goes where it always did.
+     the least writing, then the least of the page's printed lines (the board's `print`: each recognized line inside
+     the window, global coordinates), then the least of the anchor window. When every spot still covers writing or
+     print, the closed card becomes a one-line capsule (the reply cut short) and is placed again at that size.
+     Without a board it goes where it always did.
    - The line saying a scroll or a move cleared the board is in the language of the result that wrote it, like
      the result card, whatever the interface language.
    - Both watch the anchor (the front window of the look) four times a second: hidden while another ordinary

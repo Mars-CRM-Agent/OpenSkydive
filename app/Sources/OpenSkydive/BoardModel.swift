@@ -32,6 +32,8 @@ struct BoardDrawing {
     let paths: [BoardPath]
     let texts: [BoardText]
     let anchor: BoardAnchor?
+    /// The page's printed lines inside the anchor window (global, top-left), for the result card to keep off.
+    var print: [CGRect] = []
     var born = Date()
     /// Items in the order they appear (each fades in a moment after the one before).
     var items: Int { max(paths.map(\.item).max() ?? -1, texts.map(\.item).max() ?? -1) + 1 }
@@ -62,7 +64,10 @@ extension BoardDrawing {
            let w = a["width"] as? Double, let h = a["height"] as? Double {
             anchor = BoardAnchor(window: CGWindowID(id), frame: CGRect(x: x, y: y, width: w, height: h))
         }
-        self.init(id: o["id"] as? String ?? UUID().uuidString, paths: paths, texts: texts, anchor: anchor)
+        let print: [CGRect] = (o["print"] as? [[Double]] ?? []).compactMap { b in
+            b.count == 4 && b[2] > b[0] && b[3] > b[1] ? CGRect(x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1]) : nil
+        }
+        self.init(id: o["id"] as? String ?? UUID().uuidString, paths: paths, texts: texts, anchor: anchor, print: print)
     }
 }
 

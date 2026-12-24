@@ -130,6 +130,7 @@ final class OutputFloat {
     private func appear() {
         guard !panel.isVisible else { return }
         pinned = false
+        model.outputSmall = false
         let size = size(open: false)
         contentScale.set(settings.hudScale)
         var f: NSRect
@@ -175,6 +176,7 @@ final class OutputFloat {
 
     private func vanish() {
         panel.orderOut(nil)
+        model.outputSmall = false
         expiry.disarm()
         panel.allowsKey = false
         pinned = false
@@ -191,10 +193,16 @@ final class OutputFloat {
         return clamped(f, near: tip)
     }
 
-    /// With writing on the screen, the card off it and off its page (BoardKeepOut); otherwise `f` as it is.
+    /// With writing on the screen, the card off it and off the page's print (BoardKeepOut); otherwise `f` as it is.
+    /// When no spot leaves both clear, the closed card becomes a one-line capsule and is placed again at that size
+    /// (founder 2026-12-25: "放不下就缩成小胶囊").
     private func offBoard(_ f: NSRect) -> NSRect {
         guard let keep = keepOut(), let vf = screen(at: NSPoint(x: f.midX, y: f.midY))?.visibleFrame else { return f }
-        return keep.place(f, in: vf, inset: scaled(Self.margin))
+        let inset = scaled(Self.margin), placed = keep.place(f, in: vf, inset: inset)
+        guard !placed.clear, !model.outputSmall, !model.outputOpen, !pinned else { return placed.frame }
+        model.outputSmall = true
+        let s = size(open: false)
+        return keep.place(NSRect(x: f.minX, y: f.maxY - s.height, width: s.width, height: s.height), in: vf, inset: inset).frame
     }
 
     /// `f` moved fully onto the screen that holds `p`.
@@ -230,10 +238,11 @@ final class OutputFloat {
     /// bottom inset under it.
     private func size(open: Bool? = nil, scale: Double? = nil, text: String? = nil) -> NSSize {
         let s = CGFloat(scale ?? settings.hudScale)
-        let card = (open ?? model.outputOpen) ? Pill.height + OutputCard.transcriptHeight + Pill.inset
-            : closedHeight(text ?? model.activity)
+        let open = open ?? model.outputOpen, small = model.outputSmall && !open
+        let card = open ? Pill.height + OutputCard.transcriptHeight + Pill.inset
+            : small ? Pill.height : closedHeight(text ?? model.activity)
         let h = card + 2 * Self.margin
-        return NSSize(width: ((Pill.width + 2 * Self.margin) * s).rounded(), height: (h * s).rounded())
+        return NSSize(width: (((small ? OutputCard.smallWidth : Pill.width) + 2 * Self.margin) * s).rounded(), height: (h * s).rounded())
     }
 
     private func measuredClosed(_ text: String, _ height: CGFloat) {

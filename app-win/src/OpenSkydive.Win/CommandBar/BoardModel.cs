@@ -18,7 +18,8 @@ public sealed record BoardAnchor(long Window, int X, int Y, int Width, int Heigh
 /// from the mark event {shape: "board", board: {id, paths, texts, anchor}, clear?}. The service placed everything;
 /// the app only strokes, fills and writes (BoardOverlay), and BoardWatch keeps it with its page.
 /// </summary>
-public sealed record BoardDrawing(string Id, IReadOnlyList<BoardPath> Paths, IReadOnlyList<BoardText> Texts, BoardAnchor? Anchor)
+public sealed record BoardDrawing(string Id, IReadOnlyList<BoardPath> Paths, IReadOnlyList<BoardText> Texts, BoardAnchor? Anchor,
+    IReadOnlyList<(float L, float T, float R, float B)>? Print = null)
 {
     /// <summary>Items in the order they appear.</summary>
     public int Items => Math.Max(Paths.Count > 0 ? Paths.Max(p => p.Item) : -1, Texts.Count > 0 ? Texts.Max(t => t.Item) : -1) + 1;
@@ -49,7 +50,16 @@ public sealed record BoardDrawing(string Id, IReadOnlyList<BoardPath> Paths, IRe
         BoardAnchor? anchor = null;
         if (o.TryGetProperty("anchor", out var a) && a.ValueKind == JsonValueKind.Object && a.TryGetProperty("id", out var id) && id.TryGetInt64(out var hwnd))
             anchor = new BoardAnchor(hwnd, (int)Num(a, "x", 0), (int)Num(a, "y", 0), (int)Num(a, "width", 0), (int)Num(a, "height", 0));
-        return new BoardDrawing(Str(o, "id") ?? Guid.NewGuid().ToString("N")[..8], paths, texts, anchor);
+        // The page's printed lines inside the anchor window, [x0, y0, x1, y1]: the result card keeps off them too.
+        var print = new List<(float, float, float, float)>();
+        if (o.TryGetProperty("print", out var pr) && pr.ValueKind == JsonValueKind.Array)
+            foreach (var b in pr.EnumerateArray())
+                if (b.ValueKind == JsonValueKind.Array && b.GetArrayLength() == 4 && b.EnumerateArray().All(v => v.ValueKind == JsonValueKind.Number))
+                {
+                    var v = b.EnumerateArray().Select(e => (float)e.GetDouble()).ToArray();
+                    if (v[2] > v[0] && v[3] > v[1]) print.Add((v[0], v[1], v[2], v[3]));
+                }
+        return new BoardDrawing(Str(o, "id") ?? Guid.NewGuid().ToString("N")[..8], paths, texts, anchor, print);
     }
 
     static readonly Color Blue = Color.FromArgb(255, 10, 132, 255);

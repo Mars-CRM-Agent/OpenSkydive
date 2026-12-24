@@ -8,6 +8,7 @@
 // Items on axes, and circles far from any word, keep their coordinates.
 import { emptyBrackets } from "./snap-bracket.js";
 import { findLoose } from "./snap-loose.js";
+import { findApprox, mergeUnderlines, rowBoxes, wholeSentence } from "./snap-sentence.js";
 import { missingChoice } from "./snap-option.js";
 
 const fin = Number.isFinite;
@@ -30,6 +31,8 @@ export function findText(lines, text) {
   if (exact.length) return exact;
   const loose = findLoose(lines, text);
   if (loose.length) return loose;
+  const approx = findApprox(lines, text);
+  if (approx.length) return approx;
   const words = String(text ?? "").match(/[\u3400-\u9fff]|[^\s\u3400-\u9fff]+/g) ?? [];
   if (words.length < 6) return [];
   const n = Math.min(3, Math.floor(words.length / 2)), heads = findExact(lines, words.slice(0, n).join(" ")), tails = findExact(lines, words.slice(-n).join(" "));
@@ -90,7 +93,8 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
   if (!Array.isArray(items) || !ocr?.length) return { items, snapped: [] };
   const lines = readingOrder(ocr.filter((l) => l.tokens?.length));
   const all = lines.flatMap((l) => l.tokens);
-  const out = [], snapped = [];
+  const out = [], snapped = [], spans = [];
+  const segmentsOf = (parts) => parts.map((p) => { const yy = toItemY(p.y + p.h + Math.max(2, p.h * 0.12)); return [[toItem(p.x), yy], [toItem(p.x + p.w), yy]]; });
   items.forEach((it, i) => {
     if (!it || typeof it !== "object" || it.on === "axes") return out.push(it);
     const placed = fin(it.x) && fin(it.y);
@@ -139,7 +143,9 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       if (it.text) {
         const hits = findText(lines, it.text);
         const pick = !drawn ? hits[0] : hits.sort((a, b) => Math.abs(box(a.lines[0]).y - y) - Math.abs(box(b.lines[0]).y - y))[0];
-        if (pick) parts = pick.lines.map(box);
+        // The whole sentence it starts, one stroke per printed row (snap-sentence.js).
+        const range = pick && wholeSentence(all, pick.lines, it.text);
+        if (range) { parts = rowBoxes(all, range); spans.push({ i: out.length, range }); } else if (pick) parts = pick.lines.map(box);
       } else {
         const line = lines.map((l) => box(l.tokens)).filter((b) => y >= b.y - b.h * 0.2 && y <= b.y + b.h * 1.8 && b.x < Math.max(fx, tx) && b.x + b.w > Math.min(fx, tx))
           .sort((a, b) => Math.abs(a.y + a.h - y) - Math.abs(b.y + b.h - y))[0];
@@ -149,11 +155,13 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
           const mid = line.y + line.h / 2;
           const row = lines.filter((l2) => { const bb = box(l2.tokens); return Math.abs(bb.y + bb.h / 2 - mid) < Math.min(bb.h, line.h) * 0.5; }).flatMap((l2) => l2.tokens);
           const covered = row.filter((t) => t[1] + t[3] / 2 >= Math.min(fx, tx) && t[1] + t[3] / 2 <= Math.max(fx, tx));
-          if (covered.length) parts = [box(covered)];
+          // A sentence it starts runs on to its end (snap-sentence.js), as an underline with text does.
+          const range = covered.length ? wholeSentence(all, [covered], covered.map((t) => t[0]).join(" ")) : null;
+          if (range && range[1] > all.indexOf(covered.at(-1))) { parts = rowBoxes(all, range); spans.push({ i: out.length, range }); } else if (covered.length) parts = [box(covered)];
         }
       }
       if (!parts?.length) return out.push(it);
-      const segments = parts.map((p) => { const yy = toItemY(p.y + p.h + Math.max(2, p.h * 0.12)); return [[toItem(p.x), yy], [toItem(p.x + p.w), yy]]; });
+      const segments = segmentsOf(parts);
       out.push({ ...it, from: segments[0][0], to: segments[0][1], segments, snapped: true });
       snapped.push(i + 1);
       return;
@@ -170,5 +178,6 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
     }
     out.push(it);
   });
+  mergeUnderlines(out, spans, all, segmentsOf);
   return { items: out, snapped };
 }

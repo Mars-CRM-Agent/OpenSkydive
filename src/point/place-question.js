@@ -6,10 +6,15 @@ const num = (l) => /^\s*[(（]?(\d{1,2})\s*[.．、)）]/.exec(l.text.replace(/(
 
 /** Blanks that belong to a printed line (text on the same row, within a line's height): not a rule of a notification
  * or a window's frame. Returns their indexes in `blanks`. */
+/** Each recognized line's box in global coordinates. */
+export function lineBoxes(lines, look) {
+  const s = look.display.width / look.image.width, X = (x) => look.display.x + x * s, Y = (y) => look.display.y + y * s;
+  return lines.map((l) => { const ts = l.tokens; return { x0: X(Math.min(...ts.map((t) => t[1]))), x1: X(Math.max(...ts.map((t) => t[1] + t[3]))), y0: Y(Math.min(...ts.map((t) => t[2]))), y1: Y(Math.max(...ts.map((t) => t[2] + t[4]))) }; });
+}
+
 export function printedBlanks(lines, blanks, look) {
   if (!lines?.length) return [...blanks.keys()];
-  const s = look.display.width / look.image.width, X = (x) => look.display.x + x * s, Y = (y) => look.display.y + y * s;
-  const rows = lines.map((l) => { const ts = l.tokens; return { x0: X(Math.min(...ts.map((t) => t[1]))), x1: X(Math.max(...ts.map((t) => t[1] + t[3]))), y0: Y(Math.min(...ts.map((t) => t[2]))), y1: Y(Math.max(...ts.map((t) => t[2] + t[4]))) }; });
+  const rows = lineBoxes(lines, look);
   // The question column: from the numbered lines' left edge, as far right and as low as lines that start in it reach.
   const numbered = lines.map((l, i) => (num(l) ? rows[i] : null)).filter(Boolean);
   if (!numbered.length) return [...blanks.keys()].filter((i) => rows.some((r) => Math.abs(blanks[i].y - (r.y0 + r.y1) / 2) <= (r.y1 - r.y0) * 1.2));

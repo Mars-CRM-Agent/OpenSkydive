@@ -21,6 +21,7 @@ import { checkFigures } from "../../src/point/figure-check.js";
 import { pickWindow } from "../../src/point/look-win32.js";
 import { cardOnWriting, textOnFigure } from "../../src/point/board-checks.js";
 import { inkCheck, inkVerdict, rgbOf } from "./ink.js";
+import { cardOnPrint, underlineCheck } from "./sentence-check.js";
 
 // The Windows app's result card while the board showed: the last "board: card at x0,y0,x1,y1" line of its crash.log
 // (copied into the session dir) within the take, in screen pixels as the board's own.
@@ -48,7 +49,8 @@ const rebuilt = process.env.AUDIT_WINDOWS ? JSON.parse(readFileSync(process.env.
 mkdirSync(out, { recursive: true });
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const looks = readdirSync(join(dir, "dump")).filter((f) => f.endsWith("-look.json")).map((f) => ({ at: Number(f.split("-")[0]), file: join(dir, "dump", f.replace(".json", ".png")), ...JSON.parse(readFileSync(join(dir, "dump", f), "utf8")) }));
-const page = (id) => id.replace(/^((blaze|r|w|dark|final|v[0-9]+)-)+/, "").replace(/-\d+$/, "");
+// A round prefix may carry a letter (v18f-, v18q-): without it the key was never found and its checks did not run.
+const page = (id) => id.replace(/^((blaze|r|w|dark|final|v[0-9]+[a-z]?)-)+/, "").replace(/-\d+$/, "");
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 // The final board of a run: from the last call that wiped first.
@@ -166,7 +168,12 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
     text_on_figure_as_tested: onFigure(calls.at(-1)?.args.items, marks.at(-1)?.board), text_on_figure_now: onFigure(calls.at(-1)?.args.items, drawn.at(-1)?.board),
     // An answer on a blank that the blank check could not judge (no key entry for its place) is a check that did not run.
     unchecked_as_tested: keys[page(take)]?.blanks ? asTested.answers.filter((x) => x.on && x.right == null).map((x) => x.text) : [],
-    off_blank_as_tested: asTested.answers.filter((x) => !x.on).map((x) => x.text), off_blank_now: now.answers.filter((x) => !x.on).map((x) => x.text), shot });
+    off_blank_as_tested: asTested.answers.filter((x) => !x.on).map((x) => x.text), off_blank_now: now.answers.filter((x) => !x.on).map((x) => x.text),
+    // The main idea underlined whole, in one colour, and the card off the page's print (sentence-check.js).
+    underline_as_tested: underlineCheck(lines, finalBoard(marks).paths, keys[page(take)]?.sentence, look),
+    underline_now: underlineCheck(lines, finalBoard(events.filter((e) => e.board)).paths, keys[page(take)]?.sentence, look),
+    card_on_print_as_tested: (() => { const ts = run.events.map((e) => e.t).filter(Number.isFinite); return cardOnPrint(ts.length ? cardIn(Math.min(...ts), Math.max(...ts) + 10000) : null, lines, look); })(),
+    shot });
   // The program's verdict on the take as tested; the eye check of every still still decides.
   const r = rows.at(-1), why = [];
   if (!r.on_screen.pass) why.push(`not on screen: ${r.on_screen.why}`);
@@ -175,6 +182,8 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   if (r.wrong_blank_as_tested.length) why.push(`another question's blank: ${r.wrong_blank_as_tested.join(", ")}`);
   if (r.text_on_figure_as_tested?.length) why.push("text on a figure");
   if (r.card_on_writing_as_tested === true) why.push("card on the writing");
+  if (r.card_on_print_as_tested?.length) why.push(`card on the page's print: ${r.card_on_print_as_tested.join(" | ")}`);
+  if (r.underline_as_tested && !r.underline_as_tested.pass) why.push(r.underline_as_tested.why);
   r.pass = !why.length; r.fail_why = why;
   console.log(JSON.stringify(r));
 }

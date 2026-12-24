@@ -64,6 +64,7 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
   if (Array.isArray(items) && items.length > MAX_ITEMS) warnings.push(`only the first ${MAX_ITEMS} items are drawn`);
   list.forEach((it, i) => {
     if (!it || typeof it !== "object") return warnings.push(`item ${i + 1}: not an object`);
+    if (it.merged) return; // an underline the one before it continues over (snap-sentence.js)
     const kind = KINDS.includes(it.type) ? it.type : it.text != null ? "text" : null;
     if (!kind) return warnings.push(`item ${i + 1}: unknown type ${JSON.stringify(it.type)}`);
     const color = colorOf(it.color, kind === "text" ? COLORS.blue : COLORS.blue);
