@@ -6,6 +6,8 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
 using OpenSkydive.Design.Motion;
 using OpenSkydive.Win.Shell;
 using Windows.UI;
@@ -27,6 +29,8 @@ internal static class PurchaseStyle
 
     /// <summary>Content that enters: 360 ms, the Mars CRM sheet curve.</summary>
     public static readonly MotionSpec Enter = MotionSpec.Curve(0.22f, 1, 0.36f, 1, 0.36f);
+    /// <summary>Content that leaves before the next comes in.</summary>
+    public static readonly MotionSpec Leave = MotionSpec.EaseOut(0.12f);
     /// <summary>A choice that moves between places: 280 ms, the tab indicator's curve.</summary>
     public static MotionSpec Move(float seconds = 0.28f) => MotionSpec.Curve(0.32f, 0.72f, 0, 1, seconds);
 
@@ -44,6 +48,13 @@ internal static class PurchaseStyle
         Glyph = glyph, FontSize = size, Foreground = Brush(colour), FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets")
     };
 
+    /// <summary>One of the page's vector files, shared with the macOS app (app/Resources/Payment).</summary>
+    public static Image Picture(string file, double size) => new()
+    {
+        Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center,
+        Source = new SvgImageSource(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Payment", file + ".svg"))) { RasterizePixelWidth = size * 3, RasterizePixelHeight = size * 3 }
+    };
+
     /// <summary>A button whose fill stays the same in every state; pressing scales it a little.</summary>
     public static Button Bare(UIElement content, Brush fill, double radius, Action onClick)
     {
@@ -56,6 +67,46 @@ internal static class PurchaseStyle
         SkydiveMotion.AttachPress(button, 0.985f);
         button.Click += (_, _) => onClick();
         return button;
+    }
+
+    /// <summary>
+    /// New words in the same place: they replace the old ones at once and settle from a third of their ink, so no frame
+    /// shows both or neither (macOS purchaseRefresh).
+    /// </summary>
+    public static void Settle(UIElement element, float offsetX = 0, float offsetY = 6)
+    {
+        if (!SkydiveMotion.Enabled) return;
+        SkydiveMotion.Place(element, new Vector3(offsetX, offsetY, 0));
+        SkydiveMotion.VisualOf(element).Opacity = 0.35f;
+        SkydiveMotion.Animate(element, "Opacity", 1, Move());
+        SkydiveMotion.Translate(element, Vector3.Zero, Move());
+    }
+
+    /// <summary>The old content fades out, then the new one fades in.</summary>
+    public static async Task Turn(UIElement element, Action change)
+    {
+        if (!SkydiveMotion.Enabled) { change(); return; }
+        SkydiveMotion.Animate(element, "Opacity", 0, Leave);
+        await Task.Delay(TimeSpan.FromSeconds(Leave.Duration));
+        change();
+        SkydiveMotion.Animate(element, "Opacity", 1, Enter);
+    }
+
+    /// <summary>Opens or closes the room of a line: its height moves, so the page around it slides instead of jumping.</summary>
+    public static void Reveal(FrameworkElement element, double from, double to)
+    {
+        if (!SkydiveMotion.Enabled || !element.IsLoaded) { element.Height = to; element.Opacity = to > 0 ? 1 : 0; return; }
+        var story = new Storyboard();
+        void Add(string property, double start, double end)
+        {
+            var move = new DoubleAnimation { From = start, To = end, Duration = TimeSpan.FromSeconds(0.28), EnableDependentAnimation = true, EasingFunction = new QuarticEase { EasingMode = EasingMode.EaseOut } };
+            Storyboard.SetTarget(move, element);
+            Storyboard.SetTargetProperty(move, property);
+            story.Children.Add(move);
+        }
+        Add("Height", from, to);
+        Add("Opacity", from > 0 ? 1 : 0, to > 0 ? 1 : 0);
+        story.Begin();
     }
 
     /// <summary>Fades a section in from 12 px below, <paramref name="order"/> steps of 60 ms after the page opens.</summary>
@@ -74,37 +125,40 @@ internal sealed class PurchaseButton
     readonly TextBlock label;
     // Drawn here: the WinUI ProgressRing ends the process when the page fades in (no other window uses one).
     readonly Border ring = new() { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
-    readonly Color ink;
+    readonly Border face = new() { CornerRadius = new CornerRadius(22) };
     public Button Element { get; }
 
     public PurchaseButton(string title, bool quiet, Action onClick, string? id = null)
     {
-        ink = quiet ? PurchaseStyle.Text : Microsoft.UI.Colors.White;
-        label = PurchaseStyle.Label(title, 15, ink, strong: true);
+        label = PurchaseStyle.Label(title, 15, Microsoft.UI.Colors.White, strong: true);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(ring);
         row.Children.Add(label);
-        Brush fill = quiet ? PurchaseStyle.Brush(PurchaseStyle.Chip) : new LinearGradientBrush
-        {
-            StartPoint = new(0, 0.5), EndPoint = new(1, 0.5),
-            GradientStops = { new GradientStop { Color = PurchaseStyle.Amber, Offset = 0 }, new GradientStop { Color = PurchaseStyle.Orange, Offset = 1 } }
-        };
-        Element = PurchaseStyle.Bare(row, fill, 22, onClick);
+        face.Child = row;
+        Quiet(quiet);
+        Element = PurchaseStyle.Bare(face, PurchaseStyle.Brush(Microsoft.UI.Colors.Transparent), 22, onClick);
         Element.Height = 44;
         AutomationProperties.SetName(Element, title);
         if (id is not null) AutomationProperties.SetAutomationId(Element, id);
     }
 
+    /// <summary>Quiet is the second choice beside the free trial.</summary>
+    public void Quiet(bool quiet) => face.Background = quiet ? PurchaseStyle.Brush(PurchaseStyle.Chip) : new LinearGradientBrush
+    {
+        StartPoint = new(0, 0.5), EndPoint = new(1, 0.5),
+        GradientStops = { new GradientStop { Color = PurchaseStyle.Amber, Offset = 0 }, new GradientStop { Color = PurchaseStyle.Orange, Offset = 1 } }
+    };
+
     public void Set(string title, bool enabled, bool busy = false)
     {
         Element.IsEnabled = enabled;
         Element.Opacity = enabled || busy ? 1 : 0.5;
-        ElementCompositionPreview.SetElementChildVisual(ring, busy ? PurchaseResult.Arc(ring, 16, 2, ink) : null);
+        ElementCompositionPreview.SetElementChildVisual(ring, busy ? PurchaseResult.Arc(ring, 16, 2, Microsoft.UI.Colors.White) : null);
         ring.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         if (label.Text == title) return;
         label.Text = title;
         AutomationProperties.SetName(Element, title);
-        SkydiveMotion.Enter(label, PurchaseStyle.Move(), 10);
+        PurchaseStyle.Settle(label);
     }
 }
 

@@ -6,7 +6,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
-using Microsoft.UI.Xaml.Media.Imaging;
 using OpenSkydive.Design.Motion;
 using OpenSkydive.Win.Shell;
 using Windows.UI;
@@ -16,14 +15,28 @@ namespace OpenSkydive.Win.Settings;
 /// <summary>The chosen plan (macOS PurchasePlanCard): name, what it is for, the price and what it adds, over the website's glow.</summary>
 internal sealed class PurchasePlanCard
 {
-    readonly Grid details = new() { Padding = new Thickness(20, 16, 20, 38) };
-    public PurchaseGlow Glow { get; } = new();
+    // One set of labels for every plan: only their words change, so the icons stay drawn.
+    readonly TextBlock name = PurchaseStyle.Label("", 13, PurchaseStyle.Orange, strong: true), purpose = PurchaseStyle.Label("", 19, PurchaseStyle.Text, strong: true);
+    readonly TextBlock price = PurchaseStyle.Label("", 36, PurchaseStyle.Text, strong: true), adds = PurchaseStyle.Label("", 12, PurchaseStyle.Muted);
+    readonly TextBlock credits = PurchaseStyle.Label("", 13, PurchaseStyle.Text);
+    readonly StackPanel details = new() { Padding = new Thickness(20, 14, 20, 26) }, creditsRow;
     public FrameworkElement Element { get; }
 
     public PurchasePlanCard()
     {
+        purpose.Margin = new Thickness(0, 4, 0, 0);
+        adds.Margin = new Thickness(26, 0, 0, 0);
+        var cost = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 4, 0, 0) };
+        cost.Children.Add(price);
+        cost.Children.Add(new TextBlock { Text = Loc.T("Account_Per30Days"), FontSize = 13, Foreground = PurchaseStyle.Brush(PurchaseStyle.Muted), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 9) });
+        var rows = new StackPanel { Spacing = 5, Margin = new Thickness(0, 6, 0, 0) };
+        rows.Children.Add(creditsRow = Row("credits", credits));
+        rows.Children.Add(adds);
+        rows.Children.Add(Row("model", PurchaseStyle.Label(Loc.T("Account_PlanVision"), 13, PurchaseStyle.Text)));
+        rows.Children.Add(Row("memory", PurchaseStyle.Label(Loc.T("Account_PlanMemory"), 13, PurchaseStyle.Text)));
+        foreach (var part in new FrameworkElement[] { name, purpose, cost, rows }) details.Children.Add(part);
         var layers = new Grid();
-        layers.Children.Add(Glow.Element);
+        layers.Children.Add(new PurchaseGlow().Element);
         layers.Children.Add(details);
         Element = new Border
         {
@@ -35,56 +48,31 @@ internal sealed class PurchasePlanCard
     /// <param name="direction">Which side the new plan comes from: 1 from the right, -1 from the left, 0 without motion.</param>
     public void Show(AccountPlan plan, double? trialCredits, bool smallest, int direction)
     {
-        var column = Details(plan, trialCredits, smallest);
-        details.Children.Clear();
-        details.Children.Add(column);
-        if (direction == 0) return;
-        SkydiveMotion.Enter(column, PurchaseStyle.Enter, 0, direction * 24);
-    }
-
-    static StackPanel Details(AccountPlan plan, double? trialCredits, bool smallest)
-    {
-        var purpose = plan.Id switch
+        name.Text = plan.Name;
+        purpose.Text = plan.Id switch
         {
             "starter" => Loc.T("Account_PurposeStarter"),
             "pro" => Loc.T("Account_PurposePro"),
             "max" => Loc.T("Account_PurposeMax"),
-            _ => plan.Features.LastOrDefault()
+            _ => plan.Features.LastOrDefault() ?? ""
         };
-        var column = new StackPanel();
-        column.Children.Add(PurchaseStyle.Label(plan.Name, 13, PurchaseStyle.Orange, strong: true));
-        if (purpose is not null) column.Children.Add(Spaced(PurchaseStyle.Label(purpose, 19, PurchaseStyle.Text, strong: true), 6));
-        var price = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };
-        price.Children.Add(PurchaseStyle.Label(AccountDialogs.Price(plan), 38, PurchaseStyle.Text, strong: true));
-        price.Children.Add(new TextBlock { Text = Loc.T("Account_Per30Days"), FontSize = 13, Foreground = PurchaseStyle.Brush(PurchaseStyle.Muted), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 9) });
-        column.Children.Add(price);
-        var rows = new StackPanel { Spacing = 7, Margin = new Thickness(0, 10, 0, 0) };
-        if (plan.Credits is > 0 and var credits)
-        {
-            rows.Children.Add(Row("\uE8C7", Loc.Format("Account_PlanCredits", AccountDialogs.Credits(credits))));
-            if (trialCredits is { } have)
-            {
-                // The smallest plan adds less than the trial already gave: say so plainly.
-                var adds = PurchaseStyle.Label(Loc.Format(smallest ? "Account_AddsOnly" : "Account_Adds", AccountDialogs.Credits(credits), AccountDialogs.Credits(have)), 12, smallest ? PurchaseStyle.Orange : PurchaseStyle.Muted);
-                adds.Margin = new Thickness(26, 0, 0, 0);
-                rows.Children.Add(adds);
-            }
-        }
-        rows.Children.Add(Row("\uE7B3", Loc.T("Account_PlanVision")));
-        rows.Children.Add(Row("\uE81C", Loc.T("Account_PlanMemory")));
-        column.Children.Add(rows);
-        return column;
+        price.Text = AccountDialogs.Price(plan);
+        var gives = plan.Credits ?? 0;
+        creditsRow.Visibility = gives > 0 ? Visibility.Visible : Visibility.Collapsed;
+        credits.Text = Loc.Format("Account_PlanCredits", AccountDialogs.Credits(gives));
+        // The smallest plan adds less than the trial already gave: say so plainly.
+        adds.Visibility = gives > 0 && trialCredits is not null ? Visibility.Visible : Visibility.Collapsed;
+        adds.Text = Loc.Format(smallest ? "Account_AddsOnly" : "Account_Adds", AccountDialogs.Credits(gives), AccountDialogs.Credits(trialCredits ?? 0));
+        adds.Foreground = PurchaseStyle.Brush(smallest ? PurchaseStyle.Orange : PurchaseStyle.Muted);
+        if (direction != 0) PurchaseStyle.Settle(details, direction * 16, 0);
     }
 
-    static FrameworkElement Spaced(FrameworkElement element, double top) { element.Margin = new Thickness(0, top, 0, 0); return element; }
-
-    static StackPanel Row(string glyph, string text)
+    /// <summary>The icons of the website's plan cards (site/pricing.css <c>data-i</c>), the macOS app's files.</summary>
+    static StackPanel Row(string file, TextBlock text)
     {
-        var icon = PurchaseStyle.Icon(glyph, 14, PurchaseStyle.Orange);
-        icon.Width = 18;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        row.Children.Add(icon);
-        row.Children.Add(PurchaseStyle.Label(text, 13, PurchaseStyle.Text));
+        row.Children.Add(PurchaseStyle.Picture($"plan-{file}", 18));
+        row.Children.Add(text);
         return row;
     }
 }
@@ -92,20 +80,26 @@ internal sealed class PurchasePlanCard
 /// <summary>The payment ways as one radio list. One frame marks the chosen way and travels between the rows.</summary>
 internal sealed class PurchaseMethods
 {
-    const double RowHeight = 56, Gap = 8;
+    const double Gap = 8, Half = 212;
+    readonly bool beside;
+    readonly double rowHeight;
     readonly List<(string Id, Button Row, Border Ring, Border Dot)> rows = [];
     readonly Border frame = new()
     {
-        Height = RowHeight, VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(16), IsHitTestVisible = false,
+        VerticalAlignment = VerticalAlignment.Top, CornerRadius = new CornerRadius(16), IsHitTestVisible = false,
         BorderThickness = new Thickness(1.5), BorderBrush = PurchaseStyle.Brush(PurchaseStyle.Orange), Background = PurchaseStyle.Brush(PurchaseStyle.Alpha(PurchaseStyle.Orange, 0.08))
     };
     public string Selected { get; private set; }
     public FrameworkElement Element { get; }
 
-    public PurchaseMethods(IReadOnlyList<string> methods, string selected)
+    /// <param name="dense">Below the trial box: two ways stand side by side without their second line, so both show whole.</param>
+    public PurchaseMethods(IReadOnlyList<string> methods, string selected, bool dense)
     {
         Selected = selected;
-        var list = new StackPanel { Spacing = Gap };
+        beside = dense && methods.Count == 2;
+        frame.Height = rowHeight = beside ? 44 : 52;
+        if (beside) (frame.Width, frame.HorizontalAlignment) = (Half, HorizontalAlignment.Left);
+        var list = new StackPanel { Spacing = Gap, Orientation = beside ? Orientation.Horizontal : Orientation.Vertical };
         foreach (var id in methods) list.Children.Add(MakeRow(id));
         var stack = new Grid();
         stack.Children.Add(list);
@@ -128,19 +122,19 @@ internal sealed class PurchaseMethods
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         // The logos of Mars CRM's order confirmation page, the macOS app's files.
-        var logo = new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Payment", file + ".svg"));
-        grid.Children.Add(new Image { Width = 30, Height = 30, Source = new SvgImageSource(logo) { RasterizePixelWidth = 90, RasterizePixelHeight = 90 } });
+        grid.Children.Add(PurchaseStyle.Picture(file, 30));
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(PurchaseStyle.Label(name, 13, PurchaseStyle.Text, strong: true));
-        text.Children.Add(PurchaseStyle.Label(detail, 11, PurchaseStyle.Muted));
+        if (!beside) text.Children.Add(PurchaseStyle.Label(detail, 11, PurchaseStyle.Muted));
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
         var dot = new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(4.5), Background = PurchaseStyle.Brush(PurchaseStyle.Orange), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var ring = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(1.5), BorderBrush = PurchaseStyle.Brush(PurchaseStyle.Alpha(PurchaseStyle.Muted, 0.5)), VerticalAlignment = VerticalAlignment.Center, Child = dot };
+        var ring = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(1.5), BorderBrush = PurchaseStyle.Brush(PurchaseStyle.Alpha(PurchaseStyle.Muted, 0.75)), VerticalAlignment = VerticalAlignment.Center, Child = dot };
         Grid.SetColumn(ring, 2);
         grid.Children.Add(ring);
         var row = PurchaseStyle.Bare(grid, PurchaseStyle.Brush(PurchaseStyle.Chip), 16, () => { Selected = id; Mark(animated: true); });
-        row.Height = RowHeight;
+        row.Height = rowHeight;
+        if (beside) row.Width = Half;
         AutomationProperties.SetName(row, name);
         AutomationProperties.SetAutomationId(row, $"pay-{id}");
         rows.Add((id, row, ring, dot));
@@ -150,13 +144,13 @@ internal sealed class PurchaseMethods
     void Mark(bool animated)
     {
         var index = Math.Max(0, rows.FindIndex(r => r.Id == Selected));
-        var at = new Vector3(0, (float)(index * (RowHeight + Gap)), 0);
+        var at = beside ? new Vector3((float)(index * (Half + Gap)), 0, 0) : new Vector3(0, (float)(index * (rowHeight + Gap)), 0);
         if (animated) SkydiveMotion.Translate(frame, at, PurchaseStyle.Move()); else SkydiveMotion.Place(frame, at);
         foreach (var (id, row, ring, dot) in rows)
         {
             var on = id == Selected;
             AutomationProperties.SetItemStatus(row, on ? "selected" : "");
-            ring.BorderBrush = PurchaseStyle.Brush(on ? PurchaseStyle.Orange : PurchaseStyle.Alpha(PurchaseStyle.Muted, 0.5));
+            ring.BorderBrush = PurchaseStyle.Brush(on ? PurchaseStyle.Orange : PurchaseStyle.Alpha(PurchaseStyle.Muted, 0.75));
             SkydiveMotion.VisualOf(dot).CenterPoint = new Vector3(4.5f, 4.5f, 0);
             foreach (var axis in new[] { "Scale.X", "Scale.Y" })
                 SkydiveMotion.Animate(dot, axis, on ? 1 : 0, animated ? PurchaseStyle.Move() : PurchaseStyle.Move(0.001f));
@@ -166,23 +160,47 @@ internal sealed class PurchaseMethods
 
 /// <summary>
 /// After checkout opened in the browser (macOS PurchaseResult): a turning ring while the service watches the order, a
-/// check that draws itself once it is paid, a cross once the order expired.
+/// check that draws itself once it is paid, a cross once the order expired. One view for all three, so the change happens in place.
 /// </summary>
-internal static class PurchaseResult
+internal sealed class PurchaseResult
 {
     internal enum Kind { Waiting, Paid, Expired }
 
-    public static FrameworkElement Build(Kind kind, string title)
+    readonly Border host = new() { Width = 64, Height = 64, HorizontalAlignment = HorizontalAlignment.Center };
+    // Two lines, so the ring stays while the words change.
+    readonly TextBlock label = PurchaseStyle.Label("", 17, PurchaseStyle.Text, strong: true);
+    public FrameworkElement Element { get; }
+
+    public PurchaseResult(string waiting)
     {
-        var host = new Border { Width = 64, Height = 64, HorizontalAlignment = HorizontalAlignment.Center };
-        Draw(host, kind);
-        var label = PurchaseStyle.Label(title, 17, PurchaseStyle.Text, strong: true);
+        label.Text = waiting;
+        label.MinHeight = 48;
         label.TextAlignment = TextAlignment.Center;
         AutomationProperties.SetAutomationId(label, "purchase-result");
-        var column = new StackPanel { Spacing = 18, Padding = new Thickness(0, 40, 0, 40) };
+        var column = new StackPanel { Spacing = 18, VerticalAlignment = VerticalAlignment.Center };
         column.Children.Add(host);
         column.Children.Add(label);
-        return column;
+        Element = column;
+        var layers = SkydiveMotion.VisualOf(host).Compositor.CreateContainerVisual();
+        layers.Size = new Vector2(64);
+        layers.Children.InsertAtTop(Arc(host, 64, 3.5f, PurchaseStyle.Orange));
+        ElementCompositionPreview.SetElementChildVisual(host, layers);
+    }
+
+    /// <summary>The order's end: the ring closes over the turning arc, which leaves under it, and the words change.</summary>
+    public void Settle(Kind kind, string title)
+    {
+        label.Text = title;
+        PurchaseStyle.Settle(label);
+        var layers = (ContainerVisual)ElementCompositionPreview.GetElementChildVisual(host);
+        var arc = layers.Children.First();
+        layers.Children.InsertAtTop(Outcome(kind));
+        if (!SkydiveMotion.Enabled) { layers.Children.Remove(arc); return; }
+        var fade = arc.Compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(1, 0);
+        fade.Duration = TimeSpan.FromSeconds(0.2);
+        fade.DelayTime = TimeSpan.FromSeconds(0.12);
+        arc.StartAnimation("Opacity", fade);
     }
 
     /// <summary>The turning ring of a wait. Still while motion is off.</summary>
@@ -206,9 +224,8 @@ internal static class PurchaseResult
         return shapes;
     }
 
-    static void Draw(UIElement host, Kind kind)
+    ShapeVisual Outcome(Kind kind)
     {
-        if (kind == Kind.Waiting) { ElementCompositionPreview.SetElementChildVisual(host, Arc(host, 64, 3.5f, PurchaseStyle.Orange)); return; }
         var compositor = SkydiveMotion.VisualOf(host).Compositor;
         var shapes = compositor.CreateShapeVisual();
         shapes.Size = new Vector2(64);
@@ -217,12 +234,12 @@ internal static class PurchaseResult
         ring.Center = new Vector2(32);
         ring.Radius = new Vector2(30);
         shapes.Shapes.Add(Stroke(compositor, ring, ink));
-        ElementCompositionPreview.SetElementChildVisual(host, shapes);
         var mark = compositor.CreatePathGeometry(new CompositionPath(Mark(kind == Kind.Expired)));
         shapes.Shapes.Add(Stroke(compositor, mark, ink));
-        if (!SkydiveMotion.Enabled) return;
+        if (!SkydiveMotion.Enabled) return shapes;
         Trace(ring, 0.56f, 0);
-        Trace(mark, 0.36f, 0.36f);
+        Trace(mark, 0.36f, 0.3f);
+        return shapes;
     }
 
     static CompositionSpriteShape Stroke(Compositor compositor, CompositionGeometry geometry, CompositionBrush ink, float thickness = 3.5f)

@@ -497,6 +497,10 @@
   <data name="Account_PickAgain" xml:space="preserve"><value>Choose a plan again</value></data>
   <data name="Account_Done" xml:space="preserve"><value>Done</value></data>
   <data name="Account_OrderExpired" xml:space="preserve"><value>This order passed its payment deadline. Choose a plan again.</value></data>
+  <data name="Account_PayFailed" xml:space="preserve"><value>The payment page did not open. Please try again.</value></data>
+  <data name="Account_PlansFailed" xml:space="preserve"><value>The plans did not load. Close this page and open it again.</value></data>
+  <data name="Account_SwitchDrops" xml:space="preserve"><value>Switching plans starts a new 30 days today; the {1} days left on {0} are not kept.</value></data>
+  <data name="Account_SwitchDropsDay" xml:space="preserve"><value>Switching plans starts a new 30 days today; the 1 day left on {0} is not kept.</value></data>
   <data name="Account_PayMethod" xml:space="preserve"><value>Payment method</value></data>
   <data name="Account_Card" xml:space="preserve"><value>Card</value></data>
   <data name="Account_CardDetail" xml:space="preserve"><value>Card and more, on Stripe</value></data>

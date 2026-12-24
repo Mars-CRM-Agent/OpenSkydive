@@ -497,6 +497,10 @@
   <data name="Account_PickAgain" xml:space="preserve"><value>重新选择套餐</value></data>
   <data name="Account_Done" xml:space="preserve"><value>完成</value></data>
   <data name="Account_OrderExpired" xml:space="preserve"><value>本次订单已超过付款时限，请重新选择套餐。</value></data>
+  <data name="Account_PayFailed" xml:space="preserve"><value>付款页没有打开，请重试。</value></data>
+  <data name="Account_PlansFailed" xml:space="preserve"><value>套餐没有加载出来，请关闭后重新打开。</value></data>
+  <data name="Account_SwitchDrops" xml:space="preserve"><value>换成其他套餐会从今天起重新计 30 天，{0} 剩余的 {1} 天不保留。</value></data>
+  <data name="Account_SwitchDropsDay" xml:space="preserve"><value>换成其他套餐会从今天起重新计 30 天，{0} 剩余的 1 天不保留。</value></data>
   <data name="Account_PayMethod" xml:space="preserve"><value>支付方式</value></data>
   <data name="Account_Card" xml:space="preserve"><value>银行卡</value></data>
   <data name="Account_CardDetail" xml:space="preserve"><value>银行卡等方式，在 Stripe 页面完成</value></data>
