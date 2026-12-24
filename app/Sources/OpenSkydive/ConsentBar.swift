@@ -46,6 +46,7 @@ struct ConsentButtons: View {
             Button { answer(false) } label: {
                 label("xmark", "Decline")
                     .contentShape(Capsule())
+                    .consentBacking(true, in: Capsule())
                     .darkGlass(in: Capsule())
             }
             .buttonStyle(.plain)
@@ -64,5 +65,14 @@ struct ConsentButtons: View {
         .padding(.horizontal, Pill.inset)
         .frame(maxWidth: .infinity)
         .frame(height: Pill.height)
+    }
+}
+
+extension View {
+    /// Over a light wallpaper or a white window the bar's glass turns pale (in the dark appearance too), and white text
+    /// on it falls to about 1.8:1. While a question waits, the question line and Decline get a dark fill over the glass,
+    /// so a payment or deletion question reads at well over 4.5:1 whatever is behind it. Other states keep the glass.
+    func consentBacking<S: Shape>(_ on: Bool, in shape: S) -> some View {
+        background { if on { shape.fill(Color(white: 0.16, opacity: 0.86)) } }
     }
 }

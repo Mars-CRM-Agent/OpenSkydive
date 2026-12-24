@@ -42,6 +42,7 @@ struct HUDView: View {
         .padding(.leading, 22)
         .padding(.trailing, 8)
         .frame(width: 560, height: 56)
+        .consentBacking(model.consent != nil, in: Capsule())
         // Dark grey liquid glass; light text on it whatever the system appearance.
         .darkGlass(in: Capsule())
         .overlay { if model.isListening { VoiceGlow(shape: Capsule(), levels: model.levels) } }
