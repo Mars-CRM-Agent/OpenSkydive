@@ -8,7 +8,8 @@
 // setup -> park its windows in the recorded region -> readback must fail -> record -> tool.start
 // (t0 = Return, or the POST for OpenSkydive) -> readback every 2 s until it passes or the
 // timeout (180 s; 4 s after the tool says it is done) -> stop the tool -> 3.5 s tail -> stop
-// recording -> reset, restore -> append a row to <out>/results.json and write a contact sheet.
+// recording -> reset, restore -> transcode the recording (lib/take-cleanup.js: the test machine is restored
+// first) -> append a row to <out>/results.json and write a contact sheet.
 // Pass is the scenario's own readback, never the tool's answer; ms runs from t0 to the start of
 // the readback that passed. --rehearse does everything up to typing the prompt, then clears it:
 // no recording, no Return, no row.
@@ -25,6 +26,7 @@ import { Recorder } from "./lib/recorder.js";
 import { appendRow, outDir } from "./lib/results.js";
 import { loadScenario } from "./lib/scenarios.js";
 import { requeueEnv } from "./lib/requeue-guard.js";
+import { onInterrupt, takeCleanup } from "./lib/take-cleanup.js";
 import { contactSheet } from "./lib/sheet.js";
 import { sleep } from "./lib/sh.js";
 
@@ -70,21 +72,10 @@ async function main() {
     rmSync(saved, { force: true });
   }
 
-  const cleanup = async () => {
-    if (live.done) return;
-    live.done = true;
-    const errors = [];
-    const step = async (name, f) => { try { await f(); } catch (e) { errors.push(`${name}: ${e.message}`); } };
-    if (live.running) await step("stop", () => tool.stop());
-    if (live.rec) await step("recorder", async () => { live.result = await live.rec.stop(); });
-    await step("reset", () => scenario.reset());
-    await step("disarm", () => tool.disarm());
-    await step("unsilence", () => unsilence(live.undo));
-    if (live.state) errors.push(...(await restore(live.state)));
-    if (errors.length) row.cleanup_errors = errors;
-    else rmSync(saved, { force: true });
-  };
-  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { row.error = `interrupted (${sig})`; await cleanup(); process.exit(130); });
+  const cleanup = takeCleanup({ live, row, tool, scenario, unsilence, restore, done: () => rmSync(saved, { force: true }) });
+  // A signal, also one during the normal end below, waits for that same end before it exits 130.
+  const interrupted = onInterrupt({ live, row, cleanup });
+  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => interrupted(sig));
 
   try {
     live.undo = await silence(family);
@@ -135,6 +126,8 @@ async function main() {
   } finally {
     await cleanup();
   }
+  // The signal handler prints the row and exits 130; an interrupted take is never appended as a result.
+  if (live.interrupted) return new Promise(() => {});
   if (rehearse) {
     delete row.maskRects;
     console.log(JSON.stringify({ rehearse: row.error ? "failed" : "ok", ...row }, null, 1));
@@ -192,12 +185,13 @@ async function record(scenario, tool, file, dir, row, live) {
   if (tool.stats) row.tool_stats = await tool.stats().catch(() => null);
   await watch.sample(Date.now() - t0);
   if (follow) { await follow.sample(Date.now() - t0); row.followed = follow.moved(); }
-  const r = await live.rec.stop();
-  live.rec = null;
-  Object.assign(row, { pass: Boolean(passAt), ms: endAt - t0, detail: last?.detail ?? null, file,
-    t0_offset_s: +((t0 - r.startWall) / 1000).toFixed(3), end_offset_s: +((endAt - r.startWall) / 1000).toFixed(3),
-      frames: r.frames, duration_s: r.duration, recorder: r.backend, recording_short_s: r.short_s, dirty: watch.dirty(),
+  // The capture ends here; the transcode waits until cleanup has restored the test machine (lib/take-cleanup.js).
+  await live.rec.end();
+  Object.assign(row, { pass: Boolean(passAt), ms: endAt - t0, detail: last?.detail ?? null, file, dirty: watch.dirty(),
     readback_ms: passReadMs, readback_ms_max: maxReadMs, poll_ms: POLL_MS });
+  live.fill = (r) => Object.assign(row, {
+    t0_offset_s: +((t0 - r.startWall) / 1000).toFixed(3), end_offset_s: +((endAt - r.startWall) / 1000).toFixed(3),
+    frames: r.frames, duration_s: r.duration, recorder: r.backend, recording_short_s: r.short_s });
     if (!passAt) row.failure = doneAt ? "the tool finished but the readback did not pass" : `no pass within ${timeoutS} s`;
 }
 

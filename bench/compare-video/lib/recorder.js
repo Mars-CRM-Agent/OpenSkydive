@@ -99,19 +99,34 @@ export class Recorder {
 
   // Stops (screencapture through its guard; ffmpeg on its own `q`), then finishes the file.
   async stop() {
-    if (!this.proc) return this.result();
-    if (this.backend === "sck") return this.stopSck();
+    await this.end();
+    return this.complete();
+  }
+
+  // Ends the capture only: nothing after this is recorded. The transcode is `complete`, which a take runs after
+  // the device and screen are restored, so a long transcode never keeps the test machine changed.
+  async end() {
+    if (!this.proc || this.ended) return;
+    this.ended = true;
+    if (this.backend === "sck") return this.endSck();
     if (this.proc.exitCode === null) {
       try { this.proc.stdin.write("q"); this.proc.stdin.end(); } catch { /* closing */ }
       const waited = (ms) => Promise.race([this.exited, new Promise((ok) => setTimeout(() => ok(null), ms))]);
       if (!(await waited(15000))) { this.proc.kill("SIGINT"); if (!(await waited(5000))) this.proc.kill("SIGKILL"); }
       await this.exited;
     }
+  }
+
+  // Transcodes what `end` left (ScreenCaptureKit only; avfoundation's ffmpeg wrote the file itself), then reports it.
+  async complete() {
+    const pending = this.pending;
+    this.pending = null;
+    if (pending) await this.finish(pending.stopAt, pending.how);
     return this.result();
   }
 
   // Asks the guard to stop screencapture, reads its report, and fails on a recording replayd still writes.
-  async stopSck() {
+  async endSck() {
     const stopAt = Date.now();
     if (this.proc.exitCode === null && this.proc.signalCode === null) this.proc.kill("SIGINT");
     let timer;
@@ -129,8 +144,7 @@ export class Recorder {
     if (report.leaked.length) {
       throw new Error(`recorder: replayd is still writing this take's recording after ${how}: ${report.leaked.join(", ")} (replayd left running; other recordings use it)`);
     }
-    await this.finish(stopAt, how);
-    return this.result();
+    this.pending = { stopAt, how };
   }
 
   // Raw ScreenCaptureKit file -> constant 30 fps HEVC with the masks, on VideoToolbox.
