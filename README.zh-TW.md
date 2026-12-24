@@ -9,10 +9,10 @@
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933" alt="Node.js 20+">
   <img src="https://img.shields.io/badge/MCP-HTTP%20%26%20stdio-111827" alt="MCP: HTTP & stdio">
   <img src="https://img.shields.io/badge/macOS-14%2B-000000" alt="macOS 14+">
-  <img src="https://img.shields.io/badge/Windows%2011-preview-0078D6" alt="Windows 11 預覽版">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6" alt="Windows 10 | 11">
 </p>
 
-<p align="center"><b>macOS</b>（已推出）· <b>Windows 11</b>（預覽版）· 適用任何 AI agent 的 MCP 電腦操作</p>
+<p align="center"><b>macOS</b>（已推出）· <b>Windows</b>（已推出）· 適用任何 AI agent 的 MCP 電腦操作</p>
 
 <p align="center"><img src="docs/images/demo-jianying-five-cursors-zh-tw.gif" width="720" alt="五個帶名字的指標把素材放上剪映時間軸，鏡頭拉近到五個指標同時拖動片段，再拉回全景"><br><sub>在指令列輸入：「請用五個滑鼠，幫我把昨天剪的片子在剪映裡重新剪一遍」。五個指標（人聲、音樂、音效、轉場音、點綴音）把素材放上同一條時間軸；拉近的特寫是五個指標同時拖動片段，原速播放。真實 Retina 2× 錄影，前半段已加速。</sub></p>
 
@@ -107,7 +107,7 @@
 
 # OpenSkydive
 
-**平台：** macOS（已推出）和 Windows 11（預覽版）；Linux 規劃中。詳見[支援的平台](#支援的平台)。
+**平台：** macOS 和 Windows 10（19041+）/ 11 都已推出；Linux 規劃中。詳見[支援的平台](#支援的平台)。
 
 **讓任何 AI agent 都能快速操作電腦。** agent 每個意圖只需一次 MCP 呼叫，等待在本機完成，所有操作都在背景進行。
 視覺模型由你選擇：本機模型、開放權重模型或串流模型都可以。
@@ -126,7 +126,7 @@ agent 一次送出完整計畫，例如「點這三個按鈕，然後等顯示�
 - **視覺模型自由選擇。** 任何支援影像輸入的 OpenAI 相容端點皆可：本機 Qwen4、Ollama、LM Studio、vLLM、llama.cpp
   或雲端閘道。開啟串流輸出後，座標一出來就立即點擊。
 - **內建 macOS 執行器。** 只需要「輔助使用」和「螢幕錄製」兩項權限，不需要 ChatGPT 或 Codex 應用程式、帳號或登入。
-- **macOS 應用程式（預覽版）。** 選單列與 Dock、權限引導、設定和指令列（預設 Ctrl+Space 開啟和收起）。可以用中文或英文輸入或說出指令：
+- **macOS 應用程式。** 選單列與 Dock、權限引導、設定和指令列（預設 Ctrl+Space 開啟和收起）。可以用中文或英文輸入或說出指令：
   在任何地方輕按左 Ctrl 開始說話，或按住左 Ctrl 說完放開；Ctrl+Option+Esc 隨時停止。三個快速鍵都可以在設定裡修改。
 - **內建 agent。** 指令列在本機或開放模型上執行自己的規劃器，即時串流顯示進度；送一則新訊息即可改變方向，也可隨時停止。
 - **即時畫面串流至 Gemini Live。** 搭配 Gemini Live 模型時，agent 正在操作的視窗會在執行期間即時串流至模型工作階段，讓模型邊操作邊看到應用程式變化。
@@ -138,7 +138,7 @@ agent 一次送出完整計畫，例如「點這三個按鈕，然後等顯示�
 | 路徑 | 適用情境 | 包含內容 |
 |---|---|---|
 | **macOS 桌面應用程式**（[下載](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive.dmg)） | macOS 日常使用（語音、HUD 與 MCP） | 已簽署並通過公證的 App、選單列、Ctrl+Space 指令列、自研輔助應用程式（`OpenSkydiveNative.app`）、本機 MCP 服務（`127.0.0.1:18790/mcp`）與內建 agent |
-| **Windows 11**（[安裝程式](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe) · 預覽版） | Windows 11 背景控制預覽 | 本機服務、MCP 端點、Rust UIA/Win32 輔助程式（`native-win/`，[契約](docs/windows-executor.md)）與 Antigravity 指令列決策器 |
+| **Windows 桌面應用程式**（[安裝程式](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe)） | Windows 10（19041+）和 11 上的背景控制 | 本機服務、MCP 端點、Rust UIA/Win32 輔助程式（`native-win/`，[契約](docs/windows-executor.md)）與 Antigravity 指令列決策器 |
 | **無介面 CLI / 原始碼**（`openskydive serve` / `mcp`） | 開發者將 OpenSkydive 接入現有 agent | HTTP（`127.0.0.1:18790/mcp`）與 stdio MCP 服務，自備本機或 OpenAI 相容視覺模型，無需帳號 |
 | **選用託管方案**（[定價](https://openskydive.bot/pricing.html?utm_source=github&utm_medium=readme)） | 免本機 GPU 或設定 API 金鑰 | 託管視覺模型點數、去敏客服記錄檔上傳與選用跨 Mac 記憶；所有方案透過 MCP 接入 agent 均免費 |
 
@@ -199,10 +199,10 @@ agent 就會把它帶到前面（必要時先啟動），讓你看清每一步�
 
 | | OpenSkydive | ChatGPT 應用程式執行環境 | agent-desktop（2 萬+ 星） |
 |---|---|---|---|
-| 通過次數 | 35/35 | 34/35 | 33/35 |
+| 通過次數 | 35/35 | 34/35 | 35/35 |
 | 三者中最快的任務數（共 7 個） | 6 | 0 | 1（Finder 捲動） |
 | 移動滑鼠游標或切換前景應用程式 | 從不 | 從不 | 從不 |
-| 工作時額外增加的系統事件監聽 | 0 到 1 | 0 到 3 | 0 |
+| 工作時額外增加的系統事件監聽 | 0 | 1 到 6 | 0 |
 | 按像素座標點擊 | 背景完成 | 背景完成 | 支援無介面的視窗內座標點擊；拖曳、懸停和滾輪需要 `--headed`，會移動滑鼠游標 |
 | 按文字描述找目標 | 內建（`locate_click`，任意視覺模型） | 不支援，由 agent 自己的模型看截圖 | 不支援，由 agent 自己讀介面樹 |
 | 依賴 | 自帶輔助應用程式 | ChatGPT 桌面應用程式 | 命令列工具 |
@@ -256,8 +256,8 @@ OpenSkydive 不借用其他產品的執行環境，macOS 核心在本儲存庫�
 
 | 作業系統 | 狀態 |
 |---|---|
-| macOS | 已可用：服務、MCP 端點、原生執行器；選單列應用程式和指令列為預覽版 |
-| Windows 11 | 預覽版：服務、MCP 端點和原生執行器（`native-win/`，[契約](docs/windows-executor.md)）；傳統 Win32、檔案總管和 XAML 應用程式可在背景操作；Chromium 和 Electron 應用程式回傳 `needs-focus`；尚無桌面應用程式 |
+| macOS | 已可用：服務、MCP 端點、原生執行器，以及選單列應用程式和指令列 |
+| Windows 10（19041+）和 11 | 已可用：服務、MCP 端點和原生執行器（`native-win/`，[契約](docs/windows-executor.md)）；傳統 Win32、檔案總管和 XAML 應用程式可在背景操作；Chromium 和 Electron 應用程式在開放偵錯連接埠時走 CDP，否則短暫聚焦後交還前景；終端機和密碼管理器回傳 `needs-focus`；桌面應用程式（系統匣、指令列、設定），依使用者安裝 |
 | Linux | 規劃中，使用同一套執行器介面（`src/executor/`） |
 
 | Agent | 類型 | 狀態 |
@@ -306,7 +306,7 @@ HUD（macOS 應用程式） ── POST /agent、/agent/steer、/agent/stop · G
 OpenSkydive 應用程式服務 ── 依應用程式分道 + 全域前景通道 ── 每次請求後 js_reset
    ├─ Agent：執行於任意支援工具呼叫的對話模型上的規劃迴圈；支援串流、中斷與改向
    ├─ Engine：執行計畫與本機等待（ax_contains / ax_absent / screen_changed / vision）
-   ├─ Executor：背景擷取與輸入（目前支援 macOS 與 Windows 11 預覽）
+   ├─ Executor：背景擷取與輸入（目前支援 macOS 與 Windows）
    └─ Vision：任意 OpenAI 相容模型；串流輸出支援提前停止
 ```
 
@@ -328,7 +328,7 @@ node bin/openskydive.js serve           # 啟動應用程式服務 http://127.0.
 node test/e2e-http.js                   # 在計算機上做端對端檢查（macOS）
 ```
 
-在 Windows 11 上，可下載 [OpenSkydive-Setup.exe](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe)，或先從原始碼建置一次 helper，然後在桌面工作階段中以一般權限執行同樣的指令（不要透過 SSH：非互動工作階段看不到任何視窗）。設定檔在 `%APPDATA%\OpenSkydive\config.json`，記錄檔和狀態在 `%LOCALAPPDATA%\OpenSkydive`。
+在 Windows 10（19041+）或 11 上，可下載 [OpenSkydive-Setup.exe](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe)，或先從原始碼建置一次 helper，然後在桌面工作階段中以一般權限執行同樣的指令（不要透過 SSH：非互動工作階段看不到任何視窗）。設定檔在 `%APPDATA%\OpenSkydive\config.json`，記錄檔和狀態在 `%LOCALAPPDATA%\OpenSkydive`。
 
 ```powershell
 cd native-win; cargo build --release; cd ..   # 產生 native-win\target\release\openskydive-native.exe
@@ -428,7 +428,7 @@ HTTP API、事件、agent 設定與多目標定位詳見 [docs/built-in-agent.md
 - [視覺模型設定](docs/models.md) — 本機 Qwen4、Ollama、LM Studio、OpenRouter 與座標約定
 - [中轉站接入](docs/relay-providers.md) — OpenAI 格式或 Anthropic 格式的中轉站：在設定中或讓 Agent 透過 MCP 新增、測試、切換和失敗切換
 - [macOS 原生執行器](docs/native-executor.md) — `OpenSkydiveNative.app` 架構與已知例外
-- [Windows 11 執行器](docs/windows-executor.md) — `openskydive-native.exe` 契約與目前限制
+- [Windows 執行器](docs/windows-executor.md) — `openskydive-native.exe` 契約與目前限制
 - [帳號與託管方案](docs/account.md) — 登入流程、裝置權杖、記錄檔上傳與伺服器 API
 - [使用成本（US$1 / ¥10 能用多久）](docs/usage-cost.md) — 託管模型與自備 API key 實測活躍時長
 - [執行追蹤](docs/run-traces.md) 與 [用量記錄](docs/usage-log.md) — 除錯執行過程與檢視活動記錄

@@ -10,7 +10,7 @@ import { findStartApp } from "./win32-apps.js";
 
 export const HELPER = "openskydive-native.exe";
 
-export function win32Platform({ env = process.env, home = homedir(), user = safeUser(), spawn = nodeSpawn, run = execFile, runSync = execFileSync } = {}) {
+export function win32Platform({ env = process.env, home = homedir(), user = safeUser(), pid = process.pid, spawn = nodeSpawn, run = execFile, runSync = execFileSync } = {}) {
   const local = env.LOCALAPPDATA || path.join(home, "AppData", "Local");
   const roaming = env.APPDATA || path.join(home, "AppData", "Roaming");
   const stateDir = () => path.join(local, "OpenSkydive");
@@ -45,11 +45,20 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
       return [path.join(serviceRoot, "native-win", "target", "release", HELPER), path.join(local, "Programs", "OpenSkydive", HELPER)];
     },
 
-    // Detached, hidden and unref'd: the helper outlives the service and never shows a console.
+    // Detached, hidden and unref'd so it never shows a console or blocks the event loop;
+    // OPENSKYDIVE_OWNER_PID tells the helper to exit as soon as this service (or its hosting app)
+    // ends, crashes or is force-killed, so it never lingers holding its executable locked.
     // A non-default pipe reaches the helper as OPENSKYDIVE_NATIVE_SOCK.
     launchHelper(exe, { socket } = {}) {
       return new Promise((ok, fail) => {
-        const extra = socket && socket !== `\\\\.\\pipe\\openskydive-native-${user}` ? { OPENSKYDIVE_NATIVE_SOCK: socket } : {};
+        const owners = [];
+        if (Number.isInteger(pid) && pid > 0) owners.push(String(pid));
+        const appPid = String(env.OPENSKYDIVE_APP_PID ?? "").trim();
+        if (/^[1-9]\d*$/.test(appPid) && !owners.includes(appPid)) owners.push(appPid);
+        const extra = {
+          ...(owners.length ? { OPENSKYDIVE_OWNER_PID: owners.join(",") } : {}),
+          ...(socket && socket !== `\\\\.\\pipe\\openskydive-native-${user}` ? { OPENSKYDIVE_NATIVE_SOCK: socket } : {}),
+        };
         let child;
         try {
           child = spawn(exe, [], { detached: true, windowsHide: true, stdio: "ignore", env: { ...env, ...extra } });

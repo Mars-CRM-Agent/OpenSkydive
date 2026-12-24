@@ -13,8 +13,12 @@ OpenSkydive device token that can do the calls below and nothing else, and that 
 ## Sign-in
 
 1. The app asks the local service for a sign-in URL (`POST /account/login`).
-2. The service makes a random `state` and a PKCE verifier, keeps both in memory for 10 minutes, and answers
-   `https://marsdata.ai/openskydive/connect?state=<state>&code_challenge=<S256>&redirect_uri=http://127.0.0.1:<port>/account/callback&device=<host name>`.
+2. The service makes a random `state` and a PKCE verifier, keeps both for 24 hours in `<state dir>/sign-in.json`, mode
+   0600 (`src/account/links.js`), and answers
+   `https://marsdata.ai/openskydive/connect?state=<state>&code_challenge=<S256>&redirect_uri=http://127.0.0.1:<port>/account/callback&device=<host name>&expires_in=86400`.
+   A first sign-up can take longer than a few minutes and the service can restart meanwhile, so a link survives both.
+   Each link works once; the 20 newest are kept. `expires_in` tells the page how long the link lives, in seconds; the
+   page takes a link without it (v0.1.52 and earlier) as living 10 minutes.
 3. The app opens that URL in the default browser. The page signs the user in with the website's normal
    sign-in if needed, shows "Connect OpenSkydive on <device>?" and, on approval, redirects the browser to
    `redirect_uri?code=<one-time code>&state=<state>`. The code lives 5 minutes and works once. Cancel sends
@@ -41,8 +45,9 @@ each way it can stop, one line each, without the code, verifier, state or e-mail
 | Service log | Meaning | `sign_in` event `error_code` |
 |---|---|---|
 | `sign-in link opened N s ago never came back` | a newer link opened 20 s or more later: the browser never reached `127.0.0.1:<port>` | `timeout` |
-| `sign-in link expired after N min` | the same, found when the 10-minute link expired; the service also reports it to the server (below) | `timeout` |
-| `sign-in failed at link: bad_state` | the link is unknown (the service restarted after it opened; the log gives the uptime) or expired | `not_found` |
+| `sign-in link still open after N min` | the browser has not come back after 10 minutes; the link still works, and the service reports it to the server (below) | `timeout` |
+| `sign-in link expired after N min` | a link nobody came back to was dropped after 24 hours | `timeout` |
+| `sign-in failed at link: bad_state` | the link is unknown (used already, or opened by another computer or another OpenSkydive; the log gives the uptime) or older than 24 hours | `not_found` |
 | `sign-in failed at website` | the user cancelled, or the website sent no code | `aborted` |
 | `sign-in failed at network: unreachable … (3 tries)` | the browser came back but the service could not reach the server in three tries (see Proxy and below); the page tells the user | `other` |
 | `sign-in failed at exchange` | the server refused the code | `invalid_args` |
@@ -62,10 +67,10 @@ A failed callback page also reports to the server from the browser, which often 
 one-time code from the callback URL, which the server issued to this browser and burns on receipt; `challenge` is
 the link's PKCE challenge, sent when the service still knew the link. A finished sign-in sends nothing.
 
-A link whose browser never came back has no callback page to report it, so the service reports it itself when the
-link's 10-minute life runs out (`SignInLog.watch`): `POST /api/openskydive/signin/report` with
-`{challenge, stage: "link", error: "no_return", version, os}`. The life outlasts the code's 5 minutes, so the report
-only burns a code that could no longer be exchanged. The server then knows the browser never reached
+A link whose browser never came back has no callback page to report it, so the service reports it itself 10 minutes
+after it opened (`SignInLog.watch`): `POST /api/openskydive/signin/report` with
+`{challenge, stage: "link", error: "no_return", version, os}`. The link keeps working
+afterwards. The server then knows the browser never reached
 `127.0.0.1:<port>` (a blocked or closed tab, or a security tool on the loopback), as distinct from a service that
 never reached the server (no install row) or a callback page that failed.
 
@@ -255,6 +260,23 @@ hosted-model usage, 1 credit = US$0.01: Starter 300, Pro 4,500, Max 18,000. The 
 `Mars-1.8 Ember` (default), `Mars-2.0 Flare` and `Mars-2.0 Blaze`, all with thinking level `low` unless the user
 picks another. Model ids are these product names: the gateway maps each to the model behind it, and no response
 names the vendor or its model id.
+
+### Purchase page
+
+Every way to buy in the apps (Settings > Account, the credits strip's Plans, `openskydive://plans`) opens one page
+(`AccountPlansSheet.swift`, `PurchaseDialog.cs`): plan tabs, the picked plan's card, the payment ways and one pay button.
+During the free trial the trial button leads and paying is the quiet second one. After the payment page opens the same
+page waits for the order, then shows it paid or expired. Colours follow the website; motion follows Mars CRM's
+subscribe page and stops under the system's Reduce Motion. The two apps keep the same layout, copy and timing.
+
+- The page keeps one height while it goes from choosing to waiting to paid: the old content fades out before the new one
+  fades in, and the pay button stays where it is. The macOS window appears once the account is known, so it never resizes
+  in view.
+- A failed checkout says so in the interface's language in the line under the button. The service's own message is
+  English and is never shown.
+- Another plan than the running one starts a new 30 days, and the days left are lost. The page says so above the pay
+  button, as the website's order does: the payment page that opens next does not.
+- The card's flame and its benefit icons are the website's plan card (`site/pricing-field.js`, `site/pricing.css`).
 
 ### Payment
 

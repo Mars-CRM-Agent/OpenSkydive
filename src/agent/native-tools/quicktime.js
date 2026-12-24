@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { asq, exec, osascript } from "./sh.js";
+import { COLORS, firstColorTime, rawFramesOf } from "./quickfind.js";
 
 const QT = "com.apple.QuickTimePlayerX";
 const QUICKTIME_RE = /\bquicktime\b|视频|影片|帧|\b(video|movie|clip|frame|scrub|seek)\b/i;
@@ -45,7 +46,8 @@ function findFfmpeg() {
   return "ffmpeg";
 }
 
-export async function runQuickTime(args = {}, { run = exec } = {}) {
+export async function runQuickTime(args = {}, ctx = {}) {
+  const { run = exec } = ctx;
   const action = String(args.action ?? "").toLowerCase();
 
   if (action === "info") {
@@ -108,5 +110,26 @@ export async function runQuickTime(args = {}, { run = exec } = {}) {
     }
   }
 
-  return { text: "error: action must be info, seek, or sample_frames" };
+  // find_color (merged steps, merge.js): scan locally for the first frame of a colour, seek there, pause.
+  if (action === "find_color") {
+    const color = String(args.color ?? "").toLowerCase();
+    if (!COLORS.includes(color)) return { text: `error: color must be one of ${COLORS.join(", ")}` };
+    const info = await qtDocInfo(run);
+    if (!info) return { text: "error: no open document in QuickTime Player" };
+    if (!info.file || !existsSync(info.file)) return { text: "error: QuickTime document has no readable local file path; use sample_frames instead" };
+    const start = Math.max(0, Number.isFinite(Number(args.start)) ? Number(args.start) : 0);
+    const end = Math.min(info.duration, Number.isFinite(Number(args.end)) ? Number(args.end) : info.duration);
+    const t = await (ctx.firstColorTime ?? firstColorTime)(color, { start, end, frames: rawFramesOf(findFfmpeg(), info.file) });
+    if (t == null) return { text: `ok: no ${color} frame in "${info.name}" between ${start.toFixed(2)}s and ${end.toFixed(2)}s; nothing was changed` };
+    const out = await osascript(`tell application id ${asq(QT)}
+      set d to document 1
+      pause d
+      set current time of d to ${t}
+      return (current time of d as text) & tab & (playing of d as text)
+    end tell`, 10000, run);
+    const [cur, playing] = out.split("\t");
+    return { text: `ok: QuickTime sought ${Number(cur).toFixed(3)}s, the first ${color} frame of "${info.name}" (playing=${playing})` };
+  }
+
+  return { text: "error: action must be info, seek, sample_frames or find_color" };
 }

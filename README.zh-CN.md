@@ -9,10 +9,10 @@
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933" alt="Node.js 20+">
   <img src="https://img.shields.io/badge/MCP-HTTP%20%26%20stdio-111827" alt="MCP: HTTP & stdio">
   <img src="https://img.shields.io/badge/macOS-14%2B-000000" alt="macOS 14+">
-  <img src="https://img.shields.io/badge/Windows%2011-preview-0078D6" alt="Windows 11 预览版">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6" alt="Windows 10 | 11">
 </p>
 
-<p align="center"><b>macOS</b>（已发布）· <b>Windows 11</b>（预览版）· 面向任何 AI agent 的 MCP 电脑操作</p>
+<p align="center"><b>macOS</b>（已发布）· <b>Windows</b>（已发布）· 面向任何 AI agent 的 MCP 电脑操作</p>
 
 <p align="center"><img src="docs/images/demo-jianying-five-cursors.gif" width="720" alt="五个带名字的指针把素材放上剪映时间线，特写里五个指针同时拖动片段"><br><sub>对命令栏说：“请你用五个鼠标，帮我把昨天的视频在剪映里重新剪辑一次”。五个指针同时处理一条时间线，特写为原速。真实录屏，取自两次运行，前半段已加速。</sub></p>
 
@@ -107,7 +107,7 @@
 
 # OpenSkydive
 
-**平台：** macOS（已发布）和 Windows 11（预览版）；Linux 在计划中。详见[支持的平台](#支持的平台)。
+**平台：** macOS 和 Windows 10（19041+）/ 11 都已发布；Linux 在计划中。详见[支持的平台](#支持的平台)。
 
 **让任何 AI agent 都能快速操作电脑。** agent 每个意图只需一次 MCP 调用，等待在本机完成，所有操作都在后台进行。
 视觉模型由你选择：本地模型、开放权重模型或流式模型都可以。
@@ -126,7 +126,7 @@ agent 一次发出完整计划，例如“点这三个按钮，然后等显示�
 - **视觉模型自由选择。** 任何支持图像输入的 OpenAI 兼容接口均可：本地 Qwen4、Ollama、LM Studio、vLLM、llama.cpp
   或云端网关。开启流式输出后，坐标一出来就立即点击。
 - **自带 macOS 执行器。** 只需要“辅助功能”和“屏幕录制”两项权限，不需要 ChatGPT 或 Codex 应用、账号或登录。
-- **macOS 应用（预览版）。** 菜单栏与 Dock、权限引导、设置和命令栏（默认 Ctrl+Space 打开和收起）。可以用中文或英文输入或说出指令：
+- **macOS 应用。** 菜单栏与 Dock、权限引导、设置和命令栏（默认 Ctrl+Space 打开和收起）。可以用中文或英文输入或说出指令：
   在任何地方轻按左 Ctrl 开始说话，或按住左 Ctrl 说完松开；Ctrl+Option+Esc 随时停止。三个快捷键都可以在设置里修改。
 - **内置 agent。** 命令栏在本地或开放模型上运行自己的规划器，实时流式显示进度；发一条新消息即可改变方向，也可随时停止。
 - **向 Gemini Live 推流实时画面。** 使用 Gemini Live 模型时，agent 正在操作的窗口会在运行期间实时推流到模型会话，模型能边操作边看到应用变化。
@@ -138,7 +138,7 @@ agent 一次发出完整计划，例如“点这三个按钮，然后等显示�
 | 路径 | 适用场景 | 包含内容 |
 |---|---|---|
 | **macOS 桌面应用**（[下载](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive.dmg)） | macOS 日常使用（语音、HUD 与 MCP） | 已签名并通过公证的应用、菜单栏、Ctrl+Space 命令栏、自研辅助应用（`OpenSkydiveNative.app`）、本地 MCP 服务（`127.0.0.1:18790/mcp`）与内置 agent |
-| **Windows 11**（[安装程序](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe) · 预览版） | Windows 11 后台控制预览 | 本地服务、MCP 接口、Rust UIA/Win32 辅助程序（`native-win/`，[契约](docs/windows-executor.md)）与 Antigravity 命令栏决策器 |
+| **Windows 桌面应用**（[安装程序](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe)） | Windows 10（19041+）和 11 上的后台控制 | 本地服务、MCP 接口、Rust UIA/Win32 辅助程序（`native-win/`，[契约](docs/windows-executor.md)）与 Antigravity 命令栏决策器 |
 | **无界面 CLI / 源码**（`openskydive serve` / `mcp`） | 开发者将 OpenSkydive 接入现有 agent | HTTP（`127.0.0.1:18790/mcp`）与 stdio MCP 服务，自带本地或 OpenAI 兼容视觉模型，无需账号 |
 | **可选托管套餐**（[价格](https://openskydive.bot/pricing.html?utm_source=github&utm_medium=readme)） | 无需本地显卡或配置 API Key | 托管视觉模型积分、脱敏客服日志上传与可选跨 Mac 记忆；所有套餐通过 MCP 接入 agent 均免费 |
 
@@ -199,10 +199,10 @@ agent 就会把它带到前面（必要时先启动），让你看清每一步�
 
 | | OpenSkydive | ChatGPT 应用运行时 | agent-desktop（2 万+ 星） |
 |---|---|---|---|
-| 通过次数 | 35/35 | 34/35 | 33/35 |
+| 通过次数 | 35/35 | 34/35 | 35/35 |
 | 三者中最快的任务数（共 7 个） | 6 | 0 | 1（访达滚动） |
 | 移动鼠标指针或切换前台应用 | 从不 | 从不 | 从不 |
-| 工作时额外增加的系统事件监听 | 0 到 1 | 0 到 3 | 0 |
+| 工作时额外增加的系统事件监听 | 0 | 1 到 6 | 0 |
 | 按像素坐标点击 | 后台完成 | 后台完成 | 支持无界面的窗口内坐标点击；拖拽、悬停和滚轮需要 `--headed`，会移动鼠标指针 |
 | 按文字描述找目标 | 内置（`locate_click`，任意视觉模型） | 不支持，由 agent 自己的模型看截图 | 不支持，由 agent 自己读界面树 |
 | 依赖 | 自带辅助应用 | ChatGPT 桌面应用 | 命令行工具 |
@@ -256,8 +256,8 @@ OpenSkydive 不借用其他产品的运行时，macOS 内核在本仓库中自�
 
 | 操作系统 | 状态 |
 |---|---|
-| macOS | 已可用：服务、MCP 接口、原生执行器；菜单栏应用和命令栏为预览版 |
-| Windows 11 | 预览版：服务、MCP 接口和原生执行器（`native-win/`，[契约](docs/windows-executor.md)）；经典 Win32、资源管理器和 XAML 应用可在后台操作；Chromium 和 Electron 应用返回 `needs-focus`；暂无桌面应用 |
+| macOS | 已可用：服务、MCP 接口、原生执行器，以及菜单栏应用和命令栏 |
+| Windows 10（19041+）和 11 | 已可用：服务、MCP 接口和原生执行器（`native-win/`，[契约](docs/windows-executor.md)）；经典 Win32、资源管理器和 XAML 应用可在后台操作；Chromium 和 Electron 应用在开放调试端口时走 CDP，否则短暂聚焦后交还前台；终端和密码管理器返回 `needs-focus`；桌面应用（托盘、命令栏、设置），按用户安装 |
 | Linux | 计划中，使用同一套执行器接口（`src/executor/`） |
 
 | Agent | 类型 | 状态 |
@@ -306,7 +306,7 @@ HUD（macOS 应用） ── POST /agent、/agent/steer、/agent/stop · GET /ev
 OpenSkydive 应用服务 ── 按应用分道 + 全局前台通道 ── 每次请求后 js_reset
    ├─ Agent：运行在任意支持工具调用的对话模型上的规划循环；支持流式、中断与改向
    ├─ Engine：执行计划与本地等待（ax_contains / ax_absent / screen_changed / vision）
-   ├─ Executor：后台截图与输入（当前支持 macOS 与 Windows 11 预览）
+   ├─ Executor：后台截图与输入（当前支持 macOS 与 Windows）
    └─ Vision：任意 OpenAI 兼容模型；流式输出支持提前停止
 ```
 
@@ -328,7 +328,7 @@ node bin/openskydive.js serve           # 启动应用服务 http://127.0.0.1:18
 node test/e2e-http.js                   # 在计算器上做端到端检查（macOS）
 ```
 
-在 Windows 11 上，可下载 [OpenSkydive-Setup.exe](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe)，或先从源码构建一次 helper，然后在桌面会话里以普通权限运行同样的命令（不要通过 SSH：非交互会话看不到任何窗口）。配置文件在 `%APPDATA%\OpenSkydive\config.json`，日志和状态在 `%LOCALAPPDATA%\OpenSkydive`。
+在 Windows 10（19041+）或 11 上，可下载 [OpenSkydive-Setup.exe](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe)，或先从源码构建一次 helper，然后在桌面会话里以普通权限运行同样的命令（不要通过 SSH：非交互会话看不到任何窗口）。配置文件在 `%APPDATA%\OpenSkydive\config.json`，日志和状态在 `%LOCALAPPDATA%\OpenSkydive`。
 
 ```powershell
 cd native-win; cargo build --release; cd ..   # 生成 native-win\target\release\openskydive-native.exe
@@ -428,7 +428,7 @@ HTTP API、事件、agent 设置与多目标定位详见 [docs/built-in-agent.md
 - [视觉模型配置](docs/models.md) — 本地 Qwen4、Ollama、LM Studio、OpenRouter 与坐标约定
 - [中转站接入](docs/relay-providers.md) — OpenAI 格式或 Anthropic 格式的中转站：在设置里或让 Agent 经 MCP 添加、测试、切换和失败切换
 - [macOS 原生执行器](docs/native-executor.md) — `OpenSkydiveNative.app` 架构与已知例外
-- [Windows 11 执行器](docs/windows-executor.md) — `openskydive-native.exe` 契约与当前限制
+- [Windows 执行器](docs/windows-executor.md) — `openskydive-native.exe` 契约与当前限制
 - [账户与托管套餐](docs/account.md) — 登录流程、设备令牌、日志上传与服务端 API
 - [使用成本（¥10 / US$1 能用多久）](docs/usage-cost.md) — 托管模型与自带 API key 实测活跃时长
 - [运行追踪](docs/run-traces.md) 与 [用量日志](docs/usage-log.md) — 排查运行过程与查看活动记录
