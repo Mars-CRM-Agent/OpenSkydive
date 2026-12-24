@@ -10,8 +10,13 @@
 //   - High-risk apps (password managers, terminals, consent UI; highrisk.js) are never raised: nothing is
 //     driven there anyway, and raising one would show its contents.
 //   - Raising is the only thing done here: approvals, payment, delete and publish questions run as before.
-// `deps` (tests): front() -> {name, bundle?} | null, raise(app) -> Promise, highRisk(app) -> Promise<hit|null>.
+// `deps` (tests): front() -> {name, bundle?} | null, raise(app) -> Promise, highRisk(app) -> Promise<hit|null>,
+// resolve(name, app) -> the app the tool will really act on (a generic "browser" is the default browser, browser.js).
 import { highRiskApp } from "../executor/highrisk.js";
+import { isGenericBrowser, whichBrowser } from "./browser.js";
+
+// "browser" / 浏览器 names no app: the tool acts on the default (or the one open) browser, so that one is shown.
+const resolveApp = async (name, app) => (isGenericBrowser(app) ? (await whichBrowser(name)).app ?? null : app);
 
 // Tools that act on `args.app` and so show it (open_app starts it; observe reads it before the next step).
 const SHOWS = new Set(["open_app", "activate_app", "observe", "click", "type_text", "press_key", "scroll", "wait_for", "fill_password"]);
@@ -30,8 +35,8 @@ export function isApp(front, app) {
 const isSelf = (front) => !!front && [front.name, front.bundle, front.exe].some((x) => x && SELF.test(String(x).trim()));
 
 export class Stage {
-  constructor({ front, raise, highRisk = (app) => highRiskApp(app), log = () => {} } = {}) {
-    Object.assign(this, { front, raise, highRisk, log });
+  constructor({ front, raise, highRisk = (app) => highRiskApp(app), resolve = resolveApp, log = () => {} } = {}) {
+    Object.assign(this, { front, raise, highRisk, resolve, log });
     this.shown = null; // the app this run brought to the front last
     this.yielded = false; // the user took the front: background from here on
   }
@@ -41,9 +46,12 @@ export class Stage {
 
   /** Before a tool call: brings its app to the front when it is not there. Never throws, never refuses. */
   async before(name, args = {}) {
-    const app = typeof args?.app === "string" ? args.app.trim() : "";
-    if (!SHOWS.has(name) || !app || this.yielded) return null;
+    const said = typeof args?.app === "string" ? args.app.trim() : "";
+    if (!SHOWS.has(name) || !said || this.yielded) return null;
+    let app = said;
     try {
+      app = await this.resolve(name, said);
+      if (!app) return null;
       if (await this.highRisk(app)) return null;
       const now = await this.front();
       if (isApp(now, app)) { this.shown = app; return null; }
