@@ -31,7 +31,7 @@ export function bare(text) {
 /** false: turn spoken feedback off; true: on; null: not a voice command. */
 export function voiceCommand(text) {
   const latin = bare(text);
-  const cjk = latin.replace(/\s+/g, "");
+  const cjk = latin.replace(/\s+/g, "").replace(/^(?:请你?|麻烦你?|帮我|請你?|幫我)/u, ""); // "请关闭语音反馈" (founder 2026-12-24)
   if (STOP.some((re) => re.test(cjk) || re.test(latin))) return false;
   if (START.some((re) => re.test(cjk) || re.test(latin))) return true;
   return null;
@@ -60,6 +60,31 @@ export function isEcho(take, spoken, said = []) {
   if (fromVoice.length / t.length < 0.7) return false;
   const userWords = fromVoice.filter((u) => own.has(u)).length;
   return userWords / t.length < 0.7;
+}
+
+const FILLER = /^(?:好|好的|嗯|啊|哦|噢|对|ok|okay|yes|yeah)$/;
+const flat = (text) => units(text).join(" ");
+
+/**
+ * A take with the computer's voice in it as well as the user's ("关闭所有标注，好的，这就去办。", founder 2026-12-24:
+ * the microphone heard the start of the answer under the user's own words). Clauses that are a run of a line it
+ * said lately are dropped, unless they are words of the user's own instructions (`said`); what remains is the take.
+ * Returns the take unchanged when nothing is dropped, "" when nothing but its own voice (and filler) is left.
+ */
+export function stripEcho(take, spoken, said = []) {
+  const text = String(take ?? "").trim();
+  const lines = (Array.isArray(spoken) ? spoken : [spoken]).filter((x) => typeof x === "string" && x.trim()).map(flat);
+  if (!text || !lines.length) return text;
+  const own = (Array.isArray(said) ? said : [said]).filter((x) => typeof x === "string").map(flat);
+  const clauses = text.split(/(?<=[，,。.!！?？；;、])\s*/u).filter((c) => c.trim());
+  const kept = clauses.filter((c) => {
+    const u = flat(c);
+    if (units(c).length < 2) return true;
+    return !lines.some((l) => ` ${l} `.includes(` ${u} `)) || own.some((o) => ` ${o} `.includes(` ${u} `));
+  });
+  if (kept.length === clauses.length) return text;
+  if (kept.every((c) => !units(c).length || FILLER.test(units(c).join("")))) return "";
+  return kept.join("").replace(/^[，,。.!！?？；;、\s]+/u, "").trim();
 }
 
 /**
