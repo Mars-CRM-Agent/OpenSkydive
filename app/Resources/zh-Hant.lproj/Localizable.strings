@@ -1022,7 +1022,7 @@
 /* Settings › Voice: the pause slider value, seconds */
 "%@ s" = "%@ 秒";
 
-/* Onboarding: one example, then the user's own task; the launcher stands out (2026-12-24) */
+/* Onboarding: one example, then the user's own task; the launcher stands out; Accessibility stands out (2026-12-24) */
 "Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it." = "先看它做一次：10–20 秒內會打開計算機算出結果，期間不用停。";
 "Now your own task: for example, “Create a note in Notes and write down three things to do tomorrow.”" = "現在換成你自己的事：比如『在備忘錄新增一則，寫下明天要做的三件事』。";
 "Apple Notes" = "備忘錄";
@@ -1033,3 +1033,4 @@
 "Open WeChat, " = "打開微信，";
 "Your own task is done!" = "你自己的一件事完成了！";
 "Next time today you want to do this, press %@ to call it." = "今天下次想做這件事時，按 %@ 叫它。";
+"Most often missed: once it is open, if OpenSkydive is not in the list, drag the tile below into it." = "最常漏掉的是這一項：打開後若清單裡沒有，把下面的圖塊拖進去。";

@@ -1,6 +1,7 @@
 // Onboarding page 3: the three macOS approvals with live status and a Grant action each, beside a demo
 // of the part people get stuck on: dragging OpenSkydive from the helper panel into a System Settings
 // list and switching it on. Continue unlocks once everything is granted; Set up later moves on anyway.
+// Accessibility, the approval most often missed, stands out with a tinted row and a line pointing at the tile.
 import SwiftUI
 
 struct PermissionsPage: View {
@@ -59,6 +60,7 @@ struct PermissionsPage: View {
 struct PermissionRow: View {
     let permission: Permission
     let granted: Bool
+    private var stressed: Bool { permission == .accessibility }
 
     var body: some View {
         HStack(spacing: 14) {
@@ -70,6 +72,12 @@ struct PermissionRow: View {
                 Text(permission.title).font(.system(size: 15, weight: .semibold))
                 Text(permission.detail).font(.system(size: 11)).foregroundStyle(Onb.secondary)
                     .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                if stressed {
+                    Text("Most often missed: once it is open, if OpenSkydive is not in the list, drag the tile below into it.")
+                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(Onb.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 2)
+                }
             }
             Spacer(minLength: 8)
             if granted {
@@ -94,6 +102,8 @@ struct PermissionRow: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: 14).fill(stressed ? Onb.accent.opacity(0.12) : .clear))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(stressed ? Onb.accent.opacity(0.6) : .clear))
     }
 }
 
