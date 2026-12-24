@@ -14,6 +14,10 @@ import { join } from "node:path";
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg("port", 18932)), LOGDIR = arg("log-dir"), OUT = arg("out", "out"), ROUNDS = Number(arg("rounds", 3));
 const LABEL = arg("label", "run"), GAP_MS = Number(arg("gap", 4000)), CLIPS = arg("clips", "clips");
+// --voice-file <wav>: the five instructions on one timeline (8 s lead, 4 s gaps) fed to the app instead of its input
+// (OPENSKYDIVE_VOICE_FILE): no system volume in the way, but the spoken answers are not heard back.
+const VOICE_FILE = arg("voice-file"), VOICE_S = Number(arg("voice-s", 33));
+const fileEnv = VOICE_FILE ? { OPENSKYDIVE_VOICE_FILE: VOICE_FILE } : {};
 const win = process.platform === "win32";
 const FFMPEG = process.env.FFMPEG || "ffmpeg";
 const APP = arg("app", win ? `${process.env.LOCALAPPDATA}\\Programs\\OpenSkydive\\OpenSkydive.exe` : "/Applications/OpenSkydive.app");
@@ -25,7 +29,7 @@ const sh = (cmd, args) => { try { return execFileSync(cmd, args, { stdio: ["igno
 const host = win ? {
   play: (file) => spawnSync("powershell.exe", ["-NoProfile", "-Command", `(New-Object Media.SoundPlayer '${file}').PlaySync()`]),
   launch() {
-    const p = spawn(APP, ["--allow-multiple", "--show", "voice"], { detached: true, stdio: "ignore", env: { ...process.env, OPENSKYDIVE_PORT: String(PORT), OPENSKYDIVE_SPEECH_LOG: join(OUT, `${LABEL}-speech.log`) } });
+    const p = spawn(APP, ["--allow-multiple", "--show", "voice"], { detached: true, stdio: "ignore", env: { ...process.env, OPENSKYDIVE_PORT: String(PORT), OPENSKYDIVE_SPEECH_LOG: join(OUT, `${LABEL}-speech.log`), ...fileEnv } });
     p.unref();
     return () => sh("taskkill", ["/PID", String(p.pid), "/T", "/F"]);
   },
@@ -34,7 +38,7 @@ const host = win ? {
 } : {
   play: (file) => spawnSync(process.env.FFPLAY || "ffplay", ["-nodisp", "-autoexit", "-loglevel", "error", file]),
   launch() {
-    execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${PORT}`, "--env", `OPENSKYDIVE_SPEECH_LOG=${join(OUT, `${LABEL}-speech.log`)}`, APP, "--args", "--voice", "-speechEngine", "mars"]);
+    execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${PORT}`, "--env", `OPENSKYDIVE_SPEECH_LOG=${join(OUT, `${LABEL}-speech.log`)}`, ...(VOICE_FILE ? ["--env", `OPENSKYDIVE_VOICE_FILE=${VOICE_FILE}`] : []), APP, "--args", "--voice", "-speechEngine", "mars"]);
     return () => { for (const pid of sh("pgrep", ["-f", `${APP}/Contents/MacOS/OpenSkydive`]).split("\n").filter(Boolean)) if (sh("ps", ["-o", "command=", "-p", pid]).includes("--voice")) sh("kill", [pid]); };
   },
   record(file) {
@@ -93,7 +97,8 @@ for (let round = 1; round <= ROUNDS; round++) {
   const quit = host.launch();
   await sleep(8000); // the voice bar starts listening
   const t0 = Date.now();
-  for (let i = 1; i <= SAY.length; i++) { host.play(join(CLIPS, `${i}.wav`)); await sleep(GAP_MS); }
+  if (VOICE_FILE) await sleep(VOICE_S * 1000); // the timeline plays from the take's start
+  else for (let i = 1; i <= SAY.length; i++) { host.play(join(CLIPS, `${i}.wav`)); await sleep(GAP_MS); }
   // Over once every run has ended and nothing was said or done for 25 s (the summary comes after the last run ends).
   const open = () => [...runs.keys()].some((id) => !finals.has(id));
   while ((open() || Date.now() - last < 25_000) && Date.now() - t0 < 240_000) await sleep(1000);
