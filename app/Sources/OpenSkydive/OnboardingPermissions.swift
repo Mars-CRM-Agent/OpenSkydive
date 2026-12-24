@@ -5,7 +5,8 @@
 // The approvals card starts on the line of the demo window's top edge in every language: the page measures both
 // edges and the free space above Continue (PermissionEdges). A card that starts higher moves down into that space,
 // keeping at least minGap above Continue, and the demo moves up by whatever is left; a card that starts lower moves
-// the demo down. Title, description and the buttons stay where they are.
+// the demo down. Title, description and the buttons stay where they are: they size first (layoutPriority), so
+// only the free space gives way and the title never shrinks to make room.
 import SwiftUI
 
 struct PermissionsPage: View {
@@ -26,10 +27,12 @@ struct PermissionsPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Give OpenSkydive a hand").font(.system(size: 36, weight: .bold)).tracking(-1.2)
                     .foregroundStyle(Onb.headline).lineLimit(2).minimumScaleFactor(0.8)
+                    .layoutPriority(1)
                 Text("Three macOS approvals let it see, click and listen while it works in the background. You can take them back any time in System Settings.")
                     .font(.system(size: 14)).foregroundStyle(Onb.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 10)
+                    .layoutPriority(1)
                 VStack(spacing: 0) {
                     ForEach(Array(Permission.allCases.enumerated()), id: \.element) { i, p in
                         if i > 0 { Divider().overlay(Color.white.opacity(0.08)) }
@@ -40,6 +43,7 @@ struct PermissionsPage: View {
                 .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.white.opacity(0.1)))
                 .background(PermissionEdges.reader(\.card))
                 .padding(.top, 22 + cardDrop)
+                .layoutPriority(1)
                 HStack(spacing: 12) {
                     Text("Not in the list?").font(.system(size: 12, weight: .semibold))
                     Text("Drag this tile into it.").font(.system(size: 12)).foregroundStyle(Onb.secondary)
@@ -47,6 +51,7 @@ struct PermissionsPage: View {
                     AppTile().fixedSize()
                 }
                 .padding(.top, 14)
+                .layoutPriority(1)
                 Color.clear.frame(minHeight: Self.minGap, maxHeight: .infinity)
                     .background(PermissionEdges.reader(\.room, height: true))
                 OnbPrimaryButton(title: String(ui: "Continue"), wide: true, action: next)
