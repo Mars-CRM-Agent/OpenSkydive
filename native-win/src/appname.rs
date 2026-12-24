@@ -52,10 +52,19 @@ fn is_absolute_path(q: &str) -> bool {
     drive || q.starts_with("\\\\")
 }
 
-/// `Notepad` → `notepad.exe`, `CalculatorApp.exe` → `calculatorapp.exe`. Text with spaces
-/// still gets a candidate image name; it simply matches no process.
+/// `Notepad` → `notepad.exe`, `CalculatorApp.exe` → `calculatorapp.exe`. Shell surface names
+/// (`Desktop`, `桌面`, `Taskbar`, `File Explorer`, …) map to `explorer.exe` so observing them
+/// attaches to the running shell instead of calling `ShellExecute("Desktop")` and waiting 37 s for
+/// a non-existent `desktop.exe` window. Text with spaces still gets a candidate image name; it
+/// simply matches no process.
 pub fn image_name(q: &str) -> String {
-    let lower = q.to_lowercase();
+    let lower = q.trim().to_lowercase();
+    match lower.as_str() {
+        "desktop" | "windows desktop" | "桌面" | "taskbar" | "任务栏" | "file explorer" | "文件资源管理器" | "资源管理器" => {
+            return "explorer.exe".into();
+        }
+        _ => {}
+    }
     if lower.ends_with(".exe") {
         lower
     } else {
@@ -116,6 +125,17 @@ mod tests {
         );
         assert_eq!(parse("  "), None);
         assert_eq!(image_of_path("C:\\Windows\\System32\\CharMap.EXE"), "charmap.exe");
+    }
+
+    #[test]
+    fn shell_aliases_map_to_explorer() {
+        for alias in ["Desktop", "desktop", "桌面", "Taskbar", "任务栏", "File Explorer", "文件资源管理器"] {
+            assert_eq!(
+                parse(alias),
+                Some(AppQuery::Image { image: "explorer.exe".into(), name: alias.into() }),
+                "alias {alias}"
+            );
+        }
     }
 
     #[test]
