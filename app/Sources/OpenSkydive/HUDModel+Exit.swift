@@ -9,6 +9,7 @@ extension HUDModel {
     /// Ends voice, the bar's task and its speech, and collapses the bar (`quitApp`: quits OpenSkydive instead).
     func exitVoice(quitApp: Bool) {
         NSLog("OpenSkydive: voice exit (\(quitApp ? "app" : "voice"))")
+        SpeechOutput.shared.note("voice exit \(quitApp ? "app" : "voice")") // OPENSKYDIVE_SPEECH_LOG, for scripted checks
         voice.generation += 1 // a take checked before this one is never sent after it
         voice.delivery?.cancel()
         voice.delivery = nil

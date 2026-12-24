@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+// Spoken exits end to end on macOS (PR "saying exit ends voice"): a test copy of OpenSkydive.app hears scripted takes
+// in voice mode (OPENSKYDIVE_VOICE_FILE: `say` clips, no microphone, no focus taken), and bar.swift watches its
+// windows and microphone. Per case: was the exit take answered without a model, did the bar and every floating
+// window go, did the microphone and the run stop, did the app quit only for "quit OpenSkydive", and how long from
+// the end of the words to the bar gone. After each case the copy is quit (SIGTERM, the menu's Quit path) and no
+// process of it may remain. Run it on a test Mac inside its desktop lease, e.g.
+//   node bench/voice-exit/mac.js --app /tmp/osd-after/OpenSkydive.app --bar /tmp/bar --label after --reps 3 --out r.json
+// Only exit words and harmless requests are spoken: every take is a real instruction to the agent.
+import { execFileSync, spawn } from "node:child_process";
+import { readFileSync, statSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { CASES } from "./cases.js";
+
+const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
+const app = arg("app"), bar = arg("bar"), label = arg("label", "run"), port = Number(arg("port", 18931));
+const reps = Number(arg("reps", 3)), out = arg("out"), only = arg("cases")?.split(","), rec = arg("rec");
+if (!app || !bar) { console.error("usage: mac.js --app <OpenSkydive.app> --bar <compiled bar.swift> [--label l] [--reps n] [--cases a,b] [--out f]"); process.exit(2); }
+const LOG = join(homedir(), ".local/state/openskydive/openskydive.log");
+const CLIPS = join(tmpdir(), "osd-voice-exit-clips");
+const SPEECH = join(tmpdir(), `osd-voice-exit-speech-${process.pid}.log`);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sh = (cmd, args) => { try { return execFileSync(cmd, args, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return ""; } };
+const at = (line) => Date.parse(line.split(" ")[0]);
+
+/** A `say` clip, 16 kHz WAV, with `lead` ms of silence before the words; returns { path, ms } (its length). */
+function clip({ text, voice = "Tingting", lead = 0 }) {
+  mkdirSync(CLIPS, { recursive: true });
+  const path = join(CLIPS, `${Buffer.from(`${voice}:${lead}:${text}`).toString("hex").slice(0, 60)}.wav`);
+  if (!existsSync(path)) execFileSync("say", ["-v", voice, "-o", path, "--file-format=WAVE", "--data-format=LEI16@16000", `${lead ? `[[slnc ${lead}]]` : ""}${text}`]);
+  return { path, ms: Math.round(((statSync(path).size - 44) / 32000) * 1000) };
+}
+
+const appPid = () => sh("pgrep", ["-f", `${app}/Contents/MacOS/OpenSkydive`]).split("\n")[0] || null;
+const servicePid = () => sh("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"]).split("\n")[0] || null;
+// What the copy itself may leave behind: its own process and anything started from inside its bundle.
+const residue = () => ({ app: appPid(), helpers: sh("pgrep", ["-f", `${app}/Contents/Helpers`]) || null });
+
+// The copy talks to a service of its own build on --port (an app given OPENSKYDIVE_PORT does not start one).
+async function startService() {
+  const node = [`${app}/Contents/Resources/runtime/node`, `${app}/Contents/Resources/node/bin/node`, process.execPath].find(existsSync);
+  const child = spawn(node, [`${app}/Contents/Resources/service/bin/openskydive.js`, "serve", "--port", String(port)], { stdio: "ignore", detached: true });
+  for (let i = 0; i < 60 && !servicePid(); i++) await sleep(250);
+  if (!servicePid()) throw new Error("the service did not start");
+  return child;
+}
+
+async function quitCopy() {
+  const pid = appPid();
+  if (pid) sh("kill", ["-TERM", pid]); // AppDelegate: SIGTERM goes through terminate, like the menu's Quit
+  for (let i = 0; i < 40 && appPid(); i++) await sleep(250);
+  const left = residue();
+  if (left.app) sh("kill", ["-KILL", left.app]);
+  return left;
+}
+
+async function run(c, rep) {
+  sh("osascript", ["-e", 'if application "Calculator" is running then quit application "Calculator"']);
+  sh("open", ["-g", "-a", "Calculator"]); // what a mistaken "退出" as a task would act on: harmless
+  await sleep(1200);
+  const clips = c.takes.map(clip);
+  // --rec: the first repetition of each case is filmed (screencapture keeps the video on SIGINT when run without -V)
+  if (rec && rep === 1) mkdirSync(rec, { recursive: true });
+  const film = rec && rep === 1 ? spawn("screencapture", ["-v", "-x", "-C", join(rec, `${label}-${c.id}.mov`)], { stdio: "ignore" }) : null;
+  const offset = statSync(LOG).size;
+  const t0 = Date.now();
+  execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${port}`, "--env", `OPENSKYDIVE_SPEECH_LOG=${SPEECH}`,
+    "--env", `OPENSKYDIVE_VOICE_FILE=${clips.map((x) => x.path).join(":")}`,
+    app, "--args", "--voice", "-speechEngine", "mars", "-speakReplies", c.speak ? "YES" : "NO", "-listenOnOpen", "NO"]);
+  let pid = null;
+  for (let i = 0; i < 40 && !pid; i++) { await sleep(250); pid = appPid(); }
+  const watch = [];
+  const w = pid ? spawn(bar, [pid, String(c.seconds ?? 45)]) : null;
+  w?.stdout.on("data", (d) => String(d).split("\n").filter(Boolean).forEach((l) => { try { watch.push(JSON.parse(l)); } catch { /* partial */ } }));
+  const svc = servicePid();
+  const deadline = t0 + (c.seconds ?? 45) * 1000;
+  let lines = [];
+  while (Date.now() < deadline) {
+    await sleep(500);
+    lines = readFileSync(LOG).subarray(offset).toString("utf8").split("\n").filter((l) => l.split(" ")[1] === svc);
+    const exitLine = lines.find((l) => /agent intent ignored by command \(exit/.test(l));
+    if (c.expect === "app" && exitLine && !appPid()) break;
+    if (exitLine && Date.now() - at(exitLine) > 8000) break; // time to watch the bar stay gone and the take after it go unheard
+    if (c.expect === "task" && lines.some((l) => / status (done|error|stopped)\b/.test(l))) break;
+    if (!exitLine && Date.now() - t0 > 30000) break; // no exit answered (the build before the fix): the bar stays
+  }
+  w?.kill();
+  const alive = !!appPid();
+  const left = await quitCopy();
+  if (film) { await sleep(800); film.kill("SIGINT"); await new Promise((r) => { film.on("exit", r); setTimeout(r, 8000); }); }
+  return judge(c, rep, { lines, watch, clips, alive, left, pid });
+}
+
+function judge(c, rep, { lines, watch, clips, alive, left, pid }) {
+  const n = (c.exitAt ?? c.takes.length - 1) + 1; // takes up to and including the exit take
+  const onset = lines.filter((l) => /voice: speech began/.test(l))[n - 1];
+  const into = onset ? Number(/(\d+) ms into the take/.exec(onset)?.[1] ?? 0) : 0;
+  const spokeEnd = onset ? at(onset) - into + clips[n - 1].ms : null; // a take plays its clip from its start
+  const exit = lines.find((l) => /agent intent ignored by command \(exit/.test(l)) ?? null;
+  const intents = lines.filter((l) => /agent intent /.test(l));
+  const intent = exit ?? intents.at(-1) ?? null;
+  // The take after the exit ("你好") is played only if voice still listens: it must never reach the service.
+  const heardAfter = exit ? intents.some((l) => at(l) > at(exit)) || lines.some((l) => /voice: speech began/.test(l) && at(l) > at(exit)) : false;
+  const planned = lines.filter((l) => / status planning/.test(l)).map(at);
+  const stopped = lines.some((l) => / status stopped/.test(l));
+  const gone = exit ? watch.find((x) => x.t >= at(exit) - 50 && x.windows.length === 0) : null;
+  const after = gone ? watch.filter((x) => x.t > gone.t) : [];
+  const stayedGone = after.every((x) => x.windows.length === 0);
+  const micAfter = (gone ? [gone, ...after] : watch.slice(-1)).some((x) => x.mic);
+  const runAfter = exit ? planned.some((t) => t > at(exit)) : false;
+  const residueLeft = !!(left.app || left.helpers);
+  let ok;
+  if (c.expect === "voice") ok = !!exit && !!gone && stayedGone && alive && !heardAfter && !runAfter && (!c.running || stopped) && !residueLeft;
+  else if (c.expect === "app") ok = !!exit && !alive && !residueLeft;
+  else ok = !exit && !!intent && /instruction/.test(intent) && !residueLeft;
+  return {
+    label, case: c.id, rep, expect: c.expect, ok, ms: c.expect === "voice" && gone && spokeEnd ? gone.t - spokeEnd : null, pid,
+    intent: intent ? /agent intent (.*)/.exec(intent)?.[1].slice(0, 100) ?? null : null,
+    exitAnswered: !!exit, heardAfter, barGone: !!gone, stayedGone, alive, micAfter, runAfter, stopped, residue: residueLeft ? left : null,
+    log: lines.filter((l) => /voice:|intent|status|tool started/.test(l)).map((l) => l.slice(11, 23) + l.slice(29, 150)),
+  };
+}
+
+const service = await startService();
+const results = [];
+for (let rep = 1; rep <= reps; rep++) {
+  for (const c of CASES.filter((x) => !only || only.includes(x.id))) {
+    const r = await run(c, rep);
+    results.push(r);
+    console.error(`${label} ${c.id} #${rep}: ${r.ok ? "PASS" : "FAIL"}${r.ms != null ? ` ${r.ms} ms` : ""} intent=${r.intent ?? "-"}${r.residue ? " RESIDUE" : ""}`);
+    if (out) writeFileSync(out, JSON.stringify(results, null, 2)); // kept as it goes: a lost lease still leaves results
+  }
+}
+try { process.kill(-service.pid, "SIGTERM"); } catch { /* gone */ }
