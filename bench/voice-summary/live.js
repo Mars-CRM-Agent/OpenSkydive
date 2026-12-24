@@ -1,9 +1,11 @@
 // Live check of spoken feedback in a row of voice instructions (founder 2026-12-24 19:34: "不停地说『好的好的』"):
-// the computer's speaker says five instructions one after another, the app's voice test copy hears them through the
-// real microphone, and the service's voice events are counted per round: lines spoken, how many say "好的", runs
-// started, and runs whose instruction is the computer's own words. The room is recorded with the screen.
-//   node bench/voice-summary/live.js --port 18932 --log-dir <service OPENSKYDIVE_LOG_DIR> --out <dir> [--rounds 3]
-// Run it inside `openskydive queue --app <calculator>` on a test machine whose speaker the microphone hears.
+// five recorded instructions play one after another into the default output, the app's voice test copy hears them
+// on the default input, and the service's voice events are counted per round: lines spoken, how many say "好的", runs
+// started, and runs whose instruction is the computer's own words. The screen is recorded with the input's sound.
+//   node bench/voice-summary/live.js --port 18932 --log-dir <service OPENSKYDIVE_LOG_DIR> --clips <dir of 1-5.wav> --out <dir> [--rounds 3]
+// With a virtual cable as both default output and input (BlackHole on the test Mac, VB-Cable on the ROG) nothing
+// plays in the room and the spoken answers loop back into the input as an echo would. Run it inside
+// `openskydive queue --app <calculator>`.
 // Instructions only touch the calculator and the clock: nothing is deleted, sent or bought.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from "node:fs";
@@ -11,32 +13,32 @@ import { join } from "node:path";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg("port", 18932)), LOGDIR = arg("log-dir"), OUT = arg("out", "out"), ROUNDS = Number(arg("rounds", 3));
-const LABEL = arg("label", "run"), GAP_MS = Number(arg("gap", 4000));
+const LABEL = arg("label", "run"), GAP_MS = Number(arg("gap", 4000)), CLIPS = arg("clips", "clips");
 const win = process.platform === "win32";
 const FFMPEG = process.env.FFMPEG || "ffmpeg";
 const APP = arg("app", win ? `${process.env.LOCALAPPDATA}\\Programs\\OpenSkydive\\OpenSkydive.exe` : "/Applications/OpenSkydive.app");
-const SAY = ["打开计算器。", "在计算器里算一下十二乘以八。", "再加上一百。", "现在几点了？", "把计算器清零。"];
+const SAY = ["打开计算器。", "在计算器里算一下十二乘以八。", "再加上一百。", "现在几点了？", "把计算器清零。"]; // what clips 1-5 say
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const sh = (cmd, args) => { try { return execFileSync(cmd, args, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return ""; } };
 
 const host = win ? {
-  speak: (text) => spawnSync("powershell.exe", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SelectVoice('Microsoft Huihui Desktop'); $s.Speak('${text}')`]),
+  play: (file) => spawnSync("powershell.exe", ["-NoProfile", "-Command", `(New-Object Media.SoundPlayer '${file}').PlaySync()`]),
   launch() {
     const p = spawn(APP, ["--allow-multiple", "--show", "voice"], { detached: true, stdio: "ignore", env: { ...process.env, OPENSKYDIVE_PORT: String(PORT) } });
     p.unref();
     return () => sh("taskkill", ["/PID", String(p.pid), "/T", "/F"]);
   },
-  record: (file) => spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab", "-framerate", "15", "-i", "desktop", "-f", "dshow", "-i", `audio=${arg("mic", "Front Mic (Realtek USB Audio)")}`,
+  record: (file) => spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab", "-framerate", "15", "-i", "desktop", "-f", "dshow", "-i", `audio=${arg("input", "CABLE Output (VB-Audio Virtual Cable)")}`,
     "-c:v", "h264_nvenc", "-preset", "p5", "-rc", "constqp", "-qp", "24", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", "240", file], { stdio: ["pipe", "ignore", "inherit"] }),
 } : {
-  speak: (text) => spawnSync("say", ["-v", arg("voice", "Tingting"), text]),
+  play: (file) => spawnSync(process.env.FFPLAY || "ffplay", ["-nodisp", "-autoexit", "-loglevel", "error", file]),
   launch() {
     execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${PORT}`, APP, "--args", "--voice", "-speechEngine", "mars"]);
     return () => { for (const pid of sh("pgrep", ["-f", `${APP}/Contents/MacOS/OpenSkydive`]).split("\n").filter(Boolean)) if (sh("ps", ["-o", "command=", "-p", pid]).includes("--voice")) sh("kill", [pid]); };
   },
   record(file) {
     const list = spawnSync(FFMPEG, ["-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""]).stderr?.toString() ?? "";
-    const screen = list.match(/\[(\d+)\] Capture screen 0/)?.[1], mic = list.match(new RegExp(`\\[(\\d+)\\] ${arg("mic", "Studio Display Microphone")}`))?.[1];
+    const screen = list.match(/\[(\d+)\] Capture screen 0/)?.[1], mic = list.match(new RegExp(`\\[(\\d+)\\] ${arg("input", "BlackHole 2ch")}`))?.[1];
     if (screen == null) return null;
     // Screen and microphone as two inputs: one "screen:mic" device pair failed to open on the test Mac.
     const audio = mic == null ? [] : ["-f", "avfoundation", "-i", `:${mic}`];
@@ -89,7 +91,7 @@ for (let round = 1; round <= ROUNDS; round++) {
   const quit = host.launch();
   await sleep(8000); // the voice bar starts listening
   const t0 = Date.now();
-  for (const s of SAY) { host.speak(s); await sleep(GAP_MS); }
+  for (let i = 1; i <= SAY.length; i++) { host.play(join(CLIPS, `${i}.wav`)); await sleep(GAP_MS); }
   while (Date.now() - last < 25_000 && Date.now() - t0 < 180_000) await sleep(1000);
   quit(); stopListen();
   if (rec) { rec.stdin.end("q"); await new Promise((ok) => { rec.on("exit", ok); setTimeout(ok, 8000); }); }
