@@ -16,8 +16,8 @@ const say = (n) => Math.round(n * 10) / 10;
 // The corners a figure item was given and where they were drawn, matched in order.
 function corners(it, paths, i) {
   const own = paths.filter((p) => p.item === i);
-  if (it.type === "polygon" && Array.isArray(it.points)) {
-    const pts = it.points.filter(pair), drawn = own.find((p) => p.closed)?.pts;
+  if ((it.type === "polygon" || it.type === "polyline") && Array.isArray(it.points)) {
+    const pts = it.points.filter(pair), drawn = (it.type === "polygon" ? own.find((p) => p.closed) : own[0])?.pts;
     return drawn && drawn.length >= pts.length ? pts.map((p, k) => [p, drawn[k]]) : [];
   }
   if (it.type === "point" && pair([it.x, it.y]) && own[0]) {

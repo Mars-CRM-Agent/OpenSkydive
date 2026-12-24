@@ -39,14 +39,16 @@ const inside = (p, b) => p[0] >= b.x0 && p[0] <= b.x1 && p[1] >= b.y0 && p[1] <=
 
 /**
  * The figures among the items: [{items: Set of item indices, box: their item-space box}]. A figure starts at each
- * polygon, arc or angle; figures whose surroundings meet are one; points, lines, plain circles and short labels whose
+ * polygon, arc, angle or polyline of three or more corners; figures whose surroundings meet are one; points, lines, plain circles and short labels whose
  * every point lies in a figure's surroundings belong to it.
  */
 export function figuresOf(items) {
   if (!Array.isArray(items)) return [];
   let groups = [];
   items.forEach((it, i) => {
-    if (!["polygon", "arc", "angle"].includes(it?.type)) return;
+    // A polyline of three or more corners is a shape too (a planner drew the hexagon as one, Mac 2026-12-24).
+    const shape = it?.type === "polyline" && Array.isArray(it.points) && it.points.filter(pair).length >= 3;
+    if (!shape && !["polygon", "arc", "angle"].includes(it?.type)) return;
     const pts = figurePoints(it);
     if (pts?.length) groups.push({ items: new Set([i]), box: boxOf(pts) });
   });

@@ -114,3 +114,19 @@ test("an angle's label kept off a stroke stays on its angle's side, not across t
   assert.equal(clashes(label, [mark, band], []).paths.length, 0);
   assert.ok(label.x > 175, `the label went to x ${label.x}`);
 });
+
+test("a hexagon drawn as a polyline is a figure: kept to scale, its letters labels, its shape checked", () => {
+  // As the planner sent it on the Mac (2026-12-24): the hexagon and the square as polylines, an arc and an angle at A.
+  const items = [
+    { type: "polyline", points: [[162, 258], [218, 258], [245, 210], [218, 162], [162, 162], [135, 210], [162, 258]] },
+    { type: "polyline", points: [[162, 258], [162, 314], [218, 314], [218, 258]] },
+    { type: "arc", x: 218, y: 258, from: [245, 210], to: [218, 314] },
+    { type: "text", x: 154, y: 142, text: "D", size: 15 },
+  ];
+  assert.deepEqual([...figuresOf(items)[0].items].sort(), [0, 1, 2, 3]);
+  const squashed = buildBoard(items, wide);
+  assert.ok(checkFigures(items, squashed).some((p) => p.rule === "shape"));
+  const board = buildBoard(uniformFigures(items, wide).items, wide);
+  const hex = board.paths.find((p) => p.item === 0).pts, side = (k) => Math.hypot(hex[k + 1][0] - hex[k][0], hex[k + 1][1] - hex[k][1]);
+  assert.ok(Math.abs(side(0) / side(1) - 1) < 0.03, `sides ${side(0)} and ${side(1)}`);
+});
