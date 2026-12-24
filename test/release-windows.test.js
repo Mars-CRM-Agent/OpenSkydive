@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { psq, removeTaskScript, taskScript } from "../src/release/windows.js";
+import { pollScript, psq, readPoll, removeTaskScript, taskScript } from "../src/release/windows.js";
 import { draftNotes, shipped } from "../src/release/plan.js";
 
 test("Windows app and helper changes count as shipped", () => {
@@ -58,4 +58,17 @@ test("the build host keeps only the newest version folders", async () => {
   assert.match(s, /^Get-ChildItem 'C:\\Users\\admin\\openskydive-release' -Directory/);
   assert.match(s, /-match '\^\\d\+\\\.\\d\+\\\.\\d\+'/); // version folders only, never oldws or other names
   assert.match(s, /Sort-Object LastWriteTime -Descending \| Select-Object -Skip 3 \|/);
+});
+
+test("a build task that stopped without done.txt reads as stopped, not running", () => {
+  const s = pollScript("C:\\w\\0.1.49", "OpenSkydive-release-0.1.49");
+  assert.match(s, /^if \(Test-Path 'C:\\w\\0\.1\.49\\done\.txt'\)/); // done.txt wins over the task state
+  assert.match(s, /Get-ScheduledTask -TaskName 'OpenSkydive-release-0\.1\.49'/);
+  assert.match(s, /State -in 'Running', 'Queued'\) \{ 'running'/);
+  assert.deepEqual(readPoll("running"), {});
+  assert.deepEqual(readPoll(""), {});
+  assert.deepEqual(readPoll("0\r\n"), { code: 0 });
+  assert.deepEqual(readPoll("2"), { code: 2 });
+  assert.deepEqual(readPoll("stopped 2"), { stopped: "2" });
+  assert.deepEqual(readPoll("stopped missing"), { stopped: "missing" });
 });
