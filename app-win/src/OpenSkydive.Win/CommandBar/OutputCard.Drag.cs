@@ -19,7 +19,9 @@ public sealed partial class OutputCard
         cardHost.AddHandler(PointerPressedEvent, new PointerEventHandler(OnCardPointerPressed), true);
         cardHost.AddHandler(PointerMovedEvent, new PointerEventHandler(OnCardPointerMoved), true);
         cardHost.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => EndDrag()), true);
-        cardHost.PointerCaptureLost += (_, _) => EndDrag();
+        // The header is a button, which holds the pointer from the press: taking it over makes the button lose it, and
+        // that loss bubbles up here. Only the card losing its own capture ends a drag.
+        cardHost.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, e) => { if (e.OriginalSource == cardHost) EndDrag(); }), true);
     }
 
     void OnCardPointerPressed(object sender, PointerRoutedEventArgs e)
@@ -31,15 +33,22 @@ public sealed partial class OutputCard
 
     void OnCardPointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (following) { onDragMoved?.Invoke(false); return; }
+        if (following)
+        {
+            if (e.GetCurrentPoint(cardHost).Properties.IsLeftButtonPressed) onDragMoved?.Invoke(false); else EndDrag();
+            return;
+        }
         if (dragOrigin is not { } start || onDragStarted is null) return;
         if (!e.GetCurrentPoint(cardHost).Properties.IsLeftButtonPressed) { dragOrigin = null; return; }
         var cur = e.GetCurrentPoint(cardHost).Position;
         if (Math.Abs(cur.X - start.X) < 5 && Math.Abs(cur.Y - start.Y) < 5) return;
         dragOrigin = null;
         dragged = true;
-        following = onDragStarted() && cardHost.CapturePointer(e.Pointer);
-        if (following) onDragMoved?.Invoke(false);
+        following = onDragStarted();
+        if (!following) return;
+        // Without the capture the moves still arrive through the button that holds the pointer.
+        cardHost.CapturePointer(e.Pointer);
+        onDragMoved?.Invoke(false);
     }
 
     void EndDrag()
