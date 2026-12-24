@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadScenario } from "./lib/scenarios.js";
+import { requeueEnv } from "./lib/requeue-guard.js";
 import { tryRun } from "./lib/sh.js";
 
 const args = process.argv.slice(2);
@@ -33,7 +34,7 @@ async function main() {
   const scenarios = await Promise.all(ids.map(loadScenario));
   if (!process.env.OPENSKYDIVE_QUEUE_HELD) {
     const apps = [...new Set(scenarios.flatMap((s) => s.apps))];
-    return run("openskydive", ["queue", ...apps.flatMap((a) => ["--app", a]), "--", process.execPath, self, ...args], { FOCUS_STEAL_OK: "1" });
+    return run("openskydive", ["queue", ...apps.flatMap((a) => ["--app", a]), "--", process.execPath, self, ...args], requeueEnv({ FOCUS_STEAL_OK: "1" }));
   }
   const before = { pref: (await tryRun("defaults", ["read", "com.openai.sky.dive", "skydive.launcherInput"])) || "text",
     mic: await tryRun("SwitchAudioSource", ["-c", "-t", "input"]) };
