@@ -74,6 +74,7 @@ export class SpokenLines {
     if (gen != null && this.runs.voice?.isFlushed?.(run, gen)) return;
     const account = this.runs.rt?.account;
     const api = this.runs.rt?.cfg?.account?.api;
+    if (gen == null && this.runs.voice?.wouldRepeat?.(run, text)) return;
     const byok = this.geminiKey(run);
     if (this.now() < this.offUntil) {
       if (byok) return this.speakGemini(run, text, { gen, apiKey: byok });

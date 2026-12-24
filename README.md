@@ -9,10 +9,10 @@
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933" alt="Node.js 20+">
   <img src="https://img.shields.io/badge/MCP-HTTP%20%26%20stdio-111827" alt="MCP: HTTP & stdio">
   <img src="https://img.shields.io/badge/macOS-14%2B-000000" alt="macOS 14+">
-  <img src="https://img.shields.io/badge/Windows%2011-preview-0078D6" alt="Windows 11 preview">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6" alt="Windows 10 | 11">
 </p>
 
-<p align="center"><b>macOS</b> (available) · <b>Windows 11</b> (preview) · MCP computer use for any AI agent</p>
+<p align="center"><b>macOS</b> (available) · <b>Windows</b> (available) · MCP computer use for any AI agent</p>
 
 <p align="center"><img src="docs/images/demo-jianying-five-cursors-en.gif" width="720" alt="Five named cursors place clips on the CapCut timeline; the view pushes in on all five dragging clips at once, then pulls back"><br><sub>Said to the command bar: “Use five mouse cursors to edit yesterday’s video in CapCut”. Five cursors (Voice, Music, SFX, Transitions, Accents) put the clips on one timeline; the close-up shows all five dragging at once, at real speed. A real Retina 2× recording; the first part is sped up.</sub></p>
 
@@ -107,7 +107,7 @@ Each run below is a GIF of the real side-by-side recording, started together at 
 
 # OpenSkydive
 
-**Platforms:** macOS (available) and Windows 11 (preview); Linux is planned. Details in
+**Platforms:** macOS and Windows 10 (19041+) / 11, both available; Linux is planned. Details in
 [Supported platforms](#supported-platforms).
 
 **Fast computer use for any AI agent.** Agents get one MCP call for each intent, waits run on the
@@ -134,7 +134,7 @@ returns once, with timings and the final state.
   soon as its coordinates arrive.
 - **Its own macOS executor.** It needs only Accessibility and Screen Recording. No ChatGPT or Codex
   app, account or sign-in.
-- **A macOS app (preview).** Menu bar and Dock, permission onboarding, settings and a command bar
+- **A macOS app.** Menu bar and Dock, permission onboarding, settings and a command bar
   (Ctrl+Space opens and closes it by default). Type or speak an instruction, in English or Chinese:
   tap Left Control anywhere to start talking, or hold it while you talk. Ctrl+Option+Esc stops a run. All three
   keys can be changed in Settings.
@@ -154,7 +154,7 @@ returns once, with timings and the final state.
 | Path | Best for | Includes |
 |---|---|---|
 | **macOS desktop app** ([download](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive.dmg)) | Everyday macOS use with voice, HUD and MCP | Signed & notarized app, menu bar, Ctrl+Space command bar, native helper (`OpenSkydiveNative.app`), local MCP service (`127.0.0.1:18790/mcp`) and built-in agent |
-| **Windows 11** ([installer](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe) · preview) | Preview background control on Windows 11 | Local service, MCP endpoint, Rust UIA/Win32 helper (`native-win/`, [contract](docs/windows-executor.md)) and Antigravity command-bar decider |
+| **Windows desktop app** ([installer](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe)) | Background control on Windows 10 (19041+) and 11 | Local service, MCP endpoint, Rust UIA/Win32 helper (`native-win/`, [contract](docs/windows-executor.md)) and Antigravity command-bar decider |
 | **Headless CLI / source** (`openskydive serve` / `mcp`) | Developers wiring OpenSkydive into existing agents | HTTP (`127.0.0.1:18790/mcp`) and stdio MCP server, bring-your-own local or OpenAI-compatible vision model, no account required |
 | **Optional hosted plan** ([pricing](https://openskydive.bot/pricing.html?utm_source=github&utm_medium=readme)) | Zero local GPU or API-key setup | Hosted vision model credits, redacted support log upload and opt-in cross-Mac memory; MCP agent access stays free on every plan |
 
@@ -297,8 +297,8 @@ Settings: shortcuts, the model provider and the agents connected to the service.
 
 | Operating system | Status |
 |---|---|
-| macOS | Available: service, MCP endpoint, native executor; menu-bar app and command bar in preview |
-| Windows 11 | Preview: service, MCP endpoint and native executor (`native-win/`, [contract](docs/windows-executor.md)); classic Win32, Explorer and XAML apps in the background; Chromium and Electron apps answer `needs-focus`; no desktop app yet |
+| macOS | Available: service, MCP endpoint, native executor, menu-bar app and command bar |
+| Windows 10 (19041+) and 11 | Available: service, MCP endpoint and native executor (`native-win/`, [contract](docs/windows-executor.md)); classic Win32, Explorer and XAML apps in the background; Chromium and Electron apps through CDP when they expose a debugging port, else a brief focus that is handed back; terminals and password managers answer `needs-focus`; desktop app (tray, command bar, settings) with a per-user installer |
 | Linux | Planned, behind the same executor interface (`src/executor/`) |
 
 | Agent | Kind | Status |
@@ -347,7 +347,7 @@ HUD (macOS app) ── POST /agent, /agent/steer, /agent/stop · GET /events (SS
 OpenSkydive app service ── per-app lanes + host-wide desk for the front ── js_reset after every request
    ├─ Agent: planner loop on any tool-calling chat model; streams, interrupts, steers
    ├─ Engine: plans, local waits (ax_contains / ax_absent / screen_changed / vision)
-   ├─ Executor: background capture and input (macOS today)
+   ├─ Executor: background capture and input (macOS and Windows)
    └─ Vision: any OpenAI-compatible model; streaming with early stop
 ```
 
@@ -383,7 +383,7 @@ node bin/openskydive.js serve           # app service on http://127.0.0.1:18790/
 node test/e2e-http.js                   # end-to-end check on Calculator (macOS)
 ```
 
-On Windows 11, download [OpenSkydive-Setup.exe](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe), or build the helper once from source and run the same commands from your desktop session (not over SSH: a
+On Windows 10 (19041+) or 11, download [OpenSkydive-Setup.exe](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/latest/download/OpenSkydive-Setup.exe), or build the helper once from source and run the same commands from your desktop session (not over SSH: a
 non-interactive session sees no windows) at normal integrity. The config lives in `%APPDATA%\OpenSkydive\config.json`,
 logs and state in `%LOCALAPPDATA%\OpenSkydive`.
 
@@ -527,6 +527,11 @@ default, or Ollama, LM Studio, vLLM, llama.cpp or a hosted open-model gateway.
   bar, its answer card and task rows in proportion, text and size together, and keeps the size. The
   planner gets `resize_bar` once the user speaks about size; it opens `openskydive://scale`. In the bar,
   ⌘- / ⌘= / ⌘0 do the same, and Settings › General has a slider (70% to 160%).
+- **A command bar moved and locked by voice.** "移到左上角", "down a bit", "lock your position" or
+  "重置居中" move the bar, lock it where it is, or put it back at the top centre; the model decides by
+  meaning, with no word list (`place_bar`, `openskydive://set?barPlace=…`, `barNudge`, `barLocked`).
+  Dragging works as before and the place is remembered; while the bar is locked, a drag does not move it.
+  Settings › General has the same lock switch and a "Reset to center" button.
 - **Front only on request.** `activate_app` brings an app to the front. The model is offered it only
   after the user asks for that in words ("bring Calculator to the front", "把计算器切到前台"); otherwise
   every app stays in the background and an unrequested call is refused.
@@ -549,7 +554,7 @@ The HTTP API, its events, the agent settings and multi-target grounding are desc
 - [Vision models](docs/models.md) — local Qwen4, Ollama, LM Studio, OpenRouter and coordinate conventions
 - [Relay providers (中转站)](docs/relay-providers.md) — any OpenAI- or Anthropic-format relay: add, test, switch and fail over in Settings or by an agent over MCP
 - [macOS native executor](docs/native-executor.md) — `OpenSkydiveNative.app` architecture and known exceptions
-- [Windows 11 executor](docs/windows-executor.md) — `openskydive-native.exe` contract and current limits
+- [Windows executor](docs/windows-executor.md) — `openskydive-native.exe` contract and current limits
 - [Account and hosted plans](docs/account.md) — sign-in flow, device tokens, logs and server API
 - [Usage cost (US$1 / ¥10)](docs/usage-cost.md) — measured active minutes for hosted models and own API keys
 - [Run traces](docs/run-traces.md) & [usage log](docs/usage-log.md) — debugging runs and inspecting activity

@@ -58,6 +58,9 @@ Settings (`openskydive://settings`) or by telling the command bar directly:
   or "follow system language". On macOS, interface language updates immediately without relaunching;
   on Windows, restart from the tray icon to apply a new language.
 - **Resize the command bar:** e.g. "把这个输入框变大/变小一点".
+- **Move, lock or reset the command bar:** e.g. "把输入框移到左上角", "锁定当前位置", "解除锁定", "重置居中". Dragging
+  also moves it and the place is kept; once locked, dragging does not move it. Settings → General has the
+  "Lock position" switch and the "Reset to center" button.
 
 ## Is OpenSkydive free? Plans, credits and top-ups
 <!-- keywords: 免费,免費,收费,收費,付费,付費,要钱,要錢,不是免费,不是免費,价格,價格,多少钱,多少錢,套餐,方案,充值,儲值,额度,額度,积分,點數,试用,試用,本地模型,托管模型,託管模型,订阅,訂閱,free,is it free,price,pricing,cost,plan,plans,credits,top up,top-up,trial,hosted model,local model,subscription,quota,limit -->
@@ -87,8 +90,9 @@ key to keep working for free, or top up. Settings → Account shows the plan, cr
 
 - **macOS:** native service, MCP endpoint, `OpenSkydiveNative.app` executor, menu-bar app and
   command bar.
-- **Windows 11:** desktop app, service, MCP endpoint and Rust `native-win/` executor; classic Win32,
-  Explorer and XAML apps run in the background, while Chromium/Electron apps report `needs-focus`.
+- **Windows 10 (19041+) and 11:** desktop app, service, MCP endpoint and Rust `native-win/` executor; classic
+  Win32, Explorer and XAML apps run in the background, while Chromium/Electron apps take a brief focus that is handed
+  back, or CDP when they expose a debugging port (`docs/windows-executor.md`).
   Command-bar decider uses Antigravity (`openskydive antigravity`).
 - **Linux:** planned behind the same executor interface.
 - **Safety defaults:**

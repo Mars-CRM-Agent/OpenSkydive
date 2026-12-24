@@ -4,7 +4,7 @@
 //        {type: task|steer, run_id, thread_id?, text} for the agent. The newest attached bridge
 //        receives; others stay idle. `bridge` is fixed for the life of one bridge process, so a
 //        reattach of the same session keeps what it was told about each thread (sendTask).
-//   GET  /channel/tools   the tools the bridge offers its agent (observe, act, act_together, open_app, open_settings, resize_bar, change_settings, reply)
+//   GET  /channel/tools   the tools the bridge offers its agent (observe, act, act_together, open_app, open_settings, resize_bar, place_bar, change_settings, reply)
 //   POST /channel/call    {name, arguments} -> MCP CallToolResult. reply {standby: true} waits for the
 //        user's next words and returns them (standby.js). Calls are attributed to the
 //        newest delegated run (reply names its run_id). Once that run has ended (stopped by the
@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { TOOLS } from "../tools.js";
 import { isDrawAction } from "../discovery/index.js";
 import { SETTINGS_HELP, WEB } from "./tools.js";
-import { BAR_HELP, BAR_PROPERTIES } from "./bar.js";
+import { BAR_HELP, BAR_PROPERTIES } from "./bar.js"; import { PLACE_HELP, PLACE_PROPERTIES } from "./barplace.js";
 import { APP_SETTINGS_HELP, APP_SETTINGS_PROPERTIES } from "./appsettings.js";
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, lookupProductDocs } from "./product-docs.js";
 import { DelegateRun, CLIENT } from "./delegate.js";
@@ -42,6 +42,7 @@ export const CHANNEL_TOOLS = [
   },
   { name: "open_settings", description: SETTINGS_HELP, inputSchema: { type: "object", properties: {} } },
   { name: "resize_bar", description: BAR_HELP, inputSchema: { type: "object", properties: BAR_PROPERTIES } },
+  { name: "place_bar", description: PLACE_HELP, inputSchema: { type: "object", required: ["target"], properties: PLACE_PROPERTIES } },
   { name: "change_settings", description: APP_SETTINGS_HELP, inputSchema: { type: "object", properties: APP_SETTINGS_PROPERTIES } },
   { name: "product_docs", description: PRODUCT_DOCS_HELP, inputSchema: { type: "object", properties: PRODUCT_DOCS_PROPERTIES } },
   { name: "forward_points", description: FORWARD_POINTS_HELP, inputSchema: { type: "object", properties: FORWARD_POINTS_PROPERTIES } },
@@ -255,6 +256,7 @@ export class Channel {
     if (name === "open_app") return this.run({ id: "direct", instruction: "", emit: () => {} }).open(args);
     if (name === "open_settings") return this.run({ id: "direct", instruction: "", emit: () => {} }).settings();
     if (name === "resize_bar") return this.run({ id: "direct", instruction: "", emit: () => {} }).resize(args);
+    if (name === "place_bar") return this.run({ id: "direct", instruction: "", emit: () => {} }).place(args);
     if (name === "change_settings") return this.run({ id: "direct", instruction: "", emit: () => {} }).changeSettings(args);
     if (name === "product_docs") { const s = lookupProductDocs(args); return note(s, s.startsWith("error")); }
     if (name === "forward_points") { const s = await forwardPoints(this.rt.points, args); return note(s, s.startsWith("error")); }

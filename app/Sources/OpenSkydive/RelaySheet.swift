@@ -16,10 +16,25 @@ struct RelayEdit: Identifiable {
     var format = "auto"
     var fallbacks: [String] = []
     var fallback = ""
+    /// Optional brand mark for the sheet header (from app/Resources/Brands, e.g. "openai").
+    var brand: String? = nil
     /// The other providers, for the fallback picker.
     var others: [String] = []
 
     init(others: [String] = []) { self.others = others }
+    static func openai(others: [String]) -> RelayEdit {
+        var e = RelayEdit(others: others)
+        var name = "openai"
+        var n = 2
+        while others.contains(name) { name = "openai-\(n)"; n += 1 }
+        e.name = name
+        e.baseUrl = ""
+        e.format = "openai"
+        e.model = "gpt-6.2-sol"
+        e.convention = "pixels"
+        e.brand = "openai"
+        return e
+    }
     init(_ p: RelayProvider, others: [String]) {
         self.others = others.filter { $0 != p.name }
         format = p.format ?? "openai"
@@ -49,7 +64,11 @@ struct RelaySheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
-                MonogramTile(letters: "", colors: (.teal, .indigo), symbol: "arrow.triangle.branch")
+                if let brand = edit.brand {
+                    BrandTile(brand: brand)
+                } else {
+                    MonogramTile(letters: "", colors: (.teal, .indigo), symbol: "arrow.triangle.branch")
+                }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(edit.existing == nil ? "Add a relay" : "Edit \(edit.existing ?? "")").font(.title2.weight(.semibold))
                     Text("Any OpenAI- or Anthropic-format API: a relay (中转站), a gateway or your own server.").foregroundStyle(.secondary)

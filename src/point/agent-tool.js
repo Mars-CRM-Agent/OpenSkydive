@@ -16,6 +16,8 @@ export const FORWARD_POINTS_PROPERTIES = {
 
 // Offered once the request carries point shots or asks to send something on.
 const SEND = /转发|发给|发到|发送|发进|传给|传到|交给|發給|發到|轉發|傳給|傳到|贴到|贴进|粘贴|貼到|貼上|\b(forward|send|share|paste)\b/i;
+// The user asks to send something on ("把这个发给 QA", "paste it into Claude").
+export const asksToSend = (text) => SEND.test(String(text ?? ""));
 export const wantsForward = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" &&
   (m.content.includes("[Point shots:") || SEND.test(m.content)));
 

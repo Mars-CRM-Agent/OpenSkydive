@@ -58,6 +58,8 @@ final class AppSettings: ObservableObject {
     @Published var showInDock: Bool { didSet { d.set(showInDock, forKey: "showInDock"); applyDockPolicy() } }
     /// The command bar's size, text and layout together: 1 is the design size (HUDScale.range).
     @Published var hudScale: Double { didSet { d.set(hudScale, forKey: "hudScale") } }
+    /// The command bar's position is locked: a drag does not move it (HUDController.lock). Off by default.
+    @Published var barLocked: Bool { didSet { d.set(barLocked, forKey: "barLocked") } }
     /// Seconds a finished run's result stays on screen before it fades (OutputExpiry.range, 5 by default).
     @Published var messageSeconds: Int { didSet { d.set(messageSeconds, forKey: "messageSeconds") } }
     /// Results show under the command bar or RunBadge, where the user looks (default); off: where the run acted.
@@ -86,8 +88,9 @@ final class AppSettings: ObservableObject {
         vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true
         voicePause = VoicePause.clamp(d.object(forKey: "voicePause") == nil ? VoicePause.standard : d.double(forKey: "voicePause"))
-        pointShots = d.object(forKey: "pointShots") as? Bool ?? true
-        pointClickMarks = d.object(forKey: "pointClickMarks") as? Bool ?? true
+        PointMarkDefaults.migrate(d) // off by default since 2026-12-24, once
+        pointShots = d.object(forKey: "pointShots") as? Bool ?? false
+        pointClickMarks = d.object(forKey: "pointClickMarks") as? Bool ?? false
         pointForwardMode = d.string(forKey: "pointForwardMode") == "paste" ? "paste" : "background"
         speakReplies = d.object(forKey: "speakReplies") as? Bool ?? true // voice feedback, on unless turned off (2026-12-21)
         mouseSpeed = d.object(forKey: "mouseSpeed") as? Double ?? 1.0
@@ -100,6 +103,7 @@ final class AppSettings: ObservableObject {
         hudScale = HUDScale.clamp(d.object(forKey: "hudScale") == nil ? 1 : d.double(forKey: "hudScale"))
         autoDownloadUpdates = d.object(forKey: "autoDownloadUpdates") as? Bool ?? true
         resultsAtBar = d.object(forKey: "resultsAtBar") as? Bool ?? true
+        barLocked = d.bool(forKey: "barLocked")
         messageSeconds = OutputExpiry.clamp(d.object(forKey: "messageSeconds") == nil ? OutputExpiry.standard : d.integer(forKey: "messageSeconds"))
     }
 

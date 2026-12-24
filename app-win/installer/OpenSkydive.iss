@@ -111,40 +111,85 @@ end;
 
 // Stops every process whose executable lives under the install directory (the app, its node service and the
 // detached native helper, which Restart Manager does not see) and every child of that node service (the
-// Antigravity decider it runs, whose MCP server is the install's own node.exe and which would start it again).
-// Passes repeat, 0.7 s apart, until one finds nothing, so a helper or MCP server started again in the meantime
-// (a request in flight while the service stops) is stopped too; at most 6 passes. Setup's own process chain is
-// never stopped: the in-app update starts setup from OpenSkydive.exe. Other node.exe processes are left alone.
+// Antigravity decider it runs, whose MCP server is the install's own node.exe and which would start it again),
+// then verifies that core executables in the install directory are unlocked before Setup touches any files.
+// Never matches by process name alone, so dev builds in other directories stay untouched. Setup's own process
+// chain outside the install directory is never stopped; an ancestor OpenSkydive.exe inside the install dir
+// (in-app update) is given a short grace period to finish quitting before being stopped. If any install-dir
+// process still runs or any core executable remains locked, returns a non-empty error so PrepareToInstall
+// aborts cleanly before [InstallDelete]/[Files] and leaves the existing installation intact.
 // Setup and the uninstaller are 32-bit: {sysnative} runs the 64-bit PowerShell, and Win32_Process.ExecutablePath
 // (unlike Get-Process .Path, empty for a 64-bit process seen from a 32-bit one) names every process's image.
-procedure StopInstalledProcesses(Dir: String);
+function StopInstalledProcesses(Dir: String): String;
 var
   Code: Integer;
-  Script: String;
+  Script, StatusFile: String;
+  Detail: AnsiString;
 begin
+  Result := '';
   if not DirExists(Dir) then Exit;
+  StatusFile := ExpandConstant('{tmp}\osd-stop-status.txt');
+  DeleteFile(StatusFile);
   Script :=
-    '$d = ''' + AddBackslash(Dir) + '''; $up = @{}; ' +
-    'for ($i = 0; $i -lt 6; $i++) { ' +
+    '$d = ''' + AddBackslash(Dir) + '''; $st = ''' + StatusFile + '''; ' +
+    '$files = @(''OpenSkydive.exe'', ''openskydive-native.exe'', ''runtime\node.exe''); ' +
+    'for ($i = 0; $i -lt 10; $i++) { ' +
     '  $all = @(Get-CimInstance Win32_Process); $by = @{}; foreach ($p in $all) { $by[[int]$p.ProcessId] = $p }; ' +
-    '  $p = $by[[int]$PID]; while ($p -and -not $up.ContainsKey([int]$p.ProcessId)) { $up[[int]$p.ProcessId] = 1; $p = $by[[int]$p.ParentProcessId] }; ' +
+    '  $anc = @{}; $p = $by[[int]$PID]; while ($p -and -not $anc.ContainsKey([int]$p.ProcessId)) { $anc[[int]$p.ProcessId] = 1; $p = $by[[int]$p.ParentProcessId] }; ' +
     '  $own = @($all | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($d, [StringComparison]::OrdinalIgnoreCase) }); ' +
     '  $svc = @($own | Where-Object { $_.Name -eq ''node.exe'' }); ' +
     '  $kids = @($all | Where-Object { $c = $_; @($svc | Where-Object { $_.ProcessId -eq $c.ParentProcessId -and $c.CreationDate -ge $_.CreationDate }).Count -gt 0 }); ' +
-    '  $kill = @($own + $kids | Where-Object { -not $up.ContainsKey([int]$_.ProcessId) }); ' +
-    '  if ($kill.Count -eq 0) { break }; ' +
+    '  $alive = @($own + $kids | Where-Object { [int]$_.ProcessId -ne [int]$PID } | Sort-Object ProcessId -Unique); ' +
+    '  $kill = @($alive | Where-Object { -not $anc.ContainsKey([int]$_.ProcessId) -or ($i -ge 4 -and $_.Name -eq ''OpenSkydive.exe'' -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($d, [StringComparison]::OrdinalIgnoreCase)) }); ' +
     '  foreach ($k in $kill) { Stop-Process -Id $k.ProcessId -Force -ErrorAction SilentlyContinue }; ' +
-    '  Start-Sleep -Milliseconds 700; ' +
-    '}';
-  Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -Command "' + Script + '"',
-    '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Sleep(300);
+    '  if ($alive.Count -eq 0) { ' +
+    '    $locked = @(); ' +
+    '    foreach ($rel in $files) { ' +
+    '      $fp = Join-Path $d $rel; if (-not (Test-Path $fp)) { continue }; ' +
+    '      try { $fs = [IO.File]::Open($fp, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None); $fs.Dispose() } catch { $locked += $rel } ' +
+    '    }; ' +
+    '    if ($locked.Count -eq 0) { exit 0 }; ' +
+    '    Set-Content -Path $st -Value (''locked: '' + ($locked -join '', '')) -Encoding ASCII; ' +
+    '  } else { ' +
+    '    $desc = @($alive | ForEach-Object { $_.Name + ''('' + $_.ProcessId + '')'' }) -join '', ''; ' +
+    '    Set-Content -Path $st -Value (''running: '' + $desc) -Encoding ASCII; ' +
+    '  }; ' +
+    '  Start-Sleep -Milliseconds 500; ' +
+    '}; exit 42';
+  if not Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -Command "' + Script + '"',
+    '', SW_HIDE, ewWaitUntilTerminated, Code) then
+  begin
+    Log('StopInstalledProcesses: failed to launch 64-bit PowerShell');
+    Result := SetupMessage(msgErrorCloseApplications);
+    Exit;
+  end;
+  if Code <> 0 then
+  begin
+    Detail := '';
+    if FileExists(StatusFile) then LoadStringFromFile(StatusFile, Detail);
+    Log('StopInstalledProcesses failed (exit ' + IntToStr(Code) + '): ' + Trim(String(Detail)));
+    Result := SetupMessage(msgErrorCloseApplications);
+    Exit;
+  end;
+  Log('StopInstalledProcesses: install directory clear');
+end;
+
+procedure RelaunchExistingIfSilent;
+var
+  Exe: String;
+  Code: Integer;
+begin
+  if not RelaunchAfterSilent then Exit;
+  Exe := ExpandConstant('{app}\OpenSkydive.exe');
+  if not FileExists(Exe) then Exit;
+  Log('PrepareToInstall aborted: relaunching existing ' + Exe);
+  Exec(Exe, '--after-update', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  StopInstalledProcesses(ExpandConstant('{app}'));
-  Result := '';
+  Result := StopInstalledProcesses(ExpandConstant('{app}'));
+  if Result <> '' then RelaunchExistingIfSilent;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

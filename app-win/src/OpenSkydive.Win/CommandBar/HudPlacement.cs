@@ -36,26 +36,41 @@ public static class HudPlacement
         catch { }
     }
 
-    public static (int X, int Y, uint Dpi) ComputePosition(int widthPx, int heightPx)
+    /// <summary>Forgets the user's place: the bar opens at its default place again.</summary>
+    public static void Forget()
     {
-        var saved = LoadSaved();
-        if (saved is { } s)
+        try { File.Delete(FilePath); } catch { }
+    }
+
+    /// <summary>Moves the bar (HudWindow.Place): the Settings button and openskydive://set go through it.</summary>
+    public static Action<BarMove> Move { get; set; } = _ => { };
+
+    /// <summary>
+    /// Where the bar opens, and its size there: <paramref name="sizeAt"/> gives the size for a monitor's DPI, because the
+    /// monitor it opens on can have another scale than the one it was last on.
+    /// </summary>
+    public static (int X, int Y, int W, int H) ComputePosition(Func<uint, (int W, int H)> sizeAt)
+    {
+        if (LoadSaved() is { } s)
         {
-            var mon = HudWin32.MonitorFromPoint(new HudWin32.POINT { X = s.X + widthPx / 2, Y = s.Y + heightPx / 2 }, HudWin32.MONITOR_DEFAULTTONEAREST);
-            var work = WorkArea(mon);
-            var x = Math.Clamp(s.X, work.Left, Math.Max(work.Left, work.Right - widthPx));
-            var y = Math.Clamp(s.Y, work.Top, Math.Max(work.Top, work.Bottom - heightPx));
-            return (x, y, HudWin32.MonitorDpiAt(x + widthPx / 2, y));
+            var (w0, h0) = sizeAt(HudWin32.MonitorDpiAt(s.X, s.Y));
+            int midX = s.X + w0 / 2, midY = s.Y + h0 / 2;
+            var (w, h) = sizeAt(HudWin32.MonitorDpiAt(midX, midY));
+            var (x, y) = BarMove.Clamped(s.X, s.Y, w, h, Work(midX, midY));
+            return (x, y, w, h);
         }
 
         HudWin32.GetCursorPos(out var cursor);
-        var curMon = HudWin32.MonitorFromPoint(cursor, HudWin32.MONITOR_DEFAULTTONEAREST);
-        var wa = WorkArea(curMon);
         var dpi = HudWin32.MonitorDpiAt(cursor.X, cursor.Y);
-        var topGap = (int)Math.Round(24 * dpi / 96.0);
-        var cx = wa.Left + (wa.Right - wa.Left - widthPx) / 2;
-        var cy = wa.Top + topGap;
-        return (cx, cy, dpi);
+        var (cw, ch) = sizeAt(dpi);
+        var (cx, cy) = BarMove.Default.Corner(0, 0, cw, ch, Work(cursor.X, cursor.Y), dpi / 96.0);
+        return (cx, cy, cw, ch);
+    }
+
+    internal static (int Left, int Top, int Right, int Bottom) Work(int x, int y)
+    {
+        var r = WorkAreaAt(x, y);
+        return (r.Left, r.Top, r.Right, r.Bottom);
     }
 
     internal static HudWin32.RECT WorkAreaAt(int x, int y)

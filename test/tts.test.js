@@ -106,3 +106,14 @@ test("a BYOK Gemini Live run signed out of Mars falls back to direct Gemini TTS 
   assert.deepEqual(cast, [{ type: "voice", run_id: "r1", gen: 3, audio: "QUFB", rate: 24000 }]);
   assert.ok(logs.every((l) => !l.includes("gk_test")), "never log API key");
 });
+
+test("a line that only repeats the one before would be muted, so it is not requested or billed", async () => {
+  const { lines, calls } = harness({ reply: () => ok([{ type: "audio", pcm: "AAA=" }, { type: "done", credits: 0.1 }]) });
+  await lines.say("r1", "好的，按你说的改");
+  await lines.say("r1", "好的，按你说的改");
+  await lines.say("r1", "好的，按你说的改");
+  assert.equal(calls.length, 1);
+  await lines.say("r1", "还在处理，请稍等");
+  await lines.say("r1", "好的，按你说的改");
+  assert.equal(calls.length, 3, "a line said again after another one is heard, so it is spoken");
+});
