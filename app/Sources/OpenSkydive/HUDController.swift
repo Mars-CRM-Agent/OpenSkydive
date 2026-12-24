@@ -176,9 +176,8 @@ final class HUDController {
 
     func toggle() { isVisible ? close() : show() }
 
-    /// The user closes the bar (hotkey, Dock): voice mode that its open started ends too, or RunBadge's
-    /// "Listening" capsule would stay up. During a run voice mode stays, to steer it.
-    /// A collapsed bar never keeps listening: the microphone stops with it, also while a task runs on.
+    /// The user closes the bar (hotkey, Dock): voice mode ends with it, also while a task runs on, so a collapsed
+    /// bar never keeps the microphone open (and RunBadge's "Listening" capsule never stays up).
     private func close() {
         if model.isListening { model.endVoice(send: false) }
         hide()
