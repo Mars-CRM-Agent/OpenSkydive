@@ -64,3 +64,14 @@ test("a save off Windows leaves no temporary file and keeps mode 0600", { skip: 
   assert.equal(statSync(join(dir, "account.json")).mode & 0o777, 0o600);
   assert.deepEqual(store.load(), { token: "a", plan: "pro" });
 });
+
+test("an old account file that does not parse reads as signed out at once, without waiting out the retries", async () => {
+  const { writeFileSync, utimesSync } = await import("node:fs");
+  const file = join(mkdtempSync(join(tmpdir(), "osd-store-")), "account.json");
+  writeFileSync(file, ""); // an empty account.json left from an earlier version
+  const old = new Date(Date.now() - 60_000); utimesSync(file, old, old);
+  const store = new AccountStore(file, { restrict: async () => false });
+  const t0 = performance.now();
+  for (let i = 0; i < 20; i++) assert.deepEqual(store.load(), {});
+  assert.ok(performance.now() - t0 < 50, "20 reads of a stale unparseable file must not wait");
+});

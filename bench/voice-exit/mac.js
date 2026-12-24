@@ -61,6 +61,7 @@ async function startService(env) {
 // that grant), screencapture runs under it as a one-shot launchd job (~/osd-rec/launch-once.sh); else directly.
 const WALLREC = join(homedir(), "osd-rec");
 function startFilm(file) {
+  mkdirSync(join(file, ".."), { recursive: true });
   const args = ["-v", "-x", "-C", file];
   if (!existsSync(join(WALLREC, "WallRec.app"))) return { file, child: spawn("screencapture", args, { stdio: "ignore" }) };
   sh("zsh", [join(WALLREC, "launch-once.sh"), "osd-voice-exit-rec", "-", "--", join(WALLREC, "WallRec.app/Contents/MacOS/wall-snap-rec"), "--exec", "/usr/sbin/screencapture", ...args]);
@@ -95,7 +96,7 @@ async function run(c, rep) {
   const take = clip(c);
   // --rec: the first repetition of each case is filmed (screencapture keeps the video on SIGINT when run without -V)
   if (rec && rep === 1) mkdirSync(rec, { recursive: true });
-  const film = rec && rep === 1 ? startFilm(join(rec, `${label}-${c.id}.mov`)) : null;
+  const film = rec && rep === firstRep ? startFilm(join(rec, `${label}-${c.id}.mov`)) : null;
   const offset = statSync(LOG).size, spoken = existsSync(SPEECH) ? statSync(SPEECH).size : 0;
   const t0 = Date.now();
   execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${port}`, "--env", `OPENSKYDIVE_SPEECH_LOG=${SPEECH}`, "--env", "OPENSKYDIVE_UPDATE_FEED=http://127.0.0.1:9/none",

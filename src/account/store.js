@@ -2,7 +2,7 @@
 // ACL that grants the signed-in user alone, without inherited entries), holding the
 // OpenSkydive device token, the last `account` answer and the user's cloud choices. Nothing here is
 // ever written to the shared config file, so a config shared or pasted elsewhere carries no token.
-import { readFileSync, writeFileSync, rmSync, mkdirSync, chmodSync, existsSync, renameSync } from "node:fs";
+import { readFileSync, writeFileSync, rmSync, mkdirSync, chmodSync, existsSync, renameSync, statSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { dirname } from "node:path";
 
@@ -31,8 +31,11 @@ export function restrictToUser(file, { os = process.platform, run = execFile } =
 // start). A save that rewrote the file in place let the other process read it half written; load() then
 // gave {} and that process's update() wrote the file back without the token (2026-12-24, the Air test
 // kit). So a save off Windows replaces the file in one rename, and a read that finds the file but cannot
-// parse it tries again for a moment before it gives up.
+// parse it tries again for a moment before it gives up. Only a file written in the last moment can be half
+// written: an older one that does not parse (an empty account.json, seen on the ROG, 2026-12-25) is read as
+// signed out at once, since every token read waited out all the tries and /health took 2.5 s.
 const READ_TRIES = 20;
+const SAVING_MS = 2000;
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 export class AccountStore {
@@ -46,9 +49,15 @@ export class AccountStore {
   load() {
     for (let i = 0; i < READ_TRIES; i++) {
       if (!existsSync(this.file)) return {};
-      try { return JSON.parse(readFileSync(this.file, "utf8")); } catch { pause(5); } // a save in another process
+      try { return JSON.parse(readFileSync(this.file, "utf8")); } catch { /* below */ }
+      if (!this.saving()) return {};
+      pause(5); // a save in another process
     }
     return {};
+  }
+
+  saving() {
+    try { return Date.now() - statSync(this.file).mtimeMs < SAVING_MS; } catch { return false; }
   }
 
   save(v) {
