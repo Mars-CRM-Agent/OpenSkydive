@@ -257,7 +257,7 @@ OpenSkydive 不借用其他產品的執行環境，macOS 核心在本儲存庫�
 | 作業系統 | 狀態 |
 |---|---|
 | macOS | 已可用：服務、MCP 端點、原生執行器；選單列應用程式和指令列為預覽版 |
-| Windows 10（19041+）和 11 | 已可用：服務、MCP 端點和原生執行器（`native-win/`，[契約](docs/windows-executor.md)）；傳統 Win32、檔案總管和 XAML 應用程式可在背景操作；Chromium 和 Electron 應用程式在開放偵錯連接埠時走 CDP，否則短暫聚焦後交還前景；終端機和密碼管理工具回傳 `needs-focus`；桌面應用程式（系統匣、指令列、設定），依使用者安裝 |
+| Windows 10（19041+）和 11 | 已可用：服務、MCP 端點和原生執行器（`native-win/`，[契約](docs/windows-executor.md)）；傳統 Win32、檔案總管和 XAML 應用程式可在背景操作；Chromium 和 Electron 應用程式在開放偵錯連接埠時走 CDP，否則短暫聚焦後交還前景；終端機和密碼管理器回傳 `needs-focus`；桌面應用程式（系統匣、指令列、設定），依使用者安裝 |
 | Linux | 規劃中，使用同一套執行器介面（`src/executor/`） |
 
 | Agent | 類型 | 狀態 |

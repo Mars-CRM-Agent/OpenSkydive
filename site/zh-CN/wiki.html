@@ -136,7 +136,7 @@
         <article><h3>辅助功能（macOS）</h3><p>让内置助手 <code>OpenSkydiveNative.app</code> 读取界面元素并在后台点击、输入，不移动你的鼠标。</p></article>
         <article><h3>屏幕录制（macOS）</h3><p>通过 ScreenCaptureKit 只捕获目标应用的单个窗口，即使被其他窗口遮挡也能看清。</p></article>
         <article><h3>麦克风（按需）</h3><p>仅在你语音输入任务时使用；支持 Whisper、SenseVoice、Parakeet 本地语音模型离线转写。</p></article>
-        <article><h3>Windows</h3><p>支持 Windows 10（19041+）和 11，提供桌面应用与 Rust <code>native-win</code> 执行器；经典 Win32、资源管理器与 XAML 可后台执行，Chromium/Electron 走 CDP 或短暂聚焦后交还前台，终端和密码管理器会提示 <code>needs-focus</code>。</p></article>
+        <article><h3>Windows</h3><p>支持 Windows 10（19041+）和 11，提供桌面应用与 Rust <code>native-win</code> 执行器；经典 Win32、资源管理器与 XAML 可后台执行，Chromium/Electron 短暂聚焦后交还前台，开放调试端口时走 CDP，终端和密码管理器会提示 <code>needs-focus</code>。</p></article>
       </div>
       <p class="muted" style="max-width:760px;margin-top:16px">提示：如果系统设置隐私列表里没出现 OpenSkydive，直接把引导浮窗里的应用图标拖进列表并打开开关即可。随时可用 <code>openskydive://permissions</code> 重新打开权限页。</p>
     </section>

@@ -147,7 +147,7 @@
         <article><h3>Accessibility (macOS)</h3><p>Lets <code>OpenSkydiveNative.app</code> read UI elements and click or type in background apps without moving your pointer.</p></article>
         <article><h3>Screen Recording (macOS)</h3><p>Lets OpenSkydive capture the target app's single window via ScreenCaptureKit, even behind other windows.</p></article>
         <article><h3>Microphone (optional)</h3><p>Used only while you speak into the command bar. Local models (Whisper, SenseVoice, Parakeet) transcribe on device.</p></article>
-        <article><h3>Windows</h3><p>Windows 10 (19041+) and 11. Ships with its desktop app and Rust <code>native-win</code> executor. Win32, Explorer and XAML run in the background; Chromium/Electron apps go through CDP, or a brief focus that is handed back; terminals and password managers report <code>needs-focus</code>.</p></article>
+        <article><h3>Windows</h3><p>Windows 10 (19041+) and 11. Ships with its desktop app and Rust <code>native-win</code> executor. Win32, Explorer and XAML run in the background; Chromium/Electron apps take a brief focus that is handed back, or CDP when they expose a debugging port; terminals and password managers report <code>needs-focus</code>.</p></article>
       </div>
       <p class="muted" style="max-width:760px;margin-top:16px">Tip: if OpenSkydive is missing from a macOS System Settings privacy list, drag the app tile from the onboarding helper directly into the list and switch it on. Reopen permissions anytime via <code>openskydive://permissions</code>.</p>
     </section>
