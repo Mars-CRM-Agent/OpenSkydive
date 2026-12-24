@@ -1,7 +1,7 @@
-# Onboarding fit check
+# Onboarding and notice fit check
 
-Lays out every onboarding page at the window sizes that display scales leave for it, and fails when a text or a control
-is cut off. It compiles the app's own sources, draws off screen without focus, and starts no service or shortcut.
+Lays out every onboarding page and the account notice window at the window sizes that display scales leave for them, and
+fails when a text or a control is cut off. It compiles the app's own sources, draws off screen without focus, and starts no service or shortcut.
 
 ```powershell
 dotnet build -c Release -r win-x64 -p:Platform=x64
@@ -16,7 +16,7 @@ one line per layout; the exit code is 0 when nothing is cut at a scale Windows o
 | `--lang en-US,zh-Hans,zh-Hant,long` | Languages (default: all). `long` is English made 40 % longer, for languages still to come |
 | `--text-scale 150` | Windows "Text size", 100 to 225. Only this process sees it; the user's setting stays |
 | `--shots 1920x1080@175,1366x768@125` | Also saves the pages at these screens as PNG |
-| `--page 5-voice` | Only the page states whose name contains this |
+| `--page 5-voice` | Only the page states whose name contains this; `--page notice` runs only the notice window |
 
 ## What it covers
 
@@ -26,6 +26,9 @@ one line per layout; the exit code is 0 when nothing is cut at a scale Windows o
 - `offered` and `beyond`: Windows stops offering a scale when the display would keep less than about 600 DIP of height.
   A custom scale can go past that. Those sizes run and are reported as `beyond`, without failing the check.
 - Pages (`PageStates.cs`): each page and the states that change its height, such as a failed sign-in or a long result.
+- Notice window (`Notices.cs`): invented messages, short and long, with one button and with two. The window's height
+  follows its text, so each screen is laid out at the size the window asks for there. Every button must be in view,
+  outside the part that scrolls, and the topmost element where it would be clicked: the window has no other way out.
 - A page that scrolls passes: its main button is outside the part that scrolls, and the check requires it in view.
 
 `node test/win-onboarding-fit.test.js` guards the rules in the source on every platform. On Windows it also runs this
