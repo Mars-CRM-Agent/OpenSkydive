@@ -56,7 +56,7 @@ export const notDoneClaim = (text, said = []) => (CLAIM.test(text ?? "") ? notDo
 
 // A call refused because its app is high-risk (executor/highrisk.js) ends the run at once with why, in the user's
 // language: the user learns it was refused, and the planner never looks for another way into a browser or terminal.
-export const highRiskStop = (results, said = []) => { const hit = results.find((r) => r.failed?.highRisk)?.failed.highRisk; return hit ? highRiskText(hit, said) : null; };
+export const highRiskStop = (results, said = []) => { const hit = results.find((r) => r.failed?.highRisk)?.failed.highRisk; return hit ? highRiskText(hit, said, hit.reason) : null; };
 
 const ok = (text) => !/^(error|failed|cancelled)/.test(text ?? "");
 const appOf = (call) => { try { return JSON.parse(call.function.arguments || "{}").app ?? null; } catch { return null; } };

@@ -1026,3 +1026,17 @@
 
 /* Settings › Voice: the pause slider value, seconds */
 "%@ s" = "%@ 秒";
+
+/* High-risk app authorization dialog and Settings › Permissions */
+"App Control Request" = "應用程式控制授權請求";
+"Allow OpenSkydive to control %@?" = "允許 OpenSkydive 控制 %@ 嗎？";
+"%@ is a sensitive high-risk app. If you allow this, OpenSkydive can click, type and send shortcuts in %@. You can revoke permanent access anytime in Settings › Permissions." = "%1$@ 屬於高風險敏感應用程式。允許後，OpenSkydive 可在 %2$@ 中點按、輸入和傳送快速鍵。你可以隨時在「設定 › 權限」中撤銷永久授權。";
+"Don't Allow" = "不允許";
+"Allow Once" = "僅這次允許";
+"Allow Always" = "永久允許";
+"Allow Once applies to the current task only. Password managers, terminals and iPhone Mirroring are never controlled." = "「僅這次允許」只在目前任務有效。密碼管理工具、終端機和 iPhone 鏡像輸出永遠不會被控制。";
+"Authorized sensitive apps" = "已授權的高風險應用程式";
+"No sensitive apps are permanently allowed." = "目前沒有永久授權的高風險應用程式。";
+"Loading authorized apps…" = "正在載入已授權應用程式…";
+"Revoke" = "撤銷";
+"Apps you chose \"Allow Always\" for. Revoking takes effect immediately on the next action. Password managers, terminals and iPhone Mirroring are never controlled." = "這裡列出你選擇「永久允許」的高風險應用程式。撤銷後在下一次操作時立即生效。密碼管理工具、終端機和 iPhone 鏡像輸出永遠不會被控制。";

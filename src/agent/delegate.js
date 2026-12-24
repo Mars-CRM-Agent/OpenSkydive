@@ -25,6 +25,7 @@ import { agentName, resolveStep } from "../step.js";
 import { isDrawAction } from "../discovery/index.js";
 import { togetherPlans, drawsIn, actTogether } from "./together.js";
 import { DelegateOutcome } from "./delegate-verdict.js";
+import { withConsentScope } from "../consent/gate.js";
 
 export const CLIENT = "claude-code-channel"; // log name of calls that come through the bridge
 const STEER_PUSH_MS = 4000;
@@ -41,7 +42,8 @@ export class DelegateRun {
     this.latest = new Map(); // app -> newest AX text, for naming element targets in step events
     this.stats = { turns: 0, tool_calls: 0, model_ms: 0, started: Date.now() };
     this.settled = new Promise((ok) => (this.settle = ok));
-    this.ctls = new Set(); // one per tool call in flight (act_together runs several plans under one)
+    this.ctls = new Set();
+    this.onceAllowed = new Set(); // one per tool call in flight (act_together runs several plans under one)
     this.outcome = new DelegateOutcome(); // what the reply is checked against (delegate-verdict.js)
   }
 
@@ -195,13 +197,14 @@ export class DelegateRun {
     const signal = ctl.signal;
     let result;
     try {
-      result = name === "open_app" ? await this.open(args) : name === "open_settings" ? await this.settings()
+      const scope = { run: this.id, signal, said: this.said, once: this.onceAllowed };
+      result = await withConsentScope(scope, async () => name === "open_app" ? await this.open(args) : name === "open_settings" ? await this.settings()
         : name === "resize_bar" ? await this.resize(args) : name === "change_settings" ? await this.changeSettings(args)
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
         : name === "mark_screen" ? await this.markScreen(args)
         : together ? await actTogether(together.plans, (plan, cursor) => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.onStep(s, cursor) }))
-          : await this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.onStep(s) });
+          : await this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.onStep(s) }));
     } catch (e) {
       result = text(`error: ${e.message}`, true);
     } finally { this.ctls.delete(ctl); }

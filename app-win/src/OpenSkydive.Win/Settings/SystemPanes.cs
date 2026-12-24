@@ -107,7 +107,7 @@ internal static class SystemPanes
         return root;
     }
 
-    public static UIElement BuildRequirements(Action openOnboarding)
+    public static UIElement BuildRequirements(ServiceSupervisor supervisor, Action openOnboarding)
     {
         var root = new StackPanel { Spacing = 4 };
         var host = new StackPanel { Spacing = 4 };
@@ -122,6 +122,39 @@ internal static class SystemPanes
         btnRow.Children.Add(recheckBtn);
         btnRow.Children.Add(onbBtn);
         root.Children.Add(WindowChrome.MakeGroupedCard([btnRow]));
+
+        root.Children.Add(WindowChrome.MakeSectionLabel(Loc.T("HighRisk_SettingsSection")));
+        var grantsHost = new StackPanel { Spacing = 8 };
+        grantsHost.Children.Add(WindowChrome.MakeCaption(Loc.T("HighRisk_SettingsLoading"), 12));
+        root.Children.Add(WindowChrome.MakeGroupedCard([grantsHost]));
+        root.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("HighRisk_SettingsFooter")));
+
+        var consentClient = new ConsentClient(() => supervisor.BaseUri);
+        async Task RefreshGrantsAsync()
+        {
+            var grants = await consentClient.ListGrantsAsync();
+            grantsHost.Children.Clear();
+            if (grants is null || grants.Count == 0)
+            {
+                grantsHost.Children.Add(WindowChrome.MakeCaption(Loc.T("HighRisk_SettingsEmpty"), 12));
+                return;
+            }
+            foreach (var g in grants)
+            {
+                var revokeBtn = new Button { Content = Loc.T("HighRisk_Revoke") };
+                var appId = g.Id;
+                revokeBtn.Click += async (_, _) =>
+                {
+                    await consentClient.RevokeGrantAsync(appId);
+                    await RefreshGrantsAsync();
+                };
+                grantsHost.Children.Add(WindowChrome.MakeLabeledRow(g.Name, revokeBtn, g.Id));
+            }
+        }
+        Action onGrantsChanged = () => root.DispatcherQueue?.TryEnqueue(() => _ = RefreshGrantsAsync());
+        HighRiskConsentCenter.GrantsChanged += onGrantsChanged;
+        root.Unloaded += (_, _) => HighRiskConsentCenter.GrantsChanged -= onGrantsChanged;
+        _ = RefreshGrantsAsync();
 
         var checking = false;
         async Task RefreshAsync()

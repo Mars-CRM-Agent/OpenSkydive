@@ -31,6 +31,7 @@ import { browserList } from "./executor/browsers.js";
 import { osaStats } from "./osa/pool.js";
 import { mcpBrowserAllowed } from "./executor/mcp-browser.js";
 import { TokenStore, authenticateRequest, defaultTokensPath, httpErrorJson } from "./tokens.js";
+import { consentKey, consentRoute } from "./consent/index.js";
 import { setShortcutPort } from "./agent/shortcuts.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
@@ -117,6 +118,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   if (traces) runs.subscribe((ev) => traces.event(ev));
   rt.lifecycle = startLifecycle(rt, { version: VERSION, check: () => doctorLines(rt.cfg.executor) });
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
+  const uiConsentKey = consentKey(process.env.OPENSKYDIVE_LOG_DIR || undefined);
   const started = new Date().toISOString();
   const seen = {};
   const sessions = new Map();
@@ -147,6 +149,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     if (url.pathname === "/events" || url.pathname.startsWith("/agent")) return agentRoute(req, res, url, runs);
     if (url.pathname === "/point" || url.pathname.startsWith("/point/")) return pointRoute(req, res, url, rt.points);
     if (url.pathname.startsWith("/channel/")) return runs.channel.route(req, res, url);
+    if (url.pathname === "/ui/consent" || url.pathname.startsWith("/ui/consent/")) return consentRoute(req, res, url, { gate: rt.consent, key: uiConsentKey });
     if (url.pathname.startsWith("/voice/")) return voiceRoute(req, res, url, voice);
     if (url.pathname === "/guides" || url.pathname.startsWith("/guides/")) return guidesRoute(req, res, url);
     if (url.pathname === "/providers" || url.pathname.startsWith("/providers/")) return providersRoute(req, res, url, rt);

@@ -843,4 +843,16 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>豆包</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登录后才能试听声音</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用这个声音说话。也可以直接说「换成女声」「换成男声」或说出声音名称，比如「换成雪松」。试听免费；语音反馈每个任务约 0.3 积分。在线声音不可用时保持静默。</value></data>
+  <data name="HighRisk_WindowTitle" xml:space="preserve"><value>应用控制授权请求</value></data>
+  <data name="HighRisk_Title" xml:space="preserve"><value>允许 OpenSkydive 控制 {0} 吗？</value></data>
+  <data name="HighRisk_Body" xml:space="preserve"><value>{0} 属于高风险敏感应用。允许后，OpenSkydive 可在 {0} 中点击、输入和发送快捷键。你可以随时在“设置 › 权限”中撤销永久授权。</value></data>
+  <data name="HighRisk_Deny" xml:space="preserve"><value>不允许</value></data>
+  <data name="HighRisk_AllowOnce" xml:space="preserve"><value>仅这次允许</value></data>
+  <data name="HighRisk_AllowAlways" xml:space="preserve"><value>永久允许</value></data>
+  <data name="HighRisk_Footnote" xml:space="preserve"><value>“仅这次允许”只在当前任务有效。密码管理器、终端和 iPhone 镜像永远不会被控制。</value></data>
+  <data name="HighRisk_SettingsSection" xml:space="preserve"><value>已授权的高风险应用</value></data>
+  <data name="HighRisk_SettingsEmpty" xml:space="preserve"><value>当前没有永久授权的高风险应用。</value></data>
+  <data name="HighRisk_SettingsLoading" xml:space="preserve"><value>正在加载已授权应用…</value></data>
+  <data name="HighRisk_Revoke" xml:space="preserve"><value>撤销</value></data>
+  <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>这里列出你选择“永久允许”的高风险应用。撤销后在下一次操作时立即生效。密码管理器、终端和 iPhone 镜像永远不会被控制。</value></data>
 </root>

@@ -843,4 +843,16 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>Doubao</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>Sign in to hear the voices</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars speaks in this voice. You can also just say "switch to a female voice", "switch to a male voice" or a voice's name, such as "switch to Cedar". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.</value></data>
+  <data name="HighRisk_WindowTitle" xml:space="preserve"><value>App Control Request</value></data>
+  <data name="HighRisk_Title" xml:space="preserve"><value>Allow OpenSkydive to control {0}?</value></data>
+  <data name="HighRisk_Body" xml:space="preserve"><value>{0} is a sensitive high-risk app. If you allow this, OpenSkydive can click, type and send shortcuts in {0}. You can revoke permanent access anytime in Settings › Permissions.</value></data>
+  <data name="HighRisk_Deny" xml:space="preserve"><value>Don't Allow</value></data>
+  <data name="HighRisk_AllowOnce" xml:space="preserve"><value>Allow Once</value></data>
+  <data name="HighRisk_AllowAlways" xml:space="preserve"><value>Allow Always</value></data>
+  <data name="HighRisk_Footnote" xml:space="preserve"><value>Allow Once applies to the current task only. Password managers, terminals and iPhone Mirroring are never controlled.</value></data>
+  <data name="HighRisk_SettingsSection" xml:space="preserve"><value>Authorized sensitive apps</value></data>
+  <data name="HighRisk_SettingsEmpty" xml:space="preserve"><value>No sensitive apps are permanently allowed.</value></data>
+  <data name="HighRisk_SettingsLoading" xml:space="preserve"><value>Loading authorized apps…</value></data>
+  <data name="HighRisk_Revoke" xml:space="preserve"><value>Revoke</value></data>
+  <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>Apps you chose "Allow Always" for. Revoking takes effect immediately on the next action. Password managers, terminals and iPhone Mirroring are never controlled.</value></data>
 </root>

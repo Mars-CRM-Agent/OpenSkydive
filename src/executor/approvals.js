@@ -17,11 +17,13 @@ export const HIGH_RISK = new Set([
   "com.apple.Passwords", "com.apple.keychainaccess", "com.1password.1password",
   "com.bitwarden.desktop", "com.apple.Terminal", "com.googlecode.iterm2", "com.apple.ScreenContinuity",
   "com.openai.codex", "com.apple.UserNotificationCenter",
-  // Windows: Internet Explorer, password managers, terminals, consent and logon UI, remote desktop.
+  "fun.brezza.openskydive.app", "fun.brezza.openskydive.native",
+  // Windows: Internet Explorer, password managers, terminals, consent and logon UI, remote desktop, Codex, OpenSkydive self.
   "iexplore.exe", "1password.exe", "bitwarden.exe", "keepass.exe", "keepassxc.exe", "dashlane.exe", "cmd.exe",
   "powershell.exe", "pwsh.exe", "windowsterminal.exe", "wt.exe", "conhost.exe", "openconsole.exe", "mintty.exe",
   "wsl.exe", "bash.exe", "consent.exe", "logonui.exe", "credentialuibroker.exe", "lockapp.exe", "mstsc.exe",
   "msrdc.exe", "anydesk.exe", "teamviewer.exe", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App",
+  "codex.exe", "openskydive.exe", "openskydive-native.exe",
 ].map((id) => id.toLowerCase()));
 
 // The runtime's approval request for an app it may not control yet (an MCP form elicitation).

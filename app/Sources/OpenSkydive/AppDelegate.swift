@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DockTile.show(open: false)
         MainMenu.install(target: self)
         supervisor.start()
+        HighRiskConsentCenter.shared.start(base: supervisor.baseURL)
         MarsVoice.shared.start()
         CreditsWatch.shared.openPlans = { [weak self] in self?.showPlans(activate: true) }
         if !scripted { CreditsWatch.shared.start(base: supervisor.baseURL) }
@@ -119,6 +120,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "shortcuts": SettingsView.request(.shortcuts); showSettings(activate: false)
         case "model": SettingsView.request(.model); showSettings(activate: false)
         case "voice": SettingsView.request(.voice); showSettings(activate: false)
+        case "permissions": SettingsView.request(.permissions); showSettings(activate: false)
+        case "highrisk-consent": HighRiskConsentCenter.shared.preview()
         case "plans": showPlans()
         case "credits": hud.show(takeKey: false); CreditsWatch.shared.preview()
         case "credits-live": CreditsWatch.shared.start(base: supervisor.baseURL); hud.show(takeKey: false)
