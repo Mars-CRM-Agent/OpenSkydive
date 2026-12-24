@@ -141,8 +141,8 @@ final class BoardView: NSView {
         let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: t.size, weight: .medium),
                                                     .foregroundColor: t.color.withAlphaComponent(a), .shadow: shadow]
         let o = local(t.origin)
-        for (i, line) in t.lines.enumerated() {
-            NSAttributedString(string: line, attributes: attrs).draw(at: CGPoint(x: o.x, y: o.y + CGFloat(i) * t.size * 1.3))
+        for i in t.lines.indices {
+            drawLine(t, i, at: o, attrs: attrs, color: t.color.withAlphaComponent(a), halo: t.color.boardHalo.withAlphaComponent(0.35 * a))
         }
     }
 }

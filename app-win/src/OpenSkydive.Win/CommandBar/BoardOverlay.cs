@@ -93,7 +93,7 @@ internal sealed partial class BoardOverlay
         {
             Board = board;
             var xs = board.Paths.SelectMany(p => p.Points.Select(q => q.X)).Concat(board.Texts.SelectMany(t => new[] { t.X, t.X + TextWidth(t) })).ToArray();
-            var ys = board.Paths.SelectMany(p => p.Points.Select(q => q.Y)).Concat(board.Texts.SelectMany(t => new[] { t.Y, t.Y + t.Lines.Length * t.Size * 1.3f })).ToArray();
+            var ys = board.Paths.SelectMany(p => p.Points.Select(q => q.Y)).Concat(board.Texts.SelectMany(t => new[] { t.Y, t.Y + BoardLines.TotalHeight(t) })).ToArray();
             left = xs.Min() - Pad; top = ys.Min() - Pad; width = xs.Max() - left + Pad; height = ys.Max() - top + Pad;
             if (!registered) { Layered.Register(ClassName, Proc); registered = true; }
             hwnd = Layered.CreateWindowEx(0x00080000 | 0x00000020 | 0x00000008 | 0x00000080 | 0x08000000, // layered, transparent, topmost, tool, no-activate
@@ -102,8 +102,8 @@ internal sealed partial class BoardOverlay
 
         public bool Created => hwnd != 0;
 
-        // Letters a full em wide for CJK, about 0.58 em otherwise: the service's own estimate (board.js textWidth).
-        internal static float TextWidth(BoardText t) => t.Lines.Length == 0 ? 0 : t.Lines.Max(l => l.Sum(ch => ch >= 0x2E80 && ch <= 0x9FFF || ch >= 0xFF00 && ch <= 0xFFEF ? t.Size : t.Size * 0.58f));
+        // The service's own width estimate, stacked fractions included (BoardFraction.cs).
+        internal static float TextWidth(BoardText t) => BoardLines.Width(t);
 
         /// <summary>Draws the first `items` items; hidden keeps the window out of sight.</summary>
         public void Render(int items, bool hidden)
@@ -134,12 +134,7 @@ internal sealed partial class BoardOverlay
                 {
                     using var fmt = new CanvasTextFormat { FontFamily = "Microsoft YaHei UI", FontSize = t.Size, FontWeight = Microsoft.UI.Text.FontWeights.Medium, WordWrapping = CanvasWordWrapping.NoWrap };
                     var halo = BoardDrawing.Halo(t.Color, 0.6);
-                    for (var i = 0; i < t.Lines.Length; i++)
-                    {
-                        var x = t.X - left; var y = t.Y - top + i * t.Size * 1.3f;
-                        foreach (var (dx, dy) in new[] { (-1f, 0f), (1f, 0f), (0f, -1f), (0f, 1f) }) ds.DrawText(t.Lines[i], x + dx, y + dy, halo, fmt);
-                        ds.DrawText(t.Lines[i], x, y, t.Color, fmt);
-                    }
+                    for (var i = 0; i < t.Lines.Length; i++) BoardLines.Draw(ds, t, i, t.X - left, t.Y - top, halo, fmt);
                 }
             }
             Layered.Present(hwnd, target.GetPixelBytes(), (int)target.SizeInPixels.Width, (int)target.SizeInPixels.Height, (int)Math.Round(left), (int)Math.Round(top) + moved, !hidden);

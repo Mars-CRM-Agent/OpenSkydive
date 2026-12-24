@@ -3,7 +3,7 @@
 // named back to the planner with the nearest empty area, so it can move it in the same turn. Shapes are not
 // checked: a circle round a choice or a line under a sentence sits on print on purpose. Items drawn off the
 // picture (another display) are named too.
-import { textWidth } from "./board.js";
+import { lineHeight, lineTop, lineWidth } from "./textbox.js";
 
 const fin = Number.isFinite;
 // A piece of a text line more than half covered by print covers it (a blank's underline is about a third).
@@ -32,10 +32,10 @@ export function inkShare(look, b) {
  */
 export function printShare(look, b, text) {
   if (!text) return inkShare(look, b);
-  const g = look.grid, s = look.display.width / look.image.width, piece = 2 * g.cell * s, lineH = text.size * 1.3;
+  const g = look.grid, s = look.display.width / look.image.width, piece = 2 * g.cell * s;
   let worst = 0;
   text.lines.forEach((line, i) => {
-    const w = textWidth(line, text.size), y = b.y + i * lineH;
+    const w = lineWidth(text, i), y = b.y + lineTop(text, i), lineH = lineHeight(text, i);
     for (let x = b.x; x < b.x + w; x += piece) worst = Math.max(worst, inkShare(look, { x, y, w: Math.min(piece, b.x + w - x), h: lineH }));
   });
   return worst;

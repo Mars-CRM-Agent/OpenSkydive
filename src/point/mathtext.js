@@ -46,18 +46,22 @@ function shift(t, table, mark) {
   return chars.length === 1 ? `${mark}${t}` : `${mark}(${t})`;
 }
 
-/** LaTeX or ASCII maths -> plain Unicode text. */
-export function mathText(input) {
+/**
+ * LaTeX or ASCII maths -> plain Unicode text. With stack, an outermost \frac{a}{b} comes back marked
+ * (FRAC_OPEN a FRAC_MID b FRAC_CLOSE) for the board to draw stacked (textbox.js); without, it is a/b.
+ */
+export const FRAC_OPEN = "\uE000", FRAC_MID = "\uE001", FRAC_CLOSE = "\uE002";
+export function mathText(input, { stack = false } = {}) {
   let s = String(input ?? "").replace(/\$+/g, "").replace(/\\\(|\\\)|\\\[|\\\]/g, "");
   // A command escaped twice ("\\\\frac{1}{4}" in the JSON) is still the command, not a backslash and "frac".
   s = s.replace(/\\{2,}(?=[A-Za-z])/g, "\\");
-  return convert(s)
+  return convert(s, stack)
     .replace(/!=/g, "≠").replace(/>=/g, "≥").replace(/<=/g, "≤").replace(/=>/g, "⇒")
     .replace(/\bsqrt\s*\(/g, "√(").replace(/(\d|\))\s*\*\s*(?=[\d(π])/g, "$1×")
     .replace(/[ \t]{2,}/g, " ");
 }
 
-function convert(s) {
+function convert(s, stack = false) {
   let out = "";
   for (let i = 0; i < s.length;) {
     const c = s[i];
@@ -68,7 +72,7 @@ function convert(s) {
       if (PREFIX.has(name) && s[i] === " ") i++; // "\\angle BAC" is ∠BAC: a sign written onto the name after it
       if (name === "frac" || name === "dfrac" || name === "tfrac") {
         const [a, j] = group(s, i); const [b, k] = group(s, j); i = k;
-        out += `${wrap(convert(a))}/${wrap(convert(b))}`;
+        out += stack ? FRAC_OPEN + convert(a) + FRAC_MID + convert(b) + FRAC_CLOSE : `${wrap(convert(a))}/${wrap(convert(b))}`;
       } else if (name === "sqrt") {
         let root = "";
         if (s[i] === "[") { const end = s.indexOf("]", i); root = s.slice(i + 1, end < 0 ? s.length : end); i = end < 0 ? s.length : end + 1; }
@@ -100,6 +104,7 @@ function convert(s) {
  * rest of the text is kept. A "$" opens a span only when a non-space follows it, and closes one only when a
  * non-space precedes it and no digit follows (the pandoc rule), so "costs $5 and $10" stays as it is.
  */
+export { wrap as wrapPart };
 export function inlineMath(input) {
   return String(input ?? "")
     .replace(/\\\((.+?)\\\)/gs, (_, m) => mathText(m))

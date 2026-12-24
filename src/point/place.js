@@ -3,7 +3,7 @@
 // print, and a text block that still covers print after the small nudge (check.js nudgeTexts) moves whole into
 // the nearest empty area that holds it. Overlaps between the planner's own items are only reported.
 import { LIMIT, bgAt, inkShare, printShare } from "./check.js";
-import { textCorners, textWidth } from "./board.js";
+import { lineHeight, lineTop, lineWidth, textCorners, textWidth } from "./textbox.js";
 import { questionBlanks, withoutPrintedStrokes } from "./place-question.js";
 
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -175,7 +175,7 @@ export function selfOverlaps(boxes, paths = [], texts = []) {
   };
   for (const t of texts.filter((x) => x.lines.length > 1)) {
     // Each line by its own width: a short last line ("答案：B") leaves room beside it.
-    const rs = t.lines.map((l, i) => ({ x0: t.x + 2, x1: t.x + textWidth(l, t.size) - 2, y0: t.y + (i * 1.3 + 0.2) * t.size, y1: t.y + (i * 1.3 + 0.95) * t.size }));
+    const rs = t.lines.map((l, i) => ({ x0: t.x + 2, x1: t.x + lineWidth(t, i) - 2, y0: t.y + lineTop(t, i) + 0.2 * t.size, y1: t.y + lineTop(t, i) + lineHeight(t, i) - 0.35 * t.size }));
     const hit = paths.find((p) => p.item !== t.item && !p.fill && !p.underline && p.pts.some((q, i) => i > 0 && rs.some((r) => cross(r, p.pts[i - 1], q))));
     if (hit) out.push(`item ${t.item + 1} (text) is crossed by the stroke of item ${hit.item + 1}: move the figure or the text apart`);
   }
