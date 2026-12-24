@@ -25,7 +25,9 @@ internal sealed partial class OutputFloat
     {
         if (model.BoardKeepOut is not { } keep) return at;
         var work = HudPlacement.WorkAreaAt(at.X + wPx / 2, at.Y + hPx / 2);
-        return keep.Place(at.X, at.Y, wPx, hPx, work, (int)Math.Round(MarginDip * scale * dpi / 96.0));
+        var to = keep.Place(at.X, at.Y, wPx, hPx, work, (int)Math.Round(MarginDip * scale * dpi / 96.0));
+        if (to != at) CrashLog.Write($"board: card {wPx}x{hPx} moved off the writing from {at} to {to}", null);
+        return to;
     }
 
     /// <summary>A reply shown again (ReplyRecall): a card already up starts a fresh countdown.</summary>

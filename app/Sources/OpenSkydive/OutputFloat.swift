@@ -219,7 +219,11 @@ final class OutputFloat {
         f.origin.y = f.maxY - size.height
         f.size = size
         quietUntil = Date().addingTimeInterval(0.3)
-        panel.setFrame(panel.isVisible ? clamped(f, near: NSPoint(x: f.midX, y: f.maxY)) : f, display: true)
+        if panel.isVisible { f = clamped(f, near: NSPoint(x: f.midX, y: f.maxY)) }
+        // A card that grew after it was placed keeps off the writing at its new size (BoardKeepOut; the Windows
+        // card placed at its first, narrow size sat on "started", 2026-12-24).
+        if panel.isVisible, !pinned { f = offBoard(f) }
+        panel.setFrame(f, display: true)
     }
 
     /// The closed card is as tall as its wrapped text; open, a one-row header with the transcript and its

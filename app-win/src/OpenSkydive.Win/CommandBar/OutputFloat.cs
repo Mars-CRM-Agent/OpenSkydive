@@ -201,6 +201,9 @@ internal sealed partial class OutputFloat : IDisposable
             return;
         }
         var (x, y) = ClampToMonitor(placedX, placedY, wPx, hPx, placedX + wPx / 2, placedY);
+        // The card grew after it was placed (its text laid out): off the writing again at its new size. Placed at
+        // its first, narrow size, the full card sat on "started" (Windows, 2026-12-24).
+        if (!pinned) (x, y) = OffBoard((x, y), wPx, hPx, dpi);
         placedX = x; placedY = y; placedW = wPx; placedH = hPx;
         HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
         UpdateBackdropShapes();
