@@ -149,12 +149,12 @@ sealed class HighRiskConsentWindow : Window
         Grid.SetColumn(copyStack, 1);
         header.Children.Add(copyStack);
 
-        var btnGrid = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 14, 0, 0) };
+        var btnGrid = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 10, 0, 0) };
         for (var i = 0; i < 3; i++) btnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var denyBtn = MakeButton(Loc.T("HighRisk_Deny"), accent: false, "HighRiskDeny", () => Decide("deny", null));
-        var onceBtn = MakeButton(Loc.T("HighRisk_AllowOnce"), accent: true, "HighRiskAllowOnce", () => Decide("once", null));
-        var alwaysBtn = MakeButton(Loc.T("HighRisk_AllowAlways"), accent: false, "HighRiskAllowAlways", () => Decide("always", null));
+        var denyBtn = MakeButton(Loc.T("HighRisk_Deny"), "HighRiskDeny", () => Decide("deny", null));
+        var onceBtn = MakeButton(Loc.T("HighRisk_AllowOnce"), "HighRiskAllowOnce", () => Decide("once", null));
+        var alwaysBtn = MakeButton(Loc.T("HighRisk_AllowAlways"), "HighRiskAllowAlways", () => Decide("always", null));
         Grid.SetColumn(denyBtn, 0);
         Grid.SetColumn(onceBtn, 1);
         Grid.SetColumn(alwaysBtn, 2);
@@ -168,30 +168,43 @@ sealed class HighRiskConsentWindow : Window
             FontSize = 11,
             Foreground = new SolidColorBrush(inkSecondary),
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 10, 0, 0),
+            Margin = new Thickness(0, 8, 0, 0),
         };
 
         var root = new StackPanel
         {
-            Padding = new Thickness(22, 42, 22, 20),
+            Padding = new Thickness(22, 30, 22, 16),
             Spacing = 6,
             Children = { header, btnGrid, footnote }
         };
 
-        Content = new Grid
+        var shell = new Grid
         {
             RequestedTheme = theme == ElementTheme.Default ? ElementTheme.Default : theme,
             Background = new SolidColorBrush(bg),
             Children = { root }
         };
+        shell.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Space)
+            {
+                e.Handled = true; // typing Enter or Space must never accidentally approve
+            }
+            else if (e.Key == Windows.System.VirtualKey.Escape)
+            {
+                e.Handled = true;
+                Decide("deny", "closed");
+            }
+        };
+        Content = shell;
 
-        WindowChrome.Configure(this, Loc.T("HighRisk_WindowTitle"), 460, 290, resizable: false);
+        WindowChrome.Configure(this, Loc.T("HighRisk_WindowTitle"), 460, 234, resizable: false);
         if (AppWindow.Presenter is OverlappedPresenter op) op.IsAlwaysOnTop = true;
-        WindowFit.Place(WindowNative.GetWindowHandle(this), AppWindow, 460, 290);
+        WindowFit.Place(WindowNative.GetWindowHandle(this), AppWindow, 460, 234);
         Closed += (_, _) => { if (!_settled) Decide("deny", "closed"); };
     }
 
-    static Button MakeButton(string text, bool accent, string automationId, Action onClick)
+    static Button MakeButton(string text, string automationId, Action onClick)
     {
         var btn = new Button
         {
@@ -200,10 +213,6 @@ sealed class HighRiskConsentWindow : Window
             Height = 36,
             IsTabStop = false, // Enter/Space must never accidentally approve a high-risk app
         };
-        if (accent && Application.Current.Resources.TryGetValue("AccentButtonStyle", out var style) && style is Style s)
-        {
-            btn.Style = s;
-        }
         btn.Click += (_, _) => onClick();
         AutomationProperties.SetAutomationId(btn, automationId);
         AutomationProperties.SetName(btn, text);

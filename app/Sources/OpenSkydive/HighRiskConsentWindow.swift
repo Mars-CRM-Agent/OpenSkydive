@@ -43,7 +43,7 @@ final class HighRiskConsentCenter: NSObject, NSWindowDelegate {
         switch event {
         case .asked(let consent):
             guard current?.id != consent.id else { return }
-            present(consent, activate: true)
+            present(consent, activate: false)
         case .closed(let id, _):
             guard let open = current, id.isEmpty || open.id == id else { return }
             dismiss()
@@ -58,14 +58,14 @@ final class HighRiskConsentCenter: NSObject, NSWindowDelegate {
             }
         }
         let host = NSHostingView(rootView: view)
-        host.setFrameSize(NSSize(width: 440, height: 268))
+        host.setFrameSize(NSSize(width: 440, height: 218))
         if let p = panel {
             p.contentView = host
-            p.setContentSize(NSSize(width: 440, height: 268))
+            p.setContentSize(NSSize(width: 440, height: 218))
         } else {
             let p = NSPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 440, height: 268),
-                styleMask: [.titled, .closable, .fullSizeContentView],
+                contentRect: NSRect(x: 0, y: 0, width: 440, height: 218),
+                styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
                 backing: .buffered,
                 defer: false
             )
@@ -74,6 +74,7 @@ final class HighRiskConsentCenter: NSObject, NSWindowDelegate {
             p.titlebarAppearsTransparent = true
             p.isMovableByWindowBackground = true
             p.isFloatingPanel = true
+            p.becomesKeyOnlyIfNeeded = true
             p.level = .floating
             p.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             p.isReleasedWhenClosed = false
@@ -82,12 +83,7 @@ final class HighRiskConsentCenter: NSObject, NSWindowDelegate {
             panel = p
         }
         panel?.center()
-        if activate {
-            NSApp.activate(ignoringOtherApps: true)
-            panel?.makeKeyAndOrderFront(nil)
-        } else {
-            panel?.orderFrontRegardless()
-        }
+        panel?.orderFrontRegardless()
     }
 
     private func decide(_ decision: String, reason: String? = nil) {
@@ -159,7 +155,6 @@ private struct HighRiskConsentView: View {
                     }
                 }
             }
-            Spacer(minLength: 4)
             HStack(spacing: 10) {
                 Button { decide("deny") } label: {
                     Text("Don't Allow").lineLimit(1).minimumScaleFactor(0.85).frame(maxWidth: .infinity)
@@ -172,7 +167,6 @@ private struct HighRiskConsentView: View {
                     Text("Allow Once").lineLimit(1).minimumScaleFactor(0.85).frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
-                .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("highRiskAllowOnce")
 
                 Button { decide("always") } label: {
@@ -184,9 +178,12 @@ private struct HighRiskConsentView: View {
             Text("Allow Once applies to the current task only. Password managers, terminals and iPhone Mirroring are never controlled.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(22)
-        .frame(width: 440, height: 268)
+        .padding(.horizontal, 22)
+        .padding(.top, 26)
+        .padding(.bottom, 18)
+        .frame(width: 440, height: 218, alignment: .top)
     }
 }
