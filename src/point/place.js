@@ -15,7 +15,11 @@ const r1 = (v) => Math.round(v * 10) / 10;
 export function blanksOf(look) {
   const g = look?.grid;
   if (!g?.inkH) return [];
-  const s = look.display.width / look.image.width, at = (r, c) => (r < 0 || r >= g.rows ? 0 : g.ink[r * g.cols + c]);
+  const s = look.display.width / look.image.width;
+  // What lies under the window is no print below its last line: a blank just above the window's bottom stays a blank
+  // (question 13 of a long page, Windows 2026-12-24, got its answer written under the window).
+  const w = look.window, end = w?.height > 0 ? Math.ceil((w.y + w.height - look.display.y) / s / g.cell) : g.rows;
+  const at = (r, c) => (r < 0 || r >= g.rows || r >= end ? 0 : g.ink[r * g.cols + c]);
   const rule = (r, c) => at(r, c) && g.inkH[r * g.cols + c] <= 3; // a rule, not letters
   const out = [];
   for (let r = 0; r < g.rows; r++) {

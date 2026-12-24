@@ -76,5 +76,10 @@ export function withoutPrintedStrokes(blanks, lines, look) {
     if (w > t[4] * 1.6) return [];
     return cs.map((c, k) => (/[一\-−–—－]/.test(c) ? { x0: X(t[1] + k * w), x1: X(t[1] + (k + 1) * w), y0: Y(t[2]), y1: Y(t[2] + t[4]) } : null)).filter(Boolean);
   });
-  return blanks.filter((b) => !strokes.some((c) => b.y >= c.y0 - 2 && b.y <= c.y1 + 2 && Math.min(b.x1, c.x1) - Math.max(b.x0, c.x0) >= (b.x1 - b.x0) * 0.6));
+  // A rule across recognized words, above their last quarter, is print too: "= 35°" read as a short blank (Windows, 2026-12-24)
+  // got 55 written on it instead of on the blank after 余角是. A real blank runs under or between the words.
+  const words = lines.flatMap((l) => l.tokens).map((t) => ({ x0: X(t[1]), x1: X(t[1] + t[3]), y0: Y(t[2]), y1: Y(t[2] + t[4]) }));
+  const inWords = (b) => words.filter((w) => b.y > w.y0 - 2 && b.y < w.y1 - (w.y1 - w.y0) * 0.25)
+    .reduce((n, w) => n + Math.max(0, Math.min(b.x1, w.x1) - Math.max(b.x0, w.x0)), 0) >= (b.x1 - b.x0) * 0.5;
+  return blanks.filter((b) => !inWords(b) && !strokes.some((c) => b.y >= c.y0 - 2 && b.y <= c.y1 + 2 && Math.min(b.x1, c.x1) - Math.max(b.x0, c.x0) >= (b.x1 - b.x0) * 0.6));
 }

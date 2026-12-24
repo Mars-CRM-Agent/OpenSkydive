@@ -8,6 +8,7 @@
 // Items on axes, and circles far from any word, keep their coordinates.
 import { emptyBrackets } from "./snap-bracket.js";
 import { findLoose } from "./snap-loose.js";
+import { missingChoice } from "./snap-option.js";
 
 const fin = Number.isFinite;
 const norm = (s) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[\s.,;:!?'"“”‘’()（）、，。：；！？·]/g, "");
@@ -85,7 +86,7 @@ function findExact(lines, text) {
  * Items with circles and underlines moved onto the printed words. ocr: the look's lines in picture pixels; toItem /
  * fromItem convert between picture pixels and the items' space. Returns {items, snapped} (snapped: item numbers).
  */
-export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fromItem = (v) => v, fromItemY = fromItem } = {}) {
+export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fromItem = (v) => v, fromItemY = fromItem, grid = null } = {}) {
   if (!Array.isArray(items) || !ocr?.length) return { items, snapped: [] };
   const lines = readingOrder(ocr.filter((l) => l.tokens?.length));
   const all = lines.flatMap((l) => l.tokens);
@@ -106,6 +107,9 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
         const letter = /^[(（]?[A-Za-z][.．、)）]?$/.test(String(it.text).trim());
         if (letter) found = found.filter((h) => h.option || (placed && h.exact && Math.hypot(box(h.lines.flat()).x + box(h.lines.flat()).w / 2 - cx, box(h.lines.flat()).y + box(h.lines.flat()).h / 2 - cy) <= Math.max(24, 1.5 * r)));
         const hits = found.map((h) => ({ ...box(h.lines.flat()), far: h.option ? 0 : h.exact ? 100 : 200 }));
+        // A label the recognizer skipped, from the labels it read (snap-option.js); never the planner's spot alone.
+        const gone = letter && !hits.length ? missingChoice(lines, String(it.text).trim().replace(/^[(（]/, "")[0], grid, cx, cy) : null;
+        if (gone) hits.push({ ...gone, far: 0 });
         const dist = (a) => (placed ? Math.hypot(a.x + a.w / 2 - cx, a.y + a.h / 2 - cy) : 0) + a.far;
         target = hits.sort((a, b) => dist(a) - dist(b))[0] ?? null;
         if (placed && target && Math.hypot(target.x + target.w / 2 - cx, target.y + target.h / 2 - cy) > Math.max(160, 4 * r)) target = null;

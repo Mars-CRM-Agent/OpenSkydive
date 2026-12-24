@@ -68,18 +68,70 @@ export function dotsOf(paths) {
 }
 export const away = (b, d) => Math.hypot(Math.max(b.x0 - d[0], 0, d[0] - b.x1), Math.max(b.y0 - d[1], 0, d[1] - b.y1));
 
+// A polyline whose ends lie no further apart than its longest side outlines a shape too (a square drawn as three
+// sides on the hexagon's edge, 2026-12-24).
+const outlines = (p) => {
+  if (p.closed) return true;
+  if (p.pts.length < 3 || p.pts.length > 13) return false;
+  const side = Math.max(...p.pts.slice(1).map((q, k) => Math.hypot(q[0] - p.pts[k][0], q[1] - p.pts[k][1])));
+  return Math.hypot(p.pts[0][0] - p.pts.at(-1)[0], p.pts[0][1] - p.pts.at(-1)[1]) <= side * 1.05;
+};
+
+// Is the point inside a figure's outline (of another item, wider than a point)?
+function inFigure(q, paths, item) {
+  return paths.some((p) => {
+    if (p.item === item || p.fill || !outlines(p)) return false;
+    const xs = p.pts.map((v) => v[0]);
+    if (Math.max(...xs) - Math.min(...xs) < 24) return false;
+    let n = false;
+    for (let i = 0, j = p.pts.length - 1; i < p.pts.length; j = i++) {
+      const [xi, yi] = p.pts[i], [xj, yj] = p.pts[j];
+      if (yi > q[1] !== yj > q[1] && q[0] < ((xj - xi) * (q[1] - yi)) / (yj - yi) + xi) n = !n;
+    }
+    return n;
+  });
+}
+
+// The corners of figures: the ends and bends of polygons, polylines and lines (not points, not curves).
+function cornersOf(paths, dots) {
+  const out = [];
+  for (const p of paths) {
+    if (dots.has(p.item) || p.fill || p.underline || p.pts.length > 13) continue;
+    for (const q of p.pts) if (!out.some((o) => Math.hypot(o[0] - q[0], o[1] - q[1]) < 3)) out.push(q);
+  }
+  return out;
+}
+// A text that names a vertex: one capital letter, maybe primed or numbered (A, B', C1).
+const VERTEX = /^[A-Z]['′’]?[0-9₀-₉]?$/;
+
 export function clearLabels(paths, texts, { area = null, only = null, axes = null, fits = () => true } = {}) {
-  const moved = [], dots = dotsOf(paths);
+  const moved = [], dots = dotsOf(paths), corners = cornersOf(paths, dots);
+  // A vertex's letter written as text (not a point's label) belongs to the corner nearest it, within two letter
+  // heights: it is placed by that corner, as a point's label by its point ("A" inside the square, 2026-12-24).
   for (const t of texts) {
+    if (dots.has(t.item) || !VERTEX.test(t.lines[0]?.trim() ?? "") || t.lines.length !== 1 || t.seated || (only && !only(t))) continue;
+    const b = inkBox(t), m = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+    const near = corners.map((q) => [q, Math.hypot(q[0] - m[0], q[1] - m[1])]).sort((a, z) => a[1] - z[1])[0];
+    if (near && near[1] <= t.size * 2) dots.set(t.item, near[0]);
+  }
+  // Points' labels first: they have one place to be, by their point; an angle's or an arc's label then keeps off them.
+  const order = [...texts.filter((t) => dots.has(t.item)), ...texts.filter((t) => !dots.has(t.item) && t.of === "angle"), ...texts.filter((t) => !dots.has(t.item) && t.of !== "angle")];
+  for (const t of order) {
     if (!isLabel(t) || t.seated || (only && !only(t))) continue;
     // A label of axes may touch its own ticks where it was put; once it moves, it touches nothing, its own axes
     // included ("O" moved onto the y axis, 2026-12-24).
-    const rest = texts.filter((o) => o !== t); // the label at another spot never clashes with itself where it was
-    const hit = (x, y) => { const c = clashes({ ...t, x, y }, paths, rest); return c.paths.length + c.texts.length; };
+    // The label at another spot never clashes with itself where it was; a point's label goes first and does not
+    // make way for an angle's or an arc's label that moves after it (they keep off it then).
+    const rest = texts.filter((o) => o !== t && !(dots.has(t.item) && isLabel(o) && !dots.has(o.item) && !o.seated && (o.label === true || (only && only(o)))));
+    // Crossing a figure's side or another text reads worse than touching an arc: it counts twice.
+    const hit = (x, y) => { const c = clashes({ ...t, x, y }, paths, rest); return c.paths.reduce((n, p) => n + (outlines(p) ? 2 : 1), 0) + 2 * c.texts.length; };
     const c0 = clashes(t, paths, texts, { axes }), d0 = dots.get(t.item), b0 = inkBox(t);
     const astray = d0 && [...dots].some(([i, d]) => i !== t.item && away(b0, d) <= away(b0, d0) + t.size * 0.5);
-    if (!c0.paths.length && !c0.texts.length && !astray) continue;
+    // A point's or a vertex's label inside a figure reads as something in it: it goes outside.
+    const shut = d0 && inFigure([(b0.x0 + b0.x1) / 2, (b0.y0 + b0.y1) / 2], paths, t.item);
+    if (!c0.paths.length && !c0.texts.length && !astray && !shut) continue;
     const w = textWidth(t.lines[0], t.size), inside = (x, y) => !area || (x >= area.x0 && y >= area.y0 && x + w <= area.x1 && y + t.size * 1.2 <= area.y1);
+    const ink = inkBox(t), bw = ink.x1 - ink.x0, bh = ink.y1 - ink.y0;
     const was = inkBox(t), ok = (x, y) => inside(x, y) && fits(inkBox({ ...t, x, y }), was);
     // A point's label stays nearest its point; any other label nearest where it was.
     const own = paths.filter((p) => p.item === t.item), xs = own.flatMap((p) => p.pts.map((q) => q[0])), ys = own.flatMap((p) => p.pts.map((q) => q[1]));
@@ -87,21 +139,24 @@ export function clearLabels(paths, texts, { area = null, only = null, axes = nul
     // Any other label keeps to the side of its own mark it was put on (an angle's 150° stays in the angle, not
     // across the vertex inside the polygon): a spot on the far side costs more than any spot on the near side.
     const mid = (b) => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2], ctr = xs.length ? [xs.reduce((a, v) => a + v, 0) / xs.length, ys.reduce((a, v) => a + v, 0) / ys.length] : null;
-    const side = (b) => { if (!ctr) return 0; const m0 = mid(was), m1 = mid(b); return (m0[0] - ctr[0]) * (m1[0] - ctr[0]) + (m0[1] - ctr[1]) * (m1[1] - ctr[1]) < 0 ? FAR : 0; };
+    // Where it was meant to be (board.js `at`), not where earlier steps pushed it.
+    const home = t.at ? [t.at[0] - (ink.x1 - ink.x0) / 2 + (t.x - ink.x0), t.at[1] - (ink.y1 - ink.y0) / 2 + (t.y - ink.y0)] : [t.x, t.y];
+    const side = (b) => { if (!ctr) return 0; const m0 = mid(inkBox({ ...t, x: home[0], y: home[1] })), m1 = mid(b); return (m0[0] - ctr[0]) * (m1[0] - ctr[0]) + (m0[1] - ctr[1]) * (m1[1] - ctr[1]) < 0 ? FAR : 0; };
+    // Labels stand outside the figures they name (a vertex letter inside the hexagon read as another point's, 2026-12-24).
+    const inFig = (b) => (inFigure(mid(b), paths, t.item) ? 1 : 0);
     const cost = (x, y) => {
-      if (!dot) return Math.hypot(x - t.x, y - t.y) + side(inkBox({ ...t, x, y }));
+      if (!dot) return Math.hypot(x - home[0], y - home[1]) + side(inkBox({ ...t, x, y }));
       // A point's label is read as the label of the nearest point: one nearer another point ("(1, 2)" beside
       // "(0, 1)", 2026-12-24) costs more than any spot nearer its own.
       const b = inkBox({ ...t, x, y }), mine = away(b, dot);
       return mine + ([...dots].some(([i, d]) => i !== t.item && away(b, d) <= mine + t.size * 0.5) ? FAR : 0);
     };
     // A point's label is tried right around its point (its box at growing gaps in 16 directions); any other
-    // label around where it was.
-    const ink = inkBox(t), bw = ink.x1 - ink.x0, bh = ink.y1 - ink.y0;
+    // label around where it was meant to be.
     const spots = [];
     for (const k of dot ? [0.2, 0.35, 0.5, 0.75, 1, 1.4, 1.9, 2.5] : [0.4, 0.7, 1, 1.4, 1.8, 2.3, 3]) {
       const ring = [];
-      if (!dot) for (let d = 0; d < 16; d++) { const a = (d * Math.PI) / 8; ring.push([t.x + Math.cos(a) * k * t.size * 1.2, t.y - Math.sin(a) * k * t.size]); }
+      if (!dot) for (let d = 0; d < 16; d++) { const a = (d * Math.PI) / 8; ring.push([home[0] + Math.cos(a) * k * t.size * 1.2, home[1] - Math.sin(a) * k * t.size]); }
       else {
         // Its box k letters off the point: right, left, below, above, and the four corners.
         const g = k * t.size, xs0 = [dot[0] + g, dot[0] - bw / 2, dot[0] - bw - g], ys0 = [dot[1] + g, dot[1] - bh / 2, dot[1] - bh - g];
@@ -109,6 +164,9 @@ export function clearLabels(paths, texts, { area = null, only = null, axes = nul
         // above and left of it, not across the figure).
         const inX = (v) => (area ? Math.min(Math.max(v, area.x0), area.x1 - bw) : v), inY = (v) => (area ? Math.min(Math.max(v, area.y0), area.y1 - bh) : v);
         for (const x0 of xs0) for (const y0 of ys0) if (x0 !== xs0[1] || y0 !== ys0[1]) ring.push([inX(x0) + (t.x - ink.x0), inY(y0) + (t.y - ink.y0)]);
+        // And its middle in 16 directions round the point, so a corner whose free side lies between those eight
+        // (a vertex shared by a hexagon and a square, its angle marked) still gets a spot by it.
+        for (let d = 0; d < 16; d++) { const an = (d * Math.PI) / 8, r = g + Math.hypot(bw, bh) / 2; ring.push([inX(dot[0] + Math.cos(an) * r - bw / 2) + (t.x - ink.x0), inY(dot[1] - Math.sin(an) * r - bh / 2) + (t.y - ink.y0)]); }
       }
       spots.push(ring);
     }
@@ -117,11 +175,14 @@ export function clearLabels(paths, texts, { area = null, only = null, axes = nul
       for (const [x, y] of ring) {
         if (!ok(x, y)) continue;
         const n = hit(x, y), c = cost(x, y);
-        if (!best || n < best.n || (n === best.n && c < best.c)) best = { x, y, n, c };
+        // Nearest its own point first, then outside the figures, then fewest clashes, then nearest its place.
+        const far = (c >= FAR ? 2 : 0) + inFig(inkBox({ ...t, x, y }));
+        if (!best || far < best.far || (far === best.far && (n < best.n || (n === best.n && c < best.c)))) best = { x, y, n, c, far };
       }
-      if (best?.n === 0 && best.c < FAR) break;
+      if (best?.n === 0 && best.far === 0) break;
     }
-    if (best && (best.n < hit(t.x, t.y) || (best.n === 0 && best.c < FAR && cost(t.x, t.y) >= FAR))) { t.x = Math.round(best.x * 10) / 10; t.y = Math.round(best.y * 10) / 10; moved.push(t.item); }
+    const c1 = cost(t.x, t.y), n1 = hit(t.x, t.y), f1 = (c1 >= FAR ? 2 : 0) + inFig(inkBox(t));
+    if (best && (best.far < f1 || (best.far === f1 && (best.n < n1 || (best.n === n1 && best.c < c1 - t.size * 0.5))))) { t.x = Math.round(best.x * 10) / 10; t.y = Math.round(best.y * 10) / 10; moved.push(t.item); }
   }
   return [...new Set(moved)];
 }
@@ -166,7 +227,7 @@ export function clearFigures(paths, texts, groups, { area = null, fits = () => t
     if (!pick) continue;
     const r1 = (v) => Math.round(v * 10) / 10;
     gp.forEach((p, i) => { p.pts = pick.sp[i].pts.map((q) => [r1(q[0]), r1(q[1])]); });
-    gt.forEach((t, i) => { t.x = r1(pick.st[i].x); t.y = r1(pick.st[i].y); });
+    gt.forEach((t, i) => { const dx = pick.st[i].x - t.x, dy = pick.st[i].y - t.y; t.x = r1(pick.st[i].x); t.y = r1(pick.st[i].y); if (t.at) t.at = [r1(t.at[0] + dx), r1(t.at[1] + dy)]; });
     moved.push(...g);
   }
   return [...new Set(moved)];

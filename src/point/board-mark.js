@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { buildBoard, bounds, spaceOf, textCorners } from "./board.js";
 import { bgAt, inkShare, nudgeTexts, placementWarnings } from "./check.js";
+import { keepInArea } from "./keep-in.js";
 import { blanksOf, fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separateLabels, snapUnderlines } from "./place.js";
 import { placeByQuestion, withoutPrintedStrokes } from "./place-question.js";
 import { snapItems } from "./snap.js";
@@ -33,7 +34,7 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   // Circles and underlines onto the printed words they mean (snap.js), in the items' own space.
   const w0 = Date.now(), words = look?.ocr ? await Promise.race([look.ocr, new Promise((r) => setTimeout(r, OCR_WAIT_MS, null))]) : null, ocrWait = Date.now() - w0;
   const kx = look?.norm ? 1000 / look.image.width : 1, ky = look?.norm ? 1000 / look.image.height : 1;
-  const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky });
+  const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, grid: look?.grid });
   // Answers that name their question may leave x, y out: they go to that question's blank (place-question.js).
   const sx = look ? look.display.width / look.image.width : 1;
   const placed0 = look ? placeByQuestion(snap.items, words, withoutPrintedStrokes(blanksOf(look), words, look), look, { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky }) : snap.items;
@@ -52,7 +53,8 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   const groups = [...figures.map((f) => f.items), ...axesGroups(items)];
   const area = look ? areaOf(look) : null, fits = fitsOn(look);
   const inFigure = new Set(groups.flatMap((g) => [...g]));
-  const cleared = [...clearFigures(paths, texts, groups, { area, fits }), ...clearLabels(paths, texts, { area, fits, axes: new Set(axesGroups(items).map((g) => Math.min(...g))), only: (t) => t.label === true || inFigure.has(t.item) })];
+  // Everything back inside the window first (keep-in.js), then figures and labels make way for each other there.
+  const cleared = [...keepInArea(paths, texts, groups, area), ...clearFigures(paths, texts, groups, { area, fits }), ...clearLabels(paths, texts, { area, fits, axes: new Set(axesGroups(items).map((g) => Math.min(...g))), only: (t) => t.label === true || inFigure.has(t.item) })];
   for (const i of new Set(cleared)) refreshBox(boxes, i, paths, texts);
   const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
   const anchor = look?.window ? { id: look.window.id, pid: look.window.pid, x: look.window.x, y: look.window.y, width: look.window.width, height: look.window.height } : null;

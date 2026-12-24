@@ -1,5 +1,7 @@
-// Windows look for the screen board (look.js): the topmost ordinary window in z-order (visible, not minimised,
-// not a tool window, not cloaked, not OpenSkydive's own) and the monitor it is on, captured with
+// Windows look for the screen board (look.js): the foreground window when it is an ordinary one, else the topmost
+// ordinary window in z-order (visible, not minimised, not a tool window, not cloaked, not OpenSkydive's own). The
+// foreground comes first: a hidden test window of another process ("W17 测试窗口", 2026-12-24) sat above the page in
+// z-order while drawing nothing, and the board fitted its writing to that window instead of the page's and the monitor it is on, captured with
 // Graphics.CopyFromScreen and scaled to the width the planner sees, in one hidden PowerShell process. The script
 // runs per-monitor DPI aware, so every coordinate is a physical pixel, the space the Windows app draws in.
 import { execFile } from "node:child_process";
@@ -33,7 +35,8 @@ public static class OsdLook {
 '@
 [void][OsdLook]::SetProcessDpiAwarenessContext([IntPtr](-4))
 $skip = @($a.skip)
-$h = [OsdLook]::GetTopWindow([IntPtr]::Zero); $found = $null
+$found = $null; $fg = [OsdLook]::GetForegroundWindow()
+$h = $fg; $first = $true; if ($h -eq [IntPtr]::Zero) { $first = $false; $h = [OsdLook]::GetTopWindow([IntPtr]::Zero) }
 while ($h -ne [IntPtr]::Zero) {
   if ([OsdLook]::IsWindowVisible($h) -and -not [OsdLook]::IsIconic($h)) {
     $ex = [OsdLook]::GetWindowLong($h, -20); $cloak = 0; [void][OsdLook]::DwmGetWindowAttribute($h, 14, [ref]$cloak, 4)
@@ -48,7 +51,7 @@ while ($h -ne [IntPtr]::Zero) {
       break
     }
   }
-  $h = [OsdLook]::GetWindow($h, 2)
+  if ($first) { $first = $false; $h = [OsdLook]::GetTopWindow([IntPtr]::Zero) } else { $h = [OsdLook]::GetWindow($h, 2) }
 }
 if ($found) { $pt = New-Object System.Drawing.Point([int]($found.x + $found.width / 2), [int]($found.y + $found.height / 2)) } else { $pt = [System.Windows.Forms.Cursor]::Position }
 $scr = [System.Windows.Forms.Screen]::FromPoint($pt).Bounds

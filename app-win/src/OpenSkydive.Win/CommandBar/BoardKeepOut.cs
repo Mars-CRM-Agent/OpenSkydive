@@ -21,7 +21,9 @@ internal sealed record BoardKeepOut(IReadOnlyList<(float L, float T, float R, fl
         {
             float l = s.X + inset, t = s.Y + inset, r = s.X + w - inset, b = s.Y + h - inset;
             double ink = Writing.Sum(q => Area(l, t, r, b, q));
-            return ink * 100 + (Page is { } p ? Area(l, t, r, b, p) : 0);
+            // Any writing covered outweighs any page covered: at 100 a corner of "started" under the card cost less
+            // than the page the other side of the screen (Windows, 2026-12-24).
+            return ink * 1e6 + (Page is { } p ? Area(l, t, r, b, p) : 0);
         }
         var best = spots[0];
         var low = Cost(best);

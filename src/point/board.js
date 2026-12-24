@@ -75,7 +75,7 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
     const label = (text, x, y, size = 15, anchor = "center") => {
       const t = mathText(text).slice(0, 40), sz = r1(Math.max(10 * sp.dpi, Math.min(60 * sp.dpi, L(sp, size)))), cw = textWidth(t, sz);
       const x0 = anchor === "center" ? x - cw / 2 : x;
-      texts.push({ x: r1(x0), y: r1(y - sz * 0.65), lines: [t], color, size: sz, item: i, label: true });
+      texts.push({ x: r1(x0), y: r1(y - sz * 0.65), lines: [t], color, size: sz, item: i, label: true, of: kind, at: [r1(x0 + cw / 2), r1(y - sz * 0.65 + sz * 0.6)] });
     };
     try {
       switch (kind) {

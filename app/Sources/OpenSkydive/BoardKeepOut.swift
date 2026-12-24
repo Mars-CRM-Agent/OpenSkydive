@@ -21,7 +21,8 @@ struct BoardKeepOut {
         func cost(_ r: NSRect) -> CGFloat {
             let card = r.insetBy(dx: inset, dy: inset)
             let ink = writing.reduce(CGFloat(0)) { $0 + area(card.intersection($1)) }
-            return ink * 100 + area(card.intersection(page ?? .zero))
+            // Any writing covered outweighs any page covered (a corner of "started" under the card, 2026-12-24).
+            return ink * 1e6 + area(card.intersection(page ?? .zero))
         }
         var best = f, low = cost(f)
         for s in spots.dropFirst() where cost(s) < low - 1 { best = s; low = cost(s) }
