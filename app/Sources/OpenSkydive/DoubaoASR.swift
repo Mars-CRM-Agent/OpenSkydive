@@ -144,8 +144,8 @@ final class DoubaoASR: @unchecked Sendable {
     /// project cannot use the streaming ASR 2.0 hourly edition (not activated, out of quota or overdue).
     static func handshakeMessage(status: Int?) -> String? {
         switch status {
-        case 401: return String(ui: "Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice to keep talking.")
-        case 403: return String(ui: "Doubao accepted the key, but its project hasn't activated Doubao streaming ASR 2.0 (hourly), or is out of quota or overdue. Or switch to Mars Voice to keep talking.")
+        case 401: return String(ui: "Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice.")
+        case 403: return String(ui: "Doubao accepted the key, but its project hasn't activated Doubao streaming ASR 2.0 (hourly), or is out of quota or overdue. Or switch to Mars Voice.")
         default: return nil
         }
     }
