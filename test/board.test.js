@@ -18,6 +18,8 @@ test("school maths in LaTeX or ASCII becomes the Unicode a paper uses", () => {
   assert.equal(mathText("\\frac{22\\pi}{5}"), "22π/5");
   assert.equal(mathText("\\frac{x+1}{x-1}"), "(x+1)/(x-1)");
   assert.equal(mathText("\\\\frac{1}{4}"), "1/4"); // escaped twice by the planner (Windows run, 2026-12-23)
+  // A line break escaped twice (Mac run, 2026-12-24) still breaks the line; \\neq and \\notin stay signs.
+  assert.equal(mathText("解析：\\n1. x - 1 \\neq 0\\n   故 a \\notin B"), "解析：\n1. x - 1 ≠ 0\n 故 a ∉ B");
   assert.equal(mathText("\\\\sqrt{3}"), "√3");
   assert.equal(mathText("m(m-1)^2"), "m(m-1)²");
   assert.equal(mathText("x^{2}+y_1"), "x²+y₁");

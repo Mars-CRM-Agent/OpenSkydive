@@ -52,6 +52,8 @@ export function clashes(t, paths, texts, { axes = null } = {}) {
  * three letter heights, keeping it in the area ({x0, y0, x1, y1}) and where fits(box, was) allows (no print, the
  * same background). Returns the items whose labels moved.
  */
+const FAR = 1e4;
+
 export function clearLabels(paths, texts, { area = null, only = null, axes = null, fits = () => true } = {}) {
   const moved = [];
   for (const t of texts) {
@@ -63,8 +65,12 @@ export function clearLabels(paths, texts, { area = null, only = null, axes = nul
     // A point's label stays nearest its point; any other label nearest where it was.
     const own = paths.filter((p) => p.item === t.item), xs = own.flatMap((p) => p.pts.map((q) => q[0])), ys = own.flatMap((p) => p.pts.map((q) => q[1]));
     const dot = own.length === 1 && own[0].closed && Math.max(...xs) - Math.min(...xs) < 24 ? [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] : null;
+    // Any other label keeps to the side of its own mark it was put on (an angle's 150° stays in the angle, not
+    // across the vertex inside the polygon): a spot on the far side costs more than any spot on the near side.
+    const mid = (b) => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2], ctr = xs.length ? [xs.reduce((a, v) => a + v, 0) / xs.length, ys.reduce((a, v) => a + v, 0) / ys.length] : null;
+    const side = (b) => { if (!ctr) return 0; const m0 = mid(was), m1 = mid(b); return (m0[0] - ctr[0]) * (m1[0] - ctr[0]) + (m0[1] - ctr[1]) * (m1[1] - ctr[1]) < 0 ? FAR : 0; };
     const cost = (x, y) => {
-      if (!dot) return Math.hypot(x - t.x, y - t.y);
+      if (!dot) return Math.hypot(x - t.x, y - t.y) + side(inkBox({ ...t, x, y }));
       const b = inkBox({ ...t, x, y });
       return Math.hypot(Math.max(b.x0 - dot[0], 0, dot[0] - b.x1), Math.max(b.y0 - dot[1], 0, dot[1] - b.y1));
     };
@@ -76,7 +82,7 @@ export function clearLabels(paths, texts, { area = null, only = null, axes = nul
         const n = hit(x, y), c = cost(x, y);
         if (!best || n < best.n || (n === best.n && c < best.c)) best = { x, y, n, c };
       }
-      if (best?.n === 0 && !dot) break;
+      if (best?.n === 0 && !dot && best.c < FAR) break;
     }
     if (best && best.n < hit(t.x, t.y)) { t.x = Math.round(best.x * 10) / 10; t.y = Math.round(best.y * 10) / 10; moved.push(t.item); }
   }

@@ -103,3 +103,14 @@ test("with no room to move, the figure shrinks as a whole rather than staying on
   const w1 = span(paths.filter((p) => p.item === 1));
   assert.ok(w1 < w0 && w1 >= w0 * 0.6 - 1, `${w0} -> ${w1}`);
 });
+
+test("an angle's label kept off a stroke stays on its angle's side, not across the vertex", () => {
+  // The angle mark at A opens to the right; a filled band covers the spot the label was put on. The nearest free spot
+  // is on the far side of A (inside the polygon there); the label has to go a little further out on the right.
+  const mark = { item: 1, pts: [[104, 92], [110, 100], [104, 108]], width: 2 };
+  const band = { item: 2, pts: [[112, 0], [175, 0], [175, 200], [112, 200]], fill: "#fff", width: 2 };
+  const label = { x: 118, y: 90, lines: ["150°"], size: 20, item: 1, label: true };
+  clearLabels([mark, band], [label], { only: (t) => t.label === true });
+  assert.equal(clashes(label, [mark, band], []).paths.length, 0);
+  assert.ok(label.x > 175, `the label went to x ${label.x}`);
+});

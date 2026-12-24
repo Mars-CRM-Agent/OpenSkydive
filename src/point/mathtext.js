@@ -81,6 +81,9 @@ function convert(s) {
       } else if (name in SYMBOLS) {
         if (["text", "mathrm", "mathbf", "operatorname", "boxed"].includes(name)) { const [a, j] = group(s, i); i = j; out += convert(a); }
         else out += SYMBOLS[name];
+      } else if (name[0] === "n") {
+        // A line break escaped twice ("\\n" in the JSON) reaches here as "\n1." or "\n   故": still a line break.
+        out += `\n${name.slice(1)}`;
       } else out += name;
     } else if (c === "^" || c === "_") {
       const [a, j] = group(s, i + 1); i = j;
