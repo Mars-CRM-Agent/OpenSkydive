@@ -57,6 +57,15 @@ test("a final event of a voiced run joins the summary, spoken cut for speech whe
   assert.equal(JSON.parse(calls[0].init.body).text, "结果 是 5499。");
 });
 
+test("an interrupted run's end (Error: steered, Stopped.) is never said as its result", async () => {
+  const { lines, calls } = harness({ reply: () => ok([{ type: "audio", pcm: "AAA=" }, { type: "done" }]) });
+  lines.observe({ type: "final", run_id: "r1", ok: false, text: "Error: steered" });
+  lines.observe({ type: "final", run_id: "r1", ok: false, text: "Stopped." });
+  lines.summary.flush();
+  await lines.queues.get("r1");
+  assert.equal(calls.length, 0);
+});
+
 test("a preview asks the route for the voice's free sample and returns the whole clip", async () => {
   const { SpokenLines } = await import("../src/agent/tts.js");
   const calls = [];

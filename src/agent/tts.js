@@ -40,7 +40,7 @@ export class SpokenLines {
   observe(ev) {
     if (ev?.type !== "final" || typeof ev.text !== "string" || !ev.run_id || !this.wants(ev.run_id)) return;
     const run = this.runs.runs.get(ev.run_id);
-    if (run?.result?.state === "stopped") return;
+    if (run?.result?.state === "stopped" || /^(Error: )?(steered|stopped)( by the user)?\.?$/i.test(ev.text.trim())) return; // an interruption is not a result to say
     this.summary.result(ev.run_id, ev.text, { ok: ev.ok !== false, words: run?.instruction ?? "" });
   }
 
