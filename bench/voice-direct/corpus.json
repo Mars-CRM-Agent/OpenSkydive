@@ -34,7 +34,10 @@
       },
       "state": {
         "calculator": "5,?888"
-      }
+      },
+      "fresh": [
+        "calculatorapp"
+      ]
     },
     {
       "id": "mixed",
@@ -178,7 +181,10 @@
       },
       "state": {
         "calculator": "\\b100\\b"
-      }
+      },
+      "fresh": [
+        "calculatorapp"
+      ]
     },
     {
       "id": "noise",
@@ -237,7 +243,10 @@
       },
       "state": {
         "calculator": "\\b9\\b"
-      }
+      },
+      "fresh": [
+        "calculatorapp"
+      ]
     },
     {
       "id": "plain1",

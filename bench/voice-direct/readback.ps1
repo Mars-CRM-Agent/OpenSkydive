@@ -1,5 +1,5 @@
 # Reads back what the apps show after a take (run.js state checks), as JSON: the text of each Notepad window's open
-# document, each Calculator's display, each Edge window's title, and the running process ids of the names asked.
+# document, each Calculator's display, the title of every Edge tab, and the running process ids of the names asked.
 #   powershell -File readback.ps1 -Procs mspaint,notepad
 param([string]$Procs = "mspaint")
 $ErrorActionPreference = "SilentlyContinue"
@@ -32,6 +32,11 @@ foreach ($w in $tops) {
   $r = $w.FindFirst($T::Descendants, (New-Object $C ($A::AutomationIdProperty, "CalculatorResults")))
   if ($r) { $out.calculator += $r.Current.Name }
 }
-foreach ($p in Get-Process msedge) { if ($p.MainWindowTitle) { $out.edge += $p.MainWindowTitle } }
+# Every tab of every Edge window (its name is the page title), so a new tab shows up even behind another.
+foreach ($p in Get-Process msedge) {
+  if ($p.MainWindowHandle -eq 0) { continue }
+  $tabs = $A::FromHandle($p.MainWindowHandle).FindAll($T::Descendants, (New-Object $C ($A::ControlTypeProperty, $CT::TabItem)))
+  foreach ($t in $tabs) { $out.edge += $t.Current.Name }
+}
 foreach ($n in $Procs.Split(",")) { $out.procs[$n] = @(Get-Process $n | ForEach-Object { $_.Id }) }
 $out | ConvertTo-Json -Compress -Depth 4

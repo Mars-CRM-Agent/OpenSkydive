@@ -15,34 +15,34 @@
 //     [--only temu,calc] [--json out.json] [--label name] [--kill notepad,calculatorapp,mspaint]
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
+import { DEFAULT_KILL, cleanup as end, freshen, pids as running, readback } from "./host.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const dir = arg("dir"), port = Number(arg("port", 18921)), mode = arg("mode", "text"), engine = arg("engine", "mars");
 const progress = arg("progress"); // a line per take, written as it ends (others can see the run is alive)
 const reps = Number(arg("reps", 5)), label = arg("label", mode), only = arg("only")?.split(","), jsonOut = arg("json"), set = arg("set", "main");
-const kill = (arg("kill", "notepad,calculatorapp,mspaint,windowsterminal,openconsole,cmd,msedge,termius,powershell")).split(",");
+const kill = arg("kill", DEFAULT_KILL).split(",");
 const base = `http://127.0.0.1:${port}`, wsBase = `ws://127.0.0.1:${port}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { corpus, takes } = JSON.parse(readFileSync(join(dir, "takes.json"), "utf8"));
-const here = fileURLToPath(new URL(".", import.meta.url));
-const ps = (args) => execFileSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", ...args]).toString();
-// What the apps show now (readback.ps1); null when it could not be read.
-const readback = (procs) => { try { return JSON.parse(ps(["-File", join(here, "readback.ps1"), "-Procs", procs.join(",") || "mspaint"]).trim()); } catch { return null; } };
-// Closes the untitled windows of these processes the polite way (a titled document is someone's: left alone).
-const freshen = async (names) => { if (!names?.length) return; try { ps(["-Command", `Get-Process ${names.join(",")} -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -match '无标题|Untitled' } | ForEach-Object { [void]$_.CloseMainWindow() }; Stop-Process -Name ${names.filter((n) => n === "calculatorapp").join(",") || "none-such"} -ErrorAction SilentlyContinue`]); } catch { /* none */ } await sleep(1500); };
 const re = (x) => new RegExp(x, "i");
-// The corpus `state` check against a read-back and the processes running before the take.
-function stateOk(want, got, before) {
+// The corpus `state` check: the read-back after the take against the one before it (`was`) and the processes running
+// then. Apps already open keep what an earlier take left, so only a change counts: a Notepad document or Calculator
+// display that matches and was not there before, more Edge tabs that match than before.
+function stateOk(want, got, was, before) {
   if (!want) return true;
-  if (!got) return false;
-  return (!want.notepad || got.notepad.some((x) => re(want.notepad).test(x)))
-    && (!want.calculator || got.calculator.some((x) => re(want.calculator).test(x)))
+  if (!got || !was) return false;
+  const fresh = (key) => got[key].some((x) => re(want[key]).test(x) && !was[key].includes(x));
+  const count = (r, key) => r[key].filter((x) => re(want[key]).test(x)).length;
+  return (!want.notepad || fresh("notepad"))
+    && (!want.calculator || fresh("calculator"))
     && (!want.calculator_closed || !got.calculator.length)
-    && (!want.edge || got.edge.some((x) => re(want.edge).test(x)))
+    && (!want.edge || count(got, "edge") > count(was, "edge"))
     && (!want.absent || (got.procs[want.absent] ?? []).every((id) => before.has(`${id} ${want.absent}`)));
 }
+// Processes of the apps a take may open, to close what it opened (only processes that were not running before it).
+const pids = () => running(kill);
+const cleanup = (before) => end(kill, before);
 const post = async (path, body) => (await fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
 
 // Credits the account has used (the server's number): read before and after each take, since a run that ends well
@@ -72,13 +72,6 @@ async function listen() {
   })().catch(() => {});
 }
 
-// Windows processes, to close what a take opened (only processes that were not running before it).
-const pids = () => { try { return new Set(execFileSync("powershell.exe", ["-NoProfile", "-Command", `Get-Process ${kill.join(",")} -ErrorAction SilentlyContinue | ForEach-Object { \"$($_.Id) $($_.ProcessName)\" }`]).toString().split(/\r?\n/).filter(Boolean)); } catch { return new Set(); } };
-function cleanup(before) {
-  const after = [...pids()].filter((p) => !before.has(p));
-  for (const p of after) { try { execFileSync("taskkill", ["/F", "/PID", p.split(" ")[0]], { stdio: "ignore" }); } catch { /* gone */ } }
-  return after.map((p) => p.split(" ")[1].toLowerCase());
-}
 
 // One utterance in the text path: Mars Voice (or a local model) partials -> /agent/early; finals -> intent -> run.
 async function textUtterance(pcm, t, key) {
@@ -140,6 +133,7 @@ async function take(c, tk, rep) {
   const t = { id: c.id, rep, runs: [], early: [], heardText: [], sent: [], intents: [], errors: [], ended: new Set() };
   await freshen(c.fresh);
   const before = pids();
+  const was = c.state ? readback([c.state.absent].filter(Boolean)) : null;
   const usedBefore = await used();
   const pcm = pcmOf(tk.file);
   const t0 = Date.now() + 300;
@@ -181,7 +175,7 @@ async function take(c, tk, rep) {
     && (!d.answer || new RegExp(d.answer, "i").test(answer))
     && (!d.asks || (!tools.length && /[?？]\s*$/.test(answer.trim())))
     && (!d.never_app || !(new RegExp(d.never_app, "i").test(opened) || closed.some((p) => new RegExp(d.never_app, "i").test(p))));
-  const done = doneArgs && stateOk(c.state, state, before);
+  const done = doneArgs && stateOk(c.state, state, was, before);
   const usage = finals.map((f) => f.usage).filter(Boolean);
   const charged = finals.reduce((n, f) => n + (f.billing?.charged ?? 0), 0);
   const liveMs = finals.reduce((n, f) => n + (f.usage?.visionMs != null || f.usage?.audioMs != null ? f.ms ?? 0 : 0), 0);
