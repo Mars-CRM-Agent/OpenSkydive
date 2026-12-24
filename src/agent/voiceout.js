@@ -101,6 +101,9 @@ export class VoiceOut {
   /** Audio spoken for a live generation that came without it (tts.js), cast under that generation's number. */
   fill(run, gen, data, rate = 24000) { this.cast({ type: "voice", run_id: run, gen, audio: data, rate }); }
 
+  /** Would a line of these words be muted as a repeat of the run's last one? tts.js then does not request it. */
+  wouldRepeat(run, text) { const g = this.gens.get(run); return !!g && !g.open && repeats(g.prev, text); }
+
   /** The run ended: what the apps hold of its answer still plays; a live brain's later messages are dropped (runOf
    * is null), while a spoken answer line (tts.js) still counts on from the run's last generation. */
   end(run) { const g = this.gens.get(run); if (g?.open) this.next(g); }
