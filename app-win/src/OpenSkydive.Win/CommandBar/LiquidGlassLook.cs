@@ -36,6 +36,25 @@ static class LiquidGlassLook
     /// <summary>The bar's tint (founder 2026-12-19: macOS liquid glass reads mid-grey over a light window).</summary>
     public const double BarTint = 0.45;
 
+    /// <summary>The densest the tint goes over a bright desktop: macOS darkGlass's opacity (Glass.swift, white 0.16 at 0.78).</summary>
+    public const double MaxTint = 0.78;
+
+    /// <summary>
+    /// The lightest grey the glass may read as under text: white body text keeps 7.1:1 on it and the bar's secondary
+    /// text (<see cref="BarInk.Secondary"/>) 4.8:1.
+    /// </summary>
+    public const double ReadableGrey = 88;
+
+    /// <summary>
+    /// The tint over a desktop whose brightest part is <paramref name="backdropGrey"/> (sRGB grey 0-255): the base tint,
+    /// or as much more as keeps the glass at <see cref="ReadableGrey"/> or darker, up to <see cref="MaxTint"/>.
+    /// </summary>
+    public static double TintOver(double backdropGrey, double baseTint)
+    {
+        var need = backdropGrey <= ReadableGrey ? 0 : (backdropGrey - ReadableGrey) / (backdropGrey - Grey * 255);
+        return Math.Max(baseTint, Math.Min(need, MaxTint));
+    }
+
     public static LiquidGlassBrush Dark(double radius, bool reading) => Tune(reading, new LiquidGlassBrush
     {
         CornerRadius = radius,
