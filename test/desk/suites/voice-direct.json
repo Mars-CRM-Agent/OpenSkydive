@@ -7,7 +7,8 @@
  "vars": {"PORT":"18796"},
  "preflight": {"min_free_gib":1,"leftovers":["*{WIN_ROOT}\\voice-direct-*"],"build":{"checkout":"{CHECKOUT}","sha":"{SHA}"}},
  "setup": [
-  {"name":"service","call":"Start-VoiceService","args":{"Checkout":"{CHECKOUT}","Port":"{PORT}","ConfigFile":"{CONFIG_FILE}","AccountFile":"{ACCOUNT_FILE}","NativeApp":"{NATIVE_APP}","Node":"{NODE}"},"expect":"service answers /health, test account signed in","est_s":8,"max_s":40,"rerun":true,"desktop":true}
+  {"name":"service","call":"Start-VoiceService","args":{"Checkout":"{CHECKOUT}","Port":"{PORT}","ConfigFile":"{CONFIG_FILE}","AccountFile":"{ACCOUNT_FILE}","NativeApp":"{NATIVE_APP}","Node":"{NODE}"},"expect":"service answers /health, test account signed in","est_s":8,"max_s":40,"rerun":true,"desktop":true},
+  {"name":"notepad-check","call":"Test-VoiceNotepad","expect":"names any elevated Notepad of another job; Notepad takes are skipped while one is open","est_s":1,"max_s":10,"rerun":true,"desktop":true}
  ],
  "teardown": [
   {"name":"service-stop","call":"Stop-VoiceService","expect":"service stopped","est_s":1,"max_s":10,"rerun":true,"desktop":true}
@@ -17,11 +18,11 @@
   {"name":"temu","feature":"open-app","args":{"Take":"temu"}},
   {"name":"calc","feature":"calculator","args":{"Take":"calc"}},
   {"name":"mixed","feature":"browser-search","args":{"Take":"mixed"}},
-  {"name":"change","feature":"self-correction","args":{"Take":"change"}},
-  {"name":"bargein","feature":"barge-in","args":{"Take":"bargein"}},
+  {"name":"change","feature":"self-correction","args":{"Take":"change","Needs":"notepad"}},
+  {"name":"bargein","feature":"barge-in","args":{"Take":"bargein","Needs":"notepad"}},
   {"name":"ambiguous","feature":"ask-back","args":{"Take":"ambiguous"}},
   {"name":"accent","feature":"calculator","args":{"Take":"accent"}},
-  {"name":"noise","feature":"noise","args":{"Take":"noise"}},
+  {"name":"noise","feature":"noise","args":{"Take":"noise","Needs":"notepad"}},
   {"name":"names","feature":"browser-search","args":{"Take":"names"}},
   {"name":"english","feature":"calculator","args":{"Take":"english"}}
  ]

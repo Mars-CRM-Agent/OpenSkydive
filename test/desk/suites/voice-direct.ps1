@@ -20,7 +20,16 @@ function Start-VoiceService([string]$Checkout, [int]$Port, [string]$ConfigFile, 
 
 # One take of the corpus, once. The harness closes only the apps the corpus opens that appeared during the take
 # (--kill, by process name and new since the take began); consoles and shells are never on that list.
-function Invoke-VoiceTake([string]$Take, [string]$Harness, [string]$Takes, [int]$Port, [string]$Node, [string]$Ffmpeg, [string]$Close = 'notepad,calculatorapp,mspaint,msedge') {
+# Notepad takes need a Notepad the helper may type into: an elevated Notepad of another job (this test never closes
+# it) makes them fail whatever the code does, so they are skipped and the blocking process named instead.
+function Test-VoiceNotepad {
+  $script:VoiceBlocked = @(Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { try { $null = $_.Handle; $false } catch { $true } } | ForEach-Object { "$($_.Id) (started $($_.StartTime))" })
+  $all = @(Get-Process notepad -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }) -join ','
+  @{ result = 'pass'; note = $(if ($script:VoiceBlocked.Count) { "elevated Notepad: $($script:VoiceBlocked -join '; '); Notepad takes are skipped (all Notepad pids: $all)" } else { "no elevated Notepad (Notepad pids: $all)" }) }
+}
+
+function Invoke-VoiceTake([string]$Take, [string]$Needs = '', [string]$Harness, [string]$Takes, [int]$Port, [string]$Node, [string]$Ffmpeg, [string]$Close = 'notepad,calculatorapp,mspaint,msedge') {
+  if ($Needs -eq 'notepad' -and @($script:VoiceBlocked).Count) { return @{ result = 'skip'; note = "blocked by elevated Notepad $($script:VoiceBlocked -join '; '): not a product failure, not a pass" } }
   $out = Join-Path (Get-VoiceOut) $Take; New-Item -ItemType Directory -Force $out | Out-Null
   Hide-DeskOthers | Out-Null
   $rec = Start-DeskRecording "$out\take.mkv" $Ffmpeg
