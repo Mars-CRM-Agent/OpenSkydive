@@ -54,3 +54,23 @@ export function keepInArea(paths, texts, groups, area, { margin = 4 } = {}) {
   }
   return [...new Set(moved)];
 }
+
+/**
+ * Answers to a numbered question (q) that found no blank and run past the window's top or bottom edge: their question's
+ * blank is cut off there, and moving them in would set them between two other questions (Mac long page, 2026-12-25:
+ * question 16's "4" floated between 15 and 16). They are taken out of texts and left for after a scroll. Returns the
+ * questions left out.
+ */
+export function dropCutAnswers(texts, items, area, { margin = 4 } = {}) {
+  if (!area) return [];
+  const out = [];
+  for (let k = texts.length - 1; k >= 0; k--) {
+    const t = texts[k], q = items[t.item]?.q;
+    if (q == null || t.seated || t.label) continue;
+    const b = box(textCorners(t));
+    if (b.y1 <= area.y1 - margin && b.y0 >= area.y0 + margin) continue;
+    texts.splice(k, 1);
+    out.unshift(String(q));
+  }
+  return out;
+}

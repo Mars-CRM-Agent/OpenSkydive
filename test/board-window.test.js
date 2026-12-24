@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { withoutPrintedStrokes } from "../src/point/place-question.js";
 import { missingChoice } from "../src/point/snap-option.js";
 import { blanksOf } from "../src/point/place.js";
-import { keepInArea } from "../src/point/keep-in.js";
+import { keepInArea, dropCutAnswers } from "../src/point/keep-in.js";
 import { clearLabels, inkBox } from "../src/point/labels.js";
 
 const look = { display: { x: 0, y: 0, width: 1280, height: 720 }, image: { width: 1280, height: 720 } };
@@ -74,4 +74,13 @@ test("a vertex letter inside a figure goes outside, by its own corner", () => {
   const b = inkBox(A), m = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
   assert.ok(m[0] > 210 || m[1] < 136 || m[0] < 150 || m[1] > 300 || (m[1] < 240 && m[0] > 225), `outside: ${m}`);
   assert.ok(Math.hypot(m[0] - 210, m[1] - 240) < 30, `by A's corner: ${m}`);
+});
+
+test("an answer whose question's blank is cut off by the window's edge is left out, not moved up", () => {
+  const area = { x0: 7, y0: 0, x1: 1080, y1: 566 };
+  const items = [{ q: "15", text: "16" }, { q: "16", text: "4" }, { text: "note" }];
+  const texts = [{ x: 700, y: 520, lines: ["16"], size: 20, item: 0, seated: true }, { x: 700, y: 560, lines: ["4"], size: 20, item: 1 }, { x: 40, y: 560, lines: ["note"], size: 20, item: 2 }];
+  assert.deepEqual(dropCutAnswers(texts, items, area), ["16"]);
+  assert.deepEqual(texts.map((t) => t.item), [0, 2], "the seated answer and a plain note stay (keepInArea moves the note in)");
+  assert.deepEqual(dropCutAnswers(texts, items, area), []);
 });
