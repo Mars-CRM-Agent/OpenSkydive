@@ -17,6 +17,56 @@ const TEMP_REFUSED = /unsupported|not supported|only the default|does not suppor
 const learned = new Map();
 // Per-(baseUrl, model) keys where a relay does not serve /responses (Chat Completions only).
 const noResponses = new Set();
+// In-memory encrypted reasoning items keyed by tool call_id, scoped to (baseUrl, model, task) so they
+// never persist to disk or leak across models, keys, runs or non-OpenAI providers.
+const reasoningStore = new Map();
+const MAX_REASONING_ENTRIES = 256;
+
+const normBase = (u) => String(u ?? "").replace(/\/+$/, "").toLowerCase();
+const normModel = (m) => String(m ?? "").trim().toLowerCase();
+
+export function rememberReasoning(callId, { baseUrl, model, task = null, items } = {}) {
+  if (!callId || !Array.isArray(items) || !items.length) return;
+  if (reasoningStore.size >= MAX_REASONING_ENTRIES) reasoningStore.delete(reasoningStore.keys().next().value);
+  reasoningStore.set(callId, { baseUrl: normBase(baseUrl), model: normModel(model), task: task ?? null, items });
+}
+
+export function recallReasoning(callId, { baseUrl, model, task = null } = {}) {
+  if (!callId) return null;
+  const entry = reasoningStore.get(callId);
+  if (!entry) return null;
+  if (entry.baseUrl !== normBase(baseUrl) || entry.model !== normModel(model) || entry.task !== (task ?? null)) return null;
+  return entry.items;
+}
+
+/** Remove any extra_content.openai_reasoning before sending to Chat Completions / other providers; keeps Gemini thought_signature. */
+export function stripOpenAIReasoning(body) {
+  if (!body || !Array.isArray(body.messages)) return body;
+  let changed = false;
+  const messages = body.messages.map((m) => {
+    if (!m || typeof m !== "object") return m;
+    let mNext = m;
+    if (m.extra_content?.openai_reasoning !== undefined) {
+      const { openai_reasoning: _, ...rest } = m.extra_content;
+      mNext = { ...mNext };
+      if (Object.keys(rest).length) mNext.extra_content = rest; else delete mNext.extra_content;
+      changed = true;
+    }
+    if (Array.isArray(m.tool_calls) && m.tool_calls.some((tc) => tc?.extra_content?.openai_reasoning !== undefined)) {
+      const tool_calls = m.tool_calls.map((tc) => {
+        if (!tc?.extra_content || tc.extra_content.openai_reasoning === undefined) return tc;
+        const { openai_reasoning: _, ...rest } = tc.extra_content;
+        const next = { ...tc };
+        if (Object.keys(rest).length) next.extra_content = rest; else delete next.extra_content;
+        return next;
+      });
+      mNext = mNext === m ? { ...m, tool_calls } : { ...mNext, tool_calls };
+      changed = true;
+    }
+    return mNext;
+  });
+  return changed ? { ...body, messages } : body;
+}
 
 const MODEL_NOT_FOUND = /model_not_found|model[^.]{0,80}(not[ _]found|not exist|does not exist|unknown|invalid|no such)|(unknown|invalid|no such)[^.]{0,20}model/i;
 
@@ -113,4 +163,5 @@ export function learnOpenAI400(p, sentBody, errorText) {
 export function resetOpenAICompatCache() {
   learned.clear();
   noResponses.clear();
+  reasoningStore.clear();
 }

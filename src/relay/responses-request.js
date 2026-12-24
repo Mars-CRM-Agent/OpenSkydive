@@ -1,7 +1,7 @@
 // OpenAI Chat Completions body -> OpenAI Responses API (/v1/responses) request body.
 // Callers (planner ChatBrain, vision Provider, connection test) build OpenAI Chat Completions
 // bodies; src/relay/transport.js converts here when routing to /v1/responses.
-import { MIN_REASONING_TOKENS, isOpenAIReasoningModel } from "./openai-compat.js";
+import { MIN_REASONING_TOKENS, isOpenAIReasoningModel, recallReasoning } from "./openai-compat.js";
 
 const textOf = (content) => (typeof content === "string" ? content
   : Array.isArray(content) ? content.filter((c) => c?.type === "text").map((c) => c.text).join("\n") : String(content ?? ""));
@@ -46,7 +46,7 @@ function mapToolChoice(tc) {
 }
 
 /** Convert an OpenAI Chat Completions request body into an OpenAI Responses API body. */
-export function toResponses(body) {
+export function toResponses(body, ctx = null) {
   const instructions = [];
   const input = [];
   let seenNonSystem = false;
@@ -66,10 +66,20 @@ export function toResponses(body) {
       continue;
     }
     if (m.role === "assistant") {
-      // Replay encrypted reasoning items captured from the previous stateless (/responses, store:false) turn.
-      const reasoningItems = m.extra_content?.openai_reasoning ?? m.tool_calls?.find((tc) => tc?.extra_content?.openai_reasoning)?.extra_content?.openai_reasoning;
-      if (Array.isArray(reasoningItems)) {
-        for (const r of reasoningItems) if (r?.type === "reasoning" && r.encrypted_content) input.push(r);
+      // Replay encrypted reasoning items ONLY when (baseUrl, model, task) match the originating turn.
+      if (ctx && Array.isArray(m.tool_calls)) {
+        const seenIds = new Set();
+        for (const tc of m.tool_calls) {
+          const items = recallReasoning(tc?.id, ctx);
+          if (!items) continue;
+          for (const r of items) {
+            const key = r.id ?? r.encrypted_content;
+            if (r?.type === "reasoning" && r.encrypted_content && !seenIds.has(key)) {
+              seenIds.add(key);
+              input.push(r);
+            }
+          }
+        }
       }
       const t = textOf(m.content);
       if (t) input.push({ type: "message", role: "assistant", content: [{ type: "output_text", text: t }] });

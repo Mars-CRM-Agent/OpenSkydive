@@ -209,8 +209,10 @@ test("relay fallback: 403 and 200 HTML fall back and cache per (baseUrl, model);
 });
 
 test("store:false requests encrypted_content and replays reasoning items across tool turns", async () => {
+  resetOpenAICompatCache();
   const { streamResponsesToOpenAI } = await import("../src/relay/responses-response.js");
-  const req1 = toResponses({ model: "gpt-6.2-sol", messages: [{ role: "user", content: "hi" }], stream: true });
+  const ctx = { baseUrl: "https://api.openai.com/v1", model: "gpt-6.2-sol", task: "t1" };
+  const req1 = toResponses({ model: "gpt-6.2-sol", messages: [{ role: "user", content: "hi" }], stream: true }, ctx);
   assert.deepEqual(req1.include, ["reasoning.encrypted_content"]);
   const sse = new ReadableStream({
     start(c) {
@@ -222,18 +224,77 @@ test("store:false requests encrypted_content and replays reasoning items across 
     },
   });
   let chunks = "";
-  for await (const ch of streamResponsesToOpenAI(sse)) chunks += new TextDecoder().decode(ch);
-  assert.match(chunks, /ENC_BLOB/);
+  for await (const ch of streamResponsesToOpenAI(sse, ctx)) chunks += new TextDecoder().decode(ch);
+  assert.ok(!chunks.includes("ENC_BLOB"), "encrypted_content stays in scoped memory store, not in stream tool_calls");
   const req2 = toResponses({
     model: "gpt-6.2-sol",
     messages: [
       { role: "user", content: "hi" },
-      { role: "assistant", content: "", tool_calls: [{ id: "call_1", type: "function", extra_content: { openai_reasoning: [{ id: "rs_1", type: "reasoning", summary: [], encrypted_content: "ENC_BLOB" }] }, function: { name: "act", arguments: "{}" } }] },
+      { role: "assistant", content: "", tool_calls: [{ id: "call_1", type: "function", function: { name: "act", arguments: "{}" } }] },
       { role: "tool", tool_call_id: "call_1", content: [{ type: "text", text: "ok" }, { type: "image_url", image_url: { url: "data:image/png;base64,AA==" } }] },
     ],
-  });
+  }, ctx);
   assert.equal(req2.input[1].type, "reasoning");
   assert.equal(req2.input[1].encrypted_content, "ENC_BLOB");
   assert.equal(req2.input[2].type, "function_call");
   assert.deepEqual(req2.input[3].output, [{ type: "input_text", text: "ok" }, { type: "input_image", image_url: "data:image/png;base64,AA==" }]);
+});
+
+test("encrypted reasoning replays only for same (baseUrl, model, task); stripped on Chat Completions/hosted/DeepSeek while preserving Gemini thought_signature", async () => {
+  resetOpenAICompatCache();
+  const { postChat } = await import("../src/relay/transport.js");
+  const sent = [];
+  const fakeFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    sent.push({ url, body });
+    if (url.endsWith("/responses")) {
+      if (body.model === "gpt-6.1-sol" && body.input.length === 1) {
+        return new Response(JSON.stringify({
+          id: "resp_1", status: "completed", model: "gpt-6.1-sol",
+          output: [
+            { id: "rs_1", type: "reasoning", summary: [], encrypted_content: "SECRET_ENC" },
+            { id: "fc_1", type: "function_call", call_id: "call_sc1", name: "act", arguments: "{}" },
+          ],
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return new Response(JSON.stringify({ id: "resp_2", status: "completed", model: body.model, output: [{ type: "message", content: [{ type: "output_text", text: "OK" }] }] }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: "OK" } }] }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const p61 = { name: "openai", baseUrl: "https://api.openai.com/v1", model: "gpt-6.1-sol" };
+  const r1 = await (await postChat(p61, { model: "gpt-6.1-sol", messages: [{ role: "user", content: "go" }] }, { key: "k", task: "run-1", fetch: fakeFetch })).json();
+  const tc = r1.choices[0].message.tool_calls[0];
+  // Must NOT leak raw encrypted_content onto tool_calls[].extra_content (prevents disk/trace/cross-provider leakage).
+  assert.equal(tc.extra_content?.openai_reasoning, undefined);
+  const followMsgs = [
+    { role: "user", content: "go" },
+    { role: "assistant", content: "", tool_calls: [tc] },
+    { role: "tool", tool_call_id: "call_sc1", content: "done" },
+  ];
+  // Same (baseUrl, model, task): replays reasoning item.
+  await postChat(p61, { model: "gpt-6.1-sol", messages: followMsgs }, { key: "k", task: "run-1", fetch: fakeFetch });
+  assert.equal(sent.at(-1).body.input.some((x) => x.type === "reasoning" && x.encrypted_content === "SECRET_ENC"), true);
+  // Different model (6.1 -> 6.2): does NOT replay.
+  await postChat({ ...p61, model: "gpt-6.2-sol" }, { model: "gpt-6.2-sol", messages: followMsgs }, { key: "k", task: "run-1", fetch: fakeFetch });
+  assert.equal(sent.at(-1).body.input.some((x) => x.type === "reasoning"), false);
+  // Different task (run-1 -> run-2): does NOT replay.
+  await postChat(p61, { model: "gpt-6.1-sol", messages: followMsgs }, { key: "k", task: "run-2", fetch: fakeFetch });
+  assert.equal(sent.at(-1).body.input.some((x) => x.type === "reasoning"), false);
+  // Different provider (hosted / DeepSeek / local) with both openai_reasoning AND Gemini thought_signature:
+  // openai_reasoning is stripped on postChat exit, Gemini thought_signature is preserved!
+  const mixedMsgs = [
+    { role: "user", content: "hi" },
+    { role: "assistant", content: "", tool_calls: [{ id: "call_g1", type: "function", extra_content: { openai_reasoning: [{ type: "reasoning", encrypted_content: "DROP_ME" }], google: { thought_signature: "KEEP_SIG" } }, function: { name: "act", arguments: "{}" } }] },
+    { role: "tool", tool_call_id: "call_g1", content: "ok" },
+  ];
+  for (const target of [
+    { name: "openskydive-cloud", baseUrl: "https://marsdata.ai/api/openskydive/v1", model: "Mars-2.0 Flare" },
+    { name: "deepseek", baseUrl: "https://api.deepseek.com/v1", model: "deepseek-chat" },
+    { name: "local-qwen4", baseUrl: "http://127.0.0.1:8130/v1", model: "qwen4" },
+  ]) {
+    await postChat(target, { model: target.model, messages: mixedMsgs }, { key: "k", task: "run-1", fetch: fakeFetch });
+    const wireTc = sent.at(-1).body.messages[1].tool_calls[0];
+    assert.equal(wireTc.extra_content?.openai_reasoning, undefined, target.name);
+    assert.equal(wireTc.extra_content?.google?.thought_signature, "KEEP_SIG", target.name);
+  }
 });

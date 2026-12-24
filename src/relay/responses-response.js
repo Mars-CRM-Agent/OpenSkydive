@@ -2,6 +2,8 @@
 // streamed (SSE), so ChatBrain, vision Provider and testProvider read /v1/responses identically
 // to /v1/chat/completions (text, reasoning summaries, tool calls and usage/cached/reasoning tokens).
 
+import { rememberReasoning } from "./openai-compat.js";
+
 export function usageFromResponses(u) {
   if (!u || typeof u !== "object") return undefined;
   const input = u.input_tokens ?? 0;
@@ -29,7 +31,7 @@ function finishReasonOf(resp, hasTools) {
 }
 
 /** A whole Responses API object as a chat.completion object. */
-export function fromResponse(resp) {
+export function fromResponse(resp, ctx = null) {
   const text = [];
   const thinking = [];
   const calls = [];
@@ -48,7 +50,7 @@ export function fromResponse(resp) {
       calls.push({ id: item.call_id ?? item.id ?? "", type: "function", function: { name: item.name ?? "", arguments: args } });
     }
   }
-  if (encrypted.length && calls.length) calls[0].extra_content = { openai_reasoning: encrypted };
+  if (ctx && encrypted.length && calls.length) rememberReasoning(calls[0].id, { ...ctx, items: encrypted });
   const usage = usageFromResponses(resp?.usage);
   return {
     id: resp?.id ?? "resp",
@@ -72,11 +74,11 @@ const enc = new TextEncoder();
 const emit = (c, obj) => c.enqueue(enc.encode(`data: ${JSON.stringify(obj)}\n\n`));
 
 /** Convert a Responses API SSE ReadableStream into an OpenAI Chat Completions SSE stream. */
-export function streamResponsesToOpenAI(body) {
+export function streamResponsesToOpenAI(body, ctx = null) {
   const byItemId = new Map();
   const byOutputIndex = new Map();
   const encrypted = [];
-  let attachedReasoning = false;
+  let firstCallId = null;
   let nextToolIndex = 0;
   let doneSent = false;
 
@@ -97,25 +99,24 @@ export function streamResponsesToOpenAI(body) {
           emit(ctl, { choices: [{ index: 0, delta: { reasoning_content: ev.delta }, finish_reason: null }] });
         } else if (type === "response.output_item.done" && ev.item?.type === "reasoning" && ev.item.encrypted_content) {
           encrypted.push({ id: ev.item.id, type: "reasoning", summary: ev.item.summary ?? [], encrypted_content: ev.item.encrypted_content });
-          if (nextToolIndex > 0) {
-            attachedReasoning = true;
-            emit(ctl, { choices: [{ index: 0, delta: { tool_calls: [{ index: 0, extra_content: { openai_reasoning: [...encrypted] } }] }, finish_reason: null }] });
-          }
+          if (ctx && firstCallId) rememberReasoning(firstCallId, { ...ctx, items: [...encrypted] });
         } else if (type === "response.output_item.added" && ev.item?.type === "function_call") {
           const idx = nextToolIndex++;
+          const callId = ev.item.call_id ?? ev.item.id ?? "";
+          if (idx === 0 && callId) {
+            firstCallId = callId;
+            if (ctx && encrypted.length) rememberReasoning(callId, { ...ctx, items: [...encrypted] });
+          }
           if (ev.item.id) byItemId.set(ev.item.id, idx);
           if (ev.output_index !== undefined) byOutputIndex.set(ev.output_index, idx);
-          const extra = idx === 0 && encrypted.length && !attachedReasoning ? { extra_content: { openai_reasoning: [...encrypted] } } : {};
-          if (extra.extra_content) attachedReasoning = true;
           emit(ctl, {
             choices: [{
               index: 0,
               delta: {
                 tool_calls: [{
                   index: idx,
-                  id: ev.item.call_id ?? ev.item.id ?? "",
+                  id: callId,
                   type: "function",
-                  ...extra,
                   function: { name: ev.item.name ?? "", arguments: ev.item.arguments ?? "" },
                 }],
               },
