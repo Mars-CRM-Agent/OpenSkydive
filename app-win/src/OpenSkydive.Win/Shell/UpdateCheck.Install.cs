@@ -73,6 +73,7 @@ public sealed partial class UpdateCheck
     {
         if (_appliedOnRestart || !AppPrefs.Shared.AutoDownloadUpdates) return;
         if (Stage != UpdateStage.Ready || Release is not { Sha256: { } sha } rel || string.IsNullOrEmpty(StagedPath)) return;
+        if (UpdateInProgress.ShouldDeferAutoUpdate(rel.Version)) return;
         try { UpdateInProgress.Mark(UpdateInstaller.LaunchInstaller(StagedPath, sha, relaunch: false), rel.Version); } catch { }
     }
 }
