@@ -18,6 +18,7 @@
 //     drawing (Paint on Windows changes its text for a second after launch), and the user is still speaking.
 import { openApp } from "./tools.js";
 import { darwinApps } from "./early-apps.js";
+import { needsRewrite } from "../voice/rewrite-need.js";
 
 const POLITE = String.raw`(?:请你?|帮我|帮忙|麻烦你?|给我|你)*`;
 const VERB = new RegExp(String.raw`^${POLITE}\s*(?:打开|开启|启动|打開|開啟|啟動|(?:please\s+)?(?:open|launch|start)(?:\s+up)?)\s*(?:一下)?\s*(?:the\s+)?`, "i");
@@ -196,13 +197,17 @@ export class EarlyActions {
 
   /**
    * The intent check of a take whose lead was already acted on: { early, verdict }. The verdict (no model call) comes
-   * when the take is only that lead or no rewrite is asked; a take saying more is still rewritten (misheard names).
+   * when the take is only that lead, no rewrite is asked, or the rest has nothing a rewrite would fix: Latin words
+   * or a near miss of a vocabulary term (rewrite-need.js) still go to the rewrite model (term / temu ask first).
+   * MBP 2026-12-25: the model call cost 2.3 to 3.7 s on whole Chinese sentences it returned unchanged.
    */
-  shortcut(text, { rewrite = false } = {}) {
+  shortcut(text, { rewrite = false, vocabulary = [] } = {}) {
     const early = this.matching(text);
-    if (!early || (rewrite && beyondLead(text, early.said))) return { early, verdict: null };
-    this.rt.log?.("agent intent instruction by early action 0ms");
-    return { early, verdict: { instruction: true, reason: "its first words were already acted on", by: "early" } };
+    if (!early) return { early, verdict: null };
+    const more = rewrite && beyondLead(text, early.said);
+    if (more && needsRewrite(text, vocabulary)) return { early, verdict: null };
+    this.rt.log?.(`agent intent instruction by early action 0ms${more ? " (nothing to correct)" : ""}`);
+    return { early, verdict: { instruction: true, reason: "its first words were already acted on", by: "early", ...(more && { text: String(text).trim() }) } };
   }
 
   /** `context` for a run of `text`, with `early` naming the app already opened for it (the action is claimed). */
