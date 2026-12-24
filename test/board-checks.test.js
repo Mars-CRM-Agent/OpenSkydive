@@ -100,3 +100,9 @@ test("text written on axes takes its size in board units, not in the axes' units
   const cap = texts.find((t) => t.lines[0] === "y = x + 1"), work = texts.find((t) => t.lines[0] === "working");
   assert.equal(cap.size, work.size);
 });
+
+test("a page window that is topmost is still the page", () => {
+  const list = [win({ id: 1, owner: "msedge", ex: 0x200008, x: 6, y: 0, width: 1076, height: 566 }), win({ id: 2, owner: "Docker Desktop", x: 8, y: 1, width: 2818, height: 1799 })];
+  assert.equal(pickWindow(list, SKIP).id, 1);
+  assert.equal(pickWindow(list.map((w) => ({ ...w, fg: w.id === 1 })), SKIP).id, 1);
+});

@@ -67,7 +67,7 @@ while ($h -ne [IntPtr]::Zero -and $list.Count -lt 80) {
   $h = [OsdLook]::GetWindow($h, 2)
 }
 $skip = @($a.skip)
-$ok = { param($w) ($w.ex -band 0x80) -eq 0 -and ($w.ex -band 0x08000000) -eq 0 -and ($w.ex -band 0x8) -eq 0 -and $w.cloak -eq 0 -and $w.width -gt 120 -and $w.height -gt 120 -and @('Shell_TrayWnd', 'Progman', 'WorkerW', 'Shell_SecondaryTrayWnd') -notcontains $w.cls -and $skip -notcontains $w.owner -and $w.shows }
+$ok = { param($w) ($w.ex -band 0x80) -eq 0 -and ($w.ex -band 0x08000000) -eq 0 -and $w.cloak -eq 0 -and $w.width -gt 120 -and $w.height -gt 120 -and @('Shell_TrayWnd', 'Progman', 'WorkerW', 'Shell_SecondaryTrayWnd') -notcontains $w.cls -and $skip -notcontains $w.owner -and $w.shows }
 $found = @($list | Where-Object { $_.fg -and (& $ok $_) }) + @($list | Where-Object { & $ok $_ }) | Select-Object -First 1
 if ($found) { $pt = New-Object System.Drawing.Point([int]($found.x + $found.width / 2), [int]($found.y + $found.height / 2)) } else { $pt = [System.Windows.Forms.Cursor]::Position }
 $scr = [System.Windows.Forms.Screen]::FromPoint($pt).Bounds
@@ -84,13 +84,15 @@ $dpi = if ($found -and $found.dpi -gt 0) { $found.dpi / 96 } else { [Math]::Max(
 const encoded = () => Buffer.from(PS, "utf16le").toString("base64");
 
 const SHELL = ["Shell_TrayWnd", "Progman", "WorkerW", "Shell_SecondaryTrayWnd"];
-const ordinary = (w, skip) => !(w.ex & 0x80) && !(w.ex & 0x08000000) && !(w.ex & 0x8) && !w.cloak && w.width > 120 && w.height > 120 && !SHELL.includes(w.cls) && !skip.includes(w.owner);
+const ordinary = (w, skip) => !(w.ex & 0x80) && !(w.ex & 0x08000000) && !w.cloak && w.width > 120 && w.height > 120 && !SHELL.includes(w.cls) && !skip.includes(w.owner);
 
 /**
  * The window the board is for, from the z-ordered window list: the foreground window when it is an ordinary one that
- * shows on screen, else the topmost such window, else none (a window that shows nothing is never the page). Ordinary:
- * not a tool, no-activate or topmost window, not cloaked, over 120 px each way, not the shell, not OpenSkydive's own.
+ * shows on screen, else the first such window in z-order, else none (a window that shows nothing is never the page). Ordinary:
+ * not a tool or no-activate window, not cloaked, over 120 px each way, not the shell, not OpenSkydive's own.
  */
+// A topmost window counts: the page opened as an app window was one, and without it the board took the window
+// behind it (v16 on the ROG, 2026-12-24); overlays are tool or no-activate windows.
 export function pickWindow(list, skip = []) {
   const fit = (list ?? []).filter((w) => w?.shows && ordinary(w, skip));
   const w = fit.find((x) => x.fg) ?? fit[0];

@@ -74,21 +74,36 @@ internal sealed class BoardWatch
     RECT? Frame(nint h) => DwmGetWindowAttribute(h, 9, out RECT r, Marshal.SizeOf<RECT>()) == 0 ? r : null;
 
     /// <summary>The front ordinary window: visible, not minimised, not always-on-top (a toast or another app's floating bar
-    /// is never the page losing the front), not a tool window, not cloaked, not ours.</summary>
-    nint Front()
+    /// is never the page losing the front) unless it is the page itself, not a tool window, not cloaked, not ours, and
+    /// on screen: a window that shows nowhere (another job's hidden test window above the page in z-order, ROG
+    /// 2026-12-24) is not in front of anything, and taking it for the front hid every board.</summary>
+    nint Front(nint page)
     {
         var me = (uint)Environment.ProcessId;
         for (var h = GetTopWindow(0); h != 0; h = GetWindow(h, 2))
         {
             if (!IsWindowVisible(h) || IsIconic(h)) continue;
             var ex = GetWindowLong(h, -20);
-            if ((ex & 0x80) != 0 || (ex & 0x08000000) != 0 || (ex & 0x8) != 0) continue; // tool, no-activate, topmost
+            if ((ex & 0x80) != 0 || (ex & 0x08000000) != 0 || ((ex & 0x8) != 0 && h != page)) continue; // tool, no-activate, topmost
             if (DwmGetWindowAttribute(h, 14, out int cloaked, 4) == 0 && cloaked != 0) continue;
             GetWindowThreadProcessId(h, out var pid);
-            if (pid == me || Frame(h) is not { } f || f.R - f.L <= 120 || f.B - f.T <= 120) continue;
+            if (pid == me || Frame(h) is not { } f || f.R - f.L <= 120 || f.B - f.T <= 120 || !Shows(h, f)) continue;
             return h;
         }
         return 0;
+    }
+
+    /// <summary>Whether the window is what the screen shows at one of nine points inside its frame.</summary>
+    static bool Shows(nint h, RECT f)
+    {
+        for (var i = 1; i <= 3; i++)
+            for (var j = 1; j <= 3; j++)
+            {
+                var p = new PT { X = f.L + (f.R - f.L) * i / 4, Y = f.T + (f.B - f.T) * j / 4 };
+                var at = WindowFromPoint(p);
+                if (at != 0 && GetAncestor(at, 2) == h) return true; // GA_ROOT
+            }
+        return false;
     }
 
     void Check()
@@ -99,7 +114,7 @@ internal sealed class BoardWatch
         if (!IsWindow(h) || !IsWindowVisible(h) || IsIconic(h) || Frame(h) is not { } f) { Hide(true, h, 0); return; }
         if (Math.Abs(f.L - a.X) > MoveLimit || Math.Abs(f.T - a.Y) > MoveLimit || Math.Abs(f.R - f.L - a.Width) > MoveLimit || Math.Abs(f.B - f.T - a.Height) > MoveLimit)
         { Clear(Reason.Moved); return; }
-        var front = Front();
+        var front = Front(h);
         Hide(front != h, h, front);
     }
 
@@ -121,7 +136,7 @@ internal sealed class BoardWatch
             if (!pressed) { down.Remove(k); continue; }
             if (!down.Add(k)) continue; // held: counted once
             if (k == 0x1B) { Clear(Reason.User); return; }
-            if (overlay.Anchor is { } a && !overlay.Hidden && Front() == (nint)a.Window) { Clear(Reason.Scrolled); return; }
+            if (overlay.Anchor is { } a && !overlay.Hidden && Front((nint)a.Window) == (nint)a.Window) { Clear(Reason.Scrolled); return; }
         }
     }
 
@@ -157,6 +172,8 @@ internal sealed class BoardWatch
     [DllImport("user32.dll")] static extern nint CallNextHookEx(nint h, int code, nint w, nint l);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern nint GetModuleHandle(string? name);
     [DllImport("user32.dll")] static extern nint GetTopWindow(nint h);
+    [DllImport("user32.dll")] static extern nint WindowFromPoint(PT p);
+    [DllImport("user32.dll")] static extern nint GetAncestor(nint h, uint flags);
     [DllImport("user32.dll")] static extern nint GetWindow(nint h, uint cmd);
     [DllImport("user32.dll")] static extern bool IsWindow(nint h);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(nint h);
