@@ -59,8 +59,9 @@ impl Router {
             _ => {}
         }
         let raw = str_of(req, "app").unwrap_or("");
-        let mut app = match int_of(req, "bind") {
-            Some(id) => apps::resolve_bound(raw, id)?,
+        let bind = req.get("bind").and_then(|b| Some((b.get("window")?.as_i64()?, b.get("pid")?.as_u64()? as u32)));
+        let mut app = match bind {
+            Some((id, pid)) => apps::resolve_bound(raw, id, pid)?,
             None => apps::resolve(raw)?,
         };
         let mut out = match op {
@@ -96,7 +97,7 @@ impl Router {
         }
         // The window later ops of this run name with `bind` (src/executor/native/bind.js).
         if let Some(b) = matches!(op, "ax" | "frame" | "window").then(|| app.bound.or_else(|| app.hwnd.and_then(geom::base_window))).flatten() {
-            out.insert("bound".into(), json!(geom::hwnd_id(b)));
+            out.insert("bound".into(), json!({ "window": geom::hwnd_id(b), "pid": geom::owner_pid(b) }));
         }
         Ok(out)
     }

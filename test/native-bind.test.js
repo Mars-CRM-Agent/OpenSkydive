@@ -13,19 +13,19 @@ const gone = (id) => { throw new Error(`not-found: bound window ${id} of explore
 test("ops on an app carry the window its last read used", async () => {
   const path = socketPath();
   const h = await fakeHelper(path, {
-    ax: () => ({ text: "Window: \"Sorted\"", bound: 7001 }),
-    frame: () => ({ png: PNG.toString("base64"), width: 1, height: 1, window: { id: 7001 }, bound: 7001 }),
+    ax: () => ({ text: "Window: \"Sorted\"", bound: { window: 7001, pid: 40 } }),
+    frame: () => ({ png: PNG.toString("base64"), width: 1, height: 1, window: { id: 7001 }, bound: { window: 7001, pid: 40 } }),
   });
   const x = make(path);
   try {
     await x.ax("explorer.exe");
     assert.equal(h.seen.at(-1).bind, undefined);
     await x.key("explorer.exe", "f2");
-    assert.equal(h.seen.at(-1).bind, 7001);
+    assert.deepEqual(h.seen.at(-1).bind, { window: 7001, pid: 40 });
     await x.type("explorer.exe", "a.doc");
-    assert.equal(h.seen.at(-1).bind, 7001);
+    assert.deepEqual(h.seen.at(-1).bind, { window: 7001, pid: 40 });
     await x.frame("explorer.exe");
-    assert.equal(h.seen.at(-1).bind, 7001);
+    assert.deepEqual(h.seen.at(-1).bind, { window: 7001, pid: 40 });
     await x.ax("notepad.exe");
     assert.equal(h.seen.at(-1).bind, undefined, "another app has its own binding");
   } finally { await x.close(); await h.close(); }
@@ -35,8 +35,8 @@ test("an action on a bound window that closed fails instead of going to another 
   const path = socketPath();
   let closed = false;
   const h = await fakeHelper(path, {
-    ax: (r) => (closed && r.bind ? gone(r.bind) : { text: "x", bound: closed ? 7002 : 7001 }),
-    key: (r) => (closed && r.bind === 7001 ? gone(7001) : {}),
+    ax: (r) => (closed && r.bind ? gone(r.bind.window) : { text: "x", bound: { window: closed ? 7002 : 7001, pid: 40 } }),
+    key: (r) => (closed && r.bind?.window === 7001 ? gone(7001) : {}),
   });
   const x = make(path);
   try {
@@ -48,7 +48,7 @@ test("an action on a bound window that closed fails instead of going to another 
     await x.ax("explorer.exe");
     assert.equal(h.seen.at(-1).bind, undefined);
     await x.key("explorer.exe", "ctrl+v");
-    assert.equal(h.seen.at(-1).bind, 7002);
+    assert.deepEqual(h.seen.at(-1).bind, { window: 7002, pid: 40 });
   } finally { await x.close(); await h.close(); }
 });
 
@@ -56,7 +56,7 @@ test("a read whose bound window closed looks again once; quit and unbind drop th
   const path = socketPath();
   let closed = false;
   const h = await fakeHelper(path, {
-    ax: (r) => (closed && r.bind === 7001 ? gone(7001) : { text: "x", bound: closed ? 7003 : 7001 }),
+    ax: (r) => (closed && r.bind?.window === 7001 ? gone(7001) : { text: "x", bound: { window: closed ? 7003 : 7001, pid: 40 } }),
     quit: () => ({ state: "quit" }),
     pid: () => ({ pid: 0 }),
   });
@@ -65,9 +65,21 @@ test("a read whose bound window closed looks again once; quit and unbind drop th
     await x.ax("explorer.exe");
     closed = true;
     assert.equal(await x.ax("explorer.exe"), "x");
-    assert.deepEqual(h.seen.slice(-2).map((r) => r.bind), [7001, undefined]);
+    assert.deepEqual(h.seen.slice(-2).map((r) => r.bind?.window), [7001, undefined]);
     x.unbind("explorer.exe");
     await x.key("explorer.exe", "f5");
     assert.equal(h.seen.at(-1).bind, undefined);
+  } finally { await x.close(); await h.close(); }
+});
+
+test("a helper that names no window (macOS, an older Windows helper) gets no binding", async () => {
+  const path = socketPath();
+  const h = await fakeHelper(path, { frame: () => ({ png: PNG.toString("base64"), width: 1, height: 1, window: { id: 9 }, bound: 9 }) });
+  const x = make(path);
+  try {
+    await x.ax("Finder");
+    await x.frame("Finder");
+    await x.key("Finder", "cmd+n");
+    assert.ok(h.seen.every((r) => r.bind === undefined));
   } finally { await x.close(); await h.close(); }
 });

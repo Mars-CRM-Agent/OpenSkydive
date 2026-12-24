@@ -8,7 +8,7 @@ const BINDABLE = new Set(["ax", "frame", "hash", "window", "element", "typetarge
 const GONE = /bound window -?\d+ .*is gone/;
 
 export class Bindings {
-  constructor() { this.ids = new Map(); } // app as the caller named it -> window id
+  constructor() { this.ids = new Map(); } // app as the caller named it -> {window, pid}
 
   args(op, app, args) {
     const id = app && BINDABLE.has(op) ? this.ids.get(app) : undefined;
@@ -16,7 +16,8 @@ export class Bindings {
   }
 
   learn(app, reply) {
-    if (app && Number.isInteger(reply?.bound)) this.ids.set(app, reply.bound);
+    const b = reply?.bound;
+    if (app && Number.isInteger(b?.window) && Number.isInteger(b?.pid)) this.ids.set(app, { window: b.window, pid: b.pid });
     return reply;
   }
 

@@ -4,7 +4,7 @@
 use super::shared::GATE;
 use super::{focus, geom, launch, session};
 use crate::appname::{self, AppQuery};
-use crate::binding::{self, Owner};
+use crate::binding;
 use crate::error::OpError;
 use std::time::{Duration, Instant};
 use windows::core::PWSTR;
@@ -156,27 +156,18 @@ fn running(q: &AppQuery) -> Option<ResolvedApp> {
     }
 }
 
-/// The window `id` a run is bound to (`bind`: the `bound` of an earlier reply) while it is still an
-/// app window of a process `raw` names, else "gone": never another window (src/executor/native/bind.js).
-/// A window of another kind in front of it in the same process (a copy or conflict dialog) is shown.
-pub fn resolve_bound(raw: &str, id: i64) -> Result<ResolvedApp, OpError> {
-    let q = appname::parse(raw).ok_or_else(|| OpError::InvalidArgs("missing app".into()))?;
+/// The window a run is bound to (`bind`: the `bound` of an earlier reply) while it is still an app
+/// window of the same process, else "gone": never another window (src/executor/native/bind.js). A
+/// window of another kind in front of it in that process (a copy or conflict dialog) is shown.
+pub fn resolve_bound(raw: &str, id: i64, pid: u32) -> Result<ResolvedApp, OpError> {
     let h = geom::hwnd_from(id);
-    let gone = || OpError::NotFound(format!("bound window {id} of {raw} is gone"));
-    if !geom::is_window(h) || !geom::is_app_window(h) {
-        return Err(gone());
+    if !geom::is_window(h) || !geom::is_app_window(h) || geom::owner_pid(h) != pid {
+        return Err(OpError::NotFound(format!("bound window {id} of {raw} is gone")));
     }
-    let pid = geom::owner_pid(h);
-    let path = geom::image_path(pid);
-    let image = path.as_deref().map(appname::image_of_path).unwrap_or_default();
-    let same_image = matches!(&q, AppQuery::Image { image: i, .. } if *i == image);
-    let aumid = matches!(q, AppQuery::Aumid(_) | AppQuery::Uri { .. }).then(|| aumid_of(pid)).flatten();
-    let handler = match &q { AppQuery::Uri { scheme, .. } => super::protocol::handler_aumid(scheme), _ => None };
-    let description = if same_image { String::new() } else { path.as_deref().and_then(geom::file_description).unwrap_or_default() };
-    let owner = Owner { image: &image, path: path.as_deref(), aumid: aumid.as_deref(), title: &geom::title(h), description: &description };
-    if !binding::owned_by(&q, &owner, handler.as_deref()) {
-        return Err(gone());
-    }
+    let image = geom::image_path(pid)
+        .map(|p| appname::image_of_path(&p))
+        .or_else(|| processes().into_iter().find(|(p, _)| *p == pid).map(|(_, i)| i))
+        .unwrap_or_default();
     let hwnd = match geom::main_window(pid) {
         Some(f) if geom::base_window(f) != Some(h) && binding::shows_instead(&geom::class_name(h), &geom::class_name(f), geom::minimized(f)) => f,
         _ => geom::with_dialog(h, pid),
