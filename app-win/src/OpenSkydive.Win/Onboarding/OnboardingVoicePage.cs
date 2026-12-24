@@ -29,7 +29,7 @@ internal sealed partial class OnboardingVoicePage : IDisposable
     private readonly LevelMeter _meter = new() { Visibility = Visibility.Collapsed };
     private readonly TextBlock _statusTitle;
     private readonly TextBlock _statusDetail;
-    private readonly StackPanel _fallbackActions = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+    private readonly WrapRow _fallbackActions = new() { Spacing = 8 };
     private readonly Button _micBtn;
     private readonly Grid _typeRow;
     private readonly TextBox _typeBox;
@@ -47,6 +47,7 @@ internal sealed partial class OnboardingVoicePage : IDisposable
     public UIElement Element { get; }
 
     public OnboardingVoicePage(
+        OnboardingFit fit,
         DispatcherQueue dispatcher,
         Action onGoToAccount,
         Action onContinue,
@@ -71,31 +72,23 @@ internal sealed partial class OnboardingVoicePage : IDisposable
             SetStatus(Loc.T("Onb_VoiceIdleStopped"), Loc.T("Onb_VoiceIdleStoppedHint"), OnboardingWindow.Accent);
         };
 
-        var grid = new Grid { Padding = new Thickness(48, 86, 48, 32), RowSpacing = 18 };
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
         var voiceKeyLabel = ActiveHotkeys.VoiceKeyLabel(AppPrefs.Shared.VoiceKey);
-        grid.Children.Add(OnboardingWindow.MakeHeader(
-            Loc.T("Onb_VoiceTitle"),
-            Loc.Format("Onb_VoiceSubtitle", voiceKeyLabel)));
-
-        var mid = new Grid { ColumnSpacing = 36, VerticalAlignment = VerticalAlignment.Center };
-        mid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(410) });
+        var mid = fit.Set(new Grid { VerticalAlignment = VerticalAlignment.Center }, g => g.ColumnSpacing = fit.Of(36, 24));
+        mid.ColumnDefinitions.Add(fit.Set(new ColumnDefinition(), c => c.Width = new GridLength(fit.Across(410))));
         mid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var leftStack = new StackPanel { Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+        var leftStack = fit.Set(new StackPanel { VerticalAlignment = VerticalAlignment.Center }, s => s.Spacing = fit.Of(10, 6));
         leftStack.Children.Add(new TextBlock
         {
             Text = Loc.T("Onb_VoiceTryPrompts"),
+            TextWrapping = TextWrapping.Wrap,
             FontSize = 13,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = new SolidColorBrush(Colors.White)
         });
-        leftStack.Children.Add(MakePromptCard(Loc.T("Onb_Prompt1"), Loc.T("Onb_Prompt1Sub")));
-        leftStack.Children.Add(MakePromptCard(Loc.T("Onb_Prompt2"), Loc.T("Onb_Prompt2Sub")));
-        leftStack.Children.Add(MakePromptCard(Loc.T("Onb_Prompt3"), Loc.T("Onb_Prompt3Sub")));
+        leftStack.Children.Add(MakePromptCard(fit, Loc.T("Onb_Prompt1"), Loc.T("Onb_Prompt1Sub")));
+        leftStack.Children.Add(MakePromptCard(fit, Loc.T("Onb_Prompt2"), Loc.T("Onb_Prompt2Sub")));
+        leftStack.Children.Add(MakePromptCard(fit, Loc.T("Onb_Prompt3"), Loc.T("Onb_Prompt3Sub")));
         leftStack.Children.Add(new TextBlock
         {
             Text = Loc.T("Onb_VoiceBillingNote"),
@@ -108,20 +101,18 @@ internal sealed partial class OnboardingVoicePage : IDisposable
         mid.Children.Add(leftStack);
 
         var engineName = MarsVoice.Available ? Loc.T("Voice_MarsName") : Loc.T("VoiceMenu_Windows");
-        var topRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        var topRow = new WrapRow { Spacing = 10 };
         topRow.Children.Add(OnboardingWindow.MakeTrialPill(engineName));
         topRow.Children.Add(OnboardingWindow.MakeKeyChip(voiceKeyLabel));
 
         _micBtnIcon = new FontIcon { Glyph = "\uE720", FontSize = 20, Foreground = new SolidColorBrush(Colors.White) };
-        _micBtnLabel = new TextBlock { Text = Loc.T("Onb_VoiceStartBtn"), FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White) };
-        var micFace = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center };
-        micFace.Children.Add(_micBtnIcon);
-        micFace.Children.Add(_micBtnLabel);
+        _micBtnLabel = new TextBlock { Text = Loc.T("Onb_VoiceStartBtn"), FontSize = 16, TextWrapping = TextWrapping.Wrap, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White) };
+        var micFace = OnboardingWindow.MakeRow(10, 1, _micBtnIcon, _micBtnLabel);
+        micFace.HorizontalAlignment = HorizontalAlignment.Center;
 
         _micBtn = new Button
         {
             Content = micFace,
-            Height = 52,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             CornerRadius = new CornerRadius(26),
             Background = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)),
@@ -130,6 +121,7 @@ internal sealed partial class OnboardingVoicePage : IDisposable
             UseSystemFocusVisuals = false,
             IsTabStop = false
         };
+        fit.Set(_micBtn, b => b.MinHeight = fit.Of(52, 44));
         AutomationProperties.SetName(_micBtn, Loc.T("Onb_VoiceStartBtn"));
         _micBtn.Click += (_, _) => ToggleMic();
 
@@ -165,7 +157,7 @@ internal sealed partial class OnboardingVoicePage : IDisposable
             TextWrapping = TextWrapping.Wrap
         };
 
-        var rightCardBody = new StackPanel { Spacing = 14 };
+        var rightCardBody = fit.Set(new StackPanel(), s => s.Spacing = fit.Of(14, 9));
         rightCardBody.Children.Add(topRow);
         rightCardBody.Children.Add(_micBtn);
         rightCardBody.Children.Add(_typeRow);
@@ -174,42 +166,29 @@ internal sealed partial class OnboardingVoicePage : IDisposable
         rightCardBody.Children.Add(_statusDetail);
         rightCardBody.Children.Add(_fallbackActions);
 
-        var rightCard = new Border
+        var rightCard = fit.Set(new Border
         {
             CornerRadius = new CornerRadius(18),
             Background = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(24),
-            VerticalAlignment = VerticalAlignment.Center,
             Child = rightCardBody
-        };
+        }, c => (c.Padding, c.VerticalAlignment) = (new Thickness(fit.Of(24, 16)), fit.Middle));
         Grid.SetColumn(rightCard, 1);
         mid.Children.Add(rightCard);
 
-        Grid.SetRow(mid, 1);
-        grid.Children.Add(mid);
-
-        var footer = new Grid();
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var skipLink = OnboardingWindow.MakeSecondaryLink(Loc.T("Onb_VoiceSkip"), _onSkip);
         skipLink.HorizontalAlignment = HorizontalAlignment.Left;
-        skipLink.VerticalAlignment = VerticalAlignment.Center;
-        footer.Children.Add(skipLink);
+        _nextBtn = OnboardingWindow.MakePrimaryButton(fit, Loc.T("Onb_Next"), wide: false, _onContinue);
 
-        _nextBtn = OnboardingWindow.MakePrimaryButton(Loc.T("Onb_Next"), wide: false, _onContinue);
-        Grid.SetColumn(_nextBtn, 1);
-        footer.Children.Add(_nextBtn);
-        Grid.SetRow(footer, 2);
-        grid.Children.Add(footer);
-
-        Element = grid;
+        Element = OnboardingWindow.MakeFramedPage(
+            fit, OnboardingWindow.MakeHeader(fit, Loc.T("Onb_VoiceTitle"), Loc.Format("Onb_VoiceSubtitle", voiceKeyLabel)),
+            mid, OnboardingWindow.MakeFooter(skipLink, _nextBtn), rowSpacing: 18, bottom: 32);
         _ = CheckMicModeAsync();
         _ = FollowEventsAsync(_sseCts.Token);
     }
 
-    private Border MakePromptCard(string prompt, string subtitle)
+    private Border MakePromptCard(OnboardingFit fit, string prompt, string subtitle)
     {
         var row = new Grid { ColumnSpacing = 10 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -217,20 +196,19 @@ internal sealed partial class OnboardingVoicePage : IDisposable
 
         var text = new StackPanel { Spacing = 2 };
         text.Children.Add(new TextBlock { Text = $"“{prompt}”", FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White), TextWrapping = TextWrapping.Wrap });
-        text.Children.Add(new TextBlock { Text = subtitle, FontSize = 11, Foreground = new SolidColorBrush(OnboardingWindow.Secondary) });
+        text.Children.Add(new TextBlock { Text = subtitle, FontSize = 11, Foreground = new SolidColorBrush(OnboardingWindow.Secondary), TextWrapping = TextWrapping.Wrap });
         row.Children.Add(text);
 
         var runBtn = OnboardingWindow.MakeActionPill(Loc.T("Onb_VoiceTryText"), () => _ = RunPromptAsync(prompt), accent: false);
         Grid.SetColumn(runBtn, 1);
         row.Children.Add(runBtn);
 
-        return new Border
+        return fit.Set(new Border
         {
             CornerRadius = new CornerRadius(14),
             Background = new SolidColorBrush(OnboardingWindow.SurfaceFill(28)),
-            Padding = new Thickness(14, 10, 12, 10),
             Child = row
-        };
+        }, c => c.Padding = new Thickness(14, fit.Of(10, 6), 12, fit.Of(10, 6)));
     }
 
     public void Dispose()
