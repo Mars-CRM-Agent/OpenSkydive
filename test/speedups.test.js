@@ -25,11 +25,15 @@ const fakeRun = (extra = {}) => {
 };
 const proof = (ok) => async () => (ok ? { ok: true, evidence: "read back" } : { ok: false, why: "reads light" });
 
-test("both switches are off by default and on through the config or the environment", () => {
-  assert.equal(skipClosingOn({}, {}), false);
-  assert.equal(mergeStepsOn({}, {}), false);
-  assert.equal(skipClosingOn({ skipClosingCall: true }, {}), true);
-  assert.equal(mergeStepsOn({}, { OPENSKYDIVE_MERGE_STEPS: "1" }), true);
+test("both switches are on by default and off through the config or the environment", () => {
+  assert.equal(skipClosingOn({}, {}), true);
+  assert.equal(mergeStepsOn({}, {}), true);
+  assert.equal(skipClosingOn(undefined, {}), true);
+  assert.equal(skipClosingOn({ skipClosingCall: false }, {}), false);
+  assert.equal(mergeStepsOn({ mergeSteps: false }, {}), false);
+  assert.equal(skipClosingOn({}, { OPENSKYDIVE_SKIP_CLOSING: "0" }), false);
+  assert.equal(mergeStepsOn({}, { OPENSKYDIVE_MERGE_STEPS: "0" }), false);
+  assert.equal(mergeStepsOn({ mergeSteps: false }, { OPENSKYDIVE_MERGE_STEPS: "1" }), true, "the environment wins");
   const run = { tools: () => [], system: "S", exec() {} };
   installSpeedups(run);
   assert.equal(run.system, "S", "off: the prompt is untouched");

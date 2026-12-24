@@ -1,15 +1,15 @@
-// Merged steps (off by default: config agent.mergeSteps, or OPENSKYDIVE_MERGE_STEPS=1): fewer model turns
+// Merged steps (on by default; off with config agent.mergeSteps: false or OPENSKYDIVE_MERGE_STEPS=0): fewer model turns
 // per task. A request offering a native tool tells the planner to send every step it can already fully specify in one turn, and gets
 // combined actions that do in one call what took a call and a look each: textedit save_path + open_with,
 // files rename_all, quicktime find_color (native-tools/). Calls of one turn already run in order per app.
 // A batch stops early, so the model looks again before going on:
 //   - after a step that failed, or whose result says it may not have landed (suspected no-op, partial);
 //   - after a step on an app whose screen then shows a sheet, dialog or alert, or another front window;
-//   - before a step that sends, pays, buys, deletes, quits or asks for confirmation, unless it is the first
+//   - before a step that sends, pays, buys, deletes, publishes, quits or asks for confirmation, unless it is the first
 //     call of its turn: such a step is never merged behind others and keeps every confirmation it has.
 import { isNativeTool } from "./native-tools/index.js";
 
-export const mergeStepsOn = (settings, env = process.env) => settings?.mergeSteps === true || env.OPENSKYDIVE_MERGE_STEPS === "1";
+export const mergeStepsOn = (settings, env = process.env) => (env.OPENSKYDIVE_MERGE_STEPS ? env.OPENSKYDIVE_MERGE_STEPS !== "0" : settings?.mergeSteps !== false);
 
 const HINTS = { textedit: "textedit save_path with open_with opens the saved file in an app", files: "files rename_all renames a whole folder from a pattern", quicktime: "quicktime find_color jumps to the first frame of a colour" };
 // The merge note for a request offering these tools, or "" when none is a native tool (nothing to merge safely).
@@ -42,7 +42,7 @@ export function withCombined(tools) {
   });
 }
 
-const SENSITIVE = /\b(send|pay|purchase|buy|order|checkout|delete|remove|trash|erase|discard|confirm|submit|sign out|log out)\b|发送|付款|支付|购买|下单|删除|移除|清空|确认|提交|退出登录/i;
+const SENSITIVE = /\b(send|pay|purchase|buy|order|checkout|delete|remove|trash|erase|discard|confirm|submit|publish|post|tweet|share|sign out|log out)\b|发送|付款|支付|购买|下单|删除|移除|清空|确认|提交|发布|发表|分享|退出登录/i;
 const argsOf = (call) => { try { return JSON.parse(call.function.arguments || "{}"); } catch { return {}; } };
 
 // The accessibility line of element `i` in an app state, or "".
@@ -84,7 +84,7 @@ export function guardTurns(run) {
     const name = call.function.name, args = argsOf(call);
     const first = turn.n++ === 0;
     if (turn.stop) return { call, text: `cancelled: ${turn.stop}; observe the app and plan the rest again` };
-    if (!first && sensitive(name, args, run.latest)) { turn.stop = `"${name}" needs a turn of its own`; return { call, text: "cancelled: this step sends, pays, deletes, quits or asks for confirmation, so it never runs behind other steps; check the screen, then call it again by itself" }; }
+    if (!first && sensitive(name, args, run.latest)) { turn.stop = `"${name}" needs a turn of its own`; return { call, text: "cancelled: this step sends, pays, deletes, publishes, quits or asks for confirmation, so it never runs behind other steps; check the screen, then call it again by itself" }; }
     const before = args.app ? run.latest.get(args.app) : null;
     const out = await exec(call, signal, slot, skipState);
     turn.stop = stopAfter(out, before);

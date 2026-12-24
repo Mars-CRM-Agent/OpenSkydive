@@ -1,4 +1,4 @@
-// Closing-call skip (off by default: config agent.skipClosingCall, or OPENSKYDIVE_SKIP_CLOSING=1). A run
+// Closing-call skip (on by default; off with config agent.skipClosingCall: false or OPENSKYDIVE_SKIP_CLOSING=0). A run
 // that finishes with a native tool call usually spends one more model turn only to say it is done. With
 // the switch on, native tools that can be read back take an optional done_message: the planner writes the
 // answer together with the call that it says finishes the whole request. The run then ends with that
@@ -14,7 +14,8 @@ import { isNativeTool } from "./native-tools/index.js";
 import { hasReadback, readback } from "./native-tools/readback.js";
 import { guardTurns, mergeNote, mergeStepsOn, withCombined } from "./merge.js";
 
-export const skipClosingOn = (settings, env = process.env) => settings?.skipClosingCall === true || env.OPENSKYDIVE_SKIP_CLOSING === "1";
+// The environment, when set, wins over the config: "0" turns the switch off, anything else on.
+export const skipClosingOn = (settings, env = process.env) => (env.OPENSKYDIVE_SKIP_CLOSING ? env.OPENSKYDIVE_SKIP_CLOSING !== "0" : settings?.skipClosingCall !== false);
 
 export const CLOSING_NOTE = "\n\nIf your last call finishes everything the user asked, put the answer for the user (in their language) in its " +
   "done_message; the run ends once the app confirms it. Never set done_message while anything is left to do, check or read.";
