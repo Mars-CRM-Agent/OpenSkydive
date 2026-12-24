@@ -20,6 +20,8 @@ export const appSettingsHelp = (os = platform.name, win = os === "win32") => "Ch
   "voice_rewrite (fix what the user said before sending), speech_language (voice input language: a locale such as zh-CN or en-US, or auto) " +
   "message_seconds (how long a finished task's result stays on screen before it disappears, 2 to 60 seconds; for \"消息保留久一点\" or \"来不及看\" as a setting), " +
   "results_at_bar (show results under the command bar, where the user looks, or off: next to where the task acted), " +
+  "click_marks (once the user asks to mark the screen, a click also takes a marked shot; for \"关闭点击标注\" it is false, \"打开点击标注\" true) and " +
+  "word_marks (once the user asks to mark, saying \"this\"/\"这里\" takes one; marking itself starts only when the user asks, \"标注一下\", and stops with \"关闭标注\", which the app handles without you), " +
   `and shortcuts: launcher_shortcut (open/close command bar, e.g. ${win ? "Alt+Space" : "Option+Space"}), stop_shortcut (stop current task, cannot be cleared), voice_key (${win ? "LeftAlt, LeftCtrl, RightCtrl, RightAlt, Off" : "leftControl, fn, leftOption, rightOption, rightCommand, off"}), or shortcuts_action (reset, undo for \"改回去\", current). ` +
   "If a shortcut request is ambiguous (e.g. does not name which shortcut, or says Alt/Ctrl without left or right for voice_key), ask one short clarifying question instead of guessing. " +
   "To see the last reply again (\"再说一遍\", \"刚才说什么\") the apps reshow it themselves: that is not a settings change. " +
@@ -45,6 +47,8 @@ export const appSettingsProperties = (os = platform.name, win = os === "win32") 
   voice_rewrite: BOOL("rewrite what the user says before sending"),
   speech_language: { type: "string", description: "voice input language: a locale such as zh-CN, en-US, zh-TW, or auto" },
   results_at_bar: BOOL("show results under the command bar (true) or next to where the task acted (false)"),
+  click_marks: BOOL("while the user has asked to mark the screen, a click also takes a marked shot (点击标注)"),
+  word_marks: BOOL("while the user has asked to mark the screen, saying this/here (这个/这里) takes a marked shot"),
   message_seconds: { type: "integer", minimum: MESSAGE_SECONDS.min, maximum: MESSAGE_SECONDS.max, description: "seconds a finished task's result stays on screen before it disappears" },
   launcher_shortcut: { type: "string", description: `shortcut to open or close the command bar (e.g. ${win ? "Alt+Space, Ctrl+Alt+Space" : "Option+Space, Ctrl+Space"}, or default)` },
   stop_shortcut: { type: "string", description: `shortcut to stop the current task (e.g. ${win ? "Ctrl+Alt+Esc" : "Ctrl+Option+Esc"}, or default; cannot be cleared or disabled)` },
@@ -54,7 +58,7 @@ export const appSettingsProperties = (os = platform.name, win = os === "win32") 
 export const APP_SETTINGS_PROPERTIES = appSettingsProperties();
 
 // Tool argument -> link query name.
-const KEYS = { language: "language", show_in_dock: "showInDock", listen_on_open: "listenOnOpen", speak_replies: "speakReplies", voice_rewrite: "voiceRewrite", speech_language: "speechLanguage", message_seconds: "messageSeconds", results_at_bar: "resultsAtBar" };
+const KEYS = { language: "language", show_in_dock: "showInDock", listen_on_open: "listenOnOpen", speak_replies: "speakReplies", voice_rewrite: "voiceRewrite", speech_language: "speechLanguage", message_seconds: "messageSeconds", results_at_bar: "resultsAtBar", click_marks: "pointClickMarks", word_marks: "pointShots" };
 const LOCALE = /^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/;
 
 // The voice and pace live in the service's config (voiceconf.js); RunManager registers the saver and the reader.
@@ -146,7 +150,7 @@ export async function changeSettings(args, open = platform.openAppLink) {
 
 // The built-in planner is offered change_settings once the user named settings or one of them: a small
 // model given the tool also "fixes" settings on unrelated tasks.
-const WORDS = /声音|聲音|音量|大声|大聲|小声|小聲|说慢|說慢|说快|說快|语速|語速|男声|女声|男聲|女聲|设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|消失|消息|訊息|\b(settings?|preferences|language|english|chinese|dock|listen(ing)?|voice|speech|speak|tts|read\s+aloud|disappear|dismiss|slower|faster|louder|quieter|volume)\b/i;
+const WORDS = /声音|聲音|音量|大声|大聲|小声|小聲|说慢|說慢|说快|說快|语速|語速|男声|女声|男聲|女聲|设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|消失|消息|訊息|点击标注|點擊標註|(打开|关闭|打開|關閉|开启|開啟)[^，。,.]{0,4}(标注|標註)|\b(click marks?|settings?|preferences|language|english|chinese|dock|listen(ing)?|voice|speech|speak|tts|read\s+aloud|disappear|dismiss|slower|faster|louder|quieter|volume)\b/i;
 // A voice named by itself ("换成极光", "use Atlas") also counts.
 const named = (text) => offered().some((x) => Object.values(x.name).some((n) => text.toLowerCase().includes(n.toLowerCase())));
 export const wantsAppSettings = (messages) => wantsShortcutChange(messages) || messages.some((m) => m.role === "user" && typeof m.content === "string" && (WORDS.test(m.content) || named(m.content)));

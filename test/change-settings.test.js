@@ -75,3 +75,19 @@ test("results_at_bar picks where results show", () => {
   assert.equal(settingsLink(settingsChange({ results_at_bar: false })), "openskydive://set?resultsAtBar=false");
   assert.match(settingsChange({ results_at_bar: "no" }).error, /true or false/);
 });
+
+test("click_marks and word_marks change the marking switches; 关闭/打开点击标注 offers the tool, marking words alone do not", async () => {
+  for (const said of ["关闭点击标注", "打开点击标注", "關閉點擊標註", "关闭所有标注，关闭点击标注功能", "turn off click marks"]) {
+    assert.ok(names(toolsFor(user(said))).includes("change_settings"), said);
+  }
+  for (const said of ["圈一下这里", "标注一下这个按钮"]) assert.ok(!names(toolsFor(user(said))).includes("change_settings"), said);
+  const c = settingsChange({ click_marks: false, word_marks: true });
+  assert.deepEqual(c.query, { pointClickMarks: "false", pointShots: "true" });
+  assert.equal(settingsLink(c), "openskydive://set?pointClickMarks=false&pointShots=true");
+  assert.match(settingsChange({ click_marks: "no" }).error, /click_marks must be true or false/);
+  const opened = [];
+  assert.match(await changeSettings({ click_marks: false }, async (l) => opened.push(l)), /^ok: OpenSkydive settings changed \(click_marks: off\)/);
+  assert.deepEqual(opened, ["openskydive://set?pointClickMarks=false"]);
+  // The app cannot be reached: the change fails instead of being reported as done.
+  await assert.rejects(changeSettings({ click_marks: false }, async () => { throw new Error("no app"); }), /no app/);
+});
