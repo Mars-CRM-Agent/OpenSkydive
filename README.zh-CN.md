@@ -431,6 +431,7 @@ HTTP API、事件、agent 设置与多目标定位详见 [docs/built-in-agent.md
 - [macOS 原生执行器](docs/native-executor.md) — `OpenSkydiveNative.app` 架构与已知例外
 - [Windows 执行器](docs/windows-executor.md) — `openskydive-native.exe` 契约与当前限制
 - [账户与托管套餐](docs/account.md) — 登录流程、设备令牌、日志上传与服务端 API
+- [彻底卸载](docs/uninstall.md) — 需要清理的数据、钥匙串条目、隐私授权和智能体配置
 - [使用成本（¥10 / US$1 能用多久）](docs/usage-cost.md) — 托管模型与自带 API key 实测活跃时长
 - [运行追踪](docs/run-traces.md) 与 [用量日志](docs/usage-log.md) — 排查运行过程与查看活动记录
 - [更新日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [声明](NOTICE.md)

@@ -556,6 +556,7 @@ The HTTP API, its events, the agent settings and multi-target grounding are desc
 - [macOS native executor](docs/native-executor.md) — `OpenSkydiveNative.app` architecture and known exceptions
 - [Windows executor](docs/windows-executor.md) — `openskydive-native.exe` contract and current limits
 - [Account and hosted plans](docs/account.md) — sign-in flow, device tokens, logs and server API
+- [Uninstall completely](docs/uninstall.md) — data, Keychain entries, privacy grants and agent entries to remove
 - [Usage cost (US$1 / ¥10)](docs/usage-cost.md) — measured active minutes for hosted models and own API keys
 - [Run traces](docs/run-traces.md) & [usage log](docs/usage-log.md) — debugging runs and inspecting activity
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Notice](NOTICE.md)
