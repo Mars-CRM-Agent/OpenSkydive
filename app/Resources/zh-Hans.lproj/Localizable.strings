@@ -966,7 +966,7 @@
 "Turn On %@…" = "开启 %@…";
 "Let OpenSkydive click and type in %@. You can turn it off in Settings › Browsers." = "允许 OpenSkydive 在 %@ 里点击和输入。可在“设置 › 浏览器”中关闭。";
 "Listen on this computer first" = "先用本机模型聆听";
-"When on, takes run on a downloaded model on this Mac and use no credits. In tests with real speech it was more accurate than Mars Voice in English, less accurate on mixed Chinese-English speech, and a little slower to finish. Mars Voice listens when no model is ready." = "打开后，已下载本机模型时，语音输入在这台 Mac 上识别，不耗额度。真人录音测试中，英文比 Mars 语音更准，中英混说不如 Mars 语音，松手后出字也稍慢。没有可用的本机模型时，由 Mars 语音聆听。";
+"When on, takes run on a downloaded model on this Mac and use no credits. In tests with real speech it was more accurate than Mars Voice in English and less accurate on mixed Chinese-English speech. Mars Voice listens when no model is ready." = "打开后，已下载本机模型时，语音输入在这台 Mac 上识别，不耗额度。真人录音测试中，英文比 Mars 语音更准，中英混说不如 Mars 语音。没有可用的本机模型时，由 Mars 语音聆听。";
 
 /* Settings > Account > Delete data or account (AccountDeleteSheet.swift) */
 "Delete data or account" = "删除数据或注销账号";

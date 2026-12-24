@@ -13,9 +13,11 @@ cannot open. The app gets one frame `{"notice": "...", "model": "<id>", "reason"
 the listening line reads "Listening · <model> · on this computer". With no model installed the take runs on Mars Voice
 and the default model starts downloading, so later takes run on the computer. It is off by default: on 200 public real-speech
 short utterances (ASCEND Chinese, mixed and English, SLURP English commands; 2026-12-24) Qwen3-ASR 0.6B made fewer
-errors than Mars Voice overall (Mac 10.0% vs 11.7% character error rate, Windows similar) and in English, but more on
-mixed Chinese-English speech (Mac 18.0% vs 14.9%: it often writes the English words in Chinese), and finished 80-120 ms
-later after release. The bar for turning it on by default was no group more than 3 points worse, on both platforms.
+errors than Mars Voice overall (character error rate Mac 10.0% vs 12.3%, Windows 10.6% vs 12.7%) and in English
+(Mac 7.9% vs 12.9%, Windows 8.5% vs 13.1%), but more on mixed Chinese-English speech (Mac 18.0% vs 13.8%, Windows 17.7%
+vs 14.6%: it often writes the English words in Chinese). Time from release to final text was within about 300 ms either
+way and depended on the network (Mac median 368 vs 654 ms, Windows 595 vs 516 ms). The bar for turning it on by default
+was no group more than 3 points worse, on both platforms.
 
 ## When a take moves on-device
 
