@@ -35,7 +35,7 @@ test("macOS and Windows localize all DelegateRun noAgent service codes", () => {
   }
   for (const lang of ["en-US", "zh-Hans", "zh-Hant"]) {
     const resw = readFileSync(new URL(`../app-win/src/OpenSkydive.Win/Strings/${lang}/Resources.resw`, import.meta.url), "utf8");
-    for (const key of ["Agent_NoModel", "Agent_NoPlan", "Agent_NoAgent"]) {
+    for (const key of ["Agent_NoModel", "Agent_NoPlan", "Agent_NoAgent", "Fallback_RefundSignIn"]) {
       assert.match(resw, new RegExp(`name="${key}"`), `${lang}/Resources.resw missing ${key}`);
     }
   }

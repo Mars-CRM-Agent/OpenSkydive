@@ -353,9 +353,9 @@ final class HUDModel: ObservableObject {
             guard mine(run), phase == .running else { return }
             activity = String((activity + delta).suffix(120))
             if streaming, !transcript.isEmpty { transcript[transcript.count - 1] += delta } else { transcript.append(delta); streaming = true }
-        case .final(let run, let ok, let text, let code):
+        case .final(let run, let ok, let text, let code, let offerSignIn):
             guard mine(run) else { return }
-            offersSignIn = code == "no_model" || code == "no_plan" || code == "free_used" // all fixed under Settings › Account
+            offersSignIn = offerSignIn || code == "no_model" || code == "no_plan" || code == "free_used" // all fixed under Settings › Account
             offersBrowser = code.flatMap { $0.hasPrefix("browser_off:") ? String($0.dropFirst("browser_off:".count)) : nil }
             finish(run, ok: ok, text: text)
         }

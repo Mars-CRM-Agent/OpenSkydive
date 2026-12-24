@@ -960,6 +960,7 @@
 "%@ credits were refunded." = "已退还 %@ 积分。";
 "Today's refund limit is reached, so these credits stay charged." = "今日退还额度已用完，这些积分不退还。";
 "The refund could not be made right now." = "暂时无法退还积分。";
+"Sign in to get credits refunded for unfinished tasks — new accounts also get a 30-day free trial with 2,000 credits." = "登录后，没完成的任务会退还积分，新账号还可获得 30 天 2,000 积分免费试用。";
 "Details: %@" = "详情：%@";
 
 /* Free credits without signing in (CreditsStrip, AgentClient) */

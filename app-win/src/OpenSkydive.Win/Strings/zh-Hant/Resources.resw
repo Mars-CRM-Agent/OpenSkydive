@@ -785,6 +785,7 @@
   <data name="Fallback_Refunded" xml:space="preserve"><value>已退還 {0} 點數。</value></data>
   <data name="Fallback_RefundCap" xml:space="preserve"><value>今日退還額度已用完，這些點數不退還。</value></data>
   <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>暫時無法退還點數。</value></data>
+  <data name="Fallback_RefundSignIn" xml:space="preserve"><value>登入後，沒完成的任務會退還點數，新帳號還可獲得 30 天 2,000 點數免費試用。</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>詳情：{0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>已改用</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>正在重試</value></data>
