@@ -6,12 +6,19 @@
 # Env: VL_APP (default /Applications/OpenSkydive.app), VL_PORT (18897), VL_API (account server), VL_WAIT (150 s),
 # VL_MAXLOAD (default the core count): a take never starts at a higher 1-minute load; the batch exits 75 instead, so
 # the test lease is given back and the batch can be queued again later (nobody waits behind a busy machine).
+# VL_SOCK: the helper socket to use (default: this batch's own, or the installed app's helper when it runs).
 set -u
 ROOT=${0:A:h:h:h}; MAN=${1:A}; OUT=${2:A}; ACC=${3:A}; REPS=${4:-1}; shift 4 2>/dev/null; ONLY=($@)
 APP=${VL_APP:-/Applications/OpenSkydive.app}; PORT=${VL_PORT:-18897}; WAIT=${VL_WAIT:-150}
 export PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH
 mkdir -p $OUT
-SOCK=/tmp/osd-voicelat.sock; pgrep -x OSDNative >/dev/null && SOCK=$HOME/.local/state/openskydive/native.sock
+SOCK=${VL_SOCK:-/tmp/osd-voicelat.sock}; [[ -z ${VL_SOCK:-} ]] && pgrep -x OSDNative >/dev/null && SOCK=$HOME/.local/state/openskydive/native.sock
+# Every take starts from the same screen, whichever arm ran before it: the Finder window in front shows the home
+# folder (not Downloads), and Safari's front tab is not the weather search. Both open in the background.
+prep() { case $1 in
+  finder) open -g "$HOME" ;;
+  search) open -g -a Safari "https://example.com/" ;;
+esac; sleep 1; }
 load1() { sysctl -n vm.loadavg | awk '{printf "%d", $2}'; }
 MAXLOAD=${VL_MAXLOAD:-$(sysctl -n hw.ncpu)}
 echo "app $(defaults read $APP/Contents/Info CFBundleShortVersionString) build $(defaults read $APP/Contents/Info CFBundleVersion), service $(node -p "require('$ROOT/package.json').version")" > $OUT/preflight.txt
@@ -23,6 +30,7 @@ for rep in $(seq 1 $REPS); do for id in $ids; do
   # A loaded machine skews every stretch: stop the batch (exit 75) rather than wait inside the lease.
   (( $(load1) < MAXLOAD )) || { echo "load $(load1) >= $MAXLOAD before $id-$rep: stopping, queue again later"; rm -rf $D; exit 75; }
   sysctl -n vm.loadavg > $D/load
+  prep $id
   cp $ACC $D/account.json; chmod 600 $D/account.json
   echo '{"agent":{"decider":"local","provider":"openskydive-cloud"}}' > $D/config.json
   E=(OPENSKYDIVE_LOG_DIR=$D OPENSKYDIVE_CONFIG=$D/config.json OPENSKYDIVE_ACCOUNT_FILE=$D/account.json
