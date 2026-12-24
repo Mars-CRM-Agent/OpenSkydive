@@ -24,7 +24,7 @@ import { IdleCheck } from "./idle.js";
 import { lookFor } from "./look.js";
 import { webStuck, WEB_PUSH, LOOK_AGAIN } from "./webcheck.js";
 import { isNativeTool } from "./native-tools/index.js";
-import { MAKES, RepeatCheck } from "./repeat.js";
+import { makes, RepeatCheck } from "./repeat.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
 const CHECKS = new Set(["observe", "wait_for"]);
@@ -60,7 +60,8 @@ export const notDoneClaim = (text, said = []) => (CLAIM.test(text ?? "") ? notDo
 export const highRiskStop = (results, said = []) => { const hit = results.find((r) => r.failed?.highRisk)?.failed.highRisk; return hit ? highRiskText(hit, said) : null; };
 
 const ok = (text) => !/^(error|failed|cancelled)/.test(text ?? "");
-const appOf = (call) => { try { return JSON.parse(call.function.arguments || "{}").app ?? null; } catch { return null; } };
+const argsOf = (call) => { try { return JSON.parse(call.function.arguments || "{}"); } catch { return null; } };
+const appOf = (call) => argsOf(call)?.app ?? null;
 
 // The judge of an AgentRun (loop.js), or null when it has none: a realtime brain keeps one session per run.
 export const judgeOf = (run, signal) => (run.judge && !run.stateful ? { brain: run.brain, said: run.said, signal, emit: run.emit, look: run.observe ? (app) => lookFor(run, app, signal) : null } : null);
@@ -77,7 +78,7 @@ export class Verifier {
     this.idle = new IdleCheck(said);
     this.opened = new Map(); // lowercased app -> the name the model used: apps opened or observed (OPENS, CHECKS)
     this.acted = false; // any app was changed in this run
-    this.made = new Set(); // the tools that make content (repeat.js MAKES, native tools) that ran without error
+    this.made = new Set(); // the tools whose calls made content (repeat.js makes) and ran without error
     this.launched = null; // the app the last open_app started in the background, until it is brought up or quit (front.js)
     this.actAsked = false;
     this.unchecked = new Map(); // lowercased app -> the name the model used
@@ -143,7 +144,7 @@ export class Verifier {
   note(results) {
     for (const r of results) {
       const name = r.call.function.name;
-      if ((isNativeTool(name) || MAKES.has(name)) && ok(r.text)) this.made.add(name);
+      if (ok(r.text) && makes(name, argsOf(r.call))) this.made.add(name);
       if (isNativeTool(name) && ok(r.text)) { this.acted = true; this.looked = true; continue; }
       if ((name === "change_settings" || name === "resize_bar") && ok(r.text)) { this.acted = true; this.looked = true; continue; }
       const app = r.app ?? appOf(r.call);

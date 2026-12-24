@@ -9,7 +9,7 @@ import { ScriptBrain, tc } from "./fake-brain.js";
 import { AgentRun } from "../src/agent/loop.js";
 import { Thread } from "../src/agent/thread.js";
 import { Engine } from "../src/engine.js";
-import { REPEAT_NOTE, REPEAT_PUSH, sameRequest } from "../src/agent/repeat.js";
+import { REPEAT_NOTE, REPEAT_PUSH, sameRequest, makes } from "../src/agent/repeat.js";
 
 const rt = () => ({ run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log() {} });
 const userTexts = (req) => req.messages.filter((m) => m.role === "user" && typeof m.content === "string").map((m) => m.content);
@@ -62,7 +62,7 @@ test("a repeat answered without any action is sent back once, and a second such 
   assert.ok(userTexts(brain.requests[2]).includes(REPEAT_PUSH));
   assert.equal(brain.requests.length, 3);
   assert.equal(res.ok, false);
-  assert.match(res.text, /^未完成：/);
+  assert.equal(res.text, "这次任务没能完成。"); // the apps' existing words for an unfinished task, no new copy
 });
 
 test("a repeat that only clicks, where the earlier run typed, is sent back too", async () => {
@@ -137,4 +137,70 @@ test("a repeat that ends not done asks the server to refund its calls (refund.js
   assert.equal(res.ok, false);
   assert.deepEqual(posted, [{ path: "/api/openskydive/refund", body: { task: "4f1c2d3e-0000-4000-8000-0000000000aa", calls: ["osd-r1"] } }]);
   assert.equal(finals[0].billing.refunded, 5.33);
+});
+
+// A retry after a run that did not finish is a plain follow-up: no note, no send-back.
+// (Earlier runs' messages stay in the log: only this run's instruction and its send-backs count.)
+const plain = (brain) => {
+  assert.ok(!lastUser(brain.requests[0]).includes(REPEAT_NOTE));
+  assert.ok(!brain.requests.slice(1).some((req) => lastUser(req) === REPEAT_PUSH));
+};
+
+test("a retry after a run that ended not done gets no note and is not sent back", async () => {
+  const thread = new Thread();
+  const first = await runOn(thread, DRAW, [{ calls: [tc("t", "type_text", { app: "Calculator", text: "4" })] }, { text: "NOT DONE: 只输入了 4。" }]);
+  assert.equal(first.res.ok, false);
+  const { brain, res } = await runOn(thread, DRAW, [{ text: "计算器里现在是 42。" }]);
+  plain(brain);
+  assert.equal(brain.requests.length, 1);
+  assert.equal(res.ok, true);
+});
+
+test("a retry after a run the user stopped gets no note and is not sent back", async () => {
+  const thread = new Thread();
+  let run;
+  const brain1 = new ScriptBrain([() => { run.stop(); return { calls: [tc("t", "type_text", { app: "Calculator", text: "42" })] }; }]);
+  run = new AgentRun({ id: "rs", instruction: DRAW, brain: brain1, rt: rt(), emit() {}, thread });
+  assert.equal((await run.start()).state, "stopped");
+  const { brain, res } = await runOn(thread, DRAW, [{ text: "计算器里现在是 42。" }]);
+  plain(brain);
+  assert.equal(res.ok, true);
+});
+
+test("the newest run with the words decides: done, then failed, then asked again is a retry", async () => {
+  const thread = new Thread();
+  await doneOnce(thread);
+  await runOn(thread, DRAW, [{ text: "NOT DONE: 计算器没有响应。" }]);
+  const { brain } = await runOn(thread, DRAW, [{ text: "计算器里现在是 42。" }]);
+  plain(brain);
+});
+
+test("a setting asked again is no repeat: dark mode and similar state changes make no content", async () => {
+  assert.equal(makes("system_appearance", { mode: "dark" }), false);
+  assert.equal(makes("reminders", { action: "complete" }), false);
+  assert.equal(makes("reminders", { action: "add" }), true);
+  assert.equal(makes("textedit", { action: "write_document" }), true);
+  const thread = new Thread();
+  thread.asked.add("打开深色模式", { ok: true, made: new Set() }); // what a system_appearance run records
+  const { brain, res } = await runOn(thread, "打开深色模式", [{ text: "已经是深色模式了。" }]);
+  plain(brain);
+  assert.equal(res.ok, true);
+});
+
+test("a volume set by clicks and keys, asked again when already at 50%, ends done at once", async () => {
+  const thread = new Thread();
+  await runOn(thread, "把音量调到 50%", [{ calls: [tc("c", "click", { app: "Calculator", element: 1 }), tc("k", "press_key", { app: "Calculator", key: "up" })] }, { text: "音量已调到 50%。" }]);
+  const { brain, res } = await runOn(thread, "把音量调到 50%", [{ text: "音量已经是 50% 了。" }]);
+  plain(brain);
+  assert.equal(brain.requests.length, 1);
+  assert.equal(res.ok, true);
+});
+
+test("an English repeat that ends not done uses the apps' English words", async () => {
+  const thread = new Thread();
+  const say = "Type 42 in Calculator";
+  await runOn(thread, say, [{ calls: [tc("t", "type_text", { app: "Calculator", text: "42" })] }, { text: "Typed 42." }]);
+  const { res } = await runOn(thread, say, [{ text: "42 is typed." }]);
+  assert.equal(res.ok, false);
+  assert.equal(res.text, "This task could not be finished.");
 });
