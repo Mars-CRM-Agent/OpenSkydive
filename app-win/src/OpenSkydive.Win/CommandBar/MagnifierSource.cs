@@ -16,7 +16,7 @@ namespace OpenSkydive.CommandBar;
 /// (MagSetWindowFilterList), and Windows.Graphics.Capture of that window feeds the glass. The bar stays visible to
 /// screen recordings; only the magnifier sees past it.
 /// </summary>
-sealed class MagnifierSource : IDisposable
+sealed partial class MagnifierSource : IDisposable
 {
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
     [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
@@ -181,12 +181,6 @@ sealed class MagnifierSource : IDisposable
         Follow();
     }
 
-    void ClearSurface()
-    {
-        try { using var ds = CanvasComposition.CreateDrawingSession(target.Surface); ds.Clear(Windows.UI.Color.FromArgb(0, 0, 0, 0)); }
-        catch { }
-    }
-
     void Follow()
     {
         if (disposed || !IsWindowVisible(target.Hwnd)) return;
@@ -246,43 +240,6 @@ sealed class MagnifierSource : IDisposable
     {
         session?.Dispose(); session = null;
         pool?.Dispose(); pool = null;
-    }
-
-    void Draw(Direct3D11CaptureFramePool sender)
-    {
-        using var frame = sender.TryGetNextFrame();
-        if (frame is null || FeedHeartbeat.Dropping) return;
-        using var bitmap = CanvasBitmap.CreateFromDirect3D11Surface(device, frame.Surface);
-        var (w, h) = (frame.ContentSize.Width, frame.ContentSize.Height);
-        if (w <= 0 || h <= 0) return;
-        if (target.Frames == 0 && pacing.Hold()) return; // OPENSKYDIVE_GLASS_FEED_DELAY_MS test hook
-        // The window grew or shrank: the pool must match it, or frames come cropped or padded.
-        if (pool is { } p && (w != (int)bitmap.SizeInPixels.Width || h != (int)bitmap.SizeInPixels.Height)) p.Recreate(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, frame.ContentSize);
-        if (target.Frames == 0 && Blank(bitmap, w, h)) return; // a black copy is never refracted (issue #146)
-        if (target.Surface.SizeInt32.Width != w || target.Surface.SizeInt32.Height != h) CanvasComposition.Resize(target.Surface, new Size(w, h));
-        using var ds = CanvasComposition.CreateDrawingSession(target.Surface, new Rect(0, 0, w, h), 96);
-        ds.DrawImage(bitmap, new Rect(0, 0, w, h), new Rect(0, 0, w, h));
-        heartbeat.Frame(bitmap, w, h);
-        luma.Frame(bitmap, w, h);
-        if (target.Frames++ != 0) return;
-        var verdict = pacing.FirstFrame();
-        LiquidGlass.Trace($"magnifier first frame {w}x{h} after {verdict.Ms} ms");
-        queue.TryEnqueue(() =>
-        {
-            if (disposed) return;
-            if (verdict.TooSlow) { Fail($"slow backdrop feed: first frame after {verdict.Ms} ms"); return; }
-            target.FirstFrame?.Invoke();
-        });
-    }
-
-    /// <summary>A blank frame before the first with content is not drawn; <see cref="BlankFrame.Limit"/> in a row turn liquid glass off.</summary>
-    bool Blank(CanvasBitmap bitmap, int w, int h)
-    {
-        int bw = Math.Min(w, (int)bitmap.SizeInPixels.Width), bh = Math.Min(h, (int)bitmap.SizeInPixels.Height);
-        if (!BlankFrame.IsBlank(bitmap.GetPixelBytes(0, 0, bw, bh), bw, bh)) { blankFrames = 0; return false; }
-        if (++blankFrames == 1) LiquidGlass.Trace("magnifier blank frame, not drawn");
-        if (blankFrames == BlankFrame.Limit) queue.TryEnqueue(() => Fail($"blank backdrop: {BlankFrame.Limit} black frames"));
-        return true;
     }
 
     public void Dispose()
