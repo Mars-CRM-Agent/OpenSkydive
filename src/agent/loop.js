@@ -95,7 +95,7 @@ export class AgentRun {
     this.brain.close?.(); // a realtime brain holds a session per run
     const t = this.thread; text = withBrowserNotice(text, this.said); // the one-time "browser control can be turned off" sentence
     if (this.runStart !== undefined) t.push({ role: "assistant", content: state === "stopped" ? STOPPED : answerTail(this, text) }, { kind: "answer", run: this.id });
-    t.busy = false; t.asked.add(this.instruction, this.verifier.acted);
+    t.busy = false; t.asked.add(this.instruction, this.verifier.acted, this.verifier.made);
     t.lastActive = Date.now();
     const ms = Date.now() - this.stats.started;
     // Token use of the run's model calls (planner, wrap-up, judge): a chat brain's counts its requests, a realtime one its turns.

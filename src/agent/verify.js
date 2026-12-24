@@ -24,7 +24,7 @@ import { IdleCheck } from "./idle.js";
 import { lookFor } from "./look.js";
 import { webStuck, WEB_PUSH, LOOK_AGAIN } from "./webcheck.js";
 import { isNativeTool } from "./native-tools/index.js";
-import { RepeatCheck } from "./repeat.js";
+import { MAKES, RepeatCheck } from "./repeat.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
 const CHECKS = new Set(["observe", "wait_for"]);
@@ -68,8 +68,8 @@ export const judgeOf = (run, signal) => (run.judge && !run.stateful ? { brain: r
 export class Verifier {
   // actFirst: send an answer back once when the run opened an app but acted in none (live planners, loop.js).
   // said: the user's words of this run (AgentRun.said, kept current by steers), as a function.
-  // repeat: the request repeats one an earlier run of the thread did (repeat.js).
-  constructor({ enabled = true, actFirst = false, said = () => [], repeat = false } = {}) {
+  // repeat: the earlier run of the thread this request repeats (repeat.js Asked.repeats), or null.
+  constructor({ enabled = true, actFirst = false, said = () => [], repeat = null } = {}) {
     this.enabled = enabled;
     this.repeat = new RepeatCheck(repeat);
     this.said = said; // the user's words of the run (webcheck.js)
@@ -77,6 +77,7 @@ export class Verifier {
     this.idle = new IdleCheck(said);
     this.opened = new Map(); // lowercased app -> the name the model used: apps opened or observed (OPENS, CHECKS)
     this.acted = false; // any app was changed in this run
+    this.made = new Set(); // the tools that make content (repeat.js MAKES, native tools) that ran without error
     this.launched = null; // the app the last open_app started in the background, until it is brought up or quit (front.js)
     this.actAsked = false;
     this.unchecked = new Map(); // lowercased app -> the name the model used
@@ -142,6 +143,7 @@ export class Verifier {
   note(results) {
     for (const r of results) {
       const name = r.call.function.name;
+      if ((isNativeTool(name) || MAKES.has(name)) && ok(r.text)) this.made.add(name);
       if (isNativeTool(name) && ok(r.text)) { this.acted = true; this.looked = true; continue; }
       if ((name === "change_settings" || name === "resize_bar") && ok(r.text)) { this.acted = true; this.looked = true; continue; }
       const app = r.app ?? appOf(r.call);

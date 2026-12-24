@@ -65,6 +65,18 @@ test("a repeat answered without any action is sent back once, and a second such 
   assert.match(res.text, /^未完成：/);
 });
 
+test("a repeat that only clicks, where the earlier run typed, is sent back too", async () => {
+  const thread = new Thread();
+  await doneOnce(thread);
+  const { brain, res } = await runOn(thread, DRAW, [
+    { calls: [tc("c", "click", { app: "Calculator", element: 1 })] },
+    { text: "已输入好了 42。" },
+    { text: "已输入好了 42。" },
+  ]);
+  assert.ok(brain.requests.some((req) => userTexts(req).includes(REPEAT_PUSH)));
+  assert.equal(res.ok, false);
+});
+
 test("a repeat with no tool call at all is caught too", async () => {
   const thread = new Thread();
   await doneOnce(thread);
