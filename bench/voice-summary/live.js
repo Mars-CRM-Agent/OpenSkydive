@@ -29,7 +29,7 @@ const host = win ? {
     return () => sh("taskkill", ["/PID", String(p.pid), "/T", "/F"]);
   },
   record: (file) => spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab", "-framerate", "15", "-i", "desktop", "-f", "dshow", "-i", `audio=${arg("input", "CABLE Output (VB-Audio Virtual Cable)")}`,
-    "-c:v", "h264_nvenc", "-preset", "p5", "-rc", "constqp", "-qp", "24", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", "240", file], { stdio: ["pipe", "ignore", "inherit"] }),
+    "-c:v", "h264_nvenc", "-preset", "p5", "-rc", "constqp", "-qp", "24", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", "300", file], { stdio: ["pipe", "ignore", "inherit"] }),
 } : {
   play: (file) => spawnSync(process.env.FFPLAY || "ffplay", ["-nodisp", "-autoexit", "-loglevel", "error", file]),
   launch() {
@@ -43,7 +43,7 @@ const host = win ? {
     // Screen and microphone as two inputs: one "screen:mic" device pair failed to open on the test Mac.
     const audio = mic == null ? [] : ["-f", "avfoundation", "-i", `:${mic}`];
     return spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-f", "avfoundation", "-framerate", "15", "-pixel_format", "nv12", "-i", `${screen}:none`, ...audio,
-      "-c:v", "hevc_videotoolbox", "-b:v", "10M", "-tag:v", "hvc1", ...(audio.length ? ["-c:a", "aac"] : []), "-t", "240", file], { stdio: ["pipe", "ignore", "inherit"] });
+      "-c:v", "hevc_videotoolbox", "-b:v", "10M", "-tag:v", "hvc1", ...(audio.length ? ["-c:a", "aac"] : []), "-t", "300", file], { stdio: ["pipe", "ignore", "inherit"] });
   },
 };
 
@@ -77,13 +77,14 @@ const selfWords = (instruction, lines) => { const b = bare(instruction); return 
 mkdirSync(OUT, { recursive: true });
 const rows = [];
 for (let round = 1; round <= ROUNDS; round++) {
-  const lines = new Map(), runs = new Map();
+  const lines = new Map(), runs = new Map(), finals = new Map(), firstVoice = [];
   let last = Date.now();
   const since = Date.now() + 1000; // the stream first replays the last run's events: skipped
   const stopListen = listen(PORT, (ev, at) => {
     if (at < since) return;
     if (ev.type === "voice" && typeof ev.text === "string" && ev.text.trim()) { const k = `${ev.run_id}:${ev.gen}`; lines.set(k, (lines.get(k) ?? "") + ev.text); last = at; }
-    if (ev.type === "voice" && ev.audio) last = at;
+    if (ev.type === "voice" && ev.audio) { last = at; if (!firstVoice.length || at - firstVoice.at(-1) > 3000) firstVoice.push(at); }
+    if (ev.type === "final" && ev.run_id) { finals.set(ev.run_id, at); last = at; }
     if (ev.type === "status" && ev.run_id && !runs.has(ev.run_id)) runs.set(ev.run_id, at);
     if (ev.type === "status" && ["done", "error", "stopped"].includes(ev.state)) last = at;
   });
@@ -92,14 +93,19 @@ for (let round = 1; round <= ROUNDS; round++) {
   await sleep(8000); // the voice bar starts listening
   const t0 = Date.now();
   for (let i = 1; i <= SAY.length; i++) { host.play(join(CLIPS, `${i}.wav`)); await sleep(GAP_MS); }
-  while (Date.now() - last < 25_000 && Date.now() - t0 < 180_000) await sleep(1000);
+  // Over once every run has ended and nothing was said or done for 25 s (the summary comes after the last run ends).
+  const open = () => [...runs.keys()].some((id) => !finals.has(id));
+  while ((open() || Date.now() - last < 25_000) && Date.now() - t0 < 240_000) await sleep(1000);
   quit(); stopListen();
   if (rec) { rec.stdin.end("q"); await new Promise((ok) => { rec.on("exit", ok); setTimeout(ok, 8000); }); }
   const spoken = [...lines.values()];
   const tasks = [...runs.keys()].map((id) => ({ id, instruction: instructionOf(id) }));
   const row = { label: LABEL, round, spoken, lines: spoken.length, ok: spoken.join("").split("好的").length - 1, tasks, self: tasks.filter((t) => t.instruction && selfWords(t.instruction, spoken)).length, video: rec ? video : null };
+  // Seconds from the last run's end to the first sound after it: how long the summary takes.
+  const lastFinal = Math.max(0, ...finals.values()), after = firstVoice.find((t) => t >= lastFinal);
+  row.summary_s = lastFinal && after ? +((after - lastFinal) / 1000).toFixed(1) : null;
   rows.push(row);
-  console.log(`${LABEL} round ${round}: ${row.lines} lines, ${row.ok} 好的, ${tasks.length} tasks, ${row.self} from its own words`);
+  console.log(`${LABEL} round ${round}: ${row.lines} lines, ${row.ok} 好的, ${tasks.length} tasks, ${row.self} from its own words, summary ${row.summary_s ?? "-"} s after the last run ended`);
   for (const l of spoken) console.log(`  said: ${l}`);
   for (const t of tasks) console.log(`  task: ${t.instruction}`);
   await sleep(5000);

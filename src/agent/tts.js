@@ -27,6 +27,7 @@ export class SpokenLines {
     this.told = new Set(); // runs whose apps were told the voice is unavailable
     this.offUntil = 0;
     this.spent = []; // [{run, credits, seconds}], the last lines' cost (tests, the e2e report)
+    this.answers = new Map(); // run id -> {turn: text of the turn so far, last: the last answer turn, kept: answers a steer overtook}
     this.summary = new Summary((run, text) => this.say(run, text), { busy: () => { const a = this.runs.active; return !!a && !a.result; }, ...summary });
   }
 
@@ -38,10 +39,25 @@ export class SpokenLines {
 
   /** Every published event: a run's answer joins the summary; a run the user stopped says nothing. */
   observe(ev) {
+    if (ev?.run_id && ["text", "turn", "status"].includes(ev.type) && this.wants(ev.run_id)) return this.track(ev);
     if (ev?.type !== "final" || typeof ev.text !== "string" || !ev.run_id || !this.wants(ev.run_id)) return;
     const run = this.runs.runs.get(ev.run_id);
     if (run?.result?.state === "stopped" || /^(Error: )?(steered|stopped)( by the user)?\.?$/i.test(ev.text.trim())) return; // an interruption is not a result to say
+    const kept = this.answers.get(ev.run_id)?.kept ?? []; this.answers.delete(ev.run_id);
+    for (const k of kept) this.summary.result(ev.run_id, k, { words: run?.instruction ?? "" });
     this.summary.result(ev.run_id, ev.text, { ok: ev.ok !== false, words: run?.instruction ?? "" });
+  }
+
+  // A steered run answers each instruction in turn but ends with only the last answer: an answer turn that a steer
+  // overtook (12 x 8 = 96, then "再加上一百") is kept for the summary. An answer the judge sent back is not.
+  track(ev) {
+    const a = this.answers.get(ev.run_id) ?? { turn: "", last: "", kept: [] };
+    this.answers.set(ev.run_id, a);
+    if (ev.type === "text") a.turn += ev.delta ?? ev.text ?? "";
+    else if (ev.type === "turn") { a.last = ev.tool_calls?.length ? "" : a.turn.trim(); a.turn = ""; }
+    else if (ev.message === "steered" && a.last) { a.kept.push(a.last); a.last = ""; }
+    else if (ev.message === "verifying") a.last = "";
+    if (this.answers.size > 50) this.answers.delete(this.answers.keys().next().value);
   }
 
   /** The user is speaking (POST /agent/early): the summary waits until they are done. */

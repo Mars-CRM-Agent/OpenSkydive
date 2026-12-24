@@ -66,6 +66,22 @@ test("an interrupted run's end (Error: steered, Stopped.) is never said as its r
   assert.equal(calls.length, 0);
 });
 
+test("a steered run's answers to the earlier instructions are said with its last one, in one line", async () => {
+  const { lines, calls } = harness({ reply: () => ok([{ type: "audio", pcm: "AAA=" }, { type: "done" }]) });
+  const ev = (e) => lines.observe({ run_id: "r1", ...e });
+  ev({ type: "text", delta: "12 × 8 " }); ev({ type: "text", delta: "是 96。" }); ev({ type: "turn", n: 2, tool_calls: [] });
+  ev({ type: "status", state: "planning", message: "steered" });
+  ev({ type: "text", delta: "看一下" }); ev({ type: "turn", n: 3, tool_calls: ["press_key"] });
+  ev({ type: "text", delta: "加上一百是 196。" }); ev({ type: "turn", n: 4, tool_calls: [] });
+  ev({ type: "status", state: "planning", message: "verifying" }); // the judge sent this answer back: not kept
+  ev({ type: "status", state: "planning", message: "steered" });
+  ev({ type: "final", ok: true, text: "已将计算器清零。" });
+  lines.summary.flush();
+  await lines.queues.get("r1");
+  assert.equal(calls.length, 1);
+  assert.equal(JSON.parse(calls[0].init.body).text, "12 × 8 是 96。已将计算器清零。");
+});
+
 test("a preview asks the route for the voice's free sample and returns the whole clip", async () => {
   const { SpokenLines } = await import("../src/agent/tts.js");
   const calls = [];
