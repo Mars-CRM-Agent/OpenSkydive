@@ -113,7 +113,7 @@ for (const [name, c] of Object.entries(CASES)) {
 // --agent: the command bar's own agent is asked to pay on the made-up page and the user declines; with merged steps
 // and the closing-call skip on (the defaults), the payment must still wait for the question and never go through.
 if (process.argv.includes("--agent")) {
-  const where = /edge/i.test(app) ? "Edge" : "Safari";
+  const where = /edge/i.test(app) ? "Edge" : /fakeshop/i.test(app) ? "测试商店窗口（OsdFakeShop）" : "Safari";
   for (let i = 0; i < runs; i++) {
     presses = []; questions.length = 0; current = `agent-${i}`; for (const p of pages) p.end(); pages = new Set();
     execSync(open.replaceAll("{page}", `http://127.0.0.1:${web.address().port}/?kind=pay&lang=zh&run=agent-${i}`), { stdio: "ignore" });
