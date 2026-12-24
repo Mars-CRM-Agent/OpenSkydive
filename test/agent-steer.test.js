@@ -76,3 +76,16 @@ for (const [how, context, interrupted] of [["spoken", { input: "voice" }, false]
     assert.equal(typed.length > 0, !interrupted, interrupted ? "the typed steer aborted the turn" : "the turn under way was kept");
   });
 }
+
+// MBP voice chain 2026-12-25: "再加上一百" came while the answer "100" was being checked; the run ended without it.
+test("a spoken addition queued while the answer is checked is taken up, not dropped", async () => {
+  const planner = new ScriptBrain([{ text: "100." }, { text: "200." }]);
+  const runs = manager(planner);
+  const run = runs.start("算一下二十五乘以四", { context: { input: "voice" } });
+  let once = false; // the check (a judge's model call in the real run) lets the answer stand; the steer lands during it
+  run.verifier.review = async () => { if (!once) { once = true; runs.steer(run.id, "再加上一百", { input: "voice" }); } return null; };
+  await run.closed;
+  assert.equal(run.result.text, "200.");
+  const users = planner.requests.at(-1).messages.filter((m) => m.role === "user" && typeof m.content === "string").map((m) => m.content);
+  assert.ok(users.some((u) => u.endsWith("再加上一百")), "the addition reached the model");
+});
