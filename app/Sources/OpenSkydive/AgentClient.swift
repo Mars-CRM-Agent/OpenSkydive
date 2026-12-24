@@ -122,7 +122,7 @@ struct AgentClient {
         let run = (o["run_id"] ?? o["run"]) as? String
         switch type {
         case "status":
-            return .status(runID: run, state: (o["state"] ?? o["status"]) as? String ?? "", message: (o["message"] as? String).map { PairedBarNames.neutral($0, serviceMessage: true) })
+            return .status(runID: run, state: (o["state"] ?? o["status"]) as? String ?? "", message: (o["message"] as? String).map(PairedBarNames.neutral))
         case "step":
             let agent = (o["agent"] ?? o["client"]) as? String
             let agentID = (o["agent_id"] as? String) ?? agent ?? run

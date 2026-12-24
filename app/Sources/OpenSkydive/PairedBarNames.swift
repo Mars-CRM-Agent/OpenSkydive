@@ -13,16 +13,19 @@ enum PairedBarNames {
         count == 1 ? String(ui: "Live video") : String(ui: "Live video \(index + 1)")
     }
 
-    /// Text shown on such a bar with the live service's name replaced by the "Live video" word. A service message
-    /// (not a run's answer) that is a live service's own error starts with its id or name (src/agent/realtime.js
-    /// "gemini-live: …", src/voice/live.js "Gemini Live: …") and may quote the server's close reason, so there a bare
-    /// Gemini or Google reads "Live video" too; an answer keeps its words ("Opened Google Chrome").
-    static func neutral(_ text: String, serviceMessage: Bool = false) -> String {
+    /// Text shown on such a bar with the live service's name replaced by the "Live video" word. A live service's own
+    /// error starts with its id or name, as a status message or as a failed run's final text after "Error: "
+    /// (src/agent/realtime.js "gemini-live: …", src/voice/live.js "Gemini Live: …"), and may quote the server's close
+    /// reason, so there a bare Gemini or Google reads "Live video" too. Any other text, a run's answer included, only
+    /// has the whole name replaced, so "Opened Google Chrome" stays.
+    static func neutral(_ text: String) -> String {
         guard active else { return text }
         let word = String(ui: "Live video")
-        if serviceMessage, let prefix = ["gemini-live:", "Gemini Live:"].first(where: { text.hasPrefix($0) }) {
-            let rest = ["Gemini", "Google"].reduce(String(text.dropFirst(prefix.count))) { $0.replacingOccurrences(of: $1, with: word) }
-            return word + ":" + rest
+        for lead in ["", "Error: "] {
+            for id in ["gemini-live:", "Gemini Live:"] where text.hasPrefix(lead + id) {
+                let rest = ["Gemini", "Google"].reduce(String(text.dropFirst(lead.count + id.count))) { $0.replacingOccurrences(of: $1, with: word) }
+                return lead + word + ":" + rest
+            }
         }
         return text.replacingOccurrences(of: "Gemini Live", with: word)
     }
