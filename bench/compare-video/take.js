@@ -26,7 +26,7 @@ import { Recorder } from "./lib/recorder.js";
 import { appendRow, outDir } from "./lib/results.js";
 import { loadScenario } from "./lib/scenarios.js";
 import { requeueEnv } from "./lib/requeue-guard.js";
-import { takeCleanup } from "./lib/take-cleanup.js";
+import { onInterrupt, takeCleanup } from "./lib/take-cleanup.js";
 import { contactSheet } from "./lib/sheet.js";
 import { sleep } from "./lib/sh.js";
 
@@ -73,7 +73,9 @@ async function main() {
   }
 
   const cleanup = takeCleanup({ live, row, tool, scenario, unsilence, restore, done: () => rmSync(saved, { force: true }) });
-  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { row.error = `interrupted (${sig})`; await cleanup(); process.exit(130); });
+  // A signal, also one during the normal end below, waits for that same end before it exits 130.
+  const interrupted = onInterrupt({ live, row, cleanup });
+  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => interrupted(sig));
 
   try {
     live.undo = await silence(family);
@@ -124,6 +126,8 @@ async function main() {
   } finally {
     await cleanup();
   }
+  // The signal handler prints the row and exits 130; an interrupted take is never appended as a result.
+  if (live.interrupted) return new Promise(() => {});
   if (rehearse) {
     delete row.maskRects;
     console.log(JSON.stringify({ rehearse: row.error ? "failed" : "ok", ...row }, null, 1));
