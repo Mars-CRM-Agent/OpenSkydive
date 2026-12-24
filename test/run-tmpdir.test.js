@@ -32,6 +32,10 @@ test("test/run.js isolates TMPDIR and removes it on exit and SIGTERM", async () 
     assert.match(leakedPath, /osd-test-run-/);
     assert.equal(existsSync(leakedPath), false, "leaked test dir must be removed when run.js exits");
 
+    // Windows has no catchable SIGTERM: child.kill("SIGTERM") ends the process at once, so no
+    // handler can run there. The signal cleanup is checked on POSIX only.
+    if (process.platform === "win32") return;
+
     const marker2 = join(scratch, "sig-tmp.txt");
     const hangTest = join(scratch, "hang.test.mjs");
     writeFileSync(
