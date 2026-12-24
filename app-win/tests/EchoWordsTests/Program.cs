@@ -1,5 +1,5 @@
 // Barge-in echo check (EchoWords): the voice heard back through the speaker never stops it, the user talking does.
-using OpenSkydive.Win.CommandBar;
+using OpenSkydive.CommandBar;
 
 var failed = 0;
 void Check(bool ok, string what) { Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}"); if (!ok) failed++; }

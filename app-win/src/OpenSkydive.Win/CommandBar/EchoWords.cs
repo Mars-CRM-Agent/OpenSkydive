@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace OpenSkydive.Win.CommandBar;
+namespace OpenSkydive.CommandBar;
 
 /// <summary>Words of a partial take that are the user's own, not an echo of what the voice just said
 /// (<see cref="SpeechOutput.BargeIn"/>). Units are CJK characters one by one and Latin words or numbers whole (as
