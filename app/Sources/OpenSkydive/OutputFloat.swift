@@ -11,9 +11,12 @@ import SwiftUI
 /// key panel would take typing from the app the user or the agent is typing in.
 private final class OutputPanel: NSPanel {
     var allowsKey = false
+    /// A press that travels a few points drags the card; one in the transcript's scroll view selects its text.
+    private var dragPress = WindowDragPress(keep: [NSText.self, NSTextField.self, NSScrollView.self])
     override var canBecomeKey: Bool { allowsKey }
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown, !isKeyWindow { allowsKey = true; makeKey() }
+        if dragPress.handle(event, in: self) { return }
         super.sendEvent(event)
     }
     override var canBecomeMain: Bool { false }

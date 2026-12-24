@@ -14,8 +14,8 @@ final class HUDPanel: NSPanel {
     var onNewTask: (() -> Void)?
     /// ⌘= (or ⌘+) and ⌘- scale the bar by one step, ⌘0 back to its design size (0).
     var onScale: ((Int) -> Void)?
-    /// The press on the bar that may still turn into a drag of the whole bar.
-    private var press: NSEvent?
+    /// A press on an empty part of the bar that travels a few points drags the whole bar (WindowDragPress).
+    private var dragPress = WindowDragPress(keep: [NSText.self, NSTextField.self])
 
     /// ⌘N starts a new task instead of continuing the last one.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -40,39 +40,7 @@ final class HUDPanel: NSPanel {
             makeKey()
             onUserClick?()
         }
-        if drag(event) { return }
+        if dragPress.handle(event, in: self) { return }
         super.sendEvent(event)
-    }
-
-    /// isMovableByWindowBackground alone never moves this panel: its content is SwiftUI, and the hosting view does
-    /// not let a press move the window. So a press that travels a few points becomes a window drag here. A press in
-    /// the text field stays text selection, and a locked bar (isMovableByWindowBackground false) stays put.
-    private func drag(_ event: NSEvent) -> Bool {
-        switch event.type {
-        case .leftMouseDown:
-            press = isMovableByWindowBackground && !inText(event) ? event : nil
-        case .leftMouseDragged:
-            guard let down = press, isMovableByWindowBackground else { return false }
-            let a = down.locationInWindow, b = event.locationInWindow
-            guard hypot(b.x - a.x, b.y - a.y) >= 3 else { return false }
-            press = nil
-            performDrag(with: event)
-            return true
-        case .leftMouseUp:
-            press = nil
-        default:
-            break
-        }
-        return false
-    }
-
-    private func inText(_ event: NSEvent) -> Bool {
-        guard let content = contentView else { return false }
-        var view = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow)
-        while let v = view {
-            if v is NSText || v is NSTextField { return true }
-            view = v.superview
-        }
-        return false
     }
 }
