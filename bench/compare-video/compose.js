@@ -31,10 +31,13 @@ import { run } from "./lib/sh.js";
 const W = 3840, H = 2160, PANE_W = 1074, PANE_H = 1800, PANE_Y = 250, BAND_Y = 2060, BAND_H = 100;
 const GAP = Math.floor((W - 3 * PANE_W) / 4);
 const paneX = (i) => GAP + i * (PANE_W + GAP);
-const PRE = 1.0, TAIL = 3.0, FPS = 30;
+const TAIL = 3.0, FPS = 30;
 const BG = "#0d0f14", GREY = "#9aa3b2", GREEN = "#2ecc71", RED = "#e5484d";
 const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
+// Seconds shown before t0 (--pre, default 1): a longer lead shows each tool taking the instruction, e.g. OpenSkydive's
+// command bar with the typed line. Every pane must have that much recording before its t0.
+const PRE = Math.max(0, Number(flag("--pre") ?? 1));
 const HEIGHT = Number(flag("--height") ?? 0);
 const H264 = flag("--codec") === "h264";
 // --privacy <file>: boxes privacy.js found, per take file, blurred only while they show.
@@ -109,6 +112,8 @@ export async function composeScenario(out, id, rows) {
   const tools = ORDER.map((t) => ({ id: t, row: takes[t] && existsSync(takes[t].file) ? takes[t] : null }));
   if (!tools.some((t) => t.row)) throw new Error(`no takes for ${id}`);
   for (const t of tools) t.out = outcome(t.row);
+  const short = tools.filter((t) => t.row && t.row.t0_offset_s < PRE);
+  if (short.length) throw new Error(`--pre ${PRE}: ${short.map((t) => `${t.id} has ${t.row.t0_offset_s} s before t0`).join(", ")}`);
   const span = Math.max(...tools.map((t) => t.out.end)) + TAIL;
   const total = PRE + span;
   const tmp = join(tmpdir(), `osd-compose-${id}-${process.pid}`);

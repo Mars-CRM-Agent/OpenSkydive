@@ -185,6 +185,10 @@ async function record(scenario, tool, file, dir, row, live) {
   if (passAt && scenario.reveal) await scenario.reveal().catch(() => {});
   // A window opened just before the pass (Safari showing the saved page) is still brought into frame for the tail.
   await follow?.sample(Date.now() - t0);
+  // A tool that can end its run by itself does so before it is stopped: stopping OpenSkydive's run at the pass made
+  // its result card read "This task could not be finished. Details: Stopped." (MBP sample, 2026-12-25). The time
+  // is the readback's; this only waits, at most 20 s, for the tool's own end.
+  if (passAt && tool.settle) row.settled_ms = await tool.settle(20000).catch(() => null);
   await tool.stop();
   live.running = false;
   await sleep(3500);

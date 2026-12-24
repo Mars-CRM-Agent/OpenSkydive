@@ -9,7 +9,7 @@
 // OSD_INPUT=http keeps the earlier route: POST /agent with the planner's provider, the bar closed.
 import { OSD, closeOsdBar, hotkey } from "./common.js";
 import { focusedIn } from "../lib/ax.js";
-import { ENGLISH_INPUT, inputSource, windows } from "../lib/mac.js";
+import { ENGLISH_INPUT, inputSource } from "../lib/mac.js";
 import { applescript, cliclick, jxa, run, sleep, tryRun, until } from "../lib/sh.js";
 import { typeLiteral } from "../lib/typing.js";
 
@@ -25,8 +25,29 @@ async function copies() {
     .filter(([, , c]) => /\/OpenSkydive\.app\/Contents\/MacOS\/OpenSkydive(\s|$)/.test(c))
     .map(([, pid, c]) => ({ pid: Number(pid), mine: c === BIN || c.startsWith(`${BIN} `) }));
 }
-// The bar is wider than RunBadge (400 pt × the bar's scale): both are layer-3 panels of the app.
-const barOf = async (pid) => (await windows()).find((w) => w.pid === pid && w.layer === 3 && w.w >= 500 && w.h >= 80) ?? null;
+// Whether the bar shows: an accessibility window of the app that holds a text field. RunBadge and the result card are
+// panels of the same layer and about the same size (a size test took the result card for the bar, 2026-12-25).
+const BAR_OPEN = `ObjC.import('ApplicationServices');
+function run(argv) {
+  const app = $.AXUIElementCreateApplication(Number(argv[0]));
+  const get = (el, n) => { const r = Ref(); return $.AXUIElementCopyAttributeValue(el, $(n), r) === 0 ? ObjC.castRefToObject(r[0]) : null; };
+  const role = (el) => { const v = get(el, "AXRole"); return v ? ObjC.unwrap(v) : ""; };
+  const ws = get(app, "AXWindows");
+  for (let i = 0; ws && i < ws.count; i++) {
+    let level = [ws.objectAtIndex(i)];
+    for (let d = 0; d < 10 && level.length; d++) {
+      const next = [];
+      for (const el of level) {
+        if (/^AXText(Field|Area)$/.test(role(el))) return "true";
+        const kids = get(el, "AXChildren");
+        for (let k = 0; kids && k < kids.count; k++) next.push(kids.objectAtIndex(k));
+      }
+      level = next;
+    }
+  }
+  return "false";
+}`;
+const barOf = async (pid) => (await jxa(BAR_OPEN, [String(pid)])).trim() === "true";
 // Closes the app's ordinary windows (Settings, onboarding, What's New) by their close buttons: one left open by
 // an earlier test sat in the recorded region (MBP, 2026-12-25). Returns their titles.
 const CLOSE_WINDOWS = `ObjC.import('ApplicationServices');
@@ -43,10 +64,34 @@ function run(argv) {
   return JSON.stringify(out);
 }`;
 const closeWindows = async (pid) => JSON.parse(await jxa(CLOSE_WINDOWS, [String(pid)]));
+// The menu-bar item's "Open Command Bar" toggles the bar too. The app ignores a reopen event while its Settings or
+// onboarding window shows (AppDelegate applicationShouldHandleReopen): a bar left open that way on the MBP
+// (2026-12-25) closed only through this item.
+const TOGGLE_ITEM = `ObjC.import('ApplicationServices');
+function run(argv) {
+  const app = $.AXUIElementCreateApplication(Number(argv[0]));
+  const get = (el, n) => { const r = Ref(); return $.AXUIElementCopyAttributeValue(el, $(n), r) === 0 ? ObjC.castRefToObject(r[0]) : null; };
+  const bar = get(app, "AXExtrasMenuBar"); if (!bar) return "none";
+  const it = get(bar, "AXChildren").objectAtIndex(0);
+  $.AXUIElementPerformAction(it, $("AXPress"));
+  delay(0.5);
+  const menu = get(it, "AXChildren").objectAtIndex(0), kids = get(menu, "AXChildren");
+  for (let i = 0; i < kids.count; i++) {
+    const k = kids.objectAtIndex(i), t = get(k, "AXTitle");
+    if (t && /Command Bar|命令栏|命令列/.test(ObjC.unwrap(t))) { $.AXUIElementPerformAction(k, $("AXPress")); return "pressed"; }
+  }
+  $.AXUIElementPerformAction(menu, $("AXCancel"));
+  return "none";
+}`;
 async function closeBar(pid) {
   for (let i = 0; i < 3 && (await barOf(pid)); i++) {
     await run("open", ["-g", "-a", APP]); // a reopen event toggles the bar, as a Dock click does
     if (await until(async () => !(await barOf(pid)), { timeout: 3000 })) return;
+  }
+  if (await barOf(pid)) {
+    await closeWindows(pid);
+    await jxa(TOGGLE_ITEM, [String(pid)]).catch(() => null);
+    await until(async () => !(await barOf(pid)), { timeout: 3000 });
   }
   if (await barOf(pid)) throw new Error("OpenSkydive bar did not close");
 }
@@ -150,6 +195,14 @@ export default {
     this.runId = (await api("/agent", { instruction, thread: "new", provider })).run_id;
     this.extra = { osd_input: "http" };
     return t0;
+  },
+
+  // Waits for the run to end by itself (at most ms); returns how long that took, or null.
+  async settle(ms) {
+    if (INPUT !== "bar") return null;
+    const from = Date.now();
+    const done = await until(async () => (await this.status()).state === "done", { timeout: ms, every: 250 });
+    return done ? Date.now() - from : null;
   },
 
   // "done" once the run has a result, with its text; "running" before.
