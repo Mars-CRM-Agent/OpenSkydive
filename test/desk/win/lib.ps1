@@ -72,7 +72,7 @@ function Get-DeskTree([int[]]$Seeds) {
 # Stops what this run started (owned.txt, matched by start time so a reused pid is never hit) and its descendants.
 function Stop-DeskOwned {
   $list = "$script:DeskDir\owned.txt"; if (-not (Test-Path $list)) { return 0 }
-  $alive = @(foreach ($row in Get-Content $list) { $id, $born = $row.Split(' '); $proc = Get-Process -Id ([int]$id) -ErrorAction SilentlyContinue; if ($proc -and $proc.StartTime.ToFileTimeUtc() -eq [long]$born) { [int]$id } })
+  $alive = @(foreach ($row in Get-Content $list) { $id, $born = $row.Split(' '); $proc = Get-Process -Id ([int]$id) -ErrorAction SilentlyContinue; if ($proc -and $proc.StartTime -and $proc.StartTime.ToFileTimeUtc() -eq [long]$born) { [int]$id } })
   $tree = if ($alive.Count) { Get-DeskTree $alive } else { @() }
   foreach ($id in $tree) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
   $tree.Count
