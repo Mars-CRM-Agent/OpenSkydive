@@ -71,6 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     try? await Task.sleep(nanoseconds: 500_000_000)
                 }
                 model.startVoice(continuous: true)
+                ScriptedVoiceTaps.schedule { [weak self] in self?.hud.tapVoiceKey() }
             }
             writeWindowList(surface: "voice")
         } else if let surface = launchOption("--show") {

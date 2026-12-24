@@ -14,6 +14,25 @@ public enum SpeechTrouble
     NoMic,
     /// <summary>No recognizer or speech pack serves the language, or any other start failure.</summary>
     NoRecognizer,
+    /// <summary>Microphone hears speech-level audio, but Windows speech produced no text (issue #136).</summary>
+    NoWords,
+}
+
+/// <summary>
+/// The no-words hint and its button to Settings › Voice (issue #136) are new UI that is not released yet: off unless
+/// OPENSKYDIVE_VOICE_NO_WORDS_HINT=1. While off, a take with sound but no words keeps listening as before, and only
+/// the switch to an installed local model applies. Turning it on for everyone is a change of <see cref="Default"/>.
+/// </summary>
+public static class NoWordsHint
+{
+    const bool Default = false;
+
+    public static bool On => Environment.GetEnvironmentVariable("OPENSKYDIVE_VOICE_NO_WORDS_HINT") switch
+    {
+        "1" => true,
+        "0" => false,
+        _ => Default,
+    };
 }
 
 /// <summary>Maps start failures of Windows speech to a <see cref="SpeechTrouble"/> and to steps the user can take.</summary>
@@ -47,6 +66,7 @@ public static class SpeechTroubles
         SpeechTrouble.NoMic => 3,
         SpeechTrouble.OnlineSpeechOff => 2,
         SpeechTrouble.NoRecognizer => 1,
+        SpeechTrouble.NoWords => 1,
         _ => 0,
     };
 
@@ -61,6 +81,7 @@ public static class SpeechTroubles
             SpeechTrouble.MicDenied => Loc.T("Voice_MicDenied"),
             SpeechTrouble.NoMic => Loc.T("Voice_NoMic"),
             SpeechTrouble.OnlineSpeechOff => Loc.T("Voice_OnlineSpeechOffLocal"),
+            SpeechTrouble.NoWords => Loc.T("Voice_NoWords"),
             _ => Loc.Format("Voice_NoRecognizer", languageName),
         };
         return Code(detail) is { } code ? $"{text} ({code})" : text;
