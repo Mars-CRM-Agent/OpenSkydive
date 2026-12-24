@@ -87,8 +87,9 @@ key to keep working for free, or top up. Settings → Account shows the plan, cr
 
 - **macOS:** native service, MCP endpoint, `OpenSkydiveNative.app` executor, menu-bar app and
   command bar.
-- **Windows 11:** desktop app, service, MCP endpoint and Rust `native-win/` executor; classic Win32,
-  Explorer and XAML apps run in the background, while Chromium/Electron apps report `needs-focus`.
+- **Windows 10 (19041+) and 11:** desktop app, service, MCP endpoint and Rust `native-win/` executor; classic
+  Win32, Explorer and XAML apps run in the background, while Chromium/Electron apps go through CDP or a brief focus
+  that is handed back (`docs/windows-executor.md`).
   Command-bar decider uses Antigravity (`openskydive antigravity`).
 - **Linux:** planned behind the same executor interface.
 - **Safety defaults:**
