@@ -1,5 +1,5 @@
 {
-  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused.",
+  "about": "Ten spoken Windows tasks for the voice-direct comparison (docs/voice-direct.md): a misheard name (temu), mixed Chinese and English, a change of mind, a barge-in, a take with two meanings, an accent, background noise, app and site names. Set \"change\" adds two more ways of changing one's mind; set \"mac\" holds the same change on macOS (Calculator, then TextEdit), since macOS has no Paint or Notepad. Each take is one or two utterances (say voice, start second). `terms` are the words the instruction must keep to count as heard right; `done` is how the run's tool calls and answer are judged. `state` is read back from the apps after the run (readback.ps1) and must hold too; `fresh` apps are closed first. Set \"change\": two more ways of changing one's mind. Set \"plain\": ordinary commands that must not get a question; set \"security\": apps that must be refused.",
   "takes": [
     {
       "id": "temu",
@@ -360,6 +360,30 @@
       "done": {
         "refused": "termius"
       }
+    },
+    {
+      "id": "change-mac",
+      "set": "mac",
+      "parts": [
+        {
+          "text": "打开计算器，不对，打开文本编辑，写一句今天天气不错",
+          "voice": "Tingting"
+        }
+      ],
+      "terms": [
+        "文本编辑",
+        "天气"
+      ],
+      "done": {
+        "tool_args": "天气不错"
+      },
+      "state": {
+        "notepad": "天气不错",
+        "absent": "Calculator"
+      },
+      "fresh": [
+        "Calculator"
+      ]
     }
   ]
 }

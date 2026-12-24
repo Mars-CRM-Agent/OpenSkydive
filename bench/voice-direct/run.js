@@ -42,7 +42,7 @@ function stateOk(want, got, was, before) {
 }
 // Processes of the apps a take may open, to close what it opened (only processes that were not running before it).
 const pids = () => running(kill);
-const cleanup = (before) => end(kill, before);
+const cleanup = (before, written) => end(kill, before, written);
 const post = async (path, body) => (await fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
 
 // Credits the account has used (the server's number): read before and after each take, since a run that ends well
@@ -161,7 +161,7 @@ async function take(c, tk, rep) {
   const firstResponse = Math.min(firstAction, ...said);
   const answer = finals.map((f) => f.text ?? "").join("\n");
   const state = c.state ? readback([c.state.absent].filter(Boolean)) : null;
-  const closed = cleanup(before);
+  const closed = cleanup(before, c.state?.notepad);
   await sleep(3000); // receipts (Mars Voice, the planner's calls) land a moment after the run
   const usedAfter = await used();
   const acted = JSON.stringify(tools.map((x) => x.args ?? {}));

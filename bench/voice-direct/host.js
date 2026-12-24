@@ -24,8 +24,19 @@ export function pids(names) {
   } catch { return new Set(); }
 }
 
-/** Ends the processes of `names` that were not in `before`; returns their names. */
-export function cleanup(names, before) {
+/**
+ * Ends the processes of `names` that were not in `before`; returns their names. On macOS it first closes, unsaved,
+ * the TextEdit documents with no file whose text matches `written` (what the take was told to write), so a test
+ * line never lingers in a TextEdit that was already open, nor comes back when TextEdit restores its windows.
+ */
+export function cleanup(names, before, written) {
+  if (mac && written) {
+    try {
+      osa(`const se = Application("System Events"); if (se.processes.whose({ name: "TextEdit" }).length) {
+        const te = Application("TextEdit"), re = new RegExp(${JSON.stringify(written)}, "i");
+        for (const d of te.documents()) { if (!d.path() && re.test(d.text())) d.close({ saving: "no" }); } } ""`);
+    } catch { /* none open */ }
+  }
   const after = [...pids(names)].filter((p) => !before.has(p));
   for (const p of after) {
     const id = p.split(" ")[0];
@@ -51,9 +62,17 @@ export function readback(procs) {
   } catch { return null; }
 }
 
-/** Closes the untitled windows of these apps the polite way (a titled document is someone's: left alone). */
+/**
+ * Before a take: closes the untitled windows of these apps the polite way (a titled document is someone's: left
+ * alone). On macOS the names are apps with no documents (Calculator), asked to quit.
+ */
 export async function freshen(names) {
-  if (!names?.length || mac) return;
+  if (!names?.length) return;
+  if (mac) {
+    for (const n of names) { try { osa(`const a = Application(${JSON.stringify(n)}); if (a.running()) a.quit(); ""`); } catch { /* not running */ } }
+    await sleep(1500);
+    return;
+  }
   try {
     ps(["-Command", `Get-Process ${names.join(",")} -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -match '无标题|Untitled' } | ForEach-Object { [void]$_.CloseMainWindow() }; Stop-Process -Name ${names.filter((n) => n === "calculatorapp").join(",") || "none-such"} -ErrorAction SilentlyContinue`]);
   } catch { /* none */ }
