@@ -118,6 +118,9 @@ export function streamResponsesToOpenAI(body) {
           if (usage) emit(ctl, { choices: [], usage });
           ctl.enqueue(enc.encode("data: [DONE]\n\n"));
           doneSent = true;
+        } else if (type === "error" || type === "response.failed") {
+          const msg = ev.error?.message ?? ev.response?.error?.message ?? "Responses API stream error";
+          throw new Error(msg);
         }
       };
 

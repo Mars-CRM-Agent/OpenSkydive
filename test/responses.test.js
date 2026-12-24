@@ -136,3 +136,16 @@ test("GPT-6.2 over /v1/responses: testProvider, streamed planner with tools/thin
     assert.equal(s.seen.at(-1).body.input[0].content[0].type, "input_image");
   } finally { await s.close(); }
 });
+
+test("streamResponsesToOpenAI surfaces SSE error and response.failed events instead of empty text", async () => {
+  const { streamResponsesToOpenAI } = await import("../src/relay/responses-response.js");
+  const sse = new ReadableStream({
+    start(c) {
+      c.enqueue(new TextEncoder().encode('event: error\ndata: {"type":"error","error":{"message":"bad image"}}\n\n'));
+      c.close();
+    },
+  });
+  await assert.rejects(async () => {
+    for await (const _ of streamResponsesToOpenAI(sse)) { /* drain */ }
+  }, /bad image/);
+});
