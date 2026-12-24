@@ -18,13 +18,14 @@ const win = process.platform === "win32";
 const FFMPEG = process.env.FFMPEG || "ffmpeg";
 const APP = arg("app", win ? `${process.env.LOCALAPPDATA}\\Programs\\OpenSkydive\\OpenSkydive.exe` : "/Applications/OpenSkydive.app");
 const SAY = ["打开计算器。", "在计算器里算一下十二乘以八。", "再加上一百。", "现在几点了？", "把计算器清零。"]; // what clips 1-5 say
+const HEARD_AS = [...SAY, "在计算器里算一下12乘以8", "再加上100"]; // the recognizer writes the numbers as digits
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const sh = (cmd, args) => { try { return execFileSync(cmd, args, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return ""; } };
 
 const host = win ? {
   play: (file) => spawnSync("powershell.exe", ["-NoProfile", "-Command", `(New-Object Media.SoundPlayer '${file}').PlaySync()`]),
   launch() {
-    const p = spawn(APP, ["--allow-multiple", "--show", "voice"], { detached: true, stdio: "ignore", env: { ...process.env, OPENSKYDIVE_PORT: String(PORT) } });
+    const p = spawn(APP, ["--allow-multiple", "--show", "voice"], { detached: true, stdio: "ignore", env: { ...process.env, OPENSKYDIVE_PORT: String(PORT), OPENSKYDIVE_SPEECH_LOG: join(OUT, `${LABEL}-speech.log`) } });
     p.unref();
     return () => sh("taskkill", ["/PID", String(p.pid), "/T", "/F"]);
   },
@@ -33,7 +34,7 @@ const host = win ? {
 } : {
   play: (file) => spawnSync(process.env.FFPLAY || "ffplay", ["-nodisp", "-autoexit", "-loglevel", "error", file]),
   launch() {
-    execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${PORT}`, APP, "--args", "--voice", "-speechEngine", "mars"]);
+    execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${PORT}`, "--env", `OPENSKYDIVE_SPEECH_LOG=${join(OUT, `${LABEL}-speech.log`)}`, APP, "--args", "--voice", "-speechEngine", "mars"]);
     return () => { for (const pid of sh("pgrep", ["-f", `${APP}/Contents/MacOS/OpenSkydive`]).split("\n").filter(Boolean)) if (sh("ps", ["-o", "command=", "-p", pid]).includes("--voice")) sh("kill", [pid]); };
   },
   record(file) {
@@ -72,7 +73,7 @@ const instructionOf = (id) => {
   return null;
 };
 // The computer's words as a task: a run of 4+ characters of a spoken line that is not in what was said to it.
-const selfWords = (instruction, lines) => { const b = bare(instruction); return lines.some((l) => { const x = bare(l); for (let i = 0; i + 4 <= x.length; i++) { const w = x.slice(i, i + 4); if (b.includes(w) && !SAY.some((s) => bare(s).includes(w))) return true; } return false; }); };
+const selfWords = (instruction, lines) => { const b = bare(instruction); return lines.some((l) => { const x = bare(l); for (let i = 0; i + 4 <= x.length; i++) { const w = x.slice(i, i + 4); if (b.includes(w) && !HEARD_AS.some((s) => bare(s).includes(w))) return true; } return false; }); };
 
 mkdirSync(OUT, { recursive: true });
 const rows = [];
