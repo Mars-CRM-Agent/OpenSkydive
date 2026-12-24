@@ -13,9 +13,11 @@ export const mergeStepsOn = (settings, env = process.env) => (env.OPENSKYDIVE_ME
 
 const HINTS = { textedit: "textedit save_path with open_with opens the saved file in an app", files: "files rename_all renames a whole folder from a pattern", quicktime: "quicktime find_color jumps to the first frame of a colour" };
 // The merge note for a request offering these tools, or "" when none is a native tool (nothing to merge safely).
+// hand_to_user goes in every request and does no app step, so it alone never brings the note.
+const NOT_STEPS = new Set(["hand_to_user"]);
 export function mergeNote(tools) {
   const names = tools.map((t) => t.function?.name);
-  if (!names.some(isNativeTool)) return "";
+  if (!names.some((n) => isNativeTool(n) && !NOT_STEPS.has(n))) return "";
   const hints = names.filter((n) => HINTS[n]).map((n) => HINTS[n]);
   return "\n\nCall steps whose arguments you already know in one turn, in order; the turn stops at a failed step or a screen change. " +
     (hints.length ? `One call can do several steps: ${hints.join("; ")}. ` : "") + "A step that sends, pays, buys, deletes, quits or confirms goes in a turn of its own.";
