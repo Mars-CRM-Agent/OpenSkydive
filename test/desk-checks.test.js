@@ -85,3 +85,23 @@ test("the runner refuses a plan that fails a check and never calls the lock or t
   assert.match(r.stdout, /refused: .* not queued/);
   assert.equal(existsSync(mark), false, "no lock, remote or report command may run");
 });
+
+test("a desktop batch that never gets the lock stops the run: no later batch, every step void, exit 3", { skip: process.platform === "win32" && "the stand-in commands are sh scripts" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "desk-nolock-"));
+  const log = join(dir, "calls");
+  const sh = (name, body) => { const f = join(dir, name); writeFileSync(f, `#!/bin/sh\necho "${name} $*" >> ${log}\n${body}\n`); chmodSync(f, 0o755); return f; };
+  // win-ps passes the session-0 checks and has no events; the lock gives up as a timed-out wait does (75).
+  const ps = sh("ps", 'echo ready; echo "desk check: 0 problems"; echo "desk selftest ok"');
+  const env = { ...process.env, DESK_WIN_PS: ps, DESK_WIN_LOCK: sh("lock", "exit 75"), DESK_SCP: sh("scp", "exit 0"), DESK_HOSTQ: sh("hostq", "exit 0") };
+  writeFileSync(join(dir, "ok.ps1"), "function Invoke-One { @{ result = 'pass' } }\n");
+  const plan = { suite: "ok", platform: "win", script: "ok.ps1", vars: { WIN_ROOT: "C:\\t" },
+    steps: [{ name: "one", call: "Invoke-One", expect: "runs", est_s: 5, max_s: 10, rerun: true, desktop: true },
+      { name: "score", call: "Invoke-One", expect: "scores", est_s: 5, max_s: 10, rerun: true, desktop: false }] };
+  writeFileSync(join(dir, "ok.json"), JSON.stringify(plan));
+  const r = spawnSync(process.execPath, [join(here, "desk", "run.js"), join(dir, "ok.json"), "--out", join(dir, "out")], { env, encoding: "utf8" });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout, /never started/);
+  const res = JSON.parse(readFileSync(join(dir, "out", "results.json"), "utf8"));
+  assert.deepEqual(res, { ...res, outcome: "env_void", results: { one: "void", score: "void" } });
+  assert.equal(readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("ps ") && l.includes("-Batch")).length, 0, "the scoring batch must not run");
+});

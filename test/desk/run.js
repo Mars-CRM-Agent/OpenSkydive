@@ -62,7 +62,7 @@ rep.plan(plan, plan.vars.SHA);
 rep.state("queued");
 const owner = opt("owner") ?? `desk ${plan.suite} ${plan.vars.RUN_NAME.slice(-6)}`;
 const results = {};
-let n = 0;
+let n = 0, unstarted = false;
 for (const b of batches(plan)) {
   n++;
   const dir = `${runDir}\\b${n}`;
@@ -88,9 +88,11 @@ for (const b of batches(plan)) {
   feed(rep, events, seen);
   for (const l of events) { try { const e = JSON.parse(l); if (e.seq && e.state === "end" && e.kind === "step") results[e.name] = e.result; } catch { } }
   for (const s of b.steps) results[s.name] ??= "void";
+  if (!events.length) { say(`batch ${n} never started (no lock, or the test PC was unreachable): the later batches are not run`); unstarted = true; break; }
   const err = copyBack(dir, local);
   if (err) say(`copy back of ${dir}: ${err}`);
 }
+for (const s of plan.steps) results[s.name] ??= "void";
 
 // Suites keep takes, stills and recordings in the run's out folder (shared by its batches): bring it back too.
 const outErr = copyBack(`${runDir}\\out`, local);
@@ -104,4 +106,4 @@ rep.finish(outcome);
 writeFileSync(join(local, "results.json"), JSON.stringify({ suite: plan.suite, run: plan.vars.RUN_NAME, job: rep.job, outcome, results }, null, 1));
 say(`${outcome}: ${Object.entries(results).map(([k, v]) => `${k}=${v}`).join(" ")}`);
 say(`results and evidence: ${local}`);
-process.exit(outcome === "passed" || outcome === "unjudged" ? 0 : 1);
+process.exit(unstarted ? 3 : outcome === "passed" || outcome === "unjudged" ? 0 : 1);
