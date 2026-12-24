@@ -151,7 +151,8 @@ async function record(scenario, tool, file, dir, row, live) {
   delete row.maskRects;
   if (existsSync(file)) renameSync(file, join(dir, `${tool.id}-${Date.now()}.mov`));
   const display = await mainDisplay();
-  live.rec = new Recorder({ file, crop: RECT, scale: display.scale, masks });
+  // The guard ends the recording on its own after the task timeout plus setup, readback and the 3.5 s tail.
+  live.rec = new Recorder({ file, crop: RECT, scale: display.scale, masks, maxSeconds: timeoutS + 120 });
   await live.rec.start();
   const watch = frameWatch([...ownOwners(tool.family ?? tool.id), ...(await appNames(scenario.apps))], live.state);
   // Windows the task opens later are moved into the region as they appear (lib/follow.js).
