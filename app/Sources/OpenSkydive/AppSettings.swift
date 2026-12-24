@@ -84,7 +84,7 @@ final class AppSettings: ObservableObject {
         speechEngine = d.string(forKey: "speechEngine") ?? "apple"
         doubaoAppID = d.string(forKey: "doubaoAppID") ?? ""
         voiceFallback = d.object(forKey: "voiceFallback") as? Bool ?? true
-        voiceLocalFirst = d.object(forKey: "voiceLocalFirst") as? Bool ?? true
+        voiceLocalFirst = d.object(forKey: "voiceLocalFirst") as? Bool ?? false
         // "doubaoHotwords" is the vocabulary's key from when only Doubao took hotwords.
         vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true
