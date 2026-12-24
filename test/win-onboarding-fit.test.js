@@ -51,8 +51,19 @@ test("the main button stays outside the part that scrolls", () => {
   assert.match(scenes, /right\.Children\.Add\(footer\);/);
 });
 
+test("the notice window grows with its text and keeps its buttons outside the part that scrolls", () => {
+  const notice = read("Shell/NoticeWindow.cs");
+  assert.match(notice, /MinWidth = 420, MinHeight = 230;/);
+  assert.match(notice, /Math\.Max\(MinHeight, \(int\)Math\.Ceiling\(height\)\)/);
+  assert.match(notice, /MinWidth \* UiSettings\.TextScaleFactor/);
+  assert.match(notice, /new ScrollViewer\s*\{\s*Content = message,/);
+  assert.match(notice, /page\.Children\.Add\(buttons\);/);
+  assert.match(notice, /WindowFit\.Follow\(this, \(\) => design\);/);
+  assert.match(notice, /TextSizeChanged\([^)]*\) => DispatcherQueue\.TryEnqueue\(Grown\);/);
+});
+
 const exe = process.env.OPENSKYDIVE_ONBOARDING_FIT;
-test("no onboarding page is cut at any offered scale and text size", { skip: !exe && "set OPENSKYDIVE_ONBOARDING_FIT to the built OnboardingFitTests exe" }, () => {
+test("no onboarding page or notice is cut at any offered scale and text size", { skip: !exe && "set OPENSKYDIVE_ONBOARDING_FIT to the built OnboardingFitTests exe" }, () => {
   for (const size of ["100", "150", "225"]) {
     const out = mkdtempSync(join(tmpdir(), "onboarding-fit-"));
     const run = spawnSync(exe, ["--out", out, "--text-scale", size], { timeout: 600_000 });
