@@ -86,13 +86,20 @@ const crosses = (h, v) => {
 
 /** Fixes for a function graph drawn another way: axes as two crossing lines with a curve in pixels (it came out upside
  * down, with no formula, Mac voice m33), or axes and a curve with no formula beside them. */
-export function graphNotes(items) {
-  if (!Array.isArray(items)) return [];
+// A graph drawn by hand (two crossing lines and a pixel curve) is refused before anything shows: drawn first and
+// only asked to be fixed, the planner ended the run with the curve upside down on screen (Mac m35, 2026-12-25).
+export function handGraph(items) {
+  if (!Array.isArray(items) || items.some((it) => it?.type === "axes")) return "";
   const curve = items.some((it) => it?.type === "polyline" && it.on !== "axes" && Array.isArray(it.points) && it.points.length >= 8);
   const segs = items.map(seg).filter(Boolean);
   const hs = segs.filter((s) => Math.abs(s[0][1] - s[1][1]) < 1e-6), vs = segs.filter((s) => Math.abs(s[0][0] - s[1][0]) < 1e-6);
-  if (!items.some((it) => it?.type === "axes") && curve && hs.some((h) => vs.some((v) => crosses(h, v))))
-    return ["a function graph is one axes item, its curve as a polyline with on: \"axes\" in maths units (y grows upward), and a text item with on: \"axes\" naming its formula: draw it that way"];
+  return curve && hs.some((h) => vs.some((v) => crosses(h, v)))
+    ? "a function graph is one axes item, its curve as a polyline with on: \"axes\" in maths units (y grows upward), and a text item with on: \"axes\" naming its formula: call mark_screen again drawn that way"
+    : "";
+}
+
+export function graphNotes(items) {
+  if (!Array.isArray(items)) return [];
   if (items.some((it) => it?.type === "axes") && items.some((it) => it?.type === "polyline" && it.on === "axes") && !items.some((it) => (it?.type ?? "text") === "text" && it.on === "axes"))
     return ["the graph has no formula beside it: add a text item with on: \"axes\" next to the curve naming it (y = x^2)"];
   return [];

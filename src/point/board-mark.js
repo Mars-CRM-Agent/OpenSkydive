@@ -18,7 +18,7 @@ import { windowHolds, withoutWindow } from "./window-trust.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
 export const OCR_WAIT_MS = 3000;
-import { axesFirst, axesItems, flatItems, graphNotes } from "./board-axes.js";
+import { axesFirst, axesItems, flatItems, graphNotes, handGraph } from "./board-axes.js";
 import { dump, forgetLook, latestLook, takeLook } from "./look.js";
 import { CLEAR_EVENT } from "./board-clear.js";
 
@@ -44,6 +44,8 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   // A text item whose text is itself an item ({text: {x, y, text}}), as a planner wrote after a refused call (Mac, 2026-12-25).
   if (Array.isArray(args.items)) args.items = args.items.map((it) => (it?.text && typeof it.text === "object" && !Array.isArray(it.text) ? { ...it, ...it.text, type: it.type ?? "text" } : it));
   args.items = axesItems(axesFirst(flatItems(args.items)));
+  const hand = handGraph(args.items);
+  if (hand) return `error: nothing was drawn: ${hand}`;
   const graph = graphNotes(args.items);
   const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, grid: look?.grid, window: look?.windowImg });
   // A circled choice gets its letter in the question's empty brackets when the planner left them empty (snap-bracket.js).
