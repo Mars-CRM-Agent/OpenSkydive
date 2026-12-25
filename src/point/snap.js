@@ -125,6 +125,9 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
         if (placed && target && Math.hypot(target.x + target.w / 2 - cx, target.y + target.h / 2 - cy) > Math.max(160, 4 * r)) target = null;
         // A choice label is about one letter and a stop wide: its share of "C.a⁶" ran the ring over a⁶ (Mac m25).
         if (letter && target && target.w > target.h) target = { ...target, w: target.h * 0.85 };
+        // ... starting where its ink starts: a recognizer box begins a few px before the letter, and the ring round "C"
+        // (read with its choice as "Cas") sat left of it and ran through the letter (Mac m26).
+        if (letter && target) target = { ...target, x: inkStart(grid, target) };
       } else {
         const near = all.map((t) => ({ t, d: Math.hypot(t[1] + t[3] / 2 - cx, t[2] + t[4] / 2 - cy) })).sort((a, b) => a.d - b.d)[0];
         if (near && near.d <= Math.max(14, r * 1.5) && near.t[3] <= r * 3.2) target = box([near.t]);
@@ -207,4 +210,15 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
   });
   mergeUnderlines(out, spans, seq, segmentsOf);
   return { items: out, snapped };
+}
+
+// The first inked column at or after a box's left edge (less 4 px), on the picture rows through its middle (look.js grid).
+function inkStart(grid, b) {
+  if (!grid?.inkL) return b.x;
+  const { cols, cell, ink, inkL } = grid, r = Math.floor((b.y + b.h / 2) / cell);
+  for (let c = Math.max(0, Math.floor((b.x - 4) / cell)); c < cols && c * cell < b.x + b.w / 2; c++) {
+    const i = r * cols + c, x = c * cell + inkL[i];
+    if (ink[i] && x >= b.x - 4) return Math.min(x, b.x + b.w / 2);
+  }
+  return b.x;
 }

@@ -32,3 +32,25 @@ test("a short answer that found no blank, beside answers that sat on theirs, is 
   assert.deepEqual(texts.map((x) => x.lines[0]), ["watered", "bigger", "Note:", "A"]);
   assert.deepEqual(dropStrayAnswers([t("x", true, { item: 1 }), t("y", false, { item: 2 })], [{}, {}, {}]), [], "one seated answer is not a pattern");
 });
+
+test("a blank the recognizer read as 一 at its left end, under a word box reaching back over it, is still a blank", async () => {
+  const { withoutPrintedStrokes } = await import("../src/point/place-question.js");
+  const look = { display: { x: 0, y: 0, width: 2560, height: 1440 }, image: { width: 1600, height: 900 } };
+  const s = 1.6, tok = (t, x, w) => [t, x / s, 361 / s, w / s, 25 / s];
+  // Mac m26 english: "tomatoes were 一" and "（big）" from 766, 109 wide; the rule runs 738-830 at y 386.
+  const lines = [{ tokens: [tok("tomatoes", 618, 75), tok("were", 688, 48), tok("一", 731, 24)] }, { tokens: [tok("（big）", 766, 109), tok("than", 872, 45)] }];
+  const blank = { x0: 738, x1: 830, y: 386 };
+  assert.deepEqual(withoutPrintedStrokes([blank], lines, look), [blank]);
+});
+
+test("an answer sent at twice the print size is set small enough to stay inside its blank", async () => {
+  const { seatOnBlanks } = await import("../src/point/place.js");
+  // One blank on row 5, cells 10-23 (x 100-240): "the most important" sent at 33 px (Mac m26).
+  const cols = 40, rows = 30, n = cols * rows, grid = { cell: 10, cols, rows, ink: new Uint8Array(n), inkY: new Float32Array(n), inkH: new Uint8Array(n), lum: new Uint8Array(n).fill(240) };
+  for (let c = 10; c < 24; c++) { grid.ink[5 * cols + c] = 1; grid.inkY[5 * cols + c] = 58; grid.inkH[5 * cols + c] = 1; }
+  const look = { display: { x: 0, y: 0, width: 400, height: 300 }, image: { width: 400, height: 300 }, dpi: 1, grid };
+  const texts = [{ item: 0, x: 100, y: 20, size: 33, lines: ["the most important"] }];
+  seatOnBlanks(look, texts, [{ item: 0, kind: "text", x: 100, y: 20, w: 300, h: 37 }]);
+  const t = texts[0], w = t.size * 8.36; // the letter-by-letter estimate of this phrase, in em
+  assert.ok(t.seated && t.size < 16.5 && t.x >= 100 && t.x + w <= 240, `${t.x} + ${w} at ${t.size}`);
+});

@@ -129,10 +129,11 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
     // An answer longer than its blank is set smaller to fit it (down to 70 %), so it does not run over the print after.
     // Widths are estimates (a font may set Latin letters wider than 0.58 em): keep a tenth in hand, and centre only
     // an answer that clearly fits; a long one starts at the blank's left end.
-    // Down to half when the blank is short: at 70 % "the most important" still ran onto "(important)" (Mac m24,
-    // 2026-12-25); the width is estimated letter by letter (seatWidth), nearer the drawn one than 0.58 em each.
+    // At 70 % "the most important" still ran onto "(important)" (Mac m24, 2026-12-25); the width is estimated letter by letter (seatWidth), nearer the drawn one than 0.58 em each.
     const room = l.x1 - l.x0 - 8 * k, est = seatWidth(t.lines[0], t.size);
-    if (est > room * 0.9) { const f = Math.max(0.5, (room * 0.9) / est); t.size = r1v(t.size * f); b.w *= f; b.h *= f; }
+    // No floor by share: the planner may send an answer at twice the print size (33 px, Mac m26), and half of that
+    // still ran past its blank; only a legible minimum (10 px) stops the fit.
+    if (est > room * 0.9) { const f = Math.max(Math.min(1, (10 * k) / t.size), (room * 0.9) / est); t.size = r1v(t.size * f); b.w *= f; b.h *= f; }
     const w = seatWidth(t.lines[0], t.size);
     // Centred, so a rule that starts right after "=" keeps the answer off it ("a(a+2)(a-2)", Mac m25).
     const x = r1v((l.x0 + l.x1 - w) / 2), y = r1v(l.y - t.size * 1.12 - 2 * k);
