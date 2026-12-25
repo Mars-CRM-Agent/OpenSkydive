@@ -9,6 +9,7 @@ import { bgAt, inkShare, nudgeTexts, placementWarnings } from "./check.js";
 import { keepInArea, dropCutAnswers, cutQuestions, dropStrayAnswers } from "./keep-in.js";
 import { blanksOf, fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separateLabels, snapUnderlines } from "./place.js";
 import { lineBoxes, placeByQuestion, withoutPrintedStrokes } from "./place-question.js";
+import { placeByCue } from "./place-cue.js";
 import { letterForCircles } from "./snap-bracket.js";
 import { readingOrder, snapItems } from "./snap.js";
 import { uniformFigures } from "./figure.js";
@@ -47,7 +48,9 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   const trusted = look ? windowHolds(look, snap.items, { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky }) : null;
   const lk = trusted === false ? withoutWindow(look) : look;
   // Answers that name their question may leave x, y out: they go to that question's blank (place-question.js).
-  const placed0 = look ? placeByQuestion(snap.items, words, withoutPrintedStrokes(blanksOf(lk), words, lk), lk, { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky }) : snap.items;
+  // Answers that are a form of the word printed after a blank, "(water)", go to that blank (place-cue.js).
+  const blanks0 = look ? withoutPrintedStrokes(blanksOf(lk), words, lk) : [], toI = { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky };
+  const placed0 = look ? placeByCue(placeByQuestion(snap.items, words, blanks0, lk, toI), words, blanks0, lk, toI) : snap.items;
   const { snapped } = snap;
   // Figures keep their proportions on a grid that is wider than it is tall (figure.js).
   const { items, figures } = uniformFigures(placed0, sp);
