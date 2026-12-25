@@ -46,6 +46,7 @@ public sealed class CommandBarHost : ICommandBarHost, IDisposable
             if (!ready && DateTime.UtcNow - started < TimeSpan.FromSeconds(30)) { if (hud.Model.Health is { Ok: true }) LocalVoiceModels.Shared.Refresh(); return; }
             timer.Stop();
             hud.Model.StartVoice(continuous);
+            if (continuous) ScriptedVoiceTaps.Schedule(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread(), hud.TapVoiceKey);
         };
         timer.Start();
     }
