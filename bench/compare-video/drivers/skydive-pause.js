@@ -28,7 +28,11 @@ export async function readPause() {
   if (!label) return null;
   const n = Number(/(\d+)\s*%/.exec(label.text)[1]);
   const percent = /limit left/i.test(label.text) ? (/<\s*\d/.test(label.text) ? 100 : 100 - n) : n;
-  return { percent, text: label.text, button: boxes.find((b) => b.text.trim() === "Continue") ?? null };
+  // OCR returns Continue as its own box, with a trailing chevron, or (2026-12-25, MBP) merged into the
+  // label line; in the last case the button is the label's right end.
+  const own = boxes.find((b) => /^continue\b/i.test(b.text.trim()));
+  const merged = !own && /continue\s*\W*$/i.test(label.text) ? { x: label.x + label.w - 60, y: label.y, w: 50, h: label.h } : null;
+  return { percent, text: label.text, button: own ?? merged };
 }
 
 // Continue already pressed in this batch (SKYDIVE_CONTINUE_FILE, set by skydive-batch.js) or process.
@@ -42,11 +46,13 @@ function markPressed(percent) {
 
 // Waits up to `wait` ms for the voice session's badge. Returns {percent, continued}.
 export async function clearPause({ wait = 8000 } = {}) {
-  const pause = await until(readPause, { timeout: wait, every: 1000 });
+  let pause = await until(readPause, { timeout: wait, every: 1000 });
+  // The badge draws its button a moment after its label: read again before giving up on it.
+  for (let i = 0; pause && !pause.button && i < 3; i++) { await sleep(1000); pause = (await readPause()) ?? pause; }
   if (!pause) return { percent: null, continued: false };
   if (pause.percent > MAX_PERCENT && !extraOk()) throw new StopError(`Skydive is paused at ${pause.percent}% weekly usage, above ${MAX_PERCENT}%; Continue not pressed`);
   if (pressed() && !extraOk()) throw new StopError(`Skydive paused again (${pause.percent}%) in this batch; a second Continue is not allowed`);
-  if (!pause.button) throw new StopError(`Skydive is paused at ${pause.percent}% but its Continue button was not found`);
+  if (!pause.button) throw new StopError(`Skydive is paused at ${pause.percent}% but its Continue button was not found (badge: ${pause.text})`);
   const b = pause.button;
   await cliclick(`c:${Math.round(b.x + b.w / 2)},${Math.round(b.y + b.h / 2)}`);
   markPressed(pause.percent);
@@ -58,3 +64,16 @@ export async function clearPause({ wait = 8000 } = {}) {
 
 // Whether the badge is back (checked after the speech).
 export const pausedAgain = async () => Boolean(await readPause());
+
+// Whether the launcher stays on "Slow connection" for `wait` ms. On the test MacBook Pro a helper
+// session sometimes sat on "Listening · Slow connection" and never heard the spoken prompt
+// (2026-12-25, 4 takes); such a take is void, not a Skydive failure.
+export async function slowConnection({ wait = 15000 } = {}) {
+  const shows = async () => (await screenBoxes(AREA)).some((b) => /slow connection/i.test(b.text));
+  const end = Date.now() + wait;
+  while (Date.now() < end) {
+    if (!(await shows())) return false;
+    await sleep(1500);
+  }
+  return true;
+}

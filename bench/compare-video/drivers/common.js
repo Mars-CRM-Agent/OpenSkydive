@@ -5,7 +5,7 @@
 import { closeWindow, pressStatusItem } from "../lib/ax.js";
 import { applescript } from "../lib/sh.js";
 import { isRunning, launch, quit, windows } from "../lib/mac.js";
-import { run, tryRun, until } from "../lib/sh.js";
+import { run, sleep, tryRun, until } from "../lib/sh.js";
 
 export const OSD = "fun.brezza.openskydive.app";
 export const CHATGPT = "com.openai.codex";
@@ -39,7 +39,15 @@ export async function closeOsdBar() {
 // desktop app keeps hidden windows too, so the button is looked up per window of the desktop app's process.
 export async function chatgptWindows() {
   const pids = new Set(String(await tryRun("pgrep", ["-f", "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT"]) ?? "").split(/\s+/).filter(Boolean).map(Number));
-  const list = JSON.parse(await run("agent-desktop", ["list-windows", "--app", "ChatGPT"], { timeout: 30000 }));
+  // The window inventory can time out while another app is unresponsive (TIMEOUT
+  // global_window_inventory_unstable, test MacBook Pro 2026-12-25): retry before failing the take.
+  let list;
+  for (let i = 0; ; i++) {
+    try { list = JSON.parse(await run("agent-desktop", ["list-windows", "--app", "ChatGPT"], { timeout: 30000 })); break; } catch (e) {
+      if (i >= 2) throw e;
+      await sleep(1500);
+    }
+  }
   return (list?.data ?? []).filter((w) => pids.has(w.pid)).map((w) => w.id);
 }
 async function toggleSkydive() {

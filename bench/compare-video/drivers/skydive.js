@@ -14,7 +14,7 @@
 // therefore stops with an error instead of typing blind, and a Skydive take needs another way in.
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { StopError, clearPause, pausedAgain } from "./skydive-pause.js";
+import { StopError, clearPause, pausedAgain, slowConnection } from "./skydive-pause.js";
 import { CHATGPT, SKYDIVE, appVersion, chatgptWindows, closeSkydive, setSkydive } from "./common.js";
 import { screenText, showsTyped } from "../lib/ax.js";
 import { RECT } from "../lib/clean.js";
@@ -186,6 +186,11 @@ export default {
     if ((await composer()) !== composerBefore) throw new Error("ChatGPT's composer changed during the spoken prompt");
     await sleep(3000);
     if (await pausedAgain()) throw new StopError("Skydive paused again right after the spoken prompt");
+    if (await slowConnection()) {
+      // A fresh helper session reconnects for the next take.
+      await quit(SKYDIVE, 10000).catch(() => null);
+      throw new Error('Skydive stayed on "Slow connection" after the spoken prompt and did not hear it (void take; helper restarted)');
+    }
     // Whether Skydive logged the prompt; the readback decides the take either way.
     this.extra.history_new = Boolean(await until(async () => ((await history())[0] ?? "") !== historyBefore, { timeout: 6000, every: 500 }));
     return t0;
