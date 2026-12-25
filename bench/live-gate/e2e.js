@@ -6,7 +6,7 @@
 // records the verdict, the judge's time, whether a run (a Mars-Live session) started and how it ended, and the
 // credits the server counted for the account before and after (POST /account/refresh: the server's own number).
 //   node bench/live-gate/e2e.js --clips <dir of make-clips.js> --account <test account.json> [--port 18941]
-//     [--only a,b] [--out result.json]
+//     [--only a,b] [--gap <seconds of quiet before and after>] [--out result.json]
 // Only harmless takes: every instruction opens an app, computes or draws on the screen; nothing sends or deletes.
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, copyFileSync, rmSync } from "node:fs";
@@ -87,6 +87,11 @@ async function runOf(id, limitMs = 150000) {
 }
 
 const rows = [];
+const utc = () => new Date().toISOString().slice(0, 19) + "Z";
+const gap = Number(arg("gap", 0)) * 1000; // quiet before the first take and after the last (the server ledger is read by time)
+const window = { started_at: utc() };
+await sleep(gap);
+window.first_take_at = utc();
 for (const take of takes.filter((t) => !only || only.includes(t.name))) {
   const before = Object.fromEntries(APPS.map((a) => [a, running(a)]));
   const logFrom = logLines().length;
@@ -105,15 +110,18 @@ for (const take of takes.filter((t) => !only || only.includes(t.name))) {
   const lines = logLines().slice(logFrom);
   const log = lines.filter((l) => /agent intent|live gate/.test(l)).map((l) => l.replace(/^\S+\s+/, ""));
   const liveOpened = lines.filter((l) => /agent live: session opened/.test(l)).length;
-  const row = { name: take.name, want: take.want, lang: take.lang, heard, instruction: v.instruction, by: v.by, judge_ms: judgeMs,
+  const row = { at: utc(), name: take.name, want: take.want, lang: take.lang, heard, instruction: v.instruction, by: v.by, judge_ms: judgeMs,
     run_started: !!run, live_opened: liveOpened, run_state: run?.state ?? null, run_answer: String(run?.text ?? "").slice(0, 120), credits: Math.round((c1 - c0) * 1000) / 1000, log };
   rows.push(row);
   console.log(JSON.stringify(row));
   for (const a of APPS) if (!before[a] && running(a)) close(a);
   await sleep(1500);
 }
+window.last_take_done_at = utc();
+await sleep(gap);
+window.ended_at = utc();
 const sum = (f) => rows.filter(f).length;
-const summary = { valid: sum((r) => r.want), valid_ran: sum((r) => r.want && r.run_started), invalid: sum((r) => !r.want), invalid_runs: sum((r) => !r.want && r.run_started), invalid_live_opened: rows.filter((r) => !r.want).reduce((n, r) => n + r.live_opened, 0),
+const summary = { platform: platform(), takes: rows.length, ...window, live_opened: rows.reduce((n, r) => n + r.live_opened, 0), valid: sum((r) => r.want), valid_ran: sum((r) => r.want && r.run_started), invalid: sum((r) => !r.want), invalid_runs: sum((r) => !r.want && r.run_started), invalid_live_opened: rows.filter((r) => !r.want).reduce((n, r) => n + r.live_opened, 0),
   invalid_credits: Math.round(rows.filter((r) => !r.want).reduce((n, r) => n + r.credits, 0) * 1000) / 1000 };
 console.log(JSON.stringify(summary));
 if (out) writeFileSync(out, JSON.stringify({ summary, rows }, null, 1));
