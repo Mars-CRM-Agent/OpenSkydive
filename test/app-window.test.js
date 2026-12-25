@@ -2,6 +2,7 @@
 // full.js, undo.js, words.js). Every app and window is made up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { showApp } from "../src/apps/show.js";
 import { fillScreen, fullState } from "../src/apps/full.js";
 import { macLeaveFull } from "../src/apps/show-mac.js";
@@ -74,4 +75,9 @@ test("leaving full screen on the Mac is read back", async () => {
   const run = (after) => { let n = 0, set = false; return macLeaveFull("com.example.orca", { sleep: async () => { n++; }, ask: async (mode) => { if (mode === "unfull") set = true; return { full: !(set && n >= after) }; } }); };
   assert.equal(await run(5), true); assert.equal(await run(99), false);
   assert.equal(await macLeaveFull("com.example.orca", { ask: async () => ({ full: false }) }), false, "it was not full screen");
+});
+
+test("the Mac script never sets a window with the booleans JXA cannot pass", async () => {
+  const src = await readFile(new URL("../src/apps/show-mac.js", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /, \$\.kCFBoolean/);
 });
