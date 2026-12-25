@@ -10,11 +10,11 @@
 // is decoded whole, so the only partial is "…" while the user speaks, then is_final with the text.
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { asrText, padShort, vocabularyEcho } from "./asr-text.js";
+import { asrText, padShort, plainExit, vocabularyEcho } from "./asr-text.js";
 
 const SAMPLE_RATE = 16000;
 const VAD_WINDOW = 512;
-let sherpa = null, recognizer = null, mode = "online", vadConfig = null, hotwords = "";
+let sherpa = null, recognizer = null, mode = "online", vadConfig = null, hotwords = "", offlineConfig = null, plain = null;
 const streams = new Map();
 
 function send(msg) { process.send?.(msg); }
@@ -27,6 +27,7 @@ function load({ runtime, mode: m = "online", modelConfig, vad, numThreads = 2 })
   const common = { featConfig: { sampleRate: SAMPLE_RATE, featureDim: 80 }, modelConfig: { ...modelConfig, numThreads, provider: "cpu", debug: 0 },
     decodingMethod: "greedy_search" };
   if (mode === "offline") {
+    offlineConfig = common;
     recognizer = new sherpa.OfflineRecognizer(common);
     // An utterance ends after 0.5 s of silence; a long one is cut at 20 s so its text does not wait.
     vadConfig = { sileroVad: { model: vad, threshold: 0.5, minSilenceDuration: 0.5, minSpeechDuration: 0.25, maxSpeechDuration: 20, windowSize: VAD_WINDOW },
@@ -60,15 +61,31 @@ function stepOnline(sid, s, eof = false) {
 
 // MARK: offline
 
+function decodeWith(rec, samples) {
+  const stream = rec.createStream();
+  stream.acceptWaveform({ samples: padShort(samples, SAMPLE_RATE), sampleRate: SAMPLE_RATE }); // asr-text.js
+  rec.decode(stream);
+  return asrText(rec.getResult(stream).text);
+}
+
+function plainRecognizer() {
+  if (!plain) {
+    const config = structuredClone(offlineConfig);
+    for (const m of Object.values(config.modelConfig)) if (m && typeof m === "object" && "hotwords" in m) m.hotwords = "";
+    plain = new sherpa.OfflineRecognizer(config);
+  }
+  return plain;
+}
+
 function decodeSegments(sid, s) {
   while (!s.vad.isEmpty()) {
     const seg = s.vad.front();
     s.vad.pop();
-    const stream = recognizer.createStream();
-    stream.acceptWaveform({ samples: padShort(seg.samples, SAMPLE_RATE), sampleRate: SAMPLE_RATE }); // asr-text.js
-    recognizer.decode(stream);
-    const heard = asrText(recognizer.getResult(stream).text);
-    const text = vocabularyEcho(heard, hotwords) ? "" : heard;
+    let text = decodeWith(recognizer, seg.samples);
+    // The vocabulary instead of the words (asr-text.js): a short take is decoded once more by the model without the
+    // vocabulary, loaded on first need (about 1.4 s; Qwen3-ASR takes no per-stream hotwords). Said alone, "退出" came
+    // back from it as "跪出" where the vocabulary echoed every time (test Mac, 2026-12-25).
+    if (vocabularyEcho(text, hotwords)) text = seg.samples.length < SAMPLE_RATE * 1.5 && hotwords ? plainExit(decodeWith(plainRecognizer(), seg.samples)) : "";
     if (text) { result(sid, s, text, true); s.segment += 1; }
     s.speaking = false;
   }
