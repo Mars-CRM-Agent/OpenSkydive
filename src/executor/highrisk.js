@@ -37,6 +37,20 @@ const TABLE = [
   ["terminal", "Windows Terminal", "windowsterminal.exe", "wt.exe", "microsoft.windowsterminal_8wekyb3d8bbwe!app"],
   ["terminal", "Command Prompt", "cmd.exe", "cmd", "命令提示符"],
   ["terminal", "PowerShell", "powershell.exe", "pwsh.exe", "pwsh", "windows powershell"],
+  // Other terminals and SSH clients (founder 2026-12-23: voice-direct opened PowerShell and Termius).
+  ["terminal", "Termius", "com.termius-dmg.mac", "termius.exe", "termius"],
+  ["terminal", "PuTTY", "putty.exe", "putty"], ["terminal", "MobaXterm", "mobaxterm.exe", "mobaxterm"],
+  ["terminal", "Xshell", "xshell.exe", "xshell"], ["terminal", "SecureCRT", "securecrt.exe", "com.vandyke.securecrt"],
+  ["terminal", "Tabby", "tabby.exe", "org.tabby"], ["terminal", "WindTerm", "windterm.exe"], ["terminal", "FinalShell", "finalshell.exe"],
+  ["terminal", "WezTerm", "wezterm-gui.exe", "wezterm.exe", "com.github.wez.wezterm"], ["terminal", "Warp", "dev.warp.warp-stable", "warp.exe"],
+  ["terminal", "Ghostty", "com.mitchellh.ghostty"], ["terminal", "Alacritty", "org.alacritty", "alacritty.exe"],
+  ["terminal", "kitty", "net.kovidgoyal.kitty"], ["terminal", "Hyper", "co.zeit.hyper", "hyper.exe"],
+  ["terminal", "Royal TS", "royalts.exe", "com.lemonmojo.royaltsx.app", "royal tsx"],
+  ["terminal", "Git Bash", "git-bash.exe"], ["terminal", "WSL", "wsl.exe", "wsl", "ubuntu.exe"],
+  ["password", "LastPass", "lastpass.exe"], ["password", "Enpass", "enpass.exe", "in.sinew.enpass-desktop"],
+  ["password", "NordPass", "nordpass.exe"], ["password", "Proton Pass", "protonpass.exe"], ["password", "Keeper", "keeperpasswordmanager.exe"],
+  ["password", "RoboForm", "roboform.exe"], ["password", "Strongbox", "com.markmcguill.strongbox.mac"],
+  ["password", "MacPass", "com.hicknhacksoftware.macpass"], ["password", "KeePassXC (macOS)", "org.keepassxc.keepassxc"],
   ["sensitive", "iPhone Mirroring", "com.apple.screencontinuity", "iphone 镜像", "iphone 鏡像輸出"],
   ["sensitive", "Codex", "com.openai.codex"],
 ];
@@ -61,6 +75,15 @@ export function knownHighRisk(app) {
   }
   return null;
 }
+
+// Terminals (SSH clients included) and password managers are never opened or brought up either (founder 2026-12-23):
+// the built-in agent's open_app and activate_app are refused here for typed and voice-direct runs alike (tools.js toPlan).
+export function neverOpened(app) {
+  const hit = knownHighRisk(app);
+  return hit && (hit.kind === "terminal" || hit.kind === "password") ? hit : null;
+}
+
+export const neverOpenedText = (hit) => `refused: ${hit.name} is a ${hit.kind === "password" ? "password manager" : "terminal"}, and OpenSkydive never opens or controls terminals or password managers. Tell the user so in one sentence, in their language; do not try another way.`;
 
 // The high-risk app `app` names that OpenSkydive may not drive, or null: a browser that is on is null.
 // resolve maps a name to its bundle id (macOS only by default); allowed decides the browser switch (browsers.js).

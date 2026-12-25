@@ -150,6 +150,9 @@ impl Router {
     }
 
     fn frame(&mut self, app: &mut ResolvedApp, req: &Req) -> OpResult {
+        if req.get("stream").and_then(Value::as_bool) == Some(true) {
+            return self.live_frame(app, req);
+        }
         let h = main(app)?;
         let cap = self.capture(app)?;
         let (w, hgt) = (cap.image.width, cap.image.height);
@@ -170,6 +173,16 @@ impl Router {
             out.insert("text".into(), Value::Array(self.ocr.recognize(&cap.image)?));
         }
         Ok(out)
+    }
+
+    /// A live video frame (src/agent/video.js, `stream: true`): the window at most `max_width` wide as JPEG, with
+    /// `seq` 0 (no stream here, so the service compares frames by content). It never records the frame size that
+    /// pixel input maps through: a video frame is not what the model clicks on.
+    fn live_frame(&mut self, app: &mut ResolvedApp, req: &Req) -> OpResult {
+        let cap = self.capture(app)?;
+        let max = int_of(req, "max_width").unwrap_or(1024).clamp(160, 4096) as u32;
+        let img = cap.image.fit_width(max);
+        ok(json!({ "data": img.jpeg_base64(int_of(req, "quality").unwrap_or(70).clamp(10, 95) as u8)?, "mime": "image/jpeg", "seq": 0, "width": img.width, "height": img.height }))
     }
 
     fn element(&mut self, app: &ResolvedApp, req: &Req) -> OpResult {

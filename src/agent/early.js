@@ -16,6 +16,7 @@
 //     is unchanged), the way its close button does; it never kills a process.
 import { openApp } from "./tools.js";
 import { darwinApps } from "./early-apps.js";
+import { neverOpened } from "../executor/highrisk.js";
 
 const POLITE = String.raw`(?:请你?|帮我|帮忙|麻烦你?|给我|你)*`;
 const VERB = new RegExp(String.raw`^${POLITE}\s*(?:打开|开启|启动|打開|開啟|啟動|(?:please\s+)?(?:open|launch|start)(?:\s+up)?)\s*(?:一下)?\s*(?:the\s+)?`, "i");
@@ -73,7 +74,7 @@ export function leadApp(text, os = process.platform, installed = () => null) {
 
 /** A command line or terminal app: never opened from a partial. */
 export function isConsole(app) {
-  return CONSOLE.test(String(app ?? "").trim().replace(/\.app$/i, ""));
+  return CONSOLE.test(String(app ?? "").trim().replace(/\.app$/i, "")) || !!neverOpened(app);
 }
 
 /** The take says more than its lead clause opening `said` ("打开微信，给张三发消息"; not "打开微信吧" or "open Calculator"). */

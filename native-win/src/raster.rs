@@ -109,6 +109,44 @@ impl Bgra {
         edges <= 8
     }
 
+    /// The image at most `max_width` wide, keeping its aspect ratio (each output pixel averages the source
+    /// pixels it covers); unchanged when it is narrower already. For live video frames.
+    pub fn fit_width(&self, max_width: u32) -> Bgra {
+        if max_width == 0 || self.width <= max_width || self.height == 0 {
+            return self.clone();
+        }
+        let (w, h) = (max_width, ((self.height as u64 * max_width as u64) / self.width as u64).max(1) as u32);
+        let mut data = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            let (y0, y1) = (y * self.height / h, ((y + 1) * self.height / h).max(y * self.height / h + 1));
+            for x in 0..w {
+                let (x0, x1) = (x * self.width / w, ((x + 1) * self.width / w).max(x * self.width / w + 1));
+                let mut acc = [0u32; 4];
+                for sy in y0..y1.min(self.height) {
+                    for sx in x0..x1.min(self.width) {
+                        let i = ((sy * self.width + sx) * 4) as usize;
+                        for c in 0..4 {
+                            acc[c] += self.data[i + c] as u32;
+                        }
+                    }
+                }
+                let n = (y1.min(self.height) - y0) * (x1.min(self.width) - x0);
+                data.extend(acc.iter().map(|v| (v / n.max(1)) as u8));
+            }
+        }
+        Bgra { width: w, height: h, data }
+    }
+
+    /// Baseline JPEG, base64 (live video: a realtime session takes JPEG frames; Doubao takes nothing else).
+    pub fn jpeg_base64(&self, quality: u8) -> Result<String, String> {
+        let (w, h) = (u16::try_from(self.width).map_err(|_| "jpeg: too wide")?, u16::try_from(self.height).map_err(|_| "jpeg: too tall")?);
+        let mut out = Vec::new();
+        jpeg_encoder::Encoder::new(&mut out, quality.clamp(10, 95))
+            .encode(&self.data, w, h, jpeg_encoder::ColorType::Bgra)
+            .map_err(|e| format!("jpeg: {e}"))?;
+        Ok(base64::engine::general_purpose::STANDARD.encode(out))
+    }
+
     /// Box downscale by an integer factor (OCR engines cap the image side).
     pub fn downscale(&self, f: u32) -> Bgra {
         if f <= 1 {
@@ -137,6 +175,17 @@ impl Bgra {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_frames_fit_the_width_and_encode_as_jpeg() {
+        let img = Bgra { width: 300, height: 100, data: vec![200; 300 * 100 * 4] };
+        let small = img.fit_width(150);
+        assert_eq!((small.width, small.height), (150, 50));
+        assert_eq!(small.data[0], 200);
+        assert_eq!(img.fit_width(400).width, 300, "never scaled up");
+        let jpeg = base64::engine::general_purpose::STANDARD.decode(small.jpeg_base64(70).unwrap()).unwrap();
+        assert_eq!(&jpeg[..3], &[0xFF, 0xD8, 0xFF], "a JPEG");
+    }
 
     fn img(w: u32, h: u32) -> Bgra {
         let data = (0..w * h).flat_map(|i| [i as u8, (i >> 8) as u8, 7, 0]).collect();
