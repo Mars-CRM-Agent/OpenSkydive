@@ -89,6 +89,7 @@ export class RealtimeBrain {
     if (!u) return;
     const image = (u.promptTokensDetails ?? []).filter((d) => /IMAGE|VIDEO/.test(d.modality)).reduce((n, d) => n + (d.tokenCount ?? 0), 0);
     Object.assign(this.usage, { prompt: this.usage.prompt + (u.promptTokenCount ?? 0), response: this.usage.response + (u.responseTokenCount ?? 0), image: this.usage.image + image, turns: this.usage.turns + 1 });
+    this.onUsage?.(u, this.usage.turns);
   }
 
   // One video frame (base64 JPEG or PNG) into the open session; false while there is none.
@@ -237,6 +238,13 @@ export const AUDIO_MIME = "audio/pcm;rate=16000";
 export const SILENCE_MS = 500;
 
 export const NUDGE = "(Continue with the task.)";
+
+// One generation's usageMetadata as a log phrase: "in 12034 (TEXT 9800, IMAGE 1200, AUDIO 1034) out 210 (AUDIO 180, TEXT 30)".
+export function liveUsage(u) {
+  const parts = (list) => (list ?? []).map((d) => `${d.modality} ${d.tokenCount ?? 0}`).join(", ");
+  const side = (n, list) => `${n ?? 0}${list?.length ? ` (${parts(list)})` : ""}`;
+  return `in ${side(u.promptTokenCount, u.promptTokensDetails)} out ${side(u.responseTokenCount, u.responseTokensDetails)}${u.cachedContentTokenCount ? ` cached ${u.cachedContentTokenCount}` : ""}${u.thoughtsTokenCount ? ` thoughts ${u.thoughtsTokenCount}` : ""}`;
+}
 
 export const VIDEO_TURN = "(Tool results are in; the live video shows the app as it is now. Continue.)";
 
