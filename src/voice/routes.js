@@ -73,7 +73,7 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
   });
   const own = url.searchParams.get("phrases") ?? "";
   url.searchParams.set("phrases", phrasesWithNames(own)); // Mars Voice: app and site names too (names.js)
-  const hotwords = localPhrases(own); // on-device models: the user's own words (names.js)
+  const hotwords = localPhrases(own); // on-device models: the user's words and the built-in names (names.js)
   const fallbackId = id === MARS_VOICE ? pickFallback(voice, url.searchParams.get("fallback"), log) : null;
   const open = fallbackId ? (cb) => openWithFallback({ account, params: url.searchParams, hotwords, voice, fallbackId, onResult: cb, log })
     : id === MARS_VOICE ? (cb) => openMarsVoice(account, url.searchParams, cb, log) : (cb) => voice.open(id, cb, { hotwords });

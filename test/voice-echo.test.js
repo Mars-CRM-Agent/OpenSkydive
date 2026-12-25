@@ -28,10 +28,11 @@ test("a short user vocabulary never counts as an echo", () => {
   assert.deepEqual(hotwordWords(" a, b ,a,,c"), ["a", "b", "c"]);
 });
 
-test("on-device models get only the user's own words", () => {
-  assert.equal(localPhrases("Orca, 淘宝,orca,,Figma", {}), "Orca,淘宝,Figma");
-  assert.equal(localPhrases("", {}), "");
-  const all = localPhrases("Orca", { OPENSKYDIVE_LOCAL_BUILTIN_NAMES: "1" }).split(",");
+test("on-device models get the user's words and the built-in names; =0 keeps the user's only", () => {
+  const off = { OPENSKYDIVE_LOCAL_BUILTIN_NAMES: "0" };
+  assert.equal(localPhrases("Orca, 淘宝,orca,,Figma", off), "Orca,淘宝,Figma");
+  assert.equal(localPhrases("", off), "");
+  const all = localPhrases("Orca", {}).split(",");
   assert.equal(all[0], "Orca");
   assert.equal(all.length, 1 + BUILTIN_NAMES.length);
 });
