@@ -48,9 +48,14 @@ struct AgentClient {
         }
     }
 
-    /// Tells the service the onboarding first-task page was shown; it keeps that only while the usage log is on.
+    /// Tells the service the onboarding first-task page was shown; it keeps that only while the usage log is on. The app
+    /// may have just started its service (opened straight on this page), so it tries for about 30 s until it answers.
     func onboardingSeen() async {
-        _ = try? await post("agent/onboarding", ["event": "seen"])
+        for _ in 0..<15 {
+            // Kept, or refused for good (4xx): either way not worth repeating.
+            if let r = try? await post("agent/onboarding", ["event": "seen"], timeout: 3), (200..<500).contains(r.0) { return }
+            try? await Task.sleep(for: .seconds(2))
+        }
     }
 
     /// Joins a running run's inbox, or continues a finished one as a new run on the same thread.
