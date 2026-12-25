@@ -7,6 +7,8 @@ import { unfinished } from "../agent/repeat.js";
 import { notDoneClaim } from "../agent/verify.js";
 import { platformLook, readLook } from "./look.js";
 import { markOut, markScreen, wantsMark } from "./mark.js";
+import { boardLook } from "./board-mark.js";
+import { classicToItem, MARK_FIRST } from "./page-mark.js";
 import { dropMarkState, markState, noteLook } from "./mark-state.js";
 
 /** May this run draw on the screen? Its words ask for it, it carries point shots, or it follows a request that did (runs.js). */
@@ -26,10 +28,19 @@ export async function noteWindow(run, app, image, text) {
 
 /** One mark_screen call of a run, as a tool result {text, image?}. */
 export async function runMark(run, args) {
-  const st = markState(run), items = Array.isArray(args.items) && args.items.length > 0;
+  const st = markState(run), classic = classicToItem(args, { said: run.saidMessages().at(-1)?.content, context: run.context });
+  if (classic?.error && !(st.refused > 0)) {
+    st.refused = 1;
+    const seen = await boardLook({ norm: !!run.shots?.norm, ...(run.take && { take: run.take }) });
+    if (seen.image) noteLook(run);
+    return { text: `error: nothing was drawn: ${classic.error}${seen.image ? ` The picture that follows is the user's screen now.${MARK_FIRST}` : ""}`, ...(seen.image && { image: seen.image }) };
+  }
+  if (classic?.args) args = classic.args;
+  const items = Array.isArray(args.items) && args.items.length > 0;
   // A picture drawn on the bare screen (screen-draw.js) reads no page: its coordinates are the screen's.
   const picture = run.context?.screenDraw ? undefined : st.picture;
   const r = markOut(await markScreen({ args, context: run.context, emit: run.emit, points: run.rt.points, picture, state: st, ...(run.take && { take: run.take }) }));
+  if (classic?.error) st.last = { drawn: true, texts: 0, left: [`the mark is in the wrong place: ${classic.error}`] };
   if (args.look === true && !items && r.image) noteLook(run);
   if (st.sent) { noteLook(run, st.sent); st.sent = null; }
   else if (items && st.last?.look) { const seen = await st.picture?.look; if (seen) seen.drawn = st.last.look.drawn; }

@@ -17,8 +17,14 @@ const DRAW = /画|畫|绘|繪|涂鸦|塗鴉|素描|\b(?:draw|drawing|sketch|pain
 
 // A thread message carries context lines before the words ("[Pointer: over Notes …]", "[Screen: windows …]"): not the user's.
 const words = (text) => String(text).split("\n").filter((l) => !/^\[.*\]$/.test(l.trim())).join("\n");
+// A line, box, ring or arrow drawn at something ("给第二行代码下面画一条线", "画个箭头指向标题") marks the page; it is no
+// picture of its own (page-mark.js). "在屏幕上面给我画一个圈" still is one.
+const STROKE = new RegExp(`${VERB}[^，。,.]{0,6}(?:线|線|框|圈|箭头|箭頭)|[划劃][^，。,.]{0,3}[线線]`);
+const AT = /(?:指向|指着|指著)(?!左|右|上|下)|[给給](?![我你俺它])|[把将將]|下面|下方|底下|旁边|旁邊|周围|周圍|外面|[围圍]住/;
+const AT_EN = /\b(?:line|box|ring|circle|arrow)\b[^.?!]{0,40}\b(?:under|below|beneath|around|beside|next to|pointing (?:to|at)|points? (?:to|at)|to the|at the)\b/i;
+export const onThing = (text) => { const t = words(text).replace(new RegExp(`${SCREEN}(?:上面|下面|里面|上|里|裡)?`, "g"), ""); return (STROKE.test(t) && AT.test(t)) || AT_EN.test(t); };
 /** This one request asks for a picture on the screen itself, with no app named. */
-export const screenDrawWords = (text) => typeof text === "string" && (ZH.test(words(text)) || EN.test(words(text))) && !APP.test(words(text));
+export const screenDrawWords = (text) => typeof text === "string" && !onThing(text) && (ZH.test(words(text)) || EN.test(words(text))) && !APP.test(words(text));
 
 /**
  * Where the user's latest picture request wants it: "screen", "canvas" (an app), or null (no picture asked).
