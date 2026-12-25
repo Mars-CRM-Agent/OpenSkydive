@@ -70,6 +70,27 @@ export function appRequest(text) {
   const only = !more && hits.every((h) => h.m || !trim(h.p) || FILLER.test(trim(h.p))) && new Set(named.map((h) => h.m.name)).size === 1;
   return { ...(only ? named.at(-1).m : named[0].m), only, correction: false };
 }
+/** "把佐卡全屏", "微信最大化", "make Orca full screen": the app whose window the words are about, or null. */
+export function windowRequest(text) {
+  for (const p of String(text ?? "").split(CLAUSE)) {
+    const s = trim(p ?? "").replace(/^(?:(?:把|将|让|是|make|maximi[sz]e|put)\s*)+/i, "");
+    if (LEAVE_FULL.test(s) || !BIGGER.test(s)) continue;
+    const n = cleanName(s.replace(BIGGER, " ").replace(/\s+(?:的|成|到|to|into|in)?\s*$|的$/i, ""));
+    if (n && !IN_APP.test(n)) return { verb: "window", name: n, only: false, correction: false };
+  }
+  return null;
+}
+// Things inside an app, or no app at all: "把视频全屏" names no app.
+const IN_APP = /窗口|屏幕|画面|视频|影片|图|照片|字|页|内容|幻灯片|演示|文档|文件|表格|\b(?:window|screen|video|picture|image|page|text|font|slides?)\b/i;
+const BIGGER = /(?:切换?|变|弄|调|改|放|设)?(?:成|到|为)?(?:全屏|最大化|放大)(?:显示|一点儿?|一些|点)?|\b(?:to |into )?full ?screen\b|\bmaximi[sz]e\b/i;
+/** "退出全屏": out of full screen, not out of the app. */
+export const LEAVE_FULL = /(?:退出|取消|关闭|关掉|离开|结束|不要)[^，,。.!！?？]{0,3}全屏|\b(?:exit|leave|quit|end|stop) full ?screen\b/i;
+/** The user wants a window larger or full screen, not out of it. */
+export const wantsBigger = (text) => { const s = String(text ?? "").replace(LEAVE_FULL, " "); return /全屏|最大化|放大|大一?[点些]|太小|\b(?:full ?screen|maximi[sz]e|bigger|larger|too small)\b/i.test(s); };
+/** The user asks to end an app; "退出全屏" does not. */
+export const asksQuit = (text) => /退出|关闭|关掉|关了|退掉|结束|杀掉|重启|\b(?:quit|close|exit|kill|end|restart)\b/i.test(String(text ?? "").replace(new RegExp(LEAVE_FULL.source, "gi"), " "));
+/** The size is about what is inside the window: its text, its page, a picture, a zoom level. */
+export const aboutPage = (text) => onlyText(text) || /网页|页面|内容|图片|照片|地图|图表|比例|缩放|\d+\s*%|百分之|\b(?:page|content|picture|image|map|zoom)\b/i.test(String(text ?? ""));
 const MORE = /全屏|最大化|最小化|放大|缩小|隐藏|关闭|关掉|退出|\b(?:full ?screen|maximi[sz]e|minimi[sz]e|zoom|hide|close|quit)\b/i;
 const FILLER = /^(?:好的?|行|谢谢|对|是的|听到了?吗|知道了?吗|可以吗|thanks?|thank you|ok(?:ay)?|yes|please)$/i;
 

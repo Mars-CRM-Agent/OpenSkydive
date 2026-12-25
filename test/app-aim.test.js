@@ -14,12 +14,12 @@ import { APPS, fakeDesk, inventory } from "./fake-apps.js";
 const say = (s) => [text(s)];
 const use = (name, args, id = "c1") => [call(0, { id, function: { name, arguments: JSON.stringify(args) } }), finish("tool_calls")];
 
-async function go(turns, instruction, { desk = fakeDesk(), memory = new AppMemory(), front = true, thread = new Thread(), during, resize } = {}) {
+async function go(turns, instruction, { desk = fakeDesk(), memory = new AppMemory(), front = true, thread = new Thread(), during, resize, full = async () => ({ full: false, fills: false }) } = {}) {
   const llm = await fakeLLM(turns), logs = [], shown = [];
   const rt = { run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log: (s) => logs.push(s) };
   const run = new AgentRun({ id: `r${Math.random()}`, instruction, brain: new ChatBrain({ name: "fake", baseUrl: llm.url, model: "m" }), rt, emit: () => {}, thread });
   const show = async (a) => { shown.push(a.id); if (front) desk.id = a.id; return { ok: front, now: front ? a.name : "Escrcpy", ms: 3, launched: !a.running }; };
-  aimRun(run, { apps: inventory(), memory, os: "darwin", desk, show, has: async () => false, browser: async () => ({ app: "com.google.Chrome" }), resize: resize ?? (async () => "ok") });
+  aimRun(run, { apps: inventory(), memory, os: "darwin", desk, show, has: async () => false, browser: async () => ({ app: "com.google.Chrome" }), resize: resize ?? (async () => "ok"), full });
   during?.(run, desk);
   const res = await run.start();
   llm.close();
@@ -85,4 +85,26 @@ test("a correction gives the command bar its size back before the planner starts
   assert.deepEqual(sizes, [{ change: "smaller", steps: 1 }]);
   assert.match(JSON.stringify(llm.requests[0].messages), /Taken back before you start/);
   assert.equal(memory.changes.length, 0);
+});
+
+test("放大一点 is the window, not the page: a zoom key is refused until the window fills the screen", async () => {
+  const memory = new AppMemory(), chrome = APPS()[1], at = { memory, desk: fakeDesk("com.google.Chrome") };
+  memory.worked(chrome); memory.left(chrome);
+  const zoom = (said, full) => go([use("press_key", { app: "browser", key: "cmd+=" }), use("press_key", { app: "com.google.Chrome", key: "cmd+=" }, "c2"), say("Done.")], said, { ...at, full: async () => ({ full, fills: full }) });
+  assert.match(results((await zoom("放大一点，现在太小了", false)).llm.requests[2]), /about the window here, not the page in it.*ctrl\+cmd\+f/);
+  assert.doesNotMatch(results((await zoom("放大一点，现在太小了", true)).llm.requests[2]), /about the window here/);
+  assert.doesNotMatch(results((await zoom("网页的字太小了，放大一点", false)).llm.requests[2]), /about the window here/);
+  const again = await go([use("press_key", { app: "com.google.Chrome", key: "ctrl+cmd+f" }), say("Done.")], "全屏", { ...at, full: async () => ({ full: true, fills: true }) });
+  assert.match(results(again.llm.requests[1]), /already full screen, and this key would take it out/);
+});
+
+test("把欧卡全屏 names the app by sound: its full screen key goes through", async () => {
+  const { llm } = await go([use("press_key", { app: "com.example.orca", key: "ctrl+cmd+f" }), say("Done.")], "把欧卡全屏", { desk: fakeDesk("com.google.Chrome") });
+  assert.match(JSON.stringify(llm.requests[0].messages), /The user's \\"欧卡\\" is Orca/);
+  assert.doesNotMatch(results(llm.requests[1]), /full screen is for/);
+});
+
+test("退出全屏 never quits an app", async () => {
+  const { llm } = await go([use("quit_app", { app: "com.example.orca" }), say("好的。")], "不对，是浏览器全屏，你现在先退出一下全屏");
+  assert.match(results(llm.requests[1]), /asked to leave full screen, not to quit Orca/);
 });

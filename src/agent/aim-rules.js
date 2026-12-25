@@ -5,8 +5,8 @@
 import { isGenericBrowser } from "./browser.js";
 import { webTarget } from "./weblink.js";
 import { appsIn, describeApp, nearest, sameApp } from "../apps/resolve.js";
-import { asksAway, isCorrection, namesBar, onlyText, saysWeb } from "../apps/words.js";
-import { isAwayKey, isFullKey } from "../apps/undo.js";
+import { LEAVE_FULL, aboutPage, asksAway, asksQuit, isCorrection, namesBar, onlyText, saysWeb, wantsBigger } from "../apps/words.js";
+import { isAwayKey, isFullKey, isZoomKey } from "../apps/undo.js";
 import { siteOf } from "../apps/known.js";
 
 // Names that stand for a thing inside an app, not for an app: Finder, Settings or a document app may open it.
@@ -50,6 +50,16 @@ function strayWeb(aim, args) {
   return siteOf(r.name, host) ? null : `nobody gave the address ${args.url}, and "${r.name}" is no app here. Tell the user it was not found; do not guess a website`;
 }
 
+// "放大一点" is the window, "把字放大" the page. A full screen key is a toggle: on a full window it does the opposite.
+async function wrongSize(aim, app, keys) {
+  if (!wantsBigger(aim.said) || LEAVE_FULL.test(aim.said) && !isCorrection(aim.said)) return null;
+  const full = keys.some((k) => isFullKey(k, aim.os)), name = aim.tell(app).name;
+  if (!full && (aboutPage(aim.said) || !keys.some((k) => isZoomKey(k, aim.os)))) return null;
+  const now = await Promise.resolve(aim.full(app)).catch(() => null);
+  if (full) return now?.full ? `${name} is already full screen, and this key would take it out. If the user wants it larger still, zoom the page with ${aim.os === "win32" ? "ctrl+=" : "cmd+="}` : null;
+  return now?.fills === false ? `"放大" is about the window here, not the page in it. Make the window of ${name} fill the screen: press_key ${aim.os === "win32" ? "F11 in a browser, else win+up" : "ctrl+cmd+f"} on app "${aim.tell(app).id}"` : null;
+}
+
 export async function refuse(aim, name, args, { known }) {
   const id = args?.app, generic = isGenericBrowser(id), app = id && !generic ? aim.entry(id) : null;
   if (name === "resize_bar") {
@@ -60,12 +70,14 @@ export async function refuse(aim, name, args, { known }) {
   if (id && !generic && !app && !(await known(id))) return unknownApp(aim, id);
   if (name === "open_app" && (args.url || args.search)) return strayWeb(aim, args);
   if ((name === "open_app" && !args.file) || name === "activate_app") return app ? wrongTarget(aim, app) : null;
+  if (name === "quit_app" && LEAVE_FULL.test(aim.said) && !asksQuit(aim.said)) return `the user asked to leave full screen, not to quit ${app?.name ?? id}. Take its window out of full screen with press_key ${aim.os === "win32" ? "F11" : "ctrl+cmd+f"} if it still is`;
   if (name !== "press_key" || !app) return null;
   const keys = keysOf(args);
   if (keys.some((k) => isAwayKey(k, aim.os)) && !asksAway(aim.said)) return `the user did not ask to hide or minimize ${app.name}. "退下" or "go away" is said to the command bar only`;
   if (keys.some((k) => isFullKey(k, aim.os))) {
-    const want = aim.request?.app ?? aim.focus;
-    if (want && !sameApp(want, app) && !mentioned(aim, app)) return `full screen is for ${aim.tell(want).name} (${aim.tell(want).id}), the app the user means, not for ${app.name}. Call press_key again with app "${aim.tell(want).id}"`;
+    const named = aim.request?.app, want = named ?? aim.focus;
+    if (want && !sameApp(want, app) && !mentioned(aim, app) && (named || !aim.refused.has("full"))) aim.refused.add("full"); else return wrongSize(aim, app, keys);
+    return `full screen is for ${aim.tell(want).name} (${aim.tell(want).id}), the app the user means, not for ${app.name}. Call press_key again with app "${aim.tell(want).id}"`;
   }
-  return null;
+  return wrongSize(aim, app, keys);
 }
