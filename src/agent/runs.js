@@ -175,7 +175,7 @@ export class RunManager {
       preflight: preflightFor(this.rt, !!this.brains.planner), fallback: this.brains.fallback?.(p) ?? fallback,
       maxTurns: maxTurns ?? settings.maxTurns, creditCap: settings.taskCredits, // config agent.taskCredits; unset: credit-cap.js TASK_CREDITS
       shortcutOnly, missingPermissions,
-      system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
+      system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction, p) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));

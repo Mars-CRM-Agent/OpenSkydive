@@ -146,6 +146,27 @@ test("recheck identity across restarts, including reuse of a PID or a cached por
   assert.equal(await cdp.resolvePort("notepad"), 9003);
 });
 
+test("a running process is probed once; a restart, an unidentified target or a failed probe asks again", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  let current = { pid: 7, image: "explorer.exe" }, answer = null, probes = 0;
+  const cdp = new CdpBridge(undefined, { ports: {}, identify: async () => current, probePort: async () => { probes++; return answer; } });
+  const ask = async () => { t.mock.timers.tick(60_000); return cdp.resolvePort("explorer"); };
+  assert.equal(await ask(), null);
+  assert.equal(await ask(), null);
+  assert.equal(probes, 1, "same process: the answer is kept past 5 s");
+  current = { pid: 8, image: "explorer.exe" }; answer = 9222;
+  assert.equal(await ask(), 9222);
+  assert.equal(await ask(), 9222);
+  assert.equal(probes, 2, "a restarted app is probed once more");
+  current = { pid: 9, image: "explorer.exe" }; answer = undefined; // PowerShell failed or timed out
+  assert.equal(await ask(), null);
+  answer = 9333;
+  assert.equal(await ask(), 9333, "a failed probe is not kept for the process");
+  current = { pid: 9, image: "other.exe" };
+  await ask(); await ask();
+  assert.equal(probes, 6, "a target that is not this image keeps the 5 s expiry");
+});
+
 test("browser, Electron and WebView2 inputs retain discovery, and explicit ports take priority", async () => {
   const probes = [], identities = [];
   const cdp = new CdpBridge(undefined, {
@@ -156,5 +177,5 @@ test("browser, Electron and WebView2 inputs retain discovery, and explicit ports
   for (const app of apps) assert.equal(await cdp.tryOp("type", { app, text: "hello" }), null);
   assert.equal(await cdp.resolvePort("notepad"), 9224);
   assert.deepEqual(probes, apps);
-  assert.deepEqual(identities, []);
+  assert.deepEqual(identities, apps);
 });

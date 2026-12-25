@@ -40,6 +40,14 @@ public sealed partial class HudModel
                 ListeningStatus = Loc.Format("Voice_ListeningIn", "English (United States)");
                 levels[0] = 0.35; levels[1] = 0.80; levels[2] = 0.55; levels[3] = 0.95; levels[4] = 0.45;
                 break;
+            case "fallback":
+                // The line after Windows speech heard no words and a local model took over; `--preview-result <model name>`
+                // checks that the widest name still fits (default Qwen3-ASR, the widest built-in first word).
+                Phase = HudPhase.Idle;
+                IsListening = true;
+                ListeningStatus = Loc.Format("Voice_WindowsNoWordsFallbackLocal", (PreviewResult() ?? "Qwen3-ASR").Split(' ', 2)[0]);
+                levels[0] = 0.35; levels[1] = 0.80; levels[2] = 0.55; levels[3] = 0.95; levels[4] = 0.45;
+                break;
             case "running":
                 Phase = HudPhase.Running;
                 Activity = Loc.T("Preview_Clicking");
