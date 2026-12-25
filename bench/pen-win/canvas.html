@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Second canvas for bench/pen-win/pauses.js: draws with pointer events and counts pen downs and ups in the title. -->
+<title>osdpen d=0 u=0</title>
+<style>html, body { margin: 0; background: #fff; overflow: hidden; }</style>
+<canvas id="c"></canvas>
+<script>
+const c = document.getElementById("c");
+const g = c.getContext("2d");
+let downs = 0, ups = 0, on = false;
+function fit() {
+  c.width = innerWidth * devicePixelRatio; c.height = innerHeight * devicePixelRatio;
+  c.style.width = `${innerWidth}px`; c.style.height = `${innerHeight}px`;
+  g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  g.lineWidth = 2; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#000";
+}
+const title = () => { document.title = `osdpen d=${downs} u=${ups}`; };
+fit(); addEventListener("resize", fit);
+c.onpointerdown = (e) => { on = true; downs++; g.beginPath(); g.moveTo(e.offsetX, e.offsetY); title(); };
+c.onpointermove = (e) => {
+  if (!on) return;
+  for (const p of e.getCoalescedEvents?.() ?? [e]) g.lineTo(p.offsetX, p.offsetY);
+  g.stroke();
+};
+c.onpointerup = () => { on = false; ups++; title(); };
+</script>
