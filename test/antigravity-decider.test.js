@@ -84,7 +84,7 @@ test("Antigravity in English, and back to the built-in planner with no model tur
 });
 
 test("agy not installed, not signed in or failing: nothing changes and the reason is said at once", async () => {
-  for (const [opts, re] of [[{ missing: "install" }, /Antigravity 还没安装/], [{ fail: "not signed in: run agy to sign in" }, /Antigravity 还没登录.*运行 agy 登录/], [{ fail: "quota exhausted" }, /Antigravity 没有接上命令栏，所以没切换。 \(quota exhausted\)/]]) {
+  for (const [opts, re] of [[{ missing: "install" }, /Antigravity 还没安装/], [{ fail: "not signed in: run agy to sign in" }, /Antigravity 还没登录.*运行 agy 登录/], [{ fail: "authentication failed or timed out" }, /Antigravity 还没登录.*运行 agy 登录/], [{ fail: "quota exhausted" }, /Antigravity 没有接上命令栏，所以没切换。 \(quota exhausted\)/]]) {
     const runs = makeRuns({ decider: "auto" });
     fakeAgy(runs, opts);
     const t0 = Date.now();

@@ -15,7 +15,7 @@ const BIN = resolve(fileURLToPath(new URL("../../bin/openskydive.js", import.met
 export const ATTACH_MS = 120_000;
 const RESUME_MS = 30000; // a new session: start-up turn plus attach, about 4 s; more on a cold start
 // Words of a failed start-up that mean the agent is not signed in.
-const LOGIN = /not (signed|logged) in|sign in|log ?in|unauthenticated|unauthori[sz]ed|credential|oauth|\b401\b/i;
+const LOGIN = /not (signed|logged) in|sign in|log ?in|authenticat|unauthori[sz]ed|credential|oauth|\b401\b/i;
 
 export class AgentDecider {
   // name: what the user calls it; isBridge(b): its bridge; ready(): {ok} or {missing}; launch: the openskydive args.
