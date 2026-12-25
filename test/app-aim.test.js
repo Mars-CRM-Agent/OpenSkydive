@@ -9,6 +9,7 @@ import { Engine } from "../src/engine.js";
 import { aimRun } from "../src/agent/aim.js";
 import { AppMemory } from "../src/apps/memory.js";
 import { Thread } from "../src/agent/thread.js";
+import { onlyAsksScreen } from "../src/apps/words.js";
 import { APPS, fakeDesk, inventory } from "./fake-apps.js";
 
 const say = (s) => [text(s)];
@@ -43,6 +44,14 @@ test("app \"front\" in a call is the app the user has in front", async () => {
   const full = await go([use("press_key", { app: "com.example.orca", key: "ctrl+cmd+f" }), say("Done.")], "放大一点，现在太小了", { desk: fakeDesk("org.example.escrcpy") });
   assert.match(results(full.llm.requests[1]), /full screen is for the app the user has in front \(front\)/);
   assert.doesNotMatch(results(full.llm.requests[1]), /escrcpy/i);
+});
+
+test("a question about the screen changes nothing, and is not told how to make a window larger", async () => {
+  const { llm } = await go([use("press_key", { app: "front", key: "ctrl+cmd+f" }), use("open_app", { app: "com.tencent.xinWeChat" }, "c2"), say("浏览器。")], "现在屏幕上是什么？", { desk: fakeDesk("com.google.Chrome") });
+  assert.doesNotMatch(JSON.stringify(llm.requests[0].messages.filter((m) => m.role !== "system")), /ctrl\+cmd\+f|全屏/);
+  assert.equal(results(llm.requests[2]).match(/only asks what is on the screen/g)?.length, 2);
+  for (const s of ["我现在屏幕上是什么", "桌面上有哪些窗口", "What's on my screen right now?", "what apps are open now"]) assert.ok(onlyAsksScreen(s), s);
+  for (const s of ["看看屏幕上有什么，然后打开微信", "屏幕上那个是什么，点一下", "把桌面上的什么都关掉", "what is on the screen? click it", "现在几点了"]) assert.ok(!onlyAsksScreen(s), s);
 });
 
 test("a made-up app id gets the real one, and nothing is opened", async () => {
