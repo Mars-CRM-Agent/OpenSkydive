@@ -8,7 +8,7 @@ import { isNote, limitOf, printShare } from "./check.js";
 import { decodePng } from "../executor/native/png.js";
 
 const MIN_TEXT = 4.5, MIN_LINE = 3, DARK = 0.18;
-const CROSSED = 0.25; // of a line may run over letters, whose colour is not the page's
+const CROSSED = 0.25; // of a line may run over letters, of an answer over its blank's own line: neither is the page's colour
 // The least a mark on a page and a sentence beside it are drawn at, in points (the 2.6 and 14.4 of before were thin and small).
 const LINE_WIDTH = 3.4, NOTE_SIZE = 16;
 const PLATE = { light: "#FFFFFF", dark: "#1C1C1E" }, EDGE = { "#FFFFFF": "#C7C7CC", "#1C1C1E": "#48484A" };
@@ -96,7 +96,7 @@ export function makeLegible(look, paths, texts, { figure = new Set() } = {}) {
   const all = [...inks.values()];
   for (const t of texts) {
     const page = pageAt(look, img, inBox(bounds(textCorners(t)), 3 * k));
-    all.push({ min: middle(page) < DARK ? 7 : MIN_TEXT, color: t.color, page, paths: [], texts: [t] });
+    all.push({ min: middle(page) < DARK ? 7 : MIN_TEXT, color: t.color, page, paths: [], texts: [t], ...(t.seated && { skip: CROSSED }) });
   }
   for (const m of all) if (m.texts[0]?.plate || (patterned(m.page) && !m.texts[0]?.seated)) {
     const base = middle(m.page) < DARK ? PLATE.dark : PLATE.light;
