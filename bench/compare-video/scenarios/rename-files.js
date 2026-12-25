@@ -46,7 +46,8 @@ async function closeFinderWindows() {
 }
 
 // Other Finder windows (the user's own, e.g. a Downloads list behind the photos window on the MBP, 2026-12-25) are
-// minimised for the take and restored by reset: their file names are the user's.
+// moved left of the recorded region and minimised for the take, and put back by reset: their file names are the
+// user's. Moving them matters: a Finder activation during the run brought a minimised window back (rep 2).
 const minimiseOthers = async () => {
   const out = await applescript(`tell application id "com.apple.finder"
     set ids to {}
@@ -56,7 +57,11 @@ const minimiseOthers = async () => {
         if POSIX path of (target of w as alias) starts with ${asq(DIR)} then set mine to true
       end try
       if not mine then
-        set end of ids to (id of w as text)
+        set b to bounds of w
+        set end of ids to ((id of w as text) & ":" & (item 1 of b) & ":" & (item 2 of b) & ":" & (item 3 of b) & ":" & (item 4 of b))
+        set wd to (item 3 of b) - (item 1 of b)
+        if wd > 860 then set wd to 860
+        set bounds of w to {0, item 2 of b, wd, item 4 of b}
         set collapsed of w to true
       end if
     end repeat
@@ -66,9 +71,12 @@ const minimiseOthers = async () => {
   return String(out).trim().split(",").filter(Boolean);
 };
 async function restoreOthers() {
-  for (const id of loadState(ID)?.minimised ?? []) {
+  for (const entry of loadState(ID)?.minimised ?? []) {
+    const [id, ...b] = String(entry).split(":").map(Number);
+    const bounds = b.length === 4 ? `\n      set bounds of w to {${b.join(", ")}}` : "";
     await applescript(`tell application id "com.apple.finder" to try
-      set collapsed of (first Finder window whose id is ${Number(id)}) to false
+      set w to (first Finder window whose id is ${id})
+      set collapsed of w to false${bounds}
     end try`).catch(() => {});
   }
 }
