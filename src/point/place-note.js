@@ -69,9 +69,9 @@ const mid = (r) => r.y + r.h / 2;
 // Do two boxes share a good part of their height, so that one reads as on the line of the other?
 const level = (a, b) => Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.3 * Math.min(a.h, b.h);
 const meetsX = (r, by) => r.x < by.x + by.w && r.x + r.w > by.x;
-// The printed lines a mark is on (an underline lies below its own) and their span with it.
+// The printed lines a mark is on (an underline lies below its own, a note's own place just past the end of it) and their span with it.
 function lineOf(by, rows) {
-  const own = rows.filter((r) => meetsX(r, by) && mid(r) < by.y + by.h && by.y - mid(r) < r.h * 1.3), on = [by, ...own];
+  const own = rows.filter((r) => meetsX(r, { x: by.x - r.h, w: by.w + 2 * r.h }) && mid(r) < by.y + by.h && by.y - mid(r) < r.h * 1.3), on = [by, ...own];
   return { own, y0: Math.min(...on.map((r) => r.y)), y1: Math.max(...on.map((r) => r.y + r.h)) };
 }
 
@@ -104,14 +104,15 @@ const astray = (b, rows, { own, y0, y1 }) => own.length > 0 && !(b.y < y1 && b.y
 const FAR = 120; // points from its mark at which words no longer read as belonging to it
 // How far a box is from a mark and the printed line it is on: the end of a long marked line is beside the mark.
 const fromLine = (b, by, own) => Math.min(...[by, ...own].map((r) => gap(b, r)));
-// A page with no free place at all: the words go on a plate (legible.js) right by their mark, over as little print as
-// can be, never over the marked words or another mark.
-function onPlate(look, t, by, others, area, k) {
+
+// A page with no free place, or none near: the words go on a plate (legible.js) right by their mark, over as little print
+// as can be, never over the marked words or another mark. print: printed words' boxes that it must keep off, if any.
+function onPlate(look, t, by, others, area, k, { print = [], alone = false } = {}) {
   const size = r1(Math.max(t.size, 16 * k)), m = 20 * k, lines = wrapLines(t.lines, size, Math.min(WIDEST * size, (area.x1 - area.x0) * 0.6));
   const w = Math.max(...lines.map((l) => textWidth(l, size))), h = lines.length * size * LINE;
-  const spots = [[by.x, by.y + by.h + m], [by.x, by.y - h - m], [by.x + by.w + m, by.y], [by.x - w - m, by.y]].map(([x, y]) => ({ x: Math.min(Math.max(x, area.x0 + m), area.x1 - w - m), y, w, h }));
+  const spots = [...(alone ? [[by.x, by.y]] : []), [by.x, by.y + by.h + m], [by.x, by.y - h - m], [by.x + by.w + m, by.y], [by.x - w - m, by.y]].map(([x, y]) => ({ x: Math.min(Math.max(x, area.x0 + m), area.x1 - w - m), y, w, h }));
   const meets = (a, b) => gap({ x: a.x - m / 3, y: a.y - m / 3, w: a.w + m * 0.66, h: a.h + m * 0.66 }, b) === 0;
-  const ok = spots.filter((p) => p.y >= area.y0 + m && p.y + h <= area.y1 - m && p.x >= area.x0 && ![by, ...others].some((o) => meets(p, o)));
+  const ok = spots.filter((p) => p.y >= area.y0 + m && p.y + h <= area.y1 - m && p.x >= area.x0 && ![...(alone ? [] : [by]), ...others].some((o) => meets(p, o)) && !print.some((o) => gap({ x: p.x - 9 * k, y: p.y - 6 * k, w: p.w + 18 * k, h: p.h + 12 * k }, o) === 0));
   const best = ok.sort((a, b) => inkShare(look, a) - inkShare(look, b))[0];
   return best ? { ...best, size, lines } : null;
 }
@@ -155,8 +156,9 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     if (t.seated || t.label) continue;
     const b = boxes.find((x) => x.item === t.item), it = items[t.item] ?? {};
     if (!b) continue;
-    const only = marks.length === 1 && it.note ? marks[0] : null, mark = boxes.find((x) => x.item === it.beside) ?? boxes.find((x) => x.item === only) ?? b;
-    const rows = print ?? [], aimed = pointedAt(mark.item, paths, items, rows, k), line = aimed ?? lineOf(mark, rows), by = aimed ? around(mark, aimed.own[0]) : mark, must = it.free || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t);
+    const apartFrom = t.asked && it.beside == null && gap(b, t.asked) > FAR * k;
+    const only = marks.length === 1 && it.note ? marks[0] : null, mark = boxes.find((x) => x.item === it.beside) ?? (it.about ? b : boxes.find((x) => x.item === only) ?? t.asked ?? b);
+    const rows = print ?? [], aimed = pointedAt(mark.item, paths, items, rows, k), line = aimed ?? lineOf(mark, rows), by = aimed ? around(mark, aimed.own[0]) : mark, must = it.free || apartFrom || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t);
     const others = [...paths.filter((p) => p.item !== t.item).map(strokeBox), ...texts.filter((o) => o !== t && !(items[o.item]?.free && !out.placed.includes(o.item + 1))).map((o) => bounds(textCorners(o))),
       ...(t.off ? [t.off] : []), ...(look.own ?? []).map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
     // Written on free paper, but far past the end of the one marked line (macOS, 2026-12-26), or level with another line and
@@ -196,6 +198,11 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     }
     // Only to the marked line itself: nearer but beside other lines, it would read as about those.
     if (loose && !(best && best.y < line.y1 && best.y + best.h > line.y0 && fromLine(best, by, line.own) < (stray ? FAR * k : fromLine(b, by, line.own) / 2))) continue;
+    // Free, but far from its mark, while nothing is printed round the mark (a picture, a pattern): a plate there says more.
+    if (best && !loose && print && area && (it.beside != null || it.free || it.note) && gap(best, by) > FAR * k) {
+      const close = onPlate(look, t, by, others, area, k, { print, alone: mark === b || mark === t.asked });
+      if (close) { best = close; t.plate = true; }
+    }
     if (!best && (it.beside != null || isNote(t)) && area) { best = onPlate(look, t, by, others, area, k); t.plate = !!best; }
     if (!best) { out.stuck.push(t.item + 1); continue; }
     Object.assign(t, { x: r1(best.x), y: r1(best.y), size: best.size, lines: best.lines });
@@ -203,4 +210,14 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     out.placed.push(t.item + 1);
   }
   return out;
+}
+
+/** A note that found room only far from the words it is about gets a line under them, in its colour. at: an item's box on the screen. */
+export function tieNotes(texts, items, at, k = 1) {
+  return texts.flatMap((t) => {
+    const b = items[t.item]?.about && at(items[t.item].about);
+    if (!b || t.plate || gap(bounds(textCorners(t)), b) <= FAR * k) return [];
+    const y = b.y + b.h + 2 * k;
+    return [{ pts: [[b.x, y], [b.x + b.w, y]].map((p) => p.map(r1)), color: t.color, width: 2.6 * k, item: t.item }];
+  });
 }
