@@ -5,7 +5,7 @@
 import { closeWindow, pressStatusItem } from "../lib/ax.js";
 import { applescript } from "../lib/sh.js";
 import { isRunning, launch, quit, windows } from "../lib/mac.js";
-import { run, until } from "../lib/sh.js";
+import { run, tryRun, until } from "../lib/sh.js";
 
 export const OSD = "fun.brezza.openskydive.app";
 export const CHATGPT = "com.openai.codex";
@@ -35,13 +35,22 @@ export async function closeOsdBar() {
 // The ChatGPT window's Skydive button, pressed by accessibility. It is a toggle whose label
 // ("Open Skydive" / "Hide Skydive") does not always match the launcher (measured 2026-12-17: it
 // read "Open Skydive" while the launcher was on screen), so the launcher window decides.
+// A Safari web app named ChatGPT (~/Applications/ChatGPT.app) makes `--app ChatGPT` ambiguous, and the
+// desktop app keeps hidden windows too, so the button is looked up per window of the desktop app's process.
+async function chatgptWindows() {
+  const pids = new Set(String(await tryRun("pgrep", ["-f", "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT"]) ?? "").split(/\s+/).filter(Boolean).map(Number));
+  const list = JSON.parse(await run("agent-desktop", ["list-windows", "--app", "ChatGPT"], { timeout: 30000 }));
+  return (list?.data ?? []).filter((w) => pids.has(w.pid)).map((w) => w.id);
+}
 async function toggleSkydive() {
-  for (const name of ["Open Skydive", "Hide Skydive"]) {
-    const found = JSON.parse(await run("agent-desktop", ["find", "--name", name, "--app", "ChatGPT"], { timeout: 30000 }));
-    const ref = found?.data?.matches?.[0]?.ref_id;
-    if (!ref) continue;
-    await run("agent-desktop", ["click", ref], { timeout: 30000 });
-    return true;
+  for (const id of await chatgptWindows()) {
+    for (const name of ["Open Skydive", "Hide Skydive"]) {
+      const found = JSON.parse((await tryRun("agent-desktop", ["find", "--name", name, "--window-id", id], { timeout: 30000 })) ?? "{}");
+      const ref = found?.data?.matches?.[0]?.ref_id;
+      if (!ref) continue;
+      await run("agent-desktop", ["click", ref], { timeout: 30000 });
+      return true;
+    }
   }
   throw new Error("no Skydive button in the ChatGPT window");
 }

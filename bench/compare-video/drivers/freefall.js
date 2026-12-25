@@ -18,11 +18,13 @@ import { applescript, cliclick, run, sleep, tryRun, until } from "../lib/sh.js";
 import { typeLiteral } from "../lib/typing.js";
 import { answerConfirmations } from "../lib/confirm.js";
 
-const BRAIN_PORT = 8765;
-const brainUp = () => new Promise((ok) => {
-  const s = net.connect(BRAIN_PORT, "127.0.0.1", () => { s.destroy(); ok(true); });
+// The brain listens where Freefall's brainURL points (default 8765). On a Mac where another program
+// holds 8765 the URL is moved (Settings > Brain), so the port is read from it, never assumed.
+const brainPort = async () => Number((await tryRun("defaults", ["read", FREEFALL, "brainURL"]))?.match(/:(\d+)\//)?.[1]) || 8765;
+const brainUp = async () => { const port = await brainPort(); return new Promise((ok) => {
+  const s = net.connect(port, "127.0.0.1", () => { s.destroy(); ok(true); });
   s.on("error", () => ok(false));
-});
+}); };
 const readSee = async () => (await tryRun("defaults", ["read", FREEFALL, "seeFreefall"])) ?? null;
 
 async function restartWith(value) {
@@ -57,7 +59,7 @@ export default {
     this.see = await readSee();
     if (this.see !== "1") await restartWith("1");
     else if (!(await isRunning(FREEFALL))) await launch(FREEFALL);
-    if (!(await until(brainUp, { timeout: 60000, every: 500 }))) throw new Error("Freefall's brain did not start on port 8765");
+    if (!(await until(brainUp, { timeout: 60000, every: 500 }))) throw new Error(`Freefall's brain did not start on port ${await brainPort()}`);
   },
 
   async start(instruction, { submit = true } = {}) {
