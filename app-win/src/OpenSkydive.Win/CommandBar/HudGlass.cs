@@ -30,12 +30,10 @@ static class HudGlass
     public static Brush TintBrush() => new SolidColorBrush(Tint);
 
     /// <summary>
-    /// Tint used on the DWM blur backdrop while dragging so the bar's lightness stays close to stationary liquid glass
-    /// (<see cref="LiquidGlassLook.BarTint"/> / <see cref="LiquidGlassLook.ReadingTint"/>) instead of jumping to the
-    /// darker 0.78 fallback tint.
+    /// What a glass shape shows while it is dragged: nothing of its own, so the live blur under it shows, tinted by
+    /// <see cref="HudBackdrop"/> to the glass's current tint. Clear, not null, so the shape still takes the press.
     /// </summary>
-    static Brush DragTintBrush(bool reading) => new SolidColorBrush(Color.FromArgb(
-        (byte)Math.Round((reading ? LiquidGlassLook.ReadingTint : LiquidGlassLook.BarTint) * 255), 41, 41, 41));
+    static Brush DragFill() => new SolidColorBrush(Color.FromArgb(0, 41, 41, 41));
 
     /// <summary>The glass fill of a shape of this corner radius: refractive liquid glass, or the plain tint over the blur.</summary>
     static Brush Fill(FrameworkElement element, double radius, bool bare, bool reading)
@@ -123,15 +121,15 @@ static class HudGlass
     public static void SetSuspended(UIElement root, bool suspended, double rasterScale = 0)
     {
         var xamlRoot = root.XamlRoot;
-        foreach (var (weak, _, reading) in registered)
+        foreach (var (weak, _, _) in registered)
         {
             if (!weak.TryGetTarget(out var el) || (xamlRoot is not null && el.XamlRoot != xamlRoot)) continue;
             if (suspended)
             {
                 if (el is Panel p && p.Background is WinUI.Composition.Hlsl.LiquidGlassBrush pb)
-                { suspendedBrushes.AddOrUpdate(el, pb); p.Background = DragTintBrush(reading); }
+                { suspendedBrushes.AddOrUpdate(el, pb); p.Background = DragFill(); }
                 else if (el is Ellipse e && e.Fill is WinUI.Composition.Hlsl.LiquidGlassBrush eb)
-                { suspendedBrushes.AddOrUpdate(el, eb); e.Fill = DragTintBrush(reading); }
+                { suspendedBrushes.AddOrUpdate(el, eb); e.Fill = DragFill(); }
             }
             else if (suspendedBrushes.TryGetValue(el, out var saved))
             {
@@ -148,7 +146,7 @@ static class HudGlass
             if (suspended)
             {
                 if (s.BodyBrush is WinUI.Composition.Hlsl.LiquidGlassBrush sb)
-                { suspendedBrushes.AddOrUpdate(s, sb); s.BodyBrush = DragTintBrush(reading: false); }
+                { suspendedBrushes.AddOrUpdate(s, sb); s.BodyBrush = DragFill(); }
             }
             else if (suspendedBrushes.TryGetValue(s, out var saved))
             {
