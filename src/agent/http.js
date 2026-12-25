@@ -38,6 +38,7 @@
 // and POSTs that are not application/json (no CORS-simple form posts).
 
 import { assertCanRun } from "./permgate.js";
+import { startScheduled, steerScheduled } from "./sched.js";
 import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict, stripEcho, ECHO_MS } from "./voicecmd.js";
 import { withBuiltinNames } from "../voice/names.js";
@@ -77,7 +78,7 @@ export async function agentRoute(req, res, url, runs) {
       if (body.thread !== undefined && body.thread !== "continue" && body.thread !== "new") throw new Error('thread must be "continue" or "new"');
       const gate = await assertCanRun(runs, body.provider, undefined, body.instruction);
       const context = await withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log);
-      const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
+      const run = await startScheduled(runs, body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
     }
     if (url.pathname === "/agent/task") {
@@ -93,7 +94,7 @@ export async function agentRoute(req, res, url, runs) {
     if (url.pathname === "/agent/steer") {
       await assertCanRun(runs, runs.runs.get(body.run_id)?.provider, undefined, body.text);
       const context = await withPointShots(runs.rt?.points, body.text, body.context, runs.rt?.log);
-      const run = runs.steer(body.run_id, body.text, context);
+      const run = await steerScheduled(runs, body.run_id, body.text, context); // sched.js: beside or in order (agent.concurrent)
       return run ? json(res, 200, { run_id: run.id, thread_id: run.threadId }) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/stop") {
