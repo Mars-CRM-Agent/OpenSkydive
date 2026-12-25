@@ -150,15 +150,15 @@ test("both platforms localize the silent-speech and re-speak copy in en, zh-Hans
   }
 });
 
-// The no-words hint and its Settings button are new UI waiting for release approval: off by default on both
-// platforms, so a take with sound but no words keeps listening as in 0.1.48 unless an installed local model can
-// take over. OPENSKYDIVE_VOICE_NO_WORDS_HINT=1 turns it on for checks and captures.
-test("the no-words hint is off by default on both platforms", () => {
+// The no-words hint and its Settings button were approved for release on 2026-12-25: on by default on both platforms.
+// OPENSKYDIVE_VOICE_NO_WORDS_HINT=0 turns it off, so a take with sound but no words keeps listening as in 0.1.48 unless
+// an installed local model can take over.
+test("the no-words hint is on by default on both platforms, and the switch can still turn it off", () => {
   const winHint = body(win("CommandBar/SpeechTrouble.cs"), "public static class NoWordsHint", "\n}\n");
-  assert.match(winHint, /const bool Default = false;/);
+  assert.match(winHint, /const bool Default = true;/);
   assert.match(winHint, /OPENSKYDIVE_VOICE_NO_WORDS_HINT/);
   const macHint = body(mac("SpeechInput+Pause.swift"), "enum NoWordsHint", "\n}\n");
-  assert.match(macHint, /private static let defaultOn = false/);
+  assert.match(macHint, /private static let defaultOn = true/);
   assert.match(macHint, /OPENSKYDIVE_VOICE_NO_WORDS_HINT/);
 });
 

@@ -197,7 +197,7 @@ public sealed partial class VoiceInput : IDisposable
             onNoWords = null;
             if (InstalledModel() is null && !NoWordsHint.On)
             {
-                // The hint is not released yet (NoWordsHint): this take keeps listening, as before issue #136.
+                // The hint switched off (NoWordsHint): this take keeps listening, as before issue #136.
                 CrashLog.Write($"voice: Windows speech produced no words after {elapsed:0.0} s; no local model installed, hint off", null);
                 return;
             }

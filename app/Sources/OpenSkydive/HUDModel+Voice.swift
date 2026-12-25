@@ -164,7 +164,7 @@ extension HUDModel {
             listen()
             return
         }
-        // The hint is not released yet (NoWordsHint): keep listening, as before issue #136.
+        // The hint switched off (OPENSKYDIVE_VOICE_NO_WORDS_HINT=0): keep listening, as before issue #136.
         if !NoWordsHint.on { listen(); return }
         isListening = false
         pointMarks.end()

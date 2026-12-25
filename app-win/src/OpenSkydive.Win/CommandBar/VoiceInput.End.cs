@@ -66,7 +66,7 @@ public sealed partial class VoiceInput
         localAsr?.Dispose(); localAsr = null;
         winAsr?.Dispose(); winAsr = null;
         sapiAsr?.Dispose(); sapiAsr = null;
-        // The hint is not released yet (NoWordsHint): with it off, such a take ends as before issue #136.
+        // With the hint switched off (NoWordsHint), such a take ends as before issue #136.
         var hadSilentSpeech = NoWordsHint.On && error is null && !wasCanceled && wasFinishing && !streamingUtterances && silentWatch.HadSpeech(DateTime.UtcNow) && string.IsNullOrEmpty(latest);
         silentWatch.Reset(enabled: false);
         onNoWords = null;

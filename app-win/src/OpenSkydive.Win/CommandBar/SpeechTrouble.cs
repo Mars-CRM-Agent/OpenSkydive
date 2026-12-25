@@ -19,13 +19,13 @@ public enum SpeechTrouble
 }
 
 /// <summary>
-/// The no-words hint and its button to Settings › Voice (issue #136) are new UI that is not released yet: off unless
-/// OPENSKYDIVE_VOICE_NO_WORDS_HINT=1. While off, a take with sound but no words keeps listening as before, and only
-/// the switch to an installed local model applies. Turning it on for everyone is a change of <see cref="Default"/>.
+/// The no-words hint and its button to Settings › Voice (issue #136): on for everyone (founder-approved 2026-12-25);
+/// OPENSKYDIVE_VOICE_NO_WORDS_HINT=0 turns it off for checks. While off, a take with sound but no words keeps listening
+/// as in 0.1.48, and only the switch to an installed local model applies.
 /// </summary>
 public static class NoWordsHint
 {
-    const bool Default = false;
+    const bool Default = true;
 
     public static bool On => Environment.GetEnvironmentVariable("OPENSKYDIVE_VOICE_NO_WORDS_HINT") switch
     {
