@@ -7,6 +7,7 @@
 //   the printed line it was drawn on, from the first to the last word it covers.
 // Items on axes, and circles far from any word, keep their coordinates.
 import { emptyBrackets, gridBrackets } from "./snap-bracket.js";
+import { figureCorners, namesCorner } from "./figure-letters.js";
 import { findLoose } from "./snap-loose.js";
 import { findApprox, mergeUnderlines, rowBoxes, wholeSentence } from "./snap-sentence.js";
 import { missingChoice } from "./snap-option.js";
@@ -101,6 +102,7 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
   const seq = all.filter(inWin), flatOf = (ts) => (ts.every((t) => seq.includes(t)) ? seq : null);
   const out = [], snapped = [], spans = [];
   const segmentsOf = (parts) => parts.map((p) => { const yy = toItemY(p.y + p.h + Math.max(2, p.h * 0.12)); return [[toItem(p.x), yy], [toItem(p.x + p.w), yy]]; });
+  const corners = figureCorners(items);
   items.forEach((it, i) => {
     if (!it || typeof it !== "object" || it.on === "axes") return out.push(it);
     const placed = fin(it.x) && fin(it.y);
@@ -195,7 +197,7 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       return;
     }
     // A choice letter written as the answer goes in its question's empty brackets nearby.
-    if ((it.type ?? "text") === "text" && placed && /^\s*[A-H]\s*$/.test(String(it.text ?? ""))) {
+    if ((it.type ?? "text") === "text" && placed && /^\s*[A-H]\s*$/.test(String(it.text ?? "")) && !namesCorner(it, corners, fin(it.size) ? it.size : 16)) {
       const size = fromItem(fin(it.size) ? it.size : 16);
       const bx = fromItem(it.x) + size * 0.3, by = fromItemY(it.y) + size * 0.6, reach = Math.max(160, size * 8);
       // The brackets the words give, then their own ink: the words' line is as tall as a stacked fraction on it, so a
