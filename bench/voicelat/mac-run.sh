@@ -15,10 +15,10 @@ export PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH
 mkdir -p $OUT
 SOCK=${VL_SOCK:-/tmp/osd-voicelat.sock}; [[ -z ${VL_SOCK:-} ]] && pgrep -x OSDNative >/dev/null && SOCK=$HOME/.local/state/openskydive/native.sock
 # Every take starts from the same screen, whichever arm ran before it: the Finder window in front shows the home
-# folder (not Downloads), Safari's front tab is not the weather search and System Settings shows Displays (not
+# folder and no Finder window shows Downloads, Safari's front tab is not the weather search and System Settings shows Displays (not
 # Sound). All open in the background.
 prep() { case $1 in
-  finder) open -g "$HOME" ;;
+  finder) osascript -e 'tell application "Finder" to repeat with w in (get every Finder window)' -e 'if name of w is in {"Downloads", "下载"} then close w' -e 'end repeat' >/dev/null 2>&1; open -g "$HOME" ;;  # no window left on Downloads
   search) open -g -a Safari "https://example.com/" ;;
   settings) open -g "x-apple.systempreferences:com.apple.Displays-Settings.extension" ;;
 esac; sleep 1; }
