@@ -148,6 +148,21 @@ offering the free model. Signing in grants the account's own trial as before; th
 command bar's credits strip shows the free credits left from the first one spent, with Sign in in place of Top up and
 Plans. A user who set up their own model (above) keeps it while free credits are left.
 
+### Unfinished task refunds
+
+When a signed-in task ends unfinished (the model reports it could not finish, the completion check fails, or an error
+ends the run), the service asks `POST /api/openskydive/refund {task, calls}` once the run's receipts are in, and the
+server returns the credits those calls cost up to the account's daily cap (`src/agent/refund.js`). Tasks stopped by the
+user, and runs paused at their step or credit budget that "continue" resumes from, are not refunded.
+
+Signed-out free credits are never refunded: the service sends no refund request without a device token, and the server
+rejects `osa_…` install tokens on `POST /api/openskydive/refund` with 401 `unauthorized`. When a signed-out task that
+used free credits ends under those same failure conditions (not stopped by the user, not paused, not `free_used`),
+`runBilling` (`src/agent/receipts.js`) marks `billing.refund: "sign_in"`: both macOS and Windows apps keep the failure
+details, tell the user that signing in refunds unfinished tasks and grants new accounts a 30-day 2,000-credit free
+trial, and show the Sign in button on the output card. Signed-in runs, user stops, paused runs, own-model runs, and
+external MCP calls never show this prompt.
+
 ## No model setup
 
 Signing in is the whole model setup (founder 2026-12-18): from the first task after sign-in the command bar plans on
@@ -397,7 +412,9 @@ answers `setupComplete`, `serverContent`, `toolCall`, `toolCallCancellation`, `g
 `sessionResumptionUpdate`. Refusals come after the upgrade as a close frame with code 4000 + the HTTP status and the
 message to show as its reason: 4401 sign in again, 4402 no plan or credits used up (the task ends with code
 `no_plan`), 4403 an API key, 4503 unavailable. Each generation is billed in credits as it completes, as a usage row
-named `Mars-Live 1.0`; a session that uses up the period's credits is closed with 4402.
+named `Mars-Live 1.0`; a session that uses up the period's credits is closed with 4402. A server update closes an open
+session with 1012 (1013 asks to try again); the planner then opens one new session with the run so far and asks the same
+turn again (`src/agent/realtime.js` `turn`), so the task goes on. Credits already billed stay billed once.
 
 ## Deleting your data or your account
 
@@ -430,6 +447,12 @@ Off until the user sends logs. Each upload is one action the user starts in Sett
 sheet that lists what goes out: the service log (`openskydive.log`, last 2 MB), the MCP call log, the
 `doctor` report, the app and macOS versions, and an optional note. Screenshots and accessibility trees are
 never sent. The answer's `id` is what the user quotes to support.
+
+When a tool of the built-in agent fails, the service log names the error class, the helper call and stage
+(`ax`, `frame`, `png`, `ocr`, `hash` or an input op) and the helper's message, with window titles, file
+names, paths, quoted text (typed input) and non-English text cut out (`src/agent/faildiag.js`). From a path or an
+unclosed quote on, the message is dropped but for Windows error codes (`0x…`); a file name drops all of it. The usage
+log keeps the class only.
 
 ## Usage log
 

@@ -12,12 +12,15 @@ enum AgentEvent {
     case step(runID: String?, agentID: String?, agent: String?, app: String?, action: String?, label: String?, point: CGPoint?)
     case text(runID: String?, delta: String)
     /// `code`: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).
-    case final(runID: String?, ok: Bool, text: String, code: String? = nil)
+    case final(runID: String?, ok: Bool, text: String, code: String? = nil, offerSignIn: Bool = false)
     /// Spoken feedback: the live-video planner's own voice (src/agent/voiceout.js, AgentClient+Speech.swift).
     case voice(VoiceChunk)
     /// What the planner drew on screen (mark_screen, src/point/mark.js): global points, shown for `seconds`; no strokes
     /// is a numbered ring at `point`, else red pen strokes (a box, an arrow, an underline, freehand).
     case mark(runID: String?, point: CGPoint, label: String?, seconds: Double, strokes: [[CGPoint]])
+    /// The screen board (mark_screen items, src/point/board-mark.js): a drawing kept until cleared; `clear` wipes the board
+    /// first (alone, with no drawing: just wipes it).
+    case board(runID: String?, drawing: BoardDrawing?, clear: Bool)
 }
 
 /// `refused`: the service will not start it until the user acts; "permission" is a hosted run while the macOS helper
@@ -143,6 +146,13 @@ struct AgentClient {
                          label: (o["label"] ?? o["description"]) as? String, point: point(o))
         case "text", "delta":
             return .text(runID: run, delta: (o["delta"] ?? o["text"]) as? String ?? "")
+        case "mark" where o["shape"] as? String == "board":
+            // GET /events replays recent events to a new connection: a board drawn before this app connected belongs
+            // to a page that may have moved since, so only a fresh one (the service stamps t in ms) is drawn.
+            if let t = o["t"] as? Double, Date().timeIntervalSince1970 - t / 1000 > 15 { return nil }
+            let drawing = (o["board"] as? [String: Any]).flatMap(BoardDrawing.init(json:))
+            let clear = o["clear"] as? Bool ?? false
+            return drawing == nil && !clear ? nil : .board(runID: run, drawing: drawing, clear: clear)
         case "mark":
             guard let p = point(o) else { return nil }
             let strokes = (o["strokes"] as? [[[Double]]] ?? []).map { $0.compactMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil } }.filter { $0.count >= 2 }
@@ -163,6 +173,7 @@ struct AgentClient {
                 : (o["text"] ?? o["answer"]) as? String ?? ""
             let ok = o["ok"] as? Bool ?? true
             let billing = o["billing"] as? [String: Any]
+            AppLanguage.lastAnswer = o["lang"] as? String
             return AppLanguage.answering(o["lang"] as? String) { finalEvent(o, run: run, code: code, text: text, ok: ok, billing: billing) }
         default:
             return nil
@@ -175,7 +186,8 @@ struct AgentClient {
         let said = ["no_model", "no_plan", "no_agent"].contains(code ?? "")
             ? ([text] + (billing.map { CloudFallbackText.credits($0, before: true) } ?? [])).joined(separator: " ")
             : CloudFallbackText.wrap(text, ok: ok, fallback: o["fallback"] as? [String: Any], billing: billing)
-        return .final(runID: run, ok: ok, text: said, code: code)
+        let offerSignIn = (billing?["refund"] as? String) == "sign_in"
+        return .final(runID: run, ok: ok, text: said, code: code, offerSignIn: offerSignIn)
     }
 
     private static func point(_ o: [String: Any]) -> CGPoint? {
@@ -193,7 +205,7 @@ struct AgentClient {
 extension AgentEvent {
     var runID: String? {
         switch self {
-        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _), .mark(let r, _, _, _, _): return r
+        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _, _), .mark(let r, _, _, _, _), .board(let r, _, _): return r
         case .voice(let v): return v.runID
         }
     }

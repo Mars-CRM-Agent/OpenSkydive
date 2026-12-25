@@ -3,11 +3,12 @@
 // run the live e2e scripts in this folder. Extra arguments go to node --test.
 // All test subprocesses share a per-run temporary directory that is removed on exit or signal so
 // individual tests calling mkdtempSync(join(tmpdir(), "osd-...")) never leak into the host TMPDIR.
+// Every test process also loads test/no-real-apps.js: a test that tries to start a real app fails the run.
 import { spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const extra = process.argv.slice(2);
@@ -23,9 +24,12 @@ const cleanup = () => {
   } catch {}
 };
 
+const realApps = join(runTmp, "real-apps.log");
+const guard = `--import=${pathToFileURL(join(here, "no-real-apps.js")).href}`;
+const nodeOptions = [process.env.NODE_OPTIONS, guard].filter(Boolean).join(" ");
 const child = spawn(process.execPath, ["--test", ...extra, ...files], {
   stdio: "inherit",
-  env: { ...process.env, TMPDIR: runTmp, TMP: runTmp, TEMP: runTmp },
+  env: { ...process.env, TMPDIR: runTmp, TMP: runTmp, TEMP: runTmp, NODE_OPTIONS: nodeOptions, OSD_REAL_APP_LOG: realApps },
 });
 
 const onSignal = (sig) => {
@@ -39,7 +43,12 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, onSignal);
 
 child.on("exit", (code, signal) => {
   for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.off(sig, onSignal);
+  const launched = existsSync(realApps) ? readFileSync(realApps, "utf8") : "";
   cleanup();
+  if (launched) {
+    console.error(`\nnpm test: a unit test tried to start a real app (test/no-real-apps.js):\n\n${launched}`);
+    process.exit(1);
+  }
   if (signal) process.exit(signal === "SIGINT" ? 130 : signal === "SIGHUP" ? 129 : 143);
   process.exit(code ?? 1);
 });

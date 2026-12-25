@@ -7,13 +7,13 @@ namespace OpenSkydive.CommandBar;
 
 public readonly record struct ScreenPoint(double X, double Y);
 
-public abstract record AgentEvent(string? RunId)
+public abstract partial record AgentEvent(string? RunId)
 {
     public sealed record Status(string? RunId, string State, string? Message) : AgentEvent(RunId);
     public sealed record Step(string? RunId, string? AgentId, string? Agent, string? App, string? Action, string? Label, ScreenPoint? Point) : AgentEvent(RunId);
     public sealed record Text(string? RunId, string Delta) : AgentEvent(RunId);
     /// <summary><paramref name="Code"/>: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).</summary>
-    public sealed record Final(string? RunId, bool Ok, string Result, string? Code = null) : AgentEvent(RunId);
+    public sealed record Final(string? RunId, bool Ok, string Result, string? Code = null, bool OfferSignIn = false) : AgentEvent(RunId);
     /// <summary>Spoken feedback: the live-video planner's own voice (src/agent/voiceout.js), sent live, never replayed.
     /// One of: <paramref name="Audio"/> (PCM16 LE mono at <paramref name="Rate"/>), <paramref name="Words"/> (what that
     /// audio says, for the echo filter) or <paramref name="Flush"/> (the generation was interrupted).</summary>
@@ -232,7 +232,7 @@ public sealed partial class AgentClient
                 "text" or "delta" => new AgentEvent.Text(run, GetString(root, "delta") ?? GetString(root, "text") ?? ""),
                 // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
                 // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
-                "final" or "done" or "answer" => OpenSkydive.Win.Shell.Loc.Answering(GetString(root, "lang"), () => DecodeFinal(root, run)),
+                "final" or "done" or "answer" => OpenSkydive.Win.Shell.Loc.Answering(OpenSkydive.Win.Shell.Loc.LastAnswer = GetString(root, "lang"), () => DecodeFinal(root, run)),
                 "voice" => DecodeVoice(root, run),
                 "mark" => DecodeMark(root, run),
                 _ => null,
@@ -262,7 +262,8 @@ public sealed partial class AgentClient
         var text = fixedText is not null
             ? string.Join(" ", new[] { fixedText }.Concat(billing is { } b ? CloudFallbackText.Credits(b, before: true) : []))
             : CloudFallbackText.Wrap(GetString(root, "text") ?? GetString(root, "answer") ?? "", ok, fallback, billing);
-        return new AgentEvent.Final(run, ok, text, code);
+        var offerSignIn = billing is { } b0 && b0.TryGetProperty("refund", out var rf) && rf.ValueKind == JsonValueKind.String && rf.GetString() == "sign_in";
+        return new AgentEvent.Final(run, ok, text, code, offerSignIn);
     }
 
     static AgentEvent.Voice DecodeVoice(JsonElement root, string? run)

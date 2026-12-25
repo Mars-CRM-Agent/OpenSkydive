@@ -6,6 +6,8 @@
 // the front, nothing is typed. Shared by every command-bar planner (agent/loop.js, the channel decider,
 // delegate.js). Before this tool the planner only had forward_points, so it answered "no annotation tool" (v0.1.36).
 import { platform } from "../platform/index.js";
+import { boardCall } from "./board-mark.js";
+import { wantsBoard } from "./board-words.js";
 import { displayAt } from "./display.js";
 import { fitFigure, wantsScreenDraw } from "./screen-draw.js";
 
@@ -18,7 +20,19 @@ export const MARK_HELP = "Draw on the user's screen like a pen, in red, for a fe
   "x and y are screen coordinates as the [Pointer: ... at screen (x, y)] and [Point shots: mark n at screen (x, y)] lines give them; " +
   "leave both out for where the user is pointing now (the newest point mark, else the mouse pointer). " +
   "strokes: freehand polylines, [[[x, y], [x, y], ...], ...] (scribbles, letters, any figure); with relative true they are offsets from the spot, " +
-  "so a figure at the user's pointer needs no coordinates (e.g. a star: relative true, strokes around [0, 0]). label: a few words shown with it.";
+  "so a figure at the user's pointer needs no coordinates (e.g. a star: relative true, strokes around [0, 0]). label: a few words shown with it. " +
+  "To write or draw on the screen like a teacher (solve a page, explain a question, write working, draw a figure, annotate a page): look true returns a picture of the screen; " +
+  "then one call with items draws everything together in that picture's coordinates, and it stays until the user clears it (clear true wipes it).";
+
+// The board items, in the coordinates of the last look's picture. Kept in one string: the decider pays for it on every request.
+export const ITEMS_HELP = "Board items, all drawn at once. Every item: type, color (white, blue, yellow, green, red, orange, purple, black; default blue). " +
+  "text {x, y (top-left), q (an answer's question number as printed, \"11\": it helps put the answer on that question's blank; still give x and y at the blank), text (lines split by \\n; LaTeX or plain maths: \\sqrt{12}, \\frac{22\\pi}{5}, x^2, \\angle, \\neq, \\Rightarrow, ^\\circ), size (letter height, default 16)}; " +
+  "line / arrow / underline {from: [x, y], to: [x, y], dashed?}; polyline {points: [[x, y], ...]}; circle {x, y, r} or {x, y, rx, ry}; " +
+  "a circle or underline on print takes text: the printed words it marks, exactly as on the page (\"exhausted\", \"C\", a sentence); it is drawn on them, so its coordinates may be left out unless the text is printed more than once (always give x and y for a choice letter); " +
+  "angle {x, y (vertex), from: [x, y], to: [x, y] (a point on each ray), label?} marks the angle between the rays; arc {x, y (centre), from, to (its ends), label?, major?} draws the smaller arc unless major; " +
+  "polygon {points} or {x, y, r, sides, rotate?, labels?: one per vertex, first at the top, counter-clockwise}; " +
+  "rect {x, y, w, h}; point {x, y, open?, label?}; axes {x, y (origin), unit (pixels per 1), xmin, xmax, ymin, ymax, xticks?, yticks?}: " +
+  "after an axes item, on: \"axes\" puts an item's coordinates (and r) in maths units on those axes.";
 
 export const MARK_PROPERTIES = {
   shape: { type: "string", enum: SHAPES, description: "ring (default), box, arrow, underline, cross, check, or freehand (give strokes)" },
@@ -29,11 +43,16 @@ export const MARK_PROPERTIES = {
   relative: { type: "boolean", description: "strokes are offsets from the spot (x, y, or where the user points when they are left out)" },
   label: { type: "string", description: "Optional few words shown with it, in the user's language" },
   seconds: { type: "number", description: "How long it stays (default 6, 2-30)" },
+  look: { type: "boolean", description: "Return a picture of the user's screen to write on (its coordinates are the items' coordinates)" },
+  items: { type: "array", description: ITEMS_HELP, items: { type: "object" } },
+  clear: { type: "boolean", description: "Wipe the writing on the screen first (alone: just wipe it)" },
 };
 
 // Offered once the request asks for a mark on screen or a picture on the screen itself (screen-draw.js), or carries point shots.
 const MARK = /圈|标出|标注|标记|框出|框一下|指出|高亮|[划画劃].{0,3}[线線]|下划线|箭头|勾出|对勾|打勾|用笔|屏幕上画|涂|標出|標註|標記|劃線|箭頭|\b(circle|highlight|annotate|mark|point out|underline|arrow|scribble)\b/i;
-export const wantsMark = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && MARK.test(m.content)) || wantsScreenDraw(messages);
+export const wantsMark = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && MARK.test(m.content)) || wantsBoard(messages) || wantsScreenDraw(messages);
+/** A mark_screen result as a tool result: the board's look returns {text, image}, every other call a string. */
+export const markOut = (r) => (typeof r === "string" ? { text: r } : r);
 
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
 const clip = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -80,7 +99,9 @@ export function shapeStrokes(shape, x, y, r) {
  * context.screenDraw (a picture on the screen itself, runs.js): a freehand figure is centred on the display under
  * the pointer, scaled to fit (screen-draw.js fitFigure), and stays the longest time. display: test seam.
  */
-export async function markScreen({ args = {}, context = null, emit, points = null, os = platform.name, display = displayAt }) {
+export async function markScreen({ args = {}, context = null, emit, points = null, os = platform.name, take, display = displayAt }) {
+  const board = await boardCall(args, emit, { os, norm: !!context?.board?.norm, take }); // take: the screen capture (test seam)
+  if (board) return board;
   let strokes = cleanStrokes(args.strokes);
   let relative = args.relative === true;
   const shape = SHAPES.includes(args.shape) ? args.shape : strokes.length ? "freehand" : "ring";
@@ -115,4 +136,11 @@ export async function markScreen({ args = {}, context = null, emit, points = nul
   const where = spot.from === "screen" ? "centred on the user's screen" : spot.from === "point" ? "where the user pointed" : spot.from === "pointer" ? "at the mouse pointer" : "there";
   const what = shape === "freehand" ? `${drawn.length} freehand stroke(s)` : `a red ${shape}`;
   return `ok: ${what} is shown on the user's screen at (${spot.x}, ${spot.y}), ${where}, for ${seconds} s. Tell the user it is marked; do not take a screenshot to check it.`;
+}
+
+/** A mark_screen result as MCP tool content (the channel decider, delegated runs): the look's picture goes as an image. */
+export function mcpMark(r) {
+  const o = markOut(r), err = o.text.startsWith("error");
+  const image = o.image ? [{ type: "image", data: o.image.toString("base64"), mimeType: o.image[0] === 0xff ? "image/jpeg" : "image/png" }] : [];
+  return { content: [{ type: "text", text: o.text }, ...image], ...(err && { isError: true }) };
 }

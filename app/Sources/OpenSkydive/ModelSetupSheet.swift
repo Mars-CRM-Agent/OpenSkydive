@@ -13,14 +13,32 @@ enum LocalModelProbe {
         let list = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         return (list?["data"] as? [[String: Any]])?.compactMap { $0["id"] as? String } ?? []
     }
+
+    /// oMLX's own default port. The shipped preset names 8130, so both are asked (issue #253, src/local-preset.js).
+    static let alternate = "http://127.0.0.1:8000/v1"
+
+    static func addresses(_ entry: ProviderEntry) -> [String] {
+        let shipped = entry.name == ProviderEntry.localDefault.name && entry.baseUrl == ProviderEntry.localDefault.baseUrl
+        return shipped ? [entry.baseUrl, alternate] : [entry.baseUrl]
+    }
+
+    /// The first of the entry's addresses that answers, with what it lists.
+    static func find(_ entry: ProviderEntry) async -> (base: String, ids: [String])? {
+        for base in addresses(entry) {
+            if let ids = await models(base) { return (base, ids) }
+        }
+        return nil
+    }
 }
 
 struct ModelSetupSheet: View {
     let preset: ModelPreset
-    var use: () -> Void
+    /// Takes the address that answered, or nil when none did.
+    var use: (String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var checking = false
     @State private var found: [String]??
+    @State private var answering: String?
 
     private var base: String { preset.entry.baseUrl }
     private var model: String { preset.entry.model }
@@ -38,7 +56,7 @@ struct ModelSetupSheet: View {
                 BrandTile(symbol: "desktopcomputer")
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Set up \(preset.title)").font(.title2.weight(.semibold))
-                    Text("OpenSkydive talks to a model server on this Mac at \(base).").foregroundStyle(.secondary)
+                    Text("OpenSkydive talks to a model server on this Mac at \(answering ?? base).").foregroundStyle(.secondary)
                 }
             }
             ScrollView {
@@ -65,7 +83,7 @@ struct ModelSetupSheet: View {
                     }
                     SetupStep(n: 3, title: "Use it") {
                         Text("OpenSkydive adds this model, makes it the active one and restarts its service.").foregroundStyle(.secondary)
-                        Button("Use this model") { use(); dismiss() }
+                        Button("Use this model") { use(answering); dismiss() }
                             .buttonStyle(.borderedProminent)
                             .disabled(found??.isEmpty != false)
                     }
@@ -88,7 +106,7 @@ struct ModelSetupSheet: View {
         switch found {
         case .none: EmptyView()
         case .some(.none):
-            Label("Nothing answers at \(base) yet.", systemImage: "xmark.circle").foregroundStyle(.secondary)
+            Label("Nothing answers at \(LocalModelProbe.addresses(preset.entry).joined(separator: " · ")) yet.", systemImage: "xmark.circle").foregroundStyle(.secondary)
         case .some(.some(let ids)) where ids.contains(model):
             Label("Running and serving \(model).", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
         case .some(.some(let ids)):
@@ -100,7 +118,9 @@ struct ModelSetupSheet: View {
 
     private func check() async {
         checking = true
-        found = .some(await LocalModelProbe.models(base))
+        let server = await LocalModelProbe.find(preset.entry)
+        answering = server?.base
+        found = .some(server?.ids)
         checking = false
     }
 

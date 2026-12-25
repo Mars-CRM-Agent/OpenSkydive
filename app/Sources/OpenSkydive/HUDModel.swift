@@ -29,6 +29,7 @@ final class HUDModel: ObservableObject {
     @Published private(set) var transcript: [String] = []
     /// The floating output card shows the whole transcript (OutputFloat grows its panel downward).
     @Published var outputOpen = false
+    @Published var outputSmall = false // no room off the screen board: the closed card is a one-line capsule (BoardKeepOut)
     /// The Agent menu's card is open: HUDController grows the bar's panel for it.
     @Published var expanded = false
     /// Set with `expanded` while a status-row menu's card (Voice or Agent) is open.
@@ -321,7 +322,7 @@ final class HUDModel: ObservableObject {
     private func handle(_ event: AgentEvent) {
         if phase == .running, runID == nil, early.hold(event) { return }
         // A ring the planner drew (mark_screen) shows whoever's run it is: this bar's, a decider's or an MCP agent's.
-        if case .mark(_, let at, let label, let seconds, let strokes) = event { pointMarks.circle(at, label: label, seconds: seconds, strokes: strokes); return }
+        if pointMarks.take(event) { return } // a ring or pen strokes (mark_screen), or the screen board (BoardOverlay)
         // Step events drive the on-screen cursors for every agent, including direct MCP clients and
         // runs started by other callers; only this bar's own active run updates `activity`.
         if case .step(let run, let agentID, let agent, let app, let action, let label, let point) = event {
@@ -352,7 +353,7 @@ final class HUDModel: ObservableObject {
             let label = localizedLookup(state.capitalized)
             activity = message.map { "\(label) · \($0)" } ?? label
             note(activity)
-        case .step, .mark:
+        case .step, .mark, .board:
             break
         case .voice(let chunk):
             voiceEvent(chunk)
@@ -360,9 +361,9 @@ final class HUDModel: ObservableObject {
             guard mine(run), phase == .running else { return }
             activity = String((activity + delta).suffix(120))
             if streaming, !transcript.isEmpty { transcript[transcript.count - 1] += delta } else { transcript.append(delta); streaming = true }
-        case .final(let run, let ok, let text, let code):
+        case .final(let run, let ok, let text, let code, let offerSignIn):
             guard mine(run) else { return }
-            offersSignIn = code == "no_model" || code == "no_plan" || code == "free_used" // all fixed under Settings › Account
+            offersSignIn = offerSignIn || code == "no_model" || code == "no_plan" || code == "free_used" // all fixed under Settings › Account
             offersBrowser = code.flatMap { $0.hasPrefix("browser_off:") ? String($0.dropFirst("browser_off:".count)) : nil }
             finish(run, ok: ok, text: text)
         }

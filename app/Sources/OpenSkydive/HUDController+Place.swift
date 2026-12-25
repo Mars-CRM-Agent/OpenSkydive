@@ -1,6 +1,6 @@
 // The command bar's place: moving it on request, resetting it and locking it (issue #147). A drag is the other
 // way to move it (HUDController.noteMove). Settings and the agents' place_bar tool change the same two values:
-// AppSettings.barLocked and the corner HUDPlacement keeps.
+// AppSettings.barLocked and the corner HUDPlacement keeps. A result card under the bar follows every move and resize.
 import AppKit
 import Combine
 
@@ -11,6 +11,27 @@ extension HUDController {
         lockSub = settings.$barLocked.removeDuplicates().sink { [weak self] locked in
             Task { @MainActor in self?.lock(locked) }
         }
+        // A drag, a new scale, task rows or the credits strip: the card keeps its gap under the bar's last row.
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: panel, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.barMoved() }
+            }
+        }
+    }
+
+    /// Without animation: a drag sends a move per mouse event. Moves while the bar is away or flying to or from
+    /// the Dock are left to show() and hide(), which place the card once the bar is where it ends up.
+    private func barMoved() {
+        guard panel.isVisible, !flight.isFlying else { return }
+        output.barChanged(animated: false)
+    }
+
+    /// The bar's frame for the card under it, without an open menu's extra room (the menu draws over the card
+    /// while it is open); with the bar away, where it would open.
+    func cardBarFrame() -> NSRect {
+        let size = panelSize(expanded: false)
+        guard panel.isVisible else { return HUDPlacement.frame(for: size) }
+        return NSRect(x: panel.frame.midX - size.width / 2, y: panel.frame.maxY - size.height, width: size.width, height: size.height)
     }
 
     /// Locked: a drag no longer moves the bar; clicks, typing and the voice key are untouched. A bar that was never

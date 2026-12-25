@@ -2,6 +2,7 @@
 // build an OpenAI Chat Completions body and read an OpenAI-shaped answer; a provider with format
 // "anthropic" (a relay / 中转站 that speaks only the Anthropic Messages API) is converted on the way out
 // and back (anthropic-request.js, anthropic-response.js). docs/relay-providers.md.
+import { localBase } from "../local-preset.js";
 import { toAnthropic } from "./anthropic-request.js";
 import { fromMessage, streamToOpenAI } from "./anthropic-response.js";
 import { toResponses } from "./responses-request.js";
@@ -69,6 +70,7 @@ function isValidResponsesJson(text) {
  */
 // headers, query: extra request headers and query (the hosted models' receipt id, src/agent/receipts.js).
 export async function postChat(p, body, { key, signal, headers = {}, query = "", task = null, fetch: f = fetch } = {}) {
+  p = { ...p, baseUrl: await localBase(p) };
   const anthropic = formatOf(p) === "anthropic";
   const url = query ? `${chatUrl(p)}?${query}` : chatUrl(p);
   const hdrs = { ...headersFor(p, key), ...headers };
@@ -112,7 +114,7 @@ export async function postChat(p, body, { key, signal, headers = {}, query = "",
 
 /** GET the model names a provider lists ({data: [{id}]} in both formats), or null. */
 export async function listModels(p, { key, signal, fetch: f = fetch } = {}) {
-  const r = await f(modelsUrl(p), { headers: headersFor(p, key, { json: false }), signal });
+  const r = await f(modelsUrl({ ...p, baseUrl: await localBase(p) }), { headers: headersFor(p, key, { json: false }), signal });
   if (!r.ok) return null;
   const ids = ((await r.json()).data ?? []).map((m) => m?.id).filter((id) => typeof id === "string");
   return ids.length ? ids : null;
