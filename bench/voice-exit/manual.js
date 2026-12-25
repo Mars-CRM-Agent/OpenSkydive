@@ -28,7 +28,7 @@ const sh = (cmd, a) => { try { return execFileSync(cmd, a, { stdio: ["ignore", "
 const hex = (o) => `<${Buffer.from(JSON.stringify(o)).toString("hex")}>`;
 // Carbon modifiers: control 4096 | option 2048 | shift 512; CGEvent flags for the same chord: 0xE0000.
 const LAUNCHER = ["key", "37", String(0xe0000)], STOPKEY = ["key", "40", String(0xe0000)], VOICEKEY = ["mod", "61", String(0x80040)];
-const press = (a) => sh(keys, a);
+const press = (a) => { try { return execFileSync(keys, a, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch (e) { return `failed: ${e.stdout?.toString().trim() ?? ""}`; } };
 
 const CONTROLS = {
   // RunBadge's; the bar's while a task runs ("Stop (Esc)" since the fix, the voice button before it); the listening bar's.

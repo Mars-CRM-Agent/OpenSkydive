@@ -64,17 +64,20 @@ case "menu":
     var found: AXUIElement?
     for _ in 0..<30 where found == nil { if let bar: AXUIElement = attr(app, kAXExtrasMenuBarAttribute) { found = children(bar).first }; if found == nil { usleep(100_000) } }
     guard let item = found else { print("no status item"); exit(1) }
-    // The menu is filled when it opens (menuNeedsUpdate): look for the item for up to 2 s, opening it again once.
+    // The menu is filled when it opens (menuNeedsUpdate): open it once and wait up to 3 s for the item. Opening it
+    // again would leave the element found in the first opening dead, and pressing that does nothing.
+    AXUIElementPerformAction(item, kAXPressAction as CFString)
     var hit: AXUIElement?
-    for attempt in 0..<20 where hit == nil {
-        if attempt == 0 || attempt == 10 { AXUIElementPerformAction(item, kAXPressAction as CFString) }
+    for _ in 0..<30 where hit == nil {
         usleep(100_000)
         var stack = children(item)
         while let e = stack.popLast(), hit == nil { if (attr(e, kAXTitleAttribute) as String?)?.hasPrefix(a[3]) == true { hit = e } else { stack.append(contentsOf: children(e)) } }
     }
-    guard let hit else { print("no menu item \(a[3])"); post(CGEvent(keyboardEventSource: src, virtualKey: 53, keyDown: true)); exit(1) }
+    // Never Esc to close it: with no menu up, Esc would reach the command bar and stop the run itself.
+    guard let hit else { for m in children(item) { AXUIElementPerformAction(m, kAXCancelAction as CFString) }; print("no menu item \(a[3])"); exit(1) }
+    let chosen = (attr(hit, kAXTitleAttribute) as String?) ?? ""
     AXUIElementPerformAction(hit, kAXPressAction as CFString)
-    print("chose \(attr(hit, kAXTitleAttribute) as String? ?? "")")
+    print("chose \(chosen)")
 case "windows": // floating windows of every process, e.g. the system's screen-capture indicator
     for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [] where (w[kCGWindowLayer as String] as? Int ?? 0) > 0 {
         print(w[kCGWindowOwnerName as String] ?? "?", w[kCGWindowOwnerPID as String] ?? 0, w[kCGWindowLayer as String] ?? 0, w[kCGWindowName as String] ?? "", (w[kCGWindowBounds as String] as? [String: Double]).map { "\(Int($0["Width"] ?? 0))x\(Int($0["Height"] ?? 0))" } ?? "")
