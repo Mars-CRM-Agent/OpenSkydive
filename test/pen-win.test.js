@@ -31,6 +31,22 @@ test("pen-win draws in one PowerShell process from a job file with the window, t
   assert.ok(!existsSync(s.file)); // the job's temp folder is removed
 });
 
+// The fixed waits of one stroke: every Thread.Sleep in OsdPen.Line except the one between moves.
+function strokePauses(script) {
+  const body = script.slice(script.indexOf("public static int Line("), script.indexOf("\n  }\n}"));
+  const moves = body.match(/for \(int j[^\n]*/)[0];
+  return [...body.replace(moves, "").matchAll(/Thread\.Sleep\((\d+)\)/g)].map((m) => Number(m[1]));
+}
+
+test("pen-win waits only as long as Paint needs around each stroke (#240)", async () => {
+  const seen = [];
+  await drawFrontWin("mspaint.exe", [[[1, 1], [2, 2]]], { size: SIZE, window: WINDOW, run: fake('{"segments":1,"total":1}', seen) });
+  const pauses = strokePauses(seen[0].script);
+  assert.equal(pauses.length, 3); // before pen down, after it, after pen up
+  const total = pauses.reduce((a, b) => a + b, 0);
+  assert.ok(total <= 60, `fixed pauses per stroke ${pauses.join("+")} = ${total} ms (was 200 ms in #240)`);
+});
+
 test("pen-win reports the script's refusal and a partial drawing", async () => {
   await assert.rejects(drawFrontWin("mspaint.exe", [[[1, 1], [2, 2]]], { size: SIZE, window: WINDOW, run: fake('{"error":"nothing drawn: point 1,1 is not on the app\'s window","segments":0,"total":1}', []) }),
     /nothing drawn: point 1,1 is not on the app's window$/);
