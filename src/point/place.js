@@ -200,7 +200,8 @@ export function relocateTexts(look, texts, boxes, { limit = LIMIT } = {}) {
 const meet = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
 /** "item 3 (text) overlaps item 5 (axes)": a text block more than a fifth covered by another text block or by axes (shapes
- * hold their own labels, so only those two count). */
+ * hold their own labels, so only those two count). A graph's own formula lies inside its axes' box by nature, and labels.js
+ * keeps it off their strokes: named here, every graph with one was asked for twice (macOS, 2026-12-26). */
 export function selfOverlaps(boxes, paths = [], texts = []) {
   const out = [];
   // A drawn line or curve through a block of text (a graph's line across the working): test the strokes themselves,
@@ -217,7 +218,7 @@ export function selfOverlaps(boxes, paths = [], texts = []) {
   }
   for (const t of boxes.filter((b) => b.kind === "text" && b.w * b.h > 0)) {
     for (const o of boxes.filter((b) => b.kind === "text" || b.kind === "axes")) {
-      if (o.item === t.item || meet(t, o) / (t.w * t.h) <= 0.2) continue;
+      if (o.item === t.item || meet(t, o) / (t.w * t.h) <= 0.2 || (o.kind === "axes" && texts.some((x) => x.item === t.item && x.label))) continue;
       out.push(`item ${t.item + 1} (text) overlaps item ${o.item + 1} (${o.kind})`);
       break;
     }

@@ -1,6 +1,6 @@
 // What a run of the built-in agent has seen and drawn with mark_screen (mark-run.js, board-run.js): picture, what the
 // planner's coordinates refer to (picture.js); refused and fixes, how often a call went back; last, what came of the
-// newest call; said, the request; drawn, texts, strokes and board, what is on the screen now.
+// newest call; said, the request; wrote, the text items asked for so far; drawn, texts, strokes and board, what is on the screen now.
 import { latestLook } from "./look.js";
 
 /**

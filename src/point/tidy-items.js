@@ -136,3 +136,22 @@ export function tidyItems(args, { said = "" } = {}) {
   if (whole && items.length && ![...items.filter((it) => it.type === "text" || it.type == null), ...notes].some((it) => words(it.text))) notes.push({ type: "text", text: whole, beside: Math.max(0, items.findIndex((it) => it.type !== "text")) });
   return { items: [...items, ...notes], problems };
 }
+
+const bare = (v) => String(v ?? "").toLowerCase().replace(/\\[a-z]+|[^\p{L}\p{N}]/gu, "");
+
+/**
+ * A line under words that are not on the page but were an answer of this run's earlier call is that answer: sent again after a
+ * fix, "42" came back as an underline of "42", and stray lines stood where the answers had been (macOS, 2026-12-26).
+ * state.wrote keeps the run's text items; words: the look's print, null when it was not read.
+ */
+export function keepAnswers(items, words, state) {
+  if (!state || !Array.isArray(items)) return items;
+  const printed = bare((words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join(" ")), before = state.wrote ?? [];
+  const out = items.map((it) => {
+    const was = it?.type === "underline" && bare(it.text) && !items.some((o) => o?.type === "text" && bare(o.text) === bare(it.text)) && before.find((o) => bare(o.text) === bare(it.text));
+    if (!was || (was.q == null && printed.includes(bare(it.text)))) return it;
+    return { ...was, x: fin(it.x) ? it.x : was.x, y: fin(it.y) ? it.y : was.y };
+  });
+  state.wrote = [...out.filter((it) => it?.type === "text" && it.on !== "axes" && bare(it.text)), ...before];
+  return out;
+}
