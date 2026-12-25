@@ -32,7 +32,7 @@ const env = { ...process.env, OPENSKYDIVE_PORT: String(port), OPENSKYDIVE_CONFIG
 if (win) env.OPENSKYDIVE_NATIVE_SOCKET = `\\\\.\\pipe\\openskydive-native-gate-${port}`;
 const svc = spawn(process.execPath, [join(root, "bin/openskydive.js"), "serve", "--port", String(port)], { cwd: root, env, stdio: "ignore", detached: !win });
 const stopService = () => { try { win ? execFileSync("taskkill", ["/F", "/T", "/PID", String(svc.pid)], { stdio: "ignore" }) : process.kill(-svc.pid, "SIGTERM"); } catch { /* gone */ } };
-process.on("exit", () => { stopService(); rmSync(dir, { recursive: true, force: true }); });
+process.on("exit", () => { stopService(); if (out) try { copyFileSync(join(dir, "openskydive.log"), out.replace(/\.json$/, "") + ".log"); } catch { /* no log */ } rmSync(dir, { recursive: true, force: true }); }); // the service log stays next to --out
 for (let i = 0; i < 80; i++) { try { if ((await fetch(`${base}/health`)).ok) break; } catch { /* starting */ } await sleep(250); }
 const acct = await fetch(`${base}/account`).then((r) => r.json());
 if (!acct.signed_in || !acct.live) { console.error("the test account is not signed in or has no Mars-Live"); process.exit(3); }

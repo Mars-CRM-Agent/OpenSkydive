@@ -9,7 +9,10 @@
 //   a first word ("打开", "open") while the speaker goes on; it is asked once the audio has been quiet QUIET_MS;
 // - once the final take is checked (`take`), nothing more is asked for it: pending asks are cancelled and its words,
 //   posted again as a partial, are not asked;
-// - a lead an early action already opened, alone, passes without a judge (intent-check.js), so it is not asked.
+// - a lead an early action already acted on, alone, passes without a judge (intent-check.js), so it is not asked.
+//   Only an action already started counts: one still waiting for its partial to hold still is asked (one ask
+//   spent), and one whose open then fails leaves the final take judged without a head start (Mac run 2026-12-25:
+//   4 and 2 of 10 takes). Neither changes a verdict.
 import { gateModels, judgeLive, gateBrain, warmGate } from "./live-gate.js";
 import { agentSettings } from "./settings.js";
 import { beyondLead } from "./early.js";
