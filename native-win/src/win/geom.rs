@@ -242,3 +242,38 @@ pub fn taskbar() -> Option<HWND> {
     let cls = HSTRING::from("Shell_TrayWnd");
     unsafe { windows::Win32::UI::WindowsAndMessaging::FindWindowW(PCWSTR(cls.as_ptr()), PCWSTR::null()) }.ok().filter(|h| !h.is_invalid())
 }
+
+/// The real Windows desktop host window (`Progman` or `WorkerW` that owns a `SHELLDLL_DefView` child).
+pub fn desktop() -> Option<HWND> {
+    let def_view = HSTRING::from("SHELLDLL_DefView");
+    for h in top_windows() {
+        let cls = class_name(h);
+        if cls == "Progman" || cls == "WorkerW" {
+            let child = unsafe {
+                windows::Win32::UI::WindowsAndMessaging::FindWindowExW(Some(h), None, PCWSTR(def_view.as_ptr()), PCWSTR::null())
+            };
+            if child.ok().is_some_and(|c| !c.is_invalid()) {
+                return Some(h);
+            }
+        }
+    }
+    let progman = HSTRING::from("Progman");
+    unsafe { windows::Win32::UI::WindowsAndMessaging::FindWindowW(PCWSTR(progman.as_ptr()), PCWSTR::null()) }
+        .ok()
+        .filter(|h| !h.is_invalid())
+}
+
+/// Frontmost visible File Explorer folder window (`CabinetWClass`), never the taskbar or desktop.
+pub fn explorer_folder_window() -> Option<HWND> {
+    let wins: Vec<HWND> = top_windows()
+        .into_iter()
+        .filter(|&h| is_app_window(h) && class_name(h) == "CabinetWClass")
+        .collect();
+    wins.iter()
+        .copied()
+        .find(|&h| {
+            let r = frame_rect(h);
+            !minimized(h) && r.right - r.left > 1 && r.bottom - r.top > 1
+        })
+        .or_else(|| wins.first().copied())
+}

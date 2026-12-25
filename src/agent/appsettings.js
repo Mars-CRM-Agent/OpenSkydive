@@ -7,6 +7,7 @@
 import { platform } from "../platform/index.js";
 import { PACES, cleanVoice, describeVoice, offered, paceNote } from "./voiceconf.js";
 import { SHORTCUT_ARGS, hasShortcutArgs, wantsShortcutChange, applyShortcuts } from "./shortcuts.js";
+import { iconClickChange, iconClickHelp, iconClickProperty } from "./iconclick.js";
 
 export const LANGUAGES = { system: "the macOS language", en: "English", "zh-Hans": "简体中文", "zh-Hant": "繁體中文" };
 
@@ -14,7 +15,7 @@ export const LANGUAGES = { system: "the macOS language", en: "English", "zh-Hans
  * Dock and shows a new language once the app is opened again. */
 export const appSettingsHelp = (os = platform.name, win = os === "win32") => "Change OpenSkydive's own settings in place, without opening the Settings window: " +
   `language (the interface language; system follows ${win ? "Windows" : "macOS"}, for 跟随系统, 自适应 or automatic), ${win ? "" : "show_in_dock, "}` +
-  "listen_on_open (start listening when the bar opens), " +
+  "listen_on_open (start listening when the bar opens), " + iconClickHelp(win) +
   "speak_replies (voice feedback on or off; for \"别说话了\" or \"stop talking\" it is false), " +
   "voice_name, voice_pace and voice_volume (your own voice: a voice by id, male or female, slow/normal/fast, quieter/louder or a percent; for \"换成男声\", \"换个温柔的声音\", \"换成远山\", \"说慢一点\", \"小声一点\"; voice_name current tells which voice you speak in, for \"你现在是什么声音\"), " +
   "voice_rewrite (fix what the user said before sending), speech_language (voice input language: a locale such as zh-CN or en-US, or auto) " +
@@ -38,6 +39,7 @@ export const appSettingsProperties = (os = platform.name, win = os === "win32") 
   language: { type: "string", enum: Object.keys(LANGUAGES), description: `interface language; system follows ${win ? "Windows" : "macOS"}` },
   ...(!win && { show_in_dock: BOOL("show OpenSkydive in the Dock and the app switcher") }),
   listen_on_open: BOOL("start listening when the command bar opens"),
+  icon_click: iconClickProperty(win),
   speak_replies: BOOL("voice feedback: you speak as you work"),
   voice_name: { type: "string", description: "your voice: current, male, female, default, or a voice by id or name (" +
     offered().map((x) => `${x.id}: ${x.name["zh-Hans"]} / ${x.name.en}, ${x.gender}, ${x.style.en.toLowerCase()}`).join("; ") +
@@ -78,6 +80,12 @@ export function settingsChange(a = {}, os = platform.name) {
     if (a.voice_pace == null) return { current: `you speak in ${describeVoice(current)}, pace ${readVoice()?.pace ?? "normal"}` };
     delete a.voice_name;
   }
+  if (a.icon_click != null) {
+    const c = iconClickChange(a.icon_click, os);
+    if (c.error || c.current) return c;
+    query.iconClick = c.value;
+    said.push(c.said);
+  }
   if (a.voice_name != null || a.voice_pace != null) {
     try { voice = cleanVoice({ name: a.voice_name, pace: a.voice_pace }, current) ?? {}; } catch (e) { return { error: e.message }; }
     if (a.voice_name != null) said.push(`voice: ${describeVoice(voice.name ?? "")}`);
@@ -114,7 +122,7 @@ export function settingsChange(a = {}, os = platform.name) {
       said.push(`${arg}: ${v ? "on" : "off"}`);
     }
   }
-  if (!said.length) return { error: `give at least one of ${[...Object.keys(KEYS), "voice_name", "voice_pace", "voice_volume", ...SHORTCUT_ARGS].join(", ")} (the bar's size is resize_bar)` };
+  if (!said.length) return { error: `give at least one of ${[...Object.keys(KEYS), "icon_click", "voice_name", "voice_pace", "voice_volume", ...SHORTCUT_ARGS].join(", ")} (the bar's size is resize_bar)` };
   return { query, said, ...(voice && { voice }) };
 }
 
@@ -150,7 +158,7 @@ export async function changeSettings(args, open = platform.openAppLink) {
 
 // The built-in planner is offered change_settings once the user named settings or one of them: a small
 // model given the tool also "fixes" settings on unrelated tasks.
-const WORDS = /声音|聲音|音量|大声|大聲|小声|小聲|说慢|說慢|说快|說快|语速|語速|男声|女声|男聲|女聲|设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|消失|消息|訊息|点击标注|點擊標註|(打开|关闭|打開|關閉|开启|開啟)[^，。,.]{0,4}(标注|標註)|\b(click marks?|settings?|preferences|language|english|chinese|dock|listen(ing)?|voice|speech|speak|tts|read\s+aloud|disappear|dismiss|slower|faster|louder|quieter|volume)\b/i;
+const WORDS = /声音|聲音|音量|大声|大聲|小声|小聲|说慢|說慢|说快|說快|语速|語速|男声|女声|男聲|女聲|设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|消失|消息|訊息|图标|圖示|圖像|点击标注|點擊標註|(打开|关闭|打開|關閉|开启|開啟)[^，。,.]{0,4}(标注|標註)|\b(icon|click marks?|settings?|preferences|language|english|chinese|dock|listen(ing)?|voice|speech|speak|tts|read\s+aloud|disappear|dismiss|slower|faster|louder|quieter|volume)\b/i;
 // A voice named by itself ("换成极光", "use Atlas") also counts.
 const named = (text) => offered().some((x) => Object.values(x.name).some((n) => text.toLowerCase().includes(n.toLowerCase())));
 export const wantsAppSettings = (messages) => wantsShortcutChange(messages) || messages.some((m) => m.role === "user" && typeof m.content === "string" && (WORDS.test(m.content) || named(m.content)));

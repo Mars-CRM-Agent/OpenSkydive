@@ -397,7 +397,9 @@ answers `setupComplete`, `serverContent`, `toolCall`, `toolCallCancellation`, `g
 `sessionResumptionUpdate`. Refusals come after the upgrade as a close frame with code 4000 + the HTTP status and the
 message to show as its reason: 4401 sign in again, 4402 no plan or credits used up (the task ends with code
 `no_plan`), 4403 an API key, 4503 unavailable. Each generation is billed in credits as it completes, as a usage row
-named `Mars-Live 1.0`; a session that uses up the period's credits is closed with 4402.
+named `Mars-Live 1.0`; a session that uses up the period's credits is closed with 4402. A server update closes an open
+session with 1012 (1013 asks to try again); the planner then opens one new session with the run so far and asks the same
+turn again (`src/agent/realtime.js` `turn`), so the task goes on. Credits already billed stay billed once.
 
 ## Deleting your data or your account
 

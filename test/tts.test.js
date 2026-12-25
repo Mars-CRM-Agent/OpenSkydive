@@ -77,6 +77,36 @@ test("a live run's words without audio are spoken without casting the words agai
   assert.equal(quiet.calls.length, 0);
 });
 
+test("a BYOK Gemini Live run signed out of Mars falls back to direct Gemini TTS when Live returns text only", async () => {
+  const cast = [];
+  const logs = [];
+  const runs = {
+    runs: new Map([["r1", { instruction: "画面里有什么", speak: true, live: true, brain: { apiKey: "gk_test", hosted: false } }]]),
+    rt: { account: null, cfg: { account: {}, agent: { voice: { name: "aurora" } } } },
+    cast: (ev) => cast.push(ev),
+  };
+  runs.voice = new VoiceOut({ cast: (ev) => cast.push(ev), runOf: () => null });
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/L16;codec=pcm;rate=24000", data: "QUFB" } }] } }] }),
+    };
+  };
+  const lines = new SpokenLines(runs, { fetch, log: (s) => logs.push(s) });
+  await lines.unvoiced("r1", "画面上是终端窗口。", 3);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /gemini-2\.5-flash-preview-tts:generateContent$/);
+  assert.ok(!calls[0].url.includes("key="), "never put API key in URL query string");
+  assert.equal(calls[0].init.headers["x-goog-api-key"], "gk_test");
+  const reqBody = JSON.parse(calls[0].init.body);
+  assert.equal(reqBody.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, "Kore");
+  assert.deepEqual(cast, [{ type: "voice", run_id: "r1", gen: 3, audio: "QUFB", rate: 24000 }]);
+  assert.ok(logs.every((l) => !l.includes("gk_test")), "never log API key");
+});
+
 test("a line that only repeats the one before would be muted, so it is not requested or billed", async () => {
   const { lines, calls } = harness({ reply: () => ok([{ type: "audio", pcm: "AAA=" }, { type: "done", credits: 0.1 }]) });
   await lines.say("r1", "好的，按你说的改");

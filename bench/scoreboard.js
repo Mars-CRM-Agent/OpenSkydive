@@ -30,7 +30,8 @@ export function build(dir) {
       passed: ran.filter((r) => r.status === "pass").length, runs: ran.length,
       skipped: res.rows.length - ran.length,
       pointerMovedBySoftware: ran.filter((r) => r.pointerMovedBySoftware).length,
-      frontAppTaken: ran.filter((r) => r.frontToTarget || (r.frontSeen ?? []).some((f) => f.app === r.app)).length,
+      // "Came to the front": an app already in front when the task started (someone else left it there) does not count.
+      frontAppTaken: ran.filter((r) => r.frontToTarget || (r.frontBefore !== r.app && (r.frontSeen ?? []).some((f) => f.app === r.app))).length,
       maxExtraEventTaps: Math.max(0, ...ran.map((r) => (r.tapsDuring ?? r.tapsBefore) - r.tapsBefore)),
       leftoverProcesses: ran.filter((r) => (r.leftover ?? []).some((p) => !p.startsWith("("))).length,
       tasks: Object.fromEntries(Object.entries(by).map(([t, rows]) => [t, {

@@ -9,6 +9,7 @@ namespace OpenSkydive.Win.Shell;
 /// The service's links that change the app itself (src/agent/appsettings.js, src/restart.js), as the
 /// macOS app's SettingsLink.swift handles them:
 ///   openskydive://set?language=system|en|zh-Hans|zh-Hant&amp;listenOnOpen|voiceRewrite=true|false&amp;speechLanguage=zh-CN|""&amp;messageSeconds=2…60&amp;resultsAtBar=true|false&amp;pointClickMarks|pointShots=true|false
+///     &amp;iconClick=voice|type|""   what a left click on the tray icon opens ("" follows listenOnOpen again)
 ///   openskydive://set?launcherHotkey=…&amp;stopHotkey=…&amp;voiceKey=…&amp;shortcutAction=reset|undo|current&amp;reqId=…&amp;port=…
 ///   openskydive://set?barPlace=default|top_left|…|bottom_right, barNudge=up|down|left|right[:1…10], barLocked=true|false (place_bar, BarMove)
 ///   openskydive://restart?port=18790   restart the service this app hosts on that port (openskydive restart)
@@ -79,6 +80,7 @@ public static class SettingsLink
                     if (!int.TryParse(value, out var seconds) || seconds is < 2 or > 60) return Reject(uri);
                     prefs.MessageSeconds = seconds;
                     break;
+                case "iconClick" when value is "voice" or "type" or "": prefs.IconClick = value; break;
                 default: return Reject(uri);
             }
             changed = true;
