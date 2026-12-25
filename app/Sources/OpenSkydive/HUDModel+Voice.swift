@@ -154,15 +154,22 @@ extension HUDModel {
         guard !heard.isEmpty else { return }
         capturePointer()
         voice.quickEmptyTakes = 0
-        deliver(heard, point: pointMarks.finish())
+        let (send, point) = pointMarks.finish(heard)
+        if send { deliver(heard, point: point) } else { keepMarkCommand() }
+    }
+
+    /// A bare "标注一下" or "关闭标注" is the bar's own (PointMarks): it is not sent, and its early action is dropped.
+    private func keepMarkCommand() {
+        voice.early.drop(client: client)
+        voice.early.newTake()
     }
 
     private func takeEnded(_ final: String?, error: String?) {
         let heard = Vocabulary.correct(final ?? "", extra: settings.vocabulary).trimmingCharacters(in: .whitespacesAndNewlines)
         let age = Date().timeIntervalSince(voice.takeStarted)
         voice.quickEmptyTakes = heard.isEmpty && age < 1.5 ? voice.quickEmptyTakes + 1 : 0
-        let point = pointMarks.finish()
-        if !heard.isEmpty, !voice.direct { deliver(heard, point: point) }
+        let (send, point) = pointMarks.finish(heard)
+        if send, !voice.direct { deliver(heard, point: point) } else if !heard.isEmpty, !send { keepMarkCommand() }
         // A dropped connection after a while is retried; one that fails at once ends voice mode.
         let recoverable = error == nil ? voice.quickEmptyTakes < 3 : age > 5
         if voice.continuous, recoverable {

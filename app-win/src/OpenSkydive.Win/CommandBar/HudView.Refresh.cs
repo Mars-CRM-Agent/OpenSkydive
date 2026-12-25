@@ -57,7 +57,7 @@ public sealed partial class HudView
             listenText.Text = hasTake ? model.Text : model.ListeningStatus;
             listenText.HorizontalAlignment = hasTake ? HorizontalAlignment.Center : HorizontalAlignment.Right;
             listenText.FontSize = hasTake ? 16 : 15;
-            listenText.Foreground = new SolidColorBrush(hasTake ? Colors.White : Color.FromArgb(190, 255, 255, 255));
+            listenText.Foreground = new SolidColorBrush(hasTake ? Colors.White : BarInk.Secondary);
         }
 
         statusIdleRow.Visibility = Visibility.Visible;
@@ -236,7 +236,7 @@ public sealed partial class HudView
             FontFamily = new FontFamily("Segoe UI Variable Text"),
             FontSize = 14,
             FontWeight = Microsoft.UI.Text.FontWeights.Medium,
-            Foreground = new SolidColorBrush(Color.FromArgb(170, 255, 255, 255)),
+            Foreground = new SolidColorBrush(BarInk.Secondary),
             VerticalAlignment = VerticalAlignment.Center,
         };
         Grid.SetColumn(icon, 0);

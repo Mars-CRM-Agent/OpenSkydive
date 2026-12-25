@@ -13,8 +13,12 @@ OpenSkydive device token that can do the calls below and nothing else, and that 
 ## Sign-in
 
 1. The app asks the local service for a sign-in URL (`POST /account/login`).
-2. The service makes a random `state` and a PKCE verifier, keeps both in memory for 10 minutes, and answers
-   `https://marsdata.ai/openskydive/connect?state=<state>&code_challenge=<S256>&redirect_uri=http://127.0.0.1:<port>/account/callback&device=<host name>`.
+2. The service makes a random `state` and a PKCE verifier, keeps both for 24 hours in `<state dir>/sign-in.json`, mode
+   0600 (`src/account/links.js`), and answers
+   `https://marsdata.ai/openskydive/connect?state=<state>&code_challenge=<S256>&redirect_uri=http://127.0.0.1:<port>/account/callback&device=<host name>&expires_in=86400`.
+   A first sign-up can take longer than a few minutes and the service can restart meanwhile, so a link survives both.
+   Each link works once; the 20 newest are kept. `expires_in` tells the page how long the link lives, in seconds; the
+   page takes a link without it (v0.1.52 and earlier) as living 10 minutes.
 3. The app opens that URL in the default browser. The page signs the user in with the website's normal
    sign-in if needed, shows "Connect OpenSkydive on <device>?" and, on approval, redirects the browser to
    `redirect_uri?code=<one-time code>&state=<state>`. The code lives 5 minutes and works once. Cancel sends
@@ -41,8 +45,9 @@ each way it can stop, one line each, without the code, verifier, state or e-mail
 | Service log | Meaning | `sign_in` event `error_code` |
 |---|---|---|
 | `sign-in link opened N s ago never came back` | a newer link opened 20 s or more later: the browser never reached `127.0.0.1:<port>` | `timeout` |
-| `sign-in link expired after N min` | the same, found when the 10-minute link expired; the service also reports it to the server (below) | `timeout` |
-| `sign-in failed at link: bad_state` | the link is unknown (the service restarted after it opened; the log gives the uptime) or expired | `not_found` |
+| `sign-in link still open after N min` | the browser has not come back after 10 minutes; the link still works, and the service reports it to the server (below) | `timeout` |
+| `sign-in link expired after N min` | a link nobody came back to was dropped after 24 hours | `timeout` |
+| `sign-in failed at link: bad_state` | the link is unknown (used already, or opened by another computer or another OpenSkydive; the log gives the uptime) or older than 24 hours | `not_found` |
 | `sign-in failed at website` | the user cancelled, or the website sent no code | `aborted` |
 | `sign-in failed at network: unreachable … (3 tries)` | the browser came back but the service could not reach the server in three tries (see Proxy and below); the page tells the user | `other` |
 | `sign-in failed at exchange` | the server refused the code | `invalid_args` |
@@ -62,10 +67,10 @@ A failed callback page also reports to the server from the browser, which often 
 one-time code from the callback URL, which the server issued to this browser and burns on receipt; `challenge` is
 the link's PKCE challenge, sent when the service still knew the link. A finished sign-in sends nothing.
 
-A link whose browser never came back has no callback page to report it, so the service reports it itself when the
-link's 10-minute life runs out (`SignInLog.watch`): `POST /api/openskydive/signin/report` with
-`{challenge, stage: "link", error: "no_return", version, os}`. The life outlasts the code's 5 minutes, so the report
-only burns a code that could no longer be exchanged. The server then knows the browser never reached
+A link whose browser never came back has no callback page to report it, so the service reports it itself 10 minutes
+after it opened (`SignInLog.watch`): `POST /api/openskydive/signin/report` with
+`{challenge, stage: "link", error: "no_return", version, os}`. The link keeps working
+afterwards. The server then knows the browser never reached
 `127.0.0.1:<port>` (a blocked or closed tab, or a security tool on the loopback), as distinct from a service that
 never reached the server (no install row) or a callback page that failed.
 
@@ -142,6 +147,21 @@ Sign in to get the free trial: 2,000 credits for 30 days."), both apps show it w
 offering the free model. Signing in grants the account's own trial as before; the 2,000-credit trial is unchanged. The
 command bar's credits strip shows the free credits left from the first one spent, with Sign in in place of Top up and
 Plans. A user who set up their own model (above) keeps it while free credits are left.
+
+### Unfinished task refunds
+
+When a signed-in task ends unfinished (the model reports it could not finish, the completion check fails, or an error
+ends the run), the service asks `POST /api/openskydive/refund {task, calls}` once the run's receipts are in, and the
+server returns the credits those calls cost up to the account's daily cap (`src/agent/refund.js`). Tasks stopped by the
+user, and runs paused at their step or credit budget that "continue" resumes from, are not refunded.
+
+Signed-out free credits are never refunded: the service sends no refund request without a device token, and the server
+rejects `osa_…` install tokens on `POST /api/openskydive/refund` with 401 `unauthorized`. When a signed-out task that
+used free credits ends under those same failure conditions (not stopped by the user, not paused, not `free_used`),
+`runBilling` (`src/agent/receipts.js`) marks `billing.refund: "sign_in"`: both macOS and Windows apps keep the failure
+details, tell the user that signing in refunds unfinished tasks and grants new accounts a 30-day 2,000-credit free
+trial, and show the Sign in button on the output card. Signed-in runs, user stops, paused runs, own-model runs, and
+external MCP calls never show this prompt.
 
 ## No model setup
 
@@ -392,7 +412,9 @@ answers `setupComplete`, `serverContent`, `toolCall`, `toolCallCancellation`, `g
 `sessionResumptionUpdate`. Refusals come after the upgrade as a close frame with code 4000 + the HTTP status and the
 message to show as its reason: 4401 sign in again, 4402 no plan or credits used up (the task ends with code
 `no_plan`), 4403 an API key, 4503 unavailable. Each generation is billed in credits as it completes, as a usage row
-named `Mars-Live 1.0`; a session that uses up the period's credits is closed with 4402.
+named `Mars-Live 1.0`; a session that uses up the period's credits is closed with 4402. A server update closes an open
+session with 1012 (1013 asks to try again); the planner then opens one new session with the run so far and asks the same
+turn again (`src/agent/realtime.js` `turn`), so the task goes on. Credits already billed stay billed once.
 
 ## Deleting your data or your account
 

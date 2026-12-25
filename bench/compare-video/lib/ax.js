@@ -6,12 +6,17 @@ import { tmpdir } from "node:os";
 import { rmSync } from "node:fs";
 import { jxa, run } from "./sh.js";
 
-// The focused element of one app: {role, placeholder, description, value}, or null.
+// The focused element of one app (a bundle id, or a pid when two copies of one app run): {role, placeholder,
+// description, value}, or null.
 const FOCUS = `ObjC.import('AppKit'); ObjC.import('ApplicationServices');
 function run(argv) {
-  const a = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(argv[0]);
-  if (!a.count) return "null";
-  const app = $.AXUIElementCreateApplication(a.objectAtIndex(0).processIdentifier);
+  let pid = /^\\d+$/.test(argv[0]) ? Number(argv[0]) : 0;
+  if (!pid) {
+    const a = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(argv[0]);
+    if (!a.count) return "null";
+    pid = a.objectAtIndex(0).processIdentifier;
+  }
+  const app = $.AXUIElementCreateApplication(pid);
   const get = (el, n) => { const r = Ref(); return $.AXUIElementCopyAttributeValue(el, $(n), r) === 0 ? ObjC.castRefToObject(r[0]) : null; };
   const str = (el, n) => { const v = get(el, n); if (!v) return ""; const u = ObjC.unwrap(v); return typeof u === "string" ? u : ""; };
   const f = get(app, "AXFocusedUIElement");
