@@ -35,6 +35,8 @@ node bin/release.js discard           # drop a ready candidate
   to the folder (layout `design/src/dmg-layout.js`, art `node design/src/dmg-background.js`), signed with the app's
   Developer ID, notarized and stapled (`spctl` must accept it). The candidate records it as `dmg` and `dmg_sha256`;
   `publish` refuses a missing or changed image.
+- After `publish`, `src/release/prune.js` removes what each published version can rebuild from its tag
+  (`node_modules`, build intermediates, the second copy of the app); installers, notes and dSYMs stay.
 - `publish` uploads `OpenSkydive-X.Y.Z.dmg`, the same image again as `OpenSkydive.dmg`, and the zip to GitHub
   Releases, then uploads the versioned files (`OpenSkydive-X.Y.Z.dmg`, `OpenSkydive-X.Y.Z.zip`,
   `OpenSkydive-Setup-X.Y.Z.exe`) and `latest.json` to the configured object-storage bucket (`src/release/oss.js`).
