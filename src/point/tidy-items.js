@@ -10,7 +10,7 @@ const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
 const ALIAS = { box: "rect", rectangle: "rect", frame: "rect", square: "rect", ring: "circle", oval: "circle", ellipse: "circle",
   note: "text", label: "text", comment: "text", caption: "text", annotation: "text", underscore: "underline", strokes: "polyline", freehand: "polyline", path: "polyline" };
-const kindOf = (v) => { const k = typeof v === "string" ? v.trim().toLowerCase() : null; return k ? (KINDS.includes(k) ? k : ALIAS[k] ?? null) : null; };
+export const kindOf = (v) => { const k = typeof v === "string" ? v.trim().toLowerCase() : null; return k ? (KINDS.includes(k) ? k : ALIAS[k] ?? null) : null; };
 const NUMERIC = ["x", "y", "w", "h", "r", "rx", "ry", "x1", "y1", "x2", "y2", "size", "width", "height", "unit"];
 const LONG_LABEL = 14; // letters: a longer label of a shape is a note, laid out as text beside it
 

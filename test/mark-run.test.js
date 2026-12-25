@@ -43,6 +43,21 @@ test("mark and analyse needs the words on the screen too", async () => {
   assert.equal(await run.end("已标出并分析。"), null);
 });
 
+test("mark and analyse needs the mark too, not only words", async () => {
+  const words = { type: "mark", shape: "board", board: { id: "b", paths: [], texts: [{}, {}] } };
+  for (const said of ["标注这条消息并分析一下", "把这条消息圈出来"]) {
+    const run = fake(said);
+    run.emit(words);
+    assert.match((await run.end("已标出。")).push, /only words are drawn/);
+    run.emit({ type: "mark", clear: true });
+    run.emit(board(1));
+    assert.equal(await run.end("已标出。"), null);
+  }
+  const answers = fake("把这道题的答案标出来");
+  answers.emit(words);
+  assert.equal(await answers.end("已标出。"), null);
+});
+
 test("words still over the page are not done", async () => {
   const run = fake("标出重点并说明");
   run.emit(board(1));

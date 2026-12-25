@@ -14,12 +14,14 @@ const union = (a, b) => { const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); 
 const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 const away = (b, x, y) => Math.hypot(Math.max(0, b.x - x, x - b.x - b.w), Math.max(0, b.y - y, y - b.y - b.h));
 const NEAR = 40; // picture pixels between a spot and the printed line it means
+const bare = (s) => String(s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const COPY = 6; // letters: shorter words may be an answer that repeats a printed one
 
 /**
  * Returns {items, lost, snapped}: lost, the indexes of items that name print or a spot and have no coordinates of
- * their own, for which nothing was found.
+ * their own, for which nothing was found. kind: the mark the whole call names, or null.
  */
-export function snapMarks(items, ocr, { toX = (v) => v, toY = toX, fromX = (v) => v, fromY = fromX, window: win = null } = {}) {
+export function snapMarks(items, ocr, { kind = null, toX = (v) => v, toY = toX, fromX = (v) => v, fromY = fromX, window: win = null } = {}) {
   const lines = ocr?.length ? readingOrder(ocr.filter((l) => l.tokens?.length)) : [];
   const inWin = (b) => !win || (b.x + b.w / 2 >= win.x && b.x + b.w / 2 <= win.x + win.w && b.y + b.h / 2 >= win.y && b.y + b.h / 2 <= win.y + win.h);
   const rows = lines.map((l) => boxOf(l.tokens)).filter(inWin);
@@ -38,7 +40,18 @@ export function snapMarks(items, ocr, { toX = (v) => v, toY = toX, fromX = (v) =
     const x0 = b.x - Math.max(1, left), x1 = b.x + b.w + Math.max(1, right);
     return { ...it, x: toX(x0), y: toY(b.y - py), w: toX(x1 - x0), h: toY(b.h + 2 * py) };
   };
-  const out = items.map((it, i) => {
+  // Words that are printed right there are the words to mark, not a note: written, they were a second copy over the
+  // print, with no mark at all (Mac, 2026-12-25).
+  const meant = (it) => {
+    if (!it || typeof it !== "object" || (it.type != null && it.type !== "text") || it.q != null || it.on === "axes" || bare(it.text).length < COPY) return it;
+    const at = fin(it.x) && fin(it.y) ? [fromX(it.x), fromY(it.y)] : null;
+    if (!at && it.type === "text") return it;
+    const same = findText(lines, it.text).filter((h) => bare(h.lines.flat().map((t) => t[0]).join("")) === bare(it.text)).map((h) => boxOf(h.lines.flat()));
+    if (!same.some((b) => !at || away(b, ...at) <= NEAR)) return it;
+    const { size, ...rest } = it;
+    return kind === "underline" ? { ...rest, type: "underline", from: [it.x ?? 0, it.y ?? 0], to: [(it.x ?? 0) + 1, it.y ?? 0] } : { ...rest, type: "rect" };
+  };
+  const out = items.map(meant).map((it, i) => {
     if (!it || typeof it !== "object" || it.on === "axes") return it;
     const text = typeof it.text === "string" && it.text.trim() ? it.text : null;
     const { near, ...rest } = it;

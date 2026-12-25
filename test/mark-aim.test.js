@@ -98,6 +98,20 @@ test("a box and an arrow with text go to where the words are printed", async () 
   assert.ok(tip[0] >= b.x / 2 && tip[0] <= (b.x + b.w) / 2 + 8 && near(tip[1], (b.y + b.h) / 2, 8), JSON.stringify(tip));
 });
 
+test("words copied from the page are the words to mark, not a second copy over them", async () => {
+  const b = row(5), picture = { kind: "look", look: await look({}, [["周六早上七点集合", b], ["别的内容", row(2)]]) };
+  const at = { x: b.x - 10, y: b.y + 20 };
+  const { board } = await draw([{ ...at, text: "周六早上七点集合" }, { type: "text", x: 900, y: 420, text: "说明：要早起" }], { picture });
+  const box = board.paths.find((p) => p.item === 0).pts;
+  assert.ok(box[0][0] < b.x / 2 && box[2][0] > (b.x + b.w) / 2 && box[0][1] < b.y / 2 && box[2][1] > (b.y + b.h) / 2, "the box holds the words");
+  assert.deepEqual(board.texts.map((t) => t.item), [1]);
+  const under = await draw([{ ...at, text: "周六早上七点集合" }], { picture, args: { shape: "underline" } });
+  assert.ok(under.board.paths[0].pts.every((p) => p[1] >= (b.y + b.h) / 2) && !under.board.texts.length, "an underline when the call names one");
+  // The same words far from the print, or words that only resemble it, are written.
+  const far = await draw([{ type: "text", x: 900, y: 750, text: "周六早上七点集合" }, { type: "text", x: 900, y: 640, text: "周六早上八点集合" }], { picture });
+  assert.equal(far.board.texts.length, 2);
+});
+
 test("a long analysis is broken into lines in free space, off the print and off its box", async () => {
   const b = row(3), picture = { kind: "look", look: await look({}, [["一行内容", b]]) };
   const note = "这条消息说的是时间改了，地点没有变，所以只需要重新确认出门的时间，其他安排都可以照旧";
