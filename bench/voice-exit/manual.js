@@ -9,17 +9,18 @@
 // the count before the copy started), the run's last status and any tool call after it in the service log (a tool
 // call is what drives the window share), the copy's floating windows (the bar 600-670 pt wide by display, RunBadge
 // about 400-450), and whether the
-// bar opens and listens again at once. The copy uses the test Mac's running service, as an installed app does.
+// bar opens and listens again at once. The copy talks to a service of its own build on --port, as mac.js does: the
+// test Mac's running service on 18790 is the installed app's, an older build (it answered the build 920 runs).
 // The test copy gets its own launcher, stop and voice keys, so the test Mac's installed OpenSkydive ignores them.
 //   node bench/voice-exit/manual.js --app <OpenSkydive.app> --bar <bar> --keys <keys> --label after --reps 1 --out r.json
 import { execFileSync, spawn } from "node:child_process";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const app = arg("app"), bar = arg("bar"), keys = arg("keys"), label = arg("label", "run"), out = arg("out");
-const reps = Number(arg("reps", 1)), only = arg("cases")?.split(",");
+const reps = Number(arg("reps", 1)), only = arg("cases")?.split(","), port = Number(arg("port", 18932));
 const LOG = join(homedir(), ".local/state/openskydive/openskydive.log");
 let taskN = 20; // a new sum each case: the same words again are a repeat the agent may answer from memory
 const task = () => `打开计算器，算一加二加三一直加到${taskN++}`;
@@ -46,7 +47,7 @@ const NA = { "running/esc": "the bar is collapsed into RunBadge, so no OpenSkydi
 const barAfter = (state, control) => (control === "collapse" ? false : state !== "running");
 
 const appPid = () => sh("pgrep", ["-f", `${app}/Contents/MacOS/OpenSkydive`]).split("\n")[0] || null;
-const svcPid = () => sh("lsof", ["-nP", "-iTCP:18790", "-sTCP:LISTEN", "-t"]).split("\n")[0] || null;
+const svcPid = () => sh("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"]).split("\n")[0] || null;
 const indicators = () => sh(keys, ["windows"]).split("\n").filter((l) => /^Window Server .*StatusIndicator/.test(l)).length;
 const logSince = (offset, svc) => readFileSync(LOG).subarray(offset).toString("utf8").split("\n").filter((l) => l.split(" ")[1] === svc);
 const runOf = (lines) => { let id = null, last = null; for (const l of lines) { const m = / agent ([0-9a-f-]{36}) status (\w+)/.exec(l); if (m) { id = m[1]; last = { s: m[2], t: Date.parse(l.split(" ")[0]) }; } } return { id, last }; };
@@ -59,7 +60,7 @@ async function one(state, control, rep) {
   const svc = svcPid(), offset = statSync(LOG).size, baseline = indicators();
   const args = ["-launcherHotkey", hex({ keyCode: 37, modifiers: 6656 }), "-stopHotkey", hex({ keyCode: 40, modifiers: 6656 }), "-voiceKey", "rightOption",
     "-listenOnOpen", "YES", "-speechEngine", "mars", "-speakReplies", "NO", ...(state === "listening" ? [] : ["--run", task()])];
-  execFileSync("open", ["-n", "-g", "--env", "OPENSKYDIVE_UPDATE_FEED=http://127.0.0.1:9/none", app, "--args", ...args]);
+  execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${port}`, "--env", "OPENSKYDIVE_UPDATE_FEED=http://127.0.0.1:9/none", app, "--args", ...args]);
   const pid = await until(appPid, 10000);
   const watch = [];
   const w = spawn(bar, [pid, "60"]);
@@ -89,7 +90,7 @@ async function one(state, control, rep) {
   await sleep(800);
   w.kill();
   const runStill = state !== "listening" && run.id && !/stopped|done|error/.test(runOf(logSince(offset, svc)).last?.s ?? "");
-  if (runStill) await fetch("http://127.0.0.1:18790/agent/stop", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ run_id: run.id }) }).catch(() => {});
+  if (runStill) await fetch(`http://127.0.0.1:${port}/agent/stop`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ run_id: run.id }) }).catch(() => {});
   sh("kill", ["-TERM", pid]);
   await until(() => !appPid(), 10000);
   r.residue = appPid() || sh("pgrep", ["-f", `${app}/Contents/Helpers`]) || null;
@@ -106,6 +107,10 @@ async function one(state, control, rep) {
   return r;
 }
 
+// The build's own service (an app given OPENSKYDIVE_PORT does not start one), stopped at the end.
+const node = [`${app}/Contents/Resources/runtime/node`, process.execPath].find(existsSync);
+const service = spawn(node, [`${app}/Contents/Resources/service/bin/openskydive.js`, "serve", "--port", String(port)], { stdio: "ignore", detached: true });
+if (!(await until(svcPid, 15000, 250))) throw new Error("the service did not start");
 const results = [];
 for (let rep = 1; rep <= reps; rep++) for (const state of ["listening", "running", "steering"]) for (const control of Object.keys(CONTROLS)) {
   const id = `${state}/${control}`;
@@ -117,3 +122,4 @@ for (let rep = 1; rep <= reps; rep++) for (const state of ["listening", "running
   console.error(`${label} ${id} #${rep}: ${!r.valid ? "INVALID" : r.ok ? "PASS" : "FAIL"} mic-off ${r.micOffMs ?? "-"} ms, run ${r.run?.last ?? "-"} ${r.run?.endMs ?? ""}, tools-after ${r.run?.toolsAfter ?? "-"}, bar ${r.bar}, ind ${r.baseline}/${r.before.indicators}->${r.after.indicators}, reopen ${r.reopened}${r.residue ? " RESIDUE" : ""} | ${r.pressed}`);
   if (out) writeFileSync(out, JSON.stringify(results, null, 2));
 }
+try { process.kill(-service.pid, "SIGTERM"); } catch { /* gone */ }
