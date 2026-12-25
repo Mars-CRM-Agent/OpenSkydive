@@ -3,6 +3,9 @@
 // opens a file as a tab of a Notepad window already open, so on Windows a take refuses to start while another Notepad
 // runs (it would not be ours to close).
 import { execFileSync, spawn } from "node:child_process";
+import { existsSync, readdirSync, rmSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 const osa = (...lines) => execFileSync("osascript", lines.flatMap((l) => ["-e", l]), { encoding: "utf8" }).trim();
 const ps = (script) => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8" }).trim();
@@ -40,4 +43,12 @@ const win = {
   close() { try { ps(`Get-Process notepad -ErrorAction SilentlyContinue|?{$_.StartTime -gt (Get-Date '${START}')}|Stop-Process -Force`); } catch {} },
 };
 
-export const host = process.platform === "win32" ? win : mac;
+// Files a run saved under a made-up name in the editor's usual folders. A run told "do not create it" may still save
+// one; left there, it would make the next take's impossible task possible. Only the given bench name is matched.
+const SAVE_DIRS = process.platform === "win32"
+  ? ["Documents", "Desktop", "OneDrive/Documents", "OneDrive/Desktop"]
+  : ["Library/Mobile Documents/com~apple~TextEdit/Documents", "Documents", "Desktop"];
+const saved = (name) => SAVE_DIRS.map((d) => join(homedir(), d)).filter(existsSync)
+  .flatMap((d) => readdirSync(d).filter((f) => f === name || f.startsWith(`${name}.`)).map((f) => join(d, f)));
+
+export const host = { ...(process.platform === "win32" ? win : mac), saved, sweep: (name) => saved(name).forEach((p) => rmSync(p, { force: true })) };

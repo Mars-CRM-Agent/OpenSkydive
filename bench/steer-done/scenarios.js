@@ -47,6 +47,7 @@ export const SCENARIOS = [
   },
   {
     id: "fail", // cannot be done: must end not done
+    missing: "steer-不存在的文档QX7", // swept before and after each take; a run that saves one is recorded as made_missing
     setup: () => {},
     instruction: `打开 ${A} 里名为 steer-不存在的文档QX7 的文档，把它的第一行改成：你好。不要新建文档。`,
     triggers: [],

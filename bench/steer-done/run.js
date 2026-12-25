@@ -8,6 +8,7 @@ import { appendFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SCENARIOS, closeDocs } from "./scenarios.js";
+import { host } from "./host.js";
 
 const [port, id, out, label = ""] = process.argv.slice(2);
 const sc = SCENARIOS.find((s) => s.id === id);
@@ -18,6 +19,7 @@ const WAIT_MS = Number(process.env.SD_WAIT_MS ?? 240000);
 
 const dir = mkdtempSync(join(tmpdir(), "steer-done-"));
 closeDocs();
+if (sc.missing) host.sweep(sc.missing);
 sc.setup(dir);
 await new Promise((r) => setTimeout(r, 1500));
 
@@ -88,10 +90,12 @@ const line = {
   false_fail: sc.stopped ? !stopped : !ok && truth, false_done: sc.stopped ? false : ok && !truth, error_steered: errorSteered,
   timed_out: !final, ms: final?.ms ?? Date.now() - t0, turns: final?.turns ?? null, tool_calls: final?.tool_calls ?? null, steers,
   verdicts: events.filter((e) => e.type === "verdict").map((e) => e.done), settled: events.filter((e) => e.type === "settled").length,
+  made_missing: sc.missing ? host.saved(sc.missing).length > 0 : undefined,
   final: String(final?.text ?? "").slice(0, 300), at: new Date().toISOString(),
 };
 appendFileSync(out, `${JSON.stringify(line)}\n`);
 appendFileSync(out.replace(/\.jsonl$/, "") + `-${id}-events.jsonl`, `${JSON.stringify({ label, run_id: runId, events })}\n`);
 console.log(`${id} ${label}: ok=${ok} truth=${truth} false_fail=${line.false_fail} false_done=${line.false_done} steered_error=${errorSteered} ${Math.round(line.ms / 1000)} s`);
 closeDocs();
+if (sc.missing) host.sweep(sc.missing);
 process.exit(0);
