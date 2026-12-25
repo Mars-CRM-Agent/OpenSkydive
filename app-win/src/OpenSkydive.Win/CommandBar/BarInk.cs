@@ -16,16 +16,16 @@ static class BarInk
 
     /// <summary>
     /// The lightest grey (sRGB 0-255) a background may be for <paramref name="ink"/> (drawn over it at its alpha) to keep
-    /// WCAG AA, 4.5:1: about 118 for white body text and 93 for <see cref="Secondary"/>.
+    /// <paramref name="ratio"/>, WCAG AA 4.5:1 by default: about 118 for white body text and 93 for <see cref="Secondary"/>.
     /// </summary>
-    public static double MaxBackdropGrey(Color ink)
+    public static double MaxBackdropGrey(Color ink, double ratio = 4.5)
     {
         double a = ink.A / 255.0, lo = 0, hi = 255;
         for (int k = 0; k < 16; k++)
         {
             double g = (lo + hi) / 2, t = a * ink.G + (1 - a) * g;
             double lt = VoiceGlowKit.GlowShield.Lum(t / 255, t / 255, t / 255), lg = VoiceGlowKit.GlowShield.Lum(g / 255, g / 255, g / 255);
-            if ((lt + 0.05) / (lg + 0.05) >= 4.5) lo = g; else hi = g;
+            if ((lt + 0.05) / (lg + 0.05) >= ratio) lo = g; else hi = g;
         }
         return lo;
     }

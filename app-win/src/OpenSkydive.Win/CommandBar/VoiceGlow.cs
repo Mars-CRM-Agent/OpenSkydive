@@ -107,7 +107,8 @@ public sealed partial class VoiceGlow : Grid
             try { box = text.TransformToVisual(this).TransformBounds(new Rect(0, 0, text.ActualWidth, text.ActualHeight)); }
             catch (ArgumentException) { continue; } // not in the same tree yet
             GlowShield.Apply(renderer.Bytes, renderer.BufferWidth, renderer.BufferHeight, sx, sy,
-                box.Left, box.Top, box.Right, box.Bottom, LiquidGlassLook.ReadableGrey, BarInk.MaxBackdropGrey(ink.Color));
+                box.Left, box.Top, box.Right, box.Bottom, LiquidGlassLook.ReadableGrey,
+                BarInk.MaxBackdropGrey(ink.Color, GlowShield.TargetRatio));
         }
     }
 

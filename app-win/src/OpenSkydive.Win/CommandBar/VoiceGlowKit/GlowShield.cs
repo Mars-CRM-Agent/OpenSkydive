@@ -13,6 +13,12 @@ internal static class GlowShield
     public const double Feather = 10;
 
     /// <summary>
+    /// The contrast the shield aims for, above WCAG AA 4.5:1: compositors differ in how they blend the glow, so the
+    /// margin keeps the words at 4.5:1 or better on screen.
+    /// </summary>
+    public const double TargetRatio = 5.0;
+
+    /// <summary>
     /// Dims <paramref name="bytes"/> (premultiplied BGRA, <paramref name="bw"/> by <paramref name="bh"/>, <paramref name="sx"/>
     /// by <paramref name="sy"/> points per pixel) inside the box (points) so the glow over glass of grey
     /// <paramref name="glassGrey"/> reads no lighter than grey <paramref name="maxGrey"/> (sRGB 0-255).
@@ -48,9 +54,22 @@ internal static class GlowShield
         }
     }
 
-    /// <summary>Relative luminance of premultiplied glow (scaled by <paramref name="k"/>) over grey glass.</summary>
-    static double Over(double r, double g, double b, double a, double k, double glass) =>
-        Lum(k * r + (1 - k * a) * glass, k * g + (1 - k * a) * glass, k * b + (1 - k * a) * glass);
+    /// <summary>
+    /// Relative luminance of premultiplied glow (scaled by <paramref name="k"/>) over grey glass, as the brighter of two
+    /// compositors: one blending the sRGB values (SDR desktops) and one blending in linear light (HDR or auto colour
+    /// managed desktops, where a translucent glow reads markedly lighter).
+    /// </summary>
+    static double Over(double r, double g, double b, double a, double k, double glass)
+    {
+        double ka = k * a;
+        double srgb = Lum(k * r + (1 - ka) * glass, k * g + (1 - ka) * glass, k * b + (1 - ka) * glass);
+        if (ka <= 0) return srgb;
+        double lg = Lin(glass);
+        double linear = 0.2126 * (ka * Lin(r / a) + (1 - ka) * lg)
+            + 0.7152 * (ka * Lin(g / a) + (1 - ka) * lg)
+            + 0.0722 * (ka * Lin(b / a) + (1 - ka) * lg);
+        return Math.Max(srgb, linear);
+    }
 
     /// <summary>WCAG relative luminance of an sRGB colour (channels 0-1).</summary>
     public static double Lum(double r, double g, double b) => 0.2126 * Lin(r) + 0.7152 * Lin(g) + 0.0722 * Lin(b);
