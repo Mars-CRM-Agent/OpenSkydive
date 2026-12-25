@@ -2,10 +2,12 @@
 // The steer bench on one test machine (README.md), macOS or Windows: for each rep, scenario and side (a checkout), its
 // own service on its own port and config, one take of run.js, then the service stops. Sides alternate within a rep.
 //   node bench/steer-done/sides.js <out dir> <key file> <reps> <name=checkout>... [-- scenario ids]
-// Env: SD_PORT (18911), SD_PROVIDER (deepseek-aisa), SD_NATIVE (the helper: OpenSkydive's own, which holds the grants).
+// Env: SD_PORT (18911), SD_PROVIDER (deepseek-aisa; openskydive-cloud is the hosted default, openskydive-cloud-live the live
+// model), SD_NATIVE (the helper: OpenSkydive's own, which holds the grants). A hosted planner runs on a copy of
+// SD_ACCOUNT (the host's account file) per take, and a take refuses to run unless /account is SD_ACCOUNT_EMAIL.
 // On Windows run it in the interactive session (a one-shot Interactive scheduled task), never from ssh (session 0).
 import { spawn, execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync, openSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync, writeFileSync, openSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -18,6 +20,8 @@ const sides = argv.slice(3, dash < 0 ? undefined : dash).map((s) => ({ name: s.s
 const ids = dash < 0 ? SCENARIOS.map((s) => s.id) : argv.slice(dash + 1);
 const port = Number(process.env.SD_PORT ?? 18911), provider = process.env.SD_PROVIDER ?? "deepseek-aisa";
 const win = process.platform === "win32";
+const hosted = provider.startsWith("openskydive-cloud");
+const account = process.env.SD_ACCOUNT ?? join(homedir(), ".local", "state", "openskydive", "account.json"), email = process.env.SD_ACCOUNT_EMAIL ?? "demo@marsdata.ai";
 const native = process.env.SD_NATIVE ?? (win ? join(process.env.LOCALAPPDATA ?? "", "Programs", "OpenSkydive", "openskydive-native.exe") : "/Applications/OpenSkydive.app/Contents/Helpers/OpenSkydiveNative.app");
 const socket = win ? "\\\\.\\pipe\\openskydive-native-steerdone" : "/tmp/osd-steer-done.sock";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -35,13 +39,16 @@ for (let rep = 1; rep <= reps; rep++) for (const id of ids) for (const side of s
   rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true });
   writeFileSync(join(d, "config.json"), JSON.stringify(config));
   const env = { ...process.env, OPENSKYDIVE_LOG_DIR: d, OPENSKYDIVE_CONFIG: join(d, "config.json"), OPENSKYDIVE_NATIVE_APP: native, OPENSKYDIVE_NATIVE_SOCKET: socket };
-  if (provider === "openskydive-cloud") env.OPENSKYDIVE_ACCOUNT_FILE = join(homedir(), ".local", "state", "openskydive", "account.json");
+  // A copy per take: two processes on one account file can drop its token, and the host's own app uses that file.
+  if (hosted) { copyFileSync(account, join(d, "account.json")); env.OPENSKYDIVE_ACCOUNT_FILE = join(d, "account.json"); }
   const log = openSync(join(d, "serve.out"), "w");
   const svc = spawn(process.execPath, [join(side.root, "bin", "openskydive.js"), "serve", "--port", String(port)], { env, stdio: ["ignore", log, log] });
   let up = null;
   for (let i = 0; i < 80 && !up; i++) { await sleep(250); up = await health(); }
   if (!up) { console.log(`${side.name} ${id}-${rep}: service did not start`); svc.kill(); continue; }
   writeFileSync(join(d, "health.json"), JSON.stringify(up));
+  const who = hosted ? await fetch(`http://127.0.0.1:${port}/account`).then((r) => r.json()).catch(() => null) : null;
+  if (hosted && (who?.account?.email ?? who?.email) !== email) { console.log(`${side.name} ${id}-${rep}: refused: the account is not ${email}`); svc.kill(); await sleep(1000); continue; }
   try {
     const o = execFileSync(process.execPath, [fileURLToPath(new URL("./run.js", import.meta.url)), String(port), id, join(out, `${side.name}.jsonl`), `${side.name} rep${rep}`], { encoding: "utf8", timeout: 300000 });
     process.stdout.write(o); writeFileSync(join(d, "run.out"), o);
