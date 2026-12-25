@@ -24,11 +24,16 @@ Scenarios (scenarios.js; all words and documents made up):
 | `fail` | a document that does not exist: must end not done |
 | `stop` | stopped after two tool calls |
 
-Run on a test Mac (not a Mac someone works at), inside the host test queue:
+Run on a test Mac (not a Mac someone works at), inside the host test queue, in that Mac's GUI session: a
+process started straight from ssh gets no Screen Recording, so screenshots and marks fail and the takes do not test
+what they should. Start `sides.js` in a new terminal window there and wait for it to finish:
 
 ```sh
-test-queue run --pool mac-test -- sh -c 'ssh "$TEST_HOST" "cd ~/osd-steer-done && node steer-bench/sides.js out key 3 before=before after=after"'
+ssh <test mac> 'open -na Ghostty --args -e /bin/zsh -c "cd ~/osd-steer-done && node steer-bench/sides.js out key 3 before=before after=after; touch out/DONE"'
 ```
+
+The `fail` scenario's document is swept from the editor's usual save folders before and after each take;
+`made_missing` records a run that saved it anyway.
 
 On the ROG, `sides.js` runs in the interactive session as a one-shot Interactive scheduled task, inside `win-lock`.
 Each side is a checkout (`src`, `bin`, `package.json`, `node_modules`); the planner is `deepseek-aisa` with the key
