@@ -9,22 +9,8 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A = [System.Windows.Automation.AutomationElement]; $Scope = [System.Windows.Automation.TreeScope]
 $C = [System.Windows.Automation.PropertyCondition]; $CT = [System.Windows.Automation.ControlType]
 $want = $Ids.Split(",") | Where-Object { $_ }
-$walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
-function Find($el, $depth, $acc) {
-  if ($depth -gt 14) { return }
-  $c = $walker.GetFirstChild($el)
-  while ($c) {
-    $ct = $c.Current.ControlType
-    if ($ct -eq $CT::TabItem) { if ($want -contains ($c.GetRuntimeId() -join ".")) { $acc.Add($c) | Out-Null } }
-    elseif ($ct -ne $CT::Document) { Find $c ($depth + 1) $acc }
-    $c = $walker.GetNextSibling($c)
-  }
-}
-$edgeIds = @(Get-Process msedge | ForEach-Object { $_.Id })
-$acc = New-Object System.Collections.ArrayList
-foreach ($w in $A::RootElement.FindAll($Scope::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
-  if ($w.Current.ClassName -eq "Chrome_WidgetWin_1" -and $edgeIds -contains $w.Current.ProcessId) { Find $w 0 $acc }
-}
+. (Join-Path $PSScriptRoot "edgetabs.ps1")
+$acc = @(EdgeWindows | ForEach-Object { $_.tabs } | Where-Object { $want -contains ($_.GetRuntimeId() -join ".") })
 foreach ($tab in $acc) {
   $id = $tab.GetRuntimeId() -join "."
   $btn = $tab.FindFirst($Scope::Descendants, (New-Object $C ($A::ControlTypeProperty, $CT::Button)))

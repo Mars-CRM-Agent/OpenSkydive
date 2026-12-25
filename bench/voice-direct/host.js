@@ -51,7 +51,7 @@ export function cleanup(names, before, written) {
 
 /**
  * What the apps show now, or null when it could not be read: { notepad: [document text], calculator: [display],
- * edge: [{ id, name }] (every Edge tab: runtime id and title), edge_windows, procs: { name: [pid] } }. On macOS `notepad` is TextEdit's documents.
+ * edge: [{ id, name }] (every Edge tab: runtime id and title), edge_windows: [{ title, cloaked, tabs }], procs: { name: [pid] } }. On macOS `notepad` is TextEdit's documents.
  */
 export function readback(procs) {
   try {
@@ -60,7 +60,7 @@ export function readback(procs) {
         else JSON.stringify(Application("TextEdit").documents().map((d) => d.text()))`) || "[]");
       const running = {};
       for (const n of procs) running[n] = [...pids([n])].map((p) => Number(p.split(" ")[0]));
-      return { notepad: docs, calculator: [], edge: [], edge_windows: 0, procs: running };
+      return { notepad: docs, calculator: [], edge: [], edge_windows: [], procs: running };
     }
     return JSON.parse(ps(["-File", join(here, "readback.ps1"), "-Procs", procs.join(",") || "mspaint"]).trim());
   } catch { return null; }

@@ -43,8 +43,8 @@ function stateOk(want, got, was, before) {
 }
 // Edge tabs in the read-back after a take that were not in the one before it.
 const newTabs = (was, got) => got.edge.filter((x) => !was.edge.some((y) => y.id === x.id));
-// Edge windows were found but none of their tabs could be read: a tab check would pass or fail on nothing.
-const blind = (r) => r && r.edge_windows > 0 && !r.edge.length;
+// An Edge window whose tabs could not be read: a tab check would pass or fail on nothing.
+const blind = (r) => r && r.edge_windows.some((w) => !w.tabs);
 // Processes of the apps a take may open, to close what it opened (only processes that were not running before it).
 const pids = () => running(kill);
 const cleanup = (before, written) => end(kill, before, written);
