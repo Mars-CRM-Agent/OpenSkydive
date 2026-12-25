@@ -1,7 +1,7 @@
 // Does an app's window fill the screen? Read from the system before a full screen key, which is a toggle, or a page
 // zoom is let through (agent/aim-rules.js). {full, fills}: full is full screen; fills is also a maximized window, whose
 // taskbar stays. null when it cannot be told.
-import { macState } from "./show-mac.js";
+import { macFullScreen, macState } from "./show-mac.js";
 import { runningWin } from "./win-probe.js";
 import { sameApp } from "./resolve.js";
 
@@ -21,4 +21,19 @@ export async function fullState(app, { os = process.platform, state = macState, 
   if (os === "win32") return winFull(app, await list());
   const s = await state(app.id);
   return s.running && s.windows ? { full: s.full, fills: s.full } : null;
+}
+
+const SETTLE_MS = 2500; // the full screen animation, then the new state
+
+/** Make an app's window fill the screen and read it back: {ok, key, already}. press(id, key) presses a key in the app. */
+export async function fillScreen(app, { os = process.platform, browser = false, full = (a) => fullState(a, { os }), enter = macFullScreen, press, now = Date.now, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
+  const win = os === "win32", key = win ? (browser ? "f11" : "win+up") : "ctrl+cmd+f";
+  const there = async () => { const s = await full(app).catch(() => null); return win ? !!s?.fills : !!s?.full; };
+  const settled = async () => { for (const t0 = now(); now() - t0 < SETTLE_MS; await sleep(100)) if (await there()) return true; return there(); };
+  if (await there()) return { ok: true, key, already: true };
+  if (win) await press(app.id, key); else await enter(app.id);
+  if (await settled()) return { ok: true, key };
+  if (win) return { ok: false, key };
+  await press(app.id, key); // an app whose window does not take the attribute; the key is a toggle, and it is read as not full
+  return { ok: await settled(), key };
 }

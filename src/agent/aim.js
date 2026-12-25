@@ -11,10 +11,11 @@
 // Runs of other apps (tasks.js) and channel agents are built without this and stay in the background.
 import { openApp } from "./tools.js";
 import { isGenericBrowser, whichBrowser } from "./browser.js";
-import { LEAVE_FULL, appRequest, isCorrection, saysWeb, windowRequest } from "../apps/words.js";
+import { LEAVE_FULL, appRequest, isCorrection, mend, saysWeb, windowRequest } from "../apps/words.js";
 import { byId, describeApp, findApp, norm, sameApp } from "../apps/resolve.js";
 import { changeOf, leaveFull, undoChanges } from "../apps/undo.js";
-import { fullState } from "../apps/full.js";
+import { fillScreen, fullState } from "../apps/full.js";
+import { soundsLike } from "../apps/phonetic.js";
 import { systemHas } from "../apps/known.js";
 import { showApp } from "../apps/show.js";
 import { Desk, isOwn } from "../apps/desk.js";
@@ -39,8 +40,8 @@ const keptOff = (a) => ["password", "terminal"].includes(knownHighRisk(a.id)?.ki
 export const showFront = (app, opts = {}) => showApp(app, { ...opts, ...(process.platform === "darwin" && keptOff(app) && !opts.deps && { deps: { open: openApp, state: macState, raise: macState } }) });
 
 export class Aim {
-  constructor(run, { apps, memory, os = process.platform, picture = null, desk = new Desk({ os, picture }), show = showFront, browser = () => whichBrowser("open_app"), has = systemHas, log = () => {}, resize = resizeBar, full = (a) => fullState(a, { os }) }) {
-    Object.assign(this, { run, apps, memory, os, desk, show, browser, has, log, resize, full, list: [], front: null, request: null, said: "", notes: [], refused: new Set(), shown: null, missed: null, times: {}, spoken: run.context?.spoken === true, shotFront: null, told: null, pending: null });
+  constructor(run, { apps, memory, os = process.platform, picture = null, desk = new Desk({ os, picture }), show = showFront, browser = () => whichBrowser("open_app"), has = systemHas, log = () => {}, resize = resizeBar, full = (a) => fullState(a, { os }), fill = fillScreen, back = {} }) {
+    Object.assign(this, { run, apps, memory, os, desk, show, browser, has, log, resize, full, fill, back, list: [], front: null, request: null, said: "", notes: [], refused: new Set(), shown: null, missed: null, times: {}, spoken: run.context?.spoken === true, shotFront: null, told: null, pending: null });
   }
 
   /** The lines before the user's first words. */
@@ -105,16 +106,27 @@ export class Aim {
   /** What the words ask of an app; a correction rules the last pick out and takes its window changes back. */
   async heed(text) {
     const r = appRequest(text), wrong = isCorrection(text), last = this.memory.lastPick;
-    Object.assign(this, { said: String(text ?? ""), notes: [], shown: null, missed: null, refused: new Set() });
+    Object.assign(this, { said: mend(text), notes: [], shown: null, missed: null, refused: new Set() });
     if (wrong && last && r?.name) rejectLast(this.memory, last, r.name, this.list, this.os);
     this.request = r?.name ? { ...r, ...(await this.find(r.name)) } : null;
     if (!this.request) { const w = windowRequest(text), f = w && await this.find(w.name); if (f?.app) this.request = { ...w, ...f }; } // "把佐卡全屏"
-    if (!wrong) return;
-    const changes = this.memory.takeChanges();
-    if (changes.length) this.notes.push(...await this.undo(changes));
-    if (!LEAVE_FULL.test(this.said) || changes.some((c) => c.kind === "full")) return;
-    const apps = [this.memory.lastApp, this.entry(this.front)].filter((a, i, l) => a && !sameApp(a, this.request?.app) && l.findIndex((b) => sameApp(a, b)) === i);
-    this.notes.push(...await leaveFull(apps, { os: this.os, full: this.full, pressKey: this.press() }).catch(() => []));
+    if (wrong) this.notes.push(...await this.takeBack(this.said, this.request?.app));
+  }
+
+  /** A correction: the window changes the last request made are undone. With "退出全屏" and none of ours, the app it was about leaves full screen. */
+  async takeBack(text, meant) {
+    const changes = this.memory.takeChanges(), notes = changes.length ? await this.undo(changes) : [];
+    if (!LEAVE_FULL.test(text) || changes.some((c) => c.kind === "full")) return notes;
+    const apps = [this.memory.lastApp, this.entry(this.front)].filter((a, i, l) => a && !sameApp(a, meant) && l.findIndex((b) => sameApp(a, b)) === i);
+    return [...notes, ...await leaveFull(apps, { os: this.os, full: this.full, pressKey: this.press(), ...this.back }).catch(() => [])];
+  }
+
+  /** The app's window fills the screen, read back; a correction can take it back. */
+  async fillWindow(app, browser) {
+    const r = await this.fill(app, { os: this.os, browser, full: this.full, press: this.press() });
+    if (r.ok && !r.already) this.memory.changed({ kind: "full", key: r.key, app, run: this.run.id });
+    this.log(`aim: full screen ${app.id} ${r.ok ? (r.already ? "already" : "done") : "did not happen"}`);
+    return r;
   }
 
   async find(name) {
@@ -129,7 +141,7 @@ export class Aim {
   undo(changes) {
     const { rt } = this.run;
     return undoChanges(changes, { os: this.os, resizeBar: this.resize, showApp: (a) => rt.run(() => this.show(a), { reset: false, exclusive: true, label: `OpenSkydive undo ${a.name}` }),
-      pressKey: this.press() }).catch(() => []);
+      pressKey: this.press(), ...this.back }).catch(() => []);
   }
 
   lines() {
@@ -180,6 +192,10 @@ export class Aim {
   async arrive() {
     const r = this.request, zh = /[\u3400-\u9fff]/.test(this.said);
     this.memory.left(this.entry(this.front));
+    if (r?.verb === "window" && r.app && /全屏|full ?screen/i.test(this.said) && !LEAVE_FULL.test(this.said)) {
+      const now = await Promise.resolve(this.full(r.app)).catch(() => null);
+      return now?.fills === false ? notFull(r.app, zh) : null;
+    }
     if (!r?.only || !r.app || saysWeb(this.said)) return null;
     if (!this.shown) {
       if (this.refused.size && this.run.stats?.tool_calls && !this.missed) this.log("aim: the planner never opened the app asked for");
@@ -193,12 +209,15 @@ export class Aim {
 
 export const notShown = (app, zh) => (zh ? `没能把${app.name}切到最前面。` : `${app.name} did not come to the front.`);
 
+export const notFull = (app, zh) => (zh ? `没能把${app.name}全屏。` : `${app.name} did not go full screen.`);
+
 /** The user corrects the last pick with `name`: the app picked then is not what those words mean. */
 export function rejectLast(memory, last, name, list, os) {
   const again = findApp(name, list, { os, memory });
   // The same app named in full ("不对，是抖音全屏"): the app was right, something else was not.
   if (again.app && sameApp(again.app, last.app) && norm(name) !== norm(last.said) && ["id", "name", "alias"].includes(again.how)) return false;
-  memory.reject(last.said, last.app);
+  // "打开塔夫洛", "不对，是佐卡": another app was wanted, and 塔夫洛 still means what it did.
+  if (norm(name) === norm(last.said) || soundsLike(name, last.said) >= 0.55) memory.reject(last.said, last.app);
   memory.reject(name, last.app);
   return true;
 }
