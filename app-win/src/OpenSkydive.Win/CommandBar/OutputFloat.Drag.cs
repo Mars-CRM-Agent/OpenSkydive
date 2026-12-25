@@ -1,0 +1,33 @@
+using OpenSkydive.Win.Shell;
+
+namespace OpenSkydive.CommandBar;
+
+/// <summary>The result card's window follows a drag on the card (OutputCard.Drag.cs) and stays where it is dropped.</summary>
+internal sealed partial class OutputFloat
+{
+    HudWin32.POINT dragFrom;
+    (int X, int Y) dragStart;
+    bool dragOn;
+
+    bool StartDrag()
+    {
+        if (!HudWin32.GetCursorPos(out dragFrom)) return false;
+        var pos = window.AppWindow.Position;
+        dragStart = (pos.X, pos.Y);
+        placedX = pos.X;
+        placedY = pos.Y;
+        pinned = true;
+        return dragOn = true;
+    }
+
+    /// <summary>Screen pixels from the cursor, not the event's point: the window moves under the pointer while it follows.</summary>
+    void FollowDrag(bool ended)
+    {
+        if (!dragOn || !HudWin32.GetCursorPos(out var p)) return;
+        placedX = dragStart.X + p.X - dragFrom.X;
+        placedY = dragStart.Y + p.Y - dragFrom.Y;
+        HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, placedX, placedY, 0, 0, HudWin32.SWP_NOSIZE | HudWin32.SWP_NOACTIVATE);
+        backdrop.Follow();
+        if (ended) dragOn = false;
+    }
+}
