@@ -30,7 +30,7 @@ A password manager is recognised by the program that owns the window. A panel it
 the browser window: it is not recognised and not painted. Close it before a spoken task or marking.
 
 macOS captures with ScreenCaptureKit in the native helper (`display`, `DisplayCapture.swift`), Windows with
-`Graphics.CopyFromScreen` in the service's own PowerShell host (`src/apps/win-host.js`, `shot`). With the `chatgpt`
+GDI in the native helper (`display`, `native-win/src/win/screen.rs`). With the `chatgpt`
 executor there is no picture.
 
 ## Other pictures of a whole screen
@@ -38,4 +38,4 @@ executor there is no picture.
 | Picture | Taken | Password managers | File |
 |---|---|---|---|
 | Screen board (`mark_screen` look, docs/screen-board.md) | when the task marks the screen | painted black, or no picture | temporary, deleted after use |
-| Point shots (docs/point-shots.md) | when the user asks to mark, turned the switches on, or an MCP client calls `point.capture` | not painted | kept in the Points folder |
+| Point shots (docs/point-shots.md) | when the user asks to mark, turned the switches on, or an MCP client calls `point.capture` | painted black, or no picture and no file | kept in the Points folder |
