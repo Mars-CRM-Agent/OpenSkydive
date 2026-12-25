@@ -38,7 +38,7 @@ test("each platform's capture gets the screen first, then the black areas, and a
   assert.deepEqual(calls[0], ["display", { display: [0, 0, 1600, 1000], black: [[1, 2, 3, 4]], max_width: 1280, quality: 0.7 }]);
   const lines = [], ops = [], w = winPicture({ call: async (op, a) => { ops.push([op, a]); return { jpeg }; } }, { ask: async (q) => { lines.push(q); return { windows: [page] }; } });
   assert.deepEqual(await w.windows(), [page]); await w.capture(screen, [], 1280);
-  assert.ok(lines.length === 2 && lines.every((q) => q === "windows"));
+  assert.deepEqual(lines, ["windows"]);
   assert.equal(ops[0][0], "display");
   assert.deepEqual(ops[0][1].display, [0, 0, 1600, 1000]);
   assert.equal(screenPicture({}, "darwin"), null, "the chatgpt executor has no helper of ours");
