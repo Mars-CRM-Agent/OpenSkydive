@@ -118,7 +118,7 @@ export default {
   },
 
   async start(instruction, { submit = true, beforeInput } = {}) {
-    if (useVoice()) return this.speak(instruction, { submit });
+    if (useVoice()) return this.speak(instruction, { submit, beforeInput });
     const w = await openFromChatGPT();
     const setup = (await windows()).find((x) => x.owner === "Skydive" && x.name === "Set Up Skydive");
     // Closing it takes the launcher's keyboard focus away, so the take stops instead: finish
@@ -159,7 +159,7 @@ export default {
   },
 
   // The voice route: open the launcher (helper started afresh), speak, check nothing went to ChatGPT.
-  async speak(instruction, { submit = true } = {}) {
+  async speak(instruction, { submit = true, beforeInput } = {}) {
     // The helper is restarted only when the launcher is not in its voice form (150 pt tall, the
     // text form is 116): a restart brings back Skydive's usage-pause badge (measured 2026-12-17).
     await closeSkydive().catch(() => null);
