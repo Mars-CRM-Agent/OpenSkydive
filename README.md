@@ -498,8 +498,10 @@ Every model except Mars-Live was measured on 2026-12-23 with the same OpenSkydiv
   nothing on screen tells which chat is open. A chat opened as its own window (double-click it in
   the chat list) is titled with the chat's name: `observe` lists those titles, and
   `act {app: "WeChat", window: "<title>", steps}` sends text and keys to that window only, after
-  checking before every key that the window still has that title (`src/wintitles.js`). Such a
-  plan takes only `{type}`, `{key}` and `{wait}`.
+  checking before every key that the window still has that title and is WeChat's front window
+  (`src/wintitles.js`). Such a plan takes only `{type}`, `{key}` and `{wait}`. The built-in
+  agent's `type_text` and `press_key` take the same `window`. While screenshots are blocked,
+  input to the main window is refused.
 - Drawing. `{strokes: [[[x, y], ...], ...]}` drags in the background, which PencilKit canvases (Notes
   drawings, Markup, Freeform) take as taps. `{draw: [[[x, y], ...], ...]}` draws the same polylines,
   in window screenshot pixels, with the real mouse: the app comes to the front, each line is posted
