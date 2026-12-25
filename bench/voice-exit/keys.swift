@@ -60,9 +60,9 @@ case "click":
     print("clicked \(label(b)) at \(Int(p.x)),\(Int(p.y))")
 case "menu":
     let app = AXUIElementCreateApplication(pid_t(a[2])!)
-    // A copy that just opened has no status item for a moment: wait up to 3 s for it.
+    // A copy that just opened has no status item for a moment (on a first launch up to several seconds): wait 8 s.
     var found: AXUIElement?
-    for _ in 0..<30 where found == nil { if let bar: AXUIElement = attr(app, kAXExtrasMenuBarAttribute) { found = children(bar).first }; if found == nil { usleep(100_000) } }
+    for _ in 0..<80 where found == nil { if let bar: AXUIElement = attr(app, kAXExtrasMenuBarAttribute) { found = children(bar).first }; if found == nil { usleep(100_000) } }
     guard let item = found else { print("no status item"); exit(1) }
     // The menu is filled when it opens (menuNeedsUpdate): open it once and wait up to 3 s for the item. Opening it
     // again would leave the element found in the first opening dead, and pressing that does nothing.
