@@ -71,7 +71,8 @@ function check(board, look, lines, crops = [], key = null) {
     const xs = p.pts.map((q) => X(q[0])), ys = p.pts.map((q) => Y(q[1]));
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
     // A choice label read together with its choice counts by the label's own share of the token.
-    const part = (t) => { const m = /^[(（]?[A-H][.．、)）]/.exec(String(t[0])); return m ? [m[0], t[1], t[2], (t[3] * m[0].length) / [...String(t[0])].length, t[4]] : t; };
+    // Any case: Windows read option C as "c.aーa=a" (v25), and the whole line counted, 51 px off the ring.
+    const part = (t) => { const m = /^[(（]?[A-Ha-h][.．、)）]/.exec(String(t[0])); return m ? [m[0], t[1], t[2], (t[3] * m[0].length) / [...String(t[0])].length, t[4]] : t; };
     const near = tokens.map(part).map((t) => ({ t, d: Math.hypot(t[1] + t[3] / 2 - cx, t[2] + t[4] / 2 - cy) })).sort((a, b) => a.d - b.d)[0];
     crops.push([cx, cy, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]);
     return near ? `${near.t[0]}${near.d > 20 ? `（偏 ${Math.round(near.d)}px）` : ""}` : "?";
