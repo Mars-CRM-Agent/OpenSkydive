@@ -29,7 +29,7 @@ const sh = (cmd, args) => { try { return execFileSync(cmd, args, { stdio: ["igno
 const host = win ? {
   play: (file) => spawnSync("powershell.exe", ["-NoProfile", "-Command", `(New-Object Media.SoundPlayer '${file}').PlaySync()`]),
   launch() {
-    const p = spawn(APP, ["--allow-multiple", "--show", "voice"], { detached: true, stdio: "ignore", env: { ...process.env, OPENSKYDIVE_PORT: String(PORT), OPENSKYDIVE_SPEECH_LOG: join(OUT, `${LABEL}-speech.log`), ...fileEnv } });
+    const p = spawn(APP, ["--allow-multiple", "--show", "voice-mode"], { detached: true, stdio: "ignore", env: { ...process.env, OPENSKYDIVE_PORT: String(PORT), OPENSKYDIVE_SPEECH_LOG: join(OUT, `${LABEL}-speech.log`), ...fileEnv } });
     p.unref();
     return () => sh("taskkill", ["/PID", String(p.pid), "/T", "/F"]);
   },
