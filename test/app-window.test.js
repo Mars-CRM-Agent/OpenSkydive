@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { showApp } from "../src/apps/show.js";
 import { fillScreen, fullState } from "../src/apps/full.js";
+import { macLeaveFull } from "../src/apps/show-mac.js";
 import { isZoomKey, leaveFull } from "../src/apps/undo.js";
 import { LEAVE_FULL, aboutPage, asksQuit, fullRequest, isDismissal, wantsBigger, windowRequest } from "../src/apps/words.js";
 import { APPS } from "./fake-apps.js";
@@ -51,12 +52,12 @@ test("a window is made full screen once, read back, and never toggled out of it"
   const [orca] = APPS(), run = async (states, more = {}) => {
     const c = clock(), did = [];
     let set = 0;
-    const r = await fillScreen(orca, { os: "darwin", full: async () => states(set, c.now()), enter: async () => { set++; did.push("set"); }, press: async (_id, k) => { set++; did.push(k); }, ...c, ...more });
-    return [r, did];
+    const r = await fillScreen(orca, { os: "darwin", full: async () => states(set, c.now()), enter: async () => { set++; did.push("set"); return { set: 0 }; }, press: async (_id, k) => { set++; did.push(k); }, ...c, ...more });
+    return [JSON.parse(JSON.stringify(r)), did];
   };
   assert.deepEqual(await run(() => ({ full: true, fills: true })), [{ ok: true, key: "ctrl+cmd+f", already: true }, []]);
-  assert.deepEqual(await run((n, t) => ({ full: n > 0 && t > 900 })), [{ ok: true, key: "ctrl+cmd+f" }, ["set"]]);
-  assert.deepEqual(await run((n) => ({ full: n > 1 })), [{ ok: true, key: "ctrl+cmd+f" }, ["set", "ctrl+cmd+f"]]);
+  assert.deepEqual(await run((n, t) => ({ full: n > 0 && t > 900 })), [{ ok: true, key: "ctrl+cmd+f", set: 0 }, ["set"]]);
+  assert.deepEqual(await run((n) => ({ full: n > 1 })), [{ ok: true, key: "ctrl+cmd+f", set: 0 }, ["set", "ctrl+cmd+f"]]);
   assert.equal((await run(() => ({ full: false })))[0].ok, false);
   assert.deepEqual(await run((n) => ({ full: false, fills: n > 0 }), { os: "win32" }), [{ ok: true, key: "win+up" }, ["win+up"]]);
   assert.deepEqual(await run((n) => ({ full: n > 0, fills: n > 0 }), { os: "win32", browser: true }), [{ ok: true, key: "f11" }, ["f11"]]);
@@ -67,4 +68,10 @@ test("only a request for one app's full screen is done without a planner, and �
   for (const said of ["全屏", "打开全屏", "退出全屏", "浏览器退出全屏", "把视频全屏播放", "把微信全屏，然后给我讲讲", "把微信放大"]) assert.equal(fullRequest(said, "darwin"), null, said);
   for (const said of ["退下", "退下吧。", "你可以退下了", "go away"]) assert.ok(isDismissal(said), said);
   for (const said of ["退下微信", "退出", "退出微信", "把它放下去"]) assert.ok(!isDismissal(said), said);
+});
+
+test("leaving full screen on the Mac is read back", async () => {
+  const run = (after) => { let n = 0, set = false; return macLeaveFull("com.example.orca", { sleep: async () => { n++; }, ask: async (mode) => { if (mode === "unfull") set = true; return { full: !(set && n >= after) }; } }); };
+  assert.equal(await run(5), true); assert.equal(await run(99), false);
+  assert.equal(await macLeaveFull("com.example.orca", { ask: async () => ({ full: false }) }), false, "it was not full screen");
 });

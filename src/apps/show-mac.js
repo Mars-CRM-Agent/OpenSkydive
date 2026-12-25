@@ -28,16 +28,26 @@ function run(argv) {
     app.activateWithOptions(3);
   }
   if (mode === 'unfull') for (const x of wins) if (x.full) $.AXUIElementSetAttributeValue(x.w, $('AXFullScreen'), $.kCFBooleanFalse);
-  if (mode === 'full') { const top = wins.find((x) => !x.min); if (top && !top.full) $.AXUIElementSetAttributeValue(top.w, $('AXFullScreen'), $.kCFBooleanTrue); }
+  let set;
+  if (mode === 'full') {
+    const top = wins.find((x) => !x.min);
+    if (top && !top.full) set = Number($.AXUIElementSetAttributeValue(top.w, $('AXFullScreen'), $.kCFBooleanTrue));
+    if (set) { const b = attr(top.w, 'AXFullScreenButton'); set = b ? 'button ' + Number($.AXUIElementPerformAction(b, $('AXPress'))) : 'refused ' + set; } // the window's own green button
+  }
   const cg = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0))) || [];
   const onscreen = cg.filter((w) => w.kCGWindowOwnerPID === pid && w.kCGWindowLayer === 0 && w.kCGWindowAlpha > 0 && w.kCGWindowBounds.Width > 60 && w.kCGWindowBounds.Height > 60).length;
-  return JSON.stringify({ running: true, front: frontId.toLowerCase() === want, frontId, frontName, hidden: Boolean(app.hidden), windows: wins.length, minimized: wins.filter((x) => x.min).length, onscreen, full: wins.some((x) => x.full) });
+  return JSON.stringify({ running: true, front: frontId.toLowerCase() === want, frontId, frontName, hidden: Boolean(app.hidden), windows: wins.length, minimized: wins.filter((x) => x.min).length, onscreen, full: wins.some((x) => x.full), set });
 }`;
 
 const call = async (mode, id) => JSON.parse(await jxa(JXA, [mode, id], { timeout: 6000 }));
 export const macState = (id) => call("state", id);
 export const macRaise = (id) => call("raise", id);
-/** Put the app's top window into full screen; the state says later whether it is. */
+/** Put the app's top window into full screen: the state says later whether it is, `set` what the window answered (0: taken). */
 export const macFullScreen = (id) => call("full", id);
-/** Take every window of the app out of full screen; answers whether one was. */
-export const macLeaveFull = async (id) => (await call("state", id)).full && !!(await call("unfull", id));
+/** Take every window of the app out of full screen; answers whether one was and none is now. */
+export async function macLeaveFull(id, { ask = call, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)) } = {}) {
+  if (!(await ask("state", id)).full) return false;
+  await ask("unfull", id);
+  for (let i = 0; i < 25; i++) { await sleep(100); if (!(await ask("state", id)).full) return true; }
+  return false;
+}
