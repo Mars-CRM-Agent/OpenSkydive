@@ -411,6 +411,8 @@
   <data name="Voice_DoubaoKeyPlaceholder" xml:space="preserve"><value>API Key 或 Access Token</value></data>
   <data name="Voice_DoubaoSaved" xml:space="preserve"><value>金鑰已存入 Windows 認證管理員。語音使用豆包串流語音辨識 2.0，帶二遍糾錯和語意順滑。</value></data>
   <data name="Voice_DoubaoHelp" xml:space="preserve"><value>在火山引擎語音主控台取得：新版主控台直接填 API Key（App ID 留空），舊版主控台填 App ID 和 Access Token。語音會傳送到火山引擎。</value></data>
+  <data name="Voice_DoubaoKeyRejected" xml:space="preserve"><value>豆包未接受金鑰：新版主控台只填 API Key，App ID 留空；舊版填 App ID 和 Access Token。也可以改用 Mars 語音。</value></data>
+  <data name="Voice_DoubaoNotActivated" xml:space="preserve"><value>豆包金鑰有效，但所在專案未開通「豆包流式语音识别模型2.0 小时版」，或額度用完、欠費。也可以改用 Mars 語音。</value></data>
   <data name="Voice_AddModel" xml:space="preserve"><value>加入模型…</value></data>
   <data name="Voice_AddFolder" xml:space="preserve"><value>加入資料夾…</value></data>
   <data name="Voice_Name" xml:space="preserve"><value>名稱</value></data>
