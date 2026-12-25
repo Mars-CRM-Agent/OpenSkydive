@@ -1,3 +1,5 @@
+using OpenSkydive.Win.Shell;
+
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
