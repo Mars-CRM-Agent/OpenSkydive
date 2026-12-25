@@ -1,0 +1,47 @@
+// RunManager.intent (runs.js): is a voice take meant for the agent (intent.js)? A chat planner judges it with the
+// memory provider, else the planner's own, reasoning off; a streaming planner's take that would open a new live
+// session goes through the live gate (live-gate.js). The task in progress and the agent's last reply give the take
+// its context. `options` { rewrite, vocabulary }: the same call also returns the take cleaned up (intent.js).
+import { ChatBrain } from "./chat.js";
+import { agentSettings, plannerConfig } from "./settings.js";
+import { classifyIntent } from "./intent.js";
+import { beyondLead } from "./early.js";
+import { gateModels, gateBrain, judgeLive } from "./live-gate.js";
+
+export async function checkIntent(runs, text, options = {}) {
+  const { rt } = runs;
+  const a = runs.active;
+  const busy = !!a && !a.result; // a live session is already open for it: steers and "stop" are never judged
+  let brain = null, gate = null, settings = null, planner = null;
+  if (runs.brains.intent) brain = runs.brains.intent();
+  else {
+    try {
+      settings = agentSettings(rt);
+      planner = runs.provider(undefined, settings);
+      gate = busy ? null : gateModels(rt, planner, settings, runs.reach);
+      const p = rt.cfg.providers.find((x) => x.name === (settings.memoryProvider ?? planner.name));
+      const cfg = p && !p.realtime && runs.reach.usable(p) ? plannerConfig(p, { reasoning: "off" }) : null;
+      // temperature 0: the same take gets the same verdict (a sampled "false" once dropped a clear command).
+      const extra = { ...(cfg?.agentExtraBody ?? cfg?.extraBody ?? {}), temperature: 0 };
+      if (cfg) brain = new ChatBrain({ ...cfg, agentExtraBody: extra, agentMaxTokens: options.rewrite ? 1024 : 256, timeoutMs: 10000 });
+    } catch (e) { rt.log?.(`agent: intent check has no model: ${e.message}`); }
+  }
+  // early.js: a take whose lead was already acted on. Behind the live gate only the lead alone ("打开计算器") skips
+  // the judge; a take saying more is judged, and the judge's "no" stands.
+  const { early, verdict: fast } = runs.early.shortcut(text, options);
+  const judged = gate?.length > 0;
+  if (fast && !(judged && beyondLead(text, early.said))) return fast;
+  const running = busy ? (a.said ?? [a.instruction]).join(" / ") : null;
+  const lastAnswer = a?.result?.text ?? runs.memory.load().at(-1)?.answer ?? null;
+  const t0 = Date.now();
+  const before = runs.heldTake.take();
+  const context = { running, lastAnswer, before };
+  const verdict = judged
+    ? await judgeLive(gate, text, context, { build: runs.brains.gate ?? gateBrain, log: (s) => rt.log?.(s) })
+    : await classifyIntent(brain, text, context, options).then((v) => (early ? { ...v, instruction: true } : v));
+  if (!verdict.instruction && verdict.by === "model") runs.heldTake.hold(text);
+  const how = verdict.gate?.model ? ` (live gate ${verdict.gate.model}, ${verdict.gate.tries} ${verdict.gate.tries > 1 ? "tries" : "try"})` : "";
+  rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
+  const { gate: _g, ...out } = verdict;
+  return out;
+}
