@@ -137,7 +137,8 @@ each executable's signature status).
 
 `node bin/release.js prepare` builds the Windows installer of the same version commit after the macOS assets:
 it archives the commit, copies it to `OPENSKYDIVE_WIN_HOST` (an SSH alias) under `OPENSKYDIVE_WIN_DIR` (default
-`%USERPROFILE%\openskydive-release`), runs `package.ps1` there as a one-shot scheduled task in the signed-in user's
+`D:\openskydive-release` when `D:\` exists on the build host, else `%USERPROFILE%\openskydive-release`), runs
+`package.ps1` there as a one-shot scheduled task in the signed-in user's
 session (so a dropped SSH connection does not kill the build), and copies the installer back. The candidate records
 it as `windows` (`setup`, `setup_sha256`, `signed`). `prepare --no-windows` skips the step.
 `node bin/release.js windows --version X.Y.Z [--ref <rev>]` builds a trial installer of any commit the same way and

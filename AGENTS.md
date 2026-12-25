@@ -31,6 +31,10 @@ reports whether the app is usable. Keep this true: do not make the executor depe
   hosted models, Mars Voice, anything read from `/account` or the server) ships on macOS (`app/`) and Windows
   (`app-win/`) in the same change, built and checked on both (the Windows build and captures on the ROG). Do not ship
   it Mac-only with a gap entry; a gap entry is only for a platform limit, named with its evidence.
+- Windows work and test directories on the ROG: always create them under `D:\src\osd-<name>`, never on `C:` (to keep
+  the system drive clear). When a legacy script requires `C:\Users\admin\src\osd-<name>`, leave only a directory
+  junction there (`cmd /c mklink /J C:\Users\admin\src\osd-<name> D:\src\osd-<name>`), and remove junctions with
+  `cmd /c rmdir`, never `Remove-Item -Recurse`.
 
 - An agent setting up OpenSkydive for a user, or asked to show or reproduce the README demos (the pelican in
   Notes, five cursors in Excel or 剪映), follows `docs/reproduce-demos.md` step by step; keep it true when a
