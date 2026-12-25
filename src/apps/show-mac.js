@@ -4,7 +4,7 @@
 // its window is raised, and the front app is read until it is this one.
 import { jxa } from "../osa/pool.js";
 
-// "raise" (argv[1] = bundle id) unhides, unminimizes and raises; "state" only reads. Both answer
+// "raise" (argv[1] = bundle id) unhides, unminimizes and raises; "full" and "unfull" set full screen; "state" only reads. All answer
 // {running, front, frontId, frontName, hidden, windows, minimized, onscreen, full}.
 const JXA = `ObjC.import('AppKit'); ObjC.import('ApplicationServices');
 const str = (v) => (v && !v.isNil() ? String(ObjC.unwrap(v) || '') : '');
@@ -28,6 +28,7 @@ function run(argv) {
     app.activateWithOptions(3);
   }
   if (mode === 'unfull') for (const x of wins) if (x.full) $.AXUIElementSetAttributeValue(x.w, $('AXFullScreen'), $.kCFBooleanFalse);
+  if (mode === 'full') { const top = wins.find((x) => !x.min); if (top && !top.full) $.AXUIElementSetAttributeValue(top.w, $('AXFullScreen'), $.kCFBooleanTrue); }
   const cg = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0))) || [];
   const onscreen = cg.filter((w) => w.kCGWindowOwnerPID === pid && w.kCGWindowLayer === 0 && w.kCGWindowAlpha > 0 && w.kCGWindowBounds.Width > 60 && w.kCGWindowBounds.Height > 60).length;
   return JSON.stringify({ running: true, front: frontId.toLowerCase() === want, frontId, frontName, hidden: Boolean(app.hidden), windows: wins.length, minimized: wins.filter((x) => x.min).length, onscreen, full: wins.some((x) => x.full) });
@@ -36,5 +37,7 @@ function run(argv) {
 const call = async (mode, id) => JSON.parse(await jxa(JXA, [mode, id], { timeout: 6000 }));
 export const macState = (id) => call("state", id);
 export const macRaise = (id) => call("raise", id);
+/** Put the app's top window into full screen; the state says later whether it is. */
+export const macFullScreen = (id) => call("full", id);
 /** Take every window of the app out of full screen; answers whether one was. */
 export const macLeaveFull = async (id) => (await call("state", id)).full && !!(await call("unfull", id));

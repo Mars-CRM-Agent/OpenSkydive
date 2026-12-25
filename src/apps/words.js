@@ -73,13 +73,24 @@ export function appRequest(text) {
 /** "把佐卡全屏", "微信最大化", "make Orca full screen": the app whose window the words are about, or null. */
 export function windowRequest(text) {
   for (const p of String(text ?? "").split(CLAUSE)) {
-    const s = trim(p ?? "").replace(/^(?:(?:把|将|让|是|make|maximi[sz]e|put)\s*)+/i, "");
+    const s = trim(p ?? "").replace(/^(?:(?:把|将|让|是|make|maximi[sz]e|put|打开|切换?到|open)\s*)+/i, "");
     if (LEAVE_FULL.test(s) || !BIGGER.test(s)) continue;
     const n = cleanName(s.replace(BIGGER, " ").replace(/\s+(?:的|成|到|to|into|in)?\s*$|的$/i, ""));
     if (n && !IN_APP.test(n)) return { verb: "window", name: n, only: false, correction: false };
   }
   return null;
 }
+/** "退出一下，全屏" is one phrase the recognizer cut in two. */
+export const mend = (text) => String(text ?? "").replace(/((?:退出|取消)[^，,。]{0,3})[，,、]\s*(?=全屏)/g, "$1");
+/** "把佐卡全屏", "不对，是浏览器全屏，你先退出一下全屏" and nothing else: the program can do it. Null for a longer request. */
+export function fullRequest(text, os = process.platform) {
+  const raw = mend(text).trim(), r = raw.length <= 60 ? windowRequest(raw) : null, FULL = os === "win32" ? /全屏|最大化|full ?screen|maximi[sz]e/i : /全屏|full ?screen/i;
+  const small = (s) => !s || FILLER.test(s) || !s.replace(WRONG, "").trim() || !trim(s.replace(LEAVE_FULL, "")) || /^全屏$/.test(s);
+  if (!r || !raw.split(CLAUSE).every((p) => { const s = trim(p ?? ""); return small(s) || (FULL.test(s) && windowRequest(s)?.name === r.name); })) return null;
+  return { ...r, only: true, correction: isCorrection(raw) };
+}
+/** "退下" and nothing else sends the command bar away; no app is meant. */
+export const isDismissal = (text) => /^(?:退下?|下去|走开|go away|dismiss(?:ed)?)$/i.test(trim(String(text ?? "")));
 // Things inside an app, or no app at all: "把视频全屏" names no app.
 const IN_APP = /窗口|屏幕|画面|视频|影片|图|照片|字|页|内容|幻灯片|演示|文档|文件|表格|\b(?:window|screen|video|picture|image|page|text|font|slides?)\b/i;
 const BIGGER = /(?:切换?|变|弄|调|改|放|设)?(?:成|到|为)?(?:全屏|最大化|放大)(?:显示|一点儿?|一些|点)?|\b(?:to |into )?full ?screen\b|\bmaximi[sz]e\b/i;

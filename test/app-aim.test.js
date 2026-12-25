@@ -75,7 +75,9 @@ test("放大一点 after work in the browser means the browser, not the command 
 
 test("退下 does not hide the user's app", async () => {
   const { llm } = await go([use("press_key", { app: "com.example.orca", key: "cmd+h" }), say("好的。")], "退下");
-  assert.match(results(llm.requests[1]), /did not ask to hide or minimize Orca/);
+  assert.match(results(llm.requests[1]), /only send the command bar away/);
+  const more = await go([use("press_key", { app: "com.example.orca", key: "cmd+h" }), say("好的。")], "你先退到一边去");
+  assert.match(results(more.llm.requests[1]), /did not ask to hide or minimize Orca/);
 });
 
 test("a correction gives the command bar its size back before the planner starts", async () => {

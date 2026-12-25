@@ -5,7 +5,7 @@
 import { isGenericBrowser } from "./browser.js";
 import { webTarget } from "./weblink.js";
 import { appsIn, describeApp, nearest, sameApp } from "../apps/resolve.js";
-import { LEAVE_FULL, aboutPage, asksAway, asksQuit, isCorrection, namesBar, onlyText, saysWeb, wantsBigger } from "../apps/words.js";
+import { LEAVE_FULL, aboutPage, asksAway, asksQuit, isCorrection, isDismissal, namesBar, onlyText, saysWeb, wantsBigger } from "../apps/words.js";
 import { isAwayKey, isFullKey, isZoomKey } from "../apps/undo.js";
 import { siteOf } from "../apps/known.js";
 
@@ -62,6 +62,7 @@ async function wrongSize(aim, app, keys) {
 
 export async function refuse(aim, name, args, { known }) {
   const id = args?.app, generic = isGenericBrowser(id), app = id && !generic ? aim.entry(id) : null;
+  if (isDismissal(aim.said) && name !== "observe") return "these words only send the command bar away. Do nothing to any app or to the bar: answer with one short word";
   if (name === "resize_bar") {
     const f = aim.focus, again = aim.memory.changes.at(-1)?.kind === "bar" && !isCorrection(aim.said);
     if (!f || namesBar(aim.said) || again || (onlyText(aim.said) && !aim.memory.lastApp)) return null;
