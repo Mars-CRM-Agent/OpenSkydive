@@ -30,7 +30,7 @@ function extractStopScript(dir, statusFile) {
 
 test("OpenSkydive.iss: StopInstalledProcesses scopes by install dir, checks file locks, uses built-in message and relaunches on silent abort", () => {
   const iss = readFileSync(issPath, "utf8");
-  assert.match(iss, /function PrepareToInstall\(var NeedsRestart: Boolean\): String;\s*begin\s*Result := StopInstalledProcesses\(ExpandConstant\('\{app\}'\)\);\s*if Result <> '' then RelaunchExistingIfSilent;\s*end;/);
+  assert.match(iss, /function PrepareToInstall\(var NeedsRestart: Boolean\): String;\s*begin\s*Result := StopInstalledProcesses\(ExpandConstant\('\{app\}'\)\);\s*if Result = '' then Result := SetAsidePrevious\(ExpandConstant\('\{app\}'\)\);\s*if Result <> '' then RelaunchExistingIfSilent;\s*end;/);
   assert.match(iss, /SetupMessage\(msgErrorCloseApplications\)/, "must use Inno Setup built-in localized message");
   assert.match(iss, /Exec\(Exe, '--after-update',/, "must relaunch existing app with --after-update when silent update aborts");
   const ps = extractStopScript("C:\\FakeInstall\\", "C:\\Temp\\status.txt");
