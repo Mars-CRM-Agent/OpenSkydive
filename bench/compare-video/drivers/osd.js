@@ -93,6 +93,33 @@ async function api(path, body) {
 }
 const runs = async () => (await api("/agent/runs", {})).runs ?? [];
 const setting = (key, value) => run("open", ["-g", `openskydive://set?${key}=${value}`]);
+// Puts the keyboard focus in the bar's field. The hotkey normally does; with a Settings window ordered out but alive,
+// focus stayed on the bar window (MBP 2026-12-25), so the field is focused through accessibility, as a click would.
+const FOCUS_FIELD = `ObjC.import('ApplicationServices');
+function run(argv) {
+  const app = $.AXUIElementCreateApplication(Number(argv[0]));
+  const get = (el, n) => { const r = Ref(); return $.AXUIElementCopyAttributeValue(el, $(n), r) === 0 ? ObjC.castRefToObject(r[0]) : null; };
+  const str = (el, n) => { const v = get(el, n); try { return v ? ObjC.unwrap(v) : ""; } catch (e) { return ""; } };
+  const ws = get(app, "AXWindows");
+  for (let i = 0; ws && i < ws.count; i++) {
+    const w = ws.objectAtIndex(i);
+    if (str(w, "AXSubrole") !== "AXSystemDialog") continue;
+    let level = [w];
+    for (let d = 0; d < 10 && level.length; d++) {
+      const next = [];
+      for (const el of level) {
+        if (str(el, "AXRole") === "AXTextField") {
+          $.AXUIElementSetAttributeValue(w, $("AXMain"), $.kCFBooleanTrue);
+          return $.AXUIElementSetAttributeValue(el, $("AXFocused"), $.kCFBooleanTrue) === 0 ? "focused" : "refused";
+        }
+        const kids = get(el, "AXChildren");
+        for (let k = 0; kids && k < kids.count; k++) next.push(kids.objectAtIndex(k));
+      }
+      level = next;
+    }
+  }
+  return "none";
+}`;
 const isField = (f) => f && /text/i.test(f.role ?? "");
 const focused = (pid) => focusedIn(String(pid)).catch(() => null);
 const fieldValue = async (pid) => (await focused(pid))?.value ?? null;
@@ -144,6 +171,11 @@ export default {
       if (!w) continue;
       barFrame = { x: w.x, y: w.y, w: w.w, h: w.h };
       focus = await until(async () => { const f = await focused(pid); return isField(f) ? f : null; }, { timeout: 3000 });
+      if (!isField(focus)) {
+        const how = (await jxa(FOCUS_FIELD, [String(pid)]).catch((e) => e.message)).trim();
+        console.error(`osd: bar open without field focus; accessibility focus: ${how}`);
+        focus = await until(async () => { const f = await focused(pid); return isField(f) ? f : null; }, { timeout: 2000 });
+      }
     }
     if (!isField(focus)) throw new Error("OpenSkydive's command bar did not open with its field focused");
     await cliclick("ku:ctrl");
