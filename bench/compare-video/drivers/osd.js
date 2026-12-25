@@ -47,22 +47,23 @@ function run(argv) {
     if (!sub || ObjC.unwrap(sub) !== "AXStandardWindow" || !b) continue;
     const t = get(w, "AXTitle");
     if (argv[1] === "list") { out.push(t ? ObjC.unwrap(t) : ""); continue; }
-    // A sheet left open (Settings' "Add a relay", 2026-12-25) disables the close button: cancel it first.
-    const kids = get(w, "AXChildren");
-    for (let k = 0; kids && k < kids.count; k++) {
-      const sh = kids.objectAtIndex(k), r = get(sh, "AXRole");
-      if (!r || ObjC.unwrap(r) !== "AXSheet") continue;
-      const c = get(sh, "AXCancelButton");
-      if (c) $.AXUIElementPerformAction(c, $("AXPress"));
-      else {
-        const bs = get(sh, "AXChildren");
-        for (let j = 0; bs && j < bs.count; j++) {
-          const el = bs.objectAtIndex(j), tt = get(el, "AXTitle");
-          if (tt && ObjC.unwrap(tt) === "Cancel") $.AXUIElementPerformAction(el, $("AXPress"));
+    // A sheet left open (Settings' "Add a relay", 2026-12-25) disables the close button: press the first button
+    // titled Cancel anywhere in the window (SwiftUI nests it in groups), then close.
+    let level = [w], pressed = false;
+    for (let d = 0; d < 14 && level.length && !pressed; d++) {
+      const next = [];
+      for (const el of level) {
+        const r = get(el, "AXRole"), tt = get(el, "AXTitle");
+        if (r && ObjC.unwrap(r) === "AXButton" && tt && ObjC.unwrap(tt) === "Cancel") {
+          pressed = $.AXUIElementPerformAction(el, $("AXPress")) === 0;
+          break;
         }
+        const ks = get(el, "AXChildren");
+        for (let k = 0; ks && k < ks.count; k++) next.push(ks.objectAtIndex(k));
       }
-      delay(0.4);
+      level = next;
     }
+    if (pressed) delay(0.6);
     if ($.AXUIElementPerformAction(b, $("AXPress")) === 0) out.push(t ? ObjC.unwrap(t) : "");
   }
   return JSON.stringify(out);
