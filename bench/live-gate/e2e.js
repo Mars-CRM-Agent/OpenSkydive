@@ -51,14 +51,16 @@ async function hear(take) {
   const pcm = wav.subarray(at + 8, at + 8 + wav.readUInt32LE(at + 4));
   const ws = new WebSocket(`ws://127.0.0.1:${port}/voice/stream?model=mars&locale=${take.lang === "en" ? "en-US" : "zh-CN"}`);
   ws.binaryType = "arraybuffer";
-  const finals = [];
+  const finals = [], t0 = Date.now();
   let partial = "";
+  hear.partials = []; hear.t0 = t0;
   const joined = () => [...finals, partial].filter(Boolean).join(take.lang === "en" ? " " : "");
   const done = new Promise((ok) => {
     ws.onmessage = (m) => {
       const r = JSON.parse(m.data);
       if (r.error) { ok(""); return; }
       if (r.is_final) { if (r.text) finals.push(r.text); partial = ""; } else partial = r.text ?? "";
+      if (r.text) hear.partials.push([Date.now() - t0, r.is_final ? "F" : "p", joined()]);
       if (r.text) post("/agent/early", { take: take.name, text: joined() }).catch(() => {});
       if (r.is_eof) ok(finals.join(take.lang === "en" ? " " : ""));
     };
@@ -97,7 +99,7 @@ for (const take of takes.filter((t) => !only || only.includes(t.name))) {
   const logFrom = logLines().length;
   const c0 = await used();
   const heard = await hear(take);
-  const t1 = Date.now();
+  const t1 = Date.now(), intentAt = t1 - hear.t0;
   const v = heard ? await post("/agent/intent", { text: heard, rewrite: true, vocabulary: [] }) : { instruction: false, by: "nothing heard" };
   const judgeMs = Date.now() - t1;
   let run = null;
@@ -108,10 +110,10 @@ for (const take of takes.filter((t) => !only || only.includes(t.name))) {
   await sleep(6000); // the server counts the last generation's tokens
   const c1 = await used();
   const lines = logLines().slice(logFrom);
-  const log = lines.filter((l) => /agent intent|live gate/.test(l)).map((l) => l.replace(/^\S+\s+/, ""));
+  const log = lines.filter((l) => /agent intent|live gate/.test(l)); // timestamped
   const liveOpened = lines.filter((l) => /agent live: session opened/.test(l)).length;
   const row = { at: utc(), name: take.name, want: take.want, lang: take.lang, heard, instruction: v.instruction, by: v.by, judge_ms: judgeMs,
-    run_started: !!run, live_opened: liveOpened, run_state: run?.state ?? null, run_answer: String(run?.text ?? "").slice(0, 120), credits: Math.round((c1 - c0) * 1000) / 1000, log };
+    run_started: !!run, live_opened: liveOpened, run_state: run?.state ?? null, run_answer: String(run?.text ?? "").slice(0, 120), credits: Math.round((c1 - c0) * 1000) / 1000, log, partials: hear.partials, intent_at_ms: intentAt };
   rows.push(row);
   console.log(JSON.stringify(row));
   for (const a of APPS) if (!before[a] && running(a)) close(a);

@@ -47,6 +47,7 @@ export class GateAhead {
     } catch { return; }
     if (!models?.length) return;
     t.asked++;
+    runs.rt.log?.(`agent live gate: asked ahead, #${t.asked} for this take`);
     const h = runs.heldTake.held, before = h && this.now() - h.at <= runs.heldTake.windowMs ? h.text : null; // not taken: the final take takes it
     const context = { running: null, lastAnswer: a?.result?.text ?? runs.memory.load().at(-1)?.answer ?? null, before };
     const promise = judgeLive(models, words, context, { build: runs.brains.gate ?? gateBrain, log: (s) => runs.rt.log?.(s) }).catch(() => null);
@@ -56,10 +57,14 @@ export class GateAhead {
   /** The verdict asked ahead for these final words with this held take, or null. */
   take(text, before) {
     const now = this.now();
+    let asked = 0, words = 0;
     for (const [key, t] of this.takes) {
+      asked += t.verdicts.length;
+      words += t.verdicts.filter((x) => sameWords(x.words, text)).length;
       const v = t.verdicts.findLast((x) => sameWords(x.words, text) && (x.before ?? null) === (before ?? null) && now - x.at < KEEP_MS);
       if (v) { this.drop(key); return v.promise; }
     }
+    if (asked) this.runs.rt.log?.(`agent live gate: no verdict ahead for the final words (${asked} asked ahead, ${words} with the same words)`);
     return null;
   }
 
