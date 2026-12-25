@@ -8,6 +8,8 @@ const mac = readFileSync(new URL("../app/Sources/OpenSkydive/CrashReports.swift"
 const macMain = readFileSync(new URL("../app/Sources/OpenSkydive/main.swift", import.meta.url), "utf8");
 const win = readFileSync(new URL("../app-win/src/OpenSkydive.Win/Shell/CrashReport.cs", import.meta.url), "utf8");
 const winApp = readFileSync(new URL("../app-win/src/OpenSkydive.Win/App.xaml.cs", import.meta.url), "utf8");
+const winTest = readFileSync(new URL("../app-win/src/OpenSkydive.Win/Shell/CrashTest.cs", import.meta.url), "utf8");
+const winLog = readFileSync(new URL("../app-win/src/OpenSkydive.Win/Shell/CrashLog.cs", import.meta.url), "utf8");
 
 const code = (s) => s.split("\n").map((l) => l.replace(/\s*\/\/.*$/, "")).join("\n"); // comments dropped
 
@@ -29,9 +31,17 @@ test("the crash trigger exists in debug builds only", () => {
   const macTrigger = mac.slice(mac.indexOf("#if DEBUG\nextension CrashReports"));
   assert.match(macTrigger, /--crash-test[\s\S]*#endif\s*$/);
   assert.match(macMain, /#if DEBUG\n\s*CrashReports\.crashTestIfAsked\(\)\n\s*#endif/);
-  const winTrigger = winApp.slice(winApp.indexOf("#if DEBUG"));
-  assert.match(winTrigger, /^#if DEBUG[\s\S]*--crash-test[\s\S]*?#endif/);
-  assert.equal((code(winApp).match(/--crash-test/g) ?? []).length, 1);
-  assert.equal(winApp.match(/CrashTest\(\)/g).length, 2);
-  for (const block of winApp.split("#if DEBUG").slice(1)) assert.ok(block.includes("#endif"));
+  assert.match(winApp, /#if DEBUG\n\s*CrashTest\.StartIfAsked\([^\n]*\n#endif/);
+  assert.equal((code(winApp).match(/CrashTest\./g) ?? []).length, 1);
+  assert.match(winTest, /^#if DEBUG\n/);
+  assert.match(winTest, /#endif\s*$/);
+  assert.equal((winTest.match(/#if|#endif/g) ?? []).length, 2);
+});
+
+test("Windows: a stackless XAML exception is swapped for its original only inside UnhandledException", () => {
+  // FirstChanceException also sees handled exceptions: it only remembers, it never writes a report.
+  const first = winLog.slice(winLog.indexOf("static void Remember"), winLog.indexOf("static void Remember") + 400);
+  assert.doesNotMatch(first, /CrashReport\./);
+  assert.match(winLog, /app\.UnhandledException \+= \(_, e\) => \{ CrashReport\.Capture\(CrashReport\.WithStack\(e\.Exception, lastThrown\)\)/);
+  assert.match(win, /lastThrown\.HResult == reported\.HResult/);
 });

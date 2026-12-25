@@ -11,7 +11,9 @@ namespace OpenSkydive.Win.Shell;
 /// (src/telemetry/crashes.js). Written only while the service's "enabled" marker exists (signed in, usage log on),
 /// and once per process: XAML and the AppDomain both report the same crash. It carries the exception's type name
 /// and the managed frames' method, module and source line; never the message, crash.log or anything else.
-/// An error XAML raises in native code has no managed frame and is not reported.
+/// A crash no handler sees (WinUI's fail-fast 0xC000027B for a DispatcherQueue callback, a native fault) is read by
+/// the service at the next launch from this app's own Application log events (src/telemetry/win-events.js): this
+/// class leaves it the app's context (app.json) and the processes whose crash it already wrote (handled-processes).
 /// </summary>
 public static class CrashReport
 {
@@ -33,34 +35,73 @@ public static class CrashReport
             var frames = Frames(ex);
             if (frames.Count == 0 || Interlocked.Exchange(ref written, 1) == 1) return;
             var id = Guid.NewGuid().ToString();
-            var report = new JsonObject
+            var report = Envelope();
+            report["report"] = new JsonObject
             {
-                ["platform"] = "windows",
-                ["channel"] = Channel,
-                ["app_version"] = UpdateCheck.Current,
-                ["build"] = Build,
-                ["os_version"] = Environment.OSVersion.Version.ToString(),
-                ["report"] = new JsonObject
-                {
-                    ["id"] = id,
-                    ["occurred_at"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
-                    ["kind"] = "exception",
-                    ["type"] = ex.GetType().FullName ?? ex.GetType().Name,
-                    ["frames"] = frames,
-                },
+                ["id"] = id,
+                ["occurred_at"] = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+                ["kind"] = "exception",
+                ["type"] = ex.GetType().FullName ?? ex.GetType().Name,
+                ["frames"] = frames,
             };
-            var arch = RuntimeInformation.ProcessArchitecture switch
-            {
-                Architecture.X64 => "x86_64", Architecture.Arm64 => "arm64", Architecture.X86 => "x86", Architecture.Arm => "arm", _ => null,
-            };
-            if (arch is not null) report["arch"] = arch;
             var pending = Path.Combine(Dir, "pending");
             Directory.CreateDirectory(pending);
             var tmp = Path.Combine(pending, id + ".tmp");
             File.WriteAllText(tmp, report.ToJsonString());
             File.Move(tmp, Path.Combine(pending, id + ".json"));
+            // The same crash also appears as an Application Error event; the service skips this process's event.
+            using var self = Process.GetCurrentProcess();
+            File.AppendAllText(Path.Combine(Dir, "handled-processes"), $"{Environment.ProcessId} {self.StartTime.ToFileTimeUtc()}\n");
         }
         catch { } // a crash report must never stop the crash log or the exit
+    }
+
+    /// <summary>
+    /// XAML hands an exception that crossed a WinRT boundary (an event handler, a DispatcherQueue item) to
+    /// UnhandledException rebuilt from the WinRT error: same HRESULT, no stack. The original is the last one thrown on
+    /// this thread (CrashLog keeps it from FirstChanceException); only a crash that is already certain reaches here.
+    /// </summary>
+    public static Exception? WithStack(Exception? reported, Exception? lastThrown)
+    {
+        if (reported is null || new StackTrace(reported).FrameCount > 0) return reported;
+        return lastThrown is not null && lastThrown.HResult == reported.HResult && new StackTrace(lastThrown).FrameCount > 0
+            ? lastThrown : reported;
+    }
+
+    /// <summary>
+    /// Leaves the service this run's context for crashes it reads from the event log at the next launch: the envelope
+    /// fields it sends, and this executable's path, which only matches events to this copy and is never sent.
+    /// </summary>
+    public static void WriteContext()
+    {
+        try
+        {
+            Directory.CreateDirectory(Dir);
+            var context = Envelope();
+            context["exe"] = Environment.ProcessPath;
+            var tmp = Path.Combine(Dir, "app.json.tmp");
+            File.WriteAllText(tmp, context.ToJsonString());
+            File.Move(tmp, Path.Combine(Dir, "app.json"), overwrite: true);
+        }
+        catch { }
+    }
+
+    static JsonObject Envelope()
+    {
+        var envelope = new JsonObject
+        {
+            ["platform"] = "windows",
+            ["channel"] = Channel,
+            ["app_version"] = UpdateCheck.Current,
+            ["build"] = Build,
+            ["os_version"] = Environment.OSVersion.Version.ToString(),
+        };
+        var arch = RuntimeInformation.ProcessArchitecture switch
+        {
+            Architecture.X64 => "x86_64", Architecture.Arm64 => "arm64", Architecture.X86 => "x86", Architecture.Arm => "arm", _ => null,
+        };
+        if (arch is not null) envelope["arch"] = arch;
+        return envelope;
     }
 
     /// <summary>The build: the commit the exe was built from (its informational version after "+"), else the version.</summary>

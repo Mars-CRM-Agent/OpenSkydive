@@ -10,7 +10,7 @@ import { AccountStore } from "../src/account/store.js";
 
 const ENV = { platform: "macos", channel: "testing", app_version: "0.1.48", build: "1234", os_version: "27.2.1 (26B131)", arch: "arm64" };
 
-function kit({ token = "osd_test", usage_log, statuses = [200], status = { accepting: true, max_reports: 10 } } = {}) {
+function kit({ token = "osd_test", usage_log, statuses = [200], status = { accepting: true, max_reports: 10 }, events = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "osd-crash-"));
   const store = new AccountStore(join(dir, "account.json"));
   store.save({ ...(token && { token }), account: { user_id: "u1" }, ...(usage_log !== undefined && { usage_log }) });
@@ -28,7 +28,7 @@ function kit({ token = "osd_test", usage_log, statuses = [200], status = { accep
     const n = init.body ? JSON.parse(init.body).reports.length : 0;
     return { ok: s === 200, status: s, json: async () => (s === 200 ? { accepted: n, duplicates: 0 } : { error: "invalid_field", field: "reports.0.type" }) };
   };
-  const crashes = new CrashReports({ account, dir: join(dir, "crash-reports"), deps: { fetch } });
+  const crashes = new CrashReports({ account, dir: join(dir, "crash-reports"), deps: { fetch, events } });
   return { dir, store, crashes, calls, pending: join(dir, "crash-reports", "pending") };
 }
 
@@ -139,4 +139,20 @@ test("crash reports: a 400 drops the batch; ten per request; at most fifty kept"
   await many.crashes.drain();
   assert.equal(left(many), MAX_KEPT);
   assert.equal(existsSync(join(many.pending, `${old}.json`)), false);
+});
+
+test("crash reports: event-log crashes are read from the time collection was turned on, once per app launch", async () => {
+  const scans = [];
+  let due = true;
+  const events = { due: () => due, scan: async (since) => { scans.push(since); due = false; pend(k); return 1; } };
+  const k = kit({ events });
+  assert.equal((await k.crashes.send()).sent, 1);
+  assert.equal(scans.length, 1);
+  assert.ok(Math.abs(scans[0] - Date.now()) < 5000, "since the marker was written");
+  await k.crashes.send();
+  assert.equal(scans.length, 1, "no new launch, no new scan");
+  const off = kit({ token: null, events });
+  due = true;
+  await off.crashes.send();
+  assert.equal(scans.length, 1, "never read while collection is off");
 });

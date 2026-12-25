@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync, writeFileSync, rmSync, mkdirSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { envelope, envelopeKey, report } from "./crash-wire.js";
+import { WinEvents } from "./win-events.js";
 
 export const MAX_PER_REQUEST = 10;
 export const MAX_KEPT = 50;
@@ -27,6 +28,8 @@ export class CrashReports {
     this.waiting = false; // a send this run must wait for the next service start
     this.sending = null;
     this.timers = [];
+    // Windows: crashes no handler saw (a DispatcherQueue callback's fail-fast, a native fault), from the event log.
+    this.events = deps.events ?? (process.platform === "win32" ? new WinEvents({ dir, log }) : null);
   }
 
   // Signed in and the usage log not turned off (UsageLog.enabled).
@@ -38,7 +41,7 @@ export class CrashReports {
   start() {
     this.sync();
     const first = setTimeout(() => { this.send().catch(() => {}); }, this.firstMs);
-    const every = setInterval(() => { if (this.pending().length) this.send().catch(() => {}); }, this.everyMs);
+    const every = setInterval(() => { if (this.pending().length || this.events?.due()) this.send().catch(() => {}); }, this.everyMs);
     first.unref?.(); every.unref?.();
     this.timers = [first, every];
   }
@@ -93,6 +96,7 @@ export class CrashReports {
   async drain() {
     const result = { sent: 0, duplicates: 0 };
     if (!this.sync() || this.waiting) return result;
+    await this.scanEvents();
     let items = this.load();
     if (!items.length) return result;
     const status = await this.status();
@@ -116,6 +120,13 @@ export class CrashReports {
       }
     }
     return result;
+  }
+
+  // Event-log crashes since collection was turned on (the marker's time): none from a time the switch was off.
+  async scanEvents() {
+    if (!this.events?.due()) return;
+    try { await this.events.scan(statSync(this.marker).mtimeMs); }
+    catch (e) { this.log(`crash reports: event log not read: ${e.message}`); }
   }
 
   // "on", "off" (delete pending: not accepting, 401/403/404 or another 4xx) or "wait" (offline, 408, 429, 5xx).

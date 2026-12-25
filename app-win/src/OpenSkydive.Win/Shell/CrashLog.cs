@@ -18,6 +18,7 @@ public static class CrashLog
     const int Keep = 8;
     static readonly Queue<string> recent = new();
     [ThreadStatic] static bool recording;
+    [ThreadStatic] static Exception? lastThrown; // this thread's last throw, for the XAML handler's stackless copy
 
     public static string FilePath => Path.Combine(AppPrefs.StateDir, "crash.log");
 
@@ -25,9 +26,10 @@ public static class CrashLog
     {
         if (installed) return;
         installed = true;
+        CrashReport.WriteContext();
         AppDomain.CurrentDomain.FirstChanceException += (_, e) => Remember(e);
         // CrashReport: the allowlisted report the service sends (once per process; both handlers see one crash).
-        app.UnhandledException += (_, e) => { CrashReport.Capture(e.Exception); Write($"xaml-unhandled: {e.Message}", e.Exception, RecentThrows()); };
+        app.UnhandledException += (_, e) => { CrashReport.Capture(CrashReport.WithStack(e.Exception, lastThrown)); Write($"xaml-unhandled: {e.Message}", e.Exception, RecentThrows()); };
         AppDomain.CurrentDomain.UnhandledException += (_, e) => { CrashReport.Capture(e.ExceptionObject as Exception); Write("unhandled", e.ExceptionObject as Exception, RecentThrows()); };
         TaskScheduler.UnobservedTaskException += (_, e) => { Write("unobserved-task", e.Exception); e.SetObserved(); };
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
@@ -46,6 +48,7 @@ public static class CrashLog
 
     static void Remember(FirstChanceExceptionEventArgs e)
     {
+        lastThrown = e.Exception;
         if (recording) return; // an exception thrown while recording must not recurse
         recording = true;
         try
