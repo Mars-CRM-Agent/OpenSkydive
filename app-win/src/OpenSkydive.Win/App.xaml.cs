@@ -21,14 +21,11 @@ public partial class App : Application
         _shell = new ShellApp();
         _shell.Launch(Environment.GetCommandLineArgs());
 #if DEBUG
-        // Debug builds only: --crash-test throws on the UI thread two seconds after launch (Shell/CrashReport.cs).
+        // Debug builds only: --crash-test throws on a background thread two seconds after launch, which reaches
+        // AppDomain.UnhandledException (Shell/CrashLog.cs, Shell/CrashReport.cs). An exception in a DispatcherQueue
+        // timer callback would not: WinUI fails fast there (0xC000027B) before either handler runs.
         if (Environment.GetCommandLineArgs().Contains("--crash-test"))
-        {
-            var timer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
-            timer.Interval = TimeSpan.FromSeconds(2);
-            timer.Tick += (_, _) => CrashTest();
-            timer.Start();
-        }
+            new System.Threading.Thread(() => { System.Threading.Thread.Sleep(2000); CrashTest(); }) { IsBackground = true }.Start();
 #endif
     }
 
