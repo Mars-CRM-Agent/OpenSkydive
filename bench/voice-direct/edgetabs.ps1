@@ -1,6 +1,8 @@
 ﻿# Edge windows and their tabs for readback.ps1 and closetabs.ps1 (dot-sourced; needs UIAutomationClient loaded).
 # Windows come from EnumWindows (visible, titled Chrome_WidgetWin_1 windows of msedge), not from the UIA root, and each
 # is walked in the raw view, skipping page content (Document subtrees, whose role="tab" elements are not browser tabs).
+# Only browser windows count: their title ends in "Microsoft Edge". Popups such as the translate bubble ("翻译 英语 页面?")
+# are visible Chrome_WidgetWin_1 windows of msedge too, but hold no tabs.
 # Chromium builds its accessibility tree when a client first asks, so an empty walk is retried.
 if (-not ("OsdWin" -as [type])) {
   Add-Type @"
@@ -44,7 +46,7 @@ function EdgeWindows {
   }
   $edgeIds = @(Get-Process msedge -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
   foreach ($w in [OsdWin]::Top()) {
-    if ($w[2] -ne "Chrome_WidgetWin_1" -or $edgeIds -notcontains $w[1] -or -not $w[3]) { continue }
+    if ($w[2] -ne "Chrome_WidgetWin_1" -or $edgeIds -notcontains $w[1] -or $w[3] -notmatch "Microsoft\W*Edge\s*$") { continue }
     $acc = New-Object System.Collections.ArrayList
     for ($try = 0; $try -lt 4 -and $acc.Count -eq 0; $try++) {
       if ($try) { Start-Sleep -Milliseconds 700 }
