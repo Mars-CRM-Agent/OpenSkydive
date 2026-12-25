@@ -20,6 +20,15 @@ export const HOLD_UNITS = 4;
 export const HOLD_MS = 1200;
 export const REPEAT = 0.6;
 
+// The same result again: similar words and no number the result did not have. An added instruction's answer often
+// repeats the earlier one and adds to it ("12乘以8是96，再加上100是196" after "12乘以8是96", test Mac 2026-12-25).
+const numbers = (t) => String(t ?? "").match(/\d+(?:\.\d+)?/g) ?? [];
+export function repeatOf(text, answered) {
+  if (!answered || !(similar(text, answered) >= REPEAT)) return false;
+  const had = new Set(numbers(answered));
+  return !numbers(text).some((n) => !had.has(n));
+}
+
 const fresh = () => ({ mode: "hold", audio: [], text: "", at: null, tool: false, heard: false });
 
 /** One Live message of a live run (vo: VoiceOut, g: the run's generation state, said: voiceOf(v)). */
@@ -65,7 +74,7 @@ function end(vo, run, g, st) {
   let said = "";
   if (st.tool || st.mode === "mute") said = "";
   else if (st.mode === "full") {
-    if (clean && backed && unitsOf(clean).length >= HOLD_UNITS && !(similar(clean, g.answered) >= REPEAT)) {
+    if (clean && backed && unitsOf(clean).length >= HOLD_UNITS && !repeatOf(clean, g.answered)) {
       said = clean;
       if (clean !== st.text.trim()) respeak(vo, run, clean);
       else if (st.audio.length) { for (const a of st.audio) out(vo, run, g, a); words(vo, run, g, st.text); }

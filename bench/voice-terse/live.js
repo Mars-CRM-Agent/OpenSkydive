@@ -25,6 +25,7 @@ const sh = (cmd, args) => { try { return execFileSync(cmd, args, { stdio: ["igno
 const host = win ? {
   play: (file) => spawnSync("powershell.exe", ["-NoProfile", "-Command", `(New-Object Media.SoundPlayer '${file}').PlaySync()`]),
   calculator: () => spawnSync("cmd.exe", ["/c", "start", "", "calc.exe"]),
+  quitCalculator: () => {}, // other sessions may hold a Calculator here; win-run.ps1 closes only the ones this run started
   launch(env) {
     const p = spawn(APP, ["--allow-multiple", "--voice"], { detached: true, stdio: "ignore", env: { ...process.env, ...env } });
     p.unref();
@@ -34,7 +35,8 @@ const host = win ? {
     "-c:v", "h264_nvenc", "-preset", "p5", "-rc", "constqp", "-qp", "24", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", "300", file], { stdio: ["pipe", "ignore", "inherit"] }),
 } : {
   play: (file) => spawnSync(process.env.FFPLAY || "ffplay", ["-nodisp", "-autoexit", "-loglevel", "error", file]),
-  calculator: () => spawnSync("open", ["-g", "-a", "Calculator"]),
+  calculator: () => spawnSync("open", ["-a", "Calculator"]),
+  quitCalculator: () => spawnSync("osascript", ["-e", 'quit app "Calculator"']),
   launch(env) {
     execFileSync("open", ["-n", "-g", ...Object.entries(env).flatMap(([k, v]) => ["--env", `${k}=${v}`]), APP, "--args", "--voice", "-speechEngine", "mars"]);
     return () => { for (const pid of sh("pgrep", ["-f", `${APP}/Contents/MacOS/OpenSkydive`]).split("\n").filter(Boolean)) if (sh("ps", ["-o", "command=", "-p", pid]).includes("--voice")) sh("kill", [pid]); };
@@ -89,6 +91,7 @@ async function round(name, c, n) {
   const dir = join(OUT, `${LABEL}-${name}-r${n}`);
   mkdirSync(dir, { recursive: true });
   const svc = await service(dir);
+  host.quitCalculator(); await sleep(1000); // a running Calculator without a window stays windowless when opened early
   if (c.app) { host.calculator(); await sleep(1500); }
   const gens = new Map(), runs = new Map(), finals = new Map();
   let last = Date.now();
@@ -129,6 +132,6 @@ mkdirSync(OUT, { recursive: true });
 const rows = [];
 for (const name of NAMES) for (let n = 1; n <= ROUNDS; n++) {
   try { rows.push(await round(name, CASES[name], n)); } catch (e) { console.log(`${LABEL} ${name} r${n}: error ${e.message}`); rows.push({ label: LABEL, case: name, round: n, error: e.message }); }
-  writeFileSync(join(OUT, `${LABEL}-rows.json`), JSON.stringify(rows, null, 1));
+  writeFileSync(join(OUT, `${LABEL}-${NAMES.length > 1 ? "cases" : NAMES[0]}-rows.json`), JSON.stringify(rows, null, 1));
   await sleep(3000);
 }
