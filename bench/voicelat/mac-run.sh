@@ -4,8 +4,9 @@
 # ends; then the app quits and the logs stay in <out>/<scenario>-<rep>/. Run it inside the host's test lease.
 #   bench/voicelat/mac-run.sh <manifest.json> <out dir> <account.json> [reps] [scenario ids...]
 # Env: VL_APP (default /Applications/OpenSkydive.app), VL_PORT (18897), VL_API (account server), VL_WAIT (150 s),
-# VL_MAXLOAD (default the core count): a take never starts at a higher 1-minute load; the batch exits 75 instead, so
-# the test lease is given back and the batch can be queued again later (nobody waits behind a busy machine).
+# Busy is judged by CPU only (host rule), never by load average: a take never starts when CPU reached VL_MAXCPU (95)%
+# within the last 30 s (cpu-build-gate status); the batch exits 75 instead, so the test lease is given back and the
+# batch can be queued again later. CPU before and after each take is kept in <take>/cpu.
 # VL_SOCK: the helper socket to use (default: this batch's own, or the installed app's helper when it runs).
 set -u
 ROOT=${0:A:h:h:h}; MAN=${1:A}; OUT=${2:A}; ACC=${3:A}; REPS=${4:-1}; shift 4 2>/dev/null; ONLY=($@)
@@ -21,17 +22,20 @@ prep() { case $1 in
   search) open -g -a Safari "https://example.com/" ;;
   settings) open -g "x-apple.systempreferences:com.apple.Displays-Settings.extension" ;;
 esac; sleep 1; }
-load1() { sysctl -n vm.loadavg | awk '{printf "%d", $2}'; }
-MAXLOAD=${VL_MAXLOAD:-$(sysctl -n hw.ncpu)}
+# cpu30: "<30 s maximum %> <30 s average %>" from cpu-build-gate, or "? ?" when the gate is not running.
+cpu30() { cpu-build-gate status 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(Math.round(j.maximum),Math.round(j.average))}catch{console.log("? ?")}})'; }
+MAXCPU=${VL_MAXCPU:-95}
 echo "app $(defaults read $APP/Contents/Info CFBundleShortVersionString) build $(defaults read $APP/Contents/Info CFBundleVersion), service $(node -p "require('$ROOT/package.json').version")" > $OUT/preflight.txt
 ids=($(node -e 'const m=require(process.argv[1]);console.log(m.scenarios.map(s=>s.id).join(" "))' $MAN))
 for rep in $(seq 1 $REPS); do for id in $ids; do
   (( ${#ONLY} )) && [[ ${ONLY[(Ie)$id]} -eq 0 ]] && continue
   D=$OUT/$id-$rep; rm -rf $D; mkdir -p $D
   wav=$(node -e 'const m=require(process.argv[1]);console.log(m.scenarios.find(s=>s.id===process.argv[2]).file)' $MAN $id)
-  # A loaded machine skews every stretch: stop the batch (exit 75) rather than wait inside the lease.
-  (( $(load1) < MAXLOAD )) || { echo "load $(load1) >= $MAXLOAD before $id-$rep: stopping, queue again later"; rm -rf $D; exit 75; }
-  sysctl -n vm.loadavg > $D/load
+  # A busy CPU skews every stretch: stop the batch (exit 75) rather than wait inside the lease.
+  c=($(cpu30))
+  [[ $c[1] == "?" ]] || (( c[1] < MAXCPU )) || { echo "cpu $c[1]% >= $MAXCPU% in the last 30 s before $id-$rep: stopping, queue again later"; rm -rf $D; exit 75; }
+  echo "before max $c[1] avg $c[2]" > $D/cpu
+  sysctl -n vm.loadavg > $D/load  # kept for the record only; the gate is CPU
   prep $id
   cp $ACC $D/account.json; chmod 600 $D/account.json
   echo '{"agent":{"decider":"local","provider":"openskydive-cloud"}}' > $D/config.json
@@ -61,6 +65,7 @@ for rep in $(seq 1 $REPS); do for id in $ids; do
     (( age >= 15 )) && break
   done
   [[ -n $mine ]] && kill $mine 2>/dev/null; sleep 1; kill $SVC 2>/dev/null; wait $SVC 2>/dev/null
+  c=($(cpu30)); echo "after max $c[1] avg $c[2]" >> $D/cpu  # the last 30 s of the take
   rm -f $D/account.json
-  echo "$id-$rep: $(( SECONDS - t0 )) s, $(ls $D/traces 2>/dev/null | wc -l | tr -d ' ') trace(s)"
+  echo "$id-$rep: $(( SECONDS - t0 )) s, $(ls $D/traces 2>/dev/null | wc -l | tr -d ' ') trace(s), cpu $(tr "\n" " " < $D/cpu)"
 done; done
