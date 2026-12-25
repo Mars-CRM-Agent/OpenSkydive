@@ -1,0 +1,75 @@
+// Marks read on the page they lie on: contrast, plates and casings (src/point/legible.js).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { encodePng } from "../src/executor/native/png.js";
+import { inkGrid } from "../src/point/look.js";
+import { makeLegible, readableSize, worst } from "../src/point/legible.js";
+import { layNotes } from "../src/point/place-note.js";
+import { bounds, textCorners } from "../src/point/board.js";
+
+const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+// A 400 x 300 picture on a 400 x 300 display, coloured by at(x, y) -> #RRGGBB.
+function lookOf(at) {
+  const width = 400, height = 300, data = Buffer.alloc(width * height * 4, 255);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) { const c = at(x, y), i = (y * width + x) * 4; for (let k = 0; k < 3; k++) data[i + k] = parseInt(c.slice(1 + 2 * k, 3 + 2 * k), 16); }
+  return { display: { x: 0, y: 0, width, height }, image: { width, height }, dpi: 1, png: encodePng({ width, height, data }), grid: inkGrid({ width, height, data }) };
+}
+const line = (color = "#0A84FF", item = 0) => ({ pts: [[50, 200], [250, 200]], color, width: 2.6, item });
+const words = (extra) => ({ x: 50, y: 50, lines: ["这句说的是时间改了"], color: "#0A84FF", size: 16, item: 1, ...extra });
+
+test("on plain pages text reaches 4.5:1 and lines 3:1, and a box and its words keep one colour", () => {
+  for (const page of ["#FFFFFF", "#F5F5F5", "#95EC69", "#1E1E1E", "#808080", "#3EB575"]) {
+    const p = line(), t = words(), r = makeLegible(lookOf(() => page), [p], [t]);
+    assert.ok(worst(t.color, [lum(page)]) >= 4.5, `text ${t.color} on ${page}`);
+    assert.ok(worst(p.color, [lum(page)]) >= 3, `line ${p.color} on ${page}`);
+    assert.equal(p.color, t.color, page);
+    assert.deepEqual([r.casings.length, r.plates.length], [0, 0], `${page} needs neither plate nor casing`);
+    assert.ok(p.width >= 3.4);
+  }
+});
+
+test("a colour that already reads is left as it is", () => {
+  const t = words({ color: "#1C1C1E" });
+  makeLegible(lookOf(() => "#FFFFFF"), [], [t]);
+  assert.equal(t.color, "#1C1C1E");
+});
+
+test("a pattern: a plate under the words, a casing round the line, both parts of an arrow in one tone", () => {
+  const look = lookOf((x, y) => ((x >> 4) + (y >> 4)) % 2 ? "#3B7DD8" : "#F3D27A");
+  const shaft = line(), head = { ...line(), pts: [[240, 195], [250, 200], [240, 205]] }, t = words();
+  const r = makeLegible(look, [shaft, head], [t]);
+  assert.equal(r.casings.length, 2);
+  assert.equal(shaft.color, head.color);
+  assert.equal(r.plates.length, 1);
+  const b = bounds(r.plates[0].pts), w = bounds(textCorners(t));
+  assert.ok(b.x < w.x && b.y < w.y && b.x + b.w > w.x + w.w && b.y + b.h > w.y + w.h, "the plate holds the words");
+  assert.ok(worst(t.color, [lum(r.plates[0].fillColor)]) >= 4.5);
+});
+
+test("a line that crosses light letters on a dark page is not darkened by them", () => {
+  const p = line();
+  makeLegible(lookOf((x) => (x % 10 === 0 ? "#D4D4D4" : "#1E1E1E")), [p], []);
+  assert.ok(lum(p.color) >= lum("#0A84FF"), p.color);
+});
+
+test("a page full of print: the note goes on a plate by its mark and off the marked words", () => {
+  const look = lookOf((x, y) => (y % 10 < 6 && x % 4 < 2 ? "#222222" : "#FFFFFF"));
+  const mark = { pts: [[50, 100], [200, 100], [200, 120], [50, 120], [50, 100]], color: "#0A84FF", width: 3, item: 0 };
+  const t = words({ x: 60, y: 102, lines: ["这句说的是时间改了，地点没有变"] });
+  const boxes = [{ item: 0, kind: "rect", x: 50, y: 100, w: 150, h: 20 }, { item: 1, kind: "text", ...bounds(textCorners(t)) }];
+  const r = layNotes(look, [t], boxes, [mark], [{ type: "rect" }, { type: "text", beside: 0 }], { area: { x0: 0, y0: 0, x1: 400, y1: 300 } });
+  assert.deepEqual(r, { placed: [2], stuck: [] });
+  assert.equal(t.plate, true);
+  const b = bounds(textCorners(t));
+  assert.ok(b.y >= 120 || b.y + b.h <= 100 || b.x >= 200, `off the marked words: ${JSON.stringify(b)}`);
+  assert.equal(makeLegible(look, [mark], [t]).plates.length, 1);
+});
+
+test("a small sentence grows to a readable size only where it has the room", () => {
+  const long = "这句说的是时间改了，地点没有变，照旧", look = lookOf((x, y) => (y > 90 && y < 110 && x % 4 < 2 ? "#222222" : "#FFFFFF"));
+  const free = words({ lines: [long], size: 12 }), tight = words({ y: 75, lines: [long], size: 12 });
+  assert.deepEqual(readableSize(look, [free]), [1]);
+  assert.equal(free.size, 16);
+  assert.deepEqual(readableSize(look, [tight]), [], "it would run into the line below");
+  assert.equal(tight.size, 12);
+});

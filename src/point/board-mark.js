@@ -21,6 +21,7 @@ import { quotedItems } from "./quoted.js";
 import { keepAnswers, kindOf } from "./tidy-items.js";
 import { layNotes } from "./place-note.js";
 import { tailsOffNotes } from "./arrow-tail.js";
+import { makeLegible, readableSize } from "./legible.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
 export const OCR_WAIT_MS = 3000;
@@ -121,13 +122,15 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   // A note moved off the print above went to the nearest free spot, right of the title (macOS, 2026-12-26): it is placed by its mark.
   const notesLaid = layNotes(look, texts, boxes, paths, items, { over: [...fit.over, ...moved.filter((n) => items[n - 1]?.note)], area, print: words ? lineBoxes(words, look).map((b) => ({ x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 })) : null });
   moved.push(...notesLaid.placed);
+  for (const i of readableSize(look, texts, area)) refreshBox(boxes, i, paths, texts);
   if (look) tailsOffNotes(paths, texts, items, (t) => bounds(textCorners(t)), look.dpi);
+  const { casings, plates } = makeLegible(look, paths, texts, { figure: inFigure }); // last: only now is the page under each mark known
   const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
   const lw = lk?.window, anchor = lw ? { id: lw.id, pid: lw.pid, x: lw.x, y: lw.y, width: lw.width, height: lw.height } : null;
   // The page's printed lines inside the window, [x0, y0, x1, y1]: the result card keeps off them as well as off the
   // writing (the window itself filled the screen, so avoiding it left the card on question 1, Windows v18, 2026-12-25).
   const print = words?.length && area ? lineBoxes(words, lk).filter((b) => b.x0 >= area.x0 && b.x1 <= area.x1 && b.y0 >= area.y0 && b.y1 <= area.y1).map((b) => [b.x0, b.y0, b.x1, b.y1].map(Math.round)) : [];
-  const board = { id: randomUUID().slice(0, 8), paths, texts, ...(anchor && { anchor }), ...(print.length && { print }) };
+  const board = { id: randomUUID().slice(0, 8), paths: [...casings, ...paths, ...plates], texts, ...(anchor && { anchor }), ...(print.length && { print }) };
   // A call that writes the same words again (a fix sent without clear) replaces the board instead of doubling it.
   const said = new Set(texts.flatMap((t) => t.lines));
   const again = look?.lastWords ? [...said].filter((w) => look.lastWords.has(w)).length : 0;
