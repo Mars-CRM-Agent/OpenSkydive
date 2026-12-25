@@ -8,6 +8,13 @@
 
 const key = (s) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
 const END = /[.!?。！？]["'”’)）]?$/;
+// A sentence ends at a token with a closing mark unless the words go on in lower case on its row: recognition read a
+// blank's left end as a full stop ("patience is." before "____ (important) thing", Mac m24, 2026-12-25).
+const ends = (flat, k) => {
+  if (!END.test(String(flat[k]?.[0] ?? "").trim())) return false;
+  const t = flat[k], n = flat[k + 1];
+  return !(n && Math.abs(n[2] + n[4] / 2 - (t[2] + t[4] / 2)) < t[4] * 0.6 && /^[(（"'“‘\-–_]*\p{Ll}/u.test(String(n[0])));
+};
 const box = (ts) => {
   const x0 = Math.min(...ts.map((t) => t[1])), y0 = Math.min(...ts.map((t) => t[2]));
   return { x: x0, y: y0, w: Math.max(...ts.map((t) => t[1] + t[3])) - x0, h: Math.max(...ts.map((t) => t[2] + t[4])) - y0 };
@@ -51,9 +58,9 @@ export function wholeSentence(flat, hit, text) {
   const ts = hit.flat(), a = flat.indexOf(ts[0]), b = flat.indexOf(ts.at(-1));
   if (a < 0 || b < 0) return null;
   const words = String(text ?? "").trim().split(/\s+/).length;
-  const starts = a === 0 || END.test(String(flat[a - 1][0]).trim());
-  if (words < 5 || !starts || END.test(String(flat[b][0]).trim())) return [a, b];
-  for (let k = b + 1; k < Math.min(flat.length, b + 30); k++) if (END.test(String(flat[k][0]).trim())) return [a, k];
+  const starts = a === 0 || ends(flat, a - 1);
+  if (words < 5 || !starts || ends(flat, b)) return [a, b];
+  for (let k = b + 1; k < Math.min(flat.length, b + 30); k++) if (ends(flat, k)) return [a, k];
   return [a, b];
 }
 

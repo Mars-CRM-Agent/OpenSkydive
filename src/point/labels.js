@@ -217,13 +217,22 @@ export function clearLabels(paths, texts, { area = null, only = null, axes = nul
  * Moves a figure (its strokes and labels, by item) off a multi-line text it runs into: the shortest of the four ways
  * that frees it and stays in the area. groups: [Set of item indices]. Returns the groups' items that moved.
  */
+const inkBoxOf = (ps) => { const q = ps.flatMap((p) => p.pts); return { x0: Math.min(...q.map((v) => v[0])), y0: Math.min(...q.map((v) => v[1])), x1: Math.max(...q.map((v) => v[0])), y1: Math.max(...q.map((v) => v[1])) }; };
 export function clearFigures(paths, texts, groups, { area = null, fits = () => true } = {}) {
   const moved = [];
   for (const g of groups) {
     const own = (x) => g.has(x.item);
     const gp = paths.filter(own), gt = texts.filter(own);
     if (!gp.length) continue;
-    const others = texts.filter((t) => !own(t) && !isLabel(t));
+    // A one-line caption just above or below the figure ("y = x + 1 (x ≠ 1)") goes with it: left behind, it walled the
+    // figure in against the working (Mac m24 function-1, 2026-12-25). It keeps its gap to the figure's edge.
+    const fb = inkBoxOf(gp), caps = new Map();
+    for (const t of texts) {
+      if (own(t) || isLabel(t) || t.seated || t.lines.length !== 1) continue;
+      const r = inkBox(t), gap = Math.max(r.y0 - fb.y1, fb.y0 - r.y1);
+      if (gap < t.size * 2 && Math.min(r.x1, fb.x1) - Math.max(r.x0, fb.x0) >= Math.min(r.x1 - r.x0, fb.x1 - fb.x0) * 0.5) { gt.push(t); caps.set(t, r.y0 + r.y1 > fb.y0 + fb.y1 ? ["below", Math.max(r.y0 - fb.y1, t.size * 0.5)] : ["above", Math.max(fb.y0 - r.y1, t.size * 0.5)]); }
+    }
+    const others = texts.filter((t) => !gt.includes(t) && !own(t) && !isLabel(t));
     const box = () => {
       const pts = [...gp.flatMap((p) => p.pts), ...gt.flatMap(textCorners)];
       return { x0: Math.min(...pts.map((q) => q[0])), y0: Math.min(...pts.map((q) => q[1])), x1: Math.max(...pts.map((q) => q[0])), y1: Math.max(...pts.map((q) => q[1])) };
@@ -234,17 +243,21 @@ export function clearFigures(paths, texts, groups, { area = null, fits = () => t
     // Moved whole first; when no way is free (the window ends), shrunk about its centre too, as little as will do.
     const b0 = box(), m = 0.4 * Math.max(...hits.map((o) => o.size)), c = [(b0.x0 + b0.x1) / 2, (b0.y0 + b0.y1) / 2];
     let pick = null;
-    for (const k of [1, 0.9, 0.8, 0.7, 0.6]) {
+    for (const k of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) {
       const T = (p, dx, dy) => [c[0] + (p[0] - c[0]) * k + dx, c[1] + (p[1] - c[1]) * k + dy];
       // A label shrinks with the figure (down to 0.7, so the ticks of smaller axes do not run into each other); its
       // middle follows the figure.
-      const Tt = (t, dx, dy) => { const w = inkBox(t), q = T([(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2], dx, dy), s = { ...t, size: Math.round(t.size * Math.max(0.7, k) * 10) / 10 }, v = inkBox(s); return { ...s, x: s.x + q[0] - (v.x0 + v.x1) / 2, y: s.y + q[1] - (v.y0 + v.y1) / 2 }; };
+      const Tc = (t, dx, dy) => { const [side, gap] = caps.get(t), w = inkBox(t), v = inkBox(t), cx = T([(w.x0 + w.x1) / 2, 0], dx, dy)[0];
+        const y = side === "below" ? T([0, fb.y1], dx, dy)[1] + gap - v.y0 : T([0, fb.y0], dx, dy)[1] - gap - v.y1;
+        return { ...t, x: t.x + cx - (w.x0 + w.x1) / 2, y: t.y + y }; };
+      const Tt = (t, dx, dy) => { if (caps.has(t)) return Tc(t, dx, dy); const w = inkBox(t), q = T([(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2], dx, dy), s = { ...t, size: Math.round(t.size * Math.max(0.7, k) * 10) / 10 }, v = inkBox(s); return { ...s, x: s.x + q[0] - (v.x0 + v.x1) / 2, y: s.y + q[1] - (v.y0 + v.y1) / 2 }; };
       const b = { x0: c[0] + (b0.x0 - c[0]) * k, y0: c[1] + (b0.y0 - c[1]) * k, x1: c[0] + (b0.x1 - c[0]) * k, y1: c[1] + (b0.y1 - c[1]) * k };
       const ways = [[0, 0], ...hits.flatMap((o) => { const r = inkBox(o); return [[0, r.y1 + m - b.y0], [0, r.y0 - m - b.y1], [r.x1 + m - b.x0, 0], [r.x0 - m - b.x1, 0]]; })];
       const at = ([dx, dy]) => {
         if (area && (b.x0 + dx < area.x0 || b.y0 + dy < area.y0 || b.x1 + dx > area.x1 || b.y1 + dy > area.y1)) return null;
         if (!fits({ x0: b.x0 + dx, y0: b.y0 + dy, x1: b.x1 + dx, y1: b.y1 + dy }, b0)) return null;
         const sp = gp.map((p) => ({ ...p, pts: p.pts.map((q) => T(q, dx, dy)) })), st = gt.map((t) => Tt(t, dx, dy));
+        if (area && st.some((t) => { const v = inkBox(t); return v.x0 < area.x0 || v.y0 < area.y0 || v.x1 > area.x1 || v.y1 > area.y1; })) return null;
         const free = !others.some((o) => { const r = pad(inkBox(o), o.size * 0.3); return sp.some((p) => pathHits(p, r)) || st.some((t) => meets(r, inkBox(t))); });
         return free ? { sp, st } : null;
       };
@@ -255,7 +268,7 @@ export function clearFigures(paths, texts, groups, { area = null, fits = () => t
     const r1 = (v) => Math.round(v * 10) / 10;
     gp.forEach((p, i) => { p.pts = pick.sp[i].pts.map((q) => [r1(q[0]), r1(q[1])]); });
     gt.forEach((t, i) => { const dx = pick.st[i].x - t.x, dy = pick.st[i].y - t.y; t.x = r1(pick.st[i].x); t.y = r1(pick.st[i].y); t.size = pick.st[i].size; if (t.at) t.at = [r1(t.at[0] + dx), r1(t.at[1] + dy)]; });
-    moved.push(...g);
+    moved.push(...g, ...gt.map((t) => t.item));
   }
   return [...new Set(moved)];
 }

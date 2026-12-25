@@ -60,6 +60,9 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
   const paths = [], texts = [], warnings = [], boxes = [];
   const width = 2.6 * sp.dpi;
   let axes = null, points = 0;
+  // Corners already lettered, so two shapes that share a corner (a hexagon and a square on side AB) letter it once: the
+  // second "A" was pushed off the corner and sat by F (Mac m24, 2026-12-25).
+  const named = [];
   const list = Array.isArray(items) ? items.slice(0, MAX_ITEMS) : [];
   if (Array.isArray(items) && items.length > MAX_ITEMS) warnings.push(`only the first ${MAX_ITEMS} items are drawn`);
   list.forEach((it, i) => {
@@ -143,6 +146,8 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
             it.labels.slice(0, pts.length).forEach((t, k) => {
               if (!t) return;
               const [px, py] = pts[k], d = Math.hypot(px - cx, py - cy) || 1, off = 13 * sp.dpi;
+              if (named.some((n) => n.t === String(t).trim() && Math.hypot(n.x - px, n.y - py) <= 6 * sp.dpi)) return;
+              named.push({ t: String(t).trim(), x: px, y: py });
               label(String(t), px + ((px - cx) / d) * off, py + ((py - cy) / d) * off);
             });
           }
@@ -167,11 +172,14 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
           // y axis when the gap was in points and the letters in screen units, 2026-12-24): a tick's number below
           // or left of its tick, "O" below and left of the origin, clear of both axes.
           const S = L(sp, sz), g = t + S * 0.3, wd = (v) => textWidth(mathText(v), S);
-          for (const v of [].concat(it.xticks ?? []).filter(fin).slice(0, 30)) { add([[X(v), o[1] - t], [X(v), o[1] + t]]); label(fmt(v), X(v), o[1] + g + S * 0.55, sz); }
-          for (const v of [].concat(it.yticks ?? []).filter(fin).slice(0, 30)) { add([[o[0] - t, Y(v)], [o[0] + t, Y(v)]]); label(fmt(v), o[0] - g - wd(fmt(v)) / 2, Y(v), sz); }
+          // A tick's number where "O" goes is left out, its tick kept: "−1" of a short y axis took O's place and the
+          // two read "O−1" (Mac m24 function-3, 2026-12-25).
+          const oc = [o[0] - g - wd("O") / 2, o[1] + g + S * 0.55], onO = (x, y, v) => it.origin !== false && Math.abs(x - oc[0]) < (wd(fmt(v)) + wd("O")) / 2 + S * 0.2 && Math.abs(y - oc[1]) < S * 1.1;
+          for (const v of [].concat(it.xticks ?? []).filter(fin).slice(0, 30)) { add([[X(v), o[1] - t], [X(v), o[1] + t]]); if (!onO(X(v), o[1] + g + S * 0.55, v)) label(fmt(v), X(v), o[1] + g + S * 0.55, sz); }
+          for (const v of [].concat(it.yticks ?? []).filter(fin).slice(0, 30)) { add([[o[0] - t, Y(v)], [o[0] + t, Y(v)]]); if (!onO(o[0] - g - wd(fmt(v)) / 2, Y(v), v)) label(fmt(v), o[0] - g - wd(fmt(v)) / 2, Y(v), sz); }
           label(it.xlabel ?? "x", X(xmax) + g, o[1] + g + S * 0.55, sz, "left");
           label(it.ylabel ?? "y", o[0] + g, Y(ymax) + S * 0.4, sz, "left");
-          if (it.origin !== false) label("O", o[0] - g - wd("O") / 2, o[1] + g + S * 0.55, sz);
+          if (it.origin !== false) label("O", oc[0], oc[1], sz);
           break;
         }
         case "point": {

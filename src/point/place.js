@@ -124,16 +124,21 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
     // An answer longer than its blank is set smaller to fit it (down to 70 %), so it does not run over the print after.
     // Widths are estimates (a font may set Latin letters wider than 0.58 em): keep a tenth in hand, and centre only
     // an answer that clearly fits; a long one starts at the blank's left end.
-    const room = l.x1 - l.x0 - 4 * k;
-    if (b.w > room * 0.9) { const f = Math.max(0.7, (room * 0.9) / b.w); t.size = r1v(t.size * f); b.w *= f; b.h *= f; }
-    const w = b.w;
-    const x = r1v(w <= room * 0.8 ? (l.x0 + l.x1 - w) / 2 : l.x0 + 2 * k), y = r1v(l.y - t.size * 1.12 - 2 * k);
+    // Down to half when the blank is short: at 70 % "the most important" still ran onto "(important)" (Mac m24,
+    // 2026-12-25); the width is estimated letter by letter (seatWidth), nearer the drawn one than 0.58 em each.
+    const room = l.x1 - l.x0 - 8 * k, est = seatWidth(t.lines[0], t.size);
+    if (est > room * 0.95) { const f = Math.max(0.5, (room * 0.95) / est); t.size = r1v(t.size * f); b.w *= f; b.h *= f; }
+    const w = seatWidth(t.lines[0], t.size);
+    const x = r1v(w <= room * 0.8 ? (l.x0 + l.x1 - w) / 2 : l.x0 + 4 * k), y = r1v(l.y - t.size * 1.12 - 2 * k);
     b.x += x - t.x; b.y += y - t.y; t.x = x; t.y = y; t.seated = true;
     out.push(b.item + 1);
   }
   return out;
 }
 const r1v = (v) => Math.round(v * 10) / 10;
+// A one-line answer's drawn width, roughly, by kind of letter (the board's font): CJK a full em, a space or a narrow
+// letter about a third, capitals and digits 0.62, the other Latin letters about half.
+const seatWidth = (text, size) => [...String(text ?? "")].reduce((w, ch) => w + size * (/[\u2e80-\u9fff\uff00-\uffef]/.test(ch) ? 1 : /[\s.,:;'|!ijlft()\[\]]/.test(ch) ? 0.33 : /[A-Z0-9mwMW≥≤=+√π]/.test(ch) ? 0.64 : 0.53), 0);
 
 /** Moves each underline down (up to about 24 points) to the first row under it that is free of print. */
 export function snapUnderlines(look, paths) {
@@ -240,6 +245,9 @@ export function separateLabels(texts) {
   const labels = texts.filter((t) => t.lines.length === 1 && [...t.lines[0]].length <= 8);
   labels.forEach((t, i) => {
     if (t.seated) return; // an answer on its blank stays; the other label makes way
+    // Axes' numbers and letters keep to their ticks: pushed sideways here the y axis's "−1" sat on the axis (Mac m24
+    // function-3, 2026-12-25); clearLabels sees to their clashes and leaves out a tick's number that has no room.
+    if (t.of === "axes") return;
     for (const o of labels.slice(0, i)) {
       const a = box(t), b = box(o), w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
       if (w <= 0 || h <= t.size * 0.3) continue;
