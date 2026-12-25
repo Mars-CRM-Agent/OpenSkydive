@@ -39,7 +39,7 @@ test("a live session's box lands on the grid's place, and its letters keep their
 
 test("the picture tells its space, and a window's picture is read in it", async () => {
   const { look } = await readLook({ take, ocr, norm: "live" });
-  assert.match(lookText(look), /0-1000 grid .* w, h and r are on that grid too, only size is in pixels/);
+  assert.match(lookText(look), /0-1000 grid .* w, h and r are on that grid too, only size and the unit of axes are in pixels/);
   const pic = { norm: "live", width: 1200, height: 800, frame: { x: 100, y: 100, width: 600, height: 400 } };
   const [it] = fromWindow([{ type: "text", x: 500, y: 500, size: 16, text: "a" }], pic, { ...look, norm: false });
   assert.deepEqual([it.x, it.y, it.size], [400, 300, 8]);
@@ -97,4 +97,39 @@ test("a stroke given as two points, or as words with both ends, is a line", () =
   assert.deepEqual(tidyItems({ items: [{ type: "polyline", points: [[1, 2], [90, 2]] }] }).items, [{ type: "line", from: [1, 2], to: [90, 2] }]);
   assert.equal(tidyItems({ items: [{ type: "polyline", points: [[1, 2], [90, 2], [90, 40]] }] }).items[0].type, "polyline");
   assert.equal(tidyItems({ items: [{ text: "the shop", from: [1, 2], to: [90, 2] }] }).items[0].type, "line");
+});
+
+const curve = { type: "polyline", on: "axes", points: Array.from({ length: 29 }, (_, i) => [-2.8 + i * 0.2, (-2.8 + i * 0.2) ** 2]) };
+const graph = (o) => [{ type: "axes", x: 700, y: 700, unit: 40, xmin: -4, xmax: 4, ymin: -1, ymax: 8, ...o }, curve, { type: "text", on: "axes", x: 2.5, y: 6, text: "y = x^2" }];
+// The same page with its line really printed.
+const inked = Buffer.alloc(1600 * 1000 * 4, 255);
+for (let y = LINE.y; y < LINE.y + LINE.h; y++) for (let x = LINE.x; x < LINE.x + LINE.w; x++) if ((x * 3 + y) % 11 < 5) inked.fill(20, (y * 1600 + x) * 4, (y * 1600 + x) * 4 + 3);
+const printed = encodePng({ width: 1600, height: 1000, data: inked }), seen = async () => ({ ...(await take()), png: printed });
+const ask = async (items, said) => {
+  const events = [], state = { refused: 0, fixes: 0, said };
+  const r = await markScreen({ args: { items }, emit: (e) => events.push(e), take: seen, picture: null, norm: "live", state });
+  return { text: r.text ?? r, image: r.image, board: events[0]?.board };
+};
+
+test("the unit of axes is in pixels in a live session too", async () => {
+  const width = (b) => { const xs = b.paths[0].pts.map((p) => p[0]); return Math.round(Math.max(...xs) - Math.min(...xs)); };
+  assert.equal(width(await draw(graph(), "live")), 320);
+  assert.equal(width(await draw(graph({ unit: undefined }), "live")), 240, "30 pixels when it is left out");
+  const { look } = await readLook({ take, ocr, norm: "live" }), pic = { norm: "live", width: 800, height: 500, frame: { x: 0, y: 0, width: 1600, height: 1000 } };
+  assert.equal(fromWindow(graph(), pic, look)[0].unit, 80, "a window's picture, twice as small as the look");
+});
+
+test("a graph on its own is drawn at once where the window is free, and only there", async () => {
+  const said = "在屏幕空白处画出函数 y 等于 x 平方的图像";
+  assert.ok((await ask(graph(), said)).board);
+  for (const at of [{ x: 300, y: 450 }, { x: 990 }, { y: 200 }]) {
+    const { text, image, board } = await ask(graph(at), said);
+    assert.ok(/have not seen the screen/.test(text) && image && !board, JSON.stringify(at));
+  }
+});
+
+test("answers to questions the run has not read go back with the picture", async () => {
+  const items = [{ q: "1", text: "C", x: 900, y: 332 }, { q: "2", text: "B", x: 900, y: 368 }];
+  const { text, image, board } = await ask(items, "把这一页小练习的答案写在横线上");
+  assert.ok(/questions you have not read/.test(text) && image && !board);
 });

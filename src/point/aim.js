@@ -2,8 +2,11 @@
 // (tidy-items.js), the picture their coordinates were read from (picture.js), and what moved since (motion.js). Then
 // boxes, lines and arrows go onto the print they mean (snap-marks.js). What cannot be placed is sent back to the
 // planner with a new picture and nothing drawn, once per run or look: half a drawing reads as a finished one.
+import { graphBox } from "./board-axes.js";
+import { inkShare } from "./check.js";
 import { latestLook, lookImage, platformLook, readLook } from "./look.js";
 import { fromWindow, follow, outside, tailsIn, shows } from "./picture.js";
+import { ANSWERS } from "./quoted.js";
 import { tidyItems } from "./tidy-items.js";
 
 const fin = Number.isFinite;
@@ -11,6 +14,12 @@ const mark = (it) => it?.type != null && it.type !== "text";
 const placed = (it) => (fin(it?.x) && fin(it?.y)) || (Array.isArray(it?.from) && Array.isArray(it?.to)) || Array.isArray(it?.points);
 const bare = (it) => { const { x, y, from, to, points, ...rest } = it; return rest; };
 const names = (list, items) => list.map((i) => `item ${i + 1} (${items[i]?.type ?? "text"})`).join(", ");
+
+// A graph asked for on its own, in the free part of the window: where it goes need not be read from the screen.
+function free(items, look) {
+  const b = look.grid && graphBox(items, look), w = look.windowImg ?? { x: 0, y: 0, w: look.image.width, h: look.image.height }, s = look.display.width / look.image.width;
+  return !!b && b.x >= w.x && b.y >= w.y + 60 && b.x + b.w <= w.x + w.w && b.y + b.h <= w.y + w.h && inkShare(look, { x: look.display.x + b.x * s, y: look.display.y + b.y * s, w: b.w * s, h: b.h * s }) < 0.01;
+}
 
 const REDO = "Nothing was drawn. The picture that follows is the user's screen now: call mark_screen again with every item, its coordinates in this picture; " +
   "for a mark on printed words give text (the words exactly as printed) and leave its coordinates out.";
@@ -40,7 +49,10 @@ export async function aim(args, { picture, norm = false, take = platformLook(), 
   if (picture === null) {
     // No picture in this run: its coordinates are guesses or an earlier run's. Marks that name printed words are found by them.
     if (!now) return { items, look: null, notes };
-    if (items.some((it) => mark(it) && !it.text) && !(mem.refused > 0)) return back("you have not seen the screen in this request, so these coordinates are guesses.");
+    // Answers to questions nobody has read were made up, four of them for five questions, and set on the blanks (Mac, 2026-12-26).
+    if (!(mem.refused > 0) && items.some((it) => !mark(it) && it?.on !== "axes" && (it?.q != null || ANSWERS.test(state?.said ?? "")))) return back("you have not seen the screen in this request, so these answers are to questions you have not read.");
+    now.norm ||= norm;
+    if (items.some((it) => mark(it) && !it.text) && !(mem.refused > 0) && !free(items, now)) return back("you have not seen the screen in this request, so these coordinates are guesses.");
     look = now;
     list = items.map((it) => (mark(it) ? (it.text ? bare(it) : it) : { ...bare(it), free: true }));
   } else if (window && look) {

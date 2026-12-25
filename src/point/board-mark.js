@@ -23,7 +23,7 @@ import { layNotes } from "./place-note.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
 export const OCR_WAIT_MS = 3000;
-import { axesFirst, axesItems, flatItems, graphNotes, handGraph } from "./board-axes.js";
+import { axesFirst, axesItems, flatItems, graphNotes, handGraph, pixelUnits } from "./board-axes.js";
 import { dropOwnFrames, offOwnWindows } from "./own-windows.js";
 import { dump, forgetLook, takeLook } from "./look.js";
 import { aroundShapes } from "./shape-box.js";
@@ -59,7 +59,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   if (Array.isArray(args.items)) args.items = args.items.map((it) => (it && typeof it === "object" && it.type == null && it.q == null && /^\s*[(（]?[A-H][.．、)）]\s*$/.test(String(it.text ?? "")) ? { ...it, type: "circle" } : it));
   // A text item whose text is itself an item ({text: {x, y, text}}), as a planner wrote after a refused call (Mac, 2026-12-25).
   if (Array.isArray(args.items)) args.items = args.items.map((it) => (it?.text && typeof it.text === "object" && !Array.isArray(it.text) ? { ...it, ...it.text, type: it.type ?? "text" } : it));
-  args.items = axesItems(axesFirst(flatItems(args.items)));
+  args.items = pixelUnits(axesItems(axesFirst(flatItems(args.items))), look);
   const inPicture = { toX: (v) => v * (look?.norm ? 1000 / look.image.width : 1), toY: (v) => v * (look?.norm ? 1000 / look.image.height : 1), fromX: (v) => v / (look?.norm ? 1000 / look.image.width : 1), fromY: (v) => v / (look?.norm ? 1000 / look.image.height : 1), window: look?.windowImg };
   args.items = quotedItems(args.items, { said: state?.said, lines: words, win: look?.windowImg, toX: inPicture.toX, toY: inPicture.toY });
   const marks = snapMarks(args.items, words, { ...inPicture, kind: kindOf(args.shape) });

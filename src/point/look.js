@@ -165,7 +165,7 @@ const box = (r, k = 1) => `x ${Math.round(r.x / k)}-${Math.round((r.x + r.w) / k
 export function lookText(look) {
   const { width, height } = look.image, k = look.norm ? width / 1000 : 1, ky = look.norm ? height / 1000 : 1;
   const area = (r) => (look.norm ? `x ${Math.round(r.x / k)}-${Math.round((r.x + r.w) / k)}, y ${Math.round(r.y / ky)}-${Math.round((r.y + r.h) / ky)}` : box(r));
-  const space = look.norm ? `on a 0-1000 grid of the picture's width and height (x right, y down)${look.norm === "live" ? "; w, h and r are on that grid too, only size is in pixels" : ""}` : `in this picture's pixels (${width}x${height}, x right, y down)`;
+  const space = look.norm ? `on a 0-1000 grid of the picture's width and height (x right, y down)${look.norm === "live" ? "; w, h and r are on that grid too, only size and the unit of axes are in pixels" : ""}` : `in this picture's pixels (${width}x${height}, x right, y down)`;
   const win = look.window ? `The front window (${look.window.owner}${look.window.title ? `: ${look.window.title.slice(0, 60)}` : ""}) spans ${area(look.windowImg)}; drawings stay with it and are cleared when it scrolls or moves.` : "No front window was found.";
   const empty = look.empty.length ? look.empty.map((r) => `[${area(r)}]`).join(", ") : "none large";
   return `ok: the user's screen follows as a picture. Give item coordinates ${space}. ${win} Empty areas (no print): ${empty}. ` +

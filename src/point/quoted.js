@@ -12,7 +12,7 @@ const BESIDE_IT = /[上下前后後][一两兩几幾]?[条條行句段个個]|(?
 const WHOLE = /[那这這整][一]?[条條句行段]|消息|訊息|\b(?:message|sentence|line)\b/i;
 // How to mark, not what: a page that prints these words is not named by them.
 const HOW = /在?(?:屏幕|螢幕|页面|頁面)上面?[给給把将將]?|(?:下面)?[画畫划劃][^，。,.]{0,6}[线線框圈头頭]|[框圈标標][出起][来來]?|(?:旁边|旁邊)(?:标注|標註|写|寫).*$|(?:标注|標註)?(?:[几幾]个字|[几幾]個字|一句话|一句話).*$/gu;
-const ANSWERS = /答案|题|題|填|空格|\b(?:answers?|questions?|blanks?|fill)\b/i;
+export const ANSWERS = /答案|题|題|填|空格|\b(?:answers?|questions?|blanks?|fill)\b/i;
 const letter = /[\p{L}\p{N}]/u, cjk = /[\u3400-\u9fff]/;
 
 /** Letters only, one spelling of a number, with each one's index in the text. */

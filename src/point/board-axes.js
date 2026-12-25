@@ -86,6 +86,18 @@ export function axesFirst(items) {
   return out;
 }
 
+/** A live planner's places are on a 0-1000 grid (picture.js), the unit of its axes is not: it stays pixels of the picture,
+ * as mark_screen says. Read on the grid, a graph came out half as large again, over the browser's toolbar (Mac, 2026-12-26). */
+export const pixelUnits = (items, look) => (look?.norm === "live" && Array.isArray(items) ? items.map((it) => (it?.type === "axes" ? { ...it, unit: ((it.unit > 0 ? it.unit : 30) * 1000) / look.image.width } : it)) : items);
+
+/** The place of a drawing that is one graph and nothing else, in picture pixels, or null. */
+export function graphBox(items, look) {
+  const list = axesItems(axesFirst(flatItems(items))), ax = list?.[0], X = look.norm ? look.image.width / 1000 : 1, Y = look.norm ? look.image.height / 1000 : 1;
+  if (ax?.type !== "axes" || !fin(ax.x) || !fin(ax.y) || !list.slice(1).every((it) => it?.on === "axes")) return null;
+  const { unit } = pixelUnits([ax], look)[0], u = (unit > 0 ? unit : 30) * X, { xmin = -4, xmax = 4, ymin = -4, ymax = 4 } = ax, m = 24;
+  return { x: ax.x * X + xmin * u - m, y: ax.y * Y - ymax * u - m, w: (xmax - xmin) * u + 2 * m, h: (ymax - ymin) * u + 2 * m };
+}
+
 const seg = (it) => (it && (it.type === "line" || it.type === "arrow") && Array.isArray(it.from) && Array.isArray(it.to) ? [it.from, it.to] : null);
 const crosses = (h, v) => {
   const [hx0, hx1] = [Math.min(h[0][0], h[1][0]), Math.max(h[0][0], h[1][0])], [vy0, vy1] = [Math.min(v[0][1], v[1][1]), Math.max(v[0][1], v[1][1])];
