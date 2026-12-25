@@ -1042,3 +1042,4 @@
 /* Screen board (BoardWatch): cleared because the page scrolled or the window moved. */
 "The page scrolled, so the writing was cleared. Say it again to redraw it." = "页面滚动了，屏幕上的书写已清除。再说一次即可重画。";
 "The window moved, so the writing was cleared. Say it again to redraw it." = "窗口移动了，屏幕上的书写已清除。再说一次即可重画。";
+"Could not find the file to save" = "找不到要保存的文件";

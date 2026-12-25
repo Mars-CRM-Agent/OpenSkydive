@@ -134,6 +134,10 @@ struct AgentClient {
             return .step(runID: run, agentID: agentID, agent: agent, app: o["app"] as? String,
                          action: (o["action"] ?? o["tool"]) as? String,
                          label: (o["label"] ?? o["description"]) as? String, point: point(o))
+        case "task":
+            // A task the service started beside the bar's own (src/agent/sched.js): its row in the task list before its first step.
+            guard o["beside"] is String, let id = o["agent_id"] as? String else { return nil }
+            return .step(runID: run, agentID: id, agent: o["agent"] as? String, app: nil, action: "starting", label: o["instruction"] as? String, point: nil)
         case "text", "delta":
             return .text(runID: run, delta: (o["delta"] ?? o["text"]) as? String ?? "")
         case "mark" where o["shape"] as? String == "board":

@@ -15,6 +15,7 @@ final class TaskBoard: ObservableObject {
         var updated: Date
         var steps: Int
         var ended = false
+        var failed = false
 
         func isActive(at now: Date) -> Bool { !ended && now.timeIntervalSince(updated) < TaskBoard.idleAfter }
     }
@@ -45,9 +46,10 @@ final class TaskBoard: ObservableObject {
     }
 
     /// The agent's run ended (a status or final event of a run the bar does not own).
-    func end(id: String, line: String? = nil, at now: Date = Date()) {
+    func end(id: String, ok: Bool = true, line: String? = nil, at now: Date = Date()) {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
         items[i].ended = true
+        items[i].failed = !ok
         items[i].updated = now
         if let line, !line.isEmpty { items[i].line = line }
     }

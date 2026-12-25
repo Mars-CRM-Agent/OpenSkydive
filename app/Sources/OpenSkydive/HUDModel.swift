@@ -66,6 +66,9 @@ final class HUDModel: ObservableObject {
     var onStep: ((String, String, CGPoint?, String) -> Void)?
     /// Passes the active agent id for this command bar's run when it finishes.
     var onRunEnded: ((String?) -> Void)?
+    /// A task beside the bar's own ended (SideTasks.swift): its agent id, whether it is done, and its result.
+    var onSideEnded: ((String, Bool, String) -> Void)?
+    let sideTasks = SideTasks()
     var onRunStarted: (() -> Void)?
     /// A correction went to the running task: the bar steps aside again, like at the start of a run.
     var onSteered: (() -> Void)?
@@ -328,6 +331,7 @@ final class HUDModel: ObservableObject {
             let line = Self.describe(action: action, app: app, label: label)
             let name = Self.displayAgent(agent)
             let key = agentID ?? name
+            sideTasks.step(run: run, agentID: key)
             if let run, phase != .running, run != runID, run != lastRunID, !ended.contains(run) {
                 foreign.insert(run)
                 if foreign.count > 200 { foreign.removeAll() }
@@ -339,6 +343,7 @@ final class HUDModel: ObservableObject {
             onStep?(key, name, point, line)
             return
         }
+        if case .final(let run, let ok, let text, _, _) = event, let id = sideTasks.ended(run) { onSideEnded?(id, ok, text); return }
         if phase != .running, let run = event.runID, run != runID, run != lastRunID, !ended.contains(run) {
             foreign.insert(run)
             if foreign.count > 200 { foreign.removeAll() }
