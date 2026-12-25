@@ -1,0 +1,70 @@
+// The words a request names are where they are printed (src/point/quoted.js). The pages are made up.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { encodePng } from "../src/executor/native/png.js";
+import { markScreen } from "../src/point/mark.js";
+import { readLook } from "../src/point/look.js";
+import { quotedItems, quotedWords } from "../src/point/quoted.js";
+
+// Token by token, as Windows reads CJK; one token a line, as macOS does.
+const spread = (text, x, y, w = 16) => ({ text, tokens: [...text].map((c, i) => [c, x + i * w, y, w, 18]) });
+const CHAT = [["周六早上八点在南门集合", 280, 100], ["记得带水壶，中午不下山", 280, 160], ["每个人带两份午饭就够了", 280, 220]];
+const lines = CHAT.map(([t, x, y]) => spread(t, x, y)), whole = CHAT.map(([t, x, y]) => ({ text: t, tokens: [[t, x, y, t.length * 16, 18]] }));
+
+test("the printed words are found from what was said, a number in either spelling", () => {
+  for (const l of [lines, whole]) {
+    assert.equal(quotedWords("在屏幕上把写着周六早上8点在南门的那条消息框出来", l), "周六早上八点在南门集合");
+    assert.equal(quotedWords("在屏幕上给记得带水壶下面画一条线", l), "记得带水壶");
+    for (const t of ["把周六早上八点下面那条消息框出来", "把周六早上八点的下一条消息框出来", "把第二条消息框出来", "打开计算器", "把这个圈出来"]) assert.equal(quotedWords(t, l), null, t);
+  }
+  assert.equal(quotedWords("在屏幕上把第三段框出来", [spread("在屏幕上把第三段框出来", 0, 0)]), null, "how to mark is not what to mark");
+  const para = [{ text: "", tokens: "Bring your own water bottle. Lunch is at noon.".split(" ").map((t, i) => [t, 100 + i * 60, 50, 55, 18]) }];
+  assert.equal(quotedWords("underline bring your own water on the page", para), "Bring your own water");
+  assert.equal(quotedWords("underline the sentence bring your own water", para), "Bring your own water bottle.");
+});
+
+test("the one mark takes the words named; its own printed words stand; other drawings are left alone", () => {
+  const said = "在屏幕上把写着记得带水壶的那条消息框出来", rect = { type: "rect", x: 280, y: 215, w: 180, h: 28 };
+  const on = (items, s = said) => quotedItems(items, { said: s, lines });
+  assert.deepEqual(on([rect]), [{ ...rect, text: "记得带水壶，中午不下山" }]);
+  assert.equal(on([{ ...rect, text: "记得带水壶" }])[0].text, "记得带水壶");
+  assert.deepEqual(on([rect, rect]), [rect, rect]);
+  assert.deepEqual(on([rect], "把第二条消息框出来"), [rect]);
+  assert.deepEqual(on([rect], null), [rect]);
+  const note = on([{ x: 700, y: 400, text: "这里要注意" }], "在屏幕上给写着记得带水壶的那条消息旁边标注几个字，这里要注意")[0];
+  assert.deepEqual([note.x, note.y, note.free, note.note], [280 + 11 * 16, 160, true, true]);
+  assert.equal(on([{ x: 700, y: 400, text: "42" }], "在屏幕上标注第三题的答案")[0].note, undefined, "an answer may still take its blank");
+});
+
+// 1280x720: chat rows, and on the left a filled square whose lower edge reads like a blank.
+const png = () => {
+  const width = 1280, height = 720, data = Buffer.alloc(width * height * 4, 245), set = (x, y, c) => { const i = (y * width + x) * 4; [data[i], data[i + 1], data[i + 2]] = c; };
+  for (let y = 250; y < 288; y++) for (let x = 20; x < 58; x++) set(x, y, [100, 100, 205]);
+  for (const [t, x0, y0] of CHAT) for (let y = y0; y < y0 + 18; y++) for (let x = x0; x < x0 + t.length * 16; x++) if ((x * 3 + y) % 7 < 3) set(x, y, [20, 20, 20]);
+  return encodePng({ width, height, data });
+};
+const take = async () => ({ display: { x: 0, y: 0, width: 1280, height: 720 }, dpi: 1, window: { id: 5, pid: 9, owner: "Chat", title: "", x: 0, y: 0, width: 1280, height: 700 }, png: png() });
+const draw = async (items, said) => {
+  const { look } = await readLook({ take, ocr: async () => lines }), events = [];
+  look.words();
+  await markScreen({ args: { items }, emit: (e) => events.push(e), take, picture: { kind: "look", look }, state: { refused: 0, fixes: 0, said } });
+  return events[0]?.board;
+};
+
+test("a note stands beside the words named, at its size, and never in a coloured square", async () => {
+  for (const at of [{ x: 40, y: 262 }, { x: 400, y: 272 }, { x: 900, y: 500 }]) {
+    const t = (await draw([{ ...at, text: "这里要注意", color: "blue" }], "在屏幕上给写着记得带水壶的那条消息旁边标注几个字，这里要注意")).texts[0];
+    assert.ok(t.size >= 14, `size ${t.size}`);
+    assert.ok(t.x > 280 + 11 * 16 && t.x < 280 + 11 * 16 + 80 && Math.abs(t.y - 160) < 40, `at ${t.x},${t.y}`);
+  }
+});
+
+test("a line, a box and an arrow drawn one message off land on the words named", async () => {
+  const y = (b) => b.paths.flatMap((p) => p.pts.map((q) => q[1]));
+  const line = y(await draw([{ type: "underline", from: [280, 245], to: [450, 245] }], "在屏幕上给写着记得带水壶的那条消息下面画一条线"));
+  assert.ok(Math.min(...line) >= 176 && Math.max(...line) <= 192, String(line));
+  const box = y(await draw([{ type: "rect", x: 276, y: 214, w: 190, h: 30 }], "在屏幕上把写着记得带水壶的那条消息框出来"));
+  assert.ok(Math.min(...box) < 160 && Math.max(...box) > 178 && Math.max(...box) < 200, String(box));
+  const tip = y(await draw([{ type: "arrow", from: [600, 400], to: [470, 232] }], "在屏幕上画个箭头，指向写着记得带水壶的那条消息"));
+  assert.ok(Math.min(...tip) >= 155 && Math.min(...tip) <= 185, String(Math.min(...tip)));
+});

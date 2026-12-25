@@ -97,6 +97,9 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
     if (parseInt(bgAt(look, t.x + 2 * k, t.y + t.size * 0.6).slice(1, 3), 16) < 110) continue;
     // The question's own blank wins wherever the planner wrote (questionBlanks ties it by number, not by place).
     const own = asked.get(b.item) ?? listed.get(b.item);
+    // A note about the page is no answer: it went onto the lower edge of a coloured square as if that were a blank
+    // (Windows, 2026-12-25).
+    if (own === undefined && items[b.item]?.note) continue;
     let best = own !== undefined && !used.has(own) ? { i: own, l: blanks[own] } : null;
     if (!best) blanks.forEach((l, i) => {
       // Near the block, anywhere to its left on the same printed line (an answer the planner put in the margin), or

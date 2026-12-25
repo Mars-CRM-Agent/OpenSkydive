@@ -17,6 +17,7 @@ import { clearFigures, clearLabels } from "./labels.js";
 import { windowHolds, withoutWindow } from "./window-trust.js";
 import { aim } from "./aim.js";
 import { snapMarks } from "./snap-marks.js";
+import { quotedItems } from "./quoted.js";
 import { kindOf } from "./tidy-items.js";
 import { layNotes } from "./place-note.js";
 
@@ -59,6 +60,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   if (Array.isArray(args.items)) args.items = args.items.map((it) => (it?.text && typeof it.text === "object" && !Array.isArray(it.text) ? { ...it, ...it.text, type: it.type ?? "text" } : it));
   args.items = axesItems(axesFirst(flatItems(args.items)));
   const inPicture = { toX: (v) => v * (look?.norm ? 1000 / look.image.width : 1), toY: (v) => v * (look?.norm ? 1000 / look.image.height : 1), fromX: (v) => v / (look?.norm ? 1000 / look.image.width : 1), fromY: (v) => v / (look?.norm ? 1000 / look.image.height : 1), window: look?.windowImg };
+  args.items = quotedItems(args.items, { said: state?.said, lines: words, win: look?.windowImg, toX: inPicture.toX, toY: inPicture.toY });
   const marks = snapMarks(args.items, words, { ...inPicture, kind: kindOf(args.shape) });
   if (marks.lost.length && aimed.back && !(aimed.refused > 0)) return refuse(await aimed.back(`${marks.lost.map((i) => `item ${i + 1} (${args.items[i].type}${args.items[i].text ? ` "${String(args.items[i].text).slice(0, 24)}"` : ""})`).join(", ")} was not found as printed on the screen.`));
   args.items = marks.items;

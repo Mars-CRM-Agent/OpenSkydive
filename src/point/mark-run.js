@@ -29,6 +29,7 @@ export async function noteWindow(run, app, image, text) {
 /** One mark_screen call of a run, as a tool result {text, image?}. */
 export async function runMark(run, args) {
   const st = markState(run), classic = classicToItem(args, { said: run.saidMessages().at(-1)?.content, context: run.context });
+  st.said = run.saidMessages().at(-1)?.content; // the words of this request, for the print they name (quoted.js)
   if (classic?.error && !(st.refused > 0)) {
     st.refused = 1;
     const seen = await boardLook({ norm: !!run.shots?.norm, ...(run.take && { take: run.take }) });
