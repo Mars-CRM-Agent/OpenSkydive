@@ -35,7 +35,7 @@ struct TaskRow: View {
     var body: some View {
         let active = item.isActive(at: now)
         HStack(spacing: Pill.spacing) {
-            Image(systemName: active ? "sparkle" : "checkmark.circle")
+            Image(systemName: active ? "sparkle" : item.failed ? "xmark.circle" : "checkmark.circle")
                 .foregroundStyle(active ? Color.primary : Color.secondary)
             Text(item.agent).lineLimit(1).fixedSize()
             Text(item.line)
@@ -44,7 +44,7 @@ struct TaskRow: View {
                 .shimmer(active)
             Spacer(minLength: 0)
             // A quiet agent reads as done (direct MCP calls send no end event).
-            Text(active ? Self.elapsed(from: item.started, to: now) : String(ui: "Done"))
+            Text(active ? Self.elapsed(from: item.started, to: now) : item.failed ? String(ui: "Failed") : String(ui: "Done"))
                 .monospacedDigit().foregroundStyle(.secondary)
         }
         .frame(maxWidth: Pill.width - 2 * Pill.inset)
