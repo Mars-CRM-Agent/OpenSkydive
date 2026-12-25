@@ -11,9 +11,10 @@
 // The live video services are always offered (founder 2026-12-20: Doubao belongs in the menu): Mars-Live while a plan
 // includes it, Gemini Live and Doubao Seed-Realtime 1.0 always. One with no provider entry yet is added to
 // config.json when picked, as Settings > Model > Live video adds it (app LiveVideo.swift / LiveVideoPane.cs); its key
-// comes from there or from the environment, and a missing key makes the run fall back to the cloud model (fallback.js).
+// comes from there or from the environment. With no key the run ends with that reason (fallback.js), so the menus
+// send such a pick to Settings (needs_key).
 import { agentSettings, livePlanner, saveAgentSettings } from "./settings.js";
-import { providersOf, readRoot } from "../providers.js";
+import { keySource, providersOf, readRoot } from "../providers.js";
 import { writeAtomic } from "../provider-keys.js";
 import { DOUBAO_MODEL } from "./doubao.js";
 import { reasoningLevels, reasoningLevel, CLAUDE_MODELS, CLAUDE_EFFORTS, DEFAULT_CLAUDE_EFFORT } from "./reasoning.js";
@@ -31,16 +32,20 @@ const liveLabel = (p) => p.name === LIVE_PROVIDER ? p.model : LIVE_SERVICES.find
 
 export const sourceOf = (p) => p.realtime ? "live" : isCloud(p.name) ? "cloud" : isLocal(p) ? "local" : "key";
 
+// A live service with no key to run on (issue #246): the menus mark its row and open Settings on that service
+// instead of switching to it. Mars-Live runs on the account and needs none.
+const needsKey = (p) => p.realtime && p.name !== LIVE_PROVIDER && keySource(p) === "none" ? { needs_key: p.realtime } : {};
+
 export function deciderInfo(runs) {
   const s = agentSettings(runs.rt);
   const all = runs.rt.cfg.providers ?? [];
   const providers = all.map((x) => ({
     name: x.name, model: x.model, kind: x.realtime ? "streaming" : isLocal(x) ? "local" : "hosted", source: sourceOf(x),
-    ...(x.realtime && { label: liveLabel(x) ?? x.model }), levels: reasoningLevels(x), level: reasoningLevel(x, s) ?? "",
+    ...(x.realtime && { label: liveLabel(x) ?? x.model }), ...needsKey(x), levels: reasoningLevels(x), level: reasoningLevel(x, s) ?? "",
   }));
   // A live service with no entry yet: offered all the same (added when picked).
   for (const v of LIVE_SERVICES) {
-    if (!all.some((p) => p.realtime === v.realtime)) providers.push({ name: v.name, model: v.model, kind: "streaming", source: "live", label: v.label, setup: false, levels: [], level: "" });
+    if (!all.some((p) => p.realtime === v.realtime)) providers.push({ name: v.name, model: v.model, kind: "streaming", source: "live", label: v.label, setup: false, ...needsKey(v), levels: [], level: "" });
   }
   const live = livePlanner(s, all);
   return {

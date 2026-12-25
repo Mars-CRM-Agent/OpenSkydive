@@ -1031,3 +1031,4 @@
 
 /* Settings › Voice: the pause slider value, seconds (founder 2026-12-23: 秒 in Chinese) */
 "%@ s" = "%@ 秒";
+"Needs key" = "需要 Key";

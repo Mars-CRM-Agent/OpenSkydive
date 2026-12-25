@@ -101,7 +101,9 @@ public sealed record DeciderStatus
         // Where it runs: cloud, local, key (own API key or a relay) or live (src/agent/decider.js); null from older services.
         [property: JsonPropertyName("source")] string? Source = null,
         // A live video service's display name (Gemini Live, Doubao Seed-Realtime 1.0, Mars-Live 1.0).
-        [property: JsonPropertyName("label")] string? Label = null);
+        [property: JsonPropertyName("label")] string? Label = null,
+        // A live video service with no key: its "realtime" kind (src/agent/decider.js needsKey).
+        [property: JsonPropertyName("needs_key")] string? NeedsKey = null);
 
     [JsonPropertyName("decider")] public string Decider { get; init; } = "auto";
     [JsonPropertyName("provider")] public string Provider { get; init; } = "";

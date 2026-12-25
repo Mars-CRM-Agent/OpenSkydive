@@ -19,9 +19,11 @@ public sealed partial class AgentMenuCard : Grid
     internal FrameworkElement Rows => rows;
     readonly Action<Dictionary<string, object?>> onSelect;
     readonly Action onClose;
+    readonly Action<string> onNeedsKey;
 
-    public AgentMenuCard(Action<Dictionary<string, object?>> onSelect, Action onClose)
+    public AgentMenuCard(Action<Dictionary<string, object?>> onSelect, Action onClose, Action<string> onNeedsKey)
     {
+        this.onNeedsKey = onNeedsKey;
         this.onSelect = onSelect;
         this.onClose = onClose;
         MinWidth = 250;
@@ -48,7 +50,7 @@ public sealed partial class AgentMenuCard : Grid
         var liveOn = (decider?.Realtime ?? false) && !delegating;
         var key = string.Join("|", mode, delegating, provider, liveOn, Loc.CurrentLanguage,
             string.Join(",", decider?.Bridges?.Select(b => $"{b.Id}:{b.Label}:{b.Active}") ?? []),
-            string.Join(",", decider?.Providers?.Select(p => $"{p.Name}:{p.Model}:{p.Kind}") ?? []));
+            string.Join(",", decider?.Providers?.Select(p => $"{p.Name}:{p.Model}:{p.Kind}:{p.NeedsKey}") ?? []));
         if (key == shown && rows.Children.Count > 0) return;
         shown = key;
         rows.Children.Clear();
@@ -83,7 +85,10 @@ public sealed partial class AgentMenuCard : Grid
             rows.Children.Add(MakeHeader(Loc.T("Agent_LiveVideo")));
             rows.Children.Add(MakeRow(Loc.T("Key_Off"), !liveOn, new() { ["realtime"] = false }));
             foreach (var p in lives)
-                rows.Children.Add(MakeRow(p.Label ?? p.Model, liveOn && provider == p.Name, new() { ["realtime"] = true, ["provider"] = p.Name }));
+                rows.Children.Add(p.NeedsKey is { } service
+                    // No key to run on: Settings opens on this service and nothing is switched.
+                    ? MenuRows.Row(p.Label ?? p.Model, liveOn && provider == p.Name, () => { onClose(); onNeedsKey(service); }, Loc.T("Agent_NeedsKey"))
+                    : MakeRow(p.Label ?? p.Model, liveOn && provider == p.Name, new() { ["realtime"] = true, ["provider"] = p.Name }));
         }
     }
 

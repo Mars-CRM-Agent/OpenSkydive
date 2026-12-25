@@ -29,6 +29,9 @@ enum LiveVideo {
     static let hostedProvider = "openskydive-cloud-live"
     static let hosted = "mars-live"
     static let hostedFallbackName = "Mars-Live 1.0"
+    /// The service the Agent menu sent the user here for, until the section takes it.
+    @MainActor static var requested: String?
+    static let requestedNote = Notification.Name("OpenSkydiveLiveVideoRequested")
 
     static func service(_ kind: String) -> Service { services.first { $0.kind == kind } ?? gemini }
     static func kind(of p: ProviderEntry) -> String? { (p.raw["realtime"] as? String).flatMap { k in services.contains { $0.kind == k } ? k : nil } }
@@ -74,6 +77,8 @@ enum LiveVideo {
     /// Before a save: on makes Mars-Live the planner, or adds or updates the provider of the picked service and
     /// makes it the planner; off hands the planner back when it was Mars-Live or a realtime provider.
     @MainActor static func apply(to config: ConfigFile) {
+        // Sent here from the menu and still no key: keep what runs now rather than switch to a service that cannot.
+        if config.liveOn, config.liveService == config.liveAskedKey, !hasKey(config) { return }
         if config.liveOn && config.liveService == hosted {
             config.agentProvider = hostedProvider
         } else if config.liveOn {
@@ -109,6 +114,8 @@ struct LiveVideoSection: View {
     /// The account's Mars-Live model name; nil signed out or without a plan that includes it.
     var hostedModel: String?
 
+    static let anchor = "live-video"
+
     private var hostedPicked: Bool { config.liveService == LiveVideo.hosted }
     private var isDoubao: Bool { config.liveService == LiveVideo.doubao.kind }
 
@@ -122,6 +129,7 @@ struct LiveVideoSection: View {
                     if on && config.decider == "mcp" { config.decider = "local" }
                 }
             ))
+            .id(Self.anchor)
             Picker("Service", selection: Binding(get: { config.liveService }, set: { LiveVideo.pick($0, in: config); pastedKey = "" })) {
                 if hostedModel != nil || hostedPicked {
                     Text(verbatim: "\(hostedModel ?? LiveVideo.hostedFallbackName) · \(String(ui: "Cloud"))").tag(LiveVideo.hosted)
@@ -142,7 +150,7 @@ struct LiveVideoSection: View {
                 Picker("Live model", selection: $config.liveModel) {
                     ForEach(LiveVideo.service(config.liveService).models, id: \.self) { Text(verbatim: $0).tag($0) }
                 }
-                if config.liveOn && pastedKey.isEmpty && !LiveVideo.hasKey(config) {
+                if (config.liveOn || config.liveAskedKey == config.liveService) && pastedKey.isEmpty && !LiveVideo.hasKey(config) {
                     Group {
                         if isDoubao { Text("Paste a Doubao speech API key to use live video.") } else { Text("Paste a Gemini API key to use live video.") }
                     }

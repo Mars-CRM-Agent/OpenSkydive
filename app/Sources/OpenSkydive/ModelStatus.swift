@@ -86,6 +86,8 @@ struct DeciderStatus: Decodable, Equatable {
         var source: String?
         /// A live video service's display name (Gemini Live, Doubao Seed-Realtime 1.0, Mars-Live 1.0).
         var label: String?
+        /// A live video service with no key: its "realtime" kind (src/agent/decider.js needsKey).
+        var needs_key: String?
         var id: String { name }
     }
     var decider: String

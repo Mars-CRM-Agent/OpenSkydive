@@ -16,6 +16,8 @@ final class HUDModel: ObservableObject {
     @Published var offersSignIn = false
     /// Opens Settings > Account (HUDController).
     var openAccount: (() -> Void)?
+    /// Opens Settings > Model > Live video on a service that has no key yet (HUDController).
+    var openLiveVideo: ((String) -> Void)?
     /// A hosted run was refused for missing approvals: the card offers Allow, which opens the permissions page.
     @Published var offersPermissions = false
     /// A task refused in a browser that is off (issue #65): the card offers to turn it on, after a confirmation.

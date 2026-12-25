@@ -80,7 +80,17 @@ struct AgentMenu: View {
             header("Live video")
             item(Text("Off"), !liveOn, dismiss) { ["realtime": false] }
             ForEach(lives) { p in
-                item(Text(verbatim: p.label ?? p.model), liveOn && decider.provider == p.name, dismiss) { ["realtime": true, "provider": p.name] }
+                let checked = liveOn && decider.provider == p.name
+                if let service = p.needs_key {
+                    // No key to run on: Settings opens on this service and nothing is switched.
+                    GlassMenuRow(title: Text(verbatim: p.label ?? p.model), checked: checked, detail: Text("Needs key"),
+                                 chevron: true, hovered: { if $0 { levelsShown = false } }) {
+                        dismiss()
+                        model.openLiveVideo?(service)
+                    }
+                } else {
+                    item(Text(verbatim: p.label ?? p.model), checked, dismiss) { ["realtime": true, "provider": p.name] }
+                }
             }
         }
         if let t = thinking {

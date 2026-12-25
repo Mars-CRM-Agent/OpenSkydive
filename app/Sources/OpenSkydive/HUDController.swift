@@ -111,6 +111,12 @@ final class HUDController {
             }
         }
         model.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
+        model.openLiveVideo = { [weak self] service in
+            LiveVideo.requested = service
+            SettingsView.request(.model)
+            NotificationCenter.default.post(name: LiveVideo.requestedNote, object: nil)
+            self?.onOpenSettings?()
+        }
         CreditsWatch.shared.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
         model.onRunStarted = { [weak self] in self?.collapse() }
         model.onSteered = { [weak self] in self?.collapse() }

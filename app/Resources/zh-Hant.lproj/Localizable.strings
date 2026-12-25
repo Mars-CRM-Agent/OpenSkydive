@@ -1031,3 +1031,4 @@
 
 /* Settings › Voice: the pause slider value, seconds */
 "%@ s" = "%@ 秒";
+"Needs key" = "需要金鑰";
