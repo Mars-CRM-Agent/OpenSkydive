@@ -12,7 +12,7 @@ import { ocrDarwin } from "../../src/point/ocr-darwin.js";
 
 const [dir, out, ...only] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+import { CHROME } from "./shooter.js";
 const looks = readdirSync(join(dir, "dump")).filter((f) => f.endsWith("-look.json")).map((f) => ({ at: Number(f.split("-")[0]), ...JSON.parse(readFileSync(join(dir, "dump", f), "utf8")) }));
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 

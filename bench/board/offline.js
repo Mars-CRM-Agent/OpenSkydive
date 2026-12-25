@@ -20,7 +20,7 @@ import { spentSoFar } from "../../src/agent/credit-cap.js";
 import { score } from "./score.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+import { CHROME } from "./shooter.js";
 const [pageArg = "all", provName = "openskydive-cloud", repsArg = "3", level = "", outArg] = process.argv.slice(2);
 const out = outArg ?? join(process.env.TMPDIR ?? "/tmp", "board-offline");
 mkdirSync(out, { recursive: true });

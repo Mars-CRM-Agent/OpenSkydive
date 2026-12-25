@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runOf } from "./run-of.js";
+import { closeShots, renderShot } from "./shooter.js";
 import { ocrDarwin } from "../../src/point/ocr-darwin.js";
 import { readingOrder } from "../../src/point/snap.js";
 import { emptyBrackets, gridBrackets } from "../../src/point/snap-bracket.js";
@@ -48,7 +49,7 @@ const onFigure = (items, board) => {
 const [dir, out, ...only] = process.argv.slice(2);
 const rebuilt = process.env.AUDIT_WINDOWS ? JSON.parse(readFileSync(process.env.AUDIT_WINDOWS, "utf8")) : null;
 mkdirSync(out, { recursive: true });
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+
 const looks = readdirSync(join(dir, "dump")).filter((f) => f.endsWith("-look.json")).map((f) => ({ at: Number(f.split("-")[0]), file: join(dir, "dump", f.replace(".json", ".png")), ...JSON.parse(readFileSync(join(dir, "dump", f), "utf8")) }));
 // A round prefix may carry a letter (v18f-, v18q-): without it the key was never found and its checks did not run.
 const page = (id) => id.replace(/^((blaze|r|w|dark|final|[mv][0-9]+[a-z]?)-)+/, "").replace(/-\d+$/, "");
@@ -157,7 +158,7 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   const html = join(out, `${take}.html`), shot = join(out, `${take}.png`);
   writeFileSync(html, `<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#111;display:flex;gap:8px">` +
     [["实测（原样）", asTested.svg], ["按最新代码回放", now.svg]].map(([label, svg]) => `<div style="position:relative;width:${W}px;height:${H}px"><img src="file://${look.file}" style="position:absolute;left:0;top:0"><svg style="position:absolute;left:0;top:0" width="${W}" height="${H}" font-family="PingFang SC">${svg}</svg><div style="position:absolute;left:12px;top:12px;font:600 28px PingFang SC;color:#fff;background:#0a84ff;padding:4px 12px;border-radius:8px">${label}</div></div>`).join(""));
-  try { execFileSync(CHROME, ["--headless=new", "--disable-gpu", "--hide-scrollbars", `--user-data-dir=${join(out, "chrome-profile")}`, `--window-size=${2 * W + 8},${H}`, "--force-device-scale-factor=1", "--allow-file-access-from-files", `--screenshot=${shot}`, `file://${html}`], { stdio: "ignore", timeout: 60000 }); } catch { /* the screenshot decides */ }
+  await renderShot(html, shot, 2 * W + 8, H, out);
   // A close-up of each circle on both sides, for the eye check.
   [...tested.map((c) => [...c, 0, "tested"]), ...crops.map((c) => [...c, W + 8, "now"])].forEach(([cx, cy, w, h, dx, side], n) => {
     const cw = Math.round(Math.max(260, w * 3)), ch = Math.round(Math.max(120, h * 3));
@@ -224,5 +225,5 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   r.pass = !why.length; r.fail_why = why; r.minor = minor;
   console.log(JSON.stringify(r));
 }
-rmSync(join(out, "chrome-profile"), { recursive: true, force: true });
+await closeShots();
 writeFileSync(join(out, "audit.json"), JSON.stringify(rows, null, 1));
