@@ -76,6 +76,7 @@ export class Scheduler {
           { role: "user", content: `Task in progress (the user's words so far):\n${said}\nApps it used: ${apps}\nNew words: ${bare(text).slice(0, 300)}` }],
         signal: AbortSignal.timeout(8000),
       });
+      this.runs.rt.log?.(`sched: verdict ${String(out.text ?? "").trim().slice(0, 20) || `none (${out.finishReason})`}`);
       return /^\W*SEPARATE\b/i.test(String(out.text ?? "")) ? "side" : "steer";
     } catch (e) { this.runs.rt.log?.(`sched: no verdict (${String(e?.message ?? e).slice(0, 60)}); in order`); return "steer"; }
   }
@@ -93,14 +94,15 @@ export class Scheduler {
     } catch (e) { this.runs.rt.log?.(`sched: no split (${String(e?.message ?? e).slice(0, 60)})`); return [instruction]; }
   }
 
-  // The planner's model with reasoning off and temperature 0 (as runs.intent): no live or unreachable model.
+  // The planner's model with reasoning off and temperature 0 (as runs.intent): no live or unreachable model. 256 tokens as
+  // intent.js: some models still think with reasoning off, and 16 ran out in thinking with no answer (Air smoke 2026-12-26).
   smallBrain() {
     try {
       const settings = agentSettings(this.runs.rt);
       const p = this.runs.provider(undefined, settings);
       if (p.realtime || !this.runs.reach?.usable?.(p)) return null;
       const cfg = plannerConfig(p, { reasoning: "off" });
-      return new ChatBrain({ ...cfg, agentExtraBody: { ...(cfg.agentExtraBody ?? cfg.extraBody ?? {}), temperature: 0 }, agentMaxTokens: 16, timeoutMs: 8000 });
+      return new ChatBrain({ ...cfg, agentExtraBody: { ...(cfg.agentExtraBody ?? cfg.extraBody ?? {}), temperature: 0 }, agentMaxTokens: 256, timeoutMs: 8000 });
     } catch { return null; }
   }
 }
