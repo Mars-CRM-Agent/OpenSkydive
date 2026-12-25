@@ -3,20 +3,23 @@
 // (switch.js) and for change_settings (appsettings.js): it saves through RunManager.setDecider, the same call the
 // Agent menu makes (POST /agent/decider), and answers from the state read back, so it never says a switch happened
 // that did not.
-//   MCP (an agent named or "MCP 模式"): only once that agent is attached. Claude Code is started in the background when
-//     it is not (claude-decider.js); with no agent attached the mode stays as it was, so the user is never locked out.
+//   MCP (an agent named or "MCP 模式"): only once that agent is attached. Claude Code and Antigravity are started in the
+//     background when they are not (agent-decider.js); with no agent attached the mode stays as it was, so the user is never locked out.
 //   auto, built-in: at once. A built-in model by name (a planner, or a live video service such as Mars-Live).
 //   Claude Code's model (opus, sonnet, haiku): saved, and a session the service started restarts on it now.
 import { isClaude } from "./claude-decider.js";
+import { autoPatch } from "./agent-decider.js";
 import { CLAUDE_MODELS } from "./reasoning.js";
 
 export const AGENTS = [
-  { key: "claude", name: "Claude Code", re: /claude|克劳德|cloud code/i },
+  { key: "claude", name: "Claude Code", re: /claude|克劳德|cloud code/i, login: "claude" },
   { key: "codex", name: "Codex", re: /codex/i },
-  { key: "antigravity", name: "Antigravity", re: /antigravity|\bagy\b|反重力/i },
+  { key: "antigravity", name: "Antigravity", re: /antigravity|\bagy\b|反重力/i, login: "agy" },
 ];
 const agentOf = (words) => AGENTS.find((a) => a.re.test(String(words ?? "")));
 const bridgeOf = (bridges, a) => bridges.find((b) => (a.key === "claude" ? isClaude(b) : a.re.test(b.client ?? "")));
+// The deciders the service can start itself (agent-decider.js), by agent key.
+const starter = (runs, key) => ({ claude: runs.claude, antigravity: runs.antigravity })[key] ?? null;
 const MODE = { auto: ["Auto", "自动"], mcp: ["MCP agent only", "只用 MCP 智能体"], local: ["Built-in planner", "内置规划器"] };
 
 // The Claude Code model a word names: opus, sonnet or haiku ("opens 5.6" is how Opus 5.6 is often heard).
@@ -48,7 +51,7 @@ export function describe(info, zh) {
 
 const missingText = (a, missing, zh) => ({
   install: zh ? `${a.name} 还没安装，所以没切换。已打开设置的「已连接的智能体」，装好后再说一次。` : `${a.name} is not installed, so nothing changed. Settings › Connected Agents is open; ask again once it is installed.`,
-  login: zh ? `${a.name} 还没登录，所以没切换。在终端运行 claude 登录一次后再说一次。` : `${a.name} is not signed in, so nothing changed. Sign in once (run claude), then ask again.`,
+  login: zh ? `${a.name} 还没登录，所以没切换。在终端运行 ${a.login ?? "claude"} 登录一次后再说一次。` : `${a.name} is not signed in, so nothing changed. Sign in once (run ${a.login ?? "claude"}), then ask again.`,
 }[missing] ?? (zh ? `${a.name} 没有接上命令栏，所以没切换。` : `${a.name} is not connected to the command bar, so nothing changed.`));
 
 // req: {decider?: auto|mcp|local|current, agent?: words naming an agent, model?: words naming a built-in model,
@@ -78,8 +81,9 @@ export async function applyDecider(runs, req = {}, zh = false) {
         const r = await runs.claude.restart();
         b = r.bridge ?? null;
       }
-      if (!b && agent.key === "claude" && runs.claude) {
-        const r = await runs.claude.ensure();
+      const svc = starter(runs, agent.key);
+      if (!b && svc) {
+        const r = await svc.ensure();
         b = r.bridge ?? null;
         if (!b) {
           if (r.missing === "install") await runs.openSettings?.("agents").catch(() => {});
@@ -89,11 +93,11 @@ export async function applyDecider(runs, req = {}, zh = false) {
       if (!b) return { ok: false, text: missingText(agent, "", zh) };
       Object.assign(patch, { decider: "mcp", bridge_id: b.id });
       if (runs.deciderInfo().realtime) patch.realtime = false; // live video plans by itself: it goes off so the agent decides
-      if (agent.key === "claude") patch.claude_auto = true;
+      if (svc) patch.auto = agent.key;
     }
-    const { claude_auto: auto, ...body } = patch;
+    const { auto, ...body } = patch;
     if (Object.keys(body).length) runs.setDecider(body);
-    if (auto !== undefined) runs.saveAgent?.({ claudeAuto: auto });
+    if (auto) runs.saveAgent?.(autoPatch(auto));
     const info = runs.deciderInfo();
     const now = describe(info, zh);
     if (body.decider === "mcp" && !(info.decider === "mcp" && info.delegating)) return { ok: false, text: (zh ? "没切换成功。" : "The switch did not take. ") + now };
