@@ -42,6 +42,7 @@
 
 import { assertCanRun } from "./permgate.js";
 import { onboardingRecord } from "../telemetry/record.js";
+import { startScheduled, steerScheduled } from "./sched.js";
 import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict, stripEcho, ECHO_MS } from "./voicecmd.js";
 import { withBuiltinNames } from "../voice/names.js";
@@ -85,7 +86,7 @@ export async function agentRoute(req, res, url, runs) {
       try {
         const gate = await assertCanRun(runs, body.provider, undefined, body.instruction);
         const context = await withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log);
-        run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
+        run = await startScheduled(runs, body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
       } catch (e) {
         if (own) onboarding(runs, "onboarding_own_done", { result: { ok: false, state: "error" }, message: e.message });
         throw e;
@@ -111,7 +112,7 @@ export async function agentRoute(req, res, url, runs) {
     if (url.pathname === "/agent/steer") {
       await assertCanRun(runs, runs.runs.get(body.run_id)?.provider, undefined, body.text);
       const context = await withPointShots(runs.rt?.points, body.text, body.context, runs.rt?.log);
-      const run = runs.steer(body.run_id, body.text, context);
+      const run = await steerScheduled(runs, body.run_id, body.text, context); // sched.js: beside or in order (agent.concurrent)
       return run ? json(res, 200, { run_id: run.id, thread_id: run.threadId }) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/stop") {

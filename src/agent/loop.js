@@ -28,7 +28,7 @@ import { Verifier, highRiskStop, judgeOf, notDoneClaim, withBrowserNotice } from
 import { record } from "./record.js";
 import { Budget, pauseRun } from "./budget.js"; import { settleAnswer, steeredOut } from "./settle.js";
 import { observeApp } from "../screentext.js";
-import { laneOf } from "../tools.js";
+import { laneOf } from "../tools.js"; import { DESKTOP, holdFor } from "./claims.js";
 import { inlineMath } from "../point/mathtext.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
@@ -257,10 +257,10 @@ export class AgentRun {
       else if (p.bar || p.place) out = { text: p.bar ? await resizeBar(p.bar) : await placeBar(p.place) };
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings, undefined, { said: this.said }) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
-      else if (p.forward || p.mark) out = p.mark ? markOut(await markScreen({ args: p.mark, context: this.context, emit: this.emit, points: this.rt.points })) : { text: await forwardPoints(this.rt.points, p.forward) };
+      else if (p.forward || p.mark) out = p.mark ? markOut(await holdFor(this, DESKTOP, null, signal).then(() => markScreen({ args: p.mark, context: this.context, emit: this.emit, points: this.rt.points }))) : { text: await forwardPoints(this.rt.points, p.forward) };
       else if (p.native) out = await runNativeTool(p.native.name, p.native.args, nativeContext(this, signal));
-      else if (p.observe) out = await this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive observe ${p.observe.app}` });
-      else out = await this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive ${name} ${p.plan.app}` });
+      else if (p.observe) out = await holdFor(this, p.observe.app, null, signal).then(() => this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive observe ${p.observe.app}` }));
+      else out = await holdFor(this, p.plan.app, p.plan, signal).then(() => this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive ${name} ${p.plan.app}` }));
     } catch (e) {
       out = { text: `error: ${e.message}` };
     }
