@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { encodePng } from "../src/executor/native/png.js";
 import { inkGrid } from "../src/point/look.js";
 import { makeLegible, readableSize, worst } from "../src/point/legible.js";
-import { layNotes } from "../src/point/place-note.js";
+import { layNotes, tieNotes } from "../src/point/place-note.js";
 import { bounds, textCorners } from "../src/point/board.js";
 
 const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
@@ -72,4 +72,32 @@ test("a small sentence grows to a readable size only where it has the room", () 
   assert.equal(free.size, 16);
   assert.deepEqual(readableSize(look, [tight]), [], "it would run into the line below");
   assert.equal(tight.size, 12);
+});
+
+// A pattern from edge to edge of a 400 x 230 window; the only free place is the strip under it.
+const strip = () => lookOf((x, y) => (y >= 230 ? "#FFFFFF" : ((x >> 2) + (y >> 2)) % 2 ? "#3B7DD8" : "#F3D27A"));
+const WINDOW = { x0: 0, y0: 0, x1: 400, y1: 230 };
+
+test("on a pattern the note stays by its mark on a plate, not in the far strip under the window", () => {
+  const run = (print) => {
+    const mark = { pts: [[50, 40], [120, 40], [120, 70], [50, 70], [50, 40]], color: "#0A84FF", width: 3, item: 0 }, t = words({ x: 60, y: 45, lines: ["这里要注意"] });
+    const boxes = [{ item: 0, kind: "rect", x: 50, y: 40, w: 70, h: 30 }, { item: 1, kind: "text", ...bounds(textCorners(t)) }];
+    layNotes(strip(), [t], boxes, [mark], [{ type: "rect" }, { type: "text", beside: 0, free: true }], { area: WINDOW, print });
+    return { t, b: bounds(textCorners(t)) };
+  };
+  const near = run([]);
+  assert.equal(near.t.plate, true);
+  assert.ok(near.b.y < 130, JSON.stringify(near.b));
+  const printed = [{ x: 0, y: 0, w: 400, h: 225 }];
+  assert.ok(!run(printed).t.plate, "never over printed words");
+  assert.ok(!run(null).t.plate, "words not read: no plate on a guess");
+});
+
+test("a note far from the words it is about gets a line under them; a near one does not", () => {
+  const at = () => ({ x: 50, y: 40, w: 100, h: 20 }), items = [{}, { type: "text", about: {} }];
+  const far = tieNotes([words({ x: 60, y: 260 })], items, at);
+  assert.deepEqual(far.map((p) => p.pts), [[[50, 62], [150, 62]]]);
+  assert.equal(far[0].item, 1);
+  assert.deepEqual(tieNotes([words({ x: 160, y: 40 })], items, at), []);
+  assert.deepEqual(tieNotes([words({ x: 60, y: 260 })], [{}, {}], at), []);
 });
