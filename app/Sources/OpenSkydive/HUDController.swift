@@ -66,6 +66,7 @@ final class HUDController {
         panel.onScale = { [weak self] steps in self?.scale(by: steps) }
         output = OutputFloat(model: model, settings: settings) { [weak self] in self?.cardBarFrame() ?? .zero }
         output.barVisible = { [weak self] in self?.panel.isVisible ?? false }
+        output.keepOut = { [weak self] in self?.model.pointMarks.boardKeepOut }
         badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })
         // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background.
