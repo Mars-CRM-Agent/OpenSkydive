@@ -136,7 +136,7 @@
         <article><h3>輔助使用（macOS）</h3><p>讓內建助手 <code>OpenSkydiveNative.app</code> 讀取介面元素並在背景點擊、輸入，不移動你的滑鼠。</p></article>
         <article><h3>螢幕錄製（macOS）</h3><p>透過 ScreenCaptureKit 只擷取目標應用程式的單一視窗，即使被其他視窗遮住也能看清。</p></article>
         <article><h3>麥克風（按需）</h3><p>僅在你語音輸入任務時使用；支援 Whisper、SenseVoice、Parakeet 本機語音模型離線轉寫。</p></article>
-        <article><h3>Windows 11</h3><p>提供桌面應用程式與 Rust <code>native-win</code> 執行器；經典 Win32、檔案總管與 XAML 可背景執行，Chromium/Electron 會回報 <code>needs-focus</code>。</p></article>
+        <article><h3>Windows</h3><p>支援 Windows 10（19041+）和 11，提供桌面應用程式與 Rust <code>native-win</code> 執行器；經典 Win32、檔案總管與 XAML 可背景執行，Chromium/Electron 短暫聚焦後交還前景，開放偵錯連接埠時走 CDP，終端機和密碼管理器會回報 <code>needs-focus</code>。</p></article>
       </div>
       <p class="muted" style="max-width:760px;margin-top:16px">提示：如果系統設定隱私清單裡沒出現 OpenSkydive，直接把引導浮窗裡的應用程式圖示拖進清單並開啟開關即可。隨時可用 <code>openskydive://permissions</code> 重新開啟權限頁。</p>
     </section>

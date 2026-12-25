@@ -60,4 +60,29 @@ internal static class ChildJob
         }
         catch (Exception ex) { CrashLog.Write("service job", ex); }
     }
+
+    /// <summary>
+    /// Stops any openskydive-native.exe whose executable lives inside <paramref name="installDir"/>.
+    /// Never touches helpers from another directory (such as a dev build).
+    /// </summary>
+    public static void StopHelperInDirectory(string installDir)
+    {
+        if (string.IsNullOrWhiteSpace(installDir)) return;
+        var prefix = installDir.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+        foreach (var p in Process.GetProcessesByName("openskydive-native"))
+        {
+            try
+            {
+                var path = p.MainModule?.FileName;
+                if (string.IsNullOrEmpty(path) || !path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!p.WaitForExit(1000) && !p.HasExited)
+                {
+                    p.Kill(entireProcessTree: true);
+                    p.WaitForExit(2000);
+                }
+            }
+            catch { }
+            finally { p.Dispose(); }
+        }
+    }
 }

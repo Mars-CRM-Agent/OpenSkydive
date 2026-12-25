@@ -50,6 +50,50 @@ public static class UpdateInstaller
                 url.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>Where the installer is fetched from, in order. The official feed's versioned installer goes through the
+    /// openskydive.bot download edge first: it redirects mainland China to the mirror CDN and everyone else to the same
+    /// GitHub Releases asset, so a network that cannot reach GitHub's asset host still updates. The bytes are identical
+    /// and are checked against the feed's SHA-256 either way; the GitHub asset URL stays as the fallback.</summary>
+    public static IReadOnlyList<Uri> DownloadUrls(string assetName, Uri assetUrl, bool customFeed)
+    {
+        if (customFeed || !IsVersionedInstaller(assetName) ||
+            !Uri.TryCreate($"https://openskydive.bot/download/{assetName}", UriKind.Absolute, out var edge) || edge == assetUrl)
+            return new[] { assetUrl };
+        return new[] { edge, assetUrl };
+    }
+
+    /// <summary><c>OpenSkydive-Setup-&lt;digits and dots&gt;.exe</c>, the only installer name the download edge serves by version.</summary>
+    public static bool IsVersionedInstaller(string name)
+    {
+        const string prefix = "OpenSkydive-Setup-", suffix = ".exe";
+        if (!name.StartsWith(prefix, StringComparison.Ordinal) || !name.EndsWith(suffix, StringComparison.Ordinal)) return false;
+        var v = name[prefix.Length..^suffix.Length];
+        return v.Length > 0 && v[0] != '.' && v[^1] != '.' && !v.Contains("..") && v.All(c => c == '.' || c is >= '0' and <= '9');
+    }
+
+    private static async Task FetchAsync(HttpClient http, Uri url, string tempPath, Action<double> onProgress, CancellationToken ct)
+    {
+        using var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        resp.EnsureSuccessStatusCode();
+        var total = resp.Content.Headers.ContentLength ?? -1L;
+        await using var src = await resp.Content.ReadAsStreamAsync(ct);
+        await using var dst = File.Create(tempPath);
+        var buf = new byte[128 * 1024];
+        long written = 0;
+        var lastPct = -1;
+        int read;
+        while ((read = await src.ReadAsync(buf, ct)) > 0)
+        {
+            await dst.WriteAsync(buf.AsMemory(0, read), ct);
+            written += read;
+            if (total > 0)
+            {
+                var pct = (int)Math.Min(100, written * 100 / total);
+                if (pct >= lastPct + 2 || pct == 100) { lastPct = pct; onProgress(pct / 100.0); }
+            }
+        }
+    }
+
     public static async Task<string> DownloadAndVerifyAsync(
         UpdateRelease release,
         HttpClient http,
@@ -79,41 +123,25 @@ public static class UpdateInstaller
             TryDelete(stagedPath);
         }
 
-        TryDelete(tempPath);
-        try
-        {
-            if (release.AssetUrl.IsFile)
-            {
-                await CopyWithProgressAsync(release.AssetUrl.LocalPath, tempPath, onProgress, ct);
-            }
-            else
-            {
-                using var resp = await http.GetAsync(release.AssetUrl, HttpCompletionOption.ResponseHeadersRead, ct);
-                resp.EnsureSuccessStatusCode();
-                var total = resp.Content.Headers.ContentLength ?? -1L;
-                await using var src = await resp.Content.ReadAsStreamAsync(ct);
-                await using var dst = File.Create(tempPath);
-                var buf = new byte[128 * 1024];
-                long written = 0;
-                var lastPct = -1;
-                int read;
-                while ((read = await src.ReadAsync(buf, ct)) > 0)
-                {
-                    await dst.WriteAsync(buf.AsMemory(0, read), ct);
-                    written += read;
-                    if (total > 0)
-                    {
-                        var pct = (int)Math.Min(100, written * 100 / total);
-                        if (pct >= lastPct + 2 || pct == 100) { lastPct = pct; onProgress(pct / 100.0); }
-                    }
-                }
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        Exception? lastError = null;
+        foreach (var url in DownloadUrls(fileName, release.AssetUrl, customFeed))
         {
             TryDelete(tempPath);
-            throw new UpdateException(UpdateFailureKind.Download, ex.Message, ex);
+            onProgress(0);
+            try
+            {
+                if (url.IsFile) await CopyWithProgressAsync(url.LocalPath, tempPath, onProgress, ct);
+                else await FetchAsync(http, url, tempPath, onProgress, ct);
+                lastError = null;
+                break;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                TryDelete(tempPath);
+                lastError = ex;
+            }
         }
+        if (lastError != null) throw new UpdateException(UpdateFailureKind.Download, lastError.Message, lastError);
 
         onVerifying();
         var actual = await ComputeSha256Async(tempPath, ct);

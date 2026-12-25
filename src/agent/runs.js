@@ -13,7 +13,7 @@ import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
 import { contextTokens } from "../config.js";
 import { Channel } from "./channel.js";
-import { wantsDraw, drawNote, osWords } from "./tools.js";
+import { wantsDraw, drawNote, osWords, drawTarget, screenDrawNote } from "./tools.js";
 import { taskNotes } from "./notes.js";
 import { isLocal } from "../status.js";
 import { isCloud } from "../account/index.js";
@@ -31,7 +31,7 @@ import { preflightFor } from "./preflight.js";
 import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.js";
 import { wordsLang } from "./narrate.js";
 import { VoiceOut } from "./voiceout.js";
-import { SpokenLines } from "./tts.js";
+import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
 import { refreshCatalog } from "./voiceconf.js";
 
 const KEEP_EVENTS = 2000;
@@ -156,12 +156,12 @@ export class RunManager {
     if (prev && !prev.result) prev.stop();
     const t = this.threads.pick(thread);
     const limits = limitsFor(contextTokens(p));
-    // A picture needs a planner that can design one: a local model only says so (provider canDraw
-    // overrides). "continue" on a drawing task keeps it a drawing task.
-    const canDraw = p.canDraw ?? !isLocal(p);
-    // The user's words of this run: the instruction and the thread's last few requests ("continue" keeps the task's class).
-    const said = [instruction, ...t.log.filter((m) => m.role === "user").slice(-4).map((m) => m.content)];
-    const drawing = wantsDraw(said.map((content) => ({ role: "user", content })));
+    // A picture needs a planner that can design one: a local model only says so (provider canDraw overrides). The user's words: the
+    // instruction and the thread's last few requests ("continue" on a drawing task keeps it one); in history, oldest first, the newest
+    // picture request decides. A picture on the screen itself is a mark_screen drawing (point/screen-draw.js): no canvas note, no draw tool.
+    const canDraw = p.canDraw ?? !isLocal(p), said = [instruction, ...t.log.filter((m) => m.role === "user").slice(-4).map((m) => m.content)];
+    const history = [...said.slice(1), instruction], onScreen = drawTarget(history) === "screen", drawing = !onScreen && wantsDraw(history.map((content) => ({ role: "user", content })));
+    if (onScreen) context = { ...context, screenDraw: true };
     // A picture is designed in one turn: the planner thinks harder for it (reasoning.js drawSettings).
     if (drawing && canDraw && drawSettings(p, settings) !== settings) brain = this.brain(p, drawSettings(p, settings));
     brain.failFast = true; // a used-up quota is told at once, never retried (fallback.js)
@@ -171,9 +171,9 @@ export class RunManager {
       preflight: preflightFor(this.rt, !!this.brains.planner), fallback: this.brains.fallback?.(p) ?? fallback,
       maxTurns: maxTurns ?? settings.maxTurns, creditCap: settings.taskCredits, // config agent.taskCredits; unset: credit-cap.js TASK_CREDITS
       shortcutOnly, missingPermissions,
-      system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : "") + taskNotes(said, { mod: osWords().mod }),
+      system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
     });
-    Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime }); // speak: the app wants voice (tts.js)
+    Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
@@ -227,7 +227,7 @@ export class RunManager {
   // with reasoning off; the task in progress and the agent's last reply give the take its context.
   // `options` { rewrite, vocabulary }: the same call also returns the take cleaned up (intent.js).
   async intent(text, options = {}) {
-    if (this.early.matching(text)) { this.rt.log?.("agent intent instruction by early action 0ms"); return { instruction: true, reason: "its first words were already acted on", by: "early" }; }
+    const { early, verdict: fast } = this.early.shortcut(text, options); if (fast) return fast; // early.js: a lead already acted on
     let brain = null;
     if (this.brains.intent) brain = this.brains.intent();
     else {
@@ -246,7 +246,7 @@ export class RunManager {
     const lastAnswer = a?.result?.text ?? this.memory.load().at(-1)?.answer ?? null;
     const t0 = Date.now();
     const before = this.heldTake.take();
-    const verdict = await classifyIntent(brain, text, { running, lastAnswer, before }, options);
+    const verdict = await classifyIntent(brain, text, { running, lastAnswer, before }, options).then((v) => (early ? { ...v, instruction: true } : v));
     if (!verdict.instruction && verdict.by === "model") this.heldTake.hold(text);
     this.rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
     return verdict;

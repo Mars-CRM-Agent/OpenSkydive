@@ -70,6 +70,10 @@
   <data name="General_BarSize" xml:space="preserve"><value>Command bar size</value></data>
   <data name="General_BarSizeDetail" xml:space="preserve"><value>Text and layout scale together (70% to 160%).</value></data>
   <data name="General_BarSizeHint" xml:space="preserve"><value>Text and size change together. In the bar: Ctrl+- smaller, Ctrl+= larger, Ctrl+0 default; or say "make the bar smaller".</value></data>
+  <data name="General_BarPosition" xml:space="preserve"><value>Command bar position</value></data>
+  <data name="General_BarReset" xml:space="preserve"><value>Reset to center</value></data>
+  <data name="General_BarLock" xml:space="preserve"><value>Lock position</value></data>
+  <data name="General_BarLockHint" xml:space="preserve"><value>On: dragging does not move the command bar. Or just say "lock your position", "move to the top left" or "reset to center".</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>Messages disappear after</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} s</value></data>
   <data name="General_MessageSecondsHint" xml:space="preserve"><value>A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say “say that again”.</value></data>
@@ -407,6 +411,8 @@
   <data name="Voice_DoubaoKeyPlaceholder" xml:space="preserve"><value>API Key or Access Token</value></data>
   <data name="Voice_DoubaoSaved" xml:space="preserve"><value>Key saved in Windows Credential Manager. Speech uses Doubao streaming ASR 2.0 with dual-pass correction and semantic smoothing.</value></data>
   <data name="Voice_DoubaoHelp" xml:space="preserve"><value>From the Volcengine speech console: paste an API Key (leave App ID blank), or enter the legacy console's App ID and Access Token. Speech is sent to Volcengine.</value></data>
+  <data name="Voice_DoubaoKeyRejected" xml:space="preserve"><value>Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice.</value></data>
+  <data name="Voice_DoubaoNotActivated" xml:space="preserve"><value>Doubao accepted the key, but its project hasn't activated Doubao streaming ASR 2.0 (hourly), or is out of quota or overdue. Or switch to Mars Voice.</value></data>
   <data name="Voice_AddModel" xml:space="preserve"><value>Add model…</value></data>
   <data name="Voice_AddFolder" xml:space="preserve"><value>Add folder…</value></data>
   <data name="Voice_Name" xml:space="preserve"><value>Name</value></data>
@@ -648,6 +654,7 @@
   <data name="Relay_NoService" xml:space="preserve"><value>Start the OpenSkydive service to manage relays here.</value></data>
   <data name="Relay_Empty" xml:space="preserve"><value>No relay yet. Add one with its base URL, API key and model, or let an agent set it up.</value></data>
   <data name="Relay_Add" xml:space="preserve"><value>Add a relay</value></data>
+  <data name="Relay_ConnectOpenAI" xml:space="preserve"><value>Connect OpenAI</value></data>
   <data name="Relay_AgentSetup" xml:space="preserve"><value>Let an agent set it up</value></data>
   <data name="Relay_AgentIntro" xml:space="preserve"><value>Paste this into Claude Code, Codex or any agent connected to OpenSkydive, with your relay's details in place of &lt;BASE_URL&gt;, &lt;API_KEY&gt; and &lt;MODEL&gt;. The agent adds the relay, tests it and switches to it.</value></data>
   <data name="Relay_CopyPrompt" xml:space="preserve"><value>Copy prompt</value></data>
@@ -780,6 +787,7 @@
   <data name="Fallback_Refunded" xml:space="preserve"><value>{0} credits were refunded.</value></data>
   <data name="Fallback_RefundCap" xml:space="preserve"><value>Today&apos;s refund limit is reached, so these credits stay charged.</value></data>
   <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>The refund could not be made right now.</value></data>
+  <data name="Fallback_RefundSignIn" xml:space="preserve"><value>Sign in to get credits refunded for unfinished tasks — new accounts also get a 30-day free trial with 2,000 credits.</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>Details: {0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>Switched to</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>Retrying</value></data>

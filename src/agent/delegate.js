@@ -15,7 +15,7 @@ import { FREE_USED_TEXT } from "../account/free.js";
 import { logCall } from "./carry.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { openWeb, webTarget } from "./weblink.js";
-import { resizeBar } from "./bar.js";
+import { resizeBar } from "./bar.js"; import { placeBar } from "./barplace.js";
 import { changeSettings } from "./appsettings.js";
 import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
 import { lookupProductDocs } from "./product-docs.js";
@@ -196,12 +196,12 @@ export class DelegateRun {
     let result;
     try {
       result = name === "open_app" ? await this.open(args) : name === "open_settings" ? await this.settings()
-        : name === "resize_bar" ? await this.resize(args) : name === "change_settings" ? await this.changeSettings(args)
+        : name === "resize_bar" ? await this.resize(args) : name === "place_bar" ? await this.place(args) : name === "change_settings" ? await this.changeSettings(args)
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
         : name === "mark_screen" ? await this.markScreen(args)
-        : together ? await actTogether(together.plans, (plan, cursor) => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.onStep(s, cursor) }))
-          : await this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.onStep(s) });
+        : together ? await actTogether(together.plans, (plan, cursor) => this.rt.call("act", plan, CLIENT, { signal, scope: `delegate:${this.id}`, onStep: (s) => this.onStep(s, cursor) }))
+          : await this.rt.call(name, args, CLIENT, { signal, scope: `delegate:${this.id}`, onStep: (s) => this.onStep(s) });
     } catch (e) {
       result = text(`error: ${e.message}`, true);
     } finally { this.ctls.delete(ctl); }
@@ -258,6 +258,8 @@ export class DelegateRun {
     const note = await resizeBar(args);
     return text(note, note.startsWith("error"));
   }
+
+  async place(args) { const note = await placeBar(args); return text(note, note.startsWith("error")); }
 
   async changeSettings(args) {
     if (hasShortcutArgs(args) && !wantsShortcutChange(this.said.map((content) => ({ role: "user", content })))) {

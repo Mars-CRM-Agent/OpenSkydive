@@ -135,9 +135,9 @@ struct OutputCard: View {
         .glassID("card", in: glass)
     }
 
-    /// Signed out with no model: one press opens Settings > Account (issue #10).
+    /// Signed out with no model: one press opens Settings > Account (issue #10) and dismisses the floating card so it does not cover the Account header.
     private var signIn: some View {
-        Button { model.openAccount?() } label: {
+        Button { model.dismissOutput(expired: true); model.openAccount?() } label: {
             Text("Sign in").font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 .padding(.horizontal, 12).padding(.vertical, 5)
                 .background(Capsule().fill(Color.white.opacity(0.18)))

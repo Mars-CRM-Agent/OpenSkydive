@@ -164,7 +164,7 @@ final class OnboardingVoiceModel: ObservableObject {
             guard runID == nil || id == runID else { return }
             running = true
             set(String(ui: "Working in your Mac apps…"), HUDModel.describe(action: action, app: app, label: label), .working)
-        case .final(let id, let ok, let text, let code):
+        case .final(let id, let ok, let text, let code, _):
             guard runID == nil || id == runID else { return }
             runID = nil
             running = false

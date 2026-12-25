@@ -19,7 +19,7 @@ internal static class MenuRows
         FontFamily = new FontFamily("Segoe UI Variable Text"),
         FontSize = 12,
         FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-        Foreground = new SolidColorBrush(Color.FromArgb(165, 255, 255, 255)),
+        Foreground = new SolidColorBrush(BarInk.Secondary),
         Margin = new Thickness(10, 6, 10, 3),
     };
 
@@ -68,7 +68,7 @@ internal static class MenuRows
                 Text = detail,
                 FontFamily = new FontFamily("Segoe UI Variable Text"),
                 FontSize = 12.5,
-                Foreground = new SolidColorBrush(Color.FromArgb(150, 255, 255, 255)),
+                Foreground = new SolidColorBrush(BarInk.Secondary),
                 Margin = new Thickness(14, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
             };

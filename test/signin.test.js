@@ -33,7 +33,7 @@ async function setup({ api, signin = {}, fetch: fetchImpl } = {}) {
 
 const back = async (url) => new URL((await fetch(url, { redirect: "manual" })).headers.get("location")).searchParams;
 
-test("an unknown link (the service restarted) is logged with its stage and uptime", async () => {
+test("an unknown link is logged with its stage and uptime", async () => {
   const { account, lines, events } = await setup();
   await assert.rejects(account.callback(new URLSearchParams({ state: "gone", code: "c" })), /expired/);
   assert.match(lines.at(-1), /sign-in failed at link: bad_state: the link is unknown to this service \(up 12 s\)/);
@@ -136,20 +136,20 @@ test("a link whose browser never came back is logged when the next one opens, on
 test("a link whose browser never came back is reported to the server by the service", async () => {
   const fake = await fakeAccountServer({}).start();
   fakes.push(fake);
-  const { account, lines, events } = await setup({ api: fake.base, signin: { linkTtlMs: 500 } });
+  const { account, lines, events } = await setup({ api: fake.base, signin: { noReturnMs: 500 } });
   const challenge = new URL(account.login().url).searchParams.get("code_challenge");
-  const done = await back(account.login().url); // the second link comes back before its life runs out
+  const done = await back(account.login().url); // the second link comes back in time
   await account.callback(done);
   await new Promise((r) => setTimeout(r, 1000));
   assert.equal(fake.state.reports.length, 1, `only the link that never came back is reported: ${lines.join(" | ")}`);
   const r = fake.state.reports[0];
   assert.deepEqual([r.challenge, r.stage, r.error], [challenge, "link", "no_return"]);
   assert.match(r.version, /^\d+\.\d+\.\d+/);
-  assert.equal(account.pending.size, 1, "the link stays known, so a late return hears it expired");
-  assert.ok(lines.some((l) => /sign-in link expired/.test(l)) && lines.some((l) => /told the server/.test(l)));
+  assert.equal(account.links.size, 1, "the link stays open for a user who is still signing up");
+  assert.ok(lines.some((l) => /sign-in link still open/.test(l)) && lines.some((l) => /told the server/.test(l)));
   assert.deepEqual(events.map((e) => e.error_code), ["timeout"]);
-  account.login(); // the next link drops it without logging it twice
-  assert.equal(lines.filter((l) => /sign-in link (expired|opened)/.test(l)).length, 1);
+  account.login(); // the next link does not log it twice
+  assert.equal(lines.filter((l) => /sign-in link (still open|expired|opened)/.test(l)).length, 1);
   await account.signin.report({ challenge }, { version: "1", os: "freebsd" });
   assert.equal(fake.state.reports.at(-1).os, undefined, "an OS the server does not list is left out");
 });

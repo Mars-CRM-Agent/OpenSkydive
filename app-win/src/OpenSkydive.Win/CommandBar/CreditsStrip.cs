@@ -36,7 +36,7 @@ public static class CreditsStrip
             TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center,
         };
 
-        var plans = TextButton(Loc.T("Credits_Plans"), Color.FromArgb(150, 255, 255, 255), () => CreditsWatch.OpenPlans());
+        var plans = TextButton(Loc.T("Credits_Plans"), BarInk.Secondary, () => CreditsWatch.OpenPlans());
         HoverTip.Attach(plans, Loc.T("Credits_PlansTip"));
 
         var fill = new Border
@@ -57,7 +57,7 @@ public static class CreditsStrip
         HoverTip.Attach(topUp, CreditsWatch.Free ? Loc.T("Credits_SignInTip") : TopUpTip());
         if (CreditsWatch.Free) plans.Visibility = Visibility.Collapsed; // signed out there is no plan to compare yet
 
-        var close = TextButton("\uE711", Color.FromArgb(150, 255, 255, 255), CreditsWatch.Dismiss, glyph: true);
+        var close = TextButton("\uE711", BarInk.Secondary, CreditsWatch.Dismiss, glyph: true);
         HoverTip.Attach(close, Loc.T("Credits_HideTip"));
 
         UIElement[] cells = [Ring(share), label, plans, topUp, close];

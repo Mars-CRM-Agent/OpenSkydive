@@ -67,9 +67,9 @@ static class LiquidGlass
 
     /// <summary>
     /// The fill a <see cref="GlassBlob"/> draws over <see cref="Frost"/> during a morph: the same tint as
-    /// <see cref="Dark"/>.
+    /// <see cref="Dark"/>, which <see cref="GlassLegibility"/> raises over a bright desktop.
     /// </summary>
-    public static readonly Windows.UI.Color BlobTint = Windows.UI.Color.FromArgb(115, 41, 41, 41);
+    public static Windows.UI.Color BlobTint => GlassLegibility.BlobTint;
 
     /// <summary>
     /// The command bar's dark glass (Glass.swift darkGlass, grey 0.16) as refractive material; <paramref name="reading"/>
@@ -87,5 +87,6 @@ static class LiquidGlass
         void Sync() { if (element.XamlRoot is { } root) glass.RasterizationScale = root.RasterizationScale; }
         Sync();
         element.Loaded += (_, _) => Sync();
+        GlassLegibility.Track(element, glass);
     }
 }

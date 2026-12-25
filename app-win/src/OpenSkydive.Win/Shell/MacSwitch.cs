@@ -51,14 +51,27 @@ public sealed partial class MacSwitch : ContentControl
         thumb.HorizontalAlignment = IsOn ? HorizontalAlignment.Right : HorizontalAlignment.Left;
     }
 
+    /// <summary>Shows a value that changed elsewhere (such as by asking for it in the command bar), without telling the owner.</summary>
+    public void Show(bool on)
+    {
+        if (on == IsOn) return;
+        IsOn = on;
+        Sync();
+        TellPeer(!on);
+    }
+
+    void TellPeer(bool was)
+    {
+        if (AutomationPeer.ListenerExists(AutomationEvents.PropertyChanged) && FrameworkElementAutomationPeer.FromElement(this) is { } peer)
+            peer.RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, was ? ToggleState.On : ToggleState.Off, IsOn ? ToggleState.On : ToggleState.Off);
+    }
+
     /// <summary>Flips the switch, as a click, Space, Enter or the UIA Toggle pattern does, and tells its owner.</summary>
     public void Flip()
     {
-        var was = IsOn ? ToggleState.On : ToggleState.Off;
         IsOn = !IsOn;
         Sync();
-        if (AutomationPeer.ListenerExists(AutomationEvents.PropertyChanged) && FrameworkElementAutomationPeer.FromElement(this) is { } peer)
-            peer.RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, was, IsOn ? ToggleState.On : ToggleState.Off);
+        TellPeer(!IsOn);
         onChanged(IsOn);
     }
 
