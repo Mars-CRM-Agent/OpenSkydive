@@ -62,8 +62,9 @@ async function closeHiddenSettings(pid) {
   await sleep(1200);
   const closed = await closeWindows(pid);
   await sleep(600);
-  const left = await standardWindows(pid);
-  if (left.length) throw new Error(`harness: OpenSkydive windows would not close: ${left.join(", ")}`);
+  // Accessibility keeps listing a closed Settings window, so what counts is what is still on screen.
+  const left = (await windows()).filter((w) => w.pid === pid && w.layer === 0);
+  if (left.length) throw new Error(`harness: OpenSkydive windows stayed on screen: ${left.map((w) => `${w.w}x${w.h}`).join(", ")}`);
   return closed;
 }
 // The menu-bar item's "Open Command Bar" toggles the bar too. The app ignores a reopen event while its Settings or
