@@ -23,6 +23,13 @@ public static class Keys {
     return found;
   }
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  // The window that takes a key press now, as "<pid> <class>": a key the bar never sees went to this window.
+  public static string Foreground() {
+    var h = GetForegroundWindow(); if (h == IntPtr.Zero) return "none";
+    uint p; GetWindowThreadProcessId(h, out p); var c = new System.Text.StringBuilder(128); GetClassName(h, c, 128);
+    return p + " " + c;
+  }
   static void K(ushort vk, bool up, bool ext) {
     var i = new IN { type = 1 }; i.u.k.vk = vk; i.u.k.flags = (up ? 2u : 0u) | (ext ? 1u : 0u);
     SendInput(1, new[] { i }, Marshal.SizeOf(typeof(IN)));

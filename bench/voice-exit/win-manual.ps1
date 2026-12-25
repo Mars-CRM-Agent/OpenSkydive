@@ -74,6 +74,7 @@ function One($state, $control, $rep) {
   if ($state -ne "running") { Press-Launcher }
   if ($state -ne "running") { $r.listening = [bool](Until { Mic-On $exe } 6000) }
   $r.before = @{ mic = (Mic-On $exe); windows = (Titles $app.Id) }
+  $fg = [Keys]::Foreground(); $r.foreground = if ($fg.StartsWith("$($app.Id) ")) { "app " + $fg.Substring("$($app.Id) ".Length) } else { $fg }
   $t0 = Ms
   $r.pressed = & $CONTROLS[$control] $app.Id $state
   $t = Ms; $r.pressMs = $t - $t0 # finding a button through UIA takes time: timed from the press
@@ -112,7 +113,7 @@ foreach ($rep in 1..$Reps) { foreach ($state in "listening", "running", "steerin
   $why = if (-not (Healthy)) { "the service on port $Port is gone" } elseif ($r.blocked) { $r.blocked } elseif ($state -eq "listening" -and -not $r.listening) { "the bar never listened" } elseif ($state -ne "listening" -and -not $r.runStarted) { "no run started" }
   if ($why -and -not $seen[$state]) { $abort = "$id #$rep : $why"; Write-Host "ABORT: $abort" }
   $seen[$state] = $true
-  Write-Host ("$Label $id #$rep : " + $(if ($r.blocked) { "BLOCKED" } elseif (-not $r.valid) { "INVALID" } elseif ($r.ok) { "PASS" } else { "FAIL" }) + " mic-off $($r.micOffMs) ms, run $($r.run.last) $($r.run.endMs) tools-after $($r.run.toolsAfter), bar $($r.bar), reopen $($r.reopened) | $($r.pressed)")
+  Write-Host ("$Label $id #$rep : " + $(if ($r.blocked) { "BLOCKED" } elseif (-not $r.valid) { "INVALID" } elseif ($r.ok) { "PASS" } else { "FAIL" }) + " mic-off $($r.micOffMs) ms, run $($r.run.last) $($r.run.endMs) tools-after $($r.run.toolsAfter), bar $($r.bar), reopen $($r.reopened), foreground $($r.foreground) | $($r.pressed)")
   [IO.File]::WriteAllText($Out, (ConvertTo-Json -InputObject @($results) -Depth 8), (New-Object Text.UTF8Encoding($false)))
 } } }
 if ($service) { Stop-Process -Id $service.Id -Force -ErrorAction SilentlyContinue }
