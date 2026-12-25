@@ -5,7 +5,7 @@
 import { platform } from "./platform/index.js";
 import { openArgs } from "./platform/darwin.js";
 import { guardedApp } from "./keyguard.js";
-import { appWindows, describeWindows } from "./wintitles.js";
+import { appWindows, capturesBlocked, describeWindows } from "./wintitles.js";
 import { canFront } from "./frontplan.js";
 
 // Window chrome every app has; anything else in the window counts as content. Windows (UIA) adds
@@ -100,6 +100,13 @@ function delay(ms) { return new Promise((r) => setTimeout(r, ms)); }
 const BLANK = "(The window's screenshot is blank: the app has not drawn its content. Observing again will not change " +
   "that; work from the elements above, or say the window is blank.)";
 
+// WeChat keeps its windows out of every capture on some accounts: the chat's own window is the way in.
+const BLOCKED = (app) => `(${app} is blocking screenshots of its windows, so its chats cannot be read or checked, and input into ` +
+  "its main window is refused. If the chat the user named has its own window in the list above, send with type_text " +
+  "and then press_key Return (act: {type} and {key}), with window set to that exact title, and tell the user that you " +
+  "could not see the result, so they should check it. If it has none, stop and tell the user: in the chat list, " +
+  "double-click that chat so it opens in its own window, then ask again.)";
+
 // observe for both the MCP tool and the built-in agent: {ax, text, png}. text is the AX dump plus,
 // when the tree is thin (or ocr is true), the OCR lines; png is the frame when screenshot is true.
 export async function observeApp(x, { app, screenshot = false, ocr, max_width, format, quality } = {}) {
@@ -115,14 +122,16 @@ export async function observeApp(x, { app, screenshot = false, ocr, max_width, f
   if (shot) parts.push(formatScreenText(shot, thin ? "this app shows no accessibility content" : "asked for"));
   // WeChat may block every capture of its windows; their titles still name the open chats (the
   // windows act {window} can send to, so only where the foreground route exists).
-  const wins = guardedApp(app) && canFront(x) ? describeWindows(app, await (x.appWindows ?? appWindows)(app)) : "";
+  const list = guardedApp(app) && canFront(x) ? await (x.appWindows ?? appWindows)(app) : [];
+  const blocked = capturesBlocked(list), wins = describeWindows(app, list);
   if (wins) parts.push(wins);
   let png = null;
   if (screenshot) {
     if (shot) png = shot.png;
     else png = (!reopened && preFrame ? await preFrame : null) ?? await x.frame(app, frameOpts);
   }
-  if (png && x.lastBlank?.(app)) parts.push(BLANK);
+  if (blocked) parts.push(BLOCKED(app));
+  else if (png && x.lastBlank?.(app)) parts.push(BLANK);
   const timing = { state_ms: t1 - t0, image_ms: Date.now() - t1 }; // the AX read; OCR and screenshot
   return { ax, text: parts.join("\n\n"), png, capture_id: x.lastCaptureId?.(app) ?? null, timing };
 }

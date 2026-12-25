@@ -69,11 +69,18 @@ export class VoiceOut {
     const said = voiceOf(v);
     let g = this.gens.get(run);
     if (!g) {
-      g = { gen: 1, open: false, line: null, prev: "", muted: false, audio: false, said: "" };
+      g = { gen: 1, open: false, line: null, prev: "", muted: false, audio: false, said: "", filling: null, filled: false, flushed: new Set() };
       this.gens.set(run, g);
       if (this.gens.size > 20) this.gens.delete(this.gens.keys().next().value);
     }
-    if (said.flush && g.open) { this.cast({ type: "voice", run_id: run, gen: g.gen, flush: said.flush }); this.next(g); }
+    if (said.flush) {
+      if (g.filling != null) {
+        g.flushed.add(g.filling);
+        if (g.filled) this.cast({ type: "voice", run_id: run, gen: g.filling, flush: said.flush });
+        g.filling = null; g.filled = false;
+      }
+      if (g.open) { this.cast({ type: "voice", run_id: run, gen: g.gen, flush: said.flush }); this.next(g, { remember: false }); }
+    }
     if (g.muted) { if (said.done) this.next(g); return; }
     for (const a of said.audio) {
       g.open = g.audio = true;
@@ -92,6 +99,7 @@ export class VoiceOut {
     if (live && said.ended && g.said.trim() && !g.audio && !g.muted) {
       // The fill-in keeps this generation's number; the live voice goes on in the next one, so the two never mix.
       const text = g.said.trim(), gen = g.gen;
+      g.filling = gen; g.filled = false;
       this.next(g);
       this.unvoiced?.(run, text, gen);
       return;
@@ -100,7 +108,19 @@ export class VoiceOut {
   }
 
   /** Audio spoken for a live generation that came without it (tts.js), cast under that generation's number. */
-  fill(run, gen, data, rate = 24000) { const g = this.gens.get(run); if (g) this.plays(g, g.last, data, rate); this.cast({ type: "voice", run_id: run, gen, audio: data, rate }); }
+  fill(run, gen, data, rate = 24000) {
+    const g = this.gens.get(run);
+    if (g?.flushed.has(gen)) return false;
+    if (g) {
+      if (g.filling === gen) g.filled = true;
+      this.plays(g, g.last, data, rate);
+    }
+    this.cast({ type: "voice", run_id: run, gen, audio: data, rate });
+    return true;
+  }
+
+  /** True when a generation was interrupted or cancelled before its fill-in finished. */
+  isFlushed(run, gen) { return !!this.gens.get(run)?.flushed.has(gen); }
 
   // An echo line counts from when its audio stops playing, not from when its words arrived: the words come first
   // and the audio faster than it plays, so each chunk adds its length to the generation's end (g.ends). A spoken
@@ -119,7 +139,12 @@ export class VoiceOut {
    * is null), while a spoken answer line (tts.js) still counts on from the run's last generation. */
   end(run) { const g = this.gens.get(run); if (g?.open) this.next(g); }
 
-  next(g) { if (g.line?.text.trim() && !g.muted) g.prev = g.line.text; g.last = g.line ?? g.last; g.gen++; g.open = g.audio = false; g.line = null; g.muted = false; g.said = ""; }
+  next(g, { remember = true } = {}) {
+    if (remember && g.line?.text.trim() && !g.muted) g.prev = g.line.text;
+    g.last = g.line ?? g.last;
+    g.gen++; g.open = g.audio = false; g.line = null; g.muted = false; g.said = "";
+    if (g.flushed.size > 20) g.flushed.clear();
+  }
 
   // The generation's words so far, as one echo line that grows while it speaks.
   echo(g, text) {

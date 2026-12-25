@@ -26,12 +26,20 @@ tabs with `session-send`.
    through LaunchServices (`open`). When the service is hosted by `OpenSkydive.app`, the helper inherits
    `OpenSkydive.app` (`fun.brezza.openskydive.app`) as its TCC responsible process, so the user grants one
    Accessibility row and one Screen Recording row (`OpenSkydive`) and never sees an `OpenSkydiveNative` row.
-   One instance per user (`flock` on `native.lock`); a second launch exits. Detached spawn lets the helper
+   One instance per user (`flock` on `native.lock`); a second launch exits. A service with a non-default
+   socket (`OPENSKYDIVE_NATIVE_SOCKET`) gives its helper a lock beside that socket (`OPENSKYDIVE_NATIVE_LOCK`),
+   so a test service never loses the lock to the user's helper. The service watches the helper it launched:
+   one that exits before opening its socket fails the call at once with its exit code, signal or the pid
+   that holds the lock, instead of waiting out the launch timeout (#224). Detached spawn lets the helper
    survive a service restart (`openskydive restart`), while `OpenSkydive.app` stops it on quit, relaunch,
    permission grant flip and self-update (`ServiceSupervisor.stopNestedHelper`, `UpdateInstaller`).
    On each new connection the service asks `health` for the helper's pid; a helper process that started before
    its own executable last changed (the app was updated or rebuilt under it), or before this service with
    missing grants, is stopped with SIGTERM and launched again (`src/executor/native/fresh.js`).
+   `/health` lists what keeps the service from driving apps in `degraded` (`host_app_gone`: the
+   OpenSkydive.app that started it died without stopping it; `ax_untrusted`; `helper_unavailable` with the
+   last launch failure; `src/host.js`). The app replaces a service whose host app is gone once it is idle
+   (`app/Sources/OpenSkydive/ServiceOrphan.swift`).
    When the service runs outside `OpenSkydive.app` (development CLI `node bin/openskydive.js serve`), the
    spawned helper inherits the launching terminal's TCC grants; running `OpenSkydiveNative.app` standalone
    via `native/build.sh --open` launches it as its own process.

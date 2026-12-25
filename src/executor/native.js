@@ -11,6 +11,7 @@ import { AppNames } from "./native/apps.js";
 import { scaleDown } from "./native/scale.js";
 import { Quits, notRunning } from "./native/quits.js";
 import { replaceStale } from "./native/fresh.js";
+import { noteHelper, launchHint } from "./native/launch-status.js";
 import { platform } from "../platform/index.js";
 import { actionResult, fromHelperReply } from "../action-result.js";
 
@@ -45,16 +46,15 @@ export class NativeExecutor {
     this.found = new Map(); this.lastActions = new Map(); // app -> Start menu id; last ActionResult
     this.findApp = deps.findApp ?? platform.findApp ?? null;
     this.client = deps.client ?? new NativeClient({
-      path: socket,
-      log,
-      launchWaitMs,
+      path: socket, log, launchWaitMs,
+      hint: () => launchHint(deps.host?.()), onLaunch: noteHelper, // #224: why a launch failed, for the error and /health
       // macOS: a helper older than its executable (the app was updated under it) is restarted.
       verify: deps.verify !== undefined ? deps.verify : (platform.name === "darwin" ? (c) => replaceStale(c, log) : null),
       launch: async () => {
         const app = (deps.findHelper ?? findHelper)(nativeApp);
         if (!app) throw new Error(`${platform.helperName} not found (looked in ${helperCandidates(nativeApp).join(", ")})`);
         this.log(`native: launching ${app}`);
-        await (deps.launchHelper ?? ((p) => launchHelper(p, undefined, { socket })))(app);
+        return (deps.launchHelper ?? ((p) => launchHelper(p, undefined, { socket })))(app);
       },
     });
   }

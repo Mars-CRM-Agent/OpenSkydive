@@ -62,9 +62,10 @@ internal sealed partial class OutputFloat : IDisposable
                 model.SetOutputOpen(!model.OutputOpen);
             },
             onDismiss: () => model.DismissOutput(),
-            onDragStarted: BeginDrag,
+            onDragStarted: StartDrag,
+            onDragMoved: FollowDrag,
             onRequestFocus: TakeFocusForCopy,
-            onSignIn: () => model.OpenAccount?.Invoke(),
+            onSignIn: () => { model.DismissOutput(); model.OpenAccount?.Invoke(); },
             onSetup: () => { if (model.VoiceFix != SpeechTrouble.None) model.FixVoice(); else model.OpenSetup?.Invoke(); });
         card.SizeChanged += (_, _) => { if (visible) ResizeForContent(); };
 
@@ -259,16 +260,6 @@ internal sealed partial class OutputFloat : IDisposable
         var cx = Math.Clamp(x, work.Left, Math.Max(work.Left, work.Right - wPx));
         var cy = Math.Clamp(y, work.Top, Math.Max(work.Top, work.Bottom - hPx));
         return (cx, cy);
-    }
-
-    void BeginDrag()
-    {
-        HudWin32.ReleaseCapture();
-        HudWin32.SendMessage(hwnd, 0x00A1 /* WM_NCLBUTTONDOWN */, 2 /* HTCAPTION */, 0);
-        var pos = window.AppWindow.Position;
-        placedX = pos.X;
-        placedY = pos.Y;
-        pinned = true;
     }
 
     void TakeFocusForCopy()

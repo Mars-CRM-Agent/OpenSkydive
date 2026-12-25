@@ -960,6 +960,7 @@
 "%@ credits were refunded." = "已退還 %@ 點數。";
 "Today's refund limit is reached, so these credits stay charged." = "今日退還額度已用完，這些點數不退還。";
 "The refund could not be made right now." = "暫時無法退還點數。";
+"Sign in to get credits refunded for unfinished tasks — new accounts also get a 30-day free trial with 2,000 credits." = "登入後，沒完成的任務會退還點數，新帳號還可獲得 30 天 2,000 點數免費試用。";
 "Details: %@" = "詳情：%@";
 
 /* Free credits without signing in (CreditsStrip, AgentClient) */
