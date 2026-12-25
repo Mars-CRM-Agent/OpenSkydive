@@ -29,16 +29,16 @@ const STABLE_MS = 600;
 const CONSOLE = /^(?:terminal|iterm2?|warp|ghostty|alacritty|kitty|hyper|console|cmd|cmd\.exe|powershell|pwsh|wt|windows ?terminal|windowsterminal|命令提示符|命令行|终端)$/i;
 
 // Chinese and spoken names of common apps per platform; other names must match an installed app exactly.
-const ALIASES = {
+export const ALIASES = {
   darwin: {
     相册: "Photos", 照片: "Photos", 图片: "Photos", 备忘录: "Notes", 笔记: "Notes", 计算器: "Calculator", 日历: "Calendar",
     提醒事项: "Reminders", 提醒: "Reminders", 邮件: "Mail", 地图: "Maps", 音乐: "Music", 访达: "Finder", 终端: "Terminal",
-    系统设置: "System Settings", 设置: "System Settings", 浏览器: "Safari", 微信: "WeChat", 文本编辑: "TextEdit", 预览: "Preview",
+    系统设置: "System Settings", 设置: "System Settings", 浏览器: "Safari", 谷歌浏览器: "Google Chrome", 微信: "WeChat", 文本编辑: "TextEdit", 预览: "Preview",
     通讯录: "Contacts", 信息: "Messages", 短信: "Messages", 天气: "Weather", 时钟: "Clock", 剪映: "VideoFusion-macOS",
   },
   win32: {
     相册: "Photos", 照片: "Photos", 图片: "Photos", 记事本: "Notepad", 计算器: "Calculator", 画图: "mspaint", 日历: "Calendar",
-    邮件: "Mail", 地图: "Maps", 浏览器: "msedge", 文件资源管理器: "explorer", 资源管理器: "explorer", 设置: "ms-settings:",
+    邮件: "Mail", 地图: "Maps", 浏览器: "msedge", 谷歌浏览器: "chrome", 文件资源管理器: "explorer", 资源管理器: "explorer", 设置: "ms-settings:",
     微信: "WeChat", 终端: "Terminal", 剪映: "JianyingPro",
   },
 };

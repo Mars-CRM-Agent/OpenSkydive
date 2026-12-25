@@ -1,0 +1,83 @@
+// What a sentence asks of an app, read from its words alone: {verb, name, only, correction}.
+//   verb "open" (打开, 启动, launch) or "show" (切到, 调出, 切到前台, switch to, bring ... to the front)
+//   name the words that name the app, as the user said them; resolve.js finds the app
+//   only the sentence asks for nothing else, so the program can do it without a planner
+//   correction the user says the last target was wrong ("不是，我说的是欧卡")
+// Nothing here knows an app's name: whether `name` is an app at all is the inventory's answer.
+const LEAD = /^(?:(?:请|麻烦|帮我|帮忙|给我|替我|劳驾|现在|马上|立刻|赶紧|快|先|再|重新|又|那就?|就|然后|接着|好的?|行|嗯+|呃+|额|哦|喂|嘿|你|我想|我要|我想要|我需要|能不能|可不可以|可以|能|please|can you|could you|would you|now|then|ok(?:ay)?|hey|and|just|again)[\s，,、。.!！]*)+/i;
+const TAIL = /(?:[\s，,。.!！?？~、]|一下子?|下|吧|呀|啊|哦|呢|吗|嘛|了|谢谢|please|for me|now|again|thanks?|thank you)+$/i;
+const KIND = /(?:的)?(?:这个|那个)?(?:的)?\s*(?:全屏|应用程序|应用|软件|程序|窗口|界面|客户端|app|application|window)$/i;
+const FRONT_ZH = "(?:最前面?|前台|前面|最上面?|上面|顶层|屏幕上|桌面上|我面前|眼前)";
+
+const SHOW_ZH = "(?:切换?回?到?|切去|换到|换成|跳到|跳转到|回到|调出来?|叫出来?|显示出?来?|唤出|唤起|调回|激活|聚焦到?)";
+const OPEN_ZH = "(?:打开|开启|启动|运行|点开|开一下|开)";
+const TO_FRONT = `(?:切换?|放|调|拿|弄|带|移|提|挪|置|显示|摆)(?:回|到|在|于)*${FRONT_ZH}(?:来|去)?`;
+const PATTERNS = [
+  ["show", new RegExp(`^(?:把|将|让)\\s*(?<n>.+?)\\s*(?:${TO_FRONT}|切换?(?:过来|出来|回来)|调(?:过来|出来|回来)|叫出来|显示出来|弄出来)$`, "i")],
+  ["open", /^(?:把|将)\s*(?<n>.+?)\s*(?:打开|开启|启动|运行起来|开起来)$/i],
+  ["show", new RegExp(`^(?:切换?到|放到|调到|回到)${FRONT_ZH}[\\s，,:：]*(?<n>.+)$`, "i")],
+  ["show", new RegExp(`^${SHOW_ZH}\\s*(?<n>.+?)\\s*(?:的)?(?:(?:到|在)?${FRONT_ZH}(?:来|去)?|那边|那里|上)?$`, "i")],
+  ["open", new RegExp(`^${OPEN_ZH}\\s*(?<n>.+?)(?:\\s*(?:并|然后)?${TO_FRONT})?$`, "i")],
+  ["show", new RegExp(`^(?<n>.+?)\\s*${TO_FRONT}$`, "i")],
+  ["show", /^(?:bring|move|put)\s+(?:up\s+)?(?<n>.+?)(?:\s+(?:back\s+)?(?:up|to (?:the )?(?:front|top|foreground)|forward|in front))?$/i],
+  ["show", /^(?:switch|go|change|jump|get|take me)\s+(?:back\s+)?(?:over\s+)?to\s+(?<n>.+)$/i],
+  ["show", /^(?:show|activate|focus(?: on)?|foreground)\s+(?:me\s+)?(?<n>.+)$/i],
+  ["open", /^(?:open(?: up)?|launch|start(?: up)?|run|fire up)\s+(?<n>.+)$/i],
+];
+// "不是，我说的是欧卡", "不对，是欧卡", "我要的是欧卡不是微信", "no, I meant Orca".
+const WRONG = /^(?:不是|不对|错了|搞错了?|你?(?:又)?(?:搞|弄|认|听|打|开|切)错了?|no(?:pe)?\b|wrong\b|not that\b)/i;
+const MEANT = /(?:我(?:说|要|指|讲|想|叫你)[^，,。]{0,6}?的?是|应该是|而是|是|i (?:said|meant|mean|want(?:ed)?)|it(?:'s| is))\s*(?<n>[^，,。.!！?？]+)/i;
+const CLAUSE = /[，,。;；!！?？\n]|\.(?=\s|$)|然后|接着|并且|并(?=[\u3400-\u9fff])|之后|\band then\b|\bthen\b|\band\b/i;
+const NOT_NAME = /^(?:它|他|她|这个?|那个?|这里|那里|刚才(?:的|那个)?|上一个|下一个|[去来]|回去|回来|前台|前面|最前面?|桌面|后台|全屏|声音|音量|灯|门|网页|链接|文件|it|this|that|them|there|back|full ?screen)$/i;
+const MAX_HAN = 14, MAX_LATIN = 40;
+
+const trim = (s) => s.replace(LEAD, "").replace(TAIL, "").trim();
+
+/** The app name inside a phrase: quotes, "the", "这个" and "应用" taken off. Null when it cannot be a name. */
+export function cleanName(phrase) {
+  let n = trim(String(phrase ?? "")).replace(/^["'“”‘’「『《]+|["'“”‘’」』》]+$/g, "").replace(/^(?:the|my|一下|这个|那个|我的)\s*/i, "");
+  n = n.replace(KIND, "").replace(TAIL, "").trim() || n;
+  if (!n || NOT_NAME.test(n) || /[，,。;；!！?？\n]/.test(n)) return null;
+  return n.length <= (/\p{Script=Han}/u.test(n) ? MAX_HAN : MAX_LATIN) ? n : null;
+}
+
+function match(clause) {
+  const s = trim(clause);
+  for (const [verb, re] of PATTERNS) {
+    const n = cleanName(re.exec(s)?.groups?.n);
+    if (n) return { verb, name: n };
+  }
+  return null;
+}
+
+/** The app request a sentence makes, or null. The last clause that names one wins: a person corrects forward. */
+export function appRequest(text) {
+  const raw = String(text ?? "").trim();
+  if (!raw || raw.length > 400) return null;
+  const more = MORE.test(raw); // asks for something besides opening it
+  const parts = raw.split(CLAUSE).map((s) => s?.trim()).filter(Boolean);
+  const correction = isCorrection(raw);
+  if (correction) {
+    const own = parts.map(match).filter(Boolean).at(-1);
+    // "不是微信，是欧卡": the wrong one is named too, so the last "是 X" is what was meant.
+    const said = parts.map((p) => cleanName(/^(?:不是|不要)/.test(p) ? "" : MEANT.exec(p)?.groups.n)).filter(Boolean).at(-1);
+    const name = own?.name ?? said ?? null;
+    return { verb: own?.verb ?? "show", name, only: !!name && !more && parts.length <= 3, correction: true };
+  }
+  const hits = parts.map((p) => ({ p, m: match(p) }));
+  const named = hits.filter((h) => h.m);
+  if (!named.length) return null;
+  const only = !more && hits.every((h) => h.m || !trim(h.p) || FILLER.test(trim(h.p))) && new Set(named.map((h) => h.m.name)).size === 1;
+  return { ...(only ? named.at(-1).m : named[0].m), only, correction: false };
+}
+const MORE = /全屏|最大化|最小化|放大|缩小|隐藏|关闭|关掉|退出|\b(?:full ?screen|maximi[sz]e|minimi[sz]e|zoom|hide|close|quit)\b/i;
+const FILLER = /^(?:好的?|行|谢谢|对|是的|听到了?吗|知道了?吗|可以吗|thanks?|thank you|ok(?:ay)?|yes|please)$/i;
+
+/** The user says what was just done is wrong. */
+export function isCorrection(text) {
+  const s = String(text ?? "").replace(LEAD, "").trim();
+  return WRONG.test(s) || /(?:^|[，,。.!！\s])(?:不是|不对|搞错|弄错|认错|听错|错了)/.test(s) || /我(?:说|要|指)的是/.test(s) || /\bi (?:said|meant)\b/i.test(s);
+}
+
+/** A name that is only known as a website or web service from these words ("抖音官网", "temu 后台", "github.com"). */
+export const saysWeb = (text) => /网站|网页|官网|后台|网址|链接|登录页|搜索|搜一?下|浏览器|瀏覽器|\b(?:website|web ?page|site|url|link|online|browser|search|google)\b|\b[\w-]+\.(?:com|cn|net|org|io|ai|co|dev|app|so|fun|tv|me)\b/i.test(String(text ?? ""));
