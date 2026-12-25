@@ -1,0 +1,68 @@
+// The payment question in the command bar (docs/payment-consent.md): while the service holds a payment step, the
+// input field's place shows the sentence that is also spoken, and the Voice and Agent capsules become Agree and
+// Decline. Nothing else in the bar moves; answering puts the field and the capsules back.
+import SwiftUI
+
+/// One payment step the service holds until the user answers (the `consent` event).
+struct PaymentConsent: Equatable {
+    let id: String
+    let runID: String?
+    /// The sentence to show, the same one that is spoken, in the language of the task.
+    let text: String
+}
+
+/// The question in the input field's place: one line in the field's type, two smaller lines when it is longer, so
+/// the amount and the payee are never cut.
+struct ConsentNotice: View {
+    let text: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(text).font(.system(size: 17, weight: .semibold)).lineLimit(1).fixedSize()
+            Text(text).font(.system(size: 14, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier("consentNotice")
+    }
+}
+
+/// Agree and Decline, equally wide, in the place of the Voice and Agent capsules. Agree is the one light capsule in
+/// the row; Decline keeps the bar's dark glass. Neither has a key equivalent: Return and Esc never agree.
+struct ConsentButtons: View {
+    let answer: (Bool) -> Void
+
+    var body: some View {
+        HStack(spacing: Pill.gap) {
+            Button { answer(true) } label: {
+                label("checkmark", "Agree")
+                    .foregroundStyle(Color.black.opacity(0.88))
+                    .background(Capsule().fill(.white))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .help("Allow this one payment")
+            .accessibilityIdentifier("consentAgree")
+            Button { answer(false) } label: {
+                label("xmark", "Decline")
+                    .contentShape(Capsule())
+                    .darkGlass(in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .help("Do not pay, and stop the task")
+            .accessibilityIdentifier("consentDecline")
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func label(_ symbol: String, _ title: LocalizedStringKey) -> some View {
+        HStack(spacing: Pill.spacing) {
+            Image(systemName: symbol)
+            Text(title).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .font(Pill.font)
+        .padding(.horizontal, Pill.inset)
+        .frame(maxWidth: .infinity)
+        .frame(height: Pill.height)
+    }
+}

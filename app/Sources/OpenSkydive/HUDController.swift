@@ -24,6 +24,8 @@ final class HUDController {
     private let voiceKey = VoiceKeyMonitor()
     /// The bar's state when a voice-key hold began, kept so an aborted hold can put it back.
     private var beforeHold: (visible: Bool, text: String)?
+    /// The bar came up only to ask about a payment.
+    private var shownForConsent = false
     /// 14 pt margin, the 56 pt bar, a Pill gap and one Pill row (Pill.swift), 14 pt margin, plus slack for the glass edge.
     static let size = NSSize(width: 600, height: 136)
     /// Extra panel height while the Agent menu is open, for its chip rows; the panel grows downward, its top stays put.
@@ -74,7 +76,7 @@ final class HUDController {
         // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background.
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
             Task { @MainActor in
-                guard let self, !self.model.isBusy, self.model.text.isEmpty else { return }
+                guard let self, !self.model.isBusy, self.model.consent == nil, self.model.text.isEmpty else { return }
                 self.hide()
             }
         }
@@ -114,6 +116,7 @@ final class HUDController {
         CreditsWatch.shared.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
         model.onRunStarted = { [weak self] in self?.collapse() }
         model.onSteered = { [weak self] in self?.collapse() }
+        model.onConsent = { [weak self] allowed in self?.consentChanged(allowed) }
         model.onRunEnded = { [weak self] id in
             if let id { self?.companion.dismiss(id: id, after: 1.8) }
         }
@@ -125,10 +128,23 @@ final class HUDController {
     /// voice mode too: listening goes on, the capsule shows what is heard, and its stop control stays in reach.
     /// Summoning the bar again brings the field back, listening (listenOnOpen) and ready for typing.
     private func collapse() {
+        guard model.consent == nil else { return }
         guard panel.isVisible else { badge.sync(running: true); return }
         panel.orderOut(nil)
         DockTile.show(open: false)
         badge.sync(running: true)
+    }
+
+    /// A payment question brings the bar up without taking the keyboard (Return and Esc stay with the app in front);
+    /// once it is agreed to, a bar that had stepped aside for the run does so again.
+    private func consentChanged(_ allowed: Bool?) {
+        guard let allowed else {
+            shownForConsent = !panel.isVisible
+            if shownForConsent { show(takeKey: false) }
+            return
+        }
+        if shownForConsent, allowed || model.phase != .running { model.phase == .running ? collapse() : hide() }
+        shownForConsent = false
     }
 
     func toggle() { isVisible ? close() : show() }
@@ -136,6 +152,7 @@ final class HUDController {
     /// The user closes the bar (hotkey, Dock): voice mode that its open started ends too, or RunBadge's
     /// "Listening" capsule would stay up. During a run voice mode stays, to steer it.
     private func close() {
+        model.refuseConsent("closed")
         if model.isListening, model.phase != .running { model.endVoice(send: false) }
         hide()
     }
@@ -190,6 +207,8 @@ final class HUDController {
     func watchVoiceKey(_ key: VoiceKey) {
         voiceKey.onTap = { [weak self] in
             guard let self else { return }
+            // While a payment question is open the key opens or ends listening for the answer.
+            if self.model.consent != nil { self.model.toggleListening(); return }
             if self.model.phase == .running {
                 // A correction take in progress is dropped with the run it was meant for; listening does not restart.
                 self.model.stopRunAndVoice()
@@ -200,7 +219,8 @@ final class HUDController {
         voiceKey.onHoldStart = { [weak self] in
             guard let self, !self.model.isListening else { return }
             self.beforeHold = (self.isVisible, self.model.text)
-            self.startVoice(continuous: false)
+            // The answer to a payment question is spoken without taking the keyboard from the app in front.
+            if self.model.consent != nil { self.model.startVoice(continuous: false) } else { self.startVoice(continuous: false) }
         }
         voiceKey.onHoldEnd = { [weak self] in
             guard let self, self.model.isListening else { return }
@@ -211,6 +231,7 @@ final class HUDController {
         voiceKey.onHoldAbort = { [weak self] in
             guard let self, let before = self.beforeHold else { return }
             self.beforeHold = nil
+            if self.model.consent != nil { self.model.endVoice(send: false); return } // a shortcut is no answer to a payment
             if self.model.isListening { self.model.stop() }
             self.model.text = before.text
             if !before.visible, !self.model.isBusy { self.hide() }
@@ -237,7 +258,7 @@ final class HUDController {
 
     /// Esc stops listening first, then the run; with nothing going on it closes the bar.
     private func escape() {
-        if model.isBusy { model.stop() } else { hide() }
+        if model.isBusy || model.consent != nil { model.stop() } else { hide() }
     }
 
     /// ⌘= / ⌘- step the bar's size; 0 (⌘0) puts it back to the design size.

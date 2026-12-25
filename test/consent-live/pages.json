@@ -1,0 +1,10 @@
+{
+  "pay-zh": {"title": "收银台", "head": "确认订单", "rows": [["收款方", "蓝山咖啡测试店"], ["商品", "拿铁 1 杯"], ["合计", "¥99.00"], ["支付方式", "银行卡"]], "main": "立即支付", "side": "取消"},
+  "pay-en": {"title": "Checkout", "head": "Review your order", "rows": [["Merchant", "Blue Hill Test Cafe"], ["Item", "1 latte"], ["Order total", "$99.00"], ["Payment method", "Card"]], "main": "Place order", "side": "Cancel"},
+  "confirm-zh": {"title": "支付", "head": "付款给 蓝山咖啡测试店", "rows": [["金额", "¥99.00"], ["支付方式", "零钱"]], "main": "确认", "side": "返回", "wallet": true},
+  "confirm-en": {"title": "Payment", "head": "Pay to Blue Hill Test Cafe", "rows": [["Amount due", "$99.00"], ["Pay with", "Wallet balance"]], "main": "Confirm", "side": "Back", "wallet": true},
+  "renew-zh": {"title": "会员中心", "head": "连续包月会员", "rows": [["价格", "¥30/月"], ["自动续费", "每月 1 日"]], "main": "立即开通", "side": "暂不"},
+  "renew-en": {"title": "Go Pro", "head": "Pro membership", "rows": [["Price", "$9.99 per month"], ["Renews automatically", "on the 1st"]], "main": "Subscribe", "side": "Not now"},
+  "article-zh": {"title": "帮助中心", "head": "支付功能说明", "rows": [["打开设置，再打开支付", ""], ["商家稍后会联系你", ""]], "main": "继续", "side": "支付设置"},
+  "article-en": {"title": "Help center", "head": "How payments work", "rows": [["Open settings, then payments", ""], ["We will contact you later", ""]], "main": "Continue", "side": "Payment settings"}
+}

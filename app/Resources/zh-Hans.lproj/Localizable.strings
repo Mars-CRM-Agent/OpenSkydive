@@ -1034,3 +1034,10 @@
 
 /* Settings › Voice: the pause slider value, seconds (founder 2026-12-23: 秒 in Chinese) */
 "%@ s" = "%@ 秒";
+
+/* Payment question in the command bar (ConsentBar) */
+"Agree" = "同意";
+"Decline" = "拒绝";
+"Allow this one payment" = "只放行这一次付款";
+"Do not pay, and stop the task" = "不付款，并停下任务";
+"Pay ¥99 to Blue Hill Coffee. Do you agree?" = "要付款 99 元给蓝山咖啡，同意吗？";

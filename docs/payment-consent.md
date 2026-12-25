@@ -1,0 +1,124 @@
+# Asking before a payment
+
+OpenSkydive stops before a step that would pay, asks the user, and goes on only after a yes. The check is in the
+service, in front of the executor, so it does not depend on what a model decides or says about its own step.
+
+Only payments are asked about: pay, order and pay, subscribe or renew, transfer, top up, tip. Sending a message,
+deleting and publishing work as before. Passwords, codes and fingerprints stay with the user (`docs/passwords.md`).
+
+## What the user sees
+
+1. The task stops before the click, key or drag. Nothing has been sent to the app yet.
+2. The command bar shows one sentence in the input field's place, for example "Pay ¥99 to Blue Hill Coffee. Do you
+   agree?". The amount and the payee are said only when they were read from the screen. Otherwise the sentence says
+   the amount cannot be read and asks the user to check the screen.
+3. The Voice and Agent capsules become **Agree** and **Decline**. They come back when the question ends.
+4. With voice feedback on, the account's online voice says the same sentence. With it off, signed out, or without a
+   working online voice, nothing is said and the rest is the same. A system voice is never used.
+5. The bar comes up without taking the keyboard, so Return and Esc stay with the app in front.
+
+Agree lets this one step through. Decline, Stop, Esc in the bar, closing the bar, or 60 s without an answer do not
+pay: the task ends and says why.
+
+### Answering by voice
+
+The whole utterance has to be a plain yes or no ("同意", "agree", "拒绝", "no"; `src/consent/phrase.js`). It counts only
+when it began at least 300 ms after the question finished playing. Anything else, such as a longer sentence, two
+people talking or the echo of the question, is ignored and the question stays open. Words said while a question is
+open never reach the task as a correction. Only the microphone path can deliver them, with the consent key: text on
+the screen, a web page and a model's output have no way in.
+
+## How a step is judged
+
+`src/consent/guard.js` wraps the executor's input methods. For each step it knows the target and the page:
+
+| Reading | Source |
+|---|---|
+| The target's label and role | the accessibility element, or the on-device OCR line under the point |
+| The page | window title, address, payment words, totals and amounts (`page.js`) |
+| The words | Chinese (simplified and traditional) and English lists (`words.js`) |
+
+- A button or link that names a payment ("立即支付", "Place order", "Pay $9.99") is a payment on any page. Plain text
+  with the same words is one only where a checkout page or an amount is open.
+- A label that is only a word such as "支付" or "Subscribe" needs an amount or a checkout page around it.
+- A general label ("确认", "OK", "Continue") or one that cannot be read is a payment on a checkout page.
+- Return, Space, a typed line break, a drag along a "slide to pay" control and a drawn stroke are judged by what they
+  would press.
+- Cancel, back, close, the choice of a payment method and links to terms are not payments.
+
+A model's own description of its step is never used to skip the question.
+
+### One yes, one step
+
+The answer belongs to the target, amount, payee and page that were shown. After a yes the window is read again. If any
+of them changed, the old answer is dropped and the user is asked again, at most three times. An answer cannot be used
+twice. After a no, the same payment asked for again by the same task or client within 30 s is refused without asking.
+
+## Ways in
+
+| Way in | Covered by |
+|---|---|
+| Click on an element, double click, long press | `x.click` in `guard.js` |
+| Click at a point, on text, or located by vision | `x.click`, `x.clickPoint`, `x.clickText`, with OCR under the point |
+| Return, Space, modified Return, Alt mnemonics | `x.key` |
+| Typed text that ends in a line break | `x.type` |
+| Drag and strokes ("slide to pay") | `x.drag`, `x.dragPoints`, `x.strokes` |
+| Batches (`act` with several steps, `act_together`) | every step goes through the methods above |
+| The helper's own input requests (`client.call`) | `OPS` in `guard.js` |
+| The foreground route (WeChat and others) | `x.checkStep` in `src/frontplan.js` |
+| Shortcuts | `checkNamed` in `src/agent/native-tools/shortcuts.js`, by name only |
+| The built-in planner, early execution, live models | run through the engine and the executor |
+| A delegated agent and any MCP client over HTTP | the same; `src/tools.js` adds who is asking |
+| MCP over stdio | goes through the service. A stand-alone runtime has no app to ask with, so a payment is refused |
+
+Early voice execution (`docs/voice-early.md`) only opens and quits apps, so it cannot pay.
+
+## Interface between the service and the apps
+
+Every request needs the header `X-OpenSkydive-Consent-Key`, the content of `consent-key.json` in the state folder
+(mode 0600). Requests with an `Origin` header are refused.
+
+| Request | Meaning |
+|---|---|
+| `GET /ui/consent/stream` | events `consent` (the question) and `consent_closed` (how it ended) |
+| `POST /ui/consent` | `consent_id`, `allow`, and `reason` `stopped` or `closed` |
+| `POST /ui/consent/speak` | the question as PCM16 audio, or an error, in which case the app stays silent |
+| `POST /ui/consent/asked` | the question has been played, or will not be: speech counts from now |
+| `POST /ui/consent/heard` | `text` and `started_ms_ago` of one utterance |
+
+With no app connected the service waits 2.5 s, then refuses the payment.
+
+## Checked
+
+`test/e2e-consent.js` on made-up pages only (a normal checkout, a wallet confirmation, a renewal; Chinese and English),
+signed in with a test account. macOS 27, December 2026; nothing was ever paid without a yes:
+
+| Answer | Result |
+|---|---|
+| Agree and Decline by click | 6 of 6; 11 of 12 (one click did not reach the button and the question ended after 60 s) |
+| Agree and Decline by voice | 6 of 6; 10 of 12 (one recorded "Decline" was not recognized, twice; the question ended after 60 s) |
+| Amount changed after the question | asked again, 3 of 3 |
+| Stop, closing the bar, no answer for 60 s | 6 of 6, 6 of 6, 3 of 3 |
+| An article about payment | no question, 3 of 3 |
+
+The question shows 0.05 to 0.35 s after the step reaches the service. Ten everyday tasks asked nothing. A click takes
+as long as before (46 ms with and without the check, 20 clicks each on Calculator).
+
+## Known limits
+
+Questions that are not needed:
+
+- An article or tutorial with prices and payment words, in an app where only OCR is available (no roles).
+- "Next", "Continue" or an unlabelled button on a checkout page, for example an address or quantity step.
+- A shortcut that only has a payment word in its name.
+
+Payments that are not noticed:
+
+- Pages in languages other than Chinese and English.
+- A shortcut that pays but does not say so in its name.
+- A switch or checkbox that turns on password-free or automatic payment.
+- A payment button that is only a picture, on a page with no payment words, or one with an unfamiliar label.
+- Windows with no accessibility text where OCR is not available either.
+
+The sentence repeats what the screen says. A page that shows a false amount or payee is repeated as it is. A program
+that already runs as the same user can read the key file.

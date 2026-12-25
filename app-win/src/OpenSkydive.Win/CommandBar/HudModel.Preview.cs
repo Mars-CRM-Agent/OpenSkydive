@@ -2,7 +2,7 @@ using OpenSkydive.Win.Shell;
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
-/// Scripted preview states for parity capture (<c>--show hud|typing|listening|running|steer|stopped|finished|output|failed|tasks</c>),
+/// Scripted preview states for parity capture (<c>--show hud|typing|listening|running|steer|stopped|finished|output|failed|consent|tasks</c>),
 /// matching the macOS app's <c>HUDModel+Preview.swift</c> copy word for word.
 /// </summary>
 public sealed partial class HudModel
@@ -17,6 +17,7 @@ public sealed partial class HudModel
     public void ApplyPreview(string state, TaskBoard board)
     {
         IsListening = false;
+        Consent = null;
         StartFresh = false;
         CloseMenus();
         OutputOpen = false;
@@ -76,6 +77,11 @@ public sealed partial class HudModel
                 // `--preview-result <text>`: a task that could not finish (its credits line and details), to check the card's spacing.
                 Activity = PreviewResult() ?? Loc.T("Voice_DoubaoNeedsKeys");
                 transcript.Add(Activity);
+                break;
+            case "consent":
+                // A payment held for the user's answer (HudView.Consent); `--preview-result <text>` sets the question.
+                Phase = HudPhase.Running;
+                Consent = new PaymentConsent("preview", null, PreviewResult() ?? Loc.T("Preview_Consent"));
                 break;
             case "tasks":
                 Phase = HudPhase.Idle;

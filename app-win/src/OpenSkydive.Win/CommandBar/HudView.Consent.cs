@@ -1,0 +1,98 @@
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using OpenSkydive.Design.Controls;
+using OpenSkydive.Win.Shell;
+using Windows.UI;
+
+namespace OpenSkydive.CommandBar;
+
+/// <summary>
+/// The payment question in the command bar (docs/payment-consent.md), as macOS ConsentBar.swift: while the service
+/// holds a payment step, the input field's place shows the sentence that is also spoken, and the Voice and Agent
+/// capsules become Agree and Decline. Nothing else in the bar moves.
+/// </summary>
+public sealed partial class HudView
+{
+    readonly TextBlock consentNotice = new()
+    {
+        FontFamily = new FontFamily("Segoe UI Variable Text"),
+        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+        Foreground = new SolidColorBrush(Colors.White),
+        TextWrapping = TextWrapping.Wrap,
+        MaxLines = 2,
+        VerticalAlignment = VerticalAlignment.Center,
+        Visibility = Visibility.Collapsed,
+    };
+    readonly Grid consentButtons;
+
+    void RefreshConsent()
+    {
+        var held = model.Consent;
+        consentNotice.Visibility = held is null ? Visibility.Collapsed : Visibility.Visible;
+        consentButtons.Visibility = held is null ? Visibility.Collapsed : Visibility.Visible;
+        idleCapsules.Visibility = held is null ? Visibility.Visible : Visibility.Collapsed;
+        if (held is null) return;
+        SetVoiceMenuOpen(false);
+        SetAgentMenuOpen(false);
+        typingStack.Visibility = listeningRow.Visibility = Visibility.Collapsed;
+        if (consentNotice.Text == held.Text) return;
+        consentNotice.Text = held.Text;
+        // One line in the field's type; a longer question takes two smaller lines, so the amount is never cut.
+        consentNotice.FontSize = 17;
+        consentNotice.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        var room = 560 - 22 - 8 - 38 - 12 - (model.IsListening ? 60 : 0);
+        consentNotice.FontSize = consentNotice.DesiredSize.Width <= room ? 17 : 14;
+    }
+
+    /// <summary>Two equal capsules. Agree is the one light capsule in the row; Decline keeps the bar's dark glass.</summary>
+    Grid MakeConsentButtons()
+    {
+        var grid = new Grid { ColumnSpacing = 8, Visibility = Visibility.Collapsed };
+        for (var i = 0; i < 2; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var agree = MakeConsentButton("\uE73E", "Consent_Agree", "Consent_AgreeHelp", light: true, () => model.AnswerConsent(true));
+        var decline = MakeConsentButton("\uE711", "Consent_Decline", "Consent_DeclineHelp", light: false, () => model.AnswerConsent(false));
+        Grid.SetColumn(decline, 1);
+        grid.Children.Add(agree);
+        grid.Children.Add(decline);
+        return grid;
+    }
+
+    static Button MakeConsentButton(string glyph, string title, string help, bool light, Action click)
+    {
+        var ink = new SolidColorBrush(light ? Color.FromArgb(224, 0, 0, 0) : Colors.White);
+        var host = new Grid { Height = 40, CornerRadius = new CornerRadius(20) };
+        if (light)
+        {
+            host.Background = new SolidColorBrush(Colors.White);
+            HudGlass.Register(host, 20); // the window shows only registered shapes; without this the capsule is cut off
+        }
+        else HudGlass.Dress(host, 20);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = ink });
+        row.Children.Add(new TextBlock
+        {
+            Text = Loc.T(title),
+            FontFamily = new FontFamily("Segoe UI Variable Text"),
+            FontSize = 16,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = ink,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        // A long translation shrinks to fit rather than being cut.
+        host.Children.Add(new Viewbox { Child = row, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(16, 0, 16, 0) });
+        var button = ControlPalette.CreateBareButton();
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        button.Height = 40;
+        button.Content = host;
+        button.IsTabStop = false; // Enter and Space in the bar never agree
+        button.Click += (_, _) => click();
+        AutomationProperties.SetName(button, Loc.T(title));
+        AutomationProperties.SetAutomationId(button, title);
+        HoverTip.Attach(button, Loc.T(help));
+        return button;
+    }
+}

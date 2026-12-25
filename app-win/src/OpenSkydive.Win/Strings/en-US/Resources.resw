@@ -851,4 +851,9 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>Doubao</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>Sign in to hear the voices</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars speaks in this voice. You can also just say "switch to a female voice", "switch to a male voice" or a voice's name, such as "switch to Cedar". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.</value></data>
+  <data name="Consent_Agree" xml:space="preserve"><value>Agree</value></data>
+  <data name="Consent_Decline" xml:space="preserve"><value>Decline</value></data>
+  <data name="Consent_AgreeHelp" xml:space="preserve"><value>Allow this one payment</value></data>
+  <data name="Consent_DeclineHelp" xml:space="preserve"><value>Do not pay, and stop the task</value></data>
+  <data name="Preview_Consent" xml:space="preserve"><value>Pay ¥99 to Blue Hill Coffee. Do you agree?</value></data>
 </root>

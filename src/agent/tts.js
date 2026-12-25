@@ -164,7 +164,15 @@ export class SpokenLines {
   }
 
   /** The Settings picker's sample of a voice: {audio: base64 PCM16 24 kHz} or {error}. Free, never billed. */
-  async preview(voice, lang = "en") {
+  preview(voice, lang = "en") { return this.whole({ preview: true, voice, lang }); }
+
+  /** One line in the picked voice as a whole (a payment question, consent/routes.js): the same shape as a sample. */
+  synth(text) {
+    const voice = speechVoice(this.runs.rt?.cfg?.agent?.voice), line = String(text).slice(0, MAX_CHARS);
+    return this.whole({ text: line, ...(voice && { voice }), lang: /[\u3400-\u9fff]/.test(line) ? "zh-CN" : "en" });
+  }
+
+  async whole(ask) {
     const account = this.runs.rt?.account;
     const api = this.runs.rt?.cfg?.account?.api;
     if (!account?.token || !api) return { error: "signed_out" };
@@ -172,7 +180,7 @@ export class SpokenLines {
       const res = await this.fetch(new URL(SPEECH_PATH, api), {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/x-ndjson", authorization: `Bearer ${account.token}` },
-        body: JSON.stringify({ preview: true, voice, lang }),
+        body: JSON.stringify(ask),
         signal: AbortSignal.timeout(30_000),
       });
       if (!res.ok) return { error: speechError(res.status, await res.json().then((b) => b?.error, () => null)) };

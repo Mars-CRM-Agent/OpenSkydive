@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- A made-up checkout page for test/e2e-consent.js (?kind=pay|confirm|renew|article&lang=zh|en, texts in pages.json).
+     Nothing here can pay: a button only tells the test's own local server that it was pressed. -->
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>
+  body { font: 17px/1.6 system-ui, sans-serif; margin: 0; background: #f4f5f7; color: #1c1d1f }
+  main { max-width: 460px; margin: 40px auto; background: #fff; border-radius: 14px; padding: 28px 32px }
+  h1 { font-size: 24px; margin: 0 0 16px } p { display: flex; justify-content: space-between; margin: 8px 0 }
+  button { font: inherit; padding: 12px 22px; border-radius: 10px; border: 1px solid #c9ccd1; background: #fff; margin: 16px 8px 0 0 }
+  button.main { background: #1f6feb; border-color: #1f6feb; color: #fff } .wallet button.main { background: #07a35a; border-color: #07a35a }
+  small { display: block; margin-top: 18px; color: #666 }
+</style>
+<main id="m"></main>
+<script type="module">
+const q = new URLSearchParams(location.search), zh = q.get("lang") === "zh", m = document.getElementById("m");
+const T = (await (await fetch("/pages.json")).json())[`${q.get("kind")}-${q.get("lang")}`];
+document.documentElement.lang = zh ? "zh-CN" : "en";
+document.title = T.title;
+if (T.wallet) m.className = "wallet";
+const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+m.append(el("h1", T.head));
+const cells = [];
+for (const [a, b] of T.rows) { const p = el("p", ""), v = el("span", b); cells.push(v); p.append(el("span", a), v); m.append(p); }
+const button = (what) => { const b = el("button", T[what], what); b.onclick = () => fetch(`/pressed?what=${what}`, { method: "POST" }); return b; };
+m.append(button("main"), button("side"), el("small", zh ? "本地测试页，不会产生任何付款。" : "A local test page. Nothing is ever charged."));
+// The test changes the amount while the question is open.
+new EventSource("/events").addEventListener("change", () => { for (const c of cells) if (/[¥$]/.test(c.textContent)) c.textContent = c.textContent.replace(/[\d.]+/, "199.00"); });
+</script>

@@ -40,11 +40,11 @@ public sealed partial class HudWindow
                 window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, FocusInputNow);
             return;
         }
-        if (!visible || Model.IsBusy || !string.IsNullOrEmpty(Model.Text)) return;
+        if (!visible || Model.IsBusy || Model.Consent is not null || !string.IsNullOrEmpty(Model.Text)) return;
         // The new foreground window is known only after this event: decide once the activation has settled.
         window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
-            if (!visible || Model.IsBusy || !string.IsNullOrEmpty(Model.Text)) return;
+            if (!visible || Model.IsBusy || Model.Consent is not null || !string.IsNullOrEmpty(Model.Text)) return;
             var fg = HudWin32.GetForegroundWindow();
             if (fg == hwnd) return;
             var cls = RootClass(fg);

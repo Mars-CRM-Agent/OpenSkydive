@@ -14,8 +14,11 @@ public sealed partial class HudWindow
 
     void WatchVoiceKey()
     {
+        Model.ConsentChanged += OnConsentChanged; // HudWindow.Consent.cs
         voiceKey.Tapped += () =>
         {
+            // While a payment question is open the key opens or ends listening for the answer.
+            if (Model.Consent is not null) { Model.ToggleListening(); return; }
             if (Model.Phase == HudPhase.Running)
             {
                 // A correction take in progress is dropped with the run it was meant for.
@@ -28,12 +31,13 @@ public sealed partial class HudWindow
             if (Model.IsListening) Model.ToggleListening();
             else { Show(takeKey: true); Model.StartVoice(continuous: true); }
         };
-        voiceKey.HoldStarted += () => { if (Model.IsListening) return; beforeHold = (visible, Model.Text); Show(takeKey: true, listenOnOpen: false); Model.StartVoice(continuous: false); };
+        voiceKey.HoldStarted += () => { if (Model.IsListening) return; beforeHold = (visible, Model.Text); if (Model.Consent is null) Show(takeKey: true, listenOnOpen: false); Model.StartVoice(continuous: false); };
         voiceKey.HoldEnded += () => { if (Model.IsListening) Model.ToggleListening(); };
         voiceKey.HoldAborted += () =>
         {
             if (beforeHold is not { } b) return;
             beforeHold = null;
+            if (Model.Consent is not null) { Model.EndVoice(send: false); return; } // a shortcut is no answer to a payment
             if (Model.IsListening) Model.Stop();
             Model.Text = b.Draft;
             if (!b.WasVisible && !Model.IsBusy) Hide();
