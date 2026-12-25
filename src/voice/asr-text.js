@@ -9,11 +9,26 @@ export function asrText(raw) {
 
 // Qwen3-ASR takes the app's vocabulary as a prompt and, on a short or unclear utterance, can answer with that list
 // instead of the words ("Agent Excel OpenSkydive 鹈鹕 Mars …", seen offline on a test Mac, 2026-12-25). Text made
-// of three or more vocabulary words and nothing else is that echo, not speech.
+// of three or more different vocabulary words and nothing else is that echo, not speech ("停止停止停止" is speech).
 export function vocabularyEcho(text, hotwords) {
   const words = String(hotwords ?? "").split(",").map((w) => w.trim()).filter(Boolean).sort((a, b) => b.length - a.length);
   if (words.length < 3) return false;
   let rest = String(text ?? ""), found = 0;
-  for (const w of words) { const parts = rest.split(w); found += parts.length - 1; rest = parts.join(" "); }
+  for (const w of words) { const parts = rest.split(w); if (parts.length > 1) found += 1; rest = parts.join(" "); }
   return found >= 3 && rest.replace(/[\s\p{P}]/gu, "").length <= 2; // a cut-off last word ("剪" of 剪映) may remain
+}
+
+// A short command said alone ("退出", "close") is the hardest take for Qwen3-ASR: cut tight by the VAD it came back as
+// "贵出", "Clothes", "你好" or the vocabulary itself. Measured on a test Mac (bench/voice-exit/asr-short.js, 2026-12-25,
+// 92 takes of nine exit words at two speeds): 50 heard as they were; with 0.3 s of silence around a take shorter than
+// 1.5 s, 74; with the exit words also first in the model's vocabulary, 88, and no other phrase became an exit word.
+export const EXIT_HOTWORDS = ["退出", "不用了", "停止", "关闭", "结束", "exit", "stop", "never mind", "close", "cancel"];
+
+/** `samples` (mono) with `lead` seconds of silence on each side when shorter than `min` seconds. */
+export function padShort(samples, rate, lead = 0.3, min = 1.5) {
+  if (samples.length >= rate * min) return samples;
+  const pad = Math.round(rate * lead);
+  const out = new Float32Array(Math.max(Math.round(rate * min), samples.length + pad * 2));
+  out.set(samples, pad);
+  return out;
 }

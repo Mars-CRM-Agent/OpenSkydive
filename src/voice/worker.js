@@ -10,7 +10,7 @@
 // is decoded whole, so the only partial is "…" while the user speaks, then is_final with the text.
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { asrText, vocabularyEcho } from "./asr-text.js";
+import { asrText, padShort, vocabularyEcho } from "./asr-text.js";
 
 const SAMPLE_RATE = 16000;
 const VAD_WINDOW = 512;
@@ -65,7 +65,7 @@ function decodeSegments(sid, s) {
     const seg = s.vad.front();
     s.vad.pop();
     const stream = recognizer.createStream();
-    stream.acceptWaveform({ samples: seg.samples, sampleRate: SAMPLE_RATE });
+    stream.acceptWaveform({ samples: padShort(seg.samples, SAMPLE_RATE), sampleRate: SAMPLE_RATE }); // asr-text.js
     recognizer.decode(stream);
     const heard = asrText(recognizer.getResult(stream).text);
     const text = vocabularyEcho(heard, hotwords) ? "" : heard;
