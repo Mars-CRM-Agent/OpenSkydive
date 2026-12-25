@@ -11,7 +11,7 @@
 // Runs of other apps (tasks.js) and channel agents are built without this and stay in the background.
 import { openApp } from "./tools.js";
 import { isGenericBrowser, whichBrowser } from "./browser.js";
-import { LEAVE_FULL, appRequest, isCorrection, mend, saysWeb, windowRequest, aboutSize } from "../apps/words.js";
+import { LEAVE_FULL, appRequest, isCorrection, mend, saysWeb, windowRequest, aboutSize, onlyAsksScreen } from "../apps/words.js";
 import { byId, describeApp, findApp, norm, sameApp } from "../apps/resolve.js";
 import { changeOf, leaveFull, undoChanges } from "../apps/undo.js";
 import { fillScreen, fullState } from "../apps/full.js";
@@ -30,6 +30,7 @@ const FRONT = "front"; // the app the user has in front, as the planner may call
 const START_MS = 700; // the lines come with the request when they are ready by then
 const PICTURE_MS = 1200; // the picture, from the same moment; later than that the request goes without it
 const MAX_APPS = 16;
+const ANSWER_NOW = "[The user only asks what is on the screen: this list and this picture are that. Answer from them now, the app in front first, and call a tool only for a detail that cannot be read in them]";
 export const PICTURE_NOTE = "[The picture is the user's main screen now, to tell what they have in front of them; black areas are password managers. Never take a click position from it: observe the app first]";
 const FRONTS = new Set(["activate_app", "open_app", "quit_app", "press_key", "click", "draw"]);
 
@@ -92,7 +93,7 @@ export class Aim {
     const text = [seen?.line, run.length && `[Running apps, with the id to use in tool calls: ${run.slice(0, MAX_APPS).map((a) => `${a.name} (${a.id})${a.hidden ? " hidden" : ""}`).join(", ")}${run.length > MAX_APPS ? `, and ${run.length - MAX_APPS} more` : ""}]`].filter(Boolean).join("\n");
     if (!t || !text) return;
     dropDesk(t);
-    t.push({ role: "user", content: seen?.image ? [{ type: "text", text: `${text}\n${PICTURE_NOTE}` }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${seen.image.toString("base64")}` } }] : text }, { kind: "desk", run: this.run.id });
+    t.push({ role: "user", content: seen?.image ? [{ type: "text", text: `${text}\n${PICTURE_NOTE}${onlyAsksScreen(this.said) ? `\n${ANSWER_NOW}` : ""}` }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${seen.image.toString("base64")}` } }] : text }, { kind: "desk", run: this.run.id });
   }
 
   sees(seen) { if (seen?.front && !isOwn(seen.front)) this.front = seen.front; }
