@@ -61,29 +61,30 @@ function stepOnline(sid, s, eof = false) {
 
 // MARK: offline
 
-function decode(samples) {
-  const stream = recognizer.createStream();
+function decode(samples, rec = recognizer) {
+  const stream = rec.createStream();
   stream.acceptWaveform({ samples, sampleRate: SAMPLE_RATE });
-  recognizer.decode(stream);
-  return recognizer.getResult(stream).text.trim();
+  rec.decode(stream);
+  return rec.getResult(stream).text.trim();
 }
 
-// A text that is the hotword prompt itself (echo.js) is decoded once more without hotwords; when that is the
-// prompt again, or the decode fails, the utterance gives no text, so the list never reaches the agent.
+// A text that is the hotword prompt itself (echo.js) is decoded once more by a recognizer loaded without hotwords
+// (Qwen3-ASR keeps its prompt through setConfig, so a second one is built for that utterance and then dropped);
+// when that gives the prompt again, or fails, the utterance gives no text, so the list never reaches the agent.
 function withoutEcho(samples, text) {
   const words = hotwordsKey ? config.modelConfig[hotwordsKey]?.hotwords : "";
   if (!words || !isHotwordEcho(text, words)) return text;
   let again = "";
+  const t0 = Date.now();
   try {
-    recognizer.setConfig({ ...config, modelConfig: { ...config.modelConfig, [hotwordsKey]: { ...config.modelConfig[hotwordsKey], hotwords: "" } } });
-    again = decode(samples);
+    const { hotwords: _, ...plain } = config.modelConfig[hotwordsKey];
+    const bare = new sherpa.OfflineRecognizer({ ...config, modelConfig: { ...config.modelConfig, [hotwordsKey]: plain } });
+    again = decode(samples, bare);
   } catch (e) {
     process.stderr.write(`voice: hotword echo decode without hotwords failed: ${e.message}\n`);
-  } finally {
-    try { recognizer.setConfig(config); } catch {}
   }
   const kept = isHotwordEcho(again, words) ? "" : again;
-  process.stderr.write(`voice: hotword echo (${[...text].length} chars) decoded again without hotwords: ${kept ? `${[...kept].length} chars` : "no text"}\n`);
+  process.stderr.write(`voice: hotword echo (${[...text].length} chars) decoded again without hotwords in ${Date.now() - t0} ms: ${kept ? `${[...kept].length} chars` : again ? "the list again, no text" : "no text"}\n`);
   return kept;
 }
 
