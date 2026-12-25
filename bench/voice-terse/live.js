@@ -8,7 +8,7 @@
 // <dir>/<case>-<n>.wav played aloud at the case's times for a `speaker` case (the app hears its own voice too).
 // Run it inside `openskydive queue --app <calculator>`; the speaker case needs the room (test-queue --need audio).
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, copyFileSync, openSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync, readdirSync, existsSync, copyFileSync, openSync } from "node:fs";
 import { mux } from "./mux.js";
 import { join } from "node:path";
 import { CASES, count } from "./cases.js";
@@ -17,7 +17,7 @@ const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 &
 const SVC = arg("service"), ACCT = arg("account-file"), CLIPS = arg("clips", "clips"), OUT = arg("out", "out");
 const LABEL = arg("label", "run"), ROUNDS = Number(arg("rounds", 3)), PORT = Number(arg("port", 18941));
 const NAMES = arg("cases", Object.keys(CASES).join(",")).split(","), RECORD = new Set(arg("record", "").split(",").filter(Boolean));
-const win = process.platform === "win32", FFMPEG = process.env.FFMPEG || "ffmpeg";
+const win = process.platform === "win32", FFMPEG = process.env.FFMPEG || (existsSync("/opt/homebrew/bin/ffmpeg") ? "/opt/homebrew/bin/ffmpeg" : "ffmpeg");
 const APP = arg("app", win ? `${process.env.LOCALAPPDATA}\\Programs\\OpenSkydive\\OpenSkydive.exe` : "/Applications/OpenSkydive.app");
 const NODE = arg("node", process.execPath), APP_SETTINGS = arg("app-settings"); // Windows: app-settings.json (Mars Voice on) for the round
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -92,6 +92,7 @@ function tasks(dir) {
 
 async function round(name, c, n) {
   const dir = join(OUT, `${LABEL}-${name}-r${n}`);
+  rmSync(dir, { recursive: true, force: true }); // a round reads every trace in its dir: start empty
   mkdirSync(dir, { recursive: true });
   const svc = await service(dir);
   host.quitCalculator(); await sleep(1000); // a running Calculator without a window stays windowless when opened early
