@@ -41,7 +41,37 @@ build that shipped without its PDB, open the archived PDB of that commit in Visu
 tools and look the method up by name. Find the folder by the report's `app_version` and `build` (the commit):
 `image_id` of a Windows frame is the module's ModuleVersionId (MVID), which is not the PDB id.
 
+### Crashes no handler sees
+
+An exception in a DispatcherQueue callback makes WinUI fail fast (stowed exception `0xC000027B`) before
+`Application.UnhandledException` or `AppDomain.UnhandledException` runs, and a native fault ends the process the
+same way. Windows still records each one in the Application log: `Application Error` event 1000 (exception code,
+faulting module and offset, process id and start time) and `Windows Error Reporting` event 1001 of the same report
+id (for a stowed exception, the inner error and the module and offset WER buckets it by). At the next launch the
+service reads this executable's own events, read-only, and queues one `signal` report per crash
+(`src/telemetry/win-events.js`):
+
+- `type`: the exception code, plus the inner error when WER names another one, e.g. `0xC000027B:0x80131509`
+  (`0x80131509` is .NET's InvalidOperationException).
+- frames: the faulting module and offset from event 1000, then WER's module and offset (for a stowed exception the
+  module that raised it, e.g. `combase.dll`). Resolve an offset against that module's public symbols (`.dll` + offset
+  in WinDbg); the managed method is not in these events.
+- `id`: UUIDv5 of `"<exe name>:<report id>"`, so a crash read again is a duplicate on the server.
+
+Events from before collection was turned on, from another copy of the exe, from a packaged app, and from a process
+whose crash the in-process handler already wrote (`crash-reports/handled-processes`) are skipped. A crash younger than
+two minutes without its WER event waits for a later launch. Nothing on the machine is configured for this: no WER
+LocalDumps key and no other system setting.
+
+An exception in a XAML event handler (a button's Click, a window's Closed) does reach
+`Application.UnhandledException`, but rebuilt from the WinRT error without a stack. The report then uses the same
+thread's last thrown exception when its HResult matches; FirstChanceException only remembers it, so an exception that
+is caught never becomes a report.
+
 ## Debug builds
 
 `app/build.sh --debug` and `app-win/build.ps1 -Configuration Debug` report the `testing` channel and add the launch
-option `--crash-test`, which crashes the app two seconds after launch. Release builds have neither.
+option `--crash-test`, which crashes the app two seconds after launch. Release builds have neither. On Windows it
+takes where to throw: `thread` (default), `queue` (a DispatcherQueue item), `timer` (a DispatcherQueueTimer tick),
+`click` and `close` (a small test window, shown without focus, whose button Click or Closed handler throws once a UI
+test presses the button or closes it), and `handled` (throws and catches; must leave no report).
