@@ -62,7 +62,17 @@ export function isEcho(take, spoken, said = []) {
   return userWords / t.length < 0.7;
 }
 
+import { lcs } from "./speechtext.js";
+
 const FILLER = /^(?:好|好的|嗯|啊|哦|噢|对|ok|okay|yes|yeah)$/;
+// A clause of 4+ units counts as the computer's own when this share of it is a line it said, in order: the recognizer
+// writes its voice with other characters of the same sound ("换成了男声" heard as "换成了男生", "跟我说话" as "跟我希望";
+// founder's runs 2026-12-25 21:34-21:41, four of them started from its own words).
+export const ECHO_SHARE = 0.75;
+// A clause worded as a request ("把计算器切到前台") is the user's unless the computer said exactly those words.
+const ASKS = /^(?:你|您)?(?:把|帮我|幫我|请|請|给我|給我|再|打开|打開|关闭|關閉|关掉|關掉|切到|切换|切換|换成|換成|open|close|please|switch)/i;
+const exact = (u, line) => ` ${line.join(" ")} `.includes(` ${u.join(" ")} `);
+const echoed = (u, line) => (u.length >= 4 && !ASKS.test(u.join("")) ? lcs(u, line) / u.length >= ECHO_SHARE : exact(u, line));
 const flat = (text) => units(text).join(" ");
 
 /**
@@ -73,14 +83,14 @@ const flat = (text) => units(text).join(" ");
  */
 export function stripEcho(take, spoken, said = []) {
   const text = String(take ?? "").trim();
-  const lines = (Array.isArray(spoken) ? spoken : [spoken]).filter((x) => typeof x === "string" && x.trim()).map(flat);
+  const lines = (Array.isArray(spoken) ? spoken : [spoken]).filter((x) => typeof x === "string" && x.trim()).map(units);
   if (!text || !lines.length) return text;
   const own = (Array.isArray(said) ? said : [said]).filter((x) => typeof x === "string").map(flat);
   const clauses = text.split(/(?<=[，,。.!！?？；;、])\s*/u).filter((c) => c.trim());
   const kept = clauses.filter((c) => {
-    const u = flat(c);
-    if (units(c).length < 2) return true;
-    return !lines.some((l) => ` ${l} `.includes(` ${u} `)) || own.some((o) => ` ${o} `.includes(` ${u} `));
+    const u = flat(c), cu = units(c);
+    if (cu.length < 2) return true;
+    return !lines.some((l) => echoed(cu, l)) || own.some((o) => ` ${o} `.includes(` ${u} `));
   });
   if (kept.length === clauses.length) return text;
   if (kept.every((c) => !units(c).length || FILLER.test(units(c).join("")))) return "";
