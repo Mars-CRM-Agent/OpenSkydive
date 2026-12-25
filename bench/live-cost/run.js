@@ -54,7 +54,7 @@ async function runTask(task) {
   const from = logLines().length, t0 = Date.now();
   const r = await post("/agent", { instruction: task.text });
   if (!r.run_id) { console.error(`/agent refused ${task.id}: ${JSON.stringify(r).slice(0, 300)}`); process.exit(4); }
-  const turns = [];
+  const turns = [], tools = [];
   const sse = await fetch(`${base}/events?run_id=${r.run_id}`);
   const reader = sse.body.getReader(), dec = new TextDecoder();
   let buf = "", final = null;
@@ -69,6 +69,7 @@ async function runTask(task) {
       if (!data) continue;
       let e; try { e = JSON.parse(data); } catch { continue; }
       if (e.type === "turn") turns.push({ n: e.n, ms: e.ms, tools: e.tool_calls });
+      if (e.type === "tool") tools.push(e.state === "started" ? { name: e.name, args: e.args } : { name: e.name, state: e.state, note: e.note });
       if (e.type === "final") final = e;
     }
   }
@@ -76,7 +77,7 @@ async function runTask(task) {
   await sleep(3000); // the last usageMetadata comes after turnComplete
   const gens = logLines().slice(from).map(generation).filter(Boolean);
   for (const a of APPS) close(a);
-  return { task: task.id, text: task.text, ok: final?.ok ?? null, answer: String(final?.text ?? "").slice(0, 160), ms: Date.now() - t0, turns, generations: gens,
+  return { task: task.id, text: task.text, ok: final?.ok ?? null, answer: String(final?.text ?? "").slice(0, 160), ms: Date.now() - t0, turns, tools, generations: gens,
     credits: Math.round(gens.reduce((n, g) => n + g.credits, 0) * 1000) / 1000, in_tokens: gens.reduce((n, g) => n + g.in, 0), usage: final?.usage ?? null, video_frames: final?.video_frames ?? null };
 }
 
