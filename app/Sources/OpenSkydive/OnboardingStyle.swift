@@ -13,6 +13,9 @@ enum Onb {
     /// The page headline: plain white, so the accent stays the only colour.
     static let headline = Color.white
     static let title = Font.system(size: 44, weight: .bold)
+    /// An opaque backing for controls that sit on the bright glow (the approvals page's Continue and Set up later):
+    /// the stage colour lifted a little, so grey text on it stays above 4.5:1 whatever the glow behind does.
+    static let glowBacking = Color(hex: 0x1a1a1d)
 
     /// Translucent white fill over the dark #0B0B0D stage, with an opaque fallback for Reduce Transparency
     /// and a slight boost for Increase Contrast so text stays above 4.5:1.
@@ -75,10 +78,12 @@ struct PagerDashes: View {
     }
 }
 
-/// The page's main action: a warm capsule with a trailing arrow.
+/// The page's main action: a warm capsule with a trailing arrow. `onGlow` gives the disabled state an opaque
+/// backing (Onb.glowBacking) for a button that sits on the bright glow.
 struct OnbPrimaryButton: View {
     let title: String
     var wide = false
+    var onGlow = false
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
 
@@ -95,8 +100,8 @@ struct OnbPrimaryButton: View {
             .frame(height: 54)
             .background(Capsule().fill(enabled
                 ? AnyShapeStyle(Onb.accent)
-                : AnyShapeStyle(Color.white.opacity(0.1))))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(enabled ? 0.28 : 0.12), lineWidth: 1))
+                : AnyShapeStyle(onGlow ? Onb.glowBacking : Color.white.opacity(0.1))))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(enabled ? 0.28 : (onGlow ? 0.16 : 0.12)), lineWidth: 1))
             .shadow(color: Onb.accent.opacity(enabled ? 0.4 : 0), radius: 18, y: 6)
             .contentShape(Capsule())
         }
