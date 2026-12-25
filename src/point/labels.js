@@ -5,7 +5,6 @@
 // multi-line text it runs into, then every short label moves to the nearest spot where it touches no stroke, no
 // point and no other text.
 import { textCorners, textWidth } from "./board.js";
-
 /** The box a text's letters cover (tighter than textCorners, which keeps the whole line height). */
 export function inkBox(t) {
   const w = Math.max(0, ...t.lines.map((l) => textWidth(l, t.size)));
@@ -143,7 +142,7 @@ export function clearLabels(paths, texts, { area = null, only = null, axes = nul
     // A point's or a vertex's label too big for the room by its point (between an angle's small arc and an arc round
     // the same corner, Mac 2026-12-25) tries smaller sizes before it settles on touching a stroke.
     const size0 = t.size, tries = [];
-    for (const z of [1, 0.85, 0.7]) {
+    for (const z of [1, 0.85, 0.7, 0.55]) {
     t.size = Math.round(size0 * z * 10) / 10;
     const w = textWidth(t.lines[0], t.size), inside = (x, y) => !area || (x >= area.x0 && y >= area.y0 && x + w <= area.x1 && y + t.size * 1.2 <= area.y1);
     const ink = inkBox(t), bw = ink.x1 - ink.x0, bh = ink.y1 - ink.y0;
@@ -202,7 +201,8 @@ export function clearLabels(paths, texts, { area = null, only = null, axes = nul
     tries.push({ z: t.size, best, c1, n1, f1, tick });
     if (!dot || tick || (best?.n === 0 && best.far === 0)) break;
     }
-    const pick = tries.find((r) => r.best?.n === 0 && r.best.far === 0) ?? tries[0];
+    // No clean spot at any size: the size that clashes least (Mac m27: full size touched five strokes, taken anyway).
+    const rank = (r) => (r.best ? r.best.far * 100 + r.best.n : Infinity), pick = tries.find((r) => r.best?.n === 0 && r.best.far === 0) ?? tries.reduce((a, r) => (rank(r) < rank(a) ? r : a), tries[0]);
     t.size = pick.z;
     const { best, c1, n1, f1, tick } = pick;
     // ("1" by the point (0, 1) whose label took its spot moved up beside "2" and read as 12, 2026-12-24.)
