@@ -6,7 +6,7 @@
  "files": ["board-pages.js"],
  "needs": ["CHECKOUT","SHA","WIN_ROOT","CONFIG_DIR","ACCOUNT_FILE","FFMPEG","STILL_GEOMETRY"],
  "vars": {"PORT":"18797","PAGE_PORT":"8776","MODEL":"flare"},
- "preflight": {"min_free_gib":1,"leftovers":["*{WIN_ROOT}\\board-draw-*"],"build":{"checkout":"{CHECKOUT}","sha":"{SHA}","exe":"{CHECKOUT}\\app-win\\build\\OpenSkydive.exe","source":"app-win"},"visible":{"call":"Open-BoardPage","args":{"Page":"geometry","PagePort":"{PAGE_PORT}","EdgeDir":"{WIN_ROOT}\\{RUN_NAME}\\edge"},"text":"多边形","close":"Close-BoardPage","close_args":{"EdgeDir":"{WIN_ROOT}\\{RUN_NAME}\\edge"}}},
+ "preflight": {"min_free_gib":1,"leftovers":["*{WIN_ROOT}\\board-draw-*"],"build":{"checkout":"{CHECKOUT}","sha":"{SHA}","exe":"{CHECKOUT}\\app-win\\build\\OpenSkydive.exe","source":"app-win"},"visible":{"call":"Open-BoardPage","args":{"Page":"geometry","PagePort":"{PAGE_PORT}","EdgeDir":"{WIN_ROOT}\\{RUN_NAME}\\edge-preflight"},"text":"多边形","close":"Close-BoardPage","close_args":{"EdgeDir":"{WIN_ROOT}\\{RUN_NAME}\\edge-preflight"}}},
  "fixtures": [
   {"ocr":"../fixtures/geometry-ocr.json","text":"多边形"}
  ],
