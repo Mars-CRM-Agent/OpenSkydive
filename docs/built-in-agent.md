@@ -26,6 +26,8 @@ Events carry `type` and `run_id`:
 - `{type: "tool", name, state: "started" | "done" | "failed", ms?, note?}`
 - `{type: "turn", n, ms, first_token_ms, tool_calls}`
 - `{type: "final", ok, text, turns, tool_calls, ms}`
+- `{type: "task", instruction, beside, agent?, agent_id?}`: with `agent.concurrent` on, a task the scheduler started; `beside` is
+  the run it works next to (`null` for the first), and a task beside another names the cursor its steps use (`planner:<model>@2`).
 - `{type: "approval", approval_id, name, args, app, target, secure_field}`: a task's input step waits for its caller ([agent-task.md](agent-task.md)).
 
 A subscriber without `Last-Event-ID` first receives the events of the run in progress, so connecting
@@ -59,6 +61,15 @@ the desktop. `OPENSKYDIVE_TOKEN` applies here as well.
   Measured 2026-12-16 on `deepseek-v4.1-flash` through the AIsa gateway: thinking on or off is what changes
   the work (a hard puzzle ran past 16000 thinking tokens with it on); `reasoning_effort` low, high and max
   differed little. Calculator benchmark (`test/e2e-agent.js`, 5 tasks): off 5/5, median 7.7 s; high 5/5, 8.6 s.
+
+- `concurrent` (off by default; `true` turns it on): new words during a run are scheduled (`src/agent/sched.js`).
+  "停" (or "stop") stops the newest task and "全部停下" ("stop all") every task, by rule. Otherwise a small call of the
+  planner model (thinking off) reads the words against the running task: a correction or addition goes into it as
+  a steer; only words it calls a separate task start a new run beside it, with its own context, cursor and result
+  (at most 3 at once). Unsure, or words that send, pay or delete, go into the running task in order. A sentence that
+  holds several unrelated tasks ("…，另外…") is split the same way at `POST /agent`. Apps are held one task at a time
+  (`src/agent/claims.js`): a task that needs an app another task is using waits for it, and a step that needs the
+  keyboard focus, the clipboard or the real pointer holds the whole desktop. The bench is `bench/sched`.
 
 - `skipClosingCall` and `mergeSteps` (both on by default; `false` turns one off, as does
   `OPENSKYDIVE_SKIP_CLOSING=0` or `OPENSKYDIVE_MERGE_STEPS=0`, which win over the config). With
