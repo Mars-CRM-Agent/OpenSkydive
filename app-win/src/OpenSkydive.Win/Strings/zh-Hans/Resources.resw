@@ -798,7 +798,7 @@
   <data name="Voice_ListeningFallback" xml:space="preserve"><value>Mars 语音不可用 · 改用本机 {0} 聆听</value></data>
   <data name="Voice_MarsFallback" xml:space="preserve"><value>Mars 语音不可用时改用本机模型</value></data>
   <data name="Voice_MarsLocalFirst" xml:space="preserve"><value>先用本机模型聆听</value></data>
-  <data name="Voice_MarsLocalFirstDetail" xml:space="preserve"><value>打开后，已下载本机模型时，语音输入在这台电脑上识别，不耗额度。真人录音测试中，英文比 Mars 语音更准，中文和中英混说不如 Mars 语音。没有可用的本机模型，或上面的开关关闭时，由 Mars 语音聆听。</value></data>
+  <data name="Voice_MarsLocalFirstDetail" xml:space="preserve"><value>打开后，已下载本机模型时，语音输入在这台电脑上识别，不耗额度。真人录音测试中，英文比 Mars 语音更准，中英混说不如 Mars 语音。没有可用的本机模型，或上面的开关关闭时，由 Mars 语音聆听。</value></data>
   <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>断网、额度用完或响应太慢时，Mars 语音把这次输入交给你已下载的最佳本机模型，在这台电脑上运行，不耗额度。还没有下载模型时会自动下载一个：内存 16 GB 及以上下载 Qwen3-ASR，否则下载 X-ASR。</value></data>
   <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>认得你的词汇表</value></data>
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**中英混说最准**，并**用你的词汇表**认出产品名；每次停顿后出字；约需 2 GB 内存</value></data>
