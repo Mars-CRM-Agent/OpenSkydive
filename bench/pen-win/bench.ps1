@@ -4,7 +4,7 @@
 Add-Type -AssemblyName System.Drawing, UIAutomationClient, UIAutomationTypes
 $pen0 = [type]"OsdPen_$($cfg.settings[0].tag)"
 [void]$pen0::SetProcessDpiAwarenessContext([IntPtr](-4)); [void]$pen0::timeBeginPeriod(1)
-$out = Join-Path $env:TEMP 'osd-pen-bench'; New-Item -ItemType Directory -Force $out | Out-Null
+$out = 'D:\src\osd-pen-bench'; New-Item -ItemType Directory -Force $out | Out-Null
 Get-ChildItem $out -ea 0 | ? { $_.Extension -in '.png', '.log', '.txt' } | Remove-Item -Force
 $clock = [Diagnostics.Stopwatch]::StartNew() # the run stops starting new work after $cfg.budgetS seconds
 function Log($m) { Add-Content (Join-Path $out 'progress.log') "$([int]$clock.Elapsed.TotalSeconds)s $m" }

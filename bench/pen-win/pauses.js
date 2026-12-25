@@ -10,7 +10,7 @@
 //   node bench/pen-win/pauses.js build <out.ps1> [--settings 40/40/120x1,20/20/60x5,...]
 //   node bench/pen-win/pauses.js report <run-output.txt>
 // Run the built script in the interactive session (e.g. a one-shot scheduled task); it prints one
-// line starting "OSDPEN " and leaves PNG captures in %TEMP%\osd-pen-bench.
+// line starting "OSDPEN " and leaves PNG captures in D:\src\osd-pen-bench.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
