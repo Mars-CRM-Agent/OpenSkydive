@@ -19,6 +19,8 @@ import { isLocal } from "../status.js";
 import { isCloud } from "../account/index.js";
 import { agentName } from "../step.js";
 import { HeldTake, classifyIntent } from "./intent.js";
+import { intentBrain } from "./intent-brain.js";
+import { quickVerdict } from "./intent-local.js";
 import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
@@ -178,6 +180,7 @@ export class RunManager {
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
     this.active = run;
+    this.lines.supersede(run.id); // older runs' spoken lines stop (tts.js)
     return run;
   }
 
@@ -205,6 +208,7 @@ export class RunManager {
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
     this.active = run;
+    this.lines.supersede(run.id);
     return run;
   }
 
@@ -228,19 +232,11 @@ export class RunManager {
   // `options` { rewrite, vocabulary }: the same call also returns the take cleaned up (intent.js).
   async intent(text, options = {}) {
     const { early, verdict: fast } = this.early.shortcut(text, options); if (fast) return fast; // early.js: a lead already acted on
+    // intent-local.js: a short, clear request starts at once, without the model, unless it may continue a held take.
+    const quick = this.heldTake.pending() ? null : quickVerdict(text, options);
+    if (quick) { this.rt.log?.("agent intent instruction by local 0ms (a clear request)"); return quick; }
     let brain = null;
-    if (this.brains.intent) brain = this.brains.intent();
-    else {
-      try {
-        const settings = agentSettings(this.rt);
-        const planner = this.provider(undefined, settings);
-        const p = this.rt.cfg.providers.find((x) => x.name === (settings.memoryProvider ?? planner.name));
-        const cfg = p && !p.realtime && this.reach.usable(p) ? plannerConfig(p, { reasoning: "off" }) : null;
-        // temperature 0: the same take gets the same verdict (a sampled "false" once dropped a clear command).
-        const extra = { ...(cfg?.agentExtraBody ?? cfg?.extraBody ?? {}), temperature: 0 };
-        if (cfg) brain = new ChatBrain({ ...cfg, agentExtraBody: extra, agentMaxTokens: options.rewrite ? 1024 : 256, timeoutMs: 10000 });
-      } catch (e) { this.rt.log?.(`agent: intent check has no model: ${e.message}`); }
-    }
+    try { brain = this.brains.intent ? this.brains.intent() : intentBrain(this, agentSettings(this.rt), options); } catch (e) { this.rt.log?.(`agent: intent check has no model: ${e.message}`); }
     const a = this.active;
     const running = a && !a.result ? (a.said ?? [a.instruction]).join(" / ") : null;
     const lastAnswer = a?.result?.text ?? this.memory.load().at(-1)?.answer ?? null;

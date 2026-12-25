@@ -42,6 +42,7 @@ import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict, stripEcho, ECHO_MS } from "./voicecmd.js";
 import { withBuiltinNames } from "../voice/names.js";
 import { needsRewrite } from "../voice/rewrite-need.js";
+import { echoResidue } from "./intent-local.js";
 import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
 import { agentSettings, saveAgentSettings } from "./settings.js";
 import { resolveShortcutReply } from "./shortcuts.js";
@@ -121,7 +122,8 @@ export async function agentRoute(req, res, url, runs) {
       const said = runs.active?.said ?? [];
       // Its own voice mixed into the user's words is cut out first; the apps send the returned text (voicecmd.js stripEcho).
       const text = spoken.length ? stripEcho(body.text, spoken, said) : body.text;
-      if (!text.trim()) { runs.rt.log?.("agent intent ignored by echo"); return json(res, 200, { instruction: false, reason: "the computer's own voice", by: "echo" }); }
+      // Nothing of the user's left, or only a few stray characters of its voice ("好的文。", intent-local.js echoResidue).
+      if (!text.trim() || echoResidue(body.text, text)) { runs.rt.log?.(`agent intent ignored by echo${text.trim() ? " (a residue of its own voice)" : ""}`); return json(res, 200, { instruction: false, reason: "the computer's own voice", by: "echo" }); }
       if (text !== body.text.trim()) runs.rt.log?.(`agent intent cut its own voice out of the take (${body.text.length} -> ${text.length} chars)`);
       const pre = preVerdict(text, { spoken: spoken.length ? spoken : null, said });
       if (pre?.voice_feedback === false) runs.lines.summary.drop(); // "别说了": what was waiting is not said

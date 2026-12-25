@@ -31,6 +31,7 @@ export class SpokenLines {
     this.offUntil = 0;
     this.spent = []; // [{run, credits, seconds}], the last lines' cost (tests, the e2e report)
     this.answers = new Map(); // run id -> {turn: text of the turn so far, last: the last answer turn, kept: answers a steer overtook}
+    this.cancelled = new Set(); // runs a newer run replaced: their lines stop and are never requested (supersede)
     this.summary = new Summary((run, text) => this.say(run, text), { busy: () => { const a = this.runs.active; return !!a && !a.result; }, ...summary });
   }
 
@@ -63,6 +64,19 @@ export class SpokenLines {
     if (this.answers.size > 50) this.answers.delete(this.answers.keys().next().value);
   }
 
+  // A new run started (RunManager.start): the lines older runs are saying or still have queued stop now, in the apps
+  // too (founder 2026-12-25: the next task had begun and the voice still told the last one's result; an 11.84 s line
+  // was made 2 s after the new task started). Answers the summary still holds wait and are said with the new result.
+  supersede(id) {
+    const voice = this.runs.voice;
+    for (const run of new Set([...this.queues.keys(), ...(voice?.gens?.keys?.() ?? [])])) {
+      if (run === id || this.cancelled.has(run)) continue;
+      this.cancelled.add(run);
+      voice?.drop?.(run);
+    }
+    if (this.cancelled.size > 50) this.cancelled.delete(this.cancelled.values().next().value);
+  }
+
   /** The user is speaking (POST /agent/early): the summary waits until they are done. */
   heard() { this.summary.heard(); }
 
@@ -91,7 +105,7 @@ export class SpokenLines {
 
   // `gen`: a live generation's number to speak under (its words were already cast); else a line of its own.
   async speak(run, text, { gen = null } = {}) {
-    if (gen != null && this.runs.voice?.isFlushed?.(run, gen)) return;
+    if (this.cancelled.has(run) || (gen != null && this.runs.voice?.isFlushed?.(run, gen))) return;
     const account = this.runs.rt?.account;
     const api = this.runs.rt?.cfg?.account?.api;
     if (gen == null && this.runs.voice?.wouldRepeat?.(run, text)) return;
@@ -128,7 +142,7 @@ export class SpokenLines {
     if (!fill) voiceOut.hearRun(run, { serverContent: { outputTranscription: { text } } });
     let ok = false;
     for await (const ev of ndjson(res.body)) {
-      if (fill && voiceOut.isFlushed?.(run, gen)) return;
+      if ((fill && voiceOut.isFlushed?.(run, gen)) || this.cancelled.has(run)) return; // leaving the loop closes the stream
       if (ev.type === "audio" && ev.pcm) {
         if (fill) voiceOut.fill(run, gen, ev.pcm);
         else voiceOut.hearRun(run, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: ev.pcm } }] } } });
