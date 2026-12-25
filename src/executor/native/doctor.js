@@ -7,6 +7,7 @@
 import { validate } from "../runtime.js";
 import { NativeExecutor } from "../native.js";
 import { resolveApiKey } from "../../config.js";
+import { localBase } from "../../local-preset.js";
 import { platform } from "../../platform/index.js";
 import { DEFAULT_SOCKET, findHelper, helperCandidates } from "./helper.js";
 
@@ -104,7 +105,8 @@ async function probe(fn) {
 }
 
 export async function visionDoctorLine(provider, deps = {}) {
-  const baseUrl = String(provider.baseUrl || "").replace(/\/+$/, "");
+  const address = await (deps.localBase ?? localBase)(provider);
+  const baseUrl = String(address || "").replace(/\/+$/, "");
   let apiKey;
   try {
     apiKey = (deps.resolveApiKey ?? resolveApiKey)(provider);
@@ -115,8 +117,8 @@ export async function visionDoctorLine(provider, deps = {}) {
   try {
     const r = await (deps.fetch ?? fetch)(`${baseUrl}/models`, { headers, signal: AbortSignal.timeout(5000) });
     const note = r.status === 401 && !apiKey ? " (reachable, auth required)" : "";
-    return `vision    ${provider.name} (${provider.model}, ${provider.convention}, stream=${provider.stream ?? true}) HTTP ${r.status}${note} at ${provider.baseUrl}`;
+    return `vision    ${provider.name} (${provider.model}, ${provider.convention}, stream=${provider.stream ?? true}) HTTP ${r.status}${note} at ${address}`;
   } catch (e) {
-    return `vision    ${provider.name} UNREACHABLE at ${provider.baseUrl}: ${e.message}`;
+    return `vision    ${provider.name} UNREACHABLE at ${address}: ${e.message}`;
   }
 }
