@@ -43,15 +43,15 @@ test("the one mark takes the words named; its own printed words stand; other dra
 });
 
 // 1280x720: chat rows, and on the left a filled square whose lower edge reads like a blank.
-const png = () => {
+const png = (rows = CHAT) => {
   const width = 1280, height = 720, data = Buffer.alloc(width * height * 4, 245), set = (x, y, c) => { const i = (y * width + x) * 4; [data[i], data[i + 1], data[i + 2]] = c; };
   for (let y = 250; y < 288; y++) for (let x = 20; x < 58; x++) set(x, y, [100, 100, 205]);
-  for (const [t, x0, y0] of CHAT) for (let y = y0; y < y0 + 18; y++) for (let x = x0; x < x0 + t.length * 16; x++) if ((x * 3 + y) % 7 < 3) set(x, y, [20, 20, 20]);
+  for (const [t, x0, y0] of rows) for (let y = y0; y < y0 + 18; y++) for (let x = x0; x < x0 + t.length * 16; x++) if ((x * 3 + y) % 7 < 3) set(x, y, [20, 20, 20]);
   return encodePng({ width, height, data });
 };
-const take = async () => ({ display: { x: 0, y: 0, width: 1280, height: 720 }, dpi: 1, window: { id: 5, pid: 9, owner: "Chat", title: "", x: 0, y: 0, width: 1280, height: 700 }, png: png() });
-const draw = async (items, said) => {
-  const { look } = await readLook({ take, ocr: async () => lines }), events = [];
+const taken = (rows) => async () => ({ display: { x: 0, y: 0, width: 1280, height: 720 }, dpi: 1, window: { id: 5, pid: 9, owner: "Chat", title: "", x: 0, y: 0, width: 1280, height: 700 }, png: png(rows) });
+const draw = async (items, said, rows = CHAT) => {
+  const take = taken(rows), { look } = await readLook({ take, ocr: async () => rows.map(([t, x, y]) => spread(t, x, y)) }), events = [];
   look.words();
   await markScreen({ args: { items }, emit: (e) => events.push(e), take, picture: { kind: "look", look }, state: { refused: 0, fixes: 0, said } });
   return events[0]?.board;
@@ -116,4 +116,13 @@ test("an arrow with a rough spot points at the words the mark beside it names", 
   assert.equal(quotedItems([arrow, line], { said: "在屏幕上给写着记得带水壶的那条消息下面画一条线", lines })[0].text, undefined);
   assert.equal(quotedItems([{ ...arrow, text: "每个人带两份午饭" }, line], { said, lines })[0].text, "每个人带两份午饭");
   assert.equal(quotedItems([arrow, { type: "rect", x: 270, y: 150, w: 90, h: 40 }], { said, lines })[0].text, undefined);
+});
+
+test("a note stands by the marked line, not at the end of another one", async () => {
+  // A title and three lines as on the page where it went wrong: the nearest free place was right of the title.
+  const page = [["怎样修一把旧木椅", 280, 60], ["先把椅子倒过来放在毯子上用手检查每一处接口", 280, 100], ["旧胶水要先刮干净不然新胶水粘不牢", 280, 130], ["涂胶以后用夹子固定一夜第二天再坐上去试一试", 280, 160]];
+  const said = "在屏幕上给旧胶水要先刮干净那句话旁边标注几个字，这里要注意。";
+  const b = await draw([{ type: "text", text: "这里要注意", x: 420, y: 112 }, { type: "underline", text: "旧胶水要先刮干净不然新胶水粘不牢" }], said, page), t = b.texts[0];
+  assert.ok(t.y + t.size > 130 && t.y < 156, `beside its line: ${JSON.stringify([t.x, t.y, t.size])}`);
+  assert.ok(t.x + 5 * t.size < 280 || t.x > 280 + 16 * 16, "and off its words");
 });

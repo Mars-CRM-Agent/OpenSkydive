@@ -64,22 +64,45 @@ function takenGrid(look, blocks) {
 // Where a stroke runs: a closed box takes its edge, not its inside, but words inside a box would read as its content.
 const strokeBox = (p) => { const b = bounds(p.pts), k = p.width + 4; return { x: b.x - k, y: b.y - k, w: b.w + 2 * k, h: b.h + 2 * k }; };
 
+const mid = (r) => r.y + r.h / 2;
+const meetsX = (r, by) => r.x < by.x + by.w && r.x + r.w > by.x;
+// The printed lines a mark is on (an underline lies below its own) and their span with it.
+function lineOf(by, rows) {
+  const own = rows.filter((r) => meetsX(r, by) && mid(r) < by.y + by.h && by.y - mid(r) < r.h * 1.3), on = [by, ...own];
+  return { own, y0: Math.min(...on.map((r) => r.y)), y1: Math.max(...on.map((r) => r.y + r.h)) };
+}
+
+/**
+ * How far a note at `box` reads from its mark `by`. rows: the page's printed lines. The nearest free place was right of the
+ * title, with a line between it and the marked sentence, and read as a word on the title (macOS, 2026-12-26). So a printed
+ * line in between, or the end of another line, counts as a way off, and the marked line's own ends as near, its right one first.
+ */
+function apart(box, by, rows, { own, y0, y1 }, k) {
+  if (own.length && Math.min(box.y + box.h, y1) - Math.max(box.y, y0) > 0.4 * Math.min(box.h, y1 - y0)) return gap(box, by) / 2 + (box.x < by.x ? 60 * k : 0);
+  const others = rows.filter((r) => !own.includes(r));
+  const between = others.some((r) => meetsX(r, by) && (box.y + box.h / 2 >= y1 ? mid(r) > y1 && mid(r) < box.y : mid(r) < y0 && mid(r) > box.y + box.h));
+  const other = others.some((r) => mid(r) > box.y && mid(r) < box.y + box.h && gap(box, r) < 80 * k);
+  return gap(box, by) + (between ? 350 * k : other ? 150 * k : 0);
+}
+
 /**
  * Places the texts that need it. items: the built items (free: no place of its own; beside: the item it explains);
  * over: item numbers that ran out of their area (fitToAreas). area: the window {x0, y0, x1, y1}, kept to when it has
- * room. Returns {placed, stuck}: item numbers.
+ * room. print: the printed lines, {x, y, w, h}, null when they were not read. Returns {placed, stuck}: item numbers.
  */
-export function layNotes(look, texts, boxes, paths, items, { over = [], area = null } = {}) {
+export function layNotes(look, texts, boxes, paths, items, { over = [], area = null, print = null } = {}) {
   const out = { placed: [], stuck: [] };
   if (!look?.grid) return out;
   const k = look.dpi ?? 1, s = look.display.width / look.image.width, pad = 6 * k;
+  const marks = [...new Set(paths.map((p) => p.item))];
   for (const t of texts) {
     if (t.seated || t.label) continue;
     const b = boxes.find((x) => x.item === t.item), it = items[t.item] ?? {};
     if (!b || !(it.free || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t))) continue;
     const others = [...paths.filter((p) => p.item !== t.item).map(strokeBox), ...texts.filter((o) => o !== t && !(items[o.item]?.free && !out.placed.includes(o.item + 1))).map((o) => bounds(textCorners(o))),
       ...(t.off ? [t.off] : []), ...(look.own ?? []).map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
-    const grid = takenGrid(look, others), by = boxes.find((x) => x.item === it.beside) ?? b;
+    const grid = takenGrid(look, others), only = marks.length === 1 && it.note ? marks[0] : null, by = boxes.find((x) => x.item === it.beside) ?? boxes.find((x) => x.item === only) ?? b;
+    const rows = print ?? [], line = lineOf(by, rows);
     let best = null;
     for (const f of [1, 0.9, 0.8]) {
       const size = r1(Math.max(t.size * f, Math.min(t.size, 14 * k))), need = { w: (4 * size) / s, h: (1.5 * size + 2 * pad) / s };
@@ -91,10 +114,10 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
         if (room < 4 * size) continue;
         const lines = wrapLines(t.lines, size, room), w = Math.max(...lines.map((l) => textWidth(l, size))), h = lines.length * size * LINE;
         if (h > a.h - 2 * pad || lines.length > 16 || w > a.w - pad) continue;
-        const x = Math.min(Math.max(by.x, a.x + pad), a.x + a.w - w - pad), y = Math.min(Math.max(by.y, a.y + pad), a.y + a.h - h - pad), box = { x, y, w, h };
+        const x = Math.min(Math.max(by.x, a.x + pad), a.x + a.w - w - pad), y = Math.min(Math.max(line.y0, a.y + pad), a.y + a.h - h - pad), box = { x, y, w, h };
         // Near its mark, in the window, not as a column of single words, and not where its colour is lost (white working
         // stays beside the page, never on it).
-        const cost = gap(box, by) + (contrast(t.color, bgAt(look, x + w / 2, y + h / 2)) < 2 ? 2000 * k : 0) + (across(look, box) ? 200 * k : 0) + (inside ? 0 : 400 * k) + Math.max(0, lines.length - 6) * size;
+        const cost = apart(box, by, rows, line, k) + (contrast(t.color, bgAt(look, x + w / 2, y + h / 2)) < 2 ? 2000 * k : 0) + (across(look, box) ? 200 * k : 0) + (inside ? 0 : 400 * k) + Math.max(0, lines.length - 6) * size;
         if (!best || cost < best.cost) best = { cost, x, y, w, h, size, lines };
       }
       if (best) break;
