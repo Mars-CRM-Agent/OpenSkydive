@@ -19,7 +19,7 @@ and original pictograms. The two responsive WebP posters are transparent so the 
 art works on both themes. The text and posters work without JavaScript.
 
 `mcp-cube.js` warms the scene up before it is seen: when the page is idle after load,
-or once the cube is two screens away, it imports the renderer and draws one hidden frame
+or once a reader scrolls within two screens of the cube, it imports the renderer and draws one hidden frame
 at time zero (the poster's frame), so the cube is already moving when it scrolls into view.
 All screens play by default once visible; data saver starts on the poster with a play button.
 Reduced motion keeps the poster. The scene pauses off screen or in a hidden tab.
