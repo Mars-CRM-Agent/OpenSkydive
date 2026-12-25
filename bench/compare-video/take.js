@@ -136,7 +136,10 @@ async function main() {
     const pre = await scenario.readback();
     if (pre.pass) throw new Error(`readback passes before the instruction (${pre.detail}): the setup did not reset the state`);
     if (rehearse) {
-      await tool.start(scenario.instruction, { submit: false });
+      const beforeInput = async () => { row.start_state_at_input = await startWindows(scenario, { wait: 0 }); };
+      if (!tool.checksStart) await beforeInput();
+      await tool.start(scenario.instruction, { submit: false, beforeInput });
+      if (tool.extra) Object.assign(row, tool.extra);
       row.rehearsed = true;
     } else await record(scenario, tool, file, dir, row, live);
   } catch (e) {

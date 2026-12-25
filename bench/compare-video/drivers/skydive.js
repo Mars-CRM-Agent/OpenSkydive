@@ -173,7 +173,12 @@ export default {
     }
     const spoken = SPOKEN[instruction] ?? instruction;
     this.extra = { input_route: "voice", tts: `${VOICE.voice} -r ${VOICE.rate}`, spoken_instruction: spoken };
-    if (!submit) return null;
+    if (!submit) {
+      // A rehearsal speaks nothing: it reports the start screen and the launcher's connection at this point.
+      if (beforeInput) await beforeInput();
+      this.extra.slow_connection = await slowConnection({ wait: 3000 });
+      return null;
+    }
     // Skydive's usage pause: Continue at most once per batch, then speak in this same helper session.
     const p = await clearPause();
     Object.assign(this.extra, { usage_pause_percent: p.percent, continued: p.continued, extra_usage: Boolean(p.extra_usage) });
