@@ -148,6 +148,21 @@ offering the free model. Signing in grants the account's own trial as before; th
 command bar's credits strip shows the free credits left from the first one spent, with Sign in in place of Top up and
 Plans. A user who set up their own model (above) keeps it while free credits are left.
 
+### Unfinished task refunds
+
+When a signed-in task ends unfinished (the model reports it could not finish, the completion check fails, or an error
+ends the run), the service asks `POST /api/openskydive/refund {task, calls}` once the run's receipts are in, and the
+server returns the credits those calls cost up to the account's daily cap (`src/agent/refund.js`). Tasks stopped by the
+user, and runs paused at their step or credit budget that "continue" resumes from, are not refunded.
+
+Signed-out free credits are never refunded: the service sends no refund request without a device token, and the server
+rejects `osa_…` install tokens on `POST /api/openskydive/refund` with 401 `unauthorized`. When a signed-out task that
+used free credits ends under those same failure conditions (not stopped by the user, not paused, not `free_used`),
+`runBilling` (`src/agent/receipts.js`) marks `billing.refund: "sign_in"`: both macOS and Windows apps keep the failure
+details, tell the user that signing in refunds unfinished tasks and grants new accounts a 30-day 2,000-credit free
+trial, and show the Sign in button on the output card. Signed-in runs, user stops, paused runs, own-model runs, and
+external MCP calls never show this prompt.
+
 ## No model setup
 
 Signing in is the whole model setup (founder 2026-12-18): from the first task after sign-in the command bar plans on
