@@ -4,7 +4,7 @@
 // still open the sidebar, a smart list or the default list itself; that cannot be prevented here.
 import { PARK } from "../lib/clean.js";
 import { setWindowFrame, windowFrame } from "../lib/mac.js";
-import { applescript, asq, axPress, sleep } from "./lib.js";
+import { applescript, asq, axPress, sh, sleep } from "./lib.js";
 
 export const LIST = "OSD Compare";
 const APP = "com.apple.reminders";
@@ -54,6 +54,13 @@ export async function showList(id) {
         show list id ${asq(id)}
       end tell`, 30000);
     await sleep(600);
+  }
+  for (let i = 0; i < 2 && !(await windowFrame(APP)); i++) {
+    // Still none (reminder first in a batch, MBP 2026-12-25): a Launch Services reopen makes AppKit open its main
+    // window, which an Apple-event reopen did not; then wait for it.
+    await sh("open", ["-g", "-b", APP]).catch(() => {});
+    for (let t = 0; t < 10 && !(await windowFrame(APP)); t++) await sleep(500);
+    await applescript(`tell application id ${asq(APP)} to show list id ${asq(id)}`, 30000).catch(() => {});
   }
   if (!(await windowFrame(APP))) throw new Error("Reminders shows no window");
   await applescript(`tell application "System Events" to set visible of (${PROC}) to true`).catch(() => {});
