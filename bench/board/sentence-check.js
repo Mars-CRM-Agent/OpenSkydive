@@ -21,16 +21,19 @@ export function underlineCheck(lines, paths, want, look) {
   // A stroke shows half its width past each end point (round caps): a short last row ("food.", Windows v21) read 89%
   // from the centreline while the line on the screen covered the word whole.
   const strokes = paths.filter((p) => p.underline).flatMap((p) => { const c = (p.width ?? 3) / 2 / s; return p.pts.slice(1).map((q, i) => ({ x0: Math.min(X(p.pts[i][0]), X(q[0])) - c, x1: Math.max(X(p.pts[i][0]), X(q[0])) + c, y: (Y(p.pts[i][1]) + Y(q[1])) / 2, color: p.color })); });
-  const colours = new Set(), rows = rowBoxes(flat, [a, b]).map((r) => {
+  const colours = new Set(), over = [], rows = rowBoxes(flat, [a, b]).map((r) => {
     // Strokes under this row: between its middle and two of its heights below its top.
     const under = strokes.filter((st) => st.y >= r.y + r.h * 0.5 && st.y <= r.y + r.h * 2 && st.x1 > r.x && st.x0 < r.x + r.w);
     under.forEach((st) => colours.add(st.color));
+    // A line run on past the sentence into the next words ("food. Now the", Mac m27 english-2).
+    const past = Math.max(0, ...under.map((st) => Math.max(st.x1 - (r.x + r.w), r.x - st.x0)));
+    if (past > r.h * 1.5) over.push(Math.round(past));
     let covered = 0, edge = r.x;
     for (const st of under.sort((p, q) => p.x0 - q.x0)) { const x0 = Math.max(edge, st.x0), x1 = Math.min(r.x + r.w, st.x1); if (x1 > x0) { covered += x1 - x0; edge = x1; } }
     return Math.round((covered / r.w) * 100) / 100;
   });
   const short = rows.map((c, i) => (c < 0.9 ? `row ${i + 1} ${Math.round(c * 100)}%` : null)).filter(Boolean);
-  const why = [...(short.length ? [`main idea not underlined whole: ${short.join(", ")}`] : []), ...(colours.size > 1 ? [`underline in ${colours.size} colours`] : [])];
+  const why = [...(short.length ? [`main idea not underlined whole: ${short.join(", ")}`] : []), ...(over.length ? [`underline runs past the sentence by ${over.join(", ")} px`] : []), ...(colours.size > 1 ? [`underline in ${colours.size} colours`] : [])];
   return { pass: !why.length, why: why.join("; "), rows, colours: [...colours] };
 }
 

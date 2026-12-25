@@ -2,7 +2,8 @@
 // in brackets the recognizer did not read, a question cut by the window's edge, a sentence kept to the front window.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clearLabels, inkBox } from "../src/point/labels.js";
+import { readFileSync } from "node:fs";
+import { clearLabels, clashes, inkBox } from "../src/point/labels.js";
 import { gridBrackets } from "../src/point/snap-bracket.js";
 import { cutQuestions } from "../src/point/keep-in.js";
 import { snapItems } from "../src/point/snap.js";
@@ -62,4 +63,14 @@ test("a sentence runs on through the front window's words only", () => {
   assert.equal(segs.length, 2, JSON.stringify(segs));
   assert.ok(segs[0][1][0] >= 750 && segs[1][1][0] >= 464, "to thing, then to food.");
   assert.ok(out[1].merged, "the second underline joins the first");
+});
+
+test("a corner's letter with no clean spot takes the size that clashes least, not the full size (Mac m27 geometry-1)", () => {
+  // clearLabels' input as the board had it: hexagon, square, arc FH and the 150° angle round A; "A" sent at size 33.
+  const d = JSON.parse(readFileSync(new URL("./data/board-m27-geometry-1.json", import.meta.url), "utf8"));
+  const only = new Set(d.texts.filter((t) => t._only).map((t) => t.lines[0])), texts = d.texts.map(({ _only, ...t }) => t);
+  clearLabels(d.paths, texts, { area: d.area, axes: new Set(d.axes), only: (t) => only.has(t.lines[0]) });
+  const a = texts.find((t) => t.lines[0] === "A");
+  assert.equal(clashes(a, d.paths, texts.filter((t) => t !== a)).paths.length, 0, `A at ${a.x},${a.y} size ${a.size}`);
+  assert.ok(a.size < 33);
 });

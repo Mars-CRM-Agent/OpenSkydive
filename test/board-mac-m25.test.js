@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { inkGrid } from "../src/point/look.js";
 import { blanksOf } from "../src/point/place.js";
 import { dropStrayAnswers } from "../src/point/keep-in.js";
+import { snapItems } from "../src/point/snap.js";
 
 // A white page with a rule at y 63 from x 103 to 177 and a small "°" (three rows, higher up) just after it at 181-185.
 function page() {
@@ -53,4 +54,10 @@ test("an answer sent at twice the print size is set small enough to stay inside 
   seatOnBlanks(look, texts, [{ item: 0, kind: "text", x: 100, y: 20, w: 300, h: 37 }]);
   const t = texts[0], w = t.size * 8.36; // the letter-by-letter estimate of this phrase, in em
   assert.ok(t.seated && t.size < 16.5 && t.x >= 100 && t.x + w <= 240, `${t.x} + ${w} at ${t.size}`);
+});
+
+test("an underline drawn two words past a sentence's full stop ends at the stop (Mac m27 english-2)", () => {
+  const page = [{ text: "in growing food. Now the whole school", tokens: [["in", 100, 270, 14, 18], ["growing", 120, 270, 56, 18], ["food.", 182, 270, 38, 18], ["Now", 226, 270, 32, 18], ["the", 264, 270, 24, 18], ["whole", 294, 270, 44, 18]] }];
+  const [u] = snapItems([{ type: "underline", from: [98, 290], to: [290, 290] }], page).items;
+  assert.equal(u.to[0], 220, "stops after food.");
 });

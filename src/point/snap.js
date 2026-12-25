@@ -181,7 +181,11 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
           const covered = row.filter((t) => t[1] + t[3] / 2 >= Math.min(fx, tx) && t[1] + t[3] / 2 <= Math.max(fx, tx));
           // A sentence it starts runs on to its end (snap-sentence.js), as an underline with text does.
           const flat = covered.length ? flatOf(covered) : null, range = flat && wholeSentence(flat, [covered], covered.map((t) => t[0]).join(" "));
-          if (range && range[1] > flat.indexOf(covered.at(-1))) { parts = rowBoxes(flat, range); spans.push({ i: out.length, range }); } else if (covered.length) parts = [box(covered)];
+          // A line that goes on with a sentence from the row above ends at its full stop, one or two words past it
+          // drawn short of the next sentence ("in growing food. Now the", Mac m27 english-2).
+          const stop = covered.findIndex((t) => /[.!?。！？]$/.test(String(t[0]))), runs = range && range[1] > flat.indexOf(covered.at(-1));
+          if (!runs && stop >= 0 && stop < covered.length - 1 && covered.length - 1 - stop <= 2) covered.splice(stop + 1);
+          if (runs) { parts = rowBoxes(flat, range); spans.push({ i: out.length, range }); } else if (covered.length) parts = [box(covered)];
         }
       }
       if (!parts?.length) return out.push(it);
