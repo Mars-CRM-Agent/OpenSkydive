@@ -46,8 +46,24 @@ function run(argv) {
     const w = ws.objectAtIndex(i), sub = get(w, "AXSubrole"), b = get(w, "AXCloseButton");
     if (!sub || ObjC.unwrap(sub) !== "AXStandardWindow" || !b) continue;
     const t = get(w, "AXTitle");
-    if (argv[1] === "list") out.push(t ? ObjC.unwrap(t) : "");
-    else if ($.AXUIElementPerformAction(b, $("AXPress")) === 0) out.push(t ? ObjC.unwrap(t) : "");
+    if (argv[1] === "list") { out.push(t ? ObjC.unwrap(t) : ""); continue; }
+    // A sheet left open (Settings' "Add a relay", 2026-12-25) disables the close button: cancel it first.
+    const kids = get(w, "AXChildren");
+    for (let k = 0; kids && k < kids.count; k++) {
+      const sh = kids.objectAtIndex(k), r = get(sh, "AXRole");
+      if (!r || ObjC.unwrap(r) !== "AXSheet") continue;
+      const c = get(sh, "AXCancelButton");
+      if (c) $.AXUIElementPerformAction(c, $("AXPress"));
+      else {
+        const bs = get(sh, "AXChildren");
+        for (let j = 0; bs && j < bs.count; j++) {
+          const el = bs.objectAtIndex(j), tt = get(el, "AXTitle");
+          if (tt && ObjC.unwrap(tt) === "Cancel") $.AXUIElementPerformAction(el, $("AXPress"));
+        }
+      }
+      delay(0.4);
+    }
+    if ($.AXUIElementPerformAction(b, $("AXPress")) === 0) out.push(t ? ObjC.unwrap(t) : "");
   }
   return JSON.stringify(out);
 }`;
@@ -62,11 +78,10 @@ async function closeHiddenSettings(pid) {
   await sleep(1200);
   const closed = await closeWindows(pid);
   await sleep(600);
-  // Some of the app's windows stay listed on screen behind the scenario windows after their close button
-  // (560x650 and 780x648 at the region's top on the MBP): logged; the scenario windows parked in front cover them,
-  // and each take's contact sheet is checked for one that shows.
+  // A window still on screen would be in the take (the Settings window with its sheet covered System Settings in
+  // a dark-mode take, 2026-12-25): refuse.
   const left = (await windows()).filter((w) => w.pid === pid && w.layer === 0);
-  if (left.length) console.error(`osd: windows still listed after closing: ${left.map((w) => `${w.w}x${w.h}`).join(", ")}`);
+  if (left.length) throw new Error(`harness: OpenSkydive windows stayed on screen after closing: ${left.map((w) => `${w.w}x${w.h}`).join(", ")}`);
   return closed;
 }
 // The menu-bar item's "Open Command Bar" toggles the bar too. The app ignores a reopen event while its Settings or
@@ -98,7 +113,7 @@ async function closeBar(pid) {
     await jxa(TOGGLE_ITEM, [String(pid)]).catch(() => null);
     await until(async () => !(await barOf(pid)), { timeout: 3000 });
   }
-  if (await barOf(pid)) throw new Error("OpenSkydive bar did not close");
+  if (await barOf(pid)) throw new Error(`OpenSkydive bar did not close (${await scene(pid)})`);
 }
 
 async function api(path, body) {
@@ -138,6 +153,13 @@ function run(argv) {
   }
   return "none";
 }`;
+// What the app shows and where its focus is, for a refusal's message.
+async function scene(pid) {
+  const ps = (await windows()).filter((w) => w.pid === pid).map((w) => `L${w.layer} ${w.x},${w.y} ${w.w}x${w.h}`);
+  const f = await focused(pid);
+  const front = (await tryRun("lsappinfo", ["info", "-only", "name", "front"])).trim();
+  return `windows [${ps.join("; ")}], bar ${JSON.stringify(barFrame)}, focus ${f?.role ?? "?"} "${f?.placeholder ?? ""}", front ${front}`;
+}
 const isField = (f) => f && /text/i.test(f.role ?? "");
 const focused = (pid) => focusedIn(String(pid)).catch(() => null);
 const fieldValue = async (pid) => (await focused(pid))?.value ?? null;
@@ -195,7 +217,7 @@ export default {
         focus = await until(async () => { const f = await focused(pid); return isField(f) ? f : null; }, { timeout: 2000 });
       }
     }
-    if (!isField(focus)) throw new Error("OpenSkydive's command bar did not open with its field focused");
+    if (!isField(focus)) throw new Error(`OpenSkydive's command bar did not open with its field focused (${await scene(pid)})`);
     await cliclick("ku:ctrl");
     // ⌃Space is also macOS's "select the previous input source": it can switch to an input method, which would
     // rewrite the typed words (seen on the MBP 2026-12-25: WeType turned ", " into "，"). The take's restore puts the

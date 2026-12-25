@@ -45,6 +45,34 @@ async function closeFinderWindows() {
   end tell`).catch(() => {});
 }
 
+// Other Finder windows (the user's own, e.g. a Downloads list behind the photos window on the MBP, 2026-12-25) are
+// minimised for the take and restored by reset: their file names are the user's.
+const minimiseOthers = async () => {
+  const out = await applescript(`tell application id "com.apple.finder"
+    set ids to {}
+    repeat with w in (every Finder window whose collapsed is false)
+      set mine to false
+      try
+        if POSIX path of (target of w as alias) starts with ${asq(DIR)} then set mine to true
+      end try
+      if not mine then
+        set end of ids to (id of w as text)
+        set collapsed of w to true
+      end if
+    end repeat
+    set AppleScript's text item delimiters to ","
+    return ids as text
+  end tell`).catch(() => "");
+  return String(out).trim().split(",").filter(Boolean);
+};
+async function restoreOthers() {
+  for (const id of loadState(ID)?.minimised ?? []) {
+    await applescript(`tell application id "com.apple.finder" to try
+      set collapsed of (first Finder window whose id is ${Number(id)}) to false
+    end try`).catch(() => {});
+  }
+}
+
 export default {
   id: ID,
   apps: ["com.apple.finder"],
@@ -66,7 +94,7 @@ export default {
       }
       hashes[p[0]] = sha(out);
     }
-    saveState(ID, { hashes });
+    saveState(ID, { hashes, minimised: [...(loadState(ID)?.minimised ?? []), ...(await minimiseOthers())] });
     await sh("open", ["-g", DIR]);
   },
   async readback() {
@@ -95,6 +123,7 @@ export default {
   async reset() {
     await closeFinderWindows();
     rmSync(DIR, { recursive: true, force: true });
+    await restoreOthers();
     clearState(ID);
   },
   async solve() {
