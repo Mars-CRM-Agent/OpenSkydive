@@ -103,7 +103,8 @@ public sealed record DeciderStatus
         // A live video service's display name (Gemini Live, Doubao Seed-Realtime 1.0, Mars-Live 1.0).
         [property: JsonPropertyName("label")] string? Label = null,
         // A live video service on the user's own key with no key yet: the menu opens Settings › Model for it (issue #246).
-        [property: JsonPropertyName("needs_key")] bool NeedsKey = false);
+        // Its "realtime" kind (gemini-live, doubao), which Settings › Model › Live video opens on.
+        [property: JsonPropertyName("needs_key")] string? NeedsKey = null);
 
     [JsonPropertyName("decider")] public string Decider { get; init; } = "auto";
     [JsonPropertyName("provider")] public string Provider { get; init; } = "";

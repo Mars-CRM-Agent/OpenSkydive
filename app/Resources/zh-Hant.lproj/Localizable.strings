@@ -1039,3 +1039,4 @@
 /* Screen board (BoardWatch): cleared because the page scrolled or the window moved. */
 "The page scrolled, so the writing was cleared. Say it again to redraw it." = "頁面捲動了，螢幕上的書寫已清除。再說一次即可重畫。";
 "The window moved, so the writing was cleared. Say it again to redraw it." = "視窗移動了，螢幕上的書寫已清除。再說一次即可重畫。";
+"Needs key" = "需要金鑰";

@@ -3,8 +3,8 @@
 // the built-in planner model (cloud, own key or relay, local) and live video on or off, each applied at once
 // (POST /agent/decider, src/agent/decider.js). Hovering its last row, "Thinking · <level> ›",
 // opens a second card to its right: the thinking levels of whoever decides now (Claude Code, or the
-// planner model in use), also picked with a checkmark. A live video service with no key says "Set up…" and opens
-// Settings > Model instead of switching to it (issue #246): with no key every task would fail.
+// planner model in use), also picked with a checkmark. A live video service with no key says "Needs key" and opens
+// Settings > Model on that service instead of switching to it (issue #246): with no key every task would fail.
 import SwiftUI
 
 struct AgentMenu: View {
@@ -83,11 +83,13 @@ struct AgentMenu: View {
             header("Live video")
             item(Text("Off"), !liveOn, dismiss) { ["realtime": false] }
             ForEach(lives) { p in
-                if p.needs_key == true {
-                    GlassMenuRow(title: Text(verbatim: p.label ?? p.model), checked: liveOn && decider.provider == p.name, detail: Text("Set up…"),
+                if let service = p.needs_key {
+                    GlassMenuRow(title: Text(verbatim: p.label ?? p.model), checked: liveOn && decider.provider == p.name, detail: Text("Needs key"),
                                  hovered: { if $0 { levelsShown = false } }) {
                         dismiss()
+                        LiveVideo.requested = service
                         SettingsView.request(.model)
+                        NotificationCenter.default.post(name: LiveVideo.requestedNote, object: nil)
                         openSettings()
                     }
                 } else {

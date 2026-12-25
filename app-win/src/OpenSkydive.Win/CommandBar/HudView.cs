@@ -241,7 +241,7 @@ public sealed partial class HudView : Grid
         agentMenuCard = new AgentMenuCard(
             onSelect: body => _ = model.SetDeciderAsync(body),
             onClose: () => SetAgentMenuOpen(false),
-            openModelSettings: () => { SettingsPanes.Request(SettingsPaneId.Model); onOpenSettings(); });
+            openLiveVideo: service => { LiveVideo.Requested = service; SettingsPanes.Request(SettingsPaneId.Model); onOpenSettings(); });
 
         taskRows = new StackPanel { Spacing = 8, Width = 560 };
 

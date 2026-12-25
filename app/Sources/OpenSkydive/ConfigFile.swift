@@ -45,6 +45,8 @@ final class ConfigFile: ObservableObject {
     @Published var liveOn = false
     /// The picked live video service: the provider's "realtime" value, gemini-live or doubao, or mars-live (LiveVideo.hosted).
     @Published var liveService = LiveVideo.gemini.kind
+    /// The keyless service the Agent menu opened this page for (LiveVideo.apply).
+    @Published var liveAskedKey: String?
     @Published var liveModel = LiveVideo.defaultModel
     /// Live video was on when the file was read: turning it off then clears agent.realtime (a hand-set one stays).
     var liveWasOn = false

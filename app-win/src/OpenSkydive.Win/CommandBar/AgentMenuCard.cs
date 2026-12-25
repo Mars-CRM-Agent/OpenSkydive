@@ -12,8 +12,8 @@ namespace OpenSkydive.CommandBar;
 /// Dark glass dropdown card for the Agent capsule (<c>docs/windows-parity/command-bar.md §3</c>):
 /// picks decider mode, attached MCP agent, built-in planner model (cloud, own key or relay, local) and live video on
 /// or off via <c>POST /agent/decider</c>, each applied at once (src/agent/decider.js, issue #43). A live video service
-/// with no key says "Set up…" and opens Settings › Model instead of switching to it (issue #246): with no key every
-/// task would fail.
+/// with no key says "Needs key" and opens Settings › Model on that service instead of switching to it (issue #246):
+/// with no key every task would fail.
 /// </summary>
 public sealed partial class AgentMenuCard : Grid
 {
@@ -21,13 +21,13 @@ public sealed partial class AgentMenuCard : Grid
     internal FrameworkElement Rows => rows;
     readonly Action<Dictionary<string, object?>> onSelect;
     readonly Action onClose;
-    readonly Action openModelSettings;
+    readonly Action<string> openLiveVideo;
 
-    public AgentMenuCard(Action<Dictionary<string, object?>> onSelect, Action onClose, Action openModelSettings)
+    public AgentMenuCard(Action<Dictionary<string, object?>> onSelect, Action onClose, Action<string> openLiveVideo)
     {
         this.onSelect = onSelect;
         this.onClose = onClose;
-        this.openModelSettings = openModelSettings;
+        this.openLiveVideo = openLiveVideo;
         MinWidth = 250;
         CornerRadius = new CornerRadius(18);
         HudGlass.Dress(this, 18, reading: true);
@@ -87,8 +87,8 @@ public sealed partial class AgentMenuCard : Grid
             rows.Children.Add(MakeHeader(Loc.T("Agent_LiveVideo")));
             rows.Children.Add(MakeRow(Loc.T("Key_Off"), !liveOn, new() { ["realtime"] = false }));
             foreach (var p in lives)
-                rows.Children.Add(p.NeedsKey
-                    ? MenuRows.Row(p.Label ?? p.Model, liveOn && provider == p.Name, () => { onClose(); openModelSettings(); }, Loc.T("VoiceMenu_SetUp"))
+                rows.Children.Add(p.NeedsKey is { } service
+                    ? MenuRows.Row(p.Label ?? p.Model, liveOn && provider == p.Name, () => { onClose(); openLiveVideo(service); }, Loc.T("Agent_NeedsKey"))
                     : MakeRow(p.Label ?? p.Model, liveOn && provider == p.Name, new() { ["realtime"] = true, ["provider"] = p.Name }));
         }
     }

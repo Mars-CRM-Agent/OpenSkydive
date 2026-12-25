@@ -40,6 +40,8 @@ const lives = (runs) => Object.fromEntries(runs.deciderInfo().providers.filter((
 test("a live service with no key is marked in the menu; one with a key and the hosted Mars-Live are not", () => {
   assert.deepEqual(lives(manager([OWN, CLOUD, MARS_LIVE])), { [LIVE_PROVIDER]: false, "gemini-live": true, "doubao-live": true });
   assert.deepEqual(lives(manager([OWN, CLOUD, DOUBAO])), { "doubao-live": true, "gemini-live": true }, "listed in config.json, still no key");
+  const kinds = manager([OWN, CLOUD, DOUBAO]).deciderInfo().providers.filter((p) => p.needs_key).map((p) => [p.name, p.needs_key]);
+  assert.deepEqual(kinds, [["doubao-live", "doubao"], ["gemini-live", "gemini-live"]], "the kind Settings opens on");
   assert.deepEqual(lives(manager([OWN, CLOUD, { ...DOUBAO, apiKey: "dk" }])), { "doubao-live": false, "gemini-live": true });
   process.env.OPENSKYDIVE_KEY_DOUBAO_LIVE = "from-the-keychain";
   try { assert.deepEqual(lives(manager([OWN, CLOUD, DOUBAO])), { "doubao-live": false, "gemini-live": true }, "a key the app passes"); }

@@ -27,6 +27,16 @@ internal static class LiveVideoPane
         // Signed in with Mars-Live and no own realtime provider yet: the picker starts on Mars-Live.
         bool NoOwnProvider() => LiveVideo.Services.All(s => LiveVideo.Provider(config, s.Kind) == null);
         if (hostedName != null && !on && NoOwnProvider()) service = LiveVideo.Hosted;
+        // Opened from the menu for a service with no key: start on it, with the hint showing.
+        var asked = LiveVideo.Requested;
+        LiveVideo.Requested = null;
+        if (asked != null)
+        {
+            service = asked;
+            var models = LiveVideo.ServiceOf(service).Models;
+            if (!models.Contains(model)) model = models[0];
+            header.Loaded += (_, _) => header.DispatcherQueue.TryEnqueue(() => header.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0 }));
+        }
         PasswordBox keyBox = new();
         string KeyName() => LiveVideo.Name(config, service);
 
@@ -48,7 +58,7 @@ internal static class LiveVideoPane
             var hidden = new List<UIElement>();
             void ShowNeed()
             {
-                var need = hosted ? hostedName == null : on && keyBox.Password.Length == 0 && !LiveVideo.HasKey(config, service);
+                var need = hosted ? hostedName == null : (on || service == asked) && keyBox.Password.Length == 0 && !LiveVideo.HasKey(config, service);
                 var v = need ? Visibility.Visible : Visibility.Collapsed;
                 hint.Visibility = v;
                 foreach (var e in hidden) e.Visibility = v;
@@ -119,6 +129,7 @@ internal static class LiveVideoPane
             config.LiveOn = on;
             config.LiveService = service;
             config.LiveModel = model;
+            config.LiveAskedKey = asked;
             // Live video is the built-in planner: an "MCP agent only" decider would never run it.
             if (on && config.Decider == "mcp") config.Decider = "local";
         };
