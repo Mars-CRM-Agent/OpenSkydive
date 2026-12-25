@@ -79,6 +79,9 @@ internal static class RelayParts
         };
     }
 
+    /// <summary>src/provider-test.js `reason` codes with a Relay_Fail_ string.</summary>
+    static readonly string[] Reasons = ["key", "model", "endpoint", "quota", "busy", "timeout", "local", "network", "server", "refused"];
+
     /// <summary>What a failed test says, and what to do about it (macOS RelayTestNote).</summary>
     public static UIElement TestNote(RelayTest t, string model)
     {
@@ -88,8 +91,18 @@ internal static class RelayParts
             if (string.IsNullOrEmpty(text)) return;
             s.Children.Add(new TextBlock { Text = text, FontSize = 11, Foreground = new SolidColorBrush(color), TextWrapping = TextWrapping.Wrap, MaxLines = lines });
         }
-        Line(t.Error, WindowChrome.StatusRed);
-        Line(t.Hint, WindowChrome.TextSecondary);
+        // What is wrong and what to do, in the app's language; the server's own reply stays as detail.
+        var worded = t.Reason is { } r && Reasons.Contains(r) ? Loc.T("Relay_Fail_" + r) : null;
+        if (worded is not null)
+        {
+            Line(worded, WindowChrome.StatusRed);
+            Line(t.Error, WindowChrome.TextSecondary, 2);
+        }
+        else
+        {
+            Line(t.Error, WindowChrome.StatusRed);
+            Line(t.Hint, WindowChrome.TextSecondary);
+        }
         if (t.ModelListed == false && t.Models is { Count: > 0 } ids)
             Line(Loc.Format("Relay_NotListed", model, string.Join(", ", ids.Take(12))), WindowChrome.StatusAmber);
         return s;

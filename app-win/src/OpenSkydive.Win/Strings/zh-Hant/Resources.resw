@@ -676,6 +676,16 @@
   <data name="Relay_Remove" xml:space="preserve"><value>移除</value></data>
   <data name="Relay_NoAnswer" xml:space="preserve"><value>OpenSkydive 服務沒有回應。</value></data>
   <data name="Relay_NotListed" xml:space="preserve"><value>此中轉站沒有列出 {0}。它列出的是：{1}</value></data>
+  <data name="Relay_Fail_key" xml:space="preserve"><value>API Key 被拒絕。請檢查 Key 是否正確、是否有這個模型的權限。</value></data>
+  <data name="Relay_Fail_model" xml:space="preserve"><value>伺服器不認得這個模型名稱。請核對「模型」欄位。</value></data>
+  <data name="Relay_Fail_endpoint" xml:space="preserve"><value>這個位址上沒有模型介面。請檢查介面位址（OpenAI 格式一般以 /v1 結尾）。</value></data>
+  <data name="Relay_Fail_quota" xml:space="preserve"><value>額度或餘額已用完。請到服務商處儲值，或換一個 Key。</value></data>
+  <data name="Relay_Fail_busy" xml:space="preserve"><value>伺服器限流了。請等一分鐘再測試。</value></data>
+  <data name="Relay_Fail_timeout" xml:space="preserve"><value>伺服器逾時未回應。請檢查網路或代理後再測試。</value></data>
+  <data name="Relay_Fail_local" xml:space="preserve"><value>本機這個位址沒有服務在執行。請先啟動模型服務。</value></data>
+  <data name="Relay_Fail_network" xml:space="preserve"><value>連不上伺服器。請檢查介面位址、網路或代理。</value></data>
+  <data name="Relay_Fail_server" xml:space="preserve"><value>伺服器本身出錯。請稍後再試，或聯絡服務方。</value></data>
+  <data name="Relay_Fail_refused" xml:space="preserve"><value>伺服器拒絕了這個請求，原因見下方原文。</value></data>
   <data name="Relay_EditTitle" xml:space="preserve"><value>編輯 {0}</value></data>
   <data name="Relay_SheetIntro" xml:space="preserve"><value>任何 OpenAI 格式或 Anthropic 格式的 API：中轉站、閘道或你自己的伺服器。</value></data>
   <data name="Relay_Name" xml:space="preserve"><value>名稱</value></data>

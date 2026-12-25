@@ -853,6 +853,16 @@
 "Unreachable" = "無法連線";
 "The OpenSkydive service did not answer." = "OpenSkydive 服務沒有回應。";
 "This relay does not list %@. It lists: %@" = "此中轉站沒有列出 %1$@。它列出的是：%2$@";
+"The API key was refused. Check the key, and that it may use this model." = "API Key 被拒絕。請檢查 Key 是否正確、是否有這個模型的權限。";
+"The server does not know this model name. Check the model name." = "伺服器不認得這個模型名稱。請核對「模型」欄位。";
+"There is no model API at this address. Check the base URL (the OpenAI format usually ends in /v1)." = "這個位址上沒有模型介面。請檢查介面位址（OpenAI 格式一般以 /v1 結尾）。";
+"The quota or balance is used up. Top up with the provider, or use another key." = "額度或餘額已用完。請到服務商處儲值，或換一個 Key。";
+"The server is rate limiting. Wait a minute and test again." = "伺服器限流了。請等一分鐘再測試。";
+"The server did not answer in time. Check the network or proxy, then test again." = "伺服器逾時未回應。請檢查網路或代理後再測試。";
+"Nothing answers at this address on this computer. Start the model server first." = "本機這個位址沒有服務在執行。請先啟動模型服務。";
+"Cannot reach the server. Check the base URL, the network or the proxy." = "連不上伺服器。請檢查介面位址、網路或代理。";
+"The server had an error of its own. Try again later, or ask its operator." = "伺服器本身出錯。請稍後再試，或聯絡服務方。";
+"The server refused the request. The reply below says why." = "伺服器拒絕了這個請求，原因見下方原文。";
 "Set up a relay (中转站) API for OpenSkydive. Base URL: <BASE_URL>. API key: <API_KEY>. Model: <MODEL>. Use OpenSkydive's MCP tools (its server is http://127.0.0.1:%@/mcp): call execute_action with action_id providers.set and input {name: a short name for this relay, base_url, api_key, model, use: true}. It works for OpenAI-format and Anthropic-format relays: it finds the format by itself (or pass format: openai or anthropic). It saves the relay, tests the connection and switches OpenSkydive to it when the test passes. If the test fails, tell me test.error and test.hint. If test.model_listed is false, show me the names in test.models and ask which one to use. Never repeat the key back to me. Finally call execute_action with action_id providers.list and tell me which provider now serves vision and which one plans." = "請為 OpenSkydive 設定一個中轉站 API。Base URL：<BASE_URL>。API 金鑰：<API_KEY>。模型：<MODEL>。使用 OpenSkydive 的 MCP 工具（服務位址 http://127.0.0.1:%@/mcp）：呼叫 execute_action，action_id 為 providers.set，input 為 {name: 為這個中轉站取的簡短名稱, base_url, api_key, model, use: true}。OpenAI 格式和 Anthropic 格式的中轉站都可以：它會自動辨識格式（也可以傳 format: openai 或 anthropic）。它會儲存中轉站、測試連線，測試通過後將 OpenSkydive 切換過去。如果測試失敗，告訴我 test.error 和 test.hint。如果 test.model_listed 為 false，把 test.models 裡的模型名稱列給我，問我要用哪個。不要把金鑰複述給我。最後呼叫 execute_action，action_id 為 providers.list，告訴我現在哪個供應商負責視覺定位、哪個負責規劃。";
 "The key is kept on this Mac for OpenSkydive only, never in config.json or a log. Coordinates: pixels suits most hosted models; Qwen models answer in norm1000." = "金鑰只儲存在這台 Mac 上供 OpenSkydive 使用，不會寫入 config.json 或記錄檔。座標：多數雲端模型用 pixels；Qwen 模型用 norm1000。";
 "Any OpenAI- or Anthropic-format API: a relay (中转站), a gateway or your own server." = "任何 OpenAI 格式或 Anthropic 格式的 API：中轉站、閘道或你自己的伺服器。";

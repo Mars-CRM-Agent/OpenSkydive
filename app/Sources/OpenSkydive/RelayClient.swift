@@ -40,6 +40,7 @@ struct RelayTest: Decodable, Equatable {
     let reply: String?
     let error: String?
     let hint: String?
+    var reason: String? = nil
     let models: [String]?
     let model_listed: Bool?
     /// The format that answered (with format auto, the one detected) and "bearer" when the key went as a bearer token.
