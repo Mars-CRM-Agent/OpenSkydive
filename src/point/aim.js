@@ -21,7 +21,7 @@ const REDO = "Nothing was drawn. The picture that follows is the user's screen n
  * {refused} of the run; without one, the look keeps it.
  */
 export async function aim(args, { picture, norm = false, take = platformLook(), state = null } = {}) {
-  const { items, problems } = tidyItems(args);
+  const { items, problems } = tidyItems(args, { said: state?.said });
   let base = picture === undefined ? latestLook() : picture?.kind === "look" ? picture.look : await Promise.resolve(picture?.look).catch(() => null);
   const mem = state ?? base ?? {};
   if (problems.length && !(mem.refused > 0)) {
@@ -32,7 +32,8 @@ export async function aim(args, { picture, norm = false, take = platformLook(), 
   const window = picture?.kind === "window" ? picture : null;
   const now = await readLook({ norm: base?.norm ?? norm, take, ...(window ? { frame: window.frame } : base?.frame && { frame: base.frame }) }).then((r) => r.look, () => null);
   if (now) now.frame = window?.frame ?? base?.frame ?? null;
-  const back = async (why) => { mem.refused = (mem.refused ?? 0) + 1; return { error: `error: ${why} ${REDO}`, image: await lookImage(now), look: now }; };
+  // The new picture is read in the planner's own space, also after a window's picture whose look was in pixels.
+  const back = async (why) => { mem.refused = (mem.refused ?? 0) + 1; now.norm = base?.norm || norm; return { error: `error: ${why} ${REDO}${now.norm ? " Coordinates are on a 0-1000 grid of its width and height." : ""}`, image: await lookImage(now), look: now }; };
   if (base && window && !shows(base, window.frame)) base = null;
   let look = base ?? now, list = items;
 

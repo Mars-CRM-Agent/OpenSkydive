@@ -75,7 +75,9 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    Text takes LaTeX or plain maths and shows what a school paper prints (`src/point/mathtext.js`):
    `\sqrt{12}` √12, `\frac{22\pi}{5}` 22π/5, `x^2` x², `y_1` y₁, `\angle BAC` ∠BAC, `\neq` ≠, `\Rightarrow` ⇒,
    `132^\circ` 132°, `\therefore` ∴, `>=` ≥.
-4. **Coordinates**: items are in the picture's pixels (or on the 0-1000 grid that the hosted models answer on).
+4. **Coordinates**: items are in the picture's pixels, or on the 0-1000 grid that the hosted models answer on. A live session
+   answers on that grid whatever it is told, with text sizes in pixels, so it is told the grid (`gridOf` in
+   `src/point/mark-state.js`); only next to OCR lines that quote frame pixels does it answer in those.
    The service maps each shape's centre to the screen and builds the shape there, so a hexagon stays regular
    whatever the picture's scale: macOS screen points with a top-left origin on the main display, Windows
    physical pixels, any display, any scale (`spaceOf`, tests in `test/board.test.js`).

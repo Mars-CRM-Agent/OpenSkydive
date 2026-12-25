@@ -28,7 +28,8 @@ export function fromWindow(items, pic, look) {
   const w = pic.norm ? 1000 : pic.width, h = pic.norm ? 1000 : pic.height, f = pic.frame, d = look.display;
   const nx = look.norm ? 1000 / look.image.width : 1, ny = look.norm ? 1000 / look.image.height : 1, s = look.image.width / d.width;
   const kx = (f.width / w) * s * nx, ky = (f.height / h) * s * ny;
-  return mapItems(items, { fx: (x) => (f.x - d.x) * s * nx + x * kx, fy: (_, y) => (f.y - d.y) * s * ny + y * ky, k: kx, ky });
+  const out = mapItems(items, { fx: (x) => (f.x - d.x) * s * nx + x * kx, fy: (_, y) => (f.y - d.y) * s * ny + y * ky, k: kx, ky });
+  return pic.norm !== "live" ? out : out.map((it, i) => (fin(items[i]?.size) && it.on !== "axes" ? { ...it, size: items[i].size * (f.width / pic.width) * s } : it));
 }
 
 /** Does the look show the place a window's picture was taken from? (another display does not) */

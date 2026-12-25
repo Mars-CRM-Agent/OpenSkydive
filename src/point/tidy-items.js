@@ -12,6 +12,7 @@ const ALIAS = { box: "rect", rectangle: "rect", frame: "rect", square: "rect", r
   note: "text", label: "text", comment: "text", caption: "text", annotation: "text", underscore: "underline", strokes: "polyline", freehand: "polyline", path: "polyline" };
 export const kindOf = (v) => { const k = typeof v === "string" ? v.trim().toLowerCase() : null; return k ? (KINDS.includes(k) ? k : ALIAS[k] ?? null) : null; };
 const NUMERIC = ["x", "y", "w", "h", "r", "rx", "ry", "x1", "y1", "x2", "y2", "size", "width", "height", "unit"];
+const ARROW = /箭头|箭頭|\barrow\b/i;
 const LONG_LABEL = 14; // letters: a longer label of a shape is a note, laid out as text beside it
 
 /** "12" and "12.5" are numbers; [x, y] given as {x, y} is a pair; {axes: {...}} and {text: {...}} are flat. */
@@ -56,6 +57,8 @@ function rect(it) {
 }
 
 function stroke(it, kind) {
+  const pts = Array.isArray(it.points) ? it.points.filter(pair) : [];
+  if (!(pair(it.from) && pair(it.to)) && pts.length >= 2) { const { points, ...rest } = it; return { ...rest, from: pts[0], to: pts.at(-1) }; }
   if (pair(it.from) && pair(it.to)) return it;
   if (!fin(it.x) || !fin(it.y)) return it;
   const w = fin(it.w) && it.w > 0 ? it.w : null;
@@ -71,7 +74,7 @@ const words = (v) => (typeof v === "string" ? v.trim() : "");
  * neither what to draw nor where. Words given as a label of a shape that shows none, or for the whole call, become a
  * text item with beside: the item it belongs to, placed in free space (place-note.js).
  */
-export function tidyItems(args) {
+export function tidyItems(args, { said = "" } = {}) {
   const problems = [], items = [], notes = [];
   const list = flatItems(Array.isArray(args?.items) ? args.items : []);
   list.forEach((raw, i) => {
@@ -93,6 +96,9 @@ export function tidyItems(args) {
     }
     items.push(it);
   });
+  // One plain line where the user asked for an arrow is that arrow without its head.
+  const lines = items.filter((it) => it.type === "line" && it.on !== "axes");
+  if (lines.length === 1 && (kindOf(args.shape) === "arrow" || ARROW.test(said)) && !items.some((it) => it.type === "arrow")) lines[0].type = "arrow";
   // The call's own label says what the marks mean; it used to be read only for a mark without items.
   const whole = words(args?.label);
   if (whole && items.length && ![...items, ...notes].some((it) => words(it.text).includes(whole))) notes.push({ type: "text", text: whole, beside: Math.max(0, items.findIndex((it) => it.type !== "text")) });

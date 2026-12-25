@@ -1,0 +1,37 @@
+// Where an arrow to printed words starts and ends, in picture pixels. Planners give a tail that lies on the words
+// themselves, or on the lines around them: the arrow then covers what it points at, and a short one reads as a stray
+// stroke (macOS, 2026-12-25). The tip goes to the edge of the words, and the tail to a side where nothing is printed.
+const LONG = 72; // the length of an arrow whose own tail cannot stay
+
+const within = (b, x, y, m = 0) => x >= b.x - m && x <= b.x + b.w + m && y >= b.y - m && y <= b.y + b.h + m;
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+
+/** Of 24 spots along a stroke, how many lie on print; a spot outside the window counts as well. */
+function crossed(tail, tip, print, win) {
+  let n = 0;
+  for (let i = 0; i < 24; i++) {
+    const x = tail[0] + ((tip[0] - tail[0]) * i) / 24, y = tail[1] + ((tip[1] - tail[1]) * i) / 24;
+    if ((win && !within(win, x, y, -4)) || print.some((b) => within(b, x, y, 2))) n++;
+  }
+  return n;
+}
+
+/**
+ * {tail, tip} of an arrow to the words `hit` {x, y, w, h}. tail: the planner's own, or null; at: the spot it pointed at,
+ * kept when the words are a whole line of which it meant one place. print: the printed words' boxes; win: the window.
+ */
+export function arrowTo(hit, { tail = null, at = null, print = [], win = null } = {}) {
+  const mx = clamp(at?.[0] ?? hit.x + Math.min(hit.w / 2, 60), hit.x, hit.x + hit.w), my = hit.y + hit.h / 2, d = LONG * 0.7, x1 = hit.x + hit.w, y1 = hit.y + hit.h;
+  const tipFrom = (t) => {
+    const x = clamp(t[0], hit.x, x1), y = clamp(t[1], hit.y, y1), tx = at && t[1] !== y ? mx : x, len = Math.hypot(tx - t[0], y - t[1]) || 1;
+    return [tx - ((tx - t[0]) / len) * 5, y - ((y - t[1]) / len) * 5];
+  };
+  const beside = (x) => !at || Math.abs(at[0] - x) <= 80;
+  const spots = [
+    ...(tail && !within(hit, ...tail, 24) ? [tail] : []),
+    ...(beside(x1) ? [[x1 + LONG, my]] : []), ...(beside(hit.x) ? [[hit.x - LONG, my]] : []),
+    [mx - d, y1 + d], [mx + d, y1 + d], [mx - d, hit.y - d], [mx + d, hit.y - d],
+  ];
+  const best = spots.map((t) => ({ tail: t, tip: tipFrom(t) })).map((a) => ({ ...a, n: crossed(a.tail, a.tip, print, win) })).sort((a, b) => a.n - b.n)[0];
+  return { tail: best.tail, tip: best.tip };
+}

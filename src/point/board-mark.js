@@ -49,7 +49,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const { look } = aimed;
   look?.words?.();
   args.items = aimed.items;
-  const sp = spaceOf(look, { norm: !!look?.norm, dpi: look?.dpi ?? (os === "win32" ? 1.5 : 1) });
+  const sp = spaceOf(look, { norm: look?.norm, dpi: look?.dpi ?? (os === "win32" ? 1.5 : 1) });
   // Circles and underlines onto the printed words they mean (snap.js), in the items' own space.
   const w0 = Date.now(), words = look?.ocr ? await Promise.race([look.ocr, new Promise((r) => setTimeout(r, OCR_WAIT_MS, null))]) : null, ocrWait = Date.now() - w0;
   const kx = look?.norm ? 1000 / look.image.width : 1, ky = look?.norm ? 1000 / look.image.height : 1;

@@ -1,0 +1,67 @@
+// The space a planner writes places in (src/point/mark-state.js gridOf) and where an arrow goes (src/point/arrow-tail.js).
+// A live session answers on a 0-1000 grid whatever it is told; read as pixels, its marks landed too far left and up.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { arrowTo } from "../src/point/arrow-tail.js";
+import { spaceOf } from "../src/point/board.js";
+import { lookText, readLook } from "../src/point/look.js";
+import { markScreen } from "../src/point/mark.js";
+import { gridOf } from "../src/point/mark-state.js";
+import { fromWindow } from "../src/point/picture.js";
+import { tidyItems } from "../src/point/tidy-items.js";
+import { RealtimeBrain } from "../src/agent/realtime.js";
+import { encodePng } from "../src/executor/native/png.js";
+
+const png = encodePng({ width: 1600, height: 1000, data: Buffer.alloc(1600 * 1000 * 4, 255) });
+const take = async () => ({ display: { x: 0, y: 0, width: 1600, height: 1000 }, dpi: 1, window: { id: 5, pid: 9, owner: "Page", title: "", x: 0, y: 0, width: 1600, height: 1000 }, png });
+const LINE = { x: 320, y: 400, w: 480, h: 20 };
+const ocr = async () => [{ text: "the shop opens at nine", tokens: [["the shop opens at nine", LINE.x, LINE.y, LINE.w, LINE.h]] }];
+const draw = async (items, norm, args = {}) => {
+  const events = [], { look } = await readLook({ take, ocr, norm }); look.words();
+  await markScreen({ args: { items, ...args }, emit: (e) => events.push(e), take, picture: { kind: "look", look }, norm, state: { refused: 0, fixes: 0 } });
+  return events[0]?.board;
+};
+
+test("a live session's planner is on the grid, a hosted one as its account says, others in pixels", () => {
+  const live = new RealtimeBrain({ name: "live", model: "m", realtime: "mars-live", baseUrl: "wss://x" });
+  assert.equal(gridOf({ brain: live, shots: { norm: false } }), "live");
+  assert.equal(gridOf({ brain: {}, shots: { norm: true } }), true);
+  assert.equal(gridOf({ brain: {}, shots: { norm: false } }), false);
+});
+
+test("a live session's box lands on the grid's place, and its letters keep their size", async () => {
+  const board = await draw([{ type: "rect", x: 500, y: 600, w: 100, h: 100 }, { type: "text", text: "note", x: 500, y: 750, size: 18 }], "live");
+  const xs = board.paths[0].pts.map((p) => p[0]), ys = board.paths[0].pts.map((p) => p[1]);
+  assert.deepEqual([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)].map(Math.round), [800, 960, 600, 700]);
+  assert.equal(board.texts[0].size, 18);
+  assert.equal(spaceOf({ display: { x: 0, y: 0, width: 1600 }, image: { width: 1600, height: 1000 } }, { norm: true }).nt, 1.6, "a hosted planner's sizes stay as they were");
+});
+
+test("the picture tells its space, and a window's picture is read in it", async () => {
+  const { look } = await readLook({ take, ocr, norm: "live" });
+  assert.match(lookText(look), /0-1000 grid .* w, h and r are on that grid too, only size is in pixels/);
+  const pic = { norm: "live", width: 1200, height: 800, frame: { x: 100, y: 100, width: 600, height: 400 } };
+  const [it] = fromWindow([{ type: "text", x: 500, y: 500, size: 16, text: "a" }], pic, { ...look, norm: false });
+  assert.deepEqual([it.x, it.y, it.size], [400, 300, 8]);
+});
+
+test("an arrow given as points or as a plain line is an arrow", () => {
+  assert.deepEqual(tidyItems({ items: [{ type: "arrow", points: [[10, 10], [60, 20]] }] }).items[0], { type: "arrow", from: [10, 10], to: [60, 20] });
+  assert.equal(tidyItems({ items: [{ type: "line", from: [1, 1], to: [90, 90] }] }, { said: "画个箭头指向标题" }).items[0].type, "arrow");
+  assert.equal(tidyItems({ items: [{ type: "line", from: [1, 1], to: [90, 90] }] }, { said: "画一条线" }).items[0].type, "line");
+});
+
+test("an arrow drawn along the words it points at starts beside them, not on them", async () => {
+  // Grid 280,410 -> 200,410: over the line, pointing at its start.
+  const board = await draw([{ type: "arrow", from: [280, 410], to: [200, 410] }], "live"), pts = board.paths[0].pts, [tail, tip] = [pts[0], pts.at(-1)];
+  assert.ok(tail[0] < LINE.x - 40, `tail ${tail}`);
+  assert.ok(tip[0] <= LINE.x && LINE.x - tip[0] < 12 && tip[0] > tail[0], `tip ${tip}`);
+});
+
+test("an arrow keeps a good tail, leaves printed lines alone, and one to a picture is untouched", async () => {
+  assert.deepEqual(arrowTo(LINE, { tail: [900, 300], print: [LINE] }).tail, [900, 300]);
+  const above = { x: 0, y: 370, w: 1600, h: 20 }, a = arrowTo(LINE, { tail: [500, 340], print: [LINE, above], win: { x: 0, y: 0, w: 1600, h: 1000 } });
+  assert.ok(a.tail[1] >= LINE.y, "not through the line above");
+  const board = await draw([{ type: "arrow", from: [700, 700], to: [600, 600] }], "live");
+  assert.deepEqual(board.paths[0].pts[0].map(Math.round), [1120, 700]);
+});

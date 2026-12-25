@@ -2,6 +2,7 @@
 // printed words), the mark goes to where the page really shows them; without, a box that cuts through a printed line
 // takes the whole line in, and a mark given as one spot takes the printed line at that spot. ocr: the look's lines
 // [{tokens: [[text, x, y, w, h], ...]}] in picture pixels; to / from convert between those and the items' space.
+import { arrowTo } from "./arrow-tail.js";
 import { findText, readingOrder } from "./snap.js";
 
 const fin = Number.isFinite;
@@ -31,7 +32,7 @@ export function snapMarks(items, ocr, { kind = null, toX = (v) => v, toY = toX, 
     return at ? all.sort((a, b) => away(a, ...at) - away(b, ...at))[0] : all[0];
   };
   const rowAt = (x, y) => { const r = rows.map((b) => ({ b, d: away(b, x, y) })).sort((a, b) => a.d - b.d)[0]; return r && r.d <= NEAR ? r.b : null; };
-  const tokens = lines.flatMap((l) => l.tokens);
+  const tokens = lines.flatMap((l) => l.tokens), print = lines.map((l) => boxOf(l.tokens));
   // Round the words with a little room, but not through the words beside them on the line.
   const framed = (it, b) => {
     const beside = tokens.filter((t) => Math.min(t[2] + t[4], b.y + b.h) - Math.max(t[2], b.y) > 0.5 * Math.min(t[4], b.h));
@@ -69,14 +70,15 @@ export function snapMarks(items, ocr, { kind = null, toX = (v) => v, toY = toX, 
       snapped.push(i);
       return { ...rest, x: toX(all.x), y: toY(all.y), w: toX(all.w), h: toY(all.h) };
     }
-    if (it.type === "arrow" && text) {
-      const hit = find(text, pair(it.to) ? [fromX(it.to[0]), fromY(it.to[1])] : null);
-      if (!hit) { if (!pair(it.to)) lost.push(i); return rest; }
-      const start = pair(it.from) ? [fromX(it.from[0]), fromY(it.from[1])] : [hit.x - 60, hit.y + hit.h + 60];
-      const tail = away(hit, ...start) < 24 ? [hit.x - 60, hit.y + hit.h + 60] : start;
-      const tip = [Math.min(Math.max(tail[0], hit.x), hit.x + hit.w), Math.min(Math.max(tail[1], hit.y), hit.y + hit.h)], d = Math.hypot(tip[0] - tail[0], tip[1] - tail[1]) || 1;
+    if (it.type === "arrow" && (text || (pair(it.from) && pair(it.to)))) {
+      const tip = pair(it.to) ? [fromX(it.to[0]), fromY(it.to[1])] : null, tail = pair(it.from) ? [fromX(it.from[0]), fromY(it.from[1])] : null;
+      const hit = text ? find(text, tip) : rowAt(...tip);
+      if (!hit) { if (!tip) lost.push(i); return rest; }
+      // An arrow that names no words is changed only when it lies on print: it may point at a picture near them.
+      if (!text && !(away(hit, ...tail) < 24 || away(hit, ...tip) === 0)) return rest;
+      const a = arrowTo(hit, { tail, at: text ? null : tip, print, win });
       snapped.push(i);
-      return { ...rest, from: [toX(tail[0]), toY(tail[1])], to: [toX(tip[0] - ((tip[0] - tail[0]) / d) * 5), toY(tip[1] - ((tip[1] - tail[1]) / d) * 5)] };
+      return { ...rest, from: [toX(a.tail[0]), toY(a.tail[1])], to: [toX(a.tip[0]), toY(a.tip[1])] };
     }
     // A line that names printed words is an underline of them; snap.js puts it there.
     if (it.type === "line" && text) return { ...rest, type: "underline" };

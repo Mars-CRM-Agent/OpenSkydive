@@ -9,7 +9,7 @@ import { platformLook, readLook } from "./look.js";
 import { markOut, markScreen, wantsMark } from "./mark.js";
 import { boardLook } from "./board-mark.js";
 import { classicToItem, MARK_FIRST } from "./page-mark.js";
-import { dropMarkState, markState, noteLook } from "./mark-state.js";
+import { dropMarkState, gridOf, markState, noteLook } from "./mark-state.js";
 
 /** May this run draw on the screen? Its words ask for it, it carries point shots, or it follows a request that did (runs.js). */
 export const marks = (run) => !!run.context?.point?.batch || !!run.context?.marked || wantsMark(run.saidMessages());
@@ -20,7 +20,7 @@ export async function noteWindow(run, app, image, text) {
   const quoted = /on-device OCR of a (\d+)x(\d+) frame/.exec(text ?? ""), size = image ? imageSize(image) : quoted ? { width: +quoted[1], height: +quoted[2] } : null;
   const frame = size ? await Promise.resolve(run.rt?.engine?.x?.windowFrame?.(app)).catch(() => null) : null;
   if (!(frame?.width > 0 && frame.height > 0)) return;
-  const norm = !!run.shots?.norm && !quoted;
+  const norm = !quoted && gridOf(run);
   // Taken now, read later: the page may scroll while the planner thinks (aim.js follow).
   const look = readLook({ norm: false, frame, take: run.take ?? platformLook() }).then((r) => { r.look.frame = frame; r.look.words(); return r.look; }, () => null);
   markState(run).picture = { kind: "window", app, width: size.width, height: size.height, frame, norm, look };
@@ -32,7 +32,7 @@ export async function runMark(run, args) {
   st.said = run.saidMessages().at(-1)?.content; // the words of this request, for the print they name (quoted.js)
   if (classic?.error && !(st.refused > 0)) {
     st.refused = 1;
-    const seen = await boardLook({ norm: !!run.shots?.norm, ...(run.take && { take: run.take }) });
+    const seen = await boardLook({ norm: gridOf(run), ...(run.take && { take: run.take }) });
     if (seen.image) noteLook(run);
     return { text: `error: nothing was drawn: ${classic.error}${seen.image ? ` The picture that follows is the user's screen now.${MARK_FIRST}` : ""}`, ...(seen.image && { image: seen.image }) };
   }
@@ -40,7 +40,7 @@ export async function runMark(run, args) {
   const items = Array.isArray(args.items) && args.items.length > 0;
   // A picture drawn on the bare screen (screen-draw.js) reads no page: its coordinates are the screen's.
   const picture = run.context?.screenDraw ? undefined : st.picture;
-  const r = markOut(await markScreen({ args, context: run.context, emit: run.emit, points: run.rt.points, picture, state: st, ...(run.take && { take: run.take }) }));
+  const r = markOut(await markScreen({ args, context: run.context, emit: run.emit, norm: gridOf(run), points: run.rt.points, picture, state: st, ...(run.take && { take: run.take }) }));
   if (classic?.error) st.last = { drawn: true, texts: 0, left: [`the mark is in the wrong place: ${classic.error}`] };
   if (args.look === true && !items && r.image) noteLook(run);
   if (st.sent) { noteLook(run, st.sent); st.sent = null; }

@@ -44,6 +44,7 @@ export class RealtimeBrain {
     this.modality = cfg.responseModality ?? "AUDIO";
     this.url = cfg.baseUrl || URL_BASE; // the app may store an empty baseUrl
     this.hosted = cfg.realtime === "mars-live";
+    this.grid = true; // writes places on a picture on a 0-1000 grid, told pixels or not (point/mark-state.js gridOf)
     this.speech = cfg.speech ?? null; // agent.voice {name, pace} (voiceconf.js)
     this.ws = null;
     this.sent = 0; // messages already in the session

@@ -99,8 +99,8 @@ export function shapeStrokes(shape, x, y, r) {
  * context.screenDraw (a picture on the screen itself, runs.js): a freehand figure is centred on the display under
  * the pointer, scaled to fit (screen-draw.js fitFigure), and stays the longest time. display: test seam.
  */
-export async function markScreen({ args = {}, context = null, emit, points = null, os = platform.name, take, display = displayAt, picture, state }) {
-  const board = await boardCall(args, emit, { os, norm: !!context?.board?.norm, take, picture, state }); // picture, state: aim.js // take: the screen capture (test seam)
+export async function markScreen({ args = {}, context = null, emit, points = null, os = platform.name, take, display = displayAt, picture, state, norm = context?.board?.norm ?? false }) {
+  const board = await boardCall(args, emit, { os, norm, take, picture, state }); // picture, state: aim.js // take: the screen capture (test seam)
   if (board) return board;
   let strokes = cleanStrokes(args.strokes);
   let relative = args.relative === true;

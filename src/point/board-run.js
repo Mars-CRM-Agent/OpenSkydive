@@ -1,12 +1,12 @@
 // A built-in run on a board request ("做这张试卷", "讲一下第12题", "solve this page", board-words.js) starts with a look
 // of the screen (look.js), sent with the instruction: the planner reads the page and writes on it in its first
 // turn, one model turn fewer than calling mark_screen look itself. The run's context remembers the coordinate
-// space its planner answers in (norm: the hosted 0-1000 models), which mark_screen's items then use.
+// space its planner answers in (norm: mark-state.js gridOf), which mark_screen's items then use.
 import { boardLook } from "./board-mark.js";
 import { CLEAR_EVENT } from "./board-clear.js";
 import { wantsBoard } from "./board-words.js";
 import { imageSize } from "../vision/grounding.js";
-import { noteLook } from "./mark-state.js";
+import { gridOf, noteLook } from "./mark-state.js";
 import { fixesMark, MARK_FIRST, marksPage } from "./page-mark.js";
 
 export const BOARD_NOTE = `
@@ -26,7 +26,7 @@ Writing on the user's screen (a page to solve, a question to explain, working or
 export async function boardFirst(run) {
   const board = wantsBoard(run.saidMessages()), said = run.saidMessages().at(-1)?.content;
   if (!board && (run.context?.point?.batch || run.context?.screenDraw || !(marksPage(said) || (run.context?.marked && fixesMark(said))))) return;
-  const norm = !!run.shots?.norm;
+  const norm = gridOf(run);
   run.context = { ...run.context, board: { norm } };
   if (board) guardDrawn(run);
   run.status?.("planning", "looking at the screen");
