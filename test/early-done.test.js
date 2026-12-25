@@ -45,8 +45,11 @@ test("it is sent back once: a second answer with no tool call goes to the usual 
 });
 
 test("a take that only opens the app ends on its first answer: no extra model call", async () => {
-  for (const words of ["打开访达", "打开访达。", "帮我打开一下访达吧", "open Finder"]) {
-    const { res, brain } = await run(words, [{ text: "访达已打开。" }]);
+  const [app, wordsList, reply] = process.platform === "win32"
+    ? ["Notepad", ["打开记事本", "打开记事本。", "帮我打开一下记事本吧", "open Notepad"], "记事本已打开。"]
+    : ["Finder", ["打开访达", "打开访达。", "帮我打开一下访达吧", "open Finder"], "访达已打开。"];
+  for (const words of wordsList) {
+    const { res, brain } = await run(words, [{ text: reply }], { early: app });
     assert.equal(brain.requests.length, 1, words);
     assert.equal(res.ok, true, words);
   }
