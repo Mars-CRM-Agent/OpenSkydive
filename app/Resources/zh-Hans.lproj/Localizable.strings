@@ -269,6 +269,8 @@
 "No microphone is available on this Mac" = "此 Mac 上没有可用的麦克风";
 "Doubao voice needs an App ID and Access Token in Settings" = "豆包语音需要在“设置”中填写 App ID 和 Access Token";
 "Doubao error %@: %@" = "豆包错误 %1$@：%2$@";
+"Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice." = "豆包没有接受密钥：新版控制台只填 API Key，App ID 留空；旧版填 App ID 和 Access Token。也可以改用 Mars 语音。";
+"Doubao accepted the key, but its project hasn't activated Doubao streaming ASR 2.0 (hourly), or is out of quota or overdue. Or switch to Mars Voice." = "豆包密钥有效，但所在项目没有开通「豆包流式语音识别模型2.0 小时版」，或额度用完、欠费。也可以改用 Mars 语音。";
 "Voice input keeps stopping" = "语音输入不断中断";
 "Listening · Doubao (Volcengine)" = "聆听中 · 豆包（火山引擎）";
 "Listening in %@ · on this Mac" = "正在以%@聆听 · 在这台 Mac 上";
@@ -960,6 +962,7 @@
 "%@ credits were refunded." = "已退还 %@ 积分。";
 "Today's refund limit is reached, so these credits stay charged." = "今日退还额度已用完，这些积分不退还。";
 "The refund could not be made right now." = "暂时无法退还积分。";
+"Sign in to get credits refunded for unfinished tasks — new accounts also get a 30-day free trial with 2,000 credits." = "登录后，没完成的任务会退还积分，新账号还可获得 30 天 2,000 积分免费试用。";
 "Details: %@" = "详情：%@";
 
 /* Free credits without signing in (CreditsStrip, AgentClient) */

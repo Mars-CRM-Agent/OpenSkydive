@@ -200,8 +200,8 @@ export class DelegateRun {
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
         : name === "mark_screen" ? await this.markScreen(args)
-        : together ? await actTogether(together.plans, (plan, cursor) => this.rt.call("act", plan, CLIENT, { signal, onStep: (s) => this.onStep(s, cursor) }))
-          : await this.rt.call(name, args, CLIENT, { signal, onStep: (s) => this.onStep(s) });
+        : together ? await actTogether(together.plans, (plan, cursor) => this.rt.call("act", plan, CLIENT, { signal, scope: `delegate:${this.id}`, onStep: (s) => this.onStep(s, cursor) }))
+          : await this.rt.call(name, args, CLIENT, { signal, scope: `delegate:${this.id}`, onStep: (s) => this.onStep(s) });
     } catch (e) {
       result = text(`error: ${e.message}`, true);
     } finally { this.ctls.delete(ctl); }

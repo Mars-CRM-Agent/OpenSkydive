@@ -69,14 +69,22 @@ export class VoiceOut {
     const said = voiceOf(v);
     let g = this.gens.get(run);
     if (!g) {
-      g = { gen: 1, open: false, line: null, prev: "", muted: false, audio: false, said: "" };
+      g = { gen: 1, open: false, line: null, prev: "", muted: false, audio: false, said: "", filling: null, filled: false, flushed: new Set() };
       this.gens.set(run, g);
       if (this.gens.size > 20) this.gens.delete(this.gens.keys().next().value);
     }
-    if (said.flush && g.open) { this.cast({ type: "voice", run_id: run, gen: g.gen, flush: said.flush }); this.next(g); }
+    if (said.flush) {
+      if (g.filling != null) {
+        g.flushed.add(g.filling);
+        if (g.filled) this.cast({ type: "voice", run_id: run, gen: g.filling, flush: said.flush });
+        g.filling = null; g.filled = false;
+      }
+      if (g.open) { this.cast({ type: "voice", run_id: run, gen: g.gen, flush: said.flush }); this.next(g, { remember: false }); }
+    }
     if (g.muted) { if (said.done) this.next(g); return; }
     for (const a of said.audio) {
       g.open = g.audio = true;
+      this.plays(g, g.line, a.data, a.rate);
       this.cast({ type: "voice", run_id: run, gen: g.gen, audio: a.data, rate: a.rate });
     }
     if (said.text) {
@@ -91,6 +99,7 @@ export class VoiceOut {
     if (live && said.ended && g.said.trim() && !g.audio && !g.muted) {
       // The fill-in keeps this generation's number; the live voice goes on in the next one, so the two never mix.
       const text = g.said.trim(), gen = g.gen;
+      g.filling = gen; g.filled = false;
       this.next(g);
       this.unvoiced?.(run, text, gen);
       return;
@@ -99,7 +108,29 @@ export class VoiceOut {
   }
 
   /** Audio spoken for a live generation that came without it (tts.js), cast under that generation's number. */
-  fill(run, gen, data, rate = 24000) { this.cast({ type: "voice", run_id: run, gen, audio: data, rate }); }
+  fill(run, gen, data, rate = 24000) {
+    const g = this.gens.get(run);
+    if (g?.flushed.has(gen)) return false;
+    if (g) {
+      if (g.filling === gen) g.filled = true;
+      this.plays(g, g.last, data, rate);
+    }
+    this.cast({ type: "voice", run_id: run, gen, audio: data, rate });
+    return true;
+  }
+
+  /** True when a generation was interrupted or cancelled before its fill-in finished. */
+  isFlushed(run, gen) { return !!this.gens.get(run)?.flushed.has(gen); }
+
+  // An echo line counts from when its audio stops playing, not from when its words arrived: the words come first
+  // and the audio faster than it plays, so each chunk adds its length to the generation's end (g.ends). A spoken
+  // answer of 7.3 s was heard whole by the microphone and its take reached the intent check 5 s after it ended,
+  // past the app's own echo window (2026-12-24, run d43f89a2): it ran as a new task.
+  plays(g, line, data, rate) {
+    const ms = (Buffer.byteLength(String(data), "base64") / 2 / (rate || 24000)) * 1000;
+    g.ends = Math.max(g.ends ?? 0, this.now()) + ms;
+    if (line) line.at = Math.max(line.at, g.ends);
+  }
 
   /** Would a line of these words be muted as a repeat of the run's last one? tts.js then does not request it. */
   wouldRepeat(run, text) { const g = this.gens.get(run); return !!g && !g.open && repeats(g.prev, text); }
@@ -108,17 +139,22 @@ export class VoiceOut {
    * is null), while a spoken answer line (tts.js) still counts on from the run's last generation. */
   end(run) { const g = this.gens.get(run); if (g?.open) this.next(g); }
 
-  next(g) { if (g.line?.text.trim() && !g.muted) g.prev = g.line.text; g.gen++; g.open = g.audio = false; g.line = null; g.muted = false; g.said = ""; }
+  next(g, { remember = true } = {}) {
+    if (remember && g.line?.text.trim() && !g.muted) g.prev = g.line.text;
+    g.last = g.line ?? g.last;
+    g.gen++; g.open = g.audio = false; g.line = null; g.muted = false; g.said = "";
+    if (g.flushed.size > 20) g.flushed.clear();
+  }
 
   // The generation's words so far, as one echo line that grows while it speaks.
   echo(g, text) {
     if (!g.line) {
-      g.line = { at: this.now(), text: "" };
+      g.line = { at: Math.max(this.now(), g.ends ?? 0), text: "" };
       this.voiced.push(g.line);
       this.voiced.splice(0, this.voiced.length - ECHO_LINES);
     }
     g.line.text += text;
-    g.line.at = this.now();
+    g.line.at = Math.max(g.line.at, this.now());
   }
 
   /** Keeps a voice event a few seconds, for an app whose GET /events opens just after (a cold start's first run). */
@@ -131,7 +167,7 @@ export class VoiceOut {
   /** The voice events of the last RECENT_MS: a fresh connection (no Last-Event-ID) hears them; a reconnect does not. */
   recent() { const since = this.now() - RECENT_MS; return this.sent.filter((s) => s.at >= since).map((s) => s.ev); }
 
-  /** What the apps may be saying aloud now: lines spoken in the last `ms` (voicecmd.js isEcho). */
+  /** What the apps may be saying aloud now: lines still playing or done less than `ms` ago (voicecmd.js isEcho). */
   lately(ms = 15_000) {
     const since = this.now() - ms;
     return this.voiced.filter((v) => v.at >= since && v.text.trim()).map((v) => v.text.trim());

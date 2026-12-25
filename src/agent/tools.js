@@ -13,6 +13,8 @@ import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./apps
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
 import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
+import { drawTarget, wantsScreenDraw } from "../point/screen-draw.js";
+export { drawTarget, screenDrawNote } from "../point/screen-draw.js";
 import { hiddenNativeTools, isNativeTool, nativeTools } from "./native-tools/index.js";
 
 // Shared with the channel tool of the same name (channel.js), so every decider reads one rule.
@@ -35,6 +37,8 @@ const KEYS_SEQ = { type: "array", items: { type: "string" }, description: "Optio
 const TO = { type: "string", description: "In a chat app (QQ, Telegram, Slack…), the contact or group a message is for, exactly as the chat shows its name; typing into a message box is refused without it or when another chat is open. Leave it out when typing into a search box." };
 
 /** The system's words in the prompts and tool descriptions: macOS and cmd+ on the Mac, Windows and ctrl+ on Windows. */
+const WINDOW = { type: "string", description: "WeChat on a Mac only: the exact title of a chat's own window (observe lists them), so the keys go to that chat even when WeChat blocks screenshots" };
+
 export function osWords(os = platform.name) {
   return os === "win32"
     ? { os: "Windows", mod: "ctrl", keys: "ctrl+a, ctrl+c", close: "Use it instead of press_key ctrl+w or alt+f4.", browser: "Edge",
@@ -53,10 +57,10 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
     "For a pop-up or menu button element, option is the title of the menu item to choose (one call opens the menu and picks it); clicking one without option answers its menu's items. " +
     "double true double-clicks: it opens an item in a list (a file) or adds an item from a library (an action into a shortcut) where a single click only selects it.",
     { app: APP, element: { type: "integer" }, description: { type: "string" }, x: { type: "number" }, y: { type: "number" }, option: { type: "string" }, double: { type: "boolean" } }, ["app"]),
-  fn("type_text", "Type text into the focused field of the app (the field you clicked last). A tab (\\t) in text presses Tab and a newline (\\n) presses Return.", { app: APP, text: { type: "string" }, to: TO }, ["app", "text"]),
+  fn("type_text", "Type text into the focused field of the app (the field you clicked last). A tab (\\t) in text presses Tab and a newline (\\n) presses Return.", { app: APP, text: { type: "string" }, to: TO, ...(os !== "win32" && { window: WINDOW }) }, ["app", "text"]),
   fn("fill_password", "Fill the focused password field with the password the user saved for site in the system's password store (Keychain, or Credential Manager on Windows). The password never reaches you. Click the password field first. Never ask the user for a password.",
     { app: APP, site: { type: "string", description: "The address the password is saved under, e.g. github.com" }, account: { type: "string", description: "The user name, when the user saved several for the site" } }, ["app", "site"]),
-  fn("press_key", `Press one key or chord, e.g. Return, Escape, Tab, ${w.keys}, or a sequence via keys.`, { app: APP, key: { type: "string" }, keys: KEYS_SEQ, repeat: REPEAT }, ["app"]),
+  fn("press_key", `Press one key or chord, e.g. Return, Escape, Tab, ${w.keys}, or a sequence via keys.`, { app: APP, key: { type: "string" }, keys: KEYS_SEQ, repeat: REPEAT, ...(os !== "win32" && { window: WINDOW }) }, ["app"]),
   fn("scroll", "Scroll an element (index) in a direction by pages.",
     { app: APP, element: { type: "integer" }, direction: { type: "string", enum: ["up", "down", "left", "right"] }, pages: { type: "number" } }, ["app", "element", "direction"]),
   fn("wait_for", "Wait until the app shows text (contains), stops showing text (gone), or a yes/no question about the screen becomes yes (question).",
@@ -87,9 +91,10 @@ export const AGENT_TOOLS = agentTools();
 const FRONT = /前台|切到|切换到|切回|调出|置顶|\b(front|foreground|switch to|bring up|activate|focus)\b/i;
 export const wantsFront = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && FRONT.test(m.content));
 // draw also moves the pointer and the front app, and needs a planner that can design a figure as
-// coordinates: it exists once the user asked for a picture and only for such a planner (canDraw).
+// coordinates: it exists once the user asked for a picture and only for such a planner (canDraw). A picture on
+// the screen itself ("在我屏幕上画…") is a mark_screen drawing instead (point/screen-draw.js).
 const DRAW = /画|绘|涂鸦|素描|\b(draw|drawing|sketch|paint|doodle)\b/i;
-export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content));
+export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content)) && !wantsScreenDraw(messages);
 // quit_app closes every window and tab of an app, so it exists once the user asked to close or quit
 // something, and only where the executor can quit (macOS).
 const QUIT = /关(闭|掉|了|上|一下)|退出|關(閉|掉|了|上)|\b(close|quit|exit)\b/i;
@@ -98,11 +103,14 @@ export const wantsQuit = (messages) => messages.some((m) => m.role === "user" &&
 const SETTINGS = /设置|設定|偏好|配置|\b(settings?|preferences|prefs|config(uration)?)\b/i;
 export const wantsSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && SETTINGS.test(m.content));
 // shots: the run carries point shots (context.point), so forward_points and mark_screen are offered whatever the words.
-export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false, shots = false } = {}) {
-  const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && (drawing || wantsDraw(messages)) ? [] : ["draw"]),
+// screenDraw: the run draws on the screen (context.screenDraw, from the thread's words): mark_screen, never draw,
+// until the run's own words name an app to draw in.
+export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false, shots = false, screenDraw = false } = {}) {
+  const onScreen = screenDraw ? drawTarget(messages.filter((m) => m.role === "user").map((m) => m.content)) !== "canvas" : wantsScreenDraw(messages);
+  const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && !onScreen && (drawing || wantsDraw(messages)) ? [] : ["draw"]),
     ...(wantsSettings(messages) ? [] : ["open_settings"]), ...(wantsResize(messages) ? [] : ["resize_bar"]),
     ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"]), ...(shots || wantsForward(messages) ? [] : ["forward_points"]),
-    ...(shots || wantsMark(messages) ? [] : ["mark_screen"]),
+    ...(shots || onScreen || wantsMark(messages) ? [] : ["mark_screen"]),
     ...hiddenNativeTools(messages, platform.name)]);
   return AGENT_TOOLS.filter((t) => !hide.has(t.function.name));
 }
@@ -167,7 +175,7 @@ export function toPlan(name, a = {}) {
   if (name === "mark_screen") return { mark: a };
   if (isNativeTool(name)) return { native: { name, args: a } };
   if (!str(a.app)) return { error: "app is required" };
-  const app = a.app;
+  const app = a.app, aim = str(a.window) && { window: a.window };
   switch (name) {
     case "observe": return { observe: { app, screenshot: !!a.screenshot } };
     case "open_app": {
@@ -191,7 +199,7 @@ export function toPlan(name, a = {}) {
       try { return { plan: { app, steps: [{ draw: penLines(a.lines) }], screenshot: true } }; } catch (e) { return { error: e.message }; }
     }
     case "fill_password": return str(a.site) ? { plan: { app, steps: [{ fill_password: { site: a.site, ...(str(a.account) && { account: a.account }) } }] } } : { error: "site is required" };
-    case "type_text": return typeof a.text === "string" ? { plan: { app, steps: [{ type: unescapeNewlines(tableText(a.text)), ...(str(a.to) && { to: a.to }) }] } } : { error: "text is required" };
+    case "type_text": return typeof a.text === "string" ? { plan: { app, steps: [{ type: unescapeNewlines(tableText(a.text)), ...(str(a.to) && { to: a.to }) }], ...aim } } : { error: "text is required" };
     case "press_key": {
       const hasKey = str(a.key), hasKeys = Array.isArray(a.keys) && a.keys.length > 0 && a.keys.every(str);
       if (hasKey === hasKeys) return { error: "give either key (a string) or keys (a non-empty array of key names)" };
@@ -200,9 +208,9 @@ export function toPlan(name, a = {}) {
       if (hasKeys) {
         if (a.keys.length * rep > MAX_REPEAT) return { error: `keys length * repeat must be at most ${MAX_REPEAT}` };
         const steps = Array.from({ length: rep }, () => a.keys.map((key) => ({ key }))).flat();
-        return { plan: { app, steps } };
+        return { plan: { app, steps, ...aim } };
       }
-      return { plan: { app, steps: [rep > 1 ? { key: a.key, repeat: rep } : { key: a.key }] } };
+      return { plan: { app, steps: [rep > 1 ? { key: a.key, repeat: rep } : { key: a.key }], ...aim } };
     }
     case "scroll":
       if (!Number.isInteger(a.element) || !["up", "down", "left", "right"].includes(a.direction)) return { error: "element and direction are required" };

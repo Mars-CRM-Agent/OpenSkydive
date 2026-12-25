@@ -20,6 +20,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadScenario } from "../compare-video/lib/scenarios.js";
 import { runEvents, compactTrace } from "../speed/events.js";
+import { requeueEnv } from "../compare-video/lib/requeue-guard.js";
 
 const args = process.argv.slice(2);
 const flag = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -100,11 +101,12 @@ async function main() {
 }
 
 function requeue(scenario) {
+  const env = requeueEnv({ OPENSKYDIVE_URL: BASE });
   const self = fileURLToPath(import.meta.url);
   const cli = fileURLToPath(new URL("../../bin/openskydive.js", import.meta.url));
   const q = [cli, "queue", ...scenario.apps.flatMap((a) => ["--app", a]), "--", process.execPath, self, ...args];
   return new Promise((ok) => {
-    const child = spawn(process.execPath, q, { stdio: "inherit", env: { ...process.env, OPENSKYDIVE_URL: BASE } });
+    const child = spawn(process.execPath, q, { stdio: "inherit", env });
     child.on("exit", (code) => ok(code ?? 1));
   });
 }
