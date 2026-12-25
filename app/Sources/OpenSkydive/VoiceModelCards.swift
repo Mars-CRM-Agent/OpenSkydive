@@ -86,6 +86,7 @@ struct BrandTile: View {
         }
         .frame(width: 46, height: 46)
         .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.black.opacity(0.08)))
+        .compositingGroup()
         .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
     }
 

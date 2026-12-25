@@ -118,3 +118,11 @@ test("the official DeepSeek API plans with thinking off unless the user picks a 
   assert.deepEqual(reasoningLevels({ ...official, reasoningStyle: "openai" }), ["low", "medium", "high"]);
   assert.equal(plannerConfig(plain, {}), plain);
 });
+
+test("OpenAI reasoning models expose low..max thinking levels in the command bar menu", () => {
+  const gpt6 = { name: "openai", baseUrl: "https://api.openai.com/v1", model: "gpt-6.2-sol" };
+  assert.deepEqual(reasoningLevels(gpt6), ["low", "medium", "high", "xhigh", "max"]);
+  const xhigh = plannerConfig(gpt6, { reasoningBy: { openai: "xhigh" } });
+  assert.equal(xhigh.agentExtraBody.reasoning_effort, "xhigh");
+  assert.equal(xhigh.agentMaxTokens, 24576);
+});

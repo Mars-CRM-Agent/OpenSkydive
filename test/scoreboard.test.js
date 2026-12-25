@@ -49,3 +49,14 @@ test("scoreboard counts passes, side effects and the fastest tool that passed ev
   assert.match(md, /\| a \| \*\*120 \(2\/2\)\*\* \| 500 \(2\/2\) \|/, "an even count takes the upper middle, as report.js does");
   assert.match(md, /Runs passed \| 3\/4 \(1 skipped\) \| 4\/4/);
 });
+
+test("an app already in front before the task is not counted as coming to the front", () => {
+  const dir = mkdtempSync(join(tmpdir(), "osd-scoreboard-front-"));
+  const app = "com.apple.calculator";
+  const seen = [{ app, ms: 100 }];
+  writeFileSync(join(dir, "native.json"), JSON.stringify({ at: "2026-12-16T00:00:00Z", reps: 3, rows: [
+    row("a", "pass", 100, { frontBefore: app, frontSeen: seen }),
+    row("a", "pass", 100, { frontBefore: "other", frontSeen: seen }),
+    row("a", "pass", 100, { frontBefore: "other", frontToTarget: true })] }));
+  assert.equal(build(dir).tools.native.frontAppTaken, 2);
+});

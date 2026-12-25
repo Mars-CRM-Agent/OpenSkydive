@@ -7,6 +7,7 @@
 //      page says so; the service log names the stage ("sign-in failed at network").
 //   2. OPENSKYDIVE_PROXY=<the proxy>: the same sign-in finishes, and the proxy carried the exchange.
 //   3. The proxy drops the first token call (a VPN losing one connection): the service tries again and finishes.
+//   4. The service stops and starts again while the user is still on the website: the link still signs in (links.js).
 // Waits its turn in the live-test queue (it starts services; it drives no app).
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -64,14 +65,14 @@ async function done(code) {
 }
 process.on("SIGINT", () => { done(130); });
 
-async function start(proxySetting) {
-  const port = await freePort();
-  const dir = mkdtempSync(join(tmpdir(), "osd-signin-proxy-e2e-"));
+async function start(proxySetting, { port, dir } = {}) {
+  port ??= await freePort();
+  dir ??= mkdtempSync(join(tmpdir(), "osd-signin-proxy-e2e-"));
   const env = { ...process.env, OPENSKYDIVE_ACCOUNT_API: `http://osd-fake.test:${fakePort}`, OPENSKYDIVE_ACCOUNT_FILE: join(dir, "account.json"),
     OPENSKYDIVE_LOG_DIR: dir, OPENSKYDIVE_TRACES_DIR: join(dir, "traces"), OPENSKYDIVE_PROXY: proxySetting };
   for (const k of ["OPENSKYDIVE_TOKEN", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"]) delete env[k];
   const svc = spawn(process.execPath, [join(root, "bin/openskydive.js"), "serve", "--port", String(port)], { env, stdio: "ignore" });
-  const s = { svc, dir, base: `http://127.0.0.1:${port}` };
+  const s = { svc, dir, port, base: `http://127.0.0.1:${port}` };
   services.push(s);
   for (let i = 0; i < 60; i++) {
     if (await fetch(`${s.base}/health`).then((r) => r.ok).catch(() => false)) break;
@@ -83,8 +84,10 @@ async function start(proxySetting) {
 
 // The app's step (POST /account/login), then the browser's: the website (reached directly, as the browser's own
 // route does) approves and sends it back to the loopback callback.
-async function signIn(s, { drop = 0 } = {}) {
+// `meanwhile` runs while the user is still on the website.
+async function signIn(s, { drop = 0, meanwhile } = {}) {
   const { url } = await fetch(`${s.base}/account/login`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then((r) => r.json());
+  await meanwhile?.();
   const site = new URL(url);
   site.host = `127.0.0.1:${fakePort}`;
   const back = (await fetch(site, { redirect: "manual" })).headers.get("location");
@@ -111,4 +114,12 @@ const flaky = await start(`http://127.0.0.1:${proxy.address().port}`);
 const c = await signIn(flaky, { drop: 1 });
 check("a token call the proxy dropped is tried again and the sign-in finishes", c.status === 200 && /OpenSkydive is connected/.test(c.html), `status ${c.status}`);
 check("the service log names the retry", /code exchange try 1 did not reach the server/.test(flaky.log()) && !/sign-in failed/.test(flaky.log()), flaky.log().slice(-400));
+
+const proxyUrl = `http://127.0.0.1:${proxy.address().port}`;
+const before = await start(proxyUrl);
+const d = await signIn(before, { meanwhile: async () => {
+  await new Promise((ok) => { before.svc.once("exit", ok); before.svc.kill(); });
+  await start(proxyUrl, before);
+} });
+check("a link opened before the service restarted still signs in", d.status === 200 && /OpenSkydive is connected/.test(d.html), `status ${d.status}`);
 await done(failures ? 1 : 0);

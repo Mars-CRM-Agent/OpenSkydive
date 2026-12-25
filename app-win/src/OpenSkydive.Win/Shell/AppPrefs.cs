@@ -33,7 +33,15 @@ public sealed class AppPrefs
     /// <summary>True after a legacy default LeftCtrl migrated to LeftAlt, until the one-time notice is dismissed.</summary>
     public bool VoiceKeyMigrationNoticePending { get; set; }
     public bool ListenOnOpen { get; set; }
+    /// <summary>What a left click on the tray icon opens, set by talking (change_settings icon_click): "voice" or
+    /// "type"; empty (never set, or set back to default) follows ListenOnOpen, as the click always did
+    /// (macOS AppSettings.iconClick).</summary>
+    public string IconClick { get; set; } = "";
+    /// <summary>A tray-icon click starts voice input.</summary>
+    public bool IconClickListens => IconClick == "voice" || (IconClick != "type" && ListenOnOpen);
     public double HudScale { get; set; } = 1.0;
+    /// <summary>The command bar's position is locked: a drag does not move it (HudWindow.Place). Off by default.</summary>
+    public bool BarLocked { get; set; }
     public string SpeechEngine { get; set; } = "windows";
     public string SpeechLanguage { get; set; } = "";
     public string DoubaoAppId { get; set; } = "";

@@ -25,6 +25,13 @@ export function reloadProviders(rt) {
 const hostedPlanner = (rt) => { try { return rt.account?.hostedProvider?.() ?? null; } catch { return null; } };
 const list = (rt) => listProviders(rt.cfg.file, { hosted: hostedPlanner(rt) });
 
+// Switching the planner to a user-configured provider turns "Use the hosted model" off so the pick
+// takes effect on both macOS and Windows (#45, #48), matching ModelCards and runs.js followPick.
+function disableHostedForPlanner(rt, switched) {
+  if (switched !== "both" && switched !== "planner") return;
+  if (rt.account?.setUseHosted && rt.account.hostedProvider?.() != null) rt.account.setUseHosted(false);
+}
+
 // A saved provider with this input's unsaved changes, for a test before or without saving.
 function testTarget(rt, input) {
   const saved = (readRoot(rt.cfg.file).providers ?? []).find((p) => p?.name === input.name);
@@ -60,7 +67,10 @@ export async function providerOp(rt, op, input = {}, { client = "app", deps = {}
       let switched = null;
       if (input.use) {
         test = input.test === false ? null : found.test ?? await testProvider(testTarget(rt, { name: saved.name }), deps);
-        if (!test || test.ok || input.force) switched = useProvider(rt.cfg.file, { name: saved.name, for: input.for ?? "both" }).switched;
+        if (!test || test.ok || input.force) {
+          switched = useProvider(rt.cfg.file, { name: saved.name, for: input.for ?? "both" }).switched;
+          disableHostedForPlanner(rt, switched);
+        }
       }
       reloadProviders(rt);
       if (switched) rt.log?.(`providers: ${client} use ${saved.name} for ${switched}`);
@@ -70,6 +80,7 @@ export async function providerOp(rt, op, input = {}, { client = "app", deps = {}
     }
     if (op === "use") {
       const r = useProvider(rt.cfg.file, { name: input.name, for: input.for ?? "both" });
+      disableHostedForPlanner(rt, r.switched);
       reloadProviders(rt);
       rt.log?.(`providers: ${client} use ${r.name} for ${r.switched}`);
       return { ok: true, switched: r.switched, ...list(rt) };

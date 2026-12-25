@@ -41,14 +41,19 @@ test("Windows: the helper is spawned detached, hidden and unref'd; a custom pipe
     setImmediate(() => (exe.includes("missing") ? c.emit("error", new Error("ENOENT")) : c.emit("spawn")));
     return c;
   };
-  const w = win({ spawn });
+  const w = win({ spawn, pid: 4321 });
   await w.launchHelper("C:\\h.exe", { socket: "\\\\.\\pipe\\openskydive-native-u" });
   await w.launchHelper("C:\\h.exe", { socket: "\\\\.\\pipe\\test" });
   const [[exe, args, opts, un], [, , opts2]] = spawned;
   assert.deepEqual([exe, args, un], ["C:\\h.exe", [], "unref"]);
   assert.deepEqual([opts.detached, opts.windowsHide, opts.stdio], [true, true, "ignore"]);
   assert.equal(opts.env.OPENSKYDIVE_NATIVE_SOCK, undefined, "the default pipe needs no override");
+  assert.equal(opts.env.OPENSKYDIVE_OWNER_PID, "4321");
   assert.equal(opts2.env.OPENSKYDIVE_NATIVE_SOCK, "\\\\.\\pipe\\test");
+  assert.equal(opts2.env.OPENSKYDIVE_OWNER_PID, "4321");
+  const wApp = win32Platform({ env: { ...ENV, OPENSKYDIVE_APP_PID: "9876" }, home: "C:\\Users\\u", user: "u", pid: 4321, spawn });
+  await wApp.launchHelper("C:\\h.exe");
+  assert.equal(spawned[2][2].env.OPENSKYDIVE_OWNER_PID, "4321,9876");
   await assert.rejects(w.launchHelper("C:\\missing.exe"), /could not launch C:\\missing\.exe: ENOENT/);
 });
 

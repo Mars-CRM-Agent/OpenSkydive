@@ -33,6 +33,8 @@ import { mcpBrowserAllowed } from "./executor/mcp-browser.js";
 import { TokenStore, authenticateRequest, defaultTokensPath, httpErrorJson } from "./tokens.js";
 import { consentKey, consentRoute } from "./consent/index.js";
 import { setShortcutPort } from "./agent/shortcuts.js";
+import { serviceHost, degradedReasons } from "./host.js";
+import { helperStatus } from "./executor/native/launch-status.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
 const SELF_CLIENT = /^openskydive$/i;
@@ -120,6 +122,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
   const payKey = consentKey(process.env.OPENSKYDIVE_LOG_DIR || undefined); // what the app answers a payment question with
   const started = new Date().toISOString();
+  serviceHost.state(); // read the parent while it lives (#224)
   const seen = {};
   const sessions = new Map();
   const tokenStore = new TokenStore(tokensFile, (m) => rt.log(m));
@@ -128,8 +131,9 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     const url = new URL(req.url, `http://${req.headers.host}`);
     if (url.pathname === "/health") {
       const ax = await platform.axTrusted();
+      const host = serviceHost.state();
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ name: "openskydive", version: VERSION, started, provider: rt.cfg.provider.name, model: rt.cfg.provider.model,
+      res.end(JSON.stringify({ name: "openskydive", version: VERSION, started, pid: process.pid, host, degraded: degradedReasons({ host, ax, helper: helperStatus() }), provider: rt.cfg.provider.name, model: rt.cfg.provider.model,
         mcp_output_mode: rt.cfg.mcpOutputMode ?? "compatible",
         agent: { provider: rt.cfg.agent?.provider ?? rt.cfg.provider.name, active_run: runs.active && !runs.active.result ? runs.active.id : null },
         models: modelStatus(rt, seen, runs.channel), decider: runs.deciderInfo(), lanes: rt.lanes.detail(), ax_trusted: ax,
