@@ -69,6 +69,7 @@ sealed partial class MagnifierSource : IDisposable
     bool disposed, resumingFromMove;
     readonly FeedPacing pacing = new();
     readonly FeedHeartbeat heartbeat;
+    readonly ResumeMarker marker;
     readonly BackdropLuma luma;
 
     public static bool TryInitialize()
@@ -98,6 +99,7 @@ sealed partial class MagnifierSource : IDisposable
         // The bar and every magnifier window (its own included) stay out of what the magnifiers draw.
         lock (excluded) { excluded.Add(target.Hwnd); excluded.Add(host); excludedVersion++; }
         heartbeat = new FeedHeartbeat(mag, device, () => queue.TryEnqueue(() => { if (!disposed) heartbeat.ClearNudge(); }));
+        marker = new ResumeMarker(mag, device);
         luma = new BackdropLuma(device, queue, target.Hwnd);
         tick = queue.CreateTimer();
         tick.Interval = TimeSpan.FromMilliseconds(33);
@@ -115,13 +117,16 @@ sealed partial class MagnifierSource : IDisposable
                 target.Frames = 0;
                 blankFrames = 0;
                 // A new show starts with nothing current on the surface: the last frame is from where the window was before and
-                // must not be refracted. A resume after a drag skips one frame instead and keeps the slow-feed budget out of it.
+                // must not be refracted. A resume after a drag waits for the magnifier's first frame from the new place
+                // (ResumeMarker) and keeps the slow-feed budget out of it.
                 resumingFromMove = afterMove;
-                skipFrames = afterMove ? 1 : 0;
+                skipFrames = 0;
                 if (!afterMove) pacing.Shown();
                 heartbeat.Shown();
                 Follow();
                 if (disposed) return;
+                // After Follow, so a marked frame always comes from the new place; one skipped frame if the tint is refused.
+                if (afterMove && !marker.Arm()) skipFrames = 1;
                 StartCapture();
                 tick.Start();
                 StartFrameWatchdog();
@@ -137,6 +142,7 @@ sealed partial class MagnifierSource : IDisposable
             StopFrameWatchdog();
             ShowWindow(host, 0);
             StopCapture();
+            marker.Reset();
             placed = default;
             target.Frames = 0;
             ClearSurface();
@@ -252,6 +258,7 @@ sealed partial class MagnifierSource : IDisposable
         StopFrameWatchdog();
         StopCapture();
         heartbeat.Dispose();
+        marker.Dispose();
         luma.Dispose();
         captureItem = null;
         lock (excluded) { excluded.Remove(target.Hwnd); excluded.Remove(host); excludedVersion++; }
