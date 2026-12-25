@@ -18,6 +18,10 @@ $rid = if ($Platform -eq "ARM64") { "win-arm64" } else { "win-x64" }
 # splatting a string passes its characters.
 $versionArgs = @()
 if ($Version) { $versionArgs = @("-p:Version=$Version") }
+# The commit goes into the informational version ("X.Y.Z+<sha>"): crash reports name it as their build, and the
+# PDB archived below for it turns their frames back into lines (docs/crash-symbols.md).
+$commit = (git -C $root rev-parse HEAD 2>$null)
+if ($commit) { $versionArgs += "-p:SourceRevisionId=$commit" }
 
 if ($Clean) {
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $outDir
@@ -47,4 +51,12 @@ if (-not $NoPublish) {
         else { Write-Warning "$dll not shipped: liquid glass needs the Visual C++ runtime on the target PC" }
     }
     Write-Host "==> Published: $(Join-Path $outDir 'OpenSkydive.exe')"
+    # Symbols per build: the PDBs of this publish, under OPENSKYDIVE_SYMBOLS_DIR (default %LOCALAPPDATA%\OpenSkydive\symbols).
+    $symRoot = if ($env:OPENSKYDIVE_SYMBOLS_DIR) { $env:OPENSKYDIVE_SYMBOLS_DIR } else { Join-Path $env:LOCALAPPDATA "OpenSkydive\symbols" }
+    $ver = (Get-Item (Join-Path $outDir 'OpenSkydive.dll')).VersionInfo.ProductVersion
+    $build = if ($ver -match '\+([0-9a-f]{12})') { $Matches[1] } else { $ver }
+    $symDir = Join-Path $symRoot "windows\$($ver.Split('+')[0])-$build-$($Configuration.ToLower())"
+    New-Item -ItemType Directory -Force $symDir | Out-Null
+    Copy-Item (Join-Path $outDir 'OpenSkydive*.pdb') $symDir -Force
+    Write-Host "==> Symbols: $symDir"
 }

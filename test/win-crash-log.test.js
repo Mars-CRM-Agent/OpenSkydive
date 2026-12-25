@@ -18,8 +18,8 @@ test("CrashLog records first-chance exceptions with their stack", () => {
 });
 
 test("every unhandled path writes the recent throws next to the exception", () => {
-  assert.match(src, /app\.UnhandledException \+= \(_, e\) => Write\(\$"xaml-unhandled: \{e\.Message\}", e\.Exception, RecentThrows\(\)\)/);
-  assert.match(src, /AppDomain\.CurrentDomain\.UnhandledException \+= \(_, e\) => Write\("unhandled", e\.ExceptionObject as Exception, RecentThrows\(\)\)/);
+  assert.match(src, /app\.UnhandledException \+= \(_, e\) => \{ CrashReport\.Capture\(e\.Exception\); Write\(\$"xaml-unhandled: \{e\.Message\}", e\.Exception, RecentThrows\(\)\); \}/);
+  assert.match(src, /AppDomain\.CurrentDomain\.UnhandledException \+= \(_, e\) => \{ CrashReport\.Capture\(e\.ExceptionObject as Exception\); Write\("unhandled", e\.ExceptionObject as Exception, RecentThrows\(\)\); \}/);
   const write = src.slice(src.indexOf("public static void Write("));
   assert.match(write, /string\? more = null/);
   assert.match(write, /line \+= Environment\.NewLine \+ more/);

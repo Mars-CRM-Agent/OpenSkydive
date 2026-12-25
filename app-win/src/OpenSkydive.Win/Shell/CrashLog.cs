@@ -26,8 +26,9 @@ public static class CrashLog
         if (installed) return;
         installed = true;
         AppDomain.CurrentDomain.FirstChanceException += (_, e) => Remember(e);
-        app.UnhandledException += (_, e) => Write($"xaml-unhandled: {e.Message}", e.Exception, RecentThrows());
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => Write("unhandled", e.ExceptionObject as Exception, RecentThrows());
+        // CrashReport: the allowlisted report the service sends (once per process; both handlers see one crash).
+        app.UnhandledException += (_, e) => { CrashReport.Capture(e.Exception); Write($"xaml-unhandled: {e.Message}", e.Exception, RecentThrows()); };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => { CrashReport.Capture(e.ExceptionObject as Exception); Write("unhandled", e.ExceptionObject as Exception, RecentThrows()); };
         TaskScheduler.UnobservedTaskException += (_, e) => { Write("unobserved-task", e.Exception); e.SetObserved(); };
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
             Write($"exit code {Environment.ExitCode}{(reason.Length > 0 ? " · " + reason : " · no quit requested")}", null);

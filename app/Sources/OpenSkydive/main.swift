@@ -10,6 +10,7 @@
 //   --then "<s>:<instruction>|…"                                 later, send more from the bar ("<s>:" only opens it)
 //   --render-iconset <dir>                                       write a placeholder AppIcon.iconset
 //   --window-list <file>                                         write "<surface> <windowNumber>" lines
+//   --crash-test                                                 debug builds only: crash 2 s after launch (CrashReports.swift)
 import AppKit
 
 let arguments = CommandLine.arguments
@@ -29,5 +30,9 @@ MainActor.assumeIsolated {
     let delegate = AppDelegate()
     app.delegate = delegate
     AppSettings.shared.applyDockPolicy()
+    CrashReports.shared.start() // MetricKit hands over the last crash after launch
+    #if DEBUG
+    CrashReports.crashTestIfAsked()
+    #endif
     app.run()
 }

@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Build OpenSkydive.app: compile the Swift app, embed the JS service and a Node runtime, sign.
 #
-#   app/build.sh [--no-node] [--no-native] [--identity "<codesign identity>" | --adhoc] [--notarize] [--worktree-service] [--install] [--open]
+#   app/build.sh [--no-node] [--no-native] [--identity "<codesign identity>" | --adhoc] [--notarize] [--worktree-service] [--install] [--open] [--debug]
 #
 # Output: app/build/OpenSkydive.app. The service is the committed HEAD of bin, src and package.json
 # plus the installed node_modules (--worktree-service: the working tree). Node comes from $NODE or
@@ -16,6 +16,9 @@
 # --install quits a running copy, replaces /Applications/OpenSkydive.app with the build, restarts the
 # native helper when one ran from that copy (so the new build serves at once) and, with --open, launches
 # that copy (in the background).
+# --debug compiles the debug configuration: crash reports say channel "testing" and the debug-only launch
+# option --crash-test exists (never in a release build). Every build archives its dSYM by Mach-O UUID under
+# $OPENSKYDIVE_SYMBOLS_DIR (default ~/.local/state/openskydive/symbols); docs/crash-symbols.md.
 set -euo pipefail
 
 APP_DIR=${0:A:h}
@@ -28,6 +31,7 @@ OPEN=0
 NOTARIZE=0
 WORKTREE_SERVICE=0
 INSTALL=0
+CONFIG=release
 while (( $# )); do
   case "$1" in
     --no-node) EMBED_NODE=0 ;;
@@ -38,6 +42,7 @@ while (( $# )); do
     --notarize) NOTARIZE=1 ;;
     --worktree-service) WORKTREE_SERVICE=1 ;;
     --install) INSTALL=1 ;;
+    --debug) CONFIG=debug ;;
     *) print -u2 "unknown option $1"; exit 2 ;;
   esac
   shift
@@ -47,10 +52,10 @@ done
 #    l10n check in step 3.
 LOC_KEYS="$APP_DIR/build/localized-strings"
 rm -rf "$LOC_KEYS"; mkdir -p "$LOC_KEYS"
-BUILD=(swift build -c release --package-path "$APP_DIR"
+BUILD=(swift build -c "$CONFIG" --package-path "$APP_DIR"
   -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$LOC_KEYS")
 if command -v cpu-build-gate >/dev/null; then cpu-build-gate run -- "${BUILD[@]}"; else "${BUILD[@]}"; fi
-BIN="$(swift build -c release --package-path "$APP_DIR" --show-bin-path)/OpenSkydive"
+BIN="$(swift build -c "$CONFIG" --package-path "$APP_DIR" --show-bin-path)/OpenSkydive"
 
 # 2. Bundle layout.
 VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$ROOT/package.json" | head -1)
@@ -59,6 +64,13 @@ rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources/service"
 cp "$BIN" "$OUT/Contents/MacOS/OpenSkydive"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD_NO/" "$APP_DIR/Support/Info.plist" > "$OUT/Contents/Info.plist"
+#    Symbols: the dSYM that turns a crash report's offsets into function names, kept per build and UUID.
+DSYM="$APP_DIR/build/OpenSkydive.app.dSYM"
+rm -rf "$DSYM"; dsymutil "$BIN" -o "$DSYM" 2>/dev/null
+UUIDS=$(dwarfdump --uuid "$DSYM" | awk '{print $2}' | paste -sd, -)
+SYMBOLS="${OPENSKYDIVE_SYMBOLS_DIR:-$HOME/.local/state/openskydive/symbols}/macos/$VERSION-$BUILD_NO-$CONFIG-${UUIDS%%,*}"
+mkdir -p "$SYMBOLS" && rsync -a --delete "$DSYM/" "$SYMBOLS/OpenSkydive.app.dSYM/"
+print "symbols: $SYMBOLS (UUID $UUIDS)"
 # The voice glow's layer shader (vendored VoiceGlowKit). swift build does not compile .metal files,
 # so compile it here; without it the glow draws only its band.
 xcrun metal -std=metal3.1 -mmacosx-version-min=14.0 -O3 \

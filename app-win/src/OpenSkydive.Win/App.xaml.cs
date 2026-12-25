@@ -20,5 +20,20 @@ public partial class App : Application
     {
         _shell = new ShellApp();
         _shell.Launch(Environment.GetCommandLineArgs());
+#if DEBUG
+        // Debug builds only: --crash-test throws on the UI thread two seconds after launch (Shell/CrashReport.cs).
+        if (Environment.GetCommandLineArgs().Contains("--crash-test"))
+        {
+            var timer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
+            timer.Interval = TimeSpan.FromSeconds(2);
+            timer.Tick += (_, _) => CrashTest();
+            timer.Start();
+        }
+#endif
     }
+
+#if DEBUG
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static void CrashTest() => throw new InvalidOperationException("crash test");
+#endif
 }

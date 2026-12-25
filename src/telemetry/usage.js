@@ -30,6 +30,7 @@ export class UsageLog {
     this.sending = null;
     this.timer = null;
     this.count = null;
+    this.onState = null; // called when the switch or the sign-in changes (crash reports follow it)
   }
 
   // Signed in and not turned off.
@@ -73,6 +74,7 @@ export class UsageLog {
   signedIn() {
     const held = this.pending ? readLines(this.pending) : [];
     if (this.pending) rmSync(this.pending, { force: true });
+    this.onState?.();
     if (!this.enabled) return;
     for (const r of held) this.add(() => r);
     this.event(eventRecord({ name: "sign_in" }));
@@ -109,6 +111,7 @@ export class UsageLog {
   setEnabled(enabled) {
     this.account.store.update({ usage_log: !!enabled });
     if (!enabled) this.clear();
+    this.onState?.();
     return this.status();
   }
 
