@@ -19,6 +19,7 @@ public sealed partial class HudModel
             var line = DescribeStep(step.Action, step.App, step.Label);
             var name = DisplayAgent(step.Agent);
             var key = step.AgentId ?? name;
+            sideTasks.Step(step.RunId, key);
             if (step.RunId is not null && Phase != HudPhase.Running && step.RunId != runId && step.RunId != LastRunId && !endedRuns.Contains(step.RunId))
             {
                 foreignRuns.Add(step.RunId);
@@ -35,6 +36,7 @@ public sealed partial class HudModel
             return;
         }
 
+        if (SideEnd(ev)) return;
         if (Phase != HudPhase.Running && ev.RunId is not null && ev.RunId != runId && ev.RunId != LastRunId && !endedRuns.Contains(ev.RunId))
         {
             foreignRuns.Add(ev.RunId);
