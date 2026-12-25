@@ -63,9 +63,25 @@ const TEXT = {
 };
 
 /** The pause text in the user's language (their words decide, as for speech). */
-export function capText(run, cap, spent) {
+export function capText(run, cap, spent, text = TEXT) {
   const lang = speechLang(run.instruction, "en");
-  return (TEXT[lang] ?? TEXT.en)(cap, round(Math.min(spent, cap)));
+  return (text[lang] ?? text.en)(cap, round(Math.min(spent, cap)));
+}
+
+// Mars-Live (realtime.js liveSpend): a live session has no per-call receipts, so its spend is what each generation's
+// token counts cost at Live's rates. The run pauses before the next generation when the spend reached the cap or one
+// more generation like the last would pass it, so it stops below the cap and there is nothing to refund.
+const LIVE_TEXT = {
+  "zh-Hans": (cap, spent) => `这个任务已用掉约 ${spent} 点额度，再做一步就会超过单次任务上限 ${cap} 点，已先暂停。回复“继续”会接着做，再给它最多 ${cap} 点额度；也可以把任务拆小一点重新发。`,
+  "zh-Hant": (cap, spent) => `這個任務已用掉約 ${spent} 點額度，再做一步就會超過單次任務上限 ${cap} 點，已先暫停。回覆「繼續」會接著做，再給它最多 ${cap} 點額度；也可以把任務拆小一點重新發。`,
+  en: (cap, spent) => `Paused: this task has used about ${spent} credits, and one more step would pass its limit of ${cap} credits per task. Reply "continue" to go on with up to ${cap} more credits, or send a smaller task.`,
+};
+
+function liveCap(run, cap, used) {
+  if (!overCap(cap, used)) return null;
+  run.code = CODE;
+  run.rt.log?.(`agent ${run.id}: paused at the live credit cap (about ${used.spent} of ${cap} credits)`);
+  return run.finish(false, capText(run, cap, used.spent, LIVE_TEXT), "error", `paused: credit cap ${cap} reached`);
 }
 
 /**
@@ -74,6 +90,8 @@ export function capText(run, cap, spent) {
  */
 export async function creditCap(run) {
   const cap = capOf(run);
+  const live = run.brain?.liveSpend;
+  if (live) return liveCap(run, cap, live);
   const ids = callIds(run);
   if (!cap || ids.length === (run.capChecked ?? 0)) return null; // no new hosted call since the last check
   run.capChecked = ids.length;

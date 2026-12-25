@@ -89,6 +89,10 @@ export class RealtimeBrain {
     if (!u) return;
     const image = (u.promptTokensDetails ?? []).filter((d) => /IMAGE|VIDEO/.test(d.modality)).reduce((n, d) => n + (d.tokenCount ?? 0), 0);
     Object.assign(this.usage, { prompt: this.usage.prompt + (u.promptTokenCount ?? 0), response: this.usage.response + (u.responseTokenCount ?? 0), image: this.usage.image + image, turns: this.usage.turns + 1 });
+    if (this.hosted) { // Mars-Live bills each generation by these counts (credit-cap.js reads them)
+      const c = liveCredits(u);
+      this.liveSpend = { spent: Math.round(((this.liveSpend?.spent ?? 0) + c) * 1000) / 1000, last: c };
+    }
   }
 
   // One video frame (base64 JPEG or PNG) into the open session; false while there is none.
@@ -237,6 +241,20 @@ export const AUDIO_MIME = "audio/pcm;rate=16000";
 export const SILENCE_MS = 500;
 
 export const NUDGE = "(Continue with the task.)";
+
+// Mars-Live's price, US$ per million tokens by modality (Mars_CRM live_relay/meter.rs LIVE_RATES, 2026-12-25), and
+// credits = US$ x 300 (pricing: 3x markup, 100 credits a dollar). A modality the server lists that is not here is
+// priced as text; tokens the details do not list are priced as text too.
+const LIVE_IN = { TEXT: 0.75, AUDIO: 3.0, IMAGE: 1.0, VIDEO: 1.0 }, LIVE_OUT = { TEXT: 4.5, AUDIO: 12.0 };
+export function liveCredits(u) {
+  const side = (total, list, rates) => {
+    let listed = 0, usd = 0;
+    for (const d of list ?? []) { listed += d.tokenCount ?? 0; usd += (d.tokenCount ?? 0) * (rates[d.modality] ?? rates.TEXT); }
+    return usd + Math.max(0, (total ?? 0) - listed) * rates.TEXT;
+  };
+  const usd = (side(u?.promptTokenCount, u?.promptTokensDetails, LIVE_IN) + side(u?.responseTokenCount, u?.responseTokensDetails, LIVE_OUT)) / 1e6;
+  return Math.round(usd * 300 * 1000) / 1000;
+}
 
 export const VIDEO_TURN = "(Tool results are in; the live video shows the app as it is now. Continue.)";
 

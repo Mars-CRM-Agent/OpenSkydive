@@ -115,3 +115,22 @@ test("a local planner (no hosted call ids) is never capped", async () => {
   const r = await new AgentRun({ id: "r", instruction: "work", brain, rt, emit() {}, verify: false }).start();
   assert.equal(r.ok, true);
 });
+
+test("Mars-Live: a generation is priced by modality at Live's rates", async () => {
+  const { liveCredits } = await import("../src/agent/realtime.js");
+  // 10,000 text + 2,000 image in, 100 audio out: (7500 + 2000 + 1200) / 1e6 US$ x 300 = 3.21 credits
+  const u = { promptTokenCount: 12000, promptTokensDetails: [{ modality: "TEXT", tokenCount: 10000 }, { modality: "IMAGE", tokenCount: 2000 }], responseTokenCount: 100, responseTokensDetails: [{ modality: "AUDIO", tokenCount: 100 }] };
+  assert.equal(liveCredits(u), 3.21);
+  assert.equal(liveCredits({ promptTokenCount: 1000 }), 0.225, "tokens without details count as text");
+});
+
+test("Mars-Live: the run pauses before a generation that would pass the cap, in the user's language", async () => {
+  let n = 0;
+  const brain = new ScriptBrain([() => { n++; brain.liveSpend = { spent: n * 30, last: 30 }; return { calls: [tc(`c${n}`, "type_text", { app, text: String(n % 10) })] }; }]);
+  const rt = { run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log() {}, account: account({}) };
+  const run = new AgentRun({ id: "4f1c2d3e-0000-4000-8000-000000000009", instruction: "用计算器一直算下去", brain, rt, emit() {}, maxTurns: 50, verify: false });
+  const r = await run.start();
+  assert.equal(r.code, "credit_cap");
+  assert.equal(n, 3, "90 spent; a fourth generation like the last would pass 100");
+  assert.match(r.text, /约 90 点额度.*上限 100 点/);
+});
