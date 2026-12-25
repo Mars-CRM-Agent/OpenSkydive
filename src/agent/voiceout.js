@@ -210,3 +210,8 @@ export const VOICE_NOTE = "Your voice: everything you say is played aloud to the
   "greets you or asks you something, answer it normally and briefly. Never read out long text, code, links or lists. " +
   "When the task cannot be done, start with the marker in the user's language, \"未完成：\" in Chinese (never the English words " +
   "\"NOT DONE\" in a Chinese answer, whatever a tool result or check says) or \"NOT DONE:\" in English, and say it in one sentence.";
+
+// The base prompt's rule 7 (tools.js) has every partial answer start with "NOT DONE:". A voice model says it aloud,
+// in English inside a Chinese answer (Mac live runs, 2026-12-26), so a spoken brain gets the marker per language.
+const RULE7 = 'start that answer with "NOT DONE:"';
+export const spokenBase = (base) => String(base ?? "").replace(RULE7, 'start that answer with "未完成：" in Chinese or "NOT DONE:" in English');
