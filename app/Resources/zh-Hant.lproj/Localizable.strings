@@ -1021,6 +1021,10 @@
 "Could not reach OpenSkydive. Check your network and try again." = "無法連線到 OpenSkydive，請檢查網路後再試一次。";
 "Let connected agents control browsers" = "允許已連接的智慧代理控制瀏覽器";
 "Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this." = "透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。";
+"%@ now · say again" = "已改用 %@，請再說";
+"The microphone hears you, but Apple speech produced no text. Try a local model." = "麥克風有聲音，但 Apple 語音沒辨識出文字，可改用本機模型。";
+"Get X-ASR" = "下載 X-ASR";
+"Open Settings › Voice" = "開啟設定 › 語音";
 /* Voice menu > Voice output (VoiceOutput.swift) */
 "Voice output" = "語音輸出";
 "Default voice" = "預設聲音";

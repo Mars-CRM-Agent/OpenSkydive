@@ -31,7 +31,7 @@ test("reads: ax, frame (with lastSize), hash, window, element", async () => {
 test("actions send the contract's arguments; strokes become one drag per segment", async () => {
   const path = socketPath();
   const h = await fakeHelper(path);
-  const x = make(path);
+  const x = make(path, {}, { cdp: null }); // the helper contract; the Windows "pid" lookup is tested below
   try {
     assert.equal(await x.click("A", 17), "ok");
     await x.click("A", [12, 34]);
@@ -169,7 +169,7 @@ test("coordinate input names the window and size of the last frame; element indi
   const path = socketPath();
   const note = { x: 587, y: 424, width: 1268, height: 693, id: 93761 };
   const h = await fakeHelper(path, { frame: () => ({ png: PNG.toString("base64"), width: 2536, height: 1386, scale: 2, window: note }) });
-  const x = make(path, {}, { canvasClick: null }); // canvas-click.test.js covers the escalation
+  const x = make(path, {}, { canvasClick: null, cdp: null }); // canvas-click.test.js covers the escalation
   try {
     await x.click("Notes", [2211, 52]); // before any frame: the helper picks the window itself
     await x.frame("Notes");

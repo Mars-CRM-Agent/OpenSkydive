@@ -92,7 +92,7 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
         (e && cmd !== "explorer.exe" ? fail(new Error(`open ${app}: ${e.message}`)) : ok())));
     },
 
-    openSettings: () => openAppLink("openskydive://settings").catch((e) => { throw new Error(`could not open OpenSkydive Settings: ${e.message}`); }),
+    openSettings: (pane = "") => openAppLink(`openskydive://settings${pane ? `?pane=${encodeURIComponent(pane)}` : ""}`).catch((e) => { throw new Error(`could not open OpenSkydive Settings: ${e.message}`); }),
     openAppLink,
 
     // Pid listening on a TCP port, from `netstat -ano -p TCP` (a listening row has a 0 port remote).

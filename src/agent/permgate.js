@@ -8,6 +8,7 @@ import { platform } from "../platform/index.js";
 import { agentSettings } from "./settings.js";
 import { isCloud } from "../account/index.js";
 import { isDirectShortcutOnly } from "./shortcuts.js";
+import { parseSwitch } from "./switch.js";
 
 const HEALTH_MS = 3000;
 
@@ -45,6 +46,9 @@ export async function assertCanRun(runs, provider, os = platform, instruction = 
   const rt = runs.rt;
   const settings = agentSettings(rt);
   if (runs.channel?.delegates?.(settings, provider)) return null;
+  // A switch (MCP mode, auto, a model, "which mode") is applied by the service with no model or app: a missing
+  // permission must not keep the user from switching, least of all back out of a mode that cannot work.
+  if (instruction && parseSwitch(instruction, rt.cfg.providers ?? [])) return null;
   let name;
   try { name = runs.provider(provider, settings).name; } catch { return null; }
   if (!isCloud(name)) return null;
