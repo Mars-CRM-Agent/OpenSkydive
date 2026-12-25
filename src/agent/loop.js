@@ -87,11 +87,8 @@ export class AgentRun {
   // `queue`: a spoken sentence that only adds to the task (steer.js) waits for the next turn instead of aborting this one.
   steer(text, context, queue = false) {
     this.said.push(text); this.partial = ""; this.context = pointedContext(this.context, context); // a take may bring point shots (mark_screen)
-    this.inbox.push(withContext(text, context));
-    this.verifier.steered(); this.emit({ type: "instruction", n: this.said.length, text: String(text).slice(0, 200) });
-    if (queue) return; // an addition waits for the next turn (steer.js)
-    this.emit({ type: "status", state: "planning", message: "steered" });
-    if (!this.reviewing) this.ctl?.abort(new Error("steered")); // an answer under check keeps its verdict (settle.js)
+    this.inbox.push(withContext(text, context)); this.verifier.steered(); this.emit({ type: "instruction", n: this.said.length, text: String(text).slice(0, 200) });
+    if (!queue) { this.emit({ type: "status", state: "planning", message: "steered" }); if (!this.reviewing) this.ctl?.abort(new Error("steered")); } // a queued addition never aborts its step; an answer under check keeps its verdict (settle.js)
   }
 
   stop() { this.stopped = true; this.ctl?.abort(new Error("stopped")); }
