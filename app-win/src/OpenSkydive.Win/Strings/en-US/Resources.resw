@@ -354,6 +354,9 @@
   <data name="Word_streaming" xml:space="preserve"><value>streaming</value></data>
   <data name="Preview_Task" xml:space="preserve"><value>Open Calculator and add 12 and 44</value></data>
   <data name="Preview_Clicking" xml:space="preserve"><value>Clicking “+” in Calculator</value></data>
+  <data name="Preview_SideTyping" xml:space="preserve"><value>Typing “Milk, eggs, oats” in Notepad</value></data>
+  <data name="Preview_SideSave" xml:space="preserve"><value>Click “Save” in WordPad</value></data>
+  <data name="Preview_SideFailed" xml:space="preserve"><value>Could not find the file to save</value></data>
   <data name="Preview_Steer" xml:space="preserve"><value>Also add 7</value></data>
   <data name="Bar_VoicePill" xml:space="preserve"><value>{0}</value></data>
   <data name="Bar_VoiceHelp" xml:space="preserve"><value>Click to pick the voice input model. Set each one up in Settings &gt; Voice.</value></data>

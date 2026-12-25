@@ -85,6 +85,14 @@ public sealed partial class HudModel
                 Activity = PreviewResult() ?? Loc.T("Voice_DoubaoNeedsKeys");
                 transcript.Add(Activity);
                 break;
+            case "side-tasks": // the bar's own run with two tasks beside it: one acting, one that could not finish
+                Phase = HudPhase.Running;
+                Activity = Loc.T("Preview_Clicking");
+                transcript.Add(Activity);
+                board.Step("planner:p@2", "Mars-2.0 Flare 2", Loc.T("Preview_SideTyping"));
+                board.Step("planner:p@3", "Mars-2.0 Flare 3", Loc.T("Preview_SideSave"));
+                board.End("planner:p@3", false, Loc.T("Preview_SideFailed"));
+                break;
             case "tasks":
                 Phase = HudPhase.Idle;
                 board.Step("mcp:claude-code", "Claude Code", "Typing \u201CMilk, eggs, oats\u201D in Notes");
