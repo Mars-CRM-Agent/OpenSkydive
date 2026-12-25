@@ -31,6 +31,7 @@ public sealed partial class HudView
     // on it falls to about 3:1. While a question waits, the question line and Decline get a dark fill over the glass, so
     // a payment or deletion question reads at well over 4.5:1 whatever is behind it (macOS consentBacking).
     static readonly Color Backing = Color.FromArgb(219, 41, 41, 41);
+    static readonly Color AgreeEdge = Color.FromArgb(41, 0, 0, 0); // black at 16%, as macOS agreeEdge
     readonly Border barBacking = new() { CornerRadius = new CornerRadius(28), Background = new SolidColorBrush(Backing), Visibility = Visibility.Collapsed, IsHitTestVisible = false };
     Border? declineBacking;
 
@@ -78,6 +79,8 @@ public sealed partial class HudView
         {
             host.Background = new SolidColorBrush(Colors.White);
             HudGlass.Register(host, 20); // the window shows only registered shapes; without this the capsule is cut off
+            // A faint inner edge, so the white capsule keeps its shape over a white window (macOS agreeEdge).
+            host.Children.Add(new Border { CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(AgreeEdge), IsHitTestVisible = false });
         }
         else
         {
