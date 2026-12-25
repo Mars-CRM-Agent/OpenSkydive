@@ -14,7 +14,7 @@ final class HUDController {
     var onOpenSettings: (() -> Void)?
     let settings: AppSettings
     let panel: HUDPanel
-    private let flight = PanelFlight()
+    let flight = PanelFlight()
     /// The factor the panel was last sized for; the content draws at it (ScaledContent).
     private let contentScale: PanelScale
     /// The run's result, floating where the run acted rather than under the bar.
@@ -64,10 +64,7 @@ final class HUDController {
         panel.onUserClick = { [weak self] in self?.model.focusRequest += 1 }
         panel.onNewTask = { [weak self] in self?.model.newTask() }
         panel.onScale = { [weak self] steps in self?.scale(by: steps) }
-        output = OutputFloat(model: model, settings: settings) { [weak self] in
-            guard let self else { return .zero }
-            return self.panel.isVisible ? self.panel.frame : HUDPlacement.frame(for: self.panelSize())
-        }
+        output = OutputFloat(model: model, settings: settings) { [weak self] in self?.cardBarFrame() ?? .zero }
         output.barVisible = { [weak self] in self?.panel.isVisible ?? false }
         badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })

@@ -145,20 +145,28 @@ final class OutputFloat {
     }
 
     /// Under the bar, or with the bar away under RunBadge's mark and capsule, which hang from the bar's top edge.
-    /// The bar's panel already keeps a margin under its last row; the card's own margin is the gap.
+    /// The bar's panel already keeps a margin under its last row; the card's own margin is the gap (CardSlot).
     private func barSlot(_ size: NSSize) -> NSRect {
         let bar = barFrame()
         let under = barVisible() ? bar.minY : bar.maxY - scaled(RunBadge.reach)
-        return clamped(NSRect(x: bar.midX - size.width / 2, y: under - size.height + scaled(Self.margin),
-                              width: size.width, height: size.height), near: NSPoint(x: bar.midX, y: under))
+        return CardSlot.frame(size: size, bar: bar, under: under, screen: screen(at: NSPoint(x: bar.midX, y: under))?.visibleFrame,
+                              scale: CGFloat(settings.hudScale), margin: Self.margin)
     }
 
-    /// The bar opened or closed: a card placed at the bar moves under it, or back under RunBadge, so the two never
-    /// overlap. A card the user dragged, or one next to where the run acted, stays.
-    func barChanged() {
-        guard panel.isVisible, !pinned, settings.resultsAtBar || lastTip == nil else { return }
+    /// A card placed at the bar, not dragged by the user and not next to where the run acted.
+    private var atBar: Bool { panel.isVisible && !pinned && (settings.resultsAtBar || lastTip == nil) }
+
+    /// The bar opened, closed, moved or changed size: a card placed at the bar moves under it, or back under RunBadge,
+    /// so the two never overlap. A card the user dragged, or one next to where the run acted, stays. Opening and
+    /// closing animate; a drag or resize (`animated` false) moves the card with the bar at once.
+    func barChanged(animated: Bool = true) {
+        guard atBar else { return }
         let f = barSlot(panel.frame.size)
-        guard abs(f.minX - panel.frame.minX) > 2 || abs(f.minY - panel.frame.minY) > 2 else { return }
+        guard CardSlot.moved(panel.frame, f) else { return }
+        guard animated else {
+            quietUntil = Date().addingTimeInterval(0.3)
+            return panel.setFrame(f, display: true)
+        }
         quietUntil = Date().addingTimeInterval(0.6)
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.25
@@ -203,7 +211,8 @@ final class OutputFloat {
         NSScreen.screens.first { $0.frame.contains(p) } ?? NSScreen.main
     }
 
-    /// Opening the transcript grows the card downward (upward when the screen ends first); the top stays put.
+    /// Opening the transcript grows the card downward (upward when the screen ends first); the top stays put. A card
+    /// at the bar takes its slot for the new size, so a new scale keeps it centred and clear of the bar.
     private func resize(open: Bool? = nil, scale: Double? = nil, text: String? = nil) {
         let size = size(open: open, scale: scale, text: text)
         contentScale.set(scale ?? settings.hudScale)
@@ -212,6 +221,7 @@ final class OutputFloat {
         f.origin.y = f.maxY - size.height
         f.size = size
         quietUntil = Date().addingTimeInterval(0.3)
+        if atBar { return panel.setFrame(barSlot(size), display: true) }
         panel.setFrame(panel.isVisible ? clamped(f, near: NSPoint(x: f.midX, y: f.maxY)) : f, display: true)
     }
 
