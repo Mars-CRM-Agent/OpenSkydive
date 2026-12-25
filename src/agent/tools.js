@@ -90,7 +90,7 @@ export const AGENT_TOOLS = agentTools();
 
 // activate_app moves the user's focus, so it exists only once the user asked for the front in
 // words: given the tool, small models also activate apps they could operate in the background.
-const FRONT = /前台|切到|切换到|切回|调出|置顶|\b(front|foreground|switch to|bring up|activate|focus)\b/i;
+const FRONT = /前台|最前|前面|切到|切去|切回|切换|换到|跳到|回到|调出|调回|叫出|唤出|唤起|显示出|置顶|\b(front|foreground|switch (?:back )?to|go (?:back )?to|bring|show me|activate|focus)\b/i;
 export const wantsFront = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && FRONT.test(m.content));
 // draw also moves the pointer and the front app, and needs a planner that can design a figure as
 // coordinates: it exists once the user asked for a picture and only for such a planner (canDraw). A picture on

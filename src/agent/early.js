@@ -101,6 +101,7 @@ export class EarlyActions {
   async heard(take, text) {
     const key = String(take ?? "");
     if (!key) return null;
+    this.rt.apps?.list().catch(() => null); // the app list is fresh when the take ends (direct.js)
     const lead = leadApp(text, this.os, this.installed);
     const had = this.takes.get(key);
     if (had && had.app === lead?.app) return { app: had.app };

@@ -76,8 +76,15 @@ const FILLER = /^(?:好的?|行|谢谢|对|是的|听到了?吗|知道了?吗|�
 /** The user says what was just done is wrong. */
 export function isCorrection(text) {
   const s = String(text ?? "").replace(LEAD, "").trim();
-  return WRONG.test(s) || /(?:^|[，,。.!！\s])(?:不是|不对|搞错|弄错|认错|听错|错了)/.test(s) || /我(?:说|要|指)的是/.test(s) || /\bi (?:said|meant)\b/i.test(s);
+  return WRONG.test(s) || /^是(?!的|啊|呀|吗|不是|否)[^，,。]{1,12}全屏/.test(s) || /(?:^|[，,。.!！\s])(?:不是|不对|搞错|弄错|认错|听错|错了)/.test(s) || /我(?:说|要|指)的是/.test(s) || /\bi (?:said|meant)\b/i.test(s);
 }
 
 /** A name that is only known as a website or web service from these words ("抖音官网", "temu 后台", "github.com"). */
 export const saysWeb = (text) => /网站|网页|官网|后台|网址|链接|登录页|搜索|搜一?下|浏览器|瀏覽器|\b(?:website|web ?page|site|url|link|online|browser|search|google)\b|\b[\w-]+\.(?:com|cn|net|org|io|ai|co|dev|app|so|fun|tv|me)\b/i.test(String(text ?? ""));
+
+// Words that name the command bar itself; without them "放大一点" means the app the user looks at.
+export const namesBar = (text) => /命令栏|命令列|输入框|輸入框|输入栏|对话框|搜索框|你的(?:窗口|框|字|界面|回答)|你自己|这个框|回答的?字|答案的?字|悬浮|浮窗|open ?skydive|\b(?:command|input|your) (?:bar|box|window|text)\b/i.test(String(text ?? ""));
+/** Only the letters are too small or large, nothing about a window ("字太小了"). */
+export const onlyText = (text) => /字|文字|字体|字體|字号|\b(?:font|text)\b/i.test(String(text ?? "")) && !/窗口|屏|全屏|\b(?:window|screen)\b/i.test(String(text ?? ""));
+/** The user asks to put an app out of sight; "退下" and "go away" are said to the command bar. */
+export const asksAway = (text) => /隐藏|隱藏|最小化|收起|藏起来|回到桌面|显示桌面|\b(?:hide|minimi[sz]e|show (?:the )?desktop)\b/i.test(String(text ?? ""));

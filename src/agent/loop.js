@@ -142,7 +142,7 @@ export class AgentRun {
     for (let turn = 1; ; turn++) {
       if (this.stopped) return this.finish(false, "Stopped.", "stopped");
       const capped = turn > 1 && await creditCap(this); if (capped) return capped; // hosted credits per task (credit-cap.js)
-      if (this.inbox.length) budget.reset();
+      if (this.inbox.length) { budget.reset(); await this.aim?.steered(this.inbox); } // aim.js: the screen and the app the new words mean
       while (this.inbox.length) t.push({ role: "user", content: this.inbox.shift() }, { kind: "steer", run: this.id });
       if (budget.stalled() || !budget.take()) {
         const end = await this.pause(budget);
@@ -198,7 +198,7 @@ export class AgentRun {
       const back = !results.length && r.text ? await this.verifier.review(this.tools(), judgeOf(this, signal), r.text, this.video?.seenAt).catch((e) => { if (signal.aborted) return { steered: true }; throw e; }) : null;
       if (back?.steered) continue; if (back?.push) { t.push({ role: "user", content: back.push }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; }
       if (back?.end) return this.finish(false, back.end, "error", "not verified");
-      if (!results.length) { if (r.text) await showOpened(this); const own = notDoneClaim(r.text, [this.instruction]); return own ? this.finish(false, own, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
+      if (!results.length) { if (r.text) await showOpened(this); const own = (r.text && await this.aim?.arrive()) || notDoneClaim(r.text, [this.instruction]); return own ? this.finish(false, own, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
     }
   }
 
@@ -259,7 +259,7 @@ export class AgentRun {
       else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { x: this.rt.engine?.x }), { ...KEEP, exclusive: true, label: `OpenSkydive open_app ${p.open} ${p.web.url} (foreground)` }) }; // weblink.js
       else if (p.open) {
         // The front is one for the whole host: bringing an app up waits for any drawing and runs alone.
-        const opened = await this.rt.run(() => openApp(p.open, { front: p.front, file: p.file }), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `OpenSkydive ${name} ${p.open}` });
+        const opened = await this.rt.run(() => (this.aim ? this.aim.open(p.open, { front: p.front, file: p.file, signal }) : openApp(p.open, { front: p.front, file: p.file })), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `OpenSkydive ${name} ${p.open}` });
         // Opened by name after its bundle id was unknown (darwin.js openApp): say which name to use.
         const as = typeof opened === "string" && opened !== p.open ? `${opened} (no installed app has the id ${p.open}; call it "${opened}" from now on)` : p.open;
         const appName = typeof opened === "string" ? opened : p.open;

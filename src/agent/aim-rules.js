@@ -1,0 +1,71 @@
+// The checks before a tool call of a run the user started (aim.js): refuse(aim, name, args) answers why the call is
+// not made, with the real app to use instead, or null. They hold for calls only a wrong guess makes: an app that is
+// not here, another app than the one the user named, a website nobody asked for, putting an app out of sight, full
+// screen of another app, the command bar resized when the user meant a window.
+import { isGenericBrowser } from "./browser.js";
+import { webTarget } from "./weblink.js";
+import { appsIn, describeApp, nearest, sameApp } from "../apps/resolve.js";
+import { asksAway, isCorrection, namesBar, onlyText, saysWeb } from "../apps/words.js";
+import { isAwayKey, isFullKey } from "../apps/undo.js";
+import { siteOf } from "../apps/known.js";
+
+// Names that stand for a thing inside an app, not for an app: Finder, Settings or a document app may open it.
+const THING = /设置|設定|偏好|文件|文档|文檔|表格|幻灯片|演示|照片|图片|视频|影片|歌|音乐|目录|下载|桌面|网络|蓝牙|\b(?:settings?|preferences|files?|folders?|documents?|sheets?|slides?|photos?|videos?|songs?|music|downloads?|wi-?fi|bluetooth)\b|\.\w{2,5}$/i;
+const list = (l) => l.map(describeApp).join(", ");
+const keysOf = (a) => (Array.isArray(a?.keys) ? a.keys : a?.key ? [a.key] : []);
+const mentioned = (aim, app) => appsIn(aim.said, [{ ...app, running: true }]).length > 0;
+
+function unknownApp(aim, id) {
+  const near = nearest(id, aim.list, { os: aim.os, memory: aim.memory }), r = aim.request;
+  const real = r?.app ? [r.app] : r?.ask ?? near;
+  return real.length ? `no app here is "${id}". The real ${real.length > 1 ? "apps closest to it are" : "one is"} ${list(real)}: call again with that id, never with a made-up one`
+    : `no app here is "${id}" and none is close to it. Tell the user it was not found; do not try other ids and do not open a website instead`;
+}
+
+function wrongTarget(aim, app) {
+  const r = aim.request;
+  if (!r || saysWeb(aim.said) || mentioned(aim, app)) return null;
+  if (r.app) {
+    if (sameApp(r.app, app)) return null;
+    if (!r.only && (aim.shown || aim.refused.has("target"))) return null; // a longer task may need other apps
+    aim.refused.add("target");
+    return `the user asked for "${r.name}", which is ${describeApp(r.app)}, not ${app.name}. Call again with app "${r.app.id}"`;
+  }
+  if (r.ask) {
+    if (r.ask.some((a) => sameApp(a, app)) && !r.only) return null;
+    if (!r.only && aim.refused.has("target")) return null;
+    aim.refused.add("target");
+    return `"${r.name}" may be ${list(r.ask)}. Ask the user one short question with these names, then stop; open nothing yet`;
+  }
+  if (r.none && !r.browser && !THING.test(r.name) && r.only) return `no app here is called "${r.name}", and ${app.name} is not it. Tell the user "${r.name}" was not found${r.near?.length ? ` and ask whether they mean ${r.near.map((a) => a.name).join(" or ")}` : ""}; open nothing else`;
+  return null;
+}
+
+function strayWeb(aim, args) {
+  const r = aim.request;
+  if (!r || saysWeb(aim.said)) return null;
+  if (r.app && r.only && !isGenericBrowser(r.name) && r.how !== "the default browser") return `the user asked for the app "${r.name}", which is ${describeApp(r.app)}, not for a website. Call activate_app or open_app with app "${r.app.id}"`;
+  if (!r.none || !args.url) return null;
+  const host = webTarget(args.app, { url: args.url })?.host;
+  return siteOf(r.name, host) ? null : `nobody gave the address ${args.url}, and "${r.name}" is no app here. Tell the user it was not found; do not guess a website`;
+}
+
+export async function refuse(aim, name, args, { known }) {
+  const id = args?.app, generic = isGenericBrowser(id), app = id && !generic ? aim.entry(id) : null;
+  if (name === "resize_bar") {
+    const f = aim.focus, again = aim.memory.changes.at(-1)?.kind === "bar" && !isCorrection(aim.said);
+    if (!f || namesBar(aim.said) || again || (onlyText(aim.said) && !aim.memory.lastApp)) return null;
+    return `the user did not name the command bar, so they mean ${f.name} (${f.id}). ${onlyText(aim.said) ? "Zoom its page" : "Make its window fill the screen"} with press_key on that app; do not touch the command bar`;
+  }
+  if (id && !generic && !app && !(await known(id))) return unknownApp(aim, id);
+  if (name === "open_app" && (args.url || args.search)) return strayWeb(aim, args);
+  if ((name === "open_app" && !args.file) || name === "activate_app") return app ? wrongTarget(aim, app) : null;
+  if (name !== "press_key" || !app) return null;
+  const keys = keysOf(args);
+  if (keys.some((k) => isAwayKey(k, aim.os)) && !asksAway(aim.said)) return `the user did not ask to hide or minimize ${app.name}. "退下" or "go away" is said to the command bar only`;
+  if (keys.some((k) => isFullKey(k, aim.os))) {
+    const want = aim.request?.app ?? aim.focus;
+    if (want && !sameApp(want, app) && !mentioned(aim, app)) return `full screen is for ${want.name} (${want.id}), the app the user means, not for ${app.name}. Call press_key again with app "${want.id}"`;
+  }
+  return null;
+}

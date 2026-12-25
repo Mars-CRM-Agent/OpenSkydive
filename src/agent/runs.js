@@ -33,6 +33,7 @@ import { wordsLang } from "./narrate.js";
 import { VoiceOut } from "./voiceout.js";
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
 import { refreshCatalog } from "./voiceconf.js";
+import { appRun } from "./direct.js"; import { aimRun } from "./aim.js"; import { AppMemory } from "../apps/memory.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -56,6 +57,7 @@ export class RunManager {
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
     this.early = new EarlyActions(rt); // "open X" started while the user still speaks (early.js)
+    this.appMemory = new AppMemory(); rt?.apps?.warm(); // which app a spoken name means (aim.js)
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
     this.voiceSubs = new Set(); // spoken feedback: a live-video planner's own voice and its settings (voiceout.js)
@@ -144,7 +146,8 @@ export class RunManager {
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
     context = this.early.into(instruction, context);
     const switched = clearRun(this, instruction) ?? (provider ? null : switchRun(this, instruction)); // "擦掉" also after a finished run (steer)
-    if (switched) return switched;
+    const direct = switched || shortcutOnly ? null : appRun(this, instruction, { context, thread, speak }); // "切到 Orca" and nothing else (direct.js)
+    if (switched || direct) return switched ?? direct;
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;
     const settings = agentSettings(this.rt);
@@ -174,6 +177,7 @@ export class RunManager {
       system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction, p) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
+    aimRun(run, { apps: this.rt.apps, memory: this.appMemory });
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);

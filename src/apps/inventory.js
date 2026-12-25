@@ -32,10 +32,11 @@ export class AppInventory {
     this.disk = null; // installed entries
     this.diskAt = 0;
     this.scan = null;
+    this.known = null; // the last whole list, for an answer without waiting
   }
 
   /** Reads the installed list in the background, so the first voice request finds it. */
-  warm() { return Promise.all([this.running().catch(() => null), this.installed({ wait: true }).catch(() => null)]); }
+  warm() { return this.installed({ wait: true }).then(() => this.list()).catch(() => []); }
 
   running({ fresh = false } = {}) {
     if (!fresh && this.live && this.now() - this.live.at < RUNNING_MS) return this.live.value;
@@ -94,6 +95,6 @@ export class AppInventory {
       if (used.has(i) || this.own.test(d.id) || this.own.test(d.image ?? "")) return;
       out.push({ ...d, open: d.id, running: false, hidden: false, active: false, dock: !!d.dock || dock.has(lower(d.id)) });
     });
-    return out;
+    return (this.known = out);
   }
 }

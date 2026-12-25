@@ -9,8 +9,8 @@ export const SCALE_MAX = 160;
 
 /** resize_bar's description for this system (os: "darwin" or "win32"): another app's zoom is cmd+ on the Mac, ctrl+ on Windows. */
 export const barHelp = (os = platform.name) => "Make OpenSkydive's own command bar smaller or larger: the input box, its answer card and task rows scale together, " +
-  "text and size in proportion, and the size is kept for later opens. Use it when the user asks to make the command bar, this input box, " +
-  "this page or window, or its text (输入框, 这个页面, 字) smaller, larger or back to normal and names no other app. " +
+  "text and size in proportion, and the size is kept for later opens. Use it when the user names the command bar, this input box or its text (命令栏, 输入框, 你的字) and wants it " +
+  "smaller, larger or back to normal. Size words without a name (放大一点, 太小了) mean the app the user looks at or you just worked in, not this bar. " +
   `Zooming another app's page is that app's own shortcut (press_key ${os === "win32" ? "ctrl+- or ctrl+=" : "cmd+- or cmd+="}).`;
 export const BAR_HELP = barHelp();
 
