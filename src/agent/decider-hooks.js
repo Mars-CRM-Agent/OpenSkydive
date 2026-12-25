@@ -7,7 +7,8 @@ import { saveAgentSettings } from "./settings.js";
 import { openSettings } from "./tools.js";
 
 export function installDeciderHooks(runs) {
-  runs.openSettings = (pane) => openSettings(pane);
+  // OPENSKYDIVE_NO_APP_LINKS=1: a test service beside a running app logs the page instead of bringing that app's Settings forward.
+  runs.openSettings = (pane) => (process.env.OPENSKYDIVE_NO_APP_LINKS === "1" ? Promise.resolve(runs.rt.log?.(`settings: would open pane ${pane}`)) : openSettings(pane));
   runs.saveAgent = (patch) => saveAgentSettings(runs.rt, patch);
   setDeciderControl((req, zh) => applyDecider(runs, req, zh));
 }
