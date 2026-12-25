@@ -1,6 +1,6 @@
 // Scenarios of the steer bench (README.md): a typed instruction, new words sent at set moments of the run, and a
 // readback of what really happened, so a run's own verdict can be scored as right, a false failure or a false
-// "done". Every word and document here is made up; TextEdit or Notepad (host.js) holds the work so the readback needs no model.
+// "done". Every word and document here is made up; TextEdit or Word (host.js) holds the work so the readback needs no model.
 // A trigger fires once: {after: "tool" | "mark" | "answer", n?: the nth such event, text?: the words to steer
 // with, stop?: true to stop the run, delay?: ms after the event}.
 import { host } from "./host.js";

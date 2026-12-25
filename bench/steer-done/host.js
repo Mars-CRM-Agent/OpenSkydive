@@ -1,14 +1,13 @@
-// The editor a take works in and its readback, per platform: TextEdit on macOS (AppleScript), Notepad on Windows (UI
-// Automation). Documents are this bench's own files; only the bench's own windows are ever closed. Windows 11 Notepad
-// opens a file as a tab of a Notepad window already open, so on Windows a take refuses to start while any Notepad shows
-// a window (it would not be ours); a Notepad process with no window takes the file in a new window of its own.
-import { execFileSync, spawn } from "node:child_process";
+// The editor a take works in and its readback, per platform: TextEdit on macOS (AppleScript), Word on Windows (COM).
+// Documents are this bench's own files; only the bench's own documents are ever closed.
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const osa = (...lines) => execFileSync("osascript", lines.flatMap((l) => ["-e", l]), { encoding: "utf8" }).trim();
-const ps = (script) => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8" }).trim();
+// UTF-8 out: the console code page (GBK on a Chinese Windows) would garble Chinese document text.
+const ps = (script) => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `[Console]::OutputEncoding=[Text.Encoding]::UTF8;${script}`], { encoding: "utf8" }).trim();
 const put = (path, text) => execFileSync(process.execPath, ["-e", "require('fs').writeFileSync(process.argv[1], process.argv[2])", path, text]);
 
 const mac = {
@@ -22,32 +21,30 @@ const mac = {
   close() { try { osa('tell application "TextEdit" to close (every document whose name starts with "steer-") saving no'); } catch {} },
 };
 
-// Notepad's document text through UI Automation: the window whose title starts with the file name, its Document or Edit.
-const UIA = `Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes;$r=[Windows.Automation.AutomationElement]::RootElement;`;
-const OWN = "$own=@($r.FindAll('Children',(New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Window)))|?{$_.Current.ClassName -eq 'Notepad' -and $_.Current.Name -like 'steer-*'});";
-const START = new Date(Date.now() - 1000).toISOString(); // Notepads started after this take began are the bench's
+// Word on Windows, driven through COM. Notepad does not fit: Windows 11 Notepad puts every file in tabs of whatever
+// Notepad window is open, another session's included, and restores closed tabs at its next start. Word gives each
+// document its own window, and COM reads and closes a document by name. A take refuses to start while Word shows a
+// window (it would not be ours); it quits Word at the end only when the take started it.
+const START = new Date(Date.now() - 1000).toISOString();
+const COM = "$w=[Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application');";
+const b64 = (t) => Buffer.from(t, "utf8").toString("base64");
 const win = {
-  app: "Notepad",
+  app: "Word",
   open(dir, name, text) {
-    put(`${dir}\\${name}.txt`, text);
-    if (ps("@(Get-Process notepad -ErrorAction SilentlyContinue|?{$_.MainWindowHandle -ne 0}).Count") !== "0") throw new Error("another Notepad window is open; close it or wait");
-    // Detached with no pipes: a child that inherits them would keep a synchronous spawn waiting until Notepad exits.
-    spawn("notepad.exe", [`${dir}\\${name}.txt`], { detached: true, stdio: "ignore" }).unref();
+    if (ps("@(Get-Process WINWORD -ErrorAction SilentlyContinue|?{$_.MainWindowHandle -ne 0}).Count") !== "0") throw new Error("Word is open; close it or wait");
+    const body = text.replace(/\n/g, "\r");
+    ps(`$w=New-Object -ComObject Word.Application;$w.Visible=$true;$d=$w.Documents.Add();` +
+      `$d.Content.Text=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64(body)}'));` +
+      `$d.SaveAs2('${dir}\\${name}.docx');$w.UserControl=$true;$w.Activate()`);
   },
   text(name) {
-    try {
-      return ps(`${UIA}$w=$r.FindAll('Children',[Windows.Automation.Condition]::TrueCondition)|?{$_.Current.Name -like '${name}*'}|select -First 1;` +
-        `$d=$w.FindFirst('Descendants',(New-Object Windows.Automation.OrCondition((New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Document)),(New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Edit)))));` +
-        `$d.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1)`);
-    } catch { return null; }
+    try { return ps(`${COM}$d=@($w.Documents)|?{$_.Name -like '${name}.*'}|select -First 1;$d.Content.Text`); } catch { return null; }
   },
-  // The bench's own windows (Notepad, titled after a steer- document) are closed through UI Automation, answering a
-  // save prompt with "don't save"; then any Notepad process started during the take ends.
   close() {
-    try { ps(`${UIA}${OWN}foreach($w in $own){try{$w.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()}catch{}};Start-Sleep -Milliseconds 800;` +
-      `${OWN}$bc=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Button);` +
-      `foreach($w in $own){foreach($b in $w.FindAll('Descendants',$bc)){if($b.Current.Name -match '^(Don''t save|不保存)'){$b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()}}}`); } catch {}
-    try { ps(`Get-Process notepad -ErrorAction SilentlyContinue|?{$_.StartTime -gt (Get-Date '${START}')}|Stop-Process -Force`); } catch {}
+    try {
+      ps(`${COM}foreach($d in @($w.Documents)){if($d.Name -like 'steer-*'){$d.Close(0)}};` +
+        `if($w.Documents.Count -eq 0 -and @(Get-Process WINWORD|?{$_.StartTime -gt (Get-Date '${START}')}).Count){$w.Quit(0)}`);
+    } catch {}
   },
 };
 

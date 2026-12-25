@@ -3,7 +3,7 @@
 Measures how runs end when the user sends new words while a task runs (src/agent/ledger.js, settle.js). Each
 take posts a typed instruction to its own service, sends the scenario's new words at set moments (after the nth
 tool call or drawing, or right as the run answers), and reads back what really happened (TextEdit on macOS,
-Notepad on Windows, through host.js). A take is scored:
+Word on Windows, through host.js). A take is scored:
 
 | field | meaning |
 |---|---|
