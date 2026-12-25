@@ -79,7 +79,7 @@ struct PagerDashes: View {
 }
 
 /// The page's main action: a warm capsule with a trailing arrow. `onGlow` gives the disabled state an opaque
-/// backing (Onb.glowBacking) for a button that sits on the bright glow.
+/// backing (Onb.glowBacking), not dimmed by the button style, for a button that sits on the bright glow.
 struct OnbPrimaryButton: View {
     let title: String
     var wide = false
@@ -105,8 +105,23 @@ struct OnbPrimaryButton: View {
             .shadow(color: Onb.accent.opacity(enabled ? 0.4 : 0), radius: 18, y: 6)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .modifier(OnbButtonStyle(undimmed: onGlow))
         .keyboardShortcut(.defaultAction)
+    }
+}
+
+/// The plain button style, or for a button on the glow one that leaves a disabled label as drawn: the plain style
+/// dims a disabled button as a whole, which would let the glow show through its opaque backing again.
+struct OnbButtonStyle: ViewModifier {
+    let undimmed: Bool
+    func body(content: Content) -> some View {
+        if undimmed { content.buttonStyle(Undimmed()) } else { content.buttonStyle(.plain) }
+    }
+
+    private struct Undimmed: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.opacity(configuration.isPressed ? 0.85 : 1)
+        }
     }
 }
 
