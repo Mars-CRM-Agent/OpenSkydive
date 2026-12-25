@@ -79,6 +79,12 @@ test("a run in progress: corrections and stop go on with no judge call", async (
   assert.deepEqual(judges, {});
 });
 
+test("push-to-talk is never judged", async () => {
+  const { runs, judges } = setup();
+  assert.equal((await runs.intent("打开 term 后台", { rewrite: true, ptt: true })).instruction, true);
+  assert.deepEqual(judges, {});
+});
+
 test("fillers are dropped locally; signed out on Mars-Live there is nothing to judge with", async () => {
   const { runs, judges } = setup();
   assert.equal((await runs.intent("嗯嗯")).by, "filler");
@@ -92,4 +98,20 @@ test("judgeLive with one model asks it twice", async () => {
   const v = await judgeLive([own], "打开日历", {}, { build: () => new ScriptBrain([() => (++n === 1 ? { text: "" } : { text: '{"instruction": true}' })]) });
   assert.equal(v.instruction, true);
   assert.equal(v.gate.tries, 2);
+});
+
+test("warmGate opens the judge's connection at most every 3 s, never while a run is in progress or for a chat planner", async () => {
+  const { runs } = setup();
+  const hits = [];
+  const f = async (url, o) => { hits.push([url, o.method, o.headers.authorization]); return {}; };
+  const { warmGate } = await import("../src/agent/live-gate.js");
+  assert.equal(warmGate(runs, { fetch: f, now: 10_000 }), true);
+  assert.deepEqual(hits, [["https://x/v1/models", "HEAD", "Bearer t"]]);
+  assert.equal(warmGate(runs, { fetch: f, now: 11_000 }), false, "within 3 s");
+  runs.active = { instruction: "x", result: null };
+  assert.equal(warmGate(runs, { fetch: f, now: 20_000 }), false, "a run in progress");
+  const chat = setup({ planner: "openskydive-cloud", providers: [live, flare, ember] });
+  chat.runs.rt.cfg.agent = { realtime: false };
+  assert.equal(warmGate(chat.runs, { fetch: f, now: 30_000 }), false);
+  assert.equal(hits.length, 1);
 });

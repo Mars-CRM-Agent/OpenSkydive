@@ -108,6 +108,7 @@ export class RealtimeBrain {
       ? new WebSocket(this.url, { headers: { authorization: `Bearer ${this.apiKey ?? ""}` } })
       : new WebSocket(`${this.url}?key=${encodeURIComponent(this.apiKey ?? "")}`);
     await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error(`${this.name}: websocket failed`)); });
+    this.onOpen?.(); // runs.js logs each live session opened (the live gate's evidence, live-gate.js)
     const base = messages.find((m) => m.role === "system")?.content;
     const system = base && [base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
     const setup = {

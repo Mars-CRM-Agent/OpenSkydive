@@ -11,17 +11,22 @@
 //     a second failure leaves the take out (no session opens). A refusal for the account (signed out, credits used
 //     up, 401/402) passes the take: the run then shows the account's own message, and the live service bills
 //     nothing it refuses.
+//   - The judge's HTTPS connection is opened while the user still speaks (warmGate): after a quiet spell a call on a
+//     cold connection took about 2 s on the MBP (12 s idle, 2026-12-25), on a warm one about 1.1 s.
 // The log names the model, the time and the verdict, never the words.
 import { ChatBrain } from "./chat.js";
-import { plannerConfig } from "./settings.js";
+import { agentSettings, plannerConfig } from "./settings.js";
+import { resolveApiKey } from "../config.js";
 import { classifyIntent } from "./intent.js";
 import { quotaGone } from "./failure.js";
+import { reasoningLevel } from "./reasoning.js";
 import { isCloud } from "../account/index.js";
 import { ownPlanner } from "./planner-pick.js";
 
-// Two tries must end inside the apps' 10 s wait for POST /agent/intent (AgentClient.swift, AgentClient.cs).
-export const GATE_TIMEOUT_MS = 4000;
-const GATE_TOKENS = 64;
+// Two tries must end inside the apps' 10 s wait for POST /agent/intent (AgentClient.swift, AgentClient.cs): a judge
+// that cannot stop thinking (Flare: reasoning "low" at least) gets room to think and more time, else its answer is
+// cut off mid-thought (bench 2026-12-25: 65 of 234 empty at 64 tokens).
+const GATE = { quick: { tokens: 64, timeoutMs: 3500 }, thinking: { tokens: 512, timeoutMs: 5000 } };
 
 const ember = (p) => /\bember\b/i.test(p.model ?? "");
 const flare = (p) => /\bflare\b/i.test(p.model ?? "");
@@ -44,8 +49,9 @@ export function gateModels(rt, planner, settings = {}, reach) {
 /** The judge for provider `p`: reasoning off, temperature 0, a short answer, a short timeout, no fallbacks. */
 export function gateBrain(p) {
   const cfg = plannerConfig(p, { reasoning: "off" });
+  const { tokens, timeoutMs } = reasoningLevel(p, { reasoning: "off" }) === "off" ? GATE.quick : GATE.thinking;
   const extra = { ...(cfg.agentExtraBody ?? cfg.extraBody ?? {}), temperature: 0 };
-  const brain = new ChatBrain({ ...cfg, fallbacks: [], agentExtraBody: extra, agentMaxTokens: GATE_TOKENS, timeoutMs: GATE_TIMEOUT_MS });
+  const brain = new ChatBrain({ ...cfg, fallbacks: [], agentExtraBody: extra, agentMaxTokens: tokens, timeoutMs });
   brain.failFast = true; // a used-up quota answers at once, not after retries
   return brain;
 }
@@ -77,4 +83,24 @@ export async function judgeLive(models, text, context, { build = gateBrain, log 
   }
   log?.(`agent live gate: ${steps.join(", then ")}; left out, no live session opened`);
   return { instruction: false, reason: "the check failed twice", by: "gate", gate: { model: null, tries: steps.length, ms: Date.now() - t0 } };
+}
+
+const WARM_MS = 3000; // Node's fetch keeps an idle connection 4 s
+
+/**
+ * Speech is being heard (voice/routes.js, POST /agent/early): when the next take would be judged by the gate, a HEAD
+ * to the judge's server opens (or keeps) the connection its call will reuse. At most once per WARM_MS; never Live.
+ */
+export function warmGate(runs, { fetch: f = fetch, now = Date.now() } = {}) {
+  if (now - (runs.gateWarmed ?? 0) < WARM_MS) return false;
+  runs.gateWarmed = now;
+  try {
+    if (runs.active && !runs.active.result) return false;
+    const settings = agentSettings(runs.rt);
+    const [p] = gateModels(runs.rt, runs.provider(undefined, settings), settings, runs.reach) ?? [];
+    if (!p?.baseUrl) return false;
+    const key = resolveApiKey(p);
+    f(`${p.baseUrl.replace(/\/+$/, "")}/models`, { method: "HEAD", headers: key ? { authorization: `Bearer ${key}` } : {} }).then((r) => r.body?.cancel?.()).catch(() => {});
+    return true;
+  } catch { return false; }
 }

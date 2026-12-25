@@ -18,7 +18,7 @@ export async function checkIntent(runs, text, options = {}) {
     try {
       settings = agentSettings(rt);
       planner = runs.provider(undefined, settings);
-      gate = busy ? null : gateModels(rt, planner, settings, runs.reach);
+      gate = busy || options.ptt ? null : gateModels(rt, planner, settings, runs.reach); // push-to-talk is meant for the agent
       const p = rt.cfg.providers.find((x) => x.name === (settings.memoryProvider ?? planner.name));
       const cfg = p && !p.realtime && runs.reach.usable(p) ? plannerConfig(p, { reasoning: "off" }) : null;
       // temperature 0: the same take gets the same verdict (a sampled "false" once dropped a clear command).
@@ -36,12 +36,13 @@ export async function checkIntent(runs, text, options = {}) {
   const t0 = Date.now();
   const before = runs.heldTake.take();
   const context = { running, lastAnswer, before };
+  const ahead = judged ? await runs.gateAhead?.take(text, before) : null; // gate-ahead.js: judged from a partial already
   const verdict = judged
-    ? await judgeLive(gate, text, context, { build: runs.brains.gate ?? gateBrain, log: (s) => rt.log?.(s) })
+    ? (ahead?.by === "model" ? { ...ahead, ahead: true } : await judgeLive(gate, text, context, { build: runs.brains.gate ?? gateBrain, log: (s) => rt.log?.(s) }))
     : await classifyIntent(brain, text, context, options).then((v) => (early ? { ...v, instruction: true } : v));
   if (!verdict.instruction && verdict.by === "model") runs.heldTake.hold(text);
-  const how = verdict.gate?.model ? ` (live gate ${verdict.gate.model}, ${verdict.gate.tries} ${verdict.gate.tries > 1 ? "tries" : "try"})` : "";
+  const how = verdict.gate?.model ? ` (live gate ${verdict.gate.model}, ${verdict.gate.tries} ${verdict.gate.tries > 1 ? "tries" : "try"}${verdict.ahead ? `, asked ahead ${verdict.gate.ms}ms` : ""})` : "";
   rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
-  const { gate: _g, ...out } = verdict;
+  const { gate: _g, ahead: _a, ...out } = verdict;
   return out;
 }

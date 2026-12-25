@@ -101,10 +101,11 @@ export async function agentRoute(req, res, url, runs) {
       return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/early") {
-      if (body.drop) { await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
+      if (body.drop) { runs.gateAhead?.drop(body.take); await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
       // A partial that is the computer's own spoken feedback ("好的，正在打开相册") never starts an early action. A take
       // that already started one is always passed on, so its later text can still settle or undo it.
       if (typeof body.text === "string" && !runs.early.takes?.has(String(body.take ?? "")) && isEcho(body.text, runs.voicedLately(), runs.active?.said ?? [])) return json(res, 200, { app: null, echo: true });
+      if (typeof body.text === "string") runs.gateAhead?.heard(body.take, body.text); // the live gate judges ahead (gate-ahead.js)
       const done = typeof body.text === "string" ? await runs.early.heard(body.take, body.text) : null;
       return json(res, 200, { app: done?.app ?? null });
     }
@@ -126,7 +127,7 @@ export async function agentRoute(req, res, url, runs) {
       if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command", ...cut });
       // Push-to-talk (ptt): meant for the agent; the rewrite runs only when the take may hold a misheard word (rewrite-need.js).
       if (body.ptt === true && body.rewrite === true && !needsRewrite(text, vocabulary)) { runs.rt.log?.("agent intent instruction by ptt 0ms"); return json(res, 200, { instruction: true, reason: "push-to-talk, nothing to correct", by: "ptt", text: text.trim() }); }
-      const verdict = await runs.intent(text, { rewrite: body.rewrite === true, vocabulary });
+      const verdict = await runs.intent(text, { rewrite: body.rewrite === true, vocabulary, ptt: body.ptt === true });
       return json(res, 200, verdict?.instruction && !verdict.text ? { ...verdict, ...cut } : verdict);
     }
     if (url.pathname === "/agent/decider") {
