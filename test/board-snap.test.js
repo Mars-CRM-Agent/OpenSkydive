@@ -30,7 +30,9 @@ test("a circle with text goes round that word, even a word off", () => {
 });
 
 test("a small circle without text goes round the word next to its centre; one far from words stays", () => {
-  assert.equal(snapItems([{ type: "circle", x: 116, y: 371, r: 14 }], lines).items[0].x, 129);
+  // Round "C." (120-138), its right side short of a6 at 146 by more than the ring's stroke.
+  const c = snapItems([{ type: "circle", x: 116, y: 371, r: 14 }], lines).items[0];
+  assert.ok(Math.abs(c.x - 128.3) < 1 && c.x + c.rx < 144, `${c.x} ± ${c.rx}`);
   const far = { type: "circle", x: 900, y: 900, r: 20 };
   assert.deepEqual(snapItems([far], lines).items[0], far);
   const onAxes = { type: "circle", on: "axes", x: 1, y: 2, r: 1 };
@@ -145,8 +147,9 @@ test("a choice label read together with its choice is still the option a letter 
     { text: "C.ao + a=as", tokens: [["C.ao", 705, 721, 51, 17], ["+", 754, 721, 25, 17], ["a=as", 777, 721, 60, 17]] },
   ];
   const it = snapItems([{ type: "circle", x: 690, y: 740, text: "C." }], page).items[0];
-  // Round "C." (its share of the piece, 705-730.5), lopsided: its choice "ao" starts right after it.
-  assert.ok(it.x - it.rx <= 705 && it.x + it.rx >= 730 && it.x + it.rx <= 733 && Math.abs(it.y - 729.5) < 1, `round "C.": ${it.x} ± ${it.rx}, ${it.y}`);
+  // Round "C." (a letter and a stop, about 0.85 em: 705-719.5, not its share of the piece, which ran the ring over
+  // a⁶ on the Mac, m25), lopsided: its choice "ao" starts right after it.
+  assert.ok(it.x - it.rx <= 705 && it.x + it.rx >= 719 && it.x + it.rx <= 724 && Math.abs(it.y - 729.5) < 1, `round "C.": ${it.x} ± ${it.rx}, ${it.y}`);
 });
 
 test("words recognition misread are still found, in order, across lines", () => {

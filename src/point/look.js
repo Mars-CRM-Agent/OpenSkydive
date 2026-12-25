@@ -36,10 +36,11 @@ export const platformLook = (os = process.platform) => (process.env.OPENSKYDIVE_
 
 /** Grid of the picture: cells of CELL pixels, 1 where the cell is not one flat colour (print, lines, photos); inkY: the mean
  * picture row of a cell's dark pixels (where a blank's underline runs); inkH: how many rows its dark pixels span (a rule is
- * 1-3, a letter more). edge: the page window's bottom edge {y, x0, x1} in picture pixels; its frame and what lies
+ * 1-3, a letter more); inkL / inkR: the first and last column of its dark pixels in the cell (a blank's rule ends
+ * there, not at the cell's edge: "55" was centred over the rule and the "°" after it, Mac m25 2026-12-25). edge: the page window's bottom edge {y, x0, x1} in picture pixels; its frame and what lies
  * below it in the same row of cells are left out there, so a blank just above the edge still reads as a thin rule. */
 export function inkGrid(img, cell = CELL, edge = null) {
-  const cols = Math.ceil(img.width / cell), rows = Math.ceil(img.height / cell), ink = new Uint8Array(cols * rows), lum = new Float32Array(cols * rows), inkY = new Float32Array(cols * rows), inkH = new Uint8Array(cols * rows);
+  const cols = Math.ceil(img.width / cell), rows = Math.ceil(img.height / cell), ink = new Uint8Array(cols * rows), lum = new Float32Array(cols * rows), inkY = new Float32Array(cols * rows), inkH = new Uint8Array(cols * rows), inkL = new Uint8Array(cols * rows), inkR = new Uint8Array(cols * rows);
   const d = img.data;
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     let lo = 255, hi = 0, sum = 0, n = 0;
@@ -52,17 +53,18 @@ export function inkGrid(img, cell = CELL, edge = null) {
     ink[r * cols + c] = hi - lo > 28 ? 1 : 0;
     lum[r * cols + c] = n ? sum / n : 0;
     if (hi - lo > 28) {
-      let ys = 0, k = 0, top = Infinity, bottom = -1;
+      let ys = 0, k = 0, top = Infinity, bottom = -1, left = Infinity, right = -1;
       const mid = (hi + lo) / 2;
       for (let y = r * cell; y < y1; y++) for (let x = c * cell; x < Math.min(img.width, (c + 1) * cell); x++) {
         const i = (y * img.width + x) * 4;
-        if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] < mid) { ys += y; k++; if (y < top) top = y; bottom = y; }
+        if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] < mid) { ys += y; k++; if (y < top) top = y; bottom = y; if (x < left) left = x; if (x > right) right = x; }
       }
       inkY[r * cols + c] = k ? ys / k : r * cell + cell / 2;
       inkH[r * cols + c] = k ? Math.min(255, bottom - top + 1) : 0;
+      if (k) { inkL[r * cols + c] = left - c * cell; inkR[r * cols + c] = right - c * cell; }
     }
   }
-  return { cols, rows, cell, ink, lum, inkY, inkH };
+  return { cols, rows, cell, ink, lum, inkY, inkH, inkL, inkR };
 }
 
 /** Up to `max` large empty rectangles of the grid, biggest first, in picture pixels. */

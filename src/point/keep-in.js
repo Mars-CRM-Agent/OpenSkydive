@@ -106,3 +106,25 @@ export function cutQuestions(lines, look, items, texts, area, { margin = 4 } = {
   }
   return out;
 }
+
+/**
+ * Fill-in answers that found no blank, on a page where the others sat on theirs: written where the planner put them,
+ * they land on the page away from any question ("started" under the passage when another window covered its blank,
+ * Windows v23, 2026-12-25). Short one-line texts of the seated answers' size and colour, not labels of a figure,
+ * are taken off; returns their words for the reply.
+ */
+export function dropStrayAnswers(texts, items, inFigure = new Set()) {
+  const seated = texts.filter((t) => t.seated && !items[t.item]?.fixed && t.lines.length === 1);
+  if (seated.length < 2) return [];
+  const sizes = seated.map((t) => t.size).sort((a, b) => a - b), mid = sizes[sizes.length >> 1];
+  const colors = new Set(seated.map((t) => t.color));
+  const out = [];
+  for (let k = texts.length - 1; k >= 0; k--) {
+    const t = texts[k], it = items[t.item] ?? {};
+    if (t.seated || t.label === true || it.fixed || it.q != null || inFigure.has(t.item) || t.lines.length !== 1) continue;
+    if ([...t.lines[0]].length > 24 || !colors.has(t.color) || t.size < mid * 0.6 || t.size > mid * 1.6) continue;
+    texts.splice(k, 1);
+    out.unshift(t.lines[0]);
+  }
+  return out;
+}

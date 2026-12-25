@@ -32,7 +32,10 @@ export function blanksOf(look) {
       const thin = (k) => rule(r, k) && !at(r - 1, k) && (!at(r + 1, k) || far(k) || (rule(r + 1, k) && !at(r + 2, k)));
       if (!thin(c)) { c++; continue; }
       let e = c;
-      while (e < g.cols && thin(e)) e++;
+      // A cell goes on with the rule only at the rule's height: the small "°" after a blank is thin too, and the answer
+      // was centred over both (Mac m25, 2026-12-25).
+      const y0 = g.inkY[r * g.cols + c];
+      while (e < g.cols && thin(e) && Math.abs(g.inkY[r * g.cols + e] - y0) <= 2) e++;
       // A short stroke with letters right up against both ends is a character (一, a minus) on a low-resolution
       // screen, not a blank: real blanks here run six cells and more, with a space before them.
       const tall = (k) => k >= 0 && k < g.cols && [r - 1, r, r + 1].some((y) => at(y, k) && g.inkH[y * g.cols + k] > 3);
@@ -40,7 +43,9 @@ export function blanksOf(look) {
       if (e - c >= 2 && !stroke) {
         let ys = 0;
         for (let k = c; k < e; k++) ys += g.inkY[r * g.cols + k];
-        const piece = { x0: look.display.x + c * g.cell * s, x1: look.display.x + e * g.cell * s, y: look.display.y + (ys / (e - c)) * s, r, c, e };
+        // Its ends where the rule's ink ends in the end cells (look.js inkL/inkR), not at the cells' edges.
+        const l0 = g.inkL ? g.inkL[r * g.cols + c] : 0, r1 = g.inkR ? g.inkR[r * g.cols + e - 1] + 1 : g.cell;
+        const piece = { x0: look.display.x + (c * g.cell + l0) * s, x1: look.display.x + ((e - 1) * g.cell + r1) * s, y: look.display.y + (ys / (e - c)) * s, r, c, e };
         // One blank drawn faint at low resolution breaks into pieces a cell or two apart: they are one blank.
         const last = out.at(-1);
         if (last && last.r === r && c - last.e <= 2) { last.y = (last.y * (last.e - last.c) + piece.y * (e - c)) / (last.e - last.c + e - c); last.x1 = piece.x1; last.e = e; }
@@ -127,9 +132,10 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
     // Down to half when the blank is short: at 70 % "the most important" still ran onto "(important)" (Mac m24,
     // 2026-12-25); the width is estimated letter by letter (seatWidth), nearer the drawn one than 0.58 em each.
     const room = l.x1 - l.x0 - 8 * k, est = seatWidth(t.lines[0], t.size);
-    if (est > room * 0.95) { const f = Math.max(0.5, (room * 0.95) / est); t.size = r1v(t.size * f); b.w *= f; b.h *= f; }
+    if (est > room * 0.9) { const f = Math.max(0.5, (room * 0.9) / est); t.size = r1v(t.size * f); b.w *= f; b.h *= f; }
     const w = seatWidth(t.lines[0], t.size);
-    const x = r1v(w <= room * 0.8 ? (l.x0 + l.x1 - w) / 2 : l.x0 + 4 * k), y = r1v(l.y - t.size * 1.12 - 2 * k);
+    // Centred, so a rule that starts right after "=" keeps the answer off it ("a(a+2)(a-2)", Mac m25).
+    const x = r1v((l.x0 + l.x1 - w) / 2), y = r1v(l.y - t.size * 1.12 - 2 * k);
     b.x += x - t.x; b.y += y - t.y; t.x = x; t.y = y; t.seated = true;
     out.push(b.item + 1);
   }

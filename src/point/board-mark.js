@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { buildBoard, bounds, spaceOf, textCorners } from "./board.js";
 import { bgAt, inkShare, nudgeTexts, placementWarnings } from "./check.js";
-import { keepInArea, dropCutAnswers, cutQuestions } from "./keep-in.js";
+import { keepInArea, dropCutAnswers, cutQuestions, dropStrayAnswers } from "./keep-in.js";
 import { blanksOf, fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separateLabels, snapUnderlines } from "./place.js";
 import { lineBoxes, placeByQuestion, withoutPrintedStrokes } from "./place-question.js";
 import { letterForCircles } from "./snap-bracket.js";
@@ -68,7 +68,7 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   const groups = [...figures.map((f) => f.items), ...axesGroups(items)];
   const area = look ? areaOf(lk) : null, fits = fitsOn(look);
   const inFigure = new Set(groups.flatMap((g) => [...g]));
-  const cut = dropCutAnswers(texts, items, area);
+  const cut = dropCutAnswers(texts, items, area), stray = look ? dropStrayAnswers(texts, items, inFigure) : [];
   for (const q of cutQuestions(words, lk, items, texts, area)) if (!cut.includes(q)) cut.push(q);
   for (let k = boxes.length - 1; k >= 0; k--) if (cut.includes(String(items[boxes[k].item]?.q)) && !texts.some((t) => t.item === boxes[k].item)) boxes.splice(k, 1);
   // Everything back inside the window first (keep-in.js), then figures and labels make way for each other there.
@@ -92,10 +92,11 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   const ask = notes.length > 0 && !(look?.fixes > 0);
   if (ask && look) look.fixes = 1;
   const left = cut.length ? `Question(s) ${cut.join(", ")}: the blank is cut off by the window's edge, so the answer was not written; say in your reply that it needs a scroll. ` : "";
+  const unseen = stray.length ? `Answer(s) ${stray.map((w) => `"${w}"`).join(", ")}: no blank for it is visible (another window may cover it), so it was not written; say so in your reply. ` : "";
   const shifted = moved.length ? `Text item(s) ${[...new Set(moved)].join(", ")} were moved off the print. ` : "";
   dump(`${Date.now()}-board`, { look: look?.at ?? null, items: args.items, notes, moved, ask, snapped, ocr_ms: look?.ocrMs ?? null, ocr_wait_ms: ocrWait, words: words?.length ?? null, window_trusted: trusted, board });
   const where = look ? "on the screen" : "at those screen coordinates (no look was taken, so they are screen coordinates)";
-  return `ok: ${texts.length} text block(s) and ${paths.length} stroke(s) are drawn ${where} and stay until the user clears them. ${shifted}${left}` +
+  return `ok: ${texts.length} text block(s) and ${paths.length} stroke(s) are drawn ${where} and stay until the user clears them. ${shifted}${left}${unseen}` +
     (ask ? `Fix now: ${notes.join("; ")}. Call mark_screen once more with clear true and every item, these moved to free space; then answer. ` : `${notes.length ? `Left as drawn: ${notes.join("; ")}. ` : ""}Do not look again to check; answer in one short sentence. `) +
     "Never repeat the answers in your reply: they are on the screen.";
 }

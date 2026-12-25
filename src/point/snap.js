@@ -123,6 +123,8 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
         const dist = (a) => (placed ? Math.hypot(a.x + a.w / 2 - cx, a.y + a.h / 2 - cy) : 0) + a.far;
         target = hits.sort((a, b) => dist(a) - dist(b))[0] ?? null;
         if (placed && target && Math.hypot(target.x + target.w / 2 - cx, target.y + target.h / 2 - cy) > Math.max(160, 4 * r)) target = null;
+        // A choice label is about one letter and a stop wide: its share of "C.a⁶" ran the ring over a⁶ (Mac m25).
+        if (letter && target && target.w > target.h) target = { ...target, w: target.h * 0.85 };
       } else {
         const near = all.map((t) => ({ t, d: Math.hypot(t[1] + t[3] / 2 - cx, t[2] + t[4] / 2 - cy) })).sort((a, b) => a.d - b.d)[0];
         if (near && near.d <= Math.max(14, r * 1.5) && near.t[3] <= r * 3.2) target = box([near.t]);
@@ -130,7 +132,7 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
         if (!target) {
           const label = all.map((t) => { const m = /^[(（]?[A-H][.．、)）]/.exec(String(t[0])); if (!m) return null;
             // A label is about one em wide ("C."): shared out evenly over "C.a⁶" it took half the piece and the ring ran over a⁶.
-            const w = Math.min((t[3] * m[0].length) / Math.max(1, [...String(t[0])].length), t[4] * 0.95);
+            const w = Math.min((t[3] * m[0].length) / Math.max(1, [...String(t[0])].length), t[4] * 0.75);
             return { b: { x: t[1], y: t[2], w, h: t[4] }, d: Math.hypot(t[1] + w / 2 - cx, t[2] + t[4] / 2 - cy) }; })
             .filter(Boolean).sort((p, q) => p.d - q.d)[0];
           if (label && label.d <= Math.max(40, r * 3)) target = label.b;
@@ -143,9 +145,13 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       const row = all.filter((t) => Math.abs(t[2] + t[4] / 2 - (target.y + target.h / 2)) < target.h * 0.6);
       // (A label read together with its choice, "C.ao", has its choice right after it: no gap.)
       const joined = row.some((t) => t[1] <= target.x + 1 && t[1] + t[3] > target.x + target.w + 2);
-      const gapR = joined ? 0 : Math.min(Infinity, ...row.map((t) => t[1] - (target.x + target.w)).filter((g) => g >= -1));
+      // The next word by where it starts: recognizer boxes of a label and the character after it overlap ("B." 581-595,
+      // 去 from 593, Mac m25), and an overlapping one used to count as no neighbour, so the ring took its full pad over 去.
+      let gapR = joined ? 0 : Math.min(Infinity, ...row.filter((t) => t[1] > target.x + target.w / 2).map((t) => t[1] - (target.x + target.w)));
+      if (gapR < 0) { target = { ...target, w: target.w + gapR - 1 }; gapR = 0; }
       const gapL = Math.min(Infinity, ...row.map((t) => target.x - (t[1] + t[3])).filter((g) => g >= -1));
-      const pr = Math.min(padX, Math.max(2, gapR * 0.8)), pl = Math.min(padX, Math.max(2, gapL * 0.8));
+      // The ring's stroke is about 3 px wide: it keeps 40% of the gap clear (at 0.8 it touched 去, Mac m25).
+      const pr = gapR === 0 ? 1 : Math.min(padX, Math.max(2, gapR * 0.6)), pl = Math.min(padX, Math.max(2, gapL * 0.6));
       const { r: _r, ...rest } = it;
       out.push({ ...rest, x: toItem(target.x + (target.w + pr - pl) / 2), y: toItemY(target.y + target.h / 2), rx: toItem((target.w + pl + pr) / 2), ry: toItem(target.h / 2 + padY) });
       snapped.push(i + 1);
