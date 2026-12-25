@@ -38,7 +38,8 @@ export function snapMarks(items, ocr, { kind = null, toX = (v) => v, toY = toX, 
     const beside = tokens.filter((t) => Math.min(t[2] + t[4], b.y + b.h) - Math.max(t[2], b.y) > 0.5 * Math.min(t[4], b.h));
     const room = Math.max(6, b.h * 0.35), py = Math.max(4, b.h * 0.25);
     const left = beside.reduce((n, t) => (t[1] + t[3] <= b.x + 2 ? Math.min(n, (b.x - t[1] - t[3]) / 2) : n), room), right = beside.reduce((n, t) => (t[1] >= b.x + b.w - 2 ? Math.min(n, (t[1] - b.x - b.w) / 2) : n), room);
-    const x0 = b.x - Math.max(1, left), x1 = b.x + b.w + Math.max(1, right);
+    // Words at the window's very edge: the frame stays in it, a side off the screen is no box.
+    const x0 = Math.max(b.x - Math.max(1, left), Math.min(b.x - 1, (win?.x ?? 0) + 5)), x1 = b.x + b.w + Math.max(1, right);
     return { ...it, x: toX(x0), y: toY(b.y - py), w: toX(x1 - x0), h: toY(b.h + 2 * py) };
   };
   // Words that are printed right there are the words to mark, not a note: written, they were a second copy over the

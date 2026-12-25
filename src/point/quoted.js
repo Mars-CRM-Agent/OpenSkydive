@@ -61,8 +61,10 @@ function onQuoted(items, text, at) {
   if (strokes.length === 1 && strokes.length + notes.length === items.length) {
     const mark = strokes[0];
     // Its own text that is printed on the page stands: the planner may mark a part of the sentence.
-    if (mark.text && at(mark.text)) return items;
-    return items.map((it) => (it === mark ? { ...it, text } : it));
+    const words = mark.text && at(mark.text) ? mark.text : text;
+    // A label that only repeats the marked words is no note.
+    const same = (t) => spell(String(t ?? "")).map((c) => c[0]).join(""), own = same(words);
+    return items.map((it) => (it === mark ? { ...it, text: words } : it)).filter((it) => !(it?.type === "text" && it.beside != null && own.includes(same(it.text))));
   }
   if (strokes.length || notes.length !== 1 || notes[0].q != null || items.length !== 1 || ([...String(notes[0].text)].length > 5 && at(notes[0].text))) return items;
   const b = at(text);

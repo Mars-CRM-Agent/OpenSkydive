@@ -28,6 +28,8 @@ test("the one mark takes the words named; its own printed words stand; other dra
   const on = (items, s = said) => quotedItems(items, { said: s, lines });
   assert.deepEqual(on([rect]), [{ ...rect, text: "记得带水壶，中午不下山" }]);
   assert.equal(on([{ ...rect, text: "记得带水壶" }])[0].text, "记得带水壶");
+  assert.equal(on([rect, { type: "text", text: "记得带水壶，中午不下山", beside: 0 }]).length, 1, "a label that repeats the marked words is not written");
+  assert.equal(on([rect, { type: "text", text: "要自己带水", beside: 0 }]).length, 2);
   assert.deepEqual(on([rect, rect]), [rect, rect]);
   assert.deepEqual(on([rect], "把第二条消息框出来"), [rect]);
   assert.deepEqual(on([rect], null), [rect]);

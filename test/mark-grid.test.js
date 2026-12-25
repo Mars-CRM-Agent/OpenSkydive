@@ -68,3 +68,11 @@ test("an arrow keeps a good tail, leaves printed lines alone, and one to a pictu
   const board = await draw([{ type: "arrow", from: [700, 700], to: [600, 600] }], "live");
   assert.deepEqual(board.paths[0].pts[0].map(Math.round), [1120, 700]);
 });
+
+test("a box round words at the screen's edge stays on the screen", async () => {
+  const edge = async () => [{ text: "at the edge", tokens: [["at the edge", 6, 400, 200, 20]] }], { look } = await readLook({ take, ocr: edge, norm: "live" }), events = [], state = { refused: 0, fixes: 0 };
+  look.words();
+  const r = await markScreen({ args: { items: [{ type: "rect", text: "at the edge" }] }, emit: (e) => events.push(e), take, picture: { kind: "look", look }, norm: "live", state });
+  assert.ok(Math.min(...events[0].board.paths[0].pts.map((p) => p[0])) >= 2);
+  assert.doesNotMatch(r.text ?? r, /off the picture/);
+});
