@@ -76,6 +76,8 @@ final class HUDModel: ObservableObject {
     private var ended: Set<String> = []
     /// Runs other clients started while the bar had none of its own (the service is shared).
     private var foreign: Set<String> = []
+    /// A run's end that came before its id (EarlyEnds.swift).
+    private var early = EarlyEnds()
     /// What was under the pointer when the user started speaking or opened the bar.
     var pointer: PointerContext?
     /// Point shots of the take in progress (PointMarks).
@@ -197,7 +199,7 @@ final class HUDModel: ObservableObject {
         recall.release()
         // A run this one replaces (a new task while running) must not finish it with its late events.
         if let runID { ended.insert(runID) }
-        pending.removeAll()
+        pending.removeAll(); early.drop()
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
@@ -248,6 +250,7 @@ final class HUDModel: ObservableObject {
         let queuedSteers = pending
         pending.removeAll()
         for p in queuedSteers { Task { await client.steer(id, p.text, context: p.context) } }
+        for event in early.release(for: id) { handle(event) }
     }
 
     private func flushQueue() {
@@ -316,6 +319,7 @@ final class HUDModel: ObservableObject {
     }
 
     private func handle(_ event: AgentEvent) {
+        if phase == .running, runID == nil, early.hold(event) { return }
         // A ring the planner drew (mark_screen) shows whoever's run it is: this bar's, a decider's or an MCP agent's.
         if case .mark(_, let at, let label, let seconds, let strokes) = event { pointMarks.circle(at, label: label, seconds: seconds, strokes: strokes); return }
         // Step events drive the on-screen cursors for every agent, including direct MCP clients and

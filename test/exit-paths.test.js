@@ -62,3 +62,14 @@ test("Windows: the voice key during a run stops everything and does not listen a
   assert.match(running, /Model\.Stop\(\)/);
   assert.doesNotMatch(running, /StartVoice/);
 });
+
+test("macOS: a replayed end of the previous run does not end the new one before its id is known", () => {
+  // Without this, Stop and Esc were ignored for the rest of a run whose bar had taken the last run's "stopped" as its own.
+  const model = src(`${MAC}HUDModel.swift`);
+  assert.match(body(model, "private func handle(_ event: AgentEvent) {"), /phase == \.running, runID == nil, early\.hold\(event\)/);
+  assert.match(body(model, "func started(_ id: String) {"), /early\.release\(for: id\)/);
+  assert.match(body(model, "func begin(_ line: String) {"), /early\.drop\(\)/);
+  const ends = src(`${MAC}EarlyEnds.swift`);
+  assert.match(ends, /"stopped", "error", "done"/);
+  assert.match(ends, /run == nil \|\| run == id/);
+});
