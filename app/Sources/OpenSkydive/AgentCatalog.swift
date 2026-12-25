@@ -59,6 +59,15 @@ enum AgentCatalog {
                          hand: [String(ui: "Run this in Terminal:")] + extra + [P.handRestart(name)], snippet: command(url))
     }
 
+    /// WorkBuddy's two editions read different MCP files (docs/clients/workbuddy.md). The mainland China one is
+    /// picked only when it is the sole edition installed.
+    private static var workBuddy: (path: String, bundleID: String) {
+        let international = "com.workbuddy.workbuddy-ai", mainland = "com.tencent.workbuddy.mac"
+        func installed(_ id: String) -> Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil }
+        return installed(mainland) && !installed(international)
+            ? ("~/.workbuddy/mcp.json", mainland) : ("~/.workbuddy-ai/mcp.json", international)
+    }
+
     static func all() -> [AgentSpec] {
         let doubao = String(ui: "Doubao (豆包工作)")
         let doubaoURL = P.url("doubao"), cindyURL = P.url("cindy")
@@ -69,9 +78,9 @@ enum AgentCatalog {
                       aliases: ["dsh-mcp-client"], guide: "deepseek-harness", path: "~/.dsh/cordis.patch.yml", lang: "yaml", snippet: P.dsh),
             fileAgent("workbuddy", "WorkBuddy", .desktop, tile: brand("workbuddy"),
                       summary: String(ui: "The WorkBuddy desktop agent for Mac."), aliases: ["workbuddy"], guide: "workbuddy",
-                      path: "~/.workbuddy-ai/mcp.json", lang: "json", snippet: { P.mcpServers($0) },
+                      path: workBuddy.path, lang: "json", snippet: { P.mcpServers($0) },
                       extra: [String(ui: "In WorkBuddy, open Experts · Skills · Connectors → Connectors → Custom connectors and click Trust next to openskydive.")],
-                      bundleID: "com.workbuddy.workbuddy-ai"),
+                      bundleID: workBuddy.bundleID),
             AgentSpec(id: "doubao", name: doubao, kind: .desktop, tile: brand("doubao"),
                       summary: String(ui: "Doubao for Mac in work mode, through a custom connector."), bundleID: "com.bot.pc.doubao", guide: "doubao",
                       prompt: P.compose(P.intro(doubao, doubaoURL), [
