@@ -32,7 +32,7 @@ test("the one mark takes the words named; its own printed words stand; other dra
   assert.equal(on([rect, { type: "text", text: "要自己带水", beside: 0 }]).length, 2);
   const arrow = { type: "arrow", from: [600, 400], to: [470, 232] }, point = "在屏幕上画个箭头指向写着记得带水壶的那条消息";
   assert.equal(on([{ ...arrow, label: "记得带水壶" }], point)[0].label, undefined);
-  assert.equal(on([{ ...arrow, label: "看这里" }], point)[0].label, "看这里");
+  assert.deepEqual(on([{ ...arrow, label: "看这里" }], point).map((it) => it.label ?? it.text), ["记得带水壶，中午不下山", "看这里"]);
   assert.equal(on([arrow, { type: "text", text: "写着记得带水壶的那条消息", beside: 0 }], point).length, 1, "a note that only says which message it is");
   assert.deepEqual(on([rect, rect]), [rect, rect]);
   assert.deepEqual(on([rect], "把第二条消息框出来"), [rect]);
@@ -128,4 +128,24 @@ test("a note stands by the marked line, not at the end of another one", async ()
   // Given a spot on the print past a half-marked sentence, it is not left at the end of the title either.
   const half = await draw([{ type: "underline", text: "旧胶水要先刮干净" }, { type: "text", text: "这里要注意", x: 415, y: 132 }], said, page), n = half.texts[0];
   assert.ok(n.y + n.size > 130 && n.y < 156, `beside its line: ${JSON.stringify([n.x, n.y, n.size])}`);
+});
+
+test("a note written far past the end of the marked line comes back to it; one by the line's end stays", async () => {
+  const page = [["怎样修一把旧木椅", 280, 60], ["先把椅子倒过来放在毯子上", 280, 100], ["旧胶水要先刮干净", 280, 130], ["涂胶以后用夹子固定一夜", 280, 160]];
+  const said = "在屏幕上给旧胶水要先刮干净那句话旁边标注几个字，这里要注意。", at = async (x) => (await draw([{ type: "underline", text: "旧胶水要先刮干净" }, { type: "text", text: "这里要注意", x, y: 132 }], said, page)).texts[0];
+  const far = await at(640), near = await at(450);
+  assert.ok(far.x < 280 + 8 * 16 + 120 && far.y + far.size > 130 && far.y < 156, JSON.stringify([far.x, far.y]));
+  assert.ok(near.x > 440, "a place of the planner's own by the line is kept");
+  // No room by the line itself: an analysis is not moved beside other lines, where it would read as about those.
+  const long = "旧胶水要先刮干净不然新胶水粘不牢刮的时候顺着木纹走动作轻一点别伤到榫头涂胶以后夹一夜", text = "这一句说明旧胶水不清掉，新胶水就粘不牢";
+  const short = [180, 210, 240, 270, 300, 330, 360].map((y) => ["下一步", 20, y]);
+  const kept = (await draw([{ type: "underline", text: long }, { type: "text", text, x: 300, y: 330, size: 16 }], "在屏幕上标注旧胶水要先刮干净那句话并分析", [[long, 20, 130], ...short])).texts[0];
+  assert.ok(kept.y > 290, JSON.stringify([kept.x, kept.y]));
+});
+
+test("the label of the only mark is a note, off the print like one", () => {
+  const said = "在屏幕上画个箭头，指向写着记得带水壶的那条消息", arrow = { type: "arrow", text: "记得带水壶", from: [420, 110], to: [420, 160], color: "red", label: "这里要注意" };
+  const items = quotedItems([arrow], { said, lines });
+  assert.deepEqual([items[0].label, items[1]], [undefined, { type: "text", text: "这里要注意", free: true, beside: 0, note: true, color: "red" }]);
+  assert.equal(quotedItems([arrow, { ...arrow, text: "每个人带两份午饭" }], { said, lines }).length, 2, "two marks keep their own labels");
 });

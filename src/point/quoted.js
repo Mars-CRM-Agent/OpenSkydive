@@ -140,6 +140,14 @@ export function quotedItems(items, { said, lines, win = null, toX = (v) => v, to
   // The user said the words to write and only the mark came: they are written, not asked for again.
   const given = givenWords(said), mark = list.findIndex((it) => STROKES.includes(it?.type) && it.on !== "axes");
   if (given && mark >= 0 && !list.some(isText)) list = [...list, { type: "text", text: given, free: true, beside: mark, note: true }];
+  // The only mark's own short label is a note as well: at an arrow's tail it stood over the page's first line and the run
+  // still said done (macOS, 2026-12-26).
+  const tagged = list.filter((it) => STROKES.includes(it?.type) && it.on !== "axes"), tag = tagged.length === 1 && !ANSWERS.test(said) && typeof tagged[0].label === "string" ? tagged[0].label.trim() : "";
+  if (tag) {
+    const { label, ...bare } = tagged[0], at = list.indexOf(tagged[0]);
+    list = list.map((it, i) => (i === at ? bare : it));
+    if (!list.some((it) => isText(it) && same(it.text) === same(tag))) list = [...list, { type: "text", text: tag, free: true, beside: at, note: true, ...(bare.color && { color: bare.color }) }];
+  }
   // The same note twice is one, the one that has a place.
   const twice = (it) => isText(it) && it.q == null && list.some((o) => o !== it && isText(o) && same(o.text) && same(o.text) === same(it.text) && (Number.isFinite(o.x) > Number.isFinite(it.x) || (Number.isFinite(o.x) === Number.isFinite(it.x) && list.indexOf(o) < list.indexOf(it))));
   if (list.some(twice) && !list.some((it) => it?.beside != null)) list = list.filter((it) => !twice(it));

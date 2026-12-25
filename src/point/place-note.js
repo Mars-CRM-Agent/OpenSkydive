@@ -85,6 +85,10 @@ function apart(box, by, rows, { own, y0, y1 }, k) {
   return gap(box, by) + (between ? 350 * k : other ? 150 * k : 0);
 }
 
+const FAR = 120; // points from its mark at which words no longer read as belonging to it
+// How far a box is from a mark and the printed line it is on: the end of a long marked line is beside the mark.
+const fromLine = (b, by, own) => Math.min(...[by, ...own].map((r) => gap(b, r)));
+
 /**
  * Places the texts that need it. items: the built items (free: no place of its own; beside: the item it explains);
  * over: item numbers that ran out of their area (fitToAreas). area: the window {x0, y0, x1, y1}, kept to when it has
@@ -98,11 +102,15 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
   for (const t of texts) {
     if (t.seated || t.label) continue;
     const b = boxes.find((x) => x.item === t.item), it = items[t.item] ?? {};
-    if (!b || !(it.free || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t))) continue;
+    if (!b) continue;
+    const only = marks.length === 1 && it.note ? marks[0] : null, by = boxes.find((x) => x.item === it.beside) ?? boxes.find((x) => x.item === only) ?? b;
+    const rows = print ?? [], line = lineOf(by, rows), must = it.free || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t);
+    // Written on free paper, but far past the end of the one marked line (macOS, 2026-12-26): nearer if there is room.
+    const loose = !must && only != null && by !== b && fromLine(b, by, line.own) > FAR * k;
+    if (!must && !loose) continue;
     const others = [...paths.filter((p) => p.item !== t.item).map(strokeBox), ...texts.filter((o) => o !== t && !(items[o.item]?.free && !out.placed.includes(o.item + 1))).map((o) => bounds(textCorners(o))),
       ...(t.off ? [t.off] : []), ...(look.own ?? []).map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
-    const grid = takenGrid(look, others), only = marks.length === 1 && it.note ? marks[0] : null, by = boxes.find((x) => x.item === it.beside) ?? boxes.find((x) => x.item === only) ?? b;
-    const rows = print ?? [], line = lineOf(by, rows);
+    const grid = takenGrid(look, others);
     let best = null;
     for (const f of [1, 0.9, 0.8]) {
       const size = r1(Math.max(t.size * f, Math.min(t.size, 14 * k))), need = { w: (4 * size) / s, h: (1.5 * size + 2 * pad) / s };
@@ -122,6 +130,8 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
       }
       if (best) break;
     }
+    // Only to the marked line itself: nearer but beside other lines, it would read as about those.
+    if (loose && !(best && best.y < line.y1 && best.y + best.h > line.y0 && fromLine(best, by, line.own) < fromLine(b, by, line.own) / 2)) continue;
     if (!best) { out.stuck.push(t.item + 1); continue; }
     Object.assign(t, { x: r1(best.x), y: r1(best.y), size: best.size, lines: best.lines });
     Object.assign(b, { x: best.x, y: best.y, w: best.w, h: best.h });
