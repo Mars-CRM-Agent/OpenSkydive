@@ -35,6 +35,10 @@ private struct MarsVoiceCard: View {
                 Toggle("Use an on-device model when Mars Voice is unavailable", isOn: $settings.voiceFallback)
                 Text("Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this Mac at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR.")
                     .font(.caption).foregroundStyle(.secondary)
+                Toggle("Listen on this computer first", isOn: $settings.voiceLocalFirst)
+                    .disabled(!settings.voiceFallback)
+                Text("When on, takes run on a downloaded model on this Mac and use no credits. In tests with real speech it was more accurate than Mars Voice in English and less accurate on mixed Chinese-English speech. Mars Voice listens when no model is ready.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .onAppear { mars.refresh() }

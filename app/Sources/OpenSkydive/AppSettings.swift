@@ -37,6 +37,8 @@ final class AppSettings: ObservableObject {
     @Published var doubaoAppID: String { didSet { d.set(doubaoAppID, forKey: "doubaoAppID") } }
     /// Mars Voice moves to an on-device model when it cannot serve a take (src/voice/fallback.js).
     @Published var voiceFallback: Bool { didSet { d.set(voiceFallback, forKey: "voiceFallback") } }
+    /// With voiceFallback on, takes start on that on-device model and use Mars Voice only without one (src/voice/local-first.js).
+    @Published var voiceLocalFirst: Bool { didSet { d.set(voiceLocalFirst, forKey: "voiceLocalFirst") } }
     /// The user's voice vocabulary (Vocabulary): comma- or newline-separated terms and "heard => meant" fixes.
     @Published var vocabulary: String { didSet { d.set(vocabulary, forKey: "voiceVocabulary") } }
     /// Voice takes are rewritten (recognition errors fixed, fillers dropped) in the intent check's model call.
@@ -92,6 +94,7 @@ final class AppSettings: ObservableObject {
         speechEngine = d.string(forKey: "speechEngine") ?? "apple"
         doubaoAppID = d.string(forKey: "doubaoAppID") ?? ""
         voiceFallback = d.object(forKey: "voiceFallback") as? Bool ?? true
+        voiceLocalFirst = d.object(forKey: "voiceLocalFirst") as? Bool ?? false
         // "doubaoHotwords" is the vocabulary's key from when only Doubao took hotwords.
         vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true

@@ -1,8 +1,23 @@
-# Voice input: cloud first, on-device fallback
+# Voice input: on-device first, cloud and on-device fallback
 
 Mars Voice (the account's cloud dictation, `src/voice/mars.js`) is the default voice input for signed-in users with a
 plan. Since this change a Mars Voice take also names an on-device model, and moves to it in the same take when Mars
 Voice cannot serve it. The user keeps talking; the command bar's listening line names the on-device model.
+
+## On-device first
+
+Since 2026-12-22 both apps also send `prefer=local` (Settings > Voice > Mars Voice > "Listen on this computer first",
+off by default since 2026-12-24, only with the fallback switch on). `src/voice/local-first.js` then opens the take on the model
+`fallback=auto` picks and goes to Mars Voice, with the fallback below, only when no model is installed or the model
+cannot open. The app gets one frame `{"notice": "...", "model": "<id>", "reason": "local-first"}` before any text, and
+the listening line reads "Listening · <model> · on this computer". With no model installed the take runs on Mars Voice
+and the default model starts downloading, so later takes run on the computer. It is off by default: on 200 public real-speech
+short utterances (ASCEND Chinese, mixed and English, SLURP English commands; 2026-12-24) Qwen3-ASR 0.6B made fewer
+errors than Mars Voice overall (character error rate Mac 10.0% vs 12.3%, Windows 10.6% vs 12.7%) and in English
+(Mac 7.9% vs 12.9%, Windows 8.5% vs 13.1%), but more on mixed Chinese-English speech (Mac 18.0% vs 13.8%, Windows 17.7%
+vs 14.6%: it often writes the English words in Chinese). Time from release to final text was within about 300 ms either
+way and depended on the network (Mac median 368 vs 654 ms, Windows 595 vs 516 ms). The bar for turning it on by default
+was no group more than 3 points worse, on both platforms.
 
 ## When a take moves on-device
 
@@ -30,6 +45,8 @@ old behaviour: a failed Mars Voice take ends with Mars Voice's own error words.
 - macOS: Settings > Voice > Mars Voice > "Use an on-device model when Mars Voice is unavailable" (`voiceFallback`,
   on by default).
 - Windows: the same switch on the Mars Voice card (`AppPrefs.VoiceFallback`, on by default).
+- "Listen on this computer first" (`voiceLocalFirst` / `AppPrefs.VoiceLocalFirst`, off by default): on starts
+  takes on the computer; off is cloud first with the on-device fallback.
 - On-device only: pick a local model card instead of Mars Voice. Nothing leaves the computer.
 
 ## Measuring
@@ -50,9 +67,35 @@ latency (the end of speech to the final text, as on a push-to-talk release), CPU
 memory, each model in its own process with two threads.
 
 `node test/e2e-voice-fallback.js` checks the whole path against a fake account server whose Mars Voice is down and
-then out of credits.
+then out of credits, then a `prefer=local` take, which must start on the on-device model without dialling Mars Voice.
 
-## Results (2026-12-21)
+Real speech: the same scripts run on any set in the `make.js` manifest shape. The 2026-12-22 run used 100 utterances
+from ASCEND (CAiRE/ASCEND on Hugging Face, CC BY-SA 4.0, spontaneous mixed Chinese-English conversation): all splits,
+utterances labelled `mixed`, 2-8 s, without `[UNK]`, taken in turn from each of the 23 speakers, resampled to 16 kHz
+with the same lead-in, padding and loudness as `make.js`. Each clip's English words are its "words", so the word
+score is the share of English words kept. The product words are still sent as the vocabulary.
+
+## Results: real speech (2026-12-22)
+
+100 ASCEND utterances (417 s, 23 speakers, 305 English words). Windows ROG, two threads per model; Mars Voice through
+the service with the product words as phrases, locale zh-CN, 0 errors.
+
+| Model | CER | English words kept | Release to text (median) | Peak memory |
+|---|---|---|---|---|
+| X-ASR zh-en whole sentence | 9.8% | 270/305 | 91 ms | 0.5 GB |
+| Fun-ASR-Nano with vocabulary | 10.9% | 263/305 | 992 ms | 1.4 GB |
+| X-ASR zh-en streaming | 12.1% | 255/305 | 61 ms | 0.7 GB |
+| Qwen3-ASR 0.6B | 12.6% | 248/305 | 652 ms | 1.9 GB |
+| Qwen3-ASR 0.6B with vocabulary | 14.1% | 248/305 | 908 ms | 1.9 GB |
+| SenseVoice Small | 14.2% | 220/305 | 134 ms | 0.4 GB |
+| Mars Voice (cloud) | 18.9% | 224/305 | 942 ms | none |
+| FireRedASR2 CTC | 20.3% | 175/305 | 1015 ms | 0.9 GB |
+| Paraformer zh | 32.8% | 48/305 | 98 ms | 0.4 GB |
+
+A vocabulary of words the speaker does not say costs Qwen3-ASR 1.5 points here; on the command set, where the
+speaker says them, it gains product words (182 against 115 of 266). `FALLBACK_ORDER` keeps Qwen3-ASR first for that.
+
+## Results: synthetic commands (2026-12-21)
 
 220 clips, two threads per model. Windows: ROG, Ryzen 9 9950X3D2. macOS: MacBook Pro, M4 Max. Mars Voice through the
 service with the product words as phrases. CER is on all clips (clean and noisy); latency is the median release-to-text

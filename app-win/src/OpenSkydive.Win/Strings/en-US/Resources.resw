@@ -797,6 +797,8 @@
   <data name="Credits_FreeLeft" xml:space="preserve"><value>{0} free credits left</value></data>
   <data name="Voice_ListeningFallback" xml:space="preserve"><value>Mars Voice unavailable · listening with {0} on this PC</value></data>
   <data name="Voice_MarsFallback" xml:space="preserve"><value>Use an on-device model when Mars Voice is unavailable</value></data>
+  <data name="Voice_MarsLocalFirst" xml:space="preserve"><value>Listen on this PC first</value></data>
+  <data name="Voice_MarsLocalFirstDetail" xml:space="preserve"><value>When on, takes run on a downloaded model on this PC and use no credits. In tests with real speech it was more accurate than Mars Voice in English and less accurate on mixed Chinese-English speech. Mars Voice listens when no model is ready, or when the switch above is off.</value></data>
   <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this PC at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR.</value></data>
   <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>Knows your vocabulary</value></data>
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**Most accurate on mixed Chinese and English**, and **uses your vocabulary** for product names; the text appears after each pause; needs about 2 GB of memory</value></data>

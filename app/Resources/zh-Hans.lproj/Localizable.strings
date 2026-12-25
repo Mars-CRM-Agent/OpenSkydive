@@ -992,6 +992,8 @@
 "Turn On %@" = "开启 %@";
 "Turn On %@…" = "开启 %@…";
 "Let OpenSkydive click and type in %@. You can turn it off in Settings › Browsers." = "允许 OpenSkydive 在 %@ 里点击和输入。可在“设置 › 浏览器”中关闭。";
+"Listen on this computer first" = "先用本机模型聆听";
+"When on, takes run on a downloaded model on this Mac and use no credits. In tests with real speech it was more accurate than Mars Voice in English and less accurate on mixed Chinese-English speech. Mars Voice listens when no model is ready." = "打开后，已下载本机模型时，语音输入在这台 Mac 上识别，不耗额度。真人录音测试中，英文比 Mars 语音更准，中英混说不如 Mars 语音。没有可用的本机模型时，由 Mars 语音聆听。";
 
 /* Settings > Account > Delete data or account (AccountDeleteSheet.swift) */
 "Delete data or account" = "删除数据或注销账号";
@@ -1038,6 +1040,12 @@
 
 /* Settings › Voice: the pause slider value, seconds (founder 2026-12-23: 秒 in Chinese) */
 "%@ s" = "%@ 秒";
+
+/* Command bar listening line on an on-device model, when the full line does not fit: model name, then where it listens */
+"%@ · on this computer" = "%@ · 本机";
+
+/* Command bar listening line: the place, kept whole after a shortened model name */
+" · on this computer" = " · 本机";
 
 /* Screen board (BoardWatch): cleared because the page scrolled or the window moved. */
 "The page scrolled, so the writing was cleared. Say it again to redraw it." = "页面滚动了，屏幕上的书写已清除。再说一次即可重画。";

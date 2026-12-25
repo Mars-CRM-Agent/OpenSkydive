@@ -122,7 +122,8 @@ final class SpeechInput {
             case .mars(let port, let locale):
                 recognizer = LocalASR(model: MarsVoice.engine, port: port, label: String(ui: "Mars Voice"),
                                       query: ["locale": locale.identifier(.bcp47), "phrases": vocabulary.joined(separator: ","),
-                                              "fallback": AppSettings.shared.voiceFallback ? "auto" : "off"],
+                                              "fallback": AppSettings.shared.voiceFallback ? "auto" : "off",
+                                              "prefer": AppSettings.shared.voiceFallback && AppSettings.shared.voiceLocalFirst ? "local" : "cloud"],
                                       onPartial: partial, onUtterance: utterance, onFinished: finished, onError: failed)
                 joinsSegments = continuous
                 endpointed = true
