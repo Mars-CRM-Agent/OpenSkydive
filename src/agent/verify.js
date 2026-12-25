@@ -147,6 +147,9 @@ export class Verifier {
       if (ok(r.text) && makes(name, argsOf(r.call))) this.made.add(name);
       if (isNativeTool(name) && ok(r.text)) { this.acted = true; this.looked = true; continue; }
       if ((name === "change_settings" || name === "resize_bar") && ok(r.text)) { this.acted = true; this.looked = true; continue; }
+      // Writing or drawing on the screen is the change asked for ("在屏幕上写求根公式"): without this the idle check sent
+      // such a run to open and observe an app, and the planner then typed the formula into Safari (Mac, 2026-12-25).
+      if (name === "mark_screen" && ok(r.text)) { this.looked = true; if (argsOf(r.call)?.look !== true) this.acted = true; continue; }
       const app = r.app ?? appOf(r.call);
       if (!app) continue;
       const key = app.toLowerCase();

@@ -94,7 +94,9 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
         }
         case "line": case "arrow": case "underline": case "polyline": {
           const raw = kind === "polyline" ? (Array.isArray(it.points) ? it.points : []) : [it.from, it.to];
-          const pts = raw.filter(pair).slice(0, 2000).map((p) => at(p[0], p[1]));
+          // A curve on axes stays inside them: points past the ranges went off the screen (Mac voice y = x², 2026-12-25).
+          const inAxes = (q) => !(kind === "polyline" && it.on === "axes" && axes?.xmin != null) || (q[0] >= axes.xmin - 1e-6 && q[0] <= axes.xmax + 1e-6 && q[1] >= axes.ymin - 1e-6 && q[1] <= axes.ymax + 1e-6);
+          const pts = raw.filter(pair).filter(inAxes).slice(0, 2000).map((p) => at(p[0], p[1]));
           // An underline snapped to text that wraps (snap.js): one stroke per printed line after the first.
           if (kind === "underline" && Array.isArray(it.segments)) for (const [a, b] of it.segments.slice(1, 4)) if (pair(a) && pair(b)) add([at(a[0], a[1]), at(b[0], b[1])], { underline: true, snapped: true });
           if (pts.length < 2) throw new Error(kind === "polyline" ? "points needs 2 or more [x, y]" : "from and to are required, as [x, y]");
@@ -163,7 +165,7 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
           if (!fin(it.x) || !fin(it.y)) throw new Error("x and y (the origin) are required");
           const o = P(sp, it.x, it.y), u = L(sp, fin(it.unit) && it.unit > 0 ? it.unit : 30);
           const xmin = fin(it.xmin) ? it.xmin : -4, xmax = fin(it.xmax) ? it.xmax : 4, ymin = fin(it.ymin) ? it.ymin : -4, ymax = fin(it.ymax) ? it.ymax : 4;
-          axes = { o, u };
+          axes = { o, u, xmin, xmax, ymin, ymax };
           const X = (v) => r1(o[0] + v * u), Y = (v) => r1(o[1] - v * u), hs = 9 * sp.dpi;
           add([[X(xmin), o[1]], [X(xmax), o[1]]]); add(head([X(xmin), o[1]], [X(xmax), o[1]], hs), { fill: true, closed: true });
           add([[o[0], Y(ymin)], [o[0], Y(ymax)]]); add(head([o[0], Y(ymin)], [o[0], Y(ymax)], hs), { fill: true, closed: true });
