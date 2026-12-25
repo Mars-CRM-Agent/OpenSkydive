@@ -42,6 +42,8 @@ const clickSidebarItem = () => axPress(APP, "Sidebar");
 // Opens a window if Reminders has none, shows LIST in it, hides the sidebar and parks the window.
 // Returns what restoreView() needs: whether the sidebar was showing before.
 export async function showList(id) {
+  // A Reminders hidden by an earlier take's clean frame lists no window until it is shown again (MBP, 2026-12-25).
+  await applescript(`tell application "System Events" to set visible of (${PROC}) to true`).catch(() => {});
   await applescript(`tell application id ${asq(APP)} to show list id ${asq(id)}`, 30000);
   await sleep(600);
   if (!(await windowFrame(APP))) {
