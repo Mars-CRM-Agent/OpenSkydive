@@ -59,12 +59,23 @@ static class LiquidGlassLook
     /// </summary>
     public static double TintOver(double backdropGrey, double baseTint)
     {
+        if (WebGlassLook.Active is { } web) return web.TintOver(backdropGrey, baseTint);
         var lifted = BackdropGain * backdropGrey;
         var need = lifted <= ReadableGrey ? 0 : (lifted - ReadableGrey) / (lifted - RenderedTint);
         return Math.Max(baseTint, Math.Min(need, MaxTint));
     }
 
-    public static LiquidGlassBrush Dark(double radius, bool reading) => Tune(reading, new LiquidGlassBrush
+    /// <summary>The bar's tint in the active look (<see cref="WebGlassLook"/> or the current one).</summary>
+    public static double ActiveBarTint => WebGlassLook.Active?.BarTint ?? BarTint;
+
+    /// <summary>The tint colour's grey (0-255) in the active look.</summary>
+    public static byte ActiveGrey => WebGlassLook.Active is null ? (byte)41 : (byte)26;
+
+    /// <summary>Tuning runs measure the raw shader tint: <c>OPENSKYDIVE_GLASS_TUNE="Legibility=0"</c> keeps the base tint.</summary>
+    public static bool Legibility => !(tune ?? "").Contains("Legibility=0", StringComparison.OrdinalIgnoreCase);
+
+    public static LiquidGlassBrush Dark(double radius, bool reading) =>
+        WebGlassLook.Active is { } web ? Tune(reading, web.Dark(radius, reading)) : Tune(reading, new LiquidGlassBrush
     {
         CornerRadius = radius,
         BlurRadius = 18,
@@ -98,7 +109,7 @@ static class LiquidGlassLook
     });
 
     /// <summary>Glass with no tint, rim or highlight: under a <see cref="GlassBlob"/> that draws them for a merged shape.</summary>
-    public static LiquidGlassBrush Frost(double radius) => new()
+    public static LiquidGlassBrush Frost(double radius) => WebGlassLook.Active is { } web ? web.Frost(radius) : new()
     {
         CornerRadius = radius,
         BlurRadius = 18,

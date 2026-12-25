@@ -17,12 +17,12 @@ static class GlassLegibility
 
     static readonly List<(WeakReference<FrameworkElement> Element, WeakReference<LiquidGlassBrush> Brush, double Base)> tracked = [];
     static readonly Dictionary<nint, double> backdrop = [];
-    static double barTint = LiquidGlassLook.BarTint;
+    static double barTint = LiquidGlassLook.ActiveBarTint;
 
     /// <summary>A tinted glass brush on this element; its tint at creation is its base (bar or reading).</summary>
     public static void Track(FrameworkElement element, LiquidGlassBrush brush)
     {
-        if (brush.TintOpacity <= 0) return; // Frost under a GlassBlob: the blob carries the tint
+        if (brush.TintOpacity <= 0 || !LiquidGlassLook.Legibility) return; // Frost under a GlassBlob: the blob carries the tint
         tracked.RemoveAll(t => !t.Element.TryGetTarget(out _) || !t.Brush.TryGetTarget(out var b) || ReferenceEquals(b, brush));
         var baseTint = brush.TintOpacity;
         tracked.Add((new WeakReference<FrameworkElement>(element), new WeakReference<LiquidGlassBrush>(brush), baseTint));
@@ -46,12 +46,12 @@ static class GlassLegibility
             var now = brush.TintOpacity;
             var next = jump ? target : now + Math.Clamp(target - now, -Step, Step);
             if (Math.Abs(next - now) > 0.004) brush.TintOpacity = next;
-            if (baseTint == LiquidGlassLook.BarTint) barTint = next;
+            if (baseTint == LiquidGlassLook.ActiveBarTint) barTint = next;
         }
     }
 
     /// <summary>The fill of a <see cref="GlassBlob"/> (a menu growing out of its capsule): the bar's current tint.</summary>
-    public static Windows.UI.Color BlobTint => Windows.UI.Color.FromArgb((byte)Math.Round(barTint * 255), 41, 41, 41);
+    public static Windows.UI.Color BlobTint => Windows.UI.Color.FromArgb((byte)Math.Round(barTint * 255), LiquidGlassLook.ActiveGrey, LiquidGlassLook.ActiveGrey, LiquidGlassLook.ActiveGrey);
 
     static nint WindowOf(FrameworkElement element)
     {
