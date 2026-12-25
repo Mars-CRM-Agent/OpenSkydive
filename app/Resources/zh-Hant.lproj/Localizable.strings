@@ -269,7 +269,7 @@
 "No microphone is available on this Mac" = "此 Mac 上沒有可用的麥克風";
 "Doubao voice needs an App ID and Access Token in Settings" = "豆包語音需要在「設定」中填寫 App ID 和 Access Token";
 "Doubao error %@: %@" = "豆包錯誤 %1$@：%2$@";
-"Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice." = "豆包未接受金鑰：新版主控台只填 API Key，App ID 留空；舊版主控台填 App ID 和 Access Token。也可以改用 Mars 語音。";
+"Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice." = "豆包未接受金鑰：新版主控台只填 API Key，App ID 留空；舊版填 App ID 和 Access Token。也可以改用 Mars 語音。";
 "Doubao accepted the key, but its project hasn't activated Doubao streaming ASR 2.0 (hourly), or is out of quota or overdue. Or switch to Mars Voice." = "豆包金鑰有效，但所在專案未開通「豆包流式语音识别模型2.0 小时版」，或額度用完、欠費。也可以改用 Mars 語音。";
 "Voice input keeps stopping" = "語音輸入不斷中斷";
 "Listening · Doubao (Volcengine)" = "聆聽中 · 豆包（火山引擎）";
