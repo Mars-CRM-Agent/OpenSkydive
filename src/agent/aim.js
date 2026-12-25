@@ -51,7 +51,7 @@ export class Aim {
     this.sees(seen);
     await this.heed(text);
     this.times.start = Date.now() - t0;
-    this.log(`aim: start ${this.times.start} ms, ${this.list.length} apps, screen ${seen ? `${seen.ms} ms` : "late"}`);
+    this.log(`aim: start ${this.times.start} ms, ${this.list.length} apps, screen ${seen ? `${seen.ms} ms, ${seen.front ?? "no app"} in front` : "late"}`);
     this.post(seen);
     return this.lines();
   }
