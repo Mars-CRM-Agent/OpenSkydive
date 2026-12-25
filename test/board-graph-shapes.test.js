@@ -48,3 +48,15 @@ test("axes and a curve with no formula ask for the formula", () => {
   assert.match(graphNotes([{ type: "axes", x: 1, y: 1 }, { type: "polyline", on: "axes", points: curve }])[0], /no formula/);
   assert.deepEqual(graphNotes([{ type: "axes", x: 1, y: 1 }, { type: "polyline", on: "axes", points: curve }, { type: "text", on: "axes", x: 2, y: 4, text: "y = x^2" }]), []);
 });
+
+test("a curve named only by its key, {polyline: {}, points}, is drawn on its axes (Windows v33 v2-3)", async () => {
+  const { r, board } = await draw([
+    { axes: { x: 640, y: 520, unit: 40, xmin: -4, xmax: 4, ymin: -1, ymax: 8 } },
+    { color: "blue", polyline: {}, points: curve, on: "axes" },
+    { color: "blue", text: { x: 1.5, y: 2.25, text: "y = x^2" }, on: "axes" },
+  ]);
+  assert.doesNotMatch(r, /unknown type/);
+  const c = board.paths.find((p) => p.pts.length === 5);
+  assert.ok(c, "the curve is drawn");
+  assert.deepEqual(c.pts[2], [640, 520], "(0, 0) on the origin");
+});

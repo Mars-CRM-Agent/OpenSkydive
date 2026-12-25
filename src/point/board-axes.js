@@ -56,9 +56,18 @@ export function axesItems(items) {
 
 /** Items written as {type: X, X: {...}} ({type: "polyline", polyline: {points}}), spread to the top level (Mac voice
  * m33, 2026-12-25: the curve was refused, "points needs 2 or more", and the run still said the graph was drawn). */
+// Shape types a planner may name by key alone: {polyline: {}, points: [...]} with no type drew nothing while its axes
+// and formula label were drawn, and the run said the graph was done (Windows v33, 2026-12-25).
+const SHAPES = ["line", "arrow", "underline", "polyline", "circle", "arc", "angle", "polygon", "rect", "point"];
+
 export function flatItems(items) {
   if (!Array.isArray(items)) return items;
   return items.map((it) => {
+    if (it && typeof it === "object" && it.type == null) {
+      const key = SHAPES.find((t) => it[t] && typeof it[t] === "object" && !Array.isArray(it[t]));
+      if (key) it = { ...it, type: key };
+      else if (Array.isArray(it.points) && it.text == null) it = { ...it, type: "polyline" };
+    }
     const k = it && typeof it === "object" && typeof it.type === "string" && it.type !== "text" && it.type !== "axes" ? it[it.type] : null;
     if (!k || typeof k !== "object" || Array.isArray(k)) return it;
     const { [it.type]: _, ...rest } = it;

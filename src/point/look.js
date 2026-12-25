@@ -13,6 +13,7 @@ import { lookWin32 } from "./look-win32.js";
 import { ocrDarwin } from "./ocr-darwin.js";
 import { ocrWin32 } from "./ocr-win32.js";
 import { tmpdir } from "node:os";
+import { ownRects } from "./own-windows.js";
 
 export const LOOK_WIDTH = 1600, CELL = 10;
 let latest = null;
@@ -112,6 +113,7 @@ export async function takeLook({ norm = false, take = platformLook(), encode = e
   const image = { width: img.width, height: img.height };
   const look = { at: Date.now(), display: shot.display, dpi: shot.dpi ?? 1, window: shot.window, image, grid, norm };
   look.windowImg = windowImg;
+  look.own = ownRects(shot.windows);
   look.empty = emptyAreas(grid);
   latest = look;
   dump(`${look.at}-look`, { display: look.display, dpi: look.dpi, window: look.window, ...(shot.windows && { windows: shot.windows }), image, empty: look.empty, norm }, shot.png);

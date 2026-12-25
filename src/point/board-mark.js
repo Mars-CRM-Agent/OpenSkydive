@@ -19,6 +19,7 @@ import { windowHolds, withoutWindow } from "./window-trust.js";
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
 export const OCR_WAIT_MS = 3000;
 import { axesFirst, axesItems, flatItems, graphNotes, handGraph } from "./board-axes.js";
+import { offOwnWindows } from "./own-windows.js";
 import { dump, forgetLook, latestLook, takeLook } from "./look.js";
 import { CLEAR_EVENT } from "./board-clear.js";
 
@@ -84,6 +85,7 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   // Everything back inside the window first (keep-in.js), then figures and labels make way for each other there.
   const cleared = [...keepInArea(paths, texts, groups, area), ...clearFigures(paths, texts, groups, { area, fits }), ...clearLabels(paths, texts, { area, fits, axes: new Set(axesGroups(items).map((g) => Math.min(...g))), only: (t) => t.label === true || inFigure.has(t.item) })];
   for (const i of new Set(cleared)) refreshBox(boxes, i, paths, texts);
+  for (const i of offOwnWindows(look?.own, texts)) refreshBox(boxes, i, paths, texts);
   const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
   const lw = lk?.window, anchor = lw ? { id: lw.id, pid: lw.pid, x: lw.x, y: lw.y, width: lw.width, height: lw.height } : null;
   // The page's printed lines inside the window, [x0, y0, x1, y1]: the result card keeps off them as well as off the
