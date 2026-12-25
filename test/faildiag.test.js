@@ -32,6 +32,20 @@ test("user content never reaches the line", () => {
   assert.match(failureLine("act", "explorer.exe", cases[4][1]), /win32 0x80070005/);
 });
 
+test("a path or an unpaired quote drops the rest of the message but its error codes", () => {
+  const r = (text, app = "explorer.exe") => failureLine("act", app, `error: native frame: ${text}`).replace(/^tool act failed: \w+, frame: /, "");
+  assert.equal(r("cannot read C:\\Users\\Al Smith\\My Secret Plan\\tax return.docx: denied"), "cannot read <path>");
+  assert.equal(r("failed: /Users/al/My Diary/notes 2026.txt is gone"), "failed: <path>");
+  assert.equal(r("window \"abc refused"), "window <text>");
+  assert.equal(r("cannot open D:\\Work Files\\a b.txt: win32 0x80070005: denied"), "cannot open <path> 0x80070005");
+  assert.equal(r("window ‘Al’s notes refused"), "window <text>");
+  // A file name outside a path takes the whole message: the words before it may be part of it.
+  assert.equal(r("cannot open tax return.docx: win32 0x80070002"), "<file> 0x80070002");
+  // An app named by bundle id stays whole.
+  assert.equal(r("no window for com.apple.finder", "com.apple.finder"), "no window for com.apple.finder");
+  assert.equal(r("can't capture the window: win32 0x80004005"), "can't capture the window: win32 0x80004005");
+});
+
 test("other errors give their class only, and long messages are cut", () => {
   assert.equal(failureLine("act", "notes", "error: the plan's state shows \"Dear Bob\" in the note"), "tool act failed: other");
   const long = failureLine("observe", "x", `error: native ax: failed: ${"word ".repeat(100)}`);
