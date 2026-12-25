@@ -185,3 +185,19 @@ test("the headless Claude Code gets the system proxy as HTTPS_PROXY, loopback di
   assert.deepEqual(await proxyEnv({ env: { HTTPS_PROXY: "http://192.0.2.9:1" }, platform: "win32", exec: reg }), {});
   assert.deepEqual(await proxyEnv({ env: {}, platform: "win32", exec: async () => "    ProxyEnable    REG_DWORD    0x0\n" }), {});
 });
+
+test("MCP from live video: live video goes off and the agent decides", async () => {
+  const runs = makeRuns({ decider: "local" });
+  fakeClaude(runs);
+  runs.channel.bridges.push({ id: 4, client: "claude-code/2.1.358", write() {} });
+  const calls = [];
+  const set = runs.setDecider.bind(runs);
+  let live = true;
+  const info = runs.deciderInfo.bind(runs);
+  runs.deciderInfo = () => ({ ...info(), realtime: live });
+  runs.setDecider = (b) => { calls.push(b); if (b.realtime === false) live = false; return set(b); };
+  const r = await runs.start("切到 MCP 模式").closed;
+  assert.equal(r.ok, true, r.text);
+  assert.equal(calls[0].realtime, false);
+  assert.equal(calls[0].decider, "mcp");
+});

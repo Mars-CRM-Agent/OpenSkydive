@@ -88,6 +88,7 @@ export async function applyDecider(runs, req = {}, zh = false) {
       }
       if (!b) return { ok: false, text: missingText(agent, "", zh) };
       Object.assign(patch, { decider: "mcp", bridge_id: b.id });
+      if (runs.deciderInfo().realtime) patch.realtime = false; // live video plans by itself: it goes off so the agent decides
       if (agent.key === "claude") patch.claude_auto = true;
     }
     const { claude_auto: auto, ...body } = patch;
