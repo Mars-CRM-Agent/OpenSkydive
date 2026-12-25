@@ -91,4 +91,6 @@ test("an earlier answer that the last answer repeats is said once (ROG and test 
   assert.equal(joinParts(["计算器已打开", kept, last], "zh-Hans"), `计算器已打开。${last}`);
   assert.equal(joinParts(["12 乘以 8 是 96。", last], "zh-Hans"), last);
   assert.equal(joinParts(["已清零。", "已清零。"], "zh-Hans"), "已清零。");
+  assert.equal(joinParts(["12×8 等于 96；加上 100 等于 196；现在是 19:46。", "12×8 是 96，加上 100 是 196；现在是 19:46；计算器已清零。"], "zh-Hans"), "12×8 是 96，加上 100 是 196；现在是 19:46；计算器已清零。");
+  assert.equal(joinParts(["12×8 是 96。", "现在是 19:46。"], "zh-Hans"), "12×8 是 96。现在是 19:46。");
 });

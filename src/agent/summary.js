@@ -23,9 +23,12 @@ export function plainResult(text) {
 /** Does the answer wait for the user (a question, something they must do themselves)? */
 export const asksUser = (text) => /[?？]\s*$/u.test(String(text ?? "").trim()) || /(?:请你|请您|需要你|需要您|麻烦你|麻烦您|請你|請您|需要妳)(?:先|手动|手動|自己|本人|确认|確認|登录|登入|选择|選擇|输入|輸入)/u.test(String(text ?? ""));
 
-// A part a later part already says (a steered run's earlier answer that its last answer repeats) is said once.
+// A part a later part already says (a steered run's earlier answer that its last answer repeats, in the same or other
+// words: "12×8 等于 96" before "12×8 是 96…") is said once: its words, or every number it holds, are in the later part.
 const bare = (s) => s.replace(/[\p{P}\p{S}\s]+/gu, "").toLowerCase();
-const said = (parts) => parts.filter((p, i) => !parts.slice(i + 1).some((q) => bare(q).includes(bare(p))));
+const nums = (s) => s.match(/\d+(?:\.\d+)?/g) ?? [];
+const repeats = (p, q) => bare(q).includes(bare(p)) || (nums(p).length > 0 && nums(p).every((n) => nums(q).includes(n)));
+const said = (parts) => parts.filter((p, i) => !parts.slice(i + 1).some((q) => repeats(p, q)));
 
 /** One line from the parts, newest kept when they do not all fit. */
 export function joinParts(parts, lang) {
