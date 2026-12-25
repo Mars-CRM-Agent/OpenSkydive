@@ -73,8 +73,8 @@ export class AgentRun {
   // run at a time.
   start(after) {
     this.done = (async () => { if (after) await after.catch(() => {}); return this.loop(); })()
-      // A hosted live session refused for its plan (realtime.js closeError) ends like any task without a plan.
-      .catch((e) => { if (e.code === "no_plan" || e.code === "free_used") this.code = e.code; return this.finish(false, e.code === "free_used" ? e.message : `Error: ${e.message}`, "error", e.message); })
+      // A Stop aborts what is in flight (the answer's check too): stopped, not an error. A live session refused for its plan (realtime.js closeError) ends like any task without a plan.
+      .catch((e) => { if (this.stopped) return this.finish(false, "Stopped.", "stopped"); if (e.code === "no_plan" || e.code === "free_used") this.code = e.code; return this.finish(false, e.code === "free_used" ? e.message : `Error: ${e.message}`, "error", e.message); })
       .then(async (r) => { await this.settled; return r; }); // the final event, with the server's receipts, is out
     return this.done;
   }

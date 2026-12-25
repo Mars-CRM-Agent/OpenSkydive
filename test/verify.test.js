@@ -111,6 +111,21 @@ test("judge: a NOT DONE verdict sends the run back; a later DONE lets the answer
   assert.equal(res.text, "Dark Mode is on now.");
 });
 
+test("judge: Stop while the answer is being checked ends the run as stopped, not as an error", async () => {
+  let run;
+  const brain = new ScriptBrain([
+    { calls: [tc("c", "click", { app: SET, element: 7 })] },
+    { calls: [tc("o", "observe", { app: SET, screenshot: true })] },
+    { text: "Dark Mode is on." },
+    async () => { run.stop(); return { text: "DONE" }; }, // the user presses Stop during the verdict request
+  ]);
+  run = runOf(brain, { judge: true });
+  const res = await run.start();
+  assert.equal(res.state, "stopped");
+  assert.equal(res.ok, false);
+  assert.equal(res.text, "Stopped.");
+});
+
 test("judge: still NOT DONE after MAX_VERDICTS ends the run as not done, not with the claim", async () => {
   const brain = new ScriptBrain([
     { calls: [tc("t", "type_text", { app: "Mail", text: "team@example.com" })] },
