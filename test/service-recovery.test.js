@@ -83,7 +83,7 @@ test("logs without the service: preview, then the same redacted files the servic
   const sent = sink();
   const input = Readable.from([JSON.stringify({ note: "service keeps exiting", client: "Windows app" })]);
   assert.equal(await logsCommand([], cfg, { input, out: sent, doctor, version: "test", home: dir }), 0);
-  assert.equal(JSON.parse(sent.text).id, "T-1");
+  assert.equal(JSON.parse(sent.text).id, "OSL-TEST0001");
   const body = fake.state.logs[0];
   assert.equal(body.client.app, "Windows app");
   assert.deepEqual(body.files.map((f) => f.name), ["openskydive.log", "doctor.txt", "system.txt", "note.txt"]);

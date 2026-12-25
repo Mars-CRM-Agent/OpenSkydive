@@ -102,7 +102,7 @@ test("log upload sends redacted logs, doctor and system info", async () => {
   const preview = await cloud.preview();
   assert.deepEqual(preview.files.map((f) => f.name), ["openskydive.log", "doctor.txt", "system.txt"]);
   const r = await cloud.uploadLogs({ note: "clicks land wrong" });
-  assert.equal(r.id, "T-1");
+  assert.equal(r.id, "OSL-TEST0001");
   const sent = fake.state.logs[0].files;
   assert.match(sent[0].text, /Bearer \[redacted\]/);
   assert.equal(sent.at(-1).text, "clicks land wrong");
