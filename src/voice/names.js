@@ -29,6 +29,20 @@ export function withBuiltinNames(terms = []) {
   return out;
 }
 
+/**
+ * The phrase list an on-device model gets: the user's words and the built-in names, as Mars Voice gets them.
+ * Qwen3-ASR takes it as a text prompt and, on speech it cannot place, can write the whole list back out as the take;
+ * the worker catches that and decodes the utterance again without hotwords (echo.js). Without the names the model
+ * missed 5 more of 62 spoken app names on Windows (bench 2026-12-26). OPENSKYDIVE_LOCAL_BUILTIN_NAMES=0 sends the
+ * user's own words only, for comparisons.
+ */
+export function localPhrases(phrases = "", env = process.env) {
+  if (env.OPENSKYDIVE_LOCAL_BUILTIN_NAMES !== "0") return phrasesWithNames(phrases);
+  const seen = new Set();
+  return String(phrases ?? "").split(/[,，、\n]/).map((w) => w.trim())
+    .filter((w) => w && !seen.has(w.toLowerCase()) && seen.add(w.toLowerCase())).slice(0, MAX_WORDS).join(",");
+}
+
 /** A comma-separated phrase list (the `phrases` query of /voice/stream) with the built-in names added. */
 export function phrasesWithNames(phrases = "") {
   return withBuiltinNames(String(phrases ?? "").split(/[,，、\n]/)).join(",");

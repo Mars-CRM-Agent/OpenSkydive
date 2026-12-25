@@ -14,6 +14,7 @@ import { ocrDarwin } from "./ocr-darwin.js";
 import { ocrWin32 } from "./ocr-win32.js";
 import { tmpdir } from "node:os";
 import { ownRects } from "./own-windows.js";
+import { guardDarwin, guardWin32 } from "./secret-windows.js";
 
 export const LOOK_WIDTH = 1600, CELL = 10;
 let latest = null;
@@ -31,9 +32,9 @@ function fileLook({ width: w = LOOK_WIDTH } = {}) {
 // The words on the picture (snap.js), read while the planner thinks; none in unit tests, which pass their own.
 export const platformOcr = (os = process.platform) => (process.env.NODE_TEST_CONTEXT ? null : os === "darwin" ? ocrDarwin : os === "win32" ? ocrWin32 : null);
 
-// Unit tests (node --test) never capture the real screen: they pass their own take.
+// Unit tests (node --test) never capture the real screen: they pass their own take. Password managers are painted out (secret-windows.js).
 export const platformLook = (os = process.platform) => (process.env.OPENSKYDIVE_LOOK_FILE ? fileLook : process.env.NODE_TEST_CONTEXT ? null
-  : os === "darwin" ? lookDarwin : os === "win32" ? lookWin32 : null);
+  : os === "darwin" ? guardDarwin(lookDarwin) : os === "win32" ? guardWin32(lookWin32) : null);
 
 /** Grid of the picture: cells of CELL pixels, 1 where the cell is not one flat colour (print, lines, photos); inkY: the mean
  * picture row of a cell's dark pixels (where a blank's underline runs); inkH: how many rows its dark pixels span (a rule is
@@ -114,6 +115,7 @@ export async function takeLook({ norm = false, take = platformLook(), encode = e
   const look = { at: Date.now(), display: shot.display, dpi: shot.dpi ?? 1, window: shot.window, image, grid, norm };
   look.windowImg = windowImg;
   look.own = ownRects(shot.windows);
+  look.hidden = !!shot.hidden;
   look.empty = emptyAreas(grid);
   latest = look;
   dump(`${look.at}-look`, { display: look.display, dpi: look.dpi, window: look.window, ...(shot.windows && { windows: shot.windows }), image, empty: look.empty, norm }, shot.png);
@@ -152,6 +154,6 @@ export function lookText(look) {
   const space = look.norm ? "on a 0-1000 grid of the picture's width and height (x right, y down)" : `in this picture's pixels (${width}x${height}, x right, y down)`;
   const win = look.window ? `The front window (${look.window.owner}${look.window.title ? `: ${look.window.title.slice(0, 60)}` : ""}) spans ${area(look.windowImg)}; drawings stay with it and are cleared when it scrolls or moves.` : "No front window was found.";
   const empty = look.empty.length ? look.empty.map((r) => `[${area(r)}]`).join(", ") : "none large";
-  return `ok: the user's screen follows as a picture. Give item coordinates ${space}. ${win} Empty areas (no print): ${empty}. ` +
+  return `ok: the user's screen follows as a picture. Give item coordinates ${space}. ${win} Empty areas (no print): ${empty}. ${look.hidden ? "A password manager's window is painted black: its content is hidden from you. " : ""}` +
     "Read the page on the picture, then draw everything in one mark_screen call with items. Never cover printed text: write each short answer on its blank, and longer working in an empty area.";
 }
