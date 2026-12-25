@@ -2,7 +2,7 @@ using OpenSkydive.Win.Shell;
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
-/// Scripted preview states for parity capture (<c>--show hud|typing|listening|running|steer|stopped|finished|output|failed|tasks</c>),
+/// Scripted preview states for parity capture (<c>--show hud|typing|listening|listening-flow|running|steer|stopped|finished|output|failed|tasks</c>),
 /// matching the macOS app's <c>HUDModel+Preview.swift</c> copy word for word.
 /// </summary>
 public sealed partial class HudModel
@@ -47,6 +47,12 @@ public sealed partial class HudModel
                 Text = PreviewResult() ?? task;
                 ListeningStatus = Loc.Format("Voice_ListeningIn", "English (United States)");
                 levels[0] = 0.35; levels[1] = 0.80; levels[2] = 0.55; levels[3] = 0.95; levels[4] = PreviewLevel();
+                break;
+            case "listening-flow":
+                Phase = HudPhase.Idle;
+                ListeningStatus = Loc.Format("Voice_ListeningIn", "English (United States)");
+                levels[0] = 0.35; levels[1] = 0.80; levels[2] = 0.55; levels[3] = 0.95; levels[4] = PreviewLevel();
+                StartListeningFlow();
                 break;
             case "running":
                 Phase = HudPhase.Running;
