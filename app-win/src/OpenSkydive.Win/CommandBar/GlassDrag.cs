@@ -42,10 +42,12 @@ sealed class GlassDrag
     struct Msg { public nint Hwnd; public uint Message; public nint WParam, LParam; public uint Time; public HudWin32.POINT Pt; public uint Private; }
 
     /// <summary>
-    /// Composition frames to wait after the switch before the window may move: the switch is drawn in the frame after
-    /// the first tick and committed by the second; DwmFlush then waits for DWM to put it on screen.
+    /// Composition frames to wait after the switch before the window may move; DwmFlush then waits for DWM to put the
+    /// frame on screen. One is enough: with one, the switch was on screen 15-46 ms after the press and no drag of 20
+    /// (100% to 150%, light and dark) showed the old copy at its start, while two cost about 17 ms more on every
+    /// drag (switch on screen 45-67 ms after the press; ROG run b10). OPENSKYDIVE_DRAG_TICKS sets 1 to 4 for tests.
     /// </summary>
-    static readonly int Ticks = int.TryParse(Environment.GetEnvironmentVariable("OPENSKYDIVE_DRAG_TICKS"), out var t) && t is >= 1 and <= 4 ? t : 2;
+    static readonly int Ticks = int.TryParse(Environment.GetEnvironmentVariable("OPENSKYDIVE_DRAG_TICKS"), out var t) && t is >= 1 and <= 4 ? t : 1;
 
     readonly nint hwnd;
     readonly Action enter, moved;

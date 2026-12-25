@@ -105,3 +105,20 @@ test("FeedHeartbeat never leaves the magnifier tinted or paints a faint box arou
   assert.match(mag, /SetLayeredWindowAttributes\(host, 0, 1, 2\);/, "magnifier host stays invisible on screen");
   assert.match(mag, /if \(!heartbeat\.SuppressDraw\)/, "nudged probe frames are never drawn onto the glass surface");
 });
+
+test("a resume after a drag draws nothing until the magnifier drew the new place (ROG run b10)", () => {
+  const mag = win("CommandBar/MagnifierSource.cs");
+  const active = between(mag, "public void SetActive(", "void StartFrameWatchdog()");
+  assert.match(active, /Follow\(\);[\s\S]*if \(afterMove && !marker\.Arm\(\)\) skipFrames = 1;[\s\S]*StartCapture\(\);/,
+    "the marker is armed after the source moved and before frames flow");
+  assert.match(active, /StopCapture\(\);\s*marker\.Reset\(\);/);
+  const draw = win("CommandBar/MagnifierSource.Draw.cs");
+  const hold = draw.indexOf("marker.Hold("), paint = draw.indexOf("ds.DrawImage(bitmap");
+  assert.ok(hold > 0 && hold < paint, "marked and earlier frames are dropped before anything is drawn");
+  assert.ok(hold < draw.indexOf("Blank(bitmap"), "a tinted frame never counts as a blank one");
+  const marker = win("CommandBar/ResumeMarker.cs");
+  const holdFn = between(marker, "public bool Hold(", "public void Clear()");
+  assert.match(holdFn, /if \(s == Armed\)[\s\S]*return true;/, "every frame before the first tinted one is held");
+  assert.match(holdFn, /if \(tinted\) return true;/, "tinted frames are never drawn");
+  assert.match(win("CommandBar/GlassDrag.cs"), /t is >= 1 and <= 4 \? t : 1;/, "one composition frame before the first move");
+});

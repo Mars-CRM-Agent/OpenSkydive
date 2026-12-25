@@ -55,6 +55,8 @@ sealed partial class MagnifierSource
         // The window grew or shrank: the pool must match it, or frames come cropped or padded.
         if (pool is { } p && (w != (int)bitmap.SizeInPixels.Width || h != (int)bitmap.SizeInPixels.Height)) p.Recreate(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, frame.ContentSize);
         if (skipFrames > 0) { skipFrames--; InvalidateRect(mag, 0, false); return; }
+        // After a drag: nothing from before the magnifier drew the new place (ResumeMarker).
+        if (marker.Hold(bitmap, w, h, () => queue.TryEnqueue(() => { if (!disposed) marker.Clear(); }))) return;
         if (target.Frames == 0 && Blank(bitmap, w, h)) return; // a black copy is never refracted (issue #146)
         if (target.Surface.SizeInt32.Width != w || target.Surface.SizeInt32.Height != h)
         {
