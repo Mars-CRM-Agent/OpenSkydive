@@ -46,11 +46,26 @@ function run(argv) {
     const w = ws.objectAtIndex(i), sub = get(w, "AXSubrole"), b = get(w, "AXCloseButton");
     if (!sub || ObjC.unwrap(sub) !== "AXStandardWindow" || !b) continue;
     const t = get(w, "AXTitle");
-    if ($.AXUIElementPerformAction(b, $("AXPress")) === 0) out.push(t ? ObjC.unwrap(t) : "");
+    if (argv[1] === "list") out.push(t ? ObjC.unwrap(t) : "");
+    else if ($.AXUIElementPerformAction(b, $("AXPress")) === 0) out.push(t ? ObjC.unwrap(t) : "");
   }
   return JSON.stringify(out);
 }`;
 const closeWindows = async (pid) => JSON.parse(await jxa(CLOSE_WINDOWS, [String(pid)]));
+const standardWindows = async (pid) => JSON.parse(await jxa(CLOSE_WINDOWS, [String(pid), "list"]));
+// A Settings window ordered out but alive (an app started with --show settings, MBP 2026-12-25) ignores its close
+// button and keeps the app's focus: the hotkey then opens the bar without focusing its field. The settings link
+// brings it on screen, where its close button works.
+async function closeHiddenSettings(pid) {
+  if (!(await standardWindows(pid)).length) return [];
+  await run("open", ["-g", "openskydive://settings"]);
+  await sleep(1200);
+  const closed = await closeWindows(pid);
+  await sleep(600);
+  const left = await standardWindows(pid);
+  if (left.length) throw new Error(`harness: OpenSkydive windows would not close: ${left.join(", ")}`);
+  return closed;
+}
 // The menu-bar item's "Open Command Bar" toggles the bar too. The app ignores a reopen event while its Settings or
 // onboarding window shows (AppDelegate applicationShouldHandleReopen): a bar left open that way on the MBP
 // (2026-12-25) closed only through this item.
@@ -149,7 +164,7 @@ export default {
     const others = all.filter((c) => !c.mine);
     if (others.length) throw new Error(`harness: another OpenSkydive copy is running (pid ${others.map((c) => c.pid).join(", ")})`);
     this.pid = mine.pid;
-    const closed = await closeWindows(mine.pid);
+    const closed = [...(await closeWindows(mine.pid)), ...(await closeHiddenSettings(mine.pid))];
     if (closed.length) console.error(`osd: closed OpenSkydive windows left open: ${closed.join(", ")}`);
     this.listen = await tryRun("defaults", ["read", OSD, "listenOnOpen"]);
     await setting("listenOnOpen", "false");
