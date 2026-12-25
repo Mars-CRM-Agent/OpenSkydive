@@ -29,6 +29,18 @@ export function withBuiltinNames(terms = []) {
   return out;
 }
 
+/**
+ * The phrase list an on-device model gets: the user's own words only. Qwen3-ASR takes it as a text prompt and,
+ * on speech it cannot place, can write the whole built-in list back out as the take (echo.js; AISHELL-1 round
+ * 2026-12-25). OPENSKYDIVE_LOCAL_BUILTIN_NAMES=1 adds the built-in names here too, for comparisons.
+ */
+export function localPhrases(phrases = "", env = process.env) {
+  if (env.OPENSKYDIVE_LOCAL_BUILTIN_NAMES === "1") return phrasesWithNames(phrases);
+  const seen = new Set();
+  return String(phrases ?? "").split(/[,，、\n]/).map((w) => w.trim())
+    .filter((w) => w && !seen.has(w.toLowerCase()) && seen.add(w.toLowerCase())).slice(0, MAX_WORDS).join(",");
+}
+
 /** A comma-separated phrase list (the `phrases` query of /voice/stream) with the built-in names added. */
 export function phrasesWithNames(phrases = "") {
   return withBuiltinNames(String(phrases ?? "").split(/[,，、\n]/)).join(",");
