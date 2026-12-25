@@ -62,3 +62,42 @@ export function inkVerdict(ink, hidden) {
   if (!ink.items) return { pass: false, why: "empty board" };
   return ink.shown >= Math.ceil(ink.items * 0.9) ? { pass: true } : { pass: false, why: `${ink.items - ink.shown} of ${ink.items} items not on the screen` };
 }
+
+/**
+ * Answers pressing on the print beside their blank: seated texts whose ink in the still lies on dark print of the look
+ * taken before (a glyph, not the blank's rule: a long horizontal run of dark is a rule). "the most important" ran onto
+ * "(important)" and "55" onto "。" while every answer sat on its blank (Mac m24, 2026-12-25); OCR word boxes were too
+ * loose for this (the rule read as "一").
+ */
+export function pressing(drawn, before, board, display) {
+  const out = [], sx = drawn.w / display.width, kx = before.w / drawn.w;
+  // Print is dark and not ink colour: a look on the Windows PC (v21) already held the board's blue answers.
+  const inked = (x, y) => (board.texts ?? []).some((o) => near(before, x, y, hex(o.color), 150));
+  const dark = (x, y) => { const i = (y * before.w + x) * 3; return before.px[i] + before.px[i + 1] + before.px[i + 2] < 330 && !inked(x, y); };
+  const grey = (x, y) => { const i = (y * before.w + x) * 3; return before.px[i] + before.px[i + 1] + before.px[i + 2] < 560 && !inked(x, y); };
+  const rule = (x, y) => { for (let d = -8; d <= 8; d++) if (!dark(Math.min(before.w - 1, Math.max(0, x + d)), y)) return false; return true; };
+  for (const t of (board.texts ?? []).filter((x) => x.seated && x.lines.length === 1)) {
+    const col = hex(t.color), w = [...t.lines[0]].length * t.size;
+    let hits = 0;
+    for (let y = Math.round((t.y - display.y) * sx); y < Math.round((t.y + t.size * 1.3 - display.y) * sx); y++)
+      for (let x = Math.round((t.x - 2 - display.x) * sx); x < Math.round((t.x + w - display.x) * sx); x++) {
+        if (x < 0 || y < 0 || x >= drawn.w || y >= drawn.h || !near(drawn, x, y, col, 150)) continue;
+        const bx = Math.min(before.w - 1, Math.round(x * kx)), by = Math.min(before.h - 1, Math.round(y * before.h / drawn.h));
+        if (dark(bx, by) && !rule(bx, by) && !(by > 0 && rule(bx, by - 1)) && !(by < before.h - 1 && rule(bx, by + 1))) hits++;
+      }
+    // The answer's own ink (look pixels): its box, then the nearest print glyph beside it on those rows.
+    const ink = [];
+    for (let y = Math.round((t.y - display.y) * sx); y < Math.round((t.y + t.size * 1.3 - display.y) * sx); y += 2)
+      for (let x = Math.round((t.x - 2 - display.x) * sx); x < Math.round((t.x + w - display.x) * sx); x += 2)
+        if (x >= 0 && y >= 0 && x < drawn.w && y < drawn.h && near(drawn, x, y, col, 150)) ink.push([Math.round(x * kx), Math.round(y * before.h / drawn.h)]);
+    let gap = Infinity;
+    if (ink.length) {
+      const X0 = Math.min(...ink.map((p) => p[0])), X1 = Math.max(...ink.map((p) => p[0])), Y0 = Math.min(...ink.map((p) => p[1])), Y1 = Math.max(...ink.map((p) => p[1]));
+      for (let y = Y0 + 1; y < Y1; y++) for (let d = 1; d <= 6; d++) for (const x of [X0 - d, X1 + d]) if (x >= 0 && x < before.w && grey(x, y) && !rule(x, y)) gap = Math.min(gap, d);
+    }
+    // Within two look pixels of a glyph reads as touching it ("a(a+2)(a-2)" on "=", "55" on "。"; clear answers had none in six).
+    if (hits >= 12 * (sx / 3.2) ** 2) out.push(`${t.lines[0]} (${hits} px on print)`);
+    else if (gap <= 2) out.push(`${t.lines[0]} (touches print)`.replace(/^/, "~"));
+  }
+  return out;
+}

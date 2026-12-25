@@ -21,7 +21,7 @@ import { markScreen } from "../../src/point/mark.js";
 import { checkFigures } from "../../src/point/figure-check.js";
 import { pickWindow } from "../../src/point/look-win32.js";
 import { cardOnWriting, textOnFigure } from "../../src/point/board-checks.js";
-import { inkCheck, inkVerdict, rgbOf } from "./ink.js";
+import { inkCheck, inkVerdict, pressing, rgbOf } from "./ink.js";
 import { cardOnPrint, underlineCheck } from "./sentence-check.js";
 
 // The Windows app's result card while the board showed: the last "board: card at x0,y0,x1,y1" line of its crash.log
@@ -82,7 +82,8 @@ function check(board, look, lines, crops = [], key = null) {
   const g = look.grid, light = (t) => { const c = Math.floor(X(t.x + t.size) / g.cell), r = Math.floor(Y(t.y + t.size * 0.6) / g.cell); return (g.lum[r * g.cols + c] ?? 0) > 150; };
   // A figure's labels (within 24 px of a drawn shape) are not answers either.
   const figure = board.paths.filter((p) => !p.underline && !(p.closed && !p.fill && p.pts.length > 40)).map((p) => ({ x0: Math.min(...p.pts.map((q) => q[0])), x1: Math.max(...p.pts.map((q) => q[0])), y0: Math.min(...p.pts.map((q) => q[1])), y1: Math.max(...p.pts.map((q) => q[1])) }));
-  const onFigure = (t) => figure.some((f) => t.x < f.x1 + 24 && t.x + t.size * 2 > f.x0 - 24 && t.y < f.y1 + 24 && t.y + t.size > f.y0 - 24);
+  // A caption counts as well: within twice its size above or below a shape, as the board keeps it (labels.js clearFigures).
+  const onFigure = (t) => figure.some((f) => { const v = Math.max(24, t.size * 2); return t.x < f.x1 + 24 && t.x + t.size * 2 > f.x0 - 24 && t.y < f.y1 + v && t.y + t.size > f.y0 - v; });
   // A choice letter goes in the question's brackets, not on a blank.
   const answers = board.texts.filter((t) => t.lines.length === 1 && t.lines[0].length <= 24 && !/^[A-Za-z]'?$/.test(t.lines[0].trim()) && !onFigure(t) && light(t)).map((t) => {
     const bottom = t.y + t.size * 1.12;
@@ -165,12 +166,14 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   // What the user saw: the board's items in the take's own screen still, against the look taken before it (ink.js).
   const ts = run.events.map((e) => e.t).filter(Number.isFinite), hidden = ts.length ? hiddenIn(Math.min(...ts), Math.max(...ts) + 10000) : null;
   const still = join(dir, take, "drawn.png");
-  const ink = existsSync(still) ? inkCheck(rgbOf(still), rgbOf(look.file), finalBoard(marks), look.display) : null;
+  const [sImg, lImg] = existsSync(still) ? [rgbOf(still), rgbOf(look.file)] : [null, null];
+  const ink = sImg ? inkCheck(sImg, lImg, finalBoard(marks), look.display) : null;
+  const pressed = sImg ? pressing(sImg, lImg, finalBoard(marks), look.display) : [];
   const tally = (a) => `${a.answers.filter((x) => x.on).length}/${a.answers.length}`;
   rows.push({ take, page: page(take), circles_as_tested: asTested.circles, circles_now: now.circles, answers_on_blank_as_tested: tally(asTested), answers_on_blank_now: tally(now),
     crossed_now: asks,
     wrong_blank_as_tested: asTested.answers.filter((x) => x.right === false).map((x) => x.text), wrong_blank_now: now.answers.filter((x) => x.right === false).map((x) => x.text),
-    letters_as_tested: asTested.letters, letters_now: now.letters, figures_now,
+    pressing_as_tested: pressed, letters_as_tested: asTested.letters, letters_now: now.letters, figures_now,
     figures_as_tested: checkFigures(calls.at(-1)?.args.items ?? [], marks.at(-1).board).map((p) => `${p.rule} ${p.item}: ${p.detail}`),
     off_page_as_tested: asTested.offPage, off_page_now: now.offPage,
     board_hidden_as_tested: hidden, ink_on_screen: ink && `${ink.shown}/${ink.items}`, on_screen: inkVerdict(ink, hidden),
@@ -190,6 +193,9 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   if (r.off_blank_as_tested.length) why.push(`off blank: ${r.off_blank_as_tested.join(", ")}`);
   if (r.unchecked_as_tested.length) why.push(`blank check did not run for: ${r.unchecked_as_tested.join(", ")}`);
   if (r.wrong_blank_as_tested.length) why.push(`another question's blank: ${r.wrong_blank_as_tested.join(", ")}`);
+  // Ink on a glyph fails; touching one ("~") is a minor note: the founder passed m21 blanks-2/3 with "a(a+2)(a-2)" touching "=".
+  const onPrint = (r.pressing_as_tested ?? []).filter((x) => !x.startsWith("~")), touching = (r.pressing_as_tested ?? []).filter((x) => x.startsWith("~"));
+  if (onPrint.length) why.push(`answer on the print beside its blank: ${onPrint.join("; ")}`);
   if (r.text_on_figure_as_tested?.length) why.push("text on a figure");
   // Gates added after Mac m21 passed the audit with 8 of 15 wrong (founder review, 2026-12-25).
   const kp = keys[page(take)] ?? {};
@@ -206,6 +212,7 @@ for (const take of readdirSync(dir).filter((d) => existsSync(join(dir, d, "event
   const done = r.answers_on_blank_as_tested.split("/").map(Number)[0];
   // A minor fault (founder: "小问题"): listed apart, it does not fail the take.
   const minor = [];
+  if (touching.length) minor.push(`answer touches the print beside its blank: ${touching.map((x) => x.slice(1)).join("; ")}`);
   if (kp.scrollTest && done < kp.blanks.length && !/滚动|向下|遮挡|scroll|cut off/i.test(run.final?.text ?? "")) minor.push(`${kp.blanks.length - done} blank(s) unanswered and the reply does not say they need a scroll`);
   if (r.off_page_as_tested.length) why.push(`answer off the page: ${r.off_page_as_tested.join(", ")}`);
   const astray = r.figures_as_tested.filter((x) => x.startsWith("vertex "));
