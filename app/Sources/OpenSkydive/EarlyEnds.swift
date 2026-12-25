@@ -27,7 +27,7 @@ struct EarlyEnds {
         defer { held.removeAll() }
         return held.filter { event in
             switch event {
-            case .status(let run, _, _), .final(let run, _, _, _): run == nil || run == id
+            case .status(let run, _, _), .final(let run, _, _, _, _): run == nil || run == id
             default: false
             }
         }
