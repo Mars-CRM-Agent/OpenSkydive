@@ -13,10 +13,18 @@ internal static class GlowShield
     public const double Feather = 10;
 
     /// <summary>
-    /// The contrast the shield aims for, above WCAG AA 4.5:1: compositors differ in how they blend the glow, so the
-    /// margin keeps the words at 4.5:1 or better on screen.
+    /// Points the full dimming reaches past each side of a text box before it fades: the glow buffer has 2 points per
+    /// pixel and is scaled up with linear filtering, so without it the undimmed glow just outside bleeds into the
+    /// outermost strokes.
     /// </summary>
-    public const double TargetRatio = 5.0;
+    public const double Pad = 4;
+
+    /// <summary>
+    /// The contrast the shield aims for, well above WCAG AA 4.5:1: compositors differ in how they blend the glow, and on
+    /// an HDR desktop glow the models put at 5:1 read 3.4:1 under white text. At 7:1 the glow under white text is
+    /// dimmed to about the glass itself, which keeps the words at 4.5:1 or better on screen.
+    /// </summary>
+    public const double TargetRatio = 7.0;
 
     /// <summary>
     /// Dims <paramref name="bytes"/> (premultiplied BGRA, <paramref name="bw"/> by <paramref name="bh"/>, <paramref name="sx"/>
@@ -27,6 +35,7 @@ internal static class GlowShield
         double left, double top, double right, double bottom, double glassGrey, double maxGrey)
     {
         if (maxGrey >= 255) return;
+        left -= Pad; top -= Pad; right += Pad; bottom += Pad;
         double limit = Lum(maxGrey / 255, maxGrey / 255, maxGrey / 255), glass = glassGrey / 255;
         int x0 = Math.Max(0, (int)((left - Feather) / sx)), x1 = Math.Min(bw - 1, (int)Math.Ceiling((right + Feather) / sx));
         int y0 = Math.Max(0, (int)((top - Feather) / sy)), y1 = Math.Min(bh - 1, (int)Math.Ceiling((bottom + Feather) / sy));

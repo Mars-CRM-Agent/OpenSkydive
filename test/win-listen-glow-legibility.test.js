@@ -7,10 +7,13 @@ import { readFileSync } from "node:fs";
 // (VoiceGlowKit/GlowShield.cs) as far as that text's colour needs. The app has no .NET test project, so this reads
 // the source and mirrors GlowShield.Apply and BarInk.MaxBackdropGrey; the source checks keep the mirror in step.
 // On the ROG's HDR desktop the first version still read 2.2:1: Windows blends a translucent glow in linear light there,
-// so the shield now takes the brighter of an sRGB and a linear-light blend, and aims for 5:1.
+// so the shield now takes the brighter of an sRGB and a linear-light blend. Captures of that version still read 3.4:1
+// under white text, and the outermost strokes caught undimmed glow through the buffer's linear upscaling: the shield
+// aims for 7:1 and reaches Pad points past each side of the box before it fades.
 const win = (p) => readFileSync(new URL(`../app-win/src/OpenSkydive.Win/CommandBar/${p}`, import.meta.url), "utf8");
 const shieldSrc = win("VoiceGlowKit/GlowShield.cs");
 const feather = Number(shieldSrc.match(/const double Feather = ([\d.]+);/)[1]);
+const pad = Number(shieldSrc.match(/const double Pad = ([\d.]+);/)[1]);
 const target = Number(shieldSrc.match(/const double TargetRatio = ([\d.]+);/)[1]);
 const readable = Number(win("LiquidGlassLook.cs").match(/const double ReadableGrey = ([\d.]+);/)[1]);
 
@@ -35,7 +38,8 @@ function maxBackdropGrey([a8, , g8], ratio = 4.5) {
   return lo;
 }
 
-function apply(bytes, bw, bh, sx, sy, [left, top, right, bottom], glassGrey, maxGrey) {
+function apply(bytes, bw, bh, sx, sy, box, glassGrey, maxGrey) {
+  const [left, top, right, bottom] = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
   const limit = lum(maxGrey / 255, maxGrey / 255, maxGrey / 255), glass = glassGrey / 255;
   for (let py = 0; py < bh; py++) {
     const y = (py + 0.5) * sy, dy = Math.max(0, top - y, y - bottom);
@@ -59,6 +63,7 @@ test("the mirror follows GlowShield and BarInk", () => {
   assert.match(shieldSrc, /if \(Over\(r, g, b, a, mid, glass\) <= limit\) lo = mid; else hi = mid;/);
   assert.match(shieldSrc, /double scale = 1 - mask \* \(1 - lo\);/);
   assert.match(shieldSrc, /return Math\.Max\(srgb, linear\);/);
+  assert.match(shieldSrc, /left -= Pad; top -= Pad; right \+= Pad; bottom \+= Pad;/);
   assert.match(shieldSrc, /0\.2126 \* \(ka \* Lin\(r \/ a\) \+ \(1 - ka\) \* lg\)/);
   assert.match(win("BarInk.cs"), /if \(\(lt \+ 0\.05\) \/ \(lg \+ 0\.05\) >= ratio\) lo = g; else hi = g;/);
   assert.match(win("BarInk.cs"), /MaxBackdropGrey\(Color ink, double ratio = 4\.5\)/);
@@ -83,7 +88,8 @@ test("under text the brightest glow reads at 4.5:1 or better in sRGB and linear-
         for (let px = 0; px < bw; px++) {
           const x = (px + 0.5) * sx, y = (py + 0.5) * sy, i = (py * bw + px) * 4;
           const [B, G, R, A] = [0, 1, 2, 3].map((c) => bytes[i + c] / 255);
-          const inside = x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3];
+          // The box and the pad beyond it, where the filtered-up glow still reaches the outermost strokes.
+          const inside = x >= box[0] - pad && x <= box[2] + pad && y >= box[1] - pad && y <= box[3] + pad;
           if (inside) {
             // Backdrop luminance under each blend; the text (white at its alpha) over a grey of that luminance.
             for (const bgLum of [srgbOver(R, G, B, A, 1, glass), linearOver(R, G, B, A, 1, glass)]) {
@@ -95,7 +101,8 @@ test("under text the brightest glow reads at 4.5:1 or better in sRGB and linear-
             // Hue kept: the dimmed pixel is the same colour, scaled.
             if (bytes[i + 3] > 20) assert.ok(Math.abs(bytes[i + 2] / bytes[i + 3] - r / 255) < 0.08);
           }
-          const far = x < box[0] - feather || x > box[2] + feather || y < box[1] - feather || y > box[3] + feather;
+          const reach = pad + feather;
+          const far = x < box[0] - reach || x > box[2] + reach || y < box[1] - reach || y > box[3] + reach;
           if (far) assert.deepEqual([...bytes.slice(i, i + 4)], [...before.slice(i, i + 4)]);
         }
     }
