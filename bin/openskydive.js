@@ -14,6 +14,8 @@
 //   openskydive claude [-- <args>]    start the Claude Code session that decides the command bar's
 //                                     tasks (a channel session; extra args go to claude)
 //   openskydive claude --args         write its config and print only its claude flags
+//   openskydive claude --headless     the same decider with no terminal: Claude Code print mode, started by the
+//                                     service when the user asks for Claude Code (claude-headless.js)
 //   openskydive antigravity [-- <args>] the same decider on Antigravity (agy): one stream-json session
 //                                     fed from the channel (src/channel/antigravity.js)
 //   openskydive channel               the stdio channel bridge that session runs (src/channel/bridge.js)
@@ -61,7 +63,10 @@ if (cmd === "serve") {
   await runBridge({ base: `http://127.0.0.1:${port}`, attach: !rest.includes("--tools-only"), log: (m) => process.stderr.write(`openskydive channel: ${m}\n`) });
 } else if (cmd === "claude") {
   const { launchClaude, printArgs } = await import("../src/channel/launch.js");
-  if (rest[0] === "--args") {
+  if (rest[0] === "--headless") {
+    const { launchHeadless } = await import("../src/channel/claude-headless.js");
+    process.exitCode = await launchHeadless(rest[1] === "--" ? rest.slice(2) : rest.slice(1));
+  } else if (rest[0] === "--args") {
     const extra = rest[1] === "--" ? rest.slice(2) : rest.slice(1);
     process.exitCode = printArgs(extra);
   } else {
