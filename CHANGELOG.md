@@ -3,6 +3,33 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.59](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.59) - 2026-12-25
+
+### What's New
+
+- **Connect Antigravity by voice**: Say "switch to MCP mode, connect Antigravity" and OpenSkydive starts Antigravity for you in the background and hands it your tasks, just as it already does for Claude Code. If Antigravity is not installed or not signed in, OpenSkydive tells you right away what to do (#282).
+- **Password managers stay private**: When OpenSkydive looks at your screen or saves a point shot, any password manager window is painted black first, so its contents and title never reach the model or the saved picture, on macOS and Windows (#286).
+
+### Improvements
+
+- **Cleaner voice input with on-device models**: Local speech models no longer return the list of app names as if you had said it (#278).
+- **Change your mind mid-launch**: If you correct yourself while OpenSkydive is already opening an app you did not mean, it now quits that app (#205).
+- **Faster failure messages**: When Claude Code cannot start, OpenSkydive now says why at once instead of after a two-minute wait.
+
+## [v0.1.58](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.58) - 2026-12-25
+
+### What's New
+
+- **Switch modes by voice**: Say "switch to MCP mode, connect Claude Code" (or "back to built-in", "use Codex", "what mode is it now") and OpenSkydive changes its own mode and starts Claude Code for you, in Chinese or English, on macOS and Windows. If no agent is connected yet, the built-in model takes the task meanwhile, so you are never locked out (#277).
+- **Help when voice hears no words**: When your system speech hears sound but returns no words, OpenSkydive now shows a hint with a one-click download of a local speech model, or switches to the local model you already have and asks you to say it again, on macOS and Windows (#187).
+- **Model maker marks**: Relay model cards in Settings > Model now show each model maker's own mark (#261).
+
+### Improvements
+
+- **One spoken summary**: When you steer a running task with more requests, OpenSkydive now speaks one summary that covers every result instead of several separate ones (#218).
+- **"Which version are you?"**: Asking OpenSkydive about its version now answers with the OpenSkydive version, not the underlying model's (#262).
+- **Windows browsers**: OpenSkydive checks a running browser for its debugging port once instead of every few seconds, which saves CPU while a run is open.
+
 ## [v0.1.57](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.57) - 2026-12-25
 
 ### What's New

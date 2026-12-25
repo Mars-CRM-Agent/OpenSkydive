@@ -10,6 +10,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { macArgs, quietEnv, requireVirtualOutput } from "../quiet.js";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg("port", 18932)), LOGDIR = arg("log-dir"), OUT = arg("out", "out"), ROUNDS = Number(arg("rounds", 3));
@@ -18,6 +19,10 @@ const LABEL = arg("label", "run"), GAP_MS = Number(arg("gap", 4000)), CLIPS = ar
 // (OPENSKYDIVE_VOICE_FILE): no system volume in the way, but the spoken answers are not heard back.
 const VOICE_FILE = arg("voice-file"), VOICE_S = Number(arg("voice-s", 33));
 const fileEnv = VOICE_FILE ? { OPENSKYDIVE_VOICE_FILE: VOICE_FILE } : {};
+// Clip mode plays to the default output: a virtual cable only, or --aloud on the rack-speaker lane (quiet.js). With a
+// voice file the test copy stays quiet (its answers go to <label>-round<n>-speech.wav on macOS, VB-Cable on Windows).
+if (!VOICE_FILE) requireVirtualOutput();
+const quiet = (round) => VOICE_FILE ? quietEnv(join(OUT, `${LABEL}-round${round}-speech.wav`)) : {};
 const win = process.platform === "win32";
 const FFMPEG = process.env.FFMPEG || "ffmpeg";
 const APP = arg("app", win ? `${process.env.LOCALAPPDATA}\\Programs\\OpenSkydive\\OpenSkydive.exe` : "/Applications/OpenSkydive.app");
@@ -28,8 +33,8 @@ const sh = (cmd, args) => { try { return execFileSync(cmd, args, { stdio: ["igno
 
 const host = win ? {
   play: (file) => spawnSync("powershell.exe", ["-NoProfile", "-Command", `(New-Object Media.SoundPlayer '${file}').PlaySync()`]),
-  launch() {
-    const p = spawn(APP, ["--allow-multiple", "--show", "voice-mode"], { detached: true, stdio: "ignore", env: { ...process.env, OPENSKYDIVE_PORT: String(PORT), OPENSKYDIVE_SPEECH_LOG: join(OUT, `${LABEL}-speech.log`), ...fileEnv } });
+  launch(round) {
+    const p = spawn(APP, ["--allow-multiple", "--show", "voice-mode"], { detached: true, stdio: "ignore", env: { ...process.env, OPENSKYDIVE_PORT: String(PORT), OPENSKYDIVE_SPEECH_LOG: join(OUT, `${LABEL}-speech.log`), ...fileEnv, ...quiet(round) } });
     p.unref();
     return () => sh("taskkill", ["/PID", String(p.pid), "/T", "/F"]);
   },
@@ -37,8 +42,9 @@ const host = win ? {
     "-c:v", "h264_nvenc", "-preset", "p5", "-rc", "constqp", "-qp", "24", "-pix_fmt", "yuv420p", "-c:a", "aac", "-t", "300", file], { stdio: ["pipe", "ignore", "inherit"] }),
 } : {
   play: (file) => spawnSync(process.env.FFPLAY || "ffplay", ["-nodisp", "-autoexit", "-loglevel", "error", file]),
-  launch() {
-    execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${PORT}`, "--env", `OPENSKYDIVE_SPEECH_LOG=${join(OUT, `${LABEL}-speech.log`)}`, ...(VOICE_FILE ? ["--env", `OPENSKYDIVE_VOICE_FILE=${VOICE_FILE}`] : []), APP, "--args", "--voice", "-speechEngine", "mars"]);
+  launch(round) {
+    const env = { OPENSKYDIVE_PORT: String(PORT), OPENSKYDIVE_SPEECH_LOG: join(OUT, `${LABEL}-speech.log`), ...fileEnv, ...quiet(round) };
+    execFileSync("open", ["-n", "-g", ...Object.entries(env).flatMap(([k, v]) => ["--env", `${k}=${v}`]), APP, "--args", "--voice", "-speechEngine", "mars", ...(VOICE_FILE ? macArgs() : [])]);
     return () => { for (const pid of sh("pgrep", ["-f", `${APP}/Contents/MacOS/OpenSkydive`]).split("\n").filter(Boolean)) if (sh("ps", ["-o", "command=", "-p", pid]).includes("--voice")) sh("kill", [pid]); };
   },
   record(file) {
@@ -94,7 +100,7 @@ for (let round = 1; round <= ROUNDS; round++) {
     if (ev.type === "status" && ["done", "error", "stopped"].includes(ev.state)) last = at;
   });
   const video = join(OUT, `${LABEL}-round${round}.${win ? "mp4" : "mov"}`), rec = host.record(video);
-  const quit = host.launch();
+  const quit = host.launch(round);
   await sleep(8000); // the voice bar starts listening
   const t0 = Date.now();
   if (VOICE_FILE) await sleep(VOICE_S * 1000); // the timeline plays from the take's start

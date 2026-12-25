@@ -40,6 +40,9 @@ Each line has `type`, `at` (ISO time) and, after the first, the run's events in 
 | `tool` | `name`, `state` (`started`, `done`, `failed`), `args` (when started), `ms` and `note` (the first 300 characters of the result) when ended |
 | `step` | the HUD's step event: `app`, `action`, `label`, `point` |
 | `approval` | a task's input step waiting for its caller |
+| `instruction` | new words the user sent into the running task: `n` (its number in the run, the first instruction is 1), `text` (the first 200 characters) |
+| `verdict` | the answer check (src/agent/judge.js): `n`, `apps`, `done`, `text` |
+| `settled` | `n`: instructions 1 to `n` were checked done when new words came as the run answered; the run goes on with the new words |
 | `final` | `ok`, `text`, `turns`, `tool_calls`, `ms` |
 
 Screenshots are not kept. `mcp.jsonl` lines are `{type: "action", at, client, tool, app, steps, ok, failed, error,
