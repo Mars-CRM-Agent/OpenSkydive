@@ -38,8 +38,12 @@ const host = win ? {
   play: (file) => spawnSync(process.env.FFPLAY || "ffplay", ["-nodisp", "-autoexit", "-loglevel", "error", file]),
   calculator: () => spawnSync("open", ["-a", "Calculator"]),
   quitCalculator: () => spawnSync("osascript", ["-e", 'quit app "Calculator"']),
-  launch(env) {
-    execFileSync("open", ["-n", "-g", ...Object.entries(env).flatMap(([k, v]) => ["--env", `${k}=${v}`]), APP, "--args", "--voice", "-speechEngine", "mars"]);
+  // Not out loud (a test Mac's speakers reach other devices' microphones, 2026-12-26): -voiceVolume <real>0</real>
+  // (a bare 0 reads as a string) sits in this process's argument domain, so the installed app's settings and the Mac's default output stay as they are. What it would have
+  // said is still played into speech.wav and the transcription, which the counts read.
+  launch(env, aloud) {
+    execFileSync("open", ["-n", "-g", ...Object.entries(env).flatMap(([k, v]) => ["--env", `${k}=${v}`]), APP, "--args", "--voice", "-speechEngine", "mars",
+      ...(aloud ? [] : ["-voiceVolume", "<real>0</real>"])]);
     return () => { for (const pid of sh("pgrep", ["-f", `${APP}/Contents/MacOS/OpenSkydive`]).split("\n").filter(Boolean)) if (sh("ps", ["-o", "command=", "-p", pid]).includes("--voice")) sh("kill", [pid]); };
   },
   // The screen only: no microphone (a room microphone hears people, 2026-12-25). mux.js adds what the app played
@@ -112,9 +116,9 @@ async function round(name, c, n) {
   const video = join(dir, `screen.${win ? "mp4" : "mov"}`), recAt = Date.now();
   const rec = RECORD.has(name) ? host.record(video, join(dir, "ffmpeg.err")) : null;
   const env = { OPENSKYDIVE_PORT: String(PORT), OPENSKYDIVE_SPEECH_LOG: join(dir, "speech.log"), ...(c.speaker ? {} : { OPENSKYDIVE_VOICE_FILE: join(CLIPS, `${name}.wav`) }) };
-  if (rec && !win) env.OPENSKYDIVE_SPEECH_WAV = join(dir, "speech.wav");
+  if (!win) env.OPENSKYDIVE_SPEECH_WAV = join(dir, "speech.wav");
   if (win && APP_SETTINGS) { copyFileSync(APP_SETTINGS, join(dir, "app-settings.json")); env.OPENSKYDIVE_LOG_DIR = dir; } // the Windows app reads its settings there
-  const quit = host.launch(env);
+  const quit = host.launch(env, !!c.speaker);
   const t0 = Date.now();
   if (c.speaker) {
     await sleep(6000);
