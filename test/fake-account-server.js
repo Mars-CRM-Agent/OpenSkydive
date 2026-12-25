@@ -33,7 +33,7 @@ const b64url = (buf) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g
 export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1000 }, notices = [], cnyMethods, freeCost = 40, freeIssue = true, voice = null, deletionChannel = "email", anonLogs = false } = {}) {
   const codes = new Map(); // code -> {challenge, redirect}
   const tokens = new Set();
-  const state = { notes: [], logs: [], checkouts: [], skills: [], plan, credits, notices, seen: [], orders: new Map(), cnyMethods, installs: new Map(), freeCost, freeIssue, modelCalls: [], reports: [], deletionChannel }; // orders: order_no -> {plan, status}; installs: token -> credits
+  const state = { notes: [], logs: [], checkouts: [], skills: [], plan, credits, notices, seen: [], orders: new Map(), cnyMethods, installs: new Map(), freeCost, freeIssue, modelCalls: [], reports: [], deletionChannel, anonLogs }; // orders: order_no -> {plan, status}; installs: token -> credits
   const account = () => ({
     user_id: "u-test", email: "test@example.com", plan: state.plan, plan_ends_at: state.plan ? "2027-01-16T00:00:00Z" : null,
     credits: state.credits,
@@ -96,7 +96,7 @@ export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1
       install.used = Math.min(install.limit, install.used + state.freeCost);
       return done(res);
     }
-    if (install && anonLogs && p === "/api/openskydive/logs") { state.logs.push({ ...body, install: true }); return json(res, 200, { id: `OSL-ANON${String(state.logs.length).padStart(4, "0")}` }); }
+    if (install && state.anonLogs && p === "/api/openskydive/logs") { state.logs.push({ ...body, install: true }); return json(res, 200, { id: `OSL-ANON${String(state.logs.length).padStart(4, "0")}` }); }
     if (p === "/api/openskydive/plans") return json(res, 200, { plans: PLANS, ...(state.cnyMethods ? { cny_methods: state.cnyMethods } : {}) });
     if (!authed) return json(res, 401, { error: "unauthorized" });
     if (p === "/api/openskydive/device/token" && req.method === "DELETE") { tokens.delete(token); return json(res, 200, { ok: true }); }
