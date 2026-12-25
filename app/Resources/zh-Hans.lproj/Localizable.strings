@@ -655,7 +655,7 @@
 "Hosted model ready (Mars-2.0 Flare)" = "开箱即用托管模型（Mars-2.0 Flare）";
 "Works out of the box across Mac apps without setting up Claude Code, Codex or API keys." = "无需接入 Claude Code、Codex 或手动填密钥，装好就能操作 Mac 应用。";
 "Mars Voice included" = "内置 Mars Voice 云端语音";
-"Real-time Chinese & English speech recognition (0.08 credits/sec only while listening)." = "中英双语实时识别，仅在收音时按秒计费（0.08 积分/秒），说完即停。";
+"Real-time Chinese & English speech recognition (about 0.012 credits/sec, only while listening)." = "中英双语实时识别，仅在收音时按秒计费（约 0.012 积分/秒），说完即停。";
 "Checking account status…" = "正在检查登录状态…";
 "Signed in" = "已登录";
 "Free trial: %lld of %lld credits left" = "免费试用：剩余 %1$lld / %2$lld 积分";
@@ -674,7 +674,7 @@
 "macOS Notes" = "macOS 备忘录";
 "Open System Settings and check the current system version" = "打开系统设置，查看当前系统版本";
 "macOS System Settings" = "macOS 系统设置";
-"Mars Voice bills 0.08 credits/sec only while listening. Listening stops automatically when you finish or after 12 s of silence." = "Mars Voice 仅在收音时按秒计费（0.08 积分/秒）。说完会自动发送，12 秒无声也会自动停止，不会空跑。";
+"Mars Voice bills about 0.012 credits/sec, only while listening. Listening stops automatically when you finish or after 12 s of silence." = "Mars Voice 仅在收音时按秒计费（约 0.012 积分/秒）。说完会自动发送，12 秒无声也会自动停止，不会空跑。";
 "Try" = "试跑";
 "Click to speak" = "点击开始说话";
 "Stop & send" = "停止并发送";

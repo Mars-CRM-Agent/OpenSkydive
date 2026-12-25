@@ -582,7 +582,7 @@
   <data name="Onb_BenefitModelTitle" xml:space="preserve"><value>开箱即用托管模型（Mars-2.0 Flare）</value></data>
   <data name="Onb_BenefitModelBody" xml:space="preserve"><value>无需接入 Claude Code、Codex 或手动填密钥，装好就能操作 Windows 应用。</value></data>
   <data name="Onb_BenefitVoiceTitle" xml:space="preserve"><value>内置 Mars Voice 云端语音</value></data>
-  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>中英双语实时识别，仅在收音时按秒计费（0.08 积分/秒），说完即停。</value></data>
+  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>中英双语实时识别，仅在收音时按秒计费（约 0.012 积分/秒），说完即停。</value></data>
   <data name="Onb_AccountChecking" xml:space="preserve"><value>正在检查登录状态…</value></data>
   <data name="Onb_AccountSignedIn" xml:space="preserve"><value>已登录</value></data>
   <data name="Onb_AccountTrialCredits" xml:space="preserve"><value>免费试用：剩余 {0} / {1} 积分</value></data>
@@ -613,7 +613,7 @@
   <data name="Onb_Prompt2Sub" xml:space="preserve"><value>Windows 记事本</value></data>
   <data name="Onb_Prompt3" xml:space="preserve"><value>打开系统设置，查看当前系统版本</value></data>
   <data name="Onb_Prompt3Sub" xml:space="preserve"><value>Windows 设置</value></data>
-  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice 仅在收音时按秒计费（0.08 积分/秒）。说完会自动发送，12 秒无声也会自动停止，不会空跑。</value></data>
+  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice 仅在收音时按秒计费（约 0.012 积分/秒）。说完会自动发送，12 秒无声也会自动停止，不会空跑。</value></data>
   <data name="Onb_VoiceStartBtn" xml:space="preserve"><value>点击开始说话</value></data>
   <data name="Onb_VoiceStopBtn" xml:space="preserve"><value>停止并发送</value></data>
   <data name="Onb_VoiceTryAnotherBtn" xml:space="preserve"><value>再说一个任务</value></data>

@@ -108,7 +108,7 @@ struct AccountPage: View {
             BenefitRow(symbol: "sparkles", title: String(ui: "Hosted model ready (Mars-2.0 Flare)"),
                        detail: String(ui: "Works out of the box across Mac apps without setting up Claude Code, Codex or API keys."))
             BenefitRow(symbol: "mic", title: String(ui: "Mars Voice included"),
-                       detail: String(ui: "Real-time Chinese & English speech recognition (0.08 credits/sec only while listening)."))
+                       detail: String(ui: "Real-time Chinese & English speech recognition (about 0.012 credits/sec, only while listening)."))
         }
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

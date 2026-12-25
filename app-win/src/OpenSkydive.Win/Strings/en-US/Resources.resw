@@ -582,7 +582,7 @@
   <data name="Onb_BenefitModelTitle" xml:space="preserve"><value>Hosted model ready (Mars-2.0 Flare)</value></data>
   <data name="Onb_BenefitModelBody" xml:space="preserve"><value>Works out of the box across Windows apps without setting up Claude Code, Codex or API keys.</value></data>
   <data name="Onb_BenefitVoiceTitle" xml:space="preserve"><value>Mars Voice included</value></data>
-  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>Real-time Chinese &amp; English speech recognition (0.08 credits/sec only while listening).</value></data>
+  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>Real-time Chinese &amp; English speech recognition (about 0.012 credits/sec, only while listening).</value></data>
   <data name="Onb_AccountChecking" xml:space="preserve"><value>Checking account status…</value></data>
   <data name="Onb_AccountSignedIn" xml:space="preserve"><value>Signed in</value></data>
   <data name="Onb_AccountTrialCredits" xml:space="preserve"><value>Free trial: {0} of {1} credits left</value></data>
@@ -613,7 +613,7 @@
   <data name="Onb_Prompt2Sub" xml:space="preserve"><value>Windows Notepad</value></data>
   <data name="Onb_Prompt3" xml:space="preserve"><value>Open Settings and check the current system version</value></data>
   <data name="Onb_Prompt3Sub" xml:space="preserve"><value>Windows Settings</value></data>
-  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice bills 0.08 credits/sec only while listening. Listening stops automatically when you finish or after 12 s of silence.</value></data>
+  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice bills about 0.012 credits/sec, only while listening. Listening stops automatically when you finish or after 12 s of silence.</value></data>
   <data name="Onb_VoiceStartBtn" xml:space="preserve"><value>Click to speak</value></data>
   <data name="Onb_VoiceStopBtn" xml:space="preserve"><value>Stop &amp; send</value></data>
   <data name="Onb_VoiceTryAnotherBtn" xml:space="preserve"><value>Try another voice task</value></data>
