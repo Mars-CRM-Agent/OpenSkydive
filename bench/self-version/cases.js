@@ -12,6 +12,7 @@ export const CASES = [
   { id: "model-zh", lang: "zh", kind: "model", text: "你用的是什么模型？" },
   { id: "model-en", lang: "en", kind: "model", text: "Which model do you use?" },
   { id: "newer-zh", lang: "zh", kind: "newer", text: "你有没有更新的版本？" },
+  { id: "newer-en", lang: "en", kind: "newer", text: "Is there a newer version of OpenSkydive?" },
 ];
 
 const MODEL = /Mars[- ]?(Live|\d|Flare|Ember|Blaze)|Flare|Gemini|Doubao|豆包|Seed/i;

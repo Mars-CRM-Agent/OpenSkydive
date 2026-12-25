@@ -10,6 +10,7 @@ import { FakeExecutor } from "./fake-llm.js";
 import { RunManager } from "../src/agent/runs.js";
 import { CloudFallback } from "../src/agent/fallback.js";
 import { DoubaoBrain } from "../src/agent/doubao.js";
+import { asksAboutSelf } from "../src/agent/identity.js";
 import { CLOUD_PROVIDER, LIVE_PROVIDER } from "../src/account/index.js";
 import { Engine } from "../src/engine.js";
 import { platform } from "../src/platform/index.js";
@@ -59,6 +60,19 @@ test("Doubao's session instructions carry the identity", async () => {
   const system = await promptOf(PLANNERS[4]);
   const b = new DoubaoBrain({ name: "db", apiKey: "k" }, {});
   assert.ok(b.instructions([{ role: "system", content: system }, { role: "user", content: "hi" }]).includes(`OpenSkydive ${version} on ${SYSTEM}`));
+  // A question about OpenSkydive itself gets a session without tools; the next task in it has them again.
+  const tools = [{ type: "function", function: { name: "observe", description: "Look", parameters: {} } }];
+  const ask = (...said) => b.session([{ role: "system", content: system }, ...said.map((content) => ({ role: "user", content }))], tools);
+  for (const q of ["你现在版本号是多少？", "Front app: Finder\nWhat version are you?"]) assert.deepEqual(ask(q).tools, [], q);
+  assert.match(ask("What version are you?").instructions, /answer in English, not in Chinese\.$/);
+  assert.equal(ask("你现在版本号是多少？", "打开备忘录").tools.length, 1);
+});
+
+test("only a request that is nothing but a question about OpenSkydive counts as one", () => {
+  for (const q of ["你现在版本号是多少？", "你的版本号是多少", "你的版本号", "你现在是什么版本？", "OpenSkydive 的版本号是多少？", "你是谁？", "你叫什么名字", "你用的是什么模型？", "你有没有更新的版本？", "有新版本吗？",
+    "What version are you?", "What's your version?", "Which version of OpenSkydive is this?", "Who are you?", "Which model do you use?", "Is there a newer version?"]) assert.ok(asksAboutSelf(q), q);
+  for (const q of ["微信的版本号是多少？", "这个文档是什么版本", "你的版本号是多少，写到备忘录里", "打开设置看看你的版本号", "帮我更新版本", "你是谁，打开备忘录", "把模型换成豆包", "What version of Excel is this?", "What version are you? Write it in Notes",
+    "Who are you meeting today?", "Is there a newer version of Chrome?", "你有没有看到更新的文件", ""]) assert.ok(!asksAboutSelf(q), q);
 });
 
 test("the outside decider is told the version on both systems", () => {

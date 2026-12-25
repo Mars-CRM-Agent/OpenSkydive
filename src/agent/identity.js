@@ -24,3 +24,24 @@ export function identityNote(provider, { version = VERSION, os = platform.name }
     "You cannot know whether a newer version is out, so never say that this is the latest one, nor that there is or is not a newer one: when asked, say which version this is, that you do not know, and that Check for Updates… in Settings tells. " +
     "The version of another app is an ordinary task.";
 }
+
+// A whole request that only asks about OpenSkydive itself: its version, its name, its model, a newer version. Each
+// pattern must match all of the words, so "what version of Excel is this" or a question followed by a task never does.
+const SELF = "(?:你|你们|open ?sky ?dive|这个(?:应用|软件|app))";
+const ABOUT_SELF = [
+  `${SELF}(?:现在|当前|目前)?的?(?:当前|现在)?(?:是|用的是)?(?:什么|哪个|哪一个|多少)?版本(?:号)?(?:现在)?(?:是)?(?:多少|什么|几)?`,
+  "(?:你|您)(?:到底)?(?:是谁|叫什么(?:名字)?)",
+  "(?:你|您)(?:现在|目前)?(?:用|使用)?的?(?:是)?(?:什么|哪个|哪种)(?:ai)?(?:大)?模型",
+  `${SELF}?(?:现在)?(?:有没有|有)(?:更新的|更新|新的|新)版本(?:了)?`,
+  "(?:what|which) version (?:are you|(?:is|of) (?:this|this app|open ?sky ?dive)(?: is this)?)(?: (?:running|now))?",
+  "what(?:'s| is) (?:your|open ?sky ?dive's) version(?: number)?",
+  "(?:who are you|what(?:'s| is) your name)",
+  "(?:what|which) (?:ai |language )?model (?:do you use|are you(?: using| running)?)",
+  "(?:is there|do you have) a (?:newer|new) version(?: of (?:you|yourself|this app|open ?sky ?dive))?",
+].map((p) => new RegExp(`^(?:请问|嗯|hey |hi )?${p}(?:呢|啊|呀|吗|了)?$`, "i"));
+
+/** Whether the words are nothing but a question about OpenSkydive itself, which the identity note answers. */
+export function asksAboutSelf(text) {
+  const words = String(text ?? "").replace(/[，。？！,.?!、\s]+/g, " ").trim().replace(/(?<=\p{Script=Han}) | (?=\p{Script=Han})/gu, "").replace(/’/g, "'");
+  return ABOUT_SELF.some((re) => re.test(words));
+}
