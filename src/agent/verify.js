@@ -26,6 +26,7 @@ import { webStuck, WEB_PUSH, LOOK_AGAIN } from "./webcheck.js";
 import { isNativeTool } from "./native-tools/index.js";
 import { makes, RepeatCheck } from "./repeat.js";
 import { EarlyCheck } from "./early-check.js";
+import { onlyAsksScreen } from "../apps/words.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
 const CHECKS = new Set(["observe", "wait_for"]);
@@ -113,7 +114,7 @@ export class Verifier {
     if (again) return again;
     const early = this.enabled ? this.early.review(this.calls, judge?.said ?? this.said() ?? []) : null;
     if (early) return early;
-    if (this.enabled && this.actFirst && !this.acted && !this.actAsked && this.opened.size) {
+    if (this.enabled && this.actFirst && !this.acted && !this.actAsked && this.opened.size && !(this.said().length && this.said().every(onlyAsksScreen))) { // "what is on my screen" asks for no act
       this.actAsked = true;
       return { push: ACT_FIRST([...this.opened.values()].map((a) => `"${a}"`).join(", ")) };
     }
