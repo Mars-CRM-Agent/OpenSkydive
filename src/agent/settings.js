@@ -80,6 +80,8 @@ export function saveAgentSettings(rt, patch = {}) {
   if (patch.plannerPinned !== undefined) { if (patch.plannerPinned) next.plannerPinned = true; else delete next.plannerPinned; }
   // The live model's voice (voiceconf.js): a patch merges into the stored {name, pace}; defaults remove the key.
   if (patch.voice !== undefined) { const v = cleanVoice({ ...(next.voice ?? {}), ...patch.voice }); if (v) next.voice = v; else delete next.voice; }
+  // The Claude Code decider the service starts itself (claude-decider.js): true brings it back on the next start.
+  if (patch.claudeAuto !== undefined) { if (patch.claudeAuto) next.claudeAuto = true; else delete next.claudeAuto; }
   if (patch.beforeLive !== undefined) { if (patch.beforeLive) next.beforeLive = String(patch.beforeLive); else delete next.beforeLive; }
   if (patch.claudeModel !== undefined) {
     const m = String(patch.claudeModel).trim();
