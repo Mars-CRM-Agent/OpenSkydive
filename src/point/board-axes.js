@@ -53,3 +53,47 @@ export function axesItems(items) {
   }
   return out;
 }
+
+/** Items written as {type: X, X: {...}} ({type: "polyline", polyline: {points}}), spread to the top level (Mac voice
+ * m33, 2026-12-25: the curve was refused, "points needs 2 or more", and the run still said the graph was drawn). */
+export function flatItems(items) {
+  if (!Array.isArray(items)) return items;
+  return items.map((it) => {
+    const k = it && typeof it === "object" && typeof it.type === "string" && it.type !== "text" && it.type !== "axes" ? it[it.type] : null;
+    if (!k || typeof k !== "object" || Array.isArray(k)) return it;
+    const { [it.type]: _, ...rest } = it;
+    return { ...rest, ...k, type: it.type };
+  });
+}
+
+/** Axes written after the curve meant for them move ahead of it: "on: axes" means the axes drawn before (m33). */
+export function axesFirst(items) {
+  if (!Array.isArray(items)) return items;
+  const a = items.findIndex((it) => it?.type === "axes"), c = items.findIndex((it) => it?.on === "axes");
+  if (a < 0 || c < 0 || a < c) return items;
+  const out = items.slice();
+  const [ax] = out.splice(a, 1);
+  out.splice(c, 0, ax);
+  return out;
+}
+
+const seg = (it) => (it && (it.type === "line" || it.type === "arrow") && Array.isArray(it.from) && Array.isArray(it.to) ? [it.from, it.to] : null);
+const crosses = (h, v) => {
+  const [hx0, hx1] = [Math.min(h[0][0], h[1][0]), Math.max(h[0][0], h[1][0])], [vy0, vy1] = [Math.min(v[0][1], v[1][1]), Math.max(v[0][1], v[1][1])];
+  const x = v[0][0], y = h[0][1], m = 0.15;
+  return x > hx0 + (hx1 - hx0) * m && x < hx1 - (hx1 - hx0) * m && y > vy0 + (vy1 - vy0) * m && y < vy1 - (vy1 - vy0) * m;
+};
+
+/** Fixes for a function graph drawn another way: axes as two crossing lines with a curve in pixels (it came out upside
+ * down, with no formula, Mac voice m33), or axes and a curve with no formula beside them. */
+export function graphNotes(items) {
+  if (!Array.isArray(items)) return [];
+  const curve = items.some((it) => it?.type === "polyline" && it.on !== "axes" && Array.isArray(it.points) && it.points.length >= 8);
+  const segs = items.map(seg).filter(Boolean);
+  const hs = segs.filter((s) => Math.abs(s[0][1] - s[1][1]) < 1e-6), vs = segs.filter((s) => Math.abs(s[0][0] - s[1][0]) < 1e-6);
+  if (!items.some((it) => it?.type === "axes") && curve && hs.some((h) => vs.some((v) => crosses(h, v))))
+    return ["a function graph is one axes item, its curve as a polyline with on: \"axes\" in maths units (y grows upward), and a text item with on: \"axes\" naming its formula: draw it that way"];
+  if (items.some((it) => it?.type === "axes") && items.some((it) => it?.type === "polyline" && it.on === "axes") && !items.some((it) => (it?.type ?? "text") === "text" && it.on === "axes"))
+    return ["the graph has no formula beside it: add a text item with on: \"axes\" next to the curve naming it (y = x^2)"];
+  return [];
+}

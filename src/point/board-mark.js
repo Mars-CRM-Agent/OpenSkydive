@@ -18,7 +18,7 @@ import { windowHolds, withoutWindow } from "./window-trust.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
 export const OCR_WAIT_MS = 3000;
-import { axesItems } from "./board-axes.js";
+import { axesFirst, axesItems, flatItems, graphNotes } from "./board-axes.js";
 import { dump, forgetLook, latestLook, takeLook } from "./look.js";
 import { CLEAR_EVENT } from "./board-clear.js";
 
@@ -43,7 +43,8 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   if (Array.isArray(args.items)) args.items = args.items.map((it) => (it && typeof it === "object" && it.type == null && it.q == null && /^\s*[(（]?[A-H][.．、)）]\s*$/.test(String(it.text ?? "")) ? { ...it, type: "circle" } : it));
   // A text item whose text is itself an item ({text: {x, y, text}}), as a planner wrote after a refused call (Mac, 2026-12-25).
   if (Array.isArray(args.items)) args.items = args.items.map((it) => (it?.text && typeof it.text === "object" && !Array.isArray(it.text) ? { ...it, ...it.text, type: it.type ?? "text" } : it));
-  args.items = axesItems(args.items);
+  args.items = axesItems(axesFirst(flatItems(args.items)));
+  const graph = graphNotes(args.items);
   const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, grid: look?.grid, window: look?.windowImg });
   // A circled choice gets its letter in the question's empty brackets when the planner left them empty (snap-bracket.js).
   if (look) snap.items = letterForCircles(snap.items, words ? readingOrder(words.filter((l) => l.tokens?.length)) : null, look.grid, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky });
@@ -94,7 +95,7 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   if (look) look.lastWords = said;
   emit({ type: "mark", shape: "board", x: Math.round(all.x + all.w / 2), y: Math.round(all.y + all.h / 2), ...(replace && { clear: true }), board });
   const placed = look ? placementWarnings(look, boxes, texts) : [];
-  const notes = [...warnings, ...placed, ...selfOverlaps(boxes, paths, texts), ...fit.over.map((n) => `item ${n} (text) runs out of its empty area onto the page: break its long lines`)];
+  const notes = [...graph, ...warnings, ...placed, ...selfOverlaps(boxes, paths, texts), ...fit.over.map((n) => `item ${n} (text) runs out of its empty area onto the page: break its long lines`)];
   // One fix call per look: after it, what is left is reported, not asked for again (each call costs a model turn).
   const ask = notes.length > 0 && !(look?.fixes > 0);
   if (ask && look) look.fixes = 1;
