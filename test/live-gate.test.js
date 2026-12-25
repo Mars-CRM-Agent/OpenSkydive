@@ -115,3 +115,15 @@ test("warmGate opens the judge's connection at most every 3 s, never while a run
   assert.equal(warmGate(chat.runs, { fetch: f, now: 30_000 }), false);
   assert.equal(hits.length, 1);
 });
+
+test("an early-opened lead passes alone; with more words behind the gate, the judge's no stands", async () => {
+  const { EarlyActions } = await import("../src/agent/early.js");
+  const { runs, judges } = setup({ replies: { [ember.name]: [{ text: '{"instruction": false, "reason": "talk"}' }] } });
+  const ert = { log() {}, run: (f) => f(), engine: { x: { client: { call: async () => ({ pid: 0 }) }, ax: async () => "" } } };
+  runs.early = new EarlyActions(ert, { os: "darwin", installed: () => null, launch: async () => {}, stableMs: 0 });
+  await runs.early.heard("t", "打开计算器");
+  assert.equal((await runs.intent("打开计算器")).by, "early", "the lead alone: no judge");
+  assert.equal(judges[ember.name], undefined);
+  const v = await runs.intent("打开计算器，你看他多厉害");
+  assert.deepEqual([v.instruction, v.by], [false, "model"]);
+});
