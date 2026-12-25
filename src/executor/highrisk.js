@@ -47,7 +47,7 @@ const TABLE = [
 // Consentable high-risk apps: user may click Allow Once or Allow Always in OpenSkydive's UI.
 // Password managers, terminals, iPhone Mirroring, OS auth/consent UI, remote desktop and OpenSkydive self stay hard-blocked.
 const CONSENTABLE = new Map([
-  ["codex", { darwin: "com.openai.codex", win32: "codex.exe" }],
+  ["codex", { darwin: "com.openai.codex", win32: "openai.codex_2p2nqsd0c76g0!app" }],
 ]);
 
 export function isConsentable(hit) {
@@ -79,6 +79,10 @@ const base = (s) => (s.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "").replac
 export function knownHighRisk(app) {
   const raw = String(app ?? "").trim().toLowerCase();
   if (!raw) return null;
+  // Windows MSIX Codex runs app\ChatGPT.exe under WindowsApps\OpenAI.Codex_*: identify by package folder, not ChatGPT.exe alone.
+  if (/[\\/]windowsapps[\\/]openai\.codex_[^\\/]+[\\/]/i.test(raw)) {
+    return { id: "openai.codex_2p2nqsd0c76g0!app", kind: "sensitive", name: "Codex" };
+  }
   const stem = base(raw);
   const exe = stem.endsWith(".exe") ? stem : `${stem}.exe`;
   for (const k of [raw, stem, exe]) {
@@ -119,18 +123,18 @@ export async function allowedBrowser(app, { allowed = browserAllowed, ...opts } 
 }
 
 // The high-risk app `app` names, switch or not.
-async function highRiskIdentity(app, { resolve = platform.name === "darwin" ? resolveBundleId : null, now = Date.now } = {}) {
+async function highRiskIdentity(app, { resolve = platform.name === "darwin" ? resolveBundleId : null, now = Date.now, cache = true } = {}) {
   const known = knownHighRisk(app);
   if (known || !resolve) return known;
   const key = String(app ?? "").trim().toLowerCase();
   if (!key) return null;
-  const hit = verdicts.get(key);
+  const hit = cache ? verdicts.get(key) : null;
   if (hit && now() - hit.at < TTL_MS) return hit.hit;
   let id = null;
   try { id = await resolve(String(app).trim()); } catch { /* unknown: the helper decides what it names */ }
   const found = id ? knownHighRisk(id) : null;
   const res = found ? { ...found, name: ROWS.get(found.id)?.name ?? String(app).trim() } : null;
-  verdicts.set(key, { hit: res, at: now() });
+  if (cache) verdicts.set(key, { hit: res, at: now() });
   return res;
 }
 

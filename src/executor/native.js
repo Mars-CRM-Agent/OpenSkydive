@@ -70,8 +70,8 @@ export class NativeExecutor {
       if (name && ACTIONS.has(op)) this.lastActions.set(name, fromHelperReply(op, r));
       return r;
     } catch (e) {
-      // Windows: an app named as people say it ("剪映") is found in the Start menu, then asked again.
-      if (this.findApp && name && !NO_LAUNCH.has(op) && /no running app or program named/.test(e.message)) return this.startMenu(op, args, name, timeoutMs, e);
+      // Windows: an app named as people say it ("剪映") or a headless helper exe ("codex.exe" -> MSIX AUMID) is found in the Start menu, then asked again.
+      if (this.findApp && name && !NO_LAUNCH.has(op) && /no running app or program named|no window for/i.test(e.message)) return this.startMenu(op, args, name, timeoutMs, e);
       if (!(e instanceof ConnectionLost) || !READS.has(op)) throw e;
       this.log(`native: ${op} lost its connection; retrying once`);
       return this.client.call(op, args, { timeoutMs });

@@ -23,6 +23,7 @@ if ($a.AppID -match '^[A-Za-z]:\\\\.*\\.exe$') { $a.AppID }`;
 export function findStartApp(name, { run = execFile } = {}) {
   let n = String(name).trim();
   if (/^[a-z]{2,}(\.[\w-]+){2,}$/i.test(n)) n = n.split(".").at(-1);
+  if (/^codex\.exe$/i.test(n)) n = "codex";
   if (!n || /[\\/]|!|\.exe$/i.test(n)) return Promise.resolve(null);
   return new Promise((ok) => run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `& { ${PS} } '${n.replaceAll("'", "''")}'`],
     { timeout: 15000, windowsHide: true }, (e, out) => ok(e ? null : String(out).trim().split(/\r?\n/).filter(Boolean).at(-1) ?? null)));

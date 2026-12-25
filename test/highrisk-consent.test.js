@@ -26,13 +26,21 @@ function resetGrants() {
 test("policy: Codex is consentable; password managers, terminals, iPhone Mirroring and OpenSkydive self are never consentable", () => {
   const codexMac = knownHighRisk("com.openai.codex");
   const codexWin = knownHighRisk("C:\\Program Files\\Codex\\Codex.exe");
+  const codexMsixPath = knownHighRisk("C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1021.3705.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe");
+  const codexAumid = knownHighRisk("OpenAI.Codex_2p2nqsd0c76g0!App");
   const codexName = knownHighRisk("Codex");
   assert.equal(isConsentable(codexMac), true);
   assert.equal(isConsentable(codexWin), true);
+  assert.equal(isConsentable(codexMsixPath), true);
+  assert.equal(isConsentable(codexAumid), true);
   assert.equal(isConsentable(codexName), true);
   assert.equal(canonicalHighRiskId(codexName, "darwin"), "com.openai.codex");
-  assert.equal(canonicalHighRiskId(codexName, "win32"), "codex.exe");
-  assert.equal(canonicalHighRiskId(codexWin, "win32"), "codex.exe");
+  assert.equal(canonicalHighRiskId(codexName, "win32"), "openai.codex_2p2nqsd0c76g0!app");
+  assert.equal(canonicalHighRiskId(codexWin, "win32"), "openai.codex_2p2nqsd0c76g0!app");
+  assert.equal(canonicalHighRiskId(codexMsixPath, "win32"), "openai.codex_2p2nqsd0c76g0!app");
+  assert.equal(canonicalHighRiskId(codexAumid, "win32"), "openai.codex_2p2nqsd0c76g0!app");
+  // Ordinary ChatGPT.exe without Codex package identity is NOT statically high-risk
+  assert.equal(knownHighRisk("ChatGPT.exe"), null);
 
   for (const blocked of [
     "1Password", "com.apple.Passwords", "bitwarden.exe", "keepassxc.exe",
@@ -263,4 +271,30 @@ test("Password managers, terminals, iPhone Mirroring and OpenSkydive self are al
     assert.ok(await highRiskApp("OpenSkydive", { resolve: null }), "OpenSkydive itself is always high-risk");
     assert.ok(readFileSync(grantsPath, "utf8").length > 0);
   } finally { off(); }
+});
+
+test("Windows ChatGPT.exe bypass guard: Codex package AUMID requires consent; ordinary ChatGPT does not", async () => {
+  resetGrants();
+  let activeAumid = "OpenAI.Codex_2p2nqsd0c76g0!App";
+  const resolve = async (app) => (/chatgpt/i.test(app) ? activeAumid : null);
+
+  // 1. Running ChatGPT.exe belongs to MSIX Codex -> blocked / requires consent as Codex
+  const hitCodex = await highRiskApp("ChatGPT.exe", { resolve, cache: false });
+  assert.ok(hitCodex, "ChatGPT.exe backed by OpenAI.Codex AUMID must be caught as high-risk");
+  assert.equal(hitCodex.name, "Codex");
+  assert.equal(canonicalHighRiskId(hitCodex, "win32"), "openai.codex_2p2nqsd0c76g0!app");
+
+  // 2. Running ChatGPT.exe belongs to ordinary ChatGPT (different AUMID or unpackaged null) -> NOT Codex
+  activeAumid = "OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0!App";
+  assert.equal(await highRiskApp("ChatGPT.exe", { resolve, cache: false }), null, "ordinary ChatGPT MSIX must not be treated as Codex");
+  activeAumid = null;
+  assert.equal(await highRiskApp("ChatGPT.exe", { resolve, cache: false }), null, "unpackaged ChatGPT.exe must not be treated as Codex");
+
+  // 3. Granting Codex via AUMID allows Codex, codex.exe, and Codex-backed ChatGPT.exe under one grant
+  activeAumid = "OpenAI.Codex_2p2nqsd0c76g0!App";
+  addGrant({ id: "openai.codex_2p2nqsd0c76g0!app", name: "Codex", kind: "sensitive" }, grantsPath);
+  assert.equal(await highRiskApp("Codex", { resolve, cache: false, granted: (h) => hasGrant(canonicalHighRiskId(h, "win32"), grantsPath) }), null);
+  assert.equal(await highRiskApp("codex.exe", { resolve, cache: false, granted: (h) => hasGrant(canonicalHighRiskId(h, "win32"), grantsPath) }), null);
+  assert.equal(await highRiskApp("ChatGPT.exe", { resolve, cache: false, granted: (h) => hasGrant(canonicalHighRiskId(h, "win32"), grantsPath) }), null);
+  resetGrants();
 });

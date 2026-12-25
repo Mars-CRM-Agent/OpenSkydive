@@ -41,7 +41,7 @@ public static class HighRiskConsentCenter
     {
         dispatcher.TryEnqueue(() =>
         {
-            var sample = new HighRiskConsent("preview", null, "codex.exe", "Codex", "sensitive", "", "", 60);
+            var sample = new HighRiskConsent("preview", null, "openai.codex_2p2nqsd0c76g0!app", "Codex", "sensitive", "", "", 60);
             ShowWindow(sample, theme);
         });
     }
