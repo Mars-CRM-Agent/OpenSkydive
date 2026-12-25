@@ -14,6 +14,7 @@ import { isCloud } from "../account/index.js";
 import { SYSTEM_PROMPT } from "./tools.js";
 import { identityNote } from "./identity.js";
 import { reasoningLevel, withReasoning, checkLevel, CLAUDE_EFFORTS } from "./reasoning.js";
+import { asksScreen } from "../apps/words.js";
 
 export const DECIDERS = ["auto", "mcp", "local"];
 export const SPEEDS = {
@@ -169,7 +170,7 @@ export function systemPrompt(settings, past = [], current = "", provider = null)
   const runs = (Array.isArray(past) ? past : past.load()).filter((r) => !current || !sameWords(r.instruction, current));
   if (runs.length) {
     s += `\n\nRecent tasks, newest last (context only: an answer is what was said then, not the screen now; do not redo them unless asked. What blocked them, such as a locked screen or a missing window, may have changed since: look again with a tool before you answer from them):\n` +
-      runs.map((r) => `- "${r.instruction}" -> ${r.state === "stopped" ? "(stopped by the user)" : `${r.ok ? "" : "(not finished) "}${String(r.answer).slice(0, 200)}`}`).join("\n");
+      runs.map((r) => `- "${r.instruction}" -> ${r.state === "stopped" ? "(stopped by the user)" : `${r.ok ? "" : "(not finished) "}${asksScreen(r.instruction) ? "(told what was on the screen then; it may have changed)" : String(r.answer).slice(0, 200)}`}`).join("\n");
   }
   if (typeof settings.instructions === "string" && settings.instructions.trim()) {
     s += `\n\nThe user's standing instructions:\n${settings.instructions.trim().slice(0, 4000)}`;

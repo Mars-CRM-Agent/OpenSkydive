@@ -130,3 +130,5 @@ export function sizeRequest(text) {
   const parts = raw.split(CLAUSE).map((p) => trim(p ?? "")).filter((s) => s && !FILLER.test(s));
   return parts.some((s) => GROW.test(s)) && parts.every((s) => GROW.test(s) || SMALL.test(s)) ? { full: /全屏|最大化|full ?screen|maximi[sz]e/i.test(raw) } : null;
 }
+/** A question about what is on the screen: its answer is only true at that moment. */
+export const asksScreen = (text) => /(?:屏幕|桌面|画面|前台|最前面?)[^，,。]{0,8}(?:什么|啥|哪些|哪个|几个)|(?:看得?到|看得?见)[^，,。]{0,6}(?:屏幕|桌面|什么)|我(?:现在|正)?(?:在看|开着|打开的是)[^，,。]{0,4}(?:什么|啥|哪)|\bwhat(?:'s| is| are| do you see| can you see)?\b[^.?!]{0,30}\b(?:screen|desktop|in front|open)\b/i.test(String(text ?? ""));
