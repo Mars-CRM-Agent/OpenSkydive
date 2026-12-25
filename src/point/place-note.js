@@ -11,9 +11,18 @@ const r1 = (v) => Math.round(v * 10) / 10;
 const LINE = 1.3, WIDEST = 34; // letters in a line at most: a longer one is hard to read back
 const CLOSERS = /^[，。、；：！？）】》”’,.;:!?)\]}%]/;
 
+// Sentences a planner broke into lines itself, whole again: broken a second time, every other line was a word or two.
+// A line that ends a clause, and one that starts a list item, stay lines of their own.
+const whole = (lines) => lines.reduce((out, l) => {
+  const line = String(l).trim(), last = out.at(-1);
+  if (!last || !line || /[。！？；：.!?;:]["”’）)]?$/.test(last) || /^(?:[-•·*]|[(（]?\d+[.、)）])/.test(line)) return [...out, line];
+  return [...out.slice(0, -1), last + (/[\w,]$/.test(last) && /^\w/.test(line) ? " " : "") + line];
+}, []);
+
 /** Lines no wider than `room` at `size`: Latin words stay whole, a closing mark never starts a line. */
 export function wrapLines(lines, size, room) {
   const out = [];
+  if (lines.length > 1 && lines.some((l) => textWidth(String(l), size) > room)) lines = whole(lines);
   for (const line of lines) {
     let cur = "";
     for (const w of String(line).match(/[A-Za-z0-9_'’.\-/+%]+\s*|\s+|[^]/gu) ?? [""]) {

@@ -137,3 +137,12 @@ test("wrapping keeps Latin words whole and closing marks off a line's start", ()
   assert.ok(lines.length > 1 && lines.every((l) => !/^[，。]/.test(l)));
   assert.match(lines.join(" "), /every joint/);
 });
+
+test("lines too wide for the room are joined to sentences before they are broken again", () => {
+  const lines = ["分析：", "这句话强调了涂新胶水前", "必须把旧胶水清理干净。", "1. 先刮", "2. 再涂"], out = wrapLines(lines, 16, 16 * 8);
+  assert.deepEqual([out[0], ...out.slice(-2)], ["分析：", "1. 先刮", "2. 再涂"]);
+  assert.equal(out.slice(1, -2).join(""), "这句话强调了涂新胶水前必须把旧胶水清理干净。");
+  assert.ok(out.slice(1, -3).every((l) => [...l].length >= 7), JSON.stringify(out));
+  assert.deepEqual(wrapLines(lines, 16, 400), lines, "lines that fit stay as they were written");
+  assert.equal(wrapLines(["old glue keeps the new", "glue from holding"], 16, 120).join(" "), "old glue keeps the new glue from holding");
+});
