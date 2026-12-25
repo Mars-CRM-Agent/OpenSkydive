@@ -65,6 +65,8 @@ test("unrelated words start a task beside the one in progress; each keeps its ow
   assert.notEqual(b.id, a.id, "a task of its own");
   assert.equal(runs.active, a, "the task in progress stays the bar's task");
   assert.ok(b.side && !a.result && !a.stopped);
+  assert.equal(b.taskNo, 2, "its own numbered cursor");
+  assert.equal(a.taskNo, undefined);
   await b.closed;
   assert.equal(b.result.ok, true, b.result.text);
   assert.ok(!a.result, "the first task still runs while the second ended");

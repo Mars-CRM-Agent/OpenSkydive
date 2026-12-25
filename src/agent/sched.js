@@ -108,6 +108,7 @@ export class Scheduler {
 // A task the scheduler started (or split off): {type: "task", run_id, instruction, beside}, so every client can tell the
 // tasks apart and report each on its own. Clients that do not know the event drop it.
 function announce(runs, run, beside) {
+  if (beside) run.taskNo = 1 + [...runs.runs.values()].filter((r) => r.taskNo || r === beside).length; // 2, 3: its cursor's number
   runs.publish({ type: "task", run_id: run.id, instruction: String(run.instruction).slice(0, 200), beside: beside?.id ?? null });
   return run;
 }
