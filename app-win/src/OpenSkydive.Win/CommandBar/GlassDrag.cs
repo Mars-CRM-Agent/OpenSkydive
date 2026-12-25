@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.UI.Composition;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media;
 
 namespace OpenSkydive.CommandBar;
@@ -42,12 +44,13 @@ sealed class GlassDrag
     struct Msg { public nint Hwnd; public uint Message; public nint WParam, LParam; public uint Time; public HudWin32.POINT Pt; public uint Private; }
 
     /// <summary>
-    /// Composition frames to wait after the switch before the window may move; DwmFlush then waits for DWM to put the
-    /// frame on screen. One is enough: with one, the switch was on screen 15-46 ms after the press and no drag of 20
-    /// (100% to 150%, light and dark) showed the old copy at its start, while two cost about 17 ms more on every
-    /// drag (switch on screen 45-67 ms after the press; ROG run b10). OPENSKYDIVE_DRAG_TICKS sets 1 to 4 for tests.
+    /// The switch is on screen once the compositor has committed it (<see cref="Compositor.RequestCommitAsync"/>) and DWM
+    /// has presented a frame after that (DwmFlush); only then may the window move. Counting composition frames instead
+    /// raced: the frame callback runs before that frame's commit, so a DwmFlush there could return before the switch
+    /// reached DWM, and a flick that moved at once showed the old copy at the new place for one frame (ROG run b13,
+    /// 150% dark, frame 1338). If no commit is reported within this time, the drag goes on without it.
     /// </summary>
-    static readonly int Ticks = int.TryParse(Environment.GetEnvironmentVariable("OPENSKYDIVE_DRAG_TICKS"), out var t) && t is >= 1 and <= 4 ? t : 1;
+    const int CommitWaitMs = 100;
 
     readonly nint hwnd;
     readonly Action enter, moved;
@@ -57,15 +60,17 @@ sealed class GlassDrag
     HudWin32.POINT startCursor;
     (int X, int Y) start, target, applied;
     long pressTicks, firstMoveTicks;
-    int ticksLeft;
+    int generation;
     EventHandler<object>? rendering;
+    readonly Compositor compositor;
 
     /// <param name="enter">Switches the window to the drag look (called on the press).</param>
     /// <param name="moved">Called once, right after the window first moves.</param>
     /// <param name="exit">Restores the window's look when the drag ends; true when the window moved.</param>
-    public GlassDrag(nint hwnd, Action enter, Action moved, Action<bool> exit)
+    public GlassDrag(nint hwnd, Compositor compositor, Action enter, Action moved, Action<bool> exit)
     {
         this.hwnd = hwnd;
+        this.compositor = compositor;
         this.enter = enter;
         this.moved = moved;
         this.exit = exit;
@@ -99,7 +104,10 @@ sealed class GlassDrag
         HudWin32.ReleaseCapture();
         SetCapture(hwnd);
         enter();
-        ticksLeft = Ticks;
+        var gen = ++generation;
+        var queue = DispatcherQueue.GetForCurrentThread();
+        try { compositor.RequestCommitAsync().Completed = (_, _) => queue.TryEnqueue(DispatcherQueuePriority.High, () => Show(gen, "committed")); }
+        catch (Exception ex) { LiquidGlass.Trace($"drag commit wait unavailable: {ex.Message}"); }
         rendering = OnRendering;
         CompositionTarget.Rendering += rendering;
         // The button may already be up (a short click, or a flick released before the press was handled).
@@ -125,14 +133,18 @@ sealed class GlassDrag
             Track();
             if (!ButtonDown()) { TrackRelease(); Release(); }
         }
-        if (!shown)
-        {
-            if (--ticksLeft > 0) return;
-            DwmFlush();
-            shown = true;
-            LiquidGlass.Trace($"drag look on screen {Ms(pressTicks)} ms after the press");
-            Apply();
-        }
+        if (!shown && Ms(pressTicks) >= CommitWaitMs) Show(generation, "no commit reported");
+        if (shown && released) Finish();
+    }
+
+    /// <summary>The drag look is committed: wait for DWM to present it, then let the window move.</summary>
+    void Show(int gen, string why)
+    {
+        if (!active || shown || gen != generation) return;
+        DwmFlush();
+        shown = true;
+        LiquidGlass.Trace($"drag look on screen {Ms(pressTicks)} ms after the press ({why})");
+        Apply();
         if (released) Finish();
     }
 

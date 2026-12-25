@@ -30,8 +30,13 @@ test("GlassDrag tracks the cursor from the press and holds the window until the 
   assert.match(apply, /if \(!shown \|\| target == applied\) return;/);
   assert.match(apply, /SetWindowPos\(hwnd, 0, target\.X, target\.Y/);
   const shown = between(src, "void OnRendering(", "nint OnMessage(");
-  assert.match(shown, /DwmFlush\(\);\s*shown = true;[\s\S]*Apply\(\);\s*\}\s*if \(released\) Finish\(\);/,
+  assert.match(begin, /enter\(\);[\s\S]*compositor\.RequestCommitAsync\(\)\.Completed = [\s\S]*Show\(gen, "committed"\)/,
+    "the window waits for the compositor to commit the switch, not for a count of frame callbacks (ROG run b13)");
+  assert.doesNotMatch(src, /ticksLeft|OPENSKYDIVE_DRAG_TICKS/);
+  const show = between(src, "void Show(int gen", "static bool ButtonDown()");
+  assert.match(show, /DwmFlush\(\);\s*shown = true;[\s\S]*Apply\(\);\s*if \(released\) Finish\(\);/,
     "a release before the switch is shown still lands the window under the cursor");
+  assert.match(shown, /if \(!shown && Ms\(pressTicks\) >= CommitWaitMs\) Show\(generation, "no commit reported"\);/);
   assert.match(shown, /if \(!released\)\s*\{\s*Track\(\);\s*if \(!ButtonDown\(\)\) \{ TrackRelease\(\); Release\(\); \}/,
     "every frame reads the cursor and the button, so a drag moves even when no mouse message reaches the window");
   const msgs = between(src, "nint OnMessage(", "void Track()");
@@ -129,5 +134,4 @@ test("a resume after a drag draws no frame from the old place, and changes nothi
   const holdFn = between(g, "public bool Hold(", "static void Shrink(");
   assert.match(holdFn, /if \(differs \|\| \(held >= CapFrames && now - firstHeldMs >= CapMs\)\)/, "drawn once it differs, or after the cap");
   assert.match(between(g, "public void Remember(", "public void Arm()"), /armed\) return;/, "held frames never replace the old thumbnail");
-  assert.match(win("CommandBar/GlassDrag.cs"), /t is >= 1 and <= 4 \? t : 1;/, "one composition frame before the first move");
 });

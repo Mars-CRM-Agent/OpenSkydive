@@ -80,7 +80,7 @@ sealed class LiquidLayer
         regionKey = "waiting";
         SetWindowRgn(hwnd, CreateRectRgn(0, 0, 0, 0), false);
 
-        drag = new GlassDrag(hwnd, EnterDragLook, OnDragMoved, ExitDragLook);
+        drag = new GlassDrag(hwnd, compositor, EnterDragLook, OnDragMoved, ExitDragLook);
     }
 
     /// <summary>Starts a mouse drag of the window (call on a left-button press); see <see cref="GlassDrag"/>.</summary>
