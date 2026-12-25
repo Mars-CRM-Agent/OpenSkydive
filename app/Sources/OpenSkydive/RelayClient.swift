@@ -18,6 +18,8 @@ struct RelayProvider: Decodable, Identifiable, Equatable {
     let key: String
     /// "vision" and/or "planner" when it serves them now.
     let in_use: [String]
+    /// The maker whose mark the card shows (src/model-brand.js); nil keeps the initials tile.
+    var brand: String? = nil
 
     var host: String { base_url.flatMap { URL(string: $0)?.host } ?? base_url ?? "" }
 }
