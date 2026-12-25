@@ -26,7 +26,7 @@ import { DelegateRun, CLIENT } from "./delegate.js";
 import { TOGETHER_TOOL, togetherPlans, drawsIn, actTogether } from "./together.js";
 import { withContext } from "./thread.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, forwardPoints } from "../point/agent-tool.js";
-import { MARK_HELP, MARK_PROPERTIES, markScreen } from "../point/mark.js";
+import { MARK_HELP, MARK_PROPERTIES, markScreen, mcpMark } from "../point/mark.js";
 import { taskText } from "./carry.js";
 import { Standby, STANDBY_MS, channelTag } from "./standby.js";
 
@@ -260,7 +260,7 @@ export class Channel {
     if (name === "change_settings") return this.run({ id: "direct", instruction: "", emit: () => {} }).changeSettings(args);
     if (name === "product_docs") { const s = lookupProductDocs(args); return note(s, s.startsWith("error")); }
     if (name === "forward_points") { const s = await forwardPoints(this.rt.points, args); return note(s, s.startsWith("error")); }
-    if (name === "mark_screen") { const s = await markScreen({ args, emit: (e) => this.runs?.publish?.({ ...e, t: Date.now() }), points: this.rt.points }); return note(s, s.startsWith("error")); }
+    if (name === "mark_screen") return mcpMark(await markScreen({ args, emit: (e) => this.runs?.publish?.({ ...e, t: Date.now() }), points: this.rt.points }));
     return this.rt.call(name, args, CLIENT);
   }
 

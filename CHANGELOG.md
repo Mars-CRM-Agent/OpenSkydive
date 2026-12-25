@@ -3,6 +3,24 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.57](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.57) - 2026-12-25
+
+### What's New
+
+- **On-screen formulas and function graphs**: Ask OpenSkydive to write math formulas in clear notation, draw function graphs on coordinate axes with curve labels, and place answers directly into blanks and brackets on your screen (#154).
+
+### Fixed
+
+- **Voice runs**: A voice request that asks for more than opening an app no longer reports done after only opening the app (#264).
+- **macOS result card**: The result card now follows the command bar when it moves or resizes and moves above the bar when near the bottom of the screen, keeping command bar buttons uncovered (#254).
+- **Windows window targeting**: A run now stays within the window it is working in instead of acting on another window if the original one closes, while still following same-app windows opened by the run (#243).
+
+### Improvements
+
+- **Doubao voice errors**: Refused Doubao voice connections now explain what to check in your key settings or model quota on macOS and Windows (#211).
+- **Local oMLX server detection**: The built-in local model preset now also looks for an oMLX server on port 8000 in addition to port 8130, and displays the responding address on macOS.
+- **Diagnostics**: Tool failures in the service log now record the error class and helper stage with user content redacted, and `doctor` on Windows verifies that captured frames decode properly (#236).
+
 ## [v0.1.56](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.56) - 2026-12-25
 
 ### Fixed

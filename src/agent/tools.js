@@ -13,6 +13,8 @@ import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./apps
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
 import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
+import { wantsBoard } from "../point/board-words.js";
+export { boardWords } from "../point/board-words.js";
 import { drawTarget, wantsScreenDraw } from "../point/screen-draw.js";
 export { drawTarget, screenDrawNote } from "../point/screen-draw.js";
 import { hiddenNativeTools, isNativeTool, nativeTools } from "./native-tools/index.js";
@@ -94,7 +96,8 @@ export const wantsFront = (messages) => messages.some((m) => m.role === "user" &
 // coordinates: it exists once the user asked for a picture and only for such a planner (canDraw). A picture on
 // the screen itself ("在我屏幕上画…") is a mark_screen drawing instead (point/screen-draw.js).
 const DRAW = /画|绘|涂鸦|素描|\b(draw|drawing|sketch|paint|doodle)\b/i;
-export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content)) && !wantsScreenDraw(messages);
+// A figure for a question goes on the screen board, and a picture on the screen itself is drawn there (screen-draw.js): neither opens a canvas app.
+export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content)) && !wantsBoard(messages) && !wantsScreenDraw(messages);
 // quit_app closes every window and tab of an app, so it exists once the user asked to close or quit
 // something, and only where the executor can quit (macOS).
 const QUIT = /关(闭|掉|了|上|一下)|退出|關(閉|掉|了|上)|\b(close|quit|exit)\b/i;

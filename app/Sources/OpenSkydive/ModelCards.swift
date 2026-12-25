@@ -36,6 +36,8 @@ struct ModelCardsSection: View {
     var apply: () -> Void
     @State private var setup: ModelPreset?
     @State private var up: [String: Bool] = [:]
+    /// Where each local preset's server answered (8000 counts for oMLX only when it lists the preset's model).
+    @State private var servers: [String: String] = [:]
     @State private var routerKey = ""
     @State private var routerOpen = false
     /// Set when Use turned the hosted model off for the agent, so the pane says why the pick now takes effect.
@@ -66,7 +68,7 @@ struct ModelCardsSection: View {
         localCard(.ollama)
         routerCard
             .sheet(item: $setup, onDismiss: probeAll) { p in
-                ModelSetupSheet(preset: p) { use(p) }
+                ModelSetupSheet(preset: p) { use(p, at: $0) }
             }
             .task {
                 probeAll()
@@ -101,7 +103,7 @@ struct ModelCardsSection: View {
         return SettingsCard(icon: BrandTile(symbol: "desktopcomputer"), name: Text(verbatim: p.title), highlight: p.badge.map { Text(verbatim: $0) },
                             detail: markdown(p.detail), chips: chips, selected: inUse) {
             if up[p.id] == true {
-                if !inUse { Button("Use") { use(p) } }
+                if !inUse { Button("Use") { use(p, at: servers[p.id]) } }
             } else {
                 Button { setup = p } label: { Label("Set up", systemImage: "wand.and.stars") }.buttonStyle(.borderedProminent)
             }
@@ -138,8 +140,12 @@ struct ModelCardsSection: View {
     /// The hosted model plans over any saved pick while "Use the hosted model for the agent" is on (docs/account.md),
     /// so Use turns that off first: an explicit Use must take effect, not leave tasks on the hosted model (#45).
     /// A planner provider picked in the Agent section would win too (runs.js plannerName), so it follows the pick.
-    private func use(_ p: ModelPreset) {
+    private func use(_ p: ModelPreset, at base: String? = nil) {
         if !config.providers.contains(where: { $0.name == p.id }) { config.providers.append(p.entry) }
+        // An address the user typed stays; only the shipped one follows the server that answered.
+        if let base, let i = config.providers.firstIndex(where: { $0.name == p.id }), config.providers[i].baseUrl == p.entry.baseUrl {
+            config.providers[i].baseUrl = base
+        }
         config.active = p.id
         if !config.agentProvider.isEmpty { config.agentProvider = p.id }
         guard hostedInUse else { apply(); return }
@@ -170,8 +176,13 @@ struct ModelCardsSection: View {
 
     private func probeAll() {
         for p in [ModelPreset.qwen, .ollama] {
-            let base = config.providers.first { $0.name == p.id }?.baseUrl ?? p.entry.baseUrl
-            Task { up[p.id] = await LocalModelProbe.models(base) != nil }
+            let entry = config.providers.first { $0.name == p.id } ?? p.entry
+            Task {
+                let server = await LocalModelProbe.find(entry)
+                let ok = server.map { $0.base == entry.baseUrl || $0.ids.contains(entry.model) } ?? false
+                servers[p.id] = ok ? server?.base : nil
+                up[p.id] = ok
+            }
         }
     }
 

@@ -17,6 +17,8 @@ public sealed partial class HudModel : IDisposable
     readonly string serviceUrl;
     readonly VoiceInput voice;
     readonly PointMarks pointMarks;
+    /// <summary>The screen board as the result card avoids it (BoardKeepOut.cs).</summary>
+    internal BoardKeepOut? BoardKeepOut => pointMarks.BoardKeepOut;
     /// <summary>What was under the pointer when the user started speaking (PointerContext), sent as the request context.</summary>
     PointerContext? pointer;
     readonly CancellationTokenSource cts = new();
@@ -76,7 +78,7 @@ public sealed partial class HudModel : IDisposable
         this.serviceUrl = serviceUrl;
         client = new AgentClient(serviceUrl);
         voice = new VoiceInput(dispatcher);
-        pointMarks = new PointMarks(client, dispatcher, () => Text, PointShot);
+        pointMarks = new PointMarks(client, dispatcher, () => Text, PointShot) { BoardCleared = BoardCleared };
         BrowserControl.Changed += OnBrowserChanged;
         // Windows speech may fall back to another engine after Start returned: show what this take really uses.
         voice.EngineLabelChanged += () =>
