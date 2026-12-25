@@ -12,7 +12,7 @@
 // that must not be left open), done_args (the same without the read-back), credits. `fresh`: apps whose untitled
 // windows are closed before the take, so an early open starts the app rather than finding it running.
 //   node bench/voice-direct/run.js --dir <takes dir> --port <n> --mode text|direct [--engine mars] [--reps 5]
-//     [--only temu,calc] [--json out.json] [--label name] [--kill notepad,calculatorapp,mspaint]
+//     [--only temu,calc] [--json out.json] [--label name] [--kill notepad,calculatorapp,mspaint] [--close-tabs 1]
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_KILL, cleanup as end, closeTabs, pids as running, readback } from "./host.js";
@@ -172,7 +172,8 @@ async function take(c, tk, rep) {
   const closed = cleanup(before, c.state?.notepad);
   // Tabs the take opened: only those whose runtime id was not in the read-back before it, and that match the page.
   const opened = c.state?.edge && state && was && !blind(state) ? newTabs(was, state).filter((x) => re(c.state.edge).test(x.name)) : [];
-  const tabsClosed = closeTabs(opened.map((x) => x.id));
+  // Closing is opt-in (--close-tabs): in a browser someone else uses, the tabs stay as the take left them.
+  const tabsClosed = arg("close-tabs") ? closeTabs(opened.map((x) => x.id)) : [];
   const tabsAfter = c.state?.edge ? readback([]) : null;
   await sleep(3000); // receipts (Mars Voice, the planner's calls) land a moment after the run
   const usedAfter = await used();
@@ -197,7 +198,7 @@ async function take(c, tk, rep) {
     first_action_ms: Number.isFinite(firstAction) ? firstAction - speechEnd : null,
     total_ms: finals.length ? Math.max(...finals.map((f) => f.at)) - speechEnd : null, asked,
     heard, done, done_args: doneArgs, state, was, tabs_after_close: tabsAfter?.edge ?? null, ok: finals.every((f) => f.ok), runs: t.runs.length, tools: tools.map((x) => x.name),
-    heard_text: t.heardText, sent: t.sent, early: t.early.map((x) => x.app), answer: answer.slice(0, 300), closed, tabs_closed: tabsClosed, errors: t.errors,
+    heard_text: t.heardText, sent: t.sent, early: t.early.map((x) => x.app), answer: answer.slice(0, 300), closed, tabs_closed: tabsClosed, tabs_opened: opened, errors: t.errors,
     credits: Number.isFinite(usedAfter - usedBefore) ? +(usedAfter - usedBefore).toFixed(3) : +charged.toFixed(3), live_ms: liveMs,
     // Doubao own key: what the session would cost as credits (0.4 yuan/min with video, 7.1 yuan/USD, x3, 100/USD).
     credits_equivalent: liveMs ? +((liveMs / 60000) * 0.4 / 7.1 * 300).toFixed(3) : null, usage,
