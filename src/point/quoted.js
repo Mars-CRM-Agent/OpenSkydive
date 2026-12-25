@@ -110,7 +110,7 @@ function onQuoted(items, text, at, said) {
 // the mark. It goes when the user gave other words to write, or named the thing and asked for no words at all.
 function withoutNames(list, said, given) {
   const exact = given && list.some((it) => isText(it) && same(it.text) === same(given));
-  const name = (it) => isText(it) && it.beside != null && it.q == null && same(it.text) && (given ? exact && !common(spell(String(it.text)), spell(given))[1] : !WRITES.test(said) && (same(said).includes(same(it.text)) || (cjk.test(said) && !cjk.test(it.text) && [...same(it.text)].length > 6)));
+  const name = (it) => isText(it) && it.beside != null && it.q == null && same(it.text) && (given ? exact && !common(spell(String(it.text)), spell(given))[1] : !WRITES.test(said) && (common(spell(String(it.text)), spell(said))[1] >= spell(String(it.text)).length / 2 || (cjk.test(said) && !cjk.test(it.text) && [...same(it.text)].length > 6)));
   const gone = list.map(name);
   if (!gone.some(Boolean)) return list;
   return list.map((it) => (it?.beside > 0 ? { ...it, beside: it.beside - gone.slice(0, it.beside).filter(Boolean).length } : it)).filter((_, i) => !gone[i]);

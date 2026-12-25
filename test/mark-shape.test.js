@@ -96,4 +96,7 @@ test("the words the user gave are written, not a question of the planner's; what
   assert.equal(write("12月26日", "在屏幕上给红色气球旁边标注几个字，今天的日期"), "12月26日");
   const box = { type: "rect", x: 1, y: 1, w: 9, h: 9 };
   assert.deepEqual(quotedItems([box, { type: "text", text: "pointing at the red balloon", beside: 0 }], { said: SAID }), [box], "a label in another language nobody asked for");
+  const arrow = { type: "arrow", from: [9, 9], to: [1, 1] }, said = "在屏幕上画个箭头，指向写着记得带水壶的那条消息";
+  assert.equal(quotedItems([arrow, { type: "text", text: "指向“记得带水壶”的消息", beside: 0 }], { said, lines: [] }).length, 1, "the request said back");
+  assert.equal(quotedItems([arrow, { type: "text", text: "别忘了出发前装满水", beside: 0 }], { said, lines: [] }).length, 2);
 });
