@@ -13,7 +13,7 @@ import { changeSettings, wantsAppSettings } from "./appsettings.js";
 import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
 import { PermissionError } from "./permgate.js";
 import { lookupProductDocs } from "./product-docs.js";
-import { forwardPoints, markScreen, pointedContext } from "../point/agent-tool.js";
+import { boardFirst, forwardPoints, markOut, markScreen, pointedContext } from "../point/agent-tool.js";
 import { nativeContext, runNativeTool } from "./native-tools/index.js";
 import { SYSTEM_PROMPT, laneApp, notOpened, toPlan, browserPlan, openApp, openWeb, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
 import { resolveStep } from "../step.js";
@@ -29,6 +29,7 @@ import { record } from "./record.js";
 import { Budget, wrapUp } from "./budget.js";
 import { observeApp } from "../screentext.js";
 import { laneOf } from "../tools.js";
+import { inlineMath } from "../point/mathtext.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
 import { showOpened } from "./front.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js"; import { bindScope } from "../executor/native/bind.js"; import { failureLine } from "./faildiag.js";
@@ -93,7 +94,7 @@ export class AgentRun {
     if (this.result) return this.result;
     if (this.video) { this.stats.video_frames = this.video.sent; this.video.stop().catch(() => {}); }
     this.brain.close?.(); // a realtime brain holds a session per run
-    const t = this.thread; text = withBrowserNotice(text, this.said); // the one-time "browser control can be turned off" sentence
+    const t = this.thread; text = withBrowserNotice(text, this.said); // the one-time "browser control can be turned off" sentence; the card shows inlineMath(text), "$(1, 2)$" as "(1, 2)"
     if (this.runStart !== undefined) t.push({ role: "assistant", content: state === "stopped" ? STOPPED : answerTail(this, text) }, { kind: "answer", run: this.id });
     t.busy = false; t.asked.add(this.instruction, { ok: ok && state !== "stopped", made: this.verifier.made }); // a retry after a failed or stopped run is no repeat
     t.lastActive = Date.now();
@@ -101,9 +102,9 @@ export class AgentRun {
     // Token use of the run's model calls (planner, wrap-up, judge): a chat brain's counts its requests, a realtime one its turns.
     const u = this.brain?.usage;
     const usage = u?.turns || u?.requests ? { ...u } : null;
-    this.result = { ok, text, state, ...(this.code && { code: this.code }), ...this.stats, ms, ...(usage && { usage }) };
+    this.result = { ok, text: inlineMath(text), state, ...(this.code && { code: this.code }), ...this.stats, ms, ...(usage && { usage }) };
     this.endMessage = message; // classified into an error code by the usage log, never sent
-    const final = { type: "final", ok, text, ...(this.code && { code: this.code }), ...(this.browserOff && { browser_off: this.browserOff }), ...this.fallback?.final(), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t.id, ...(this.video && { video_frames: this.video.sent, video_streamed: this.video.streamed }), ...(usage && { usage }) };
+    const final = { type: "final", ok, text: this.result.text, ...(this.code && { code: this.code }), ...(this.browserOff && { browser_off: this.browserOff }), ...this.fallback?.final(), turns: this.stats.turns, tool_calls: this.stats.tool_calls, ms, thread_id: t.id, ...(this.video && { video_frames: this.video.sent, video_streamed: this.video.streamed }), ...(usage && { usage }) };
     // A run that had trouble says what its failed calls cost, from the server's receipts (receipts.js).
     this.settled = runBilling(this, ok || state === "stopped", { refund: !String(message ?? "").startsWith("paused") }).catch(() => null).then((billing) => { this.emit({ ...final, ...(billing && { billing }) }); this.status(state, message); });
     return this.result;
@@ -132,7 +133,7 @@ export class AgentRun {
     }
     this.video = videoFor(this.brain, this.rt); installSpeedups(this); // live frames of the app being worked on (video.js); switched-on speedups (closing.js)
     const seen = this.screen ? await this.screen().catch(() => "") : "";
-    const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + (this.repeat ? `${REPEAT_NOTE}\n` : "") + said }, { kind: "instruction", run: this.id });
+    const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + (this.repeat ? `${REPEAT_NOTE}\n` : "") + said }, { kind: "instruction", run: this.id }); await boardFirst(this); // a board request starts with a look of the screen (point/board-run.js)
     this.status("planning");
     const budget = new Budget(this.maxTurns);
     for (let turn = 1; ; turn++) {
@@ -268,7 +269,7 @@ export class AgentRun {
       else if (p.bar || p.place) out = { text: p.bar ? await resizeBar(p.bar) : await placeBar(p.place) };
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
-      else if (p.forward || p.mark) out = { text: p.mark ? await markScreen({ args: p.mark, context: this.context, emit: this.emit, points: this.rt.points }) : await forwardPoints(this.rt.points, p.forward) };
+      else if (p.forward || p.mark) out = p.mark ? markOut(await markScreen({ args: p.mark, context: this.context, emit: this.emit, points: this.rt.points })) : { text: await forwardPoints(this.rt.points, p.forward) };
       else if (p.native) out = await runNativeTool(p.native.name, p.native.args, nativeContext(this, signal));
       else if (p.observe) out = await this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive observe ${p.observe.app}` });
       else out = await this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive ${name} ${p.plan.app}` });

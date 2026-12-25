@@ -1,0 +1,57 @@
+// A built-in run on a board request ("做这张试卷", "讲一下第12题", "solve this page", board-words.js) starts with a look
+// of the screen (look.js), sent with the instruction: the planner reads the page and writes on it in its first
+// turn, one model turn fewer than calling mark_screen look itself. The run's context remembers the coordinate
+// space its planner answers in (norm: the hosted 0-1000 models), which mark_screen's items then use.
+import { boardLook } from "./board-mark.js";
+import { CLEAR_EVENT } from "./board-clear.js";
+import { wantsBoard } from "./board-words.js";
+import { imageSize } from "../vision/grounding.js";
+
+export const BOARD_NOTE = `
+
+Writing on the user's screen (a page to solve, a question to explain, working or a figure to draw): the screen is the picture after the request; its text says the coordinate space and the empty areas.
+- Read the page and work every answer out carefully before drawing; check each against the question.
+- Then call mark_screen once with all items. Circle the chosen option (circle, green, with text: its label as printed, e.g. "C.", and x, y at that label); circle or underline words with text set to those words; write each short answer on its blank, over the underline (text, blue on a light page, with q: its question number as printed; never in the margin, the reader looks for it at the blank); write longer working as a text block of several lines in an empty area beside the page (white or yellow on a dark area), each step on its own short line (about 24 characters, so it fits the area); draw a figure (axes, line, point, polygon, arc with angle labels) in an empty area next to its working.
+- A formula or a graph asked for on its own (nothing on the page to solve): put it in the largest empty area of the screen. A formula is one text item written in LaTeX (x = \\frac{-b \\pm \\sqrt{b^{2} - 4ac}}{2a}, E = mc^{2}), never strokes or letters drawn as lines; a function is one axes item (origin x, y in an empty area, unit about 40, xmin -4, xmax 4, ymin -2, ymax 8 or whatever fits the curve), then its curve as a polyline with on: "axes" whose points are maths units worked out from the formula (y = x^2: [[-2.8, 7.84], [-2.4, 5.76], ... every 0.2 or so ..., [2.8, 7.84]]; y grows upward on axes), every point inside xmin..xmax and ymin..ymax, and a text item with on: "axes" beside the curve naming its formula. Never compute curve points in screen pixels. Never open, observe or screenshot an app for it.
+- Never cover printed text. Match the page's letter size (size about the height of its printed letters). Use few colours: one for answers, one for working, one for highlights.
+- After the call, answer in one short sentence; do not repeat the answers or look again.
+- Every request draws anew: writing from earlier requests is gone unless you see it in this request's picture (it is cleared when the page scrolls or moves, or by the user). Never say it is drawn unless you called mark_screen with items in this request.`;
+
+/** Before the first turn: a look of the screen goes into the thread with the instruction, when the words ask for the board. */
+export async function boardFirst(run) {
+  if (!wantsBoard(run.saidMessages())) return;
+  const norm = !!run.shots?.norm;
+  run.context = { ...run.context, board: { norm } };
+  guardDrawn(run);
+  run.status?.("planning", "looking at the screen");
+  // A new request starts on a clean screen: earlier writing goes first, so the look never shows it as part of the page.
+  run.emit?.(CLEAR_EVENT);
+  await new Promise((done) => setTimeout(done, run.clearMs ?? 250));
+  const r = await boardLook({ norm });
+  const content = r.image
+    ? [{ type: "image_url", image_url: { url: `data:${imageSize(r.image)?.mime ?? "image/jpeg"};base64,${r.image.toString("base64")}` } }, { type: "text", text: r.text.replace(/^ok: /, "") }]
+    : r.text;
+  // A repeated request ("再说一次" after the page scrolled) must draw again, not answer from the last run's words.
+  if (Array.isArray(content)) content[1].text += " This is a new request: draw everything it needs now; anything drawn before is gone unless it shows in this picture.";
+  run.thread.push({ role: "user", content }, { kind: "screenshot", run: run.id });
+}
+
+/**
+ * A board request must draw in its own run: a planner that saw its last answer on the thread ("已画在屏幕上") may
+ * answer the same request again without drawing, after the board was cleared (2 of 21 live takes on 2026-12-23). The
+ * first answer of such a run with nothing drawn goes back once, before the run's own answer check (verify.js).
+ */
+export function guardDrawn(run) {
+  const emit = run.emit;
+  run.emit = (e) => { if (e?.type === "mark" && e.board) run.boardDrawn = true; return emit(e); };
+  const v = run.verifier, review = v?.review?.bind(v);
+  if (!review) return;
+  let asked = false;
+  v.review = async (...args) => {
+    if (!run.boardDrawn && !asked) {
+      asked = true;
+      return { push: "Nothing is drawn on the screen in this request yet (earlier writing was cleared). Call mark_screen with items now to draw what was asked, then answer." };
+    }
+    return review(...args);
+  };
+}

@@ -33,6 +33,8 @@ final class OutputFloat {
     private let barFrame: () -> NSRect
     /// Whether the command bar is on screen; with it away the card goes under RunBadge (HUDController sets it).
     var barVisible: () -> Bool = { false }
+    /// The screen board while it shows (BoardKeepOut): the card stays off its writing and page.
+    var keepOut: () -> BoardKeepOut? = { nil }
     private var subs = Set<AnyCancellable>()
     /// Where the bar's run last acted (AppKit coordinates), from its steps; cleared by each new run.
     private var lastTip: NSPoint?
@@ -130,14 +132,16 @@ final class OutputFloat {
     private func appear() {
         guard !panel.isVisible else { return }
         pinned = false
+        model.outputSmall = false
         let size = size(open: false)
         contentScale.set(settings.hudScale)
-        let f: NSRect
+        var f: NSRect
         if let tip = lastTip, !settings.resultsAtBar {
             f = frame(near: tip, size: size)
         } else {
             f = barSlot(size)
         }
+        f = offBoard(f)
         quietUntil = Date().addingTimeInterval(0.3)
         panel.setFrame(f, display: true)
         panel.orderFrontRegardless()
@@ -161,7 +165,7 @@ final class OutputFloat {
     /// closing animate; a drag or resize (`animated` false) moves the card with the bar at once.
     func barChanged(animated: Bool = true) {
         guard atBar else { return }
-        let f = barSlot(panel.frame.size)
+        let f = offBoard(barSlot(panel.frame.size))
         guard CardSlot.moved(panel.frame, f) else { return }
         guard animated else {
             quietUntil = Date().addingTimeInterval(0.3)
@@ -182,6 +186,7 @@ final class OutputFloat {
 
     private func vanish() {
         panel.orderOut(nil)
+        model.outputSmall = false
         expiry.disarm()
         panel.allowsKey = false
         pinned = false
@@ -196,6 +201,18 @@ final class OutputFloat {
             f.origin.y = tip.y + scaled(Self.overTip) - m
         }
         return clamped(f, near: tip)
+    }
+
+    /// With writing on the screen, the card off it and off the page's print (BoardKeepOut); otherwise `f` as it is.
+    /// When no spot leaves both clear, the closed card becomes a one-line capsule and is placed again at that size
+    /// (founder 2026-12-25: "放不下就缩成小胶囊").
+    private func offBoard(_ f: NSRect) -> NSRect {
+        guard let keep = keepOut(), let vf = screen(at: NSPoint(x: f.midX, y: f.midY))?.visibleFrame else { return f }
+        let inset = scaled(Self.margin), placed = keep.place(f, in: vf, inset: inset)
+        guard !placed.clear, !model.outputSmall, !model.outputOpen, !pinned else { return placed.frame }
+        model.outputSmall = true
+        let s = size(open: false)
+        return keep.place(NSRect(x: f.minX, y: f.maxY - s.height, width: s.width, height: s.height), in: vf, inset: inset).frame
     }
 
     /// `f` moved fully onto the screen that holds `p`.
@@ -221,18 +238,23 @@ final class OutputFloat {
         f.origin.y = f.maxY - size.height
         f.size = size
         quietUntil = Date().addingTimeInterval(0.3)
-        if atBar { return panel.setFrame(barSlot(size), display: true) }
-        panel.setFrame(panel.isVisible ? clamped(f, near: NSPoint(x: f.midX, y: f.maxY)) : f, display: true)
+        if atBar { return panel.setFrame(offBoard(barSlot(size)), display: true) }
+        if panel.isVisible { f = clamped(f, near: NSPoint(x: f.midX, y: f.maxY)) }
+        // A card that grew after it was placed keeps off the writing at its new size (BoardKeepOut; the Windows
+        // card placed at its first, narrow size sat on "started", 2026-12-24).
+        if panel.isVisible, !pinned { f = offBoard(f) }
+        panel.setFrame(f, display: true)
     }
 
     /// The closed card is as tall as its wrapped text; open, a one-row header with the transcript and its
     /// bottom inset under it.
     private func size(open: Bool? = nil, scale: Double? = nil, text: String? = nil) -> NSSize {
         let s = CGFloat(scale ?? settings.hudScale)
-        let card = (open ?? model.outputOpen) ? Pill.height + OutputCard.transcriptHeight + Pill.inset
-            : closedHeight(text ?? model.activity)
+        let open = open ?? model.outputOpen, small = model.outputSmall && !open
+        let card = open ? Pill.height + OutputCard.transcriptHeight + Pill.inset
+            : small ? Pill.height : closedHeight(text ?? model.activity)
         let h = card + 2 * Self.margin
-        return NSSize(width: ((Pill.width + 2 * Self.margin) * s).rounded(), height: (h * s).rounded())
+        return NSSize(width: (((small ? OutputCard.smallWidth : Pill.width) + 2 * Self.margin) * s).rounded(), height: (h * s).rounded())
     }
 
     private func measuredClosed(_ text: String, _ height: CGFloat) {
