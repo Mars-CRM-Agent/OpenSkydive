@@ -11,6 +11,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync, readFileSync, readdirSync, existsSync, copyFileSync, openSync } from "node:fs";
 import { mux } from "./mux.js";
 import { join } from "node:path";
+import { homedir } from "node:os";
 import { CASES, count } from "./cases.js";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 && process.argv[i + 1] != null ? process.argv[i + 1] : d; };
@@ -37,7 +38,9 @@ const host = win ? {
 } : {
   play: (file) => spawnSync(process.env.FFPLAY || "ffplay", ["-nodisp", "-autoexit", "-loglevel", "error", file]),
   calculator: () => spawnSync("open", ["-a", "Calculator"]),
-  quitCalculator: () => spawnSync("osascript", ["-e", 'quit app "Calculator"']),
+  // A Calculator quit while it had no window restores none at its next background launch (the early open), so its saved
+  // window state goes with it (test Mac, 2026-12-26: "no window for Calculator" in every round that opened it by voice).
+  quitCalculator: () => { spawnSync("osascript", ["-e", 'quit app "Calculator"']); rmSync(join(homedir(), "Library/Containers/com.apple.calculator/Data/Library/Saved Application State/com.apple.calculator.savedState"), { recursive: true, force: true }); },
   // Not out loud (a test Mac's speakers reach other devices' microphones, 2026-12-26): -voiceVolume <real>0</real>
   // (a bare 0 reads as a string) sits in this process's argument domain, so the installed app's settings and the Mac's default output stay as they are. What it would have
   // said is still played into speech.wav and the transcription, which the counts read.
