@@ -100,14 +100,18 @@ function One($state, $control, $rep) {
   [pscustomobject]$r
 }
 
-$results = @()
+$results = @(); $seen = @{}; $abort = $null
 foreach ($rep in 1..$Reps) { foreach ($state in "listening", "running", "steering") { foreach ($control in $CONTROLS.Keys) {
   $id = "$state/$control"
   if ($Cases -and -not ($Cases.Split(",") -contains $id)) { continue }
-  if ($gpuStop) { continue }
+  if ($gpuStop -or $abort) { continue }
   $gpu = Gpu-Apps; if ($gpu -ge $GpuLimit) { $gpuStop = $true; Write-Host "STOP: $gpu processes on the GPU (limit $GpuLimit), no more windows opened"; continue }
   if ($NA[$id]) { if ($rep -eq 1) { $results += [pscustomobject]@{ label = $Label; state = $state; control = $control; na = $NA[$id] } }; continue }
   $r = One $state $control $rep; if (-not $r.valid -and -not $r.blocked) { $r = One $state $control $rep }; $results += $r
+  # A dead service, or a first case of a state that never got going, means the rest would only wait out their time.
+  $why = if (-not (Healthy)) { "the service on port $Port is gone" } elseif ($r.blocked) { $r.blocked } elseif ($state -eq "listening" -and -not $r.listening) { "the bar never listened" } elseif ($state -ne "listening" -and -not $r.runStarted) { "no run started" }
+  if ($why -and -not $seen[$state]) { $abort = "$id #$rep : $why"; Write-Host "ABORT: $abort" }
+  $seen[$state] = $true
   Write-Host ("$Label $id #$rep : " + $(if ($r.blocked) { "BLOCKED" } elseif (-not $r.valid) { "INVALID" } elseif ($r.ok) { "PASS" } else { "FAIL" }) + " mic-off $($r.micOffMs) ms, run $($r.run.last) $($r.run.endMs) tools-after $($r.run.toolsAfter), bar $($r.bar), reopen $($r.reopened) | $($r.pressed)")
   [IO.File]::WriteAllText($Out, (ConvertTo-Json -InputObject @($results) -Depth 8), (New-Object Text.UTF8Encoding($false)))
 } } }

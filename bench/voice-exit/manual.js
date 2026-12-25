@@ -98,7 +98,11 @@ async function one(state, control, rep) {
   r.valid = state === "listening" || (r.runStarted && !(run.last && run.last.t < t0 && /done|error/.test(run.last.s))); // the run was still going at the press
   r.ok = r.micOffMs != null && r.micOffMs < 1500 && !r.after.micEver && runOk && r.bar === barAfter(state, control) && (control === "collapse" && state !== "listening" || r.after.indicators <= baseline) && r.reopened && !r.residue
     && (state === "running" || r.listening);
-  r.log = lines.filter((l) => /status|voice:/.test(l)).map((l) => l.slice(11, 23) + l.slice(29, 140));
+  r.log = lines.filter((l) => /status|voice:|tool (started|done)/.test(l)).map((l) => l.slice(11, 23) + l.slice(29, 140));
+  // The copy's windows and microphone each time they changed, and the press, on the service log's clock.
+  r.pressAt = new Date(t).toISOString().slice(11, 23);
+  r.timeline = watch.filter((x, i) => i === 0 || JSON.stringify([x.mic, x.windows.map((w) => w.w)]) !== JSON.stringify([watch[i - 1].mic, watch[i - 1].windows.map((w) => w.w)]))
+    .map((x) => `${new Date(x.t).toISOString().slice(11, 23)} mic=${x.mic ? 1 : 0} ${x.windows.map((w) => w.w).join(",")}`);
   return r;
 }
 

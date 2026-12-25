@@ -88,7 +88,16 @@ function RunCase($c, $rep) {
     watch = $watch; log = @($lines); app = @(if (Test-Path $crash) { [IO.File]::ReadAllLines($crash, [Text.Encoding]::UTF8) | Where-Object { $_ -match "voice:" } }) }
 }
 
-[void](RunCase $manifest[0] 0) # warms the speech model; not counted
+# Warms the speech model; not counted. A warm-up that heard nothing, a copy that died, or a service that went away
+# means every case would wait out its time for nothing (two such batches held the desktop 10 and 25 min): stop here.
+$warm = RunCase $manifest[0] 0
+$why = if (-not (Healthy)) { "the service on port $Port is gone" } elseif (-not $warm.alive -and $warm.expect -ne "app") { "the app exited during the warm-up" } elseif (-not @($warm.log | Where-Object { $_ -match "voice:" }).Count) { "the warm-up left no speech in the service log" }
+if ($why) {
+  Write-Host "ABORT: $why; no case run"
+  [IO.File]::WriteAllText($Out, (ConvertTo-Json -InputObject @{ aborted = $why; warmup = $warm } -Depth 8), (New-Object Text.UTF8Encoding($false)))
+  if ($service) { Stop-Process -Id $service.Id -Force -ErrorAction SilentlyContinue }; if ($stub) { Stop-Process -Id $stub.Id -Force -ErrorAction SilentlyContinue }
+  exit 3
+}
 $results = @()
 foreach ($rep in $FirstRep..($FirstRep + $Reps - 1)) {
   foreach ($c in $manifest) {
