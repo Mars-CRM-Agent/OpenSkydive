@@ -292,9 +292,9 @@ export class AgentRun {
     return { app: plan.app, text, state: res.state, image, failed: res.failed, timing: { ...res.timing, fit_ms: Date.now() - f0, steps: res.events.map((e) => [/(\w+)/.exec(e.step)?.[1] ?? "?", e.ms]) } };
   }
 
-  // HUD step event: target in global screen points, the planner's agent name; calls of one turn may overlap, so each gets its own cursor.
-  async onStep(step, slot = 0) {
-    const ev = await resolveStep(this.rt.engine.x, this.latest.get(step.app), step);
-    this.emit({ ...ev, agent: slot ? `${this.agent} ${slot + 1}` : this.agent, agent_id: `planner:${this.agent}${slot ? `#${slot + 1}` : ""}` });
+  // HUD step event: target in global screen points, the planner's agent name; calls of one turn may overlap, and a task beside another
+  async onStep(step, slot = 0) { // (sched.js taskNo) is numbered, so each gets its own cursor.
+    const ev = await resolveStep(this.rt.engine.x, this.latest.get(step.app), step), n = this.taskNo ? ` ${this.taskNo}` : "";
+    this.emit({ ...ev, agent: slot ? `${this.agent}${n} ${slot + 1}` : `${this.agent}${n}`, agent_id: `planner:${this.agent}${n ? `@${this.taskNo}` : ""}${slot ? `#${slot + 1}` : ""}` });
   }
 }
