@@ -8,7 +8,8 @@
 // <dir>/<case>-<n>.wav played aloud at the case's times for a `speaker` case (the app hears its own voice too).
 // Run it inside `openskydive queue --app <calculator>`; the speaker case needs the room (test-queue --need audio).
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, copyFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, copyFileSync, openSync } from "node:fs";
+import { mux } from "./mux.js";
 import { join } from "node:path";
 import { CASES, count } from "./cases.js";
 
@@ -41,13 +42,14 @@ const host = win ? {
     execFileSync("open", ["-n", "-g", ...Object.entries(env).flatMap(([k, v]) => ["--env", `${k}=${v}`]), APP, "--args", "--voice", "-speechEngine", "mars"]);
     return () => { for (const pid of sh("pgrep", ["-f", `${APP}/Contents/MacOS/OpenSkydive`]).split("\n").filter(Boolean)) if (sh("ps", ["-o", "command=", "-p", pid]).includes("--voice")) sh("kill", [pid]); };
   },
-  record(file) {
+  // The screen only: no microphone (a room microphone hears people, 2026-12-25). mux.js adds what the app played
+  // (OPENSKYDIVE_SPEECH_WAV) and the instructions it was fed afterwards.
+  record(file, err) {
     const list = spawnSync(FFMPEG, ["-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""]).stderr?.toString() ?? "";
-    const screen = list.match(/\[(\d+)\] Capture screen 0/)?.[1], mic = list.match(new RegExp(`\\[(\\d+)\\] ${arg("input", "Studio Display Microphone")}`))?.[1];
+    const screen = list.match(/\[(\d+)\] Capture screen 0/)?.[1];
     if (screen == null) return null;
-    const audio = mic == null ? [] : ["-f", "avfoundation", "-i", `:${mic}`];
-    return spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-f", "avfoundation", "-framerate", "15", "-pixel_format", "nv12", "-i", `${screen}:none`, ...audio,
-      "-c:v", "hevc_videotoolbox", "-b:v", "8M", "-tag:v", "hvc1", ...(audio.length ? ["-c:a", "aac"] : []), "-t", "300", file], { stdio: ["pipe", "ignore", "inherit"] });
+    return spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-f", "avfoundation", "-framerate", "15", "-capture_cursor", "1", "-pixel_format", "nv12", "-i", `${screen}:none`,
+      "-c:v", "hevc_videotoolbox", "-b:v", "8M", "-tag:v", "hvc1", "-t", "300", file], { stdio: ["pipe", "ignore", openSync(err, "w")] });
   },
 };
 
@@ -81,7 +83,8 @@ function tasks(dir) {
     const evs = readFileSync(join(root, day, f), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return {}; } });
     const s = evs.find((e) => e.type === "run_start"), fin = evs.findLast((e) => e.type === "final");
     if (!s) continue;
-    const tools = evs.filter((e) => e.type === "tool" && e.state !== "started").map((e) => ({ name: e.name, state: e.state }));
+    const tools = evs.filter((e) => e.type === "tool" && e.state !== "started").map((e) => ({ name: e.name, state: e.state,
+      args: evs.findLast((s) => s.type === "tool" && s.state === "started" && s.name === e.name && s.at <= e.at)?.args }));
     out.push({ id: s.run_id, instruction: s.instruction, at: Date.parse(s.at), tools, ok: !!fin?.ok, ms: fin?.ms ?? null });
   }
   return out.sort((a, b) => a.at - b.at);
@@ -105,8 +108,10 @@ async function round(name, c, n) {
     if (ev.type === "status" && ev.run_id && !runs.has(ev.run_id)) runs.set(ev.run_id, at);
     if (ev.type === "final" && ev.run_id) { finals.set(ev.run_id, at); last = at; }
   });
-  const rec = RECORD.has(name) ? host.record(join(OUT, `${LABEL}-${name}-r${n}.${win ? "mp4" : "mov"}`)) : null;
+  const video = join(dir, `screen.${win ? "mp4" : "mov"}`), recAt = Date.now();
+  const rec = RECORD.has(name) ? host.record(video, join(dir, "ffmpeg.err")) : null;
   const env = { OPENSKYDIVE_PORT: String(PORT), OPENSKYDIVE_SPEECH_LOG: join(dir, "speech.log"), ...(c.speaker ? {} : { OPENSKYDIVE_VOICE_FILE: join(CLIPS, `${name}.wav`) }) };
+  if (rec && !win) env.OPENSKYDIVE_SPEECH_WAV = join(dir, "speech.wav");
   if (win && APP_SETTINGS) { copyFileSync(APP_SETTINGS, join(dir, "app-settings.json")); env.OPENSKYDIVE_LOG_DIR = dir; } // the Windows app reads its settings there
   const quit = host.launch(env);
   const t0 = Date.now();
@@ -118,6 +123,7 @@ async function round(name, c, n) {
   while ((open() || Date.now() - last < 20_000) && Date.now() - t0 < 180_000) await sleep(1000);
   quit(); stop();
   if (rec) { rec.stdin.end("q"); await new Promise((ok) => { rec.on("exit", ok); setTimeout(ok, 8000); }); }
+  if (rec && !win) try { mux({ dir, video, recAt, voice: join(CLIPS, `${name}.wav`), out: join(OUT, `${LABEL}-${name}-r${n}.mov`), ffmpeg: FFMPEG }); } catch (e) { console.log(`mux failed: ${e.message}`); }
   svc.kill(); await sleep(1500);
   const lines = [...gens.values()].filter((g) => g.text.trim() && g.audio > 0).map((g) => ({ run: g.run, at: g.at, text: g.text.trim() }));
   const r = { lines, tasks: tasks(dir) };

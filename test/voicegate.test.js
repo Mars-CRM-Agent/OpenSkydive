@@ -142,5 +142,7 @@ test("an added instruction's answer that repeats the result and adds a number pl
   const { repeatOf } = await import("../src/agent/voicegate.js");
   assert.equal(repeatOf("12乘以8是96，再加上100是196。", "12乘以8是96。"), false);
   assert.equal(repeatOf("12乘以8等于96。", "12乘以8是96。"), true);
+  assert.equal(repeatOf("计算器已经打开了。", "计算器已打开。"), true);
+  assert.equal(repeatOf("计算器已清零。", "计算器已打开。"), false, "another result that shares words is new");
   assert.equal(repeatOf("已为您标注了两处。", "已为您标注了两处。"), true);
 });
