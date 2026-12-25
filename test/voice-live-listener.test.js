@@ -88,7 +88,7 @@ test("start_task starts a run with the pointer context and tells the app before 
   assert.match(opened().system, /No task is running/);
   assert.equal(opened().tools.map((t) => t.name).join(), "start_task,steer_task,stop_task,not_for_me");
   await call("start_task", { instruction: "open Calculator" });
-  assert.deepEqual(runs.calls[0], ["start", "open Calculator", { app: "com.apple.Notes" }]);
+  assert.deepEqual(runs.calls[0], ["start", "open Calculator", { app: "com.apple.Notes", spoken: true }]);
   assert.deepEqual(sent, [{ type: "dispatch", action: "start", text: "open Calculator" }, { type: "started", run_id: "r1" }]);
   assert.deepEqual(session.responses[0], { id: "c0", name: "start_task", response: { result: "Started." } });
 });

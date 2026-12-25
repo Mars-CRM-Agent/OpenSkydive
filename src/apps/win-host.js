@@ -1,14 +1,15 @@
 // Resident PowerShell process for what the service asks of the Windows desktop between tool calls: every app
 // window (minimized ones and those on another virtual desktop included), which one is in front, and bringing one
 // forward. A PowerShell start plus Add-Type costs about a second; here it is paid once, when the service warms up.
-// One request per line on stdin ("list", "raise <hwnd>"), one JSON line back, in order.
+// One request per line on stdin, one JSON line back, in order: "list", "raise <hwnd>", "windows" (every visible one,
+// overlays included) and "shot <width> <rects>" (screen-picture.js; painted and encoded in memory, no file).
 import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const CS = `using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text; using System.Threading;
-public class OsdWin { public long id; public uint pid; public string title; public string aumid; public bool min; public bool cloaked; public int x, y, width, height; }
+public class OsdWin { public long id; public uint pid; public string title; public string aumid; public bool min; public bool cloaked; public int x, y, width, height, ex; }
 public static class OsdApps {
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Rt, B; }
@@ -57,6 +58,19 @@ public static class OsdApps {
     }, IntPtr.Zero);
     return l.ToArray();
   }
+  // Every window that may show, overlays and tool windows included, front first.
+  public static OsdWin[] All() {
+    List<OsdWin> l = new List<OsdWin>();
+    EnumWindows(delegate(IntPtr h, IntPtr x) {
+      if (!IsWindowVisible(h) || IsIconic(h)) return true;
+      int c = 0; DwmGetWindowAttribute(h, 14, out c, 4); if (c != 0) return true;
+      StringBuilder t = new StringBuilder(256); GetWindowText(h, t, 256);
+      R r; if (Frame(h, 9, out r, 16) != 0) return true; OsdWin w = new OsdWin(); uint pid; GetWindowThreadProcessId(h, out pid);
+      w.id = h.ToInt64(); w.pid = pid; w.title = t.ToString(); w.ex = GetWindowLong(h, -20);
+      w.x = r.L; w.y = r.T; w.width = r.Rt - r.L; w.height = r.B - r.T; l.Add(w); return true;
+    }, IntPtr.Zero);
+    return l.ToArray();
+  }
   // As pen-win.js raises: joining the front window's input queue lets SetForegroundWindow through, else a
   // zero-distance mouse move makes this process the last to send input. Never a key.
   public static bool Raise(IntPtr h) {
@@ -88,12 +102,29 @@ function Proc($id) {
   }
   $info[$id]
 }
-Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+# The screen given by the first rectangle as a JPEG; the other rectangles are black before it is scaled.
+function Shot($width, $rects) {
+  $s = $rects[0]; $full = New-Object System.Drawing.Bitmap ([int]$s[2]), ([int]$s[3]); $small = $null; $m = $null
+  try {
+    $g = [System.Drawing.Graphics]::FromImage($full); $g.CopyFromScreen([int]$s[0], [int]$s[1], 0, 0, $full.Size)
+    for ($i = 1; $i -lt $rects.Count; $i++) { $q = $rects[$i]; $g.FillRectangle([System.Drawing.Brushes]::Black, [int]($q[0] - $s[0]) - 3, [int]($q[1] - $s[1]) - 3, [int]$q[2] + 6, [int]$q[3] + 6) }
+    $g.Dispose(); $w = [Math]::Min($width, $full.Width)
+    $small = New-Object System.Drawing.Bitmap $w, ([int]($full.Height * $w / $full.Width))
+    $g = [System.Drawing.Graphics]::FromImage($small); $g.InterpolationMode = 'HighQualityBilinear'; $g.DrawImage($full, 0, 0, $small.Width, $small.Height); $g.Dispose()
+    $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+    $par = New-Object System.Drawing.Imaging.EncoderParameters 1; $par.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]70)
+    $m = New-Object System.IO.MemoryStream; $small.Save($m, $enc, $par)
+    '{"jpeg":"' + [Convert]::ToBase64String($m.ToArray()) + '"}'
+  } finally { $full.Dispose(); if ($small) { $small.Dispose() }; if ($m) { $m.Dispose() } }
+}
 [Console]::Out.WriteLine('{"ready":true}')
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   try {
     $q = $line.Trim().Split(' ')
-    if ($q[0] -eq 'raise') { $r = @{ raised = [OsdApps]::Raise([IntPtr][long]$q[1]) } }
+    if ($q[0] -eq 'shot') { $rects = $q[2] | ConvertFrom-Json; [Console]::Out.WriteLine((Shot ([int]$q[1]) $rects)); continue }
+    if ($q[0] -eq 'windows') { $info.Clear(); $r = @{ windows = @(foreach ($x in [OsdApps]::All()) { @{ owner = ((Proc $x.pid).image -replace '\.exe$', ''); title = $x.title; ex = $x.ex; cloak = 0; x = $x.x; y = $x.y; width = $x.width; height = $x.height } }) } }
+    elseif ($q[0] -eq 'raise') { $r = @{ raised = [OsdApps]::Raise([IntPtr][long]$q[1]) } }
     else {
       $h = [OsdApps]::GetForegroundWindow(); $fp = [uint32]0; [void][OsdApps]::GetWindowThreadProcessId($h, [ref]$fp)
       $info.Clear()

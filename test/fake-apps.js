@@ -12,8 +12,16 @@ export const APPS = () => [
 ];
 export const inventory = (list = APPS()) => ({ known: list, list: async () => list, warm: async () => list });
 
-/** A desktop whose front app the test moves. */
+/** A desktop whose front app the test moves; it counts the looks and the pictures asked for. */
 export function fakeDesk(front = "com.example.orca") {
-  const d = { id: front, async front() { return { id: d.id, name: d.id }; } };
+  const d = { id: front, looks: 0, pictures: 0, fail: false,
+    async look({ picture = false } = {}) {
+      d.looks++;
+      const out = { line: `[Screen now: in front: ${d.id} "secret title ${d.looks}"]`, front: d.id, ms: 1 };
+      if (!picture) return out;
+      d.pictures++;
+      return { ...out, picture: Promise.resolve(d.fail ? { image: null, why: "test" } : { image: Buffer.from(`shot ${d.pictures}`), hidden: false, ms: 2 }) };
+    },
+    async front() { return { id: d.id, name: d.id }; } };
   return d;
 }

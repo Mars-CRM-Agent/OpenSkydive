@@ -19,7 +19,7 @@ export const CLIENT = "resident";
 const lastUserWords = (t) => {
   for (let i = t.log.length - 1; i >= 0; i--) {
     const m = t.log[i];
-    if (m.role === "user" && typeof m.content === "string") return m.content.split("\n").filter((l) => !l.startsWith("[Pointer")).join(" ");
+    if (m.role === "user" && m.meta?.kind !== "desk" && typeof m.content === "string") return m.content.split("\n").filter((l) => !l.startsWith("[Pointer")).join(" ");
   }
   return "";
 };

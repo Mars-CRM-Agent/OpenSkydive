@@ -63,6 +63,16 @@ export function view(m, i, pruned) {
   return m;
 }
 
+// What was on the user's screen (kind "desk", aim.js): the window list, and for a spoken task its picture. Only the
+// newest one of a run stays, and none after the run: the next request may go to another model, and the observer
+// keeps notes on disk. Returns how many it dropped.
+export const DESK_DROPPED = "[What was on the screen then is no longer kept]";
+export function dropDesk({ log }) {
+  let n = 0;
+  for (const m of log) if (meta(m).kind === "desk" && m.content !== DESK_DROPPED) { m.content = DESK_DROPPED; n++; }
+  return n;
+}
+
 export function project({ system, log, from, pruned }) {
   return [{ role: "system", content: system }, ...log.slice(from).map((m, k) => view(m, from + k, pruned))];
 }
@@ -129,6 +139,10 @@ export function compact({ log, from, pruned }) {
 // A request the server refused as too large (HTTP 413) is sent again with fewer screenshots: the
 // newest one only, then none. False when it is not a 413 or nothing is left to drop.
 export function shrinkOn413(err, t, log) {
+  // A planner that takes no pictures answers 400, 415 or 422 to the one of the screen: go on without it.
+  if (/HTTP 4(?:00|13|15|22)\b/.test(err?.message ?? "") && t.log.some((m) => meta(m).kind === "desk" && typeof m.content !== "string")) {
+    dropDesk(t); t.noPicture = true; log?.("agent: the request was refused with the picture of the screen; sent again without it"); return true;
+  }
   if (!/HTTP 413\b/.test(err?.message ?? "")) return false;
   for (const keep of [1, 0]) {
     const n = dropScreenshots(t, keep);

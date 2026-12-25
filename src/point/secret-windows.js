@@ -98,7 +98,7 @@ function run() {
     return { app: ids[pid], owner: w.kCGWindowOwnerName || '', x: b.X, y: b.Y, width: b.Width, height: b.Height, layer: w.kCGWindowLayer, alpha: w.kCGWindowAlpha ?? 1 };
   }));
 }`;
-const macWindows = async () => JSON.parse(await jxa(WINDOWS, [], { timeout: 5000 }));
+export const macWindows = async () => JSON.parse(await jxa(WINDOWS, [], { timeout: 5000 }));
 export const guardDarwin = (take, windows = macWindows) => guarded(take, { begin: windows, list: async (_shot, before) => ({ before, after: await windows() }) });
 /** Windows lists them in the capture's own script, just before and just after it (look-win32.js). */
 export const guardWin32 = (take) => guarded(take, { list: async (shot) => ({ before: shot.windows, after: shot.windowsAfter }) });

@@ -1,5 +1,5 @@
-// A run the user starts: real apps only, the front app read back, and corrections taken back
-// (src/agent/aim.js, aim-rules.js). Every app and window is made up.
+// A run the user starts: real apps only, the front app read back, corrections taken back, and the picture of the main
+// screen (src/agent/aim.js, aim-rules.js, projection.js dropDesk). Every app and window is made up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fakeLLM, text, call, finish, FakeExecutor } from "./fake-llm.js";
@@ -8,16 +8,18 @@ import { AgentRun } from "../src/agent/loop.js";
 import { Engine } from "../src/engine.js";
 import { aimRun } from "../src/agent/aim.js";
 import { AppMemory } from "../src/apps/memory.js";
+import { DESK_DROPPED, meta } from "../src/agent/projection.js";
+import { transcript } from "../src/agent/observer.js";
 import { Thread } from "../src/agent/thread.js";
 import { APPS, fakeDesk, inventory } from "./fake-apps.js";
 
 const say = (s) => [text(s)];
 const use = (name, args, id = "c1") => [call(0, { id, function: { name, arguments: JSON.stringify(args) } }), finish("tool_calls")];
 
-async function go(turns, instruction, { desk = fakeDesk(), memory = new AppMemory(), front = true, thread = new Thread(), during, resize } = {}) {
+async function go(turns, instruction, { spoken = false, desk = fakeDesk(), memory = new AppMemory(), front = true, thread = new Thread(), during, resize } = {}) {
   const llm = await fakeLLM(turns), logs = [], shown = [];
   const rt = { run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log: (s) => logs.push(s) };
-  const run = new AgentRun({ id: `r${Math.random()}`, instruction, brain: new ChatBrain({ name: "fake", baseUrl: llm.url, model: "m" }), rt, emit: () => {}, thread });
+  const run = new AgentRun({ id: `r${Math.random()}`, instruction, brain: new ChatBrain({ name: "fake", baseUrl: llm.url, model: "m" }), rt, emit: () => {}, thread, context: spoken ? { spoken: true } : undefined });
   const show = async (a) => { shown.push(a.id); if (front) desk.id = a.id; return { ok: front, now: front ? a.name : "Escrcpy", ms: 3, launched: !a.running }; };
   aimRun(run, { apps: inventory(), memory, os: "darwin", desk, show, has: async () => false, browser: async () => ({ app: "com.google.Chrome" }), resize: resize ?? (async () => "ok") });
   during?.(run, desk);
@@ -25,24 +27,47 @@ async function go(turns, instruction, { desk = fakeDesk(), memory = new AppMemor
   llm.close();
   return { res, llm, logs, shown, desk, memory, run, thread };
 }
+const pictures = (req) => req.messages.filter((m) => Array.isArray(m.content) && m.content.some((c) => c.type === "image_url")).length;
 const results = (req) => req.messages.filter((m) => m.role === "tool").map((m) => m.content).join("\n");
 
-test("the planner is never told which app is in front or running, only the one the words name", async () => {
-  const seen = (llm) => JSON.stringify(llm.requests.map((r) => r.messages.filter((m) => m.role !== "system")));
-  const none = await go([say("Done.")], "看看这个窗口写了什么", { desk: fakeDesk("org.example.escrcpy") });
-  assert.match(seen(none.llm), /the app the user has in front: use app \\"front\\"/);
-  assert.doesNotMatch(seen(none.llm), /escrcpy|xinWeChat|Chrome|Orca/i);
-  const named = await go([say("Done.")], "切到微信看看");
-  assert.match(seen(named.llm), /com\.tencent\.xinWeChat/); assert.doesNotMatch(seen(named.llm), /escrcpy|Chrome|Orca/i);
+test("a spoken task starts with one picture of the main screen; a typed one has the list only", async () => {
+  const a = await go([say("Orca is in front.")], "我现在屏幕上是什么", { spoken: true });
+  assert.equal(a.desk.pictures, 1); assert.equal(pictures(a.llm.requests[0]), 1);
+  const b = await go([say("Orca is in front.")], "我现在屏幕上是什么");
+  assert.equal(b.desk.pictures, 0); assert.equal(pictures(b.llm.requests[0]), 0);
+  assert.match(JSON.stringify(b.llm.requests[0].messages), /Screen now: in front: com\.example\.orca/);
+});
+
+test("a second picture comes only when another app is in front, and replaces the first", async () => {
+  const same = await go([use("observe", { app: "com.example.orca" }), use("observe", { app: "com.example.orca" }, "c2"), say("Done.")], "看看这个窗口写了什么", { spoken: true });
+  assert.equal(same.desk.pictures, 1, "the same app stays in front");
+  const moved = await go([use("activate_app", { app: "com.tencent.xinWeChat" }), use("observe", { app: "com.tencent.xinWeChat" }, "c2"), say("Done.")], "切到微信，再看看上面写了什么", { spoken: true });
+  assert.equal(moved.desk.pictures, 2);
+  assert.deepEqual(moved.llm.requests.map(pictures).slice(0, 3), [1, 1, 1], "never the old one beside the new one");
+  assert.match(JSON.stringify(moved.llm.requests[1].messages), new RegExp(Buffer.from("shot 2").toString("base64")));
+});
+
+test("picture and window titles leave the conversation when the run ends, however it ends", async () => {
+  for (const turns of [[say("Done.")], [{ status: 500 }]]) {
+    const { thread } = await go(turns, "看看屏幕", { spoken: true }).catch((e) => { throw e; });
+    const desk = thread.log.filter((m) => meta(m).kind === "desk");
+    assert.ok(desk.length && desk.every((m) => m.content === DESK_DROPPED));
+    assert.doesNotMatch(JSON.stringify(thread.log), /secret title|data:image/);
+    assert.doesNotMatch(transcript(thread.log, 0, thread.log.length), /secret title|no longer kept/);
+  }
+});
+
+test("no picture: the task goes on with the list, and says why in the log", async () => {
+  const desk = fakeDesk(); desk.fail = true;
+  const { res, llm, logs } = await go([say("Orca is in front.")], "我现在屏幕上是什么", { spoken: true, desk });
+  assert.ok(res.ok); assert.equal(pictures(llm.requests[0]), 0);
+  assert.ok(logs.some((l) => /picture of the main screen not sent: test/.test(l)));
+  assert.ok(!logs.some((l) => /secret title/.test(l)), "no window title in the log");
 });
 
 test("app \"front\" in a call is the app the user has in front", async () => {
   const done = await go([use("press_key", { app: "front", key: "cmd+f" }), say("Done.")], "在这里搜索一下", { desk: fakeDesk("com.google.Chrome") });
-  assert.match(results(done.llm.requests[1]), /^ok/m);
-  assert.equal(done.memory.lastApp?.id, "com.google.Chrome");
-  const full = await go([use("press_key", { app: "com.example.orca", key: "ctrl+cmd+f" }), say("Done.")], "放大一点，现在太小了", { desk: fakeDesk("org.example.escrcpy") });
-  assert.match(results(full.llm.requests[1]), /full screen is for the app the user has in front \(front\)/);
-  assert.doesNotMatch(results(full.llm.requests[1]), /escrcpy/i);
+  assert.match(results(done.llm.requests[1]), /^ok/m); assert.equal(done.memory.lastApp?.id, "com.google.Chrome");
 });
 
 test("a made-up app id gets the real one, and nothing is opened", async () => {
@@ -85,4 +110,9 @@ test("a correction gives the command bar its size back before the planner starts
   assert.deepEqual(sizes, [{ change: "smaller", steps: 1 }]);
   assert.match(JSON.stringify(llm.requests[0].messages), /Taken back before you start/);
   assert.equal(memory.changes.length, 0);
+});
+
+test("a planner that takes no pictures is asked again without one", async () => {
+  const { res, llm, desk } = await go([{ status: 400 }, say("Orca is in front.")], "我现在屏幕上是什么", { spoken: true });
+  assert.ok(res.ok, res.text); assert.equal(pictures(llm.requests.at(-1)), 0); assert.equal(desk.pictures, 1);
 });

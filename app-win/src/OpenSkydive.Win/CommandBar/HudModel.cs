@@ -97,7 +97,7 @@ public sealed partial class HudModel : IDisposable
         _ = FollowEventsAsync(cts.Token);
     }
 
-    public void Submit(string? said = null, Dictionary<string, object?>? point = null)
+    public void Submit(string? said = null, Dictionary<string, object?>? point = null, bool spoken = false)
     {
         var instruction = (said ?? Text).Trim();
         if (instruction.Length == 0) return;
@@ -107,6 +107,8 @@ public sealed partial class HudModel : IDisposable
         if (point is not null) (context ??= [])["point"] = point;
         // Point shots off: the service takes no shot of its own for "this" (src/point/context.js); the pointer still goes.
         else if (!AppPrefs.Shared.PointShots && context is not null) context["point"] = new Dictionary<string, object?> { ["shots"] = false };
+        // A voice take: the service may take one picture of the main screen for it (docs/screen-context.md). Typed text never says so.
+        if (spoken) (context ??= [])["spoken"] = true;
         pointer = null;
         switch (Mode)
         {

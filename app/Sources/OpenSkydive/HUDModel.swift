@@ -127,6 +127,8 @@ final class HUDModel: ObservableObject {
         if let point { context = (context ?? [:]).merging(["point": point]) { $1 } }
         // Point shots off: the service takes no shot of its own for "this" (src/point/context.js); the pointer still goes.
         else if !settings.pointShots, context != nil { context?["point"] = ["shots": false] }
+        // A voice take: the service may take one picture of the main screen for it (docs/screen-context.md). Typed text never says so.
+        if said != nil { context = (context ?? [:]).merging(["spoken": true]) { $1 } }
         pointer = nil
         switch mode {
         case .steer:

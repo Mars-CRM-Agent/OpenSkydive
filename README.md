@@ -162,8 +162,8 @@ returns once, with timings and the final state.
 
 ### Background mode (default)
 
-The agent works in an app behind your windows while you keep typing in yours. OpenSkydive captures
-one app window, not your whole screen. It clicks and types through the accessibility tree and posts
+The agent works in an app behind your windows while you keep typing in yours. For this work OpenSkydive
+captures one app window, not your whole screen. It clicks and types through the accessibility tree and posts
 pointer events to that app only, so your pointer and your front app never move. Every MCP call
 (`observe`, `act`) and every built-in agent run starts in this mode.
 
@@ -174,6 +174,26 @@ forward, launching it if needed, so you can watch every step. The agent never ch
 own: an unrequested switch is refused and the work stays in the background. A new message replans;
 the stop key ends the run. In both modes a cursor companion glides to each step's target with a
 caption, while your real pointer stays where it is.
+
+### When it looks at your whole screen
+
+Only things you start take a picture of a whole screen:
+
+- **A task or call you give by voice**: one picture of your main screen when the task starts, and another each time a
+  different app comes to the front during it. It is held in memory, goes only to the model that runs the task, and is
+  dropped when the task ends. A local model gets no picture.
+- **Marking on the screen** ("circle the answer"): a picture of the screen being marked each time the model looks at
+  it. It goes only to the model or agent that runs the task, and stays in that conversation for your follow-up
+  questions. The temporary file is deleted right after use.
+- **Point shots** ("mark this", then point): a picture of the screen under your pointer, saved in your
+  [Points folder](docs/point-shots.md) and sent on when you ask. Nothing in these pictures is painted over.
+
+For the first two, password manager windows are painted black first; if that cannot be done, no picture is sent. **A
+password manager's panel inside a browser is part of the browser window: it is not recognised and not painted black,
+so close it before you use a voice task or marking.** These pictures are not kept in run records, and with no
+task running and marking off, nothing is captured. Every task, typed or spoken, also starts with the names of the
+running apps and the titles and places of the windows on screen (a password manager without its title). Details:
+[docs/screen-context.md](docs/screen-context.md).
 
 ### Live video (Gemini Live)
 

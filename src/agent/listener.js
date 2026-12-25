@@ -79,6 +79,9 @@ export class Listener {
     setTimeout(() => { if (!this.closed) this.connect().catch(() => this.reopen()); }, 300 * this.failures);
   }
 
+  // Words from a call are spoken: such a task may look at the main screen (docs/screen-context.md).
+  spokenContext() { return { ...this.context, spoken: true }; }
+
   // The task state in words, for the system instruction and for [context] notes.
   state() {
     const a = this.runs.active;
@@ -141,7 +144,7 @@ export class Listener {
       if (name === "steer_task" && running) {
         await assertCanRun(runs, a.provider);
         this.send({ type: "dispatch", action: "steer", text, run_id: a.id });
-        runs.steer(a.id, text, this.context);
+        runs.steer(a.id, text, this.spokenContext());
         return "Sent to the running task.";
       }
       if (name !== "start_task" && name !== "steer_task") return `error: unknown tool ${name}`;
@@ -149,7 +152,7 @@ export class Listener {
       await assertCanRun(runs, follow ? a.provider : undefined);
       // The app starts showing the run before the service names it, as for a typed task.
       this.send({ type: "dispatch", action: follow ? "continue" : "start", text });
-      const run = follow ? runs.steer(a.id, text, this.context) : runs.start(text, { context: this.context, thread: "continue" });
+      const run = follow ? runs.steer(a.id, text, this.spokenContext()) : runs.start(text, { context: this.spokenContext(), thread: "continue" });
       this.known.add(run.id);
       this.send({ type: "started", run_id: run.id });
       return follow ? "Continued the last task." : "Started.";

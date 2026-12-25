@@ -5,8 +5,9 @@
 //   - its calls are checked against the app list and those words (aim-rules.js);
 //   - an app brought to the front is read back from the system, and a failure is an error;
 //   - a correction first takes back the window changes the last request made (apps/undo.js).
-// The app list and the app in front are read and used here only: the planner is told the apps the user's words name
-// or nearly name, and the app it worked in itself; the app the user has in front is just "front" to it.
+// It also starts with what is on the screen (docs/screen-context.md): the running apps with their ids and the windows,
+// and for a task the user speaks (context.spoken) one picture of the main screen, with another only when a different
+// app is in front. They are one message of their own (kind "desk"), dropped when the run ends (projection.js dropDesk).
 // Runs of other apps (tasks.js) and channel agents are built without this and stay in the background.
 import { openApp } from "./tools.js";
 import { isGenericBrowser, whichBrowser } from "./browser.js";
@@ -19,10 +20,15 @@ import { Desk, isOwn } from "../apps/desk.js";
 import { macState } from "../apps/show-mac.js";
 import { knownHighRisk } from "../executor/highrisk.js";
 import { resizeBar } from "./bar.js";
+import { dropDesk } from "./projection.js";
+import { boardWords } from "../point/board-words.js";
 import { refuse } from "./aim-rules.js";
 
 const FRONT = "front"; // the app the user has in front, as the planner may call it; which one it is stays here
 const START_MS = 700; // the lines come with the request when they are ready by then
+const PICTURE_MS = 1200; // the picture, from the same moment; later than that the request goes without it
+const MAX_APPS = 16;
+export const PICTURE_NOTE = "[The picture is the user's main screen now, to tell what they have in front of them; black areas are password managers. Never take a click position from it: observe the app first]";
 const FRONTS = new Set(["activate_app", "open_app", "quit_app", "press_key", "click", "draw"]);
 
 const within = (p, ms, other = null) => { let t; return Promise.race([Promise.resolve(p).catch(() => other), new Promise((ok) => { t = setTimeout(ok, ms, other); })]).finally(() => clearTimeout(t)); };
@@ -32,39 +38,65 @@ const keptOff = (a) => ["password", "terminal"].includes(knownHighRisk(a.id)?.ki
 export const showFront = (app, opts = {}) => showApp(app, { ...opts, ...(process.platform === "darwin" && keptOff(app) && !opts.deps && { deps: { open: openApp, state: macState, raise: macState } }) });
 
 export class Aim {
-  constructor(run, { apps, memory, os = process.platform, desk = new Desk({ os }), show = showFront, browser = () => whichBrowser("open_app"), has = systemHas, log = () => {}, resize = resizeBar }) {
-    Object.assign(this, { run, apps, memory, os, desk, show, browser, has, log, resize, list: [], front: null, request: null, said: "", notes: [], refused: new Set(), shown: null, missed: null, times: {} });
+  constructor(run, { apps, memory, os = process.platform, picture = null, desk = new Desk({ os, picture }), show = showFront, browser = () => whichBrowser("open_app"), has = systemHas, log = () => {}, resize = resizeBar }) {
+    Object.assign(this, { run, apps, memory, os, desk, show, browser, has, log, resize, list: [], front: null, request: null, said: "", notes: [], refused: new Set(), shown: null, missed: null, times: {}, spoken: run.context?.spoken === true, shotFront: null, told: null, pending: null });
   }
 
   /** The lines before the user's first words. */
   async begin(text) {
-    const t0 = Date.now(), [list, seen] = await Promise.all([within(this.apps.list({ fresh: true }), START_MS), this.look()]);
+    const t0 = Date.now(), [list, seen] = await Promise.all([within(this.apps.list({ fresh: true }), START_MS), this.look(!boardWords(text))]); // a board request brings its own look
     this.list = list ?? this.apps.known ?? [];
     this.sees(seen);
     await this.heed(text);
     this.times.start = Date.now() - t0;
-    this.log(`aim: start ${this.times.start} ms, ${this.list.length} apps, front app ${seen ? "read" : "late"}`);
+    this.log(`aim: start ${this.times.start} ms, ${this.list.length} apps, screen ${seen ? `${seen.ms} ms` : "late"}`);
+    this.post(seen);
     return this.lines();
   }
 
   /** New words while the run works: read again, and the fresh lines go before them. */
   async steered(inbox) {
     if (!inbox.length) return;
-    const [list, seen] = await Promise.all([within(this.apps.list({ fresh: true }), START_MS), this.look()]);
+    const [list, seen] = await Promise.all([within(this.apps.list({ fresh: true }), START_MS), this.lookAgain()]);
     if (list) this.list = list;
     this.sees(seen);
     await this.heed(this.run.said.at(-1));
+    this.post(seen);
     const lines = this.lines();
     if (lines) inbox[0] = `${lines}\n${inbox[0]}`;
   }
 
-  look() { return within(this.desk.front(), START_MS); }
+  /** The screen: the list, and when `picture` holds for a spoken task, the picture too. */
+  async look(picture = false) {
+    const want = picture && this.spoken && !this.run.thread?.noPicture, t0 = Date.now();
+    const seen = await within(this.desk.look({ picture: want }), START_MS);
+    if (!seen?.picture) return seen;
+    this.shotFront = seen.front ?? "";
+    const p = await within(seen.picture, Math.max(1, PICTURE_MS - (Date.now() - t0)), { why: "it came too late" });
+    this.log(`aim: picture of the main screen ${p.image ? `${p.ms} ms, ${Math.round(p.image.length / 1024)} KB${p.hidden ? ", password manager black" : ""}` : `not sent: ${p.why}`}`);
+    return { ...seen, image: p.image ?? null };
+  }
+  /** Later in the run: another picture only when another app is in front than in the last one. */
+  async lookAgain(now) {
+    now ??= await within(this.desk.front(), START_MS);
+    return this.look(!!now?.id && !isOwn(now.id) && now.id !== this.shotFront);
+  }
 
-  sees(now) { if (now?.id && !isOwn(now.id)) this.front = now.id; }
+  /** What the screen shows, as the newest message of the conversation; the one before it is dropped. */
+  post(seen) {
+    const t = this.run.thread, run = this.list.filter((a) => a.running && !a.agent);
+    this.pending = null;
+    if (seen?.front) this.told = seen.front;
+    const text = [seen?.line, run.length && `[Running apps, with the id to use in tool calls: ${run.slice(0, MAX_APPS).map((a) => `${a.name} (${a.id})${a.hidden ? " hidden" : ""}`).join(", ")}${run.length > MAX_APPS ? `, and ${run.length - MAX_APPS} more` : ""}]`].filter(Boolean).join("\n");
+    if (!t || !text) return;
+    dropDesk(t);
+    t.push({ role: "user", content: seen?.image ? [{ type: "text", text: `${text}\n${PICTURE_NOTE}` }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${seen.image.toString("base64")}` } }] : text }, { kind: "desk", run: this.run.id });
+  }
+
+  sees(seen) { if (seen?.front && !isOwn(seen.front)) this.front = seen.front; }
   entry(id) { return byId(id, this.list) ?? this.exact(id); }
   exact(name) { const k = norm(name); return k ? this.list.filter((a) => [a.name, ...(a.names ?? [])].some((n) => norm(n) === k)).sort((a, b) => b.running - a.running)[0] ?? null : null; }
-  /** An app in words for the planner. The one the user has in front is only "front" to it, until a request names it. */
-  tell(app) { return [this.request?.app, this.memory.lastApp].some((a) => a && sameApp(a, app)) ? { name: app.name, id: app.id } : { name: "the app the user has in front", id: FRONT }; }
+  tell(app) { return { name: app.name, id: app.id }; }
   /** A call's app with "front" as the real one. */
   real(app) { return app === FRONT && this.front ? this.front : app; }
   get focus() { return this.memory.focus(this.entry(this.front)); }
@@ -98,8 +130,7 @@ export class Aim {
     if (r?.app) out.push(`[The user's "${r.name}" is ${describeApp(r.app)}: use this id]`);
     else if (r?.ask) out.push(`[The user's "${r.name}" may be ${r.ask.map(describeApp).join(" or ")}: ask one short question naming these, unless the rest of the request settles it]`);
     else if (r?.none && !saysWeb(this.said)) out.push(`[No app on this computer is called "${r.name}"${r.near?.length ? ` (closest: ${r.near.map((a) => a.name).join(", ")})` : ""}. If the user means an app, tell them it was not found${r.near?.length ? " and ask in the same short sentence whether they mean one of these" : ""}, and open nothing]`);
-    const f = focus && this.tell(focus);
-    if (f && !r?.app) out.push(`[Words that name no app are about ${f.id === FRONT ? `${f.name}: use app "${FRONT}" for it` : `${f.name} (${f.id}), the app you last worked in`}, not about the command bar: 放大, 全屏 or "bigger" is that app's window filling the screen (press_key ${this.os === "win32" ? "F11 in a browser, else win+up" : "ctrl+cmd+f"})]`);
+    if (focus && !r?.app) out.push(`[Words that name no app are about ${focus.name} (${focus.id}), ${sameApp(focus, this.memory.lastApp) ? "the app you last worked in" : "the app in front"}, not about the command bar: 放大, 全屏 or "bigger" is that app's window filling the screen (press_key ${this.os === "win32" ? "F11 in a browser, else win+up" : "ctrl+cmd+f"})]`);
     if (this.notes.length) out.push(`[Taken back before you start, do not do it again: ${this.notes.join("; ")}. Now do only what the user says they meant]`);
     return out.join("\n");
   }
@@ -123,7 +154,7 @@ export class Aim {
     return undefined;
   }
 
-  /** After a tool call: remember it, and which app is in front now. */
+  /** After a tool call: remember it, and look again when another app is in front now. */
   async after(name, args, ok, front) {
     const app = args?.app ? (isGenericBrowser(args.app) ? this.entry((await within(this.browser(), START_MS))?.app) : this.entry(args.app)) : null;
     if (ok) {
@@ -131,7 +162,11 @@ export class Aim {
       if (c) this.memory.changed({ ...c, run: this.run.id });
       if (app && name !== "observe" && name !== "quit_app") this.memory.worked(app);
     }
-    this.sees(FRONTS.has(name) ? await this.look() : await front);
+    const now = FRONTS.has(name) ? await within(this.desk.front(), START_MS) : await front;
+    if (!now?.id || isOwn(now.id)) return;
+    this.front = now.id;
+    if (now.id === this.told) return;
+    this.pending = await this.lookAgain(now); // told before the next request, after this turn's results
   }
 
   /** Before the answer: the app the user asked for, and nothing else, must be in front. Answers what to say when it is not. */
@@ -165,9 +200,12 @@ export function rejectLast(memory, last, name, list, os) {
 export function aimRun(run, { apps, memory, ...deps }) {
   if (!apps || !memory) return null;
   const aim = new Aim(run, { apps, memory, log: (s) => run.rt.log?.(s), ...deps });
-  const gate = run.gate, exec = run.exec.bind(run);
+  const gate = run.gate, exec = run.exec.bind(run), steer = run.steer.bind(run), view = run.view.bind(run), finish = run.finish.bind(run);
   run.aim = aim;
   run.screen = () => aim.begin(run.instruction);
+  run.steer = (text, context) => { if (context?.spoken) aim.spoken = true; return steer(text, context); };
+  run.view = () => { if (aim.pending) aim.post(aim.pending); return view(); };
+  run.finish = (...a) => { if (run.thread) dropDesk(run.thread); return finish(...a); };
   const real = (args) => (args?.app === FRONT ? { ...args, app: aim.real(FRONT) } : args);
   run.gate = async (name, args, signal) => (gate ? await gate(name, real(args), signal) : null) || aim.check(name, real(args));
   run.exec = async (call, signal, slot, skipState) => {

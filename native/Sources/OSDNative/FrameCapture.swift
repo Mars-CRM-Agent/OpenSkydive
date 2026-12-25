@@ -117,7 +117,7 @@ enum FrameCapture {
         return data as Data
     }
 
-    private static func encodeJPEG(_ image: CGImage, quality: Double) throws -> Data {
+    static func encodeJPEG(_ image: CGImage, quality: Double) throws -> Data {
         let data = NSMutableData()
         guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else {
             throw NativeError.failed("failed to create JPEG encoder")
