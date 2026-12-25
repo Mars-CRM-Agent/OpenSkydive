@@ -109,6 +109,9 @@ TextEdit, Preview, Stocks and Finder windows open behind yours. Your scoreboard 
 `~/openskydive-bench/scoreboard.json`, in the same shape as ours, so the two can be diffed. Without
 `--results`, the run replaces our published results and charts in your clone.
 
+The tasks' own files live in `~/Library/Caches/openskydive-bench/compare`, not in `$TMPDIR`: a Finder window
+inside a long-lived temp directory makes Finder scan the whole directory, and Finder tasks then fail for every tool.
+
 A task is skipped, not failed, when it cannot run fairly: Finder tasks while Finder is your front app, and any
 task whose app is already open with its window on another Space. Close those apps or switch to their Space
 first; skipped runs are listed apart in the scoreboard.
