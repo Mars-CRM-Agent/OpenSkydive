@@ -19,7 +19,7 @@ import { windowHolds, withoutWindow } from "./window-trust.js";
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
 export const OCR_WAIT_MS = 3000;
 import { axesFirst, axesItems, flatItems, graphNotes, handGraph } from "./board-axes.js";
-import { offOwnWindows } from "./own-windows.js";
+import { dropOwnFrames, offOwnWindows } from "./own-windows.js";
 import { dump, forgetLook, latestLook, takeLook } from "./look.js";
 import { CLEAR_EVENT } from "./board-clear.js";
 
@@ -63,6 +63,7 @@ export async function boardItems(args, emit, { look = latestLook(), os = process
   // Figures keep their proportions on a grid that is wider than it is tall (figure.js).
   const { items, figures } = uniformFigures(placed0, sp);
   const { paths, texts, warnings, boxes } = buildBoard(items, sp, { bg: (x, y) => bgAt(look, x, y) });
+  dropOwnFrames(look?.own, paths, items); // no fix call for it: the rest of the drawing stands
   if (!paths.length && !texts.length) return `error: nothing to draw${warnings.length ? `: ${warnings.join("; ")}` : ""}`;
   // Fixes before anything shows (place.js): underlines under their print, text off the print.
   snapUnderlines(look, paths);

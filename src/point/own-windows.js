@@ -29,3 +29,21 @@ export function offOwnWindows(rects, texts) {
   }
   return moved;
 }
+
+/** A rectangle drawn round one of those windows frames OpenSkydive itself, never the user's screen: it is dropped. */
+export function dropOwnFrames(rects, paths, items) {
+  const dropped = [];
+  if (!rects?.length) return dropped;
+  for (let k = paths.length - 1; k >= 0; k--) {
+    const p = paths[k];
+    if (items[p.item]?.type !== "rect" || !p.pts?.length) continue;
+    const xs = p.pts.map((q) => q[0]), ys = p.pts.map((q) => q[1]);
+    const b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    if (rects.some((r) => cover(b, r) > 0.6 && area(b) < 2.5 * area(r))) { paths.splice(k, 1); if (!dropped.includes(p.item)) dropped.push(p.item); }
+  }
+  return dropped;
+}
+
+const area = (r) => Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]);
+// The share of window r that box b covers.
+const cover = (b, r) => area([Math.max(b[0], r[0]), Math.max(b[1], r[1]), Math.min(b[2], r[2]), Math.min(b[3], r[3])]) / (area(r) || 1);
