@@ -137,3 +137,10 @@ test("after the result, a check turn's fragment (fewer than four characters) is 
   v.hear({}, done);
   assert.deepEqual(heard(), ["A1"]);
 });
+
+test("an added instruction's answer that repeats the result and adds a number plays; the same result again does not", async () => {
+  const { repeatOf } = await import("../src/agent/voicegate.js");
+  assert.equal(repeatOf("12乘以8是96，再加上100是196。", "12乘以8是96。"), false);
+  assert.equal(repeatOf("12乘以8等于96。", "12乘以8是96。"), true);
+  assert.equal(repeatOf("已为您标注了两处。", "已为您标注了两处。"), true);
+});
