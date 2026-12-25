@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using OpenSkydive.Design.Controls;
 using OpenSkydive.Design.Glass;
+using OpenSkydive.Win.Settings;
 using OpenSkydive.Win.Shell;
 using Windows.System;
 using Windows.UI;
