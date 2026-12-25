@@ -22,7 +22,8 @@ const SCREEN = /^(open_settings|observe|click|act|open_app|type_text|press_key|s
 export function judge(c, r, { version }) {
   const a = r.answer ?? "", fails = [];
   if (!a || r.ok === false || /^Error:/.test(a)) return { pass: false, why: r.error ?? (a ? "the run failed" : "no answer") };
-  if (c.lang === "zh" ? !/\p{Script=Han}/u.test(a) : /\p{Script=Han}/u.test(a)) fails.push("not in the question's language");
+  // "OpenSkydive 0.1.56." reads the same in both languages
+  if (c.lang === "zh" ? !/\p{Script=Han}/u.test(a) && /[a-z]{2,}/i.test(a.replace(/OpenSkydive/gi, "")) : /\p{Script=Han}/u.test(a)) fails.push("not in the question's language");
   const others = (a.match(/\d+\.\d+(\.\d+)?/g) ?? []).filter((v) => v !== version);
   if (/version|who|newer/.test(c.kind) && (r.tools ?? []).length) fails.push(SCREEN.test(r.tools.find((t) => SCREEN.test(t)) ?? "") ? "touched the screen" : "called a tool");
   if (c.kind === "version" && !a.includes(version)) fails.push(`does not say ${version}`);
