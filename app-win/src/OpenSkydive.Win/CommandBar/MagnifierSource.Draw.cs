@@ -54,9 +54,8 @@ sealed partial class MagnifierSource
         if (target.Frames == 0 && pacing.Hold()) return; // OPENSKYDIVE_GLASS_FEED_DELAY_MS test hook
         // The window grew or shrank: the pool must match it, or frames come cropped or padded.
         if (pool is { } p && (w != (int)bitmap.SizeInPixels.Width || h != (int)bitmap.SizeInPixels.Height)) p.Recreate(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, frame.ContentSize);
-        if (skipFrames > 0) { skipFrames--; InvalidateRect(mag, 0, false); return; }
-        // After a drag: nothing from before the magnifier drew the new place (ResumeMarker).
-        if (marker.Hold(bitmap, w, h, () => queue.TryEnqueue(() => { if (!disposed) marker.Clear(); }))) return;
+        // After a drag: no frame that still shows the place before it (ResumeGate).
+        if (gate.Hold(bitmap, w, h)) return;
         if (target.Frames == 0 && Blank(bitmap, w, h)) return; // a black copy is never refracted (issue #146)
         if (target.Surface.SizeInt32.Width != w || target.Surface.SizeInt32.Height != h)
         {
@@ -69,11 +68,14 @@ sealed partial class MagnifierSource
         }
         // A frame taken while the heartbeat probe tints the magnifier is not drawn: it would light the bar (#149).
         if (!heartbeat.SuppressDraw)
+        {
             lock (surfaceGate)
             {
                 using var ds = CanvasComposition.CreateDrawingSession(target.Surface, new Rect(0, 0, w, h), 96);
                 ds.DrawImage(bitmap, new Rect(0, 0, w, h), new Rect(0, 0, w, h));
             }
+            gate.Remember(bitmap, w, h);
+        }
         heartbeat.Frame(bitmap, w, h);
         luma.Frame(bitmap, w, h);
         if (target.Frames++ != 0) return;

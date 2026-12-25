@@ -106,19 +106,22 @@ test("FeedHeartbeat never leaves the magnifier tinted or paints a faint box arou
   assert.match(mag, /if \(!heartbeat\.SuppressDraw\)/, "nudged probe frames are never drawn onto the glass surface");
 });
 
-test("a resume after a drag draws nothing until the magnifier drew the new place (ROG run b10)", () => {
+test("a resume after a drag draws no frame from the old place, and changes nothing on screen (ROG runs b10, b11)", () => {
   const mag = win("CommandBar/MagnifierSource.cs");
   const active = between(mag, "public void SetActive(", "void StartFrameWatchdog()");
-  assert.match(active, /Follow\(\);[\s\S]*if \(afterMove && !marker\.Arm\(\)\) skipFrames = 1;[\s\S]*StartCapture\(\);/,
-    "the marker is armed after the source moved and before frames flow");
-  assert.match(active, /StopCapture\(\);\s*marker\.Reset\(\);/);
+  assert.match(active, /if \(afterMove\) gate\.Arm\(\);\s*Follow\(\);[\s\S]*StartCapture\(\);/, "armed before frames flow");
+  assert.match(active, /StopCapture\(\);\s*gate\.Reset\(\);/);
+  assert.doesNotMatch(mag, /MagSetColorEffect|ResumeMarker/, "no tint marks the frame: it showed on screen (b11)");
+  const follow = between(mag, "void Follow()", "void StartCapture()");
+  assert.match(follow, /target\.Paused/, "a paused feed keeps its source at the place of the last frame drawn");
   const draw = win("CommandBar/MagnifierSource.Draw.cs");
-  const hold = draw.indexOf("marker.Hold("), paint = draw.indexOf("ds.DrawImage(bitmap");
-  assert.ok(hold > 0 && hold < paint, "marked and earlier frames are dropped before anything is drawn");
-  assert.ok(hold < draw.indexOf("Blank(bitmap"), "a tinted frame never counts as a blank one");
-  const marker = win("CommandBar/ResumeMarker.cs");
-  const holdFn = between(marker, "public bool Hold(", "public void Clear()");
-  assert.match(holdFn, /if \(s == Armed\)[\s\S]*return true;/, "every frame before the first tinted one is held");
-  assert.match(holdFn, /if \(tinted\) return true;/, "tinted frames are never drawn");
+  const hold = draw.indexOf("gate.Hold("), paint = draw.indexOf("ds.DrawImage(bitmap"), remember = draw.indexOf("gate.Remember(");
+  assert.ok(hold > 0 && hold < paint, "old-place frames are dropped before anything is drawn");
+  assert.ok(hold < draw.indexOf("Blank(bitmap"), "a held frame never counts as a blank one");
+  assert.ok(remember > paint, "the thumbnail is of a frame that was drawn");
+  const g = win("CommandBar/ResumeGate.cs");
+  const holdFn = between(g, "public bool Hold(", "static void Shrink(");
+  assert.match(holdFn, /if \(differs \|\| \(held >= CapFrames && now - firstHeldMs >= CapMs\)\)/, "drawn once it differs, or after the cap");
+  assert.match(between(g, "public void Remember(", "public void Arm()"), /armed\) return;/, "held frames never replace the old thumbnail");
   assert.match(win("CommandBar/GlassDrag.cs"), /t is >= 1 and <= 4 \? t : 1;/, "one composition frame before the first move");
 });

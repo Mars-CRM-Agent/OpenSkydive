@@ -65,11 +65,11 @@ sealed partial class MagnifierSource : IDisposable
     GraphicsCaptureItem? captureItem;
     (int X, int Y, int W, int H) placed;
     long lastFollowMs;
-    int lastExcludedVersion = -1, blankFrames, skipFrames;
+    int lastExcludedVersion = -1, blankFrames;
     bool disposed, resumingFromMove;
     readonly FeedPacing pacing = new();
     readonly FeedHeartbeat heartbeat;
-    readonly ResumeMarker marker;
+    readonly ResumeGate gate;
     readonly BackdropLuma luma;
 
     public static bool TryInitialize()
@@ -99,7 +99,7 @@ sealed partial class MagnifierSource : IDisposable
         // The bar and every magnifier window (its own included) stay out of what the magnifiers draw.
         lock (excluded) { excluded.Add(target.Hwnd); excluded.Add(host); excludedVersion++; }
         heartbeat = new FeedHeartbeat(mag, device, () => queue.TryEnqueue(() => { if (!disposed) heartbeat.ClearNudge(); }));
-        marker = new ResumeMarker(mag, device);
+        gate = new ResumeGate(device);
         luma = new BackdropLuma(device, queue, target.Hwnd);
         tick = queue.CreateTimer();
         tick.Interval = TimeSpan.FromMilliseconds(33);
@@ -118,15 +118,13 @@ sealed partial class MagnifierSource : IDisposable
                 blankFrames = 0;
                 // A new show starts with nothing current on the surface: the last frame is from where the window was before and
                 // must not be refracted. A resume after a drag waits for the magnifier's first frame from the new place
-                // (ResumeMarker) and keeps the slow-feed budget out of it.
+                // (ResumeGate) and keeps the slow-feed budget out of it.
                 resumingFromMove = afterMove;
-                skipFrames = 0;
                 if (!afterMove) pacing.Shown();
                 heartbeat.Shown();
+                if (afterMove) gate.Arm();
                 Follow();
                 if (disposed) return;
-                // After Follow, so a marked frame always comes from the new place; one skipped frame if the tint is refused.
-                if (afterMove && !marker.Arm()) skipFrames = 1;
                 StartCapture();
                 tick.Start();
                 StartFrameWatchdog();
@@ -142,7 +140,7 @@ sealed partial class MagnifierSource : IDisposable
             StopFrameWatchdog();
             ShowWindow(host, 0);
             StopCapture();
-            marker.Reset();
+            gate.Reset();
             placed = default;
             target.Frames = 0;
             ClearSurface();
@@ -191,7 +189,9 @@ sealed partial class MagnifierSource : IDisposable
 
     void Follow()
     {
-        if (disposed || !IsWindowVisible(target.Hwnd)) return;
+        // Paused for a drag: the source stays at the place of the last frame drawn, so frames still coming from it are
+        // the ones ResumeGate recognises when the capture starts again.
+        if (disposed || target.Paused || !IsWindowVisible(target.Hwnd)) return;
         var p = new POINT();
         ClientToScreen(target.Hwnd, ref p);
         GetClientRect(target.Hwnd, out var rc);
@@ -258,7 +258,7 @@ sealed partial class MagnifierSource : IDisposable
         StopFrameWatchdog();
         StopCapture();
         heartbeat.Dispose();
-        marker.Dispose();
+        gate.Dispose();
         luma.Dispose();
         captureItem = null;
         lock (excluded) { excluded.Remove(target.Hwnd); excluded.Remove(host); excludedVersion++; }
