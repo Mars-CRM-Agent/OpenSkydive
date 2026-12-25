@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { NativeExecutor } from "../src/executor/native.js";
 import { helperStatus } from "../src/executor/native/launch-status.js";
 import { darwin } from "../src/platform/darwin.js";
@@ -70,8 +70,9 @@ test("darwin launchHelper: a non-default socket gets its own lock, and the handl
     return c;
   };
   const dir = mkdtempSync(join(tmpdir(), "osd-lock-"));
-  const h = await darwin.launchHelper("/H.app", { socket: join(dir, "t.sock") }, spawn);
-  assert.equal(spawned[0].env.OPENSKYDIVE_NATIVE_LOCK, join(dir, "native.lock"));
+  const h = await darwin.launchHelper("/H.app", { socket: posix.join(dir, "t.sock") }, spawn);
+  // darwin builds macOS paths with posix separators, so the test does too (it also runs on Windows CI).
+  assert.equal(spawned[0].env.OPENSKYDIVE_NATIVE_LOCK, posix.join(dir, "native.lock"));
   assert.equal(h.pid, 31337);
   const r = await h.exited;
   assert.deepEqual([r.code, r.signal], [0, null]);
