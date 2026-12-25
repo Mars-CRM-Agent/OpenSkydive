@@ -18,13 +18,16 @@ export function steerKind(said, text) {
   return { kind: CHANGE.test(now) ? "change" : "add", text: String(text).trim() };
 }
 
+// An outside app's task (tasks.js, run.external) stays in the background even when the user speaks to it (founder rule 2).
+const shown = (run, context) => spoken(context) && !run.external;
+
 /** A run starting from spoken words works in front of the user (stage.js). */
-export function voiceStart(run, context, deps) { if (spoken(context)) stageRun(run, deps); }
+export function voiceStart(run, context, deps) { if (shown(run, context)) stageRun(run, deps); }
 
 /** Steers a run on behalf of RunManager.steer: spoken steers to a chat run go by steerKind; typed ones abort as before.
  *  A spoken steer also puts the run (back) in front (stage.js). */
 export function steerRun(run, text, context, deps) {
-  if (spoken(context)) run.stage ? run.stage.arm() : stageRun(run, deps); // spoken again: shown in front again
+  if (shown(run, context)) run.stage ? run.stage.arm() : stageRun(run, deps); // spoken again: shown in front again
   if (!spoken(context) || run.live) return run.steer(text, context);
   const k = steerKind(run.said, text);
   if (k.kind === "repeat") return run.rt?.log?.(`steer: "${text}" was already heard; nothing to add`);
