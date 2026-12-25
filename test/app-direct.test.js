@@ -10,11 +10,12 @@ function manager(list = APPS()) {
   const events = [], thread = new Thread();
   return { events, runs: { rt: { run: (fn) => fn(), apps: inventory(list), log() {} }, appMemory: new AppMemory(), threads: { pick: () => thread }, runs: new Map(), active: null, publish: (e) => events.push(e), start: (t) => { events.push({ type: "next", t }); } } };
 }
-async function say(m, words, { ok = true, fill = true } = {}) {
-  const shown = [], undone = [], filled = [];
-  const run = appRun(m.runs, words, { os: "darwin", deps: { desk: fakeDesk(), browser: async () => ({ app: "com.google.Chrome" }), resize: async (a) => undone.push(a), full: async () => ({ full: false, fills: false }), back: { leave: async (id) => { undone.push(id); return true; } }, fill: async (a) => { filled.push(a.id); return { ok: fill, key: "f11" }; }, show: async (a) => { shown.push(a.id); return { ok, now: ok ? a.name : "Escrcpy", ms: 2, launched: !a.running }; } } });
+async function say(m, words, { ok = true, fill = true, front } = {}) {
+  const shown = [], undone = [], filled = [], keys = [];
+  const run = appRun(m.runs, words, { os: "darwin", deps: { desk: fakeDesk(front), browser: async () => ({ app: "com.google.Chrome" }), resize: async (a) => undone.push(a), full: async () => ({ full: false, fills: false }), back: { leave: async (id) => { undone.push(id); return true; } }, fill: async (a) => { filled.push(a.id); return { ok: !!fill, key: "f11", ...(fill === "already" && { already: true }) }; }, show: async (a) => { shown.push(a.id); return { ok, now: ok ? a.name : "Escrcpy", ms: 2, launched: !a.running }; } } });
+  if (run) run.aim.press = () => async (id, key) => { keys.push(`${id} ${key}`); };
   await run?.closed;
-  return { run, shown, undone, filled, final: m.events.filter((e) => e.type === "final").at(-1) };
+  return { run, shown, undone, filled, keys, final: m.events.filter((e) => e.type === "final").at(-1) };
 }
 
 test("it brings the app up and says what the system shows", async () => {
@@ -72,4 +73,27 @@ test("an app's full screen is done by the program and said only when it is there
 test("退下 touches no app and no command bar", async () => {
   const r = await say(manager(), "退下吧");
   assert.deepEqual([r.shown, r.filled, r.undone, r.final.ok, r.final.text, r.final.tool_calls], [[], [], [], true, "好的。", 0]);
+});
+
+test("\"放大一点\" with no name fills the window of the app last worked in, or the one in front", async () => {
+  let m = manager();
+  await say(m, "打开谷歌浏览器");
+  const front = "com.google.Chrome";
+  let r = await say(m, "放大一点，现在太小了", { front });
+  assert.deepEqual([r.filled, r.final.ok, r.final.text], [["com.google.Chrome"], true, "已把Google Chrome全屏。"]);
+  for (const s of ["全屏", "再放大一点", "把它放大", "make it bigger", "Full screen, please"]) assert.deepEqual((await say(m, s, { front })).filled, ["com.google.Chrome"], s);
+  r = await say(m, "放大一点", { fill: "already", front });
+  assert.deepEqual([r.keys, r.final.text], [["com.google.Chrome cmd+="], "Google Chrome已经是全屏，我把网页放大了一级。"]);
+  r = await say(m, "全屏", { fill: "already", front });
+  assert.deepEqual([r.keys, r.final.text], [[], "已把Google Chrome全屏。"]);
+  assert.deepEqual((await say(m, "全屏")).filled, ["com.example.orca"], "the user has moved to another app");
+  assert.equal((await say(m, "全屏", { front: "com.apple.Terminal" })).final.ok, false, "never a terminal");
+  m = manager();
+  assert.deepEqual((await say(m, "放大一点")).filled, ["com.example.orca"], "nothing done yet: the app in front");
+  m.runs.appMemory.changed({ kind: "bar", change: "larger", steps: 1, run: "x" });
+  assert.equal((await say(m, "再放大一点")).run, null, "after the command bar's size the planner decides");
+});
+
+test("size words about something else go to the planner", () => {
+  for (const s of ["把字放大一点", "把命令栏放大一点", "把这张图片放大", "网页放大到 150%", "把音量调大一点", "大一点", "退出全屏", "全屏播放这个视频", "放大一点然后截图", "不对，放大一点"]) assert.equal(directTarget(s, APPS(), new AppMemory(), "darwin")?.focus, undefined, s);
 });

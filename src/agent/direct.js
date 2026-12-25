@@ -1,10 +1,10 @@
 // "打开欧卡", "切到微信", "把微信全屏", "bring Orca to the front" and nothing else: the program does it, with no planner. The name is
 // matched against the apps this computer has (apps/resolve.js), the app is brought to the front, and the answer says
 // what the system shows then. When two or three apps fit the name, it asks one question with their names, and the
-// next words may answer it. "退下" alone sends the command bar away and touches no app. Everything else (a name no app has, a longer request, a website) goes to the planner,
+// next words may answer it. "放大一点" and "全屏" with no name are about the app last worked in, or the one in front. "退下" alone sends the command bar away and touches no app. Everything else (a name no app has, a longer request, a website) goes to the planner,
 // which starts with the same list (aim.js).
 import { randomUUID } from "node:crypto";
-import { appRequest, fullRequest, isCorrection, isDismissal, mend, saysWeb } from "../apps/words.js";
+import { appRequest, fullRequest, isCorrection, isDismissal, mend, saysWeb, sizeRequest } from "../apps/words.js";
 import { findApp, norm, sameApp } from "../apps/resolve.js";
 import { knownHighRisk } from "../executor/highrisk.js";
 import { Aim, notFull, notShown, rejectLast } from "./aim.js";
@@ -13,6 +13,7 @@ import { withContext } from "./thread.js";
 
 const EXACT = new Set(["id", "name", "alias", "heard before"]);
 const isBrowser = (a) => (a.id.toLowerCase() in MAC_BROWSERS) || WIN_BROWSERS.some((b) => [a.id, a.image, a.path].some((x) => String(x ?? "").toLowerCase().endsWith(b)));
+const isKept = (a) => ["terminal", "password"].includes(knownHighRisk(a.id)?.kind ?? knownHighRisk(a.name)?.kind);
 const zhOf = (s) => /[\u3400-\u9fff]/.test(s);
 const ORDER = [/^(?:第?一个?|1|first|the first(?: one)?|前者)$/i, /^(?:第?二个?|2|second|the second(?: one)?|后者)$/i, /^(?:第?三个?|3|third|the third(?: one)?)$/i];
 
@@ -26,11 +27,13 @@ export function answerTo(text, q, os) {
   return findApp(s, q.apps, { os }).app ?? null;
 }
 
-/** {name, app | ask | browser, verb, correction} when these words are only an app to open, show or make full screen, {dismiss} for "退下", else null. */
+/** {name, app | ask | browser | focus, verb, correction} when these words are only an app to open, show or make full screen, {dismiss} for "退下", else null. */
 export function directTarget(text, list, memory, os) {
   if (isDismissal(text)) return { dismiss: true };
   const chosen = answerTo(text, memory.question, os);
   if (chosen) return { name: memory.question.said, app: chosen, verb: memory.question.verb, correction: false };
+  const size = sizeRequest(text);
+  if (size) return memory.changes.at(-1)?.kind === "bar" ? null : { focus: true, verb: "window", full: size.full }; // right after the command bar's size, it is the bar's again
   const asked = appRequest(text), r = asked?.only ? asked : fullRequest(text, os);
   if (!r?.only || !r.name || (saysWeb(text) && !/^(?:.*)浏览器|browser/i.test(r.name))) return null;
   // A correction is judged with the last pick ruled out; a copy of the memory keeps a refusal here without effect.
@@ -39,7 +42,7 @@ export function directTarget(text, list, memory, os) {
   if (f.ask) return { ...r, ask: f.ask };
   if (!f.app || f.how === "close name") return null;
   // A misheard word must not open a terminal or a password manager.
-  if ((!EXACT.has(f.how) || r.verb === "window") && ["terminal", "password"].includes(knownHighRisk(f.app.id)?.kind ?? knownHighRisk(f.app.name)?.kind)) return null;
+  if ((!EXACT.has(f.how) || r.verb === "window") && isKept(f.app)) return null;
   return { ...r, app: f.app };
 }
 function withoutLast(name, list, memory, os) {
@@ -83,18 +86,20 @@ export class DirectRun {
     if (g.dismiss) return end(true, zh ? "好的。" : "OK.");
     try {
       const last = this.memory.lastPick, wrong = isCorrection(this.instruction);
-      const [list, seen] = await Promise.all([this.rt.apps.list({ fresh: true }), wrong && aim.look()]);
+      const [list, seen] = await Promise.all([this.rt.apps.list({ fresh: true }), (wrong || g.focus) && aim.look()]);
       aim.sees(seen);
       aim.list = list;
       if (g.correction && last) rejectLast(this.memory, last, g.name, list, this.os);
-      const app = g.ask ? null : g.browser ? (await aim.find(g.name)).app : list.find((a) => sameApp(a, g.app)) ?? g.app;
+      const app = g.ask ? null : g.focus ? aim.focus : g.browser ? (await aim.find(g.name)).app : list.find((a) => sameApp(a, g.app)) ?? g.app;
       if (wrong) await aim.takeBack(mend(this.instruction), app);
       if (g.ask) {
         this.memory.ask(g.name, g.ask, g.verb);
         const names = g.ask.map((a) => a.name);
         return end(true, zh ? `你说的是${names.slice(0, -1).join("、")}还是${names.at(-1)}？` : `Do you mean ${names.slice(0, -1).join(", ")} or ${names.at(-1)}?`);
       }
+      if (g.focus && !app) return end(false, zh ? "没看到要放大的窗口。" : "There is no window to make larger.");
       if (!app) return end(false, zh ? "没找到默认浏览器。" : "No default browser was found.");
+      if (g.focus && isKept(app)) return end(false, notFull(app, zh));
       const args = { app: app.id };
       this.status("acting", "activate_app");
       this.emit({ type: "tool", name: "activate_app", args, state: "started" });
@@ -102,10 +107,10 @@ export class DirectRun {
       this.emit({ type: "tool", name: "activate_app", state: s.ok ? "done" : "failed", ms: s.ms, note: s.ok ? `ok: ${app.name} is in front` : "error: another app is still in front" });
       this.rt.log?.(`aim: direct ${app.id} ${s.ok ? "in front" : `not in front (now ${s.now})`} ${Date.now() - t0} ms`);
       this.rt.usage?.action?.({ tool: "open_app", app: app.id, ok: s.ok, at: t0, ms: Date.now() - t0, client: "agent" });
-      this.memory.picked(g.name, app);
+      if (g.name) this.memory.picked(g.name, app);
       if (!s.ok) return end(false, notShown(app, zh));
       this.memory.learn(g.name, app); this.memory.worked(app); this.memory.left(app);
-      if (g.verb === "window") return end(...await this.fill(app, zh));
+      if (g.verb === "window") return end(...await this.fill(app, zh, g));
       return end(true, zh ? `${s.launched ? "已打开" : "已切到"}${app.name}。` : `${app.name} is ${s.launched ? "open" : "in front"}.`);
     } catch (e) {
       if (this.ctl.signal.aborted) return end(false, zh ? "已停止。" : "Stopped.", "stopped");
@@ -115,11 +120,15 @@ export class DirectRun {
   }
 
   /** The app, in front now, fills the screen: [ok, the answer]. */
-  async fill(app, zh) {
+  async fill(app, zh, { focus, full } = {}) {
     this.emit({ type: "tool", name: "press_key", args: { app: app.id, key: this.os === "win32" ? "F11" : "ctrl+cmd+f" }, state: "started" });
     const t0 = Date.now(), r = await this.aim.fillWindow(app, isBrowser(app));
     this.emit({ type: "tool", name: "press_key", state: r.ok ? "done" : "failed", ms: Date.now() - t0, note: r.ok ? `ok: ${app.name} is full screen` : "error: the window does not fill the screen" });
     this.memory.left(app);
+    if (r.already && focus && !full && isBrowser(app)) { // full screen before these words: only the page can still grow
+      await this.aim.press()(app.id, this.os === "win32" ? "ctrl+=" : "cmd+=");
+      return [true, zh ? `${app.name}已经是全屏，我把网页放大了一级。` : `${app.name} is already full screen; I zoomed its page in one step.`];
+    }
     return r.ok ? [true, zh ? `已把${app.name}全屏。` : `${app.name} is full screen.`] : [false, notFull(app, zh)];
   }
 

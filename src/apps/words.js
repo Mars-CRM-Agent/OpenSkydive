@@ -120,3 +120,13 @@ export const namesBar = (text) => /命令栏|命令列|输入框|輸入框|输�
 export const onlyText = (text) => /字|文字|字体|字體|字号|\b(?:font|text)\b/i.test(String(text ?? "")) && !/窗口|屏|全屏|\b(?:window|screen)\b/i.test(String(text ?? ""));
 /** The user asks to put an app out of sight; "退下" and "go away" are said to the command bar. */
 export const asksAway = (text) => /隐藏|隱藏|最小化|收起|藏起来|回到桌面|显示桌面|\b(?:hide|minimi[sz]e|show (?:the )?desktop)\b/i.test(String(text ?? ""));
+
+const GROW = /^(?:(?:把|将)?(?:它|这个窗口|整个窗口|窗口|这个)|再|make (?:it|this|the window)|put (?:it|this) (?:in|into))*\s*(?:切换?|变|弄|调|改|设)?(?:成|到|为)?(?:放大|全屏|最大化|full ?screen|maximi[sz]e(?: (?:it|this|the window))?|bigger|larger)(?:显示|一点儿?|一些|点)?$/i;
+const SMALL = /^(?:这个|它|窗口|现在|还是|有点儿?|实在)*太?小$|^(?:it(?:'s| is) )?too small$/i;
+/** "放大一点，现在太小了", "全屏" and nothing else, with no app, page or command bar named: {full} is true when full screen itself was asked. */
+export function sizeRequest(text) {
+  const raw = String(text ?? "").trim();
+  if (!raw || raw.length > 40 || namesBar(raw) || aboutPage(raw) || isCorrection(raw) || LEAVE_FULL.test(raw)) return null;
+  const parts = raw.split(CLAUSE).map((p) => trim(p ?? "")).filter((s) => s && !FILLER.test(s));
+  return parts.some((s) => GROW.test(s)) && parts.every((s) => GROW.test(s) || SMALL.test(s)) ? { full: /全屏|最大化|full ?screen|maximi[sz]e/i.test(raw) } : null;
+}
