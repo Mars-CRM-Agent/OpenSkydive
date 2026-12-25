@@ -77,8 +77,8 @@ Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-; No [InstallDelete]: PrepareToInstall moves the previous install aside (SetAsidePrevious), so every upgrade
-; installs into an empty directory and files a newer version dropped do not linger.
+; No [InstallDelete]: PrepareToInstall moves the previous install aside (SetAside.iss), so an upgrade
+; installs into an empty directory and still replaces service\ and runtime\ whole.
 
 [Icons]
 Name: "{userprograms}\OpenSkydive"; Filename: "{app}\OpenSkydive.exe"
@@ -102,11 +102,6 @@ Filename: "{app}\OpenSkydive.exe"; Parameters: "--after-update"; Flags: nowait; 
 Type: filesandordirs; Name: "{app}"
 
 [Code]
-var
-  // Where SetAsidePrevious moved the previous install, and whether this run installed completely.
-  AppDir, PreviousDir: String;
-  InstallDone: Boolean;
-
 function RelaunchAfterSilent: Boolean;
 begin
   Result := WizardSilent and (Pos('/RELAUNCH', Uppercase(GetCmdTail)) > 0);
@@ -189,71 +184,19 @@ begin
   Exec(Exe, '--after-update', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
-// Inno's rollback neither restores the files it overwrote nor brings back what it deleted, so an install that
-// fails halfway (a file locked after the check above, a full disk, Cancel during copying) would leave a mix of
-// versions with no runtime or service. Instead the previous install is renamed to <app>.previous (a rename
-// succeeds while an image in it runs, and fails only on an open handle) and Setup writes into an empty
-// directory; DeinitializeSetup puts the previous install back unless this run completed.
-function SetAsidePrevious(Dir: String): String;
-var
-  Target: String;
-begin
-  Result := '';
-  AppDir := RemoveBackslashUnlessRoot(Dir);
-  if not DirExists(AppDir) then Exit;
-  Target := AppDir + '.previous';
-  if DirExists(Target) then DelTree(Target, True, True, True);
-  if DirExists(Target) then Target := AppDir + '.previous-' + GetDateTimeString('yyyymmddhhnnss', #0, #0);
-  if not RenameFile(AppDir, Target) then
-  begin
-    Log('SetAsidePrevious: could not move ' + AppDir + ' to ' + Target);
-    Result := SetupMessage(msgErrorCloseApplications);
-    Exit;
-  end;
-  PreviousDir := Target;
-  Log('SetAsidePrevious: moved the previous install to ' + Target);
-end;
-
-procedure RestorePrevious;
-var
-  Failed: String;
-begin
-  if (PreviousDir = '') or InstallDone then Exit;
-  if DirExists(AppDir) then DelTree(AppDir, True, True, True);
-  if DirExists(AppDir) then
-  begin
-    Failed := AppDir + '.failed-' + GetDateTimeString('yyyymmddhhnnss', #0, #0);
-    if not RenameFile(AppDir, Failed) then
-    begin
-      Log('RestorePrevious: ' + AppDir + ' is still in use; the previous install stays in ' + PreviousDir);
-      Exit;
-    end;
-  end;
-  if RenameFile(PreviousDir, AppDir) then
-  begin
-    Log('RestorePrevious: put the previous install back in ' + AppDir);
-    PreviousDir := '';
-    RelaunchExistingIfSilent;
-  end
-  else
-    Log('RestorePrevious: could not move ' + PreviousDir + ' back');
-end;
+#include "SetAside.iss"
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := StopInstalledProcesses(ExpandConstant('{app}'));
+  if Result = '' then Result := RecoverPrevious(ExpandConstant('{app}'));
   if Result = '' then Result := SetAsidePrevious(ExpandConstant('{app}'));
   if Result <> '' then RelaunchExistingIfSilent;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and (PreviousDir <> '') then
-  begin
-    InstallDone := True;
-    DelTree(PreviousDir, True, True, True);
-    if DirExists(PreviousDir) then Log('Could not remove ' + PreviousDir + ' (a file in it is in use)');
-  end;
+  if CurStep = ssPostInstall then FinishSetAside;
 end;
 
 procedure DeinitializeSetup;
@@ -266,7 +209,8 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     StopInstalledProcesses(ExpandConstant('{app}'));
-    DelTree(ExpandConstant('{app}') + '.previous', True, True, True);
+    StopInstalledProcesses(PreviousOf(ExpandConstant('{app}')));
+    DelTree(PreviousOf(ExpandConstant('{app}')), True, True, True);
     // The app writes these itself (Settings > Start at Login, first launch), so remove them even when the
     // installer did not create them.
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'OpenSkydive');

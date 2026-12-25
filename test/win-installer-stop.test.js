@@ -30,7 +30,7 @@ function extractStopScript(dir, statusFile) {
 
 test("OpenSkydive.iss: StopInstalledProcesses scopes by install dir, checks file locks, uses built-in message and relaunches on silent abort", () => {
   const iss = readFileSync(issPath, "utf8");
-  assert.match(iss, /function PrepareToInstall\(var NeedsRestart: Boolean\): String;\s*begin\s*Result := StopInstalledProcesses\(ExpandConstant\('\{app\}'\)\);\s*if Result = '' then Result := SetAsidePrevious\(ExpandConstant\('\{app\}'\)\);\s*if Result <> '' then RelaunchExistingIfSilent;\s*end;/);
+  assert.match(iss, /function PrepareToInstall\(var NeedsRestart: Boolean\): String;\s*begin\s*Result := StopInstalledProcesses\(ExpandConstant\('\{app\}'\)\);\s*if Result = '' then Result := RecoverPrevious\(ExpandConstant\('\{app\}'\)\);\s*if Result = '' then Result := SetAsidePrevious\(ExpandConstant\('\{app\}'\)\);\s*if Result <> '' then RelaunchExistingIfSilent;\s*end;/);
   assert.match(iss, /SetupMessage\(msgErrorCloseApplications\)/, "must use Inno Setup built-in localized message");
   assert.match(iss, /Exec\(Exe, '--after-update',/, "must relaunch existing app with --after-update when silent update aborts");
   const ps = extractStopScript("C:\\FakeInstall\\", "C:\\Temp\\status.txt");
@@ -72,7 +72,10 @@ test("OpenSkydive.iss: stops lingering install-dir processes, leaves other dirs 
 
     // 2. When a file in installDir stays locked by an outside process, script fails with exit 42 and writes status.
     const psLocker = spawn(psExe, ["-NoProfile", "-NonInteractive", "-Command",
-      `$f = [IO.File]::Open('${instExe}', 'Open', 'ReadWrite', 'None'); Write-Output 'LOCKED'; Start-Sleep 30; $f.Dispose()`],
+      // The image of the process stopped above stays mapped for a moment, so an open right away can fail; a failed
+      // open used to print LOCKED anyway and leave the file unlocked. Retry, print LOCKED only while it holds, and hold
+      // it past the script's 10 rounds, which take seconds each on a PC with many processes.
+      `$f = $null; for ($i = 0; $i -lt 50 -and -not $f; $i++) { try { $f = [IO.File]::Open('${instExe}', 'Open', 'ReadWrite', 'None') } catch { Start-Sleep -Milliseconds 100 } }; if (-not $f) { exit 3 }; Write-Output 'LOCKED'; Start-Sleep 180; $f.Dispose()`],
       { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
     children.push(psLocker);
     await new Promise((ok, fail) => {
