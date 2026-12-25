@@ -3,6 +3,18 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.56](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.56) - 2026-12-25
+
+### Fixed
+
+- WeChat on macOS: when WeChat blocks screenshots, OpenSkydive now types and sends in the chat's own window instead of guessing in the main window, and tells you how to go on rather than stopping. (#249)
+- Windows: asking OpenSkydive to look at the Desktop, the taskbar or File Explorer no longer hangs for about 37 seconds, and each one opens the right window. (#244)
+
+### Changes
+
+- Not signed in and a task on free credits fails? The result card now says so, explains that signed-in accounts get credits back for unfinished tasks (and new accounts get a 30-day, 2,000-credit trial), and offers a Sign in button, on macOS and Windows. (#229)
+- macOS: the WorkBuddy card in Connected Agents now points to the right settings file when only the mainland China edition of WorkBuddy is installed. (#248)
+
 ## [v0.1.55](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.55) - 2026-12-25
 
 ### New

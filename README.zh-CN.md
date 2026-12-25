@@ -424,6 +424,7 @@ HTTP API、事件、agent 设置与多目标定位详见 [docs/built-in-agent.md
 
 - [复现 README 演示](docs/reproduce-demos.md) — 安装步骤、提示词与五鼠标 Excel 脚本
 - [基准测试与方法](docs/benchmarks.md) — 全部公开数据、原始结果与复现命令
+- [Windows 桌面测试](docs/desk-tests.md) — 在 Windows 测试机上驱动真实应用的测试模板：步骤清单、检查、桌面锁、上报
 - [内置 agent 与 HTTP API](docs/built-in-agent.md) — `/agent`、`/agent/steer`、`/agent/stop`、SSE 事件与实时画面
 - [任务 API（`POST /agent/task`）](docs/agent-task.md) — 带权限范围与确认门控的多步骤任务
 - [视觉模型配置](docs/models.md) — 本地 Qwen4、Ollama、LM Studio、OpenRouter 与坐标约定
