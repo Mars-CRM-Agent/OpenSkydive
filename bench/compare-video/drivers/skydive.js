@@ -15,7 +15,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { StopError, clearPause, pausedAgain } from "./skydive-pause.js";
-import { CHATGPT, SKYDIVE, appVersion, closeSkydive, setSkydive } from "./common.js";
+import { CHATGPT, SKYDIVE, appVersion, chatgptWindows, closeSkydive, setSkydive } from "./common.js";
 import { screenText, showsTyped } from "../lib/ax.js";
 import { RECT } from "../lib/clean.js";
 import { activate, frontApp, isRunning, quit, setWindowFrame, windowFrame, windows } from "../lib/mac.js";
@@ -25,9 +25,15 @@ const APP = join(homedir(), ".codex", "skydive", "Skydive.app");
 // Skydive's recent prompts, newest first (its own defaults).
 // The ChatGPT composer's text: typing that lands there instead of in Skydive's launcher would be
 // sent to ChatGPT by Return (it was, twice, on 2026-12-17), so it is read before and after typing.
+// Read per window of the desktop app: `--app ChatGPT` is ambiguous when a web app of the same name runs, so the
+// lookup failed on some reads and not others, and the composer looked changed (test MacBook Pro, 2026-12-25).
 const composer = async () => {
-  const found = JSON.parse(await run("agent-desktop", ["find", "--app", "ChatGPT", "--role", "textarea"], { timeout: 30000 }).catch(() => "{}"));
-  return found?.data?.matches?.map((m) => m.value ?? "").join("|") ?? "";
+  const out = [];
+  for (const id of await chatgptWindows().catch(() => [])) {
+    const found = JSON.parse(await run("agent-desktop", ["find", "--window-id", id, "--role", "textarea"], { timeout: 30000 }).catch(() => "{}"));
+    out.push(...(found?.data?.matches ?? []).map((m) => m.value ?? ""));
+  }
+  return out.join("|");
 };
 const history = async () => {
   const out = await run("defaults", ["read", SKYDIVE, "skydive.launcherHistory"]).catch(() => "");

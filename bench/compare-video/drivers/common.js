@@ -37,7 +37,7 @@ export async function closeOsdBar() {
 // read "Open Skydive" while the launcher was on screen), so the launcher window decides.
 // A Safari web app named ChatGPT (~/Applications/ChatGPT.app) makes `--app ChatGPT` ambiguous, and the
 // desktop app keeps hidden windows too, so the button is looked up per window of the desktop app's process.
-async function chatgptWindows() {
+export async function chatgptWindows() {
   const pids = new Set(String(await tryRun("pgrep", ["-f", "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT"]) ?? "").split(/\s+/).filter(Boolean).map(Number));
   const list = JSON.parse(await run("agent-desktop", ["list-windows", "--app", "ChatGPT"], { timeout: 30000 }));
   return (list?.data ?? []).filter((w) => pids.has(w.pid)).map((w) => w.id);
@@ -59,7 +59,10 @@ async function toggleSkydive() {
 export async function setSkydive(open) {
   const want = async () => { const w = await skydiveLauncher(); return open ? w : !w; };
   if (await want()) return skydiveLauncher();
-  await toggleSkydive();
+  // After a batch the ChatGPT window can lose its Skydive button (measured on the test MacBook Pro
+  // 2026-12-25); quitting the Skydive helper closes its launcher, so a close does that instead.
+  const toggled = await toggleSkydive().catch((e) => { if (open) throw e; return false; });
+  if (!toggled && (await isRunning(SKYDIVE))) await quit(SKYDIVE);
   if (!(await until(want, { timeout: 5000 }))) throw new Error(`Skydive launcher did not ${open ? "open" : "close"}`);
   return skydiveLauncher();
 }

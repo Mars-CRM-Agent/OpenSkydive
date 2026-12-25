@@ -62,6 +62,14 @@ export async function showList(id) {
     for (let t = 0; t < 10 && !(await windowFrame(APP)); t++) await sleep(500);
     await applescript(`tell application id ${asq(APP)} to show list id ${asq(id)}`, 30000).catch(() => {});
   }
+  if (!(await windowFrame(APP))) {
+    // Last resort: open it in front once (takes run with FOCUS_STEAL_OK), then hide it again; seen with
+    // reminder last in a batch on the test MacBook Pro, 2026-12-25.
+    await sh("open", ["-b", APP]).catch(() => {});
+    for (let t = 0; t < 10 && !(await windowFrame(APP)); t++) await sleep(500);
+    await applescript(`tell application id ${asq(APP)} to show list id ${asq(id)}`, 30000).catch(() => {});
+    await applescript(`tell application "System Events" to set visible of (${PROC}) to false`).catch(() => {});
+  }
   if (!(await windowFrame(APP))) throw new Error("Reminders shows no window");
   await applescript(`tell application "System Events" to set visible of (${PROC}) to true`).catch(() => {});
   await applescript(`tell application id ${asq(APP)} to activate`).catch(() => {});
