@@ -79,13 +79,14 @@ export function readEvent(line, state) {
 
 // One claude session: start-up turn, then the channel stream. Resolves with claude's exit code.
 export async function session({ bin, args, base, headers, log, version, port, cwd, track = () => {} }) {
+  const state0 = {};
   const bridge = randomUUID();
   const ctl = new AbortController();
   const child = spawn(bin, args, { cwd, env: { ...process.env, OPENSKYDIVE_PORT: String(port) }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, shell: /\.cmd$/i.test(bin) });
-  track(child);
+  track(child, state0);
   const exited = new Promise((ok) => child.once("exit", (code) => { ctl.abort(); ok(code ?? 0); }));
   child.once("error", (e) => { log(`claude: ${e.message}`); ctl.abort(); });
-  const state = {};
+  const state = state0;
   let ready;
   const isReady = new Promise((ok) => { ready = ok; });
   let buf = "";
@@ -150,8 +151,10 @@ export async function launchHeadless(extra = [], { env = process.env, log = (m) 
   let delay = 2000;
   for (;;) {
     const t0 = Date.now();
-    const code = await session({ bin, args, base, headers, log, version, port, cwd: dir, track: (c) => { current = c; } });
-    delay = Date.now() - t0 > 60_000 ? 2000 : Math.min(delay * 2, 60_000);
+    let state = {};
+    const code = await session({ bin, args, base, headers, log, version, port, cwd: dir, track: (c, s) => { current = c; state = s; } });
+    // A session that got ready worked: the next one starts soon. Repeated failures back off up to a minute.
+    delay = state.ready || Date.now() - t0 > 60_000 ? 2000 : Math.min(delay * 2, 60_000);
     log(`claude exited (${code}); starting a new session in ${delay / 1000} s`);
     await new Promise((ok) => setTimeout(ok, delay));
   }

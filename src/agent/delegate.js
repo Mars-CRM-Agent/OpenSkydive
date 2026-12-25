@@ -59,8 +59,10 @@ export class DelegateRun {
       if (after) await after.catch(() => {});
       if (this.result) return;
       const fresh = this.joinThread();
-      // Wait for a bridge only when one dropped lately (a restart); with none, say so at once.
-      if (!this.hub.attached() && this.hub.lastDetach) await this.hub.waitAttach();
+      // Wait for a bridge only when one dropped lately (a restart), or a Claude Code the service runs is starting
+      // again (a new session takes seconds); with none, say so at once.
+      const starting = this.hub.runs?.claude?.running?.();
+      if (!this.hub.attached() && (this.hub.lastDetach || starting)) await this.hub.waitAttach(starting ? 30000 : undefined);
       if (this.result) return;
       this.status("planning", this.hub.label());
       if (!this.hub.sendTask(this, fresh)) return this.noAgent();

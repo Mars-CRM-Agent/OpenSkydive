@@ -131,7 +131,8 @@ export class Channel {
   async orphaned() {
     const run = this.runs.active;
     if (!(run instanceof DelegateRun) || run.result) return;
-    if (!(await this.waitAttach())) run.finish(false, "The MCP agent disconnected before finishing the task.", "error");
+    const back = this.runs.claude?.running?.() ? await this.runs.claude.resume(run) : await this.waitAttach();
+    if (!back && !run.result) run.finish(false, "The MCP agent disconnected before finishing the task.", "error");
   }
 
   label() {

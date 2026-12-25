@@ -13,6 +13,7 @@ import { claudeBin } from "../channel/claude-headless.js";
 
 const BIN = resolve(fileURLToPath(new URL("../../bin/openskydive.js", import.meta.url)));
 export const ATTACH_MS = 120_000;
+const RESUME_MS = 30000; // a new session: start-up turn plus attach, about 4 s; more on a cold start
 export const isClaude = (b) => /claude/i.test(b?.client ?? "");
 
 const run = (bin, args, ms = 15_000) => new Promise((ok) => {
@@ -87,6 +88,18 @@ export class ClaudeDecider {
     this.stop();
     for (let i = 0; old && i < 50 && this.channel.bridges.includes(old); i++) await new Promise((ok) => setTimeout(ok, 100));
     return this.ensure({ wait });
+  }
+
+  // The session it runs died during a task: a new one starts in seconds with no memory of it, so the task is
+  // sent again, whole (fresh), once it attaches. False when nothing came back in time.
+  async resume(run) {
+    if (!this.running()) return false;
+    const b = await this.channel.waitAttach(RESUME_MS);
+    if (!b || run.result) return !!b;
+    this.log?.(`claude decider: task ${run.id} sent again to the new session`);
+    if (!this.channel.sendTask(run, true)) return false;
+    run.arm?.();
+    return true;
   }
 
   stop() {
