@@ -55,7 +55,7 @@ export async function refuse(aim, name, args, { known }) {
   if (name === "resize_bar") {
     const f = aim.focus, again = aim.memory.changes.at(-1)?.kind === "bar" && !isCorrection(aim.said);
     if (!f || namesBar(aim.said) || again || (onlyText(aim.said) && !aim.memory.lastApp)) return null;
-    return `the user did not name the command bar, so they mean ${f.name} (${f.id}). ${onlyText(aim.said) ? "Zoom its page" : "Make its window fill the screen"} with press_key on that app; do not touch the command bar`;
+    return `the user did not name the command bar, so they mean ${aim.tell(f).name} (${aim.tell(f).id}). ${onlyText(aim.said) ? "Zoom its page" : "Make its window fill the screen"} with press_key on that app; do not touch the command bar`;
   }
   if (id && !generic && !app && !(await known(id))) return unknownApp(aim, id);
   if (name === "open_app" && (args.url || args.search)) return strayWeb(aim, args);
@@ -65,7 +65,7 @@ export async function refuse(aim, name, args, { known }) {
   if (keys.some((k) => isAwayKey(k, aim.os)) && !asksAway(aim.said)) return `the user did not ask to hide or minimize ${app.name}. "退下" or "go away" is said to the command bar only`;
   if (keys.some((k) => isFullKey(k, aim.os))) {
     const want = aim.request?.app ?? aim.focus;
-    if (want && !sameApp(want, app) && !mentioned(aim, app)) return `full screen is for ${want.name} (${want.id}), the app the user means, not for ${app.name}. Call press_key again with app "${want.id}"`;
+    if (want && !sameApp(want, app) && !mentioned(aim, app)) return `full screen is for ${aim.tell(want).name} (${aim.tell(want).id}), the app the user means, not for ${app.name}. Call press_key again with app "${aim.tell(want).id}"`;
   }
   return null;
 }

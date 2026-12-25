@@ -94,11 +94,11 @@ export class DirectRun {
       this.status("acting", "activate_app");
       this.emit({ type: "tool", name: "activate_app", args, state: "started" });
       const s = await this.rt.run(() => aim.show(app, { signal: this.ctl.signal }), { reset: false, exclusive: true, label: `OpenSkydive show ${app.name} (foreground)` });
-      this.emit({ type: "tool", name: "activate_app", state: s.ok ? "done" : "failed", ms: s.ms, note: s.ok ? `ok: ${app.name} is in front` : `error: ${s.now ?? "another app"} is in front` });
+      this.emit({ type: "tool", name: "activate_app", state: s.ok ? "done" : "failed", ms: s.ms, note: s.ok ? `ok: ${app.name} is in front` : "error: another app is still in front" });
       this.rt.log?.(`aim: direct ${app.id} ${s.ok ? "in front" : `not in front (now ${s.now})`} ${Date.now() - t0} ms`);
       this.rt.usage?.action?.({ tool: "open_app", app: app.id, ok: s.ok, at: t0, ms: Date.now() - t0, client: "agent" });
       this.memory.picked(g.name, app);
-      if (!s.ok) return end(false, notShown(app, s.now, zh));
+      if (!s.ok) return end(false, notShown(app, zh));
       this.memory.learn(g.name, app); this.memory.worked(app); this.memory.left(app);
       return end(true, zh ? `${s.launched ? "已打开" : "已切到"}${app.name}。` : `${app.name} is ${s.launched ? "open" : "in front"}.`);
     } catch (e) {

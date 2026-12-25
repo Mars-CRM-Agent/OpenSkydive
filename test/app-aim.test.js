@@ -1,5 +1,5 @@
-// A run the user starts: real apps only, the front app read back, corrections taken back, and what is on
-// the screen (src/agent/aim.js, aim-rules.js, projection.js dropDesk). Every app and window is made up.
+// A run the user starts: real apps only, the front app read back, and corrections taken back
+// (src/agent/aim.js, aim-rules.js). Every app and window is made up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fakeLLM, text, call, finish, FakeExecutor } from "./fake-llm.js";
@@ -8,8 +8,6 @@ import { AgentRun } from "../src/agent/loop.js";
 import { Engine } from "../src/engine.js";
 import { aimRun } from "../src/agent/aim.js";
 import { AppMemory } from "../src/apps/memory.js";
-import { DESK_DROPPED, meta } from "../src/agent/projection.js";
-import { transcript } from "../src/agent/observer.js";
 import { Thread } from "../src/agent/thread.js";
 import { APPS, fakeDesk, inventory } from "./fake-apps.js";
 
@@ -29,22 +27,22 @@ async function go(turns, instruction, { desk = fakeDesk(), memory = new AppMemor
 }
 const results = (req) => req.messages.filter((m) => m.role === "tool").map((m) => m.content).join("\n");
 
-test("a task starts with what is on the screen, and hears of it again only when another app is in front", async () => {
-  const same = await go([use("observe", { app: "com.example.orca" }), use("observe", { app: "com.example.orca" }, "c2"), say("Done.")], "看看这个窗口写了什么");
-  assert.equal(same.desk.looks, 1); assert.match(JSON.stringify(same.llm.requests[0].messages), /Screen now: in front: com\.example\.orca/);
-  const moved = await go([use("activate_app", { app: "com.tencent.xinWeChat" }), use("observe", { app: "com.tencent.xinWeChat" }, "c2"), say("Done.")], "切到微信，再看看上面写了什么");
-  const now = JSON.stringify(moved.llm.requests[1].messages);
-  assert.match(now, /in front: com\.tencent\.xinWeChat/); assert.doesNotMatch(now, /in front: com\.example\.orca/, "never the old list beside the new one");
+test("the planner is never told which app is in front or running, only the one the words name", async () => {
+  const seen = (llm) => JSON.stringify(llm.requests.map((r) => r.messages.filter((m) => m.role !== "system")));
+  const none = await go([say("Done.")], "看看这个窗口写了什么", { desk: fakeDesk("org.example.escrcpy") });
+  assert.match(seen(none.llm), /the app the user has in front: use app \\"front\\"/);
+  assert.doesNotMatch(seen(none.llm), /escrcpy|xinWeChat|Chrome|Orca/i);
+  const named = await go([say("Done.")], "切到微信看看");
+  assert.match(seen(named.llm), /com\.tencent\.xinWeChat/); assert.doesNotMatch(seen(named.llm), /escrcpy|Chrome|Orca/i);
 });
 
-test("window titles leave the conversation when the run ends, however it ends", async () => {
-  for (const turns of [[say("Done.")], [{ status: 500 }]]) {
-    const { thread } = await go(turns, "看看屏幕").catch((e) => { throw e; });
-    const desk = thread.log.filter((m) => meta(m).kind === "desk");
-    assert.ok(desk.length && desk.every((m) => m.content === DESK_DROPPED));
-    assert.doesNotMatch(JSON.stringify(thread.log), /secret title|data:image/);
-    assert.doesNotMatch(transcript(thread.log, 0, thread.log.length), /secret title|no longer kept/);
-  }
+test("app \"front\" in a call is the app the user has in front", async () => {
+  const done = await go([use("press_key", { app: "front", key: "cmd+f" }), say("Done.")], "在这里搜索一下", { desk: fakeDesk("com.google.Chrome") });
+  assert.match(results(done.llm.requests[1]), /^ok/m);
+  assert.equal(done.memory.lastApp?.id, "com.google.Chrome");
+  const full = await go([use("press_key", { app: "com.example.orca", key: "ctrl+cmd+f" }), say("Done.")], "放大一点，现在太小了", { desk: fakeDesk("org.example.escrcpy") });
+  assert.match(results(full.llm.requests[1]), /full screen is for the app the user has in front \(front\)/);
+  assert.doesNotMatch(results(full.llm.requests[1]), /escrcpy/i);
 });
 
 test("a made-up app id gets the real one, and nothing is opened", async () => {
@@ -63,7 +61,7 @@ test("another app than the one named is refused, and so is a guessed website", a
 
 test("an app that did not come to the front is never told as done", async () => {
   const { res, llm } = await go([use("activate_app", { app: "com.tencent.xinWeChat" }), say("已切到微信。")], "切到微信", { front: false });
-  assert.match(results(llm.requests[1]), /^error: 微信 did not come to the front; Escrcpy is in front/m);
+  assert.match(results(llm.requests[1]), /^error: 微信 did not come to the front; another app is still there/m);
   assert.equal(res.ok, false); assert.match(res.text, /没能把微信切到最前面/);
 });
 

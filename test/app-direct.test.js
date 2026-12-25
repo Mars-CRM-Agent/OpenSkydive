@@ -24,7 +24,7 @@ test("it brings the app up and says what the system shows", async () => {
   r = await say(m, "打开备忘录");
   assert.deepEqual([r.shown, r.final.text], [["com.apple.Notes"], "已打开备忘录。"]);
   r = await say(m, "切到微信", { ok: false });
-  assert.deepEqual([r.final.ok, r.final.text], [false, "没能把微信切到最前面，现在最前面的是Escrcpy。"]);
+  assert.deepEqual([r.final.ok, r.final.text], [false, "没能把微信切到最前面。"]);
 });
 
 test("the same name finds the same app the sixth time", async () => {
