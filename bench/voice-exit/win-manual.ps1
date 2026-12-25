@@ -11,7 +11,7 @@
 # -StubPlanner runs the tasks on stub-planner.js instead of the account's model, for a machine with no signed-in account.
 #   powershell -File win-manual.ps1 -Checkout C:\src\osd-exit -Out r.json [-Reps 1] [-Cases running/stopkey,...] [-StubPlanner]
 param([Parameter(Mandatory)] [string] $Checkout, [Parameter(Mandatory)] [string] $Out, [string] $Label = "after",
-  [int] $Port = 18942, [int] $Reps = 1, [string] $Cases = "", [switch] $StubPlanner)
+  [int] $Port = 18942, [int] $Reps = 1, [string] $Cases = "", [switch] $StubPlanner, [int] $GpuLimit = 64)
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "winkeys.ps1"); . (Join-Path $PSScriptRoot "wins.ps1")
 $exe = Join-Path $Checkout "app-win\build\OpenSkydive.exe"
@@ -56,7 +56,7 @@ $NA = @{ "running/esc" = "the bar is collapsed into RunBadge, so no OpenSkydive 
 function One($state, $control, $rep) {
   EnsureService
   Get-Process CalculatorApp -ErrorAction SilentlyContinue | Stop-Process -Force
-  Start-Process calc.exe; Start-Sleep -Milliseconds 1500
+  if (-not $StubPlanner) { Start-Process calc.exe; Start-Sleep -Milliseconds 1500 } # the stub planner acts on nothing: no extra window
   $appDir = Join-Path $work "app-$state-$control-$rep"; New-Item -ItemType Directory -Force $appDir | Out-Null
   [IO.File]::WriteAllText((Join-Path $appDir "app-settings.json"), ($prefs | ConvertTo-Json -Depth 20))
   $offset = (Get-Item $svcLog).Length
@@ -104,6 +104,8 @@ $results = @()
 foreach ($rep in 1..$Reps) { foreach ($state in "listening", "running", "steering") { foreach ($control in $CONTROLS.Keys) {
   $id = "$state/$control"
   if ($Cases -and -not ($Cases.Split(",") -contains $id)) { continue }
+  if ($gpuStop) { continue }
+  $gpu = Gpu-Apps; if ($gpu -ge $GpuLimit) { $gpuStop = $true; Write-Host "STOP: $gpu processes on the GPU (limit $GpuLimit), no more windows opened"; continue }
   if ($NA[$id]) { if ($rep -eq 1) { $results += [pscustomobject]@{ label = $Label; state = $state; control = $control; na = $NA[$id] } }; continue }
   $r = One $state $control $rep; if (-not $r.valid -and -not $r.blocked) { $r = One $state $control $rep }; $results += $r
   Write-Host ("$Label $id #$rep : " + $(if ($r.blocked) { "BLOCKED" } elseif (-not $r.valid) { "INVALID" } elseif ($r.ok) { "PASS" } else { "FAIL" }) + " mic-off $($r.micOffMs) ms, run $($r.run.last) $($r.run.endMs) tools-after $($r.run.toolsAfter), bar $($r.bar), reopen $($r.reopened) | $($r.pressed)")

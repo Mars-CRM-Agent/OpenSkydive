@@ -14,7 +14,7 @@ param(
   # A speech engine other than the signed-in default, e.g. local:x-asr-zh-en with -VoiceDir holding that model
   [string] $Engine = "", [string] $VoiceDir = "", [int] $FirstRep = 1,
   # Tasks run on stub-planner.js (wins.ps1 Use-StubPlanner) instead of the account's model: for a machine signed out
-  [switch] $StubPlanner
+  [switch] $StubPlanner, [int] $GpuLimit = 64
 )
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "wins.ps1")
@@ -53,7 +53,8 @@ if ($Engine) { $prefs.SpeechEngine = $Engine }
 function RunCase($c, $rep) {
   EnsureService
   Get-Process CalculatorApp -ErrorAction SilentlyContinue | Stop-Process -Force
-  Start-Process calc.exe; Start-Sleep -Milliseconds 1500 # what a mistaken "退出" as a task would act on: harmless
+  # what a mistaken "退出" as a task would act on: harmless; the stub planner acts on nothing, so no extra window then
+  if (-not $StubPlanner) { Start-Process calc.exe; Start-Sleep -Milliseconds 1500 }
   $appDir = Join-Path $work "app-$($c.id)-$rep"; New-Item -ItemType Directory -Force $appDir | Out-Null
   $prefs.SpeakReplies = [bool]$c.speak
   [IO.File]::WriteAllText((Join-Path $appDir "app-settings.json"), ($prefs | ConvertTo-Json -Depth 20))
@@ -91,6 +92,8 @@ function RunCase($c, $rep) {
 $results = @()
 foreach ($rep in $FirstRep..($FirstRep + $Reps - 1)) {
   foreach ($c in $manifest) {
+    if ($gpuStop) { continue }
+    $gpu = Gpu-Apps; if ($gpu -ge $GpuLimit) { $gpuStop = $true; Write-Host "STOP: $gpu processes on the GPU (limit $GpuLimit), no more windows opened"; continue }
     if ($Cases -and -not ($Cases.Split(",") -contains $c.id)) { continue }
     if ($c.offline) { continue } # needs its own service with a closed cloud address: covered on macOS
     $r = RunCase $c $rep

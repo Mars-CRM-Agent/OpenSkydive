@@ -31,7 +31,9 @@ const LAUNCHER = ["key", "37", String(0xe0000)], STOPKEY = ["key", "40", String(
 const press = (a) => sh(keys, a);
 
 const CONTROLS = {
-  button: (pid, state) => press(["click", pid, state === "running" ? "Stop" : "Stop voice mode"]), // RunBadge's, or the listening bar's
+  // RunBadge's; the bar's while a task runs ("Stop (Esc)" since the fix, the voice button before it); the listening bar's.
+  button: (pid, state) => state === "running" ? press(["click", pid, "Stop"])
+    : (state === "steering" && press(["click", pid, "Stop (Esc)"])) || press(["click", pid, "Stop voice mode"]),
   esc: () => press(["key", "53"]),
   stopkey: () => press(STOPKEY),
   menu: (pid) => press(["menu", pid, "Stop"]),

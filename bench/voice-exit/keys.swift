@@ -61,10 +61,14 @@ case "click":
 case "menu":
     let app = AXUIElementCreateApplication(pid_t(a[2])!)
     guard let bar: AXUIElement = attr(app, kAXExtrasMenuBarAttribute), let item = children(bar).first else { print("no status item"); exit(1) }
-    AXUIElementPerformAction(item, kAXPressAction as CFString)
-    usleep(400_000)
-    var stack = children(item), hit: AXUIElement?
-    while let e = stack.popLast(), hit == nil { if (attr(e, kAXTitleAttribute) as String?)?.hasPrefix(a[3]) == true { hit = e } else { stack.append(contentsOf: children(e)) } }
+    // The menu is filled when it opens (menuNeedsUpdate): look for the item for up to 2 s, opening it again once.
+    var hit: AXUIElement?
+    for attempt in 0..<20 where hit == nil {
+        if attempt == 0 || attempt == 10 { AXUIElementPerformAction(item, kAXPressAction as CFString) }
+        usleep(100_000)
+        var stack = children(item)
+        while let e = stack.popLast(), hit == nil { if (attr(e, kAXTitleAttribute) as String?)?.hasPrefix(a[3]) == true { hit = e } else { stack.append(contentsOf: children(e)) } }
+    }
     guard let hit else { print("no menu item \(a[3])"); post(CGEvent(keyboardEventSource: src, virtualKey: 53, keyDown: true)); exit(1) }
     AXUIElementPerformAction(hit, kAXPressAction as CFString)
     print("chose \(attr(hit, kAXTitleAttribute) as String? ?? "")")

@@ -34,3 +34,7 @@ function Use-StubPlanner([string] $node, [int] $port, [string] $dir) {
   $env:OPENSKYDIVE_CONFIG = $cfg; $env:OPENSKYDIVE_PROVIDER = "bench-stub"
   $p
 }
+
+# Processes on the GPU. Near 67 on the ROG every new window program crashed at start in dwmcorei.dll (0x8898008d,
+# 2026-12-25), so a batch stops opening windows at $limit.
+function Gpu-Apps { try { @(nvidia-smi --query-compute-apps=pid --format=csv,noheader | Where-Object { $_.Trim() }).Count } catch { 0 } }
