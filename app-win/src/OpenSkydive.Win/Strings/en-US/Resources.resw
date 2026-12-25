@@ -411,6 +411,8 @@
   <data name="Voice_DoubaoKeyPlaceholder" xml:space="preserve"><value>API Key or Access Token</value></data>
   <data name="Voice_DoubaoSaved" xml:space="preserve"><value>Key saved in Windows Credential Manager. Speech uses Doubao streaming ASR 2.0 with dual-pass correction and semantic smoothing.</value></data>
   <data name="Voice_DoubaoHelp" xml:space="preserve"><value>From the Volcengine speech console: paste an API Key (leave App ID blank), or enter the legacy console's App ID and Access Token. Speech is sent to Volcengine.</value></data>
+  <data name="Voice_DoubaoKeyRejected" xml:space="preserve"><value>Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice.</value></data>
+  <data name="Voice_DoubaoNotActivated" xml:space="preserve"><value>Doubao accepted the key, but its project hasn't activated Doubao streaming ASR 2.0 (hourly), or is out of quota or overdue. Or switch to Mars Voice.</value></data>
   <data name="Voice_AddModel" xml:space="preserve"><value>Add model…</value></data>
   <data name="Voice_AddFolder" xml:space="preserve"><value>Add folder…</value></data>
   <data name="Voice_Name" xml:space="preserve"><value>Name</value></data>
@@ -785,6 +787,7 @@
   <data name="Fallback_Refunded" xml:space="preserve"><value>{0} credits were refunded.</value></data>
   <data name="Fallback_RefundCap" xml:space="preserve"><value>Today&apos;s refund limit is reached, so these credits stay charged.</value></data>
   <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>The refund could not be made right now.</value></data>
+  <data name="Fallback_RefundSignIn" xml:space="preserve"><value>Sign in to get credits refunded for unfinished tasks — new accounts also get a 30-day free trial with 2,000 credits.</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>Details: {0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>Switched to</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>Retrying</value></data>
@@ -848,6 +851,9 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>Doubao</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>Sign in to hear the voices</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars speaks in this voice. You can also just say "switch to a female voice", "switch to a male voice" or a voice's name, such as "switch to Cedar". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.</value></data>
+  <data name="Board_Scrolled" xml:space="preserve"><value>The page scrolled, so the writing was cleared. Say it again to redraw it.</value></data>
+  <data name="Board_Moved" xml:space="preserve"><value>The window moved, so the writing was cleared. Say it again to redraw it.</value></data>
+
   <data name="HighRisk_WindowTitle" xml:space="preserve"><value>App Control Request</value></data>
   <data name="HighRisk_Title" xml:space="preserve"><value>Allow OpenSkydive to control {0}?</value></data>
   <data name="HighRisk_Body" xml:space="preserve"><value>{0} is a sensitive high-risk app. If you allow this, OpenSkydive can click, type and send shortcuts in {0}. You can revoke permanent access anytime in Settings › Permissions.</value></data>

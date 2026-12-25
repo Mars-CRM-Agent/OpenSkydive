@@ -25,6 +25,7 @@ import { lookFor } from "./look.js";
 import { webStuck, WEB_PUSH, LOOK_AGAIN } from "./webcheck.js";
 import { isNativeTool } from "./native-tools/index.js";
 import { makes, RepeatCheck } from "./repeat.js";
+import { EarlyCheck } from "./early-check.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
 const CHECKS = new Set(["observe", "wait_for"]);
@@ -70,9 +71,12 @@ export class Verifier {
   // actFirst: send an answer back once when the run opened an app but acted in none (live planners, loop.js).
   // said: the user's words of this run (AgentRun.said, kept current by steers), as a function.
   // repeat: the earlier run of the thread this request repeats (repeat.js Asked.repeats), or null.
-  constructor({ enabled = true, actFirst = false, said = () => [], repeat = null } = {}) {
+  // early: the app opened while the user was speaking (early.js), or null (early-check.js).
+  constructor({ enabled = true, actFirst = false, said = () => [], repeat = null, early = null } = {}) {
     this.enabled = enabled;
     this.repeat = new RepeatCheck(repeat);
+    this.early = new EarlyCheck(early);
+    this.calls = 0; // tool calls the run has made
     this.said = said; // the user's words of the run (webcheck.js)
     this.actFirst = actFirst;
     this.idle = new IdleCheck(said);
@@ -107,6 +111,8 @@ export class Verifier {
     }
     const again = this.enabled ? this.repeat.review(this, answer, judge?.said ?? this.said() ?? []) : null;
     if (again) return again;
+    const early = this.enabled ? this.early.review(this.calls, judge?.said ?? this.said() ?? []) : null;
+    if (early) return early;
     if (this.enabled && this.actFirst && !this.acted && !this.actAsked && this.opened.size) {
       this.actAsked = true;
       return { push: ACT_FIRST([...this.opened.values()].map((a) => `"${a}"`).join(", ")) };
@@ -142,11 +148,15 @@ export class Verifier {
 
   // One turn's results ({call, text, app?, state?, image?}), in the order they ran.
   note(results) {
+    this.calls += results.length;
     for (const r of results) {
       const name = r.call.function.name;
       if (ok(r.text) && makes(name, argsOf(r.call))) this.made.add(name);
       if (isNativeTool(name) && ok(r.text)) { this.acted = true; this.looked = true; continue; }
       if ((name === "change_settings" || name === "resize_bar") && ok(r.text)) { this.acted = true; this.looked = true; continue; }
+      // Writing or drawing on the screen is the change asked for ("在屏幕上写求根公式"): without this the idle check sent
+      // such a run to open and observe an app, and the planner then typed the formula into Safari (Mac, 2026-12-25).
+      if (name === "mark_screen" && ok(r.text)) { this.looked = true; const a = argsOf(r.call); if (a?.look !== true || (Array.isArray(a?.items) && a.items.length)) this.acted = true; continue; }
       const app = r.app ?? appOf(r.call);
       if (!app) continue;
       const key = app.toLowerCase();

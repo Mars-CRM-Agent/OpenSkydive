@@ -133,7 +133,7 @@ export function renderContext(c) {
 }
 
 // An app opened while the user was still speaking (early.js): the run goes on from there.
-const earlyNote = (app) => (has(app) ? `[Already done while the user was speaking: ${clean(app, 60)} was opened in the background. Do not open it again; go on with the rest.]` : "");
+const earlyNote = (app) => (has(app) ? `[Already done while the user was speaking: ${clean(app, 60)} was opened in the background, and nothing else. Do not open it again. If the request asks for more than opening it, none of that is done yet: do it, then check the app before you answer.]` : "");
 
 // The user's words for the agent: the pointer line first, then the words, then any playbook they name.
 export function withContext(text, context) {

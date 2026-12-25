@@ -62,9 +62,10 @@ internal sealed partial class OutputFloat : IDisposable
                 model.SetOutputOpen(!model.OutputOpen);
             },
             onDismiss: () => model.DismissOutput(),
-            onDragStarted: BeginDrag,
+            onDragStarted: StartDrag,
+            onDragMoved: FollowDrag,
             onRequestFocus: TakeFocusForCopy,
-            onSignIn: () => model.OpenAccount?.Invoke(),
+            onSignIn: () => { model.DismissOutput(); model.OpenAccount?.Invoke(); },
             onSetup: () => { if (model.VoiceFix != SpeechTrouble.None) model.FixVoice(); else model.OpenSetup?.Invoke(); });
         card.SizeChanged += (_, _) => { if (visible) ResizeForContent(); };
 
@@ -162,12 +163,13 @@ internal sealed partial class OutputFloat : IDisposable
     void Appear()
     {
         pinned = false;
+        if (card.Small) { card.Small = false; card.Update(model); }
         HudWin32.SetNoActivate(hwnd, true);
         var near = AppPrefs.Shared.ResultsAtBar ? null : lastTip;
         var anchor = near is { } t ? ((int)Math.Round(t.X), (int)Math.Round(t.Y)) : BarAnchor();
         var dpi = HudWin32.MonitorDpiAt(anchor.Item1, anchor.Item2);
         var (wPx, hPx) = MeasurePixelSize(dpi);
-        var (x, y) = near is { } tip ? FrameNear(tip, wPx, hPx) : FrameUnderBar(wPx, hPx, dpi);
+        (int x, int y, wPx, hPx) = OffBoard(near is { } tip ? FrameNear(tip, wPx, hPx) : FrameUnderBar(wPx, hPx, dpi), wPx, hPx, dpi);
         placedX = x; placedY = y; placedW = wPx; placedH = hPx;
         visible = true;
         HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
@@ -184,6 +186,7 @@ internal sealed partial class OutputFloat : IDisposable
         if (!visible) return;
         visible = false;
         pinned = false;
+        card.Small = false;
         HudWin32.SetNoActivate(hwnd, true);
         HudWin32.ShowWindow(hwnd, HudWin32.SW_HIDE);
         backdrop.OnHidden();
@@ -201,6 +204,9 @@ internal sealed partial class OutputFloat : IDisposable
             return;
         }
         var (x, y) = ClampToMonitor(placedX, placedY, wPx, hPx, placedX + wPx / 2, placedY);
+        // The card grew after it was placed (its text laid out): off the writing again at its new size. Placed at
+        // its first, narrow size, the full card sat on "started" (Windows, 2026-12-24).
+        if (!pinned) (x, y, wPx, hPx) = OffBoard((x, y), wPx, hPx, dpi);
         placedX = x; placedY = y; placedW = wPx; placedH = hPx;
         HudWin32.SetWindowPos(hwnd, HudWin32.FloatLayer, x, y, wPx, hPx, HudWin32.SWP_NOACTIVATE);
         UpdateBackdropShapes();
@@ -210,9 +216,10 @@ internal sealed partial class OutputFloat : IDisposable
     {
         // Unbounded height: a wrapped result makes the collapsed card taller than one 40 DIP row.
         card.Measure(new Size(560, double.PositiveInfinity));
+        // A card just made a capsule is laid out again later: its old ActualWidth is the full card's.
         var cardW = model.OutputOpen
             ? 560.0
-            : (card.ActualWidth > 1 ? card.ActualWidth : card.DesiredSize.Width);
+            : (card.ActualWidth > 1 && !card.Small ? card.ActualWidth : card.DesiredSize.Width);
         if (cardW < 40) cardW = 560;
         var dipW = Math.Clamp(cardW, 80, 560) + 2 * MarginDip;
         var dipH = 2 * MarginDip + (model.OutputOpen
@@ -259,16 +266,6 @@ internal sealed partial class OutputFloat : IDisposable
         var cx = Math.Clamp(x, work.Left, Math.Max(work.Left, work.Right - wPx));
         var cy = Math.Clamp(y, work.Top, Math.Max(work.Top, work.Bottom - hPx));
         return (cx, cy);
-    }
-
-    void BeginDrag()
-    {
-        HudWin32.ReleaseCapture();
-        HudWin32.SendMessage(hwnd, 0x00A1 /* WM_NCLBUTTONDOWN */, 2 /* HTCAPTION */, 0);
-        var pos = window.AppWindow.Position;
-        placedX = pos.X;
-        placedY = pos.Y;
-        pinned = true;
     }
 
     void TakeFocusForCopy()
