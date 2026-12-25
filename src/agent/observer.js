@@ -66,7 +66,7 @@ export function transcript(log, from, cut) {
     const m = log[i];
     const k = meta(m);
     const t = k.at ? `(${hhmm(k.at)}) ` : "";
-    if (k.kind === "screenshot") continue;
+    if (k.kind === "screenshot" || k.kind === "desk") continue;
     if (m.role === "user") out.push(`${t}User: ${m.content}`);
     else if (m.role === "assistant") {
       if (m.content) out.push(`${t}Agent: ${m.content}`);

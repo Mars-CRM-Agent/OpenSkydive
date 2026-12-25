@@ -7,6 +7,8 @@
 //   - its calls are checked against that list and those words (aim-rules.js);
 //   - an app brought to the front is read back from the system, and a failure is an error;
 //   - a correction first takes back the window changes the last request made (apps/undo.js).
+// The screen and the running apps are one message of their own (kind "desk"), dropped when the run ends
+// (projection.js dropDesk): window titles stay out of the notes kept on disk.
 // Runs of other apps (tasks.js) and channel agents are built without this and stay in the background.
 import { openApp } from "./tools.js";
 import { isGenericBrowser, whichBrowser } from "./browser.js";
@@ -15,11 +17,12 @@ import { byId, describeApp, findApp, norm, sameApp } from "../apps/resolve.js";
 import { changeOf, undoChanges } from "../apps/undo.js";
 import { systemHas } from "../apps/known.js";
 import { showApp } from "../apps/show.js";
-import { Desk } from "../apps/desk.js";
+import { Desk, isOwn } from "../apps/desk.js";
 import { macState } from "../apps/show-mac.js";
 import { knownHighRisk } from "../executor/highrisk.js";
 import { resizeBar } from "./bar.js";
 import { refuse } from "./aim-rules.js";
+import { dropDesk } from "./projection.js";
 
 const START_MS = 700; // the lines come with the request when they are ready by then
 const MAX_APPS = 16;
@@ -33,31 +36,47 @@ export const showFront = (app, opts = {}) => showApp(app, { ...opts, ...(process
 
 export class Aim {
   constructor(run, { apps, memory, os = process.platform, desk = new Desk({ os }), show = showFront, browser = () => whichBrowser("open_app"), has = systemHas, log = () => {}, resize = resizeBar }) {
-    Object.assign(this, { run, apps, memory, os, desk, show, browser, has, log, resize, list: [], front: null, request: null, said: "", notes: [], refused: new Set(), shown: null, missed: null, times: {} });
+    Object.assign(this, { run, apps, memory, os, desk, show, browser, has, log, resize, list: [], front: null, request: null, said: "", notes: [], refused: new Set(), shown: null, missed: null, times: {}, told: null, pending: null });
   }
 
   /** The lines before the user's first words. */
   async begin(text) {
-    const t0 = Date.now(), [list, seen] = await Promise.all([within(this.apps.list({ fresh: true }), START_MS), within(this.desk.look(), START_MS)]);
+    const t0 = Date.now(), [list, seen] = await Promise.all([within(this.apps.list({ fresh: true }), START_MS), this.look()]);
     this.list = list ?? this.apps.known ?? [];
     this.sees(seen);
     await this.heed(text);
     this.times.start = Date.now() - t0;
     this.log(`aim: start ${this.times.start} ms, ${this.list.length} apps, screen ${seen ? `${seen.ms} ms` : "late"}`);
-    return this.lines(seen);
+    this.post(seen);
+    return this.lines();
   }
 
   /** New words while the run works: read again, and the fresh lines go before them. */
   async steered(inbox) {
     if (!inbox.length) return;
-    const [list, seen] = await Promise.all([within(this.apps.list({ fresh: true }), START_MS), within(this.desk.look(), START_MS)]);
+    const [list, seen] = await Promise.all([within(this.apps.list({ fresh: true }), START_MS), this.look()]);
     if (list) this.list = list;
     this.sees(seen);
     await this.heed(this.run.said.at(-1));
-    inbox[0] = `${this.lines(seen)}\n${inbox[0]}`;
+    this.post(seen);
+    const lines = this.lines();
+    if (lines) inbox[0] = `${lines}\n${inbox[0]}`;
   }
 
-  sees(seen) { if (seen?.front) this.front = seen.front; }
+  look() { return within(this.desk.look(), START_MS); }
+
+  /** What the screen shows, as the newest message of the conversation; the one before it is dropped. */
+  post(seen) {
+    const t = this.run.thread, run = this.list.filter((a) => a.running && !a.agent);
+    this.pending = null;
+    if (seen?.front) this.told = seen.front;
+    const text = [seen?.line, run.length && `[Running apps, with the id to use in tool calls: ${run.slice(0, MAX_APPS).map((a) => `${a.name} (${a.id})${a.hidden ? " hidden" : ""}`).join(", ")}${run.length > MAX_APPS ? `, and ${run.length - MAX_APPS} more` : ""}]`].filter(Boolean).join("\n");
+    if (!t || !text) return;
+    dropDesk(t);
+    t.push({ role: "user", content: text }, { kind: "desk", run: this.run.id });
+  }
+
+  sees(seen) { if (seen?.front && !isOwn(seen.front)) this.front = seen.front; }
   entry(id) { return byId(id, this.list) ?? this.exact(id); }
   exact(name) { const k = norm(name); return k ? this.list.filter((a) => [a.name, ...(a.names ?? [])].some((n) => norm(n) === k)).sort((a, b) => b.running - a.running)[0] ?? null : null; }
   get focus() { return this.memory.focus(this.entry(this.front)); }
@@ -86,11 +105,8 @@ export class Aim {
       pressKey: (app, key) => rt.run(() => rt.engine.plan({ app, steps: [{ key }], state: "none" }), { app, label: `OpenSkydive undo ${app}` }) }).catch(() => []);
   }
 
-  lines(seen) {
+  lines() {
     const out = [], { request: r } = this, focus = this.focus;
-    if (seen) out.push(seen.line);
-    const run = this.list.filter((a) => a.running && !a.agent);
-    if (run.length) out.push(`[Running apps, with the id to use in tool calls: ${run.slice(0, MAX_APPS).map((a) => `${a.name} (${a.id})${a.hidden ? " hidden" : ""}`).join(", ")}${run.length > MAX_APPS ? `, and ${run.length - MAX_APPS} more` : ""}]`);
     if (r?.app) out.push(`[The user's "${r.name}" is ${describeApp(r.app)}: use this id]`);
     else if (r?.ask) out.push(`[The user's "${r.name}" may be ${r.ask.map(describeApp).join(" or ")}: ask one short question naming these, unless the rest of the request settles it]`);
     else if (r?.none && !saysWeb(this.said)) out.push(`[No app on this computer is called "${r.name}"${r.near?.length ? ` (closest: ${r.near.map((a) => a.name).join(", ")})` : ""}. If the user means an app, tell them it was not found and open nothing else]`);
@@ -118,7 +134,7 @@ export class Aim {
     return undefined;
   }
 
-  /** After a tool call: remember it, and tell the planner when another app is in front now. */
+  /** After a tool call: remember it, and look again when another app is in front now. */
   async after(name, args, ok, front) {
     const app = args?.app ? (isGenericBrowser(args.app) ? this.entry((await within(this.browser(), START_MS))?.app) : this.entry(args.app)) : null;
     if (ok) {
@@ -127,10 +143,10 @@ export class Aim {
       if (app && name !== "observe" && name !== "quit_app") this.memory.worked(app);
     }
     const now = FRONTS.has(name) ? await within(this.desk.front(), START_MS) : await front;
-    if (!now?.id || now.id === this.front) return "";
+    if (!now?.id || isOwn(now.id)) return;
     this.front = now.id;
-    const seen = await within(this.desk.look(), START_MS);
-    return seen ? `\n${seen.line}` : "";
+    if (now.id === this.told) return;
+    this.pending = await this.look(); // told before the next request, after this turn's results
   }
 
   /** Before the answer: the app the user asked for, and nothing else, must be in front. Answers what to say when it is not. */
@@ -164,17 +180,19 @@ export function rejectLast(memory, last, name, list, os) {
 export function aimRun(run, { apps, memory, ...deps }) {
   if (!apps || !memory) return null;
   const aim = new Aim(run, { apps, memory, log: (s) => run.rt.log?.(s), ...deps });
-  const gate = run.gate, exec = run.exec.bind(run);
+  const gate = run.gate, exec = run.exec.bind(run), view = run.view.bind(run), finish = run.finish.bind(run);
   run.aim = aim;
   run.screen = () => aim.begin(run.instruction);
+  run.view = () => { if (aim.pending) aim.post(aim.pending); return view(); };
+  run.finish = (...a) => { if (run.thread) dropDesk(run.thread); return finish(...a); };
   run.gate = async (name, args, signal) => (gate ? await gate(name, args, signal) : null) || aim.check(name, args);
   run.exec = async (call, signal, slot, skipState) => {
     const front = within(aim.desk.front(), START_MS);
     const out = await exec(call, signal, slot, skipState);
     let args = {}; try { args = JSON.parse(call.function.arguments || "{}"); } catch { /* exec said so */ }
     const ok = !/^(?:error|failed|cancelled)/.test(out.text);
-    const line = signal.aborted ? "" : await aim.after(call.function.name, args, ok, front).catch(() => "");
-    return line ? { ...out, text: out.text + line } : out;
+    if (!signal.aborted) await aim.after(call.function.name, args, ok, front).catch((e) => aim.log(`aim: after ${call.function.name}: ${e.message}`));
+    return out;
   };
   return aim;
 }

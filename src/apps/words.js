@@ -4,8 +4,8 @@
 //   only the sentence asks for nothing else, so the program can do it without a planner
 //   correction the user says the last target was wrong ("不是，我说的是欧卡")
 // Nothing here knows an app's name: whether `name` is an app at all is the inventory's answer.
-const LEAD = /^(?:(?:请|麻烦|帮我|帮忙|给我|替我|劳驾|现在|马上|立刻|赶紧|快|先|再|重新|又|那就?|就|然后|接着|好的?|行|嗯+|呃+|额|哦|喂|嘿|你|我想|我要|我想要|我需要|能不能|可不可以|可以|能|please|can you|could you|would you|now|then|ok(?:ay)?|hey|and|just|again)[\s，,、。.!！]*)+/i;
-const TAIL = /(?:[\s，,。.!！?？~、]|一下子?|下|吧|呀|啊|哦|呢|吗|嘛|了|谢谢|please|for me|now|again|thanks?|thank you)+$/i;
+const LEAD = /^(?:(?:请|麻烦|帮我|帮忙|给我|替我|劳驾|现在|马上|立刻|赶紧|快|先|再|重新|又|那就?|就|然后|接着|好的?|行|嗯+|呃+|额|哦|喂|嘿|你|我想|我要|我想要|我需要|能不能|可不可以|可以|能|(?:please|can you|could you|would you|now|then|ok(?:ay)?|hey|and|just|again)(?![a-z]))[\s，,、。.!！]*)+/i;
+const TAIL = /(?:[\s，,。.!！?？~、]|一下子?|下|吧|呀|啊|哦|呢|吗|嘛|了|谢谢|看看|看一看|看一下|看下|(?<![a-z])(?:please|for me|now|again|thanks?|thank you))+$/i;
 const KIND = /(?:的)?(?:这个|那个)?(?:的)?\s*(?:全屏|应用程序|应用|软件|程序|窗口|界面|客户端|app|application|window)$/i;
 const FRONT_ZH = "(?:最前面?|前台|前面|最上面?|上面|顶层|屏幕上|桌面上|我面前|眼前)";
 

@@ -1,9 +1,9 @@
 // What is on the user's screen when a task they started begins, and again when another app comes to the front while
 // it works: a short list written by the program (the app in front and its window title, the visible windows and
-// where they are, which screen is the main one). It holds names, titles and places, no picture: a capture stays one
-// app window (README, Background mode). A password manager is named without its title. Nothing is read outside a
-// run: agent/aim.js asks when a run starts and stops with it.
-import { knownHighRisk } from "../executor/highrisk.js";
+// where they are, which screen is the main one). It holds names, titles and places, no
+// picture. A password manager is named without its title. Nothing is read outside a run: agent/aim.js asks when a run
+// starts and stops with it.
+import { isSecret } from "../point/secret-windows.js";
 import { platform } from "../platform/index.js";
 import { macDesk, macFront } from "./desk-mac.js";
 import { winHost } from "./win-host.js";
@@ -19,7 +19,9 @@ async function readWin(host = winHost()) {
   return { front: v.front ? { id: v.front, name: nameOf(v.front) } : null, screens: v.screens,
     windows: v.windows.filter((w) => w.app && !w.min && !w.cloaked).map((w) => ({ app: w.app, name: nameOf(w.app), title: w.title, x: w.x, y: w.y, width: w.width, height: w.height, layer: 0 })) };
 }
-const secret = (w) => [w.app, w.name].some((n) => n && knownHighRisk(n)?.kind === "password");
+const secret = (w) => isSecret({ app: w.app, owner: w.name });
+/** OpenSkydive's own app or helper. */
+export const isOwn = (id) => OWN.test(String(id ?? ""));
 
 const holds = (s, w) => { const x = w.x + w.width / 2, y = w.y + w.height / 2; return x >= s.x && x < s.x + s.width && y >= s.y && y < s.y + s.height; };
 

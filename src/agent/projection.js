@@ -63,6 +63,15 @@ export function view(m, i, pruned) {
   return m;
 }
 
+// What was on the user's screen (kind "desk", aim.js): the window list. Only the newest one of a run stays, and none
+// after the run: the next request may go to another model, and the observer keeps notes on disk. Returns how many it dropped.
+export const DESK_DROPPED = "[What was on the screen then is no longer kept]";
+export function dropDesk({ log }) {
+  let n = 0;
+  for (const m of log) if (meta(m).kind === "desk" && m.content !== DESK_DROPPED) { m.content = DESK_DROPPED; n++; }
+  return n;
+}
+
 export function project({ system, log, from, pruned }) {
   return [{ role: "system", content: system }, ...log.slice(from).map((m, k) => view(m, from + k, pruned))];
 }
