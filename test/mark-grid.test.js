@@ -49,6 +49,9 @@ test("an arrow given as points or as a plain line is an arrow", () => {
   assert.deepEqual(tidyItems({ items: [{ type: "arrow", points: [[10, 10], [60, 20]] }] }).items[0], { type: "arrow", from: [10, 10], to: [60, 20] });
   assert.equal(tidyItems({ items: [{ type: "line", from: [1, 1], to: [90, 90] }] }, { said: "画个箭头指向标题" }).items[0].type, "arrow");
   assert.equal(tidyItems({ items: [{ type: "line", from: [1, 1], to: [90, 90] }] }, { said: "画一条线" }).items[0].type, "line");
+  const drawn = [{ type: "line", from: [60, 131], to: [30, 131], text: "the shop" }, { type: "line", from: [30, 131], to: [40, 126] }, { type: "line", from: [30, 131], to: [40, 136] }];
+  assert.deepEqual(tidyItems({ items: drawn }, { said: "画个箭头，指向第二行" }).items, [{ type: "arrow", from: [60, 131], to: [30, 131], text: "the shop" }], "an arrow drawn by hand");
+  assert.equal(tidyItems({ items: drawn }, { said: "画三条线" }).items.length, 3);
 });
 
 test("an arrow drawn along the words it points at starts beside them, not on them", async () => {

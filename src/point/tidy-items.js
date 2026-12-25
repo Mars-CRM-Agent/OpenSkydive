@@ -67,6 +67,17 @@ function stroke(it, kind) {
   return pair(it.to) ? { ...it, from: [it.x, it.y] } : w ? { ...it, from: [it.x, it.y], to: [it.x + w, it.y] } : it;
 }
 
+/** Where an arrow was asked for and none came: one plain line is it without its head, a line and two short ones from its end are it. */
+function asArrow(items, notes) {
+  const lines = items.filter((it) => it.type === "line" && it.on !== "axes" && pair(it.from) && pair(it.to));
+  if (items.some((it) => it.type === "arrow") || ![1, 3].includes(lines.length)) return;
+  const len = (l) => Math.hypot(l.to[0] - l.from[0], l.to[1] - l.from[1]), same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 4;
+  const [shaft, ...head] = [...lines].sort((p, q) => len(q) - len(p)), tip = [shaft.to, shaft.from].find((p) => head.every((l) => same(l.from, p) || same(l.to, p)));
+  if (!tip) return;
+  Object.assign(shaft, { type: "arrow", from: tip === shaft.to ? shaft.from : shaft.to, to: tip });
+  for (const l of head) { const i = items.indexOf(l); items.splice(i, 1); for (const n of notes) if (n.beside > i) n.beside--; }
+}
+
 const words = (v) => (typeof v === "string" ? v.trim() : "");
 
 /**
@@ -96,9 +107,7 @@ export function tidyItems(args, { said = "" } = {}) {
     }
     items.push(it);
   });
-  // One plain line where the user asked for an arrow is that arrow without its head.
-  const lines = items.filter((it) => it.type === "line" && it.on !== "axes");
-  if (lines.length === 1 && (kindOf(args.shape) === "arrow" || ARROW.test(said)) && !items.some((it) => it.type === "arrow")) lines[0].type = "arrow";
+  if (kindOf(args?.shape) === "arrow" || ARROW.test(said)) asArrow(items, notes);
   // The call's own label says what the marks mean; it used to be read only for a mark without items.
   const whole = words(args?.label);
   if (whole && items.length && ![...items, ...notes].some((it) => words(it.text).includes(whole))) notes.push({ type: "text", text: whole, beside: Math.max(0, items.findIndex((it) => it.type !== "text")) });
