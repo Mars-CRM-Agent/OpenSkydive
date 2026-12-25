@@ -54,6 +54,17 @@ function findBlock(rows) {
   return null;
 }
 
+const cancelAlerts = () => applescript(`tell application "System Events" to tell (first process whose bundle identifier is "${NUMBERS}")
+  repeat with w in windows
+    try
+      if exists button "Cancel" of w then click button "Cancel" of w
+    end try
+    try
+      if exists sheet 1 of w then click button "Cancel" of sheet 1 of w
+    end try
+  end repeat
+end tell`).catch(() => {});
+
 export default {
   id: ID,
   apps: [PREVIEW, NUMBERS],
@@ -61,6 +72,9 @@ export default {
   async setup() {
     ensureRoot();
     copyFileSync(join(FIXTURES, "sales.pdf"), FILE);
+    // An alert left by an earlier take ("'Untitled' can't be opened right now", after its file went to the Trash;
+    // MBP 2026-12-25) floats over the PDF for the whole take: cancel it.
+    if (await isRunning(NUMBERS)) await cancelAlerts();
     // A Numbers left running with no document shows its iCloud Open panel (personal file names)
     // when it comes forward: quit it, nothing is open in it.
     if ((await isRunning(NUMBERS)) && !(await docs()).length) {
