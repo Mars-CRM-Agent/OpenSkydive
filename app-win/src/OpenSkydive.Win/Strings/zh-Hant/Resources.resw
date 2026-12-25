@@ -765,6 +765,7 @@
   <data name="Fallback_Next_credits" xml:space="preserve"><value>在「設定 › 帳號」升級方案，或在「設定 › 模型」改用自己的模型。</value></data>
   <data name="Fallback_Next_plan" xml:space="preserve"><value>在「設定 › 帳號」選一個方案，或在「設定 › 模型」改用自己的模型。</value></data>
   <data name="Fallback_Next_key" xml:space="preserve"><value>在「設定 › 模型」填入有效的金鑰。</value></data>
+  <data name="Fallback_Next_key_live" xml:space="preserve"><value>在「設定 › 模型」填入有效的金鑰，或在命令列的「代理程式」選單把「即時影像」設為「關閉」。</value></data>
   <data name="Fallback_Next_model" xml:space="preserve"><value>在「設定 › 模型」檢查模型名稱。</value></data>
   <data name="Fallback_Next_busy" xml:space="preserve"><value>等一分鐘再試，或在「設定 › 模型」換一個模型。</value></data>
   <data name="Fallback_Next_timeout" xml:space="preserve"><value>確認該服務正常後再試，或在「設定 › 模型」換一個模型。</value></data>

@@ -172,7 +172,7 @@ struct HUDView: View {
     @ViewBuilder private func agentCapsule(_ models: ModelStatus) -> some View {
         if let d = supervisor.health?.decider {
             // A Liquid Glass card that grows out of the capsule (NSMenu cannot draw Liquid Glass).
-            AgentMenu(model: model, supervisor: supervisor, models: models, decider: d)
+            AgentMenu(model: model, supervisor: supervisor, models: models, decider: d, openSettings: openSettings)
                 .help("Click to switch the command bar's decision model. Current: \(models.agent?.model ?? "?") (\(models.agent?.provider ?? "?")).")
         } else {
             capsule(models.agentSymbol, models.agentLabel, fills: true)

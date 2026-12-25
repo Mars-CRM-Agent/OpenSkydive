@@ -3,7 +3,8 @@
 // the built-in planner model (cloud, own key or relay, local) and live video on or off, each applied at once
 // (POST /agent/decider, src/agent/decider.js). Hovering its last row, "Thinking · <level> ›",
 // opens a second card to its right: the thinking levels of whoever decides now (Claude Code, or the
-// planner model in use), also picked with a checkmark.
+// planner model in use), also picked with a checkmark. A live video service with no key says "Set up…" and opens
+// Settings > Model instead of switching to it (issue #246): with no key every task would fail.
 import SwiftUI
 
 struct AgentMenu: View {
@@ -11,6 +12,8 @@ struct AgentMenu: View {
     @ObservedObject var supervisor: ServiceSupervisor
     let models: ModelStatus
     let decider: DeciderStatus
+    /// Opens the Settings window (after Settings > Model is requested).
+    var openSettings: () -> Void = {}
     @State private var open = false
     /// The thinking levels card is shown beside the main card.
     @State private var levelsShown = false
@@ -80,7 +83,16 @@ struct AgentMenu: View {
             header("Live video")
             item(Text("Off"), !liveOn, dismiss) { ["realtime": false] }
             ForEach(lives) { p in
-                item(Text(verbatim: p.label ?? p.model), liveOn && decider.provider == p.name, dismiss) { ["realtime": true, "provider": p.name] }
+                if p.needs_key == true {
+                    GlassMenuRow(title: Text(verbatim: p.label ?? p.model), checked: liveOn && decider.provider == p.name, detail: Text("Set up…"),
+                                 hovered: { if $0 { levelsShown = false } }) {
+                        dismiss()
+                        SettingsView.request(.model)
+                        openSettings()
+                    }
+                } else {
+                    item(Text(verbatim: p.label ?? p.model), liveOn && decider.provider == p.name, dismiss) { ["realtime": true, "provider": p.name] }
+                }
             }
         }
         if let t = thinking {

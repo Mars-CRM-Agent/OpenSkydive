@@ -940,6 +940,7 @@
 "Choose a bigger plan under Settings › Account, or use your own model under Settings › Model." = "在「設定 › 帳號」升級方案，或在「設定 › 模型」改用自己的模型。";
 "Choose a plan under Settings › Account, or use your own model under Settings › Model." = "在「設定 › 帳號」選一個方案，或在「設定 › 模型」改用自己的模型。";
 "Paste a valid key under Settings › Model." = "在「設定 › 模型」填入有效的金鑰。";
+"Paste a valid key under Settings › Model, or set Live video to Off in the command bar's Agent menu." = "在「設定 › 模型」填入有效的金鑰，或在命令列的「代理程式」選單把「即時影像」設為「關閉」。";
 "Check the model name under Settings › Model." = "在「設定 › 模型」檢查模型名稱。";
 "Wait a minute and try again, or pick another model under Settings › Model." = "等一分鐘再試，或在「設定 › 模型」換一個模型。";
 "Check that the service is up and try again, or pick another model under Settings › Model." = "確認該服務正常後再試，或在「設定 › 模型」換一個模型。";
