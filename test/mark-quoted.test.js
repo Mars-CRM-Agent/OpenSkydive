@@ -106,3 +106,14 @@ test("a ring nobody asked for round half a sentence is a line under all of it", 
   assert.deepEqual([line.type, line.text, line.color], ["underline", "记得带水壶，中午不下山", "red"]);
   assert.equal(on("在屏幕上把写着记得带水壶的那条消息圈出来").type, "circle", "a ring was asked for");
 });
+
+test("an arrow with a rough spot points at the words the mark beside it names", async () => {
+  const arrow = { type: "arrow", from: [420, 110], to: [420, 160] }, line = { type: "underline", text: "记得带水壶" }, said = "在屏幕上画个箭头，指向写着记得带水壶的那条消息";
+  assert.deepEqual(quotedItems([arrow, line], { said, lines }).map((it) => it.text), ["记得带水壶", "记得带水壶"]);
+  const b = await draw([arrow, line], said), [tail, tip] = b.paths[0].pts;
+  assert.ok(tip[1] > 160 && tip[1] < 178 && tail[0] < 280 && Math.abs(tip[0] - 280) < 10, `from the free side: ${JSON.stringify([tail, tip])}`);
+  // Another request's arrow, one with words of its own, and one beside a box without words stand.
+  assert.equal(quotedItems([arrow, line], { said: "在屏幕上给写着记得带水壶的那条消息下面画一条线", lines })[0].text, undefined);
+  assert.equal(quotedItems([{ ...arrow, text: "每个人带两份午饭" }, line], { said, lines })[0].text, "每个人带两份午饭");
+  assert.equal(quotedItems([arrow, { type: "rect", x: 270, y: 150, w: 90, h: 40 }], { said, lines })[0].text, undefined);
+});

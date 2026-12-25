@@ -99,6 +99,10 @@ function onQuoted(items, text, at, said) {
       return { ...rest, text: words, ...(label && !own.includes(same(label)) && { label }) };
     }).filter((it) => !(it?.type === "text" && it.beside != null && own.includes(same(it.text))));
   }
+  // The arrow asked for came with a second mark that has the words, and only a rough spot of its own: it pointed past the
+  // sentence, across the line above (macOS, 2026-12-26). It points at the same words.
+  const arrows = strokes.filter((it) => it.type === "arrow"), named = strokes.find((it) => it.type !== "arrow" && it.text && at(it.text));
+  if (kind === "arrow" && strokes.length === 2 && arrows.length === 1 && !(arrows[0].text && at(arrows[0].text)) && named) return items.map((it) => (it === arrows[0] ? { ...it, text: named.text } : it));
   if (strokes.length || notes.length !== 1 || notes[0].q != null || items.length !== 1 || ([...String(notes[0].text)].length > 5 && at(notes[0].text))) return items;
   const b = at(text);
   if (!b) return items;
