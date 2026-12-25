@@ -104,7 +104,9 @@ export default {
       if (now !== VOICE.device) throw new Error(`default input is ${now}, not ${VOICE.device}`);
     }
     this.chatFrame = await windowFrame(CHATGPT);
-    if (this.chatFrame) await setWindowFrame(CHATGPT, { ...this.chatFrame, x: RECT.x + RECT.w + 40, y: 300 });
+    // At most 800 pt wide: on a 2560-pt display macOS pulls a wider window back on screen, into the region
+    // (measured on the test MacBook Pro 2026-12-25: 995 pt wide, clamped to x 1565).
+    if (this.chatFrame) await setWindowFrame(CHATGPT, { ...this.chatFrame, x: RECT.x + RECT.w + 40, y: 300, w: Math.min(this.chatFrame.w, 800) });
   },
 
   async start(instruction, { submit = true } = {}) {
@@ -166,7 +168,7 @@ export default {
     if (!submit) return null;
     // Skydive's usage pause: Continue at most once per batch, then speak in this same helper session.
     const p = await clearPause();
-    Object.assign(this.extra, { usage_pause_percent: p.percent, continued: p.continued });
+    Object.assign(this.extra, { usage_pause_percent: p.percent, continued: p.continued, extra_usage: Boolean(p.extra_usage) });
     await sleep(1000);
     this.extra.mic_prompt = await allowSkydiveMic();
     const composerBefore = await composer();
