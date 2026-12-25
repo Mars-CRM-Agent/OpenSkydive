@@ -239,7 +239,7 @@ export function laneApp(call) {
 // Launch in the background, never activating the app; with front, launch or activate it
 // (src/platform/: `open` on macOS, shell activation on Windows).
 export function openApp(app, { front = false, file = null } = {}) { return platform.openApp(app, { front, file }); }
-export function openSettings() { return platform.openSettings(); }
+export function openSettings(pane = "") { return platform.openSettings(pane); }
 
 /** The planner's system prompt for this system (os: "darwin" or "win32"); the Mac's text is SYSTEM_PROMPT there. */
 export const systemPromptFor = (os = platform.name, w = osWords(os)) => `You operate ${w.os} apps for the user, in the background, through tools.

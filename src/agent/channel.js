@@ -114,12 +114,25 @@ export class Channel {
     });
   }
 
+  // Resolves with the first attached bridge that `pred` accepts (now or later), or null after ms.
+  waitFor(pred, ms) {
+    const now = this.bridges.find(pred);
+    if (now) return Promise.resolve(now);
+    return new Promise((ok) => {
+      const done = (b) => { if (b && !pred(b)) return; clearTimeout(t); this.waiters.delete(done); ok(b); };
+      const t = setTimeout(() => done(null), ms);
+      t.unref?.();
+      this.waiters.add(done);
+    });
+  }
+
   // The last bridge dropped: a delegated run in progress fails unless one reattaches within WAIT_MS
   // (a dropped stream comes back in about 0.5 s; a closed session never does).
   async orphaned() {
     const run = this.runs.active;
     if (!(run instanceof DelegateRun) || run.result) return;
-    if (!(await this.waitAttach())) run.finish(false, "The MCP agent disconnected before finishing the task.", "error");
+    const back = this.runs.claude?.running?.() ? await this.runs.claude.resume(run) : await this.waitAttach();
+    if (!back && !run.result) run.finish(false, "The MCP agent disconnected before finishing the task.", "error");
   }
 
   label() {
@@ -163,12 +176,18 @@ export class Channel {
   }
 
   // agent.decider: "auto" (default) delegates when an agent is attached, or when the built-in planner
-  // is a local model that is not running (nothing to install: reach.js); "mcp" always, "local" never.
+  // is a local model that is not running (nothing to install: reach.js); "mcp" while one is attached, "local" never.
   // An explicit provider in the request picks the built-in planner.
   delegates(settings, provider) {
     const d = settings.decider ?? "auto";
     if (provider || d === "local") return false;
-    if (d === "mcp") return true;
+    // "mcp" with no agent: the built-in planner stands in (no lockout) while a Claude Code the service runs comes back.
+    if (d === "mcp") {
+      // A session of the user's own that just dropped is back in about 0.5 s; one the service runs takes seconds.
+      if (this.attached() || (Date.now() - this.lastDetach < REATTACH_MS && !this.runs?.claude?.running?.())) return true;
+      this.runs?.claude?.ensure?.().catch?.(() => {});
+      return this.runs?.plannerUsable?.(settings) === false;
+    }
     return !!this.attached() || Date.now() - this.lastDetach < REATTACH_MS || this.runs?.plannerUsable?.(settings) === false;
   }
 

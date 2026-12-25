@@ -23,7 +23,7 @@ import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
 import { CloudFallback } from "./fallback.js";
-import { switchRun, clearRun } from "./switch.js";
+import { switchRun, clearRun, parseSwitch } from "./switch.js"; import { installDeciderHooks, mcpLead, afterDeciderPick } from "./decider-hooks.js";
 import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
 import { EarlyActions } from "./early.js";
@@ -55,7 +55,7 @@ export class RunManager {
     this.resident = new Resident(rt, this); // same edit, new amount: no model turn (resident.js)
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
-    this.early = new EarlyActions(rt); // "open X" started while the user still speaks (early.js)
+    this.early = new EarlyActions(rt); installDeciderHooks(this); // "open X" started while the user still speaks (early.js); who decides, by talking (decider-hooks.js)
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
     this.voiceSubs = new Set(); // spoken feedback: a live-video planner's own voice and its settings (voiceout.js)
@@ -175,6 +175,7 @@ export class RunManager {
       system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction, p) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
+    run.lead = mcpLead(this, settings, instruction); // "mcp" with no agent attached: this planner stands in and says so
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
@@ -259,6 +260,7 @@ export class RunManager {
     if (typeof text !== "string" || !text.trim()) throw new Error("text is required");
     const run = this.find(id);
     if (!run) return null;
+    if (run.switched || parseSwitch(text, this.rt.cfg.providers ?? [])) { if (!run.result) run.stop(); return this.start(text, { context, speak: run.speak }); } // "切到 MCP" said as a follow-up is a switch, never a task
     if (run.result) {
       const same = run.threadId != null && run.threadId === this.threads.current?.id;
       return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue", speak: run.speak });
@@ -277,7 +279,7 @@ export class RunManager {
   deciderInfo() { return deciderInfo(this); }
 
   setDecider(body = {}) {
-    setDecider(this, body);
+    setDecider(this, body); afterDeciderPick(this, body); // "MCP agent only" with nothing attached starts Claude Code (decider-hooks.js)
     if (body.provider !== undefined) this.followPick(String(body.provider).trim());
     return this.deciderInfo();
   }

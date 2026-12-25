@@ -14,20 +14,7 @@ public sealed partial class HudWindow
 
     void WatchVoiceKey()
     {
-        voiceKey.Tapped += () =>
-        {
-            if (Model.Phase == HudPhase.Running)
-            {
-                // A correction take in progress is dropped with the run it was meant for.
-                if (Model.IsListening) Model.EndVoice(send: false);
-                Model.Stop();
-                Show(takeKey: true);
-                Model.StartVoice(continuous: true);
-                return;
-            }
-            if (Model.IsListening) Model.ToggleListening();
-            else { Show(takeKey: true); Model.StartVoice(continuous: true); }
-        };
+        voiceKey.Tapped += TapVoiceKey;
         voiceKey.HoldStarted += () => { if (Model.IsListening) return; beforeHold = (visible, Model.Text); Show(takeKey: true, listenOnOpen: false); Model.StartVoice(continuous: false); };
         voiceKey.HoldEnded += () => { if (Model.IsListening) Model.ToggleListening(); };
         voiceKey.HoldAborted += () =>
@@ -40,6 +27,22 @@ public sealed partial class HudWindow
         };
         WatchChosenVoiceKey();
         AppPrefs.Shared.Changed += () => window.DispatcherQueue.TryEnqueue(WatchChosenVoiceKey);
+    }
+
+    /// <summary>What a tap of the voice key does; also run by OPENSKYDIVE_VOICE_TAPS in scripted checks.</summary>
+    internal void TapVoiceKey()
+    {
+        if (Model.Phase == HudPhase.Running)
+        {
+            // A correction take in progress is dropped with the run it was meant for.
+            if (Model.IsListening) Model.EndVoice(send: false);
+            Model.Stop();
+            Show(takeKey: true);
+            Model.StartVoice(continuous: true);
+            return;
+        }
+        if (Model.IsListening) Model.ToggleListening();
+        else { Show(takeKey: true); Model.StartVoice(continuous: true); }
     }
 
     string? watchedVoiceKey;
