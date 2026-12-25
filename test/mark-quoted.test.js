@@ -30,9 +30,10 @@ test("the one mark takes the words named; its own printed words stand; other dra
   assert.equal(on([{ ...rect, text: "记得带水壶" }])[0].text, "记得带水壶");
   assert.equal(on([rect, { type: "text", text: "记得带水壶，中午不下山", beside: 0 }]).length, 1, "a label that repeats the marked words is not written");
   assert.equal(on([rect, { type: "text", text: "要自己带水", beside: 0 }]).length, 2);
-  const arrow = { type: "arrow", from: [600, 400], to: [470, 232] };
-  assert.equal(on([{ ...arrow, label: "记得带水壶" }])[0].label, undefined);
-  assert.equal(on([{ ...arrow, label: "看这里" }])[0].label, "看这里");
+  const arrow = { type: "arrow", from: [600, 400], to: [470, 232] }, point = "在屏幕上画个箭头指向写着记得带水壶的那条消息";
+  assert.equal(on([{ ...arrow, label: "记得带水壶" }], point)[0].label, undefined);
+  assert.equal(on([{ ...arrow, label: "看这里" }], point)[0].label, "看这里");
+  assert.equal(on([arrow, { type: "text", text: "写着记得带水壶的那条消息", beside: 0 }], point).length, 1, "a note that only says which message it is");
   assert.deepEqual(on([rect, rect]), [rect, rect]);
   assert.deepEqual(on([rect], "把第二条消息框出来"), [rect]);
   assert.deepEqual(on([rect], null), [rect]);
@@ -79,6 +80,10 @@ test("a call that leaves out what the user said is completed: the kind of mark, 
   const line = on([rect], "在屏幕上给写着记得带水壶的那条消息下面画一条线")[0];
   assert.deepEqual([line.type, line.text, line.from], ["underline", "记得带水壶，中午不下山", [280, 178]]);
   assert.equal(on([{ type: "underline", from: [1, 1], to: [9, 1] }], "在屏幕上把写着记得带水壶的那条消息框出来")[0].type, "rect");
+  const LINE = "在屏幕上给写着记得带水壶的那条消息下面画一条线", arrow = { type: "arrow", from: [300, 190], to: [460, 190], color: "red" };
+  assert.deepEqual([on([arrow], LINE)[0].type, on([arrow], LINE)[0].color], ["underline", "red"], "an arrow where a line was asked for");
+  assert.equal(on([rect], "在屏幕上画个箭头指向写着记得带水壶的那条消息")[0].type, "arrow");
+  assert.equal(on([arrow], "在屏幕上画一条线指向写着记得带水壶的那条消息")[0].type, "arrow");
   const NOTE = "在屏幕上给写着记得带水壶的那条消息旁边标注几个字，这里要注意。";
   assert.equal(givenWords(NOTE), "这里要注意");
   assert.equal(givenWords("旁边写上：“别忘了”"), "别忘了");

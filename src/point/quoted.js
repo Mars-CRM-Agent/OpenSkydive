@@ -67,11 +67,12 @@ export function givenWords(said) {
 const KIND = [["underline", /[画畫划劃][^，。,.]{0,6}[线線]|下[划劃][线線]|\bunderline\b/i], ["rect", /框|\bbox\b/i], ["arrow", /箭头|箭頭|\barrow\b/i], ["circle", /圈|\bcircle\b/i]];
 const TONGUE = /[英日韩韓法德俄中][文语語]|翻译|翻譯|\b(?:translate|in (?:english|chinese|korean|japanese))\b/i;
 const askedKind = (said) => { const k = KIND.filter(([, re]) => re.test(said)); return k.length === 1 ? k[0][0] : null; };
-const WRITES = /写|寫|字|标注|標註|注释|註釋|分析|说明|說明|解释|解釋|\b(?:write|label|note|text|word|caption|explain|name)/i;
+const POINTS = /指向|指到|指着|指著|连到|連到|\bpoint/i; // "a line pointing to it" may well be an arrow
+const WRITES = /写(?!着)|寫(?!著)|字|标注|標註|注释|註釋|分析|说明|說明|解释|解釋|\b(?:write|label|note|text|word|caption|explain|name)/i;
 const isText = (it) => !!it && (it.type === "text" || (it.type == null && it.text != null));
 // Letters only, for "is this the same words".
 const same = (t) => spell(String(t ?? "")).map((c) => c[0]).join("");
-const markOf = (kind, text, b, rest = {}) => (kind === "rect" ? { ...rest, type: "rect", text } : { ...rest, type: "underline", text, from: [b.x, b.y + b.h], to: [b.x + b.w, b.y + b.h] });
+const markOf = (kind, text, b, rest = {}) => (kind === "rect" || kind === "arrow" ? { ...rest, type: kind, text } : { ...rest, type: "underline", text, from: [b.x, b.y + b.h], to: [b.x + b.w, b.y + b.h] });
 
 // The items on the words the request names: the one mark takes them as its text (snap-marks.js, snap.js find them), and a
 // note drawn alone stands beside them. at(text): the words' box in the items' space.
@@ -89,7 +90,7 @@ function onQuoted(items, text, at, said) {
     const own = same(words);
     return items.map((it) => {
       if (it !== mark) return it;
-      const { label, ...rest } = it, turn = ["underline", "rect"].includes(kind) && ["underline", "rect", "line"].includes(it.type) && it.type !== kind;
+      const { label, ...rest } = it, turn = ["underline", "rect", "arrow"].includes(kind) && it.type !== kind && !(kind === "underline" && it.type === "arrow" && POINTS.test(said));
       if (turn) return markOf(kind, words, at(words), it.color ? { color: it.color } : {});
       return { ...rest, text: words, ...(label && !own.includes(same(label)) && { label }) };
     }).filter((it) => !(it?.type === "text" && it.beside != null && own.includes(same(it.text))));
