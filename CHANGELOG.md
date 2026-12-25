@@ -3,6 +3,19 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.59](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.59) - 2026-12-25
+
+### What's New
+
+- **Connect Antigravity by voice**: Say "switch to MCP mode, connect Antigravity" and OpenSkydive starts Antigravity for you in the background and hands it your tasks, just as it already does for Claude Code. If Antigravity is not installed or not signed in, OpenSkydive tells you right away what to do (#282).
+- **Password managers stay private**: When OpenSkydive looks at your screen or saves a point shot, any password manager window is painted black first, so its contents and title never reach the model or the saved picture, on macOS and Windows (#286).
+
+### Improvements
+
+- **Cleaner voice input with on-device models**: Local speech models no longer return the list of app names as if you had said it (#278).
+- **Change your mind mid-launch**: If you correct yourself while OpenSkydive is already opening an app you did not mean, it now quits that app (#205).
+- **Faster failure messages**: When Claude Code cannot start, OpenSkydive now says why at once instead of after a two-minute wait.
+
 ## [v0.1.58](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.58) - 2026-12-25
 
 ### What's New

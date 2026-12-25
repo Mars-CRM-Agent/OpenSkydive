@@ -54,8 +54,9 @@ const SERIOUS = /covers print|off the (picture|screen)|runs out of|left out|unkn
 
 /** What still separates the drawing from the request, or null. answer: the words the run wants to end with. */
 export function markGap(run, answer) {
-  const st = markState(run), said = run.said ?? [], asked = wantsMark(run.saidMessages());
-  if (!asked && !run.context?.marked) return null;
+  // The instructions before st.from are done and checked (agent/settle.js): what was drawn for them says nothing here.
+  const st = markState(run), from = st.from ?? 0, said = (run.said ?? []).slice(from), asked = wantsMark(run.saidMessages().slice(from));
+  if (!asked && !run.context?.marked && !(from && wantsMark(run.saidMessages()))) return null;
   // Marked in the app itself (a yellow row in a sheet) is a mark too; a mark_screen call that drew nothing is not.
   if (!st.drawn) return !(run.verifier?.acted && !st.last) && CLAIM.test(answer) && !DENIED.test(answer)
     ? "nothing is drawn on the screen in this request, and your answer says it is. Call mark_screen now to draw it (look true first if you have no picture of the screen)" : null;
@@ -83,8 +84,12 @@ export function guardMarks(run) {
   const v = run.verifier, review = v?.review?.bind(v);
   if (!review) return;
   let asked = false;
+  // New words in the same run: once more back for them, and after an answer that stands the count starts again.
+  const { steered, settle } = v;
+  if (steered) v.steered = () => { asked = false; return steered.call(v); };
+  if (settle) v.settle = (n) => { Object.assign(st, { from: n, drawn: 0, texts: 0, strokes: 0, board: false, last: null }); return settle.call(v, n); };
   v.review = async (tools, judge, answer = "", ...rest) => {
-    const gap = notDoneClaim(answer, run.said ?? []) ? null : markGap(run, answer);
+    const gap = notDoneClaim(answer, (run.said ?? []).slice(st.from ?? 0)) ? null : markGap(run, answer);
     if (gap && !asked) { asked = true; return { push: `Not finished: ${gap}; then answer. If it cannot be shown, say so plainly.` }; }
     if (gap) return { end: unfinished(run.said ?? []) };
     return review(tools, judge, answer, ...rest);

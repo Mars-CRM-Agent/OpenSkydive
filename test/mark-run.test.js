@@ -71,3 +71,42 @@ test("mark_screen stays offered for a correction after a mark", () => {
   assert.ok(!names({}).includes("mark_screen"));
   assert.ok(names({ shots: true }).includes("mark_screen"));
 });
+
+// New words arriving mid-task are an instruction of their own (agent/settle.js): the first one's marks do not answer it.
+function steerable(...said) {
+  const run = { said, context: {}, saidMessages: () => run.said.map((content) => ({ role: "user", content })), events: [], verifier: { settled: 0, steers: 0, review: async () => null, steered() { this.steers++; }, settle(n) { this.settled = n; } } };
+  run.emit = (e) => run.events.push(e);
+  guardMarks(run);
+  run.end = (answer) => run.verifier.review([], null, answer);
+  run.add = (words) => { run.said.push(words); run.verifier.steered(); };
+  return run;
+}
+
+test("a second instruction in the same run needs marks of its own", async () => {
+  const run = steerable("在屏幕上把第二条消息框出来");
+  run.emit(board());
+  assert.equal(await run.end("已经框好了。"), null);
+  run.add("再把第三条也标注出来");
+  run.verifier.settle(1);
+  assert.deepEqual([run.verifier.steers, run.verifier.settled], [1, 1], "the run's own check hears both");
+  assert.match((await run.end("已经标注好了。")).push, /nothing is drawn/);
+  run.emit(board());
+  assert.equal(await run.end("已经标注好了。"), null);
+});
+
+test("new words before the first answer stands: one more way back for them, and the marks still count", async () => {
+  const run = steerable("把第二条消息标注出来");
+  assert.ok((await run.end("已经标注好了。")).push);
+  run.add("用红色标注");
+  assert.ok((await run.end("已经标注好了。")).push, "not ended at once");
+  run.emit(board());
+  assert.equal(await run.end("已经标注好了。"), null);
+});
+
+test("a question after the marks is just answered", async () => {
+  const run = steerable("在屏幕上把第二条消息框出来");
+  run.emit(board());
+  run.add("今天星期几");
+  run.verifier.settle(1);
+  assert.equal(await run.end("今天星期五。"), null);
+});
