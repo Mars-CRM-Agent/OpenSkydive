@@ -115,13 +115,19 @@ test("decider: auto without an agent and local use the built-in planner; mcp wit
   auto.reach.mark(auto.rt.cfg.provider, true); // its local model server is running
   assert.equal(auto.channel.delegates({}), false);
   assert.equal(new RunManager(fakeRuntime()).channel.delegates({ decider: "local" }), false);
+  // "mcp" with no agent attached and a usable planner: the planner stands in, so the user is never locked out (founder 2026-12-25).
+  const standIn = new RunManager(fakeRuntime({ decider: "mcp" }));
+  standIn.reach.mark(standIn.rt.cfg.provider, true);
+  assert.equal(standIn.channel.delegates({ decider: "mcp" }), false);
   const strict = new RunManager(fakeRuntime({ decider: "mcp" }));
+  strict.reach.mark(strict.rt.cfg.provider, false); // and with no planner either, the MCP agent's absence is told
   const run = strict.start("anything");
   assert.ok(run instanceof DelegateRun);
   await held(run.closed);
   assert.equal(run.result.code, "no_model"); // signed out: the apps tell the user to sign in or add a model
   assert.match(run.result.text, /Sign in to use the default model/);
   const signed = new RunManager({ ...fakeRuntime({ decider: "mcp" }), account: { token: "t", hostedProvider: () => null } });
+  signed.reach.mark(signed.rt.cfg.provider, false);
   const run2 = signed.start("anything");
   await held(run2.closed);
   assert.equal(run2.result.code, "no_agent");

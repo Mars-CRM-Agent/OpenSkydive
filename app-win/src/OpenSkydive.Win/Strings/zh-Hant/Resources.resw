@@ -838,6 +838,8 @@
   <data name="Account_DeleteNeedCode" xml:space="preserve"><value>請輸入我們傳送給你的驗證碼。</value></data>
   <data name="Account_DeleteBadCode" xml:space="preserve"><value>驗證碼錯誤或已過期，請重新傳送。</value></data>
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>無法連線到 OpenSkydive，請檢查網路後再試一次。</value></data>
+  <data name="Voice_NoWords" xml:space="preserve"><value>麥克風有聲音，但 Windows 語音沒辨識出文字，可改用本機模型。</value></data>
+  <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>已改用 {0}，請再說</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>允許已連接的智慧代理控制瀏覽器</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。</value></data>
   <data name="VoiceOutput_Header" xml:space="preserve"><value>語音輸出</value></data>

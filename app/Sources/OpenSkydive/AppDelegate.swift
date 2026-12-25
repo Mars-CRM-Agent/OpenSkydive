@@ -72,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     try? await Task.sleep(nanoseconds: 500_000_000)
                 }
                 model.startVoice(continuous: true)
+                ScriptedVoiceTaps.schedule { [weak self] in self?.hud.tapVoiceKey() }
             }
             writeWindowList(surface: "voice")
         } else if let surface = launchOption("--show") {
@@ -126,7 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "credits": hud.show(takeKey: false); CreditsWatch.shared.preview()
         case "credits-live": CreditsWatch.shared.start(base: supervisor.baseURL); hud.show(takeKey: false)
         case "notice": NoticeCenter.shared.start(base: supervisor.baseURL); Task { await NoticeCenter.shared.check(activate: false) }
-        case "typing", "steer", "stopped", "finished", "output", "thinking", "nomodel", "permission": hud.show(takeKey: false); hud.model.preview(surface)
+        case "typing", "steer", "stopped", "finished", "output", "thinking", "nomodel", "permission", "fallback": hud.show(takeKey: false); hud.model.preview(surface)
         case "companion": hud.companion.preview()
         case "draghelper":
             NSWorkspace.shared.open(Permission.accessibility.settingsURL, configuration: Self.background)

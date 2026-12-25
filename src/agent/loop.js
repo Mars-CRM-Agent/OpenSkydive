@@ -9,7 +9,7 @@
 // reset per app it touched.
 import { resizeBar, wantsResize } from "./bar.js";
 import { placeBar } from "./barplace.js";
-import { changeSettings, wantsAppSettings } from "./appsettings.js";
+import { changeSettings, wantsAppSettings } from "./appsettings.js"; import { SELF_GUARDS } from "./decidermode.js";
 import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
 import { PermissionError } from "./permgate.js";
 import { lookupProductDocs } from "./product-docs.js";
@@ -43,8 +43,11 @@ const GUARDS = {
   open_settings: [wantsSettings, "the user did not ask for settings"],
   quit_app: [wantsQuit, "the user did not ask to close or quit an app"],
   resize_bar: [wantsResize, "the user did not ask to resize the command bar"],
-  change_settings: [wantsAppSettings, "the user did not ask to change OpenSkydive's settings"],
+  change_settings: [wantsAppSettings, "the user did not ask to change OpenSkydive's settings"], ...SELF_GUARDS,
 };
+
+// A call a steer cut off is not a stop: a request the new message only adds to keeps it (a time question once cut "+100").
+const CANCELLED = "cancelled before it ran: a new user message arrived. If that message adds a request rather than replacing or correcting this one, do this step again.";
 
 export class AgentRun {
   // canDraw: the planner may get the draw tool; drawing: the thread was already about a picture.
@@ -96,7 +99,7 @@ export class AgentRun {
     if (this.result) return this.result;
     if (this.video) { this.stats.video_frames = this.video.sent; this.video.stop().catch(() => {}); }
     this.brain.close?.(); // a realtime brain holds a session per run
-    const t = this.thread; text = withBrowserNotice(text, this.said); // the one-time "browser control can be turned off" sentence; the card shows inlineMath(text), "$(1, 2)$" as "(1, 2)"
+    const t = this.thread; const lead = typeof this.lead === "function" ? this.lead() : this.lead; text = (lead ? `${lead}\n` : "") + withBrowserNotice(text, this.said); // lead: the MCP agent was away and this planner stood in (decidermode.js mcpLead); the one-time "browser control can be turned off" sentence; the card shows inlineMath(text), "$(1, 2)$" as "(1, 2)"
     if (this.runStart !== undefined) t.push({ role: "assistant", content: state === "stopped" ? STOPPED : answerTail(this, text) }, { kind: "answer", run: this.id });
     t.busy = false; t.asked.add(this.instruction, { ok: ok && state !== "stopped", made: this.verifier.made }); // a retry after a failed or stopped run is no repeat
     t.lastActive = Date.now();
@@ -194,8 +197,8 @@ export class AgentRun {
         t.push({ role: "user", content: "You replied with nothing. Call the next tool, or answer if the task is done." }, { kind: "nudge", run: this.id });
         continue;
       }
-      const back = !results.length && r.text ? await this.verifier.review(this.tools(), judgeOf(this, signal), r.text, this.video?.seenAt) : null;
-      if (back?.push) { t.push({ role: "user", content: back.push }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; }
+      const back = !results.length && r.text ? await this.verifier.review(this.tools(), judgeOf(this, signal), r.text, this.video?.seenAt).catch((e) => { if (signal.aborted) return { steered: true }; throw e; }) : null;
+      if (back?.steered) continue; if (back?.push) { t.push({ role: "user", content: back.push }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; }
       if (back?.end) return this.finish(false, back.end, "error", "not verified");
       if (!results.length) { if (r.text) await showOpened(this); const own = notDoneClaim(r.text, [this.instruction]); return own ? this.finish(false, own, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
     }
@@ -235,7 +238,7 @@ export class AgentRun {
   // Run one tool call; never throws (errors go back to the model as the tool result).
   async exec(call, signal, slot = 0, skipState = null) {
     const name = call.function.name;
-    if (signal.aborted) return { call, text: "cancelled: the user interrupted before this ran" };
+    if (signal.aborted) return { call, text: CANCELLED };
     let args;
     try { args = this.shots.toFrame(name, JSON.parse(call.function.arguments || "{}")); } catch { return { call, text: "error: arguments are not valid JSON" }; }
     const guard = GUARDS[name];
@@ -246,9 +249,9 @@ export class AgentRun {
     }
     const shortcutBlocked = name === "change_settings" && hasShortcutArgs(args) && !wantsShortcutChange(this.saidMessages());
     const p = shortcutBlocked ? { error: "shortcuts can only be changed when the user directly asks to change them" }
-      : guard && !guard[0](this.saidMessages()) ? { error: guard[1] } : await browserPlan(name, args, toPlan);
+      : guard && !guard[0](this.saidMessages(), args) ? { error: guard[1] } : await browserPlan(name, args, toPlan);
     const denied = p.error || !this.gate ? null : await this.gate(name, args, signal);
-    if (signal.aborted) return { call, text: "cancelled: the user interrupted before this ran" };
+    if (signal.aborted) return { call, text: CANCELLED };
     this.emit({ type: "tool", name, args, state: "started" });
     this.status("acting", name);
     const t0 = Date.now();
@@ -269,7 +272,7 @@ export class AgentRun {
       }
       else if (p.settings) { await this.rt.run(() => openSettings(), { ...KEEP, exclusive: true, label: "OpenSkydive open_settings" }); out = { text: "ok: OpenSkydive Settings is open in front of the user" }; }
       else if (p.bar || p.place) out = { text: p.bar ? await resizeBar(p.bar) : await placeBar(p.place) };
-      else if (p.appSettings) out = { text: await changeSettings(p.appSettings) };
+      else if (p.appSettings) out = { text: await changeSettings(p.appSettings, undefined, { said: this.said }) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
       else if (p.forward || p.mark) out = p.mark ? markOut(await markScreen({ args: p.mark, context: this.context, emit: this.emit, points: this.rt.points })) : { text: await forwardPoints(this.rt.points, p.forward) };
       else if (p.native) out = await runNativeTool(p.native.name, p.native.args, nativeContext(this, signal));
