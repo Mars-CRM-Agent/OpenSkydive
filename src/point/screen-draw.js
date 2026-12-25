@@ -4,6 +4,8 @@
 // designs the figure in its own units; markScreen then centres it on the display under the pointer and scales
 // it to fit (fitFigure). Naming an app ("在备忘录里画", "用画图画", "in Notes") keeps the canvas route, and so
 // does a bare "画一只猫". 0.1.50 sent all three of the founder's screen requests (2026-12-24) to Notes.
+import { boardWords } from "./board-words.js";
+import { marksPage } from "./page-mark.js";
 
 // The screen, then up to 10 characters (a 上/上面/里, 我/你, 给我, 直接), then the verb; or the verb, then 在/到 the screen.
 // 画面, 画质 and 画中画 are words about a picture, not the verb.
@@ -35,6 +37,7 @@ export function drawTarget(said) {
   const texts = said.filter((t) => typeof t === "string");
   for (let i = texts.length - 1; i >= 0; i--) {
     if (screenDrawWords(texts[i])) return "screen";
+    if (!APP.test(words(texts[i])) && (marksPage(texts[i]) || boardWords(texts[i]))) return null; // about the page: it does not go on with an earlier picture
     if (DRAW.test(words(texts[i]))) return "canvas";
   }
   return null;
