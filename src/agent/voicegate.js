@@ -18,7 +18,7 @@ import { ack, falseClaim, offerAt, similar, tidy, unitsOf } from "./speechtext.j
 
 export const HOLD_UNITS = 4;
 export const HOLD_MS = 1200;
-export const REPEAT = 0.6;
+export const REPEAT = 0.8;
 
 // The same result again: similar words and no number the result did not have. An added instruction's answer often
 // repeats the earlier one and adds to it ("12乘以8是96，再加上100是196" after "12乘以8是96", test Mac 2026-12-25).
