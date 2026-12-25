@@ -862,4 +862,6 @@
   <data name="Onb_OwnTaskDone" xml:space="preserve"><value>Your own task is done!</value></data>
   <data name="Onb_OwnTaskFailHint" xml:space="preserve"><value>Can't find the app? Use its full name from the Start menu, or open it first. Don't stop halfway: it takes about 12 seconds on average.</value></data>
   <data name="Onb_KeyOpenToday" xml:space="preserve"><value>Next time today you want to do this, press {0} to call it.</value></data>
+  <data name="Board_Scrolled" xml:space="preserve"><value>The page scrolled, so the writing was cleared. Say it again to redraw it.</value></data>
+  <data name="Board_Moved" xml:space="preserve"><value>The window moved, so the writing was cleared. Say it again to redraw it.</value></data>
 </root>

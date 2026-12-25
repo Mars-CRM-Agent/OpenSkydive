@@ -862,4 +862,6 @@
   <data name="Onb_OwnTaskDone" xml:space="preserve"><value>你自己的一件事完成了！</value></data>
   <data name="Onb_OwnTaskFailHint" xml:space="preserve"><value>找不到應用程式：用「開始」功能表裡的完整名稱，或先把它打開；做到一半別停，平均 12 秒。</value></data>
   <data name="Onb_KeyOpenToday" xml:space="preserve"><value>今天下次想做這件事時，按 {0} 叫它。</value></data>
+  <data name="Board_Scrolled" xml:space="preserve"><value>頁面捲動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
+  <data name="Board_Moved" xml:space="preserve"><value>視窗移動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
 </root>

@@ -97,6 +97,9 @@ polylines in screen coordinates (scribbles, check marks, any figure); the servic
 moves, nothing comes to the front, nothing is typed. Before v0.1.37 the planner had only `forward_points` and
 answered that it had no annotation tool.
 
+Writing and drawing that stays (answers by the blanks, working beside a page, figures in several colours) is the
+same tool's screen board: `look`, `items` and `clear` (docs/screen-board.md).
+
 ## Forwarding
 
 ```json

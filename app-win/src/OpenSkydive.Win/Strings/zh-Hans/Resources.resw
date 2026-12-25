@@ -862,4 +862,6 @@
   <data name="Onb_OwnTaskDone" xml:space="preserve"><value>你自己的一件事完成了！</value></data>
   <data name="Onb_OwnTaskFailHint" xml:space="preserve"><value>找不到应用：用开始菜单里的完整名字，或先把它打开；做到一半别停，平均 12 秒。</value></data>
   <data name="Onb_KeyOpenToday" xml:space="preserve"><value>今天下次想做这件事时，按 {0} 叫它。</value></data>
+  <data name="Board_Scrolled" xml:space="preserve"><value>页面滚动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
+  <data name="Board_Moved" xml:space="preserve"><value>窗口移动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
 </root>

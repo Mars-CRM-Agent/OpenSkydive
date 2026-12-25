@@ -1042,3 +1042,6 @@
 "Your own task is done!" = "你自己的一件事完成了！";
 "Next time today you want to do this, press %@ to call it." = "今天下次想做这件事时，按 %@ 叫它。";
 "Most often missed: once it is open, if OpenSkydive is not in the list, drag the tile below into it." = "最常漏的是这一项：打开后若列表里没有，把下面的图块拖进去。";
+/* Screen board (BoardWatch): cleared because the page scrolled or the window moved. */
+"The page scrolled, so the writing was cleared. Say it again to redraw it." = "页面滚动了，屏幕上的书写已清除。再说一次即可重画。";
+"The window moved, so the writing was cleared. Say it again to redraw it." = "窗口移动了，屏幕上的书写已清除。再说一次即可重画。";

@@ -12,7 +12,7 @@ const SCREEN = "(?:屏幕|螢幕|萤幕|荧幕|熒幕|桌面)";
 const ZH = new RegExp(`${SCREEN}[^，。,.!?！？；;]{0,10}?${VERB}|${VERB}[^，。,.!?！？；;]{0,8}?(?:在|到)(?:我|你)?(?:的)?(?:电脑|電腦)?${SCREEN}`);
 const EN = /\b(?:draw|sketch|doodle|paint)\b[^.?!]{0,40}\bon(?:to)? (?:the |my |your |this )?(?:screen|desktop|display)\b|\bon (?:the |my |your )?(?:screen|desktop),? (?:please )?(?:draw|sketch|doodle)\b/i;
 // A drawing app or a canvas in an app named in the same request: the picture goes there.
-const APP = /备忘录|備忘錄|画图|畫圖|小画家|小畫家|无边记|無邊記|预览|預覽|画布|畫布|画板|畫板|白板|幻灯片|幻燈片|\b(?:notes|paint|mspaint|freeform|preview|markup|keynote|powerpoint|ppt|excel|word|photoshop|figma|canvas|whiteboard)\b/i;
+export const APP = /备忘录|備忘錄|画图|畫圖|小画家|小畫家|无边记|無邊記|预览|預覽|画布|畫布|画板|畫板|白板|幻灯片|幻燈片|\b(?:notes|paint|mspaint|freeform|preview|markup|keynote|powerpoint|ppt|excel|word|photoshop|figma|canvas|whiteboard)\b/i;
 const DRAW = /画|畫|绘|繪|涂鸦|塗鴉|素描|\b(?:draw|drawing|sketch|paint|doodle)\b/i;
 
 // A thread message carries context lines before the words ("[Pointer: over Notes …]", "[Screen: windows …]"): not the user's.
