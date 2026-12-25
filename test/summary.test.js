@@ -84,3 +84,11 @@ test("stopping drops what was waiting; a long stretch keeps its newest answers",
   assert.ok(long.length <= 100 && long.endsWith("第11件事已经完成了。"), long);
   assert.equal(joinParts(["Opened Notes.", "Opened Notes."], "en"), "Opened Notes.");
 });
+
+test("an earlier answer that the last answer repeats is said once (ROG and test Mac, 2026-12-25)", () => {
+  const kept = "12 乘以 8 是 96，加上 100 是 196，现在是 19:03。";
+  const last = "12 乘以 8 是 96，加上 100 是 196；现在是 19:03；计算器已清零。";
+  assert.equal(joinParts(["计算器已打开", kept, last], "zh-Hans"), `计算器已打开。${last}`);
+  assert.equal(joinParts(["12 乘以 8 是 96。", last], "zh-Hans"), last);
+  assert.equal(joinParts(["已清零。", "已清零。"], "zh-Hans"), "已清零。");
+});

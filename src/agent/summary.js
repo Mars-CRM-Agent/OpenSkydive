@@ -23,11 +23,15 @@ export function plainResult(text) {
 /** Does the answer wait for the user (a question, something they must do themselves)? */
 export const asksUser = (text) => /[?？]\s*$/u.test(String(text ?? "").trim()) || /(?:请你|请您|需要你|需要您|麻烦你|麻烦您|請你|請您|需要妳)(?:先|手动|手動|自己|本人|确认|確認|登录|登入|选择|選擇|输入|輸入)/u.test(String(text ?? ""));
 
+// A part a later part already says (a steered run's earlier answer that its last answer repeats) is said once.
+const bare = (s) => s.replace(/[\p{P}\p{S}\s]+/gu, "").toLowerCase();
+const said = (parts) => parts.filter((p, i) => !parts.slice(i + 1).some((q) => bare(q).includes(bare(p))));
+
 /** One line from the parts, newest kept when they do not all fit. */
 export function joinParts(parts, lang) {
   const cjk = lang !== "en", max = cjk ? MAX : MAX * 2, out = [];
   let size = 0;
-  for (const p of [...new Set(parts.filter(Boolean))].reverse()) {
+  for (const p of said(parts.filter(Boolean)).reverse()) {
     const part = cjk && !/[。！？!?.…]$/u.test(p) ? `${p}。` : p;
     if (out.length && size + part.length > max) break;
     out.unshift(part);
