@@ -80,7 +80,7 @@ async function hear(take) {
 async function runOf(id, limitMs = 150000) {
   const t0 = Date.now();
   for (;;) {
-    const r = (await fetch(`${base}/agent/runs`).then((x) => x.json())).runs.find((x) => x.run_id === id);
+    const r = (await fetch(`${base}/agent/runs`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then((x) => x.json())).runs.find((x) => x.run_id === id);
     if (r?.result || Date.now() - t0 > limitMs) return r?.result ?? { state: "timeout" };
     await sleep(1000);
   }
