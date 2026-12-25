@@ -1,6 +1,7 @@
 // The printed words a request names ("在屏幕上把写着周六早上集合的那条消息框出来"). The user read them off the page, so where
 // they are printed is where the mark goes: a planner that saw the page still put one line under the message below it and
 // a note far from it (Windows, 2026-12-25). lines: the look's print, [{tokens: [[text, x, y, w, h], ...]}].
+import { numberedLine, onLine } from "./numbered.js";
 import { marksPage } from "./page-mark.js";
 import { findText } from "./snap.js";
 
@@ -64,6 +65,7 @@ export function givenWords(said) {
 
 // The one kind of mark the request asks for, or null: a line under words came back as a box round them.
 const KIND = [["underline", /[画畫划劃][^，。,.]{0,6}[线線]|下[划劃][线線]|\bunderline\b/i], ["rect", /框|\bbox\b/i], ["arrow", /箭头|箭頭|\barrow\b/i], ["circle", /圈|\bcircle\b/i]];
+const TONGUE = /[英日韩韓法德俄中][文语語]|翻译|翻譯|\b(?:translate|in (?:english|chinese|korean|japanese))\b/i;
 const askedKind = (said) => { const k = KIND.filter(([, re]) => re.test(said)); return k.length === 1 ? k[0][0] : null; };
 const isText = (it) => !!it && (it.type === "text" || (it.type == null && it.text != null));
 // Letters only, for "is this the same words".
@@ -106,10 +108,16 @@ export function quotedItems(items, { said, lines, win = null, toX = (v) => v, to
   // The user said the words to write and only the mark came: they are written, not asked for again.
   const given = givenWords(said), mark = list.findIndex((it) => STROKES.includes(it?.type) && it.on !== "axes");
   if (given && mark >= 0 && !list.some(isText)) list = [...list, { type: "text", text: given, free: true, beside: mark, note: true }];
+  // Written in other words, not one letter the same (a Korean note for a Chinese request): the user's own.
+  const notes = list.filter(isText);
+  if (given && notes.length === 1 && !TONGUE.test(said) && same(notes[0].text) && !common(spell(String(notes[0].text)), spell(given))[1]) list = list.map((it) => (it === notes[0] ? { ...it, text: given } : it));
   const boxOf = (ts) => { const x = Math.min(...ts.map((t) => t[1])), y = Math.min(...ts.map((t) => t[2])); return { x, y, w: Math.max(...ts.map((t) => t[1] + t[3])) - x, h: Math.max(...ts.map((t) => t[2] + t[4])) - y }; };
   const inWin = (l) => { const b = boxOf(l.tokens), x = b.x + b.w / 2, y = b.y + b.h / 2; return !win || (x >= win.x && x <= win.x + win.w && y >= win.y && y <= win.y + win.h); };
-  const mine = (lines ?? []).filter((l) => l.tokens?.length && inWin(l)), text = quotedWords(said, mine);
+  const mine = (lines ?? []).filter((l) => l.tokens?.length && inWin(l));
+  const toBox = (b) => ({ x: toX(b.x), y: toY(b.y), w: toX(b.w), h: toY(b.h) }), row = BESIDE_IT.test(said) ? null : numberedLine(said, mine);
+  if (row) return onLine(onQuoted(list, "", () => toBox(row), said), toBox(row));
+  const text = quotedWords(said, mine);
   if (!text) return list;
-  const at = (t) => { const hit = findText(mine, t)[0]; if (!hit) return null; const b = boxOf(hit.lines.flat()); return { x: toX(b.x), y: toY(b.y), w: toX(b.w), h: toY(b.h) }; };
+  const at = (t) => { const hit = findText(mine, t)[0]; if (!hit) return null; const b = boxOf(hit.lines.flat()); return toBox(b); };
   return at(text) ? onQuoted(list, text, at, said) : list;
 }
