@@ -120,15 +120,28 @@ export class Acts {
     }
     // What a mail's own To field was given is the recipient, not the message.
     const contents = mail && names ? texts.filter((v) => !names.some((n) => labelKey(n).includes(labelKey(v)) || labelKey(v).includes(labelKey(n)))) : texts;
-    const text = draft.unknown ? null : contents.join(" ").trim() || boxText(page);
+    const text = draft.unknown ? null : quoted(contents.join(" ").trim(), page, extra);
     const clear = sure && !draft.unknown && contents.length > 0 && (mail ? names : [to]).every((n) => saidClearly({ said, to: n, contents }));
     return { kind: "message", to, text, clear, app, action: "send", why: clear ? "the user said who and what" : !said.length ? "the caller shows no words of the user" : "not said by the user" };
   }
 
   post({ app, page, draft, label, extra = "" }) {
-    const text = draft.unknown || draft.find ? null : all(draft, extra).join(" ").trim() || boxText(page);
+    const text = draft.unknown || draft.find ? null : quoted(all(draft, extra).join(" ").trim(), page, extra);
     return { kind: "publish", text, app, action: "publish", why: `a publish control`, named: namedIn(label), count: countIn(label) };
   }
+}
+
+/**
+ * The words a question quotes: what was typed, else the one text box on the screen. When both are known and the box
+ * holds something else (keys lost on the way, a part read while it still filled in), neither is the whole of what goes
+ * out: null, so the question says it cannot be read and asks the user to check the screen. extra: typed by this very
+ * step, so not in the box yet.
+ */
+export function quoted(typed, page, extra = "") {
+  const box = boxText(page), flat = (s) => String(s).replace(/\s+/g, " ").trim();
+  if (!typed) return box;
+  const shown = extra && typed.endsWith(extra) ? typed.slice(0, -extra.length) : typed;
+  return box == null || flat(box) === flat(shown) ? typed : null;
 }
 
 /** The point is on this element: `centre` is in screen points, as wide as its name. */

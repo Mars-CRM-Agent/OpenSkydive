@@ -7,6 +7,7 @@ import { itemAt, near } from "./act.js";
 import { plainApp } from "./look.js";
 import { sameLabel } from "./page.js";
 import { key as labelKey } from "./words.js";
+const SETTLE_MS = 300; // how long typed keys take to show in the box, at most, before a second read
 
 const CLICKS = /^click/, DRAGS = /^drag/;
 
@@ -79,6 +80,14 @@ export function actSight(x, { acts, looks, reread, liveLabel, toFrame, scope }) 
       }
       const shot = act.kind === "message" && !(draft.to && draft.sure) && !mailApp(app) && !webMail(t.page) && (draft.to || draft.searched) ? await looks.ocr(x, app, t.page?.title) : null;
       act = ask(shot) ?? act;
+      // The box held other words than were typed: the last keys may still be landing (Windows delivers typed letters to
+      // the window after the helper returns). One more read a moment later; still unlike, the question says it cannot
+      // read the words (act.js quoted).
+      if ((act.kind === "message" || act.kind === "publish") && act.text == null && !before && draft.texts.length && !draft.unknown && !draft.find) {
+        await new Promise((r) => setTimeout(r, SETTLE_MS));
+        const again = await reread(id, app);
+        if (again && !again.thin) { t = { ...t, page: again }; act = ask(shot) ?? act; }
+      }
     }
     const mark = [act.kind, app, act.what, act.count, act.forever, act.to, act.text, labelKey(t.label)].join("|");
     return { t, act: { ...act, method, args: next, label: t.label ?? "", role: t.role ?? null, title: "", mark, said: (t.page?.lines ?? []).join(" ") } };

@@ -27,6 +27,12 @@ public sealed partial class HudView
         Visibility = Visibility.Collapsed,
     };
     readonly Grid consentButtons;
+    // The bar always draws dark glass, but over a light wallpaper or a white window the glass turns pale and white text
+    // on it falls to about 3:1. While a question waits, the question line and Decline get a dark fill over the glass, so
+    // a payment or deletion question reads at well over 4.5:1 whatever is behind it (macOS consentBacking).
+    static readonly Color Backing = Color.FromArgb(219, 41, 41, 41);
+    readonly Border barBacking = new() { CornerRadius = new CornerRadius(28), Background = new SolidColorBrush(Backing), Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+    Border? declineBacking;
 
     void RefreshConsent()
     {
@@ -34,6 +40,9 @@ public sealed partial class HudView
         consentNotice.Visibility = held is null ? Visibility.Collapsed : Visibility.Visible;
         consentButtons.Visibility = held is null ? Visibility.Collapsed : Visibility.Visible;
         idleCapsules.Visibility = held is null ? Visibility.Visible : Visibility.Collapsed;
+        var backed = held is not null ? Visibility.Visible : Visibility.Collapsed;
+        barBacking.Visibility = backed;
+        if (declineBacking is not null) declineBacking.Visibility = backed;
         if (held is null) return;
         SetVoiceMenuOpen(false);
         SetAgentMenuOpen(false);
@@ -52,16 +61,17 @@ public sealed partial class HudView
     {
         var grid = new Grid { ColumnSpacing = 8, Visibility = Visibility.Collapsed };
         for (var i = 0; i < 2; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var agree = MakeConsentButton("\uE73E", "Consent_Agree", "Consent_AgreeHelp", light: true, () => model.AnswerConsent(true));
-        var decline = MakeConsentButton("\uE711", "Consent_Decline", "Consent_DeclineHelp", light: false, () => model.AnswerConsent(false));
+        var agree = MakeConsentButton("\uE73E", "Consent_Agree", "Consent_AgreeHelp", light: true, () => model.AnswerConsent(true), out _);
+        var decline = MakeConsentButton("\uE711", "Consent_Decline", "Consent_DeclineHelp", light: false, () => model.AnswerConsent(false), out declineBacking);
         Grid.SetColumn(decline, 1);
         grid.Children.Add(agree);
         grid.Children.Add(decline);
         return grid;
     }
 
-    static Button MakeConsentButton(string glyph, string title, string help, bool light, Action click)
+    static Button MakeConsentButton(string glyph, string title, string help, bool light, Action click, out Border? backing)
     {
+        backing = null;
         var ink = new SolidColorBrush(light ? Color.FromArgb(224, 0, 0, 0) : Colors.White);
         var host = new Grid { Height = 40, CornerRadius = new CornerRadius(20) };
         if (light)
@@ -69,7 +79,11 @@ public sealed partial class HudView
             host.Background = new SolidColorBrush(Colors.White);
             HudGlass.Register(host, 20); // the window shows only registered shapes; without this the capsule is cut off
         }
-        else HudGlass.Dress(host, 20);
+        else
+        {
+            HudGlass.Dress(host, 20);
+            host.Children.Add(backing = new Border { CornerRadius = new CornerRadius(20), Background = new SolidColorBrush(Backing), Visibility = Visibility.Collapsed, IsHitTestVisible = false });
+        }
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = ink });
         row.Children.Add(new TextBlock

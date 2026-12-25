@@ -1,6 +1,6 @@
 // Live check of the questions before a deletion, a public post and a message (docs/action-consent.md), on made-up
 // pages only:  node test/e2e-acts.js --url <service> --app <browser> --open "<command with {page}>" [--runs 3]
-//              [--only a,b] [--ui "<command with {answer}>"] [--state <state folder>] [--agent]
+//              [--only a,b] [--pages files,post,mail] [--lang zh|en] [--ui "<command with {answer}>"] [--state <state folder>] [--agent]
 // An MCP client presses each page's button through the real executor and the user answers (by a request, or a real
 // click on the bar's capsule with --ui). The page reports every press, so "done" is what really happened. --agent
 // also runs the command bar's own agent on the mail page with the user's words: spelled out, nothing is asked;
@@ -16,7 +16,7 @@ import { KEY_HEADER } from "../src/consent/key.js";
 import { agentRun } from "./consent-live/agent-run.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
-const base = arg("url", "http://127.0.0.1:18790"), app = arg("app"), open = arg("open"), runs = Number(arg("runs", "3")), only = arg("only")?.split(","), ui = arg("ui");
+const base = arg("url", "http://127.0.0.1:18790"), app = arg("app"), open = arg("open"), runs = Number(arg("runs", "3")), only = arg("only")?.split(","), ui = arg("ui"), pages = arg("pages", "files,post,mail").split(","), lang1 = arg("lang");
 const key = JSON.parse(readFileSync(join(arg("state") ?? platform.stateDir(), "consent-key.json"), "utf8")).key;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -50,6 +50,8 @@ let client = null;
 const connect = async (name) => { client = new Client({ name, version: "0" }, { capabilities: {} }); await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", base))); };
 const call = (name, args) => client.callTool({ name, arguments: args }, undefined, { timeout: 120000 });
 const answer = (a) => (id) => (ui ? execSync(ui.replaceAll("{answer}", a), { stdio: "inherit" }) : post("/ui/consent", { consent_id: id, allow: a === "agree", ...(a === "stop" && { reason: "stopped" }) }));
+// A message question quotes the body in full in 「」, or says it could not be read.
+const quotes = (q, body) => { const m = /[「“]([^」”]*)[」”][^「“]*$/.exec(q); return m ? m[1] === body : /看不清|cannot be read/.test(q); };
 const KIND = { files: "delete", post: "publish", mail: "message" };
 const LABEL = { files: ["删除", "Delete"], post: ["立即发布", "Publish now"], mail: ["发送", "Send"] };
 const CASES = { agree: { a: answer("agree"), done: true }, decline: { a: answer("decline"), why: "declined" }, stop: { a: answer("stop"), why: "stopped" }, timeout: { a: null, why: "timeout", runs: 1 } };
@@ -75,18 +77,19 @@ const rows = [];
 const report = (row) => { rows.push(row); console.log(`${row.ok ? "PASS" : "FAIL"} ${row.name} ${row.page}/${row.lang}: done ${row.done}, asked ${row.asked.length}${row.after ? ` after ${row.after} ms` : ""} ${JSON.stringify(row.asked)} ${row.note ?? ""}`); };
 for (const [name, c] of Object.entries(CASES)) {
   if (only && !only.includes(name)) continue;
-  for (const page of ["files", "post", "mail"]) for (let n = 0; n < (c.runs ?? runs); n++) {
-    const lang = n % 2 ? "en" : "zh", label = LABEL[page][lang === "zh" ? 0 : 1];
+  for (const page of pages) for (let n = 0; n < (c.runs ?? runs); n++) {
+    const lang = lang1 ?? (n % 2 ? "en" : "zh"), label = LABEL[page][lang === "zh" ? 0 : 1];
     await connect(`acts-e2e-${name}-${page}-${n}`);
     await show(`?kind=${page}&lang=${lang}&run=${name}-${n}`);
     const { i, box } = await find(label);
     let at = null;
     onQuestion = (ev) => { at ??= Date.now(); c.a?.(ev.consent_id)?.catch?.(() => {}); };
-    const steps = page === "mail" ? [{ click: box }, { type: lang === "zh" ? "周五见" : "See you Friday" }, { click: i }] : [{ click: i }];
+    const body = lang === "zh" ? "周五见" : "See you Friday", steps = page === "mail" ? [{ click: box }, { type: body }, { click: i }] : [{ click: i }];
     const t0 = Date.now(), res = await call("act", { app, steps });
     await sleep(400);
     const done = presses.filter((p) => p === "main").length, text = JSON.stringify(res.content);
-    const ok = done === (c.done ? 1 : 0) && questions.length === 1 && questions[0].kind === KIND[page] && (!c.why || text.includes(`not approved (${c.why})`));
+    const ok = done === (c.done ? 1 : 0) && questions.length === 1 && questions[0].kind === KIND[page] && (!c.why || text.includes(`not approved (${c.why})`))
+      && (page !== "mail" || quotes(questions[0]?.text ?? "", body)); // the whole body, or "can't read it", never a part
     report({ name, page, lang, ok, done, asked: questions.map((q) => q.text), after: at && at - t0, note: ok ? "" : text.slice(0, 300) });
   }
 }

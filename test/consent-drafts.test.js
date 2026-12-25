@@ -8,6 +8,7 @@ test("text written on one page is not the text of the next page of the same app"
   d.typed("safari", "周五见", "127.0.0.1:5000/?kind=mail&run=a");
   assert.deepEqual(d.of("safari", "127.0.0.1:5000/?kind=mail&run=a").texts, ["周五见"]);
   // The send was declined, then another page opened and the same words were typed there.
+  d.closed("safari");
   d.typed("safari", "周五见", "127.0.0.1:5000/?kind=mail&run=b");
   assert.deepEqual(d.of("safari", "127.0.0.1:5000/?kind=mail&run=b").texts, ["周五见"]);
   assert.deepEqual(d.of("safari", "127.0.0.1:5000/?kind=post&run=c").texts, []);
