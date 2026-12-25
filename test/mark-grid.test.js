@@ -54,6 +54,15 @@ test("an arrow given as points or as a plain line is an arrow", () => {
   assert.equal(tidyItems({ items: drawn }, { said: "画三条线" }).items.length, 3);
 });
 
+test("a line and an arrow's spot at its end are one arrow, and words that are not printed leave the spot as it is", async () => {
+  const split = [{ type: "line", from: [365, 221], to: [201, 221] }, { type: "arrow", x: 201, y: 221, text: "arrow tip" }];
+  const { items } = tidyItems({ items: split, label: "look here" }, { said: "画个箭头指向标题" });
+  assert.deepEqual([items.length, items[0].type, items[0].from, items[0].to, items[1].beside], [2, "arrow", [365, 221], [201, 221], 0]);
+  assert.equal(tidyItems({ items: [{ ...split[0], to: [260, 400] }, split[1]] }, { said: "画条线，再画个箭头" }).items.length, 2, "a line somewhere else stays");
+  const plain = await draw([{ type: "arrow", from: [280, 410], to: [200, 410] }], "live"), worded = await draw([{ type: "arrow", from: [280, 410], to: [200, 410], text: "arrow tip" }], "live");
+  assert.deepEqual(worded.paths[0].pts, plain.paths[0].pts);
+});
+
 test("an arrow drawn along the words it points at starts beside them, not on them", async () => {
   // Grid 280,410 -> 200,410: over the line, pointing at its start.
   const board = await draw([{ type: "arrow", from: [280, 410], to: [200, 410] }], "live"), pts = board.paths[0].pts, [tail, tip] = [pts[0], pts.at(-1)];

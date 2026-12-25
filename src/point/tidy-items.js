@@ -67,15 +67,22 @@ function stroke(it, kind) {
   return pair(it.to) ? { ...it, from: [it.x, it.y] } : w ? { ...it, from: [it.x, it.y], to: [it.x + w, it.y] } : it;
 }
 
-/** Where an arrow was asked for and none came: one plain line is it without its head, a line and two short ones from its end are it. */
+/**
+ * Where an arrow was asked for and none came: one plain line is it without its head, a line and two short ones from its end are it.
+ * An arrow given as one spot at the end of the only line is that line's head: drawn apart, it crossed the words (macOS, 2026-12-26).
+ */
 function asArrow(items, notes) {
   const lines = items.filter((it) => it.type === "line" && it.on !== "axes" && pair(it.from) && pair(it.to));
-  if (items.some((it) => it.type === "arrow") || ![1, 3].includes(lines.length)) return;
   const len = (l) => Math.hypot(l.to[0] - l.from[0], l.to[1] - l.from[1]), same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 4;
+  const drop = (l) => { const i = items.indexOf(l); items.splice(i, 1); for (const n of notes) if (n.beside > i) n.beside--; };
+  const arrows = items.filter((it) => it.type === "arrow"), spot = arrows.length === 1 && lines.length === 1 && fin(arrows[0].x) && pair(arrows[0].to) && same(arrows[0].to, [arrows[0].x, arrows[0].y]) ? arrows[0] : null;
+  const end = spot && [lines[0].to, lines[0].from].find((p) => same(p, spot.to));
+  if (end) { spot.from = end === lines[0].to ? lines[0].from : lines[0].to; return drop(lines[0]); }
+  if (arrows.length || ![1, 3].includes(lines.length)) return;
   const [shaft, ...head] = [...lines].sort((p, q) => len(q) - len(p)), tip = [shaft.to, shaft.from].find((p) => head.every((l) => same(l.from, p) || same(l.to, p)));
   if (!tip) return;
   Object.assign(shaft, { type: "arrow", from: tip === shaft.to ? shaft.from : shaft.to, to: tip });
-  for (const l of head) { const i = items.indexOf(l); items.splice(i, 1); for (const n of notes) if (n.beside > i) n.beside--; }
+  head.forEach(drop);
 }
 
 const words = (v) => (typeof v === "string" ? v.trim() : "");

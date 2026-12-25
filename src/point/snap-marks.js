@@ -73,11 +73,12 @@ export function snapMarks(items, ocr, { kind = null, toX = (v) => v, toY = toX, 
     }
     if (it.type === "arrow" && (text || (pair(it.from) && pair(it.to)))) {
       const tip = pair(it.to) ? [fromX(it.to[0]), fromY(it.to[1])] : null, tail = pair(it.from) ? [fromX(it.from[0]), fromY(it.from[1])] : null;
-      const hit = text ? find(text, tip) : rowAt(...tip);
+      // Words that are not on the page ("arrow tip") say nothing about where: the spot does.
+      const named = text ? find(text, tip) : null, hit = named ?? (tip ? rowAt(...tip) : null);
       if (!hit) { if (!tip) lost.push(i); return rest; }
       // An arrow that names no words is changed only when it lies on print: it may point at a picture near them.
-      if (!text && !(away(hit, ...tail) < 24 || away(hit, ...tip) === 0)) return rest;
-      const a = arrowTo(hit, { tail, at: text ? null : tip, print, win });
+      if (!named && !(away(hit, ...(tail ?? tip)) < 24 || away(hit, ...tip) === 0)) return rest;
+      const a = arrowTo(hit, { tail, at: named ? null : tip, print, win });
       snapped.push(i);
       return { ...rest, from: [toX(a.tail[0]), toY(a.tail[1])], to: [toX(a.tip[0]), toY(a.tip[1])] };
     }
