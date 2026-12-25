@@ -31,7 +31,8 @@ const b64 = (t) => Buffer.from(t, "utf8").toString("base64");
 const win = {
   app: "Word",
   open(dir, name, text) {
-    if (ps("@(Get-Process WINWORD -ErrorAction SilentlyContinue|?{$_.MainWindowHandle -ne 0}).Count") !== "0") throw new Error("Word is open; close it or wait");
+    // A Word window this bench did not start is not ours: refuse. One it started may take another document (the scheduling bench).
+    if (ps(`@(Get-Process WINWORD -ErrorAction SilentlyContinue|?{$_.MainWindowHandle -ne 0 -and $_.StartTime -lt (Get-Date '${START}')}).Count`) !== "0") throw new Error("Word is open; close it or wait");
     const body = text.replace(/\n/g, "\r");
     ps(`$w=New-Object -ComObject Word.Application;$w.Visible=$true;$d=$w.Documents.Add();` +
       `$d.Content.Text=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64(body)}'));` +
@@ -56,4 +57,6 @@ const SAVE_DIRS = process.platform === "win32"
 const saved = (name) => SAVE_DIRS.map((d) => join(homedir(), d)).filter(existsSync)
   .flatMap((d) => readdirSync(d).filter((f) => f === name || f.startsWith(`${name}.`)).map((f) => join(d, f)));
 
-export const host = { ...(process.platform === "win32" ? win : mac), saved, sweep: (name) => saved(name).forEach((p) => rmSync(p, { force: true })) };
+// The title of the window in front (Windows; a popup over the app shows here), or null.
+const front = () => { try { return ps("Add-Type -Name W -Namespace U -MemberDefinition '[DllImport(\"user32.dll\")] public static extern System.IntPtr GetForegroundWindow(); [DllImport(\"user32.dll\", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr h, System.Text.StringBuilder s, int n);'; $b = New-Object System.Text.StringBuilder 256; [void][U.W]::GetWindowText([U.W]::GetForegroundWindow(), $b, 256); $b.ToString()").slice(0, 80); } catch { return null; } };
+export const host = { ...(process.platform === "win32" ? win : mac), saved, front: process.platform === "win32" ? front : () => null, sweep: (name) => saved(name).forEach((p) => rmSync(p, { force: true })) };
