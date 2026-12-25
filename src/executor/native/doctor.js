@@ -10,6 +10,8 @@ import { resolveApiKey } from "../../config.js";
 import { localBase } from "../../local-preset.js";
 import { platform } from "../../platform/index.js";
 import { DEFAULT_SOCKET, findHelper, helperCandidates } from "./helper.js";
+import { decodePng } from "./png.js";
+import { SHOT_WIDTH } from "../../agent/shots.js";
 
 export async function doctorLines(cfg, deps = {}) {
   const os = deps.platform ?? platform;
@@ -52,6 +54,8 @@ async function nativeLines(cfg, tag, os, deps) {
       out.push(...sessionLines(tag, health));
       out.push(`${tag}  ui automation: ${await probe(() => x.ax(os.probeApp, false))}`);
       out.push(`${tag}  window capture: ${await probe(() => x.hash(os.probeApp))}`);
+      // What observe does with a screenshot (#195): a frame at the planner's width, as a PNG that decodes.
+      out.push(`${tag}  frame and png: ${await probe(async () => decodePng(await x.frame(os.probeApp, { maxWidth: SHOT_WIDTH })))}`);
     } else {
       const h = await x.client.call("health", {}, { timeoutMs: 5000 }).catch(() => ({}));
       out.push(...screenLines(tag, h));
