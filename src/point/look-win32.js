@@ -50,9 +50,11 @@ public static class OsdLook {
 $skip = @($a.skip)
 # Every visible window in z-order with what pickWindow (below, in JS) decides by; the pick here only chooses the
 # monitor to capture and follows the same rule.
-$fg = [OsdLook]::GetForegroundWindow(); $list = New-Object System.Collections.ArrayList; $names = @{}
+$fg = [OsdLook]::GetForegroundWindow(); $names = @{}
+function Windows-Now {
+$list = New-Object System.Collections.ArrayList
 $h = [OsdLook]::GetTopWindow([IntPtr]::Zero)
-while ($h -ne [IntPtr]::Zero -and $list.Count -lt 80) {
+while ($h -ne [IntPtr]::Zero -and $list.Count -lt 500) {
   if ([OsdLook]::IsWindowVisible($h) -and -not [OsdLook]::IsIconic($h)) {
     $ex = [OsdLook]::GetWindowLong($h, -20); $cloak = 0; [void][OsdLook]::DwmGetWindowAttribute($h, 14, [ref]$cloak, 4)
     $r = New-Object OsdLook+RECT; [void][OsdLook]::DwmGetWindowAttribute($h, 9, [ref]$r, 16)
@@ -66,6 +68,9 @@ while ($h -ne [IntPtr]::Zero -and $list.Count -lt 80) {
   }
   $h = [OsdLook]::GetWindow($h, 2)
 }
+$list
+}
+$list = @(Windows-Now)
 $skip = @($a.skip)
 $ok = { param($w) ($w.ex -band 0x80) -eq 0 -and ($w.ex -band 0x08000000) -eq 0 -and $w.cloak -eq 0 -and $w.width -gt 120 -and $w.height -gt 120 -and @('Shell_TrayWnd', 'Progman', 'WorkerW', 'Shell_SecondaryTrayWnd') -notcontains $w.cls -and $skip -notcontains $w.owner -and $w.shows }
 $found = @($list | Where-Object { $_.fg -and (& $ok $_) }) + @($list | Where-Object { & $ok $_ }) | Select-Object -First 1
@@ -73,12 +78,13 @@ if ($found) { $pt = New-Object System.Drawing.Point([int]($found.x + $found.widt
 $scr = [System.Windows.Forms.Screen]::FromPoint($pt).Bounds
 $bmp = New-Object System.Drawing.Bitmap($scr.Width, $scr.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($scr.X, $scr.Y, 0, 0, $bmp.Size); $g.Dispose()
+$after = @(Windows-Now) # again after the capture: secret-windows.js paints out password managers only when both agree
 $w = [Math]::Min([int]$a.width, $scr.Width); $hh = [int][Math]::Round($scr.Height * $w / $scr.Width)
 $small = New-Object System.Drawing.Bitmap($w, $hh)
 $g = [System.Drawing.Graphics]::FromImage($small); $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($bmp, 0, 0, $w, $hh); $g.Dispose(); $bmp.Dispose()
 $small.Save($a.out, [System.Drawing.Imaging.ImageFormat]::Png); $small.Dispose()
 $dpi = if ($found -and $found.dpi -gt 0) { $found.dpi / 96 } else { [Math]::Max(1, $scr.Height / 1080) }
-@{ display = @{ x = $scr.X; y = $scr.Y; width = $scr.Width; height = $scr.Height }; dpi = $dpi; windows = @($list) } | ConvertTo-Json -Compress -Depth 4
+@{ display = @{ x = $scr.X; y = $scr.Y; width = $scr.Width; height = $scr.Height }; dpi = $dpi; windows = $list; windowsAfter = $after } | ConvertTo-Json -Compress -Depth 4
 `;
 
 const encoded = () => Buffer.from(PS, "utf16le").toString("base64");
@@ -110,7 +116,7 @@ export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Wi
         if (e) return fail(new Error(`look: ${psError(err) || e.message}`));
         const r = JSON.parse(String(stdout).trim().split("\n").pop());
         const windows = Array.isArray(r.windows) ? r.windows : [];
-        ok({ display: r.display, dpi: r.dpi || 1, window: pickWindow(windows, skip), windows, png: readFileSync(out) });
+        ok({ display: r.display, dpi: r.dpi || 1, window: pickWindow(windows, skip), windows, windowsAfter: r.windowsAfter, png: readFileSync(out) });
       } catch (x) { fail(new Error(`look: ${x.message}`)); } finally { rmSync(dir, { recursive: true, force: true }); }
     });
   });
