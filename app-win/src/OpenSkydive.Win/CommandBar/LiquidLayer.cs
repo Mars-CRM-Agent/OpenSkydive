@@ -42,6 +42,8 @@ sealed class LiquidLayer
 
     /// <summary>Raised when a drag that moved the window ends.</summary>
     public event Action? DragEnded;
+    /// <summary>Called on each press, before the drag look is on screen: tints the live blur (<see cref="HudBackdrop"/>).</summary>
+    public Action? DragLook;
     /// <summary>True from a drag's press until the glass is back on a fresh copy: shapes go to the blur mask then.</summary>
     public bool UsingBlur => dragging || resuming;
 
@@ -92,6 +94,7 @@ sealed class LiquidLayer
     void EnterDragLook()
     {
         if (reverted) return;
+        DragLook?.Invoke();
         var wasBlur = UsingBlur;
         dragging = true;
         resuming = false;

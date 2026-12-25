@@ -54,6 +54,7 @@ sealed class HudBackdrop : SystemBackdrop
         if (!LiquidGlass.Enabled) return;
         liquid = new LiquidLayer(window, hwnd);
         liquid.DragEnded += () => DragEnded?.Invoke();
+        liquid.DragLook = DragTint;
         var queue = window.DispatcherQueue;
         void OnDisabled()
         {
@@ -64,6 +65,8 @@ sealed class HudBackdrop : SystemBackdrop
                 var old = liquid;
                 liquid = null;
                 old.Revert(window, this);
+                // The plain blur carries its own XAML tint: drop the drag tint so it is not applied twice.
+                try { glass?.Properties.InsertColor("tint.Color", Windows.UI.Color.FromArgb(0, 0, 0, 0)); } catch { }
                 HudGlass.RefreshFallback();
                 Rebuild();
             });
@@ -88,7 +91,11 @@ sealed class HudBackdrop : SystemBackdrop
                 BlurAmount = Blur, BorderMode = EffectBorderMode.Hard, Optimization = EffectOptimization.Balanced,
             };
             var saturated = new ColorMatrixEffect { Source = blurred, ColorMatrix = OpenSkydive.Design.Glass.GlassBrushes.Saturate(Saturation), ClampOutput = true };
-            factory = compositor.CreateEffectFactory(saturated);
+            // The bar's tint over the blur. Liquid glass shows this backdrop only while a drag hides the desktop copy;
+            // each drag sets it to the glass's current tint (<see cref="DragTint"/>), transparent until then.
+            var tint = new ColorSourceEffect { Name = "tint", Color = Windows.UI.Color.FromArgb(0, 0, 0, 0) };
+            var tinted = new CompositeEffect { Mode = Microsoft.Graphics.Canvas.CanvasComposite.SourceOver, Sources = { saturated, tint } };
+            factory = compositor.CreateEffectFactory(tinted, ["tint.Color"]);
             glass = factory.CreateBrush();
             glass.SetSourceParameter("backdrop", compositor.CreateHostBackdropBrush());
 
@@ -125,6 +132,18 @@ sealed class HudBackdrop : SystemBackdrop
         maskSurface?.Dispose(); maskSurface = null;
         maskShapes?.Dispose(); maskShapes = null;
         maskFill?.Dispose(); maskFill = null;
+    }
+
+    /// <summary>
+    /// Darkens the live blur as much as the liquid glass is tinted now, legibility lift over a light desktop included
+    /// (<see cref="GlassLegibility.BlobTint"/>), so the drag look keeps the glass's lightness and the white text stays
+    /// readable. The XAML fill that was meant to tint it never showed: during a drag over a white desktop the capsule
+    /// read 248-255 against 84 at rest, and over a dark one it was lighter than the desktop (ROG run b12).
+    /// </summary>
+    void DragTint()
+    {
+        try { glass?.Properties.InsertColor("tint.Color", GlassLegibility.BlobTint); }
+        catch (Exception ex) { LiquidGlass.Trace($"drag tint not set: {ex.Message}"); }
     }
 
     /// <summary>In liquid mode, moves the desktop copy with the window now (call right after moving it).</summary>

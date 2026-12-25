@@ -84,7 +84,13 @@ test("HudBackdrop keeps the drag mask current at rest and routes drags", () => {
   const feed = win("CommandBar/DesktopFeed.cs");
   assert.match(feed, /SetActive\(!t\.Paused && IsWindowVisible\(t\.Hwnd\)\)/);
   const glass = win("CommandBar/HudGlass.cs");
-  assert.match(glass, /DragTintBrush\(bool reading\)[\s\S]*LiquidGlassLook\.BarTint/);
+  assert.match(glass, /static Brush DragFill\(\) => new SolidColorBrush\(Color\.FromArgb\(0,/, "the XAML fill only clears the refraction");
+  assert.match(backdrop, /CreateEffectFactory\(tinted, \["tint\.Color"\]\)/, "the live blur carries an animatable tint");
+  assert.match(backdrop, /liquid\.DragLook = DragTint;/);
+  assert.match(backdrop, /InsertColor\("tint\.Color", GlassLegibility\.BlobTint\)/, "the drag look takes the glass's current tint (ROG run b12)");
+  const layer = win("CommandBar/LiquidLayer.cs");
+  assert.match(between(layer, "void EnterDragLook()", "void OnDragMoved()"), /DragLook\?\.Invoke\(\);[\s\S]*sprite\.IsVisible = false;/,
+    "tinted before the copy is hidden");
 });
 
 test("FeedHeartbeat never leaves the magnifier tinted or paints a faint box around the bar", () => {
