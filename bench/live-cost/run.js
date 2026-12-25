@@ -53,6 +53,7 @@ async function runTask(task) {
   await sleep(1500);
   const from = logLines().length, t0 = Date.now();
   const r = await post("/agent", { instruction: task.text });
+  if (!r.run_id) { console.error(`/agent refused ${task.id}: ${JSON.stringify(r).slice(0, 300)}`); process.exit(4); }
   const turns = [];
   const sse = await fetch(`${base}/events?run_id=${r.run_id}`);
   const reader = sse.body.getReader(), dec = new TextDecoder();
