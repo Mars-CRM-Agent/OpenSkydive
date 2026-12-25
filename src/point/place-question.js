@@ -85,11 +85,30 @@ export function questionBlanks(items, lines, blanks, look) {
 export function placeByQuestion(items, lines, blanks, look, { toItem, toItemY }) {
   const asked = questionBlanks(items, lines, blanks, look);
   if (!asked.size) return items;
+  const group = groupedAnswers(items, asked, blanks);
   return items.map((it, i) => {
-    if (!asked.has(i) || (Number.isFinite(it.x) && Number.isFinite(it.y))) return it;
-    const b = blanks[asked.get(i)];
+    if (!asked.has(i) || (Number.isFinite(it.x) && Number.isFinite(it.y) && !group.has(i))) return it;
+    const b = blanks[group.get(i) ?? asked.get(i)];
     return { ...it, x: toItem(b.x0 + 2), y: toItemY(b.y - 22) }; // seatOnBlanks then stands it on the line
   });
+}
+
+/**
+ * Two or more answers to one question (4. "the other root is ____, m = ____"), each with its blank found: they take
+ * those blanks in reading order, the answers in the order of their own places, even when the planner gave x, y. Its
+ * height is often a line off, and the nearest blank then put "4" on m's blank and pushed "-4" into the margin (Mac
+ * m29, 2026-12-25). Returns a Map item → blank index.
+ */
+function groupedAnswers(items, asked, blanks) {
+  const out = new Map(), byQ = new Map();
+  for (const i of asked.keys()) { const q = String(items[i].q).replace(/[^\d]/g, ""); byQ.set(q, [...(byQ.get(q) ?? []), i]); }
+  for (const ids of byQ.values()) {
+    if (ids.length < 2 || !ids.every((i) => Number.isFinite(items[i].x) && Number.isFinite(items[i].y))) continue;
+    const row = (a, b) => (Math.abs(a.y - b.y) > 8 ? a.y - b.y : a.x - b.x);
+    const bs = ids.map((i) => asked.get(i)).sort((p, q) => row({ x: blanks[p].x0, y: blanks[p].y }, { x: blanks[q].x0, y: blanks[q].y }));
+    [...ids].sort((a, b) => row(items[a], items[b])).forEach((i, n) => out.set(i, bs[n]));
+  }
+  return out;
 }
 
 /**
@@ -115,7 +134,12 @@ export function withoutPrintedStrokes(blanks, lines, look) {
   // (Mac English page, 2026-12-25: "were ____ (big)" read as "-" plus a "（big）" box reaching back over the blank, and
   // "bigger" found no blank and was moved off the page).
   // "一" too: the Mac reader read the left end of "were ____ (big)" as 一 (m26, 2026-12-25).
-  const dashes = lines.flatMap((l) => l.tokens).filter((t) => /^[-_—–−－一]+$/.test(String(t[0]))).map((t) => ({ x0: X(t[1]), x1: X(t[1] + t[3]), y0: Y(t[2]), y1: Y(t[2] + t[4]) }));
+  // A token that only starts with the dash counts by that part: the Mac reader joined "为 ____，m =" into "—、m="
+  // (m29, 2026-12-25), and the other root's blank was dropped, so its answer took m's blank.
+  const dashes = lines.flatMap((l) => l.tokens).flatMap((t) => {
+    const cs = [...String(t[0])], n = /^[-_—–−－一]+/.exec(String(t[0]))?.[0].length ?? 0;
+    return n ? [{ x0: X(t[1]), x1: X(t[1] + (t[3] * n) / cs.length), y0: Y(t[2]), y1: Y(t[2] + t[4]) }] : [];
+  });
   const read = (b) => dashes.some((d) => Math.abs(d.x0 - b.x0) <= d.y1 - d.y0 && b.y > d.y0 - 4 && b.y < d.y1 + 4 && b.x1 - b.x0 >= 3 * (d.x1 - d.x0));
   return blanks.filter((b) => !(inWords(b) && !read(b)) && !strokes.some((c) => b.y >= c.y0 - 2 && b.y <= c.y1 + 2 && Math.min(b.x1, c.x1) - Math.max(b.x0, c.x0) >= (b.x1 - b.x0) * 0.6));
 }
