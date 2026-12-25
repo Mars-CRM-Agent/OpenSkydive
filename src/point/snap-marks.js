@@ -22,14 +22,18 @@ const COPY = 6; // letters: shorter words may be an answer that repeats a printe
  * Returns {items, lost, snapped}: lost, the indexes of items that name print or a spot and have no coordinates of
  * their own, for which nothing was found. kind: the mark the whole call names, or null.
  */
-export function snapMarks(items, ocr, { kind = null, toX = (v) => v, toY = toX, fromX = (v) => v, fromY = fromX, window: win = null } = {}) {
+export function snapMarks(items, ocr, { kind = null, toX = (v) => v, toY = toX, fromX = (v) => v, fromY = fromX, window: win = null, own = [] } = {}) {
   const lines = ocr?.length ? readingOrder(ocr.filter((l) => l.tokens?.length)) : [];
   const inWin = (b) => !win || (b.x + b.w / 2 >= win.x && b.x + b.w / 2 <= win.x + win.w && b.y + b.h / 2 >= win.y && b.y + b.h / 2 <= win.y + win.h);
   const rows = lines.map((l) => boxOf(l.tokens)).filter(inWin);
   const lost = [], snapped = [];
   const find = (text, at) => {
     const hits = findText(lines, text).map((h) => boxOf(h.lines.flat())), mine = hits.filter(inWin), all = mine.length ? mine : hits;
-    return at ? all.sort((a, b) => away(a, ...at) - away(b, ...at))[0] : all[0];
+    if (!at) return all[0];
+    // The same sentence stands on the page several times: the one on the row the spot is on, before one that is only nearer
+    // (an arrow to the end of its row went to the next paragraph's copy; macOS, 2026-12-26).
+    const row = all.filter((b) => Math.abs(b.y + b.h / 2 - at[1]) < b.h * 0.75);
+    return (row.length ? row : all).sort((a, b) => away(a, ...at) - away(b, ...at))[0];
   };
   const rowAt = (x, y) => { const r = rows.map((b) => ({ b, d: away(b, x, y) })).sort((a, b) => a.d - b.d)[0]; return r && r.d <= NEAR ? r.b : null; };
   const tokens = lines.flatMap((l) => l.tokens), print = lines.map((l) => boxOf(l.tokens));
@@ -78,7 +82,7 @@ export function snapMarks(items, ocr, { kind = null, toX = (v) => v, toY = toX, 
       if (!hit) { if (!tip) lost.push(i); return rest; }
       // An arrow that names no words is changed only when it lies on print: it may point at a picture near them.
       if (!named && !(away(hit, ...(tail ?? tip)) < 24 || away(hit, ...tip) === 0)) return rest;
-      const a = arrowTo(hit, { tail, at: named ? null : tip, print, win });
+      const a = arrowTo(hit, { tail, at: named ? null : tip, print, win, own });
       snapped.push(i);
       return { ...rest, from: [toX(a.tail[0]), toY(a.tail[1])], to: [toX(a.tip[0]), toY(a.tip[1])] };
     }

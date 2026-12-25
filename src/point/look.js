@@ -13,7 +13,7 @@ import { lookWin32 } from "./look-win32.js";
 import { ocrDarwin } from "./ocr-darwin.js";
 import { ocrWin32 } from "./ocr-win32.js";
 import { tmpdir } from "node:os";
-import { ownRects } from "./own-windows.js";
+import { ownRects, withoutOwnWords } from "./own-windows.js";
 import { signature } from "./motion.js";
 import { guardDarwin, guardWin32 } from "./secret-windows.js";
 
@@ -146,7 +146,7 @@ function readWords(ocr, png, image, look) {
   const file = join(tmpdir(), `osd-look-ocr-${process.pid}-${look.at}.png`), t0 = Date.now();
   writeFileSync(file, png);
   return Promise.resolve().then(() => ocr(file, image.width, image.height))
-    .then((lines) => { look.ocrMs = Date.now() - t0; return lines; }, () => null)
+    .then((lines) => { look.ocrMs = Date.now() - t0; return withoutOwnWords(lines, look); }, () => null)
     .finally(() => rmSync(file, { force: true }));
 }
 

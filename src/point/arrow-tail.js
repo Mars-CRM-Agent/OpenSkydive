@@ -19,8 +19,10 @@ function crossed(tail, tip, print, win) {
 /**
  * {tail, tip} of an arrow to the words `hit` {x, y, w, h}. tail: the planner's own, or null; at: the spot it pointed at,
  * kept when the words are a whole line of which it meant one place. print: the printed words' boxes; win: the window.
+ * own: OpenSkydive's own windows, which lie over the drawing: beside one an arrow is not seen, so it comes from another side.
  */
-export function arrowTo(hit, { tail = null, at = null, print = [], win = null } = {}) {
+export function arrowTo(hit, { tail = null, at = null, print = [], win = null, own = [] } = {}) {
+  if (own.some((b) => within(b, hit.x + hit.w + LONG / 2, hit.y + hit.h / 2))) { tail = null; at = null; }
   const mx = clamp(at?.[0] ?? hit.x + Math.min(hit.w / 2, 60), hit.x, hit.x + hit.w), my = hit.y + hit.h / 2, d = LONG * 0.7, x1 = hit.x + hit.w, y1 = hit.y + hit.h;
   const tipFrom = (t) => {
     const x = clamp(t[0], hit.x, x1), y = clamp(t[1], hit.y, y1), tx = at && t[1] !== y ? mx : x, len = Math.hypot(tx - t[0], y - t[1]) || 1;
@@ -29,9 +31,9 @@ export function arrowTo(hit, { tail = null, at = null, print = [], win = null } 
   const beside = (x) => !at || Math.abs(at[0] - x) <= 80;
   const spots = [
     ...(tail && !within(hit, ...tail, 24) ? [tail] : []),
-    ...(beside(x1) ? [[x1 + LONG, my]] : []), ...(beside(hit.x) ? [[hit.x - LONG, my]] : []),
+    ...(beside(x1) ? [[x1 + LONG, my]] : []), ...(beside(hit.x) ? [[hit.x - LONG, my], ...(own.length && win && hit.x - win.x > 40 ? [[Math.max(hit.x - LONG, win.x + 8), my]] : [])] : []),
     [mx - d, y1 + d], [mx + d, y1 + d], [mx - d, hit.y - d], [mx + d, hit.y - d],
   ];
-  const best = spots.map((t) => ({ tail: t, tip: tipFrom(t) })).map((a) => ({ ...a, n: crossed(a.tail, a.tip, print, win) })).sort((a, b) => a.n - b.n)[0];
+  const best = spots.map((t) => ({ tail: t, tip: tipFrom(t) })).map((a) => ({ ...a, n: crossed(a.tail, a.tip, [...print, ...own], win) })).sort((a, b) => a.n - b.n)[0];
   return { tail: best.tail, tip: best.tip };
 }

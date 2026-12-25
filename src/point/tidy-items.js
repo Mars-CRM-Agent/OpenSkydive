@@ -75,6 +75,12 @@ function asArrow(items, notes) {
   const lines = items.filter((it) => it.type === "line" && it.on !== "axes" && pair(it.from) && pair(it.to));
   const len = (l) => Math.hypot(l.to[0] - l.from[0], l.to[1] - l.from[1]), same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 4;
   const drop = (l) => { const i = items.indexOf(l); items.splice(i, 1); for (const n of notes) if (n.beside > i) n.beside--; };
+  // A small open shape through the end of the only stroke is its head, drawn by hand: the stroke moved to the words named and
+  // the head stayed where it was, a small cross on the print (Windows, 2026-12-26).
+  const strokes = items.filter((it) => ["line", "arrow", "underline"].includes(it.type) && it.on !== "axes" && pair(it.from) && pair(it.to)), size = (p) => [0, 1].map((i) => Math.max(...p.map((q) => q[i])) - Math.min(...p.map((q) => q[i])));
+  const barbs = strokes.length === 1 ? items.filter((it) => it.type === "polyline" && it.on !== "axes" && Array.isArray(it.points) && it.points.length <= 6 && it.points.every(pair) && Math.max(...size(it.points)) <= Math.min(40, len(strokes[0]))) : [];
+  const point = barbs.length === 1 && [strokes[0].to, strokes[0].from].find((p) => barbs[0].points.some((q) => same(q, p)));
+  if (point) { Object.assign(strokes[0], { type: "arrow", from: point === strokes[0].to ? strokes[0].from : strokes[0].to, to: point }); return drop(barbs[0]); }
   const arrows = items.filter((it) => it.type === "arrow"), spot = arrows.length === 1 && lines.length === 1 && fin(arrows[0].x) && pair(arrows[0].to) && same(arrows[0].to, [arrows[0].x, arrows[0].y]) ? arrows[0] : null;
   const end = spot && [lines[0].to, lines[0].from].find((p) => same(p, spot.to));
   if (end) { spot.from = end === lines[0].to ? lines[0].from : lines[0].to; return drop(lines[0]); }
