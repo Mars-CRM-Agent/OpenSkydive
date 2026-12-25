@@ -266,7 +266,7 @@ export class DelegateRun {
     if (hasShortcutArgs(args) && !wantsShortcutChange(this.said.map((content) => ({ role: "user", content })))) {
       return text("error: shortcuts can only be changed when the user directly asks to change them in the command bar", true);
     }
-    const note = await changeSettings(args);
+    const note = await changeSettings(args, undefined, { said: this.said });
     return text(note, note.startsWith("error"));
   }
 

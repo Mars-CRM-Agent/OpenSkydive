@@ -1,0 +1,28 @@
+// RunManager's side of who decides (decidermode.js): what change_settings and the switches reach, the Settings pane a
+// missing step opens, the sentence a run starts with when the MCP agent it should have gone to is away, and the Agent
+// menu's "MCP agent only" starting Claude Code when nothing is attached.
+import { setDeciderControl } from "./appsettings.js";
+import { applyDecider } from "./decidermode.js";
+import { saveAgentSettings } from "./settings.js";
+import { openSettings } from "./tools.js";
+
+export function installDeciderHooks(runs) {
+  runs.openSettings = (pane) => openSettings(pane);
+  runs.saveAgent = (patch) => saveAgentSettings(runs.rt, patch);
+  setDeciderControl((req, zh) => applyDecider(runs, req, zh));
+}
+
+// The first sentence of a built-in run that stood in for an absent MCP agent ("mcp" mode, channel.js delegates).
+export function mcpLead(runs, settings, instruction) {
+  if ((settings.decider ?? "auto") !== "mcp" || runs.channel.attached()) return "";
+  const zh = /[\u3400-\u9fff]/.test(instruction);
+  const who = runs.claude?.running?.() || settings.claudeAuto ? "Claude Code" : zh ? "MCP 智能体" : "The MCP agent";
+  return zh ? `${who} 没接上，正在重连；这次由内置模型完成。` : `${who} is not connected and is reconnecting; the built-in model did this task.`;
+}
+
+// POST /agent/decider with decider "mcp" (the Agent menu or Settings) and no agent attached: start Claude Code.
+export function afterDeciderPick(runs, body) {
+  if (body?.decider === "mcp" && !runs.channel.attached() && runs.claude) {
+    runs.claude.ensure().then((r) => { if (r.bridge) runs.saveAgent?.({ claudeAuto: true }); }).catch(() => {});
+  }
+}
