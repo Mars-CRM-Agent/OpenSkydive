@@ -20,7 +20,7 @@ import { isCloud } from "../account/index.js";
 import { agentName } from "../step.js";
 import { HeldTake, classifyIntent } from "./intent.js";
 import { intentBrain } from "./intent-brain.js";
-import { quickVerdict } from "./intent-local.js";
+import { quickVerdict, continues } from "./intent-local.js";
 import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
@@ -232,9 +232,9 @@ export class RunManager {
   // `options` { rewrite, vocabulary }: the same call also returns the take cleaned up (intent.js).
   async intent(text, options = {}) {
     const { early, verdict: fast } = this.early.shortcut(text, options); if (fast) return fast; // early.js: a lead already acted on
-    // intent-local.js: a short, clear request starts at once, without the model, unless it may continue a held take.
-    const quick = this.heldTake.pending() ? null : quickVerdict(text, options);
-    if (quick) { this.rt.log?.("agent intent instruction by local 0ms (a clear request)"); return quick; }
+    // intent-local.js: a short, clear request starts at once, without the model, unless it continues a held take.
+    const held = this.heldTake.pending(), quick = held && continues(text) ? null : quickVerdict(text, options);
+    if (quick) { if (held) this.heldTake.take(); this.rt.log?.("agent intent instruction by local 0ms (a clear request)"); return quick; }
     let brain = null;
     try { brain = this.brains.intent ? this.brains.intent() : intentBrain(this, agentSettings(this.rt), options); } catch (e) { this.rt.log?.(`agent: intent check has no model: ${e.message}`); }
     const a = this.active;

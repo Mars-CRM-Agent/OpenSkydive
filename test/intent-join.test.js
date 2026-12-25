@@ -71,3 +71,15 @@ test("filler is never held", async () => {
   await runs.intent("Safari 也行吧");
   assert.doesNotMatch(brain.requests[0].messages[1].content, /moment before/);
 });
+
+test("RunManager: talk to the audience is held, and a clear request after it starts at once without the model", async () => {
+  const provider = { name: "fake", baseUrl: "http://127.0.0.1:9/v1", model: "m" };
+  const rt = { cfg: { provider, providers: [provider], agent: {}, logDir: mkdtempSync(join(tmpdir(), "osd-")) }, log() {} };
+  const brain = new ScriptBrain([{ text: '{"instruction": false, "reason": "talking to the audience"}' }, { text: '{"instruction": false, "reason": "x"}' }]);
+  const runs = new RunManager(rt, { intent: () => brain });
+  assert.equal((await runs.intent("你们看，刚才标注得非常准确")).instruction, false);
+  const v = await runs.intent("清空屏幕，再画一个函数。", { rewrite: true });
+  assert.deepEqual([v.instruction, v.by, v.text], [true, "local", "清空屏幕，再画一个函数。"]);
+  assert.equal(brain.requests.length, 1);
+  assert.equal(runs.heldTake.pending(), false); // the talk is let go, not joined to a later take
+});

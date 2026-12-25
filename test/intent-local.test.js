@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { commandLike, quickCommand, localVerdict, echoResidue, quickVerdict } from "../src/agent/intent-local.js";
+import { commandLike, quickCommand, localVerdict, echoResidue, quickVerdict, continues } from "../src/agent/intent-local.js";
 import { SCRIPT } from "../bench/narration/script.js";
 
 test("without a model, the narration script's instructions count and its talk to the audience does not", () => {
@@ -13,7 +13,7 @@ test("the script's instructions need no model; its talk is never a quick command
 
 test("request wording: polite leads, an object or place before the verb, English imperatives", () => {
   for (const t of ["请打开计算器", "帮我把这段文字翻译成英文", "那个你在屏幕上面给我画个内容", "再画一个圆", "open Notes", "please clear the screen", "can you draw a cat"]) assert.ok(commandLike(t), t);
-  for (const t of ["打开了，大家可以看到", "画得真好", "我觉得这里还可以", "it is drawing now", "今天天气不错"]) assert.ok(!commandLike(t), t);
+  for (const t of ["打开了，大家可以看到", "画得真好", "画的还不错，线条也很顺", "我觉得这里还可以", "it is drawing now", "今天天气不错"]) assert.ok(!commandLike(t), t);
 });
 
 test("a question to the agent counts without a model; a long or audience-facing request goes to the model", () => {
@@ -33,4 +33,9 @@ test("a few stray characters left after its own voice was cut are echo; a reques
   assert.equal(echoResidue("好的，屏幕已经清空。好的文。", "好的文。"), true);
   assert.equal(echoResidue("屏幕已经清空，再画一个圆", "再画一个圆"), false);
   assert.equal(echoResidue("一样的话", "一样的话"), false);
+});
+
+test("a take that opens like a sentence's second half may continue a held take; a fresh request does not", () => {
+  for (const t of ["然后把结果复制到备忘录", "接着打开 Safari", "and then save it"]) assert.ok(continues(t), t);
+  for (const t of ["清空屏幕，再画一个函数。", "给我标注一下屏幕上的重点。", "再画一个圆"]) assert.ok(!continues(t), t);
 });

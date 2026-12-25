@@ -4,7 +4,7 @@
 // take of a recording ran unjudged as a new task (logged "by fallback 0ms (no model to check with)", 25 times in two
 // stretches). Now the first usable chat model of: agent.memoryProvider, the planner, the provider of the run in
 // progress or just finished (the one the take would continue), the model used before live video (beforeLive), and
-// the model the user set up themselves. Never a streaming one, never a local one whose server does not answer.
+// the model the user set up themselves, then the hosted chat model of the account. Never a streaming one, never a local one whose server does not answer.
 import { ChatBrain } from "./chat.js";
 import { plannerConfig } from "./settings.js";
 import { ownPlanner } from "./planner-pick.js";
@@ -15,7 +15,7 @@ export function intentProvider(runs, settings = {}) {
   const providers = rt.cfg.providers ?? [];
   let planner = null;
   try { planner = runs.provider(undefined, settings)?.name ?? null; } catch (e) { rt.log?.(`agent: intent check has no planner: ${e.message}`); }
-  const names = [settings.memoryProvider, planner, runs.active?.provider, settings.beforeLive, ownPlanner(rt.cfg, settings, runs.reach)];
+  const names = [settings.memoryProvider, planner, runs.active?.provider, settings.beforeLive, ownPlanner(rt.cfg, settings, runs.reach), rt.account?.hostedProvider?.()];
   for (const name of names) {
     const p = name && providers.find((x) => x.name === name);
     if (p && !p.realtime && runs.reach.usable(p)) return p;

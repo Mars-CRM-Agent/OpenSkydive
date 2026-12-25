@@ -40,3 +40,11 @@ test("the planner still comes first, and never a streaming model or a local one 
   only.active = { provider: "local-qwen4" };
   assert.equal(intentProvider(only, agentSettings(only.rt)), null);
 });
+
+test("live video picked, no run yet and nothing set up: the account's hosted chat model judges", () => {
+  const cloud = { name: "openskydive-cloud", baseUrl: "https://example.invalid/v1", model: "flare", apiKey: "k" };
+  const cloudLive = { name: "openskydive-cloud-live", realtime: "gemini", model: "m", baseUrl: "" };
+  const runs = manager({ realtime: true, provider: "openskydive-cloud-live" }, [cloudLive, cloud]);
+  runs.rt.account = { hostedProvider: () => "openskydive-cloud" };
+  assert.equal(intentProvider(runs, agentSettings(runs.rt))?.name, "openskydive-cloud");
+});

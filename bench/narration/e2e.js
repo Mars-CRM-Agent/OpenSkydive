@@ -12,7 +12,7 @@
 // from the GET /events voice events), and echo probes: each line the computer said is sent back as a take, as a
 // microphone next to the speaker would hear it, and must not count as an instruction (probes never act).
 //   node bench/narration/e2e.js --clips <dir> --account <account.json> [--root <checkout>] [--mode founder|normal]
-//     [--rounds 5] [--port 18943] [--native-app <OpenSkydiveNative.app>] [--native-socket <path>] [--out r.jsonl]
+//     [--rounds 5] [--port 18943] [--native-app <OpenSkydiveNative.app>] [--native-socket <path>] [--out r.jsonl] [--dry]
 // Only harmless takes: the instructions mark, clear and draw on the screen.
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, copyFileSync, rmSync, appendFileSync } from "node:fs";
@@ -23,6 +23,7 @@ import { hear } from "./hear.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const clips = arg("clips"), port = Number(arg("port", 18943)), out = arg("out"), mode = arg("mode", "founder"), rounds = Number(arg("rounds", 5));
+const dry = process.argv.includes("--dry"); // judge only: no run starts (a check of the bench itself)
 const root = arg("root") ?? fileURLToPath(new URL("../..", import.meta.url));
 const base = `http://127.0.0.1:${port}`, win = platform() === "win32";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -89,7 +90,7 @@ for (let round = 1; round <= rounds; round++) {
     const v = heard ? await post("/agent/intent", { text: heard, rewrite: true, vocabulary: [] }) : { instruction: false, by: "nothing heard" };
     const ms = Date.now() - t1;
     let did = "nothing";
-    if (v.instruction) {
+    if (v.instruction && !dry) {
       const text = v.text ?? heard;
       const running = active && !(await runsNow()).find((r) => r.run_id === active)?.result;
       const r = running ? await post("/agent/steer", { run_id: active, text }) : last ? await post("/agent/steer", { run_id: last, text })

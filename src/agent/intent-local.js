@@ -26,7 +26,7 @@ const ZH_VERBS = [
   "重来", "重新", "继续", "接着画", "接着做", "再画", "再来", "显示", "隐藏", "解释", "比较", "列出", "找", "定位", "跳到", "运行", "执行",
 ];
 // "把屏幕清空", "在屏幕上画一个圆": a short object or place before the verb.
-const ZH = new RegExp(`^${LEAD}(?:(?:把|在|到|去|往|用)[^，,。.!?！？]{1,14}?)?(?:${ZH_VERBS.join("|")})(?![了过着得])`, "u");
+const ZH = new RegExp(`^${LEAD}(?:(?:把|在|到|去|往|用)[^，,。.!?！？]{1,14}?)?(?:${ZH_VERBS.join("|")})(?![了过着得的])`, "u");
 const EN = /^(?:(?:ok(?:ay)?|now|then|and|so|please|hey|can you|could you|would you|will you|go ahead and|let's)[,\s]+)*(?:open|close|quit|clear|erase|wipe|delete|remove|draw|mark|highlight|circle|click|tap|press|type|write|fill|search|look up|find|send|reply|copy|paste|save|create|make|add|new|print|play|pause|stop|cancel|undo|go|switch|change|show|hide|zoom|scroll|move|drag|calculate|compute|read|summarize|translate|tell me|set|turn|start|run|continue|redo|list|explain|compare)\b/i;
 // Talk to an audience or about the agent in the third person: never a quick command, the model decides.
 const AUDIENCE = /大家|各位|朋友们|观众|你们|它|他|她|我们|咱们|我刚|我现在给|给大家|演示|\b(?:everyone|everybody|guys|folks|audience|viewers|you all|it's|it is|we|our)\b/iu;
@@ -63,3 +63,8 @@ export function quickVerdict(text, { rewrite = false, vocabulary = [] } = {}) {
   if (!quickCommand(text) || (rewrite && needsRewrite(text, vocabulary))) return null;
   return { instruction: true, reason: "a clear request", by: "local", ...(rewrite && { text: String(text).trim() }) };
 }
+
+// A take that opens like the second half of a sentence ("然后把结果复制到备忘录"): with a take held a moment ago it
+// goes to the model, which may join the two; any other clear request starts at once and the held take is let go.
+const CONTINUES = /^(?:然后|接着|还有|并且|而且|同时|之后|以后|完了|再然后|and\b|then\b|also\b|after that)/iu;
+export const continues = (text) => CONTINUES.test(String(text ?? "").trim());
