@@ -117,6 +117,7 @@ async function round(name, c, n) {
   const rec = RECORD.has(name) ? host.record(video, join(dir, "ffmpeg.err")) : null;
   const env = { OPENSKYDIVE_PORT: String(PORT), OPENSKYDIVE_SPEECH_LOG: join(dir, "speech.log"), ...(c.speaker ? {} : { OPENSKYDIVE_VOICE_FILE: join(CLIPS, `${name}.wav`) }) };
   if (!win) env.OPENSKYDIVE_SPEECH_WAV = join(dir, "speech.wav");
+  else if (!c.speaker) env.OPENSKYDIVE_VOICE_DEVICE = "CABLE Input"; // this copy's voice to VB-Cable, whatever the default is
   if (win && APP_SETTINGS) { copyFileSync(APP_SETTINGS, join(dir, "app-settings.json")); env.OPENSKYDIVE_LOG_DIR = dir; } // the Windows app reads its settings there
   const quit = host.launch(env, !!c.speaker);
   const t0 = Date.now();
