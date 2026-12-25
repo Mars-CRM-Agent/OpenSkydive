@@ -2,10 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { macArgs, quietEnv } from "../bench/quiet.js";
 
-const quiet = fileURLToPath(new URL("../bench/quiet.js", import.meta.url));
+// A file URL, not a path: a bare Windows path (C:\...) is not a valid ESM import specifier.
+const quiet = new URL("../bench/quiet.js", import.meta.url).href;
 
 test("macOS: the copy plays at zero, typed so the argument domain reads a number", { skip: process.platform === "win32" }, () => {
   assert.deepEqual(macArgs(), ["-voiceVolume", "<real>0</real>"]);
