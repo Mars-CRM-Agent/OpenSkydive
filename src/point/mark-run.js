@@ -8,7 +8,7 @@ import { notDoneClaim } from "../agent/verify.js";
 import { platformLook, readLook } from "./look.js";
 import { markOut, markScreen, wantsMark } from "./mark.js";
 import { boardLook } from "./board-mark.js";
-import { classicToItem, MARK_FIRST } from "./page-mark.js";
+import { classicToItem, MARK_FIRST, EXPLAIN, wantsStroke } from "./page-mark.js";
 import { dropMarkState, gridOf, markState, noteLook } from "./mark-state.js";
 
 /** May this run draw on the screen? Its words ask for it, it carries point shots, or it follows a request that did (runs.js). */
@@ -48,9 +48,6 @@ export async function runMark(run, args) {
   return r;
 }
 
-const EXPLAIN = /分析|解释|解釋|说明|說明|点评|點評|批注|注释|註釋|评语|評語|写上|寫上|[几幾][个個]字|\b(analy[sz]e|analysis|explain|explanation|comment|commentary|notes?)\b/i;
-// A mark on something is asked for: words alone do not answer it. Answers and labels are words.
-const STROKE = /圈|框|划线|劃線|下划|下劃|箭头|箭頭|标出|標出|标记|標記|标一下|標一下|\b(circle|box|frame|underline|arrow|highlight|mark)\b/i, WORDS = /答案|题|題|名称|名稱|\b(answers?|solve|questions?|labels?|names?)\b/i;
 const CLAIM = /(已|已经|已經|重新|都|帮你|幫你|给你|為你|为你)[^。！？.!?]{0,10}(标|標|圈|画|畫|框|划|劃|写在|寫在)|(标注|标出|标记|標註|標出|標記|圈出|圈|框出|画|畫|划|劃)(好|上|出来|完)?了|\b(marked|circled|highlighted|underlined|annotated|boxed|drew|drawn)\b/i;
 const DENIED = /无法|不能|没能|沒能|没有|沒有|未能|找不到|\b(can't|cannot|could not|couldn't|unable|did not|didn't|not)\b/i;
 const SERIOUS = /covers print|off the (picture|screen)|runs out of|left out|unknown type|required|not found|no type|not an object|nothing (was drawn|to draw)|wrong place|was not written/;
@@ -64,7 +61,7 @@ export function markGap(run, answer) {
     ? "nothing is drawn on the screen in this request, and your answer says it is. Call mark_screen now to draw it (look true first if you have no picture of the screen)" : null;
   const left = (st.last?.left ?? []).filter((n) => SERIOUS.test(n));
   if (left.length) return `the marks are not right yet: ${left.slice(0, 4).join("; ")}. Call mark_screen once more with clear true and every item: shorter words, in free space, and printed words named with text`;
-  if (asked && st.board && !st.strokes && said.some((w) => STROKE.test(w) || (/标注|標註/.test(w) && EXPLAIN.test(w))) && !said.some((w) => WORDS.test(w))) return "only words are drawn, and no mark shows what they are about. Call mark_screen with clear true, a rect or underline whose text is the printed words, and the same words as a text item";
+  if (asked && st.board && !st.strokes && wantsStroke(said.join("\n"))) return "only words are drawn, and no mark shows what they are about. Call mark_screen with clear true, a rect or underline whose text is the printed words, and the same words as a text item";
   if (asked && st.board && !st.texts && said.some((w) => EXPLAIN.test(w))) return "the user asked for your words on the screen as well, and only the marks are drawn. Call mark_screen with clear true, the same marks, and a text item with the short analysis (no x and y: it is placed beside the mark)";
   return null;
 }

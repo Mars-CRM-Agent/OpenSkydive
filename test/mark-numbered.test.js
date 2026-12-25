@@ -45,5 +45,7 @@ test("a note for a numbered line is level with it, in the words the user gave", 
   const t = note("여기 주의하세요", "给第二行代码旁边标注几个字，这里要注意");
   assert.deepEqual([t.text, t.y, t.x > 330], ["这里要注意", 134, true]);
   assert.equal(note("注意这里", "给第二行代码旁边标注几个字，这里要注意").text, "注意这里", "the same words another way round stand");
+  const two = quotedItems([{ text: "这里要注意", x: 400, y: 300 }], { said: SAID("给第二行代码旁边标注几个字，这里要注意"), lines: page() });
+  assert.deepEqual([two.length, two[1].type, two[1].from[1] > 134], [2, "underline", true], "with the line it is about");
   assert.equal(note("여기 주의하세요", "给第二行代码旁边用韩文写上：这里要注意").text, "여기 주의하세요");
 });

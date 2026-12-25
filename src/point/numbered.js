@@ -52,14 +52,15 @@ export function numberedLine(said, lines) {
   return { x: b.x, y: b.y, w: b.r - b.x, h: b.b - b.y };
 }
 
-/** The one mark among items, on that line (b, in the items' space). Several marks stand as they are. */
-export function onLine(items, b) {
+/** The one mark among items, on that line (b, in the items' space). Several marks stand as they are. kind: the mark a note alone gets with it, or null. */
+export function onLine(items, b, kind = null) {
   const marks = items.filter((it) => ["rect", "underline", "line", "arrow"].includes(it?.type) && it.on !== "axes");
   // A note alone: level with the line and clear of its last letter. It has a place now: as a free note it was set in the
   // nearest empty area, between two lines.
   if (!marks.length && items.length === 1 && items[0].free) {
     const { free, ...note } = items[0];
-    return [{ ...note, x: b.x + b.w + 2 * b.h, y: b.y }];
+    const mark = ["rect", "arrow", "underline"].includes(kind) ? onLine([{ type: kind, ...(note.color && { color: note.color }) }], b) : [];
+    return [{ ...note, x: b.x + b.w + (kind === "arrow" ? 8 : 2) * b.h, y: b.y }, ...mark];
   }
   if (marks.length !== 1) return items;
   const mid = b.y + b.h / 2, pad = Math.max(3, b.h * 0.2);

@@ -40,3 +40,9 @@ export function classicToItem(args, { said = "", context = null } = {}) {
   const { shape, x, y, size, seconds, ...rest } = args;
   return { args: { ...rest, items: [{ type, x, y, ...(type === "circle" && { r: size ?? 40 }) }] } };
 }
+
+export const EXPLAIN = /分析|解释|解釋|说明|說明|点评|點評|批注|注释|註釋|评语|評語|写上|寫上|[几幾][个個]字|\b(analy[sz]e|analysis|explain|explanation|comment|commentary|notes?)\b/i;
+// A mark on something is asked for: words alone do not answer it. Answers and labels are words.
+const STROKE = /圈|框|划线|劃線|下划|下劃|箭头|箭頭|标出|標出|标记|標記|标一下|標一下|\b(circle|box|frame|underline|arrow|highlight|mark)\b/i, WORDS = /答案|题|題|名称|名稱|\b(answers?|solve|questions?|labels?|names?)\b/i;
+/** True when the words said ask for a mark on something, not only for words such as answers or names. */
+export const wantsStroke = (said) => (STROKE.test(said ?? "") || (/标注|標註/.test(said ?? "") && EXPLAIN.test(said))) && !WORDS.test(said);

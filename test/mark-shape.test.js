@@ -71,3 +71,29 @@ test("a lone note keeps off the thing it is about, on it or beside it", () => {
   const run = (o) => { const t = { item: 0, x: 390, y: 195, size: 9, lines: ["这里要注意"], color: "#0A84FF", ...o }; relocateTexts(page0, [t], [box()]); return t.y; };
   assert.ok(run({}) < 260 && run({ off: beside.off }) > 460);
 });
+
+test("a line under a thing is level and as wide as the thing; one that already is stands", () => {
+  const line = (from, to) => { const it = fit({ type: "line", from, to }, { said: "在屏幕上给红色气球下面画一条线" }); return [...it.from, ...it.to]; };
+  assert.deepEqual(line([341, 252], [343, 330]), [300, 257, 381, 257], "drawn down the string");
+  assert.deepEqual(line([325, 330], [355, 330]), [300, 330, 381, 330], "a stub below it keeps its height");
+  assert.deepEqual(line([290, 270], [400, 270]), [290, 270, 400, 270]);
+  assert.deepEqual(line([600, 300], [640, 300]), [600, 300, 640, 300], "nothing above it");
+});
+
+test("a note alone beside a thing brings the ring it is about, once", () => {
+  const said = "在屏幕上给图里的红色气球旁边标注几个字，这里要注意", note = { type: "text", text: "这里要注意", x: 390, y: 200 };
+  const draw = (items, words = said) => aroundShapes(quotedItems(items, { said: words, lines: [] }), { look, words: [], said: words });
+  const [text, ring, ...more] = draw([{ type: "text", text: "这里要注意" }, note]);
+  assert.deepEqual([text.text, text.x > 390, ring.type, more.length], ["这里要注意", true, "circle", 0]);
+  assert.ok(Math.abs(ring.x - 340) < 2 && ring.rx > 40 && ring.x + ring.rx < text.x, JSON.stringify([ring, text]));
+  assert.equal(draw([note], "在屏幕上给红色气球旁边写上它的名字").length, 1, "only words were asked for");
+});
+
+test("the words the user gave are written, not a question of the planner's; what they only describe is the planner's", () => {
+  const write = (text, said) => quotedItems([{ type: "text", text, x: 5, y: 5 }], { said, lines: [] })[0].text, given = "在屏幕上给红色气球旁边标注几个字，这里要注意";
+  assert.equal(write("这个气球是什么颜色的？", given), "这里要注意");
+  assert.equal(write("注意这里", given), "注意这里");
+  assert.equal(write("12月26日", "在屏幕上给红色气球旁边标注几个字，今天的日期"), "12月26日");
+  const box = { type: "rect", x: 1, y: 1, w: 9, h: 9 };
+  assert.deepEqual(quotedItems([box, { type: "text", text: "pointing at the red balloon", beside: 0 }], { said: SAID }), [box], "a label in another language nobody asked for");
+});
