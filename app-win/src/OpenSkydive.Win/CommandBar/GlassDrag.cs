@@ -52,6 +52,9 @@ sealed class GlassDrag
     /// </summary>
     const int CommitWaitMs = 100;
 
+    /// <summary>OPENSKYDIVE_DRAG_FLUSH=0 skips the DwmFlush after the commit; for comparing on the test PC only.</summary>
+    static readonly bool Flush = Environment.GetEnvironmentVariable("OPENSKYDIVE_DRAG_FLUSH") != "0";
+
     readonly nint hwnd;
     readonly Action enter, moved;
     readonly Action<bool> exit;
@@ -131,7 +134,10 @@ sealed class GlassDrag
         if (!released)
         {
             Track();
-            if (!ButtonDown()) { TrackRelease(); Release(); }
+            // Read the cursor again once the button is seen up: a last move just before the release can land between
+            // the read above and the button check, and the window then stopped one step short (ROG run b14, 150%
+            // fast drag: 236,-79 of 270,-90).
+            if (!ButtonDown()) { Track(); TrackRelease(); Release(); }
         }
         if (!shown && Ms(pressTicks) >= CommitWaitMs) Show(generation, "no commit reported");
         if (shown && released) Finish();
@@ -141,7 +147,7 @@ sealed class GlassDrag
     void Show(int gen, string why)
     {
         if (!active || shown || gen != generation) return;
-        DwmFlush();
+        if (Flush) DwmFlush();
         shown = true;
         LiquidGlass.Trace($"drag look on screen {Ms(pressTicks)} ms after the press ({why})");
         Apply();
