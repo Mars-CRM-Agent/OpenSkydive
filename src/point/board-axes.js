@@ -109,6 +109,10 @@ export function handGraph(items) {
 
 export function graphNotes(items) {
   if (!Array.isArray(items)) return [];
+  // Axes and a formula with no curve on them is a graph left out (Mac m36: the curve item carried no type).
+  const onAxes = (t) => items.some((it) => it?.type === t && it.on === "axes");
+  if (items.some((it) => it?.type === "axes") && items.some((it) => (it?.type ?? "text") === "text" && it.on === "axes") && !onAxes("polyline") && !onAxes("line"))
+    return ["the graph has no curve: add it as an item with type \"polyline\", on: \"axes\" and its points in maths units"];
   if (items.some((it) => it?.type === "axes") && items.some((it) => it?.type === "polyline" && it.on === "axes") && !items.some((it) => (it?.type ?? "text") === "text" && it.on === "axes"))
     return ["the graph has no formula beside it: add a text item with on: \"axes\" next to the curve naming it (y = x^2)"];
   return [];

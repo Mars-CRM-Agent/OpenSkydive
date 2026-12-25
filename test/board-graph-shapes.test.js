@@ -60,3 +60,8 @@ test("a curve named only by its key, {polyline: {}, points}, is drawn on its axe
   assert.ok(c, "the curve is drawn");
   assert.deepEqual(c.pts[2], [640, 520], "(0, 0) on the origin");
 });
+
+test("axes and a formula with no curve ask for the curve (Mac m36)", () => {
+  assert.match(graphNotes([{ type: "axes", x: 1, y: 1 }, { type: "text", on: "axes", x: 2, y: 4, text: "y = x^2" }])[0], /no curve/);
+  assert.deepEqual(graphNotes([{ type: "axes", x: 1, y: 1 }, { type: "line", on: "axes", from: [-2, 1], to: [2, 1] }, { type: "text", on: "axes", x: 2, y: 1.5, text: "y = 1" }]), []);
+});
