@@ -31,9 +31,10 @@ export async function fillScreen(app, { os = process.platform, browser = false, 
   const there = async () => { const s = await full(app).catch(() => null); return win ? !!s?.fills : !!s?.full; };
   const settled = async () => { for (const t0 = now(); now() - t0 < SETTLE_MS; await sleep(100)) if (await there()) return true; return there(); };
   if (await there()) return { ok: true, key, already: true };
-  if (win) await press(app.id, key); else await enter(app.id);
-  if (await settled()) return { ok: true, key };
+  let set;
+  if (win) await press(app.id, key); else set = (await enter(app.id))?.set;
+  if (await settled()) return { ok: true, key, set };
   if (win) return { ok: false, key };
   await press(app.id, key); // an app whose window does not take the attribute; the key is a toggle, and it is read as not full
-  return { ok: await settled(), key };
+  return { ok: await settled(), key, set };
 }

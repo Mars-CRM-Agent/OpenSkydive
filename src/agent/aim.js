@@ -125,7 +125,7 @@ export class Aim {
   async fillWindow(app, browser) {
     const r = await this.fill(app, { os: this.os, browser, full: this.full, press: this.press() });
     if (r.ok && !r.already) this.memory.changed({ kind: "full", key: r.key, app, run: this.run.id });
-    this.log(`aim: full screen ${app.id} ${r.ok ? (r.already ? "already" : "done") : "did not happen"}`);
+    this.log(`aim: full screen ${app.id} ${r.ok ? (r.already ? "already" : "done") : "did not happen"}${r.set === undefined ? "" : ` (window: ${r.set})`}`);
     return r;
   }
 
