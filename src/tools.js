@@ -9,10 +9,11 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { setProviderSource } from "./relay/chain.js";
 import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig } from "./config.js";
 import { createExecutor } from "./executor/native/backend.js";
+import { bindScope } from "./executor/native/bind.js";
 import { Vision } from "./vision/index.js";
 import { Engine } from "./engine.js";
 import { describeScreen } from "./agent/screen.js";
@@ -29,9 +30,9 @@ import { mcpBrowserRefusal } from "./executor/mcp-browser.js";
 import { DISCOVERY_TOOLS, isDiscoveryTool, callDiscoveryTool } from "./discovery/index.js";
 import { Points } from "./point/index.js";
 import { pointConfig } from "./point/config.js";
+import { VERSION } from "./version.js";
 
-// The package's own version, so a release's version commit (package.json only) reaches /health and MCP.
-export const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+export { VERSION };
 
 const COND = {
   type: "object",
@@ -121,7 +122,7 @@ export class Runtime {
   // calls inside one model turn and ends the turn with endTurn(apps). label names the request in
   // /health; signal (its client's) drops it while it still waits; owner (the agent session) with
   // indexed (the plan clicks AX element indices) refuses indices another agent's read renumbered.
-  async run(fn, { reset = true, app = null, exclusive = false, shared = false, label = null, signal = null, owner = null, indexed = false } = {}) {
+  async run(fn, { reset = true, app = null, exclusive = false, shared = false, label = null, signal = null, owner = null, scope = owner, indexed = false } = {}) {
     const appKey = app && (this.executor.concurrent || owner) ? await this.appKey(app) : null;
     const key = exclusive || this.desk === "all" || !this.executor.concurrent ? null : appKey;
     // The desk comes before the lanes: while another process holds the front, this process's
@@ -133,7 +134,7 @@ export class Runtime {
         if (waitedMs > 1000) this.log(`queue: ${label ?? app ?? "request"} waited ${waitedMs} ms for its lane`);
         const prev = indexed && owner && appKey ? this.owners.get(appKey) : null;
         if (prev && prev.owner !== owner) throw renumbered(app, prev);
-        try { return await fn(); } finally {
+        try { return await bindScope.run(scope, fn); } finally { // scope: the run window bindings belong to (native/bind.js)
           if (owner && appKey) this.owners.set(appKey, { owner, label });
           if (reset) await this.executor.reset(...(key === null ? [] : [app]));
         }
@@ -171,7 +172,7 @@ export class Runtime {
   // to interrupt an act and to show its steps on the HUD.
   // hooks.owner (default the client's name) is the agent session that owns element indices it read;
   // hooks.queued (the MCP request's signal) drops the call while it waits for its lane.
-  async call(name, args = {}, client = "unknown", { owner, queued = null, grant = null, ...hooks } = {}) {
+  async call(name, args = {}, client = "unknown", { owner, queued = null, grant = null, scope, ...hooks } = {}) {
     const t0 = Date.now();
     if (isDiscoveryTool(name)) {
       const result = await callDiscoveryTool(this, name, args, client, { owner, queued, grant, ...hooks });
@@ -223,7 +224,7 @@ export class Runtime {
           return formatActResult({ app: args.app, rest, mode, extras });
         }
         throw new Error(`unknown tool ${name}`);
-      }, { ...lane, label, signal: queued, owner: who });
+      }, { ...lane, label, signal: queued, owner: who, scope: scope ?? who });
       this.log(`${client} ${name} ${args.app} ok=${!result.isError} ${Date.now() - t0}ms owner=${who.slice(0, 20)}`);
       return result;
     } catch (e) {

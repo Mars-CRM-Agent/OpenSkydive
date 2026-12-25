@@ -35,6 +35,10 @@ public static class Loc
     [ThreadStatic] static string? _answer;
     static readonly Dictionary<string, Dictionary<string, string>> Tables = new();
 
+    /// <summary>The language of the last result's words: a line about that result's writing (the board cleared by a
+    /// scroll) speaks it too, so a Chinese request never gets an English notice on an English interface.</summary>
+    public static volatile string? LastAnswer;
+
     /// <summary><paramref name="body"/> with <see cref="T"/> in <paramref name="lang"/> ("en", "zh-Hans", "zh-Hant"); null keeps the interface language.</summary>
     public static TResult Answering<TResult>(string? lang, Func<TResult> body)
     {

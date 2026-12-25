@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { tag, project, prune, projectedTokens, compact, tokens } from "./projection.js";
 import { withPlaybooks } from "./playbooks.js";
 import { pointLine } from "../point/context.js";
+import { Asked } from "./repeat.js";
 
 export const IDLE_MS = 15 * 60 * 1000;
 
@@ -25,6 +26,7 @@ export class Thread {
     this.pending = null; // a finished observation, applied at the start of the next run
     this.observing = null; // the observer call in progress
     this.busy = false;
+    this.asked = new Asked(); // the words of its runs and whether they changed an app (repeat.js)
   }
 
   get from() { return this.observedUntil; }
@@ -131,7 +133,7 @@ export function renderContext(c) {
 }
 
 // An app opened while the user was still speaking (early.js): the run goes on from there.
-const earlyNote = (app) => (has(app) ? `[Already done while the user was speaking: ${clean(app, 60)} was opened in the background. Do not open it again; go on with the rest.]` : "");
+const earlyNote = (app) => (has(app) ? `[Already done while the user was speaking: ${clean(app, 60)} was opened in the background, and nothing else. Do not open it again. If the request asks for more than opening it, none of that is done yet: do it, then check the app before you answer.]` : "");
 
 // The user's words for the agent: the pointer line first, then the words, then any playbook they name.
 export function withContext(text, context) {

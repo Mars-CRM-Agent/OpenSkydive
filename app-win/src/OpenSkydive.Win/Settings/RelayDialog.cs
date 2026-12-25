@@ -16,15 +16,21 @@ internal static class RelayDialog
 {
     static readonly string[] Formats = ["auto", "openai", "anthropic"];
 
-    /// <summary>Shows the dialog; true when something was saved.</summary>
-    public static async Task<bool> Show(XamlRoot xamlRoot, Uri service, RelayProvider? existing, List<string> names)
+    /// <summary>Shows the dialog; true when something was saved. When <paramref name="preset"/> is true, fields are pre-filled for a new entry.</summary>
+    public static async Task<bool> Show(XamlRoot xamlRoot, Uri service, RelayProvider? existing, List<string> names, bool preset = false)
     {
-        var editing = existing is not null;
+        var editing = existing is not null && !preset;
         var others = names.Where(n => n != existing?.Name).ToArray();
         var nameBox = WindowChrome.MakeMacTextField(existing?.Name ?? "", "my-relay", 260);
         nameBox.IsEnabled = !editing;
         var urlBox = WindowChrome.MakeMacTextField(existing?.BaseUrl ?? "", "https://relay.example.com/v1", 260);
         var modelBox = WindowChrome.MakeMacTextField(existing?.Model ?? "", "gpt-4o", 200);
+        // Set PlaceholderForeground directly on this dialog's TextBoxes so empty fields read as muted grey
+        // like PasswordBox and macOS (MacField only sets the resource brush, which ContentDialog overrides).
+        var mutedPlaceholder = new SolidColorBrush(Windows.UI.Color.FromArgb(110, 255, 255, 255));
+        nameBox.PlaceholderForeground = mutedPlaceholder;
+        urlBox.PlaceholderForeground = mutedPlaceholder;
+        modelBox.PlaceholderForeground = mutedPlaceholder;
         var keyBox = OpenSkydive.Design.Controls.MacField.Apply(new PasswordBox
         {
             Width = 260, FontSize = 13, MinHeight = 22, UseSystemFocusVisuals = false,
@@ -122,10 +128,19 @@ internal static class RelayDialog
         body.Children.Add(testRow);
         body.Children.Add(result);
 
+        var titleText = editing ? Loc.Format("Relay_EditTitle", existing!.Name) : Loc.T("Relay_Add");
+        object dialogTitle = titleText;
+        if (preset && existing?.Format == "openai")
+        {
+            var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+            header.Children.Add(VoiceParts.BrandTile("openai"));
+            header.Children.Add(new TextBlock { Text = titleText, VerticalAlignment = VerticalAlignment.Center });
+            dialogTitle = header;
+        }
         var dialog = new ContentDialog
         {
             XamlRoot = xamlRoot, RequestedTheme = ElementTheme.Dark,
-            Title = editing ? Loc.Format("Relay_EditTitle", existing!.Name) : Loc.T("Relay_Add"),
+            Title = dialogTitle,
             Content = new ScrollViewer { Content = body, MaxHeight = 560 },
             PrimaryButtonText = Loc.T("Relay_SaveUse"), SecondaryButtonText = Loc.T("Relay_Save"), CloseButtonText = Loc.T("Relay_Cancel"),
             DefaultButton = ContentDialogButton.Primary,

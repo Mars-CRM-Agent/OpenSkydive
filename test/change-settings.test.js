@@ -1,7 +1,8 @@
 // change_settings: the deciders' way to change OpenSkydive's own settings in place (openskydive://set).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { settingsChange, settingsLink, settingsNote, changeSettings, wantsAppSettings } from "../src/agent/appsettings.js";
+import { settingsChange, settingsLink, settingsNote, changeSettings, wantsAppSettings, appSettingsProperties } from "../src/agent/appsettings.js";
+import { setIconClickReader } from "../src/agent/iconclick.js";
 import { toolsFor, toPlan } from "../src/agent/tools.js";
 import { CHANNEL_TOOLS } from "../src/agent/channel.js";
 import { ALLOWED } from "../src/channel/launch.js";
@@ -74,4 +75,47 @@ test("message_seconds sets how long a finished result stays, 2 to 60 seconds (is
 test("results_at_bar picks where results show", () => {
   assert.equal(settingsLink(settingsChange({ results_at_bar: false })), "openskydive://set?resultsAtBar=false");
   assert.match(settingsChange({ results_at_bar: "no" }).error, /true or false/);
+});
+
+test("click_marks and word_marks change the marking switches; 关闭/打开点击标注 offers the tool, marking words alone do not", async () => {
+  for (const said of ["关闭点击标注", "打开点击标注", "關閉點擊標註", "关闭所有标注，关闭点击标注功能", "turn off click marks"]) {
+    assert.ok(names(toolsFor(user(said))).includes("change_settings"), said);
+  }
+  for (const said of ["圈一下这里", "标注一下这个按钮"]) assert.ok(!names(toolsFor(user(said))).includes("change_settings"), said);
+  const c = settingsChange({ click_marks: false, word_marks: true });
+  assert.deepEqual(c.query, { pointClickMarks: "false", pointShots: "true" });
+  assert.equal(settingsLink(c), "openskydive://set?pointClickMarks=false&pointShots=true");
+  assert.match(settingsChange({ click_marks: "no" }).error, /click_marks must be true or false/);
+  const opened = [];
+  assert.match(await changeSettings({ click_marks: false }, async (l) => opened.push(l)), /^ok: OpenSkydive settings changed \(click_marks: off\)/);
+  assert.deepEqual(opened, ["openskydive://set?pointClickMarks=false"]);
+  // The app cannot be reached: the change fails instead of being reported as done.
+  await assert.rejects(changeSettings({ click_marks: false }, async () => { throw new Error("no app"); }), /no app/);
+});
+
+test("icon_click: voice, type and default become the link's iconClick; current reads the app's stored value", async () => {
+  assert.equal(settingsLink(settingsChange({ icon_click: "type" })), "openskydive://set?iconClick=type");
+  assert.equal(settingsLink(settingsChange({ icon_click: "voice" })), "openskydive://set?iconClick=voice");
+  assert.equal(settingsLink(settingsChange({ icon_click: "default" })), "openskydive://set?iconClick=");
+  assert.match(settingsNote(settingsChange({ icon_click: "voice" })), /icon click: starts listening/);
+  assert.match(settingsChange({ icon_click: "menu" }).error, /icon_click must be one of voice, type, default, current/);
+  assert.deepEqual(appSettingsProperties("win32").icon_click.enum, ["voice", "type", "default", "current"]);
+  assert.match(appSettingsProperties("win32").icon_click.description, /tray icon/);
+  assert.match(appSettingsProperties("darwin").icon_click.description, /Dock icon/);
+  const opened = [];
+  const open = async (link) => { opened.push(link); };
+  try {
+    setIconClickReader(() => ({ iconClick: "", listenOnOpen: true }));
+    assert.match(await changeSettings({ icon_click: "current" }, open), /^ok: .*starts listening at once \(the default: it follows listen_on_open, which is on\)/);
+    setIconClickReader(() => ({ iconClick: "type", listenOnOpen: true }));
+    assert.match(await changeSettings({ icon_click: "current" }, open), /ready for typing \(set by the user\)/);
+    setIconClickReader(() => ({ iconClick: "", listenOnOpen: false }));
+    assert.match(settingsChange({ icon_click: "current" }, "win32").current, /tray icon opens the bar ready for typing \(the default/);
+  } finally { setIconClickReader(null); }
+  assert.deepEqual(opened, [], "current changes nothing");
+});
+
+test("icon words offer change_settings to the built-in planner; icon matches as a whole word", () => {
+  for (const said of ["点图标时直接打字", "点图标就开始听我说", "點圖示時直接打字", "make clicking the icon start voice input"]) assert.ok(wantsAppSettings(user(said)), said);
+  for (const said of ["the iconic photo", "silicon valley news"]) assert.ok(!wantsAppSettings(user(said)), said);
 });

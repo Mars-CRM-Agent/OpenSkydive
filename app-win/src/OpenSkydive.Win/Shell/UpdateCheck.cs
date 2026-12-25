@@ -138,6 +138,9 @@ public sealed partial class UpdateCheck : IDisposable
             Stage = UpdateStage.Available;
             StateChanged?.Invoke();
 
+            if (allowAutoDownload && UpdateInProgress.ShouldDeferAutoUpdate(release.Version))
+                return true;
+
             if (allowAutoDownload && release.CanSelfUpdate && AppPrefs.Shared.AutoDownloadUpdates)
                 _ = DownloadAsync(release);
             else if (allowAutoDownload)

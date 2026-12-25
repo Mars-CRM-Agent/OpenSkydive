@@ -19,11 +19,12 @@ namespace OpenSkydive.CommandBar;
 public sealed partial class OutputCard : Grid
 {
     const double MaxTotalWidth = 560;
+    const double SmallTotalWidth = 250; // the capsule, card and disc (macOS OutputCard.smallWidth)
     const double DiscSize = 40;
     const double Gap = 8;
-    /// Above and below the collapsed text: one line sits centred in a 40 DIP row (macOS <c>OutputCard.textInset</c>).
-    const double TextInset = 9;
-
+    const double TextInset = 9; // above and below the collapsed text: one line centred in a 40 DIP row (macOS textInset)
+    /// <summary>The screen board left no room for the whole card: one line in a capsule (OutputFloat.OffBoard).</summary>
+    public bool Small { get; set; }
     readonly Grid cardHost;
     readonly Grid iconHost;
     readonly TextBlock headerText;
@@ -41,17 +42,17 @@ public sealed partial class OutputCard : Grid
     HudModel? shownModel;
     readonly Action onToggleExpand;
     readonly Action onDismiss;
-    readonly Action? onDragStarted;
+    readonly Func<bool>? onDragStarted;
+    readonly Action<bool>? onDragMoved;
     readonly Action? onRequestFocus;
-    Point? dragOrigin;
-    bool dragged;
 
-    public OutputCard(Action onToggleExpand, Action onDismiss, Action? onDragStarted = null, Action? onRequestFocus = null,
-        Action? onSignIn = null, Action? onSetup = null)
+    public OutputCard(Action onToggleExpand, Action onDismiss, Func<bool>? onDragStarted = null, Action? onRequestFocus = null,
+        Action? onSignIn = null, Action? onSetup = null, Action<bool>? onDragMoved = null)
     {
         this.onToggleExpand = onToggleExpand;
         this.onDismiss = onDismiss;
         this.onDragStarted = onDragStarted;
+        this.onDragMoved = onDragMoved;
         this.onRequestFocus = onRequestFocus;
         this.onSignIn = onSignIn;
         this.onSetup = onSetup;
@@ -77,7 +78,7 @@ public sealed partial class OutputCard : Grid
         {
             Glyph = "\uE70D",
             FontSize = 12,
-            Foreground = new SolidColorBrush(Color.FromArgb(170, 255, 255, 255)),
+            Foreground = new SolidColorBrush(BarInk.Secondary),
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 5, 0, 0),
         };
@@ -134,9 +135,7 @@ public sealed partial class OutputCard : Grid
         };
         HudGlass.Dress(cardHost, 20, reading: true);
         cardHost.Children.Add(bodyStack);
-        cardHost.AddHandler(PointerPressedEvent, new PointerEventHandler(OnCardPointerPressed), true);
-        cardHost.AddHandler(PointerMovedEvent, new PointerEventHandler(OnCardPointerMoved), true);
-        cardHost.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => dragOrigin = null), true);
+        WatchDrag();
         Grid.SetColumn(cardHost, 0);
         Children.Add(cardHost);
 
@@ -155,24 +154,6 @@ public sealed partial class OutputCard : Grid
         Children.Add(closeDisc);
     }
 
-    void OnCardPointerPressed(object sender, PointerRoutedEventArgs e)
-    {
-        if (!e.GetCurrentPoint(cardHost).Properties.IsLeftButtonPressed) return;
-        dragOrigin = e.GetCurrentPoint(cardHost).Position;
-        dragged = false;
-    }
-
-    void OnCardPointerMoved(object sender, PointerRoutedEventArgs e)
-    {
-        if (dragOrigin is not { } start || onDragStarted is null) return;
-        if (!e.GetCurrentPoint(cardHost).Properties.IsLeftButtonPressed) { dragOrigin = null; return; }
-        var cur = e.GetCurrentPoint(cardHost).Position;
-        if (Math.Abs(cur.X - start.X) < 5 && Math.Abs(cur.Y - start.Y) < 5) return;
-        dragOrigin = null;
-        dragged = true;
-        onDragStarted();
-    }
-
     public void Update(HudModel model)
     {
         iconHost.Children.Clear();
@@ -187,13 +168,14 @@ public sealed partial class OutputCard : Grid
 
         var open = model.OutputOpen;
         var closable = model.Phase is not (HudPhase.Running or HudPhase.Idle);
-        var maxCardW = closable ? MaxTotalWidth - DiscSize - Gap : MaxTotalWidth;
+        var small = Small && !open;
+        var maxCardW = (small ? SmallTotalWidth : MaxTotalWidth) - (closable ? DiscSize + Gap : 0);
 
         headerText.Text = open ? Loc.T("Bar_Output") : model.Activity;
-        // Collapsed, the whole result shows, wrapped; open, the header is one line over the transcript.
-        headerText.TextWrapping = open ? TextWrapping.NoWrap : TextWrapping.Wrap;
-        headerText.TextTrimming = open ? TextTrimming.CharacterEllipsis : TextTrimming.None;
-        headerText.MaxLines = open ? 1 : 0;
+        // Collapsed, the whole result wraps; open, one header line over the transcript; a capsule, one line cut short.
+        headerText.TextWrapping = open || small ? TextWrapping.NoWrap : TextWrapping.Wrap;
+        headerText.TextTrimming = open || small ? TextTrimming.CharacterEllipsis : TextTrimming.None;
+        headerText.MaxLines = open || small ? 1 : 0;
         chevron.Glyph = open ? "\uE70E" : "\uE70D";
         chevron.Visibility = model.Phase == HudPhase.Running ? Visibility.Visible : Visibility.Collapsed;
 

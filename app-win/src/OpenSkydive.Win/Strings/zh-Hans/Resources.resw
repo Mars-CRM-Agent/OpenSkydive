@@ -70,6 +70,10 @@
   <data name="General_BarSize" xml:space="preserve"><value>命令栏大小</value></data>
   <data name="General_BarSizeDetail" xml:space="preserve"><value>文字与布局按同一比例缩放（70% 至 160%）。</value></data>
   <data name="General_BarSizeHint" xml:space="preserve"><value>文字与尺寸一起缩放。在命令栏按 Ctrl+- 缩小、Ctrl+= 放大、Ctrl+0 还原，或说“把命令栏变小一点”。</value></data>
+  <data name="General_BarPosition" xml:space="preserve"><value>命令栏位置</value></data>
+  <data name="General_BarReset" xml:space="preserve"><value>重置居中</value></data>
+  <data name="General_BarLock" xml:space="preserve"><value>锁定位置</value></data>
+  <data name="General_BarLockHint" xml:space="preserve"><value>开启后，拖动不会移动命令栏。也可以直接说“锁定当前位置”“移到左上角”或“重置居中”。</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>消息自动消失时间</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} 秒</value></data>
   <data name="General_MessageSecondsHint" xml:space="preserve"><value>任务完成后的结果在这段时间后淡出。鼠标停在上面时不会消失；需要你操作的结果会一直保留，直到你关闭。没来得及看？说“再说一遍”。</value></data>
@@ -407,6 +411,8 @@
   <data name="Voice_DoubaoKeyPlaceholder" xml:space="preserve"><value>API Key 或 Access Token</value></data>
   <data name="Voice_DoubaoSaved" xml:space="preserve"><value>密钥已存入 Windows 凭据管理器。语音使用豆包流式语音识别 2.0，带二遍纠错和语义顺滑。</value></data>
   <data name="Voice_DoubaoHelp" xml:space="preserve"><value>在火山引擎语音控制台获取：新版控制台直接填 API Key（App ID 留空），旧版控制台填 App ID 和 Access Token。语音会发送到火山引擎。</value></data>
+  <data name="Voice_DoubaoKeyRejected" xml:space="preserve"><value>豆包没有接受密钥：新版控制台只填 API Key，App ID 留空；旧版填 App ID 和 Access Token。也可以改用 Mars 语音。</value></data>
+  <data name="Voice_DoubaoNotActivated" xml:space="preserve"><value>豆包密钥有效，但所在项目没有开通「豆包流式语音识别模型2.0 小时版」，或额度用完、欠费。也可以改用 Mars 语音。</value></data>
   <data name="Voice_AddModel" xml:space="preserve"><value>添加模型…</value></data>
   <data name="Voice_AddFolder" xml:space="preserve"><value>添加文件夹…</value></data>
   <data name="Voice_Name" xml:space="preserve"><value>名称</value></data>
@@ -648,6 +654,7 @@
   <data name="Relay_NoService" xml:space="preserve"><value>启动 OpenSkydive 服务后即可在此管理中转站。</value></data>
   <data name="Relay_Empty" xml:space="preserve"><value>还没有中转站。填入 Base URL、API Key 和模型添加一个，或让 Agent 帮你配置。</value></data>
   <data name="Relay_Add" xml:space="preserve"><value>添加中转站</value></data>
+  <data name="Relay_ConnectOpenAI" xml:space="preserve"><value>接入 OpenAI</value></data>
   <data name="Relay_AgentSetup" xml:space="preserve"><value>让 Agent 配置</value></data>
   <data name="Relay_AgentIntro" xml:space="preserve"><value>把这段话粘贴到 Claude Code、Codex 或任何已连接 OpenSkydive 的 Agent，并把 &lt;BASE_URL&gt;、&lt;API_KEY&gt; 和 &lt;MODEL&gt; 换成你的中转站信息。Agent 会添加中转站、测试连通并切换过去。</value></data>
   <data name="Relay_CopyPrompt" xml:space="preserve"><value>复制提示词</value></data>
@@ -780,6 +787,7 @@
   <data name="Fallback_Refunded" xml:space="preserve"><value>已退还 {0} 积分。</value></data>
   <data name="Fallback_RefundCap" xml:space="preserve"><value>今日退还额度已用完，这些积分不退还。</value></data>
   <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>暂时无法退还积分。</value></data>
+  <data name="Fallback_RefundSignIn" xml:space="preserve"><value>登录后，没完成的任务会退还积分，新账号还可获得 30 天 2,000 积分免费试用。</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>详情：{0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>已改用</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>正在重试</value></data>
@@ -843,4 +851,6 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>豆包</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登录后才能试听声音</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用这个声音说话。也可以直接说「换成女声」「换成男声」或说出声音名称，比如「换成雪松」。试听免费；语音反馈每个任务约 0.3 积分。在线声音不可用时保持静默。</value></data>
+  <data name="Board_Scrolled" xml:space="preserve"><value>页面滚动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
+  <data name="Board_Moved" xml:space="preserve"><value>窗口移动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
 </root>

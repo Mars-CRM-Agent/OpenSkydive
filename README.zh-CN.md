@@ -199,7 +199,7 @@ agent 就会把它带到前面（必要时先启动），让你看清每一步�
 
 | | OpenSkydive | ChatGPT 应用运行时 | agent-desktop（2 万+ 星） |
 |---|---|---|---|
-| 通过次数 | 35/35 | 34/35 | 35/35 |
+| 通过次数 | 35/35 | 35/35 | 35/35 |
 | 三者中最快的任务数（共 7 个） | 6 | 0 | 1（访达滚动） |
 | 移动鼠标指针或切换前台应用 | 从不 | 从不 | 从不 |
 | 工作时额外增加的系统事件监听 | 0 | 1 到 6 | 0 |
@@ -353,7 +353,7 @@ node test/e2e-win.js                          # 在计算器上做端到端检�
 | OpenClaw | HTTP MCP | `openclaw mcp add openskydive --url http://127.0.0.1:18790/mcp --transport streamable-http` | [openclaw.md](docs/clients/openclaw.md) |
 | Hermes Agent | HTTP MCP | `~/.hermes/config.yaml`：`mcp_servers.openskydive`，`url: "http://127.0.0.1:18790/mcp"`，请求头 `X-OpenSkydive-Client: hermes-agent` | [hermes-agent.md](docs/clients/hermes-agent.md) |
 | Cindy（桌面） | HTTP MCP | Settings → Tools → External tools → Add MCP server：HTTP，`http://127.0.0.1:18790/mcp` | [cindy.md](docs/clients/cindy.md) |
-| WorkBuddy（桌面） | HTTP MCP | `~/.workbuddy-ai/mcp.json`：`"openskydive": {"type": "http", "url": "http://127.0.0.1:18790/mcp"}`，然后在 Custom connectors 中选择 Trust | [workbuddy.md](docs/clients/workbuddy.md) |
+| WorkBuddy（桌面） | HTTP MCP | `~/.workbuddy/mcp.json`（中国大陆版）或 `~/.workbuddy-ai/mcp.json`（国际版）：`"openskydive": {"type": "http", "url": "http://127.0.0.1:18790/mcp"}`，然后在 Custom connectors 中选择 Trust | [workbuddy.md](docs/clients/workbuddy.md) |
 | 豆包工作 / Doubao（桌面） | HTTP MCP | 插件 · 技能 → 添加 → 新建自定义连接器：HTTP，`http://127.0.0.1:18790/mcp` | [doubao.md](docs/clients/doubao.md) |
 | Grok Bot（桌面） | 本地 curl | 通过“Execution on this computer”用 curl 调用 `http://127.0.0.1:18790/mcp`（云端连接器无法访问 localhost） | [grok-bot.md](docs/clients/grok-bot.md) |
 | Mars（MarsDataAI） | HTTP MCP · 任务 API | Settings → Connected Platforms → **Allow Mars to control this computer**（macOS 辅助进程） | [mars.md](docs/clients/mars.md) |
@@ -413,6 +413,7 @@ HUD 发送自然语言指令后由 OpenSkydive 自行完成（`src/agent/`）。
 - **小工具与严格 schema。** `observe`、`click`、`type_text`、`press_key`、`scroll`、`wait_for`、`open_app` 各对应一个引擎计划，执行前校验参数，并在结果中列出画面变化。
 - **按需打开自身设置。** 说“打开设置界面”且未指定其他应用时，规划器与接入的 Claude Code 决策器都会获得 `open_settings`（打开 `openskydive://settings`）。
 - **语音缩放命令栏。** 说“把这个输入框变小一点”等会按比例缩放命令栏与回答卡片并记住尺寸（`resize_bar`，`openskydive://scale`），也可在栏内用 ⌘- / ⌘= / ⌘0 或在设置 › 通用拖动滑块（70%–160%）。
+- **语音移动和锁定命令栏。** 说“移到左上角”“往下一点”“锁定当前位置”“解除锁定”或“重置居中”即可，由模型按意思判断，不靠关键词（`place_bar`，`openskydive://set?barPlace=…`）。拖动照常可用并记住位置；锁定后拖动不会移动它。设置 › 通用有同样的“锁定位置”开关和“重置居中”按钮。
 - **仅在要求时切到前台。** 只有用户明确要求时才提供 `activate_app`，否则应用留在后台，未经请求的调用会被拒绝。
 - **画图需要能构图的规划器。** 用户要求画图时，云端规划器获得 `draw` 工具；本地规划器会提示改用 Claude 决策器（`openskydive claude`）或云端模型（可通过提供方 `canDraw` 覆盖）。
 - **仅以工具结果判定成功。** 不含工具调用的轮次即最终回答，模型写出的纯文本不会被当成操作。
@@ -423,6 +424,7 @@ HTTP API、事件、agent 设置与多目标定位详见 [docs/built-in-agent.md
 
 - [复现 README 演示](docs/reproduce-demos.md) — 安装步骤、提示词与五鼠标 Excel 脚本
 - [基准测试与方法](docs/benchmarks.md) — 全部公开数据、原始结果与复现命令
+- [Windows 桌面测试](docs/desk-tests.md) — 在 Windows 测试机上驱动真实应用的测试模板：步骤清单、检查、桌面锁、上报
 - [内置 agent 与 HTTP API](docs/built-in-agent.md) — `/agent`、`/agent/steer`、`/agent/stop`、SSE 事件与实时画面
 - [任务 API（`POST /agent/task`）](docs/agent-task.md) — 带权限范围与确认门控的多步骤任务
 - [视觉模型配置](docs/models.md) — 本地 Qwen4、Ollama、LM Studio、OpenRouter 与坐标约定
@@ -430,6 +432,7 @@ HTTP API、事件、agent 设置与多目标定位详见 [docs/built-in-agent.md
 - [macOS 原生执行器](docs/native-executor.md) — `OpenSkydiveNative.app` 架构与已知例外
 - [Windows 执行器](docs/windows-executor.md) — `openskydive-native.exe` 契约与当前限制
 - [账户与托管套餐](docs/account.md) — 登录流程、设备令牌、日志上传与服务端 API
+- [彻底卸载](docs/uninstall.md) — 需要清理的数据、钥匙串条目、隐私授权和智能体配置
 - [使用成本（¥10 / US$1 能用多久）](docs/usage-cost.md) — 托管模型与自带 API key 实测活跃时长
 - [运行追踪](docs/run-traces.md) 与 [用量日志](docs/usage-log.md) — 排查运行过程与查看活动记录
 - [更新日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [声明](NOTICE.md)

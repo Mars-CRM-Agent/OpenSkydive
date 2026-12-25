@@ -13,7 +13,7 @@ import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
 import { contextTokens } from "../config.js";
 import { Channel } from "./channel.js";
-import { wantsDraw, drawNote, osWords } from "./tools.js";
+import { wantsDraw, drawNote, osWords, boardWords, drawTarget, screenDrawNote } from "./tools.js";
 import { taskNotes } from "./notes.js";
 import { isLocal } from "../status.js";
 import { isCloud } from "../account/index.js";
@@ -23,7 +23,7 @@ import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
 import { CloudFallback } from "./fallback.js";
-import { switchRun } from "./switch.js";
+import { switchRun, clearRun } from "./switch.js";
 import { Tasks } from "./tasks.js";
 import { Reach } from "./reach.js";
 import { EarlyActions } from "./early.js";
@@ -143,7 +143,7 @@ export class RunManager {
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
     context = this.early.into(instruction, context);
-    const switched = provider ? null : switchRun(this, instruction);
+    const switched = clearRun(this, instruction) ?? (provider ? null : switchRun(this, instruction)); // "擦掉" also after a finished run (steer)
     if (switched) return switched;
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;
@@ -154,14 +154,14 @@ export class RunManager {
     const fallback = this.brains.planner ? null : new CloudFallback({ provider: p, providers: this.rt.cfg.providers, account: this.rt.account, build: (c) => this.brain(c, settings) });
     const prev = this.active;
     if (prev && !prev.result) prev.stop();
-    const t = this.threads.pick(thread);
+    const t = this.threads.pick(boardWords(instruction) ? "new" : thread); // a screen-board request reads the screen afresh (point/board-words.js)
     const limits = limitsFor(contextTokens(p));
-    // A picture needs a planner that can design one: a local model only says so (provider canDraw
-    // overrides). "continue" on a drawing task keeps it a drawing task.
-    const canDraw = p.canDraw ?? !isLocal(p);
-    // The user's words of this run: the instruction and the thread's last few requests ("continue" keeps the task's class).
-    const said = [instruction, ...t.log.filter((m) => m.role === "user").slice(-4).map((m) => m.content)];
-    const drawing = wantsDraw(said.map((content) => ({ role: "user", content })));
+    // A picture needs a planner that can design one: a local model only says so (provider canDraw overrides). The user's words: the
+    // instruction and the thread's last few requests ("continue" on a drawing task keeps it one); in history, oldest first, the newest
+    // picture request decides. A picture on the screen itself is a mark_screen drawing (point/screen-draw.js): no canvas note, no draw tool.
+    const canDraw = p.canDraw ?? !isLocal(p), said = [instruction, ...t.log.filter((m) => m.role === "user").slice(-4).map((m) => m.content)];
+    const history = [...said.slice(1), instruction], onScreen = drawTarget(history) === "screen" && !boardWords(instruction), drawing = !onScreen && wantsDraw(history.map((content) => ({ role: "user", content })));
+    if (onScreen) context = { ...context, screenDraw: true };
     // A picture is designed in one turn: the planner thinks harder for it (reasoning.js drawSettings).
     if (drawing && canDraw && drawSettings(p, settings) !== settings) brain = this.brain(p, drawSettings(p, settings));
     brain.failFast = true; // a used-up quota is told at once, never retried (fallback.js)
@@ -171,7 +171,7 @@ export class RunManager {
       preflight: preflightFor(this.rt, !!this.brains.planner), fallback: this.brains.fallback?.(p) ?? fallback,
       maxTurns: maxTurns ?? settings.maxTurns, creditCap: settings.taskCredits, // config agent.taskCredits; unset: credit-cap.js TASK_CREDITS
       shortcutOnly, missingPermissions,
-      system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : "") + taskNotes(said, { mod: osWords().mod }),
+      system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction, p) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
@@ -196,7 +196,7 @@ export class RunManager {
   delegate(instruction, { context, thread = "continue", settings = agentSettings(this.rt) } = {}) {
     const prev = this.active;
     if (prev && !prev.result) prev.stop();
-    const t = this.threads.pick(thread);
+    const t = this.threads.pick(boardWords(instruction) ? "new" : thread);
     let p = this.rt.cfg.provider;
     try { p = this.provider(undefined, settings); } catch { /* keep the vision provider */ }
     const limits = limitsFor(contextTokens(p));

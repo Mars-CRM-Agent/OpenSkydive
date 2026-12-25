@@ -29,6 +29,12 @@ struct RelayCardsSection: View {
             }
             HStack {
                 Button { editing = RelayEdit(others: names) } label: { Label("Add a relay", systemImage: "plus") }.buttonStyle(.borderedProminent)
+                Button { editing = RelayEdit.openai(others: names) } label: {
+                    HStack(spacing: 5) {
+                        BrandGlyph(name: "openai")
+                        Text("Connect OpenAI")
+                    }
+                }
                 Button { agentOpen.toggle() } label: { Label("Let an agent set it up", systemImage: "sparkles") }
                 Spacer()
                 if let failure { Text(verbatim: failure).font(.caption).foregroundStyle(.red) }
@@ -37,6 +43,7 @@ struct RelayCardsSection: View {
             .sheet(item: $editing, onDismiss: refresh) { RelaySheet(edit: $0, base: supervisor.baseURL) }
             .task {
                 if SettingsPane.initialSheet == "relay" { editing = RelayEdit(others: names) }
+                else if SettingsPane.initialSheet == "openai" { editing = RelayEdit.openai(others: names) }
                 await poll()
             }
             if agentOpen { agentPrompt }
@@ -50,6 +57,7 @@ struct RelayCardsSection: View {
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .textCase(nil)
+            .id("relays")
         } footer: {
             if let note = list?.planner_note { Text(verbatim: note).font(.caption).foregroundStyle(.orange) }
         }
@@ -77,7 +85,7 @@ struct RelayCardsSection: View {
         chips.append(p.key == "none" ? cardChip("key", Text("No key"), tint: .orange) : cardChip("key.fill", Text("Key saved")))
         if let t = tests[p.name] { chips.append(testChip(t)) }
         let detail = [p.host, p.model].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-        return SettingsCard(icon: MonogramTile(letters: String(p.name.prefix(2)).uppercased(), colors: (.teal, .indigo)),
+        return SettingsCard(icon: ModelBrandTile(brand: p.brand, name: p.name),
                             name: Text(verbatim: p.name), highlight: nil, detail: Text(verbatim: detail), chips: chips, selected: serving) {
             HStack(spacing: 6) {
                 if testing.contains(p.name) { ProgressView().controlSize(.small) }
@@ -149,5 +157,36 @@ struct RelayTestNote: View {
             }
         }
         .font(.caption).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Official monochrome brand mark from app/Resources/Brands inside a crisp white rounded mini-tile
+/// (matching BrandTile) so it stays sharp and legible in both light and dark modes without distortion.
+private struct BrandGlyph: View {
+    let name: String
+
+    var body: some View {
+        if let url = Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "Brands"),
+           let img = NSImage(contentsOf: url) {
+            Image(nsImage: img).resizable().interpolation(.high).scaledToFit().padding(1.5)
+                .frame(width: 15, height: 15)
+                .background(RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(.white))
+                .overlay(RoundedRectangle(cornerRadius: 3.5, style: .continuous).strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
+        }
+    }
+}
+
+/// A relay card's tile: the model maker's mark when the service names one (src/model-brand.js) and the app ships
+/// its file, else the two-letter tile. Both are 46 pt with the same corners, so the card does not move.
+struct ModelBrandTile: View {
+    var brand: String?
+    var name: String
+
+    var body: some View {
+        if let brand, Bundle.main.url(forResource: brand, withExtension: "png", subdirectory: "Brands") != nil {
+            BrandTile(brand: brand)
+        } else {
+            MonogramTile(letters: String(name.prefix(2)).uppercased(), colors: (.teal, .indigo))
+        }
     }
 }

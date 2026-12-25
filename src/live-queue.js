@@ -116,11 +116,12 @@ export function tryHold(dir, name, ticket) {
 }
 
 const heldEntry = (dir, name) => `${realpathSync(dir)}/${name}`;
+// The live holder when an ancestor of this process holds the queue, else null.
 function heldByAncestor(dir, opts = {}) {
   const h = holderOf(dir, opts);
-  if (!h) return false;
-  if (process.env[HELD_ENV] === h.ticket) return true;
-  try { return (process.env[SHARED_HELD_ENV] ?? "").split(SEP).includes(heldEntry(dir, h.ticket)); } catch { return false; }
+  if (!h) return null;
+  if (process.env[HELD_ENV] === h.ticket) return h;
+  try { return (process.env[SHARED_HELD_ENV] ?? "").split(SEP).includes(heldEntry(dir, h.ticket)) ? h : null; } catch { return null; }
 }
 
 // Waits until this process holds the queue; resolves a release function. Releases on exit, and
@@ -129,7 +130,14 @@ export async function enterLiveQueue(label, { dir = QUEUE_DIR, pollMs = 500, log
   const cache = new Map();
   const seenFiles = new Map();
   const baseOpts = { cache, seenFiles, cacheMs: startCacheMs, getStart, now, killCheck };
-  if (heldByAncestor(dir, baseOpts)) return () => {};
+  const ancestor = heldByAncestor(dir, baseOpts);
+  if (ancestor) {
+    // Pass the hold down by name too: a script inside it re-queues itself while HELD_ENV is unset
+    // (bench/cost/once.js), so a hold seen only through SHARED_HELD_ENV restarted it without end.
+    const prev = process.env[HELD_ENV];
+    process.env[HELD_ENV] = ancestor.ticket;
+    return () => { if (prev === undefined) delete process.env[HELD_ENV]; else process.env[HELD_ENV] = prev; };
+  }
   mkdirSync(dir, { recursive: true });
   const myStart = normStart(getStart(process.pid));
   const checkOpts = { ...baseOpts, selfStart: myStart };

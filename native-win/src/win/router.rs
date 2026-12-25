@@ -58,7 +58,12 @@ impl Router {
             }
             _ => {}
         }
-        let mut app = apps::resolve(str_of(req, "app").unwrap_or(""))?;
+        let raw = str_of(req, "app").unwrap_or("");
+        let bind = req.get("bind").and_then(|b| Some((b.get("window")?.as_i64()?, b.get("pid")?.as_u64()? as u32)));
+        let mut app = match bind {
+            Some((id, pid)) => apps::resolve_bound(raw, id, pid)?,
+            None => apps::resolve(raw)?,
+        };
         let mut out = match op {
             "ax" => {
                 self.check_integrity(&app)?;
@@ -89,6 +94,12 @@ impl Router {
         }?;
         if app.focus_taken {
             out.insert("focusTaken".into(), Value::Bool(true));
+        }
+        // The window later ops of this run name with `bind` (src/executor/native/bind.js).
+        if let Some(b) = matches!(op, "ax" | "frame" | "window").then(|| app.bound.or_else(|| app.hwnd.and_then(geom::base_window))).flatten() {
+            out.insert("bound".into(), json!({ "window": geom::hwnd_id(b), "pid": geom::owner_pid(b) }));
+            let wins: Vec<Value> = apps::same_kind_windows(b, &app.image).into_iter().map(|(w, p)| json!({ "window": w, "pid": p })).collect();
+            out.insert("windows".into(), Value::Array(wins));
         }
         Ok(out)
     }

@@ -231,7 +231,7 @@ Each step is fast as well. The same seven background tasks ran through three too
 
 | | OpenSkydive | ChatGPT app runtime | agent-desktop (20k+ ★) |
 |---|---|---|---|
-| Runs passed | 35/35 | 34/35 | 35/35 |
+| Runs passed | 35/35 | 35/35 | 35/35 |
 | Fastest of the three (7 tasks) | 6 | 0 | 1 (Finder scroll) |
 | Pointer moved or front app changed | never | never | never |
 | Extra system event taps while working | 0 | 1 to 6 | 0 |
@@ -393,6 +393,8 @@ node bin/openskydive.js doctor                # helper, desktop session, integri
 node test/e2e-win.js                          # end-to-end check on Calculator (Windows)
 ```
 
+Tests that drive real apps on a shared Windows test PC use the desk test template: [docs/desk-tests.md](docs/desk-tests.md).
+
 ## Connect your agent
 
 Every MCP client connects to `http://127.0.0.1:18790/mcp` (Streamable HTTP) or runs `openskydive mcp` (stdio).
@@ -410,7 +412,7 @@ Every MCP client connects to `http://127.0.0.1:18790/mcp` (Streamable HTTP) or r
 | OpenClaw | HTTP MCP | `openclaw mcp add openskydive --url http://127.0.0.1:18790/mcp --transport streamable-http` | [openclaw.md](docs/clients/openclaw.md) |
 | Hermes Agent | HTTP MCP | `~/.hermes/config.yaml`: `mcp_servers.openskydive` with `url: "http://127.0.0.1:18790/mcp"` and header `X-OpenSkydive-Client: hermes-agent` | [hermes-agent.md](docs/clients/hermes-agent.md) |
 | Cindy (desktop) | HTTP MCP | Settings → Tools → External tools → Add MCP server: HTTP, `http://127.0.0.1:18790/mcp` | [cindy.md](docs/clients/cindy.md) |
-| WorkBuddy (desktop) | HTTP MCP | `~/.workbuddy-ai/mcp.json`: `"openskydive": {"type": "http", "url": "http://127.0.0.1:18790/mcp"}`, then Trust under Custom connectors | [workbuddy.md](docs/clients/workbuddy.md) |
+| WorkBuddy (desktop) | HTTP MCP | `~/.workbuddy/mcp.json` (mainland China edition) or `~/.workbuddy-ai/mcp.json` (international edition): `"openskydive": {"type": "http", "url": "http://127.0.0.1:18790/mcp"}`, then Trust under Custom connectors | [workbuddy.md](docs/clients/workbuddy.md) |
 | 豆包工作 / Doubao (desktop) | HTTP MCP | 插件 · 技能 → 添加 → 新建自定义连接器: HTTP, `http://127.0.0.1:18790/mcp` | [doubao.md](docs/clients/doubao.md) |
 | Grok Bot (desktop) | Local curl | Calls `http://127.0.0.1:18790/mcp` through "Execution on this computer" (cloud connectors cannot reach localhost) | [grok-bot.md](docs/clients/grok-bot.md) |
 | Mars (MarsDataAI) | HTTP MCP · task API | Settings → Connected Platforms → **Allow Mars to control this computer** (macOS helper) | [mars.md](docs/clients/mars.md) |
@@ -498,8 +500,10 @@ Every model except Mars-Live was measured on 2026-12-23 with the same OpenSkydiv
   nothing on screen tells which chat is open. A chat opened as its own window (double-click it in
   the chat list) is titled with the chat's name: `observe` lists those titles, and
   `act {app: "WeChat", window: "<title>", steps}` sends text and keys to that window only, after
-  checking before every key that the window still has that title (`src/wintitles.js`). Such a
-  plan takes only `{type}`, `{key}` and `{wait}`.
+  checking before every key that the window still has that title and is WeChat's front window
+  (`src/wintitles.js`). Such a plan takes only `{type}`, `{key}` and `{wait}`. The built-in
+  agent's `type_text` and `press_key` take the same `window`. While screenshots are blocked,
+  input to the main window is refused.
 - Drawing. `{strokes: [[[x, y], ...], ...]}` drags in the background, which PencilKit canvases (Notes
   drawings, Markup, Freeform) take as taps. `{draw: [[[x, y], ...], ...]}` draws the same polylines,
   in window screenshot pixels, with the real mouse: the app comes to the front, each line is posted
@@ -527,6 +531,11 @@ default, or Ollama, LM Studio, vLLM, llama.cpp or a hosted open-model gateway.
   bar, its answer card and task rows in proportion, text and size together, and keeps the size. The
   planner gets `resize_bar` once the user speaks about size; it opens `openskydive://scale`. In the bar,
   ⌘- / ⌘= / ⌘0 do the same, and Settings › General has a slider (70% to 160%).
+- **A command bar moved and locked by voice.** "移到左上角", "down a bit", "lock your position" or
+  "重置居中" move the bar, lock it where it is, or put it back at the top centre; the model decides by
+  meaning, with no word list (`place_bar`, `openskydive://set?barPlace=…`, `barNudge`, `barLocked`).
+  Dragging works as before and the place is remembered; while the bar is locked, a drag does not move it.
+  Settings › General has the same lock switch and a "Reset to center" button.
 - **Front only on request.** `activate_app` brings an app to the front. The model is offered it only
   after the user asks for that in words ("bring Calculator to the front", "把计算器切到前台"); otherwise
   every app stays in the background and an unrequested call is refused.
@@ -544,6 +553,7 @@ The HTTP API, its events, the agent settings and multi-target grounding are desc
 
 - [Reproduce the README demos](docs/reproduce-demos.md) — install steps, prompts and five-cursor Excel script
 - [Benchmarks and methodology](docs/benchmarks.md) — every published metric, raw results and how to rerun
+- [Desk tests on Windows](docs/desk-tests.md) — the template for tests that drive real apps on the Windows test PC: plan, checks, desktop lock, reports
 - [Built-in agent & HTTP API](docs/built-in-agent.md) — `/agent`, `/agent/steer`, `/agent/stop`, SSE events and Live video
 - [Task API (`POST /agent/task`)](docs/agent-task.md) — scoped multi-step tasks with confirmation gates
 - [Vision models](docs/models.md) — local Qwen4, Ollama, LM Studio, OpenRouter and coordinate conventions
@@ -551,6 +561,7 @@ The HTTP API, its events, the agent settings and multi-target grounding are desc
 - [macOS native executor](docs/native-executor.md) — `OpenSkydiveNative.app` architecture and known exceptions
 - [Windows executor](docs/windows-executor.md) — `openskydive-native.exe` contract and current limits
 - [Account and hosted plans](docs/account.md) — sign-in flow, device tokens, logs and server API
+- [Uninstall completely](docs/uninstall.md) — data, Keychain entries, privacy grants and agent entries to remove
 - [Usage cost (US$1 / ¥10)](docs/usage-cost.md) — measured active minutes for hosted models and own API keys
 - [Run traces](docs/run-traces.md) & [usage log](docs/usage-log.md) — debugging runs and inspecting activity
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Notice](NOTICE.md)

@@ -20,7 +20,7 @@
   </script>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/nav.css">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","name":"OpenSkydive background computer-use benchmark","description":"The same 7 background desktop tasks run through OpenSkydive, ChatGPT app runtime, agent-desktop (20k+ ★); pass by independent readback, wall time, pointer, front app and event-tap side effects.","url":"https://openskydive.bot/zh-CN/benchmarks.html","inLanguage":"zh-CN","license":"https://opensource.org/licenses/MIT","dateModified":"2026-12-24","isAccessibleForFree":true,"measurementTechnique":"Independent accessibility/AppleScript readback after each task; reproducible with npm run bench","distribution":[{"@type":"DataDownload","encodingFormat":"application/json","contentUrl":"https://openskydive.bot/benchmarks/scoreboard.json"}],"creator":{"@type":"Organization","name":"OpenSkydive","url":"https://github.com/Mars-CRM-Agent/OpenSkydive"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","name":"OpenSkydive background computer-use benchmark","description":"The same 7 background desktop tasks run through OpenSkydive, ChatGPT app runtime, agent-desktop (20k+ ★); pass by independent readback, wall time, pointer, front app and event-tap side effects.","url":"https://openskydive.bot/zh-CN/benchmarks.html","inLanguage":"zh-CN","license":"https://opensource.org/licenses/MIT","dateModified":"2026-12-25","isAccessibleForFree":true,"measurementTechnique":"Independent accessibility/AppleScript readback after each task; reproducible with npm run bench","distribution":[{"@type":"DataDownload","encodingFormat":"application/json","contentUrl":"https://openskydive.bot/benchmarks/scoreboard.json"}],"creator":{"@type":"Organization","name":"OpenSkydive","url":"https://github.com/Mars-CRM-Agent/OpenSkydive"}}</script>
 </head>
 <body>
   <header class="nav">
@@ -57,7 +57,7 @@
       <div class="charts" style="grid-template-columns: 1fr">
         <figure class="chart">
           <h3>同一批后台任务，三种 computer use 工具</h3>
-          <p class="chart-sub">每个任务耗时的中位数（毫秒），各跑 5 次，macOS 27，M5 Ultra，2026-12-24。每个结果都经过独立读取核对。越短越快。</p>
+          <p class="chart-sub">每个任务耗时的中位数（毫秒），各跑 5 次，macOS 27，M5 Ultra，2026-12-25。每个结果都经过独立读取核对。越短越快。</p>
           <ul class="legend">
             <li class="b-ours"><i></i>OpenSkydive</li>
             <li class="b-gray"><i></i>ChatGPT 应用运行时</li>
@@ -65,45 +65,45 @@
           </ul>
           <ul class="bars">
             <li><span class="bars-label">计算器：输入算式</span>
-              <span class="bar b-ours" style="--p:0.043"><i></i>301 毫秒</span>
+              <span class="bar b-ours" style="--p:0.046"><i></i>319 毫秒</span>
               <span class="bar b-gray" style="--p:0.089"><i></i>623 毫秒</span>
-              <span class="bar b-light" style="--p:0.204"><i></i>1427 毫秒</span>
+              <span class="bar b-light" style="--p:0.206"><i></i>1439 毫秒</span>
             </li>
             <li><span class="bars-label">计算器：点击按钮</span>
-              <span class="bar b-ours" style="--p:0.022"><i></i>151 毫秒</span>
-              <span class="bar b-gray" style="--p:0.09"><i></i>628 毫秒</span>
-              <span class="bar b-light" style="--p:0.242"><i></i>1697 毫秒</span>
+              <span class="bar b-ours" style="--p:0.023"><i></i>159 毫秒</span>
+              <span class="bar b-gray" style="--p:0.146"><i></i>1025 毫秒</span>
+              <span class="bar b-light" style="--p:0.244"><i></i>1706 毫秒</span>
             </li>
             <li><span class="bars-label">文本编辑：输入中文和表情</span>
-              <span class="bar b-ours" style="--p:0.013"><i></i>91 毫秒</span>
-              <span class="bar b-gray" style="--p:0.923"><i></i>6460 毫秒，5 次通过 4 次</span>
-              <span class="bar b-light" style="--p:0.024"><i></i>168 毫秒</span>
+              <span class="bar b-ours" style="--p:0.012"><i></i>84 毫秒</span>
+              <span class="bar b-gray" style="--p:0.929"><i></i>6500 毫秒</span>
+              <span class="bar b-light" style="--p:0.023"><i></i>161 毫秒</span>
             </li>
             <li><span class="bars-label">系统设置：读取一个面板</span>
-              <span class="bar b-ours" style="--p:0.023"><i></i>160 毫秒</span>
-              <span class="bar b-gray" style="--p:0.086"><i></i>600 毫秒</span>
-              <span class="bar b-light" style="--p:0.034"><i></i>237 毫秒</span>
+              <span class="bar b-ours" style="--p:0.043"><i></i>304 毫秒</span>
+              <span class="bar b-gray" style="--p:0.138"><i></i>967 毫秒</span>
+              <span class="bar b-light" style="--p:0.045"><i></i>318 毫秒</span>
             </li>
             <li><span class="bars-label">预览：缩放图片</span>
-              <span class="bar b-ours" style="--p:0.046"><i></i>321 毫秒</span>
-              <span class="bar b-gray" style="--p:0.101"><i></i>707 毫秒</span>
-              <span class="bar b-light" style="--p:0.134"><i></i>941 毫秒</span>
+              <span class="bar b-ours" style="--p:0.041"><i></i>288 毫秒</span>
+              <span class="bar b-gray" style="--p:0.188"><i></i>1313 毫秒</span>
+              <span class="bar b-light" style="--p:0.138"><i></i>967 毫秒</span>
             </li>
             <li><span class="bars-label">股市：点击列表项</span>
-              <span class="bar b-ours" style="--p:0.085"><i></i>596 毫秒</span>
-              <span class="bar b-gray" style="--p:0.086"><i></i>599 毫秒</span>
-              <span class="bar b-light" style="--p:0.105"><i></i>735 毫秒</span>
+              <span class="bar b-ours" style="--p:0.081"><i></i>569 毫秒</span>
+              <span class="bar b-gray" style="--p:0.165"><i></i>1156 毫秒</span>
+              <span class="bar b-light" style="--p:0.428"><i></i>2995 毫秒</span>
             </li>
             <li><span class="bars-label">访达：滚动长列表</span>
-              <span class="bar b-ours" style="--p:0.086"><i></i>602 毫秒</span>
-              <span class="bar b-gray" style="--p:0.552"><i></i>3867 毫秒</span>
-              <span class="bar b-light" style="--p:0.045"><i></i>312 毫秒</span>
+              <span class="bar b-ours" style="--p:0.107"><i></i>746 毫秒</span>
+              <span class="bar b-gray" style="--p:0.625"><i></i>4375 毫秒</span>
+              <span class="bar b-light" style="--p:0.05"><i></i>349 毫秒</span>
             </li>
           </ul>
           <table class="chart-table">
             <thead><tr><th></th><th>OpenSkydive</th><th>ChatGPT 运行时</th><th>agent-desktop（2 万+ 星）</th></tr></thead>
             <tbody>
-              <tr><th>通过次数</th><td>35/35</td><td>34/35</td><td>35/35</td></tr>
+              <tr><th>通过次数</th><td>35/35</td><td>35/35</td><td>35/35</td></tr>
               <tr><th>3 者中最快</th><td>7 项中 6 项</td><td>0</td><td>7 项中 1 项</td></tr>
               <tr><th>额外的系统事件监听</th><td>0</td><td>最多 6</td><td>0</td></tr>
               <tr><th>移动鼠标指针 / 切换前台应用</th><td>0 / 0</td><td>0 / 0</td><td>0 / 0</td></tr>
@@ -113,15 +113,15 @@
       </div>
       <h2 style="margin-top: 56px">逐项结果</h2>
           <table class="chart-table"><thead><tr><th>任务（耗时中位数毫秒，通过/运行次数）</th><th>OpenSkydive</th><th>ChatGPT 应用运行时</th><th>agent-desktop（2 万+ 星）</th></tr></thead><tbody>
-          <tr><th>计算器：输入算式</th><td><b>301 (5/5)</b></td><td>623 (5/5)</td><td>1427 (5/5)</td></tr>
-          <tr><th>计算器：点击按钮</th><td><b>151 (5/5)</b></td><td>628 (5/5)</td><td>1697 (5/5)</td></tr>
-          <tr><th>文本编辑：输入中文和表情</th><td><b>91 (5/5)</b></td><td>6460 (4/5)</td><td>168 (5/5)</td></tr>
-          <tr><th>系统设置：读取一个面板</th><td><b>160 (5/5)</b></td><td>600 (5/5)</td><td>237 (5/5)</td></tr>
-          <tr><th>预览：缩放图片</th><td><b>321 (5/5)</b></td><td>707 (5/5)</td><td>941 (5/5)</td></tr>
-          <tr><th>股市：点击列表项</th><td><b>596 (5/5)</b></td><td>599 (5/5)</td><td>735 (5/5)</td></tr>
-          <tr><th>访达：滚动长列表</th><td>602 (5/5)</td><td>3867 (5/5)</td><td><b>312 (5/5)</b></td></tr>
+          <tr><th>计算器：输入算式</th><td><b>319 (5/5)</b></td><td>623 (5/5)</td><td>1439 (5/5)</td></tr>
+          <tr><th>计算器：点击按钮</th><td><b>159 (5/5)</b></td><td>1025 (5/5)</td><td>1706 (5/5)</td></tr>
+          <tr><th>文本编辑：输入中文和表情</th><td><b>84 (5/5)</b></td><td>6500 (5/5)</td><td>161 (5/5)</td></tr>
+          <tr><th>系统设置：读取一个面板</th><td><b>304 (5/5)</b></td><td>967 (5/5)</td><td>318 (5/5)</td></tr>
+          <tr><th>预览：缩放图片</th><td><b>288 (5/5)</b></td><td>1313 (5/5)</td><td>967 (5/5)</td></tr>
+          <tr><th>股市：点击列表项</th><td><b>569 (5/5)</b></td><td>1156 (5/5)</td><td>2995 (5/5)</td></tr>
+          <tr><th>访达：滚动长列表</th><td>746 (5/5)</td><td>4375 (5/5)</td><td><b>349 (5/5)</b></td></tr>
           </tbody></table>
-      <p class="note">加粗：在该任务每次运行都通过的工具中最快的一个。 测试机器：Mac17,15，Apple M5 Ultra，macOS 27.2.1，代码提交 <code>9883ad502121</code>。</p>
+      <p class="note">加粗：在该任务每次运行都通过的工具中最快的一个。 测试机器：Mac17,15，Apple M5 Ultra，macOS 27.2.1，代码提交 <code>f67d36bfbbcc</code>。</p>
       <h2 style="margin-top: 56px" id="agents">同样的模型，三种工具：OpenSkydive 对比星标最多的开源方案</h2>
       <p>4 个模型各自在自己的 agent 命令行里，用自然语言接到同样的 3 个任务，并且只接入一个 computer use MCP 服务：OpenSkydive、agent-desktop 或 Cua Driver。不能用 shell，也没有其他工具。每个模型、工具和任务的组合各跑 3 次，每轮轮换工具顺序。每个结果都由另一个进程核对，模型自己的回答不单独算数。</p>
       <table class="chart-table"><thead><tr><th>全部模型、全部任务</th><th>OpenSkydive</th><th>agent-desktop（2 万+ 星）</th><th>Cua Driver（3 万+ 星）</th></tr></thead><tbody>
