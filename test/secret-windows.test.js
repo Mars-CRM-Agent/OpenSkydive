@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decodePng, encodePng } from "../src/executor/native/png.js";
-import { guardDarwin, guardWin32, guarded, isSecret, paintOver, secretRects } from "../src/point/secret-windows.js";
+import { guardDarwin, guardWin32, guarded, isSecret, paintOver, secretRects, paintAside } from "../src/point/secret-windows.js";
 import { lookText, takeLook } from "../src/point/look.js";
 import { boardLook } from "../src/point/board-mark.js";
 import { boardFirst } from "../src/point/board-run.js";
@@ -110,6 +110,38 @@ test("the look's picture, its OCR and its text all come from the painted picture
   for (const png of [image, read]) assert.deepEqual(at(png, 400, 250), BLACK);
   assert.match(text, /password manager's window is painted black/);
   assert.doesNotMatch(lookText({ ...look, hidden: false }), /password manager/);
+});
+
+test("a point shot keeps only the painted picture, and no file and no older batch when hiding fails", async () => {
+  const { existsSync, mkdtempSync, readFileSync, readdirSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { Points } = await import("../src/point/index.js");
+  const { hiddenShoot } = await import("../src/point/shoot.js");
+  const { withPointShots, pointLine } = await import("../src/point/context.js");
+  const grab = async () => shot({ x: 400, y: 250, scale: 1 }), order = [];
+  let move = 0;
+  const windows = async () => [{ ...vault, x: vault.x + (move &&= move + 40) }, page];
+  const draw = async (_args, at, paths) => { order.push("draw"); assert.equal(at.png, undefined); assert.ok(existsSync(paths.shot)); return { x: at.x, y: at.y, px: 0, py: 0, width: 1, height: 1, display: at.display }; };
+  const points = new Points({ dir: mkdtempSync(join(tmpdir(), "osd-points-")), caption: true, forward: {} }, { shoot: hiddenShoot(guardDarwin(grab, windows, paintAside), draw), web: null });
+  const first = await points.capture({ said: "这里", source: "click", early: true });
+  order.push("ring"); await points.queue;
+  assert.equal(first.early, true);
+  assert.deepEqual(at(readFileSync(points.get(first.batch).marks[0].shot), 400, 250), BLACK);
+  move = 1;
+  points.store.close(); // the refused shot would start a batch of its own
+  const kept = readdirSync(points.dir, { recursive: true }).sort();
+  await assert.rejects(points.capture({ said: "那里", source: "click", early: true }), /no picture was taken/);
+  assert.deepEqual(readdirSync(points.dir, { recursive: true }).sort(), kept, "no file and no folder for a refused shot");
+  assert.equal(readdirSync(points.get(first.batch).dir).filter((f) => f.endsWith(".png")).length, 1);
+  await assert.rejects(points.forward({}), /no picture was taken/);
+  // The bar's take had one shot, and it failed: the older batch does not stand in for it.
+  const c = await withPointShots(points, "把这个发给 QA", { point: { taken: 1 } });
+  assert.equal(c.point.batch, undefined);
+  assert.match(pointLine(c), /^\[Point shot not taken: no picture was taken, because password managers/);
+  move = 0;
+  await points.capture({ said: "再来", source: "click" });
+  assert.equal(points.missed(), "");
 });
 
 test("mark_screen look and a board request's first look send no picture when hiding fails", async () => {

@@ -74,17 +74,20 @@ $list = @(Windows-Now)
 $skip = @($a.skip)
 $ok = { param($w) ($w.ex -band 0x80) -eq 0 -and ($w.ex -band 0x08000000) -eq 0 -and $w.cloak -eq 0 -and $w.width -gt 120 -and $w.height -gt 120 -and @('Shell_TrayWnd', 'Progman', 'WorkerW', 'Shell_SecondaryTrayWnd') -notcontains $w.cls -and $skip -notcontains $w.owner -and $w.shows }
 $found = @($list | Where-Object { $_.fg -and (& $ok $_) }) + @($list | Where-Object { & $ok $_ }) | Select-Object -First 1
-if ($found) { $pt = New-Object System.Drawing.Point([int]($found.x + $found.width / 2), [int]($found.y + $found.height / 2)) } else { $pt = [System.Windows.Forms.Cursor]::Position }
+if ($null -ne $a.at) {
+  # A point shot (shoot-win32.js): the monitor of that spot, or of the pointer now.
+  $pt = if ($null -ne $a.at.x -and $null -ne $a.at.y) { New-Object System.Drawing.Point([int]$a.at.x, [int]$a.at.y) } else { [System.Windows.Forms.Cursor]::Position }
+} elseif ($found) { $pt = New-Object System.Drawing.Point([int]($found.x + $found.width / 2), [int]($found.y + $found.height / 2)) } else { $pt = [System.Windows.Forms.Cursor]::Position }
 $scr = [System.Windows.Forms.Screen]::FromPoint($pt).Bounds
 $bmp = New-Object System.Drawing.Bitmap($scr.Width, $scr.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($scr.X, $scr.Y, 0, 0, $bmp.Size); $g.Dispose()
 $after = @(Windows-Now) # again after the capture: secret-windows.js paints out password managers only when both agree
-$w = [Math]::Min([int]$a.width, $scr.Width); $hh = [int][Math]::Round($scr.Height * $w / $scr.Width)
+$w = if ([int]$a.width -gt 0) { [Math]::Min([int]$a.width, $scr.Width) } else { $scr.Width }; $hh = [int][Math]::Round($scr.Height * $w / $scr.Width)
 $small = New-Object System.Drawing.Bitmap($w, $hh)
 $g = [System.Drawing.Graphics]::FromImage($small); $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($bmp, 0, 0, $w, $hh); $g.Dispose(); $bmp.Dispose()
 $small.Save($a.out, [System.Drawing.Imaging.ImageFormat]::Png); $small.Dispose()
 $dpi = if ($found -and $found.dpi -gt 0) { $found.dpi / 96 } else { [Math]::Max(1, $scr.Height / 1080) }
-@{ display = @{ x = $scr.X; y = $scr.Y; width = $scr.Width; height = $scr.Height }; dpi = $dpi; windows = $list; windowsAfter = $after } | ConvertTo-Json -Compress -Depth 4
+@{ display = @{ x = $scr.X; y = $scr.Y; width = $scr.Width; height = $scr.Height }; at = @{ x = $pt.X; y = $pt.Y }; dpi = $dpi; windows = $list; windowsAfter = $after } | ConvertTo-Json -Compress -Depth 4
 `;
 
 const encoded = () => Buffer.from(PS, "utf16le").toString("base64");
@@ -105,10 +108,11 @@ export function pickWindow(list, skip = []) {
   return w ? { id: w.id, pid: w.pid, owner: w.owner, title: w.title, x: w.x, y: w.y, width: w.width, height: w.height, dpi: w.dpi } : null;
 }
 
-/** {display, dpi, window, windows, png}: png is the monitor at `width` pixels wide (PNG). */
-export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Win", "openskydive-native"] } = {}, run = execFile) {
+/** {display, dpi, window, windows, at, png}: png is the monitor at `width` pixels wide (PNG; 0: its own width). With `at` ({x, y},
+ * nulls: the pointer now) it is that spot's monitor instead of the front window's. */
+export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Win", "openskydive-native"], at = null } = {}, run = execFile) {
   const dir = mkdtempSync(join(tmpdir(), "osd-look-")), out = join(dir, "look.png");
-  const env = { ...process.env, OSD_LOOK_ARGS: JSON.stringify({ width, skip, out }) };
+  const env = { ...process.env, OSD_LOOK_ARGS: JSON.stringify({ width, skip, out, at }) };
   const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded()];
   return new Promise((ok, fail) => {
     run("powershell.exe", args, { env, timeout: 20000, windowsHide: true, maxBuffer: 1 << 20 }, (e, stdout, err) => {
@@ -116,7 +120,7 @@ export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Wi
         if (e) return fail(new Error(`look: ${psError(err) || e.message}`));
         const r = JSON.parse(String(stdout).trim().split("\n").pop());
         const windows = Array.isArray(r.windows) ? r.windows : [];
-        ok({ display: r.display, dpi: r.dpi || 1, window: pickWindow(windows, skip), windows, windowsAfter: r.windowsAfter, png: readFileSync(out) });
+        ok({ display: r.display, dpi: r.dpi || 1, at: r.at, window: pickWindow(windows, skip), windows, windowsAfter: r.windowsAfter, png: readFileSync(out) });
       } catch (x) { fail(new Error(`look: ${x.message}`)); } finally { rmSync(dir, { recursive: true, force: true }); }
     });
   });
