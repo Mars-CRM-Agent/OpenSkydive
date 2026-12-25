@@ -1,0 +1,49 @@
+// Boxes and rings round a thing that is not print (src/point/shape-box.js), and names nobody asked for (quoted.js).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { encodePng } from "../src/executor/native/png.js";
+import { quotedItems } from "../src/point/quoted.js";
+import { aroundShapes } from "../src/point/shape-box.js";
+
+const W = 800, H = 500, SAID = "在屏幕上把红色气球框出来";
+// A checked page with a red balloon: x 300-380, y 150-250.
+const page = (paint = (x, y) => (((x >> 4) + (y >> 4)) % 2 ? [60, 120, 220] : [240, 210, 120])) => {
+  const data = Buffer.alloc(W * H * 4, 255);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) data.set(((x - 340) / 40) ** 2 + ((y - 200) / 50) ** 2 <= 1 ? [210, 45, 45] : paint(x, y), (y * W + x) * 4);
+  return { png: encodePng({ width: W, height: H, data }), image: { width: W, height: H }, windowImg: { x: 0, y: 0, w: W, h: H } };
+};
+const look = page(), fit = (it, o = {}) => aroundShapes([it], { look, words: [], said: SAID, ...o })[0];
+const holds = (b, m = 0) => b.x <= 300 - m && b.y <= 150 - m && b.x + b.w >= 380 + m && b.y + b.h >= 250 + m;
+
+test("a box that cuts through the thing takes the whole of it in", () => {
+  const b = fit({ type: "rect", x: 295, y: 180, w: 95, h: 60 });
+  assert.ok(holds(b, 3) && b.w < 110 && b.h < 125, JSON.stringify(b));
+  const roomy = { type: "rect", x: 280, y: 130, w: 130, h: 160 };
+  assert.deepEqual(fit(roomy), roomy, "one that holds it stands");
+});
+
+test("a ring without a radius, or too small, goes round it: on a 0-1000 grid as well", () => {
+  for (const it of [{ type: "circle", x: 338, y: 205 }, { type: "circle", x: 330, y: 190, r: 12 }]) {
+    const c = fit(it);
+    assert.ok(c.rx > 40 && c.rx < 56 && c.ry > 50 && c.ry < 68 && Math.abs(c.x - 340) < 2 && Math.abs(c.y - 200) < 2, JSON.stringify(c));
+  }
+  const kx = 1000 / W, ky = 1000 / H, c = fit({ type: "circle", x: 338 * kx, y: 205 * ky }, { toX: (v) => v * kx, toY: (v) => v * ky, fromX: (v) => v / kx, fromY: (v) => v / ky });
+  assert.ok(Math.abs(c.y / ky - 200) < 2 && c.ry / kx > 50 && c.ry / kx < 68, "both radii are in x units");
+});
+
+test("no shape, print in it, or another kind of request: the mark stays", () => {
+  const cut = { type: "rect", x: 295, y: 180, w: 95, h: 60 };
+  assert.deepEqual(fit({ type: "rect", x: 500, y: 300, w: 90, h: 70 }), { type: "rect", x: 500, y: 300, w: 90, h: 70 }, "one square of the pattern is not it");
+  assert.deepEqual(fit(cut, { words: [{ tokens: [["Buy", 320, 190, 40, 16]] }] }), cut, "print is snap-marks.js's");
+  assert.deepEqual(fit(cut, { said: "解这道题" }), cut);
+  const noise = page((x, y) => [(x * 37 + y * 91) % 256, (x * 53) % 256, (y * 71) % 256]), far = { type: "circle", x: 600, y: 400, r: 20 };
+  assert.deepEqual(aroundShapes([far], { look: noise, words: [], said: SAID })[0], far, "a photo has no one-colour shape");
+});
+
+test("a name on the mark is not written unless words were asked for", () => {
+  const box = { type: "rect", x: 1, y: 1, w: 9, h: 9 }, name = { type: "text", text: "红色气球", beside: 0 };
+  assert.deepEqual(quotedItems([box, name], { said: SAID }), [box]);
+  assert.equal(quotedItems([box, name], { said: "在屏幕上框出气球，旁边写上它的名字：红色气球" }).length, 2);
+  const note = "在屏幕上给红色气球旁边标注几个字，这里要注意", two = quotedItems([box, { type: "text", text: "这里要注意", x: 5, y: 5 }, { ...name, text: "红色气球标记" }], { said: note });
+  assert.deepEqual(two.map((it) => it.text), [undefined, "这里要注意"]);
+});

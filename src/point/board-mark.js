@@ -26,6 +26,7 @@ export const OCR_WAIT_MS = 3000;
 import { axesFirst, axesItems, flatItems, graphNotes, handGraph } from "./board-axes.js";
 import { dropOwnFrames, offOwnWindows } from "./own-windows.js";
 import { dump, forgetLook, takeLook } from "./look.js";
+import { aroundShapes } from "./shape-box.js";
 import { CLEAR_EVENT } from "./board-clear.js";
 
 const fin = Number.isFinite;
@@ -63,7 +64,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   args.items = quotedItems(args.items, { said: state?.said, lines: words, win: look?.windowImg, toX: inPicture.toX, toY: inPicture.toY });
   const marks = snapMarks(args.items, words, { ...inPicture, kind: kindOf(args.shape) });
   if (marks.lost.length && aimed.back && !(aimed.refused > 0)) return refuse(await aimed.back(`${marks.lost.map((i) => `item ${i + 1} (${args.items[i].type}${args.items[i].text ? ` "${String(args.items[i].text).slice(0, 24)}"` : ""})`).join(", ")} was not found as printed on the screen.`));
-  args.items = marks.items;
+  args.items = aroundShapes(marks.items, { look, words, said: state?.said, ...inPicture });
   const hand = handGraph(args.items);
   if (hand) return `error: nothing was drawn: ${hand}`;
   const graph = graphNotes(args.items);

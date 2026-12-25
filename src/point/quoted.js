@@ -67,6 +67,7 @@ export function givenWords(said) {
 const KIND = [["underline", /[画畫划劃][^，。,.]{0,6}[线線]|下[划劃][线線]|\bunderline\b/i], ["rect", /框|\bbox\b/i], ["arrow", /箭头|箭頭|\barrow\b/i], ["circle", /圈|\bcircle\b/i]];
 const TONGUE = /[英日韩韓法德俄中][文语語]|翻译|翻譯|\b(?:translate|in (?:english|chinese|korean|japanese))\b/i;
 const askedKind = (said) => { const k = KIND.filter(([, re]) => re.test(said)); return k.length === 1 ? k[0][0] : null; };
+const WRITES = /写|寫|字|标注|標註|注释|註釋|分析|说明|說明|解释|解釋|\b(?:write|label|note|text|word|caption|explain|name)/i;
 const isText = (it) => !!it && (it.type === "text" || (it.type == null && it.text != null));
 // Letters only, for "is this the same words".
 const same = (t) => spell(String(t ?? "")).map((c) => c[0]).join("");
@@ -98,6 +99,16 @@ function onQuoted(items, text, at, said) {
   return b ? [{ ...notes[0], type: "text", x: b.x + b.w, y: b.y, free: true, note: true }] : items;
 }
 
+// A mark's own label that only names the thing ("the red balloon") was not asked for: it was written on the page, far from
+// the mark. It goes when the user gave other words to write, or named the thing and asked for no words at all.
+function withoutNames(list, said, given) {
+  const exact = given && list.some((it) => isText(it) && same(it.text) === same(given));
+  const name = (it) => isText(it) && it.beside != null && it.q == null && same(it.text) && (given ? exact && !common(spell(String(it.text)), spell(given))[1] : !WRITES.test(said) && same(said).includes(same(it.text)));
+  const gone = list.map(name);
+  if (!gone.some(Boolean)) return list;
+  return list.map((it) => (it?.beside > 0 ? { ...it, beside: it.beside - gone.slice(0, it.beside).filter(Boolean).length } : it)).filter((_, i) => !gone[i]);
+}
+
 /**
  * The items of a run that was asked, in the words said, to mark something printed. Its texts are notes, never answers
  * for a blank (place.js seatOnBlanks). toX, toY: picture pixels to the items' space; win: the window, in the picture.
@@ -111,6 +122,7 @@ export function quotedItems(items, { said, lines, win = null, toX = (v) => v, to
   // Written in other words, not one letter the same (a Korean note for a Chinese request): the user's own.
   const notes = list.filter(isText);
   if (given && notes.length === 1 && !TONGUE.test(said) && same(notes[0].text) && !common(spell(String(notes[0].text)), spell(given))[1]) list = list.map((it) => (it === notes[0] ? { ...it, text: given } : it));
+  list = withoutNames(list, said, given);
   const boxOf = (ts) => { const x = Math.min(...ts.map((t) => t[1])), y = Math.min(...ts.map((t) => t[2])); return { x, y, w: Math.max(...ts.map((t) => t[1] + t[3])) - x, h: Math.max(...ts.map((t) => t[2] + t[4])) - y }; };
   const inWin = (l) => { const b = boxOf(l.tokens), x = b.x + b.w / 2, y = b.y + b.h / 2; return !win || (x >= win.x && x <= win.x + win.w && y >= win.y && y <= win.y + win.h); };
   const mine = (lines ?? []).filter((l) => l.tokens?.length && inWin(l));

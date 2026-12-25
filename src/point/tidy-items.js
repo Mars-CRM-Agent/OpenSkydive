@@ -101,7 +101,7 @@ export function tidyItems(args, { said = "" } = {}) {
     if (it.type !== "axes") delete it.shape;
     if (it.type === "rect" && it.on !== "axes") it = rect(it);
     if (["line", "arrow", "underline"].includes(it.type) && it.on !== "axes") it = stroke(it, it.type);
-    if (it.type === "circle" && !fin(it.r) && !fin(it.rx) && fin(it.w) && fin(it.h)) it = { ...it, x: it.x + it.w / 2, y: it.y + it.h / 2, rx: it.w / 2, ry: it.h / 2 };
+    if (it.type === "circle" && !fin(it.r) && !fin(it.rx) && fin(it.w) && fin(it.h)) it = { ...it, x: it.x + it.w / 2, y: it.y + it.h / 2, rx: it.w / 2, ry: it.h / 2, boxed: true };
     const label = words(it.label), silent = ["rect", "circle"].includes(it.type);
     if (label && it.on !== "axes" && (silent || (["line", "arrow", "underline"].includes(it.type) && [...label].length > LONG_LABEL))) {
       notes.push({ type: "text", text: label, ...(it.color && { color: it.color }), beside: items.length });
