@@ -35,7 +35,7 @@ internal static class GlowShield
     /// Seconds the band takes to come in (time constant) when text needs it, and to go again when it does not: it eases
     /// in and out with the words instead of flashing.
     /// </summary>
-    public const double RiseSeconds = 0.15, FallSeconds = 0.35;
+    public const double RiseSeconds = 0.08, FallSeconds = 0.35;
 
     /// <summary>A text box in points and the lightest glass grey (sRGB 0-255) its ink stays readable over.</summary>
     public readonly record struct Box(double Left, double Top, double Right, double Bottom, double MaxGrey);
@@ -64,9 +64,9 @@ internal static class GlowShield
         // Spread (max filter), then blur (Gaussian), horizontally into a and vertically into b.
         int rx = double.IsPositiveInfinity(SpreadX) ? bw : (int)Math.Ceiling(SpreadX / sx), ry = (int)Math.Ceiling(SpreadY / sy);
         Spread(req, a, bw, bh, rx, 1, bw);
-        Spread(a, b, bw, bh, ry, bw, 1);
+        Spread(a, b, bw, bh, ry, bw, bh);
         if (rx < bw) { Blur(b, a, bw, bh, BlurX / sx, 1, bw); Array.Copy(a, b, n); }
-        Blur(b, a, bw, bh, BlurY / sy, bw, 1);
+        Blur(b, a, bw, bh, BlurY / sy, bw, bh);
 
         // Where the blur fell short of the need, raise the whole field: scaling keeps it smooth, clipping would cut an edge.
         double lift = 1;

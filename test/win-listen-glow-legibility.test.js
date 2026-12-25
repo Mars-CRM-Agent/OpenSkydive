@@ -72,6 +72,11 @@ function apply(bytes, bw, bh, sx, sy, boxes, glassGrey, shown, dt) {
 
 test("the shield mirror matches the source", () => {
   assert.ok(src.includes("SpreadX = double.PositiveInfinity"));
+  // The vertical passes run down each column over all bh rows; a length of 1 left the band with hard top and bottom
+  // edges on the ROG while this mirror passed.
+  assert.match(src, /Spread\(req, a, bw, bh, rx, 1, bw\);\n\s+Spread\(a, b, bw, bh, ry, bw, bh\);/);
+  assert.match(src, /Blur\(b, a, bw, bh, BlurY \/ sy, bw, bh\);/);
+  assert.match(src, /int lines = step == 1 \? bh : bw;/);
   assert.match(src, /return Math\.Max\(srgb, lg \+ HdrGain \* \(linear - lg\)\);/);
   assert.match(src, /if \(req\[p\] > 0\) lift = Math\.Max\(lift, req\[p\] \/ Math\.Max\(1e-6, a\[p\]\)\);/);
   assert.match(src, /now \+= \(target - now\) \* \(target > now \? rise : fall\);/);
@@ -120,7 +125,7 @@ test("the band eases in with the words and out after them, and no text leaves th
   const bytes = glowBytes([255, 180, 190], 1), shown = new Float32Array(bw * bh), boxes = boxesFor("take");
   const settled = settle(bytes, boxes).shown[14 * bw];
   apply(bytes.slice(), bw, bh, sx, sy, boxes, readable, shown, 1 / 30);
-  assert.ok(shown[14 * bw] < settled * 0.25, "first frame stays well short of the full band");
+  assert.ok(shown[14 * bw] < settled * 0.5, "first frame stays short of the full band");
   for (let f = 0; f < 60; f++) apply(bytes.slice(), bw, bh, sx, sy, boxes, readable, shown, 1 / 30);
   const full = shown[14 * bw];
   apply(bytes.slice(), bw, bh, sx, sy, [], readable, shown, 1 / 30);
