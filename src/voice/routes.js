@@ -69,7 +69,7 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
     // A Float32Array over a copy: frames are not 4-byte aligned in the receive buffer.
     const samples = new Float32Array(new Uint8Array(m).buffer, 0, m.length >> 2);
     const loud = level(samples) > ONSET_LEVEL;
-    if (loud) onHeard(); // speech: the live gate opens its connection now, a TLS handshake before the take ends (agent/live-gate.js)
+    if (loud) onHeard(true); // speech: the live gate opens its connection now, a TLS handshake before the take ends (agent/live-gate.js)
     if (!onset && loud) { onset = Date.now(); log(`voice: speech began on ${id || "?"} ${onset - opened} ms into the take`); }
     stream ? stream.feed(samples) : pending.push(samples);
   });

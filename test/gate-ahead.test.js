@@ -58,3 +58,38 @@ test("a failed judgement ahead is not reused; nothing is asked while a run is in
   timers.fire();
   assert.equal(judge.requests.length, 3);
 });
+
+test("while the voice stream still carries speech a partial waits; it is asked once the audio is quiet", async () => {
+  const { runs, judge, timers } = setup([{ text: '{"instruction": false, "reason": "talk"}' }]);
+  let now = 1000;
+  runs.gateAhead.now = () => now;
+  runs.gateAhead.loud();
+  runs.gateAhead.heard("t1", "打开");
+  now += 500; runs.gateAhead.loud(); timers.fire(); // recognition paused on a first word; the speaker goes on
+  assert.equal(judge.requests.length, 0);
+  runs.gateAhead.heard("t1", "打开日历看看明天");
+  now += 800; timers.fire(); // quiet for 800 ms
+  assert.equal(judge.requests.length, 1);
+});
+
+test("once the final take is checked nothing more is asked for it", async () => {
+  const { runs, judge, timers } = setup([{ text: '{"instruction": false, "reason": "talk"}' }]);
+  runs.gateAhead.heard("t1", "你今天晚上回来吃饭吗。"); // the final words posted as a partial; their ask still waits
+  await runs.intent("你今天晚上回来吃饭吗。");
+  assert.equal(judge.requests.length, 1);
+  timers.fire();
+  runs.gateAhead.heard("t1", "你今天晚上回来吃饭吗"); // a late partial of the same words
+  timers.fire();
+  assert.equal(judge.requests.length, 1, "the same take is asked once");
+});
+
+test("a lead an early action opened is not asked ahead: alone it passes unjudged", async () => {
+  const { runs, judge, timers } = setup([{ text: '{"instruction": false, "reason": "talk"}' }]);
+  runs.early.matching = (t) => (/打开计算器/.test(t) ? { app: "Calculator", said: "计算器" } : null);
+  runs.gateAhead.heard("t1", "打开计算器");
+  timers.fire();
+  assert.equal(judge.requests.length, 0);
+  runs.gateAhead.heard("t1", "打开计算器，你看他多厉害");
+  timers.fire();
+  assert.equal(judge.requests.length, 1, "more words than the lead are judged");
+});

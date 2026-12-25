@@ -30,13 +30,13 @@ export async function checkIntent(runs, text, options = {}) {
   // the judge; a take saying more is judged, and the judge's "no" stands.
   const { early, verdict: fast } = runs.early.shortcut(text, options);
   const judged = gate?.length > 0;
-  if (fast && !(judged && beyondLead(text, early.said))) return fast;
+  if (fast && !(judged && beyondLead(text, early.said))) { runs.gateAhead?.settle(text); return fast; }
   const running = busy ? (a.said ?? [a.instruction]).join(" / ") : null;
   const lastAnswer = a?.result?.text ?? runs.memory.load().at(-1)?.answer ?? null;
   const t0 = Date.now();
   const before = runs.heldTake.take();
   const context = { running, lastAnswer, before };
-  const ahead = judged ? await runs.gateAhead?.take(text, before) : null; // gate-ahead.js: judged from a partial already
+  const ahead = judged ? await runs.gateAhead?.take(text, before) : (runs.gateAhead?.settle(text), null); // gate-ahead.js
   const verdict = judged
     ? (ahead?.by === "model" ? { ...ahead, ahead: true } : await judgeLive(gate, text, context, { build: runs.brains.gate ?? gateBrain, log: (s) => rt.log?.(s) }))
     : await classifyIntent(brain, text, context, options).then((v) => (early ? { ...v, instruction: true } : v));
