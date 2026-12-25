@@ -6,7 +6,7 @@ use super::capture::{self, Captured, Gpu};
 use super::ocr::Ocr;
 use super::uia::{self, Uia};
 use super::shared::{self, Frame, GATE};
-use super::{display, focus, geom, quit, session};
+use super::{display, focus, geom, quit, screen, session};
 use crate::error::{OpError, OpResult};
 use serde_json::{json, Map, Value};
 use std::time::Duration;
@@ -42,8 +42,9 @@ impl Router {
         if !session::interactive() {
             return Err(OpError::Permission("no-desktop".into()));
         }
-        // Never launch the app for these two (no apps::resolve).
+        // These take no app, or never launch it (no apps::resolve).
         match op {
+            "display" => return screen::reply(req),
             "pid" => return quit::pid(str_of(req, "app").unwrap_or("")),
             "quit" => {
                 let raw = str_of(req, "app").unwrap_or("");

@@ -1,8 +1,9 @@
 // Resident PowerShell process for what the service asks of the Windows desktop between tool calls: every app
 // window (minimized ones and those on another virtual desktop included), which one is in front, and bringing one
 // forward. A PowerShell start plus Add-Type costs about a second; here it is paid once, when the service warms up.
-// One request per line on stdin, one JSON line back, in order: "list", "raise <hwnd>", "windows" (every visible one,
-// overlays included) and "shot <width> <rects>" (screen-picture.js; painted and encoded in memory, no file).
+// One request per line on stdin, one JSON line back, in order: "list", "raise <hwnd>" and "windows" (every visible one,
+// overlays included). It never captures the screen: Windows Defender takes a script that does for a screen grabber
+// (2026-12-25), so pictures come from the native helper (screen-picture.js).
 import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -102,27 +103,11 @@ function Proc($id) {
   }
   $info[$id]
 }
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-# The screen given by the first rectangle as a JPEG; the other rectangles are black before it is scaled.
-function Shot($width, $rects) {
-  $s = $rects[0]; $full = New-Object System.Drawing.Bitmap ([int]$s[2]), ([int]$s[3]); $small = $null; $m = $null
-  try {
-    $g = [System.Drawing.Graphics]::FromImage($full); $g.CopyFromScreen([int]$s[0], [int]$s[1], 0, 0, $full.Size)
-    for ($i = 1; $i -lt $rects.Count; $i++) { $q = $rects[$i]; $g.FillRectangle([System.Drawing.Brushes]::Black, [int]($q[0] - $s[0]) - 3, [int]($q[1] - $s[1]) - 3, [int]$q[2] + 6, [int]$q[3] + 6) }
-    $g.Dispose(); $w = [Math]::Min($width, $full.Width)
-    $small = New-Object System.Drawing.Bitmap $w, ([int]($full.Height * $w / $full.Width))
-    $g = [System.Drawing.Graphics]::FromImage($small); $g.InterpolationMode = 'HighQualityBilinear'; $g.DrawImage($full, 0, 0, $small.Width, $small.Height); $g.Dispose()
-    $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
-    $par = New-Object System.Drawing.Imaging.EncoderParameters 1; $par.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]70)
-    $m = New-Object System.IO.MemoryStream; $small.Save($m, $enc, $par)
-    '{"jpeg":"' + [Convert]::ToBase64String($m.ToArray()) + '"}'
-  } finally { $full.Dispose(); if ($small) { $small.Dispose() }; if ($m) { $m.Dispose() } }
-}
+Add-Type -AssemblyName System.Windows.Forms
 [Console]::Out.WriteLine('{"ready":true}')
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   try {
     $q = $line.Trim().Split(' ')
-    if ($q[0] -eq 'shot') { $rects = $q[2] | ConvertFrom-Json; [Console]::Out.WriteLine((Shot ([int]$q[1]) $rects)); continue }
     if ($q[0] -eq 'windows') { $info.Clear(); $r = @{ windows = @(foreach ($x in [OsdApps]::All()) { @{ owner = ((Proc $x.pid).image -replace '\.exe$', ''); title = $x.title; ex = $x.ex; cloak = 0; x = $x.x; y = $x.y; width = $x.width; height = $x.height } }) } }
     elseif ($q[0] -eq 'raise') { $r = @{ raised = [OsdApps]::Raise([IntPtr][long]$q[1]) } }
     else {

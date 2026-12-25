@@ -55,6 +55,56 @@ impl Bgra {
         Ok(base64::engine::general_purpose::STANDARD.encode(out))
     }
 
+    /// Paints the part of the image at (x, y) of size w × h black.
+    pub fn fill_black(&mut self, x: i32, y: i32, w: i32, h: i32) {
+        let (iw, ih) = (self.width as i32, self.height as i32);
+        let (x0, x1) = (x.clamp(0, iw) as usize, x.saturating_add(w).clamp(0, iw) as usize);
+        for row in y.clamp(0, ih) as usize..y.saturating_add(h).clamp(0, ih) as usize {
+            if x0 < x1 {
+                let at = row * self.width as usize * 4;
+                self.data[at + x0 * 4..at + x1 * 4].fill(0);
+            }
+        }
+    }
+
+    /// The image `width` pixels wide at most: every pixel is the average of the ones it stands for.
+    pub fn scaled_to(self, width: u32) -> Bgra {
+        if self.width <= width || self.height == 0 {
+            return self;
+        }
+        let height = ((self.height as u64 * width as u64 + self.width as u64 / 2) / self.width as u64).max(1) as u32;
+        let edge = |i: u32, from: u32, to: u32| (i as u64 * from as u64 / to as u64) as usize;
+        let mut data = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            let (y0, y1) = (edge(y, self.height, height), edge(y + 1, self.height, height));
+            for x in 0..width {
+                let (x0, x1) = (edge(x, self.width, width), edge(x + 1, self.width, width));
+                let mut acc = [0u32; 4];
+                for row in y0..y1.max(y0 + 1) {
+                    let at = row * self.width as usize * 4;
+                    for px in self.data[at + x0 * 4..at + x1.max(x0 + 1) * 4].chunks_exact(4) {
+                        for c in 0..4 {
+                            acc[c] += px[c] as u32;
+                        }
+                    }
+                }
+                let n = ((y1.max(y0 + 1) - y0) * (x1.max(x0 + 1) - x0)) as u32;
+                data.extend(acc.iter().map(|v| (v / n) as u8));
+            }
+        }
+        Bgra { width, height, data }
+    }
+
+    /// JPEG bytes, quality 1 to 100.
+    pub fn jpeg(&self, quality: u8) -> Result<Vec<u8>, String> {
+        let side = |v: u32| u16::try_from(v).map_err(|_| "jpeg: the picture is too large".to_string());
+        let mut out = Vec::new();
+        jpeg_encoder::Encoder::new(&mut out, quality)
+            .encode(&self.data, side(self.width)?, side(self.height)?, jpeg_encoder::ColorType::Bgra)
+            .map_err(|e| format!("jpeg: {e}"))?;
+        Ok(out)
+    }
+
     /// FNV-1a over a 64 × 64 sample grid plus the size: changes when the window visibly changes.
     pub fn hash(&self) -> String {
         let mut h: u64 = 0xcbf29ce484222325;
@@ -141,6 +191,22 @@ mod tests {
     fn img(w: u32, h: u32) -> Bgra {
         let data = (0..w * h).flat_map(|i| [i as u8, (i >> 8) as u8, 7, 0]).collect();
         Bgra { width: w, height: h, data }
+    }
+
+    #[test]
+    fn black_scale_and_jpeg() {
+        let mut a = Bgra { width: 40, height: 20, data: vec![200; 40 * 20 * 4] };
+        a.fill_black(30, -5, 100, 15); // clipped to the image: x 30..40, y 0..10
+        let px = |i: &Bgra, x: usize, y: usize| i.data[(y * i.width as usize + x) * 4];
+        assert_eq!((px(&a, 29, 0), px(&a, 30, 0), px(&a, 39, 9), px(&a, 39, 10)), (200, 0, 0, 200));
+        a.fill_black(90, 0, 5, 5);
+        a.fill_black(0, 0, -3, 5);
+        let b = a.clone().scaled_to(20);
+        assert_eq!((b.width, b.height, px(&b, 14, 0), px(&b, 15, 0), px(&b, 19, 5)), (20, 10, 200, 0, 200));
+        assert_eq!(a.clone().scaled_to(40), a);
+        let odd = Bgra { width: 7, height: 5, data: vec![9; 7 * 5 * 4] }.scaled_to(3);
+        assert_eq!((odd.width, odd.height, odd.data.len()), (3, 2, 24));
+        assert!(b.jpeg(70).unwrap().starts_with(&[0xFF, 0xD8]));
     }
 
     #[test]

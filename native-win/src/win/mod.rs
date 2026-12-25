@@ -14,6 +14,7 @@ pub mod printwin;
 pub mod protocol;
 pub mod router;
 pub mod router_input;
+pub mod screen;
 pub mod session;
 pub mod shared;
 pub mod uia;

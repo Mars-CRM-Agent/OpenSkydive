@@ -2,7 +2,7 @@
 // to the front while it works (agent/aim.js decides when; docs/screen-context.md). Password managers are black in it.
 // The windows are listed before and after the capture: when what shows of a password manager differs, or the windows
 // cannot be listed, or the picture cannot be painted, there is no picture. The capture process paints and encodes in
-// memory (native DisplayCapture.swift, win-host.js `shot`), so nothing is written to disk here or there.
+// memory (the native helper's `display` op), so nothing is written to disk here or there.
 import { macWindows, secretRects } from "../point/secret-windows.js";
 import { winHost } from "./win-host.js";
 
@@ -10,18 +10,14 @@ export const PICTURE_WIDTH = 1280;
 const TRIES = 2;
 const list4 = (r) => [r.x, r.y, r.width, r.height];
 
+// The native helper of either platform (DisplayCapture.swift, native-win screen.rs) blacks out, scales and encodes.
+const helper = (client) => async (screen, black, width) => Buffer.from((await client.call("display", { display: list4(screen), black: black.map(list4), max_width: width, quality: 0.7 }, { timeoutMs: 5000 })).jpeg, "base64");
 /** What a platform needs: windows() front first, and capture(screen, black, width) -> JPEG. */
-export const macPicture = (client) => ({
-  windows: macWindows,
-  capture: async (screen, black, width) => Buffer.from((await client.call("display", { display: list4(screen), black: black.map(list4), max_width: width, quality: 0.7 }, { timeoutMs: 5000 })).jpeg, "base64"),
-});
-export const winPicture = (host = winHost()) => ({
-  windows: async () => (await host.ask("windows")).windows,
-  capture: async (screen, black, width) => Buffer.from((await host.ask(`shot ${width} ${JSON.stringify([screen, ...black].map(list4))}`)).jpeg, "base64"),
-});
+export const macPicture = (client) => ({ windows: macWindows, capture: helper(client) });
+export const winPicture = (client, host = winHost()) => ({ windows: async () => (await host.ask("windows")).windows, capture: helper(client) });
 
-/** The platform's way to take one, or null: the chatgpt executor has no helper of ours that can black out in memory. */
-export const screenPicture = (executor, os = process.platform) => (os === "win32" ? winPicture() : os === "darwin" && typeof executor?.client?.call === "function" ? macPicture(executor.client) : null);
+/** The platform's way to take one, or null without our native helper (the chatgpt executor). */
+export const screenPicture = (executor, os = process.platform) => (typeof executor?.client?.call !== "function" ? null : os === "win32" ? winPicture(executor.client) : os === "darwin" ? macPicture(executor.client) : null);
 
 /** {image: JPEG | null, hidden, why?}. before: a windows() promise already on its way. */
 export async function takePicture(screen, { windows, capture, width = PICTURE_WIDTH }, before = null) {
