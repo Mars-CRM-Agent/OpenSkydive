@@ -51,6 +51,9 @@ test("Windows: Stop and Esc end voice and the task together", () => {
   assert.match(stop, /StopRun\(\)/);
   assert.doesNotMatch(stop, /return/);
   assert.match(src(`${WIN}HudWindow.cs`), /void HandleEscape\(\) \{ if \(Model\.IsBusy\) Model\.Stop\(\); else Hide\(\); \}/);
+  // Esc is taken by the whole bar, not only the text box, which is hidden while listening.
+  assert.match(src(`${WIN}HudView.cs`), /\n        PreviewKeyDown \+= \(_, e\) => \{ if \(e\.Key == VirtualKey\.Escape\)/);
+  assert.doesNotMatch(body(src(`${WIN}HudView.cs`), "void OnInputKeyDown"), /Escape/);
 });
 
 test("Windows: hiding the bar (hotkey, tray icon) always stops listening", () => {

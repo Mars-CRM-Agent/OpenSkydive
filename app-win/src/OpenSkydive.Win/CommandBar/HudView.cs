@@ -126,6 +126,8 @@ public sealed partial class HudView : Grid
         inputBox.Resources["TextControlPlaceholderForegroundPointerOver"] = inputBox.PlaceholderForeground;
         inputBox.TextChanged += (_, _) => { if (!updatingText) model.Text = inputBox.Text; };
         inputBox.PreviewKeyDown += OnInputKeyDown;
+        // Esc anywhere in the bar, as on macOS: with it only on the text box, hidden while listening, the mic stayed on.
+        PreviewKeyDown += (_, e) => { if (e.Key == VirtualKey.Escape) { e.Handled = true; EscapeRequested?.Invoke(); } };
         inputBox.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => InputPressed?.Invoke()), true);
 
         typingStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 0 };
@@ -282,13 +284,13 @@ public sealed partial class HudView : Grid
         creditsSlot.Visibility = CreditsWatch.Left is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    public bool FocusInput() => inputBox.Focus(FocusState.Programmatic);
+    /// <summary>The text box, or while listening (box hidden) the action button: the bar keeps Esc, with no focus ring.</summary>
+    public bool FocusInput() => typingStack.Visibility == Visibility.Visible ? inputBox.Focus(FocusState.Programmatic) : actionBtn.Focus(FocusState.Pointer);
 
     void OnInputKeyDown(object sender, KeyRoutedEventArgs e)
     {
         var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
         if (e.Key == VirtualKey.Enter) { e.Handled = true; model.Submit(); return; }
-        if (e.Key == VirtualKey.Escape) { e.Handled = true; EscapeRequested?.Invoke(); return; }
         if (ctrl && e.Key == VirtualKey.N) { e.Handled = true; model.NewTask(); return; }
         if (ctrl && e.Key is (VirtualKey)187 or VirtualKey.Add) { e.Handled = true; ScaleRequested?.Invoke(1); return; }
         if (ctrl && e.Key is (VirtualKey)189 or VirtualKey.Subtract) { e.Handled = true; ScaleRequested?.Invoke(-1); return; }

@@ -19,18 +19,29 @@ internal static class UtterancePause
     /// <summary>The partial an offline local model shows while the user speaks (src/voice/worker.js).</summary>
     public const string Speaking = "…";
 
-    /// <summary>Joins segments: a space between two Latin words or numbers, nothing between Chinese ones.</summary>
+    /// <summary>
+    /// Joins segments: after one that ends in punctuation, a space between two Latin words or numbers and nothing
+    /// between Chinese ones; after one without (a local model writes none), a comma, so the service still sees each
+    /// segment as a clause. "退出" heard and then "你好" was sent as "退出你好", which is no exit (src/agent/exitcmd.js;
+    /// Windows test PC, X-ASR, 2026-12-25).
+    /// </summary>
     public static string Join(string[] parts)
     {
         var acc = "";
         foreach (var next in parts)
         {
             if (next.Length == 0) continue;
-            if (acc.Length > 0 && Latin(acc[^1]) && Latin(next[0])) acc += " ";
+            if (acc.Length > 0)
+            {
+                bool latin = Latin(acc[^1]) && Latin(next[0]);
+                acc += Ends(acc[^1]) ? (latin ? " " : "") : (latin ? ", " : "，");
+            }
             acc += next;
         }
         return acc;
     }
+
+    static bool Ends(char c) => "，,。.!！?？；;、:：".Contains(c);
 
     static bool Latin(char c) => c < 128 && (char.IsLetterOrDigit(c) || ",.?!;:".Contains(c));
 

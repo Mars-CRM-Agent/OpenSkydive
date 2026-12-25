@@ -67,7 +67,7 @@ function One($state, $control, $rep) {
   $app = Start-Process -FilePath $exe -ArgumentList $argv -PassThru
   $r = [ordered]@{ label = $Label; state = $state; control = $control; rep = $rep; pid = $app.Id }
   if ($state -ne "listening") {
-    $r.runStarted = [bool](Until { $x = RunState $offset; $x -and $x.s -match "acting|thinking|error|done" } 30000)
+    $r.runStarted = [bool](Until { $x = RunState $offset; $x -and $x.s -match "planning|acting|thinking|error|done" } 30000) # the stub planner stays in planning
     $first = RunState $offset; if ($first -and $first.s -eq "error") { $r.blocked = "the run ended at once: $((Since $offset | Select-String 'credits|sign' | Select-Object -First 1).Line)" }
   }
   else { Start-Sleep -Milliseconds 2500; Press-Launcher; Start-Sleep -Milliseconds 1200 } # hidden, then summoned (and focused) by its hotkey as a user does
