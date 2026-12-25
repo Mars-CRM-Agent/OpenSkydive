@@ -1,37 +1,21 @@
-// Point shots from the command bar (docs/point-shots.md). While the bar listens, a pointing word in
-// what is heard so far ("这个", "这里", "this", "here") or a click anywhere takes a shot where the pointer
-// is at that moment: the service (POST /point) captures the display, rings the spot and keeps the
+// Point shots from the command bar (docs/point-shots.md), only once the user asked to mark ("标注一下",
+// "圈一下这里"; MarkIntent.swift) and until that request is handled or they say "关闭标注". While marking, a
+// pointing word in what is heard so far ("这个", "这里", "this", "here") or a click anywhere takes a shot
+// where the pointer is at that moment: the service (POST /point) captures the display, rings the spot and keeps the
 // files. The click is only observed (a global monitor never consumes it, so the app under the pointer
 // still gets it), nothing moves, and nothing is typed. The take's shots go with it as context.point,
 // with the forward mode chosen in Settings. Each shot shows on screen as it is taken (PointOverlay).
 import AppKit
 
-/// The pointing words the service also uses (src/point/deixis.js), counted in a take's text.
-enum PointWords {
-    private static let zh = ["这个", "那个", "这里", "那里", "这儿", "那儿", "这边", "那边", "这块", "那块", "这张", "那张", "此处",
-                             "這個", "那個", "這裡", "那裡", "這兒", "這邊", "這塊", "這張"]
-    private static let en = try! NSRegularExpression(pattern: "\\b(this|these|here|there(?!\\s+(is|are|was|were|will|has|have)\\b))\\b",
-                                                     options: [.caseInsensitive])
-
-    static func count(_ text: String) -> Int {
-        var n = 0
-        for w in zh { n += text.components(separatedBy: w).count - 1 }
-        // "那个" opening a take is a filler ("那个，帮我…"), not a point.
-        let t = text.trimmingCharacters(in: .whitespaces)
-        if (t.hasPrefix("那个") || t.hasPrefix("那個")), t.count > 2, "，, ".contains(t[t.index(t.startIndex, offsetBy: 2)]) { n -= 1 }
-        n += en.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text))
-        return max(0, n)
-    }
-}
-
 @MainActor
 final class PointMarks {
     /// The batch the take's shots joined (from the first shot's answer).
     private(set) var batch: String?
-    private var heard = 0
     /// Shots asked for in this take, answered or not.
     private var taken = 0
     private var monitor: Any?
+    /// Whether the user asked to mark: until then no click is watched and no word takes a shot.
+    private var session = MarkSession()
     private var lastShot = Date.distantPast
     private let model: HUDModel
     private let overlay = PointOverlay()
@@ -64,35 +48,51 @@ final class PointMarks {
         boardWatch.start()
     }
 
-    /// A take starts: count words afresh and, when clicks mark, watch for them.
+    /// A take starts. Marking the user asked for in a bare earlier take ("我来标注") carries on, with its batch.
     func begin() {
+        if session.armed { return }
         batch = nil
-        heard = 0
         taken = 0
         overlay.clear()
-        guard model.settings.pointClickMarks, monitor == nil else { return }
-        monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] _ in
-            Task { @MainActor in self?.shoot(source: "click") }
-        }
     }
 
-    /// What is heard so far changed: a new pointing word takes a shot.
+    /// What is heard so far changed: a request to mark starts marking, a stop ends it and clears the marks,
+    /// and while marking a new pointing word takes a shot.
     func heardSoFar(_ text: String) {
-        guard model.settings.pointShots else { return }
-        let n = PointWords.count(text)
-        if n > heard { heard = n; shoot(source: "voice") }
-        overlay.heard(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        let step = session.heard(text, words: model.settings.pointShots)
+        if step.clear { overlay.clear(); circles.clear() }
+        watchClicks(session.armed || model.settings.pointClickMarks)
+        if step.shoot { shoot(source: "voice") }
+        if session.armed || model.settings.pointShots { overlay.heard(text.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
 
-    /// The take ends: its shots, as context.point for the request, and the batch is handed over.
+    /// The take ends with `heard`: whether to send it, and its shots as context.point. A bare request to mark
+    /// or to stop is the bar's own and is not sent; marking then carries on (or stops) into the next take.
     /// A shot still on its way has no batch yet: "taken" tells the service to wait for it.
-    func finish() -> [String: Any]? {
-        defer { batch = nil; heard = 0; taken = 0 }
+    func finish(_ heard: String) -> (send: Bool, point: [String: Any]?) {
+        let send = session.end(heard)
+        watchClicks(session.armed || model.settings.pointClickMarks)
+        if session.armed { return (send, nil) }
+        defer { batch = nil; taken = 0 }
         overlay.finish()
-        guard model.settings.pointShots || taken > 0 else { return nil }
         var out: [String: Any] = ["mode": model.settings.pointForwardMode]
         if let batch { out["batch"] = batch } else if taken > 0 { out["taken"] = taken }
-        return out
+        return (send, out)
+    }
+
+    /// A global click monitor only while marking; it never consumes the click.
+    private func watchClicks(_ on: Bool) {
+        if on, monitor == nil {
+            monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.session.click(enabled: self.model.settings.pointClickMarks) else { return }
+                    self.shoot(source: "click")
+                }
+            }
+        } else if !on, let monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
     }
 
     /// The planner marked a spot (src/point/mark.js): a numbered ring, or its pen strokes, with `label` under it,
@@ -102,10 +102,10 @@ final class PointMarks {
         circles.finish(after: max(2, min(30, seconds)))
     }
 
-    /// Voice mode ended: stop watching clicks.
+    /// Voice mode ended: marking ends with it.
     func end() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
+        session.stop()
+        watchClicks(false)
     }
 
     private func shoot(source: String) {

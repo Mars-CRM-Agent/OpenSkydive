@@ -3,7 +3,7 @@
 
 use super::shared::GATE;
 use super::{focus, geom, launch, session};
-use crate::appname::{self, AppQuery};
+use crate::appname::{self, AppQuery, ShellResolution, ShellWindows};
 use crate::error::OpError;
 use std::time::{Duration, Instant};
 use windows::core::PWSTR;
@@ -119,6 +119,12 @@ fn by_text(name: &str) -> Option<ResolvedApp> {
     None
 }
 
+/// The running app a URI opens (its protocol's packaged app), whatever page it shows. A high-risk
+/// app is never one: the service checks names, and a URI does not name the app it opens.
+fn by_handler(scheme: &str) -> Option<ResolvedApp> {
+    by_aumid(&super::protocol::handler_aumid(scheme)?).filter(|a| !crate::input::is_high_risk(&a.image))
+}
+
 fn wait_for(find: impl Fn() -> Option<ResolvedApp>) -> Option<ResolvedApp> {
     let start = Instant::now();
     let mut last = None;
@@ -134,14 +140,35 @@ fn wait_for(find: impl Fn() -> Option<ResolvedApp>) -> Option<ResolvedApp> {
     last
 }
 
+fn shell_windows() -> ShellWindows {
+    ShellWindows {
+        desktop: geom::desktop().map(geom::hwnd_id),
+        taskbar: geom::taskbar().map(geom::hwnd_id),
+        folder: geom::explorer_folder_window().map(geom::hwnd_id),
+    }
+}
+
+fn app_from_hwnd(h: HWND) -> ResolvedApp {
+    let pid = geom::raw_pid(h);
+    ResolvedApp { pid, hwnd: Some(h), image: "explorer.exe".into(), focus_taken: false }
+}
+
 fn running(q: &AppQuery) -> Option<ResolvedApp> {
+    if let Some(res) = appname::select_shell_window(q, shell_windows()) {
+        return match res {
+            ShellResolution::Window(id) => Some(app_from_hwnd(geom::hwnd_from(id))),
+            ShellResolution::LaunchExplorer | ShellResolution::Missing => None,
+        };
+    }
     match q {
         AppQuery::ExePath(p) => by_path(p),
         AppQuery::Aumid(a) => by_aumid(a),
+        AppQuery::Uri { scheme, .. } => by_handler(scheme),
         AppQuery::Image { image, name } => {
             let img = by_image(image);
             if img.as_ref().is_some_and(|a| a.hwnd.is_some()) { img } else { by_text(name).or(img) }
         }
+        AppQuery::Desktop | AppQuery::Taskbar | AppQuery::FileExplorer => None,
     }
 }
 
@@ -167,6 +194,15 @@ fn ready(q: &AppQuery) -> Result<ResolvedApp, Option<ResolvedApp>> {
 
 pub fn resolve(raw: &str) -> Result<ResolvedApp, OpError> {
     let q = appname::parse(raw).ok_or_else(|| OpError::InvalidArgs("missing app".into()))?;
+    if let Some(res) = appname::select_shell_window(&q, shell_windows()) {
+        match res {
+            ShellResolution::Window(id) => return Ok(app_from_hwnd(geom::hwnd_from(id))),
+            ShellResolution::Missing => {
+                return Err(OpError::NotFound(format!("{raw} window is not available; observe a specific app or use full-screen capture")));
+            }
+            ShellResolution::LaunchExplorer => {}
+        }
+    }
     if let Ok(a) = ready(&q) {
         return Ok(a);
     }
@@ -211,6 +247,19 @@ fn launch_and_wait(q: &AppQuery) -> Result<Option<ResolvedApp>, OpError> {
             let pid = launch::activate_aumid(a)?;
             wait_for(|| by_aumid(a).or_else(|| geom::main_window(pid).map(|_| make(pid, String::new()))))
         }
+        // The shell opens the URI with its packaged app, whose window is then the one to find. A URI
+        // without one is not opened: the shell would ask which app to use, or start one we never find.
+        AppQuery::Uri { uri, scheme } => {
+            let missing = || OpError::NotFound(format!("no running app or program named {uri}"));
+            super::protocol::handler_aumid(scheme).ok_or_else(missing)?;
+            launch::shell_execute(uri).map_err(|_| missing())?;
+            wait_for(|| by_handler(scheme))
+        }
+        AppQuery::FileExplorer => {
+            launch::shell_execute("explorer.exe").map_err(|_| OpError::NotFound("failed to launch File Explorer".into()))?;
+            wait_for(|| geom::explorer_folder_window().map(app_from_hwnd))
+        }
+        AppQuery::Desktop | AppQuery::Taskbar => None,
         AppQuery::Image { image, name } => {
             launch::shell_execute(name).map_err(|_| OpError::NotFound(format!("no running app or program named {name}")))?;
             wait_for(|| by_image(image).filter(|a| a.hwnd.is_some()).or_else(|| by_text(name)))

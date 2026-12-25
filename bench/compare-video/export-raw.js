@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as compose from "./compose.js";
-const { BLUR } = compose, PUBLIC_BLUR = compose.PUBLIC_BLUR ?? {};
+const { BLUR, fixedBlur, publicBlur } = compose;
 import { latest, readRows } from "./lib/results.js";
 import { run } from "./lib/sh.js";
 
@@ -32,8 +32,8 @@ export async function exportTake(row, boxes, file, bitrate = "6M") {
     return `drawbox=x=${x}:y=${y}:w=${w}:h=${h}:c=white:t=fill${on}`;
   };
   // Boxes privacy.js found for the scene's text (scene: true) replace BLUR's fixed areas, as in compose.js.
-  const marks = [...(boxes.some((r) => r.scene) ? [] : BLUR[row.scenario] ?? []).map((r) => area(r)),
-    ...(PUBLIC_BLUR[row.tool] ?? []).map((r) => area(r)),
+  const marks = [...(boxes.some((r) => r.scene) ? [] : fixedBlur(row, BLUR[row.scenario])).map((r) => area(r)),
+    ...publicBlur(row).map((r) => area(r)),
     ...boxes.map((r) => area(r, `:enable='between(t,${r.from_s.toFixed(2)},${r.to_s.toFixed(2)})'`))];
   const vf = marks.length
     ? `[0:v]format=yuv420p,split=3[m][b][k];[k]format=gray,lut=y=0,${marks.join(",")}[a];[b]boxblur=24:2:12:2[bb];[bb][a]alphamerge[ba];[m][ba]overlay=format=yuv420,format=nv12[v]`

@@ -1,10 +1,55 @@
-// OpenSkydive: the instruction goes to the built-in agent as a new thread through POST /agent, the
-// call the command bar makes; t0 is the moment that request is sent. The bar stays closed: a run
-// started over HTTP does not show in it, and its agent pill names the attached MCP agent, which
-// would mislabel the run. The recording shows OpenSkydive's cursor, labelled with the planner.
-import { OSD, closeOsdBar } from "./common.js";
+// OpenSkydive: the instruction is typed into the command bar, as a person gives it (founder 2026-12-25: the
+// comparison must show our product, not only its cursor). The bar is summoned with its launcher hotkey, ⌘N starts
+// a new task (the bar otherwise follows up on the take before), the instruction is typed and read back by
+// accessibility, then Return; t0 is that Return. The run the bar starts is found in /agent/runs by its
+// instruction. While it runs the app puts the bar away and shows its own mark and status capsule at the top
+// (RunBadge), then the result where the run acted: the recording shows all of it as the app draws it.
+// For the take "Start listening when the command bar opens" is off (openskydive://set, put back after), so the bar
+// takes typing and no microphone is opened.
+// OSD_INPUT=http keeps the earlier route: POST /agent with the planner's provider, the bar closed.
+import { OSD, closeOsdBar, hotkey } from "./common.js";
+import { focusedIn } from "../lib/ax.js";
+import { ENGLISH_INPUT, inputSource, windows } from "../lib/mac.js";
+import { applescript, cliclick, jxa, run, sleep, tryRun, until } from "../lib/sh.js";
+import { typeLiteral } from "../lib/typing.js";
 
 const BASE = process.env.OPENSKYDIVE_URL || "http://127.0.0.1:18790";
+const INPUT = process.env.OSD_INPUT === "http" ? "http" : "bar";
+// The app whose bar is driven. A test Mac can run a second copy with the same bundle id (a branch build under
+// test), so the bar, its field and the reopen that closes it are found by this copy's path and pid.
+const APP = process.env.OSD_APP || "/Applications/OpenSkydive.app";
+const BIN = `${APP}/Contents/MacOS/OpenSkydive`;
+async function copies() {
+  const out = await tryRun("ps", ["-axo", "pid=,command="]);
+  return String(out ?? "").split("\n").map((l) => l.trim().match(/^(\d+)\s+(.*)$/)).filter(Boolean)
+    .filter(([, , c]) => /\/OpenSkydive\.app\/Contents\/MacOS\/OpenSkydive(\s|$)/.test(c))
+    .map(([, pid, c]) => ({ pid: Number(pid), mine: c === BIN || c.startsWith(`${BIN} `) }));
+}
+// The bar is wider than RunBadge (400 pt × the bar's scale): both are layer-3 panels of the app.
+const barOf = async (pid) => (await windows()).find((w) => w.pid === pid && w.layer === 3 && w.w >= 500 && w.h >= 80) ?? null;
+// Closes the app's ordinary windows (Settings, onboarding, What's New) by their close buttons: one left open by
+// an earlier test sat in the recorded region (MBP, 2026-12-25). Returns their titles.
+const CLOSE_WINDOWS = `ObjC.import('ApplicationServices');
+function run(argv) {
+  const app = $.AXUIElementCreateApplication(Number(argv[0]));
+  const get = (el, n) => { const r = Ref(); return $.AXUIElementCopyAttributeValue(el, $(n), r) === 0 ? ObjC.castRefToObject(r[0]) : null; };
+  const ws = get(app, "AXWindows"), out = [];
+  for (let i = 0; ws && i < ws.count; i++) {
+    const w = ws.objectAtIndex(i), sub = get(w, "AXSubrole"), b = get(w, "AXCloseButton");
+    if (!sub || ObjC.unwrap(sub) !== "AXStandardWindow" || !b) continue;
+    const t = get(w, "AXTitle");
+    if ($.AXUIElementPerformAction(b, $("AXPress")) === 0) out.push(t ? ObjC.unwrap(t) : "");
+  }
+  return JSON.stringify(out);
+}`;
+const closeWindows = async (pid) => JSON.parse(await jxa(CLOSE_WINDOWS, [String(pid)]));
+async function closeBar(pid) {
+  for (let i = 0; i < 3 && (await barOf(pid)); i++) {
+    await run("open", ["-g", "-a", APP]); // a reopen event toggles the bar, as a Dock click does
+    if (await until(async () => !(await barOf(pid)), { timeout: 3000 })) return;
+  }
+  if (await barOf(pid)) throw new Error("OpenSkydive bar did not close");
+}
 
 async function api(path, body) {
   const res = await fetch(BASE + path, body === undefined ? {} : {
@@ -14,6 +59,13 @@ async function api(path, body) {
   if (!res.ok) throw new Error(`OpenSkydive ${path}: ${res.status} ${j.error ?? ""}`);
   return j;
 }
+const runs = async () => (await api("/agent/runs", {})).runs ?? [];
+const setting = (key, value) => run("open", ["-g", `openskydive://set?${key}=${value}`]);
+const isField = (f) => f && /text/i.test(f.role ?? "");
+const focused = (pid) => focusedIn(String(pid)).catch(() => null);
+const fieldValue = async (pid) => (await focused(pid))?.value ?? null;
+// Empties the bar's field: select all and delete, sent to the key panel (the bar).
+const clearField = () => applescript('tell application "System Events"\nkeystroke "a" using command down\nkey code 51\nend tell');
 
 export default {
   id: "osd",
@@ -24,25 +76,85 @@ export default {
     const health = await api("/health");
     const d = await api("/agent/decider");
     const p = d.providers?.find((x) => x.name === d.provider);
-    return { version: health.version, model: p ? `${p.model}${p.level ? ` (${p.level})` : ""}` : d.provider, provider: d.provider };
+    return { version: health.version, model: p ? `${p.model}${p.level ? ` (${p.level})` : ""}` : d.provider, provider: d.provider,
+      note: INPUT === "bar" ? "typed into the command bar" : "POST /agent, command bar closed" };
   },
 
-  async arm() {},
+  async arm() {
+    if (INPUT !== "bar") return;
+    // The user's value; absent means the default (on).
+    const all = await copies();
+    const mine = all.find((c) => c.mine);
+    if (!mine) throw new Error(`harness: ${APP} is not running`);
+    // Another copy draws its own bar, badge and cursors into the frame and may hold the same hotkey.
+    const others = all.filter((c) => !c.mine);
+    if (others.length) throw new Error(`harness: another OpenSkydive copy is running (pid ${others.map((c) => c.pid).join(", ")})`);
+    this.pid = mine.pid;
+    const closed = await closeWindows(mine.pid);
+    if (closed.length) console.error(`osd: closed OpenSkydive windows left open: ${closed.join(", ")}`);
+    this.listen = await tryRun("defaults", ["read", OSD, "listenOnOpen"]);
+    await setting("listenOnOpen", "false");
+    await sleep(500);
+    await closeBar(this.pid);
+  },
 
   async start(instruction, { submit = true } = {}) {
+    if (INPUT === "http") return this.startHttp(instruction, { submit });
+    const before = new Set((await runs()).map((r) => r.run_id));
+    const pid = this.pid, bar = () => barOf(pid);
+    let focus = null;
+    for (let i = 0; i < 2 && !isField(focus); i++) {
+      if (!(await bar())) await hotkey(49, ["control"]);
+      if (!(await until(bar, { timeout: 4000 }))) continue;
+      focus = await until(async () => { const f = await focused(pid); return isField(f) ? f : null; }, { timeout: 3000 });
+    }
+    if (!isField(focus)) throw new Error("OpenSkydive's command bar did not open with its field focused");
+    await cliclick("ku:ctrl");
+    // ⌃Space is also macOS's "select the previous input source": it can switch to an input method, which would
+    // rewrite the typed words (seen on the MBP 2026-12-25: WeType turned ", " into "，"). The take's restore puts the
+    // user's input source back.
+    await inputSource(ENGLISH_INPUT);
+    await sleep(300);
+    // ⌘N: a new task, not a follow-up on the take before ("Continuing the last task · ⌘N for a new one").
+    await applescript('tell application "System Events" to keystroke "n" using command down');
+    await sleep(600);
+    let typed = false;
+    for (let i = 0; i < 3 && !typed; i++) {
+      if (i || (await fieldValue(pid))) await clearField();
+      await typeLiteral(instruction);
+      typed = Boolean(await until(async () => (await fieldValue(pid)) === instruction, { timeout: 3000 }));
+    }
+    if (!typed) throw new Error(`typed text not in OpenSkydive's bar: ${String(await fieldValue(pid)).slice(0, 120)}`);
+    if (!submit) {
+      await clearField();
+      await closeBar(pid);
+      return null;
+    }
+    // Let the typed line show for a moment, as a person would glance at it before Return.
+    await sleep(700);
+    const t0 = Date.now();
+    await applescript('tell application "System Events" to key code 36');
+    const mine = await until(async () => (await runs()).find((r) => !before.has(r.run_id) && r.instruction === instruction), { timeout: 8000, every: 150 });
+    if (!mine) throw new Error("OpenSkydive's bar did not start a run on Return");
+    this.runId = mine.run_id;
+    this.extra = { osd_input: "bar" };
+    return t0;
+  },
+
+  // The earlier route: the built-in planner by name (without it a run is handed to an attached MCP agent,
+  // src/agent/channel.js delegates()); t0 is the moment the request is sent.
+  async startHttp(instruction, { submit }) {
     if (!submit) return null;
-    // provider names the built-in planner: without it a run is handed to an attached MCP agent
-    // (src/agent/channel.js delegates()), which is another agent, not OpenSkydive's own planner.
     const provider = (await api("/agent/decider")).provider;
     const t0 = Date.now();
     this.runId = (await api("/agent", { instruction, thread: "new", provider })).run_id;
+    this.extra = { osd_input: "http" };
     return t0;
   },
 
   // "done" once the run has a result, with its text; "running" before.
   async status() {
-    const { runs } = await api("/agent/runs", {});
-    const r = runs.find((x) => x.run_id === this.runId);
+    const r = (await runs()).find((x) => x.run_id === this.runId);
     return r?.result ? { state: "done", text: r.result.text ?? "" } : { state: "running" };
   },
 
@@ -51,6 +163,11 @@ export default {
   },
 
   async disarm() {
-    await closeOsdBar();
+    if (INPUT !== "bar") return closeOsdBar();
+    if (this.pid) await closeBar(this.pid);
+    if (this.listen === undefined) return;
+    await setting("listenOnOpen", this.listen === "0" ? "false" : "true");
+    await sleep(500);
+    if (this.listen === null) await tryRun("defaults", ["delete", OSD, "listenOnOpen"]);
   },
 };

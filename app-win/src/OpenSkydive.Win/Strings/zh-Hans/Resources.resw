@@ -70,6 +70,10 @@
   <data name="General_BarSize" xml:space="preserve"><value>命令栏大小</value></data>
   <data name="General_BarSizeDetail" xml:space="preserve"><value>文字与布局按同一比例缩放（70% 至 160%）。</value></data>
   <data name="General_BarSizeHint" xml:space="preserve"><value>文字与尺寸一起缩放。在命令栏按 Ctrl+- 缩小、Ctrl+= 放大、Ctrl+0 还原，或说“把命令栏变小一点”。</value></data>
+  <data name="General_BarPosition" xml:space="preserve"><value>命令栏位置</value></data>
+  <data name="General_BarReset" xml:space="preserve"><value>重置居中</value></data>
+  <data name="General_BarLock" xml:space="preserve"><value>锁定位置</value></data>
+  <data name="General_BarLockHint" xml:space="preserve"><value>开启后，拖动不会移动命令栏。也可以直接说“锁定当前位置”“移到左上角”或“重置居中”。</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>消息自动消失时间</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} 秒</value></data>
   <data name="General_MessageSecondsHint" xml:space="preserve"><value>任务完成后的结果在这段时间后淡出。鼠标停在上面时不会消失；需要你操作的结果会一直保留，直到你关闭。没来得及看？说“再说一遍”。</value></data>
@@ -484,13 +488,33 @@
   <data name="Account_FreeTrial" xml:space="preserve"><value>免费试用</value></data>
   <data name="Account_FreeTrialEnds" xml:space="preserve"><value>免费试用，{0} 到期</value></data>
   <data name="Account_Close" xml:space="preserve"><value>关闭</value></data>
-  <data name="Account_PlansIntro" xml:space="preserve"><value>每个套餐都赠送托管模型积分，并包含日志上传和长期记忆；套餐越高，积分越多。套餐有效期 30 天，到期不自动续费。</value></data>
-  <data name="Account_PerMonth" xml:space="preserve"><value>/ 月</value></data>
   <data name="Account_CurrentPlan" xml:space="preserve"><value>当前套餐</value></data>
   <data name="Account_Buy" xml:space="preserve"><value>购买</value></data>
-  <data name="Account_ChoosePaymentMethod" xml:space="preserve"><value>选择支付方式</value></data>
   <data name="Account_WeChatPay" xml:space="preserve"><value>微信支付</value></data>
   <data name="Account_Alipay" xml:space="preserve"><value>支付宝</value></data>
+  <data name="Account_Per30Days" xml:space="preserve"><value>/30 天</value></data>
+  <data name="Account_NoRenew" xml:space="preserve"><value>30 天套餐、不自动续费</value></data>
+  <data name="Account_Pay" xml:space="preserve"><value>支付 {0}</value></data>
+  <data name="Account_PayOpening" xml:space="preserve"><value>正在打开付款页…</value></data>
+  <data name="Account_PayAgain" xml:space="preserve"><value>重新打开付款页</value></data>
+  <data name="Account_OtherPlan" xml:space="preserve"><value>选择其他套餐</value></data>
+  <data name="Account_PickAgain" xml:space="preserve"><value>重新选择套餐</value></data>
+  <data name="Account_Done" xml:space="preserve"><value>完成</value></data>
+  <data name="Account_OrderExpired" xml:space="preserve"><value>本次订单已超过付款时限，请重新选择套餐。</value></data>
+  <data name="Account_PayFailed" xml:space="preserve"><value>付款页没有打开，请重试。</value></data>
+  <data name="Account_PlansFailed" xml:space="preserve"><value>套餐没有加载出来，请关闭后重新打开。</value></data>
+  <data name="Account_SwitchDrops" xml:space="preserve"><value>换成其他套餐会从今天起重新计 30 天，{0} 剩余的 {1} 天不保留。</value></data>
+  <data name="Account_SwitchDropsDay" xml:space="preserve"><value>换成其他套餐会从今天起重新计 30 天，{0} 剩余的 1 天不保留。</value></data>
+  <data name="Account_PayMethod" xml:space="preserve"><value>支付方式</value></data>
+  <data name="Account_Card" xml:space="preserve"><value>银行卡</value></data>
+  <data name="Account_CardDetail" xml:space="preserve"><value>银行卡等方式，在 Stripe 页面完成</value></data>
+  <data name="Account_AlipayDetail" xml:space="preserve"><value>使用支付宝安全支付</value></data>
+  <data name="Account_WeChatPayDetail" xml:space="preserve"><value>使用微信安全支付</value></data>
+  <data name="Account_PurposeStarter" xml:space="preserve"><value>先在小任务上试试托管模型</value></data>
+  <data name="Account_PurposePro" xml:space="preserve"><value>跨 App 的日常使用</value></data>
+  <data name="Account_PurposeMax" xml:space="preserve"><value>全天候重度自动化</value></data>
+  <data name="Account_PlanVision" xml:space="preserve"><value>托管视觉模型，无需自备密钥</value></data>
+  <data name="Account_PlanMemory" xml:space="preserve"><value>日志上传和长期记忆</value></data>
   <data name="Account_LogsIntro" xml:space="preserve"><value>以下文件会发给 OpenSkydive 客服，用来排查问题。密钥和令牌会先被删除；截图和屏幕内容不会发送。</value></data>
   <data name="Account_LogsNote" xml:space="preserve"><value>发生了什么？（可选）</value></data>
   <data name="Account_Send" xml:space="preserve"><value>发送</value></data>
@@ -628,6 +652,7 @@
   <data name="Relay_NoService" xml:space="preserve"><value>启动 OpenSkydive 服务后即可在此管理中转站。</value></data>
   <data name="Relay_Empty" xml:space="preserve"><value>还没有中转站。填入 Base URL、API Key 和模型添加一个，或让 Agent 帮你配置。</value></data>
   <data name="Relay_Add" xml:space="preserve"><value>添加中转站</value></data>
+  <data name="Relay_ConnectOpenAI" xml:space="preserve"><value>接入 OpenAI</value></data>
   <data name="Relay_AgentSetup" xml:space="preserve"><value>让 Agent 配置</value></data>
   <data name="Relay_AgentIntro" xml:space="preserve"><value>把这段话粘贴到 Claude Code、Codex 或任何已连接 OpenSkydive 的 Agent，并把 &lt;BASE_URL&gt;、&lt;API_KEY&gt; 和 &lt;MODEL&gt; 换成你的中转站信息。Agent 会添加中转站、测试连通并切换过去。</value></data>
   <data name="Relay_CopyPrompt" xml:space="preserve"><value>复制提示词</value></data>
@@ -760,6 +785,7 @@
   <data name="Fallback_Refunded" xml:space="preserve"><value>已退还 {0} 积分。</value></data>
   <data name="Fallback_RefundCap" xml:space="preserve"><value>今日退还额度已用完，这些积分不退还。</value></data>
   <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>暂时无法退还积分。</value></data>
+  <data name="Fallback_RefundSignIn" xml:space="preserve"><value>登录后，没完成的任务会退还积分，新账号还可获得 30 天 2,000 积分免费试用。</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>详情：{0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>已改用</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>正在重试</value></data>

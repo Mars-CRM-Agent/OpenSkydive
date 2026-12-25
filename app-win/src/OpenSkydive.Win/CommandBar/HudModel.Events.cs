@@ -58,7 +58,7 @@ public sealed partial class HudModel
                 Notify();
                 break;
             case AgentEvent.Final fin when IsMine(fin.RunId):
-                OffersSignIn = fin.Code is "no_model" or "no_plan" or "free_used"; // all fixed under Settings > Account
+                OffersSignIn = fin.OfferSignIn || fin.Code is "no_model" or "no_plan" or "free_used"; // all fixed under Settings > Account
                 OffersSetup = fin.Code is "not_ready" or "permission"; // fixed in Onboarding Setup
                 OffersBrowser = fin.Code is { } c && c.StartsWith("browser_off:", StringComparison.Ordinal) ? c["browser_off:".Length..] : null;
                 Finish(fin.RunId, fin.Ok, fin.Result);

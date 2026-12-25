@@ -4,6 +4,8 @@
 // Ordinary requests never match ("打开计算器", "回答这个问题" in a chat, "写一封邮件"), so they stay as fast as
 // before. isClear: the whole utterance asks to wipe the drawings ("擦掉", "清除标注", "clear"), handled with no
 // model turn (board-clear.js).
+import { screenDrawWords } from "./screen-draw.js";
+
 const PAPER = "(?:试卷|卷子|考卷|习题|练习题?|作业题?|测验|题目|这道题|那道题|这题|那题|此题|大题|小题|填空题?|选择题|应用题|几何题|函数题|题)";
 const ZH = new RegExp([
   `(?:做|解|批改|批阅|讲|讲解|讲讲|讲一讲|分析|答)(?:一下|下|完)?(?:这|那|整)?(?:张|份|道|个|页|些)?${PAPER}`,
@@ -16,7 +18,10 @@ const ZH = new RegExp([
 const EN = /\b(?:solve|answer|explain|work out|grade|mark|do)\b[^.?!]{0,30}\b(?:page|paper|worksheet|question|problem|exercise|quiz|test|exam|homework|equation)s?\b|\b(?:write|draw|annotate|sketch)\b[^.?!]{0,30}\bon (?:the |my |this )?(?:screen|page)\b|\bfill in the blanks?\b|\bannotate (?:this|the) (?:page|text|article|paragraph)\b/i;
 
 const said = (messages) => messages.filter((m) => m.role === "user" && typeof m.content === "string").map((m) => m.content);
-export const boardWords = (text) => ZH.test(text) || EN.test(text);
+// A picture asked for on the screen itself with no question, page or working in it ("在屏幕上画一个鹈鹕", "draw a cat
+// on my screen") is a free drawing centred on the display (screen-draw.js), not the board.
+const ABOUT_PAPER = /题|试卷|卷子|作业|练习|过程|答案|步骤|解法|批注|\b(?:page|paper|worksheet|question|problem|exercise|homework|equation|answer)s?\b/i;
+export const boardWords = (text) => (ZH.test(text) || EN.test(text)) && !(screenDrawWords(text) && !ABOUT_PAPER.test(text));
 export const wantsBoard = (messages) => said(messages).some(boardWords);
 
 const CLEAR_ZH = /^(?:请|帮我|麻烦)?(?:把|将)?(?:屏幕上的?|刚才的?)?(?:板书|书写|字|标注|笔迹|画的|写的|标记|这些|它们|全部|所有)?(?:都)?(?:擦掉|擦除|擦了|擦干净|清除|清掉|清空|去掉|删掉)(?:屏幕上的?)?(?:板书|标注|笔迹|画的|写的|标记|这些|它们|全部|所有|内容)?(?:吧|一下|了|啊)?$/;

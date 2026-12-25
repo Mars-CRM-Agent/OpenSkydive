@@ -56,15 +56,17 @@ enum CloudFallbackText {
                 ? String(ui: "\(number(failedCredits)) credits were charged for the calls that failed.")
                 : String(ui: "No credits were charged for the \(failed) call(s) that failed."))
         }
+        let refund = b["refund"] as? String
         if charged > 0 {
             out.append(before ? String(ui: "The steps that worked used \(number(charged)) credits.")
                               : String(ui: "The cloud model used \(number(charged)) credits for this task."))
-        } else if failed == 0, before, refunded == 0 {
+        } else if failed == 0, before, refunded == 0, refund != "sign_in" {
             out.append(String(ui: "No credits were charged for this task."))
         }
-        switch b["refund"] as? String {
+        switch refund {
         case "cap": out.append(String(ui: "Today's refund limit is reached, so these credits stay charged."))
         case "unavailable": out.append(String(ui: "The refund could not be made right now."))
+        case "sign_in": out.append(String(ui: "Sign in to get credits refunded for unfinished tasks — new accounts also get a 30-day free trial with 2,000 credits."))
         default: break
         }
         return out

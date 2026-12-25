@@ -49,9 +49,14 @@ node bench/compare-video/compose.js --reel --out <dir>
    since other recordings use it. `screencapture -V` is not used: with it, SIGINT ends screencapture without
    writing the video, and the limit counts recorded frames, so on a still screen it never runs out.
 6. Gives the instruction:
-   - **OpenSkydive**: sends the instruction to the built-in planner (`POST /agent` with the
-     planner's `provider`, so it is never handed to an attached MCP agent). The command bar stays
-     closed (an HTTP run does not show in it); OpenSkydive's labelled cursor shows the run.
+   - **OpenSkydive**: types the instruction into its command bar, as a person does (founder 2026-12-25: the
+     clip must show the product, not only its cursor). The launcher hotkey opens the bar, ⌘N starts a new task,
+     the typed text is read back by accessibility, then Return (t0). The app then puts the bar away and shows its
+     mark and status capsule at the top of the screen (RunBadge), its labelled cursor, and the result where the
+     run acted. "Start listening when the command bar opens" is off for the take (`openskydive://set`, put back
+     after), so no microphone opens. The bar talks to the app's own service, so the take runs on the app's
+     planner and account; the row says `osd_input: "bar"`. `OSD_INPUT=http` keeps the earlier route (`POST /agent`
+     with the planner's `provider`, bar closed).
    - **Skydive**: by voice, its main input. For the take the default microphone is the BlackHole 2ch
      virtual device and Skydive's launcher is in its voice form (`skydive.launcherInput = voice`); the
      instruction is spoken into it with `say -v 'Zoe (Premium)' -r 170 -a "BlackHole 2ch"`, never to the
@@ -134,7 +139,8 @@ bookmarks bar, an account chip), so the public videos are cut again with a priva
 ```sh
 # 1. find personal text in every kept take (Vision OCR at full size, every 0.5 s) -> boxes and times
 node bench/compare-video/privacy.js <first round dir> <current round dir> --out <dir>/public-blur.json
-# 2. one side-by-side clip per task, blurred where those boxes show (and OpenSkydive's voice bar, PUBLIC_BLUR), H.264;
+# 2. one side-by-side clip per task, blurred where those boxes show (and, for takes not typed into the bar, OpenSkydive's
+#    voice bar, PUBLIC_BLUR; a bar take's top strip is left readable and checked on the sheet), H.264;
 #    the site uses 720p at 1.6 Mbit/s (about 25-40 MB a clip)
 for t in dark-mode game-2048 html-page pages-letter keynote-chart quicktime-scrub shortcuts-build rename-files pdf-to-sheet reminder; do
   node bench/compare-video/compose.js $t --out <current round dir> --base <first round dir> --label "osd=Round <n>" \

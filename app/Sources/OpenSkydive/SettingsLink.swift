@@ -5,12 +5,16 @@
 //   speechLanguage=zh-CN|en-US|…|""      voice input language ("" is automatic)
 //   messageSeconds=2…60                   seconds a finished run's result stays on screen
 //   resultsAtBar=true|false              results under the bar (true) or where the run acted
+//   barPlace=default|top_left|…|bottom_right, barNudge=up|down|left|right[:1…10], barLocked=true|false
+//                                        where the command bar is and whether a drag moves it (place_bar, BarSpot)
+//   pointClickMarks|pointShots=true|false once the user asks to mark: a click / a pointing word takes a shot
 //   speakReplies=true|false              voice feedback (the live model's own voice)
 //   voiceVolume=down|up|0…100            loudness of that voice (down and up are steps of 25 points)
 //   launcherHotkey|stopHotkey=…           global shortcut chord (e.g. Option+Space, Ctrl+Option+Esc)
 //   voiceKey=leftControl|fn|leftOption|rightOption|rightCommand|off
 //   shortcutAction=reset|undo|current     restore defaults, undo last change, or read current shortcuts
 //   reqId=…&port=…                        POSTs JSON result to http://127.0.0.1:<port>/agent/shortcut-reply
+//   iconClick=voice|type|""              what a click on the Dock icon opens ("" follows listenOnOpen again)
 // A new interface language applies at once, the command bar included (AppLanguage).
 import AppKit
 import Carbon.HIToolbox
@@ -39,6 +43,12 @@ enum SettingsLink {
             case ("voiceRewrite", let on?): settings.voiceRewrite = on
             case ("speakReplies", let on?): settings.speakReplies = on
             case ("resultsAtBar", let on?): settings.resultsAtBar = on
+            case ("barLocked", let on?): settings.barLocked = on
+            case ("barPlace", _), ("barNudge", _):
+                guard let move = item.name == "barPlace" ? BarMove.place(value) : BarMove.nudge(value) else { return reject(url) }
+                HUDPlacement.move(move)
+            case ("pointClickMarks", let on?): settings.pointClickMarks = on
+            case ("pointShots", let on?): settings.pointShots = on
             case ("speechLanguage", _): settings.speechLanguage = value
             case ("voiceVolume", _):
                 let now = settings.voiceVolume * 100
@@ -47,6 +57,9 @@ enum SettingsLink {
             case ("messageSeconds", _):
                 guard let n = Int(value), OutputExpiry.range.contains(n) else { return reject(url) }
                 settings.messageSeconds = n
+            case ("iconClick", _):
+                guard value.isEmpty || IconClick(rawValue: value) != nil else { return reject(url) }
+                settings.iconClick = IconClick(rawValue: value)
             default: return reject(url)
             }
             changed = true

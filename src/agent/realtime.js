@@ -135,8 +135,18 @@ export class RealtimeBrain {
     this.sent = messages.findIndex((m) => m.role !== "system");
   }
 
+  // A server restarting (1012, as a Mars-Live rollout ends a session) or asking to try again (1013) ends the session,
+  // not the task: the turn opens one new session, which gets the run so far as text (connect resets `sent`), and asks
+  // again. Any other close, or a second restart in the same turn, fails the turn.
+  async turn(args) {
+    try { return await this.ask(args); } catch (e) {
+      if (!RESTART_CODES.includes(e.closeCode) || args.signal?.aborted || this.closed) throw e;
+      return this.ask(args);
+    }
+  }
+
   // Send the messages added since the last turn, then collect the model's answer.
-  async turn({ messages, tools, signal, onText, onToolCall }) {
+  async ask({ messages, tools, signal, onText, onToolCall }) {
     const t0 = Date.now();
     const reconnect = !this.ws;
     // Session setup takes about a second; stop and steer must not wait for it.
@@ -219,6 +229,9 @@ export class RealtimeBrain {
   close() { this.closed = true; this.onLive = this.onCancel = this.onVoice = null; this.ws?.close(); this.ws = null; }
 }
 
+// Close codes that end a session but not the task (turn).
+export const RESTART_CODES = [1012, 1013];
+
 export const AUDIO_MIME = "audio/pcm;rate=16000";
 // The pause that ends a spoken turn (Live's default measured about 1.2 s on 2026-12-18).
 export const SILENCE_MS = 500;
@@ -235,7 +248,7 @@ export const VIDEO_NOTE = "Live video: once you have read or acted on an app, yo
 // A hosted refusal (4401/4402) reads as its reason, with code "no_plan" for 4402 as a task without a plan has.
 function closeError(name, e, what = "session closed") {
   if (e.code === 4402 || e.code === 4401) return Object.assign(new Error(e.reason || `${name}: ${what} (${e.code})`), { code: e.code === 4402 ? "no_plan" : "signed_out" });
-  return new Error(`${name}: ${what} (${e.code} ${e.reason})`);
+  return Object.assign(new Error(`${name}: ${what} (${e.code} ${e.reason})`), { closeCode: e.code });
 }
 
 async function text(data) { return typeof data === "string" ? data : Buffer.from(await data.arrayBuffer?.() ?? data).toString("utf8"); }

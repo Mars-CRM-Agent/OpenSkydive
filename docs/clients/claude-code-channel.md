@@ -17,7 +17,7 @@ openskydive claude -- --model sonnet    # extra claude flags after -- (sonnet is
 
 This starts an interactive Claude Code session in `~/.local/state/openskydive/claude`. The session
 loads only the OpenSkydive channel bridge (`openskydive channel`, a stdio MCP server) and
-pre-allows its tools: `observe`, `act`, `open_app`, `open_settings` (OpenSkydive's own Settings window), `resize_bar` (scales the command bar) and `reply`. Claude Code asks you once per start
+pre-allows its tools: `observe`, `act`, `open_app`, `open_settings` (OpenSkydive's own Settings window), `resize_bar` (scales the command bar), `place_bar` (moves, locks or resets its place) and `reply`. Claude Code asks you once per start
 to confirm the development channel (`--dangerously-load-development-channels server:openskydive`):
 choose "I am using this for local development". Keep the session open; the bridge attaches to
 `GET /channel/attach` and `/health` then reports `models.agent.kind: "mcp"`.

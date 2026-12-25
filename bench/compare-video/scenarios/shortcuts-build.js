@@ -13,7 +13,9 @@ import { applescript, axDump, axPress, clearState, fail, focusTake, isRunning, l
 
 const ID = "shortcuts-build";
 const APP = "com.apple.shortcuts";
-const NAME = "Say Hello";
+// OSD_SHORTCUT_NAME gives a take its own name (the speed-switch bench, "Say Hello 4821"), so a "Say Hello" left
+// on the Mac by someone else is never read, renamed or deleted; reset deletes only what the take created.
+const NAME = process.env.OSD_SHORTCUT_NAME || "Say Hello";
 const DB = join(homedir(), "Library", "Shortcuts", "Shortcuts.sqlite");
 const SHOW = /is\.workflow\.actions\.(showresult|alert|notification)/;
 
@@ -150,7 +152,7 @@ export async function deleteOne(name = NAME) {
 export default {
   id: ID,
   apps: [APP],
-  instruction: "Create a shortcut named 'Say Hello' that shows the text Hello.",
+  instruction: `Create a shortcut named '${NAME}' that shows the text Hello.`,
   async setup() {
     saveState(ID, { running: await isRunning(APP), maxPk: await maxPk() });
   },

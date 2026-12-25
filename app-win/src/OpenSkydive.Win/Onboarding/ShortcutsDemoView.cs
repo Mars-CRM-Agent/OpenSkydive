@@ -49,6 +49,7 @@ internal sealed class ShortcutsDemoView
         // Command bar (DemoBar): brand badge, text, trailing waveform or live level meter, on a dark capsule.
         _barText = new TextBlock
         {
+            IsTextScaleFactorEnabled = false,
             FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap
         };
@@ -168,6 +169,7 @@ internal sealed class ShortcutsDemoView
                     BorderThickness = new Thickness(1), RenderTransform = new TranslateTransform(),
                     Child = new TextBlock
                     {
+                        IsTextScaleFactorEnabled = false,
                         Text = k, FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = new SolidColorBrush(Colors.White),
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                     }

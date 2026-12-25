@@ -39,7 +39,7 @@ export function normalizeBaseUrl(raw, format = "openai") {
   let u;
   try { u = new URL(String(raw ?? "").trim()); } catch { throw new Error("base_url must be a full URL such as https://relay.example.com/v1"); }
   if (!/^https?:$/.test(u.protocol)) throw new Error("base_url must start with http:// or https://");
-  let path = u.pathname.replace(/\/+$/, "").replace(/\/(chat\/completions|completions|models|messages)$/, "");
+  let path = u.pathname.replace(/\/+$/, "").replace(/\/(chat\/completions|completions|responses|models|messages)$/, "");
   if (format === "anthropic" ? !/\/v1$/.test(path) : !path) path = `${path}/v1`;
   return `${u.origin}${path}`;
 }

@@ -8,9 +8,11 @@
 import { platform } from "../platform/index.js";
 import { boardCall } from "./board-mark.js";
 import { wantsBoard } from "./board-words.js";
+import { displayAt } from "./display.js";
+import { fitFigure, wantsScreenDraw } from "./screen-draw.js";
 
 export const SHAPES = ["ring", "box", "arrow", "underline", "cross", "check", "freehand"];
-export const MAX_STROKES = 40, MAX_POINTS = 400;
+export const MAX_STROKES = 40, MAX_POINTS = 400, MAX_SECONDS = 30;
 
 export const MARK_HELP = "Draw on the user's screen like a pen, in red, for a few seconds (an on-screen annotation; nothing is clicked or typed). " +
   "Use it when the user asks to circle, mark, underline, point at, highlight or draw on something on screen (圈出, 圈一下, 标出, 划线, 画个箭头, 框出, circle, underline, arrow). " +
@@ -46,9 +48,9 @@ export const MARK_PROPERTIES = {
   clear: { type: "boolean", description: "Wipe the writing on the screen first (alone: just wipe it)" },
 };
 
-// Offered once the request asks for a mark on screen, or carries point shots.
+// Offered once the request asks for a mark on screen or a picture on the screen itself (screen-draw.js), or carries point shots.
 const MARK = /圈|标出|标注|标记|框出|框一下|指出|高亮|[划画劃].{0,3}[线線]|下划线|箭头|勾出|对勾|打勾|用笔|屏幕上画|涂|標出|標註|標記|劃線|箭頭|\b(circle|highlight|annotate|mark|point out|underline|arrow|scribble)\b/i;
-export const wantsMark = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && MARK.test(m.content)) || wantsBoard(messages);
+export const wantsMark = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && MARK.test(m.content)) || wantsBoard(messages) || wantsScreenDraw(messages);
 /** A mark_screen result as a tool result: the board's look returns {text, image}, every other call a string. */
 export const markOut = (r) => (typeof r === "string" ? { text: r } : r);
 
@@ -94,14 +96,25 @@ export function shapeStrokes(shape, x, y, r) {
 /**
  * Publishes the mark; returns the text the planner reads. emit: the run's event sink (adds run_id).
  * points: the service's Points (src/point/index.js), used to find the pointer when no spot is known.
+ * context.screenDraw (a picture on the screen itself, runs.js): a freehand figure is centred on the display under
+ * the pointer, scaled to fit (screen-draw.js fitFigure), and stays the longest time. display: test seam.
  */
-export async function markScreen({ args = {}, context = null, emit, points = null, os = platform.name, take }) {
+export async function markScreen({ args = {}, context = null, emit, points = null, os = platform.name, take, display = displayAt }) {
   const board = await boardCall(args, emit, { os, norm: !!context?.board?.norm, take }); // take: the screen capture (test seam)
   if (board) return board;
   let strokes = cleanStrokes(args.strokes);
-  const relative = args.relative === true;
+  let relative = args.relative === true;
   const shape = SHAPES.includes(args.shape) ? args.shape : strokes.length ? "freehand" : "ring";
   let spot = markSpot(args, context);
+  const picture = !!context?.screenDraw && shape === "freehand" && strokes.length > 0;
+  if (picture) {
+    const screen = await display(spot ?? { x: 0, y: 0 }, os);
+    if (screen) {
+      strokes = fitFigure(strokes, screen);
+      spot = { x: Math.round(screen.x + screen.width / 2), y: Math.round(screen.y + screen.height / 2), from: "screen" };
+      relative = false;
+    }
+  }
   if (!spot && !relative && shape === "freehand" && strokes.length) spot = { x: strokes[0][0][0], y: strokes[0][0][1], from: "planner" };
   if (!spot && points) {
     // No coordinates and no pointer from the bar (an MCP caller, a typed request with the pointer over the bar):
@@ -117,10 +130,10 @@ export async function markScreen({ args = {}, context = null, emit, points = nul
   // Windows screen coordinates are physical pixels: the same look needs about 1.5x the macOS points.
   const r = Math.min(400, Math.max(12, finite(args.size) ? args.size : os === "win32" ? 64 : 46));
   const drawn = shape === "freehand" ? strokes : [...shapeStrokes(shape, spot.x, spot.y, r), ...strokes];
-  const seconds = Math.min(30, Math.max(2, finite(args.seconds) ? args.seconds : 6));
+  const seconds = picture ? MAX_SECONDS : Math.min(MAX_SECONDS, Math.max(2, finite(args.seconds) ? args.seconds : 6));
   const label = clip(args.label, 80);
   emit({ type: "mark", x: spot.x, y: spot.y, seconds, shape, ...(drawn.length && { strokes: drawn }), ...(label && { label }) });
-  const where = spot.from === "point" ? "where the user pointed" : spot.from === "pointer" ? "at the mouse pointer" : "there";
+  const where = spot.from === "screen" ? "centred on the user's screen" : spot.from === "point" ? "where the user pointed" : spot.from === "pointer" ? "at the mouse pointer" : "there";
   const what = shape === "freehand" ? `${drawn.length} freehand stroke(s)` : `a red ${shape}`;
   return `ok: ${what} is shown on the user's screen at (${spot.x}, ${spot.y}), ${where}, for ${seconds} s. Tell the user it is marked; do not take a screenshot to check it.`;
 }

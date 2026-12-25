@@ -1,16 +1,16 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.RegularExpressions;
 using Microsoft.UI.Dispatching;
 using OpenSkydive.Win.Shell;
 
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
-/// Point shots from the command bar (docs/point-shots.md), the Windows twin of PointMarks.swift. While the
-/// bar listens, a pointing word in what is heard so far ("这个", "这里", "this", "here") or a left click
-/// anywhere takes a shot where the pointer is at that moment: the service (POST /point) captures the
+/// Point shots from the command bar (docs/point-shots.md), the Windows twin of PointMarks.swift, only once the
+/// user asked to mark ("标注一下", "圈一下这里"; MarkIntent.cs) and until that request is handled or they say
+/// "关闭标注". While marking, a pointing word in what is heard so far ("这个", "这里", "this", "here") or a left
+/// click anywhere takes a shot where the pointer is at that moment: the service (POST /point) captures the
 /// monitor, rings the spot and keeps the files. Clicks are only observed by polling the button state (no
 /// hook, nothing consumed), nothing moves and nothing is typed. The take's shots go with it as context.point,
 /// with the forward mode from Settings. Each shot shows on screen as it is taken (PointOverlay).
@@ -19,21 +19,6 @@ namespace OpenSkydive.CommandBar;
 /// </summary>
 public sealed class PointMarks
 {
-    static readonly string[] Zh = ["这个", "那个", "这里", "那里", "这儿", "那儿", "这边", "那边", "这块", "那块", "这张", "那张", "此处",
-        "這個", "那個", "這裡", "那裡", "這兒", "這邊", "這塊", "這張"];
-    static readonly Regex En = new(@"\b(this|these|here|there(?!\s+(is|are|was|were|will|has|have)\b))\b", RegexOptions.IgnoreCase);
-
-    /// <summary>Pointing words in a take's text (src/point/deixis.js); "那个，" opening a take is a filler.</summary>
-    public static int CountWords(string text)
-    {
-        var n = 0;
-        foreach (var w in Zh) for (var i = text.IndexOf(w, StringComparison.Ordinal); i >= 0; i = text.IndexOf(w, i + w.Length, StringComparison.Ordinal)) n++;
-        var t = text.TrimStart();
-        if ((t.StartsWith("那个", StringComparison.Ordinal) || t.StartsWith("那個", StringComparison.Ordinal)) && t.Length > 2 && "，, ".Contains(t[2])) n--;
-        n += En.Matches(text).Count;
-        return Math.Max(0, n);
-    }
-
     readonly AgentClient client;
     readonly DispatcherQueue dispatcher;
     readonly Func<string> said;
@@ -44,7 +29,9 @@ public sealed class PointMarks
     DispatcherQueueTimer? clickTimer;
     bool buttonDown;
     DateTime lastShot = DateTime.MinValue;
-    int heard, taken;
+    int taken;
+    // Whether the user asked to mark: until then no click is watched and no word takes a shot.
+    readonly MarkSession session = new();
 
     /// <summary>The batch the take's shots joined (from the first shot's answer).</summary>
     public string? Batch { get; private set; }
@@ -95,54 +82,69 @@ public sealed class PointMarks
         circles.Finish(Math.Clamp(seconds, 2, 30));
     }
 
-    /// <summary>A take starts: count words afresh and, when clicks mark, watch the left button.</summary>
+    /// <summary>A take starts. Marking the user asked for in a bare earlier take ("我来标注") carries on, with its batch.</summary>
     public void Begin()
     {
+        if (session.Armed) return;
         Batch = null;
-        heard = 0;
         taken = 0;
         overlay.Clear();
-        if (!AppPrefs.Shared.PointClickMarks || clickTimer is not null) return;
-        buttonDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
-        clickTimer = dispatcher.CreateTimer();
-        clickTimer.Interval = TimeSpan.FromMilliseconds(30);
-        clickTimer.Tick += (_, _) =>
-        {
-            var down = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
-            if (down && !buttonDown) Shoot("click");
-            buttonDown = down;
-        };
-        clickTimer.Start();
     }
 
-    /// <summary>What is heard so far changed: a new pointing word takes a shot.</summary>
+    /// <summary>What is heard so far changed: a request to mark starts marking, a stop ends it and clears the marks,
+    /// and while marking a new pointing word takes a shot.</summary>
     public void HeardSoFar(string text)
     {
-        if (!AppPrefs.Shared.PointShots) return;
-        var n = CountWords(text);
-        if (n > heard) { heard = n; Shoot("voice"); }
-        overlay.Heard(text.Trim());
+        var (shoot, clear) = session.Heard(text, AppPrefs.Shared.PointShots);
+        if (clear) { overlay.Clear(); circles.Clear(); }
+        WatchClicks(session.Armed || AppPrefs.Shared.PointClickMarks);
+        if (shoot) Shoot("voice");
+        if (session.Armed || AppPrefs.Shared.PointShots) overlay.Heard(text.Trim());
     }
 
-    /// <summary>The take ends: its shots as context.point ({batch} or, while one is still on its way, {taken}).</summary>
-    public Dictionary<string, object?>? Finish()
+    /// <summary>The take ends with <paramref name="heard"/>: whether to send it, and its shots as context.point
+    /// ({batch} or, while one is still on its way, {taken}). A bare request to mark or to stop is the bar's own
+    /// and is not sent; marking then carries on (or stops) into the next take.</summary>
+    public (bool Send, Dictionary<string, object?>? Point) Finish(string heard)
     {
+        var send = session.End(heard);
+        WatchClicks(session.Armed || AppPrefs.Shared.PointClickMarks);
+        if (session.Armed) return (send, null);
         overlay.Finish();
-        Dictionary<string, object?>? r = null;
-        if (AppPrefs.Shared.PointShots || taken > 0)
-        {
-            r = new Dictionary<string, object?> { ["mode"] = AppPrefs.Shared.PointForwardMode == "paste" ? "paste" : "background" };
-            if (Batch is not null) r["batch"] = Batch; else if (taken > 0) r["taken"] = taken;
-        }
-        Batch = null; heard = 0; taken = 0;
-        return r;
+        var r = new Dictionary<string, object?> { ["mode"] = AppPrefs.Shared.PointForwardMode == "paste" ? "paste" : "background" };
+        if (Batch is not null) r["batch"] = Batch; else if (taken > 0) r["taken"] = taken;
+        Batch = null; taken = 0;
+        return (send, r);
     }
 
-    /// <summary>Voice mode ended: stop watching the button.</summary>
+    /// <summary>Voice mode ended: marking ends with it.</summary>
     public void End()
     {
-        clickTimer?.Stop();
-        clickTimer = null;
+        session.Stop();
+        WatchClicks(false);
+    }
+
+    /// <summary>Polls the left button only while marking; nothing is hooked or consumed.</summary>
+    void WatchClicks(bool on)
+    {
+        if (on && clickTimer is null)
+        {
+            buttonDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+            clickTimer = dispatcher.CreateTimer();
+            clickTimer.Interval = TimeSpan.FromMilliseconds(30);
+            clickTimer.Tick += (_, _) =>
+            {
+                var down = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+                if (down && !buttonDown && session.Click(AppPrefs.Shared.PointClickMarks)) Shoot("click");
+                buttonDown = down;
+            };
+            clickTimer.Start();
+        }
+        else if (!on && clickTimer is not null)
+        {
+            clickTimer.Stop();
+            clickTimer = null;
+        }
     }
 
     void Shoot(string source)

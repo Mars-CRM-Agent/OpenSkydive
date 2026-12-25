@@ -15,7 +15,7 @@
   <meta property="og:locale:alternate" content="zh_CN">
   <meta property="og:locale:alternate" content="zh_TW">
   <meta property="og:title" content="OpenSkydive: agent infra, born from computer use">
-  <meta property="og:description" content="One call per intent, local waits, and every action in the background. MIT licensed, for macOS.">
+  <meta property="og:description" content="One call per intent, local waits, and every action in the background. MIT licensed, for macOS and Windows.">
   <meta property="og:image" content="https://openskydive.bot/assets/demo/demo-notes-pelican.jpg">
   <meta property="og:url" content="https://openskydive.bot/">
   <meta name="twitter:card" content="summary_large_image">
@@ -75,7 +75,7 @@
         <span class="cmd-label">Connect Claude Code, or any MCP client</span>
         <div class="cmd-row"><code><span class="cmd-dollar">$</span> claude mcp add --transport http openskydive http://127.0.0.1:18790/mcp</code><button type="button" class="cmd-copy" data-copy="claude mcp add --transport http openskydive http://127.0.0.1:18790/mcp">Copy</button></div>
       </div>
-      <ul class="platforms"><li>macOS · available</li><li>Windows 11 · preview</li></ul>
+      <ul class="platforms"><li>macOS · available</li><li>Windows · available</li></ul>
       <div class="cta">
         <a class="btn" href="/download/OpenSkydive.dmg" data-mac-download hidden>Download for Mac</a>
         <a class="btn" href="/download/OpenSkydive-Setup.exe" data-win-download hidden>Download for Windows</a>
@@ -206,12 +206,12 @@
 
     <section id="platforms" class="wrap">
       <div class="scene-head">
-        <h2>macOS today, Windows in preview.</h2>
+        <h2>Available on macOS and Windows.</h2>
         <p>The same two MCP tools, observe and act, behind the same executor interface on every system.</p>
       </div>
       <div class="plat">
-        <article><div class="plat-top"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><h3>macOS</h3><span class="plat-status">Available</span></div><p>Service, MCP endpoint and its own native executor. Menu bar app and command bar in preview.</p></article>
-        <article><div class="plat-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l7-1v7H4zM13 4l7-1v8h-7zM4 13h7v7l-7-1zM13 13h7v8l-7-1z"/></svg><h3>Windows 11</h3><span class="plat-status">Preview</span></div><p>Classic Win32, Explorer and XAML apps in the background. Chromium and Electron apps answer needs-focus.</p></article>
+        <article><div class="plat-top"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><h3>macOS</h3><span class="plat-status">Available</span></div><p>Service, MCP endpoint and its own native executor, with the menu bar app and command bar.</p></article>
+        <article><div class="plat-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l7-1v7H4zM13 4l7-1v8h-7zM4 13h7v7l-7-1zM13 13h7v8l-7-1z"/></svg><h3>Windows</h3><span class="plat-status">Available</span></div><p>Windows 10 (19041+) and 11. Classic Win32, Explorer and XAML apps in the background. Chromium and Electron apps take a brief focus it hands back, or CDP when they expose a debugging port.</p></article>
         <article><div class="plat-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M7 10l3 2-3 2M12 15h5"/></svg><h3>Linux</h3><span class="plat-status">Planned</span></div><p>Behind the same executor interface, so agents keep the same calls.</p></article>
       </div>
     </section>
@@ -274,7 +274,7 @@
         <figure class="chart">
           <h3>Same background tasks, three computer-use tools</h3>
           <p class="chart-sub">Median wall time per task in milliseconds, 5 runs each, macOS 27 on M5 Ultra,
-            2026-12-16. An independent readback checked every result. Shorter is faster.</p>
+            2026-12-24. An independent readback checked every result. Shorter is faster.</p>
           <ul class="legend">
             <li class="b-ours"><i></i>OpenSkydive</li>
             <li class="b-gray"><i></i>ChatGPT app runtime</li>
@@ -282,54 +282,54 @@
           </ul>
           <ul class="bars">
             <li><span class="bars-label">Calculator: type a formula</span>
-              <span class="bar b-ours" style="--p:0.071"><i></i>423 ms</span>
-              <span class="bar b-gray" style="--p:0.086"><i></i>517 ms</span>
-              <span class="bar b-light" style="--p:0.328"><i></i>1970 ms</span>
+              <span class="bar b-ours" style="--p:0.056"><i></i>393 ms</span>
+              <span class="bar b-gray" style="--p:0.107"><i></i>748 ms</span>
+              <span class="bar b-light" style="--p:0.355"><i></i>2488 ms</span>
             </li>
             <li><span class="bars-label">Calculator: click buttons</span>
-              <span class="bar b-ours" style="--p:0.023"><i></i>135 ms</span>
-              <span class="bar b-gray" style="--p:0.138"><i></i>827 ms</span>
-              <span class="bar b-light" style="--p:0.304"><i></i>1826 ms</span>
+              <span class="bar b-ours" style="--p:0.027"><i></i>190 ms</span>
+              <span class="bar b-gray" style="--p:0.204"><i></i>1428 ms</span>
+              <span class="bar b-light" style="--p:0.258"><i></i>1803 ms</span>
             </li>
             <li><span class="bars-label">TextEdit: type Chinese + emoji</span>
-              <span class="bar b-ours" style="--p:0.016"><i></i>97 ms</span>
-              <span class="bar b-gray" style="--p:0.161"><i></i>967 ms</span>
-              <span class="bar b-light" style="--p:0.034"><i></i>203 ms</span>
+              <span class="bar b-ours" style="--p:0.017"><i></i>119 ms</span>
+              <span class="bar b-gray" style="--p:0.971"><i></i>6794 ms</span>
+              <span class="bar b-light" style="--p:0.027"><i></i>186 ms</span>
             </li>
             <li><span class="bars-label">System Settings: read a pane</span>
-              <span class="bar b-ours" style="--p:0.051"><i></i>306 ms</span>
-              <span class="bar b-gray" style="--p:0.124"><i></i>744 ms</span>
-              <span class="bar b-light" style="--p:0.052"><i></i>309 ms</span>
+              <span class="bar b-ours" style="--p:0.039"><i></i>272 ms</span>
+              <span class="bar b-gray" style="--p:0.223"><i></i>1563 ms</span>
+              <span class="bar b-light" style="--p:0.042"><i></i>296 ms</span>
             </li>
             <li><span class="bars-label">Preview: zoom an image</span>
-              <span class="bar b-ours" style="--p:0.045"><i></i>267 ms</span>
-              <span class="bar b-gray" style="--p:0.168"><i></i>1008 ms</span>
-              <span class="bar b-light" style="--p:0.263"><i></i>1577 ms, 3 of 5 passed</span>
+              <span class="bar b-ours" style="--p:0.057"><i></i>398 ms</span>
+              <span class="bar b-gray" style="--p:0.268"><i></i>1879 ms</span>
+              <span class="bar b-light" style="--p:0.145"><i></i>1018 ms</span>
             </li>
             <li><span class="bars-label">Stocks: click a list item</span>
-              <span class="bar b-ours" style="--p:0.072"><i></i>434 ms</span>
-              <span class="bar b-gray" style="--p:0.15"><i></i>897 ms</span>
-              <span class="bar b-light" style="--p:0.203"><i></i>1215 ms</span>
+              <span class="bar b-ours" style="--p:0.088"><i></i>615 ms</span>
+              <span class="bar b-gray" style="--p:0.193"><i></i>1348 ms</span>
+              <span class="bar b-light" style="--p:0.435"><i></i>3048 ms</span>
             </li>
             <li><span class="bars-label">Finder: scroll a long list</span>
-              <span class="bar b-ours" style="--p:0.086"><i></i>513 ms</span>
-              <span class="bar b-gray" style="--p:0.985"><i></i>5909 ms, 4 of 5 passed</span>
-              <span class="bar b-light" style="--p:0.068"><i></i>407 ms</span>
+              <span class="bar b-ours" style="--p:0.104"><i></i>728 ms</span>
+              <span class="bar b-gray" style="--p:0.793"><i></i>5551 ms</span>
+              <span class="bar b-light" style="--p:0.056"><i></i>392 ms</span>
             </li>
           </ul>
           <table class="chart-table">
             <thead><tr><th></th><th>OpenSkydive</th><th>ChatGPT runtime</th><th>agent-desktop (20k+ ★)</th></tr></thead>
             <tbody>
-              <tr><th>Runs passed</th><td>35/35</td><td>34/35</td><td>33/35</td></tr>
+              <tr><th>Runs passed</th><td>35/35</td><td>35/35</td><td>35/35</td></tr>
               <tr><th>Fastest of the 3</th><td>6 of 7</td><td>0</td><td>1 of 7</td></tr>
-              <tr><th>Extra event taps</th><td>up to 1</td><td>up to 3</td><td>0</td></tr>
+              <tr><th>Extra event taps</th><td>0</td><td>up to 6</td><td>0</td></tr>
               <tr><th>Pointer moved / app brought to front</th><td>0 / 0</td><td>0 / 0</td><td>0 / 0</td></tr>
             </tbody>
           </table>
         </figure>
         <!-- tools-chart:end -->
       </div>
-      <p class="note">Measured on macOS: model turns 2026-12-15, tool comparison 2026-12-16.
+      <p class="note">Measured on macOS: model turns 2026-12-15, tool comparison 2026-12-24.
         <a href="benchmarks.html">Method, raw results and how to rerun them</a>.</p>
     </section>
 

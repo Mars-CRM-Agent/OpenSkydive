@@ -42,17 +42,17 @@ public sealed partial class OutputCard : Grid
     HudModel? shownModel;
     readonly Action onToggleExpand;
     readonly Action onDismiss;
-    readonly Action? onDragStarted;
+    readonly Func<bool>? onDragStarted;
+    readonly Action<bool>? onDragMoved;
     readonly Action? onRequestFocus;
-    Point? dragOrigin;
-    bool dragged;
 
-    public OutputCard(Action onToggleExpand, Action onDismiss, Action? onDragStarted = null, Action? onRequestFocus = null,
-        Action? onSignIn = null, Action? onSetup = null)
+    public OutputCard(Action onToggleExpand, Action onDismiss, Func<bool>? onDragStarted = null, Action? onRequestFocus = null,
+        Action? onSignIn = null, Action? onSetup = null, Action<bool>? onDragMoved = null)
     {
         this.onToggleExpand = onToggleExpand;
         this.onDismiss = onDismiss;
         this.onDragStarted = onDragStarted;
+        this.onDragMoved = onDragMoved;
         this.onRequestFocus = onRequestFocus;
         this.onSignIn = onSignIn;
         this.onSetup = onSetup;
@@ -78,7 +78,7 @@ public sealed partial class OutputCard : Grid
         {
             Glyph = "\uE70D",
             FontSize = 12,
-            Foreground = new SolidColorBrush(Color.FromArgb(170, 255, 255, 255)),
+            Foreground = new SolidColorBrush(BarInk.Secondary),
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 5, 0, 0),
         };
@@ -135,9 +135,7 @@ public sealed partial class OutputCard : Grid
         };
         HudGlass.Dress(cardHost, 20, reading: true);
         cardHost.Children.Add(bodyStack);
-        cardHost.AddHandler(PointerPressedEvent, new PointerEventHandler(OnCardPointerPressed), true);
-        cardHost.AddHandler(PointerMovedEvent, new PointerEventHandler(OnCardPointerMoved), true);
-        cardHost.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => dragOrigin = null), true);
+        WatchDrag();
         Grid.SetColumn(cardHost, 0);
         Children.Add(cardHost);
 
@@ -154,24 +152,6 @@ public sealed partial class OutputCard : Grid
         closeDisc.Click += (_, _) => this.onDismiss();
         Grid.SetColumn(closeDisc, 1);
         Children.Add(closeDisc);
-    }
-
-    void OnCardPointerPressed(object sender, PointerRoutedEventArgs e)
-    {
-        if (!e.GetCurrentPoint(cardHost).Properties.IsLeftButtonPressed) return;
-        dragOrigin = e.GetCurrentPoint(cardHost).Position;
-        dragged = false;
-    }
-
-    void OnCardPointerMoved(object sender, PointerRoutedEventArgs e)
-    {
-        if (dragOrigin is not { } start || onDragStarted is null) return;
-        if (!e.GetCurrentPoint(cardHost).Properties.IsLeftButtonPressed) { dragOrigin = null; return; }
-        var cur = e.GetCurrentPoint(cardHost).Position;
-        if (Math.Abs(cur.X - start.X) < 5 && Math.Abs(cur.Y - start.Y) < 5) return;
-        dragOrigin = null;
-        dragged = true;
-        onDragStarted();
     }
 
     public void Update(HudModel model)
