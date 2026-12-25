@@ -3,7 +3,7 @@
 // messages and the run still said done (macOS, 2026-12-25). Here a text that has no place of its own, that still
 // covers print, or that runs out of its area is broken into lines and set in the free area nearest what it belongs
 // to: free of print, of the other marks and of OpenSkydive's own windows. No area holds it: it is named (stuck).
-import { bgAt, limitOf, printShare } from "./check.js";
+import { bgAt, inkShare, isNote, limitOf, printShare } from "./check.js";
 import { bounds, textCorners, textWidth } from "./board.js";
 import { emptyAreas } from "./look.js";
 
@@ -104,6 +104,17 @@ const astray = (b, rows, { own, y0, y1 }) => own.length > 0 && !(b.y < y1 && b.y
 const FAR = 120; // points from its mark at which words no longer read as belonging to it
 // How far a box is from a mark and the printed line it is on: the end of a long marked line is beside the mark.
 const fromLine = (b, by, own) => Math.min(...[by, ...own].map((r) => gap(b, r)));
+// A page with no free place at all: the words go on a plate (legible.js) right by their mark, over as little print as
+// can be, never over the marked words or another mark.
+function onPlate(look, t, by, others, area, k) {
+  const size = r1(Math.max(t.size, 16 * k)), m = 20 * k, lines = wrapLines(t.lines, size, Math.min(WIDEST * size, (area.x1 - area.x0) * 0.6));
+  const w = Math.max(...lines.map((l) => textWidth(l, size))), h = lines.length * size * LINE;
+  const spots = [[by.x, by.y + by.h + m], [by.x, by.y - h - m], [by.x + by.w + m, by.y], [by.x - w - m, by.y]].map(([x, y]) => ({ x: Math.min(Math.max(x, area.x0 + m), area.x1 - w - m), y, w, h }));
+  const meets = (a, b) => gap({ x: a.x - m / 3, y: a.y - m / 3, w: a.w + m * 0.66, h: a.h + m * 0.66 }, b) === 0;
+  const ok = spots.filter((p) => p.y >= area.y0 + m && p.y + h <= area.y1 - m && p.x >= area.x0 && ![by, ...others].some((o) => meets(p, o)));
+  const best = ok.sort((a, b) => inkShare(look, a) - inkShare(look, b))[0];
+  return best ? { ...best, size, lines } : null;
+}
 
 const LOST = 1.6; // contrast under which a colour is as good as gone: orange on light grey (1.9) went off the window for it (macOS, 2026-12-26)
 
@@ -159,16 +170,16 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     let best = null;
     // A short note first at the ends of the marked line: the free areas are cut without regard to it, and none began there.
     if (it.note && t.lines.length === 1 && line.own.length) {
-      const all = [mark, ...line.own], x0 = Math.min(...all.map((o) => o.x)), x1 = Math.max(...all.map((o) => o.x + o.w)), y = (line.y0 + line.y1 - b.h) / 2;
-      for (const x of [10, 14, 18].flatMap((d) => [x1 + d * k, x0 - b.w - d * k])) {
-        const box = { x, y, w: b.w, h: b.h }, cost = weigh(box, t.lines, true);
-        if (area && (x < area.x0 + pad || x + b.w > area.x1 - pad || y < area.y0 || y + b.h > area.y1)) continue;
-        if (printShare(look, box, t) > 0 || others.some((o) => gap(box, o) === 0) || (best && best.cost <= cost)) continue;
-        best = { cost, ...box, size: t.size, lines: t.lines };
+      const all = [mark, ...line.own], x0 = Math.min(...all.map((o) => o.x)), x1 = Math.max(...all.map((o) => o.x + o.w)), size = Math.max(t.size, 16 * k), w = textWidth(t.lines[0], size), h = size * LINE, y = (line.y0 + line.y1 - h) / 2;
+      for (const x of [10, 14, 18].flatMap((d) => [x1 + d * k, x0 - w - d * k])) {
+        const box = { x, y, w, h }, cost = weigh(box, t.lines, true);
+        if (area && (x < area.x0 + pad || x + w > area.x1 - pad || y < area.y0 || y + h > area.y1)) continue;
+        if (printShare(look, box, { ...t, size }) > 0 || others.some((o) => gap(box, o) === 0) || (best && best.cost <= cost)) continue;
+        best = { cost, ...box, size, lines: t.lines };
       }
     }
-    for (const f of [1, 0.9, 0.8]) {
-      const size = r1(Math.max(t.size * f, Math.min(t.size, 14 * k))), need = { w: (4 * size) / s, h: (1.5 * size + 2 * pad) / s };
+    for (const want of [Math.max(t.size, 16 * k), t.size, t.size * 0.9, t.size * 0.8]) {
+      const size = r1(Math.max(want, Math.min(t.size, 14 * k))), need = { w: (4 * size) / s, h: (1.5 * size + 2 * pad) / s };
       for (const a0 of emptyAreas(grid, { max: 24, minW: need.w, minH: need.h })) {
         const a = { x: look.display.x + a0.x * s, y: look.display.y + a0.y * s, w: a0.w * s, h: a0.h * s };
         const inside = !area || (a.x + a.w > area.x0 && a.x < area.x1 && a.y + a.h > area.y0 && a.y < area.y1);
@@ -185,6 +196,7 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     }
     // Only to the marked line itself: nearer but beside other lines, it would read as about those.
     if (loose && !(best && best.y < line.y1 && best.y + best.h > line.y0 && fromLine(best, by, line.own) < (stray ? FAR * k : fromLine(b, by, line.own) / 2))) continue;
+    if (!best && (it.beside != null || isNote(t)) && area) { best = onPlate(look, t, by, others, area, k); t.plate = !!best; }
     if (!best) { out.stuck.push(t.item + 1); continue; }
     Object.assign(t, { x: r1(best.x), y: r1(best.y), size: best.size, lines: best.lines });
     Object.assign(b, { x: best.x, y: best.y, w: best.w, h: best.h });
