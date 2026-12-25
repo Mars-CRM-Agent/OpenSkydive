@@ -197,6 +197,7 @@ public sealed partial class HudView : Grid
         barRow.Children.Add(actionBtn);
 
         barHost.Children.Add(barGlass);
+        barHost.Children.Add(barBacking); // HudView.Consent.cs: the question's dark backing in the light theme
         barHost.Children.Add(voiceGlow);
         barHost.Children.Add(barRow);
         // The drag follows the captured pointer and ends when the button comes up (HudWindow.Drag.cs).

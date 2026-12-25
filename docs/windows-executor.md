@@ -170,6 +170,9 @@ Window: "Calculator", App: CalculatorApp.exe.
 34 menu bar
 ```
 
+A chosen row (UIA SelectionItem `IsSelected`) carries `(selected)` right after its role, as on macOS:
+`3 list item (selected) a.txt`.
+
 - Role noun: the English name of the UIA control type in lower case with spaces (`button`, `edit`, `list item`,
   `menu bar`, `tab item`), from a fixed table: never `LocalizedControlType`, which follows the display language.
 - Title after the role: `Name`. Attributes, separated by `, `: `Description` (`FullDescription`, else

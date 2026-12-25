@@ -25,7 +25,7 @@ import { agentName, resolveStep } from "../step.js";
 import { isDrawAction } from "../discovery/index.js";
 import { togetherPlans, drawsIn, actTogether } from "./together.js";
 import { DelegateOutcome } from "./delegate-verdict.js";
-import { asRun, paymentIn } from "../consent/index.js";
+import { asRun, paymentIn, declinedNoteIn } from "../consent/index.js";
 
 export const CLIENT = "claude-code-channel"; // log name of calls that come through the bridge
 const STEER_PUSH_MS = 4000;
@@ -211,7 +211,7 @@ export class DelegateRun {
     this.remember(name, args, note);
     this.emit({ type: "tool", name, state: result.isError ? "failed" : "done", ms: Date.now() - t0, note: note.slice(0, 300) });
     const unpaid = result.isError && !this.result ? paymentIn(note, this.said.at(-1)) : null; // the user said no: the run ends here
-    if (unpaid) { this.code = "payment"; this.finish(false, unpaid, "error", "payment not approved"); }
+    if (unpaid) { this.code = "payment"; this.finish(false, unpaid, "error", declinedNoteIn(note)); }
     if (!this.result) this.status("planning");
     return result;
   }

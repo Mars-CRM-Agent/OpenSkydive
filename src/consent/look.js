@@ -12,12 +12,12 @@ const PLAIN = /^(?:com\.apple\.(?:notes|textedit|calculator|finder|iwork\.(?:pag
 export const plainApp = (app) => PLAIN.test(String(app ?? "").trim().toLowerCase().split(/[\\/]/).pop().replace(/\.(?:app|exe)$/, ""));
 
 export class Looks {
-  constructor(now = () => Date.now()) { this.now = now; this.last = new Map(); } // app -> {page, text, at, dirty, moved}
+  constructor(now = () => Date.now()) { this.now = now; this.last = new Map(); this.shots = new Map(); } // app -> {page, text, at, dirty, moved}
 
   /** A caller read the app: its text is what that caller's indices mean. */
   read(app, text) { this.last.set(app, { page: fromAx(text), text, at: this.now(), dirty: false, moved: false }); }
   /** Input went in: what was read may no longer hold. */
-  touched(app) { const s = this.last.get(app); if (s) s.dirty = true; }
+  touched(app) { this.shots.delete(app); const s = this.last.get(app); if (s) s.dirty = true; }
   known(app) { return this.last.get(app)?.page ?? null; }
   current(app) { const s = this.last.get(app); return !!s && !s.dirty && this.now() - s.at <= FRESH_MS; }
   // This check read the app itself and the elements were renumbered: indices from before are void.
@@ -35,9 +35,13 @@ export class Looks {
   /** The window by OCR, in its own pixels; null when the executor has none. */
   async ocr(x, app, title) {
     if (typeof x.screenText !== "function") return null;
+    const had = this.shots.get(app);
+    if (had && this.now() - had.at < 250) return had.page; // the payment check and the one after it look once
     const kept = MAPS.map((k) => (x[k] instanceof Map ? [x[k], x[k].has(app), x[k].get(app)] : null)).filter(Boolean);
     try {
-      return fromOcr(await x.screenText(app), { title });
+      const page = fromOcr(await x.screenText(app), { title });
+      this.shots.set(app, { page, at: this.now() });
+      return page;
     } catch { return null; } finally {
       for (const [m, had, v] of kept) { if (had) m.set(app, v); else m.delete(app); }
     }

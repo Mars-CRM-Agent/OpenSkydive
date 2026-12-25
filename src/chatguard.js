@@ -51,7 +51,7 @@ export const chatQuestion = (to) => `Is the chat open in this window the convers
 
 /**
  * Checks a {type} step before it runs; throws an Error that starts "nothing was typed" when the
- * text must not be typed. engine: the Engine (executor x, vision). step: {type, to?}.
+ * text must not be typed. Returns where the text goes: {to, sure} or {search}. engine: the Engine (executor x, vision). step: {type, to?}.
  */
 export async function checkChatTyping(engine, app, step, signal) {
   const label = chatApp(app);
@@ -62,7 +62,7 @@ export async function checkChatTyping(engine, app, step, signal) {
   if (!t.found) {
     throw new Error(`${NOT_TYPED}: no text field in ${label} has the keyboard focus. Click the field first (the search box, or the message box of the right chat), then type. ${AGAIN}`);
   }
-  if (isSearchField(t)) return;
+  if (isSearchField(t)) return { search: true };
   const to = typeof step.to === "string" ? step.to.trim() : "";
   const where = `the message box of the chat open in ${label}${t.window ? ` (window ${q(t.window)})` : ""}`;
   if (!to) {
@@ -70,7 +70,7 @@ export async function checkChatTyping(engine, app, step, signal) {
       `To send a message, search the contact, open their chat, then call type_text with to set to their name as the chat shows it. ` +
       `To search, click the search box first. ${AGAIN}`);
   }
-  if (t.window && norm(t.window).includes(norm(to))) return;
+  if (t.window && norm(t.window).includes(norm(to))) return { to, sure: true };
   if (!engine.vision?.check || typeof x.frame !== "function") {
     throw new Error(`${NOT_TYPED}: could not confirm that ${where} is the chat with ${q(to)}. Open that chat as its own window, or ask the user to check it. ${AGAIN}`);
   }
@@ -82,4 +82,5 @@ export async function checkChatTyping(engine, app, step, signal) {
     throw new Error(`${NOT_TYPED}: ${where} is not the chat with ${q(to)}${r?.raw ? ` (${String(r.raw).slice(0, 160)})` : ""}. ` +
       `Search ${q(to)}, open that chat, check its header shows the name, then type. If it cannot be found, tell the user. ${AGAIN}`);
   }
+  return { to, sure: true };
 }

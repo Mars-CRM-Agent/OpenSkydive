@@ -16,7 +16,7 @@ pub struct Uia {
     cache: IUIAutomationCacheRequest,
 }
 
-const PROPS: [UIA_PROPERTY_ID; 18] = [
+const PROPS: [UIA_PROPERTY_ID; 19] = [
     UIA_ControlTypePropertyId,
     UIA_NamePropertyId,
     UIA_AutomationIdPropertyId,
@@ -33,6 +33,7 @@ const PROPS: [UIA_PROPERTY_ID; 18] = [
     UIA_IsInvokePatternAvailablePropertyId,
     UIA_IsExpandCollapsePatternAvailablePropertyId,
     UIA_IsSelectionItemPatternAvailablePropertyId,
+    UIA_SelectionItemIsSelectedPropertyId,
     UIA_IsScrollPatternAvailablePropertyId,
     UIA_IsLegacyIAccessiblePatternAvailablePropertyId,
 ];
@@ -83,6 +84,8 @@ fn node_of(el: &IUIAutomationElement) -> AxNode {
         automation_id: unsafe { el.CachedAutomationId() }.map(|b| b.to_string()).unwrap_or_default(),
         value,
         actions,
+        // Which rows are chosen: the service names them when the Delete key would delete them (src/consent/act-facts.js).
+        selected: flag(el, UIA_IsSelectionItemPatternAvailablePropertyId) && flag(el, UIA_SelectionItemIsSelectedPropertyId),
     }
 }
 
