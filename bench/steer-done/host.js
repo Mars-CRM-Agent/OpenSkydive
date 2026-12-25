@@ -24,7 +24,7 @@ const mac = {
 // Word on Windows, driven through COM. Notepad does not fit: Windows 11 Notepad puts every file in tabs of whatever
 // Notepad window is open, another session's included, and restores closed tabs at its next start. Word gives each
 // document its own window, and COM reads and closes a document by name. A take refuses to start while Word shows a
-// window (it would not be ours); it quits Word at the end only when the take started it.
+// window (it would not be ours); it quits Word at the end only when the take started it, closing every document of that Word unsaved.
 const START = new Date(Date.now() - 1000).toISOString();
 const COM = "$w=[Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application');";
 const b64 = (t) => Buffer.from(t, "utf8").toString("base64");
@@ -35,7 +35,7 @@ const win = {
     const body = text.replace(/\n/g, "\r");
     ps(`$w=New-Object -ComObject Word.Application;$w.Visible=$true;$d=$w.Documents.Add();` +
       `$d.Content.Text=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64(body)}'));` +
-      `$d.SaveAs2('${dir}\\${name}.docx');$w.UserControl=$true;$w.Activate()`);
+      `$d.SaveAs2('${dir}\\${name}.docx');$w.Activate()`);
   },
   text(name) {
     try { return ps(`${COM}$d=@($w.Documents)|?{$_.Name -like '${name}.*'}|select -First 1;$d.Content.Text`); } catch { return null; }
@@ -43,7 +43,7 @@ const win = {
   close() {
     try {
       ps(`${COM}foreach($d in @($w.Documents)){if($d.Name -like 'steer-*'){$d.Close(0)}};` +
-        `if($w.Documents.Count -eq 0 -and @(Get-Process WINWORD|?{$_.StartTime -gt (Get-Date '${START}')}).Count){$w.Quit(0)}`);
+        `if(@(Get-Process WINWORD|?{$_.StartTime -gt (Get-Date '${START}')}).Count){$w.Quit(0)}`);
     } catch {}
   },
 };

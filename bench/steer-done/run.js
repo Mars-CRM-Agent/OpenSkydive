@@ -7,7 +7,7 @@
 import { appendFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SCENARIOS, closeDocs } from "./scenarios.js";
+import { DOCS, SCENARIOS, closeDocs } from "./scenarios.js";
 import { host } from "./host.js";
 
 const [port, id, out, label = ""] = process.argv.slice(2);
@@ -85,12 +85,15 @@ const stopped = !!final && (events.some((e) => e.type === "status" && e.state ==
 const ok = !!final?.ok;
 const truth = sc.stopped ? stopped : !!sc.truth(events);
 const errorSteered = /steered/i.test(String(final?.text ?? ""));
+const paused = /paused/i.test(String(events.findLast((e) => e.type === "status")?.message ?? ""));
 const line = {
   scenario: id, label, run_id: runId, ok, truth,
-  false_fail: sc.stopped ? !stopped : !ok && truth, false_done: sc.stopped ? false : ok && !truth, error_steered: errorSteered,
+  false_fail: sc.stopped ? !stopped : !ok && truth && !paused, false_done: sc.stopped ? false : ok && !truth, error_steered: errorSteered,
   timed_out: !final, ms: final?.ms ?? Date.now() - t0, turns: final?.turns ?? null, tool_calls: final?.tool_calls ?? null, steers,
   verdicts: events.filter((e) => e.type === "verdict").map((e) => e.done), settled: events.filter((e) => e.type === "settled").length,
   made_missing: sc.missing ? host.saved(sc.missing).length > 0 : undefined,
+  paused,
+  doc: DOCS[id] ? String(host.text(DOCS[id]) ?? "").slice(0, 300) : undefined,
   final: String(final?.text ?? "").slice(0, 300), at: new Date().toISOString(),
 };
 appendFileSync(out, `${JSON.stringify(line)}\n`);

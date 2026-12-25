@@ -12,6 +12,8 @@ Word on Windows, through host.js). A take is scored:
 | `false_fail` | `truth` but not `ok`: the founder's "it did it but says it did not" |
 | `false_done` | `ok` but not `truth`: must stay 0 |
 | `error_steered` | the final text is `Error: steered` |
+| `paused` | the run stopped at its turn budget (not counted as a false failure: it says it paused) |
+| `doc` | the document text read back after the take |
 
 Scenarios (scenarios.js; all words and documents made up):
 

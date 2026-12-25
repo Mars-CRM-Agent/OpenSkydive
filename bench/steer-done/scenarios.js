@@ -9,8 +9,10 @@ const A = host.app;
 const docText = (name) => host.text(name);
 const doc = (dir, name, text) => host.open(dir, name, text);
 export const closeDocs = () => host.close();
+export const DOCS = { "mark-clear": "steer-long", "answer-steer": "steer-list", append: "steer-add", correct: "steer-fix" };
 const LONG = Array.from({ length: 160 }, (_, i) => `第 ${i + 1} 行：示例条目 ${String.fromCharCode(65 + (i % 26))}${i}，用于滚动和标注测试。`).join("\n");
 
+const lines = (t) => String(t ?? "").split(/\r\n|\r|\n/).map((l) => l.trim()).filter(Boolean);
 const lastMark = (events) => events.filter((e) => e.type === "mark").at(-1);
 const scrollsAfter = (events, i) => events.slice(i).filter((e) => e.type === "tool" && e.name === "scroll" && e.state === "done").length;
 const at = (events, pred) => events.findIndex(pred);
@@ -36,7 +38,8 @@ export const SCENARIOS = [
     setup: (dir) => { doc(dir, "steer-add", ""); },
     instruction: `在 ${A} 的 steer-add 文档里写：一二三`,
     triggers: [{ after: "tool", n: 1, text: "写完再另起一行写：四五六" }],
-    truth: () => { const t = docText("steer-add") ?? ""; return t.includes("一二三") && t.includes("四五六") && t.indexOf("一二三") < t.indexOf("四五六"); },
+    // Exactly the two lines: leftover typing ("A一二三z") is not done.
+    truth: () => lines(docText("steer-add")).join("|") === "一二三|四五六",
   },
   {
     id: "correct", // a correction replaces the earlier words
