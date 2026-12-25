@@ -37,7 +37,7 @@ async function setup({ plan = "pro" } = {}) {
   const cfg = { account: { api: fake.base, file: join(dir, "account.json") }, providers: [{ name: "local-qwen4", baseUrl: "http://127.0.0.1:8130/v1" }], logDir: dir };
   const playbooks = join(dir, "playbooks");
   const account = new Account({ cfg, port: 18790, deps: { playbookDir: playbooks } });
-  const cloud = new Cloud(account, { logDir: dir, version: "test", doctor: async () => ["executor ok"], playbookDir: playbooks });
+  const cloud = new Cloud(account, { logDir: dir, version: "test", doctor: async () => ["executor ok"], playbookDir: playbooks, home: dir });
   return { fake, cfg, account, cloud, dir, playbooks };
 }
 

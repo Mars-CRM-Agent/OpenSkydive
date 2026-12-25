@@ -849,4 +849,16 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>豆包</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登入後才能試聽聲音</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用這個聲音說話。也可以直接說「換成女聲」「換成男聲」或說出聲音名稱，例如「換成雪松」。試聽免費；語音回饋每個任務約 0.3 點數。線上聲音無法使用時保持靜默。</value></data>
+  <data name="Menu_CopyDiagnosticId" xml:space="preserve"><value>複製診斷 ID</value></data>
+  <data name="Menu_SendDiagnosticLogs" xml:space="preserve"><value>傳送診斷記錄檔…</value></data>
+  <data name="Menu_SendingDiagnosticLogs" xml:space="preserve"><value>正在傳送診斷記錄檔…</value></data>
+  <data name="Diag_IdCopied" xml:space="preserve"><value>診斷 ID 已複製</value></data>
+  <data name="Diag_PasteToSupport" xml:space="preserve"><value>貼給客服即可。</value></data>
+  <data name="Diag_IdFailed" xml:space="preserve"><value>無法讀取診斷 ID</value></data>
+  <data name="Diag_ConsentTitle" xml:space="preserve"><value>將診斷記錄檔傳送給 OpenSkydive 客服？</value></data>
+  <data name="Diag_ConsentBody" xml:space="preserve"><value>傳送前會先移除你的使用者名稱、電子郵件、電腦名稱、資料夾路徑以及金鑰和權杖。你輸入或說出的內容、螢幕上的內容都不會傳送。</value></data>
+  <data name="Diag_Sent" xml:space="preserve"><value>記錄檔已傳送</value></data>
+  <data name="Diag_NotSent" xml:space="preserve"><value>記錄檔未傳送</value></data>
+  <data name="Diag_SentBody" xml:space="preserve"><value>診斷碼 {0} 已複製，貼給客服即可。</value></data>
+  <data name="Diag_SignedOut" xml:space="preserve"><value>目前尚不支援未登入傳送記錄檔。請先登入 OpenSkydive，再重新傳送。</value></data>
 </root>

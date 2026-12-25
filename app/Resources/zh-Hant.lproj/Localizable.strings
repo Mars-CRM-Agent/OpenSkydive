@@ -1032,3 +1032,17 @@
 
 /* Settings › Voice: the pause slider value, seconds */
 "%@ s" = "%@ 秒";
+
+/* Menu bar diagnostics (MenuDiagnostics.swift) */
+"Copy Diagnostic ID" = "複製診斷 ID";
+"Send Diagnostic Logs…" = "傳送診斷記錄檔…";
+"Sending Diagnostic Logs…" = "正在傳送診斷記錄檔…";
+"Diagnostic ID copied" = "診斷 ID 已複製";
+"Paste it to support." = "貼給客服即可。";
+"Could not read the diagnostic ID" = "無法讀取診斷 ID";
+"Send diagnostic logs to OpenSkydive support?" = "將診斷記錄檔傳送給 OpenSkydive 客服？";
+"Your name, email, computer name, folder paths, keys and tokens are removed first. What you type or say and what is on screen are never sent." = "傳送前會先移除你的使用者名稱、電子郵件、電腦名稱、資料夾路徑以及金鑰和權杖。你輸入或說出的內容、螢幕上的內容都不會傳送。";
+"Logs sent" = "記錄檔已傳送";
+"Logs not sent" = "記錄檔未傳送";
+"Code %@ is copied. Paste it to support." = "診斷碼 %@ 已複製，貼給客服即可。";
+"Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again." = "目前尚不支援未登入傳送記錄檔。請先登入 OpenSkydive，再重新傳送。";

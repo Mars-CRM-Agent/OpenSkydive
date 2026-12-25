@@ -18,6 +18,11 @@ enum OfflineLogs {
         return try JSONDecoder().decode(Ticket.self, from: await run([], stdin: body)).id
     }
 
+    /// The diagnostic ID, as GET /account/diag-id.
+    static func diagnosticId() async throws -> DiagnosticID {
+        try JSONDecoder().decode(DiagnosticID.self, from: await run(["--diag-id"], stdin: nil))
+    }
+
     private static func run(_ args: [String], stdin: Data?) async throws -> Data {
         let found = await MainActor.run { (ServiceSupervisor.nodeBinary(), ServiceSupervisor.serviceScript()) }
         guard let node = found.0, let script = found.1 else {
