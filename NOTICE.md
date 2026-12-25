@@ -57,7 +57,11 @@ GitHub organisation, and are not covered by this project's license.
 
 Settings > Model shows the same kind of mark on each relay and custom API card, named from the model it serves (its
 id, then the API host, then the card's name; `src/model-brand.js`), and keeps the two-letter tile for a model it
-cannot name. The files are in `app/Resources/Brands/` and ship with the app; nothing is loaded at run time:
+cannot name. A mark there only says which maker's model a card serves. DeepSeek is a trademark of Hangzhou DeepSeek
+Artificial Intelligence Co., Ltd.; Gemini is a trademark of Google LLC; Claude is a trademark of Anthropic, PBC; Doubao,
+OpenAI and Qwen are trademarks of their owners named above. OpenSkydive is not affiliated with, sponsored by or endorsed
+by any of them, and the marks are not covered by this project's license. The files are in `app/Resources/Brands/` and
+ship with the app; nothing is loaded at run time:
 
 | Mark | Owner | Source |
 |---|---|---|
