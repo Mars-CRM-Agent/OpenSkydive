@@ -34,10 +34,10 @@ test("GlassDrag tracks the cursor from the press and holds the window until the 
     "the window waits for the compositor to commit the switch, not for a count of frame callbacks (ROG run b13)");
   assert.doesNotMatch(src, /ticksLeft|OPENSKYDIVE_DRAG_TICKS/);
   const show = between(src, "void Show(int gen", "static bool ButtonDown()");
-  assert.match(show, /DwmFlush\(\);\s*shown = true;[\s\S]*Apply\(\);\s*if \(released\) Finish\(\);/,
+  assert.match(show, /if \(Flush\) DwmFlush\(\);\s*shown = true;[\s\S]*Apply\(\);\s*if \(released\) Finish\(\);/,
     "a release before the switch is shown still lands the window under the cursor");
   assert.match(shown, /if \(!shown && Ms\(pressTicks\) >= CommitWaitMs\) Show\(generation, "no commit reported"\);/);
-  assert.match(shown, /if \(!released\)\s*\{\s*Track\(\);\s*if \(!ButtonDown\(\)\) \{ TrackRelease\(\); Release\(\); \}/,
+  assert.match(shown, /if \(!released\)\s*\{\s*Track\(\);[\s\S]*?if \(!ButtonDown\(\)\) \{ Track\(\); TrackRelease\(\); Release\(\); \}/,
     "every frame reads the cursor and the button, so a drag moves even when no mouse message reaches the window");
   const msgs = between(src, "nint OnMessage(", "void Track()");
   assert.doesNotMatch(between(msgs, "case WM_CAPTURECHANGED:", "break;"), /Release\(\)/,
