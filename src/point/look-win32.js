@@ -50,9 +50,11 @@ public static class OsdLook {
 $skip = @($a.skip)
 # Every visible window in z-order with what pickWindow (below, in JS) decides by; the pick here only chooses the
 # monitor to capture and follows the same rule.
-$fg = [OsdLook]::GetForegroundWindow(); $list = New-Object System.Collections.ArrayList; $names = @{}
+$fg = [OsdLook]::GetForegroundWindow(); $names = @{}
+function Windows-Now {
+$list = New-Object System.Collections.ArrayList
 $h = [OsdLook]::GetTopWindow([IntPtr]::Zero)
-while ($h -ne [IntPtr]::Zero -and $list.Count -lt 80) {
+while ($h -ne [IntPtr]::Zero -and $list.Count -lt 500) {
   if ([OsdLook]::IsWindowVisible($h) -and -not [OsdLook]::IsIconic($h)) {
     $ex = [OsdLook]::GetWindowLong($h, -20); $cloak = 0; [void][OsdLook]::DwmGetWindowAttribute($h, 14, [ref]$cloak, 4)
     $r = New-Object OsdLook+RECT; [void][OsdLook]::DwmGetWindowAttribute($h, 9, [ref]$r, 16)
@@ -66,19 +68,26 @@ while ($h -ne [IntPtr]::Zero -and $list.Count -lt 80) {
   }
   $h = [OsdLook]::GetWindow($h, 2)
 }
+$list
+}
+$list = @(Windows-Now)
 $skip = @($a.skip)
 $ok = { param($w) ($w.ex -band 0x80) -eq 0 -and ($w.ex -band 0x08000000) -eq 0 -and $w.cloak -eq 0 -and $w.width -gt 120 -and $w.height -gt 120 -and @('Shell_TrayWnd', 'Progman', 'WorkerW', 'Shell_SecondaryTrayWnd') -notcontains $w.cls -and $skip -notcontains $w.owner -and $w.shows }
 $found = @($list | Where-Object { $_.fg -and (& $ok $_) }) + @($list | Where-Object { & $ok $_ }) | Select-Object -First 1
-if ($a.at) { $pt = New-Object System.Drawing.Point([int]$a.at.x, [int]$a.at.y) } elseif ($found) { $pt = New-Object System.Drawing.Point([int]($found.x + $found.width / 2), [int]($found.y + $found.height / 2)) } else { $pt = [System.Windows.Forms.Cursor]::Position }
+if ($null -ne $a.at) {
+  # The monitor of that spot (the middle of the caller's window, or a point shot's: shoot-win32.js), or of the pointer now.
+  $pt = if ($null -ne $a.at.x -and $null -ne $a.at.y) { New-Object System.Drawing.Point([int]$a.at.x, [int]$a.at.y) } else { [System.Windows.Forms.Cursor]::Position }
+} elseif ($found) { $pt = New-Object System.Drawing.Point([int]($found.x + $found.width / 2), [int]($found.y + $found.height / 2)) } else { $pt = [System.Windows.Forms.Cursor]::Position }
 $scr = [System.Windows.Forms.Screen]::FromPoint($pt).Bounds
 $bmp = New-Object System.Drawing.Bitmap($scr.Width, $scr.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($scr.X, $scr.Y, 0, 0, $bmp.Size); $g.Dispose()
-$w = [Math]::Min([int]$a.width, $scr.Width); $hh = [int][Math]::Round($scr.Height * $w / $scr.Width)
+$after = @(Windows-Now) # again after the capture: secret-windows.js paints out password managers only when both agree
+$w = if ([int]$a.width -gt 0) { [Math]::Min([int]$a.width, $scr.Width) } else { $scr.Width }; $hh = [int][Math]::Round($scr.Height * $w / $scr.Width)
 $small = New-Object System.Drawing.Bitmap($w, $hh)
 $g = [System.Drawing.Graphics]::FromImage($small); $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($bmp, 0, 0, $w, $hh); $g.Dispose(); $bmp.Dispose()
 $small.Save($a.out, [System.Drawing.Imaging.ImageFormat]::Png); $small.Dispose()
 $dpi = if ($found -and $found.dpi -gt 0) { $found.dpi / 96 } else { [Math]::Max(1, $scr.Height / 1080) }
-@{ display = @{ x = $scr.X; y = $scr.Y; width = $scr.Width; height = $scr.Height }; dpi = $dpi; windows = @($list) } | ConvertTo-Json -Compress -Depth 4
+@{ display = @{ x = $scr.X; y = $scr.Y; width = $scr.Width; height = $scr.Height }; at = @{ x = $pt.X; y = $pt.Y }; dpi = $dpi; windows = $list; windowsAfter = $after } | ConvertTo-Json -Compress -Depth 4
 `;
 
 const encoded = () => Buffer.from(PS, "utf16le").toString("base64");
@@ -102,10 +111,11 @@ export function pickWindow(list, skip = []) {
 // A window's rectangle as two readers give it: the shadow border one of them counts in is up to about 12 px a side.
 const sameFrame = (w, f) => ["x", "y"].every((k) => Math.abs(w[k] - f[k]) <= 16) && ["width", "height"].every((k) => Math.abs(w[k] - f[k]) <= 32);
 
-/** {display, dpi, window, windows, png}: png is the monitor at `width` pixels wide (PNG). */
-export function lookWin32({ width = 1600, frame = null, skip = ["OpenSkydive", "OpenSkydive.Win", "openskydive-native"] } = {}, run = execFile) {
+/** {display, dpi, window, windows, at, png}: png is the monitor at `width` pixels wide (PNG; 0: its own width). With `at` ({x, y},
+ * nulls: the pointer now) it is that spot's monitor instead of the front window's; frame: that window and its monitor. */
+export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Win", "openskydive-native"], frame = null, at = frame && { x: Math.round(frame.x + frame.width / 2), y: Math.round(frame.y + frame.height / 2) } } = {}, run = execFile) {
   const dir = mkdtempSync(join(tmpdir(), "osd-look-")), out = join(dir, "look.png");
-  const env = { ...process.env, OSD_LOOK_ARGS: JSON.stringify({ width, skip, out, ...(frame && { at: { x: Math.round(frame.x + frame.width / 2), y: Math.round(frame.y + frame.height / 2) } }) }) };
+  const env = { ...process.env, OSD_LOOK_ARGS: JSON.stringify({ width, skip, out, at }) };
   const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded()];
   return new Promise((ok, fail) => {
     run("powershell.exe", args, { env, timeout: 20000, windowsHide: true, maxBuffer: 1 << 20 }, (e, stdout, err) => {
@@ -113,7 +123,7 @@ export function lookWin32({ width = 1600, frame = null, skip = ["OpenSkydive", "
         if (e) return fail(new Error(`look: ${psError(err) || e.message}`));
         const r = JSON.parse(String(stdout).trim().split("\n").pop());
         const windows = Array.isArray(r.windows) ? r.windows : [];
-        ok({ display: r.display, dpi: r.dpi || 1, window: pickWindow(frame ? windows.filter((w) => sameFrame(w, frame)) : windows, skip), windows, png: readFileSync(out) });
+        ok({ display: r.display, dpi: r.dpi || 1, at: r.at, window: pickWindow(frame ? windows.filter((w) => sameFrame(w, frame)) : windows, skip), windows, windowsAfter: r.windowsAfter, png: readFileSync(out) });
       } catch (x) { fail(new Error(`look: ${x.message}`)); } finally { rmSync(dir, { recursive: true, force: true }); }
     });
   });

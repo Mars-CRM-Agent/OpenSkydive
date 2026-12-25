@@ -56,6 +56,11 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    it names the coordinate space, the front window and the empty areas, found on a grid of 10-pixel cells that
    are either one flat colour or not. An MCP decider asks for it with `mark_screen` `look: true` and gets the
    picture as an image.
+   A password manager's window is painted black before the planner, the OCR or the ink grid reads the picture, and
+   its title is left out (`src/point/secret-windows.js`). Only what shows of it is painted; a window in front hides
+   it only when that window is surely opaque. When the windows cannot be listed, the picture cannot be painted or
+   the window keeps moving, no picture is taken and `mark_screen` answers an error that says so. A password
+   manager's panel inside a browser belongs to the browser's window and is not found.
 3. **The items** (`src/point/board.js`): one `mark_screen` call with `items` draws a whole answer. Every item has
    a `type` and a `color` (white, blue, yellow, green, red, orange, purple, black):
 
@@ -161,6 +166,7 @@ of 2026-12-23 (a 6-point scroll and a further 14 points on the Mac; 10 units and
 
 ## Testing
 
+- Password managers: `test/secret-windows.test.js`; live with a made-up one, `node test/e2e-secret-windows.js`.
 - Unit tests: `test/board.test.js` (maths text, shapes, coordinate mapping on Retina, second and scaled
   displays, the 0-1000 grid, which words offer the board), `test/board-place.test.js` (the look, empty areas,
   placement fixes, one fix request per look, events, the MCP image result, "擦掉" with no model turn),

@@ -179,7 +179,7 @@ export class VoiceModels {
       child.once("message", (m) => { clearTimeout(t); m.type === "ready" ? resolve() : reject(new Error(m.message)); });
     });
     child.send({ type: "load", runtime: this.runtimeDir(), mode: found.mode, modelConfig: found.modelConfig,
-      vad: join(this.runtimeDir(), "silero_vad.onnx") });
+      vad: join(this.runtimeDir(), "silero_vad.onnx"), hotwordsKey: words ? found.hotwords : null });
     try { await w.ready; } catch (err) { this.stop(); throw err; }
     this.log(`voice: model ${id} loaded (${found.kind})`);
     this.touch();
