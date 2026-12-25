@@ -73,8 +73,19 @@ struct AgentClient {
         return (instruction, json["reason"] as? String ?? "", json["text"] as? String, json["voice_feedback"] as? Bool, json["exit"] as? String)
     }
 
-    func stop(_ runID: String?) async {
-        _ = try? await post("agent/stop", runID.map { ["run_id": $0] } ?? [:])
+    /// Stop's answer: the service answers once the run ended, at most 5 s (src/agent/stopwait.js); a 404 means it has
+    /// no such run, so nothing is left running; an older service answers `stopped` at once.
+    enum StopReply { case ended, running, failed(String) }
+
+    func stop(_ runID: String?) async -> StopReply {
+        do {
+            let (status, json) = try await post("agent/stop", runID.map { ["run_id": $0] } ?? [:], timeout: 8)
+            if status == 404 { return .ended }
+            guard (200..<300).contains(status) else { return .failed("HTTP \(status)") }
+            return json["stopped"] as? Bool == false ? .running : .ended
+        } catch {
+            return .failed(error.localizedDescription)
+        }
     }
 
     func post(_ path: String, _ body: [String: Any], timeout: TimeInterval = 10) async throws -> (Int, [String: Any]) {

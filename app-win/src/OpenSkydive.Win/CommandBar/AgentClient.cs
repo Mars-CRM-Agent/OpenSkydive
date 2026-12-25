@@ -125,14 +125,22 @@ public sealed partial class AgentClient
         catch { return null; }
     }
 
-    public async Task StopAsync(string? runId)
+    /// <summary>Stops a run: null once the service confirms it ended (it answers then, at most 5 s: src/agent/stopwait.js;
+    /// 404 means no such run, so nothing is left running; an older service answers at once), else why not.</summary>
+    public async Task<string?> StopAsync(string? runId)
     {
         try
         {
             var body = runId is null ? new Dictionary<string, object?>() : new Dictionary<string, object?> { ["run_id"] = runId };
-            await PostAsync("agent/stop", body, TimeSpan.FromSeconds(5));
+            var (status, doc) = await PostAsync("agent/stop", body, TimeSpan.FromSeconds(8));
+            using (doc)
+            {
+                if (status == 404) return null;
+                if (status is < 200 or >= 300) return $"HTTP {status}";
+                return doc.RootElement.TryGetProperty("stopped", out var s) && s.ValueKind == JsonValueKind.False ? "still running" : null;
+            }
         }
-        catch { }
+        catch (Exception e) { return e.Message; }
     }
 
     /// <summary>POST /point: one point shot (PointMarks); null when the service could not take it.</summary>

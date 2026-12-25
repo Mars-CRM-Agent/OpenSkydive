@@ -187,7 +187,7 @@ public sealed partial class HudModel : IDisposable
         SpeechOutput.Shared.Stop();
         if (Phase != HudPhase.Running) return;
         var id = runId;
-        _ = client.StopAsync(id);
+        ConfirmStop(id, Activity, activeAgentId); // HudModel.StopConfirm: sent again until the service confirms
         MarkEnded(id);
         pendingSteers.Clear();
         Phase = HudPhase.Idle;

@@ -41,3 +41,8 @@ test("the intent pre-check answers an exit without a model, before the echo chec
   assert.equal(preVerdict("关闭语音").voice_feedback, false);
   assert.equal(preVerdict("怎么退出登录"), null);
 });
+
+test("Mars Voice's \"exodus please\" for \"exit please\" exits only as a whole take", () => {
+  for (const s of ["Exodus please.", "exodus", "OK, exodus please", "Exodus, please."]) assert.equal(exitCommand(s), "voice", s);
+  for (const s of ["play Exodus", "Exodus is a book", "open the Exodus wallet", "你好。Exodus", "Exodus. 打开计算器", "read the book of exodus please"]) assert.equal(exitCommand(s), null, s);
+});

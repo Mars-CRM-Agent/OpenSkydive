@@ -4,7 +4,8 @@
 //                      for 15 min; "new" starts one. A run in progress is stopped first.
 //   POST /agent/steer  {run_id?, text, context?}            -> {run_id, thread_id}  (a finished run
 //                      continues: the text starts a new run on the same thread)
-//   POST /agent/stop   {run_id?}                            -> {run_id, stopped}
+//   POST /agent/stop   {run_id?}                            -> {run_id, stopped, state}  (answers once the run ended,
+//                      at most 5 s: stopped false means it is still running, stopwait.js)
 //   POST /agent/intent {text, rewrite?, vocabulary?, ptt?}  -> {instruction, reason, by, text?}  (is a
 //                      voice take meant for the agent? with rewrite, also the take cleaned up; never starts a run)
 //                      spoken?: [what the app said aloud lately]: a take that is its echo is left out (by "echo");
@@ -45,6 +46,7 @@ import { needsRewrite } from "../voice/rewrite-need.js";
 import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
 import { agentSettings, saveAgentSettings } from "./settings.js";
 import { resolveShortcutReply } from "./shortcuts.js";
+import { stopAndWait } from "./stopwait.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 
@@ -97,8 +99,8 @@ export async function agentRoute(req, res, url, runs) {
       return run ? json(res, 200, { run_id: run.id, thread_id: run.threadId }) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/stop") {
-      const run = runs.stop(body.run_id);
-      return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
+      const r = await stopAndWait(runs, body.run_id);
+      return r ? json(res, 200, r) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/early") {
       if (body.drop) { await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }

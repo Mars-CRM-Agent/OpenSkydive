@@ -146,6 +146,7 @@ export class AgentRun {
         continue; // steered while wrapping up: the steer starts a fresh budget
       }
       this.ctl = new AbortController();
+      if (this.stopped) return this.finish(false, "Stopped.", "stopped"); // a Stop during the awaits above (creditCap reads receipts) aborted the last turn's spent controller
       const signal = this.ctl.signal;
       if (turn > 1) this.status("planning", `turn ${turn}`);
       const execs = [];
@@ -204,6 +205,7 @@ export class AgentRun {
     const why = budget.reason();
     this.status("planning", "wrapping up");
     this.ctl = new AbortController();
+    if (this.stopped) return this.finish(false, "Stopped.", "stopped");
     const signal = this.ctl.signal;
     let text = "";
     try {

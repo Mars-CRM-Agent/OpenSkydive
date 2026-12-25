@@ -27,6 +27,9 @@ const CJK_APP = new RegExp(`^(?:退出|关闭|关掉|關閉|關掉|结束|結束
 const EN_HEAD = /^(?:(?:ok|okay|alright|all right|hey|please|no|just|ok then|okay then)\s+)+/;
 const EN_TAIL = /(?:\s+(?:please|now|thanks|thank you|then|for now))+$/;
 const EN_VOICE = /^(?:exit|quit|stop|close|cancel|never ?mind|forget it|that s all|that s it|i m done|we re done|goodbye|bye|bye bye|stop listening|stop it|close it|exit voice|quit voice|close (?:the )?(?:bar|voice|voice mode)|exit (?:the )?voice mode|end (?:the )?(?:voice|voice mode|conversation|session))$/;
+// What Mars Voice writes for "exit please" said alone ("exodus please", 2 of 3 takes on the 2026-12-25 bench). Only a
+// whole take counts, never a clause of a longer one, so "play Exodus" or a talk about the book stays a task.
+const EN_MISHEARD = /^exodus$/;
 const EN_APP = new RegExp(`^(?:exit|quit|close|shut down) (?:${APP_NAMES})(?: app)?$`);
 
 /** One clause, in the forms the patterns read: Latin words with single spaces; CJK without spaces, with and without
@@ -55,7 +58,7 @@ export function clauses(text) {
  * on to the intent check). The whole take, else its first or last clause, must be an exit phrase on its own.
  */
 export function exitCommand(text) {
-  const whole = clauseExit(text);
+  const whole = clauseExit(text) ?? (EN_MISHEARD.test(forms(text).latin) ? "voice" : null);
   if (whole) return whole;
   const parts = clauses(text);
   if (parts.length < 2) return null;

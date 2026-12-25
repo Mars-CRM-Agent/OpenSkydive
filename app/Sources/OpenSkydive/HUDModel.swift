@@ -68,12 +68,12 @@ final class HUDModel: ObservableObject {
     /// "退出" / "stop" said to the bar (HUDModel+Exit.swift): true quits the app, false collapses the bar.
     var onExitVoice: ((Bool) -> Void)?
     let voice = VoiceSession()
-    private var runID: String?
-    private var activeAgentID: String?
+    var runID: String?
+    var activeAgentID: String?
     /// Corrections typed after a run was requested but before its run_id arrived.
     private var pending: [(text: String, context: [String: Any]?)] = []
     /// Runs that ended here; their late events must not touch the run that follows.
-    private var ended: Set<String> = []
+    var ended: Set<String> = []
     /// Runs other clients started while the bar had none of its own (the service is shared).
     private var foreign: Set<String> = []
     /// A run's end that came before its id (EarlyEnds.swift).
@@ -279,7 +279,7 @@ final class HUDModel: ObservableObject {
         SpeechOutput.shared.stop()
         guard phase == .running else { return }
         let id = runID
-        Task { await client.stop(id) }
+        confirmStop(id, activity: activity, agent: activeAgentID) // HUDModel+StopConfirm: sent again until the service confirms
         markEnded(id)
         pending.removeAll()
         phase = .idle
