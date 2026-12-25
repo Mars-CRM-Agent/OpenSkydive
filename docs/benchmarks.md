@@ -22,27 +22,28 @@ Machine-readable: [`bench/results/scoreboard.json`](../bench/results/scoreboard.
 | Runs where software moved the pointer | 0 | 0 | 0 |
 | Runs where the task's app came to the front | 0 | 0 | 0 |
 | Most extra system event taps while working | 0 | 6 | 0 |
-| Runs that left a process behind | 0 | 0 | 0 |
-| Tool version | 0.1.53 | 26.1218.51550 | agent-desktop 1.4.1 |
-| Measured | 2026-12-24, 5 reps, repo 3fd91e324a14 | 2026-12-24, 5 reps, repo 3fd91e324a14 | 2026-12-24, 5 reps, repo 3fd91e324a14 |
+| Runs that left a process behind | 0 | 1 | 0 |
+| Tool version | 0.1.56 | 26.1218.51550 | agent-desktop 1.4.1 |
+| Measured | 2026-12-25, 5 reps, repo f67d36bfbbcc | 2026-12-25, 5 reps, repo f67d36bfbbcc | 2026-12-25, 5 reps, repo f67d36bfbbcc |
 
 | Task (median ms, passed/runs) | OpenSkydive | ChatGPT app runtime | agent-desktop |
 |---|---|---|---|
-| calculator-keys | **393 (5/5)** | 748 (5/5) | 2488 (5/5) |
-| calculator-ax-clicks | **190 (5/5)** | 1428 (5/5) | 1803 (5/5) |
-| textedit-unicode | **119 (5/5)** | 6794 (5/5) | 186 (5/5) |
-| settings-read-pane | **272 (5/5)** | 1563 (5/5) | 296 (5/5) |
-| preview-zoom | **398 (5/5)** | 1879 (5/5) | 1018 (5/5) |
-| stocks-catalyst-click | **615 (5/5)** | 1348 (5/5) | 3048 (5/5) |
-| finder-scroll-list | 728 (5/5) | 5551 (5/5) | **392 (5/5)** |
+| calculator-keys | **319 (5/5)** | 623 (5/5) | 1439 (5/5) |
+| calculator-ax-clicks | **159 (5/5)** | 1025 (5/5) | 1706 (5/5) |
+| textedit-unicode | **84 (5/5)** | 6500 (5/5) | 161 (5/5) |
+| settings-read-pane | **304 (5/5)** | 967 (5/5) | 318 (5/5) |
+| preview-zoom | **288 (5/5)** | 1313 (5/5) | 967 (5/5) |
+| stocks-catalyst-click | **569 (5/5)** | 1156 (5/5) | 2995 (5/5) |
+| finder-scroll-list | 746 (5/5) | 4375 (5/5) | **349 (5/5)** |
 
 Machine: Mac17,15, Apple M5 Ultra, 30 cores, 96 GB, macOS 27.2.1, Node v25.9.0.
 <!-- scoreboard:end -->
 
-Notes on the 2026-12-24 (UTC) run: every run passed and none was skipped. The Mac was busy with other work
-(load average 29 to 60 on 30 cores), so several medians are higher than in earlier runs; all three tools ran in
-the same session. Three earlier attempts the same night were not published because the environment broke whole
-tasks: a modal sheet in Stocks, a screen lock in the middle of a run, and TextEdit documents left open by other work.
+Notes on the 2026-12-25 (UTC) run: every run passed and none was skipped. The Mac was busy with other work (the
+15-minute load average was 26 on 30 cores when the run ended), and all three tools ran in the same session. Two
+earlier attempts the same day were not published: Finder stalled while it scanned a large `$TMPDIR` that held the
+tasks' folder, which broke the setup of some Finder runs and the readback of others. The harness now keeps that
+folder elsewhere.
 
 ### Tools compared
 
