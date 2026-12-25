@@ -30,7 +30,7 @@ const FRONT = "front"; // the app the user has in front, as the planner may call
 const START_MS = 700; // the lines come with the request when they are ready by then
 const PICTURE_MS = 1200; // the picture, from the same moment; later than that the request goes without it
 const MAX_APPS = 16;
-const ANSWER_NOW = "[The user only asks what is on the screen: this list and this picture are that. Answer from them now, the app in front first, and call a tool only for a detail that cannot be read in them]";
+const ANSWER_NOW = "[The user only asks what is on the screen: this list and this picture are that. Answer from them now in one short sentence: the app in front and what it shows, then the other windows that can be seen. Leave out apps with no visible window and notices, unless asked. Call a tool only for a detail that cannot be read in them]";
 export const PICTURE_NOTE = "[The picture is the user's main screen now, to tell what they have in front of them; black areas are password managers. Never take a click position from it: observe the app first]";
 const FRONTS = new Set(["activate_app", "open_app", "quit_app", "press_key", "click", "draw"]);
 

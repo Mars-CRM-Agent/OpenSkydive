@@ -33,6 +33,7 @@ const results = (req) => req.messages.filter((m) => m.role === "tool").map((m) =
 
 test("a spoken task starts with one picture of the main screen; a typed one has the list only", async () => {
   const a = await go([say("Orca is in front.")], "我现在屏幕上是什么", { spoken: true });
+  assert.match(JSON.stringify(a.llm.requests[0].messages), /only asks what is on the screen: this list and this picture are that/);
   assert.equal(a.desk.pictures, 1); assert.equal(pictures(a.llm.requests[0]), 1);
   const b = await go([say("Orca is in front.")], "我现在屏幕上是什么");
   assert.equal(b.desk.pictures, 0); assert.equal(pictures(b.llm.requests[0]), 0);
