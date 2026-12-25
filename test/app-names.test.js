@@ -54,6 +54,12 @@ test("two apps with one kind of name: the running one, else a question", () => {
   assert.equal(findApp("Studio", two(false), { os: "darwin" }).ask.length, 2);
 });
 
+test("把 heard as 巴 is not part of the name, unless an app is really called that", () => {
+  assert.equal(idOf("巴微信"), "com.tencent.xinWeChat");
+  assert.equal(idOf("吧欧卡"), "com.example.orca");
+  assert.equal(idOf("八爪鱼", [...APPS(), { id: "com.example.octopus", name: "八爪鱼", names: ["八爪鱼"], running: true }]), "com.example.octopus");
+});
+
 test("a made-up id leads to the real app closest to it", () => {
   assert.equal(nearest("com.electron.orca", APPS(), { os: "darwin" })[0].id, "com.example.orca");
   assert.deepEqual(nearest("com.sagesurf.nothing", APPS(), { os: "darwin" }), []);

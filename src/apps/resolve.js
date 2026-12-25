@@ -85,7 +85,10 @@ export function findApp(said, apps, { os = process.platform, memory = null } = {
     const close = scored.filter((r) => best.s - r.s < LEAD_BY && r.s >= SURE - 0.05);
     return close.length === 1 ? { app: best.a, how: "sound" } : { ask: close.slice(0, 3).map((r) => r.a), how: "sound" };
   }
-  return { none: true, near: scored.slice(0, 3).map((r) => r.a) };
+  // "把微信切到前台" heard as "巴微信…": the 把 is part of the sentence, not of the name.
+  const cut = /^[巴吧八爸霸坝罢](?=.{2})/.test(raw) ? findApp(raw.slice(1), apps, { os, memory }) : null;
+  if (cut && !cut.none) return cut;
+  return { none: true, near: (scored.length ? scored.slice(0, 3).map((r) => r.a) : cut?.near) ?? [] };
 }
 
 // Words of an id that name no app.
