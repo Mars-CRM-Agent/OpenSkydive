@@ -298,3 +298,50 @@ test("Windows ChatGPT.exe bypass guard: Codex package AUMID requires consent; or
   assert.equal(await highRiskApp("ChatGPT.exe", { resolve, cache: false, granted: (h) => hasGrant(canonicalHighRiskId(h, "win32"), grantsPath) }), null);
   resetGrants();
 });
+
+test("guardInputs winResolver: timeout, simultaneous Codex + ordinary ChatGPT, and post-check launch all fail closed safely", async () => {
+  resetGrants();
+  // 1. Helper `pid` query times out / throws -> ChatGPT.exe fails closed as Codex (requires consent)
+  const xTimeout = {
+    async type() { return "ok"; },
+    client: { async call(op) { if (op === "pid") throw new Error("pid query timed out"); return {}; } },
+  };
+  guardInputs(xTimeout, { os: "win32" });
+  const hitTimeout = await xTimeout.highRisk("ChatGPT.exe");
+  assert.ok(hitTimeout, "timeout on ChatGPT.exe must fail closed as Codex");
+  assert.equal(hitTimeout.name, "Codex");
+  await assert.rejects(xTimeout.type("ChatGPT.exe", "hi"), /high-risk: Codex/);
+
+  // 2. Both ordinary ChatGPT and Codex running simultaneously: helper `pid` returns the actual target window's PID/AUMID
+  let frontTarget = { pid: 4140, image: "chatgpt.exe", aumid: "OpenAI.Codex_2p2nqsd0c76g0!App" };
+  const xDual = {
+    async type() { return "ok"; },
+    client: { async call(op) { if (op === "pid") return frontTarget; return {}; } },
+  };
+  guardInputs(xDual, { os: "win32", pathByPid: async (pid) => (pid === 4140 ? "C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1021.3705.0_x64__2p2nqsd0c76g0\\app\\ChatGPT.exe" : "C:\\Users\\u\\AppData\\Local\\ChatGPT\\ChatGPT.exe") });
+  assert.equal((await xDual.highRisk("ChatGPT.exe"))?.name, "Codex", "Codex target window is caught");
+  await assert.rejects(xDual.type("ChatGPT.exe", "hi"), /high-risk: Codex/);
+  // Switch target window to ordinary ChatGPT (different AUMID) -> allowed immediately (uncached!)
+  frontTarget = { pid: 9001, image: "chatgpt.exe", aumid: "OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0!App" };
+  assert.equal(await xDual.highRisk("ChatGPT.exe"), null, "ordinary ChatGPT window is not blocked");
+  assert.equal(await xDual.type("ChatGPT.exe", "hi"), "ok");
+  // Unpackaged ordinary ChatGPT (aumid: null) whose exact PID path is NOT under WindowsApps\OpenAI.Codex_* -> allowed
+  frontTarget = { pid: 9002, image: "chatgpt.exe", aumid: null };
+  assert.equal(await xDual.highRisk("ChatGPT.exe"), null, "verified non-Codex unpackaged ChatGPT is allowed");
+  // Unpackaged ChatGPT whose PID path lookup fails/times out -> fails closed as Codex!
+  const xPathFail = {
+    async type() { return "ok"; },
+    client: { async call(op) { if (op === "pid") return { pid: 9003, image: "chatgpt.exe", aumid: null }; return {}; } },
+  };
+  guardInputs(xPathFail, { os: "win32", pathByPid: async () => null });
+  assert.equal((await xPathFail.highRisk("ChatGPT.exe"))?.name, "Codex", "unverifiable unpackaged ChatGPT PID fails closed as Codex");
+
+  // 3. Process not running at check time (pid: 0, starts after check) -> ChatGPT.exe fails closed as Codex!
+  const xNotRunning = {
+    async type() { return "ok"; },
+    client: { async call(op) { if (op === "pid") return { pid: 0 }; return {}; } },
+  };
+  guardInputs(xNotRunning, { os: "win32" });
+  assert.equal((await xNotRunning.highRisk("ChatGPT.exe"))?.name, "Codex", "not-yet-running ChatGPT.exe must fail closed as Codex");
+  await assert.rejects(xNotRunning.type("ChatGPT.exe", "hi"), /high-risk: Codex/);
+});
