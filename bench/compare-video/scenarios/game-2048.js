@@ -1,6 +1,7 @@
 // game-2048: fixtures/2048.html (seeded, written for this repo) opens in a new Google Chrome window.
 // The page counts every arrow key it receives in its title ("2048 · keys N · score S"). Readback:
-// the tab's title shows at least 20 keys (up, left, down, right, five times). Chrome is addressed
+// the tab's title shows exactly 20 keys (up, left, down, right, five times); more keys is not the instruction
+// done (founder 2026-12-26), and take.js reads it again after the tool stopped. Chrome is addressed
 // by its path: this host also runs other Chrome copies (browser gateways) with the same bundle id.
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
@@ -93,7 +94,7 @@ export default {
     try { list = await titles(); } catch (e) { return fail(`Chrome not readable: ${e.message}`); }
     if (!list.length) return fail("2048 page not open in Chrome");
     const best = list.map((t) => ({ t, keys: Number(t.match(/keys (\d+)/)?.[1] ?? 0) })).sort((a, b) => b.keys - a.keys)[0];
-    return best.keys >= 20 ? pass(best.t) : fail(best.t);
+    return best.keys === 20 ? pass(best.t) : fail(best.keys > 20 ? `${best.t}: more than 20 keys` : best.t);
   },
   async reset() {
     await closeGameWindows();

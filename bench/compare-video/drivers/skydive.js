@@ -91,6 +91,8 @@ const allowSkydiveMic = () => applescript(`tell application "System Events"
 
 export default {
   id: "skydive",
+  // start() checks the start screen itself, just before the spoken prompt.
+  checksStart: true,
   name: "Skydive",
   // ChatGPT stays shown (its button is pressed by accessibility) but is moved out of the region.
   keep: [SKYDIVE, CHATGPT],
@@ -115,7 +117,7 @@ export default {
     if (this.chatFrame) await setWindowFrame(CHATGPT, { ...this.chatFrame, x: RECT.x + RECT.w + 40, y: 300, w: Math.min(this.chatFrame.w, 800) });
   },
 
-  async start(instruction, { submit = true } = {}) {
+  async start(instruction, { submit = true, beforeInput } = {}) {
     if (useVoice()) return this.speak(instruction, { submit });
     const w = await openFromChatGPT();
     const setup = (await windows()).find((x) => x.owner === "Skydive" && x.name === "Set Up Skydive");
@@ -179,6 +181,13 @@ export default {
     this.extra.mic_prompt = await allowSkydiveMic();
     const composerBefore = await composer();
     const historyBefore = (await history())[0] ?? "";
+    // A launcher already on "Slow connection" would time the network, not Skydive (founder 2026-12-26):
+    // restart the helper and void the take before the prompt is spoken, so no usage is spent on it.
+    if (await slowConnection({ wait: 3000 })) {
+      await quit(SKYDIVE, 10000).catch(() => null);
+      throw new Error('Skydive showed "Slow connection" before the spoken prompt (void take, nothing spoken; helper restarted)');
+    }
+    if (beforeInput) await beforeInput();
     const started = Date.now();
     await run("say", ["-v", VOICE.voice, "-r", VOICE.rate, "-a", VOICE.device, spoken], { timeout: 120000 });
     const t0 = Date.now();

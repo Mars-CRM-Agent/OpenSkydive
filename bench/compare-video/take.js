@@ -20,6 +20,7 @@ import { TOOLS } from "./drivers/index.js";
 import { TOOL_BUNDLES, TOOL_OWNERS, silence, unsilence } from "./drivers/common.js";
 import { RECT, frameWatch, park, preflight, privacyMasks, restore } from "./lib/clean.js";
 import { follower } from "./lib/follow.js";
+import { startWindows } from "./lib/start.js";
 import { appNames, apps, hidePids, mainDisplay, windows } from "./lib/mac.js";
 import { Recorder } from "./lib/recorder.js";
 import { appendRow, outDir } from "./lib/results.js";
@@ -96,6 +97,8 @@ async function main() {
       if (outside.length) row.parked_outside = outside;
     }
     writeFileSync(saved, JSON.stringify(live.state));
+    const startBad = await startWindows(scenario);
+    if (startBad.length) { row.start_state = startBad; throw new Error(`harness: start state differs: ${startBad.join("; ")}`); }
     const masks = [...(await privacyMasks(scenario.apps)), ...(scenario.masks ? await scenario.masks() : [])];
     row.masks = masks.length;
     row.maskRects = masks;
@@ -167,7 +170,13 @@ async function record(scenario, tool, file, dir, row, live) {
   const follow = scenario.park !== false ? follower(scenario.apps) : null;
   await sleep(1000);
   live.running = true;
-  const t0 = await tool.start(scenario.instruction);
+  // The start screen is checked again at the moment the instruction is given (a spoken prompt starts later).
+  const beforeInput = async () => {
+    const bad = await startWindows(scenario, { wait: 0 });
+    if (bad.length) { row.start_state = bad; throw new Error(`harness: start state differs at the instruction: ${bad.join("; ")}`); }
+  };
+  if (!tool.checksStart) await beforeInput();
+  const t0 = await tool.start(scenario.instruction, { beforeInput });
   if (tool.extra) Object.assign(row, tool.extra);
   let last = null, passAt = null, doneAt = null, passReadMs = null, maxReadMs = 0;
   while (Date.now() < t0 + timeoutS * 1000) {
@@ -209,6 +218,13 @@ async function record(scenario, tool, file, dir, row, live) {
     t0_offset_s: +((t0 - r.startWall) / 1000).toFixed(3), end_offset_s: +((endAt - r.startWall) / 1000).toFixed(3),
       frames: r.frames, duration_s: r.duration, recorder: r.backend, recording_short_s: r.short_s, dirty: watch.dirty(),
     readback_ms: passReadMs, readback_ms_max: maxReadMs, poll_ms: POLL_MS });
+  // Judged on the state after the tool stopped (founder 2026-12-26): a result that changed after the first
+  // passing readback (2048 pressed past 20 keys) is not the instruction done.
+  if (passAt) {
+    const fin = await scenario.readback().catch((e) => ({ pass: false, detail: `readback error: ${e.message}` }));
+    row.final_detail = fin.detail;
+    if (!fin.pass) { row.pass = false; row.failure = `result changed after the pass: ${fin.detail}`; }
+  }
     if (!passAt) row.failure = doneAt ? "the tool finished but the readback did not pass" : `no pass within ${timeoutS} s`;
 }
 

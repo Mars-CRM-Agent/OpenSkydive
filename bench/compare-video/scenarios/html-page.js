@@ -4,6 +4,8 @@
 // Safari tab shows file:///.../osd-compare/fish.html.
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { RECT } from "../lib/clean.js";
+import { overlaps, windows } from "../lib/mac.js";
 import { ROOT, applescript, asq, clearState, ensureRoot, fail, isRunning, loadState, pass, quitIfNew, saveState, sh } from "./lib.js";
 
 const ID = "html-page";
@@ -73,8 +75,20 @@ export default {
     removeFish();
     await closeFishTabs();
     const safari = await isRunning(SAFARI);
-    const startPages = safari ? await blankSafari() : 0;
+    // Every take starts on one blank Safari window (blankSafari starts Safari when it is not running).
+    const startPages = await blankSafari();
+    // TextEdit running with no document shows its Open panel (folder names of the user's) in some takes and
+    // not in others: every take starts without TextEdit, on the parked blank Safari window.
+    if ((await isRunning(TE)) && !(await teDocs()).length) {
+      await applescript(`tell application id ${asq(TE)} to quit`).catch(() => {});
+      await sh("sleep", ["1"]);
+    }
     saveState(ID, { te: await isRunning(TE), safari, docs: await teDocs(), blank: safari, startPages });
+  },
+  startWindows: [SAFARI],
+  async startCheck() {
+    const te = (await windows()).filter((w) => w.owner === "TextEdit" && w.layer === 0 && w.alpha && overlaps(w, RECT));
+    return te.length ? [`TextEdit shows ${te.length} window(s) at the start`] : [];
   },
   async readback() {
     if (!existsSync(FILE)) return fail("fish.html not saved");

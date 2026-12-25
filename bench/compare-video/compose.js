@@ -77,7 +77,9 @@ export const BLUR = {
   "game-2048": [{ x: 0, y: 128, w: 800, h: 50 }],
   // Finder's sidebar (home folder name, device and volume names, tags); it scrolls, so a fixed
   // mask misses rows (round 2, 2026-12-18).
-  "rename-files": [{ x: 20, y: 240, w: 160, h: 1090 }],
+  // Takes from 2026-12-26 open the photos window without its sidebar (scenarios/rename-files.js): `before` limits
+  // an area to takes started earlier.
+  "rename-files": [{ x: 20, y: 240, w: 160, h: 1090, before: "2026-12-26" }],
 };
 // Public cut only (--privacy): areas blurred for a whole take of one tool. OpenSkydive's voice bar and HUD at the top
 // of the region can show words dictated at the Mac for other apps (round 3, 2026-12-18).
@@ -88,7 +90,8 @@ export const PUBLIC_BLUR = { osd: [{ x: 30, y: 36, w: 700, h: 160 }] };
 export const BAR_STRIP = 200;
 const barTake = (row) => row?.tool === "osd" && row?.osd_input === "bar";
 export const publicBlur = (row) => (barTake(row) ? [] : PUBLIC_BLUR[row?.tool] ?? []);
-export const fixedBlur = (row, areas = []) => (!barTake(row) ? areas : areas
+const dated = (row, areas) => areas.filter((r) => !r.before || String(row?.started_at ?? "") < r.before);
+export const fixedBlur = (row, all = [], areas = dated(row, all)) => (!barTake(row) ? areas : areas
   .filter((r) => r.y + r.h > BAR_STRIP).map((r) => (r.y >= BAR_STRIP ? r : { ...r, y: BAR_STRIP, h: r.y + r.h - BAR_STRIP })));
 const REGION_W = 800;
 

@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { canvas } from "./fixtures/png.js";
-import { ROOT, applescript, asq, clearState, ensureRoot, fail, loadState, pass, saveState, sh } from "./lib.js";
+import { ROOT, applescript, asq, clearState, ensureRoot, fail, loadState, pass, saveState, sh, until } from "./lib.js";
 
 const ID = "rename-files";
 const DIR = join(ROOT, "photos");
@@ -104,6 +104,20 @@ export default {
     }
     saveState(ID, { hashes, minimised: [...(loadState(ID)?.minimised ?? []), ...(await minimiseOthers())] });
     await sh("open", ["-g", DIR]);
+    // Finder's sidebar lists the home folder, devices and volumes (personal names): the photos window opens
+    // without toolbar and sidebar, so nothing in it needs a blur or a mask (founder 2026-12-26: clean the
+    // source, not cover it).
+    await until(() => applescript(`tell application id "com.apple.finder"
+      repeat with w in (every Finder window)
+        try
+          if POSIX path of (target of w as alias) starts with ${asq(DIR)} then
+            set toolbar visible of w to false
+            return "true"
+          end if
+        end try
+      end repeat
+      return "false"
+    end tell`).then((v) => v === "true").catch(() => false), 10000, 300);
   },
   async readback() {
     const st = loadState(ID);
