@@ -97,7 +97,7 @@ export class AgentRun {
     if (this.result) return this.result;
     if (this.video) { this.stats.video_frames = this.video.sent; this.video.stop().catch(() => {}); }
     this.brain.close?.(); // a realtime brain holds a session per run
-    const t = this.thread; text = (this.lead ? `${this.lead}\n` : "") + withBrowserNotice(text, this.said); // lead: the MCP agent was away and this planner stood in (decidermode.js mcpLead); the one-time "browser control can be turned off" sentence; the card shows inlineMath(text), "$(1, 2)$" as "(1, 2)"
+    const t = this.thread; const lead = typeof this.lead === "function" ? this.lead() : this.lead; text = (lead ? `${lead}\n` : "") + withBrowserNotice(text, this.said); // lead: the MCP agent was away and this planner stood in (decidermode.js mcpLead); the one-time "browser control can be turned off" sentence; the card shows inlineMath(text), "$(1, 2)$" as "(1, 2)"
     if (this.runStart !== undefined) t.push({ role: "assistant", content: state === "stopped" ? STOPPED : answerTail(this, text) }, { kind: "answer", run: this.id });
     t.busy = false; t.asked.add(this.instruction, { ok: ok && state !== "stopped", made: this.verifier.made }); // a retry after a failed or stopped run is no repeat
     t.lastActive = Date.now();

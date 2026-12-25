@@ -17,8 +17,13 @@ export function installDeciderHooks(runs) {
 export function mcpLead(runs, settings, instruction) {
   if ((settings.decider ?? "auto") !== "mcp" || runs.channel.attached()) return "";
   const zh = /[\u3400-\u9fff]/.test(instruction);
-  const who = runs.claude?.running?.() || settings.claudeAuto ? "Claude Code" : zh ? "MCP 智能体" : "The MCP agent";
-  return zh ? `${who} 没接上，正在重连；这次由内置模型完成。` : `${who} is not connected and is reconnecting; the built-in model did this task.`;
+  // Read when the task ends: "reconnecting" only while a Claude Code the service runs is really starting again.
+  return () => {
+    const back = !!(runs.claude?.running?.() || runs.claude?.starting);
+    const who = back || settings.claudeAuto ? "Claude Code" : zh ? "MCP 智能体" : "The MCP agent";
+    if (zh) return back ? `${who} 没接上，正在重连；这次由内置模型完成。` : `${who} 没接上，这次由内置模型完成。`;
+    return back ? `${who} is not connected and is reconnecting; the built-in model did this task.` : `${who} is not connected; the built-in model did this task.`;
+  };
 }
 
 // POST /agent/decider with decider "mcp" (the Agent menu or Settings) and no agent attached: start Claude Code.

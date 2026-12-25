@@ -11,6 +11,7 @@ import { RunManager } from "../src/agent/runs.js";
 import { parseSwitch } from "../src/agent/switch.js";
 import { applyDecider, claudeModelOf, providerOf, SELF_GUARDS } from "../src/agent/decidermode.js";
 import { ClaudeDecider, claudeReady } from "../src/agent/claude-decider.js";
+import { mcpLead } from "../src/agent/decider-hooks.js";
 import { changeSettings, wantsAppSettings } from "../src/agent/appsettings.js";
 import { headlessArgs, readEvent, userLine, proxyEnv } from "../src/channel/claude-headless.js";
 
@@ -200,4 +201,14 @@ test("MCP from live video: live video goes off and the agent decides", async () 
   assert.equal(r.ok, true, r.text);
   assert.equal(calls[0].realtime, false);
   assert.equal(calls[0].decider, "mcp");
+});
+
+test("mcp with nothing attached: the stand-in says reconnecting only while Claude Code is really starting again", () => {
+  const runs = makeRuns({ decider: "mcp" });
+  fakeClaude(runs, { missing: "login" });
+  assert.equal(mcpLead(runs, { decider: "auto" }, "x"), "");
+  assert.equal(mcpLead(runs, { decider: "mcp" }, "算一下")(), "MCP 智能体 没接上，这次由内置模型完成。");
+  runs.claude.child = {}; // a session the service runs, starting again
+  assert.equal(mcpLead(runs, { decider: "mcp" }, "算一下")(), "Claude Code 没接上，正在重连；这次由内置模型完成。");
+  assert.match(mcpLead(runs, { decider: "mcp" }, "compute")(), /^Claude Code is not connected and is reconnecting/);
 });
