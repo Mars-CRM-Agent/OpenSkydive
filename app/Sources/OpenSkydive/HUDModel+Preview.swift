@@ -70,6 +70,14 @@ extension HUDModel {
             activity = String(ui: "Allow Screen Recording and Accessibility first: without them OpenSkydive cannot see or click, and no credits are used until then.")
             phase = .failed(activity)
             offersPermissions = true
+        case "fallback":
+            // The line after Apple speech heard no words and a local model took over; `--preview-result <model name>`
+            // checks that the widest name still fits (default Qwen3-ASR, the widest built-in first word).
+            previewListening()
+            text = ""
+            let name = Self.launchValue("--preview-result") ?? "Qwen3-ASR"
+            let short = String(name.split(separator: " ").first ?? Substring(name))
+            listeningLanguage = String(ui: "\(short) now · say again")
         case "nomodel":
             // Signed out with no model (code no_model): the card offers Sign in.
             let line = String(ui: "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.")

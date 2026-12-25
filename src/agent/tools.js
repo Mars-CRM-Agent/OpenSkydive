@@ -13,6 +13,8 @@ import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./apps
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
 import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
+import { wantsBoard } from "../point/board-words.js";
+export { boardWords } from "../point/board-words.js";
 import { drawTarget, wantsScreenDraw } from "../point/screen-draw.js";
 export { drawTarget, screenDrawNote } from "../point/screen-draw.js";
 import { hiddenNativeTools, isNativeTool, nativeTools } from "./native-tools/index.js";
@@ -94,7 +96,8 @@ export const wantsFront = (messages) => messages.some((m) => m.role === "user" &
 // coordinates: it exists once the user asked for a picture and only for such a planner (canDraw). A picture on
 // the screen itself ("在我屏幕上画…") is a mark_screen drawing instead (point/screen-draw.js).
 const DRAW = /画|绘|涂鸦|素描|\b(draw|drawing|sketch|paint|doodle)\b/i;
-export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content)) && !wantsScreenDraw(messages);
+// A figure for a question goes on the screen board, and a picture on the screen itself is drawn there (screen-draw.js): neither opens a canvas app.
+export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content)) && !wantsBoard(messages) && !wantsScreenDraw(messages);
 // quit_app closes every window and tab of an app, so it exists once the user asked to close or quit
 // something, and only where the executor can quit (macOS).
 const QUIT = /关(闭|掉|了|上|一下)|退出|關(閉|掉|了|上)|\b(close|quit|exit)\b/i;
@@ -235,7 +238,7 @@ export function laneApp(call) {
 // Launch in the background, never activating the app; with front, launch or activate it
 // (src/platform/: `open` on macOS, shell activation on Windows).
 export function openApp(app, { front = false, file = null } = {}) { return platform.openApp(app, { front, file }); }
-export function openSettings() { return platform.openSettings(); }
+export function openSettings(pane = "") { return platform.openSettings(pane); }
 
 /** The planner's system prompt for this system (os: "darwin" or "win32"); the Mac's text is SYSTEM_PROMPT there. */
 export const systemPromptFor = (os = platform.name, w = osWords(os)) => `You operate ${w.os} apps for the user, in the background, through tools.
@@ -259,7 +262,7 @@ How to work:
 5. A tool result that starts with "ok" means the action happened exactly once, completely (every typed character and key was delivered). Never repeat it to make sure: repeating keys such as = or Return changes the result. Read the outcome from the "Changed on screen" lines and the app state in the last result of each turn; a result field showing a value is the answer, even when it shows no "=" sign. Use wait_for when something takes time.
 6. Text you write is not an action. Never say you did something unless a tool result shows it. When the user asks about OpenSkydive itself (features, virtual cursors, permissions, shortcuts, models, MCP or troubleshooting), call product_docs and answer accurately from the returned section without operating desktop apps.
 7. Read the state each action returns: an action that returned ok may still have missed. When that state shows every part of the request, answer at once, without another observe: OpenSkydive then looks at each app you changed on a fresh screenshot and sends you back with what is missing. Observe again only when the returned state cannot show the result (a canvas, a picture, a chart). When the task is done, or cannot be done, answer in one or two short sentences with no tool call. If it cannot be done, or only part of it was done, start that answer with "NOT DONE:" and then say what is not done. Report values you read (for example a calculator result) exactly as the app shows them.
-8. If the user sends a new message while you work, it replaces or corrects the task: follow the newest message.
+8. If the user sends a new message while you work, follow the newest message: it corrects or replaces the task, or adds a request to it. A request it adds keeps the earlier ones: when you answer at the end, give the result of every request of this task that has one, in order (12×8 is 96; plus 100 is 196; it is 21:10), not only the newest. A request it corrects or replaces is dropped.
 9. A check that the user is human (CAPTCHA, "I'm not a robot", 点一下确认是真人, a slider or picture puzzle), a sign-in or verification code, or a payment confirmation is the user's to do: never click, solve or get around it. Call hand_to_user with the app and what they must do; when it returns, observe the app again and go on.`;
 export const SYSTEM_PROMPT = systemPromptFor();
 

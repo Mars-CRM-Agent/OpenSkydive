@@ -22,7 +22,31 @@ final class PointMarks {
     /// Rings the planner drew (mark_screen): their own overlay, so a take that begins or ends never clears them.
     private let circles = PointOverlay()
 
+    /// The screen board (mark_screen items): kept until cleared, hidden while its page is not in front (BoardWatch).
+    private let boards = BoardOverlay()
+    /// The board as the result card avoids it (OutputFloat).
+    var boardKeepOut: BoardKeepOut? { boards.keepOut() }
+    private lazy var boardWatch = BoardWatch(overlay: boards) { [weak self] reason in self?.model.boardCleared(reason) }
+
     init(model: HUDModel) { self.model = model }
+
+    /// A mark event, shown whoever's run it is: true when it was one.
+    func take(_ event: AgentEvent) -> Bool {
+        switch event {
+        case .mark(_, let at, let label, let seconds, let strokes): circle(at, label: label, seconds: seconds, strokes: strokes)
+        case .board(_, let drawing, let clear): board(drawing, clear: clear)
+        default: return false
+        }
+        return true
+    }
+
+    /// The planner wrote on the screen (src/point/board-mark.js), or asked to wipe it.
+    func board(_ drawing: BoardDrawing?, clear: Bool) {
+        if clear, drawing == nil { boards.clear(); boardWatch.stop(); return }
+        guard let drawing else { return }
+        boards.add(drawing, clearFirst: clear)
+        boardWatch.start()
+    }
 
     /// A take starts. Marking the user asked for in a bare earlier take ("我来标注") carries on, with its batch.
     func begin() {
@@ -135,5 +159,21 @@ extension HUDModel {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             if let self, self.listeningLanguage == saved { self.listeningLanguage = line; self.listeningLocalModel = local }
         }
+    }
+}
+
+extension HUDModel {
+    /// The board was cleared because its page scrolled or moved (BoardWatch): the bar says so in one short line,
+    /// so the user knows saying it again redraws it. A wipe the user asked for (Esc) needs no line.
+    func boardCleared(_ reason: BoardWatch.Reason) {
+        guard reason != .user, phase != .running else { return }
+        let line = AppLanguage.answering(AppLanguage.lastAnswer) {
+            reason == .scrolled
+                ? String(ui: "The page scrolled, so the writing was cleared. Say it again to redraw it.")
+                : String(ui: "The window moved, so the writing was cleared. Say it again to redraw it.")
+        }
+        phase = .finished(true)
+        activity = line
+        note(line)
     }
 }

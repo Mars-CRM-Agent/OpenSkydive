@@ -54,3 +54,11 @@ test("assertCanRun lets local planners and runs an MCP agent decides through", a
   await assertCanRun(runs({ planner: "openskydive-cloud", delegates: true, health: bad }), undefined, mac);
   await assertCanRun(runs({ planner: "openskydive-cloud", health: { accessibility: true, screenRecording: true } }), undefined, mac);
 });
+
+test("assertCanRun lets a switch through without the approvals: the service applies it with no model or app", async () => {
+  const bad = { accessibility: false, screenRecording: false };
+  for (const t of ["切回自动", "现在用的是什么模式？", "帮我切换一下那个 MCP 模式，接那个 Claude Code。"]) {
+    assert.equal(await assertCanRun(runs({ planner: "openskydive-cloud", health: bad }), undefined, mac, t), null, t);
+  }
+  await assert.rejects(assertCanRun(runs({ planner: "openskydive-cloud", health: bad }), undefined, mac, "打开计算器"), PermissionError);
+});

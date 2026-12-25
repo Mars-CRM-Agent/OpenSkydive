@@ -7,13 +7,13 @@
 export const LOCAL_FIRST = "Listening on this computer";
 
 /**
- * Opens the take on on-device model `fallbackId`; when it cannot open, on `openCloud(onResult)` instead.
+ * Opens the take on on-device model `fallbackId` with `hotwords` (names.js localPhrases); when it cannot open, on `openCloud(onResult)` instead.
  * Resolves with { feed, done, close } like VoiceModels.open.
  */
-export async function openLocalFirst({ voice, fallbackId, params, onResult, openCloud, log = () => {} }) {
+export async function openLocalFirst({ voice, fallbackId, hotwords = "", onResult, openCloud, log = () => {} }) {
   let local;
   try {
-    local = await voice.open(fallbackId, onResult, { hotwords: params.get("phrases") ?? "" });
+    local = await voice.open(fallbackId, onResult, { hotwords });
   } catch (e) {
     log(`voice: on-device ${fallbackId} did not open (${e.message}); using Mars Voice`);
     return openCloud(onResult);

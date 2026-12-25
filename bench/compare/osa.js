@@ -1,20 +1,25 @@
-// osascript helpers for the comparison harness. Every readback runs in its own osascript process,
-// never through the executor under test, so a task's success never rests on the executor's own "ok".
+// osascript helpers for the comparison harness. Every readback runs in the harness's own pool of
+// resident osascript workers (src/osa/pool.js createPool()), never through the executor under test,
+// so a task's success never rests on the executor's own "ok". The pool is a separate instance from
+// the one the in-process executors use: a readback never waits behind, or shares a worker with, the
+// executor's own scripts. One osascript process per readback used to be a new WindowServer client
+// each, about 1,000 per bench run, and each left a dead-name port in WindowServer until logout.
+// The output is the script's result text exactly (trim: false), as osascript printed it less its
+// final newline, so leading or trailing spaces in a readback still count.
 // None of these activate an app: AppleScript commands go to the app as Apple events, and the JXA
 // Accessibility walk only reads attributes (or presses an element when a cleanup asks for it).
-import { execFile } from "node:child_process";
+import { createPool } from "../../src/osa/pool.js";
 
-function osa(args, timeoutMs) {
-  return new Promise((ok, fail) => {
-    execFile("osascript", args, { timeout: timeoutMs, maxBuffer: 16 << 20 }, (err, out, errOut) => {
-      if (err) return fail(new Error(`osascript: ${(errOut || err.message).trim().slice(0, 400)}`));
-      ok(out.replace(/\n$/, ""));
-    });
+const pool = createPool();
+
+function osa(src, opts) {
+  return pool.osa(src, { ...opts, trim: false }).catch((e) => {
+    throw new Error(`osascript: ${String(e.message).trim().slice(0, 400)}`);
   });
 }
 
-export const applescript = (src, timeoutMs = 15000) => osa(["-e", src], timeoutMs);
-export const jxa = (src, argv = [], timeoutMs = 15000) => osa(["-l", "JavaScript", "-e", src, ...argv], timeoutMs);
+export const applescript = (src, timeoutMs = 15000) => osa(src, { lang: "as", timeout: timeoutMs });
+export const jxa = (src, argv = [], timeoutMs = 15000) => osa(src, { lang: "js", argv, timeout: timeoutMs });
 
 // AppleScript string literal.
 export const asq = (s) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
