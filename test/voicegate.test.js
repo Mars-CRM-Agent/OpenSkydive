@@ -126,3 +126,14 @@ test("Doubao's voice and tts.js lines are not gated", () => {
   v.hearRun("r1", audio("T1"));
   assert.deepEqual(cast.map((e) => e.audio), ["D1", "T1"]);
 });
+
+test("after the result, a check turn's fragment (fewer than four characters) is not played", () => {
+  const { v, heard } = gate();
+  v.hear({}, said("计算器已打开。"));
+  v.hear({}, audio("A1"));
+  v.hear({}, done);
+  v.hear({}, audio("B1"));
+  v.hear({}, said("calculator."));
+  v.hear({}, done);
+  assert.deepEqual(heard(), ["A1"]);
+});
