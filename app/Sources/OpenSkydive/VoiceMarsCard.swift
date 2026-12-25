@@ -37,7 +37,7 @@ private struct MarsVoiceCard: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle("Listen on this computer first", isOn: $settings.voiceLocalFirst)
                     .disabled(!settings.voiceFallback)
-                Text("When on, takes run on a downloaded model on this Mac and use no credits. In tests with real speech it was more accurate than Mars Voice in English and less accurate on mixed Chinese-English speech. Mars Voice listens when no model is ready.")
+                Text("When on, takes run on a downloaded model on this Mac and use no credits. In tests with real speech it was more accurate than Mars Voice in English and less accurate on Chinese and mixed Chinese-English speech. Mars Voice listens when no model is ready.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
