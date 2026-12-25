@@ -111,9 +111,19 @@ used (the owner of a modal dialog they showed) and its process. The service send
 the same process (a copy or conflict dialog, a modal dialog), never another window of the same kind (another folder
 window). When the bound window closed, or its handle now belongs to another process, the op answers
 `not-found: bound window <id> of <app> is gone`: a read is asked again without `bind` and binds the window it
-finds, an action fails, so keys and clicks never go to a window nobody looked at. `open_app` with a file drops the
-app's binding (the new window is the one to bind), and so does a quit. Helpers without binding (macOS, older Windows
-helpers) send no `bound`, and nothing changes for them.
+finds, an action fails, so keys and clicks never go to a window nobody looked at.
+
+The same reads also list `windows`: the app windows of the bound window's kind (class) in any process of the app,
+front first, each `{window, pid}`. When the run's own action opened another window of that kind (Ctrl+N, "open in new
+window", a message opened in its own window), the first read after it follows the front one if it was not in the list
+the last read before the action saw; the header line of that read says the run is now in a new window. A window that
+was open before the action (another folder window the user brought forward) never takes the binding.
+
+Bindings belong to one run: the MCP session that asked, or one built-in agent run (`Runtime.run`'s `scope`), so a new
+task starts unbound and two runs never clear each other's bindings. One left unused for 10 minutes is dropped.
+`open_app` with a file, or brought to the front (`Start-Process`, which gives multi-window apps a new window), drops the
+run's binding for that app; without either it does nothing on Windows (`src/platform/win32.js`), so the binding stays.
+A quit drops it too. Helpers without binding (macOS, older Windows helpers) send no `bound`, and nothing changes for them.
 
 ## Operations
 

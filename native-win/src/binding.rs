@@ -19,9 +19,23 @@ pub fn shows_instead(bound_class: &str, front_class: &str, front_minimized: bool
     !front_minimized && bound_class != front_class
 }
 
+/// The app windows a read lists (`windows`), front first: those of the bound window's kind (class)
+/// in any process of the app. The service follows the front one after its own action opened it
+/// (src/executor/native/bind.js); a dialog or progress window is of another kind and never listed.
+/// `wins` is (id, pid, class) in z-order.
+pub fn same_kind<'a>(wins: impl IntoIterator<Item = (i64, u32, &'a str)>, class: &str, is_app: impl Fn(u32) -> bool) -> Vec<(i64, u32)> {
+    wins.into_iter().filter(|(_, pid, c)| *c == class && is_app(*pid)).map(|(id, pid, _)| (id, pid)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_list_windows_of_the_bound_kind_front_first() {
+        let z = [(9, 41, "CabinetWClass"), (8, 41, "OperationStatusWindow"), (7, 40, "CabinetWClass"), (6, 50, "Notepad")];
+        assert_eq!(same_kind(z, "CabinetWClass", |p| p == 40 || p == 41), vec![(9, 41), (7, 40)]);
+    }
 
     #[test]
     fn processes_with_the_frontmost_window_come_first() {

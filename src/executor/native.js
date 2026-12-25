@@ -11,7 +11,7 @@ import { AppNames } from "./native/apps.js";
 import { scaleDown } from "./native/scale.js";
 import { Quits } from "./native/quits.js";
 import { replaceStale } from "./native/fresh.js";
-import { Bindings } from "./native/bind.js";
+import { Bindings, bindScope } from "./native/bind.js";
 import { platform } from "../platform/index.js";
 import { actionResult, fromHelperReply } from "../action-result.js";
 
@@ -80,7 +80,8 @@ export class NativeExecutor {
       return call(args);
     }
   }
-  unbind(app) { this.bindings.forget(app); } // a new window of app was opened: the next read binds it
+  // A new window of app was opened (by open_app with a file): the next read of that run binds it.
+  unbind(app, scope) { if (scope === undefined) this.bindings.forget(app); else bindScope.run(scope, () => this.bindings.forget(app)); }
 
   // Throws when app was quit lately and is still not running, instead of letting the helper start it.
   notQuit(app) { return this.quits.check(app, async () => (await this.client.call("pid", { app: await this.names.resolve(app) }, { timeoutMs: 3000 })).pid); }

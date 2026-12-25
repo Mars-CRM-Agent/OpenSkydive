@@ -255,3 +255,16 @@ fn launch_and_wait(q: &AppQuery) -> Result<Option<ResolvedApp>, OpError> {
         }
     })
 }
+
+/// Top-level app windows of `bound`'s class in processes of `image`, front first (binding::same_kind).
+pub fn same_kind_windows(bound: HWND, image: &str) -> Vec<(i64, u32)> {
+    let pids: std::collections::HashSet<u32> =
+        processes().into_iter().filter(|(_, i)| i.eq_ignore_ascii_case(image)).map(|(p, _)| p).collect();
+    let class = geom::class_name(bound);
+    let wins: Vec<(i64, u32, String)> = geom::top_windows()
+        .into_iter()
+        .filter(|&h| geom::is_app_window(h))
+        .map(|h| (geom::hwnd_id(h), geom::owner_pid(h), geom::class_name(h)))
+        .collect();
+    binding::same_kind(wins.iter().map(|(i, p, c)| (*i, *p, c.as_str())), &class, |p| pids.contains(&p))
+}
