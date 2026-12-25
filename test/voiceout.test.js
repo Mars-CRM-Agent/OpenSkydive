@@ -178,3 +178,14 @@ test("an interruption while a fill-in is in flight drops its late audio instead 
   assert.equal(v.fill("r1", 1, "LATE"), false);
   assert.deepEqual(cast.filter((e) => e.audio), []);
 });
+
+test("a spoken brain's rule 7 gives the not-done marker per language, so no English marker is said in Chinese", async () => {
+  const { spokenBase } = await import("../src/agent/voiceout.js");
+  const { systemPromptFor } = await import("../src/agent/tools.js");
+  const base = systemPromptFor("darwin");
+  assert.ok(base.includes('start that answer with "NOT DONE:"'));
+  const spoken = spokenBase(base);
+  assert.ok(spoken.includes('start that answer with "未完成：" in Chinese or "NOT DONE:" in English'));
+  assert.ok(!spoken.includes('start that answer with "NOT DONE:"'));
+  assert.equal(spokenBase(undefined), "");
+});
