@@ -10,6 +10,7 @@ const JXA = `ObjC.import('AppKit'); ObjC.import('ApplicationServices');
 const str = (v) => (v && !v.isNil() ? String(ObjC.unwrap(v) || '') : '');
 function attr(el, name) { const r = Ref(); return $.AXUIElementCopyAttributeValue(el, $(name), r) === 0 ? r[0] : null; }
 const yes = (v) => { try { return v ? Boolean(ObjC.unwrap(ObjC.castRefToObject(v))) : false; } catch (e) { return false; } };
+const on = $.NSNumber.numberWithBool(true), off = $.NSNumber.numberWithBool(false); // $.kCFBooleanTrue from JXA is refused as an illegal argument (-25201)
 function run(argv) {
   $.NSRunLoop.currentRunLoop.runModeBeforeDate($.NSDefaultRunLoopMode, $.NSDate.date);
   const mode = argv[0], want = argv[1].toLowerCase(), all = $.NSWorkspace.sharedWorkspace.runningApplications; let app = null;
@@ -22,18 +23,14 @@ function run(argv) {
   if (list) { const W = ObjC.castRefToObject(list); for (let i = 0; i < W.count; i++) { const w = W.objectAtIndex(i); wins.push({ w, min: yes(attr(w, 'AXMinimized')), full: yes(attr(w, 'AXFullScreen')) }); } }
   if (mode === 'raise') {
     if (Boolean(app.hidden)) app.unhide;
-    if (wins.length && wins.every((x) => x.min)) { $.AXUIElementSetAttributeValue(wins[0].w, $('AXMinimized'), $.kCFBooleanFalse); wins[0].min = false; }
-    $.AXUIElementSetAttributeValue(ax, $('AXFrontmost'), $.kCFBooleanTrue);
+    if (wins.length && wins.every((x) => x.min)) { $.AXUIElementSetAttributeValue(wins[0].w, $('AXMinimized'), off); wins[0].min = false; }
+    $.AXUIElementSetAttributeValue(ax, $('AXFrontmost'), on);
     const top = wins.find((x) => !x.min); if (top) $.AXUIElementPerformAction(top.w, $('AXRaise'));
     app.activateWithOptions(3);
   }
-  if (mode === 'unfull') for (const x of wins) if (x.full) $.AXUIElementSetAttributeValue(x.w, $('AXFullScreen'), $.kCFBooleanFalse);
-  let set;
-  if (mode === 'full') {
-    const top = wins.find((x) => !x.min);
-    if (top && !top.full) set = Number($.AXUIElementSetAttributeValue(top.w, $('AXFullScreen'), $.kCFBooleanTrue));
-    if (set) { const b = attr(top.w, 'AXFullScreenButton'); set = b ? 'button ' + Number($.AXUIElementPerformAction(b, $('AXPress'))) : 'refused ' + set; } // the window's own green button
-  }
+  if (mode === 'unfull') for (const x of wins) if (x.full) $.AXUIElementSetAttributeValue(x.w, $('AXFullScreen'), off);
+  const top = wins.find((x) => !x.min);
+  const set = mode === 'full' && top && !top.full ? Number($.AXUIElementSetAttributeValue(top.w, $('AXFullScreen'), on)) : undefined;
   const cg = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0))) || [];
   const onscreen = cg.filter((w) => w.kCGWindowOwnerPID === pid && w.kCGWindowLayer === 0 && w.kCGWindowAlpha > 0 && w.kCGWindowBounds.Width > 60 && w.kCGWindowBounds.Height > 60).length;
   return JSON.stringify({ running: true, front: frontId.toLowerCase() === want, frontId, frontName, hidden: Boolean(app.hidden), windows: wins.length, minimized: wins.filter((x) => x.min).length, onscreen, full: wins.some((x) => x.full), set });
