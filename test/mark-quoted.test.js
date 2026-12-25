@@ -42,6 +42,19 @@ test("the one mark takes the words named; its own printed words stand; other dra
   assert.equal(on([{ x: 700, y: 400, text: "42" }], "在屏幕上标注第三题的答案")[0].note, undefined, "an answer may still take its blank");
 });
 
+test("the sentence named, sent as words of its own, is the mark; a box drawn as one stroke is that box", () => {
+  const said = "在屏幕上给写着记得带水壶的旁边标注几个字，这里要注意", on = (items) => quotedItems(items, { said, lines });
+  const twice = on([{ type: "check", text: "记得带水壶，中午不下山", x: 250, y: 260 }, { type: "text", text: "这里要注意", x: 350, y: 260 }]);
+  assert.deepEqual(twice.map((it) => [it.type, it.text]), [["underline", "记得带水壶，中午不下山"], ["text", "这里要注意"]]);
+  assert.deepEqual(twice[0].from, [280, 178]);
+  // Words that hold the named ones and are printed nowhere are a note.
+  assert.equal(on([{ type: "text", text: "记得带水壶，山上没有水", x: 600, y: 160 }, { type: "text", text: "这里要注意", x: 350, y: 260 }])[0].type, "text");
+  const note = { type: "text", text: "这里要注意", x: 385, y: 284 }, round = [[330, 284], [380, 284], [380, 300], [330, 300], [330, 284]];
+  assert.deepEqual(on([{ type: "polyline", points: round }, note]).map((it) => [it.type, it.text]), [["rect", "记得带水壶"], ["text", "这里要注意"]]);
+  assert.equal(on([{ type: "polyline", points: round.slice(0, 4), closed: true }, note])[0].type, "rect");
+  assert.equal(on([{ type: "polyline", points: [[330, 284], [380, 300], [330, 300], [360, 270], [330, 284]] }, note])[0].type, "polyline");
+});
+
 // 1280x720: chat rows, and on the left a filled square whose lower edge reads like a blank.
 const png = (rows = CHAT) => {
   const width = 1280, height = 720, data = Buffer.alloc(width * height * 4, 245), set = (x, y, c) => { const i = (y * width + x) * 4; [data[i], data[i + 1], data[i + 2]] = c; };

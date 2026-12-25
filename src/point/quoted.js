@@ -1,6 +1,7 @@
 // The printed words a request names ("在屏幕上把写着周六早上集合的那条消息框出来"). The user read them off the page, so where
 // they are printed is where the mark goes: a planner that saw the page still put one line under the message below it and
 // a note far from it (Windows, 2026-12-25). lines: the look's print, [{tokens: [[text, x, y, w, h], ...]}].
+import { KINDS } from "./board.js";
 import { numberedLine, onLine } from "./numbered.js";
 import { marksPage, wantsStroke } from "./page-mark.js";
 import { findText } from "./snap.js";
@@ -70,7 +71,8 @@ const TONGUE = /[英日韩韓法德俄中][文语語]|翻译|翻譯|\b(?:transla
 export const askedKind = (said) => { const k = KIND.filter(([, re]) => re.test(said)); return k.length === 1 ? k[0][0] : null; };
 const POINTS = /指向|指到|指着|指著|连到|連到|\bpoint/i; // "a line pointing to it" may well be an arrow
 const WRITES = /写(?!着)|寫(?!著)|字|标注|標註|注释|註釋|分析|说明|說明|解释|解釋|\b(?:write|label|note|text|word|caption|explain|name)/i;
-const isText = (it) => !!it && (it.type === "text" || (it.type == null && it.text != null));
+// board.js writes the text of a kind it does not know ("check") as text.
+const isText = (it) => !!it && (it.type === "text" || (it.text != null && !KINDS.includes(it.type)));
 // Letters only, for "is this the same words".
 const same = (t) => spell(String(t ?? "")).map((c) => c[0]).join("");
 // The part of a's letters that b has too, in any order.
@@ -81,8 +83,10 @@ const markOf = (kind, text, b, rest = {}) => (kind === "circle" ? { ...rest, typ
 // note drawn alone stands beside them. at(text): the words' box in the items' space.
 function onQuoted(items, text, at, said) {
   const kind = askedKind(said);
-  // The marked words written as a note beside the real one: they are the mark.
-  const copy = items.length > 1 && items.every(isText) ? items.findIndex((it) => it.q == null && same(it.text).length > 4 && same(text).includes(same(it.text))) : -1;
+  // The marked words written as a note beside the real one: they are the mark. So is the whole printed sentence the named
+  // words are part of: a "check" with that text wrote the message again next to itself (macOS, 2026-12-26).
+  const again = (t) => same(t).length > 4 && (same(text).includes(same(t)) || (same(text) && same(t).includes(same(text)) && !!at(t)));
+  const copy = items.length > 1 && items.every(isText) ? items.findIndex((it) => it.q == null && again(it.text)) : -1;
   if (copy >= 0) items = items.map((it, i) => (i === copy ? markOf(kind, it.text, at(it.text) ?? at(text)) : it));
   const strokes = items.filter((it) => STROKES.includes(it?.type) && it.on !== "axes"), notes = items.filter(isText);
   if (strokes.length === 1 && strokes.length + notes.length === items.length) {
@@ -108,6 +112,17 @@ function onQuoted(items, text, at, said) {
   if (!b) return items;
   // The words alone were sent back for the mark they are about, a model's turn each time (macOS, 2026-12-26).
   return [{ ...notes[0], type: "text", x: b.x + b.w, y: b.y, free: true, note: true }, ...(text && wantsStroke(said) ? [markOf(kind ?? "underline", text, b, notes[0].color ? { color: notes[0].color } : {})] : [])];
+}
+
+// A box drawn as one stroke is that box: it stayed a small frame beside the message it was about (macOS, 2026-12-26).
+function frame(it) {
+  const p = it?.type === "polyline" && it.on !== "axes" && Array.isArray(it.points) ? it.points : [], near = (a, b) => Math.abs(a - b) <= 4;
+  if (!(p.length === 5 && near(p[0][0], p[4][0]) && near(p[0][1], p[4][1])) && !(p.length === 4 && it.closed)) return it;
+  const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  const corners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+  if (w < 9 || h < 9 || !corners.every((c) => p.some((q) => near(q[0], c[0]) && near(q[1], c[1])))) return it;
+  const { points, closed, ...rest } = it;
+  return { ...rest, type: "rect", x, y, w, h };
 }
 
 // A mark's own label that only names the thing ("the red balloon") was not asked for: it was written on the page, far from
@@ -136,6 +151,7 @@ function kindOnThing(list, said, tall) {
  */
 export function quotedItems(items, { said, lines, win = null, toX = (v) => v, toY = toX } = {}) {
   if (!Array.isArray(items) || !marksPage(said)) return items;
+  items = items.map(frame);
   let list = ANSWERS.test(said) ? items : items.map((it) => (isText(it) && it.q == null && it.on !== "axes" ? { ...it, note: true } : it));
   // The user said the words to write and only the mark came: they are written, not asked for again.
   const given = givenWords(said), mark = list.findIndex((it) => STROKES.includes(it?.type) && it.on !== "axes");
