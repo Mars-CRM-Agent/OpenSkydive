@@ -27,6 +27,13 @@ test("macOS: Stop and Esc end voice and the task together", () => {
   assert.match(body(src(`${MAC}HUDController.swift`), "private func escape()"), /model\.stop\(\)/);
 });
 
+test("Stop button during a run stops the run and voice, also while the bar listens to steer it", () => {
+  const mac = body(src(`${MAC}HUDView.swift`), "@ViewBuilder private var controls: some View {");
+  assert.match(mac, /^[^]*?if model\.phase == \.running \{\s*stopButton\(action: model\.stop\)/);
+  const win = src(`${WIN}HudView.cs`);
+  assert.match(win, /if \(model\.Phase == HudPhase\.Running\) model\.Stop\(\);\s*else if \(model\.IsListening\) model\.ToggleListening\(\);/);
+});
+
 test("macOS: closing the bar always stops listening, also during a run", () => {
   const close = body(src(`${MAC}HUDController.swift`), "private func close()");
   assert.match(close, /if model\.isListening \{ model\.endVoice\(send: false\) \}/);

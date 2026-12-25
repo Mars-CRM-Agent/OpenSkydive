@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+// Manual ways out on macOS, pressed for real (keys.swift): the Stop button, Esc, the stop hotkey, the status menu's
+// Stop, collapsing the bar (the launcher hotkey) and the voice key, in three states:
+//   listening   the bar summoned with its hotkey, voice mode on the real microphone, no task;
+//   running     a typed task runs, the bar collapsed into RunBadge (no voice);
+//   steering    a task runs and the bar is summoned again, listening (to steer it by voice).
+// Per press: the copy's microphone input (CoreAudio, per process: bar.swift), the system's privacy indicators in the
+// menu bar (Window Server "StatusIndicator" windows: shown while any microphone or screen capture runs), the run's
+// last status in the service log, the copy's floating windows (bar 600 pt wide, RunBadge 400 pt), and whether the
+// bar opens and listens again at once. The copy uses the test Mac's running service, as an installed app does.
+// The test copy gets its own launcher, stop and voice keys, so the test Mac's installed OpenSkydive ignores them.
+//   node bench/voice-exit/manual.js --app <OpenSkydive.app> --bar <bar> --keys <keys> --label after --reps 1 --out r.json
+import { execFileSync, spawn } from "node:child_process";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
+const app = arg("app"), bar = arg("bar"), keys = arg("keys"), label = arg("label", "run"), out = arg("out");
+const reps = Number(arg("reps", 1)), only = arg("cases")?.split(",");
+const LOG = join(homedir(), ".local/state/openskydive/openskydive.log");
+const TASK = "打开计算器，算一加二加三一直加到二十";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sh = (cmd, a) => { try { return execFileSync(cmd, a, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return ""; } };
+const hex = (o) => `<${Buffer.from(JSON.stringify(o)).toString("hex")}>`;
+// Carbon modifiers: control 4096 | option 2048 | shift 512; CGEvent flags for the same chord: 0xE0000.
+const LAUNCHER = ["key", "37", String(0xe0000)], STOPKEY = ["key", "40", String(0xe0000)], VOICEKEY = ["mod", "61", String(0x80040)];
+const press = (a) => sh(keys, a);
+
+const CONTROLS = {
+  button: (pid, state) => press(["click", pid, state === "running" ? "Stop" : "Stop voice mode"]), // RunBadge's, or the listening bar's
+  esc: () => press(["key", "53"]),
+  stopkey: () => press(STOPKEY),
+  menu: (pid) => press(["menu", pid, "Stop"]),
+  collapse: () => press(LAUNCHER),
+  voicekey: () => press(VOICEKEY),
+};
+// Not applicable, with the reason: running has the bar collapsed (no key window for Esc, nothing to collapse).
+const NA = { "running/esc": "the bar is collapsed into RunBadge, so no OpenSkydive window takes Esc", "running/collapse": "the bar is already collapsed into RunBadge" };
+// The bar after the press, by design: collapsing hides it; every stop leaves it as it was (open, or collapsed).
+const barAfter = (state, control) => (control === "collapse" ? false : state !== "running");
+
+const appPid = () => sh("pgrep", ["-f", `${app}/Contents/MacOS/OpenSkydive`]).split("\n")[0] || null;
+const svcPid = () => sh("lsof", ["-nP", "-iTCP:18790", "-sTCP:LISTEN", "-t"]).split("\n")[0] || null;
+const indicators = () => sh(keys, ["windows"]).split("\n").filter((l) => /^Window Server .*StatusIndicator/.test(l)).length;
+const logSince = (offset, svc) => readFileSync(LOG).subarray(offset).toString("utf8").split("\n").filter((l) => l.split(" ")[1] === svc);
+const runOf = (lines) => { let id = null, last = null; for (const l of lines) { const m = / agent ([0-9a-f-]{36}) status (\w+)/.exec(l); if (m) { id = m[1]; last = { s: m[2], t: Date.parse(l.split(" ")[0]) }; } } return { id, last }; };
+async function until(fn, ms, step = 100) { const end = Date.now() + ms; while (Date.now() < end) { const v = fn(); if (v) return v; await sleep(step); } return fn(); }
+
+async function one(state, control, rep) {
+  sh("osascript", ["-e", 'if application "Calculator" is running then quit application "Calculator"']);
+  sh("open", ["-g", "-a", "Calculator"]);
+  await sleep(1000);
+  const svc = svcPid(), offset = statSync(LOG).size;
+  const args = ["-launcherHotkey", hex({ keyCode: 37, modifiers: 6656 }), "-stopHotkey", hex({ keyCode: 40, modifiers: 6656 }), "-voiceKey", "rightOption",
+    "-listenOnOpen", "YES", "-speechEngine", "mars", "-speakReplies", "NO", ...(state === "listening" ? [] : ["--run", TASK])];
+  execFileSync("open", ["-n", "-g", "--env", "OPENSKYDIVE_UPDATE_FEED=http://127.0.0.1:9/none", app, "--args", ...args]);
+  const pid = await until(appPid, 10000);
+  const watch = [];
+  const w = spawn(bar, [pid, "60"]);
+  w.stdout.on("data", (d) => String(d).split("\n").filter(Boolean).forEach((l) => { try { watch.push(JSON.parse(l)); } catch { /* partial */ } }));
+  const now = () => watch.at(-1) ?? { mic: false, windows: [] };
+  const r = { label, state, control, rep, pid };
+  if (state !== "listening") r.runStarted = !!(await until(() => /acting|thinking/.test(runOf(logSince(offset, svc)).last?.s ?? "") && runOf(logSince(offset, svc)), 25000));
+  else await sleep(2500);
+  if (state !== "running") { press(LAUNCHER); r.listening = !!(await until(() => now().mic, 6000)); }
+  r.before = { mic: now().mic, indicators: indicators(), windows: now().windows.map((x) => x.w) };
+  const t = Date.now();
+  r.pressed = CONTROLS[control](pid, state);
+  const micOff = r.before.mic ? await until(() => watch.find((x) => x.t >= t && !x.mic), 4000) : { t };
+  r.micOffMs = micOff ? micOff.t - t : null;
+  await sleep(6000); // the screen-capture indicator lingers 4 s after the run's last reset (ShareIndicator.linger)
+  const lines = logSince(offset, svc), run = runOf(lines);
+  r.after = { mic: now().mic, micEver: watch.some((x) => x.t > t + 1500 && x.mic), indicators: indicators(), windows: now().windows.map((x) => x.w) };
+  r.run = state === "listening" ? null : { id: run.id, last: run.last?.s, endMs: run.last && /stopped|done|error/.test(run.last.s) ? run.last.t - t : null };
+  r.bar = r.after.windows.includes(600);
+  // Opens again at once: the launcher brings the bar back (when hidden) and it listens.
+  if (!r.bar) press(LAUNCHER); else if (!now().mic) press(VOICEKEY);
+  r.reopened = !!(await until(() => now().mic, 6000));
+  press(STOPKEY);
+  await sleep(800);
+  w.kill();
+  const runStill = state !== "listening" && run.id && !/stopped|done|error/.test(runOf(logSince(offset, svc)).last?.s ?? "");
+  if (runStill) await fetch("http://127.0.0.1:18790/agent/stop", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ run_id: run.id }) }).catch(() => {});
+  sh("kill", ["-TERM", pid]);
+  await until(() => !appPid(), 10000);
+  r.residue = appPid() || sh("pgrep", ["-f", `${app}/Contents/Helpers`]) || null;
+  if (r.residue) sh("pkill", ["-KILL", "-f", app]);
+  const runOk = state === "listening" ? true : control === "collapse" ? !/stopped|done|error/.test(run.last?.s ?? "") : run.last?.s === "stopped" && r.run.endMs != null && r.run.endMs < 4000;
+  r.ok = r.micOffMs != null && r.micOffMs < 1500 && !r.after.micEver && runOk && r.bar === barAfter(state, control) && (control === "collapse" && state !== "listening" || r.after.indicators === 0) && r.reopened && !r.residue
+    && (state === "running" || r.listening);
+  r.log = lines.filter((l) => /status|voice:/.test(l)).map((l) => l.slice(11, 23) + l.slice(29, 140));
+  return r;
+}
+
+const results = [];
+for (let rep = 1; rep <= reps; rep++) for (const state of ["listening", "running", "steering"]) for (const control of Object.keys(CONTROLS)) {
+  const id = `${state}/${control}`;
+  if (only && !only.includes(id)) continue;
+  if (NA[id]) { if (rep === 1) results.push({ label, state, control, na: NA[id] }); continue; }
+  const r = await one(state, control, rep);
+  results.push(r);
+  console.error(`${label} ${id} #${rep}: ${r.ok ? "PASS" : "FAIL"} mic-off ${r.micOffMs ?? "-"} ms, run ${r.run?.last ?? "-"} ${r.run?.endMs ?? ""}, bar ${r.bar}, ind ${r.before.indicators}->${r.after.indicators}, reopen ${r.reopened}${r.residue ? " RESIDUE" : ""} | ${r.pressed}`);
+  if (out) writeFileSync(out, JSON.stringify(results, null, 2));
+}

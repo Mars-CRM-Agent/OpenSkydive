@@ -175,7 +175,9 @@ public sealed partial class HudView : Grid
         actionBtn.Content = btnVisual;
         actionBtn.Click += (_, _) =>
         {
-            if (model.IsListening) model.ToggleListening();
+            // During a run the button stops it and voice together, also when the bar listens to steer it.
+            if (model.Phase == HudPhase.Running) model.Stop();
+            else if (model.IsListening) model.ToggleListening();
             else if (model.IsBusy) model.Stop();
             else model.ToggleListening();
         };
