@@ -101,7 +101,7 @@ public sealed partial class HudWindow : IDisposable
             companion.Follow(id, agent, pt, line);
             // Any agent's step, the bar's own or another client's: the result card must not cover where it acts.
             if (pt is { } at) outputFloat.Dodge(at);
-            if (Model.Phase == HudPhase.Running && !id.StartsWith("mcp:", StringComparison.Ordinal))
+            if (Model.Phase == HudPhase.Running && !id.StartsWith("mcp:", StringComparison.Ordinal) && !SideTasks.IsSide(id))
             {
                 board.Remove(id);
                 if (pt is { } p) outputFloat.Follow(p);
@@ -109,6 +109,7 @@ public sealed partial class HudWindow : IDisposable
             else board.Step(id, agent, line);
         };
         Model.RunStarted += () => { if (!Model.IsListening) { HideForRun(); runBadge.Sync(running: true); } };
+        Model.SideEnded += (id, ok, text) => board.End(id, ok, text);
         Model.RunEnded += id => { if (id is not null) companion.Dismiss(id, 1.8); };
         window.Activated += (_, e) => OnActivated(e);
     }

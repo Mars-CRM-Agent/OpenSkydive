@@ -207,7 +207,7 @@ public sealed partial class HudView
         host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         host.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var icon = active ? OutputCard.CreateSparkleGlyph() : OutputCard.CreateCheckCircleGlyph();
+        var icon = active ? OutputCard.CreateSparkleGlyph() : item.Failed ? new FontIcon { Glyph = "\uE7BA", FontSize = 16, Foreground = new SolidColorBrush(Colors.White) } : OutputCard.CreateCheckCircleGlyph();
         var agent = new TextBlock
         {
             Text = item.Agent,
@@ -251,7 +251,7 @@ public sealed partial class HudView
     static string TaskElapsed(TaskBoard.Item item, DateTime now)
     {
         var secs = Math.Max(1, (int)(now - item.Updated).TotalSeconds);
-        return item.IsActive(now) ? (secs >= 60 ? $"{secs / 60}m {secs % 60}s" : $"{secs}s") : Loc.T("Bar_Done");
+        return item.IsActive(now) ? (secs >= 60 ? $"{secs / 60}m {secs % 60}s" : $"{secs}s") : Loc.T(item.Failed ? "Bar_Failed" : "Bar_Done");
     }
 
     static Grid MakePill(string glyph, string text, double maxWidth = 280) =>
