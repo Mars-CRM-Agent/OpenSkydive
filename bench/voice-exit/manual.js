@@ -5,8 +5,10 @@
 //   running     a typed task runs, the bar collapsed into RunBadge (no voice);
 //   steering    a task runs and the bar is summoned again, listening (to steer it by voice).
 // Per press: the copy's microphone input (CoreAudio, per process: bar.swift), the system's privacy indicators in the
-// menu bar (Window Server "StatusIndicator" windows: shown while any microphone or screen capture runs), the run's
-// last status in the service log, the copy's floating windows (bar 600 pt wide, RunBadge 400 pt), and whether the
+// menu bar (Window Server "StatusIndicator" windows: shown while any microphone or screen capture runs; compared with
+// the count before the copy started), the run's last status and any tool call after it in the service log (a tool
+// call is what drives the window share), the copy's floating windows (the bar 600-670 pt wide by display, RunBadge
+// about 400-450), and whether the
 // bar opens and listens again at once. The copy uses the test Mac's running service, as an installed app does.
 // The test copy gets its own launcher, stop and voice keys, so the test Mac's installed OpenSkydive ignores them.
 //   node bench/voice-exit/manual.js --app <OpenSkydive.app> --bar <bar> --keys <keys> --label after --reps 1 --out r.json
@@ -19,7 +21,8 @@ const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ?
 const app = arg("app"), bar = arg("bar"), keys = arg("keys"), label = arg("label", "run"), out = arg("out");
 const reps = Number(arg("reps", 1)), only = arg("cases")?.split(",");
 const LOG = join(homedir(), ".local/state/openskydive/openskydive.log");
-const TASK = "打开计算器，算一加二加三一直加到二十";
+let taskN = 20; // a new sum each case: the same words again are a repeat the agent may answer from memory
+const task = () => `打开计算器，算一加二加三一直加到${taskN++}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sh = (cmd, a) => { try { return execFileSync(cmd, a, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return ""; } };
 const hex = (o) => `<${Buffer.from(JSON.stringify(o)).toString("hex")}>`;
@@ -51,29 +54,32 @@ async function one(state, control, rep) {
   sh("osascript", ["-e", 'if application "Calculator" is running then quit application "Calculator"']);
   sh("open", ["-g", "-a", "Calculator"]);
   await sleep(1000);
-  const svc = svcPid(), offset = statSync(LOG).size;
+  const svc = svcPid(), offset = statSync(LOG).size, baseline = indicators();
   const args = ["-launcherHotkey", hex({ keyCode: 37, modifiers: 6656 }), "-stopHotkey", hex({ keyCode: 40, modifiers: 6656 }), "-voiceKey", "rightOption",
-    "-listenOnOpen", "YES", "-speechEngine", "mars", "-speakReplies", "NO", ...(state === "listening" ? [] : ["--run", TASK])];
+    "-listenOnOpen", "YES", "-speechEngine", "mars", "-speakReplies", "NO", ...(state === "listening" ? [] : ["--run", task()])];
   execFileSync("open", ["-n", "-g", "--env", "OPENSKYDIVE_UPDATE_FEED=http://127.0.0.1:9/none", app, "--args", ...args]);
   const pid = await until(appPid, 10000);
   const watch = [];
   const w = spawn(bar, [pid, "60"]);
   w.stdout.on("data", (d) => String(d).split("\n").filter(Boolean).forEach((l) => { try { watch.push(JSON.parse(l)); } catch { /* partial */ } }));
   const now = () => watch.at(-1) ?? { mic: false, windows: [] };
-  const r = { label, state, control, rep, pid };
+  const r = { label, state, control, rep, pid, baseline };
   if (state !== "listening") r.runStarted = !!(await until(() => /acting|thinking/.test(runOf(logSince(offset, svc)).last?.s ?? "") && runOf(logSince(offset, svc)), 25000));
   else await sleep(2500);
   if (state !== "running") { press(LAUNCHER); r.listening = !!(await until(() => now().mic, 6000)); }
   r.before = { mic: now().mic, indicators: indicators(), windows: now().windows.map((x) => x.w) };
-  const t = Date.now();
+  const t0 = Date.now();
   r.pressed = CONTROLS[control](pid, state);
-  const micOff = r.before.mic ? await until(() => watch.find((x) => x.t >= t && !x.mic), 4000) : { t };
-  r.micOffMs = micOff ? micOff.t - t : null;
+  const t = Date.now(); r.pressMs = t - t0; // finding a button or menu item through AX takes up to ~2 s: timed from the press
+  const micOff = r.before.mic ? await until(() => watch.find((x) => x.t >= t0 && !x.mic), 4000) : { t };
+  r.micOffMs = micOff ? Math.max(0, micOff.t - t) : null;
   await sleep(6000); // the screen-capture indicator lingers 4 s after the run's last reset (ShareIndicator.linger)
   const lines = logSince(offset, svc), run = runOf(lines);
   r.after = { mic: now().mic, micEver: watch.some((x) => x.t > t + 1500 && x.mic), indicators: indicators(), windows: now().windows.map((x) => x.w) };
-  r.run = state === "listening" ? null : { id: run.id, last: run.last?.s, endMs: run.last && /stopped|done|error/.test(run.last.s) ? run.last.t - t : null };
-  r.bar = r.after.windows.includes(600);
+  const ended = run.last && /stopped|done|error/.test(run.last.s);
+  const toolsAfter = ended ? lines.filter((l) => / tool started /.test(l) && Date.parse(l.split(" ")[0]) > run.last.t).length : null;
+  r.run = state === "listening" ? null : { id: run.id, last: run.last?.s, endMs: ended ? run.last.t - t : null, toolsAfter };
+  r.bar = r.after.windows.some((w) => w >= 500);
   // Opens again at once: the launcher brings the bar back (when hidden) and it listens.
   if (!r.bar) press(LAUNCHER); else if (!now().mic) press(VOICEKEY);
   r.reopened = !!(await until(() => now().mic, 6000));
@@ -86,8 +92,9 @@ async function one(state, control, rep) {
   await until(() => !appPid(), 10000);
   r.residue = appPid() || sh("pgrep", ["-f", `${app}/Contents/Helpers`]) || null;
   if (r.residue) sh("pkill", ["-KILL", "-f", app]);
-  const runOk = state === "listening" ? true : control === "collapse" ? !/stopped|done|error/.test(run.last?.s ?? "") : run.last?.s === "stopped" && r.run.endMs != null && r.run.endMs < 4000;
-  r.ok = r.micOffMs != null && r.micOffMs < 1500 && !r.after.micEver && runOk && r.bar === barAfter(state, control) && (control === "collapse" && state !== "listening" || r.after.indicators === 0) && r.reopened && !r.residue
+  const runOk = state === "listening" ? true : control === "collapse" ? !/stopped|done|error/.test(run.last?.s ?? "") : run.last?.s === "stopped" && r.run.endMs != null && r.run.endMs < 4000 && toolsAfter === 0;
+  r.valid = state === "listening" || (r.runStarted && !(run.last && run.last.t < t0 && /done|error/.test(run.last.s))); // the run was still going at the press
+  r.ok = r.micOffMs != null && r.micOffMs < 1500 && !r.after.micEver && runOk && r.bar === barAfter(state, control) && (control === "collapse" && state !== "listening" || r.after.indicators <= baseline) && r.reopened && !r.residue
     && (state === "running" || r.listening);
   r.log = lines.filter((l) => /status|voice:/.test(l)).map((l) => l.slice(11, 23) + l.slice(29, 140));
   return r;
@@ -98,8 +105,9 @@ for (let rep = 1; rep <= reps; rep++) for (const state of ["listening", "running
   const id = `${state}/${control}`;
   if (only && !only.includes(id)) continue;
   if (NA[id]) { if (rep === 1) results.push({ label, state, control, na: NA[id] }); continue; }
-  const r = await one(state, control, rep);
+  let r = await one(state, control, rep);
+  if (!r.valid) r = await one(state, control, rep); // the run had ended before the press: once more
   results.push(r);
-  console.error(`${label} ${id} #${rep}: ${r.ok ? "PASS" : "FAIL"} mic-off ${r.micOffMs ?? "-"} ms, run ${r.run?.last ?? "-"} ${r.run?.endMs ?? ""}, bar ${r.bar}, ind ${r.before.indicators}->${r.after.indicators}, reopen ${r.reopened}${r.residue ? " RESIDUE" : ""} | ${r.pressed}`);
+  console.error(`${label} ${id} #${rep}: ${!r.valid ? "INVALID" : r.ok ? "PASS" : "FAIL"} mic-off ${r.micOffMs ?? "-"} ms, run ${r.run?.last ?? "-"} ${r.run?.endMs ?? ""}, tools-after ${r.run?.toolsAfter ?? "-"}, bar ${r.bar}, ind ${r.baseline}/${r.before.indicators}->${r.after.indicators}, reopen ${r.reopened}${r.residue ? " RESIDUE" : ""} | ${r.pressed}`);
   if (out) writeFileSync(out, JSON.stringify(results, null, 2));
 }

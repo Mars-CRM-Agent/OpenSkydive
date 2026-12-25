@@ -8,14 +8,15 @@
 # native-win capture.rs, so no tool call after the stop means no capture), and whether the bar opens and listens again.
 # Run it on the ROG inside win-lock, as an interactive process; the copy gets its own keys, so the installed app's
 # Ctrl+Alt+Space, Ctrl+Alt+Esc and Left Alt stay out of it.
-#   powershell -File win-manual.ps1 -Checkout C:\src\osd-exit -Out r.json [-Reps 1] [-Cases running/stopkey,...]
+# -StubPlanner runs the tasks on stub-planner.js instead of the account's model, for a machine with no signed-in account.
+#   powershell -File win-manual.ps1 -Checkout C:\src\osd-exit -Out r.json [-Reps 1] [-Cases running/stopkey,...] [-StubPlanner]
 param([Parameter(Mandatory)] [string] $Checkout, [Parameter(Mandatory)] [string] $Out, [string] $Label = "after",
-  [int] $Port = 18942, [int] $Reps = 1, [string] $Cases = "")
+  [int] $Port = 18942, [int] $Reps = 1, [string] $Cases = "", [switch] $StubPlanner)
 $ErrorActionPreference = "Stop"
-. (Join-Path $PSScriptRoot "winkeys.ps1")
+. (Join-Path $PSScriptRoot "winkeys.ps1"); . (Join-Path $PSScriptRoot "wins.ps1")
 $exe = Join-Path $Checkout "app-win\build\OpenSkydive.exe"
 $node = (Get-Command node.exe -ErrorAction Stop).Source
-$TASK = "打开计算器，算一加二加三一直加到二十"
+$script:taskN = 20 # a new sum each case: the same words again are a repeat the agent may answer from memory
 $work = Join-Path $env:TEMP "osd-manual-$Label"; Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 $svcDir = Join-Path $work "svc"; New-Item -ItemType Directory -Force $svcDir | Out-Null
 $svcLog = Join-Path $svcDir "openskydive.log"
@@ -29,6 +30,7 @@ function Healthy { try { Invoke-RestMethod "http://127.0.0.1:$Port/health" -Time
 function EnsureService {
   if (Healthy) { return }
   $env:OPENSKYDIVE_LOG_DIR = $svcDir
+  if ($StubPlanner -and -not $script:stub) { $script:stub = Use-StubPlanner $node ($Port + 1) $work }
   $script:service = Start-Process -FilePath $node -ArgumentList @("`"$Checkout\bin\openskydive.js`"", "serve", "--port", "$Port") -PassThru -WindowStyle Hidden
   for ($i = 0; $i -lt 120 -and -not (Healthy); $i++) { Start-Sleep -Milliseconds 500 }
 }
@@ -59,19 +61,24 @@ function One($state, $control, $rep) {
   [IO.File]::WriteAllText((Join-Path $appDir "app-settings.json"), ($prefs | ConvertTo-Json -Depth 20))
   $offset = (Get-Item $svcLog).Length
   $env:OPENSKYDIVE_LOG_DIR = $appDir; $env:OPENSKYDIVE_PORT = "$Port"; $env:OPENSKYDIVE_UPDATE_FEED = "http://127.0.0.1:9/none"
+  $env:OPENSKYDIVE_ALLOW_INJECTED_VOICE_KEY = "1" # the voice key ignores injected key events otherwise (VoiceKeyMonitor.cs)
   Remove-Item Env:OPENSKYDIVE_VOICE_FILE -ErrorAction SilentlyContinue
-  $argv = if ($state -eq "listening") { @("--allow-multiple", "--show", "voice-mode") } else { @("--allow-multiple", "--run", "`"$TASK`"") }
+  $argv = if ($state -eq "listening") { @("--allow-multiple", "--show", "voice-mode") } else { @("--allow-multiple", "--run", "`"打开计算器，算一加二加三一直加到$($script:taskN++)`"") }
   $app = Start-Process -FilePath $exe -ArgumentList $argv -PassThru
   $r = [ordered]@{ label = $Label; state = $state; control = $control; rep = $rep; pid = $app.Id }
-  if ($state -ne "listening") { $r.runStarted = [bool](Until { $x = RunState $offset; $x -and $x.s -match "acting|thinking" } 30000) }
-  else { Start-Sleep -Milliseconds 2500 }
-  if ($state -eq "steering") { Press-Launcher }
+  if ($state -ne "listening") {
+    $r.runStarted = [bool](Until { $x = RunState $offset; $x -and $x.s -match "acting|thinking|error|done" } 30000)
+    $first = RunState $offset; if ($first -and $first.s -eq "error") { $r.blocked = "the run ended at once: $((Since $offset | Select-String 'credits|sign' | Select-Object -First 1).Line)" }
+  }
+  else { Start-Sleep -Milliseconds 2500; Press-Launcher; Start-Sleep -Milliseconds 1200 } # hidden, then summoned (and focused) by its hotkey as a user does
+  if ($state -ne "running") { Press-Launcher }
   if ($state -ne "running") { $r.listening = [bool](Until { Mic-On $exe } 6000) }
   $r.before = @{ mic = (Mic-On $exe); windows = (Titles $app.Id) }
-  $t = Ms
+  $t0 = Ms
   $r.pressed = & $CONTROLS[$control] $app.Id $state
+  $t = Ms; $r.pressMs = $t - $t0 # finding a button through UIA takes time: timed from the press
   $off = Until { if (-not (Mic-On $exe)) { Ms } } 4000
-  $r.micOffMs = if ($r.before.mic) { if ($off) { $off - $t } else { $null } } else { 0 }
+  $r.micOffMs = if ($r.before.mic) { if ($off) { [Math]::Max(0, $off - $t) } else { $null } } else { 0 }
   $micAgain = $false; $end = (Ms) + 6000; while ((Ms) -lt $end) { if (Mic-On $exe) { $micAgain = $true }; Start-Sleep -Milliseconds 150 }
   $lines = Since $offset; $run = RunState $offset
   $final = if ($run -and $run.s -match "^(stopped|done|error)$") { $run } else { $null }
@@ -79,7 +86,7 @@ function One($state, $control, $rep) {
   $r.after = @{ mic = (Mic-On $exe); micAgain = $micAgain; windows = (Titles $app.Id) }
   $r.run = if ($state -eq "listening") { $null } else { @{ last = $run.s; endMs = $(if ($final) { $final.t - $t } else { $null }); toolsAfter = $toolsAfter } }
   $r.bar = $r.after.windows -contains "OpenSkydive Command Bar"
-  if (-not $r.bar) { Press-Launcher } elseif (-not (Mic-On $exe)) { Press-VoiceKey }
+  if ($r.bar) { Press-Launcher; Start-Sleep -Milliseconds 1200 }; Press-Launcher # summoned again: it listens at once
   $r.reopened = [bool](Until { Mic-On $exe } 6000)
   Press-Stop; Start-Sleep -Milliseconds 800
   if ($state -ne "listening" -and -not $final) { try { Invoke-RestMethod -Method Post "http://127.0.0.1:$Port/agent/stop" -Body "{}" -ContentType "application/json" | Out-Null } catch {} }
@@ -87,6 +94,7 @@ function One($state, $control, $rep) {
   Get-Process CalculatorApp -ErrorAction SilentlyContinue | Stop-Process -Force
   $barWanted = ($control -ne "collapse") -and ($state -ne "running")
   $runOk = if ($state -eq "listening") { $true } elseif ($control -eq "collapse") { -not $final } else { $final -and $final.s -eq "stopped" -and ($final.t - $t) -lt 4000 -and $toolsAfter -eq 0 }
+  $r.valid = ($state -eq "listening") -or ($r.runStarted -and -not ($final -and $final.t -lt $t0 -and $final.s -ne "stopped"))
   $r.ok = ($r.micOffMs -ne $null) -and ($r.micOffMs -lt 1500) -and -not $micAgain -and $runOk -and ($r.bar -eq $barWanted) -and $r.reopened -and ($state -eq "running" -or $r.listening)
   $r.log = @($lines | Where-Object { $_ -match "status|voice:|tool started|agent/stop" } | ForEach-Object { $_.Substring(11, [Math]::Min(150, $_.Length - 11)) })
   [pscustomobject]$r
@@ -97,8 +105,9 @@ foreach ($rep in 1..$Reps) { foreach ($state in "listening", "running", "steerin
   $id = "$state/$control"
   if ($Cases -and -not ($Cases.Split(",") -contains $id)) { continue }
   if ($NA[$id]) { if ($rep -eq 1) { $results += [pscustomobject]@{ label = $Label; state = $state; control = $control; na = $NA[$id] } }; continue }
-  $r = One $state $control $rep; $results += $r
-  Write-Host ("$Label $id #$rep : " + $(if ($r.ok) { "PASS" } else { "FAIL" }) + " mic-off $($r.micOffMs) ms, run $($r.run.last) $($r.run.endMs) tools-after $($r.run.toolsAfter), bar $($r.bar), reopen $($r.reopened) | $($r.pressed)")
+  $r = One $state $control $rep; if (-not $r.valid -and -not $r.blocked) { $r = One $state $control $rep }; $results += $r
+  Write-Host ("$Label $id #$rep : " + $(if ($r.blocked) { "BLOCKED" } elseif (-not $r.valid) { "INVALID" } elseif ($r.ok) { "PASS" } else { "FAIL" }) + " mic-off $($r.micOffMs) ms, run $($r.run.last) $($r.run.endMs) tools-after $($r.run.toolsAfter), bar $($r.bar), reopen $($r.reopened) | $($r.pressed)")
   [IO.File]::WriteAllText($Out, (ConvertTo-Json -InputObject @($results) -Depth 8), (New-Object Text.UTF8Encoding($false)))
 } } }
 if ($service) { Stop-Process -Id $service.Id -Force -ErrorAction SilentlyContinue }
+if ($stub) { Stop-Process -Id $stub.Id -Force -ErrorAction SilentlyContinue }

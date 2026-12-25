@@ -12,7 +12,9 @@ param(
   [Parameter(Mandatory)] [string] $Checkout, [Parameter(Mandatory)] [string] $Clips, [Parameter(Mandatory)] [string] $Out,
   [string] $Label = "run", [int] $Port = 18941, [int] $Reps = 3, [string] $Cases = "",
   # A speech engine other than the signed-in default, e.g. local:x-asr-zh-en with -VoiceDir holding that model
-  [string] $Engine = "", [string] $VoiceDir = "", [int] $FirstRep = 1
+  [string] $Engine = "", [string] $VoiceDir = "", [int] $FirstRep = 1,
+  # Tasks run on stub-planner.js (wins.ps1 Use-StubPlanner) instead of the account's model: for a machine signed out
+  [switch] $StubPlanner
 )
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "wins.ps1")
@@ -39,6 +41,7 @@ function Healthy { try { Invoke-RestMethod "http://127.0.0.1:$Port/health" -Time
 function EnsureService {
   if (Healthy) { return }
   $env:OPENSKYDIVE_LOG_DIR = $svcDir
+  if ($StubPlanner -and -not $script:stub) { $script:stub = Use-StubPlanner $node ($Port + 1) $svcDir }
   $script:service = Start-Process -FilePath $node -ArgumentList @("`"$Checkout\bin\openskydive.js`"", "serve", "--port", "$Port") -PassThru -WindowStyle Hidden
   for ($i = 0; $i -lt 120 -and -not (Healthy); $i++) { Start-Sleep -Milliseconds 500 }
 }
@@ -81,7 +84,7 @@ function RunCase($c, $rep) {
   Get-Process CalculatorApp -ErrorAction SilentlyContinue | Stop-Process -Force # the one this case opened: other tests need the desktop
   $crash = Join-Path $appDir "crash.log"
   [pscustomobject]@{ label = $Label; case = $c.id; rep = $rep; expect = $c.expect; t0 = $t0; alive = $alive; residue = $left
-    watch = $watch; log = @($lines); app = @(if (Test-Path $crash) { Get-Content $crash -Encoding UTF8 | Where-Object { $_ -match "voice:" } }) }
+    watch = $watch; log = @($lines); app = @(if (Test-Path $crash) { [IO.File]::ReadAllLines($crash, [Text.Encoding]::UTF8) | Where-Object { $_ -match "voice:" } }) }
 }
 
 [void](RunCase $manifest[0] 0) # warms the speech model; not counted
@@ -97,3 +100,4 @@ foreach ($rep in $FirstRep..($FirstRep + $Reps - 1)) {
   }
 }
 Stop-Process -Id $service.Id -Force -ErrorAction SilentlyContinue
+if ($stub) { Stop-Process -Id $stub.Id -Force -ErrorAction SilentlyContinue }

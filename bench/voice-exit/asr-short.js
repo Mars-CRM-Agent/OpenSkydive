@@ -4,9 +4,10 @@
 // as the voice-exit e2e plays it. Each clip goes through the service's own voice worker with the app's vocabulary
 // as hotwords, once per worker given (--worker a.js,b.js, e.g. the base and the fixed one), and counts as heard
 // when its first segment answers exitCommand(); a later segment that does is a false exit. A worker given as
-// "w.js+exit" also gets the exit words first in its hotwords. Plain phrases (NEG) check that nothing else turns into
-// an exit. Runs on a test Mac with the model installed (no audio is played):
-//   node bench/voice-exit/asr-short.js --worker /tmp/worker-base.js,src/voice/worker.js+exit --out r.json
+// "w.js+exit" also gets the exit words first in its hotwords (models.js now always puts them first, so this matters
+// only with a models.js from before that). Plain phrases (NEG) check that nothing else turns into an exit. Runs on a
+// test Mac with the model installed (no audio is played):
+//   node bench/voice-exit/asr-short.js --worker /tmp/worker-base.js,src/voice/worker.js --out r.json
 import { writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";

@@ -24,3 +24,13 @@ public static class Wins {
   }
 }
 "@
+
+# Points the service about to start at stub-planner.js on $port (a planner that never finishes; for a machine with
+# no signed-in account, whose free credits are spent). Returns the stub's process.
+function Use-StubPlanner([string] $node, [int] $port, [string] $dir) {
+  $p = Start-Process -FilePath $node -ArgumentList @("`"$PSScriptRoot\stub-planner.js`"", "$port", "60") -PassThru -WindowStyle Hidden
+  $cfg = Join-Path $dir "config.json"
+  [IO.File]::WriteAllText($cfg, (@{ providers = @(@{ name = "bench-stub"; baseUrl = "http://127.0.0.1:$port/v1"; model = "stub" }) } | ConvertTo-Json -Depth 4))
+  $env:OPENSKYDIVE_CONFIG = $cfg; $env:OPENSKYDIVE_PROVIDER = "bench-stub"
+  $p
+}
