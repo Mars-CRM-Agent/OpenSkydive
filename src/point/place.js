@@ -179,7 +179,7 @@ export function relocateTexts(look, texts, boxes, { limit = LIMIT } = {}) {
     const pad = 8 * (look.dpi ?? 1);
     let best = null;
     for (const a of areas) {
-      if (a.w < b.w + 2 * pad || a.h < b.h + 2 * pad) continue;
+      if (a.w < b.w + 2 * pad || a.h < b.h + 2 * pad || (t0.off && meet(a, t0.off))) continue; // never on the thing it is about (shape-box.js)
       // The spot in the area nearest the block, below anything already moved there.
       const below = taken.filter((t) => t.area === a).reduce((m, t) => Math.max(m, t.bottom), a.y + pad);
       const x = Math.min(Math.max(b.x, a.x + pad), a.x + a.w - b.w - pad), y = Math.min(Math.max(b.y, below), a.y + a.h - b.h - pad);

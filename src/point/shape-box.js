@@ -39,7 +39,19 @@ export function aroundShapes(items, { look, words, said, toX = (v) => v, toY = t
   if (!Array.isArray(items) || !look?.png || !marksPage(said)) return items;
   let img = null;
   const print = (words ?? []).flatMap((l) => l.tokens ?? []).map(([, x, y, w, h]) => ({ x, y, w, h })), frame = look.windowImg ?? { x: 0, y: 0, w: look.image.width, h: look.image.height };
+  // The thing a lone note is about lies under it or next to it. The note keeps off it (off, in picture pixels): one flat
+  // colour without print looked like free paper, and the words were set on the balloon. On it, they move to its right.
+  const besideShape = (it) => {
+    try { img ??= decodePng(look.png); } catch { return it; }
+    const x = fromX(it.x), y = fromY(it.y) + 8, near = [[0, 0], [-14, 0], [20, 0], [-40, 0], [-80, 0], [60, 0], [120, 0], [0, 50], [0, -50]];
+    const shape = near.map(([a, b]) => shapeAt(img, x + a, y + b, frame)).find((q) => q && !print.some((p) => meets(p, q)));
+    if (!shape) return it;
+    const { area, ...off } = shape, on = x > off.x - 80 && x < off.x + off.w && y > off.y - 20 && y < off.y + off.h, right = off.x + off.w + 2 * PAD;
+    return { ...it, off, ...(on && right + 90 < frame.x + frame.w && { x: toX(right) }) };
+  };
+  const alone = items.length === 1 && items[0]?.note === true ? items[0] : null;
   return items.map((it) => {
+    if (it === alone && fin(it.x) && fin(it.y)) return besideShape(it);
     if (!["rect", "circle"].includes(it?.type) || it.on === "axes" || !fin(it.x) || !fin(it.y)) return it;
     if (it.text && words && findText(words.filter((l) => l.tokens?.length), it.text).length) return it;
     // Radii are in the items' x units both ways (board.js); half a height (boxed) is in y units.

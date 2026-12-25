@@ -168,7 +168,9 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       let parts = null;
       if (it.text) {
         const hits = findText(lines, it.text);
-        const pick = !drawn ? hits[0] : hits.sort((a, b) => Math.abs(box(a.lines[0]).y - y) - Math.abs(box(b.lines[0]).y - y))[0];
+        // The drawn line is under its words: of several places that print them, the one whose foot and start are nearest.
+        const off = (h) => { const b = box(h.lines[0]); return Math.abs(b.y + b.h - y) + 0.3 * Math.abs(b.x - Math.min(fx, tx)); };
+        const pick = !drawn ? hits[0] : hits.sort((a, b) => off(a) - off(b))[0];
         // The whole sentence it starts, one stroke per printed row (snap-sentence.js).
         const flat = pick && flatOf(pick.lines.flat()), range = flat && wholeSentence(flat, pick.lines, it.text);
         if (range) { parts = rowBoxes(flat, range); spans.push({ i: out.length, range }); } else if (pick) parts = pick.lines.map(box);

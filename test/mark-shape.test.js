@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { encodePng } from "../src/executor/native/png.js";
 import { quotedItems } from "../src/point/quoted.js";
+import { relocateTexts } from "../src/point/place.js";
 import { aroundShapes } from "../src/point/shape-box.js";
 
 const W = 800, H = 500, SAID = "在屏幕上把红色气球框出来";
@@ -46,4 +47,27 @@ test("a name on the mark is not written unless words were asked for", () => {
   assert.equal(quotedItems([box, name], { said: "在屏幕上框出气球，旁边写上它的名字：红色气球" }).length, 2);
   const note = "在屏幕上给红色气球旁边标注几个字，这里要注意", two = quotedItems([box, { type: "text", text: "这里要注意", x: 5, y: 5 }, { ...name, text: "红色气球标记" }], { said: note });
   assert.deepEqual(two.map((it) => it.text), [undefined, "这里要注意"]);
+});
+
+test("a ring where a box was asked for is a box round the same place, and the reverse", () => {
+  const [b] = quotedItems([{ type: "circle", x: 340, y: 200, r: 30, color: "blue" }], { said: SAID, lines: [] });
+  assert.deepEqual(b, { type: "rect", x: 310, y: 170, w: 60, h: 60, color: "blue" });
+  const [c] = quotedItems([{ type: "rect", x: 300, y: 150, w: 80, h: 100 }], { said: "在屏幕上把红色气球圈出来", lines: [] });
+  assert.deepEqual([c.type, c.x, c.y, c.rx, c.ry], ["circle", 340, 200, 40, 50]);
+  const either = { type: "circle", x: 340, y: 200, r: 30 };
+  assert.deepEqual(quotedItems([either], { said: "在屏幕上标注红色气球", lines: [] }), [either], "no kind asked for");
+});
+
+test("a lone note keeps off the thing it is about, on it or beside it", () => {
+  const note = { type: "text", text: "这里要注意", note: true }, said = "在屏幕上给红色气球旁边标注几个字，这里要注意";
+  const on = fit({ ...note, x: 330, y: 195 }, { said }), beside = fit({ ...note, x: 410, y: 195 }, { said }), away = { ...note, x: 640, y: 420 };
+  assert.ok(on.x > 381 && on.x < 420 && on.y === 195, JSON.stringify(on));
+  assert.deepEqual([beside.x, beside.y], [410, 195], "beside it is where it belongs");
+  for (const it of [on, beside]) assert.ok(Math.abs(it.off.x - 300) < 3 && Math.abs(it.off.w - 81) < 4, JSON.stringify(it.off));
+  assert.deepEqual(fit(away, { said }), away);
+  // One flat colour without print is no free paper when the note is about it.
+  const grid = { cols: 80, rows: 50, cell: 10, ink: new Uint8Array(4000).fill(1), bg: null }, areas = [{ x: 300, y: 150, w: 80, h: 100 }, { x: 0, y: 470, w: 800, h: 30 }];
+  const box = () => ({ item: 0, kind: "text", x: 390, y: 195, w: 60, h: 12 }), page0 = { grid, empty: areas, display: { x: 0, y: 0, width: W, height: H }, image: { width: W, height: H } };
+  const run = (o) => { const t = { item: 0, x: 390, y: 195, size: 9, lines: ["这里要注意"], color: "#0A84FF", ...o }; relocateTexts(page0, [t], [box()]); return t.y; };
+  assert.ok(run({}) < 260 && run({ off: beside.off }) > 460);
 });

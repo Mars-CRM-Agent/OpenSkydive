@@ -99,3 +99,10 @@ test("a short note is not left half over a printed line", async () => {
   const t = b.texts[0], over = CHAT.filter(([w, x, y]) => t.x < x + w.length * 16 && t.x + 5 * t.size > x && t.y + 3 < y + 18 && t.y + t.size * 1.2 > y + 3);
   assert.deepEqual(over, [], JSON.stringify([t.x, t.y, t.size]));
 });
+
+test("a ring nobody asked for round half a sentence is a line under all of it", () => {
+  const ring = { type: "circle", x: 300, y: 168, r: 18, color: "red" }, on = (said) => quotedItems([ring], { said, lines })[0];
+  const line = on("在屏幕上标注写着记得带水壶的那条消息");
+  assert.deepEqual([line.type, line.text, line.color], ["underline", "记得带水壶，中午不下山", "red"]);
+  assert.equal(on("在屏幕上把写着记得带水壶的那条消息圈出来").type, "circle", "a ring was asked for");
+});

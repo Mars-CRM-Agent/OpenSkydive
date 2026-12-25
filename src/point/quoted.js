@@ -72,7 +72,7 @@ const WRITES = /写(?!着)|寫(?!著)|字|标注|標註|注释|註釋|分析|说
 const isText = (it) => !!it && (it.type === "text" || (it.type == null && it.text != null));
 // Letters only, for "is this the same words".
 const same = (t) => spell(String(t ?? "")).map((c) => c[0]).join("");
-const markOf = (kind, text, b, rest = {}) => (kind === "rect" || kind === "arrow" ? { ...rest, type: kind, text } : { ...rest, type: "underline", text, from: [b.x, b.y + b.h], to: [b.x + b.w, b.y + b.h] });
+const markOf = (kind, text, b, rest = {}) => (kind === "circle" ? { ...rest, type: kind, text, x: b.x + b.w / 2, y: b.y + b.h / 2 } : kind === "rect" || kind === "arrow" ? { ...rest, type: kind, text } : { ...rest, type: "underline", text, from: [b.x, b.y + b.h], to: [b.x + b.w, b.y + b.h] });
 
 // The items on the words the request names: the one mark takes them as its text (snap-marks.js, snap.js find them), and a
 // note drawn alone stands beside them. at(text): the words' box in the items' space.
@@ -90,7 +90,8 @@ function onQuoted(items, text, at, said) {
     const own = same(words);
     return items.map((it) => {
       if (it !== mark) return it;
-      const { label, ...rest } = it, turn = ["underline", "rect", "arrow"].includes(kind) && it.type !== kind && !(kind === "underline" && it.type === "arrow" && POINTS.test(said));
+      const { label, ...rest } = it, long = !kind && it.type === "circle" && [...own].length > 6; // a ring nobody asked for, round half a sentence
+      const turn = long || (kind && it.type !== kind && !(kind === "underline" && it.type === "arrow" && POINTS.test(said)));
       if (turn) return markOf(kind, words, at(words), it.color ? { color: it.color } : {});
       return { ...rest, text: words, ...(label && !own.includes(same(label)) && { label }) };
     }).filter((it) => !(it?.type === "text" && it.beside != null && own.includes(same(it.text))));
@@ -108,6 +109,16 @@ function withoutNames(list, said, given) {
   const gone = list.map(name);
   if (!gone.some(Boolean)) return list;
   return list.map((it) => (it?.beside > 0 ? { ...it, beside: it.beside - gone.slice(0, it.beside).filter(Boolean).length } : it)).filter((_, i) => !gone[i]);
+}
+
+// A thing that is not print: a ring where a box was asked for is a box, and the reverse. tall: a radius' height in y units.
+function kindOnThing(list, said, tall) {
+  const kind = askedKind(said), marks = list.filter((it) => STROKES.includes(it?.type) && it.on !== "axes"), it = marks[0], rx = it?.rx ?? it?.r ?? 18, ry = it?.boxed ? it.ry : (it?.ry ?? rx) * tall;
+  if (marks.length !== 1 || it.text || !Number.isFinite(it.x) || !Number.isFinite(it.y)) return list;
+  const { r, rx: _x, ry: _y, w, h, boxed, ...rest } = it;
+  const other = kind === "rect" && it.type === "circle" ? { ...rest, type: "rect", x: it.x - rx, y: it.y - ry, w: 2 * rx, h: 2 * ry }
+    : kind === "circle" && it.type === "rect" && w > 0 && h > 0 ? { ...rest, type: "circle", x: it.x + w / 2, y: it.y + h / 2, rx: w / 2, ry: h / 2, boxed: true } : it;
+  return list.map((o) => (o === it ? other : o));
 }
 
 /**
@@ -130,7 +141,7 @@ export function quotedItems(items, { said, lines, win = null, toX = (v) => v, to
   const toBox = (b) => ({ x: toX(b.x), y: toY(b.y), w: toX(b.w), h: toY(b.h) }), row = BESIDE_IT.test(said) ? null : numberedLine(said, mine);
   if (row) return onLine(onQuoted(list, "", () => toBox(row), said), toBox(row));
   const text = quotedWords(said, mine);
-  if (!text) return list;
+  if (!text) return kindOnThing(list, said, toY(1) / toX(1));
   const at = (t) => { const hit = findText(mine, t)[0]; if (!hit) return null; const b = boxOf(hit.lines.flat()); return toBox(b); };
   return at(text) ? onQuoted(list, text, at, said) : list;
 }

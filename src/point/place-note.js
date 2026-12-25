@@ -69,7 +69,7 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     const b = boxes.find((x) => x.item === t.item), it = items[t.item] ?? {};
     if (!b || !(it.free || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t))) continue;
     const others = [...paths.filter((p) => p.item !== t.item).map(strokeBox), ...texts.filter((o) => o !== t && !(items[o.item]?.free && !out.placed.includes(o.item + 1))).map((o) => bounds(textCorners(o))),
-      ...(look.own ?? []).map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
+      ...(t.off ? [t.off] : []), ...(look.own ?? []).map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
     const grid = takenGrid(look, others), by = boxes.find((x) => x.item === it.beside) ?? b;
     let best = null;
     for (const f of [1, 0.9, 0.8]) {
