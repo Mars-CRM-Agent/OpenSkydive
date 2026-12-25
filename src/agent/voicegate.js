@@ -11,7 +11,8 @@
 //      catalog voice (tts.js), never a system voice; anything else plays at once.
 //   3. A closing offer is cut where it starts; a generation that turns into a tool call is cut there.
 //   4. Once a run has spoken a result, a later answer (after a check, a nudge or new video) is held whole and played only
-//      when it says something new: a repeat of the result (similar >= REPEAT) is dropped.
+//      when it says something new: a repeat of the result (similar >= REPEAT) is dropped, and so is a fragment of fewer than
+//      HOLD_UNITS units (a check turn on the test Mac answered only "calculator." after "计算器已打开。", 2026-12-25).
 
 import { ack, falseClaim, offerAt, similar, tidy, unitsOf } from "./speechtext.js";
 
@@ -64,7 +65,7 @@ function end(vo, run, g, st) {
   let said = "";
   if (st.tool || st.mode === "mute") said = "";
   else if (st.mode === "full") {
-    if (clean && backed && !(similar(clean, g.answered) >= REPEAT)) {
+    if (clean && backed && unitsOf(clean).length >= HOLD_UNITS && !(similar(clean, g.answered) >= REPEAT)) {
       said = clean;
       if (clean !== st.text.trim()) respeak(vo, run, clean);
       else if (st.audio.length) { for (const a of st.audio) out(vo, run, g, a); words(vo, run, g, st.text); }
