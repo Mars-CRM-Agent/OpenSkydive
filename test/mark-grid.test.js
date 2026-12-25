@@ -63,6 +63,15 @@ test("a line and an arrow's spot at its end are one arrow, and words that are no
   assert.deepEqual(worded.paths[0].pts, plain.paths[0].pts);
 });
 
+test("four strokes that are the sides of a box are one box", async () => {
+  const sides = [[[35, 133], [341, 133]], [[341, 155], [341, 133]], [[341, 155], [35, 155]], [[35, 155], [35, 133]]].map(([from, to]) => ({ type: "underline", from, to, color: "red" }));
+  const { items } = tidyItems({ items: [{ type: "text", text: "why", x: 400, y: 140 }, ...sides], label: "" });
+  assert.deepEqual(items, [{ type: "text", text: "why", x: 400, y: 140 }, { type: "rect", color: "red", x: 35, y: 133, w: 306, h: 22 }]);
+  assert.equal(tidyItems({ items: [...sides.slice(0, 3), { type: "line", from: [35, 155], to: [90, 90] }] }).items.length, 4, "four lines that are no box stay");
+  const board = await draw(sides, "live");
+  assert.equal(board.paths.length, 1);
+});
+
 test("an arrow drawn along the words it points at starts beside them, not on them", async () => {
   // Grid 280,410 -> 200,410: over the line, pointing at its start.
   const board = await draw([{ type: "arrow", from: [280, 410], to: [200, 410] }], "live"), pts = board.paths[0].pts, [tail, tip] = [pts[0], pts.at(-1)];

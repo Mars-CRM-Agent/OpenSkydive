@@ -85,6 +85,18 @@ function asArrow(items, notes) {
   head.forEach(drop);
 }
 
+/** Four strokes that are the sides of an upright box are that box: each found print of its own, and the box fell apart (macOS, 2026-12-26). */
+function asBox(items, notes) {
+  const sides = items.filter((it) => ["line", "underline"].includes(it.type) && it.on !== "axes" && pair(it.from) && pair(it.to) && it.text == null && !it.label);
+  if (sides.length !== 4) return;
+  const pts = sides.flatMap((l) => [l.from, l.to]), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const near = (a, b) => Math.abs(a - b) <= 4, on = (axis, v, a, b) => sides.some((l) => near(l.from[axis], v) && near(l.to[axis], v) && near(Math.min(l.from[1 - axis], l.to[1 - axis]), a) && near(Math.max(l.from[1 - axis], l.to[1 - axis]), b));
+  if (x1 - x0 < 9 || y1 - y0 < 9 || !on(1, y0, x0, x1) || !on(1, y1, x0, x1) || !on(0, x0, y0, y1) || !on(0, x1, y0, y1)) return;
+  const at = items.indexOf(sides[0]), { from, to, near: _, ...rest } = sides[0], old = [...items];
+  items.splice(0, items.length, ...old.flatMap((it) => (it === sides[0] ? [{ ...rest, type: "rect", x: x0, y: y0, w: x1 - x0, h: y1 - y0 }] : sides.includes(it) ? [] : [it])));
+  for (const n of notes) n.beside = sides.includes(old[n.beside]) ? at : items.indexOf(old[n.beside]);
+}
+
 const words = (v) => (typeof v === "string" ? v.trim() : "");
 
 /**
@@ -116,6 +128,7 @@ export function tidyItems(args, { said = "" } = {}) {
     }
     items.push(it);
   });
+  asBox(items, notes);
   if (kindOf(args?.shape) === "arrow" || ARROW.test(said)) asArrow(items, notes);
   // The call's own label says what the marks mean; it used to be read only for a mark without items. Beside words of the
   // call's own it is a title or a report ("marked and explained"), and that was written on the page too (macOS, 2026-12-26).
