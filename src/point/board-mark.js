@@ -114,7 +114,8 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   for (const i of new Set(cleared)) refreshBox(boxes, i, paths, texts);
   for (const i of offOwnWindows(look?.own, texts)) refreshBox(boxes, i, paths, texts);
   // Words still without a free place, or drawn over the page: broken into lines beside what they explain (place-note.js).
-  const notesLaid = layNotes(look, texts, boxes, paths, items, { over: fit.over, area, print: words ? lineBoxes(words, look).map((b) => ({ x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 })) : null });
+  // A note moved off the print above went to the nearest free spot, right of the title (macOS, 2026-12-26): it is placed by its mark.
+  const notesLaid = layNotes(look, texts, boxes, paths, items, { over: [...fit.over, ...moved.filter((n) => items[n - 1]?.note)], area, print: words ? lineBoxes(words, look).map((b) => ({ x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 })) : null });
   moved.push(...notesLaid.placed);
   const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
   const lw = lk?.window, anchor = lw ? { id: lw.id, pid: lw.pid, x: lw.x, y: lw.y, width: lw.width, height: lw.height } : null;

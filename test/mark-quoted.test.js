@@ -125,4 +125,7 @@ test("a note stands by the marked line, not at the end of another one", async ()
   const b = await draw([{ type: "text", text: "这里要注意", x: 420, y: 112 }, { type: "underline", text: "旧胶水要先刮干净不然新胶水粘不牢" }], said, page), t = b.texts[0];
   assert.ok(t.y + t.size > 130 && t.y < 156, `beside its line: ${JSON.stringify([t.x, t.y, t.size])}`);
   assert.ok(t.x + 5 * t.size < 280 || t.x > 280 + 16 * 16, "and off its words");
+  // Given a spot on the print past a half-marked sentence, it is not left at the end of the title either.
+  const half = await draw([{ type: "underline", text: "旧胶水要先刮干净" }, { type: "text", text: "这里要注意", x: 415, y: 132 }], said, page), n = half.texts[0];
+  assert.ok(n.y + n.size > 130 && n.y < 156, `beside its line: ${JSON.stringify([n.x, n.y, n.size])}`);
 });
