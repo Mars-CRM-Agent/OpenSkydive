@@ -10,6 +10,22 @@ namespace OpenSkydive.Win.Settings;
 /// key and has no model to pick, so those rows go and the hint and footer drop the own-key wording.</summary>
 internal static class LiveVideoPane
 {
+    /// <summary>Scrolls the Settings page to <paramref name="header"/> once. A new window builds its page before it has
+    /// a size, when bringing an element into view does nothing, so this waits for a viewport.</summary>
+    static void ScrollToWhenLaidOut(FrameworkElement header)
+    {
+        void Try(object? sender, object e)
+        {
+            DependencyObject? up = header;
+            while (up != null && up is not ScrollViewer) up = VisualTreeHelper.GetParent(up);
+            if (up is not ScrollViewer sv || sv.Content is not UIElement content || sv.ViewportHeight <= 0 || header.ActualHeight <= 0) return;
+            header.LayoutUpdated -= Try;
+            var y = header.TransformToVisual(content).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+            sv.ChangeView(null, Math.Max(0, y - 8), null, true);
+        }
+        header.LayoutUpdated += Try;
+    }
+
     /// <summary>Adds the section to <paramref name="root"/>; the returned action commits its edits into the config.</summary>
     public static Action Add(StackPanel root, ConfigStore config)
     {
@@ -35,7 +51,7 @@ internal static class LiveVideoPane
             service = asked;
             var models = LiveVideo.ServiceOf(service).Models;
             if (!models.Contains(model)) model = models[0];
-            header.Loaded += (_, _) => header.DispatcherQueue.TryEnqueue(() => header.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0 }));
+            ScrollToWhenLaidOut(header);
         }
         PasswordBox keyBox = new();
         string KeyName() => LiveVideo.Name(config, service);
