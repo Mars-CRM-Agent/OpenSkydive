@@ -7,7 +7,7 @@ import { spaceOf } from "../src/point/board.js";
 import { lookText, readLook } from "../src/point/look.js";
 import { markScreen } from "../src/point/mark.js";
 import { gridOf } from "../src/point/mark-state.js";
-import { fromWindow } from "../src/point/picture.js";
+import { fromWindow, tailsIn } from "../src/point/picture.js";
 import { tidyItems } from "../src/point/tidy-items.js";
 import { RealtimeBrain } from "../src/agent/realtime.js";
 import { encodePng } from "../src/executor/native/png.js";
@@ -75,4 +75,20 @@ test("a box round words at the screen's edge stays on the screen", async () => {
   const r = await markScreen({ args: { items: [{ type: "rect", text: "at the edge" }] }, emit: (e) => events.push(e), take, picture: { kind: "look", look }, norm: "live", state });
   assert.ok(Math.min(...events[0].board.paths[0].pts.map((p) => p[0])) >= 2);
   assert.doesNotMatch(r.text ?? r, /off the picture/);
+});
+
+test("an arrow given as one spot by the screen's edge is drawn, its tail turned into the screen", async () => {
+  const look = { norm: "live", image: { width: 1600, height: 1000 } };
+  assert.deepEqual(tailsIn([{ type: "arrow", from: [-40, 194], to: [30, 124] }], look)[0].from, [100, 194]);
+  assert.deepEqual(tailsIn([{ type: "arrow", from: [600, 1040], to: [670, 970] }], look)[0].from, [600, 900]);
+  const kept = [{ type: "arrow", from: [90, 90], to: [30, 30] }, { type: "arrow", from: [-9, 5], to: [-70, 5] }];
+  assert.deepEqual(tailsIn(kept, look), kept, "a tail on the screen stays; an arrow to a place off the screen is sent back as before");
+  const board = await draw([{ shape: "arrow", x: 30, y: 700 }], "live");
+  assert.ok(board.paths[0].pts.every(([x, y]) => x >= 0 && x <= 1600 && y >= 0 && y <= 1000), JSON.stringify(board.paths[0].pts));
+});
+
+test("the call's label is not written beside words of its own", () => {
+  const mark = { type: "underline", from: [1, 1], to: [90, 1] }, note = { type: "text", text: "cuts need care", x: 100, y: 100 };
+  assert.equal(tidyItems({ label: "marked and explained", items: [mark, note] }).items.length, 2);
+  assert.equal(tidyItems({ label: "cuts need care", items: [mark] }).items[1].text, "cuts need care");
 });

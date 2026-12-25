@@ -64,7 +64,11 @@ function onQuoted(items, text, at) {
     const words = mark.text && at(mark.text) ? mark.text : text;
     // A label that only repeats the marked words is no note.
     const same = (t) => spell(String(t ?? "")).map((c) => c[0]).join(""), own = same(words);
-    return items.map((it) => (it === mark ? { ...it, text: words } : it)).filter((it) => !(it?.type === "text" && it.beside != null && own.includes(same(it.text))));
+    return items.map((it) => {
+      if (it !== mark) return it;
+      const { label, ...rest } = it;
+      return { ...rest, text: words, ...(label && !own.includes(same(label)) && { label }) };
+    }).filter((it) => !(it?.type === "text" && it.beside != null && own.includes(same(it.text))));
   }
   if (strokes.length || notes.length !== 1 || notes[0].q != null || items.length !== 1 || ([...String(notes[0].text)].length > 5 && at(notes[0].text))) return items;
   const b = at(text);

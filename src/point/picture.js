@@ -67,8 +67,22 @@ export function follow(items, was, now) {
 }
 
 /** The indexes of items that lie outside the look's picture: wholly, or by more than half. */
+const sizeOf = (look) => (look.norm ? [1000, 1000] : [look.image.width, look.image.height]);
+
+/**
+ * Arrows with their tail on the screen: a tip near an edge is what the arrow means, and its tail turns to the other side.
+ * A tail made up for an arrow given as one spot ran off the screen, the call was sent back, and the run went silent (macOS, 2026-12-26).
+ */
+export function tailsIn(items, look) {
+  const size = sizeOf(look), inside = (p) => p.every((v, i) => v >= 0 && v <= size[i]);
+  return items.map((it) => {
+    if (it?.type !== "arrow" || it.on === "axes" || !pair(it.from) || !pair(it.to) || !inside(it.to) || inside(it.from)) return it;
+    return { ...it, from: it.from.map((v, i) => (v >= 0 && v <= size[i] ? v : Math.min(Math.max(2 * it.to[i] - v, 0), size[i]))) };
+  });
+}
+
 export function outside(items, look) {
-  const W = look.norm ? 1000 : look.image.width, H = look.norm ? 1000 : look.image.height, out = [];
+  const [W, H] = sizeOf(look), out = [];
   items.forEach((it, i) => {
     if (!it || it.on === "axes") return;
     const pts = [...(fin(it.x) && fin(it.y) ? [[it.x, it.y], ...(it.type === "rect" && fin(it.w) && fin(it.h) ? [[it.x + it.w, it.y + it.h]] : [])] : []), ...[it.from, it.to].filter(pair), ...(Array.isArray(it.points) ? it.points.filter(pair) : [])];

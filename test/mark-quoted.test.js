@@ -30,6 +30,9 @@ test("the one mark takes the words named; its own printed words stand; other dra
   assert.equal(on([{ ...rect, text: "记得带水壶" }])[0].text, "记得带水壶");
   assert.equal(on([rect, { type: "text", text: "记得带水壶，中午不下山", beside: 0 }]).length, 1, "a label that repeats the marked words is not written");
   assert.equal(on([rect, { type: "text", text: "要自己带水", beside: 0 }]).length, 2);
+  const arrow = { type: "arrow", from: [600, 400], to: [470, 232] };
+  assert.equal(on([{ ...arrow, label: "记得带水壶" }])[0].label, undefined);
+  assert.equal(on([{ ...arrow, label: "看这里" }])[0].label, "看这里");
   assert.deepEqual(on([rect, rect]), [rect, rect]);
   assert.deepEqual(on([rect], "把第二条消息框出来"), [rect]);
   assert.deepEqual(on([rect], null), [rect]);

@@ -108,8 +108,9 @@ export function tidyItems(args, { said = "" } = {}) {
     items.push(it);
   });
   if (kindOf(args?.shape) === "arrow" || ARROW.test(said)) asArrow(items, notes);
-  // The call's own label says what the marks mean; it used to be read only for a mark without items.
+  // The call's own label says what the marks mean; it used to be read only for a mark without items. Beside words of the
+  // call's own it is a title or a report ("marked and explained"), and that was written on the page too (macOS, 2026-12-26).
   const whole = words(args?.label);
-  if (whole && items.length && ![...items, ...notes].some((it) => words(it.text).includes(whole))) notes.push({ type: "text", text: whole, beside: Math.max(0, items.findIndex((it) => it.type !== "text")) });
+  if (whole && items.length && ![...items.filter((it) => it.type === "text" || it.type == null), ...notes].some((it) => words(it.text))) notes.push({ type: "text", text: whole, beside: Math.max(0, items.findIndex((it) => it.type !== "text")) });
   return { items: [...items, ...notes], problems };
 }

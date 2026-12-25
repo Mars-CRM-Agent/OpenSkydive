@@ -3,7 +3,7 @@
 // boxes, lines and arrows go onto the print they mean (snap-marks.js). What cannot be placed is sent back to the
 // planner with a new picture and nothing drawn, once per run or look: half a drawing reads as a finished one.
 import { latestLook, lookImage, platformLook, readLook } from "./look.js";
-import { fromWindow, follow, outside, shows } from "./picture.js";
+import { fromWindow, follow, outside, tailsIn, shows } from "./picture.js";
 import { tidyItems } from "./tidy-items.js";
 
 const fin = Number.isFinite;
@@ -58,6 +58,7 @@ export async function aim(args, { picture, norm = false, take = platformLook(), 
     }
   }
   if (look) {
+    list = tailsIn(list, look);
     const off = outside(list, look), lone = off.filter((i) => mark(list[i]) && !list[i].text);
     if (lone.length && now && !(mem.refused > 0)) return back(`${names(lone, list)} would be off the screen.`);
     if (lone.length) notes.push(`${names(lone, list)} is off the screen and was left out`);
