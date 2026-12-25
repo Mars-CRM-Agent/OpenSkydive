@@ -38,7 +38,8 @@ against that macOS version's own symbols, when needed, on a Mac running the same
 
 Windows frames already carry the method name. With the PDB beside the exe they also carry `file` and `line`; for a
 build that shipped without its PDB, open the archived PDB of that commit in Visual Studio or `dotnet-symbol`-aware
-tools and look the method up by name.
+tools and look the method up by name. Find the folder by the report's `app_version` and `build` (the commit):
+`image_id` of a Windows frame is the module's ModuleVersionId (MVID), which is not the PDB id.
 
 ## Debug builds
 
