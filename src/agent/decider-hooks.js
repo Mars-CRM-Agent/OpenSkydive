@@ -5,6 +5,7 @@ import { setDeciderControl } from "./appsettings.js";
 import { applyDecider } from "./decidermode.js";
 import { saveAgentSettings } from "./settings.js";
 import { openSettings } from "./tools.js";
+import { autoAgentOf, autoPatch, serviceDecider } from "./agent-decider.js";
 
 export function installDeciderHooks(runs) {
   // OPENSKYDIVE_NO_APP_LINKS=1: a test service beside a running app logs the page instead of bringing that app's Settings forward.
@@ -19,8 +20,9 @@ export function mcpLead(runs, settings, instruction) {
   const zh = /[\u3400-\u9fff]/.test(instruction);
   // Read when the task ends: "reconnecting" only while a Claude Code the service runs is really starting again.
   return () => {
-    const back = !!(runs.claude?.running?.() || runs.claude?.starting);
-    const who = back || settings.claudeAuto ? "Claude Code" : zh ? "MCP 智能体" : "The MCP agent";
+    const d = serviceDecider(runs);
+    const back = !!(d?.running?.() || d?.starting);
+    const who = d && (back || autoAgentOf(settings)) ? d.name : zh ? "MCP 智能体" : "The MCP agent";
     if (zh) return back ? `${who} 没接上，正在重连；这次由内置模型完成。` : `${who} 没接上，这次由内置模型完成。`;
     return back ? `${who} is not connected and is reconnecting; the built-in model did this task.` : `${who} is not connected; the built-in model did this task.`;
   };
@@ -28,7 +30,8 @@ export function mcpLead(runs, settings, instruction) {
 
 // POST /agent/decider with decider "mcp" (the Agent menu or Settings) and no agent attached: start Claude Code.
 export function afterDeciderPick(runs, body) {
-  if (body?.decider === "mcp" && !runs.channel.attached() && runs.claude) {
-    runs.claude.ensure().then((r) => { if (r.bridge) runs.saveAgent?.({ claudeAuto: true }); }).catch(() => {});
+  const d = serviceDecider(runs);
+  if (body?.decider === "mcp" && !runs.channel.attached() && d) {
+    d.ensure().then((r) => { if (r.bridge) runs.saveAgent?.(autoPatch(d.tag)); }).catch(() => {});
   }
 }
