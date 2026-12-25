@@ -45,7 +45,7 @@ public static class RequirementsChecker
 
         var scriptedVoice = Environment.GetEnvironmentVariable("OPENSKYDIVE_VOICE_FILE");
         report.MicScripted = !string.IsNullOrWhiteSpace(scriptedVoice) && File.Exists(scriptedVoice);
-        report.MicDeviceFound = waveInGetNumDevs() > 0;
+        report.MicDeviceFound = MicrophonePresent();
         report.MicPrivacyAllowed = IsMicrophonePrivacyAllowed();
 
         var pipeHealth = await ProbeHelperPipeAsync(ct);
@@ -168,8 +168,24 @@ public static class RequirementsChecker
         catch { }
     }
 
-    /// <summary>A microphone is connected and enabled.</summary>
-    public static bool MicrophonePresent() { try { return waveInGetNumDevs() > 0; } catch { return true; } }
+    /// <summary>A microphone is connected and enabled (via winmm or Core Audio WASAPI).</summary>
+    public static bool MicrophonePresent()
+    {
+        try
+        {
+            if (waveInGetNumDevs() > 0) return true;
+        }
+        catch { return true; }
+        return OpenSkydive.CommandBar.WasapiCapture.HasActiveCaptureDevice();
+    }
+
+    /// <summary>One-line summary of winmm, WASAPI and privacy state for support logs.</summary>
+    public static string DescribeMicrophoneState()
+    {
+        uint winmmDevs = 0;
+        try { winmmDevs = waveInGetNumDevs(); } catch { }
+        return $"winmmDevs={winmmDevs} privacy={IsMicrophonePrivacyAllowed()} {OpenSkydive.CommandBar.WasapiCapture.ProbeSummary()}";
+    }
 
     /// <summary>
     /// Windows lets desktop apps use the microphone: Settings › Privacy &amp; security › Microphone has neither

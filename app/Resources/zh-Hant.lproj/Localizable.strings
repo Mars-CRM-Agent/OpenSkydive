@@ -269,6 +269,8 @@
 "No microphone is available on this Mac" = "此 Mac 上沒有可用的麥克風";
 "Doubao voice needs an App ID and Access Token in Settings" = "豆包語音需要在「設定」中填寫 App ID 和 Access Token";
 "Doubao error %@: %@" = "豆包錯誤 %1$@：%2$@";
+"Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice." = "豆包未接受金鑰：新版主控台只填 API Key，App ID 留空；舊版填 App ID 和 Access Token。也可以改用 Mars 語音。";
+"Doubao accepted the key, but its project hasn't activated Doubao streaming ASR 2.0 (hourly), or is out of quota or overdue. Or switch to Mars Voice." = "豆包金鑰有效，但所在專案未開通「豆包流式语音识别模型2.0 小时版」，或額度用完、欠費。也可以改用 Mars 語音。";
 "Voice input keeps stopping" = "語音輸入不斷中斷";
 "Listening · Doubao (Volcengine)" = "聆聽中 · 豆包（火山引擎）";
 "Listening in %@ · on this Mac" = "正在以%@聆聽 · 在這台 Mac 上";
@@ -341,7 +343,6 @@
 "plan" = "方案";
 "Usage this month" = "本月用量";
 "Choose a plan" = "選擇方案";
-"Each plan adds credits for the hosted models, plus log upload and long-term memory; higher plans include more credits. A plan runs 30 days and does not renew." = "每個方案都贈送託管模型點數，並包含記錄檔上傳和長期記憶；方案越高，點數越多。方案效期 30 天，到期不自動續訂。";
 "Try it free first" = "先免費試用";
 "New accounts get 2,000 free credits for the hosted models, for 30 days. No payment needed: sign in and start." = "新帳號贈送 2,000 點數，30 天內可用於託管模型。無需付款，登入即可開始。";
 "Start free trial" = "開始免費試用";
@@ -373,10 +374,30 @@
 "Copied" = "已拷貝";
 "Share usage log" = "分享使用記錄";
 "Give support your User ID to have a problem looked at. The usage log records which kind of action ran on which app and whether it worked; it never sends what you type or say, what is on screen, or any file." = "把使用者 ID 提供給客服，即可排查問題。使用記錄只記下在哪個 App 上執行了哪類操作、是否成功；不會傳送你輸入或說的話、螢幕內容或任何檔案。";
-"/ month" = "/ 月";
 "Current plan" = "目前方案";
 "Buy" = "購買";
-"Choose a payment method" = "選擇付款方式";
+"Card" = "信用卡 / 簽帳卡";
+"Card and more, on Stripe" = "信用卡等方式，在 Stripe 頁面完成";
+"Pay securely with Alipay" = "使用支付寶安全付款";
+"Pay securely with WeChat Pay" = "使用微信安全付款";
+"Try hosted models on small tasks" = "先在小任務上試試託管模型";
+"Everyday use across apps" = "跨 App 的日常使用";
+"Heavy, all-day automation" = "全天候重度自動化";
+"Hosted vision model, no key needed" = "託管視覺模型，無需自備金鑰";
+"Log upload and long-term memory" = "記錄檔上傳和長期記憶";
+"/ 30 days" = "/30 天";
+"Payment method" = "付款方式";
+"30-day plan, no auto-renewal" = "30 天方案、不自動續訂";
+"Pay %@" = "支付 %@";
+"Opening the payment page…" = "正在開啟付款頁⋯";
+"Open the payment page again" = "重新開啟付款頁";
+"Choose another plan" = "選擇其他方案";
+"Choose a plan again" = "重新選擇方案";
+"This order passed its payment deadline. Choose a plan again." = "本次訂單已超過付款時限，請重新選擇方案。";
+"The payment page did not open. Please try again." = "付款頁沒有開啟，請再試一次。";
+"The plans did not load. Close this page and open it again." = "方案沒有載入，請關閉後重新開啟。";
+"Switching plans starts a new 30 days today; the 1 day left on %@ is not kept." = "換成其他方案會從今天起重新計 30 天，%@ 剩餘的 1 天不保留。";
+"Switching plans starts a new 30 days today; the %lld days left on %@ are not kept." = "換成其他方案會從今天起重新計 30 天，%2$@ 剩餘的 %1$lld 天不保留。";
 "WeChat Pay" = "微信支付";
 "Alipay" = "支付寶";
 "Send logs to support" = "傳送記錄檔給客服";
@@ -400,6 +421,10 @@
 "Open full size" = "檢視原圖";
 "Command bar size" = "命令列大小";
 "Text and size change together. In the bar: ⌘- smaller, ⌘= larger, ⌘0 default; or say \"make the bar smaller\"." = "文字與尺寸一起縮放。在命令列中：⌘- 縮小，⌘= 放大，⌘0 恢復預設；也可以直接說「把輸入框變小一點」。";
+"Command bar position" = "命令列位置";
+"Reset to center" = "重設為置中";
+"Lock position" = "鎖定位置";
+"On: dragging does not move the command bar. Or just say \"lock your position\", \"move to the top left\" or \"reset to center\"." = "開啟後，拖曳不會移動命令列。也可以直接說「鎖定目前位置」、「移到左上角」或「重設為置中」。";
 "Messages disappear after" = "訊息自動消失時間";
 "A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say \"say that again\"." = "任務完成後的結果在這段時間後淡出。滑鼠停在上面時不會消失；需要你操作的結果會一直保留，直到你關閉。來不及看？說「再說一遍」。";
 "No earlier reply to show." = "沒有更早的回覆了。";
@@ -815,6 +840,7 @@
 "Start the OpenSkydive service to manage relays here." = "啟動 OpenSkydive 服務後即可在此管理中轉站。";
 "No relay yet. Add one with its base URL, API key and model, or let an agent set it up." = "還沒有中轉站。填入 Base URL、API 金鑰和模型新增一個，或讓 Agent 幫你設定。";
 "Add a relay" = "新增中轉站";
+"Connect OpenAI" = "接入 OpenAI";
 "Let an agent set it up" = "讓 Agent 設定";
 "Relays and custom APIs" = "中轉站與自訂 API";
 "In use for clicks" = "用於點按定位";
@@ -936,6 +962,7 @@
 "%@ credits were refunded." = "已退還 %@ 點數。";
 "Today's refund limit is reached, so these credits stay charged." = "今日退還額度已用完，這些點數不退還。";
 "The refund could not be made right now." = "暫時無法退還點數。";
+"Sign in to get credits refunded for unfinished tasks — new accounts also get a 30-day free trial with 2,000 credits." = "登入後，沒完成的任務會退還點數，新帳號還可獲得 30 天 2,000 點數免費試用。";
 "Details: %@" = "詳情：%@";
 
 /* Free credits without signing in (CreditsStrip, AgentClient) */

@@ -15,7 +15,7 @@ internal sealed partial class VoicePane
 
     VoiceModelCard MarsCard()
     {
-        var card = new VoiceModelCard(VoiceParts.BrandTile(null, VoiceParts.Glyph("\uE720")), Loc.T("Voice_MarsName"),
+        var card = new VoiceModelCard(VoiceParts.BrandTile("mars", VoiceParts.Glyph("\uE720")), Loc.T("Voice_MarsName"),
             Loc.T("Voice_MarsBadge"), Loc.T("Voice_MarsDetail"));
         card.SetChips([VoiceParts.Chip("scope", Loc.T("Voice_Accuracy"), 5), VoiceParts.Chip("\uE945", Loc.T("Voice_Speed"), 5),
             VoiceParts.Chip("\uE774", Loc.T("Voice_ChineseEnglish")), VoiceParts.Chip("\uE823", Loc.T("Voice_RealTime")),

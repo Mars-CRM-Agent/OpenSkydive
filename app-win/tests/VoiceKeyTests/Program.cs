@@ -139,4 +139,14 @@ foreach (var other in new[] { VK_TAB, VK_F4, VK_A, VK_LSHIFT })
     Assert(v == "Off" && chosen && !notice, "Off kept");
 }
 
-Console.WriteLine("PASS: all 9 VoiceKeyState + ShortcutMigration test groups passed");
+// 10. Point shots off by default (2026-12-24): an old file's true turns off once; a later pick stays
+{
+    int pmd = 0; bool shots = true, clicks = true;
+    Assert(PointMarkMigration.Apply(ref pmd, ref shots, ref clicks) && !shots && !clicks && pmd == 1, "old file with true turns off");
+    shots = true;
+    Assert(!PointMarkMigration.Apply(ref pmd, ref shots, ref clicks) && shots && !clicks, "user turns words on after migrating: stays on");
+    pmd = 0; shots = false; clicks = false;
+    Assert(PointMarkMigration.Apply(ref pmd, ref shots, ref clicks) && !shots && !clicks, "old file already off stays off");
+}
+
+Console.WriteLine("PASS: all 10 VoiceKeyState + ShortcutMigration + PointMarkMigration test groups passed");

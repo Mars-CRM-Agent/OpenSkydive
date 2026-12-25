@@ -65,6 +65,9 @@ final class RunBadge {
         panel.orderFrontRegardless()
     }
 
+    /// The bar was given another place while it is away: the mark and its capsule go there.
+    func moved() { if panel.isVisible { place() } }
+
     /// Top centre of where the bar opens (HUDPlacement), its top edge on the bar's.
     private func place() {
         contentScale.set(settings.hudScale)

@@ -33,16 +33,26 @@ public sealed class AppPrefs
     /// <summary>True after a legacy default LeftCtrl migrated to LeftAlt, until the one-time notice is dismissed.</summary>
     public bool VoiceKeyMigrationNoticePending { get; set; }
     public bool ListenOnOpen { get; set; }
+    /// <summary>What a left click on the tray icon opens, set by talking (change_settings icon_click): "voice" or
+    /// "type"; empty (never set, or set back to default) follows ListenOnOpen, as the click always did
+    /// (macOS AppSettings.iconClick).</summary>
+    public string IconClick { get; set; } = "";
+    /// <summary>A tray-icon click starts voice input.</summary>
+    public bool IconClickListens => IconClick == "voice" || (IconClick != "type" && ListenOnOpen);
     public double HudScale { get; set; } = 1.0;
+    /// <summary>The command bar's position is locked: a drag does not move it (HudWindow.Place). Off by default.</summary>
+    public bool BarLocked { get; set; }
     public string SpeechEngine { get; set; } = "windows";
     public string SpeechLanguage { get; set; } = "";
     public string DoubaoAppId { get; set; } = "";
     public string Vocabulary { get; set; } = "";
     public bool VoiceRewrite { get; set; } = true;
-    /// <summary>A pointing word heard while listening ("this", "这个") takes a point shot where the pointer is (PointMarks).</summary>
-    public bool PointShots { get; set; } = true;
-    /// <summary>A left click while listening also takes a point shot there; the click still reaches the app under it.</summary>
-    public bool PointClickMarks { get; set; } = true;
+    /// <summary>A pointing word heard while listening ("this", "这个") takes a point shot where the pointer is (PointMarks). Off by default since 2026-12-24.</summary>
+    public bool PointShots { get; set; }
+    /// <summary>A left click while listening also takes a point shot there; the click still reaches the app under it. Off by default since 2026-12-24.</summary>
+    public bool PointClickMarks { get; set; }
+    /// <summary>1 once both point-shot switches were turned off as the new default (AppPrefs.Load): a switch turned on after that stays on.</summary>
+    public int PointMarkDefaults { get; set; }
     /// <summary>How point shots are forwarded when the user asks: "background" (Orca bot or terminal, the model) or "paste" (into the app named).</summary>
     public string PointForwardMode { get; set; } = "background";
     /// <summary>Mars Voice moves to an on-device model when it cannot serve a take (src/voice/fallback.js).</summary>
@@ -141,6 +151,10 @@ public sealed class AppPrefs
                     // 2026-12-21: "Speak replies aloud" became voice feedback, on by default; files saved before it was
                     // offered as such turn it on once.
                     if (loaded.VoiceFeedbackDefaults < 1) { loaded.SpeakReplies = true; loaded.VoiceFeedbackDefaults = 1; }
+                    // 2026-12-24: point shots off by default. Every saved file holds both switches (true from older
+                    // versions), so they are turned off once and the file is saved; a later pick of the user's stays.
+                    int pmd = loaded.PointMarkDefaults; bool ps = loaded.PointShots, pc = loaded.PointClickMarks;
+                    if (PointMarkMigration.Apply(ref pmd, ref ps, ref pc)) { loaded.PointMarkDefaults = pmd; loaded.PointShots = ps; loaded.PointClickMarks = pc; try { File.WriteAllText(PrefsPath, JsonSerializer.Serialize(loaded, JsonOpts)); } catch { } }
                     return loaded;
                 }
             }
@@ -148,7 +162,7 @@ public sealed class AppPrefs
         catch { }
         // First launch: the installer's "Start OpenSkydive when I sign in" choice (the Run value) is the default, so
         // StartupRegistrar.Apply at launch keeps it instead of removing it.
-        return new AppPrefs { StartAtLogin = StartupRegistrar.IsEnabled(), ShortcutDefaults = 2, MessageDefaults = 1, SpeakReplies = true, VoiceFeedbackDefaults = 1 };
+        return new AppPrefs { StartAtLogin = StartupRegistrar.IsEnabled(), ShortcutDefaults = 2, MessageDefaults = 1, SpeakReplies = true, VoiceFeedbackDefaults = 1, PointMarkDefaults = PointMarkMigration.Version };
     }
 
     /// <summary>

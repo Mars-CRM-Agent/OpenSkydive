@@ -24,6 +24,7 @@ test("scanTake removes osd-privacy-* temp dir on SIGTERM interruption", { skip: 
   let child = null;
   try {
     // Fake ffmpeg records the osd-privacy-* directory from its last arg and its own pid, then waits to be interrupted.
+    // It writes the marker through a rename, so the test never reads the file between its creation and its write.
     writeFileSync(
       join(scratch, "run.mjs"),
       `import { scanTake } from ${JSON.stringify(join(process.cwd(), "bench/compare-video/privacy.js"))};\n` +
@@ -32,7 +33,7 @@ test("scanTake removes osd-privacy-* temp dir on SIGTERM interruption", { skip: 
     mkdirSync(fakeBin, { recursive: true });
     writeFileSync(
       join(fakeBin, "ffmpeg"),
-      `#!/bin/sh\necho $$ > ${JSON.stringify(pidFile)}\nfor last; do :; done\ndirname "$last" > ${JSON.stringify(marker)}\nexec sleep 30\n`
+      `#!/bin/sh\necho $$ > ${JSON.stringify(pidFile)}\nfor last; do :; done\ndirname "$last" > ${JSON.stringify(marker + ".tmp")}\nmv ${JSON.stringify(marker + ".tmp")} ${JSON.stringify(marker)}\nexec sleep 30\n`
     );
     chmodSync(join(fakeBin, "ffmpeg"), 0o755);
 

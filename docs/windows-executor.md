@@ -81,7 +81,11 @@ with `reset` of its app only. Inside the helper:
 
 ## What `app` names
 
-In this order: an absolute `.exe` path; an AppUserModelID (contains `!`, such as
+In this order: an absolute `.exe` path; a URI (`scheme:rest`, a scheme of two characters or more and no white space,
+such as `ms-settings:display`), which names the packaged app its protocol opens (the AppUserModelID the shell gives
+for the protocol; #195: a Settings page is SystemSettings.exe), whatever page that app shows, never a high-risk app,
+and is opened with `ShellExecuteEx` when that app is not running (a URI with no packaged app is not opened and
+answers `not-found`); an AppUserModelID (contains `!`, such as
 `Microsoft.WindowsCalculator_8wekyb3d8bbwe!App`); an image name, case-insensitive, `.exe` optional (`notepad`,
 `CalculatorApp.exe`); the FileDescription or main window title of a running process (`Calculator`). The helper
 resolves it to the process's top-level visible window that is not a tool window; for an app that is not running it
@@ -94,6 +98,32 @@ back, and replies `focusTaken: true`. A previous foreground at higher integrity 
 back from medium integrity (`SetForegroundWindow` and `SwitchToThisWindow` measured as no-ops); Notepad then keeps
 the foreground and the reply still says `focusTaken: true`. The approvals list
 (`openskydive trust`) keys Windows apps by lower-case image name (`calculatorapp.exe`) or AUMID.
+
+When several processes of one app have windows (File Explorer folder windows in separate `explorer.exe`
+processes), the one whose window is in front wins; before, the process listed first did, whichever window the run
+was in.
+
+### Window binding
+
+A run works in one window of an app. `ax`, `frame` and `window` reply `bound`, `{window, pid}`: the app window they
+used (the owner of a modal dialog they showed) and its process. The service sends it back as `bind` on that app's later ops
+(`src/executor/native/bind.js`); the helper then uses that window, or a window of another kind in front of it in
+the same process (a copy or conflict dialog, a modal dialog), never another window of the same kind (another folder
+window). When the bound window closed, or its handle now belongs to another process, the op answers
+`not-found: bound window <id> of <app> is gone`: a read is asked again without `bind` and binds the window it
+finds, an action fails, so keys and clicks never go to a window nobody looked at.
+
+The same reads also list `windows`: the app windows of the bound window's kind (class) in any process of the app,
+front first, each `{window, pid}`. When the run's own action opened another window of that kind (Ctrl+N, "open in new
+window", a message opened in its own window), the first read after it follows the front one if it was not in the list
+the last read before the action saw; the header line of that read says the run is now in a new window. A window that
+was open before the action (another folder window the user brought forward) never takes the binding.
+
+Bindings belong to one run: the MCP session that asked, or one built-in agent run (`Runtime.run`'s `scope`), so a new
+task starts unbound and two runs never clear each other's bindings. One left unused for 10 minutes is dropped.
+`open_app` with a file, or brought to the front (`Start-Process`, which gives multi-window apps a new window), drops the
+run's binding for that app; without either it does nothing on Windows (`src/platform/win32.js`), so the binding stays.
+A quit drops it too. Helpers without binding (macOS, older Windows helpers) send no `bound`, and nothing changes for them.
 
 ## Operations
 

@@ -23,6 +23,26 @@ export async function appWindows(app) {
   try { return JSON.parse(await jxa(JXA, [name], { timeout: 5000 })); } catch { return []; }
 }
 
+// Whether the app keeps any on-screen window out of screen captures.
+export const capturesBlocked = (wins) => wins.some((w) => w.onscreen && !w.capturable);
+
+// The main window of a chat app holds whichever chat was opened last: a title that is only the app's
+// name never aims at one chat.
+export const isMainTitle = (title) => /^(weixin|wechat|微信)( \(\d+\))?$/i.test(String(title).trim());
+
+// On-screen windows come front to back, so the first one of the process is the one its keys reach.
+const TOP = `ObjC.import('CoreGraphics');
+function run(argv) {
+  const list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0))) || [];
+  const w = list.find((v) => v.kCGWindowOwnerPID === Number(argv[0]) && v.kCGWindowLayer === 0 && v.kCGWindowAlpha > 0 && v.kCGWindowBounds.Width > 200 && v.kCGWindowBounds.Height > 200);
+  return String(w ? w.kCGWindowNumber : 0);
+}`;
+
+// The id of the process's topmost window, or 0 when there is none or it cannot be read.
+export async function topWindowId(pid) {
+  try { return Number(await jxa(TOP, [String(pid)], { timeout: 5000 })) || 0; } catch { return 0; }
+}
+
 // One line per on-screen titled window, for observe.
 export function describeWindows(app, wins) {
   const shown = wins.filter((w) => w.onscreen);

@@ -22,14 +22,15 @@ public sealed partial class OnboardingWindow
     }
 
     private UIElement BuildEditionPage() =>
-        OnboardingEditionPage.Build(AppPrefs.Shared.Edition, ChooseEdition);
+        OnboardingEditionPage.Build(_fit, AppPrefs.Shared.Edition, ChooseEdition);
 
     private UIElement BuildGeekPage() =>
-        OnboardingGeekPage.Build(onContinue: () => GoToPage(PageSetup), onOpenModel: _onOpenModel);
+        OnboardingGeekPage.Build(_fit, onContinue: () => GoToPage(PageSetup), onOpenModel: _onOpenModel);
 
     private UIElement BuildAccountPage()
     {
         _accountPage = new OnboardingAccountPage(
+            _fit,
             DispatcherQueue,
             onContinue: () => GoToPage(PageSetup),
             onSkip: () => ChooseEdition("geek"),
@@ -38,11 +39,12 @@ public sealed partial class OnboardingWindow
     }
 
     private UIElement BuildSetupPage() =>
-        OnboardingSetupPage.Build(onContinue: () => GoToPage(PageVoice), onLater: () => GoToPage(PageVoice));
+        OnboardingSetupPage.Build(_fit, onContinue: () => GoToPage(PageVoice), onLater: () => GoToPage(PageVoice));
 
     private UIElement BuildVoicePage()
     {
         _voicePage = new OnboardingVoicePage(
+            _fit,
             DispatcherQueue,
             onGoToAccount: () => ChooseEdition("convenient"),
             onContinue: () => GoToPage(PageShortcuts),
@@ -58,7 +60,7 @@ public sealed partial class OnboardingWindow
         row.Children.Add(new TextBlock { Text = Loc.T("Onb_Back"), FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.Medium, Foreground = new SolidColorBrush(Colors.White) });
         var face = new Border
         {
-            Height = 26,
+            MinHeight = BackHeight,
             CornerRadius = new CornerRadius(13),
             Padding = new Thickness(10, 0, 12, 0),
             Background = new SolidColorBrush(Color.FromArgb(20, 255, 255, 255)),

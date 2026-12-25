@@ -70,6 +70,10 @@
   <data name="General_BarSize" xml:space="preserve"><value>Command bar size</value></data>
   <data name="General_BarSizeDetail" xml:space="preserve"><value>Text and layout scale together (70% to 160%).</value></data>
   <data name="General_BarSizeHint" xml:space="preserve"><value>Text and size change together. In the bar: Ctrl+- smaller, Ctrl+= larger, Ctrl+0 default; or say "make the bar smaller".</value></data>
+  <data name="General_BarPosition" xml:space="preserve"><value>Command bar position</value></data>
+  <data name="General_BarReset" xml:space="preserve"><value>Reset to center</value></data>
+  <data name="General_BarLock" xml:space="preserve"><value>Lock position</value></data>
+  <data name="General_BarLockHint" xml:space="preserve"><value>On: dragging does not move the command bar. Or just say "lock your position", "move to the top left" or "reset to center".</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>Messages disappear after</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} s</value></data>
   <data name="General_MessageSecondsHint" xml:space="preserve"><value>A finished task's result fades after this time. Pointing at it keeps it; results that ask you to act stay until you close them. Missed one? Say “say that again”.</value></data>
@@ -407,6 +411,8 @@
   <data name="Voice_DoubaoKeyPlaceholder" xml:space="preserve"><value>API Key or Access Token</value></data>
   <data name="Voice_DoubaoSaved" xml:space="preserve"><value>Key saved in Windows Credential Manager. Speech uses Doubao streaming ASR 2.0 with dual-pass correction and semantic smoothing.</value></data>
   <data name="Voice_DoubaoHelp" xml:space="preserve"><value>From the Volcengine speech console: paste an API Key (leave App ID blank), or enter the legacy console's App ID and Access Token. Speech is sent to Volcengine.</value></data>
+  <data name="Voice_DoubaoKeyRejected" xml:space="preserve"><value>Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice.</value></data>
+  <data name="Voice_DoubaoNotActivated" xml:space="preserve"><value>Doubao accepted the key, but its project hasn't activated Doubao streaming ASR 2.0 (hourly), or is out of quota or overdue. Or switch to Mars Voice.</value></data>
   <data name="Voice_AddModel" xml:space="preserve"><value>Add model…</value></data>
   <data name="Voice_AddFolder" xml:space="preserve"><value>Add folder…</value></data>
   <data name="Voice_Name" xml:space="preserve"><value>Name</value></data>
@@ -484,13 +490,33 @@
   <data name="Account_FreeTrial" xml:space="preserve"><value>Free trial</value></data>
   <data name="Account_FreeTrialEnds" xml:space="preserve"><value>Free trial, ends {0}</value></data>
   <data name="Account_Close" xml:space="preserve"><value>Close</value></data>
-  <data name="Account_PlansIntro" xml:space="preserve"><value>Each plan adds credits for the hosted models, plus log upload and long-term memory; higher plans include more credits. A plan runs 30 days and does not renew.</value></data>
-  <data name="Account_PerMonth" xml:space="preserve"><value>/ month</value></data>
   <data name="Account_CurrentPlan" xml:space="preserve"><value>Current plan</value></data>
   <data name="Account_Buy" xml:space="preserve"><value>Buy</value></data>
-  <data name="Account_ChoosePaymentMethod" xml:space="preserve"><value>Choose a payment method</value></data>
   <data name="Account_WeChatPay" xml:space="preserve"><value>WeChat Pay</value></data>
   <data name="Account_Alipay" xml:space="preserve"><value>Alipay</value></data>
+  <data name="Account_Per30Days" xml:space="preserve"><value>/ 30 days</value></data>
+  <data name="Account_NoRenew" xml:space="preserve"><value>30-day plan, no auto-renewal</value></data>
+  <data name="Account_Pay" xml:space="preserve"><value>Pay {0}</value></data>
+  <data name="Account_PayOpening" xml:space="preserve"><value>Opening the payment page…</value></data>
+  <data name="Account_PayAgain" xml:space="preserve"><value>Open the payment page again</value></data>
+  <data name="Account_OtherPlan" xml:space="preserve"><value>Choose another plan</value></data>
+  <data name="Account_PickAgain" xml:space="preserve"><value>Choose a plan again</value></data>
+  <data name="Account_Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Account_OrderExpired" xml:space="preserve"><value>This order passed its payment deadline. Choose a plan again.</value></data>
+  <data name="Account_PayFailed" xml:space="preserve"><value>The payment page did not open. Please try again.</value></data>
+  <data name="Account_PlansFailed" xml:space="preserve"><value>The plans did not load. Close this page and open it again.</value></data>
+  <data name="Account_SwitchDrops" xml:space="preserve"><value>Switching plans starts a new 30 days today; the {1} days left on {0} are not kept.</value></data>
+  <data name="Account_SwitchDropsDay" xml:space="preserve"><value>Switching plans starts a new 30 days today; the 1 day left on {0} is not kept.</value></data>
+  <data name="Account_PayMethod" xml:space="preserve"><value>Payment method</value></data>
+  <data name="Account_Card" xml:space="preserve"><value>Card</value></data>
+  <data name="Account_CardDetail" xml:space="preserve"><value>Card and more, on Stripe</value></data>
+  <data name="Account_AlipayDetail" xml:space="preserve"><value>Pay securely with Alipay</value></data>
+  <data name="Account_WeChatPayDetail" xml:space="preserve"><value>Pay securely with WeChat Pay</value></data>
+  <data name="Account_PurposeStarter" xml:space="preserve"><value>Try hosted models on small tasks</value></data>
+  <data name="Account_PurposePro" xml:space="preserve"><value>Everyday use across apps</value></data>
+  <data name="Account_PurposeMax" xml:space="preserve"><value>Heavy, all-day automation</value></data>
+  <data name="Account_PlanVision" xml:space="preserve"><value>Hosted vision model, no key needed</value></data>
+  <data name="Account_PlanMemory" xml:space="preserve"><value>Log upload and long-term memory</value></data>
   <data name="Account_LogsIntro" xml:space="preserve"><value>These files go to OpenSkydive support so they can find what went wrong. Keys and tokens are removed first; screenshots and screen contents are never sent.</value></data>
   <data name="Account_LogsNote" xml:space="preserve"><value>What happened? (optional)</value></data>
   <data name="Account_Send" xml:space="preserve"><value>Send</value></data>
@@ -628,6 +654,7 @@
   <data name="Relay_NoService" xml:space="preserve"><value>Start the OpenSkydive service to manage relays here.</value></data>
   <data name="Relay_Empty" xml:space="preserve"><value>No relay yet. Add one with its base URL, API key and model, or let an agent set it up.</value></data>
   <data name="Relay_Add" xml:space="preserve"><value>Add a relay</value></data>
+  <data name="Relay_ConnectOpenAI" xml:space="preserve"><value>Connect OpenAI</value></data>
   <data name="Relay_AgentSetup" xml:space="preserve"><value>Let an agent set it up</value></data>
   <data name="Relay_AgentIntro" xml:space="preserve"><value>Paste this into Claude Code, Codex or any agent connected to OpenSkydive, with your relay's details in place of &lt;BASE_URL&gt;, &lt;API_KEY&gt; and &lt;MODEL&gt;. The agent adds the relay, tests it and switches to it.</value></data>
   <data name="Relay_CopyPrompt" xml:space="preserve"><value>Copy prompt</value></data>
@@ -760,6 +787,7 @@
   <data name="Fallback_Refunded" xml:space="preserve"><value>{0} credits were refunded.</value></data>
   <data name="Fallback_RefundCap" xml:space="preserve"><value>Today&apos;s refund limit is reached, so these credits stay charged.</value></data>
   <data name="Fallback_RefundUnavailable" xml:space="preserve"><value>The refund could not be made right now.</value></data>
+  <data name="Fallback_RefundSignIn" xml:space="preserve"><value>Sign in to get credits refunded for unfinished tasks — new accounts also get a 30-day free trial with 2,000 credits.</value></data>
   <data name="Fallback_Details" xml:space="preserve"><value>Details: {0}</value></data>
   <data name="Word_Switching" xml:space="preserve"><value>Switched to</value></data>
   <data name="Word_Retrying" xml:space="preserve"><value>Retrying</value></data>

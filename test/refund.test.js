@@ -99,3 +99,36 @@ test("an unfinished run is refunded even when a receipt never comes", async () =
   // A finished run with a missing receipt still says nothing rather than guess.
   assert.equal(await runBilling({ ...run, rt: { account: account({ "osd-a": RECEIPTS["osd-a"] }, () => ({})), log() {} } }, true, { wait: async () => {} }), null);
 });
+
+test("signed-out unfinished run on free credits never requests a refund and marks refund: sign_in", async () => {
+  const called = [];
+  const freeAccount = {
+    token: null,
+    free: { token: "osa_test_install" },
+    api: { async call(method, path) { called.push([method, path]); throw new Error("must not call server"); } },
+  };
+  const base = { id: "4f1c2d3e-0000-4000-8000-000000000003", brain: { calls: ["osd-a"], troubles: 0 }, rt: { account: freeAccount, log() {} } };
+
+  // Failed on free credits -> no server call, prompts sign-in.
+  const failed = await runBilling(base, false);
+  assert.deepEqual(failed, { calls: 0, failed: 0, failed_credits: 0, waived: 0, charged: 0, refund: "sign_in" });
+  assert.equal(called.length, 0);
+
+  // User stopped (ok=true) -> no prompt, no refund.
+  assert.equal(await runBilling(base, true), null);
+  const retriedStop = await runBilling({ ...base, brain: { calls: ["osd-a"], troubles: 1 } }, true);
+  assert.equal(retriedStop.refund, undefined);
+
+  // Paused at budget (refund=false) -> no prompt, no refund.
+  const paused = await runBilling(base, false, { refund: false });
+  assert.equal(paused.refund, undefined);
+
+  // Own model (no hosted calls) -> no prompt, no refund.
+  const ownModel = await runBilling({ ...base, brain: { calls: [], troubles: 0 } }, false);
+  assert.equal(ownModel.refund, undefined);
+
+  // Already free_used or browser_off -> no duplicate sign_in refund hint.
+  assert.equal((await runBilling({ ...base, code: "free_used" }, false)).refund, undefined);
+  assert.equal((await runBilling({ ...base, browserOff: { id: "chrome" } }, false)).refund, undefined);
+  assert.equal(called.length, 0);
+});

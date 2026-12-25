@@ -18,6 +18,7 @@ import { MARS_VOICE, openMarsVoice } from "./mars.js";
 import { openWithFallback, pickFallback } from "./fallback.js";
 import { openLocalFirst } from "./local-first.js";
 import { level } from "./gate.js";
+import { phrasesWithNames } from "./names.js";
 
 // Speech onset and the first words of a take, logged once each, so the time from speaking to the first text
 // and to the first action (agent/early.js) can be read from the service log.
@@ -73,6 +74,7 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
     if (!onset && level(samples) > ONSET_LEVEL) { onset = Date.now(); log(`voice: speech began on ${id || "?"} ${onset - opened} ms into the take`); }
     stream ? stream.feed(samples) : pending.push(samples);
   });
+  url.searchParams.set("phrases", phrasesWithNames(url.searchParams.get("phrases"))); // app and site names (names.js)
   const fallbackId = id === MARS_VOICE ? pickFallback(voice, url.searchParams.get("fallback"), log) : null;
   const cloud = fallbackId ? (cb) => openWithFallback({ account, params: url.searchParams, voice, fallbackId, onResult: cb, log })
     : (cb) => openMarsVoice(account, url.searchParams, cb, log);
