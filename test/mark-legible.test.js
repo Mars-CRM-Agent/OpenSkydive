@@ -34,6 +34,13 @@ test("a colour that already reads is left as it is", () => {
   assert.equal(t.color, "#1C1C1E");
 });
 
+test("answers on their blanks keep one colour, whether the blank's line lies under them or not", () => {
+  const over = words({ lines: ["42"], seated: true }), clear = words({ lines: ["27"], y: 120, item: 2, seated: true });
+  makeLegible(lookOf((x, y) => (y >= 64 && y < 67 ? "#111111" : "#FFFFFF")), [], [over, clear]);
+  assert.equal(over.color, clear.color);
+  assert.ok(worst(over.color, [lum("#FFFFFF")]) >= 4.5 && over.color !== "#0A84FF" && parseInt(over.color.slice(5), 16) > 180, `still blue: ${over.color}`);
+});
+
 test("a pattern: a plate under the words, a casing round the line, both parts of an arrow in one tone", () => {
   const look = lookOf((x, y) => ((x >> 4) + (y >> 4)) % 2 ? "#3B7DD8" : "#F3D27A");
   const shaft = line(), head = { ...line(), pts: [[240, 195], [250, 200], [240, 205]] }, t = words();
