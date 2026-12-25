@@ -112,9 +112,12 @@ export async function composeScenario(out, id, rows) {
   const tools = ORDER.map((t) => ({ id: t, row: takes[t] && existsSync(takes[t].file) ? takes[t] : null }));
   if (!tools.some((t) => t.row)) throw new Error(`no takes for ${id}`);
   for (const t of tools) t.out = outcome(t.row);
+  // A tool's own done state can come after its pass (settled_ms, take.js): its pane runs on until it shows. The PASS
+  // badge and the time stay at the readback.
+  for (const t of tools) t.hold = Math.max(TAIL, t.row?.pass && t.row.settled_ms != null ? t.row.settled_ms / 1000 + 1.5 : 0);
   const short = tools.filter((t) => t.row && t.row.t0_offset_s < PRE);
   if (short.length) throw new Error(`--pre ${PRE}: ${short.map((t) => `${t.id} has ${t.row.t0_offset_s} s before t0`).join(", ")}`);
-  const span = Math.max(...tools.map((t) => t.out.end)) + TAIL;
+  const span = Math.max(...tools.map((t) => t.out.end + t.hold));
   const total = PRE + span;
   const tmp = join(tmpdir(), `osd-compose-${id}-${process.pid}`);
   mkdirSync(tmp, { recursive: true });
@@ -177,7 +180,7 @@ export async function composeScenario(out, id, rows) {
     // trim_at_s (set by hand in results.json): from that recording time on, the pane holds its frame.
     // Include readback_ms so a slow readback (e.g. macOS appearance switch) never cuts the pane before the change shows.
     const rbS = t.row.pass && t.row.readback_ms > 1000 ? t.row.readback_ms / 1000 : 0;
-    const len = Math.min(PRE + t.out.end + rbS + TAIL, t.row.trim_at_s ? t.row.trim_at_s - start : Infinity);
+    const len = Math.min(PRE + t.out.end + Math.max(rbS + TAIL, t.hold), t.row.trim_at_s ? t.row.trim_at_s - start : Infinity);
     inputs.push("-hwaccel", "videotoolbox", "-hwaccel_output_format", "videotoolbox_vld", "-ss", start.toFixed(3), "-t", len.toFixed(3), "-i", t.row.file);
     const edge = (PRE + t.out.end).toFixed(3);
     const k = PANE_W / REGION_W;
