@@ -12,7 +12,7 @@ import { parseSwitch } from "../src/agent/switch.js";
 import { applyDecider, claudeModelOf, providerOf, SELF_GUARDS } from "../src/agent/decidermode.js";
 import { ClaudeDecider, claudeReady } from "../src/agent/claude-decider.js";
 import { changeSettings, wantsAppSettings } from "../src/agent/appsettings.js";
-import { headlessArgs, readEvent, userLine } from "../src/channel/claude-headless.js";
+import { headlessArgs, readEvent, userLine, proxyEnv } from "../src/channel/claude-headless.js";
 
 const flare = { name: "openskydive-cloud", baseUrl: "https://g/v1", model: "Mars-2.0 Flare" };
 const live = { name: "openskydive-cloud-live", baseUrl: "wss://g", model: "Mars-Live 1.0", realtime: "gemini-live" };
@@ -175,4 +175,13 @@ test("claudeReady reads only whether Claude Code is installed and signed in", as
   assert.deepEqual(await claudeReady({ exec: exec({ version: { error: new Error("ENOENT") } }), env: {} }), { missing: "install" });
   assert.deepEqual(await claudeReady({ exec: exec({ version: { out: "2.1.358 (Claude Code)" }, auth: { out: "{\"loggedIn\":false}" } }), env: {} }), { missing: "login" });
   assert.equal((await claudeReady({ exec: exec({ version: { out: "2.1.358 (Claude Code)" }, auth: { out: "{\"loggedIn\":true}" } }), env: {} })).ok, true);
+});
+
+test("the headless Claude Code gets the system proxy as HTTPS_PROXY, loopback direct; an env proxy is left alone", async () => {
+  const reg = async () => "    ProxyEnable    REG_DWORD    0x1\n    ProxyServer    REG_SZ    192.0.2.8:7890\n";
+  const e = await proxyEnv({ env: {}, platform: "win32", exec: reg });
+  assert.equal(e.HTTPS_PROXY, "http://192.0.2.8:7890");
+  assert.match(e.NO_PROXY, /127\.0\.0\.1/);
+  assert.deepEqual(await proxyEnv({ env: { HTTPS_PROXY: "http://192.0.2.9:1" }, platform: "win32", exec: reg }), {});
+  assert.deepEqual(await proxyEnv({ env: {}, platform: "win32", exec: async () => "    ProxyEnable    REG_DWORD    0x0\n" }), {});
 });

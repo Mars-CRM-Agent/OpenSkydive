@@ -20,6 +20,7 @@ import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { channelTag } from "../agent/standby.js";
+import { resolveProxy, redactUrl } from "../net/proxy.js";
 import { ALLOWED, SERVER, configuredClaudeEffort, configuredClaudeModel, configuredFull, extractFlag, sessionDir, slimArgs } from "./launch.js";
 
 const BIN = resolve(fileURLToPath(new URL("../../bin/openskydive.js", import.meta.url)));
@@ -78,11 +79,11 @@ export function readEvent(line, state) {
 }
 
 // One claude session: start-up turn, then the channel stream. Resolves with claude's exit code.
-export async function session({ bin, args, base, headers, log, version, port, cwd, track = () => {} }) {
+export async function session({ bin, args, base, headers, log, version, port, cwd, env = {}, track = () => {} }) {
   const state0 = {};
   const bridge = randomUUID();
   const ctl = new AbortController();
-  const child = spawn(bin, args, { cwd, env: { ...process.env, OPENSKYDIVE_PORT: String(port) }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, shell: /\.cmd$/i.test(bin) });
+  const child = spawn(bin, args, { cwd, env: { ...process.env, ...env, OPENSKYDIVE_PORT: String(port) }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, shell: /\.cmd$/i.test(bin) });
   track(child, state0);
   const exited = new Promise((ok) => child.once("exit", (code) => { ctl.abort(); ok(code ?? 0); }));
   child.once("error", (e) => { log(`claude: ${e.message}`); ctl.abort(); });
@@ -135,11 +136,23 @@ export async function session({ bin, args, base, headers, log, version, port, cw
   return exited;
 }
 
+// Claude Code reads HTTPS_PROXY but not the system proxy (Windows Internet Settings, macOS network settings):
+// without it, behind a system-only proxy every start-up turn retried for minutes (ROG, 2026-12-25). The route the
+// service itself takes (src/net/proxy.js) is handed over, with loopback left direct for the openskydive tools.
+export async function proxyEnv(opts = {}) {
+  try {
+    const r = await resolveProxy(opts);
+    return r.url && r.source !== "env" ? { HTTPS_PROXY: r.url, HTTP_PROXY: r.url, NO_PROXY: r.no_proxy } : {};
+  } catch { return {}; }
+}
+
 export async function launchHeadless(extra = [], { env = process.env, log = (m) => process.stderr.write(`openskydive claude: ${m}\n`) } = {}) {
   const port = env.OPENSKYDIVE_PORT || 18790;
   const dir = sessionDir();
   const bin = claudeBin(env);
   const args = headlessArgs(writeHeadlessConfig(dir, port), extra, { model: configuredClaudeModel(env), effort: configuredClaudeEffort(env), full: configuredFull(env) });
+  const childEnv = await proxyEnv({ env });
+  if (childEnv.HTTPS_PROXY) log(`claude goes through the proxy ${redactUrl(childEnv.HTTPS_PROXY)}`);
   const base = `http://127.0.0.1:${port}`;
   const headers = env.OPENSKYDIVE_TOKEN ? { authorization: `Bearer ${env.OPENSKYDIVE_TOKEN}` } : {};
   let version = "?";
@@ -152,7 +165,7 @@ export async function launchHeadless(extra = [], { env = process.env, log = (m) 
   for (;;) {
     const t0 = Date.now();
     let state = {};
-    const code = await session({ bin, args, base, headers, log, version, port, cwd: dir, track: (c, s) => { current = c; state = s; } });
+    const code = await session({ bin, args, base, headers, log, version, port, cwd: dir, env: childEnv, track: (c, s) => { current = c; state = s; } });
     // A session that got ready worked: the next one starts soon. Repeated failures back off up to a minute.
     delay = state.ready || Date.now() - t0 > 60_000 ? 2000 : Math.min(delay * 2, 60_000);
     log(`claude exited (${code}); starting a new session in ${delay / 1000} s`);
