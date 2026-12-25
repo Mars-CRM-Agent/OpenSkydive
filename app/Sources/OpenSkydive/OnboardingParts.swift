@@ -43,17 +43,25 @@ struct ActionPill: View {
     }
 }
 
-/// The quiet way out under a page's main action: Skip for now, Set up later.
+/// The quiet way out under a page's main action: Skip for now, Set up later. `backed` puts the text on a small
+/// opaque capsule (Onb.glowBacking) for a link that sits on the bright glow; its frame and place stay the same.
 struct SecondaryLink: View {
     let title: String
     var fill = true
+    var size: CGFloat = 14
+    var height: CGFloat = 34
+    var backed = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(Onb.secondary)
+            Text(title).font(.system(size: size, weight: .medium)).foregroundStyle(Onb.secondary)
+                .padding(.horizontal, backed ? 16 : 0)
+                .frame(height: backed ? height - 4 : nil)
+                .background { if backed { Capsule().fill(Onb.glowBacking) } }
+                .overlay { if backed { Capsule().strokeBorder(Color.white.opacity(0.12)) } }
                 .frame(maxWidth: fill ? .infinity : nil, alignment: fill ? .center : .leading)
-                .frame(height: 34).contentShape(Rectangle())
+                .frame(height: height).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
