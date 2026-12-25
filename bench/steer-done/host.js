@@ -1,0 +1,43 @@
+// The editor a take works in and its readback, per platform: TextEdit on macOS (AppleScript), Notepad on Windows (UI
+// Automation). Documents are this bench's own files; only editors the bench started are ever closed. Windows 11 Notepad
+// opens a file as a tab of a Notepad window already open, so on Windows a take refuses to start while another Notepad
+// runs (it would not be ours to close).
+import { execFileSync, spawn } from "node:child_process";
+
+const osa = (...lines) => execFileSync("osascript", lines.flatMap((l) => ["-e", l]), { encoding: "utf8" }).trim();
+const ps = (script) => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8" }).trim();
+const put = (path, text) => execFileSync(process.execPath, ["-e", "require('fs').writeFileSync(process.argv[1], process.argv[2])", path, text]);
+
+const mac = {
+  app: "TextEdit",
+  open(dir, name, text) {
+    put(`${dir}/${name}.txt`, text);
+    try { osa(`tell application "TextEdit" to close (every document whose name is "${name}.txt") saving no`); } catch {}
+    execFileSync("open", ["-g", "-a", "TextEdit", `${dir}/${name}.txt`]);
+  },
+  text(name) { try { return osa(`tell application "TextEdit" to get text of document "${name}.txt"`); } catch { return null; } },
+  close() { try { osa('tell application "TextEdit" to close (every document whose name starts with "steer-") saving no'); } catch {} },
+};
+
+// Notepad's document text through UI Automation: the window whose title starts with the file name, its Document or Edit.
+const UIA = `Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes;$r=[Windows.Automation.AutomationElement]::RootElement;`;
+const START = new Date(Date.now() - 1000).toISOString(); // Notepads started after this take began are the bench's
+const win = {
+  app: "Notepad",
+  open(dir, name, text) {
+    put(`${dir}\\${name}.txt`, text);
+    if (ps("@(Get-Process notepad -ErrorAction SilentlyContinue).Count") !== "0") throw new Error("another Notepad is open; close it or wait");
+    // Detached with no pipes: a child that inherits them would keep a synchronous spawn waiting until Notepad exits.
+    spawn("notepad.exe", [`${dir}\\${name}.txt`], { detached: true, stdio: "ignore" }).unref();
+  },
+  text(name) {
+    try {
+      return ps(`${UIA}$w=$r.FindAll('Children',[Windows.Automation.Condition]::TrueCondition)|?{$_.Current.Name -like '${name}*'}|select -First 1;` +
+        `$d=$w.FindFirst('Descendants',(New-Object Windows.Automation.OrCondition((New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Document)),(New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Edit)))));` +
+        `$d.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1)`);
+    } catch { return null; }
+  },
+  close() { try { ps(`Get-Process notepad -ErrorAction SilentlyContinue|?{$_.StartTime -gt (Get-Date '${START}')}|Stop-Process -Force`); } catch {} },
+};
+
+export const host = process.platform === "win32" ? win : mac;
