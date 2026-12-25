@@ -80,12 +80,15 @@ if (sc.then && allDone()) { // the sequential baseline: the second task as a new
 await sleep(1500);
 ctl.abort();
 
-// Each run to its task: the task whose document or file the run's own words name.
+// Each run to its tasks: the ones whose document or file its own words name, and those of words it took in order (its
+// "instruction" events after the first); a run that carried two tasks is right only when both are done.
 const list = [...runs.entries()].filter(([, r]) => r.instruction).map(([rid, r]) => {
-  const task = sc.tasks.find((t) => r.instruction.includes(t.key) && (r.instruction.match(/steer-s[ab]|sched-x|QX9/g) ?? []).length === 1) ?? null;
-  const truth = task ? !!task.done() : null, ok = !!r.final?.ok;
-  const others = sc.tasks.filter((t) => t !== task).map((t) => t.key);
-  return { run_id: rid, instruction: r.instruction.slice(0, 80), task: task?.key ?? null, ok, truth, stopped: r.events.some((e) => e.type === "status" && e.state === "stopped"),
+  const said = [r.instruction, ...r.events.filter((e) => e.type === "instruction" && e.n > 1).map((e) => e.text ?? "")];
+  const mine = sc.tasks.filter((t) => said.some((w) => w.includes(t.key)));
+  const task = mine[0] ?? null;
+  const truth = mine.length ? mine.every((t) => !!t.done()) : null, ok = !!r.final?.ok;
+  const others = sc.tasks.filter((t) => !mine.includes(t)).map((t) => t.key);
+  return { run_id: rid, instruction: r.instruction.slice(0, 80), task: mine.map((t) => t.key).join("+") || null, ok, truth, stopped: r.events.some((e) => e.type === "status" && e.state === "stopped"),
     false_fail: truth === true && !ok, false_done: truth === false && ok, mixed: others.some((k) => String(r.final?.text ?? "").includes(k)),
     first_act: r.events.find((e) => e.type === "tool" && e.name !== "observe")?.at ?? null, end: r.final?.at ?? null, ms: r.final?.ms ?? null, final: String(r.final?.text ?? "").slice(0, 160) };
 });
