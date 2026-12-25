@@ -55,6 +55,17 @@ names are trademarks of their respective owners; OpenSkydive is not affiliated w
 them. The image files are in `app/Resources/Brands/`, taken from each maker's official website or
 GitHub organisation, and are not covered by this project's license.
 
+Settings > Model shows the same kind of mark on each relay and custom API card, named from the model it serves (its
+id, then the API host, then the card's name; `src/model-brand.js`), and keeps the two-letter tile for a model it
+cannot name. The files are in `app/Resources/Brands/` and ship with the app; nothing is loaded at run time:
+
+| Mark | Owner | Source |
+|---|---|---|
+| DeepSeek (`deepseek.png`) | Hangzhou DeepSeek Artificial Intelligence Co., Ltd. | `https://fe-static.deepseek.com/chat/favicon.svg`, the favicon of [chat.deepseek.com](https://chat.deepseek.com), rendered to 256 px |
+| Gemini (`gemini.png`) | Google LLC | `gemini_sparkle_4g_512_lt_*.png` on www.gstatic.com, the icon of [gemini.google.com](https://gemini.google.com), resized to 256 px; [Google brand guidance for APIs](https://about.google/brand-resource-center/guidance/apis/) |
+| Claude (`claude.png`) | Anthropic, PBC | `https://claude.com/icon.svg`, the icon of [claude.com](https://claude.com), rendered to 256 px; [trademark guidelines](https://www.anthropic.com/legal/trademark-guidelines) |
+| Doubao, OpenAI, Qwen | as above | the same files as Settings > Voice |
+
 ## Payment marks
 
 The purchase page shows the WeChat Pay and Alipay marks beside those two ways to pay, only to say which one a row opens.
