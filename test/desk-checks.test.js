@@ -74,7 +74,7 @@ test("the runner refuses a plan that fails a check and never calls the lock or t
   const fake = join(dir, "fake.sh");
   writeFileSync(fake, `#!/bin/sh\necho "$0 $*" >> ${mark}\n`); chmodSync(fake, 0o755);
   writeFileSync(join(dir, "bad.ps1"), preflight.replace(/exit \d/g, "'x'"));
-  const plan = { suite: "bad", platform: "win", script: "bad.ps1", vars: { WIN_ROOT: "C:\\t" },
+  const plan = { suite: "bad", platform: "win", sound: false, script: "bad.ps1", vars: { WIN_ROOT: "C:\\t" },
     steps: [{ name: "one", call: "Invoke-One", expect: "runs", est_s: 5, max_s: 10, rerun: true, desktop: true }] };
   writeFileSync(join(dir, "bad.json"), JSON.stringify(plan));
   const env = { ...process.env, DESK_WIN_LOCK: fake, DESK_WIN_PS: fake, DESK_SCP: fake, DESK_HOSTQ: fake };
@@ -94,7 +94,7 @@ test("a desktop batch that never gets the lock stops the run: no later batch, ev
   const ps = sh("ps", 'echo ready; echo "desk check: 0 problems"; echo "desk selftest ok"');
   const env = { ...process.env, DESK_WIN_PS: ps, DESK_WIN_LOCK: sh("lock", "exit 75"), DESK_SCP: sh("scp", "exit 0"), DESK_HOSTQ: sh("hostq", "exit 0") };
   writeFileSync(join(dir, "ok.ps1"), "function Invoke-One { @{ result = 'pass' } }\n");
-  const plan = { suite: "ok", platform: "win", script: "ok.ps1", vars: { WIN_ROOT: "C:\\t" },
+  const plan = { suite: "ok", platform: "win", sound: false, script: "ok.ps1", vars: { WIN_ROOT: "C:\\t" },
     steps: [{ name: "one", call: "Invoke-One", expect: "runs", est_s: 5, max_s: 10, rerun: true, desktop: true },
       { name: "score", call: "Invoke-One", expect: "scores", est_s: 5, max_s: 10, rerun: true, desktop: false }] };
   writeFileSync(join(dir, "ok.json"), JSON.stringify(plan));

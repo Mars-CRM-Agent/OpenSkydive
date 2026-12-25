@@ -48,10 +48,10 @@ export function readEvents(winDir) {
 }
 
 /** Runs `argv` under the desktop lock (queued in order, never ahead of others); resolves the exit code. */
-export function underLock(owner, argv, { waitS = 21600, onLine = () => {} } = {}) {
+export function underLock(owner, argv, { waitS = 21600, sound = false, onLine = () => {} } = {}) {
   const c = commands();
   return new Promise((ok) => {
-    const p = spawn(c.lock, ["run", "--owner", owner, "--wait", String(waitS), "--", ...argv], { stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(c.lock, ["run", "--owner", owner, "--wait", String(waitS), sound ? "--sound" : "--silent", "--", ...argv], { stdio: ["ignore", "pipe", "pipe"] });
     const each = (d) => String(d).split("\n").filter(Boolean).forEach(onLine);
     p.stdout.on("data", each); p.stderr.on("data", each);
     p.on("error", (e) => { onLine(`lock: ${e.message}`); ok(127); });

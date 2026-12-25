@@ -54,7 +54,7 @@ Exit codes: 0 every step passed or ran; 1 a step failed or was void; 2 refused b
 
 ```json
 {
- "suite": "voice-direct", "platform": "win", "about": "what the test shows",
+ "suite": "voice-direct", "platform": "win", "sound": false, "about": "what the test shows",
  "script": "voice-direct.ps1", "files": ["helper.js"],
  "needs": ["CHECKOUT", "SHA", "WIN_ROOT"], "vars": {"PORT": "18796"},
  "preflight": {"min_free_gib": 1, "leftovers": ["*{WIN_ROOT}\\voice-direct-*"],
@@ -67,6 +67,10 @@ Exit codes: 0 every step passed or ran; 1 a step failed or was void; 2 refused b
  "after": [Step]
 }
 ```
+
+`sound` is required: `true` when the test plays or records real sound in the room (speaker or microphone), so the
+run also queues for the studio room lock (`win-lock run --sound`); `false` when it is silent, including audio fed to
+the service as a file (`--silent`, never waits for the room). win-lock no longer has to guess it from the words.
 
 A step is one row of the test's checklist:
 

@@ -41,6 +41,8 @@ export function expand(plan) {
 export function validate(plan) {
   const errors = [];
   for (const k of ["suite", "platform", "script"]) if (!plan[k]) errors.push(`plan needs "${k}"`);
+  // Declared, never guessed from the words: true queues for the studio room lock too, false never waits for it.
+  if (typeof plan.sound !== "boolean") errors.push('plan needs "sound": true (plays or records real sound in the room) or false');
   const names = new Set();
   for (const s of [...plan.setup, ...plan.steps, ...plan.teardown]) {
     for (const k of REQUIRED) if (s[k] === undefined || s[k] === "") errors.push(`step ${s.name ?? "?"} needs "${k}"`);

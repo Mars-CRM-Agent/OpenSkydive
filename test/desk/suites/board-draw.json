@@ -1,6 +1,6 @@
 {
  "suite": "board-draw",
- "platform": "win",
+ "platform": "win", "sound": false,
  "about": "Screen board on Windows (PR #154): 15 takes in the order geometry, function, English, blanks, long page, each from one spoken sentence; Flare. Same sentences, pages and extra moves as the 2026-12-24 slot plan (plan14). Answers and placement are scored after the takes without the desktop.",
  "script": "board.ps1",
  "files": ["board-pages.js"],

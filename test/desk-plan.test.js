@@ -8,7 +8,7 @@ import { compareVoice, compareBoard, boardVerdict } from "./desk/compare.js";
 const step = (name, extra = {}) => ({ name, call: "S", expect: "e", est_s: 10, max_s: 60, rerun: true, desktop: true, ...extra });
 
 test("takes expand from each, are numbered after steps, and after steps come last", () => {
-  const p = expand({ suite: "s", platform: "win", script: "s.ps1", steps: [step("a")], each: { ...step("t"), args: { X: 1 } },
+  const p = expand({ suite: "s", platform: "win", sound: false, script: "s.ps1", steps: [step("a")], each: { ...step("t"), args: { X: 1 } },
     takes: [{ name: "t1", feature: "f", args: { Y: 2 } }, { name: "t2", feature: "g" }], after: [step("z", { desktop: false })] });
   assert.deepEqual(p.steps.map((s) => [s.seq, s.name]), [[1, "a"], [2, "t1"], [3, "t2"], [4, "z"]]);
   assert.deepEqual(p.steps[1].args, { X: 1, Y: 2 });
@@ -18,14 +18,20 @@ test("takes expand from each, are numbered after steps, and after steps come las
 });
 
 test("validate names missing columns, a limit under the estimate, unfilled vars and over-long steps", () => {
-  const p = expand({ suite: "s", platform: "win", script: "s.ps1", steps: [{ name: "a", call: "S" }, step("b", { max_s: 5 }), step("c", { args: { P: "{NOPE}" } }), step("d", { max_s: BATCH_LIMIT_S + 1 })] });
+  const p = expand({ suite: "s", platform: "win", sound: false, script: "s.ps1", steps: [{ name: "a", call: "S" }, step("b", { max_s: 5 }), step("c", { args: { P: "{NOPE}" } }), step("d", { max_s: BATCH_LIMIT_S + 1 })] });
   const e = validate(p).join("\n");
   for (const want of ['step a needs "expect"', "max_s 5 is under est_s 10", "vars not given: {NOPE}", "exceeds one batch"]) assert.match(e, new RegExp(want.replace(/[{}()]/g, "\\$&")));
   assert.equal(fill("{A}-{B}", { A: 1 }), "1-{B}");
 });
 
+test("a plan must declare sound, so the desktop lock never guesses the room from its words", () => {
+  const p = expand({ suite: "voice", platform: "win", script: "s.ps1", steps: [step("a")] });
+  assert.match(validate(p).join("\n"), /plan needs "sound"/);
+  assert.deepEqual(validate({ ...p, sound: false }), []);
+});
+
 test("desktop steps batch within 20 minutes counting setup and teardown; others run between batches", () => {
-  const p = expand({ suite: "s", platform: "win", script: "s.ps1", setup: [step("up", { max_s: 100 })], teardown: [step("down", { max_s: 20 })],
+  const p = expand({ suite: "s", platform: "win", sound: false, script: "s.ps1", setup: [step("up", { max_s: 100 })], teardown: [step("down", { max_s: 20 })],
     steps: [...Array.from({ length: 20 }, (_, i) => step(`t${i}`, { max_s: 75 })), step("score", { desktop: false })] });
   const b = batches(p);
   assert.deepEqual(b.map((x) => [x.desktop, x.steps.length]), [[true, 14], [true, 6], [false, 1]]);

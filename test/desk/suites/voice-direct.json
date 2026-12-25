@@ -1,6 +1,6 @@
 {
  "suite": "voice-direct",
- "platform": "win",
+ "platform": "win", "sound": false,
  "about": "Voice-direct main set on Windows: each of the 10 recorded utterances is played once into this test's own service the way the Windows app sends a voice take (text mode, Mars Voice), and the corpus check decides it (bench/voice-direct/run.js on its branch).",
  "script": "voice-direct.ps1",
  "needs": ["CHECKOUT","SHA","HARNESS","TAKES","WIN_ROOT","CONFIG_FILE","ACCOUNT_FILE","NATIVE_APP","NODE","FFMPEG"],

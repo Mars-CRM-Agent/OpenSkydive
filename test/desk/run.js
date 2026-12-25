@@ -77,7 +77,7 @@ for (const b of batches(plan)) {
   const tail = setInterval(() => { seen = feed(rep, readEvents(dir), seen); }, 20000);
   if (b.desktop) {
     const self = [process.execPath, join(here, "run.js"), "--inner", "--entry", entry, "--batch", winBatch, "--dir", dir, "--limit", String(limit)];
-    const code = await underLock(owner, self, { waitS: Number(opt("wait") ?? 21600), onLine: (l) => say(`  ${l}`) });
+    const code = await underLock(owner, self, { waitS: Number(opt("wait") ?? 21600), sound: plan.sound, onLine: (l) => say(`  ${l}`) });
     say(`batch ${n} ended under the lock (exit ${code})`);
   } else {
     const r = winPs(`& ${psq(entry)} -Batch ${psq(winBatch)}`, { timeout: limit });
