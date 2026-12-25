@@ -11,9 +11,10 @@
 // Runs of other apps (tasks.js) and channel agents are built without this and stay in the background.
 import { openApp } from "./tools.js";
 import { isGenericBrowser, whichBrowser } from "./browser.js";
-import { appRequest, isCorrection, saysWeb } from "../apps/words.js";
+import { LEAVE_FULL, appRequest, isCorrection, saysWeb, windowRequest } from "../apps/words.js";
 import { byId, describeApp, findApp, norm, sameApp } from "../apps/resolve.js";
-import { changeOf, undoChanges } from "../apps/undo.js";
+import { changeOf, leaveFull, undoChanges } from "../apps/undo.js";
+import { fullState } from "../apps/full.js";
 import { systemHas } from "../apps/known.js";
 import { showApp } from "../apps/show.js";
 import { Desk, isOwn } from "../apps/desk.js";
@@ -38,8 +39,8 @@ const keptOff = (a) => ["password", "terminal"].includes(knownHighRisk(a.id)?.ki
 export const showFront = (app, opts = {}) => showApp(app, { ...opts, ...(process.platform === "darwin" && keptOff(app) && !opts.deps && { deps: { open: openApp, state: macState, raise: macState } }) });
 
 export class Aim {
-  constructor(run, { apps, memory, os = process.platform, picture = null, desk = new Desk({ os, picture }), show = showFront, browser = () => whichBrowser("open_app"), has = systemHas, log = () => {}, resize = resizeBar }) {
-    Object.assign(this, { run, apps, memory, os, desk, show, browser, has, log, resize, list: [], front: null, request: null, said: "", notes: [], refused: new Set(), shown: null, missed: null, times: {}, spoken: run.context?.spoken === true, shotFront: null, told: null, pending: null });
+  constructor(run, { apps, memory, os = process.platform, picture = null, desk = new Desk({ os, picture }), show = showFront, browser = () => whichBrowser("open_app"), has = systemHas, log = () => {}, resize = resizeBar, full = (a) => fullState(a, { os }) }) {
+    Object.assign(this, { run, apps, memory, os, desk, show, browser, has, log, resize, full, list: [], front: null, request: null, said: "", notes: [], refused: new Set(), shown: null, missed: null, times: {}, spoken: run.context?.spoken === true, shotFront: null, told: null, pending: null });
   }
 
   /** The lines before the user's first words. */
@@ -107,9 +108,13 @@ export class Aim {
     Object.assign(this, { said: String(text ?? ""), notes: [], shown: null, missed: null, refused: new Set() });
     if (wrong && last && r?.name) rejectLast(this.memory, last, r.name, this.list, this.os);
     this.request = r?.name ? { ...r, ...(await this.find(r.name)) } : null;
+    if (!this.request) { const w = windowRequest(text), f = w && await this.find(w.name); if (f?.app) this.request = { ...w, ...f }; } // "把佐卡全屏"
     if (!wrong) return;
     const changes = this.memory.takeChanges();
     if (changes.length) this.notes.push(...await this.undo(changes));
+    if (!LEAVE_FULL.test(this.said) || changes.some((c) => c.kind === "full")) return;
+    const apps = [this.memory.lastApp, this.entry(this.front)].filter((a, i, l) => a && !sameApp(a, this.request?.app) && l.findIndex((b) => sameApp(a, b)) === i);
+    this.notes.push(...await leaveFull(apps, { os: this.os, full: this.full, pressKey: this.press() }).catch(() => []));
   }
 
   async find(name) {
@@ -119,10 +124,12 @@ export class Aim {
     return app ? { app, how: "the default browser" } : { none: true, near: [], browser: true };
   }
 
+  press() { const { rt } = this.run; return (app, key) => rt.run(() => rt.engine.plan({ app, steps: [{ key }], state: "none" }), { app, label: `OpenSkydive undo ${app}` }); }
+
   undo(changes) {
     const { rt } = this.run;
     return undoChanges(changes, { os: this.os, resizeBar: this.resize, showApp: (a) => rt.run(() => this.show(a), { reset: false, exclusive: true, label: `OpenSkydive undo ${a.name}` }),
-      pressKey: (app, key) => rt.run(() => rt.engine.plan({ app, steps: [{ key }], state: "none" }), { app, label: `OpenSkydive undo ${app}` }) }).catch(() => []);
+      pressKey: this.press() }).catch(() => []);
   }
 
   lines() {

@@ -10,6 +10,7 @@ import { sameApp } from "./resolve.js";
 
 const POLL_MS = 60;
 const RAISE_AFTER_MS = 350; // `open` normally has the app up by then
+const RAISE_EVERY_MS = 700; // again until it is up: an app still starting ignores a raise, and another may take the front meanwhile
 const RUNNING_MS = 4000;
 const LAUNCH_MS = 15000; // a cold start of a large app
 const NO_WINDOW_MS = 1500; // in front but without a window: an app with none open (Finder, a menu-only app)
@@ -20,14 +21,14 @@ const macDeps = { open: openApp, state: macState, raise: macRaise };
 async function showMac(app, { open, state, raise } = macDeps, { now, sleep, signal }) {
   const t0 = now(), launched = !app.running;
   await open(app.open ?? app.id, { front: true });
-  let last = null, raised = 0, frontAt = 0;
+  let last = null, raised = 0, frontAt = 0, raiseAt = RAISE_AFTER_MS;
   for (;;) {
     if (signal?.aborted) throw new Error("cancelled");
     last = await state(app.id);
     if (last.front && last.onscreen > 0) return { ok: true, launched, ms: now() - t0, now: app.name };
     if (last.front) frontAt ||= now(); else frontAt = 0;
     const late = now() - t0;
-    if (last.running && late > RAISE_AFTER_MS * (raised * 2 + 1) && raised < 4) { raised++; last = await raise(app.id); continue; }
+    if (last.running && late > raiseAt) { raised++; last = await raise(app.id); raiseAt = now() - t0 + RAISE_EVERY_MS; continue; }
     if (frontAt && raised && last.minimized === 0 && now() - frontAt > NO_WINDOW_MS) return { ok: true, launched, noWindow: true, ms: late, now: app.name };
     if (late > (launched ? LAUNCH_MS : RUNNING_MS)) return { ok: false, launched, ms: late, now: last.frontName || null };
     await sleep(POLL_MS);

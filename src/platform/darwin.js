@@ -119,13 +119,14 @@ function openSettings(run = execFile) {
     (e) => (e ? fail(new Error(`could not open OpenSkydive Settings: ${e.message}`)) : ok())));
 }
 
-// Another openskydive:// link for the app, such as openskydive://scale?change=smaller (resize_bar, bar.js).
+// Another openskydive:// link for the app, such as openskydive://scale?change=smaller (resize_bar, bar.js). It goes
+// with -g: the user's app stays in front, only the command bar changes.
 // When the service runs inside an OpenSkydive.app bundle (or OPENSKYDIVE_APP_PATH is set), target that
 // exact bundle with `-a` so LaunchServices does not route the URL to a different installed copy.
 function openAppLink(link, run = execFile) {
   const appPath = process.env.OPENSKYDIVE_APP_PATH || /^(.*\.app)\/Contents\/Resources\/service\//.exec(process.argv[1] || "")?.[1];
   const target = appPath ? ["-a", appPath] : ["-b", APP_BUNDLE];
-  return new Promise((ok, fail) => run("/usr/bin/open", [...target, link], { timeout: 15000 },
+  return new Promise((ok, fail) => run("/usr/bin/open", ["-g", ...target, link], { timeout: 15000 },
     (e) => (e ? fail(new Error(`could not reach the OpenSkydive app: ${e.message}`)) : ok())));
 }
 
