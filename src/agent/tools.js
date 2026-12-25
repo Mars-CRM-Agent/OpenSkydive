@@ -8,10 +8,13 @@ export { openWeb } from "./weblink.js";
 export { browserPlan } from "./browser.js";
 import { penLines } from "../engine.js";
 import { barHelp, BAR_PROPERTIES, wantsResize } from "./bar.js";
+import { PLACE_HELP, PLACE_PROPERTIES } from "./barplace.js";
 import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./appsettings.js";
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
 import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
+import { drawTarget, wantsScreenDraw } from "../point/screen-draw.js";
+export { drawTarget, screenDrawNote } from "../point/screen-draw.js";
 import { hiddenNativeTools, isNativeTool, nativeTools } from "./native-tools/index.js";
 
 // Shared with the channel tool of the same name (channel.js), so every decider reads one rule.
@@ -72,6 +75,7 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
     { app: APP }, ["app"]),
   fn("open_settings", SETTINGS_HELP, {}, []),
   fn("resize_bar", barHelp(os), BAR_PROPERTIES, []),
+  fn("place_bar", PLACE_HELP, PLACE_PROPERTIES, ["target"]),
   fn("change_settings", appSettingsHelp(os), appSettingsProperties(os), []),
   fn("product_docs", PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, []),
   fn("forward_points", FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, []),
@@ -85,9 +89,10 @@ export const AGENT_TOOLS = agentTools();
 const FRONT = /前台|切到|切换到|切回|调出|置顶|\b(front|foreground|switch to|bring up|activate|focus)\b/i;
 export const wantsFront = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && FRONT.test(m.content));
 // draw also moves the pointer and the front app, and needs a planner that can design a figure as
-// coordinates: it exists once the user asked for a picture and only for such a planner (canDraw).
+// coordinates: it exists once the user asked for a picture and only for such a planner (canDraw). A picture on
+// the screen itself ("在我屏幕上画…") is a mark_screen drawing instead (point/screen-draw.js).
 const DRAW = /画|绘|涂鸦|素描|\b(draw|drawing|sketch|paint|doodle)\b/i;
-export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content));
+export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content)) && !wantsScreenDraw(messages);
 // quit_app closes every window and tab of an app, so it exists once the user asked to close or quit
 // something, and only where the executor can quit (macOS).
 const QUIT = /关(闭|掉|了|上|一下)|退出|關(閉|掉|了|上)|\b(close|quit|exit)\b/i;
@@ -96,11 +101,14 @@ export const wantsQuit = (messages) => messages.some((m) => m.role === "user" &&
 const SETTINGS = /设置|設定|偏好|配置|\b(settings?|preferences|prefs|config(uration)?)\b/i;
 export const wantsSettings = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && SETTINGS.test(m.content));
 // shots: the run carries point shots (context.point), so forward_points and mark_screen are offered whatever the words.
-export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false, shots = false } = {}) {
-  const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && (drawing || wantsDraw(messages)) ? [] : ["draw"]),
+// screenDraw: the run draws on the screen (context.screenDraw, from the thread's words): mark_screen, never draw,
+// until the run's own words name an app to draw in.
+export function toolsFor(messages, { canDraw = false, drawing = false, canQuit = false, shots = false, screenDraw = false } = {}) {
+  const onScreen = screenDraw ? drawTarget(messages.filter((m) => m.role === "user").map((m) => m.content)) !== "canvas" : wantsScreenDraw(messages);
+  const hide = new Set([...(canQuit && wantsQuit(messages) ? [] : ["quit_app"]), ...(wantsFront(messages) ? [] : ["activate_app"]), ...(canDraw && !onScreen && (drawing || wantsDraw(messages)) ? [] : ["draw"]),
     ...(wantsSettings(messages) ? [] : ["open_settings"]), ...(wantsResize(messages) ? [] : ["resize_bar"]),
     ...(wantsAppSettings(messages) ? [] : ["change_settings"]), ...(wantsProductDocs(messages) ? [] : ["product_docs"]), ...(shots || wantsForward(messages) ? [] : ["forward_points"]),
-    ...(shots || wantsMark(messages) ? [] : ["mark_screen"]),
+    ...(shots || onScreen || wantsMark(messages) ? [] : ["mark_screen"]),
     ...hiddenNativeTools(messages, platform.name)]);
   return AGENT_TOOLS.filter((t) => !hide.has(t.function.name));
 }
@@ -158,6 +166,7 @@ const num = (v) => typeof v === "number" && Number.isFinite(v);
 export function toPlan(name, a = {}) {
   if (name === "open_settings") return { settings: true };
   if (name === "resize_bar") return { bar: a };
+  if (name === "place_bar") return { place: a };
   if (name === "change_settings") return { appSettings: a };
   if (name === "product_docs") return { productDocs: a };
   if (name === "forward_points") return { forward: a };
@@ -229,7 +238,7 @@ export function openSettings() { return platform.openSettings(); }
 /** The planner's system prompt for this system (os: "darwin" or "win32"); the Mac's text is SYSTEM_PROMPT there. */
 export const systemPromptFor = (os = platform.name, w = osWords(os)) => `You operate ${w.os} apps for the user, in the background, through tools.
 Every action runs without moving the user's pointer or changing the front app, except activate_app,
-which brings an app to the front, draw, which draws with the real mouse, open_settings, which shows OpenSkydive's own Settings window, resize_bar, which makes this command bar smaller or larger, and change_settings, which changes OpenSkydive's own language and other settings in place. Call activate_app only when the user asks to switch to, show or bring up an app;
+which brings an app to the front, draw, which draws with the real mouse, open_settings, which shows OpenSkydive's own Settings window, resize_bar, which makes this command bar smaller or larger, place_bar, which moves or locks this command bar, and change_settings, which changes OpenSkydive's own language and other settings in place. Call activate_app only when the user asks to switch to, show or bring up an app;
 the other tools work on background apps, so never activate an app just to operate it.
 To close or quit an app (关闭浏览器, close ${w.browser}), call quit_app once: it closes every window and tab. A browser the user does not name (浏览器, the browser) is app "browser": it stands for their default browser, or the one that is open. To close one window only, click its "close button" element.
 

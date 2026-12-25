@@ -2,7 +2,7 @@
 // ACL that grants the signed-in user alone, without inherited entries), holding the
 // OpenSkydive device token, the last `account` answer and the user's cloud choices. Nothing here is
 // ever written to the shared config file, so a config shared or pasted elsewhere carries no token.
-import { readFileSync, writeFileSync, rmSync, mkdirSync, chmodSync, existsSync, renameSync } from "node:fs";
+import { readFileSync, writeFileSync, rmSync, mkdirSync, chmodSync, existsSync, renameSync, statSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { dirname } from "node:path";
 
@@ -31,8 +31,12 @@ export function restrictToUser(file, { os = process.platform, run = execFile } =
 // start). A save that rewrote the file in place let the other process read it half written; load() then
 // gave {} and that process's update() wrote the file back without the token (2026-12-24, the Air test
 // kit). So a save off Windows replaces the file in one rename, and a read that finds the file but cannot
-// parse it tries again for a moment before it gives up.
+// parse it tries again for a moment before it gives up. It tries again only while the file changes: an
+// empty or broken file that stays the same (an interrupted in-place save on Windows) reads as signed out at
+// once. /health reads the token several times, and 20 waits on each read made it take 2.5 s on Windows,
+// past the app's 1.5 s probe, so the app showed the service as stopped (2026-12-25, ROG).
 const READ_TRIES = 20;
+const stamp = (file) => { try { const s = statSync(file); return `${s.size}:${s.mtimeMs}`; } catch { return null; } };
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 export class AccountStore {
@@ -44,10 +48,14 @@ export class AccountStore {
 
   // {token, account, memory_sync, memory_sent} or {} when signed out or unreadable.
   load() {
+    let last = null;
     for (let i = 0; i < READ_TRIES; i++) {
-      if (!existsSync(this.file)) return {};
-      try { return JSON.parse(readFileSync(this.file, "utf8")); } catch { pause(5); } // a save in another process
+      const now = stamp(this.file);
+      if (now === null) return {};
+      if (now === this.unreadable || now === last) break; // unchanged since it failed to parse: not being saved
+      try { const v = JSON.parse(readFileSync(this.file, "utf8")); this.unreadable = null; return v; } catch { last = now; pause(5); } // a save in another process
     }
+    this.unreadable = last ?? this.unreadable;
     return {};
   }
 

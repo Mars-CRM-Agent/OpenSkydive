@@ -147,7 +147,7 @@ ChatBrain.prototype.postTo = async function postTo(c, body, signal, onRetry, max
       // The id rides in the query: the account server's gateway forwards the query, not unlisted headers. A fallback
       // brain's calls say so (osd_fallback=1): the server does not bill them, up to a daily cap (fallback.js). Each call
       // names its task (osd_task) so an unfinished task can be refunded (refund.js).
-      res = await postChat(target, body, { key, signal, ...(id && { query: `osd_call=${id}${this.task ? `&osd_task=${this.task}` : ""}${this.fallbackCalls ? "&osd_fallback=1" : ""}`, headers: { "x-openskydive-call": id } }) });
+      res = await postChat(target, body, { key, signal, task: this.task ?? null, ...(id && { query: `osd_call=${id}${this.task ? `&osd_task=${this.task}` : ""}${this.fallbackCalls ? "&osd_fallback=1" : ""}`, headers: { "x-openskydive-call": id } }) });
     } catch (e) {
       if (signal?.aborted) throw signal.reason;
       this.troubles++;

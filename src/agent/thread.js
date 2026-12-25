@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { tag, project, prune, projectedTokens, compact, tokens } from "./projection.js";
 import { withPlaybooks } from "./playbooks.js";
 import { pointLine } from "../point/context.js";
+import { Asked } from "./repeat.js";
 
 export const IDLE_MS = 15 * 60 * 1000;
 
@@ -25,6 +26,7 @@ export class Thread {
     this.pending = null; // a finished observation, applied at the start of the next run
     this.observing = null; // the observer call in progress
     this.busy = false;
+    this.asked = new Asked(); // the words of its runs and whether they changed an app (repeat.js)
   }
 
   get from() { return this.observedUntil; }

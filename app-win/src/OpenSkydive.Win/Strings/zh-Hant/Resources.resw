@@ -70,6 +70,10 @@
   <data name="General_BarSize" xml:space="preserve"><value>命令列大小</value></data>
   <data name="General_BarSizeDetail" xml:space="preserve"><value>文字與版面以相同比例縮放（70% 至 160%）。</value></data>
   <data name="General_BarSizeHint" xml:space="preserve"><value>文字與尺寸一起縮放。在命令列按 Ctrl+- 縮小、Ctrl+= 放大、Ctrl+0 還原，或說「把命令列變小一點」。</value></data>
+  <data name="General_BarPosition" xml:space="preserve"><value>命令列位置</value></data>
+  <data name="General_BarReset" xml:space="preserve"><value>重設為置中</value></data>
+  <data name="General_BarLock" xml:space="preserve"><value>鎖定位置</value></data>
+  <data name="General_BarLockHint" xml:space="preserve"><value>開啟後，拖曳不會移動命令列。也可以直接說「鎖定目前位置」、「移到左上角」或「重設為置中」。</value></data>
   <data name="General_MessageSeconds" xml:space="preserve"><value>訊息自動消失時間</value></data>
   <data name="General_MessageSecondsValue" xml:space="preserve"><value>{0} 秒</value></data>
   <data name="General_MessageSecondsHint" xml:space="preserve"><value>任務完成後的結果在這段時間後淡出。滑鼠停在上面時不會消失；需要你操作的結果會一直保留，直到你關閉。來不及看？說「再說一遍」。</value></data>
@@ -648,6 +652,7 @@
   <data name="Relay_NoService" xml:space="preserve"><value>啟動 OpenSkydive 服務後即可在此管理中轉站。</value></data>
   <data name="Relay_Empty" xml:space="preserve"><value>還沒有中轉站。填入 Base URL、API 金鑰和模型新增一個，或讓 Agent 幫你設定。</value></data>
   <data name="Relay_Add" xml:space="preserve"><value>新增中轉站</value></data>
+  <data name="Relay_ConnectOpenAI" xml:space="preserve"><value>接入 OpenAI</value></data>
   <data name="Relay_AgentSetup" xml:space="preserve"><value>讓 Agent 設定</value></data>
   <data name="Relay_AgentIntro" xml:space="preserve"><value>把這段話貼到 Claude Code、Codex 或任何已連線 OpenSkydive 的 Agent，並把 &lt;BASE_URL&gt;、&lt;API_KEY&gt; 和 &lt;MODEL&gt; 換成你的中轉站資訊。Agent 會新增中轉站、測試連線並切換過去。</value></data>
   <data name="Relay_CopyPrompt" xml:space="preserve"><value>複製提示詞</value></data>

@@ -39,7 +39,7 @@
 
 import { assertCanRun } from "./permgate.js";
 import { withPointShots } from "../point/context.js";
-import { isEcho, preVerdict } from "./voicecmd.js";
+import { isEcho, preVerdict, stripEcho, ECHO_MS } from "./voicecmd.js";
 import { withBuiltinNames } from "../voice/names.js";
 import { needsRewrite } from "../voice/rewrite-need.js";
 import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
@@ -112,13 +112,22 @@ export async function agentRoute(req, res, url, runs) {
       if (typeof body.text !== "string") throw new Error("text is required");
       const vocabulary = withBuiltinNames(Array.isArray(body.vocabulary) ? body.vocabulary.filter((w) => typeof w === "string") : []); // names.js
       // Spoken feedback's echo and its voice commands are answered without a model (voicecmd.js).
-      const spoken = Array.isArray(body.spoken) ? body.spoken.filter((w) => typeof w === "string").slice(-6) : null;
-      const pre = preVerdict(body.text, { spoken, said: runs.active?.said ?? [] });
+      // The app's lines (a 5 s window after they play) and the service's own (ECHO_MS after their audio ends): a final take
+      // can arrive 6-9 s after the speech that made it (Mars Voice waits for quiet), when the app has let the line go.
+      const spoken = [...(Array.isArray(body.spoken) ? body.spoken.filter((w) => typeof w === "string").slice(-6) : []), ...runs.voicedLately(ECHO_MS)];
+      const said = runs.active?.said ?? [];
+      // Its own voice mixed into the user's words is cut out first; the apps send the returned text (voicecmd.js stripEcho).
+      const text = spoken.length ? stripEcho(body.text, spoken, said) : body.text;
+      if (!text.trim()) { runs.rt.log?.("agent intent ignored by echo"); return json(res, 200, { instruction: false, reason: "the computer's own voice", by: "echo" }); }
+      if (text !== body.text.trim()) runs.rt.log?.(`agent intent cut its own voice out of the take (${body.text.length} -> ${text.length} chars)`);
+      const pre = preVerdict(text, { spoken: spoken.length ? spoken : null, said });
       if (pre) { runs.rt.log?.(`agent intent ignored by ${pre.by}`); return json(res, 200, pre); }
-      if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command" });
+      const cut = text !== body.text.trim() ? { text } : {};
+      if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command", ...cut });
       // Push-to-talk (ptt): meant for the agent; the rewrite runs only when the take may hold a misheard word (rewrite-need.js).
-      if (body.ptt === true && body.rewrite === true && !needsRewrite(body.text, vocabulary)) { runs.rt.log?.("agent intent instruction by ptt 0ms"); return json(res, 200, { instruction: true, reason: "push-to-talk, nothing to correct", by: "ptt", text: body.text.trim() }); }
-      return json(res, 200, await runs.intent(body.text, { rewrite: body.rewrite === true, vocabulary }));
+      if (body.ptt === true && body.rewrite === true && !needsRewrite(text, vocabulary)) { runs.rt.log?.("agent intent instruction by ptt 0ms"); return json(res, 200, { instruction: true, reason: "push-to-talk, nothing to correct", by: "ptt", text: text.trim() }); }
+      const verdict = await runs.intent(text, { rewrite: body.rewrite === true, vocabulary });
+      return json(res, 200, verdict?.instruction && !verdict.text ? { ...verdict, ...cut } : verdict);
     }
     if (url.pathname === "/agent/decider") {
       return json(res, 200, runs.setDecider(body));
