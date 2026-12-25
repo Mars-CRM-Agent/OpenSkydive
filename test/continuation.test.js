@@ -130,7 +130,9 @@ test("observations survive a restart; an idle or new thread starts over", async 
   await r3.closed;
   assert.notEqual(b.start("fresh", { thread: "new" }).threadId, r3.threadId);
   await b.active.closed;
+  b.appMemory.learn("欧卡", { id: "com.example.orca" });
   b.resetMemory();
+  assert.equal(b.appMemory.names.size, 0, "what the user calls an app is forgotten with the conversation");
   assert.equal(b.threadInfo().thread_id, null);
 });
 

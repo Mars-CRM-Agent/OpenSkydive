@@ -276,7 +276,7 @@ export class RunManager {
     return run;
   }
 
-  resetMemory() { this.threads.reset(); }
+  resetMemory() { this.threads.reset(); this.appMemory = new AppMemory(); }
   deciderInfo() { return deciderInfo(this); }
 
   setDecider(body = {}) {
