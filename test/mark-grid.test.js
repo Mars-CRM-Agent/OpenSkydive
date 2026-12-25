@@ -92,3 +92,9 @@ test("the call's label is not written beside words of its own", () => {
   assert.equal(tidyItems({ label: "marked and explained", items: [mark, note] }).items.length, 2);
   assert.equal(tidyItems({ label: "cuts need care", items: [mark] }).items[1].text, "cuts need care");
 });
+
+test("a stroke given as two points, or as words with both ends, is a line", () => {
+  assert.deepEqual(tidyItems({ items: [{ type: "polyline", points: [[1, 2], [90, 2]] }] }).items, [{ type: "line", from: [1, 2], to: [90, 2] }]);
+  assert.equal(tidyItems({ items: [{ type: "polyline", points: [[1, 2], [90, 2], [90, 40]] }] }).items[0].type, "polyline");
+  assert.equal(tidyItems({ items: [{ text: "the shop", from: [1, 2], to: [90, 2] }] }).items[0].type, "line");
+});

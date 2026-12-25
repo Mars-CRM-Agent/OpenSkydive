@@ -12,7 +12,9 @@ export const LIMIT = 0.5;
 // print" (2026-12-25). Working with maths in it keeps the wider limit: it goes beside the question it solves.
 const NOTE_LIMIT = 0.2;
 export const isNote = (t) => !!t && !t.seated && !t.label && !t.of && [...t.lines.join("")].length > 14 && !/[=≠≥≤<>⇒√∠∴^]/.test(t.lines.join(""));
-export const limitOf = (t) => (isNote(t) ? NOTE_LIMIT : LIMIT);
+// t.note: words of a request to mark something on the page (quoted.js), however short: "这里要注意" was left half over a
+// printed line as if it were an answer on its blank (macOS, 2026-12-26).
+export const limitOf = (t) => (isNote(t) || (t?.note && !t.seated && !t.label) ? NOTE_LIMIT : LIMIT);
 
 /** Screen box -> grid cells it covers; null when the look is missing. */
 function cells(look, b) {

@@ -32,7 +32,7 @@ function plain(raw) {
 
 /** The kind of an item that names none, by what it gives; null when nothing says. */
 function guess(it) {
-  if (it.text != null) return null; // text without a type stays text (board.js), or a choice's circle (board-mark.js)
+  if (it.text != null) return pair(it.from) && pair(it.to) ? "line" : null; // other text without a type stays text (board.js), or a choice's circle (board-mark.js)
   if (fin(it.w) && fin(it.h)) return "rect";
   if (fin(it.r) || fin(it.rx)) return "circle";
   if (pair(it.from) && pair(it.to)) return "line";
@@ -96,6 +96,8 @@ export function tidyItems(args, { said = "" } = {}) {
     if (named != null && !kindOf(named) && !geometry && it.text == null) return problems.push(`item ${i + 1}: unknown type "${String(named).slice(0, 20)}" (use ${KINDS.join(", ")})`);
     if (!kind && it.text == null) return problems.push(`item ${i + 1} has no type`);
     if (kind) it.type = kind;
+    // A stroke through two points is a line, and finds its print as one (snap-marks.js).
+    if (it.type === "polyline" && it.on !== "axes" && Array.isArray(it.points) && it.points.length === 2 && it.points.every(pair)) { const { points, closed, ...rest } = it; it = { ...rest, type: "line", from: points[0], to: points[1] }; }
     if (it.type !== "axes") delete it.shape;
     if (it.type === "rect" && it.on !== "axes") it = rect(it);
     if (["line", "arrow", "underline"].includes(it.type) && it.on !== "axes") it = stroke(it, it.type);

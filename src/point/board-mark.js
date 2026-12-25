@@ -82,6 +82,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   // Figures keep their proportions on a grid that is wider than it is tall (figure.js).
   const { items, figures } = uniformFigures(besideMarks(placed0, look), sp);
   const { paths, texts, warnings, boxes } = buildBoard(items, sp, { bg: (x, y) => bgAt(look, x, y) });
+  for (const t of texts) if (items[t.item]?.note) t.note = true;
   dropOwnFrames(look?.own, paths, items); // no fix call for it: the rest of the drawing stands
   if (!paths.length && !texts.length) return refuse({ error: `error: nothing to draw${warnings.length ? `: ${warnings.join("; ")}` : ""}` });
   // Part of a drawing is never shown as the whole: the first call with an item that cannot be drawn goes back.

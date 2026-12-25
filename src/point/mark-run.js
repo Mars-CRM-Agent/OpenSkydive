@@ -48,7 +48,7 @@ export async function runMark(run, args) {
   return r;
 }
 
-const EXPLAIN = /分析|解释|解釋|说明|說明|点评|點評|批注|注释|註釋|评语|評語|写上|寫上|\b(analy[sz]e|analysis|explain|explanation|comment|commentary|notes?)\b/i;
+const EXPLAIN = /分析|解释|解釋|说明|說明|点评|點評|批注|注释|註釋|评语|評語|写上|寫上|[几幾][个個]字|\b(analy[sz]e|analysis|explain|explanation|comment|commentary|notes?)\b/i;
 // A mark on something is asked for: words alone do not answer it. Answers and labels are words.
 const STROKE = /圈|框|划线|劃線|下划|下劃|箭头|箭頭|标出|標出|标记|標記|标一下|標一下|\b(circle|box|frame|underline|arrow|highlight|mark)\b/i, WORDS = /答案|题|題|名称|名稱|\b(answers?|solve|questions?|labels?|names?)\b/i;
 const CLAIM = /(已|已经|已經|重新|都|帮你|幫你|给你|為你|为你)[^。！？.!?]{0,10}(标|標|圈|画|畫|框|划|劃|写在|寫在)|(标注|标出|标记|標註|標出|標記|圈出|圈|框出|画|畫|划|劃)(好|上|出来|完)?了|\b(marked|circled|highlighted|underlined|annotated|boxed|drew|drawn)\b/i;

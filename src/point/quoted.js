@@ -54,19 +54,40 @@ export function quotedWords(said, lines) {
   return raw.slice(from, to + 1).join("").trim();
 }
 
+// The words the user gave to write ("旁边标注几个字，这里要注意"); null when they are to be thought up ("写上：为什么").
+const GIVEN = /(?:(?:标注|標註|写|寫|加)上?(?:[几幾]个字|[几幾]個字|一行字|文字)[，,：:\s]+|(?:写上|寫上|标注上|標註上)[：:]\s*|\bwrite\s*[:"“])(.+)$/iu;
+const THINK = /分析|解释|解釋|说明|說明|原因|为什么|為什麼|意思|怎么|怎麼|\b(?:why|explain|analy[sz]|what|how)/i;
+export function givenWords(said) {
+  const w = GIVEN.exec(said ?? "")?.[1].replace(/^[\s"“”「」『』]+|[\s"“”「」『』。.!！]+$/gu, "");
+  return w && [...w].length <= 40 && !THINK.test(w) ? w : null;
+}
+
+// The one kind of mark the request asks for, or null: a line under words came back as a box round them.
+const KIND = [["underline", /[画畫划劃][^，。,.]{0,6}[线線]|下[划劃][线線]|\bunderline\b/i], ["rect", /框|\bbox\b/i], ["arrow", /箭头|箭頭|\barrow\b/i], ["circle", /圈|\bcircle\b/i]];
+const askedKind = (said) => { const k = KIND.filter(([, re]) => re.test(said)); return k.length === 1 ? k[0][0] : null; };
+const isText = (it) => !!it && (it.type === "text" || (it.type == null && it.text != null));
+// Letters only, for "is this the same words".
+const same = (t) => spell(String(t ?? "")).map((c) => c[0]).join("");
+const markOf = (kind, text, b, rest = {}) => (kind === "rect" ? { ...rest, type: "rect", text } : { ...rest, type: "underline", text, from: [b.x, b.y + b.h], to: [b.x + b.w, b.y + b.h] });
+
 // The items on the words the request names: the one mark takes them as its text (snap-marks.js, snap.js find them), and a
 // note drawn alone stands beside them. at(text): the words' box in the items' space.
-function onQuoted(items, text, at) {
-  const strokes = items.filter((it) => STROKES.includes(it?.type) && it.on !== "axes"), notes = items.filter((it) => it && (it.type === "text" || (it.type == null && it.text != null)));
+function onQuoted(items, text, at, said) {
+  const kind = askedKind(said);
+  // The marked words written as a note beside the real one: they are the mark.
+  const copy = items.length > 1 && items.every(isText) ? items.findIndex((it) => it.q == null && same(it.text).length > 4 && same(text).includes(same(it.text))) : -1;
+  if (copy >= 0) items = items.map((it, i) => (i === copy ? markOf(kind, it.text, at(it.text) ?? at(text)) : it));
+  const strokes = items.filter((it) => STROKES.includes(it?.type) && it.on !== "axes"), notes = items.filter(isText);
   if (strokes.length === 1 && strokes.length + notes.length === items.length) {
     const mark = strokes[0];
     // Its own text that is printed on the page stands: the planner may mark a part of the sentence.
     const words = mark.text && at(mark.text) ? mark.text : text;
     // A label that only repeats the marked words is no note.
-    const same = (t) => spell(String(t ?? "")).map((c) => c[0]).join(""), own = same(words);
+    const own = same(words);
     return items.map((it) => {
       if (it !== mark) return it;
-      const { label, ...rest } = it;
+      const { label, ...rest } = it, turn = ["underline", "rect"].includes(kind) && ["underline", "rect", "line"].includes(it.type) && it.type !== kind;
+      if (turn) return markOf(kind, words, at(words), it.color ? { color: it.color } : {});
       return { ...rest, text: words, ...(label && !own.includes(same(label)) && { label }) };
     }).filter((it) => !(it?.type === "text" && it.beside != null && own.includes(same(it.text))));
   }
@@ -81,11 +102,14 @@ function onQuoted(items, text, at) {
  */
 export function quotedItems(items, { said, lines, win = null, toX = (v) => v, toY = toX } = {}) {
   if (!Array.isArray(items) || !marksPage(said)) return items;
-  const list = ANSWERS.test(said) ? items : items.map((it) => (it && (it.type === "text" || (it.type == null && it.text != null)) && it.q == null && it.on !== "axes" ? { ...it, note: true } : it));
+  let list = ANSWERS.test(said) ? items : items.map((it) => (isText(it) && it.q == null && it.on !== "axes" ? { ...it, note: true } : it));
+  // The user said the words to write and only the mark came: they are written, not asked for again.
+  const given = givenWords(said), mark = list.findIndex((it) => STROKES.includes(it?.type) && it.on !== "axes");
+  if (given && mark >= 0 && !list.some(isText)) list = [...list, { type: "text", text: given, free: true, beside: mark, note: true }];
   const boxOf = (ts) => { const x = Math.min(...ts.map((t) => t[1])), y = Math.min(...ts.map((t) => t[2])); return { x, y, w: Math.max(...ts.map((t) => t[1] + t[3])) - x, h: Math.max(...ts.map((t) => t[2] + t[4])) - y }; };
   const inWin = (l) => { const b = boxOf(l.tokens), x = b.x + b.w / 2, y = b.y + b.h / 2; return !win || (x >= win.x && x <= win.x + win.w && y >= win.y && y <= win.y + win.h); };
   const mine = (lines ?? []).filter((l) => l.tokens?.length && inWin(l)), text = quotedWords(said, mine);
   if (!text) return list;
   const at = (t) => { const hit = findText(mine, t)[0]; if (!hit) return null; const b = boxOf(hit.lines.flat()); return { x: toX(b.x), y: toY(b.y), w: toX(b.w), h: toY(b.h) }; };
-  return at(text) ? onQuoted(list, text, at) : list;
+  return at(text) ? onQuoted(list, text, at, said) : list;
 }

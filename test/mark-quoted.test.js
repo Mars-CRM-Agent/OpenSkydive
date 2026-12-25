@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { encodePng } from "../src/executor/native/png.js";
 import { markScreen } from "../src/point/mark.js";
 import { readLook } from "../src/point/look.js";
-import { quotedItems, quotedWords } from "../src/point/quoted.js";
+import { givenWords, quotedItems, quotedWords } from "../src/point/quoted.js";
 
 // Token by token, as Windows reads CJK; one token a line, as macOS does.
 const spread = (text, x, y, w = 16) => ({ text, tokens: [...text].map((c, i) => [c, x + i * w, y, w, 18]) });
@@ -72,4 +72,25 @@ test("a line, a box and an arrow drawn one message off land on the words named",
   assert.ok(Math.min(...box) < 160 && Math.max(...box) > 178 && Math.max(...box) < 200, String(box));
   const tip = y(await draw([{ type: "arrow", from: [600, 400], to: [470, 232] }], "在屏幕上画个箭头，指向写着记得带水壶的那条消息"));
   assert.ok(Math.min(...tip) >= 155 && Math.min(...tip) <= 185, String(Math.min(...tip)));
+});
+
+test("a call that leaves out what the user said is completed: the kind of mark, the words to write", () => {
+  const on = (items, said) => quotedItems(items, { said, lines }), rect = { type: "rect", x: 280, y: 215, w: 180, h: 28 };
+  const line = on([rect], "在屏幕上给写着记得带水壶的那条消息下面画一条线")[0];
+  assert.deepEqual([line.type, line.text, line.from], ["underline", "记得带水壶，中午不下山", [280, 178]]);
+  assert.equal(on([{ type: "underline", from: [1, 1], to: [9, 1] }], "在屏幕上把写着记得带水壶的那条消息框出来")[0].type, "rect");
+  const NOTE = "在屏幕上给写着记得带水壶的那条消息旁边标注几个字，这里要注意。";
+  assert.equal(givenWords(NOTE), "这里要注意");
+  assert.equal(givenWords("旁边写上：“别忘了”"), "别忘了");
+  for (const s of ["旁边标注几个字，说明为什么", "把分析写在旁边", "把第三段框出来"]) assert.equal(givenWords(s), null, s);
+  const only = on([{ type: "underline", from: [280, 178], to: [460, 178] }], NOTE);
+  assert.deepEqual([only.length, only[1].text, only[1].beside], [2, "这里要注意", 0]);
+  const both = on([{ type: "text", text: "记得带水壶" }, { type: "text", text: "这里要注意", x: 500, y: 165 }], NOTE);
+  assert.deepEqual(both.map((it) => [it.type, it.text]), [["underline", "记得带水壶"], ["text", "这里要注意"]], "the marked words written out are the mark");
+});
+
+test("a short note is not left half over a printed line", async () => {
+  const b = await draw([{ type: "underline", text: "记得带水壶" }, { type: "text", text: "这里要注意", x: 300, y: 212 }], "在屏幕上给写着记得带水壶的那条消息旁边标注几个字，这里要注意。");
+  const t = b.texts[0], over = CHAT.filter(([w, x, y]) => t.x < x + w.length * 16 && t.x + 5 * t.size > x && t.y + 3 < y + 18 && t.y + t.size * 1.2 > y + 3);
+  assert.deepEqual(over, [], JSON.stringify([t.x, t.y, t.size]));
 });
