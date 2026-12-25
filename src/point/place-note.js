@@ -1,0 +1,99 @@
+// Words that go with a mark, in free space and whole (docs/screen-board.md). The service never broke a planner's long
+// line: three lines of 52 characters on a chat window had no empty area wide enough, so they were drawn across the
+// messages and the run still said done (macOS, 2026-12-25). Here a text that has no place of its own, that still
+// covers print, or that runs out of its area is broken into lines and set in the free area nearest what it belongs
+// to: free of print, of the other marks and of OpenSkydive's own windows. No area holds it: it is named (stuck).
+import { bgAt, limitOf, printShare } from "./check.js";
+import { bounds, textCorners, textWidth } from "./board.js";
+import { emptyAreas } from "./look.js";
+
+const r1 = (v) => Math.round(v * 10) / 10;
+const LINE = 1.3, WIDEST = 34; // letters in a line at most: a longer one is hard to read back
+const CLOSERS = /^[，。、；：！？）】》”’,.;:!?)\]}%]/;
+
+/** Lines no wider than `room` at `size`: Latin words stay whole, a closing mark never starts a line. */
+export function wrapLines(lines, size, room) {
+  const out = [];
+  for (const line of lines) {
+    let cur = "";
+    for (const w of String(line).match(/[A-Za-z0-9_'’.\-/+%]+\s*|\s+|[^]/gu) ?? [""]) {
+      if (cur && textWidth(cur + w.trimEnd(), size) > room && !CLOSERS.test(w)) { out.push(cur.trimEnd()); cur = w.trimStart(); } else cur += w;
+      while (textWidth(cur.trimEnd(), size) > room * 1.25 && [...cur].length > 1) { // one word wider than the room
+        let n = 1;
+        const all = [...cur];
+        while (n < all.length && textWidth(all.slice(0, n + 1).join(""), size) <= room) n++;
+        out.push(all.slice(0, n).join("")); cur = all.slice(n).join("");
+      }
+    }
+    out.push(cur.trimEnd());
+  }
+  return out;
+}
+
+// Contrast of two #RRGGBB colours, 1 to 21 (WCAG).
+export function contrast(a, b) {
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const p = lum(a), q = lum(b);
+  return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05);
+}
+
+// Does a box lie across two backgrounds (a side bar and the page beside it)?
+const across = (look, b) => { const v = [0.02, 0.35, 0.65, 0.98].map((n) => parseInt(bgAt(look, b.x + b.w * n, b.y + b.h / 2).slice(1, 3), 16)); return Math.max(...v) - Math.min(...v) > 5; };
+const gap = (a, b) => Math.hypot(Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w)), Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h)));
+
+// The look's grid with everything drawn or shown on top of it marked as taken.
+function takenGrid(look, blocks) {
+  const g = look.grid, ink = Uint8Array.from(g.ink), s = look.display.width / look.image.width;
+  for (const b of blocks) {
+    const c0 = Math.floor((b.x - look.display.x) / s / g.cell), c1 = Math.ceil((b.x + b.w - look.display.x) / s / g.cell);
+    const r0 = Math.floor((b.y - look.display.y) / s / g.cell), r1b = Math.ceil((b.y + b.h - look.display.y) / s / g.cell);
+    for (let r = Math.max(0, r0); r < Math.min(g.rows, r1b); r++) for (let c = Math.max(0, c0); c < Math.min(g.cols, c1); c++) ink[r * g.cols + c] = 1;
+  }
+  return { cols: g.cols, rows: g.rows, cell: g.cell, ink };
+}
+
+// Where a stroke runs: a closed box takes its edge, not its inside, but words inside a box would read as its content.
+const strokeBox = (p) => { const b = bounds(p.pts), k = p.width + 4; return { x: b.x - k, y: b.y - k, w: b.w + 2 * k, h: b.h + 2 * k }; };
+
+/**
+ * Places the texts that need it. items: the built items (free: no place of its own; beside: the item it explains);
+ * over: item numbers that ran out of their area (fitToAreas). area: the window {x0, y0, x1, y1}, kept to when it has
+ * room. Returns {placed, stuck}: item numbers.
+ */
+export function layNotes(look, texts, boxes, paths, items, { over = [], area = null } = {}) {
+  const out = { placed: [], stuck: [] };
+  if (!look?.grid) return out;
+  const k = look.dpi ?? 1, s = look.display.width / look.image.width, pad = 6 * k;
+  for (const t of texts) {
+    if (t.seated || t.label) continue;
+    const b = boxes.find((x) => x.item === t.item), it = items[t.item] ?? {};
+    if (!b || !(it.free || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t))) continue;
+    const others = [...paths.filter((p) => p.item !== t.item).map(strokeBox), ...texts.filter((o) => o !== t && !(items[o.item]?.free && !out.placed.includes(o.item + 1))).map((o) => bounds(textCorners(o))),
+      ...(look.own ?? []).map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
+    const grid = takenGrid(look, others), by = boxes.find((x) => x.item === it.beside) ?? b;
+    let best = null;
+    for (const f of [1, 0.9, 0.8]) {
+      const size = r1(Math.max(t.size * f, Math.min(t.size, 14 * k))), need = { w: (4 * size) / s, h: (1.5 * size + 2 * pad) / s };
+      for (const a0 of emptyAreas(grid, { max: 24, minW: need.w, minH: need.h })) {
+        const a = { x: look.display.x + a0.x * s, y: look.display.y + a0.y * s, w: a0.w * s, h: a0.h * s };
+        const inside = !area || (a.x + a.w > area.x0 && a.x < area.x1 && a.y + a.h > area.y0 && a.y < area.y1);
+        if (inside && area) { const x1 = Math.min(a.x + a.w, area.x1), y1 = Math.min(a.y + a.h, area.y1); a.x = Math.max(a.x, area.x0); a.y = Math.max(a.y, area.y0); a.w = x1 - a.x; a.h = y1 - a.y; }
+        const room = Math.min(a.w - 2 * pad, WIDEST * size);
+        if (room < 4 * size) continue;
+        const lines = wrapLines(t.lines, size, room), w = Math.max(...lines.map((l) => textWidth(l, size))), h = lines.length * size * LINE;
+        if (h > a.h - 2 * pad || lines.length > 16 || w > a.w - pad) continue;
+        const x = Math.min(Math.max(by.x, a.x + pad), a.x + a.w - w - pad), y = Math.min(Math.max(by.y, a.y + pad), a.y + a.h - h - pad), box = { x, y, w, h };
+        // Near its mark, in the window, not as a column of single words, and not where its colour is lost (white working
+        // stays beside the page, never on it).
+        const cost = gap(box, by) + (contrast(t.color, bgAt(look, x + w / 2, y + h / 2)) < 2 ? 2000 * k : 0) + (across(look, box) ? 200 * k : 0) + (inside ? 0 : 400 * k) + Math.max(0, lines.length - 6) * size;
+        if (!best || cost < best.cost) best = { cost, x, y, w, h, size, lines };
+      }
+      if (best) break;
+    }
+    if (!best) { out.stuck.push(t.item + 1); continue; }
+    Object.assign(t, { x: r1(best.x), y: r1(best.y), size: best.size, lines: best.lines });
+    Object.assign(b, { x: best.x, y: best.y, w: best.w, h: best.h });
+    out.placed.push(t.item + 1);
+  }
+  return out;
+}

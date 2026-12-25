@@ -2,7 +2,7 @@
 // estimate on a page picture never costs another model turn: an underline drops into the gap under its line of
 // print, and a text block that still covers print after the small nudge (check.js nudgeTexts) moves whole into
 // the nearest empty area that holds it. Overlaps between the planner's own items are only reported.
-import { LIMIT, bgAt, inkShare, printShare } from "./check.js";
+import { LIMIT, bgAt, inkShare, isNote, printShare } from "./check.js";
 import { textCorners, textWidth } from "./board.js";
 import { questionBlanks, withoutPrintedStrokes } from "./place-question.js";
 
@@ -236,6 +236,7 @@ export function fitToAreas(look, texts, boxes) {
     const t = texts.find((x) => x.item === b.item);
     const a = t && !t.seated && areas.find((r) => b.x >= r.x - pad && b.x < r.x + r.w && b.y >= r.y - pad && b.y < r.y + r.h);
     if (!a || b.x + b.w <= a.x + a.w - pad) continue;
+    if (isNote(t)) { out.over.push(b.item + 1); continue; } // a sentence is broken into lines, not set smaller (place-note.js)
     const k = Math.max(0.75, (a.x + a.w - pad - b.x) / b.w);
     t.size = Math.round(t.size * k * 10) / 10; b.w *= k; b.h *= k;
     (b.x + b.w <= a.x + a.w - pad + 1 ? out.fitted : out.over).push(b.item + 1);

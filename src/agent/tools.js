@@ -13,6 +13,7 @@ import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./apps
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
 import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
+export { wantsMark };
 import { wantsBoard } from "../point/board-words.js";
 export { boardWords } from "../point/board-words.js";
 import { drawTarget, wantsScreenDraw } from "../point/screen-draw.js";

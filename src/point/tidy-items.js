@@ -1,0 +1,100 @@
+// A planner's board items as they are really written, made into the items board.js draws. A live planner mixes the
+// two ways mark_screen can be called: {shape: "underline", x, y} inside items, a rect with from and to, one label for
+// the whole call. Each of those was dropped with a warning while the rest was drawn, so a request to mark and explain
+// ended as a line with no words that the run called done (macOS, 2026-12-25). Everything that has one clear meaning is
+// completed here; what has none is a problem, and a call with problems is sent back whole (board-mark.js).
+import { flatItems } from "./board-axes.js";
+import { KINDS } from "./board.js";
+
+const fin = (v) => typeof v === "number" && Number.isFinite(v);
+const pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
+const ALIAS = { box: "rect", rectangle: "rect", frame: "rect", square: "rect", ring: "circle", oval: "circle", ellipse: "circle",
+  note: "text", label: "text", comment: "text", caption: "text", annotation: "text", underscore: "underline", strokes: "polyline", freehand: "polyline", path: "polyline" };
+const kindOf = (v) => { const k = typeof v === "string" ? v.trim().toLowerCase() : null; return k ? (KINDS.includes(k) ? k : ALIAS[k] ?? null) : null; };
+const NUMERIC = ["x", "y", "w", "h", "r", "rx", "ry", "x1", "y1", "x2", "y2", "size", "width", "height", "unit"];
+const LONG_LABEL = 14; // letters: a longer label of a shape is a note, laid out as text beside it
+
+/** "12" and "12.5" are numbers; [x, y] given as {x, y} is a pair; {axes: {...}} and {text: {...}} are flat. */
+function plain(raw) {
+  let out = { ...raw };
+  for (const key of ["axes", "text"]) if (out[key] && typeof out[key] === "object" && !Array.isArray(out[key])) { const { [key]: inner, ...rest } = out; out = { ...rest, ...inner, type: raw.type ?? key }; }
+  for (const k of NUMERIC) if (typeof out[k] === "string" && /^\s*-?\d+(\.\d+)?\s*$/.test(out[k])) out[k] = Number(out[k]);
+  for (const [k, alt] of [["from", "start"], ["to", "end"]]) {
+    if (out[k] == null && (pair(out[alt]) || fin(out[alt]?.x))) { out[k] = out[alt]; delete out[alt]; }
+    if (fin(out[k]?.x) && fin(out[k]?.y)) out[k] = [out[k].x, out[k].y];
+  }
+  if (Array.isArray(out.points)) out.points = out.points.map((p) => (fin(p?.x) && fin(p?.y) ? [p.x, p.y] : p));
+  if (!pair(out.from) && fin(out.x1) && fin(out.y1)) out.from = [out.x1, out.y1];
+  if (!pair(out.to) && fin(out.x2) && fin(out.y2)) out.to = [out.x2, out.y2];
+  return out;
+}
+
+/** The kind of an item that names none, by what it gives; null when nothing says. */
+function guess(it) {
+  if (it.text != null) return null; // text without a type stays text (board.js), or a choice's circle (board-mark.js)
+  if (fin(it.w) && fin(it.h)) return "rect";
+  if (fin(it.r) || fin(it.rx)) return "circle";
+  if (pair(it.from) && pair(it.to)) return "line";
+  return Array.isArray(it.points) ? "polyline" : null;
+}
+
+function rect(it) {
+  const out = { ...it }, pts = Array.isArray(it.points) ? it.points.filter(pair) : [];
+  const ends = pair(it.from) && pair(it.to) ? [it.from, it.to] : pts.length >= 2 ? pts : fin(it.x) && fin(it.y) && pair(it.to) ? [[it.x, it.y], it.to] : null;
+  if (!(fin(out.w) && fin(out.h)) && ends) {
+    const xs = ends.map((p) => p[0]), ys = ends.map((p) => p[1]);
+    Object.assign(out, { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) });
+  }
+  // width is a stroke's width, 12 at most: a rect's larger one, given with a height, is its size.
+  if (!fin(out.w) && fin(out.width) && fin(out.height)) { out.w = out.width; delete out.width; }
+  if (!fin(out.h) && fin(out.height)) out.h = out.height;
+  if (fin(out.w) && out.w < 0) { out.x += out.w; out.w = -out.w; }
+  if (fin(out.h) && out.h < 0) { out.y += out.h; out.h = -out.h; }
+  for (const k of ["from", "to", "points", "height"]) delete out[k];
+  if (!(fin(out.x) && fin(out.y) && out.w > 0 && out.h > 0)) out.near = true; // board-mark.js finds its print, or refuses it
+  return out;
+}
+
+function stroke(it, kind) {
+  if (pair(it.from) && pair(it.to)) return it;
+  if (!fin(it.x) || !fin(it.y)) return it;
+  const w = fin(it.w) && it.w > 0 ? it.w : null;
+  if (kind === "underline") return { ...it, from: [it.x, it.y], to: [it.x + (w ?? 1), it.y], ...(!w && { near: true }) };
+  if (kind === "arrow") return pair(it.to) ? { ...it, from: [it.x, it.y] } : { ...it, from: pair(it.from) ? it.from : [it.x - 70, it.y + 70], to: [it.x, it.y] };
+  return pair(it.to) ? { ...it, from: [it.x, it.y] } : w ? { ...it, from: [it.x, it.y], to: [it.x + w, it.y] } : it;
+}
+
+const words = (v) => (typeof v === "string" ? v.trim() : "");
+
+/**
+ * Items in one form. args: a mark_screen call with items. Returns {items, problems}: problems name each item that says
+ * neither what to draw nor where. Words given as a label of a shape that shows none, or for the whole call, become a
+ * text item with beside: the item it belongs to, placed in free space (place-note.js).
+ */
+export function tidyItems(args) {
+  const problems = [], items = [], notes = [];
+  const list = flatItems(Array.isArray(args?.items) ? args.items : []);
+  list.forEach((raw, i) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return problems.push(`item ${i + 1} is not an object`);
+    let it = plain(raw);
+    const named = it.type ?? it.shape ?? it.kind, geometry = guess(it);
+    const kind = kindOf(named) ?? geometry ?? (it.text == null ? kindOf(args.shape) : null);
+    if (named != null && !kindOf(named) && !geometry && it.text == null) return problems.push(`item ${i + 1}: unknown type "${String(named).slice(0, 20)}" (use ${KINDS.join(", ")})`);
+    if (!kind && it.text == null) return problems.push(`item ${i + 1} has no type`);
+    if (kind) it.type = kind;
+    if (it.type !== "axes") delete it.shape;
+    if (it.type === "rect" && it.on !== "axes") it = rect(it);
+    if (["line", "arrow", "underline"].includes(it.type) && it.on !== "axes") it = stroke(it, it.type);
+    if (it.type === "circle" && !fin(it.r) && !fin(it.rx) && fin(it.w) && fin(it.h)) it = { ...it, x: it.x + it.w / 2, y: it.y + it.h / 2, rx: it.w / 2, ry: it.h / 2 };
+    const label = words(it.label), silent = ["rect", "circle"].includes(it.type);
+    if (label && it.on !== "axes" && (silent || (["line", "arrow", "underline"].includes(it.type) && [...label].length > LONG_LABEL))) {
+      notes.push({ type: "text", text: label, ...(it.color && { color: it.color }), beside: items.length });
+      delete it.label;
+    }
+    items.push(it);
+  });
+  // The call's own label says what the marks mean; it used to be read only for a mark without items.
+  const whole = words(args?.label);
+  if (whole && items.length && ![...items, ...notes].some((it) => words(it.text).includes(whole))) notes.push({ type: "text", text: whole, beside: Math.max(0, items.findIndex((it) => it.type !== "text")) });
+  return { items: [...items, ...notes], problems };
+}

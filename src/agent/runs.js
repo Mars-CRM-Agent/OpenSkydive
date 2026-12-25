@@ -13,7 +13,7 @@ import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
 import { contextTokens } from "../config.js";
 import { Channel } from "./channel.js";
-import { wantsDraw, drawNote, osWords, boardWords, drawTarget, screenDrawNote } from "./tools.js";
+import { wantsDraw, drawNote, osWords, boardWords, drawTarget, screenDrawNote, wantsMark } from "./tools.js";
 import { taskNotes } from "./notes.js";
 import { isLocal } from "../status.js";
 import { isCloud } from "../account/index.js";
@@ -162,6 +162,7 @@ export class RunManager {
     const canDraw = p.canDraw ?? !isLocal(p), said = [instruction, ...t.log.filter((m) => m.role === "user").slice(-4).map((m) => m.content)];
     const history = [...said.slice(1), instruction], onScreen = drawTarget(history) === "screen" && !boardWords(instruction), drawing = !onScreen && wantsDraw(history.map((content) => ({ role: "user", content })));
     if (onScreen) context = { ...context, screenDraw: true };
+    if (wantsMark(said.slice(1).map((content) => ({ role: "user", content })))) context = { ...context, marked: true }; // "that is the wrong place" after a mark: it can be marked again
     // A picture is designed in one turn: the planner thinks harder for it (reasoning.js drawSettings).
     if (drawing && canDraw && drawSettings(p, settings) !== settings) brain = this.brain(p, drawSettings(p, settings));
     brain.failFast = true; // a used-up quota is told at once, never retried (fallback.js)

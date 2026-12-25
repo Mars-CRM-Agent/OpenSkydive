@@ -1,0 +1,58 @@
+// A run that marks the screen (src/point/mark-run.js): it ends as done only when the marks, and the words the user asked
+// for, are really there; and a correction after a mark can mark again.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { guardMarks } from "../src/point/mark-run.js";
+import { markState } from "../src/point/mark-state.js";
+import { toolsFor } from "../src/agent/tools.js";
+
+function fake(...said) {
+  const run = { said, context: {}, saidMessages: () => said.map((content) => ({ role: "user", content })), events: [], verifier: { review: async () => null } };
+  run.emit = (e) => run.events.push(e);
+  guardMarks(run);
+  run.end = (answer) => run.verifier.review([], null, answer);
+  return run;
+}
+const board = (texts = 0) => ({ type: "mark", shape: "board", board: { id: "b", paths: [{}], texts: Array.from({ length: texts }, () => ({})) } });
+
+test("saying it is marked with nothing drawn goes back once, then the run is not done", async () => {
+  const run = fake("把第二条消息标注出来");
+  assert.match((await run.end("已经标注好了。")).push, /nothing is drawn/);
+  assert.equal((await run.end("已经标注好了。")).end, "这次任务没能完成。");
+});
+
+test("a run that marks, or says plainly that it cannot, ends with its own answer", async () => {
+  const run = fake("标出这一行");
+  run.emit(board());
+  assert.equal(await run.end("已标出。"), null);
+  assert.equal(await fake("标出这一行").end("抱歉，屏幕上找不到这一行。"), null);
+  assert.equal(await fake("今天星期几").end("今天星期五。"), null);
+});
+
+test("a mark made in the app itself is not a missing one", async () => {
+  const run = fake("把第三行标记成黄色");
+  run.verifier.acted = true;
+  assert.equal(await run.end("已标记成黄色。"), null);
+});
+
+test("mark and analyse needs the words on the screen too", async () => {
+  const run = fake("标注这条消息并分析一下");
+  run.emit(board(0));
+  assert.match((await run.end("已标出并分析。")).push, /words on the screen/);
+  run.emit({ ...board(1), clear: true });
+  assert.equal(await run.end("已标出并分析。"), null);
+});
+
+test("words still over the page are not done", async () => {
+  const run = fake("标出重点并说明");
+  run.emit(board(1));
+  markState(run).last = { drawn: true, texts: 1, left: ['item 2 (text "x") covers print (80% of its box): move it'] };
+  assert.match((await run.end("已完成。")).push, /not right yet.*covers print/);
+  assert.ok((await run.end("已完成。")).end);
+});
+
+test("mark_screen stays offered for a correction after a mark", () => {
+  const names = (o) => toolsFor([{ role: "user", content: "位置不对，应该是上面那条" }], o).map((t) => t.function.name);
+  assert.ok(!names({}).includes("mark_screen"));
+  assert.ok(names({ shots: true }).includes("mark_screen"));
+});

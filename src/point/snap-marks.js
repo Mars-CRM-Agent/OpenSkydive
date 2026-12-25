@@ -1,0 +1,81 @@
+// Boxes, lines and arrows on the print they mean, as circles and underlines already are (snap.js). With text (the
+// printed words), the mark goes to where the page really shows them; without, a box that cuts through a printed line
+// takes the whole line in, and a mark given as one spot takes the printed line at that spot. ocr: the look's lines
+// [{tokens: [[text, x, y, w, h], ...]}] in picture pixels; to / from convert between those and the items' space.
+import { findText, readingOrder } from "./snap.js";
+
+const fin = Number.isFinite;
+const pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
+const boxOf = (ts) => {
+  const x = Math.min(...ts.map((t) => t[1])), y = Math.min(...ts.map((t) => t[2]));
+  return { x, y, w: Math.max(...ts.map((t) => t[1] + t[3])) - x, h: Math.max(...ts.map((t) => t[2] + t[4])) - y };
+};
+const union = (a, b) => { const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }; };
+const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+const away = (b, x, y) => Math.hypot(Math.max(0, b.x - x, x - b.x - b.w), Math.max(0, b.y - y, y - b.y - b.h));
+const NEAR = 40; // picture pixels between a spot and the printed line it means
+
+/**
+ * Returns {items, lost, snapped}: lost, the indexes of items that name print or a spot and have no coordinates of
+ * their own, for which nothing was found.
+ */
+export function snapMarks(items, ocr, { toX = (v) => v, toY = toX, fromX = (v) => v, fromY = fromX, window: win = null } = {}) {
+  const lines = ocr?.length ? readingOrder(ocr.filter((l) => l.tokens?.length)) : [];
+  const inWin = (b) => !win || (b.x + b.w / 2 >= win.x && b.x + b.w / 2 <= win.x + win.w && b.y + b.h / 2 >= win.y && b.y + b.h / 2 <= win.y + win.h);
+  const rows = lines.map((l) => boxOf(l.tokens)).filter(inWin);
+  const lost = [], snapped = [];
+  const find = (text, at) => {
+    const hits = findText(lines, text).map((h) => boxOf(h.lines.flat())), mine = hits.filter(inWin), all = mine.length ? mine : hits;
+    return at ? all.sort((a, b) => away(a, ...at) - away(b, ...at))[0] : all[0];
+  };
+  const rowAt = (x, y) => { const r = rows.map((b) => ({ b, d: away(b, x, y) })).sort((a, b) => a.d - b.d)[0]; return r && r.d <= NEAR ? r.b : null; };
+  const tokens = lines.flatMap((l) => l.tokens);
+  // Round the words with a little room, but not through the words beside them on the line.
+  const framed = (it, b) => {
+    const beside = tokens.filter((t) => Math.min(t[2] + t[4], b.y + b.h) - Math.max(t[2], b.y) > 0.5 * Math.min(t[4], b.h));
+    const room = Math.max(6, b.h * 0.35), py = Math.max(4, b.h * 0.25);
+    const left = beside.reduce((n, t) => (t[1] + t[3] <= b.x + 2 ? Math.min(n, (b.x - t[1] - t[3]) / 2) : n), room), right = beside.reduce((n, t) => (t[1] >= b.x + b.w - 2 ? Math.min(n, (t[1] - b.x - b.w) / 2) : n), room);
+    const x0 = b.x - Math.max(1, left), x1 = b.x + b.w + Math.max(1, right);
+    return { ...it, x: toX(x0), y: toY(b.y - py), w: toX(x1 - x0), h: toY(b.h + 2 * py) };
+  };
+  const out = items.map((it, i) => {
+    if (!it || typeof it !== "object" || it.on === "axes") return it;
+    const text = typeof it.text === "string" && it.text.trim() ? it.text : null;
+    const { near, ...rest } = it;
+    if (it.type === "rect") {
+      const sized = fin(it.x) && fin(it.y) && it.w > 0 && it.h > 0;
+      const at = sized ? [fromX(it.x + it.w / 2), fromY(it.y + it.h / 2)] : fin(it.x) && fin(it.y) ? [fromX(it.x), fromY(it.y)] : null;
+      const hit = text ? find(text, at) : !sized && at ? rowAt(...at) : null;
+      if (hit) { snapped.push(i); return framed(rest, hit); }
+      if (!sized) { lost.push(i); return it; }
+      // A box through a printed line: the rows it covers by a third or more are wholly inside it.
+      const own = { x: fromX(it.x), y: fromY(it.y), w: fromX(it.w), h: fromY(it.h) };
+      const cut = rows.filter((b) => b.w <= own.w * 1.6 && overlap(own, b) > 0.33 * b.w * b.h && overlap(own, b) < 0.98 * b.w * b.h);
+      if (!cut.length) return rest;
+      const all = cut.reduce((a, b) => union(a, { x: b.x - 4, y: b.y - 3, w: b.w + 8, h: b.h + 6 }), own);
+      snapped.push(i);
+      return { ...rest, x: toX(all.x), y: toY(all.y), w: toX(all.w), h: toY(all.h) };
+    }
+    if (it.type === "arrow" && text) {
+      const hit = find(text, pair(it.to) ? [fromX(it.to[0]), fromY(it.to[1])] : null);
+      if (!hit) { if (!pair(it.to)) lost.push(i); return rest; }
+      const start = pair(it.from) ? [fromX(it.from[0]), fromY(it.from[1])] : [hit.x - 60, hit.y + hit.h + 60];
+      const tail = away(hit, ...start) < 24 ? [hit.x - 60, hit.y + hit.h + 60] : start;
+      const tip = [Math.min(Math.max(tail[0], hit.x), hit.x + hit.w), Math.min(Math.max(tail[1], hit.y), hit.y + hit.h)], d = Math.hypot(tip[0] - tail[0], tip[1] - tail[1]) || 1;
+      snapped.push(i);
+      return { ...rest, from: [toX(tail[0]), toY(tail[1])], to: [toX(tip[0] - ((tip[0] - tail[0]) / d) * 5), toY(tip[1] - ((tip[1] - tail[1]) / d) * 5)] };
+    }
+    // A line that names printed words is an underline of them; snap.js puts it there.
+    if (it.type === "line" && text) return { ...rest, type: "underline" };
+    if (it.type === "underline" && near && !text) {
+      const b = rowAt(fromX(it.from[0]), fromY(it.from[1]));
+      if (!b) { lost.push(i); return it; }
+      const y = b.y + b.h + Math.max(2, b.h * 0.12);
+      snapped.push(i);
+      return { ...rest, from: [toX(b.x), toY(y)], to: [toX(b.x + b.w), toY(y)], snapped: true, segments: [[[toX(b.x), toY(y)], [toX(b.x + b.w), toY(y)]]] };
+    }
+    if (it.type === "underline" && text && (near || !pair(it.from)) && !find(text, null)) lost.push(i);
+    return near ? rest : it;
+  });
+  return { items: out, lost, snapped };
+}

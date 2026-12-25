@@ -8,6 +8,11 @@ import { textWidth } from "./board.js";
 const fin = Number.isFinite;
 // A piece of a text line more than half covered by print covers it (a blank's underline is about a third).
 export const LIMIT = 0.5;
+// A sentence has no blank to sit on: half over a printed line, both are unreadable, and it still passed as "off the
+// print" (2026-12-25). Working with maths in it keeps the wider limit: it goes beside the question it solves.
+const NOTE_LIMIT = 0.2;
+export const isNote = (t) => !!t && !t.seated && !t.label && !t.of && [...t.lines.join("")].length > 14 && !/[=≠≥≤<>⇒√∠∴^]/.test(t.lines.join(""));
+export const limitOf = (t) => (isNote(t) ? NOTE_LIMIT : LIMIT);
 
 /** Screen box -> grid cells it covers; null when the look is missing. */
 function cells(look, b) {
@@ -42,7 +47,7 @@ export function printShare(look, b, text) {
 }
 
 /** Warnings for the planner: text blocks over print, items off the picture. */
-export function placementWarnings(look, boxes, texts, { limit = LIMIT } = {}) {
+export function placementWarnings(look, boxes, texts) {
   if (!look?.grid) return [];
   const out = [];
   for (const b of boxes) {
@@ -53,7 +58,7 @@ export function placementWarnings(look, boxes, texts, { limit = LIMIT } = {}) {
     // An answer seated on its blank is where it belongs: told it "covers print", a planner moves it off (Mac, 2026-12-25).
     if (t?.seated) continue;
     const share = printShare(look, b, t);
-    if (share > limit) {
+    if (share > limitOf(t)) {
       out.push(`item ${b.item + 1} (text "${(t?.lines[0] ?? "").slice(0, 24)}") covers print (${Math.round(share * 100)}% of its box): move it next to the print or into an empty area`);
     }
   }

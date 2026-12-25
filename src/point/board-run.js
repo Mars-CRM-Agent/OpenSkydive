@@ -6,6 +6,7 @@ import { boardLook } from "./board-mark.js";
 import { CLEAR_EVENT } from "./board-clear.js";
 import { wantsBoard } from "./board-words.js";
 import { imageSize } from "../vision/grounding.js";
+import { noteLook } from "./mark-state.js";
 
 export const BOARD_NOTE = `
 
@@ -28,6 +29,7 @@ export async function boardFirst(run) {
   run.emit?.(CLEAR_EVENT);
   await new Promise((done) => setTimeout(done, run.clearMs ?? 250));
   const r = await boardLook({ norm });
+  if (r.image) noteLook(run);
   const content = r.image
     ? [{ type: "image_url", image_url: { url: `data:${imageSize(r.image)?.mime ?? "image/jpeg"};base64,${r.image.toString("base64")}` } }, { type: "text", text: r.text.replace(/^ok: /, "") }]
     : r.text;

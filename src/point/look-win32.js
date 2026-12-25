@@ -69,7 +69,7 @@ while ($h -ne [IntPtr]::Zero -and $list.Count -lt 80) {
 $skip = @($a.skip)
 $ok = { param($w) ($w.ex -band 0x80) -eq 0 -and ($w.ex -band 0x08000000) -eq 0 -and $w.cloak -eq 0 -and $w.width -gt 120 -and $w.height -gt 120 -and @('Shell_TrayWnd', 'Progman', 'WorkerW', 'Shell_SecondaryTrayWnd') -notcontains $w.cls -and $skip -notcontains $w.owner -and $w.shows }
 $found = @($list | Where-Object { $_.fg -and (& $ok $_) }) + @($list | Where-Object { & $ok $_ }) | Select-Object -First 1
-if ($found) { $pt = New-Object System.Drawing.Point([int]($found.x + $found.width / 2), [int]($found.y + $found.height / 2)) } else { $pt = [System.Windows.Forms.Cursor]::Position }
+if ($a.at) { $pt = New-Object System.Drawing.Point([int]$a.at.x, [int]$a.at.y) } elseif ($found) { $pt = New-Object System.Drawing.Point([int]($found.x + $found.width / 2), [int]($found.y + $found.height / 2)) } else { $pt = [System.Windows.Forms.Cursor]::Position }
 $scr = [System.Windows.Forms.Screen]::FromPoint($pt).Bounds
 $bmp = New-Object System.Drawing.Bitmap($scr.Width, $scr.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($scr.X, $scr.Y, 0, 0, $bmp.Size); $g.Dispose()
@@ -99,10 +99,13 @@ export function pickWindow(list, skip = []) {
   return w ? { id: w.id, pid: w.pid, owner: w.owner, title: w.title, x: w.x, y: w.y, width: w.width, height: w.height, dpi: w.dpi } : null;
 }
 
+// A window's rectangle as two readers give it: the shadow border one of them counts in is up to about 12 px a side.
+const sameFrame = (w, f) => ["x", "y"].every((k) => Math.abs(w[k] - f[k]) <= 16) && ["width", "height"].every((k) => Math.abs(w[k] - f[k]) <= 32);
+
 /** {display, dpi, window, windows, png}: png is the monitor at `width` pixels wide (PNG). */
-export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Win", "openskydive-native"] } = {}, run = execFile) {
+export function lookWin32({ width = 1600, frame = null, skip = ["OpenSkydive", "OpenSkydive.Win", "openskydive-native"] } = {}, run = execFile) {
   const dir = mkdtempSync(join(tmpdir(), "osd-look-")), out = join(dir, "look.png");
-  const env = { ...process.env, OSD_LOOK_ARGS: JSON.stringify({ width, skip, out }) };
+  const env = { ...process.env, OSD_LOOK_ARGS: JSON.stringify({ width, skip, out, ...(frame && { at: { x: Math.round(frame.x + frame.width / 2), y: Math.round(frame.y + frame.height / 2) } }) }) };
   const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded()];
   return new Promise((ok, fail) => {
     run("powershell.exe", args, { env, timeout: 20000, windowsHide: true, maxBuffer: 1 << 20 }, (e, stdout, err) => {
@@ -110,7 +113,7 @@ export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Wi
         if (e) return fail(new Error(`look: ${psError(err) || e.message}`));
         const r = JSON.parse(String(stdout).trim().split("\n").pop());
         const windows = Array.isArray(r.windows) ? r.windows : [];
-        ok({ display: r.display, dpi: r.dpi || 1, window: pickWindow(windows, skip), windows, png: readFileSync(out) });
+        ok({ display: r.display, dpi: r.dpi || 1, window: pickWindow(frame ? windows.filter((w) => sameFrame(w, frame)) : windows, skip), windows, png: readFileSync(out) });
       } catch (x) { fail(new Error(`look: ${x.message}`)); } finally { rmSync(dir, { recursive: true, force: true }); }
     });
   });

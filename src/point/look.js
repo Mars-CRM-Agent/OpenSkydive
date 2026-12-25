@@ -14,6 +14,7 @@ import { ocrDarwin } from "./ocr-darwin.js";
 import { ocrWin32 } from "./ocr-win32.js";
 import { tmpdir } from "node:os";
 import { ownRects } from "./own-windows.js";
+import { signature } from "./motion.js";
 
 export const LOOK_WIDTH = 1600, CELL = 10;
 let latest = null;
@@ -100,9 +101,25 @@ export function emptyAreas(grid, { max = 5, minW = 150, minH = 90 } = {}) {
  * Takes a look: {text, image} for the planner, and keeps the look for the items that follow. norm: the planner
  * answers on a 0-1000 grid. take: the platform capture (test seam).
  */
-export async function takeLook({ norm = false, take = platformLook(), encode = encodeShot, ocr = platformOcr() } = {}) {
+export async function takeLook({ encode = encodeShot, ...o } = {}) {
+  const { look, png } = await readLook(o);
+  latest = look;
+  look.words();
+  return { look, text: lookText(look), image: await lookImage(look, png, encode) };
+}
+
+/** The picture of a look as the planner gets it. */
+export async function lookImage(look, png = look.png, encode = encodeShot) {
+  try { return await encode(png, look.image.width); } catch { return png; }
+}
+
+/**
+ * One capture as a look, without making it the latest: {look, png}. frame: a window's screen rectangle, to look at
+ * that window and its display instead of the front window. look.words() starts reading its printed words, once.
+ */
+export async function readLook({ norm = false, take = platformLook(), ocr = platformOcr(), frame = null } = {}) {
   if (!take) throw new Error(`the screen board is not available on ${process.platform}`);
-  const shot = await take({ width: LOOK_WIDTH });
+  const shot = await take({ width: LOOK_WIDTH, ...(frame && { frame }) });
   const img = decodePng(shot.png);
   const s = shot.display.width / img.width;
   const toImg = (r) => ({ x: Math.round((r.x - shot.display.x) / s), y: Math.round((r.y - shot.display.y) / s), w: Math.round(r.width / s), h: Math.round(r.height / s) });
@@ -115,12 +132,11 @@ export async function takeLook({ norm = false, take = platformLook(), encode = e
   look.windowImg = windowImg;
   look.own = ownRects(shot.windows);
   look.empty = emptyAreas(grid);
-  latest = look;
+  look.sig = signature(img, windowImg); // did the page move since? (motion.js)
+  look.png = shot.png;
   dump(`${look.at}-look`, { display: look.display, dpi: look.dpi, window: look.window, ...(shot.windows && { windows: shot.windows }), image, empty: look.empty, norm }, shot.png);
-  if (ocr) look.ocr = readWords(ocr, shot.png, image, look);
-  let jpeg;
-  try { jpeg = await encode(shot.png, img.width); } catch { jpeg = shot.png; }
-  return { look, text: lookText(look), image: jpeg };
+  look.words = () => (look.ocr ??= ocr ? readWords(ocr, shot.png, image, look) : undefined);
+  return { look, png: shot.png };
 }
 
 // Recognizes the picture's words in the background: resolves to the lines (or null), and notes how long it took.

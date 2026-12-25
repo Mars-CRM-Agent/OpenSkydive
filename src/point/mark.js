@@ -28,10 +28,10 @@ export const MARK_HELP = "Draw on the user's screen like a pen, in red, for a fe
 export const ITEMS_HELP = "Board items, all drawn at once. Every item: type, color (white, blue, yellow, green, red, orange, purple, black; default blue). " +
   "text {x, y (top-left), q (an answer's question number as printed, \"11\": it helps put the answer on that question's blank; still give x and y at the blank), text (lines split by \\n; LaTeX or plain maths: \\sqrt{12}, \\frac{22\\pi}{5}, x^2, \\angle, \\neq, \\Rightarrow, ^\\circ), size (letter height, default 16)}; " +
   "line / arrow / underline {from: [x, y], to: [x, y], dashed?}; polyline {points: [[x, y], ...]}; circle {x, y, r} or {x, y, rx, ry}; " +
-  "a circle or underline on print takes text: the printed words it marks, exactly as on the page (\"exhausted\", \"C\", a sentence); it is drawn on them, so its coordinates may be left out unless the text is printed more than once (always give x and y for a choice letter); " +
+  "a circle, underline, rect, line or arrow (its tip) on print takes text: the printed words it marks, exactly as on the page (\"exhausted\", \"C\", a sentence); it is drawn on them, so its coordinates may be left out unless the text is printed more than once (always give x and y for a choice letter); " +
   "angle {x, y (vertex), from: [x, y], to: [x, y] (a point on each ray), label?} marks the angle between the rays; arc {x, y (centre), from, to (its ends), label?, major?} draws the smaller arc unless major; " +
   "polygon {points} or {x, y, r, sides, rotate?, labels?: one per vertex, first at the top, counter-clockwise}; " +
-  "rect {x, y, w, h}; point {x, y, open?, label?}; axes {x, y (origin), unit (pixels per 1), xmin, xmax, ymin, ymax, xticks?, yticks?}: " +
+  "rect {x, y, w, h}; a note about a mark is a text item after it, without x and y: it is put in free space beside the mark; point {x, y, open?, label?}; axes {x, y (origin), unit (pixels per 1), xmin, xmax, ymin, ymax, xticks?, yticks?}: " +
   "after an axes item, on: \"axes\" puts an item's coordinates (and r) in maths units on those axes.";
 
 export const MARK_PROPERTIES = {
@@ -99,15 +99,15 @@ export function shapeStrokes(shape, x, y, r) {
  * context.screenDraw (a picture on the screen itself, runs.js): a freehand figure is centred on the display under
  * the pointer, scaled to fit (screen-draw.js fitFigure), and stays the longest time. display: test seam.
  */
-export async function markScreen({ args = {}, context = null, emit, points = null, os = platform.name, take, display = displayAt }) {
-  const board = await boardCall(args, emit, { os, norm: !!context?.board?.norm, take }); // take: the screen capture (test seam)
+export async function markScreen({ args = {}, context = null, emit, points = null, os = platform.name, take, display = displayAt, picture, state }) {
+  const board = await boardCall(args, emit, { os, norm: !!context?.board?.norm, take, picture, state }); // picture, state: aim.js // take: the screen capture (test seam)
   if (board) return board;
   let strokes = cleanStrokes(args.strokes);
   let relative = args.relative === true;
   const shape = SHAPES.includes(args.shape) ? args.shape : strokes.length ? "freehand" : "ring";
   let spot = markSpot(args, context);
-  const picture = !!context?.screenDraw && shape === "freehand" && strokes.length > 0;
-  if (picture) {
+  const onDisplay = !!context?.screenDraw && shape === "freehand" && strokes.length > 0;
+  if (onDisplay) {
     const screen = await display(spot ?? { x: 0, y: 0 }, os);
     if (screen) {
       strokes = fitFigure(strokes, screen);
@@ -130,7 +130,7 @@ export async function markScreen({ args = {}, context = null, emit, points = nul
   // Windows screen coordinates are physical pixels: the same look needs about 1.5x the macOS points.
   const r = Math.min(400, Math.max(12, finite(args.size) ? args.size : os === "win32" ? 64 : 46));
   const drawn = shape === "freehand" ? strokes : [...shapeStrokes(shape, spot.x, spot.y, r), ...strokes];
-  const seconds = picture ? MAX_SECONDS : Math.min(MAX_SECONDS, Math.max(2, finite(args.seconds) ? args.seconds : 6));
+  const seconds = onDisplay ? MAX_SECONDS : Math.min(MAX_SECONDS, Math.max(2, finite(args.seconds) ? args.seconds : 6));
   const label = clip(args.label, 80);
   emit({ type: "mark", x: spot.x, y: spot.y, seconds, shape, ...(drawn.length && { strokes: drawn }), ...(label && { label }) });
   const where = spot.from === "screen" ? "centred on the user's screen" : spot.from === "point" ? "where the user pointed" : spot.from === "pointer" ? "at the mouse pointer" : "there";
