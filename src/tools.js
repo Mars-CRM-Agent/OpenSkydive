@@ -9,7 +9,7 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { setProviderSource } from "./relay/chain.js";
 import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig } from "./config.js";
 import { createExecutor } from "./executor/native/backend.js";
@@ -30,9 +30,9 @@ import { mcpBrowserRefusal } from "./executor/mcp-browser.js";
 import { DISCOVERY_TOOLS, isDiscoveryTool, callDiscoveryTool } from "./discovery/index.js";
 import { Points } from "./point/index.js";
 import { pointConfig } from "./point/config.js";
+import { VERSION } from "./version.js";
 
-// The package's own version, so a release's version commit (package.json only) reaches /health and MCP.
-export const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+export { VERSION };
 
 const COND = {
   type: "object",

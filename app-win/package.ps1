@@ -80,6 +80,10 @@ New-Item -ItemType Directory -Force $service | Out-Null
 foreach ($item in @("bin", "src", "skills", "package.json", "package-lock.json", "LICENSE", "NOTICE.md")) {
     Copy-Item -Recurse (Join-Path $repo $item) $service
 }
+# What product_docs answers from (src/agent/product-docs.js).
+$docs = Join-Path $service "docs"
+New-Item -ItemType Directory -Force $docs | Out-Null
+Copy-Item -Recurse (Join-Path $repo "docs\product") $docs
 # The package's own version, so /health and the update check agree with the installer.
 $pkgPath = Join-Path $service "package.json"
 $pkg = Get-Content $pkgPath -Raw | ConvertFrom-Json
