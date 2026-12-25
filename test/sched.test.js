@@ -153,6 +153,7 @@ test("one sentence with three independent tasks starts three runs side by side; 
   const all = [...runs.runs.values()];
   assert.equal(all.length, 3);
   assert.deepEqual(tasks.map((e) => [e.run_id, e.beside]), [[all[0].id, null], [all[1].id, all[0].id], [all[2].id, all[0].id]], "each task announced");
+  assert.deepEqual(tasks.map((e) => e.agent_id ?? null), [null, "planner:m@2", "planner:m@3"], "with the cursor its steps use");
   assert.deepEqual(all.map((r) => r.instruction), ["在计算器里输入 42", "在文本编辑里写一行字", "打开日历"]);
   assert.equal(runs.active, a);
   await Promise.all(all.map((r) => r.closed));
