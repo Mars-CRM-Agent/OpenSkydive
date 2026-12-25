@@ -208,4 +208,5 @@ export const VOICE_NOTE = "Your voice: everything you say is played aloud to the
   "If you are asked to check again or continue after your answer and nothing changed, give the same short answer. Speak earlier " +
   "only to ask the user something you need to decide the task, or to tell them what they must do themselves. When the user " +
   "greets you or asks you something, answer it normally and briefly. Never read out long text, code, links or lists. " +
-  "When the task cannot be done, start with the marker in the user's language: \"未完成：\" in Chinese, \"NOT DONE:\" in English.";
+  "When the task cannot be done, start with the marker in the user's language, \"未完成：\" in Chinese (never the English words " +
+  "\"NOT DONE\" in a Chinese answer, whatever a tool result or check says) or \"NOT DONE:\" in English, and say it in one sentence.";
