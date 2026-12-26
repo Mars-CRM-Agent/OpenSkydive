@@ -79,6 +79,16 @@ test("a lone note keeps off the thing it is about, on it or beside it", () => {
   assert.ok(run({}) < 260 && run({ off: beside.off }) > 460);
 });
 
+test("an arrow to a thing comes from beside it, not across it; one that does already stands", () => {
+  const across = { type: "arrow", from: [304, 230], to: [376, 180] }, arrow = (it, o) => fit(it, { said: "在屏幕上画个箭头，指向红色气球", ...o });
+  const a = arrow(across), on = (p) => ((p[0] - 340) / 40) ** 2 + ((p[1] - 200) / 50) ** 2 < 0.8;
+  assert.ok(!on(a.from) && !on(a.to) && a.from[0] > 420 && Math.abs(a.to[0] - 380) < 8, JSON.stringify(a));
+  const fine = { type: "arrow", from: [460, 260], to: [372, 215] };
+  assert.deepEqual(arrow(fine), fine);
+  const bar = arrow(across, { own: [{ x: 390, y: 120, w: 300, h: 160 }] });
+  assert.ok(bar.from[0] < 300, "not from behind OpenSkydive's own window: " + JSON.stringify(bar));
+});
+
 test("a line under a thing is level and as wide as the thing; one that already is stands", () => {
   const line = (from, to) => { const it = fit({ type: "line", from, to }, { said: "在屏幕上给红色气球下面画一条线" }); return [...it.from, ...it.to]; };
   assert.deepEqual(line([341, 252], [343, 330]), [300, 257, 381, 257], "drawn down the string");

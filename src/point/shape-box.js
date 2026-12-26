@@ -2,6 +2,7 @@
 // middle is on the thing, its size is not: a ring without a radius was drawn inside a balloon, and a box cut its top off
 // (macOS, 2026-12-26). The thing is the one-colour shape under the mark; a photo has none, and the mark stays as it is.
 import { decodePng } from "../executor/native/png.js";
+import { arrowTo } from "./arrow-tail.js";
 import { marksPage, wantsStroke } from "./page-mark.js";
 import { askedKind } from "./quoted.js";
 import { findText } from "./snap.js";
@@ -69,11 +70,25 @@ export function aroundShapes(items, { look, words, said, own: bars = [], toX = (
     const y = flat && top > shape.y + shape.h ? top : shape.y + shape.h + PAD, x0 = Math.min(shape.x, flat ? Math.min(a[0], b[0]) : shape.x), x1 = Math.max(shape.x + shape.w, flat ? Math.max(a[0], b[0]) : 0);
     return { ...it, type: "line", from: [toX(x0), toY(y)], to: [toX(x1), toY(y)] };
   };
+  // An arrow to a thing comes from beside it. Given as one spot on a balloon's right edge, it got a tail on the left one and
+  // lay across the balloon (Windows, 2026-12-26).
+  const toShape = (it) => {
+    try { img ??= decodePng(look.png); } catch { return it; }
+    const [a, b] = [it.from, it.to].map((p) => [fromX(p[0]), fromY(p[1])]);
+    const shape = [[0, 0], [-10, 0], [10, 0], [0, -10], [0, 10]].map(([x, y]) => thingAt(b[0] + x, b[1] + y)).find(Boolean);
+    if (!shape || print.some((p) => meets(p, shape))) return it;
+    let on = 0;
+    for (let i = 0; i < 24; i++) { const x = a[0] + ((b[0] - a[0]) * i) / 24, y = a[1] + ((b[1] - a[1]) * i) / 24; if (x >= shape.x && x <= shape.x + shape.w && y >= shape.y && y <= shape.y + shape.h) on++; }
+    if (on <= 14) return it;
+    const { tail, tip } = arrowTo(shape, { print, win: frame, own: bars });
+    return { ...it, from: [toX(tail[0]), toY(tail[1])], to: [toX(tip[0]), toY(tip[1])] };
+  };
   const strokes = items.filter((it) => ["line", "underline", "rect", "circle", "arrow", "polyline"].includes(it?.type)), under = askedKind(said) === "underline" && strokes.length === 1 && ["line", "underline"].includes(strokes[0].type) && strokes[0].on !== "axes" && strokes[0].text == null && !strokes[0].snapped && Array.isArray(strokes[0].from) && Array.isArray(strokes[0].to) ? strokes[0] : null;
   const alone = items.length === 1 && items[0]?.note === true ? items[0] : null;
   return items.flatMap((it) => {
     if (it === under) return underShape(it);
     if (it === alone && fin(it.x) && fin(it.y)) return besideShape(it);
+    if (it?.type === "arrow" && it.on !== "axes" && it.text == null && !it.snapped && [it.from, it.to].every((p) => Array.isArray(p) && p.every(fin))) return toShape(it);
     if (!["rect", "circle"].includes(it?.type) || it.on === "axes" || !fin(it.x) || !fin(it.y)) return it;
     if (it.text && words && findText(words.filter((l) => l.tokens?.length), it.text).length) return it;
     // Radii are in the items' x units both ways (board.js); half a height (boxed) is in y units.
