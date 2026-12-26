@@ -44,6 +44,8 @@ struct HUDView: View {
         .frame(width: 560, height: 56)
         // Over the glass and under the words: the listening line's dark band (ListeningScrim).
         .background { ListeningScrim().opacity(model.isListening ? 1 : 0).animation(ListeningBand.ease(model.isListening), value: model.isListening) }
+        // Not listening: the idle line's backing (IdleBacking), handing over to the scrim without a light gap.
+        .background { IdleBacking().opacity(model.isListening ? 0 : 1).animation(ListeningBand.ease(!model.isListening), value: model.isListening) }
         // Dark grey liquid glass; light text on it whatever the system appearance.
         .darkGlass(in: Capsule())
         .overlay { if model.isListening { VoiceGlow(shape: Capsule(), levels: model.levels) } }
@@ -75,11 +77,20 @@ struct HUDView: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 if let caption { Text(caption).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary) }
-                TextField(placeholder, text: $model.text)
+                TextField(text: $model.text, prompt: Text("")) { EmptyView() }
                     .textFieldStyle(.plain)
                     .font(.system(size: 17, weight: .medium))
                     .focused($focused)
                     .onSubmit { model.submit() }
+                    // AppKit draws a field's own placeholder in its system grey whatever the prompt's style, so the
+                    // readable one is a label behind the empty field.
+                    .background(alignment: .leading) {
+                        if model.text.isEmpty {
+                            Text(placeholder).font(.system(size: 17, weight: .medium))
+                                .foregroundStyle(Color.white.opacity(IdleBar.placeholder))
+                                .lineLimit(1).allowsHitTesting(false)
+                        }
+                    }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
