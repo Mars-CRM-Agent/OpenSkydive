@@ -204,6 +204,65 @@
       </div>
     </section>
 
+    <section class="scene" id="scene-annotate" aria-labelledby="scene-annotate-title">
+      <div class="wrap scene-head">
+        <div>
+          <p class="eyebrow">05 · Screen annotation · Any window</p>
+          <h2 id="scene-annotate-title">Mark what is on screen. Leave the page untouched.</h2>
+        </div>
+        <div>
+          <p>Say or type what to point out, and OpenSkydive draws right over the window: underlines, boxes, arrows, short notes in the margin, answers on worksheet blanks, and graphs like <code>y = x²</code>. Clicks pass straight through; press Esc, scroll, or say “clear” to wipe it.</p>
+          <ul class="chips"><li>Click-through overlay</li><li>Underlines, boxes, arrows &amp; notes</li><li>Worksheet blanks &amp; graphs</li></ul>
+        </div>
+      </div>
+      <div class="wrap-wide">
+        <div class="stage-tabs" role="tablist" aria-label="Screen annotation demos">
+          <button type="button" role="tab" aria-selected="true" aria-controls="mark-panel-article">Article · underline &amp; note</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="mark-panel-quiz">Worksheet · fill in blanks</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="mark-panel-graph">Graph · y = x²</button>
+        </div>
+        <figure class="stage" id="mark-panel-article" role="tabpanel">
+          <div class="stage-frame">
+            <div class="stage-bar"><i></i><i></i><i></i><span>Screen annotation · underline &amp; margin note</span></div>
+            <video class="scene-video"
+              src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/mark-article-en.mp4"
+              poster="assets/demo/demo-mark-article-en.jpg"
+              data-src-dark="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/mark-article-en-dark.mp4"
+              data-poster-dark="assets/demo/demo-mark-article-en-dark.jpg"
+              muted loop playsinline preload="none" width="1280" height="720"
+              aria-label="Spoken request to underline a sentence in an article and write a note beside it; OpenSkydive draws the underline and margin note over the window"></video>
+          </div>
+          <figcaption>Said to the command bar: “Underline the sentence about scraping away old glue on screen, and write a short note beside it.” A real recording, 2× speed.</figcaption>
+        </figure>
+        <figure class="stage" id="mark-panel-quiz" role="tabpanel" hidden>
+          <div class="stage-frame">
+            <div class="stage-bar"><i></i><i></i><i></i><span>Screen annotation · worksheet blanks</span></div>
+            <video class="scene-video"
+              src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/mark-quiz-en.mp4"
+              poster="assets/demo/demo-mark-quiz-en.jpg"
+              data-src-dark="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/mark-quiz-en-dark.mp4"
+              data-poster-dark="assets/demo/demo-mark-quiz-en-dark.jpg"
+              muted loop playsinline preload="none" width="1280" height="720"
+              aria-label="Spoken request to solve a worksheet on screen; OpenSkydive writes each answer directly onto its blank line"></video>
+          </div>
+          <figcaption>Said to the command bar: “Solve this worksheet on screen and write each answer on the blank line.” A real recording, 2× speed.</figcaption>
+        </figure>
+        <figure class="stage" id="mark-panel-graph" role="tabpanel" hidden>
+          <div class="stage-frame">
+            <div class="stage-bar"><i></i><i></i><i></i><span>Screen annotation · function graph y = x²</span></div>
+            <video class="scene-video"
+              src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/mark-graph-en.mp4"
+              poster="assets/demo/demo-mark-graph-en.jpg"
+              data-src-dark="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/mark-graph-en-dark.mp4"
+              data-poster-dark="assets/demo/demo-mark-graph-en-dark.jpg"
+              muted loop playsinline preload="none" width="1280" height="720"
+              aria-label="Spoken request to draw the graph of y equals x squared on screen; OpenSkydive draws the axes and parabola over the window"></video>
+          </div>
+          <figcaption>Said to the command bar: “Draw the graph of y equals x squared on the screen.” A real recording, 2× speed.</figcaption>
+        </figure>
+      </div>
+    </section>
+
     <section id="platforms" class="wrap">
       <div class="scene-head">
         <h2>Available on macOS and Windows.</h2>

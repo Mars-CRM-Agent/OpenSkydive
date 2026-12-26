@@ -20,6 +20,8 @@
 
 <p align="center"><img src="docs/images/demo-notes-pelican.gif" width="720" alt="在指令列輸入「打開備忘錄，畫一隻騎腳踏車的鵜鶘」，OpenSkydive 新增一則備忘錄並一筆一筆畫出圖案"><br><sub>在指令列輸入 “Open Notes and draw a pelican riding a bicycle”（打開備忘錄，畫一隻騎腳踏車的鵜鶘）。真實錄影，已加速。</sub></p>
 
+<p align="center"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/demo-screen-mark-zh-tw.gif" width="720" alt="對指令列說在文章裡標出指定句子並寫說明，OpenSkydive 直接在原處畫底線並在旁邊寫出說明，不點擊也不修改頁面"><br><sub>對指令列說：「在螢幕上給舊膠水要先刮乾淨那句話下面畫一條線，在旁邊寫一句簡短說明。」OpenSkydive 直接在視窗原處劃線、畫框、畫箭頭、寫說明，還能把答案寫在練習題橫線上或畫函數圖形。真實錄影，2 倍速。</sub></p>
+
 <p align="center"><b>重現這些示範：</b><a href="docs/reproduce-demos.md">逐步指南</a>（安裝、原樣指令、五指標 Excel 腳本，英文）</p>
 
 <!-- everyday:start (bench/readme-gifs.js; do not edit by hand) -->
@@ -129,6 +131,7 @@ agent 一次送出完整計畫，例如「點這三個按鈕，然後等顯示�
 - **macOS 應用程式。** 選單列與 Dock、權限引導、設定和指令列（預設 Ctrl+Space 開啟和收起）。可以用中文或英文輸入或說出指令：
   在任何地方輕按左 Ctrl 開始說話，或按住左 Ctrl 說完放開；Ctrl+Option+Esc 隨時停止。三個快速鍵都可以在設定裡修改。
 - **內建 agent。** 指令列在本機或開放模型上執行自己的規劃器，即時串流顯示進度；送一則新訊息即可改變方向，也可隨時停止。
+- **螢幕標註。** 對著螢幕說一句或打一句，OpenSkydive 直接在視窗原處劃線、畫框、畫箭頭、寫說明，把答案寫在練習題橫線上，或畫出函數圖形。整個過程不點擊也不修改原頁面，滑鼠點擊直接穿透；按 Esc、捲動頁面或說「擦掉」即可清除。
 - **即時畫面串流至 Gemini Live。** 搭配 Gemini Live 模型時，agent 正在操作的視窗會在執行期間即時串流至模型工作階段，讓模型邊操作邊看到應用程式變化。
 - **預設安全。** 服務只監聽 `127.0.0.1`，agent 端點拒絕來自瀏覽器的請求。瀏覽器預設可控，可在「設定 › 瀏覽器」中逐一關閉（首次在某個瀏覽器中操作時會提示一次）。密碼管理器和終端機永遠不會被控制。任何執行器都不會向未開啟的應用傳送點擊、按鍵或文字，指令列會說明原因（已關閉的瀏覽器會附帶重新開啟按鈕）；讀取、開啟和結束它們仍然可以。
   設定 `OPENSKYDIVE_TOKEN` 可要求 Bearer 權杖。
@@ -155,6 +158,10 @@ agent 在你視窗後方的應用程式裡工作，你繼續在自己的視窗�
 只要你用文字要求把某個應用程式切到前景（「把計算機切到前景」、“bring Calculator to the front”），
 agent 就會把它帶到前面（必要時先啟動），讓你看清每一步。agent 從不自行切換：未經要求的切換會被拒絕，工作留在背景。
 送一則新訊息即可重新規劃，按停止鍵即可結束。兩種模式下都有一個游標夥伴帶著說明滑到每一步的目標位置，你真正的滑鼠游標始終不動。
+
+### 螢幕標註
+
+對著螢幕上的文章、網頁或練習題說一句或打一句，OpenSkydive 就在透明點擊穿透圖層上直接標註：在原處畫底線、畫框、畫箭頭、在空白處寫說明，把答案寫到練習題的橫線上，或畫出 `y = x²` 等函數圖形。不會點擊或修改原頁面，按 Esc、捲動頁面或說「擦掉」即可清除（詳見 [docs/screen-board.md](docs/screen-board.md)）。
 
 ### 即時畫面（Gemini Live）
 

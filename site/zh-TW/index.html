@@ -193,6 +193,65 @@
       </div>
     </section>
 
+    <section class="scene" id="scene-annotate" aria-labelledby="scene-annotate-title">
+      <div class="wrap scene-head">
+        <div>
+          <p class="eyebrow">05 · 螢幕標註 · 任意視窗</p>
+          <h2 id="scene-annotate-title">直接標在螢幕上，不改動原頁面。</h2>
+        </div>
+        <div>
+          <p>對著螢幕說一句或打一句，OpenSkydive 就在視窗原處劃線、畫框、畫箭頭、在空白處寫說明，還能把答案寫到練習題的橫線上、畫出 <code>y = x²</code> 函數圖形。滑鼠點擊直接穿透；按 Esc、捲動頁面或說「擦掉」即可清除。</p>
+          <ul class="chips"><li>點擊穿透圖層</li><li>劃線、畫框、畫箭頭、寫說明</li><li>練習題填空與函數圖形</li></ul>
+        </div>
+      </div>
+      <div class="wrap-wide">
+        <div class="stage-tabs" role="tablist" aria-label="螢幕標註示範">
+          <button type="button" role="tab" aria-selected="true" aria-controls="mark-panel-article">文章 · 劃線寫說明</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="mark-panel-quiz">練習題 · 橫線填空</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="mark-panel-graph">函數圖形 · y = x²</button>
+        </div>
+        <figure class="stage" id="mark-panel-article" role="tabpanel">
+          <div class="stage-frame">
+            <div class="stage-bar"><i></i><i></i><i></i><span>螢幕標註 · 文章劃線並寫說明</span></div>
+            <video class="scene-video"
+              src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/mark-article-zh-tw.mp4"
+              poster="/assets/demo/demo-mark-article-zh-tw.jpg"
+              data-src-dark="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/mark-article-zh-tw-dark.mp4"
+              data-poster-dark="/assets/demo/demo-mark-article-zh-tw-dark.jpg"
+              muted loop playsinline preload="none" width="1280" height="720"
+              aria-label="對指令列說在文章裡給指定句子畫底線並寫說明，OpenSkydive 直接在原處畫線並在旁邊寫出說明"></video>
+          </div>
+          <figcaption>對指令列說：「在螢幕上給舊膠水要先刮乾淨那句話下面畫一條線，在旁邊寫一句簡短說明。」真實錄影，2 倍速。</figcaption>
+        </figure>
+        <figure class="stage" id="mark-panel-quiz" role="tabpanel" hidden>
+          <div class="stage-frame">
+            <div class="stage-bar"><i></i><i></i><i></i><span>螢幕標註 · 練習題把答案寫到橫線上</span></div>
+            <video class="scene-video"
+              src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/mark-quiz-zh-tw.mp4"
+              poster="/assets/demo/demo-mark-quiz-zh-tw.jpg"
+              data-src-dark="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/mark-quiz-zh-tw-dark.mp4"
+              data-poster-dark="/assets/demo/demo-mark-quiz-zh-tw-dark.jpg"
+              muted loop playsinline preload="none" width="1280" height="720"
+              aria-label="對指令列說做這頁練習題，OpenSkydive 直接把每道題的答案寫到對應的橫線上"></video>
+          </div>
+          <figcaption>對指令列說：「在螢幕上做一下這頁練習題，把每道題的答案寫在橫線上。」真實錄影，2 倍速。</figcaption>
+        </figure>
+        <figure class="stage" id="mark-panel-graph" role="tabpanel" hidden>
+          <div class="stage-frame">
+            <div class="stage-bar"><i></i><i></i><i></i><span>螢幕標註 · 畫 y = x² 函數圖形</span></div>
+            <video class="scene-video"
+              src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/mark-graph-zh-tw.mp4"
+              poster="/assets/demo/demo-mark-graph-zh-tw.jpg"
+              data-src-dark="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/mark-graph-zh-tw-dark.mp4"
+              data-poster-dark="/assets/demo/demo-mark-graph-zh-tw-dark.jpg"
+              muted loop playsinline preload="none" width="1280" height="720"
+              aria-label="對指令列說畫 y 等於 x 平方的函數圖形，OpenSkydive 直接在螢幕上畫出座標系和拋物線"></video>
+          </div>
+          <figcaption>對指令列說：「在螢幕上畫出 y 等於 x 平方的函數圖形。」真實錄影，2 倍速。</figcaption>
+        </figure>
+      </div>
+    </section>
+
     <section id="platforms" class="wrap">
       <div class="scene-head">
         <h2>macOS 和 Windows<br>都能用。</h2>

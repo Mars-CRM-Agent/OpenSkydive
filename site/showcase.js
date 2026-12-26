@@ -20,6 +20,30 @@
     videos.forEach((v) => io.observe(v));
   }
 
+  for (const list of document.querySelectorAll('.stage-tabs')) {
+    const tabs = [...list.querySelectorAll('button[role="tab"]')];
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const panelId = tab.getAttribute('aria-controls');
+        tabs.forEach((other) => {
+          const active = other === tab;
+          other.setAttribute('aria-selected', active ? 'true' : 'false');
+          const panel = document.getElementById(other.getAttribute('aria-controls'));
+          if (!panel) return;
+          panel.hidden = !active;
+          const v = panel.querySelector('video.scene-video');
+          if (!v) return;
+          if (active) {
+            if (v.preload === 'none') v.preload = 'auto';
+            if (!still) { v.currentTime = 0; v.play().catch(() => {}); }
+          } else {
+            v.pause();
+          }
+        });
+      });
+    });
+  }
+
   for (const btn of document.querySelectorAll('.cmd-copy')) {
     const label = btn.textContent;
     const done = btn.closest('.cmd')?.dataset.copied || label;
