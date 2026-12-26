@@ -51,7 +51,7 @@ struct TaskRow: View {
                 .monospacedDigit().foregroundStyle(Self.dim)
         }
         .frame(maxWidth: Pill.width - 2 * Pill.inset)
-        .pill()
+        .pill(reading: true)
         .help(item.steps == 1 ? "\(item.agent): \(item.line) · 1 step" : "\(item.agent): \(item.line) · \(item.steps) steps")
     }
 

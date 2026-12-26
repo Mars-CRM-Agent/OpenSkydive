@@ -256,6 +256,7 @@
   <data name="Badge_OpenBar" xml:space="preserve"><value>打开命令栏</value></data>
   <data name="Badge_Stop" xml:space="preserve"><value>停止</value></data>
   <data name="Bar_Steering" xml:space="preserve"><value>纠正：{0}</value></data>
+  <data name="Bar_NewTask" xml:space="preserve"><value>新任务：{0}</value></data>
   <data name="Bar_Continuing" xml:space="preserve"><value>继续：{0}</value></data>
   <data name="Bar_Queued" xml:space="preserve"><value>已排队：{0}（{1}）</value></data>
   <data name="Bar_ServiceStopped" xml:space="preserve"><value>运行期间服务停止了，恢复后再试一次。</value></data>

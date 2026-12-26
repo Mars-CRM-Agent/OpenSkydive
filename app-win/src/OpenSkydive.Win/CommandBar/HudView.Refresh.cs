@@ -201,7 +201,7 @@ public sealed partial class HudView
             Padding = new Thickness(16, 0, 16, 0),
             ColumnSpacing = 8,
         };
-        HudGlass.Dress(host, 20);
+        HudGlass.Dress(host, 20, reading: true); // the denser reading tint: small words at 4.5:1 over a bright desktop too
         host.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         host.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
