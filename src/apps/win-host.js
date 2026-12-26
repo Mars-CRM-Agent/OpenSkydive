@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const CS = `using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text; using System.Threading;
-public class OsdWin { public long id; public uint pid; public string title; public string aumid; public bool min; public bool cloaked; public int x, y, width, height; }
+public class OsdWin { public long id; public uint pid; public string path; public string title; public string aumid; public bool min; public bool cloaked; public int x, y, width, height; }
 public static class OsdApps {
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Rt, B; }
@@ -31,10 +31,18 @@ public static class OsdApps {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool on);
   [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a, bool inherit, uint pid);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, int f, StringBuilder s, ref int n);
   [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
   [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int r, int s);
   [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] static extern int Frame(IntPtr h, int a, out R r, int s);
+  // The program of a process, asked for by id. Get-Process -Id walks every process on the PC each time: 46 ms a window.
+  static string Program(uint pid) {
+    IntPtr h = OpenProcess(0x1000, false, pid); if (h == IntPtr.Zero) return "";
+    StringBuilder s = new StringBuilder(1024); int n = 1024; bool ok = QueryFullProcessImageName(h, 0, s, ref n); CloseHandle(h); return ok ? s.ToString() : "";
+  }
   static string Aumid(IntPtr h) {
     IStore s; Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
     try {
@@ -52,7 +60,7 @@ public static class OsdApps {
       StringBuilder t = new StringBuilder(256); GetWindowText(h, t, 256); if (t.Length == 0) return true;
       int c = 0; DwmGetWindowAttribute(h, 14, out c, 4); if (c == 1) return true;
       R r; Frame(h, 9, out r, 16); OsdWin w = new OsdWin(); uint pid; GetWindowThreadProcessId(h, out pid);
-      w.id = h.ToInt64(); w.pid = pid; w.title = t.ToString(); w.min = IsIconic(h); w.cloaked = c != 0; w.aumid = Aumid(h);
+      w.id = h.ToInt64(); w.pid = pid; w.path = Program(pid); w.title = t.ToString(); w.min = IsIconic(h); w.cloaked = c != 0; w.aumid = Aumid(h);
       w.x = r.L; w.y = r.T; w.width = r.Rt - r.L; w.height = r.B - r.T; l.Add(w); return true;
     }, IntPtr.Zero);
     return l.ToArray();
@@ -79,14 +87,12 @@ Add-Type -TypeDefinition @'
 ${CS}
 '@
 [void][OsdApps]::SetProcessDpiAwarenessContext([IntPtr](-4))
-$info = @{}
-function Proc($id) {
-  if (-not $info.ContainsKey($id)) {
-    $p = Get-Process -Id $id -ErrorAction SilentlyContinue; $path = ''; $desc = ''; $img = ''
-    if ($p) { $img = $p.ProcessName + '.exe'; try { $path = $p.MainModule.FileName; $desc = $p.MainModule.FileVersionInfo.FileDescription } catch {} }
-    $info[$id] = @{ image = $img; path = $path; desc = $desc }
-  }
-  $info[$id]
+$desc = @{}
+function Proc($x) {
+  $path = $x.path
+  if (-not $path) { $p = Get-Process -Id $x.pid -ErrorAction SilentlyContinue; return @{ image = $(if ($p) { $p.ProcessName + '.exe' } else { '' }); path = ''; desc = '' } }
+  if (-not $desc.ContainsKey($path)) { $d = ''; try { $d = [Diagnostics.FileVersionInfo]::GetVersionInfo($path).FileDescription } catch {}; $desc[$path] = $d }
+  @{ image = [IO.Path]::GetFileName($path); path = $path; desc = $desc[$path] }
 }
 Add-Type -AssemblyName System.Windows.Forms
 [Console]::Out.WriteLine('{"ready":true}')
@@ -96,8 +102,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     if ($q[0] -eq 'raise') { $r = @{ raised = [OsdApps]::Raise([IntPtr][long]$q[1]) } }
     else {
       $h = [OsdApps]::GetForegroundWindow(); $fp = [uint32]0; [void][OsdApps]::GetWindowThreadProcessId($h, [ref]$fp)
-      $info.Clear()
-      $w = @(foreach ($x in [OsdApps]::List()) { $p = Proc $x.pid; @{ id = $x.id; pid = $x.pid; title = $x.title; aumid = $x.aumid; min = $x.min; cloaked = $x.cloaked; x = $x.x; y = $x.y; width = $x.width; height = $x.height; image = $p.image; path = $p.path; desc = $p.desc } })
+      $w = @(foreach ($x in [OsdApps]::List()) { $p = Proc $x; @{ id = $x.id; pid = $x.pid; title = $x.title; aumid = $x.aumid; min = $x.min; cloaked = $x.cloaked; x = $x.x; y = $x.y; width = $x.width; height = $x.height; image = $p.image; path = $p.path; desc = $p.desc } })
       $s = @(foreach ($d in [System.Windows.Forms.Screen]::AllScreens) { @{ x = $d.Bounds.X; y = $d.Bounds.Y; width = $d.Bounds.Width; height = $d.Bounds.Height; main = $d.Primary } })
       $r = @{ front = $h.ToInt64(); pid = $fp; windows = $w; screens = $s }
     }
