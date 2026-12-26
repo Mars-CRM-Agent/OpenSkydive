@@ -14,6 +14,7 @@ const MAC_DIRS = ["/Applications", "/Applications/Utilities", "/System/Applicati
 const MAC_EXTRA = ["/System/Library/CoreServices/Finder.app"];
 const RUNNING_MS = 800;
 const INSTALLED_MS = 60_000;
+const AGAIN_MS = 3000; // a list this new is not read again for a name it lacks
 const VERSION = 1; // of the cache file
 const BATCH = 25; // bundles per call, so other scripts get their turn
 
@@ -58,6 +59,12 @@ export class AppInventory {
     }
     if (this.scan && (wait || !this.disk)) await this.scan;
     return this.disk ?? [];
+  }
+
+  /** The list with the installed apps read again now, for a name the kept one lacks: the app may be minutes old. */
+  async again() {
+    if (this.scan || this.now() - this.diskAt > AGAIN_MS) { if (!this.scan) this.diskAt = 0; await this.installed({ wait: true }); }
+    return this.list();
   }
 
   // Mac: folder listing each time; a bundle's names are read again only when it changed.
