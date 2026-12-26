@@ -108,9 +108,21 @@ export class WebPage {
   elementAt(x, y) { return this.call(inspectPage, null, [x, y]); }
   // A PNG of the page with numbered boxes (marks: [{n, rect, note}]), as a Buffer.
   async markedShot(marks) {
-    await this.call(BOXES, marks);
-    try { return Buffer.from((await this.send("Page.captureScreenshot", { format: "png" }, 15000)).data, "base64"); }
-    finally { await this.call(`() => document.getElementById("__osd_marks")?.remove()`).catch(() => {}); }
+    // On Windows a hidden page can stop producing frames while the overlay is changing.
+    // Keep frames flowing on this session only, without selecting or focusing the tab.
+    const hidden = process.platform === "win32" && await this.call(() => document.hidden);
+    let streaming = false;
+    try {
+      if (hidden) {
+        await this.send("Page.startScreencast", { format: "png" }, 3000);
+        streaming = true;
+      }
+      await this.call(BOXES, marks);
+      return Buffer.from((await this.send("Page.captureScreenshot", { format: "png" }, 15000)).data, "base64");
+    } finally {
+      if (streaming) await this.send("Page.stopScreencast", {}, 3000).catch(() => {});
+      await this.call(`() => document.getElementById("__osd_marks")?.remove()`).catch(() => {});
+    }
   }
   close() { this.ws.close(); }
 }

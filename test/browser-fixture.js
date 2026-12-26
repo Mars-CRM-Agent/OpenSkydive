@@ -52,12 +52,29 @@ const nested = (body) => frame + `<script>
   outer.querySelector("iframe").contentDocument.body.innerHTML = ${JSON.stringify(body)};
 </script>`;
 const clickAndInspect = async (page) => {
+  const wasHidden = await page.call("() => document.hidden");
   const r = await hit(page, "Choose");
   const el = await page.elementAt(r.x, r.y);
   assert.equal(el.tag, "button");
   assert.deepEqual(el.rect, r.rect);
   const png = await page.markedShot([{ n: 1, rect: el.rect }]);
   assert.equal(png.readUInt32BE(), 0x89504e47);
+  assert.ok(await page.call(async data => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + data;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width; canvas.height = img.height;
+    const context = canvas.getContext("2d");
+    context.drawImage(img, 0, 0);
+    const pixels = context.getImageData(0, 0, img.width, img.height).data;
+    let red = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 225 && pixels[i + 1] < 90 && pixels[i + 2] < 90) red++;
+    }
+    return red > 30;
+  }, png.toString("base64")), "Missing annotation pixels");
+  assert.equal(await page.call("() => document.hidden"), wasHidden);
   assert.equal(await page.call("() => !!document.getElementById('__osd_marks')"), false);
 };
 try {
@@ -164,15 +181,24 @@ try {
   });
   for (const action of ["close", "crash"]) {
     await run(action, button, async (page, targetId) => {
-      const waiting = page.send("Runtime.evaluate", { expression: "new Promise(()=>{})", awaitPromise: true }, 3000)
-        .then(() => "unexpected reply", e => e.message);
+      const ws = page.ws, drain = ws.drain.bind(ws);
+      let notified;
+      ws.drain = () => {
+        const before = performance.now();
+        drain();
+        if (ws.ended?.has(page.sessionId)) notified ??= before;
+      };
+      const waiting = page.send("Runtime.evaluate", { expression: "new Promise(()=>{})", awaitPromise: true }, 8000)
+        .then(() => "unexpected reply", e => ({ message: e.message, rejected: performance.now() }));
       await page.send("Runtime.evaluate", { expression: "1" });
       const now = performance.now();
       if (action === "close") await control.send("Target.closeTarget", { targetId });
       else void page.send("Page.crash", {}, 3000).catch(() => {});
-      const message = await waiting;
+      const { message, rejected } = await waiting;
+      // Measure browser notification latency separately from the response to that event.
+      console.log(JSON.stringify({ action, elapsedMs: rejected - now, dispatchMs: notified && rejected - notified }));
       assert.match(message, /closed|crashed|detached/i);
-      assert.ok(performance.now() - now < 1500);
+      assert.ok(notified != null && rejected - notified < 100);
     });
   }
   if (process.env.WEB_TEST_ROUTE === "1") {

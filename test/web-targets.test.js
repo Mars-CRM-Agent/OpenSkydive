@@ -104,3 +104,27 @@ test("the native route cannot bypass a failed hit test", async () => {
     assert.equal(invoked, false);
   }
 });
+
+test("marked shots end their temporary capture and remove the overlay on screenshot failure", async () => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  try {
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    for (const hidden of [true, false]) {
+      const calls = [];
+      const page = new WebPage({ send(method, params, ms, session) {
+        assert.equal(session, "test");
+        calls.push(method);
+        if (method === "Page.captureScreenshot") throw new Error("capture failed");
+        return Promise.resolve({});
+      } }, "test");
+      page.call = async fn => {
+        if (String(fn).includes("document.hidden")) return hidden;
+        calls.push(String(fn).includes("?.remove()") ? "remove" : "mark");
+      };
+      await assert.rejects(page.markedShot([]), /capture failed/);
+      assert.deepEqual(calls, hidden
+        ? ["Page.startScreencast", "mark", "Page.captureScreenshot", "Page.stopScreencast", "remove"]
+        : ["mark", "Page.captureScreenshot", "remove"]);
+    }
+  } finally { Object.defineProperty(process, "platform", platform); }
+});
