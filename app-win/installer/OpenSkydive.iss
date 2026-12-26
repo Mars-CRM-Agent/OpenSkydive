@@ -257,14 +257,20 @@ begin
   RestorePrevious;
 end;
 
+// A leftover <app>.previous may be partly deleted. Beside a chosen folder, only one that still looks like
+// OpenSkydive is removed; anything else of that name is the user's.
+function IsLeftoverCopy(Dir: String): Boolean;
+begin
+  Result := (CompareText(ExpandConstant('{app}'), ExpandConstant('{userpf}\OpenSkydive')) = 0)
+    or FileExists(Dir + '\OpenSkydive.exe') or DirExists(Dir + '\runtime') or DirExists(Dir + '\service');
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
     StopInstalledProcesses(ExpandConstant('{app}'));
-    // In a chosen folder, <app>.previous is only removed when it is an OpenSkydive install.
-    if (CompareText(ExpandConstant('{app}'), ExpandConstant('{userpf}\OpenSkydive')) = 0)
-      or FileExists(PreviousOf(ExpandConstant('{app}')) + '\OpenSkydive.exe') then
+    if IsLeftoverCopy(PreviousOf(ExpandConstant('{app}'))) then
     begin
       StopInstalledProcesses(PreviousOf(ExpandConstant('{app}')));
       DelTree(PreviousOf(ExpandConstant('{app}')), True, True, True);
