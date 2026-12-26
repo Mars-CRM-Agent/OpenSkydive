@@ -1,7 +1,7 @@
 // Scores a bench run (run.js) from the proxy's log: per trial, what the app heard (intent checks), what the service
 // said about it and what the app sent as a task. Prints a table per set and writes score.json beside the log.
 //   node bench/voice-echo/score.js <run dir> [<run dir> ...]
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Words stay apart (spaces kept) so "send it" is two units; CJK characters are one unit each.
@@ -31,7 +31,15 @@ export function whose(text, t) {
   return "room";
 }
 
-export function score(dir) {
+/** Scores a run from its proxy log; with `saved`, re-sums the rows of an earlier score.json (after scrub). */
+export function score(dir, { saved = false } = {}) {
+  const rows = saved ? JSON.parse(readFileSync(join(dir, "score.json"), "utf8")).rows : scoreRows(dir);
+  const sum = summarize(dir, rows);
+  writeFileSync(join(dir, "score.json"), JSON.stringify({ summary: sum, rows }, null, 2));
+  return sum;
+}
+
+function scoreRows(dir) {
   const events = readFileSync(join(dir, "proxy.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
   const speech = (() => { try { return readFileSync(join(dir, "speech.log"), "utf8").split("\n"); } catch { return []; } })();
   const stops = speech.filter((l) => / stop barge-in /.test(l)).map((l) => Date.parse(l.split(" ")[0].replace(/(\.\d{3})\d+/, "$1")));
@@ -57,10 +65,17 @@ export function score(dir) {
     if (t.set === "asr") r.cer = cer(t.user, t.takes.filter((x) => x.whose === "user").map((x) => x.text).join(" ") || "");
     return r;
   });
+  return rows;
+}
+
+function summarize(dir, rows) {
+  // Trials where people in the room were heard (voided.json, written by scrub) are left out and only counted.
+  const voided = new Set(existsSync(join(dir, "voided.json")) ? JSON.parse(readFileSync(join(dir, "voided.json"), "utf8")) : []);
   const sum = {};
   for (const r of rows) {
     const k = r.set === "results" ? `results@${r.volume}` : r.set;
-    const s = (sum[k] ??= { trials: 0, echoTakes: 0, echoTasks: 0, userHeard: 0, userSent: 0, userAsEcho: 0, stopped: 0, roomTakes: 0, cer: [] });
+    const s = (sum[k] ??= { trials: 0, voided: 0, echoTakes: 0, echoTasks: 0, userHeard: 0, userSent: 0, userAsEcho: 0, stopped: 0, roomTakes: 0, cer: [] });
+    if (voided.has(r.id)) { s.voided++; continue; }
     s.trials++;
     s.echoTakes += r.takes.filter((x) => x.whose === "echo").length;
     s.echoTasks += r.tasks.filter((x) => x.whose === "echo").length;
@@ -72,13 +87,13 @@ export function score(dir) {
     if (r.cer !== undefined) s.cer.push(r.cer);
   }
   for (const s of Object.values(sum)) s.cer = s.cer.length ? +(s.cer.reduce((a, b) => a + b, 0) / s.cer.length).toFixed(3) : null;
-  writeFileSync(join(dir, "score.json"), JSON.stringify({ summary: sum, rows }, null, 2));
   return sum;
 }
 
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop())) {
-  for (const dir of process.argv.slice(2)) {
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split(/[\\/]/).pop())) {
+  const saved = process.argv.includes("--saved");
+  for (const dir of process.argv.slice(2).filter((a) => a !== "--saved")) {
     console.log(dir);
-    console.table(score(dir));
+    console.table(score(dir, { saved }));
   }
 }

@@ -28,7 +28,7 @@ function ensurePlayer() {
 const ask = (cmd) => new Promise((ok) => { pending = ok; ensurePlayer().stdin.write(`${cmd}\n`); });
 
 /** The second output device for the user's words (ECHO_USER_SPEAKER: part of its name). */
-export const userSpeaker = () => process.env.ECHO_USER_SPEAKER || "";
+export const userSpeaker = () => (process.env.ECHO_USER_SPEAKER === "none" ? "" : process.env.ECHO_USER_SPEAKER || "");
 
 /** Plays a WAV on the output device whose name holds `device`, resolving when it ends. */
 export async function play(file, device, gainDb = 0) {
@@ -44,15 +44,16 @@ const roomPs = (...a) => execFileSync("powershell", ["-NoProfile", "-ExecutionPo
 let room = null, inputBefore = null;
 
 /**
- * Another running copy would take the launch (single instance): refuse, never close someone else's.
+ * Another running copy in this session would take the launch (the single-instance lock is per session): refuse, never
+ * close someone else's. ECHO_USER_SPEAKER=none: no second speaker, only trials without the user (--sets results).
  * ECHO_ROOM on a PC with no room (room-win.ps1): "<delay ms>,<echo dB>,<reverb>,<wobble ms>,<clip>" makes CABLE Output
  * the default input and runs the simulated room; "replay" only switches the input (run.js --replay plays a Mac's
  * microphone into the cable). restore() stops the room and puts the input back.
  */
 export function preflight() {
-  const out = execFileSync("powershell", ["-NoProfile", "-Command", "(Get-Process OpenSkydive -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }) -join ';'"]).toString().trim();
+  const out = execFileSync("powershell", ["-NoProfile", "-Command", "$s = (Get-Process -Id $PID).SessionId; (Get-Process OpenSkydive -ErrorAction SilentlyContinue | Where-Object SessionId -eq $s | ForEach-Object { $_.Path }) -join ';'"]).toString().trim();
   if (out) throw new Error(`OpenSkydive is already running (${out}): the bench needs the only copy`);
-  if (!userSpeaker()) throw new Error("set ECHO_USER_SPEAKER to part of the second output device's name");
+  if (!userSpeaker() && process.env.ECHO_USER_SPEAKER !== "none") throw new Error("set ECHO_USER_SPEAKER to part of the second output device's name");
   const spec = process.env.ECHO_ROOM;
   if (spec) {
     inputBefore = roomPs("-Mode", "defaults").split(/\r?\n/)[1];

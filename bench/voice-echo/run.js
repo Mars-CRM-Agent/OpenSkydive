@@ -66,6 +66,7 @@ child(process.execPath, [join(here, "proxy.js"), "--port", String(ports.proxy), 
 await up(`http://127.0.0.1:${ports.proxy}/health`);
 
 const plan = trials({ sets, reps, volumes });
+if (!replay && !host.userSpeaker() && plan.some((t) => t.user)) throw new Error("no second speaker for the user's words: run --sets results");
 let stopRecording = async () => {}, pid = null;
 try {
   const speaker = host.userSpeaker();
@@ -79,7 +80,7 @@ try {
       volume = t.volume;
       await post("/__echo/mark", { session: volume });
       pid = host.startApp(app, { port: ports.proxy, env: { OPENSKYDIVE_SPEECH_LOG: join(out, "speech.log"), OPENSKYDIVE_VOICE_LOG: join(out, "voice.log") }, prefs: { speechEngine: engine, speakReplies: 1, voiceVolume: volume, voiceFallback: 0 } });
-      await sleep(8000); // the bar opens and its first take starts listening
+      await sleep(Number(arg("start-ms", 8000))); // the bar opens and its first take starts listening (slow PCs: more)
     }
     await alive(pid, t);
     await post("/__echo/mark", { trial: t.id, set: t.set, volume, line: t.line ?? null, user: t.user ?? null });
