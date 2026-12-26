@@ -58,10 +58,10 @@ export function startApp(app, { port, env = {}, prefs = {} }) {
 
 export function stopApp(pid) { try { process.kill(pid, "SIGTERM"); } catch { /* gone */ } }
 
-function pidsOf(app) {
-  const bin = `${app.replace(/\/$/, "")}/Contents/MacOS/`;
-  return execFileSync("ps", ["-axo", "pid=,command="]).toString().split("\n")
-    .map((l) => l.trim().match(/^(\d+)\s+(.*)$/)).filter((m) => m && m[2].startsWith(bin)).map((m) => Number(m[1]));
+// pgrep, not ps: a full process list on a busy test Mac passes a megabyte.
+export function pidsOf(app) {
+  const r = spawnSync("pgrep", ["-f", `${app.replace(/\/$/, "")}/Contents/MacOS/`], { encoding: "utf8" });
+  return String(r.stdout ?? "").split("\n").filter(Boolean).map(Number);
 }
 
 /** The second speaker for the user's words (ECHO_USER_SPEAKER, default the MacBook's own). */
