@@ -6,7 +6,7 @@ use super::capture::{self, Captured, Gpu};
 use super::ocr::Ocr;
 use super::uia::{self, Uia};
 use super::shared::{self, Frame, GATE};
-use super::{display, focus, geom, quit, session};
+use super::{display, encode, focus, geom, quit, session};
 use crate::error::{OpError, OpResult};
 use serde_json::{json, Map, Value};
 use std::time::Duration;
@@ -166,6 +166,9 @@ impl Router {
         let (w, hgt) = (cap.image.width, cap.image.height);
         shared::lock(&shared::shared().frames).insert(h.0 as isize, Frame { pid: app.pid, size: (w as f64, hgt as f64) });
         let r = cap.frame;
+        if req.get("stream").and_then(Value::as_bool) == Some(true) {
+            return encode::live_reply(&cap.image, cap.method, req);
+        }
         let mut out = ok(json!({
             "png": cap.image.png_base64()?,
             "width": w,
