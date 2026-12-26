@@ -30,6 +30,14 @@ function plain(raw) {
   return out;
 }
 
+// A place written into the words, "42 [screen top-left (176, 210)]", is the item's place: five answers were written with it
+// in the middle of the page and the run said done (macOS, 2026-12-26). "(3, 4)" alone is a point of the task and stays.
+const PLACE = /(?:\\n|\s)*[[(（【][^[\]【】]*?(?:screen|top.?left|position|coord|屏幕|位置|坐标|座標)[^[\]【】\d]*(\d{1,4}(?:\.\d+)?)\s*[,，]\s*(\d{1,4}(?:\.\d+)?)\s*[)）]?\s*[\])）】]\s*$/i;
+function placed(it) {
+  const m = typeof it.text === "string" && !fin(it.x) && !fin(it.y) ? PLACE.exec(it.text) : null, text = m && it.text.slice(0, m.index).trim();
+  return text ? { ...it, text, x: Number(m[1]), y: Number(m[2]) } : it;
+}
+
 /** The kind of an item that names none, by what it gives; null when nothing says. */
 function guess(it) {
   if (it.text != null) return pair(it.from) && pair(it.to) ? "line" : null; // other text without a type stays text (board.js), or a choice's circle (board-mark.js)
@@ -115,12 +123,14 @@ export function tidyItems(args, { said = "" } = {}) {
   const list = flatItems(Array.isArray(args?.items) ? args.items : []);
   list.forEach((raw, i) => {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return problems.push(`item ${i + 1} is not an object`);
-    let it = plain(raw);
+    let it = placed(plain(raw));
     const named = it.type ?? it.shape ?? it.kind, geometry = guess(it);
     const kind = kindOf(named) ?? geometry ?? (it.text == null ? kindOf(args.shape) : null);
     if (named != null && !kindOf(named) && !geometry && it.text == null) return problems.push(`item ${i + 1}: unknown type "${String(named).slice(0, 20)}" (use ${KINDS.join(", ")})`);
     if (!kind && it.text == null) return problems.push(`item ${i + 1} has no type`);
     if (kind) it.type = kind;
+    // A curve whose points are all one spot draws nothing: the axes stood alone and the run said the graph was done (macOS, 2026-12-26).
+    if (it.type === "polyline" && Array.isArray(it.points) && it.points.length > 1 && it.points.every((p) => pair(p) && p[0] === it.points[0][0] && p[1] === it.points[0][1])) return problems.push(`item ${i + 1} (polyline): all its points are the same spot, give the points of the whole line`);
     // A stroke through two points is a line, and finds its print as one (snap-marks.js).
     if (it.type === "polyline" && it.on !== "axes" && Array.isArray(it.points) && it.points.length === 2 && it.points.every(pair)) { const { points, closed, ...rest } = it; it = { ...rest, type: "line", from: points[0], to: points[1] }; }
     if (it.type !== "axes") delete it.shape;

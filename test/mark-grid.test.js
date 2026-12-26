@@ -151,3 +151,18 @@ test("answers to questions the run has not read go back with the picture", async
   const { text, image, board } = await ask(items, "把这一页小练习的答案写在横线上");
   assert.ok(/questions you have not read/.test(text) && image && !board);
 });
+
+test("a place written into an answer's words is its place, and a point of the task stays in the words", () => {
+  const one = (text, rest = {}) => tidyItems({ items: [{ type: "text", text, ...rest }] }).items[0];
+  const { text, x, y } = one("42 \\n [screen top-left (176, 210)]");
+  assert.deepEqual([text, x, y], ["42", 176, 210]);
+  assert.equal(one("the vertex is (3, 4)").text, "the vertex is (3, 4)");
+  assert.equal(one("[1, 2]").x, undefined);
+  assert.deepEqual([one("42 [screen (176, 210)]", { x: 5, y: 6 }).x, one("42 [screen (176, 210)]", { x: 5, y: 6 }).y], [5, 6], "a place given as x and y wins");
+});
+
+test("a curve whose points are all one spot goes back instead of being left out", () => {
+  const curve = (points) => tidyItems({ items: [{ type: "line", from: [470, 700], to: [694, 700] }, { type: "polyline", points }] }).problems;
+  assert.match(curve([[470, 700], [470, 700]]).join(), /same spot/);
+  assert.deepEqual(curve([[470, 700], [500, 640], [530, 700]]), []);
+});
