@@ -33,13 +33,15 @@ export function shapeAt(img, sx, sy, frame) {
 
 /**
  * items with each box and ring that names no print put round the shape it lies on. look: the picture they are drawn
- * on; words: its printed lines; to / from convert between picture pixels and the items' space. Only in a run asked, in
- * the words said, to mark something on the page.
+ * on; words: its printed lines; own: OpenSkydive's windows on it (own-windows.js), in picture pixels; to / from convert
+ * between picture pixels and the items' space. Only in a run asked, in the words said, to mark something on the page.
  */
-export function aroundShapes(items, { look, words, said, toX = (v) => v, toY = toX, fromX = (v) => v, fromY = fromX }) {
+export function aroundShapes(items, { look, words, said, own: bars = [], toX = (v) => v, toY = toX, fromX = (v) => v, fromY = fromX }) {
   if (!Array.isArray(items) || !look?.png || !marksPage(said)) return items;
   let img = null;
   const print = (words ?? []).flatMap((l) => l.tokens ?? []).map(([, x, y, w, h]) => ({ x, y, w, h })), frame = look.windowImg ?? { x: 0, y: 0, w: look.image.width, h: look.image.height };
+  // A button of the command bar is one flat colour too: the ring meant for a balloon went round it (Windows, 2026-12-26).
+  const thingAt = (x, y) => { const q = shapeAt(img, x, y, frame); return q && !bars.some((b) => meets(b, q)) ? q : null; };
   const round = (it, b) => {
     if (it.type === "rect") return { ...it, x: toX(b.x - PAD), y: toY(b.y - PAD), w: toX(b.w + 2 * PAD), h: toY(b.h + 2 * PAD) };
     const k = b.area < 0.86 * b.w * b.h ? 1.08 : 1.42; // a round shape, or one with corners
@@ -50,7 +52,7 @@ export function aroundShapes(items, { look, words, said, toX = (v) => v, toY = t
   const besideShape = (it) => {
     try { img ??= decodePng(look.png); } catch { return it; }
     const x = fromX(it.x), y = fromY(it.y) + 8, near = [[0, 0], [-14, 0], [20, 0], [-40, 0], [-80, 0], [60, 0], [120, 0], [0, 50], [0, -50]];
-    const shape = near.map(([a, b]) => shapeAt(img, x + a, y + b, frame)).find((q) => q && !print.some((p) => meets(p, q)));
+    const shape = near.map(([a, b]) => thingAt(x + a, y + b)).find((q) => q && !print.some((p) => meets(p, q)));
     if (!shape) return it;
     const ringed = wantsStroke(said), kind = askedKind(said) === "rect" ? "rect" : "circle";
     const { area, ...off } = shape, room = (ringed ? 5 : 2) * PAD, on = x > off.x - 80 && x < off.x + off.w + (ringed ? room - PAD : 0) && y > off.y - 20 && y < off.y + off.h, right = off.x + off.w + room;
@@ -62,7 +64,7 @@ export function aroundShapes(items, { look, words, said, toX = (v) => v, toY = t
     try { img ??= decodePng(look.png); } catch { return it; }
     const a = [fromX(it.from[0]), fromY(it.from[1])], b = [fromX(it.to[0]), fromY(it.to[1])], x = (a[0] + b[0]) / 2, top = Math.min(a[1], b[1]), flat = Math.abs(a[0] - b[0]) > 3 * Math.abs(a[1] - b[1]);
     let shape = null;
-    for (let y = top - 4; !shape && y > top - 180; y -= 12) shape = shapeAt(img, x, y, frame);
+    for (let y = top - 4; !shape && y > top - 180; y -= 12) shape = thingAt(x, y);
     if (!shape || print.some((p) => meets(p, shape))) return it;
     const y = flat && top > shape.y + shape.h ? top : shape.y + shape.h + PAD, x0 = Math.min(shape.x, flat ? Math.min(a[0], b[0]) : shape.x), x1 = Math.max(shape.x + shape.w, flat ? Math.max(a[0], b[0]) : 0);
     return { ...it, type: "line", from: [toX(x0), toY(y)], to: [toX(x1), toY(y)] };
@@ -81,7 +83,7 @@ export function aroundShapes(items, { look, words, said, toX = (v) => v, toY = t
     try { img ??= decodePng(look.png); } catch { return it; }
     // The middle first; a letter or a gleam there is not the thing: then the spots round it.
     const dx = own ? own.w / 5 : 8, dy = own ? own.h / 5 : 8;
-    const shape = [[0, 0], [-dx, 0], [dx, 0], [0, -dy], [0, dy]].map(([a, b]) => shapeAt(img, cx + a, cy + b, frame)).find(Boolean);
+    const shape = [[0, 0], [-dx, 0], [dx, 0], [0, -dy], [0, dy]].map(([a, b]) => thingAt(cx + a, cy + b)).find(Boolean);
     if (!shape || print.some((p) => meets(p, shape)) || (own && (inside(shape, own) || shape.w * shape.h < 0.3 * own.w * own.h))) return it;
     const { r, boxed, ...rest } = it;
     if (ring) return round(rest, shape);

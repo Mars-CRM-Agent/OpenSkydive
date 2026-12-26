@@ -32,6 +32,13 @@ test("a ring without a radius, or too small, goes round it: on a 0-1000 grid as 
   assert.ok(Math.abs(c.y / ky - 200) < 2 && c.ry / kx > 50 && c.ry / kx < 68, "both radii are in x units");
 });
 
+test("a shape on OpenSkydive's own window is not the thing", () => {
+  const own = [{ x: 280, y: 130, w: 300, h: 140 }], ring = { type: "circle", x: 338, y: 205 }, note = { type: "text", text: "这里要注意", x: 338, y: 190, note: true };
+  assert.deepEqual(fit(ring, { own }), ring);
+  assert.deepEqual(aroundShapes([note], { look, words: [], said: "在屏幕上给红色气球旁边标注几个字，这里要注意", own }), [note]);
+  assert.ok(fit(ring, { own: [{ x: 500, y: 20, w: 200, h: 60 }] }).rx > 40, "a window elsewhere changes nothing");
+});
+
 test("no shape, print in it, or another kind of request: the mark stays", () => {
   const cut = { type: "rect", x: 295, y: 180, w: 95, h: 60 };
   assert.deepEqual(fit({ type: "rect", x: 500, y: 300, w: 90, h: 70 }), { type: "rect", x: 500, y: 300, w: 90, h: 70 }, "one square of the pattern is not it");
