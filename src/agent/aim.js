@@ -10,7 +10,7 @@
 // Runs of other apps (tasks.js) and channel agents are built without this and stay in the background.
 import { openApp } from "./tools.js";
 import { isGenericBrowser, whichBrowser } from "./browser.js";
-import { LEAVE_FULL, appRequest, isCorrection, mend, saysWeb, windowRequest, aboutSize } from "../apps/words.js";
+import { LEAVE_FULL, appRequest, isCorrection, mend, namedWindow, saysWeb, windowRequest, withoutBa, aboutSize } from "../apps/words.js";
 import { byId, describeApp, findApp, norm, sameApp } from "../apps/resolve.js";
 import { changeOf, leaveFull, maximizes, undoChanges } from "../apps/undo.js";
 import { fillScreen, fullState, winMaximize } from "../apps/full.js";
@@ -79,8 +79,17 @@ export class Aim {
     if (wrong && last && r?.name) rejectLast(this.memory, last, r.name, this.list, this.os);
     this.request = r?.name ? { ...r, ...(await this.find(r.name)) } : null;
     if (this.request?.none && !this.request.browser && r.only && !saysWeb(text)) Object.assign(this.request, await this.findNew(r.name));
-    if (!this.request) { const w = windowRequest(text), f = w && await this.find(w.name); if (f?.app) this.request = { ...w, ...f }; } // "把佐卡全屏"
+    if (!this.request) this.request = await this.windowOf(text);
     if (wrong) this.notes.push(...await this.takeBack(this.said, this.request?.app));
+  }
+
+  /** "把佐卡全屏": the app, or the apps to ask about when these words name one this computer lacks. Null when they name none. */
+  async windowOf(text) {
+    const w = windowRequest(text), cut = withoutBa(w?.name);
+    if (!w) return null;
+    let f = await this.find(w.name);
+    if (f.none && cut) { const g = await this.find(cut); if (!g.none || g.near?.length) { f = g; w.name = cut; } }
+    return f.app ? { ...w, ...f } : namedWindow(text, this.os) ? { ...w, ...f, only: true } : null;
   }
 
   /** A correction: the window changes the last request made are undone. With "退出全屏" and none of ours, the app it was about leaves full screen. */
@@ -129,7 +138,7 @@ export class Aim {
     else if (r?.ask) out.push(`[The user's "${r.name}" may be ${r.ask.map(describeApp).join(" or ")}: ask one short question naming these, unless the rest of the request settles it]`);
     else if (r?.none && !saysWeb(this.said)) out.push(`[No app on this computer is called "${r.name}"${r.near?.length ? ` (closest: ${r.near.map((a) => a.name).join(", ")})` : ""}. If the user means an app, tell them it was not found${r.near?.length ? " and ask in the same short sentence whether they mean one of these" : ""}, and open nothing]`);
     const f = focus && this.tell(focus);
-    if (f && !r?.app) out.push(`[Words that name no app are about ${f.id === FRONT ? `${f.name}: use app "${FRONT}" for it` : `${f.name} (${f.id}), the app you last worked in`}, not about the command bar${aboutSize(this.said) ? `: 放大, 全屏 or "bigger" is that app's window filling the screen (press_key ${this.os === "win32" ? "F11 in a browser, else win+up" : "ctrl+cmd+f"})` : ""}]`);
+    if (f && !r?.app && r?.verb !== "window") out.push(`[Words that name no app are about ${f.id === FRONT ? `${f.name}: use app "${FRONT}" for it` : `${f.name} (${f.id}), the app you last worked in`}, not about the command bar${aboutSize(this.said) ? `: 放大, 全屏 or "bigger" is that app's window filling the screen (press_key ${this.os === "win32" ? "F11 in a browser, else win+up" : "ctrl+cmd+f"})` : ""}]`);
     if (this.notes.length) out.push(`[Taken back before you start, do not do it again: ${this.notes.join("; ")}. Now do only what the user says they meant]`);
     return out.join("\n");
   }

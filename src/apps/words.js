@@ -89,6 +89,15 @@ export function fullRequest(text, os = process.platform) {
   if (!r || !raw.split(CLAUSE).every((p) => { const s = trim(p ?? ""); return small(s) || (FULL.test(s) && windowRequest(s)?.name === r.name); })) return null;
   return { ...r, only: true, correction: isCorrection(raw) };
 }
+// "现在全屏", "整个都全屏": words about how, not a name.
+const NO_NAME = /整个|全部|当前|现在|直接|自动|继续|保持|默认|进入|进去|切换|变成|一下|这个|那个|它|都|想|要|用|个|的|\b(?:it|this|that|go|in|to|into|the|please|now)\b|\s/gi;
+/** fullRequest when its words do name something, so that a name no app has is asked about, not taken for the app in front. */
+export function namedWindow(text, os = process.platform) {
+  const r = fullRequest(text, os);
+  return r && r.name.replace(NO_NAME, "").length >= 2 ? r : null;
+}
+/** The name without a first syllable that was 把, misheard: "巴朵卡全屏" was "把佐卡全屏" (Mars-Live, 2026-12-27). Null when it has none. */
+export const withoutBa = (name) => /^[巴八吧爸拔罢霸](?=..)/.exec(String(name ?? "")) ? String(name).slice(1) : null;
 /** "退下" and nothing else sends the command bar away; no app is meant. */
 export const isDismissal = (text) => /^(?:退下?|下去|走开|go away|dismiss(?:ed)?)$/i.test(trim(String(text ?? "")));
 // Things inside an app, or no app at all: "把视频全屏" names no app.
