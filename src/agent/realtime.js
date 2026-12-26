@@ -243,16 +243,17 @@ export const SILENCE_MS = 500;
 export const NUDGE = "(Continue with the task.)";
 
 // Mars-Live's price, US$ per million tokens by modality (Mars_CRM live_relay/meter.rs LIVE_RATES, 2026-12-25), and
-// credits = US$ x 300 (pricing: 3x markup, 100 credits a dollar). A modality the server lists that is not here is
-// priced as text; tokens the details do not list are priced as text too.
+// credits = US$ x 300 (pricing: 3x markup, 100 credits a dollar). As meter.rs usage_of does, a modality not here and
+// tokens the details do not list are priced at the dearest rate of their side (audio); thinking and the tool-use prompt at text rates.
 const LIVE_IN = { TEXT: 0.75, AUDIO: 3.0, IMAGE: 1.0, VIDEO: 1.0 }, LIVE_OUT = { TEXT: 4.5, AUDIO: 12.0 };
 export function liveCredits(u) {
   const side = (total, list, rates) => {
     let listed = 0, usd = 0;
-    for (const d of list ?? []) { listed += d.tokenCount ?? 0; usd += (d.tokenCount ?? 0) * (rates[d.modality] ?? rates.TEXT); }
-    return usd + Math.max(0, (total ?? 0) - listed) * rates.TEXT;
+    for (const d of list ?? []) { listed += d.tokenCount ?? 0; usd += (d.tokenCount ?? 0) * (rates[d.modality] ?? rates.AUDIO); }
+    return usd + Math.max(0, (total ?? 0) - listed) * rates.AUDIO;
   };
-  const usd = (side(u?.promptTokenCount, u?.promptTokensDetails, LIVE_IN) + side(u?.responseTokenCount, u?.responseTokensDetails, LIVE_OUT)) / 1e6;
+  const usd = (side(u?.promptTokenCount, u?.promptTokensDetails, LIVE_IN) + side(u?.responseTokenCount, u?.responseTokensDetails, LIVE_OUT) +
+    (u?.thoughtsTokenCount ?? 0) * LIVE_OUT.TEXT + (u?.toolUsePromptTokenCount ?? 0) * LIVE_IN.TEXT) / 1e6;
   return Math.round(usd * 300 * 1000) / 1000;
 }
 

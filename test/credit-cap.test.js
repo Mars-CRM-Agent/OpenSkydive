@@ -121,7 +121,8 @@ test("Mars-Live: a generation is priced by modality at Live's rates", async () =
   // 10,000 text + 2,000 image in, 100 audio out: (7500 + 2000 + 1200) / 1e6 US$ x 300 = 3.21 credits
   const u = { promptTokenCount: 12000, promptTokensDetails: [{ modality: "TEXT", tokenCount: 10000 }, { modality: "IMAGE", tokenCount: 2000 }], responseTokenCount: 100, responseTokensDetails: [{ modality: "AUDIO", tokenCount: 100 }] };
   assert.equal(liveCredits(u), 3.21);
-  assert.equal(liveCredits({ promptTokenCount: 1000 }), 0.225, "tokens without details count as text");
+  assert.equal(liveCredits({ promptTokenCount: 1000 }), 0.9, "tokens without details count as audio, as the server prices them");
+  assert.equal(liveCredits({ promptTokenCount: 0, thoughtsTokenCount: 1000, toolUsePromptTokenCount: 1000 }), 1.575, "thinking and tool-use prompt at text rates");
 });
 
 test("Mars-Live: the run pauses before a generation that would pass the cap, in the user's language", async () => {
