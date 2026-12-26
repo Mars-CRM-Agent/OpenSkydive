@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { inspectPage } from "./dom.js";
+import { observePage } from "./observe.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { CdpSocket, httpJson } from "./cdp-ws.js";
 
@@ -70,6 +71,7 @@ export class ElementBlocked extends Error {
 
 export class WebPage {
   constructor(ws, sessionId = null) { this.ws = ws; this.sessionId = sessionId; }
+  observe(listener) { return observePage(this, listener); }
   send(m, p = {}, t = 8000) { return this.ws.send(m, p, t, this.sessionId ?? undefined); }
   async call(fn, ...args) {
     const r = await this.send("Runtime.evaluate", { expression: `(${fn})(...${JSON.stringify(args)})`, returnByValue: true, awaitPromise: true });
