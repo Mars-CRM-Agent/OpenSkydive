@@ -37,6 +37,7 @@ import { VoiceOut } from "./voiceout.js";
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
 import { refreshCatalog } from "./voiceconf.js";
 import { steerRun, voiceStart } from "./steer.js";
+import { typedStart } from "./stage-show.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -180,6 +181,7 @@ export class RunManager {
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     voiceStart(run, context, this.brains.stage?.() ?? this.rt); // a spoken instruction works in front of the user (steer.js)
+    typedStart(run, context, settings); // trial, off by default: a typed one unhides the apps it works in (stage-show.js)
     run.lead = mcpLead(this, settings, instruction); // "mcp" with no agent attached: this planner stands in and says so
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
