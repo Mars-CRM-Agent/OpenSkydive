@@ -15,6 +15,9 @@ enum Pill {
     static let width: CGFloat = 560
     /// The one type for every capsule label and glyph.
     static let font = Font.system(size: 16, weight: .semibold)
+    /// The reading fill under the glass of a capsule with words (the task rows, the status row, the output card, the
+    /// idle bar's band): over a white or patterned desktop the glass alone lets white words drop to about 1.8:1.
+    static let readingFill = Color(white: 0.12, opacity: 0.78)
 }
 
 extension View {
@@ -25,15 +28,16 @@ extension View {
         self.font(Pill.font)
             .padding(.horizontal, Pill.inset)
             .frame(height: Pill.height)
-            .background(Capsule().fill(reading ? Color(white: 0.12, opacity: 0.78) : .clear))
+            .background(Capsule().fill(reading ? Pill.readingFill : .clear))
             .contentShape(Capsule())
             .darkGlass(in: Capsule())
     }
 
-    /// A round control as tall as a capsule (the gear, the output's close).
+    /// A round control as tall as a capsule (the gear, the speaker, the output's close), on the reading fill.
     func pillDisc() -> some View {
         self.font(Pill.font)
             .frame(width: Pill.height, height: Pill.height)
+            .background(Circle().fill(Pill.readingFill))
             .contentShape(Circle())
             .darkGlass(in: Circle())
     }

@@ -49,7 +49,8 @@ struct GlassDropdown<Label: View, Rows: View>: View {
     var body: some View {
         GlassMorph(spacing: gap + 6) {
             Button { isOpen.toggle() } label: {
-                label.font(Pill.font).padding(.horizontal, Pill.inset).frame(height: Pill.height).contentShape(Capsule())
+                label.font(Pill.font).padding(.horizontal, Pill.inset).frame(height: Pill.height)
+                    .background(Capsule().fill(Pill.readingFill)).contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .darkGlass(in: Capsule())

@@ -211,7 +211,7 @@ struct HUDView: View {
             Text(text).lineLimit(1).truncationMode(.middle)
                 .frame(maxWidth: fills ? .infinity : nil, alignment: .leading)
         }
-        .pill()
+        .pill(reading: true)
     }
 
     private var statusSymbol: String {

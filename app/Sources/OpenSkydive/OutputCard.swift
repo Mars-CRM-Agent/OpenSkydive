@@ -136,6 +136,7 @@ struct OutputCard: View {
         .font(Pill.font)
         .padding(.horizontal, Pill.inset)
         .frame(maxWidth: model.outputOpen ? .infinity : nil, alignment: .leading)
+        .background(shape.fill(Pill.readingFill))
         .darkGlass(in: shape)
         .glassID("card", in: glass)
     }
