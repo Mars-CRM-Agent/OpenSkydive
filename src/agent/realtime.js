@@ -51,6 +51,7 @@ export class RealtimeBrain {
     this.handlers = null;
     this.video = cfg.video === false ? null : { fps: cfg.video?.fps ?? 1, maxWidth: cfg.video?.maxWidth ?? 1024, ...(cfg.video?.minTiles != null && { minTiles: cfg.video.minTiles }) };
     this.usage = { prompt: 0, response: 0, image: 0, turns: 0 }; // summed over the run's generations
+    this.replyMs = cfg.replyMs ?? 15000; // silence after a tool result before a new session is asked (turn below)
     this.idleMs = cfg.idleMs ?? 45000; // silence while waiting for an answer before a nudge (turn below)
     this.backlog = []; // Live messages that arrived while no turn waited (an answer to speech)
     this.cancelled = new Set(); // tool call ids Live cancelled: their responses are not sent
@@ -139,9 +140,11 @@ export class RealtimeBrain {
   // A server restarting (1012, as a Mars-Live rollout ends a session) or asking to try again (1013) ends the session,
   // not the task: the turn opens one new session, which gets the run so far as text (connect resets `sent`), and asks
   // again. Any other close, or a second restart in the same turn, fails the turn.
+  // So does a session that says nothing at all to a tool result: 3 of 1138 answers to a drawing never came, two after
+  // the nudge as well, while the slowest of the others took 8.5 s (macOS and Windows, 2026-12-26).
   async turn(args) {
     try { return await this.ask(args); } catch (e) {
-      if (!RESTART_CODES.includes(e.closeCode) || args.signal?.aborted || this.closed) throw e;
+      if (!(e.silent || RESTART_CODES.includes(e.closeCode)) || args.signal?.aborted || this.closed) throw e;
       return this.ask(args);
     }
   }
@@ -189,13 +192,19 @@ export class RealtimeBrain {
       let idle = null;
       const arm = () => {
         clearTimeout(idle);
+        const dead = responses.length > 0 && firstTokenMs == null && !nudged;
         idle = setTimeout(() => {
+          if (dead) {
+            if (this.ws) this.ws.onmessage = this.ws.onclose = null; // a late word of it is not for the new session
+            this.ws?.close(); this.ws = null;
+            return end(null, Object.assign(new Error(`${this.name}: no answer for ${Math.round(this.replyMs / 1000)} s`), { silent: true }));
+          }
           if (nudged) return end(null, new Error(`${this.name}: no answer for ${Math.round(this.idleMs / 1000)} s`));
           nudged = true;
           interrupted = false;
           this.ws?.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: NUDGE }] }], turnComplete: true } }));
           arm();
-        }, quiet && !nudged ? Math.min(this.idleMs, 15000) : this.idleMs);
+        }, dead ? this.replyMs : quiet && !nudged ? Math.min(this.idleMs, 15000) : this.idleMs);
       };
       const end = (v, e) => { clearTimeout(idle); this.handlers = null; signal?.removeEventListener("abort", abort); e ? fail(e) : ok(v); };
       arm();
