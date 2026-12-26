@@ -154,7 +154,7 @@ function sort(items, { blanks, rules, toScreen, areas, k, words }) {
     const at = fin(it.x) && fin(it.y) ? toScreen(it.x, it.y) : null, free = !at || areas.some((a) => inside(a, ...at, 8));
     // The result and the question's number in one text, "15 m\n4", beside working that has the result (macOS, 2026-12-27).
     if (data.length && !onRule(at) && linesOf(it).length === 2 && linesOf(it).every((l) => /^\s*[-−]?\d+(?:\.\d+)?\s*[a-z/²³°%℃]{0,5}\s*$/i.test(l)) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => /=/.test(l) && same(l.split("=").at(-1)) === same(linesOf(it)[0])))) return drop.add(i);
-    if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks && (onRule(at) || !sum(it))))) return texts.push(...paragraphs(it).map((lines) => ({ it, i, lines })));
+    if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks && (onRule(at) || !sum(it))))) return texts.push(...paragraphs(it).filter((l) => !(data.length && l.length === 1 && /(?:图|圖|图像|圖像|图象|圖象)\s*[：:]\s*$/.test(l[0]))).map((lines) => ({ it, i, lines }))); // a heading of the figure with nothing under it
     if (!data.length) return;
     // An answer the working ends with, given again by itself: "50 m" stood on the question's full stop, then alone at the page's foot.
     if (!onRule(at) && /\d/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => same(l).endsWith(same(mathText(it.text))) || worked(l, it.text)))) return drop.add(i);
@@ -248,7 +248,7 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
 }
 
 // "如右图所示" of a figure that is set under the words says no side (macOS, 2026-12-27).
-const noSide = (l) => l.replace(/([见見如])\s*[左右上下](?:侧|側|方|边|邊|面)?\s*([图圖])/g, "$1$2").replace(/[图圖]\s*[见見在如]\s*[左右上下](?:侧|側|方|边|邊|面)/g, "见图").replace(/([见見])\s*[左右](?:侧|側|方|边|邊)/g, "$1图");
+const noSide = (l) => l.replace(/([见見如])\s*[左右上下](?:侧|側|方|边|邊|面)?\s*([图圖])/g, "$1$2").replace(/[图圖]\s*[见見在如]\s*[左右上下](?:侧|側|方|边|邊|面)/g, "见图").replace(/([见見])\s*[左右](?:侧|側|方|边|邊)/g, "$1图").replace(/([见見如])\s*[左右](?:侧|側|方|边|邊|面)?\s*(?=所[示见見])/g, "$1图");
 
 // Does a stroke run through two or more printed lines?
 function crossesPrint(it, toScreen, words) {

@@ -143,7 +143,8 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    not used for them. `chart.js` works out one scale per axis, the axes, the numbers of the given points and their
    dashed guides, so a line starts and ends on the axes when its values say so; `track.js` spaces the stops by value.
    A point the page asks to have marked on it (`asked-place.js`) is taken from the hand-drawn line when the working
-   gives its value; a track without that point goes back.
+   gives its value; a track without that point goes back. A fall or a throw without a stretch gets the way its working
+   ends with ("45 m − 20 m = 25 m").
    With no free area the drawing takes the part of the window with the least print, on a plate of the page's colour.
    `axes` with a line whose ranges differ more than 2.5 times, or whose names carry units, are drawn as a `graph`; a
    graph drawn by hand from strokes is read back into its data when every corner has its numbers beside it, and a graph

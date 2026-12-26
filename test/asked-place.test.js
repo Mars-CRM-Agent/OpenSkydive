@@ -1,9 +1,10 @@
 // The place a question asks to have marked on its figure (macOS, 2026-12-27). Made-up questions.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { placeFromHand, placeMissing } from "../src/point/asked-place.js";
+import { placeFromHand, placeMissing, stretchFromWorking } from "../src/point/asked-place.js";
 import { dataItem } from "../src/point/data-items.js";
 import { signs } from "../src/point/mathtext.js";
+import { drawTrack, trackSize } from "../src/point/track.js";
 import { tidyItems } from "../src/point/tidy-items.js";
 
 const track = (...stops) => ({ type: "track", dir: "right", unit: "km", name: "", stops, spans: [] });
@@ -39,4 +40,22 @@ test("a stretch that says its length in metres gives the places their unit", () 
   const it = (label) => dataItem({ type: "track", dir: "up", unit: 5, stops: [{ at: 0, label: "0s 30m/s" }, { at: 25, label: "1s 20m/s" }, { at: 40, label: "2s 10m/s" }], spans: [{ from: 25, to: 40, label }] }, 0, { again: true }).item;
   assert.equal(it("Δh=15m").unit, "m");
   assert.equal(it("Δh=12m").unit, "", "a length that is not the stretch's says nothing");
+});
+
+test("a fall without a stretch gets the way its working ends with", () => {
+  const fall = (more) => ({ type: "track", dir: "down", unit: "m", name: "h", stops: [{ at: 0, label: "t=0" }, { at: 20, label: "t=2s" }, { at: 45, label: "t=3s" }], spans: [], ...more }), say = (text) => ({ type: "text", text });
+  const of = (it, text) => stretchFromWorking([it, say(text)]).find((o) => o.type === "track").spans;
+  assert.deepEqual(of(fall(), "h_3 - h_2\n= 45 m - 20 m = 25 m"), [{ from: 20, to: 45, label: "25 m" }]);
+  assert.deepEqual(of(fall(), "\\Delta h = 45 - 20 = 25m"), [{ from: 20, to: 45, label: "25 m" }]);
+  assert.deepEqual(of(fall(), "v = 45 - 20 = 25 m/s"), [], "a speed is no way");
+  assert.deepEqual(of(fall(), "45 m - 5 m = 40 m"), [], "5 m is no place of it");
+  const own = [{ from: 0, to: 20, label: "20 m" }];
+  assert.equal(of(fall({ spans: own }), "45 m - 20 m = 25 m"), own, "its own stretch stays");
+  assert.deepEqual(of(fall({ dir: "right" }), "45 m - 20 m = 25 m"), []);
+});
+
+test("a place keeps its number beside a name with a speed of the same digits", () => {
+  const t = { type: "track", dir: "down", unit: "m", name: "", stops: [{ at: 0, label: "t=0s" }, { at: 20, label: "t=2s, v=20m/s" }, { at: 45, label: "t=3s, 45m" }], spans: [] }, z = trackSize(t, 16, 1);
+  const rows = drawTrack(t, { x: 0, y: 0, w: z.maxW, h: z.maxH }, { size: 16, k: 1 }).texts.map((q) => q.lines.join(" "));
+  assert.ok(rows.includes("20 m") && !rows.includes("45 m"), rows.join(" | "));
 });

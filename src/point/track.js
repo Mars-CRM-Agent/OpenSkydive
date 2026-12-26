@@ -18,10 +18,13 @@ function stopsOf(t, s, room) {
     const value = `${number(q.at)}${t.unit ? ` ${t.unit}` : ""}`, name = q.label && lined(q.label, s, room);
     const own = q.label && /^([^(（]+)[(（]\s*([^()（）]+?)\s*[)）]\s*$/.exec(shown(q.label));
     if (own && !t.bare && [flat(number(q.at)), flat(value)].includes(flat(own[1]))) return { at: q.at, name: lined(own[2], s, room), value }; // "20 (t=2 s)" at 20 m says its value twice
-    const said = q.label && (flat(q.label).includes(flat(value)) || flat(q.label) === flat(number(q.at)) || (q.at === 0 && /[hsxy]\s*=\s*0(?![.\d])/i.test(q.label)));
+    const said = q.label && (says(flat(q.label), flat(value)) || flat(q.label) === flat(number(q.at)) || (q.at === 0 && /[hsxy]\s*=\s*0(?![.\d])/i.test(q.label)));
     return { at: q.at, name: name || [], value: said || t.bare ? "" : value };
   });
 }
+
+// Is the value in the name? "20m" is not in "v=20m/s": the place at 20 m stood without its number (macOS, 2026-12-27).
+const says = (name, value) => { for (let i = name.indexOf(value); i >= 0; i = name.indexOf(value, i + 1)) if (!/[\d.]/.test(name[i - 1] ?? "") && !/[/²³\d]/.test(name[i + value.length] ?? "")) return true; return false; };
 
 // Spans that overlap stand in lanes of their own, the shortest nearest the path.
 function lanesOf(spans) {

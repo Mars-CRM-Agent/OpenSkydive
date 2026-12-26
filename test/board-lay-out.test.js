@@ -211,3 +211,12 @@ test("the graph's own name given as an answer is not written beside the question
   assert.match(said, /^ok/); clean(board);
   assert.ok(!words(board).some((q) => q.t === "s-t"), "s-t is only in the working or nowhere");
 });
+
+test("words about the figure name no side, and a heading of it with nothing under it is left out", async () => {
+  const { board } = await draw([{ type: "track", dir: "down", unit: "m", stops: [{ at: 0, label: "t=0s" }, { at: 20, label: "t=2s, v=20m/s" }, { at: 45, label: "t=3s" }] }, { type: "text", x: 660, y: 200, text: "解：\n1. 过程如左所示。\n2. h₃ = 45 m，h₂ = 20 m\n3. Δh = 45 m - 20 m = 25 m\n\n下落过程示意图：" }]);
+  const said = words(board).map((w) => w.t).join("\n");
+  assert.match(said, /过程如图所示/);
+  assert.doesNotMatch(said, /如左|示意图/);
+  assert.match(said, /^20 m$/m);
+  assert.match(said, /^25 m$/m);
+});
