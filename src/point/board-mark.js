@@ -26,10 +26,10 @@ import { layNotes, tieNotes } from "./place-note.js";
 import { makeLegible, plate, readableSize } from "./legible.js";
 import { axisNames } from "./axis-names.js";
 import { graphFromAxes, isData } from "./data-items.js";
-import { figureFault, plainNames } from "./figure-truth.js";
+import { figureFault, placesByName, plainNames } from "./figure-truth.js";
 import { drawnByHand, figureMissing, forceArrows, graphFromHand, pictureValues, resultMissing, trackFromHand, workingMissing } from "./hand-drawn.js";
 import { layOut, taken, pageRules } from "./lay-out.js";
-import { choiceAnswers, unanswered } from "./choice-answer.js";
+import { bareAnswers, choiceAnswers, unanswered } from "./choice-answer.js";
 import { wrongSums } from "./sums.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
@@ -72,7 +72,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   if (Array.isArray(args.items)) args.items = args.items.map((it) => (it && typeof it === "object" && it.type == null && it.q == null && /^\s*[(（]?[A-H][.．、)）]\s*$/.test(String(it.text ?? "")) ? { ...it, type: "circle" } : it));
   // A text item whose text is itself an item ({text: {x, y, text}}), as a planner wrote after a refused call (Mac, 2026-12-25).
   if (Array.isArray(args.items)) args.items = args.items.map((it) => (it?.text && typeof it.text === "object" && !Array.isArray(it.text) ? { ...it, ...it.text, type: it.type ?? "text" } : it));
-  args.items = pixelUnits(axesItems(axesFirst(flatItems(args.items))), look);
+  args.items = pixelUnits(axesItems(axesFirst(flatItems(bareAnswers(args.items)))), look);
   if (look?.grid) args.items = axisNames(trackFromHand(graphFromHand(graphFromAxes(forceArrows(args.items, state?.said, { again: state?.refused > 0 })), look)), [state?.said, ...(words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join(""))]);
   else if (args.items.some?.(isData)) return refuse({ error: "error: nothing was drawn: the screen could not be seen, so there is no free place for the figure" });
   const inPicture = { toX: (v) => v * (look?.norm ? 1000 / look.image.width : 1), toY: (v) => v * (look?.norm ? 1000 / look.image.height : 1), fromX: (v) => v / (look?.norm ? 1000 / look.image.width : 1), fromY: (v) => v / (look?.norm ? 1000 / look.image.height : 1), window: look?.windowImg, own: ownInPicture(look) };
@@ -84,7 +84,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const around = (items) => aroundShapes(items, { look, words, said: state?.said, ...inPicture });
   marks.lost = marks.lost.filter((i) => !(marks.items[i].type === "rect" && around([marks.items[i]])[0].w > 0));
   if (marks.lost.length && aimed.back && !(aimed.refused > 0)) return refuse(await aimed.back(`${marks.lost.map((i) => `item ${i + 1} (${args.items[i].type}${args.items[i].text ? ` "${String(args.items[i].text).slice(0, 24)}"` : ""})`).join(", ")} was not found as printed on the screen.`));
-  args.items = plainNames(around(marks.items), { said: state?.said, words });
+  args.items = plainNames(placesByName(around(marks.items)), { said: state?.said, words });
   const hand = handGraph(args.items);
   if (hand) return `error: nothing was drawn: ${hand}`;
   const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0 });

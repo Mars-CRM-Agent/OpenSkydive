@@ -198,3 +198,10 @@ test("the page's letter size leaves out the window's bar, small notes and our ow
   const words = [line("127.0.0.1", 30, 14), line("a notice of ours, long enough to count", 500, 14), line("the first line of a question", 200, 36), line("the second line of a question", 250, 36), line("a small note", 800, 16)];
   assert.ok(Math.abs(printSize(words, look) - 36 * 0.78) < 0.1);
 });
+
+test("working that fits only at the least size gets it, whatever size the steps began at", () => {
+  const lines = Array.from({ length: 10 }, (_, i) => `第${i + 1}步`), texts = [{ it: {}, i: 0, lines }], h = (s) => { let v = 100; while (divide({ x: 0, y: 0, w: 300, h: v }, texts, [], { most: s, k: 1 })?.size !== s) v += 1; return v; };
+  const room = { x: 0, y: 0, w: 300, h: h(14) };
+  assert.equal(divide(room, texts, [], { most: 20.8, k: 1 }).size, 14);
+  assert.ok(divide({ ...room, h: h(18) }, texts, [], { most: 20.8, k: 1 }).size > 16, "a larger size that fits stays");
+});

@@ -13,6 +13,11 @@ const linesOf = (it) => mathText(String(it?.text ?? "")).replace(/\\n/g, "\n").t
 const same = (v) => mathText(String(v ?? "")).toLowerCase().replace(/[-–—]/g, "−").replace(/[\s,，。;；]/g, "").replace(/^巧(?=[a-z%°²³/]*$)/, "15"); // Windows reads "15 m" as "巧 m"
 const working = (items) => items.filter((it) => isText(it) && linesOf(it).length >= 3);
 
+const DRESSED = /^\s*(?:\\+[({]|[$*])*\s*\\*(?:text|textbf|textit|textrm|mathbf|mathrm|boldsymbol|boxed)?\{?\s*([(（]?[A-H][.．、)）]?)\s*\}?(?:\\+[)}]|[$*])*\s*$/;
+
+/** Items with a choice's letter without its markup: "\\textbf{B}" was no letter, and stood over the working instead of in the brackets (Windows, 2026-12-27). */
+export const bareAnswers = (items) => (Array.isArray(items) ? items.map((it) => { const m = typeof it?.text === "string" && /[\\$*{]/.test(it.text) && DRESSED.exec(it.text); return m ? { ...it, text: m[1] } : it; }) : items);
+
 /** The printed choices, [{ch, body, x, y, h}]: x, y the middle of the label, body the words after it in one spelling. */
 export function choicesOf(lines) {
   return (lines ?? []).filter((l) => l.tokens?.length).flatMap((l) => {

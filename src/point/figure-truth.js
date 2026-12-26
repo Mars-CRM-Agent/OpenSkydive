@@ -2,6 +2,8 @@
 import { TIME_NAME } from "./data-items.js";
 import { mathText } from "./mathtext.js";
 
+// "h = 45", "ymax = 45 m": a place by its name; not "Δh = 25", nor a speed.
+const PLACE = /(?<![A-Za-zΔ])[hxyHXY](?:_?\{?max\}?|[₀-₉\d])?\s*=\s*(\d+(?:\.\d+)?)(?![\d.]|\s*(?:m\/|[+×*/·^²−-]))/;
 const AGAIN = "Call mark_screen again with every item, the working too.";
 
 // "t=2s, h = 60 - 20 = 40 m" of the working says where the thing is at 2 s: Map(time -> places it is given).
@@ -14,6 +16,28 @@ function placesAt(items) {
   return out;
 }
 
+const near = (a, b) => Math.abs(a - b) <= 0.02 * Math.max(a, b);
+
+// The stops of a track with the place each one's name gives. On an axis of time the names give the places, so there are none.
+function namedPlaces(it) {
+  if (it?.type !== "track" || TIME_NAME.test(it.name ?? "") || /^(?:s|min|h|秒|分|时)$/.test(it.unit ?? "")) return [];
+  return (it.stops ?? []).map((q) => { const v = PLACE.exec(mathText(String(q.label ?? "")))?.[1]; return { q, v: v == null ? null : +v }; });
+}
+
+/** Tracks whose every stop names its place stand where the names say: "h=5m", "h=20m" and "h=45m" were given at 60, 160 and 320, places on the screen, and the fall was out of scale (macOS, 2026-12-27). */
+export function placesByName(items) {
+  if (!Array.isArray(items)) return items;
+  return items.map((it) => {
+    const n = namedPlaces(it);
+    if (n.length < 3 || n.some((q) => q.v == null) || n.every((q) => near(q.v, Math.abs(q.q.at))) || new Set(n.map((q) => q.v)).size < n.length) return it;
+    // The order along the track is the same by both, or the names mean something else.
+    const by = (f) => [...n].sort((x, y) => f(x) - f(y)).map((q) => n.indexOf(q)).join();
+    if (by((q) => q.v) !== by((q) => Math.abs(q.q.at))) return it;
+    const to = new Map(n.map((q) => [q.q.at, q.v]));
+    return { ...it, stops: n.map((q) => ({ ...q.q, at: q.v })), spans: (it.spans ?? []).filter((p) => to.has(p.from) && to.has(p.to)).map((p) => ({ ...p, from: to.get(p.from), to: to.get(p.to) })) };
+  });
+}
+
 /**
  * Why a figure goes back, or "". A graph over time began at 0.5 s, so the stretch before the brakes was missing, and a
  * throw stood at 15 m after 2 s beside working that says 40 m: 15 m is the way between two places (macOS, 2026-12-27).
@@ -22,6 +46,10 @@ export function figureFault(items) {
   if (!Array.isArray(items)) return "";
   const late = items.find((it) => it?.type === "graph" && TIME_NAME.test(String(it.xAxis?.text ?? it.xAxis?.name ?? "")) && Math.min(...it.lines.flatMap((l) => l.points.map((p) => p[0]))) > 0);
   if (late) return `the graph's line begins at ${Math.min(...late.lines.flatMap((l) => l.points.map((p) => p[0])))} on the axis of time: give its points from time 0 on, every stretch of the motion. ${AGAIN}`;
+  for (const it of items) {
+    const off = namedPlaces(it).find((n) => n.v != null && !near(n.v, Math.abs(n.q.at)));
+    if (off) return `the track has "${off.q.label}" at ${off.q.at}: at is the place itself, so its name cannot give ${off.v}. Give each its own stop. ${AGAIN}`;
+  }
   const said = placesAt(items);
   for (const it of items) for (const s of it?.type === "track" ? it.stops ?? [] : []) {
     const t = /(?<![\d.])(\d+(?:\.\d+)?)\s*(?:s(?![a-z])|秒)/i.exec(String(s.label ?? "")), v = t && said.get(+t[1]);
@@ -36,7 +64,7 @@ export function figureFault(items) {
   return "";
 }
 
-const WORD = /(?<![A-Za-z_\\{/]|\d\s?)[A-Za-z]{4,}(?![A-Za-z_}(])/g;
+const WORD = /(?<![A-Za-z_\\{/]|\d\s?)[A-Za-z]{4,}(?![A-Za-z_}(]|\s*=)/g;
 
 /** Names in a figure for a request in Chinese without the stray foreign words that nobody said: "0 (t=0s) Finance" stood at the start of a fall (macOS, 2026-12-27). words: the page's lines. */
 export function plainNames(items, { said = "", words = [] } = {}) {

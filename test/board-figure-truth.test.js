@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dataItem } from "../src/point/data-items.js";
-import { figureFault, plainNames } from "../src/point/figure-truth.js";
+import { figureFault, placesByName, plainNames } from "../src/point/figure-truth.js";
 
 const item = (raw) => dataItem(raw).item, text = (t) => ({ type: "text", text: t });
 
@@ -41,4 +41,20 @@ test("a track of pairs with two named axes is a graph, and (y/m) is a name with 
   assert.deepEqual([made.type, made.lines[0].points.length, made.xAxis.text], ["graph", 4, "t (min)"]);
   assert.equal(item({ type: "track", dir: "up", unit: "m", name: "上升过程示意图 (y/m)", stops: [{ at: 0, label: "地面" }, { at: 25, label: "t=1s" }] }).unit, "m");
   assert.equal(item({ type: "track", dir: "right", unit: "m/s", name: "v (m/s)", stops: [{ at: 0, label: "A" }, { at: 25, label: "B" }] }).unit, "m/s");
+});
+
+test("a stop's name cannot give another place than its own", () => {
+  const up = (label, o) => item({ type: "track", dir: "up", unit: "m", stops: [{ at: 0, label: "0" }, { at: 25, label: "t=1s" }, { at: 40, label }], ...o });
+  assert.match(figureFault([up("ymax = 45")]), /"ymax = 45" at 40/);
+  for (const l of ["h=40m", "y₂ = 40", "Δh = 15 m", "t=2s, v=10m/s", "h = 60 - 20", "x = 8 m/s"]) assert.equal(figureFault([up(l)]), "", l);
+  assert.equal(plainNames([up("ymax = 40")], { said: "画出示意图" })[0].stops[2].label, "ymax = 40", "a name before its value is no stray word");
+});
+
+test("a track whose every stop names its place is drawn at those places", () => {
+  const fall = (...at) => item({ type: "track", dir: "down", stops: at.map((v, n) => ({ at: v, label: `t=${n}s, v=${10 * n}m/s, h=${[0, 5, 20, 45][n]}m` })), spans: [{ from: at[2], to: at[3], label: "第3秒内" }] });
+  const got = placesByName([fall(0, 60, 160, 320)])[0];
+  assert.deepEqual([got.stops.map((s) => s.at), got.spans.map((s) => [s.from, s.to])], [[0, 5, 20, 45], [[20, 45]]]);
+  assert.equal(figureFault([got]), "");
+  const one = item({ type: "track", dir: "up", unit: "m", stops: [{ at: 0, label: "0" }, { at: 25, label: "25" }, { at: 40, label: "ymax = 45" }] });
+  assert.equal(placesByName([one])[0], one, "one name among numbers goes back instead");
 });

@@ -3,9 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { drawChart } from "../src/point/chart.js";
-import { choiceAnswers, choicesOf, unanswered } from "../src/point/choice-answer.js";
+import { bareAnswers, choiceAnswers, choicesOf, unanswered } from "../src/point/choice-answer.js";
 import { dataItem } from "../src/point/data-items.js";
 import { makeLegible } from "../src/point/legible.js";
+import { mathText } from "../src/point/mathtext.js";
 import { setLine } from "../src/point/set-line.js";
 import { emptyBrackets, letterForCircles } from "../src/point/snap-bracket.js";
 import { tidyItems } from "../src/point/tidy-items.js";
@@ -114,4 +115,11 @@ test("a ring for a choice printed once goes where that choice is printed, wherev
   const inPicture = { ...same, toX: (v) => v, toY: (v) => v }, b = choicesOf(PAGE).find((c) => c.ch === "B");
   const ring = choiceAnswers([WORK, { type: "circle", text: "B.", x: 60, y: 700 }], PAGE, inPicture).find((it) => it.type === "circle");
   assert.deepEqual([ring.x, ring.y], [b.x, b.y]);
+});
+
+test("a choice's letter in LaTeX or Markdown is the letter; other marked-up text stays", () => {
+  const bare = (text) => bareAnswers([{ type: "text", text }])[0].text;
+  for (const s of ["\\textbf{B}", "\\\\textbf{B}", "$B$", "**B**", "$\\mathbf{B}$", "\\(\\text{B}\\)"]) assert.equal(bare(s), "B", s);
+  for (const s of ["B", "B. 15 m", "\\textbf{15 m}", "\\Delta h", "$x$", "\\frac{1}{2}"]) assert.equal(bare(s), s);
+  assert.equal(mathText("= \\textbf{15 m}"), "= 15 m");
 });

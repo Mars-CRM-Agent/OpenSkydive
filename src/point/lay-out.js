@@ -116,7 +116,9 @@ export function divide(area, texts, figs, { most, k }) {
   let best = null;
   const least = LEAST * k, keep = (c) => { if (!best || c.score > best.score + 1e-9) best = c; };
   // A long working with its lines joined two and two costs a little: twenty short rows of 14 took a plate over the question (macOS, 2026-12-27).
-  for (const close of texts.length ? [false, true] : [false]) for (let s = most; s >= least - 1e-9; s -= k) {
+  // The least size too when no larger one fits: steps from 20.8 ended at 14.8, and a working that fits at 14 left its frame (Windows, 2026-12-27).
+  const ways = texts.length ? [false, true] : [false], tries = [...ways.map((close) => [close, most]), ...ways.map((close) => [close, least, true])];
+  for (const [close, from, last] of tries) for (let s = last && best ? 0 : from; s >= least - 1e-9; s -= k) {
     const cost = close ? 0.05 : 0, column = (t, w, z) => columnOf(t, w, z, close), letters = Math.min(1, s / most), small = Math.max(least, Math.min(s, 22 * k)), gap = s * 1.4;
     if (!figs.length) { const c = column(texts, area.w, s); if (c.h <= area.h) keep({ size: s, words: c, at: area, rooms: [], score: letters - 0.3 * c.broken - cost }); continue; }
     if (!texts.length) { const f = figureRooms(figs, area, small, k); if (f) keep({ size: s, small, rooms: f.rooms, score: lettersGood(letters) + 0.45 * f.good }); continue; }
