@@ -77,11 +77,20 @@ struct HUDView: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 if let caption { Text(caption).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary) }
-                TextField(text: $model.text, prompt: prompt) { EmptyView() }
+                TextField(text: $model.text, prompt: IdleBar.style == .none ? Text(placeholder) : Text("")) { EmptyView() }
                     .textFieldStyle(.plain)
                     .font(.system(size: 17, weight: .medium))
                     .focused($focused)
                     .onSubmit { model.submit() }
+                    // AppKit draws a field's own placeholder in its system grey whatever the prompt's style, so the
+                    // readable one is a label behind the empty field.
+                    .background(alignment: .leading) {
+                        if IdleBar.style != .none, model.text.isEmpty {
+                            Text(placeholder).font(.system(size: 17, weight: .medium))
+                                .foregroundStyle(Color.white.opacity(IdleBar.placeholder))
+                                .lineLimit(1).allowsHitTesting(false)
+                        }
+                    }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -101,11 +110,6 @@ struct HUDView: View {
         case .continueLast: return String(ui: "Continuing the last task · ⌘N for a new one")
         case .fresh: return model.startFresh ? (model.phase == .running ? String(ui: "New task · replaces the running one") : String(ui: "New task")) : nil
         }
-    }
-
-    /// The placeholder, brighter than the system's so it reads on the idle backing, and dimmer than typed words.
-    private var prompt: Text {
-        IdleBar.style == .none ? Text(placeholder) : Text(placeholder).foregroundStyle(Color.white.opacity(IdleBar.placeholder))
     }
 
     private var placeholder: String {

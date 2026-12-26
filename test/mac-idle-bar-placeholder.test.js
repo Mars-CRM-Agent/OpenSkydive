@@ -28,6 +28,7 @@ test("the placeholder keeps 4.5:1 over the backing on the lightest glass, and st
 
 test("the bar draws the backing while not listening and hands over to the listening scrim", () => {
   assert.match(view, /\.background \{ IdleBacking\(\)\.opacity\(model\.isListening \? 0 : 1\)\.animation\(ListeningBand\.ease\(!model\.isListening\), value: model\.isListening\) \}/);
-  assert.match(view, /TextField\(text: \$model\.text, prompt: prompt\)/);
-  assert.match(view, /foregroundStyle\(Color\.white\.opacity\(IdleBar\.placeholder\)\)/);
+  // AppKit ignores a prompt's style: the readable placeholder is a label behind the empty field.
+  assert.match(view, /prompt: IdleBar\.style == \.none \? Text\(placeholder\) : Text\(""\)/);
+  assert.match(view, /if IdleBar\.style != \.none, model\.text\.isEmpty \{\n\s*Text\(placeholder\)\.font\(\.system\(size: 17, weight: \.medium\)\)\n\s*\.foregroundStyle\(Color\.white\.opacity\(IdleBar\.placeholder\)\)/);
 });
