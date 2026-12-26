@@ -39,3 +39,9 @@ test("a take that opens like a sentence's second half may continue a held take; 
   for (const t of ["然后把结果复制到备忘录", "接着打开 Safari", "and then save it"]) assert.ok(continues(t), t);
   for (const t of ["清空屏幕，再画一个函数。", "给我标注一下屏幕上的重点。", "再画一个圆"]) assert.ok(!continues(t), t);
 });
+
+test("a pause written as a full stop inside a short request does not hide it", () => {
+  assert.equal(quickVerdict("在屏幕。上。画一个。正弦函数的图像。")?.instruction, true);
+  assert.ok(!commandLike("画的。还不错。线条也很顺。"));
+  assert.ok(!quickCommand("大家看。它在。画图。"));
+});

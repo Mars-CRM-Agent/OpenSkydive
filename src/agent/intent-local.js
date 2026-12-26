@@ -32,7 +32,10 @@ const EN = /^(?:(?:ok(?:ay)?|now|then|and|so|please|hey|can you|could you|would 
 const AUDIENCE = /大家|各位|朋友们|观众|你们|它|他|她|我们|咱们|我刚|我现在给|给大家|演示|\b(?:everyone|everybody|guys|folks|audience|viewers|you all|it's|it is|we|our)\b/iu;
 const QUESTION = /^(?:你|您|can you|could you|do you|what|how|which|where|when|why|is it)|[吗呢么？?]\s*$/iu;
 
-const bare = (t) => String(t ?? "").normalize("NFKC").replace(/^[\p{P}\p{S}\s]+/u, "").trim();
+// A pause inside a sentence comes back from speech-to-text as a full stop between two characters
+// ("在屏幕。上。画一个。正弦函数的图像。" on Windows): it is no sentence break, so it is left out before matching.
+const PAUSE = /(?<=[\u3400-\u9fff])[。.](?=[\u3400-\u9fff])/gu;
+const bare = (t) => String(t ?? "").normalize("NFKC").replace(/^[\p{P}\p{S}\s]+/u, "").replace(PAUSE, "").trim();
 const size = (t) => (String(t).match(/[\u3400-\u9fff]|[A-Za-z0-9]+/g) ?? []).length;
 
 /** The take is worded as a request to operate the computer. */
