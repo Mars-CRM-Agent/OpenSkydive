@@ -71,6 +71,11 @@ sealed partial class MagnifierSource : IDisposable
     readonly FeedHeartbeat heartbeat;
     readonly ResumeGate gate;
     readonly BackdropLuma luma;
+    static readonly HudWin32.SubclassProc timePaint = (h, m, w, l, _, _) =>
+    {
+        if (m != 0x000F /* WM_PAINT */) return HudWin32.DefSubclassProc(h, m, w, l);
+        using (PressTiming.Span("ui: magnifier paint")) return HudWin32.DefSubclassProc(h, m, w, l);
+    };
 
     public static bool TryInitialize()
     {
@@ -103,7 +108,12 @@ sealed partial class MagnifierSource : IDisposable
         luma = new BackdropLuma(device, queue, target.Hwnd);
         tick = queue.CreateTimer();
         tick.Interval = TimeSpan.FromMilliseconds(33);
-        tick.Tick += (_, _) => { Follow(); Beat(); };
+        tick.Tick += (_, _) =>
+        {
+            using (PressTiming.Span("ui: magnifier follow")) Follow();
+            using (PressTiming.Span("ui: heartbeat")) Beat();
+        };
+        if (PressTiming.On) HudWin32.SetWindowSubclass(mag, timePaint, 0x05D4, 0);
     }
 
     /// <summary>Runs while the bar window is shown, stops (and hides the magnifier window) while it is hidden.</summary>

@@ -36,7 +36,6 @@ sealed class GlassDrag
     [DllImport("user32.dll")] static extern bool GetWindowRect(nint hwnd, out HudWin32.RECT rect);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
-    [DllImport("user32.dll")] static extern int GetMessageTime();
     [DllImport("user32.dll")] static extern bool PeekMessage(out Msg msg, nint hwnd, uint min, uint max, uint remove);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -59,7 +58,7 @@ sealed class GlassDrag
     bool active, shown, released, hasMoved;
     HudWin32.POINT startCursor;
     (int X, int Y) start, target, applied;
-    long pressTicks, firstMoveTicks;
+    long pressTicks, firstMoveTicks, systemPressTicks;
     int generation;
     EventHandler<object>? rendering;
     readonly Compositor compositor;
@@ -75,6 +74,7 @@ sealed class GlassDrag
         this.moved = moved;
         this.exit = exit;
         proc = OnMessage;
+        PressTiming.Start();
     }
 
     public bool Active => active;
@@ -100,8 +100,8 @@ sealed class GlassDrag
         start = target = applied = (rect.Left, rect.Top);
         pressTicks = Stopwatch.GetTimestamp();
         firstMoveTicks = 0;
-        // How long the press waited in this thread's queue: tells a busy UI thread from slow input routing.
-        LiquidGlass.Trace($"drag begin: press message {unchecked(Environment.TickCount - GetMessageTime())} ms old");
+        // Where the press spent its time before this handler (system, UI thread queue, WinUI): PressTiming.
+        LiquidGlass.Trace($"drag begin: {PressTiming.Describe(out systemPressTicks)}");
         HudWin32.SetWindowSubclass(hwnd, proc, SubclassId, 0);
         HudWin32.ReleaseCapture();
         SetCapture(hwnd);
@@ -147,7 +147,7 @@ sealed class GlassDrag
     {
         if (!active || shown || gen != generation) return;
         shown = true;
-        LiquidGlass.Trace($"drag look on screen {Ms(pressTicks)} ms after the press ({why})");
+        LiquidGlass.Trace($"drag look on screen {Ms(pressTicks)} ms after the press ({why}), {PressTiming.SinceSystemDown(systemPressTicks):F1} ms after the system press");
         Apply();
         if (released) Finish();
     }
@@ -204,7 +204,7 @@ sealed class GlassDrag
         applied = target;
         if (hasMoved) return;
         hasMoved = true;
-        LiquidGlass.Trace($"drag first move {Ms(firstMoveTicks)} ms after the cursor moved");
+        LiquidGlass.Trace($"drag first move {Ms(firstMoveTicks)} ms after the cursor moved, {PressTiming.SinceSystemDown(systemPressTicks):F1} ms after the system press");
         moved();
     }
 

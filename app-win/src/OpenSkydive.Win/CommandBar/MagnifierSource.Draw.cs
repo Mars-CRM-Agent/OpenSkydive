@@ -69,15 +69,16 @@ sealed partial class MagnifierSource
         // A frame taken while the heartbeat probe tints the magnifier is not drawn: it would light the bar (#149).
         if (!heartbeat.SuppressDraw)
         {
+            using (PressTiming.Span("capture: draw"))
             lock (surfaceGate)
             {
                 using var ds = CanvasComposition.CreateDrawingSession(target.Surface, new Rect(0, 0, w, h), 96);
                 ds.DrawImage(bitmap, new Rect(0, 0, w, h), new Rect(0, 0, w, h));
             }
-            gate.Remember(bitmap, w, h);
+            using (PressTiming.Span("capture: gate readback")) gate.Remember(bitmap, w, h);
         }
-        heartbeat.Frame(bitmap, w, h);
-        luma.Frame(bitmap, w, h);
+        using (PressTiming.Span("capture: heartbeat readback")) heartbeat.Frame(bitmap, w, h);
+        using (PressTiming.Span("capture: luma readback")) luma.Frame(bitmap, w, h);
         if (target.Frames++ != 0) return;
         var verdict = resumingFromMove ? (Ms: 0L, TooSlow: false) : pacing.FirstFrame();
         LiquidGlass.Trace($"magnifier first frame {w}x{h} after {verdict.Ms} ms");

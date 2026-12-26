@@ -50,7 +50,7 @@ static class DesktopFeed
         {
             timer = queue.CreateTimer();
             timer.Interval = TimeSpan.FromMilliseconds(250);
-            timer.Tick += (_, _) => Reconcile();
+            timer.Tick += (_, _) => { using (PressTiming.Span("ui: feed reconcile")) Reconcile(); };
             timer.Start();
         }
         Reconcile();
