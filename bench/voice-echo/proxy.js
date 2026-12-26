@@ -4,15 +4,18 @@
 // once; nothing is executed, so a word the room microphone hears (a person in the studio, the computer's own voice)
 // can never do anything. The computer's voice is put into the app's GET /events stream from here (POST /__echo/say),
 // in the shape the service uses (src/agent/voiceout.js), and every intent check is logged with its verdict.
-//   node bench/voice-echo/proxy.js --port 18961 --upstream http://127.0.0.1:18960 --log <file.jsonl>
+// --mic <file.pcm> also writes what the app's recognizer received (mic-tap.js).
+//   node bench/voice-echo/proxy.js --port 18961 --upstream http://127.0.0.1:18960 --log <file.jsonl> [--mic <file.pcm>]
 import { createServer, request } from "node:http";
 import { connect } from "node:net";
 import { appendFileSync, readFileSync } from "node:fs";
+import { MicTap } from "./mic-tap.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const port = Number(arg("port", 18961));
 const up = new URL(arg("upstream", "http://127.0.0.1:18960"));
 const logFile = arg("log");
+const tap = arg("mic") ? new MicTap(arg("mic")) : null;
 const ECHO_MS = 10_000; // as src/agent/voicecmd.js: the service's own lines count this long after their audio ends
 const clients = new Set();
 const lines = []; // [{text, end}]: what this stand-in said, as the service keeps it (voiceout.js lately)
@@ -124,6 +127,7 @@ server.on("upgrade", (req, socket, head) => {
   streams.add(socket);
   socket.on("close", () => streams.delete(socket));
   socket.on("data", () => { lastAudio = Date.now(); });
+  if (tap) { const read = tap.reader(); read(head); socket.on("data", read); }
   const s = connect(Number(up.port), up.hostname, () => {
     s.write(`${req.method} ${req.url} HTTP/1.1\r\n${Object.entries({ ...req.headers, host: up.host }).map(([k, v]) => `${k}: ${v}`).join("\r\n")}\r\n\r\n`);
     s.write(head);
@@ -133,4 +137,7 @@ server.on("upgrade", (req, socket, head) => {
   socket.on("error", () => s.destroy());
 });
 
-server.listen(port, "127.0.0.1", () => console.log(`echo proxy on ${port} -> ${up.href}`));
+server.listen(port, "127.0.0.1", () => {
+  if (tap) log({ kind: "mictap", t0: tap.t0, rate: 16000 });
+  console.log(`echo proxy on ${port} -> ${up.href}`);
+});

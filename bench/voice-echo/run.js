@@ -59,14 +59,13 @@ const say = (text) => post("/__echo/say", { text, wav: join(clipsDir, clips.ai[t
 
 child(process.execPath, [join(service, "bin/openskydive.js"), "serve", "--port", String(ports.service)], { env: { ...process.env, OPENSKYDIVE_LOG_DIR: join(out, "service") } });
 await up(`http://127.0.0.1:${ports.service}/health`);
-child(process.execPath, [join(here, "proxy.js"), "--port", String(ports.proxy), "--upstream", `http://127.0.0.1:${ports.service}`, "--log", join(out, "proxy.jsonl")]);
+child(process.execPath, [join(here, "proxy.js"), "--port", String(ports.proxy), "--upstream", `http://127.0.0.1:${ports.service}`, "--log", join(out, "proxy.jsonl"), "--mic", join(out, "mic.pcm")]);
 await up(`http://127.0.0.1:${ports.proxy}/health`);
 
 const plan = trials({ sets, reps, volumes });
 let stopRecording = async () => {}, pid = null;
 try {
   const speaker = host.userSpeaker();
-  stopRecording = host.record(host.micIndex(), join(out, "mic.wav"));
   writeFileSync(join(out, "plan.json"), JSON.stringify({ engine, devices, sets, reps, volumes, userGain, service, app, plan }, null, 2));
   let volume = null;
   for (const t of plan) {
@@ -84,7 +83,7 @@ try {
       await sleep(Math.max(0, t.at(ms)));
       await host.play(userFile(t.user), speaker, userGain);
     } else await sleep(ms);
-    await sleep(t.settle ?? 7000);
+    await sleep(t.settle ?? 11000); // Mars Voice sends a take some seconds after the pause
   }
 } finally {
   if (pid) host.stopApp(pid);

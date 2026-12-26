@@ -4,8 +4,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const bare = (s) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[\p{P}\p{S}\s]+/gu, "");
-const unitsOf = (s) => bare(s).match(/[\u3400-\u9fff]|[a-z0-9]+/g) ?? [];
+// Words stay apart (spaces kept) so "send it" is two units; CJK characters are one unit each.
+const unitsOf = (s) => String(s ?? "").toLowerCase().normalize("NFKC").match(/[\u3400-\u9fff]|[a-z0-9]+/g) ?? [];
+const joined = (s) => unitsOf(s).join(" ");
 
 /** Character error rate of `heard` against `truth` (CJK characters and Latin words as units). */
 export function cer(truth, heard) {
@@ -16,8 +17,19 @@ export function cer(truth, heard) {
   return a.length ? d[a.length][b.length] / a.length : 0;
 }
 
-/** Most of the user's words are in `text` (a reply or command that reached the agent). */
-const carries = (text, user) => { const u = unitsOf(user), t = new Set(unitsOf(text)); return u.length > 0 && u.filter((x) => t.has(x)).length / u.length >= 0.6; };
+const share = (a, b) => { const x = unitsOf(a), y = new Set(unitsOf(b)); return x.length ? x.filter((u) => y.has(u)).length / x.length : 0; };
+
+/**
+ * Whose words a take or task holds in trial `t`: the user's (most of the user's words, or a take made of them),
+ * the computer's voice coming back ("echo": most of its words from the line), or someone else in the room ("room",
+ * left out of every count: the bench runs in a studio where people talk).
+ */
+export function whose(text, t) {
+  const n = unitsOf(text).length, u = unitsOf(t.user).length;
+  if (t.user && (joined(text).includes(joined(t.user)) || (share(t.user, text) >= 0.5 && n <= 2 * u + 3) || share(text, t.user) >= 0.6)) return "user";
+  if (t.line && share(text, t.line) >= 0.6) return "echo";
+  return "room";
+}
 
 export function score(dir) {
   const events = readFileSync(join(dir, "proxy.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
@@ -26,34 +38,40 @@ export function score(dir) {
   const trials = [];
   let cur = null;
   for (const e of events) {
-    if (e.kind === "mark") { cur = e.trial ? { ...e, start: e.at, intents: [], submits: [], says: [] } : null; if (cur) trials.push(cur); continue; }
-    if (!cur) continue;
-    if (e.kind === "intent") cur.intents.push(e);
-    if (e.kind === "submit") cur.submits.push(e);
-    if (e.kind === "say") cur.says.push(e);
+    if (e.kind === "mark") { cur = e.trial ? { ...e, start: e.at, takes: [], tasks: [] } : null; if (cur) trials.push(cur); continue; }
+    if (!cur || (e.kind !== "intent" && e.kind !== "submit")) continue;
+    // A take finishes after the speaker's pause, so it can arrive early in the next trial: it belongs to the
+    // previous one when it is someone's words there and nobody's here.
+    const prev = trials.at(-2);
+    const owner = prev && e.at - cur.start < 6000 && whose(e.text, cur) === "room" && whose(e.text, prev) !== "room" ? prev : cur;
+    (e.kind === "intent" ? owner.takes : owner.tasks).push({ ...e, whose: whose(e.text, owner) });
   }
   for (let i = 0; i < trials.length; i++) trials[i].end = trials[i + 1]?.start ?? Infinity;
   const rows = trials.map((t) => {
-    const userSent = t.user ? t.submits.filter((s) => carries(s.text, t.user)) : [];
-    const echoSent = t.submits.filter((s) => !t.user || !carries(s.text, t.user));
-    const heard = t.intents.map((i) => i.text);
-    const r = { id: t.trial, set: t.set, volume: t.volume, line: t.line, user: t.user, heard, verdicts: t.intents.map((i) => ({ text: i.text, quiet_ms: i.quiet_ms, by: i.verdict?.by, instruction: i.verdict?.instruction })), sent: t.submits.map((s) => s.text), echoSent: echoSent.length, userSent: userSent.length > 0 };
+    const r = {
+      id: t.trial, set: t.set, volume: t.volume, line: t.line, user: t.user,
+      takes: t.takes.map((x) => ({ text: x.text, whose: x.whose, quiet_ms: x.quiet_ms, by: x.verdict?.by, instruction: x.verdict?.instruction })),
+      tasks: t.tasks.map((x) => ({ text: x.text, whose: x.whose })),
+    };
     if (t.set === "barge") r.stopped = stops.some((s) => s >= t.start && s < t.end);
-    if (t.set === "asr") r.cer = cer(t.user, heard.join(" "));
+    if (t.set === "asr") r.cer = cer(t.user, t.takes.filter((x) => x.whose === "user").map((x) => x.text).join(" ") || "");
     return r;
   });
   const sum = {};
   for (const r of rows) {
     const k = r.set === "results" ? `results@${r.volume}` : r.set;
-    const s = (sum[k] ??= { trials: 0, echoTasks: 0, echoTakes: 0, userSent: 0, stopped: 0, cer: [] });
+    const s = (sum[k] ??= { trials: 0, echoTakes: 0, echoTasks: 0, userHeard: 0, userSent: 0, userAsEcho: 0, stopped: 0, roomTakes: 0, cer: [] });
     s.trials++;
-    s.echoTasks += r.echoSent;
-    s.echoTakes += r.heard.filter((h) => !r.user || !carries(h, r.user)).length;
-    if (r.userSent) s.userSent++;
+    s.echoTakes += r.takes.filter((x) => x.whose === "echo").length;
+    s.echoTasks += r.tasks.filter((x) => x.whose === "echo").length;
+    s.roomTakes += r.takes.filter((x) => x.whose === "room").length;
+    if (r.takes.some((x) => x.whose === "user")) s.userHeard++;
+    if (r.tasks.some((x) => x.whose === "user")) s.userSent++;
+    if (r.takes.some((x) => x.whose === "user" && x.by === "echo")) s.userAsEcho++;
     if (r.stopped) s.stopped++;
     if (r.cer !== undefined) s.cer.push(r.cer);
   }
-  for (const s of Object.values(sum)) { s.cer = s.cer.length ? +(s.cer.reduce((a, b) => a + b, 0) / s.cer.length).toFixed(3) : null; }
+  for (const s of Object.values(sum)) s.cer = s.cer.length ? +(s.cer.reduce((a, b) => a + b, 0) / s.cer.length).toFixed(3) : null;
   writeFileSync(join(dir, "score.json"), JSON.stringify({ summary: sum, rows }, null, 2));
   return sum;
 }
