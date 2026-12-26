@@ -39,10 +39,13 @@ function Close-Paint($w) {
   if ([OsdBench]::IsWindow($w.h)) { $res.notes += "Paint window $($w.h) did not close" }
 }
 # Maximize, raise, find the white canvas: screen rectangle {x, y, w, h} inset by 6 px, and the frame.
+# A new window can still be drawing its first frame: look up to 4 times, keep the last frame when none shows a canvas.
 function Prepare($w, $pen) {
-  [void][OsdBench]::ShowWindow($w.h, 3); [void]$pen::Raise($w.h); Start-Sleep -Milliseconds 1200
-  $f = $pen::Frame($w.h); $bmp = [OsdBench]::Grab($f.L, $f.T, $f.Rt - $f.L, $f.B - $f.T)
-  $box = [OsdBench]::WhiteBox($bmp); $bmp.Dispose(); if (-not $box) { throw 'no white canvas found' }
+  for ($k = 1; $k -le 4; $k++) {
+    [void][OsdBench]::ShowWindow($w.h, 3); [void]$pen::Raise($w.h); Start-Sleep -Milliseconds (1200 * $k)
+    $f = $pen::Frame($w.h); $bmp = [OsdBench]::Grab($f.L, $f.T, $f.Rt - $f.L, $f.B - $f.T); $box = [OsdBench]::WhiteBox($bmp)
+    if (-not $box -and $k -eq 4) { $bmp.Save((Join-Path $out "nocanvas-$($w.h).png")) }; $bmp.Dispose(); if ($box) { break } }
+  if (-not $box) { throw "no white canvas found (frame saved as nocanvas-$($w.h).png)" }
   @{ x = $f.L + $box[0] + 6; y = $f.T + $box[1] + 6; w = $box[2] - 12; h = $box[3] - 12; f = $f }
 }
 function Shot($c, $name) { $b = [OsdBench]::Grab($c.x, $c.y, $c.w, $c.h); $b.Save((Join-Path $out "$name.png")); $b.Dispose() }
@@ -73,8 +76,8 @@ try {
     Log "setting $($s.tag)"; $g = GpuProcs; if ($g -ge $cfg.gpuStop) { $res.notes += "stopped before $($s.tag): $g processes use the GPU"; break }
     $pen = [type]"OsdPen_$($s.tag)"
     foreach ($gr in $groups) { # Paint's first canvas holds about one row of tiles: a window per group, more when it holds fewer
-      for ($done = 0; $done -lt $s.reps) { $w = Open-Win 'mspaint' { Start-Process mspaint.exe } '.'
-        try { $c = Prepare $w $pen; $n = [Math]::Min($s.reps - $done, (Cap $c)); if ($n -lt 1) { throw "canvas $($c.w)x$($c.h) holds no tile" }
+      $miss = 0; for ($done = 0; $done -lt $s.reps) { $w = Open-Win 'mspaint' { Start-Process mspaint.exe } '.'
+        try { try { $c = Prepare $w $pen } catch { if (++$miss -ge 3) { throw }; $res.notes += "$($s.tag) $($gr): $_; new window"; continue }; $n = [Math]::Min($s.reps - $done, (Cap $c)); if ($n -lt 1) { throw "canvas $($c.w)x$($c.h) holds no tile" }
           Tiles $pen $w.h $c $s.tag $n @($gr) ($done + 1); Shot $c "paint-$($s.tag)-$gr-$($done + 1)"; $done += $n } finally { Close-Paint $w } } }
     $bad = @($res.tiles | ? { $_.set -eq $s.tag -and -not $_.ok }).Count; $res.passed[$s.tag] = ($bad -eq 0)
     if ($bad) { $fails++ } else { $fails = 0 }; if ($fails -ge 2) { break }
