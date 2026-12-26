@@ -33,9 +33,19 @@ function pause() {
   });
 }
 
+// The renderer needs WebGL2; without it the poster stays and nothing is fetched.
+function webgl2() {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return !!gl;
+}
+
 async function warm() {
   try {
-    const { createScene } = await import('./assets/mcp/scene.js');
+    if (!webgl2()) throw new Error('no WebGL2');
+    // Ask for the scene's imports with it, not after it: each request waits for the edge's first byte.
+    const [{ createScene }] = await Promise.all(
+      ['./assets/mcp/scene.js', './assets/mcp/three.js', './assets/mcp/art.js'].map(url => import(url)));
     await pause();
     const scene = await createScene(canvas);
     host.insertBefore(canvas, button);

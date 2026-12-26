@@ -10,6 +10,8 @@ final class OnboardingVoiceModel: ObservableObject {
     enum Tone { case plain, working, done, warn }
     /// What the card offers when something went wrong.
     enum Fallback: Equatable { case none, microphone, signIn, permissions, retry(String) }
+    /// Which part of the page started a run: the one example (Try), or the user's own task (typed, a template, or spoken).
+    enum RunKind { case example, own }
 
     @Published var title = String(ui: "Ready when you are")
     @Published var detail = String(ui: "Click the button above and speak one of the examples on the left. Nothing runs until you start.")
@@ -29,6 +31,10 @@ final class OnboardingVoiceModel: ObservableObject {
     private var heardSpeech = false
     private var dispatched = false
     private var runID: String?
+    private var kind = RunKind.own
+    private var instruction = ""
+    /// The own task's last outcome on this page, for the page and its checks: nil until one ends.
+    @Published var ownSucceeded: Bool?
 
     var engineName: String {
         if case .mars = SpeechEngine.preferred(AppSettings.shared) { return String(ui: "Mars Voice") }
@@ -40,6 +46,7 @@ final class OnboardingVoiceModel: ObservableObject {
             detail = String(ui: "Type a task above, or click Try next to any example. Nothing runs until you start.")
         }
         guard events == nil else { return }
+        Task { [client] in await client.onboardingSeen() }
         events = Task { [weak self, client] in
             for await event in client.events() {
                 guard let self, !Task.isCancelled else { return }
@@ -100,7 +107,7 @@ final class OnboardingVoiceModel: ObservableObject {
         dispatched = true
         heardSpeech = true
         stopListening()
-        run(said)
+        run(said, kind: .own)
     }
 
     private func takeEnded(_ final: String?, error: String?) {
@@ -120,18 +127,23 @@ final class OnboardingVoiceModel: ObservableObject {
             }
             return
         }
-        run(said)
+        run(said, kind: .own)
     }
 
+    /// Runs `task` again as the same kind of task as the run that just failed.
+    func retry(_ task: String) { run(task, kind: kind) }
+
     /// Starts `instruction` as a fresh task, unless one from this page is still starting or running.
-    func run(_ instruction: String) {
+    func run(_ instruction: String, kind: RunKind) {
         if listening { stopListening() }
         guard !running else { return }
+        self.kind = kind
+        self.instruction = instruction
         running = true
         fallback = .none
         set(String(ui: "Running “\(instruction)”"), String(ui: "Planning…"), .working)
         Task {
-            switch await client.run(instruction, thread: "new") {
+            switch await client.run(instruction, thread: "new", onboarding: kind == .own) {
             case .started(let id): runID = id
             case .refused:
                 running = false
@@ -156,16 +168,17 @@ final class OnboardingVoiceModel: ObservableObject {
             guard runID == nil || id == runID else { return }
             runID = nil
             running = false
+            if kind == .own { ownSucceeded = ok }
             if ok {
                 succeeded = true
                 fallback = .none
-                set(String(ui: "First task completed!"), text.isEmpty ? String(ui: "Done") : text.replacingOccurrences(of: "**", with: ""), .done)
+                set(kind == .own ? String(ui: "Your own task is done!") : String(ui: "First task completed!"), text.isEmpty ? String(ui: "Done") : text.replacingOccurrences(of: "**", with: ""), .done)
             } else {
                 set(String(ui: "Task could not run"), text, .warn)
                 switch code {
                 case "no_model", "no_plan": fallback = .signIn
                 case "permission": fallback = .permissions
-                default: fallback = .retry(String(ui: "Open Calculator and compute 128 times 36"))
+                default: fallback = .retry(kind == .own ? instruction : String(ui: "Open Calculator and compute 128 times 36"))
                 }
             }
         default: break
