@@ -60,11 +60,12 @@ async function runTask(task) {
   // no window for observe ("no window for Calculator", 2026-12-25), a failure of the setup and not of the planner.
   if (fresh) { for (const a of APPS) close(a); await sleep(1500); }
   // --reset: every task starts from the same desktop, so arms run one after another are comparable: the apps quit,
-  // then Calculator launched in front (a new window showing 0) and the other two not running.
+  // then Calculator started as OpenSkydive starts apps (macOS: in the background, so with Stage Manager on its window
+  // waits in the strip; Windows: in front) and the other two not running.
   if (reset) {
     for (const a of APPS) close(a);
     await sleep(1500);
-    try { execFileSync(win ? "cmd" : "open", win ? ["/c", "start", "", "calc"] : ["-a", "Calculator"]); } catch { /* reported by the task */ }
+    try { execFileSync(win ? "cmd" : "open", win ? ["/c", "start", "", "calc"] : ["-g", "-a", "Calculator"]); } catch { /* reported by the task */ }
     await sleep(2000);
   }
   const from = logLines().length, t0 = Date.now();
