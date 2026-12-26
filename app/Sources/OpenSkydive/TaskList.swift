@@ -4,6 +4,7 @@ import SwiftUI
 
 struct TaskList: View {
     @ObservedObject var board: TaskBoard
+    @EnvironmentObject private var tone: BackdropTone
 
     var body: some View {
         if !board.visible.rows.isEmpty {
@@ -16,13 +17,15 @@ struct TaskList: View {
                     ForEach(v.rows) { TaskRow(item: $0, now: ctx.date) }
                     if v.more > 0 {
                         Text("+\(v.more) more running")
-                            .foregroundStyle(TaskRow.dim)
+                            .foregroundStyle(tone.ink(TaskRow.dim))
                             .frame(maxWidth: .infinity)
                             .pill()
                     }
                 }
                 .frame(width: Pill.width)
             }
+            .onAppear { tone.run(true) }
+            .onDisappear { tone.run(false) }
             .transition(.opacity)
         }
     }
@@ -31,27 +34,28 @@ struct TaskList: View {
 struct TaskRow: View {
     let item: TaskBoard.Item
     let now: Date
-    // The command bar is always dark glass: fixed white inks, the same as Windows (BarInk.Secondary, 190/255; the line
-    // 220/255), keep the small words at 4.5:1 or more where .secondary measured lower (report osd-multitask-ui-confirm).
-    static let dim = Color.white.opacity(190.0 / 255), line = Color.white.opacity(220.0 / 255)
+    @EnvironmentObject private var tone: BackdropTone
+    // Ink strengths, the same as Windows (BarInk.Secondary, 190/255; the line 220/255). The colour follows the desktop
+    // behind the bar (BackdropTone): white over a dark one, dark over a light one, where the glass turns light grey.
+    static let dim = 190.0 / 255, line = 220.0 / 255
 
     var body: some View {
         let active = item.isActive(at: now)
         HStack(spacing: Pill.spacing) {
             Image(systemName: active ? "sparkle" : item.failed ? "xmark.circle" : "checkmark.circle")
-                .foregroundStyle(active ? Color.primary : Self.dim)
-            Text(item.agent).lineLimit(1).fixedSize()
+                .foregroundStyle(tone.ink(active ? 1 : Self.dim))
+            Text(item.agent).lineLimit(1).fixedSize().foregroundStyle(tone.ink())
             Text(item.line)
                 .lineLimit(1).truncationMode(.tail)
-                .foregroundStyle(active ? Color.primary : Self.line)
-                .shimmer(active)
+                .foregroundStyle(tone.ink(active ? 1 : Self.line))
+                .shimmer(active, ink: tone.ink(), base: 0.7)
             Spacer(minLength: 0)
             // A quiet agent reads as done (direct MCP calls send no end event).
             Text(active ? Self.elapsed(from: item.started, to: now) : item.failed ? String(ui: "Failed") : String(ui: "Done"))
-                .monospacedDigit().foregroundStyle(Self.dim)
+                .monospacedDigit().foregroundStyle(tone.ink(Self.dim))
         }
         .frame(maxWidth: Pill.width - 2 * Pill.inset)
-        .pill(reading: true)
+        .pill()
         .help(item.steps == 1 ? "\(item.agent): \(item.line) · 1 step" : "\(item.agent): \(item.line) · \(item.steps) steps")
     }
 

@@ -56,8 +56,9 @@ final class HUDController {
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = !settings.barLocked
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        let tone = BackdropTone(watching: panel) // the task rows' ink over the desktop behind the bar
         let view = ScaledContent(scale: contentScale) {
-            HUDView(model: model, supervisor: supervisor, board: board, openSettings: { [weak self] in self?.onOpenSettings?() })
+            HUDView(model: model, supervisor: supervisor, board: board, openSettings: { [weak self] in self?.onOpenSettings?() }).environmentObject(tone)
         }
         .modifier(FlightEffect(state: flight.state))
         let host = NSHostingView(rootView: LocalizedRoot { view })
