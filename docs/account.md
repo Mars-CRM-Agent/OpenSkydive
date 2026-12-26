@@ -454,6 +454,25 @@ names, paths, quoted text (typed input) and non-English text cut out (`src/agent
 unclosed quote on, the message is dropped but for Windows error codes (`0x…`); a file name drops all of it. The usage
 log keeps the class only.
 
+### Diagnostics from the menu
+
+The tray menu (Windows, `Shell/TrayDiagnostics.cs`) and the menu-bar menu (macOS, `MenuDiagnostics.swift`) carry two
+items under Contact Support…, so a user can reach support while Settings does not open and without an account.
+Both go through the service (`GET /account/diag-id`, `GET`/`POST /account/logs`); while the service is down the app
+runs `openskydive logs --diag-id` or `openskydive logs [--preview]` instead (`src/account/offline-logs.js`).
+
+- **Copy Diagnostic ID** copies the User ID while signed in, otherwise this install's own ID, `OSD-XXXX-XXXX`, made
+  once and kept in `install-id` beside `account.json` (`src/account/diag.js`). Support finds an install's uploads by it.
+- **Send Diagnostic Logs…** lists each file with its size, asks once, uploads, and copies the `OSL-…` code. Besides
+  the files above it adds the Windows app's `crash.log` (last 64 KB) and, on macOS, the newest OpenSkydive crash
+  report of the last 14 days (first 64 KB). `system.txt` and the upload's `client` carry the install ID.
+- Every file, on both platforms, is scrubbed in the service before it leaves the machine (`scrub` in `diag.js`): keys
+  and tokens, then the home folder (`~`), other users' folders (`/Users/<user>`, `C:\Users\<user>`), email addresses
+  (`<email>`), the account name (`<user>`) and the computer name (`<host>`).
+- Signed out, the upload uses this install's `osa_` token (Free credits without signing in), smaller (last 512 KB of
+  the service log). The server must take an upload from an install token, limited per install and per network; until
+  it does it answers 401 and the apps say that sending without signing in is not available yet (`signed_out`).
+
 ## Usage log
 
 On while signed in; Settings > Account > "Share usage log" turns it off. Settings > Account also shows the User ID

@@ -1039,6 +1039,19 @@
 /* Settings › Voice: the pause slider value, seconds (founder 2026-12-23: 秒 in Chinese) */
 "%@ s" = "%@ 秒";
 
+/* Menu bar diagnostics (MenuDiagnostics.swift) */
+"Copy Diagnostic ID" = "复制诊断 ID";
+"Send Diagnostic Logs…" = "发送诊断日志…";
+"Sending Diagnostic Logs…" = "正在发送诊断日志…";
+"Diagnostic ID copied" = "诊断 ID 已复制";
+"Paste it to support." = "粘贴给客服即可。";
+"Could not read the diagnostic ID" = "无法读取诊断 ID";
+"Send diagnostic logs to OpenSkydive support?" = "把诊断日志发送给 OpenSkydive 客服？";
+"Your name, email, computer name, folder paths, keys and tokens are removed first. What you type or say and what is on screen are never sent." = "发送前会先去除你的用户名、邮箱、电脑名、文件夹路径以及密钥和令牌。你输入或说出的内容、屏幕上的内容都不会发送。";
+"Logs sent" = "日志已发送";
+"Logs not sent" = "日志未发送";
+"Code %@ is copied. Paste it to support." = "诊断码 %@ 已复制，粘贴给客服即可。";
+"Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again." = "暂不支持未登录发送日志。请先登录 OpenSkydive，再重新发送。";
 /* Screen board (BoardWatch): cleared because the page scrolled or the window moved. */
 "The page scrolled, so the writing was cleared. Say it again to redraw it." = "页面滚动了，屏幕上的书写已清除。再说一次即可重画。";
 "The window moved, so the writing was cleared. Say it again to redraw it." = "窗口移动了，屏幕上的书写已清除。再说一次即可重画。";

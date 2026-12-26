@@ -75,27 +75,30 @@ async function signedInCfg() {
 }
 
 test("logs without the service: preview, then the same redacted files the service sends", async () => {
-  const { fake, cfg } = await signedInCfg();
+  const { fake, cfg, dir } = await signedInCfg();
   const doctor = async () => ["executor ok"];
   const out = sink();
-  assert.equal(await logsCommand(["--preview"], cfg, { out, doctor, version: "test" }), 0);
+  assert.equal(await logsCommand(["--preview"], cfg, { out, doctor, version: "test", home: dir }), 0);
   assert.deepEqual(JSON.parse(out.text).files.map((f) => f.name), ["openskydive.log", "doctor.txt", "system.txt"]);
   const sent = sink();
   const input = Readable.from([JSON.stringify({ note: "service keeps exiting", client: "Windows app" })]);
-  assert.equal(await logsCommand([], cfg, { input, out: sent, doctor, version: "test" }), 0);
-  assert.equal(JSON.parse(sent.text).id, "T-1");
+  assert.equal(await logsCommand([], cfg, { input, out: sent, doctor, version: "test", home: dir }), 0);
+  assert.equal(JSON.parse(sent.text).id, "OSL-TEST0001");
   const body = fake.state.logs[0];
-  assert.equal(body.client, "Windows app");
+  assert.equal(body.client.app, "Windows app");
   assert.deepEqual(body.files.map((f) => f.name), ["openskydive.log", "doctor.txt", "system.txt", "note.txt"]);
   assert.match(body.files[0].text, /Bearer \[redacted\]/);
 });
 
 test("logs without the service while signed out: a refusal the app can show", async () => {
+  const fake = await fakeAccountServer({ plan: "pro" }).start(); // refuses uploads from an install token
+  fakes.push(fake);
   const dir = mkdtempSync(join(tmpdir(), "osd-offline-"));
-  const cfg = { account: { api: "http://127.0.0.1:9", file: join(dir, "account.json") }, logDir: dir, executor: {} };
+  const cfg = { account: { api: fake.base, file: join(dir, "account.json") }, logDir: dir, executor: {} };
   const out = sink();
-  assert.equal(await logsCommand([], cfg, { input: Readable.from(["{}"]), out, doctor: async () => [] }), 1);
-  assert.deepEqual(JSON.parse(out.text), { error: "signed_out", message: "Sign in to OpenSkydive first." });
+  assert.equal(await logsCommand([], cfg, { input: Readable.from(["{}"]), out, doctor: async () => [], home: dir }), 1);
+  assert.equal(JSON.parse(out.text).error, "signed_out");
+  assert.match(JSON.parse(out.text).message, /without signing in is not available yet/);
 });
 
 test("openskydive logs --preview runs as a command and exits", () => {

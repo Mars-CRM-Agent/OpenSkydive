@@ -28,6 +28,13 @@ public static class OfflineLogs
         return doc.RootElement.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() ?? "" : "";
     }
 
+    /// <summary>The diagnostic ID, as GET /account/diag-id.</summary>
+    public static async Task<string> DiagnosticId()
+    {
+        using var doc = await Run(["--diag-id"], null);
+        return doc.RootElement.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() ?? "" : "";
+    }
+
     static async Task<JsonDocument> Run(string[] args, string? stdin)
     {
         var node = ServiceSupervisor.FindNodeBinary();
