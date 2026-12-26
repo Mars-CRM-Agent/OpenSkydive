@@ -13,10 +13,14 @@ import { join } from "node:path";
 
 const STEP_PX = 3; // move spacing along a segment
 const CHUNK = 6; // polylines between foreground checks
+// Fixed waits around each stroke, in ms (#240): before the button goes down at the start point, after
+// it, and after it comes up (before the jump to the next stroke). Measured on Paint with
+// bench/pen-win/pauses.js; the old 40/40/120 cost 200 ms a stroke.
+export const PAUSES = Object.freeze({ down: 40, settle: 40, up: 120 });
 
 // C#: everything that touches the window, the cursor and input. Coordinates are physical pixels
 // (the process is per-monitor DPI aware before any call).
-const CS = `using System; using System.Runtime.InteropServices; using System.Threading;
+const cs = (p) => `using System; using System.Runtime.InteropServices; using System.Threading;
 public static class OsdPen {
   [StructLayout(LayoutKind.Sequential)] public struct P { public int X, Y; }
   [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Rt, B; }
@@ -65,21 +69,22 @@ public static class OsdPen {
     return GetForegroundWindow() == h;
   }
   public static int Line(int[] xy, int step) {
-    Mouse(xy[0], xy[1], 0); Thread.Sleep(40); Mouse(xy[0], xy[1], 0x0002); Thread.Sleep(40); int n = 0;
+    Mouse(xy[0], xy[1], 0); Thread.Sleep(${p.down}); Mouse(xy[0], xy[1], 0x0002); Thread.Sleep(${p.settle}); int n = 0;
     for (int k = 2; k + 1 < xy.Length; k += 2) {
       int ax = xy[k - 2], ay = xy[k - 1], bx = xy[k], by = xy[k + 1];
       int m = Math.Max(1, (int)Math.Ceiling(Math.Sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) / step));
       for (int j = 1; j <= m; j++) { Mouse(ax + (bx - ax) * j / m, ay + (by - ay) * j / m, 0); Thread.Sleep(4); }
       n++;
     }
-    Mouse(xy[xy.Length - 2], xy[xy.Length - 1], 0x0004); Thread.Sleep(120); return n;
+    Mouse(xy[xy.Length - 2], xy[xy.Length - 1], 0x0004); Thread.Sleep(${p.up}); return n;
   }
 }`;
 
 // PowerShell driver: reads the job ({hwnd, size, lines}) from a JSON file, prints one JSON result.
-const PS = `$ErrorActionPreference = 'Stop'
+// `pauses` is exported for the bench only; the service always uses PAUSES.
+export const penScript = (pauses = PAUSES) => `$ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
-${CS}
+${cs(pauses)}
 '@
 [void][OsdPen]::SetProcessDpiAwarenessContext([IntPtr](-4)); [void][OsdPen]::timeBeginPeriod(1)
 $job = Get-Content -Raw -Encoding UTF8 $args[0] | ConvertFrom-Json
@@ -113,7 +118,7 @@ function runJob(job, { run = execFile, signal } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "osd-pen-"));
   const file = join(dir, "job.json");
   const script = join(dir, "pen.ps1");
-  writeFileSync(script, `\ufeff${PS}`); // a BOM: Windows PowerShell reads a file without one as ANSI
+  writeFileSync(script, `\ufeff${penScript()}`); // a BOM: Windows PowerShell reads a file without one as ANSI
   writeFileSync(file, JSON.stringify(job));
   return new Promise((ok, fail) => {
     const child = run("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, file],
