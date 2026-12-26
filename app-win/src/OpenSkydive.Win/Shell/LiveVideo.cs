@@ -31,6 +31,9 @@ public static class LiveVideo
     public const string Hosted = "mars-live";
     public const string HostedFallbackName = "Mars-Live 1.0";
 
+    /// <summary>The service the Agent menu sent the user to Settings for, until the pane takes it.</summary>
+    public static string? Requested;
+
     public static Service ServiceOf(string kind) => Services.FirstOrDefault(s => s.Kind == kind) ?? Gemini;
 
     static string? KindOf(ProviderItem p) =>
@@ -69,6 +72,8 @@ public static class LiveVideo
     /// and makes it the planner; off hands the planner back when it was Mars-Live or a realtime provider.</summary>
     public static void Apply(ConfigStore c)
     {
+        // Sent here from the menu and still no key: keep what runs now rather than switch to a service that cannot.
+        if (c.LiveOn && c.LiveService == c.LiveAskedKey && !HasKey(c)) return;
         if (c.LiveOn && c.LiveService == Hosted)
         {
             c.AgentProvider = HostedProvider;

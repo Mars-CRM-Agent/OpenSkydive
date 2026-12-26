@@ -1,0 +1,66 @@
+// Issue #246: a live video service with no key is marked in the command bar's Agent menu (needs_key), so the apps open
+// Settings › Model instead of switching to it; a key failure of a live service says so (fallback.live), so the apps
+// can name the way out: turn Live video off in the Agent menu. Configured keys and the hosted Mars-Live are unchanged.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { FakeExecutor } from "./fake-llm.js";
+import { RunManager } from "../src/agent/runs.js";
+import { CloudFallback } from "../src/agent/fallback.js";
+import { CLOUD_PROVIDER, LIVE_PROVIDER } from "../src/account/index.js";
+import { Engine } from "../src/engine.js";
+
+const OWN = { name: "gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-3-flash", apiKey: "k" };
+const CLOUD = { name: CLOUD_PROVIDER, baseUrl: "http://127.0.0.1:9/v1", model: "Mars-2.0 Flare" };
+const DOUBAO = { name: "doubao-live", realtime: "doubao", model: "1.3.0.0", baseUrl: "" };
+const MARS_LIVE = { name: LIVE_PROVIDER, baseUrl: "ws://127.0.0.1:9/live", realtime: "mars-live", model: "Mars-Live 1.0", apiKey: "token" };
+
+// No key from the environment or a saved file leaks into the test.
+const dir = mkdtempSync(join(tmpdir(), "osd-livekey-"));
+process.env.OPENSKYDIVE_KEYS_FILE = join(dir, "provider-keys.json");
+for (const k of Object.keys(process.env)) if (k.startsWith("OPENSKYDIVE_KEY_")) delete process.env[k];
+
+function manager(providers, planner = null) {
+  const file = join(mkdtempSync(join(dir, "c-")), "config.json");
+  writeFileSync(file, JSON.stringify({ provider: OWN.name, providers: providers.filter((p) => p.name !== CLOUD_PROVIDER && p.name !== LIVE_PROVIDER) }));
+  const rt = {
+    cfg: { file, provider: { ...OWN }, providers: providers.map((p) => ({ ...p })), agent: {}, logDir: dir },
+    account: { token: "t", hostedProvider: () => null }, run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log() {},
+  };
+  return new RunManager(rt, {
+    planner: () => planner,
+    fallback: (p) => new CloudFallback({ provider: p, providers: rt.cfg.providers, account: rt.account, build: () => null }),
+  });
+}
+
+const lives = (runs) => Object.fromEntries(runs.deciderInfo().providers.filter((p) => p.kind === "streaming").map((p) => [p.name, !!p.needs_key]));
+
+test("a live service with no key is marked in the menu; one with a key and the hosted Mars-Live are not", () => {
+  assert.deepEqual(lives(manager([OWN, CLOUD, MARS_LIVE])), { [LIVE_PROVIDER]: false, "gemini-live": true, "doubao-live": true });
+  assert.deepEqual(lives(manager([OWN, CLOUD, DOUBAO])), { "doubao-live": true, "gemini-live": true }, "listed in config.json, still no key");
+  const kinds = manager([OWN, CLOUD, DOUBAO]).deciderInfo().providers.filter((p) => p.needs_key).map((p) => [p.name, p.needs_key]);
+  assert.deepEqual(kinds, [["doubao-live", "doubao"], ["gemini-live", "gemini-live"]], "the kind Settings opens on");
+  assert.deepEqual(lives(manager([OWN, CLOUD, { ...DOUBAO, apiKey: "dk" }])), { "doubao-live": false, "gemini-live": true });
+  process.env.OPENSKYDIVE_KEY_DOUBAO_LIVE = "from-the-keychain";
+  try { assert.deepEqual(lives(manager([OWN, CLOUD, DOUBAO])), { "doubao-live": false, "gemini-live": true }, "a key the app passes"); }
+  finally { delete process.env.OPENSKYDIVE_KEY_DOUBAO_LIVE; }
+});
+
+test("a key failure of a live service tells the apps it was live video; other planners are unchanged", async () => {
+  const fail = (err) => ({ async turn() { throw err; }, close() {} });
+  const cases = [
+    [DOUBAO, new Error("doubao-live: no API key; paste a Doubao speech API key in Settings"), { reason: "key", from: "Doubao Seed-Realtime 1.0", live: true }],
+    [OWN, new Error("gemini: HTTP 401 invalid api key"), { reason: "key", from: "gemini-3-flash" }],
+  ];
+  for (const [p, err, want] of cases) {
+    const runs = manager([OWN, CLOUD, DOUBAO], fail(err));
+    runs.rt.cfg.agent = { decider: "local", provider: p.name, ...(p.realtime && { realtime: true }) };
+    const events = [];
+    runs.subscribe?.((e) => events.push(e));
+    const r = await runs.start("open calculator", { provider: p.name }).done;
+    const fin = events.find((e) => e.type === "final") ?? r;
+    assert.deepEqual(fin.fallback, want);
+  }
+});

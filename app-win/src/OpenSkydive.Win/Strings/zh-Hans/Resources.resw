@@ -765,6 +765,7 @@
   <data name="Fallback_Next_credits" xml:space="preserve"><value>在“设置 › 账号”升级套餐，或在“设置 › 模型”改用自己的模型。</value></data>
   <data name="Fallback_Next_plan" xml:space="preserve"><value>在“设置 › 账号”选一个套餐，或在“设置 › 模型”改用自己的模型。</value></data>
   <data name="Fallback_Next_key" xml:space="preserve"><value>在“设置 › 模型”填入有效的 Key。</value></data>
+  <data name="Fallback_Next_key_live" xml:space="preserve"><value>在“设置 › 模型”填入有效的 Key，或在命令栏的“智能体”菜单把“实时视频”设为“关闭”。</value></data>
   <data name="Fallback_Next_model" xml:space="preserve"><value>在“设置 › 模型”检查模型名称。</value></data>
   <data name="Fallback_Next_busy" xml:space="preserve"><value>等一分钟再试，或在“设置 › 模型”换一个模型。</value></data>
   <data name="Fallback_Next_timeout" xml:space="preserve"><value>确认该服务正常后再试，或在“设置 › 模型”换一个模型。</value></data>
@@ -855,4 +856,5 @@
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用这个声音说话。也可以直接说「换成女声」「换成男声」或说出声音名称，比如「换成雪松」。试听免费；语音反馈每个任务约 0.3 积分。在线声音不可用时保持静默。</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>页面滚动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>窗口移动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
+  <data name="Agent_NeedsKey" xml:space="preserve"><value>需要 Key</value></data>
 </root>

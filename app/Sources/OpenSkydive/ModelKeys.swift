@@ -60,12 +60,13 @@ enum ModelKeys {
         delete(old)
     }
 
-    /// Adds OPENSKYDIVE_KEY_<NAME> for every provider in config.json that has a saved key.
+    /// Adds OPENSKYDIVE_KEY_<NAME> for every provider in config.json that has a saved key, and for the live video
+    /// services before config.json lists them: the Agent menu offers those, and marks one with no key (issue #246).
     static func add(to env: inout [String: String], config url: URL) {
         guard let data = try? Data(contentsOf: url),
-              let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let providers = root["providers"] as? [[String: Any]] else { return }
-        for name in providers.compactMap({ $0["name"] as? String }) {
+              let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        let providers = root["providers"] as? [[String: Any]] ?? []
+        for name in providers.compactMap({ $0["name"] as? String }) + LiveVideo.services.map(\.providerName) {
             if let key = read(name) { env[envVar(name)] = key }
         }
     }

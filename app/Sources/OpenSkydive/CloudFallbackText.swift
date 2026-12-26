@@ -12,6 +12,7 @@ enum CloudFallbackText {
         let f = fallback, reason = f?["reason"] as? String
         let from = f?["from"] as? String ?? String(ui: "The model")
         let hosted = f?["hosted"] as? Bool ?? false
+        let live = f?["live"] as? Bool ?? false // the user's own live video service (issue #246)
         var said: [String] = []
         var detail = answer
         if ok {
@@ -28,7 +29,7 @@ enum CloudFallbackText {
             if let reason {
                 said.append(failedLine(reason, from: from))
                 if refunded > 0 { said.append(String(ui: "\(number(refunded)) credits were refunded.")) }
-                said.append(nextStep(reason, hosted: hosted))
+                said.append(nextStep(reason, hosted: hosted, live: live))
                 if !hosted { said.append(String(ui: "The call that failed used your own key or service, so no OpenSkydive credits were charged for it.")) }
             } else if refunded > 0 {
                 said.append(String(ui: "This task could not be finished, and \(number(refunded)) credits were refunded."))
@@ -94,8 +95,12 @@ enum CloudFallbackText {
         }
     }
 
-    /// What the user can do next. A hosted model's own trouble (busy, timeout, network, error) only waits.
-    static func nextStep(_ reason: String, hosted: Bool) -> String {
+    /// What the user can do next. A hosted model's own trouble (busy, timeout, network, error) only waits. A key failure
+    /// of the user's own live video service also names the way back: Live video off in the Agent menu (issue #246).
+    static func nextStep(_ reason: String, hosted: Bool, live: Bool = false) -> String {
+        if reason == "key", live, !hosted {
+            return String(ui: "Paste a valid key under Settings › Model, or set Live video to Off in the command bar's Agent menu.")
+        }
         switch reason {
         case "quota": return String(ui: "Top up with that provider, or pick another model under Settings › Model.")
         case "credits": return String(ui: "Choose a bigger plan under Settings › Account, or use your own model under Settings › Model.")

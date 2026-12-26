@@ -940,6 +940,7 @@
 "Choose a bigger plan under Settings › Account, or use your own model under Settings › Model." = "在“设置 › 账号”升级套餐，或在“设置 › 模型”改用自己的模型。";
 "Choose a plan under Settings › Account, or use your own model under Settings › Model." = "在“设置 › 账号”选一个套餐，或在“设置 › 模型”改用自己的模型。";
 "Paste a valid key under Settings › Model." = "在“设置 › 模型”填入有效的 Key。";
+"Paste a valid key under Settings › Model, or set Live video to Off in the command bar's Agent menu." = "在“设置 › 模型”填入有效的 Key，或在命令栏的“智能体”菜单把“实时视频”设为“关闭”。";
 "Check the model name under Settings › Model." = "在“设置 › 模型”检查模型名称。";
 "Wait a minute and try again, or pick another model under Settings › Model." = "等一分钟再试，或在“设置 › 模型”换一个模型。";
 "Check that the service is up and try again, or pick another model under Settings › Model." = "确认该服务正常后再试，或在“设置 › 模型”换一个模型。";
@@ -1042,3 +1043,4 @@
 /* Screen board (BoardWatch): cleared because the page scrolled or the window moved. */
 "The page scrolled, so the writing was cleared. Say it again to redraw it." = "页面滚动了，屏幕上的书写已清除。再说一次即可重画。";
 "The window moved, so the writing was cleared. Say it again to redraw it." = "窗口移动了，屏幕上的书写已清除。再说一次即可重画。";
+"Needs key" = "需要 Key";
