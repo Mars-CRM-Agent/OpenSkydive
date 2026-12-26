@@ -64,10 +64,13 @@ export function aroundShapes(items, { look, words, said, own: bars = [], toX = (
   const underShape = (it) => {
     try { img ??= decodePng(look.png); } catch { return it; }
     const a = [fromX(it.from[0]), fromY(it.from[1])], b = [fromX(it.to[0]), fromY(it.to[1])], x = (a[0] + b[0]) / 2, top = Math.min(a[1], b[1]), flat = Math.abs(a[0] - b[0]) > 3 * Math.abs(a[1] - b[1]);
+    // Its middle first, then the rest of it: one drawn from the balloon's left edge to twice its width has its middle beside
+    // the balloon, and stayed that long (Windows, 2026-12-26).
     let shape = null;
-    for (let y = top - 4; !shape && y > top - 180; y -= 12) shape = thingAt(x, y);
+    for (const at of flat ? [x, x - (b[0] - a[0]) / 4, x + (b[0] - a[0]) / 4] : [x]) for (let y = top - 4; !shape && y > top - 180; y -= 12) shape = thingAt(at, y);
     if (!shape || print.some((p) => meets(p, shape))) return it;
-    const y = flat && top > shape.y + shape.h ? top : shape.y + shape.h + PAD, x0 = Math.min(shape.x, flat ? Math.min(a[0], b[0]) : shape.x), x1 = Math.max(shape.x + shape.w, flat ? Math.max(a[0], b[0]) : 0);
+    const y = flat && top > shape.y + shape.h ? top : shape.y + shape.h + PAD, r = shape.x + shape.w, over = 0.3 * shape.w;
+    const x0 = flat ? Math.max(shape.x - over, Math.min(shape.x, a[0], b[0])) : shape.x, x1 = flat ? Math.min(r + over, Math.max(r, a[0], b[0])) : r;
     return { ...it, type: "line", from: [toX(x0), toY(y)], to: [toX(x1), toY(y)] };
   };
   // An arrow to a thing comes from beside it. Given as one spot on a balloon's right edge, it got a tail on the left one and

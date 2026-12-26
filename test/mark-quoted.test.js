@@ -182,8 +182,9 @@ test("the printed words sent back alone are marked the way the request says", ()
 test("a note that touches its line's full stop moves off it; a colour hard to see on the page stays by its mark", async () => {
   const page = [["先把椅子倒过来放在毯子上", 280, 100], ["旧胶水要先刮干净", 280, 130], ["涂胶以后用夹子固定一夜", 280, 160]], said = "在屏幕上给旧胶水要先刮干净那句话旁边标注几个字，这里要注意。", end = 280 + 8 * 16;
   const at = async (text, rest = {}) => (await draw([{ type: "underline", text: "旧胶水要先刮干净" }, { type: "text", text, ...rest }], said, page, [[end + 4, 142]])).texts[0];
-  const touching = await at("这里要注意", { x: end + 5, y: 131 }), clear = await at("这里要注意", { x: end + 24, y: 131 });
+  const touching = await at("这里要注意", { x: end + 5, y: 131 }), close = await at("这里要注意", { x: end + 12, y: 131 }), clear = await at("这里要注意", { x: end + 24, y: 131 });
   assert.ok(touching.x >= end + 9 && touching.x < end + 32 && touching.y === 131, JSON.stringify([touching.x, touching.y]));
+  assert.ok(close.x > end + 12 && close.x < end + 32, `all but touching: ${close.x}`);
   assert.equal(clear.x, end + 24, "one that touches nothing stands");
   const orange = await at("这里要注意", { color: "orange" });
   assert.ok(orange.x < end + 100 && Math.abs(orange.y - 130) < 12, JSON.stringify([orange.x, orange.y]));

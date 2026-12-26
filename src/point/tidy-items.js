@@ -137,6 +137,8 @@ export function tidyItems(args, { said = "" } = {}) {
   list.forEach((raw, i) => {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return problems.push(`item ${i + 1} is not an object`);
     let it = placed(plain(raw));
+    // A stroke is 12 wide at most: a larger width is the thing's own. {w: 187, h: 68, width: 187} was drawn with a pen of 12, over the words it framed (Windows, 2026-12-26).
+    if (it.width > 12 && kindOf(it.type ?? it.shape ?? it.kind) !== "axes") { const { width, ...rest } = it; it = { ...rest, w: fin(it.w) ? it.w : width }; }
     const named = it.type ?? it.shape ?? it.kind, geometry = guess(it);
     const kind = kindOf(named) ?? geometry ?? (it.text == null ? kindOf(args.shape) : null);
     if (named != null && !kindOf(named) && !geometry && it.text == null) return problems.push(`item ${i + 1}: unknown type "${String(named).slice(0, 20)}" (use ${KINDS.join(", ")})`);

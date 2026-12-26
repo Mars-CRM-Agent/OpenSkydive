@@ -7,6 +7,7 @@ import { encodePng } from "../src/executor/native/png.js";
 import { forgetLook, readLook } from "../src/point/look.js";
 import { tidyItems } from "../src/point/tidy-items.js";
 import { markScreen } from "../src/point/mark.js";
+import { fitToAreas } from "../src/point/place.js";
 import { wrapLines } from "../src/point/place-note.js";
 import { textWidth } from "../src/point/board.js";
 
@@ -156,4 +157,21 @@ test("the pen's strokes given to an item are drawn, not sent back", () => {
   const line = one({ x: 211, y: 213, type: "freehand", shape: "underline", strokes: [[[211, 213], [361, 213]]] })[0];
   assert.deepEqual([line.type, line.from, line.to], ["underline", [211, 213], [361, 213]]);
   assert.equal(tidyItems({ items: [{ strokes: [] }] }).problems.length, 1, "strokes with nothing in them are still named");
+});
+
+test("a width past a pen's is the thing's own: the frame keeps the usual line", () => {
+  const one = (raw) => tidyItems({ items: [raw] }).items[0];
+  const both = one({ type: "rect", x: 205, y: 232, w: 187, h: 68, width: 187 }), only = one({ type: "rect", x: 205, y: 232, width: 187, h: 68 });
+  for (const it of [both, only]) assert.deepEqual([it.w, it.h, it.width], [187, 68, undefined]);
+  assert.deepEqual(one({ type: "underline", x: 60, y: 90, width: 200 }).to, [260, 90]);
+  assert.equal(one({ type: "rect", x: 205, y: 232, w: 187, h: 68, width: 4 }).width, 4, "a pen's width stands");
+});
+
+test("a short note for a mark is not set smaller where its area ends: it is placed by the mark", () => {
+  const l = { display: { x: 0, y: 0, width: 1280 }, image: { width: 1280 }, empty: [{ x: 0, y: 0, w: 1280, h: 720 }] }, text = (o) => ({ item: 0, x: 1190, y: 100, size: 20, lines: ["这里要注意"], ...o }), box = () => ({ item: 0, kind: "text", x: 1190, y: 100, w: 100, h: 26 });
+  const plainText = text(), note = text({ note: true });
+  fitToAreas(l, [plainText], [box()]);
+  assert.ok(plainText.size < 20);
+  assert.deepEqual(fitToAreas(l, [note], [box()]).over, [1]);
+  assert.equal(note.size, 20);
 });

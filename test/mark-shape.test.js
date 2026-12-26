@@ -93,6 +93,7 @@ test("a line under a thing is level and as wide as the thing; one that already i
   const line = (from, to) => { const it = fit({ type: "line", from, to }, { said: "在屏幕上给红色气球下面画一条线" }); return [...it.from, ...it.to]; };
   assert.deepEqual(line([341, 252], [343, 330]), [300, 257, 381, 257], "drawn down the string");
   assert.deepEqual(line([325, 330], [355, 330]), [300, 330, 381, 330], "a stub below it keeps its height");
+  assert.deepEqual(line([300, 260], [480, 260]).map(Math.round), [300, 260, 405, 260], "one twice as long, its middle beside the balloon, ends by it");
   assert.deepEqual(line([290, 270], [400, 270]), [290, 270, 400, 270]);
   assert.deepEqual(line([600, 300], [640, 300]), [600, 300, 640, 300], "nothing above it");
 });

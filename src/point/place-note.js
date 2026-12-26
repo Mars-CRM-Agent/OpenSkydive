@@ -94,12 +94,13 @@ const fromLine = (b, by, own) => Math.min(...[by, ...own].map((r) => gap(b, r)))
 
 const LOST = 1.6; // contrast under which a colour is as good as gone: orange on light grey (1.9) went off the window for it (macOS, 2026-12-26)
 
-// A note that only touches the print beside it (a line's full stop) moves the few points off it, along its line.
+// A note that touches the print beside it (a line's full stop), or all but does, moves the few points off it, along its line.
 function slide(look, t, b, others, area, k) {
-  if (!t.note || printShare(look, b, t) < 0.02) return false;
+  const share = (o) => Math.max(...[-5, 0, 5].map((d) => printShare(look, { ...o, x: o.x + d * k }, t)));
+  if (!t.note || share(b) < 0.02) return false;
   for (let d = 4; d <= 24; d += 4) for (const dx of [d * k, -d * k]) {
     const to = { ...b, x: b.x + dx };
-    if (printShare(look, to, t) > 0 || others.some((o) => gap(to, o) === 0) || (area && (to.x < area.x0 || to.x + to.w > area.x1))) continue;
+    if (share(to) > 0 || others.some((o) => gap(to, o) === 0) || (area && (to.x < area.x0 || to.x + to.w > area.x1))) continue;
     t.x = r1(t.x + dx); b.x += dx;
     return true;
   }
