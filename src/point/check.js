@@ -58,7 +58,7 @@ export function placementWarnings(look, boxes, texts) {
     if (b.kind !== "text") continue;
     const t = texts.find((x) => x.item === b.item);
     // An answer seated on its blank is where it belongs: told it "covers print", a planner moves it off (Mac, 2026-12-25).
-    if (t?.seated) continue;
+    if (t?.seated || t?.plate) continue; // on a plate of its own, by its mark (place-note.js)
     const share = printShare(look, b, t);
     if (share > limitOf(t)) {
       out.push(`item ${b.item + 1} (text "${(t?.lines[0] ?? "").slice(0, 24)}") covers print (${Math.round(share * 100)}% of its box): move it next to the print or into an empty area`);

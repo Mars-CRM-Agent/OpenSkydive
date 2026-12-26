@@ -93,7 +93,12 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    right first (`tidy-items.js`: `shape` for `type`, a rect given as `from` and `to`, a `label` on a box, which becomes
    words beside it). An item that still cannot be drawn sends the whole call back: part of a drawing is never shown as all
    of it. A `rect`, `line` or `arrow` takes `text` as well (`snap-marks.js`), and a note without `x` and `y`, or one that
-   covers print, is broken into lines in the nearest free space (`place-note.js`).
+   covers print, is broken into lines in the nearest free space (`place-note.js`). A page
+   with no free space at all: the words go on a plate right by their mark, never over the marked words.
+   **Legibility** (`src/point/legible.js`) comes last, measured on the page's own pixels under each mark: text keeps a
+   contrast of at least 4.5:1 (7:1 on a dark page) and a line 3:1, by a darker or lighter tone of the asked colour, one
+   tone for a mark and its words. On a photo or a pattern the text gets a plate and the line a casing. Marks on a page
+   are at least 3.4 points wide and sentences 16 points high where there is room.
 
    A run of the built-in agent ends as done only when this holds: something was drawn if its answer says so, the words
    the user asked for are drawn too ("标注并分析"), and none of them is reported over print. It is told once what is

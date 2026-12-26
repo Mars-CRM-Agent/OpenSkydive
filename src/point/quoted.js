@@ -121,7 +121,7 @@ function onQuoted(items, text, at, said) {
   const b = at(text);
   if (!b) return items;
   // The words alone were sent back for the mark they are about, a model's turn each time (macOS, 2026-12-26).
-  return [{ ...notes[0], type: "text", x: b.x + b.w, y: b.y, free: true, note: true }, ...(text && wantsStroke(said) ? [markOf(kind ?? "underline", text, b, notes[0].color ? { color: notes[0].color } : {})] : [])];
+  return [{ ...notes[0], type: "text", x: b.x + b.w, y: b.y, free: true, note: true, about: b }, ...(text && wantsStroke(said) ? [markOf(kind ?? "underline", text, b, notes[0].color ? { color: notes[0].color } : {})] : [])];
 }
 
 // A box drawn as one stroke is that box: it stayed a small frame beside the message it was about (macOS, 2026-12-26).

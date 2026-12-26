@@ -227,3 +227,10 @@ test("an arrow that comes from its note stops at the edge of the words", async (
   const shaft = b.paths.find((p) => p.pts.length === 2), t = b.texts[0], right = Math.max(...shaft.pts.map((p) => p[0]));
   assert.ok(right < t.x && right > t.x - 20 && Math.min(...shaft.pts.map((p) => p[0])) < 210, JSON.stringify([shaft.pts, t.x]));
 });
+
+test("a note too tall for the rows is set at a sentence's size at the end of its line, not far off", async () => {
+  const wide = "先把椅子倒过来放在毯子上用手检查每一处接口再看榫头有没有松动最后擦干净", page = [36, 68, 100, 162, 194, 226].map((y) => [wide, 64, y]).concat([["旧胶水要先刮干净", 64, 133]]);
+  const b = await draw([{ type: "underline", text: "旧胶水要先刮干净" }, { type: "text", text: "这里要注意", x: 700, y: 400, size: 33 }], "在屏幕上给旧胶水要先刮干净那句话旁边标注几个字，这里要注意。", page), t = b.texts[0];
+  assert.ok(t.size >= 14 && t.size <= 16, `size ${t.size}`);
+  assert.ok(t.y + t.size > 133 && t.y < 156 && t.x < 64 + 8 * 16 + 40, JSON.stringify([t.x, t.y]));
+});
