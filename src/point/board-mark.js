@@ -5,7 +5,7 @@
 // another window is in front and drop them when it scrolls or moves (PointMarks.swift, BoardOverlay.cs).
 import { randomUUID } from "node:crypto";
 import { buildBoard, bounds, spaceOf, textCorners } from "./board.js";
-import { bgAt, inkShare, nudgeTexts, placementWarnings } from "./check.js";
+import { bgAt, inkShare, nudgeTexts, placementWarnings, printShare } from "./check.js";
 import { keepInArea, dropCutAnswers, cutQuestions, dropStrayAnswers } from "./keep-in.js";
 import { blanksOf, fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separateLabels, snapUnderlines } from "./place.js";
 import { lineBoxes, placeByQuestion, withoutPrintedStrokes } from "./place-question.js";
@@ -122,7 +122,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   // A note moved off the print above went to the nearest free spot, right of the title (macOS, 2026-12-26): it is placed by its mark.
   const notesLaid = layNotes(look, texts, boxes, paths, items, { over: [...fit.over, ...moved.filter((n) => items[n - 1]?.note)], area, print: words ? lineBoxes(words, look).map((b) => ({ x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 })) : null });
   moved.push(...notesLaid.placed);
-  if (look) tailsOffNotes(paths, texts, items, (t) => bounds(textCorners(t)), look.dpi);
+  if (look) tailsOffNotes(paths, texts, items, (t) => bounds(textCorners(t)), look.dpi, inFigure);
   const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
   const lw = lk?.window, anchor = lw ? { id: lw.id, pid: lw.pid, x: lw.x, y: lw.y, width: lw.width, height: lw.height } : null;
   // The page's printed lines inside the window, [x0, y0, x1, y1]: the result card keeps off them as well as off the
@@ -219,9 +219,12 @@ function fitsOn(look) {
   if (!look?.grid) return () => true;
   const lum = (x, y) => parseInt(bgAt(look, x, y).slice(1, 3), 16);
   const box = (b) => ({ x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 });
-  return (b, was) => {
+  const fits = (b, was) => {
     const bg = lum((was.x0 + was.x1) / 2, (was.y0 + was.y1) / 2);
     const spots = [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1], [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]];
     return spots.every(([x, y]) => Math.abs(lum(x, y) - bg) < 60) && inkShare(look, box(b)) <= Math.max(0.05, inkShare(look, box(was)) + 0.02);
   };
+  // Working is long: the few words of a printed line under one of its rows are little of its whole box (macOS, 2026-12-26).
+  const share = (t) => printShare(look, bounds(textCorners(t)), t);
+  return Object.assign(fits, { covers: (t, was) => share(t) > Math.max(0.1, share(was)) });
 }

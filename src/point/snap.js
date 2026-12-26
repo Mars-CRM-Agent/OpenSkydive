@@ -7,7 +7,7 @@
 //   the printed line it was drawn on, from the first to the last word it covers.
 // Items on axes, and circles far from any word, keep their coordinates.
 import { simplified } from "./hant.js";
-import { emptyBrackets, gridBrackets } from "./snap-bracket.js";
+import { bracketSpot } from "./snap-bracket.js";
 import { figureCorners, namesCorner } from "./figure-letters.js";
 import { findLoose } from "./snap-loose.js";
 import { findApprox, mergeUnderlines, rowBoxes, wholeSentence } from "./snap-sentence.js";
@@ -205,7 +205,7 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       const bx = fromItem(it.x) + size * 0.3, by = fromItemY(it.y) + size * 0.6, reach = Math.max(160, size * 8);
       // The brackets the words give, then their own ink: the words' line is as tall as a stacked fraction on it, so a
       // letter sized and centred from it came out large and on ")" (Mac m23, 2026-12-25).
-      const ob = emptyBrackets(lines, bx, by, reach), gb = gridBrackets(grid, ob?.x ?? bx, ob?.y ?? by, ob ? Math.max(40, ob.h * 1.5) : reach);
+      const { ob, gb } = bracketSpot(lines, grid, bx, by, reach);
       const at = gb ?? ob;
       if (at) {
         // As tall as the brackets and no wider than the gap between them (a capital is about 0.65 of its size wide).

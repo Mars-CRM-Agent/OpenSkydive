@@ -42,10 +42,11 @@ export function arrowTo(hit, { tail = null, at = null, print = [], win = null, o
 /**
  * An arrow's tail stops at the edge of a note: it ran through the first letters of the words it came from (macOS,
  * 2026-12-26). paths, texts: what is drawn, on the screen; boxOf(text): its box there. The tip stays where it is.
+ * figure: items of a figure, whose arrow is the figure's own and not a note's (labels.js moves the whole of it).
  */
-export function tailsOffNotes(paths, texts, items, boxOf, k = 1) {
+export function tailsOffNotes(paths, texts, items, boxOf, k = 1, figure = new Set()) {
   for (const p of paths) {
-    if (items[p.item]?.type !== "arrow" || items[p.item].on === "axes" || p.pts.length !== 2 || p.fill) continue;
+    if (items[p.item]?.type !== "arrow" || items[p.item].on === "axes" || figure.has(p.item) || p.pts.length !== 2 || p.fill) continue;
     const [tail, tip] = p.pts, len = Math.hypot(tip[0] - tail[0], tip[1] - tail[1]);
     for (const t of texts) {
       if (t.item === p.item || t.q != null) continue;

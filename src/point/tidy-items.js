@@ -31,6 +31,11 @@ function plain(raw) {
     if (fin(out[k]?.x) && fin(out[k]?.y)) out[k] = [out[k].x, out[k].y];
   }
   if (Array.isArray(out.points)) out.points = out.points.map((p) => (fin(p?.x) && fin(p?.y) ? [p.x, p.y] : p));
+  // A named spot, {point: [x, y], label} or {type: "point", text: "t = 1 s"}: the words were dropped and dots stood alone (macOS, 2026-12-26).
+  const spot = pair(out.point) ? out.point : fin(out.point?.x) && fin(out.point?.y) ? [out.point.x, out.point.y] : null;
+  if (spot && !fin(out.x) && (out.type ?? "point") === "point") { delete out.point; Object.assign(out, { type: "point", x: spot[0], y: spot[1] }); }
+  if (out.type == null && out.open === true && out.text == null && fin(out.x) && fin(out.y)) out.type = "point";
+  if (["point", "arc", "angle"].includes(out.type) && out.label == null && typeof out.text === "string") { out.label = out.text; delete out.text; }
   if (!pair(out.from) && fin(out.x1) && fin(out.y1)) out.from = [out.x1, out.y1];
   if (!pair(out.to) && fin(out.x2) && fin(out.y2)) out.to = [out.x2, out.y2];
   return out;
