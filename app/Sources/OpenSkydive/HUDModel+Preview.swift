@@ -2,10 +2,13 @@
 import AppKit
 
 extension HUDModel {
-    func previewListening() {
+    /// `--show listening` (the words being heard), `listening-empty` (the prompt and the language) or `listening-flow`
+    /// (a take from start to end, HUDModel+PreviewFlow). `--preview-level <0…1>` holds the mic level the glow follows.
+    func previewListening(_ state: String = "listening") {
+        if state == "listening-flow" { return startListeningFlow() }
         isListening = true
-        text = String(ui: "Open Calculator and add 12 and 44")
-        levels = [0.35, 0.8, 0.55, 0.95, 0.45]
+        text = state == "listening-empty" ? "" : String(ui: "Open Calculator and add 12 and 44")
+        levels = [0.35, 0.8, 0.55, 0.95, Self.launchValue("--preview-level").flatMap { Double($0) }.map { CGFloat($0) } ?? 0.45]
     }
 
     func previewRunning() {
@@ -88,7 +91,7 @@ extension HUDModel {
         }
     }
 
-    private static func launchValue(_ name: String) -> String? {
+    static func launchValue(_ name: String) -> String? {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
         return args[i + 1]
