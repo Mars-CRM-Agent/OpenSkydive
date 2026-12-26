@@ -65,8 +65,11 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   args.items = keepAnswers(args.items, words, state);
   args.items = quotedItems(args.items, { said: state?.said, lines: words, win: look?.windowImg, toX: inPicture.toX, toY: inPicture.toY });
   const marks = snapMarks(args.items, words, { ...inPicture, kind: kindOf(args.shape) });
+  // A box given as one spot on a balloon goes round it (shape-box.js); sent back, it cost a turn (macOS, 2026-12-26).
+  const around = (items) => aroundShapes(items, { look, words, said: state?.said, ...inPicture });
+  marks.lost = marks.lost.filter((i) => !(marks.items[i].type === "rect" && around([marks.items[i]])[0].w > 0));
   if (marks.lost.length && aimed.back && !(aimed.refused > 0)) return refuse(await aimed.back(`${marks.lost.map((i) => `item ${i + 1} (${args.items[i].type}${args.items[i].text ? ` "${String(args.items[i].text).slice(0, 24)}"` : ""})`).join(", ")} was not found as printed on the screen.`));
-  args.items = aroundShapes(marks.items, { look, words, said: state?.said, ...inPicture });
+  args.items = around(marks.items);
   const hand = handGraph(args.items);
   if (hand) return `error: nothing was drawn: ${hand}`;
   const graph = graphNotes(args.items);

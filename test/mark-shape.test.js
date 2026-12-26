@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { encodePng } from "../src/executor/native/png.js";
 import { quotedItems } from "../src/point/quoted.js";
+import { readLook } from "../src/point/look.js";
+import { markScreen } from "../src/point/mark.js";
 import { relocateTexts } from "../src/point/place.js";
 import { aroundShapes } from "../src/point/shape-box.js";
 
@@ -23,6 +25,19 @@ test("a box that cuts through the thing takes the whole of it in", () => {
   assert.deepEqual(fit(roomy), roomy, "one that holds it stands");
   const tight = fit({ type: "rect", x: 298, y: 150, w: 100, h: 130 });
   assert.ok(holds(tight, 3) && tight.x + tight.w === 398 && tight.y + tight.h === 280, "a side on its very edge moves off it, the others stay: " + JSON.stringify(tight));
+});
+
+test("a box given as one spot on the thing is drawn at once; one on nothing goes back for a picture", async () => {
+  const take = async () => ({ display: { x: 0, y: 0, width: W, height: H }, dpi: 1, window: { id: 5, pid: 9, owner: "Pictures", title: "", x: 0, y: 0, width: W, height: H }, png: look.png }), ocr = async () => [];
+  const call = async (item) => {
+    const { look: seen } = await readLook({ take, ocr }), events = [];
+    const r = await markScreen({ args: { items: [item], label: "红色气球" }, emit: (e) => events.push(e), take, picture: { kind: "look", look: seen }, state: { refused: 0, fixes: 0, said: SAID } });
+    return { text: r.text ?? r, path: events[0]?.board?.paths[0]?.pts };
+  };
+  const { text, path } = await call({ type: "box", x: 338, y: 205 }), xs = path?.map((p) => p[0]), ys = path?.map((p) => p[1]);
+  assert.match(text, /^ok/);
+  assert.ok(holds({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }, 3), JSON.stringify(path));
+  assert.match((await call({ type: "box", x: 700, y: 60 })).text, /was not found as printed/);
 });
 
 test("a ring without a radius, or too small, goes round it: on a 0-1000 grid as well", () => {
