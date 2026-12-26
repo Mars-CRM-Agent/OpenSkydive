@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { ChatBrain } from "./chat.js";
-import { RealtimeBrain } from "./realtime.js";
+import { RealtimeBrain, liveUsage } from "./realtime.js";
 import { DoubaoBrain } from "./doubao.js";
 import { agentSettings, plannerConfig, systemPrompt, AgentMemory, saveAgentSettings } from "./settings.js";
 import { Threads } from "./thread.js";
@@ -115,7 +115,8 @@ export class RunManager {
     if (p.realtime) {
       if (!(settings.realtime ?? this.rt.cfg.agent?.realtime)) throw new Error(`provider "${p.name}" is a realtime brain; enable agent.realtime in the config first`);
       const b = p.realtime === "doubao" ? new DoubaoBrain({ ...p, speech: settings.voice }) : new RealtimeBrain({ ...p, speech: settings.voice });
-      return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v), onOpen: () => this.rt.log?.(`agent live: session opened on ${p.model ?? p.name}`) }); // its own voice is the spoken feedback
+      // its own voice is the spoken feedback; each generation's token use is logged by modality (no content)
+      return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v), onOpen: () => this.rt.log?.(`agent live: session opened on ${p.model ?? p.name}`), onUsage: (u, n) => this.rt.log?.(`agent live: generation ${n} ${liveUsage(u)}`), onTrace: (t) => this.rt.log?.(`agent live: ${t}`) });
     }
     return new ChatBrain(plannerConfig(p, settings));
   }

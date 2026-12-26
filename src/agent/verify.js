@@ -26,6 +26,7 @@ import { webStuck, WEB_PUSH, LOOK_AGAIN } from "./webcheck.js";
 import { isNativeTool } from "./native-tools/index.js";
 import { makes, RepeatCheck } from "./repeat.js";
 import { EarlyCheck } from "./early-check.js";
+import { leadApp, beyondLead } from "./early.js";
 import { Ledger } from "./ledger.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
@@ -44,6 +45,10 @@ export const ACT_FIRST = (apps) => `You opened or looked at ${apps} but have not
   "show the answer: what it showed before you acted may be left from an earlier task. Then observe it and answer only from what " +
   "it shows after your own steps; never give a result from your own knowledge or arithmetic. If the request only asked to open it or to read " +
   "something from it, answer from what you observed.";
+// The user only asked to open an app ("打开计算器", "Open Notes"): opening it is the whole task. ACT_FIRST there sent a
+// live planner on to do something in the app anyway: after it, runs clicked "new note" and typed one into Notes
+// (Mac, 2026-12-25, both "Open Notes" runs with tool logs).
+export const openOnly = (said = []) => said.length > 0 && said.every((t) => { const l = leadApp(t); return !!l && !beyondLead(t, l.said); });
 export const LOOK_FIRST = "You have not looked at any app in this run, so you cannot know that. What stopped an earlier task may be gone: " +
   "observe the app the request is about (screenshot true), then continue the task or say what you saw.";
 
@@ -122,7 +127,7 @@ export class Verifier {
     if (again) return again;
     const early = this.enabled ? this.early.review(this.calls, judge?.said ?? this.said() ?? []) : null;
     if (early) return early;
-    if (this.enabled && this.actFirst && !this.acted && !this.actAsked && this.opened.size) {
+    if (this.enabled && this.actFirst && !this.acted && !this.actAsked && this.opened.size && !openOnly(judge?.said ?? this.said() ?? [])) {
       this.actAsked = true;
       return { push: ACT_FIRST([...this.opened.values()].map((a) => `"${a}"`).join(", ")) };
     }

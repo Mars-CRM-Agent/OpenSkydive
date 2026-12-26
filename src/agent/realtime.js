@@ -89,6 +89,7 @@ export class RealtimeBrain {
     if (!u) return;
     const image = (u.promptTokensDetails ?? []).filter((d) => /IMAGE|VIDEO/.test(d.modality)).reduce((n, d) => n + (d.tokenCount ?? 0), 0);
     Object.assign(this.usage, { prompt: this.usage.prompt + (u.promptTokenCount ?? 0), response: this.usage.response + (u.responseTokenCount ?? 0), image: this.usage.image + image, turns: this.usage.turns + 1 });
+    this.onUsage?.(u, this.usage.turns);
   }
 
   // One video frame (base64 JPEG or PNG) into the open session; false while there is none.
@@ -173,6 +174,7 @@ export class RealtimeBrain {
     if (parts.length && this.frameAt) { parts.push({ inlineData: this.frame }); this.frameAt = null; }
     if (responses.length) this.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
     if (parts.length) this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts }], turnComplete: true } }));
+    if (process.env.OPENSKYDIVE_LIVE_TRACE === "1") this.onTrace?.(`sent ${responses.length} tool responses, user turn: ${JSON.stringify(parts.map((p) => p.text ?? "[frame]")).slice(0, 600)}`);
     let out = "";
     let firstTokenMs = null;
     const calls = [];
@@ -205,6 +207,8 @@ export class RealtimeBrain {
         if (v.closed) return end(null, closeError(this.name, v.closed));
         arm();
         const sc = v.serverContent;
+        // OPENSKYDIVE_LIVE_TRACE=1 (benches only): what Live says it heard and what it said, to find where a turn's words came from.
+        if (process.env.OPENSKYDIVE_LIVE_TRACE === "1" && (sc?.inputTranscription?.text || sc?.outputTranscription?.text)) this.onTrace?.(sc.inputTranscription?.text ? `heard "${sc.inputTranscription.text}"` : `said "${sc.outputTranscription.text}"`);
         const delta = (sc?.modelTurn?.parts ?? []).map((p) => p.text ?? "").join("") + (sc?.outputTranscription?.text ?? "");
         if (delta) { firstTokenMs ??= Date.now() - t0; out += delta; onText?.(delta); }
         for (const fc of v.toolCall?.functionCalls ?? []) {
@@ -238,6 +242,13 @@ export const AUDIO_MIME = "audio/pcm;rate=16000";
 export const SILENCE_MS = 500;
 
 export const NUDGE = "(Continue with the task.)";
+
+// One generation's usageMetadata as a log phrase: "in 12034 (TEXT 9800, IMAGE 1200, AUDIO 1034) out 210 (AUDIO 180, TEXT 30)".
+export function liveUsage(u) {
+  const parts = (list) => (list ?? []).map((d) => `${d.modality} ${d.tokenCount ?? 0}`).join(", ");
+  const side = (n, list) => `${n ?? 0}${list?.length ? ` (${parts(list)})` : ""}`;
+  return `in ${side(u.promptTokenCount, u.promptTokensDetails)} out ${side(u.responseTokenCount, u.responseTokensDetails)}${u.cachedContentTokenCount ? ` cached ${u.cachedContentTokenCount}` : ""}${u.thoughtsTokenCount ? ` thoughts ${u.thoughtsTokenCount}` : ""}${u.toolUsePromptTokenCount ? ` tool ${u.toolUsePromptTokenCount}` : ""}`;
+}
 
 export const VIDEO_TURN = "(Tool results are in; the live video shows the app as it is now. Continue.)";
 
