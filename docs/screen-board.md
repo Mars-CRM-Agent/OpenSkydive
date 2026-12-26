@@ -147,11 +147,14 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    or a row of places that cannot be read goes back to the planner, twice at most (`hand-drawn.js`). Any other figure
    drawn by hand beside working of three lines or more keeps its strokes and is placed and sized as one block
    (`sketch.js`). A line with a formula breaks after a comma, before the formula or before a later equals sign
-   (`set-line.js`); blank lines between steps are half a line. Data without a `type` is known by its fields: points
+   (`set-line.js`); a break the planner put inside a sentence or before a unit is undone, and blank lines between steps are
+   half a line. Data without a `type` is known by its fields: points
    with named axes are a graph, `stops` a track. Places on the way up or down given as times go back once, since they
    would stand equally far apart.
    An answer to a printed choice question goes in its brackets as the letter, however it was given: a ring round the
-   choice, the choice's own words, or the last line of the working (`choice-answer.js`). Working for the only question
+   choice, the choice's own words, the letter at a rough spot, or the last line of the working (`choice-answer.js`).
+   Brackets recognition read nothing of are found by their ink, between the question and its choices (`inkPair` in
+   `snap-bracket.js`; Windows reads no word on a line that holds only an empty pair). Working for the only question
    on the page that answers none of its choices goes back once.
    A request starts on a clean screen: the run clears earlier writing before its look, so the picture never shows
    the last answers as part of the page; a call that repeats most of the last call's words replaces that board.
@@ -197,7 +200,8 @@ of 2026-12-23 (a 6-point scroll and a further 14 points on the Mac; 10 units and
   displays, the 0-1000 grid, which words offer the board), `test/board-place.test.js` (the look, empty areas,
   placement fixes, one fix request per look, events, the MCP image result, "擦掉" with no model turn),
   `test/board-figure.test.js` (figures to scale, arcs through both ends, labels and axes kept clear), `test/board-lay-out.test.js` (graphs and
-  tracks by value, nothing over print, the toolbar or our own windows).
+  tracks by value, nothing over print, the toolbar or our own windows), `test/board-choice-answer.test.js` and
+  `test/board-answer-windows.test.js` (choices, brackets and data as live planners sent them).
 - Figure check (`src/point/figure-check.js`, `node bench/board/figure-check.js <session dir> [take...]`): each
   live take's final board against the planner's items: a figure drawn out of proportion (its corner-to-corner
   distances off by more than 3 %), an arc that ends away from the corner it was given, and a label touching a
