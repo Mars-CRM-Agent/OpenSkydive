@@ -77,7 +77,7 @@ struct HUDView: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 if let caption { Text(caption).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary) }
-                TextField(text: $model.text, prompt: IdleBar.style == .none ? Text(placeholder) : Text("")) { EmptyView() }
+                TextField(text: $model.text, prompt: Text("")) { EmptyView() }
                     .textFieldStyle(.plain)
                     .font(.system(size: 17, weight: .medium))
                     .focused($focused)
@@ -85,7 +85,7 @@ struct HUDView: View {
                     // AppKit draws a field's own placeholder in its system grey whatever the prompt's style, so the
                     // readable one is a label behind the empty field.
                     .background(alignment: .leading) {
-                        if IdleBar.style != .none, model.text.isEmpty {
+                        if model.text.isEmpty {
                             Text(placeholder).font(.system(size: 17, weight: .medium))
                                 .foregroundStyle(Color.white.opacity(IdleBar.placeholder))
                                 .lineLimit(1).allowsHitTesting(false)
