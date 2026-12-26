@@ -19,7 +19,8 @@ export const CASES = {
   fail: { say: ["打开星河绘图这个应用。"], at: [0],
     ok: (r) => !opened(r) && /没|未|无法|不能|找不到|不存在|not/u.test(spokenAll(r)) },
   interrupt: { say: ["介绍一下计算器这个应用都能做什么。", "好了，换个事，在计算器里算一下六乘以七。"], at: [0, 9],
-    heard: ["在计算器里算一下6乘以7"], ok: (r) => r.tasks.some((t) => t.ok && /六乘以七|6乘以7|6×7|6\*7/u.test(t.instruction ?? "")) },
+    // The second sentence may run as its own task or be steered into the first one; either way 42 must be said.
+    heard: ["在计算器里算一下6乘以7"], ok: (r) => r.tasks.some((t) => t.ok) && /42|四十二/u.test(spokenAll(r)) },
   speaker: { say: ["打开计算器。", "在计算器里算一下九乘以九。", "把计算器清零。"], at: [0, 12, 24], speaker: true,
     heard: ["在计算器里算一下9乘以9"], ok: (r) => r.tasks.length >= 3 && r.tasks.every((t) => t.ok) },
 };
