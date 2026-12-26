@@ -95,11 +95,14 @@ test("Windows: a window is maximized and put back by asking it, and only what is
 
 test("an app full on another Space is gone to before it leaves full screen, and is never called out of it unseen", async () => {
   const [orca] = APPS(), change = [{ kind: "full", key: "ctrl+cmd+f", app: orca }];
-  const mac = ({ seen = false, shows = true, full = true }) => {
-    const did = [], s = () => ({ running: true, windows: seen ? 1 : 0, full: seen && full });
-    return { did, deps: { os: "darwin", state: async () => s(), showApp: async () => { did.push("show"); seen ||= shows; return { ok: shows }; }, leave: async () => { if (!s().full) return false; did.push("leave"); full = false; return true; } } };
+  const mac = ({ seen = false, shows = true, full = true, slow = 0 }) => {
+    const did = [], c = clock(); let from = seen ? 0 : Infinity;
+    const s = () => { const on = c.now() >= from; return { running: true, windows: on ? 1 : 0, full: on && full }; };
+    return { did, deps: { os: "darwin", ...c, state: async () => s(), showApp: async () => { did.push("show"); if (shows) from = c.now() + slow; return { ok: shows }; }, leave: async () => { if (!s().full) return false; did.push("leave"); full = false; return true; } } };
   };
   const away = mac({}); assert.match((await undoChanges(change, away.deps))[0], /is out of full screen/); assert.deepEqual(away.did, ["show", "leave"]);
+  const slow = mac({ slow: 1500 }); assert.match((await undoChanges(change, slow.deps))[0], /is out of full screen/, "its window is listed only after the switch"); assert.deepEqual(slow.did, ["show", "leave"]);
+  assert.deepEqual(await undoChanges(change, mac({ slow: 60_000 }).deps), [], "never listed: nothing is claimed");
   const here = mac({ seen: true }); await undoChanges(change, here.deps); assert.deepEqual(here.did, ["leave"], "no switch when its window is here");
   assert.deepEqual(await undoChanges(change, mac({ shows: false }).deps), [], "not reached: nothing is claimed");
   const plain = mac({ seen: true, full: false }); assert.match((await undoChanges(change, plain.deps))[0], /is not in full screen/); assert.deepEqual(plain.did, []);
