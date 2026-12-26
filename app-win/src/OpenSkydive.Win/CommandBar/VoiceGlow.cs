@@ -32,6 +32,15 @@ public sealed partial class VoiceGlow : Grid
     double lastRenderTime;
     bool reducedMotion;
     bool hooked;
+    TextBlock[] shielded = [];
+    float[] shieldShown = [];
+    double lastShieldTime;
+
+    /// <summary>
+    /// Text drawn over the glow: behind it the glow dims in a soft band as far as the words need to keep 4.5:1 over the
+    /// glass (<see cref="GlowShield"/>), easing in and out with them, so a bright lobe never washes them out.
+    /// </summary>
+    public void Shield(params TextBlock[] texts) => shielded = texts;
 
     public VoiceGlow()
     {
@@ -88,6 +97,29 @@ public sealed partial class VoiceGlow : Grid
         if (frame.Presence > 0.002) canvas.Invalidate();
     }
 
+    void ShieldText(double w, double h)
+    {
+        double sx = w / renderer.BufferWidth, sy = h / renderer.BufferHeight;
+        int n = renderer.BufferWidth * renderer.BufferHeight;
+        if (shieldShown.Length != n) shieldShown = new float[n];
+        double now = clock.Elapsed.TotalSeconds, dt = Math.Clamp(now - lastShieldTime, 0, 0.25);
+        lastShieldTime = now;
+        Span<GlowShield.Box> boxes = stackalloc GlowShield.Box[shielded.Length];
+        int count = 0;
+        foreach (var text in shielded)
+        {
+            if (text.Visibility != Visibility.Visible || text.ActualWidth <= 0 || string.IsNullOrEmpty(text.Text)) continue;
+            if (text.Foreground is not SolidColorBrush ink) continue;
+            Rect box;
+            try { box = text.TransformToVisual(this).TransformBounds(new Rect(0, 0, text.ActualWidth, text.ActualHeight)); }
+            catch (ArgumentException) { continue; } // not in the same tree yet
+            boxes[count++] = new GlowShield.Box(box.Left, box.Top, box.Right, box.Bottom,
+                BarInk.MaxBackdropGrey(ink.Color, GlowShield.TargetRatio));
+        }
+        GlowShield.Apply(renderer.Bytes, renderer.BufferWidth, renderer.BufferHeight, sx, sy, boxes[..count],
+            LiquidGlassLook.ReadableGrey, shieldShown, dt);
+    }
+
     void OnCreateResources(CanvasControl sender, CanvasCreateResourcesEventArgs args)
     {
         // A new device invalidates the bitmap; it is recreated on the next draw.
@@ -101,6 +133,7 @@ public sealed partial class VoiceGlow : Grid
         if (w <= 0 || h <= 0 || frame.Presence <= 0.002) return;
 
         renderer.Render(frame, w, h);
+        ShieldText(w, h);
         CanvasBitmap? image = bitmap;
         if (image == null || renderer.Resized)
         {
