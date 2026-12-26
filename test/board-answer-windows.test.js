@@ -54,6 +54,7 @@ test("the planner's own line breaks inside a sentence or before a unit are undon
 test("escaped thin spaces and times signs between letters read as written by hand", () => {
   assert.equal(mathText("t = 4\\\\,\\\\mathrm{s}"), "t = 4 s");
   assert.equal(mathText("x = v0*t1 + 2*3"), "x = v0·t1 + 2×3");
+  assert.equal(mathText("d = 20 m/s * 0.5 s, 400 / (2 * -5)"), "d = 20 m/s × 0.5 s, 400 / (2×-5)");
   assert.equal(mathText("**重点** a"), "**重点** a");
 });
 
