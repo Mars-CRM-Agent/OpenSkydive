@@ -1,6 +1,7 @@
 // Process helpers for the comparison-video harness. Every helper returns a promise; osascript
 // readbacks reuse bench/compare/osa.js so their failures read the same as the benchmark's.
 import { execFile } from "node:child_process";
+import { selfInput } from "../../../src/self-input.js";
 export { applescript, jxa, asq } from "../../compare/osa.js";
 
 export const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -30,5 +31,6 @@ export async function until(check, { timeout = 10000, every = 200 } = {}) {
 }
 
 // The keyboard and pointer go through cliclick (https://github.com/BlueM/cliclick); it posts
-// ordinary HID events, so only call it after the target has been verified.
-export const cliclick = (...cmds) => run("cliclick", ["-w", "30", ...cmds], { timeout: 60000 });
+// ordinary HID events, so only call it after the target has been verified. Each call is entered in
+// the own-input record (src/self-input.js) so the presence gate does not take it for a person.
+export const cliclick = (...cmds) => selfInput("cliclick", () => run("cliclick", ["-w", "30", ...cmds], { timeout: 60000 }));

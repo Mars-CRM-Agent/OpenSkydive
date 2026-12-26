@@ -20,19 +20,19 @@ import { resolveStep } from "../step.js";
 import { stepNote } from "../action-result.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../config.js";
 import { RealtimeBrain } from "./realtime.js";
-import { videoFor } from "./video.js";
+import { videoFor } from "./video.js"; import { CLOCK_TYPED, typesClock } from "./frame-clock.js";
 import { Thread, withContext, ASK_LEAD } from "./thread.js";
 import { limitsFor, shrinkOn413 } from "./projection.js";
 import { Shots, quotesPixels } from "./shots.js";
 import { Verifier, highRiskStop, judgeOf, notDoneClaim, withBrowserNotice } from "./verify.js";
 import { record } from "./record.js";
-import { Budget, wrapUp } from "./budget.js";
+import { Budget, pauseRun } from "./budget.js"; import { settleAnswer, steeredOut } from "./settle.js";
 import { observeApp } from "../screentext.js";
 import { laneOf } from "../tools.js";
 import { inlineMath } from "../point/mathtext.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
-import { showOpened } from "./front.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js"; import { bindScope } from "../executor/native/bind.js"; import { failureLine } from "./faildiag.js";
+import { showOpened } from "./front.js"; import { asRun, paymentStop, declinedNote } from "../consent/index.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js"; import { bindScope } from "../executor/native/bind.js"; import { failureLine } from "./faildiag.js";
 
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
 const KEEP = { reset: false }, OWNER = "openskydive:agent", STOPPED = "(Stopped by the user before finishing.)";
@@ -76,7 +76,8 @@ export class AgentRun {
   // Start once `after` (the previous run on this thread) has settled: the log is touched by one
   // run at a time.
   start(after) {
-    this.done = (async () => { if (after) await after.catch(() => {}); return this.loop(); })()
+    const resume = (e) => (steeredOut(this, e) ? this.turns().catch(resume) : Promise.reject(e)); // a steer is never the run's error
+    this.done = (async () => { if (after) await after.catch(() => {}); return this.loop(); })().catch(resume)
       // A hosted live session refused for its plan (realtime.js closeError) ends like any task without a plan.
       .catch((e) => { if (e.code === "no_plan" || e.code === "free_used") this.code = e.code; return this.finish(false, e.code === "free_used" ? e.message : `Error: ${e.message}`, "error", e.message); })
       .then(async (r) => { await this.settled; return r; }); // the final event, with the server's receipts, is out
@@ -86,8 +87,8 @@ export class AgentRun {
   steer(text, context) {
     this.said.push(text); this.partial = ""; this.context = pointedContext(this.context, context); // a take may bring point shots (mark_screen)
     this.inbox.push(withContext(text, context));
-    this.emit({ type: "status", state: "planning", message: "steered" });
-    this.ctl?.abort(new Error("steered"));
+    this.verifier.steered(); this.emit({ type: "status", state: "planning", message: "steered" }); this.emit({ type: "instruction", n: this.said.length, text: String(text).slice(0, 200) });
+    if (!this.reviewing) this.ctl?.abort(new Error("steered")); // an answer under check keeps its verdict (settle.js)
   }
 
   stop() { this.stopped = true; this.ctl?.abort(new Error("stopped")); }
@@ -137,15 +138,20 @@ export class AgentRun {
     this.video = videoFor(this.brain, this.rt); installSpeedups(this); // live frames of the app being worked on (video.js); switched-on speedups (closing.js)
     const seen = this.screen ? await this.screen().catch(() => "") : "";
     const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + (this.repeat ? `${REPEAT_NOTE}\n` : "") + said }, { kind: "instruction", run: this.id }); await boardFirst(this); // a board request starts with a look of the screen (point/board-run.js)
-    this.status("planning");
-    const budget = new Budget(this.maxTurns);
-    for (let turn = 1; ; turn++) {
+    this.status("planning"); this.askFirst = askFirst; this.budget = new Budget(this.maxTurns);
+    return this.turns();
+  }
+
+  async turns() {
+    const t = this.thread, budget = this.budget, askFirst = this.askFirst;
+    for (let turn = (this.turnNo ?? 0) + 1; ; turn++) {
+      this.turnNo = turn;
       if (this.stopped) return this.finish(false, "Stopped.", "stopped");
       const capped = turn > 1 && await creditCap(this); if (capped) return capped; // hosted credits per task (credit-cap.js)
       if (this.inbox.length) budget.reset();
       while (this.inbox.length) t.push({ role: "user", content: this.inbox.shift() }, { kind: "steer", run: this.id });
       if (budget.stalled() || !budget.take()) {
-        const end = await this.pause(budget);
+        const end = await pauseRun(this, budget);
         if (end) return end;
         continue; // steered while wrapping up: the steer starts a fresh budget
       }
@@ -186,8 +192,8 @@ export class AgentRun {
       if (results.length) record(t, r?.text ?? "", results, this.seen, this.id);
       if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log) || this.fallback?.take(err, this)) continue; throw err; }
       if (signal.aborted || goOn(this, t, r, results)) continue; // an answer the output limit cut off goes on (#135)
-      budget.settle(results);
-      this.verifier.note(results); const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)
+      budget.settle(results); this.verifier.note(results);
+      const unpaid = paymentStop(results); if (unpaid) { this.code = "payment"; return this.finish(false, unpaid, "error", declinedNote(results)); } const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)
       const closed = await closeEarly(this, results); if (closed) return closed; // after every stop check: a verified last step ends the run without a closing call
       if (!results.length && !r.text && !this.nudged) {
         // An empty reply is neither an action nor an answer: ask once more.
@@ -195,35 +201,14 @@ export class AgentRun {
         t.push({ role: "user", content: "You replied with nothing. Call the next tool, or answer if the task is done." }, { kind: "nudge", run: this.id });
         continue;
       }
-      const back = !results.length && r.text ? await this.verifier.review(this.tools(), judgeOf(this, signal), r.text, this.video?.seenAt).catch((e) => { if (signal.aborted) return { steered: true }; throw e; }) : null;
-      if (back?.steered) continue; if (back?.push) { t.push({ role: "user", content: back.push }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; }
+      this.reviewing = !results.length && !!r.text;
+      const back = this.reviewing ? await this.verifier.review(this.tools(), judgeOf(this, signal), r.text, this.video?.seenAt).catch((e) => { if (signal.aborted) return { steered: true }; throw e; }) : null;
+      this.reviewing = false; const own = !results.length ? notDoneClaim(r.text, [this.instruction]) : null;
+      if (back?.steered || settleAnswer(this, back, r.text, !!own)) continue; // new words: never an end branch below
+      if (back?.push) { t.push({ role: "user", content: back.push }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; }
       if (back?.end) return this.finish(false, back.end, "error", "not verified");
-      if (!results.length) { if (r.text) await showOpened(this); const own = notDoneClaim(r.text, [this.instruction]); return own ? this.finish(false, own, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
+      if (!results.length) { if (r.text) await showOpened(this); if (settleAnswer(this, null, r.text, !!own)) continue; return own ? this.finish(false, own, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
     }
-  }
-
-  // The budget ran out: one more request, without acting, for a progress report the user can
-  // continue from. Returns the result, or null when a steer arrived meanwhile.
-  async pause(budget) {
-    const why = budget.reason();
-    this.status("planning", "wrapping up");
-    this.ctl = new AbortController();
-    const signal = this.ctl.signal;
-    let text = "";
-    try {
-      const r = await this.brain.turn({
-        messages: [...this.view(), wrapUp(why)], tools: this.tools(), toolChoice: "none", signal,
-        onText: (delta) => this.emit({ type: "text", delta }), onToolCall: () => {},
-      });
-      this.stats.turns++;
-      this.stats.model_ms += r.ms ?? 0;
-      text = (r.text ?? "").trim();
-    } catch (e) {
-      if (!signal.aborted) this.rt.log?.(`agent: wrap-up failed: ${e.message}`);
-    }
-    if (this.stopped) return this.finish(false, "Stopped.", "stopped");
-    if (this.inbox.length) return null;
-    return this.finish(false, text || `Paused: ${why}. Reply "continue" to resume.`, "error", `paused: ${why}`);
   }
 
   saidMessages() { return this.said.map((content) => ({ role: "user", content })); }
@@ -247,7 +232,7 @@ export class AgentRun {
     }
     const shortcutBlocked = name === "change_settings" && hasShortcutArgs(args) && !wantsShortcutChange(this.saidMessages());
     const p = shortcutBlocked ? { error: "shortcuts can only be changed when the user directly asks to change them" }
-      : guard && !guard[0](this.saidMessages(), args) ? { error: guard[1] } : await browserPlan(name, args, toPlan);
+      : guard && !guard[0](this.saidMessages(), args) ? { error: guard[1] } : typesClock(this, name, args) ? { error: CLOCK_TYPED } : await browserPlan(name, args, toPlan);
     const denied = p.error || !this.gate ? null : await this.gate(name, args, signal);
     if (signal.aborted) return { call, text: CANCELLED };
     this.emit({ type: "tool", name, args, state: "started" });
@@ -273,11 +258,11 @@ export class AgentRun {
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings, undefined, { said: this.said }) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
       else if (p.forward || p.mark) out = p.mark ? markOut(await markScreen({ args: p.mark, context: this.context, emit: this.emit, points: this.rt.points })) : { text: await forwardPoints(this.rt.points, p.forward) };
-      else if (p.native) out = await runNativeTool(p.native.name, p.native.args, nativeContext(this, signal));
+      else if (p.native) out = await asRun(this, signal, () => runNativeTool(p.native.name, p.native.args, nativeContext(this, signal)));
       else if (p.observe) out = await this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive observe ${p.observe.app}` });
       else out = await this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive ${name} ${p.plan.app}` });
     } catch (e) {
-      out = { text: `error: ${e.message}` };
+      out = { text: `error: ${e.message}`, ...(e.payment && { failed: { payment: e.payment } }) };
     }
     if (out.state) this.latest.set(out.app, out.state);
     const ok = !out.text.startsWith("error") && !out.text.startsWith("failed");
@@ -301,7 +286,7 @@ export class AgentRun {
   }
 
   async plan(plan, signal, slot = 0, skipState = null) {
-    const res = await this.rt.engine.plan(plan, { signal, onStep: (s) => this.onStep(s, slot), ...(skipState && { skipState }) });
+    const res = await asRun(this, signal, () => this.rt.engine.plan(plan, { signal, onStep: (s) => this.onStep(s, slot), ...(skipState && { skipState }) }));
     const notes = res.events.map(stepNote).join("; "), text = res.ok ? `ok: ${notes} (${res.total_ms} ms)` : `failed: ${res.failed.error}`;
     const f0 = Date.now(), image = await this.shots.fit(plan.app, res.image); // timing: where the act spent its time (bench/speed)
     return { app: plan.app, text, state: res.state, image, failed: res.failed, timing: { ...res.timing, fit_ms: Date.now() - f0, steps: res.events.map((e) => [/(\w+)/.exec(e.step)?.[1] ?? "?", e.ms]) } };

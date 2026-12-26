@@ -667,13 +667,8 @@
 "Not signed in yet" = "尚未登录";
 "Try your first voice task" = "用语音完成第一个任务";
 "Click the mic button below — or press %@ anywhere — speak one sentence, and watch OpenSkydive do it." = "点下方麦克风按钮（或在任意界面按 %@）说一句话，看 OpenSkydive 替你完成。";
-"Examples that work on any Mac — speak one or click Try:" = "推荐示范指令（开口说一句，或点右侧“试跑”）：";
 "Open Calculator and compute 128 times 36" = "打开计算器，算一下 128 乘以 36";
 "macOS Calculator" = "macOS 计算器";
-"Open Notes and type Hello OpenSkydive" = "打开备忘录，写一句你好 OpenSkydive";
-"macOS Notes" = "macOS 备忘录";
-"Open System Settings and check the current system version" = "打开系统设置，查看当前系统版本";
-"macOS System Settings" = "macOS 系统设置";
 "Mars Voice bills 0.08 credits/sec only while listening. Listening stops automatically when you finish or after 12 s of silence." = "Mars Voice 仅在收音时按秒计费（0.08 积分/秒）。说完会自动发送，12 秒无声也会自动停止，不会空跑。";
 "Try" = "试跑";
 "Click to speak" = "点击开始说话";
@@ -1047,6 +1042,41 @@
 /* Command bar listening line: the place, kept whole after a shortened model name */
 " · on this computer" = " · 本机";
 
+/* Payment question in the command bar (ConsentBar) */
+"Agree" = "同意";
+"Decline" = "拒绝";
+"Allow this one action" = "只放行这一次";
+"Do not do it, and stop the task" = "不做这一步，并停下任务";
+"Pay ¥99 to Blue Hill Coffee. Do you agree?" = "要付款 99 元给蓝山咖啡，同意吗？";
+/* Onboarding: one example, then the user's own task; the launcher stands out; Accessibility stands out (2026-12-24) */
+"Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it." = "先看它做一次：10–20 秒内会打开计算器算出结果，期间不用停。";
+"Now your own task: for example, “Create a note in Notes and write down three things to do tomorrow.”" = "现在换成你自己的事：比如『在备忘录新建一条，写下明天要做的三件事』。";
+"Apple Notes" = "备忘录";
+"Finder" = "访达";
+"WeChat" = "微信";
+"Open Notes, " = "打开备忘录，";
+"Open Finder, " = "打开访达，";
+"Open WeChat, " = "打开微信，";
+"Your own task is done!" = "你自己的一件事完成了！";
+"Next time today you want to do this, press %@ to call it." = "今天下次想做这件事时，按 %@ 叫它。";
+"Most often missed: once it is open, if OpenSkydive is not in the list, drag the tile below into it." = "最常漏的是这一项：打开后若列表里没有，把下面的图块拖进去。";
+/* Menu bar diagnostics (MenuDiagnostics.swift) */
+"Copy Diagnostic ID" = "复制诊断 ID";
+"Send Diagnostic Logs…" = "发送诊断日志…";
+"Sending Diagnostic Logs…" = "正在发送诊断日志…";
+"Diagnostic ID copied" = "诊断 ID 已复制";
+"Paste it to support." = "粘贴给客服即可。";
+"Could not read the diagnostic ID" = "无法读取诊断 ID";
+"Send diagnostic logs to OpenSkydive support?" = "把诊断日志发送给 OpenSkydive 客服？";
+"Your name, email, computer name, folder paths, keys and tokens are removed first. What you type or say and what is on screen are never sent." = "发送前会先去除你的用户名、邮箱、电脑名、文件夹路径以及密钥和令牌。你输入或说出的内容、屏幕上的内容都不会发送。";
+"Logs sent" = "日志已发送";
+"Logs not sent" = "日志未发送";
+"Code %@ is copied. Paste it to support." = "诊断码 %@ 已复制，粘贴给客服即可。";
+"Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again." = "暂不支持未登录发送日志。请先登录 OpenSkydive，再重新发送。";
+"Too many logs were sent recently. Try again later." = "最近发送的日志太多，请稍后再试。";
+"Too many new installs on this network today to send logs without signing in. Sign in and send them again, or try tomorrow." = "这个网络今天的新安装太多，暂时无法未登录发送日志。请登录后再发送，或明天再试。";
+"The logs are too large to send. Copy the diagnostic ID and paste it to support instead." = "日志太大，无法发送。请改为复制诊断 ID 并粘贴给客服。";
+"The server cannot take the logs right now. Try again later." = "服务器暂时无法接收日志，请稍后再试。";
 /* Screen board (BoardWatch): cleared because the page scrolled or the window moved. */
 "The page scrolled, so the writing was cleared. Say it again to redraw it." = "页面滚动了，屏幕上的书写已清除。再说一次即可重画。";
 "The window moved, so the writing was cleared. Say it again to redraw it." = "窗口移动了，屏幕上的书写已清除。再说一次即可重画。";
