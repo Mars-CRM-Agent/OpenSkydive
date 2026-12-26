@@ -171,6 +171,7 @@ test("an answer the working ends with is not written again beside the question, 
   // What is left over beside a figure given as data (macOS, 2026-12-27).
   const words = [300, 330, 360].map((y) => ({ tokens: [["some words of the question", 40, y, 300, 20]] })), sp = { s: 1, ox: 0, oy: 0, nx: 1, ny: 1 }, set = (...more) => layOut([items[0], items[1], ...more], { look: l, sp, words, rules: [] });
   assert.ok(set({ type: "arrow", from: [100, 420], to: [100, 290] }).items[2].merged, "an arrow with no words through the question");
+  assert.ok(set({ type: "arrow", from: [100, 620], to: [108, 612] }).items[2].merged, "the head of an axis by itself");
   assert.ok(!set({ type: "arrow", from: [100, 420], to: [100, 290], snapped: true }).items[2].merged, "one that points at something stays");
   assert.ok(set({ type: "point", x: 60, y: 400, text: "B" }, { type: "circle", x: 60, y: 400, text: "B. 5 m" }).items[2].merged, "the ring's own letter");
   assert.ok(!JSON.stringify(set({ type: "text", text: "50 m\n2", x: 60, y: 300 }).texts).includes('"2"'), "a result with the question's number");

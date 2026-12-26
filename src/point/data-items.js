@@ -54,7 +54,8 @@ function graph(o, i) {
 }
 
 const DIR = { down: "down", vertical: "down", 向下: "down", up: "up", 向上: "up", left: "left", 向左: "left" };
-const TIME_UNIT = "(?:s|sec|seconds?|min|minutes?|h|hours?|秒|分|分钟|分鐘|小时|小時)", IS_TIME = new RegExp(`^\\s*${TIME_UNIT}\\s*$`, "i"), TIME_NAME = new RegExp(`^\\s*(?:t(?![a-z])|time|时间|時間|时刻|時刻)|[(（/]\\s*${TIME_UNIT}\\s*[)）]?\\s*$`, "i");
+export const TIME_UNIT = "(?:s|sec|seconds?|min|minutes?|h|hours?|秒|分|分钟|分鐘|小时|小時)", IS_TIME = new RegExp(`^\\s*${TIME_UNIT}\\s*$`, "i");
+export const TIME_NAME = new RegExp(`^\\s*(?:t(?![a-z])|time|时间|時間|时刻|時刻)|(?:[(（]|(?<!(?:^|[^a-z])[kcdm]?m\\s*)/)\\s*${TIME_UNIT}\\s*[)）]?\\s*$`, "i"); // "v (m/s)" is no time
 const CLOCK = new RegExp(`(?<![\\d.])(\\d+(?:\\.\\d+)?)\\s*${TIME_UNIT}(?![a-z²])`, "i");
 const WHERE = "its stops are times, so places on the way would stand equally far apart: at is each place's distance or height (a number of metres), its label says the time and the value. Only a timeline of events keeps its times, with dir \"right\"";
 const FAR = /([-−]?\d+(?:\.\d+)?)\s*(km|cm|mm|m)(?![\w/²])/, ZERO = /(?:^|[^a-z])[hsxy][₀-₉\d]*\s*=\s*(0)(?![\d.])/i, START = /(?:^|[^a-z])t[₀0]?\s*=\s*0(?![\d.])/i;
@@ -71,6 +72,8 @@ function farOf(all, spans, clock = "s") {
 const nought = (l) => l.replace(/(^|[\s,，(（=])[Oo](?=\s*(?:km|cm|mm|m|s|min)(?![\w/]))/g, "$10");
 // A track without a direction goes the way the request says: a fall came with none and lay level (Windows, 2026-12-26).
 const way = (said) => (/上抛|上拋|竖直向上|豎直向上|上升|\b(?:upwards?|rises?|rising)\b/i.test(said) ? "up" : /下落|落体|落體|坠|墜|下降|\b(?:falls?|falling|drops?|dropped|downwards?)\b/i.test(said) ? "down" : "right");
+// "down, 0 s, 0 m" is down: the words after it laid a fall level (macOS, 2026-12-27).
+const dirOf = (o) => DIR[/^\s*([a-z]+|[\u4e00-\u9fff]+)/i.exec(String(o.dir ?? o.direction ?? ""))?.[1].toLowerCase()];
 function track(o, i, first1, request = "") {
   const at = (s) => (s && typeof s === "object" ? num(first(s, ["at", "value", "position", "pos", "x", "y", "s", "h"])) : num(s));
   const stops = list(first(o, ["stops", "points", "marks", "positions", "ticks"])).map((s) => (Array.isArray(s) ? { at: num(s[0]), label: words(s[1]) } : { at: at(s), label: nought(s && typeof s === "object" ? words(s.label, s.text, s.name) : "") })).filter((s) => s.at != null);
@@ -78,9 +81,12 @@ function track(o, i, first1, request = "") {
   // Places without names and "t=0s", "t=1s" and "t=2s" on the stretches after them: the times are the places' (macOS, 2026-12-27).
   const times = rows.map((s) => Number(CLOCK.exec(s.label)?.[1] ?? NaN));
   if (stops.length > 2 && stops.every((q) => !q.label) && rows.length >= stops.length - 1 && times[0] === 0 && rows.every((s, n) => s.from === stops[n]?.at && (!n || times[n] > times[n - 1]))) for (const [n, s] of rows.splice(0).entries()) stops[n].label = s.label;
+  // The places' own times said again on stretches of other lengths, "t=1s, h=5m" from 2.2 to 8.9, are no stretches.
+  const clocks = stops.map((q) => Number(CLOCK.exec(q.label)?.[1] ?? (START.test(q.label) ? 0 : NaN)));
+  if (rows.length > 2 && rows.length === stops.length && rows.every((s, n) => /^\s*(?:t\s*=\s*)?\d/i.test(s.label) && times[n] === clocks[n]) && rows.some((s) => [s.from, s.to].some((v) => !stops.some((q) => q.at === v)))) rows.length = 0;
   const spans = rows.filter((s) => s.from !== s.to).slice(0, 6);
   // A fall of one stretch "from 2 to 3" says nowhere how far it is (macOS, 2026-12-27).
-  if (first1 && !stops.length && ["down", "up"].includes(DIR[String(o.dir ?? o.direction ?? "").toLowerCase()] ?? way(request)) && !unitOf(o.unit)) return { problem: `item ${i + 1} (track) needs its stops: every place named in the working, {at: its distance or height as a number, label: the time and the value}` };
+  if (first1 && !stops.length && ["down", "up"].includes(dirOf(o) ?? way(request)) && !unitOf(o.unit)) return { problem: `item ${i + 1} (track) needs its stops: every place named in the working, {at: its distance or height as a number, label: the time and the value}` };
   for (const s of spans) for (const v of [s.from, s.to]) if (!stops.some((q) => q.at === v)) stops.push({ at: v, label: "" });
   if (new Set(stops.map((s) => s.at)).size < 2) return { problem: `item ${i + 1} (track) needs stops: 2 or more {at: a number, label}` };
   // "unit: 40" was written after each number (macOS, 2026-12-26). A name in seconds with the unit m is an axis of times.
@@ -95,11 +101,11 @@ function track(o, i, first1, request = "") {
   if (far) { stops.splice(0, stops.length, ...far.stops); spans.splice(0, spans.length, ...far.spans); }
   // "高度 (m)" with the unit "s": the name's own unit counts.
   // Places that are times by their labels are no heights, whatever the name says.
-  const of = /[(（]\s*([a-zA-Z℃°%²³/]{1,5})\s*[)）]\s*$/.exec(said)?.[1], name = far || only || (clock && of && !IS_TIME.test(of)) ? "" : said, own = (name || (only && !far)) && of, /* a name "(m)" is a unit */ given = far ? far.unit : own || unitOf(o.unit), timed = TIME_NAME.test(name) || IS_TIME.test(given) || (clock && !far);
+  const of = /[(（]\s*(?:[hsxy]\s*\/\s*)?([a-zA-Z℃°%²³/]{1,5})\s*[)）]\s*$/.exec(said)?.[1], name = far || only || (clock && of && !IS_TIME.test(of)) ? "" : said, own = (name || (only && !far)) && of, /* a name "(m)" is a unit */ given = far ? far.unit : own || unitOf(o.unit), timed = TIME_NAME.test(name) || IS_TIME.test(given) || (clock && !far);
   // "t=1s" at 10, "t=2s" at 20 and "t=3s" at 30 of a fall are its times over again, at equal distances (macOS, 2026-12-27).
   const paces = stops.filter((q) => q.at !== 0).map((q) => q.at / (Number(CLOCK.exec(q.label)?.[1]) || NaN));
-  if (first1 && !unitOf(o.unit) && paces.length >= 2 && stops.every((q) => !FAR.test(mathText(q.label))) && paces.every((v) => Math.abs(v - paces[0]) < 1e-9) && ["down", "up"].includes(DIR[String(o.dir ?? o.direction ?? "").toLowerCase()] ?? way(request))) return { problem: `item ${i + 1} (track): ${WHERE}` };
-  let dir = DIR[String(o.dir ?? o.direction ?? "").toLowerCase()] ?? (timed || (o.dir ?? o.direction) != null ? "right" : way(request));
+  if (first1 && !unitOf(o.unit) && paces.length >= 2 && stops.every((q) => !FAR.test(mathText(q.label))) && paces.every((v) => Math.abs(v - paces[0]) < 1e-9) && ["down", "up"].includes(dirOf(o) ?? way(request))) return { problem: `item ${i + 1} (track): ${WHERE}` };
+  let dir = dirOf(o) ?? (timed || (o.dir ?? o.direction) != null ? "right" : way(request));
   const upright = dir === "down" || dir === "up", bare = (o.dir ?? o.direction) == null, unit = timed && !IS_TIME.test(given) ? "" : given;
   // A fall drawn over 0, 1, 2 and 3 s has its places at equal distances: back once, then it is an axis of time.
   // One with no direction given is asked about as well: seconds of a fall came as a level row (macOS, 2026-12-27).
@@ -132,11 +138,12 @@ function foldNames(list) {
 export function foldSpans(all) {
   const list = foldNames(all);
   const kind = (it) => KIND[String(it?.type ?? "").toLowerCase()] === "track", stops = (it) => ["stops", "points", "marks", "positions", "ticks"].some((k) => Array.isArray(it[k])), home = list.find((it) => kind(it) && stops(it));
-  const loose = list.filter((it) => home && kind(it) && !stops(it) && num(it.from) != null && num(it.to) != null);
+  const inner = (it) => (home && it !== home && kind(it) && !stops(it) && Array.isArray(it.spans) ? it.spans.filter((s) => num(s?.from) != null && num(s?.to) != null) : []);
+  const loose = list.filter((it) => home && kind(it) && !stops(it) && ((num(it.from) != null && num(it.to) != null) || inner(it).length));
   // One beside it that has neither places nor a stretch, {at: 0, label: "3 h"}, is nothing to draw: a good track went back for it (macOS, 2026-12-27).
   const empty = (it) => home && it !== home && kind(it) && !stops(it) && !loose.includes(it) && !it.track;
   if (list.some(empty)) return foldSpans(list.filter((it) => !empty(it)));
-  return loose.length ? list.filter((it) => !loose.includes(it)).map((it) => (it === home ? { ...it, spans: [...(Array.isArray(it.spans) ? it.spans : []), ...loose.map(({ from, to, label, text }) => ({ from, to, label: label ?? text }))] } : it)) : list;
+  return loose.length ? list.filter((it) => !loose.includes(it)).map((it) => (it === home ? { ...it, spans: [...(Array.isArray(it.spans) ? it.spans : []), ...loose.flatMap((q) => (inner(q).length ? inner(q) : [q])).map(({ from, to, label, text }) => ({ from, to, label: label ?? text }))] } : it)) : list;
 }
 
 /** An item given as data in its one form: {item}, {problem}, or null when it is another kind of item. again: it went back once. */
@@ -144,6 +151,9 @@ export function dataItem(raw, i = 0, { again = false, said = "" } = {}) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const named = KIND[String(raw.type ?? raw.shape ?? raw.kind ?? "").toLowerCase()], key = named ?? ["graph", "track"].find((k) => raw[k] && typeof raw[k] === "object" && raw.type == null) ?? byFields(raw);
   if (!key) return null;
+  // A "track" of [x, y] pairs with names for x and y is a graph: a ride was drawn as a row of its times (macOS, 2026-12-27).
+  const pairs = key === "track" && !Array.isArray(raw.stops) && list(raw.points).length > 1 && list(raw.points).every((p) => Array.isArray(p) && num(p[0]) != null && num(p[1]) != null) && AXES.some((k) => raw[k] != null);
+  if (pairs) return graph(raw, i);
   const inner = raw[key] && typeof raw[key] === "object" && !Array.isArray(raw[key]) ? raw[key] : {};
   return key === "graph" ? graph({ ...raw, ...inner }, i) : track({ ...raw, ...inner }, i, !again, said);
 }

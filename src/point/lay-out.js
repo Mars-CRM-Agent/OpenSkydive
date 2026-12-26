@@ -133,6 +133,8 @@ export function divide(area, texts, figs, { most, k }) {
 
 const isText = (it) => (it?.type ?? "text") === "text" && it?.text != null && !it.merged;
 const long = (it) => linesOf(it).length > 1 || [...String(it.text)].length > 14;
+// A whole calculation, "d = 20 × 0.5 + 40 = 50 m", is no answer for a blank: it stood under the question (macOS, 2026-12-27).
+const sum = (it) => String(it.text).split("=").length > 2;
 const same = (v) => String(v ?? "").toLowerCase().replace(/[^\p{L}\p{N}.]/gu, "");
 const STROKES = ["line", "arrow", "polyline", "point", "polygon", "arc", "angle", "axes"];
 
@@ -142,13 +144,13 @@ const worked = (l, t) => { const said = /^.{1,8}?(?:为|為|是|：|:)\s*([-−]
 function sort(items, { blanks, rules, toScreen, areas, k, words }) {
   const data = items.map((it, i) => ({ it, i })).filter((q) => isData(q.it)), known = new Set(data.flatMap(({ it }) => [...(it.lines ?? []).flatMap((l) => l.points.flat().map((v) => same(v))), ...(it.stops ?? []).flatMap((s) => [same(s.at), same(s.label), same(`${s.at}${it.unit}`), same(`${s.label}${s.at}`)]), same(it.xAxis?.text), same(it.yAxis?.text), same(it.xAxis?.name), same(it.yAxis?.name), "o", "0"]));
   const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("\n"), part = (q) => /^\d$/.test(String(q ?? "")) && new RegExp(`[(（]\\s*${q}\\s*[)）]`).test(page); // the answer to a printed "(1)" says which
-  const texts = [], drop = new Set(), edge = (b) => areas.some((a) => Math.abs(b.y - a.y - a.h) < 60 * k && b.x0 < a.x + a.w * 0.1 && b.x1 > a.x + a.w * 0.9), /* the foot of the answer area's own frame is no blank */ onRule = (at) => at && rules.some((b) => !edge(b) && at[0] > b.x0 - 60 * k && at[0] < b.x1 + 30 * k && Math.abs(at[1] - b.y) < 45 * k);
+  const texts = [], drop = new Set(), edge = (b) => areas.some((a) => Math.abs(b.y - a.y - a.h) < 60 * k && b.x0 < a.x + a.w * 0.1 && b.x1 > a.x + a.w * 0.85), /* the foot of the answer area's own frame is no blank */ onRule = (at) => at && rules.some((b) => !edge(b) && at[0] > b.x0 - 60 * k && at[0] < b.x1 + 30 * k && Math.abs(at[1] - b.y) < 45 * k);
   items.forEach((it, i) => {
     if (!isText(it) || it.fixed || it.note || it.beside != null && items[it.beside]?.text && linesOf(it).length < 3 || it.on === "axes") return;
     const at = fin(it.x) && fin(it.y) ? toScreen(it.x, it.y) : null, free = !at || areas.some((a) => inside(a, ...at, 8));
     // The result and the question's number in one text, "15 m\n4", beside working that has the result (macOS, 2026-12-27).
     if (data.length && !onRule(at) && linesOf(it).length === 2 && linesOf(it).every((l) => /^\s*[-−]?\d+(?:\.\d+)?\s*[a-z/²³°%℃]{0,5}\s*$/i.test(l)) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => /=/.test(l) && same(l.split("=").at(-1)) === same(linesOf(it)[0])))) return drop.add(i);
-    if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks))) return texts.push(...paragraphs(it).map((lines) => ({ it, i, lines })));
+    if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks && (onRule(at) || !sum(it))))) return texts.push(...paragraphs(it).map((lines) => ({ it, i, lines })));
     if (!data.length) return;
     // An answer the working ends with, given again by itself: "50 m" stood on the question's full stop, then alone at the page's foot.
     if (!onRule(at) && /\d/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => same(l).endsWith(same(mathText(it.text))) || worked(l, it.text)))) return drop.add(i);
@@ -156,6 +158,8 @@ function sort(items, { blanks, rules, toScreen, areas, k, words }) {
     if (it.q == null && !onRule(at) && (/(?:图|圖|图像|圖像|diagram|graph|figure)\s*[：:]?\s*$/i.test(it.text) || (/^\s*[-−]?\d+(?:\.\d+)?\s*$/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && same(o.text).includes(same(it.text)))))) return drop.add(i);
     // An answer to a question without a blank that the working gives too: a "3" stood alone under "答：3小时后相遇" (macOS, 2026-12-27).
     if (it.q != null && !blanks && /^\s*[-−]?\d+(?:\.\d+)?\s*$/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && new RegExp(`(?:=|：|:|是|为|為)\\s*${String(it.text).trim().replace(".", "\\.")}(?![\\d.]\\d|\\d)`).test(linesOf(o).join("\n")))) return drop.add(i);
+    // The figure's own numbers for "(1)" of a page without a blank: "-3" and "5" stood outside the answer area (macOS, 2026-12-27).
+    if (it.q != null && !onRule(at) && known.has(same(it.text)) && rules.every(edge)) return drop.add(i);
     if (it.q == null && /^\s*[I-Z]\s*$/.test(it.text)) return drop.add(i); // a point's letter without its point: "P" stood under the working (macOS, 2026-12-27)
     if (it.q != null ? !blanks : free) { if (known.has(same(it.text))) drop.add(i); else texts.push({ it, i, lines: linesOf(it).map((l, n) => (n || !part(it.q) || /^\s*[(（]/.test(l) ? l : `(${it.q}) ${l}`)) }); }
   });
@@ -217,6 +221,8 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
     if (bare && it?.type === "point" && !it.text && !it.label) return done.add(i);
     // "B" beside a ring round "B. 25 m" is the ring's own name: it stood on the option (macOS, 2026-12-27).
     if (bare && it?.type === "point" && items.some((o) => o?.type === "circle" && /^[A-H]$/i.test(same(it.text ?? it.label)) && new RegExp(`^\\s*${same(it.text ?? it.label)}\\s*(?:[.．、:：)）]|$)`, "i").test(String(o.text ?? "")))) return done.add(i);
+    // The head of an axis drawn by hand, as an arrow of its own a few points long (macOS, 2026-12-27).
+    if (bare && ["arrow", "line"].includes(it?.type) && !it.text && !it.label && !it.snapped && Array.isArray(it.from) && Array.isArray(it.to) && Math.hypot(...toScreen(...it.from).map((v, n) => v - toScreen(...it.to)[n])) < 30 * k) return done.add(i);
     // An arrow with no words down through the lines of the question is left over from a figure drawn by hand (macOS, 2026-12-27).
     if (bare && ["arrow", "line"].includes(it?.type) && !it.text && !it.label && !it.snapped && crossesPrint(it, toScreen, words)) return done.add(i);
     // A line named "7. (1)" over the free area underlines nothing: it ran through the graph (macOS, 2026-12-27).

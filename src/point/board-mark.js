@@ -26,6 +26,7 @@ import { layNotes, tieNotes } from "./place-note.js";
 import { makeLegible, plate, readableSize } from "./legible.js";
 import { axisNames } from "./axis-names.js";
 import { graphFromAxes, isData } from "./data-items.js";
+import { figureFault, plainNames } from "./figure-truth.js";
 import { drawnByHand, figureMissing, forceArrows, graphFromHand, pictureValues, resultMissing, trackFromHand, workingMissing } from "./hand-drawn.js";
 import { layOut, taken, pageRules } from "./lay-out.js";
 import { choiceAnswers, unanswered } from "./choice-answer.js";
@@ -83,11 +84,11 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const around = (items) => aroundShapes(items, { look, words, said: state?.said, ...inPicture });
   marks.lost = marks.lost.filter((i) => !(marks.items[i].type === "rect" && around([marks.items[i]])[0].w > 0));
   if (marks.lost.length && aimed.back && !(aimed.refused > 0)) return refuse(await aimed.back(`${marks.lost.map((i) => `item ${i + 1} (${args.items[i].type}${args.items[i].text ? ` "${String(args.items[i].text).slice(0, 24)}"` : ""})`).join(", ")} was not found as printed on the screen.`));
-  args.items = around(marks.items);
+  args.items = plainNames(around(marks.items), { said: state?.said, words });
   const hand = handGraph(args.items);
   if (hand) return `error: nothing was drawn: ${hand}`;
   const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0 });
-  const open = !byHand && look?.grid && !(mem.refused > 0) ? unanswered(args.items, words, { said: state?.said }) || figureMissing(args.items, state?.said) || workingMissing(args.items, state?.said) || pictureValues(args.items, words) || wrongSums(args.items) || resultMissing(args.items, words, state?.said) : "";
+  const open = !byHand && look?.grid && !(mem.refused > 0) ? [unanswered(args.items, words, { said: state?.said }), figureMissing(args.items, state?.said), workingMissing(args.items, state?.said), pictureValues(args.items, words) || figureFault(args.items), wrongSums(args.items), resultMissing(args.items, words, state?.said)].filter(Boolean).join(" Also, ") : ""; // all at once: it goes back once
   if (open) { mem.refused = 1; return refuse({ error: `error: nothing was drawn: ${open}` }); }
   if (byHand) { mem.refused = (mem.refused ?? 0) + 1; return refuse({ error: `error: nothing was drawn: ${byHand}` }); }
   const graph = graphNotes(args.items);

@@ -47,3 +47,35 @@ test("times given on the stretches name the places", () => {
   assert.deepEqual([t.stops.map((q) => q.label), t.spans.length], [["t=0s", "t=1s", "t=2s"], 0]);
   assert.equal(dataItem({ type: "track", unit: "m", stops: [{ at: 0 }, { at: 5 }, { at: 20 }], spans: [{ from: 0, to: 5, label: "1 s" }, { from: 5, to: 20, label: "2 s" }] }).item.spans.length, 2, "how long each took");
 });
+
+test("a direction with more words, stretches in a track of their own, and times said twice", () => {
+  const stops = [{ at: 0, label: "t=0" }, { at: 5, label: "1s" }, { at: 20, label: "2s" }];
+  assert.equal(dataItem({ type: "track", unit: "m", dir: "down, 0 s, 0 m", stops }).item.dir, "down");
+  assert.equal(dataItem({ type: "track", unit: "m", dir: "向上，从地面", stops }).item.dir, "up");
+  const { items } = tidyItems({ items: [{ type: "track", unit: "m", dir: "down", stops }, { type: "track", spans: [{ from: 5, to: 20, label: "15 m" }], label: "the second second" }] });
+  assert.deepEqual([items.length, items[0].spans.map((s) => s.label)], [1, ["15 m"]]);
+  const twice = dataItem({ type: "track", unit: "m", stops, spans: [{ from: 0, to: 2, label: "t=0s, h=0m" }, { from: 2, to: 9, label: "t=1s, h=5m" }, { from: 9, to: 20, label: "t=2s, h=20m" }] }).item;
+  assert.deepEqual([twice.stops.length, twice.spans.length], [3, 0]);
+  const real = dataItem({ type: "track", unit: "m", stops, spans: [{ from: 0, to: 0, label: "t=0s (0m)" }, { from: 0, to: 5, label: "1s (5m)" }, { from: 5, to: 20, label: "2s (15m)" }] }).item;
+  assert.equal(real.spans.length, 2, "stretches between the places stay");
+});
+
+test("a line under empty brackets is left out, and alone it still goes back", () => {
+  for (const u of [{ underline: { text: "(  )" } }, { type: "underline", text: "（ ）" }]) assert.equal(tidyItems({ items: [WORK, u] }).items.length, 1);
+  assert.equal(tidyItems({ items: [WORK, { type: "underline", text: "(1)" }] }).items.length, 2);
+});
+
+test("the same places given as two tracks are one", () => {
+  const { items } = tidyItems({ items: [{ track: { stops: [{ at: 0, label: "t=0, h=0" }, { at: 5, label: "t=1s, h=5m" }, { at: 20, label: "t=2s, h=20m" }] } }, { track: { stops: [{ at: 0, label: "0" }, { at: 5, label: "5" }, { at: 20, label: "20" }], spans: [{ from: 5, to: 20, label: "15 m" }], name: "h (m)", dir: "down" } }] });
+  assert.equal(items.length, 1);
+  assert.deepEqual([items[0].dir, items[0].stops[1].label, items[0].spans.length], ["down", "t=1s, h=5m", 1]);
+  assert.equal(tidyItems({ items: [{ type: "track", stops: [{ at: 0, label: "A" }, { at: 5, label: "B" }] }, { type: "track", stops: [{ at: 0, label: "A" }, { at: 6, label: "C" }] }] }).items.length, 2);
+});
+
+test("points that carry their values are one track", () => {
+  const dot = (at, y, label) => ({ type: "point", at, x: 600, y, label }), up = [dot(0, 800, "t=0s"), dot(25, 550, "t=1s"), dot(40, 400, "t=2s")];
+  const { items } = tidyItems({ items: [...up, { type: "arrow", x: 600, y: 550 }] });
+  assert.deepEqual([items.length, items[0].type, items[0].dir, items[0].stops.map((s) => s.at)], [1, "track", "up", [0, 25, 40]]);
+  assert.equal(tidyItems({ items: up.slice(0, 2) }).items.length, 2, "two are not enough");
+  assert.equal(tidyItems({ items: up.map(({ at, ...d }) => d) }).items[0].type, "point", "places of the picture stay");
+});

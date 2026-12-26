@@ -48,6 +48,27 @@ export function foldAxes(items) {
   return all.filter((it) => !of.has(it)).map((it) => (it === home ? out : it));
 }
 
+/** The same places given as two tracks, one with the words and one with the stretches, are one: there was "no room" for both (macOS, 2026-12-27). */
+export function foldSame(items) {
+  const body = (it) => (it?.track && typeof it.track === "object" && !Array.isArray(it.track) ? it.track : kindOf(it) === "track" ? it : null), out = [], homes = new Map();
+  for (const it of list(items)) {
+    const t = body(it), at = list(t?.stops).map(valueOf), key = at.length > 1 && at.every((v) => v != null) ? at.toSorted((a, b) => a - b).join() : null, n = key ? homes.get(key) : null;
+    if (n == null) { if (key) homes.set(key, out.length); out.push(it); continue; }
+    const one = body(out[n]), words = (q) => list(q.stops).map(labelOf).join("").length, spans = [...list(one.spans), ...list(t.spans)];
+    out[n] = { ...t, ...one, type: "track", stops: words(t) > words(one) ? t.stops : one.stops, ...(spans.length && { spans }) };
+  }
+  return out;
+}
+
+/** Three or more points that carry their values, {type: "point", at: 25, label: "t=1s"}, are the places of one track: they came as loose dots with two arrows (macOS, 2026-12-27). */
+export function foldPoints(items) {
+  const all = list(items), dots = all.filter((it) => kindOf(it) === "point" && num(it.at) != null && labelOf(it)), at = new Set(dots.map((d) => num(d.at)));
+  if (at.size < 3 || at.size !== dots.length || all.some((it) => ["track", "graph", "axes", "polygon", "polyline"].includes(kindOf(it)) || it?.track || it?.graph)) return all;
+  const by = dots.toSorted((p, q) => num(p.at) - num(q.at)), [p, q] = [by[0], by.at(-1)], dx = Math.abs(num(q.x) - num(p.x)), rise = num(p.y) - num(q.y);
+  const track = { type: "track", dir: !(Math.abs(rise) > dx) ? "right" : rise > 0 ? "up" : "down", stops: by.map((d) => ({ at: num(d.at), label: labelOf(d) })) };
+  return all.filter((it) => it === dots[0] || !(dots.includes(it) || (["arrow", "line"].includes(kindOf(it)) && !labelOf(it)))).map((it) => (it === dots[0] ? track : it));
+}
+
 /** Are the only figures the two axes of a graph, without its line? items: as made by dataItem. */
 export function axesAlone(items) {
   const t = list(items).filter((it) => it?.type === "track");
