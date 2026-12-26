@@ -57,6 +57,8 @@ export function blanksOf(look) {
   // Only the front window's blanks: a rule in another app's window beside it took question 1's answer (Mac m23,
   // 2026-12-25: a Chrome page behind Safari).
   const inWin = (b) => !(w?.width > 0) || ((b.x0 + b.x1) / 2 >= w.x && (b.x0 + b.x1) / 2 <= w.x + w.width && b.y >= w.y);
+  // The lower edge of a button on the command bar is a thin line too: question 1's answer went to it (Windows, 2026-12-26).
+  const onBar = (b) => (look.own ?? []).some(([x0, y0, x1, y1]) => (b.x0 + b.x1) / 2 > x0 && (b.x0 + b.x1) / 2 < x1 && b.y > y0 && b.y < y1);
   // A rule lying on a cell edge can read in one row for part of its length and in the next row for the rest: the two
   // pieces end to end at nearly one height are one blank (Mac m23, 2026-12-25: "-4" took the right half of question
   // 4's first blank).
@@ -67,7 +69,7 @@ export function blanksOf(look) {
     q.y = (q.y * (q.e - q.c) + p.y * (p.e - p.c)) / n; q.x0 = Math.min(q.x0, p.x0); q.x1 = Math.max(q.x1, p.x1); q.c = Math.min(q.c, p.c); q.e = Math.max(q.e, p.e);
     out.splice(i, 1);
   }
-  return out.filter((b) => b.e - b.c >= 3).map(({ r, c, e, ...b }) => b).filter(inWin);
+  return out.filter((b) => b.e - b.c >= 3).map(({ r, c, e, ...b }) => b).filter((b) => inWin(b) && !onBar(b));
 }
 
 /**
