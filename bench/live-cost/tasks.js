@@ -2,10 +2,15 @@
 // none sends, deletes, buys or edits a document. The first three are the ones whose answers were off on 2026-12-25
 // (an "open" task answered with a calculation, "Open Notes" typed a note).
 // `check(row)` is the task's own pass rule, stricter than the run's ok: an open task must not click or type, a sum must
-// be answered with its number, a drawing must have drawn. row: { ok, answer, tools: [{ name, args } | { name, state }] }.
+// be answered with its number (digits or words), a drawing must have drawn. row: { ok, answer, tools: [{ name, args } | { name, state }] }.
 const used = (row, ...names) => (row.tools ?? []).some((t) => names.includes(t.name) && !t.state);
 const drew = (row) => (row.tools ?? []).some((t) => t.name === "mark_screen" && t.state === "done");
-const says = (row, n) => new RegExp(`(^|[^\\d.,])${n}(?![\\d.,]*\\d)`).test(String(row.answer ?? ""));
+// Live answers are speech transcripts, so a number may come back as words ("一百", "ninety-six"): both count.
+// A word must stand alone: "八百九十六" (896) does not say 九十六, nor "一百零五" 一百.
+const ZH = "零一二三四五六七八九十百千万";
+const WORDS = { 100: [`(?<![${ZH}])一百(?![${ZH}])`, "\\b(one|a) hundred(?![ -]?(and|[a-z]+ty|one|two|three|four|five|six|seven|eight|nine))"],
+  96: [`(?<![${ZH}])九十六(?![${ZH}])`, "(?<!hundred(?: and)? )ninety[- ]six"] };
+const says = (row, n) => { const a = String(row.answer ?? "").toLowerCase(); return new RegExp(`(^|[^\\d.,])${n}(?![\\d.,]*\\d)`).test(a) || (WORDS[n] ?? []).some((w) => new RegExp(w).test(a)); };
 const opened = (row) => !!row.ok && !used(row, "click", "type_text", "press_key");
 
 const COMMON = [
