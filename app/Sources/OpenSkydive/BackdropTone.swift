@@ -15,8 +15,19 @@ final class BackdropTone: ObservableObject {
     private var timer: Timer?
     private var busy = false
 
-    init(watching window: NSWindow? = nil) { self.window = window }
-    func watch(_ window: NSWindow) { self.window = window }
+    private var shown: NSObjectProtocol?
+
+    init(watching window: NSWindow? = nil) { if let window { watch(window) } }
+
+    /// Samples as soon as the panel shows, so a bar reopened over a light desktop never flashes white words first;
+    /// the last tone is kept while it is hidden.
+    func watch(_ window: NSWindow) {
+        self.window = window
+        if let shown { NotificationCenter.default.removeObserver(shown) }
+        shown = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in
+            Task { @MainActor in if self?.timer != nil, window.occlusionState.contains(.visible) { self?.sample() } }
+        }
+    }
 
     /// Samples while `on`; stops sampling when off.
     func run(_ on: Bool, period: TimeInterval = 1.5) {
