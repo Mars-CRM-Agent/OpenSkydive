@@ -19,8 +19,8 @@ test("every drawn frame answers the heartbeat, and the follow tick runs it after
   const beat = draw.indexOf("heartbeat.Frame(bitmap, w, h);");
   assert.ok(drawn >= 0 && beat > drawn, "a frame answers once it is on the surface");
   assert.ok(beat < draw.indexOf("if (target.Frames++ != 0) return;"), "later frames answer too, not only the first");
-  assert.match(src, /tick\.Tick \+= \(_, _\) =>\s*\{\s*using \(PressTiming\.Span\("ui: magnifier follow"\)\) Follow\(\);\s*using \(PressTiming\.Span\("ui: heartbeat"\)\) Beat\(\);\s*\};/);
-  const show = between(src, "public void SetActive(", "void StartFrameWatchdog(");
+  assert.match(src, /tick\.Tick \+= \(_, _\) =>\s*\{\s*using \(PressTiming\.Span\(lane \+ ": magnifier follow"\)\) Follow\(\);\s*using \(PressTiming\.Span\(lane \+ ": heartbeat"\)\) Beat\(\);\s*\};/);
+  const show = between(src, "public void SetActive(", "void Beat(");
   assert.match(show, /pacing\.Shown\(\);\s+heartbeat\.Shown\(\);/, "each show starts the heartbeat again");
 });
 

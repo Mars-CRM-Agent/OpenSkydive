@@ -63,7 +63,7 @@ sealed partial class MagnifierSource
             // next frame. Resized from this capture thread, it could land inside XAML's frame commit on the window's
             // thread, which then failed with D2DERR_WRONG_STATE in DCompTreeHost::PreCommitMainDevice and XAML ended
             // the app (issue #148: 8 of 10 takes that ended on the no-words card).
-            if (Interlocked.Exchange(ref resizing, 1) == 0) queue.TryEnqueue(() => ResizeSurface(w, h));
+            if (Interlocked.Exchange(ref resizing, 1) == 0) ui.TryEnqueue(() => ResizeSurface(w, h));
             return;
         }
         // A frame taken while the heartbeat probe tints the magnifier is not drawn: it would light the bar (#149).
@@ -82,7 +82,7 @@ sealed partial class MagnifierSource
         if (target.Frames++ != 0) return;
         var verdict = resumingFromMove ? (Ms: 0L, TooSlow: false) : pacing.FirstFrame();
         LiquidGlass.Trace($"magnifier first frame {w}x{h} after {verdict.Ms} ms");
-        queue.TryEnqueue(() =>
+        ui.TryEnqueue(() =>
         {
             if (disposed) return;
             if (verdict.TooSlow) { Fail($"slow backdrop feed: first frame after {verdict.Ms} ms"); return; }
@@ -99,4 +99,21 @@ sealed partial class MagnifierSource
         if (blankFrames == BlankFrame.Limit) queue.TryEnqueue(() => Fail($"blank backdrop: {BlankFrame.Limit} black frames"));
         return true;
     }
+
+    /// <summary>No frame within a second of a start turns liquid glass off.</summary>
+    void StartFrameWatchdog()
+    {
+        StopFrameWatchdog();
+        frameWatchdog = queue.CreateTimer();
+        frameWatchdog.Interval = TimeSpan.FromMilliseconds(1000);
+        frameWatchdog.IsRepeating = false;
+        frameWatchdog.Tick += (_, _) =>
+        {
+            if (!disposed && tick.IsRunning && target.Frames == 0)
+                Fail("no backdrop frames arrived");
+        };
+        frameWatchdog.Start();
+    }
+
+    void StopFrameWatchdog() { frameWatchdog?.Stop(); frameWatchdog = null; }
 }

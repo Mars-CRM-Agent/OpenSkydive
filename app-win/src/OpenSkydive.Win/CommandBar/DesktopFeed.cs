@@ -44,7 +44,7 @@ static class DesktopFeed
         var surface = graphics.CreateDrawingSurface(new Size(1, 1),
             Microsoft.Graphics.DirectX.DirectXPixelFormat.B8G8R8A8UIntNormalized, Microsoft.Graphics.DirectX.DirectXAlphaMode.Premultiplied);
         var target = new Target(hwnd, surface);
-        target.Source = new MagnifierSource(target, device, queue, reason => LiquidGlass.Disable(reason));
+        target.Source = MagnifierSource.Create(target, device, queue, reason => LiquidGlass.Disable(reason));
         lock (gate) targets.Add(target);
         if (timer is null)
         {

@@ -55,7 +55,11 @@ sealed partial class MagnifierSource : IDisposable
 
     readonly DesktopFeed.Target target;
     readonly CanvasDevice device;
+    /// <summary>The magnifier's own thread (<see cref="MagnifierThread"/>): its windows, timers and paint.</summary>
     readonly DispatcherQueue queue;
+    /// <summary>The bar window's thread: surface resizes and the callbacks to the window.</summary>
+    readonly DispatcherQueue ui;
+    static readonly string lane = MagnifierThread.Enabled ? "mag" : "ui";
     readonly Action<string> onFailed;
     readonly nint host, mag;
     readonly DispatcherQueueTimer tick;
@@ -74,7 +78,7 @@ sealed partial class MagnifierSource : IDisposable
     static readonly HudWin32.SubclassProc timePaint = (h, m, w, l, _, _) =>
     {
         if (m != 0x000F /* WM_PAINT */) return HudWin32.DefSubclassProc(h, m, w, l);
-        using (PressTiming.Span("ui: magnifier paint")) return HudWin32.DefSubclassProc(h, m, w, l);
+        using (PressTiming.Span(lane + ": magnifier paint")) return HudWin32.DefSubclassProc(h, m, w, l);
     };
 
     public static bool TryInitialize()
@@ -90,11 +94,14 @@ sealed partial class MagnifierSource : IDisposable
         return ready = true;
     }
 
-    public MagnifierSource(DesktopFeed.Target target, CanvasDevice device, DispatcherQueue queue, Action<string> onFailed)
+    /// <summary>Runs on <see cref="MagnifierThread.QueueFor"/>(<paramref name="ui"/>): use <see cref="Create"/>.</summary>
+    MagnifierSource(DesktopFeed.Target target, CanvasDevice device, DispatcherQueue ui, Action<string> onFailed)
     {
         this.target = target;
         this.device = device;
-        this.queue = queue;
+        this.ui = ui;
+        queue = MagnifierThread.QueueFor(ui);
+        MagnifierThread.EnsureMagnification();
         this.onFailed = onFailed;
         // Layered, click-through, no taskbar button, alpha 1/255 (invisible on screen; WGC still captures full opacity).
         host = CreateWindowEx(0x00080000 | 0x00000020 | 0x00000080 | 0x08000000, HostClass, "OpenSkydive Glass Backdrop",
@@ -105,20 +112,34 @@ sealed partial class MagnifierSource : IDisposable
         lock (excluded) { excluded.Add(target.Hwnd); excluded.Add(host); excludedVersion++; }
         heartbeat = new FeedHeartbeat(mag, device, () => queue.TryEnqueue(() => { if (!disposed) heartbeat.ClearNudge(); }));
         gate = new ResumeGate(device);
-        luma = new BackdropLuma(device, queue, target.Hwnd);
+        luma = new BackdropLuma(device, ui, target.Hwnd);
         tick = queue.CreateTimer();
         tick.Interval = TimeSpan.FromMilliseconds(33);
         tick.Tick += (_, _) =>
         {
-            using (PressTiming.Span("ui: magnifier follow")) Follow();
-            using (PressTiming.Span("ui: heartbeat")) Beat();
+            using (PressTiming.Span(lane + ": magnifier follow")) Follow();
+            using (PressTiming.Span(lane + ": heartbeat")) Beat();
         };
         if (PressTiming.On) HudWin32.SetWindowSubclass(mag, timePaint, 0x05D4, 0);
     }
 
+    /// <summary>Creates the source on the magnifier's thread, waiting for it.</summary>
+    public static MagnifierSource Create(DesktopFeed.Target target, CanvasDevice device, DispatcherQueue ui, Action<string> onFailed) =>
+        MagnifierThread.Invoke(MagnifierThread.QueueFor(ui), () => new MagnifierSource(target, device, ui, onFailed));
+
     /// <summary>Runs while the bar window is shown, stops (and hides the magnifier window) while it is hidden.</summary>
     public void SetActive(bool active, bool afterMove = false)
     {
+        if (!queue.HasThreadAccess)
+        {
+            // Queued in call order, so a stop then a start from the window's thread stay two turns apart here too.
+            queue.TryEnqueue(() =>
+            {
+                try { SetActive(active, afterMove); }
+                catch (Exception ex) { Fail($"backdrop capture refused: {ex.Message}"); }
+            });
+            return;
+        }
         if (disposed || active == tick.IsRunning) return;
         if (active)
         {
@@ -154,25 +175,9 @@ sealed partial class MagnifierSource : IDisposable
             placed = default;
             target.Frames = 0;
             ClearSurface();
-            target.Stopped?.Invoke();
+            if (target.Stopped is { } stopped) MagnifierThread.Post(ui, stopped);
         }
     }
-
-    void StartFrameWatchdog()
-    {
-        StopFrameWatchdog();
-        frameWatchdog = queue.CreateTimer();
-        frameWatchdog.Interval = TimeSpan.FromMilliseconds(1000);
-        frameWatchdog.IsRepeating = false;
-        frameWatchdog.Tick += (_, _) =>
-        {
-            if (!disposed && tick.IsRunning && target.Frames == 0)
-                Fail("no backdrop frames arrived");
-        };
-        frameWatchdog.Start();
-    }
-
-    void StopFrameWatchdog() { frameWatchdog?.Stop(); frameWatchdog = null; }
 
     /// <summary>A feed that stopped following the desktop after its first frame (issue #137): start it again, or fail.</summary>
     void Beat()
@@ -184,14 +189,16 @@ sealed partial class MagnifierSource : IDisposable
 
     void Fail(string reason)
     {
+        if (!queue.HasThreadAccess) { queue.TryEnqueue(() => Fail(reason)); return; }
         if (disposed) return;
         Dispose();
-        onFailed(reason);
+        MagnifierThread.Post(ui, () => onFailed(reason));
     }
 
     /// <summary>Moves the magnifier to the window now (a flight step or a resize), capped near 60 Hz during flight.</summary>
     public void FollowNow(bool force = false)
     {
+        if (!queue.HasThreadAccess) { queue.TryEnqueue(DispatcherQueuePriority.High, () => FollowNow(force)); return; }
         if (!tick.IsRunning) return;
         if (!force && Environment.TickCount64 - lastFollowMs < 15) return;
         Follow();
@@ -262,6 +269,8 @@ sealed partial class MagnifierSource : IDisposable
 
     public void Dispose()
     {
+        // The windows and timers belong to the magnifier's thread.
+        if (!queue.HasThreadAccess) { queue.TryEnqueue(Dispose); return; }
         if (disposed) return;
         disposed = true;
         tick.Stop();
