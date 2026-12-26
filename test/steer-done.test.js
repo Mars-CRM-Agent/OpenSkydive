@@ -120,7 +120,7 @@ test("not done stays not done: a steer during a NOT DONE verdict goes on, and an
   assert.match(out.text, /^未完成：/);
 });
 
-test("new words during a check that ends not verified: the run does not end, it does the added words", async () => {
+for (const queue of [false, true]) test(`new words during a check that ends not verified (queue ${queue}): the run does not end, it does the added words`, async () => {
   // A steer during the judge call keeps a verdict for the new words (Verifier.steered), so a judge NOT DONE sends the run
   // back; an end comes from the other checks (a web page that never loaded). Here the second check ends the run as not
   // verified while the user adds words.
@@ -138,7 +138,7 @@ test("new words during a check that ends not verified: the run does not end, it 
   let checks = 0;
   run.verifier.review = async (...a) => {
     if (++checks > 1) return review(...a);
-    run.steer("再把它置顶");
+    run.steer("再把它置顶", undefined, queue); // queue: a spoken addition (steer.js) that never aborts the step
     return { end: "未完成：没有找到 X" };
   };
   const out = await run.start();

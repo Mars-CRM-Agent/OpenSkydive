@@ -90,6 +90,7 @@ export class MarsRelay {
     if (!b) return;
     this.burst = null;
     b.why = why;
+    this.log(`voice: Mars Voice burst ${b.id} stopped (${why})`); // trailing silence: speech ended 2 s before (gate.js HANG)
     this.settling.add(b);
     b.socket.stop();
     this.gate.reset();
@@ -114,15 +115,17 @@ export class MarsRelay {
     if (m.type === "text" && b === this.burst) this.result(`${b.unsent}${interim}`.trim(), false);
   }
 
-  /** The burst's settled text not yet sent, as one final segment. */
+  /** The burst's settled text not yet sent, as one final segment. `endpoint`: the gate heard 2 s of silence after it
+   *  (its burst was stopped) and no newer burst is open, so the speaker has finished: the apps send it without a
+   *  pause of their own, which measures the room and can wait out a noisy one (SpeechInput+Pause.swift). */
   flush(b) {
     const text = (b.unsent ?? "").trim();
     b.unsent = "";
-    if (text) this.result(text, true);
+    if (text) this.result(text, true, b !== this.burst && !this.burst && b.why === "trailing silence");
   }
 
-  result(text, final) {
-    this.onResult({ type: "result", text, segment: final ? this.segment++ : this.segment, is_final: final, is_eof: false });
+  result(text, final, endpoint = false) {
+    this.onResult({ type: "result", text, segment: final ? this.segment++ : this.segment, is_final: final, is_eof: false, ...(endpoint && { endpoint: true }) });
   }
 
   closed(b, { code, refused }) {

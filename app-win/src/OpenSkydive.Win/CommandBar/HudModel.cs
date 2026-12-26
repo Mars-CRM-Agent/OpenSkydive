@@ -97,7 +97,8 @@ public sealed partial class HudModel : IDisposable
         _ = FollowEventsAsync(cts.Token);
     }
 
-    public void Submit(string? said = null, Dictionary<string, object?>? point = null)
+    /// <summary><paramref name="voice"/>: the words came by voice (voice mode or push-to-talk); the service then shows the task's steps in front (src/agent/stage.js).</summary>
+    public void Submit(string? said = null, Dictionary<string, object?>? point = null, bool voice = false)
     {
         var instruction = (said ?? Text).Trim();
         if (instruction.Length == 0) return;
@@ -107,6 +108,7 @@ public sealed partial class HudModel : IDisposable
         if (point is not null) (context ??= [])["point"] = point;
         // Point shots off: the service takes no shot of its own for "this" (src/point/context.js); the pointer still goes.
         else if (!AppPrefs.Shared.PointShots && context is not null) context["point"] = new Dictionary<string, object?> { ["shots"] = false };
+        if (voice) (context ??= [])["input"] = "voice";
         pointer = null;
         switch (Mode)
         {

@@ -43,7 +43,7 @@ public sealed partial class HudModel
             {
                 if (verdict?.Feedback is bool on) SetVoiceFeedback(on);
                 else if (verdict is { Instruction: false, By: "echo" }) { ListeningStatus = Loc.Format("Voice_NotForMe", heard); Notify(); }
-                else Submit(verdict?.Text ?? heard, point); // the service cut the computer's own words out of the take
+                else Submit(verdict?.Text ?? heard, point, voice: true); // the service cut the computer's own words out of the take
             });
         });
     }
