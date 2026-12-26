@@ -39,9 +39,9 @@ function concluded(items, choices) {
     if (said) return only(choices.filter((c) => c.ch === said[1]));
     if (/答|故|所以|因此|answer|therefore/i.test(l)) { const c = only(choices.filter((q) => holds(same(l), q.body))); if (c) return c; }
   }
-  // "= 40 - 25 = 15 m": the working ends with the value one choice says.
-  const last = working(items).map((it) => same(linesOf(it).at(-1))).find((l) => l.includes("="));
-  return last ? only(choices.filter((q) => /\d/.test(q.body) && last.endsWith(`=${q.body}`))) : null;
+  // "= 40 - 25 = 15 m" or "the ball rises 15 m" (为15m): the working ends with the value one choice says. "C" was ringed over it (macOS, 2026-12-27).
+  // Of two texts, one of the steps and one of the result, the last that ends so counts.
+  return working(items).map((it) => same(linesOf(it).at(-1))).map((l) => only(choices.filter((q) => /\d/.test(q.body) && ["=", "为", "為", "是"].some((w) => l.endsWith(`${w}${q.body}`))))).findLast(Boolean) ?? null;
 }
 
 /** Items with each answer to a printed choice as its letter: `choice` is that choice's place in the picture, `was` the item before. */

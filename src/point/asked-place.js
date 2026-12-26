@@ -35,9 +35,9 @@ const APART = /(?<![a-z])[hsxy][₀-₉]+ₛ?\s*[-−–]\s*[hsxy][₀-₉]+ₛ?
 // A stretch says how long it is: one of 25 m was called "h₃", which the working has as 45 m, and one had no number (macOS, 2026-12-27).
 function measured(s, t, said) {
   const l = Number(Math.abs(s.to - s.from).toFixed(6)), name = mathText(String(s.label ?? "")).trim().replace(/\s*=$/, "");
-  if (!["up", "down"].includes(t.dir) || !/^(?:km|cm|mm|m)$/.test(t.unit ?? "") || !name || !fin(l) || new RegExp(`(?<![\\d.])${l}(?!\\d|\\.\\d)\\s*\\S`).test(name) || /\d\s*(?:km|cm|mm|m)(?![a-z/²³])/i.test(name)) return s;
+  if (!["up", "down"].includes(t.dir) || !/^(?:km|cm|mm|m)$/.test(t.unit ?? "") || !fin(l) || !l || new RegExp(`(?<![\\d.])${l}(?!\\d|\\.\\d)\\s*\\S`).test(name) || /\d\s*(?:km|cm|mm|m)(?![a-z/²³])/i.test(name)) return s;
   const value = `${l} ${t.unit}`, other = /^[\p{L}Δ][\p{L}]?[₀-₉]*$/u.test(name) && !/[\u4e00-\u9fff]/.test(name);
-  if (/^\d/.test(name) && Number(name) === l) return { ...s, label: value };
+  if (!name || (/^\d/.test(name) && Number(name) === l)) return { ...s, label: value };
   if (!other) return { ...s, label: `${name} ${value}` };
   const has = [...said.matchAll(/(?<![\p{L}Δ])([\p{L}Δ]{1,2}[₀-₉]*)\s*=(?:[^\n，。；,;]*=)?\s*(\d+(?:\.\d+)?)/gu)].filter((m) => m[1] === name).map((m) => Number(m[2]));
   return { ...s, label: has.length && !has.includes(l) ? value : `${name} = ${value}` };

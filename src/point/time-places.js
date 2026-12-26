@@ -37,10 +37,11 @@ const CLOCK = new RegExp(`(?<![\\d.])${N}${SEC}`, "i"), PLACED = /(?<![\w.])\d+(
 
 // {at: 2, label: "20m (t=2)"}: the label has the place, and at is the time (macOS, 2026-12-27).
 function fromLabels(it) {
-  const q = it.stops.map((s) => { const l = mathText(String(s?.label ?? s?.text ?? "")), m = [...l.matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*(?:m(?![\w/²])|米)/g)], t = CLOCK.exec(l)?.[1] ?? /t\s*=\s*(\d+(?:\.\d+)?)/.exec(l)?.[1]; return { s, at: num(s?.at ?? s?.value), v: m.length === 1 ? Number(m[0][1]) : null, t: num(t) }; });
+  const both = (l) => /^\s*(\d+(?:\.\d+)?)\s*[/／]\s*\d+(?:\.\d+)?\s*(?:m|米)\s*$/.exec(l)?.[1]; // "2/20m" at 2 (macOS, 2026-12-27)
+  const q = it.stops.map((s) => { const l = mathText(String(s?.label ?? s?.text ?? "")), m = [...l.matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*(?:m(?![\w/²])|米)/g)], t = CLOCK.exec(l)?.[1] ?? /t\s*=\s*(\d+(?:\.\d+)?)/.exec(l)?.[1] ?? both(l); return { s, at: num(s?.at ?? s?.value), v: m.length === 1 ? Number(m[0][1]) : null, t: num(t) }; });
   if (q.length < 3 || q.some((p) => p.v == null || p.at == null || p.t !== p.at) || new Set(q.map((p) => p.v)).size < q.length || q.every((p) => p.v === p.at)) return it;
   const to = (v) => q.find((p) => p.at === num(v))?.v, spans = (Array.isArray(it.spans) ? it.spans : []).map((p) => ({ ...p, from: to(p?.from), to: to(p?.to) }));
-  return spans.some((p) => p.from == null || p.to == null) ? it : { ...it, unit: "m", ...(TIME_NAME.test(String(it.name ?? "")) && { name: "" }), stops: q.map((p) => ({ ...p.s, at: p.v })), ...(spans.length && { spans }) };
+  return spans.some((p) => p.from == null || p.to == null) ? it : { ...it, unit: "m", ...(TIME_NAME.test(String(it.name ?? "")) && { name: "" }), stops: q.map((p) => ({ ...p.s, at: p.v, ...(both(mathText(String(p.s?.label ?? ""))) && { label: `t = ${p.t} s` }) })), ...(spans.length && { spans }) };
 }
 
 function placed(raw, said) {

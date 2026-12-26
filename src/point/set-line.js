@@ -15,16 +15,17 @@ export function breakCost(cs, i) {
   const last = cs[p], spaced = p < i - 1;
   if (/^\s*[(（]?\d+[.．、)）]\s*$/.test(cs.slice(0, i).join(""))) return null; // a step keeps its number
   if (STOP.test(last) && (spaced || CJK.test(last))) return 0.15;
-  if (/[=≈]/.test(next)) return /[=≈<>]/.test(last) ? null : cs.slice(0, i).some((c) => /[=≈]/.test(c)) ? 0.35 : CJK.test(last) ? 0.5 : 0.8;
+  if (/[=≈]/.test(next)) return /[=≈<>]/.test(last) ? null : cs.slice(0, i).some((c) => /[=≈]/.test(c)) ? 0.35 : CJK.test(last) ? 0.5 : i <= 4 ? 1.1 /* "S₃" alone on its row */ : 0.8;
   if (/[=≈<>≤≥]/.test(last)) return 1.4;
-  if (/[/×÷·*+−]/.test(next)) return spaced ? 1.2 : null; // "a = F合" and "/ m = 3 m/s²" were two rows (macOS, 2026-12-27)
+  const so = cs.slice(0, i), open = so.reduce((n, c) => n + (/[(（]/.test(c) ? 1 : /[)）]/.test(c) ? -1 : 0), 0) > 0 || so.filter((c) => c === "|").length % 2 === 1; // "(20²" and "− 0)/(2 × 5)" were two rows (macOS, 2026-12-27)
+  if (/[/×÷·*+−]/.test(next) || (next === "-" && spaced && cs[i + 1] === " ")) return !spaced ? null : /[+−-]/.test(next) && !open ? 0.95 : open ? 1.35 : 1.2; // "a = F合" and "/ m = 3 m/s²" were two rows (macOS, 2026-12-27)
   if (/[(（「“[]/.test(last)) return null;
   // A name of Chinese words before its equals sign stays whole: "AC的长 =".
   if (CJK.test(next) && CJK.test(before) && /^[\u4e00-\u9fff]{1,5}\s*[=≈]/.test(cs.slice(i).join(""))) return 1;
   const formula = !CJK.test(next) && /^(?:[A-Za-z][\u4e00-\u9fff]{1,2}(?=\s*[=≈])|[^，。；、,;\u2e80-\u9fff])*[=≈]/.test(cs.slice(i).join("")) /* "F合 =" too */;
   if (CJK.test(before) || (spaced && CJK.test(last))) return formula ? 0.2 : CJK.test(next) ? 0.45 : 0.6;
   if (CJK.test(next)) return /\d/.test(last) ? 0.9 : spaced ? 0.35 : 0.6; // "3 小时"
-  return spaced ? 1.3 : null; // between the parts of a formula, "20 ×" and "4"
+  return spaced ? (open ? 1.45 : 1.3) : null; // between the parts of a formula, "20 ×" and "4"
 }
 
 /**

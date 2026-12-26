@@ -186,6 +186,7 @@ export function tidyItems(args, { said = "", again = false } = {}) {
     }
     // A curve whose points are all one spot draws nothing: the axes stood alone and the run said the graph was done (macOS, 2026-12-26).
     if (it.type === "polyline" && Array.isArray(it.points) && it.points.length > 1 && it.points.every((p) => pair(p) && p[0] === it.points[0][0] && p[1] === it.points[0][1])) return problems.push(`item ${i + 1} (polyline): all its points are the same spot, give the points of the whole line`);
+    if (it.type === "polyline" && !Array.isArray(it.points) && pair(it.from) && pair(it.to)) it.type = "line"; // a whole graph went back for it (macOS, 2026-12-27)
     // A stroke through two points, or more on one level row in one direction, is a line, and finds its print as one (snap-marks.js).
     if (it.type === "polyline" && it.on !== "axes" && !it.closed && Array.isArray(it.points) && it.points.every(pair) && straight(it.points)) { const { points, closed, ...rest } = it; it = { ...rest, type: "line", from: points[0], to: points.at(-1) }; }
     if (it.type !== "axes") delete it.shape;

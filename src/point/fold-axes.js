@@ -74,8 +74,11 @@ export function foldPoints(items) {
   return all.filter((it) => it === dots[0] || !(dots.includes(it) || (["arrow", "line"].includes(kindOf(it)) && !labelOf(it)))).map((it) => (it === dots[0] ? track : it));
 }
 
+// A line of numbers that are neither the axes' values nor places in the picture, [[20, 10, 0.5], [0, 20, 4.5]], is none (macOS, 2026-12-27).
+const tiny = (it) => (it.points ?? [it.from, it.to]).every((p) => list(p).slice(0, 2).every((v) => Math.abs(num(v) ?? 0) <= 60));
+
 /** Are the only figures the two axes of a graph, without its line? items: as made by dataItem. */
 export function axesAlone(items) {
   const t = list(items).filter((it) => it?.type === "track");
-  return t.length === 2 && t.every(onlyNumbers) && t.filter((it) => UPRIGHT.test(it.dir)).length === 1 && !items.some((it) => ["graph", "polyline", "line", "axes"].includes(it?.type));
+  return t.length === 2 && t.every(onlyNumbers) && t.filter((it) => UPRIGHT.test(it.dir)).length === 1 && !items.some((it) => ["graph", "axes"].includes(it?.type) || (["polyline", "line"].includes(it?.type) && !tiny(it)));
 }

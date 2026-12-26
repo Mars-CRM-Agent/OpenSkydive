@@ -11,7 +11,7 @@ const SYMBOLS = {
   alpha: "α", beta: "β", gamma: "γ", delta: "δ", Delta: "Δ", theta: "θ", lambda: "λ", mu: "μ", sigma: "σ", Sigma: "Σ",
   omega: "ω", Omega: "Ω", phi: "φ", varphi: "φ", rho: "ρ", epsilon: "ε", varepsilon: "ε", eta: "η", tau: "τ",
   odot: "⊙", square: "□", ldots: "…", cdots: "⋯", dots: "…", quad: "  ", qquad: "    ", ",": " ", ";": " ", "!": "", " ": " ",
-  left: "", right: "", displaystyle: "", text: "", mathrm: "", mathbf: "", operatorname: "", boxed: "", textbf: "", textit: "", textrm: "", mathit: "", boldsymbol: "", bm: "", emph: "",
+  left: "", right: "", displaystyle: "", text: "", mbox: "", mathrm: "", mathbf: "", operatorname: "", boxed: "", textbf: "", textit: "", textrm: "", mathit: "", boldsymbol: "", bm: "", emph: "",
   lt: "<", gt: ">", "{": "{", "}": "}", "%": "%", "$": "$", "#": "#", "&": "&", "_": "_",
 };
 const ENTITIES = { sup1: "¹", sup2: "²", sup3: "³", minus: "−", divide: "÷", frac14: "¼", frac34: "¾", Delta: "Δ", pi: "π", middot: "·" };
@@ -97,7 +97,7 @@ function convert(s) {
         const [a, j] = group(s, i); i = j;
         out += name === "overline" ? convert(a) : `⌒${convert(a)}`;
       } else if (name in SYMBOLS) {
-        if (["text", "mathrm", "mathbf", "operatorname", "boxed", "textbf", "textit", "textrm", "mathit", "boldsymbol", "bm", "emph"].includes(name)) { const [a, j] = group(s, i); i = j; out += convert(a); }
+        if (["text", "mbox", "mathrm", "mathbf", "operatorname", "boxed", "textbf", "textit", "textrm", "mathit", "boldsymbol", "bm", "emph"].includes(name)) { const [a, j] = group(s, i); i = j; out += convert(a); }
         else out += SYMBOLS[name];
       } else if (name[0] === "n") {
         // A line break escaped twice ("\\n" in the JSON) reaches here as "\n1." or "\n   故": still a line break.
