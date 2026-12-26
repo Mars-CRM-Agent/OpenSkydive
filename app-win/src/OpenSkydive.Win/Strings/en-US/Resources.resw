@@ -411,6 +411,7 @@
   <data name="Voice_DoubaoKeyPlaceholder" xml:space="preserve"><value>API Key or Access Token</value></data>
   <data name="Voice_DoubaoSaved" xml:space="preserve"><value>Key saved in Windows Credential Manager. Speech uses Doubao streaming ASR 2.0 with dual-pass correction and semantic smoothing.</value></data>
   <data name="Voice_DoubaoHelp" xml:space="preserve"><value>From the Volcengine speech console: paste an API Key (leave App ID blank), or enter the legacy console's App ID and Access Token. Speech is sent to Volcengine.</value></data>
+  <data name="Voice_DoubaoSaveFailed" xml:space="preserve"><value>Couldn&apos;t save the key in Windows Credential Manager. Try Save again; if it still fails, restart OpenSkydive.</value></data>
   <data name="Voice_DoubaoKeyRejected" xml:space="preserve"><value>Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice.</value></data>
   <data name="Voice_DoubaoNotActivated" xml:space="preserve"><value>Doubao accepted the key, but its project hasn't activated Doubao streaming ASR 2.0 (hourly), or is out of quota or overdue. Or switch to Mars Voice.</value></data>
   <data name="Voice_AddModel" xml:space="preserve"><value>Add model…</value></data>
@@ -839,6 +840,8 @@
   <data name="Account_DeleteNeedCode" xml:space="preserve"><value>Enter the code we sent you.</value></data>
   <data name="Account_DeleteBadCode" xml:space="preserve"><value>The code is wrong or expired. Send a new one.</value></data>
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
+  <data name="Voice_NoWords" xml:space="preserve"><value>The microphone hears you, but Windows speech produced no text. Try a local model.</value></data>
+  <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>{0} now · say again</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>Let connected agents control browsers</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this.</value></data>
   <data name="VoiceOutput_Header" xml:space="preserve"><value>Voice output</value></data>
@@ -852,6 +855,39 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>Doubao</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>Sign in to hear the voices</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars speaks in this voice. You can also just say "switch to a female voice", "switch to a male voice" or a voice's name, such as "switch to Cedar". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.</value></data>
+  <data name="Consent_Agree" xml:space="preserve"><value>Agree</value></data>
+  <data name="Consent_Decline" xml:space="preserve"><value>Decline</value></data>
+  <data name="Consent_AgreeHelp" xml:space="preserve"><value>Allow this one action</value></data>
+  <data name="Consent_DeclineHelp" xml:space="preserve"><value>Do not do it, and stop the task</value></data>
+  <data name="Preview_Consent" xml:space="preserve"><value>Pay ¥99 to Blue Hill Coffee. Do you agree?</value></data>
+  <data name="Onb_VoiceWatchFirst" xml:space="preserve"><value>Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it.</value></data>
+  <data name="Onb_OwnTaskPrompt" xml:space="preserve"><value>Now your own task: name an app you use and one step for it to take, for example “Open WeChat and send hello to File Transfer.”</value></data>
+  <data name="Onb_OwnTplWeChat" xml:space="preserve"><value>WeChat</value></data>
+  <data name="Onb_OwnTplWeChatStart" xml:space="preserve"><value>Open WeChat, </value></data>
+  <data name="Onb_OwnTplFolder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Onb_OwnTplFolderStart" xml:space="preserve"><value>Open File Explorer, </value></data>
+  <data name="Onb_OwnTplExcel" xml:space="preserve"><value>Excel</value></data>
+  <data name="Onb_OwnTplExcelStart" xml:space="preserve"><value>Open Excel, </value></data>
+  <data name="Onb_OwnTaskDone" xml:space="preserve"><value>Your own task is done!</value></data>
+  <data name="Onb_OwnTaskFailHint" xml:space="preserve"><value>Can't find the app? Use its full name from the Start menu, or open it first. Don't stop halfway: it takes about 12 seconds on average.</value></data>
+  <data name="Onb_KeyOpenToday" xml:space="preserve"><value>Next time today you want to do this, press {0} to call it.</value></data>
+  <data name="Menu_CopyDiagnosticId" xml:space="preserve"><value>Copy Diagnostic ID</value></data>
+  <data name="Menu_SendDiagnosticLogs" xml:space="preserve"><value>Send Diagnostic Logs…</value></data>
+  <data name="Menu_SendingDiagnosticLogs" xml:space="preserve"><value>Sending Diagnostic Logs…</value></data>
+  <data name="Diag_IdCopied" xml:space="preserve"><value>Diagnostic ID copied</value></data>
+  <data name="Diag_PasteToSupport" xml:space="preserve"><value>Paste it to support.</value></data>
+  <data name="Diag_IdFailed" xml:space="preserve"><value>Could not read the diagnostic ID</value></data>
+  <data name="Diag_ConsentTitle" xml:space="preserve"><value>Send diagnostic logs to OpenSkydive support?</value></data>
+  <data name="Diag_ConsentBody" xml:space="preserve"><value>Your name, email, computer name, folder paths, keys and tokens are removed first. What you type or say and what is on screen are never sent.</value></data>
+  <data name="Diag_Sent" xml:space="preserve"><value>Logs sent</value></data>
+  <data name="Diag_NotSent" xml:space="preserve"><value>Logs not sent</value></data>
+  <data name="Diag_SentBody" xml:space="preserve"><value>Code {0} is copied. Paste it to support.</value></data>
+  <data name="Diag_SignedOut" xml:space="preserve"><value>Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again.</value></data>
+  <data name="Diag_TooManyUploads" xml:space="preserve"><value>Too many logs were sent recently. Try again later.</value></data>
+  <data name="Diag_TooManyInstalls" xml:space="preserve"><value>Too many new installs on this network today to send logs without signing in. Sign in and send them again, or try tomorrow.</value></data>
+  <data name="Diag_TooLarge" xml:space="preserve"><value>The logs are too large to send. Copy the diagnostic ID and paste it to support instead.</value></data>
+  <data name="Diag_Unavailable" xml:space="preserve"><value>The server cannot take the logs right now. Try again later.</value></data>
+  <data name="Diag_Unreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>The page scrolled, so the writing was cleared. Say it again to redraw it.</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>The window moved, so the writing was cleared. Say it again to redraw it.</value></data>
   <data name="Agent_NeedsKey" xml:space="preserve"><value>Needs key</value></data>

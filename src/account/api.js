@@ -31,7 +31,11 @@ export class AccountApi {
     } catch (e) {
       // undici says only "fetch failed"; its cause (ECONNRESET, ECONNREFUSED, a timeout) says why.
       const why = e.cause?.code ?? e.cause?.message;
-      throw new AccountApiError(0, "unreachable", `account server unreachable: ${e.message}${why ? ` (${why})` : ""}`);
+      const err = new AccountApiError(0, "unreachable", `account server unreachable: ${e.message}${why ? ` (${why})` : ""}`);
+      // The transport's own code (ECONNRESET, UND_ERR_CONNECT_TIMEOUT, a certificate code) or a TimeoutError, for the
+      // sign-in failure report (signin.js reportBeacon): the server cannot see why a call never reached it.
+      err.why = e.cause?.code ?? (e.name === "TimeoutError" || e.name === "AbortError" ? e.name : undefined);
+      throw err;
     }
     const text = await res.text();
     let data = {};

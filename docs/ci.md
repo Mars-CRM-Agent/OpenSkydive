@@ -7,7 +7,7 @@ Cloud Build and are not posted back to GitHub.
 | Trigger | Runs on | Does |
 |---|---|---|
 | `osd-windows` | a push to `main` that changes `src/`, `bin/`, `test/`, `native-win/`, `ci/gcp/` or `package*.json`; every `v*` tag | `npm test` (unit tests: fakes, temp dirs, port 0) and native-win's `cargo test --locked` on Windows Server 2025 |
-| `osd-site` | a push to `main` that changes `site/` | publishes `site/` of `main` to `gs://mars-crm-public-media/openskydive-site`, which https://openskydive.bot serves |
+| `osd-site` | a push to `main` that changes `site/` | publishes `site/` of `main` to `gs://mars-crm-public-media/openskydive-site`, which https://openskydive.bot serves; text files are stored gzip-compressed and sent as gzip with `Vary: Accept-Encoding` (decompressed for clients without gzip), media as is (`ci/gcp/site.sh`) |
 
 Both builds run on the Cloud Build private pool `mars-crm-rollout` (e2-standard-2, `options.pool` in each
 `*.cloudbuild.yaml`), not on the default pool, whose CPU quota other builds need. A worker takes about 50 s to

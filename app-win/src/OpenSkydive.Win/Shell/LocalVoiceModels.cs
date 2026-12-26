@@ -15,6 +15,8 @@ public sealed record LocalVoiceModel(
     /// <summary>A built-in model's name, detail and badge come from the service in English (Runtime.strings on macOS); an added one is the user's.</summary>
     public string DisplayName => Builtin ? Loc.Runtime(Name) : Name;
     public string DisplayDetail => Builtin ? Loc.Runtime(Detail) : Detail;
+    /// <summary>The first word of the model's name ("X-ASR", "SenseVoice"): short enough for the bar's status line.</summary>
+    public string ShortName => Name.Split(' ', 2)[0];
     public string? DisplayBadge => Badge is null ? null : Loc.Runtime(Badge);
 }
 

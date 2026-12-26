@@ -20,8 +20,13 @@ final class HUDModel: ObservableObject {
     @Published var offersPermissions = false
     /// A task refused in a browser that is off (issue #65): the card offers to turn it on, after a confirmation.
     @Published var offersBrowser: String?
+    /// System speech heard sound but produced no text (issue #136): the card offers Settings > Voice in one press.
+    @Published var offersVoiceSettings = false
     var openPermissions: (() -> Void)?
+    var openVoiceSettings: (() -> Void)?
     @Published var isListening = false
+    /// The payment step the service holds for the user's answer (HUDModel+Consent, ConsentBar).
+    @Published var consent: PaymentConsent?
     @Published var text = ""
     @Published var levels: [CGFloat] = Array(repeating: 0.12, count: 5)
     @Published var activity = ""
@@ -66,6 +71,8 @@ final class HUDModel: ObservableObject {
     var onRunStarted: (() -> Void)?
     /// A correction went to the running task: the bar steps aside again, like at the start of a run.
     var onSteered: (() -> Void)?
+    /// A payment question opened (nil) or ended (was it allowed): HUDController shows the bar for it.
+    var onConsent: ((Bool?) -> Void)?
     let voice = VoiceSession()
     private var runID: String?
     private var activeAgentID: String?
@@ -96,6 +103,7 @@ final class HUDModel: ObservableObject {
         }
         // Subscribe to /events on launch so direct MCP agents show their cursors even before the bar opens.
         followEvents()
+        followConsents()
     }
 
     var client: AgentClient { AgentClient(base: supervisor.baseURL) }
@@ -173,6 +181,7 @@ final class HUDModel: ObservableObject {
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
+        offersVoiceSettings = false
         phase = .idle
         activity = ""
         outputOpen = false
@@ -184,6 +193,7 @@ final class HUDModel: ObservableObject {
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
+        offersVoiceSettings = false
         activity = line
         transcript = [line]
         outputOpen = false
@@ -200,6 +210,7 @@ final class HUDModel: ObservableObject {
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
+        offersVoiceSettings = false
         phase = .running
         runID = nil
         activity = line
@@ -258,6 +269,7 @@ final class HUDModel: ObservableObject {
 
     func stop() {
         SpeechOutput.shared.stop()
+        if refuseConsent("stopped") { return } // not paid; the service ends the task and says so
         if isListening { endVoice(send: false); return }
         stopRun()
     }
@@ -265,6 +277,7 @@ final class HUDModel: ObservableObject {
     /// The voice key's tap and RunBadge's stop control during a run: drops any take in progress, ends voice
     /// mode and stops the run, so nothing keeps listening after the task is gone.
     func stopRunAndVoice() {
+        refuseConsent("stopped")
         if isListening { endVoice(send: false) }
         stopRun()
     }

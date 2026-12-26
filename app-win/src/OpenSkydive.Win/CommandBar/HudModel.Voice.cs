@@ -57,6 +57,7 @@ public sealed partial class HudModel
         pointer = PointerContext.Capture() ?? pointer;
         pointMarks.Begin();
         takeStarted = DateTime.UtcNow;
+        speechBegan = null;
         Early.NewTake();
         voice.Start(
             serviceUrl,
@@ -64,6 +65,8 @@ public sealed partial class HudModel
             onPartial: partial =>
             {
                 Text = Vocabulary.Correct(partial, AppPrefs.Shared.Vocabulary);
+                if (partial.Length > 0) speechBegan ??= DateTime.UtcNow;
+                if (Consent is not null) return; // an answer to a payment question starts and corrects nothing
                 SpeechOutput.Shared.BargeIn(partial); // the user talks over spoken feedback: it stops at once
                 Early.Heard(Text); // the service leaves out its own voice (early.js)
                 pointMarks.HeardSoFar(Text);
@@ -113,6 +116,8 @@ public sealed partial class HudModel
 
     void DeliverVoice(string heard, Dictionary<string, object?>? point = null)
     {
+        if (ConsentHeard(heard)) return;
+        speechBegan = null;
         var checkIntent = voiceChecksIntent;
         var rewrite = AppPrefs.Shared.VoiceRewrite;
         var vocabulary = Vocabulary.Terms(AppPrefs.Shared.Vocabulary);
@@ -129,8 +134,13 @@ public sealed partial class HudModel
             {
                 await prev;
                 await settled();
-                var verdict = await client.IntentAsync(heard, rewrite: true, vocabulary: vocabulary, timeoutSeconds: 3, ptt: true);
-                dispatcher.TryEnqueue(() => { if (verdict?.Feedback is bool on) SetVoiceFeedback(on); else Submit(verdict?.Text ?? heard, point); });
+                var verdict = await client.IntentAsync(heard, rewrite: true, vocabulary: vocabulary, timeoutSeconds: 3, spoken: spoken, ptt: true);
+                dispatcher.TryEnqueue(() =>
+                {
+                    if (verdict?.Feedback is bool on) SetVoiceFeedback(on);
+                    else if (verdict is { Instruction: false, By: "echo" }) { ListeningStatus = Loc.Format("Voice_NotForMe", heard); Notify(); }
+                    else Submit(verdict?.Text ?? heard, point);
+                });
             });
             return;
         }
@@ -176,7 +186,7 @@ public sealed partial class HudModel
     /// <summary>Opens where <see cref="VoiceFix"/> is fixed: Windows privacy or sound settings, or Settings &gt; Voice for X-ASR.</summary>
     public void FixVoice()
     {
-        if (VoiceFix == SpeechTrouble.NoRecognizer) { VoiceMenuCard.RequestVoicePane(); OpenSettings?.Invoke(); }
+        if (VoiceFix is SpeechTrouble.NoRecognizer or SpeechTrouble.NoWords) { VoiceMenuCard.RequestVoicePane(); OpenSettings?.Invoke(); }
         else SpeechTroubles.OpenWindowsSettings(VoiceFix);
     }
 

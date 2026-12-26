@@ -28,7 +28,12 @@ export const appSettingsHelp = (os = platform.name, win = os === "win32") => "Ch
   "To see the last reply again (\"再说一遍\", \"刚才说什么\") the apps reshow it themselves: that is not a settings change. " +
   "Use it when the user asks to change one of these for OpenSkydive, this app or this command bar (\"把 OpenSkydive 的语言换成中文\") and names no other app. " +
   `Give only the settings the user asked for. ${win ? "A new language shows once OpenSkydive is opened again" : "A new language shows at once, without a relaunch"}. ` +
-  "The command bar's size or text size is resize_bar.";
+  "The command bar's size or text size is resize_bar. " +
+  "Who decides the command bar's tasks is also here: decider (auto, mcp for an MCP agent such as Claude Code, local for the built-in planner, current to tell which), " +
+  "decider_agent (the agent to connect and let decide: Claude Code, Codex, Antigravity; Claude Code is started in the background if needed), " +
+  "planner_model (the built-in planner's model by name, such as Mars-Live or Flare) and claude_model (Claude Code's model: opus, sonnet, haiku). " +
+  "For \"切换到 MCP 模式，接 Claude Code\", \"用内置模型\", \"切回自动\" or \"现在用的是什么模式\": these change OpenSkydive itself, so never type or click in another app for them; " +
+  "the result says what decides now, and a switch that did not happen says so.";
 export const APP_SETTINGS_HELP = appSettingsHelp();
 
 /** The result card's auto-dismiss time, as the apps clamp it (OutputExpiry.swift, OutputExpiry.cs). */
@@ -55,6 +60,10 @@ export const appSettingsProperties = (os = platform.name, win = os === "win32") 
   launcher_shortcut: { type: "string", description: `shortcut to open or close the command bar (e.g. ${win ? "Alt+Space, Ctrl+Alt+Space" : "Option+Space, Ctrl+Space"}, or default)` },
   stop_shortcut: { type: "string", description: `shortcut to stop the current task (e.g. ${win ? "Ctrl+Alt+Esc" : "Ctrl+Option+Esc"}, or default; cannot be cleared or disabled)` },
   voice_key: { type: "string", description: `single modifier key for voice input (${win ? "LeftAlt, LeftCtrl, RightCtrl, RightAlt, Off" : "leftControl, fn, leftOption, rightOption, rightCommand, off"}, or default)` },
+  decider: { type: "string", enum: ["auto", "mcp", "local", "current"], description: "who decides the command bar's tasks: auto (an attached MCP agent, else the built-in planner), mcp (only the MCP agent), local (the built-in planner), current (tell, change nothing)" },
+  decider_agent: { type: "string", description: "the MCP agent to decide: Claude Code, Codex or Antigravity (Claude Code is started in the background when it is not connected)" },
+  planner_model: { type: "string", description: "the built-in planner's model by name (a hosted model, a key's model or a live video service such as Mars-Live)" },
+  claude_model: { type: "string", description: "Claude Code's model: opus, sonnet or haiku" },
   shortcuts_action: { type: "string", enum: ["reset", "undo", "current"], description: "reset restores default shortcuts, undo reverts the last shortcut change (\"改回去\"), current reads current shortcuts" },
 });
 export const APP_SETTINGS_PROPERTIES = appSettingsProperties();
@@ -67,6 +76,14 @@ const LOCALE = /^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/;
 let saveVoice = null;
 let readVoice = () => null;
 let refreshVoices = async () => {};
+// Who decides (decidermode.js applyDecider through RunManager, decider-hooks.js): (request, zh) -> {ok, text}.
+let deciderControl = null;
+export const setDeciderControl = (fn) => { deciderControl = fn; };
+export const DECIDER_ARGS = ["decider", "decider_agent", "planner_model", "claude_model"];
+// The user's own words name the decider or a model: only then may a decider argument change anything (founder
+// 2026-12-25: a web page, a file or an outside agent never switches who decides).
+const DECIDER_WORDS = /\bmcp\b|决策|決策|模式|规划器|規劃器|内置|內置|內建|claude|克劳德|codex|antigravity|opus|sonnet|haiku|模型|\b(decider|planner|built[- ]?in|mode|model|agent)\b/i;
+export const wantsDeciderChange = (said = []) => said.some((t) => typeof t === "string" && DECIDER_WORDS.test(t));
 export const setVoiceSaver = (fn, read, refresh) => { saveVoice = fn; if (read) readVoice = read; if (refresh) refreshVoices = refresh; };
 
 // Tool arguments -> {query: {linkKey: value}, said: [...], voice?: {name?, pace?}} or {error} for the model.
@@ -135,7 +152,22 @@ export function settingsNote(c, os = platform.name) {
 }
 
 // Runs the tool: the result text for the model; throws when the app cannot be reached.
-export async function changeSettings(args, open = platform.openAppLink) {
+// said: the user's own words in the run (decider arguments need them).
+export async function changeSettings(args, open = platform.openAppLink, { said = [] } = {}) {
+  if (DECIDER_ARGS.some((k) => args?.[k] != null)) {
+    const d = Object.fromEntries(DECIDER_ARGS.filter((k) => args[k] != null).map((k) => [k, args[k]]));
+    const other = Object.fromEntries(Object.entries(args).filter(([k]) => !DECIDER_ARGS.includes(k)));
+    let note;
+    if (!wantsDeciderChange(said)) note = "error: who decides changes only when the user asks for it in their own words";
+    else if (!deciderControl) note = "error: who decides is set in OpenSkydive's service, which is not reachable here";
+    else {
+      const zh = said.some((t) => /[\u3400-\u9fff]/.test(t));
+      const r = await deciderControl({ decider: d.decider, agent: d.decider_agent, model: d.planner_model, claudeModel: d.claude_model }, zh);
+      note = `${r.ok ? "ok" : "error"}: ${r.text} Tell the user exactly this.`;
+    }
+    if (!Object.keys(other).length) return note;
+    return `${note}; ${await changeSettings(other, open, { said })}`;
+  }
   if (hasShortcutArgs(args)) {
     const shortcutNote = await applyShortcuts(args, { open });
     const other = Object.fromEntries(Object.entries(args ?? {}).filter(([k]) => !SHORTCUT_ARGS.includes(k)));
@@ -159,6 +191,7 @@ export async function changeSettings(args, open = platform.openAppLink) {
 // The built-in planner is offered change_settings once the user named settings or one of them: a small
 // model given the tool also "fixes" settings on unrelated tasks.
 const WORDS = /声音|聲音|音量|大声|大聲|小声|小聲|说慢|說慢|说快|說快|语速|語速|男声|女声|男聲|女聲|设置|設定|偏好|配置|语言|語言|中文|英文|英语|英語|简体|簡體|繁体|繁體|自适应|自適應|跟随系统|跟隨系統|程序坞|程式塢|聆听|聆聽|听写|播报|播報|朗读|朗讀|語音|语音|消失|消息|訊息|图标|圖示|圖像|点击标注|點擊標註|(打开|关闭|打開|關閉|开启|開啟)[^，。,.]{0,4}(标注|標註)|\b(icon|click marks?|settings?|preferences|language|english|chinese|dock|listen(ing)?|voice|speech|speak|tts|read\s+aloud|disappear|dismiss|slower|faster|louder|quieter|volume)\b/i;
+const DECIDER_TALK = /\bmcp\b|决策|決策|模式|规划器|規劃器|内置|內置|內建|claude|克劳德|codex|antigravity|opus|sonnet|haiku|\b(decider|planner|built[- ]?in)\b/i;
 // A voice named by itself ("换成极光", "use Atlas") also counts.
 const named = (text) => offered().some((x) => Object.values(x.name).some((n) => text.toLowerCase().includes(n.toLowerCase())));
-export const wantsAppSettings = (messages) => wantsShortcutChange(messages) || messages.some((m) => m.role === "user" && typeof m.content === "string" && (WORDS.test(m.content) || named(m.content)));
+export const wantsAppSettings = (messages) => wantsShortcutChange(messages) || messages.some((m) => m.role === "user" && typeof m.content === "string" && (WORDS.test(m.content) || DECIDER_TALK.test(m.content) || named(m.content)));

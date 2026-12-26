@@ -162,5 +162,9 @@ public struct VoiceGlowOptions: Sendable {
     /// The colours each corner of the mood plane maps to.
     public var moodPalette: VoiceMoodPalette = .standard
 
+    // Legibility
+    /// A row of text over the glow: a soft band dims the glow behind it (VoiceGlowTextBand).
+    public var textBand: VoiceGlowTextBand? = nil
+
     public init() {}
 }

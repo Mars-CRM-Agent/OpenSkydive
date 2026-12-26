@@ -1,40 +1,20 @@
-// Windows point shot: the monitor under the pointer with Graphics.CopyFromScreen, then the ring, its
-// number and the words drawn with System.Drawing, in one hidden PowerShell process. The script runs
-// per-monitor DPI aware, so the pointer and the picture are both in physical pixels (the space
-// GetCursorPos and the Windows app's pointer context use). Nothing moves, nothing comes to the front.
+// Windows point shot: the monitor under the pointer (look-win32.js captures it at full size), then the ring, its number
+// and the words drawn on it with System.Drawing in one hidden PowerShell process. Everything is in physical pixels (the
+// space GetCursorPos and the Windows app's pointer context use). Nothing moves, nothing comes to the front.
 // Arguments travel as JSON in an environment variable, which keeps Chinese words intact.
 import { execFile } from "node:child_process";
+import { lookWin32 } from "./look-win32.js";
 import { psError } from "./paste-win32.js";
 
 const PS = String.raw`$ErrorActionPreference = 'Stop'
 $a = $env:OSD_POINT_ARGS | ConvertFrom-Json
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-Add-Type @'
-using System; using System.Runtime.InteropServices;
-public static class OsdDpi {
-  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr v);
-  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-  [StructLayout(LayoutKind.Sequential)] public struct P { public int X; public int Y; }
-  [DllImport("user32.dll")] public static extern bool GetCursorPos(out P p);
-}
-'@
-try { [void][OsdDpi]::SetProcessDpiAwarenessContext([IntPtr](-4)) } catch { [void][OsdDpi]::SetProcessDPIAware() }
-if ($null -eq $a.x -or $null -eq $a.y) { $p = New-Object OsdDpi+P; [void][OsdDpi]::GetCursorPos([ref]$p); $x = $p.X; $y = $p.Y } else { $x = [int]$a.x; $y = [int]$a.y }
-$scr = [System.Windows.Forms.Screen]::FromPoint((New-Object System.Drawing.Point($x, $y))).Bounds
-if ($a.reuse) {
-  # Drawn again from the raw capture (new words); the pointer and monitor are the ones it was taken on.
-  $raw = [System.Drawing.Image]::FromFile($a.shot)
-  $bmp = New-Object System.Drawing.Bitmap($raw.Width, $raw.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-  $g = [System.Drawing.Graphics]::FromImage($bmp); $g.DrawImage($raw, 0, 0, $raw.Width, $raw.Height); $g.Dispose(); $raw.Dispose()
-  $scr = New-Object System.Drawing.Rectangle([int]$a.dx, [int]$a.dy, $bmp.Width, $bmp.Height)
-} else {
-  $bmp = New-Object System.Drawing.Bitmap($scr.Width, $scr.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-  $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $g.CopyFromScreen($scr.X, $scr.Y, 0, 0, $bmp.Size)
-  $g.Dispose()
-  $bmp.Save($a.shot, [System.Drawing.Imaging.ImageFormat]::Png)
-  [Console]::Out.WriteLine('GRABBED'); [Console]::Out.Flush()
-}
+# The capture is look-win32.js's, already painted (shoot.js); the pointer and monitor are the ones it was taken on.
+$x = [int]$a.x; $y = [int]$a.y
+$raw = [System.Drawing.Image]::FromFile($a.shot)
+$bmp = New-Object System.Drawing.Bitmap($raw.Width, $raw.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+$g = [System.Drawing.Graphics]::FromImage($bmp); $g.DrawImage($raw, 0, 0, $raw.Width, $raw.Height); $g.Dispose(); $raw.Dispose()
+$scr = New-Object System.Drawing.Rectangle([int]$a.dx, [int]$a.dy, $bmp.Width, $bmp.Height)
 $s = [double]$a.scale; if ($s -le 0) { $s = [Math]::Max([double]1, [double]$scr.Height / 1080) }
 $px = $x - $scr.X; $py = $y - $scr.Y; $r = [double]$a.radius * $s
 $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -73,23 +53,23 @@ $bmp.Save($a.marked, [System.Drawing.Imaging.ImageFormat]::Png)
 
 export const encodedScript = () => Buffer.from(PS, "utf16le").toString("base64");
 
-// One shot; `scale` sizes the ring and text (0: from the monitor height, 1 at 1080 px). Returns where it was.
-// onGrab runs once the raw capture is on disk (the script prints GRABBED), before the drawing.
-export function shootWin32({ x = null, y = null, n = 1, caption = "", radius = 46, close = [560, 340], scale = 0, onGrab, reuse, dx, dy }, paths, run = execFile) {
-  const env = { ...process.env, OSD_POINT_ARGS: JSON.stringify({ x, y, n, caption, radius, close, scale, reuse: !!reuse, dx, dy, ...paths }) };
+/** The monitor that holds {x, y} (null: the pointer now) at its full size: {x, y, display, png, windows, windowsAfter}. */
+export async function grabWin32({ x = null, y = null } = {}, run = execFile) {
+  const r = await lookWin32({ width: 0, at: { x, y } }, run);
+  return { x: r.at.x, y: r.at.y, display: r.display, png: r.png, windows: r.windows, windowsAfter: r.windowsAfter };
+}
+
+/** The ring, its number and the words on the shot in paths.shot. `scale` sizes them (0: from the monitor height, 1 at 1080 px). */
+export function drawWin32({ n = 1, caption = "", radius = 46, close = [560, 340], scale = 0 }, { x, y, display }, paths, run = execFile) {
+  const env = { ...process.env, OSD_POINT_ARGS: JSON.stringify({ x, y, n, caption, radius, close, scale, dx: display?.x ?? 0, dy: display?.y ?? 0, shot: paths.shot, marked: paths.marked, closeup: paths.closeup }) };
   const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedScript()];
   return new Promise((ok, fail) => {
-    const child = run("powershell.exe", args, { env, timeout: 20000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {
+    run("powershell.exe", args, { env, timeout: 20000, windowsHide: true, maxBuffer: 1 << 20 }, (e, out, err) => {
       if (e) return fail(new Error(`point shot: ${psError(err) || e.message}`));
       try { ok(JSON.parse(String(out).trim().split("\n").pop())); } catch { fail(new Error(`point shot: unreadable answer ${String(out).slice(0, 200)}`)); }
     });
-    if (onGrab && child?.stdout) {
-      let told = false;
-      child.stdout.on("data", (d) => { if (!told && String(d).includes("GRABBED")) { told = true; onGrab(); } });
-    }
   });
 }
 
 // Draws a shot again from its raw capture with new words, at the pointer it was taken at.
-export const remarkWin32 = ({ x, y, n, caption, display, scale = 0, radius, close }, paths, run) =>
-  shootWin32({ x, y, n, caption, scale, radius, close, reuse: true, dx: display?.x ?? 0, dy: display?.y ?? 0 }, paths, run);
+export const remarkWin32 = ({ x, y, display, ...args }, paths, run) => drawWin32(args, { x, y, display }, paths, run);

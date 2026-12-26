@@ -15,7 +15,11 @@ extension AppDelegate {
     func handleLinks(_ urls: [URL]) {
         for url in urls where url.scheme == "openskydive" {
             switch url.host ?? url.path {
-            case "settings": showSettings()
+            case "settings":
+                // ?pane=agents (and the other SettingsPane names) opens that pane: the service sends it when a step is missing there.
+                if let name = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "pane" })?.value,
+                   let pane = SettingsPane(rawValue: name), !pane.isAction { SettingsView.request(pane) }
+                showSettings()
             case "permissions": showOnboarding(page: OnboardingView.Page.permissions)
             case "onboarding":
                 showOnboarding(page: settings.onboardingDone ? 0 : settings.onboardingPage)

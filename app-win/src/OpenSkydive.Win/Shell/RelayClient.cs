@@ -18,9 +18,11 @@ public sealed class RelayProvider
     /// <summary>Where the key comes from: saved, app, env, config, command or none.</summary>
     [JsonPropertyName("key")] public string Key { get; set; } = "none";
     [JsonPropertyName("in_use")] public List<string> InUse { get; set; } = [];
+    /// <summary>The maker whose mark the card shows (src/model-brand.js); null keeps the initials tile.</summary>
+    [JsonPropertyName("brand")] public string? Brand { get; set; }
 
     public string Host => Uri.TryCreate(BaseUrl, UriKind.Absolute, out var u) ? u.Host : BaseUrl ?? "";
-    public string Signature => $"{Name}|{BaseUrl}|{Model}|{Format}|{Convention}|{Key}|{string.Join(",", InUse)}|{string.Join(",", Fallbacks ?? [])}";
+    public string Signature => $"{Name}|{BaseUrl}|{Model}|{Format}|{Convention}|{Key}|{string.Join(",", InUse)}|{string.Join(",", Fallbacks ?? [])}|{Brand}";
 }
 
 public sealed class RelayList
