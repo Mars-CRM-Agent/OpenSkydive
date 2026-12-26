@@ -222,9 +222,9 @@ sealed class HighRiskConsentWindow : Window
         };
         Content = shell;
 
-        WindowChrome.Configure(this, Loc.T("HighRisk_WindowTitle"), 460, 240, resizable: false);
+        WindowChrome.Configure(this, Loc.T("HighRisk_WindowTitle"), 460, 268, resizable: false);
         if (AppWindow.Presenter is OverlappedPresenter op) op.IsAlwaysOnTop = true;
-        WindowFit.Place(WindowNative.GetWindowHandle(this), AppWindow, 460, 240);
+        WindowFit.Place(WindowNative.GetWindowHandle(this), AppWindow, 460, 268);
         Closed += (_, _) => { if (!_settled) Decide("deny", "closed"); };
     }
 

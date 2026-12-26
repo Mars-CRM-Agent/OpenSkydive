@@ -58,13 +58,13 @@ final class HighRiskConsentCenter: NSObject, NSWindowDelegate {
             }
         }
         let host = NSHostingView(rootView: view)
-        host.setFrameSize(NSSize(width: 440, height: 224))
+        host.setFrameSize(NSSize(width: 440, height: 242))
         if let p = panel {
             p.contentView = host
-            p.setContentSize(NSSize(width: 440, height: 224))
+            p.setContentSize(NSSize(width: 440, height: 242))
         } else {
             let p = NSPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 440, height: 224),
+                contentRect: NSRect(x: 0, y: 0, width: 440, height: 242),
                 styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
                 backing: .buffered,
                 defer: false
@@ -205,6 +205,6 @@ private struct HighRiskConsentView: View {
         .padding(.horizontal, 22)
         .padding(.top, 26)
         .padding(.bottom, 18)
-        .frame(width: 440, height: 224, alignment: .top)
+        .frame(width: 440, height: 242, alignment: .top)
     }
 }
