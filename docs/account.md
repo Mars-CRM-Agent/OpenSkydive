@@ -65,7 +65,11 @@ A failed callback page also reports to the server from the browser, which often 
 (a proxy only the browser uses): `navigator.sendBeacon` posts `{stage, error, version, os, code?, challenge?}` to
 `POST /api/openskydive/signin/report` as `text/plain` JSON, a CORS simple request (`reportBeacon`). `code` is the
 one-time code from the callback URL, which the server issued to this browser and burns on receipt; `challenge` is
-the link's PKCE challenge, sent when the service still knew the link. A finished sign-in sends nothing.
+the link's PKCE challenge, sent when the service still knew the link. A finished sign-in sends nothing. A network
+failure's `error` is `unreachable_<code>` when the last try had a transport code (`reportedCode`: lower case, at most
+40 characters, such as `unreachable_econnreset`, `unreachable_timeouterror` or `unreachable_self_signed_cert_in_chain`
+from a TLS-inspecting proxy), plain `unreachable` otherwise: the server never sees a call that did not reach it, so
+this code is its only evidence of why.
 
 A link whose browser never came back has no callback page to report it, so the service reports it itself 10 minutes
 after it opened (`SignInLog.watch`): `POST /api/openskydive/signin/report` with
@@ -470,8 +474,14 @@ runs `openskydive logs --diag-id` or `openskydive logs [--preview]` instead (`sr
   and tokens, then the home folder (`~`), other users' folders (`/Users/<user>`, `C:\Users\<user>`), email addresses
   (`<email>`), the account name (`<user>`) and the computer name (`<host>`).
 - Signed out, the upload uses this install's `osa_` token (Free credits without signing in), smaller (last 512 KB of
-  the service log). The server must take an upload from an install token, limited per install and per network; until
-  it does it answers 401 and the apps say that sending without signing in is not available yet (`signed_out`).
+  the service log). The server takes an upload from an install token, limited per install and per network. A 401 is
+  first taken for a stale token: the service drops it, asks for a fresh one and sends once more; only when the server
+  refuses that one too do the apps say that sending without signing in is not available (`signed_out`).
+- A refused upload leaves the service with a code (`uploadErrorCode` in `cloud.js`), decided by the server's `error`
+  and, for a gateway's bare 413 or a proxy's 5xx page, by the HTTP status: `too_many_uploads` (429),
+  `too_many_installs` (no new install token for this network today; signing in sends with the device token instead),
+  `payload_too_large` (413), `unavailable` (5xx) and `unreachable` (no answer). The apps show their own translated
+  words for each (`MenuDiagnostics.refusal`, `TrayDiagnostics.Refusal`), never the server's English message.
 
 ## Usage log
 
