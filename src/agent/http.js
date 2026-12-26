@@ -91,7 +91,7 @@ export async function agentRoute(req, res, url, runs) {
       return done ? json(res, 200, done) : json(res, 404, { error: "no such approval" });
     }
     if (url.pathname === "/agent/steer") {
-      await assertCanRun(runs, runs.runs.get(body.run_id)?.provider);
+      await assertCanRun(runs, runs.runs.get(body.run_id)?.provider, undefined, body.text);
       const context = await withPointShots(runs.rt?.points, body.text, body.context, runs.rt?.log);
       const run = runs.steer(body.run_id, body.text, context);
       return run ? json(res, 200, { run_id: run.id, thread_id: run.threadId }) : json(res, 404, { error: "no such run" });

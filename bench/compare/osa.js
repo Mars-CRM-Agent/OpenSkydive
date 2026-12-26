@@ -1,20 +1,25 @@
-// osascript helpers for the comparison harness. Every readback runs in its own osascript process,
-// never through the executor under test, so a task's success never rests on the executor's own "ok".
+// osascript helpers for the comparison harness. Every readback runs in the harness's own pool of
+// resident osascript workers (src/osa/pool.js createPool()), never through the executor under test,
+// so a task's success never rests on the executor's own "ok". The pool is a separate instance from
+// the one the in-process executors use: a readback never waits behind, or shares a worker with, the
+// executor's own scripts. One osascript process per readback used to be a new WindowServer client
+// each, about 1,000 per bench run, and each left a dead-name port in WindowServer until logout.
+// The output is the script's result text exactly (trim: false), as osascript printed it less its
+// final newline, so leading or trailing spaces in a readback still count.
 // None of these activate an app: AppleScript commands go to the app as Apple events, and the JXA
 // Accessibility walk only reads attributes (or presses an element when a cleanup asks for it).
-import { execFile } from "node:child_process";
+import { createPool } from "../../src/osa/pool.js";
 
-function osa(args, timeoutMs) {
-  return new Promise((ok, fail) => {
-    execFile("osascript", args, { timeout: timeoutMs, maxBuffer: 16 << 20 }, (err, out, errOut) => {
-      if (err) return fail(new Error(`osascript: ${(errOut || err.message).trim().slice(0, 400)}`));
-      ok(out.replace(/\n$/, ""));
-    });
+const pool = createPool();
+
+function osa(src, opts) {
+  return pool.osa(src, { ...opts, trim: false }).catch((e) => {
+    throw new Error(`osascript: ${String(e.message).trim().slice(0, 400)}`);
   });
 }
 
-export const applescript = (src, timeoutMs = 15000) => osa(["-e", src], timeoutMs);
-export const jxa = (src, argv = [], timeoutMs = 15000) => osa(["-l", "JavaScript", "-e", src, ...argv], timeoutMs);
+export const applescript = (src, timeoutMs = 15000) => osa(src, { lang: "as", timeout: timeoutMs });
+export const jxa = (src, argv = [], timeoutMs = 15000) => osa(src, { lang: "js", argv, timeout: timeoutMs });
 
 // AppleScript string literal.
 export const asq = (s) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
@@ -56,3 +61,32 @@ export async function axDump(bundleId, max = 2500, timeoutMs = 20000) {
   }
 }
 
+
+// Only the scroll bars: the same walk as AX_DUMP, but never into a list's rows. A dump of a Finder
+// list window (1,700+ elements) takes 5 s and more, longer than the time a task's readback has.
+const AX_BAR = `ObjC.import('AppKit'); ObjC.import('ApplicationServices');
+function run(argv) {
+  const byId = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(argv[0]);
+  if (!byId.count) return "";
+  const get = (el, n) => { const r = Ref(); return $.AXUIElementCopyAttributeValue(el, $(n), r) === 0 ? r[0] : null; };
+  const str = (el, n) => { const v = get(el, n); if (!v) return undefined; const u = ObjC.unwrap(ObjC.castRefToObject(v));
+    return typeof u === "string" || typeof u === "number" ? String(u) : undefined; };
+  const wins = get($.AXUIElementCreateApplication(byId.objectAtIndex(0).processIdentifier), "AXWindows"); if (!wins) return "";
+  const W = ObjC.castRefToObject(wins); if (!W.count) return "";
+  const stack = [[W.objectAtIndex(0), 0]]; let value = "";
+  while (stack.length) {
+    const [el, d] = stack.pop();
+    const role = str(el, "AXRole");
+    if (role === "AXScrollBar" && str(el, "AXOrientation") === "AXVerticalOrientation") value = str(el, "AXValue") ?? "";
+    if (/^AX(Outline|Table|List|Browser|ScrollBar)$/.test(role) || d > 25) continue;
+    const k = get(el, "AXChildren"); if (!k) continue;
+    const K = ObjC.castRefToObject(k); for (let i = K.count - 1; i >= 0; i--) stack.push([K.objectAtIndex(i), d + 1]);
+  }
+  return value;
+}`;
+
+// Value (0..1) of the last vertical scroll bar in the app's first window; NaN when it has none yet.
+export async function axVerticalBar(bundleId, timeoutMs = 20000) {
+  const v = await jxa(AX_BAR, [bundleId], timeoutMs);
+  return v === "" ? NaN : Number(v);
+}
