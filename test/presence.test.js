@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { IDLE_ENV, IDLE_FILE, idleGateSeconds, idleSeconds, waitUntilIdle } from "../src/presence.js";
+import { IDLE_ENV, IDLE_FILE, WAITS_ENV, WAITS_FILE, idleGateSeconds, idleSeconds, waitUntilIdle, waitsFile } from "../src/presence.js";
 import { listQueue, queueCommand } from "../src/live-queue.js";
 
 const scratch = () => mkdtempSync(join(tmpdir(), "osd-presence-"));
@@ -26,22 +26,38 @@ test("idleGateSeconds: the env wins, then the host file, else off", () => {
   assert.equal(idleGateSeconds({ env: { [IDLE_ENV]: "soon" }, dir }), 0);
 });
 
-test("waitUntilIdle waits while the user is active and logs once", async () => {
+test("waitUntilIdle waits while the user is active and logs once when it starts and once when it ends", async () => {
   const readings = [2, 10, 65];
   const logs = [];
+  const lines = [];
   const slept = [];
-  await waitUntilIdle(60, { idle: () => readings.shift(), log: (m) => logs.push(m), sleep: async (ms) => slept.push(ms), pollMs: 1000 });
+  let t = 0;
+  await waitUntilIdle(60, { idle: () => readings.shift(), log: (m) => logs.push(m), record: (l) => lines.push(l), sleep: async (ms) => { slept.push(ms); t += ms; }, now: () => t, pollMs: 1000 });
   assert.equal(readings.length, 0);
-  assert.equal(logs.length, 1);
+  assert.equal(logs.length, 2);
   assert.match(logs[0], /someone is using this Mac/);
+  assert.match(logs[1], /waited 108 s/);
   assert.deepEqual(slept, [58000, 50000]);
+  assert.deepEqual(lines.map((l) => [l.event, l.gate_s, l.idle_s, l.waited_s, l.reason]), [
+    ["wait_start", 60, 2, undefined, "input counted as a person's"],
+    ["wait_end", 60, 65, 108, "idle long enough"],
+  ]);
+});
+
+test("waitUntilIdle writes no wait lines when it does not wait, and they go to the state file", async () => {
+  const lines = [];
+  await waitUntilIdle(60, { idle: () => 61, record: (l) => lines.push(l) });
+  assert.deepEqual(lines, []);
+  assert.equal(waitsFile({}, "/state"), join("/state", WAITS_FILE));
+  assert.equal(waitsFile({ [WAITS_ENV]: "/elsewhere.jsonl" }, "/state"), "/elsewhere.jsonl");
 });
 
 test("waitUntilIdle returns at once when the gate is off or idle time is unknown", async () => {
   let calls = 0;
   await waitUntilIdle(0, { idle: () => { calls++; return 0; } });
   assert.equal(calls, 0);
-  await waitUntilIdle(60, { idle: () => null, sleep: async () => assert.fail("slept") });
+  await waitUntilIdle(60, { idle: () => null, sleep: async () => assert.fail("slept"), record: () => assert.fail("logged") });
+  await waitUntilIdle(60, { idle: () => ({ s: null, raw: null, why: "idle time unreadable" }), sleep: async () => assert.fail("slept"), record: () => assert.fail("logged") });
 });
 
 test("queue --app waits for the presence gate before it approves or starts any app", async () => {
