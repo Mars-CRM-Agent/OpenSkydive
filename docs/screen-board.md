@@ -182,8 +182,9 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    working ends with another, the working counts.
    A request starts on a clean screen: the run clears earlier writing before its look, so the picture never shows
    the last answers as part of the page; a call that repeats most of the last call's words replaces that board.
-- What the planner leaves beside its answer goes (`stray-items.js`): a box round its own letter, a "1." alone, "(see figure)" on the
-  question. A figure that was asked for and is missing goes back twice, then the reply says that it is not finished.
+   What the planner leaves beside its answer goes (`stray-items.js`): a box round its own letter, a "1." alone, "(see
+   figure)" on the question. A figure that was asked for and is missing goes back twice, then the reply says that it is not
+   finished.
 7. **The event**: one call is one `mark` event on `GET /events`:
    `{type: "mark", shape: "board", x, y, clear?, board: {id, paths: [{pts, color, width, fill?, fillColor?, dash?, item}], texts: [{x, y, lines, color, size, item}], anchor?}}`.
    A wipe alone is `{type: "mark", shape: "board", clear: true}`. Rings and pen strokes (`shape` ring, box,
