@@ -56,6 +56,7 @@ export class VoiceOut {
     this.gens = new Map(); // run id -> {gen, open: the generation has spoken, line: its echo entry}
     this.voiced = []; // [{at, text}]: what the apps were given to say lately
     this.sent = []; // [{at, ev}]: voice events of the last RECENT_MS, for an app that connects only now
+    this.dropped = new Set(); // runs a newer run replaced (drop): nothing more of them is cast
   }
 
   /** Every message of a realtime brain. */
@@ -66,6 +67,7 @@ export class VoiceOut {
 
   /** A message in the Live shape for a known run (a live brain's, `live`, or a Gemini TTS line from tts.js). */
   hearRun(run, v, { live = false } = {}) {
+    if (this.dropped.has(run)) return;
     const said = voiceOf(v);
     let g = this.gens.get(run);
     if (!g) {
@@ -110,7 +112,7 @@ export class VoiceOut {
   /** Audio spoken for a live generation that came without it (tts.js), cast under that generation's number. */
   fill(run, gen, data, rate = 24000) {
     const g = this.gens.get(run);
-    if (g?.flushed.has(gen)) return false;
+    if (g?.flushed.has(gen) || this.dropped.has(run)) return false;
     if (g) {
       if (g.filling === gen) g.filled = true;
       this.plays(g, g.last, data, rate);
@@ -120,7 +122,22 @@ export class VoiceOut {
   }
 
   /** True when a generation was interrupted or cancelled before its fill-in finished. */
-  isFlushed(run, gen) { return !!this.gens.get(run)?.flushed.has(gen); }
+  isFlushed(run, gen) { return this.dropped.has(run) || !!this.gens.get(run)?.flushed.has(gen); }
+
+  // A newer run started (tts.js supersede): the apps stop this run's voice and drop what they hold of it. An app
+  // stops only for the generation it is playing, and a line's audio arrives faster than it plays, so the last few
+  // generations are all flushed.
+  drop(run) {
+    this.dropped.add(run);
+    if (this.dropped.size > 50) this.dropped.delete(this.dropped.values().next().value);
+    const g = this.gens.get(run);
+    if (!g) return;
+    for (let gen = Math.max(1, g.gen - 3); gen <= g.gen; gen++) {
+      g.flushed.add(gen);
+      this.cast({ type: "voice", run_id: run, gen, flush: "cancelled" });
+    }
+    g.filling = null; g.filled = false;
+  }
 
   // An echo line counts from when its audio stops playing, not from when its words arrived: the words come first
   // and the audio faster than it plays, so each chunk adds its length to the generation's end (g.ends). A spoken

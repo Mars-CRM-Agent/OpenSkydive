@@ -28,10 +28,13 @@ test("the model sees the agent's last reply and decides", async () => {
   assert.equal((await classifyIntent(no, "晚上吃什么")).instruction, false);
 });
 
-test("no model, a failure or an unreadable verdict counts the take as an instruction", async () => {
+test("no model, a failure or an unreadable verdict judges the take by its wording", async () => {
   assert.equal((await classifyIntent(null, "open Notes")).by, "fallback");
+  assert.equal((await classifyIntent(null, "open Notes")).instruction, true);
+  assert.equal((await classifyIntent(null, "大家看，它画得还挺好的")).instruction, false);
   const broken = { turn: async () => { throw new Error("HTTP 503"); } };
-  assert.deepEqual(await classifyIntent(broken, "open Notes"), { instruction: true, reason: "check failed: HTTP 503", by: "fallback" });
+  assert.deepEqual(await classifyIntent(broken, "open Notes"), { instruction: true, reason: "check failed: HTTP 503; worded as a request", by: "fallback" });
+  assert.equal((await classifyIntent(broken, "今天给大家演示一下")).instruction, false);
   assert.equal((await classifyIntent(new ScriptBrain([{ text: "maybe" }]), "open Notes")).instruction, true);
   assert.equal(parseVerdict("nothing"), null);
 });

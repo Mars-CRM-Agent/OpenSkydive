@@ -2,9 +2,9 @@
 // microphone also hears talk with other people, thinking aloud and filler words. Each take is checked
 // here before it becomes a run or a steer. Pure interjections are dropped without a model call; the
 // rest goes to a small model call that sees the task in progress and the agent's last reply, so a
-// short answer to the agent ("按等号", "yes, send it") still counts. Any failure (no model, a
-// timeout, an unreadable answer) counts the take as an instruction: losing a command is worse than
-// running one the user can stop.
+// short answer to the agent ("按等号", "yes, send it") still counts. Without a verdict (no model, a
+// timeout, an unreadable answer) the take is judged by its wording (intent-local.js localVerdict): a request
+// counts, talk to other people does not (founder 2026-12-25: every sentence said to an audience became a task).
 // With `rewrite`, the same call also returns the take cleaned up for the agent ("text"): recognition
 // errors fixed against the user's vocabulary, punctuation added, fillers and false starts dropped. One
 // call does both, so on-device speech recognition plus this rewrite costs no extra round trip.
@@ -13,6 +13,7 @@
 // ("before"): when the model says the new take continues it ("joins"), the two are sent as one.
 
 import { noteAsk, swapAsk } from "./clarify.js";
+import { localVerdict } from "./intent-local.js";
 
 export const INTENT_PROMPT = `You sit between an always-on microphone and an agent that operates the user's Mac.
 Decide whether the user's latest utterance is meant for the agent.
@@ -77,6 +78,7 @@ export function joinTakes(a, b) {
 /** The last take left out, given to the next take once if that comes within `windowMs`. */
 export class HeldTake {
   constructor(windowMs = 8000) { this.windowMs = windowMs; this.held = null; }
+  pending(now = Date.now()) { return !!this.held && now - this.held.at <= this.windowMs; }
   hold(text, now = Date.now()) { this.held = { text: String(text).trim().slice(-300), at: now }; }
   take(now = Date.now()) {
     const h = this.held;
@@ -137,7 +139,7 @@ export function acceptRewrite(heard, rewritten) {
 async function classify(brain, text, context, options) {
   if (typeof text !== "string" || !text.trim()) return { instruction: false, reason: "empty", by: "filler" };
   if (isFiller(text)) return { instruction: false, reason: "filler words", by: "filler" };
-  if (!brain) return { instruction: true, reason: "no model to check with", by: "fallback" };
+  if (!brain) return localVerdict(text); // intent-local.js: a request-worded take counts, talk does not
   const lines = [];
   if (context.running) lines.push(`Task in progress: ${String(context.running).slice(0, 300)}`);
   if (context.lastAnswer) lines.push(`The agent's last message to the user: ${String(context.lastAnswer).slice(0, 400)}`);
@@ -153,9 +155,9 @@ async function classify(brain, text, context, options) {
       signal,
     });
     const verdict = parseVerdict(out.text);
-    if (!verdict) return { instruction: true, reason: "unreadable verdict", by: "fallback" };
+    if (!verdict) return localVerdict(text, "unreadable verdict");
     return { ...verdict, by: "model" };
   } catch (e) {
-    return { instruction: true, reason: `check failed: ${String(e?.message ?? e).slice(0, 80)}`, by: "fallback" };
+    return localVerdict(text, `check failed: ${String(e?.message ?? e).slice(0, 80)}`);
   }
 }
