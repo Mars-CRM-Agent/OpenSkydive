@@ -127,3 +127,18 @@ test("an early-opened lead passes alone; with more words behind the gate, the ju
   const v = await runs.intent("打开计算器，你看他多厉害");
   assert.deepEqual([v.instruction, v.by], [false, "model"]);
 });
+
+test("behind the gate, the rewrite skip (#257) never passes a take saying more than the early lead: the judge decides", async () => {
+  const { EarlyActions } = await import("../src/agent/early.js");
+  const { runs, judges } = setup({ replies: { [ember.name]: [{ text: '{"instruction": false, "reason": "talk"}' }, { text: '{"instruction": true}' }] } });
+  const ert = { log() {}, run: (f) => f(), engine: { x: { client: { call: async () => ({ pid: 0 }) }, ax: async () => "" } } };
+  runs.early = new EarlyActions(ert, { os: "darwin", installed: () => null, launch: async () => {}, stableMs: 0 });
+  await runs.early.heard("t", "打开计算器");
+  const said = "打开计算器，算一下十二乘以八"; // nothing a rewrite would fix: without a gate it skips the model
+  assert.equal(runs.early.shortcut(said, { rewrite: true }).verdict?.by, "early", "the chat-planner shortcut applies");
+  const no = await runs.intent(said, { rewrite: true });
+  assert.deepEqual([no.instruction, no.by], [false, "model"], "the judge's no stands");
+  assert.equal((await runs.intent(said, { rewrite: true })).instruction, true);
+  assert.equal(judges[ember.name].requests.length, 2, "judged each time");
+  assert.equal(runs.active, null, "no run started by the check");
+});
