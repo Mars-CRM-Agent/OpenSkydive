@@ -57,14 +57,11 @@ struct PermissionsPage: View {
                 .layoutPriority(1)
                 Color.clear.frame(minHeight: Self.minGap, maxHeight: .infinity)
                     .background(PermissionEdges.reader(\.room, height: true))
-                OnbPrimaryButton(title: String(ui: "Continue"), wide: true, action: next)
+                // Both sit on the bright glow, so they get the opaque backing (Onb.glowBacking).
+                OnbPrimaryButton(title: String(ui: "Continue"), wide: true, onGlow: true, action: next)
                     .disabled(!status.requiredGranted)
-                Button(action: next) {
-                    Text("Set up later").font(.system(size: 15, weight: .medium)).foregroundStyle(Onb.secondary)
-                        .frame(maxWidth: .infinity).frame(height: 36).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.top, 6)
+                SecondaryLink(title: String(ui: "Set up later"), size: 15, height: 36, backed: true, action: next)
+                    .padding(.top, 6)
             }
             .frame(width: 450)
         }
