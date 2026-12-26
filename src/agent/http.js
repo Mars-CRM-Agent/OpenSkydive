@@ -4,12 +4,14 @@
 //                      for 15 min; "new" starts one. A run in progress is stopped first.
 //   POST /agent/steer  {run_id?, text, context?}            -> {run_id, thread_id}  (a finished run
 //                      continues: the text starts a new run on the same thread)
-//   POST /agent/stop   {run_id?}                            -> {run_id, stopped}
+//   POST /agent/stop   {run_id?}                            -> {run_id, stopped, state}  (answers once the run ended,
+//                      at most 5 s: stopped false means it is still running, stopwait.js)
 //   POST /agent/intent {text, rewrite?, vocabulary?, ptt?}  -> {instruction, reason, by, text?}  (is a
 //                      voice take meant for the agent? with rewrite, also the take cleaned up; never starts a run)
 //                      spoken?: [what the app said aloud lately]: a take that is its echo is left out (by "echo");
 //                      "别说话了"-style commands answer {by: "command", voice_feedback} (voicecmd.js);
 //                      commands_only: only that check, no model (push-to-talk)
+//                      probe: only the exit word list on text the bar shows mid-take, no side effects -> {exit?}
 //   GET  /events voice events {type: "voice", run_id, gen, audio | text | flush}: a live-video planner's own voice,
 //                sent live with no id and never replayed (voiceout.js)
 //   GET  /agent/voice  the live model's voice {name, pace, paces, voices: [{name, style}], all} (voiceconf.js);
@@ -40,11 +42,13 @@
 import { assertCanRun } from "./permgate.js";
 import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict, stripEcho, ECHO_MS } from "./voicecmd.js";
+import { exitCommand } from "./exitcmd.js";
 import { withBuiltinNames } from "../voice/names.js";
 import { needsRewrite } from "../voice/rewrite-need.js";
 import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
 import { agentSettings, saveAgentSettings } from "./settings.js";
 import { resolveShortcutReply } from "./shortcuts.js";
+import { stopAndWait } from "./stopwait.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 
@@ -98,8 +102,8 @@ export async function agentRoute(req, res, url, runs) {
     }
     if (url.pathname === "/agent/stop") {
       runs.lines.summary.drop(); // stopped work says nothing more
-      const run = runs.stop(body.run_id);
-      return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
+      const r = await stopAndWait(runs, body.run_id);
+      return r ? json(res, 200, r) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/early") {
       if (body.drop) { await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
@@ -112,6 +116,8 @@ export async function agentRoute(req, res, url, runs) {
     }
     if (url.pathname === "/agent/intent") {
       if (typeof body.text !== "string") throw new Error("text is required");
+      // Mid-take text (exit words alone are sent after a short quiet, PR #228): no take ended, nothing is logged or held.
+      if (body.probe === true) { const exit = exitCommand(body.text); return json(res, 200, exit ? { instruction: false, by: "probe", exit } : { instruction: true, by: "probe" }); }
       runs.lines.heard(); // a take just ended and may start a run: the summary of the work before it waits
       const vocabulary = withBuiltinNames(Array.isArray(body.vocabulary) ? body.vocabulary.filter((w) => typeof w === "string") : []); // names.js
       // Spoken feedback's echo and its voice commands are answered without a model (voicecmd.js).
@@ -125,7 +131,7 @@ export async function agentRoute(req, res, url, runs) {
       if (text !== body.text.trim()) runs.rt.log?.(`agent intent cut its own voice out of the take (${body.text.length} -> ${text.length} chars)`);
       const pre = preVerdict(text, { spoken: spoken.length ? spoken : null, said });
       if (pre?.voice_feedback === false) runs.lines.summary.drop(); // "别说了": what was waiting is not said
-      if (pre) { runs.rt.log?.(`agent intent ignored by ${pre.by}`); return json(res, 200, pre); }
+      if (pre) { runs.rt.log?.(`agent intent ignored by ${pre.by}${pre.exit ? ` (exit ${pre.exit})` : ""}`); return json(res, 200, pre); }
       const cut = text !== body.text.trim() ? { text } : {};
       if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command", ...cut });
       // Push-to-talk (ptt): meant for the agent; the rewrite runs only when the take may hold a misheard word (rewrite-need.js).

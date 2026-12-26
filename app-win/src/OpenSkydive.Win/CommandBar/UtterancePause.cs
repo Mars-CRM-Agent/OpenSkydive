@@ -19,18 +19,29 @@ internal static class UtterancePause
     /// <summary>The partial an offline local model shows while the user speaks (src/voice/worker.js).</summary>
     public const string Speaking = "…";
 
-    /// <summary>Joins segments: a space between two Latin words or numbers, nothing between Chinese ones.</summary>
+    /// <summary>
+    /// Joins segments: after one that ends in punctuation, a space between two Latin words or numbers and nothing
+    /// between Chinese ones; after one without (a local model writes none), a comma, so the service still sees each
+    /// segment as a clause. "退出" heard and then "你好" was sent as "退出你好", which is no exit (src/agent/exitcmd.js;
+    /// Windows test PC, X-ASR, 2026-12-25).
+    /// </summary>
     public static string Join(string[] parts)
     {
         var acc = "";
         foreach (var next in parts)
         {
             if (next.Length == 0) continue;
-            if (acc.Length > 0 && Latin(acc[^1]) && Latin(next[0])) acc += " ";
+            if (acc.Length > 0)
+            {
+                bool latin = Latin(acc[^1]) && Latin(next[0]);
+                acc += Ends(acc[^1]) ? (latin ? " " : "") : (latin ? ", " : "，");
+            }
             acc += next;
         }
         return acc;
     }
+
+    static bool Ends(char c) => "，,。.!！?？；;、:：".Contains(c);
 
     static bool Latin(char c) => c < 128 && (char.IsLetterOrDigit(c) || ",.?!;:".Contains(c));
 
@@ -57,6 +68,11 @@ internal sealed class UtteranceJoiner
     /// <summary>The microphone level's slowly tracked noise floor (MicCapture levels are 0.12-1).</summary>
     double floor = 0.12;
     double basePause = UtterancePause.Standard;
+    /// <summary>The shown text the service judged an exit (src/agent/exitcmd.js), or "": see <see cref="ExitDue"/>.</summary>
+    string exitCandidate = "";
+    /// <summary>Quiet after a finalized exit before it is sent: none (PR #228: the full pause made an exit take 4-6 s;
+    /// words after a pause join as "退出，…", which is an exit anyway, and waiting held "退出" behind a "你好").</summary>
+    public const double ExitQuiet = 0;
 
     public void Reset(double pause)
     {
@@ -65,6 +81,23 @@ internal sealed class UtteranceJoiner
         lastWords = DateTime.UtcNow;
         lastSound = DateTime.MinValue;
         basePause = UtterancePause.Clamp(pause);
+        exitCandidate = "";
+    }
+
+    /// <summary>The service's word list on a shown text: an exit is sent after <see cref="ExitQuiet"/>, not the full pause.</summary>
+    public void ExitJudged(string shown, bool exit) { if (exit) exitCandidate = shown; else if (exitCandidate == shown) exitCandidate = ""; }
+
+    /// <summary>
+    /// The shown text is exit words alone (judged by the service), the recognizer finalized it (no live partial)
+    /// (no wait for quiet: <see cref="ExitQuiet"/>). Only a final counts: a cloud recognizer's partial
+    /// "退出" can arrive after "计算器" was said, while its final covers all the audio, so "退出计算器" is heard whole.
+    /// </summary>
+    public bool ExitDue(DateTime now, string shown, out double quiet)
+    {
+        var words = (now - lastWords).TotalSeconds;
+        // From the microphone, as Due: a cloud partial arrives late, after the speaker already went quiet.
+        quiet = lastSound == DateTime.MinValue ? words : (now - lastSound).TotalSeconds;
+        return exitCandidate.Length > 0 && shown == exitCandidate && quiet >= ExitQuiet && (segment.Length == 0 || segment == UtterancePause.Speaking);
     }
 
     /// <summary>A microphone level: well above the noise floor is sound. A steady noise raises the floor within about 10 s.</summary>
@@ -109,6 +142,7 @@ internal sealed class UtteranceJoiner
     public string Take()
     {
         var text = UtterancePause.Join([.. committed, segment == UtterancePause.Speaking ? "" : segment]);
+        exitCandidate = "";
         committed.Clear();
         segment = "";
         return text;

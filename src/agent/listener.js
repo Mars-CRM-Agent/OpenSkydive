@@ -9,6 +9,7 @@
 import { agentSettings } from "./settings.js";
 import { assertCanRun } from "./permgate.js";
 import { liveProvider, openLive, tidy, NO_LIVE_KEY } from "../voice/live.js";
+import { exitCommand } from "./exitcmd.js";
 
 const HAN = /\p{Script=Han}/u;
 
@@ -107,7 +108,13 @@ export class Listener {
   message(v) {
     this.heard = (this.heard ?? "") + (v.serverContent?.inputTranscription?.text ?? "");
     const calls = v.toolCall?.functionCalls ?? [];
-    if (calls.length) { this.said = tidy(this.heard); this.heard = ""; this.inflight = this.answer(calls).catch(() => {}); }
+    if (calls.length) {
+      this.said = tidy(this.heard);
+      this.heard = "";
+      // "退出" / "stop" (exitcmd.js) is answered by the word list, whatever tool the model picked for it.
+      const exit = exitCommand(this.said);
+      this.inflight = (exit ? this.exit(calls, exit) : this.answer(calls)).catch(() => {});
+    }
     this.onLive(v);
   }
 
@@ -115,6 +122,15 @@ export class Listener {
     const responses = [];
     for (const c of calls) responses.push({ id: c.id, name: c.name, response: { result: await this.dispatch(c.name, c.args ?? {}) } });
     this.session?.toolResponse(responses);
+    this.onAnswer();
+  }
+
+  // The user ended the voice session: the task in progress stops, the app collapses the bar (or quits, "app").
+  async exit(calls, kind) {
+    const a = this.runs.active;
+    if (a && !a.result) this.runs.stop(a.id);
+    this.send({ type: "dispatch", action: "exit", exit: kind, text: this.said });
+    this.session?.toolResponse(calls.map((c) => ({ id: c.id, name: c.name, response: { result: "The user ended the voice session." } })));
     this.onAnswer();
   }
 

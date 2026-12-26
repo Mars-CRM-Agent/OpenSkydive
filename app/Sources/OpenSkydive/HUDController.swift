@@ -113,6 +113,10 @@ final class HUDController {
         CreditsWatch.shared.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
         model.onRunStarted = { [weak self] in self?.collapse() }
         model.onSteered = { [weak self] in self?.collapse() }
+        // "退出" said to the bar (HUDModel+Exit.swift): the bar collapses; "quit OpenSkydive" quits.
+        model.onExitVoice = { [weak self] quitApp in
+            if quitApp { NSApp.terminate(nil) } else { self?.hide() }
+        }
         model.onRunEnded = { [weak self] id in
             if let id { self?.companion.dismiss(id: id, after: 1.8) }
         }
@@ -132,10 +136,10 @@ final class HUDController {
 
     func toggle() { isVisible ? close() : show() }
 
-    /// The user closes the bar (hotkey, Dock): voice mode that its open started ends too, or RunBadge's
-    /// "Listening" capsule would stay up. During a run voice mode stays, to steer it.
+    /// The user closes the bar (hotkey, Dock): voice mode ends with it, also while a task runs on, so a collapsed
+    /// bar never keeps the microphone open (and RunBadge's "Listening" capsule never stays up).
     private func close() {
-        if model.isListening, model.phase != .running { model.endVoice(send: false) }
+        if model.isListening { model.endVoice(send: false) }
         hide()
     }
 

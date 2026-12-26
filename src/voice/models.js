@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from "node:path";
 import { fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { EXIT_HOTWORDS } from "./asr-text.js";
 import { MODELS, runtimeFor, detectModel } from "./catalog.js";
 import { downloadFrom, extract } from "./fetch.js";
 
@@ -153,14 +154,14 @@ export class VoiceModels {
 
   /**
    * The worker running model `id`, started (or switched) on demand. `hotwords` (the app's vocabulary, comma
-   * separated) goes to a model that takes them (Qwen3-ASR); a new word list loads the model again.
+   * separated) goes to a model that takes them (Qwen3-ASR), after the exit words; a new word list loads the model again.
    */
   async ready(id, { hotwords = "" } = {}) {
     const e = this.entry(id);
     if (!e) throw new Error(`unknown voice model: ${id}`);
     const found = detectModel(this.modelDir(e), e.engine);
     if (!found || !this.runtimeInstalled()) throw new Error(`voice model ${e.name} is not installed`);
-    const words = found.hotwords ? hotwordList(hotwords) : "";
+    const words = found.hotwords ? hotwordList([...EXIT_HOTWORDS, hotwords].join(",")) : ""; // the exit words first (asr-text.js)
     if (words) found.modelConfig[found.hotwords].hotwords = words;
     const key = `${id}|${words}`;
     if (this.worker?.key === key) { this.touch(); return this.worker; }

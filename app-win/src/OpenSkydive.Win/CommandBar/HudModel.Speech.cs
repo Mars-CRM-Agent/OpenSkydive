@@ -29,10 +29,11 @@ public sealed partial class HudModel
         if (v.Audio is { } audio) SpeechOutput.Shared.Play(audio, v.Rate, v.Key);
     }
 
-    /// <summary>A push-to-talk take: "别说话了" switches spoken feedback instead of reaching the task (a pattern on the
+    /// <summary>A push-to-talk take: "别说话了" switches spoken feedback and "退出" ends voice instead of reaching the task (a pattern on the
     /// service, no model, so the take is not held up).</summary>
     void DeliverPushToTalk(string heard, Func<Task>? settled = null, Dictionary<string, object?>? point = null)
     {
+        var generation = exitGeneration;
         var prev = deliveryChain;
         deliveryChain = Task.Run(async () =>
         {
@@ -41,6 +42,7 @@ public sealed partial class HudModel
             var verdict = await client.IntentAsync(heard, timeoutSeconds: 1, commandsOnly: true);
             dispatcher.TryEnqueue(() =>
             {
+                if (HandledExit(generation, verdict)) return; // "退出" (HudModel.Exit.cs)
                 if (verdict?.Feedback is bool on) SetVoiceFeedback(on);
                 else if (verdict is { Instruction: false, By: "echo" }) { ListeningStatus = Loc.Format("Voice_NotForMe", heard); Notify(); }
                 else Submit(verdict?.Text ?? heard, point); // the service cut the computer's own words out of the take

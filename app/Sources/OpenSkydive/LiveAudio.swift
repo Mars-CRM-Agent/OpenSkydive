@@ -130,7 +130,7 @@ final class LiveAudioInput: StreamingRecognizer, @unchecked Sendable {
     }
 
     private struct Message: Decodable {
-        var type: String?; var text: String?; var final: Bool?; var action: String?; var run_id: String?; var error: String?; var code: String?
+        var type: String?; var text: String?; var final: Bool?; var action: String?; var exit: String?; var run_id: String?; var error: String?; var code: String?
     }
 
     /// Returns false once the stream is over (end, or an error that closes it).
@@ -146,7 +146,8 @@ final class LiveAudioInput: StreamingRecognizer, @unchecked Sendable {
                 onPartial(text)
             }
         case "dispatch":
-            onEvent(.dispatch(action: m.action ?? "", text: m.text, runID: m.run_id))
+            // "exit" with exit "app" ("quit OpenSkydive") arrives as "quit".
+            onEvent(.dispatch(action: m.action == "exit" && m.exit == "app" ? "quit" : m.action ?? "", text: m.text, runID: m.run_id))
         case "ignored":
             onEvent(.ignored(lastHeard))
         case "started":

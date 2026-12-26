@@ -69,15 +69,19 @@ final class HUDModel: ObservableObject {
     var onRunStarted: (() -> Void)?
     /// A correction went to the running task: the bar steps aside again, like at the start of a run.
     var onSteered: (() -> Void)?
+    /// "退出" / "stop" said to the bar (HUDModel+Exit.swift): true quits the app, false collapses the bar.
+    var onExitVoice: ((Bool) -> Void)?
     let voice = VoiceSession()
-    private var runID: String?
-    private var activeAgentID: String?
+    var runID: String?
+    var activeAgentID: String?
     /// Corrections typed after a run was requested but before its run_id arrived.
     private var pending: [(text: String, context: [String: Any]?)] = []
     /// Runs that ended here; their late events must not touch the run that follows.
-    private var ended: Set<String> = []
+    var ended: Set<String> = []
     /// Runs other clients started while the bar had none of its own (the service is shared).
     private var foreign: Set<String> = []
+    /// A run's end that came before its id (EarlyEnds.swift).
+    private var early = EarlyEnds()
     /// What was under the pointer when the user started speaking or opened the bar.
     var pointer: PointerContext?
     /// Point shots of the take in progress (PointMarks).
@@ -201,7 +205,7 @@ final class HUDModel: ObservableObject {
         recall.release()
         // A run this one replaces (a new task while running) must not finish it with its late events.
         if let runID { ended.insert(runID) }
-        pending.removeAll()
+        pending.removeAll(); early.drop()
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
@@ -253,6 +257,7 @@ final class HUDModel: ObservableObject {
         let queuedSteers = pending
         pending.removeAll()
         for p in queuedSteers { Task { await client.steer(id, p.text, context: p.context) } }
+        for event in early.release(for: id) { handle(event) }
     }
 
     private func flushQueue() {
@@ -262,10 +267,11 @@ final class HUDModel: ObservableObject {
         submit()
     }
 
+    /// The Stop button and Esc while busy: one press ends voice mode (the microphone) and the task (its live video)
+    /// together, as the voice key does; stopping only the microphone left the run and its screen capture going.
     func stop() {
         SpeechOutput.shared.stop()
-        if isListening { endVoice(send: false); return }
-        stopRun()
+        stopRunAndVoice()
     }
 
     /// The voice key's tap and RunBadge's stop control during a run: drops any take in progress, ends voice
@@ -280,7 +286,7 @@ final class HUDModel: ObservableObject {
         SpeechOutput.shared.stop()
         guard phase == .running else { return }
         let id = runID
-        Task { await client.stop(id) }
+        confirmStop(id, activity: activity, agent: activeAgentID) // HUDModel+StopConfirm: sent again until the service confirms
         markEnded(id)
         pending.removeAll()
         phase = .idle
@@ -320,6 +326,7 @@ final class HUDModel: ObservableObject {
     }
 
     private func handle(_ event: AgentEvent) {
+        if phase == .running, runID == nil, early.hold(event) { return }
         // A ring the planner drew (mark_screen) shows whoever's run it is: this bar's, a decider's or an MCP agent's.
         if pointMarks.take(event) { return } // a ring or pen strokes (mark_screen), or the screen board (BoardOverlay)
         // Step events drive the on-screen cursors for every agent, including direct MCP clients and

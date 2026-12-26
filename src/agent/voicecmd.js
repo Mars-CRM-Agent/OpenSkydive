@@ -6,6 +6,8 @@
 //      as echo: repeating "打开相册" is still a request.
 //   2. Voice commands for spoken feedback ("别说话了", "关闭语音", "stop talking"; "打开语音播报" turns it on):
 //      answered here without a model, so they never reach a running task as a correction.
+//   3. "退出" / "stop" / "never mind" end the voice session (exitcmd.js): {by: "command", exit: "voice" | "app"}.
+import { exitCommand } from "./exitcmd.js";
 
 const STOP = [
   /^(?:你?(?:先)?)?(?:别|不要|不用|甭|別|不要再|别再|別再)(?:再)?(?:说话|说了|讲了|讲话|播报|念了|出声|說話|說了|講了|講話|播報|唸了)(?:了)?$/,
@@ -94,6 +96,9 @@ export function stripEcho(take, spoken, said = []) {
 export function preVerdict(text, { spoken, said } = {}) {
   const command = voiceCommand(text);
   if (command !== null) return { instruction: false, reason: command ? "voice feedback on" : "voice feedback off", by: "command", voice_feedback: command };
+  // "退出" / "stop" (exitcmd.js) before the echo check: a "停止" said over the computer's own "…停止…" is still the user's.
+  const exit = exitCommand(text);
+  if (exit) return { instruction: false, reason: exit === "app" ? "quit the app" : "end voice", by: "command", exit };
   if (spoken && isEcho(text, spoken, said)) return { instruction: false, reason: "the computer's own voice", by: "echo" };
   return null;
 }

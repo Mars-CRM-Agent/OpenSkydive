@@ -26,8 +26,9 @@ public abstract partial record AgentEvent(string? RunId)
 }
 
 public readonly record struct AgentStartResult(bool Started, string Value);
-/// <summary><paramref name="Feedback"/>: the take was "别说话了" (false) or "打开语音反馈" (true) (src/agent/voicecmd.js); <paramref name="By"/> "echo": only the computer's own voice.</summary>
-public readonly record struct IntentVerdict(bool Instruction, string Reason, string? Text, bool? Feedback = null, string? By = null);
+/// <summary><paramref name="Feedback"/>: the take was "别说话了" (false) or "打开语音反馈" (true) (src/agent/voicecmd.js); <paramref name="By"/> "echo": only the computer's own voice;
+/// <paramref name="Exit"/>: "退出" / "stop" ("voice") or "quit OpenSkydive" ("app"), src/agent/exitcmd.js.</summary>
+public readonly record struct IntentVerdict(bool Instruction, string Reason, string? Text, bool? Feedback = null, string? By = null, string? Exit = null);
 
 /// <summary>HTTP and SSE client for the local OpenSkydive service (<c>127.0.0.1:18790</c>).</summary>
 public sealed partial class AgentClient
@@ -88,7 +89,7 @@ public sealed partial class AgentClient
     /// <summary><paramref name="spoken"/>: what spoken feedback said lately, so its echo is left out;
     /// <paramref name="commandsOnly"/>: only the voice-command check, no model (push-to-talk).</summary>
     public async Task<IntentVerdict?> IntentAsync(string text, bool rewrite = false, IReadOnlyList<string>? vocabulary = null, int timeoutSeconds = 10,
-        IReadOnlyList<string>? spoken = null, bool commandsOnly = false, bool ptt = false)
+        IReadOnlyList<string>? spoken = null, bool commandsOnly = false, bool ptt = false, bool probe = false)
     {
         var body = new Dictionary<string, object?>
         {
@@ -98,6 +99,7 @@ public sealed partial class AgentClient
         };
         if (spoken is { Count: > 0 }) body["spoken"] = spoken;
         if (commandsOnly) body["commands_only"] = true;
+        if (probe) body["probe"] = true; // mid-take text: only the exit word list, no side effects
         if (ptt) body["ptt"] = true; // push-to-talk: the service skips the rewrite when nothing may be misheard
         try
         {
@@ -105,7 +107,7 @@ public sealed partial class AgentClient
             if (status is < 200 or >= 300 || !doc.RootElement.TryGetProperty("instruction", out var inst) || inst.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 return new(true, $"HTTP {status}", null);
             bool? feedback = doc.RootElement.TryGetProperty("voice_feedback", out var vf) && vf.ValueKind is JsonValueKind.True or JsonValueKind.False ? vf.GetBoolean() : null;
-            return new(inst.GetBoolean(), GetString(doc, "reason") ?? "", GetString(doc, "text"), feedback, GetString(doc, "by"));
+            return new(inst.GetBoolean(), GetString(doc, "reason") ?? "", GetString(doc, "text"), feedback, GetString(doc, "by"), GetString(doc, "exit"));
         }
         catch { return null; }
     }
@@ -124,14 +126,22 @@ public sealed partial class AgentClient
         catch { return null; }
     }
 
-    public async Task StopAsync(string? runId)
+    /// <summary>Stops a run: null once the service confirms it ended (it answers then, at most 5 s: src/agent/stopwait.js;
+    /// 404 means no such run, so nothing is left running; an older service answers at once), else why not.</summary>
+    public async Task<string?> StopAsync(string? runId)
     {
         try
         {
             var body = runId is null ? new Dictionary<string, object?>() : new Dictionary<string, object?> { ["run_id"] = runId };
-            await PostAsync("agent/stop", body, TimeSpan.FromSeconds(5));
+            var (status, doc) = await PostAsync("agent/stop", body, TimeSpan.FromSeconds(8));
+            using (doc)
+            {
+                if (status == 404) return null;
+                if (status is < 200 or >= 300) return $"HTTP {status}";
+                return doc.RootElement.TryGetProperty("stopped", out var s) && s.ValueKind == JsonValueKind.False ? "still running" : null;
+            }
         }
-        catch { }
+        catch (Exception e) { return e.Message; }
     }
 
     /// <summary>POST /point: one point shot (PointMarks); null when the service could not take it.</summary>

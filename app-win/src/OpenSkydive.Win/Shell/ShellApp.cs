@@ -126,6 +126,7 @@ public sealed partial class ShellApp : IDisposable
         _tray.SupportRequested += () => _dispatcher.TryEnqueue(ShowSupport);
         _tray.UpdatesRequested += () => _dispatcher.TryEnqueue(() => _ = _updates.MenuActionAsync());
         _tray.QuitRequested += () => _dispatcher.TryEnqueue(Quit);
+        OpenSkydive.CommandBar.HudModel.QuitApp = () => _dispatcher.TryEnqueue(Quit); // "quit OpenSkydive" said to the bar
     }
 
     private void HandleActivation(string[] args, bool isStartup = false)
