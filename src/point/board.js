@@ -28,16 +28,17 @@ export function colorOf(c, fallback = COLORS.blue) {
 
 /**
  * The space item coordinates are given in. look: {display: {x, y, width, height}, image: {width, height}, dpi} from
- * look.js; norm: the planner answers on a 0-1000 grid (norm1000yx hosted models). Without a look, coordinates are
+ * look.js; norm: the planner answers on a 0-1000 grid (true, or "live" with text sizes in pixels: mark-state.js gridOf). Without a look, coordinates are
  * screen coordinates already. dpi: screen units per point (1 on macOS, monitor scale on Windows).
  */
 export function spaceOf(look = null, { norm = false, dpi } = {}) {
-  if (!look) return { s: 1, ox: 0, oy: 0, nx: 1, ny: 1, dpi: dpi ?? 1 };
+  if (!look) return { s: 1, ox: 0, oy: 0, nx: 1, ny: 1, nt: 1, dpi: dpi ?? 1 };
   const s = look.display.width / look.image.width;
-  return { s, ox: look.display.x, oy: look.display.y, nx: norm ? look.image.width / 1000 : 1, ny: norm ? look.image.height / 1000 : 1, dpi: dpi ?? look.dpi ?? 1 };
+  return { s, ox: look.display.x, oy: look.display.y, nx: norm ? look.image.width / 1000 : 1, ny: norm ? look.image.height / 1000 : 1, nt: norm && norm !== "live" ? look.image.width / 1000 : 1, dpi: dpi ?? look.dpi ?? 1 };
 }
 const P = (sp, x, y) => [r1(sp.ox + x * sp.nx * sp.s), r1(sp.oy + y * sp.ny * sp.s)];
 const L = (sp, v) => v * sp.nx * sp.s;
+const T = (sp, v) => v * (sp.nt ?? sp.nx) * sp.s; // a letter height
 
 // Points around a circle (screen units), maths angles in degrees counter-clockwise from east (screen y points down).
 // With r2, the radius runs from r to r2, so an arc by points passes through both even when they are not quite the
@@ -77,7 +78,7 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
     const len = (v) => (it.on === "axes" && axes ? v * axes.u : L(sp, v));
     const add = (pts, extra = {}) => { if (pts.length >= 2) { points += pts.length; paths.push({ pts, color, width: w, ...extra, item: i }); } };
     const label = (text, x, y, size = 15, anchor = "center") => {
-      const t = mathText(text).slice(0, 40), sz = r1(Math.max(10 * sp.dpi, Math.min(60 * sp.dpi, L(sp, size)))), cw = textWidth(t, sz);
+      const t = mathText(text).slice(0, 40), sz = r1(Math.max(10 * sp.dpi, Math.min(60 * sp.dpi, T(sp, size)))), cw = textWidth(t, sz);
       const x0 = anchor === "center" ? x - cw / 2 : x;
       texts.push({ x: r1(x0), y: r1(y - sz * 0.65), lines: [t], color, size: sz, item: i, label: true, of: kind, at: [r1(x0 + cw / 2), r1(y - sz * 0.65 + sz * 0.6)] });
     };
@@ -87,7 +88,7 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
           if (!fin(it.x) || !fin(it.y)) throw new Error("x and y are required");
           const lines = mathText(String(it.text ?? "").slice(0, MAX_CHARS)).split(/\r?\n/).slice(0, MAX_LINES);
           // A size is in board units also for text on axes (as axes units, 14 became the largest size there is, 2026-12-24).
-          const size = r1(Math.max(10 * sp.dpi, Math.min(L(sp, MAX_TEXT), L(sp, fin(it.size) ? it.size : 16))));
+          const size = r1(Math.max(10 * sp.dpi, Math.min(T(sp, MAX_TEXT), T(sp, fin(it.size) ? it.size : 16))));
           const [x, y] = at(it.x, it.y);
           texts.push({ x, y, lines, color, size, item: i });
           break;
@@ -107,7 +108,7 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
         }
         case "circle": {
           if (!fin(it.x) || !fin(it.y)) throw new Error(it.text ? `"${it.text}" was not found as printed on the page: give x and y` : "x and y are required");
-          const c = at(it.x, it.y), rx = len(fin(it.rx) ? it.rx : fin(it.r) ? it.r : 18), ry = len(fin(it.ry) ? it.ry : fin(it.r) ? it.r : fin(it.rx) ? it.rx : 18);
+          const c = at(it.x, it.y), rx = len(fin(it.rx) ? it.rx : fin(it.r) ? it.r : 18), ry = it.boxed ? it.ry * sp.ny * sp.s : len(fin(it.ry) ? it.ry : fin(it.r) ? it.r : fin(it.rx) ? it.rx : 18); // boxed: half a height, not a radius
           add(Array.from({ length: 73 }, (_, k) => [r1(c[0] + rx * Math.cos(rad(k * 5))), r1(c[1] - ry * Math.sin(rad(k * 5)))]), { closed: true });
           break;
         }
@@ -173,7 +174,7 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
           // Labels keep a gap from the axes in their own letter size (the tick "1" sat on the x axis and "O" on the
           // y axis when the gap was in points and the letters in screen units, 2026-12-24): a tick's number below
           // or left of its tick, "O" below and left of the origin, clear of both axes.
-          const S = L(sp, sz), g = t + S * 0.3, wd = (v) => textWidth(mathText(v), S);
+          const S = T(sp, sz), g = t + S * 0.3, wd = (v) => textWidth(mathText(v), S);
           // A tick's number where "O" goes is left out, its tick kept: "−1" of a short y axis took O's place and the
           // two read "O−1" (Mac m24 function-3, 2026-12-25).
           const oc = [o[0] - g - wd("O") / 2, o[1] + g + S * 0.55], onO = (x, y, v) => it.origin !== false && Math.abs(x - oc[0]) < (wd(fmt(v)) + wd("O")) / 2 + S * 0.2 && Math.abs(y - oc[1]) < S * 1.1;
