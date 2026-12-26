@@ -157,7 +157,7 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     const b = boxes.find((x) => x.item === t.item), it = items[t.item] ?? {};
     if (!b) continue;
     const apartFrom = t.asked && it.beside == null && gap(b, t.asked) > FAR * k;
-    const only = marks.length === 1 && it.note ? marks[0] : null, mark = boxes.find((x) => x.item === it.beside) ?? (it.about ? b : boxes.find((x) => x.item === only) ?? t.asked ?? b);
+    const only = marks.length === 1 && it.note ? marks[0] : null, mark = boxes.find((x) => x.item === it.beside) ?? boxes.find((x) => x.item === only) ?? (it.about ? b : t.asked ?? b);
     const rows = print ?? [], aimed = pointedAt(mark.item, paths, items, rows, k), line = aimed ?? lineOf(mark, rows), by = aimed ? around(mark, aimed.own[0]) : mark, must = it.free || apartFrom || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t);
     const others = [...paths.filter((p) => p.item !== t.item).map(strokeBox), ...texts.filter((o) => o !== t && !(items[o.item]?.free && !out.placed.includes(o.item + 1))).map((o) => bounds(textCorners(o))),
       ...(t.off ? [t.off] : []), ...(look.own ?? []).map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
