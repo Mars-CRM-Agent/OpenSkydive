@@ -45,7 +45,7 @@ struct HUDView: View {
         // Over the glass and under the words: the listening line's dark band (ListeningScrim).
         .background { ListeningScrim().opacity(model.isListening ? 1 : 0).animation(ListeningBand.ease(model.isListening), value: model.isListening) }
         // Not listening: the idle line's backing (IdleBacking), handing over to the scrim without a light gap.
-        .background { IdleBacking().opacity(model.isListening ? 0 : 1).animation(ListeningBand.ease(!model.isListening), value: model.isListening) }
+        .background { IdleBacking(band: caption == nil ? ListeningBand.text : IdleBar.captionBand).opacity(model.isListening ? 0 : 1).animation(ListeningBand.ease(!model.isListening), value: model.isListening) }
         // Dark grey liquid glass; light text on it whatever the system appearance.
         .darkGlass(in: Capsule())
         .overlay { if model.isListening { VoiceGlow(shape: Capsule(), levels: model.levels) } }
@@ -76,7 +76,7 @@ struct HUDView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                if let caption { Text(caption).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary) }
+                if let caption { Text(caption).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.white.opacity(IdleBar.placeholder)) }
                 TextField(text: $model.text, prompt: Text("")) { EmptyView() }
                     .textFieldStyle(.plain)
                     .font(.system(size: 17, weight: .medium))

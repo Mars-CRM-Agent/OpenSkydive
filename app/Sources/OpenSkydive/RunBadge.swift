@@ -125,8 +125,8 @@ private struct RunBadgeView: View {
         .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 6)
         .frame(minHeight: 34)
         .fixedSize(horizontal: false, vertical: true)
-        // The compositor draws the glass; this fill keeps the capsule clickable.
-        .background(Capsule().fill(Color.black.opacity(0.01)))
+        // The reading fill (Pill.readingFill) keeps the run's line readable over a light desktop, and the capsule clickable.
+        .background(Capsule().fill(Pill.readingFill))
         .darkGlass(in: Capsule())
     }
 

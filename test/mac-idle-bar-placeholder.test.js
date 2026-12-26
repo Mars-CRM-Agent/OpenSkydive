@@ -32,8 +32,15 @@ test("one look: the listening scrim's band, with no switch for other looks", () 
 });
 
 test("the bar draws the backing while not listening and hands over to the listening scrim", () => {
-  assert.match(view, /\.background \{ IdleBacking\(\)\.opacity\(model\.isListening \? 0 : 1\)\.animation\(ListeningBand\.ease\(!model\.isListening\), value: model\.isListening\) \}/);
+  assert.match(view, /\.background \{ IdleBacking\(band: caption == nil \? ListeningBand\.text : IdleBar\.captionBand\)\.opacity\(model\.isListening \? 0 : 1\)\.animation\(ListeningBand\.ease\(!model\.isListening\), value: model\.isListening\) \}/);
   // AppKit ignores a prompt's style: the readable placeholder is a label behind the empty field.
   assert.match(view, /TextField\(text: \$model\.text, prompt: Text\(""\)\)/);
   assert.match(view, /if model\.text\.isEmpty \{\n\s*Text\(placeholder\)\.font\(\.system\(size: 17, weight: \.medium\)\)\n\s*\.foregroundStyle\(Color\.white\.opacity\(IdleBar\.placeholder\)\)/);
+});
+
+test("with a caption the band reaches over it, and the caption is as bright as the placeholder (task-row follow-up)", () => {
+  const [, top, bottom] = idle.match(/captionBand = VoiceGlowTextBand\(top: ([\d.]+), bottom: ([\d.]+)/).map(Number);
+  // The 11 pt caption and the 17 pt field share the 56 pt bar, from about 9 to 45 pt.
+  assert.ok(top <= 9 && bottom >= 45);
+  assert.match(view, /Text\(caption\)\.font\(\.system\(size: 11, weight: \.semibold\)\)\.foregroundStyle\(Color\.white\.opacity\(IdleBar\.placeholder\)\)/);
 });
