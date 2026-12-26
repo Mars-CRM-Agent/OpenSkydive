@@ -31,7 +31,7 @@ test("places on the way given as times go back once, then they are an axis of ti
   const fall = { type: "track", dir: "down", name: "t (s)", unit: "m", stops: [0, 1, 2, 3].map((at) => ({ at, label: String(at) })) };
   assert.match(dataItem(fall).problem, /times/);
   const again = dataItem(fall, 0, { again: true }).item;
-  assert.deepEqual([again.dir, again.unit], ["right", ""]);
+  assert.deepEqual([again.dir, again.unit], ["right", "s"]);
   for (const name of ["高度 (m)", "下落距离", "top of the hill"]) assert.ok(dataItem({ ...fall, name }).item, name);
 });
 

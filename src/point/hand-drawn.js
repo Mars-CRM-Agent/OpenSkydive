@@ -12,11 +12,14 @@ const seg = (it, i) => (["line", "arrow"].includes(it?.type) && it.on !== "axes"
 const near = (p, s, m) => { const [ax, ay] = s.a, [bx, by] = s.b, l = (bx - ax) ** 2 + (by - ay) ** 2 || 1, t = Math.max(0, Math.min(1, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / l)); return Math.hypot(p[0] - ax - t * (bx - ax), p[1] - ay - t * (by - ay)) <= m; };
 const span = (s, k) => [Math.min(s.a[k], s.b[k]), Math.max(s.a[k], s.b[k])];
 
+const NUMBER = /^\s*([-−]?\d+(?:\.\d+)?)\s*(?:[a-zA-Z/°℃%²]{0,6})\s*$/;
+
+const NAMED = /^\s*[^\d\s(（/=]{0,6}\s*[a-zA-Z]\s*[(（/]\s*[a-zA-Z℃°²³/%]{1,6}\s*[)）]?\s*$/; // an axis's name, "T/℃"
 // Two long strokes, one level and one upright, that meet or cross, with a slanting line between them: a graph's axes.
 function axesOf(list) {
-  const segs = list.map(seg).filter(Boolean), level = segs.filter((s) => s.dx >= LONG && s.dy <= 4), upright = segs.filter((s) => s.dy >= LONG && s.dx <= 4);
+  const segs = list.map(seg).filter(Boolean), numbers = list.filter((it) => (it?.type ?? "text") === "text" && (NUMBER.test(String(it?.text ?? "")) || NAMED.test(String(it?.text ?? "")))).length, level = segs.filter((s) => s.dx >= LONG && s.dy <= 4), upright = segs.filter((s) => s.dy >= LONG && s.dx <= 4);
   for (const h of level) for (const v of upright) {
-    if (h.it.type !== "arrow" && v.it.type !== "arrow") continue;
+    if (h.it.type !== "arrow" && v.it.type !== "arrow" && numbers < 2) continue; // plain lines with numbers by them are axes too (macOS, 2026-12-27)
     const [x0, x1] = span(h, 0), [y0, y1] = span(v, 1), ox = v.a[0], oy = h.a[1];
     if (ox < x0 - 24 || ox > x1 + 24 || oy < y0 - 24 || oy > y1 + 24) continue;
     const box = [Math.min(x0, ox) - 20, x1 + 20, y0 - 20, Math.max(y1, oy) + 20], inBox = (q) => q[0] >= box[0] && q[0] <= box[1] && q[1] >= box[2] && q[1] <= box[3];
@@ -27,14 +30,33 @@ function axesOf(list) {
   return null;
 }
 
-const NUMBER = /^\s*([-−]?\d+(?:\.\d+)?)\s*(?:[a-zA-Z/°℃%²]{0,6})\s*$/;
+// Axes given as the two lines of a graph, in places of the picture.
+const cross = (g) => g?.type === "graph" && g.lines?.length === 2 && g.lines.every((l) => l.points.length === 2) && [0, 1].every((i) => g.lines.some((l) => l.points[0][i] === l.points[1][i]));
+
+// A line whose every corner has its values written by it, "(10, 2)", is a graph of those values (macOS, 2026-12-27); null when it is not.
+function graphFromPairs(items) {
+  const at = items.findIndex((it) => it?.type === "polyline" && it.on !== "axes" && it.points?.length >= 3 && it.points.every(pair)), used = new Set([at]);
+  if (at < 0 || items.some((it) => isData(it) && !cross(it))) return null;
+  const said = items.map((it, i) => ({ i, it, v: /^\s*[(（]\s*([-−]?\d+(?:\.\d+)?)\s*[,，]\s*([-−]?\d+(?:\.\d+)?)\s*[)）]\s*$/.exec(String(it?.label ?? it?.text ?? "")) })).filter((q) => q.v && pair([q.it.x, q.it.y]));
+  const points = items[at].points.map((p) => { const q = said.filter((o) => Math.hypot(o.it.x - p[0], o.it.y - p[1]) <= (o.it.type === "point" ? 12 : 60)).sort((a, b) => Math.hypot(a.it.x - p[0], a.it.y - p[1]) - Math.hypot(b.it.x - p[0], b.it.y - p[1]))[0]; if (q) used.add(q.i); return q && [1, 2].map((n) => Number(q.v[n].replace("−", "-"))); });
+  if (points.some((p) => !p) || new Set(points.map(String)).size < points.length || points.some((p, i) => i && p[0] < points[i - 1][0])) return null;
+  const axes = items.find((it) => isData(it)), named = (i) => axes?.lines.find((l) => l.points[0][i] === l.points[1][i])?.label;
+  if (axes) used.add(items.indexOf(axes));
+  const strokes = axesOf(items);
+  if (strokes) used.add(strokes.h.i).add(strokes.v.i);
+  const made = dataItem({ type: "graph", xname: named(1) ?? strokes?.h.it.label, yname: named(0) ?? strokes?.v.it.label, lines: [{ points, color: items[at].color }] }).item;
+  return made ? replaced(items, used, at, made) : null;
+}
 
 /**
  * Items with a graph drawn by hand as its data, when every corner of its line has its number beside each axis (or lies on
  * the axis). norm: the grid the planner writes on ("live": 0 to 1000 both ways, letters in picture pixels).
  */
 export function graphFromHand(items, look) {
-  if (!Array.isArray(items) || items.some(isData) || items.some((it) => ["axes", "polygon", "arc", "angle"].includes(it?.type))) return items;
+  if (!Array.isArray(items)) return items;
+  const read = graphFromPairs(items);
+  if (read) return read;
+  if (items.some(isData) || items.some((it) => ["axes", "polygon", "arc", "angle"].includes(it?.type))) return items;
   const g = axesOf(items);
   if (!g) return items;
   const kx = look?.norm ? 1000 / look.image.width : 1, ky = look?.norm ? 1000 / look.image.height : 1, { ox, oy } = g;
@@ -79,17 +101,58 @@ export function graphFromHand(items, look) {
   return made ? replaced(items, used, g.h.i, made) : items;
 }
 
+const GRAPH = 'a graph is one item of its data, {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...] in the values of the quantities}, with no arrows, lines, numbers or coordinates of your own. Call mark_screen again with every item.';
+
+/**
+ * Items with a number line drawn by hand as its data: a level line with three or more numbers along it, "A(-3)", "0", "B(5)", at
+ * distances that fit their values (macOS, 2026-12-27).
+ */
+export function trackFromHand(items) {
+  if (!Array.isArray(items) || items.some(isData) || items.some((it) => FIGURE.includes(it?.type))) return items;
+  const level = items.map(seg).filter((s) => s && s.dx >= LONG && s.dy <= 4);
+  if (level.length !== 1 || items.map(seg).some((s) => s && s.dy >= LONG)) return items;
+  const line = level[0], y = line.a[1], [x0, x1] = span(line, 0), used = new Set([line.i]), stops = [];
+  items.forEach((it, i) => {
+    if ((it?.type ?? "text") !== "text" || !pair([it.x, it.y]) || Math.abs(it.y - y) > 70 || it.x < x0 - 30 || it.x > x1 + 30) return;
+    const t = String(it.text ?? "").trim(), m = /^([^\d(（\n]{0,8}?)\s*[(（]\s*([-−]?\d+(?:\.\d+)?)\s*[)）]$/.exec(t), n = NUMBER.exec(t);
+    if (m || n) { stops.push({ at: Number((m?.[2] ?? n[1]).replace("−", "-")), label: m?.[1] ?? "", x: it.x }); used.add(i); }
+  });
+  stops.sort((a, b) => a.at - b.at);
+  const [a, z] = [stops[0], stops.at(-1)];
+  if (new Set(stops.map((s) => s.at)).size < 3 || !(z.x > a.x) || stops.some((s) => Math.abs((s.x - a.x) / (z.x - a.x) - (s.at - a.at) / (z.at - a.at)) > 0.12)) return items;
+  items.forEach((it, i) => { const s = seg(it, i); if (((it?.type === "point" || (it?.type === "circle" && !it.text)) && pair([it.x, it.y]) && near([it.x, it.y], line, 14)) || (s && s !== line && i !== line.i && s.dy <= 40 && s.dx <= 4 && near(s.a, line, 24))) used.add(i); });
+  const made = dataItem({ type: "track", dir: "right", stops: [...new Map(stops.map((s) => [s.at, { at: s.at, label: s.label }])).values()] }, 0, { again: true }).item;
+  return made ? replaced(items, used, line.i, made) : items;
+}
+
+// Arrows from one spot whose ends the planner left out; the way a force points is in its name.
+const endless = (items) => { const a = items.filter((it) => it?.type === "arrow" && it.on !== "axes" && !it.text && pair(it.from) && !pair(it.to) && !fin(it.x)); return a.filter((it) => a.some((o) => o !== it && Math.hypot(o.from[0] - it.from[0], o.from[1] - it.from[1]) <= 6)); };
+const WAYS = [[/^(?:F?_?\{?N|支|浮)/, [0, -1]], [/^(?:f|F_?\{?f|摩|滑|阻)/, [-1, 0]], [/^(?:G|mg|重)/, [0, 1]], [/^(?:F|T|拉|推|牵|牽)/, [1, 0]]];
+const way = (it) => WAYS.find(([re]) => re.test(String(it.label ?? "").trim()))?.[1];
+
+/** Plain lines from one spot in a figure of forces are its arrows: they had no heads (macOS, 2026-12-27). again: it went back once, so ends left out are drawn by name. */
+export function forceArrows(items, said = "", { again = false } = {}) {
+  const open = again && Array.isArray(items) ? endless(items) : [];
+  if (open.length && open.every(way)) return items.map((it) => (open.includes(it) ? { ...it, to: it.from.map((v, i) => v + way(it)[i] * 60) } : it));
+  if (!Array.isArray(items) || !/受力|力的|\bforces?\b/i.test(said) || items.some((it) => it?.type === "arrow")) return items;
+  const lines = items.map(seg).filter(Boolean), same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 6, from = lines.flatMap((s) => [s.a, s.b]).find((p) => lines.filter((s) => same(s.a, p) || same(s.b, p)).length >= 3);
+  return from ? items.map((it, i) => { const s = lines.find((l) => l.i === i); return s && same(s.a, from) !== same(s.b, from) ? { ...it, type: "arrow", from: same(s.a, from) ? s.a : s.b, to: same(s.a, from) ? s.b : s.a } : it; }) : items;
+}
+
 /**
  * Why strokes that are a graph or a row of places drawn by hand go back for its data, or "". back: it went back once
  * already; then only axes or a row without values do, since they say nothing (macOS, 2026-12-26).
  */
 export function drawnByHand(items, { back = false } = {}) {
+  // Axes as the lines of a graph, in places of the picture, and the real line beside them: "(10, 2)" stood at 530 (macOS, 2026-12-27).
+  if (!back && Array.isArray(items) && items.some((it) => isData(it) && cross(it)) && items.some((it) => it?.type === "polyline" && it.on !== "axes")) return GRAPH;
+  if (!back && Array.isArray(items) && endless(items).length) return 'an arrow needs both its ends, {type: "arrow", from: [x, y], to: [x, y], label}. Call mark_screen again with every item.';
   if (!Array.isArray(items) || items.some(isData) || items.some((it) => ["polygon", "arc", "angle"].includes(it?.type))) return "";
   const list = flatItems(items), segs = list.map(seg).filter(Boolean), again = "Call mark_screen again with every item.";
   // Axes with nothing on them, their line drawn beside them in places of the picture: its values are nowhere.
   const bare = list.some((it) => it?.type === "axes") && !list.some((it) => it?.on === "axes" && it.type !== "axes" && it.type !== "text"), loose = bare && list.some((it) => it?.type === "polyline" && it.points?.length > 2);
   if (list.some((it) => it?.type === "axes") && !loose) return "";
-  if (loose || (!back && axesOf(list))) return `a graph is one item of its data, {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...] in the values of the quantities}, with no arrows, lines, numbers or coordinates of your own. ${again}`;
+  if (loose || (!back && axesOf(list))) return GRAPH;
   const rows = segs.filter((s) => Math.hypot(s.dx, s.dy) >= LONG && (s.dx <= 4 || s.dy <= 4)).some((s) => {
     const dots = list.filter((it) => (it?.type === "point" || (it?.type === "circle" && !it.text)) && pair([it.x, it.y]) && near([it.x, it.y], s, 14)).length;
     const ticks = segs.filter((t) => t !== s && Math.hypot(t.dx, t.dy) < LONG && (s.dx <= 4 ? t.dy <= 4 : t.dx <= 4) && [t.a, t.b].some((p) => near(p, s, 20))).length;
@@ -106,6 +169,15 @@ const FIGURE = ["polygon", "arc", "angle", "axes", "graph", "track"];
 export function figureMissing(items, said = "") {
   if (!Array.isArray(items) || !ASKS.test(said) || items.some((it) => FIGURE.includes(it?.type))) return "";
   const strokes = items.filter((it) => ["line", "arrow", "polyline", "point", "circle", "rect"].includes(it?.type) && !it.text);
-  if (strokes.length > 2 || !items.some((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").split(/\n|\\n/).filter((l) => l.trim()).length >= 3)) return "";
-  return `the user asked for a figure too, and your items hold none that says anything. A graph is one item {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...]}; places on a way (a fall, a throw, a number line) are one item {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}. Call mark_screen again with every item.`;
+  // Arrows with nothing said by them are no figure either: a throw was two arrows and a dot (macOS, 2026-12-27).
+  const said1 = items.filter((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").trim() && it.q == null && !it.choice && !/\n|\\n/.test(it.text) && [...it.text].length <= 24).length + strokes.filter((it) => it.label).length;
+  if ((strokes.length > 2 && said1 > 1) || strokes.length > 8 || !items.some((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").split(/\n|\\n/).filter((l) => l.trim()).length >= 3)) return "";
+  return `the user asked for a figure too, and your items hold none that says anything. A graph is one item {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...]}; places on a way (a fall, a throw, a number line) are one item {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}; forces are one arrow each, with its label. Call mark_screen again with every item, the working too.`;
+}
+
+const WORKING = /思路|过程|過程|步骤|步驟|讲一下|講一下|讲讲|\b(?:explain|working|steps|solve)\b/i;
+/** Why a figure without the working that was asked for goes back, or "" (macOS, 2026-12-27). */
+export function workingMissing(items, said = "") {
+  if (!Array.isArray(items) || !WORKING.test(said) || !items.some(isData)) return "";
+  return items.some((it) => (it?.type ?? "text") === "text" && [...String(it?.text ?? "")].length > 24) ? "" : 'the user asked for the working too, and your items hold only the figure: add {type: "text", text: the working, one step a line}. Call mark_screen again with every item, the figure too.';
 }

@@ -45,29 +45,34 @@ function edges(s, size, f) {
   const e = { l: 4, r: 4, t: 4, b: 4 };
   for (const t of s.texts) {
     const [x, w] = set(s, t, size, f), y = (middle(t)[1] - s.box.y) * f, h = size * LINE;
-    e.l = Math.max(e.l, w / 2 - x); e.r = Math.max(e.r, x + w / 2 - s.box.w * f); e.t = Math.max(e.t, h / 2 - y); e.b = Math.max(e.b, y + h / 2 - s.box.h * f);
+    // Half a letter more than it needs, so that a label on a stroke can step off it: "G=mg=20N" stood on its arrow (macOS, 2026-12-27).
+    const m = size * 0.7;
+    e.l = Math.max(e.l, w / 2 - x + m); e.r = Math.max(e.r, x + w / 2 - s.box.w * f + m); e.t = Math.max(e.t, h / 2 - y + m); e.b = Math.max(e.b, y + h / 2 - s.box.h * f + m);
   }
   return e;
 }
+// Up to `FULL` points: a force diagram of 100 stood small in a room of 400 (macOS, 2026-12-27).
+const FULL = 260, grow = (s, k) => Math.max(GROW, Math.min(4, (FULL * k) / Math.max(1, s.box.w, s.box.h)));
 const sized = (s, size, f) => { const e = edges(s, size, f); return [s.box.w * f + e.l + e.r, s.box.h * f + e.t + e.b]; };
 
 /** The least, the wanted and the largest size of a sketch, its labels at `size`. */
-export function sketchSize(s, size) {
-  const [minW, minH] = sized(s, size, LEAST), [w, h] = sized(s, size, WANTED), [maxW, maxH] = sized(s, size, GROW);
+export function sketchSize(s, size, k = 1) {
+  const [minW, minH] = sized(s, size, LEAST), [w, h] = sized(s, size, Math.max(WANTED, grow(s, k) * 0.65)), [maxW, maxH] = sized(s, size, grow(s, k));
   return { minW, minH, w, h, maxW, maxH };
 }
 
 /** {paths, texts} of a sketch in room {x, y, w, h}. */
 export function drawSketch(s, room, { size = 16, k = 1 } = {}) {
-  let f = GROW;
+  let f = grow(s, k);
   while (f > 0.1 && (([w, h]) => w > room.w || h > room.h)(sized(s, size, f))) f *= 0.97;
   const e = edges(s, size, f), at = ([x, y]) => [room.x + e.l + (x - s.box.x) * f, room.y + e.t + (y - s.box.y) * f], paths = [], texts = [];
-  const d = kit(room, { item: 0, k, size });
+  const d = kit(room, { item: 0, k, size, air: 0.4 });
   for (const p of s.paths) paths.push({ ...p, pts: d.stroke(p.pts.map(at), p.color, { width: p.width }), laid: true });
   for (const t of s.texts) {
     const y = at([0, middle(t)[1]])[1], x = room.x + e.l + set(s, t, size, f)[0], g = size * 0.8;
     // Its own place first, then round it, nearer places before farther ones.
-    const places = [[0, 0], ...[0.6, 1.2, 2, 3].flatMap((r) => [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]].map(([u, v]) => [u * r * g, v * r * g]))].map(([dx, dy]) => ({ x: x + dx, y: y + dy }));
+    const half = Math.max(...t.lines.map((l) => textWidth(l, size))) / 2 + size * 0.4;
+    const places = [[0, 0], ...[0.6, 1.2, 2, 3, 4.2].flatMap((r) => [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]].map(([u, v]) => [u * r * g, v * r * g])), [half, 0], [-half, 0], [half, g], [-half, g], [half, -g], [-half, -g]].map(([dx, dy]) => ({ x: x + dx, y: y + dy, far: Math.hypot(dx, dy) / (2.5 * size) }));
     texts.push({ ...d.label(t.lines, places, t.color), item: t.item });
   }
   return { paths, texts };

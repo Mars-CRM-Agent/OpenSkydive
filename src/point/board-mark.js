@@ -16,6 +16,7 @@ import { uniformFigures } from "./figure.js";
 import { clearFigures, clearLabels } from "./labels.js";
 import { windowHolds, withoutWindow } from "./window-trust.js";
 import { aim } from "./aim.js";
+import { keepWorking } from "./kept-working.js";
 import { snapMarks } from "./snap-marks.js";
 import { quotedItems } from "./quoted.js";
 import { keepAnswers, kindOf } from "./tidy-items.js";
@@ -23,8 +24,9 @@ import { workedAnswers } from "./worked-answer.js";
 import { tailsOffNotes } from "./arrow-tail.js";
 import { layNotes, tieNotes } from "./place-note.js";
 import { makeLegible, plate, readableSize } from "./legible.js";
-import { axisNames, graphFromAxes, isData } from "./data-items.js";
-import { drawnByHand, figureMissing, graphFromHand } from "./hand-drawn.js";
+import { axisNames } from "./axis-names.js";
+import { graphFromAxes, isData } from "./data-items.js";
+import { drawnByHand, figureMissing, forceArrows, graphFromHand, trackFromHand, workingMissing } from "./hand-drawn.js";
 import { layOut, taken, pageRules } from "./lay-out.js";
 import { choiceAnswers, unanswered } from "./choice-answer.js";
 
@@ -51,8 +53,10 @@ export async function boardLook({ norm = false, take } = {}) {
  * picture, state: aim.js. state.last says what came of the call: {drawn, texts, left} (agent/mark-run.js).
  */
 export async function boardItems(args, emit, { picture, state = null, norm = false, take, os = process.platform } = {}) {
+  if (state?.back) args.items = keepWorking(args.items, state.back);
+  const given = Array.isArray(args.items) ? structuredClone(args.items) : null;
   const aimed = await aim(args, { picture, norm, state, ...(take && { take }) });
-  const refuse = (r) => { if (state) Object.assign(state, { last: { drawn: false, texts: 0, left: [r.error] }, ...(r.look && { sent: r.look }) }); return r.image ? { text: r.error, image: r.image } : r.error; };
+  const refuse = (r) => { if (state) Object.assign(state, { back: { items: given, why: r.error }, last: { drawn: false, texts: 0, left: [r.error] }, ...(r.look && { sent: r.look }) }); return r.image ? { text: r.error, image: r.image } : r.error; };
   if (aimed.error) return refuse(aimed);
   const { look } = aimed;
   look?.words?.();
@@ -67,7 +71,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   // A text item whose text is itself an item ({text: {x, y, text}}), as a planner wrote after a refused call (Mac, 2026-12-25).
   if (Array.isArray(args.items)) args.items = args.items.map((it) => (it?.text && typeof it.text === "object" && !Array.isArray(it.text) ? { ...it, ...it.text, type: it.type ?? "text" } : it));
   args.items = pixelUnits(axesItems(axesFirst(flatItems(args.items))), look);
-  if (look?.grid) args.items = axisNames(graphFromHand(graphFromAxes(args.items), look), [state?.said, ...(words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join(""))]);
+  if (look?.grid) args.items = axisNames(trackFromHand(graphFromHand(graphFromAxes(forceArrows(args.items, state?.said, { again: state?.refused > 0 })), look)), [state?.said, ...(words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join(""))]);
   else if (args.items.some?.(isData)) return refuse({ error: "error: nothing was drawn: the screen could not be seen, so there is no free place for the figure" });
   const inPicture = { toX: (v) => v * (look?.norm ? 1000 / look.image.width : 1), toY: (v) => v * (look?.norm ? 1000 / look.image.height : 1), fromX: (v) => v / (look?.norm ? 1000 / look.image.width : 1), fromY: (v) => v / (look?.norm ? 1000 / look.image.height : 1), window: look?.windowImg, own: ownInPicture(look) };
   args.items = keepAnswers(args.items, words, state);
@@ -82,7 +86,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const hand = handGraph(args.items);
   if (hand) return `error: nothing was drawn: ${hand}`;
   const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0 });
-  const open = !byHand && look?.grid && !(mem.refused > 0) ? unanswered(args.items, words, { said: state?.said }) || figureMissing(args.items, state?.said) : "";
+  const open = !byHand && look?.grid && !(mem.refused > 0) ? unanswered(args.items, words, { said: state?.said }) || figureMissing(args.items, state?.said) || workingMissing(args.items, state?.said) : "";
   if (open) { mem.refused = 1; return refuse({ error: `error: nothing was drawn: ${open}` }); }
   if (byHand) { mem.refused = (mem.refused ?? 0) + 1; return refuse({ error: `error: nothing was drawn: ${byHand}` }); }
   const graph = graphNotes(args.items);
@@ -165,7 +169,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const mine = state ?? look, ask = notes.length > 0 && !(mine?.fixes > 0);
   if (ask && mine) mine.fixes = 1;
   if (look) look.drawn = [...paths.map((p) => bounds(p.pts)), ...texts.map((t) => bounds(textCorners(t)))].map((b) => inImage(b, look));
-  if (state) state.last = { drawn: true, texts: texts.length, left: [...notes, ...(cut.length || stray.length ? ["an answer was not written"] : [])], look };
+  if (state) state.back = null, state.last = { drawn: true, texts: texts.length, left: [...notes, ...(cut.length || stray.length ? ["an answer was not written"] : [])], look };
   const left = cut.length ? `Question(s) ${cut.join(", ")}: the blank is cut off by the window's edge, so the answer was not written; say in your reply that it needs a scroll. ` : "";
   const unseen = stray.length ? `Answer(s) ${stray.map((w) => `"${w}"`).join(", ")}: no blank for it is visible (another window may cover it), so it was not written; say so in your reply. ` : "";
   const shifted = moved.length ? `Text item(s) ${[...new Set(moved)].join(", ")} were moved off the print. ` : "";

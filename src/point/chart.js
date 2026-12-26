@@ -32,7 +32,8 @@ export const chartSize = (g, size, k) => ({ minW: 170 * k + size * 4, minH: 110 
 /** {paths, texts} of a graph in room {x, y, w, h}. paper: what an open point is filled with. */
 export function drawChart(g, room, { item = 0, size = 16, k = 1, paper = "#FFFFFF" } = {}) {
   const d = kit(room, { item, k, size }), all = pointsOf(g), X = range(all.map((p) => p[0])), Y = range(all.map((p) => p[1])), key = turning(g);
-  const xs = uniq([...g.lines.flatMap((l) => l.points.map((p) => p[0])), ...(key ? g.marks.map((m) => m.x) : [])]), ys = uniq([...g.lines.flatMap((l) => l.points.map((p) => p[1])), ...(key ? g.marks.map((m) => m.y) : [])]);
+  const cross = crossings(g);
+  const xs = cross ? cross.x : uniq([...g.lines.flatMap((l) => l.points.map((p) => p[0])), ...(key ? g.marks.map((m) => m.x) : [])]), ys = cross ? cross.y : uniq([...g.lines.flatMap((l) => l.points.map((p) => p[1])), ...(key ? g.marks.map((m) => m.y) : [])]);
   const tx = (key && xs.length <= 8 ? xs : steps(X.lo, X.hi)).filter((v) => v !== X.zero), ty = (key && ys.length <= 8 ? ys : steps(Y.lo, Y.hi, 4)).filter((v) => v !== Y.zero);
   const xname = shown(g.xAxis.text), yname = shown(g.yAxis.text), gap = size * 0.4, wide = (v) => textWidth(number(v), size), tick = 4 * k, over = 16 * k;
   // Round the plot: the numbers left of the upright axis, the names at the arrows' ends, a row of numbers below.
@@ -57,9 +58,11 @@ export function drawChart(g, room, { item = 0, size = 16, k = 1, paper = "#FFFFF
   d.label([xname], [low ? { x: Math.min(room.x + room.w, room.x + left + W + over + gap), y: cy + tick + size * LINE, ax: 1, ay: 0 } : { x: room.x + left + W + over + gap, y: cy, ax: 0, ay: 0.5 }], axis);
   // A mark on an axis named by its own value ("20" at (0, 20)) has the axis's number already.
   const said = (m) => { const v = Number.parseFloat(shown(m.label).replace("−", "-")); return /^\s*[-−]?[\d.]+\s*(?:[a-zA-Z/²³]+|)\s*$/.test(shown(m.label)) && ((m.y === Y.zero && m.x === v && tx.includes(v)) || (m.x === X.zero && m.y === v && ty.includes(v)) || (v === 0 && m.x === X.zero && m.y === Y.zero)); };
-  for (const m of g.marks) if (m.label && !said(m)) d.label([shown(m.label)], round(at([m.x, m.y]), size, k), strong);
+  // So has a point named by its own place, "(0.5, 20)": three of them stood round a graph that had every number (macOS, 2026-12-27).
+  const placed = (m) => { const p = /^\s*[(（]\s*([-−]?[\d.]+)[^,，\d]*[,，]\s*([-−]?[\d.]+)[^\d)）]*[)）]\s*$/.exec(shown(m.label))?.slice(1).map((v) => Number(v.replace("−", "-"))); return p && p[0] === m.x && p[1] === m.y && (m.x === X.zero || tx.includes(m.x)) && (m.y === Y.zero || ty.includes(m.y)); };
+  for (const m of g.marks) if (m.label && !said(m) && !placed(m)) d.label([shown(m.label)], round(at([m.x, m.y]), size, k), strong);
   for (const v of ends(tx)) { const [x] = at([v, 0]); d.stroke([[x, cy - tick], [x, cy + tick]], axis); d.label([number(v)], [{ x, y: cy + tick + 1, ay: 0 }, { x: x + size * 0.2, y: cy + tick + 1, ax: 0, ay: 0 }, { x: x - size * 0.2, y: cy + tick + 1, ax: 1, ay: 0 }, { x, y: cy - tick - 1, ay: 1 }], axis, { must: false }); }
-  for (const v of ends(ty)) { const y = at([0, v])[1]; d.stroke([[cx - tick, y], [cx + tick, y]], axis); d.label([number(v)], [{ x: cx - tick - gap * 0.6, y, ax: 1 }, { x: cx + tick + gap * 0.6, y, ax: 0 }], axis, { must: false }); }
+  for (const v of ends(ty)) { const y = at([0, v])[1]; d.stroke([[cx - tick, y], [cx + tick, y]], axis); d.label([number(v)], [...[0, -0.55, 0.55, -0.9, 0.9].flatMap((f) => (f && !cross ? [] : [{ x: cx - tick - gap * 0.6, y: y + f * size, ax: 1 }, { x: cx + tick + gap * 0.6, y: y + f * size, ax: 0 }]))], axis, { must: false }); } // a line through the axis: its number beside it, off the line
   const o = X.zero === 0 && Y.zero === 0;
   if (o) d.label(["O"], [{ x: cx - gap, y: cy + 1, ax: 1, ay: 0 }, { x: cx + gap, y: cy + 1, ax: 0, ay: 0 }, { x: cx - gap, y: cy - 1, ax: 1, ay: 1 }], axis, { must: false });
   else { d.label([number(X.zero)], [{ x: cx, y: cy + tick, ay: 0 }], axis, { must: false }); d.label([number(Y.zero)], [{ x: cx - tick - gap * 0.6, y: cy, ax: 1 }], axis, { must: false }); }
@@ -67,8 +70,17 @@ export function drawChart(g, room, { item = 0, size = 16, k = 1, paper = "#FFFFF
   return { paths: d.paths, texts: d.texts };
 }
 
+// A straight line of plain numbers says where it meets the axes: its own two ends, (−0.5, −5) and (4.5, 5), are any two points (macOS, 2026-12-27).
+function crossings(g) {
+  const p = g.lines.length === 1 && g.lines[0].points;
+  if (!p || p.length !== 2 || g.marks.length || g.xAxis.unit || g.yAxis.unit) return null;
+  const [[x0, y0], [x1, y1]] = p, r = (v) => Math.round(v * 100) / 100, x = r(x0 - (y0 * (x1 - x0)) / (y1 - y0)), y = r(y0 - (x0 * (y1 - y0)) / (x1 - x0)), within = (v, a, b) => Number.isFinite(v) && v !== 0 && v >= Math.min(a, b) && v <= Math.max(a, b);
+  return within(x, x0, x1) && within(y, y0, y1) ? { x: [x], y: [y] } : null;
+}
+
 // Dashed lines from each turning point to the axes, but not along the line itself.
 function guides(g, { d, at, cx, cy, X, Y, axis, k }) {
+  if (crossings(g)) return;
   const segs = g.lines.flatMap((l) => l.points.slice(1).map((p, i) => [l.points[i], p])), done = new Set();
   const covered = (i, v, a, b) => segs.some(([p, q]) => p[i] === v && q[i] === v && Math.min(p[1 - i], q[1 - i]) <= Math.min(a, b) && Math.max(p[1 - i], q[1 - i]) >= Math.max(a, b));
   for (const [x, y] of [...g.lines.flatMap((l) => l.points), ...g.marks.map((m) => [m.x, m.y])]) {

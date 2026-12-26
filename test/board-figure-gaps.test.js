@@ -6,7 +6,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { textCorners } from "../src/point/board.js";
 import { choiceAnswers } from "../src/point/choice-answer.js";
-import { axisNames, dataItem, foldSpans } from "../src/point/data-items.js";
+import { axisNames } from "../src/point/axis-names.js";
+import { dataItem, foldSpans } from "../src/point/data-items.js";
 import { figureMissing } from "../src/point/hand-drawn.js";
 import { printSize, layOut, pageRules } from "../src/point/lay-out.js";
 import { readLook } from "../src/point/look.js";
@@ -59,7 +60,8 @@ test("axes without names take them from the title, the page or the unit", () => 
 
 test("an axis takes the one unit its own values are printed with", () => {
   assert.deepEqual(names(axisNames([graph({ xname: "t", yname: "v" })], ["8 s 后速度达到 24 m/s"])[0]), ["t (s)", "v (m/s)"]);
-  assert.deepEqual(names(axisNames([graph({ xname: "t", yname: "v" })], ["8 s", "8 km", "24 m/s²"])[0]), ["t", "v (m/s²)"], "two units for one value say nothing");
+  assert.deepEqual(names(axisNames([graph({ xname: "p", yname: "q" })], ["8 s", "8 km", "24 m/s²"])[0]), ["p", "q (m/s²)"], "two units for one value say nothing");
+  assert.deepEqual(names(axisNames([graph({ xname: "t", yname: "v" })], ["8 s", "8 km", "24 m/s²"])[0]), ["t (s)", "v"], "a unit fits what the axis is of");
   assert.deepEqual(names(axisNames([graph({ xname: "x", yname: "y" })], ["18 s", "324 m"])[0]), ["x", "y"], "parts of other numbers do not count");
   assert.deepEqual(names(axisNames([graph({ xname: "t", xunit: "min", yname: "s", points: [[0, 0], [10, 2], [20, 5]] })], ["2 km", "5 min", "2 + 3 = 5 km"])[0]), ["t (min)", "s (km)"], "the other axis's unit is not its own");
 });

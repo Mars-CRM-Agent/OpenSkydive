@@ -97,6 +97,8 @@ export function makeLegible(look, paths, texts, { figure = new Set(), print = nu
     m.page.push(...(p.ground ? [lumOf(...rgb(p.ground))] : pageAt(look, img, along(p.pts, 3 * k)))); m.paths.push(p);
     inks.set(key, m);
   }
+  // An arrow's head and the dots on a line go with their stroke: they stayed white on a white page (macOS, 2026-12-27).
+  for (const p of paths) if (p.fill) { const m = inks.get(`${p.item} ${p.color}`); if (m) (m.fills ??= []).push(p); }
   const all = [...inks.values()];
   for (const t of texts) {
     const page = t.ground ? [lumOf(...rgb(t.ground))] : pageAt(look, img, inBox(bounds(textCorners(t)), 3 * k));
@@ -116,7 +118,7 @@ export function makeLegible(look, paths, texts, { figure = new Set(), print = nu
   for (const asked of new Set(all.map((m) => m.color))) {
     // White asked for on a white page became a faint grey: it is no colour there, so the marks take the usual blue (macOS, 2026-12-26).
     const c0 = rgb(asked), same = all.filter((m) => m.color === asked && m.page.length), color = Math.max(...c0) - Math.min(...c0) < 24 && same.some((m) => worst(asked, m.page, m.skip) < 1.6) ? BLUE : asked, one = tones(color).find((c) => same.every((m) => worst(c, m.page, m.skip) >= m.min));
-    for (const m of same) for (const d of [...m.paths, ...m.texts]) d.color = one ?? toned(color, m.page, m.min, m.skip) ?? d.color;
+    for (const m of same) for (const d of [...m.paths, ...m.fills ?? [], ...m.texts]) d.color = one ?? toned(color, m.page, m.min, m.skip) ?? d.color;
   }
   return out;
 }

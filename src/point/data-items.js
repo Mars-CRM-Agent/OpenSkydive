@@ -15,9 +15,9 @@ export const isData = (it) => it?.type === "graph" || it?.type === "track";
 
 // A name or a unit is a few words on one line. The rest of the working got into one, "y = 20\\n\\Delta h = 25", and stood
 // after every number (Windows, 2026-12-26).
-const COUNT = /^(?:点|點|个|個|格|单位|單位|位置|points?|units?)$/i; // no unit: "−3 点" stood on a number line (macOS, 2026-12-27)
+const COUNT = /^(?:点|點|个|個|格|单位|單位|位置|高度|距离|距離|时间|時間|位移|路程|points?|units?|height|distance|time|position|length)$/i; // no unit: "−3 点" stood on a number line (macOS, 2026-12-27)
 const nameOf = (v) => words(v).split(/\\n(?![a-z])|\n/)[0].trim();
-const unitOf = (v) => { const u = words(v); return /[^\d\s.]/.test(u) && !COUNT.test(u) && !/[=\n]|\\n(?![a-z])/.test(u) && [...u].length <= 16 ? u : ""; };
+const unitOf = (v) => { const u = words(v).replace(/^\s*[(（[]\s*([^()（）]*?)\s*[)）\]]\s*$/, "$1"); return /[^\d\s.]/.test(u) && !COUNT.test(u) && !/[=\n]|\\n(?![a-z])/.test(u) && [...u].length <= 16 ? u : ""; };
 
 // "t (s)" from a name and a unit; a name that has its unit keeps it.
 function axisName(o, k) {
@@ -25,50 +25,7 @@ function axisName(o, k) {
   const name = nameOf(words(side.name, side.label, side.title, o[`${k}name`], o[`${k}label`], o[`${k}_name`], o[`${k}_label`], o[`${k}Name`], o[`${k}Label`], o[k])), unit = unitOf(words(side.unit, o[`${k}unit`], o[`${k}_unit`], o[`${k}Unit`]));
   return axis(name || k, unit, { bare: !name });
 }
-const axis = (name, unit, more = {}) => ({ name, unit: !!unit || /[(（/]/.test(name), text: unit && !name.includes(unit) ? `${name} (${unit})` : name, ...(more.bare && { bare: true, of: unit }) });
-
-// "v-t 图像", "速度-时间图像", "s–t graph": the upright axis first, then the level one.
-const QUANTITY = "[A-Za-z]|速度|加速度|位移|路程|距离|距離|高度|时间|時間|温度|溫度|电压|電壓|电流|電流|压强|壓強|体积|體積|质量|質量|拉力|弹力|彈力", AXIS_PAIR = new RegExp(`(?<![A-Za-z])(${QUANTITY})\\s*[-–—−ー]\\s*(${QUANTITY})(?![A-Za-z])\\s*(?=图|圖|graph|curve|chart|plot|diagram|关系|關係|曲线|曲線|$)`, "i"), BY_UNIT = { s: "t", "m/s": "v", "m/s²": "a", "m/s^2": "a" };
-
-const UNIT_AFTER = /(?<![\d.a-z])(\d+(?:\.\d+)?)\s*((?:km|cm|mm|m|kg|g)(?:\/(?:s|h|min)[²2]?)?|min|s|h|N|V|A|℃|°C)(?![a-z\d/²^])/gi;
-function measured(a, g, i, said) {
-  if (a.unit) return a;
-  const unit = printedUnit(g.lines.flatMap((l) => l.points.map((p) => p[i])), said, (i ? g.xAxis : g.yAxis).text);
-  return unit ? axis(a.name, unit, a) : a;
-}
-function printedUnit(values, said, other = "") {
-  const own = new Set(values.filter((v) => v)), units = new Map();
-  for (const [, v, u] of said.flatMap((t) => [...t.matchAll(UNIT_AFTER)])) if (own.has(Number(v)) && !new RegExp(`[(（/ ]${u.replace("^", "\\^")}[)）]?$`).test(other)) units.set(u, (units.get(u) ?? new Set()).add(v));
-  const all = [...units.keys()].filter((u) => units.get(u).size === own.size), [unit, more] = all.length === 1 ? all : units.keys();
-  return more ? "" : unit;
-}
-// A track without a unit: the one two or more of its stops are printed with, when none is printed with another (macOS, "20 (2s)", 2026-12-27).
-function trackUnit(t, said) {
-  if (t.unit) return t;
-  const found = [...new Set(t.stops.map((q) => q.at))].map((v) => printedUnit([v], said)).filter(Boolean);
-  if (found.length < 2 || new Set(found).size > 1) return t;
-  const { bare, ...rest } = t;
-  return { ...rest, unit: found[0] };
-}
-
-/**
- * Graphs whose axes the planner left without a name: from the graph's own title or its line's, the page's print and the user's
- * words, else from the unit. A speed graph stood with "y (m/s)" and "x (s)" (macOS, 2026-12-27). texts: print and words, nearest first.
- * An axis without a unit takes the one its own values are printed with, "20 m/s" and "0.5 s", when they agree on one.
- */
-export function axisNames(items, texts = []) {
-  if (!Array.isArray(items)) return items;
-  const said = [...texts, ...items.filter((it) => (it?.type ?? "text") === "text").map((it) => it?.text)].map((t) => mathText(String(t ?? "")));
-  return items.map((g0) => {
-    if (g0?.type === "track") return trackUnit(g0, said);
-    if (g0?.type !== "graph") return g0;
-    const g = { ...g0, xAxis: measured(g0.xAxis, g0, 0, said), yAxis: measured(g0.yAxis, g0, 1, said) };
-    if (!(g.xAxis.bare || g.yAxis.bare)) return g;
-    const pair = [g.title, ...g.lines.map((l) => l.label), ...texts].map((t) => AXIS_PAIR.exec(mathText(String(t ?? "")).replace(/\$/g, "").trim())).find(Boolean);
-    const named = (a, i) => { if (!a.bare) return a; const name = pair?.[i] ?? BY_UNIT[a.of]; return name ? axis(name, a.of) : a; };
-    return { ...g, xAxis: named(g.xAxis, 2), yAxis: named(g.yAxis, 1) };
-  });
-}
+export const axis = (name, unit, more = {}) => ({ name, unit: !!unit || /[(（/]/.test(name), text: unit && !name.includes(unit) ? `${name} (${unit})` : name, ...(more.bare && { bare: true, of: unit }) });
 
 // One data point: [x, y], {x, y}, or an object of two numbers ({t: 0, v: 20}); its label when it has one.
 function dataPoint(p) {
@@ -86,27 +43,35 @@ function graph(o, i) {
     return { points: points.map((p) => [p.x, p.y]).slice(0, 600), label: words(l.label, l.name, l.formula), color: l.color, dashed: l.dashed === true, named: points.filter((p) => p.label) };
   }).filter((l) => l.points.length > 1 && new Set(l.points.map(String)).size > 1);
   if (!lines.length) return { problem: `item ${i + 1} (graph) needs points: 2 or more [x, y] in the values of the two quantities` };
+  // "s(km)" on the only line is the name of the upright axis: it stood beside an axis called y (macOS, 2026-12-27).
+  if (lines.length === 1 && /^\s*[^\d\s=(（/]{1,6}\s*[(（/]\s*[^\s=)）]{1,8}\s*[)）]?\s*$/.test(lines[0].label) && axisName(o, "y").bare) { o = { ...o, yname: lines[0].label }; lines[0].label = ""; }
   const marks = [...list(first(o, ["marks", "labels"])).map(dataPoint).filter(Boolean), ...lines.flatMap((l) => l.named)].slice(0, 12);
   for (const l of lines) delete l.named;
-  return { item: { type: "graph", xAxis: axisName(o, "x"), yAxis: axisName(o, "y"), lines: lines.slice(0, 6), marks, ...(words(o.title) && { title: words(o.title) }), ...(o.color && { color: o.color }) } };
+  return { item: { type: "graph", xAxis: axisName(o, "x"), yAxis: axisName(o, "y"), lines: lines.slice(0, 6), marks, ...(words(o.title, nested && o.label, nested && o.text) && { title: words(o.title, nested && o.label, nested && o.text) }), ...(o.color && { color: o.color }) } };
 }
 
 const DIR = { down: "down", vertical: "down", 向下: "down", up: "up", 向上: "up", left: "left", 向左: "left" };
 const TIME_UNIT = "(?:s|sec|seconds?|min|minutes?|h|hours?|秒|分|分钟|分鐘|小时|小時)", IS_TIME = new RegExp(`^\\s*${TIME_UNIT}\\s*$`, "i"), TIME_NAME = new RegExp(`^\\s*(?:t(?![a-z])|time|时间|時間|时刻|時刻)|[(（/]\\s*${TIME_UNIT}\\s*[)）]?\\s*$`, "i");
+const CLOCK = new RegExp(`(?<![\\d.])(\\d+(?:\\.\\d+)?)\\s*${TIME_UNIT}(?![a-z²])`, "i");
 const WHERE = "its stops are times, so places on the way would stand equally far apart: at is each place's distance or height (a number of metres), its label says the time and the value. Only a timeline of events keeps its times, with dir \"right\"";
+const FAR = /([-−]?\d+(?:\.\d+)?)\s*(km|cm|mm|m)(?![\w/²])/, ZERO = /(?:^|[^a-z])[hsxy][₀-₉\d]*\s*=\s*(0)(?![\d.])/i, START = /(?:^|[^a-z])t[₀0]?\s*=\s*0(?![\d.])/i;
 // Times whose labels say how far it is by then, "t=2 s, h=20 m", are places at those distances: {stops, spans, unit}, or null.
-function farOf(stops, spans) {
-  const far = stops.map((q) => { const t = mathText(q.label), m = /([-−]?\d+(?:\.\d+)?)\s*(km|cm|mm|m)(?![\w/²])/.exec(t) ?? /(?:^|[^a-z])[hsxy][₀-₉\d]*\s*=\s*(0)(?![\d.])/i.exec(t); return m && { v: num(m[1]), u: m[2] }; }), units = new Set(far.map((m) => m?.u).filter(Boolean));
+// One place without its distance, "t=3s (highest point)", is left out when three others have theirs.
+function farOf(all, spans, clock = "s") {
+  const has = (q) => FAR.test(mathText(q.label)) || ZERO.test(mathText(q.label)), stops = all.filter(has).length >= 3 ? all.filter((q) => has(q) || spans.some((s) => s.from === q.at || s.to === q.at)) : all;
+  const far = stops.map((q) => { const t = mathText(q.label), m = FAR.exec(t) ?? ZERO.exec(t); return m && { v: num(m[1]), u: m[2] }; }), units = new Set(far.map((m) => m?.u).filter(Boolean));
   if (far.some((m) => !m) || units.size !== 1 || new Set(far.map((m) => m.v)).size !== stops.length) return null;
   const to = (t) => far[stops.findIndex((q) => q.at === t)].v;
-  return { unit: [...units][0], stops: stops.map((q, k) => ({ at: far[k].v, label: q.label })), spans: spans.map((s) => ({ ...s, from: to(s.from), to: to(s.to) })) };
+  return { unit: [...units][0], stops: stops.map((q, k) => ({ at: far[k].v, label: mathText(q.label).replace(/^\s*(\d+(?:\.\d+)?)(?=\s*[(（,，:：])/, (m, v) => (Number(v) === q.at ? `${v} ${clock}` : m)) })), spans: spans.map((s) => ({ ...s, from: to(s.from), to: to(s.to) })) };
 }
 // A track without a direction goes the way the request says: a fall came with none and lay level (Windows, 2026-12-26).
 const way = (said) => (/上抛|上拋|竖直向上|豎直向上|上升|\b(?:upwards?|rises?|rising)\b/i.test(said) ? "up" : /下落|落体|落體|坠|墜|下降|\b(?:falls?|falling|drops?|dropped|downwards?)\b/i.test(said) ? "down" : "right");
 function track(o, i, first1, request = "") {
   const at = (s) => (s && typeof s === "object" ? num(first(s, ["at", "value", "position", "pos", "x", "y", "s", "h"])) : num(s));
   const stops = list(first(o, ["stops", "points", "marks", "positions", "ticks"])).map((s) => (Array.isArray(s) ? { at: num(s[0]), label: words(s[1]) } : { at: at(s), label: s && typeof s === "object" ? words(s.label, s.text, s.name) : "" })).filter((s) => s.at != null);
-  const spans = list(first(o, ["spans", "segments", "ranges", "intervals"]) ?? (num(o.from) != null && num(o.to) != null ? { from: o.from, to: o.to, label: o.label } : null)).map((s) => (Array.isArray(s) ? { from: num(s[0]), to: num(s[1]), label: words(s[2]) } : { from: num(first(s, ["from", "start"])), to: num(first(s, ["to", "end"])), label: words(s?.label, s?.text, s?.name) })).filter((s) => s.from != null && s.to != null && s.from !== s.to).slice(0, 6);
+  const spans = list(first(o, ["spans", "segments", "ranges", "intervals"]) ?? (num(o.from) != null && num(o.to) != null && (stops.length < 2 || [o.from, o.to].every((v) => stops.some((q) => q.at === num(v)))) ? { from: o.from, to: o.to, label: o.label } : null)).map((s) => (Array.isArray(s) ? { from: num(s[0]), to: num(s[1]), label: words(s[2]) } : { from: num(first(s, ["from", "start"])), to: num(first(s, ["to", "end"])), label: words(s?.label, s?.text, s?.name) })).filter((s) => s.from != null && s.to != null && s.from !== s.to).slice(0, 6);
+  // A fall of one stretch "from 2 to 3" says nowhere how far it is (macOS, 2026-12-27).
+  if (first1 && !stops.length && ["down", "up"].includes(DIR[String(o.dir ?? o.direction ?? "").toLowerCase()] ?? way(request)) && !unitOf(o.unit)) return { problem: `item ${i + 1} (track) needs its stops: every place named in the working, {at: its distance or height as a number, label: the time and the value}` };
   for (const s of spans) for (const v of [s.from, s.to]) if (!stops.some((q) => q.at === v)) stops.push({ at: v, label: "" });
   if (new Set(stops.map((s) => s.at)).size < 2) return { problem: `item ${i + 1} (track) needs stops: 2 or more {at: a number, label}` };
   // "unit: 40" was written after each number (macOS, 2026-12-26). A name in seconds with the unit m is an axis of times.
@@ -117,9 +82,11 @@ function track(o, i, first1, request = "") {
     stops.splice(stops.indexOf(q), 1);
     if (!spans.some((s) => Math.min(s.from, s.to) === from.at && Math.max(s.from, s.to) === far.at)) spans.push({ from: from.at, to: far.at, label: q.label });
   }
-  const said = nameOf(words(o.name, o.title)), far = (TIME_NAME.test(said) || IS_TIME.test(unitOf(o.unit))) && farOf(stops, spans);
+  const said = nameOf(words(o.name, o.title)).replace(/^\s*(?:number\s*line|time\s*line|数轴|數軸|时间轴|時間軸)\s*$/i, ""), only = /^\s*[(（][^()（）]*[)）]\s*$/.test(said), clock = stops.every((q) => { const m = CLOCK.exec(q.label); return m ? Number(m[1]) === q.at : q.at === 0 && START.test(q.label); }), far = (clock || TIME_NAME.test(said) || IS_TIME.test(unitOf(o.unit))) && farOf(stops, spans, IS_TIME.test(unitOf(o.unit)) ? unitOf(o.unit) : /[(（/]\s*([a-z]+)\s*[)）]?\s*$/i.exec(said)?.[1]); // clock: "2s (40m, 10m/s)" at 2 with the unit m stood at "2 m" (macOS, 2026-12-27)
   if (far) { stops.splice(0, stops.length, ...far.stops); spans.splice(0, spans.length, ...far.spans); }
-  const name = far ? "" : said, given = far ? far.unit : unitOf(o.unit), timed = TIME_NAME.test(name) || IS_TIME.test(given);
+  // "高度 (m)" with the unit "s": the name's own unit counts.
+  // Places that are times by their labels are no heights, whatever the name says.
+  const of = /[(（]\s*([a-zA-Z℃°%²³/]{1,5})\s*[)）]\s*$/.exec(said)?.[1], name = far || only || (clock && of && !IS_TIME.test(of)) ? "" : said, own = (name || (only && !far)) && of, /* a name "(m)" is a unit */ given = far ? far.unit : own || unitOf(o.unit), timed = TIME_NAME.test(name) || IS_TIME.test(given) || (clock && !far);
   let dir = DIR[String(o.dir ?? o.direction ?? "").toLowerCase()] ?? (timed || (o.dir ?? o.direction) != null ? "right" : way(request));
   const upright = dir === "down" || dir === "up", bare = (o.dir ?? o.direction) == null, unit = timed && !IS_TIME.test(given) ? "" : given;
   // A fall drawn over 0, 1, 2 and 3 s has its places at equal distances: back once, then it is an axis of time.
@@ -139,8 +106,19 @@ function byFields(raw) {
   return raw.type == null && Array.isArray(raw.stops) ? "track" : null;
 }
 
+/** Names given beside a number line as places, {at: -3, label: "A"}, go to its stops: A, B and C stood in a column under the working (macOS, 2026-12-27). */
+function foldNames(list) {
+  const home = list.find((it) => KIND[String(it?.type ?? "").toLowerCase()] === "track" && Array.isArray(it.stops)) ?? list.find((it) => it && it.type == null && Array.isArray(it.stops)), name = (it) => words(it.label, it.text, it.name);
+  const loose = home ? list.filter((it) => it && it !== home && !Array.isArray(it) && [undefined, null, "point", "stop", "mark"].includes(it.type) && num(it.at) != null && it.x == null && it.from == null && name(it)) : [];
+  if (!loose.length) return list;
+  const stops = home.stops.map((s) => { const at = num(typeof s === "object" ? s?.at : s), l = loose.find((q) => num(q.at) === at), was = words(s?.label); return l ? { at, label: !was || num(was) === at ? `${name(l)}(${String(at).replace("-", "−")})` : `${name(l)} ${was}` } : s; });
+  const made = { ...home, stops: [...stops, ...loose.filter((q) => !stops.some((s) => num(typeof s === "object" ? s?.at : s) === num(q.at))).map((q) => ({ at: num(q.at), label: name(q) }))] };
+  return list.filter((it) => !loose.includes(it)).map((it) => (it === home ? made : it));
+}
+
 /** Stretches given as tracks of their own, {type: "track", from: 2, to: 3, label}, go to the track with the stops; sent back, the planner answered nothing (macOS, 2026-12-27). */
-export function foldSpans(list) {
+export function foldSpans(all) {
+  const list = foldNames(all);
   const kind = (it) => KIND[String(it?.type ?? "").toLowerCase()] === "track", stops = (it) => ["stops", "points", "marks", "positions", "ticks"].some((k) => Array.isArray(it[k])), home = list.find((it) => kind(it) && stops(it));
   const loose = list.filter((it) => home && kind(it) && !stops(it) && num(it.from) != null && num(it.to) != null);
   return loose.length ? list.filter((it) => !loose.includes(it)).map((it) => (it === home ? { ...it, spans: [...(Array.isArray(it.spans) ? it.spans : []), ...loose.map(({ from, to, label, text }) => ({ from, to, label: label ?? text }))] } : it)) : list;

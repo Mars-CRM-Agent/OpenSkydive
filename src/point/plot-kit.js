@@ -19,15 +19,15 @@ export const shown = (v) => mathText(String(v ?? "")).replace(/\s+/g, " ").trim(
 export const number = (v) => String(Math.round(v * 1e6) / 1e6).replace("-", "−");
 export const colour = (c, fallback) => (c ? colorOf(c, fallback) : fallback);
 
-/** A drawing in progress inside `room` {x, y, w, h}. item: the item it is of; k: screen units per point; size: its letters. */
-export function kit(room, { item, k, size }) {
+/** A drawing in progress inside `room` {x, y, w, h}. item: the item it is of; k: screen units per point; size: its letters; air: letters between a label and a stroke. */
+export function kit(room, { item, k, size, air = 0.12 }) {
   const paths = [], texts = [], width = 2.6 * k;
   const stroke = (pts, color, extra = {}) => { const p = pts.map(([x, y]) => [r1(x), r1(y)]); paths.push({ pts: p, color, width, item, laid: true, ...extra }); return p; };
   const boxOf = (t) => bounds(textCorners(t));
   const cost = (t) => {
-    const b = boxOf(t), m = size * 0.12, q = { x: b.x - m, y: b.y + size * 0.1, w: b.w + 2 * m, h: b.h - size * 0.2 }; // the letters stand in the middle of their row
+    const b = boxOf(t), round = (m) => ({ x: b.x - m, y: b.y + size * 0.1, w: b.w + 2 * m, h: b.h - size * 0.2 }), q = round(size * 0.12), on = (z) => paths.filter((p) => p.pts.some((c, i) => i && crosses(p.pts[i - 1], c, z))).length; // the letters stand in the middle of their row
     const out = b.x < room.x - 0.5 || b.y < room.y - 0.5 || b.x + b.w > room.x + room.w + 0.5 || b.y + b.h > room.y + room.h + 0.5 ? 100 : 0;
-    return out + 10 * texts.filter((o) => meets(q, boxOf(o))).length + paths.filter((p) => p.pts.some((c, i) => i && crosses(p.pts[i - 1], c, q))).length * 4;
+    return out + 30 * texts.filter((o) => meets(q, boxOf(o))).length + on(q) * 4 + (air > 0.12 ? on(round(size * air)) : 0);
   };
   return {
     paths, texts, stroke, cost, boxOf,
@@ -36,7 +36,7 @@ export function kit(room, { item, k, size }) {
     /** lines at the first free of `places` [{x, y, ax, ay}]: the point (x, y) is ax, ay (0 to 1) of the label's own box. */
     label(lines, places, color, { must = true, z = size } = {}) {
       const w = Math.max(...lines.map((l) => textWidth(l, z))), h = lines.length * z * LINE;
-      const all = places.map(({ x, y, ax = 0.5, ay = 0.5 }) => ({ x: r1(x - w * ax), y: r1(y - h * ay), lines, color, size: r1(z), item, laid: true })).map((t) => ({ t, c: cost(t) }));
+      const all = places.map(({ x, y, ax = 0.5, ay = 0.5, far = 0 }) => ({ far, x: r1(x - w * ax), y: r1(y - h * ay), lines, color, size: r1(z), item, laid: true })).map(({ far, ...t }) => ({ t, c: cost(t) + far }));
       const best = all.reduce((a, b) => (b.c < a.c ? b : a));
       if (!must && best.c > 0) return null;
       texts.push(best.t);

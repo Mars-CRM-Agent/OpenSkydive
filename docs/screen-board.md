@@ -154,11 +154,22 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    that was asked for goes back once, and when the planner then says nothing, its last drawing is drawn as it was. Nothing
    is laid out under another app's window that lies over the page. Places on the way up or down given as times go back once, since they
    would stand equally far apart.
+   What planners leave out of a figure is filled in only from what the call or the page says. Plain lines with numbers by
+   them are axes too; a line whose corners carry their values ("(10, 2)") is a graph of those values, and a number line drawn
+   by hand is a `track` when its places fit its numbers. A unit fits what its axis is of (a speed takes no "m"), and a track
+   takes its unit from the name, the labels or the print. A straight line of plain numbers shows where it meets the axes,
+   not its own two ends. In a figure of forces plain lines from one spot are arrows; arrows without ends go back once, then
+   point the way their names say. A label in a sketch keeps off the strokes, and one that wraps keeps a value whole
+   ("v=10 m/s"). A sketch grows up to 260 points, an upright track up to the height of its room.
+   A call after a refused one keeps the working of the first when it brings none (`kept-working.js`). The figure's own
+   heading, a number the working already gives and a frame drawn round the answer area are left out; the working's
+   conclusion is not written a second time unless it has a blank of its own. The edges of windows are no blanks.
    An answer to a printed choice question goes in its brackets as the letter, however it was given: a ring round the
    choice, the choice's own words, the letter at a rough spot, or the last line of the working (`choice-answer.js`).
    Brackets recognition read nothing of are found by their ink, between the question and its choices (`inkPair` in
    `snap-bracket.js`; Windows reads no word on a line that holds only an empty pair). Working for the only question
-   on the page that answers none of its choices goes back once.
+   on the page that answers none of its choices goes back once. When a ring, a letter or a line is on one choice and the
+   working ends with another, the working counts.
    A request starts on a clean screen: the run clears earlier writing before its look, so the picture never shows
    the last answers as part of the page; a call that repeats most of the last call's words replaces that board.
 7. **The event**: one call is one `mark` event on `GET /events`:

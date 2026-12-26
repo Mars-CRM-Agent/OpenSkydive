@@ -9,7 +9,7 @@ import { bgAt } from "./check.js";
 import { isData } from "./data-items.js";
 import { emptyAreas } from "./look.js";
 import { mathText } from "./mathtext.js";
-import { setLine, whole } from "./set-line.js";
+import { setLine, tight, whole } from "./set-line.js";
 import { LINE } from "./plot-kit.js";
 import { drawSketch, sketchOf, sketchSize } from "./sketch.js";
 import { drawTrack, trackSize } from "./track.js";
@@ -94,9 +94,9 @@ function paragraphs(it) {
 }
 
 /** The words set in a column of width w at size s: {rows: [{it, lines, y}], h, w}. */
-function column(texts, w, s) {
+function columnOf(texts, w, s, close = false) {
   let y = 0, on = 0;
-  const rows = texts.map((t) => { const lines = t.lines.flatMap((l) => { const q = setLine(l, s, w); on += q.broken; return q.lines; }).slice(0, 40), row = { ...t, lines, y }; y += lines.length * s * LINE + s * 0.5; return row; });
+  const rows = texts.map((t) => { const lines = (close ? tight(t.lines, s, w) : t.lines).flatMap((l) => { const q = setLine(l, s, w); on += q.broken; return q.lines; }).slice(0, 40), row = { ...t, lines, y }; y += lines.length * s * LINE + s * (close ? 0.25 : 0.5); return row; });
   // broken: the share of rows that go on from the one above: "t = 20/5 =" and "4 s" on two rows is hard to read, a sentence is not.
   const n = rows.reduce((v, r) => v + r.lines.length, 0);
   return { rows, broken: n ? on / n : 0, h: Math.max(0, y - s * 0.5), w: Math.max(0, ...rows.flatMap((r) => r.lines.map((l) => textWidth(l, s)))) };
@@ -115,17 +115,18 @@ function figureRooms(figs, room, s, k) {
 export function divide(area, texts, figs, { most, k }) {
   let best = null;
   const least = LEAST * k, keep = (c) => { if (!best || c.score > best.score + 1e-9) best = c; };
-  for (let s = most; s >= least - 1e-9; s -= k) {
-    const letters = Math.min(1, s / most), small = Math.max(least, Math.min(s, 22 * k)), gap = s * 1.4;
-    if (!figs.length) { const c = column(texts, area.w, s); if (c.h <= area.h) keep({ size: s, words: c, at: area, rooms: [], score: letters - 0.3 * c.broken }); continue; }
+  // A long working with its lines joined two and two costs a little: twenty short rows of 14 took a plate over the question (macOS, 2026-12-27).
+  for (const close of texts.length ? [false, true] : [false]) for (let s = most; s >= least - 1e-9; s -= k) {
+    const cost = close ? 0.05 : 0, column = (t, w, z) => columnOf(t, w, z, close), letters = Math.min(1, s / most), small = Math.max(least, Math.min(s, 22 * k)), gap = s * 1.4;
+    if (!figs.length) { const c = column(texts, area.w, s); if (c.h <= area.h) keep({ size: s, words: c, at: area, rooms: [], score: letters - 0.3 * c.broken - cost }); continue; }
     if (!texts.length) { const f = figureRooms(figs, area, small, k); if (f) keep({ size: s, small, rooms: f.rooms, score: lettersGood(letters) + 0.45 * f.good }); continue; }
     for (const p of PARTS) {
       const c = column(texts, area.w * p, s), right = { x: area.x + c.w + gap, y: area.y, w: area.w - c.w - gap, h: area.h };
       const f = c.h <= area.h && c.w <= area.w * p * 1.05 && figureRooms(figs, right, small, k);
-      if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: lettersGood(letters) + 0.45 * f.good - 0.6 * c.broken });
+      if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: lettersGood(letters) + 0.45 * f.good - 0.6 * c.broken - cost });
     }
     const c = column(texts, area.w, s), under = { x: area.x, y: area.y + c.h + gap * 0.7, w: area.w, h: area.h - c.h - gap * 0.7 }, f = c.h < area.h && figureRooms(figs, under, small, k);
-    if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: lettersGood(letters) + 0.45 * f.good - 0.6 * c.broken });
+    if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: lettersGood(letters) + 0.45 * f.good - 0.6 * c.broken - cost });
   }
   return best;
 }
@@ -136,8 +137,9 @@ const same = (v) => String(v ?? "").toLowerCase().replace(/[^\p{L}\p{N}.]/gu, ""
 const STROKES = ["line", "arrow", "polyline", "point", "polygon", "arc", "angle", "axes"];
 
 // Which texts are the working, set by the program, and which are left over from a figure drawn by hand beside its data.
-function sort(items, { blanks, rules, toScreen, areas, k }) {
-  const data = items.map((it, i) => ({ it, i })).filter((q) => isData(q.it)), known = new Set(data.flatMap(({ it }) => [...(it.lines ?? []).flatMap((l) => l.points.flat().map((v) => same(v))), ...(it.stops ?? []).flatMap((s) => [same(s.at), same(s.label), same(`${s.at}${it.unit}`)]), same(it.xAxis?.text), same(it.yAxis?.text), same(it.xAxis?.name), same(it.yAxis?.name), "o", "0"]));
+function sort(items, { blanks, rules, toScreen, areas, k, words }) {
+  const data = items.map((it, i) => ({ it, i })).filter((q) => isData(q.it)), known = new Set(data.flatMap(({ it }) => [...(it.lines ?? []).flatMap((l) => l.points.flat().map((v) => same(v))), ...(it.stops ?? []).flatMap((s) => [same(s.at), same(s.label), same(`${s.at}${it.unit}`), same(`${s.label}${s.at}`)]), same(it.xAxis?.text), same(it.yAxis?.text), same(it.xAxis?.name), same(it.yAxis?.name), "o", "0"]));
+  const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("\n"), part = (q) => /^\d$/.test(String(q ?? "")) && new RegExp(`[(（]\\s*${q}\\s*[)）]`).test(page); // the answer to a printed "(1)" says which
   const texts = [], drop = new Set(), onRule = (at) => at && rules.some((b) => at[0] > b.x0 - 60 * k && at[0] < b.x1 + 30 * k && Math.abs(at[1] - b.y) < 45 * k);
   items.forEach((it, i) => {
     if (!isText(it) || it.fixed || it.note || it.beside != null && items[it.beside]?.text && linesOf(it).length < 3 || it.on === "axes") return;
@@ -146,7 +148,12 @@ function sort(items, { blanks, rules, toScreen, areas, k }) {
     if (!data.length) return;
     // An answer the working ends with, given again by itself: "50 m" stood on the question's full stop, then alone at the page's foot.
     if (!onRule(at) && /\d/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => same(l).endsWith(same(it.text))))) return drop.add(i);
-    if (it.q != null ? !blanks : free) { if (known.has(same(it.text))) drop.add(i); else texts.push({ it, i, lines: linesOf(it) }); }
+    // The figure's own heading, and a number the working has: "运动过程示意图" and "3" stood in the column (macOS, 2026-12-27).
+    if (it.q == null && !onRule(at) && (/(?:图|圖|图像|圖像|diagram|graph|figure)\s*[：:]?\s*$/i.test(it.text) || (/^\s*[-−]?\d+(?:\.\d+)?\s*$/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && same(o.text).includes(same(it.text)))))) return drop.add(i);
+    // An answer to a question without a blank that the working gives too: a "3" stood alone under "答：3小时后相遇" (macOS, 2026-12-27).
+    if (it.q != null && !blanks && /^\s*[-−]?\d+(?:\.\d+)?\s*$/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && new RegExp(`(?:=|：|:|是|为|為)\\s*${String(it.text).trim().replace(".", "\\.")}(?![\\d.]\\d|\\d)`).test(linesOf(o).join("\n")))) return drop.add(i);
+    if (it.q == null && /^\s*[I-Z]\s*$/.test(it.text)) return drop.add(i); // a point's letter without its point: "P" stood under the working (macOS, 2026-12-27)
+    if (it.q != null ? !blanks : free) { if (known.has(same(it.text))) drop.add(i); else texts.push({ it, i, lines: linesOf(it).map((l, n) => (n || !part(it.q) || /^\s*[(（]/.test(l) ? l : `(${it.q}) ${l}`)) }); }
   });
   return { data, texts, drop };
 }
@@ -169,7 +176,7 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
   if (!look?.grid || !Array.isArray(items)) return null;
   const blanks = toWrite(rules, look);
   let areas = freeAreas(look);
-  const k = look.dpi ?? 1, toScreen = (x, y) => [sp.ox + x * sp.nx * sp.s, sp.oy + y * sp.ny * sp.s], crossed = strokesThrough(items, toScreen, areas, k), { data, texts, drop } = sort(items, { blanks, rules, toScreen, areas, k });
+  const k = look.dpi ?? 1, toScreen = (x, y) => [sp.ox + x * sp.nx * sp.s, sp.oy + y * sp.ny * sp.s], crossed = strokesThrough(items, toScreen, areas, k), { data, texts, drop } = sort(items, { blanks, rules, toScreen, areas, k, words });
   const most = printSize(words, look), hint = (a) => texts.filter(({ it }) => fin(it.x) && fin(it.y) && inside(a, ...toScreen(it.x, it.y), 12)).length / Math.max(1, texts.length);
   // A figure drawn by hand beside working of some length gets a room as well (sketch.js).
   const drawn = !data.length && texts.reduce((n, t) => n + t.lines.length, 0) >= 3 && sketchOf(items.map((it, i) => (texts.some((t) => t.i === i) ? { merged: true } : it)), { sp, bg: (x, y) => bgAt(look, x, y), toScreen, free: (x, y) => areas.some((a) => inside(a, x, y, 14 * k)) });
@@ -194,7 +201,7 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
   const done = new Set([...data.map((q) => q.i), ...texts.map((q) => q.i), ...drop]);
   for (const r of best.words?.rows ?? []) {
     const b = buildBoard([{ type: "text", x: 0, y: 0, text: "x", color: r.it.color }], { s: 1, ox: 0, oy: 0, nx: 1, ny: 1, dpi: k });
-    out.texts.push({ x: Math.round(best.at.x * 10) / 10, y: Math.round((best.at.y + r.y) * 10) / 10, lines: r.lines, color: b.texts[0].color, size: Math.round(best.size * 10) / 10, item: r.i, laid: true });
+    out.texts.push({ x: Math.round(best.at.x * 10) / 10, y: Math.round((best.at.y + r.y) * 10) / 10, lines: data.length ? r.lines.map(noSide) : r.lines, color: b.texts[0].color, size: Math.round(best.size * 10) / 10, item: r.i, laid: true });
   }
   data.forEach(({ it, i }, n) => { const d = DRAW[it.type](it, best.rooms[n], { item: i, size: best.small, k, paper }); out.paths.push(...d.paths); out.texts.push(...d.texts); });
   const used = bounds([...out.paths.flatMap((p) => p.pts), ...out.texts.flatMap(textCorners)]), box = plate ?? { x: used.x - 6, y: used.y - 6, w: used.w + 12, h: used.h + 12 };
@@ -204,11 +211,24 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
   if (data.length) items.forEach((it, i) => {
     // One dot with no name, away from the figure: a ring round "B" came with one beside "A. 5 m" (macOS, 2026-12-27).
     if (bare && it?.type === "point" && !it.text && !it.label) return done.add(i);
+    // A line named "7. (1)" over the free area underlines nothing: it ran through the graph (macOS, 2026-12-27).
+    if (["underline", "line"].includes(it?.type) && !it.snapped && /^\s*(?:\d{1,2}\s*[.．、]?)?\s*(?:[(（]\s*\d{1,2}\s*[)）])?\s*$/.test(String(it.text ?? "x")) && Array.isArray(it.from)) return done.add(i);
+    // A frame drawn round the answer area ran through the graph that was set in it (macOS, 2026-12-27).
+    if (bare && ["polyline", "rect"].includes(it?.type) && !it.text && through(it, toScreen, used)) return done.add(i);
     if (!STROKES.includes(it?.type) || it.text || it.on === "axes") return;
     const p = [it.from, it.to, ...(it.points ?? []), fin(it.x) && fin(it.y) ? [it.x, it.y] : null].filter((q) => Array.isArray(q) && q.every(fin)).map((q) => toScreen(...q));
     if (p.length && p.every((q) => inside(best.area, ...q, 30 * k))) done.add(i);
   });
   return { items: items.map((it, i) => (done.has(i) ? { merged: true } : it)), ...out, box, plate: plate && { x: plate.x, y: plate.y, w: plate.w, h: plate.h, color: paper }, size: best.size, area: best.area };
+}
+
+// "如右图所示" of a figure that is set under the words says no side (macOS, 2026-12-27).
+const noSide = (l) => l.replace(/([见見如])\s*[左右上下](?:侧|側|方|边|邊|面)?\s*([图圖])/g, "$1$2").replace(/[图圖]\s*[见見在如]\s*[左右上下](?:侧|側|方|边|邊|面)/g, "见图").replace(/([见見])\s*[左右](?:侧|側|方|边|邊)/g, "$1图");
+
+// Does an item's outline run through a box? A frame wholly round it counts by its edges as well.
+function through(it, toScreen, b) {
+  const p = (it.type === "rect" ? [[it.x, it.y], [it.x + it.w, it.y], [it.x + it.w, it.y + it.h], [it.x, it.y + it.h], [it.x, it.y]] : it.points ?? []).filter((q) => Array.isArray(q) && q.every(fin)).map((q) => toScreen(...q)), c = p.length > 2 && bounds(p);
+  return p.slice(1).some((q, i) => Array.from({ length: 21 }, (_, n) => n / 20).some((f) => inside(b, p[i][0] + (q[0] - p[i][0]) * f, p[i][1] + (q[1] - p[i][1]) * f))) || (c && inside(c, b.x + b.w / 2, b.y + b.h / 2));
 }
 
 // The page's colour under a box: the commonest of a few spots.

@@ -18,7 +18,7 @@ const PREFIX = new Set(["Delta", "angle", "triangle", "odot", "square", "perp"])
 const SUP = { 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹", "+": "⁺", "-": "⁻", "−": "⁻", "=": "⁼", "(": "⁽", ")": "⁾",
   n: "ⁿ", i: "ⁱ", x: "ˣ", y: "ʸ", a: "ᵃ", b: "ᵇ", c: "ᶜ", d: "ᵈ", e: "ᵉ", k: "ᵏ", m: "ᵐ", t: "ᵗ", "°": "°", "∘": "°" };
 const SUB = { 0: "₀", 1: "₁", 2: "₂", 3: "₃", 4: "₄", 5: "₅", 6: "₆", 7: "₇", 8: "₈", 9: "₉", "+": "₊", "-": "₋", "−": "₋", "=": "₌", "(": "₍", ")": "₎",
-  a: "ₐ", e: "ₑ", o: "ₒ", x: "ₓ", n: "ₙ", m: "ₘ", k: "ₖ", i: "ᵢ", j: "ⱼ", t: "ₜ" };
+  a: "ₐ", e: "ₑ", o: "ₒ", x: "ₓ", n: "ₙ", m: "ₘ", k: "ₖ", i: "ᵢ", j: "ⱼ", t: "ₜ", l: "ₗ", p: "ₚ", s: "ₛ", h: "ₕ" };
 
 // The brace group at s[i] ("{...}", nesting allowed) or the single character there: [content, next index].
 function group(s, i) {
@@ -48,12 +48,17 @@ function shift(t, table, mark) {
 
 /** LaTeX or ASCII maths -> plain Unicode text. */
 export function mathText(input) {
-  let s = String(input ?? "").replace(/\$+/g, "").replace(/\\\(|\\\)|\\\[|\\\]/g, "");
+  // "\\u00b2" in the JSON is the sign, not the letters u00b2: a whole working stood as such codes (macOS, 2026-12-27).
+  let s = String(input ?? "").replace(/\\+u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(Number.parseInt(h, 16)))
+    .replace(/&#(?:x([0-9a-f]{2,5})|(\d{2,6}));/gi, (_, h, d) => String.fromCodePoint(h ? Number.parseInt(h, 16) : Number(d))).replace(/&(lt|gt|amp|nbsp|times|deg|sup2);/g, (_, n) => ({ lt: "<", gt: ">", amp: "&", nbsp: " ", times: "×", deg: "°", sup2: "²" })[n]) // signs as a web page writes them (macOS, 2026-12-27)
+    .replace(/\\+(?=_)/g, "").replace(/\\{2,}(?=[ \t])/g, "") // "h\\_3", and LaTeX's own line end inside a line
+    .replace(/\$+/g, "").replace(/\\\(|\\\)|\\\[|\\\]/g, "");
   // A command escaped twice ("\\\\frac{1}{4}" in the JSON) is still the command, not a backslash and "frac".
   s = s.replace(/\\{2,}(?=[A-Za-z,;:!])/g, "\\");
   return convert(s)
+    .replace(/([\d)])~(?=[A-Za-zΩ°])/g, "$1 ").replace(/([\u4e00-\u9fff)）])\s*\*\s*(?=[\u4e00-\u9fff(（])/g, "$1 × ")
     .replace(/!=/g, "≠").replace(/>=/g, "≥").replace(/<=/g, "≤").replace(/=>/g, "⇒")
-    .replace(/\bsqrt\s*\(/g, "√(").replace(/(\d|\))\s*\*\s*(?=[-−]?[\d(π])/g, "$1×").replace(/([\w²³)½¼¾⅓⅔]) \* (?=[-−]?\d)/g, "$1 × ").replace(/([A-Za-z\d₀-₉⁰¹²³)])\s*(?<!\*)\*(?!\*)\s*(?=[A-Za-z(])/g, "$1·")
+    .replace(/\bsqrt\s*\(/g, "√(").replace(/(\d|\))\s*\*\s*(?=[-−]?[\d(π])/g, "$1×").replace(/([\w²³)½¼¾⅓⅔]) \* (?=[-−]?[\d(（])/g, "$1 × ").replace(/^[ \t]*\*(?:[ \t]+|(?=[\u4e00-\u9fff]))/gm, "").replace(/([A-Za-z\d₀-₉⁰¹²³)])\s*(?<!\*)\*(?!\*)\s*(?=[A-Za-z(])/g, "$1·")
     .replace(/[ \t]{2,}/g, " ");
 }
 
@@ -75,6 +80,9 @@ function convert(s) {
         const [a, j] = group(s, i); i = j;
         const inner = convert(a), sign = root === "3" ? "∛" : root === "4" ? "∜" : root ? `${shift(root, SUP, "^")}√` : "√";
         out += sign + ([...inner].length > 1 && !/^\d+(\.\d+)?$/.test(inner) && !/^[A-Za-z]$/.test(inner) ? `(${inner})` : inner);
+      } else if (name === "bar") {
+        const [a, j] = group(s, i), t = convert(a); i = j;
+        out += /^[A-Za-z]$/.test(t) ? `${t}\u0304` : t; // a mean, v̄
       } else if (name === "overline" || name === "overarc" || name === "wideparen" || name === "overset") {
         const [a, j] = group(s, i); i = j;
         out += name === "overline" ? convert(a) : `⌒${convert(a)}`;
@@ -84,9 +92,12 @@ function convert(s) {
       } else if (name[0] === "n") {
         // A line break escaped twice ("\\n" in the JSON) reaches here as "\n1." or "\n   故": still a line break.
         out += `\n${name.slice(1)}`;
+      } else if (name[0] === "t" && !/^tanh?$/.test(name)) {
+        out += ` ${name.slice(1)}`; // an indent escaped twice: "\tv₁" stood as "tv₁" (macOS, 2026-12-27)
       } else out += name;
     } else if (c === "^" || c === "_") {
-      const [a, j] = group(s, i + 1); i = j;
+      const word = c === "_" && /^[a-z]{3,}(?![a-z])/i.exec(s.slice(i + 1))?.[0]; // "t_total" lowers the whole word
+      const [a, j] = word ? [word, i + 1 + word.length] : group(s, i + 1); i = j;
       const t = convert(a);
       out += c === "^" ? (t === "°" || t === "∘" ? "°" : shift(t, SUP, "^")) : shift(t, SUB, "_");
     } else if (c === "{" || c === "}") { i++; }

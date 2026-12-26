@@ -39,7 +39,7 @@ test("the answer goes into those brackets, from the working's last value or a le
 
 test("a unit or a name that holds the rest of the working is cut", () => {
   const t = dataItem({ type: "track", dir: "down", name: "h (m)\\n\\Delta h", unit: "y = 20\\n\\Delta h = 25\\n", stops: [{ at: 0 }, { at: 20 }] }).item;
-  assert.deepEqual([t.name, t.unit], ["h (m)", ""]);
+  assert.deepEqual([t.name, t.unit], ["h (m)", "m"]);
   assert.equal(dataItem({ type: "track", unit: "km/h", stops: [{ at: 0 }, { at: 20 }] }).item.unit, "km/h");
   assert.equal(dataItem({ type: "graph", xname: "t", xunit: "\\Omega", yname: "R", points: [[0, 1], [1, 2]] }).item.xAxis.text, "t (\\Omega)");
 });

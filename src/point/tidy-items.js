@@ -13,7 +13,7 @@ const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
 const ALIAS = { box: "rect", rectangle: "rect", frame: "rect", square: "rect", ring: "circle", oval: "circle", ellipse: "circle",
   note: "text", label: "text", comment: "text", caption: "text", annotation: "text", underscore: "underline", strokes: "polyline", freehand: "polyline", path: "polyline" };
-export const kindOf = (v) => { const k = typeof v === "string" ? v.trim().toLowerCase() : null; return k ? (KINDS.includes(k) ? k : ALIAS[k] ?? (/^[a-z]+,/.test(k) ? kindOf(k.split(",")[0]) : null)) : null; }; // "circle, green, with" (Windows, 2026-12-26)
+export const kindOf = (v) => { const k = typeof v === "string" ? v.trim().toLowerCase().replace(/^([a-z]{3,})\1$/, "$1") : null; /* "arrowarrow" (macOS, 2026-12-27) */ return k ? (KINDS.includes(k) ? k : ALIAS[k] ?? (/^[a-z]+,/.test(k) ? kindOf(k.split(",")[0]) : null)) : null; }; // "circle, green, with" (Windows, 2026-12-26)
 const NUMERIC = ["x", "y", "w", "h", "r", "rx", "ry", "x1", "y1", "x2", "y2", "size", "width", "height", "unit"];
 const ARROW = /箭头|箭頭|\barrow\b/i;
 const HOW_ONLY = /^(?:标注|標註|标记|標記|划线|劃線|下划线|下劃線|方框|箭头|箭頭|mark|underline|highlight|annotation|label|note)$/i; // a label that says how it is marked: "标注" was written beside the line (macOS, 2026-12-26)
@@ -164,8 +164,10 @@ export function tidyItems(args, { said = "", again = false } = {}) {
     const named = it.type ?? it.shape ?? it.kind, geometry = guess(it);
     const kind = kindOf(named) ?? geometry ?? (it.text == null ? kindOf(args.shape) : null);
     if (named != null && !kindOf(named) && !geometry && it.text == null) return problems.push(`item ${i + 1}: unknown type "${String(named).slice(0, 20)}" (use ${KINDS.join(", ")}, graph, track)`);
+    // {label, x, y} beside an arrow is a text there: four of them sent a force diagram back (Mars-Live, 2026-12-27).
+    if (!kind && it.text == null && words(it.label)) { const { label, ...rest } = it; it = { ...rest, text: words(label) }; }
     if (!kind && it.text == null) return problems.push(`item ${i + 1} has no type`);
-    if (kind) it.type = kind;
+    if (kind) it.type = kind; else delete it.type; // {type: "working", text}: the words are what counts, a refusal lost them (macOS, 2026-12-27)
     // A note without words was drawn as nothing and the run said it was written (macOS, 2026-12-26): the words the user gave.
     if (it.type === "text" && !String(it.text ?? "").trim()) {
       const { label, ...rest } = it, text = words(label) || givenWords(said ?? "");
@@ -179,6 +181,8 @@ export function tidyItems(args, { said = "", again = false } = {}) {
     if (it.type !== "axes") delete it.shape;
     if (it.type === "rect" && it.on !== "axes") it = rect(it);
     if (["line", "arrow", "underline"].includes(it.type) && it.on !== "axes") it = stroke(it, it.type);
+    // {label: "F=10 N", text: "F=1"} on an arrow is its label twice, once cut short (macOS, 2026-12-27).
+    if (["line", "arrow"].includes(it.type) && words(it.text) && words(it.label).startsWith(words(it.text)) && pair(it.from)) { const { text, ...rest } = it; it = rest; }
     if (it.type === "circle" && !fin(it.r) && !fin(it.rx) && fin(it.w) && fin(it.h)) it = { ...it, x: it.x + it.w / 2, y: it.y + it.h / 2, rx: it.w / 2, ry: it.h / 2, boxed: true };
     if (HOW_ONLY.test(words(it.label))) delete it.label;
     // "B." as a ring's label is the choice it goes round, not a note: a second "B." stood beside the page's (macOS, 2026-12-26).

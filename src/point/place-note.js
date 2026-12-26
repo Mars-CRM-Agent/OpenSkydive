@@ -9,7 +9,7 @@ import { emptyAreas } from "./look.js";
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const LINE = 1.3, WIDEST = 34; // letters in a line at most: a longer one is hard to read back
-const CLOSERS = /^[，。、；：！？）】》”’,.;:!?)\]}%]/;
+const CLOSERS = /^[，。、；：！？）】》”’,.;:!?)\]}%²³¹⁰-⁹₀-₉]/, OPENER = /[(（「“‘[{]$/;
 
 // Sentences a planner broke into lines itself, whole again: broken a second time, every other line was a word or two.
 // A line that ends a clause, and one that starts a list item, stay lines of their own.
@@ -19,14 +19,17 @@ const whole = (lines) => lines.reduce((out, l) => {
   return [...out.slice(0, -1), last + (/[\w,]$/.test(last) && /^\w/.test(line) ? " " : "") + line];
 }, []);
 
+// What stays on one row: a number with its unit ("15 m", "20°C", "3 小时"), a value with its letter ("v=10 m/s"), a Latin word.
+const PIECES = /(?:[A-Za-zΔ][\w₀-₉]*)?(?:[=≈]\s*)?[-−]?\d[\d.]*\s*(?:°C|[°℃%Ω]|(?:[kcmμ]?m(?:\/(?:s|h|min))?|[km]?g|m?s|h|min|[kM]?[NJWVA]|Hz|k?Pa|m?L)(?![A-Za-z])|小时|小時|分钟|分鐘|千米|米|秒)[²³]?\s*|(?:[=≈]\s*)?[A-Za-z0-9_'’.\-/+%]+\s*|\s+|[^]/gu;
+
 /** Lines no wider than `room` at `size`: Latin words stay whole, a closing mark never starts a line. */
 export function wrapLines(lines, size, room) {
   const out = [];
   if (lines.length > 1 && lines.some((l) => textWidth(String(l), size) > room)) lines = whole(lines);
   for (const line of lines) {
     let cur = "";
-    for (const w of String(line).match(/[A-Za-z0-9_'’.\-/+%]+\s*|\s+|[^]/gu) ?? [""]) {
-      if (cur && textWidth(cur + w.trimEnd(), size) > room && !CLOSERS.test(w)) { out.push(cur.trimEnd()); cur = w.trimStart(); } else cur += w;
+    for (const w of String(line).match(PIECES) ?? [""]) {
+      if (cur && textWidth(cur + w.trimEnd(), size) > room && !CLOSERS.test(w)) { const open = cur.trim().length > 1 && OPENER.exec(cur.trimEnd())?.[0]; out.push(open ? cur.trimEnd().slice(0, -1).trimEnd() : cur.trimEnd()); cur = (open || "") + w.trimStart(); } else cur += w; // an opening bracket goes with what it holds
       while (textWidth(cur.trimEnd(), size) > room * 1.25 && [...cur].length > 1) { // one word wider than the room
         let n = 1;
         const all = [...cur];

@@ -7,6 +7,7 @@ import { replaced } from "./data-items.js";
 import { charsOf } from "./snap-bracket.js";
 
 const fin = Number.isFinite, LABEL = /^\s*[(（]?([A-H])(?:[.．、)）]|\s*$)/;
+const LETTER = /^\s*(?:(?:解答|答案|答|故?选|選|answer)\s*[是为為:：]*\s*)?[(（]?\s*([A-H])\s*[.．、)）]?\s*$/; // "( C )" and "解答：B." as well
 const isText = (it) => (it?.type ?? "text") === "text" && typeof it?.text === "string";
 const linesOf = (it) => mathText(String(it?.text ?? "")).replace(/\\n/g, "\n").trim().split(/\n+/);
 const same = (v) => mathText(String(v ?? "")).toLowerCase().replace(/[-–—]/g, "−").replace(/[\s,，。;；]/g, "").replace(/^巧(?=[a-z%°²³/]*$)/, "15"); // Windows reads "15 m" as "巧 m"
@@ -40,11 +41,23 @@ export function choiceAnswers(items, lines, { fromX, fromY, said = "" }) {
   const choices = choicesOf(lines);
   if (!choices.length || !Array.isArray(items)) return items;
   const worked = working(items).length > 0;
+  if (worked && choices.filter((c) => c.ch === "A").length === 1) items = letterOfValue(items, choices);
   // A ring named "B", its label a note beside it by now, is the choice it goes round: a small "B" stood over the choice (macOS, 2026-12-27).
   items.forEach((n, j) => {
-    const ring = isText(n) && n.beside != null && items[n.beside], ch = /^\s*[(（]?([A-H])[.．、)）]?\s*$/.exec(n?.text ?? "")?.[1];
-    if (ring?.type === "circle" && !ring.text && ch && worked && choices.some((c) => c.ch === ch)) items = replaced(items, new Set([n.beside, j]), n.beside, { ...ring, text: `${ch}.` });
+    const ring = isText(n) && n.beside != null && items[n.beside], own = LABEL.exec(String(ring?.text ?? ""))?.[1], ch = /^\s*[(（]?([A-H])[.．、)）]?\s*$/.exec(n?.text ?? "")?.[1];
+    if (ring?.type === "circle" && (!ring.text || own === ch) && ch && worked && choices.some((c) => c.ch === ch)) items = replaced(items, new Set([n.beside, j]), n.beside, { ...ring, text: `${ch}.` });
   });
+  // One question, one choice ringed, and the working ends with another: the working counts. "A." and "5 m" were ringed over working that ends in "B" (macOS, 2026-12-27).
+  const end0 = worked && choices.filter((c) => c.ch === "A").length === 1 ? concluded(items, choices) : null, chosen = (it) => (it?.type === "circle" && it.text ? LABEL.exec(it.text)?.[1] ?? only(choices.filter((c) => c.body === same(it.text)))?.ch : isText(it) && it.beside == null ? LETTER.exec(it.text)?.[1] : null);
+  const picked = new Set(items.map(chosen).filter(Boolean));
+  if (end0 && picked.size === 1 && !picked.has(end0.ch)) items = items.map((it) => (chosen(it) ? { ...it, text: it.type === "circle" ? `${end0.ch}.` : end0.ch } : it));
+  // A line under a choice, or a box round it, that the working does not end with goes to the one it does (macOS, 2026-12-27).
+  const crossing = /划掉|劃掉|排除|错误|錯誤|cross|eliminat|wrong/i.test(said), under = (it) => { const p = ["underline", "line"].includes(it?.type) ? it.from : it?.type === "rect" ? [it.x, it.y + (it.h ?? 0) / 2] : it?.type === "circle" && !it.text ? [it.x, it.y] : null; if (!p?.every?.(fin) || it.on === "axes") return null; const x = fromX(p[0]), y = fromY(p[1]); return choices.map((c) => ({ c, dy: Math.abs(y - c.y), dx: x - c.x })).filter((q) => q.dy < q.c.h * 1.6 && q.dx > -q.c.h * 2 && q.dx < q.c.h * 5).sort((a, b) => a.dy - b.dy)[0]?.c; };
+  if (end0 && !crossing) items = items.map((it) => { const c = under(it); return c && c.ch !== end0.ch ? { type: "circle", text: `${end0.ch}.`, ...(it.color && { color: it.color }) } : it; });
+  const rings = items.map((it, i) => (it?.type === "circle" && chosen(it) ? i : -1)).filter((i) => i >= 0);
+  // The letter beside the ring is said twice: snap-bracket.js writes the ring's in the brackets.
+  const twice = rings.length && end0 ? items.map((it, i) => (isText(it) && it.q == null && it.beside == null && LETTER.exec(it.text)?.[1] === end0.ch ? i : -1)).filter((i) => i >= 0) : [];
+  if (new Set(rings.map((i) => chosen(items[i]))).size === 1 && rings.length + twice.length > 1) items = replaced(items, new Set([...rings.slice(1), ...twice]), rings[0], items[rings[0]]);
   const near = (x, y) => choices.map((c) => ({ c, dx: x - c.x, dy: Math.abs(y - c.y) })).filter((q) => q.dy <= q.c.h && q.dx > -q.c.h && q.dx < q.c.h * 4).sort((a, b) => Math.abs(a.dx) - Math.abs(b.dx))[0]?.c;
   const out = items.map((it) => {
     if (it?.type === "circle" && worked) {
@@ -53,17 +66,31 @@ export function choiceAnswers(items, lines, { fromX, fromY, said = "" }) {
     }
     if (!isText(it) || it.on === "axes" || it.beside != null || [...it.text].length > 24 || said.includes(it.text.trim())) return it;
     // The letter alone, at a rough spot: with the page's one question it is that question's answer. It stood over the working.
-    const sole = worked && it.q == null && /^\s*[(（]?([A-H])[.．、)）]?\s*$/.exec(it.text)?.[1], own = sole && choices.filter((c) => c.ch === sole);
+    const sole = worked && LETTER.exec(it.text)?.[1], own = sole && choices.filter((c) => c.ch === sole);
     if (own?.length === 1 && choices.filter((c) => c.ch === "A").length === 1) return { type: "text", text: sole, choice: { x: own[0].x, y: own[0].y }, was: it };
     // The words of one choice, alone or after its letter, by the question's number or where the question is.
     const body = same(it.text.replace(LABEL, "")), hits = choices.filter((c) => c.body && c.body === body), x = fin(it.x) ? fromX(it.x) : null, y = fin(it.y) ? fromY(it.y) : null;
     const here = (c) => x != null && y != null && Math.abs(y - c.y) <= 220 && x > Math.min(...choices.map((q) => q.x)) - 100 && x < Math.max(...choices.map((q) => q.x)) + 200;
     const c = hits.length > 1 ? hits.filter((q) => here(q) && q.y >= y - q.h).sort((a, b) => a.y - b.y)[0] : hits[0];
-    return c && (here(c) || (it.q != null && hits.length === 1)) ? { type: "text", text: c.ch, choice: { x: c.x, y: c.y }, was: it } : it;
+    const alone = worked && x == null && y == null && hits.length === 1 && choices.filter((q) => q.ch === "A").length === 1; // "B. 25 m" with no place stood over the working (macOS, 2026-12-27)
+    return c && (here(c) || alone || (it.q != null && hits.length === 1)) ? { type: "text", text: c.ch, choice: { x: c.x, y: c.y }, was: it } : it;
   });
+  // The same answer given twice, as "B" and as "B. 25 m", is written once.
+  const first = out.findIndex((it) => it?.choice), again = new Set(out.map((it, i) => (it?.choice && i !== first && it.text === out[first].text && it.choice.x === out[first].choice.x && it.choice.y === out[first].choice.y ? i : -1)).filter((i) => i >= 0));
+  if (again.size) return replaced(out, new Set([...again, first]), first, out[first]);
   const answered = out.some((it) => it?.choice || ((it?.type === "circle" || isText(it)) && /^\s*[(（]?[A-H][.．、)）]?\s*$/.test(String(it?.text ?? ""))));
   const end = !answered && worked && concluded(out, choices);
   return end ? [...out, { type: "text", text: end.ch, choice: { x: end.x, y: end.y } }] : out;
+}
+
+/** "答案是 15 m，选 A" where B is 15 m: the value counts, and the letter in the working follows it (macOS, 2026-12-27). */
+function letterOfValue(items, choices) {
+  return items.map((it) => {
+    if (!isText(it) || linesOf(it).length < 3) return it;
+    const all = [...it.text.matchAll(/(?:选项?|答案[是为：:]*|answer(?:\s+is)?[:\s]*)\s*[(（]?\s*([A-H])(?![A-Za-z\d])/gi)], m = all.at(-1), line = m && linesOf(it).findLast((l) => l.includes(mathText(m[0]).trim())), c = line && choices.find((q) => q.ch === m[1]);
+    const other = c && !holds(same(line), c.body) && only(choices.filter((q) => /\d/.test(q.body) && holds(same(line), q.body)));
+    return other ? { ...it, text: it.text.slice(0, m.index) + m[0].replace(/[A-H](?=[^A-H]*$)/, other.ch) + it.text.slice(m.index + m[0].length) } : it;
+  });
 }
 
 /**

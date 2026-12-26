@@ -4,7 +4,7 @@
 import { textWidth } from "./board.js";
 import { wrapLines } from "./place-note.js";
 
-const CJK = /[\u2e80-\u9fff\uff00-\uffef]/, STOP = /[，。；：、,;:]/, CLOSER = /[)\]}）】」』”’，。；：、,;:.!?！？%]/;
+const CJK = /[\u2e80-\u9fff\uff00-\uffef]/, STOP = /[，。；：、,;:]/, CLOSER = /[)\]}）】」』”’，。；：、,;:.!?！？%²³¹⁰-⁹₀-₉ⁿ]/; // a power stays with its base
 
 /** What a break before character i of a line costs, from 0.15 for the best place to 1.4; null where there is none. */
 export function breakCost(cs, i) {
@@ -17,12 +17,13 @@ export function breakCost(cs, i) {
   if (STOP.test(last) && (spaced || CJK.test(last))) return 0.15;
   if (/[=≈]/.test(next)) return /[=≈<>]/.test(last) ? null : cs.slice(0, i).some((c) => /[=≈]/.test(c)) ? 0.35 : CJK.test(last) ? 0.5 : 0.8;
   if (/[=≈<>≤≥]/.test(last)) return 1.4;
+  if (/[/×÷·*+−]/.test(next)) return spaced ? 1.2 : null; // "a = F合" and "/ m = 3 m/s²" were two rows (macOS, 2026-12-27)
   if (/[(（「“[]/.test(last)) return null;
   // A name of Chinese words before its equals sign stays whole: "AC的长 =".
   if (CJK.test(next) && CJK.test(before) && /^[\u4e00-\u9fff]{1,5}\s*[=≈]/.test(cs.slice(i).join(""))) return 1;
   const formula = !CJK.test(next) && /^[^，。；、,;\u2e80-\u9fff]*[=≈]/.test(cs.slice(i).join(""));
   if (CJK.test(before) || (spaced && CJK.test(last))) return formula ? 0.2 : CJK.test(next) ? 0.45 : 0.6;
-  if (CJK.test(next)) return spaced ? 0.35 : 0.6;
+  if (CJK.test(next)) return /\d/.test(last) ? 0.9 : spaced ? 0.35 : 0.6; // "3 小时"
   return spaced ? 1.3 : null; // between the parts of a formula, "20 ×" and "4"
 }
 
@@ -38,6 +39,16 @@ export function whole(lines) {
     const unit = /\d$/.test(last) && /^(?:[a-zA-Z]{1,3}|[a-zA-Z]{1,3}\/[a-zA-Z]{1,3}[²³2]?|[°%])[。.]?$/.test(l) && !/^[A-H]\.?$/.test(l);
     const more = [...last].length >= 6 && /[\u4e00-\u9fff]$/.test(last) && /[。；]$/.test(l) && (/^[\u4e00-\u9fff]/.test(l) && !/^(?:故|所以|因此|答|解|即|则|由|又|得|第)/.test(l) || (/^\s{2,}/.test(raw) && /^\d+(?![.．、)）\d])/.test(l)));
     if (unit) out[out.length - 1] = `${last} ${l}`; else if (more) out[out.length - 1] = last + (/^\d/.test(l) ? " " : "") + l; else out.push(l);
+  }
+  return out;
+}
+
+/** Lines that go on in the next one joined with it where both fit in width w: "Distance:" / "= 10 m" is one row of a long working. */
+export function tight(lines, s, w) {
+  const out = [];
+  for (const l of lines) {
+    const last = out.at(-1), one = last && `${last}${/[：，、]$/.test(last) ? "" : " "}${l}`;
+    if (one && !/^\s*[(（]?\d+\s*[.．、)）]/.test(l) && (/[：:，,、]$/.test(last) || /^[=≈+]/.test(l)) && textWidth(one, s) <= w) out[out.length - 1] = one; else out.push(l);
   }
   return out;
 }
