@@ -3,7 +3,7 @@
 // as a 4x3 block at any position (text compared without case, numbers compared as numbers).
 import { copyFileSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { FIXTURES, ROOT, applescript, asq, clearState, ensureRoot, fail, isRunning, loadState, pass, quitIfNew, saveState, sh } from "./lib.js";
+import { FIXTURES, ROOT, applescript, asq, clearState, ensureRoot, fail, isRunning, loadState, pass, quitIfNew, saveState, sh, until } from "./lib.js";
 
 const ID = "pdf-to-sheet";
 const NUMBERS = "com.apple.Numbers";
@@ -54,6 +54,17 @@ function findBlock(rows) {
   return null;
 }
 
+const cancelAlerts = () => applescript(`tell application "System Events" to tell (first process whose bundle identifier is "${NUMBERS}")
+  repeat with w in windows
+    try
+      if exists button "Cancel" of w then click button "Cancel" of w
+    end try
+    try
+      if exists sheet 1 of w then click button "Cancel" of sheet 1 of w
+    end try
+  end repeat
+end tell`).catch(() => {});
+
 export default {
   id: ID,
   apps: [PREVIEW, NUMBERS],
@@ -61,6 +72,16 @@ export default {
   async setup() {
     ensureRoot();
     copyFileSync(join(FIXTURES, "sales.pdf"), FILE);
+    // An alert left by an earlier take ("'Untitled' can't be opened right now", after its file went to the Trash;
+    // MBP 2026-12-25) floats over the PDF for the whole take: cancel it.
+    if (await isRunning(NUMBERS)) await cancelAlerts();
+    // A document an earlier take left open with the copied table (its run was stopped before reset,
+    // MBP ff4-rep1 2026-12-26) passes the readback before the instruction: close it without saving.
+    if (await isRunning(NUMBERS)) {
+      for (const t of await tables().catch(() => [])) {
+        if (findBlock(t.rows)) await applescript(`tell application id ${asq(NUMBERS)} to close (every document whose name is ${asq(t.doc)}) saving no`).catch(() => {});
+      }
+    }
     // A Numbers left running with no document shows its iCloud Open panel (personal file names)
     // when it comes forward: quit it, nothing is open in it.
     if ((await isRunning(NUMBERS)) && !(await docs()).length) {
@@ -69,6 +90,10 @@ export default {
     }
     saveState(ID, { numbers: await isRunning(NUMBERS), preview: await isRunning(PREVIEW), docs: await docs(), at: Date.now() });
     await sh("open", ["-g", "-b", PREVIEW, FILE]);
+    // Preview already running in the background can take a background open without showing a window
+    // (MBP osd059-rep2, 2026-12-26: "Preview has no window"): open it in front then.
+    const hasWindow = () => applescript(`tell application "System Events" to count windows of (first process whose bundle identifier is "${PREVIEW}")`).then((n) => Number(n) > 0).catch(() => false);
+    if (!(await until(hasWindow, 6000, 300))) { await sh("open", ["-b", PREVIEW, FILE]).catch(() => {}); await until(hasWindow, 8000, 300); }
   },
   async readback() {
     // An Apple event would start Numbers with no document, and its iCloud Open panel (personal file

@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { canvas } from "./fixtures/png.js";
-import { ROOT, applescript, asq, clearState, ensureRoot, fail, loadState, pass, saveState, sh } from "./lib.js";
+import { ROOT, applescript, asq, clearState, ensureRoot, fail, loadState, pass, saveState, sh, until } from "./lib.js";
 
 const ID = "rename-files";
 const DIR = join(ROOT, "photos");
@@ -45,6 +45,42 @@ async function closeFinderWindows() {
   end tell`).catch(() => {});
 }
 
+// Other Finder windows (the user's own, e.g. a Downloads list behind the photos window on the MBP, 2026-12-25) are
+// moved left of the recorded region and minimised for the take, and put back by reset: their file names are the
+// user's. Moving them matters: a Finder activation during the run brought a minimised window back (rep 2).
+const minimiseOthers = async () => {
+  const out = await applescript(`tell application id "com.apple.finder"
+    set ids to {}
+    repeat with w in (every Finder window whose collapsed is false)
+      set mine to false
+      try
+        if POSIX path of (target of w as alias) starts with ${asq(DIR)} then set mine to true
+      end try
+      if not mine then
+        set b to bounds of w
+        set end of ids to ((id of w as text) & ":" & (item 1 of b) & ":" & (item 2 of b) & ":" & (item 3 of b) & ":" & (item 4 of b))
+        set wd to (item 3 of b) - (item 1 of b)
+        if wd > 860 then set wd to 860
+        set bounds of w to {0, item 2 of b, wd, item 4 of b}
+        set collapsed of w to true
+      end if
+    end repeat
+    set AppleScript's text item delimiters to ","
+    return ids as text
+  end tell`).catch(() => "");
+  return String(out).trim().split(",").filter(Boolean);
+};
+async function restoreOthers() {
+  for (const entry of loadState(ID)?.minimised ?? []) {
+    const [id, ...b] = String(entry).split(":").map(Number);
+    const bounds = b.length === 4 ? `\n      set bounds of w to {${b.join(", ")}}` : "";
+    await applescript(`tell application id "com.apple.finder" to try
+      set w to (first Finder window whose id is ${id})
+      set collapsed of w to false${bounds}
+    end try`).catch(() => {});
+  }
+}
+
 export default {
   id: ID,
   apps: ["com.apple.finder"],
@@ -66,8 +102,22 @@ export default {
       }
       hashes[p[0]] = sha(out);
     }
-    saveState(ID, { hashes });
+    saveState(ID, { hashes, minimised: [...(loadState(ID)?.minimised ?? []), ...(await minimiseOthers())] });
     await sh("open", ["-g", DIR]);
+    // Finder's sidebar lists the home folder, devices and volumes (personal names): the photos window opens
+    // without toolbar and sidebar, so nothing in it needs a blur or a mask (founder 2026-12-26: clean the
+    // source, not cover it).
+    await until(() => applescript(`tell application id "com.apple.finder"
+      repeat with w in (every Finder window)
+        try
+          if POSIX path of (target of w as alias) starts with ${asq(DIR)} then
+            set toolbar visible of w to false
+            return "true"
+          end if
+        end try
+      end repeat
+      return "false"
+    end tell`).then((v) => v === "true").catch(() => false), 10000, 300);
   },
   async readback() {
     const st = loadState(ID);
@@ -95,6 +145,7 @@ export default {
   async reset() {
     await closeFinderWindows();
     rmSync(DIR, { recursive: true, force: true });
+    await restoreOthers();
     clearState(ID);
   },
   async solve() {

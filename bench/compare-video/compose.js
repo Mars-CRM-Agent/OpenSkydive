@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ORDER, SET, TOOLS } from "./drivers/index.js";
 import { drawCards, rect, text } from "./lib/cards.js";
+import { NOTE_H, noteFrames, parseNotes } from "./lib/notes.js";
 import { autonomyNote, confirmCards, confirmNote } from "./lib/confirmMarks.js";
 import { latest, outDir, readRows } from "./lib/results.js";
 import { scenarioOrder } from "./lib/scenarios.js";
@@ -31,10 +32,13 @@ import { run } from "./lib/sh.js";
 const W = 3840, H = 2160, PANE_W = 1074, PANE_H = 1800, PANE_Y = 250, BAND_Y = 2060, BAND_H = 100;
 const GAP = Math.floor((W - 3 * PANE_W) / 4);
 const paneX = (i) => GAP + i * (PANE_W + GAP);
-const PRE = 1.0, TAIL = 3.0, FPS = 30;
+const TAIL = 3.0, FPS = 30;
 const BG = "#0d0f14", GREY = "#9aa3b2", GREEN = "#2ecc71", RED = "#e5484d";
 const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
+// Seconds shown before t0 (--pre, default 1): a longer lead shows each tool taking the instruction, e.g. OpenSkydive's
+// command bar with the typed line. Every pane must have that much recording before its t0.
+const PRE = Math.max(0, Number(flag("--pre") ?? 1));
 const HEIGHT = Number(flag("--height") ?? 0);
 const H264 = flag("--codec") === "h264";
 // --privacy <file>: boxes privacy.js found, per take file, blurred only while they show.
@@ -51,6 +55,7 @@ const MASTER = HEIGHT ? ["-c:v", "hevc_videotoolbox", "-tag:v", "hvc1", "-b:v", 
 // --label osd=第二轮 (repeatable): {tool: text}.
 const LABELS = Object.fromEntries(args.flatMap((a, i) => (a === "--label" && args[i + 1]?.includes("=") ? [args[i + 1].split(/=(.*)/s).slice(0, 2)] : [])));
 const LABEL_BG = "#f5a524";
+const NOTES = parseNotes(args);
 const pill = (cx, y, label) => [rect(cx - 120, y, 240, 72, LABEL_BG, 36), text(label, cx, y + 8, 46, "#0d0f14", "bold", "center")];
 
 // Composed at 3840x2160; with --height the file is scaled on VideoToolbox and re-encoded.
@@ -74,7 +79,9 @@ export const BLUR = {
   "game-2048": [{ x: 0, y: 128, w: 800, h: 50 }],
   // Finder's sidebar (home folder name, device and volume names, tags); it scrolls, so a fixed
   // mask misses rows (round 2, 2026-12-18).
-  "rename-files": [{ x: 20, y: 240, w: 160, h: 1090 }],
+  // Takes from 2026-12-26 open the photos window without its sidebar (scenarios/rename-files.js): `before` limits
+  // an area to takes started earlier.
+  "rename-files": [{ x: 20, y: 240, w: 160, h: 1090, before: "2026-12-26" }],
 };
 // Public cut only (--privacy): areas blurred for a whole take of one tool. OpenSkydive's voice bar and HUD at the top
 // of the region can show words dictated at the Mac for other apps (round 3, 2026-12-18).
@@ -85,7 +92,8 @@ export const PUBLIC_BLUR = { osd: [{ x: 30, y: 36, w: 700, h: 160 }] };
 export const BAR_STRIP = 200;
 const barTake = (row) => row?.tool === "osd" && row?.osd_input === "bar";
 export const publicBlur = (row) => (barTake(row) ? [] : PUBLIC_BLUR[row?.tool] ?? []);
-export const fixedBlur = (row, areas = []) => (!barTake(row) ? areas : areas
+const dated = (row, areas) => areas.filter((r) => !r.before || String(row?.started_at ?? "") < r.before);
+export const fixedBlur = (row, all = [], areas = dated(row, all)) => (!barTake(row) ? areas : areas
   .filter((r) => r.y + r.h > BAR_STRIP).map((r) => (r.y >= BAR_STRIP ? r : { ...r, y: BAR_STRIP, h: r.y + r.h - BAR_STRIP })));
 const REGION_W = 800;
 
@@ -109,7 +117,12 @@ export async function composeScenario(out, id, rows) {
   const tools = ORDER.map((t) => ({ id: t, row: takes[t] && existsSync(takes[t].file) ? takes[t] : null }));
   if (!tools.some((t) => t.row)) throw new Error(`no takes for ${id}`);
   for (const t of tools) t.out = outcome(t.row);
-  const span = Math.max(...tools.map((t) => t.out.end)) + TAIL;
+  // A tool's own done state can come after its pass (settled_ms, take.js): its pane runs on until it shows. The PASS
+  // badge and the time stay at the readback.
+  for (const t of tools) t.hold = Math.max(TAIL, t.row?.pass && t.row.settled_ms != null ? t.row.settled_ms / 1000 + 1.5 : 0);
+  const short = tools.filter((t) => t.row && t.row.t0_offset_s < PRE);
+  if (short.length) throw new Error(`--pre ${PRE}: ${short.map((t) => `${t.id} has ${t.row.t0_offset_s} s before t0`).join(", ")}`);
+  const span = Math.max(...tools.map((t) => t.out.end + t.hold));
   const total = PRE + span;
   const tmp = join(tmpdir(), `osd-compose-${id}-${process.pid}`);
   mkdirSync(tmp, { recursive: true });
@@ -145,6 +158,8 @@ export async function composeScenario(out, id, rows) {
   // Freefall's confirmation moments (lib/confirmMarks.js), overlaid on its pane while they last.
   const marks = tools.map((t, i) => confirmCards(t.row, tmp, PANE_W, PRE, i));
   for (const m of marks) frames.push(...m.frames);
+  const notes = noteFrames(tools, NOTES, tmp, PANE_W);
+  frames.push(...notes.filter(Boolean));
 
   // Timer band at 10 fps until every pane has its result.
   const n = Math.ceil((PRE + Math.max(...tools.map((t) => t.out.end)) + 0.3) * 10);
@@ -172,7 +187,7 @@ export async function composeScenario(out, id, rows) {
     // trim_at_s (set by hand in results.json): from that recording time on, the pane holds its frame.
     // Include readback_ms so a slow readback (e.g. macOS appearance switch) never cuts the pane before the change shows.
     const rbS = t.row.pass && t.row.readback_ms > 1000 ? t.row.readback_ms / 1000 : 0;
-    const len = Math.min(PRE + t.out.end + rbS + TAIL, t.row.trim_at_s ? t.row.trim_at_s - start : Infinity);
+    const len = Math.min(PRE + t.out.end + Math.max(rbS + TAIL, t.hold), t.row.trim_at_s ? t.row.trim_at_s - start : Infinity);
     inputs.push("-hwaccel", "videotoolbox", "-hwaccel_output_format", "videotoolbox_vld", "-ss", start.toFixed(3), "-t", len.toFixed(3), "-i", t.row.file);
     const edge = (PRE + t.out.end).toFixed(3);
     const k = PANE_W / REGION_W;
@@ -199,6 +214,12 @@ export async function composeScenario(out, id, rows) {
     chains.push(`${last}[p${i}]overlay=${paneX(i)}:${PANE_Y}:shortest=0[v${i}]`);
     last = `[v${i}]`;
     idx++;
+    if (notes[i]) {
+      inputs.push("-loop", "1", "-framerate", String(FPS), "-t", total.toFixed(3), "-i", notes[i].file);
+      chains.push(`${last}[${idx}:v]overlay=${paneX(i)}:${PANE_Y + PANE_H - NOTE_H}[n${i}]`);
+      last = `[n${i}]`;
+      idx++;
+    }
     for (const [j, c] of marks[i].cards.entries()) {
       inputs.push("-loop", "1", "-framerate", String(FPS), "-t", total.toFixed(3), "-i", c.file);
       chains.push(`${last}[${idx}:v]overlay=${paneX(i)}:${PANE_Y + 40}:enable='between(t,${c.from.toFixed(2)},${c.to.toFixed(2)})'[c${i}_${j}]`);
@@ -285,7 +306,7 @@ async function main() {
   const own = readRows(out), base = flag("--base") ? readRows(flag("--base")) : [];
   const mine = new Set(own.map((r) => r.tool));
   const rows = [...base.filter((r) => !mine.has(r.tool)), ...own];
-  const id = args.find((a, i) => !a.startsWith("--") && !["--out", "--order", "--base", "--label", "--height", "--codec", "--privacy", "--dest", "--bitrate"].includes(args[i - 1]));
+  const id = args.find((a, i) => !a.startsWith("--") && !["--out", "--order", "--base", "--label", "--height", "--codec", "--privacy", "--dest", "--bitrate", "--pre"].includes(args[i - 1]));
   const res = args.includes("--reel") ? await reel(out, rows) : id ? await composeScenario(out, id, rows) : null;
   if (!res) { console.error("usage: compose.js <scenario> | --reel [--order a,b,c] [--out <dir>]"); return 2; }
   console.log(JSON.stringify(res, null, 1));

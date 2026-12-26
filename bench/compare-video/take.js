@@ -21,6 +21,7 @@ import { TOOLS } from "./drivers/index.js";
 import { TOOL_BUNDLES, TOOL_OWNERS, silence, unsilence } from "./drivers/common.js";
 import { RECT, frameWatch, park, preflight, privacyMasks, restore } from "./lib/clean.js";
 import { follower } from "./lib/follow.js";
+import { resultShown, startWindows } from "./lib/start.js";
 import { appNames, apps, hidePids, mainDisplay, windows } from "./lib/mac.js";
 import { Recorder } from "./lib/recorder.js";
 import { appendRow, outDir } from "./lib/results.js";
@@ -28,7 +29,7 @@ import { loadScenario } from "./lib/scenarios.js";
 import { requeueEnv } from "./lib/requeue-guard.js";
 import { onInterrupt, takeCleanup } from "./lib/take-cleanup.js";
 import { contactSheet } from "./lib/sheet.js";
-import { sleep } from "./lib/sh.js";
+import { applescript, sleep } from "./lib/sh.js";
 
 // Window owners of the tool being recorded. The other tools' windows count as dirty: another session's
 // OpenSkydive observe reopened its command bar, listening, in the middle of a Freefall take.
@@ -88,13 +89,31 @@ async function main() {
       if (outside.length) row.parked_outside = outside;
     }
     writeFileSync(saved, JSON.stringify(live.state));
+    const startBad = await startWindows(scenario, { state: live.state });
+    writeFileSync(saved, JSON.stringify(live.state));
+    if (startBad.length) { row.start_state = startBad; throw new Error(`harness: start state differs: ${startBad.join("; ")}`); }
     const masks = [...(await privacyMasks(scenario.apps)), ...(scenario.masks ? await scenario.masks() : [])];
     row.masks = masks.length;
     row.maskRects = masks;
     // Nothing but the scenario apps and the tools may be in the region when recording starts.
     // An app hidden a moment ago can still have a window on screen: hide what is there once more.
+    // A Finder alert an earlier take left ("The name "Trip 2.jpg" can't be used", MBP 2026-12-26) stays drawn
+    // while Finder is hidden, so it passed as a hidden app's empty window through two rounds: press its OK.
+    await applescript(`tell application "System Events" to tell process "Finder"
+      repeat with w in (every window whose subrole is "AXDialog")
+        if exists button "OK" of w then click button "OK" of w
+      end repeat
+    end tell`).catch(() => {});
     let pw = frameWatch([...ownOwners(family), ...(await appNames(scenario.apps))]);
     await pw.sample(0);
+    // A menu-bar module left open (another test's Control Center dropdown, MBP 2026-12-25) puts full-screen
+    // click-catcher windows of Control Center over the region; Escape closes the dropdown and them.
+    if (pw.dirty().some((d) => d.owner === "Control Center")) {
+      await applescript('tell application "System Events" to key code 53').catch(() => {});
+      await sleep(800);
+      pw = frameWatch([...ownOwners(family), ...(await appNames(scenario.apps))]);
+      await pw.sample(0);
+    }
     if (pw.dirty().length) {
       const owners = new Set(pw.dirty().map((d) => d.owner));
       const pids = [...new Set((await windows()).filter((w) => owners.has(w.owner)).map((w) => w.pid))];
@@ -103,6 +122,20 @@ async function main() {
       await sleep(1000);
       pw = frameWatch([...ownOwners(family), ...(await appNames(scenario.apps))]);
       await pw.sample(0);
+      // NSRunningApplication.hide can leave an app shown (Shortcuts with its Settings window open, Freefall
+      // ff4-rep1 keynote, MBP 2026-12-26): ask System Events to hide what is still in the region.
+      const left = [...new Set(pw.dirty().map((d) => d.owner))];
+      if (left.length) {
+        for (const name of left) {
+          await applescript(`tell application "System Events" to set visible of (every process whose name is "${name.replace(/"/g, "")}") to false`).catch(() => {});
+        }
+        const lp = [...new Set((await windows()).filter((w) => left.includes(w.owner)).map((w) => w.pid))];
+        live.state.hidden.push(...lp.filter((p) => !live.state.hidden.includes(p)));
+        writeFileSync(saved, JSON.stringify(live.state));
+        await sleep(1000);
+        pw = frameWatch([...ownOwners(family), ...(await appNames(scenario.apps))]);
+        await pw.sample(0);
+      }
     }
     // A hidden app can leave a window in the list that draws nothing (Shortcuts, measured by
     // screenshot 2026-12-17): those are logged, not refused. A visible app's window still refuses.
@@ -117,7 +150,10 @@ async function main() {
     const pre = await scenario.readback();
     if (pre.pass) throw new Error(`readback passes before the instruction (${pre.detail}): the setup did not reset the state`);
     if (rehearse) {
-      await tool.start(scenario.instruction, { submit: false });
+      const beforeInput = async () => { row.start_state_at_input = await startWindows(scenario, { wait: 0 }); };
+      if (!tool.checksStart) await beforeInput();
+      await tool.start(scenario.instruction, { submit: false, beforeInput });
+      if (tool.extra) Object.assign(row, tool.extra);
       row.rehearsed = true;
     } else await record(scenario, tool, file, dir, row, live);
   } catch (e) {
@@ -153,7 +189,13 @@ async function record(scenario, tool, file, dir, row, live) {
   const follow = scenario.park !== false ? follower(scenario.apps) : null;
   await sleep(1000);
   live.running = true;
-  const t0 = await tool.start(scenario.instruction);
+  // The start screen is checked again at the moment the instruction is given (a spoken prompt starts later).
+  const beforeInput = async () => {
+    const bad = await startWindows(scenario, { wait: 0 });
+    if (bad.length) { row.start_state = bad; throw new Error(`harness: start state differs at the instruction: ${bad.join("; ")}`); }
+  };
+  if (!tool.checksStart) await beforeInput();
+  const t0 = await tool.start(scenario.instruction, { beforeInput });
   if (tool.extra) Object.assign(row, tool.extra);
   let last = null, passAt = null, doneAt = null, passReadMs = null, maxReadMs = 0;
   while (Date.now() < t0 + timeoutS * 1000) {
@@ -179,12 +221,20 @@ async function record(scenario, tool, file, dir, row, live) {
   if (passAt && scenario.reveal) await scenario.reveal().catch(() => {});
   // A window opened just before the pass (Safari showing the saved page) is still brought into frame for the tail.
   await follow?.sample(Date.now() - t0);
+  // A tool that can end its run by itself does so before it is stopped: stopping OpenSkydive's run at the pass made
+  // its result card read "This task could not be finished. Details: Stopped." (MBP sample, 2026-12-25). The time
+  // is the readback's; this only waits, at most 20 s, for the tool's own end.
+  if (passAt && tool.settle) row.settled_ms = await tool.settle(20000).catch(() => null);
   await tool.stop();
   live.running = false;
   await sleep(3500);
   if (tool.stats) row.tool_stats = await tool.stats().catch(() => null);
   await watch.sample(Date.now() - t0);
   if (follow) { await follow.sample(Date.now() - t0); row.followed = follow.moved(); }
+  // The readback reads app state, not pixels: QuickTime paused on the red frame passed with its window off
+  // the left edge (sky-rep2, 2026-12-25). A pass also needs a task window on screen in the region at the end.
+  const shownAtEnd = await resultShown(scenario);
+  row.result_on_screen = shownAtEnd.length > 0;
   // The capture ends here; the transcode waits until cleanup has restored the test machine (lib/take-cleanup.js).
   await live.rec.end();
   Object.assign(row, { pass: Boolean(passAt), ms: endAt - t0, detail: last?.detail ?? null, file, dirty: watch.dirty(),
@@ -192,6 +242,14 @@ async function record(scenario, tool, file, dir, row, live) {
   live.fill = (r) => Object.assign(row, {
     t0_offset_s: +((t0 - r.startWall) / 1000).toFixed(3), end_offset_s: +((endAt - r.startWall) / 1000).toFixed(3),
     frames: r.frames, duration_s: r.duration, recorder: r.backend, recording_short_s: r.short_s });
+  // Judged on the state after the tool stopped (founder 2026-12-26): a result that changed after the first
+  // passing readback (2048 pressed past 20 keys) is not the instruction done.
+  if (passAt && !row.result_on_screen) { row.pass = false; row.failure = "the result is not on screen at the end"; }
+  if (passAt) {
+    const fin = await scenario.readback().catch((e) => ({ pass: false, detail: `readback error: ${e.message}` }));
+    row.final_detail = fin.detail;
+    if (!fin.pass) { row.pass = false; row.failure = `result changed after the pass: ${fin.detail}`; }
+  }
     if (!passAt) row.failure = doneAt ? "the tool finished but the readback did not pass" : `no pass within ${timeoutS} s`;
 }
 

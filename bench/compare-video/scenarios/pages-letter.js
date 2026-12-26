@@ -71,6 +71,8 @@ function letterOk(text) {
 export default {
   id: ID,
   apps: [PAGES],
+  // The chosen Skydive take (sky-rep3, 2026-12-25) starts on the bare desktop: so do the other tools (founder 2026-12-26).
+  startHidden: true,
   instruction: "Create a new Pages document and write a short letter to Alex inviting them to Friday's demo at 3 PM.",
   async setup() {
     ensureRoot();

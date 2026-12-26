@@ -14,8 +14,8 @@
 // therefore stops with an error instead of typing blind, and a Skydive take needs another way in.
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { StopError, clearPause, pausedAgain } from "./skydive-pause.js";
-import { CHATGPT, SKYDIVE, appVersion, closeSkydive, setSkydive } from "./common.js";
+import { StopError, clearPause, pausedAgain, slowConnection } from "./skydive-pause.js";
+import { CHATGPT, SKYDIVE, appVersion, chatgptWindows, closeSkydive, setSkydive } from "./common.js";
 import { screenText, showsTyped } from "../lib/ax.js";
 import { RECT } from "../lib/clean.js";
 import { activate, frontApp, isRunning, quit, setWindowFrame, windowFrame, windows } from "../lib/mac.js";
@@ -25,9 +25,15 @@ const APP = join(homedir(), ".codex", "skydive", "Skydive.app");
 // Skydive's recent prompts, newest first (its own defaults).
 // The ChatGPT composer's text: typing that lands there instead of in Skydive's launcher would be
 // sent to ChatGPT by Return (it was, twice, on 2026-12-17), so it is read before and after typing.
+// Read per window of the desktop app: `--app ChatGPT` is ambiguous when a web app of the same name runs, so the
+// lookup failed on some reads and not others, and the composer looked changed (test MacBook Pro, 2026-12-25).
 const composer = async () => {
-  const found = JSON.parse(await run("agent-desktop", ["find", "--app", "ChatGPT", "--role", "textarea"], { timeout: 30000 }).catch(() => "{}"));
-  return found?.data?.matches?.map((m) => m.value ?? "").join("|") ?? "";
+  const out = [];
+  for (const id of await chatgptWindows().catch(() => [])) {
+    const found = JSON.parse(await run("agent-desktop", ["find", "--window-id", id, "--role", "textarea"], { timeout: 30000 }).catch(() => "{}"));
+    out.push(...(found?.data?.matches ?? []).map((m) => m.value ?? ""));
+  }
+  return out.join("|");
 };
 const history = async () => {
   const out = await run("defaults", ["read", SKYDIVE, "skydive.launcherHistory"]).catch(() => "");
@@ -85,6 +91,8 @@ const allowSkydiveMic = () => applescript(`tell application "System Events"
 
 export default {
   id: "skydive",
+  // start() checks the start screen itself, just before the spoken prompt.
+  checksStart: true,
   name: "Skydive",
   // ChatGPT stays shown (its button is pressed by accessibility) but is moved out of the region.
   keep: [SKYDIVE, CHATGPT],
@@ -104,11 +112,13 @@ export default {
       if (now !== VOICE.device) throw new Error(`default input is ${now}, not ${VOICE.device}`);
     }
     this.chatFrame = await windowFrame(CHATGPT);
-    if (this.chatFrame) await setWindowFrame(CHATGPT, { ...this.chatFrame, x: RECT.x + RECT.w + 40, y: 300 });
+    // At most 800 pt wide: on a 2560-pt display macOS pulls a wider window back on screen, into the region
+    // (measured on the test MacBook Pro 2026-12-25: 995 pt wide, clamped to x 1565).
+    if (this.chatFrame) await setWindowFrame(CHATGPT, { ...this.chatFrame, x: RECT.x + RECT.w + 40, y: 300, w: Math.min(this.chatFrame.w, 800) });
   },
 
-  async start(instruction, { submit = true } = {}) {
-    if (useVoice()) return this.speak(instruction, { submit });
+  async start(instruction, { submit = true, beforeInput } = {}) {
+    if (useVoice()) return this.speak(instruction, { submit, beforeInput });
     const w = await openFromChatGPT();
     const setup = (await windows()).find((x) => x.owner === "Skydive" && x.name === "Set Up Skydive");
     // Closing it takes the launcher's keyboard focus away, so the take stops instead: finish
@@ -149,7 +159,7 @@ export default {
   },
 
   // The voice route: open the launcher (helper started afresh), speak, check nothing went to ChatGPT.
-  async speak(instruction, { submit = true } = {}) {
+  async speak(instruction, { submit = true, beforeInput } = {}) {
     // The helper is restarted only when the launcher is not in its voice form (150 pt tall, the
     // text form is 116): a restart brings back Skydive's usage-pause badge (measured 2026-12-17).
     await closeSkydive().catch(() => null);
@@ -163,14 +173,26 @@ export default {
     }
     const spoken = SPOKEN[instruction] ?? instruction;
     this.extra = { input_route: "voice", tts: `${VOICE.voice} -r ${VOICE.rate}`, spoken_instruction: spoken };
-    if (!submit) return null;
+    if (!submit) {
+      // A rehearsal speaks nothing: it reports the start screen and the launcher's connection at this point.
+      if (beforeInput) await beforeInput();
+      this.extra.slow_connection = await slowConnection({ wait: 3000 });
+      return null;
+    }
     // Skydive's usage pause: Continue at most once per batch, then speak in this same helper session.
     const p = await clearPause();
-    Object.assign(this.extra, { usage_pause_percent: p.percent, continued: p.continued });
+    Object.assign(this.extra, { usage_pause_percent: p.percent, continued: p.continued, extra_usage: Boolean(p.extra_usage) });
     await sleep(1000);
     this.extra.mic_prompt = await allowSkydiveMic();
     const composerBefore = await composer();
     const historyBefore = (await history())[0] ?? "";
+    // A launcher already on "Slow connection" would time the network, not Skydive (founder 2026-12-26):
+    // restart the helper and void the take before the prompt is spoken, so no usage is spent on it.
+    if (await slowConnection({ wait: 3000 })) {
+      await quit(SKYDIVE, 10000).catch(() => null);
+      throw new Error('Skydive showed "Slow connection" before the spoken prompt (void take, nothing spoken; helper restarted)');
+    }
+    if (beforeInput) await beforeInput();
     const started = Date.now();
     await run("say", ["-v", VOICE.voice, "-r", VOICE.rate, "-a", VOICE.device, spoken], { timeout: 120000 });
     const t0 = Date.now();
@@ -178,6 +200,11 @@ export default {
     if ((await composer()) !== composerBefore) throw new Error("ChatGPT's composer changed during the spoken prompt");
     await sleep(3000);
     if (await pausedAgain()) throw new StopError("Skydive paused again right after the spoken prompt");
+    if (await slowConnection()) {
+      // A fresh helper session reconnects for the next take.
+      await quit(SKYDIVE, 10000).catch(() => null);
+      throw new Error('Skydive stayed on "Slow connection" after the spoken prompt and did not hear it (void take; helper restarted)');
+    }
     // Whether Skydive logged the prompt; the readback decides the take either way.
     this.extra.history_new = Boolean(await until(async () => ((await history())[0] ?? "") !== historyBefore, { timeout: 6000, every: 500 }));
     return t0;
