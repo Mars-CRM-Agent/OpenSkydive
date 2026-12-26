@@ -32,6 +32,7 @@ const PICTURE_MS = 1200; // the picture, from the same moment; later than that t
 const MAX_APPS = 16;
 const ANSWER_NOW = "[The user only asks what is on the screen: this list and this picture are that. Answer from them now in one short sentence: the app in front and what it shows, then the other windows that can be seen. Leave out apps with no visible window and notices, unless asked. Call a tool only for a detail that cannot be read in them]";
 export const PICTURE_NOTE = "[The picture is the user's main screen now, to tell what they have in front of them; black areas are password managers. Never take a click position from it: observe the app first]";
+const AGAIN_MS = 5000; // the Start menu takes 2-3 s to read
 const FRONTS = new Set(["activate_app", "open_app", "quit_app", "press_key", "click", "draw"]);
 
 const within = (p, ms, other = null) => { let t; return Promise.race([Promise.resolve(p).catch(() => other), new Promise((ok) => { t = setTimeout(ok, ms, other); })]).finally(() => clearTimeout(t)); };
@@ -110,6 +111,7 @@ export class Aim {
     Object.assign(this, { said: mend(text), notes: [], shown: null, missed: null, refused: new Set() });
     if (wrong && last && r?.name) rejectLast(this.memory, last, r.name, this.list, this.os);
     this.request = r?.name ? { ...r, ...(await this.find(r.name)) } : null;
+    if (this.request?.none && !this.request.browser && r.only && !saysWeb(text)) Object.assign(this.request, await this.findNew(r.name));
     if (!this.request) { const w = windowRequest(text), f = w && await this.find(w.name); if (f?.app) this.request = { ...w, ...f }; } // "把佐卡全屏"
     if (wrong) this.notes.push(...await this.takeBack(this.said, this.request?.app));
   }
@@ -135,6 +137,15 @@ export class Aim {
     if (!f.browser) return f;
     const b = await within(this.browser(), START_MS * 2), app = b?.app ? this.entry(b.app) : null;
     return app ? { app, how: "the default browser" } : { none: true, near: [], browser: true };
+  }
+
+  /** A name the list lacks may be an app installed since it was read: one new read, before anyone is told it is not here. */
+  async findNew(name) {
+    const t0 = Date.now(), list = await within(this.apps.again?.(), AGAIN_MS);
+    if (list) this.list = list;
+    const f = list ? await this.find(name) : {};
+    this.log(`aim: "not on the list" read again ${Date.now() - t0} ms, ${list ? (f.app ? "found" : "still not there") : "late"}`);
+    return f.app || f.ask ? { none: undefined, near: undefined, ...f } : f;
   }
 
   press() { const { rt } = this.run; return (app, key) => rt.run(() => rt.engine.plan({ app, steps: [{ key }], state: "none" }), { app, label: `OpenSkydive undo ${app}` }); }

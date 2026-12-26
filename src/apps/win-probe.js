@@ -6,12 +6,12 @@ import { winHost } from "./win-host.js";
 
 const INSTALLED = `$ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-$sh = New-Object -ComObject WScript.Shell; $links = @{}
+$sh = New-Object -ComObject WScript.Shell; $links = @{}; $new = @()
 $dirs = "$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs", "$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs"
-foreach ($f in Get-ChildItem $dirs -Recurse -Filter *.lnk) { $t = $sh.CreateShortcut($f.FullName).TargetPath; if ($t -match '\\.exe$') { $links[$f.BaseName] = $t } }
+foreach ($f in Get-ChildItem $dirs -Recurse -Filter *.lnk) { $t = $sh.CreateShortcut($f.FullName).TargetPath; if ($t -match '\\.exe$') { $links[$f.BaseName] = $t; if ($f.CreationTime -gt (Get-Date).AddHours(-1)) { $new += @{ name = $f.BaseName; path = $t } } } }
 $pins = @(Get-ChildItem "$env:APPDATA\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar" -Filter *.lnk | ForEach-Object { @{ name = $_.BaseName; path = $sh.CreateShortcut($_.FullName).TargetPath } })
 $apps = @(Get-StartApps | ForEach-Object { $p = $links[$_.Name]; if (-not $p -and $_.AppID -match '^[A-Za-z]:\\\\.*\\.exe$') { $p = $_.AppID }; @{ name = $_.Name; aumid = $_.AppID; path = $p } })
-@{ apps = $apps; pins = $pins } | ConvertTo-Json -Compress -Depth 4`;
+@{ apps = $apps; pins = $pins; new = $new } | ConvertTo-Json -Compress -Depth 4`;
 
 const SKIP = /^(?:卸载|解除安装|uninstall|remove )|(?:uninstall|卸载|readme|帮助|help|website|网站|官网)$/i;
 const HOSTS = /^(?:applicationframehost|textinputhost|searchhost|startmenuexperiencehost|shellexperiencehost|lockapp)\.exe$/i;
@@ -29,7 +29,11 @@ export async function installedWin(exec) {
   const v = JSON.parse(await run(INSTALLED, exec));
   const pinned = new Set(list(v.pins).map((p) => base(p.path)).filter(Boolean));
   const names = new Set(list(v.pins).map((p) => String(p.name).toLowerCase()));
-  return list(v.apps).filter((a) => a?.name && !SKIP.test(a.name) && !/^https?:/i.test(a.aumid ?? "")).map((a) => {
+  // Get-StartApps lists a new shortcut about 5 s late (ROG, 2026-12-27: 4.8 s); its file is there at once.
+  // Only links of the last hour: older ones Get-StartApps leaves out are second names of system tools.
+  const has = new Set(list(v.apps).flatMap((a) => [a?.path, a?.name]).filter(Boolean).map((s) => s.toLowerCase()));
+  const late = list(v.new).filter((l) => l?.name && l.path && !has.has(l.path.toLowerCase()) && !has.has(l.name.toLowerCase())).map((l) => ({ ...l, aumid: "" }));
+  return list(v.apps).concat(late).filter((a) => a?.name && !SKIP.test(a.name) && !/^https?:/i.test(a.aumid ?? "")).map((a) => {
     const store = /!/.test(a.aumid ?? "");
     return { id: store ? a.aumid : a.path || a.aumid, name: a.name, names: [a.name, storeName(a.aumid)].filter(Boolean), path: a.path || "", image: base(a.path), aumid: a.aumid,
       dock: names.has(a.name.toLowerCase()) || (!!a.path && pinned.has(base(a.path))) };
