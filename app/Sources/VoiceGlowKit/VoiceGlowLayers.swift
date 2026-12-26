@@ -56,6 +56,13 @@ struct VoiceGlowLayers: View {
         }
         .frame(width: size.width, height: size.height)
         .clipShape(RoundedRectangle(cornerRadius: c.cornerRadius, style: .continuous))
+        .mask {
+            if let band = c.options.textBand {
+                band.mask(need: VoiceGlowTextBand.need(f), height: Double(size.height))
+            } else {
+                Rectangle()
+            }
+        }
     }
 
     // MARK: - Layer inputs

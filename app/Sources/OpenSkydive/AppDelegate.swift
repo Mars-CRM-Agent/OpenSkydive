@@ -112,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "hud": hud.show(takeKey: false)
         case "support": SupportWindow.shared.show(activate: false)
         case "update": UpdateCheck.shared.previewBanner()
-        case "listening": hud.show(takeKey: false); hud.model.previewListening()
+        case "listening", "listening-empty", "listening-flow": hud.show(takeKey: false); hud.model.previewListening(surface)
         case "running": hud.show(takeKey: false); hud.model.previewRunning()
         case "failed": hud.show(takeKey: false); hud.model.previewFailed()
         case "tasks": hud.show(takeKey: false); hud.model.previewTasks()

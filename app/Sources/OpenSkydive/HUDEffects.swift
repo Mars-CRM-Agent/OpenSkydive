@@ -11,13 +11,18 @@ struct BottomGlow<S: Shape>: View {
     var shape: S
     /// 0...1 loudness from SpeechInput (rms × 12, floored at 0.12), or nil for a running task.
     var level: CGFloat?
+    /// The host's row of text, dimmed out of the glow behind it (VoiceGlowTextBand), or nil for none.
+    var textBand: VoiceGlowTextBand? = nil
 
     var body: some View {
         let level = Self.glowLevel(level)
-        VoiceGlowKit.VoiceGlow(
+        var options = VoiceGlowOptions()
+        options.textBand = textBand
+        return VoiceGlowKit.VoiceGlow(
             type: .standard,
             levelProvider: { level },
-            cornerRadius: 20
+            cornerRadius: 20,
+            options: options
         ) {
             Color.clear
         }
@@ -36,9 +41,13 @@ struct BottomGlow<S: Shape>: View {
     }
 }
 
-/// Listening: the glow follows the mic level.
+/// Listening: the glow follows the mic level, dimmed behind the bar's line of text so the words being
+/// heard, the prompt and the language stay readable at the glow's brightest (4.5:1 or more).
 struct VoiceGlow<S: Shape>: View {
     var shape: S
     var levels: [CGFloat]
-    var body: some View { BottomGlow(shape: shape, level: levels.last ?? 0.12) }
+    var body: some View { BottomGlow(shape: shape, level: levels.last ?? 0.12, textBand: Self.barText) }
+
+    /// The 17 pt line centred in the 56 pt bar (HUDView.input) runs from about 18 to 38 pt.
+    static var barText: VoiceGlowTextBand { VoiceGlowTextBand(top: 18, bottom: 38, maxDim: 0.9) }
 }
