@@ -31,6 +31,7 @@ public sealed class VoiceKeyMonitor : IDisposable
     const int WM_XBUTTONUP = 0x020C;
     const int WM_MOUSEHWHEEL = 0x020E;
     const uint LLKHF_INJECTED = 0x10;
+    const uint VK_ESCAPE = 0x1B;
     const uint INPUT_KEYBOARD = 1;
     const uint KEYEVENTF_KEYUP = 0x0002;
     const ushort VK_MENU_MASK = 0xE8; // unassigned VK used to cancel SC_KEYMENU on solo Alt release
@@ -80,6 +81,8 @@ public sealed class VoiceKeyMonitor : IDisposable
     public event Action? HoldStarted;
     public event Action? HoldEnded;
     public event Action? HoldAborted;
+    /// <summary>Esc went down anywhere (HudWindow.Escape.cs checks whether the bar was in front and missed it).</summary>
+    public event Action<long>? EscapePressed; // Environment.TickCount64 when the hook saw it, before the window did
 
     public VoiceKeyMonitor(DispatcherQueue dispatcher)
     {
@@ -124,6 +127,7 @@ public sealed class VoiceKeyMonitor : IDisposable
                 var msg = (int)wParam;
                 var isDown = msg is WM_KEYDOWN or WM_SYSKEYDOWN;
                 var isUp = msg is WM_KEYUP or WM_SYSKEYUP;
+                if (isDown && info.vkCode == VK_ESCAPE) { var at = Environment.TickCount64; dispatcher.TryEnqueue(() => EscapePressed?.Invoke(at)); }
                 if (isDown || isUp)
                 {
                     var extMod = isDown && info.vkCode == state.TargetVk && AnyOtherModifierDown(state.TargetVk);

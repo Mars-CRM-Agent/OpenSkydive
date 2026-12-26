@@ -96,6 +96,7 @@ public sealed partial class HudWindow : IDisposable
         WatchPlace();
         voiceKey = new VoiceKeyMonitor(window.DispatcherQueue);
         WatchVoiceKey();
+        WatchEscape();
 
         Model.StepReceived += (id, agent, pt, line) =>
         {
@@ -235,8 +236,6 @@ public sealed partial class HudWindow : IDisposable
         var (wPx, hPx) = TargetPixelSize();
         backdrop.SetShapes(HudGlass.Shapes(scaleHost, root.RasterizationScale), new System.Numerics.Vector2(wPx, hPx), root.RasterizationScale);
     }
-
-    void HandleEscape() { if (Model.IsBusy) Model.Stop(); else Hide(); }
 
     (int X, int Y, int W, int H) BarFramePx()
     {
