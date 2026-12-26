@@ -126,6 +126,18 @@
     <xhtml:link rel="alternate" hreflang="zh-TW" href="https://openskydive.bot/zh-TW/wiki.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/wiki.html"/>
   </url>
+  <url>
+    <loc>https://openskydive.bot/privacy.html</loc><lastmod>2026-12-26</lastmod><priority>0.5</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/privacy.html"/>
+  </url>
+  <url>
+    <loc>https://openskydive.bot/zh-CN/privacy.html</loc><lastmod>2026-12-26</lastmod><priority>0.5</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://openskydive.bot/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/privacy.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://openskydive.bot/privacy.html"/>
+  </url>
   <url><loc>https://openskydive.bot/llms.txt</loc><lastmod>2026-12-17</lastmod><priority>0.3</priority></url>
   <!-- everyday:start (bench/site-everyday.js) -->
   <url>

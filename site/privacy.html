@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Privacy Policy · OpenSkydive</title>
+  <meta name="description" content="OpenSkydive Privacy Policy: what data the Mac app, Windows app and openskydive.bot handle, where it goes, how long it is kept and how to delete it.">
+  <link rel="canonical" href="https://openskydive.bot/privacy.html">
+  <link rel="alternate" hreflang="en" href="https://openskydive.bot/privacy.html">
+  <link rel="alternate" hreflang="zh-CN" href="https://openskydive.bot/zh-CN/privacy.html">
+  <link rel="alternate" hreflang="x-default" href="https://openskydive.bot/privacy.html">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="zh_CN">
+  <meta property="og:title" content="OpenSkydive Privacy Policy">
+  <meta property="og:description" content="What data OpenSkydive handles, where it goes, how long it is kept and how to delete it.">
+  <meta property="og:image" content="https://openskydive.bot/assets/openskydive-512.png">
+  <meta property="og:url" content="https://openskydive.bot/privacy.html">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/png" href="assets/favicon-64.png">
+  <link rel="apple-touch-icon" href="assets/openskydive-512.png">
+  <script>
+    try {
+      const pick = localStorage.getItem('lang') || (/bot|crawl|spider|slurp|facebookexternalhit|preview/i.test(navigator.userAgent) ? 'en'
+        : (navigator.languages || [navigator.language]).map((l) => (/^zh\b.*-(tw|hk|mo|hant)\b/i.test(l) ? 'zh-TW' : /^zh\b/i.test(l) ? 'zh-CN' : /^en\b/i.test(l) ? 'en' : '')).find(Boolean));
+      const alt = pick && pick !== 'en' && document.querySelector('link[rel="alternate"][hreflang="' + pick + '"]');
+      if (alt) { document.documentElement.style.visibility = 'hidden'; location.replace(new URL(alt.href).pathname + location.search + location.hash); }
+    } catch (e) {}
+  </script>
+  <script>
+    try { const t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="nav.css">
+  <style>
+    .policy-hero { padding-top: 72px; }
+    .policy-section { padding-top: 48px; }
+    .policy-section h2 { font-size: clamp(22px, 2.8vw, 28px); max-width: 780px; }
+    .policy-section h3 { margin-top: 28px; font-size: 18px; }
+    .policy-section p, .policy-section ul { max-width: 780px; color: var(--muted); }
+    .policy-section ul { margin: 12px 0 0; padding-left: 20px; }
+    .policy-section li { margin-top: 8px; }
+    .policy-section li ul { margin-top: 6px; }
+    .policy-table-wrap { margin-top: 18px; overflow-x: auto; max-width: 900px; }
+    .policy-table { margin-top: 0; font-size: 14px; }
+    .policy-table th, .policy-table td { text-align: left; padding: 10px 12px; vertical-align: top; }
+    .policy-table td:first-child, .policy-table th:first-child { color: var(--text); font-weight: 600; padding-left: 0; }
+    .policy-table tbody td:nth-child(2) { color: var(--muted); font-weight: 400; }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-row">
+      <a class="brand" href="./"><img src="assets/openskydive-512.png" alt="" width="28" height="28"><span>OpenSkydive</span></a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="./#how">How it works</a>
+        <a href="./#start">Get started</a>
+        <a href="wiki.html">Wiki</a>
+        <a href="benchmarks.html">Benchmarks</a>
+        <a href="context-hub.html">Context hub</a>
+        <a href="pricing.html">Pricing</a>
+      </nav>
+      <div class="nav-actions">
+        <details class="lang">
+          <summary aria-label="Language: English" title="Language: English"><span class="lang-code">EN</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <ul><li><a href="/privacy.html" hreflang="en" lang="en" aria-current="true">English</a></li>
+            <li><a href="/zh-CN/privacy.html" hreflang="zh-CN" lang="zh-CN">简体中文</a></li></ul>
+        </details>
+        <a class="nav-icon" href="https://github.com/Mars-CRM-Agent/OpenSkydive" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+        <a class="nav-cta" href="https://openskydive.bot/console/usage">Console</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="wrap policy-hero">
+      <p class="eyebrow">Privacy Policy</p>
+      <h1>OpenSkydive Privacy Policy</h1>
+      <p class="lede">Effective date: December 26, 2026</p></section>
+    <section id="s1" class="wrap policy-section">
+      <h2>1. Who we are</h2>
+      <p>OpenSkydive is a computer assistant. It has a Mac app, a Windows app and the website openskydive.bot.</p>
+      <p>OpenSkydive is operated by Hangzhou Mars Coordinate Technology Ltd, a company registered in Wyoming, USA, at 30 N Gould St Ste R, Sheridan, WY 82801, USA. In mainland China, it is operated by Hangzhou Mars Coordinate Technology Co., Ltd. (杭州火星坐标科技有限公司), registered in Qiantang District, Hangzhou, Zhejiang, mainland China. "We" in this policy means these operators.</p>
+      <p>An OpenSkydive account is a MarsDataAI account. MarsDataAI servers provide accounts, payments and cloud features.</p>
+      <p>Contact: <a href="mailto:support@marsdata.ai">support@marsdata.ai</a></p></section>
+    <section id="s2" class="wrap policy-section">
+      <h2>2. The basics</h2>
+      <ul><li>OpenSkydive runs on your computer. It looks at the screen, clicks and types for you.</li>
+        <li>A model must read your screen, voice and instructions. The data goes to wherever that model runs.</li>
+        <li>You choose the model: our hosted models, your own key, a local model, or an agent you connect (such as Claude Code or Antigravity).</li>
+        <li>You can use OpenSkydive without signing in. Signed out, it uses a hosted model with 200 free credits by default.</li>
+        <li>We do not sell your personal information. When our servers handle model and speech requests, they do not keep your screen, voice or instruction content, and we do not train models on it. The exceptions are what you choose to upload: cloud long-term memory (see 3.6) and diagnostic logs (see section 8). Whether a third-party model provider uses data for training is governed by that provider's own terms.</li></ul></section>
+    <section id="s3" class="wrap policy-section">
+      <h2>3. What we handle</h2>
+      <h3>3.1 Screen content and screenshots</h3>
+      <ul><li>Normally, OpenSkydive reads only the app window you ask it to work in, and takes pictures of that window.</li>
+        <li>Two features capture the whole screen:
+          <ul><li>"Point shots": when you say "mark this" or "here", or you turned on click marks. It captures the whole display under the pointer.</li>
+            <li>Screen board: when it writes or draws on the screen, the model sees the whole display your front window is on.</li></ul>
+        </li>
+        <li>Each picture is shrunk and sent to the model in use. Pictures stay only in memory and temporary files, deleted after use.</li>
+        <li>Local run traces do not keep screenshots.</li>
+        <li>Point shots are saved on your computer until you delete them. The marking switches are off by default. Password manager windows are blacked out first.</li>
+        <li>Live video mode keeps sending the window to the live model: at most 1 frame per second to Gemini Live, at most 2 to Doubao.</li></ul>
+      <h3>3.2 Voice and transcripts</h3>
+      <ul><li>You choose how speech is recognised:
+          <ul><li>System recognition (Apple or Microsoft). On a Mac that can recognise on the device, it stays on the device. Windows dictation needs the system's "Online speech recognition" turned on.</li>
+            <li>A local model. Audio stays on your computer.</li>
+            <li>Mars Voice. While you speak, audio goes to our server and on to a speech provider (Volcengine for Mandarin, with Google as the backup if it fails; Google for other languages). Our server does not store audio.</li>
+            <li>Your own Doubao token. Audio goes straight to Volcengine.</li></ul>
+        </li>
+        <li>"Realtime audio" is off by default. When on, microphone audio goes straight to Google with your own Gemini key.</li>
+        <li>A model first checks the recognised words: were they meant for OpenSkydive? The model that checks:
+          <ul><li>With a regular model: your memory model, or else the current planner.</li>
+            <li>With a live model (Mars-Live, or a live service on your own key): when you are signed in, our hosted Mars-1.8 Ember, then Mars-2.0 Flare. So even with your own key, the words go to our server and on to Google. Signed out, your own regular model checks them.</li>
+            <li>The check also receives a little context: the start of the task in progress, of OpenSkydive's last reply and of what you said just before (at most 300 to 400 characters each).</li>
+            <li>With a live model, push-to-talk skips this check. Typed input always skips it.</li></ul>
+        </li>
+        <li>Words that pass the check are your instruction and are handled as in 3.3.</li>
+        <li>Read-aloud replies need a sign-in and a plan. The text goes to our server and on to a speech provider (Google, or Volcengine where no Gemini voice is offered or when a Gemini voice fails) to make speech. The server does not store the text. With your own Gemini key, the text goes straight to Google.</li></ul>
+      <h3>3.3 Typed instructions and conversation</h3>
+      <ul><li>Your instructions, the model's replies and the steps go to the model you chose.</li>
+        <li>They are also kept in local run traces (see 3.6).</li></ul>
+      <h3>3.4 Files</h3>
+      <ul><li>OpenSkydive has no file-upload feature.</li>
+        <li>When you ask it to work with files, it can list, rename and read files (such as PDFs) in your home folder. What it reads goes to the model you chose.</li></ul>
+      <h3>3.5 Accessibility data</h3>
+      <ul><li>OpenSkydive uses the system's accessibility features to read buttons, text and fields in a window.</li>
+        <li>This goes to the model you chose, together with screenshots.</li>
+        <li>The usage log contains no accessibility data.</li>
+        <li>Full accessibility content is not written to the local service log or included in diagnostic logs. But an error message can carry a little window text (see 3.6 and section 8).</li></ul>
+      <h3>3.6 Local records and memory</h3>
+      <p>These stay on your computer and are not uploaded on their own:</p>
+      <ul><li>Run traces: your instructions, model replies and steps. Kept 30 days, at most 200 MB in total. You can turn them off in the settings file.</li>
+        <li>Service log: which tools ran, in which app, how long, and errors. It can contain the first 40 characters of an instruction, and raw error messages from a model or app (which can name a window title or on-screen text). It has no automatic clean-up today.</li>
+        <li>Memory: preferences and recent tasks OpenSkydive learned. Settings can clear it in one step.</li>
+        <li>Point shots: see 3.1.</li>
+        <li>API keys you paste are stored in the system Keychain (Credential Manager on Windows).</li>
+        <li>Your sign-in token is in a file that only your system user can read.</li></ul>
+      <p>Cloud long-term memory is off by default. When on, only two kinds of short lines are uploaded: things you said, and finished tasks. You can delete each one.</p>
+      <h3>3.7 Passwords</h3>
+      <ul><li>The AI never types into a password field.</li>
+        <li>When you save a password in the system Keychain (Credential Manager on Windows), OpenSkydive can fill it in for you. The system asks for your permission first.</li>
+        <li>A password never goes to a model, and never into logs or run traces.</li></ul></section>
+    <section id="s4" class="wrap policy-section">
+      <h2>4. Where data goes in each mode</h2>
+      <div class="policy-table-wrap"><table class="chart-table policy-table">
+          <thead><tr><th>Mode</th><th>Screen, accessibility data and instructions go to</th><th>Notes</th></tr></thead>
+          <tbody><tr><td>Hosted models (default)</td><td>Our server, then Google (Gemini)</td><td>The server records the model, usage and charges. It does not keep instructions or screenshots.</td></tr>
+            <tr><td>Your own key</td><td>The provider you chose, sent straight from your computer</td><td>That provider's own policy applies</td></tr>
+            <tr><td>Local model</td><td>Nowhere: they stay on your computer</td><td>See "Exceptions"</td></tr>
+            <tr><td>Live video</td><td>Mars-Live: our server, then Google. Your own key: straight to Google (Gemini Live) or Volcengine (Doubao)</td><td>1–2 frames per second at most</td></tr>
+            <tr><td>Connected agent</td><td>Your agent (such as Claude Code or Antigravity) and its model provider</td><td>See "Exceptions"</td></tr></tbody>
+        </table></div>
+      <p>Exceptions:</p>
+      <ul><li>If the local vision model cannot be reached, and you are signed in with a plan or free credits, the pointing screenshot goes to a hosted model instead.</li>
+        <li>If your own or local model fails for an unknown reason and "Use the hosted model" is on, the task moves to a hosted model. You can turn this switch off.</li>
+        <li>With a live model, recognised speech first goes to a hosted model for the check in 3.2.</li>
+        <li>With a connected agent, OpenSkydive still uses its built-in model (by default a hosted model) to write a short summary of the conversation. The summary has no images and no accessibility tree, but can hold a few values it read.</li></ul></section>
+    <section id="s5" class="wrap policy-section">
+      <h2>5. Providers that receive data</h2>
+      <div class="policy-table-wrap"><table class="chart-table policy-table">
+          <thead><tr><th>Provider</th><th>What</th><th>When</th></tr></thead>
+          <tbody><tr><td>Google (Gemini, through Vertex AI and AI Studio)</td><td>Instructions, screenshots, accessibility data; words for the voice check; live video and audio; read-aloud text; Mars Voice audio other than Mandarin, and Mandarin audio when Volcengine fails</td><td>Hosted models, Mars-Live, realtime audio, read-aloud, Mars Voice</td></tr>
+            <tr><td>Volcengine (Doubao)</td><td>Audio; live video and audio; read-aloud text</td><td>Mandarin Mars Voice; your own Doubao token or live service; read-aloud where no Gemini voice is offered or when a Gemini voice fails</td></tr>
+            <tr><td>The model provider you choose</td><td>Instructions, screenshots, accessibility data</td><td>When you use your own key</td></tr>
+            <tr><td>Apple, Microsoft</td><td>Audio (depending on system settings)</td><td>System speech recognition</td></tr>
+            <tr><td>Stripe, Alipay, WeChat Pay</td><td>Payment details; Stripe also gets your account email</td><td>When you buy a plan</td></tr>
+            <tr><td>Intercom</td><td>Support chat; your account ID and email</td><td>When you open support chat</td></tr>
+            <tr><td>PostHog</td><td>Website page views and clicks</td><td>When you visit openskydive.bot</td></tr>
+            <tr><td>Google Cloud, Supabase</td><td>Storage of account and service data, and sign-in</td><td>Always</td></tr></tbody>
+        </table></div>
+    </section>
+    <section id="s6" class="wrap policy-section">
+      <h2>6. Account and payment</h2>
+      <ul><li>You sign in to a MarsDataAI account on the website: email, phone, password, Google, Apple or WeChat.</li>
+        <li>We keep: account ID, email or phone number, connected device names, and connection and last-use times.</li>
+        <li>The device name is your computer's name, up to 60 characters.</li>
+        <li>We record the channel that first brought you to our website (such as campaign tags and the referring site), to learn how our promotion works.</li>
+        <li>Stripe, Alipay or WeChat Pay process payments. We do not keep card numbers. We keep orders: plan, currency, amount, status, payment reference and time.</li></ul></section>
+    <section id="s7" class="wrap policy-section">
+      <h2>7. Usage log</h2>
+      <ul><li>When you are signed in, the usage log is on by default.</li>
+        <li>It records: the kind of action, how long it took, whether it worked, an error code, the identifier of the app acted on, the model used, plus app version, OS version, processor type and language.</li>
+        <li>It never records: your instructions, model replies, error text, screen content, screenshots, accessibility data, file names or paths. Errors become a code on your computer, and the text is dropped.</li>
+        <li>Nothing is uploaded while signed out. A few install events wait on your computer and are sent after you sign in.</li>
+        <li>To turn it off: Settings › Account › Troubleshooting › turn off "Share usage log". Turning it off deletes records still waiting on your computer.</li>
+        <li>We keep it 400 days.</li></ul></section>
+    <section id="s8" class="wrap policy-section">
+      <h2>8. Diagnostic logs</h2>
+      <ul><li>Uploaded only when you click "Send Diagnostic Logs". First you see every file and its size, and you confirm. Never sent automatically.</li>
+        <li>Contents: the end of the service log (2 MB signed in, 512 KB signed out), recent crash files, the self-check result, system details (version, OS, install ID) and any note you write.</li>
+        <li>The service log can contain the first 40 characters of an instruction and error messages with window text (see 3.6).</li>
+        <li>Removed before upload: API keys and tokens, password-like fields, email addresses, computer name, system user name and home folder paths. The instruction fragments and error messages above are not removed.</li>
+        <li>No screenshots and no accessibility tree.</li>
+        <li>Signed in: the log is linked to your account. You can view and delete it in the web console. It is deleted automatically 90 days after upload.</li>
+        <li>Signed out: the log is linked only to an install ID, not to an account. It is deleted automatically 90 days after upload.</li></ul></section>
+    <section id="s9" class="wrap policy-section">
+      <h2>9. Install token and network address</h2>
+      <ul><li>When you are not signed in, the app asks our server for an install token. It is used for free credits and for sending logs while signed out.</li>
+        <li>The request for free credits sends your computer name (up to 60 characters). The request for sending logs does not.</li>
+        <li>The server keeps a hash of the token, the computer name, credit use, and a hash of your network address.</li>
+        <li>The network address hash is used only to limit requests and uploads per network per day. We keep only the hash, not the raw address.</li></ul></section>
+    <section id="s10" class="wrap policy-section">
+      <h2>10. Support chat</h2>
+      <ul><li>The app and the website include Intercom support chat.</li>
+        <li>The website loads Intercom after the page loads, regardless of Do Not Track or Global Privacy Control settings. Intercom sets first-party cookies in your browser (visitor, device and session identifiers) to recognise returning visitors, keep your chat across pages and prevent abuse.</li>
+        <li>When you are signed in, the app gives Intercom your account ID and a signed token that contains your email.</li>
+        <li>Intercom keeps what you write in the chat.</li>
+        <li>When you delete your account, we delete your Intercom contact.</li></ul></section>
+    <section id="s11" class="wrap policy-section">
+      <h2>11. Website analytics</h2>
+      <ul><li>openskydive.bot uses PostHog to count page views and clicks such as downloads.</li>
+        <li>PostHog sets no cookies. Its identifier lives only in the current browser tab and ends when you close it.</li>
+        <li>It does not capture what you type on the page, does not record the screen, and masks page text.</li>
+        <li>It does not run when your browser sends Do Not Track or Global Privacy Control.</li>
+        <li>Website analytics share one analytics project with our console, to match visit channels with later sign-ups.</li>
+        <li>The site remembers your theme, language and currency in your browser.</li></ul></section>
+    <section id="s12" class="wrap policy-section">
+      <h2>12. Retention and deletion</h2>
+      <div class="policy-table-wrap"><table class="chart-table policy-table">
+          <thead><tr><th>Data</th><th>Kept for</th><th>How to delete</th></tr></thead>
+          <tbody><tr><td>Local run traces</td><td>30 days or 200 MB</td><td>Automatic; or delete the local data folder</td></tr>
+            <tr><td>Local service log</td><td>No automatic clean-up today</td><td>Delete the local log folder</td></tr>
+            <tr><td>Local memory</td><td>Until you clear it</td><td>Clear it in Settings</td></tr>
+            <tr><td>Point shots</td><td>Until you delete them</td><td>Delete the shots folder</td></tr>
+            <tr><td>Usage log</td><td>400 days</td><td>Turn the switch off; "Delete my data"</td></tr>
+            <tr><td>Diagnostic logs (signed in)</td><td>90 days</td><td>Automatic; delete each in the console; "Delete my data"</td></tr>
+            <tr><td>Diagnostic logs (signed out)</td><td>90 days</td><td>Automatic</td></tr>
+            <tr><td>Cloud long-term memory</td><td>Until you delete it</td><td>Delete each note; "Delete my data"</td></tr>
+            <tr><td>Install token record</td><td>No automatic deletion today</td><td>Email support@marsdata.ai to ask for deletion</td></tr>
+            <tr><td>Account, devices</td><td>Until you delete the account</td><td>Delete the account</td></tr>
+            <tr><td>Orders</td><td>Kept as required for billing and legal records</td><td>Unlinked from your account when you delete it</td></tr>
+            <tr><td>Hosted model, Mars Voice and read-aloud content</td><td>Not kept</td><td>—</td></tr></tbody>
+        </table></div>
+      <ul><li>"Delete my data" in the app deletes at once: memory, skills, diagnostic logs, usage log, notices, usage records and device connections. Your account, orders, current plan and the marker that you have used the free trial stay.</li>
+        <li>"Delete account" needs a verification code. The account is fully deleted after a 7-day cooling-off period. Signing in during that period cancels it. After deletion, account data in our internal analytics copy is also deleted within an hour.</li></ul></section>
+    <section id="s13" class="wrap policy-section">
+      <h2>13. Your rights</h2>
+      <ul><li>You can see, correct and delete your data, withdraw consent and turn off the usage log.</li>
+        <li>There is no self-service export today. You can email <a href="mailto:support@marsdata.ai">support@marsdata.ai</a> to request a copy of your data.</li>
+        <li>Contact <a href="mailto:support@marsdata.ai">support@marsdata.ai</a>. We reply within 15 business days.</li></ul></section>
+    <section id="s14" class="wrap policy-section">
+      <h2>14. Children</h2>
+      <p>OpenSkydive is not meant for children under 14. We do not knowingly collect children's personal information. If we find it, we delete it.</p></section>
+    <section id="s15" class="wrap policy-section">
+      <h2>15. International transfer</h2>
+      <ul><li>Account and service data are stored on Google Cloud in Singapore.</li>
+        <li>Model and speech requests go to the providers in section 5 and may be processed in the United States or elsewhere.</li>
+        <li>PostHog processes website analytics in the United States.</li></ul></section>
+    <section id="s16" class="wrap policy-section">
+      <h2>16. Changes to this policy</h2>
+      <p>We may update this policy. We announce major changes in the app or on the website in advance. The effective date is at the top of the page.</p></section>
+  </main>
+
+  <footer class="wrap">
+    <div class="foot-row">
+      <span><img src="assets/openskydive-512.png" alt="" width="20" height="20"> OpenSkydive · MIT licensed</span>
+      <a href="privacy.html" aria-current="page">Privacy Policy</a>
+      <a href="https://github.com/Mars-CRM-Agent/OpenSkydive">GitHub</a>
+    </div>
+    <p class="fine">OpenSkydive is an independent open-source project. It is not affiliated with, endorsed by or
+      connected to OpenAI or any client named on this page; their names identify compatible software only.</p>
+  </footer>
+  <script src="theme.js"></script>
+  <script src="analytics.js"></script>
+  <script src="nav.js"></script>
+  <script src="support.js"></script>
+</body>
+</html>
