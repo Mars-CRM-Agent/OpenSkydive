@@ -111,7 +111,9 @@ function figureRooms(figs, room, s, k) {
   const each = { w: side ? (room.w - gap * (n - 1)) / n : room.w, h: side ? room.h : (room.h - gap * (n - 1)) / n };
   if (need.some((q) => q.minW > each.w || q.minH > each.h)) return null;
   const rooms = need.map((q, i) => ({ x: room.x + (side ? i * (each.w + gap) : 0), y: room.y + (side ? 0 : i * (each.h + gap)), w: Math.min(each.w, q.maxW), h: Math.min(each.h, q.maxH) }));
-  return { rooms, good: Math.min(...need.map((q, i) => Math.sqrt(Math.min(1, rooms[i].w / q.w) * Math.min(1, rooms[i].h / q.h)))) };
+  // An upright path is read by its height: at 130 of 330 its places stood on each other under a wide working (macOS, 2026-12-27).
+  const part = (q, i) => { const w = Math.min(1, rooms[i].w / q.w), h = Math.min(1, rooms[i].h / q.h); return ["up", "down"].includes(figs[i].it.dir) ? Math.sqrt(w) * h : Math.sqrt(w * h); };
+  return { rooms, good: Math.min(...need.map(part)) };
 }
 
 /** The best division of one free area: {size, small, words, at, rooms, score}, or null when it does not hold everything. */

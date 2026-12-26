@@ -31,7 +31,7 @@ import { figureFault, placesByName, plainNames } from "./figure-truth.js";
 import { drawnByHand, figureMissing, forceArrows, graphFromHand, pictureValues, resultMissing, trackFromHand, workingMissing } from "./hand-drawn.js";
 import { trackFromTimes } from "./hand-path.js";
 import { starOf } from "./star.js";
-import { placeFromHand, placeMissing, stretchFromWorking } from "./asked-place.js";
+import { graphMissing, placeFromHand, placeMissing, stretchFromWorking } from "./asked-place.js";
 import { layOut, taken, pageRules } from "./lay-out.js";
 import { bareAnswers, choiceAnswers, unanswered } from "./choice-answer.js";
 import { wrongSums } from "./sums.js";
@@ -91,12 +91,12 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   args.items = plainNames(placesByName(around(marks.items)), { said: state?.said, words });
   const hand = handGraph(args.items);
   if (hand) return `error: nothing was drawn: ${hand}`;
-  const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0, said: state?.said, drawn: !!state?.last?.drawn });
+  const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0, said: state?.said, drawn: !!state?.last?.drawn }) || graphMissing(args.items, words);
   const open = !byHand && look?.grid && !(mem.refused > 0) ? [unanswered(args.items, words, { said: state?.said }), figureMissing(args.items, state?.said) || placeMissing(args.items, words), workingMissing(args.items, state?.said, !!state?.last?.drawn), pictureValues(args.items, words) || figureFault(args.items), wrongSums(args.items), resultMissing(args.items, words, state?.said)].filter(Boolean).join(" Also, ") : ""; // all at once: it goes back once
   if (open) { mem.refused = 1; return refuse({ error: `error: nothing was drawn: ${open}` }); }
   if (byHand) { mem.refused = (mem.refused ?? 0) + 1; return refuse({ error: `error: nothing was drawn: ${byHand}` }); }
   const graph = graphNotes(args.items);
-  if (mem.refused > 1 && drawnByHand(args.items, { back: true, said: state?.said, drawn: !!state?.last?.drawn })) graph.push("the figure asked for is missing or has no values: say in your reply that it is not finished"); // sent back twice already
+  if (mem.refused > 1 && (drawnByHand(args.items, { back: true, said: state?.said, drawn: !!state?.last?.drawn }) || graphMissing(args.items, words))) graph.push("the figure asked for is missing or has no values: say in your reply that it is not finished"); // sent back twice already
   const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, toSize, grid: look?.grid, window: look?.windowImg });
   // A circled choice gets its letter in the question's empty brackets when the planner left them empty (snap-bracket.js).
   if (look) snap.items = letterForCircles(snap.items, words ? readingOrder(words.filter((l) => l.tokens?.length)) : null, look.grid, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, toSize });

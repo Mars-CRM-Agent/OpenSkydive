@@ -21,7 +21,7 @@ export function breakCost(cs, i) {
   if (/[(（「“[]/.test(last)) return null;
   // A name of Chinese words before its equals sign stays whole: "AC的长 =".
   if (CJK.test(next) && CJK.test(before) && /^[\u4e00-\u9fff]{1,5}\s*[=≈]/.test(cs.slice(i).join(""))) return 1;
-  const formula = !CJK.test(next) && /^[^，。；、,;\u2e80-\u9fff]*[=≈]/.test(cs.slice(i).join(""));
+  const formula = !CJK.test(next) && /^(?:[A-Za-z][\u4e00-\u9fff]{1,2}(?=\s*[=≈])|[^，。；、,;\u2e80-\u9fff])*[=≈]/.test(cs.slice(i).join("")) /* "F合 =" too */;
   if (CJK.test(before) || (spaced && CJK.test(last))) return formula ? 0.2 : CJK.test(next) ? 0.45 : 0.6;
   if (CJK.test(next)) return /\d/.test(last) ? 0.9 : spaced ? 0.35 : 0.6; // "3 小时"
   return spaced ? 1.3 : null; // between the parts of a formula, "20 ×" and "4"
@@ -60,13 +60,17 @@ function sentence(l, s, w) {
   return cut;
 }
 
+const WORDS = new Intl.Segmenter("zh", { granularity: "word" });
+/** The places inside a word of Chinese: "根" / "据牛顿第二定律" cost no more than any other break, and the first one won (macOS, 2026-12-27). */
+const inWords = (l) => { const at = new Set(); for (const { segment, index } of WORDS.segment(l)) if (CJK.test(segment)) for (let i = 1; i < segment.length; i++) at.add(index + i); return at; };
+
 /** {lines, broken} of a line at size s in width w. broken: what its breaks cost the reader. */
 export function setLine(l, s, w) {
   if (textWidth(l, s) <= w) return { lines: [l], broken: 0 };
   if (!/[=≈]/.test(l)) { const cut = sentence(l, s, w); return { lines: cut, broken: (cut.length - 1) * 0.25 }; }
   const cs = [...l], n = cs.length, sum = [0], room = w / s;
   for (const c of cs) sum.push(sum.at(-1) + textWidth(c, 1));
-  const at = [0]; const cost = { 0: 0 };
+  const at = [0], cost = { 0: 0 }, inside = [...l].length === l.length ? inWords(l) : new Set();
   for (let i = 1; i < n; i++) { const c = breakCost(cs, i); if (c != null) { at.push(i); cost[i] = c; } }
   at.push(n);
   // The fewest and least costly breaks whose rows all fit.
@@ -76,7 +80,7 @@ export function setLine(l, s, w) {
     let e = j;
     while (e > i && /\s/.test(cs[e - 1])) e--;
     if (!best[i] || sum[e] - sum[i] > room) continue;
-    const c = best[i].c + (i ? cost[i] + 0.3 : 0);
+    const c = best[i].c + (i ? cost[i] + 0.3 + (inside.has(i) ? 0.3 : 0) : 0) + (cost[j] === 0.45 ? 0.15 * (1 - (sum[e] - sum[i]) / room) : 0); // between two characters a full row before a short one
     if (!best[j] || c < best[j].c - 1e-9) best[j] = { c, from: i };
   }
   if (!best[n]) { const cut = wrapLines([l], s, w); return { lines: cut, broken: cut.length - 1 }; }

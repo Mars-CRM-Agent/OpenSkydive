@@ -101,6 +101,8 @@ test("a line with a formula breaks after a comma, before the formula or before a
   assert.deepEqual(setLine("4. 利用公式 v = v0 − gt 计算任意时刻的速度。", 1, 12).lines, ["4. 利用公式", "v = v0 − gt", "计算任意时刻的速度。"]);
   assert.deepEqual(setLine("4. 距离: h = 1/2 × 10 × 3² = 45m", 1, 14).lines[0], "4. 距离:");
   assert.deepEqual(setLine("4. AC的长 = |1 − (−3)| = 4", 1, 9).lines[0], "4. AC的长");
+  assert.deepEqual(setLine("根据牛顿第二定律 F合 = ma，", 1, 11).lines, ["根据牛顿第二定律", "F合 = ma，"]);
+  assert.deepEqual(setLine("根据牛顿第二定律求出木箱的加速度为 a = 3", 1, 7.4).lines.slice(0, 2), ["根据牛顿第二", "定律求出木箱的"], "full rows, no word broken");
 });
 
 test("white asked for on a white page is the usual blue, on a dark page it stays white", () => {

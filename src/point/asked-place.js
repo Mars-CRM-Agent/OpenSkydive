@@ -32,16 +32,28 @@ const WAY = /(?<![\d.])(\d+(?:\.\d+)?)\s*(?:km|cm|mm|m|米)?\s*[-−–]\s*(\d+(
 const APART = /(?<![a-z])[hsxy][₀-₉]+ₛ?\s*[-−–]\s*[hsxy][₀-₉]+ₛ?\s*=\s*(\d+(?:\.\d+)?)\s*(km|cm|mm|m)(?![\w/²³])/gi;
 // "20 m" on the stretch from 20 to 45, "0 m" on the one before: each had the place it starts from (macOS, 2026-12-27).
 // And "3s (25m)" on the stop at 45, the way of the stretch before it.
-function trueLengths(t) {
+// A stretch says how long it is: one of 25 m was called "h₃", which the working has as 45 m, and one had no number (macOS, 2026-12-27).
+function measured(s, t, said) {
+  const l = Number(Math.abs(s.to - s.from).toFixed(6)), name = mathText(String(s.label ?? "")).trim().replace(/\s*=$/, "");
+  if (!["up", "down"].includes(t.dir) || !/^(?:km|cm|mm|m)$/.test(t.unit ?? "") || !name || !fin(l) || new RegExp(`(?<![\\d.])${l}(?!\\d|\\.\\d)\\s*\\S`).test(name) || /\d\s*(?:km|cm|mm|m)(?![a-z/²³])/i.test(name)) return s;
+  const value = `${l} ${t.unit}`, other = /^[\p{L}Δ][\p{L}]?[₀-₉]*$/u.test(name) && !/[\u4e00-\u9fff]/.test(name);
+  if (/^\d/.test(name) && Number(name) === l) return { ...s, label: value };
+  if (!other) return { ...s, label: `${name} ${value}` };
+  const has = [...said.matchAll(/(?<![\p{L}Δ])([\p{L}Δ]{1,2}[₀-₉]*)\s*=(?:[^\n，。；,;]*=)?\s*(\d+(?:\.\d+)?)/gu)].filter((m) => m[1] === name).map((m) => Number(m[2]));
+  return { ...s, label: has.length && !has.includes(l) ? value : `${name} = ${value}` };
+}
+
+function trueLengths(t, said = "") {
   const len = /^\s*(\d+(?:\.\d+)?)\s*(km|cm|mm|m)\s*$/, one = (s) => { const m = len.exec(mathText(String(s.label ?? ""))), l = Math.abs(s.to - s.from), v = Number(m?.[1]); return m && (!t.unit || t.unit === m[2]) && v !== l && (v === s.from || v === s.to) ? { ...s, label: `${Number(l.toFixed(6))} ${m[2]}` } : s; };
   const stops = t.stops.map((s, i) => { const m = /^(.*\S)\s*[(（]\s*(\d+(?:\.\d+)?)\s*(?:km|cm|mm|m)\s*[)）]\s*$/.exec(mathText(String(s.label ?? ""))); return i && m && t.unit && Number(m[2]) !== s.at && Math.abs(s.at - t.stops[i - 1].at - Number(m[2])) < 1e-9 ? { ...s, label: m[1] } : s; });
-  const spans = (t.spans ?? []).map(one);
+  const spans = (t.spans ?? []).map(one).map((s) => measured(s, t, said));
   return stops.every((q, i) => q === t.stops[i]) && spans.every((p, i) => p === t.spans[i]) ? t : { ...t, stops, spans };
 }
 
 /** A fall or a throw without a stretch gets the one its working ends with: what the question asks for was on none of three figures (macOS, 2026-12-27). */
 export function stretchFromWorking(raw) {
-  const items = Array.isArray(raw) ? raw.map((it) => (it?.type === "track" && isData(it) ? trueLengths(it) : it)) : raw;
+  const said = Array.isArray(raw) ? raw.filter((it) => !isData(it)).map(textOf).join("\n") : "";
+  const items = Array.isArray(raw) ? raw.map((it) => (it?.type === "track" && isData(it) ? trueLengths(it, said) : it)) : raw;
   const tracks = Array.isArray(items) ? items.filter(isData) : [], t = tracks[0];
   if (tracks.length !== 1 || t.type !== "track" || !["up", "down"].includes(t.dir) || t.spans?.length) return items;
   const at = (v) => v > 0 && t.stops.some((s) => s.at === v), rows = items.flatMap((it) => (isData(it) ? [] : [...textOf(it).matchAll(WAY)])).map((m) => [Number(m[1]), Number(m[2]), Number(m[3]), m[4]]);
@@ -55,6 +67,15 @@ function pairApart(items, t) {
   if (!m || (t.unit && t.unit !== m[2])) return null;
   const pairs = ats.flatMap((a) => ats.filter((b) => a > b && Math.abs(a - b - c) < 1e-9).map((b) => [a, b]));
   return pairs.length === 1 ? [...pairs[0], c, m[2]] : null;
+}
+
+const PLOT = /[画畫作绘繪][^。；;！？!?]{0,30}?(?:图像|圖像|图象|圖象|图线|圖線|曲线图|曲線圖|折线图|折線圖|[-–—]\s*[a-z]\s*[图圖])|\b(?:draw|sketch|plot)\b[^.!?]{0,40}\bgraph\b/i, WHEN = /^\s*(?:t\s*=\s*)?\d+(?:\.\d+)?\s*(?:s|秒|min|分钟|分鐘|h|小时|小時)?\s*$/i;
+/** Why a level row of times alone goes back where the page asks for a graph, or "": it was the axis of the graph, and the run said done (macOS, 2026-12-27). */
+export function graphMissing(items, words) {
+  const data = Array.isArray(items) ? items.filter(isData) : [];
+  if (!data.length || !data.every((t) => t.type === "track" && t.dir === "right" && !t.spans?.length && t.stops.every((s) => WHEN.test(s.label || String(s.at)))) || !data.some((t) => t.stops.some((s) => /[a-z秒分时時]/i.test(s.label ?? "")))) return "";
+  const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("");
+  return PLOT.test(page) ? 'the page asks for a graph, and your track is only its axis of time: give one item {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...]} in the values of the two quantities instead of the track. Call mark_screen again with every item, the working too.' : "";
 }
 
 const MARK = /标(?:出|明|注出?)\s*([\u4e00-\u9fff]{1,7}点)(?=的位置|[。；;，,.]|$)|標(?:出|明|註出?)\s*([\u4e00-\u9fff]{1,7}點)(?=的位置|[。；;，,.]|$)/g, ANY = /^(?:原|各|两|兩|三|四|这|這|该|該|每个|每個|所有|以上|下列).?.?[点點]$/;

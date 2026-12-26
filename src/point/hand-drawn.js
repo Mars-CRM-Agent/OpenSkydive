@@ -23,7 +23,7 @@ const NAMED = /^\s*[^\d\s(（/=]{0,6}\s*[a-zA-Z]\s*[(（/]\s*[a-zA-Z℃°²³/%]
 const sameAxis = (name, t) => { const head = (v) => String(v).split(/[(（/]/)[0].trim().toLowerCase(); return head(name) === head(t); };
 // Two long strokes, one level and one upright, that meet or cross, with a slanting line between them: a graph's axes.
 function axesOf(list) {
-  const segs = list.map(seg).filter(Boolean), numbers = list.filter((it) => (it?.type ?? "text") === "text" && (NUMBER.test(String(it?.text ?? "")) || NAMED.test(String(it?.text ?? "")) || /^\s*(?:[xyO]|[(（]\s*[-−]?[\d.]+\s*[,，]\s*[-−]?[\d.]+\s*[)）])\s*$/.test(String(it?.text ?? "")))).length, level = segs.filter((s) => s.dx >= LONG && s.dy <= 4), upright = segs.filter((s) => s.dy >= LONG && s.dx <= 4);
+  const segs = list.map(seg).filter(Boolean), long = (s) => (s.it.type === "arrow" ? 45 : LONG), numbers = list.filter((it) => (it?.type ?? "text") === "text" && (NUMBER.test(String(it?.text ?? "")) || NAMED.test(String(it?.text ?? "")) || /^\s*(?:[xyO]|[(（]\s*[-−]?[\d.]+\s*[,，]\s*[-−]?[\d.]+\s*[)）])\s*$/.test(String(it?.text ?? "")))).length, level = segs.filter((s) => s.dx >= long(s) && s.dy <= 4), upright = segs.filter((s) => s.dy >= long(s) && s.dx <= 4); // an axis 70 high was none (macOS, 2026-12-27)
   for (const h of level) for (const v of upright) {
     if (h.it.type !== "arrow" && v.it.type !== "arrow" && numbers < 2) continue; // plain lines with numbers by them are axes too (macOS, 2026-12-27)
     const [x0, x1] = span(h, 0), [y0, y1] = span(v, 1), ox = v.a[0], oy = h.a[1];
@@ -172,8 +172,8 @@ export function drawnByHand(items, { back = false, said = "", drawn = false } = 
   // One bent line and no word on it, where a graph was asked for: the second call sent it again and the run said done (macOS, 2026-12-27).
   const strokes = list.filter((it) => ["line", "arrow", "polyline", "point", "rect"].includes(it?.type));
   if (back && ASKS.test(said) && strokes.length === 1 && strokes[0].type === "polyline" && strokes[0].points?.length > 2 && !strokes[0].closed && !strokes[0].label) return `your ${strokes[0].points.length}-point line is only places in the picture, without axes or values: ${GRAPH}`;
-  // Sent back for its figure, the working came alone and the run said done (macOS, 2026-12-27).
-  if (back && !drawn && ASKS.test(said) && list.every((it) => (it?.type ?? "text") === "text" || it.choice || (it.type === "circle" && it.text)) && list.some((it) => String(it?.text ?? "").split(/\n|\\n/).filter((l) => l.trim()).length >= 3)) return `the figure the user asked for is not among your items. ${FIGURES}`;
+  // Sent back for its figure, the working came alone, or with one arrow, and the run said done (macOS, 2026-12-27).
+  if (back && !drawn && figureMissing(list, said)) return `the figure the user asked for is not among your items. ${FIGURES}`;
   if (loose || (!back && axesOf(list))) return GRAPH;
   const rows = segs.filter((s) => Math.hypot(s.dx, s.dy) >= LONG && (s.dx <= 4 || s.dy <= 4)).some((s) => {
     const dots = list.filter((it) => (it?.type === "point" || (it?.type === "circle" && !it.text)) && pair([it.x, it.y]) && near([it.x, it.y], s, 14)).length;
@@ -197,7 +197,9 @@ export function figureMissing(items, said = "") {
   if (!Array.isArray(items) || !ASKS.test(said)) return "";
   if (axesAlone(items)) return 'your two tracks are only the axes of a graph, and its line is missing: give one item {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...]} in the values of the two quantities, without the tracks. Call mark_screen again with every item, the working too.';
   if (items.some((it) => FIGURE.includes(it?.type))) return "";
-  const strokes = items.filter((it) => ["line", "arrow", "polyline", "point", "circle", "rect"].includes(it?.type) && !it.text);
+  // One place given twice is one: an arrow, its start and the start again with its name passed for a throw (macOS, 2026-12-27).
+  const twice = (it, i) => it.type === "point" && items.some((o, j) => o?.type === "point" && Math.hypot(o.x - it.x, o.y - it.y) < 6 && (it.label ? !!o.label && j < i : !!o.label || j < i));
+  const strokes = items.filter((it, i) => ["line", "arrow", "polyline", "point", "circle", "rect"].includes(it?.type) && !it.text && !twice(it, i));
   // Arrows with nothing said by them are no figure either: a throw was two arrows and a dot (macOS, 2026-12-27).
   const said1 = items.filter((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").trim() && it.q == null && !it.choice && !/\n|\\n/.test(it.text) && [...it.text].length <= 24).length + strokes.filter((it) => it.label).length;
   if ((strokes.length > 2 && said1 > 1) || strokes.length > 8 || !items.some((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").split(/\n|\\n/).filter((l) => l.trim()).length >= 3)) return "";

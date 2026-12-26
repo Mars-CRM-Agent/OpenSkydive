@@ -15,7 +15,7 @@ function onPage(text, page) {
 }
 
 /**
- * The items without a small box round the answer's own letter and without a "1." that numbers nothing; beside a figure given as
+ * The items without a small box round the answer's own letter and without a "1." or "(1)" that numbers nothing; beside a figure given as
  * data, a line "under" a sentence that the page does not have is that sentence. words: the page's lines, null when unread.
  */
 export function strayItems(items, words) {
@@ -28,7 +28,7 @@ export function strayItems(items, words) {
     if (data && it?.type === "underline" && /^\s*(?:解答|答题|答題|作答|草稿)[区區]\s*$/.test(String(it.text ?? ""))) return false;
     if (it?.type === "rect" && !it.text && !it.label && it.w < 90 && it.h < 90 && letters.some((t) => t.x >= it.x && t.x <= it.x + it.w && t.y >= it.y && t.y <= it.y + it.h)) return false;
     return !(isText(it) && it.q == null && it.on !== "axes" && /^\s*\d{1,2}\s*[.．、]\s*$/.test(it.text));
-  }).map((it) => {
+  }).filter((it) => !(isText(it) && it.q != null && items.length > 2 && /^\s*[(（]\s*\d{1,2}\s*[)）]\s*$/.test(it.text) && bare(it.text) === bare(it.q))).map((it) => { // "(1)" as the answer to question (1)
     if (page == null || it?.type !== "underline" || !Array.isArray(it.from) || [...bare(it.text)].length < 8 || onPage(it.text, page) > 0.5) return it;
     return { type: "text", text: it.text, x: it.from[0], y: it.from[1], ...(it.color && { color: it.color }) };
   });

@@ -1,10 +1,10 @@
 // What a planner leaves beside its answer, axes given as tracks without a type, times given for places (macOS, 2026-12-27).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { stretchFromWorking } from "../src/point/asked-place.js";
+import { graphMissing, stretchFromWorking } from "../src/point/asked-place.js";
 import { dataItem } from "../src/point/data-items.js";
 import { foldAxes } from "../src/point/fold-axes.js";
-import { drawnByHand } from "../src/point/hand-drawn.js";
+import { drawnByHand, figureMissing, graphFromHand } from "../src/point/hand-drawn.js";
 import { trackFromTimes } from "../src/point/hand-path.js";
 import { strayItems } from "../src/point/stray-items.js";
 import { placesAt, placesForTimes } from "../src/point/time-places.js";
@@ -103,4 +103,40 @@ test("many points along a line of straight parts are its turns only, a curve kee
   assert.deepEqual(points(car), [[0, 20], [0.5, 20], [4.5, 0]]);
   assert.deepEqual(points(curve), curve);
   assert.deepEqual(points([[-1, -1], [0, 1], [1, 3]]), [[-1, -1], [0, 1], [1, 3]], "few points were chosen");
+});
+
+test("a question's number is no answer to it", () => {
+  const out = strayItems([{ type: "text", text: "解题思路：\n1. 受力分析" }, { type: "text", text: "(1)", q: "(1)" }, { type: "text", text: "a = 3 m/s²", q: "(2)" }], null);
+  assert.deepEqual(out.map((it) => it.text), ["解题思路：\n1. 受力分析", "a = 3 m/s²"]);
+});
+
+test("an arrow and its start given twice are no diagram, the second time either", () => {
+  const throwUp = [{ type: "text", text: "解题思路：\n1. h₁ = 25 m\n2. h₂ = 40 m\n3. 40 - 25 = 15 m" }, { type: "arrow", from: [250, 750], to: [250, 400] }, { type: "point", x: 250, y: 750 }, { type: "point", x: 250, y: 750, label: "v₀ = 30 m/s" }, { type: "text", x: 200, y: 575, text: "上升过程" }];
+  assert.match(figureMissing(throwUp, "讲一下解题思路，画出示意图"), /figure/);
+  assert.match(drawnByHand(throwUp, { back: true, said: "讲一下解题思路，画出示意图" }), /not among your items/);
+  assert.equal(figureMissing(throwUp, "讲一下解题思路"), "");
+});
+
+test("a stretch says how long it is, not a name the working has for another length", () => {
+  const work = { type: "text", text: "前3s下落：h₃ = ½×10×3² = 45m。\n前2s下落：h₂ = ½×10×2² = 20m。\n第3s内距离：h₃ - h₂ = 25m。" };
+  const label = (text) => stretchFromWorking([work, dataItem({ type: "track", dir: "down", unit: "m", name: "s", stops: [{ at: 0, label: "t=0" }, { at: 20, label: "t=2s" }, { at: 45, label: "t=3s" }], spans: [{ from: 20, to: 45, label: text }] }, 0).item])[1].spans[0].label;
+  assert.equal(label("h₃"), "25 m");
+  assert.equal(label("Δh"), "Δh = 25 m");
+  assert.equal(label("第3秒内下落距离"), "第3秒内下落距离 25 m");
+  assert.equal(label("25"), "25 m");
+  for (const kept of ["第3秒内 (25m)", "Δh = 25 m", "25 m"]) assert.equal(label(kept), kept);
+});
+
+test("the axis of time alone is no graph of a page that asks for one, a path is a figure", () => {
+  const track = (o) => dataItem({ type: "track", ...o }, 0, { again: true }).item, time = track({ dir: "right", stops: [{ at: 0.5, label: "0.5s" }, { at: 4.5, label: "4.5s" }] });
+  assert.match(graphMissing([time], PAGE), /asks for a graph/);
+  assert.equal(graphMissing([time], [line("在时间轴上标出两个时刻。")]), "");
+  assert.equal(graphMissing([track({ dir: "down", unit: "m", stops: [{ at: 0, label: "0 s" }, { at: 20, label: "2 s" }] })], PAGE), "");
+  assert.equal(graphMissing([time, graph], PAGE), "");
+});
+
+test("a graph by hand with a low upright axis is read back into its values", () => {
+  const t = (text, x, y) => ({ type: "text", text, x, y, size: 14 });
+  const out = graphFromHand([{ type: "polyline", points: [[452, 700], [502, 700], [802, 760]] }, { type: "arrow", from: [452, 760], to: [802, 760] }, { type: "arrow", from: [452, 760], to: [452, 690] }, t("v (m/s)", 462, 690), t("t (s)", 792, 740), t("20", 432, 700), t("0.5", 492, 770), t("4.5", 792, 770)], { norm: "live", image: { width: 1600, height: 1000 } });
+  assert.deepEqual(out.find((it) => it.type === "graph")?.lines[0].points, [[0, 20], [0.5, 20], [4.5, 0]]);
 });
