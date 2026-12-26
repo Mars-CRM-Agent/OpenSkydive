@@ -40,7 +40,7 @@ function plain(raw) {
   if (Array.isArray(out.points)) out.points = out.points.map((p) => (fin(p?.x) && fin(p?.y) ? [p.x, p.y] : p));
   // A named spot, {point: [x, y], label} or {type: "point", text: "t = 1 s"}: the words were dropped and dots stood alone (macOS, 2026-12-26).
   const spot = pair(out.point) ? out.point : fin(out.point?.x) && fin(out.point?.y) ? [out.point.x, out.point.y] : null;
-  if (spot && !fin(out.x) && (out.type ?? "point") === "point") { delete out.point; Object.assign(out, { type: "point", x: spot[0], y: spot[1] }); }
+  if (spot && !fin(out.x) && (out.type ?? "point") === "point") { out.label ??= out.text ?? out.point.label ?? out.point.text; delete out.point; Object.assign(out, { type: "point", x: spot[0], y: spot[1] }); }
   if (out.type == null && out.open === true && out.text == null && fin(out.x) && fin(out.y)) out.type = "point";
   if (["point", "arc", "angle"].includes(out.type) && out.label == null && typeof out.text === "string") { out.label = out.text; delete out.text; }
   if (!pair(out.from) && fin(out.x1) && fin(out.y1)) out.from = [out.x1, out.y1];
@@ -53,7 +53,10 @@ function plain(raw) {
 const PLACE = /(?:\\n|\s)*[[(（【][^[\]【】]*?(?:screen|top.?left|position|coord|屏幕|位置|坐标|座標)[^[\]【】\d]*(\d{1,4}(?:\.\d+)?)\s*[,，]\s*(\d{1,4}(?:\.\d+)?)\s*[)）]?\s*[\])）】]\s*$/i;
 // "42 @ x: 181, y: 203" is the same, and stood on the line as it is (macOS, 2026-12-26).
 const AT = /\s*@\s*[(（[]?\s*(?:x\s*[:=]?\s*)?(\d{1,4}(?:\.\d+)?)\s*[,，]\s*(?:y\s*[:=]?\s*)?(\d{1,4}(?:\.\d+)?)\s*[)）\]]?\s*$/i;
-function placed(it) {
+// "B (at q4: blank)" is question 4's answer; the note on where it goes was written as a line of the working (macOS, 2026-12-27).
+const AT_Q = /\s*[(（]\s*(?:at\s+q\s*(\d{1,3})[^)）]*|q\s*(\d{1,3})\s*[:：,，]?\s*(?:the\s+)?(?:blank|bracket|answer|空|括号|括號)[^)）]*)[)）]\s*$/i;
+function placed(raw) {
+  const q = typeof raw.text === "string" ? AT_Q.exec(raw.text) : null, it = q && q.index > 0 ? { ...raw, text: raw.text.slice(0, q.index).trim(), q: raw.q ?? q[1] ?? q[2] } : raw;
   const m = typeof it.text === "string" ? PLACE.exec(it.text) ?? AT.exec(it.text) : null, text = m && it.text.slice(0, m.index).trim();
   return text ? { x: Number(m[1]), y: Number(m[2]), ...it, text } : it;
 }

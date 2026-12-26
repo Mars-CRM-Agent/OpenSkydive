@@ -48,3 +48,8 @@ test("a tip on the frame of the answer area leaves the figure the program's", ()
 });
 
 test("a polyline of two points is a line", () => assert.equal(seg({ type: "polyline", points: [[0, 0], [100, 0]] }, 3).dx, 100));
+
+test("the body is a whole box: its last point is its first", () => {
+  const s = starOf([working, ...four]).find((it) => it.type === "star"), z = starSize(s, 16, 1), box = drawStar(s, { x: 0, y: 0, w: z.maxW, h: z.maxH }, { size: 16, k: 1 }).paths[0].pts;
+  assert.deepEqual([box.length, box[4]], [5, box[0]]);
+});

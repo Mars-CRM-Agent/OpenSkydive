@@ -43,3 +43,11 @@ test("a place's name breaks after a comma, and values that fit share a row", () 
   assert.deepEqual(names("t = 2s, v = 10m/s"), ["t = 2s,", "v = 10m/s"]);
   assert.deepEqual(names("t=0, v=0, h=0"), ["t=0, v=0,", "h=0"]);
 });
+
+test("named dots in line with one arrow, past its tip too, are the places of the working", () => {
+  const dot = (label, y, x = 404) => ({ type: "point", label, x, y }), up = arrow([404, 747], [404, 500]), text = { type: "text", text: "t_1=1s, h_1 = 30(1) - 5 = 25m\nt_2=2s, h_2 = 60 - 20 = 40m" };
+  const of = (...dots) => trackFromTimes([up, ...dots, text]).find((it) => it.type === "track")?.stops.map((s) => [s.at, s.label]);
+  assert.deepEqual(of(dot("$v_0=30\\,m/s$", 747), dot("1s", 521), dot("2s", 335), dot("3s", 191)).map((s) => s[0]), [0, 25, 40], "3 s has no place in the working");
+  assert.equal(of(dot("v_0=30 m/s", 747), dot("1s", 521, 460), dot("2s", 335, 460)), undefined, "dots beside the arrow are another figure");
+  assert.equal(of(dot("1s", 521), dot("2s", 335)), undefined, "two places are too few");
+});

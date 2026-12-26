@@ -28,13 +28,23 @@ export function placeFromHand(items) {
 
 // "45 m - 20 m = 25 m": two places of a path and the way between them.
 const WAY = /(?<![\d.])(\d+(?:\.\d+)?)\s*(?:km|cm|mm|m|米)?\s*[-−–]\s*(\d+(?:\.\d+)?)\s*(?:km|cm|mm|m|米)?\s*=\s*(\d+(?:\.\d+)?)\s*(km|cm|mm|m)(?![\w/²³])/g;
+// "Δh = h₂ - h₁ = 15 m": the way alone, between the one pair of places that far apart.
+const APART = /(?<![a-z])[hsxy][₀-₉]+ₛ?\s*[-−–]\s*[hsxy][₀-₉]+ₛ?\s*=\s*(\d+(?:\.\d+)?)\s*(km|cm|mm|m)(?![\w/²³])/gi;
 /** A fall or a throw without a stretch gets the one its working ends with: what the question asks for was on none of three figures (macOS, 2026-12-27). */
 export function stretchFromWorking(items) {
   const tracks = Array.isArray(items) ? items.filter(isData) : [], t = tracks[0];
   if (tracks.length !== 1 || t.type !== "track" || !["up", "down"].includes(t.dir) || t.spans?.length) return items;
   const at = (v) => v > 0 && t.stops.some((s) => s.at === v), rows = items.flatMap((it) => (isData(it) ? [] : [...textOf(it).matchAll(WAY)])).map((m) => [Number(m[1]), Number(m[2]), Number(m[3]), m[4]]);
   const w = rows.findLast(([a, b, c, u]) => at(a) && at(b) && a > b && Math.abs(a - b - c) < 1e-9 && (!t.unit || t.unit === u));
-  return w ? items.map((it) => (it === t ? { ...t, spans: [{ from: w[1], to: w[0], label: `${w[2]} ${w[3]}` }] } : it)) : items;
+  const way = w ?? pairApart(items, t);
+  return way ? items.map((it) => (it === t ? { ...t, spans: [{ from: way[1], to: way[0], label: `${way[2]} ${way[3]}` }] } : it)) : items;
+}
+
+function pairApart(items, t) {
+  const m = items.flatMap((it) => (isData(it) ? [] : [...textOf(it).matchAll(APART)])).at(-1), c = Number(m?.[1]), ats = t.stops.map((s) => s.at).filter((v) => v > 0);
+  if (!m || (t.unit && t.unit !== m[2])) return null;
+  const pairs = ats.flatMap((a) => ats.filter((b) => a > b && Math.abs(a - b - c) < 1e-9).map((b) => [a, b]));
+  return pairs.length === 1 ? [...pairs[0], c, m[2]] : null;
 }
 
 const MARK = /标(?:出|明|注出?)\s*([\u4e00-\u9fff]{1,7}点)(?=的位置|[。；;，,.]|$)|標(?:出|明|註出?)\s*([\u4e00-\u9fff]{1,7}點)(?=的位置|[。；;，,.]|$)/g, ANY = /^(?:原|各|两|兩|三|四|这|這|该|該|每个|每個|所有|以上|下列).?.?[点點]$/;

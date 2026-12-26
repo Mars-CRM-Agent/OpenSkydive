@@ -59,3 +59,10 @@ test("a place keeps its number beside a name with a speed of the same digits", (
   const rows = drawTrack(t, { x: 0, y: 0, w: z.maxW, h: z.maxH }, { size: 16, k: 1 }).texts.map((q) => q.lines.join(" "));
   assert.ok(rows.includes("20 m") && !rows.includes("45 m"), rows.join(" | "));
 });
+
+test("a way given by the names of its places goes between the one pair that far apart", () => {
+  const rise = (...at) => ({ type: "track", dir: "up", unit: "m", stops: at.map((v) => ({ at: v, label: "" })), spans: [] }), of = (it, text) => stretchFromWorking([it, { type: "text", text }]).find((o) => o.type === "track").spans;
+  assert.deepEqual(of(rise(0, 25, 40), "距离 \\Delta h = h_2 - h_1 = 15 m"), [{ from: 25, to: 40, label: "15 m" }]);
+  assert.deepEqual(of(rise(0, 25, 40, 55), "\\Delta h = h_2 - h_1 = 15 m"), [], "two such pairs");
+  assert.deepEqual(of(rise(0, 25, 40), "\\Delta v = v_2 - v_1 = 15 m/s"), []);
+});

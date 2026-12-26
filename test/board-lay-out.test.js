@@ -220,3 +220,13 @@ test("words about the figure name no side, and a heading of it with nothing unde
   assert.match(said, /^20 m$/m);
   assert.match(said, /^25 m$/m);
 });
+
+test("a dot's name inside its point is read, an answer's note on its place is not written, a figure is named once", () => {
+  const { items } = tidyItems({ items: [{ type: "point", point: { label: "1s", x: 404, y: 521 } }, { type: "text", x: 170, y: 522, text: "B (at q4: blank)" }, { type: "text", x: 1, y: 1, text: "f(q2)" }] });
+  assert.deepEqual(items.map((it) => [it.label ?? it.text, it.q]), [["1s", undefined], ["B", "4"], ["f(q2)", undefined]]);
+});
+
+test("\"as in the figure on the right, the segment figure\" names it once", async () => {
+  const { board } = await draw([{ type: "track", dir: "right", stops: [{ at: 0, label: "A" }, { at: 180, label: "M" }, { at: 300, label: "B" }] }, { type: "text", x: 660, y: 200, text: "(1) 3小时后相遇。\n(2) 如右图线段图所示。" }]);
+  assert.match(words(board).map((w) => w.t).join(""), /如线段图所示/);
+});

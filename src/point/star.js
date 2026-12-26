@@ -77,7 +77,7 @@ export function drawStar(s, room, { item = 0, size = 16, k = 1 } = {}) {
   while (R > 30 * k && (([w, h]) => w > room.w + 0.5 || h > room.h + 0.5)(sized(s, size, k, R))) R -= 2 * k;
   const d = kit(room, { item, k, size }), ink = colour(s.color, INK), arrows = setOut(s, size), e = sides(arrows, size, k, R), g = size * 0.5, b = BODY * k;
   const x = room.x + e.l + Math.max(0, (room.w - e.l - e.r) / 2), y = room.y + e.t + Math.max(0, (room.h - e.t - e.b) / 2);
-  d.stroke([[x - b, y - b], [x + b, y - b], [x + b, y + b], [x - b, y + b]], ink, { closed: true });
+  d.stroke([[x - b, y - b], [x + b, y - b], [x + b, y + b], [x - b, y + b], [x - b, y - b]], ink, { closed: true }); // the pen draws the points it is given: without the first again the body had three sides (macOS, 2026-12-27)
   const tips = arrows.map((a) => { const m = b / Math.max(Math.abs(a.u[0]), Math.abs(a.u[1])), p = [x + a.u[0] * (b + R * a.r), y + a.u[1] * (b + R * a.r)]; d.arrow([x + a.u[0] * m, y + a.u[1] * m], p, ink); return p; });
   arrows.forEach((a, i) => {
     const [px, py] = tips[i], out = a.u[0] >= 0 ? 0 : 1, sx = out ? -1 : 1;

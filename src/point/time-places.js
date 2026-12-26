@@ -6,7 +6,7 @@ import { mathText } from "./mathtext.js";
 
 const N = "(\\d+(?:\\.\\d+)?)", SEC = "\\s*(?:s(?![a-z])|秒)";
 // "t = 2s", "h(2 s)", "h(2)", "前2秒", "h₂ₛ": the time a line of the working is about.
-const WHEN = new RegExp(`(?:(?<![a-z])t\\s*=\\s*|(?<![a-z])[hsxy]\\s*[(（]\\s*|(?<!第)前\\s*)${N}${SEC}|(?<![a-z])[hsxy]\\s*[(（]\\s*${N}\\s*[)）]`, "gi");
+const WHEN = new RegExp(`(?:(?<![a-z])t[₀-₉]*\\s*=\\s*|(?<![a-z])[hsxy]\\s*[(（]\\s*|(?<!第)前\\s*)${N}${SEC}|(?<![a-z])[hsxy]\\s*[(（]\\s*${N}\\s*[)）]`, "gi");
 const FAR = /=\s*(\d+(?:\.\d+)?)\s*(?:m(?![\w/²])|米)\s*[。.；;，,]?\s*$/, WAY = /[Δ∆△]|第\s*[\d一二三四五]+\s*秒[内內]|差/, NAME = /(?<![a-z])([hsxy][₀-₉]+ₛ?)(?![₀-₉a-z])/gi;
 const digits = (v) => Number([...v].map((c) => "₀₁₂₃₄₅₆₇₈₉".indexOf(c)).filter((d) => d >= 0).join(""));
 const timesIn = (l) => [...new Set([...l.matchAll(WHEN)].map((m) => Number(m[1] ?? m[2])))];

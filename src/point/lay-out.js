@@ -248,7 +248,7 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
 }
 
 // "如右图所示" of a figure that is set under the words says no side (macOS, 2026-12-27).
-const noSide = (l) => l.replace(/([见見如])\s*[左右上下](?:侧|側|方|边|邊|面)?\s*([图圖])/g, "$1$2").replace(/[图圖]\s*[见見在如]\s*[左右上下](?:侧|側|方|边|邊|面)/g, "见图").replace(/([见見])\s*[左右](?:侧|側|方|边|邊)/g, "$1图").replace(/([见見如])\s*[左右](?:侧|側|方|边|邊|面)?\s*(?=所[示见見])/g, "$1图");
+const noSide = (l) => l.replace(/([见見如])\s*[左右上下](?:侧|側|方|边|邊|面)?\s*([图圖])/g, "$1$2").replace(/[图圖]\s*[见見在如]\s*[左右上下](?:侧|側|方|边|邊|面)/g, "见图").replace(/([见見])\s*[左右](?:侧|側|方|边|邊)/g, "$1图").replace(/([见見如])\s*[左右](?:侧|側|方|边|邊|面)?\s*(?=所[示见見])/g, "$1图").replace(/([见見如])[图圖](?=[\u4e00-\u9fff]{1,5}[图圖](?:所[示见見]|$|[。；，,.]))/g, "$1");
 
 // Does a stroke run through two or more printed lines?
 function crossesPrint(it, toScreen, words) {
