@@ -33,16 +33,21 @@ export function isApp(front, app) {
   return [front.name, front.bundle, front.exe].some((x) => x && (norm(x) === want || norm(x).endsWith(`.${want}`) || want.endsWith(`.${norm(x)}`)));
 }
 const isSelf = (front) => !!front && [front.name, front.bundle, front.exe].some((x) => x && SELF.test(String(x).trim()));
+// The same window (Windows hwnd) or process (macOS pid) as `held`. A Windows Store app's window belongs to
+// ApplicationFrameHost, not to the app it shows (Calculator, Settings), so its name never matches the app.
+const sameWindow = (front, held) => !!front && !!held && (front.hwnd != null ? front.hwnd === held.hwnd : front.pid != null && front.pid === held.pid);
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Stage {
-  constructor({ front, raise, highRisk = (app) => highRiskApp(app), resolve = resolveApp, log = () => {} } = {}) {
-    Object.assign(this, { front, raise, highRisk, resolve, log });
+  constructor({ front, raise, highRisk = (app) => highRiskApp(app), resolve = resolveApp, log = () => {}, settle = () => pause(400) } = {}) {
+    Object.assign(this, { front, raise, highRisk, resolve, log, settle });
     this.shown = null; // the app this run brought to the front last
+    this.held = null; // the window in front right after that (the app's own, whatever its process is named)
     this.yielded = false; // the user took the front: background from here on
   }
 
   /** The user spoke to the run again: it may show its work again. */
-  arm() { if (this.yielded) this.log("stage: the user spoke again; steps show in front again"); this.yielded = false; this.shown = null; }
+  arm() { if (this.yielded) this.log("stage: the user spoke again; steps show in front again"); this.yielded = false; this.shown = null; this.held = null; }
 
   /** Before a tool call: brings its app to the front when it is not there. Never throws, never refuses. */
   async before(name, args = {}) {
@@ -54,14 +59,18 @@ export class Stage {
       if (!app) return null;
       if (await this.highRisk(app)) return null;
       const now = await this.front();
-      if (isApp(now, app)) { this.shown = app; return null; }
-      if (this.shown && !isApp(now, this.shown) && !isSelf(now)) {
+      if (isApp(now, app) || (app === this.shown && sameWindow(now, this.held))) { this.shown = app; this.held = now; return null; }
+      // The user switched away: something else is in front, known (an unknown front proves nothing), neither the
+      // app nor the window this run raised, and not OpenSkydive itself.
+      if (this.shown && now && !isApp(now, this.shown) && !sameWindow(now, this.held) && !isSelf(now)) {
         this.yielded = true;
-        this.log(`stage: the user switched to ${now?.name ?? "another app"}; the run goes on in the background`);
+        this.log(`stage: the user switched to ${now.name ?? "another app"}; the run goes on in the background`);
         return null;
       }
       await this.raise(app);
       this.shown = app;
+      await this.settle();
+      this.held = await this.front();
     } catch (e) {
       this.log(`stage: could not bring ${app} up: ${e.message}`);
     }

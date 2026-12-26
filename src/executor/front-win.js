@@ -21,6 +21,10 @@ while ($true) {
   Start-Sleep -Milliseconds 250
 }`;
 
+// -EncodedCommand, not "-Command -": PowerShell runs a script read from stdin line by line, so the here-string and
+// the while block never ran and the watcher exited at once (ROG 2026-12-26: front() was null on every check).
+export const encoded = (script) => Buffer.from(script, "utf16le").toString("base64");
+
 /** Parses one watcher line ("hwnd|pid|name") into {hwnd, pid, name, exe}, or null. */
 export function parseFront(line) {
   const [hwnd, pid, name] = String(line).trim().split("|");
@@ -40,7 +44,7 @@ export class ForegroundWatch {
   }
 
   start() {
-    const child = this.spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "-"], { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
+    const child = this.spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded(PS)], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
     this.child = child;
     let buf = "";
     child.stdout.on("data", (d) => {
@@ -49,7 +53,6 @@ export class ForegroundWatch {
       while ((i = buf.indexOf("\n")) >= 0) { const f = parseFront(buf.slice(0, i)); buf = buf.slice(i + 1); if (f) { this.latest = f; this.ready?.(); } }
     });
     child.on("exit", () => { if (this.child === child) { this.child = null; this.latest = null; } });
-    child.stdin.end(PS);
     this.timer = setInterval(() => { if (this.now() - this.used > IDLE_MS) this.stop(); }, 10_000);
     this.timer.unref?.();
   }

@@ -24,6 +24,7 @@ function desk(front = { name: "Finder", bundle: "com.apple.finder" }) {
     raise: async (app) => { d.raised.push(app); d.now = { name: app, bundle: app }; },
     highRisk: async (app) => (/terminal|1password|keychain/i.test(app) ? { kind: "password" } : null),
     log: (s) => d.logs.push(s),
+    settle: async () => {},
   };
   return d;
 }
