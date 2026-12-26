@@ -38,36 +38,53 @@ export const platformLook = (os = process.platform) => (process.env.OPENSKYDIVE_
   : os === "darwin" ? guardDarwin(lookDarwin) : os === "win32" ? guardWin32(lookWin32) : null);
 
 /** Grid of the picture: cells of CELL pixels, 1 where the cell is not one flat colour (print, lines, photos); inkY: the mean
- * picture row of a cell's dark pixels (where a blank's underline runs); inkH: how many rows its dark pixels span (a rule is
- * 1-3, a letter more); inkL / inkR: the first and last column of its dark pixels in the cell (a blank's rule ends
+ * picture row of a cell's print, its dark pixels, or its light ones on dark paper (where a blank's underline runs); inkH: how
+ * many rows they span (a rule is 1-3, a letter more); inkL / inkR: the first and last column of them in the cell (a blank's rule ends
  * there, not at the cell's edge: "55" was centred over the rule and the "°" after it, Mac m25 2026-12-25). edge: the page window's bottom edge {y, x0, x1} in picture pixels; its frame and what lies
  * below it in the same row of cells are left out there, so a blank just above the edge still reads as a thin rule. */
 export function inkGrid(img, cell = CELL, edge = null) {
   const cols = Math.ceil(img.width / cell), rows = Math.ceil(img.height / cell), ink = new Uint8Array(cols * rows), lum = new Float32Array(cols * rows), inkY = new Float32Array(cols * rows), inkH = new Uint8Array(cols * rows), inkL = new Uint8Array(cols * rows), inkR = new Uint8Array(cols * rows);
-  const d = img.data;
+  const d = img.data, low = new Float32Array(cols * rows), high = new Float32Array(cols * rows);
+  const bottom = (r, c) => Math.min(img.height, (r + 1) * cell, edge && c * cell >= edge.x0 && (c + 1) * cell <= edge.x1 && r * cell < edge.y && (r + 1) * cell > edge.y ? edge.y : Infinity);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     let lo = 255, hi = 0, sum = 0, n = 0;
-    const cut = edge && c * cell >= edge.x0 && (c + 1) * cell <= edge.x1 && r * cell < edge.y && (r + 1) * cell > edge.y;
-    const y1 = Math.min(img.height, (r + 1) * cell, cut ? edge.y : Infinity);
+    const y1 = bottom(r, c);
     for (let y = r * cell; y < y1; y++) for (let x = c * cell; x < Math.min(img.width, (c + 1) * cell); x++) {
       const i = (y * img.width + x) * 4, l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
       if (l < lo) lo = l; if (l > hi) hi = l; sum += l; n++;
     }
     ink[r * cols + c] = hi - lo > 28 ? 1 : 0;
     lum[r * cols + c] = n ? sum / n : 0;
-    if (hi - lo > 28) {
-      let ys = 0, k = 0, top = Infinity, bottom = -1, left = Infinity, right = -1;
-      const mid = (hi + lo) / 2;
+    low[r * cols + c] = lo; high[r * cols + c] = hi;
+  }
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    if (ink[r * cols + c]) {
+      let ys = 0, k = 0, top = Infinity, end = -1, left = Infinity, right = -1;
+      const lo = low[r * cols + c], hi = high[r * cols + c], mid = (hi + lo) / 2, y1 = bottom(r, c), light = paperAt({ cols, rows, ink, lum }, r, c) < mid;
       for (let y = r * cell; y < y1; y++) for (let x = c * cell; x < Math.min(img.width, (c + 1) * cell); x++) {
         const i = (y * img.width + x) * 4;
-        if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] < mid) { ys += y; k++; if (y < top) top = y; bottom = y; if (x < left) left = x; if (x > right) right = x; }
+        if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] < mid !== light) { ys += y; k++; if (y < top) top = y; end = y; if (x < left) left = x; if (x > right) right = x; }
       }
       inkY[r * cols + c] = k ? ys / k : r * cell + cell / 2;
-      inkH[r * cols + c] = k ? Math.min(255, bottom - top + 1) : 0;
+      inkH[r * cols + c] = k ? Math.min(255, end - top + 1) : 0;
       if (k) { inkL[r * cols + c] = left - c * cell; inkR[r * cols + c] = right - c * cell; }
     }
   }
   return { cols, rows, cell, ink, lum, inkY, inkH, inkL, inkR };
+}
+
+// The paper a cell with print stands on: the middle tone of the nearest flat cells left, right, above and below. On a dark
+// page the print is the lighter part; taking the dark part for it, no blank was found there and the answers stood under
+// their lines (macOS, 2026-12-26). White when there is none near.
+function paperAt({ cols, rows, ink, lum }, r, c) {
+  const near = [];
+  for (const [dr, dc] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) for (let n = 1; n <= 40; n++) {
+    const y = r + dr * n, x = c + dc * n;
+    if (y < 0 || y >= rows || x < 0 || x >= cols) break;
+    if (!ink[y * cols + x]) { near.push(lum[y * cols + x]); break; }
+  }
+  near.sort((a, b) => b - a);
+  return near.length ? near[(near.length - 1) >> 1] : 255; // of two, the lighter: an edge reads as it does on white
 }
 
 /** Up to `max` large empty rectangles of the grid, biggest first, in picture pixels. */

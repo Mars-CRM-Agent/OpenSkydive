@@ -65,8 +65,9 @@ export function gridBrackets(grid, x, y, reach) {
       let k = e;
       while (k < cols && k < e + 4 && !at(r, k)) k++;
       if (k < e + 4) continue;
+      // Paper is light, or the same dark tone in the gap and after the brackets (a page in dark mode).
       let paper = true;
-      for (let c = a + 1; c < b; c++) paper = paper && lum[r * cols + c] > 150;
+      for (let c = a + 1; c < b; c++) paper = paper && (lum[r * cols + c] > 150 || (e < cols && Math.abs(lum[r * cols + c] - lum[r * cols + e]) < 12));
       if (!paper) continue;
       // Its middle from the closing bracket's own ink over the rows it spans, finer than a cell (the audit took a "B"
       // under the brackets for one in them).

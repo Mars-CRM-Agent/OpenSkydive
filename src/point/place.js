@@ -80,6 +80,8 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
   const blanks = withoutPrintedStrokes(blanksOf(look), lines, look), k = look?.dpi ?? 1, out = [], used = new Set();
   if (!blanks.length) return out;
   const asked = questionBlanks(items, lines, blanks, look), owned = new Set(asked.values());
+  const dark = (x, y) => parseInt(bgAt(look, x, y).slice(1, 3), 16) < 110, up = ((look.grid.cell * look.display.width) / look.image.width) * 1.2;
+  const paper = blanks.map((l) => dark((l.x0 + l.x1) / 2, l.y - up));
   // A figure's own labels (a point's letter, an angle's degrees, anything on or next to a drawn shape) are not answers.
   const pad = 24 * k, figure = boxes.filter((x) => !["text", "circle", "underline"].includes(x.kind));
   const onFigure = (b) => figure.some((f) => b.x < f.x + f.w + pad && b.x + b.w > f.x - pad && b.y < f.y + f.h + pad && b.y + b.h > f.y - pad);
@@ -93,14 +95,15 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
   for (const b of boxes.filter((x) => x.kind === "text")) {
     const t = texts.find((x) => x.item === b.item);
     if (!t || t.lines.length !== 1 || /^\s*[A-Za-z]'?\s*$/.test(t.lines[0]) || onFigure(b)) continue;
-    // Answers go on the paper; a line written on a dark empty area beside it is working, not an answer.
-    if (parseInt(bgAt(look, t.x + 2 * k, t.y + t.size * 0.6).slice(1, 3), 16) < 110) continue;
+    // Answers go on the paper their blank is on; a line written on a dark empty area beside a light page is working, not an
+    // answer. A dark page is paper too: its answers stood under the lines (macOS, 2026-12-26).
+    const ground = dark(t.x + 2 * k, t.y + t.size * 0.6);
     // The question's own blank wins wherever the planner wrote (questionBlanks ties it by number, not by place).
     const own = asked.get(b.item) ?? listed.get(b.item);
     // A note about the page is no answer: it went onto the lower edge of a coloured square as if that were a blank
     // (Windows, 2026-12-25).
     if (own === undefined && items[b.item]?.note) continue;
-    let best = own !== undefined && !used.has(own) ? { i: own, l: blanks[own] } : null;
+    let best = own !== undefined && !used.has(own) && paper[own] === ground ? { i: own, l: blanks[own] } : null;
     if (!best) blanks.forEach((l, i) => {
       // Near the block, anywhere to its left on the same printed line (an answer the planner put in the margin), or
       // on the printed line just above it when the block sits under that blank (it slid one line down).
@@ -108,7 +111,7 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
       // ... or on the printed line just below, under the block, when it was written one line too high.
       const below = l.y > b.y + b.h + 24 * k && l.y <= b.y + b.h * 2.8 && l.x0 < b.x + b.w && l.x1 > b.x;
       // Another question's blank is never taken (Windows v17, 2026-12-25: five answers each one question down).
-      if (used.has(i) || owned.has(i) || (l.y < b.y - 6 * k && !above) || (l.y > b.y + b.h + 24 * k && !below) || l.x0 > b.x + b.w + 60 * k) return;
+      if (used.has(i) || owned.has(i) || paper[i] !== ground || (l.y < b.y - 6 * k && !above) || (l.y > b.y + b.h + 24 * k && !below) || l.x0 > b.x + b.w + 60 * k) return;
       // Its line runs through the block's lower part, whatever its size; for a block in the margin right of the blank,
       // anywhere from a little above the block to just under it (a margin list is spaced its own way).
       const right = l.x1 <= b.x + 4 * k;

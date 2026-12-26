@@ -227,3 +227,14 @@ test("an arrow that comes from its note stops at the edge of the words", async (
   const shaft = b.paths.find((p) => p.pts.length === 2), t = b.texts[0], right = Math.max(...shaft.pts.map((p) => p[0]));
   assert.ok(right < t.x && right > t.x - 20 && Math.min(...shaft.pts.map((p) => p[0])) < 210, JSON.stringify([shaft.pts, t.x]));
 });
+
+test("that sentence is all of it when the page spells it another way than it was heard (macOS, 2026-12-26)", () => {
+  const page = [spread("舊膠水要先刮乾淨，不然新膠水黏不牢。", 60, 300), spread("刮的時候順著木紋走，動作輕一點。", 60, 340)];
+  const on = (said, text, l = page) => quotedItems([{ type: "underline", from: [61, 318], to: [242, 318], text }], { said, lines: l })[0].text;
+  const said = "在荧幕上给旧胶水药先刮干净那句话，下面画一条线，并在右侧空白处用繁体中文写一句简短说明。";
+  assert.equal(on(said, "舊膠水要先刮乾淨"), "舊膠水要先刮乾淨，不然新膠水黏不牢。");
+  assert.equal(on("在荧幕上给旧胶水药先刮干净下面画一条线", "舊膠水要先刮乾淨"), "舊膠水要先刮乾淨", "the words alone were asked for");
+  assert.equal(on("在荧幕上给旧胶水药先刮干净的下一句画一条线", "刮的時候順著木紋走"), "刮的時候順著木紋走");
+  assert.equal(on(said, "膠水"), "膠水", "too short to tell which sentence");
+  assert.equal(on(said, "這句不在頁面上面"), "這句不在頁面上面");
+});

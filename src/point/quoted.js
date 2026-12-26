@@ -37,8 +37,12 @@ function common(a, b) {
 
 /** The words of the page this request names, as printed, or null. */
 export function quotedWords(said, lines) {
-  if (!marksPage(said) || BESIDE_IT.test(said)) return null;
-  const want = spell(said.replace(HOW, "\u0001"));
+  return !marksPage(said) || BESIDE_IT.test(said) ? null : printedRun(said.replace(HOW, "\u0001"), lines, WHOLE.test(said));
+}
+
+// The printed words that share the longest run of letters with these; whole: all of the sentence they are part of.
+function printedRun(words, lines, whole) {
+  const want = spell(words);
   let best = null;
   for (const l of lines ?? []) {
     if (!l.tokens?.length) continue;
@@ -53,7 +57,7 @@ export function quotedWords(said, lines) {
   if (best.n < (cjk.test(text) ? 5 : 9)) return null; // shorter runs are chance: "第二行", "the line"
   // "that message", "that sentence": all of it, to the full stops round the words.
   const stop = (i) => /[。！？!?；;]/.test(raw[i]) || (raw[i] === "." && (i === raw.length - 1 || raw[i + 1] === " "));
-  if (WHOLE.test(said)) { while (from > 0 && !stop(from - 1)) from--; while (to < raw.length - 1 && !stop(to)) to++; }
+  if (whole) { while (from > 0 && !stop(from - 1)) from--; while (to < raw.length - 1 && !stop(to)) to++; }
   return raw.slice(from, to + 1).join("").trim();
 }
 
@@ -145,6 +149,14 @@ function withoutNames(list, said, given) {
   return list.map((it) => (it?.beside > 0 ? { ...it, beside: it.beside - gone.slice(0, it.beside).filter(Boolean).length } : it)).filter((_, i) => !gone[i]);
 }
 
+// "That sentence", "that message": all of the one the only mark's own printed words are part of, or null.
+function wholeOf(list, said, lines) {
+  const marks = list.filter((it) => STROKES.includes(it?.type) && it.on !== "axes"), own = String(marks[0]?.text ?? "").trim();
+  if (marks.length !== 1 || !(ONE.test(said) || /消息|訊息|\bmessage\b/i.test(said)) || BESIDE_IT.test(said) || same(own).length < 4 || /[。！？!?；;]./.test(own) || !findText(lines, own).length) return null;
+  const all = printedRun(own, lines, true);
+  return all && same(all).includes(same(own)) ? all : null;
+}
+
 // A thing that is not print: a ring where a box was asked for is a box, and the reverse. tall: a radius' height in y units.
 function kindOnThing(list, said, tall) {
   const kind = askedKind(said), marks = list.filter((it) => STROKES.includes(it?.type) && it.on !== "axes"), it = marks[0], rx = it?.rx ?? it?.r ?? 18, ry = it?.boxed ? it.ry : (it?.ry ?? rx) * tall;
@@ -189,7 +201,9 @@ export function quotedItems(items, { said, lines, win = null, toX = (v) => v, to
   const mine = (lines ?? []).filter((l) => l.tokens?.length && inWin(l));
   const toBox = (b) => ({ x: toX(b.x), y: toY(b.y), w: toX(b.w), h: toY(b.h) }), row = BESIDE_IT.test(said) ? null : numberedLine(said, mine);
   if (row) return onLine(onQuoted(list, "", () => toBox(row), said), toBox(row), wantsStroke(said) ? askedKind(said) ?? "underline" : null);
-  const text = quotedWords(said, mine);
+  // What was heard is not always how the page spells it: a request heard in simplified characters found nothing on a page in
+  // traditional ones, and half of "that sentence" was underlined (macOS, 2026-12-26). The mark's own words lead to it then.
+  const text = quotedWords(said, mine) ?? wholeOf(list, said, mine);
   if (!text) return kindOnThing(list, said, toY(1) / toX(1));
   const at = (t) => { const hit = findText(mine, t)[0]; if (!hit) return null; const b = boxOf(hit.lines.flat()); return toBox(b); };
   return at(text) ? onQuoted(list, text, at, said) : list;
