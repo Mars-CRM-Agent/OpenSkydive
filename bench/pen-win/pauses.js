@@ -38,7 +38,7 @@ function penClass(s) {
 function build(out, spec = LADDER) {
   const list = settings(spec);
   const cfg = {
-    gpuStop: 62, budgetS: 480, tile: TILE, groups: GROUPS, figure: figure().map((l) => l.map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)])),
+    gpuStop: 61, budgetS: 480, tile: TILE, groups: GROUPS, figure: figure().map((l) => l.map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)])),
     page: readFileSync(join(here, "canvas.html"), "utf8"),
     settings: list.map((s) => ({ tag: s.tag, reps: s.reps, script: Buffer.from(penScript(s.pauses)).toString("base64") })),
   };
