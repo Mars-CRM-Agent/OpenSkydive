@@ -37,23 +37,21 @@ sealed class GlassDrag
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] static extern bool ClientToScreen(nint hwnd, ref HudWin32.POINT point);
-    [DllImport("dwmapi.dll")] static extern int DwmFlush();
+    [DllImport("user32.dll")] static extern int GetMessageTime();
     [DllImport("user32.dll")] static extern bool PeekMessage(out Msg msg, nint hwnd, uint min, uint max, uint remove);
 
     [StructLayout(LayoutKind.Sequential)]
     struct Msg { public nint Hwnd; public uint Message; public nint WParam, LParam; public uint Time; public HudWin32.POINT Pt; public uint Private; }
 
     /// <summary>
-    /// The switch is on screen once the compositor has committed it (<see cref="Compositor.RequestCommitAsync"/>) and DWM
-    /// has presented a frame after that (DwmFlush); only then may the window move. Counting composition frames instead
-    /// raced: the frame callback runs before that frame's commit, so a DwmFlush there could return before the switch
-    /// reached DWM, and a flick that moved at once showed the old copy at the new place for one frame (ROG run b13,
-    /// 150% dark, frame 1338). If no commit is reported within this time, the drag goes on without it.
+    /// The window may move once the compositor has committed the switch (<see cref="Compositor.RequestCommitAsync"/>):
+    /// the switch then reaches DWM before the move does, so DWM never shows the old copy at the new place. Counting
+    /// composition frames instead raced: the frame callback runs before that frame's commit, and a flick that moved at
+    /// once showed the old copy at the new place for one frame (ROG run b13, 150% dark, frame 1338). Waiting for a DWM
+    /// frame after the commit as well (DwmFlush) cost up to one more refresh and caught no ghost the commit alone let
+    /// through (ROG run b15). If no commit is reported within this time, the drag goes on without it.
     /// </summary>
     const int CommitWaitMs = 100;
-
-    /// <summary>OPENSKYDIVE_DRAG_FLUSH=0 skips the DwmFlush after the commit; for comparing on the test PC only.</summary>
-    static readonly bool Flush = Environment.GetEnvironmentVariable("OPENSKYDIVE_DRAG_FLUSH") != "0";
 
     readonly nint hwnd;
     readonly Action enter, moved;
@@ -103,6 +101,8 @@ sealed class GlassDrag
         start = target = applied = (rect.Left, rect.Top);
         pressTicks = Stopwatch.GetTimestamp();
         firstMoveTicks = 0;
+        // How long the press waited in this thread's queue: tells a busy UI thread from slow input routing.
+        LiquidGlass.Trace($"drag begin: press message {unchecked(Environment.TickCount - GetMessageTime())} ms old");
         HudWin32.SetWindowSubclass(hwnd, proc, SubclassId, 0);
         HudWin32.ReleaseCapture();
         SetCapture(hwnd);
@@ -143,11 +143,10 @@ sealed class GlassDrag
         if (shown && released) Finish();
     }
 
-    /// <summary>The drag look is committed: wait for DWM to present it, then let the window move.</summary>
+    /// <summary>The drag look is committed: let the window move.</summary>
     void Show(int gen, string why)
     {
         if (!active || shown || gen != generation) return;
-        if (Flush) DwmFlush();
         shown = true;
         LiquidGlass.Trace($"drag look on screen {Ms(pressTicks)} ms after the press ({why})");
         Apply();

@@ -34,7 +34,8 @@ test("GlassDrag tracks the cursor from the press and holds the window until the 
     "the window waits for the compositor to commit the switch, not for a count of frame callbacks (ROG run b13)");
   assert.doesNotMatch(src, /ticksLeft|OPENSKYDIVE_DRAG_TICKS/);
   const show = between(src, "void Show(int gen", "static bool ButtonDown()");
-  assert.match(show, /if \(Flush\) DwmFlush\(\);\s*shown = true;[\s\S]*Apply\(\);\s*if \(released\) Finish\(\);/,
+  assert.doesNotMatch(src, /DwmFlush\(|OPENSKYDIVE_DRAG_FLUSH/, "the commit alone orders the switch before the move (ROG run b15)");
+  assert.match(show, /return;\s*shown = true;[\s\S]*Apply\(\);\s*if \(released\) Finish\(\);/,
     "a release before the switch is shown still lands the window under the cursor");
   assert.match(shown, /if \(!shown && Ms\(pressTicks\) >= CommitWaitMs\) Show\(generation, "no commit reported"\);/);
   assert.match(shown, /if \(!released\)\s*\{\s*Track\(\);[\s\S]*?if \(!ButtonDown\(\)\) \{ Track\(\); TrackRelease\(\); Release\(\); \}/,
