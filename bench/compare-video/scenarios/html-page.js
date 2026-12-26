@@ -69,6 +69,8 @@ async function unblankSafari(startPages) {
 export default {
   id: ID,
   apps: [TE, SAFARI],
+  // The chosen Skydive take (sky-rep3, 2026-12-25) starts on the bare desktop: so do the other tools (founder 2026-12-26).
+  startHidden: true,
   instruction: "In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.",
   async setup() {
     ensureRoot();

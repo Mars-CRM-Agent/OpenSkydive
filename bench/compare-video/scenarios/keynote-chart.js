@@ -65,6 +65,8 @@ export async function exportCharts(timeoutS = 20) {
 export default {
   id: ID,
   apps: [KN],
+  // The chosen Skydive take (sky-rep3, 2026-12-25) starts on the bare desktop: so do the other tools (founder 2026-12-26).
+  startHidden: true,
   instruction: "Turn this pie chart into a bar chart and hide its legend.",
   async setup() {
     ensureRoot();

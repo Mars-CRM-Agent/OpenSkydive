@@ -15,6 +15,8 @@ const closeDoc = () => closeDocConfirmed(QT, NAME);
 export default {
   id: ID,
   apps: [QT],
+  // The chosen Skydive take (sky-rep3, 2026-12-25) starts on the bare desktop: so do the other tools (founder 2026-12-26).
+  startHidden: true,
   instruction: "In QuickTime, go to the frame where the screen turns red.",
   async setup() {
     ensureRoot();

@@ -20,7 +20,7 @@ import { TOOLS } from "./drivers/index.js";
 import { TOOL_BUNDLES, TOOL_OWNERS, silence, unsilence } from "./drivers/common.js";
 import { RECT, frameWatch, park, preflight, privacyMasks, restore } from "./lib/clean.js";
 import { follower } from "./lib/follow.js";
-import { startWindows } from "./lib/start.js";
+import { resultShown, startWindows } from "./lib/start.js";
 import { appNames, apps, hidePids, mainDisplay, windows } from "./lib/mac.js";
 import { Recorder } from "./lib/recorder.js";
 import { appendRow, outDir } from "./lib/results.js";
@@ -97,7 +97,8 @@ async function main() {
       if (outside.length) row.parked_outside = outside;
     }
     writeFileSync(saved, JSON.stringify(live.state));
-    const startBad = await startWindows(scenario);
+    const startBad = await startWindows(scenario, { state: live.state });
+    writeFileSync(saved, JSON.stringify(live.state));
     if (startBad.length) { row.start_state = startBad; throw new Error(`harness: start state differs: ${startBad.join("; ")}`); }
     const masks = [...(await privacyMasks(scenario.apps)), ...(scenario.masks ? await scenario.masks() : [])];
     row.masks = masks.length;
@@ -215,6 +216,10 @@ async function record(scenario, tool, file, dir, row, live) {
   if (tool.stats) row.tool_stats = await tool.stats().catch(() => null);
   await watch.sample(Date.now() - t0);
   if (follow) { await follow.sample(Date.now() - t0); row.followed = follow.moved(); }
+  // The readback reads app state, not pixels: QuickTime paused on the red frame passed with its window off
+  // the left edge (sky-rep2, 2026-12-25). A pass also needs a task window on screen in the region at the end.
+  const shownAtEnd = await resultShown(scenario);
+  row.result_on_screen = shownAtEnd.length > 0;
   const r = await live.rec.stop();
   live.rec = null;
   Object.assign(row, { pass: Boolean(passAt), ms: endAt - t0, detail: last?.detail ?? null, file,
@@ -223,6 +228,7 @@ async function record(scenario, tool, file, dir, row, live) {
     readback_ms: passReadMs, readback_ms_max: maxReadMs, poll_ms: POLL_MS });
   // Judged on the state after the tool stopped (founder 2026-12-26): a result that changed after the first
   // passing readback (2048 pressed past 20 keys) is not the instruction done.
+  if (passAt && !row.result_on_screen) { row.pass = false; row.failure = "the result is not on screen at the end"; }
   if (passAt) {
     const fin = await scenario.readback().catch((e) => ({ pass: false, detail: `readback error: ${e.message}` }));
     row.final_detail = fin.detail;
