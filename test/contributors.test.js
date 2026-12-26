@@ -1,13 +1,26 @@
 // Keeps the README contributors wall, its avatars and docs/contributors/contributors.json in step.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AVATARS, PER_ROW, avatarSvg, check, loadData, renderWall, replaceWall, root, validate } from "../scripts/contributors.js";
+import { AVATARS, DATA, PER_ROW, READMES, avatarSvg, check, loadData, renderWall, replaceWall, root, validate } from "../scripts/contributors.js";
 
 describe("contributors wall", () => {
   it("matches the data file in all three READMEs and has one avatar per entry", () => {
     assert.deepEqual(check(), []);
+  });
+
+  it("accepts a Windows checkout whose READMEs have CRLF line endings", () => {
+    const dir = mkdtempSync(join(tmpdir(), "osd-contrib-"));
+    try {
+      cpSync(join(root, "docs/contributors"), join(dir, "docs/contributors"), { recursive: true });
+      for (const f of READMES) writeFileSync(join(dir, f), readFileSync(join(root, f), "utf8").replace(/\n/g, "\r\n"));
+      assert.deepEqual(check(dir), []);
+      assert.ok(readFileSync(join(dir, DATA), "utf8").length > 0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("keeps every avatar self-contained, so GitHub shows it inside an <img>", () => {

@@ -74,7 +74,8 @@ export function check(dir = root) {
   const problems = validate(data);
   const wall = renderWall(data);
   for (const f of READMES) {
-    const md = readFileSync(join(dir, f), "utf8");
+    // A Windows checkout may turn LF into CRLF; the wall is compared line by line, not byte by byte.
+    const md = readFileSync(join(dir, f), "utf8").replace(/\r\n/g, "\n");
     try {
       if (replaceWall(md, wall) !== md) problems.push(`${f}: wall differs from ${DATA}; run node scripts/contributors.js`);
     } catch (e) {
