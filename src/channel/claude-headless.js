@@ -20,12 +20,15 @@ import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { channelTag } from "../agent/standby.js";
-import { resolveProxy, redactUrl } from "../net/proxy.js";
+import { applyProxy, resolveProxy, redactUrl } from "../net/proxy.js";
+import { claudeApiBase, hostOf, reach } from "./api-reach.js";
 import { ALLOWED, SERVER, configuredClaudeEffort, configuredClaudeModel, configuredFull, extractFlag, sessionDir, slimArgs } from "./launch.js";
 
 const BIN = resolve(fileURLToPath(new URL("../../bin/openskydive.js", import.meta.url)));
 export const WARMUP = "OpenSkydive start-up check: answer only the word ready and call no tool. Command-bar tasks follow as <channel> messages.";
 export const READY_MS = 90_000;
+// Start-up retries with no HTTP answer at all before the launcher checks the API address itself (about 13 s in).
+export const NO_ANSWER_RETRIES = 3;
 
 // claude itself: CLAUDE_BIN, else the usual install places (an app-started service has a short PATH), else `claude`.
 export function claudeBin(env = process.env, exists = existsSync) {
@@ -67,6 +70,7 @@ export function readEvent(line, state) {
     state.tools = s?.status === "connected";
     return { log: `claude session ${e.session_id ?? "?"} (${e.model ?? "?"}), ${SERVER} ${s?.status ?? "missing"}` };
   }
+  if (e.type === "system" && e.subtype === "api_retry") return { retry: { attempt: e.attempt, status: e.error_status ?? null } };
   if (e.type !== "result") return {};
   const why = e.is_error ? String(e.result ?? e.subtype ?? "error").slice(0, 300) : "";
   if (!state.ready) {
@@ -79,7 +83,24 @@ export function readEvent(line, state) {
 }
 
 // One claude session: start-up turn, then the channel stream. Resolves with claude's exit code.
-export async function session({ bin, args, base, headers, log, version, port, cwd, env = {}, track = () => {} }) {
+// A start-up turn that keeps retrying with no HTTP answer: after NO_ANSWER_RETRIES the API address is checked once;
+// when this machine cannot reach it either, the start-up fails with that address and reason ("unreachable: ...").
+// Any HTTP answer, or a reachable address, leaves the turn to finish or to time out as before.
+export function retryWatch(state, { api, log, kill, check = reach }) {
+  return ({ status }) => {
+    if (state.ready || state.checking) return;
+    state.noAnswer = status == null ? (state.noAnswer ?? 0) + 1 : 0;
+    if (state.noAnswer < NO_ANSWER_RETRIES || !api) return;
+    state.checking = true;
+    return check(api.url).then((p) => {
+      if (p.ok || state.ready) { state.checking = false; state.noAnswer = 0; log(`claude API ${hostOf(api.url)} answers (${p.status ?? "ready"}); still waiting`); return; }
+      log(`claude start-up failed: unreachable: ${hostOf(api.url)} (${api.from}): ${p.why}`);
+      kill();
+    });
+  };
+}
+
+export async function session({ bin, args, base, headers, log, version, port, cwd, env = {}, api = null, track = () => {} }) {
   const state0 = {};
   const bridge = randomUUID();
   const ctl = new AbortController();
@@ -90,6 +111,7 @@ export async function session({ bin, args, base, headers, log, version, port, cw
   const state = state0;
   let ready;
   const isReady = new Promise((ok) => { ready = ok; });
+  const onRetry = retryWatch(state, { api, log, kill: () => child.kill() });
   let buf = "";
   child.stdout.setEncoding("utf8").on("data", (d) => {
     buf += d;
@@ -98,17 +120,22 @@ export async function session({ bin, args, base, headers, log, version, port, cw
       const r = readEvent(buf.slice(0, i), state);
       buf = buf.slice(i + 1);
       if (r.log) log(r.log);
-      if (r.failed) { log(`claude start-up failed: ${r.failed}`); child.kill(); }
+      if (r.retry) onRetry(r.retry);
+      if (r.failed) { state.failed = true; log(`claude start-up failed: ${r.failed}`); child.kill(); }
       if (r.ready) ready(true);
     }
   });
-  child.stderr.setEncoding("utf8").on("data", (d) => log(`claude stderr: ${d.trim().slice(0, 300)}`));
+  child.stderr.setEncoding("utf8").on("data", (d) => { state.lastErr = d.trim().split("\n").pop().slice(0, 200) || state.lastErr; log(`claude stderr: ${d.trim().slice(0, 300)}`); });
   child.stdin.on("error", () => {});
   child.stdin.write(userLine(WARMUP));
-  const timer = setTimeout(() => { if (!state.ready) { log(`claude not ready after ${READY_MS / 1000} s`); child.kill(); } }, READY_MS);
+  const timer = setTimeout(() => { if (!state.ready) { state.timedOut = true; log(`claude not ready after ${READY_MS / 1000} s`); child.kill(); } }, READY_MS);
   const ok = await Promise.race([isReady, exited.then(() => false)]);
   clearTimeout(timer);
-  if (!ok) return exited;
+  if (!ok) {
+    const code = await exited; // claude ended before answering, with no reason of its own yet: its last words are it
+    if (!state.failed && !state.timedOut && !state.checking) log(`claude start-up failed: claude exited (${code}) before answering${state.lastErr ? `: ${state.lastErr}` : ""}`);
+    return code;
+  }
   const model = state.model ?? extractFlag(args, "model");
   const q = `client=${encodeURIComponent(`claude-code/${version}`)}&bridge=${bridge}${model ? `&model=${encodeURIComponent(model)}` : ""}`;
   while (!ctl.signal.aborted) {
@@ -152,6 +179,8 @@ export async function launchHeadless(extra = [], { env = process.env, log = (m) 
   const bin = claudeBin(env);
   const args = headlessArgs(writeHeadlessConfig(dir, port), extra, { model: configuredClaudeModel(env), effort: configuredClaudeEffort(env), full: configuredFull(env) });
   const childEnv = await proxyEnv({ env });
+  await applyProxy({ env }).catch(() => {}); // the address check below takes the route claude gets
+  const api = claudeApiBase(env);
   if (childEnv.HTTPS_PROXY) log(`claude goes through the proxy ${redactUrl(childEnv.HTTPS_PROXY)}`);
   const base = `http://127.0.0.1:${port}`;
   const headers = env.OPENSKYDIVE_TOKEN ? { authorization: `Bearer ${env.OPENSKYDIVE_TOKEN}` } : {};
@@ -165,7 +194,7 @@ export async function launchHeadless(extra = [], { env = process.env, log = (m) 
   for (;;) {
     const t0 = Date.now();
     let state = {};
-    const code = await session({ bin, args, base, headers, log, version, port, cwd: dir, env: childEnv, track: (c, s) => { current = c; state = s; } });
+    const code = await session({ bin, args, base, headers, log, version, port, cwd: dir, env: childEnv, api, track: (c, s) => { current = c; state = s; } });
     // A session that got ready worked: the next one starts soon. Repeated failures back off up to a minute.
     delay = state.ready || Date.now() - t0 > 60_000 ? 2000 : Math.min(delay * 2, 60_000);
     log(`claude exited (${code}); starting a new session in ${delay / 1000} s`);
