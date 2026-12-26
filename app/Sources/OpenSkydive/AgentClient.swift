@@ -1,5 +1,6 @@
 // Client for the service's built-in agent loop (src/agent/):
-//   POST /agent {instruction, context?, thread?} -> {run_id, thread_id}
+//   POST /agent {instruction, context?, thread?, onboarding?} -> {run_id, thread_id}
+//   POST /agent/onboarding {event: "seen"} -> {ok}
 //   POST /agent/steer {run_id?, text, context?} -> {run_id}   (a finished run continues as a new run)
 //   POST /agent/stop {run_id?}                 GET /events (SSE, one JSON object per `data:` line)
 //   POST /agent/intent {text, spoken?} -> {instruction, reason, voice_feedback?}   (is a voice take meant for the agent?)
@@ -31,10 +32,12 @@ struct AgentClient {
     let base: URL
 
     /// `thread` is "new" for a fresh start; nil keeps the server default ("continue").
-    func run(_ instruction: String, context: [String: Any]? = nil, thread: String? = nil) async -> AgentStart {
+    /// `onboarding` marks the onboarding page's own task, so the service logs its start and end (docs/usage-log.md).
+    func run(_ instruction: String, context: [String: Any]? = nil, thread: String? = nil, onboarding: Bool = false) async -> AgentStart {
         var body: [String: Any] = ["instruction": instruction]
         if let context { body["context"] = context }
         if let thread { body["thread"] = thread }
+        if onboarding { body["onboarding"] = "own" }
         // Voice feedback on: outside live video the service speaks the run's lines with Gemini TTS (src/agent/tts.js).
         body["speak"] = await MainActor.run { AppSettings.shared.speakReplies }
         do {
@@ -45,6 +48,16 @@ struct AgentClient {
             return .started((json["run_id"] ?? json["id"]) as? String ?? "run")
         } catch {
             return .unavailable(error.localizedDescription)
+        }
+    }
+
+    /// Tells the service the onboarding first-task page was shown; it keeps that only while the usage log is on. The app
+    /// may have just started its service (opened straight on this page), so it tries for about 30 s until it answers.
+    func onboardingSeen() async {
+        for _ in 0..<15 {
+            // Kept, or refused for good (4xx): either way not worth repeating.
+            if let r = try? await post("agent/onboarding", ["event": "seen"], timeout: 3), (200..<500).contains(r.0) { return }
+            try? await Task.sleep(for: .seconds(2))
         }
     }
 

@@ -1,10 +1,12 @@
 // What a signed-in account adds (docs/account.md): plans and checkout, log upload for remote
 // troubleshooting, long-term memory across machines, and the signed support identity.
 import { readFileSync, statSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { release, platform as osName, arch } from "node:os";
 import { AccountApiError } from "./api.js";
 import { writeSyncedSkills, clearSyncedSkills, countSyncedSkills } from "./skills.js";
+import { AccountStore } from "./store.js";
+import { scrub, crashFiles, diagnosticId } from "./diag.js";
 
 // Shown only while the server's plan list cannot be read; the server is the source of truth.
 export const FALLBACK_PLANS = [
@@ -13,6 +15,10 @@ export const FALLBACK_PLANS = [
   { id: "max", name: "Max", usd: 100, cny: 669, period: "month", credits: 10000 },
 ];
 const LOG_TAIL = 2 * 1024 * 1024;
+// Signed out, an upload is smaller: the server takes at most 1 MB from an install without an account.
+const ANON_LOG_TAIL = 512 * 1024;
+// The server's answer when it does not take uploads from installs without an account (yet).
+const ANON_REFUSED = new Set([401, 403, 404]);
 const MEMORY_NOTES = 40;
 // Observation lines worth keeping across machines: the user's own words (🔴) and finished tasks (✅).
 const KEEP = /^\* (🔴|✅) \(\d\d:\d\d\) (.+)$/u;
@@ -26,8 +32,11 @@ export function redact(text) {
 }
 
 export class Cloud {
-  constructor(account, { logDir, version, doctor = async () => [], playbookDir, builtinDir } = {}) {
-    Object.assign(this, { account, logDir, version, doctor, playbookDir: playbookDir ?? account.playbookDir, builtinDir });
+  // stateDir: the folder of account.json, where install-id and install.json live.
+  // home: where macOS crash reports are looked for (tests pass a folder of their own).
+  constructor(account, { logDir, version, doctor = async () => [], playbookDir, builtinDir, stateDir, home } = {}) {
+    stateDir ??= account.cfg?.account?.file ? dirname(account.cfg.account.file) : logDir;
+    Object.assign(this, { account, logDir, version, doctor, playbookDir: playbookDir ?? account.playbookDir, builtinDir, stateDir, home });
     this.notes = []; // newest memory notes, for the planner's system prompt
   }
 
@@ -53,18 +62,25 @@ export class Cloud {
     return r;
   }
 
-  // The files a log upload sends, read now; the consent sheet shows their names and sizes first.
-  async logFiles() {
+  // What "Copy Diagnostic ID" copies (diag.js): {id, kind: "user"|"install", install_id}.
+  diagnosticId() { return diagnosticId({ store: this.account.store, dir: this.stateDir }); }
+
+  // The files a log upload sends, read now; the consent dialogs show their names and sizes first. Every file
+  // is scrubbed (diag.js): keys, tokens, the home folder, account and computer names, email addresses.
+  async logFiles({ tail = this.account.token ? LOG_TAIL : ANON_LOG_TAIL } = {}) {
+    const clean = (t) => scrub(t, redact);
     const files = [];
     const log = join(this.logDir, "openskydive.log");
     if (existsSync(log)) {
       const size = statSync(log).size;
       const buf = readFileSync(log);
-      files.push({ name: "openskydive.log", text: redact(buf.subarray(Math.max(0, size - LOG_TAIL)).toString("utf8")) });
+      files.push({ name: "openskydive.log", text: clean(buf.subarray(Math.max(0, size - tail)).toString("utf8")) });
     }
+    for (const f of crashFiles(this.logDir, this.home ? { home: this.home } : {})) files.push({ name: f.name, text: clean(f.text) });
     const doctor = await this.doctor().catch((e) => [`doctor failed: ${e.message}`]);
-    files.push({ name: "doctor.txt", text: redact(doctor.join("\n")) });
-    files.push({ name: "system.txt", text: `openskydive ${this.version}\nos ${osName()} ${release()} ${arch()}\nnode ${process.version}\n` });
+    files.push({ name: "doctor.txt", text: clean(doctor.join("\n")) });
+    const id = this.diagnosticId();
+    files.push({ name: "system.txt", text: `openskydive ${this.version}\nos ${osName()} ${release()} ${arch()}\nnode ${process.version}\ninstall ${id.install_id}\n` });
     return files;
   }
 
@@ -72,11 +88,35 @@ export class Cloud {
     return { files: (await this.logFiles()).map((f) => ({ name: f.name, bytes: Buffer.byteLength(f.text) })) };
   }
 
+  // Signed in: the device token. Signed out: this install's osa_ token (free.js keeps it in install.json), asked for
+  // now when there is none; the server limits uploads per install and per network.
+  async uploadToken() {
+    if (this.account.token) return { token: this.account.token, anonymous: false };
+    const store = new AccountStore(join(this.stateDir, "install.json"));
+    let token = store.load().token;
+    if (!token) {
+      const r = await this.account.api.call("POST", "/api/openskydive/install/token", { body: { device: "diagnostics" } });
+      if (!r?.token) throw new AccountApiError(503, "unavailable", "The account server did not answer. Try again shortly.");
+      store.save({ token: r.token, install: r.install ?? null });
+      token = r.token;
+    }
+    return { token, anonymous: true };
+  }
+
   async uploadLogs({ note = "", client = "app" } = {}) {
-    const token = this.need();
+    const { token, anonymous } = await this.uploadToken();
     const files = await this.logFiles();
-    if (note) files.push({ name: "note.txt", text: String(note).slice(0, 4000) });
-    return this.account.api.call("POST", "/api/openskydive/logs", { token, body: { reason: "support", client, files }, timeoutMs: 60000 });
+    if (note) files.push({ name: "note.txt", text: scrub(String(note).slice(0, 4000), redact) });
+    const id = this.diagnosticId();
+    const body = { reason: "support", client: { app: String(client), version: this.version, os: osName(), install_id: id.install_id }, files };
+    try {
+      return await this.account.api.call("POST", "/api/openskydive/logs", { token, body, timeoutMs: 60000 });
+    } catch (e) {
+      if (anonymous && ANON_REFUSED.has(e.status)) {
+        throw new AccountApiError(e.status, "signed_out", "Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again.");
+      }
+      throw e;
+    }
   }
 
   // Long-term memory -------------------------------------------------------------------------

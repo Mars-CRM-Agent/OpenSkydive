@@ -107,6 +107,11 @@ const BLOCKED = (app) => `(${app} is blocking screenshots of its windows, so its
   "could not see the result, so they should check it. If it has none, stop and tell the user: in the chat list, " +
   "double-click that chat so it opens in its own window, then ask again.)";
 
+// Stage Manager keeps the window in its strip, where macOS gives no usable picture of it (native StageStrip.swift).
+const IN_STRIP = "(No screenshot: this window waits in the Stage Manager strip, where macOS shows only a small tilted thumbnail. " +
+  "It works in the background all the same: act on the elements above. If only a picture will do, the app has to come to the " +
+  "front: with activate_app where you have it, else ask the user to click it in the strip.)";
+
 // observe for both the MCP tool and the built-in agent: {ax, text, png}. text is the AX dump plus,
 // when the tree is thin (or ocr is true), the OCR lines; png is the frame when screenshot is true.
 export async function observeApp(x, { app, screenshot = false, ocr, max_width, format, quality } = {}) {
@@ -118,7 +123,9 @@ export async function observeApp(x, { app, screenshot = false, ocr, max_width, f
   const t1 = Date.now();
   const parts = [reopened ? `${ax}\n(The app was hidden or its window closed: reopened in the background.)` : ax];
   const thin = axIsThin(ax);
-  const shot = x.screenText && (ocr ?? thin) ? await x.screenText(app) : null;
+  let hidden = false;
+  const none = (e) => { if (e.code !== "no_picture") throw e; hidden = true; return null; };
+  const shot = x.screenText && (ocr ?? thin) ? await x.screenText(app).catch(none) : null;
   if (shot) parts.push(formatScreenText(shot, thin ? "this app shows no accessibility content" : "asked for"));
   // WeChat may block every capture of its windows; their titles still name the open chats (the
   // windows act {window} can send to, so only where the foreground route exists).
@@ -128,9 +135,10 @@ export async function observeApp(x, { app, screenshot = false, ocr, max_width, f
   let png = null;
   if (screenshot) {
     if (shot) png = shot.png;
-    else png = (!reopened && preFrame ? await preFrame : null) ?? await x.frame(app, frameOpts);
+    else if (!hidden) png = (!reopened && preFrame ? await preFrame : null) ?? await x.frame(app, frameOpts).catch(none);
   }
   if (blocked) parts.push(BLOCKED(app));
+  else if (hidden) parts.push(IN_STRIP);
   else if (png && x.lastBlank?.(app)) parts.push(BLANK);
   const timing = { state_ms: t1 - t0, image_ms: Date.now() - t1 }; // the AX read; OCR and screenshot
   return { ax, text: parts.join("\n\n"), png, capture_id: x.lastCaptureId?.(app) ?? null, timing };

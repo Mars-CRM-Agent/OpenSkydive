@@ -8,8 +8,9 @@
 // The engine is set for the test copy only (an argument-domain default), never in the user's settings.
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join, basename } from "node:path";
+import { macArgs, quietEnv } from "../quiet.js"; // the test copy speaks into a file, not the room
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const app = arg("app"), port = Number(arg("port", 18911)), engine = arg("engine", "x-asr-zh-en"), label = arg("label", "run");
@@ -17,7 +18,7 @@ const clips = (arg("clips") ?? "").split(",").filter(Boolean);
 const reps = Number(arg("reps", 3));
 const quit = (arg("quit", "Calculator")).split(",").filter(Boolean);
 if (!app || !clips.length) { console.error("usage: node bench/asr/e2e.js --app <OpenSkydive.app> --clips <wav,...> [--engine id] [--port n] [--reps n]"); process.exit(2); }
-const LOG = join(homedir(), ".local/state/openskydive/openskydive.log");
+const LOG = arg("log", join(homedir(), ".local/state/openskydive/openskydive.log")); // the service's log (a test service: its own dir)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const servicePid = execFileSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"]).toString().trim().split("\n")[0];
 
@@ -33,7 +34,8 @@ async function take(clip) {
   await sleep(1500);
   const offset = statSync(LOG).size;
   const started = Date.now();
-  execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${port}`, "--env", `OPENSKYDIVE_VOICE_FILE=${clip}`, app, "--args", "--voice", "-speechEngine", engine]);
+  const env = { OPENSKYDIVE_PORT: String(port), OPENSKYDIVE_VOICE_FILE: clip, ...quietEnv(join(arg("json") ? join(arg("json"), "..") : tmpdir(), `${label}-${basename(clip, ".wav")}-${started}-speech.wav`)) };
+  execFileSync("open", ["-n", "-g", ...Object.entries(env).flatMap(([k, v]) => ["--env", `${k}=${v}`]), app, "--args", "--voice", "-speechEngine", engine, ...macArgs()]);
   let lines = [];
   while (Date.now() - started < 60000) {
     await sleep(500);

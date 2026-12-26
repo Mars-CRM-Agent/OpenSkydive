@@ -16,8 +16,8 @@ test("request wording: polite leads, an object or place before the verb, English
   for (const t of ["打开了，大家可以看到", "画得真好", "画的还不错，线条也很顺", "我觉得这里还可以", "it is drawing now", "今天天气不错"]) assert.ok(!commandLike(t), t);
 });
 
-test("a question to the agent counts without a model; a long or audience-facing request goes to the model", () => {
-  assert.equal(localVerdict("你能看到屏幕上的表格吗？").instruction, true);
+test("without a model an uncertain take is left out, a question to the agent too; a long or audience-facing request goes to the model", () => {
+  assert.equal(localVerdict("你能看到屏幕上的表格吗？").instruction, false);
   assert.equal(localVerdict("大家能看到吗？").instruction, false);
   assert.equal(quickCommand("打开计算器，然后算一下这个月所有的开销加起来一共是多少钱，再把结果写进备忘录里面"), false);
   assert.equal(quickCommand("给大家画一个函数看看"), false);
@@ -44,4 +44,11 @@ test("a pause written as a full stop inside a short request does not hide it", (
   assert.equal(quickVerdict("在屏幕。上。画一个。正弦函数的图像。")?.instruction, true);
   assert.ok(!commandLike("画的。还不错。线条也很顺。"));
   assert.ok(!quickCommand("大家看。它在。画图。"));
+});
+
+test("an action word that opens a comment or a description is no request (review 2026-12-26)", () => {
+  for (const t of ["打开这个应用其实特别方便。", "搜索功能是最常用的一个。", "写代码的时候经常要用到。", "删除操作要特别小心。", "继续往下讲。",
+    "再来看第二个例子。", "算是一个小小的突破吧。", "画一个函数图像，以前要好几分钟。", "设置里面可以改。", "Open source is really important here.",
+    "Make sure you subscribe to the channel.", "Undo is always there."]) assert.ok(!commandLike(t), t);
+  for (const t of ["好，清空屏幕", "停", "停下吧。", "Stop.", "open Notes and draw a circle"]) assert.ok(commandLike(t), t);
 });

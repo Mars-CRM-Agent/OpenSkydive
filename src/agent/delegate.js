@@ -10,7 +10,7 @@
 // Like a built-in run, a delegated run works on a thread (thread.js): its instruction, steers, tool
 // calls with their results and its answer join the thread log (carry.js), and the task sent to the
 // agent carries the thread's memory when the agent may not have it (channel.js taskFor).
-import { withContext } from "./thread.js";
+import { withContext } from "./thread.js"; import { serviceDecider } from "./agent-decider.js";
 import { FREE_USED_TEXT } from "../account/free.js";
 import { logCall } from "./carry.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
@@ -59,8 +59,10 @@ export class DelegateRun {
       if (after) await after.catch(() => {});
       if (this.result) return;
       const fresh = this.joinThread();
-      // Wait for a bridge only when one dropped lately (a restart); with none, say so at once.
-      if (!this.hub.attached() && this.hub.lastDetach) await this.hub.waitAttach();
+      // Wait for a bridge only when one dropped lately (a restart), or a Claude Code the service runs is starting
+      // again (a new session takes seconds); with none, say so at once.
+      const starting = serviceDecider(this.hub.runs)?.running?.();
+      if (!this.hub.attached() && (this.hub.lastDetach || starting)) await this.hub.waitAttach(starting ? 30000 : undefined);
       if (this.result) return;
       this.status("planning", this.hub.label());
       if (!this.hub.sendTask(this, fresh)) return this.noAgent();
@@ -266,7 +268,7 @@ export class DelegateRun {
     if (hasShortcutArgs(args) && !wantsShortcutChange(this.said.map((content) => ({ role: "user", content })))) {
       return text("error: shortcuts can only be changed when the user directly asks to change them in the command bar", true);
     }
-    const note = await changeSettings(args);
+    const note = await changeSettings(args, undefined, { said: this.said });
     return text(note, note.startsWith("error"));
   }
 
