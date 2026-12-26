@@ -30,8 +30,9 @@ public sealed partial class HudView
             voiceGlow.UpdateLevel(model.Levels[^1]);
         }
 
-        micGlyph.Visibility = model.IsBusy ? Visibility.Collapsed : Visibility.Visible;
-        stopGlyph.Visibility = model.IsBusy ? Visibility.Visible : Visibility.Collapsed;
+        var stops = model.IsBusy || model.Consent is not null;
+        micGlyph.Visibility = stops ? Visibility.Collapsed : Visibility.Visible;
+        stopGlyph.Visibility = stops ? Visibility.Visible : Visibility.Collapsed;
 
         if (!model.IsListening)
         {
@@ -62,6 +63,7 @@ public sealed partial class HudView
 
         statusIdleRow.Visibility = Visibility.Visible;
         RefreshIdleCapsules();
+        RefreshConsent();
         if (agentMenuOpen) agentMenuCard.Update(model.Health?.Decider);
         agentMorph.SetOpen(agentMenuOpen);
         agentMorph.Sync();

@@ -27,6 +27,7 @@ function Since($offset) {
   $t = (New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8)).ReadToEnd(); $fs.Close(); @($t.Split("`n") | Where-Object { $_ })
 }
 function Healthy { try { Invoke-RestMethod "http://127.0.0.1:$Port/health" -TimeoutSec 3 | Out-Null; $true } catch { $false } }
+Assert-PortFree $Port
 function EnsureService {
   if (Healthy) { return }
   $env:OPENSKYDIVE_LOG_DIR = $svcDir
@@ -55,6 +56,8 @@ $NA = @{ "running/esc" = "the bar is collapsed into RunBadge, so no OpenSkydive 
 
 function One($state, $control, $rep) {
   EnsureService
+  [void](Until { -not [Keys]::ForegroundElevated() } 60000)
+  if ([Keys]::ForegroundElevated()) { return [pscustomobject]@{ label = $Label; state = $state; control = $control; rep = $rep; blocked = "an elevated window is in front, so no key can be sent: $([Keys]::Foreground())" } }
   Get-Process CalculatorApp -ErrorAction SilentlyContinue | Stop-Process -Force
   if (-not $StubPlanner) { Start-Process calc.exe; Start-Sleep -Milliseconds 1500 } # the stub planner acts on nothing: no extra window
   $appDir = Join-Path $work "app-$state-$control-$rep"; New-Item -ItemType Directory -Force $appDir | Out-Null
@@ -75,6 +78,7 @@ function One($state, $control, $rep) {
   if ($state -ne "running") { $r.listening = [bool](Until { Mic-On $exe } 6000) }
   $r.before = @{ mic = (Mic-On $exe); windows = (Titles $app.Id) }
   $fg = [Keys]::Foreground(); $r.foreground = if ($fg.StartsWith("$($app.Id) ")) { "app " + $fg.Substring("$($app.Id) ".Length) } else { $fg }
+  if ([Keys]::ForegroundElevated()) { $r.blocked = "an elevated window came to the front: $fg" }
   $t0 = Ms
   $r.pressed = & $CONTROLS[$control] $app.Id $state
   $t = Ms; $r.pressMs = $t - $t0 # finding a button through UIA takes time: timed from the press

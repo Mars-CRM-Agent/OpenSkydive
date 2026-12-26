@@ -9,7 +9,7 @@ extension HUDModel {
     /// A `voice` event of the run in this bar: play its audio, note its words, or drop an interrupted generation.
     func voiceEvent(_ chunk: VoiceChunk) {
         if let flush = chunk.flush { SpeechOutput.shared.flush(chunk.key, reason: flush); return }
-        guard settings.speakReplies, ownsVoice(chunk.runID) else { return }
+        guard settings.speakReplies, consent == nil, ownsVoice(chunk.runID) else { return } // a payment question is not talked over
         if let error = chunk.error { // silent, never a system voice: the bar says why
             SpeechOutput.shared.note("voice unavailable \(error)")
             listeningLanguage = ["signed_out", "unauthorized", "plan_required", "credits_exhausted"].contains(error)

@@ -25,6 +25,8 @@ final class HUDModel: ObservableObject {
     var openPermissions: (() -> Void)?
     var openVoiceSettings: (() -> Void)?
     @Published var isListening = false
+    /// The payment step the service holds for the user's answer (HUDModel+Consent, ConsentBar).
+    @Published var consent: PaymentConsent?
     @Published var text = ""
     @Published var levels: [CGFloat] = Array(repeating: 0.12, count: 5)
     @Published var activity = ""
@@ -71,6 +73,8 @@ final class HUDModel: ObservableObject {
     var onSteered: (() -> Void)?
     /// "退出" / "stop" said to the bar (HUDModel+Exit.swift): true quits the app, false collapses the bar.
     var onExitVoice: ((Bool) -> Void)?
+    /// A payment question opened (nil) or ended (was it allowed): HUDController shows the bar for it.
+    var onConsent: ((Bool?) -> Void)?
     let voice = VoiceSession()
     var runID: String?
     var activeAgentID: String?
@@ -103,6 +107,7 @@ final class HUDModel: ObservableObject {
         }
         // Subscribe to /events on launch so direct MCP agents show their cursors even before the bar opens.
         followEvents()
+        followConsents()
     }
 
     var client: AgentClient { AgentClient(base: supervisor.baseURL) }
@@ -271,12 +276,17 @@ final class HUDModel: ObservableObject {
     /// together, as the voice key does; stopping only the microphone left the run and its screen capture going.
     func stop() {
         SpeechOutput.shared.stop()
-        stopRunAndVoice()
+        if refuseConsent("stopped") { // not paid; the service ends the task and says so
+            if isListening { endVoice(send: false) }
+        } else {
+            stopRunAndVoice()
+        }
     }
 
     /// The voice key's tap and RunBadge's stop control during a run: drops any take in progress, ends voice
     /// mode and stops the run, so nothing keeps listening after the task is gone.
     func stopRunAndVoice() {
+        refuseConsent("stopped")
         if isListening { endVoice(send: false) }
         stopRun()
     }

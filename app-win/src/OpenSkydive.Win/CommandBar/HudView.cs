@@ -126,8 +126,7 @@ public sealed partial class HudView : Grid
         inputBox.Resources["TextControlPlaceholderForegroundPointerOver"] = inputBox.PlaceholderForeground;
         inputBox.TextChanged += (_, _) => { if (!updatingText) model.Text = inputBox.Text; };
         inputBox.PreviewKeyDown += OnInputKeyDown;
-        // Esc anywhere in the bar, as on macOS: with it only on the text box, hidden while listening, the mic stayed on.
-        PreviewKeyDown += (_, e) => { if (e.Key == VirtualKey.Escape) { e.Handled = true; EscapeRequested?.Invoke(); } };
+        PreviewKeyDown += (_, e) => { if (e.Key == VirtualKey.Escape) { e.Handled = true; EscapeRequested?.Invoke(); } }; // the whole bar: the text box is hidden while listening
         inputBox.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => InputPressed?.Invoke()), true);
 
         typingStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 0 };
@@ -177,9 +176,8 @@ public sealed partial class HudView : Grid
         actionBtn.Height = 38;
         actionBtn.Content = btnVisual;
         actionBtn.Click += (_, _) =>
-        {
-            // During a run the button stops it and voice together, also when the bar listens to steer it.
-            if (model.Phase == HudPhase.Running) model.Stop();
+        { // During a run the button stops it and voice together, also when the bar listens to steer it.
+            if (model.Phase == HudPhase.Running || model.Consent is not null) model.Stop();
             else if (model.IsListening) model.ToggleListening();
             else if (model.IsBusy) model.Stop();
             else model.ToggleListening();
@@ -192,6 +190,7 @@ public sealed partial class HudView : Grid
         var inputSlot = new Grid();
         inputSlot.Children.Add(typingStack);
         inputSlot.Children.Add(listeningRow);
+        inputSlot.Children.Add(consentNotice);
         Grid.SetColumn(inputSlot, 0);
         Grid.SetColumn(levelMeter, 1);
         Grid.SetColumn(actionBtn, 2);
@@ -200,6 +199,7 @@ public sealed partial class HudView : Grid
         barRow.Children.Add(actionBtn);
 
         barHost.Children.Add(barGlass);
+        barHost.Children.Add(barBacking); // HudView.Consent.cs: the question's dark backing in the light theme
         barHost.Children.Add(voiceGlow);
         barHost.Children.Add(barRow);
         // The drag follows the captured pointer and ends when the button comes up (HudWindow.Drag.cs).
@@ -239,6 +239,7 @@ public sealed partial class HudView : Grid
         Grid.SetColumn(speakerBtn, 1);
         Grid.SetColumn(gearBtn, 2);
         statusIdleRow.Children.Add(idleCapsules);
+        statusIdleRow.Children.Add(consentButtons = MakeConsentButtons()); // HudView.Consent.cs
         statusIdleRow.Children.Add(speakerBtn);
         statusIdleRow.Children.Add(gearBtn);
 
@@ -285,8 +286,7 @@ public sealed partial class HudView : Grid
         creditsSlot.Visibility = CreditsWatch.Left is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>The text box, or while listening (box hidden) the action button: the bar keeps Esc, with no focus ring.</summary>
-    public bool FocusInput() => typingStack.Visibility == Visibility.Visible ? inputBox.Focus(FocusState.Programmatic) : actionBtn.Focus(FocusState.Pointer);
+    public bool FocusInput() => typingStack.Visibility == Visibility.Visible ? inputBox.Focus(FocusState.Programmatic) : actionBtn.Focus(FocusState.Pointer); // box hidden while listening: the button keeps Esc, with no focus ring
 
     void OnInputKeyDown(object sender, KeyRoutedEventArgs e)
     {

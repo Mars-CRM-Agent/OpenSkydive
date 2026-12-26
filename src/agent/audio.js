@@ -76,12 +76,16 @@ export class AudioSession {
     if (v.type === "end") this.end();
   }
 
+  // The open payment question (consent/gate.js): the user's words then answer it and go nowhere else.
+  get paying() { return this.runs.rt?.consent?.current ?? null; }
+
   audio(raw) {
     if (this.ending || raw.length < 2) return;
+    if (this.paying && this.route === "brain") this.pick(); // speech into a live planner would cancel the held step
     const pcm = this.gain.apply(raw);
     const now = Date.now();
     if (this.gain.loud) {
-      if (!this.quietSince || now - this.quietSince > ONSET_GAP_MS) this.pick();
+      if (!this.quietSince || now - this.quietSince > ONSET_GAP_MS) { this.pick(); this.onset = now; }
       this.quietSince = now;
       this.unsaid = true; // speech that no final transcript has closed yet
     }
@@ -92,7 +96,7 @@ export class AudioSession {
 
   // The executing agent hears the user itself while it is a realtime planner with an open session.
   pick() {
-    const run = this.runs.active;
+    const run = this.paying ? null : this.runs.active;
     const brain = run && !run.result && run.brain instanceof RealtimeBrain && run.brain.ws?.readyState === 1 ? run.brain : null;
     if (brain === this.brain) return;
     if (this.brain) this.brain.onLive = this.brain.onCancel = null;
@@ -122,14 +126,17 @@ export class AudioSession {
     this.heard = "";
     this.unsaid = false;
     this.send({ type: "transcript", text, final: true });
-    // The listener checks its own words (listener.js exit); a realtime planner hearing the user is checked here.
-    const exit = this.route === "brain" ? exitCommand(text) : null;
-    if (exit) {
-      if (this.run && !this.run.result) this.runs.stop(this.run.id);
-      this.send({ type: "dispatch", action: "exit", exit, text });
-      return;
+    if (this.paying) this.runs.rt.consent.heard(this.paying.id, text, Date.now() - (this.onset ?? Date.now()));
+    else if (this.route === "brain") {
+      // The listener checks its own words (listener.js exit); a realtime planner hearing the user is checked here.
+      const exit = exitCommand(text);
+      if (exit) {
+        if (this.run && !this.run.result) this.runs.stop(this.run.id);
+        this.send({ type: "dispatch", action: "exit", exit, text });
+        return;
+      }
+      if (this.run) heardByRun(this.run, text);
     }
-    if (this.route === "brain" && this.run) heardByRun(this.run, text);
     if (this.ending && this.route === "brain") this.finish();
   }
 

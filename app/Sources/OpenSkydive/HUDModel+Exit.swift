@@ -14,6 +14,7 @@ extension HUDModel {
         voice.delivery?.cancel()
         voice.delivery = nil
         SpeechOutput.shared.stop()
+        refuseConsent("stopped") // one that opened while this take was being checked
         stopRun()
         endVoice(send: false)
         voice.speech.stop() // a push-to-talk take that already ended its own listening

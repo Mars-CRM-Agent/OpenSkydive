@@ -5,8 +5,8 @@ namespace OpenSkydive.CommandBar;
 
 /// <summary>
 /// Esc on the bar. The view handles it (HudView PreviewKeyDown) only while an element of its tree holds keyboard
-/// focus; with the bar in front but focus nowhere in it, Esc did nothing (2 of 32 presses during a run while
-/// listening, then 5 of 20 on the ROG, 2026-12-26, the bar's window in front each time). The voice key's keyboard hook
+/// focus. During a run while listening some presses did nothing (4 of 20 on the ROG, 2026-12-26) with the bar's window
+/// in front each time; lost focus inside it is the suspected cause, which the line below logs. The voice key's hook
 /// (VoiceKeyMonitor) sees every Esc first: when the bar is in front and the view has not handled one within 250 ms,
 /// it is handled here and the focused element is logged. The hook is off when the voice key is Off.
 /// </summary>
@@ -18,7 +18,7 @@ public sealed partial class HudWindow
     void HandleEscape()
     {
         escHandledAt = Environment.TickCount64;
-        if (Model.IsBusy) Model.Stop(); else Hide();
+        if (Model.IsBusy || Model.Consent is not null) Model.Stop(); else Hide();
     }
 
     void WatchEscape() => voiceKey.EscapePressed += OnHookEscape;

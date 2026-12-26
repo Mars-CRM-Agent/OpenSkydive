@@ -26,6 +26,7 @@ public sealed partial class HudModel
         voiceContinuous = false;
         if (IsListening) EndVoice(send: false);
         voice.Stop(); // a push-to-talk take that already ended its own listening
+        RefuseConsent("stopped"); // one that opened while this take was being checked
         StopRun();
         Text = "";
         ListeningStatus = "";

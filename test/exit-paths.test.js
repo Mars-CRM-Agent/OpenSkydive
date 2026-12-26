@@ -29,9 +29,9 @@ test("macOS: Stop and Esc end voice and the task together", () => {
 
 test("Stop button during a run stops the run and voice, also while the bar listens to steer it", () => {
   const mac = body(src(`${MAC}HUDView.swift`), "@ViewBuilder private var controls: some View {");
-  assert.match(mac, /^[^]*?if model\.phase == \.running \{\s*stopButton\(action: model\.stop\)/);
+  assert.match(mac, /^[^]*?if model\.phase == \.running \|\| model\.consent != nil \{\s*stopButton\(action: model\.stop\)/);
   const win = src(`${WIN}HudView.cs`);
-  assert.match(win, /if \(model\.Phase == HudPhase\.Running\) model\.Stop\(\);\s*else if \(model\.IsListening\) model\.ToggleListening\(\);/);
+  assert.match(win, /if \(model\.Phase == HudPhase\.Running \|\| model\.Consent is not null\) model\.Stop\(\);\s*else if \(model\.IsListening\) model\.ToggleListening\(\);/);
 });
 
 test("macOS: closing the bar always stops listening, also during a run", () => {
@@ -50,7 +50,11 @@ test("Windows: Stop and Esc end voice and the task together", () => {
   assert.match(stop, /EndVoice\(send: false\)/);
   assert.match(stop, /StopRun\(\)/);
   assert.doesNotMatch(stop, /return/);
-  assert.match(src(`${WIN}HudWindow.cs`), /void HandleEscape\(\) \{ if \(Model\.IsBusy\) Model\.Stop\(\); else Hide\(\); \}/);
+  const esc = src(`${WIN}HudWindow.Escape.cs`);
+  assert.match(body(esc, "void HandleEscape()"), /if \(Model\.IsBusy \|\| Model\.Consent is not null\) Model\.Stop\(\); else Hide\(\);/);
+  // An Esc the view never got is handled from the keyboard hook, once, and only with the bar in front.
+  assert.match(body(esc, "void OnHookEscape(long seen)"), /GetForegroundWindow\(\) != hwnd\) return;[^]*escHandledAt >= seen[^]*HandleEscape\(\);/);
+  assert.match(src(`${WIN}HudWindow.cs`), /WatchEscape\(\);/);
   // Esc is taken by the whole bar, not only the text box, which is hidden while listening.
   assert.match(src(`${WIN}HudView.cs`), /\n        PreviewKeyDown \+= \(_, e\) => \{ if \(e\.Key == VirtualKey\.Escape\)/);
   assert.doesNotMatch(body(src(`${WIN}HudView.cs`), "void OnInputKeyDown"), /Escape/);

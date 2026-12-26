@@ -110,12 +110,12 @@ public sealed partial class HudWindow : IDisposable
             }
             else board.Step(id, agent, line);
         };
-        Model.RunStarted += () => { if (!Model.IsListening) { HideForRun(); runBadge.Sync(running: true); } };
+        Model.RunStarted += () => { if (!Model.IsListening && Model.Consent is null) { HideForRun(); runBadge.Sync(running: true); } };
         Model.RunEnded += id => { if (id is not null) companion.Dismiss(id, 1.8); };
         window.Activated += (_, e) => OnActivated(e);
     }
 
-    public void Toggle() { if (visible) Hide(); else Show(takeKey: true); }
+    public void Toggle() { if (visible) { Model.RefuseConsent("closed"); Hide(); } else Show(takeKey: true); }
 
     public void Show(bool takeKey = true, bool listenOnOpen = true) => Show(takeKey, anchor: null, listenOnOpen: listenOnOpen);
 

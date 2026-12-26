@@ -95,6 +95,7 @@ public sealed partial class HudModel : IDisposable
 
         _ = PollHealthAndFlushAsync();
         _ = FollowEventsAsync(cts.Token);
+        _ = FollowConsentsAsync(cts.Token);
     }
 
     public void Submit(string? said = null, Dictionary<string, object?>? point = null)
@@ -179,8 +180,10 @@ public sealed partial class HudModel : IDisposable
     public void Stop()
     {
         SpeechOutput.Shared.Stop();
+        // An open payment question: not paid, and the service ends the task and says so.
+        var refused = RefuseConsent("stopped");
         if (IsListening) EndVoice(send: false);
-        StopRun();
+        if (!refused) StopRun();
     }
 
     /// <summary>Ends the bar's run; voice mode, if on, is left as it is.</summary>

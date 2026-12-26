@@ -30,6 +30,17 @@ public static class Keys {
     uint p; GetWindowThreadProcessId(h, out p); var c = new System.Text.StringBuilder(128); GetClassName(h, c, 128);
     return p + " " + c;
   }
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a, bool inherit, uint pid);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("advapi32.dll")] static extern bool OpenProcessToken(IntPtr h, uint a, out IntPtr t);
+  [DllImport("advapi32.dll")] static extern bool GetTokenInformation(IntPtr t, int c, out int v, int l, out int r);
+  // The window in front runs elevated: Windows then drops every key this script sends (UIPI), without an error.
+  public static bool ForegroundElevated() {
+    var h = GetForegroundWindow(); if (h == IntPtr.Zero) return false;
+    uint pid; GetWindowThreadProcessId(h, out pid); var p = OpenProcess(0x1000, false, pid); if (p == IntPtr.Zero) return true;
+    IntPtr t; int v = 1, r; if (OpenProcessToken(p, 8, out t)) { GetTokenInformation(t, 20, out v, 4, out r); CloseHandle(t); }
+    CloseHandle(p); return v != 0;
+  }
   static void K(ushort vk, bool up, bool ext) {
     var i = new IN { type = 1 }; i.u.k.vk = vk; i.u.k.flags = (up ? 2u : 0u) | (ext ? 1u : 0u);
     SendInput(1, new[] { i }, Marshal.SizeOf(typeof(IN)));

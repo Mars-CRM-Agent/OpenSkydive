@@ -45,6 +45,7 @@ function EnsureService {
   $script:service = Start-Process -FilePath $node -ArgumentList @("`"$Checkout\bin\openskydive.js`"", "serve", "--port", "$Port") -PassThru -WindowStyle Hidden
   for ($i = 0; $i -lt 120 -and -not (Healthy); $i++) { Start-Sleep -Milliseconds 500 }
 }
+Assert-PortFree $Port
 EnsureService
 $prefs = Get-Content "$env:LOCALAPPDATA\OpenSkydive\app-settings.json" -Raw -Encoding UTF8 | ConvertFrom-Json
 $prefs.PSObject.Properties.Remove("StoredServicePort") # else the copy may talk to another tab's service

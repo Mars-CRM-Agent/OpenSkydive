@@ -25,6 +25,15 @@ public static class Wins {
 }
 "@
 
+# The runners start their own service: one left on the port by a run that was cut off holds old code, and its results
+# would be reported as this commit's (2026-12-26). Ends the script then.
+function Assert-PortFree([int] $port) {
+  $c = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $c) { return }
+  Write-Host "ABORT: port $port is taken by process $($c.OwningProcess), started $((Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue).StartTime.ToString('s')); end it first"
+  exit 3
+}
+
 # Points the service about to start at stub-planner.js on $port (a planner that never finishes; for a machine with
 # no signed-in account, whose free credits are spent). Returns the stub's process.
 function Use-StubPlanner([string] $node, [int] $port, [string] $dir) {
