@@ -48,6 +48,7 @@ final class SpeechInput {
     private var lastActivity = Date()
     /// When the microphone last delivered a buffer (nil: no microphone, e.g. a scripted take).
     private var lastAudio: Date?
+    private var feed: FeedSwitch? // a scripted recording playing into this take
     private var generation = 0
     private var silenceTimer: Timer?
     private var finalTimer: Timer?
@@ -160,7 +161,8 @@ final class SpeechInput {
                     level(Self.rms(buffer))
                 }
                 startSilenceTimer()
-                if take <= scripted.count { Self.feed(file: URL(fileURLWithPath: scripted[take - 1]), into: metered) }
+                let playing = FeedSwitch(); feed = playing
+                if take <= scripted.count { Self.feed(file: URL(fileURLWithPath: scripted[take - 1]), into: metered, playing: playing) }
                 return
             }
             guard AVCaptureDevice.default(for: .audio) != nil else {
@@ -302,6 +304,7 @@ final class SpeechInput {
     }
 
     private func stopAudio() {
+        feed?.stop(); feed = nil
         if engine.isRunning { engine.stop() }
         if tapInstalled {
             engine.inputNode.removeTap(onBus: 0)
