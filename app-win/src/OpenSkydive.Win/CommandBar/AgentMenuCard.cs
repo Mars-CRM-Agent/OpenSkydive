@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Media;
 using OpenSkydive.Design.Controls;
 using Windows.UI;
 using OpenSkydive.Win.Shell;
+using OpenSkydive.Win.Settings;
 
 namespace OpenSkydive.CommandBar;
 
@@ -21,13 +22,13 @@ public sealed partial class AgentMenuCard : Grid
     internal FrameworkElement Rows => rows;
     readonly Action<Dictionary<string, object?>> onSelect;
     readonly Action onClose;
-    readonly Action<string> openLiveVideo;
+    readonly Action openSettings;
 
-    public AgentMenuCard(Action<Dictionary<string, object?>> onSelect, Action onClose, Action<string> openLiveVideo)
+    public AgentMenuCard(Action<Dictionary<string, object?>> onSelect, Action onClose, Action openSettings)
     {
         this.onSelect = onSelect;
         this.onClose = onClose;
-        this.openLiveVideo = openLiveVideo;
+        this.openSettings = openSettings;
         MinWidth = 250;
         CornerRadius = new CornerRadius(18);
         HudGlass.Dress(this, 18, reading: true);
@@ -88,7 +89,7 @@ public sealed partial class AgentMenuCard : Grid
             rows.Children.Add(MakeRow(Loc.T("Key_Off"), !liveOn, new() { ["realtime"] = false }));
             foreach (var p in lives)
                 rows.Children.Add(p.NeedsKey is { } service
-                    ? MenuRows.Row(p.Label ?? p.Model, liveOn && provider == p.Name, () => { onClose(); openLiveVideo(service); }, Loc.T("Agent_NeedsKey"))
+                    ? MenuRows.Row(p.Label ?? p.Model, liveOn && provider == p.Name, () => { onClose(); RequestLiveVideo(service); openSettings(); }, Loc.T("Agent_NeedsKey"))
                     : MakeRow(p.Label ?? p.Model, liveOn && provider == p.Name, new() { ["realtime"] = true, ["provider"] = p.Name }));
         }
     }
@@ -100,6 +101,9 @@ public sealed partial class AgentMenuCard : Grid
         "local" => Loc.T("Agent_SourceLocal"),
         _ => Loc.T("Agent_SourceKey"),
     };
+
+    /// <summary>Settings › Model opens on the live video service picked without a key (issue #246).</summary>
+    static void RequestLiveVideo(string service) { LiveVideo.Requested = service; SettingsPanes.Request(SettingsPaneId.Model); }
 
     static TextBlock MakeHeader(string title) => MenuRows.Header(title);
     static Border MakeSeparator() => MenuRows.Separator();

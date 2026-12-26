@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using OpenSkydive.Design.Controls;
 using OpenSkydive.Design.Glass;
-using OpenSkydive.Win.Settings;
 using OpenSkydive.Win.Shell;
 using Windows.System;
 using Windows.UI;
@@ -245,8 +244,7 @@ public sealed partial class HudView : Grid
 
         agentMenuCard = new AgentMenuCard(
             onSelect: body => _ = model.SetDeciderAsync(body),
-            onClose: () => SetAgentMenuOpen(false),
-            openLiveVideo: service => { LiveVideo.Requested = service; SettingsPanes.Request(SettingsPaneId.Model); onOpenSettings(); });
+            onClose: () => SetAgentMenuOpen(false), openSettings: onOpenSettings);
 
         taskRows = new StackPanel { Spacing = 8, Width = 560 };
 
