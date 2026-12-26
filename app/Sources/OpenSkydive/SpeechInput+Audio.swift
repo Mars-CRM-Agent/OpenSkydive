@@ -36,14 +36,17 @@ extension SpeechInput {
     /// computer's voice plays from the speakers (SpeechOutput) and must not come back through the microphone, as the
     /// planner's next instruction in realtime audio or as a new task with a recognizer. Measured 2026-12-22 on Studio
     /// Display speakers: the voice reached the microphone at -38 dBFS, -58 dBFS with voice processing. Other apps'
-    /// sound is ducked as little as the system allows (voice processing lowers it by default).
-    static func echoCancelled(_ engine: AVAudioEngine, _ on: Bool) -> AVAudioInputNode {
+    /// sound is ducked as little as the system allows (voice processing lowers it by default). `agc`: the system's gain
+    /// control, kept for Mars-Live only; for a recognizer it raised the microphone about 25 dB (bench 2026-12-26), so
+    /// people across the room were heard and ran into the user's words, which a plain microphone did not do.
+    static func echoCancelled(_ engine: AVAudioEngine, _ on: Bool, agc: Bool = true) -> AVAudioInputNode {
         let input = engine.inputNode
         if input.isVoiceProcessingEnabled != on {
             if engine.isRunning { engine.stop() }
             do { try input.setVoiceProcessingEnabled(on) } catch { NSLog("OpenSkydive: voice processing \(on) failed: \(error)") }
             note("voice processing \(on ? "on" : "off")")
         }
+        if on, input.isVoiceProcessingAGCEnabled != agc { input.isVoiceProcessingAGCEnabled = agc }
         if on, #available(macOS 14, *) {
             input.voiceProcessingOtherAudioDuckingConfiguration = AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)
         }

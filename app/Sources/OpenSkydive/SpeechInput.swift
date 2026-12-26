@@ -166,7 +166,7 @@ final class SpeechInput {
                 end(error: String(ui: "No microphone is available on this Mac"))
                 return
             }
-            let input = Self.echoCancelled(engine, EchoRoute.wanted(live: keepsOpen, on: engine.inputNode.isVoiceProcessingEnabled)) // the computer's voice must not come back (EchoRoute)
+            let input = Self.echoCancelled(engine, EchoRoute.wanted(live: keepsOpen, on: engine.inputNode.isVoiceProcessingEnabled), agc: keepsOpen) // the computer's voice must not come back (EchoRoute)
             let hwFormat = input.inputFormat(forBus: 0)
             let format = input.outputFormat(forBus: 0)
             guard hwFormat.sampleRate > 0, hwFormat.channelCount > 0,
