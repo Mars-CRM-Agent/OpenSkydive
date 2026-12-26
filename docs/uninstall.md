@@ -51,6 +51,28 @@ Delete data or account** before you uninstall (see [account.md](account.md)).
 3. In **Credential Manager > Web Credentials**, remove the entries named `OpenSkydive model API key` and
    `OpenSkydive Doubao ASR`.
 
+### An update that stopped halfway
+
+During an update, Setup first moves the installed app to
+`%LOCALAPPDATA%\Programs\OpenSkydive.previous`. Then it installs the new version and deletes that copy. If the update
+fails or is cancelled, Setup moves the copy back by itself.
+
+If the update stops because Setup is ended or the PC loses power, OpenSkydive may not open, and the `.previous` folder
+stays. To recover:
+
+- **Run the installer again.** Any OpenSkydive Setup will do. It moves the copy back first, then installs.
+- **Or restore the old version by hand:**
+
+  1. Quit OpenSkydive.
+  2. Run this in PowerShell:
+
+     ```powershell
+     $p = "$env:LOCALAPPDATA\Programs\OpenSkydive"
+     if (Test-Path "$p.previous") { Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue; Rename-Item "$p.previous" OpenSkydive }
+     ```
+
+Uninstalling also removes a leftover `.previous` folder.
+
 ## Connected agents
 
 Agents you connected by hand still list the server. Remove the `openskydive` MCP entry from each one (the file

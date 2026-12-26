@@ -77,10 +77,8 @@ Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-[InstallDelete]
-; An upgrade replaces the service and runtime whole, so files a newer version dropped do not linger.
-Type: filesandordirs; Name: "{app}\service"
-Type: filesandordirs; Name: "{app}\runtime"
+; No [InstallDelete]: PrepareToInstall moves the previous install aside (SetAside.iss), so an upgrade
+; installs into an empty directory and still replaces service\ and runtime\ whole.
 
 [Icons]
 Name: "{userprograms}\OpenSkydive"; Filename: "{app}\OpenSkydive.exe"
@@ -117,7 +115,7 @@ end;
 // chain outside the install directory is never stopped; an ancestor OpenSkydive.exe inside the install dir
 // (in-app update) is given a short grace period to finish quitting before being stopped. If any install-dir
 // process still runs or any core executable remains locked, returns a non-empty error so PrepareToInstall
-// aborts cleanly before [InstallDelete]/[Files] and leaves the existing installation intact.
+// aborts cleanly before [Files] and leaves the existing installation intact.
 // Setup and the uninstaller are 32-bit: {sysnative} runs the 64-bit PowerShell, and Win32_Process.ExecutablePath
 // (unlike Get-Process .Path, empty for a 64-bit process seen from a 32-bit one) names every process's image.
 function StopInstalledProcesses(Dir: String): String;
@@ -186,10 +184,24 @@ begin
   Exec(Exe, '--after-update', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
+#include "SetAside.iss"
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := StopInstalledProcesses(ExpandConstant('{app}'));
+  if Result = '' then Result := RecoverPrevious(ExpandConstant('{app}'));
+  if Result = '' then Result := SetAsidePrevious(ExpandConstant('{app}'));
   if Result <> '' then RelaunchExistingIfSilent;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then FinishSetAside;
+end;
+
+procedure DeinitializeSetup;
+begin
+  RestorePrevious;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -197,6 +209,8 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     StopInstalledProcesses(ExpandConstant('{app}'));
+    StopInstalledProcesses(PreviousOf(ExpandConstant('{app}')));
+    DelTree(PreviousOf(ExpandConstant('{app}')), True, True, True);
     // The app writes these itself (Settings > Start at Login, first launch), so remove them even when the
     // installer did not create them.
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'OpenSkydive');
