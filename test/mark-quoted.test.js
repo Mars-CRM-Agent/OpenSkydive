@@ -194,6 +194,8 @@ test("a note that touches its line's full stop moves off it; a colour hard to se
   assert.ok(touching.x >= end + 9 && touching.x < end + 32 && touching.y === 131, JSON.stringify([touching.x, touching.y]));
   assert.ok(close.x > end + 12 && close.x < end + 32, `all but touching: ${close.x}`);
   assert.equal(clear.x, end + 24, "one that touches nothing stands");
+  const between = await at("这里要注意", { x: end + 24, y: 142 });
+  assert.ok(between.x > end && between.x <= end + 24 && Math.abs(between.y - 129) < 3, `half a line down: ${[between.x - end, between.y]}`);
   const orange = await at("这里要注意", { color: "orange" });
   assert.ok(orange.x < end + 100 && Math.abs(orange.y - 130) < 12, JSON.stringify([orange.x, orange.y]));
 });

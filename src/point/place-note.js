@@ -107,6 +107,16 @@ const fromLine = (b, by, own) => Math.min(...[by, ...own].map((r) => gap(b, r)))
 
 const LOST = 1.6; // contrast under which a colour is as good as gone: orange on light grey (1.9) went off the window for it (macOS, 2026-12-26)
 
+// A short note past an end of its line but half a line off it, between that line and the next one, comes level with its own
+// (Windows, 2026-12-26). False when something stands there (the command bar): it needs another place.
+function align(look, t, b, { own, y0, y1 }, others) {
+  const y = (y0 + y1 - b.h) / 2, off = Math.abs(b.y - y), to = { ...b, y };
+  if (!t.note || t.lines.length > 1 || !own.length || own.some((r) => meetsX(r, b)) || off < 0.25 * b.h || off > b.h) return true;
+  if (printShare(look, to, t) > 0.1 || others.some((o) => gap(to, o) === 0)) return false;
+  b.y = y; t.y = r1(y);
+  return true;
+}
+
 // A note that touches the print beside it (a line's full stop), or all but does, moves the few points off it, along its line.
 function slide(look, t, b, others, area, k) {
   const share = (o) => Math.max(...[-5, 0, 5].map((d) => printShare(look, { ...o, x: o.x + d * k }, t)));
@@ -136,11 +146,11 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     if (!b) continue;
     const only = marks.length === 1 && it.note ? marks[0] : null, mark = boxes.find((x) => x.item === it.beside) ?? boxes.find((x) => x.item === only) ?? b;
     const rows = print ?? [], aimed = pointedAt(mark.item, paths, items, rows, k), line = aimed ?? lineOf(mark, rows), by = aimed ? around(mark, aimed.own[0]) : mark, must = it.free || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t);
-    // Written on free paper, but far past the end of the one marked line (macOS, 2026-12-26), or level with another line and
-    // read as a word on that one (Windows, 2026-12-26): nearer if there is room.
-    const stray = !must && only != null && mark !== b && astray(b, rows, line), loose = stray || (!must && only != null && mark !== b && fromLine(b, by, line.own) > FAR * k);
     const others = [...paths.filter((p) => p.item !== t.item).map(strokeBox), ...texts.filter((o) => o !== t && !(items[o.item]?.free && !out.placed.includes(o.item + 1))).map((o) => bounds(textCorners(o))),
       ...(t.off ? [t.off] : []), ...(look.own ?? []).map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
+    // Written on free paper, but far past the end of the one marked line (macOS, 2026-12-26), or level with another line and
+    // read as a word on that one (Windows, 2026-12-26): nearer if there is room.
+    const held = !must && only != null && mark !== b, stray = held && (astray(b, rows, line) || !align(look, t, b, line, others)), loose = stray || (held && fromLine(b, by, line.own) > FAR * k);
     if (!must && !loose) { slide(look, t, b, others, area, k); continue; }
     const grid = takenGrid(look, others);
     // Near its mark, in the window, not as a column of single words, and not where its colour is lost (white working
@@ -150,7 +160,7 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     // A short note first at the ends of the marked line: the free areas are cut without regard to it, and none began there.
     if (it.note && t.lines.length === 1 && line.own.length) {
       const all = [mark, ...line.own], x0 = Math.min(...all.map((o) => o.x)), x1 = Math.max(...all.map((o) => o.x + o.w)), y = (line.y0 + line.y1 - b.h) / 2;
-      for (const x of [x1 + 10 * k, x0 - b.w - 10 * k]) {
+      for (const x of [10, 14, 18].flatMap((d) => [x1 + d * k, x0 - b.w - d * k])) {
         const box = { x, y, w: b.w, h: b.h }, cost = weigh(box, t.lines, true);
         if (area && (x < area.x0 + pad || x + b.w > area.x1 - pad || y < area.y0 || y + b.h > area.y1)) continue;
         if (printShare(look, box, t) > 0 || others.some((o) => gap(box, o) === 0) || (best && best.cost <= cost)) continue;
