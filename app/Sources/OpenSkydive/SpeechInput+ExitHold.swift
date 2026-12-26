@@ -1,9 +1,11 @@
 // A take that is only an exit phrase ("退出", "不用了", "stop") is sent after a short quiet, not the full pause
 // (PR #228: from the end of "退出" to the bar gone took 4-6 s, of which the verdict and the collapse were 0.3 s;
 // the rest was the 2 s pause and the recognizer finalizing). The model asks the service's word list (no model,
-// src/agent/exitcmd.js) about each text the bar shows; a text judged an exit is sent once the microphone has
-// been quiet for `quiet` and the text is unchanged. "退出计算器" said in one breath never has that quiet after
-// "退出", so it is heard whole and still runs as a task; "怎么退出登录" is no exit at any point.
+// src/agent/exitcmd.js) about each text the bar shows; a text judged an exit is sent once the recognizer has
+// finalized it (no live partial) and the microphone has been quiet for `quiet`. Only a final counts: a cloud
+// recognizer's first partial "退出" can arrive after "计算器" was said and the room went quiet (build 993: first
+// partial to exit in 150 ms), while its final covers all the audio, so "退出计算器" is heard whole and still runs
+// as a task. "怎么退出登录" is no exit at any point. Mars Voice settles a word said alone after 0.8 s (gate.js).
 import Foundation
 
 struct ExitHold {

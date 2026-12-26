@@ -264,7 +264,7 @@ final class SpeechInput {
                     // Sound that goes on without new words for long (music, a noisy room) does not hold it forever.
                     let heard = self.sound.known ? Date().timeIntervalSince(self.sound.last) : quiet
                     let silent = quiet > self.basePause + 6 ? quiet : heard
-                    if self.exitHold.due(shown: self.latest, quiet: silent) {
+                    if self.segment.isEmpty || self.segment == Self.speaking, self.exitHold.due(shown: self.latest, quiet: silent) {
                         Self.logExitSend(self.latest, quiet: silent)
                         self.flush()
                     } else if Self.deliversNow(segment: self.segment, quiet: silent, pause: self.basePause, endpointed: self.endpointed) {

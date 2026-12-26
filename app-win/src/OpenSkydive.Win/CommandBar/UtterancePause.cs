@@ -87,15 +87,16 @@ internal sealed class UtteranceJoiner
     public void ExitJudged(string shown, bool exit) { if (exit) exitCandidate = shown; else if (exitCandidate == shown) exitCandidate = ""; }
 
     /// <summary>
-    /// The shown text is exit words alone (judged by the service) and the speaker has been quiet for
-    /// <see cref="ExitQuiet"/>. "退出计算器" said in one breath has no such quiet after "退出", so it is heard whole.
+    /// The shown text is exit words alone (judged by the service), the recognizer finalized it (no live partial)
+    /// and the speaker has been quiet for <see cref="ExitQuiet"/>. Only a final counts: a cloud recognizer's partial
+    /// "退出" can arrive after "计算器" was said, while its final covers all the audio, so "退出计算器" is heard whole.
     /// </summary>
     public bool ExitDue(DateTime now, string shown, out double quiet)
     {
         var words = (now - lastWords).TotalSeconds;
         // From the microphone, as Due: a cloud partial arrives late, after the speaker already went quiet.
         quiet = lastSound == DateTime.MinValue ? words : (now - lastSound).TotalSeconds;
-        return exitCandidate.Length > 0 && shown == exitCandidate && quiet >= ExitQuiet;
+        return exitCandidate.Length > 0 && shown == exitCandidate && quiet >= ExitQuiet && (segment.Length == 0 || segment == UtterancePause.Speaking);
     }
 
     /// <summary>A microphone level: well above the noise floor is sound. A steady noise raises the floor within about 10 s.</summary>
