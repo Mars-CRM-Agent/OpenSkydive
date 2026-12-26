@@ -251,10 +251,14 @@ export function liveUsage(u) {
 
 export const VIDEO_TURN = "(Tool results are in; the live video shows the app as it is now. Continue.)";
 
+// Frames reach the model stamped with wall-clock minutes:seconds since 1970. Without the last sentence a run asked only
+// "打开计算器" or "Open Notes" typed that stamp into Calculator and divided it (Mac cost bench, 2026-12-26: 6 of 30 runs typed it).
 export const VIDEO_NOTE = "Live video: once you have read or acted on an app, you also receive its window as video " +
   "frames, about one per second, showing it as it is now. Use them to see what changed and whether a step worked, " +
   "and observe again only when you need element numbers or a screenshot to click pixels on: pixel coordinates " +
-  "always refer to the last screenshot an observe or action returned, never to a video frame.";
+  "always refer to the last screenshot an observe or action returned, never to a video frame. A frame comes with the " +
+  "time it was taken (minutes:seconds, such as 29971049:10): that is a timestamp, not part of the request, so never " +
+  "type, calculate or say it.";
 
 // A hosted refusal (4401/4402) reads as its reason, with code "no_plan" for 4402 as a task without a plan has.
 function closeError(name, e, what = "session closed") {
