@@ -20,6 +20,8 @@
 
 <p align="center"><img src="docs/images/demo-notes-pelican.gif" width="720" alt="The command bar takes &quot;Open Notes and draw a pelican riding a bicycle&quot;; OpenSkydive opens a note and draws the picture stroke by stroke"><br><sub>Typed into the command bar: “Open Notes and draw a pelican riding a bicycle”. A real recording, sped up.</sub></p>
 
+<p align="center"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226-v3/demo-screen-mark-en.gif" width="720" alt="The command bar takes a spoken request to underline a sentence in an article and write a note beside it; OpenSkydive draws the underline and note directly over the page without clicking or typing into it"><br><sub>Said to the command bar: “Underline the sentence about scraping away old glue on screen, and write a short note beside it.” OpenSkydive draws directly over the window—underlines, boxes, arrows, notes, worksheet answers and function graphs—without clicking or typing into the page. A real recording, 2× speed.</sub></p>
+
 <p align="center"><b>Reproduce these demos:</b> <a href="docs/reproduce-demos.md">step-by-step guide</a> (install, the exact prompts, a five-cursor Excel script)</p>
 
 <!-- everyday:start (bench/readme-gifs.js; do not edit by hand) -->
@@ -140,6 +142,9 @@ returns once, with timings and the final state.
   keys can be changed in Settings.
 - **A built-in agent.** The command bar runs its own planner on a local or open model. It streams its
   progress; you can steer it with a new message or stop it at any moment.
+- **Screen annotation.** Say or type what to mark on any open window, and OpenSkydive draws right over the
+  page—underlines, boxes, arrows, notes, answers on worksheet blanks and function graphs—without clicking or
+  typing into the app. Clicks pass straight through; press Esc, scroll, or say “clear” to wipe it.
 - **Live video into Gemini Live.** With a Gemini Live model, the window the agent works on streams into
   the model session while the run works, so the model sees the app change as it acts.
 - **Safe defaults.** The service listens only on `127.0.0.1`, and its agent endpoints refuse browser
@@ -174,6 +179,14 @@ forward, launching it if needed, so you can watch every step. The agent never ch
 own: an unrequested switch is refused and the work stays in the background. A new message replans;
 the stop key ends the run. In both modes a cursor companion glides to each step's target with a
 caption, while your real pointer stays where it is.
+
+### Screen annotation
+
+Ask the command bar to mark, explain or work on the page in front of you, and OpenSkydive draws directly
+over the screen on a click-through overlay: underlines, boxes, arrows, short notes in the margin, answers
+written on worksheet blanks, and coordinate graphs such as `y = x²`. Nothing on the page is clicked or
+typed, and the overlay stays until you press Esc, scroll the page, or say “clear” (see
+[docs/screen-board.md](docs/screen-board.md)).
 
 ### Live video (Gemini Live)
 

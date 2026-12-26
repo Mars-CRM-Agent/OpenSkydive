@@ -193,6 +193,65 @@
       </div>
     </section>
 
+    <section class="scene" id="scene-annotate" aria-labelledby="scene-annotate-title">
+      <div class="wrap scene-head">
+        <div>
+          <p class="eyebrow">05 · 屏幕标注 · 任意窗口</p>
+          <h2 id="scene-annotate-title">直接标在屏幕上，不改动原页面。</h2>
+        </div>
+        <div>
+          <p>对着屏幕说一句或打一句，OpenSkydive 就在窗口原处划线、画框、画箭头、在空白处写说明，还能把答案写到练习题的横线上、画出 <code>y = x²</code> 函数图。鼠标点击直接穿透；按 Esc、滚动页面或说“擦掉”即可清除。</p>
+          <ul class="chips"><li>点击穿透图层</li><li>划线、画框、画箭头、写说明</li><li>练习题填空与函数图</li></ul>
+        </div>
+      </div>
+      <div class="wrap-wide">
+        <div class="stage-tabs" role="tablist" aria-label="屏幕标注演示">
+          <button type="button" role="tab" aria-selected="true" aria-controls="mark-panel-article">文章 · 划线写说明</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="mark-panel-quiz">练习题 · 横线填空</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="mark-panel-graph">函数图 · y = x²</button>
+        </div>
+        <figure class="stage" id="mark-panel-article" role="tabpanel">
+          <div class="stage-frame">
+            <div class="stage-bar"><i></i><i></i><i></i><span>屏幕标注 · 文章划线并写说明</span></div>
+            <video class="scene-video"
+              src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226-v3/mark-article-zh-cn.mp4"
+              poster="/assets/demo/demo-mark-article-zh-cn.jpg"
+              data-src-dark="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226-v3/mark-article-zh-cn-dark.mp4"
+              data-poster-dark="/assets/demo/demo-mark-article-zh-cn-dark.jpg"
+              muted loop playsinline preload="none" width="1280" height="720"
+              aria-label="对命令栏说在文章里给指定句子画下划线并写说明，OpenSkydive 直接在原处画线并在旁边写出说明"></video>
+          </div>
+          <figcaption>对命令栏说：“在屏幕上给旧胶水要先刮干净那句话下面画一条线，并在右侧空白处写一句简短说明。”真实录屏，2 倍速。</figcaption>
+        </figure>
+        <figure class="stage" id="mark-panel-quiz" role="tabpanel" hidden>
+          <div class="stage-frame">
+            <div class="stage-bar"><i></i><i></i><i></i><span>屏幕标注 · 练习题把答案写到横线上</span></div>
+            <video class="scene-video"
+              src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226-v3/mark-quiz-zh-cn.mp4"
+              poster="/assets/demo/demo-mark-quiz-zh-cn.jpg"
+              data-src-dark="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226-v3/mark-quiz-zh-cn-dark.mp4"
+              data-poster-dark="/assets/demo/demo-mark-quiz-zh-cn-dark.jpg"
+              muted loop playsinline preload="none" width="1280" height="720"
+              aria-label="对命令栏说做这页练习题，OpenSkydive 直接把每道题的答案写到对应的横线上"></video>
+          </div>
+          <figcaption>对命令栏说：“在屏幕上做一下这页练习题，把每道题的答案写在横线上。”真实录屏，2 倍速。</figcaption>
+        </figure>
+        <figure class="stage" id="mark-panel-graph" role="tabpanel" hidden>
+          <div class="stage-frame">
+            <div class="stage-bar"><i></i><i></i><i></i><span>屏幕标注 · 画 y = x² 函数图</span></div>
+            <video class="scene-video"
+              src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226-v3/mark-graph-zh-cn.mp4"
+              poster="/assets/demo/demo-mark-graph-zh-cn.jpg"
+              data-src-dark="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226-v3/mark-graph-zh-cn-dark.mp4"
+              data-poster-dark="/assets/demo/demo-mark-graph-zh-cn-dark.jpg"
+              muted loop playsinline preload="none" width="1280" height="720"
+              aria-label="对命令栏说画 y 等于 x 平方的函数图像，OpenSkydive 直接在屏幕上画出坐标系和抛物线"></video>
+          </div>
+          <figcaption>对命令栏说：“在屏幕右侧空白处画出 y 等于 x 平方的函数图像。”真实录屏，2 倍速。</figcaption>
+        </figure>
+      </div>
+    </section>
+
     <section id="platforms" class="wrap">
       <div class="scene-head">
         <h2>macOS 和 Windows<br>都能用。</h2>
