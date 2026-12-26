@@ -10,19 +10,17 @@ import { mkdirSync } from "node:fs";
 import { PointStore } from "./store.js";
 import { orcaCli, sendToModel, sendToOrca, sendToTerminal } from "./forward.js";
 import { sendToApp } from "./paste.js";
-import { remarkDarwin, shootDarwin } from "./shoot-darwin.js";
 import { webMark } from "./web.js";
-import { remarkWin32, shootWin32 } from "./shoot-win32.js";
+import { platformRemark, platformShoot } from "./shoot.js";
 
 const clip = (s, n) => {
   const t = String(s ?? "").replace(/\s+/g, " ").trim();
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
+const MISSED_MS = 10 * 60 * 1000;
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-export const platformShoot = (os = process.platform) => (os === "win32" ? shootWin32 : os === "darwin" ? shootDarwin : null);
 const appKeysFor = (apps, name) => Object.entries(apps ?? {}).find(([k]) => k.toLowerCase() === String(name ?? "").toLowerCase())?.[1]?.keys ?? [];
-export const platformRemark = (os = process.platform) => (os === "win32" ? remarkWin32 : os === "darwin" ? remarkDarwin : null);
 
 export class Points {
   // cfg: pointConfig() (config.js); vision: a Vision for model forwarding; shoot/send: test seams.
@@ -40,6 +38,9 @@ export class Points {
   }
 
   get dir() { return this.store.dir; }
+
+  /** Why the newest shot does not exist ("" when it does): an older batch must not pass for it. */
+  missed() { return this.miss && this.store.now() - this.miss.at < MISSED_MS ? this.miss.why : ""; }
 
   // One shot at {x, y} (screen points on macOS, physical pixels on Windows), or where the pointer is.
   // said: the words that go with it; note: an extra line; source: voice | click | agent.
@@ -68,7 +69,10 @@ export class Points {
     const caption = this.cfg.caption && words ? `${n}. ${words}` : "";
     const t0 = Date.now();
     const onGrab = grabbed ? () => grabbed({ batch: b.batch, dir: b.dir, mark: { n, x: num(x) ?? null, y: num(y) ?? null }, early: true }) : undefined;
-    const where = await this.shoot({ x: num(x), y: num(y), n, caption, onGrab }, paths);
+    let where;
+    try { where = await this.shoot({ x: num(x), y: num(y), n, caption, onGrab }, paths); }
+    catch (e) { this.store.drop(b); this.miss = { at: this.store.now(), why: e.message }; this.log(`point: no shot: ${e.message}`); throw e; }
+    this.miss = null;
     const mark = {
       n, at: new Date().toISOString(), source, x: where.x, y: where.y,
       ...(said && { said: clip(said, 400) }), ...(note && { note: clip(note, 400) }),
@@ -120,6 +124,7 @@ export class Points {
   // handle), model, or app (to = app name: pasted into its input box); records the result.
   async forward({ batch, target, to, chat, message } = {}) {
     await this.queue; // a shot or a caption still being drawn belongs to what is sent
+    if (!batch && this.missed()) throw new Error(this.missed());
     const b = this.get(batch);
     if (!b || !b.marks.length) throw new Error(batch ? `no point batch "${batch}"` : "no point shots yet");
     const f = this.cfg.forward;

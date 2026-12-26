@@ -5,6 +5,11 @@
 // and one that inserted a second chart beside the first read "a bar chart now exists" as the first
 // one changed. It lists each part of the request, says where the newest state shows it, and ends
 // with one line: DONE or NOT DONE: <part>.
+// Instructions sent while the run worked are numbered in order, and the steps that leave no trace (a scroll, a
+// drawing on the screen and its clearing) come as code reads them from the results (ledger.js, rules 8-10): never
+// the planner's words, and never a click or typed text, which stay judged from the states. Line breaks, which the
+// accessibility text shows as spaces, are judged from the screenshot (rule 11);
+// work in another document than the one named is not done (rule 12).
 import { compactState } from "./compact-state.js";
 import { imageSize } from "../vision/grounding.js";
 import { fieldHints } from "./judge-hints.js";
@@ -39,18 +44,35 @@ export const JUDGE_SYSTEM = [
   "   that look the same as duplicates even when their names, dates or sizes differ. With nothing removed, it is done only",
   "   when a NOW screenshot of all the items shows none that meets it. A view that shows one item at a time (a photo",
   "   viewer) cannot show every item: judge what it shows, never call the part missing only because other items are off screen.",
+  "8. Instructions given one after another are one task in that order: a later one that corrects, replaces or undoes an",
+  "   earlier one wins, and the earlier part then counts as replaced, never as missing (\"circle it\", then \"clear everything",
+  "   on the screen\": no drawings should remain). An instruction listed as already checked done is not judged again.",
+  "9. A step that leaves no lasting trace (a scroll, a mark shown for a few seconds, drawings a later instruction cleared)",
+  "   counts as done when the steps read by code show it ran after its instruction: never call it missing from the NOW screen.",
+  "10. Circling, marking, drawing or clearing on the screen is OpenSkydive's own overlay, which app screenshots never show:",
+  "   judge it only from the drawings read by code. Clearing \"the information\" or \"everything\" on the screen after such",
+  "   drawings means those drawings, unless the words name the app's own content (a message, a file, a document).",
+  "11. The accessibility text shows a line break inside a value as a space: \"一二三 四五六\" there may be two lines. Judge",
+  "   new lines, paragraphs and line order only from the NOW screenshot; with no screenshot, never call a line break missing.",
+  "12. A request that names the document, file, note or chat to work in is done only in that one: the NOW state must show",
+  "   it is the one changed (a window title, tab or selected list item that carries the name, or its own content). The same",
+  "   content in a new, untitled or other one, with the named one shown elsewhere or nowhere, is wrong: say where it went.",
   "End with one last line, exactly: DONE if every part is shown, or NOT DONE: <the part that is missing or wrong, and what",
   "the state shows instead>. Keep the words DONE and NOT DONE in English, but write what follows NOT DONE: in the language",
   "of the user's request (a Chinese request gets a Chinese reason): the user reads it.",
 ].join("\n");
 
 const imagePart = (png) => ({ type: "image_url", image_url: { url: `data:${imageSize(png)?.mime ?? "image/jpeg"};base64,${png.toString("base64")}` } });
+// One instruction is quoted as before; several are numbered in order, those checked done earlier marked so (rule 8).
+const request = (said, ledger) => (said.length < 2 ? `The user's request:\n${said.map((s) => `"${s}"`).join("\n")}`
+  : `The user's instructions, in the order given:\n${said.map((s, i) => `${i + 1}. "${s}"${i < (ledger?.settled ?? 0) ? " (already checked done)" : ""}`).join("\n")}`);
 const cut = (raw) => { const s = compactState(raw); return s.length > STATE_CHARS ? `${s.slice(0, STATE_CHARS)}\n[… cut]` : s; };
 
 // The messages of a verdict request. said: the user's words in this run; apps: [{app, before, now}],
 // each side {state, image} or undefined.
-export function judgeMessages(said, apps) {
-  const parts = [{ type: "text", text: `The user's request:\n${said.map((s) => `"${s}"`).join("\n")}` }];
+// ledger (ledger.js), when the run has one: the order of the instructions, the steps read by code, the drawings.
+export function judgeMessages(said, apps, ledger = null) {
+  const parts = [{ type: "text", text: request(said, ledger) }];
   for (const { app, before, now } of apps) {
     for (const [label, side] of [["BEFORE the work", before], ["NOW", now]]) {
       if (!side || (label !== "NOW" && side === now)) continue;
@@ -58,6 +80,7 @@ export function judgeMessages(said, apps) {
       if (side.image) parts.push(imagePart(side.image), { type: "text", text: `Screenshot of ${app}, ${label}.` });
     }
   }
+  for (const line of ledger?.lines() ?? []) parts.push({ type: "text", text: line });
   const hints = fieldHints(said, apps);
   if (hints.length) parts.push({ type: "text", text: `Checked by code:\n${hints.join("\n")}` });
   parts.push({ type: "text", text: "List each part of the request on its own line (each name, each date, each time, each value), with where the NOW state shows it, then the last line: DONE or NOT DONE: <what, in the language of the request>." });

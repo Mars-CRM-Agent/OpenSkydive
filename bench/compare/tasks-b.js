@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { axIndex } from "./backends.js";
 import { SCRATCH, axFind, isRunning, openBackground, quitIfStarted, run, sleep, until } from "./apps.js";
-import { applescript, asq, axDump } from "./osa.js";
+import { applescript, asq, axDump, axVerticalBar } from "./osa.js";
 import { closeFinderWindow, finderWindow, longFolder } from "./tasks-a.js";
 
 const SETTINGS = "com.apple.systempreferences";
@@ -17,7 +17,21 @@ const FINDER = "com.apple.finder";
 
 const previewImage = async () => (await axFind(PREVIEW, (e) => e.role === "AXImage" && e.size?.[0] > 10))?.size ?? null;
 const stickies = async () => (await axDump(FREEFORM, 600)).filter((e) => e.role === "AXLayoutItem" && e.desc === "sticky note");
-const verticalBar = async () => (await axDump(FINDER, 6000)).filter((e) => e.w === 0 && e.role === "AXScrollBar" && e.orient === "AXVerticalOrientation").at(-1);
+const verticalBar = () => axVerticalBar(FINDER);
+
+// The scroll position once it has stopped changing: Finder restores a folder's saved position after
+// the window appears, so a first read can be empty or about to jump.
+async function settledBar() {
+  let last = NaN;
+  const hit = await until(async () => {
+    const b = await verticalBar();
+    const same = b === last;
+    last = b;
+    return same ? { b } : null;
+  }, 8000, 500);
+  if (!hit) throw new Error("the list view's scroll bar never settled on a value");
+  return hit.b;
+}
 
 // Global screen point -> pixel of the last frame the executor captured of app.
 async function toPixels(x, app, point) {
@@ -191,9 +205,13 @@ export const TASKS_B = [
     what: "scroll the list view of a 150-file folder 3 pages (down from the top half, up from the bottom half: Finder restores a folder's position); the scroll bar value moves that way",
     async setup() {
       const id = await finderWindow(longFolder());
-      const before = await until(verticalBar, 5000);
-      const v = Number(before?.value ?? NaN);
-      return { id, before: v, direction: v > 0.5 ? "up" : "down" };
+      try {
+        const v = await settledBar();
+        return { id, before: v, direction: v > 0.5 ? "up" : "down" };
+      } catch (e) {
+        await closeFinderWindow(id).catch(() => {});
+        throw e;
+      }
     },
     async run(x, s) {
       const i = axIndex(await x.ax(FINDER), /^outline Description: list view\b/);
@@ -201,8 +219,8 @@ export const TASKS_B = [
       await x.scroll(FINDER, i, s.direction, 3);
     },
     async check(s) {
-      const v = await until(async () => { const b = Number((await verticalBar())?.value); return (s.direction === "down" ? b > s.before + 0.05 : b < s.before - 0.05) ? b : null; }, 3000);
-      return { ok: v !== null, detail: `scroll ${s.direction}: bar ${s.before} -> ${v ?? (await verticalBar())?.value}` };
+      const hit = await until(async () => { const b = await verticalBar(); return (s.direction === "down" ? b > s.before + 0.05 : b < s.before - 0.05) ? { b } : null; }, 3000);
+      return { ok: Boolean(hit), detail: `scroll ${s.direction}: bar ${s.before} -> ${hit ? hit.b : await verticalBar()}` };
     },
     cleanup: (x, s) => closeFinderWindow(s.id),
   },

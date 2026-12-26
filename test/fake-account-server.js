@@ -7,6 +7,8 @@
 // on-device fallback checks, src/voice/fallback.js).
 // Signed out, it issues osa_ install tokens worth 200 free credits (docs/account.md "Free credits without signing
 // in"); its model answers "Done." and costs --free-cost credits (default 40) a call, then 402 sign_in_required.
+// anonLogs: true takes a log upload from an osa_ install token (the menu's "Send Diagnostic Logs…" signed out);
+// by default it refuses one with 401, as the server does until it takes them. --anon-logs from the shell.
 import { createServer } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -28,10 +30,10 @@ export const GIFT_NOTICE = {
 
 const b64url = (buf) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1000 }, notices = [], cnyMethods, freeCost = 40, freeIssue = true, voice = null, deletionChannel = "email" } = {}) {
+export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1000 }, notices = [], cnyMethods, freeCost = 40, freeIssue = true, voice = null, deletionChannel = "email", anonLogs = false } = {}) {
   const codes = new Map(); // code -> {challenge, redirect}
   const tokens = new Set();
-  const state = { notes: [], logs: [], checkouts: [], skills: [], plan, credits, notices, seen: [], orders: new Map(), cnyMethods, installs: new Map(), freeCost, freeIssue, modelCalls: [], reports: [], deletionChannel }; // orders: order_no -> {plan, status}; installs: token -> credits
+  const state = { notes: [], logs: [], checkouts: [], skills: [], plan, credits, notices, seen: [], orders: new Map(), cnyMethods, installs: new Map(), freeCost, freeIssue, modelCalls: [], reports: [], deletionChannel, anonLogs }; // orders: order_no -> {plan, status}; installs: token -> credits
   const account = () => ({
     user_id: "u-test", email: "test@example.com", plan: state.plan, plan_ends_at: state.plan ? "2027-01-16T00:00:00Z" : null,
     credits: state.credits,
@@ -94,6 +96,7 @@ export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1
       install.used = Math.min(install.limit, install.used + state.freeCost);
       return done(res);
     }
+    if (install && state.anonLogs && p === "/api/openskydive/logs") { state.logs.push({ ...body, install: true }); return json(res, 200, { id: `OSL-ANON${String(state.logs.length).padStart(4, "0")}` }); }
     if (p === "/api/openskydive/plans") return json(res, 200, { plans: PLANS, ...(state.cnyMethods ? { cny_methods: state.cnyMethods } : {}) });
     if (!authed) return json(res, 401, { error: "unauthorized" });
     if (p === "/api/openskydive/device/token" && req.method === "DELETE") { tokens.delete(token); return json(res, 200, { ok: true }); }
@@ -125,7 +128,7 @@ export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1
       if (o.status === "paid") state.plan = o.plan;
       return json(res, 200, { order: { order_no: p.split("/").pop(), plan: o.plan, status: o.status }, account: account() });
     }
-    if (p === "/api/openskydive/logs") { state.logs.push(body); return json(res, 200, { id: `T-${state.logs.length}` }); }
+    if (p === "/api/openskydive/logs") { state.logs.push(body); return json(res, 200, { id: `OSL-TEST${String(state.logs.length).padStart(4, "0")}` }); }
     if (p === "/api/openskydive/memory" && req.method === "GET") return json(res, 200, { notes: state.notes });
     if (p === "/api/openskydive/memory" && req.method === "POST") {
       const ids = body.notes.map((n) => { const id = `m${state.notes.length + 1}`; state.notes.push({ id, text: n.text, created_at: new Date().toISOString() }); return id; });
@@ -172,6 +175,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     cnyMethods: cnyMethodsArg ? cnyMethodsArg.split(",").filter(Boolean) : undefined,
     freeCost: Number(arg("--free-cost") ?? 40),
     voice: arg("--voice") ?? null,
+    anonLogs: process.argv.includes("--anon-logs"),
     deletionChannel: arg("--deletion-code") === "none" ? "none" : "email",
   }).start(Number(process.argv[2]?.startsWith("--") ? 18791 : process.argv[2] ?? 18791));
   console.log(`fake account server on ${s.base}`);

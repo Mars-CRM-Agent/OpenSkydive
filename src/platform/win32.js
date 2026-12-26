@@ -39,10 +39,11 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
     helperName: HELPER,
 
     // executor.nativeApp / OPENSKYDIVE_NATIVE_APP alone when given; else the repository build next
-    // to the service, then the per-user install.
+    // to the service, then the installed copy the service sits in ({app}\service beside
+    // {app}\openskydive-native.exe, on any drive), then the default per-user install.
     helperCandidates(explicit, serviceRoot) {
       if (explicit) return [explicit];
-      return [path.join(serviceRoot, "native-win", "target", "release", HELPER), path.join(local, "Programs", "OpenSkydive", HELPER)];
+      return [path.join(serviceRoot, "native-win", "target", "release", HELPER), path.join(serviceRoot, "..", HELPER), path.join(local, "Programs", "OpenSkydive", HELPER)];
     },
 
     // Detached, hidden and unref'd so it never shows a console or blocks the event loop;
@@ -92,7 +93,7 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
         (e && cmd !== "explorer.exe" ? fail(new Error(`open ${app}: ${e.message}`)) : ok())));
     },
 
-    openSettings: () => openAppLink("openskydive://settings").catch((e) => { throw new Error(`could not open OpenSkydive Settings: ${e.message}`); }),
+    openSettings: (pane = "") => openAppLink(`openskydive://settings${pane ? `?pane=${encodeURIComponent(pane)}` : ""}`).catch((e) => { throw new Error(`could not open OpenSkydive Settings: ${e.message}`); }),
     openAppLink,
 
     // Pid listening on a TCP port, from `netstat -ano -p TCP` (a listening row has a 0 port remote).
