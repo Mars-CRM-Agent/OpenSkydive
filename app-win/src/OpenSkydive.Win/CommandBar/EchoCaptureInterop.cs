@@ -118,29 +118,90 @@ static class EchoCaptureInterop
     }
 }
 
-[ComVisible(true), Guid("59EFF8B9-938C-4A26-82F2-95CB84CDC837"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-public interface IMediaBuffer
-{
-    [PreserveSig] int SetLength(uint length);
-    [PreserveSig] int GetMaxLength(out uint maxLength);
-    [PreserveSig] int GetBufferAndLength(out nint buffer, out uint length);
-}
-
 /// <summary>
-/// The output buffer the DSP writes into: fixed native memory, reused for every read. It and its interface live at
-/// namespace level and public because the DSP calls it through a COM-callable wrapper, which .NET builds only for a
-/// type visible from COM: nested in the internal EchoCaptureInterop, every start failed with "The specified type must
-/// be visible from COM" and the app fell back to plain capture (branch-office laptop, 2026-12-27).
+/// The output buffer the DSP writes into (IMediaBuffer): fixed native memory, reused for every read. It is a native
+/// COM object with a hand-built vtable, not a managed class behind a COM-callable wrapper: .NET builds that wrapper
+/// only by exporting a type library, which it cannot do here, so every start failed ("The specified type must be
+/// visible from COM", then "Typelib export: Type library is not registered", 0x80131165) and the app fell back to
+/// plain capture (branch-office laptop, 2026-12-27). Reference counts are not kept: this class owns the memory, and
+/// the DSP holds the buffer only inside ProcessOutput.
 /// </summary>
-[ComVisible(true), ClassInterface(ClassInterfaceType.None)]
-public sealed class MediaBuffer : IMediaBuffer, IDisposable
+public sealed unsafe class MediaBuffer : IDisposable
 {
-    public readonly nint Data;
-    public readonly uint Max;
-    public uint Length;
-    public MediaBuffer(uint max) { Max = max; Data = Marshal.AllocHGlobal((int)max); }
-    public int SetLength(uint length) { if (length > Max) return unchecked((int)0x80070057); Length = length; return 0; }
-    public int GetMaxLength(out uint maxLength) { maxLength = Max; return 0; }
-    public int GetBufferAndLength(out nint buffer, out uint length) { buffer = Data; length = Length; return 0; }
-    public void Dispose() => Marshal.FreeHGlobal(Data);
+    struct Native { public void** Vtbl; public nint Data; public uint Max; public uint Length; }
+
+    static readonly Guid IID_IUnknown = new("00000000-0000-0000-C000-000000000046");
+    static readonly Guid IID_IMediaBuffer = new("59EFF8B9-938C-4A26-82F2-95CB84CDC837");
+    static readonly void** Vtbl = Build();
+    readonly Native* self;
+
+    public MediaBuffer(uint max)
+    {
+        self = (Native*)NativeMemory.AllocZeroed((nuint)sizeof(Native));
+        self->Vtbl = Vtbl;
+        self->Max = max;
+        self->Data = (nint)NativeMemory.Alloc(max);
+    }
+
+    /// <summary>The IMediaBuffer pointer to hand to the DSP.</summary>
+    public nint Pointer => (nint)self;
+    public nint Data => self->Data;
+    public uint Length { get => self->Length; set => self->Length = value; }
+
+    bool disposed;
+
+    /// <summary>Frees the memory; call it after the DSP is released.</summary>
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        NativeMemory.Free((void*)self->Data);
+        NativeMemory.Free(self);
+    }
+
+    static void** Build()
+    {
+        var v = (void**)NativeMemory.Alloc((nuint)(6 * sizeof(void*))); // lives as long as the process
+        v[0] = (delegate* unmanaged[Stdcall]<Native*, Guid*, void**, int>)&QueryInterface;
+        v[1] = (delegate* unmanaged[Stdcall]<Native*, uint>)&AddRef;
+        v[2] = (delegate* unmanaged[Stdcall]<Native*, uint>)&Release;
+        v[3] = (delegate* unmanaged[Stdcall]<Native*, uint, int>)&SetLength;
+        v[4] = (delegate* unmanaged[Stdcall]<Native*, uint*, int>)&GetMaxLength;
+        v[5] = (delegate* unmanaged[Stdcall]<Native*, nint*, uint*, int>)&GetBufferAndLength;
+        return v;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvStdcall) })]
+    static int QueryInterface(Native* p, Guid* iid, void** ppv)
+    {
+        if (ppv == null) return unchecked((int)0x80004003); // E_POINTER
+        if (*iid == IID_IUnknown || *iid == IID_IMediaBuffer) { *ppv = p; return 0; }
+        *ppv = null;
+        return unchecked((int)0x80004002); // E_NOINTERFACE
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvStdcall) })]
+    static uint AddRef(Native* p) => 1;
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvStdcall) })]
+    static uint Release(Native* p) => 1;
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvStdcall) })]
+    static int SetLength(Native* p, uint length)
+    {
+        if (length > p->Max) return unchecked((int)0x80070057); // E_INVALIDARG
+        p->Length = length;
+        return 0;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvStdcall) })]
+    static int GetMaxLength(Native* p, uint* max) { if (max == null) return unchecked((int)0x80004003); *max = p->Max; return 0; }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvStdcall) })]
+    static int GetBufferAndLength(Native* p, nint* buffer, uint* length)
+    {
+        if (buffer != null) *buffer = p->Data;
+        if (length != null) *length = p->Length;
+        return 0;
+    }
 }

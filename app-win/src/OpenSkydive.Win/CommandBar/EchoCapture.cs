@@ -18,6 +18,7 @@ public sealed class EchoCapture : IDisposable
     const int SampleRate = 16000;
     Thread? worker;
     volatile bool running;
+    Action? onFailed;
 
     /// <summary>
     /// Spoken feedback is on and plays from speakers (not headphones or a headset), and the user did not turn it off
@@ -54,9 +55,14 @@ public sealed class EchoCapture : IDisposable
         finally { Release(dev); Release(e); }
     }
 
-    /// <summary>Starts capture; null on success, else why it could not (the caller falls back).</summary>
-    public string? Start(Action<byte[]> onPcm, Action<double> onLevel)
+    /// <summary>
+    /// Starts capture; null on success, else why it could not (the caller falls back). <paramref name="onFailed"/>
+    /// runs on the capture thread when the DSP stops working after a successful start, so the caller can go on with
+    /// plain capture instead of listening to nothing.
+    /// </summary>
+    public string? Start(Action<byte[]> onPcm, Action<double> onLevel, Action? onFailed = null)
     {
+        this.onFailed = onFailed;
         Stop();
         string? error = null;
         var ready = new ManualResetEventSlim(false);
@@ -92,7 +98,7 @@ public sealed class EchoCapture : IDisposable
             Check(media.AllocateStreamingResources(), "start");
 
             buffer = new MediaBuffer(SampleRate * 2); // one second
-            bufferUnk = Marshal.GetComInterfaceForObject(buffer, typeof(IMediaBuffer));
+            bufferUnk = buffer.Pointer;
             var outputs = new DMO_OUTPUT_DATA_BUFFER[1];
             var started = DateTime.UtcNow;
             var first = true;
@@ -125,15 +131,21 @@ public sealed class EchoCapture : IDisposable
         }
         catch (Exception ex)
         {
-            error ??= $"echo cancellation unavailable ({ex.Message}, 0x{ex.HResult:X8})";
-            ready.Set();
+            var why = $"echo cancellation unavailable ({ex.Message}, 0x{ex.HResult:X8})";
+            if (!ready.IsSet) { error ??= why; ready.Set(); }
+            else if (running)
+            {
+                // After Start returned success nobody reads `error`: say so and hand over, never go silent.
+                running = false;
+                CrashLog.Write($"voice: {why} after start; plain capture", null);
+                onFailed?.Invoke();
+            }
         }
         finally
         {
-            if (bufferUnk != 0) Marshal.Release(bufferUnk);
+            Release(dsp);
             buffer?.Dispose();
             if (format != 0) Marshal.FreeCoTaskMem(format);
-            Release(dsp);
         }
     }
 

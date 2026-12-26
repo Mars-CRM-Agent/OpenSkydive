@@ -83,11 +83,19 @@ public sealed class MicCapture : IDisposable
         if (!forceWasapi && EchoCapture.Wanted())
         {
             var e = new EchoCapture();
-            var echoErr = e.Start(onPcm, onLevel);
+            var echoErr = e.Start(onPcm, onLevel, () => { echo = null; StartPlain(forceWasapi); });
             if (echoErr is null) { echo = e; CrashLog.Write("voice: mic with echo cancellation", null); return null; }
             e.Dispose();
             CrashLog.Write($"voice: {echoErr}; plain capture", null);
         }
+        return StartPlain(forceWasapi);
+    }
+
+    /// <summary>The microphone without echo cancellation: winmm, then WASAPI, then each winmm device.</summary>
+    string? StartPlain(bool forceWasapi)
+    {
+        var onPcm = this.onPcm!;
+        var onLevel = this.onLevel!;
         uint winmmErr = 0;
         var winmmStep = "open";
         if (!forceWasapi)
