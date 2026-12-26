@@ -27,6 +27,7 @@ import { isNativeTool } from "./native-tools/index.js";
 import { makes, RepeatCheck } from "./repeat.js";
 import { EarlyCheck } from "./early-check.js";
 import { leadApp, beyondLead } from "./early.js";
+import { Ledger } from "./ledger.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
 const CHECKS = new Set(["observe", "wait_for"]);
@@ -103,7 +104,15 @@ export class Verifier {
     this.web = new Set(); // lowercased apps open_app opened a url or search in, checked by its own result (weblink.js)
     this.webAsked = false;
     this.freshAsked = false;
+    this.ledger = new Ledger(said); // each instruction's steps read by code, for the verdict (ledger.js)
   }
+
+  // A new instruction joined the run: it gets a verdict of its own even after the last one, and an earlier NOT DONE
+  // it may correct is judged again with it (judge.js rule 8) instead of ending the run unheard.
+  steered() { this.verdicts = Math.min(this.verdicts, MAX_VERDICTS - 1); this.changed = true; }
+
+  // The answer to the instructions so far stands: a later verdict lists them as checked done (ledger.js).
+  settle(n) { this.ledger.settle(n); }
 
   // After an answer: {push: message} to send the run back, {end: text} to end it as not done, or
   // null to let the answer stand. judge: judgeOf(run), or null.
@@ -140,7 +149,7 @@ export class Verifier {
     this.changed = false;
     // Every app the run read, the changed ones first: an unchanged one may be the source the request names.
     const apps = [...this.states.values()].filter((s) => s.now).sort((a, b) => b.changed - a.changed);
-    const r = await judge.brain.turn({ messages: judgeMessages(judge.said ?? [], apps), tools, toolChoice: "none", signal: judge.signal, onToolCall() {} })
+    const r = await judge.brain.turn({ messages: judgeMessages(judge.said ?? [], apps, this.ledger), tools, toolChoice: "none", signal: judge.signal, onToolCall() {} })
       .catch((e) => { if (judge.signal?.aborted) throw e; judge.emit?.({ type: "verdict", error: e.message }); return null; });
     const v = r ? parseVerdict(r.text) : null;
     if (r) judge.emit?.({ type: "verdict", n: this.verdicts, apps: apps.map((s) => s.app), done: v?.done ?? null, text: (r.text ?? "").slice(0, 2000) });
@@ -154,6 +163,7 @@ export class Verifier {
   // One turn's results ({call, text, app?, state?, image?}), in the order they ran.
   note(results) {
     this.calls += results.length;
+    this.ledger.note(results);
     for (const r of results) {
       const name = r.call.function.name;
       if (ok(r.text) && makes(name, argsOf(r.call))) this.made.add(name);

@@ -853,6 +853,18 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>豆包</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登录后才能试听声音</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用这个声音说话。也可以直接说「换成女声」「换成男声」或说出声音名称，比如「换成雪松」。试听免费；语音反馈每个任务约 0.3 积分。在线声音不可用时保持静默。</value></data>
+  <data name="Menu_CopyDiagnosticId" xml:space="preserve"><value>复制诊断 ID</value></data>
+  <data name="Menu_SendDiagnosticLogs" xml:space="preserve"><value>发送诊断日志…</value></data>
+  <data name="Menu_SendingDiagnosticLogs" xml:space="preserve"><value>正在发送诊断日志…</value></data>
+  <data name="Diag_IdCopied" xml:space="preserve"><value>诊断 ID 已复制</value></data>
+  <data name="Diag_PasteToSupport" xml:space="preserve"><value>粘贴给客服即可。</value></data>
+  <data name="Diag_IdFailed" xml:space="preserve"><value>无法读取诊断 ID</value></data>
+  <data name="Diag_ConsentTitle" xml:space="preserve"><value>把诊断日志发送给 OpenSkydive 客服？</value></data>
+  <data name="Diag_ConsentBody" xml:space="preserve"><value>发送前会先去除你的用户名、邮箱、电脑名、文件夹路径以及密钥和令牌。你输入或说出的内容、屏幕上的内容都不会发送。</value></data>
+  <data name="Diag_Sent" xml:space="preserve"><value>日志已发送</value></data>
+  <data name="Diag_NotSent" xml:space="preserve"><value>日志未发送</value></data>
+  <data name="Diag_SentBody" xml:space="preserve"><value>诊断码 {0} 已复制，粘贴给客服即可。</value></data>
+  <data name="Diag_SignedOut" xml:space="preserve"><value>暂不支持未登录发送日志。请先登录 OpenSkydive，再重新发送。</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>页面滚动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>窗口移动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
 </root>

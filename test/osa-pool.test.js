@@ -9,7 +9,7 @@ import { PassThrough } from "node:stream";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { osa, jxa, applescript, osaStats, _setSpawn, _setStartMs, _reset } from "../src/osa/pool.js";
+import { osa, jxa, applescript, osaStats, createPool, _setSpawn, _setStartMs, _reset } from "../src/osa/pool.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -124,6 +124,34 @@ test("non-ASCII arguments go as ASCII escapes and come back intact", async () =>
   _setSpawn((...a) => { const c = sp(...a); c.stdin.on("data", (d) => { raw += d; }); return c; });
   assert.equal(await jxa("x", ["备忘录 – ✓"]), "备忘录 – ✓");
   assert.ok(/^[\x00-\x7f]*$/.test(raw), "request bytes are ASCII");
+});
+
+test("output is trimmed by default; trim: false returns the result text exactly", async () => {
+  _setSpawn(fakeSpawn(() => ({ out: "  padded text \n" })));
+  assert.equal(await applescript("x"), "padded text");
+  assert.equal(await applescript("x", { trim: false }), "  padded text \n");
+  assert.equal(await jxa("x", [], { trim: false }), "  padded text \n");
+});
+
+test("createPool() has its own workers, queue and counters, apart from the service pool", async () => {
+  const sp = fakeSpawn((req) => (req.src === "slow" ? "hang" : { out: "ok" }));
+  _setSpawn(sp);
+  const own = createPool();
+  const busy = Array.from({ length: 4 }, () => jxa("slow", [], { timeout: 5000 }).catch(() => {}));
+  assert.equal(await own.jxa("fast"), "ok", "a full service pool does not hold up another pool");
+  assert.equal(own.stats().calls, 1);
+  assert.equal(osaStats().calls, 4);
+  assert.equal(sp.spawned.length, 5);
+  _reset();
+  await Promise.all(busy);
+});
+
+// The benchmark harness reads back state in its own resident pool, never one osascript per readback.
+test("bench/compare/osa.js runs readbacks through its own pool, not osascript processes", () => {
+  const src = readFileSync(join(here, "..", "bench/compare/osa.js"), "utf8");
+  assert.match(src, /createPool\(\)/);
+  assert.match(src, /trim: false/);
+  assert.doesNotMatch(src.replace(/\/\/.*$/gm, ""), /(execFile|spawn|exec)\s*\(/);
 });
 
 // Nothing in src/ may start osascript except the pool: a new osascript per call is a new

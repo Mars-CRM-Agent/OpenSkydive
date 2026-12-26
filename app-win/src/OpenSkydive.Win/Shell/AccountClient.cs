@@ -151,6 +151,14 @@ public static class AccountClient
         catch (AccountException e) when (e.Code == NoService) { return await OfflineLogs.Send(note, "Windows app"); }
     }
 
+    /// <summary>What the tray's "Copy Diagnostic ID" copies (GET /account/diag-id): the User ID signed in, else this install's ID.
+    /// Read by the service's own command while the service is down.</summary>
+    public static async Task<string> DiagnosticId()
+    {
+        try { return await StrCall("id", "GET", "account/diag-id"); }
+        catch (AccountException e) when (e.Code == NoService) { return await OfflineLogs.DiagnosticId(); }
+    }
+
     /// <summary>The <c>Code</c> of a call nobody answered on the service port (not running, or restarting).</summary>
     public const string NoService = "no_service";
 

@@ -9,6 +9,10 @@ import { join } from "node:path";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { Runtime, VERSION } from "./tools.js";
 import { RunManager } from "./agent/runs.js";
+import { ClaudeDecider } from "./agent/claude-decider.js";
+import { AntigravityDecider } from "./agent/antigravity-decider.js";
+import { autoAgentOf } from "./agent/agent-decider.js";
+import { agentSettings } from "./agent/settings.js";
 import { agentRoute } from "./agent/http.js";
 import { pointRoute } from "./point/http.js";
 import { platform } from "./platform/index.js";
@@ -115,6 +119,11 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   }, skillsPollMs);
   skillsTimer.unref?.();
   runs = new RunManager(rt);
+  // The deciders the service starts itself when the user asks for one (agent-decider.js); the last one asked for is back after a restart.
+  runs.claude = new ClaudeDecider({ channel: runs.channel, port, log: (m) => rt.log(m) });
+  runs.antigravity = new AntigravityDecider({ channel: runs.channel, port, log: (m) => rt.log(m) });
+  const auto = runs[autoAgentOf(agentSettings(rt))];
+  if (auto && process.env.OPENSKYDIVE_CLAUDE_AUTO !== "0") auto.ensure().then((r) => rt.log(`${auto.tag} decider: ${r.bridge ? "connected" : r.missing ?? r.error}`)).catch(() => {});
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   if (traces) runs.subscribe((ev) => traces.event(ev));
   rt.lifecycle = startLifecycle(rt, { version: VERSION, check: () => doctorLines(rt.cfg.executor) });
@@ -188,7 +197,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     if (!auth.ok) { socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n"); return; }
     if (auth.kind === "client") { socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"); return; }
     const log = (m) => rt.log(m);
-    if (!voiceUpgrade(req, socket, url, voice, log, rt.account) && !audioUpgrade(req, socket, url, runs, log)) socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
+    if (!voiceUpgrade(req, socket, url, voice, log, rt.account, (loud) => { runs.warmGate?.(); if (loud) runs.gateAhead?.loud(); }) && !audioUpgrade(req, socket, url, runs, log)) socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
   });
   // Another program on the port: say so and exit with PORT_IN_USE, so the app picks a free port
   // (ServiceSupervisor) instead of restarting into the same wall.
@@ -200,7 +209,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     setShortcutPort(http.address()?.port ?? port);
     rt.log(`app: listening on http://${host}:${port}/mcp`);
   });
-  const stop = async () => { clearInterval(skillsTimer); voice.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
+  const stop = async () => { runs.claude.stop(); runs.antigravity.stop(); clearInterval(skillsTimer); voice.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, stop);
   return http;
 }

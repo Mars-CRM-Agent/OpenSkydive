@@ -26,11 +26,14 @@ test("idleGateSeconds: the env wins, then the host file, else off", () => {
   assert.equal(idleGateSeconds({ env: { [IDLE_ENV]: "soon" }, dir }), 0);
 });
 
+// Mainline tests of the plain rule, unchanged but for keeping the gate's log and record out of the host.
+const quiet = { record: () => {}, entries: () => [], mode: "main" };
+
 test("waitUntilIdle waits while the user is active and logs once", async () => {
   const readings = [2, 10, 65];
   const logs = [];
   const slept = [];
-  await waitUntilIdle(60, { idle: () => readings.shift(), log: (m) => logs.push(m), sleep: async (ms) => slept.push(ms), pollMs: 1000 });
+  await waitUntilIdle(60, { ...quiet, idle: () => readings.shift(), log: (m) => logs.push(m), sleep: async (ms) => slept.push(ms), pollMs: 1000 });
   assert.equal(readings.length, 0);
   assert.equal(logs.length, 1);
   assert.match(logs[0], /someone is using this Mac/);
@@ -39,9 +42,9 @@ test("waitUntilIdle waits while the user is active and logs once", async () => {
 
 test("waitUntilIdle returns at once when the gate is off or idle time is unknown", async () => {
   let calls = 0;
-  await waitUntilIdle(0, { idle: () => { calls++; return 0; } });
+  await waitUntilIdle(0, { ...quiet, idle: () => { calls++; return 0; } });
   assert.equal(calls, 0);
-  await waitUntilIdle(60, { idle: () => null, sleep: async () => assert.fail("slept") });
+  await waitUntilIdle(60, { ...quiet, idle: () => null, sleep: async () => assert.fail("slept") });
 });
 
 test("queue --app waits for the presence gate before it approves or starts any app", async () => {

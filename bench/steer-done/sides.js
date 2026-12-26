@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+// The steer bench on one test machine (README.md), macOS or Windows: for each rep, scenario and side (a checkout), its
+// own service on its own port and config, one take of run.js, then the service stops. Sides alternate within a rep.
+//   node bench/steer-done/sides.js <out dir> <key file> <reps> <name=checkout>... [-- scenario ids]
+// Env: SD_PORT (18911), SD_PROVIDER (deepseek-aisa), SD_NATIVE (the helper: OpenSkydive's own, which holds the grants).
+// On Windows run it in the interactive session (a one-shot Interactive scheduled task), never from ssh (session 0).
+import { spawn, execFileSync } from "node:child_process";
+import { mkdirSync, rmSync, writeFileSync, openSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { homedir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { SCENARIOS } from "./scenarios.js";
+
+const argv = process.argv.slice(2);
+const [out, key, reps] = [resolve(argv[0]), resolve(argv[1]), Number(argv[2])];
+const dash = argv.indexOf("--");
+const sides = argv.slice(3, dash < 0 ? undefined : dash).map((s) => ({ name: s.split("=")[0], root: resolve(s.slice(s.indexOf("=") + 1)) }));
+const ids = dash < 0 ? SCENARIOS.map((s) => s.id) : argv.slice(dash + 1);
+const port = Number(process.env.SD_PORT ?? 18911), provider = process.env.SD_PROVIDER ?? "deepseek-aisa";
+const win = process.platform === "win32";
+const native = process.env.SD_NATIVE ?? (win ? join(process.env.LOCALAPPDATA ?? "", "Programs", "OpenSkydive", "openskydive-native.exe") : "/Applications/OpenSkydive.app/Contents/Helpers/OpenSkydiveNative.app");
+const socket = win ? "\\\\.\\pipe\\openskydive-native-steerdone" : "/tmp/osd-steer-done.sock";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const health = () => fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1000) }).then((r) => r.json()).catch(() => null);
+
+const keyCommand = [process.execPath, "-e", "process.stdout.write(require('fs').readFileSync(process.argv[1],'utf8').trim())", key];
+const config = {
+  providers: [{ name: "deepseek-aisa", baseUrl: "https://api.aisa.one/v1", model: "deepseek-v4.1-flash", contextTokens: 65536, convention: "norm1000", reasoningStyle: "deepseek", stream: true, apiKeyCommand: keyCommand }],
+  agent: { decider: "local", provider, plannerPinned: true, reasoning: { "deepseek-aisa": "off" } },
+};
+
+mkdirSync(out, { recursive: true });
+for (let rep = 1; rep <= reps; rep++) for (const id of ids) for (const side of sides) {
+  const d = join(out, side.name, `${id}-${rep}`);
+  rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true });
+  writeFileSync(join(d, "config.json"), JSON.stringify(config));
+  const env = { ...process.env, OPENSKYDIVE_LOG_DIR: d, OPENSKYDIVE_CONFIG: join(d, "config.json"), OPENSKYDIVE_NATIVE_APP: native, OPENSKYDIVE_NATIVE_SOCKET: socket };
+  if (provider === "openskydive-cloud") env.OPENSKYDIVE_ACCOUNT_FILE = join(homedir(), ".local", "state", "openskydive", "account.json");
+  const log = openSync(join(d, "serve.out"), "w");
+  const svc = spawn(process.execPath, [join(side.root, "bin", "openskydive.js"), "serve", "--port", String(port)], { env, stdio: ["ignore", log, log] });
+  let up = null;
+  for (let i = 0; i < 80 && !up; i++) { await sleep(250); up = await health(); }
+  if (!up) { console.log(`${side.name} ${id}-${rep}: service did not start`); svc.kill(); continue; }
+  writeFileSync(join(d, "health.json"), JSON.stringify(up));
+  try {
+    const o = execFileSync(process.execPath, [fileURLToPath(new URL("./run.js", import.meta.url)), String(port), id, join(out, `${side.name}.jsonl`), `${side.name} rep${rep}`], { encoding: "utf8", timeout: 300000 });
+    process.stdout.write(o); writeFileSync(join(d, "run.out"), o);
+  } catch (e) { console.log(`${side.name} ${id}-${rep}: run failed: ${e.message.split("\n")[0]}`); }
+  svc.kill();
+  await sleep(1000);
+}

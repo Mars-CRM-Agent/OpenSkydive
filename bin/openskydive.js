@@ -8,12 +8,16 @@
 //   openskydive queue [--app <bundle id>]... [-- <command>]
 //                                     show the live-test queue, or run a command holding it; --app
 //                                     approves and starts that app for the run, revoked on exit
+//   openskydive presence stats        sum the presence gate log: minutes each judge would save
 //   openskydive doctor                check the executor and the vision provider
-//   openskydive logs [--preview]      send logs to support without the service (the app uses it while the
-//                                     service is down): {note, client} JSON on stdin, prints {id}
+//   openskydive logs [--preview|--diag-id]  send logs to support without the service (the app uses it while the
+//                                     service is down): {note, client} JSON on stdin, prints {id};
+//                                     --diag-id prints the diagnostic ID the tray and menu bar copy
 //   openskydive claude [-- <args>]    start the Claude Code session that decides the command bar's
 //                                     tasks (a channel session; extra args go to claude)
 //   openskydive claude --args         write its config and print only its claude flags
+//   openskydive claude --headless     the same decider with no terminal: Claude Code print mode, started by the
+//                                     service when the user asks for Claude Code (claude-headless.js)
 //   openskydive antigravity [-- <args>] the same decider on Antigravity (agy): one stream-json session
 //                                     fed from the channel (src/channel/antigravity.js)
 //   openskydive channel               the stdio channel bridge that session runs (src/channel/bridge.js)
@@ -61,12 +65,18 @@ if (cmd === "serve") {
   await runBridge({ base: `http://127.0.0.1:${port}`, attach: !rest.includes("--tools-only"), log: (m) => process.stderr.write(`openskydive channel: ${m}\n`) });
 } else if (cmd === "claude") {
   const { launchClaude, printArgs } = await import("../src/channel/launch.js");
-  if (rest[0] === "--args") {
+  if (rest[0] === "--headless") {
+    const { launchHeadless } = await import("../src/channel/claude-headless.js");
+    process.exitCode = await launchHeadless(rest[1] === "--" ? rest.slice(2) : rest.slice(1));
+  } else if (rest[0] === "--args") {
     const extra = rest[1] === "--" ? rest.slice(2) : rest.slice(1);
     process.exitCode = printArgs(extra);
   } else {
     process.exitCode = await launchClaude(rest[0] === "--" ? rest.slice(1) : rest);
   }
+} else if (cmd === "antigravity" && rest[0] === "--headless") {
+  const { launchAgyHeadless } = await import("../src/channel/antigravity-headless.js");
+  process.exitCode = await launchAgyHeadless(rest[1] === "--" ? rest.slice(2) : rest.slice(1));
 } else if (cmd === "antigravity") {
   const { launchAntigravity } = await import("../src/channel/antigravity.js");
   process.exitCode = await launchAntigravity(rest[0] === "--" ? rest.slice(1) : rest);
@@ -93,6 +103,9 @@ if (cmd === "serve") {
     const { printWork } = await import("../src/queue-view.js");
     await printWork(Number(process.env.OPENSKYDIVE_PORT || 18790));
   }
+} else if (cmd === "presence") {
+  const { presenceCommand } = await import("../src/presence-stats.js");
+  process.exitCode = presenceCommand(rest);
 } else if (cmd === "jianying") {
   const { jianyingCommand } = await import("../src/jianying/cli.js");
   process.exitCode = await jianyingCommand(rest);
@@ -106,5 +119,5 @@ if (cmd === "serve") {
   const { tracesCommand } = await import("../src/telemetry/cli.js");
   process.exitCode = tracesCommand(loadConfig(), rest);
 } else {
-  console.log("usage: openskydive serve [--port 18790] | mcp | restart | queue [--app <bundle id>]... [-- <command>] | claude [-- <claude args>] | antigravity [-- <agy args>] | channel [--tools-only] | doctor | logs [--preview] | jianying schedule|plan|rebuild <source> | trust allow|revoke <app> | trust list | token create|list|grant|revoke-app|revoke | traces [show <run id> | path]");
+  console.log("usage: openskydive serve [--port 18790] | mcp | restart | queue [--app <bundle id>]... [-- <command>] | claude [-- <claude args>] | antigravity [-- <agy args>] | channel [--tools-only] | doctor | logs [--preview|--diag-id] | jianying schedule|plan|rebuild <source> | presence stats [--file <log>] [--json] | trust allow|revoke <app> | trust list | token create|list|grant|revoke-app|revoke | traces [show <run id> | path]");
 }

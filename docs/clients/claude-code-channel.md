@@ -134,6 +134,30 @@ rounds every bend under 50° with a Catmull-Rom spline (`src/smooth.js`) and kee
 corners, so a circle of 24 points on a 1000 px screenshot of a Retina window still comes out round. A delegated
 run refuses `draw` when the user's words do not ask for a picture.
 
+## Started by OpenSkydive (no terminal)
+
+Saying 「切换到 MCP 模式，接 Claude Code」 or "switch to MCP mode with Claude Code", or picking "MCP agent only" in the
+Agent menu or Settings with no agent attached, makes the service start Claude Code itself:
+`openskydive claude --headless` (`src/channel/claude-headless.js`, `src/agent/claude-decider.js`). It runs Claude
+Code in its print mode with stream-json input (`claude -p --input-format stream-json --output-format stream-json`), the
+mode Claude Code supports for programs, so there is no terminal and no development-channel prompt. It uses the
+user's own sign-in and never reads it: `claude auth status --json` says only whether one exists.
+
+1. Not installed: Settings › Connected Agents opens and nothing changes. Not signed in: one sentence says to run
+   `claude` once in a terminal. Mode "MCP agent only" is never set with no agent attached.
+2. A start-up turn checks that the openskydive tools are connected; only then does the session attach, and only then
+   is the switch saved and reported. In tests on an M5 Mac (haiku) that took 3 to 5 s.
+3. It stops with the service, and starts again when it dies; a task given meanwhile waits for the new session and is
+   sent to it again. `agent.claudeAuto` (config.json) starts it with the service next time.
+4. A system proxy (Windows Internet Settings, macOS network settings) is passed to it as `HTTPS_PROXY`.
+5. When Claude Code cannot reach its API address (it retries with no HTTP answer), the service checks that address
+   once and, if nothing answers, stops it and names only the host: "Can't reach Claude Code's relay <host>, so
+   nothing changed. Change or remove that address, then try again." for a relay, or "Can't reach <host>, so nothing
+   changed. Check your network, then try again." for the default address. The log line says where the address came
+   from: `ANTHROPIC_BASE_URL` in the environment, or in Claude Code's `settings.json`.
+6. In "mcp" mode with nothing attached, a task goes to the built-in planner, which says once that Claude Code is
+   reconnecting, so a missing agent never locks the command bar.
+
 ## Choosing the decider
 
 `agent.decider` in `config.json` sets who decides, and you can switch it live from the command bar's

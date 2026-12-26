@@ -22,28 +22,31 @@ Machine-readable: [`bench/results/scoreboard.json`](../bench/results/scoreboard.
 | Runs where software moved the pointer | 0 | 0 | 0 |
 | Runs where the task's app came to the front | 0 | 0 | 0 |
 | Most extra system event taps while working | 0 | 6 | 0 |
-| Runs that left a process behind | 0 | 1 | 0 |
-| Tool version | 0.1.56 | 26.1218.51550 | agent-desktop 1.4.1 |
-| Measured | 2026-12-25, 5 reps, repo f67d36bfbbcc | 2026-12-25, 5 reps, repo f67d36bfbbcc | 2026-12-25, 5 reps, repo f67d36bfbbcc |
+| Runs that left a process behind | 0 | 0 | 0 |
+| Tool version | 0.1.57 | 26.1218.51550 | agent-desktop 1.4.1 |
+| Measured | 2026-12-26, 5 reps, repo 056f731eae08 | 2026-12-26, 5 reps, repo 056f731eae08 | 2026-12-26, 5 reps, repo 056f731eae08 |
 
 | Task (median ms, passed/runs) | OpenSkydive | ChatGPT app runtime | agent-desktop |
 |---|---|---|---|
-| calculator-keys | **319 (5/5)** | 623 (5/5) | 1439 (5/5) |
-| calculator-ax-clicks | **159 (5/5)** | 1025 (5/5) | 1706 (5/5) |
-| textedit-unicode | **84 (5/5)** | 6500 (5/5) | 161 (5/5) |
-| settings-read-pane | **304 (5/5)** | 967 (5/5) | 318 (5/5) |
-| preview-zoom | **288 (5/5)** | 1313 (5/5) | 967 (5/5) |
-| stocks-catalyst-click | **569 (5/5)** | 1156 (5/5) | 2995 (5/5) |
-| finder-scroll-list | 746 (5/5) | 4375 (5/5) | **349 (5/5)** |
+| calculator-keys | **191 (5/5)** | 406 (5/5) | 1440 (5/5) |
+| calculator-ax-clicks | **113 (5/5)** | 1012 (5/5) | 1810 (5/5) |
+| textedit-unicode | **89 (5/5)** | 6448 (5/5) | 162 (5/5) |
+| settings-read-pane | **191 (5/5)** | 824 (5/5) | 262 (5/5) |
+| preview-zoom | **335 (5/5)** | 1007 (5/5) | 966 (5/5) |
+| stocks-catalyst-click | **575 (5/5)** | 1081 (5/5) | 580 (5/5) |
+| finder-scroll-list | 545 (5/5) | 3571 (5/5) | **335 (5/5)** |
 
 Machine: Mac17,15, Apple M5 Ultra, 30 cores, 96 GB, macOS 27.2.1, Node v25.9.0.
 <!-- scoreboard:end -->
 
-Notes on the 2026-12-25 (UTC) run: every run passed and none was skipped. The Mac was busy with other work (the
-15-minute load average was 26 on 30 cores when the run ended), and all three tools ran in the same session. Two
-earlier attempts the same day were not published: Finder stalled while it scanned a large `$TMPDIR` that held the
-tasks' folder, which broke the setup of some Finder runs and the readback of others. The harness now keeps that
-folder elsewhere.
+Notes on the 2026-12-26 (UTC) run: every run passed and none was skipped. The Mac was busy with other work (the
+15-minute load average was 24 on 30 cores when the run ended), and all three tools ran in the same session. Two
+earlier attempts the same day were not published. In both, some `finder-scroll-list` runs failed because the
+harness read the Finder window's whole accessibility tree, which took 5 s or more, longer than the task waits for
+the scroll position; the first also had one ChatGPT runtime `textedit-unicode` failure that did not recur. The
+harness now reads only the scroll bar, with the same task and pass condition. agent-desktop's median on
+`stocks-catalyst-click` went from 3.0 s on 2026-12-25 to 0.6 s with the same tool version; it has ranged from 0.7
+to 3.0 s across published runs.
 
 ### Tools compared
 

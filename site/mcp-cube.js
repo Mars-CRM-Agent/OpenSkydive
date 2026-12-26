@@ -1,14 +1,15 @@
-// The poster works without WebGL. Only fetch the renderer for a visible,
-// playing scene after page load. Data saver keeps the poster until tapped.
+// The poster works without WebGL. A scene that will play warms up before it is
+// seen: when the page is idle after load, or once a reader scrolls within two
+// screens of it, it fetches the renderer and draws one hidden frame, so it is
+// already moving when it scrolls into view. Data saver keeps the poster until tapped.
 const host = document.querySelector('.mcp-cube');
 const button = host.querySelector('button');
 const canvas = document.createElement('canvas');
 canvas.setAttribute('aria-hidden', 'true');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const small = matchMedia('(max-width: 720px)');
-let loaded = document.readyState === 'complete';
-let visible = false, pending = false, failed = false, draw;
-let userChoice, frame, last, width, height, time = 0;
+let idleAfterLoad = false, near = false, scrolled = false, visible = false, failed = false;
+let draw, warming, userChoice, frame, last, width, height, time = 0;
 
 function measure() {
   if (!host.clientWidth || !host.clientHeight) return;
@@ -21,6 +22,31 @@ function fallback() {
   failed = true;
   canvas.remove();
   host.classList.remove('live');
+  update();
+}
+
+// Each warm-up step runs in its own task: in idle time off screen, at once on screen.
+function pause() {
+  return new Promise(resolve => {
+    if (visible || !window.requestIdleCallback) setTimeout(resolve, visible ? 0 : 50);
+    else requestIdleCallback(resolve, { timeout: 1000 });
+  });
+}
+
+async function warm() {
+  try {
+    const { createScene } = await import('./assets/mcp/scene.js');
+    await pause();
+    const scene = await createScene(canvas);
+    host.insertBefore(canvas, button);
+    measure();
+    await pause();
+    // Compile the shaders on a hidden frame at time zero, the poster's frame.
+    if (width) scene(time, width, height, small.matches);
+    draw = scene;
+  } catch {
+    fallback();
+  }
   update();
 }
 
@@ -41,32 +67,21 @@ function playing() {
   return userChoice ?? !navigator.connection?.saveData;
 }
 
-async function update() {
+function update() {
   button.hidden = reduced.matches || failed;
   button.setAttribute('aria-label', playing() ? button.dataset.pause : button.dataset.play);
   button.classList.toggle('playing', playing());
-  if (!visible || document.hidden || !loaded || button.hidden || !playing()) {
+  const wanted = !button.hidden && playing();
+  if (wanted && ((near && scrolled) || visible || idleAfterLoad) && !warming) warming = warm();
+  if (!visible || document.hidden || !draw || !wanted) {
     cancelAnimationFrame(frame);
     frame = last = undefined;
     if (reduced.matches || (!playing() && userChoice === undefined)) host.classList.remove('live');
     return;
   }
-  if (pending || frame) return;
-  if (draw) {
-    measure();
-    frame = requestAnimationFrame(tick);
-    return;
-  }
-  pending = true;
-  try {
-    const { createScene } = await import('./assets/mcp/scene.js');
-    draw = await createScene(canvas);
-    host.insertBefore(canvas, button);
-  } catch {
-    fallback();
-  }
-  pending = false;
-  update();
+  if (frame) return;
+  measure();
+  frame = requestAnimationFrame(tick);
 }
 
 button.addEventListener('click', () => {
@@ -82,6 +97,13 @@ new IntersectionObserver(([entry], observer) => {
   template.replaceWith(template.content);
   observer.disconnect();
 }, { rootMargin: '240px 0px' }).observe(host);
+// Before load, only a reader scrolling towards the cube starts the warm-up: the
+// first screen keeps its bandwidth even when the cube is within two screens of it.
+new IntersectionObserver(([entry]) => {
+  near = near || entry.isIntersecting;
+  update();
+}, { rootMargin: '200% 0px' }).observe(host);
+addEventListener('scroll', () => { scrolled = true; update(); }, { once: true, passive: true });
 new IntersectionObserver(([entry]) => {
   visible = entry.isIntersecting;
   update();
@@ -89,4 +111,8 @@ new IntersectionObserver(([entry]) => {
 reduced.addEventListener('change', update);
 navigator.connection?.addEventListener?.('change', update);
 document.addEventListener('visibilitychange', update);
-window.addEventListener('load', () => { loaded = true; update(); }, { once: true });
+function afterLoad() {
+  pause().then(() => { idleAfterLoad = true; update(); });
+}
+if (document.readyState === 'complete') afterLoad();
+else window.addEventListener('load', afterLoad, { once: true });
