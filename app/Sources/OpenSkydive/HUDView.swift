@@ -44,6 +44,8 @@ struct HUDView: View {
         .frame(width: 560, height: 56)
         // Over the glass and under the words: the listening line's dark band (ListeningScrim).
         .background { ListeningScrim().opacity(model.isListening ? 1 : 0).animation(ListeningBand.ease(model.isListening), value: model.isListening) }
+        // Not listening: the idle line's backing (IdleBacking), handing over to the scrim without a light gap.
+        .background { IdleBacking().opacity(model.isListening ? 0 : 1).animation(ListeningBand.ease(!model.isListening), value: model.isListening) }
         // Dark grey liquid glass; light text on it whatever the system appearance.
         .darkGlass(in: Capsule())
         .overlay { if model.isListening { VoiceGlow(shape: Capsule(), levels: model.levels) } }
@@ -75,7 +77,7 @@ struct HUDView: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 if let caption { Text(caption).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary) }
-                TextField(placeholder, text: $model.text)
+                TextField(text: $model.text, prompt: prompt) { EmptyView() }
                     .textFieldStyle(.plain)
                     .font(.system(size: 17, weight: .medium))
                     .focused($focused)
@@ -99,6 +101,11 @@ struct HUDView: View {
         case .continueLast: return String(ui: "Continuing the last task · ⌘N for a new one")
         case .fresh: return model.startFresh ? (model.phase == .running ? String(ui: "New task · replaces the running one") : String(ui: "New task")) : nil
         }
+    }
+
+    /// The placeholder, brighter than the system's so it reads on the idle backing, and dimmer than typed words.
+    private var prompt: Text {
+        IdleBar.style == .none ? Text(placeholder) : Text(placeholder).foregroundStyle(Color.white.opacity(IdleBar.placeholder))
     }
 
     private var placeholder: String {
