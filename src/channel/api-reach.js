@@ -19,7 +19,13 @@ export function claudeApiBase(env = process.env, read = (f) => readFileSync(f, "
   return { url: DEFAULT_API, from: "default" };
 }
 
-export const hostOf = (url) => { try { return new URL(url).host; } catch { return String(url); } };
+// Host name only: never the credentials, port, path or query a relay address may carry.
+const bareHost = (s) => s.replace(/^[a-z][\w+.-]*:\/\//i, "").replace(/^[^/?#]*@/, "").split(/[/?#:]/)[0];
+export const hostOf = (url) => {
+  let h = "";
+  try { h = new URL(url).hostname; } catch { /* not a full URL */ }
+  return h || bareHost(String(url));
+};
 
 // {ok: true, status} on any HTTP answer, else {ok: false, why}: the network error's code or a timeout.
 export async function reach(url, { fetchFn = fetch, timeoutMs = 8000 } = {}) {

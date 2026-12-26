@@ -29,6 +29,8 @@ export const WARMUP = "OpenSkydive start-up check: answer only the word ready an
 export const READY_MS = 90_000;
 // Start-up retries with no HTTP answer at all before the launcher checks the API address itself (about 13 s in).
 export const NO_ANSWER_RETRIES = 3;
+// Where a relay address came from, for the log only: the spoken message names just the host.
+const SOURCE = { env: "; address from ANTHROPIC_BASE_URL", settings: "; address from ANTHROPIC_BASE_URL in Claude Code settings.json" };
 
 // claude itself: CLAUDE_BIN, else the usual install places (an app-started service has a short PATH), else `claude`.
 export function claudeBin(env = process.env, exists = existsSync) {
@@ -94,7 +96,7 @@ export function retryWatch(state, { api, log, kill, check = reach }) {
     state.checking = true;
     return check(api.url).then((p) => {
       if (p.ok || state.ready) { state.checking = false; state.noAnswer = 0; log(`claude API ${hostOf(api.url)} answers (${p.status ?? "ready"}); still waiting`); return; }
-      log(`claude start-up failed: unreachable: ${hostOf(api.url)} (${api.from}): ${p.why}`);
+      log(`claude start-up failed: unreachable: ${hostOf(api.url)} (${api.from}): ${p.why}${SOURCE[api.from] ?? ""}`);
       kill();
     });
   };

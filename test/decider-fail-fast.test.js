@@ -10,7 +10,7 @@ import { RunManager } from "../src/agent/runs.js";
 import { ClaudeDecider } from "../src/agent/claude-decider.js";
 import { AntigravityDecider } from "../src/agent/antigravity-decider.js";
 import { readEvent, retryWatch, NO_ANSWER_RETRIES, session as claudeSession } from "../src/channel/claude-headless.js";
-import { claudeApiBase, reach, DEFAULT_API } from "../src/channel/api-reach.js";
+import { claudeApiBase, reach, hostOf, DEFAULT_API } from "../src/channel/api-reach.js";
 import { session, AUTH_WAIT } from "../src/channel/antigravity.js";
 
 const flare = { name: "openskydive-cloud", baseUrl: "https://g/v1", model: "Mars-2.0 Flare" };
@@ -47,7 +47,7 @@ test("claude's api_retry events are read; NO_ANSWER_RETRIES answerless retries c
   await on({ status: null });
   assert.equal(checked, 1);
   assert.equal(killed, 1);
-  assert.ok(logs.includes("claude start-up failed: unreachable: api5.ai (env): ENOTFOUND"), logs.join("\n"));
+  assert.ok(logs.includes("claude start-up failed: unreachable: api5.ai (env): ENOTFOUND; address from ANTHROPIC_BASE_URL"), logs.join("\n"));
 });
 
 test("an address that answers leaves a slow start alone, and a ready session is never checked", async () => {
@@ -62,6 +62,8 @@ test("an address that answers leaves a slow start alone, and a ready session is 
 });
 
 test("Claude Code's API address: environment, then its user settings, then Anthropic's; reach reports codes and timeouts", async () => {
+  assert.equal(hostOf("https://user:secret@r.example:8443/v1/x?key=k"), "r.example");
+  assert.equal(hostOf("user:secret@r.example:8443/v1?key=k"), "r.example");
   assert.deepEqual(claudeApiBase({ ANTHROPIC_BASE_URL: "https://r.example" }), { url: "https://r.example", from: "env" });
   const read = (f) => { assert.match(f, /cfg[\\/]settings\.json$/); return JSON.stringify({ env: { ANTHROPIC_BASE_URL: "https://s.example" } }); };
   assert.deepEqual(claudeApiBase({ CLAUDE_CONFIG_DIR: "cfg" }, read), { url: "https://s.example", from: "settings" });
@@ -74,8 +76,8 @@ test("Claude Code's API address: environment, then its user settings, then Anthr
 });
 
 test("a dead relay: the switch fails at once with the address and what to do, and the launcher is stopped", async () => {
-  for (const [zh, say, re] of [[true, "切换 MCP 模式，接 Claude Code。", /^Claude Code 连不上它设置的接口地址 api5\.ai，所以没切换。这个地址来自 ANTHROPIC_BASE_URL/],
-    [false, "Switch to MCP mode with Claude Code.", /^Claude Code cannot reach api5\.ai, the API address set in ANTHROPIC_BASE_URL, so nothing changed\./]]) {
+  for (const [zh, say, re] of [[true, "切换 MCP 模式，接 Claude Code。", /^连不上 Claude Code 的中转站 api5\.ai，没有切换。请更换或删除这个地址再试。$/],
+    [false, "Switch to MCP mode with Claude Code.", /^Can't reach Claude Code's relay api5\.ai, so nothing changed\. Change or remove that address, then try again\.$/]]) {
     const runs = makeRuns({ decider: "local" });
     const spawned = [];
     runs.claude = new ClaudeDecider({ channel: runs.channel, spawnFn: failingSpawn("openskydive claude: claude start-up failed: unreachable: api5.ai (env): ENOTFOUND", spawned), ready: async () => ({ ok: true }) });
@@ -90,7 +92,7 @@ test("a dead relay: the switch fails at once with the address and what to do, an
   }
   const runs = makeRuns({ decider: "local" });
   runs.claude = new ClaudeDecider({ channel: runs.channel, spawnFn: failingSpawn("claude start-up failed: unreachable: api.anthropic.com (default): no answer in 8 s", []), ready: async () => ({ ok: true }) });
-  assert.match((await runs.start("切换 MCP 模式，接 Claude Code。").closed).text, /^Claude Code 连不上 api\.anthropic\.com，所以没切换。检查网络或代理后再说一次。/);
+  assert.match((await runs.start("切换 MCP 模式，接 Claude Code。").closed).text, /^连不上 api\.anthropic\.com，没有切换。请检查网络后再试。$/);
 });
 
 test("agy waiting for a browser sign-in: the start-up fails within a second, said as not signed in, agy stopped", async () => {
