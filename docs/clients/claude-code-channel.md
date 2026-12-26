@@ -150,7 +150,12 @@ user's own sign-in and never reads it: `claude auth status --json` says only whe
 3. It stops with the service, and starts again when it dies; a task given meanwhile waits for the new session and is
    sent to it again. `agent.claudeAuto` (config.json) starts it with the service next time.
 4. A system proxy (Windows Internet Settings, macOS network settings) is passed to it as `HTTPS_PROXY`.
-5. In "mcp" mode with nothing attached, a task goes to the built-in planner, which says once that Claude Code is
+5. When Claude Code cannot reach its API address (it retries with no HTTP answer), the service checks that address
+   once and, if nothing answers, stops it and names only the host: "Can't reach Claude Code's relay <host>, so
+   nothing changed. Change or remove that address, then try again." for a relay, or "Can't reach <host>, so nothing
+   changed. Check your network, then try again." for the default address. The log line says where the address came
+   from: `ANTHROPIC_BASE_URL` in the environment, or in Claude Code's `settings.json`.
+6. In "mcp" mode with nothing attached, a task goes to the built-in planner, which says once that Claude Code is
    reconnecting, so a missing agent never locks the command bar.
 
 ## Choosing the decider

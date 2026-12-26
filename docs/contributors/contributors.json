@@ -1,0 +1,36 @@
+{
+  "rule": "Listed for a merged pull request, or for a reported problem that was confirmed and fixed. Ask in an issue to be removed.",
+  "contributors": [
+    {
+      "login": "brezzashen",
+      "types": ["code", "docs"],
+      "evidence": ["https://github.com/Mars-CRM-Agent/OpenSkydive/commits/main/?author=brezzashen"]
+    },
+    {
+      "login": "mmc0317",
+      "types": ["bug report"],
+      "evidence": [
+        "https://github.com/Mars-CRM-Agent/OpenSkydive/issues/4",
+        "https://github.com/Mars-CRM-Agent/OpenSkydive/commit/f84a104ca76156bf023b7d6e8db75d668392475e"
+      ]
+    },
+    {
+      "login": "h752603-source",
+      "types": ["bug report"],
+      "evidence": [
+        "https://github.com/Mars-CRM-Agent/OpenSkydive/issues/7",
+        "https://github.com/Mars-CRM-Agent/OpenSkydive/commit/ddc58223d43f3fbb273da01efaaf529cd1f7be74",
+        "https://github.com/Mars-CRM-Agent/OpenSkydive/issues/8",
+        "https://github.com/Mars-CRM-Agent/OpenSkydive/commit/20f1b85ecebda24868f47a53f2992133915c55b0"
+      ]
+    },
+    {
+      "login": "jli356607-crypto",
+      "types": ["bug report"],
+      "evidence": [
+        "https://github.com/Mars-CRM-Agent/OpenSkydive/issues/36",
+        "https://github.com/Mars-CRM-Agent/OpenSkydive/commit/50c0071de6e4cfb9a8ec5e32cc7e34ca67097149"
+      ]
+    }
+  ]
+}

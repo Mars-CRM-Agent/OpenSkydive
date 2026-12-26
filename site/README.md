@@ -18,7 +18,11 @@ demos, immediately above the verified clients. The stickers use plain client nam
 and original pictograms. The two responsive WebP posters are transparent so the same
 art works on both themes. The text and posters work without JavaScript.
 
-`mcp-cube.js` waits for page load and intersection before importing the renderer.
+`mcp-cube.js` warms the scene up before it is seen: when the page is idle after load,
+or once a reader scrolls within two screens of the cube, it imports the renderer and draws one hidden frame
+at time zero (the poster's frame), so the cube is already moving when it scrolls into view.
+It requests `scene.js`, `three.js` and `art.js` together, so the edge's first-byte wait is paid once,
+and only after a WebGL2 check: without WebGL2 the poster stays and nothing is fetched.
 All screens play by default once visible; data saver starts on the poster with a play button.
 Reduced motion keeps the poster. The scene pauses off screen or in a hidden tab.
 `assets/mcp/scene.js` animates a rounded cube and sticker meshes textured by `art.js`.

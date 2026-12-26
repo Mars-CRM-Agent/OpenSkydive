@@ -23,13 +23,16 @@ test("Windows: config in APPDATA, state in LOCALAPPDATA, the helper on a per-use
   assert.equal(darwin.heldSeparator, ":");
 });
 
-test("Windows: helper discovery is the explicit path, else the repo build, else the per-user install", () => {
+test("Windows: helper discovery is the explicit path, else the repo build, the install around the service, the per-user install", () => {
   const w = win();
   assert.deepEqual(w.helperCandidates("D:\\h.exe", "C:\\src\\osd"), ["D:\\h.exe"]);
   assert.deepEqual(w.helperCandidates(undefined, "C:\\src\\osd"), [
     "C:\\src\\osd\\native-win\\target\\release\\openskydive-native.exe",
+    "C:\\src\\openskydive-native.exe",
     "C:\\Users\\u\\AppData\\Local\\Programs\\OpenSkydive\\openskydive-native.exe",
   ]);
+  // Installed elsewhere (Setup /DIR=): the service is {app}\service, the helper is in {app}.
+  assert.equal(w.helperCandidates(undefined, "E:\\OpenSkydive\\service")[1], "E:\\OpenSkydive\\openskydive-native.exe");
 });
 
 test("Windows: the helper is spawned detached, hidden and unref'd; a custom pipe goes in its env", async () => {

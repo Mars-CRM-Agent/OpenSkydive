@@ -54,11 +54,12 @@ public sealed partial class AgentClient
         catch { return null; }
     }
 
-    public async Task<AgentStartResult> RunAsync(string instruction, Dictionary<string, object?>? context = null, string? thread = null)
+    public async Task<AgentStartResult> RunAsync(string instruction, Dictionary<string, object?>? context = null, string? thread = null, bool onboarding = false)
     {
         var body = new Dictionary<string, object?> { ["instruction"] = instruction };
         if (context is not null) body["context"] = context;
         if (thread is not null) body["thread"] = thread;
+        if (onboarding) body["onboarding"] = "own"; // the onboarding own task: its start and end go to the usage log
         // Voice feedback on: outside live video the service speaks the run's lines with Gemini TTS (src/agent/tts.js).
         body["speak"] = OpenSkydive.Win.Shell.AppPrefs.Shared.SpeakReplies;
         try
