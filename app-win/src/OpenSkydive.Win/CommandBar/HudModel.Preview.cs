@@ -2,17 +2,24 @@ using OpenSkydive.Win.Shell;
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
-/// Scripted preview states for parity capture (<c>--show hud|typing|listening|running|steer|stopped|finished|output|failed|tasks</c>),
+/// Scripted preview states for parity capture (<c>--show hud|typing|listening|listening-flow|running|steer|stopped|finished|output|failed|tasks</c>),
 /// matching the macOS app's <c>HUDModel+Preview.swift</c> copy word for word.
 /// </summary>
 public sealed partial class HudModel
 {
-    static string? PreviewResult()
+    static string? PreviewResult() => PreviewArg("--preview-result");
+
+    static string? PreviewArg(string name)
     {
         var args = Environment.GetCommandLineArgs();
-        var i = Array.FindIndex(args, a => string.Equals(a, "--preview-result", StringComparison.OrdinalIgnoreCase));
+        var i = Array.FindIndex(args, a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
         return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
     }
+
+    /// <summary><c>--preview-level 0-1</c>: the listening preview's loudness (its glow), 0.45 by default.</summary>
+    static double PreviewLevel() =>
+        double.TryParse(PreviewArg("--preview-level"), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var v) ? Math.Clamp(v, 0, 1) : 0.45;
 
     public void ApplyPreview(string state, TaskBoard board)
     {
@@ -36,9 +43,16 @@ public sealed partial class HudModel
             case "listening":
                 Phase = HudPhase.Idle;
                 IsListening = true;
-                Text = task;
+                // `--preview-result ""` previews listening before any words arrive (the status line instead of a take).
+                Text = PreviewResult() ?? task;
                 ListeningStatus = Loc.Format("Voice_ListeningIn", "English (United States)");
-                levels[0] = 0.35; levels[1] = 0.80; levels[2] = 0.55; levels[3] = 0.95; levels[4] = 0.45;
+                levels[0] = 0.35; levels[1] = 0.80; levels[2] = 0.55; levels[3] = 0.95; levels[4] = PreviewLevel();
+                break;
+            case "listening-flow":
+                Phase = HudPhase.Idle;
+                ListeningStatus = Loc.Format("Voice_ListeningIn", "English (United States)");
+                levels[0] = 0.35; levels[1] = 0.80; levels[2] = 0.55; levels[3] = 0.95; levels[4] = PreviewLevel();
+                StartListeningFlow();
                 break;
             case "fallback":
                 // The line after Windows speech heard no words and a local model took over; `--preview-result <model name>`

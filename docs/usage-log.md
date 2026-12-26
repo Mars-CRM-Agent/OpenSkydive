@@ -3,7 +3,7 @@
 A signed-in device records what OpenSkydive did, so support can find a user's failures by user ID and the team can
 see which use keeps people paying. It records **what kind of action ran, on which app, and whether it worked**, the
 **run trajectory** (each model turn and tool call of a built-in run, as kinds, apps, codes and times) and the
-**install path** (install, updates, launches, permissions, sign-in): never what the user typed or said, what was on
+**install path** (install, updates, launches, permissions, sign-in) and the onboarding first-task step (page shown, own task started, and whether it worked): never what the user typed or said, what was on
 screen, or any file. The full words of every run stay on the machine, in the local run traces
 ([run-traces.md](run-traces.md)).
 
@@ -24,7 +24,7 @@ Every record:
 | Field | Value |
 |---|---|
 | `id` | UUID made on the device; the server ignores a repeat |
-| `kind` | `action` (one observe, act or open_app), `run` (one built-in agent run) or `event` (one install-path event) |
+| `kind` | `action` (one observe, act or open_app), `run` (one built-in agent run) or `event` (one install-path or onboarding event) |
 | `at` | start, ISO-8601 UTC |
 | `ms` | duration in milliseconds |
 | `source` | who asked: `app` (an `event`), `agent` (the built-in planner), `resident`, `channel` (a run handed to an attached agent), or `mcp:<client>` (an MCP client by its self-reported name) |
@@ -69,7 +69,7 @@ An `event` adds:
 
 | Field | Value |
 |---|---|
-| `name` | `install` (first start of the service on this machine), `update` (first start of a new version), `launch` (every start of the service), `permission` (Accessibility, Screen Recording or the helper changed since the last check) or `sign_in` |
+| `name` | `install` (first start of the service on this machine), `update` (first start of a new version), `launch` (every start of the service), `permission` (Accessibility, Screen Recording or the helper changed since the last check), `sign_in`, or one of the onboarding first-task steps: `onboarding_own_seen` (the first-task page was shown), `onboarding_own_started` (the user's own task started, typed, from a template or spoken) and `onboarding_own_done` (that task ended) |
 | `from_version` | `update`: the version before, else null |
 | `ax` | Accessibility granted to the executor (true, false, or null when not checked) |
 | `screen` | Screen Recording granted to the executor (true, false or null) |
@@ -79,6 +79,11 @@ An event's `ok` is false, with `error_code` `permission` or `executor`, when a c
 with `ok` false is a sign-in that did not finish; its `error_code` says where (docs/account.md "When a sign-in
 does not finish"). `ms` is 0.
 Checks run 20 s after the service starts and every 6 hours.
+
+An onboarding event carries only `name`, `at`, `ok` and `error_code` beside the `id`, `kind`, `ms` (0) and `source` (`app`)
+every record has; `from_version`, `ax`, `screen` and `helper` are null. `onboarding_own_done` takes `ok` and `error_code`
+from the run itself, as its `run` record does; the other two are always `ok`. The task's words and what the apps showed
+are never in them. They follow the log's switch like every record: nothing is kept while "Share usage log" is off.
 
 `source` and `app` keep only `[a-z0-9._:-]` after lowercasing, at most 64 characters; anything else reads `other`.
 An MCP action that is one step of a run is still recorded as its own `action`, so a run's actions and the run itself

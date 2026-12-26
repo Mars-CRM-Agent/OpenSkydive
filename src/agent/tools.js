@@ -53,7 +53,7 @@ const fn = (name, description, properties, required) =>
 
 /** The planner's tools for this system (os: "darwin" or "win32"). */
 export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(os)) => [
-  fn("observe", "Read the app's accessibility tree: numbered elements with their text and values. Set screenshot true to also see the window.",
+  fn("observe", "Read the app's accessibility tree: numbered elements with their text and values (a line break inside a value shows as a space). Set screenshot true to also see the window.",
     { app: APP, screenshot: { type: "boolean" } }, ["app"]),
   fn("click", "Click one element: give element (index from observe), or description (found by vision on a screenshot), or x and y (window screenshot pixels). " +
     "For a pop-up or menu button element, option is the title of the menu item to choose (one call opens the menu and picks it); clicking one without option answers its menu's items. " +

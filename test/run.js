@@ -29,7 +29,9 @@ const guard = `--import=${pathToFileURL(join(here, "no-real-apps.js")).href}`;
 const nodeOptions = [process.env.NODE_OPTIONS, guard].filter(Boolean).join(" ");
 const child = spawn(process.execPath, ["--test", ...extra, ...files], {
   stdio: "inherit",
-  env: { ...process.env, TMPDIR: runTmp, TMP: runTmp, TEMP: runTmp, NODE_OPTIONS: nodeOptions, OSD_REAL_APP_LOG: realApps },
+  // The presence gate's log, own-input record and judge stay out of the host's state directory.
+  env: { ...process.env, TMPDIR: runTmp, TMP: runTmp, TEMP: runTmp, NODE_OPTIONS: nodeOptions, OSD_REAL_APP_LOG: realApps,
+    OPENSKYDIVE_PRESENCE_LOG: join(runTmp, "presence-waits.jsonl"), OPENSKYDIVE_SELF_INPUT_FILE: join(runTmp, "self-input.jsonl"), OPENSKYDIVE_PRESENCE_JUDGE: "main" },
 });
 
 const onSignal = (sig) => {

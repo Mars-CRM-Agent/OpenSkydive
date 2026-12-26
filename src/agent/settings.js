@@ -82,6 +82,7 @@ export function saveAgentSettings(rt, patch = {}) {
   if (patch.voice !== undefined) { const v = cleanVoice({ ...(next.voice ?? {}), ...patch.voice }); if (v) next.voice = v; else delete next.voice; }
   // The Claude Code decider the service starts itself (claude-decider.js): true brings it back on the next start.
   if (patch.claudeAuto !== undefined) { if (patch.claudeAuto) next.claudeAuto = true; else delete next.claudeAuto; }
+  if (patch.antigravityAuto !== undefined) { if (patch.antigravityAuto) next.antigravityAuto = true; else delete next.antigravityAuto; }
   if (patch.beforeLive !== undefined) { if (patch.beforeLive) next.beforeLive = String(patch.beforeLive); else delete next.beforeLive; }
   if (patch.claudeModel !== undefined) {
     const m = String(patch.claudeModel).trim();

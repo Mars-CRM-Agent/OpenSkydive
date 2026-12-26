@@ -667,13 +667,8 @@
 "Not signed in yet" = "尚未登入";
 "Try your first voice task" = "用語音完成第一個任務";
 "Click the mic button below — or press %@ anywhere — speak one sentence, and watch OpenSkydive do it." = "按下方麥克風按鈕（或在任意畫面按 %@）說一句話，看 OpenSkydive 替你完成。";
-"Examples that work on any Mac — speak one or click Try:" = "推薦示範指令（開口說一句，或按右側「試跑」）：";
 "Open Calculator and compute 128 times 36" = "打開計算機，算一下 128 乘以 36";
 "macOS Calculator" = "macOS 計算機";
-"Open Notes and type Hello OpenSkydive" = "打開備忘錄，寫一句你好 OpenSkydive";
-"macOS Notes" = "macOS 備忘錄";
-"Open System Settings and check the current system version" = "打開系統設定，查看目前系統版本";
-"macOS System Settings" = "macOS 系統設定";
 "Mars Voice bills 0.08 credits/sec only while listening. Listening stops automatically when you finish or after 12 s of silence." = "Mars Voice 僅在收音時按秒計費（0.08 點數/秒）。說完會自動送出，12 秒無聲也會自動停止，不會空跑。";
 "Try" = "試跑";
 "Click to speak" = "點擊開始說話";
@@ -1039,6 +1034,35 @@
 /* Settings › Voice: the pause slider value, seconds */
 "%@ s" = "%@ 秒";
 
+/* Onboarding: one example, then the user's own task; the launcher stands out; Accessibility stands out (2026-12-24) */
+"Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it." = "先看它做一次：10–20 秒內會打開計算機算出結果，期間不用停。";
+"Now your own task: for example, “Create a note in Notes and write down three things to do tomorrow.”" = "現在換成你自己的事：比如『在備忘錄新增一則，寫下明天要做的三件事』。";
+"Apple Notes" = "備忘錄";
+"Finder" = "Finder";
+"WeChat" = "微信";
+"Open Notes, " = "打開備忘錄，";
+"Open Finder, " = "打開 Finder，";
+"Open WeChat, " = "打開微信，";
+"Your own task is done!" = "你自己的一件事完成了！";
+"Next time today you want to do this, press %@ to call it." = "今天下次想做這件事時，按 %@ 叫它。";
+"Most often missed: once it is open, if OpenSkydive is not in the list, drag the tile below into it." = "最常漏掉的是這一項：打開後若清單裡沒有，把下面的圖塊拖進去。";
+/* Menu bar diagnostics (MenuDiagnostics.swift) */
+"Copy Diagnostic ID" = "複製診斷 ID";
+"Send Diagnostic Logs…" = "傳送診斷記錄檔…";
+"Sending Diagnostic Logs…" = "正在傳送診斷記錄檔…";
+"Diagnostic ID copied" = "診斷 ID 已複製";
+"Paste it to support." = "貼給客服即可。";
+"Could not read the diagnostic ID" = "無法讀取診斷 ID";
+"Send diagnostic logs to OpenSkydive support?" = "將診斷記錄檔傳送給 OpenSkydive 客服？";
+"Your name, email, computer name, folder paths, keys and tokens are removed first. What you type or say and what is on screen are never sent." = "傳送前會先移除你的使用者名稱、電子郵件、電腦名稱、資料夾路徑以及金鑰和權杖。你輸入或說出的內容、螢幕上的內容都不會傳送。";
+"Logs sent" = "記錄檔已傳送";
+"Logs not sent" = "記錄檔未傳送";
+"Code %@ is copied. Paste it to support." = "診斷碼 %@ 已複製，貼給客服即可。";
+"Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again." = "目前尚不支援未登入傳送記錄檔。請先登入 OpenSkydive，再重新傳送。";
+"Too many logs were sent recently. Try again later." = "最近傳送的記錄檔太多，請稍後再試。";
+"Too many new installs on this network today to send logs without signing in. Sign in and send them again, or try tomorrow." = "這個網路今天的新安裝太多，暫時無法未登入傳送記錄檔。請登入後再傳送，或明天再試。";
+"The logs are too large to send. Copy the diagnostic ID and paste it to support instead." = "記錄檔太大，無法傳送。請改為複製診斷 ID 並貼給客服。";
+"The server cannot take the logs right now. Try again later." = "伺服器暫時無法接收記錄檔，請稍後再試。";
 /* Screen board (BoardWatch): cleared because the page scrolled or the window moved. */
 "The page scrolled, so the writing was cleared. Say it again to redraw it." = "頁面捲動了，螢幕上的書寫已清除。再說一次即可重畫。";
 "The window moved, so the writing was cleared. Say it again to redraw it." = "視窗移動了，螢幕上的書寫已清除。再說一次即可重畫。";
