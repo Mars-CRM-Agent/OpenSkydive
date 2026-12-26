@@ -853,6 +853,17 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>豆包</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登入後才能試聽聲音</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用這個聲音說話。也可以直接說「換成女聲」「換成男聲」或說出聲音名稱，例如「換成雪松」。試聽免費；語音回饋每個任務約 0.3 點數。線上聲音無法使用時保持靜默。</value></data>
+  <data name="Onb_VoiceWatchFirst" xml:space="preserve"><value>先看它做一次：10–20 秒內會打開小算盤算出結果，期間不用停。</value></data>
+  <data name="Onb_OwnTaskPrompt" xml:space="preserve"><value>現在換成你自己的事：說出你常用的一個 App 和要它做的一步，比如『打開微信，給檔案傳輸助手傳你好』。</value></data>
+  <data name="Onb_OwnTplWeChat" xml:space="preserve"><value>微信</value></data>
+  <data name="Onb_OwnTplWeChatStart" xml:space="preserve"><value>打開微信，</value></data>
+  <data name="Onb_OwnTplFolder" xml:space="preserve"><value>資料夾</value></data>
+  <data name="Onb_OwnTplFolderStart" xml:space="preserve"><value>打開檔案總管，</value></data>
+  <data name="Onb_OwnTplExcel" xml:space="preserve"><value>Excel</value></data>
+  <data name="Onb_OwnTplExcelStart" xml:space="preserve"><value>打開 Excel，</value></data>
+  <data name="Onb_OwnTaskDone" xml:space="preserve"><value>你自己的一件事完成了！</value></data>
+  <data name="Onb_OwnTaskFailHint" xml:space="preserve"><value>找不到應用程式：用「開始」功能表裡的完整名稱，或先把它打開；做到一半別停，平均 12 秒。</value></data>
+  <data name="Onb_KeyOpenToday" xml:space="preserve"><value>今天下次想做這件事時，按 {0} 叫它。</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>頁面捲動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>視窗移動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
 </root>

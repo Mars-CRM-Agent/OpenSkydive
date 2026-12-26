@@ -114,20 +114,24 @@ internal sealed partial class OnboardingVoicePage
         UpdateMicButton();
     }
 
-    private async Task RunPromptAsync(string instruction)
+    /// <summary>Starts <paramref name="instruction"/>: the example (own false) or the user's own task (typed, a
+    /// template or spoken). The service's final event decides the own task's outcome, never the Next button.</summary>
+    private async Task RunPromptAsync(string instruction, bool own = true)
     {
         if (_listening) StopListening();
+        _runOwn = own;
+        if (own) _lastOwnTask = instruction;
         _fallbackActions.Children.Clear();
         SetStatus(Loc.Format("Onb_VoiceRunning", instruction), Loc.T("Bar_Planning"), Colors.White);
 
-        var res = await _client.RunAsync(instruction, thread: "new");
+        var res = await _client.RunAsync(instruction, thread: "new", onboarding: own);
         _dispatcher.TryEnqueue(() =>
         {
             if (_disposed) return;
             if (!res.Started)
             {
                 SetStatus(Loc.T("Onb_VoiceServiceError"), res.Value, OnboardingWindow.Accent);
-                _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = RunPromptAsync(instruction)));
+                _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = RunPromptAsync(instruction, own)));
                 return;
             }
             _activeRunId = res.Value;
@@ -154,11 +158,13 @@ internal sealed partial class OnboardingVoicePage
                         _succeeded = true;
                         UpdateMicButton();
                         var cleaned = (fin.Result ?? "").Replace("**", "").Trim();
-                        SetStatus(Loc.T("Onb_VoiceSuccessTitle"), string.IsNullOrWhiteSpace(cleaned) ? Loc.T("Bar_Done") : cleaned, WindowChrome.StatusGreen);
+                        if (_runOwn) OwnSucceeded = true;
+                        SetStatus(Loc.T(_runOwn ? "Onb_OwnTaskDone" : "Onb_VoiceSuccessTitle"), string.IsNullOrWhiteSpace(cleaned) ? Loc.T("Bar_Done") : cleaned, WindowChrome.StatusGreen);
                         _fallbackActions.Children.Clear();
                     }
                     else
                     {
+                        if (_runOwn) OwnSucceeded = false;
                         SetStatus(Loc.T("Onb_VoiceRunFailed"), fin.Result, OnboardingWindow.Accent);
                         ShowRunFallbacks(fin.Code);
                     }
@@ -171,7 +177,7 @@ internal sealed partial class OnboardingVoicePage
     {
         _fallbackActions.Children.Clear();
         _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Req_OpenMicSettings"), RequirementsChecker.OpenMicrophoneSettings));
-        _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Onb_VoiceTryTextFallback"), () => _ = RunPromptAsync(Loc.T("Onb_Prompt1")), accent: false));
+        _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Onb_VoiceTryTextFallback"), () => _ = RunPromptAsync(Loc.T("Onb_Prompt1"), own: false), accent: false));
     }
 
     private void ShowRunFallbacks(string? code)
@@ -179,8 +185,13 @@ internal sealed partial class OnboardingVoicePage
         _fallbackActions.Children.Clear();
         if (code is "no_model" or "no_plan")
             _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Onb_GoSignIn"), _onGoToAccount));
+        else if (_runOwn && _lastOwnTask is { } task)
+        {
+            _statusDetail.Text = $"{_statusDetail.Text}\n{Loc.T("Onb_OwnTaskFailHint")}".Trim();
+            _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = RunPromptAsync(task)));
+        }
         else
-            _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = RunPromptAsync(Loc.T("Onb_Prompt1"))));
+            _fallbackActions.Children.Add(OnboardingWindow.MakeActionPill(Loc.T("Update_Retry"), () => _ = RunPromptAsync(Loc.T("Onb_Prompt1"), own: false)));
     }
 
     private void UpdateMicButton()

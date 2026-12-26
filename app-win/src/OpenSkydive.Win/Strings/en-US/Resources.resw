@@ -853,6 +853,17 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>Doubao</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>Sign in to hear the voices</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars speaks in this voice. You can also just say "switch to a female voice", "switch to a male voice" or a voice's name, such as "switch to Cedar". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.</value></data>
+  <data name="Onb_VoiceWatchFirst" xml:space="preserve"><value>Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it.</value></data>
+  <data name="Onb_OwnTaskPrompt" xml:space="preserve"><value>Now your own task: name an app you use and one step for it to take, for example “Open WeChat and send hello to File Transfer.”</value></data>
+  <data name="Onb_OwnTplWeChat" xml:space="preserve"><value>WeChat</value></data>
+  <data name="Onb_OwnTplWeChatStart" xml:space="preserve"><value>Open WeChat, </value></data>
+  <data name="Onb_OwnTplFolder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Onb_OwnTplFolderStart" xml:space="preserve"><value>Open File Explorer, </value></data>
+  <data name="Onb_OwnTplExcel" xml:space="preserve"><value>Excel</value></data>
+  <data name="Onb_OwnTplExcelStart" xml:space="preserve"><value>Open Excel, </value></data>
+  <data name="Onb_OwnTaskDone" xml:space="preserve"><value>Your own task is done!</value></data>
+  <data name="Onb_OwnTaskFailHint" xml:space="preserve"><value>Can't find the app? Use its full name from the Start menu, or open it first. Don't stop halfway: it takes about 12 seconds on average.</value></data>
+  <data name="Onb_KeyOpenToday" xml:space="preserve"><value>Next time today you want to do this, press {0} to call it.</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>The page scrolled, so the writing was cleared. Say it again to redraw it.</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>The window moved, so the writing was cleared. Say it again to redraw it.</value></data>
 </root>
