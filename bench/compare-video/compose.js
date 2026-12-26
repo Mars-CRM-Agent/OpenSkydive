@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ORDER, SET, TOOLS } from "./drivers/index.js";
 import { drawCards, rect, text } from "./lib/cards.js";
+import { NOTE_H, noteFrames, parseNotes } from "./lib/notes.js";
 import { autonomyNote, confirmCards, confirmNote } from "./lib/confirmMarks.js";
 import { latest, outDir, readRows } from "./lib/results.js";
 import { scenarioOrder } from "./lib/scenarios.js";
@@ -54,6 +55,7 @@ const MASTER = HEIGHT ? ["-c:v", "hevc_videotoolbox", "-tag:v", "hvc1", "-b:v", 
 // --label osd=第二轮 (repeatable): {tool: text}.
 const LABELS = Object.fromEntries(args.flatMap((a, i) => (a === "--label" && args[i + 1]?.includes("=") ? [args[i + 1].split(/=(.*)/s).slice(0, 2)] : [])));
 const LABEL_BG = "#f5a524";
+const NOTES = parseNotes(args);
 const pill = (cx, y, label) => [rect(cx - 120, y, 240, 72, LABEL_BG, 36), text(label, cx, y + 8, 46, "#0d0f14", "bold", "center")];
 
 // Composed at 3840x2160; with --height the file is scaled on VideoToolbox and re-encoded.
@@ -156,6 +158,8 @@ export async function composeScenario(out, id, rows) {
   // Freefall's confirmation moments (lib/confirmMarks.js), overlaid on its pane while they last.
   const marks = tools.map((t, i) => confirmCards(t.row, tmp, PANE_W, PRE, i));
   for (const m of marks) frames.push(...m.frames);
+  const notes = noteFrames(tools, NOTES, tmp, PANE_W);
+  frames.push(...notes.filter(Boolean));
 
   // Timer band at 10 fps until every pane has its result.
   const n = Math.ceil((PRE + Math.max(...tools.map((t) => t.out.end)) + 0.3) * 10);
@@ -210,6 +214,12 @@ export async function composeScenario(out, id, rows) {
     chains.push(`${last}[p${i}]overlay=${paneX(i)}:${PANE_Y}:shortest=0[v${i}]`);
     last = `[v${i}]`;
     idx++;
+    if (notes[i]) {
+      inputs.push("-loop", "1", "-framerate", String(FPS), "-t", total.toFixed(3), "-i", notes[i].file);
+      chains.push(`${last}[${idx}:v]overlay=${paneX(i)}:${PANE_Y + PANE_H - NOTE_H}[n${i}]`);
+      last = `[n${i}]`;
+      idx++;
+    }
     for (const [j, c] of marks[i].cards.entries()) {
       inputs.push("-loop", "1", "-framerate", String(FPS), "-t", total.toFixed(3), "-i", c.file);
       chains.push(`${last}[${idx}:v]overlay=${paneX(i)}:${PANE_Y + 40}:enable='between(t,${c.from.toFixed(2)},${c.to.toFixed(2)})'[c${i}_${j}]`);
