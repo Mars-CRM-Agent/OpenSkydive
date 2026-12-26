@@ -2,8 +2,9 @@
 // window (minimized ones and those on another virtual desktop included), which one is in front, and bringing one
 // forward. A PowerShell start plus Add-Type costs about a second; here it is paid once, when the service warms up.
 // One request per line on stdin, one JSON line back, in order: "list", "raise <hwnd>", "max <hwnd>", "unmax <hwnd>",
-// "link <a shortcut's path in base64>" and "windows" (every visible one, overlays included). It never captures the screen: Windows Defender takes a script that does for a screen grabber
-// (2026-12-25), so pictures come from the native helper (screen-picture.js).
+// "link <a shortcut's path in base64>" and "windows" (every visible one, overlays included). It never captures the
+// screen: Windows Defender takes a script that does for a screen grabber (2026-12-25), so pictures come from the native
+// helper (screen-picture.js).
 import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
