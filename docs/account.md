@@ -65,7 +65,11 @@ A failed callback page also reports to the server from the browser, which often 
 (a proxy only the browser uses): `navigator.sendBeacon` posts `{stage, error, version, os, code?, challenge?}` to
 `POST /api/openskydive/signin/report` as `text/plain` JSON, a CORS simple request (`reportBeacon`). `code` is the
 one-time code from the callback URL, which the server issued to this browser and burns on receipt; `challenge` is
-the link's PKCE challenge, sent when the service still knew the link. A finished sign-in sends nothing.
+the link's PKCE challenge, sent when the service still knew the link. A finished sign-in sends nothing. A network
+failure's `error` is `unreachable_<code>` when the last try had a transport code (`reportedCode`: lower case, at most
+40 characters, such as `unreachable_econnreset`, `unreachable_timeouterror` or `unreachable_self_signed_cert_in_chain`
+from a TLS-inspecting proxy), plain `unreachable` otherwise: the server never sees a call that did not reach it, so
+this code is its only evidence of why.
 
 A link whose browser never came back has no callback page to report it, so the service reports it itself 10 minutes
 after it opened (`SignInLog.watch`): `POST /api/openskydive/signin/report` with
