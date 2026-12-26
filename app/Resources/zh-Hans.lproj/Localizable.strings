@@ -1034,6 +1034,12 @@
 /* Settings › Voice: the pause slider value, seconds (founder 2026-12-23: 秒 in Chinese) */
 "%@ s" = "%@ 秒";
 
+/* Payment question in the command bar (ConsentBar) */
+"Agree" = "同意";
+"Decline" = "拒绝";
+"Allow this one payment" = "只放行这一次付款";
+"Do not pay, and stop the task" = "不付款，并停下任务";
+"Pay ¥99 to Blue Hill Coffee. Do you agree?" = "要付款 99 元给蓝山咖啡，同意吗？";
 /* Onboarding: one example, then the user's own task; the launcher stands out; Accessibility stands out (2026-12-24) */
 "Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it." = "先看它做一次：10–20 秒内会打开计算器算出结果，期间不用停。";
 "Now your own task: for example, “Create a note in Notes and write down three things to do tomorrow.”" = "现在换成你自己的事：比如『在备忘录新建一条，写下明天要做的三件事』。";

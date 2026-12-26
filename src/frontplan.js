@@ -57,9 +57,11 @@ export async function frontPlan(engine, args, hooks = {}) {
   let session = null;
   const open = async () => (session ??= await openSession(x, args.app, args.window));
   const fx = Object.create(x);
-  fx.click = async (_app, target) => { await (await open()).click(target); return "ok"; };
-  fx.type = async (_app, text) => (await open()).type(text);
-  fx.key = async (_app, spec) => (await open()).key(spec);
+  // The payment check stands in front of this route too (consent/guard.js): it asks before the app comes forward.
+  const checked = (name, send) => async (app, arg) => (x.checkStep ? x.checkStep(name, app, [arg], ([a]) => send(a)) : send(arg));
+  fx.click = checked("click", async (target) => { await (await open()).click(target); return "ok"; });
+  fx.type = checked("type", async (text) => (await open()).type(text));
+  fx.key = checked("key", async (spec) => (await open()).key(spec));
   // One paste per type step: chunks would be separate cmd+V presses for nothing.
   const sub = new engine.constructor(fx, engine.vision, { pollMs: engine.pollMs, typeChunkSize: 1_000_000 });
   sub.front = true;

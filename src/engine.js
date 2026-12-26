@@ -277,7 +277,7 @@ export class Engine {
         events.push({ i, step: q(step).slice(0, 120), ms: Date.now() - s0, note, ...ar }); if (step.wait) waitMs += Date.now() - s0;
       } catch (e) {
         const abortedStep = !!hooks.signal?.aborted;
-        failed = { i, error: e.message, step: brief(step), aborted: abortedStep };
+        failed = { i, error: e.message, step: brief(step), aborted: abortedStep, ...(e.payment && { payment: e.payment }) };
         events.push({ i, step: q(step).slice(0, 120), ms: Date.now() - s0, note: `FAILED: ${e.message}`, ...resultForError(e, { aborted: abortedStep }) });
         break;
       }
