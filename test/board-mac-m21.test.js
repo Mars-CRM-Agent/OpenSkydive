@@ -45,7 +45,10 @@ test("a numbered question the window's edge cuts and the board did not answer is
   const area = { x0: 0, y0: 0, x1: 400, y1: 290 };
   assert.deepEqual(cutQuestions(lines, look, [{ q: "15" }], [], area), ["16"]);
   assert.deepEqual(cutQuestions(lines, look, [{ q: "16" }], [], area), [], "answered");
-  assert.deepEqual(cutQuestions(lines, { ...look, grid: gridOf(40, 30, []) }, [], [], area), [], "nothing under 15");
+  assert.deepEqual(cutQuestions(lines, { ...look, grid: gridOf(40, 30, []) }, [{ q: "15" }], [], area), [], "nothing under 15");
+  const edge = [{ tokens: [["0.", 20, 280, 14, 12]] }, { tokens: [["3.", 20, 282, 14, 12]] }];
+  assert.deepEqual(cutQuestions(edge, look, [{ q: "1" }], [], area), ["3"], "no question is number 0");
+  assert.deepEqual(cutQuestions(lines, look, [{ type: "underline", text: "15" }, { type: "text", text: "read this", note: true }], [], area), [], "a mark and its note answer no question");
 });
 
 test("a sentence runs on through the front window's words only", () => {

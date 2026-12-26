@@ -182,6 +182,12 @@ test("a label that only says how a thing is marked is not written on the page", 
   assert.equal(of("标注的重点").filter((it) => it.type === "text").length, 1);
 });
 
+test("the call's label is written when words were asked for, not when only a mark was", () => {
+  const of = (said) => tidyItems({ items: [{ type: "arrow", from: [1, 2], to: [30, 40] }], label: "指向消息的箭头" }, { said }).items.filter((it) => it.type === "text").length;
+  for (const said of ["在屏幕上画个箭头，指向那条消息。", "在屏幕上给第二行代码下面画一条线。", "把标题框出来", "underline the title"]) assert.equal(of(said), 0, said);
+  for (const said of ["在屏幕上标注几个字", "画一条线，旁边写点这里", "标注一下重点", "circle it and add a note", ""]) assert.equal(of(said), 1, said);
+});
+
 test("a stroke of three points along one row is a line; a bent or returning one is not", () => {
   const of = (points) => tidyItems({ items: [{ type: "polyline", points }] }).items[0];
   assert.deepEqual([of([[10, 50], [40, 51], [90, 50]]).type, of([[10, 50], [40, 51], [90, 50]]).to], ["line", [90, 50]]);

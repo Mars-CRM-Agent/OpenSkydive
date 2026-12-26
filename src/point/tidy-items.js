@@ -5,6 +5,7 @@
 // completed here; what has none is a problem, and a call with problems is sent back whole (board-mark.js).
 import { flatItems } from "./board-axes.js";
 import { KINDS } from "./board.js";
+import { EXPLAIN } from "./page-mark.js";
 
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
@@ -14,6 +15,9 @@ export const kindOf = (v) => { const k = typeof v === "string" ? v.trim().toLowe
 const NUMERIC = ["x", "y", "w", "h", "r", "rx", "ry", "x1", "y1", "x2", "y2", "size", "width", "height", "unit"];
 const ARROW = /箭头|箭頭|\barrow\b/i;
 const HOW_ONLY = /^(?:标注|標註|标记|標記|划线|劃線|下划线|下劃線|方框|箭头|箭頭|mark|underline|highlight|annotation|label|note)$/i; // a label that says how it is marked: "标注" was written beside the line (macOS, 2026-12-26)
+// A line, a box or an arrow was asked for and no words: the call's label is then its name, and "the arrow to the message"
+// was written beside the arrow (macOS, 2026-12-26).
+const markOnly = (said) => /圈|框|划|劃|[画畫].{0,8}[线線]|箭头|箭頭|\b(circle|box|frame|underline|arrow|highlight)\b/i.test(said) && !EXPLAIN.test(said) && !/[写寫字]|标注|標註|\b(write|label|say|add|text|words?)\b/i.test(said);
 const LONG_LABEL = 14; // letters: a longer label of a shape is a note, laid out as text beside it
 
 /** "12" and "12.5" are numbers; [x, y] given as {x, y} is a pair; {axes: {...}} and {text: {...}} are flat. */
@@ -167,7 +171,7 @@ export function tidyItems(args, { said = "" } = {}) {
   if (kindOf(args?.shape) === "arrow" || ARROW.test(said)) asArrow(items, notes);
   // The call's own label says what the marks mean; it used to be read only for a mark without items. Beside words of the
   // call's own it is a title or a report ("marked and explained"), and that was written on the page too (macOS, 2026-12-26).
-  const whole = words(args?.label);
+  const whole = markOnly(said ?? "") ? "" : words(args?.label);
   if (whole && items.length && ![...items.filter((it) => it.type === "text" || it.type == null), ...notes].some((it) => words(it.text))) notes.push({ type: "text", text: whole, beside: Math.max(0, items.findIndex((it) => it.type !== "text")) });
   return { items: [...items, ...notes], problems };
 }

@@ -78,16 +78,19 @@ export function dropCutAnswers(texts, items, area, { margin = 4 } = {}) {
 /**
  * Numbered questions whose printed line the area's bottom edge cuts, that the board wrote no answer for: the planner
  * skipped them and then said every blank was filled (Mac long page, 2026-12-25: question 16 half under the window's
- * edge). lines: the look's words in picture pixels; s: display points per picture pixel. Returns their numbers.
+ * edge). Only for a board that writes answers: a line under a sentence was called unfinished because a row at the edge
+ * began with "0." (macOS, 2026-12-26). lines: the look's words in picture pixels; s: display points per picture pixel.
+ * Returns their numbers.
  */
 export function cutQuestions(lines, look, items, texts, area, { margin = 4 } = {}) {
   if (!area || !lines?.length || !look?.display || !look.image) return [];
+  if (!items.some((it) => it?.q != null || (it?.type === "text" && !it.note && it.on !== "axes"))) return [];
   const s = look.display.width / look.image.width, Y = (y) => look.display.y + y * s;
   const said = new Set([...texts.map((t) => items[t.item]?.q), ...items.map((it) => it?.q)].filter((q) => q != null).map(String));
   const on = (y0, y1) => texts.some((t) => { const b = box(textCorners(t)); return b.y1 > y0 && b.y0 < y1; });
   const out = [], numbered = [];
   for (const l of lines) {
-    const ts = l.tokens ?? [], m = /^(\d{1,2})[.．、]/.exec(String(ts[0]?.[0] ?? ""));
+    const ts = l.tokens ?? [], m = /^([1-9]\d?)[.．、]/.exec(String(ts[0]?.[0] ?? ""));
     if (!m) continue;
     const y0 = Math.min(...ts.map((t) => t[2])), y1 = Math.max(...ts.map((t) => t[2] + t[4]));
     numbered.push({ q: Number(m[1]), x: ts[0][1], y0, y1 });
