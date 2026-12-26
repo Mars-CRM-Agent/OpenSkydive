@@ -865,6 +865,11 @@
   <data name="Diag_NotSent" xml:space="preserve"><value>記錄檔未傳送</value></data>
   <data name="Diag_SentBody" xml:space="preserve"><value>診斷碼 {0} 已複製，貼給客服即可。</value></data>
   <data name="Diag_SignedOut" xml:space="preserve"><value>目前尚不支援未登入傳送記錄檔。請先登入 OpenSkydive，再重新傳送。</value></data>
+  <data name="Diag_TooManyUploads" xml:space="preserve"><value>最近傳送的記錄檔太多，請稍後再試。</value></data>
+  <data name="Diag_TooManyInstalls" xml:space="preserve"><value>這個網路今天的新安裝太多，暫時無法未登入傳送記錄檔。請登入後再傳送，或明天再試。</value></data>
+  <data name="Diag_TooLarge" xml:space="preserve"><value>記錄檔太大，無法傳送。請改為複製診斷 ID 並貼給客服。</value></data>
+  <data name="Diag_Unavailable" xml:space="preserve"><value>伺服器暫時無法接收記錄檔，請稍後再試。</value></data>
+  <data name="Diag_Unreachable" xml:space="preserve"><value>無法連線到 OpenSkydive，請檢查網路後再試一次。</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>頁面捲動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>視窗移動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
 </root>
