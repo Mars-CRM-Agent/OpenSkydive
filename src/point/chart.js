@@ -50,11 +50,11 @@ export function drawChart(g, room, { item = 0, size = 16, k = 1, paper = "#FFFFF
   const curves = g.lines.map((l, i) => d.stroke(smooth ? rounded(l.points.map(at)) : l.points.map(at), colour(l.color && !/blue/i.test(l.color) ? l.color : null, hues[i % hues.length]), l.dashed ? { dash: true } : {}));
   if (key) guides(g, { d, at, cx, cy, X, Y, axis, k });
   for (const m of g.marks) d.dot(...at([m.x, m.y]), strong, m.open ? paper : undefined);
-  for (const m of g.marks) if (m.label) d.label([shown(m.label)], round(at([m.x, m.y]), size, k), strong);
   // Numbers: the ends first, then the rest where they fit; one that has no free place is left out, its tick stays.
   const ends = (v) => [...v].sort((a, b) => (b === Math.max(...v)) - (a === Math.max(...v)) || (b === Math.min(...v)) - (a === Math.min(...v)));
   d.label([yname], [{ x: cx, y: room.y + top - over - gap * 0.5, ax: 0.5, ay: 1 }, { x: Math.max(cx, room.x), y: room.y + top - over - gap * 0.5, ax: 0, ay: 1 }, { x: room.x, y: room.y, ax: 0, ay: 0 }], axis);
   d.label([xname], [{ x: room.x + left + W + over + gap, y: cy, ax: 0, ay: 0.5 }], axis);
+  for (const m of g.marks) if (m.label) d.label([shown(m.label)], round(at([m.x, m.y]), size, k), strong);
   for (const v of ends(tx)) { const [x] = at([v, 0]); d.stroke([[x, cy - tick], [x, cy + tick]], axis); d.label([number(v)], [{ x, y: cy + tick + 1, ay: 0 }, { x: x + size * 0.2, y: cy + tick + 1, ax: 0, ay: 0 }, { x: x - size * 0.2, y: cy + tick + 1, ax: 1, ay: 0 }, { x, y: cy - tick - 1, ay: 1 }], axis, { must: false }); }
   for (const v of ends(ty)) { const y = at([0, v])[1]; d.stroke([[cx - tick, y], [cx + tick, y]], axis); d.label([number(v)], [{ x: cx - tick - gap * 0.6, y, ax: 1 }, { x: cx + tick + gap * 0.6, y, ax: 0 }], axis, { must: false }); }
   const o = X.zero === 0 && Y.zero === 0;
@@ -88,7 +88,8 @@ function rounded(p) {
   return out;
 }
 
-const round = ([x, y], s, k) => { const g = 7 * k; return [[g, -g, 0, 1], [-g, -g, 1, 1], [g, g, 0, 0], [-g, g, 1, 0], [g + s * 0.4, 0, 0, 0.5], [0, -g - s * 0.3, 0.5, 1]].map(([dx, dy, ax, ay]) => ({ x: x + dx, y: y + dy, ax, ay })); };
+// Places round a point, the near ones first.
+const round = ([x, y], s, k) => [7 * k, 7 * k + s, 7 * k + s * 2].flatMap((g) => [[g, -g, 0, 1], [-g, -g, 1, 1], [g, g, 0, 0], [-g, g, 1, 0], [g + s * 0.4, 0, 0, 0.5], [0, -g - s * 0.3, 0.5, 1], [-g - s * 0.4, 0, 1, 0.5], [0, g + s * 0.3, 0.5, 0]].map(([dx, dy, ax, ay]) => ({ x: x + dx, y: y + dy, ax, ay })));
 
 // Places for a line's own name: beside its longest stretch, on the outer side first, then at its end.
 function beside(pts, s) {
