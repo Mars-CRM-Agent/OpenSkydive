@@ -6,7 +6,10 @@
 // - mergeUnderlines makes underlines that continue one another one underline, in the first one's colour;
 // - rowBoxes gives one box per printed row, so the stroke also runs under a blank inside the sentence.
 
-const key = (s) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
+import { simplified } from "./hant.js";
+
+const key = (s) => simplified(s).toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
+const CJK = /[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/;
 const END = /[.!?。！？]["'”’)）]?$/;
 // A sentence ends at a token with a closing mark unless the words go on in lower case on its row: recognition read a
 // blank's left end as a full stop ("patience is." before "____ (important) thing", Mac m24, 2026-12-25).
@@ -19,6 +22,9 @@ const box = (ts) => {
   const x0 = Math.min(...ts.map((t) => t[1])), y0 = Math.min(...ts.map((t) => t[2]));
   return { x: x0, y: y0, w: Math.max(...ts.map((t) => t[1] + t[3])) - x0, h: Math.max(...ts.map((t) => t[2] + t[4])) - y0 };
 };
+
+// Whether the letter b is read right after a: in the same piece, or in the next one of a line written without spaces.
+const goesOn = (lines, a, b) => a.t === b.t || (a.line === b.line && CJK.test(a.c) && CJK.test(b.c) && simplified(a.t[0]).endsWith(a.c) && simplified(b.t[0]).startsWith(b.c) && lines[a.line].tokens.indexOf(b.t) === lines[a.line].tokens.indexOf(a.t) + 1);
 
 /** Where `text` is printed, letters compared with up to one in seven wrong (at least 8 letters); like findText. */
 export function findApprox(lines, text) {
@@ -45,6 +51,9 @@ export function findApprox(lines, text) {
     let end = -1;
     for (let j = 1; j <= chars.length; j++) if (cost[j] <= most && (end < 0 || cost[j] < cost[end])) end = j;
     if (end < 0 || from[end] >= chars.length || chars[from[end]].line !== i) continue;
+    // The last letter misread costs the same as the last letter left out: the print's own letter there belongs to it. The end
+    // of a sentence stayed without its line, "乾淨" read as "乾浮" (Windows, 2026-12-26).
+    if (cost[end] > 0 && cost[end + 1] === cost[end] && from[end + 1] === from[end] && goesOn(lines, chars[end - 1], chars[end])) end++;
     const parts = new Map();
     for (const ch of chars.slice(from[end], end)) { const p = parts.get(ch.line) ?? []; if (p.at(-1) !== ch.t) p.push(ch.t); parts.set(ch.line, p); }
     out.push({ lines: [...parts.values()], exact: false, option: false });
