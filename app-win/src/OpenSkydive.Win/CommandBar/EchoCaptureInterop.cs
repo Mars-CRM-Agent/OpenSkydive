@@ -91,28 +91,6 @@ static class EchoCaptureInterop
         [PreserveSig] int Lock(int locked);
     }
 
-    [ComVisible(true), Guid("59EFF8B9-938C-4A26-82F2-95CB84CDC837"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    public interface IMediaBuffer
-    {
-        [PreserveSig] int SetLength(uint length);
-        [PreserveSig] int GetMaxLength(out uint maxLength);
-        [PreserveSig] int GetBufferAndLength(out nint buffer, out uint length);
-    }
-
-    /// <summary>The output buffer the DSP writes into: fixed native memory, reused for every read.</summary>
-    [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
-    public sealed class MediaBuffer : IMediaBuffer, IDisposable
-    {
-        public readonly nint Data;
-        public readonly uint Max;
-        public uint Length;
-        public MediaBuffer(uint max) { Max = max; Data = Marshal.AllocHGlobal((int)max); }
-        public int SetLength(uint length) { if (length > Max) return unchecked((int)0x80070057); Length = length; return 0; }
-        public int GetMaxLength(out uint maxLength) { maxLength = Max; return 0; }
-        public int GetBufferAndLength(out nint buffer, out uint length) { buffer = Data; length = Length; return 0; }
-        public void Dispose() => Marshal.FreeHGlobal(Data);
-    }
-
     [Guid("BFA971F1-4D5E-40BB-935E-967039BFBEE4"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IAudioSessionManager
     {
@@ -138,4 +116,31 @@ static class EchoCaptureInterop
         [PreserveSig] int IsSystemSoundsSession();
         [PreserveSig] int SetDuckingPreference(int optOut);
     }
+}
+
+[ComVisible(true), Guid("59EFF8B9-938C-4A26-82F2-95CB84CDC837"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IMediaBuffer
+{
+    [PreserveSig] int SetLength(uint length);
+    [PreserveSig] int GetMaxLength(out uint maxLength);
+    [PreserveSig] int GetBufferAndLength(out nint buffer, out uint length);
+}
+
+/// <summary>
+/// The output buffer the DSP writes into: fixed native memory, reused for every read. It and its interface live at
+/// namespace level and public because the DSP calls it through a COM-callable wrapper, which .NET builds only for a
+/// type visible from COM: nested in the internal EchoCaptureInterop, every start failed with "The specified type must
+/// be visible from COM" and the app fell back to plain capture (branch-office laptop, 2026-12-27).
+/// </summary>
+[ComVisible(true), ClassInterface(ClassInterfaceType.None)]
+public sealed class MediaBuffer : IMediaBuffer, IDisposable
+{
+    public readonly nint Data;
+    public readonly uint Max;
+    public uint Length;
+    public MediaBuffer(uint max) { Max = max; Data = Marshal.AllocHGlobal((int)max); }
+    public int SetLength(uint length) { if (length > Max) return unchecked((int)0x80070057); Length = length; return 0; }
+    public int GetMaxLength(out uint maxLength) { maxLength = Max; return 0; }
+    public int GetBufferAndLength(out nint buffer, out uint length) { buffer = Data; length = Length; return 0; }
+    public void Dispose() => Marshal.FreeHGlobal(Data);
 }
