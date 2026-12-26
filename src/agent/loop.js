@@ -25,6 +25,7 @@ import { Thread, withContext, ASK_LEAD } from "./thread.js";
 import { limitsFor, shrinkOn413 } from "./projection.js";
 import { Shots, quotesPixels } from "./shots.js";
 import { Verifier, highRiskStop, judgeOf, notDoneClaim, withBrowserNotice } from "./verify.js";
+import { withConsentScope } from "../consent/gate.js";
 import { record } from "./record.js";
 import { Budget, pauseRun } from "./budget.js"; import { settleAnswer, steeredOut } from "./settle.js";
 import { observeApp } from "../screentext.js";
@@ -68,6 +69,7 @@ export class AgentRun {
     this.latest = new Map(); // app -> newest AX state read, for naming element targets
     this.stats = { turns: 0, tool_calls: 0, model_ms: 0, started: Date.now() };
     this.appsUsed = new Set(); // apps it acted on, for the usage log
+    this.onceAllowed = new Set(); // consentable high-risk apps allowed once for this run
     this.shots = new Shots({ norm: brain.convention === "norm1000yx" }); // screenshots as the model sees them, and its pixels mapped back (shots.js)
     // No answer before a look at what changed; a live planner also not before acting in the app it opened (verify.js).
     this.repeat = this.thread.asked.repeats(instruction); this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said, repeat: this.repeat, early: context?.early }); // early: early-check.js; repeat: the newest earlier run with these words, if it finished and made content (repeat.js)
@@ -176,7 +178,7 @@ export class AgentRun {
             const after = app ? Promise.all([barrier, onApp.get(app)]) : Promise.all(execs);
             const slot = execs.length, seq = app ? (seqFor.get(app) ?? 0) + 1 : 0; if (app) seqFor.set(app, seq);
             const skipState = app ? () => (seqFor.get(app) ?? 0) > seq : null;
-            const p = after.then(() => this.exec(call, signal, slot, skipState));
+            const p = after.then(() => withConsentScope({ run: this.id, signal, said: this.said, once: this.onceAllowed }, () => this.exec(call, signal, slot, skipState)));
             execs.push(p);
             if (app) onApp.set(app, p);
             else barrier = p;

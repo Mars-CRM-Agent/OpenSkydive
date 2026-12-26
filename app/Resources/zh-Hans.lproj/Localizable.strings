@@ -1055,3 +1055,17 @@
 /* Screen board (BoardWatch): cleared because the page scrolled or the window moved. */
 "The page scrolled, so the writing was cleared. Say it again to redraw it." = "页面滚动了，屏幕上的书写已清除。再说一次即可重画。";
 "The window moved, so the writing was cleared. Say it again to redraw it." = "窗口移动了，屏幕上的书写已清除。再说一次即可重画。";
+
+/* High-risk app authorization dialog and Settings › Permissions */
+"App Control Request" = "应用控制授权请求";
+"Allow OpenSkydive to control %@?" = "允许 OpenSkydive 控制 %@ 吗？";
+"%@ is a sensitive high-risk app. If you allow this, OpenSkydive can click, type and send shortcuts in %@. You can revoke permanent access anytime in Settings › Permissions." = "%1$@ 属于高风险敏感应用。允许后，OpenSkydive 可在 %2$@ 中点击、输入和发送快捷键。你可以随时在“设置 › 权限”中撤销永久授权。";
+"Don't Allow" = "不允许";
+"Allow Once" = "仅这次允许";
+"Allow Always" = "永久允许";
+"Allow Once applies to the current task only. Password managers, terminals and iPhone Mirroring are never controlled." = "“仅这次允许”只在当前任务有效。密码管理器、终端和 iPhone 镜像永远不会被控制。";
+"Authorized sensitive apps" = "已授权的高风险应用";
+"No sensitive apps are permanently allowed." = "当前没有永久授权的高风险应用。";
+"Loading authorized apps…" = "正在加载已授权应用…";
+"Revoke" = "撤销";
+"Apps you chose \"Allow Always\" for. Revoking takes effect immediately on the next action. Password managers, terminals and iPhone Mirroring are never controlled." = "这里列出你选择“永久允许”的高风险应用。撤销后在下一次操作时立即生效。密码管理器、终端和 iPhone 镜像永远不会被控制。";

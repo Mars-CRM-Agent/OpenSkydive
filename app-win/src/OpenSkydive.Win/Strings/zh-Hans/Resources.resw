@@ -867,4 +867,17 @@
   <data name="Diag_SignedOut" xml:space="preserve"><value>暂不支持未登录发送日志。请先登录 OpenSkydive，再重新发送。</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>页面滚动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>窗口移动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
+
+  <data name="HighRisk_WindowTitle" xml:space="preserve"><value>应用控制授权请求</value></data>
+  <data name="HighRisk_Title" xml:space="preserve"><value>允许 OpenSkydive 控制 {0} 吗？</value></data>
+  <data name="HighRisk_Body" xml:space="preserve"><value>{0} 属于高风险敏感应用。允许后，OpenSkydive 可在 {0} 中点击、输入和发送快捷键。你可以随时在“设置 › 权限”中撤销永久授权。</value></data>
+  <data name="HighRisk_Deny" xml:space="preserve"><value>不允许</value></data>
+  <data name="HighRisk_AllowOnce" xml:space="preserve"><value>仅这次允许</value></data>
+  <data name="HighRisk_AllowAlways" xml:space="preserve"><value>永久允许</value></data>
+  <data name="HighRisk_Footnote" xml:space="preserve"><value>“仅这次允许”只在当前任务有效。密码管理器、终端和 iPhone 镜像永远不会被控制。</value></data>
+  <data name="HighRisk_SettingsSection" xml:space="preserve"><value>已授权的高风险应用</value></data>
+  <data name="HighRisk_SettingsEmpty" xml:space="preserve"><value>当前没有永久授权的高风险应用。</value></data>
+  <data name="HighRisk_SettingsLoading" xml:space="preserve"><value>正在加载已授权应用…</value></data>
+  <data name="HighRisk_Revoke" xml:space="preserve"><value>撤销</value></data>
+  <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>这里列出你选择“永久允许”的高风险应用。撤销后在下一次操作时立即生效。密码管理器、终端和 iPhone 镜像永远不会被控制。</value></data>
 </root>

@@ -107,7 +107,7 @@ internal static class SystemPanes
         return root;
     }
 
-    public static UIElement BuildRequirements(Action openOnboarding)
+    public static UIElement BuildRequirements(ServiceSupervisor supervisor, Action openOnboarding)
     {
         var root = new StackPanel { Spacing = 4 };
         var host = new StackPanel { Spacing = 4 };
@@ -122,6 +122,60 @@ internal static class SystemPanes
         btnRow.Children.Add(recheckBtn);
         btnRow.Children.Add(onbBtn);
         root.Children.Add(WindowChrome.MakeGroupedCard([btnRow]));
+
+        root.Children.Add(WindowChrome.MakeSectionLabel(Loc.T("HighRisk_SettingsSection")));
+        var grantsHost = new StackPanel { Spacing = 8 };
+        grantsHost.Children.Add(WindowChrome.MakeCaption(Loc.T("HighRisk_SettingsLoading"), 12));
+        root.Children.Add(WindowChrome.MakeGroupedCard([grantsHost]));
+        root.Children.Add(WindowChrome.MakeGroupFooter(Loc.T("HighRisk_SettingsFooter")));
+
+        var consentClient = new ConsentClient(() => supervisor.BaseUri);
+        var uiDispatcher = root.DispatcherQueue;
+        var disposed = false;
+        async Task RefreshGrantsAsync(bool retry = false)
+        {
+            List<HighRiskGrant>? grants = null;
+            for (var attempt = 0; attempt < (retry ? 12 : 1) && !disposed; attempt++)
+            {
+                grants = await consentClient.ListGrantsAsync();
+                if (grants is not null) break;
+                if (retry) await Task.Delay(1200);
+            }
+            if (disposed) return;
+            grantsHost.Children.Clear();
+            if (grants is null)
+            {
+                grantsHost.Children.Add(WindowChrome.MakeCaption(Loc.T("HighRisk_SettingsLoading"), 12));
+                return;
+            }
+            if (grants.Count == 0)
+            {
+                grantsHost.Children.Add(WindowChrome.MakeCaption(Loc.T("HighRisk_SettingsEmpty"), 12));
+                return;
+            }
+            foreach (var g in grants)
+            {
+                var revokeBtn = new Button { Content = Loc.T("HighRisk_Revoke") };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(revokeBtn, $"RevokeHighRisk:{g.Id}");
+                var appId = g.Id;
+                revokeBtn.Click += async (_, _) =>
+                {
+                    await consentClient.RevokeGrantAsync(appId);
+                    await RefreshGrantsAsync(retry: false);
+                };
+                grantsHost.Children.Add(WindowChrome.MakeLabeledRow(g.Name, revokeBtn, g.Id));
+            }
+        }
+        Action onGrantsChanged = () => (uiDispatcher ?? root.DispatcherQueue)?.TryEnqueue(() => _ = RefreshGrantsAsync(retry: false));
+        HighRiskConsentCenter.GrantsChanged += onGrantsChanged;
+        supervisor.StateChanged += onGrantsChanged;
+        root.Unloaded += (_, _) =>
+        {
+            disposed = true;
+            HighRiskConsentCenter.GrantsChanged -= onGrantsChanged;
+            supervisor.StateChanged -= onGrantsChanged;
+        };
+        _ = RefreshGrantsAsync(retry: true);
 
         var checking = false;
         async Task RefreshAsync()

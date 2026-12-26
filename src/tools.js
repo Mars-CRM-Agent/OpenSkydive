@@ -30,6 +30,8 @@ import { mcpBrowserRefusal } from "./executor/mcp-browser.js";
 import { DISCOVERY_TOOLS, isDiscoveryTool, callDiscoveryTool } from "./discovery/index.js";
 import { Points } from "./point/index.js";
 import { pointConfig } from "./point/config.js";
+import { ConsentGate, consentScope, withConsentScope } from "./consent/index.js";
+import { addGrant, hasGrant } from "./executor/highrisk-grants.js";
 import { VERSION } from "./version.js";
 
 export { VERSION };
@@ -95,7 +97,8 @@ export class Runtime {
     if (!deps.log) mkdirSync(cfg.logDir, { recursive: true });
     this.log = deps.log ?? ((m) => appendFileSync(join(cfg.logDir, "openskydive.log"), `${new Date().toISOString()} ${process.pid} ${m}\n`));
     this.executor = deps.executor ?? createExecutor(cfg.executor, this.log);
-    this.engine = new Engine(this.executor, deps.vision ?? new Vision(cfg.provider), { pollMs: cfg.pollMs });
+    this.consent = deps.consent ?? new ConsentGate({ log: this.log, grant: addGrant, hasGrant });
+    this.engine = new Engine(this.executor, deps.vision ?? new Vision(cfg.provider), { pollMs: cfg.pollMs, consent: this.consent });
     // The windows on screen, named to the built-in planner when a run starts (agent/screen.js); tests with a fake executor get none.
     this.screen = deps.executor ? deps.screen ?? null : () => describeScreen({ client: this.executor?.client });
     this.judge = !deps.executor; // the planner's answers get a verdict (agent/verify.js); scripted test brains have none to give
@@ -215,7 +218,8 @@ export class Runtime {
               this.onStep({ ...ev, source: "mcp", agent: agentName(client), agent_id: `mcp:${client}`, t: Date.now() });
             },
           };
-          const { image: img, ...rest } = await this.engine.plan(args, effective);
+          const runPlan = () => this.engine.plan(args, effective);
+          const { image: img, ...rest } = await (consentScope().once ? runPlan() : withConsentScope({ client, signal: hooks.signal ?? queued, once: new Set() }, runPlan));
           used({ ok: rest.ok, failed: rest.failed });
           if (args.app && rest.state && (!args.state || args.state === "full")) this.latest.set(args.app, rest.state);
           const shift = rest.ok && args.steps?.findLast?.((s) => s && "shift" in s);

@@ -867,4 +867,17 @@
   <data name="Diag_SignedOut" xml:space="preserve"><value>Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again.</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>The page scrolled, so the writing was cleared. Say it again to redraw it.</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>The window moved, so the writing was cleared. Say it again to redraw it.</value></data>
+
+  <data name="HighRisk_WindowTitle" xml:space="preserve"><value>App Control Request</value></data>
+  <data name="HighRisk_Title" xml:space="preserve"><value>Allow OpenSkydive to control {0}?</value></data>
+  <data name="HighRisk_Body" xml:space="preserve"><value>{0} is a sensitive high-risk app. If you allow this, OpenSkydive can click, type and send shortcuts in {0}. You can revoke permanent access anytime in Settings › Permissions.</value></data>
+  <data name="HighRisk_Deny" xml:space="preserve"><value>Don't Allow</value></data>
+  <data name="HighRisk_AllowOnce" xml:space="preserve"><value>Allow Once</value></data>
+  <data name="HighRisk_AllowAlways" xml:space="preserve"><value>Allow Always</value></data>
+  <data name="HighRisk_Footnote" xml:space="preserve"><value>Allow Once applies to the current task only. Password managers, terminals and iPhone Mirroring are never controlled.</value></data>
+  <data name="HighRisk_SettingsSection" xml:space="preserve"><value>Authorized sensitive apps</value></data>
+  <data name="HighRisk_SettingsEmpty" xml:space="preserve"><value>No sensitive apps are permanently allowed.</value></data>
+  <data name="HighRisk_SettingsLoading" xml:space="preserve"><value>Loading authorized apps…</value></data>
+  <data name="HighRisk_Revoke" xml:space="preserve"><value>Revoke</value></data>
+  <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>Apps you chose "Allow Always" for. Revoking takes effect immediately on the next action. Password managers, terminals and iPhone Mirroring are never controlled.</value></data>
 </root>
