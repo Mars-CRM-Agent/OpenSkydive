@@ -14,7 +14,18 @@ export function ownRects(windows) {
     .map((w) => [w.x, w.y, w.x + w.width, w.y + w.height]);
 }
 
-/** Those rectangles as {x, y, w, h} in the look's picture. */
+/**
+ * The rectangles of other apps' windows that lie over the page's: a notice or a dialog. Working laid out in free space stood half
+ * under a dialog's edge (macOS, 2026-12-27). A look that names them marks them `over`; a Windows look lists all, front to back.
+ */
+export function overRects(windows, window, display) {
+  if (!Array.isArray(windows) || !window) return [];
+  const at = windows.findIndex((w) => w.id != null && w.id === window.id), huge = (w) => w.width >= display.width * 0.9 && w.height >= display.height * 0.8;
+  const meets = (w) => w.x < window.x + window.width && w.x + w.width > window.x && w.y < window.y + window.height && w.y + w.height > window.y;
+  return windows.filter((w, i) => (w.over === true || (i < at && w.shows && !w.cloak)) && !/^OpenSkydive/i.test(String(w.owner ?? "")) && w.width >= 60 && w.height >= 40 && !huge(w) && meets(w)).map((w) => [w.x, w.y, w.x + w.width, w.y + w.height]);
+}
+
+/** OpenSkydive's own rectangles as {x, y, w, h} in the look's picture. */
 export function ownInPicture(look) {
   if (!look?.own?.length) return [];
   const { own, display: d, image } = look, k = image.width / d.width;

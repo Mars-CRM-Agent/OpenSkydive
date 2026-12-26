@@ -14,6 +14,8 @@ const widest = (ls, s) => Math.max(0, ...ls.map((l) => textWidth(l, s)));
 function stopsOf(t, s, room) {
   return t.stops.map((q) => {
     const value = `${number(q.at)}${t.unit ? ` ${t.unit}` : ""}`, name = q.label && lined(q.label, s, room);
+    const own = q.label && /^([^(（]+)[(（]\s*([^()（）]+?)\s*[)）]\s*$/.exec(shown(q.label));
+    if (own && !t.bare && [flat(number(q.at)), flat(value)].includes(flat(own[1]))) return { at: q.at, name: lined(own[2], s, room), value }; // "20 (t=2 s)" at 20 m says its value twice
     const said = q.label && (flat(q.label).includes(flat(value)) || flat(q.label) === flat(number(q.at)));
     return { at: q.at, name: name || [], value: said || t.bare ? "" : value };
   });

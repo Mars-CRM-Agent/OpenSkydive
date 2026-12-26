@@ -149,7 +149,10 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    (`sketch.js`). A line with a formula breaks after a comma, before the formula or before a later equals sign
    (`set-line.js`); a break the planner put inside a sentence or before a unit is undone, and blank lines between steps are
    half a line. Data without a `type` is known by its fields: points
-   with named axes are a graph, `stops` a track. Places on the way up or down given as times go back once, since they
+   with named axes are a graph, `stops` a track. An axis without a name or a unit takes them from the graph's title, the page's print
+   or the one unit its values are printed with; a track without a direction goes the way the request says; working without the figure
+   that was asked for goes back once, and when the planner then says nothing, its last drawing is drawn as it was. Nothing
+   is laid out under another app's window that lies over the page. Places on the way up or down given as times go back once, since they
    would stand equally far apart.
    An answer to a printed choice question goes in its brackets as the letter, however it was given: a ring round the
    choice, the choice's own words, the letter at a rough spot, or the last line of the working (`choice-answer.js`).

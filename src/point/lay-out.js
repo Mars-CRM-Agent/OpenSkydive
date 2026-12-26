@@ -24,15 +24,15 @@ const inside = (b, x, y, m = 0) => x >= b.x - m && x <= b.x + b.w + m && y >= b.
 const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /**
- * The size of the page's own letters, in screen units: the height most of its characters are printed at. The window's own bar
- * and a notice over it are not the page: in their small print the working came out half the size of the question (macOS, 2026-12-26).
+ * The size of the page's own letters, in screen units: the height most of its print by area has. The window's own bar and a
+ * notice over it are not the page; counted by letters, the long small line of a browser's hint set it (macOS, 2026-12-26).
  */
 export function printSize(words, look) {
   const k = look.dpi ?? 1, w = look.windowImg, s = look.display.width / look.image.width, own = ownBoxes(look);
   const page = (t) => (!w || (inside(w, t[1], t[2]) && t[2] > w.y + TOOLBAR)) && !own.some((b) => inside(b, look.display.x + t[1] * s, look.display.y + t[2] * s));
-  const h = (words ?? []).map((l) => ({ n: (l.tokens ?? []).map((t) => t[0]).join("").length, h: Math.max(...(l.tokens ?? []).map((t) => t[4])), t: l.tokens?.[0] })).filter((l) => l.n >= 6 && page(l.t)).sort((a, b) => a.h - b.h);
-  let left = h.reduce((v, l) => v + l.n, 0) / 2;
-  const mid = h.length >= 2 ? h.find((l) => (left -= l.n) <= 0).h * 0.78 * s : PLAIN * k;
+  const h = (words ?? []).map((l) => ({ n: (l.tokens ?? []).map((t) => t[0]).join("").length, area: (l.tokens ?? []).reduce((v, t) => v + t[3] * t[4], 0), h: Math.max(...(l.tokens ?? []).map((t) => t[4])), t: l.tokens?.[0] })).filter((l) => l.n >= 6 && page(l.t)).sort((a, b) => a.h - b.h);
+  let left = h.reduce((v, l) => v + l.area, 0) / 2;
+  const mid = h.length >= 2 ? h.find((l) => (left -= l.area) <= 0).h * 0.78 * s : PLAIN * k;
   return Math.max((LEAST + 2) * k, Math.min(MOST * k, mid));
 }
 
@@ -51,7 +51,8 @@ export function taken(look, boxes, { frame = false } = {}) {
   return Object.create(look, { grid: { value: grid }, empty: { value: emptyAreas(grid) } });
 }
 
-const ownBoxes = (look) => (look.own ?? []).map(([x0, y0, x1, y1]) => ({ x: x0 - 6, y: y0 - 6, w: x1 - x0 + 12, h: y1 - y0 + 12 }));
+// OpenSkydive's own windows, and any other that lies over the page (a notice, a dialog).
+const ownBoxes = (look) => [...(look.own ?? []), ...(look.over ?? [])].map(([x0, y0, x1, y1]) => ({ x: x0 - 6, y: y0 - 6, w: x1 - x0 + 12, h: y1 - y0 + 12 }));
 
 // Free rectangles of the page in screen units, a letter's width inside their edges.
 function freeAreas(look) {
@@ -144,6 +145,15 @@ function sort(items, { blanks, toScreen, areas }) {
   return { data, texts, drop };
 }
 
+// The one or two strokes that run through the working, both in free space, as boxes to keep off; null when there are none or others.
+function strokesThrough(items, toScreen, areas, k) {
+  const strokes = items.filter((it) => [...STROKES, "rect", "underline"].includes(it?.type)), ends = strokes.map((it) => (it.points ?? [it.from, it.to]).filter((p) => Array.isArray(p) && p.every(fin)).map((p) => toScreen(...p)));
+  if (!strokes.length || strokes.length > 2 || strokes.some((it, i) => !["line", "arrow", "polyline"].includes(it.type) || it.text || ends[i].length < 2 || !ends[i].every((p) => areas.some((a) => inside(a, ...p, 14 * k))))) return null;
+  const boxes = ends.map((p) => { const b = bounds(p); return { x: b.x - 14 * k, y: b.y - 14 * k, w: b.w + 28 * k, h: b.h + 28 * k }; });
+  const on = items.filter((it) => isText(it) && linesOf(it).length > 2 && fin(it.x) && fin(it.y)).map((it) => { const [x, y] = toScreen(it.x, it.y), z = (fin(it.size) ? it.size : 16) * k, l = linesOf(it); return { x, y, w: Math.max(...l.map((q) => textWidth(q, z))), h: l.length * z * LINE }; });
+  return on.some((t) => boxes.some((b) => meets(t, b))) ? boxes : null;
+}
+
 /**
  * Places the working and the figures given as data. items: the board's items; sp: their space; rules: the page's
  * blanks. Returns null when there is nothing of its own to place, else {items (the placed ones marked merged), paths, texts,
@@ -152,17 +162,18 @@ function sort(items, { blanks, toScreen, areas }) {
 export function layOut(items, { look, sp, words = null, rules = [] }) {
   if (!look?.grid || !Array.isArray(items)) return null;
   const blanks = toWrite(rules, look);
-  const k = look.dpi ?? 1, toScreen = (x, y) => [sp.ox + x * sp.nx * sp.s, sp.oy + y * sp.ny * sp.s], areas = freeAreas(look), { data, texts, drop } = sort(items, { blanks, toScreen, areas });
+  let areas = freeAreas(look);
+  const k = look.dpi ?? 1, toScreen = (x, y) => [sp.ox + x * sp.nx * sp.s, sp.oy + y * sp.ny * sp.s], crossed = strokesThrough(items, toScreen, areas, k), { data, texts, drop } = sort(items, { blanks, toScreen, areas });
   const most = printSize(words, look), hint = (a) => texts.filter(({ it }) => fin(it.x) && fin(it.y) && inside(a, ...toScreen(it.x, it.y), 12)).length / Math.max(1, texts.length);
   // A figure drawn by hand beside working of some length gets a room as well (sketch.js).
   const drawn = !data.length && texts.reduce((n, t) => n + t.lines.length, 0) >= 3 && sketchOf(items.map((it, i) => (texts.some((t) => t.i === i) ? { merged: true } : it)), { sp, bg: (x, y) => bgAt(look, x, y), toScreen, free: (x, y) => areas.some((a) => inside(a, x, y, 14 * k)) });
   if (drawn) { data.push({ it: drawn, i: Math.min(...drawn.own) }); for (const i of drawn.own) drop.add(i); }
   if (!data.length) {
-    if (!texts.length || texts.reduce((n, t) => n + t.lines.length, 0) < 3 || items.some((it) => [...STROKES, "rect", "underline"].includes(it?.type) || (it?.type === "circle" && [...String(it.text ?? "")].length > 3))) return null;
-    if (!areas.some((a) => hint(a) === 1)) return null;
+    if (!texts.length || texts.reduce((n, t) => n + t.lines.length, 0) < 3 || (!crossed && items.some((it) => [...STROKES, "rect", "underline"].includes(it?.type))) || items.some((it) => (it?.type === "circle" && [...String(it.text ?? "")].length > 3))) return null;
+    if (crossed) areas = freeAreas(taken(look, crossed)); else if (!areas.some((a) => hint(a) === 1)) return null;
   }
   let best = null;
-  for (const a of areas) { const c = (data.length || hint(a) === 1) && divide(a, texts, data, { most, k }); if (c) { c.score += 0.08 * hint(a); c.area = a; if (!best || c.score > best.score) best = c; } }
+  for (const a of areas) { const c = (data.length || crossed || hint(a) === 1) && divide(a, texts, data, { most, k }); if (c) { c.score += 0.08 * hint(a); c.area = a; if (!best || c.score > best.score) best = c; } }
   let plate = null;
   if (!best) {
     if (!data.length) return null;

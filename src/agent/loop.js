@@ -13,7 +13,7 @@ import { changeSettings, wantsAppSettings } from "./appsettings.js"; import { SE
 import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
 import { PermissionError } from "./permgate.js";
 import { lookupProductDocs } from "./product-docs.js";
-import { boardFirst, forwardPoints, pointedContext } from "../point/agent-tool.js"; import { guardMarks, noteWindow, runMark } from "../point/mark-run.js";
+import { boardFirst, forwardPoints, pointedContext } from "../point/agent-tool.js"; import { drawHeld, guardMarks, noteWindow, runMark } from "../point/mark-run.js";
 import { nativeContext, runNativeTool } from "./native-tools/index.js";
 import { SYSTEM_PROMPT, laneApp, notOpened, toPlan, browserPlan, openApp, openWeb, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
 import { resolveStep } from "../step.js";
@@ -195,10 +195,10 @@ export class AgentRun {
       budget.settle(results);
       this.verifier.note(results); const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)
       const closed = await closeEarly(this, results); if (closed) return closed; // after every stop check: a verified last step ends the run without a closing call
-      if (!results.length && !r.text && !this.nudged) {
-        // An empty reply is neither an action nor an answer: ask once more.
+      const held = !results.length && !r.text ? await drawHeld(this) : null; // a drawing sent back and never sent again (mark-run.js)
+      if (!results.length && !r.text && (held || !this.nudged)) { // an empty reply is neither an action nor an answer: ask once more
         this.nudged = true;
-        t.push({ role: "user", content: "You replied with nothing. Call the next tool, or answer if the task is done." }, { kind: "nudge", run: this.id });
+        t.push({ role: "user", content: held ?? "You replied with nothing. Call the next tool, or answer if the task is done." }, { kind: "nudge", run: this.id });
         continue;
       }
       this.reviewing = !results.length && !!r.text;

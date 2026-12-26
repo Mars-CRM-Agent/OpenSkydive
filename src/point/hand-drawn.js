@@ -98,3 +98,14 @@ export function drawnByHand(items, { back = false } = {}) {
   });
   return rows ? `places along a path are one item of their values, {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}, with no lines, points or coordinates of your own. ${again}` : "";
 }
+
+const ASKS = /(?:画|畫|作|绘|繪|配)[^。！？!?]{0,16}(?:示意图|示意圖|图像|圖像|曲线图|曲線圖|受力图|受力圖|数轴|數軸|草图|草圖|[-–—]\s*[a-z]\s*[图圖])|\b(?:draw|sketch|plot)\b[^.!?]{0,40}\b(?:diagram|graph|chart|figure|number line)\b/i;
+const FIGURE = ["polygon", "arc", "angle", "axes", "graph", "track"];
+
+/** Why working without the figure that was asked for goes back, or "": one bare arrow through the text was all of a "diagram" (macOS, 2026-12-27). */
+export function figureMissing(items, said = "") {
+  if (!Array.isArray(items) || !ASKS.test(said) || items.some((it) => FIGURE.includes(it?.type))) return "";
+  const strokes = items.filter((it) => ["line", "arrow", "polyline", "point", "circle", "rect"].includes(it?.type) && !it.text);
+  if (strokes.length > 2 || !items.some((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").split(/\n|\\n/).filter((l) => l.trim()).length >= 3)) return "";
+  return `the user asked for a figure too, and your items hold none that says anything. A graph is one item {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...]}; places on a way (a fall, a throw, a number line) are one item {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}. Call mark_screen again with every item.`;
+}

@@ -5,7 +5,7 @@
 // completed here; what has none is a problem, and a call with problems is sent back whole (board-mark.js).
 import { flatItems } from "./board-axes.js";
 import { KINDS } from "./board.js";
-import { dataItem } from "./data-items.js";
+import { dataItem, foldSpans } from "./data-items.js";
 import { EXPLAIN } from "./page-mark.js";
 import { givenWords } from "./quoted.js";
 
@@ -13,7 +13,7 @@ const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
 const ALIAS = { box: "rect", rectangle: "rect", frame: "rect", square: "rect", ring: "circle", oval: "circle", ellipse: "circle",
   note: "text", label: "text", comment: "text", caption: "text", annotation: "text", underscore: "underline", strokes: "polyline", freehand: "polyline", path: "polyline" };
-export const kindOf = (v) => { const k = typeof v === "string" ? v.trim().toLowerCase() : null; return k ? (KINDS.includes(k) ? k : ALIAS[k] ?? null) : null; };
+export const kindOf = (v) => { const k = typeof v === "string" ? v.trim().toLowerCase() : null; return k ? (KINDS.includes(k) ? k : ALIAS[k] ?? (/^[a-z]+,/.test(k) ? kindOf(k.split(",")[0]) : null)) : null; }; // "circle, green, with" (Windows, 2026-12-26)
 const NUMERIC = ["x", "y", "w", "h", "r", "rx", "ry", "x1", "y1", "x2", "y2", "size", "width", "height", "unit"];
 const ARROW = /箭头|箭頭|\barrow\b/i;
 const HOW_ONLY = /^(?:标注|標註|标记|標記|划线|劃線|下划线|下劃線|方框|箭头|箭頭|mark|underline|highlight|annotation|label|note)$/i; // a label that says how it is marked: "标注" was written beside the line (macOS, 2026-12-26)
@@ -152,18 +152,18 @@ const straight = (p) => p.length === 2 || (p.length > 2 && p.every((q) => Math.a
  */
 export function tidyItems(args, { said = "", again = false } = {}) {
   const problems = [], items = [], notes = [];
-  const list = flatItems(Array.isArray(args?.items) ? args.items : []).flatMap(penItems);
+  const list = foldSpans(flatItems(Array.isArray(args?.items) ? args.items : [])).flatMap(penItems);
   list.forEach((raw, i) => {
     if (raw === null && list.length > 1) return; // an empty place at the end of the list says nothing
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return problems.push(`item ${i + 1} is not an object`);
-    const data = dataItem(raw, i, { again }); // a graph or a track given as values (data-items.js)
+    const data = dataItem(raw, i, { again, said: said ?? "" }); // a graph or a track given as values (data-items.js)
     if (data) return data.problem ? problems.push(data.problem) : items.push(data.item);
     let it = placed(plain(raw));
     // A stroke is 12 wide at most: a larger width is the thing's own. {w: 187, h: 68, width: 187} was drawn with a pen of 12, over the words it framed (Windows, 2026-12-26).
     if (it.width > 12 && kindOf(it.type ?? it.shape ?? it.kind) !== "axes") { const { width, ...rest } = it; it = { ...rest, w: fin(it.w) ? it.w : width }; }
     const named = it.type ?? it.shape ?? it.kind, geometry = guess(it);
     const kind = kindOf(named) ?? geometry ?? (it.text == null ? kindOf(args.shape) : null);
-    if (named != null && !kindOf(named) && !geometry && it.text == null) return problems.push(`item ${i + 1}: unknown type "${String(named).slice(0, 20)}" (use ${KINDS.join(", ")})`);
+    if (named != null && !kindOf(named) && !geometry && it.text == null) return problems.push(`item ${i + 1}: unknown type "${String(named).slice(0, 20)}" (use ${KINDS.join(", ")}, graph, track)`);
     if (!kind && it.text == null) return problems.push(`item ${i + 1} has no type`);
     if (kind) it.type = kind;
     // A note without words was drawn as nothing and the run said it was written (macOS, 2026-12-26): the words the user gave.

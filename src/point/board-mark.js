@@ -23,8 +23,8 @@ import { workedAnswers } from "./worked-answer.js";
 import { tailsOffNotes } from "./arrow-tail.js";
 import { layNotes, tieNotes } from "./place-note.js";
 import { makeLegible, plate, readableSize } from "./legible.js";
-import { graphFromAxes, isData } from "./data-items.js";
-import { drawnByHand, graphFromHand } from "./hand-drawn.js";
+import { axisNames, graphFromAxes, isData } from "./data-items.js";
+import { drawnByHand, figureMissing, graphFromHand } from "./hand-drawn.js";
 import { layOut, taken } from "./lay-out.js";
 import { choiceAnswers, unanswered } from "./choice-answer.js";
 
@@ -67,7 +67,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   // A text item whose text is itself an item ({text: {x, y, text}}), as a planner wrote after a refused call (Mac, 2026-12-25).
   if (Array.isArray(args.items)) args.items = args.items.map((it) => (it?.text && typeof it.text === "object" && !Array.isArray(it.text) ? { ...it, ...it.text, type: it.type ?? "text" } : it));
   args.items = pixelUnits(axesItems(axesFirst(flatItems(args.items))), look);
-  if (look?.grid) args.items = graphFromHand(graphFromAxes(args.items), look);
+  if (look?.grid) args.items = axisNames(graphFromHand(graphFromAxes(args.items), look), [state?.said, ...(words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join(""))]);
   else if (args.items.some?.(isData)) return refuse({ error: "error: nothing was drawn: the screen could not be seen, so there is no free place for the figure" });
   const inPicture = { toX: (v) => v * (look?.norm ? 1000 / look.image.width : 1), toY: (v) => v * (look?.norm ? 1000 / look.image.height : 1), fromX: (v) => v / (look?.norm ? 1000 / look.image.width : 1), fromY: (v) => v / (look?.norm ? 1000 / look.image.height : 1), window: look?.windowImg, own: ownInPicture(look) };
   args.items = keepAnswers(args.items, words, state);
@@ -82,7 +82,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const hand = handGraph(args.items);
   if (hand) return `error: nothing was drawn: ${hand}`;
   const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0 });
-  const open = !byHand && look?.grid && !(mem.refused > 0) ? unanswered(args.items, words, { said: state?.said }) : "";
+  const open = !byHand && look?.grid && !(mem.refused > 0) ? unanswered(args.items, words, { said: state?.said }) || figureMissing(args.items, state?.said) : "";
   if (open) { mem.refused = 1; return refuse({ error: `error: nothing was drawn: ${open}` }); }
   if (byHand) { mem.refused = (mem.refused ?? 0) + 1; return refuse({ error: `error: nothing was drawn: ${byHand}` }); }
   const graph = graphNotes(args.items);

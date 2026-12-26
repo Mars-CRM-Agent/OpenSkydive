@@ -41,11 +41,25 @@ export async function runMark(run, args) {
   // A picture drawn on the bare screen (screen-draw.js) reads no page: its coordinates are the screen's.
   const picture = run.context?.screenDraw ? undefined : st.picture;
   const r = markOut(await markScreen({ args, context: run.context, emit: run.emit, norm: gridOf(run), points: run.rt.points, picture, state: st, ...(run.take && { take: run.take }) }));
+  st.held = items && /^error: .*nothing was drawn/is.test(r.text ?? "") ? args : null;
   if (classic?.error) st.last = { drawn: true, texts: 0, left: [`the mark is in the wrong place: ${classic.error}`] };
   if (args.look === true && !items && r.image) noteLook(run);
   if (st.sent) { noteLook(run, st.sent); st.sent = null; }
   else if (items && st.last?.look) { const seen = await st.picture?.look; if (seen) seen.drawn = st.last.look.drawn; }
   return r;
+}
+
+/**
+ * A run whose planner says nothing after its drawing was sent back: that drawing, as far as it can be drawn, and what the planner
+ * reads then; null when there is none. The user waited 26 s for an empty screen (macOS, 2026-12-27).
+ */
+export async function drawHeld(run) {
+  const st = markState(run), args = st.held;
+  if (!args || st.drawn) return null;
+  st.refused = Math.max(2, st.refused);
+  const r = await runMark(run, args);
+  st.held = null;
+  return st.drawn ? `You replied with nothing, so your last items were drawn as they were. mark_screen says: ${r.text} Answer the user in one or two sentences.` : null;
 }
 
 const CLAIM = /(已|已经|已經|重新|都|帮你|幫你|给你|為你|为你)[^。！？.!?]{0,10}(标|標|圈|画|畫|框|划|劃|写在|寫在)|(标注|标出|标记|標註|標出|標記|圈出|圈|框出|画|畫|划|劃)(好|上|出来|完)?了|\b(marked|circled|highlighted|underlined|annotated|boxed|drew|drawn)\b/i;

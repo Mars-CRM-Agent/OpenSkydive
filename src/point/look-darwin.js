@@ -32,9 +32,12 @@ function run(argv) {
   const f = pick.frame;
   // Our own bar, badge and notices: nothing is drawn under them. The layers that show the drawings are as large as a screen.
   const full = (b) => screens.some((s) => b.Width >= s.frame.size.width - 2 && b.Height >= s.frame.size.height * 0.9);
+  const rect = (w) => ({ owner: w.kCGWindowOwnerName, x: w.kCGWindowBounds.X, y: w.kCGWindowBounds.Y, width: w.kCGWindowBounds.Width, height: w.kCGWindowBounds.Height });
   const own = all.filter((w) => /^OpenSkydive/.test(w.kCGWindowOwnerName || "") && w.kCGWindowLayer > 0 && (w.kCGWindowAlpha ?? 1) > 0.1 && !full(w.kCGWindowBounds))
-    .map((w) => ({ owner: w.kCGWindowOwnerName, x: w.kCGWindowBounds.X, y: w.kCGWindowBounds.Y, width: w.kCGWindowBounds.Width, height: w.kCGWindowBounds.Height }));
-  return JSON.stringify({ windows: own,
+    .map(rect);
+  // Windows of other apps in front of that window (the list runs front to back): a notice, a dialog. Not the system's own layers.
+  const over = (w ? all.slice(0, all.indexOf(w)) : []).filter((o) => !/^OpenSkydive|^Window Server$|^Dock$/.test(o.kCGWindowOwnerName || "") && (o.kCGWindowAlpha ?? 1) > 0.1 && !full(o.kCGWindowBounds)).slice(0, 20).map((o) => ({ ...rect(o), over: true }));
+  return JSON.stringify({ windows: [...own, ...over],
     display: { x: f.origin.x, y: mainH - (f.origin.y + f.size.height), width: f.size.width, height: f.size.height }, scale: pick.backingScaleFactor,
     window: w ? { id: w.kCGWindowNumber, pid: w.kCGWindowOwnerPID, owner: w.kCGWindowOwnerName, title: w.kCGWindowName || "", x: w.kCGWindowBounds.X, y: w.kCGWindowBounds.Y, width: w.kCGWindowBounds.Width, height: w.kCGWindowBounds.Height } : null,
   });

@@ -3,6 +3,7 @@
 // letter, which snap-bracket.js writes in the question's brackets. "25 m" stood over the bracket itself, and a ring named
 // "B. 25 m" went round half of the choice (macOS, 2026-12-26).
 import { mathText } from "./mathtext.js";
+import { replaced } from "./data-items.js";
 import { charsOf } from "./snap-bracket.js";
 
 const fin = Number.isFinite, LABEL = /^\s*[(（]?([A-H])(?:[.．、)）]|\s*$)/;
@@ -39,6 +40,11 @@ export function choiceAnswers(items, lines, { fromX, fromY, said = "" }) {
   const choices = choicesOf(lines);
   if (!choices.length || !Array.isArray(items)) return items;
   const worked = working(items).length > 0;
+  // A ring named "B", its label a note beside it by now, is the choice it goes round: a small "B" stood over the choice (macOS, 2026-12-27).
+  items.forEach((n, j) => {
+    const ring = isText(n) && n.beside != null && items[n.beside], ch = /^\s*[(（]?([A-H])[.．、)）]?\s*$/.exec(n?.text ?? "")?.[1];
+    if (ring?.type === "circle" && !ring.text && ch && worked && choices.some((c) => c.ch === ch)) items = replaced(items, new Set([n.beside, j]), n.beside, { ...ring, text: `${ch}.` });
+  });
   const near = (x, y) => choices.map((c) => ({ c, dx: x - c.x, dy: Math.abs(y - c.y) })).filter((q) => q.dy <= q.c.h && q.dx > -q.c.h && q.dx < q.c.h * 4).sort((a, b) => Math.abs(a.dx) - Math.abs(b.dx))[0]?.c;
   const out = items.map((it) => {
     if (it?.type === "circle" && worked) {
