@@ -49,9 +49,12 @@ export function describe(info, zh) {
   return zh ? `现在是${mode}模式，由 ${who} 决策${extra}。` : `Mode: ${mode}; ${who} decides${extra}.`;
 }
 
-const missingText = (a, missing, zh) => ({
+const missingText = (a, missing, zh, r = {}) => ({
   install: zh ? `${a.name} 还没安装，所以没切换。已打开设置的「已连接的智能体」，装好后再说一次。` : `${a.name} is not installed, so nothing changed. Settings › Connected Agents is open; ask again once it is installed.`,
   login: zh ? `${a.name} 还没登录，所以没切换。在终端运行 ${a.login ?? "claude"} 登录一次后再说一次。` : `${a.name} is not signed in, so nothing changed. Sign in once (run ${a.login ?? "claude"}), then ask again.`,
+  network: r.relay
+    ? (zh ? `连不上 ${a.name} 的中转站 ${r.host}，没有切换。请更换或删除这个地址再试。` : `Can't reach ${a.name}'s relay ${r.host}, so nothing changed. Change or remove that address, then try again.`)
+    : (zh ? `连不上 ${r.host}，没有切换。请检查网络后再试。` : `Can't reach ${r.host}, so nothing changed. Check your network, then try again.`),
 }[missing] ?? (zh ? `${a.name} 没有接上命令栏，所以没切换。` : `${a.name} is not connected to the command bar, so nothing changed.`));
 
 // req: {decider?: auto|mcp|local|current, agent?: words naming an agent, model?: words naming a built-in model,
@@ -87,7 +90,7 @@ export async function applyDecider(runs, req = {}, zh = false) {
         b = r.bridge ?? null;
         if (!b) {
           if (r.missing === "install") await runs.openSettings?.("agents").catch(() => {});
-          return { ok: false, text: r.missing ? missingText(agent, r.missing, zh) : `${missingText(agent, "", zh)}${r.error ? ` (${r.error})` : ""}` };
+          return { ok: false, text: r.missing ? missingText(agent, r.missing, zh, r) : `${missingText(agent, "", zh)}${r.error ? ` (${r.error})` : ""}` };
         }
       }
       if (!b) return { ok: false, text: missingText(agent, "", zh) };

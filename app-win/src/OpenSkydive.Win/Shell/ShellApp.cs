@@ -115,7 +115,8 @@ public sealed partial class ShellApp : IDisposable
         {
             StatusTextProvider = () => Supervisor.Summary,
             HasWhatsNewProvider = () => _whatsNew != null,
-            UpdateTitleProvider = () => _updates.MenuTitle
+            UpdateTitleProvider = () => _updates.MenuTitle,
+            SendingLogsProvider = () => TrayDiagnostics.Sending
         };
         _tray.ToggleCommandBarRequested += () => _dispatcher.TryEnqueue(() => CommandBar.Toggle());
         _tray.IconClicked += anchor => _dispatcher.TryEnqueue(() => CommandBar.ToggleFromIcon(anchor));
@@ -124,6 +125,8 @@ public sealed partial class ShellApp : IDisposable
         _tray.WhatsNewRequested += () => _dispatcher.TryEnqueue(ShowWhatsNew);
         _tray.SettingsRequested += () => _dispatcher.TryEnqueue(() => ShowSettings());
         _tray.SupportRequested += () => _dispatcher.TryEnqueue(ShowSupport);
+        _tray.CopyDiagnosticIdRequested += () => _dispatcher.TryEnqueue(() => _ = TrayDiagnostics.CopyId());
+        _tray.SendDiagnosticLogsRequested += () => _dispatcher.TryEnqueue(() => _ = TrayDiagnostics.SendLogs());
         _tray.UpdatesRequested += () => _dispatcher.TryEnqueue(() => _ = _updates.MenuActionAsync());
         _tray.QuitRequested += () => _dispatcher.TryEnqueue(Quit);
     }

@@ -1,7 +1,8 @@
 // Client for the service's optional account routes (src/account/routes.js, docs/account.md):
 //   GET /account, POST /account/login -> {url}, /account/refresh, /account/logout, /account/hosted {enabled}
 //   GET /account/plans, POST /account/checkout {plan, currency, method?} -> {url}
-//   GET /account/logs (files to send), POST /account/logs {note} -> {id}
+//   GET /account/logs (files to send), POST /account/logs {note} -> {id} (signed out too)
+//   GET /account/diag-id -> {id, kind, install_id} (the menu bar's "Copy Diagnostic ID": MenuDiagnostics.swift)
 //   GET /account/memory, POST /account/memory {enabled}, DELETE /account/memory/<id>
 //   POST /account/usage-log {enabled} (docs/usage-log.md)
 //   GET /account/skills (no text), GET /account/skills/<id> (with text), POST /account/skills/sync
@@ -42,6 +43,12 @@ struct AccountStatus: Decodable, Equatable {
         let left = limit - (c.used ?? 0)
         return left > 0 ? left : nil
     }
+}
+
+/// What "Copy Diagnostic ID" copies: `kind` is `user` (signed in) or `install`.
+struct DiagnosticID: Decodable, Equatable {
+    let id: String
+    let kind: String
 }
 
 struct AccountPlan: Decodable, Identifiable, Equatable {
@@ -118,6 +125,11 @@ struct AccountClient {
     func sendLogs(note: String) async throws -> String {
         do { return (try await call("POST", "account/logs", ["note": note, "client": "macOS app"], timeout: 90, patience: 2) as Ticket).id }
         catch let e as AccountError where e.code == Self.noService { return try await OfflineLogs.send(note: note, client: "macOS app") }
+    }
+    /// The User ID signed in, else this install's ID; read by the service's own command while the service is down.
+    func diagnosticId() async throws -> DiagnosticID {
+        do { return try await call("GET", "account/diag-id", patience: 2) }
+        catch let e as AccountError where e.code == Self.noService { return try await OfflineLogs.diagnosticId() }
     }
     /// The code of a call nobody answered on the service port (not running, or restarting).
     static let noService = "no_service"

@@ -4,11 +4,13 @@
 // system.txt, the optional note) with the same device token and endpoint; nothing else is read or collected.
 //   --preview   print {files: [{name, bytes}]}, as GET /account/logs
 //   (default)   read {note, client} as JSON on stdin, upload, print {id}, as POST /account/logs
-// A refusal prints {error, message} and exits 1 (for example error "signed_out" while nobody is signed in).
+//   --diag-id   print {id, kind, install_id}, as GET /account/diag-id (the tray and menu-bar "Copy Diagnostic ID")
+// Signed out, the upload uses this install's osa_ token (cloud.js uploadToken). A refusal prints {error, message}
+// and exits 1 (for example error "signed_out" when the server takes no upload without an account).
 import { Cloud } from "./cloud.js";
 import { AccountStore } from "./store.js";
 import { AccountApi } from "./api.js";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { platform } from "../platform/index.js";
 
 // The service config, or, when reading it throws (the reason the service stopped, issue #157), the few
@@ -34,16 +36,20 @@ async function readStdin(input) {
   return text ? JSON.parse(text) : {};
 }
 
-// cfg: loadConfig()'s {account: {api, file}, logDir, executor}; deps (tests): fetch, doctor, version.
-export function offlineCloud(cfg, { fetch, doctor, version } = {}) {
+// cfg: loadConfig()'s {account: {api, file}, logDir, executor}; deps (tests): fetch, doctor, version, home (crash reports).
+export function offlineCloud(cfg, { fetch, doctor, version, home } = {}) {
   const store = new AccountStore(cfg.account.file);
   const account = { store, api: new AccountApi(cfg.account.api, fetch), get token() { return store.load().token ?? null; } };
-  return new Cloud(account, { logDir: cfg.logDir, version, doctor });
+  return new Cloud(account, { logDir: cfg.logDir, version, doctor, stateDir: dirname(cfg.account.file), home });
 }
 
 export async function logsCommand(rest, cfg, { input = process.stdin, out = process.stdout, ...deps } = {}) {
   const cloud = offlineCloud(cfg, deps);
   try {
+    if (rest.includes("--diag-id")) {
+      out.write(`${JSON.stringify(cloud.diagnosticId())}\n`);
+      return 0;
+    }
     if (rest.includes("--preview")) {
       out.write(`${JSON.stringify(await cloud.preview())}\n`);
       return 0;

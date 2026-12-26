@@ -37,6 +37,8 @@ public sealed class TrayIcon : IDisposable
     private const uint CmdSupport = 1006;
     private const uint CmdQuit = 1007;
     private const uint CmdUpdates = 1008;
+    private const uint CmdCopyDiagId = 1009;
+    private const uint CmdSendDiagLogs = 1010;
 
     private readonly WndProcDelegate _wndProc;
     private readonly uint _taskbarCreatedMsg;
@@ -48,6 +50,8 @@ public sealed class TrayIcon : IDisposable
     public Func<string>? StatusTextProvider { get; set; }
     public Func<bool>? HasWhatsNewProvider { get; set; }
     public Func<string>? UpdateTitleProvider { get; set; }
+    /// <summary>A diagnostic log upload is running: the item reads "Sending…" and is greyed (TrayDiagnostics.cs).</summary>
+    public Func<bool>? SendingLogsProvider { get; set; }
     public event Action? ToggleCommandBarRequested;
     /// <summary>A left click on the icon, with the icon's centre in screen pixels: the command bar flies out of it.</summary>
     public event Action<(int X, int Y)?>? IconClicked;
@@ -56,6 +60,8 @@ public sealed class TrayIcon : IDisposable
     public event Action? WhatsNewRequested;
     public event Action? SettingsRequested;
     public event Action? SupportRequested;
+    public event Action? CopyDiagnosticIdRequested;
+    public event Action? SendDiagnosticLogsRequested;
     public event Action? UpdatesRequested;
     public event Action? QuitRequested;
 
@@ -157,6 +163,9 @@ public sealed class TrayIcon : IDisposable
                 AppendMenu(menu, MfString, CmdWhatsNew, Loc.T("Menu_WhatsNew"));
             AppendMenu(menu, MfString, CmdSettings, Loc.T("Menu_Settings"));
             AppendMenu(menu, MfString, CmdSupport, Loc.T("Menu_ContactSupport"));
+            AppendMenu(menu, MfString, CmdCopyDiagId, Loc.T("Menu_CopyDiagnosticId"));
+            var sending = SendingLogsProvider?.Invoke() == true;
+            AppendMenu(menu, sending ? MfString | MfGrayed : MfString, CmdSendDiagLogs, Loc.T(sending ? "Menu_SendingDiagnosticLogs" : "Menu_SendDiagnosticLogs"));
             AppendMenu(menu, MfString, CmdUpdates, UpdateTitleProvider?.Invoke() ?? Loc.T("Menu_CheckForUpdates"));
             AppendMenu(menu, MfSeparator, 0, "");
             AppendMenu(menu, MfString, CmdQuit, Loc.T("Menu_Quit"));
@@ -183,6 +192,8 @@ public sealed class TrayIcon : IDisposable
             case CmdWhatsNew: WhatsNewRequested?.Invoke(); break;
             case CmdSettings: SettingsRequested?.Invoke(); break;
             case CmdSupport: SupportRequested?.Invoke(); break;
+            case CmdCopyDiagId: CopyDiagnosticIdRequested?.Invoke(); break;
+            case CmdSendDiagLogs: SendDiagnosticLogsRequested?.Invoke(); break;
             case CmdUpdates: UpdatesRequested?.Invoke(); break;
             case CmdQuit: QuitRequested?.Invoke(); break;
         }
