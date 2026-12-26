@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { namedBrackets } from "../src/point/choice-answer.js";
 import { axisNames } from "../src/point/axis-names.js";
 import { dataItem, foldSpans } from "../src/point/data-items.js";
+import { figureFault } from "../src/point/figure-truth.js";
 import { resultMissing, workingMissing } from "../src/point/hand-drawn.js";
 import { placesAt, placesForTimes } from "../src/point/time-places.js";
 
@@ -82,4 +83,13 @@ test("an axis of time takes its unit beside a speed in m/s; a graph of stops is 
   assert.equal(dataItem({ type: "graph", dir: "down", stops: stops([0, "h=0m"], [5, "h=5m"], [20, "h=20m"]) }).item.type, "track");
   const [one, ...rest] = foldSpans([{ dir: "up", stops: stops([0, "0"], [1, "1s"], [2, "2s"]) }, { dir: "up", spans: [{ from: 1, to: 2, label: "15 m" }] }]);
   assert.deepEqual([one.type, one.spans.length, rest.length], ["track", 1, 0]);
+});
+
+test("places named only by their numbers get their times; loose arrows beside worked-out places go back", () => {
+  const throwUp = say("h(1) = 30(1) - 5(1)² = 25 m\nh(2) = 30(2) - 5(2)² = 40 m\nSo B");
+  const [, t] = placesForTimes([throwUp, { type: "track", dir: "up", unit: "m", stops: stops([0, "0 (ground)"], [25, "25"], [40, "40"]) }]);
+  assert.deepEqual(t.stops.map((s) => s.label), ["0 (ground)", "t = 1 s", "t = 2 s"]);
+  const up = (y) => ({ type: "arrow", from: [610, y + 100], to: [610, y] });
+  assert.match(figureFault([throwUp, up(650), up(500), { type: "text", text: "g = 10 m/s²", x: 670, y: 600 }]), /25 m at 1 s, 40 m at 2 s/);
+  assert.equal(figureFault([throwUp, up(650), up(500), { type: "text", text: "40 m", x: 670, y: 500 }]), "");
 });

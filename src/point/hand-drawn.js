@@ -11,7 +11,9 @@ import { timesOf, wayOf } from "./hand-path.js";
 
 const fin = Number.isFinite, LONG = 90;
 const pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
-export const seg = (it, i) => (["line", "arrow"].includes(it?.type) && it.on !== "axes" && !it.text && pair(it.from) && pair(it.to) ? { it, i, a: it.from, b: it.to, dx: Math.abs(it.to[0] - it.from[0]), dy: Math.abs(it.to[1] - it.from[1]) } : null);
+const two = (it) => (it?.type === "polyline" && it.points?.length === 2 ? { ...it, type: "line", from: it.points[0], to: it.points[1] } : it); // a polyline of two points is a line
+export const seg = (it0, i) => segOf(two(it0), i);
+const segOf = (it, i) => (["line", "arrow"].includes(it?.type) && it.on !== "axes" && !it.text && pair(it.from) && pair(it.to) ? { it, i, a: it.from, b: it.to, dx: Math.abs(it.to[0] - it.from[0]), dy: Math.abs(it.to[1] - it.from[1]) } : null);
 export const near = (p, s, m) => { const [ax, ay] = s.a, [bx, by] = s.b, l = (bx - ax) ** 2 + (by - ay) ** 2 || 1, t = Math.max(0, Math.min(1, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / l)); return Math.hypot(p[0] - ax - t * (bx - ax), p[1] - ay - t * (by - ay)) <= m; };
 const span = (s, k) => [Math.min(s.a[k], s.b[k]), Math.max(s.a[k], s.b[k])];
 
@@ -21,13 +23,13 @@ const NAMED = /^\s*[^\d\s(（/=]{0,6}\s*[a-zA-Z]\s*[(（/]\s*[a-zA-Z℃°²³/%]
 const sameAxis = (name, t) => { const head = (v) => String(v).split(/[(（/]/)[0].trim().toLowerCase(); return head(name) === head(t); };
 // Two long strokes, one level and one upright, that meet or cross, with a slanting line between them: a graph's axes.
 function axesOf(list) {
-  const segs = list.map(seg).filter(Boolean), numbers = list.filter((it) => (it?.type ?? "text") === "text" && (NUMBER.test(String(it?.text ?? "")) || NAMED.test(String(it?.text ?? "")))).length, level = segs.filter((s) => s.dx >= LONG && s.dy <= 4), upright = segs.filter((s) => s.dy >= LONG && s.dx <= 4);
+  const segs = list.map(seg).filter(Boolean), numbers = list.filter((it) => (it?.type ?? "text") === "text" && (NUMBER.test(String(it?.text ?? "")) || NAMED.test(String(it?.text ?? "")) || /^\s*(?:[xyO]|[(（]\s*[-−]?[\d.]+\s*[,，]\s*[-−]?[\d.]+\s*[)）])\s*$/.test(String(it?.text ?? "")))).length, level = segs.filter((s) => s.dx >= LONG && s.dy <= 4), upright = segs.filter((s) => s.dy >= LONG && s.dx <= 4);
   for (const h of level) for (const v of upright) {
     if (h.it.type !== "arrow" && v.it.type !== "arrow" && numbers < 2) continue; // plain lines with numbers by them are axes too (macOS, 2026-12-27)
     const [x0, x1] = span(h, 0), [y0, y1] = span(v, 1), ox = v.a[0], oy = h.a[1];
     if (ox < x0 - 24 || ox > x1 + 24 || oy < y0 - 24 || oy > y1 + 24) continue;
     const box = [Math.min(x0, ox) - 20, x1 + 20, y0 - 20, Math.max(y1, oy) + 20], inBox = (q) => q[0] >= box[0] && q[0] <= box[1] && q[1] >= box[2] && q[1] <= box[3];
-    const lines = list.map((it, i) => ({ i, it, p: it?.type === "polyline" && it.on !== "axes" ? it.points?.filter(pair) ?? [] : i !== h.i && i !== v.i && it?.type === "line" && !it.dashed && seg(it, i) ? [it.from, it.to] : [] })).filter((l) => l.p.length > 1 && l.p.every(inBox));
+    const lines = list.map((it, i) => ({ i, it, p: i !== h.i && i !== v.i && it?.type === "polyline" && it.on !== "axes" ? it.points?.filter(pair) ?? [] : i !== h.i && i !== v.i && it?.type === "line" && !it.dashed && seg(it, i) ? [it.from, it.to] : [] })).filter((l) => l.p.length > 1 && l.p.every(inBox));
     const slanted = lines.filter((l) => l.p.some((q, i) => i && Math.abs(q[0] - l.p[i - 1][0]) > 8 && Math.abs(q[1] - l.p[i - 1][1]) > 8));
     if (slanted.length) return { h, v, ox, oy, box, inBox, lines, slanted };
   }
@@ -182,7 +184,7 @@ export function drawnByHand(items, { back = false } = {}) {
 }
 
 const ASKS = /(?:画|畫|作|绘|繪|配)[^。！？!?]{0,16}(?:示意图|示意圖|图像|圖像|曲线图|曲線圖|受力图|受力圖|数轴|數軸|线段图|線段圖|折线图|折線圖|函数图|函數圖|草图|草圖|[-–—]\s*[a-z]\s*[图圖])|\b(?:draw|sketch|plot)\b[^.!?]{0,40}\b(?:diagram|graph|chart|figure|number line)\b/i;
-const FIGURE = ["polygon", "arc", "angle", "axes", "graph", "track"];
+const FIGURE = ["polygon", "arc", "angle", "axes", "graph", "track", "star"];
 
 /** Why working without the figure that was asked for goes back, or "": one bare arrow through the text was all of a "diagram" (macOS, 2026-12-27). */
 export function figureMissing(items, said = "") {

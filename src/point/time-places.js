@@ -36,6 +36,9 @@ const num = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null 
 const CLOCK = new RegExp(`(?<![\\d.])${N}${SEC}`, "i"), PLACED = /(?<![\w.])\d+(?:\.\d+)?\s*(?:m(?![\w/²])|米)|(?:^|[^a-zΔ])[hsxy][₀-₉]*\s*=\s*\d/i;
 
 function placed(it, said) {
+  // Places named only by their numbers, 25 and 40, get the times the working gives them (macOS, 2026-12-27).
+  const time = (at) => { const t = [...said].filter(([, v]) => v.size === 1 && v.has(at)).map(([k]) => k); return t.length === 1 ? t[0] : null; };
+  if (/^\s*(?:m|米)\s*$/.test(String(it.unit ?? "")) && it.stops.some((s) => num(s?.at) > 0 && num(s?.label) === num(s?.at) && time(num(s.at)) != null)) return { ...it, stops: it.stops.map((s) => { const t = num(s?.at) > 0 && num(s?.label) === num(s?.at) ? time(num(s.at)) : null; return t == null ? s : { ...s, label: `t = ${t} s` }; }) };
   const stops = it.stops.map((s) => ({ s, at: num(s?.at ?? s?.value), label: mathText(String(s?.label ?? s?.text ?? "")).trim() }));
   if (stops.length < 3 || stops.some((q) => q.at == null || PLACED.test(q.label))) return it;
   const clock = TIME_NAME.test(String(it.name ?? "")) || /^\s*(?:s|秒)\s*$/.test(String(it.unit ?? "")), when = (q) => { const m = CLOCK.exec(q.label); return m ? Number(m[1]) : q.at === 0 || /t[₀0]?\s*=\s*0(?![\d.])/.test(q.label) ? 0 : clock || num(/^\d+(?:\.\d+)?(?=\s*(?:[,，(（]|$))/.exec(q.label)?.[0]) === q.at ? q.at : null; };

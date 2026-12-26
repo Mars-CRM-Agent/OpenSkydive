@@ -11,7 +11,7 @@ const first = (o, keys) => keys.map((k) => o?.[k]).find((v) => v != null);
 const KIND = { graph: "graph", chart: "graph", plot: "graph", track: "track", path: null, numberline: "track", number_line: "track", timeline: "track", scale: "track" };
 
 /** Is an item figure data, already in the one form below? */
-export const isData = (it) => it?.type === "graph" || it?.type === "track";
+export const isData = (it) => it?.type === "graph" || it?.type === "track" || it?.type === "star";
 
 // A name or a unit is a few words on one line. The rest of the working got into one, "y = 20\\n\\Delta h = 25", and stood
 // after every number (Windows, 2026-12-26).

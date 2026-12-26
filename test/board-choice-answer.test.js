@@ -123,3 +123,11 @@ test("a choice's letter in LaTeX or Markdown is the letter; other marked-up text
   for (const s of ["B", "B. 15 m", "\\textbf{15 m}", "\\Delta h", "$x$", "\\frac{1}{2}"]) assert.equal(bare(s), s);
   assert.equal(mathText("= \\textbf{15 m}"), "= 15 m");
 });
+
+test("a right choice named without its value is the one with the last worked-out value", () => {
+  const work = (end) => ({ type: "text", text: `h = 40 m\n上升距离 Δh = 30 − 12 m\n= 18 m\n${end}` });
+  const got = (w, ring) => { const [t, c] = choiceAnswers([w, ring], PAGE, same); return [t.text.split("\n").at(-1), c.text]; };
+  assert.deepEqual(got(work("因此，正确选项为A。"), { type: "circle", text: "A.", x: 60, y: 380 }), ["因此，正确选项为B。", "B."]);
+  assert.deepEqual(got(work("故选 B。"), { type: "circle", text: "B.", x: 330, y: 380 }), ["故选 B。", "B."]);
+  assert.deepEqual(bareAnswers([{ type: "text", text: "7. B. 18 m" }])[0], { type: "text", text: "B. 18 m", q: "7" });
+});

@@ -16,7 +16,7 @@ const working = (items) => items.filter((it) => isText(it) && linesOf(it).length
 const DRESSED = /^\s*(?:\\+[({]|[$*])*\s*\\*(?:text|textbf|textit|textrm|mathbf|mathrm|boldsymbol|boxed)?\{?\s*([(（]?[A-H][.．、)）]?)\s*\}?(?:\\+[)}]|[$*])*\s*$/;
 
 /** Items with a choice's letter without its markup: "\\textbf{B}" was no letter, and stood over the working instead of in the brackets (Windows, 2026-12-27). */
-export const bareAnswers = (items) => (Array.isArray(items) ? items.map((it) => { const m = typeof it?.text === "string" && /[\\$*{]/.test(it.text) && DRESSED.exec(it.text); return m ? { ...it, text: m[1] } : it; }) : items);
+export const bareAnswers = (items) => (Array.isArray(items) ? items.map((it) => { const no = typeof it?.text === "string" && it.q == null && /^\s*(\d{1,2})\s*[.．、]\s*([A-H][.．、][^\n]{0,20})$/.exec(it.text); if (no) return { ...it, q: no[1], text: no[2] }; const m = typeof it?.text === "string" && /[\\$*{]/.test(it.text) && DRESSED.exec(it.text); return m ? { ...it, text: m[1] } : it; }) : items);
 
 /** An underline of ")" named "25 m" is the answer in the brackets, not a line with a note over them (macOS, 2026-12-27). Raw items. */
 export const namedBrackets = (list) => list.map((it) => (typeof it?.text === "string" && /^\s*[()（）]+\s*$/.test(it.text) && typeof it.label === "string" && it.label.trim() ? { type: "text", text: it.label, x: it.x, y: it.y, ...(it.q != null && { q: it.q }), ...(it.color && { color: it.color }) } : it));
@@ -56,7 +56,9 @@ export function choiceAnswers(items, lines, { fromX, fromY, toX, toY, said = "" 
     if (ring?.type === "circle" && (!ring.text || own === ch) && ch && worked && choices.some((c) => c.ch === ch)) items = replaced(items, new Set([n.beside, j]), n.beside, { ...ring, text: `${ch}.` });
   });
   // One question, one choice ringed, and the working ends with another: the working counts. "A." and "5 m" were ringed over working that ends in "B" (macOS, 2026-12-27).
-  const end0 = worked && choices.filter((c) => c.ch === "A").length === 1 ? concluded(items, choices) : null, chosen = (it) => (it?.type === "circle" && it.text ? LABEL.exec(it.text)?.[1] ?? only(choices.filter((c) => c.body === same(it.text)))?.ch : isText(it) && it.beside == null ? LETTER.exec(it.text)?.[1] : null);
+  const end0 = worked && choices.filter((c) => c.ch === "A").length === 1 ? concluded(items, choices) : null, chosen = (it) => (it?.type === "circle" && it.text ? LABEL.exec(it.text)?.[1] ?? only(choices.filter((c) => c.body === same(it.text)))?.ch : isText(it) && it.beside == null ? LETTER.exec(it.text)?.[1] ?? (it.choice ? null : choices.find((c) => c.body && new RegExp(`^\\s*[(（]?${c.ch}\\s*[.．、)）]`).test(it.text) && same(it.text.replace(LABEL, "")) === c.body)?.ch) : null);
+  // A line under "C." for the answer is a ring: the brackets stayed empty (macOS, 2026-12-27).
+  if (worked && !/下划线|下劃線|划线|劃線|underline/i.test(said)) items = items.map((it) => (it?.type === "underline" && LETTER.test(String(it.text ?? "")) && choices.filter((c) => c.ch === LETTER.exec(it.text)[1]).length === 1 ? { type: "circle", text: `${LETTER.exec(it.text)[1]}.`, ...(it.color && { color: it.color }) } : it));
   const picked = new Set(items.map(chosen).filter(Boolean));
   if (end0 && picked.size === 1 && !picked.has(end0.ch)) items = items.map((it) => (chosen(it) ? { ...it, text: it.type === "circle" ? `${end0.ch}.` : end0.ch } : it));
   // A line under a choice, or a box round it, that the working does not end with goes to the one it does (macOS, 2026-12-27).
@@ -97,8 +99,11 @@ export function choiceAnswers(items, lines, { fromX, fromY, toX, toY, said = "" 
 function letterOfValue(items, choices) {
   return items.map((it) => {
     if (!isText(it) || linesOf(it).length < 3) return it;
-    const all = [...it.text.matchAll(/(?:选项?|答案[是为：:]*|answer(?:\s+is)?[:\s]*)\s*[(（]?\s*([A-H])(?![A-Za-z\d])/gi)], m = all.at(-1), line = m && linesOf(it).findLast((l) => l.includes(mathText(m[0]).trim())), c = line && choices.find((q) => q.ch === m[1]);
-    const other = c && !holds(same(line), c.body) && only(choices.filter((q) => /\d/.test(q.body) && holds(same(line), q.body)));
+    const all = [...it.text.matchAll(/(?:选项?[是为：:]*|答案[是为：:]*|answer(?:\s+is)?[:\s]*)\s*[(（]?\s*([A-H])(?![A-Za-z\d])/gi)], m = all.at(-1), line = m && linesOf(it).findLast((l) => l.includes(mathText(m[0]).trim())), c = line && choices.find((q) => q.ch === m[1]);
+    // "So the right choice is A." says no value: the last sum above it does when it is what was asked,
+    // "Δh = 40 − 25 = 15 m"; "x₂ = 40 m" is a step on the way (macOS, 2026-12-27).
+    const sum = c && !choices.some((q) => holds(same(line), q.body)) ? mathText(it.text).replace(/\s*(?:\n|\\n)\s*(?==)/g, "").split(/\n|\\n/).map(same).findLast((l) => /=[^=]*\d[^=]*$/.test(l)) : null, asked = sum && /[δ∆△]|第[\d一二三四五]+秒[内內]|差|[总總共]|total/.test(sum);
+    const other = c && !holds(same(line), c.body) && only(choices.filter((q) => /\d/.test(q.body) && (asked ? sum.endsWith(`=${q.body}`) : holds(same(line), q.body))));
     return other ? { ...it, text: it.text.slice(0, m.index) + m[0].replace(/[A-H](?=[^A-H]*$)/, other.ch) + it.text.slice(m.index + m[0].length) } : it;
   });
 }

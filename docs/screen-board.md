@@ -78,6 +78,7 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    | `point` | `x`, `y`, `open`, `label`; an open point is filled with the background under it |
    | `graph` | `xname`, `xunit`, `yname`, `yunit`, `points` (`[[x, y], ...]` in the values of the quantities) or `lines` (`[{points, label, color, dashed}]`), `marks` (`[{x, y, label}]`); no place and no size |
    | `track` | `dir` (`down`, `up`, `right`), `name`, `unit`, `stops` (`[{at: value, label}]`), `spans` (`[{from, to, label}]`); a fall, a ride, a number line, a timeline; no place and no size |
+   | `star` | not asked of the model: three or more named arrows from one spot (a force diagram) are read into it, and `star.js` draws them from one body with every name clear of the arrows, to scale when every name has its number |
 
    Text takes LaTeX or plain maths and shows what a school paper prints (`src/point/mathtext.js`):
    `\sqrt{12}` √12, `\frac{22\pi}{5}` 22π/5, `x^2` x², `y_1` y₁, `\angle BAC` ∠BAC, `\neq` ≠, `\Rightarrow` ⇒,
@@ -164,7 +165,7 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    Working whose own sums do not hold ("400/10 = 20 m") goes back once with both sides worked out (`sums.js`); only plain
    numbers are checked, a side with a letter in it is not. So does working that never gets to a value the page asks for. So does a graph whose points are places in the picture, and a fall whose stops are its times over again. Tracks that are only a graph's axes over again go into the graph (`fold-axes.js`); two axes without their line go back. So do a graph over time that does not begin at time 0 and a track whose places are not the ones the working has (`figure-truth.js`). A track whose every stop names its place ("h=5m", "h=20m", "h=45m") is drawn at those places; a name that gives another place than its own ("ymax = 45" at 40) goes back. One refusal names every fault. Arrows end to end with times beside them ("t=1s") are a track of the places the working gives for these times (`hand-path.js`); without such places they go back.
   A fall or a throw whose track is given by its times, or at places that are not the working's, gets the places its own
-  working has for these times (`time-places.js`), so it is not sent back for them. A line of a few small numbers where a graph was asked for is that
+  working has for these times (`time-places.js`), so it is not sent back for them; places named only by their numbers get their times. Loose upright arrows beside working that has such places go back. A line of a few small numbers where a graph was asked for is that
    graph, and arrows drawn along a line are asked for as a track. Axis names left out come from the graph's title, from
    "X changes with Y" in the page's words, or from the units printed with the values (`axis-names.js`).
    A call after a refused one keeps the working of the first when it brings none (`kept-working.js`). The figure's own

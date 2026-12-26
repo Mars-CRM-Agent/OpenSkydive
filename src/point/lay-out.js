@@ -12,6 +12,7 @@ import { mathText } from "./mathtext.js";
 import { setLine, tight, whole } from "./set-line.js";
 import { LINE } from "./plot-kit.js";
 import { drawSketch, sketchOf, sketchSize } from "./sketch.js";
+import { drawStar, starSize } from "./star.js";
 import { drawTrack, trackSize } from "./track.js";
 
 const fin = Number.isFinite;
@@ -82,7 +83,7 @@ function leastPrint(look, w, h) {
 }
 
 const linesOf = (it) => whole(mathText(String(it.text ?? "")).split(/\r?\n/)).filter((l, i, a) => l || (i && i < a.length - 1));
-const SIZE = { graph: chartSize, track: trackSize, sketch: sketchSize }, DRAW = { graph: drawChart, track: drawTrack, sketch: drawSketch };
+const SIZE = { graph: chartSize, track: trackSize, star: starSize, sketch: sketchSize }, DRAW = { graph: drawChart, track: drawTrack, star: drawStar, sketch: drawSketch };
 
 // The paragraphs of a text, each a block of its own half a line apart. Empty lines between nearly all of its lines are how
 // the planner breaks lines, not paragraphs: 13 lines set as 26 had no room, and a plate covered the question (macOS, 2026-12-26).
@@ -144,7 +145,7 @@ const STROKES = ["line", "arrow", "polyline", "point", "polygon", "arc", "angle"
 const worked = (l, t) => { const said = /^.{1,8}?(?:为|為|是|：|:)\s*([-−]?\d+(?:\.\d+)?\s*[^\d\s。.]{0,6})[。.]?$/.exec(linesOf({ text: t }).join(" "))?.[1]; if (said && /=/.test(l)) return same(l.split("=").at(-1)).replace(/\.$/, "") === same(said); const [a, b, ...more] = linesOf({ text: t }).join(" ").split("=").map(same); return !!a && !!b && !more.length && l.split("=").length > 2 && same(l.split("=")[0]).endsWith(a) && same(l.split("=").at(-1)) === b; };
 // Which texts are the working, set by the program, and which are left over from a figure drawn by hand beside its data.
 function sort(items, { blanks, rules, toScreen, areas, k, words }) {
-  const data = items.map((it, i) => ({ it, i })).filter((q) => isData(q.it)), known = new Set(data.flatMap(({ it }) => [...(it.lines ?? []).flatMap((l) => l.points.flat().map((v) => same(v))), ...(it.stops ?? []).flatMap((s) => [same(s.at), same(s.label), same(`${s.at}${it.unit}`), same(`${s.label}${s.at}`)]), same(it.xAxis?.text), same(it.yAxis?.text), same(it.xAxis?.name), same(it.yAxis?.name), "o", "0"]));
+  const data = items.map((it, i) => ({ it, i })).filter((q) => isData(q.it)), known = new Set(data.flatMap(({ it }) => [...(it.lines ?? []).flatMap((l) => l.points.flat().map((v) => same(v))), ...(it.arrows ?? []).map((a) => same(mathText(a.label))), ...(it.stops ?? []).flatMap((s) => [same(String(s.label ?? "").split(/[(（]/)[0]), same(s.at), same(s.label), same(`${s.at}${it.unit}`), same(`${s.label}${s.at}`)]), same(it.xAxis?.text), same(it.yAxis?.text), same(it.xAxis?.name), same(it.yAxis?.name), "o", "0"]));
   const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("\n"), part = (q) => /^\d$/.test(String(q ?? "")) && new RegExp(`[(（]\\s*${q}\\s*[)）]`).test(page); // the answer to a printed "(1)" says which
   const pairs = new Set(data.filter(({ it }) => it.type === "graph").map(({ it }) => same(`${it.yAxis?.name ?? ""}`.split(/[(（/]/)[0]) + same(`${it.xAxis?.name ?? ""}`.split(/[(（/]/)[0])).filter((v) => v.length > 1));
   const texts = [], drop = new Set(), edge = (b) => areas.some((a) => Math.abs(b.y - a.y - a.h) < 60 * k && b.x0 < a.x + a.w * 0.1 && b.x1 > a.x + a.w * 0.85), /* the foot of the answer area's own frame is no blank */ onRule = (at) => at && rules.some((b) => !edge(b) && at[0] > b.x0 - 60 * k && at[0] < b.x1 + 30 * k && Math.abs(at[1] - b.y) < 45 * k);
@@ -165,6 +166,8 @@ function sort(items, { blanks, rules, toScreen, areas, k, words }) {
     if (it.q != null && !onRule(at) && known.has(same(it.text)) && rules.every(edge)) return drop.add(i);
     if (pairs.has(same(it.text)) && /[-–—−]/.test(it.text)) return drop.add(i); // the graph's name as an answer: "v-t" stood by "(1)" (macOS, 2026-12-27)
     if (it.q == null && /^\s*[I-Z]\s*$/.test(it.text)) return drop.add(i); // a point's letter without its point: "P" stood under the working (macOS, 2026-12-27)
+    // "(1) 见右图" and "(2) 面积 = 4" by the printed question, small on its lines, belong to the working (macOS, 2026-12-27).
+    if (it.q == null && !free && !onRule(at) && it.beside == null && /^\s*[(（]\s*\d\s*[)）]/.test(it.text)) { if (/[见見如][^，,。]{0,6}[图圖侧側]|[图圖][^，,。]{0,4}[见見如]/.test(it.text)) drop.add(i); else texts.push({ it, i, lines: linesOf(it) }); return; }
     if (it.q != null ? !blanks : free) { if (known.has(same(it.text))) drop.add(i); else texts.push({ it, i, lines: linesOf(it).map((l, n) => (n || !part(it.q) || /^\s*[(（]/.test(l) ? l : `(${it.q}) ${l}`)) }); }
   });
   return { data, texts, drop };
@@ -233,6 +236,8 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
     if (["underline", "line"].includes(it?.type) && !it.snapped && /^\s*(?:\d{1,2}\s*[.．、]?)?\s*(?:[(（]\s*\d{1,2}\s*[)）])?\s*$/.test(String(it.text ?? "x")) && Array.isArray(it.from)) return done.add(i);
     // An arrow whose words went to the working says nothing any more: it stood across the question (macOS, 2026-12-27).
     if (bare && ["arrow", "line"].includes(it?.type) && !it.snapped && texts.some((t) => t.it.beside === i)) return done.add(i);
+    // The graph's own name on an arrow: the name was dropped and its arrow stood across the working (macOS, 2026-12-27).
+    if (bare && ["arrow", "line"].includes(it?.type) && !it.snapped && ([...drop].some((n) => items[n]?.beside === i) || /(?:图|圖|图像|圖像|diagram|graph)\s*$/i.test(String(it.text ?? it.label ?? "")))) return done.add(i);
     // A frame drawn round the answer area ran through the graph that was set in it (macOS, 2026-12-27).
     if (bare && ["polyline", "rect", "line", "arrow"].includes(it?.type) && !it.text && !it.label && !it.snapped && through(it, toScreen, used)) return done.add(i);
     if (!STROKES.includes(it?.type) || it.text || it.on === "axes") return;

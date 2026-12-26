@@ -42,6 +42,9 @@ export function figureFault(items) {
     if (off) return `the track has "${off.q.label}" at ${off.q.at}: at is the place itself, so its name cannot give ${off.v}. Give each its own stop. ${AGAIN}`;
   }
   const said = placesAt(items);
+  // Loose upright arrows beside working that says where the thing is at each time, and none of those places in the drawing (macOS, 2026-12-27).
+  const up = items.filter((it) => ["arrow", "line"].includes(it?.type) && Array.isArray(it.from) && Array.isArray(it.to) && Math.abs(it.to[0] - it.from[0]) <= 4 && Math.abs(it.to[1] - it.from[1]) >= 60), known = new Set([...said.values()].flatMap((v) => [...v])), words = items.filter((it) => (it?.type ?? "text") === "text" && !/\n/.test(mathText(String(it?.text ?? "")))).map((it) => mathText(String(it.text)));
+  if (up.length > 1 && known.size > 1 && !items.some((it) => ["graph", "track", "star", "axes", "polygon"].includes(it?.type)) && !words.some((t) => (t.match(/\d+(?:\.\d+)?/g) ?? []).some((n) => known.has(Number(n))))) return `your arrows show none of the places your working gives (${[...said].filter(([, v]) => v.size === 1).map(([t, v]) => `${[...v][0]} m at ${t} s`).join(", ")}): draw them as one item {type: "track", dir: "up", "down" or "right", unit: "m", stops: [{at: place, label: "t=1s"}, ...], spans: [{from, to, label}]}. ${AGAIN}`;
   for (const it of items) for (const s of it?.type === "track" ? it.stops ?? [] : []) {
     const t = /(?<![\d.])(\d+(?:\.\d+)?)\s*(?:s(?![a-z])|秒)/i.exec(String(s.label ?? "")), v = t && said.get(+t[1]);
     if (v?.size === 1 && !v.has(Math.abs(s.at))) return `the track has "${s.label}" at ${s.at}, and your working has ${[...v][0]} m there: at is the place itself, and the way between two places is a span {from, to, label}. ${AGAIN}`;
