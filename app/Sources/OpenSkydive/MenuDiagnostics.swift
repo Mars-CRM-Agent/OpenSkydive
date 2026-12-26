@@ -41,12 +41,22 @@ final class MenuDiagnostics {
                 let id = try await client.sendLogs(note: "")
                 Self.copy(id)
                 Self.alert(String(ui: "Logs sent"), String(ui: "Code \(id) is copied. Paste it to support."))
-            } catch let e as AccountError where e.code == "signed_out" {
-                // The account server takes no upload without an account (yet): the service's words, translated here.
-                Self.alert(String(ui: "Logs not sent"), String(ui: "Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again."))
             } catch {
-                Self.alert(String(ui: "Logs not sent"), error.localizedDescription)
+                Self.alert(String(ui: "Logs not sent"), Self.refusal((error as? AccountError)?.code) ?? error.localizedDescription)
             }
+        }
+    }
+
+    /// A refused upload in the app's own words, by the service's code (cloud.js uploadErrorCode); nil keeps its message.
+    static func refusal(_ code: String?) -> String? {
+        switch code {
+        case "signed_out": String(ui: "Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again.")
+        case "too_many_uploads": String(ui: "Too many logs were sent recently. Try again later.")
+        case "too_many_installs": String(ui: "Too many new installs on this network today to send logs without signing in. Sign in and send them again, or try tomorrow.")
+        case "payload_too_large": String(ui: "The logs are too large to send. Copy the diagnostic ID and paste it to support instead.")
+        case "unavailable": String(ui: "The server cannot take the logs right now. Try again later.")
+        case "unreachable": String(ui: "Could not reach OpenSkydive. Check your network and try again.")
+        default: nil
         }
     }
 
