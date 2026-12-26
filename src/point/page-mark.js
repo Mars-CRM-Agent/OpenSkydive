@@ -19,6 +19,23 @@ const named = (text) => about(text).replace(HOW, "").length >= 2;
 
 /** This request marks a thing it names: not a place the user points at, not a drawing, not a mark inside an app. */
 export const marksPage = (text) => typeof text === "string" && (MARKS.test(text) || onThing(text)) && !ELSEWHERE.test(text) && !APP.test(text) && named(text) && !pointsHere(text);
+// Words that change an earlier request: the earlier words are not part of it.
+const CHANGES = /不是|不对|不對|别|別|不要|错|錯|另|而是|改成|换成|換成|\b(?:not|wrong|instead|other|another)\b/i;
+const PIECE = /[几幾][个個]字|一行字|旁[边邊]/gu;
+/**
+ * The request a run is on, from the user's words in it (said, oldest first). Spoken with pauses it comes in pieces ("在屏幕上
+ * 给第二行代码。旁边。" "标注。" "几个字？" "这里要注意。"): from the last piece alone no line was named, and the note went to the
+ * middle of the page (macOS, 2026-12-26). Pieces are joined back until they name what to mark.
+ */
+export function requestOf(said) {
+  const all = (said ?? []).map((s) => String(s ?? "")), whole = (s) => marksPage(s) && about(s).replace(PIECE, "").replace(HOW, "").length >= 2;
+  let out = all.at(-1) ?? "";
+  for (let i = all.length - 2; i >= 0 && !whole(out) && !CHANGES.test(out); i--) {
+    const before = all[i].replace(/[。.？?！!，,\s]+$/u, "").replace(/[。？！](?=旁|上|下|的|那|这|這)/gu, "");
+    out = before + (/[a-z\d]$/i.test(before) ? " " : whole(before) || /(?:字|[写寫]上?)$/u.test(before) ? "，" : "") + out;
+  }
+  return marksPage(out) ? out : all.at(-1);
+}
 /** "That is the wrong line", after a mark: it is marked again from a new picture. */
 export const fixesMark = (text) => typeof text === "string" && text.length <= 80 && FIX.test(text) && !ELSEWHERE.test(text) && !APP.test(text) && !pointsHere(text);
 

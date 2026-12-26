@@ -8,7 +8,7 @@ import { notDoneClaim } from "../agent/verify.js";
 import { platformLook, readLook } from "./look.js";
 import { markOut, markScreen, wantsMark } from "./mark.js";
 import { boardLook } from "./board-mark.js";
-import { classicToItem, MARK_FIRST, EXPLAIN, wantsStroke } from "./page-mark.js";
+import { classicToItem, MARK_FIRST, EXPLAIN, requestOf, wantsStroke } from "./page-mark.js";
 import { dropMarkState, gridOf, markState, noteLook } from "./mark-state.js";
 
 /** May this run draw on the screen? Its words ask for it, it carries point shots, or it follows a request that did (runs.js). */
@@ -28,8 +28,8 @@ export async function noteWindow(run, app, image, text) {
 
 /** One mark_screen call of a run, as a tool result {text, image?}. */
 export async function runMark(run, args) {
-  const st = markState(run), classic = classicToItem(args, { said: run.saidMessages().at(-1)?.content, context: run.context });
-  st.said = run.saidMessages().at(-1)?.content; // the words of this request, for the print they name (quoted.js)
+  const st = markState(run), said = requestOf(run.saidMessages().slice(st.from ?? 0).map((m) => m.content)) ?? run.saidMessages().at(-1)?.content, classic = classicToItem(args, { said, context: run.context });
+  st.said = said; // the words of this request, for the print they name (quoted.js)
   if (classic?.error && !(st.refused > 0)) {
     st.refused = 1;
     const seen = await boardLook({ norm: gridOf(run), ...(run.take && { take: run.take }) });

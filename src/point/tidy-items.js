@@ -13,6 +13,7 @@ const ALIAS = { box: "rect", rectangle: "rect", frame: "rect", square: "rect", r
 export const kindOf = (v) => { const k = typeof v === "string" ? v.trim().toLowerCase() : null; return k ? (KINDS.includes(k) ? k : ALIAS[k] ?? null) : null; };
 const NUMERIC = ["x", "y", "w", "h", "r", "rx", "ry", "x1", "y1", "x2", "y2", "size", "width", "height", "unit"];
 const ARROW = /箭头|箭頭|\barrow\b/i;
+const HOW_ONLY = /^(?:标注|標註|标记|標記|划线|劃線|下划线|下劃線|方框|箭头|箭頭|mark|underline|highlight|annotation|label|note)$/i; // a label that says how it is marked: "标注" was written beside the line (macOS, 2026-12-26)
 const LONG_LABEL = 14; // letters: a longer label of a shape is a note, laid out as text beside it
 
 /** "12" and "12.5" are numbers; [x, y] given as {x, y} is a pair; {axes: {...}} and {text: {...}} are flat. */
@@ -152,6 +153,7 @@ export function tidyItems(args, { said = "" } = {}) {
     if (it.type === "rect" && it.on !== "axes") it = rect(it);
     if (["line", "arrow", "underline"].includes(it.type) && it.on !== "axes") it = stroke(it, it.type);
     if (it.type === "circle" && !fin(it.r) && !fin(it.rx) && fin(it.w) && fin(it.h)) it = { ...it, x: it.x + it.w / 2, y: it.y + it.h / 2, rx: it.w / 2, ry: it.h / 2, boxed: true };
+    if (HOW_ONLY.test(words(it.label))) delete it.label;
     const label = words(it.label), silent = ["rect", "circle"].includes(it.type);
     if (label && it.on !== "axes" && (silent || (["line", "arrow", "underline"].includes(it.type) && [...label].length > LONG_LABEL))) {
       notes.push({ type: "text", text: label, ...(it.color && { color: it.color }), beside: items.length });

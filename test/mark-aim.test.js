@@ -175,3 +175,9 @@ test("a short note for a mark is not set smaller where its area ends: it is plac
   assert.deepEqual(fitToAreas(l, [note], [box()]).over, [1]);
   assert.equal(note.size, 20);
 });
+
+test("a label that only says how a thing is marked is not written on the page", () => {
+  const of = (label) => tidyItems({ items: [{ type: "rect", x: 1, y: 2, w: 30, h: 20, label }, { type: "underline", text: "abc", label }] }).items;
+  assert.deepEqual(of("标注").map((it) => it.label ?? it.type), ["rect", "underline"]);
+  assert.equal(of("标注的重点").filter((it) => it.type === "text").length, 1);
+});
