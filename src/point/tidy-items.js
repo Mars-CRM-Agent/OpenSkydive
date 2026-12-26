@@ -39,9 +39,11 @@ function plain(raw) {
 // A place written into the words, "42 [screen top-left (176, 210)]", is the item's place: five answers were written with it
 // in the middle of the page and the run said done (macOS, 2026-12-26). "(3, 4)" alone is a point of the task and stays.
 const PLACE = /(?:\\n|\s)*[[(（【][^[\]【】]*?(?:screen|top.?left|position|coord|屏幕|位置|坐标|座標)[^[\]【】\d]*(\d{1,4}(?:\.\d+)?)\s*[,，]\s*(\d{1,4}(?:\.\d+)?)\s*[)）]?\s*[\])）】]\s*$/i;
+// "42 @ x: 181, y: 203" is the same, and stood on the line as it is (macOS, 2026-12-26).
+const AT = /\s*@\s*[(（[]?\s*(?:x\s*[:=]?\s*)?(\d{1,4}(?:\.\d+)?)\s*[,，]\s*(?:y\s*[:=]?\s*)?(\d{1,4}(?:\.\d+)?)\s*[)）\]]?\s*$/i;
 function placed(it) {
-  const m = typeof it.text === "string" && !fin(it.x) && !fin(it.y) ? PLACE.exec(it.text) : null, text = m && it.text.slice(0, m.index).trim();
-  return text ? { ...it, text, x: Number(m[1]), y: Number(m[2]) } : it;
+  const m = typeof it.text === "string" ? PLACE.exec(it.text) ?? AT.exec(it.text) : null, text = m && it.text.slice(0, m.index).trim();
+  return text ? { x: Number(m[1]), y: Number(m[2]), ...it, text } : it;
 }
 
 /**

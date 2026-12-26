@@ -6,6 +6,7 @@
 // - an underline with text goes under that text, one stroke per printed line it spans; without text, it goes under
 //   the printed line it was drawn on, from the first to the last word it covers.
 // Items on axes, and circles far from any word, keep their coordinates.
+import { simplified } from "./hant.js";
 import { emptyBrackets, gridBrackets } from "./snap-bracket.js";
 import { figureCorners, namesCorner } from "./figure-letters.js";
 import { findLoose } from "./snap-loose.js";
@@ -13,7 +14,7 @@ import { findApprox, mergeUnderlines, rowBoxes, wholeSentence } from "./snap-sen
 import { missingChoice } from "./snap-option.js";
 
 const fin = Number.isFinite;
-const norm = (s) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[\s.,;:!?'"“”‘’()（）、，。：；！？·]/g, "");
+const norm = (s) => simplified(s).toLowerCase().normalize("NFKC").replace(/[\s.,;:!?'"“”‘’()（）、，。：；！？·]/g, "");
 const box = (ts) => {
   const x0 = Math.min(...ts.map((t) => t[1])), y0 = Math.min(...ts.map((t) => t[2]));
   return { x: x0, y: y0, w: Math.max(...ts.map((t) => t[1] + t[3])) - x0, h: Math.max(...ts.map((t) => t[2] + t[4])) - y0 };

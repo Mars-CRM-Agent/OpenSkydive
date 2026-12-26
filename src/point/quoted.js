@@ -2,6 +2,7 @@
 // they are printed is where the mark goes: a planner that saw the page still put one line under the message below it and
 // a note far from it (Windows, 2026-12-25). lines: the look's print, [{tokens: [[text, x, y, w, h], ...]}].
 import { KINDS } from "./board.js";
+import { simplified } from "./hant.js";
 import { numberedLine, onLine } from "./numbered.js";
 import { marksPage, wantsStroke } from "./page-mark.js";
 import { findText } from "./snap.js";
@@ -17,10 +18,10 @@ const HOW = /在?(?:屏幕|螢幕|页面|頁面)上面?[给給把将將]?|(?:下
 export const ANSWERS = /答案|题|題|填|空格|\b(?:answers?|questions?|blanks?|fill)\b/i;
 const letter = /[\p{L}\p{N}]/u, cjk = /[\u3400-\u9fff]/;
 
-/** Letters only, one spelling of a number, with each one's index in the text. */
+/** Letters only, one spelling of a number and of a Chinese character (simplified), with each one's index in the text. */
 function spell(text) {
   const out = [];
-  [...text].forEach((ch, i) => { if (ch === "\u0001") out.push([ch, i]); else if (letter.test(ch)) for (const c of DIGIT[ch] ?? ch.toLowerCase()) out.push([c, i]); });
+  [...simplified(text)].forEach((ch, i) => { if (ch === "\u0001") out.push([ch, i]); else if (letter.test(ch)) for (const c of DIGIT[ch] ?? ch.toLowerCase()) out.push([c, i]); });
   return out;
 }
 
@@ -31,6 +32,19 @@ function common(a, b) {
     const row = [];
     for (let j = 0; j < b.length; j++) if (a[i][0] === b[j][0]) { row[j] = (prev[j - 1] ?? 0) + 1; if (row[j] > best[1]) best = [i - row[j] + 1, row[j]]; }
     prev = row;
+  }
+  return best;
+}
+
+/** The same with one letter heard wrong between two runs of two or more: [start, length] when six letters are right, else null. */
+function nearly(a, b) {
+  let best = null;
+  for (let d = 1 - b.length; d < a.length; d++) {
+    let before = 0, run = 0; // right letters in a row before the wrong one, and since
+    for (let i = Math.max(0, d); i < a.length && i - d < b.length; i++) {
+      const x = a[i][0], y = b[i - d][0];
+      if (x === y) { run++; if (before >= 2 && run >= 2 && before + run >= 6 && before + run + 1 > (best?.[1] ?? 0)) best = [i - run - before, before + run + 1]; } else { before = x === "\u0001" || y === "\u0001" ? 0 : run; run = 0; }
+    }
   }
   return best;
 }
@@ -47,7 +61,7 @@ function printedRun(words, lines, whole) {
   for (const l of lines ?? []) {
     if (!l.tokens?.length) continue;
     // Words are joined as they are read: no space between two CJK characters.
-    const raw = l.tokens.reduce((s, t) => s + (s && !(cjk.test(s.at(-1)) || cjk.test(t[0][0])) ? " " : "") + t[0], ""), have = spell(raw), [at, n] = common(have, want);
+    const raw = l.tokens.reduce((s, t) => s + (s && !(cjk.test(s.at(-1)) || cjk.test(t[0][0])) ? " " : "") + t[0], ""), have = spell(raw), run = common(have, want), [at, n] = run[1] < 5 && cjk.test(raw) ? nearly(have, want) ?? run : run;
     if (n <= (best?.n ?? 0)) continue;
     best = { n, raw: [...raw], from: have[at][1], to: have[at + n - 1][1] };
   }

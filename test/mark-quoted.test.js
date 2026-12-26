@@ -235,6 +235,8 @@ test("that sentence is all of it when the page spells it another way than it was
   assert.equal(on(said, "舊膠水要先刮乾淨"), "舊膠水要先刮乾淨，不然新膠水黏不牢。");
   assert.equal(on("在荧幕上给旧胶水药先刮干净下面画一条线", "舊膠水要先刮乾淨"), "舊膠水要先刮乾淨", "the words alone were asked for");
   assert.equal(on("在荧幕上给旧胶水药先刮干净的下一句画一条线", "刮的時候順著木紋走"), "刮的時候順著木紋走");
-  assert.equal(on(said, "膠水"), "膠水", "too short to tell which sentence");
-  assert.equal(on(said, "這句不在頁面上面"), "這句不在頁面上面");
+  assert.equal(on("在荧幕上给那句话画一条线", "膠水"), "膠水", "too short to tell which sentence");
+  // The planner gave a place only, one line too low, or a sentence that is not there: the words heard lead to the right one.
+  for (const heard of ["在屏幕上给旧胶水要先刮干净，那句话，下面画一条线。", said]) for (const text of [undefined, "這句不在頁面上面"]) assert.equal(quotedItems([{ type: "line", from: [62, 358], to: [326, 358], ...(text && { text }) }], { said: heard, lines: page })[0].text, "舊膠水要先刮乾淨，不然新膠水黏不牢。");
+  assert.equal(quotedItems([{ type: "line", from: [62, 358], to: [326, 358] }], { said: "在屏幕上给涂胶以后用夹子那句话画一条线", lines: page })[0].text, undefined, "not on the page");
 });

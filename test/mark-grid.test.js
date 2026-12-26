@@ -156,6 +156,9 @@ test("a place written into an answer's words is its place, and a point of the ta
   const one = (text, rest = {}) => tidyItems({ items: [{ type: "text", text, ...rest }] }).items[0];
   const { text, x, y } = one("42 \\n [screen top-left (176, 210)]");
   assert.deepEqual([text, x, y], ["42", 176, 210]);
+  for (const t of ["42 @ x: 181, y: 203", "42 @ (181, 203)", "42 @181,203"]) { const it = one(t); assert.deepEqual([it.text, it.x, it.y], ["42", 181, 203], t); }
+  assert.equal(one("42 @ x: 181, y: 203", { x: 180, y: 204 }).text, "42");
+  assert.equal(one("mail me @ 5, or call").text, "mail me @ 5, or call");
   assert.equal(one("the vertex is (3, 4)").text, "the vertex is (3, 4)");
   assert.equal(one("[1, 2]").x, undefined);
   assert.deepEqual([one("42 [screen (176, 210)]", { x: 5, y: 6 }).x, one("42 [screen (176, 210)]", { x: 5, y: 6 }).y], [5, 6], "a place given as x and y wins");
