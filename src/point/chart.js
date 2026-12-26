@@ -36,11 +36,11 @@ export function drawChart(g, room, { item = 0, size = 16, k = 1, paper = "#FFFFF
   const tx = (key && xs.length <= 8 ? xs : steps(X.lo, X.hi)).filter((v) => v !== X.zero), ty = (key && ys.length <= 8 ? ys : steps(Y.lo, Y.hi, 4)).filter((v) => v !== Y.zero);
   const xname = shown(g.xAxis.text), yname = shown(g.yAxis.text), gap = size * 0.4, wide = (v) => textWidth(number(v), size), tick = 4 * k, over = 16 * k;
   // Round the plot: the numbers left of the upright axis, the names at the arrows' ends, a row of numbers below.
-  const left = X.zero === X.lo ? Math.max(0, ...ty.map(wide), wide(Y.zero)) + gap + tick : size * 0.8, right = textWidth(xname, size) + gap + over, top = size * LINE + gap + over, foot = Y.zero === Y.lo ? size * LINE + gap + tick : size * 0.8;
+  const left = X.zero === X.lo ? Math.max(0, ...ty.map(wide), wide(Y.zero)) + gap + tick : size * 0.8, nameW = textWidth(xname, size) + gap, low = room.w - left - nameW - over < 300 * k && Y.zero === Y.lo, right = low ? Math.max(over + gap, size) : nameW + over, top = size * LINE + gap + over, foot = Y.zero === Y.lo ? size * LINE * (low ? 2 : 1) + gap + tick : size * 0.8;
   let W = Math.max(20, room.w - left - right), H = Math.max(20, room.h - top - foot), ux = W / (X.hi - X.lo), uy = H / (Y.hi - Y.lo);
   // A function of plain numbers keeps one unit both ways while that costs little: a slope of 1 looks like one.
   if (!g.xAxis.unit && !g.yAxis.unit && ux / uy < 2.6 && uy / ux < 2.6) { ux = uy = Math.min(ux, uy); W = ux * (X.hi - X.lo); H = uy * (Y.hi - Y.lo); }
-  else if (H > W * 0.8) { H = W * 0.8; uy = H / (Y.hi - Y.lo); } // a tall narrow graph is hard to read
+  else if (H > W) { H = W; uy = H / (Y.hi - Y.lo); } // a tall narrow graph is hard to read
   const ox = room.x + left - X.lo * ux, oy = room.y + top + Y.hi * uy, at = ([x, y]) => [ox + x * ux, oy - y * uy], cx = ox + X.zero * ux, cy = oy - Y.zero * uy;
   const axis = colour(null, INK), strong = colour(g.color && !/blue/i.test(g.color) ? g.color : null, STRONG), hues = [strong, colour("green"), colour("purple"), colour("orange")];
   const x0 = X.lo < X.zero ? room.x + left - 6 * k : cx, y0 = Y.lo < Y.zero ? cy + (Y.zero - Y.lo) * uy + 6 * k : cy;
@@ -53,7 +53,8 @@ export function drawChart(g, room, { item = 0, size = 16, k = 1, paper = "#FFFFF
   // Numbers: the ends first, then the rest where they fit; one that has no free place is left out, its tick stays.
   const ends = (v) => [...v].sort((a, b) => (b === Math.max(...v)) - (a === Math.max(...v)) || (b === Math.min(...v)) - (a === Math.min(...v)));
   d.label([yname], [{ x: cx, y: room.y + top - over - gap * 0.5, ax: 0.5, ay: 1 }, { x: Math.max(cx, room.x), y: room.y + top - over - gap * 0.5, ax: 0, ay: 1 }, { x: room.x, y: room.y, ax: 0, ay: 0 }], axis);
-  d.label([xname], [{ x: room.x + left + W + over + gap, y: cy, ax: 0, ay: 0.5 }], axis);
+  // In a narrow room its name goes under the numbers, so the plot has the width.
+  d.label([xname], [low ? { x: Math.min(room.x + room.w, room.x + left + W + over + gap), y: cy + tick + size * LINE, ax: 1, ay: 0 } : { x: room.x + left + W + over + gap, y: cy, ax: 0, ay: 0.5 }], axis);
   for (const m of g.marks) if (m.label) d.label([shown(m.label)], round(at([m.x, m.y]), size, k), strong);
   for (const v of ends(tx)) { const [x] = at([v, 0]); d.stroke([[x, cy - tick], [x, cy + tick]], axis); d.label([number(v)], [{ x, y: cy + tick + 1, ay: 0 }, { x: x + size * 0.2, y: cy + tick + 1, ax: 0, ay: 0 }, { x: x - size * 0.2, y: cy + tick + 1, ax: 1, ay: 0 }, { x, y: cy - tick - 1, ay: 1 }], axis, { must: false }); }
   for (const v of ends(ty)) { const y = at([0, v])[1]; d.stroke([[cx - tick, y], [cx + tick, y]], axis); d.label([number(v)], [{ x: cx - tick - gap * 0.6, y, ax: 1 }, { x: cx + tick + gap * 0.6, y, ax: 0 }], axis, { must: false }); }

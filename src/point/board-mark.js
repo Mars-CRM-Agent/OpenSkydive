@@ -10,7 +10,7 @@ import { keepInArea, dropCutAnswers, cutQuestions, dropStrayAnswers } from "./ke
 import { blanksOf, fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separateLabels, snapUnderlines } from "./place.js";
 import { lineBoxes, placeByQuestion, withoutPrintedStrokes } from "./place-question.js";
 import { placeByCue } from "./place-cue.js";
-import { letterForCircles } from "./snap-bracket.js";
+import { choiceRings, letterForCircles } from "./snap-bracket.js";
 import { readingOrder, snapItems } from "./snap.js";
 import { uniformFigures } from "./figure.js";
 import { clearFigures, clearLabels } from "./labels.js";
@@ -23,7 +23,8 @@ import { workedAnswers } from "./worked-answer.js";
 import { tailsOffNotes } from "./arrow-tail.js";
 import { layNotes, tieNotes } from "./place-note.js";
 import { makeLegible, plate, readableSize } from "./legible.js";
-import { drawnByHand, graphFromAxes, isData } from "./data-items.js";
+import { graphFromAxes, isData } from "./data-items.js";
+import { drawnByHand, graphFromHand } from "./hand-drawn.js";
 import { layOut, taken } from "./lay-out.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
@@ -65,10 +66,11 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   // A text item whose text is itself an item ({text: {x, y, text}}), as a planner wrote after a refused call (Mac, 2026-12-25).
   if (Array.isArray(args.items)) args.items = args.items.map((it) => (it?.text && typeof it.text === "object" && !Array.isArray(it.text) ? { ...it, ...it.text, type: it.type ?? "text" } : it));
   args.items = pixelUnits(axesItems(axesFirst(flatItems(args.items))), look);
-  if (look?.grid) args.items = graphFromAxes(args.items);
+  if (look?.grid) args.items = graphFromHand(graphFromAxes(args.items), look);
   else if (args.items.some?.(isData)) return refuse({ error: "error: nothing was drawn: the screen could not be seen, so there is no free place for the figure" });
   const inPicture = { toX: (v) => v * (look?.norm ? 1000 / look.image.width : 1), toY: (v) => v * (look?.norm ? 1000 / look.image.height : 1), fromX: (v) => v / (look?.norm ? 1000 / look.image.width : 1), fromY: (v) => v / (look?.norm ? 1000 / look.image.height : 1), window: look?.windowImg, own: ownInPicture(look) };
   args.items = keepAnswers(args.items, words, state);
+  args.items = choiceRings(args.items, words, inPicture);
   args.items = quotedItems(args.items, { said: state?.said, lines: words, win: look?.windowImg, toX: inPicture.toX, toY: inPicture.toY });
   const marks = snapMarks(args.items, words, { ...inPicture, kind: kindOf(args.shape) });
   // A box given as one spot on a balloon goes round it (shape-box.js); sent back, it cost a turn (macOS, 2026-12-26).
@@ -78,8 +80,8 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   args.items = around(marks.items);
   const hand = handGraph(args.items);
   if (hand) return `error: nothing was drawn: ${hand}`;
-  const mem = state ?? look ?? {}, byHand = mem.refused > 0 ? "" : drawnByHand(args.items);
-  if (byHand) { mem.refused = 1; return refuse({ error: `error: nothing was drawn: ${byHand}` }); }
+  const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0 });
+  if (byHand) { mem.refused = (mem.refused ?? 0) + 1; return refuse({ error: `error: nothing was drawn: ${byHand}` }); }
   const graph = graphNotes(args.items);
   const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, toSize, grid: look?.grid, window: look?.windowImg });
   // A circled choice gets its letter in the question's empty brackets when the planner left them empty (snap-bracket.js).
@@ -94,7 +96,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const placed0 = look ? placeByCue(placeByQuestion(workedAnswers(snap.items, words, blanks0, lk, toI), words, blanks0, lk, toI), words, blanks0, lk, toI) : snap.items;
   const { snapped } = snap;
   // Working and figures given as data are laid out first; the rest of the drawing keeps off their place (lay-out.js).
-  const laid = layOut(placed0, { look: lk, sp, words, blanks: blanks0.length });
+  const laid = layOut(placed0, { look: lk, sp, words, rules: blanks0 });
   if (laid?.error) return refuse({ error: `error: nothing was drawn: ${laid.error}` });
   const page = laid ? taken(look, [laid.box]) : look;
   // Figures keep their proportions on a grid that is wider than it is tall (figure.js).

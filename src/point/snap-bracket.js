@@ -2,6 +2,8 @@
 // ("B") near an empty pair of brackets printed on the page ("的图像是（　）") moves to the middle of that pair. The
 // recognizers return words or runs of characters, so each piece's width is shared out over its characters.
 
+import { mathText } from "./mathtext.js";
+
 /** Every character of a printed line with its own box, [{ch, x, y, w, h}], left to right. */
 export function charsOf(line) {
   return line.tokens.flatMap((t) => {
@@ -114,6 +116,25 @@ function lettersOf(items, lines, grid, { toItem, toItemY, toSize }) {
     if (!at) return it;
     const z = letterSize(ob, gb), { free, beside, ...rest } = it;
     return { ...rest, size: toSize(z), x: toItem(at.x - z * 0.34), y: toItemY(at.y - z * 0.6), fixed: true, added: "letter" };
+  });
+}
+
+/**
+ * With working on the board, a circle without words by a printed choice ("B. 25 m") is that choice's answer: it goes round the
+ * label, and its letter into the brackets. It went round "B. 25" and the brackets stayed empty (macOS, 2026-12-26).
+ */
+export function choiceRings(items, lines, { fromX, fromY }) {
+  if (!lines || !items.some((it) => (it?.type ?? "text") === "text" && mathText(String(it?.text ?? "")).trim().split(/\n+/).length >= 3)) return items;
+  return items.map((it) => {
+    if (it?.type !== "circle" || it.text || !Number.isFinite(it.x) || !Number.isFinite(it.y)) return it;
+    const x = fromX(it.x), y = fromY(it.y);
+    let best = null;
+    for (const l of lines) charsOf(l).forEach((c, i, cs) => {
+      if (!/[A-H]/.test(c.ch) || !/[.．、]/.test(cs[i + 1]?.ch ?? "") || (i && c.x - (cs[i - 1].x + cs[i - 1].w) < c.h * 0.5)) return;
+      const dx = x - (c.x + c.w / 2), dy = Math.abs(y - (c.y + c.h / 2));
+      if (dy <= c.h && dx > -c.h && dx < c.h * 4 && (!best || Math.abs(dx) < best.d)) best = { ch: c.ch, d: Math.abs(dx) };
+    });
+    return best ? { ...it, text: `${best.ch}.` } : it;
   });
 }
 

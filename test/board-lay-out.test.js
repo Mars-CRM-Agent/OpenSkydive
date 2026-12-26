@@ -4,9 +4,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { textCorners } from "../src/point/board.js";
-import { dataItem, drawnByHand, graphFromAxes } from "../src/point/data-items.js";
+import { dataItem, graphFromAxes } from "../src/point/data-items.js";
+import { drawnByHand, graphFromHand } from "../src/point/hand-drawn.js";
 import { readLook } from "../src/point/look.js";
 import { markScreen } from "../src/point/mark.js";
+import { divide, printSize } from "../src/point/lay-out.js";
+import { choiceRings } from "../src/point/snap-bracket.js";
+import { tidyItems } from "../src/point/tidy-items.js";
 import { encodePng } from "../src/executor/native/png.js";
 
 const W = 1600, H = 1000, HUD = { x: 1000, y: 860, width: 360, height: 100 };
@@ -110,4 +114,87 @@ test("a choice's letter without a place goes into its question's brackets", asyn
   const { lettersOf } = await import("../src/point/snap-bracket.js").then((m) => ({ lettersOf: m.letterForCircles }));
   const same = [{ type: "underline", from: [1, 1], to: [9, 1] }];
   assert.equal(lettersOf(same, [], null, { toItem: (v) => v, toItemY: (v) => v, fromItem: (v) => v, fromItemY: (v) => v }), same, "nothing to do leaves the items alone");
+});
+
+const CAR = [{ type: "arrow", from: [430, 700], to: [750, 700], label: "t (s)" }, { type: "arrow", from: [450, 750], to: [450, 400], label: "v (m/s)" },
+  { type: "polyline", points: [[450, 450], [500, 450], [700, 700]] }, { type: "text", x: 425, y: 450, text: "12" }, { type: "text", x: 490, y: 715, text: "2" }, { type: "text", x: 690, y: 715, text: "8" }];
+
+test("a graph drawn by hand whose corners all have their numbers is read back into its data", async () => {
+  const made = graphFromHand([...CAR, WORK], { norm: "live", image: { width: W, height: H } });
+  assert.deepEqual(made.map((it) => it.type), ["graph", "text"]);
+  assert.deepEqual(made[0].lines[0].points, [[0, 12], [2, 12], [8, 0]]);
+  assert.deepEqual([made[0].xAxis.text, made[0].yAxis.text], ["t (s)", "v (m/s)"]);
+  const { board, said } = await draw([...CAR, WORK]);
+  assert.match(said, /^ok/); clean(board);
+  const bare = CAR.filter((it) => it.text !== "8");
+  assert.equal(graphFromHand(bare, { norm: "live", image: { width: W, height: H } }), bare, "a corner without its number is not guessed");
+  assert.ok(drawnByHand(bare), "it goes back for its data");
+});
+
+test("a figure drawn by hand gets a room beside the working, its proportions kept", async () => {
+  const force = [{ type: "rect", x: 480, y: 420, w: 60, h: 60 }, { type: "arrow", from: [510, 420], to: [510, 330] }, { type: "arrow", from: [510, 480], to: [510, 570] }, { type: "arrow", from: [540, 450], to: [620, 450] },
+    { type: "text", x: 515, y: 320, text: "N" }, { type: "text", x: 515, y: 560, text: "G" }, { type: "text", x: 625, y: 440, text: "F" }];
+  const { board, said } = await draw([WORK, ...force]);
+  assert.match(said, /^ok/); clean(board);
+  const up = board.paths.filter((p) => p.pts.length === 2).map((p) => box(p.pts)), work = words(board).find((q) => q.t.startsWith("First"));
+  assert.equal(up.length, 3);
+  for (const b of up) assert.ok(!meet({ x0: b.x0 - 2, y0: b.y0 - 2, x1: b.x1 + 2, y1: b.y1 + 2 }, work), "no arrow on the working");
+  for (const t of ["N", "G", "F"]) assert.ok(words(board).some((q) => q.t === t), t);
+});
+
+test("empty lines between all lines do not make the working twice as long", async () => {
+  const text = Array.from({ length: 13 }, (_, i) => `step ${i} of the working`).join("\n\n"), { board } = await draw([{ type: "text", text }, RIDE]);
+  assert.ok(!board.paths.some((p) => p.fill && box(p.pts).x1 - box(p.pts).x0 > 300), "it needs no plate over the page");
+  clean(board);
+});
+
+test("a drawing of many strokes keeps its words as one caption", () => {
+  const { items } = tidyItems({ items: [{ type: "freehand", x: 5, y: 9, text: "a path", strokes: [[[1, 1], [1, 90]], [[1, 90], [9, 80]], [[1, 30], [9, 30]]] }] });
+  assert.deepEqual(items.map((it) => [it.type, it.text ?? null]), [["line", null], ["line", null], ["line", null], ["text", "a path"]]);
+});
+
+test("beside working, a circle by a printed choice is round its letter; without working it stays as it is", () => {
+  const lines = [{ tokens: [["B. 25 m", 300, 500, 110, 28]] }], at = { fromX: (v) => v, fromY: (v) => v }, ring = { type: "circle", x: 340, y: 514 };
+  assert.equal(choiceRings([ring, WORK], lines, at)[0].text, "B.");
+  assert.equal(choiceRings([ring, { type: "text", text: "a\\nb\\n\\nso c" }], lines, at)[0].text, "B.", "line breaks written as \\n count");
+  assert.equal(choiceRings([ring], lines, at)[0].text, undefined);
+});
+
+test("axes drawn with their names as texts on them keep those names; axes with their line drawn elsewhere go back", () => {
+  const axes = { type: "axes", x: 700, y: 700, xmin: 0, xmax: 9, ymin: 0, ymax: 40 }, on = { on: "axes" };
+  const made = graphFromAxes([axes, { type: "line", from: [0, 30], to: [2, 30], ...on }, { type: "line", from: [2, 30], to: [8, 0], ...on }, { type: "text", text: "v (m/s)", x: -0.5, y: 40, ...on }, { type: "text", text: "t (s)", x: 9.3, y: 0, ...on }]);
+  assert.equal(made.length, 1);
+  assert.deepEqual([made[0].xAxis.text, made[0].yAxis.text], ["t (s)", "v (m/s)"]);
+  assert.match(drawnByHand([axes, { type: "polyline", points: [[490, 400], [530, 400], [800, 550]] }]), /type: "graph"/);
+  assert.equal(drawnByHand([axes, { type: "polyline", points: [[0, 1], [1, 2], [2, 0]], ...on }]), "");
+});
+
+test("a row of places without its values goes back a second time, one with them is drawn", () => {
+  const row = [{ type: "arrow", from: [700, 350], to: [700, 900] }, ...[350, 410, 590].map((y) => ({ type: "point", x: 700, y }))], named = [...row, { type: "text", text: "0 m", x: 710, y: 350 }, { type: "text", text: "5 m", x: 710, y: 410 }];
+  assert.match(drawnByHand(row, { back: true }), /type: "track"/);
+  assert.match(drawnByHand(named), /type: "track"/);
+  assert.equal(drawnByHand(named, { back: true }), "");
+});
+
+test("a long label of a hand-drawn figure stays in the figure's room", async () => {
+  const fig = [{ type: "arrow", from: [700, 350], to: [700, 800] }, { type: "arrow", from: [850, 500], to: [850, 800] }, { type: "rect", x: 690, y: 330, w: 20, h: 20 }, { type: "text", x: 860, y: 640, text: "a long name here" }];
+  const { board, said } = await draw([WORK, ...fig]);
+  assert.match(said, /^ok/); clean(board);
+});
+
+test("an answer the working already ends with is not written a second time", async () => {
+  const { board } = await draw([{ type: "text", text: "speed: 5 × 2 = 10\ntime: 4 s\ndistance: 10 × 4 = 40 m" }, RIDE, { type: "text", text: "40 m", x: 200, y: 700 }]);
+  assert.equal(words(board).filter((q) => /40 m$/.test(q.t)).length, 1);
+});
+
+test("a long formula goes on before an equals sign", () => {
+  const area = { x: 0, y: 0, w: 300, h: 400 }, d = divide(area, [{ it: {}, i: 0, lines: ["S/T = 5 km / 25 min = 0.2 km/min"] }], [], { most: 24, k: 1 });
+  assert.deepEqual(d.words.rows[0].lines, ["S/T = 5 km / 25 min", "= 0.2 km/min"]);
+  assert.equal(d.size, 24);
+});
+
+test("the page's letter size leaves out the window's bar, small notes and our own windows; a frame is no line to write on", () => {
+  const line = (t, y, h) => ({ tokens: [[t, 60, y, 200, h]] }), look = { display: { x: 0, y: 0, width: 1600, height: 1000 }, image: { width: 1600, height: 1000 }, windowImg: { x: 0, y: 0, w: 1600, h: 1000 }, own: [[0, 480, 400, 560]] };
+  const words = [line("127.0.0.1", 30, 14), line("a notice of ours, long enough to count", 500, 14), line("the first line of a question", 200, 36), line("the second line of a question", 250, 36), line("a small note", 800, 16)];
+  assert.ok(Math.abs(printSize(words, look) - 36 * 0.78) < 0.1);
 });

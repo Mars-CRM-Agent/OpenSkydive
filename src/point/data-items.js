@@ -2,7 +2,6 @@
 // every take: the line left its axes, ran through them, had no numbers or went over the browser's toolbar (macOS,
 // 2026-12-26). Here it gives the values only: graph (points, names, units) and track (places along a path, by value).
 // Scale, axes, numbers and the place on the screen are the program's (chart.js, track.js, lay-out.js).
-import { flatItems } from "./board-axes.js";
 
 const num = (v) => (typeof v === "number" ? (Number.isFinite(v) ? v : null) : typeof v === "string" && /^\s*[-−+]?\d+(\.\d+)?\s*[^\d\s]*\s*$/.test(v) ? Number.parseFloat(v.replace("−", "-")) : null);
 const words = (...vs) => { for (const v of vs) { if (typeof v === "string" && v.trim()) return v.trim(); if (typeof v === "number") return String(v); } return ""; };
@@ -79,31 +78,16 @@ export function graphFromAxes(items) {
   for (const s of strokes) { const last = lines.at(-1); if (last && String(last.points.at(-1)) === String(s.points[0])) { last.points.push(...s.points.slice(1)); last.label ??= s.label; } else lines.push({ ...s, points: [...s.points] }); }
   const texts = own.map((i) => items[i]).filter((it) => (it.type ?? "text") === "text"), formula = texts.find((t) => /=/.test(String(t.text ?? "")));
   if (formula && lines.length === 1) lines[0].label ??= formula.text;
-  const made = dataItem({ type: "graph", xname: ax.xlabel, yname: ax.ylabel, lines, marks: own.map((i) => items[i]).filter((it) => it.type === "point"), color: ax.color }).item;
+  // Names written as texts on the axes, "v (m/s)" at the top and "t (s)" at the right, when the axes have none of their own.
+  const named = texts.filter((t) => /^\s*[^\d\s(（/=][^(（/=]{0,8}[(（/].+/.test(String(t.text ?? "")) && Number.isFinite(t.x) && Number.isFinite(t.y)), high = [...named].sort((p, q) => q.y - p.y)[0], far = [...named].sort((p, q) => q.x - p.x)[0];
+  const [xname, yname] = named.length === 2 && high !== far ? [ax.xlabel ?? far.text, ax.ylabel ?? high.text] : [ax.xlabel, ax.ylabel];
+  const made = dataItem({ type: "graph", xname, yname, lines, marks: own.map((i) => items[i]).filter((it) => it.type === "point"), color: ax.color }).item;
   if (!made) return items;
-  const kept = items.map((it, i) => i).filter((i) => !own.includes(i));
-  return kept.map((i) => (i === a ? made : items[i]?.beside == null ? items[i] : { ...items[i], beside: own.includes(items[i].beside) ? kept.indexOf(a) : kept.indexOf(items[i].beside) }));
+  return replaced(items, new Set([...own, a]), a, made);
 }
 
-const seg = (it) => (["line", "arrow"].includes(it?.type) && it.on !== "axes" && !it.text && pair(it.from) && pair(it.to) ? { it, a: it.from, b: it.to, dx: Math.abs(it.to[0] - it.from[0]), dy: Math.abs(it.to[1] - it.from[1]) } : null);
-const near = (p, s, m) => { const [ax, ay] = s.a, [bx, by] = s.b, l = (bx - ax) ** 2 + (by - ay) ** 2 || 1, t = Math.max(0, Math.min(1, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / l)); return Math.hypot(p[0] - ax - t * (bx - ax), p[1] - ay - t * (by - ay)) <= m; };
-const LONG = 90;
-
-/** Why strokes that are a graph or a row of places drawn by hand go back for its data, or "". */
-export function drawnByHand(items) {
-  if (!Array.isArray(items) || items.some(isData) || items.some((it) => ["axes", "polygon", "arc", "angle"].includes(it?.type))) return "";
-  const list = flatItems(items), segs = list.map(seg).filter(Boolean), again = "Call mark_screen again with every item.";
-  const level = segs.filter((s) => s.dx >= LONG && s.dy <= 4), upright = segs.filter((s) => s.dy >= LONG && s.dx <= 4);
-  const line = (box) => list.some((it) => {
-    const p = it?.type === "polyline" && it.on !== "axes" ? it.points?.filter(pair) ?? [] : it?.type === "line" && !it.dashed ? seg(it) && [it.from, it.to] : null;
-    return p?.length > 1 && p.some((q, i) => i && Math.abs(q[0] - p[i - 1][0]) > 8 && Math.abs(q[1] - p[i - 1][1]) > 8) && p.every((q) => q[0] >= box[0] - 20 && q[0] <= box[1] + 20 && q[1] >= box[2] - 20 && q[1] <= box[3] + 20);
-  });
-  const axes = level.some((h) => upright.some((v) => (h.it.type === "arrow" || v.it.type === "arrow") && [v.a, v.b].some((p) => near(p, h, 24)) && line([Math.min(h.a[0], h.b[0]), Math.max(h.a[0], h.b[0]), Math.min(v.a[1], v.b[1]), Math.max(v.a[1], v.b[1])])));
-  if (axes) return `a graph is one item of its data, {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...] in the values of the quantities}, with no arrows, lines, numbers or coordinates of your own. ${again}`;
-  const rows = segs.filter((s) => Math.hypot(s.dx, s.dy) >= LONG && (s.dx <= 4 || s.dy <= 4)).some((s) => {
-    const dots = list.filter((it) => (it?.type === "point" || (it?.type === "circle" && !it.text)) && pair([it.x, it.y]) && near([it.x, it.y], s, 14)).length;
-    const ticks = segs.filter((t) => t !== s && Math.hypot(t.dx, t.dy) < LONG && (s.dx <= 4 ? t.dy <= 4 : t.dx <= 4) && [t.a, t.b].some((p) => near(p, s, 20))).length;
-    return dots + ticks >= 3;
-  });
-  return rows ? `places along a path are one item of their values, {type: "track", dir: "down" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}, with no lines, points or coordinates of your own. ${again}` : "";
+/** Items with those of `gone` replaced by one, `made`, where item `a` was; `beside` numbers follow. */
+export function replaced(items, gone, a, made) {
+  const kept = items.map((it, i) => i).filter((i) => i === a || !gone.has(i));
+  return kept.map((i) => (i === a ? made : items[i]?.beside == null ? items[i] : { ...items[i], beside: kept.indexOf(gone.has(items[i].beside) ? a : items[i].beside) }));
 }

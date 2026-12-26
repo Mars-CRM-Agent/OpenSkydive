@@ -143,7 +143,10 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    dashed guides, so a line starts and ends on the axes when its values say so; `track.js` spaces the stops by value.
    With no free area the drawing takes the part of the window with the least print, on a plate of the page's colour.
    `axes` with a line whose ranges differ more than 2.5 times, or whose names carry units, are drawn as a `graph`; a
-   graph or a row of places drawn by hand from strokes goes back to the planner once (`data-items.js`).
+   graph drawn by hand from strokes is read back into its data when every corner has its numbers beside it, and a graph
+   or a row of places that cannot be read goes back to the planner, twice at most (`hand-drawn.js`). Any other figure
+   drawn by hand beside working of three lines or more keeps its strokes and is placed and sized as one block
+   (`sketch.js`). A long formula goes on before an equals sign; blank lines between steps are half a line.
    A request starts on a clean screen: the run clears earlier writing before its look, so the picture never shows
    the last answers as part of the page; a call that repeats most of the last call's words replaces that board.
 7. **The event**: one call is one `mark` event on `GET /events`:

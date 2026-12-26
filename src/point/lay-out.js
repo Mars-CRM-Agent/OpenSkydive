@@ -11,21 +11,33 @@ import { emptyAreas } from "./look.js";
 import { mathText } from "./mathtext.js";
 import { wrapLines } from "./place-note.js";
 import { LINE } from "./plot-kit.js";
+import { drawSketch, sketchOf, sketchSize } from "./sketch.js";
 import { drawTrack, trackSize } from "./track.js";
 
 const fin = Number.isFinite;
 const LEAST = 14, MOST = 30, PLAIN = 20; // letter sizes in points: the least, the most, and a page whose print was not read
 const TOOLBAR = 60; // picture pixels at a window's top that are its own
+// How much a letter size counts: the page's own size is wanted, and under three quarters of it costs more and more.
+const lettersGood = (v) => 0.55 * v - 0.6 * Math.max(0, 0.75 - v);
 const PARTS = [0.34, 0.4, 0.46, 0.52, 0.58, 0.64];
 const inside = (b, x, y, m = 0) => x >= b.x - m && x <= b.x + b.w + m && y >= b.y - m && y <= b.y + b.h + m;
 const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** The size of the page's own letters, in screen units: the middle of its printed lines' heights. */
+/**
+ * The size of the page's own letters, in screen units: the height most of its characters are printed at. The window's own bar
+ * and a notice over it are not the page: in their small print the working came out half the size of the question (macOS, 2026-12-26).
+ */
 export function printSize(words, look) {
-  const k = look.dpi ?? 1, w = look.windowImg, h = (words ?? []).filter((l) => (l.tokens ?? []).map((t) => t[0]).join("").length >= 6 && (!w || inside(w, l.tokens[0][1], l.tokens[0][2]))).map((l) => Math.max(...l.tokens.map((t) => t[4]))).sort((a, b) => a - b);
-  const mid = h.length >= 3 ? h[h.length >> 1] * 0.78 * (look.display.width / look.image.width) : PLAIN * k;
+  const k = look.dpi ?? 1, w = look.windowImg, s = look.display.width / look.image.width, own = ownBoxes(look);
+  const page = (t) => (!w || (inside(w, t[1], t[2]) && t[2] > w.y + TOOLBAR)) && !own.some((b) => inside(b, look.display.x + t[1] * s, look.display.y + t[2] * s));
+  const h = (words ?? []).map((l) => ({ n: (l.tokens ?? []).map((t) => t[0]).join("").length, h: Math.max(...(l.tokens ?? []).map((t) => t[4])), t: l.tokens?.[0] })).filter((l) => l.n >= 6 && page(l.t)).sort((a, b) => a.h - b.h);
+  let left = h.reduce((v, l) => v + l.n, 0) / 2;
+  const mid = h.length >= 2 ? h.find((l) => (left -= l.n) <= 0).h * 0.78 * s : PLAIN * k;
   return Math.max((LEAST + 2) * k, Math.min(MOST * k, mid));
 }
+
+// Rules to write on: not one across most of the page, nor two of one width, the top and bottom of a frame.
+const toWrite = (blanks, look) => blanks.filter((b, i) => b.x1 - b.x0 < look.display.width * 0.6 && !blanks.some((o, j) => j !== i && Math.abs(o.x0 - b.x0) < 8 && Math.abs(o.x1 - b.x1) < 8 && Math.abs(o.y - b.y) > 120)).length;
 
 /** The look with some of its picture taken: nothing else is placed there. boxes: screen boxes. */
 export function taken(look, boxes, { frame = false } = {}) {
@@ -61,20 +73,42 @@ function leastPrint(look, w, h) {
 }
 
 const linesOf = (it) => mathText(String(it.text ?? "")).split(/\r?\n/).map((l) => l.trim()).filter((l, i, a) => l || (i && i < a.length - 1));
-const sizeOf = (it) => (it.type === "graph" ? chartSize : trackSize);
+const SIZE = { graph: chartSize, track: trackSize, sketch: sketchSize }, DRAW = { graph: drawChart, track: drawTrack, sketch: drawSketch };
+
+// The paragraphs of a text, each a block of its own half a line apart. Empty lines between nearly all of its lines are how
+// the planner breaks lines, not paragraphs: 13 lines set as 26 had no room, and a plate covered the question (macOS, 2026-12-26).
+function paragraphs(it) {
+  const lines = linesOf(it), full = lines.filter(Boolean), out = [[]];
+  if (lines.length - full.length > full.length * 0.4) return [full];
+  for (const l of lines) if (l) out.at(-1).push(l); else if (out.at(-1).length) out.push([]);
+  return out.filter((p) => p.length);
+}
+
+// A line in a column: a formula goes on before an equals sign, "S/T = 5 km / 25 min" and "= 0.2 km/min", as it is written by hand;
+// anything else where it fits. Returns {lines, broken}: broken counts the breaks, a clean one and one in a sentence for less.
+function setLine(l, s, w) {
+  if (textWidth(l, s) <= w) return { lines: [l], broken: 0 };
+  const parts = l.split(/\s*(?=[=≈](?!=))/).filter(Boolean), lines = [];
+  if (parts.length > 1 && parts.every((p) => textWidth(p, s) <= w)) {
+    for (const p of parts) if (lines.length && textWidth(`${lines.at(-1)} ${p}`, s) <= w) lines.push(`${lines.pop()} ${p}`); else lines.push(p);
+    return { lines, broken: 0.35 * (lines.length - 1) };
+  }
+  const cut = wrapLines([l], s, w);
+  return { lines: cut, broken: (cut.length - 1) * (parts.length > 1 ? 1 : 0.25) };
+}
 
 /** The words set in a column of width w at size s: {rows: [{it, lines, y}], h, w}. */
 function column(texts, w, s) {
-  let y = 0;
-  const rows = texts.map((t) => { const lines = t.lines.flatMap((l) => wrapLines([l], s, w)).slice(0, 40), row = { ...t, lines, y }; y += lines.length * s * LINE + s * 0.5; return row; });
-  // broken: the share of rows that go on from the one above: "t = 20/5 =" and "4 s" on two rows is hard to read.
-  const n = rows.reduce((v, r) => v + r.lines.length, 0), given = texts.reduce((v, t) => v + t.lines.length, 0);
-  return { rows, broken: n ? Math.max(0, n - given) / n : 0, h: Math.max(0, y - s * 0.5), w: Math.max(0, ...rows.flatMap((r) => r.lines.map((l) => textWidth(l, s)))) };
+  let y = 0, on = 0;
+  const rows = texts.map((t) => { const lines = t.lines.flatMap((l) => { const q = setLine(l, s, w); on += q.broken; return q.lines; }).slice(0, 40), row = { ...t, lines, y }; y += lines.length * s * LINE + s * 0.5; return row; });
+  // broken: the share of rows that go on from the one above: "t = 20/5 =" and "4 s" on two rows is hard to read, a sentence is not.
+  const n = rows.reduce((v, r) => v + r.lines.length, 0);
+  return { rows, broken: n ? on / n : 0, h: Math.max(0, y - s * 0.5), w: Math.max(0, ...rows.flatMap((r) => r.lines.map((l) => textWidth(l, s)))) };
 }
 
 // The figures under each other, or side by side in a wide room; null when one has not even its least size.
 function figureRooms(figs, room, s, k) {
-  const need = figs.map((f) => sizeOf(f.it)(f.it, s, k)), n = figs.length, side = room.w / n > room.h, gap = n > 1 ? s : 0;
+  const need = figs.map((f) => SIZE[f.it.type](f.it, s, k)), n = figs.length, side = room.w / n > room.h, gap = n > 1 ? s : 0;
   const each = { w: side ? (room.w - gap * (n - 1)) / n : room.w, h: side ? room.h : (room.h - gap * (n - 1)) / n };
   if (need.some((q) => q.minW > each.w || q.minH > each.h)) return null;
   const rooms = need.map((q, i) => ({ x: room.x + (side ? i * (each.w + gap) : 0), y: room.y + (side ? 0 : i * (each.h + gap)), w: Math.min(each.w, q.maxW), h: Math.min(each.h, q.maxH) }));
@@ -88,14 +122,14 @@ export function divide(area, texts, figs, { most, k }) {
   for (let s = most; s >= least - 1e-9; s -= k) {
     const letters = Math.min(1, s / most), small = Math.max(least, Math.min(s, 22 * k)), gap = s * 1.4;
     if (!figs.length) { const c = column(texts, area.w, s); if (c.h <= area.h) keep({ size: s, words: c, at: area, rooms: [], score: letters - 0.3 * c.broken }); continue; }
-    if (!texts.length) { const f = figureRooms(figs, area, small, k); if (f) keep({ size: s, small, rooms: f.rooms, score: 0.55 * letters + 0.45 * f.good }); continue; }
+    if (!texts.length) { const f = figureRooms(figs, area, small, k); if (f) keep({ size: s, small, rooms: f.rooms, score: lettersGood(letters) + 0.45 * f.good }); continue; }
     for (const p of PARTS) {
       const c = column(texts, area.w * p, s), right = { x: area.x + c.w + gap, y: area.y, w: area.w - c.w - gap, h: area.h };
       const f = c.h <= area.h && c.w <= area.w * p * 1.05 && figureRooms(figs, right, small, k);
-      if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: 0.55 * letters + 0.45 * f.good - 0.35 * c.broken });
+      if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: lettersGood(letters) + 0.45 * f.good - 0.6 * c.broken });
     }
     const c = column(texts, area.w, s), under = { x: area.x, y: area.y + c.h + gap * 0.7, w: area.w, h: area.h - c.h - gap * 0.7 }, f = c.h < area.h && figureRooms(figs, under, small, k);
-    if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: 0.55 * letters + 0.45 * f.good - 0.35 * c.broken });
+    if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: lettersGood(letters) + 0.45 * f.good - 0.6 * c.broken });
   }
   return best;
 }
@@ -112,22 +146,28 @@ function sort(items, { blanks, toScreen, areas }) {
   items.forEach((it, i) => {
     if (!isText(it) || it.fixed || it.note || it.beside != null && items[it.beside]?.text || it.on === "axes") return;
     const at = fin(it.x) && fin(it.y) ? toScreen(it.x, it.y) : null, free = !at || areas.some((a) => inside(a, ...at, 8));
-    if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks))) return texts.push({ it, i, lines: linesOf(it) });
+    if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks))) return texts.push(...paragraphs(it).map((lines) => ({ it, i, lines })));
     if (!data.length) return;
+    // An answer the working ends with, given again by itself: "50 m" stood on the question's full stop, then alone at the page's foot.
+    if (!blanks && /\d/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => same(l).endsWith(same(it.text))))) return drop.add(i);
     if (it.q != null ? !blanks : free) { if (known.has(same(it.text))) drop.add(i); else texts.push({ it, i, lines: linesOf(it) }); }
   });
   return { data, texts, drop };
 }
 
 /**
- * Places the working and the figures given as data. items: the board's items; sp: their space; blanks: how many the page
- * has. Returns null when there is nothing of its own to place, else {items (the placed ones marked merged), paths, texts,
+ * Places the working and the figures given as data. items: the board's items; sp: their space; rules: the page's
+ * blanks. Returns null when there is nothing of its own to place, else {items (the placed ones marked merged), paths, texts,
  * box, plate}. Working alone is only set larger where it already stands in a free area.
  */
-export function layOut(items, { look, sp, words = null, blanks = 0 }) {
+export function layOut(items, { look, sp, words = null, rules = [] }) {
   if (!look?.grid || !Array.isArray(items)) return null;
+  const blanks = toWrite(rules, look);
   const k = look.dpi ?? 1, toScreen = (x, y) => [sp.ox + x * sp.nx * sp.s, sp.oy + y * sp.ny * sp.s], areas = freeAreas(look), { data, texts, drop } = sort(items, { blanks, toScreen, areas });
   const most = printSize(words, look), hint = (a) => texts.filter(({ it }) => fin(it.x) && fin(it.y) && inside(a, ...toScreen(it.x, it.y), 12)).length / Math.max(1, texts.length);
+  // A figure drawn by hand beside working of some length gets a room as well (sketch.js).
+  const drawn = !data.length && texts.reduce((n, t) => n + t.lines.length, 0) >= 3 && sketchOf(items.map((it, i) => (texts.some((t) => t.i === i) ? { merged: true } : it)), { sp, bg: (x, y) => bgAt(look, x, y), toScreen, free: (x, y) => areas.some((a) => inside(a, x, y, 14 * k)) });
+  if (drawn) { data.push({ it: drawn, i: Math.min(...drawn.own) }); for (const i of drawn.own) drop.add(i); }
   if (!data.length) {
     if (!texts.length || texts.reduce((n, t) => n + t.lines.length, 0) < 3 || items.some((it) => [...STROKES, "rect", "underline"].includes(it?.type) || (it?.type === "circle" && [...String(it.text ?? "")].length > 3))) return null;
     if (!areas.some((a) => hint(a) === 1)) return null;
@@ -150,7 +190,7 @@ export function layOut(items, { look, sp, words = null, blanks = 0 }) {
     const b = buildBoard([{ type: "text", x: 0, y: 0, text: "x", color: r.it.color }], { s: 1, ox: 0, oy: 0, nx: 1, ny: 1, dpi: k });
     out.texts.push({ x: Math.round(best.at.x * 10) / 10, y: Math.round((best.at.y + r.y) * 10) / 10, lines: r.lines, color: b.texts[0].color, size: Math.round(best.size * 10) / 10, item: r.i, laid: true });
   }
-  data.forEach(({ it, i }, n) => { const d = (it.type === "graph" ? drawChart : drawTrack)(it, best.rooms[n], { item: i, size: best.small, k, paper }); out.paths.push(...d.paths); out.texts.push(...d.texts); });
+  data.forEach(({ it, i }, n) => { const d = DRAW[it.type](it, best.rooms[n], { item: i, size: best.small, k, paper }); out.paths.push(...d.paths); out.texts.push(...d.texts); });
   const used = bounds([...out.paths.flatMap((p) => p.pts), ...out.texts.flatMap(textCorners)]), box = plate ?? { x: used.x - 6, y: used.y - 6, w: used.w + 12, h: used.h + 12 };
   if (plate) for (const q of [...out.paths, ...out.texts]) q.ground = paper;
   // Strokes and points of the same figure drawn by hand as well, in the area the figure took.

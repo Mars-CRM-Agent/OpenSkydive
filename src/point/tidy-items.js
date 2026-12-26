@@ -62,7 +62,9 @@ function penItems(raw) {
   const all = (strokes.every((p) => pair(spot(p))) ? [strokes] : strokes).map((s) => (Array.isArray(s) ? s : s?.points ?? []).map(spot)).filter((s) => s.length > 1 && s.every(pair));
   if (!all.length) return [raw];
   const named = [raw.type, raw.shape, raw.kind].map(kindOf).find((k) => ["underline", "line", "arrow", "rect"].includes(k));
-  return all.map((points) => ({ ...rest, type: (all.length === 1 && named) || "polyline", points }));
+  // Words given with a drawing of several strokes are its caption: on every stroke they made each an underline of print.
+  const { text, label, ...bare } = rest, said = all.length > 2 ? [text ?? label].filter(Boolean) : [];
+  return [...all.map((points) => ({ ...(said.length ? bare : rest), type: (all.length === 1 && named) || "polyline", points })), ...said.map((t) => ({ ...bare, type: "text", text: t, x, y }))];
 }
 
 /** The kind of an item that names none, by what it gives; null when nothing says. */
