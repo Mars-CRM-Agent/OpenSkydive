@@ -3,6 +3,14 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.60](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.60) - 2026-12-26
+
+### Fixed
+
+- Windows: installing OpenSkydive into a folder other than the default one (for example on another drive with `/DIR=`) now works; before, the app could not find its helper and stopped. (#292)
+- When you add new instructions while a task is still running, OpenSkydive no longer reports finished work as failed or ends with "Error: steered". It checks each instruction in order, treats later words as replacing earlier ones, and carries on with your new words in the same task. (#289)
+- Steps that leave nothing visible on screen, such as scrolling or drawing and clearing marks, are now judged correctly, and work done in the wrong document (a new untitled tab) is no longer counted as done.
+
 ## [v0.1.59](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.59) - 2026-12-25
 
 ### What's New
