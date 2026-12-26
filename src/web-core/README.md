@@ -20,7 +20,9 @@ top viewport's CSS pixels. Text clicks wait for a stable, unobscured centre and 
 modal dialogs. A disabled or blocked match throws `ElementBlocked` (code `disabled` or `blocked`).
 A detached or crashed session rejects its pending requests with `TargetEnded`.
 
-Start observation before navigation. The synchronous listener receives `{type: "finished", url,
+Start observation before navigation. Only the current page session is observed. Requests and
+errors from cross-site iframes in separate target sessions are outside its scope.
+The synchronous listener receives `{type: "finished", url,
 method, status}` (including HTTP errors and redirects), `{type: "failed", url, method, error}`
 for transport failures, or `{type: "exception" | "console", text}`. Request status may be absent
 when the browser did not report it. Treat URLs and messages as potentially sensitive.
