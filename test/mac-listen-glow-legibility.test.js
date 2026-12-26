@@ -49,10 +49,24 @@ test("the band follows the glow's brightness: none without glow, the most at ful
 });
 
 test("the listening bar's glow carries the band; the layers mask every glow layer with it", () => {
-  assert.match(effects, /BottomGlow\(shape: shape, level: levels\.last \?\? 0\.12, textBand: Self\.barText\)/);
+  assert.match(effects, /BottomGlow\(shape: shape, level: levels\.last \?\? 0\.12, textBand: ListeningBand\.text\)/);
   assert.match(effects, /options\.textBand = textBand/);
   const layers = app("VoiceGlowKit/VoiceGlowLayers.swift");
   assert.match(layers, /\.clipShape\(RoundedRectangle[^\n]*\n\s*\.mask \{\n\s*if let band = c\.options\.textBand \{\n\s*band\.mask\(need: VoiceGlowTextBand\.need\(f\)/);
   // The onboarding demo bar keeps its glow as it is.
   assert.match(app("OpenSkydive/OnboardingDemoParts.swift"), /BottomGlow\(shape: Capsule\(\), level: levels\.last\)/);
+});
+
+// Liquid Glass lightens over a bright desktop (linear luminance about 0.53 measured over white on the test Air), so the
+// bar also lays a black scrim under its text row: the grey language label (white at about 55%) must reach 4.5:1.
+test("the scrim under the text row keeps even the grey label at 4.5:1 over the lightest glass measured", () => {
+  const scrim = Number(effects.match(/static let scrim = ([\d.]+)/)[1]);
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const srgb = (L) => (L <= 0.0031308 ? 12.92 * L : 1.055 * L ** (1 / 2.4) - 0.055);
+  const g = (1 - scrim * cover((top + bottom) / 2)) * srgb(0.53), lb = lin(g);
+  assert.ok((1.05) / (lb + 0.05) >= 4.5, "white words");
+  assert.ok((lin(0.55 + 0.45 * g) + 0.05) / (lb + 0.05) >= 4.5, "grey label");
+  const view = app("OpenSkydive/HUDView.swift");
+  assert.match(view, /\.background \{ if model\.isListening \{ ListeningScrim\(\) \} \}\n[^\n]*\n\s*\.darkGlass\(in: Capsule\(\)\)/);
+  assert.match(effects, /\.black\.opacity\(ListeningBand\.scrim \* band\.cover\(t \* h\)\)/);
 });

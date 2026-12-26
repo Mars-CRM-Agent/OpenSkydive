@@ -46,8 +46,30 @@ struct BottomGlow<S: Shape>: View {
 struct VoiceGlow<S: Shape>: View {
     var shape: S
     var levels: [CGFloat]
-    var body: some View { BottomGlow(shape: shape, level: levels.last ?? 0.12, textBand: Self.barText) }
+    var body: some View { BottomGlow(shape: shape, level: levels.last ?? 0.12, textBand: ListeningBand.text) }
+}
 
+/// The listening bar's line of text and what keeps it readable (C9).
+enum ListeningBand {
     /// The 17 pt line centred in the 56 pt bar (HUDView.input) runs from about 18 to 38 pt.
-    static var barText: VoiceGlowTextBand { VoiceGlowTextBand(top: 18, bottom: 38, maxDim: 0.9) }
+    static let text = VoiceGlowTextBand(top: 18, bottom: 38, maxDim: 0.9)
+    /// Liquid Glass lightens over a bright desktop (linear luminance about 0.53 over white), where white words reach
+    /// only about 1.8:1 even without the glow. Black at 0.75 under the text row brings the grey language label
+    /// (secondary, white at about 55%) to 5:1 there; the words themselves reach far more.
+    static let scrim = 0.75
+}
+
+/// Listening: a dark band under the bar's line of text, over the glass, shaped like the glow's text band.
+struct ListeningScrim: View {
+    var body: some View {
+        GeometryReader { geo in
+            let h = Double(geo.size.height), band = ListeningBand.text
+            LinearGradient(stops: (0...32).map { i in
+                let t = Double(i) / 32
+                return Gradient.Stop(color: .black.opacity(ListeningBand.scrim * band.cover(t * h)), location: t)
+            }, startPoint: .top, endPoint: .bottom)
+        }
+        .clipShape(Capsule())
+        .allowsHitTesting(false)
+    }
 }

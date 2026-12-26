@@ -42,6 +42,8 @@ struct HUDView: View {
         .padding(.leading, 22)
         .padding(.trailing, 8)
         .frame(width: 560, height: 56)
+        // Over the glass and under the words: the listening line's dark band (ListeningScrim).
+        .background { if model.isListening { ListeningScrim() } }
         // Dark grey liquid glass; light text on it whatever the system appearance.
         .darkGlass(in: Capsule())
         .overlay { if model.isListening { VoiceGlow(shape: Capsule(), levels: model.levels) } }
