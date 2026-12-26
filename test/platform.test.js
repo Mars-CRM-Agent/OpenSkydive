@@ -193,8 +193,12 @@ test("open_app with a file not there yet waits for it, then says to observe the 
   let n = 0;
   await darwin.openApp("Safari", { file: "/tmp/late.html", exists: () => ++n > 2 }, run);
   assert.deepEqual(ran, ["/tmp/late.html"]);
-  await assert.rejects(darwin.openApp("Safari", { file: "/tmp/never.html", exists: () => false }, run),
+  await assert.rejects(darwin.openApp("Safari", { file: "/tmp/never.html", exists: () => false, title: () => null }, run),
     /^Error: open Safari: \/tmp\/never\.html does not exist yet\. If an app was just saving it, observe that app/);
+  assert.equal(ran.length, 1);
+  // The document is open from another folder: said so, in words the missing-file check (agent/missing.js) does not take.
+  await assert.rejects(darwin.openApp("TextEdit", { file: "~/Documents/steer-sb.txt", exists: () => false, title: (n) => (n === "steer-sb.txt" ? "steer-sb.txt" : null) }, run),
+    /^Error: open TextEdit: \S+steer-sb\.txt is not there, but the app already has a window titled "steer-sb\.txt": that document is open/);
   assert.equal(ran.length, 1);
   await darwin.openApp("Safari", { file: "https://example.com/", exists: () => false }, run);
   assert.equal(ran.at(-1), "https://example.com/");

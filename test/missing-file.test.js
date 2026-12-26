@@ -45,3 +45,16 @@ test("verdictNow: DONE, NOT DONE, and nothing to judge", async () => {
   assert.equal(await v.verdictNow(judgeSays("NOT DONE: 没有橙子")), false);
   assert.equal(await new Verifier({ enabled: false }).verdictNow(judgeSays("DONE")), null);
 });
+
+test("a document the app shows from another folder is not a missing file", async () => {
+  const { titleFor } = await import("../src/platform/awaitfile.js");
+  assert.equal(titleFor(["steer-sa.txt", "steer-sb.txt — Edited"], "steer-sb.txt"), "steer-sb.txt — Edited");
+  assert.equal(titleFor(["steer-sa.txt"], "steer-sb.txt"), null);
+  const { awaitFile } = await import("../src/platform/awaitfile.js");
+  const e = await awaitFile("/Users/x/Documents/steer-sb.txt", { ms: 0, exists: () => false, openTitle: () => "steer-sb.txt" }).catch((x) => x);
+  const m = new MissingFiles();
+  m.note("open_app", `error: open TextEdit: ${e.message}`);
+  assert.deepEqual(m.files, []);
+  m.note("open_app", "error: open TextEdit: /Users/x/Documents/QX9.txt does not exist yet. If an app was just saving it");
+  assert.deepEqual(m.files, ["QX9.txt"]);
+});
