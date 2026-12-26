@@ -3,6 +3,7 @@
 // the whole call. Each of those was dropped with a warning while the rest was drawn, so a request to mark and explain
 // ended as a line with no words that the run called done (macOS, 2026-12-25). Everything that has one clear meaning is
 // completed here; what has none is a problem, and a call with problems is sent back whole (board-mark.js).
+import { graphFromValues } from "./hand-drawn.js";
 import { flatItems } from "./board-axes.js";
 import { KINDS } from "./board.js";
 import { dataItem, foldSpans } from "./data-items.js";
@@ -200,7 +201,7 @@ export function tidyItems(args, { said = "", again = false } = {}) {
   // call's own it is a title or a report ("marked and explained"), and that was written on the page too (macOS, 2026-12-26).
   const whole = markOnly(said ?? "") ? "" : words(args?.label);
   if (whole && items.length && ![...items.filter((it) => it.type === "text" || it.type == null), ...notes].some((it) => words(it.text))) notes.push({ type: "text", text: whole, beside: Math.max(0, items.findIndex((it) => it.type !== "text")) });
-  return { items: [...items, ...notes], problems };
+  return { items: graphFromValues([...items, ...notes], said ?? ""), problems };
 }
 
 const bare = (v) => String(v ?? "").toLowerCase().replace(/\\[a-z]+|[^\p{L}\p{N}]/gu, "");

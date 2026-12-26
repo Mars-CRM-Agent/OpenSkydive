@@ -48,6 +48,15 @@ function graphFromPairs(items) {
   return made ? replaced(items, used, at, made) : null;
 }
 
+/** A line of a few small numbers, [[0, -4], [2, 0]], where a graph was asked for is given in its values: in places of the picture it was a speck in the corner (macOS, 2026-12-27). */
+export function graphFromValues(items, said = "") {
+  const ends = (it) => (it?.on === "axes" ? null : it?.type === "polyline" ? it.points : it?.type === "line" ? [it.from, it.to] : null);
+  const lines = items.filter((it) => ends(it)?.length >= 2 && ends(it).every((p) => pair(p) && Math.max(Math.abs(p[0]), Math.abs(p[1])) <= 60));
+  if (!lines.length || !ASKS.test(said) || /受力|力的|\bforces?\b/i.test(said) || items.some((it) => isData(it) || FIGURE.includes(it?.type) || (ends(it) && !lines.includes(it)))) return items;
+  const made = dataItem({ type: "graph", lines: lines.map((l) => ({ points: ends(l), label: l.label ?? l.text, color: l.color })) }).item, at = items.indexOf(lines[0]);
+  return made ? replaced(items, new Set(lines.map((l) => items.indexOf(l))), at, made) : items;
+}
+
 /**
  * Items with a graph drawn by hand as its data, when every corner of its line has its number beside each axis (or lies on
  * the axis). norm: the grid the planner writes on ("live": 0 to 1000 both ways, letters in picture pixels).
@@ -157,7 +166,9 @@ export function drawnByHand(items, { back = false } = {}) {
     const dots = list.filter((it) => (it?.type === "point" || (it?.type === "circle" && !it.text)) && pair([it.x, it.y]) && near([it.x, it.y], s, 14)).length;
     const ticks = segs.filter((t) => t !== s && Math.hypot(t.dx, t.dy) < LONG && (s.dx <= 4 ? t.dy <= 4 : t.dx <= 4) && [t.a, t.b].some((p) => near(p, s, 20))).length;
     const said = list.filter((it) => (it?.type ?? "text") === "text" && /\d/.test(String(it.text ?? "")) && !/\n|\\n/.test(it.text) && pair([it.x, it.y]) && near([it.x, it.y], s, 140)).length;
-    return dots + ticks >= 3 && !(back && said >= 2);
+    // Arrows along the line itself are the stretches of its places: two trains' names stood on each other (macOS, 2026-12-27).
+    const along = segs.filter((t) => t !== s && t.it.type === "arrow" && [t.a, t.b].every((p) => near(p, s, 12)) && Math.hypot(t.dx, t.dy) < Math.hypot(s.dx, s.dy) - 8).length;
+    return dots + ticks + along >= 3 && !(back && said >= 2);
   });
   return rows ? `places along a path are one item of their values, {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}, with no lines, points or coordinates of your own. ${again}` : "";
 }

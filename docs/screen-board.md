@@ -161,6 +161,10 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    not its own two ends. In a figure of forces plain lines from one spot are arrows; arrows without ends go back once, then
    point the way their names say. A label in a sketch keeps off the strokes, and one that wraps keeps a value whole
    ("v=10 m/s"). A sketch grows up to 260 points, an upright track up to the height of its room.
+   Working whose own sums do not hold ("400/10 = 20 m") goes back once with both sides worked out (`sums.js`); only plain
+   numbers are checked, a side with a letter in it is not. A line of a few small numbers where a graph was asked for is that
+   graph, and arrows drawn along a line are asked for as a track. Axis names left out come from the graph's title, from
+   "X changes with Y" in the page's words, or from the units printed with the values (`axis-names.js`).
    A call after a refused one keeps the working of the first when it brings none (`kept-working.js`). The figure's own
    heading, a number the working already gives and a frame drawn round the answer area are left out; the working's
    conclusion is not written a second time unless it has a blank of its own. The edges of windows are no blanks.

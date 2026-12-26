@@ -14,6 +14,7 @@ const SYMBOLS = {
   left: "", right: "", displaystyle: "", text: "", mathrm: "", mathbf: "", operatorname: "", boxed: "",
   lt: "<", gt: ">", "{": "{", "}": "}", "%": "%", "$": "$", "#": "#", "&": "&", "_": "_",
 };
+const ENTITIES = { sup1: "¹", sup2: "²", sup3: "³", minus: "−", divide: "÷", frac14: "¼", frac34: "¾", Delta: "Δ", pi: "π", middot: "·" };
 const PREFIX = new Set(["Delta", "angle", "triangle", "odot", "square", "perp"]);
 const SUP = { 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹", "+": "⁺", "-": "⁻", "−": "⁻", "=": "⁼", "(": "⁽", ")": "⁾",
   n: "ⁿ", i: "ⁱ", x: "ˣ", y: "ʸ", a: "ᵃ", b: "ᵇ", c: "ᶜ", d: "ᵈ", e: "ᵉ", k: "ᵏ", m: "ᵐ", t: "ᵗ", "°": "°", "∘": "°" };
@@ -51,6 +52,7 @@ export function mathText(input) {
   // "\\u00b2" in the JSON is the sign, not the letters u00b2: a whole working stood as such codes (macOS, 2026-12-27).
   let s = String(input ?? "").replace(/\\+u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(Number.parseInt(h, 16)))
     .replace(/&#(?:x([0-9a-f]{2,5})|(\d{2,6}));/gi, (_, h, d) => String.fromCodePoint(h ? Number.parseInt(h, 16) : Number(d))).replace(/&(lt|gt|amp|nbsp|times|deg|sup2);/g, (_, n) => ({ lt: "<", gt: ">", amp: "&", nbsp: " ", times: "×", deg: "°", sup2: "²" })[n]) // signs as a web page writes them (macOS, 2026-12-27)
+    .replace(/&frac12;/g, "½").replace(/&frac(?=\{)/g, "\\frac").replace(/&(sup[123]|minus|divide|frac14|frac34|Delta|pi|middot);/g, (_, n) => ENTITIES[n]).replace(/(?<=\d)\s*[–—-]times;\s*(?=\d)/g, "×") // "10\\u2013times;5"
     .replace(/\\+(?=_)/g, "").replace(/\\{2,}(?=[ \t])/g, "") // "h\\_3", and LaTeX's own line end inside a line
     .replace(/\$+/g, "").replace(/\\\(|\\\)|\\\[|\\\]/g, "");
   // A command escaped twice ("\\\\frac{1}{4}" in the JSON) is still the command, not a backslash and "frac".

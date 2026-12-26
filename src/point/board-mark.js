@@ -29,6 +29,7 @@ import { graphFromAxes, isData } from "./data-items.js";
 import { drawnByHand, figureMissing, forceArrows, graphFromHand, trackFromHand, workingMissing } from "./hand-drawn.js";
 import { layOut, taken, pageRules } from "./lay-out.js";
 import { choiceAnswers, unanswered } from "./choice-answer.js";
+import { wrongSums } from "./sums.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
 export const OCR_WAIT_MS = 3000;
@@ -86,7 +87,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const hand = handGraph(args.items);
   if (hand) return `error: nothing was drawn: ${hand}`;
   const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0 });
-  const open = !byHand && look?.grid && !(mem.refused > 0) ? unanswered(args.items, words, { said: state?.said }) || figureMissing(args.items, state?.said) || workingMissing(args.items, state?.said) : "";
+  const open = !byHand && look?.grid && !(mem.refused > 0) ? unanswered(args.items, words, { said: state?.said }) || figureMissing(args.items, state?.said) || workingMissing(args.items, state?.said) || wrongSums(args.items) : "";
   if (open) { mem.refused = 1; return refuse({ error: `error: nothing was drawn: ${open}` }); }
   if (byHand) { mem.refused = (mem.refused ?? 0) + 1; return refuse({ error: `error: nothing was drawn: ${byHand}` }); }
   const graph = graphNotes(args.items);

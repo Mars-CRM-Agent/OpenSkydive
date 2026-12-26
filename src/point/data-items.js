@@ -64,11 +64,13 @@ function farOf(all, spans, clock = "s") {
   const to = (t) => far[stops.findIndex((q) => q.at === t)].v;
   return { unit: [...units][0], stops: stops.map((q, k) => ({ at: far[k].v, label: mathText(q.label).replace(/^\s*(\d+(?:\.\d+)?)(?=\s*[(（,，:：])/, (m, v) => (Number(v) === q.at ? `${v} ${clock}` : m)) })), spans: spans.map((s) => ({ ...s, from: to(s.from), to: to(s.to) })) };
 }
+// The letter O for a nought before a unit: "t=0s, v=0, O m" had a "0 m" beside it (macOS, 2026-12-27).
+const nought = (l) => l.replace(/(^|[\s,，(（=])[Oo](?=\s*(?:km|cm|mm|m|s|min)(?![\w/]))/g, "$10");
 // A track without a direction goes the way the request says: a fall came with none and lay level (Windows, 2026-12-26).
 const way = (said) => (/上抛|上拋|竖直向上|豎直向上|上升|\b(?:upwards?|rises?|rising)\b/i.test(said) ? "up" : /下落|落体|落體|坠|墜|下降|\b(?:falls?|falling|drops?|dropped|downwards?)\b/i.test(said) ? "down" : "right");
 function track(o, i, first1, request = "") {
   const at = (s) => (s && typeof s === "object" ? num(first(s, ["at", "value", "position", "pos", "x", "y", "s", "h"])) : num(s));
-  const stops = list(first(o, ["stops", "points", "marks", "positions", "ticks"])).map((s) => (Array.isArray(s) ? { at: num(s[0]), label: words(s[1]) } : { at: at(s), label: s && typeof s === "object" ? words(s.label, s.text, s.name) : "" })).filter((s) => s.at != null);
+  const stops = list(first(o, ["stops", "points", "marks", "positions", "ticks"])).map((s) => (Array.isArray(s) ? { at: num(s[0]), label: words(s[1]) } : { at: at(s), label: nought(s && typeof s === "object" ? words(s.label, s.text, s.name) : "") })).filter((s) => s.at != null);
   const spans = list(first(o, ["spans", "segments", "ranges", "intervals"]) ?? (num(o.from) != null && num(o.to) != null && (stops.length < 2 || [o.from, o.to].every((v) => stops.some((q) => q.at === num(v)))) ? { from: o.from, to: o.to, label: o.label } : null)).map((s) => (Array.isArray(s) ? { from: num(s[0]), to: num(s[1]), label: words(s[2]) } : { from: num(first(s, ["from", "start"])), to: num(first(s, ["to", "end"])), label: words(s?.label, s?.text, s?.name) })).filter((s) => s.from != null && s.to != null && s.from !== s.to).slice(0, 6);
   // A fall of one stretch "from 2 to 3" says nowhere how far it is (macOS, 2026-12-27).
   if (first1 && !stops.length && ["down", "up"].includes(DIR[String(o.dir ?? o.direction ?? "").toLowerCase()] ?? way(request)) && !unitOf(o.unit)) return { problem: `item ${i + 1} (track) needs its stops: every place named in the working, {at: its distance or height as a number, label: the time and the value}` };

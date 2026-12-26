@@ -213,6 +213,8 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
     if (bare && it?.type === "point" && !it.text && !it.label) return done.add(i);
     // A line named "7. (1)" over the free area underlines nothing: it ran through the graph (macOS, 2026-12-27).
     if (["underline", "line"].includes(it?.type) && !it.snapped && /^\s*(?:\d{1,2}\s*[.．、]?)?\s*(?:[(（]\s*\d{1,2}\s*[)）])?\s*$/.test(String(it.text ?? "x")) && Array.isArray(it.from)) return done.add(i);
+    // An arrow whose words went to the working says nothing any more: it stood across the question (macOS, 2026-12-27).
+    if (bare && ["arrow", "line"].includes(it?.type) && !it.snapped && texts.some((t) => t.it.beside === i)) return done.add(i);
     // A frame drawn round the answer area ran through the graph that was set in it (macOS, 2026-12-27).
     if (bare && ["polyline", "rect"].includes(it?.type) && !it.text && through(it, toScreen, used)) return done.add(i);
     if (!STROKES.includes(it?.type) || it.text || it.on === "axes") return;
