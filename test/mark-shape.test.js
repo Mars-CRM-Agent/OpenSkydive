@@ -105,6 +105,8 @@ test("an arrow to a thing comes from beside it, not across it; one that does alr
   // The tip in the middle of the balloon stops at its edge; one drawn from the balloon outwards is turned round.
   const deep = arrow({ type: "arrow", from: [200, 200], to: [335, 200] });
   assert.ok(deep.to[0] > 290 && deep.to[0] < 301 && deep.from[0] === 200, JSON.stringify(deep));
+  const named = arrow({ type: "arrow", from: [200, 200], to: [335, 200], text: "红色气球" }, { words: [{ tokens: [["别的内容", 20, 20, 80, 16]] }] });
+  assert.deepEqual(named.to, deep.to, "words that are not on the page do not keep the tip inside");
   const out = { type: "arrow", from: [340, 149], to: [290, 149] }, turned = arrow(out);
   assert.ok(Math.hypot(turned.to[0] - 340, turned.to[1] - 200) < Math.hypot(turned.from[0] - 340, turned.from[1] - 200) && !on(turned.from), JSON.stringify(turned));
   assert.deepEqual(arrow(out, { said: "在屏幕上画个箭头，从红色气球指向左边" }), out);

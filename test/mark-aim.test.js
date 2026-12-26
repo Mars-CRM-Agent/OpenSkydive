@@ -182,6 +182,14 @@ test("a label that only says how a thing is marked is not written on the page", 
   assert.equal(of("标注的重点").filter((it) => it.type === "text").length, 1);
 });
 
+test("a note that comes without words gets the user's own, or goes back", () => {
+  const items = [{ type: "text", x: 598, y: 220 }], of = (said, o = {}) => tidyItems({ items: [{ ...items[0], ...o }] }, { said });
+  assert.equal(of("在屏幕上给那句话旁边标注几个字，这里要注意。").items[0].text, "这里要注意");
+  assert.equal(of("", { label: "note this" }).items[0].text, "note this");
+  assert.equal(of("", { text: 42 }).items[0].text, 42);
+  assert.match(of("把答案写在屏幕上", { text: " " }).problems[0], /item 1 \(text\) has no text/);
+});
+
 test("the call's label is written when words were asked for, not when only a mark was", () => {
   const of = (said) => tidyItems({ items: [{ type: "arrow", from: [1, 2], to: [30, 40] }], label: "指向消息的箭头" }, { said }).items.filter((it) => it.type === "text").length;
   for (const said of ["在屏幕上画个箭头，指向那条消息。", "在屏幕上给第二行代码下面画一条线。", "把标题框出来", "underline the title"]) assert.equal(of(said), 0, said);

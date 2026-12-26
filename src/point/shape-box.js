@@ -102,12 +102,15 @@ export function aroundShapes(items, { look, words, said, own: bars = [], toX = (
   };
   const strokes = items.filter((it) => ["line", "underline", "rect", "circle", "arrow", "polyline"].includes(it?.type)), under = askedKind(said) === "underline" && strokes.length === 1 && ["line", "underline"].includes(strokes[0].type) && strokes[0].on !== "axes" && strokes[0].text == null && !strokes[0].snapped && Array.isArray(strokes[0].from) && Array.isArray(strokes[0].to) ? strokes[0] : null;
   const alone = items.length === 1 && items[0]?.note === true ? items[0] : null;
+  // Words that name the thing and are not on the page ("the red balloon") say nothing about print: that arrow's tip stayed
+  // in the middle of the balloon (macOS, 2026-12-26).
+  const printed = (it) => it.text != null && (!words || findText(words.filter((l) => l.tokens?.length), it.text).length > 0);
   return items.flatMap((it) => {
     if (it === under) return underShape(it);
     if (it === alone && fin(it.x) && fin(it.y)) return besideShape(it);
-    if (it?.type === "arrow" && it.on !== "axes" && it.text == null && !it.snapped && [it.from, it.to].every((p) => Array.isArray(p) && p.every(fin))) return toShape(it);
+    if (it?.type === "arrow" && it.on !== "axes" && !it.snapped && !printed(it) && [it.from, it.to].every((p) => Array.isArray(p) && p.every(fin))) return toShape(it);
     if (!["rect", "circle"].includes(it?.type) || it.on === "axes" || !fin(it.x) || !fin(it.y)) return it;
-    if (it.text && words && findText(words.filter((l) => l.tokens?.length), it.text).length) return it;
+    if (it.text && words && printed(it)) return it;
     // Radii are in the items' x units both ways (board.js); half a height (boxed) is in y units.
     const ring = it.type === "circle", rx = it.rx ?? it.r, ry = it.ry ?? it.r, vert = it.boxed ? fromY : fromX;
     const own = ring ? (rx > 0 && ry > 0 ? { x: fromX(it.x - rx), y: fromY(it.y) - vert(ry), w: fromX(2 * rx), h: vert(2 * ry) } : null) : it.w > 0 && it.h > 0 ? { x: fromX(it.x), y: fromY(it.y), w: fromX(it.w), h: fromY(it.h) } : null;

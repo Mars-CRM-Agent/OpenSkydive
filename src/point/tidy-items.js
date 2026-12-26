@@ -6,6 +6,7 @@
 import { flatItems } from "./board-axes.js";
 import { KINDS } from "./board.js";
 import { EXPLAIN } from "./page-mark.js";
+import { givenWords } from "./quoted.js";
 
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
@@ -151,6 +152,12 @@ export function tidyItems(args, { said = "" } = {}) {
     if (named != null && !kindOf(named) && !geometry && it.text == null) return problems.push(`item ${i + 1}: unknown type "${String(named).slice(0, 20)}" (use ${KINDS.join(", ")})`);
     if (!kind && it.text == null) return problems.push(`item ${i + 1} has no type`);
     if (kind) it.type = kind;
+    // A note without words was drawn as nothing and the run said it was written (macOS, 2026-12-26): the words the user gave.
+    if (it.type === "text" && !String(it.text ?? "").trim()) {
+      const { label, ...rest } = it, text = words(label) || givenWords(said ?? "");
+      if (!text) return problems.push(`item ${i + 1} (text) has no text`);
+      it = { ...rest, text };
+    }
     // A curve whose points are all one spot draws nothing: the axes stood alone and the run said the graph was done (macOS, 2026-12-26).
     if (it.type === "polyline" && Array.isArray(it.points) && it.points.length > 1 && it.points.every((p) => pair(p) && p[0] === it.points[0][0] && p[1] === it.points[0][1])) return problems.push(`item ${i + 1} (polyline): all its points are the same spot, give the points of the whole line`);
     // A stroke through two points, or more on one level row in one direction, is a line, and finds its print as one (snap-marks.js).
