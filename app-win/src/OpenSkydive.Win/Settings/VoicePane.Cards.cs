@@ -41,11 +41,14 @@ internal sealed partial class VoicePane
         Button? save = null;
         save = WindowChrome.MakeMacButton(Loc.T("Voice_Save"), () =>
         {
-            DoubaoToken.Save(token.Password, prefs.DoubaoAppId);
-            token.Password = "";
+            if (!DoubaoSaveForm.CanSave(token.Password)) return;
+            var written = DoubaoToken.Save(token.Password, prefs.DoubaoAppId);
+            // A refused key stays in the field, so Save can be tried again.
+            if (written) token.Password = "";
+            card.SetError(DoubaoSaveForm.ErrorKey(!written) is { } failed ? Loc.T(failed) : null);
             saved = DoubaoToken.IsReady(prefs.DoubaoAppId);
             card.Engine = saved ? "doubao" : null;
-            if (saved) { open = false; prefs.SpeechEngine = "doubao"; prefs.Save(); }
+            if (written && saved) { open = false; prefs.SpeechEngine = "doubao"; prefs.Save(); }
             Sync();
         });
         tokenRow.Children.Add(token);
@@ -68,11 +71,17 @@ internal sealed partial class VoicePane
             gearLabel.Text = Loc.T(saved ? "Voice_Settings" : "Voice_SetUp");
             note.Text = Loc.T(saved ? "Voice_DoubaoSaved" : "Voice_DoubaoHelp");
             form.Visibility = open || (!saved && prefs.SpeechEngine == "doubao") ? Visibility.Visible : Visibility.Collapsed;
-            if (save is not null) save.IsEnabled = true;
+            SyncSave();
             card.Sync();
         }
-        token.PasswordChanged += (_, _) => { if (save is not null) save.Opacity = token.Password.Trim().Length > 0 ? 1.0 : 0.42; };
-        save.Opacity = 0.42;
+        // Save is off, and dimmed as before, until the key field holds a key (issue #268; macOS disables it the same way).
+        void SyncSave()
+        {
+            if (save is null) return;
+            save.IsEnabled = DoubaoSaveForm.CanSave(token.Password);
+            save.Opacity = save.IsEnabled ? 1.0 : 0.42;
+        }
+        token.PasswordChanged += (_, _) => SyncSave();
         appId.TextChanged += (_, _) => { saved = DoubaoToken.IsReady(prefs.DoubaoAppId); card.Engine = saved ? "doubao" : null; Sync(); };
         Sync();
         return card;

@@ -35,11 +35,14 @@ public static class DoubaoToken
         catch { return null; }
     }
 
-    public static void Save(string token, string appId)
+    /// <summary>Saves the key; false (and a line in the log) when there is none or Credential Manager refuses it.</summary>
+    public static bool Save(string token, string appId)
     {
-        if (string.IsNullOrWhiteSpace(token)) return;
-        try { new PasswordVault().Add(new PasswordCredential(Resource, AccountKey(appId), token.Trim())); } catch { }
+        if (string.IsNullOrWhiteSpace(token)) return false;
+        var ok = CredentialWrite.Try("doubao", () => new PasswordVault().Add(new PasswordCredential(Resource, AccountKey(appId), token.Trim())),
+            line => CrashLog.Write(line, null));
         ready.Clear();
+        return ok;
     }
 
     /// <summary>Saved credentials (new-console API Key with blank/non-numeric App ID, or legacy App ID + Access Token), else null.</summary>
