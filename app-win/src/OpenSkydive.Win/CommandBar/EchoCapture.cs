@@ -1,0 +1,214 @@
+using System.Runtime.InteropServices;
+using OpenSkydive.Win.Shell;
+using static OpenSkydive.CommandBar.EchoCaptureInterop;
+using static OpenSkydive.CommandBar.WasapiInterop;
+
+namespace OpenSkydive.CommandBar;
+
+/// <summary>
+/// Microphone capture with the system's echo cancellation: the Windows Voice Capture DSP in source mode reads the
+/// default microphone and the default speakers' output itself and returns the microphone with that output taken out,
+/// as 16 kHz mono 16-bit PCM. Without it the microphone heard the computer's own voice from the speakers and only
+/// the word filter kept it from coming back as a task (a Windows user, 2026-12-26: "开开声音麦克风也会听到就直接把ai说
+/// 的话又输入进去了"). <see cref="Wanted"/> says when to use it; any failure falls back to plain capture (MicCapture).
+/// Other apps are not ducked: the session opts out of the communications ducking Windows applies by default.
+/// </summary>
+public sealed class EchoCapture : IDisposable
+{
+    const int SampleRate = 16000;
+    Thread? worker;
+    volatile bool running;
+
+    /// <summary>
+    /// Spoken feedback is on and plays from speakers (not headphones or a headset), and the user did not turn it off
+    /// with OPENSKYDIVE_ECHO_CANCEL=0 (=1 forces it, for checks).
+    /// </summary>
+    public static bool Wanted()
+    {
+        switch (Environment.GetEnvironmentVariable("OPENSKYDIVE_ECHO_CANCEL"))
+        {
+            case "0": return false;
+            case "1": return true;
+        }
+        return AppPrefs.Shared.SpeakReplies && !OutputIsPrivate();
+    }
+
+    /// <summary>The default output endpoint is headphones or a headset (wired or Bluetooth).</summary>
+    public static bool OutputIsPrivate()
+    {
+        IMMDeviceEnumerator? e = null;
+        IMMDevice? dev = null;
+        try
+        {
+            e = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+            if (e.GetDefaultAudioEndpoint(eRender, eConsole, out dev) != 0 || dev is null) return false;
+            if (dev.OpenPropertyStore(0, out var raw) != 0 || raw == 0) return false;
+            var store = (IPropertyStore)Marshal.GetObjectForIUnknown(raw);
+            Marshal.Release(raw);
+            var key = new PROPERTYKEY { fmtid = PKEY_FormFactor, pid = 0 };
+            var ok = store.GetValue(ref key, out var v) == 0 && (v.uintVal == 3 || v.uintVal == 5);
+            Release(store);
+            return ok;
+        }
+        catch { return false; }
+        finally { Release(dev); Release(e); }
+    }
+
+    /// <summary>Starts capture; null on success, else why it could not (the caller falls back).</summary>
+    public string? Start(Action<byte[]> onPcm, Action<double> onLevel)
+    {
+        Stop();
+        string? error = null;
+        var ready = new ManualResetEventSlim(false);
+        running = true;
+        worker = new Thread(() => Run(onPcm, onLevel, ready, ref error)) { IsBackground = true, Name = "OpenSkydive.EchoCapture" };
+        worker.SetApartmentState(ApartmentState.MTA);
+        worker.Start();
+        if (!ready.Wait(TimeSpan.FromSeconds(3))) { Stop(); return "echo cancellation timed out"; }
+        if (error is not null) Stop();
+        return error;
+    }
+
+    void Run(Action<byte[]> onPcm, Action<double> onLevel, ManualResetEventSlim ready, ref string? error)
+    {
+        object? dsp = null;
+        MediaBuffer? buffer = null;
+        nint bufferUnk = 0, format = 0;
+        try
+        {
+            OptOutOfDucking();
+            dsp = Activator.CreateInstance(Type.GetTypeFromCLSID(CLSID_CWMAudioAEC)!);
+            var props = (IPropertyStore)dsp!;
+            Set(props, PID_SYSTEM_MODE, PROPVARIANT.I4(SINGLE_CHANNEL_AEC));
+            Set(props, PID_DMO_SOURCE_MODE, PROPVARIANT.Bool(true));
+            if (DefaultIndexes() is int indexes) Set(props, PID_DEVICE_INDEXES, PROPVARIANT.I4(indexes));
+
+            var media = (IMediaObject)dsp;
+            var wf = new WAVEFORMATEX { wFormatTag = 1, nChannels = 1, nSamplesPerSec = SampleRate, wBitsPerSample = 16, nBlockAlign = 2, nAvgBytesPerSec = SampleRate * 2 };
+            format = Marshal.AllocCoTaskMem(Marshal.SizeOf<WAVEFORMATEX>());
+            Marshal.StructureToPtr(wf, format, false);
+            var type = new DMO_MEDIA_TYPE { majortype = MEDIATYPE_Audio, subtype = MEDIASUBTYPE_PCM, bFixedSizeSamples = 1, lSampleSize = 2, formattype = FORMAT_WaveFormatEx, cbFormat = (uint)Marshal.SizeOf<WAVEFORMATEX>(), pbFormat = format };
+            Check(media.SetOutputType(0, ref type, 0), "output type");
+            Check(media.AllocateStreamingResources(), "start");
+
+            buffer = new MediaBuffer(SampleRate * 2); // one second
+            bufferUnk = Marshal.GetComInterfaceForObject(buffer, typeof(IMediaBuffer));
+            var outputs = new DMO_OUTPUT_DATA_BUFFER[1];
+            var started = DateTime.UtcNow;
+            var first = true;
+            ready.Set();
+            var chunk = new List<byte>(SampleRate / 5);
+            while (running)
+            {
+                do
+                {
+                    buffer.Length = 0;
+                    outputs[0] = new DMO_OUTPUT_DATA_BUFFER { pBuffer = bufferUnk };
+                    var hr = media.ProcessOutput(0, 1, outputs, out _);
+                    if (hr < 0) throw new COMException("echo cancellation stopped", hr);
+                    if (buffer.Length == 0) break;
+                    var bytes = new byte[buffer.Length];
+                    Marshal.Copy(buffer.Data, bytes, 0, bytes.Length);
+                    chunk.AddRange(bytes);
+                    if (first) { first = false; CrashLog.Write($"voice: echo-cancelled capture first audio after {(DateTime.UtcNow - started).TotalMilliseconds:F0} ms", null); }
+                } while ((outputs[0].dwStatus & DMO_OUTPUT_DATA_BUFFERF_INCOMPLETE) != 0 && running);
+                if (chunk.Count >= SampleRate / 10 * 2) // 100 ms, as the plain capture delivers
+                {
+                    var pcm = chunk.ToArray();
+                    chunk.Clear();
+                    onPcm(pcm);
+                    onLevel(MicCapture.ComputeRms(pcm));
+                }
+                Thread.Sleep(10);
+            }
+            media.FreeStreamingResources();
+        }
+        catch (Exception ex)
+        {
+            error ??= $"echo cancellation unavailable ({ex.Message}, 0x{ex.HResult:X8})";
+            ready.Set();
+        }
+        finally
+        {
+            if (bufferUnk != 0) Marshal.Release(bufferUnk);
+            buffer?.Dispose();
+            if (format != 0) Marshal.FreeCoTaskMem(format);
+            Release(dsp);
+        }
+    }
+
+    static void Set(IPropertyStore props, uint pid, PROPVARIANT value)
+    {
+        var key = new PROPERTYKEY { fmtid = MFPKEY_WMAAECMA, pid = pid };
+        Check(props.SetValue(ref key, ref value), $"property {pid}");
+    }
+
+    static void Check(int hr, string step) { if (hr < 0) throw new COMException(step, hr); }
+
+    /// <summary>The DSP's device indexes (render in the high word, capture in the low) of the default endpoints.</summary>
+    static int? DefaultIndexes()
+    {
+        static int? IndexOf(IMMDeviceEnumerator e, int flow)
+        {
+            IMMDevice? def = null;
+            IMMDeviceCollection? all = null;
+            try
+            {
+                if (e.GetDefaultAudioEndpoint(flow, eConsole, out def) != 0 || def is null || def.GetId(out var id) != 0) return null;
+                if (e.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, out all) != 0 || all is null || all.GetCount(out var n) != 0) return null;
+                for (uint i = 0; i < n; i++)
+                {
+                    if (all.Item(i, out var d) != 0 || d is null) continue;
+                    var same = d.GetId(out var other) == 0 && other == id;
+                    Release(d);
+                    if (same) return (int)i;
+                }
+                return null;
+            }
+            finally { Release(all); Release(def); }
+        }
+        IMMDeviceEnumerator? e = null;
+        try
+        {
+            e = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+            return IndexOf(e, eRender) is int r && IndexOf(e, eCapture) is int c ? (r << 16) | c : null;
+        }
+        catch { return null; }
+        finally { Release(e); }
+    }
+
+    /// <summary>Windows lowers other apps while a communications stream runs; this app's sessions say not to.</summary>
+    static void OptOutOfDucking()
+    {
+        IMMDeviceEnumerator? e = null;
+        try
+        {
+            e = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+            foreach (var flow in new[] { eCapture, eRender })
+            {
+                if (e.GetDefaultAudioEndpoint(flow, eConsole, out var dev) != 0 || dev is null) continue;
+                var iid = IID_IAudioSessionManager;
+                if (dev.Activate(ref iid, CLSCTX_ALL, 0, out var mgr) == 0 && mgr is IAudioSessionManager m
+                    && m.GetAudioSessionControl(0, 0, out var ctl) == 0 && ctl is IAudioSessionControl2 c2)
+                {
+                    c2.SetDuckingPreference(1);
+                    Release(c2);
+                }
+                Release(mgr);
+                Release(dev);
+            }
+        }
+        catch (Exception ex) { CrashLog.Write($"voice: ducking opt-out failed (0x{ex.HResult:X8})", null); }
+        finally { Release(e); }
+    }
+
+    public void Stop()
+    {
+        running = false;
+        var t = worker;
+        worker = null;
+        if (t is not null && t != Thread.CurrentThread) t.Join(TimeSpan.FromSeconds(2));
+    }
+
+    public void Dispose() => Stop();
+}

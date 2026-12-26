@@ -38,6 +38,7 @@ final class SpeechInput {
     /// Seconds of quiet after a finished sentence that deliver the joined segments (VoicePause).
     private var basePause = VoicePause.standard
     var sound = SoundGate()
+    private(set) var wordsOnset = Date.distantPast // when the latest new words' sound began (echo-reply timing)
     private var silentWatch = SilentSpeechWatch()
     private var segment = ""
     /// When the recognizer last reported new words: a pause is measured from here, not from a finalization.
@@ -47,6 +48,7 @@ final class SpeechInput {
     private var lastActivity = Date()
     /// When the microphone last delivered a buffer (nil: no microphone, e.g. a scripted take).
     private var lastAudio: Date?
+    var startedAt: Date? // start() until the first microphone buffer is logged (listening start latency)
     private var generation = 0
     private var silenceTimer: Timer?
     private var finalTimer: Timer?
@@ -71,14 +73,13 @@ final class SpeechInput {
         joinsSegments = false
         endpointed = false
         basePause = continuous ? VoicePause.clamp(pause) : 1.6 // a single take (push-to-talk, onboarding) keeps 1.6 s
-        sound = SoundGate()
+        sound = SoundGate(); wordsOnset = .distantPast
         silentWatch.reset(enabled: false)
         keepsOpen = false
         segment = ""
         cutSent = false
-        lastChange = Date()
-        lastActivity = Date()
-        lastAudio = nil
+        lastChange = Date(); lastActivity = Date()
+        lastAudio = nil; startedAt = Date()
         generation += 1
         let take = generation
         // Recognizer callbacks come from background queues; each hops to the main actor for this take only.
@@ -165,7 +166,7 @@ final class SpeechInput {
                 end(error: String(ui: "No microphone is available on this Mac"))
                 return
             }
-            let input = Self.echoCancelled(engine, keepsOpen) // realtime audio: the planner's voice must not hear itself
+            let input = Self.echoCancelled(engine, EchoRoute.wanted(live: keepsOpen)) // the computer's voice must not come back (EchoRoute)
             let hwFormat = input.inputFormat(forBus: 0)
             let format = input.outputFormat(forBus: 0)
             guard hwFormat.sampleRate > 0, hwFormat.channelCount > 0,
@@ -177,7 +178,7 @@ final class SpeechInput {
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { tapped, _ in
                 let buffer = InputChannels.loudest(tapped); sink(buffer) // a mic on input 2+ of an interface (#206)
                 level(Self.rms(buffer))
-                onMain { $0.lastAudio = Date() }()
+                onMain { $0.lastAudio = Date(); $0.logFirstAudio() }()
             }
             tapInstalled = true
             lastAudio = Date()
@@ -196,7 +197,7 @@ final class SpeechInput {
     private func heard(partial: String, onPartial: (String) -> Void) {
         if !partial.isEmpty { silentWatch.noteWords() }
         // A partial emptied after a finalization is no new word: the pause still counts from the last one.
-        if partial != segment, !partial.isEmpty { lastWords = Date() }
+        if partial != segment, !partial.isEmpty { lastWords = Date(); wordsOnset = sound.burst }
         segment = partial
         let display = streamingUtterances ? partial : Self.join(committed + (partial.isEmpty ? [] : [partial]))
         guard display != latest else { return }
@@ -207,7 +208,7 @@ final class SpeechInput {
     }
 
     private func heard(utterance: String, onPartial: (String) -> Void, onUtterance: (String) -> Void) {
-        if !utterance.isEmpty { silentWatch.noteWords() }
+        if !utterance.isEmpty { silentWatch.noteWords(); wordsOnset = sound.burst }
         lastActivity = Date()
         cutSent = false
         if streamingUtterances {

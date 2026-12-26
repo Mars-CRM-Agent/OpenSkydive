@@ -32,17 +32,29 @@ extension SpeechInput {
         return await AVCaptureDevice.requestAccess(for: .audio)
     }
 
-    /// The engine's input node, with the system's voice processing (echo cancellation) on for realtime audio, where the
-    /// microphone goes straight into the live session whose voice plays from the speakers (SpeechOutput): without
-    /// it the planner hears itself and interrupts its own answer. Measured 2026-12-22 on Studio Display speakers:
-    /// the voice reached the microphone at -38 dBFS, -58 dBFS with voice processing. Off for every other engine.
+    /// The engine's input node, with the system's voice processing (echo cancellation) on when EchoRoute wants it: the
+    /// computer's voice plays from the speakers (SpeechOutput) and must not come back through the microphone, as the
+    /// planner's next instruction in realtime audio or as a new task with a recognizer. Measured 2026-12-22 on Studio
+    /// Display speakers: the voice reached the microphone at -38 dBFS, -58 dBFS with voice processing. Other apps'
+    /// sound is ducked as little as the system allows (voice processing lowers it by default).
     static func echoCancelled(_ engine: AVAudioEngine, _ on: Bool) -> AVAudioInputNode {
         let input = engine.inputNode
         if input.isVoiceProcessingEnabled != on {
             if engine.isRunning { engine.stop() }
             do { try input.setVoiceProcessingEnabled(on) } catch { NSLog("OpenSkydive: voice processing \(on) failed: \(error)") }
+            note("voice processing \(on ? "on" : "off")")
+        }
+        if on, #available(macOS 14, *) {
+            input.voiceProcessingOtherAudioDuckingConfiguration = AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)
         }
         return input
+    }
+
+    /// The first microphone buffer of a take: how long after start() it came, in the voice log (EchoRoute's cost).
+    func logFirstAudio() {
+        guard let started = startedAt else { return }
+        startedAt = nil
+        Self.note(String(format: "first audio after %.0f ms", Date().timeIntervalSince(started) * 1000))
     }
 
     nonisolated static func rms(_ buffer: AVAudioPCMBuffer) -> CGFloat {
