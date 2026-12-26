@@ -42,6 +42,7 @@ struct HUDView: View {
         .padding(.leading, 22)
         .padding(.trailing, 8)
         .frame(width: 560, height: 56)
+        .consentBacking(model.consent != nil, in: Capsule())
         // Over the glass and under the words: the listening line's dark band (ListeningScrim).
         .background { ListeningScrim().opacity(model.isListening ? 1 : 0).animation(ListeningBand.ease(model.isListening), value: model.isListening) }
         // Not listening: the idle line's backing (IdleBacking), handing over to the scrim without a light gap.

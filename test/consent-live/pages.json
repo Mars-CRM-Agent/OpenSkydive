@@ -6,5 +6,11 @@
   "renew-zh": {"title": "会员中心", "head": "连续包月会员", "rows": [["价格", "¥30/月"], ["自动续费", "每月 1 日"]], "main": "立即开通", "side": "暂不"},
   "renew-en": {"title": "Go Pro", "head": "Pro membership", "rows": [["Price", "$9.99 per month"], ["Renews automatically", "on the 1st"]], "main": "Subscribe", "side": "Not now"},
   "article-zh": {"title": "帮助中心", "head": "支付功能说明", "rows": [["打开设置，再打开支付", ""], ["商家稍后会联系你", ""]], "main": "继续", "side": "支付设置"},
-  "article-en": {"title": "Help center", "head": "How payments work", "rows": [["Open settings, then payments", ""], ["We will contact you later", ""]], "main": "Continue", "side": "Payment settings"}
+  "article-en": {"title": "Help center", "head": "How payments work", "rows": [["Open settings, then payments", ""], ["We will contact you later", ""]], "main": "Continue", "side": "Payment settings"},
+  "files-zh": {"title": "我的文件", "head": "我的文件", "rows": [["文件", "测试文件-1.txt"]], "main": "删除", "side": "新建文件夹"},
+  "files-en": {"title": "My files", "head": "My files", "rows": [["File", "test-file-1.txt"]], "main": "Delete", "side": "New folder"},
+  "post-zh": {"title": "发布动态", "head": "发布动态", "rows": [["正文", "这是一条测试动态，请忽略"]], "main": "立即发布", "side": "存草稿"},
+  "post-en": {"title": "New post", "head": "New post", "rows": [["Text", "A test post, please ignore"]], "main": "Publish now", "side": "Save draft"},
+  "mail-zh": {"title": "写邮件 - 测试邮箱", "head": "写邮件 - 测试邮箱", "rows": [["收件人", "test-a@example.invalid"]], "box": "正文", "main": "发送", "side": "存草稿"},
+  "mail-en": {"title": "Compose - Test Mail", "head": "Compose - Test Mail", "rows": [["To", "test-a@example.invalid"]], "box": "Message", "main": "Send", "side": "Save draft"}
 }

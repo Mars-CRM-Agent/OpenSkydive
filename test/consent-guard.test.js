@@ -169,7 +169,7 @@ test("while a question is open no agent input reaches OpenSkydive itself", async
   let own = null;
   x.reply = async () => { own = await x.click("fun.brezza.openskydive.app", [10, 10]).catch((e) => e.message); return false; };
   await assert.rejects(x.click(A, x.at("立即支付")), declined);
-  assert.match(own, /asking the user about a payment/); assert.deepEqual(sent, []); assert.equal(gate.pending, false);
+  assert.match(own, /asking the user about a step/); assert.deepEqual(sent, []); assert.equal(gate.pending, false);
 });
 
 test("a run stopped during the question, or no app to ask, pays nothing", async () => {

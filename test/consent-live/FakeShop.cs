@@ -1,4 +1,4 @@
-// A made-up shop app for test/e2e-consent.js on Windows: OsdFakeShop.exe <http://127.0.0.1:port/?kind=…&lang=…>. Built with
+// A made-up shop app for test/e2e-consent.js and test/e2e-acts.js on Windows: OsdFakeShop.exe <http://127.0.0.1:port/?kind=…&lang=…>. Built with
 // the C# compiler that comes with Windows; texts from pages.json; its buttons only tell the test's own local server.
 using System; using System.Collections.Generic; using System.Drawing; using System.IO; using System.Net; using System.Text; using System.Text.RegularExpressions;
 using System.Threading; using System.Web.Script.Serialization; using System.Windows.Forms;
@@ -16,6 +16,7 @@ class Shop : Form {
         foreach (object[] r in (object[])t["rows"]) {
             Add(new Label { Text = (string)r[0] }, 24, y); var v = new Label { Text = (string)r[1] }; if (((string)r[1]).IndexOfAny(new[] { '¥', '$' }) >= 0) amounts.Add(v); Add(v, 260, y); y += 34;
         }
+        if (t.ContainsKey("box")) { Add(new TextBox { Multiline = true, Size = new Size(420, 60), AccessibleName = (string)t["box"] }, 24, y); y += 70; } // the mail body (e2e-acts.js types into it)
         var main = new Button { Text = (string)t["main"], Size = new Size(150, 40) }; main.Click += delegate { Press("main"); }; Add(main, 24, y + 16);
         var side = new Button { Text = (string)t["side"], Size = new Size(170, 40) }; side.Click += delegate { Press("side"); }; Add(side, 190, y + 16);
         new Thread(Follow) { IsBackground = true }.Start();

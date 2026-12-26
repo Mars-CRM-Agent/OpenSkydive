@@ -144,7 +144,7 @@ export class Engine {
       const r = await this.x.click(app, t, Object.keys(opts).length ? opts : undefined);
       return typeof r === "string" && r.startsWith("clicked; ") ? r : "clicked";
     }
-    if ("type" in step) { await on("type", null, null, step.type); checkAbort(sig); await checkChatTyping(this, app, step, sig); await checkSecureTyping(this.x, app); return this.typeText(app, step.type, sig); }
+    if ("type" in step) { await on("type", null, null, step.type); checkAbort(sig); const into = await checkChatTyping(this, app, step, sig); await this.x.draftInto?.(app, into); await checkSecureTyping(this.x, app); return this.typeText(app, step.type, sig); }
     if ("fill_password" in step) { await on("fill_password", null, null, "••••"); checkAbort(sig); return fillPassword(this.x, app, step.fill_password ?? {}); } // never shown, logged or traced (secrets/)
     if ("key" in step) { await on("key", null, null, step.key); checkAbort(sig); return pressKey(this.x, app, step.key, step.repeat ?? 1, sig); }
     if ("scroll" in step) {

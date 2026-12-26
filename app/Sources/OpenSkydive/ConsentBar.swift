@@ -31,6 +31,9 @@ struct ConsentNotice: View {
 /// the row; Decline keeps the bar's dark glass. Neither has a key equivalent: Return and Esc never agree.
 struct ConsentButtons: View {
     let answer: (Bool) -> Void
+    /// A faint inner edge on Agree, so the white capsule still shows its shape over a white window; over a wallpaper
+    /// it is barely seen. Drawn inside the capsule, so the size does not change (founder 2026-12-25).
+    static let agreeEdge = Color.black.opacity(0.16)
 
     var body: some View {
         HStack(spacing: Pill.gap) {
@@ -38,18 +41,20 @@ struct ConsentButtons: View {
                 label("checkmark", "Agree")
                     .foregroundStyle(Color.black.opacity(0.88))
                     .background(Capsule().fill(.white))
+                    .overlay(Capsule().strokeBorder(Self.agreeEdge, lineWidth: 1))
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .help("Allow this one payment")
+            .help("Allow this one action")
             .accessibilityIdentifier("consentAgree")
             Button { answer(false) } label: {
                 label("xmark", "Decline")
                     .contentShape(Capsule())
+                    .consentBacking(true, in: Capsule())
                     .darkGlass(in: Capsule())
             }
             .buttonStyle(.plain)
-            .help("Do not pay, and stop the task")
+            .help("Do not do it, and stop the task")
             .accessibilityIdentifier("consentDecline")
         }
         .frame(maxWidth: .infinity)
@@ -64,5 +69,14 @@ struct ConsentButtons: View {
         .padding(.horizontal, Pill.inset)
         .frame(maxWidth: .infinity)
         .frame(height: Pill.height)
+    }
+}
+
+extension View {
+    /// Over a light wallpaper or a white window the bar's glass turns pale (in the dark appearance too), and white text
+    /// on it falls to about 1.8:1. While a question waits, the question line and Decline get a dark fill over the glass,
+    /// so a payment or deletion question reads at well over 4.5:1 whatever is behind it. Other states keep the glass.
+    func consentBacking<S: Shape>(_ on: Bool, in shape: S) -> some View {
+        background { if on { shape.fill(Color(white: 0.16, opacity: 0.86)) } }
     }
 }

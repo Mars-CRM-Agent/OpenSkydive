@@ -1037,8 +1037,8 @@
 /* Payment question in the command bar (ConsentBar) */
 "Agree" = "同意";
 "Decline" = "拒絕";
-"Allow this one payment" = "只放行這一次付款";
-"Do not pay, and stop the task" = "不付款，並停下任務";
+"Allow this one action" = "只放行這一次";
+"Do not do it, and stop the task" = "不做這一步，並停下任務";
 "Pay ¥99 to Blue Hill Coffee. Do you agree?" = "要付款 99 元給藍山咖啡，同意嗎？";
 /* Onboarding: one example, then the user's own task; the launcher stands out; Accessibility stands out (2026-12-24) */
 "Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it." = "先看它做一次：10–20 秒內會打開計算機算出結果，期間不用停。";
