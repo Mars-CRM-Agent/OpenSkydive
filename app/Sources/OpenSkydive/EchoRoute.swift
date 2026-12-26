@@ -7,20 +7,26 @@
 //   - headphones or a Bluetooth headset are the output: the microphone cannot hear the voice, and a Bluetooth mic
 //     would drop to its call profile;
 //   - the input has more than two channels (an audio interface, #206): voice processing mixes them down its own way.
+//     Checked only while voice processing is off: once on, the default input reads as the system's voice-processing
+//     aggregate device, whose many channels turned it off again on the next take and left the microphone silent
+//     (bench 2026-12-26).
 // OPENSKYDIVE_ECHO_CANCEL=0|1 forces it off or on, for checks.
 import CoreAudio
 import Foundation
 
 enum EchoRoute {
-    @MainActor static func wanted(live: Bool) -> Bool {
+    @MainActor static func wanted(live: Bool, on: Bool) -> Bool {
         if live { return true }
         switch ProcessInfo.processInfo.environment["OPENSKYDIVE_ECHO_CANCEL"] {
         case "0": return false
         case "1": return true
         default: break
         }
-        guard AppSettings.shared.speakReplies else { return false }
-        return !outputIsPrivate() && inputChannels() <= 2
+        let off: String? = !AppSettings.shared.speakReplies ? "spoken feedback is off"
+            : outputIsPrivate() ? "output is headphones or Bluetooth"
+            : !on && inputChannels() > 2 ? "input has \(inputChannels()) channels" : nil
+        if let off { SpeechInput.note("echo cancellation not wanted: \(off)") }
+        return off == nil
     }
 
     /// The default output is headphones (the built-in jack) or a Bluetooth device.

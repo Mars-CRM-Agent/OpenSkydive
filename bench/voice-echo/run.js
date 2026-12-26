@@ -38,6 +38,22 @@ async function up(url, ms = 30000) {
   throw new Error(`${url} did not answer`);
 }
 const post = async (path, body) => (await fetch(`http://127.0.0.1:${ports.proxy}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+/**
+ * Before every trial: the app is still running and its microphone still streams audio (Mars Voice and local models
+ * stream through the service). Otherwise stop at once instead of playing to nobody (bench 2026-12-26: the app was
+ * closed mid-round and listening had stopped earlier, so later trials heard nothing and looked like passes).
+ */
+async function alive(pid, t) {
+  if (!host.isRunning(pid)) throw new Error(`trial ${t.id}: the app (pid ${pid}) is no longer running`);
+  if (!streamsAudio) return;
+  let mic;
+  for (let i = 0; i < 12; i++, await sleep(500)) { // a take restarts between sends: allow a short gap
+    mic = await (await fetch(`http://127.0.0.1:${ports.proxy}/__echo/mic`)).json();
+    if (mic.streams && mic.ago !== null && mic.ago <= 2000) return;
+  }
+  throw new Error(`trial ${t.id}: the microphone stopped (streams ${mic.streams}, last audio ${mic.ago} ms ago)`);
+}
+const streamsAudio = engine === "mars" || engine.startsWith("local:");
 const userFile = (text) => join(clipsDir, clips.user[text]);
 const say = (text) => post("/__echo/say", { text, wav: join(clipsDir, clips.ai[text]) });
 
@@ -61,6 +77,7 @@ try {
       pid = host.startApp(app, { port: ports.proxy, env: { OPENSKYDIVE_SPEECH_LOG: join(out, "speech.log"), OPENSKYDIVE_VOICE_LOG: join(out, "voice.log") }, prefs: { speechEngine: engine, speakReplies: 1, voiceVolume: volume, voiceFallback: 0 } });
       await sleep(8000); // the bar opens and its first take starts listening
     }
+    await alive(pid, t);
     await post("/__echo/mark", { trial: t.id, set: t.set, volume, line: t.line ?? null, user: t.user ?? null });
     const ms = t.line ? (await say(t.line)).ms : 0;
     if (t.user) {

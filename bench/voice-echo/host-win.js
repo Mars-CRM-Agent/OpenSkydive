@@ -64,3 +64,5 @@ export function startApp(app, { port, env = {}, prefs = {} }) {
 }
 
 export function stopApp(pid) { try { execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" }); } catch { /* gone */ } }
+
+export function isRunning(pid) { try { process.kill(pid, 0); return true; } catch { return false; } }

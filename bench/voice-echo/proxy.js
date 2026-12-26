@@ -96,6 +96,7 @@ const server = createServer(async (req, res) => {
   try {
     if (url.pathname === "/__echo/say") return json(res, 200, say(JSON.parse(raw.toString())));
     if (url.pathname === "/__echo/mark") { log({ kind: "mark", ...JSON.parse(raw.toString()) }); return json(res, 200, {}); }
+    if (url.pathname === "/__echo/mic") return json(res, 200, { streams: streams.size, ago: lastAudio ? Date.now() - lastAudio : null });
     if (url.pathname === "/__echo/log") return json(res, 200, events.filter((e) => e.at >= Number(url.searchParams.get("since") ?? 0)));
     if (url.pathname === "/agent" && req.method === "POST") return json(res, 200, fakeRun("/agent", JSON.parse(raw.toString())));
     if (url.pathname === "/agent/steer") return json(res, 200, fakeRun("/agent/steer", JSON.parse(raw.toString())));
@@ -115,8 +116,14 @@ const server = createServer(async (req, res) => {
   } catch (e) { return json(res, 400, { error: e.message }); }
 });
 
-// WebSockets (voice recognition streams) go straight to the service.
+// WebSockets (voice recognition streams) go straight to the service; the app's audio on them says the microphone
+// is live (GET /__echo/mic: open streams and ms since the last audio the app sent).
+const streams = new Set();
+let lastAudio = 0;
 server.on("upgrade", (req, socket, head) => {
+  streams.add(socket);
+  socket.on("close", () => streams.delete(socket));
+  socket.on("data", () => { lastAudio = Date.now(); });
   const s = connect(Number(up.port), up.hostname, () => {
     s.write(`${req.method} ${req.url} HTTP/1.1\r\n${Object.entries({ ...req.headers, host: up.host }).map(([k, v]) => `${k}: ${v}`).join("\r\n")}\r\n\r\n`);
     s.write(head);

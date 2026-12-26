@@ -76,3 +76,5 @@ export function preflight() {
   for (const t of ["output", "input"]) if (now(t) !== want[t]) throw new Error(`default ${t} is "${now(t)}", the bench needs "${want[t]}"`);
   return want;
 }
+
+export function isRunning(pid) { try { process.kill(pid, 0); return true; } catch { return false; } }
