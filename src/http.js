@@ -10,6 +10,8 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { Runtime, VERSION } from "./tools.js";
 import { RunManager } from "./agent/runs.js";
 import { ClaudeDecider } from "./agent/claude-decider.js";
+import { AntigravityDecider } from "./agent/antigravity-decider.js";
+import { autoAgentOf } from "./agent/agent-decider.js";
 import { agentSettings } from "./agent/settings.js";
 import { agentRoute } from "./agent/http.js";
 import { pointRoute } from "./point/http.js";
@@ -117,9 +119,11 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   }, skillsPollMs);
   skillsTimer.unref?.();
   runs = new RunManager(rt);
-  // The Claude Code decider the service starts itself when the user asks for it (claude-decider.js); back after a restart.
+  // The deciders the service starts itself when the user asks for one (agent-decider.js); the last one asked for is back after a restart.
   runs.claude = new ClaudeDecider({ channel: runs.channel, port, log: (m) => rt.log(m) });
-  if (agentSettings(rt).claudeAuto && process.env.OPENSKYDIVE_CLAUDE_AUTO !== "0") runs.claude.ensure().then((r) => rt.log(`claude decider: ${r.bridge ? "connected" : r.missing ?? r.error}`)).catch(() => {});
+  runs.antigravity = new AntigravityDecider({ channel: runs.channel, port, log: (m) => rt.log(m) });
+  const auto = runs[autoAgentOf(agentSettings(rt))];
+  if (auto && process.env.OPENSKYDIVE_CLAUDE_AUTO !== "0") auto.ensure().then((r) => rt.log(`${auto.tag} decider: ${r.bridge ? "connected" : r.missing ?? r.error}`)).catch(() => {});
   rt.points.brain = () => runs.pointBrain(); // point shots sent to "the model" go to the planner (src/point/)
   if (traces) runs.subscribe((ev) => traces.event(ev));
   rt.lifecycle = startLifecycle(rt, { version: VERSION, check: () => doctorLines(rt.cfg.executor) });
@@ -205,7 +209,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     setShortcutPort(http.address()?.port ?? port);
     rt.log(`app: listening on http://${host}:${port}/mcp`);
   });
-  const stop = async () => { runs.claude.stop(); clearInterval(skillsTimer); voice.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
+  const stop = async () => { runs.claude.stop(); runs.antigravity.stop(); clearInterval(skillsTimer); voice.stop(); runs.active?.stop(); http.close(); await rt.executor.close(); process.exit(0); };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, stop);
   return http;
 }

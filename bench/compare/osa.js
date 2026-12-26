@@ -61,3 +61,32 @@ export async function axDump(bundleId, max = 2500, timeoutMs = 20000) {
   }
 }
 
+
+// Only the scroll bars: the same walk as AX_DUMP, but never into a list's rows. A dump of a Finder
+// list window (1,700+ elements) takes 5 s and more, longer than the time a task's readback has.
+const AX_BAR = `ObjC.import('AppKit'); ObjC.import('ApplicationServices');
+function run(argv) {
+  const byId = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(argv[0]);
+  if (!byId.count) return "";
+  const get = (el, n) => { const r = Ref(); return $.AXUIElementCopyAttributeValue(el, $(n), r) === 0 ? r[0] : null; };
+  const str = (el, n) => { const v = get(el, n); if (!v) return undefined; const u = ObjC.unwrap(ObjC.castRefToObject(v));
+    return typeof u === "string" || typeof u === "number" ? String(u) : undefined; };
+  const wins = get($.AXUIElementCreateApplication(byId.objectAtIndex(0).processIdentifier), "AXWindows"); if (!wins) return "";
+  const W = ObjC.castRefToObject(wins); if (!W.count) return "";
+  const stack = [[W.objectAtIndex(0), 0]]; let value = "";
+  while (stack.length) {
+    const [el, d] = stack.pop();
+    const role = str(el, "AXRole");
+    if (role === "AXScrollBar" && str(el, "AXOrientation") === "AXVerticalOrientation") value = str(el, "AXValue") ?? "";
+    if (/^AX(Outline|Table|List|Browser|ScrollBar)$/.test(role) || d > 25) continue;
+    const k = get(el, "AXChildren"); if (!k) continue;
+    const K = ObjC.castRefToObject(k); for (let i = K.count - 1; i >= 0; i--) stack.push([K.objectAtIndex(i), d + 1]);
+  }
+  return value;
+}`;
+
+// Value (0..1) of the last vertical scroll bar in the app's first window; NaN when it has none yet.
+export async function axVerticalBar(bundleId, timeoutMs = 20000) {
+  const v = await jxa(AX_BAR, [bundleId], timeoutMs);
+  return v === "" ? NaN : Number(v);
+}

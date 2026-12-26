@@ -30,7 +30,7 @@ const BIN = resolve(fileURLToPath(new URL("../../bin/openskydive.js", import.met
 export const SERVER = "openskydive-decider";
 export const AGENT = "openskydive-decider"; // never the name of a plain openskydive registration it would replace
 
-const setting = (env, key, name, dflt = "") => {
+export const setting = (env, key, name, dflt = "") => {
   if (env[key]) return env[key].trim();
   try { return String(loadConfig(env).agent?.[name] ?? dflt).trim(); } catch { return dflt; }
 };
@@ -112,21 +112,40 @@ export function registerMcp(agy, { run = execFileSync, env = process.env, read =
 export const sessionDir = () => join(process.env.OPENSKYDIVE_LOG_DIR ?? platform.stateDir(), "antigravity");
 
 // One agy session attached to the channel; resolves when agy exits.
-export async function session({ agy, args, base, headers, log, version, port }) {
+// warmup (the headless launcher, antigravity-headless.js): one start-up turn first; the session attaches only when it
+// answered, so an attached bridge is a working decider, and a failed one is logged as "start-up failed: <why>".
+export async function session({ agy, args, base, headers, log, version, port, warmup = "", readyMs = 90_000, track = () => {} }) {
   const bridge = randomUUID();
   const ctl = new AbortController();
   // The bridge agy starts reads the port from this environment (the shared entry names none).
   const env = { ...process.env, ...(port && { OPENSKYDIVE_PORT: String(port) }) };
   const child = spawn(agy, args, { cwd: sessionDir(), env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+  const state = {};
+  track(child, state);
+  let started;
+  const isReady = new Promise((ok) => { started = ok; });
   const exited = new Promise((ok) => child.once("exit", (code) => { ctl.abort(); ok(code ?? 0); }));
   child.once("error", (e) => { log(`agy: ${e.message}`); ctl.abort(); });
   let buf = "";
   child.stdout.setEncoding("utf8").on("data", (d) => {
     buf += d;
     let i;
-    while ((i = buf.indexOf("\n")) >= 0) { describe(buf.slice(0, i), log); buf = buf.slice(i + 1); }
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i);
+      buf = buf.slice(i + 1);
+      if (warmup && !state.ready) { const r = warmupResult(line, state, log, child); if (r !== undefined) started(r); continue; }
+      describe(line, log);
+    }
   });
   child.stderr.setEncoding("utf8").on("data", (d) => log(`agy stderr: ${d.trim().slice(0, 300)}`));
+  if (warmup) {
+    child.stdin.on("error", () => {});
+    child.stdin.write(userLine(warmup));
+    const timer = setTimeout(() => { if (!state.ready) { log(`not ready after ${readyMs / 1000} s`); child.kill(); } }, readyMs);
+    const ok = await Promise.race([isReady, exited.then(() => false)]);
+    clearTimeout(timer);
+    if (!ok) return exited;
+  }
   const model = extractFlag(args, "model");
   const q = `client=${encodeURIComponent(`antigravity/${version}`)}&bridge=${bridge}${model ? `&model=${encodeURIComponent(model)}` : ""}`;
   while (!ctl.signal.aborted) {
@@ -152,6 +171,19 @@ export async function session({ agy, args, base, headers, log, version, port }) 
     if (!ctl.signal.aborted) await new Promise((ok) => setTimeout(ok, 500));
   }
   return exited;
+}
+
+// One stream-json line of agy while the start-up turn runs: true once it answered, false when it failed (agy is
+// stopped), undefined while it runs.
+export function warmupResult(line, state, log, child) {
+  let e;
+  try { e = JSON.parse(line); } catch { return undefined; }
+  if (e.event === "init") { state.model = e.init?.model; log(`agy session ${e.conversation_id} (${e.init?.model ?? "default model"})`); return undefined; }
+  if (e.event !== "result") return undefined;
+  if (e.result?.status === "SUCCESS") { state.ready = true; log(`agy ready in ${e.result.duration_seconds?.toFixed?.(1) ?? "?"} s`); return true; }
+  log(`start-up failed: ${String(e.result?.error || e.result?.finished_reason || e.result?.status || "error").slice(0, 300)}`);
+  child?.kill?.();
+  return false;
 }
 
 // One stream-json event of agy, as a log line (tool calls, the turn's end, errors).

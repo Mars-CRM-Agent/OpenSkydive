@@ -24,7 +24,7 @@ import { APP_SETTINGS_HELP, APP_SETTINGS_PROPERTIES } from "./appsettings.js";
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, lookupProductDocs } from "./product-docs.js";
 import { DelegateRun, CLIENT } from "./delegate.js";
 import { TOGETHER_TOOL, togetherPlans, drawsIn, actTogether } from "./together.js";
-import { withContext } from "./thread.js";
+import { withContext } from "./thread.js"; import { serviceDecider } from "./agent-decider.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, forwardPoints } from "../point/agent-tool.js";
 import { MARK_HELP, MARK_PROPERTIES, markScreen, mcpMark } from "../point/mark.js";
 import { taskText } from "./carry.js";
@@ -131,7 +131,7 @@ export class Channel {
   async orphaned() {
     const run = this.runs.active;
     if (!(run instanceof DelegateRun) || run.result) return;
-    const back = this.runs.claude?.running?.() ? await this.runs.claude.resume(run) : await this.waitAttach();
+    const back = serviceDecider(this.runs)?.running?.() ? await serviceDecider(this.runs).resume(run) : await this.waitAttach();
     if (!back && !run.result) run.finish(false, "The MCP agent disconnected before finishing the task.", "error");
   }
 
@@ -184,8 +184,8 @@ export class Channel {
     // "mcp" with no agent: the built-in planner stands in (no lockout) while a Claude Code the service runs comes back.
     if (d === "mcp") {
       // A session of the user's own that just dropped is back in about 0.5 s; one the service runs takes seconds.
-      if (this.attached() || (Date.now() - this.lastDetach < REATTACH_MS && !this.runs?.claude?.running?.())) return true;
-      this.runs?.claude?.ensure?.().catch?.(() => {});
+      if (this.attached() || (Date.now() - this.lastDetach < REATTACH_MS && !serviceDecider(this.runs)?.running?.())) return true;
+      serviceDecider(this.runs)?.ensure?.().catch?.(() => {});
       return this.runs?.plannerUsable?.(settings) === false;
     }
     return !!this.attached() || Date.now() - this.lastDetach < REATTACH_MS || this.runs?.plannerUsable?.(settings) === false;
