@@ -40,6 +40,8 @@ public sealed partial class HudView : Grid
     readonly Action onOpenSettings;
     readonly Action onLayoutChanged;
     bool updatingText;
+    /// <summary>Decides when a refresh may write the model's text into the box (see <see cref="BarTextSync"/>).</summary>
+    readonly BarTextSync textSync = new();
     bool agentMenuOpen;
 
     /// <summary>A press on the capsule outside the text box: true lets the drag start (HudWindow.Drag.cs).</summary>
@@ -124,7 +126,7 @@ public sealed partial class HudView : Grid
         inputBox.Resources["TextControlForegroundPointerOver"] = new SolidColorBrush(Colors.White);
         inputBox.Resources["TextControlPlaceholderForegroundFocused"] = inputBox.PlaceholderForeground;
         inputBox.Resources["TextControlPlaceholderForegroundPointerOver"] = inputBox.PlaceholderForeground;
-        inputBox.TextChanged += (_, _) => { if (!updatingText) model.Text = inputBox.Text; };
+        inputBox.TextChanged += (_, _) => { if (!updatingText) model.Text = textSync.FromBox(inputBox.Text); };
         inputBox.PreviewKeyDown += OnInputKeyDown;
         inputBox.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => InputPressed?.Invoke()), true);
 
@@ -282,10 +284,21 @@ public sealed partial class HudView : Grid
 
     public bool FocusInput() => inputBox.Focus(FocusState.Programmatic);
 
+    /// <summary>Writes the model text into the box only when code changed it; the caret goes to the end.</summary>
+    void SyncBoxFromModel()
+    {
+        if (textSync.ToBox(inputBox.Text, model.Text) is not { } text) return;
+        updatingText = true;
+        inputBox.Text = text;
+        inputBox.SelectionStart = text.Length;
+        updatingText = false;
+    }
+
     void OnInputKeyDown(object sender, KeyRoutedEventArgs e)
     {
         var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
-        if (e.Key == VirtualKey.Enter) { e.Handled = true; model.Submit(); return; }
+        // TextChanged is asynchronous: take the box's text now, or a fast last key before Enter is lost.
+        if (e.Key == VirtualKey.Enter) { e.Handled = true; model.Text = textSync.FromBox(inputBox.Text); model.Submit(); return; }
         if (e.Key == VirtualKey.Escape) { e.Handled = true; EscapeRequested?.Invoke(); return; }
         if (ctrl && e.Key == VirtualKey.N) { e.Handled = true; model.NewTask(); return; }
         if (ctrl && e.Key is (VirtualKey)187 or VirtualKey.Add) { e.Handled = true; ScaleRequested?.Invoke(1); return; }
