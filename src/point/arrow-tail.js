@@ -34,6 +34,7 @@ export function arrowTo(hit, { tail = null, at = null, print = [], win = null, o
     ...(beside(x1) ? [[x1 + LONG, my]] : []), ...(beside(hit.x) ? [[hit.x - LONG, my], ...(own.length && win && hit.x - win.x > 40 ? [[Math.max(hit.x - LONG, win.x + 8), my]] : [])] : []),
     [mx - d, y1 + d], [mx + d, y1 + d], [mx - d, hit.y - d], [mx + d, hit.y - d],
   ];
-  const best = spots.map((t) => ({ tail: t, tip: tipFrom(t) })).map((a) => ({ ...a, n: crossed(a.tail, a.tip, [...print, ...own], win) })).sort((a, b) => a.n - b.n)[0];
+  // On a page with no free side a long tail only crosses more lines (Windows, 2026-12-26).
+  const best = spots.map((t) => ({ tail: t, tip: tipFrom(t) })).map((a) => ({ ...a, n: crossed(a.tail, a.tip, [...print, ...own], win) })).map((a) => ({ ...a, cost: a.n + (a.n > 6 ? Math.max(0, Math.hypot(a.tip[0] - a.tail[0], a.tip[1] - a.tail[1]) - 2 * LONG) / 36 : 0) })).sort((a, b) => a.cost - b.cost)[0];
   return { tail: best.tail, tip: best.tip };
 }

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { encodePng } from "../src/executor/native/png.js";
 import { markScreen } from "../src/point/mark.js";
+import { arrowTo } from "../src/point/arrow-tail.js";
 import { readLook } from "../src/point/look.js";
 import { givenWords, quotedItems, quotedWords } from "../src/point/quoted.js";
 
@@ -186,4 +187,16 @@ test("a note that touches its line's full stop moves off it; a colour hard to se
   assert.equal(clear.x, end + 24, "one that touches nothing stands");
   const orange = await at("这里要注意", { color: "orange" });
   assert.ok(orange.x < end + 100 && Math.abs(orange.y - 130) < 12, JSON.stringify([orange.x, orange.y]));
+});
+
+test("of several copies of a sentence, one that stands on one line is marked, and an arrow to it stays short", async () => {
+  const full = "先把椅子倒过来放在毯子上用手检查每一处接口松动的地方贴上胶带然后再看", left = 20;
+  const page = [["旧胶水要先刮干净", left, 100], [`${full.slice(0, 30)}旧胶水要`, left, 130], [`先刮干净${full}`, left, 160], [full, left, 190], [full, left, 220], [full, left, 250]];
+  const box = (await draw([{ type: "rect", x: 300, y: 140, w: 120, h: 24 }], "在屏幕上把旧胶水要先刮干净这几个字框出来", page)).paths[0].pts, ys = box.map((p) => p[1]);
+  assert.ok(Math.max(...ys) < 130 && Math.min(...ys) > 80, `round the unbroken copy: ${JSON.stringify(box)}`);
+  // The planner's tail is far off and every way there crosses print.
+  const near = arrowTo({ x: 20, y: 100, w: 128, h: 18 }, { tail: [560, 240], print: Array.from({ length: 12 }, (_, i) => ({ x: 0, y: i * 24 + 4, w: 700, h: 20 })) });
+  assert.ok(Math.hypot(near.tail[0] - near.tip[0], near.tail[1] - near.tip[1]) < 120, JSON.stringify(near));
+  const free = arrowTo({ x: 20, y: 100, w: 128, h: 18 }, { tail: [560, 240], print: [] });
+  assert.deepEqual(free.tail, [560, 240], "on free paper the planner's own tail stands");
 });

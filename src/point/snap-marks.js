@@ -28,7 +28,8 @@ export function snapMarks(items, ocr, { kind = null, toX = (v) => v, toY = toX, 
   const rows = lines.map((l) => boxOf(l.tokens)).filter(inWin);
   const lost = [], snapped = [];
   const find = (text, at) => {
-    const hits = findText(lines, text).map((h) => boxOf(h.lines.flat())), mine = hits.filter(inWin), all = mine.length ? mine : hits;
+    // A copy broken over two lines has no box of its own: the frame went round both whole lines (Windows, 2026-12-26).
+    const found = findText(lines, text), unbroken = found.filter((h) => h.lines.length === 1), boxes = (hs) => hs.map((h) => boxOf(h.lines.flat())), mine = [unbroken, found].map((hs) => boxes(hs).filter(inWin)).find((b) => b.length), all = mine ?? boxes(found);
     if (!at) return all[0];
     // The same sentence stands on the page several times: the one on the row the spot is on, before one that is only nearer
     // (an arrow to the end of its row went to the next paragraph's copy; macOS, 2026-12-26).
