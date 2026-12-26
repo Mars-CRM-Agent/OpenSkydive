@@ -865,6 +865,11 @@
   <data name="Diag_NotSent" xml:space="preserve"><value>日志未发送</value></data>
   <data name="Diag_SentBody" xml:space="preserve"><value>诊断码 {0} 已复制，粘贴给客服即可。</value></data>
   <data name="Diag_SignedOut" xml:space="preserve"><value>暂不支持未登录发送日志。请先登录 OpenSkydive，再重新发送。</value></data>
+  <data name="Diag_TooManyUploads" xml:space="preserve"><value>最近发送的日志太多，请稍后再试。</value></data>
+  <data name="Diag_TooManyInstalls" xml:space="preserve"><value>这个网络今天的新安装太多，暂时无法未登录发送日志。请登录后再发送，或明天再试。</value></data>
+  <data name="Diag_TooLarge" xml:space="preserve"><value>日志太大，无法发送。请改为复制诊断 ID 并粘贴给客服。</value></data>
+  <data name="Diag_Unavailable" xml:space="preserve"><value>服务器暂时无法接收日志，请稍后再试。</value></data>
+  <data name="Diag_Unreachable" xml:space="preserve"><value>无法连接 OpenSkydive，请检查网络后重试。</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>页面滚动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>窗口移动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
 </root>

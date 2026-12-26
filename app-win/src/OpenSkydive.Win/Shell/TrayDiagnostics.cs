@@ -46,17 +46,24 @@ public static class TrayDiagnostics
             Copy(id);
             await Show(Loc.T("Diag_Sent"), Loc.Format("Diag_SentBody", id), MbOk | MbIconInformation);
         }
-        catch (AccountException e) when (e.Code == "signed_out")
-        {
-            // The account server takes no upload without an account (yet): the service's words, translated here.
-            await Show(Loc.T("Diag_NotSent"), Loc.T("Diag_SignedOut"), MbOk | MbIconWarning);
-        }
         catch (Exception e)
         {
-            await Show(Loc.T("Diag_NotSent"), e.Message, MbOk | MbIconWarning);
+            await Show(Loc.T("Diag_NotSent"), Refusal((e as AccountException)?.Code) ?? e.Message, MbOk | MbIconWarning);
         }
         finally { Sending = false; }
     }
+
+    /// <summary>A refused upload in the app's own words, by the service's code (cloud.js uploadErrorCode); null keeps its message.</summary>
+    public static string? Refusal(string? code) => code switch
+    {
+        "signed_out" => Loc.T("Diag_SignedOut"),
+        "too_many_uploads" => Loc.T("Diag_TooManyUploads"),
+        "too_many_installs" => Loc.T("Diag_TooManyInstalls"),
+        "payload_too_large" => Loc.T("Diag_TooLarge"),
+        "unavailable" => Loc.T("Diag_Unavailable"),
+        "unreachable" => Loc.T("Diag_Unreachable"),
+        _ => null
+    };
 
     static void Copy(string text)
     {

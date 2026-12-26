@@ -17,8 +17,19 @@ export const FALLBACK_PLANS = [
 const LOG_TAIL = 2 * 1024 * 1024;
 // Signed out, an upload is smaller: the server takes at most 1 MB from an install without an account.
 const ANON_LOG_TAIL = 512 * 1024;
-// The server's answer when it does not take uploads from installs without an account (yet).
+// The server's answer when it does not take uploads from installs without an account (yet). A 401 is first taken
+// for a stale install token: the token is dropped, a fresh one asked for, and the upload sent once more.
 const ANON_REFUSED = new Set([401, 403, 404]);
+// A refusal the apps show in their own words, by code (docs/account.md "Diagnostics from the menu"). A gateway's 413
+// carries no code, and a proxy may answer a 5xx page, so the status decides too.
+export function uploadErrorCode(e) {
+  if (e.code === "unreachable" || e.status === 0) return "unreachable";
+  if (e.status === 413 || e.code === "payload_too_large") return "payload_too_large";
+  if (e.code === "too_many_installs") return "too_many_installs";
+  if (e.status === 429) return "too_many_uploads";
+  if (e.status >= 500) return "unavailable";
+  return e.code;
+}
 const MEMORY_NOTES = 40;
 // Observation lines worth keeping across machines: the user's own words (🔴) and finished tasks (✅).
 const KEEP = /^\* (🔴|✅) \(\d\d:\d\d\) (.+)$/u;
@@ -90,9 +101,10 @@ export class Cloud {
 
   // Signed in: the device token. Signed out: this install's osa_ token (free.js keeps it in install.json), asked for
   // now when there is none; the server limits uploads per install and per network.
-  async uploadToken() {
+  async uploadToken({ fresh = false } = {}) {
     if (this.account.token) return { token: this.account.token, anonymous: false };
     const store = new AccountStore(join(this.stateDir, "install.json"));
+    if (fresh) store.clear(); // the server no longer knows it; the free credits ask again the same way (free.js)
     let token = store.load().token;
     if (!token) {
       const r = await this.account.api.call("POST", "/api/openskydive/install/token", { body: { device: "diagnostics" } });
@@ -103,19 +115,33 @@ export class Cloud {
     return { token, anonymous: true };
   }
 
+  // Every refusal leaves with a code the apps translate (uploadErrorCode); the message stays the server's.
   async uploadLogs({ note = "", client = "app" } = {}) {
-    const { token, anonymous } = await this.uploadToken();
+    try { return await this.sendLogs({ note, client }); } catch (e) {
+      const code = uploadErrorCode(e);
+      if (code === e.code) throw e;
+      throw new AccountApiError(e.status, code, e.message);
+    }
+  }
+
+  async sendLogs({ note, client }) {
+    let { token, anonymous } = await this.uploadToken();
     const files = await this.logFiles();
     if (note) files.push({ name: "note.txt", text: scrub(String(note).slice(0, 4000), redact) });
     const id = this.diagnosticId();
     const body = { reason: "support", client: { app: String(client), version: this.version, os: osName(), install_id: id.install_id }, files };
+    const send = () => this.account.api.call("POST", "/api/openskydive/logs", { token, body, timeoutMs: 60000 });
     try {
-      return await this.account.api.call("POST", "/api/openskydive/logs", { token, body, timeoutMs: 60000 });
+      return await send();
     } catch (e) {
-      if (anonymous && ANON_REFUSED.has(e.status)) {
-        throw new AccountApiError(e.status, "signed_out", "Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again.");
+      if (!anonymous || !ANON_REFUSED.has(e.status)) throw e;
+      let last = e;
+      if (e.status === 401) {
+        // Once, never in a loop: a fresh token the server refuses too means it takes no upload without an account.
+        ({ token } = await this.uploadToken({ fresh: true }));
+        try { return await send(); } catch (again) { if (!ANON_REFUSED.has(again.status)) throw again; last = again; }
       }
-      throw e;
+      throw new AccountApiError(last.status, "signed_out", "Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again.");
     }
   }
 

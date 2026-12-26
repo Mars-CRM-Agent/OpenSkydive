@@ -1052,6 +1052,10 @@
 "Logs not sent" = "日志未发送";
 "Code %@ is copied. Paste it to support." = "诊断码 %@ 已复制，粘贴给客服即可。";
 "Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again." = "暂不支持未登录发送日志。请先登录 OpenSkydive，再重新发送。";
+"Too many logs were sent recently. Try again later." = "最近发送的日志太多，请稍后再试。";
+"Too many new installs on this network today to send logs without signing in. Sign in and send them again, or try tomorrow." = "这个网络今天的新安装太多，暂时无法未登录发送日志。请登录后再发送，或明天再试。";
+"The logs are too large to send. Copy the diagnostic ID and paste it to support instead." = "日志太大，无法发送。请改为复制诊断 ID 并粘贴给客服。";
+"The server cannot take the logs right now. Try again later." = "服务器暂时无法接收日志，请稍后再试。";
 /* Screen board (BoardWatch): cleared because the page scrolled or the window moved. */
 "The page scrolled, so the writing was cleared. Say it again to redraw it." = "页面滚动了，屏幕上的书写已清除。再说一次即可重画。";
 "The window moved, so the writing was cleared. Say it again to redraw it." = "窗口移动了，屏幕上的书写已清除。再说一次即可重画。";
