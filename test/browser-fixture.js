@@ -74,9 +74,50 @@ try {
   await run("aria-stack", '<button>Choose</button><div role="dialog" aria-modal="true" style="position:fixed;top:100px;z-index:4">' + button +
     '</div><div aria-modal="true" role="dialog" style="position:fixed;top:200px;z-index:2"><button>Choose</button></div>',
     p => hit(p, "Choose"));
-  await run("modal-miss", button + '<div role="dialog" aria-modal="true"><button>Cancel</button></div>', async p => {
+  await run("modal-miss", button + '<dialog id="dlg"><button>Cancel</button></dialog><script>dlg.showModal()</script>', async p => {
     await assert.rejects(p.clickText("Choose"), /modal/);
     assert.equal(await p.call("() => document.title"), "modal-miss");
+  });
+  await run("banner", button + '<div role="dialog" aria-modal="true"><button>Cancel</button></div>', p => hit(p, "Choose"));
+  const mark = 'document.title=\'ok\'';
+  const overlay = '<style>.layer{position:absolute;top:20px;left:20px;width:140px;height:36px}</style>';
+  await run("floating", overlay + '<input class="layer" id="box" placeholder="Choose" onfocus="' + mark +
+    '"><label class="layer" for="box">Caption</label>', p => hit(p, "Choose"));
+  for (const [name, receiver] of [
+    ["upload", '<input type="file" style="opacity:0"'],
+    ["card", '<a href="#detail"'],
+  ]) {
+    await run(name, overlay + '<button class="layer" id="title">Choose</button>' + receiver +
+      ' class="layer" aria-labelledby="title" onclick="event.preventDefault();' + mark + '"></' +
+      (name === "card" ? "a" : "input") + '>', p => hit(p, "Choose"));
+  }
+  for (const [name, html] of [
+    ["plain", button], ["link", '<a href="#next" onclick="' + mark + '">Choose</a>'],
+    ["text", '<input placeholder="Choose" onfocus="' + mark + '">'],
+    ["select", '<select aria-label="Choose" onmousedown="event.preventDefault();' + mark + '"><option>A</option></select>'],
+  ]) await run(name, html, p => hit(p, "Choose"));
+  for (const name of ["countdown", "pulse"]) {
+    await run(name, button, async p => {
+      const call = p.call.bind(p);
+      let n = 0;
+      // Step the page between samples even when background timers are suspended.
+      p.call = async (fn, ...args) => {
+        if (args[0] === "Choose") {
+          await call((mode, i) => {
+            const el = document.querySelector("button");
+            if (mode === "pulse") el.style.transform = "translateX(" + (i % 2 ? 0.6 : -0.6) + "px)";
+            else el.textContent = "Choose (" + (i ? 58 : 59) + ")";
+          }, name, n++);
+        }
+        return call(fn, ...args);
+      };
+      await hit(p, "Choose");
+    });
+  }
+  await run("unrelated", overlay + '<button class="layer">Choose</button><button class="layer" onclick="' +
+    mark + '">Other</button>', async p => {
+    await assert.rejects(p.clickText("Choose"), /obscured/);
+    assert.equal(await p.call("() => document.title"), "unrelated");
   });
   await run("shadow", "<body>" + setup(button), clickAndInspect);
   await run("nested", nested(button), clickAndInspect);
@@ -136,11 +177,13 @@ try {
   }
   if (process.env.WEB_TEST_ROUTE === "1") {
     await run("edge", button, async (page) => {
-      const { createExecutor } = await import("../src/executor/native/backend.js");
-      const x = createExecutor({ backend: "native" });
+      const { Runtime } = await import("../src/tools.js");
+      const runtime = new Runtime(undefined, { desk: "front" });
+      const x = runtime.executor;
       x.elementCentre = () => { throw new Error("unexpected native fallback"); };
       try {
-        assert.match(await x.clickText("Microsoft Edge", "Choose"), /ok \(web element/);
+        const click = await runtime.run(() => x.clickText("Microsoft Edge", "Choose"));
+        assert.match(click, /ok \(web element/);
         assert.equal(await page.call("() => document.title"), "ok");
       } finally { await x.reset(); await x.close(); }
     });

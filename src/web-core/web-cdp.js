@@ -83,18 +83,22 @@ export class WebPage {
   }
   // Click the element named `text`: {label, tag} or null when the page has none.
   async clickText(text) {
-    let previous;
+    let previous, first;
     const until = Date.now() + 1800;
     do {
-      const hit = await this.call(inspectPage, text, null, !previous);
-      if (!hit && !previous) return null;
-      if (!hit || hit.blocked) throw new ElementBlocked(hit?.blocked || "disappeared");
-      if (previous && (hit.label !== previous.label || hit.tag !== previous.tag)) throw new ElementBlocked("target changed");
-      if (!hit.covered && previous && !previous.covered && hit.rect.every((v, i) => Math.abs(v - previous.rect[i]) < 0.1)) {
+      const hit = await this.call(inspectPage, text, null, !first);
+      if (!hit && !first) return null;
+      if (hit?.blocked) throw new ElementBlocked(hit.blocked);
+      first ??= hit;
+      const same = hit && hit.tag === first.tag && hit.label.replace(/\d+/g, "#") === first.label.replace(/\d+/g, "#");
+      // Allow small pulses, bounded by the smaller side. Both samples must hit the named control.
+      const tolerance = same && Math.min(2, hit.rect[2] / 8, hit.rect[3] / 8);
+      if (same && !hit.covered && previous && !previous.covered && hit.label === previous.label &&
+          hit.rect.every((v, i) => Math.abs(v - previous.rect[i]) <= tolerance)) {
         await this.clickAt(hit.x, hit.y);
         return hit;
       }
-      previous = hit;
+      previous = same ? hit : null;
       await delay(60);
     } while (Date.now() < until);
     throw new ElementBlocked("obscured or moving");

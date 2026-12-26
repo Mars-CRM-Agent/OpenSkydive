@@ -52,7 +52,7 @@ export function inspectPage(want, point, scroll) {
 
   const needle = norm(want);
   let best, restricted = false;
-  function visit(doc, frames) {
+  function visit(doc, frames, preferred = false) {
     const all = [];
     function collect(root) {
       for (const e of root.querySelectorAll("*")) {
@@ -73,21 +73,25 @@ export function inspectPage(want, point, scroll) {
       if (!modal || m.matches(":modal") || inside(m, modal) ||
         (!modal.matches(":modal") && zIndex(m) >= zIndex(modal))) modal = m;
     }
-    if (modal) restricted = true;
+    const strict = modal?.matches("dialog:modal");
+    if (strict) restricted = true;
     for (const e of all) {
-      if (modal && !inside(e, modal)) continue;
-      if (e.localName === "iframe" && e.contentDocument && visible(e)) visit(e.contentDocument, [...frames, e]);
+      const within = !!modal && inside(e, modal);
+      if (strict && !within) continue;
+      const priority = Number(preferred || within);
+      if (e.localName === "iframe" && e.contentDocument && visible(e)) visit(e.contentDocument, [...frames, e], priority);
       if (!e.matches(controls) || e.closest('[aria-hidden="true"]')) continue;
       const l = norm(name(e));
       const score = l === needle ? 3 : l.startsWith(needle) ? 2 : l.includes(needle) ? 1 : 0;
-      if (!score || (best && (score < best.score || (score === best.score && l.length >= best.l.length)))) continue;
+      if (!score || (best && (score < best.score || (score === best.score &&
+        (priority < best.priority || (priority === best.priority && l.length >= best.l.length)))))) continue;
       let target = e;
       if (!visible(e)) {
         if (!e.matches('input[type=checkbox],input[type=radio]')) continue;
         target = Array.from(e.labels || []).find(visible);
         if (!target) continue;
       }
-      best = { e, target, l, score, frames };
+      best = { e, target, l, score, frames, priority };
     }
   }
   visit(document, []);
@@ -106,6 +110,12 @@ export function inspectPage(want, point, scroll) {
   hit.x = x + w / 2;
   hit.y = y + h / 2;
   const front = at(document, hit.x, hit.y, []);
-  hit.covered = !front || !inside(front.e, target);
+  // A floating label and an explicitly named overlay can receive the click on behalf of a control.
+  const receiver = front?.e.closest("label,a[href],input[type=file]");
+  const related = receiver && (receiver.control === e || receiver === e.control ||
+    (e.id && receiver.getRootNode() === e.getRootNode() &&
+      receiver.matches("a[href],input[type=file]") && receiver.getAttribute("aria-labelledby")?.split(/\s+/).includes(e.id)));
+  hit.covered = !front || (!inside(front.e, target) && !related);
+  if (related && receiver.matches(":disabled,[aria-disabled=true],[inert]")) return { blocked: "disabled" };
   return hit;
 }

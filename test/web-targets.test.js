@@ -78,9 +78,29 @@ test("an element that moves must settle before sending fractional mouse events",
   const positions = [1, 10.375, 10.375];
   page.call = async () => {
     const x = positions.shift();
-    return { x, y: 17.5, rect: [x - 1, 16, 2, 3] };
+    return { label: "Mini", tag: "button", x, y: 17.5, rect: [x - 1, 16, 2, 3] };
   };
   await page.clickText("Mini");
   assert.equal(positions.length, 0);
   assert.deepEqual(events, Array(3).fill(["Input.dispatchMouseEvent", 10.375, 17.5]));
+});
+
+test("a temporary miss or a different label cannot redirect the click", async () => {
+  const page = new WebPage(null);
+  const hit = { label: "Save", tag: "button", x: 50, y: 20, rect: [0, 0, 100, 40] };
+  const changed = { ...hit, label: "Save another" };
+  const samples = [hit, null, changed, changed, hit, hit];
+  page.call = async () => samples.shift();
+  page.clickAt = () => assert.equal(samples.length, 0);
+  assert.equal(await page.clickText("Save"), hit);
+});
+
+test("the native route cannot bypass a failed hit test", async () => {
+  for (const reason of ["modal", "obscured or moving", "disappeared"]) {
+    let invoked = false;
+    const page = { clickText() { throw new ElementBlocked(reason); }, close() {} };
+    const x = webRoute({ clickText() { invoked = true; } }, { open: async () => page });
+    await assert.rejects(x.clickText("Google Chrome", "Choose"), { code: "blocked" });
+    assert.equal(invoked, false);
+  }
 });
