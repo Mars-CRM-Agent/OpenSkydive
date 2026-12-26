@@ -158,7 +158,11 @@ public sealed partial class OnboardingWindow
         return MakeAccessibleButton(face, text, onClick);
     }
 
-    internal static Button MakeSecondaryLink(string text, Action onClick)
+    /// <summary>
+    /// A plain text link. <paramref name="backed"/> puts it on an opaque dark capsule (<see cref="GlowBacking"/>) for a
+    /// link that sits on the bright glow; the capsule keeps the same outer height and text position as the plain link.
+    /// </summary>
+    internal static Button MakeSecondaryLink(string text, Action onClick, bool backed = false)
     {
         var label = new TextBlock
         {
@@ -170,7 +174,20 @@ public sealed partial class OnboardingWindow
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 8, 0, 4)
         };
-        return MakeAccessibleButton(label, text, onClick);
+        if (!backed) return MakeAccessibleButton(label, text, onClick);
+        label.Margin = new Thickness(0);
+        var capsule = new Border
+        {
+            Child = label,
+            CornerRadius = new CornerRadius(15),
+            Padding = new Thickness(16, 5, 16, 5),
+            Background = new SolidColorBrush(GlowBacking),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(31, 255, 255, 255)),
+            BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 2, 0, -2)
+        };
+        return MakeAccessibleButton(capsule, text, onClick);
     }
 
     internal static Button MakeAccessibleButton(FrameworkElement face, string name, Action onClick)
