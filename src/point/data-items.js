@@ -97,7 +97,7 @@ function track(o, i, first1, request = "") {
     stops.splice(stops.indexOf(q), 1);
     if (!spans.some((s) => Math.min(s.from, s.to) === from.at && Math.max(s.from, s.to) === far.at)) spans.push({ from: from.at, to: far.at, label: q.label });
   }
-  const said = nameOf(words(o.name, o.title)).replace(/^\s*(?:number\s*line|time\s*line|数轴|數軸|时间轴|時間軸)\s*$/i, ""), only = /^\s*[(（][^()（）]*[)）]\s*$/.test(said), clock = stops.every((q) => { const m = CLOCK.exec(q.label); return m ? Number(m[1]) === q.at : q.at === 0 && START.test(q.label); }), far = (clock || TIME_NAME.test(said) || IS_TIME.test(unitOf(o.unit))) && farOf(stops, spans, IS_TIME.test(unitOf(o.unit)) ? unitOf(o.unit) : /[(（/]\s*([a-z]+)\s*[)）]?\s*$/i.exec(said)?.[1]); // clock: "2s (40m, 10m/s)" at 2 with the unit m stood at "2 m" (macOS, 2026-12-27)
+  const said = nameOf(words(o.name, o.title)).replace(/^\s*(?:number\s*line|time\s*line|数轴|數軸|时间轴|時間軸)\s*$/i, "").replace(/^.*[=≈]\s*[-−]?\d.*$/s, "") /* "v₀=30m/s" is the start's, and stood at the top of a throw */, only = /^\s*[(（][^()（）]*[)）]\s*$/.test(said), clock = stops.every((q) => { const m = CLOCK.exec(q.label); return m ? Number(m[1]) === q.at : q.at === 0 && START.test(q.label); }), far = (clock || TIME_NAME.test(said) || IS_TIME.test(unitOf(o.unit))) && farOf(stops, spans, IS_TIME.test(unitOf(o.unit)) ? unitOf(o.unit) : /[(（/]\s*([a-z]+)\s*[)）]?\s*$/i.exec(said)?.[1]); // clock: "2s (40m, 10m/s)" at 2 with the unit m stood at "2 m" (macOS, 2026-12-27)
   if (far) { stops.splice(0, stops.length, ...far.stops); spans.splice(0, spans.length, ...far.spans); }
   // "高度 (m)" with the unit "s": the name's own unit counts.
   // Places that are times by their labels are no heights, whatever the name says.
@@ -136,7 +136,7 @@ function foldNames(list) {
 
 /** Stretches given as tracks of their own, {type: "track", from: 2, to: 3, label}, go to the track with the stops; sent back, the planner answered nothing (macOS, 2026-12-27). */
 export function foldSpans(all) {
-  const list = foldNames(all);
+  const list = foldNames(all).map((it) => (it && typeof it === "object" && !Array.isArray(it) && it.type == null && it.shape == null && it.text == null && !it.track && (Array.isArray(it.stops) || (Array.isArray(it.spans) && (it.dir ?? it.unit) != null)) ? { ...it, type: "track" } : it));
   const kind = (it) => KIND[String(it?.type ?? "").toLowerCase()] === "track", stops = (it) => ["stops", "points", "marks", "positions", "ticks"].some((k) => Array.isArray(it[k])), home = list.find((it) => kind(it) && stops(it));
   const inner = (it) => (home && it !== home && kind(it) && !stops(it) && Array.isArray(it.spans) ? it.spans.filter((s) => num(s?.from) != null && num(s?.to) != null) : []);
   const loose = list.filter((it) => home && kind(it) && !stops(it) && ((num(it.from) != null && num(it.to) != null) || inner(it).length));
@@ -154,6 +154,7 @@ export function dataItem(raw, i = 0, { again = false, said = "" } = {}) {
   // A "track" of [x, y] pairs with names for x and y is a graph: a ride was drawn as a row of its times (macOS, 2026-12-27).
   const pairs = key === "track" && !Array.isArray(raw.stops) && list(raw.points).length > 1 && list(raw.points).every((p) => Array.isArray(p) && num(p[0]) != null && num(p[1]) != null) && AXES.some((k) => raw[k] != null);
   if (pairs) return graph(raw, i);
+  if (key === "graph" && Array.isArray(raw.stops) && !["points", "lines", "series", "curves", "data"].some((k) => raw[k] != null)) return track(raw, i, !again, said); // stops are a track's, whatever it is called
   const inner = raw[key] && typeof raw[key] === "object" && !Array.isArray(raw[key]) ? raw[key] : {};
   return key === "graph" ? graph({ ...raw, ...inner }, i) : track({ ...raw, ...inner }, i, !again, said);
 }

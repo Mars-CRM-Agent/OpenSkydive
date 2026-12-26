@@ -206,15 +206,25 @@ export function workingMissing(items, said = "", drawn = false) {
   return items.some((it) => (it?.type ?? "text") === "text" && [...String(it?.text ?? "")].length > 24) ? "" : 'the user asked for the working too, and your items hold only the figure: add {type: "text", text: the working, one step a line}. Call mark_screen again with every item, the figure too.';
 }
 
+const AGAIN = 'the page asks for a value and your working never works it out. Put the numbers of the question in, one step a line, down to the value with its unit, and call mark_screen again with every item, the figure too.';
+// "5. Working out gives the total distance." and "6. Put the values in. So B." stood for the values themselves (macOS, 2026-12-27).
+function unsaid(page, text) {
+  const rows = text.split("\n"), one = page.replace(/\n/g, ""), sums = text.replace(/(?:1\/2|½|0\.5)\s*[·×*]?\s*(?=[a-z(])/gi, "");
+  if (/[(（]\s*[)）]/.test(one) && /A\s*[.．、]\s*[-−]?\d/.test(one)) return !/\d[\sa-z/²³]*[-−–+×÷*/·^²]|[=≈]\s*[-−]?\d|(?:为|為|是|约|約|得)\s*[-−]?\d/i.test(sums);
+  const x = /(?<![要请請需追寻尋恳懇征徵])求(?!证|證|导|導)[^。；;，,？?]{0,30}?([\u4e00-\u9fff]{2})(?=[。；;？?]|$)/.exec(one)?.[1], at = x ? rows.map((l, i) => (l.includes(x) ? i : -1)).filter((i) => i >= 0) : [];
+  return at.length > 0 && !rows.slice(at[0]).some((l) => /\d/.test(l.replace(/^\s*[(（]?\d+\s*[.．、)）]/, "")));
+}
+
 const SEEKS = /(?<![要请請需追寻尋恳懇征徵])求(?!证|證|导|導)|多少|几(?:小时|分钟|秒|天|个|米|千米)|幾(?:小時|分鐘|秒|天|個|米|千米)|\b(?:how (?:much|many|far|long|fast)|calculate|work out)\b/i;
 /** Why working without one worked-out value goes back, or "": "the distance is made up of two parts" was all the answer to "find the distance" (macOS, 2026-12-27). words: the page's lines. */
 export function resultMissing(items, words, said = "") {
   if (!Array.isArray(items) || !WORKING.test(said) || /不要.{0,6}(?:答案|计算|計算)|\b(?:hint|no answer|without the answer)\b/i.test(said)) return "";
   const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("\n"), text = items.filter((it) => (it?.type ?? "text") === "text" && it?.text != null).map((it) => mathText(it.text)).join("\n");
+  if (/\d/.test(page) && text.split("\n").filter((l) => l.trim()).length > 2 && unsaid(page, text)) return AGAIN;
   // "t₁ = 10 min, s₁ = 2 km" says the question's numbers over again and works nothing out (macOS, 2026-12-27).
   const given = new Set((page.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)), got = [...text.matchAll(/(?:[=≈]|为|為|是|约|約|得|\bis|[：:])\s*[-−]?(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1])), again = got.length > 0 && got.every((v) => !v || given.has(v)) && !/[\d)）][\sa-z/²³]*[-−–+×÷*/·^]\s*[(（]?\s*\d|[√½¼¾⅓⅔]/i.test(text);
   if (!SEEKS.test(page) || !/\d/.test(page) || text.split("\n").filter((l) => l.trim()).length < 3 || !again && /[=≈]\s*[-−(（|]*\s*[\d√π½¼¾⅓⅔]|(?:为|為|是|约|約|得|\bis)\s*[-−]?\d|[：:]\s*[-−]?\d+(?:\.\d+)?\s*\S{0,6}\s*$/m.test(text)) return "";
-  return 'the page asks for a value and your working never works it out. Put the numbers of the question in, one step a line, down to the value with its unit, and call mark_screen again with every item, the figure too.';
+  return AGAIN;
 }
 
 /** Why a graph whose values are places of the picture goes back, or "": a speed of 20 m/s was given as 750 and 500 (macOS, 2026-12-27). */

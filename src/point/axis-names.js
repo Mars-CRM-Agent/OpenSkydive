@@ -28,7 +28,7 @@ function measured(a, g, i, said) {
 }
 function printedUnit(values, said, other = "", fits = null) {
   const own = new Set(values.filter((v) => v)), units = new Map();
-  for (const [, v, u] of said.flatMap((t) => [...t.matchAll(UNIT_AFTER)])) if (own.has(Number(v)) && (!fits || fits.test(u)) && !new RegExp(`[(（/ ]${u.replace("^", "\\^")}[)）]?$`).test(other)) units.set(u, (units.get(u) ?? new Set()).add(v));
+  for (const [, v, u] of said.flatMap((t) => [...t.matchAll(UNIT_AFTER)])) if (own.has(Number(v)) && (!fits || fits.test(u)) && !new RegExp(`(?:[(（ ]|^[^(（/]*/)${u.replace("^", "\\^")}[)）]?$`).test(other) /* not the "s" of "v (m/s)" */) units.set(u, (units.get(u) ?? new Set()).add(v));
   const all = [...units.keys()].filter((u) => units.get(u).size === own.size), [unit, more] = all.length === 1 ? all : units.keys();
   return more ? "" : unit;
 }

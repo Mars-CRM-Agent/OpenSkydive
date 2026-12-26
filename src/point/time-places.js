@@ -22,7 +22,8 @@ export function placesAt(items) {
       if (t.length === 1 && !v && own.length === 1 && !WAY.test(l)) names.set(own[0], t[0]); // "2. 计算 t=1s 时的位移 h₁"
       if (v && t.length === 1) add(t[0], Number(v[1]));
       else if (v && !t.length && !WAY.test(l)) {
-        const when = lead?.endsWith("ₛ") ? digits(lead) : lead && names.has(lead) ? names.get(lead) : head;
+        const n = lead && digits(lead), squared = n && new RegExp(`(?<![\\d.])${n}\\s*[)）]?\\s*²`).test(l); // "s₃ = 1/2 × 10 × 3² = 45 m" is at 3 s
+        const when = lead?.endsWith("ₛ") || squared ? n : lead && names.has(lead) ? names.get(lead) : head;
         if (when != null) add(when, Number(v[1]));
       }
       head = t.length === 1 && !v && /(?:[:：]|[时時][，,]?)\s*$/.test(l) && !WAY.test(l) ? t[0] : null;
@@ -41,7 +42,9 @@ function placed(it, said) {
   const all = stops.map((q) => { const t = when(q), v = said.get(t); return { ...q, t, v: v ? (v.size === 1 ? [...v][0] : null) : t === 0 ? 0 : null }; });
   // A time by itself that the working has no place for is left out when three others have theirs.
   const good = all.filter((q) => q.v != null), rest = all.filter((q) => q.v == null);
-  if (good.length < 3 || rest.some((q) => q.t == null || (num(q.label) == null && q.label.replace(/^t\s*=\s*/, "").replace(CLOCK, "").trim())) || new Set(good.map((q) => q.v)).size < good.length || good.every((q) => q.v === Math.abs(q.at))) return it;
+  if (good.length < 3 || rest.some((q) => q.t == null || (num(q.label) == null && q.label.replace(/^t\s*=\s*/, "").replace(CLOCK, "").trim())) || new Set(good.map((q) => q.v)).size < good.length) return it;
+  // Right places under a name of time, "时间 (s)" for 0, 20 and 45, are the way's.
+  if (good.every((q) => q.v === Math.abs(q.at))) return clock ? { ...it, unit: "m", name: "" } : it;
   const to = (v) => (good.find((q) => q.at === v) ?? good.find((q) => q.t === v))?.v, spans = (Array.isArray(it.spans) ? it.spans : []).map((p) => ({ ...p, from: to(num(p?.from)), to: to(num(p?.to)) }));
   if (spans.some((p) => p.from == null || p.to == null)) return it;
   return { ...it, unit: "m", ...(clock && { name: "" }), stops: good.map((q) => ({ at: q.v, label: num(q.label) != null || !q.label ? `t = ${q.t} s` : q.label.replace(/^(\d+(?:\.\d+)?)(?=\s*[,，(（])/, (m) => (Number(m) === q.t ? `t = ${m} s` : m)) })), ...(spans.length && { spans }) };

@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { namedBrackets } from "../src/point/choice-answer.js";
-import { dataItem } from "../src/point/data-items.js";
+import { axisNames } from "../src/point/axis-names.js";
+import { dataItem, foldSpans } from "../src/point/data-items.js";
 import { resultMissing, workingMissing } from "../src/point/hand-drawn.js";
 import { placesAt, placesForTimes } from "../src/point/time-places.js";
 
@@ -46,6 +47,11 @@ test("stretches named by the moments 0 s, 1 s and 2 s give them to the places", 
   assert.deepEqual([it.spans.length, it.stops.map((s) => s.label)], [0, ["0s, x=0m", "1s, x=25m", "x=40m"]]);
 });
 
+test("a value is no name of an axis", () => {
+  const name = (n) => dataItem({ type: "track", dir: "up", unit: "m", name: n, stops: stops([0, "ground"], [25, "t=1s"]) }).item.name;
+  assert.deepEqual([name("v_0=30m/s"), name("h")], ["", "h"]);
+});
+
 test("an answer alone goes back when the working was asked for, not after a drawing of this run", () => {
   const ring = [{ type: "circle", text: "B." }], said = "讲一下这道题，写出解题思路，并画出示意图";
   assert.match(workingMissing(ring, said), /only the answer/);
@@ -59,4 +65,21 @@ test("working that only says the question's numbers again works nothing out", ()
   assert.match(resultMissing([say("第一段：t_1 = 10 min\ns_1 = 2 km\n第二段：t_2 = 5 min")], page, said), /never works it out/);
   assert.equal(resultMissing([say("总路程 2 + 3 = 5 km\n时间 = 25 min\nv = 5 / 25 = 0.2")], page, said), "");
   assert.equal(resultMissing([say("先看路程\n再看时间\n差 = 5 - 3 = 2 km")], page, said), "", "a worked-out value may be a number of the page");
+});
+
+test("a value the page asks for that the working only announces goes back", () => {
+  const page = [{ tokens: [["(2)求这段时间内汽车行驶的总距", 0, 0, 100, 20]] }, { tokens: [["离。车速为 20 m/s。", 0, 30, 100, 20]] }], said = "写出解题思路";
+  assert.match(resultMissing([say("1. 反应时间 0.5 s\n2. 刹车时间 t = 20 / 5 = 4 s\n3. 计算得出总距离。")], page, said), /never works it out/);
+  assert.equal(resultMissing([say("1. 刹车时间 t = 20 / 5 = 4 s\n2. 总距离：\n是图像下的面积\n= 10 + 40 = 50 m")], page, said), "");
+  const choice = [{ tokens: [["第 3 秒内下落的距离是（ ）", 0, 0, 100, 20]] }, { tokens: [["A. 15 m B. 25 m", 0, 30, 100, 20]] }];
+  assert.match(resultMissing([say("h = \\frac{1}{2}gt^2\n代入数据计算。\n所以选 B。")], choice, said), /never works it out/);
+  assert.equal(resultMissing([say("h = \\frac{1}{2}gt^2\n45 - 20 = 25 m\n所以选 B。")], choice, said), "");
+});
+
+test("an axis of time takes its unit beside a speed in m/s; a graph of stops is a track; a track without its type is one", () => {
+  const g = dataItem({ type: "graph", xname: "t", yname: "v", yunit: "m/s", points: [[0, 20], [0.5, 20], [4.5, 0]] }).item;
+  assert.equal(axisNames([g, say("经过 0.5 s 后刹车\n总时间 = 4.5 s")])[0].xAxis.text, "t (s)");
+  assert.equal(dataItem({ type: "graph", dir: "down", stops: stops([0, "h=0m"], [5, "h=5m"], [20, "h=20m"]) }).item.type, "track");
+  const [one, ...rest] = foldSpans([{ dir: "up", stops: stops([0, "0"], [1, "1s"], [2, "2s"]) }, { dir: "up", spans: [{ from: 1, to: 2, label: "15 m" }] }]);
+  assert.deepEqual([one.type, one.spans.length, rest.length], ["track", 1, 0]);
 });
