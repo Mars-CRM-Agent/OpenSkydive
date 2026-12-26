@@ -70,8 +70,9 @@ internal sealed class UtteranceJoiner
     double basePause = UtterancePause.Standard;
     /// <summary>The shown text the service judged an exit (src/agent/exitcmd.js), or "": see <see cref="ExitDue"/>.</summary>
     string exitCandidate = "";
-    /// <summary>Quiet after exit words alone before they are sent (PR #228: the full pause made an exit take 4-6 s).</summary>
-    public const double ExitQuiet = 0.6;
+    /// <summary>Quiet after a finalized exit before it is sent: none (PR #228: the full pause made an exit take 4-6 s;
+    /// words after a pause join as "退出，…", which is an exit anyway, and waiting held "退出" behind a "你好").</summary>
+    public const double ExitQuiet = 0;
 
     public void Reset(double pause)
     {
@@ -88,7 +89,7 @@ internal sealed class UtteranceJoiner
 
     /// <summary>
     /// The shown text is exit words alone (judged by the service), the recognizer finalized it (no live partial)
-    /// and the speaker has been quiet for <see cref="ExitQuiet"/>. Only a final counts: a cloud recognizer's partial
+    /// (no wait for quiet: <see cref="ExitQuiet"/>). Only a final counts: a cloud recognizer's partial
     /// "退出" can arrive after "计算器" was said, while its final covers all the audio, so "退出计算器" is heard whole.
     /// </summary>
     public bool ExitDue(DateTime now, string shown, out double quiet)
