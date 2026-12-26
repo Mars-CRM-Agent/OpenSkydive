@@ -64,7 +64,7 @@ struct VoicePage: View {
                     .fill(Onb.surfaceFill(0.11, reduceTransparency: reduceTransparency, highContrast: contrast == .increased)))
             }
             OwnTaskSection(model: model).padding(.top, 8)
-            Text("Mars Voice bills about 0.012 credits/sec, only while listening. Listening stops automatically when you finish or after 12 s of silence.")
+            Text("Mars Voice bills only while listening: about 0.012 credits/sec in Chinese and English, about 0.08 in Japanese, Korean and Thai. Listening stops automatically when you finish or after 12 s of silence.")
                 .font(.system(size: 11)).foregroundStyle(Onb.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 2).padding(.top, 4)
