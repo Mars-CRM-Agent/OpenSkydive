@@ -249,7 +249,7 @@ public sealed partial class HudModel : IDisposable
         runId = id;
         var toSend = pendingSteers.ToArray();
         pendingSteers.Clear();
-        foreach (var s in toSend) _ = client.SteerAsync(id, s);
+        foreach (var s in toSend) _ = SteerOrSplitAsync(id, s, null);
     }
 
     async Task PollHealthAndFlushAsync()

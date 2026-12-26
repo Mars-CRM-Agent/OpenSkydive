@@ -137,13 +137,7 @@ final class HUDModel: ObservableObject {
             note(activity)
             onSteered?()
             if let runID {
-                Task {
-                    // The scheduler (agent.concurrent) may start the words as a task of their own: say so, not "Steering",
-                    // even when the running task's status already replaced the line (the verdict takes a model call).
-                    if let id = await client.steer(runID, instruction, context: context), id != runID, self.runID == runID, phase == .running {
-                        activity = String(ui: "New task: \(instruction)"); note(activity)
-                    }
-                }
+                steerOrSplit(runID, instruction, context)
             } else {
                 pending.append((instruction, context))
             }
@@ -261,7 +255,18 @@ final class HUDModel: ObservableObject {
         runID = id
         let queuedSteers = pending
         pending.removeAll()
-        for p in queuedSteers { Task { await client.steer(id, p.text, context: p.context) } }
+        for p in queuedSteers { steerOrSplit(id, p.text, p.context) }
+    }
+
+    /// Steers the run. The scheduler (agent.concurrent) may start the words as a task of their own: the line then says
+    /// so ("New task"), not "Steering", even when the running task's status already replaced it (the verdict takes a
+    /// model call).
+    private func steerOrSplit(_ run: String, _ instruction: String, _ context: [String: Any]?) {
+        Task {
+            if let id = await client.steer(run, instruction, context: context), id != run, runID == run, phase == .running {
+                activity = String(ui: "New task: \(instruction)"); note(activity)
+            }
+        }
     }
 
     private func flushQueue() {
