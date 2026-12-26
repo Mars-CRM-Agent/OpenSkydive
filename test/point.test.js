@@ -162,7 +162,9 @@ test("request context: a take that points and asks to send gets a shot before th
   // A failing shooter never blocks the run.
   const broken = new Points({ ...points.cfg }, { shoot: async () => { throw new Error("no screen"); } });
   const logs = [];
-  assert.equal(await withPointShots(broken, "把这个发给 QA", ctx, (m) => logs.push(m)), ctx);
+  const missed = await withPointShots(broken, "把这个发给 QA", ctx, (m) => logs.push(m));
+  assert.deepEqual(missed, { ...ctx, point: { missed: "no screen" } });
+  assert.match(pointLine(missed), /^\[Point shot not taken: no screen\. Tell the user/);
   assert.match(logs[0], /no screen/);
 });
 

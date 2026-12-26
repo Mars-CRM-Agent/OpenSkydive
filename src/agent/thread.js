@@ -7,6 +7,7 @@
 // Observations, the current task and the last activity time are persisted with the agent memory
 // (agent-memory.json), so a service restart keeps them; the raw log is not.
 import { askNote, takeAsk } from "./clarify.js";
+import { clockLine } from "./clock.js";
 export { ASK_LEAD } from "./clarify.js";
 import { randomUUID } from "node:crypto";
 import { tag, project, prune, projectedTokens, compact, tokens } from "./projection.js";
@@ -137,7 +138,7 @@ const earlyNote = (app) => (has(app) ? `[Already done while the user was speakin
 
 // The user's words for the agent: the pointer line first, then the words, then any playbook they name.
 export function withContext(text, context) {
-  const lines = [renderContext(context), pointLine(context), earlyNote(context?.early), askNote(takeAsk(text))].filter(Boolean);
+  const lines = [renderContext(context), pointLine(context), earlyNote(context?.early), askNote(takeAsk(text)), clockLine(text)].filter(Boolean);
   const body = withPlaybooks(text);
   return lines.length ? `${lines.join("\n")}\n${body}` : body;
 }

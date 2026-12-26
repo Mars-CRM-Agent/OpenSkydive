@@ -14,6 +14,7 @@ import { isCloud, CLOUD_PROVIDER } from "../account/index.js";
 import { agentName } from "../step.js";
 import { LIVE_NAMES, isLocal } from "../status.js";
 import { failureKind } from "./failure.js";
+import { identityNote } from "./identity.js";
 
 export { failureKind, quotaGone } from "./failure.js";
 
@@ -56,6 +57,7 @@ export class CloudFallback {
     switchBrain(run, brain);
     this.used = { reason, from: label(p), to: label(this.cloud) };
     run.provider = this.cloud.name;
+    run.system = run.system?.replace(identityNote(p), () => identityNote(this.cloud)); // it names the model that works now
     run.agent = agentName(this.cloud.model || this.cloud.name); // the cursor companion's name for its steps
     run.rt.log?.(`agent ${run.id} fallback: ${p.name} failed (${reason}: ${String(err?.message ?? err).slice(0, 200)}), continuing on ${this.cloud.name}`);
     // The new planner must do the task, not answer it from the words alone: without this note a cloud model that took

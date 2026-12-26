@@ -112,7 +112,8 @@ internal static class OnboardingSetupPage
 
         var footer = new StackPanel { Spacing = 2 };
         footer.Children.Add(continueBtn);
-        footer.Children.Add(OnboardingWindow.MakeSecondaryLink(Loc.T("Onb_SetUpLater"), onLater));
+        // Sits on the bright glow (page centre 0.55), so it gets the opaque backing, as on macOS.
+        footer.Children.Add(OnboardingWindow.MakeSecondaryLink(Loc.T("Onb_SetUpLater"), onLater, backed: true));
         return OnboardingWindow.MakeSplitPage(fit, leftCard,
             [OnboardingWindow.MakeSplitHead(fit, Loc.T("Onb_GiveHand"), Loc.T("Onb_ReqSubtitle")), card], footer);
     }

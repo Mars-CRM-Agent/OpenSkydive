@@ -25,16 +25,17 @@ export class NativeExecutor {
   constructor({ socket = DEFAULT_SOCKET, nativeApp, timeoutMs = 30000, launchWaitMs = 15000 } = {}, log = () => {}, deps = {}) {
     this.log = log;
     this.timeoutMs = timeoutMs;
-    this.canDraw = deps.draw ?? platform.draw;
-    this.pen = deps.pen ?? (platform.name === "win32" ? drawFrontWin : drawFront);
-    this.canvasClick = deps.canvasClick !== undefined ? deps.canvasClick : (platform.name === "darwin" ? canvasClick : null); // canvas-click.js
+    const os = deps.platform ?? platform; // tests take the other system's path
+    this.canDraw = deps.draw ?? os.draw;
+    this.pen = deps.pen ?? (os.name === "win32" ? drawFrontWin : drawFront);
+    this.canvasClick = deps.canvasClick !== undefined ? deps.canvasClick : (os.name === "darwin" ? canvasClick : null); // canvas-click.js
     // Windows: open_app front: true raises the running app's window (macOS activates the app itself).
-    if (platform.name === "win32" || deps.raiseWin) this.raise = async (app) => (deps.raiseWin ?? raiseWin)((await this.op("window", { app }, 15000)).windowId);
+    if (os.name === "win32" || deps.raiseWin) this.raise = async (app) => (deps.raiseWin ?? raiseWin)((await this.op("window", { app }, 15000)).windowId);
     this.sizes = new Map(); this.blanks = new Map(); // app -> size of the last frame; whether it was blank
     this.scales = new Map(); // app -> frame scale (DPI / 96), for CDP CSS pixel mapping
     this.windows = new Map(); // app -> window of the last frame captured ({x, y, width, height, id})
     this.bindings = new Bindings(); // app -> the window its ops go to (native/bind.js)
-    this.cdp = deps.cdp !== undefined ? deps.cdp : (platform.name === "win32" ? new CdpBridge(log, { identify: (app) => this.op("pid", { app }, 1000) }) : null);
+    this.cdp = deps.cdp !== undefined ? deps.cdp : (os.name === "win32" ? new CdpBridge(log, { identify: (app) => this.op("pid", { app }, 1000) }) : null);
     this.names = deps.names ?? new AppNames();
     this.dumps = new Map(); this.captureIds = new Map(); // app -> last AX dump; last capture_id
     this.supportsTokens = true;
@@ -43,10 +44,10 @@ export class NativeExecutor {
     this.concurrent = deps.concurrent ?? true;
     this.pids = new Map(); // app name -> {key, at}
     // Both helpers quit an app (the Windows one closes its windows with WM_CLOSE).
-    this.canQuit = deps.canQuit ?? true; this.quitEscape = deps.quitEscape ?? platform.name !== "win32"; // Escape retry: macOS only (quit.js)
+    this.canQuit = deps.canQuit ?? true; this.quitEscape = deps.quitEscape ?? os.name !== "win32"; // Escape retry: macOS only (quit.js)
     this.quits = deps.quits ?? new Quits();
     this.found = new Map(); this.lastActions = new Map(); // app -> Start menu id; last ActionResult
-    this.findApp = deps.findApp ?? platform.findApp ?? null;
+    this.findApp = deps.findApp ?? os.findApp ?? null;
     this.client = deps.client ?? new NativeClient({
       path: socket, log, launchWaitMs,
       hint: () => launchHint(deps.host?.()), onLaunch: noteHelper, // #224: why a launch failed, for the error and /health

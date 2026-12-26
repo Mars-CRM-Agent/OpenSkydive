@@ -39,8 +39,14 @@ internal static class RelayParts
         },
     };
 
+    /// <summary>The model maker's mark when the service names one and the app ships its file (Assets/Brands), else the
+    /// two-letter tile; both 46 px with the same corners, as macOS ModelBrandTile.</summary>
+    public static Border Tile(string? brand, string name) =>
+        brand is not null && File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Brands", brand + ".png"))
+            ? VoiceParts.BrandTile(brand) : Monogram(name);
+
     /// <summary>A card: tile, name and detail, chips, the buttons on the right, then an optional note; tinted while it serves.</summary>
-    public static UIElement Card(string name, string detail, IEnumerable<Border> chips, UIElement buttons, bool serving, UIElement? note)
+    public static UIElement Card(string name, string? brand, string detail, IEnumerable<Border> chips, UIElement buttons, bool serving, UIElement? note)
     {
         var text = new StackPanel { Spacing = 3 };
         text.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = VoiceParts.Semibold, Foreground = new SolidColorBrush(WindowChrome.TextPrimary) });
@@ -50,7 +56,7 @@ internal static class RelayParts
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var tile = Monogram(name);
+        var tile = Tile(brand, name);
         Grid.SetColumn(text, 1); Grid.SetColumn(check, 2);
         top.Children.Add(tile); top.Children.Add(text); top.Children.Add(check);
 

@@ -838,6 +838,8 @@
   <data name="Account_DeleteNeedCode" xml:space="preserve"><value>請輸入我們傳送給你的驗證碼。</value></data>
   <data name="Account_DeleteBadCode" xml:space="preserve"><value>驗證碼錯誤或已過期，請重新傳送。</value></data>
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>無法連線到 OpenSkydive，請檢查網路後再試一次。</value></data>
+  <data name="Voice_NoWords" xml:space="preserve"><value>麥克風有聲音，但 Windows 語音沒辨識出文字，可改用本機模型。</value></data>
+  <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>已改用 {0}，請再說</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>允許已連接的智慧代理控制瀏覽器</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。</value></data>
   <data name="VoiceOutput_Header" xml:space="preserve"><value>語音輸出</value></data>
@@ -862,6 +864,18 @@
   <data name="Onb_OwnTaskDone" xml:space="preserve"><value>你自己的一件事完成了！</value></data>
   <data name="Onb_OwnTaskFailHint" xml:space="preserve"><value>找不到應用程式：用「開始」功能表裡的完整名稱，或先把它打開；做到一半別停，平均 12 秒。</value></data>
   <data name="Onb_KeyOpenToday" xml:space="preserve"><value>今天下次想做這件事時，按 {0} 叫它。</value></data>
+  <data name="Menu_CopyDiagnosticId" xml:space="preserve"><value>複製診斷 ID</value></data>
+  <data name="Menu_SendDiagnosticLogs" xml:space="preserve"><value>傳送診斷記錄檔…</value></data>
+  <data name="Menu_SendingDiagnosticLogs" xml:space="preserve"><value>正在傳送診斷記錄檔…</value></data>
+  <data name="Diag_IdCopied" xml:space="preserve"><value>診斷 ID 已複製</value></data>
+  <data name="Diag_PasteToSupport" xml:space="preserve"><value>貼給客服即可。</value></data>
+  <data name="Diag_IdFailed" xml:space="preserve"><value>無法讀取診斷 ID</value></data>
+  <data name="Diag_ConsentTitle" xml:space="preserve"><value>將診斷記錄檔傳送給 OpenSkydive 客服？</value></data>
+  <data name="Diag_ConsentBody" xml:space="preserve"><value>傳送前會先移除你的使用者名稱、電子郵件、電腦名稱、資料夾路徑以及金鑰和權杖。你輸入或說出的內容、螢幕上的內容都不會傳送。</value></data>
+  <data name="Diag_Sent" xml:space="preserve"><value>記錄檔已傳送</value></data>
+  <data name="Diag_NotSent" xml:space="preserve"><value>記錄檔未傳送</value></data>
+  <data name="Diag_SentBody" xml:space="preserve"><value>診斷碼 {0} 已複製，貼給客服即可。</value></data>
+  <data name="Diag_SignedOut" xml:space="preserve"><value>目前尚不支援未登入傳送記錄檔。請先登入 OpenSkydive，再重新傳送。</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>頁面捲動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>視窗移動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
 </root>

@@ -1,7 +1,7 @@
 // The voice worker: a child process of the service that loads the sherpa-onnx Node addon and one local
 // model, and recognises every open stream. A crash in native code ends this process, never the service.
 // Messages from the parent (process.send, advanced serialization so audio arrives as a Float32Array):
-//   { type: "load", runtime, mode, modelConfig, vad, numThreads } -> { type: "ready" } | { type: "error", message }
+//   { type: "load", runtime, mode, modelConfig, vad, numThreads, hotwordsKey } -> { type: "ready" } | { type: "error", message }
 //   { type: "open", sid }  { type: "audio", sid, samples }  { type: "done", sid }  { type: "close", sid }
 // Results, in the shape of sherpa-onnx's own websocket server:
 //   { type: "result", sid, text, segment, is_final, is_eof }
@@ -10,15 +10,16 @@
 // is decoded whole, so the only partial is "…" while the user speaks, then is_final with the text.
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { isHotwordEcho } from "./echo.js";
 
 const SAMPLE_RATE = 16000;
 const VAD_WINDOW = 512;
-let sherpa = null, recognizer = null, mode = "online", vadConfig = null;
+let sherpa = null, recognizer = null, mode = "online", vadConfig = null, config = null, hotwordsKey = null;
 const streams = new Map();
 
 function send(msg) { process.send?.(msg); }
 
-function load({ runtime, mode: m = "online", modelConfig, vad, numThreads = 2 }) {
+function load({ runtime, mode: m = "online", modelConfig, vad, numThreads = 2, hotwordsKey: hk = null }) {
   const require = createRequire(join(runtime, "node_modules", "openskydive-voice.cjs"));
   sherpa = require("sherpa-onnx-node");
   mode = m;
@@ -26,6 +27,8 @@ function load({ runtime, mode: m = "online", modelConfig, vad, numThreads = 2 })
     decodingMethod: "greedy_search" };
   if (mode === "offline") {
     recognizer = new sherpa.OfflineRecognizer(common);
+    config = common;
+    hotwordsKey = hk;
     // An utterance ends after 0.5 s of silence; a long one is cut at 20 s so its text does not wait.
     vadConfig = { sileroVad: { model: vad, threshold: 0.5, minSilenceDuration: 0.5, minSpeechDuration: 0.25, maxSpeechDuration: 20, windowSize: VAD_WINDOW },
       sampleRate: SAMPLE_RATE, numThreads: 1, provider: "cpu", debug: 0 };
@@ -58,14 +61,38 @@ function stepOnline(sid, s, eof = false) {
 
 // MARK: offline
 
+function decode(samples, rec = recognizer) {
+  const stream = rec.createStream();
+  stream.acceptWaveform({ samples, sampleRate: SAMPLE_RATE });
+  rec.decode(stream);
+  return rec.getResult(stream).text.trim();
+}
+
+// A text that is the hotword prompt itself (echo.js) is decoded once more by a recognizer loaded without hotwords
+// (Qwen3-ASR keeps its prompt through setConfig, so a second one is built for that utterance and then dropped);
+// when that gives the prompt again, or fails, the utterance gives no text, so the list never reaches the agent.
+function withoutEcho(samples, text) {
+  const words = hotwordsKey ? config.modelConfig[hotwordsKey]?.hotwords : "";
+  if (!words || !isHotwordEcho(text, words)) return text;
+  let again = "";
+  const t0 = Date.now();
+  try {
+    const { hotwords: _, ...plain } = config.modelConfig[hotwordsKey];
+    const bare = new sherpa.OfflineRecognizer({ ...config, modelConfig: { ...config.modelConfig, [hotwordsKey]: plain } });
+    again = decode(samples, bare);
+  } catch (e) {
+    process.stderr.write(`voice: hotword echo decode without hotwords failed: ${e.message}\n`);
+  }
+  const kept = isHotwordEcho(again, words) ? "" : again;
+  process.stderr.write(`voice: hotword echo (${[...text].length} chars) decoded again without hotwords in ${Date.now() - t0} ms: ${kept ? `${[...kept].length} chars` : again ? "the list again, no text" : "no text"}\n`);
+  return kept;
+}
+
 function decodeSegments(sid, s) {
   while (!s.vad.isEmpty()) {
     const seg = s.vad.front();
     s.vad.pop();
-    const stream = recognizer.createStream();
-    stream.acceptWaveform({ samples: seg.samples, sampleRate: SAMPLE_RATE });
-    recognizer.decode(stream);
-    const text = recognizer.getResult(stream).text.trim();
+    const text = withoutEcho(seg.samples, decode(seg.samples));
     if (text) { result(sid, s, text, true); s.segment += 1; }
     s.speaking = false;
   }

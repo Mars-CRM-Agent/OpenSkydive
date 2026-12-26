@@ -34,6 +34,8 @@ public sealed partial class OnboardingWindow : Window
     internal static readonly Color Ember = Accent;
     internal static readonly Color Secondary = Color.FromArgb(158, 255, 255, 255);
     internal static readonly Color RowInactive = Color.FromArgb(184, 255, 255, 255);
+    /// <summary>Opaque dark behind a control on the bright glow; the same colour as macOS Onb.glowBacking.</summary>
+    internal static readonly Color GlowBacking = WindowChrome.Hex(0x1A1A1D);
 
     private static readonly Windows.UI.ViewManagement.UISettings UiSettings = new();
 

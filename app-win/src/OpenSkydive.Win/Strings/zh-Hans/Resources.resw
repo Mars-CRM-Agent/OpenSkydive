@@ -838,6 +838,8 @@
   <data name="Account_DeleteNeedCode" xml:space="preserve"><value>请输入我们发送给你的验证码。</value></data>
   <data name="Account_DeleteBadCode" xml:space="preserve"><value>验证码错误或已过期，请重新发送。</value></data>
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>无法连接 OpenSkydive，请检查网络后重试。</value></data>
+  <data name="Voice_NoWords" xml:space="preserve"><value>麦克风有声音，但 Windows 语音没识别出文字，可改用本地模型。</value></data>
+  <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>已改用 {0}，请再说</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>允许已连接的智能体控制浏览器</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>通过 MCP 连接的智能体（Claude Code、Cursor 等）需要你在这里允许一次，才能在上面的浏览器里点击和输入。允许后会一直保留，直到你关闭。命令栏不需要这项授权。</value></data>
   <data name="VoiceOutput_Header" xml:space="preserve"><value>语音输出</value></data>
@@ -862,6 +864,18 @@
   <data name="Onb_OwnTaskDone" xml:space="preserve"><value>你自己的一件事完成了！</value></data>
   <data name="Onb_OwnTaskFailHint" xml:space="preserve"><value>找不到应用：用开始菜单里的完整名字，或先把它打开；做到一半别停，平均 12 秒。</value></data>
   <data name="Onb_KeyOpenToday" xml:space="preserve"><value>今天下次想做这件事时，按 {0} 叫它。</value></data>
+  <data name="Menu_CopyDiagnosticId" xml:space="preserve"><value>复制诊断 ID</value></data>
+  <data name="Menu_SendDiagnosticLogs" xml:space="preserve"><value>发送诊断日志…</value></data>
+  <data name="Menu_SendingDiagnosticLogs" xml:space="preserve"><value>正在发送诊断日志…</value></data>
+  <data name="Diag_IdCopied" xml:space="preserve"><value>诊断 ID 已复制</value></data>
+  <data name="Diag_PasteToSupport" xml:space="preserve"><value>粘贴给客服即可。</value></data>
+  <data name="Diag_IdFailed" xml:space="preserve"><value>无法读取诊断 ID</value></data>
+  <data name="Diag_ConsentTitle" xml:space="preserve"><value>把诊断日志发送给 OpenSkydive 客服？</value></data>
+  <data name="Diag_ConsentBody" xml:space="preserve"><value>发送前会先去除你的用户名、邮箱、电脑名、文件夹路径以及密钥和令牌。你输入或说出的内容、屏幕上的内容都不会发送。</value></data>
+  <data name="Diag_Sent" xml:space="preserve"><value>日志已发送</value></data>
+  <data name="Diag_NotSent" xml:space="preserve"><value>日志未发送</value></data>
+  <data name="Diag_SentBody" xml:space="preserve"><value>诊断码 {0} 已复制，粘贴给客服即可。</value></data>
+  <data name="Diag_SignedOut" xml:space="preserve"><value>暂不支持未登录发送日志。请先登录 OpenSkydive，再重新发送。</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>页面滚动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>窗口移动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
 </root>

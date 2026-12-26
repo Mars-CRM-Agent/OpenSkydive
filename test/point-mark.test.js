@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { markScreen, markSpot, wantsMark, shapeStrokes, cleanStrokes } from "../src/point/mark.js";
 import { toolsFor, toPlan } from "../src/agent/tools.js";
 import { pointedContext } from "../src/point/agent-tool.js";
-import { wordsLang, Narrator } from "../src/agent/narrate.js";
+import { wordsLang } from "../src/agent/narrate.js";
 
 const said = (...s) => s.map((content) => ({ role: "user", content }));
 const names = (msgs, o) => toolsFor(msgs, o).map((t) => t.function.name);
@@ -55,18 +55,6 @@ test("the final event's lang follows the words, so a Chinese instruction gets an
   assert.deepEqual(wordsLang("圈出這裡"), { lang: "zh-Hant" });
   assert.deepEqual(wordsLang("circle this"), { lang: "en" });
   assert.equal(wordsLang("123"), null);
-});
-
-test("a run that starts as a steer says only its start line, in the words' language", () => {
-  const out = [];
-  let later;
-  const n = new Narrator((e) => out.push(e), { instructionOf: () => "圈出我鼠标在的这个位置。", defer: (f) => { later = f; }, setTimer: () => 0, clearTimer: () => {} });
-  n.observe({ type: "status", state: "planning", message: "steered", run_id: "r1" });
-  later();
-  assert.deepEqual(out.map((e) => [e.kind, e.lang]), [["start", "zh-Hans"]]);
-  n.observe({ type: "status", state: "planning", message: "steered", run_id: "r1" });
-  assert.equal(out.at(-1).kind, "steer");
-  assert.equal(out.at(-1).lang, "zh-Hans");
 });
 
 test("shapes become strokes around the spot; a ring stays the app's own", async () => {

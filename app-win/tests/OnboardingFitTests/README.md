@@ -5,7 +5,7 @@ fails when a text or a control is cut off. It compiles the app's own sources, dr
 
 ```powershell
 dotnet build -c Release -r win-x64 -p:Platform=x64
-.\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\OpenSkydive.OnboardingFitTests.exe --out C:\temp\fit
+.\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\OpenSkydive.OnboardingFitTests.exe --out D:\src\osd-fit
 ```
 
 Run it in a signed-in desktop session (WinUI does not start in an SSH session). `result.txt` in the `--out` folder has
