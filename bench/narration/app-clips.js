@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Clips for app-run.js, made on a Mac (say -v Tingting, ffmpeg): per round, one 16 kHz mono WAV per take, led by its
-// gap of quiet (the macOS app plays take n from file n, OPENSKYDIVE_VOICE_FILE), and one timeline WAV of the whole
-// round (the Windows app plays one file into continuous voice mode). Writes <out>/r<n>/takes.json too.
+// Clips for app-run.js, made on a Mac (say -v Tingting, ffmpeg): per round, one 16 kHz mono WAV per line, led by its
+// gap of quiet, and one timeline WAV of the whole round, which both apps play into one continuous voice take
+// (OPENSKYDIVE_VOICE_FILE). Writes <out>/r<n>/takes.json too.
 //   node bench/narration/app-clips.js --out <dir> [--rounds 5]
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";

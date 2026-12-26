@@ -18,7 +18,7 @@ export async function startService({ root, port, account, mode = "founder", nati
   env.OPENSKYDIVE_NATIVE_SOCKET = nativeSocket ?? (win ? `\\\\.\\pipe\\openskydive-native-narration-${port}` : join(dir, "native.sock"));
   const svc = spawn(process.execPath, [join(root, "bin/openskydive.js"), "serve", "--port", String(port)], { cwd: root, env, stdio: "ignore", detached: !win });
   const stop = () => { try { win ? execFileSync("taskkill", ["/F", "/T", "/PID", String(svc.pid)], { stdio: "ignore" }) : process.kill(-svc.pid, "SIGTERM"); } catch { /* gone */ } };
-  process.on("exit", () => { stop(); if (out) try { copyFileSync(join(dir, "openskydive.log"), out.replace(/\.jsonl?$/, "") + ".log"); } catch { /* no log */ } rmSync(dir, { recursive: true, force: true }); });
+  process.on("exit", () => { stop(); if (out) try { copyFileSync(join(dir, "openskydive.log"), out.replace(/\.jsonl?$/, "") + ".log"); } catch { /* no log */ } try { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch { /* a helper still writing */ } });
   process.on("SIGINT", () => process.exit(130));
   for (let i = 0; i < 80; i++) { try { if ((await fetch(`${base}/health`)).ok) break; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 250)); }
   const acct = await fetch(`${base}/account`).then((r) => r.json()).catch(() => ({}));

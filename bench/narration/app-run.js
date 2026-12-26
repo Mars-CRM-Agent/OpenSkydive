@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The founder's chain with the real app (task 2026-12-26): per round the app is launched in continuous voice mode
-// on this machine, fed the round's clips instead of the microphone (app-clips.js; OPENSKYDIVE_VOICE_FILE), and talks
+// on this machine, fed the round's timeline clip instead of the microphone (app-clips.js; OPENSKYDIVE_VOICE_FILE), and talks
 // to a service of this checkout (service.js, Mars-Live picked in Settings as on 2026-12-25) through a logging proxy
 // (proxy.js). The app does what it does for a user: it posts each take, starts or steers runs, plays the voice.
 // Evidence per round in <out>/r<n>/: calls.jsonl (each take's words, verdict, path, time; each start or steer),
@@ -24,7 +24,7 @@ const win = process.platform === "win32", sleep = (ms) => new Promise((r) => set
 mkdirSync(out, { recursive: true });
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const svc = await startService({ root, port, account: arg("account"), mode: "founder", nativeApp: arg("native-app"), nativeSocket: arg("native-socket"), out: join(out, "service.jsonl") });
-const runs = async () => (await (await fetch(`${svc.base}/agent/runs`)).json()).runs ?? [];
+const runs = async () => (await svc.post("/agent/runs")).runs ?? [];
 const local = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
 const vol = host.volume(); if (vol !== null) host.volume(0); // nothing is heard in the room: the app's own track records it
 
@@ -36,7 +36,7 @@ for (let r = 1; r <= rounds; r++) {
   host.openDoc(dir); await sleep(1500);
   host.shot(join(dir, "0-before.png"));
   const env = { OPENSKYDIVE_PORT: String(port + 1), OPENSKYDIVE_SPEECH_LOG: join(dir, "speech.log"), OPENSKYDIVE_VOICE_LOG: join(dir, "voice.log"),
-    OPENSKYDIVE_VOICE_FILE: win ? join(clips, `r${r}`, "timeline.wav") : takes.map((t) => join(clips, `r${r}`, t.file)).join(":") };
+    OPENSKYDIVE_VOICE_FILE: join(clips, `r${r}`, "timeline.wav") }; // one voice take hears the whole round: continuous mode keeps a take open across sentences
   if (win) env.OPENSKYDIVE_VOICE_DEVICE = "CABLE Input"; else env.OPENSKYDIVE_SPEECH_WAV = join(dir, "speech.wav");
   const rec = host.record(join(dir, "output.wav"));
   const t0 = Date.now();
