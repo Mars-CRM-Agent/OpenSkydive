@@ -21,14 +21,22 @@ Decide whether the user's latest utterance is meant for the agent.
 It is meant for the agent (instruction: true) when it asks the agent to do, change, stop or answer something:
 a task, a correction, a follow-up, a reply to a question the agent asked, or a question to the agent.
 Short replies count when they answer the agent's last message (e.g. "按等号", "好的，发吧", "yes", "the second one").
-A request to operate the Mac or an app (open, click, type, calculate, search, write, send, close...) is always meant
-for the agent, whatever the earlier conversation was about.
+A request to operate the Mac or an app (open, click, type, calculate, search, write, send, close...) is meant for
+the agent whatever the earlier conversation was about, also when it is loose, polite or said for others to hear
+("大家注意，放大这张图", "我们给它换个背景色", "okay folks, zoom in on the chart").
 A request about something the user points at on the screen ("I want this effect in our product", "把这个发给…",
 "这里改成蓝色") is meant for the agent: OpenSkydive keeps a shot of where they point.
 
 It is not meant for the agent (instruction: false) when it is talk with another person, a phone call, thinking
 aloud, a song or video playing, filler words, or words that make no sense as a request.
-When unsure, answer true: a missed request is worse than one the user can stop.`;
+Users often narrate to viewers, a class or colleagues while the agent works: they explain how the software works,
+what is on the screen, what the agent just did, how long things take, or what comes next. Narration is not meant
+for the agent even when it begins with or contains an action word: "保存按钮藏在菜单最底下" and "打印之前先预览一下比较好"
+describe, "Open the file menu and you'll see it" and "Paste it twice and it breaks" explain. A request asks the
+agent to act now and says what to act on; a sentence that tells how something is, usually goes, went or will go
+(a fact, a habit, an opinion, an example, a plan for later) is narration.
+When you cannot tell a request from narration, answer false: an action nobody asked for, on the user's screen in
+front of an audience, is worse than a request the user repeats.`;
 
 const VERDICT_FORMAT = `
 

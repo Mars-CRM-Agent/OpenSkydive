@@ -23,7 +23,7 @@ export async function startService({ root, port, account, mode = "founder", nati
   for (let i = 0; i < 80; i++) { try { if ((await fetch(`${base}/health`)).ok) break; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 250)); }
   const acct = await fetch(`${base}/account`).then((r) => r.json()).catch(() => ({}));
   if (!acct.signed_in) { console.error("the test account is not signed in"); process.exit(3); }
-  const rev = (() => { try { return execFileSync("git", ["-C", root, "rev-parse", "--short", "HEAD"]).toString().trim(); } catch { return "?"; } })();
+  const rev = process.env.OSD_REV || (() => { try { return execFileSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return "?"; } })(); // OSD_REV: a copy without .git
   const post = async (path, body = {}) => (await fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
   return { base, post, rev, dir };
 }
