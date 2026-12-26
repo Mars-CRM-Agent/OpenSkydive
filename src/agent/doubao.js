@@ -20,6 +20,7 @@
 //   (voiceout.js); its text is what the run uses. The microphone stays muted between cues.
 import { resolveApiKey } from "../config.js";
 import { cuePcm } from "./doubao-cue.js";
+import { asksAboutSelf } from "./identity.js";
 import { VIDEO_NOTE } from "./realtime.js";
 import { VOICE_NOTE } from "./voiceout.js";
 import { paceNote, realtimeSpeaker } from "./voiceconf.js";
@@ -37,6 +38,15 @@ export const CUE_NOTE = "The user's messages and the run so far are written abov
   "that phrase itself and never ask what to do. Call the next tool, or, when the task is done, give the final " +
   "answer: state the result itself (what you did, the value or text the app shows) in one or two sentences, in the " +
   "language of the user's message, and never end with a question to the user.";
+
+// For a question about OpenSkydive itself (identity.js asksAboutSelf). Told in words not to use a tool, the model still
+// looked at the screen or opened an app first in 7 of 21 answers (2026-12-25), so that session gets no tools
+// (session()), and this note has no "next tool" in it. The spoken phrase is Chinese and pulled English questions along.
+export const SELF_NOTE = "The newest user message (\"Act on this now\") is a question about you. A short spoken phrase such as " +
+  "\"请继续\" is only the signal to answer it: never reply to that phrase. Answer from \"Who you are\" above, in one sentence, in the language " +
+  "of the question, whatever language that phrase is in";
+const selfAsk = (messages) => { const m = messages.at(-1), q = m?.role === "user" ? textOf(m.content).split("\n").at(-1) : ""; return asksAboutSelf(q) ? q : ""; };
+const selfNote = (q) => `${SELF_NOTE}: ${/\p{Script=Han}/u.test(q) ? "answer in Chinese (用中文回答)" : "answer in English, not in Chinese"}.`;
 
 export class DoubaoBrain {
   // deps (tests): WebSocket, cue() -> PCM Buffer, pace (ms between audio packets).
@@ -83,8 +93,8 @@ export class DoubaoBrain {
     if (past.length > HISTORY_CHARS) past = `…${past.slice(-HISTORY_CHARS)}`;
     // The newest user message again, on its own: as one line of the history, a check sent back after an answer
     // ("do it in the app first") was answered with small talk instead of the work (2026-12-20).
-    const last = messages.at(-1)?.role === "user" ? textOf(messages.at(-1).content) : "";
-    return [system, this.video && VIDEO_NOTE, [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" "), `## The run so far\n${past}`, last && `## Act on this now\n${last}`, CUE_NOTE].filter(Boolean).join("\n\n");
+    const last = messages.at(-1)?.role === "user" ? textOf(messages.at(-1).content) : "", self = selfAsk(messages);
+    return [system, this.video && VIDEO_NOTE, [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" "), `## The run so far\n${past}`, last && `## Act on this now\n${last}`, self ? selfNote(self) : CUE_NOTE].filter(Boolean).join("\n\n");
   }
 
   session(messages, tools) {
@@ -92,7 +102,7 @@ export class DoubaoBrain {
       model: this.model,
       instructions: this.instructions(messages),
       audio: { input: { format: { type: "pcm", rate: 16000 } }, output: { format: { type: "pcm_s16le", rate: 24000 }, voice: this.voice } },
-      tools: tools.map((t) => ({ type: "function", name: t.function.name, description: t.function.description, parameters: t.function.parameters })),
+      tools: selfAsk(messages) ? [] : tools.map((t) => ({ type: "function", name: t.function.name, description: t.function.description, parameters: t.function.parameters })),
     };
   }
 

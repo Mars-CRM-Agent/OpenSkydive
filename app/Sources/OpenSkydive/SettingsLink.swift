@@ -14,6 +14,7 @@
 //   voiceKey=leftControl|fn|leftOption|rightOption|rightCommand|off
 //   shortcutAction=reset|undo|current     restore defaults, undo last change, or read current shortcuts
 //   reqId=…&port=…                        POSTs JSON result to http://127.0.0.1:<port>/agent/shortcut-reply
+//   iconClick=voice|type|""              what a click on the Dock icon opens ("" follows listenOnOpen again)
 // A new interface language applies at once, the command bar included (AppLanguage).
 import AppKit
 import Carbon.HIToolbox
@@ -56,6 +57,9 @@ enum SettingsLink {
             case ("messageSeconds", _):
                 guard let n = Int(value), OutputExpiry.range.contains(n) else { return reject(url) }
                 settings.messageSeconds = n
+            case ("iconClick", _):
+                guard value.isEmpty || IconClick(rawValue: value) != nil else { return reject(url) }
+                settings.iconClick = IconClick(rawValue: value)
             default: return reject(url)
             }
             changed = true

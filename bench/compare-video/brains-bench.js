@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { outDir, readRows } from "./lib/results.js";
 import { loadScenario } from "./lib/scenarios.js";
+import { requeueEnv } from "./lib/requeue-guard.js";
 
 const args = process.argv.slice(2);
 const flag = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -88,10 +89,11 @@ async function runTakes() {
   const brains = list("--brains", BRAINS.join(","));
   const since = new Date().toISOString();
   if (!process.env.OPENSKYDIVE_QUEUE_HELD) {
+    const env = requeueEnv({ FOCUS_STEAL_OK: "1" });
     const apps = [...new Set((await Promise.all(scenarios.map(loadScenario))).flatMap((x) => x.apps))];
     for (let rep = 0; rep < reps; rep++) {
       const me = [fileURLToPath(import.meta.url), "--reps", "1", "--round", String(offset + rep), "--scenarios", scenarios.join(","), "--brains", brains.join(","), "--out", out];
-      spawnSync("openskydive", ["queue", ...apps.flatMap((a) => ["--app", a]), "--", process.execPath, ...me], { stdio: "inherit", env: { ...process.env, FOCUS_STEAL_OK: "1" } });
+      spawnSync("openskydive", ["queue", ...apps.flatMap((a) => ["--app", a]), "--", process.execPath, ...me], { stdio: "inherit", env });
     }
     return console.log(`brains-bench: done; summarize with --summary --since ${since}`);
   }

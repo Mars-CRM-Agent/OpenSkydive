@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using OpenSkydive.Win.Shell;
 
 namespace OpenSkydive.CommandBar;
 
@@ -44,7 +45,7 @@ public sealed partial class HudWindow
     {
         if (visible) { flight.Retarget(anchor); Hide(); return; }
         if (flight.IsLanding || DateTime.UtcNow - flight.LandedAt < TimeSpan.FromMilliseconds(350)) return;
-        Show(takeKey: true, anchor);
+        Show(takeKey: true, anchor, listen: AppPrefs.Shared.IconClickListens);
     }
 
     void FlightLook(double scale, double morph, double opacity)

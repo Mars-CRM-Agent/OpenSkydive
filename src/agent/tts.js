@@ -1,6 +1,6 @@
 // Spoken feedback outside live video (founder 2026-12-22: "语音默认输出声音用 Gemini API，而不是系统合成声音"): when the
 // planner is a screenshot-mode model (Flare, Ember, a local model) and the app asked for voice (POST /agent `speak`),
-// the lines narrate.js chooses (an acknowledgement, a progress line, the answer cut for speech) are spoken in the
+// the summary summary.js makes of a stretch of work (one line when it is done; a failure or question at once) is spoken in the
 // picked catalog voice (voiceconf.js; Gemini TTS, or Doubao speech synthesis for a Doubao voice) through the account:
 // POST <account api>/api/openskydive/v1/speech {text, voice} with the device token, answered
 // as NDJSON (`started`, base64 PCM16 24 kHz `audio`, `done` with the credits it cost, or `error`). Mars bills it in
@@ -9,25 +9,29 @@
 // the same. Nothing is synthesized on the computer: signed out, without a plan, offline or on a failed line the run
 // stays silent and the apps are told once ({type: "voice", run_id, error}) so they can say why.
 
-import { Narrator, briefAnswer } from "./narrate.js";
-import { speechVoice } from "./voiceconf.js";
+import { Summary } from "./summary.js";
+import { speechVoice, speechConfig } from "./voiceconf.js";
 
 export const SPEECH_PATH = "/api/openskydive/v1/speech";
+export const GEMINI_TTS_MODEL = "gemini-2.5-flash-preview-tts";
+const GEMINI_TTS_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const COOLDOWN_MS = 10 * 60_000; // after a refusal (signed out, no plan, credits used up) the next lines skip the call
 const MAX_CHARS = 600; // the route refuses longer text
+const rateOf = (mime) => Number(/rate=(\d+)/.exec(mime ?? "")?.[1]) || 24000;
 
 /** The reason a refusal is shown with: the route's code, else a network failure. */
 export const speechError = (status, code) => code ?? (status === 401 ? "unauthorized" : status === 402 ? "plan_required" : status ? `http_${status}` : "network");
 
 export class SpokenLines {
   // runs: the RunManager (rt.account, rt.cfg.account.api, voice: VoiceOut, runs); fetch and now are injected by tests.
-  constructor(runs, { fetch = globalThis.fetch, now = () => Date.now(), log = () => {} } = {}) {
+  constructor(runs, { fetch = globalThis.fetch, now = () => Date.now(), log = () => {}, summary = {} } = {}) {
     Object.assign(this, { runs, fetch, now, log });
     this.queues = new Map(); // run id -> promise of the line being spoken
     this.told = new Set(); // runs whose apps were told the voice is unavailable
     this.offUntil = 0;
     this.spent = []; // [{run, credits, seconds}], the last lines' cost (tests, the e2e report)
-    this.narrator = new Narrator((ev) => this.say(ev.run_id, ev.text), { instructionOf: (id) => this.runs.runs.get(id)?.instruction });
+    this.answers = new Map(); // run id -> {turn: text of the turn so far, last: the last answer turn, kept: answers a steer overtook}
+    this.summary = new Summary((run, text) => this.say(run, text), { busy: () => { const a = this.runs.active; return !!a && !a.result; }, ...summary });
   }
 
   /** A run speaks through Gemini TTS when the app asked for voice and its planner has no voice of its own. */
@@ -36,12 +40,31 @@ export class SpokenLines {
     return !!run?.speak && !run.live;
   }
 
-  /** Every published event: the narrator picks the lines; a final event speaks the answer. */
+  /** Every published event: a run's answer joins the summary; a run the user stopped says nothing. */
   observe(ev) {
-    if (!ev?.run_id || !this.wants(ev.run_id)) return;
-    if (ev.type === "final" && typeof ev.text === "string") this.say(ev.run_id, briefAnswer(ev.text));
-    this.narrator.observe(ev);
+    if (ev?.run_id && ["text", "turn", "status"].includes(ev.type) && this.wants(ev.run_id)) return this.track(ev);
+    if (ev?.type !== "final" || typeof ev.text !== "string" || !ev.run_id || !this.wants(ev.run_id)) return;
+    const run = this.runs.runs.get(ev.run_id);
+    if (run?.result?.state === "stopped" || /^(Error: )?(steered|stopped)( by the user)?\.?$/i.test(ev.text.trim())) return; // an interruption is not a result to say
+    const kept = this.answers.get(ev.run_id)?.kept ?? []; this.answers.delete(ev.run_id);
+    for (const k of kept) this.summary.result(ev.run_id, k, { words: run?.instruction ?? "" });
+    this.summary.result(ev.run_id, ev.text, { ok: ev.ok !== false, words: run?.instruction ?? "" });
   }
+
+  // A steered run answers each instruction in turn but ends with only the last answer: an answer turn that a steer
+  // overtook (12 x 8 = 96, then "再加上一百") is kept for the summary. An answer the judge sent back is not.
+  track(ev) {
+    const a = this.answers.get(ev.run_id) ?? { turn: "", last: "", kept: [] };
+    this.answers.set(ev.run_id, a);
+    if (ev.type === "text") a.turn += ev.delta ?? ev.text ?? "";
+    else if (ev.type === "turn") { a.last = ev.tool_calls?.length ? "" : a.turn.trim(); a.turn = ""; }
+    else if (ev.message === "steered" && a.last) { a.kept.push(a.last); a.last = ""; }
+    else if (ev.message === "verifying") a.last = "";
+    if (this.answers.size > 50) this.answers.delete(this.answers.keys().next().value);
+  }
+
+  /** The user is speaking (POST /agent/early): the summary waits until they are done. */
+  heard() { this.summary.heard(); }
 
   /** Queues one line of a run: lines are spoken in order, each as its own generation. */
   say(run, text, { gen = null } = {}) {
@@ -60,14 +83,27 @@ export class SpokenLines {
     return this.say(run, text, { gen });
   }
 
+  // A BYOK Gemini Live run's own API key (never a hosted Mars-Live device token), for direct Gemini TTS fallback.
+  geminiKey(run) {
+    const b = this.runs.runs.get(run)?.brain;
+    return b && !b.hosted && typeof b.apiKey === "string" && b.apiKey ? b.apiKey : null;
+  }
+
   // `gen`: a live generation's number to speak under (its words were already cast); else a line of its own.
   async speak(run, text, { gen = null } = {}) {
+    if (gen != null && this.runs.voice?.isFlushed?.(run, gen)) return;
     const account = this.runs.rt?.account;
     const api = this.runs.rt?.cfg?.account?.api;
-    if (this.now() < this.offUntil) return this.unavailable(run, "unavailable");
-    if (!account?.token || !api) return this.unavailable(run, "signed_out");
-    // A repeat of the last line is muted (voiceout.js): asking for it would bill audio nobody hears (#225).
-    if (gen == null && this.runs.voice.wouldRepeat(run, text)) return;
+    if (gen == null && this.runs.voice?.wouldRepeat?.(run, text)) return;
+    const byok = this.geminiKey(run);
+    if (this.now() < this.offUntil) {
+      if (byok) return this.speakGemini(run, text, { gen, apiKey: byok });
+      return this.unavailable(run, "unavailable");
+    }
+    if (!account?.token || !api) {
+      if (byok) return this.speakGemini(run, text, { gen, apiKey: byok });
+      return this.unavailable(run, "signed_out");
+    }
     const voice = speechVoice(this.runs.rt?.cfg?.agent?.voice);
     let res;
     try {
@@ -77,10 +113,14 @@ export class SpokenLines {
         body: JSON.stringify({ text, ...(voice && { voice }), lang: /[\u3400-\u9fff]/.test(text) ? "zh-CN" : "en" }),
         signal: AbortSignal.timeout(30_000),
       });
-    } catch { return this.unavailable(run, "network"); }
+    } catch {
+      if (byok) return this.speakGemini(run, text, { gen, apiKey: byok });
+      return this.unavailable(run, "network");
+    }
     if (!res.ok) {
       const code = await res.json().then((b) => b?.error, () => null);
       if ([401, 402, 403, 404].includes(res.status)) this.offUntil = this.now() + COOLDOWN_MS;
+      if (byok) return this.speakGemini(run, text, { gen, apiKey: byok });
       return this.unavailable(run, speechError(res.status, code));
     }
     const voiceOut = this.runs.voice;
@@ -88,6 +128,7 @@ export class SpokenLines {
     if (!fill) voiceOut.hearRun(run, { serverContent: { outputTranscription: { text } } });
     let ok = false;
     for await (const ev of ndjson(res.body)) {
+      if (fill && voiceOut.isFlushed?.(run, gen)) return;
       if (ev.type === "audio" && ev.pcm) {
         if (fill) voiceOut.fill(run, gen, ev.pcm);
         else voiceOut.hearRun(run, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: ev.pcm } }] } } });
@@ -101,7 +142,45 @@ export class SpokenLines {
       if (ev.type === "error") break;
     }
     if (!fill) voiceOut.hearRun(run, { serverContent: { turnComplete: true } });
-    if (!ok) this.unavailable(run, "speech_failed");
+    if (!ok) {
+      if (byok) return this.speakGemini(run, text, { gen, apiKey: byok });
+      this.unavailable(run, "speech_failed");
+    }
+  }
+
+  // Direct Gemini TTS API for a BYOK live run whose Live session returned text without audio (no system voice).
+  async speakGemini(run, text, { gen = null, apiKey }) {
+    const voiceOut = this.runs.voice;
+    const fill = gen != null;
+    if (fill && voiceOut.isFlushed?.(run, gen)) return;
+    let res;
+    try {
+      res = await this.fetch(`${GEMINI_TTS_BASE}/${GEMINI_TTS_MODEL}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: `Read aloud verbatim: ${text}` }] }],
+          generationConfig: { responseModalities: ["AUDIO"], ...speechConfig(this.runs.rt?.cfg?.agent?.voice) },
+        }),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch { return this.unavailable(run, "network"); }
+    if (!res.ok) return this.unavailable(run, speechError(res.status));
+    const body = await res.json().catch(() => null);
+    if (fill && voiceOut.isFlushed?.(run, gen)) return;
+    const parts = (body?.candidates?.[0]?.content?.parts ?? []).map((p) => p.inlineData).filter((d) => d?.data && /^audio\//.test(d.mimeType ?? ""));
+    if (!parts.length) return this.unavailable(run, "speech_failed");
+    if (!fill) voiceOut.hearRun(run, { serverContent: { outputTranscription: { text } } });
+    let bytes = 0, rate = 24000;
+    for (const d of parts) {
+      if (fill && voiceOut.isFlushed?.(run, gen)) return;
+      rate = rateOf(d.mimeType);
+      bytes += Buffer.from(d.data, "base64").length;
+      if (fill) voiceOut.fill(run, gen, d.data, rate);
+      else voiceOut.hearRun(run, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: `audio/pcm;rate=${rate}`, data: d.data } }] } } });
+    }
+    if (!fill) voiceOut.hearRun(run, { serverContent: { turnComplete: true } });
+    this.log(`tts: run ${run} spoke ${Math.round((bytes / (rate * 2)) * 10) / 10} s via ${GEMINI_TTS_MODEL}`);
   }
 
   /** The Settings picker's sample of a voice: {audio: base64 PCM16 24 kHz} or {error}. Free, never billed. */

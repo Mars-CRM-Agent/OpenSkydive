@@ -66,13 +66,14 @@ public static class CloudFallbackText
         if (failed > 0)
             yield return failedCredits > 0 ? string.Format(Loc.T("Fallback_FailedCharged"), Fmt(failedCredits))
                                            : string.Format(Loc.T("Fallback_FailedFree"), failed);
+        var refund = Str(b, "refund");
         if (charged > 0)
             yield return string.Format(Loc.T(before ? "Fallback_StepsUsed" : "Fallback_CloudUsed"), Fmt(charged));
-        else if (failed == 0 && before && refunded == 0)
+        else if (failed == 0 && before && refunded == 0 && refund != "sign_in")
             yield return Loc.T("Fallback_NoCharge");
-        var refund = Str(b, "refund");
         if (refund == "cap") yield return Loc.T("Fallback_RefundCap");
         else if (refund == "unavailable") yield return Loc.T("Fallback_RefundUnavailable");
+        else if (refund == "sign_in") yield return Loc.T("Fallback_RefundSignIn");
     }
 
     /// <summary>The resource key of what the user can do next. A hosted model's own trouble only waits.</summary>

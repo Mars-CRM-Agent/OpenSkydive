@@ -5,6 +5,7 @@
 // Measures in reference pixels around the ring centre, with each reference's vertical stretch removed so the
 // ring is a circle; search radii scale with the ring. Needs playwright-core and Chrome, like render.js.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,7 +14,7 @@ const CHECK_SRC = process.argv[2] || join(ROOT, 'reference', 'g-split-ring-check
 const POINTER_SRC = process.argv[3] || join(ROOT, 'reference', 'g-split-ring-pointer.png');
 const PW = process.env.PLAYWRIGHT_CORE
   || '/Volumes/MarsWork/Workspaces/Mars_agent/Mars_CRM/web/node_modules/playwright-core/index.js';
-const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = process.env.CHROME_PATH || join(homedir(), '.local/bin/mars-headless-chrome');
 
 const pw = await import(PW);
 const browser = await (pw.chromium ?? pw.default.chromium).launch({ executablePath: CHROME, headless: true });

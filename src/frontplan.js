@@ -4,7 +4,7 @@
 // clipboard back when the plan ends. Reads (frames, OCR, AX, waits) stay in the background.
 import { FrontSession } from "./executor/front-input.js";
 import { platform } from "./platform/index.js";
-import { appWindows } from "./wintitles.js";
+import { appWindows, capturesBlocked, isMainTitle, topWindowId } from "./wintitles.js";
 
 // The executor can drive an app in the foreground: the macOS native helper (it keeps the window of
 // the last frame), or any executor that brings its own frontSession (tests).
@@ -17,6 +17,12 @@ export function canFront(x) {
 // With a window title the session drives that window (no clicks: no frame of it to measure them on)
 // and checks before every key that the window still carries that title.
 async function openSession(x, app, title) {
+  // With captures blocked nobody can see which chat the main window has open, so keys sent there
+  // could reach anyone.
+  if (!title && capturesBlocked(await (x.appWindows ?? appWindows)(app))) {
+    throw new Error(`${app} blocks screenshots, so the chat open in its main window cannot be checked; nothing was sent. Send with window set to the chat's own window title; if it has none, ask the user to double-click the chat in the chat list to open it in its own window`);
+  }
+  if (title && isMainTitle(title)) throw new Error(`${JSON.stringify(title)} is ${app}'s main window, not one chat's own window; nothing was sent`);
   if (typeof x.frontSession === "function") return x.frontSession(app, title ? { window: title } : undefined);
   if (title) return titledSession(x, app, title);
   if (!x.lastSize(app)) await x.frame(app);
@@ -35,11 +41,15 @@ async function titledSession(x, app, title) {
     throw new Error(`${app} has no window titled ${q(title)} (its windows: ${open}); open the chat as its own window first (double-click it in the chat list); nothing was sent`);
   }
   await x.reset();
+  let session = null;
   const check = async () => {
     const now = (await appWindows(app)).find((v) => v.id === w.id);
     if (!now || now.title !== title) throw new Error(`the ${app} window is no longer titled ${q(title)}; nothing more was sent`);
+    // Another window of the app (the main one, another chat) may hold the keyboard.
+    if ((await topWindowId(session.frame.pid)) !== w.id) throw new Error(`the ${app} window ${q(title)} is not the app's front window; nothing more was sent`);
   };
-  return new FrontSession(app, { window: w, deps: { check } }).start();
+  session = new FrontSession(app, { window: w, deps: { check } });
+  return session.start();
 }
 
 export async function frontPlan(engine, args, hooks = {}) {

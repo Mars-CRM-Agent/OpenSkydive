@@ -117,8 +117,9 @@ public sealed partial class HudWindow : IDisposable
 
     public void Show(bool takeKey = true, bool listenOnOpen = true) => Show(takeKey, anchor: null, listenOnOpen: listenOnOpen);
 
-    /// <summary>Shows the bar; from a tray-icon <paramref name="anchor"/> (screen pixels) it flies out of the icon.</summary>
-    public void Show(bool takeKey, (int X, int Y)? anchor, bool listenOnOpen = true)
+    /// <summary>Shows the bar; from a tray-icon <paramref name="anchor"/> (screen pixels) it flies out of the icon.
+    /// <paramref name="listen"/> overrides Settings > Voice's listen-on-open: a tray click follows AppPrefs.IconClickListens.</summary>
+    public void Show(bool takeKey, (int X, int Y)? anchor, bool listenOnOpen = true, bool? listen = null)
     {
         if (flight.IsLanding) flight.Cancel();
         var fg = HudWin32.GetForegroundWindow();
@@ -134,7 +135,7 @@ public sealed partial class HudWindow : IDisposable
             window.Activate();
             TakeKeyboard();
             // Summoning the bar starts listening when Settings > Voice asks for it (macOS HUDController listenOnOpen).
-            if (listenOnOpen && AppPrefs.Shared.ListenOnOpen && !Model.IsListening) Model.ToggleListening();
+            if (listenOnOpen && (listen ?? AppPrefs.Shared.ListenOnOpen) && !Model.IsListening) Model.ToggleListening();
         }
         else
         {

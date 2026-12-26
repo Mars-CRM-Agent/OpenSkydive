@@ -14,7 +14,8 @@ struct WindowGlass: NSViewRepresentable {
             guard let window else { return }
             // Each pane shows its own title in its header card, so the window title stays hidden.
             window.titleVisibility = .hidden
-            guard #available(macOS 26.0, *) else { return }
+            // A --snapshot-dir run draws the window without glass, whose text colour cacheDisplay cannot render.
+            guard #available(macOS 26.0, *), !WindowSnapshot.enabled else { return }
             // Re-parenting the content view moves this view again; the next pass sees the glass and stops.
             DispatchQueue.main.async { Self.install(in: window) }
         }

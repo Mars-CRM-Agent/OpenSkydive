@@ -2,11 +2,14 @@
 // quit only what the harness itself started. Nothing here activates an app.
 import { execFile } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { applescript, asq, axDump } from "./osa.js";
 
-export const SCRATCH = join(process.env.TMPDIR || tmpdir(), "openskydive-compare");
+// The tasks' files live in a folder of their own, not in $TMPDIR: with a Finder window open inside it,
+// Finder also synchronizes a $TMPDIR that can hold tens of thousands of entries, which stalls its
+// Apple events and Accessibility reads and fails Finder tasks for every tool.
+export const SCRATCH = join(homedir(), "Library", "Caches", "openskydive-bench", "compare");
 mkdirSync(SCRATCH, { recursive: true });
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

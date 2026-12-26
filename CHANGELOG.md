@@ -3,6 +3,113 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.60](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.60) - 2026-12-26
+
+### Fixed
+
+- Windows: installing OpenSkydive into a folder other than the default one (for example on another drive with `/DIR=`) now works; before, the app could not find its helper and stopped. (#292)
+- When you add new instructions while a task is still running, OpenSkydive no longer reports finished work as failed or ends with "Error: steered". It checks each instruction in order, treats later words as replacing earlier ones, and carries on with your new words in the same task. (#289)
+- Steps that leave nothing visible on screen, such as scrolling or drawing and clearing marks, are now judged correctly, and work done in the wrong document (a new untitled tab) is no longer counted as done.
+
+## [v0.1.59](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.59) - 2026-12-25
+
+### What's New
+
+- **Connect Antigravity by voice**: Say "switch to MCP mode, connect Antigravity" and OpenSkydive starts Antigravity for you in the background and hands it your tasks, just as it already does for Claude Code. If Antigravity is not installed or not signed in, OpenSkydive tells you what to do; when it is not signed in, that message can take about a minute (about 70 seconds in our Windows test) (#282).
+- **Password managers stay private**: When OpenSkydive looks at your screen or saves a point shot, any password manager window is painted black first, so its contents and title never reach the model or the saved picture, on macOS and Windows (#286).
+
+### Improvements
+
+- **Cleaner voice input with on-device models**: Local speech models no longer return the list of app names as if you had said it (#278).
+- **Change your mind mid-launch**: If you correct yourself while OpenSkydive is already opening an app you did not mean, it now quits that app (#205).
+- **Faster failure messages**: When Claude Code cannot start, OpenSkydive no longer always waits the full two minutes. When Claude Code is set to use a relay that no longer works, the message still comes after about 98 seconds, and it says only that Claude Code did not connect, not why.
+
+## [v0.1.58](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.58) - 2026-12-25
+
+### What's New
+
+- **Switch modes by voice**: Say "switch to MCP mode, connect Claude Code" (or "back to built-in", "use Codex", "what mode is it now") and OpenSkydive changes its own mode and starts Claude Code for you, in Chinese or English, on macOS and Windows. If no agent is connected yet, the built-in model takes the task meanwhile, so you are never locked out (#277).
+- **Help when voice hears no words**: When your system speech hears sound but returns no words, OpenSkydive now shows a hint with a one-click download of a local speech model, or switches to the local model you already have and asks you to say it again, on macOS and Windows (#187).
+- **Model maker marks**: Relay model cards in Settings > Model now show each model maker's own mark (#261).
+
+### Improvements
+
+- **One spoken summary**: When you steer a running task with more requests, OpenSkydive now speaks one summary that covers every result instead of several separate ones (#218).
+- **"Which version are you?"**: Asking OpenSkydive about its version now answers with the OpenSkydive version, not the underlying model's (#262).
+- **Windows browsers**: OpenSkydive checks a running browser for its debugging port once instead of every few seconds, which saves CPU while a run is open.
+
+## [v0.1.57](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.57) - 2026-12-25
+
+### What's New
+
+- **On-screen formulas and function graphs**: Ask OpenSkydive to write math formulas in clear notation, draw function graphs on coordinate axes with curve labels, and place answers directly into blanks and brackets on your screen (#154).
+
+### Fixed
+
+- **Voice runs**: A voice request that asks for more than opening an app no longer reports done after only opening the app (#264).
+- **macOS result card**: The result card now follows the command bar when it moves or resizes and moves above the bar when near the bottom of the screen, keeping command bar buttons uncovered (#254).
+- **Windows window targeting**: A run now stays within the window it is working in instead of acting on another window if the original one closes, while still following same-app windows opened by the run (#243).
+
+### Improvements
+
+- **Doubao voice errors**: Refused Doubao voice connections now explain what to check in your key settings or model quota on macOS and Windows (#211).
+- **Local oMLX server detection**: The built-in local model preset now also looks for an oMLX server on port 8000 in addition to port 8130, and displays the responding address on macOS.
+- **Diagnostics**: Tool failures in the service log now record the error class and helper stage with user content redacted, and `doctor` on Windows verifies that captured frames decode properly (#236).
+
+## [v0.1.56](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.56) - 2026-12-25
+
+### Fixed
+
+- WeChat on macOS: when WeChat blocks screenshots, OpenSkydive now types and sends in the chat's own window instead of guessing in the main window, and tells you how to go on rather than stopping. (#249)
+- Windows: asking OpenSkydive to look at the Desktop, the taskbar or File Explorer no longer hangs for about 37 seconds, and each one opens the right window. (#244)
+
+### Changes
+
+- Not signed in and a task on free credits fails? The result card now says so, explains that signed-in accounts get credits back for unfinished tasks (and new accounts get a 30-day, 2,000-credit trial), and offers a Sign in button, on macOS and Windows. (#229)
+- macOS: the WorkBuddy card in Connected Agents now points to the right settings file when only the mainland China edition of WorkBuddy is installed. (#248)
+
+## [v0.1.55](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.55) - 2026-12-25
+
+### New
+
+- Choose what a click on the OpenSkydive icon does: start listening, or open the bar ready for typing. Just ask, for example "make the icon open typing" or "what does the icon do?". Works on macOS (Dock icon) and Windows (tray icon). Nothing changes until you ask (#53).
+- Ask OpenSkydive to "draw on my screen" and it draws right on the screen, centred on the display you are using, instead of opening a drawing app. Asking it to draw in Notes, Paint or another app still works as before (#204).
+
+### Improved
+
+- Voice: when you use your own Gemini key and a Live answer arrives as text only, OpenSkydive now reads it aloud with Gemini speech instead of staying silent (#208).
+- Voice: an answer that was interrupted no longer causes the next answer to be muted as a repeat (#208).
+- Mars Live: if the server is updated in the middle of a task, OpenSkydive reconnects and carries on with the same task instead of stopping.
+- macOS: if OpenSkydive's helper cannot start, the request fails right away with the reason instead of waiting about 15 seconds, and a background service left behind by a closed app is replaced automatically (#224).
+
+### Fixed
+
+- Spoken answers read aloud by OpenSkydive are no longer heard back and run as a new task (#204).
+- macOS: the result card can now be dragged, and dragging it by a button no longer presses that button (#147).
+- Windows: the result card stays where you drop it instead of jumping on the next mouse move (#147).
+- Windows: fixed a crash of the command bar's glass effect when the window changes size (#148).
+
+## [v0.1.54](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.54) - 2026-12-24
+
+### New
+
+- Connect OpenAI with your own API address and key. Settings › Models has a new "Connect OpenAI" button: it opens the relay form with the name, the model (gpt-6.2-sol) and the coordinates already filled in. You enter your own API address (for example OpenAI's official one) and your own OpenAI API key, then click Test connection. OpenSkydive does not include or provide any OpenAI key or address; requests go to the address you enter and are billed to your own key (#232).
+- OpenAI reasoning models (GPT 6.1, 6.2 and 6.3) now work with your own key, on OpenAI's API or on a relay that serves them, and can use tools while they reason. A relay without the Responses API falls back to Chat Completions. On macOS, the command bar offers thinking levels for these models (#230, #231, #232).
+- Move, lock or re-centre the command bar by asking, for example "move the bar to the top" or "lock the bar". Settings › General has "Command bar position / Reset to center" and "Lock position" on macOS and Windows. A locked bar does not move when dragged, and the bar always stays whole on its screen (#177).
+
+### Improved
+
+- Point marks appear only when you ask OpenSkydive to mark the screen. Clicks are not marked unless you asked for a mark or turned the switch on in Settings, and you can say "turn off click marks" or "turn on click marks" (#219).
+- Windows: in the light theme, the command bar's text and icons stay readable over bright desktops (#192).
+- When you pick a relay for planning, OpenSkydive uses it right away instead of its hosted model (#230).
+
+### Fixed
+
+- Asking for the same thing again in one conversation now does it again, instead of answering that it was already done (#234).
+- OpenSkydive no longer shows its service as stopped when its sign-in file on your computer was left empty or damaged; it now reads as signed out right away and you can sign in again.
+- Windows: the command bar can be dragged again (#177).
+- Windows: an update no longer stops halfway while OpenSkydive's helper is still running. The installer now closes it and checks that its files are free first; if an update still cannot go ahead, your current version keeps running and the update is tried again later (#200).
+
 ## [v0.1.53](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.53) - 2026-12-24
 
 ### Improved

@@ -38,12 +38,16 @@ export async function runBilling(run, ok, { wait = (ms) => new Promise((r) => se
   const account = run.rt?.account;
   const token = account?.token;
   const ids = callIds(run).slice(-50);
-  // Signed out there are no credits to charge: say so rather than nothing.
-  if (!token || !account?.api || !ids.length) return { calls: 0, failed: 0, failed_credits: 0, waived: 0, charged: 0 };
+  // Signed out there are no account receipts. An unfinished task on free credits is not refunded; instead, mark
+  // refund: "sign_in" so both apps prompt the user to sign in (founder 2026-12-24).
+  const refunding = !ok && refund;
+  if (!token || !account?.api || !ids.length) {
+    const signIn = !token && refunding && ids.length > 0 && !!account?.free?.token && run.code !== "free_used" && !run.browserOff;
+    return { calls: 0, failed: 0, failed_credits: 0, waived: 0, charged: 0, ...(signIn && { refund: "sign_in" }) };
+  }
   // Receipts are written right after each call ends; read again so the last one is in. An unfinished run waits a little
   // longer and is refunded even when some receipts never come (a call that never reached the server has none and cost
   // nothing): it must never stay charged because one receipt is missing.
-  const refunding = !ok && refund;
   let calls = [];
   for (let i = 0; ; i++) {
     try {

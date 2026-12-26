@@ -35,6 +35,8 @@ node bin/release.js discard           # drop a ready candidate
   to the folder (layout `design/src/dmg-layout.js`, art `node design/src/dmg-background.js`), signed with the app's
   Developer ID, notarized and stapled (`spctl` must accept it). The candidate records it as `dmg` and `dmg_sha256`;
   `publish` refuses a missing or changed image.
+- After `publish`, `src/release/prune.js` removes what each published version can rebuild from its tag
+  (`node_modules`, build intermediates, the second copy of the app); installers, notes and dSYMs stay.
 - `publish` uploads `OpenSkydive-X.Y.Z.dmg`, the same image again as `OpenSkydive.dmg`, and the zip to GitHub
   Releases, then uploads the versioned files (`OpenSkydive-X.Y.Z.dmg`, `OpenSkydive-X.Y.Z.zip`,
   `OpenSkydive-Setup-X.Y.Z.exe`) and `latest.json` to the configured object-storage bucket (`src/release/oss.js`).
@@ -135,7 +137,8 @@ each executable's signature status).
 
 `node bin/release.js prepare` builds the Windows installer of the same version commit after the macOS assets:
 it archives the commit, copies it to `OPENSKYDIVE_WIN_HOST` (an SSH alias) under `OPENSKYDIVE_WIN_DIR` (default
-`%USERPROFILE%\openskydive-release`), runs `package.ps1` there as a one-shot scheduled task in the signed-in user's
+`D:\openskydive-release` when `D:\` exists on the build host, else `%USERPROFILE%\openskydive-release`), runs
+`package.ps1` there as a one-shot scheduled task in the signed-in user's
 session (so a dropped SSH connection does not kill the build), and copies the installer back. The candidate records
 it as `windows` (`setup`, `setup_sha256`, `signed`). `prepare --no-windows` skips the step.
 `node bin/release.js windows --version X.Y.Z [--ref <rev>]` builds a trial installer of any commit the same way and

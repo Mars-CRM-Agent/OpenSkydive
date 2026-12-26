@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\OpenSkydive.Win\CommandBar\DoubaoAsr.cs" Link="DoubaoAsr.cs" />
+    <!-- The app's own string tables, read by the test's Loc stand-in. -->
+    <None Include="..\..\src\OpenSkydive.Win\Strings\**\Resources.resw" Link="Strings\%(RecursiveDir)Resources.resw" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

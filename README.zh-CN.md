@@ -199,7 +199,7 @@ agent 就会把它带到前面（必要时先启动），让你看清每一步�
 
 | | OpenSkydive | ChatGPT 应用运行时 | agent-desktop（2 万+ 星） |
 |---|---|---|---|
-| 通过次数 | 35/35 | 34/35 | 35/35 |
+| 通过次数 | 35/35 | 35/35 | 35/35 |
 | 三者中最快的任务数（共 7 个） | 6 | 0 | 1（访达滚动） |
 | 移动鼠标指针或切换前台应用 | 从不 | 从不 | 从不 |
 | 工作时额外增加的系统事件监听 | 0 | 1 到 6 | 0 |
@@ -353,7 +353,7 @@ node test/e2e-win.js                          # 在计算器上做端到端检�
 | OpenClaw | HTTP MCP | `openclaw mcp add openskydive --url http://127.0.0.1:18790/mcp --transport streamable-http` | [openclaw.md](docs/clients/openclaw.md) |
 | Hermes Agent | HTTP MCP | `~/.hermes/config.yaml`：`mcp_servers.openskydive`，`url: "http://127.0.0.1:18790/mcp"`，请求头 `X-OpenSkydive-Client: hermes-agent` | [hermes-agent.md](docs/clients/hermes-agent.md) |
 | Cindy（桌面） | HTTP MCP | Settings → Tools → External tools → Add MCP server：HTTP，`http://127.0.0.1:18790/mcp` | [cindy.md](docs/clients/cindy.md) |
-| WorkBuddy（桌面） | HTTP MCP | `~/.workbuddy-ai/mcp.json`：`"openskydive": {"type": "http", "url": "http://127.0.0.1:18790/mcp"}`，然后在 Custom connectors 中选择 Trust | [workbuddy.md](docs/clients/workbuddy.md) |
+| WorkBuddy（桌面） | HTTP MCP | `~/.workbuddy/mcp.json`（中国大陆版）或 `~/.workbuddy-ai/mcp.json`（国际版）：`"openskydive": {"type": "http", "url": "http://127.0.0.1:18790/mcp"}`，然后在 Custom connectors 中选择 Trust | [workbuddy.md](docs/clients/workbuddy.md) |
 | 豆包工作 / Doubao（桌面） | HTTP MCP | 插件 · 技能 → 添加 → 新建自定义连接器：HTTP，`http://127.0.0.1:18790/mcp` | [doubao.md](docs/clients/doubao.md) |
 | Grok Bot（桌面） | 本地 curl | 通过“Execution on this computer”用 curl 调用 `http://127.0.0.1:18790/mcp`（云端连接器无法访问 localhost） | [grok-bot.md](docs/clients/grok-bot.md) |
 | Mars（MarsDataAI） | HTTP MCP · 任务 API | Settings → Connected Platforms → **Allow Mars to control this computer**（macOS 辅助进程） | [mars.md](docs/clients/mars.md) |
@@ -424,6 +424,7 @@ HTTP API、事件、agent 设置与多目标定位详见 [docs/built-in-agent.md
 
 - [复现 README 演示](docs/reproduce-demos.md) — 安装步骤、提示词与五鼠标 Excel 脚本
 - [基准测试与方法](docs/benchmarks.md) — 全部公开数据、原始结果与复现命令
+- [Windows 桌面测试](docs/desk-tests.md) — 在 Windows 测试机上驱动真实应用的测试模板：步骤清单、检查、桌面锁、上报
 - [内置 agent 与 HTTP API](docs/built-in-agent.md) — `/agent`、`/agent/steer`、`/agent/stop`、SSE 事件与实时画面
 - [任务 API（`POST /agent/task`）](docs/agent-task.md) — 带权限范围与确认门控的多步骤任务
 - [视觉模型配置](docs/models.md) — 本地 Qwen4、Ollama、LM Studio、OpenRouter 与坐标约定
@@ -431,6 +432,7 @@ HTTP API、事件、agent 设置与多目标定位详见 [docs/built-in-agent.md
 - [macOS 原生执行器](docs/native-executor.md) — `OpenSkydiveNative.app` 架构与已知例外
 - [Windows 执行器](docs/windows-executor.md) — `openskydive-native.exe` 契约与当前限制
 - [账户与托管套餐](docs/account.md) — 登录流程、设备令牌、日志上传与服务端 API
+- [彻底卸载](docs/uninstall.md) — 需要清理的数据、钥匙串条目、隐私授权和智能体配置
 - [使用成本（¥10 / US$1 能用多久）](docs/usage-cost.md) — 托管模型与自带 API key 实测活跃时长
 - [运行追踪](docs/run-traces.md) 与 [用量日志](docs/usage-log.md) — 排查运行过程与查看活动记录
 - [更新日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [声明](NOTICE.md)
@@ -446,6 +448,19 @@ HTTP API、事件、agent 设置与多目标定位详见 [docs/built-in-agent.md
 ## 参与贡献
 
 欢迎外部贡献，提交前请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)（英文）。
+
+### 贡献者
+
+感谢每一位以代码或问题报告[参与 OpenSkydive](https://github.com/Mars-CRM-Agent/OpenSkydive/graphs/contributors) 的人。
+
+<!-- contributors:start -->
+<p>
+<a href="https://github.com/brezzashen" title="brezzashen"><img src="docs/contributors/avatars/brezzashen.svg" width="64" height="64" alt="brezzashen"></a>
+<a href="https://github.com/mmc0317" title="mmc0317"><img src="docs/contributors/avatars/mmc0317.svg" width="64" height="64" alt="mmc0317"></a>
+<a href="https://github.com/h752603-source" title="h752603-source"><img src="docs/contributors/avatars/h752603-source.svg" width="64" height="64" alt="h752603-source"></a>
+<a href="https://github.com/jli356607-crypto" title="jli356607-crypto"><img src="docs/contributors/avatars/jli356607-crypto.svg" width="64" height="64" alt="jli356607-crypto"></a>
+</p>
+<!-- contributors:end -->
 
 ## 许可证
 

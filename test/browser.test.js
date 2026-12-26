@@ -74,3 +74,13 @@ test("opening a browser reads only the default: the running list (tasklist) is n
   assert.deepEqual(await whichBrowser("open_app", p), { app: "chrome.exe" });
   assert.equal(listed, 0);
 });
+
+test("the running list is read only when it can change the answer: no default set, or a quit", async () => {
+  const counted = (def, open) => { const p = { fallback: "msedge.exe", listed: 0, defaultBrowser: async () => def, running: async () => { p.listed++; return open; } }; return p; };
+  const none = counted(null, ["firefox.exe"]);
+  assert.deepEqual(await whichBrowser("observe", none), { app: "firefox.exe" });
+  assert.equal(none.listed, 1);
+  const quit = counted("chrome.exe", ["msedge.exe", "firefox.exe"]);
+  assert.match((await whichBrowser("quit_app", quit)).error, /several browsers are open \(msedge.exe, firefox.exe\)/);
+  assert.equal(quit.listed, 1);
+});

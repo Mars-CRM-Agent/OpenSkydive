@@ -120,7 +120,7 @@ describe("README translations and front-page coverage", () => {
 
   it("keeps published benchmark numbers consistent with docs/benchmarks.md", () => {
     const bench = read("docs/benchmarks.md");
-    const figures = ["35/35", "34/35", "12.2", "21,857", "18.9", "73,378", "38.8", "228,887", "557", "692", "1143", "1302", "2103"];
+    const figures = ["35/35", "12.2", "21,857", "18.9", "73,378", "38.8", "228,887", "557", "692", "1143", "1302", "2103"];
     for (const fig of figures) {
       assert.ok(bench.includes(fig), `docs/benchmarks.md does not contain expected figure ${fig}`);
       for (const file of READMES) {

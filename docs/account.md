@@ -148,6 +148,21 @@ offering the free model. Signing in grants the account's own trial as before; th
 command bar's credits strip shows the free credits left from the first one spent, with Sign in in place of Top up and
 Plans. A user who set up their own model (above) keeps it while free credits are left.
 
+### Unfinished task refunds
+
+When a signed-in task ends unfinished (the model reports it could not finish, the completion check fails, or an error
+ends the run), the service asks `POST /api/openskydive/refund {task, calls}` once the run's receipts are in, and the
+server returns the credits those calls cost up to the account's daily cap (`src/agent/refund.js`). Tasks stopped by the
+user, and runs paused at their step or credit budget that "continue" resumes from, are not refunded.
+
+Signed-out free credits are never refunded: the service sends no refund request without a device token, and the server
+rejects `osa_…` install tokens on `POST /api/openskydive/refund` with 401 `unauthorized`. When a signed-out task that
+used free credits ends under those same failure conditions (not stopped by the user, not paused, not `free_used`),
+`runBilling` (`src/agent/receipts.js`) marks `billing.refund: "sign_in"`: both macOS and Windows apps keep the failure
+details, tell the user that signing in refunds unfinished tasks and grants new accounts a 30-day 2,000-credit free
+trial, and show the Sign in button on the output card. Signed-in runs, user stops, paused runs, own-model runs, and
+external MCP calls never show this prompt.
+
 ## No model setup
 
 Signing in is the whole model setup (founder 2026-12-18): from the first task after sign-in the command bar plans on
@@ -397,7 +412,9 @@ answers `setupComplete`, `serverContent`, `toolCall`, `toolCallCancellation`, `g
 `sessionResumptionUpdate`. Refusals come after the upgrade as a close frame with code 4000 + the HTTP status and the
 message to show as its reason: 4401 sign in again, 4402 no plan or credits used up (the task ends with code
 `no_plan`), 4403 an API key, 4503 unavailable. Each generation is billed in credits as it completes, as a usage row
-named `Mars-Live 1.0`; a session that uses up the period's credits is closed with 4402.
+named `Mars-Live 1.0`; a session that uses up the period's credits is closed with 4402. A server update closes an open
+session with 1012 (1013 asks to try again); the planner then opens one new session with the run so far and asks the same
+turn again (`src/agent/realtime.js` `turn`), so the task goes on. Credits already billed stay billed once.
 
 ## Deleting your data or your account
 
@@ -430,6 +447,37 @@ Off until the user sends logs. Each upload is one action the user starts in Sett
 sheet that lists what goes out: the service log (`openskydive.log`, last 2 MB), the MCP call log, the
 `doctor` report, the app and macOS versions, and an optional note. Screenshots and accessibility trees are
 never sent. The answer's `id` is what the user quotes to support.
+
+When a tool of the built-in agent fails, the service log names the error class, the helper call and stage
+(`ax`, `frame`, `png`, `ocr`, `hash` or an input op) and the helper's message, with window titles, file
+names, paths, quoted text (typed input) and non-English text cut out (`src/agent/faildiag.js`). From a path or an
+unclosed quote on, the message is dropped but for Windows error codes (`0x…`); a file name drops all of it. The usage
+log keeps the class only.
+
+### Diagnostics from the menu
+
+The tray menu (Windows, `Shell/TrayDiagnostics.cs`) and the menu-bar menu (macOS, `MenuDiagnostics.swift`) carry two
+items under Contact Support…, so a user can reach support while Settings does not open and without an account.
+Both go through the service (`GET /account/diag-id`, `GET`/`POST /account/logs`); while the service is down the app
+runs `openskydive logs --diag-id` or `openskydive logs [--preview]` instead (`src/account/offline-logs.js`).
+
+- **Copy Diagnostic ID** copies the User ID while signed in, otherwise this install's own ID, `OSD-XXXX-XXXX`, made
+  once and kept in `install-id` beside `account.json` (`src/account/diag.js`). Support finds an install's uploads by it.
+- **Send Diagnostic Logs…** lists each file with its size, asks once, uploads, and copies the `OSL-…` code. Besides
+  the files above it adds the Windows app's `crash.log` (last 64 KB) and, on macOS, the newest OpenSkydive crash
+  report of the last 14 days (first 64 KB). `system.txt` and the upload's `client` carry the install ID.
+- Every file, on both platforms, is scrubbed in the service before it leaves the machine (`scrub` in `diag.js`): keys
+  and tokens, then the home folder (`~`), other users' folders (`/Users/<user>`, `C:\Users\<user>`), email addresses
+  (`<email>`), the account name (`<user>`) and the computer name (`<host>`).
+- Signed out, the upload uses this install's `osa_` token (Free credits without signing in), smaller (last 512 KB of
+  the service log). The server takes an upload from an install token, limited per install and per network. A 401 is
+  first taken for a stale token: the service drops it, asks for a fresh one and sends once more; only when the server
+  refuses that one too do the apps say that sending without signing in is not available (`signed_out`).
+- A refused upload leaves the service with a code (`uploadErrorCode` in `cloud.js`), decided by the server's `error`
+  and, for a gateway's bare 413 or a proxy's 5xx page, by the HTTP status: `too_many_uploads` (429),
+  `too_many_installs` (no new install token for this network today; signing in sends with the device token instead),
+  `payload_too_large` (413), `unavailable` (5xx) and `unreachable` (no answer). The apps show their own translated
+  words for each (`MenuDiagnostics.refusal`, `TrayDiagnostics.Refusal`), never the server's English message.
 
 ## Usage log
 

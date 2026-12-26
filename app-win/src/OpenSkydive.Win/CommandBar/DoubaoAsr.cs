@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using OpenSkydive.Win.Shell;
 
 namespace OpenSkydive.CommandBar;
 
@@ -23,12 +24,14 @@ public sealed class DoubaoAsr : IDisposable
     readonly SemaphoreSlim sendLock = new(1, 1);
     readonly Action<string> onPartial, onUtterance, onError;
     readonly Action onFinished;
+    readonly Uri endpoint;
     volatile bool finished;
     int committedUtterances;
 
     public DoubaoAsr(Credentials creds, IReadOnlyList<string> hotwords, Action<string> onPartial,
-        Action<string> onUtterance, Action onFinished, Action<string> onError)
+        Action<string> onUtterance, Action onFinished, Action<string> onError, Uri? endpoint = null)
     {
+        this.endpoint = endpoint ?? LocalEndpoint(Environment.GetEnvironmentVariable("OPENSKYDIVE_DOUBAO_URL")) ?? Endpoint;
         this.onPartial = onPartial;
         this.onUtterance = onUtterance;
         this.onFinished = onFinished;
@@ -36,6 +39,7 @@ public sealed class DoubaoAsr : IDisposable
 
         foreach (var (name, value) in AuthHeaders(creds))
             ws.Options.SetRequestHeader(name, value);
+        ws.Options.CollectHttpResponseDetails = true; // keeps the handshake's HTTP status when the upgrade is refused
         _ = ConnectAndRunAsync(hotwords);
     }
 
@@ -76,11 +80,29 @@ public sealed class DoubaoAsr : IDisposable
         ];
     }
 
+    /// <summary>
+    /// A test endpoint from OPENSKYDIVE_DOUBAO_URL: only ws:// on this machine (a fake server in tests and captures),
+    /// so the setting can never send speech or the key anywhere else.
+    /// </summary>
+    public static Uri? LocalEndpoint(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == "ws" && uri.IsLoopback ? uri : null;
+
+    /// <summary>
+    /// The string key of what a refused handshake means: 401, Volcengine did not accept the key;
+    /// 403, the key is valid but its project cannot use the streaming ASR 2.0 hourly edition (not activated, no quota).
+    /// </summary>
+    public static string? HandshakeKey(int status) => status switch
+    {
+        401 => "Voice_DoubaoKeyRejected",
+        403 => "Voice_DoubaoNotActivated",
+        _ => null,
+    };
+
     async Task ConnectAndRunAsync(IReadOnlyList<string> hotwords)
     {
         try
         {
-            await ws.ConnectAsync(Endpoint, cts.Token);
+            await ws.ConnectAsync(endpoint, cts.Token);
             var req = new Dictionary<string, object>
             {
                 ["model_name"] = "bigmodel",
@@ -108,7 +130,7 @@ public sealed class DoubaoAsr : IDisposable
         }
         catch (Exception ex) when (!finished)
         {
-            onError($"Doubao: {ex.Message}");
+            onError(HandshakeKey((int)ws.HttpStatusCode) is { } key ? Loc.T(key) : $"Doubao: {ex.Message}");
         }
     }
 
