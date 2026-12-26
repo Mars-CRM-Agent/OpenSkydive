@@ -24,7 +24,7 @@ test("a place on a track is the one the working has for its time", () => {
 test("places that are none of the working's values go back", () => {
   const fall = (...at) => item({ type: "track", dir: "down", unit: "m", stops: [{ at: 0, label: "t=0" }, ...at.map((v, n) => ({ at: v, label: `t=${n + 1}s` }))] });
   assert.match(figureFault([text("h(3s) = 5 × 9 = 45 m\nh(2s) = 5 × 4 = 20 m"), fall(1, 4, 9)]), /has 20 m there|has 45 m there/);
-  assert.match(figureFault([text("前3秒：5 × 9 = 45 m\n前2秒：5 × 4 = 20 m"), fall(1, 4, 9)]), /places are 1, 4, 9 m/);
+  assert.match(figureFault([text("前3秒：5 × 9 = 45 m\n前2秒：5 × 4 = 20 m"), fall(1, 4, 9)]), /has 20 m there|has 45 m there/);
   assert.equal(figureFault([text("前3秒：5 × 9 = 45 m\n前2秒：5 × 4 = 20 m"), fall(5, 20, 45)]), "");
 });
 

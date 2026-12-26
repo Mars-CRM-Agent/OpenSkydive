@@ -1,20 +1,11 @@
 // Does a figure given as data agree with the working beside it? What does not is sent back once, before anything is drawn.
 import { TIME_NAME } from "./data-items.js";
 import { mathText } from "./mathtext.js";
+import { placesAt } from "./time-places.js";
 
 // "h = 45", "ymax = 45 m": a place by its name; not "Δh = 25", nor a speed.
 const PLACE = /(?<![A-Za-zΔ])[hxyHXY](?:_?\{?max\}?|[₀-₉\d])?\s*=\s*(\d+(?:\.\d+)?)(?![\d.]|\s*(?:m\/|[+×*/·^²−-]))/;
 const AGAIN = "Call mark_screen again with every item, the working too.";
-
-// "t=2s, h = 60 - 20 = 40 m" of the working says where the thing is at 2 s: Map(time -> places it is given).
-export function placesAt(items) {
-  const out = new Map();
-  for (const it of items) for (const l of (it?.type ?? "text") === "text" && it?.text != null ? mathText(String(it.text)).replace(/\s*(?:\r?\n|\\n)\s*(?==)/g, " ").split(/\r?\n|\\n/) : []) { // "h(1) = 30(1) - 5(1)²" goes on in "= 25 m"
-    const t = [...l.matchAll(/(?:(?<![a-z])t\s*=\s*|(?<![a-z])[hsxy]\s*[(（]\s*)(\d+(?:\.\d+)?)\s*(?:s(?![a-z])|秒)|(?<![a-z])[hsxy]\s*[(（]\s*(\d+(?:\.\d+)?)\s*[)）]/gi)].map((m) => +(m[1] ?? m[2])), v = /=\s*(\d+(?:\.\d+)?)\s*(?:m(?![\w/²])|米)\s*[。.]?\s*$/.exec(l);
-    if (t.length === 1 && v) out.set(t[0], (out.get(t[0]) ?? new Set()).add(+v[1]));
-  }
-  return out;
-}
 
 const near = (a, b) => Math.abs(a - b) <= 0.02 * Math.max(a, b);
 

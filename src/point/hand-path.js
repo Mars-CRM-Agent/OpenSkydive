@@ -2,9 +2,9 @@
 // at each of these times, it is a track of those places (data-items.js): the planner had put 1 s above 2 s in a throw, and
 // the names stood away from the arrows (macOS, 2026-12-27).
 import { dataItem, isData, replaced } from "./data-items.js";
-import { placesAt } from "./figure-truth.js";
 import { near, seg } from "./hand-drawn.js";
 import { mathText } from "./mathtext.js";
+import { placesAt } from "./time-places.js";
 
 const LONG = 60, SIDE = 140;
 const TIME = /(?:^|[^a-z\d.])t\s*=\s*(\d+(?:\.\d+)?)\s*(?:s(?![a-z])|秒)|^\s*(\d+(?:\.\d+)?)\s*(?:s(?![a-z])|秒)/i;

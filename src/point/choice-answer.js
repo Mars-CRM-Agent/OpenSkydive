@@ -18,6 +18,9 @@ const DRESSED = /^\s*(?:\\+[({]|[$*])*\s*\\*(?:text|textbf|textit|textrm|mathbf|
 /** Items with a choice's letter without its markup: "\\textbf{B}" was no letter, and stood over the working instead of in the brackets (Windows, 2026-12-27). */
 export const bareAnswers = (items) => (Array.isArray(items) ? items.map((it) => { const m = typeof it?.text === "string" && /[\\$*{]/.test(it.text) && DRESSED.exec(it.text); return m ? { ...it, text: m[1] } : it; }) : items);
 
+/** An underline of ")" named "25 m" is the answer in the brackets, not a line with a note over them (macOS, 2026-12-27). Raw items. */
+export const namedBrackets = (list) => list.map((it) => (typeof it?.text === "string" && /^\s*[()（）]+\s*$/.test(it.text) && typeof it.label === "string" && it.label.trim() ? { type: "text", text: it.label, x: it.x, y: it.y, ...(it.q != null && { q: it.q }), ...(it.color && { color: it.color }) } : it));
+
 /** The printed choices, [{ch, body, x, y, h}]: x, y the middle of the label, body the words after it in one spelling. */
 export function choicesOf(lines) {
   return (lines ?? []).filter((l) => l.tokens?.length).flatMap((l) => {

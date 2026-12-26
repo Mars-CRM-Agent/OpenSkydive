@@ -198,8 +198,11 @@ export function figureMissing(items, said = "") {
 
 const WORKING = /思路|过程|過程|步骤|步驟|讲一下|講一下|讲讲|\b(?:explain|working|steps|solve)\b/i;
 /** Why a figure without the working that was asked for goes back, or "" (macOS, 2026-12-27). */
-export function workingMissing(items, said = "") {
-  if (!Array.isArray(items) || !WORKING.test(said) || !items.some(isData)) return "";
+export function workingMissing(items, said = "", drawn = false) {
+  if (!Array.isArray(items) || !WORKING.test(said)) return "";
+  // Only a ring round the choice came, and the run said that the working was written (macOS, 2026-12-27).
+  if (!drawn && items.length && items.every((it) => it?.choice || /^\s*[(（]?[A-H][.．、)）]?\s*$/.test(String(it?.text ?? "")))) return `the user asked for the working${ASKS.test(said) ? " and a figure" : ""} too, and your items hold only the answer: add {type: "text", text: the working, one step a line}${ASKS.test(said) ? ' and the figure as one item, {type: "track", dir, unit, stops: [{at: value, label}, ...]} or {type: "graph", xname, xunit, yname, yunit, points}' : ""}. Call mark_screen again with every item.`;
+  if (!items.some(isData)) return "";
   return items.some((it) => (it?.type ?? "text") === "text" && [...String(it?.text ?? "")].length > 24) ? "" : 'the user asked for the working too, and your items hold only the figure: add {type: "text", text: the working, one step a line}. Call mark_screen again with every item, the figure too.';
 }
 
@@ -208,7 +211,9 @@ const SEEKS = /(?<![要请請需追寻尋恳懇征徵])求(?!证|證|导|導)|�
 export function resultMissing(items, words, said = "") {
   if (!Array.isArray(items) || !WORKING.test(said) || /不要.{0,6}(?:答案|计算|計算)|\b(?:hint|no answer|without the answer)\b/i.test(said)) return "";
   const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("\n"), text = items.filter((it) => (it?.type ?? "text") === "text" && it?.text != null).map((it) => mathText(it.text)).join("\n");
-  if (!SEEKS.test(page) || !/\d/.test(page) || text.split("\n").filter((l) => l.trim()).length < 3 || /[=≈]\s*[-−(（|]*\s*[\d√π½¼¾⅓⅔]|(?:为|為|是|约|約|得|\bis)\s*[-−]?\d|[：:]\s*[-−]?\d+(?:\.\d+)?\s*\S{0,6}\s*$/m.test(text)) return "";
+  // "t₁ = 10 min, s₁ = 2 km" says the question's numbers over again and works nothing out (macOS, 2026-12-27).
+  const given = new Set((page.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)), got = [...text.matchAll(/(?:[=≈]|为|為|是|约|約|得|\bis|[：:])\s*[-−]?(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1])), again = got.length > 0 && got.every((v) => !v || given.has(v)) && !/[\d)）][\sa-z/²³]*[-−–+×÷*/·^]\s*[(（]?\s*\d|[√½¼¾⅓⅔]/i.test(text);
+  if (!SEEKS.test(page) || !/\d/.test(page) || text.split("\n").filter((l) => l.trim()).length < 3 || !again && /[=≈]\s*[-−(（|]*\s*[\d√π½¼¾⅓⅔]|(?:为|為|是|约|約|得|\bis)\s*[-−]?\d|[：:]\s*[-−]?\d+(?:\.\d+)?\s*\S{0,6}\s*$/m.test(text)) return "";
   return 'the page asks for a value and your working never works it out. Put the numbers of the question in, one step a line, down to the value with its unit, and call mark_screen again with every item, the figure too.';
 }
 
