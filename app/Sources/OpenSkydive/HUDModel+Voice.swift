@@ -144,6 +144,7 @@ extension HUDModel {
                 SpeechOutput.shared.bargeIn($0) // the user talks over spoken feedback: it stops at once
                 if early { voice.early.heard(text, client: client) } // the service leaves out its own voice (early.js)
                 pointMarks.heardSoFar(text)
+                if voice.continuous { probeExit($0) } // exit words alone are sent after a short quiet (HUDModel+Exit.swift)
             },
             onUtterance: { [weak self] in self?.utteranceHeard($0) },
             onLevel: { [weak self] in self?.push(level: $0) },

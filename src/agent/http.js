@@ -11,6 +11,7 @@
 //                      spoken?: [what the app said aloud lately]: a take that is its echo is left out (by "echo");
 //                      "别说话了"-style commands answer {by: "command", voice_feedback} (voicecmd.js);
 //                      commands_only: only that check, no model (push-to-talk)
+//                      probe: only the exit word list on text the bar shows mid-take, no side effects -> {exit?}
 //   GET  /events voice events {type: "voice", run_id, gen, audio | text | flush}: a live-video planner's own voice,
 //                sent live with no id and never replayed (voiceout.js)
 //   GET  /agent/voice  the live model's voice {name, pace, paces, voices: [{name, style}], all} (voiceconf.js);
@@ -41,6 +42,7 @@
 import { assertCanRun } from "./permgate.js";
 import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict, stripEcho, ECHO_MS } from "./voicecmd.js";
+import { exitCommand } from "./exitcmd.js";
 import { withBuiltinNames } from "../voice/names.js";
 import { needsRewrite } from "../voice/rewrite-need.js";
 import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
@@ -114,6 +116,8 @@ export async function agentRoute(req, res, url, runs) {
     }
     if (url.pathname === "/agent/intent") {
       if (typeof body.text !== "string") throw new Error("text is required");
+      // Mid-take text (exit words alone are sent after a short quiet, PR #228): no take ended, nothing is logged or held.
+      if (body.probe === true) { const exit = exitCommand(body.text); return json(res, 200, exit ? { instruction: false, by: "probe", exit } : { instruction: true, by: "probe" }); }
       runs.lines.heard(); // a take just ended and may start a run: the summary of the work before it waits
       const vocabulary = withBuiltinNames(Array.isArray(body.vocabulary) ? body.vocabulary.filter((w) => typeof w === "string") : []); // names.js
       // Spoken feedback's echo and its voice commands are answered without a model (voicecmd.js).

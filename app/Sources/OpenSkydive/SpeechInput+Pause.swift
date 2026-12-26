@@ -141,6 +141,8 @@ extension SpeechInput {
     }
 
     /// Scripted checks also get the lines in OPENSKYDIVE_VOICE_LOG: the unified log drops a busy process's lines.
+    static func logLine(_ line: String) { note(line) }
+
     private static func note(_ line: String) {
         log.notice("\(line, privacy: .public)")
         guard let path = ProcessInfo.processInfo.environment["OPENSKYDIVE_VOICE_LOG"],

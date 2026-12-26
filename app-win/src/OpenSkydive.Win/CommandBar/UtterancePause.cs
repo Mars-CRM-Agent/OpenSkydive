@@ -68,6 +68,10 @@ internal sealed class UtteranceJoiner
     /// <summary>The microphone level's slowly tracked noise floor (MicCapture levels are 0.12-1).</summary>
     double floor = 0.12;
     double basePause = UtterancePause.Standard;
+    /// <summary>The shown text the service judged an exit (src/agent/exitcmd.js), or "": see <see cref="ExitDue"/>.</summary>
+    string exitCandidate = "";
+    /// <summary>Quiet after exit words alone before they are sent (PR #228: the full pause made an exit take 4-6 s).</summary>
+    public const double ExitQuiet = 0.6;
 
     public void Reset(double pause)
     {
@@ -76,6 +80,22 @@ internal sealed class UtteranceJoiner
         lastWords = DateTime.UtcNow;
         lastSound = DateTime.MinValue;
         basePause = UtterancePause.Clamp(pause);
+        exitCandidate = "";
+    }
+
+    /// <summary>The service's word list on a shown text: an exit is sent after <see cref="ExitQuiet"/>, not the full pause.</summary>
+    public void ExitJudged(string shown, bool exit) { if (exit) exitCandidate = shown; else if (exitCandidate == shown) exitCandidate = ""; }
+
+    /// <summary>
+    /// The shown text is exit words alone (judged by the service) and the speaker has been quiet for
+    /// <see cref="ExitQuiet"/>. "退出计算器" said in one breath has no such quiet after "退出", so it is heard whole.
+    /// </summary>
+    public bool ExitDue(DateTime now, string shown, out double quiet)
+    {
+        var words = (now - lastWords).TotalSeconds;
+        // From the microphone, as Due: a cloud partial arrives late, after the speaker already went quiet.
+        quiet = lastSound == DateTime.MinValue ? words : (now - lastSound).TotalSeconds;
+        return exitCandidate.Length > 0 && shown == exitCandidate && quiet >= ExitQuiet;
     }
 
     /// <summary>A microphone level: well above the noise floor is sound. A steady noise raises the floor within about 10 s.</summary>
@@ -120,6 +140,7 @@ internal sealed class UtteranceJoiner
     public string Take()
     {
         var text = UtterancePause.Join([.. committed, segment == UtterancePause.Speaking ? "" : segment]);
+        exitCandidate = "";
         committed.Clear();
         segment = "";
         return text;

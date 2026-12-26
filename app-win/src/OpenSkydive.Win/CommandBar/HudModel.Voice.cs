@@ -67,6 +67,7 @@ public sealed partial class HudModel
                 SpeechOutput.Shared.BargeIn(partial); // the user talks over spoken feedback: it stops at once
                 Early.Heard(Text); // the service leaves out its own voice (early.js)
                 pointMarks.HeardSoFar(Text);
+                if (voiceContinuous) ProbeExit(partial); // exit words alone are sent after a short quiet (HudModel.Exit)
                 Notify();
             },
             onUtterance: utt =>

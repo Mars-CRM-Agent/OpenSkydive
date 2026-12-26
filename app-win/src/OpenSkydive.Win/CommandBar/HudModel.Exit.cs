@@ -43,6 +43,18 @@ public sealed partial class HudModel
         return true;
     }
 
+    /// <summary>Asks the service's word list about a text the bar shows (milliseconds, no model): one judged an exit is
+    /// sent after a short quiet instead of the full pause (UtteranceJoiner.ExitDue).</summary>
+    void ProbeExit(string shown)
+    {
+        if (shown.Length is 0 or > 24 || shown == UtterancePause.Speaking) return; // exit phrases are short
+        _ = Task.Run(async () =>
+        {
+            var verdict = await client.IntentAsync(shown, timeoutSeconds: 1, probe: true);
+            voice.ExitJudged(shown, verdict?.Exit is not null);
+        });
+    }
+
     /// <summary>While an earlier take is still being checked (a slow intent model), a new take is checked for an exit on
     /// its own at once, so "退出" never waits behind it.</summary>
     void ExitFirst(string heard)

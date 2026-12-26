@@ -32,13 +32,14 @@ final class SpeechInput {
     /// Realtime audio: no recycle of a silent take, and more time for the last words after finishNow.
     private var keepsOpen = false
     /// Continuous mode (all but realtime audio): segments are joined into utterances here, at pauses.
-    private var joinsSegments = false
+    private(set) var joinsSegments = false
     /// The recognizer ends utterances at its own endpoint (Doubao, local models, Mars Voice), so `cut` is not needed.
     private var endpointed = false
     /// Seconds of quiet after a finished sentence that deliver the joined segments (VoicePause).
     private var basePause = VoicePause.standard
     var sound = SoundGate()
     private var silentWatch = SilentSpeechWatch()
+    var exitHold = ExitHold() // SpeechInput+ExitHold.swift
     private var segment = ""
     /// When the recognizer last reported new words: a pause is measured from here, not from a finalization.
     private var lastWords = Date()
@@ -72,6 +73,7 @@ final class SpeechInput {
         endpointed = false
         basePause = continuous ? VoicePause.clamp(pause) : 1.6 // a single take (push-to-talk, onboarding) keeps 1.6 s
         sound = SoundGate()
+        exitHold.reset()
         silentWatch.reset(enabled: false)
         keepsOpen = false
         segment = ""
@@ -227,7 +229,7 @@ final class SpeechInput {
     /// Delivers the joined segments as one utterance (joinsSegments) and starts the next one.
     private func flushSegments(onPartial: (String) -> Void, onUtterance: (String) -> Void) {
         let text = heardSoFar
-        committed = []; segment = ""; latest = ""
+        committed = []; segment = ""; latest = ""; exitHold.reset()
         cutSent = false
         onPartial("")
         if !text.isEmpty { onUtterance(text) }
@@ -262,7 +264,10 @@ final class SpeechInput {
                     // Sound that goes on without new words for long (music, a noisy room) does not hold it forever.
                     let heard = self.sound.known ? Date().timeIntervalSince(self.sound.last) : quiet
                     let silent = quiet > self.basePause + 6 ? quiet : heard
-                    if Self.deliversNow(segment: self.segment, quiet: silent, pause: self.basePause, endpointed: self.endpointed) {
+                    if self.exitHold.due(shown: self.latest, quiet: silent) {
+                        Self.logExitSend(self.latest, quiet: silent)
+                        self.flush()
+                    } else if Self.deliversNow(segment: self.segment, quiet: silent, pause: self.basePause, endpointed: self.endpointed) {
                         Self.logSend(self.latest, quiet: silent, words: quiet)
                         self.flush()
                     }

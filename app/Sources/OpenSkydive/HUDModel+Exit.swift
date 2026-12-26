@@ -23,6 +23,16 @@ extension HUDModel {
         onExitVoice?(quitApp)
     }
 
+    /// Asks the service's word list about a text the bar shows (milliseconds, no model): one judged an exit is sent
+    /// after a short quiet instead of the full pause (SpeechInput+ExitHold.swift).
+    func probeExit(_ shown: String) {
+        guard !shown.isEmpty, shown.count <= 24, shown != SpeechInput.speaking else { return } // exit phrases are short
+        Task {
+            let exit = await client.intent(shown, probe: true, timeout: 1)?.exit != nil
+            voice.speech.exitJudged(shown, exit: exit)
+        }
+    }
+
     /// While an earlier take is still being checked (a slow intent model), a new take is checked for an exit on its
     /// own at once, so "退出" never waits behind it. The pattern check takes milliseconds and needs no model.
     func exitFirst(_ heard: String) {
