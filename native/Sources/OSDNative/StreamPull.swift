@@ -24,6 +24,7 @@ enum StreamPull {
         let jpeg = (req["format"] as? String ?? "jpeg") != "png"
         let quality = (req["quality"] as? NSNumber)?.doubleValue ?? 0.7
         let minTiles = (req["min_tiles"] as? NSNumber)?.intValue ?? LiveFrames.defaultMinTiles
+        if window.inStrip { throw StageStrip.noPicture(window) }
         do {
             let frames = try await ShareIndicator.shared.video(pid: app.pid, window: window, size: size(window, maxWidth: maxWidth), fps: fps)
             frames.minTiles = minTiles
