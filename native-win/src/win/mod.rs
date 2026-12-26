@@ -4,6 +4,7 @@ pub mod apps;
 pub mod args;
 pub mod capture;
 pub mod display;
+pub mod encode;
 pub mod focus;
 pub mod geom;
 pub mod launch;

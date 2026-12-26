@@ -134,6 +134,17 @@ impl Bgra {
     }
 }
 
+
+/// The size `(width, height)` scaled down to at most `max_width` wide, aspect kept (0: no cap).
+/// The macOS helper sizes its stream frames the same way (StreamPull.size).
+pub fn fit_width(width: u32, height: u32, max_width: u32) -> (u32, u32) {
+    if max_width == 0 || width <= max_width {
+        return (width, height);
+    }
+    let h = (height as u64 * max_width as u64 + width as u64 / 2) / width as u64;
+    (max_width, (h as u32).max(1))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -211,5 +222,14 @@ mod tests {
         let a = Bgra { width: 2, height: 2, data: vec![0, 0, 0, 0, 4, 4, 4, 4, 8, 8, 8, 8, 12, 12, 12, 12] };
         assert_eq!(a.downscale(2), Bgra { width: 1, height: 1, data: vec![6, 6, 6, 6] });
         assert_eq!(a.downscale(1), a);
+    }
+
+    #[test]
+    fn fit_width_caps_and_keeps_aspect() {
+        assert_eq!(fit_width(2560, 1440, 1024), (1024, 576));
+        assert_eq!(fit_width(1919, 1080, 1024), (1024, 576));
+        assert_eq!(fit_width(800, 600, 1024), (800, 600));
+        assert_eq!(fit_width(2560, 1440, 0), (2560, 1440));
+        assert_eq!(fit_width(5000, 1, 1024), (1024, 1));
     }
 }
