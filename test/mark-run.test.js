@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { guardMarks } from "../src/point/mark-run.js";
 import { markState } from "../src/point/mark-state.js";
 import { toolsFor } from "../src/agent/tools.js";
+import { Verifier } from "../src/agent/verify.js";
 
 function fake(...said) {
   const run = { said, context: {}, saidMessages: () => said.map((content) => ({ role: "user", content })), events: [], verifier: { review: async () => null } };
@@ -109,4 +110,12 @@ test("a question after the marks is just answered", async () => {
   run.add("今天星期几");
   run.verifier.settle(1);
   assert.equal(await run.end("今天星期五。"), null);
+});
+
+test("the marks' own check and the run's claim check send an unbacked answer back once in all", async () => {
+  const said = ["把第二条消息标注出来", "不对，重新标注"], run = { said, context: {}, saidMessages: () => said.map((content) => ({ role: "user", content })), emit() {}, verifier: new Verifier({ said: () => said }) };
+  guardMarks(run);
+  run.verifier.note([{ call: { function: { name: "observe", arguments: '{"app":"Notes"}' } }, text: "ok: state of Notes follows", app: "Notes" }]);
+  assert.match((await run.verifier.review([], null, "已经重新标注了。")).push, /nothing is drawn/);
+  assert.equal((await run.verifier.review([], null, "已经重新标注了。")).end, "这次任务没能完成。", "the second time it ends as not done");
 });
