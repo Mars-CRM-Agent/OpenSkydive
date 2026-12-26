@@ -7,7 +7,7 @@
 #   room-win.ps1 -Mode run -DelayMs 120 -EchoDb -12 [-Reverb 0.3] [-WobbleMs 0] [-Clip 0]   (until stdin closes)
 #   room-win.ps1 -Mode defaults                      prints the default output and input ids
 #   room-win.ps1 -Mode set-input -Id <endpoint id>   makes it the default input (console and communications)
-#   room-win.ps1 -Mode record -Seconds 8 -Out <wav>  records the default input
+#   room-win.ps1 -Mode record -Seconds 8 -Out <wav>  records the default input (prints "recording" once it runs)
 param([string]$Mode = "run", [double]$DelayMs = 120, [double]$EchoDb = -12, [double]$Reverb = 0.3, [double]$WobbleMs = 0,
       [double]$Clip = 0, [string]$Id = "", [double]$Seconds = 8, [string]$Out = "")
 $src = @"
@@ -81,7 +81,7 @@ public static class Room {
   /// Records the default input for `seconds` to a 16-bit WAV (mono, its own rate).
   public static string Record(double seconds, string file) {
     var c = Client(Default(1)); IntPtr fmt; c.GetMixFormat(out fmt); int ch = Channels(fmt), rate = Rate(fmt); bool fl = IsFloat(fmt);
-    Marshal.ThrowExceptionForHR(c.Initialize(0, 0, 2000000, 0, fmt, IntPtr.Zero)); var cap = (ICap)Svc(c, IIDCAP); c.Start();
+    Marshal.ThrowExceptionForHR(c.Initialize(0, 0, 2000000, 0, fmt, IntPtr.Zero)); var cap = (ICap)Svc(c, IIDCAP); c.Start(); Console.Out.WriteLine("recording"); Console.Out.Flush(); // the caller starts playing on this line
     var ms = new MemoryStream(); var bw = new BinaryWriter(ms); var t0 = DateTime.UtcNow;
     while ((DateTime.UtcNow - t0).TotalSeconds < seconds) {
       uint pk; cap.GetNextPacketSize(out pk);
