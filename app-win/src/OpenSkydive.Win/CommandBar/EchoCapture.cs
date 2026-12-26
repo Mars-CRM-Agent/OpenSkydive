@@ -79,10 +79,13 @@ public sealed class EchoCapture : IDisposable
     {
         object? dsp = null;
         MediaBuffer? buffer = null;
+        SilentRender? silence = null;
         nint bufferUnk = 0, format = 0;
         try
         {
             OptOutOfDucking();
+            silence = new SilentRender();
+            if (silence.Start() is string silenceErr) CrashLog.Write($"voice: silent render failed ({silenceErr})", null);
             dsp = Activator.CreateInstance(Type.GetTypeFromCLSID(CLSID_CWMAudioAEC)!);
             var props = (IPropertyStore)dsp!;
             Set(props, PID_SYSTEM_MODE, PROPVARIANT.I4(SINGLE_CHANNEL_AEC));
@@ -99,9 +102,10 @@ public sealed class EchoCapture : IDisposable
 
             buffer = new MediaBuffer(SampleRate * 2); // one second
             bufferUnk = buffer.Pointer;
-            var outputs = new DMO_OUTPUT_DATA_BUFFER[1];
+            var output = new DMO_OUTPUT_DATA_BUFFER();
             var started = DateTime.UtcNow;
             var first = true;
+            int lastHr = 0, calls = 0;
             ready.Set();
             var chunk = new List<byte>(SampleRate / 5);
             while (running)
@@ -109,15 +113,20 @@ public sealed class EchoCapture : IDisposable
                 do
                 {
                     buffer.Length = 0;
-                    outputs[0] = new DMO_OUTPUT_DATA_BUFFER { pBuffer = bufferUnk };
-                    var hr = media.ProcessOutput(0, 1, outputs, out _);
+                    output = new DMO_OUTPUT_DATA_BUFFER { pBuffer = bufferUnk };
+                    var hr = media.ProcessOutput(0, 1, ref output, out _);
+                    lastHr = hr;
+                    calls++;
                     if (hr < 0) throw new COMException("echo cancellation stopped", hr);
                     if (buffer.Length == 0) break;
                     var bytes = new byte[buffer.Length];
                     Marshal.Copy(buffer.Data, bytes, 0, bytes.Length);
                     chunk.AddRange(bytes);
                     if (first) { first = false; CrashLog.Write($"voice: echo-cancelled capture first audio after {(DateTime.UtcNow - started).TotalMilliseconds:F0} ms", null); }
-                } while ((outputs[0].dwStatus & DMO_OUTPUT_DATA_BUFFERF_INCOMPLETE) != 0 && running);
+                } while ((output.dwStatus & DMO_OUTPUT_DATA_BUFFERF_INCOMPLETE) != 0 && running);
+                // A DSP that starts but never returns audio must not leave the microphone deaf: hand over.
+                if (first && DateTime.UtcNow - started > TimeSpan.FromSeconds(2))
+                    throw new TimeoutException($"no audio in 2 s ({calls} reads, last 0x{lastHr:X8}, status 0x{output.dwStatus:X})");
                 if (chunk.Count >= SampleRate / 10 * 2) // 100 ms, as the plain capture delivers
                 {
                     var pcm = chunk.ToArray();
@@ -137,13 +146,14 @@ public sealed class EchoCapture : IDisposable
             {
                 // After Start returned success nobody reads `error`: say so and hand over, never go silent.
                 running = false;
-                CrashLog.Write($"voice: {why} after start; plain capture", null);
+                CrashLog.Write($"voice: {why} after start; plain capture; at {ex.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}", null);
                 onFailed?.Invoke();
             }
         }
         finally
         {
             Release(dsp);
+            silence?.Dispose();
             buffer?.Dispose();
             if (format != 0) Marshal.FreeCoTaskMem(format);
         }

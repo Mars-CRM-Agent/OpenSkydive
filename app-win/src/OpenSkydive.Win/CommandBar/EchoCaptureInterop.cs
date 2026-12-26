@@ -87,7 +87,7 @@ static class EchoCaptureInterop
         [PreserveSig] int FreeStreamingResources();
         [PreserveSig] int GetInputStatus(uint index, out uint flags);
         [PreserveSig] int ProcessInput(uint index, nint buffer, uint flags, long timestamp, long timelength);
-        [PreserveSig] int ProcessOutput(uint flags, uint count, [In, Out] DMO_OUTPUT_DATA_BUFFER[] buffers, out uint status);
+        [PreserveSig] int ProcessOutput(uint flags, uint count, ref DMO_OUTPUT_DATA_BUFFER buffers, out uint status);
         [PreserveSig] int Lock(int locked);
     }
 
