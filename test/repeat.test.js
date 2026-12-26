@@ -9,6 +9,7 @@ import { ScriptBrain, tc } from "./fake-brain.js";
 import { AgentRun } from "../src/agent/loop.js";
 import { Thread } from "../src/agent/thread.js";
 import { Engine } from "../src/engine.js";
+import { platform } from "../src/platform/index.js";
 import { REPEAT_NOTE, REPEAT_PUSH, sameRequest, makes } from "../src/agent/repeat.js";
 
 const rt = () => ({ run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log() {} });
@@ -104,9 +105,13 @@ test("a repeat the planner declines to redo, saying so with NOT DONE, ends with 
   assert.equal(res.text, "未完成：上次已经输入过 42 了，要再输入一次吗？");
 });
 
-test("repeating a request whose earlier run changed nothing (open an app, a question) keeps its one answer", async () => {
+test("repeating a request whose earlier run changed nothing (open an app, a question) keeps its one answer", async (t) => {
+  // A fake launcher: this test used to start the real Calculator and bring it to the front (M5, 2026-12-25).
+  const open = t.mock.method(platform, "openApp", async (app) => app);
   const thread = new Thread();
   await runOn(thread, "打开计算器", [{ calls: [tc("o", "open_app", { app: "Calculator" })] }, { text: "计算器已打开。" }]);
+  // open_app starts it in the background, then the done run shows it in front (front.js showOpened).
+  assert.deepEqual(open.mock.calls.map((c) => [c.arguments[0], !!c.arguments[1]?.front]), [["Calculator", false], ["Calculator", true]]);
   const { brain, res } = await runOn(thread, "打开计算器", [{ text: "计算器已经打开了。" }]);
   assert.ok(!userTexts(brain.requests[0]).some((t) => t.includes(REPEAT_NOTE)));
   assert.equal(brain.requests.length, 1);

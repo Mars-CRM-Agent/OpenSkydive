@@ -157,6 +157,7 @@ public sealed partial class HudView : Grid
         Grid.SetColumn(listenText, 1);
         listeningRow.Children.Add(earsLabel);
         listeningRow.Children.Add(listenText);
+        voiceGlow.Shield(earsLabel, listenText);
 
         levelMeter = new LevelMeter { Visibility = Visibility.Collapsed };
 

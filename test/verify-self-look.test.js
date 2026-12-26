@@ -53,3 +53,19 @@ test("without a judge the planner is still asked to observe", async () => {
   await runOf(brain, [], { judge: false }).start();
   assert.ok(brain.requests[2].messages.some((m) => typeof m.content === "string" && m.content.startsWith("Before you answer")));
 });
+
+test("judge: a steer during the verdict goes on with the steer instead of ending the run with Error: steered", async () => {
+  let run;
+  const brain = new ScriptBrain([
+    { calls: [tc("c", "click", { app: SET, element: 7 })] },
+    { text: "Dark Mode has been turned on." },
+    (req, signal) => { run.steer("Also turn the volume down."); return signal.aborted ? { text: "" } : { text: "DONE" }; }, // verdict, steered mid-call
+    { text: "Dark Mode is on and the volume is down." },
+    { text: "DONE" },
+  ]);
+  run = runOf(brain, []);
+  const res = await run.start();
+  assert.equal(res.ok, true);
+  assert.equal(res.text, "Dark Mode is on and the volume is down.");
+  assert.ok(brain.requests[3].messages.some((m) => String(m.content).includes("Also turn the volume down.")), "the steer reaches the planner");
+});

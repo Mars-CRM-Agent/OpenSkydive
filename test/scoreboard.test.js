@@ -33,13 +33,14 @@ test("scoreboard counts passes, side effects and the fastest tool that passed ev
   const dir = mkdtempSync(join(tmpdir(), "osd-scoreboard-"));
   const stamp = { commit: "abc", tools: { native: "0.1.0" }, machine: { model: "M", chip: "C", cores: 1, memoryGb: 1 }, macos: "27", node: "v25" };
   writeFileSync(join(dir, "native.json"), JSON.stringify({ at: "2026-12-16T00:00:00Z", reps: 2, stamp, rows: [
-    row("a", "pass", 100), row("a", "pass", 120), row("b", "pass", 900), row("b", "fail", 50), row("b", "skipped", 0)] }));
+    row("a", "pass", 100), row("a", "pass", 120), row("b", "pass", 900), row("b", "fail", 50), row("b", "skipped", 0), row("b", "setup-error", 0)] }));
   writeFileSync(join(dir, "chatgpt.json"), JSON.stringify({ at: "2026-12-16T00:00:00Z", reps: 2, rows: [
     row("a", "pass", 400, { tapsDuring: 16 }), row("a", "pass", 500), row("b", "pass", 700), row("b", "pass", 800, { pointerMovedBySoftware: true })] }));
   const sb = build(dir);
   assert.equal(sb.tools.native.passed, 3);
   assert.equal(sb.tools.native.runs, 4);
-  assert.equal(sb.tools.native.skipped, 1);
+  assert.equal(sb.tools.native.skipped, 2);
+  assert.equal(sb.tools.native.setupErrors, 1, "a broken setup is named apart from a skip");
   assert.equal(sb.fastest.a, "native");
   assert.equal(sb.fastest.b, "chatgpt", "native failed a run of b, so it cannot be fastest there");
   assert.equal(sb.tools.chatgpt.maxExtraEventTaps, 5);
@@ -47,7 +48,7 @@ test("scoreboard counts passes, side effects and the fastest tool that passed ev
   assert.equal(sb.tools["agent-desktop"], undefined);
   const md = markdown(sb);
   assert.match(md, /\| a \| \*\*120 \(2\/2\)\*\* \| 500 \(2\/2\) \|/, "an even count takes the upper middle, as report.js does");
-  assert.match(md, /Runs passed \| 3\/4 \(1 skipped\) \| 4\/4/);
+  assert.match(md, /Runs passed \| 3\/4 \(2 skipped\) \| 4\/4/);
 });
 
 test("an app already in front before the task is not counted as coming to the front", () => {

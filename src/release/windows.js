@@ -1,7 +1,7 @@
 // Windows release step (docs/releasing.md, "Windows"): builds OpenSkydive-Setup-<version>.exe from one commit on a
 // Windows build host reached over SSH, and copies the installer and its windows.json back.
 //   OPENSKYDIVE_WIN_HOST  SSH alias of the Windows build host (required)
-//   OPENSKYDIVE_WIN_DIR   work directory there (default: %USERPROFILE%\openskydive-release)
+//   OPENSKYDIVE_WIN_DIR   work directory there (default: D:\openskydive-release when D:\ exists, else %USERPROFILE%\openskydive-release)
 // The build runs as a one-shot scheduled task in the signed-in user's session (an SSH session's children die
 // when the connection drops), and app-win/package.ps1 does the work: app, helper, Node runtime, service,
 // signing when configured, installer.
@@ -77,6 +77,16 @@ async function retry(what, fn, tries = 5) {
   }
 }
 
+/** PowerShell snippet for the default release base: D:\openskydive-release when D:\ exists, else %USERPROFILE%\openskydive-release. */
+export const defaultBaseScript = () =>
+  "if (Test-Path 'D:\\') { 'D:\\openskydive-release' } else { \"$env:USERPROFILE\\openskydive-release\" }";
+
+/** Resolves the remote release directory: OPENSKYDIVE_WIN_DIR when set, else probes the host for D:\ or %USERPROFILE%. */
+export async function resolveWinDir({ host, env = process.env, probe = (h, s) => retry("remote release dir", () => remotePs(h, s)) } = {}) {
+  if (env.OPENSKYDIVE_WIN_DIR) return env.OPENSKYDIVE_WIN_DIR;
+  return String(await probe(host, defaultBaseScript())).trim();
+}
+
 /**
  * Builds the Windows installer of `rev` in the git repository `src` as `version`, into `outDir`.
  * Returns { setup, stable, setup_sha256, signed, executables, log } with local paths.
@@ -86,7 +96,7 @@ export async function buildWindows({ src, rev = "HEAD", version, outDir, host = 
   mkdirSync(outDir, { recursive: true });
   const archive = join(outDir, "source.zip");
   sh("git", ["-C", src, "archive", "--format=zip", "-o", archive, rev]);
-  const base = process.env.OPENSKYDIVE_WIN_DIR || await retry("remote home", () => `${remotePs(host, "$env:USERPROFILE")}\\openskydive-release`);
+  const base = await resolveWinDir({ host });
   const dir = `${base}\\${version}`;
   const task = `OpenSkydive-release-${version}`;
   log(`windows: ${host} ${dir}`);

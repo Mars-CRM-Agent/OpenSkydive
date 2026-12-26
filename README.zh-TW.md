@@ -424,6 +424,7 @@ HTTP API、事件、agent 設定與多目標定位詳見 [docs/built-in-agent.md
 
 - [重現 README 示範](docs/reproduce-demos.md) — 安裝步驟、提示詞與五指標 Excel 腳本
 - [基準測試與方法](docs/benchmarks.md) — 全部公開數據、原始結果與重現指令
+- [Windows 桌面測試](docs/desk-tests.md) — 在 Windows 測試機上驅動真實應用程式的測試範本：步驟清單、檢查、桌面鎖、回報
 - [內建 agent 與 HTTP API](docs/built-in-agent.md) — `/agent`、`/agent/steer`、`/agent/stop`、SSE 事件與即時畫面
 - [任務 API（`POST /agent/task`）](docs/agent-task.md) — 具權限範圍與確認門檻的多步驟任務
 - [視覺模型設定](docs/models.md) — 本機 Qwen4、Ollama、LM Studio、OpenRouter 與座標約定
@@ -447,6 +448,19 @@ HTTP API、事件、agent 設定與多目標定位詳見 [docs/built-in-agent.md
 ## 參與貢獻
 
 歡迎外部貢獻，提交前請先閱讀 [CONTRIBUTING.md](CONTRIBUTING.md)（英文）。
+
+### 貢獻者
+
+感謝每一位以程式碼或問題回報[參與 OpenSkydive](https://github.com/Mars-CRM-Agent/OpenSkydive/graphs/contributors) 的人。
+
+<!-- contributors:start -->
+<p>
+<a href="https://github.com/brezzashen" title="brezzashen"><img src="docs/contributors/avatars/brezzashen.svg" width="64" height="64" alt="brezzashen"></a>
+<a href="https://github.com/mmc0317" title="mmc0317"><img src="docs/contributors/avatars/mmc0317.svg" width="64" height="64" alt="mmc0317"></a>
+<a href="https://github.com/h752603-source" title="h752603-source"><img src="docs/contributors/avatars/h752603-source.svg" width="64" height="64" alt="h752603-source"></a>
+<a href="https://github.com/jli356607-crypto" title="jli356607-crypto"><img src="docs/contributors/avatars/jli356607-crypto.svg" width="64" height="64" alt="jli356607-crypto"></a>
+</p>
+<!-- contributors:end -->
 
 ## 授權條款
 

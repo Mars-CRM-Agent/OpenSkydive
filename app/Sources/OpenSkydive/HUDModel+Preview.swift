@@ -2,10 +2,13 @@
 import AppKit
 
 extension HUDModel {
-    func previewListening() {
+    /// `--show listening` (the words being heard), `listening-empty` (the prompt and the language) or `listening-flow`
+    /// (a take from start to end, HUDModel+PreviewFlow). `--preview-level <0…1>` holds the mic level the glow follows.
+    func previewListening(_ state: String = "listening") {
+        if state == "listening-flow" { return startListeningFlow() }
         isListening = true
-        text = String(ui: "Open Calculator and add 12 and 44")
-        levels = [0.35, 0.8, 0.55, 0.95, 0.45]
+        text = state == "listening-empty" ? "" : String(ui: "Open Calculator and add 12 and 44")
+        levels = [0.35, 0.8, 0.55, 0.95, Self.launchValue("--preview-level").flatMap { Double($0) }.map { CGFloat($0) } ?? 0.45]
     }
 
     func previewRunning() {
@@ -75,6 +78,14 @@ extension HUDModel {
             phase = .running
             consent = PaymentConsent(id: "preview", runID: nil, text: Self.launchValue("--preview-result")
                 ?? String(ui: "Pay ¥99 to Blue Hill Coffee. Do you agree?"))
+        case "fallback":
+            // The line after Apple speech heard no words and a local model took over; `--preview-result <model name>`
+            // checks that the widest name still fits (default Qwen3-ASR, the widest built-in first word).
+            previewListening()
+            text = ""
+            let name = Self.launchValue("--preview-result") ?? "Qwen3-ASR"
+            let short = String(name.split(separator: " ").first ?? Substring(name))
+            listeningLanguage = String(ui: "\(short) now · say again")
         case "nomodel":
             // Signed out with no model (code no_model): the card offers Sign in.
             let line = String(ui: "Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.")
@@ -85,7 +96,7 @@ extension HUDModel {
         }
     }
 
-    private static func launchValue(_ name: String) -> String? {
+    static func launchValue(_ name: String) -> String? {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
         return args[i + 1]

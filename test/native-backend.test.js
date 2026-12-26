@@ -67,7 +67,7 @@ test("the plan engine runs on the native backend: click, type, wait for AX text"
     type: (r) => { typed += r.text; return {}; },
     ax: () => ({ text: `0 standard window Calculator\n\t7 text Value: ${typed}` }),
   });
-  const x = new NativeExecutor({ socket: path, timeoutMs: 2000 }, () => {}, { verify: null });
+  const x = new NativeExecutor({ socket: path, timeoutMs: 2000 }, () => {}, { verify: null, cdp: null }); // Windows "pid": native-executor.test.js
   const engine = new Engine(x, {}, { pollMs: 10 });
   try {
     const r = await engine.plan({ app: "Calculator", steps: [{ click: 17 }, { type: "42" }, { wait: { ax_contains: "Value: 42" } }] });

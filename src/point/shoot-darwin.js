@@ -3,6 +3,9 @@
 // so Chinese captions render with the system fonts. Nothing moves, nothing comes to the front.
 // Points are global screen points with a top-left origin on the main display (PointerContext.swift).
 import { execFile } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { jxa as osaJxa } from "../osa/pool.js";
 
 const run = (file, args, timeout = 10000) => new Promise((ok, fail) =>
@@ -93,18 +96,21 @@ function run(argv) {
   return JSON.stringify({ width: W, height: H });
 }`;
 
-// One shot: {x, y} (points, or null for the pointer now) -> files in `paths`; returns where it was.
-// onGrab runs once the raw capture is on disk, before the drawing (the bar shows its live ring then, so
-// the ring on screen is never in its own shot).
-export async function shootDarwin({ x = null, y = null, n = 1, caption = "", radius = 46, close = [560, 340], onGrab }, paths) {
-  const where = JSON.parse(await jxa(WHERE, { x, y }));
-  const d = where.display;
-  await run("/usr/sbin/screencapture", ["-x", "-t", "png", "-R", `${d.x},${d.y},${d.width},${d.height}`, paths.shot], 15000);
-  onGrab?.();
-  const scale = where.scale || 1;
-  const px = Math.round((where.x - d.x) * scale), py = Math.round((where.y - d.y) * scale);
-  const size = JSON.parse(await jxa(MARK, { shot: paths.shot, marked: paths.marked, closeup: paths.closeup, px, py, n, caption, radius, close, scale }));
-  return { x: Math.round(where.x), y: Math.round(where.y), px, py, scale, display: d, ...size };
+/** The display that holds {x, y} (points; null: the pointer now) at its full size: {x, y, display, scale, png}. shoot.js
+ * paints password managers out of it before a file of the batch exists. */
+export async function grabDarwin({ x = null, y = null } = {}) {
+  const { display: d, ...where } = JSON.parse(await jxa(WHERE, { x, y })), dir = mkdtempSync(join(tmpdir(), "osd-shot-"));
+  try {
+    const raw = join(dir, "raw.png");
+    await run("/usr/sbin/screencapture", ["-x", "-t", "png", "-R", `${d.x},${d.y},${d.width},${d.height}`, raw], 15000);
+    return { x: where.x, y: where.y, display: d, scale: where.scale || 1, png: readFileSync(raw) };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+/** The ring, its number and the words on the shot in paths.shot; returns where it was. */
+export async function drawDarwin({ n = 1, caption = "", radius, close }, { x, y, display: d, scale }, paths) {
+  const px = Math.round((x - d.x) * scale), py = Math.round((y - d.y) * scale);
+  return { x: Math.round(x), y: Math.round(y), px, py, scale, display: d, ...(await remarkDarwin({ n, caption, radius, close, px, py, scale }, paths)) };
 }
 
 // Draws a shot again from its raw capture with new words (the caption grew after the shot was taken).

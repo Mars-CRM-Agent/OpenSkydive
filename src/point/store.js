@@ -5,7 +5,7 @@
 //   <dir>/<batch>/notes.md         the request: each mark's number, words and absolute image paths
 //   <dir>/<batch>/batch.json       the same as data, plus where it was forwarded
 // A batch stays open for new shots until it is forwarded or OPEN_MS passes without a shot.
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const OPEN_MS = 10 * 60 * 1000;
@@ -34,7 +34,14 @@ export class PointStore {
     mkdirSync(join(this.dir, id), { recursive: true });
     const b = { batch: id, dir: join(this.dir, id), created: new Date(this.now()).toISOString(), marks: [], forwarded: [] };
     this.write(b);
-    return b;
+    return { ...b, fresh: true };
+  }
+
+  /** Takes back the folder a call just made for a shot that was not taken. */
+  drop(b) {
+    if (!b.fresh || b.marks.length) return;
+    for (const f of ["batch.json", "notes.md"]) rmSync(join(b.dir, f), { force: true });
+    try { rmdirSync(b.dir); } catch { /* holds something else: left alone */ }
   }
 
   // Paths for mark number n of batch b.
@@ -61,7 +68,7 @@ export class PointStore {
 
   write(b) {
     mkdirSync(b.dir, { recursive: true });
-    const { dir, ...data } = b;
+    const { dir, fresh, ...data } = b;
     writeFileSync(join(dir, "batch.json"), JSON.stringify(data, null, 2));
     writeFileSync(join(dir, "notes.md"), notes(b));
   }
