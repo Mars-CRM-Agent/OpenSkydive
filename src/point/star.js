@@ -24,7 +24,9 @@ export function starOf(items, { nx = 1, ny = 1, clear = () => true } = {}) {
   const arrows = out.map(({ it }) => ({ it, v: [(it.to[0] - it.from[0]) * nx, (it.to[1] - it.from[1]) * ny], label: [line1(it.text), line1(it.label)].sort((a, b) => b.length - a.length)[0] })), way = (a) => Math.atan2(a.v[1], a.v[0]);
   if (arrows.some((a, i) => arrows.some((b, j) => j > i && Math.cos(way(a) - way(b)) > 0.95))) return items; // two one way are no forces of one body
   const xs = [hub[0], ...arrows.map((a) => a.it.to[0])], ys = [hub[1], ...arrows.map((a) => a.it.to[1])];
-  if (!clear(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys))) return items;
+  // Round the body only: a tip on the answer area's own frame left the drawing to the planner's hand (macOS, 2026-12-27).
+  const part = (v, k) => hub[k] + (v - hub[k]) * 0.75;
+  if (!clear(part(Math.min(...xs), 0), part(Math.min(...ys), 1), part(Math.max(...xs), 0), part(Math.max(...ys), 1))) return items;
   // Names written as texts of their own: each to the nearest tip that has none, the closest pair first.
   const words = items.map((it, i) => ({ it, i, t: line1(it?.text) })).filter(({ it, i, t }) => t && !used.has(i) && (it.type ?? "text") === "text" && it.q == null && fin(it.x) && fin(it.y) && [...t].length <= 16).map((w) => ({ ...w, at: [w.it.x + textWidth(w.t, 8), w.it.y + 10] }));
   const ends = arrows.filter((a) => !a.label).flatMap((a) => words.map((w) => ({ a, w, d: dist(w.at, a.it.to) }))).filter((q) => q.d <= REACH).sort((p, q) => p.d - q.d);
@@ -35,7 +37,7 @@ export function starOf(items, { nx = 1, ny = 1, clear = () => true } = {}) {
     if (used.has(i) || !it || typeof it !== "object") return;
     const c = it.type === "rect" ? [it.x + (it.w ?? 0) / 2, it.y + (it.h ?? 0) / 2] : ["point", "circle"].includes(it.type) || (it.type === "polyline" && !it.points) ? [it.x, it.y] : null;
     if (c && (pair(c) ? dist(c, hub) <= HUB && !((it.w ?? 0) > FAR) : true)) used.add(i);
-    if (it.type === "text" && pair([it.x, it.y]) && dist([it.x, it.y], hub) <= HUB && line1(it.text) && [...line1(it.text)].length <= 6 && !/[\d=]/.test(it.text)) used.add(i); // the body's name
+    if ((it.type ?? "text") === "text" && pair([it.x, it.y]) && dist([it.x, it.y], hub) <= HUB * 2 && line1(it.text) && [...line1(it.text)].length <= 6 && !/[\d=]/.test(it.text)) used.add(i); // the body's name
     if (it.type === "line" && pair(it.from) && pair(it.to) && !it.text && !it.label && Math.abs(it.from[1] - it.to[1]) <= 4 && Math.abs(it.from[1] - hub[1]) <= HUB * 1.5 && Math.min(it.from[0], it.to[0]) < hub[0] && Math.max(it.from[0], it.to[0]) > hub[0]) used.add(i);
   });
   const at = Math.min(...out.map((a) => a.i)), star = { type: "star", arrows: arrows.map(({ v, label }) => ({ v, label })), color: arrows[0].it.color };
@@ -43,9 +45,12 @@ export function starOf(items, { nx = 1, ny = 1, clear = () => true } = {}) {
 }
 
 const BODY = 13;
-// Each arrow as {u: its way, r: its length (1 the longest), label, w}: by the numbers when every name says one.
+// The number of the arrow that pulls the other way and was given as long: "N" holds "G = 20 N".
+const against = (arrows, i, n) => { const [x, y] = arrows[i].v, l = Math.hypot(x, y), j = arrows.findIndex((a, k) => { const m = Math.hypot(...a.v); return n[k] > 0 && (a.v[0] * x + a.v[1] * y) / (l * m) < -0.95 && Math.abs(m - l) <= l * 0.1; }); return j < 0 ? null : n[j]; };
+// Each arrow as {u: its way, r: its length (1 the longest), label, w}: by the numbers the names say. "F = 10 N" and
+// "f = 4 N" beside a plain "N" and "G" stood equally long (macOS, 2026-12-27); those two keep a middle length.
 function setOut(s, size) {
-  const n = s.arrows.map((a) => force(a.label)), said = n.every((v) => v > 0), len = said ? n : s.arrows.map((a) => Math.hypot(...a.v)), most = Math.max(...len);
+  const n = s.arrows.map((a) => force(a.label)), said = n.filter((v) => v > 0).length >= 2, top = Math.max(...n.filter((v) => v > 0)), len = said ? n.map((v, i) => (v > 0 ? v : against(s.arrows, i, n) ?? top * 0.7)) : s.arrows.map((a) => Math.hypot(...a.v)), most = Math.max(...len);
   return s.arrows.map((a, i) => { const l = Math.hypot(...a.v), t = shown(a.label); return { u: [a.v[0] / l, a.v[1] / l], r: Math.max(said ? 0.3 : 0.5, len[i] / most), label: t, w: textWidth(t, size) }; });
 }
 const level = (a) => Math.abs(a.u[0]) >= 0.5;

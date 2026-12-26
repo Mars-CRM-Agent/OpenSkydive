@@ -93,3 +93,9 @@ test("places named only by their numbers get their times; loose arrows beside wo
   assert.match(figureFault([throwUp, up(650), up(500), { type: "text", text: "g = 10 m/s²", x: 670, y: 600 }]), /25 m at 1 s, 40 m at 2 s/);
   assert.equal(figureFault([throwUp, up(650), up(500), { type: "text", text: "40 m", x: 670, y: 500 }]), "");
 });
+
+test("places named by their numbers get their times when only the name says metres", () => {
+  const text = say("h(1) = 30 - 5 = 25m\nh(2) = 60 - 20 = 40m"), it = (more) => ({ type: "track", dir: "up", stops: stops([0, "0"], [25, "25"], [40, "40"]), ...more });
+  assert.deepEqual(at([it({ unit: 10, name: "h/m" }), text]), [[0, "0"], [25, "t = 1 s"], [40, "t = 2 s"]]);
+  assert.deepEqual(at([it({ unit: "km", name: "h/m" }), text])[1], [25, "25"]);
+});

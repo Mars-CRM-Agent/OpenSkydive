@@ -1,0 +1,38 @@
+// The place a question asks to have marked on its figure: "mark the meeting point on the segment". One take gave the
+// segment as data with its two ends only, and the meeting point by hand on a second line, which was dropped with that
+// line (macOS, 2026-12-27).
+import { isData } from "./data-items.js";
+import { near, seg } from "./hand-drawn.js";
+import { mathText } from "./mathtext.js";
+
+const fin = Number.isFinite, textOf = (it) => mathText(String(it?.text ?? "")), nameOf = (it) => mathText(String(it?.label ?? it?.text ?? "")).trim();
+const numbers = (items) => [...new Set(items.flatMap((it) => [...`${textOf(it)}\n${(it?.stops ?? []).map((s) => s.label).join("\n")}`.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]))))].filter((v) => v > 0);
+// A place read off a line drawn by hand is only as good as the hand: the value counts when the working has it, or two of its numbers make it.
+const known = (v, all) => { const ok = (n) => Math.abs(n - v) <= Math.abs(v) * 0.01; return all.find(ok) ?? all.flatMap((a) => all.map((b) => a * b)).find(ok) ?? null; };
+
+/** Items with the named points of a level line drawn beside a level track put on that track, where their values are known. */
+export function placeFromHand(items) {
+  const tracks = Array.isArray(items) ? items.filter(isData) : [], t = tracks[0];
+  if (tracks.length !== 1 || t.type !== "track" || ["up", "down"].includes(t.dir) || t.stops.length < 2) return items;
+  const level = items.map(seg).filter((s) => s && s.dx >= 90 && s.dy <= 4).sort((a, b) => b.dx - a.dx)[0];
+  if (!level) return items;
+  const x0 = Math.min(level.a[0], level.b[0]), lo = t.stops[0].at, hi = t.stops.at(-1).at, all = numbers(items), more = [];
+  for (const it of items) {
+    const name = nameOf(it);
+    if (!["point", "circle"].includes(it?.type) || !name || /\d/.test(name) || !fin(it.x) || !fin(it.y) || !near([it.x, it.y], level, 14) || t.stops.some((s) => s.label.includes(name))) continue;
+    const v = known(lo + ((it.x - x0) / level.dx) * (hi - lo), all);
+    if (v != null && v > lo && v < hi && !t.stops.some((s) => s.at === v)) more.push({ it, stop: { at: v, label: name } });
+  }
+  return more.length ? items.filter((it) => !more.some((m) => m.it === it)).map((it) => (it === t ? { ...t, stops: [...t.stops, ...more.map((m) => m.stop)].sort((a, b) => a.at - b.at) } : it)) : items;
+}
+
+const MARK = /标(?:出|明|注出?)\s*([\u4e00-\u9fff]{1,7}点)(?=的位置|[。；;，,.]|$)|標(?:出|明|註出?)\s*([\u4e00-\u9fff]{1,7}點)(?=的位置|[。；;，,.]|$)/g, ANY = /^(?:原|各|两|兩|三|四|这|這|该|該|每个|每個|所有|以上|下列).?.?[点點]$/;
+/** Why a figure without the point the page asks to have marked goes back, or "". */
+export function placeMissing(items, words) {
+  const data = Array.isArray(items) ? items.filter(isData) : [];
+  if (!data.some((it) => it.type === "track")) return "";
+  const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join(""), asked = [...page.matchAll(MARK)].map((m) => m[1] ?? m[2]).filter((n) => !ANY.test(n));
+  const has = (n) => data.some((it) => [...(it.stops ?? []), ...(it.marks ?? [])].some((s) => mathText(String(s.label ?? "")).includes(n)));
+  const gone = asked.find((n) => !has(n));
+  return gone ? `the page asks to mark "${gone}" on the figure, and your track has no such stop: add {at: its value, worked out from the question's numbers, label: "${gone}"} to stops. Call mark_screen again with every item, the working too.` : "";
+}

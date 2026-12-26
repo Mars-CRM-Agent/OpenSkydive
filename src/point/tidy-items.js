@@ -6,6 +6,7 @@
 import { graphFromValues } from "./hand-drawn.js";
 import { flatItems } from "./board-axes.js";
 import { KINDS } from "./board.js";
+import { signs } from "./mathtext.js";
 import { namedBrackets } from "./choice-answer.js";
 import { dataItem, foldSpans } from "./data-items.js";
 import { placesForTimes } from "./time-places.js";
@@ -156,7 +157,7 @@ const straight = (p) => p.length === 2 || (p.length > 2 && p.every((q) => Math.a
  */
 export function tidyItems(args, { said = "", again = false } = {}) {
   const problems = [], items = [], notes = [];
-  const list = placesForTimes(foldSpans(foldSame(foldAxes(foldPoints(namedBrackets(flatItems(Array.isArray(args?.items) ? args.items : []))))))).flatMap(penItems);
+  const list = placesForTimes(foldSpans(foldSame(foldAxes(foldPoints(namedBrackets(flatItems(Array.isArray(args?.items) ? signs(args.items) : []))))))).flatMap(penItems);
   list.forEach((raw, i) => {
     // A line under an empty pair of brackets marks nothing: the whole answer went back for it (macOS, 2026-12-27).
     if (list.length > 1 && /^[\s\u00a0\u3000()（）_]+$/.test(String((raw?.underline ?? raw)?.text ?? "")) && (raw.underline || raw.type === "underline")) return;

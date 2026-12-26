@@ -71,6 +71,8 @@ function farOf(all, spans, clock = "s") {
 // The letter O for a nought before a unit: "t=0s, v=0, O m" had a "0 m" beside it (macOS, 2026-12-27).
 const nought = (l) => l.replace(/(^|[\s,，(（=])[Oo](?=\s*(?:km|cm|mm|m|s|min)(?![\w/]))/g, "$10");
 // A track without a direction goes the way the request says: a fall came with none and lay level (Windows, 2026-12-26).
+// "Δh = 15 m" from 25 to 40 says that the places are metres: a throw stood without its heights (macOS, 2026-12-27).
+const wayUnit = (spans) => { for (const s of spans) { const m = /(?:^|=)\s*(\d+(?:\.\d+)?)\s*(km|cm|mm|m)\s*$/.exec(mathText(s.label ?? "")); if (m && Number(m[1]) === Math.abs(s.to - s.from)) return m[2]; } return ""; };
 const way = (said) => (/上抛|上拋|竖直向上|豎直向上|上升|\b(?:upwards?|rises?|rising)\b/i.test(said) ? "up" : /下落|落体|落體|坠|墜|下降|\b(?:falls?|falling|drops?|dropped|downwards?)\b/i.test(said) ? "down" : "right");
 // "down, 0 s, 0 m" is down: the words after it laid a fall level (macOS, 2026-12-27).
 const dirOf = (o) => DIR[/^\s*([a-z]+|[\u4e00-\u9fff]+)/i.exec(String(o.dir ?? o.direction ?? ""))?.[1].toLowerCase()];
@@ -101,7 +103,7 @@ function track(o, i, first1, request = "") {
   if (far) { stops.splice(0, stops.length, ...far.stops); spans.splice(0, spans.length, ...far.spans); }
   // "高度 (m)" with the unit "s": the name's own unit counts.
   // Places that are times by their labels are no heights, whatever the name says.
-  const of = /[(（]\s*(?:[hsxy]\s*\/\s*)?([a-zA-Z℃°%²³/]{1,5})\s*[)）]\s*$/.exec(said)?.[1], name = far || only || (clock && of && !IS_TIME.test(of)) ? "" : said, own = (name || (only && !far)) && of, /* a name "(m)" is a unit */ given = far ? far.unit : own || unitOf(o.unit), timed = TIME_NAME.test(name) || IS_TIME.test(given) || (clock && !far);
+  const of = /[(（]\s*(?:[hsxy]\s*\/\s*)?([a-zA-Z℃°%²³/]{1,5})\s*[)）]\s*$/.exec(said)?.[1], name = far || only || (clock && of && !IS_TIME.test(of)) ? "" : said, own = (name || (only && !far)) && of, /* a name "(m)" is a unit */ given = far ? far.unit : own || unitOf(o.unit) || wayUnit(spans), timed = TIME_NAME.test(name) || IS_TIME.test(given) || (clock && !far);
   // "t=1s" at 10, "t=2s" at 20 and "t=3s" at 30 of a fall are its times over again, at equal distances (macOS, 2026-12-27).
   const paces = stops.filter((q) => q.at !== 0).map((q) => q.at / (Number(CLOCK.exec(q.label)?.[1]) || NaN));
   if (first1 && !unitOf(o.unit) && paces.length >= 2 && stops.every((q) => !FAR.test(mathText(q.label))) && paces.every((v) => Math.abs(v - paces[0]) < 1e-9) && ["down", "up"].includes(dirOf(o) ?? way(request))) return { problem: `item ${i + 1} (track): ${WHERE}` };

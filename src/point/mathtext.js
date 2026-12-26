@@ -47,6 +47,13 @@ function shift(t, table, mark) {
   return chars.length === 1 ? `${mark}${t}` : `${mark}(${t})`;
 }
 
+/** A value with "\\u76f8" in its strings read as the characters, at any depth: a name written so was not the same as itself (macOS, 2026-12-27). */
+export function signs(v) {
+  if (typeof v === "string") return v.replace(/\\+u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(Number.parseInt(h, 16)));
+  if (Array.isArray(v)) return v.map(signs);
+  return v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, signs(x)])) : v;
+}
+
 /** LaTeX or ASCII maths -> plain Unicode text. */
 export function mathText(input) {
   // "\\u00b2" in the JSON is the sign, not the letters u00b2: a whole working stood as such codes (macOS, 2026-12-27).
