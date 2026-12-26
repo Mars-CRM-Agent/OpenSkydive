@@ -32,6 +32,8 @@ export const REPEAT_PUSH = "This run has not done it again yet. The user sent th
 
 // The end text: the apps' own words for an unfinished task (Localizable.strings "This task could not be finished."), no new copy.
 const UNFINISHED = { zh: "这次任务没能完成。", en: "This task could not be finished." };
+/** That text in the language of the user's words. */
+export const unfinished = (said) => (notDone("", said).startsWith("未") ? UNFINISHED.zh : UNFINISHED.en);
 
 // Native tool actions that create something; every other native call reads, or sets a state that is already set when asked again.
 const MAKE_ACTIONS = { reminders: ["add"], shortcuts: ["create"], numbers: ["create_table"], pages: ["write_document"], textedit: ["write_document"] };
@@ -63,6 +65,6 @@ export class RepeatCheck {
   review(v, answer, said) {
     if (!this.earlier || madeAgain(this.earlier, v.made) || notDoneClaim(answer, said)) return null;
     if (!this.asked) { this.asked = true; return { push: REPEAT_PUSH }; }
-    return { end: notDone("", said).startsWith("未") ? UNFINISHED.zh : UNFINISHED.en };
+    return { end: unfinished(said) };
   }
 }

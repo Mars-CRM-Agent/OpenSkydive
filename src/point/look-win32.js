@@ -44,6 +44,16 @@ public static class OsdLook {
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, uint flags, StringBuilder s, ref uint n);
+  // The name Get-Process gives, without its second of start-up ("" when the process does not say).
+  public static string Name(uint pid) {
+    IntPtr h = OpenProcess(0x1000, false, pid); if (h == IntPtr.Zero) return "";
+    try { var s = new StringBuilder(1024); uint n = 1024; if (!QueryFullProcessImageName(h, 0, s, ref n)) return "";
+      string f = System.IO.Path.GetFileName(s.ToString()); return f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? f.Substring(0, f.Length - 4) : f; }
+    finally { CloseHandle(h); }
+  }
 }
 '@
 [void][OsdLook]::SetProcessDpiAwarenessContext([IntPtr](-4))
@@ -60,7 +70,7 @@ while ($h -ne [IntPtr]::Zero -and $list.Count -lt 500) {
     $r = New-Object OsdLook+RECT; [void][OsdLook]::DwmGetWindowAttribute($h, 9, [ref]$r, 16)
     $cls = New-Object System.Text.StringBuilder 128; [void][OsdLook]::GetClassName($h, $cls, 128)
     $procId = [uint32]0; [void][OsdLook]::GetWindowThreadProcessId($h, [ref]$procId)
-    if (-not $names.ContainsKey($procId)) { $names[$procId] = try { (Get-Process -Id $procId).ProcessName } catch { '' } }
+    if (-not $names.ContainsKey($procId)) { $n = [OsdLook]::Name($procId); $names[$procId] = if ($n) { $n } else { try { (Get-Process -Id $procId).ProcessName } catch { '' } } }
     $t = New-Object System.Text.StringBuilder 256; [void][OsdLook]::GetWindowText($h, $t, 256)
     [void]$list.Add(@{ id = [int64]$h; pid = $procId; owner = $names[$procId]; title = $t.ToString(); cls = $cls.ToString(); ex = $ex; cloak = $cloak
       x = $r.L; y = $r.T; width = $r.R - $r.L; height = $r.B - $r.T; dpi = [OsdLook]::GetDpiForWindow($h); fg = ($h -eq $fg)
@@ -75,7 +85,7 @@ $skip = @($a.skip)
 $ok = { param($w) ($w.ex -band 0x80) -eq 0 -and ($w.ex -band 0x08000000) -eq 0 -and $w.cloak -eq 0 -and $w.width -gt 120 -and $w.height -gt 120 -and @('Shell_TrayWnd', 'Progman', 'WorkerW', 'Shell_SecondaryTrayWnd') -notcontains $w.cls -and $skip -notcontains $w.owner -and $w.shows }
 $found = @($list | Where-Object { $_.fg -and (& $ok $_) }) + @($list | Where-Object { & $ok $_ }) | Select-Object -First 1
 if ($null -ne $a.at) {
-  # A point shot (shoot-win32.js): the monitor of that spot, or of the pointer now.
+  # The monitor of that spot (the middle of the caller's window, or a point shot's: shoot-win32.js), or of the pointer now.
   $pt = if ($null -ne $a.at.x -and $null -ne $a.at.y) { New-Object System.Drawing.Point([int]$a.at.x, [int]$a.at.y) } else { [System.Windows.Forms.Cursor]::Position }
 } elseif ($found) { $pt = New-Object System.Drawing.Point([int]($found.x + $found.width / 2), [int]($found.y + $found.height / 2)) } else { $pt = [System.Windows.Forms.Cursor]::Position }
 $scr = [System.Windows.Forms.Screen]::FromPoint($pt).Bounds
@@ -108,9 +118,12 @@ export function pickWindow(list, skip = []) {
   return w ? { id: w.id, pid: w.pid, owner: w.owner, title: w.title, x: w.x, y: w.y, width: w.width, height: w.height, dpi: w.dpi } : null;
 }
 
+// A window's rectangle as two readers give it: the shadow border one of them counts in is up to about 12 px a side.
+const sameFrame = (w, f) => ["x", "y"].every((k) => Math.abs(w[k] - f[k]) <= 16) && ["width", "height"].every((k) => Math.abs(w[k] - f[k]) <= 32);
+
 /** {display, dpi, window, windows, at, png}: png is the monitor at `width` pixels wide (PNG; 0: its own width). With `at` ({x, y},
- * nulls: the pointer now) it is that spot's monitor instead of the front window's. */
-export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Win", "openskydive-native"], at = null } = {}, run = execFile) {
+ * nulls: the pointer now) it is that spot's monitor instead of the front window's; frame: that window and its monitor. */
+export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Win", "openskydive-native"], frame = null, at = frame && { x: Math.round(frame.x + frame.width / 2), y: Math.round(frame.y + frame.height / 2) } } = {}, run = execFile) {
   const dir = mkdtempSync(join(tmpdir(), "osd-look-")), out = join(dir, "look.png");
   const env = { ...process.env, OSD_LOOK_ARGS: JSON.stringify({ width, skip, out, at }) };
   const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded()];
@@ -120,7 +133,7 @@ export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Wi
         if (e) return fail(new Error(`look: ${psError(err) || e.message}`));
         const r = JSON.parse(String(stdout).trim().split("\n").pop());
         const windows = Array.isArray(r.windows) ? r.windows : [];
-        ok({ display: r.display, dpi: r.dpi || 1, at: r.at, window: pickWindow(windows, skip), windows, windowsAfter: r.windowsAfter, png: readFileSync(out) });
+        ok({ display: r.display, dpi: r.dpi || 1, at: r.at, window: pickWindow(frame ? windows.filter((w) => sameFrame(w, frame)) : windows, skip), windows, windowsAfter: r.windowsAfter, png: readFileSync(out) });
       } catch (x) { fail(new Error(`look: ${x.message}`)); } finally { rmSync(dir, { recursive: true, force: true }); }
     });
   });

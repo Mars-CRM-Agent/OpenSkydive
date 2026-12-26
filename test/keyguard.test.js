@@ -47,6 +47,7 @@ test("a WeChat input plan holds the desk; a read-only one and other apps do not"
 function frontFake() {
   const x = new FakeExecutor();
   const calls = [];
+  x.appWindows = async () => []; // never the real windows of this Mac: with WeChat open and its captures blocked, the plans were refused
   for (const m of ["click", "type", "key"]) x[m] = async (...a) => { calls.push(["background", m, a[1]]); };
   x.frontSession = async (app) => {
     calls.push(["start", app]);

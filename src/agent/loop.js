@@ -13,7 +13,7 @@ import { changeSettings, wantsAppSettings } from "./appsettings.js"; import { SE
 import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
 import { PermissionError } from "./permgate.js";
 import { lookupProductDocs } from "./product-docs.js";
-import { boardFirst, forwardPoints, markOut, markScreen, pointedContext } from "../point/agent-tool.js";
+import { boardFirst, forwardPoints, pointedContext } from "../point/agent-tool.js"; import { guardMarks, noteWindow, runMark } from "../point/mark-run.js";
 import { nativeContext, runNativeTool } from "./native-tools/index.js";
 import { SYSTEM_PROMPT, laneApp, notOpened, toPlan, browserPlan, openApp, openWeb, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
 import { resolveStep } from "../step.js";
@@ -137,7 +137,7 @@ export class AgentRun {
     }
     this.video = videoFor(this.brain, this.rt); installSpeedups(this); // live frames of the app being worked on (video.js); switched-on speedups (closing.js)
     const seen = this.screen ? await this.screen().catch(() => "") : "";
-    const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + (this.repeat ? `${REPEAT_NOTE}\n` : "") + said }, { kind: "instruction", run: this.id }); await boardFirst(this); // a board request starts with a look of the screen (point/board-run.js)
+    const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + (this.repeat ? `${REPEAT_NOTE}\n` : "") + said }, { kind: "instruction", run: this.id }); guardMarks(this); await boardFirst(this); // a board request starts with a look of the screen (point/board-run.js)
     this.status("planning"); this.askFirst = askFirst; this.budget = new Budget(this.maxTurns);
     return this.turns();
   }
@@ -214,7 +214,7 @@ export class AgentRun {
   saidMessages() { return this.said.map((content) => ({ role: "user", content })); }
 
   tools() {
-    const all = toolsFor(this.saidMessages(), { canDraw: this.canDraw, drawing: this.drawing, canQuit: !!this.rt.engine?.x?.canQuit, shots: !!this.context?.point?.batch, screenDraw: !!this.context?.screenDraw });
+    const all = toolsFor(this.saidMessages(), { canDraw: this.canDraw, drawing: this.drawing, canQuit: !!this.rt.engine?.x?.canQuit, shots: !!this.context?.point?.batch || !!this.context?.marked, screenDraw: !!this.context?.screenDraw });
     return this.shots.tools(this.only ? all.filter((t) => this.only.has(t.function.name)) : all);
   }
 
@@ -257,7 +257,7 @@ export class AgentRun {
       else if (p.bar || p.place) out = { text: p.bar ? await resizeBar(p.bar) : await placeBar(p.place) };
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings, undefined, { said: this.said }) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
-      else if (p.forward || p.mark) out = p.mark ? markOut(await markScreen({ args: p.mark, context: this.context, emit: this.emit, points: this.rt.points })) : { text: await forwardPoints(this.rt.points, p.forward) };
+      else if (p.forward || p.mark) out = p.mark ? await runMark(this, p.mark) : { text: await forwardPoints(this.rt.points, p.forward) };
       else if (p.native) out = await runNativeTool(p.native.name, p.native.args, nativeContext(this, signal));
       else if (p.observe) out = await this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive observe ${p.observe.app}` });
       else out = await this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive ${name} ${p.plan.app}` });
@@ -280,7 +280,7 @@ export class AgentRun {
   async observe({ app, screenshot }) {
     const drawMode = this.canDraw && (this.drawing || wantsDraw(this.saidMessages()));
     const { text, png, timing } = await observeApp(this.rt.engine.x, { app, screenshot, ...(screenshot && !drawMode && { max_width: this.shots.maxWidth, format: "jpeg" }) }), f0 = Date.now();
-    const image = await this.shots.fit(app, png, { keepSize: quotesPixels(text) }); timing.fit_ms = Date.now() - f0;
+    const image = await this.shots.fit(app, png, { keepSize: quotesPixels(text) }); timing.fit_ms = Date.now() - f0; await noteWindow(this, app, image, text); // mark_screen reads its coordinates (point/mark-run.js)
     const canvas = png && drawMode ? canvasNote(png, this.shots.scaleOf(app)) : "";
     return { app, text: `ok: state of ${app} follows`, state: canvas ? `${text}\n\n${canvas}` : text, image, timing };
   }
@@ -288,7 +288,7 @@ export class AgentRun {
   async plan(plan, signal, slot = 0, skipState = null) {
     const res = await this.rt.engine.plan(plan, { signal, onStep: (s) => this.onStep(s, slot), ...(skipState && { skipState }) });
     const notes = res.events.map(stepNote).join("; "), text = res.ok ? `ok: ${notes} (${res.total_ms} ms)` : `failed: ${res.failed.error}`;
-    const f0 = Date.now(), image = await this.shots.fit(plan.app, res.image); // timing: where the act spent its time (bench/speed)
+    const f0 = Date.now(), image = await this.shots.fit(plan.app, res.image); if (image) await noteWindow(this, plan.app, image, res.state); // timing: where the act spent its time (bench/speed)
     return { app: plan.app, text, state: res.state, image, failed: res.failed, timing: { ...res.timing, fit_ms: Date.now() - f0, steps: res.events.map((e) => [/(\w+)/.exec(e.step)?.[1] ?? "?", e.ms]) } };
   }
 

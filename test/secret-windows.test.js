@@ -154,3 +154,35 @@ test("mark_screen look and a board request's first look send no picture when hid
   assert.equal(typeof pushed[0].content, "string");
   assert.match(pushed[0].content, /^error: could not see the screen/);
 });
+
+test("the picture a refused mark sends back, and the one taken beside a window's picture, are painted too", async () => {
+  const { aim } = await import("../src/point/aim.js");
+  const { noteWindow } = await import("../src/point/mark-run.js");
+  const { markState } = await import("../src/point/mark-state.js");
+  // No picture was seen in this run, so the box is a guess: nothing is drawn and the screen as it is goes back.
+  const r = await aim({ items: [{ type: "rect", x: 300, y: 200, w: 60, h: 40 }] }, { picture: null, take: screen });
+  assert.match(r.error, /not seen the screen/);
+  assert.equal(r.look.hidden, true);
+  assert.ok(r.image?.length, "made from look.png");
+  assert.deepEqual(at(r.look.png, 400, 250), BLACK);
+  const frames = [], frame = { x: 0, y: 0, width: 800, height: 600 };
+  const run = { id: "w", context: {}, saidMessages: () => [{ role: "user", content: "在屏幕上圈出标题" }], rt: { engine: { x: { windowFrame: async () => frame } } }, take: async (o) => { frames.push(o.frame); return screen(o); } };
+  await noteWindow(run, "Preview", null, "on-device OCR of a 800x600 frame");
+  const look = await markState(run).picture.look;
+  assert.deepEqual(frames, [frame]);
+  assert.deepEqual(at(look.png, 400, 250), BLACK);
+});
+
+test("Windows: a look at one window captures its monitor, names that window and keeps both lists for the guard", async () => {
+  const { writeFileSync } = await import("node:fs");
+  const { lookWin32 } = await import("../src/point/look-win32.js");
+  const w = (id, x, fg) => ({ id, owner: "msedge", title: id, x, y: 0, width: 800, height: 600, fg, shows: true, cloak: 0, ex: 0, cls: "Chrome", dpi: 96 });
+  const windows = [w("front", 0, true), w("asked", -1500, false)], sent = [];
+  const run = (_cmd, _args, o, done) => { const a = JSON.parse(o.env.OSD_LOOK_ARGS); sent.push(a.at); writeFileSync(a.out, red()); done(null, JSON.stringify({ display, dpi: 1, at: a.at, windows, windowsAfter: windows })); };
+  // The caller's rectangle counts in the shadow border.
+  const r = await lookWin32({ frame: { x: -1508, y: 0, width: 816, height: 608 } }, run);
+  assert.deepEqual([sent[0], r.window.id, r.windowsAfter.length], [{ x: -1100, y: 304 }, "asked", 2]);
+  assert.deepEqual([(await lookWin32({}, run)).window.id, sent[1]], ["front", null]);
+  await lookWin32({ width: 0, at: { x: null, y: null } }, run);
+  assert.deepEqual(sent[2], { x: null, y: null });
+});

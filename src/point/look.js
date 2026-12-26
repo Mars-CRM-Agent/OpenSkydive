@@ -13,7 +13,8 @@ import { lookWin32 } from "./look-win32.js";
 import { ocrDarwin } from "./ocr-darwin.js";
 import { ocrWin32 } from "./ocr-win32.js";
 import { tmpdir } from "node:os";
-import { ownRects } from "./own-windows.js";
+import { ownRects, withoutOwnWords } from "./own-windows.js";
+import { signature } from "./motion.js";
 import { guardDarwin, guardWin32 } from "./secret-windows.js";
 
 export const LOOK_WIDTH = 1600, CELL = 10;
@@ -37,36 +38,53 @@ export const platformLook = (os = process.platform) => (process.env.OPENSKYDIVE_
   : os === "darwin" ? guardDarwin(lookDarwin) : os === "win32" ? guardWin32(lookWin32) : null);
 
 /** Grid of the picture: cells of CELL pixels, 1 where the cell is not one flat colour (print, lines, photos); inkY: the mean
- * picture row of a cell's dark pixels (where a blank's underline runs); inkH: how many rows its dark pixels span (a rule is
- * 1-3, a letter more); inkL / inkR: the first and last column of its dark pixels in the cell (a blank's rule ends
+ * picture row of a cell's print, its dark pixels, or its light ones on dark paper (where a blank's underline runs); inkH: how
+ * many rows they span (a rule is 1-3, a letter more); inkL / inkR: the first and last column of them in the cell (a blank's rule ends
  * there, not at the cell's edge: "55" was centred over the rule and the "°" after it, Mac m25 2026-12-25). edge: the page window's bottom edge {y, x0, x1} in picture pixels; its frame and what lies
  * below it in the same row of cells are left out there, so a blank just above the edge still reads as a thin rule. */
 export function inkGrid(img, cell = CELL, edge = null) {
   const cols = Math.ceil(img.width / cell), rows = Math.ceil(img.height / cell), ink = new Uint8Array(cols * rows), lum = new Float32Array(cols * rows), inkY = new Float32Array(cols * rows), inkH = new Uint8Array(cols * rows), inkL = new Uint8Array(cols * rows), inkR = new Uint8Array(cols * rows);
-  const d = img.data;
+  const d = img.data, low = new Float32Array(cols * rows), high = new Float32Array(cols * rows);
+  const bottom = (r, c) => Math.min(img.height, (r + 1) * cell, edge && c * cell >= edge.x0 && (c + 1) * cell <= edge.x1 && r * cell < edge.y && (r + 1) * cell > edge.y ? edge.y : Infinity);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     let lo = 255, hi = 0, sum = 0, n = 0;
-    const cut = edge && c * cell >= edge.x0 && (c + 1) * cell <= edge.x1 && r * cell < edge.y && (r + 1) * cell > edge.y;
-    const y1 = Math.min(img.height, (r + 1) * cell, cut ? edge.y : Infinity);
+    const y1 = bottom(r, c);
     for (let y = r * cell; y < y1; y++) for (let x = c * cell; x < Math.min(img.width, (c + 1) * cell); x++) {
       const i = (y * img.width + x) * 4, l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
       if (l < lo) lo = l; if (l > hi) hi = l; sum += l; n++;
     }
     ink[r * cols + c] = hi - lo > 28 ? 1 : 0;
     lum[r * cols + c] = n ? sum / n : 0;
-    if (hi - lo > 28) {
-      let ys = 0, k = 0, top = Infinity, bottom = -1, left = Infinity, right = -1;
-      const mid = (hi + lo) / 2;
+    low[r * cols + c] = lo; high[r * cols + c] = hi;
+  }
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    if (ink[r * cols + c]) {
+      let ys = 0, k = 0, top = Infinity, end = -1, left = Infinity, right = -1;
+      const lo = low[r * cols + c], hi = high[r * cols + c], mid = (hi + lo) / 2, y1 = bottom(r, c), light = paperAt({ cols, rows, ink, lum }, r, c) < mid;
       for (let y = r * cell; y < y1; y++) for (let x = c * cell; x < Math.min(img.width, (c + 1) * cell); x++) {
         const i = (y * img.width + x) * 4;
-        if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] < mid) { ys += y; k++; if (y < top) top = y; bottom = y; if (x < left) left = x; if (x > right) right = x; }
+        if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] < mid !== light) { ys += y; k++; if (y < top) top = y; end = y; if (x < left) left = x; if (x > right) right = x; }
       }
       inkY[r * cols + c] = k ? ys / k : r * cell + cell / 2;
-      inkH[r * cols + c] = k ? Math.min(255, bottom - top + 1) : 0;
+      inkH[r * cols + c] = k ? Math.min(255, end - top + 1) : 0;
       if (k) { inkL[r * cols + c] = left - c * cell; inkR[r * cols + c] = right - c * cell; }
     }
   }
   return { cols, rows, cell, ink, lum, inkY, inkH, inkL, inkR };
+}
+
+// The paper a cell with print stands on: the middle tone of the nearest flat cells left, right, above and below. On a dark
+// page the print is the lighter part; taking the dark part for it, no blank was found there and the answers stood under
+// their lines (macOS, 2026-12-26). White when there is none near.
+function paperAt({ cols, rows, ink, lum }, r, c) {
+  const near = [];
+  for (const [dr, dc] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) for (let n = 1; n <= 40; n++) {
+    const y = r + dr * n, x = c + dc * n;
+    if (y < 0 || y >= rows || x < 0 || x >= cols) break;
+    if (!ink[y * cols + x]) { near.push(lum[y * cols + x]); break; }
+  }
+  near.sort((a, b) => b - a);
+  return near.length ? near[(near.length - 1) >> 1] : 255; // of two, the lighter: an edge reads as it does on white
 }
 
 /** Up to `max` large empty rectangles of the grid, biggest first, in picture pixels. */
@@ -99,11 +117,27 @@ export function emptyAreas(grid, { max = 5, minW = 150, minH = 90 } = {}) {
 
 /**
  * Takes a look: {text, image} for the planner, and keeps the look for the items that follow. norm: the planner
- * answers on a 0-1000 grid. take: the platform capture (test seam).
+ * answers on a 0-1000 grid (true or "live", mark-state.js gridOf). take: the platform capture (test seam).
  */
-export async function takeLook({ norm = false, take = platformLook(), encode = encodeShot, ocr = platformOcr() } = {}) {
+export async function takeLook({ encode = encodeShot, ...o } = {}) {
+  const { look, png } = await readLook(o);
+  latest = look;
+  look.words();
+  return { look, text: lookText(look), image: await lookImage(look, png, encode) };
+}
+
+/** The picture of a look as the planner gets it. */
+export async function lookImage(look, png = look.png, encode = encodeShot) {
+  try { return await encode(png, look.image.width); } catch { return png; }
+}
+
+/**
+ * One capture as a look, without making it the latest: {look, png}. frame: a window's screen rectangle, to look at
+ * that window and its display instead of the front window. look.words() starts reading its printed words, once.
+ */
+export async function readLook({ norm = false, take = platformLook(), ocr = platformOcr(), frame = null } = {}) {
   if (!take) throw new Error(`the screen board is not available on ${process.platform}`);
-  const shot = await take({ width: LOOK_WIDTH });
+  const shot = await take({ width: LOOK_WIDTH, ...(frame && { frame }) });
   const img = decodePng(shot.png);
   const s = shot.display.width / img.width;
   const toImg = (r) => ({ x: Math.round((r.x - shot.display.x) / s), y: Math.round((r.y - shot.display.y) / s), w: Math.round(r.width / s), h: Math.round(r.height / s) });
@@ -117,12 +151,11 @@ export async function takeLook({ norm = false, take = platformLook(), encode = e
   look.own = ownRects(shot.windows);
   look.hidden = !!shot.hidden;
   look.empty = emptyAreas(grid);
-  latest = look;
+  look.sig = signature(img, windowImg); // did the page move since? (motion.js)
+  look.png = shot.png;
   dump(`${look.at}-look`, { display: look.display, dpi: look.dpi, window: look.window, ...(shot.windows && { windows: shot.windows }), image, empty: look.empty, norm }, shot.png);
-  if (ocr) look.ocr = readWords(ocr, shot.png, image, look);
-  let jpeg;
-  try { jpeg = await encode(shot.png, img.width); } catch { jpeg = shot.png; }
-  return { look, text: lookText(look), image: jpeg };
+  look.words = () => (look.ocr ??= ocr ? readWords(ocr, shot.png, image, look) : undefined);
+  return { look, png: shot.png };
 }
 
 // Recognizes the picture's words in the background: resolves to the lines (or null), and notes how long it took.
@@ -130,7 +163,7 @@ function readWords(ocr, png, image, look) {
   const file = join(tmpdir(), `osd-look-ocr-${process.pid}-${look.at}.png`), t0 = Date.now();
   writeFileSync(file, png);
   return Promise.resolve().then(() => ocr(file, image.width, image.height))
-    .then((lines) => { look.ocrMs = Date.now() - t0; return lines; }, () => null)
+    .then((lines) => { look.ocrMs = Date.now() - t0; return withoutOwnWords(lines, look); }, () => null)
     .finally(() => rmSync(file, { force: true }));
 }
 
@@ -151,7 +184,7 @@ const box = (r, k = 1) => `x ${Math.round(r.x / k)}-${Math.round((r.x + r.w) / k
 export function lookText(look) {
   const { width, height } = look.image, k = look.norm ? width / 1000 : 1, ky = look.norm ? height / 1000 : 1;
   const area = (r) => (look.norm ? `x ${Math.round(r.x / k)}-${Math.round((r.x + r.w) / k)}, y ${Math.round(r.y / ky)}-${Math.round((r.y + r.h) / ky)}` : box(r));
-  const space = look.norm ? "on a 0-1000 grid of the picture's width and height (x right, y down)" : `in this picture's pixels (${width}x${height}, x right, y down)`;
+  const space = look.norm ? `on a 0-1000 grid of the picture's width and height (x right, y down)${look.norm === "live" ? "; w, h and r are on that grid too, only size and the unit of axes are in pixels" : ""}` : `in this picture's pixels (${width}x${height}, x right, y down)`;
   const win = look.window ? `The front window (${look.window.owner}${look.window.title ? `: ${look.window.title.slice(0, 60)}` : ""}) spans ${area(look.windowImg)}; drawings stay with it and are cleared when it scrolls or moves.` : "No front window was found.";
   const empty = look.empty.length ? look.empty.map((r) => `[${area(r)}]`).join(", ") : "none large";
   return `ok: the user's screen follows as a picture. Give item coordinates ${space}. ${win} Empty areas (no print): ${empty}. ${look.hidden ? "A password manager's window is painted black: its content is hidden from you. " : ""}` +

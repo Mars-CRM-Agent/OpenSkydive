@@ -80,10 +80,24 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    Text takes LaTeX or plain maths and shows what a school paper prints (`src/point/mathtext.js`):
    `\sqrt{12}` √12, `\frac{22\pi}{5}` 22π/5, `x^2` x², `y_1` y₁, `\angle BAC` ∠BAC, `\neq` ≠, `\Rightarrow` ⇒,
    `132^\circ` 132°, `\therefore` ∴, `>=` ≥.
-4. **Coordinates**: items are in the picture's pixels (or on the 0-1000 grid that the hosted models answer on).
+4. **Coordinates**: items are in the picture's pixels, or on the 0-1000 grid that the hosted models answer on. A live session
+   answers on that grid whatever it is told, with text sizes in pixels, so it is told the grid (`gridOf` in
+   `src/point/mark-state.js`); only next to OCR lines that quote frame pixels does it answer in those.
    The service maps each shape's centre to the screen and builds the shape there, so a hexagon stays regular
    whatever the picture's scale: macOS screen points with a top-left origin on the main display, Windows
    physical pixels, any display, any scale (`spaceOf`, tests in `test/board.test.js`).
+   Items are read in the picture the planner last saw: a look, or the window picture of `observe` and of an action's
+   result (`src/point/mark-run.js`, `picture.js`). A new look is taken as the call arrives (`aim.js`): when the window
+   moved or its page scrolled meanwhile, the items move with it (`motion.js`); when the place shows something else, or the
+   run has seen no picture at all, nothing is drawn and the planner gets the new picture, once. The usual slips are put
+   right first (`tidy-items.js`: `shape` for `type`, a rect given as `from` and `to`, a `label` on a box, which becomes
+   words beside it). An item that still cannot be drawn sends the whole call back: part of a drawing is never shown as all
+   of it. A `rect`, `line` or `arrow` takes `text` as well (`snap-marks.js`), and a note without `x` and `y`, or one that
+   covers print, is broken into lines in the nearest free space (`place-note.js`).
+
+   A run of the built-in agent ends as done only when this holds: something was drawn if its answer says so, the words
+   the user asked for are drawn too ("标注并分析"), and none of them is reported over print. It is told once what is
+   missing, then ends as not finished.
 5. **On the words** (`src/point/snap.js`): the look's words are recognized on the device while the planner thinks
    (Apple Vision, `src/point/ocr-darwin.js`; Windows.Media.Ocr, `src/point/ocr-win32.js`; 0.3-0.9 s a look, so items
    wait 0 ms in practice, at most 3 s). A circle or underline with `text` (the printed words it marks: "exhausted",

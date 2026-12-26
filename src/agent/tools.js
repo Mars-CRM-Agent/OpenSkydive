@@ -13,6 +13,7 @@ import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./apps
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
 import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
+export { wantsMark };
 import { wantsBoard } from "../point/board-words.js";
 export { boardWords } from "../point/board-words.js";
 import { drawTarget, wantsScreenDraw } from "../point/screen-draw.js";
@@ -95,9 +96,9 @@ export const wantsFront = (messages) => messages.some((m) => m.role === "user" &
 // draw also moves the pointer and the front app, and needs a planner that can design a figure as
 // coordinates: it exists once the user asked for a picture and only for such a planner (canDraw). A picture on
 // the screen itself ("在我屏幕上画…") is a mark_screen drawing instead (point/screen-draw.js).
-const DRAW = /画|绘|涂鸦|素描|\b(draw|drawing|sketch|paint|doodle)\b/i;
-// A figure for a question goes on the screen board, and a picture on the screen itself is drawn there (screen-draw.js): neither opens a canvas app.
-export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content)) && !wantsBoard(messages) && !wantsScreenDraw(messages);
+// The newest words about a picture decide. A figure for a question goes on the screen board, a picture on the screen itself and a line under
+// something on the page ("给第二行下面画一条线") are drawn there (screen-draw.js drawTarget): none of them opens a canvas app.
+export const wantsDraw = (messages) => drawTarget(messages.filter((m) => m.role === "user").map((m) => m.content)) === "canvas" && !wantsBoard(messages);
 // quit_app closes every window and tab of an app, so it exists once the user asked to close or quit
 // something, and only where the executor can quit (macOS).
 const QUIT = /关(闭|掉|了|上|一下)|退出|關(閉|掉|了|上)|\b(close|quit|exit)\b/i;

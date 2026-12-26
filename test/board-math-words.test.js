@@ -20,3 +20,8 @@ test("pictures, code, spreadsheets and named apps keep their own route", () => {
   assert.equal(screenDrawWords("在我屏幕上画一个鹈鹕骑自行车"), true);
   assert.equal(wantsDraw(user("在备忘录里画一个函数")), true);
 });
+
+test("a worksheet on the screen is read before it is answered, in the ways it is asked for", () => {
+  for (const t of ["做一下屏幕上的这张小练习，把答案写在横线上。", "做一下这张练习", "把答案写在横线上", "把解题过程写在题目旁边"]) assert.equal(boardWords(t), true, t);
+  for (const t of ["把答案写在邮件里发给老师", "把会议答案写到表格里", "做一下运动计划"]) assert.equal(boardWords(t), false, t);
+});
