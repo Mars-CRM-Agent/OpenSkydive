@@ -39,13 +39,14 @@ function Close-Paint($w) {
   if ([OsdBench]::IsWindow($w.h)) { $res.notes += "Paint window $($w.h) did not close" }
 }
 # Maximize, raise, find the white canvas: screen rectangle {x, y, w, h} inset by 6 px, and the frame.
-# A new window can still be drawing its first frame: look up to 4 times, keep the last frame when none shows a canvas.
+# A new window can still be drawing its first frame (or show only a small white patch): look up to 4 times, keep the last frame when none shows a canvas.
 function Prepare($w, $pen) {
   for ($k = 1; $k -le 4; $k++) {
     [void][OsdBench]::ShowWindow($w.h, 3); [void]$pen::Raise($w.h); Start-Sleep -Milliseconds (1200 * $k)
     $f = $pen::Frame($w.h); $bmp = [OsdBench]::Grab($f.L, $f.T, $f.Rt - $f.L, $f.B - $f.T); $box = [OsdBench]::WhiteBox($bmp)
+    if ($box -and ($box[2] - 12 -lt $cfg.tile.width -or $box[3] - 12 -lt $cfg.tile.height)) { $small = "$($box[2])x$($box[3])"; $box = $null }
     if (-not $box -and $k -eq 4) { $bmp.Save((Join-Path $out "nocanvas-$($w.h).png")) }; $bmp.Dispose(); if ($box) { break } }
-  if (-not $box) { throw "no white canvas found (frame saved as nocanvas-$($w.h).png)" }
+  if (-not $box) { throw "no white canvas found, largest white $small (frame saved as nocanvas-$($w.h).png)" }
   @{ x = $f.L + $box[0] + 6; y = $f.T + $box[1] + 6; w = $box[2] - 12; h = $box[3] - 12; f = $f }
 }
 function Shot($c, $name) { $b = [OsdBench]::Grab($c.x, $c.y, $c.w, $c.h); $b.Save((Join-Path $out "$name.png")); $b.Dispose() }
