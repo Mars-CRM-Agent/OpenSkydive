@@ -3,6 +3,7 @@
 // background execution, local waits and step events. Invalid arguments come back to the model
 // as a tool error, never reach the executor.
 import { platform } from "../platform/index.js";
+import { controlSteps } from "./control-keys.js";
 import { webTarget } from "./weblink.js";
 export { openWeb } from "./weblink.js";
 export { browserPlan } from "./browser.js";
@@ -202,7 +203,11 @@ export function toPlan(name, a = {}) {
       try { return { plan: { app, steps: [{ draw: penLines(a.lines) }], screenshot: true } }; } catch (e) { return { error: e.message }; }
     }
     case "fill_password": return str(a.site) ? { plan: { app, steps: [{ fill_password: { site: a.site, ...(str(a.account) && { account: a.account }) } }] } } : { error: "site is required" };
-    case "type_text": return typeof a.text === "string" ? { plan: { app, steps: [{ type: unescapeNewlines(tableText(a.text)), ...(str(a.to) && { to: a.to }) }], ...aim } } : { error: "text is required" };
+    case "type_text": {
+      if (typeof a.text !== "string") return { error: "text is required" };
+      const typed = controlSteps(unescapeNewlines(tableText(a.text)), str(a.to) ? { to: a.to } : {}); // control-keys.js
+      return typed.error ? { error: typed.error } : { plan: { app, steps: typed.steps, ...aim } };
+    }
     case "press_key": {
       const hasKey = str(a.key), hasKeys = Array.isArray(a.keys) && a.keys.length > 0 && a.keys.every(str);
       if (hasKey === hasKeys) return { error: "give either key (a string) or keys (a non-empty array of key names)" };
