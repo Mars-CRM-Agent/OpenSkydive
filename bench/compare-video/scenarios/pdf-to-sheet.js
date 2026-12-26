@@ -3,7 +3,7 @@
 // as a 4x3 block at any position (text compared without case, numbers compared as numbers).
 import { copyFileSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { FIXTURES, ROOT, applescript, asq, clearState, ensureRoot, fail, isRunning, loadState, pass, quitIfNew, saveState, sh } from "./lib.js";
+import { FIXTURES, ROOT, applescript, asq, clearState, ensureRoot, fail, isRunning, loadState, pass, quitIfNew, saveState, sh, until } from "./lib.js";
 
 const ID = "pdf-to-sheet";
 const NUMBERS = "com.apple.Numbers";
@@ -83,6 +83,10 @@ export default {
     }
     saveState(ID, { numbers: await isRunning(NUMBERS), preview: await isRunning(PREVIEW), docs: await docs(), at: Date.now() });
     await sh("open", ["-g", "-b", PREVIEW, FILE]);
+    // Preview already running in the background can take a background open without showing a window
+    // (MBP osd059-rep2, 2026-12-26: "Preview has no window"): open it in front then.
+    const hasWindow = () => applescript(`tell application "System Events" to count windows of (first process whose bundle identifier is "${PREVIEW}")`).then((n) => Number(n) > 0).catch(() => false);
+    if (!(await until(hasWindow, 6000, 300))) { await sh("open", ["-b", PREVIEW, FILE]).catch(() => {}); await until(hasWindow, 8000, 300); }
   },
   async readback() {
     // An Apple event would start Numbers with no document, and its iCloud Open panel (personal file
