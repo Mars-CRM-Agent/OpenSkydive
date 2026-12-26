@@ -75,10 +75,13 @@ export class DoubaoBrain {
     Object.assign(this.usage, { turns: this.usage.turns + 1, visionMs: this.usage.visionMs + (d.vision_duration_ms ?? 0), audioMs: this.usage.audioMs + (d.audio_duration_ms ?? 0) });
   }
 
+  // The session declares frame_format JPEG (connect), and the gateway takes only frames in that format.
+  acceptsFrame(mimeType) { return /jpe?g/i.test(mimeType ?? ""); }
+
   // One video frame (base64) into the open session; false when there is none, the frame is not JPEG, or
   // it comes sooner than 500 ms after the last one.
   sendFrame(data, mimeType = "image/png") {
-    if (!this.ws || this.ws.readyState !== 1 || !/jpe?g/i.test(mimeType)) return false;
+    if (!this.ws || this.ws.readyState !== 1 || !this.acceptsFrame(mimeType)) return false;
     const now = Date.now();
     if (now - (this.frameAt ?? 0) < FRAME_GAP_MS) return false;
     this.ws.send(JSON.stringify({ type: "input_image_buffer.append", image: data }));
