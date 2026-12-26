@@ -6,6 +6,7 @@ import { inkGrid } from "../src/point/look.js";
 import { makeLegible, readableSize, worst } from "../src/point/legible.js";
 import { layNotes, tieNotes } from "../src/point/place-note.js";
 import { bounds, textCorners } from "../src/point/board.js";
+import { placementWarnings } from "../src/point/check.js";
 
 const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
 // A 400 x 300 picture on a 400 x 300 display, coloured by at(x, y) -> #RRGGBB.
@@ -107,4 +108,25 @@ test("a note far from the words it is about gets a line under them; a near one d
   assert.equal(far[0].item, 1);
   assert.deepEqual(tieNotes([words({ x: 160, y: 40 })], items, at), []);
   assert.deepEqual(tieNotes([words({ x: 60, y: 260 })], [{}, {}], at), []);
+});
+
+test("a few words with no free place go on a plate by the words they are about, and nobody is asked to move them", () => {
+  // Print all over; the words marked are x 20-120, y 40-52, and an own window pushed the note down to y 200.
+  const look = lookOf((x, y) => (y % 20 < 12 && x % 6 < 4 ? "#111111" : "#FFFFFF")), rows = Array.from({ length: 15 }, (_, i) => ({ x: 0, y: i * 20, w: 400, h: 12 }));
+  const t = { x: 120, y: 200, lines: ["这里要注意"], color: "#0A84FF", size: 16, item: 0, note: true }, box = () => ({ item: 0, kind: "text", ...bounds(textCorners(t)) });
+  Object.assign(t, { asked: { x: 120, y: 40, w: 80, h: 21 }, about: { x: 20, y: 40, w: 100, h: 12 } });
+  const boxes = [box()], items = [{ type: "text", note: true, free: true, about: { x: 20, y: 40, w: 100, h: 12 } }, { type: "underline" }];
+  const r = layNotes(look, [t], boxes, [{ pts: [[20, 54], [120, 54]], color: "#0A84FF", width: 3.4, item: 1 }], items, { area: { x0: 0, y0: 0, x1: 400, y1: 300 }, print: rows });
+  assert.deepEqual([r.placed, r.stuck, t.plate], [[1], [], true]);
+  assert.ok(Math.abs(t.y - 40) < 60, `by its words, not where the window sent it: ${t.y}`);
+  assert.deepEqual(placementWarnings(look, boxes, [t]), []);
+});
+
+test("a plate on a pattern settles the note, one over print does not", () => {
+  const look = lookOf((x, y) => ((x >> 4) + (y >> 4)) % 2 ? "#3B7DD8" : "#F3D27A"), said = (print) => {
+    const t = words({ lines: ["这里要注意"], note: true });
+    assert.equal(makeLegible(look, [], [t], { print }).plates.length, 1);
+    return placementWarnings(look, [{ item: 1, kind: "text", ...bounds(textCorners(t)) }], [t]).length;
+  };
+  assert.deepEqual([said([]), said([{ x: 0, y: 200, w: 300, h: 14 }]), said([{ x: 60, y: 52, w: 100, h: 14 }]), said(null)], [1, 0, 1, 1], "nothing read says nothing about what is under it");
 });

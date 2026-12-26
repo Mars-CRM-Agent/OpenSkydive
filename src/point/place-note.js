@@ -203,7 +203,9 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
       const close = onPlate(look, t, by, others, area, k, { print, alone: mark === b || mark === t.asked });
       if (close) { best = close; t.plate = true; }
     }
-    if (!best && (it.beside != null || isNote(t)) && area) { best = onPlate(look, t, by, others, area, k); t.plate = !!best; }
+    // However short: "这里要注意" with no free place stood bare on the page's words (Windows, 2026-12-26). It goes by the words
+    // it is about (t.about), not by the place at their end, which the command bar may cover.
+    if (!best && (it.beside != null || t.about || only != null || isNote(t)) && area) { best = onPlate(look, t, t.about ?? by, others, area, k); t.plate = !!best; }
     if (!best) { out.stuck.push(t.item + 1); continue; }
     Object.assign(t, { x: r1(best.x), y: r1(best.y), size: best.size, lines: best.lines });
     Object.assign(b, { x: best.x, y: best.y, w: best.w, h: best.h });

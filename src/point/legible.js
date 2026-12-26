@@ -79,9 +79,11 @@ export function plate({ x, y, w, h }, r) {
 /**
  * Recolours paths and texts in place where the page makes them hard to read. Returns {casings, plates}: closed or open
  * strokes to draw before the marks, and plates to draw after them, under the text. A look without its picture changes
- * nothing. figure: items of a maths figure, which keep their line width.
+ * nothing. figure: items of a maths figure, which keep their line width. print: the printed lines, none when not read: a
+ * plate over none of them settles its text (t.plate, check.js). A pattern counts as ink, and a note that could be read was
+ * sent back twice and ended somewhere worse (Windows, 2026-12-26).
  */
-export function makeLegible(look, paths, texts, { figure = new Set() } = {}) {
+export function makeLegible(look, paths, texts, { figure = new Set(), print = null } = {}) {
   const out = { casings: [], plates: [] };
   if (!look?.png) return out;
   const img = decodePng(look.png), k = look.dpi ?? 1, inks = new Map();
@@ -103,8 +105,9 @@ export function makeLegible(look, paths, texts, { figure = new Set() } = {}) {
     m.page = [lumOf(...rgb(base))];
     for (const p of m.paths) out.casings.push({ ...p, color: base, width: p.width + 5 * k });
     for (const t of m.texts) {
-      const b = bounds(textCorners(t)), px = 8 * k, py = 5 * k;
-      out.plates.push({ pts: plate({ x: b.x - px, y: b.y - py, w: b.w + 2 * px, h: b.h + 2 * py }, 7 * k), color: EDGE[base], width: k, fill: true, fillColor: base, closed: true, item: t.item });
+      const b = bounds(textCorners(t)), px = 8 * k, py = 5 * k, r = { x: b.x - px, y: b.y - py, w: b.w + 2 * px, h: b.h + 2 * py };
+      if (print?.length && !print.some((o) => o.x < r.x + r.w && r.x < o.x + o.w && o.y < r.y + r.h && r.y < o.y + o.h)) t.plate = true;
+      out.plates.push({ pts: plate(r, 7 * k), color: EDGE[base], width: k, fill: true, fillColor: base, closed: true, item: t.item });
     }
   }
   // Marks of one colour stay one colour, a box and the words that explain it, when one tone reads on all their pages.
