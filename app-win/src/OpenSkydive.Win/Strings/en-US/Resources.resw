@@ -334,6 +334,7 @@
   <data name="Word_RightClick" xml:space="preserve"><value>Right Click</value></data>
   <data name="Word_Type" xml:space="preserve"><value>Type</value></data>
   <data name="Word_Key" xml:space="preserve"><value>Key</value></data>
+  <data name="Word_Starting" xml:space="preserve"><value>Starting</value></data>
   <data name="Word_PressKey" xml:space="preserve"><value>Press Key</value></data>
   <data name="Word_Scroll" xml:space="preserve"><value>Scroll</value></data>
   <data name="Word_Drag" xml:space="preserve"><value>Drag</value></data>
