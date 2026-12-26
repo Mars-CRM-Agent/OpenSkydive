@@ -3,6 +3,27 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## [v0.1.60](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.60) - 2026-12-26
+
+### Fixed
+
+- Windows: installing OpenSkydive into a folder other than the default one (for example on another drive with `/DIR=`) now works; before, the app could not find its helper and stopped. (#292)
+- When you add new instructions while a task is still running, OpenSkydive no longer reports finished work as failed or ends with "Error: steered". It checks each instruction in order, treats later words as replacing earlier ones, and carries on with your new words in the same task. (#289)
+- Steps that leave nothing visible on screen, such as scrolling or drawing and clearing marks, are now judged correctly, and work done in the wrong document (a new untitled tab) is no longer counted as done.
+
+## [v0.1.59](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.59) - 2026-12-25
+
+### What's New
+
+- **Connect Antigravity by voice**: Say "switch to MCP mode, connect Antigravity" and OpenSkydive starts Antigravity for you in the background and hands it your tasks, just as it already does for Claude Code. If Antigravity is not installed or not signed in, OpenSkydive tells you right away what to do (#282).
+- **Password managers stay private**: When OpenSkydive looks at your screen or saves a point shot, any password manager window is painted black first, so its contents and title never reach the model or the saved picture, on macOS and Windows (#286).
+
+### Improvements
+
+- **Cleaner voice input with on-device models**: Local speech models no longer return the list of app names as if you had said it (#278).
+- **Change your mind mid-launch**: If you correct yourself while OpenSkydive is already opening an app you did not mean, it now quits that app (#205).
+- **Faster failure messages**: When Claude Code cannot start, OpenSkydive now says why at once instead of after a two-minute wait.
+
 ## [v0.1.58](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.58) - 2026-12-25
 
 ### What's New

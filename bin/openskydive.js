@@ -72,6 +72,9 @@ if (cmd === "serve") {
   } else {
     process.exitCode = await launchClaude(rest[0] === "--" ? rest.slice(1) : rest);
   }
+} else if (cmd === "antigravity" && rest[0] === "--headless") {
+  const { launchAgyHeadless } = await import("../src/channel/antigravity-headless.js");
+  process.exitCode = await launchAgyHeadless(rest[1] === "--" ? rest.slice(2) : rest.slice(1));
 } else if (cmd === "antigravity") {
   const { launchAntigravity } = await import("../src/channel/antigravity.js");
   process.exitCode = await launchAntigravity(rest[0] === "--" ? rest.slice(1) : rest);
