@@ -4,7 +4,7 @@
 // tool calls (/events) and the answer. Live bills every generation for the whole context, so the input per
 // generation and the number of generations per task are what this measures.
 //   node bench/live-cost/run.js --account <account.json on this machine> [--reps 1] [--only 0,2] [--port 18951]
-//     [--out file.json]
+//     [--out file.json] [--trace 1] [--fresh]
 // A live test: run it inside the host queue (openskydive queue --app <bundle ids> -- node bench/live-cost/run.js ...).
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, copyFileSync, rmSync } from "node:fs";
@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { TASKS } from "./tasks.js";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
+const fresh = process.argv.includes("--fresh");
 const port = Number(arg("port", 18951)), reps = Number(arg("reps", 1)), only = arg("only")?.split(",").map(Number), out = arg("out");
 const win = platform() === "win32";
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -55,8 +56,9 @@ const APPS = win ? ["CalculatorApp", "notepad", "mspaint"] : ["Calculator", "Not
 const close = (a) => { try { win ? execFileSync("taskkill", ["/F", "/IM", `${a}.exe`], { stdio: "ignore" }) : execFileSync("osascript", ["-e", `tell application "${a}" to quit`], { stdio: "ignore" }); } catch { /* not running */ } };
 
 async function runTask(task) {
-  for (const a of APPS) close(a); // each task starts from closed apps: no earlier result on screen
-  await sleep(1500);
+  // --fresh: each task starts from closed apps. Off by default: on the Mac a Calculator reopened after quit often had
+  // no window for observe ("no window for Calculator", 2026-12-25), a failure of the setup and not of the planner.
+  if (fresh) { for (const a of APPS) close(a); await sleep(1500); }
   const from = logLines().length, t0 = Date.now();
   const r = await post("/agent", { instruction: task.text });
   if (!r.run_id) { console.error(`/agent refused ${task.id}: ${JSON.stringify(r).slice(0, 300)}`); process.exit(4); }
@@ -82,7 +84,7 @@ async function runTask(task) {
   reader.cancel().catch(() => {});
   await sleep(3000); // the last usageMetadata comes after turnComplete
   const gens = logLines().slice(from).map(generation).filter(Boolean);
-  for (const a of APPS) close(a);
+  if (fresh) for (const a of APPS) close(a);
   return { task: task.id, text: task.text, ok: final?.ok ?? null, answer: String(final?.text ?? "").slice(0, 160), ms: Date.now() - t0, turns, tools, generations: gens,
     credits: Math.round(gens.reduce((n, g) => n + g.credits, 0) * 1000) / 1000, in_tokens: gens.reduce((n, g) => n + g.in, 0), usage: final?.usage ?? null, video_frames: final?.video_frames ?? null };
 }
@@ -93,12 +95,13 @@ for (let rep = 0; rep < reps; rep++) {
   for (const [i, task] of TASKS.entries()) {
     if (only && !only.includes(i)) continue;
     const row = { rep, at: new Date().toISOString().slice(0, 19) + "Z", ...(await runTask(task)) };
+    row.pass = task.check(row);
     rows.push(row);
     console.log(JSON.stringify({ ...row, generations: row.generations.map((g) => `${g.n}: in ${g.in} ${JSON.stringify(g.inBy)} out ${g.out} ${JSON.stringify(g.outBy)} = ${g.credits}`) }));
   }
 }
 const sum = (f) => Math.round(rows.reduce((n, r) => n + f(r), 0) * 1000) / 1000;
-const summary = { platform: platform(), started_at: started, ended_at: new Date().toISOString().slice(0, 19) + "Z", tasks: rows.length, ok: rows.filter((r) => r.ok).length,
+const summary = { platform: platform(), started_at: started, ended_at: new Date().toISOString().slice(0, 19) + "Z", tasks: rows.length, ok: rows.filter((r) => r.ok).length, pass: rows.filter((r) => r.pass).length,
   generations: sum((r) => r.generations.length), credits_est: sum((r) => r.credits), median_ms: rows.map((r) => r.ms).sort((a, b) => a - b)[rows.length >> 1] ?? null };
 console.log(JSON.stringify(summary));
 if (out) writeFileSync(out, JSON.stringify({ summary, rows }, null, 1));
