@@ -19,7 +19,6 @@ import { aim } from "./aim.js";
 import { snapMarks } from "./snap-marks.js";
 import { quotedItems } from "./quoted.js";
 import { keepAnswers, kindOf } from "./tidy-items.js";
-import { layNotes } from "./place-note.js";
 import { tailsOffNotes } from "./arrow-tail.js";
 import { layNotes, tieNotes } from "./place-note.js";
 import { makeLegible, readableSize } from "./legible.js";
@@ -129,7 +128,6 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   if (look && !paths.length) paths.push(...tieNotes(texts, items, onScreen, sp.dpi));
   for (const i of readableSize(look, texts, area)) refreshBox(boxes, i, paths, texts);
   if (look) tailsOffNotes(paths, texts, items, (t) => bounds(textCorners(t)), look.dpi);
-  const { casings, plates } = makeLegible(look, paths, texts, { figure: inFigure }); // last: only now is the page under each mark known
   const { casings, plates } = makeLegible(look, paths, texts, { figure: inFigure, print: rows }); // last: only now is the page under each mark known
   const all = bounds([...paths.flatMap((p) => p.pts), ...texts.flatMap(textCorners)]);
   const lw = lk?.window, anchor = lw ? { id: lw.id, pid: lw.pid, x: lw.x, y: lw.y, width: lw.width, height: lw.height } : null;

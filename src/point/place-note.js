@@ -172,8 +172,11 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     let best = null;
     // A short note first at the ends of the marked line: the free areas are cut without regard to it, and none began there.
     if (it.note && t.lines.length === 1 && line.own.length) {
-      const all = [mark, ...line.own], x0 = Math.min(...all.map((o) => o.x)), x1 = Math.max(...all.map((o) => o.x + o.w)), size = Math.max(t.size, 16 * k), w = textWidth(t.lines[0], size), h = size * LINE, y = (line.y0 + line.y1 - h) / 2;
-      for (const x of [10, 14, 18].flatMap((d) => [x1 + d * k, x0 - w - d * k])) {
+      const all = [mark, ...line.own], x0 = Math.min(...all.map((o) => o.x)), x1 = Math.max(...all.map((o) => o.x + o.w));
+      // Letters too tall for the line's own height are set at the size of a sentence: at 25.7 the note stood 400 points off (macOS, 2026-12-26).
+      for (const size of new Set([Math.max(t.size, 16 * k), 16 * k])) for (const d of [10, 14, 18]) for (const right of [true, false]) {
+        if (best && best.size > size) break;
+        const w = textWidth(t.lines[0], size), h = size * LINE, y = (line.y0 + line.y1 - h) / 2, x = right ? x1 + d * k : x0 - w - d * k;
         const box = { x, y, w, h }, cost = weigh(box, t.lines, true);
         if (area && (x < area.x0 + pad || x + w > area.x1 - pad || y < area.y0 || y + h > area.y1)) continue;
         if (printShare(look, box, { ...t, size }) > 0 || others.some((o) => gap(box, o) === 0) || (best && best.cost <= cost)) continue;
