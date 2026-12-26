@@ -14,6 +14,7 @@ import { replaceStale } from "./native/fresh.js";
 import { Bindings, bindScope } from "./native/bind.js";
 import { noteHelper, launchHint } from "./native/launch-status.js";
 import { platform } from "../platform/index.js";
+import { WindowRows, axRead } from "./native/winrows.js";
 import { actionResult, fromHelperReply } from "../action-result.js";
 
 const READS = new Set(["ax", "frame", "hash", "window", "element"]);
@@ -37,6 +38,7 @@ export class NativeExecutor {
     this.bindings = new Bindings(); // app -> the window its ops go to (native/bind.js)
     this.cdp = deps.cdp !== undefined ? deps.cdp : (os.name === "win32" ? new CdpBridge(log, { identify: (app) => this.op("pid", { app }, 1000) }) : null);
     this.names = deps.names ?? new AppNames();
+    this.readsWindows = true; this.winRows = os.name === "win32" ? new WindowRows() : null; // other windows (otherwins.js)
     this.dumps = new Map(); this.captureIds = new Map(); // app -> last AX dump; last capture_id
     this.supportsTokens = true;
     this.scaleDown = deps.scaleDown ?? scaleDown;
@@ -119,12 +121,8 @@ export class NativeExecutor {
     }
   }
 
-  async ax(app, full = true) {
-    const r = await this.op("ax", { app, full });
-    this.dumps.set(app, r.text);
-    if (r.capture_id) this.captureIds.set(app, r.capture_id);
-    return r.text;
-  }
+  // The AX text of app; window: another window of it by title, for looking only (native/winrows.js).
+  async ax(app, full = true, window = null) { return axRead(this, app, full, window); }
   lastCaptureId(app) { return this.captureIds.get(app) ?? null; }
 
   // maxWidth caps the frame's width; format "jpeg" encodes in-memory in the helper (no sips fork).
@@ -173,6 +171,7 @@ export class NativeExecutor {
 
   async click(app, target, opts = {}) {
     const { button, count, holdMs, modifiers, captureId } = opts;
+    const row = this.winRows?.pick(this.bindings, app, target); if (row) return row; // another window (winrows.js)
     if (await this.viaCdp("click", { app, target, button, count, modifiers })) return "ok";
     const send = async () => { const r = await this.op("click", { app, target, ...(button && { button }), ...(count && { count }), ...(holdMs != null && { hold_ms: holdMs }), ...(modifiers && { modifiers }), ...(opts.option != null && { option: opts.option }), ...(captureId && { capture_id: captureId }), ...this.measured(app, target) }); return clickNote(r, target); };
     return this.canvasClick ? this.canvasClick(this, app, target, opts, send) : send();

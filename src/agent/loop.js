@@ -279,10 +279,10 @@ export class AgentRun {
     return { call, ...out };
   }
 
-  async observe({ app, screenshot }) {
+  async observe({ app, screenshot, window }) {
     const drawMode = this.canDraw && (this.drawing || wantsDraw(this.saidMessages()));
-    const { text, png, timing } = await observeApp(this.rt.engine.x, { app, screenshot, ...(screenshot && !drawMode && { max_width: this.shots.maxWidth, format: "jpeg" }) }), f0 = Date.now();
-    const image = await this.shots.fit(app, png, { keepSize: quotesPixels(text) }); timing.fit_ms = Date.now() - f0; await noteWindow(this, app, image, text); // mark_screen reads its coordinates (point/mark-run.js)
+    const { text, png, timing } = await observeApp(this.rt.engine.x, { app, screenshot, ...(window && { window }), ...(screenshot && !drawMode && { max_width: this.shots.maxWidth, format: "jpeg" }) }), f0 = Date.now();
+    const image = await this.shots.fit(app, png, { keepSize: quotesPixels(text) }); timing.fit_ms = Date.now() - f0; if (!window) await noteWindow(this, app, image, text); // mark_screen reads its coordinates (point/mark-run.js)
     const canvas = png && drawMode ? canvasNote(png, this.shots.scaleOf(app)) : "";
     return { app, text: `ok: state of ${app} follows`, state: canvas ? `${text}\n\n${canvas}` : text, image, timing };
   }

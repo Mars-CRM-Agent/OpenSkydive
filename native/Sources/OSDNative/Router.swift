@@ -71,7 +71,7 @@ final class Router {
             return out
         case "ax":
             let app = try await requireApp(req)
-            let snap = try AXTree.dump(app: app, store: axStore)
+            let snap = try AXTree.dump(app: app, store: axStore, window: req["window"] as? String)
             return ["text": snap.text, "capture_id": snap.captureId]
         case "frame":
             guard CGPreflightScreenCaptureAccess() else { throw NativeError.permission("screen-recording") }

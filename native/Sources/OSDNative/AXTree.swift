@@ -80,12 +80,16 @@ enum AXTree {
         "AXDisclosing", kAXChildrenAttribute,
     ] as CFArray
 
-    /// Snapshot the main window and menu bar of `app` in the contract's AX text format.
-    static func dump(app: ResolvedApp, store: AXStore) throws -> (text: String, captureId: String) {
+    /// Snapshot the main window (or the window titled `window`), the app's other windows and its menu bar of `app`
+    /// in the contract's AX text format.
+    static func dump(app: ResolvedApp, store: AXStore, window: String? = nil) throws -> (text: String, captureId: String) {
         guard AXIsProcessTrusted() else { throw NativeError.permission("accessibility") }
         AXHelpers.enableManualAccessibilityIfNeeded(pid: app.pid)
         let appEl = AXUIElementCreateApplication(app.pid)
-        guard let winEl = AXHelpers.mainWindowElement(pid: app.pid) else {
+        if let t = window, !t.isEmpty, DocWindows.named(pid: app.pid, title: t) == nil {
+            throw NativeError.notFound("\(app.name) has no window titled \"\(t)\"")
+        }
+        guard let winEl = window.flatMap({ DocWindows.named(pid: app.pid, title: $0) }) ?? AXHelpers.mainWindowElement(pid: app.pid) else {
             throw NativeError.notFound("no accessible window for \(app.name)")
         }
 
@@ -102,6 +106,8 @@ enum AXTree {
             walk(winEl, depth: 0, lines: &lines, map: &map, labels: &labels, nextIndex: &nextIndex)
         }
 
+        lines += DocWindows.lines(pid: app.pid, main: winEl, app: app.name, nextIndex: &nextIndex, map: &map)
+
         if let menuBar = AXHelpers.attr(appEl, kAXMenuBarAttribute) {
             let mb = menuBar as! AXUIElement
             let mbIdx = nextIndex; nextIndex += 1
@@ -116,7 +122,8 @@ enum AXTree {
             }
         }
 
-        let captureId = store.set(pid: app.pid, elements: map, labels: labels)
+        // A window read by title is for looking only: the indices of the last snapshot stay the ones clicks use.
+        let captureId = window == nil ? store.set(pid: app.pid, elements: map, labels: labels) : (store.captureId(pid: app.pid) ?? "")
         return (lines.joined(separator: "\n"), captureId)
     }
 
