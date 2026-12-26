@@ -22,8 +22,14 @@ export default {
     await setAuto(false);
     await setDark(false);
     // Open Appearance in System Settings so the clip visibly shows Light -> Dark even when a tool switches via defaults/AppleScript.
-    await sh("open", ["-g", "x-apple.systempreferences:com.apple.Appearance-Settings.extension"]).catch(() => {});
-    await until(hasSettingsWindow, 6000, 300);
+    const url = "x-apple.systempreferences:com.apple.Appearance-Settings.extension";
+    await sh("open", ["-g", url]).catch(() => {});
+    if (!(await until(hasSettingsWindow, 6000, 300))) {
+      // System Settings already started in the background (the live queue's --app does that) can
+      // ignore a background URL open and stay windowless (MBP, 2026-12-26): open the pane in front.
+      await sh("open", [url]).catch(() => {});
+      await until(hasSettingsWindow, 8000, 300);
+    }
   },
   async readback() {
     const s = await style();
