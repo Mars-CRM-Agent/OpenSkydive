@@ -10,10 +10,13 @@
 import { spawn, execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync, writeFileSync, openSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { host } from "./host.js";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 // SD_BENCH: the bench whose scenarios and run.js a take uses (steer-done, or sched: bench/sched/README.md).
 const bench = process.env.SD_BENCH ?? "steer-done";
+// A take is killed this long after run.js would give up by itself (its SD_WAIT_MS), so it can still write its row and close up.
+const takeMs = Number(process.env.SD_WAIT_MS ?? (bench === "sched" ? 300000 : 240000)) + 120000;
 const { SCENARIOS } = await import(new URL(`../${bench}/scenarios.js`, import.meta.url));
 
 const argv = process.argv.slice(2);
@@ -58,9 +61,9 @@ for (let rep = 1; rep <= reps; rep++) for (const id of ids) for (const side of s
   const who = hosted ? await fetch(`http://127.0.0.1:${port}/account`).then((r) => r.json()).catch(() => null) : null;
   if (hosted && (who?.account?.email ?? who?.email) !== email) { console.log(`${side.name} ${id}-${rep}: refused: the account is not ${email}`); svc.kill(); await sleep(1000); continue; }
   try {
-    const o = execFileSync(process.execPath, [fileURLToPath(new URL(`../${bench}/run.js`, import.meta.url)), String(port), id, join(out, `${side.name}.jsonl`), `${side.name} rep${rep}`], { encoding: "utf8", timeout: 300000 });
+    const o = execFileSync(process.execPath, [fileURLToPath(new URL(`../${bench}/run.js`, import.meta.url)), String(port), id, join(out, `${side.name}.jsonl`), `${side.name} rep${rep}`], { encoding: "utf8", timeout: takeMs });
     process.stdout.write(o); writeFileSync(join(d, "run.out"), o);
-  } catch (e) { console.log(`${side.name} ${id}-${rep}: run failed: ${e.message.split("\n")[0]}`); }
+  } catch (e) { console.log(`${side.name} ${id}-${rep}: run failed: ${e.message.split("\n")[0]}`); host.close(); }
   svc.kill();
   await sleep(1000);
 }
