@@ -269,6 +269,8 @@
 "No microphone is available on this Mac" = "此 Mac 上沒有可用的麥克風";
 "Doubao voice needs an App ID and Access Token in Settings" = "豆包語音需要在「設定」中填寫 App ID 和 Access Token";
 "Doubao error %@: %@" = "豆包錯誤 %1$@：%2$@";
+"Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice." = "豆包未接受金鑰：新版主控台只填 API Key，App ID 留空；舊版填 App ID 和 Access Token。也可以改用 Mars 語音。";
+"Doubao accepted the key, but its project hasn't activated Doubao streaming ASR 2.0 (hourly), or is out of quota or overdue. Or switch to Mars Voice." = "豆包金鑰有效，但所在專案未開通「豆包流式语音识别模型2.0 小时版」，或額度用完、欠費。也可以改用 Mars 語音。";
 "Voice input keeps stopping" = "語音輸入不斷中斷";
 "Listening · Doubao (Volcengine)" = "聆聽中 · 豆包（火山引擎）";
 "Listening in %@ · on this Mac" = "正在以%@聆聽 · 在這台 Mac 上";
@@ -665,13 +667,8 @@
 "Not signed in yet" = "尚未登入";
 "Try your first voice task" = "用語音完成第一個任務";
 "Click the mic button below — or press %@ anywhere — speak one sentence, and watch OpenSkydive do it." = "按下方麥克風按鈕（或在任意畫面按 %@）說一句話，看 OpenSkydive 替你完成。";
-"Examples that work on any Mac — speak one or click Try:" = "推薦示範指令（開口說一句，或按右側「試跑」）：";
 "Open Calculator and compute 128 times 36" = "打開計算機，算一下 128 乘以 36";
 "macOS Calculator" = "macOS 計算機";
-"Open Notes and type Hello OpenSkydive" = "打開備忘錄，寫一句你好 OpenSkydive";
-"macOS Notes" = "macOS 備忘錄";
-"Open System Settings and check the current system version" = "打開系統設定，查看目前系統版本";
-"macOS System Settings" = "macOS 系統設定";
 "Mars Voice bills 0.08 credits/sec only while listening. Listening stops automatically when you finish or after 12 s of silence." = "Mars Voice 僅在收音時按秒計費（0.08 點數/秒）。說完會自動送出，12 秒無聲也會自動停止，不會空跑。";
 "Try" = "試跑";
 "Click to speak" = "點擊開始說話";
@@ -1019,6 +1016,10 @@
 "Could not reach OpenSkydive. Check your network and try again." = "無法連線到 OpenSkydive，請檢查網路後再試一次。";
 "Let connected agents control browsers" = "允許已連接的智慧代理控制瀏覽器";
 "Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this." = "透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。";
+"%@ now · say again" = "已改用 %@，請再說";
+"The microphone hears you, but Apple speech produced no text. Try a local model." = "麥克風有聲音，但 Apple 語音沒辨識出文字，可改用本機模型。";
+"Get X-ASR" = "下載 X-ASR";
+"Open Settings › Voice" = "開啟設定 › 語音";
 /* Voice menu > Voice output (VoiceOutput.swift) */
 "Voice output" = "語音輸出";
 "Default voice" = "預設聲音";
@@ -1039,3 +1040,31 @@
 "Allow this one action" = "只放行這一次";
 "Do not do it, and stop the task" = "不做這一步，並停下任務";
 "Pay ¥99 to Blue Hill Coffee. Do you agree?" = "要付款 99 元給藍山咖啡，同意嗎？";
+/* Onboarding: one example, then the user's own task; the launcher stands out; Accessibility stands out (2026-12-24) */
+"Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it." = "先看它做一次：10–20 秒內會打開計算機算出結果，期間不用停。";
+"Now your own task: for example, “Create a note in Notes and write down three things to do tomorrow.”" = "現在換成你自己的事：比如『在備忘錄新增一則，寫下明天要做的三件事』。";
+"Apple Notes" = "備忘錄";
+"Finder" = "Finder";
+"WeChat" = "微信";
+"Open Notes, " = "打開備忘錄，";
+"Open Finder, " = "打開 Finder，";
+"Open WeChat, " = "打開微信，";
+"Your own task is done!" = "你自己的一件事完成了！";
+"Next time today you want to do this, press %@ to call it." = "今天下次想做這件事時，按 %@ 叫它。";
+"Most often missed: once it is open, if OpenSkydive is not in the list, drag the tile below into it." = "最常漏掉的是這一項：打開後若清單裡沒有，把下面的圖塊拖進去。";
+/* Menu bar diagnostics (MenuDiagnostics.swift) */
+"Copy Diagnostic ID" = "複製診斷 ID";
+"Send Diagnostic Logs…" = "傳送診斷記錄檔…";
+"Sending Diagnostic Logs…" = "正在傳送診斷記錄檔…";
+"Diagnostic ID copied" = "診斷 ID 已複製";
+"Paste it to support." = "貼給客服即可。";
+"Could not read the diagnostic ID" = "無法讀取診斷 ID";
+"Send diagnostic logs to OpenSkydive support?" = "將診斷記錄檔傳送給 OpenSkydive 客服？";
+"Your name, email, computer name, folder paths, keys and tokens are removed first. What you type or say and what is on screen are never sent." = "傳送前會先移除你的使用者名稱、電子郵件、電腦名稱、資料夾路徑以及金鑰和權杖。你輸入或說出的內容、螢幕上的內容都不會傳送。";
+"Logs sent" = "記錄檔已傳送";
+"Logs not sent" = "記錄檔未傳送";
+"Code %@ is copied. Paste it to support." = "診斷碼 %@ 已複製，貼給客服即可。";
+"Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again." = "目前尚不支援未登入傳送記錄檔。請先登入 OpenSkydive，再重新傳送。";
+/* Screen board (BoardWatch): cleared because the page scrolled or the window moved. */
+"The page scrolled, so the writing was cleared. Say it again to redraw it." = "頁面捲動了，螢幕上的書寫已清除。再說一次即可重畫。";
+"The window moved, so the writing was cleared. Say it again to redraw it." = "視窗移動了，螢幕上的書寫已清除。再說一次即可重畫。";

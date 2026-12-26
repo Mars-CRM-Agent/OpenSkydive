@@ -7,6 +7,7 @@
 
 mod appname;
 mod axfmt;
+mod binding;
 mod cover;
 mod error;
 mod instance;

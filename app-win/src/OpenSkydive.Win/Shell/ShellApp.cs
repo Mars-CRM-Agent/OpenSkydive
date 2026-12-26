@@ -115,7 +115,8 @@ public sealed partial class ShellApp : IDisposable
         {
             StatusTextProvider = () => Supervisor.Summary,
             HasWhatsNewProvider = () => _whatsNew != null,
-            UpdateTitleProvider = () => _updates.MenuTitle
+            UpdateTitleProvider = () => _updates.MenuTitle,
+            SendingLogsProvider = () => TrayDiagnostics.Sending
         };
         _tray.ToggleCommandBarRequested += () => _dispatcher.TryEnqueue(() => CommandBar.Toggle());
         _tray.IconClicked += anchor => _dispatcher.TryEnqueue(() => CommandBar.ToggleFromIcon(anchor));
@@ -124,6 +125,8 @@ public sealed partial class ShellApp : IDisposable
         _tray.WhatsNewRequested += () => _dispatcher.TryEnqueue(ShowWhatsNew);
         _tray.SettingsRequested += () => _dispatcher.TryEnqueue(() => ShowSettings());
         _tray.SupportRequested += () => _dispatcher.TryEnqueue(ShowSupport);
+        _tray.CopyDiagnosticIdRequested += () => _dispatcher.TryEnqueue(() => _ = TrayDiagnostics.CopyId());
+        _tray.SendDiagnosticLogsRequested += () => _dispatcher.TryEnqueue(() => _ = TrayDiagnostics.SendLogs());
         _tray.UpdatesRequested += () => _dispatcher.TryEnqueue(() => _ = _updates.MenuActionAsync());
         _tray.QuitRequested += () => _dispatcher.TryEnqueue(Quit);
     }
@@ -177,7 +180,8 @@ public sealed partial class ShellApp : IDisposable
         switch (route)
         {
             case "settings":
-                ShowSettings();
+                // ?pane=agents (and the other pane names) opens that pane: the service sends it when a step is missing there.
+                ShowSettings(SettingsPanes.Parse(QueryValue(uri, "pane")));
                 break;
             case "permissions":
             case "requirements":
@@ -428,6 +432,17 @@ public sealed partial class ShellApp : IDisposable
         foreach (var item in (ReadOption(args, "--then") ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries))
             if (item.Split(':', 2) is [var s, var next] && double.TryParse(s, out var delay))
                 _ = Task.Delay(TimeSpan.FromSeconds(delay)).ContinueWith(_ => _dispatcher.TryEnqueue(() => CommandBar.Run(next)));
+    }
+
+    /// <summary>The value of <paramref name="key"/> in the link's query, or null.</summary>
+    private static string? QueryValue(Uri uri, string key)
+    {
+        foreach (var part in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = part.Split('=', 2);
+            if (Uri.UnescapeDataString(kv[0]) == key) return kv.Length > 1 ? Uri.UnescapeDataString(kv[1]) : "";
+        }
+        return null;
     }
 
     private static string? ReadOption(string[] args, string name)

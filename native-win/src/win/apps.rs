@@ -4,6 +4,7 @@
 use super::shared::GATE;
 use super::{focus, geom, launch, session};
 use crate::appname::{self, AppQuery, ShellResolution, ShellWindows};
+use crate::binding;
 use crate::error::OpError;
 use std::time::{Duration, Instant};
 use windows::core::PWSTR;
@@ -22,6 +23,8 @@ pub struct ResolvedApp {
     pub image: String,
     /// A launch took the foreground (and the helper tried to give it back).
     pub focus_taken: bool,
+    /// The window the request named with `bind` (resolve_bound), which replies name again.
+    pub bound: Option<HWND>,
 }
 
 const LAUNCH_WAIT: Duration = Duration::from_secs(12);
@@ -50,15 +53,16 @@ pub fn aumid_of(pid: u32) -> Option<String> {
 }
 
 fn make(pid: u32, image: String) -> ResolvedApp {
-    ResolvedApp { pid, hwnd: geom::main_window(pid), image, focus_taken: false }
+    ResolvedApp { pid, hwnd: geom::main_window(pid), image, focus_taken: false, bound: None }
 }
 
 /// Among candidate pids: one with an app window beats one without, and one we can drive
-/// (integrity not above ours) beats an elevated one; ties keep the first.
+/// (integrity not above ours) beats an elevated one; ties go to the one whose window is in front.
 fn pick(cands: Vec<(u32, String)>) -> Option<ResolvedApp> {
     let own = session::own_integrity();
     let mut best: Option<(u8, ResolvedApp)> = None;
-    for (pid, image) in cands {
+    let z = if cands.len() > 1 { geom::front_order() } else { Default::default() };
+    for (pid, image) in binding::front_first(cands, |p| z.get(&p).copied()) {
         let app = make(pid, image);
         let drivable = session::integrity_of(pid).is_some_and(|r| r <= own);
         let rank = 2 * app.hwnd.is_some() as u8 + drivable as u8;
@@ -150,7 +154,7 @@ fn shell_windows() -> ShellWindows {
 
 fn app_from_hwnd(h: HWND) -> ResolvedApp {
     let pid = geom::raw_pid(h);
-    ResolvedApp { pid, hwnd: Some(h), image: "explorer.exe".into(), focus_taken: false }
+    ResolvedApp { pid, hwnd: Some(h), image: "explorer.exe".into(), focus_taken: false, bound: None }
 }
 
 fn running(q: &AppQuery) -> Option<ResolvedApp> {
@@ -170,6 +174,25 @@ fn running(q: &AppQuery) -> Option<ResolvedApp> {
         }
         AppQuery::Desktop | AppQuery::Taskbar | AppQuery::FileExplorer => None,
     }
+}
+
+/// The window a run is bound to (`bind`: the `bound` of an earlier reply) while it is still an app
+/// window of the same process, else "gone": never another window (src/executor/native/bind.js). A
+/// window of another kind in front of it in that process (a copy or conflict dialog) is shown.
+pub fn resolve_bound(raw: &str, id: i64, pid: u32) -> Result<ResolvedApp, OpError> {
+    let h = geom::hwnd_from(id);
+    if !geom::is_window(h) || !geom::is_app_window(h) || geom::owner_pid(h) != pid {
+        return Err(OpError::NotFound(format!("bound window {id} of {raw} is gone")));
+    }
+    let image = geom::image_path(pid)
+        .map(|p| appname::image_of_path(&p))
+        .or_else(|| processes().into_iter().find(|(p, _)| *p == pid).map(|(_, i)| i))
+        .unwrap_or_default();
+    let hwnd = match geom::main_window(pid) {
+        Some(f) if geom::base_window(f) != Some(h) && binding::shows_instead(&geom::class_name(h), &geom::class_name(f), geom::minimized(f)) => f,
+        _ => geom::with_dialog(h, pid),
+    };
+    Ok(ResolvedApp { pid, hwnd: Some(hwnd), image, focus_taken: false, bound: Some(h) })
 }
 
 /// The running app `raw` names, never launching it (the `pid` and `quit` ops).
@@ -265,4 +288,17 @@ fn launch_and_wait(q: &AppQuery) -> Result<Option<ResolvedApp>, OpError> {
             wait_for(|| by_image(image).filter(|a| a.hwnd.is_some()).or_else(|| by_text(name)))
         }
     })
+}
+
+/// Top-level app windows of `bound`'s class in processes of `image`, front first (binding::same_kind).
+pub fn same_kind_windows(bound: HWND, image: &str) -> Vec<(i64, u32)> {
+    let pids: std::collections::HashSet<u32> =
+        processes().into_iter().filter(|(_, i)| i.eq_ignore_ascii_case(image)).map(|(p, _)| p).collect();
+    let class = geom::class_name(bound);
+    let wins: Vec<(i64, u32, String)> = geom::top_windows()
+        .into_iter()
+        .filter(|&h| geom::is_app_window(h))
+        .map(|h| (geom::hwnd_id(h), geom::owner_pid(h), geom::class_name(h)))
+        .collect();
+    binding::same_kind(wins.iter().map(|(i, p, c)| (*i, *p, c.as_str())), &class, |p| pids.contains(&p))
 }

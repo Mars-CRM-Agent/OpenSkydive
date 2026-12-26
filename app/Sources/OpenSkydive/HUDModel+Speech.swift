@@ -27,8 +27,10 @@ extension HUDModel {
         voice.delivery = Task {
             await previous?.value
             await settled()
-            if let on = await client.intent(heard, commandsOnly: true, timeout: 1)?.feedback { setVoiceFeedback(on); return }
-            submit(heard, point: point)
+            let verdict = await client.intent(heard, commandsOnly: true, timeout: 1)
+            if let on = verdict?.feedback { setVoiceFeedback(on); return }
+            if verdict?.onlyEcho == true { listeningLanguage = String(ui: "Not for me: \(heard)"); return }
+            submit(verdict?.text ?? heard, point: point) // the service cut the computer's own words out of the take
         }
     }
 

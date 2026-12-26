@@ -7,8 +7,11 @@
 import { validate } from "../runtime.js";
 import { NativeExecutor } from "../native.js";
 import { resolveApiKey } from "../../config.js";
+import { localBase } from "../../local-preset.js";
 import { platform } from "../../platform/index.js";
 import { DEFAULT_SOCKET, findHelper, helperCandidates } from "./helper.js";
+import { decodePng } from "./png.js";
+import { SHOT_WIDTH } from "../../agent/shots.js";
 
 export async function doctorLines(cfg, deps = {}) {
   const os = deps.platform ?? platform;
@@ -51,6 +54,8 @@ async function nativeLines(cfg, tag, os, deps) {
       out.push(...sessionLines(tag, health));
       out.push(`${tag}  ui automation: ${await probe(() => x.ax(os.probeApp, false))}`);
       out.push(`${tag}  window capture: ${await probe(() => x.hash(os.probeApp))}`);
+      // What observe does with a screenshot (#195): a frame at the planner's width, as a PNG that decodes.
+      out.push(`${tag}  frame and png: ${await probe(async () => decodePng(await x.frame(os.probeApp, { maxWidth: SHOT_WIDTH })))}`);
     } else {
       const h = await x.client.call("health", {}, { timeoutMs: 5000 }).catch(() => ({}));
       out.push(...screenLines(tag, h));
@@ -104,7 +109,8 @@ async function probe(fn) {
 }
 
 export async function visionDoctorLine(provider, deps = {}) {
-  const baseUrl = String(provider.baseUrl || "").replace(/\/+$/, "");
+  const address = await (deps.localBase ?? localBase)(provider);
+  const baseUrl = String(address || "").replace(/\/+$/, "");
   let apiKey;
   try {
     apiKey = (deps.resolveApiKey ?? resolveApiKey)(provider);
@@ -115,8 +121,8 @@ export async function visionDoctorLine(provider, deps = {}) {
   try {
     const r = await (deps.fetch ?? fetch)(`${baseUrl}/models`, { headers, signal: AbortSignal.timeout(5000) });
     const note = r.status === 401 && !apiKey ? " (reachable, auth required)" : "";
-    return `vision    ${provider.name} (${provider.model}, ${provider.convention}, stream=${provider.stream ?? true}) HTTP ${r.status}${note} at ${provider.baseUrl}`;
+    return `vision    ${provider.name} (${provider.model}, ${provider.convention}, stream=${provider.stream ?? true}) HTTP ${r.status}${note} at ${address}`;
   } catch (e) {
-    return `vision    ${provider.name} UNREACHABLE at ${provider.baseUrl}: ${e.message}`;
+    return `vision    ${provider.name} UNREACHABLE at ${address}: ${e.message}`;
   }
 }

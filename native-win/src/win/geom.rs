@@ -164,6 +164,30 @@ pub fn main_window(pid: u32) -> Option<HWND> {
         .map(|h| modal_dialog(h, pid).unwrap_or(h))
 }
 
+/// For each process with an app window, the z-order position of its frontmost one (0 is in front).
+pub fn front_order() -> std::collections::HashMap<u32, usize> {
+    let mut z = std::collections::HashMap::new();
+    for (i, h) in top_windows().into_iter().enumerate() {
+        if is_app_window(h) {
+            z.entry(owner_pid(h)).or_insert(i);
+        }
+    }
+    z
+}
+
+/// The app window a window stands for: itself, or the app window that owns it (a modal dialog's).
+pub fn base_window(h: HWND) -> Option<HWND> {
+    if is_app_window(h) {
+        return Some(h);
+    }
+    unsafe { GetWindow(h, GW_OWNER) }.ok().filter(|&o| !o.is_invalid() && is_app_window(o))
+}
+
+/// `h`, or the modal dialog it shows (see main_window).
+pub fn with_dialog(h: HWND, pid: u32) -> HWND {
+    modal_dialog(h, pid).unwrap_or(h)
+}
+
 /// The enabled popup a disabled window owns (its modal dialog), when it is visible and the app's own.
 fn modal_dialog(h: HWND, pid: u32) -> Option<HWND> {
     if unsafe { IsWindowEnabled(h) }.as_bool() {

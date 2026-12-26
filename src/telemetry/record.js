@@ -145,3 +145,15 @@ export function eventRecord({ name, at = Date.now(), from_version = null, ax = n
   return { ...base("event", at, 0, "app", !bad, bad), error_code: bad, name, from_version: name === "update" ? v : null,
     ax: flag(ax), screen: flag(screen), helper: flag(helper) };
 }
+
+// The onboarding first-task step (docs/usage-log.md): the page was shown, the user's own task started, and
+// how it ended. Only the name, time, ok and an error code: never the task's words or what the apps showed.
+// run: for onboarding_own_done, the same {result, message} as runRecord, so ok and the code are the run's own.
+export const ONBOARDING_EVENTS = ["onboarding_own_seen", "onboarding_own_started", "onboarding_own_done"];
+export function onboardingRecord({ name, at = Date.now(), run = null }) {
+  if (!ONBOARDING_EVENTS.includes(name)) throw new Error(`unknown onboarding event ${name}`);
+  const r = name === "onboarding_own_done" ? runRecord({ result: run?.result ?? { ok: false, state: "error" }, message: run?.message, at }) : null;
+  const ok = r ? r.ok : true;
+  return { ...base("event", at, 0, "app", ok, null), error_code: ok ? null : r.error_code, name,
+    from_version: null, ax: null, screen: null, helper: null };
+}

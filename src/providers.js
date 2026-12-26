@@ -8,6 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { storedKeyVar, DEFAULT_PROVIDER, canGround } from "./config.js";
 import { isCloud } from "./account/index.js";
+import { modelBrand } from "./model-brand.js";
 
 import { readKeys, writeKeys, writeAtomic, savedKey } from "./provider-keys.js";
 
@@ -95,6 +96,7 @@ export function listProviders(file, { env = process.env, hosted = null } = {}) {
     providers: list.map((p) => ({
       name: p.name, base_url: p.baseUrl, model: p.model, format: p.format === "anthropic" ? "anthropic" : "openai", convention: p.convention ?? "norm1000", key: keySource(p, env),
       ...(Array.isArray(p.fallbacks) && p.fallbacks.length && { fallbacks: p.fallbacks }),
+      ...(modelBrand(p) && { brand: modelBrand(p) }),
       in_use: [p.name === vision && "vision", p.name === (hosted ?? chosenPlanner) && "planner"].filter(Boolean),
     })),
   };

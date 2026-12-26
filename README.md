@@ -393,6 +393,8 @@ node bin/openskydive.js doctor                # helper, desktop session, integri
 node test/e2e-win.js                          # end-to-end check on Calculator (Windows)
 ```
 
+Tests that drive real apps on a shared Windows test PC use the desk test template: [docs/desk-tests.md](docs/desk-tests.md).
+
 ## Connect your agent
 
 Every MCP client connects to `http://127.0.0.1:18790/mcp` (Streamable HTTP) or runs `openskydive mcp` (stdio).
@@ -551,6 +553,7 @@ The HTTP API, its events, the agent settings and multi-target grounding are desc
 
 - [Reproduce the README demos](docs/reproduce-demos.md) — install steps, prompts and five-cursor Excel script
 - [Benchmarks and methodology](docs/benchmarks.md) — every published metric, raw results and how to rerun
+- [Desk tests on Windows](docs/desk-tests.md) — the template for tests that drive real apps on the Windows test PC: plan, checks, desktop lock, reports
 - [Built-in agent & HTTP API](docs/built-in-agent.md) — `/agent`, `/agent/steer`, `/agent/stop`, SSE events and Live video
 - [Task API (`POST /agent/task`)](docs/agent-task.md) — scoped multi-step tasks with confirmation gates
 - [Vision models](docs/models.md) — local Qwen4, Ollama, LM Studio, OpenRouter and coordinate conventions
@@ -574,6 +577,19 @@ The HTTP API, its events, the agent settings and multi-target grounding are desc
 ## Contributing
 
 Outside contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+
+### Contributors
+
+Thank you to everyone who has [contributed to OpenSkydive](https://github.com/Mars-CRM-Agent/OpenSkydive/graphs/contributors) with code or with bug reports that led to fixes.
+
+<!-- contributors:start -->
+<p>
+<a href="https://github.com/brezzashen" title="brezzashen"><img src="docs/contributors/avatars/brezzashen.svg" width="64" height="64" alt="brezzashen"></a>
+<a href="https://github.com/mmc0317" title="mmc0317"><img src="docs/contributors/avatars/mmc0317.svg" width="64" height="64" alt="mmc0317"></a>
+<a href="https://github.com/h752603-source" title="h752603-source"><img src="docs/contributors/avatars/h752603-source.svg" width="64" height="64" alt="h752603-source"></a>
+<a href="https://github.com/jli356607-crypto" title="jli356607-crypto"><img src="docs/contributors/avatars/jli356607-crypto.svg" width="64" height="64" alt="jli356607-crypto"></a>
+</p>
+<!-- contributors:end -->
 
 ## License
 

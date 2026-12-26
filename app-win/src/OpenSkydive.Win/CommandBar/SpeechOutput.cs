@@ -19,7 +19,6 @@ public sealed class SpeechOutput : IDisposable
     public static SpeechOutput Shared { get; } = new();
 
     static readonly TimeSpan EchoWindow = TimeSpan.FromSeconds(5);
-    static readonly Regex Unit = new(@"[\u3400-\u9fff]|[a-z0-9]+", RegexOptions.Compiled);
     const uint WAVE_MAPPER = unchecked((uint)-1);
     const uint CALLBACK_NULL = 0, WHDR_DONE = 1;
 
@@ -146,14 +145,10 @@ public sealed class SpeechOutput : IDisposable
     public bool BargeIn(string partial)
     {
         if (!IsSpeaking) return false;
-        var said = RecentLines.SelectMany(Units).ToHashSet();
-        if (Units(partial).Count(u => !said.Contains(u)) < 2) return false;
+        if (EchoWords.Own(partial, RecentLines).Count < 2) return false; // echo, misheard numerals included
         Stop($"barge-in {partial}");
         return true;
     }
-
-    /// <summary>CJK characters one by one, Latin words and numbers whole (as src/agent/voicecmd.js units).</summary>
-    public static IEnumerable<string> Units(string text) => Unit.Matches(text.ToLowerInvariant()).Select(m => m.Value);
 
     bool Open(int sampleRate)
     {

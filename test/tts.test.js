@@ -45,11 +45,41 @@ test("signed out, a refusal or a network failure stays silent and tells the apps
   assert.deepEqual(net.cast, [{ type: "voice", run_id: "r1", error: "network" }]);
 });
 
-test("a final event of a voiced run speaks the answer cut for speech, after the lines before it", async () => {
+test("a final event of a voiced run joins the summary, spoken cut for speech when the stretch of work ends", async () => {
   const { lines, calls } = harness({ reply: () => ok([{ type: "audio", pcm: "AAA=" }, { type: "done" }]) });
-  lines.observe({ type: "final", run_id: "r1", ok: true, text: "**结果** 是 5499。" });
+  lines.observe({ type: "status", run_id: "r1", state: "planning" });
+  lines.observe({ type: "tool", run_id: "r1", name: "open_app", args: { app: "Calculator" }, state: "started" });
+  lines.observe({ type: "final", run_id: "r1", ok: true, text: "好的，**结果** 是 5499。" });
+  assert.equal(calls.length, 0, "nothing is said as the run starts, works or the moment it ends");
+  lines.summary.flush();
   await lines.queues.get("r1");
-  assert.equal(JSON.parse(calls.at(-1).init.body).text, "结果 是 5499。");
+  assert.equal(calls.length, 1);
+  assert.equal(JSON.parse(calls[0].init.body).text, "结果 是 5499。");
+});
+
+test("an interrupted run's end (Error: steered, Stopped.) is never said as its result", async () => {
+  const { lines, calls } = harness({ reply: () => ok([{ type: "audio", pcm: "AAA=" }, { type: "done" }]) });
+  lines.observe({ type: "final", run_id: "r1", ok: false, text: "Error: steered" });
+  lines.observe({ type: "final", run_id: "r1", ok: false, text: "Stopped." });
+  lines.summary.flush();
+  await lines.queues.get("r1");
+  assert.equal(calls.length, 0);
+});
+
+test("a steered run's answers to the earlier instructions are said with its last one, in one line", async () => {
+  const { lines, calls } = harness({ reply: () => ok([{ type: "audio", pcm: "AAA=" }, { type: "done" }]) });
+  const ev = (e) => lines.observe({ run_id: "r1", ...e });
+  ev({ type: "text", delta: "12 × 8 " }); ev({ type: "text", delta: "是 96。" }); ev({ type: "turn", n: 2, tool_calls: [] });
+  ev({ type: "status", state: "planning", message: "steered" });
+  ev({ type: "text", delta: "看一下" }); ev({ type: "turn", n: 3, tool_calls: ["press_key"] });
+  ev({ type: "text", delta: "加上一百是 196。" }); ev({ type: "turn", n: 4, tool_calls: [] });
+  ev({ type: "status", state: "planning", message: "verifying" }); // the judge sent this answer back: not kept
+  ev({ type: "status", state: "planning", message: "steered" });
+  ev({ type: "final", ok: true, text: "已将计算器清零。" });
+  lines.summary.flush();
+  await lines.queues.get("r1");
+  assert.equal(calls.length, 1);
+  assert.equal(JSON.parse(calls[0].init.body).text, "12 × 8 是 96。已将计算器清零。");
 });
 
 test("a preview asks the route for the voice's free sample and returns the whole clip", async () => {

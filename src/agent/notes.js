@@ -14,6 +14,8 @@
 //   value and shows nothing), clicked a library action once (which only selects it) and never filled
 //   the added action's parameter token; one run never named the shortcut, which the editor then named
 //   after its first action, and typed a search without clicking the search field.
+import { BOARD_NOTE } from "../point/board-run.js";
+import { boardWords } from "../point/board-words.js";
 
 const VIDEO = /视频|影片|电影|帧|画面|\b(video|movie|clip|film|footage|frames?|playhead|timeline|scrub)\b/i;
 const COPY = /复制|拷贝|抄|转录|导入|\b(copy|transfer|transcribe|import|extract|paste)\b/i;
@@ -59,6 +61,7 @@ Finding items by how they look (duplicate, identical, similar or blurry photos a
 export function taskNotes(words, { mod = "cmd" } = {}) {
   const text = [].concat(words).filter((w) => typeof w === "string").join("\n");
   let out = "";
+  if (boardWords(text)) out += BOARD_NOTE; // writing on the screen (point/board-run.js)
   if (VIDEO.test(text)) out += VIDEO_NOTE;
   if (COPY.test(text)) out += COPY_NOTE;
   if (AUTOMATION.test(text)) out += AUTOMATION_NOTE.replace("cmd+a", `${mod}+a`);

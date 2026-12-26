@@ -7,6 +7,7 @@
 // Usage: node design/src/icon-doc.js   (needs playwright-core and Chrome, like render.js, and Xcode 26+)
 import { mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { f } from './mark.js';
@@ -16,7 +17,7 @@ import { TILE_W } from './ring-data.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PW = process.env.PLAYWRIGHT_CORE
   || '/Volumes/MarsWork/Workspaces/Mars_agent/Mars_CRM/web/node_modules/playwright-core/index.js';
-const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = process.env.CHROME_PATH || join(homedir(), '.local/bin/mars-headless-chrome');
 const ICTOOL = process.env.ICTOOL
   || '/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool';
 
