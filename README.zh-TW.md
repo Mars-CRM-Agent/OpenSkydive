@@ -449,6 +449,19 @@ HTTP API、事件、agent 設定與多目標定位詳見 [docs/built-in-agent.md
 
 歡迎外部貢獻，提交前請先閱讀 [CONTRIBUTING.md](CONTRIBUTING.md)（英文）。
 
+### 貢獻者
+
+感謝每一位以程式碼或問題回報[參與 OpenSkydive](https://github.com/Mars-CRM-Agent/OpenSkydive/graphs/contributors) 的人。
+
+<!-- contributors:start -->
+<p>
+<a href="https://github.com/brezzashen" title="brezzashen"><img src="docs/contributors/avatars/brezzashen.svg" width="64" height="64" alt="brezzashen"></a>
+<a href="https://github.com/mmc0317" title="mmc0317"><img src="docs/contributors/avatars/mmc0317.svg" width="64" height="64" alt="mmc0317"></a>
+<a href="https://github.com/h752603-source" title="h752603-source"><img src="docs/contributors/avatars/h752603-source.svg" width="64" height="64" alt="h752603-source"></a>
+<a href="https://github.com/jli356607-crypto" title="jli356607-crypto"><img src="docs/contributors/avatars/jli356607-crypto.svg" width="64" height="64" alt="jli356607-crypto"></a>
+</p>
+<!-- contributors:end -->
+
 ## 授權條款
 
 MIT，見 [LICENSE](LICENSE)。

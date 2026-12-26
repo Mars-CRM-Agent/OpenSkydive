@@ -54,6 +54,11 @@ export class AgentDecider {
     this.onFail = null;
     if (b?.why) {
       this.log(`${this.tag} decider: start-up failed after ${Date.now() - t0} ms: ${b.why}`);
+      // A failed start-up does not mend itself by trying again (a login, a dead relay): the launcher stops, so it
+      // neither retries every minute nor asks for a sign-in again; the next request starts it anew.
+      this.stop();
+      const net = /^unreachable: (\S+) \((\w+)\)/.exec(b.why);
+      if (net) return { missing: "network", host: net[1], relay: net[2] !== "default", error: b.why };
       return LOGIN.test(b.why) ? { missing: "login", error: b.why } : { error: b.why };
     }
     return b ? { bridge: b } : { error: `${this.name} started but did not connect in time` };

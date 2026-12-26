@@ -3,6 +3,7 @@
 // planner starts, from what the run recorded, so the wrong app is the one put right and the planner has only the
 // right one left to do.
 import { macLeaveFull, macState } from "./show-mac.js";
+import { winMaximize } from "./full.js";
 
 const chord = (k) => String(k ?? "").toLowerCase().replace(/\s+/g, "").split("+").map((p) => ({ control: "ctrl", command: "cmd", super: "cmd", win: "cmd", meta: "cmd", option: "alt", globe: "fn" })[p] ?? p).sort().join("+");
 const FULL = { darwin: ["cmd+ctrl+f", "f+fn"], win32: ["f11", "cmd+up"] };
@@ -10,6 +11,8 @@ const AWAY = { darwin: ["cmd+h", "alt+cmd+h", "cmd+m", "alt+cmd+m"], win32: ["cm
 const list = (l) => l.map(chord);
 const ZOOM = { darwin: ["cmd+=", "+cmd+", "=+cmd+shift", "cmd+plus", "cmd+equal"], win32: ["ctrl+=", "ctrl+plus", "ctrl+equal", "=+ctrl+shift"] };
 export const isFullKey = (key, os = process.platform) => list(FULL[os] ?? FULL.darwin).includes(chord(key));
+/** win+up maximizes a window and win+down puts it back: true, false, or null for any other key. */
+export const maximizes = (key) => ({ up: true, down: false })[/^win(?:dows)?\s*\+\s*(up|down)$/i.exec(String(key ?? "").trim())?.[1]?.toLowerCase()] ?? null;
 export const isAwayKey = (key, os = process.platform) => list(AWAY[os] ?? AWAY.darwin).includes(chord(key));
 /** A page zoom that makes things larger (cmd+=, cmd+shift+=, cmd++). */
 export const isZoomKey = (key, os = process.platform) => { const k = String(key ?? "").replace(/\+\+$/, "+plus"); return list(ZOOM[os] ?? ZOOM.darwin).includes(chord(k)); };
@@ -38,7 +41,7 @@ export async function leaveFull(apps, { os = process.platform, pressKey, full, l
 }
 
 /** Undo changes, newest first; answers one line per change that is really back, in words for the planner. */
-export async function undoChanges(changes, { os = process.platform, resizeBar, pressKey, showApp, leave = macLeaveFull, state = macState }) {
+export async function undoChanges(changes, { os = process.platform, resizeBar, pressKey, showApp, leave = macLeaveFull, state = macState, maximize = winMaximize }) {
   const done = [];
   for (const c of changes) {
     try {
@@ -47,7 +50,10 @@ export async function undoChanges(changes, { os = process.platform, resizeBar, p
         // Read first: the key is a toggle, so pressing it on an app already out of full screen would do it again.
         if (await leave(c.app.id)) done.push(`${c.app.name} (${c.app.id}) is out of full screen`);
         else if (!(await state(c.app.id)).full) done.push(`${c.app.name} (${c.app.id}) is not in full screen`);
-      } else if (c.kind === "full") { await pressKey(c.app.id, chord(c.key) === "cmd+up" ? "win+down" : c.key); done.push(`${c.app.name} (${c.app.id}) is out of full screen`); }
+      } else if (c.kind === "full") {
+        if (chord(c.key) !== "cmd+up") await pressKey(c.app.id, c.key); else if (!(await maximize(c.app, false))) continue;
+        done.push(`${c.app.name} (${c.app.id}) is out of full screen`);
+      }
       else if (c.kind === "away" && (await showApp(c.app)).ok) done.push(`${c.app.name} (${c.app.id}) is back on screen`);
     } catch { /* the planner hears only what is really back */ }
   }

@@ -4,9 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { showApp } from "../src/apps/show.js";
-import { fillScreen, fullState } from "../src/apps/full.js";
+import { fillScreen, fullState, winMaximize } from "../src/apps/full.js";
 import { macLeaveFull } from "../src/apps/show-mac.js";
-import { isZoomKey, leaveFull } from "../src/apps/undo.js";
+import { isZoomKey, leaveFull, maximizes, undoChanges } from "../src/apps/undo.js";
 import { LEAVE_FULL, aboutPage, asksQuit, fullRequest, isDismissal, wantsBigger, windowRequest } from "../src/apps/words.js";
 import { APPS } from "./fake-apps.js";
 
@@ -60,7 +60,7 @@ test("a window is made full screen once, read back, and never toggled out of it"
   assert.deepEqual(await run((n, t) => ({ full: n > 0 && t > 900 })), [{ ok: true, key: "ctrl+cmd+f", set: 0 }, ["set"]]);
   assert.deepEqual(await run((n) => ({ full: n > 1 })), [{ ok: true, key: "ctrl+cmd+f", set: 0 }, ["set", "ctrl+cmd+f"]]);
   assert.equal((await run(() => ({ full: false })))[0].ok, false);
-  assert.deepEqual(await run((n) => ({ full: false, fills: n > 0 }), { os: "win32" }), [{ ok: true, key: "win+up" }, ["win+up"]]);
+  assert.deepEqual(await run((n) => ({ full: false, fills: n > 0 }), { os: "win32" }), [{ ok: true, key: "win+up" }, ["set"]], "the window is asked: no helper key has the Windows key");
   assert.deepEqual(await run((n) => ({ full: n > 0, fills: n > 0 }), { os: "win32", browser: true }), [{ ok: true, key: "f11" }, ["f11"]]);
 });
 
@@ -80,4 +80,15 @@ test("leaving full screen on the Mac is read back", async () => {
 test("the Mac script never sets a window with the booleans JXA cannot pass", async () => {
   const src = await readFile(new URL("../src/apps/show-mac.js", import.meta.url), "utf8");
   assert.doesNotMatch(src, /, \$\.kCFBoolean/);
+});
+
+test("Windows: a window is maximized and put back by asking it, and only what is so counts", async () => {
+  const [orca] = APPS(), asked = [], windows = [{ id: 7, min: true }, { id: 8, min: false, cloaked: false }];
+  const deps = (done, w = windows) => ({ list: async () => ({ apps: [{ id: orca.id, windows: w }] }), ask: async (l) => { asked.push(l); return { done }; } });
+  assert.equal(await winMaximize(orca, true, deps(true)), true); assert.equal(await winMaximize(orca, false, deps(false)), false);
+  assert.deepEqual(asked, ["max 8", "unmax 8"]);
+  assert.equal(await winMaximize(orca, true, deps(true, [windows[0]])), false, "no window up");
+  assert.deepEqual(["win+up", "Win + Down", "windows+up", "ctrl+up", "f11", undefined].map(maximizes), [true, false, true, null, null, null]);
+  const back = async (done) => undoChanges([{ kind: "full", key: "win+up", app: orca }], { os: "win32", pressKey: async () => assert.fail("no key"), maximize: async (a, on) => a === orca && on === false && done });
+  assert.equal((await back(true)).length, 1); assert.deepEqual(await back(false), [], "said only when it is back");
 });

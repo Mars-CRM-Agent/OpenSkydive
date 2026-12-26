@@ -1,5 +1,6 @@
-// Onboarding page 4: the first task, by voice. Three examples that work on any Mac, each with a Try that runs it
-// as text; a big mic button (or the voice key from any app) takes one spoken sentence and runs it. On a Mac
+// Onboarding page 4: the first task, by voice. One example that works on any Mac, with a Try that runs it as
+// text, then the user's own task in their own app (OnboardingOwnTask: a field and fill-in templates); a big mic
+// button (or the voice key from any app) takes one spoken sentence and runs it as that own task. On a Mac
 // without a microphone the mic button gives way to a field to type a task, so the page never dead-ends.
 // The logic lives in OnboardingVoiceModel. Same flow and copy as app-win Onboarding/OnboardingVoicePage.cs.
 import SwiftUI
@@ -15,9 +16,7 @@ struct VoicePage: View {
 
     private var voiceKey: String { (VoiceKey(rawValue: settings.voiceKey) ?? .standard).symbol }
     private var prompts: [(String, String)] {
-        [(String(ui: "Open Calculator and compute 128 times 36"), String(ui: "macOS Calculator")),
-         (String(ui: "Open Notes and type Hello OpenSkydive"), String(ui: "macOS Notes")),
-         (String(ui: "Open System Settings and check the current system version"), String(ui: "macOS System Settings"))]
+        [(String(ui: "Open Calculator and compute 128 times 36"), String(ui: "macOS Calculator"))]
     }
 
     var body: some View {
@@ -45,8 +44,9 @@ struct VoicePage: View {
 
     private var examples: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Examples that work on any Mac — speak one or click Try:")
+            Text("Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it.")
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
             ForEach(prompts, id: \.0) { prompt, sub in
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -55,7 +55,7 @@ struct VoicePage: View {
                         Text(sub).font(.system(size: 11)).foregroundStyle(Onb.secondary)
                     }
                     Spacer(minLength: 0)
-                    ActionPill(title: String(ui: "Try"), accent: false) { model.run(prompt) }
+                    ActionPill(title: String(ui: "Try"), accent: false) { model.run(prompt, kind: .example) }
                         .disabled(model.running)
                 }
                 .padding(.horizontal, 14)
@@ -63,6 +63,7 @@ struct VoicePage: View {
                 .background(RoundedRectangle(cornerRadius: 14)
                     .fill(Onb.surfaceFill(0.11, reduceTransparency: reduceTransparency, highContrast: contrast == .increased)))
             }
+            OwnTaskSection(model: model).padding(.top, 8)
             Text("Mars Voice bills 0.08 credits/sec only while listening. Listening stops automatically when you finish or after 12 s of silence.")
                 .font(.system(size: 11)).foregroundStyle(Onb.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -125,7 +126,7 @@ struct VoicePage: View {
     private func send() {
         let task = model.typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !task.isEmpty else { return }
-        model.run(task)
+        model.run(task, kind: .own)
     }
 
     @ViewBuilder private var fallbacks: some View {
@@ -134,11 +135,11 @@ struct VoicePage: View {
         case .microphone:
             HStack(spacing: 8) {
                 ActionPill(title: String(ui: "Open Microphone settings")) { Permission.microphone.openSettings() }
-                ActionPill(title: String(ui: "Run example by text"), accent: false) { model.run(prompts[0].0) }
+                ActionPill(title: String(ui: "Run example by text"), accent: false) { model.run(prompts[0].0, kind: .example) }
             }
         case .signIn: ActionPill(title: String(ui: "Go to Sign in"), action: signIn)
         case .permissions: ActionPill(title: String(ui: "Allow access"), action: permissions)
-        case .retry(let task): ActionPill(title: String(ui: "Retry")) { model.run(task) }
+        case .retry(let task): ActionPill(title: String(ui: "Retry")) { model.retry(task) }
         }
     }
 
