@@ -6,7 +6,7 @@ import { textWidth } from "./board.js";
 import { wrapLines } from "./place-note.js";
 import { colour, INK, kit, LINE, number, shown, STRONG } from "./plot-kit.js";
 
-const flat = (v) => shown(v).replace(/\s+/g, "").toLowerCase();
+const flat = (v) => shown(v).replace(/\s+/g, "").replace(/[-–—]/g, "−").toLowerCase(); // "A(-3)" says −3
 const lined = (t, s, room) => wrapLines([shown(t)], s, room).filter(Boolean);
 const widest = (ls, s) => Math.max(0, ...ls.map((l) => textWidth(l, s)));
 
@@ -15,7 +15,7 @@ function stopsOf(t, s, room) {
   return t.stops.map((q) => {
     const value = `${number(q.at)}${t.unit ? ` ${t.unit}` : ""}`, name = q.label && lined(q.label, s, room);
     const said = q.label && (flat(q.label).includes(flat(value)) || flat(q.label) === flat(number(q.at)));
-    return { at: q.at, name: name || [], value: said ? "" : value };
+    return { at: q.at, name: name || [], value: said || t.bare ? "" : value };
   });
 }
 
@@ -78,7 +78,7 @@ export function drawTrack(t, room, { item = 0, size = 16, k = 1 } = {}) {
       if (q.name.length) d.label(q.name, [{ x: x + g, y: y[i], ax: 0 }], ink);
       if (q.value) d.label([q.value], [{ x: x - g, y: y[i], ax: 1 }], ink);
     });
-    if (name) d.label([name], [{ x, y: back ? tip - 2 * k : tip + 2 * k, ay: back ? 1 : 0 }, { x: x + g, y: tip, ax: 0 }], ink);
+    if (name) d.label([name], [{ x, y: back ? tip - 2 * k : tip + 2 * k, ay: back ? 1 : 0 }, { x: x - g, y: back ? tip - 2 * k : tip + 2 * k, ax: 0, ay: back ? 1 : 0 }, { x: x + g, y: tip, ax: 0 }], ink);
     let sx = x + g + nw + g;
     for (const l of lanes) {
       for (const s of l) { const m = (pos(s.lo) + pos(s.hi)) / 2; both(d, [sx, pos(s.lo)], [sx, pos(s.hi)], strong, k); if (s.label) d.label(lined(s.label, size, size * 8), [{ x: sx + g * 0.7, y: m, ax: 0 }], strong); }

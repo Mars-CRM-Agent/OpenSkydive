@@ -20,6 +20,7 @@ const HOW_ONLY = /^(?:标注|標註|标记|標記|划线|劃線|下划线|下劃
 // A line, a box or an arrow was asked for and no words: the call's label is then its name, and "the arrow to the message"
 // was written beside the arrow (macOS, 2026-12-26).
 const markOnly = (said) => /圈|框|划|劃|[画畫].{0,8}[线線]|箭头|箭頭|\b(circle|box|frame|underline|arrow|highlight)\b/i.test(said) && !EXPLAIN.test(said) && !/[写寫字]|标注|標註|\b(write|label|say|add|text|words?)\b/i.test(said);
+const CHOICE = /^\s*(?:[(（][A-H][)）]|[A-H][.．、])/;
 const LONG_LABEL = 14; // letters: a longer label of a shape is a note, laid out as text beside it
 
 /** "12" and "12.5" are numbers; [x, y] given as {x, y} is a pair; {axes: {...}} and {text: {...}} are flat. */
@@ -149,12 +150,13 @@ const straight = (p) => p.length === 2 || (p.length > 2 && p.every((q) => Math.a
  * neither what to draw nor where. Words given as a label of a shape that shows none, or for the whole call, become a
  * text item with beside: the item it belongs to, placed in free space (place-note.js).
  */
-export function tidyItems(args, { said = "" } = {}) {
+export function tidyItems(args, { said = "", again = false } = {}) {
   const problems = [], items = [], notes = [];
   const list = flatItems(Array.isArray(args?.items) ? args.items : []).flatMap(penItems);
   list.forEach((raw, i) => {
+    if (raw === null && list.length > 1) return; // an empty place at the end of the list says nothing
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return problems.push(`item ${i + 1} is not an object`);
-    const data = dataItem(raw, i); // a graph or a track given as values (data-items.js)
+    const data = dataItem(raw, i, { again }); // a graph or a track given as values (data-items.js)
     if (data) return data.problem ? problems.push(data.problem) : items.push(data.item);
     let it = placed(plain(raw));
     // A stroke is 12 wide at most: a larger width is the thing's own. {w: 187, h: 68, width: 187} was drawn with a pen of 12, over the words it framed (Windows, 2026-12-26).
@@ -179,6 +181,8 @@ export function tidyItems(args, { said = "" } = {}) {
     if (["line", "arrow", "underline"].includes(it.type) && it.on !== "axes") it = stroke(it, it.type);
     if (it.type === "circle" && !fin(it.r) && !fin(it.rx) && fin(it.w) && fin(it.h)) it = { ...it, x: it.x + it.w / 2, y: it.y + it.h / 2, rx: it.w / 2, ry: it.h / 2, boxed: true };
     if (HOW_ONLY.test(words(it.label))) delete it.label;
+    // "B." as a ring's label is the choice it goes round, not a note: a second "B." stood beside the page's (macOS, 2026-12-26).
+    if (it.type === "circle" && it.on !== "axes" && it.text == null && CHOICE.test(words(it.label))) { it.text = words(it.label); delete it.label; }
     const label = words(it.label), silent = ["rect", "circle"].includes(it.type);
     if (label && it.on !== "axes" && (silent || (["line", "arrow", "underline"].includes(it.type) && [...label].length > LONG_LABEL))) {
       notes.push({ type: "text", text: label, ...(it.color && { color: it.color }), beside: items.length });

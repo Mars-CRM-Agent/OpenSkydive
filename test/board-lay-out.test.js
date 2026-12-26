@@ -9,7 +9,7 @@ import { drawnByHand, graphFromHand } from "../src/point/hand-drawn.js";
 import { readLook } from "../src/point/look.js";
 import { markScreen } from "../src/point/mark.js";
 import { divide, printSize } from "../src/point/lay-out.js";
-import { choiceRings } from "../src/point/snap-bracket.js";
+import { choiceAnswers } from "../src/point/choice-answer.js";
 import { tidyItems } from "../src/point/tidy-items.js";
 import { encodePng } from "../src/executor/native/png.js";
 
@@ -155,9 +155,9 @@ test("a drawing of many strokes keeps its words as one caption", () => {
 
 test("beside working, a circle by a printed choice is round its letter; without working it stays as it is", () => {
   const lines = [{ tokens: [["B. 25 m", 300, 500, 110, 28]] }], at = { fromX: (v) => v, fromY: (v) => v }, ring = { type: "circle", x: 340, y: 514 };
-  assert.equal(choiceRings([ring, WORK], lines, at)[0].text, "B.");
-  assert.equal(choiceRings([ring, { type: "text", text: "a\\nb\\n\\nso c" }], lines, at)[0].text, "B.", "line breaks written as \\n count");
-  assert.equal(choiceRings([ring], lines, at)[0].text, undefined);
+  assert.equal(choiceAnswers([ring, WORK], lines, at)[0].text, "B.");
+  assert.equal(choiceAnswers([ring, { type: "text", text: "a\\nb\\n\\nso c" }], lines, at)[0].text, "B.", "line breaks written as \\n count");
+  assert.equal(choiceAnswers([ring], lines, at)[0].text, undefined);
 });
 
 test("axes drawn with their names as texts on them keep those names; axes with their line drawn elsewhere go back", () => {

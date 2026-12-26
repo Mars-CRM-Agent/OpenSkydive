@@ -1,0 +1,52 @@
+// One line of working set in a column (lay-out.js). A sentence breaks where it fits; a line with a formula breaks where a
+// hand would: after a comma, before the formula, before a later equals sign ("S/T = 5 km / 25 min" and "= 0.2 km/min").
+// By width alone "t =10min" stood on two rows, "t" and "=10min" (macOS, 2026-12-26).
+import { textWidth } from "./board.js";
+import { wrapLines } from "./place-note.js";
+
+const CJK = /[\u2e80-\u9fff\uff00-\uffef]/, STOP = /[，。；：、,;:]/, CLOSER = /[)\]}）】」』”’，。；：、,;:.!?！？%]/;
+
+/** What a break before character i of a line costs, from 0.15 for the best place to 1.4; null where there is none. */
+export function breakCost(cs, i) {
+  const next = cs[i], before = cs[i - 1];
+  if (/\s/.test(next) || CLOSER.test(next)) return null; // a break is taken at the end of a space, never before a closing mark
+  let p = i - 1;
+  while (p > 0 && /\s/.test(cs[p])) p--;
+  const last = cs[p], spaced = p < i - 1;
+  if (STOP.test(last) && (spaced || CJK.test(last))) return 0.15;
+  if (/[=≈]/.test(next)) return /[=≈<>]/.test(last) ? null : cs.slice(0, i).some((c) => /[=≈]/.test(c)) ? 0.35 : CJK.test(last) ? 0.5 : 0.8;
+  if (/[=≈<>≤≥]/.test(last)) return 1.4;
+  if (/[(（「“[]/.test(last)) return null;
+  // A name of Chinese words before its equals sign stays whole: "AC的长 =".
+  if (CJK.test(next) && CJK.test(before) && /^[\u4e00-\u9fff]{1,5}\s*[=≈]/.test(cs.slice(i).join(""))) return 1;
+  const formula = !CJK.test(next) && /^[^，。；、,;\u2e80-\u9fff]*[=≈]/.test(cs.slice(i).join(""));
+  if (CJK.test(before) || (spaced && CJK.test(last))) return formula ? 0.2 : CJK.test(next) ? 0.45 : 0.6;
+  if (CJK.test(next)) return spaced ? 0.35 : 0.6;
+  return spaced ? 1.3 : null; // between the parts of a formula, "20 ×" and "4"
+}
+
+/** {lines, broken} of a line at size s in width w. broken: what its breaks cost the reader. */
+export function setLine(l, s, w) {
+  if (textWidth(l, s) <= w) return { lines: [l], broken: 0 };
+  if (!/[=≈]/.test(l)) { const cut = wrapLines([l], s, w); return { lines: cut, broken: (cut.length - 1) * 0.25 }; }
+  const cs = [...l], n = cs.length, sum = [0], room = w / s;
+  for (const c of cs) sum.push(sum.at(-1) + textWidth(c, 1));
+  const at = [0]; const cost = { 0: 0 };
+  for (let i = 1; i < n; i++) { const c = breakCost(cs, i); if (c != null) { at.push(i); cost[i] = c; } }
+  at.push(n);
+  // The fewest and least costly breaks whose rows all fit.
+  const best = { 0: { c: 0, from: null } };
+  for (const j of at.slice(1)) for (const i of at) {
+    if (i >= j) break;
+    let e = j;
+    while (e > i && /\s/.test(cs[e - 1])) e--;
+    if (!best[i] || sum[e] - sum[i] > room) continue;
+    const c = best[i].c + (i ? cost[i] + 0.3 : 0);
+    if (!best[j] || c < best[j].c - 1e-9) best[j] = { c, from: i };
+  }
+  if (!best[n]) { const cut = wrapLines([l], s, w); return { lines: cut, broken: cut.length - 1 }; }
+  const lines = [];
+  let broken = 0;
+  for (let j = n; j > 0; j = best[j].from) { lines.unshift(cs.slice(best[j].from, j).join("").trimEnd()); if (best[j].from) broken += cost[best[j].from]; }
+  return { lines, broken };
+}

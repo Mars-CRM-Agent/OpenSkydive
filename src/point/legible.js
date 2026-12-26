@@ -11,6 +11,7 @@ const MIN_TEXT = 4.5, MIN_LINE = 3, DARK = 0.18;
 const CROSSED = 0.25; // of a line may run over letters, of an answer over its blank's own line: neither is the page's colour
 // The least a mark on a page and a sentence beside it are drawn at, in points (the 2.6 and 14.4 of before were thin and small).
 const LINE_WIDTH = 3.4, NOTE_SIZE = 16;
+const BLUE = "#0A84FF";
 const PLATE = { light: "#FFFFFF", dark: "#1C1C1E" }, EDGE = { "#FFFFFF": "#C7C7CC", "#1C1C1E": "#48484A" };
 const lin = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const lumOf = (r, g, b) => 0.2126 * lin(r / 255) + 0.7152 * lin(g / 255) + 0.0722 * lin(b / 255);
@@ -112,8 +113,9 @@ export function makeLegible(look, paths, texts, { figure = new Set(), print = nu
     }
   }
   // Marks of one colour stay one colour, a box and the words that explain it, when one tone reads on all their pages.
-  for (const color of new Set(all.map((m) => m.color))) {
-    const same = all.filter((m) => m.color === color && m.page.length), one = tones(color).find((c) => same.every((m) => worst(c, m.page, m.skip) >= m.min));
+  for (const asked of new Set(all.map((m) => m.color))) {
+    // White asked for on a white page became a faint grey: it is no colour there, so the marks take the usual blue (macOS, 2026-12-26).
+    const c0 = rgb(asked), same = all.filter((m) => m.color === asked && m.page.length), color = Math.max(...c0) - Math.min(...c0) < 24 && same.some((m) => worst(asked, m.page, m.skip) < 1.6) ? BLUE : asked, one = tones(color).find((c) => same.every((m) => worst(c, m.page, m.skip) >= m.min));
     for (const m of same) for (const d of [...m.paths, ...m.texts]) d.color = one ?? toned(color, m.page, m.min, m.skip) ?? d.color;
   }
   return out;

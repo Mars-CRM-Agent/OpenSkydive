@@ -9,7 +9,7 @@ import { bgAt } from "./check.js";
 import { isData } from "./data-items.js";
 import { emptyAreas } from "./look.js";
 import { mathText } from "./mathtext.js";
-import { wrapLines } from "./place-note.js";
+import { setLine } from "./set-line.js";
 import { LINE } from "./plot-kit.js";
 import { drawSketch, sketchOf, sketchSize } from "./sketch.js";
 import { drawTrack, trackSize } from "./track.js";
@@ -82,19 +82,6 @@ function paragraphs(it) {
   if (lines.length - full.length > full.length * 0.4) return [full];
   for (const l of lines) if (l) out.at(-1).push(l); else if (out.at(-1).length) out.push([]);
   return out.filter((p) => p.length);
-}
-
-// A line in a column: a formula goes on before an equals sign, "S/T = 5 km / 25 min" and "= 0.2 km/min", as it is written by hand;
-// anything else where it fits. Returns {lines, broken}: broken counts the breaks, a clean one and one in a sentence for less.
-function setLine(l, s, w) {
-  if (textWidth(l, s) <= w) return { lines: [l], broken: 0 };
-  const parts = l.split(/\s*(?=[=≈](?!=))/).filter(Boolean), lines = [];
-  if (parts.length > 1 && parts.every((p) => textWidth(p, s) <= w)) {
-    for (const p of parts) if (lines.length && textWidth(`${lines.at(-1)} ${p}`, s) <= w) lines.push(`${lines.pop()} ${p}`); else lines.push(p);
-    return { lines, broken: 0.35 * (lines.length - 1) };
-  }
-  const cut = wrapLines([l], s, w);
-  return { lines: cut, broken: (cut.length - 1) * (parts.length > 1 ? 1 : 0.25) };
 }
 
 /** The words set in a column of width w at size s: {rows: [{it, lines, y}], h, w}. */

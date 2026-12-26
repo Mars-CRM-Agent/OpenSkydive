@@ -55,7 +55,9 @@ export function drawChart(g, room, { item = 0, size = 16, k = 1, paper = "#FFFFF
   d.label([yname], [{ x: cx, y: room.y + top - over - gap * 0.5, ax: 0.5, ay: 1 }, { x: Math.max(cx, room.x), y: room.y + top - over - gap * 0.5, ax: 0, ay: 1 }, { x: room.x, y: room.y, ax: 0, ay: 0 }], axis);
   // In a narrow room its name goes under the numbers, so the plot has the width.
   d.label([xname], [low ? { x: Math.min(room.x + room.w, room.x + left + W + over + gap), y: cy + tick + size * LINE, ax: 1, ay: 0 } : { x: room.x + left + W + over + gap, y: cy, ax: 0, ay: 0.5 }], axis);
-  for (const m of g.marks) if (m.label) d.label([shown(m.label)], round(at([m.x, m.y]), size, k), strong);
+  // A mark on an axis named by its own value ("20" at (0, 20)) has the axis's number already.
+  const said = (m) => { const v = Number.parseFloat(shown(m.label).replace("−", "-")); return /^\s*[-−]?[\d.]+\s*(?:[a-zA-Z/²³]+|)\s*$/.test(shown(m.label)) && ((m.y === Y.zero && m.x === v && tx.includes(v)) || (m.x === X.zero && m.y === v && ty.includes(v)) || (v === 0 && m.x === X.zero && m.y === Y.zero)); };
+  for (const m of g.marks) if (m.label && !said(m)) d.label([shown(m.label)], round(at([m.x, m.y]), size, k), strong);
   for (const v of ends(tx)) { const [x] = at([v, 0]); d.stroke([[x, cy - tick], [x, cy + tick]], axis); d.label([number(v)], [{ x, y: cy + tick + 1, ay: 0 }, { x: x + size * 0.2, y: cy + tick + 1, ax: 0, ay: 0 }, { x: x - size * 0.2, y: cy + tick + 1, ax: 1, ay: 0 }, { x, y: cy - tick - 1, ay: 1 }], axis, { must: false }); }
   for (const v of ends(ty)) { const y = at([0, v])[1]; d.stroke([[cx - tick, y], [cx + tick, y]], axis); d.label([number(v)], [{ x: cx - tick - gap * 0.6, y, ax: 1 }, { x: cx + tick + gap * 0.6, y, ax: 0 }], axis, { must: false }); }
   const o = X.zero === 0 && Y.zero === 0;

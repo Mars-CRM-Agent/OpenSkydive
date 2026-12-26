@@ -31,7 +31,7 @@ const REDO = "Nothing was drawn. The picture that follows is the user's screen n
  * {refused} of the run; without one, the look keeps it.
  */
 export async function aim(args, { picture, norm = false, take = platformLook(), state = null } = {}) {
-  const { items, problems } = tidyItems(args, { said: state?.said });
+  const { items, problems } = tidyItems(args, { said: state?.said, again: state?.refused > 0 });
   let base = picture === undefined ? latestLook() : picture?.kind === "look" ? picture.look : await Promise.resolve(picture?.look).catch(() => null);
   const mem = state ?? base ?? {};
   if (problems.length && !(mem.refused > 0)) {

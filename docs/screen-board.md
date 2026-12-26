@@ -146,7 +146,13 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    graph drawn by hand from strokes is read back into its data when every corner has its numbers beside it, and a graph
    or a row of places that cannot be read goes back to the planner, twice at most (`hand-drawn.js`). Any other figure
    drawn by hand beside working of three lines or more keeps its strokes and is placed and sized as one block
-   (`sketch.js`). A long formula goes on before an equals sign; blank lines between steps are half a line.
+   (`sketch.js`). A line with a formula breaks after a comma, before the formula or before a later equals sign
+   (`set-line.js`); blank lines between steps are half a line. Data without a `type` is known by its fields: points
+   with named axes are a graph, `stops` a track. Places on the way up or down given as times go back once, since they
+   would stand equally far apart.
+   An answer to a printed choice question goes in its brackets as the letter, however it was given: a ring round the
+   choice, the choice's own words, or the last line of the working (`choice-answer.js`). Working for the only question
+   on the page that answers none of its choices goes back once.
    A request starts on a clean screen: the run clears earlier writing before its look, so the picture never shows
    the last answers as part of the page; a call that repeats most of the last call's words replaces that board.
 7. **The event**: one call is one `mark` event on `GET /events`:

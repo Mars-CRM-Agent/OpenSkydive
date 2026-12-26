@@ -2,8 +2,6 @@
 // ("B") near an empty pair of brackets printed on the page ("的图像是（　）") moves to the middle of that pair. The
 // recognizers return words or runs of characters, so each piece's width is shared out over its characters.
 
-import { mathText } from "./mathtext.js";
-
 /** Every character of a printed line with its own box, [{ch, x, y, w, h}], left to right. */
 export function charsOf(line) {
   return line.tokens.flatMap((t) => {
@@ -12,8 +10,25 @@ export function charsOf(line) {
   }).sort((a, b) => a.x - b.x);
 }
 
-/** The middle of the empty bracket pair nearest (x, y) within `reach` picture pixels: {x, y, h}, or null. */
-export function emptyBrackets(lines, x, y, reach) {
+// The closing bracket nobody read, from the ink: right of the opening one c, an empty gap of at least a letter, then one
+// thin mark with nothing after it. Returns the middle between the two and their distance, or null.
+function closingInk(grid, c) {
+  if (!grid?.ink) return null;
+  const { cols, cell, ink } = grid, on = (k) => [0.3, 0.5, 0.7].some((f) => ink[Math.floor((c.y + c.h * f) / cell) * cols + k]), last = Math.min(cols, Math.ceil((c.x + c.h * 6) / cell));
+  let a = Math.floor(c.x / cell);
+  while (a < last && !on(a)) a++;
+  let e = a;
+  while (e < last && on(e)) e++;
+  let b = e;
+  while (b < last && !on(b)) b++;
+  let f = b;
+  while (f < last && on(f)) f++;
+  if (b >= last || e - a > 3 || f - b > 3 || (b - e) * cell < c.h * 0.8 || [0, 1, 2].some((k) => on(f + k))) return null;
+  return { x: ((e + b) / 2) * cell, room: (f - a) * cell };
+}
+
+/** The middle of the empty bracket pair nearest (x, y) within `reach` picture pixels: {x, y, h}, or null. grid: the look's ink. */
+export function emptyBrackets(lines, x, y, reach, grid = null) {
   let best = null;
   const take = (mx, my, h, room = null) => { const d = Math.hypot(mx - x, my - y); if (d <= reach && (!best || d < best.d)) best = { x: mx, y: my, h, d, ...(room && { room }) }; };
   for (const line of lines) {
@@ -33,7 +48,12 @@ export function emptyBrackets(lines, x, y, reach) {
     // often drops "）"), so the inside starts right after it.
     for (let k = 0; k < cs.length; k++) {
       const c = cs[k], next = cs[k + 1];
-      if (/[(（]/.test(c.ch) && (!next || next.x - (c.x + c.w) > c.h * 2.5)) take(c.x + c.w + c.h, c.y + c.h / 2, c.h);
+      if (!/[(（]/.test(c.ch) || (next && next.x - (c.x + c.w) <= c.h * 2.5)) continue;
+      // Its other half read as a line of its own: the middle of the two, not one letter after the first (macOS, 2026-12-26).
+      const other = lines.filter((l) => l !== line).map((l) => charsOf(l)[0]).filter((o) => o && /[)）]/.test(o.ch) && Math.abs(o.y + o.h / 2 - c.y - c.h / 2) < c.h * 0.6 && o.x > c.x + c.w * 0.5 && o.x - c.x < c.h * 6).sort((p, q) => p.x - q.x)[0];
+      if (other) { const l = c.x + c.w / 2, r = other.x + other.w * 0.75; take((l + r) / 2, c.y + c.h / 2, c.h, r - l); continue; }
+      const drawn = closingInk(grid, c);
+      if (drawn) take(drawn.x, c.y + c.h / 2, c.h, drawn.room); else take(c.x + c.w + c.h, c.y + c.h / 2, c.h);
     }
     for (let k = 0; k + 1 < cs.length; k++) {
       if (!/[(（]/.test(cs[k].ch) || !/[)）]/.test(cs[k + 1].ch)) continue;
@@ -93,7 +113,7 @@ export function gridBrackets(grid, x, y, reach) {
  * read: which pairs count; y0, near: where to look for ink, and how far, when no pair was read.
  */
 export function bracketSpot(lines, grid, x, y, reach, { read = (b) => b, y0 = y, near = reach } = {}) {
-  const ob = read(lines ? emptyBrackets(lines, x, y, reach) : null);
+  const ob = read(lines ? emptyBrackets(lines, x, y, reach, grid) : null);
   const gb = grid ? gridBrackets(grid, ob?.x ?? x, ob?.y ?? y0, ob ? Math.max(40, ob.h * 1.5) : near) : null;
   return { ob, gb: gb && ob?.room && Math.abs(gb.x - ob.x) > ob.room * 0.3 ? null : gb };
 }
@@ -120,42 +140,25 @@ function lettersOf(items, lines, grid, { toItem, toItemY, toSize }) {
 }
 
 /**
- * With working on the board, a circle without words by a printed choice ("B. 25 m") is that choice's answer: it goes round the
- * label, and its letter into the brackets. It went round "B. 25" and the brackets stayed empty (macOS, 2026-12-26).
- */
-export function choiceRings(items, lines, { fromX, fromY }) {
-  if (!lines || !items.some((it) => (it?.type ?? "text") === "text" && mathText(String(it?.text ?? "")).trim().split(/\n+/).length >= 3)) return items;
-  return items.map((it) => {
-    if (it?.type !== "circle" || it.text || !Number.isFinite(it.x) || !Number.isFinite(it.y)) return it;
-    const x = fromX(it.x), y = fromY(it.y);
-    let best = null;
-    for (const l of lines) charsOf(l).forEach((c, i, cs) => {
-      if (!/[A-H]/.test(c.ch) || !/[.．、]/.test(cs[i + 1]?.ch ?? "") || (i && c.x - (cs[i - 1].x + cs[i - 1].w) < c.h * 0.5)) return;
-      const dx = x - (c.x + c.w / 2), dy = Math.abs(y - (c.y + c.h / 2));
-      if (dy <= c.h && dx > -c.h && dx < c.h * 4 && (!best || Math.abs(dx) < best.d)) best = { ch: c.ch, d: Math.abs(dx) };
-    });
-    return best ? { ...it, text: `${best.ch}.` } : it;
-  });
-}
-
-/**
  * A choice the planner circled but whose letter it never wrote: the letter goes into the empty brackets of the question
  * just above (Mac m23, 2026-12-25: option B circled, "( )" of question 2 left empty). Items in, items out; nothing
  * changes when a letter text is already there or no empty brackets lie within a few lines above the circle.
  */
 export function letterForCircles(items, lines, grid, { toItem, toItemY, fromItem, fromItemY, toSize = toItem }) {
   items = lettersOf(items, lines, grid, { toItem, toItemY, toSize });
-  const letters = new Set(items.filter((it) => (it.type ?? "text") === "text" && /^\s*[A-H]\s*$/.test(String(it.text ?? ""))).map((it) => it.text.trim()));
-  const extra = [];
+  const letters = new Set(items.filter((it) => !it.choice && (it.type ?? "text") === "text" && /^\s*[A-H]\s*$/.test(String(it.text ?? ""))).map((it) => it.text.trim()));
+  const extra = [], above = (ls, y) => ls?.filter((l) => l.tokens?.[0]?.[2] < y - 20); // the brackets stand over the choices, at the end of a long line often
   for (const it of items) {
-    const m = it.type === "circle" && Number.isFinite(it.x) && Number.isFinite(it.y) && /^\s*[(（]?([A-H])[.．、)）]?\s*$/.exec(String(it.text ?? ""));
+    const at0 = it.choice, m = (at0 || it.type === "circle" && Number.isFinite(it.x) && Number.isFinite(it.y)) && /^\s*[(（]?([A-H])[.．、)）]?\s*$/.exec(String(it.text ?? "")); // choice: choice-answer.js
     if (!m || letters.has(m[1])) continue;
-    const cx = fromItem(it.x), cy = fromItemY(it.y), up = (b) => b && b.y < cy - 4 && cy - b.y <= 160;
-    const { ob, gb } = bracketSpot(lines, grid, cx, cy, 260, { read: (b) => (up(b) ? b : null), y0: cy - 30, near: 200 }), at = up(gb) ? gb : ob;
+    const cx = at0 ? at0.x : fromItem(it.x), cy = at0 ? at0.y : fromItemY(it.y), up = (b) => b && b.y < cy - 4 && cy - b.y <= (at0 ? 320 : 160);
+    const { ob, gb } = bracketSpot(at0 ? above(lines, cy) : lines, grid, cx, cy, at0 ? 1200 : 260, { read: (b) => (up(b) ? b : null), y0: cy - 30, near: 200 }), at = up(gb) ? gb : ob;
     if (!at) continue;
     const z = letterSize(ob, gb);
     extra.push({ type: "text", text: m[1], color: "blue", size: toSize(z), x: toItem(at.x - z * 0.34), y: toItemY(at.y - z * 0.6), fixed: true, added: "letter" });
     letters.add(m[1]);
   }
-  return extra.length ? [...items, ...extra] : items;
+  // Without its brackets on the page an answer stays as the planner gave it.
+  const kept = items.some((it) => it.choice) ? items.flatMap((it) => (!it.choice ? [it] : letters.has(it.text) || !it.was ? [] : [it.was])) : items;
+  return extra.length ? [...kept, ...extra] : kept;
 }

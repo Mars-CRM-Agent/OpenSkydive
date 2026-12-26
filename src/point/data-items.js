@@ -41,22 +41,41 @@ function graph(o, i) {
 }
 
 const DIR = { down: "down", vertical: "down", 向下: "down", up: "up", 向上: "up", left: "left", 向左: "left" };
-function track(o, i) {
+const TIME_UNIT = "(?:s|sec|seconds?|min|minutes?|h|hours?|秒|分|分钟|分鐘|小时|小時)", IS_TIME = new RegExp(`^\\s*${TIME_UNIT}\\s*$`, "i"), TIME_NAME = new RegExp(`^\\s*(?:t(?![a-z])|time|时间|時間|时刻|時刻)|[(（/]\\s*${TIME_UNIT}\\s*[)）]?\\s*$`, "i");
+const WHERE = "its stops are times, so places on the way would stand equally far apart: at is each place's distance or height (a number of metres), its label says the time and the value";
+function track(o, i, first1) {
   const at = (s) => (s && typeof s === "object" ? num(first(s, ["at", "value", "position", "pos", "x", "y", "s", "h"])) : num(s));
   const stops = list(first(o, ["stops", "points", "marks", "positions", "ticks"])).map((s) => (Array.isArray(s) ? { at: num(s[0]), label: words(s[1]) } : { at: at(s), label: s && typeof s === "object" ? words(s.label, s.text, s.name) : "" })).filter((s) => s.at != null);
   const spans = list(first(o, ["spans", "segments", "ranges", "intervals"])).map((s) => (Array.isArray(s) ? { from: num(s[0]), to: num(s[1]), label: words(s[2]) } : { from: num(first(s, ["from", "start"])), to: num(first(s, ["to", "end"])), label: words(s?.label, s?.text, s?.name) })).filter((s) => s.from != null && s.to != null && s.from !== s.to).slice(0, 6);
   for (const s of spans) for (const v of [s.from, s.to]) if (!stops.some((q) => q.at === v)) stops.push({ at: v, label: "" });
   if (new Set(stops.map((s) => s.at)).size < 2) return { problem: `item ${i + 1} (track) needs stops: 2 or more {at: a number, label}` };
-  return { item: { type: "track", dir: DIR[String(o.dir ?? o.direction ?? "").toLowerCase()] ?? "right", name: words(o.name, o.title), unit: words(o.unit), stops: stops.sort((a, b) => a.at - b.at).slice(0, 16), spans, ...(o.color && { color: o.color }) } };
+  // "unit: 40" was written after each number (macOS, 2026-12-26). A name in seconds with the unit m is an axis of times.
+  const name = words(o.name, o.title), given = /[^\d\s.]/.test(words(o.unit)) ? words(o.unit) : "", timed = TIME_NAME.test(name) || IS_TIME.test(given);
+  let dir = DIR[String(o.dir ?? o.direction ?? "").toLowerCase()] ?? "right";
+  const upright = dir === "down" || dir === "up", unit = timed && !IS_TIME.test(given) ? "" : given;
+  // A fall drawn over 0, 1, 2 and 3 s has its places at equal distances: back once, then it is an axis of time.
+  if (timed && upright) { if (first1) return { problem: `item ${i + 1} (track): ${WHERE}` }; dir = "right"; }
+  // Heights 0, 5 and 10 of no unit are made up for "thrown", "rising" and "highest": the names say it all.
+  const made = !timed && upright && !unit && !/[(（/]/.test(name) && stops.every((s) => s.label);
+  return { item: { type: "track", dir, name, unit, ...(made && { bare: true }), stops: stops.sort((a, b) => a.at - b.at).slice(0, 16), spans, ...(o.color && { color: o.color }) } };
 }
 
-/** An item given as data in its one form: {item}, {problem}, or null when it is another kind of item. */
-export function dataItem(raw, i = 0) {
+// What an item without a type is by its fields: a graph has points or lines and named axes, a track has stops. The points
+// alone were drawn as a small stroke over the menu bar, in the pixels of the screen (macOS, 2026-12-26).
+const AXES = ["xname", "yname", "xunit", "yunit", "xlabel", "ylabel", "xAxis", "yAxis", "x_name", "y_name", "x_label", "y_label", "xName", "yName", "xUnit", "yUnit", "xLabel", "yLabel"];
+function byFields(raw) {
+  if ((raw.type != null && raw.type !== "polyline") || raw.on === "axes" || raw.text && raw.type != null) return null;
+  if (AXES.some((k) => raw[k] != null) && ["points", "lines", "series", "curves", "data"].some((k) => Array.isArray(raw[k]))) return "graph";
+  return raw.type == null && Array.isArray(raw.stops) ? "track" : null;
+}
+
+/** An item given as data in its one form: {item}, {problem}, or null when it is another kind of item. again: it went back once. */
+export function dataItem(raw, i = 0, { again = false } = {}) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const named = KIND[String(raw.type ?? raw.shape ?? raw.kind ?? "").toLowerCase()], key = named ?? ["graph", "track"].find((k) => raw[k] && typeof raw[k] === "object" && raw.type == null);
+  const named = KIND[String(raw.type ?? raw.shape ?? raw.kind ?? "").toLowerCase()], key = named ?? ["graph", "track"].find((k) => raw[k] && typeof raw[k] === "object" && raw.type == null) ?? byFields(raw);
   if (!key) return null;
   const inner = raw[key] && typeof raw[key] === "object" && !Array.isArray(raw[key]) ? raw[key] : {};
-  return (key === "graph" ? graph : track)({ ...raw, ...inner }, i);
+  return key === "graph" ? graph({ ...raw, ...inner }, i) : track({ ...raw, ...inner }, i, !again);
 }
 
 const pair = (p) => Array.isArray(p) && num(p[0]) != null && num(p[1]) != null;
