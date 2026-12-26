@@ -3,6 +3,7 @@
 // places goes back once for it. Placed by hand, the numbers and the line did not agree (0.5 s as wide as 1 s) and an
 // axis ran through the question (macOS, 2026-12-26).
 import { flatItems } from "./board-axes.js";
+import { axesAlone } from "./fold-axes.js";
 import { dataItem, isData, replaced } from "./data-items.js";
 import { textWidth } from "./board.js";
 import { mathText } from "./mathtext.js";
@@ -179,7 +180,9 @@ const FIGURE = ["polygon", "arc", "angle", "axes", "graph", "track"];
 
 /** Why working without the figure that was asked for goes back, or "": one bare arrow through the text was all of a "diagram" (macOS, 2026-12-27). */
 export function figureMissing(items, said = "") {
-  if (!Array.isArray(items) || !ASKS.test(said) || items.some((it) => FIGURE.includes(it?.type))) return "";
+  if (!Array.isArray(items) || !ASKS.test(said)) return "";
+  if (axesAlone(items)) return 'your two tracks are only the axes of a graph, and its line is missing: give one item {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...]} in the values of the two quantities, without the tracks. Call mark_screen again with every item, the working too.';
+  if (items.some((it) => FIGURE.includes(it?.type))) return "";
   const strokes = items.filter((it) => ["line", "arrow", "polyline", "point", "circle", "rect"].includes(it?.type) && !it.text);
   // Arrows with nothing said by them are no figure either: a throw was two arrows and a dot (macOS, 2026-12-27).
   const said1 = items.filter((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").trim() && it.q == null && !it.choice && !/\n|\\n/.test(it.text) && [...it.text].length <= 24).length + strokes.filter((it) => it.label).length;

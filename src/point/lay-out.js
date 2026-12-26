@@ -146,6 +146,8 @@ function sort(items, { blanks, rules, toScreen, areas, k, words }) {
   items.forEach((it, i) => {
     if (!isText(it) || it.fixed || it.note || it.beside != null && items[it.beside]?.text && linesOf(it).length < 3 || it.on === "axes") return;
     const at = fin(it.x) && fin(it.y) ? toScreen(it.x, it.y) : null, free = !at || areas.some((a) => inside(a, ...at, 8));
+    // The result and the question's number in one text, "15 m\n4", beside working that has the result (macOS, 2026-12-27).
+    if (data.length && !onRule(at) && linesOf(it).length === 2 && linesOf(it).every((l) => /^\s*[-−]?\d+(?:\.\d+)?\s*[a-z/²³°%℃]{0,5}\s*$/i.test(l)) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => /=/.test(l) && same(l.split("=").at(-1)) === same(linesOf(it)[0])))) return drop.add(i);
     if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks))) return texts.push(...paragraphs(it).map((lines) => ({ it, i, lines })));
     if (!data.length) return;
     // An answer the working ends with, given again by itself: "50 m" stood on the question's full stop, then alone at the page's foot.
@@ -213,6 +215,10 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
   if (data.length) items.forEach((it, i) => {
     // One dot with no name, away from the figure: a ring round "B" came with one beside "A. 5 m" (macOS, 2026-12-27).
     if (bare && it?.type === "point" && !it.text && !it.label) return done.add(i);
+    // "B" beside a ring round "B. 25 m" is the ring's own name: it stood on the option (macOS, 2026-12-27).
+    if (bare && it?.type === "point" && items.some((o) => o?.type === "circle" && /^[A-H]$/i.test(same(it.text ?? it.label)) && new RegExp(`^\\s*${same(it.text ?? it.label)}\\s*(?:[.．、:：)）]|$)`, "i").test(String(o.text ?? "")))) return done.add(i);
+    // An arrow with no words down through the lines of the question is left over from a figure drawn by hand (macOS, 2026-12-27).
+    if (bare && ["arrow", "line"].includes(it?.type) && !it.text && !it.label && !it.snapped && crossesPrint(it, toScreen, words)) return done.add(i);
     // A line named "7. (1)" over the free area underlines nothing: it ran through the graph (macOS, 2026-12-27).
     if (["underline", "line"].includes(it?.type) && !it.snapped && /^\s*(?:\d{1,2}\s*[.．、]?)?\s*(?:[(（]\s*\d{1,2}\s*[)）])?\s*$/.test(String(it.text ?? "x")) && Array.isArray(it.from)) return done.add(i);
     // An arrow whose words went to the working says nothing any more: it stood across the question (macOS, 2026-12-27).
@@ -228,6 +234,12 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
 
 // "如右图所示" of a figure that is set under the words says no side (macOS, 2026-12-27).
 const noSide = (l) => l.replace(/([见見如])\s*[左右上下](?:侧|側|方|边|邊|面)?\s*([图圖])/g, "$1$2").replace(/[图圖]\s*[见見在如]\s*[左右上下](?:侧|側|方|边|邊|面)/g, "见图").replace(/([见見])\s*[左右](?:侧|側|方|边|邊)/g, "$1图");
+
+// Does a stroke run through two or more printed lines?
+function crossesPrint(it, toScreen, words) {
+  const [a, b] = [it.from, it.to].map((p) => (Array.isArray(p) && p.every(fin) ? toScreen(...p) : null));
+  return !!a && !!b && (words ?? []).filter((l) => (l.tokens ?? []).some(([, x, y, w, h]) => Array.from({ length: 41 }, (_, n) => n / 40).some((f) => inside({ x, y, w, h }, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)))).length >= 2;
+}
 
 // Does an item's outline run through a box? A frame wholly round it counts by its edges as well.
 function through(it, toScreen, b) {

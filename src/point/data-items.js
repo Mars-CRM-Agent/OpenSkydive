@@ -4,7 +4,7 @@
 // Scale, axes, numbers and the place on the screen are the program's (chart.js, track.js, lay-out.js).
 import { mathText } from "./mathtext.js";
 
-const num = (v) => (typeof v === "number" ? (Number.isFinite(v) ? v : null) : typeof v === "string" && /^\s*[-−+]?\d+(\.\d+)?\s*[^\d\s]*\s*$/.test(v) ? Number.parseFloat(v.replace("−", "-")) : null);
+export const num = (v) => (typeof v === "number" ? (Number.isFinite(v) ? v : null) : typeof v === "string" && /^\s*[-−+]?\d+(\.\d+)?\s*[^\d\s]*\s*$/.test(v) ? Number.parseFloat(v.replace("−", "-")) : null);
 const words = (...vs) => { for (const v of vs) { if (typeof v === "string" && v.trim()) return v.trim(); if (typeof v === "number") return String(v); } return ""; };
 const list = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 const first = (o, keys) => keys.map((k) => o?.[k]).find((v) => v != null);
@@ -74,7 +74,11 @@ const way = (said) => (/上抛|上拋|竖直向上|豎直向上|上升|\b(?:upwa
 function track(o, i, first1, request = "") {
   const at = (s) => (s && typeof s === "object" ? num(first(s, ["at", "value", "position", "pos", "x", "y", "s", "h"])) : num(s));
   const stops = list(first(o, ["stops", "points", "marks", "positions", "ticks"])).map((s) => (Array.isArray(s) ? { at: num(s[0]), label: words(s[1]) } : { at: at(s), label: nought(s && typeof s === "object" ? words(s.label, s.text, s.name) : "") })).filter((s) => s.at != null);
-  const spans = list(first(o, ["spans", "segments", "ranges", "intervals"]) ?? (num(o.from) != null && num(o.to) != null && (stops.length < 2 || [o.from, o.to].every((v) => stops.some((q) => q.at === num(v)))) ? { from: o.from, to: o.to, label: o.label } : null)).map((s) => (Array.isArray(s) ? { from: num(s[0]), to: num(s[1]), label: words(s[2]) } : { from: num(first(s, ["from", "start"])), to: num(first(s, ["to", "end"])), label: words(s?.label, s?.text, s?.name) })).filter((s) => s.from != null && s.to != null && s.from !== s.to).slice(0, 6);
+  const rows = list(first(o, ["spans", "segments", "ranges", "intervals"]) ?? (num(o.from) != null && num(o.to) != null && (stops.length < 2 || [o.from, o.to].every((v) => stops.some((q) => q.at === num(v)))) ? { from: o.from, to: o.to, label: o.label } : null)).map((s) => (Array.isArray(s) ? { from: num(s[0]), to: num(s[1]), label: words(s[2]) } : { from: num(first(s, ["from", "start"])), to: num(first(s, ["to", "end"])), label: words(s?.label, s?.text, s?.name) })).filter((s) => s.from != null && s.to != null);
+  // Places without names and "t=0s", "t=1s" and "t=2s" on the stretches after them: the times are the places' (macOS, 2026-12-27).
+  const times = rows.map((s) => Number(CLOCK.exec(s.label)?.[1] ?? NaN));
+  if (stops.length > 2 && stops.every((q) => !q.label) && rows.length >= stops.length - 1 && times[0] === 0 && rows.every((s, n) => s.from === stops[n]?.at && (!n || times[n] > times[n - 1]))) for (const [n, s] of rows.splice(0).entries()) stops[n].label = s.label;
+  const spans = rows.filter((s) => s.from !== s.to).slice(0, 6);
   // A fall of one stretch "from 2 to 3" says nowhere how far it is (macOS, 2026-12-27).
   if (first1 && !stops.length && ["down", "up"].includes(DIR[String(o.dir ?? o.direction ?? "").toLowerCase()] ?? way(request)) && !unitOf(o.unit)) return { problem: `item ${i + 1} (track) needs its stops: every place named in the working, {at: its distance or height as a number, label: the time and the value}` };
   for (const s of spans) for (const v of [s.from, s.to]) if (!stops.some((q) => q.at === v)) stops.push({ at: v, label: "" });

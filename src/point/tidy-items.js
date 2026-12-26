@@ -7,6 +7,7 @@ import { graphFromValues } from "./hand-drawn.js";
 import { flatItems } from "./board-axes.js";
 import { KINDS } from "./board.js";
 import { dataItem, foldSpans } from "./data-items.js";
+import { foldAxes } from "./fold-axes.js";
 import { EXPLAIN } from "./page-mark.js";
 import { givenWords } from "./quoted.js";
 
@@ -153,7 +154,7 @@ const straight = (p) => p.length === 2 || (p.length > 2 && p.every((q) => Math.a
  */
 export function tidyItems(args, { said = "", again = false } = {}) {
   const problems = [], items = [], notes = [];
-  const list = foldSpans(flatItems(Array.isArray(args?.items) ? args.items : [])).flatMap(penItems);
+  const list = foldSpans(foldAxes(flatItems(Array.isArray(args?.items) ? args.items : []))).flatMap(penItems);
   list.forEach((raw, i) => {
     if (raw === null && list.length > 1) return; // an empty place at the end of the list says nothing
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return problems.push(`item ${i + 1} is not an object`);
