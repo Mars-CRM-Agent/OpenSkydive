@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenSkydive.Win.Shell;
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
@@ -42,6 +43,22 @@ public sealed partial class HudModel
         if (ev is not AgentEvent.Final f || sideTasks.Ended(f.RunId) is not { } id) return false;
         SideEnded?.Invoke(id, f.Ok, f.Result);
         return true;
+    }
+
+    /// <summary>Steers the run; when the scheduler (agent.concurrent) starts the words as a task of their own, the bar
+    /// says "New task", not "Steering" (the same as macOS HUDModel.submit).</summary>
+    async Task SteerOrSplitAsync(string run, string instruction, Dictionary<string, object?>? context)
+    {
+        var steering = Activity;
+        var id = await client.SteerAsync(run, instruction, context);
+        if (id is null || id == run) return;
+        dispatcher.TryEnqueue(() =>
+        {
+            if (Activity != steering) return;
+            Activity = Loc.Format("Bar_NewTask", instruction);
+            Note(Activity);
+            Notify();
+        });
     }
 }
 

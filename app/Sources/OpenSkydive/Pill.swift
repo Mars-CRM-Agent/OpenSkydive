@@ -19,10 +19,13 @@ enum Pill {
 
 extension View {
     /// A capsule label: the pill's inset and height on dark glass.
-    func pill() -> some View {
+    /// `reading`: a task row's denser fill, so its small words keep 4.5:1 over a white or patterned desktop, where the
+    /// bar's own glass alone lets the white text drop to about 1.8:1 (report osd-multitask-ui-confirm).
+    func pill(reading: Bool = false) -> some View {
         self.font(Pill.font)
             .padding(.horizontal, Pill.inset)
             .frame(height: Pill.height)
+            .background(Capsule().fill(reading ? Color(white: 0.12, opacity: 0.78) : .clear))
             .contentShape(Capsule())
             .darkGlass(in: Capsule())
     }

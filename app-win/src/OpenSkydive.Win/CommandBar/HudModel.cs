@@ -114,7 +114,7 @@ public sealed partial class HudModel : IDisposable
                 Activity = Loc.Format("Bar_Steering", instruction);
                 Note(Activity);
                 Notify();
-                if (runId is not null) _ = client.SteerAsync(runId, instruction, context);
+                if (runId is not null) _ = SteerOrSplitAsync(runId, instruction, context);
                 else pendingSteers.Add(instruction);
                 break;
             case HudMode.ContinueLast:
