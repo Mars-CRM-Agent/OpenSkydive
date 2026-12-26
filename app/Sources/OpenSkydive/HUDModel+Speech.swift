@@ -32,7 +32,8 @@ extension HUDModel {
             guard voice.generation == generation else { return } // an exit came first (HUDModel+Exit.swift)
             if let exit = verdict?.exit { exitVoice(quitApp: exit == "app"); return }
             if let on = verdict?.feedback { setVoiceFeedback(on); return }
-            submit(heard, point: point)
+            if verdict?.onlyEcho == true { listeningLanguage = String(ui: "Not for me: \(heard)"); return }
+            submit(verdict?.text ?? heard, point: point) // the service cut the computer's own words out of the take
         }
     }
 

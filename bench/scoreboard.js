@@ -29,6 +29,8 @@ export function build(dir) {
       unavailable: res.unavailable ?? null,
       passed: ran.filter((r) => r.status === "pass").length, runs: ran.length,
       skipped: res.rows.length - ran.length,
+      // A task whose setup broke never ran: it is counted as skipped above, so name it apart.
+      setupErrors: res.rows.filter((r) => r.status === "setup-error").length,
       pointerMovedBySoftware: ran.filter((r) => r.pointerMovedBySoftware).length,
       // "Came to the front": an app already in front when the task started (someone else left it there) does not count.
       frontAppTaken: ran.filter((r) => r.frontToTarget || (r.frontBefore !== r.app && (r.frontSeen ?? []).some((f) => f.app === r.app))).length,
@@ -86,5 +88,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (a < 0 || z < a) throw new Error(`${md} has no scoreboard markers`);
     writeFileSync(md, `${doc.slice(0, a + BEGIN.length)}\n${markdown(sb)}\n${doc.slice(z)}`);
   }
-  console.error(`scoreboard: ${Object.entries(sb.tools).map(([b, t]) => `${b} ${t.passed}/${t.runs}`).join(", ")}`);
+  console.error(`scoreboard: ${Object.entries(sb.tools).map(([b, t]) => `${b} ${t.passed}/${t.runs}${t.setupErrors ? ` (${t.setupErrors} setup-error: do not publish)` : ""}`).join(", ")}`);
 }

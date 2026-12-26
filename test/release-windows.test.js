@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pollScript, psq, readPoll, removeTaskScript, taskScript } from "../src/release/windows.js";
+import { defaultBaseScript, pollScript, psq, readPoll, removeTaskScript, resolveWinDir, taskScript } from "../src/release/windows.js";
 import { draftNotes, shipped } from "../src/release/plan.js";
 
 test("Windows app and helper changes count as shipped", () => {
@@ -53,11 +53,43 @@ test("removing the build task checks that it is still there", () => {
 
 test("the build host keeps only the newest version folders", async () => {
   const { pruneScript, KEEP_BUILDS } = await import("../src/release/windows.js");
-  const s = pruneScript("C:\\Users\\admin\\openskydive-release");
+  const s = pruneScript("D:\\openskydive-release");
   assert.equal(KEEP_BUILDS, 3);
-  assert.match(s, /^Get-ChildItem 'C:\\Users\\admin\\openskydive-release' -Directory/);
+  assert.match(s, /^Get-ChildItem 'D:\\openskydive-release' -Directory/);
   assert.match(s, /-match '\^\\d\+\\\.\\d\+\\\.\\d\+'/); // version folders only, never oldws or other names
   assert.match(s, /Sort-Object LastWriteTime -Descending \| Select-Object -Skip 3 \|/);
+});
+
+test("resolveWinDir prefers OPENSKYDIVE_WIN_DIR, else D:\\ when present, else %USERPROFILE%", async () => {
+  const script = defaultBaseScript();
+  assert.match(script, /Test-Path 'D:\\'/);
+  assert.match(script, /'D:\\openskydive-release'/);
+  assert.match(script, /"\$env:USERPROFILE\\openskydive-release"/);
+
+  let probed = 0;
+  const fromEnv = await resolveWinDir({
+    host: "win",
+    env: { OPENSKYDIVE_WIN_DIR: "E:\\custom-release" },
+    probe: () => { probed++; return "D:\\openskydive-release"; },
+  });
+  assert.equal(fromEnv, "E:\\custom-release");
+  assert.equal(probed, 0);
+
+  const calls = [];
+  const withD = await resolveWinDir({
+    host: "win",
+    env: {},
+    probe: (h, s) => { calls.push([h, s]); return "D:\\openskydive-release\r\n"; },
+  });
+  assert.equal(withD, "D:\\openskydive-release");
+  assert.deepEqual(calls, [["win", script]]);
+
+  const withoutD = await resolveWinDir({
+    host: "win",
+    env: {},
+    probe: () => "C:\\Users\\admin\\openskydive-release",
+  });
+  assert.equal(withoutD, "C:\\Users\\admin\\openskydive-release");
 });
 
 test("a build task that stopped without done.txt reads as stopped, not running", () => {

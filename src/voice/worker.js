@@ -1,7 +1,7 @@
 // The voice worker: a child process of the service that loads the sherpa-onnx Node addon and one local
 // model, and recognises every open stream. A crash in native code ends this process, never the service.
 // Messages from the parent (process.send, advanced serialization so audio arrives as a Float32Array):
-//   { type: "load", runtime, mode, modelConfig, vad, numThreads } -> { type: "ready" } | { type: "error", message }
+//   { type: "load", runtime, mode, modelConfig, vad, numThreads, hotwordsKey } -> { type: "ready" } | { type: "error", message }
 //   { type: "open", sid }  { type: "audio", sid, samples }  { type: "done", sid }  { type: "close", sid }
 // Results, in the shape of sherpa-onnx's own websocket server:
 //   { type: "result", sid, text, segment, is_final, is_eof }
@@ -10,25 +10,26 @@
 // is decoded whole, so the only partial is "…" while the user speaks, then is_final with the text.
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { isHotwordEcho } from "./echo.js";
 import { asrText, padShort, plainExit, vocabularyEcho } from "./asr-text.js";
 
 const SAMPLE_RATE = 16000;
 const VAD_WINDOW = 512;
-let sherpa = null, recognizer = null, mode = "online", vadConfig = null, hotwords = "", offlineConfig = null, plain = null;
+let sherpa = null, recognizer = null, mode = "online", vadConfig = null, config = null, hotwordsKey = null;
 const streams = new Map();
 
 function send(msg) { process.send?.(msg); }
 
-function load({ runtime, mode: m = "online", modelConfig, vad, numThreads = 2 }) {
+function load({ runtime, mode: m = "online", modelConfig, vad, numThreads = 2, hotwordsKey: hk = null }) {
   const require = createRequire(join(runtime, "node_modules", "openskydive-voice.cjs"));
   sherpa = require("sherpa-onnx-node");
   mode = m;
-  hotwords = modelConfig?.qwen3Asr?.hotwords ?? "";
   const common = { featConfig: { sampleRate: SAMPLE_RATE, featureDim: 80 }, modelConfig: { ...modelConfig, numThreads, provider: "cpu", debug: 0 },
     decodingMethod: "greedy_search" };
   if (mode === "offline") {
-    offlineConfig = common;
     recognizer = new sherpa.OfflineRecognizer(common);
+    config = common;
+    hotwordsKey = hk;
     // An utterance ends after 0.5 s of silence; a long one is cut at 20 s so its text does not wait.
     vadConfig = { sileroVad: { model: vad, threshold: 0.5, minSilenceDuration: 0.5, minSpeechDuration: 0.25, maxSpeechDuration: 20, windowSize: VAD_WINDOW },
       sampleRate: SAMPLE_RATE, numThreads: 1, provider: "cpu", debug: 0 };
@@ -61,31 +62,42 @@ function stepOnline(sid, s, eof = false) {
 
 // MARK: offline
 
-function decodeWith(rec, samples) {
+function decode(samples, rec = recognizer) {
   const stream = rec.createStream();
   stream.acceptWaveform({ samples: padShort(samples, SAMPLE_RATE), sampleRate: SAMPLE_RATE }); // asr-text.js
   rec.decode(stream);
   return asrText(rec.getResult(stream).text);
 }
 
-function plainRecognizer() {
-  if (!plain) {
-    const config = structuredClone(offlineConfig);
-    for (const m of Object.values(config.modelConfig)) if (m && typeof m === "object" && "hotwords" in m) m.hotwords = "";
-    plain = new sherpa.OfflineRecognizer(config);
+// A text that is the hotword prompt itself (echo.js) is decoded once more by a recognizer loaded without hotwords
+// (Qwen3-ASR keeps its prompt through setConfig, so a second one is built for that utterance and then dropped);
+// when that gives the prompt again, or fails, the utterance gives no text, so the list never reaches the agent.
+// A cut or misspelled list (asr-text.js vocabularyEcho) counts too: a short "退出" came back as one.
+const isEcho = (text, words) => isHotwordEcho(text, words) || vocabularyEcho(text, words);
+
+function withoutEcho(samples, text) {
+  const words = hotwordsKey ? config.modelConfig[hotwordsKey]?.hotwords : "";
+  if (!words || !isEcho(text, words)) return text;
+  let again = "";
+  const t0 = Date.now();
+  try {
+    const { hotwords: _, ...plain } = config.modelConfig[hotwordsKey];
+    const bare = new sherpa.OfflineRecognizer({ ...config, modelConfig: { ...config.modelConfig, [hotwordsKey]: plain } });
+    again = decode(samples, bare);
+  } catch (e) {
+    process.stderr.write(`voice: hotword echo decode without hotwords failed: ${e.message}\n`);
   }
-  return plain;
+  // Said alone, "退出" came back without hotwords as "跪出" (test Mac, 2026-12-25): plainExit reads it as the exit word.
+  const kept = isEcho(again, words) ? "" : plainExit(again);
+  process.stderr.write(`voice: hotword echo (${[...text].length} chars) decoded again without hotwords in ${Date.now() - t0} ms: ${kept ? `${[...kept].length} chars` : again ? "the list again, no text" : "no text"}\n`);
+  return kept;
 }
 
 function decodeSegments(sid, s) {
   while (!s.vad.isEmpty()) {
     const seg = s.vad.front();
     s.vad.pop();
-    let text = decodeWith(recognizer, seg.samples);
-    // The vocabulary instead of the words (asr-text.js): a short take is decoded once more by the model without the
-    // vocabulary, loaded on first need (about 1.4 s; Qwen3-ASR takes no per-stream hotwords). Said alone, "退出" came
-    // back from it as "跪出" where the vocabulary echoed every time (test Mac, 2026-12-25).
-    if (vocabularyEcho(text, hotwords)) text = seg.samples.length < SAMPLE_RATE * 1.5 && hotwords ? plainExit(decodeWith(plainRecognizer(), seg.samples)) : "";
+    const text = withoutEcho(seg.samples, decode(seg.samples));
     if (text) { result(sid, s, text, true); s.segment += 1; }
     s.speaking = false;
   }

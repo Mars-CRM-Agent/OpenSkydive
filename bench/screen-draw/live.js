@@ -64,7 +64,7 @@ async function take(name, rep) {
   const rec = record ? host.recorder(join(out, `${tag}.${process.platform === "win32" ? "mp4" : "mov"}`)) : null;
   if (rec) await sleep(1500);
   const offset = statSync(LOG).size, started = Date.now();
-  const quit = host.launch({ app, port, clip: c.file, stateDir });
+  const quit = host.launch({ app, port, clip: c.file, stateDir, speechWav: join(out, `${tag}-speech.wav`) });
   let ls = [], shot = null, opened = new Set(), polls = 0;
   while (Date.now() - started < 120000) {
     await sleep(400);

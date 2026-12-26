@@ -20,7 +20,10 @@ final class HUDModel: ObservableObject {
     @Published var offersPermissions = false
     /// A task refused in a browser that is off (issue #65): the card offers to turn it on, after a confirmation.
     @Published var offersBrowser: String?
+    /// System speech heard sound but produced no text (issue #136): the card offers Settings > Voice in one press.
+    @Published var offersVoiceSettings = false
     var openPermissions: (() -> Void)?
+    var openVoiceSettings: (() -> Void)?
     @Published var isListening = false
     @Published var text = ""
     @Published var levels: [CGFloat] = Array(repeating: 0.12, count: 5)
@@ -177,6 +180,7 @@ final class HUDModel: ObservableObject {
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
+        offersVoiceSettings = false
         phase = .idle
         activity = ""
         outputOpen = false
@@ -188,6 +192,7 @@ final class HUDModel: ObservableObject {
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
+        offersVoiceSettings = false
         activity = line
         transcript = [line]
         outputOpen = false
@@ -204,6 +209,7 @@ final class HUDModel: ObservableObject {
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
+        offersVoiceSettings = false
         phase = .running
         runID = nil
         activity = line

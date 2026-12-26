@@ -109,6 +109,7 @@ final class HUDController {
             }
         }
         model.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
+        model.openVoiceSettings = { [weak self] in SettingsView.request(.voice); self?.onOpenSettings?() }
         CreditsWatch.shared.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
         model.onRunStarted = { [weak self] in self?.collapse() }
         model.onSteered = { [weak self] in self?.collapse() }
@@ -189,6 +190,9 @@ final class HUDController {
     /// The voice key works anywhere: a tap opens the bar and starts voice mode (it stays on until
     /// stopped), or ends it and sends the take in progress; a hold talks until the key is released.
     /// While the bar's task runs, a tap is the Stop button: it stops the task and voice mode; a hold still steers it.
+    /// What a tap of the voice key does (ScriptedVoiceTaps).
+    func tapVoiceKey() { voiceKey.onTap() }
+
     func watchVoiceKey(_ key: VoiceKey) {
         voiceKey.onTap = { [weak self] in
             guard let self else { return }

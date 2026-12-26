@@ -131,11 +131,13 @@ public sealed partial class HudModel
             {
                 await prev;
                 await settled();
-                var verdict = await client.IntentAsync(heard, rewrite: true, vocabulary: vocabulary, timeoutSeconds: 3, ptt: true);
+                var verdict = await client.IntentAsync(heard, rewrite: true, vocabulary: vocabulary, timeoutSeconds: 3, spoken: spoken, ptt: true);
                 dispatcher.TryEnqueue(() =>
                 {
                     if (HandledExit(generation, verdict)) return;
-                    if (verdict?.Feedback is bool on) SetVoiceFeedback(on); else Submit(verdict?.Text ?? heard, point);
+                    if (verdict?.Feedback is bool on) SetVoiceFeedback(on);
+                    else if (verdict is { Instruction: false, By: "echo" }) { ListeningStatus = Loc.Format("Voice_NotForMe", heard); Notify(); }
+                    else Submit(verdict?.Text ?? heard, point);
                 });
             });
             return;
@@ -183,7 +185,7 @@ public sealed partial class HudModel
     /// <summary>Opens where <see cref="VoiceFix"/> is fixed: Windows privacy or sound settings, or Settings &gt; Voice for X-ASR.</summary>
     public void FixVoice()
     {
-        if (VoiceFix == SpeechTrouble.NoRecognizer) { VoiceMenuCard.RequestVoicePane(); OpenSettings?.Invoke(); }
+        if (VoiceFix is SpeechTrouble.NoRecognizer or SpeechTrouble.NoWords) { VoiceMenuCard.RequestVoicePane(); OpenSettings?.Invoke(); }
         else SpeechTroubles.OpenWindowsSettings(VoiceFix);
     }
 

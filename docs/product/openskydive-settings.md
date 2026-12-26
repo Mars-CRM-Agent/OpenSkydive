@@ -61,6 +61,14 @@ Settings (`openskydive://settings`) or by telling the command bar directly:
   also moves it and the place is kept; once locked, dragging does not move it. Settings → General has the
   "Lock position" switch and the "Reset to center" button.
 
+## Version and updates
+<!-- keywords: 版本,版本号,版本號,更新,升级,升級,检查更新,檢查更新,最新版,version,update,upgrade,latest,check for updates,release -->
+
+- **Which version is running:** ask the command bar ("你的版本号是多少", "what version are you"): it answers at once.
+  Settings shows it too.
+- **Is there a newer one:** press **Check for Updates… (检查更新… / 檢查更新…)** in Settings, or in the menu bar
+  (macOS) or tray icon (Windows) menu. The command bar itself does not know whether a newer version is out.
+
 ## Is OpenSkydive free? Plans, credits and top-ups
 <!-- keywords: 免费,免費,收费,收費,付费,付費,要钱,要錢,不是免费,不是免費,价格,價格,多少钱,多少錢,套餐,方案,充值,儲值,额度,額度,积分,點數,试用,試用,本地模型,托管模型,託管模型,订阅,訂閱,free,is it free,price,pricing,cost,plan,plans,credits,top up,top-up,trial,hosted model,local model,subscription,quota,limit -->
 
