@@ -29,9 +29,27 @@ public sealed partial class HudWindow
         if (AppPrefs.Shared.BarLocked || flight.IsFlying) return false;
         var pos = window.AppWindow.Position;
         dragOrigin = (pos.X, pos.Y);
-        if (backdrop.BeginGlassDrag(press, scaleHost.XamlRoot?.RasterizationScale ?? 1)) return false;
-        if (!HudWin32.GetCursorPos(out dragFrom)) return false;
+        var scale = scaleHost.XamlRoot?.RasterizationScale ?? 1;
+        if (backdrop.BeginGlassDrag(press, scale)) return false;
+        if (!HudWin32.GetCursorPos(out var now)) return false;
+        dragFrom = PressOnScreen(press, scale, now);
         return dragOn = true;
+    }
+
+    /// <summary>
+    /// Where the press happened, on screen. WinUI raises the press late, after a flick has already moved on, and a drag
+    /// measured from the cursor then fell short by that first step (ROG run b15, 150% with liquid glass off: -240,48 of
+    /// -300,60). A point outside the window is not the press's, so the cursor is the better start then.
+    /// </summary>
+    HudWin32.POINT PressOnScreen(Windows.Foundation.Point press, double scale, HudWin32.POINT now)
+    {
+        var p = default(HudWin32.POINT);
+        if (!HudWin32.ClientToScreen(hwnd, ref p)) return now;
+        p.X += (int)Math.Round(press.X * scale);
+        p.Y += (int)Math.Round(press.Y * scale);
+        var size = window.AppWindow.Size;
+        var inside = p.X >= dragOrigin.X && p.X < dragOrigin.X + size.Width && p.Y >= dragOrigin.Y && p.Y < dragOrigin.Y + size.Height;
+        return inside ? p : now;
     }
 
     void GlassDragEnded()

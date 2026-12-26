@@ -36,7 +36,6 @@ sealed class GlassDrag
     [DllImport("user32.dll")] static extern bool GetWindowRect(nint hwnd, out HudWin32.RECT rect);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
-    [DllImport("user32.dll")] static extern bool ClientToScreen(nint hwnd, ref HudWin32.POINT point);
     [DllImport("user32.dll")] static extern int GetMessageTime();
     [DllImport("user32.dll")] static extern bool PeekMessage(out Msg msg, nint hwnd, uint min, uint max, uint remove);
 
@@ -88,7 +87,7 @@ sealed class GlassDrag
         if (active) return;
         if (!HudWin32.GetCursorPos(out var now) || !GetWindowRect(hwnd, out var rect)) return;
         startCursor = default;
-        ClientToScreen(hwnd, ref startCursor);
+        HudWin32.ClientToScreen(hwnd, ref startCursor);
         startCursor.X += (int)Math.Round(press.X * rasterScale);
         startCursor.Y += (int)Math.Round(press.Y * rasterScale);
         // A press is on this window; a position outside it is not the press's, so the cursor is the better start.

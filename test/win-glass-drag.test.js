@@ -81,7 +81,10 @@ test("HudBackdrop keeps the drag mask current at rest and routes drags", () => {
   // The bar keeps main's drag (lock, flight, settle) and hands the move to the glass from the press (#161, #177).
   const drag = win("CommandBar/HudWindow.Drag.cs");
   const start = between(drag, "bool StartDrag(", "void GlassDragEnded(");
-  assert.match(start, /BarLocked \|\| flight\.IsFlying\) return false;[\s\S]*dragOrigin = [\s\S]*if \(backdrop\.BeginGlassDrag\(press, scaleHost\.XamlRoot\?\.RasterizationScale \?\? 1\)\) return false;/);
+  assert.match(start, /BarLocked \|\| flight\.IsFlying\) return false;[\s\S]*dragOrigin = [\s\S]*var scale = scaleHost\.XamlRoot\?\.RasterizationScale \?\? 1;\s*if \(backdrop\.BeginGlassDrag\(press, scale\)\) return false;[\s\S]*dragFrom = PressOnScreen\(press, scale, now\);/,
+    "without liquid glass the drag is measured from the press too (ROG run b15, 150%: -240,48 of -300,60)");
+  const onScreen = between(drag, "HudWin32.POINT PressOnScreen(", "void GlassDragEnded(");
+  assert.match(onScreen, /HudWin32\.ClientToScreen\(hwnd, ref p\)[\s\S]*press\.X \* scale[\s\S]*return inside \? p : now;/);
   assert.match(drag, /backdrop\.DragEnded \+= GlassDragEnded;/);
   assert.match(between(drag, "void GlassDragEnded(", "void FollowDrag("), /Settle\(\);/);
   assert.match(win("CommandBar/HudView.cs"), /BarDragStarting\?\.Invoke\(e\.GetCurrentPoint\(null\)\.Position\)/);
