@@ -64,12 +64,25 @@ function takenGrid(look, blocks) {
 // Where a stroke runs: a closed box takes its edge, not its inside, but words inside a box would read as its content.
 const strokeBox = (p) => { const b = bounds(p.pts), k = p.width + 4; return { x: b.x - k, y: b.y - k, w: b.w + 2 * k, h: b.h + 2 * k }; };
 
+const around = (a, b) => { const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }; };
 const mid = (r) => r.y + r.h / 2;
+// Do two boxes share a good part of their height, so that one reads as on the line of the other?
+const level = (a, b) => Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.3 * Math.min(a.h, b.h);
 const meetsX = (r, by) => r.x < by.x + by.w && r.x + r.w > by.x;
 // The printed lines a mark is on (an underline lies below its own) and their span with it.
 function lineOf(by, rows) {
   const own = rows.filter((r) => meetsX(r, by) && mid(r) < by.y + by.h && by.y - mid(r) < r.h * 1.3), on = [by, ...own];
   return { own, y0: Math.min(...on.map((r) => r.y)), y1: Math.max(...on.map((r) => r.y + r.h)) };
+}
+
+// The printed line an arrow's tip is at. The arrow stands beside its line, so words by the arrow alone were set level with
+// the next line, as if about that one (macOS, 2026-12-26).
+function pointedAt(item, paths, items, rows, k) {
+  const tip = items[item]?.type === "arrow" ? paths.find((p) => p.item === item)?.pts.at(-1) : null;
+  if (!tip) return null;
+  const off = (r) => gap(r, { x: tip[0], y: tip[1], w: 0, h: 0 });
+  const row = rows.reduce((a, r) => (off(r) <= 14 * k && (!a || off(r) < off(a)) ? r : a), null);
+  return row && { own: [row], y0: row.y, y1: row.y + row.h };
 }
 
 /**
@@ -81,12 +94,12 @@ function apart(box, by, rows, { own, y0, y1 }, k) {
   if (own.length && Math.min(box.y + box.h, y1) - Math.max(box.y, y0) > 0.4 * Math.min(box.h, y1 - y0)) return gap(box, by) / 2 + (box.x < by.x ? 60 * k : 0);
   const others = rows.filter((r) => !own.includes(r));
   const between = others.some((r) => meetsX(r, by) && (box.y + box.h / 2 >= y1 ? mid(r) > y1 && mid(r) < box.y : mid(r) < y0 && mid(r) > box.y + box.h));
-  const other = others.some((r) => mid(r) > box.y && mid(r) < box.y + box.h && gap(box, r) < 80 * k);
+  const other = others.some((r) => level(r, box) && gap(box, r) < 80 * k);
   return gap(box, by) + (between ? 350 * k : other ? 150 * k : 0);
 }
 
 // Is a note level with another printed line, and not with its own?
-const astray = (b, rows, { own, y0, y1 }) => own.length > 0 && !(b.y < y1 && b.y + b.h > y0) && rows.some((r) => !own.includes(r) && mid(r) > b.y && mid(r) < b.y + b.h);
+const astray = (b, rows, { own, y0, y1 }) => own.length > 0 && !(b.y < y1 && b.y + b.h > y0) && rows.some((r) => !own.includes(r) && level(r, b));
 
 const FAR = 120; // points from its mark at which words no longer read as belonging to it
 // How far a box is from a mark and the printed line it is on: the end of a long marked line is beside the mark.
@@ -121,16 +134,29 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     if (t.seated || t.label) continue;
     const b = boxes.find((x) => x.item === t.item), it = items[t.item] ?? {};
     if (!b) continue;
-    const only = marks.length === 1 && it.note ? marks[0] : null, by = boxes.find((x) => x.item === it.beside) ?? boxes.find((x) => x.item === only) ?? b;
-    const rows = print ?? [], line = lineOf(by, rows), must = it.free || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t);
+    const only = marks.length === 1 && it.note ? marks[0] : null, mark = boxes.find((x) => x.item === it.beside) ?? boxes.find((x) => x.item === only) ?? b;
+    const rows = print ?? [], aimed = pointedAt(mark.item, paths, items, rows, k), line = aimed ?? lineOf(mark, rows), by = aimed ? around(mark, aimed.own[0]) : mark, must = it.free || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t);
     // Written on free paper, but far past the end of the one marked line (macOS, 2026-12-26), or level with another line and
     // read as a word on that one (Windows, 2026-12-26): nearer if there is room.
-    const stray = !must && only != null && by !== b && astray(b, rows, line), loose = stray || (!must && only != null && by !== b && fromLine(b, by, line.own) > FAR * k);
+    const stray = !must && only != null && mark !== b && astray(b, rows, line), loose = stray || (!must && only != null && mark !== b && fromLine(b, by, line.own) > FAR * k);
     const others = [...paths.filter((p) => p.item !== t.item).map(strokeBox), ...texts.filter((o) => o !== t && !(items[o.item]?.free && !out.placed.includes(o.item + 1))).map((o) => bounds(textCorners(o))),
       ...(t.off ? [t.off] : []), ...(look.own ?? []).map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
     if (!must && !loose) { slide(look, t, b, others, area, k); continue; }
     const grid = takenGrid(look, others);
+    // Near its mark, in the window, not as a column of single words, and not where its colour is lost (white working
+    // stays beside the page, never on it).
+    const weigh = (box, lines, inside) => apart(box, by, rows, line, k) + (contrast(t.color, bgAt(look, box.x + box.w / 2, box.y + box.h / 2)) < LOST ? 2000 * k : 0) + (across(look, box) ? 200 * k : 0) + (inside ? 0 : 400 * k) + Math.max(0, lines.length - 6) * t.size;
     let best = null;
+    // A short note first at the ends of the marked line: the free areas are cut without regard to it, and none began there.
+    if (it.note && t.lines.length === 1 && line.own.length) {
+      const all = [mark, ...line.own], x0 = Math.min(...all.map((o) => o.x)), x1 = Math.max(...all.map((o) => o.x + o.w)), y = (line.y0 + line.y1 - b.h) / 2;
+      for (const x of [x1 + 10 * k, x0 - b.w - 10 * k]) {
+        const box = { x, y, w: b.w, h: b.h }, cost = weigh(box, t.lines, true);
+        if (area && (x < area.x0 + pad || x + b.w > area.x1 - pad || y < area.y0 || y + b.h > area.y1)) continue;
+        if (printShare(look, box, t) > 0 || others.some((o) => gap(box, o) === 0) || (best && best.cost <= cost)) continue;
+        best = { cost, ...box, size: t.size, lines: t.lines };
+      }
+    }
     for (const f of [1, 0.9, 0.8]) {
       const size = r1(Math.max(t.size * f, Math.min(t.size, 14 * k))), need = { w: (4 * size) / s, h: (1.5 * size + 2 * pad) / s };
       for (const a0 of emptyAreas(grid, { max: 24, minW: need.w, minH: need.h })) {
@@ -142,9 +168,7 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
         const lines = wrapLines(t.lines, size, room), w = Math.max(...lines.map((l) => textWidth(l, size))), h = lines.length * size * LINE;
         if (h > a.h - 2 * pad || lines.length > 16 || w > a.w - pad) continue;
         const x = Math.min(Math.max(by.x, a.x + pad), a.x + a.w - w - pad), y = Math.min(Math.max(line.y0, a.y + pad), a.y + a.h - h - pad), box = { x, y, w, h };
-        // Near its mark, in the window, not as a column of single words, and not where its colour is lost (white working
-        // stays beside the page, never on it).
-        const cost = apart(box, by, rows, line, k) + (contrast(t.color, bgAt(look, x + w / 2, y + h / 2)) < LOST ? 2000 * k : 0) + (across(look, box) ? 200 * k : 0) + (inside ? 0 : 400 * k) + Math.max(0, lines.length - 6) * size;
+        const cost = weigh(box, lines, inside);
         if (!best || cost < best.cost) best = { cost, x, y, w, h, size, lines };
       }
       if (best) break;

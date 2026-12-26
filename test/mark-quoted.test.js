@@ -159,8 +159,16 @@ test("a note written far past the end of the marked line comes back to it; one b
   // No room by the line itself: an analysis is not moved beside other lines, where it would read as about those.
   const long = "旧胶水要先刮干净不然新胶水粘不牢刮的时候顺着木纹走动作轻一点别伤到榫头涂胶以后夹一夜", text = "这一句说明旧胶水不清掉，新胶水就粘不牢";
   const short = [180, 210, 240, 270, 300, 330, 360].map((y) => ["下一步", 20, y]);
-  const kept = (await draw([{ type: "underline", text: long }, { type: "text", text, x: 300, y: 330, size: 16 }], "在屏幕上标注旧胶水要先刮干净那句话并分析", [[long, 20, 130], ...short])).texts[0];
+  const kept = (await draw([{ type: "underline", text: long }, { type: "text", text, x: 300, y: 330, size: 16 }], "在屏幕上标注旧胶水要先刮干净那句话并分析", [[long, 20, 130], ["另一栏里的字也占着这一行", 740, 130], ...short])).texts[0];
   assert.ok(kept.y > 290, JSON.stringify([kept.x, kept.y]));
+});
+
+test("a note beside an arrow stands by the line the arrow points at, not level with the next one", async () => {
+  const rest = "刮的时候顺着木纹走动作轻一点", page = [["先把椅子倒过来放在毯子上", 200, 100], ["旧胶水要先刮干净" + rest, 200, 130], ["涂胶以后用夹子固定一夜", 200, 160], ["先把椅子倒过来放在毯子上用手检查每一处接口松动的地方贴上胶带", 200, 200]];
+  const { texts, paths } = await draw([{ type: "arrow", text: "旧胶水要先刮干净", from: [100, 140], to: [190, 140] }, { type: "text", text: "这里要注意", x: 330, y: 132 }], "在屏幕上给旧胶水要先刮干净那句话旁边标注几个字，这里要注意。", page);
+  const n = texts[0], mid = n.y + n.size * 0.65;
+  assert.equal(paths.length, 2);
+  assert.ok(mid > 128 && mid < 150 && (n.x >= 200 + 22 * 16 || n.x + 5 * n.size < 200), JSON.stringify([n.x, n.y]));
 });
 
 test("the label of the only mark is a note, off the print like one", () => {
