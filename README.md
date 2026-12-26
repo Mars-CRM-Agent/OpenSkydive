@@ -177,7 +177,7 @@ caption, while your real pointer stays where it is.
 
 ### When it looks at your whole screen
 
-Only things you start take a picture of a whole screen:
+A picture of a whole screen is taken only by things you start, or when an agent you connected takes one itself:
 
 - **A task or call you give by voice**: one picture of your main screen when the task starts, and another each time a
   different app comes to the front during it. It is held in memory, goes only to the model that runs the task, and is
@@ -186,12 +186,13 @@ Only things you start take a picture of a whole screen:
   it. It goes only to the model or agent that runs the task, and stays in that conversation for your follow-up
   questions. The temporary file is deleted right after use.
 - **Point shots** ("mark this", then point): a picture of the screen under your pointer, saved in your
-  [Points folder](docs/point-shots.md) and sent on when you ask. These pictures are painted the same way first.
+  [Points folder](docs/point-shots.md) and sent on when you ask. These pictures are painted the same way first. An agent you connected over MCP can also take
+  one itself.
 
 In all three, password manager windows are painted black first; if that cannot be done, no picture is sent. **A
 password manager's panel inside a browser is part of the browser window: it is not recognised and not painted black,
 so close it before you use a voice task or marking.** These pictures are not kept in run records, and with no
-task running and marking off, nothing is captured. Every task, typed or spoken, also starts with the names of the
+task running, marking off and no agent taking one itself, nothing is captured. Every task, typed or spoken, also starts with the names of the
 running apps and the titles and places of the windows on screen (a password manager without its title). Details:
 [docs/screen-context.md](docs/screen-context.md).
 
