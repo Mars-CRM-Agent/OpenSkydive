@@ -92,3 +92,15 @@ test("Windows: a window is maximized and put back by asking it, and only what is
   const back = async (done) => undoChanges([{ kind: "full", key: "win+up", app: orca }], { os: "win32", pressKey: async () => assert.fail("no key"), maximize: async (a, on) => a === orca && on === false && done });
   assert.equal((await back(true)).length, 1); assert.deepEqual(await back(false), [], "said only when it is back");
 });
+
+test("an app full on another Space is gone to before it leaves full screen, and is never called out of it unseen", async () => {
+  const [orca] = APPS(), change = [{ kind: "full", key: "ctrl+cmd+f", app: orca }];
+  const mac = ({ seen = false, shows = true, full = true }) => {
+    const did = [], s = () => ({ running: true, windows: seen ? 1 : 0, full: seen && full });
+    return { did, deps: { os: "darwin", state: async () => s(), showApp: async () => { did.push("show"); seen ||= shows; return { ok: shows }; }, leave: async () => { if (!s().full) return false; did.push("leave"); full = false; return true; } } };
+  };
+  const away = mac({}); assert.match((await undoChanges(change, away.deps))[0], /is out of full screen/); assert.deepEqual(away.did, ["show", "leave"]);
+  const here = mac({ seen: true }); await undoChanges(change, here.deps); assert.deepEqual(here.did, ["leave"], "no switch when its window is here");
+  assert.deepEqual(await undoChanges(change, mac({ shows: false }).deps), [], "not reached: nothing is claimed");
+  const plain = mac({ seen: true, full: false }); assert.match((await undoChanges(change, plain.deps))[0], /is not in full screen/); assert.deepEqual(plain.did, []);
+});

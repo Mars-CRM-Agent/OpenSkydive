@@ -48,8 +48,11 @@ export async function undoChanges(changes, { os = process.platform, resizeBar, p
       if (c.kind === "bar") { await resizeBar({ change: c.change === "larger" ? "smaller" : "larger", steps: c.steps }); done.push("the command bar has its earlier size"); }
       else if (c.kind === "full" && os === "darwin") {
         // Read first: the key is a toggle, so pressing it on an app already out of full screen would do it again.
-        if (await leave(c.app.id)) done.push(`${c.app.name} (${c.app.id}) is out of full screen`);
-        else if (!(await state(c.app.id)).full) done.push(`${c.app.name} (${c.app.id}) is not in full screen`);
+        // A window on another Space is not in the app's window list, so it reads as not full: go to the app, then leave.
+        let out = await leave(c.app.id), s = out ? null : await state(c.app.id);
+        if (s?.running && !s.full && !s.windows && (await showApp(c.app)).ok) { out = await leave(c.app.id); s = await state(c.app.id); }
+        if (out) done.push(`${c.app.name} (${c.app.id}) is out of full screen`);
+        else if (s.windows && !s.full) done.push(`${c.app.name} (${c.app.id}) is not in full screen`);
       } else if (c.kind === "full") {
         if (chord(c.key) !== "cmd+up") await pressKey(c.app.id, c.key); else if (!(await maximize(c.app, false))) continue;
         done.push(`${c.app.name} (${c.app.id}) is out of full screen`);
