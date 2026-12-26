@@ -22,7 +22,7 @@ const carries = (text, user) => { const u = unitsOf(user), t = new Set(unitsOf(t
 export function score(dir) {
   const events = readFileSync(join(dir, "proxy.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
   const speech = (() => { try { return readFileSync(join(dir, "speech.log"), "utf8").split("\n"); } catch { return []; } })();
-  const stops = speech.filter((l) => / stop barge-in /.test(l)).map((l) => Date.parse(l.split(" ")[0]));
+  const stops = speech.filter((l) => / stop barge-in /.test(l)).map((l) => Date.parse(l.split(" ")[0].replace(/(\.\d{3})\d+/, "$1")));
   const trials = [];
   let cur = null;
   for (const e of events) {

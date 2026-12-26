@@ -29,7 +29,9 @@ const clips = JSON.parse(readFileSync(join(clipsDir, "clips.json"), "utf8"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(out, { recursive: true });
 
+setTimeout(() => { console.error("run.js: time limit reached"); process.exit(3); }, Number(arg("limit-min", 40)) * 60000).unref();
 const children = [];
+process.on("exit", () => { for (const p of children) p.kill(); }); // a failure never leaves the service or proxy behind
 function child(cmd, args, opts) { const p = spawn(cmd, args, { stdio: "inherit", ...opts }); children.push(p); return p; }
 async function up(url, ms = 30000) {
   for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(300)) { try { if ((await fetch(url)).ok) return; } catch { /* not yet */ } }
@@ -44,12 +46,13 @@ await up(`http://127.0.0.1:${ports.service}/health`);
 child(process.execPath, [join(here, "proxy.js"), "--port", String(ports.proxy), "--upstream", `http://127.0.0.1:${ports.service}`, "--log", join(out, "proxy.jsonl")]);
 await up(`http://127.0.0.1:${ports.proxy}/health`);
 
-const speaker = host.userSpeaker();
-const stopRecording = host.record(host.micIndex(), join(out, "mic.wav"));
 const plan = trials({ sets, reps, volumes });
-writeFileSync(join(out, "plan.json"), JSON.stringify({ engine, devices, sets, reps, volumes, userGain, service, app, plan }, null, 2));
+let stopRecording = async () => {}, pid = null;
 try {
-  let pid = null, volume = null;
+  const speaker = host.userSpeaker();
+  stopRecording = host.record(host.micIndex(), join(out, "mic.wav"));
+  writeFileSync(join(out, "plan.json"), JSON.stringify({ engine, devices, sets, reps, volumes, userGain, service, app, plan }, null, 2));
+  let volume = null;
   for (const t of plan) {
     if (t.volume !== volume) {
       if (pid) { host.stopApp(pid); await sleep(1500); }
@@ -66,8 +69,8 @@ try {
     } else await sleep(ms);
     await sleep(t.settle ?? 7000);
   }
-  if (pid) host.stopApp(pid);
 } finally {
+  if (pid) host.stopApp(pid);
   await post("/__echo/mark", { end: true }).catch(() => {});
   await stopRecording();
   for (const p of children) p.kill();

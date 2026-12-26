@@ -1,14 +1,12 @@
 // What run.js needs from a Mac: the app started in voice mode against the bench's proxy, the user's words played on a
 // second speaker (not the one the computer's voice uses, so echo cancellation never has them as reference), and the
 // room microphone recorded for the record. Devices are found by name in ffmpeg's lists.
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 
 const FFMPEG = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"].find((f) => { try { execFileSync(f, ["-version"]); return true; } catch { return false; } }) ?? "ffmpeg";
 
-function listed(args) {
-  try { execFileSync(FFMPEG, ["-hide_banner", ...args], { stdio: ["ignore", "pipe", "pipe"] }); } catch (e) { return String(e.stderr ?? ""); }
-  return "";
-}
+// ffmpeg prints device lists on stderr, whether it exits 0 (audiotoolbox) or not (avfoundation).
+const listed = (args) => String(spawnSync(FFMPEG, ["-hide_banner", ...args], { encoding: "utf8" }).stderr ?? "");
 
 /** Index of a CoreAudio output device by name for ffmpeg's audiotoolbox muxer. */
 export function outputIndex(name) {
