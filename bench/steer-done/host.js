@@ -4,21 +4,24 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { leftovers, closeEach } from "./leftovers.js";
 
 const osa = (...lines) => execFileSync("osascript", lines.flatMap((l) => ["-e", l]), { encoding: "utf8" }).trim();
 // UTF-8 out: the console code page (GBK on a Chinese Windows) would garble Chinese document text.
 const ps = (script) => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `[Console]::OutputEncoding=[Text.Encoding]::UTF8;${script}`], { encoding: "utf8" }).trim();
 const put = (path, text) => execFileSync(process.execPath, ["-e", "require('fs').writeFileSync(process.argv[1], process.argv[2])", path, text]);
 
+const made = leftovers("TextEdit", "com~apple~TextEdit");
 const mac = {
   app: "TextEdit",
   open(dir, name, text) {
+    made.mark();
     put(`${dir}/${name}.txt`, text);
-    try { osa(`tell application "TextEdit" to close (every document whose name is "${name}.txt") saving no`); } catch {}
+    try { osa(closeEach("TextEdit", `name is "${name}.txt"`)); } catch {}
     execFileSync("open", ["-g", "-a", "TextEdit", `${dir}/${name}.txt`]);
   },
   text(name) { try { return osa(`tell application "TextEdit" to get text of document "${name}.txt"`); } catch { return null; } },
-  close() { try { osa('tell application "TextEdit" to close (every document whose name starts with "steer-") saving no'); } catch {} },
+  close() { try { osa(closeEach("TextEdit", 'name starts with "steer-"')); } catch {} made.close(); },
 };
 
 // Word on Windows, driven through COM. Notepad does not fit: Windows 11 Notepad puts every file in tabs of whatever
