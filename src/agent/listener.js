@@ -121,6 +121,7 @@ export class Listener {
   // Runs one tool call against the run manager; returns what the model is told.
   async dispatch(name, args) {
     const runs = this.runs;
+    if (runs.rt?.consent?.pending) return "Nothing done: the user is answering a payment question."; // audio.js passes the words on
     try {
       const a = runs.active;
       const running = a && !a.result;

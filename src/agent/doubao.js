@@ -22,7 +22,7 @@ import { resolveApiKey } from "../config.js";
 import { cuePcm } from "./doubao-cue.js";
 import { asksAboutSelf } from "./identity.js";
 import { VIDEO_NOTE } from "./realtime.js";
-import { VOICE_NOTE } from "./voiceout.js";
+import { VOICE_NOTE, spokenBase } from "./voiceout.js";
 import { paceNote, realtimeSpeaker } from "./voiceconf.js";
 
 const URL_BASE = "wss://openspeech.bytedance.com/api/v3/realtime";
@@ -75,10 +75,13 @@ export class DoubaoBrain {
     Object.assign(this.usage, { turns: this.usage.turns + 1, visionMs: this.usage.visionMs + (d.vision_duration_ms ?? 0), audioMs: this.usage.audioMs + (d.audio_duration_ms ?? 0) });
   }
 
+  // The session declares frame_format JPEG (connect), and the gateway takes only frames in that format.
+  acceptsFrame(mimeType) { return /jpe?g/i.test(mimeType ?? ""); }
+
   // One video frame (base64) into the open session; false when there is none, the frame is not JPEG, or
   // it comes sooner than 500 ms after the last one.
   sendFrame(data, mimeType = "image/png") {
-    if (!this.ws || this.ws.readyState !== 1 || !/jpe?g/i.test(mimeType)) return false;
+    if (!this.ws || this.ws.readyState !== 1 || !this.acceptsFrame(mimeType)) return false;
     const now = Date.now();
     if (now - (this.frameAt ?? 0) < FRAME_GAP_MS) return false;
     this.ws.send(JSON.stringify({ type: "input_image_buffer.append", image: data }));
@@ -94,7 +97,7 @@ export class DoubaoBrain {
     // The newest user message again, on its own: as one line of the history, a check sent back after an answer
     // ("do it in the app first") was answered with small talk instead of the work (2026-12-20).
     const last = messages.at(-1)?.role === "user" ? textOf(messages.at(-1).content) : "", self = selfAsk(messages);
-    return [system, this.video && VIDEO_NOTE, [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" "), `## The run so far\n${past}`, last && `## Act on this now\n${last}`, self ? selfNote(self) : CUE_NOTE].filter(Boolean).join("\n\n");
+    return [spokenBase(system), this.video && VIDEO_NOTE, [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" "), `## The run so far\n${past}`, last && `## Act on this now\n${last}`, self ? selfNote(self) : CUE_NOTE].filter(Boolean).join("\n\n");
   }
 
   session(messages, tools) {
