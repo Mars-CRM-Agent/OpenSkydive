@@ -37,7 +37,7 @@ function concluded(items, choices) {
 }
 
 /** Items with each answer to a printed choice as its letter: `choice` is that choice's place in the picture, `was` the item before. */
-export function choiceAnswers(items, lines, { fromX, fromY, said = "" }) {
+export function choiceAnswers(items, lines, { fromX, fromY, toX, toY, said = "" }) {
   const choices = choicesOf(lines);
   if (!choices.length || !Array.isArray(items)) return items;
   const worked = working(items).length > 0;
@@ -62,7 +62,9 @@ export function choiceAnswers(items, lines, { fromX, fromY, said = "" }) {
   const out = items.map((it) => {
     if (it?.type === "circle" && worked) {
       const m = LABEL.exec(String(it.text ?? "")), c = it.text ? m && choices.find((q) => q.ch === m[1]) && { ch: m[1] } : fin(it.x) && fin(it.y) && near(fromX(it.x), fromY(it.y));
-      return c ? { ...it, text: `${c.ch}.` } : it;
+      // Printed once, the choice is where it is printed: a ring for "B." stood in the empty page under "C" (macOS, 2026-12-27).
+      const at = c && it.text && toX && choices.filter((q) => q.ch === c.ch);
+      return c ? { ...it, text: `${c.ch}.`, ...(at?.length === 1 && { x: toX(at[0].x), y: toY(at[0].y) }) } : it;
     }
     if (!isText(it) || it.on === "axes" || it.beside != null || [...it.text].length > 24 || said.includes(it.text.trim())) return it;
     // The letter alone, at a rough spot: with the page's one question it is that question's answer. It stood over the working.

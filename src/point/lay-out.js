@@ -230,7 +230,7 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
     // An arrow whose words went to the working says nothing any more: it stood across the question (macOS, 2026-12-27).
     if (bare && ["arrow", "line"].includes(it?.type) && !it.snapped && texts.some((t) => t.it.beside === i)) return done.add(i);
     // A frame drawn round the answer area ran through the graph that was set in it (macOS, 2026-12-27).
-    if (bare && ["polyline", "rect"].includes(it?.type) && !it.text && through(it, toScreen, used)) return done.add(i);
+    if (bare && ["polyline", "rect", "line", "arrow"].includes(it?.type) && !it.text && !it.label && !it.snapped && through(it, toScreen, used)) return done.add(i);
     if (!STROKES.includes(it?.type) || it.text || it.on === "axes") return;
     const p = [it.from, it.to, ...(it.points ?? []), fin(it.x) && fin(it.y) ? [it.x, it.y] : null].filter((q) => Array.isArray(q) && q.every(fin)).map((q) => toScreen(...q));
     if (p.length && p.every((q) => inside(best.area, ...q, 30 * k))) done.add(i);
@@ -249,7 +249,7 @@ function crossesPrint(it, toScreen, words) {
 
 // Does an item's outline run through a box? A frame wholly round it counts by its edges as well.
 function through(it, toScreen, b) {
-  const p = (it.type === "rect" ? [[it.x, it.y], [it.x + it.w, it.y], [it.x + it.w, it.y + it.h], [it.x, it.y + it.h], [it.x, it.y]] : it.points ?? []).filter((q) => Array.isArray(q) && q.every(fin)).map((q) => toScreen(...q)), c = p.length > 2 && bounds(p);
+  const p = (it.type === "rect" ? [[it.x, it.y], [it.x + it.w, it.y], [it.x + it.w, it.y + it.h], [it.x, it.y + it.h], [it.x, it.y]] : it.points ?? [it.from, it.to]).filter((q) => Array.isArray(q) && q.every(fin)).map((q) => toScreen(...q)), c = p.length > 2 && bounds(p);
   return p.slice(1).some((q, i) => Array.from({ length: 21 }, (_, n) => n / 20).some((f) => inside(b, p[i][0] + (q[0] - p[i][0]) * f, p[i][1] + (q[1] - p[i][1]) * f))) || (c && inside(c, b.x + b.w / 2, b.y + b.h / 2));
 }
 

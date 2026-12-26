@@ -48,12 +48,16 @@ export function foldAxes(items) {
   return all.filter((it) => !of.has(it)).map((it) => (it === home ? out : it));
 }
 
-/** The same places given as two tracks, one with the words and one with the stretches, are one: there was "no room" for both (macOS, 2026-12-27). */
+// The track that has all named places of a track of bare numbers: A, B and C, and once more −3, 0, 1 and 5 (macOS, 2026-12-27).
+const within = (at, bare, homes) => (bare ? [...homes].find(([k]) => { const v = k.split(",").map(Number); return v.length > 1 && v.every((q) => at.includes(q)) && Math.min(...at) === v[0] && Math.max(...at) === v.at(-1); })?.[1] : null);
+
+/** The same places given as two tracks, one with the words and one with the stretches or only the numbers, are one: there was "no room" for both (macOS, 2026-12-27). */
 export function foldSame(items) {
   const body = (it) => (it?.track && typeof it.track === "object" && !Array.isArray(it.track) ? it.track : kindOf(it) === "track" ? it : null), out = [], homes = new Map();
   for (const it of list(items)) {
-    const t = body(it), at = list(t?.stops).map(valueOf), key = at.length > 1 && at.every((v) => v != null) ? at.toSorted((a, b) => a - b).join() : null, n = key ? homes.get(key) : null;
+    const t = body(it), at = list(t?.stops).map(valueOf), key = at.length > 1 && at.every((v) => v != null) ? at.toSorted((a, b) => a - b).join() : null, n = key ? homes.get(key) ?? within(at, onlyNumbers(it), homes) : null;
     if (n == null) { if (key) homes.set(key, out.length); out.push(it); continue; }
+    if (homes.get(key) == null) continue; // numbers only: nothing new is said
     const one = body(out[n]), words = (q) => list(q.stops).map(labelOf).join("").length, spans = [...list(one.spans), ...list(t.spans)];
     out[n] = { ...t, ...one, type: "track", stops: words(t) > words(one) ? t.stops : one.stops, ...(spans.length && { spans }) };
   }

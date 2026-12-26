@@ -79,3 +79,10 @@ test("points that carry their values are one track", () => {
   assert.equal(tidyItems({ items: up.slice(0, 2) }).items.length, 2, "two are not enough");
   assert.equal(tidyItems({ items: up.map(({ at, ...d }) => d) }).items[0].type, "point", "places of the picture stay");
 });
+
+test("a number line given once more with bare numbers is one", () => {
+  const abc = { type: "track", stops: [{ at: -3, label: "A" }, { at: 5, label: "B" }, { at: 1, label: "C" }] }, bare = (...v) => ({ type: "track", stops: v.map((at) => ({ at, label: String(at) })) });
+  const { items } = tidyItems({ items: [abc, bare(-3, 0, 1, 5)] });
+  assert.deepEqual([items.length, items[0].stops.map((s) => s.label).sort()], [1, ["A", "B", "C"]]);
+  assert.equal(tidyItems({ items: [abc, bare(-3, 0, 1, 9)] }).items.length, 2, "another range stays");
+});

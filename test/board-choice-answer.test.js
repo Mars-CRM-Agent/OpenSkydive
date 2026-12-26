@@ -109,3 +109,9 @@ test("white asked for on a white page is the usual blue, on a dark page it stays
     assert.match(text.color, want);
   }
 });
+
+test("a ring for a choice printed once goes where that choice is printed, wherever the planner put it", () => {
+  const inPicture = { ...same, toX: (v) => v, toY: (v) => v }, b = choicesOf(PAGE).find((c) => c.ch === "B");
+  const ring = choiceAnswers([WORK, { type: "circle", text: "B.", x: 60, y: 700 }], PAGE, inPicture).find((it) => it.type === "circle");
+  assert.deepEqual([ring.x, ring.y], [b.x, b.y]);
+});
