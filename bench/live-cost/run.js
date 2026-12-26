@@ -59,13 +59,13 @@ async function runTask(task) {
   // --fresh: each task starts from closed apps. Off by default: on the Mac a Calculator reopened after quit often had
   // no window for observe ("no window for Calculator", 2026-12-25), a failure of the setup and not of the planner.
   if (fresh) { for (const a of APPS) close(a); await sleep(1500); }
-  // --reset (macOS): every task starts from the same desktop, so arms run one after another are comparable: the apps
-  // quit, then Calculator launched in front (a new window showing 0) and Notes and Calendar not running.
-  if (reset && !win) {
+  // --reset: every task starts from the same desktop, so arms run one after another are comparable: the apps quit,
+  // then Calculator launched in front (a new window showing 0) and the other two not running.
+  if (reset) {
     for (const a of APPS) close(a);
     await sleep(1500);
-    try { execFileSync("open", ["-a", "Calculator"]); await sleep(1500); } catch { /* reported by the task */ }
-    await sleep(500);
+    try { execFileSync(win ? "cmd" : "open", win ? ["/c", "start", "", "calc"] : ["-a", "Calculator"]); } catch { /* reported by the task */ }
+    await sleep(2000);
   }
   const from = logLines().length, t0 = Date.now();
   const r = await post("/agent", { instruction: task.text });
