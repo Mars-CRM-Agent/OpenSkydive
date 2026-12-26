@@ -46,6 +46,8 @@ const win = {
       ps(`${COM}foreach($d in @($w.Documents)){if($d.Name -like 'steer-*'){$d.Close(0)}};` +
         `if(@(Get-Process WINWORD|?{$_.StartTime -gt (Get-Date '${START}')}).Count){$w.Quit(0)}`);
     } catch {}
+    // A Word the run started itself (open_app) may be a second instance COM does not reach: it would make the next take refuse.
+    try { ps(`Start-Sleep 2; Get-Process WINWORD -ErrorAction SilentlyContinue|?{$_.StartTime -gt (Get-Date '${START}')}|Stop-Process -Force`); } catch {}
   },
 };
 
