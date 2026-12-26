@@ -10,6 +10,7 @@ const DIGIT = { 零: "0", 〇: "0", 一: "1", 二: "2", 两: "2", 兩: "2", 三:
 const STROKES = ["rect", "underline", "line", "arrow", "circle"];
 // "the one below it", "下一条": the words name another place than their own.
 const BESIDE_IT = /[上下前后後][一两兩几幾]?[条條行句段个個]|(?:上面|下面|前面|后面|後面|旁边|旁邊)的?(?:那|这|這|第|一[条條行句个個])|\b(?:above|below|next to|before|after|under) (?:the|that|this|it)\b/i;
+const ONE = /[那这這][一]?句|\b(?:that|this|the) sentence\b/i;
 const WHOLE = /[那这這整][一]?[条條句行段]|消息|訊息|\b(?:message|sentence|line)\b/i;
 // How to mark, not what: a page that prints these words is not named by them.
 const HOW = /在?(?:屏幕|螢幕|页面|頁面)上面?[给給把将將]?|(?:下面)?[画畫划劃][^，。,.]{0,6}[线線框圈头頭]|[框圈标標][出起][来來]?|(?:旁边|旁邊)(?:标注|標註|写|寫).*$|(?:标注|標註)?(?:[几幾]个字|[几幾]個字|一句话|一句話).*$/gu;
@@ -57,7 +58,7 @@ export function quotedWords(said, lines) {
 }
 
 // The words the user gave to write ("旁边标注几个字，这里要注意"); null when they are to be thought up ("写上：为什么").
-const GIVEN = /(?:(?:标注|標註|写|寫|加)上?(?:[几幾]个字|[几幾]個字|一行字|文字)[，,：:\s]+|(?:写上|寫上|标注上|標註上)[：:]\s*|\bwrite\s*[:"“])(.+)$/iu;
+const GIVEN = /(?:(?:标注|標註|写|寫|加)上?(?:[几幾]个字|[几幾]個字|一行字|文字)[，,：:。.？?\s]+|(?:写上|寫上|标注上|標註上)[：:]\s*|\bwrite\s*[:"“])(.+)$/iu;
 const THINK = /分析|解释|解釋|说明|說明|原因|为什么|為什麼|意思|怎么|怎麼|\b(?:why|explain|analy[sz]|what|how)/i;
 export function givenWords(said) {
   const w = GIVEN.exec(said ?? "")?.[1].replace(/^[\s"“”「」『』]+|[\s"“”「」『』。.!！]+$/gu, "");
@@ -93,7 +94,9 @@ function onQuoted(items, text, at, said) {
     const mark = strokes[0];
     // Its own text that is printed on the page stands, but "that message" is all of it: half of one was underlined (Windows, 2026-12-26).
     const part = WHOLE.test(said) && same(mark.text) && same(text).includes(same(mark.text));
-    const words = mark.text && !part && at(mark.text) ? mark.text : text;
+    // "That sentence" is one: the planner's text ran on over the next one, and a copy further down was marked (macOS, 2026-12-26).
+    const ones = ONE.test(said) && text ? String(mark.text ?? "").split(/(?<=[。！？!?；;])/).filter((s) => same(s)) : [], one = ones.length > 1 ? ones.find((s) => again(s) && at(s))?.trim() : null;
+    const words = one ?? (mark.text && !part && at(mark.text) ? mark.text : text);
     // A label that only repeats the marked words is no note.
     const own = same(words);
     return items.map((it) => {

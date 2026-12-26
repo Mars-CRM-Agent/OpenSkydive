@@ -127,6 +127,8 @@ function asBox(items, notes) {
 
 const words = (v) => (typeof v === "string" ? v.trim() : "");
 
+const straight = (p) => p.length === 2 || (p.length > 2 && p.every((q) => Math.abs(q[1] - p[0][1]) <= 2) && (p.every((q, i) => !i || q[0] > p[i - 1][0]) || p.every((q, i) => !i || q[0] < p[i - 1][0])));
+
 /**
  * Items in one form. args: a mark_screen call with items. Returns {items, problems}: problems name each item that says
  * neither what to draw nor where. Words given as a label of a shape that shows none, or for the whole call, become a
@@ -147,8 +149,8 @@ export function tidyItems(args, { said = "" } = {}) {
     if (kind) it.type = kind;
     // A curve whose points are all one spot draws nothing: the axes stood alone and the run said the graph was done (macOS, 2026-12-26).
     if (it.type === "polyline" && Array.isArray(it.points) && it.points.length > 1 && it.points.every((p) => pair(p) && p[0] === it.points[0][0] && p[1] === it.points[0][1])) return problems.push(`item ${i + 1} (polyline): all its points are the same spot, give the points of the whole line`);
-    // A stroke through two points is a line, and finds its print as one (snap-marks.js).
-    if (it.type === "polyline" && it.on !== "axes" && Array.isArray(it.points) && it.points.length === 2 && it.points.every(pair)) { const { points, closed, ...rest } = it; it = { ...rest, type: "line", from: points[0], to: points[1] }; }
+    // A stroke through two points, or more on one level row in one direction, is a line, and finds its print as one (snap-marks.js).
+    if (it.type === "polyline" && it.on !== "axes" && !it.closed && Array.isArray(it.points) && it.points.every(pair) && straight(it.points)) { const { points, closed, ...rest } = it; it = { ...rest, type: "line", from: points[0], to: points.at(-1) }; }
     if (it.type !== "axes") delete it.shape;
     if (it.type === "rect" && it.on !== "axes") it = rect(it);
     if (["line", "arrow", "underline"].includes(it.type) && it.on !== "axes") it = stroke(it, it.type);

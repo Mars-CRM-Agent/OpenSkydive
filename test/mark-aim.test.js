@@ -181,3 +181,10 @@ test("a label that only says how a thing is marked is not written on the page", 
   assert.deepEqual(of("标注").map((it) => it.label ?? it.type), ["rect", "underline"]);
   assert.equal(of("标注的重点").filter((it) => it.type === "text").length, 1);
 });
+
+test("a stroke of three points along one row is a line; a bent or returning one is not", () => {
+  const of = (points) => tidyItems({ items: [{ type: "polyline", points }] }).items[0];
+  assert.deepEqual([of([[10, 50], [40, 51], [90, 50]]).type, of([[10, 50], [40, 51], [90, 50]]).to], ["line", [90, 50]]);
+  assert.equal(of([[10, 50], [40, 80], [90, 50]]).type, "polyline");
+  assert.equal(of([[10, 50], [90, 50], [40, 50]]).type, "polyline");
+});

@@ -13,7 +13,7 @@ const HOW = /在|到|我|你|请|請|帮|幫|给|給|把|将|將|的|上面|上|
 const FIX = /标|標|圈|框|线|線|箭头|箭頭|位置|看不清|不清楚|重新|再[画畫写寫]|错|錯|不对|不對|\b(?:wrong|again|unclear|mark|line|box|circle|move)\b/i;
 
 // The words to write are not about the place: "旁边写上：这里要注意", "标注几个字，这里要注意" do not point.
-const about = (text) => String(text ?? "").replace(/([几幾]个字|[几幾]個字|一行字|一句话|一句話|文字)[，,：:].*$/u, "$1").replace(/(?:写上|寫上|写着|寫著|写|寫)[：:"“「]?.*$/u, (s) => (/^(?:写着|寫著)/.test(s) ? s : ""));
+const about = (text) => String(text ?? "").replace(/([几幾]个字|[几幾]個字|一行字|一句话|一句話|文字)[，,：:。.？?].*$/u, "$1").replace(/(?:写上|寫上|写着|寫著|写|寫)[：:"“「]?.*$/u, (s) => (/^(?:写着|寫著)/.test(s) ? s : ""));
 export const pointsHere = (text) => HERE.test(about(text).replace(/["“「『].*?["”」』]/gu, ""));
 const named = (text) => about(text).replace(HOW, "").length >= 2;
 

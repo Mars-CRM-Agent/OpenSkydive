@@ -60,6 +60,12 @@ test("where the user points, the classic mark stands; elsewhere it becomes an it
   assert.deepEqual(classicToItem({ shape: "underline", x: 100, y: 90, label: "标题" }, { said: "给标题下面画一条线", context: { pointer } }), { args: { label: "标题", items: [{ type: "underline", x: 100, y: 90 }] } });
 });
 
+test("a full stop heard before the words to write changes nothing: they do not point", () => {
+  const said = "在屏幕上给写着，记得提前10分钟到的那条消息，旁边标注几个字。这里要注意。";
+  assert.ok(marksPage(said) && !pointsHere(said));
+  assert.ok(pointsHere("在这里标注几个字。要注意。"));
+});
+
 test("a request spoken in pieces is one request; a complete one, or one that changes it, stands alone", () => {
   assert.equal(requestOf(["在屏幕上给第二行代码。旁边。", "标注。", "几个字？", "这里要注意。"]), "在屏幕上给第二行代码旁边标注几个字，这里要注意。");
   assert.equal(requestOf(["把写着周六早上集合的那条消息", "框出来"]), "把写着周六早上集合的那条消息框出来");

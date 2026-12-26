@@ -105,6 +105,7 @@ test("a call that leaves out what the user said is completed: the kind of mark, 
   assert.equal(givenWords(NOTE), "这里要注意");
   assert.equal(givenWords("旁边写上：“别忘了”"), "别忘了");
   for (const s of ["旁边标注几个字，说明为什么", "把分析写在旁边", "把第三段框出来"]) assert.equal(givenWords(s), null, s);
+  assert.equal(givenWords(NOTE.replace("几个字，", "几个字。")), "这里要注意", "a pause heard as a full stop");
   const only = on([{ type: "underline", from: [280, 178], to: [460, 178] }], NOTE);
   assert.deepEqual([only.length, only[1].text, only[1].beside], [2, "这里要注意", 0]);
   const both = on([{ type: "text", text: "记得带水壶" }, { type: "text", text: "这里要注意", x: 500, y: 165 }], NOTE);
@@ -115,6 +116,13 @@ test("a short note is not left half over a printed line", async () => {
   const b = await draw([{ type: "underline", text: "记得带水壶" }, { type: "text", text: "这里要注意", x: 300, y: 212 }], "在屏幕上给写着记得带水壶的那条消息旁边标注几个字，这里要注意。");
   const t = b.texts[0], over = CHAT.filter(([w, x, y]) => t.x < x + w.length * 16 && t.x + 5 * t.size > x && t.y + 3 < y + 18 && t.y + t.size * 1.2 > y + 3);
   assert.deepEqual(over, [], JSON.stringify([t.x, t.y, t.size]));
+});
+
+test("that sentence is one sentence, also when the call's text runs on into the next", () => {
+  const page = [spread("旧胶水要先刮干净，不然粘不牢。刮的时候慢一点。", 40, 100), spread("旧胶水要先刮干净，不然粘不牢。刮的时候慢一点。", 40, 300)];
+  const on = (said) => quotedItems([{ type: "underline", text: "旧胶水要先刮干净，不然粘不牢。刮的时候慢一点。" }], { said, lines: page })[0].text;
+  assert.equal(on("在屏幕上给旧胶水要先刮干净那句话下面画一条线"), "旧胶水要先刮干净，不然粘不牢。");
+  assert.equal(on("在屏幕上给写着旧胶水要先刮干净的那条消息下面画一条线"), "旧胶水要先刮干净，不然粘不牢。刮的时候慢一点。", "a message is all of it");
 });
 
 test("a ring nobody asked for round half a sentence is a line under all of it", () => {
@@ -210,4 +218,11 @@ test("of several copies of a sentence, one that stands on one line is marked, an
   assert.ok(Math.hypot(near.tail[0] - near.tip[0], near.tail[1] - near.tip[1]) < 120, JSON.stringify(near));
   const free = arrowTo({ x: 20, y: 100, w: 128, h: 18 }, { tail: [560, 240], print: [] });
   assert.deepEqual(free.tail, [560, 240], "on free paper the planner's own tail stands");
+});
+
+test("an arrow that comes from its note stops at the edge of the words", async () => {
+  const page = [["先把椅子倒过来放在毯子上", 64, 100], ["旧胶水要先刮干净", 64, 133], ["涂胶以后用夹子固定一夜", 64, 166]];
+  const b = await draw([{ type: "text", text: "这里要注意", x: 300, y: 131, size: 15 }, { type: "arrow", text: "旧胶水要先刮干净", from: [330, 142], to: [196, 142] }], "在屏幕上给旧胶水要先刮干净那句话旁边标注几个字，这里要注意。", page);
+  const shaft = b.paths.find((p) => p.pts.length === 2), t = b.texts[0], right = Math.max(...shaft.pts.map((p) => p[0]));
+  assert.ok(right < t.x && right > t.x - 20 && Math.min(...shaft.pts.map((p) => p[0])) < 210, JSON.stringify([shaft.pts, t.x]));
 });

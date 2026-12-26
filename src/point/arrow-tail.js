@@ -38,3 +38,22 @@ export function arrowTo(hit, { tail = null, at = null, print = [], win = null, o
   const best = spots.map((t) => ({ tail: t, tip: tipFrom(t) })).map((a) => ({ ...a, n: crossed(a.tail, a.tip, [...print, ...own], win) })).map((a) => ({ ...a, cost: a.n + (a.n > 6 ? Math.max(0, Math.hypot(a.tip[0] - a.tail[0], a.tip[1] - a.tail[1]) - 2 * LONG) / 36 : 0) })).sort((a, b) => a.cost - b.cost)[0];
   return { tail: best.tail, tip: best.tip };
 }
+
+/**
+ * An arrow's tail stops at the edge of a note: it ran through the first letters of the words it came from (macOS,
+ * 2026-12-26). paths, texts: what is drawn, on the screen; boxOf(text): its box there. The tip stays where it is.
+ */
+export function tailsOffNotes(paths, texts, items, boxOf, k = 1) {
+  for (const p of paths) {
+    if (items[p.item]?.type !== "arrow" || items[p.item].on === "axes" || p.pts.length !== 2 || p.fill) continue;
+    const [tail, tip] = p.pts, len = Math.hypot(tip[0] - tail[0], tip[1] - tail[1]);
+    for (const t of texts) {
+      if (t.item === p.item || t.q != null) continue;
+      const b = boxOf(t), at = (d) => [tail[0] + ((tip[0] - tail[0]) * d) / len, tail[1] + ((tip[1] - tail[1]) * d) / len];
+      if (!within(b, ...tail, 4 * k)) continue;
+      let d = 0; while (d < len && within(b, ...at(d), 6 * k)) d += k;
+      if (len - d >= 20 * k) p.pts = [at(d).map((v) => Math.round(v * 10) / 10), tip];
+      break;
+    }
+  }
+}
