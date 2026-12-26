@@ -9,6 +9,7 @@
 // None of these activate an app: AppleScript commands go to the app as Apple events, and the JXA
 // Accessibility walk only reads attributes (or presses an element when a cleanup asks for it).
 import { createPool } from "../../src/osa/pool.js";
+import { selfInput } from "../../src/self-input.js";
 
 const pool = createPool();
 
@@ -18,7 +19,14 @@ function osa(src, opts) {
   });
 }
 
-export const applescript = (src, timeoutMs = 15000) => osa(src, { lang: "as", timeout: timeoutMs });
+// A System Events `keystroke` / `key code` posts synthetic key events; in a test VM about half of
+// them reset the HID idle time. Each one is entered in the own-input record (src/self-input.js) so
+// the presence gate does not take it for a person.
+export const postsKeys = (src) => /System Events/.test(src) && /\b(keystroke|key code|key down|key up)\b/.test(src);
+export const applescript = (src, timeoutMs = 15000) => postsKeys(src)
+  ? selfInput("system-events", () => osa(src, { lang: "as", timeout: timeoutMs }))
+  : osa(src, { lang: "as", timeout: timeoutMs });
+
 export const jxa = (src, argv = [], timeoutMs = 15000) => osa(src, { lang: "js", argv, timeout: timeoutMs });
 
 // AppleScript string literal.

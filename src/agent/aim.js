@@ -13,8 +13,8 @@ import { openApp } from "./tools.js";
 import { isGenericBrowser, whichBrowser } from "./browser.js";
 import { LEAVE_FULL, appRequest, isCorrection, mend, saysWeb, windowRequest, aboutSize, onlyAsksScreen } from "../apps/words.js";
 import { byId, describeApp, findApp, norm, sameApp } from "../apps/resolve.js";
-import { changeOf, leaveFull, undoChanges } from "../apps/undo.js";
-import { fillScreen, fullState } from "../apps/full.js";
+import { changeOf, leaveFull, maximizes, undoChanges } from "../apps/undo.js";
+import { fillScreen, fullState, winMaximize } from "../apps/full.js";
 import { soundsLike } from "../apps/phonetic.js";
 import { systemHas } from "../apps/known.js";
 import { showApp } from "../apps/show.js";
@@ -41,8 +41,8 @@ const keptOff = (a) => ["password", "terminal"].includes(knownHighRisk(a.id)?.ki
 export const showFront = (app, opts = {}) => showApp(app, { ...opts, ...(process.platform === "darwin" && keptOff(app) && !opts.deps && { deps: { open: openApp, state: macState, raise: macState } }) });
 
 export class Aim {
-  constructor(run, { apps, memory, os = process.platform, picture = null, desk = new Desk({ os, picture }), show = showFront, browser = () => whichBrowser("open_app"), has = systemHas, log = () => {}, resize = resizeBar, full = (a) => fullState(a, { os }), fill = fillScreen, back = {} }) {
-    Object.assign(this, { run, apps, memory, os, desk, show, browser, has, log, resize, full, fill, back, list: [], front: null, request: null, said: "", notes: [], refused: new Set(), shown: null, missed: null, times: {}, spoken: run.context?.spoken === true, shotFront: null, told: null, pending: null });
+  constructor(run, { apps, memory, os = process.platform, picture = null, desk = new Desk({ os, picture }), show = showFront, browser = () => whichBrowser("open_app"), has = systemHas, log = () => {}, resize = resizeBar, full = (a) => fullState(a, { os }), fill = fillScreen, maximize = winMaximize, back = {} }) {
+    Object.assign(this, { run, apps, memory, os, desk, show, browser, has, log, resize, full, fill, maximize, back, list: [], front: null, request: null, said: "", notes: [], refused: new Set(), shown: null, missed: null, times: {}, spoken: run.context?.spoken === true, shotFront: null, told: null, pending: null });
   }
 
   /** The lines before the user's first words. */
@@ -227,7 +227,7 @@ export function rejectLast(memory, last, name, list, os) {
 export function aimRun(run, { apps, memory, ...deps }) {
   if (!apps || !memory) return null;
   const aim = new Aim(run, { apps, memory, log: (s) => run.rt.log?.(s), ...deps });
-  const gate = run.gate, exec = run.exec.bind(run), steer = run.steer.bind(run), view = run.view.bind(run), finish = run.finish.bind(run);
+  const gate = run.gate, exec = run.exec.bind(run), plan = run.plan?.bind(run), steer = run.steer.bind(run), view = run.view.bind(run), finish = run.finish.bind(run);
   run.aim = aim;
   run.screen = () => aim.begin(run.instruction);
   run.steer = (text, context) => { if (context?.spoken) aim.spoken = true; return steer(text, context); };
@@ -235,6 +235,13 @@ export function aimRun(run, { apps, memory, ...deps }) {
   run.finish = (...a) => { if (run.thread) dropDesk(run.thread); return finish(...a); };
   const real = (args) => (args?.app === FRONT ? { ...args, app: aim.real(FRONT) } : args);
   run.gate = async (name, args, signal) => (gate ? await gate(name, real(args), signal) : null) || aim.check(name, real(args));
+  // win+up and win+down from the planner: the window itself is asked, since no helper key can (apps/full.js).
+  run.plan = async (p, ...rest) => {
+    const on = aim.os === "win32" && p.steps?.length === 1 ? maximizes(p.steps[0].key) : null, app = on === null ? null : aim.entry(p.app);
+    if (!app || keptOff(app)) return plan(p, ...rest);
+    const ok = await aim.maximize(app, on), error = `the window of ${app.name} did not ${on ? "fill the screen" : "go back to its size"}`;
+    return ok ? { app: p.app, text: `ok: the window of ${app.name} ${on ? "fills the screen" : "has its earlier size"}` } : { app: p.app, text: `failed: ${error}`, failed: { error } };
+  };
   run.exec = async (call, signal, slot, skipState) => {
     const front = within(aim.desk.front(), START_MS);
     let args = {}, to = call;

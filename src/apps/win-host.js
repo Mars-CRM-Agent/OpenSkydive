@@ -1,7 +1,7 @@
 // Resident PowerShell process for what the service asks of the Windows desktop between tool calls: every app
 // window (minimized ones and those on another virtual desktop included), which one is in front, and bringing one
 // forward. A PowerShell start plus Add-Type costs about a second; here it is paid once, when the service warms up.
-// One request per line on stdin, one JSON line back, in order: "list", "raise <hwnd>" and "windows" (every visible one,
+// One request per line on stdin, one JSON line back, in order: "list", "raise <hwnd>", "max <hwnd>", "unmax <hwnd>" and "windows" (every visible one,
 // overlays included). It never captures the screen: Windows Defender takes a script that does for a screen grabber
 // (2026-12-25), so pictures come from the native helper (screen-picture.js).
 import { spawn } from "node:child_process";
@@ -30,6 +30,8 @@ public static class OsdApps {
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h, int c);
+  [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool on);
   [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
@@ -94,6 +96,12 @@ public static class OsdApps {
     for (int t = 0; t < 20 && GetForegroundWindow() != h; t++) Thread.Sleep(50);
     return GetForegroundWindow() == h && !IsIconic(h);
   }
+  // Maximizes a window or puts it back, and reads that back. Async: a window that hangs must not hang this process.
+  public static bool Zoom(IntPtr h, bool on) {
+    if (IsZoomed(h) != on) ShowWindowAsync(h, on ? 3 : 9);
+    for (int t = 0; t < 40 && IsZoomed(h) != on; t++) Thread.Sleep(25);
+    return IsZoomed(h) == on;
+  }
 }`;
 
 const PS = `$ErrorActionPreference = 'Stop'
@@ -116,6 +124,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     $q = $line.Trim().Split(' ')
     if ($q[0] -eq 'windows') { $r = @{ windows = @(foreach ($x in [OsdApps]::All()) { @{ owner = ((Proc $x).image -replace '\.exe$', ''); title = $x.title; ex = $x.ex; cloak = 0; x = $x.x; y = $x.y; width = $x.width; height = $x.height } }) } }
     elseif ($q[0] -eq 'raise') { $r = @{ raised = [OsdApps]::Raise([IntPtr][long]$q[1]) } }
+    elseif ($q[0] -eq 'max' -or $q[0] -eq 'unmax') { $r = @{ done = [OsdApps]::Zoom([IntPtr][long]$q[1], $q[0] -eq 'max') } }
     else {
       $h = [OsdApps]::GetForegroundWindow(); $fp = [uint32]0; [void][OsdApps]::GetWindowThreadProcessId($h, [ref]$fp)
       $w = @(foreach ($x in [OsdApps]::List()) { $p = Proc $x; @{ id = $x.id; pid = $x.pid; title = $x.title; aumid = $x.aumid; min = $x.min; cloaked = $x.cloaked; x = $x.x; y = $x.y; width = $x.width; height = $x.height; image = $p.image; path = $p.path; desc = $p.desc } })

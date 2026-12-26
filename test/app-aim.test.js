@@ -17,12 +17,12 @@ import { APPS, fakeDesk, inventory } from "./fake-apps.js";
 const say = (s) => [text(s)];
 const use = (name, args, id = "c1") => [call(0, { id, function: { name, arguments: JSON.stringify(args) } }), finish("tool_calls")];
 
-async function go(turns, instruction, { spoken = false, desk = fakeDesk(), memory = new AppMemory(), front = true, thread = new Thread(), during, resize, full = async () => ({ full: false, fills: false }) } = {}) {
+async function go(turns, instruction, { spoken = false, desk = fakeDesk(), memory = new AppMemory(), front = true, thread = new Thread(), during, resize, os = "darwin", maximize, full = async () => ({ full: false, fills: false }) } = {}) {
   const llm = await fakeLLM(turns), logs = [], shown = [];
   const rt = { run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log: (s) => logs.push(s) };
   const run = new AgentRun({ id: `r${Math.random()}`, instruction, brain: new ChatBrain({ name: "fake", baseUrl: llm.url, model: "m" }), rt, emit: () => {}, thread, context: spoken ? { spoken: true } : undefined });
   const show = async (a) => { shown.push(a.id); if (front) desk.id = a.id; return { ok: front, now: front ? a.name : "Escrcpy", ms: 3, launched: !a.running }; };
-  aimRun(run, { apps: inventory(), memory, os: "darwin", desk, show, has: async () => false, browser: async () => ({ app: "com.google.Chrome" }), resize: resize ?? (async () => "ok"), full });
+  aimRun(run, { apps: inventory(), memory, os, ...(maximize && { maximize }), desk, show, has: async () => false, browser: async () => ({ app: "com.google.Chrome" }), resize: resize ?? (async () => "ok"), full });
   during?.(run, desk);
   const res = await run.start();
   llm.close();
@@ -149,4 +149,14 @@ test("把欧卡全屏 names the app by sound: its full screen key goes through",
 test("退出全屏 never quits an app", async () => {
   const { llm } = await go([use("quit_app", { app: "com.example.orca" }), say("好的。")], "不对，是浏览器全屏，你现在先退出一下全屏");
   assert.match(results(llm.requests[1]), /asked to leave full screen, not to quit Orca/);
+});
+
+test("Windows: win+up from the planner maximizes the window, and a window that stays small is a failure", async () => {
+  for (const done of [true, false]) {
+    const asked = [];
+    const { llm, memory } = await go([use("press_key", { app: "com.example.orca", key: "win+up" }), say("Done.")], "把 Orca 放大，再看看里面写了什么", { os: "win32", maximize: async (a, on) => { asked.push([a.id, on]); return done; } });
+    assert.deepEqual(asked, [["com.example.orca", true]]);
+    assert.match(results(llm.requests[1]), done ? /^ok: the window of Orca fills the screen/m : /^failed: the window of Orca did not fill the screen/m);
+    assert.equal(memory.changes.length, done ? 1 : 0, "only a real change can be taken back");
+  }
 });

@@ -51,6 +51,13 @@ function withoutLast(name, list, memory, os) {
   return findApp(name, list.filter((a) => !sameApp(a, last.app)), { os });
 }
 
+/** Are these words only an app of this computer to open or show, or "退下"? Then they are for the agent: no judge is asked (intent-check.js). */
+export function isDirect(runs, text, os = process.platform) {
+  const list = runs.rt?.apps?.known;
+  const t = list?.length ? directTarget(text, list, runs.appMemory, os) : null;
+  return !!t && !t.focus; // "放大一点" may be said to a person
+}
+
 /** The run that does it, or null when the words need a planner. */
 export function appRun(runs, instruction, { context, thread = "continue", speak = false, os = process.platform, deps } = {}) {
   const { apps } = runs.rt, memory = runs.appMemory, list = apps?.known;
@@ -121,7 +128,7 @@ export class DirectRun {
 
   /** The app, in front now, fills the screen: [ok, the answer]. */
   async fill(app, zh, { focus, full } = {}) {
-    this.emit({ type: "tool", name: "press_key", args: { app: app.id, key: this.os === "win32" ? "F11" : "ctrl+cmd+f" }, state: "started" });
+    this.emit({ type: "tool", name: "press_key", args: { app: app.id, key: this.os !== "win32" ? "ctrl+cmd+f" : isBrowser(app) ? "F11" : "win+up" }, state: "started" });
     const t0 = Date.now(), r = await this.aim.fillWindow(app, isBrowser(app));
     this.emit({ type: "tool", name: "press_key", state: r.ok ? "done" : "failed", ms: Date.now() - t0, note: r.ok ? `ok: ${app.name} is full screen` : "error: the window does not fill the screen" });
     this.memory.left(app);

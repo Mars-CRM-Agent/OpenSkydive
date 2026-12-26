@@ -25,6 +25,7 @@ enum FrameCapture {
         guard CGPreflightScreenCaptureAccess() else {
             throw NativeError.permission("screen-recording")
         }
+        if window.inStrip { throw StageStrip.noPicture(window) }
         return try await WindowCache.shared.with(pid: pid, window: window) { scWin in
             let frame = currentFrame(scWin, window)
             var scale = lowRes ? 1.0 : Double(AppResolver.scaleFactor(for: frame))
@@ -44,18 +45,20 @@ enum FrameCapture {
         }
     }
 
-    /// Cheap FNV-1a 32-bit hex hash of a 1x single-window screenshot.
+    /// Cheap FNV-1a 32-bit hex hash of a 1x single-window screenshot. In the Stage Manager strip that is the thumbnail,
+    /// which still changes when the window does.
     static func hash(pid: pid_t, window: WindowInfo) async throws -> String {
         guard CGPreflightScreenCaptureAccess() else {
             throw NativeError.permission("screen-recording")
         }
         return try await WindowCache.shared.with(pid: pid, window: window) { scWin in
-            let image = try await captureImage(scWin: scWin, config: config(currentFrame(scWin, window), scale: 1))
-            guard let provider = image.dataProvider, let data = provider.data as Data? else {
-                return fnv1aHex(try encodePNG(image))
-            }
-            return fnv1aHex(data)
+            try hash(of: try await captureImage(scWin: scWin, config: config(currentFrame(scWin, window), scale: 1)))
         }
+    }
+
+    private static func hash(of image: CGImage) throws -> String {
+        guard let provider = image.dataProvider, let data = provider.data as Data? else { return fnv1aHex(try encodePNG(image)) }
+        return fnv1aHex(data)
     }
 
     /// The window's frame now: the request's own reading when the cached window is the one asked

@@ -102,3 +102,21 @@ test("observe says so when the window's screenshot is blank (a WinUI app not yet
   // Without a screenshot nothing was captured, so nothing is said.
   assert.equal((await observeApp(fake(true), { app: "mspaint.exe" })).text, CALC);
 });
+
+const strip = () => Object.assign(new Error("native frame: no-picture: window 7 waits in the Stage Manager strip"), { code: "no_picture" });
+
+test("a window in the Stage Manager strip gives its elements and says there is no screenshot", async () => {
+  const x = { ax: async () => CALC, frame: async () => { throw strip(); }, screenText: async () => { throw strip(); } };
+  const r = await observeApp(x, { app: "Calculator", screenshot: true });
+  assert.equal(r.png, null);
+  assert.match(r.text, /ID: Five[\s\S]*No screenshot: this window waits in the Stage Manager strip/);
+  assert.doesNotMatch((await observeApp(x, { app: "Calculator" })).text, /No screenshot/);
+  const thin = await observeApp({ ...x, ax: async () => WECHAT }, { app: "Paint", screenshot: true });
+  assert.equal(thin.png, null);
+  assert.match(thin.text, /No screenshot/);
+});
+
+test("any other capture error still fails the observation", async () => {
+  const x = { ax: async () => CALC, frame: async () => { throw new Error("native frame: window gone"); } };
+  await assert.rejects(observeApp(x, { app: "Calculator", screenshot: true }), /window gone/);
+});
