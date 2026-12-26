@@ -14,6 +14,9 @@ namespace OpenSkydive.Win.Shell;
 /// A crash no handler sees (WinUI's fail-fast 0xC000027B for a DispatcherQueue callback, a native fault) is read by
 /// the service at the next launch from this app's own Application log events (src/telemetry/win-events.js): this
 /// class leaves it the app's context (app.json) and the processes whose crash it already wrote (handled-processes).
+/// XAML's UnhandledException does not always end the process (an exception in a window's Closed handler is reported
+/// and the app runs on), so its report waits in unconfirmed\&lt;pid&gt;-&lt;start&gt;.json until the service finds that process's
+/// Application Error event at the next launch; without one it is deleted, so a process that lived on never reports.
 /// </summary>
 public static class CrashReport
 {
@@ -27,7 +30,8 @@ public static class CrashReport
     const string Channel = "release";
 #endif
 
-    public static void Capture(Exception? ex)
+    /// <param name="certain">The process is ending (AppDomain.UnhandledException); false for XAML's handler.</param>
+    public static void Capture(Exception? ex, bool certain)
     {
         try
         {
@@ -44,14 +48,16 @@ public static class CrashReport
                 ["type"] = ex.GetType().FullName ?? ex.GetType().Name,
                 ["frames"] = frames,
             };
-            var pending = Path.Combine(Dir, "pending");
-            Directory.CreateDirectory(pending);
-            var tmp = Path.Combine(pending, id + ".tmp");
-            File.WriteAllText(tmp, report.ToJsonString());
-            File.Move(tmp, Path.Combine(pending, id + ".json"));
-            // The same crash also appears as an Application Error event; the service skips this process's event.
             using var self = Process.GetCurrentProcess();
-            File.AppendAllText(Path.Combine(Dir, "handled-processes"), $"{Environment.ProcessId} {self.StartTime.ToFileTimeUtc()}\n");
+            var process = $"{Environment.ProcessId} {self.StartTime.ToFileTimeUtc()}";
+            var folder = Path.Combine(Dir, certain ? "pending" : "unconfirmed");
+            var name = certain ? id : process.Replace(' ', '-');
+            Directory.CreateDirectory(folder);
+            var tmp = Path.Combine(folder, name + ".tmp");
+            File.WriteAllText(tmp, report.ToJsonString());
+            File.Move(tmp, Path.Combine(folder, name + ".json"), overwrite: true);
+            // The same crash also appears as an Application Error event; the service skips this process's event.
+            if (certain) File.AppendAllText(Path.Combine(Dir, "handled-processes"), process + "\n");
         }
         catch { } // a crash report must never stop the crash log or the exit
     }

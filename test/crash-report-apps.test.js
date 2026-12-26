@@ -42,6 +42,6 @@ test("Windows: a stackless XAML exception is swapped for its original only insid
   // FirstChanceException also sees handled exceptions: it only remembers, it never writes a report.
   const first = winLog.slice(winLog.indexOf("static void Remember"), winLog.indexOf("static void Remember") + 400);
   assert.doesNotMatch(first, /CrashReport\./);
-  assert.match(winLog, /app\.UnhandledException \+= \(_, e\) => \{ CrashReport\.Capture\(CrashReport\.WithStack\(e\.Exception, lastThrown\)\)/);
+  assert.match(winLog, /app\.UnhandledException \+= \(_, e\) => \{ CrashReport\.Capture\(CrashReport\.WithStack\(e\.Exception, lastThrown\), certain: false\)/);
   assert.match(win, /lastThrown\.HResult == reported\.HResult/);
 });

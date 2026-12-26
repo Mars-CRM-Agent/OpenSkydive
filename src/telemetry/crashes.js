@@ -62,7 +62,10 @@ export class CrashReports {
     return false;
   }
 
-  clear() { rmSync(this.pendingDir, { recursive: true, force: true }); }
+  clear() {
+    rmSync(this.pendingDir, { recursive: true, force: true });
+    rmSync(join(this.dir, "unconfirmed"), { recursive: true, force: true }); // Windows: XAML reports awaiting their event
+  }
 
   // Pending report files, newest first: [{file, mtime}].
   pending() {

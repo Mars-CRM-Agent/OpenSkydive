@@ -7,7 +7,7 @@
 // "<exe name>:<report id>"). It reads the log only; it changes no system setting and sends no path, pid or name.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync, mkdirSync, renameSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, renameSync, statSync, readdirSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 
 export const NAMESPACE = "7f3c2a10-5e8b-4d1a-9c6e-2b4f8a1d0c35";
@@ -15,6 +15,9 @@ export const WER_GRACE_MS = 120_000; // event 1001 follows 1000 within seconds; 
 const MAX_EVENTS = 50;
 const MAX_SEEN = 200;
 const CREATION_SLACK = 10_000_000n; // one second of FILETIME: the app and the event round the start time apart
+const procLine = (s) => (/^(\d+)[ -](\d+)$/.exec(s.trim()) ?? []).slice(1);
+const near = (list, pid, created) => (pid === null || created === null ? undefined : list.find(({ p, t }) =>
+  BigInt(p) === pid && (t > created ? t - created : created - t) <= CREATION_SLACK));
 const OWN = new Set(["openskydive.exe", "openskydive.dll", "openskydive-native.exe"]);
 
 // RFC 9562 UUIDv5 of `name` under the contract's namespace.
@@ -101,7 +104,8 @@ export class WinEvents {
   read(name) { try { return readFileSync(join(this.dir, name), "utf8"); } catch { return ""; } }
 
   // Queues a pending report for each of this app's crash events since `since` (ms: when collection was turned on)
-  // that the exception handler did not already write. Returns how many were queued.
+  // that the exception handler did not already write, and confirms the XAML handler's unconfirmed reports by the
+  // same events (a process with no event lived on: its report is deleted). Returns how many were queued.
   async scan(since) {
     try { this.scanned = statSync(join(this.dir, "app.json")).mtimeMs; } catch {}
     let ctx = null;
@@ -109,8 +113,9 @@ export class WinEvents {
     const exeName = basename(winPath(ctx?.exe));
     if (!ctx?.exe || !/^[A-Za-z0-9._-]{1,64}$/.test(exeName)) return 0;
     const seen = this.read("windows-events.state").split("\n").filter(Boolean);
-    const handled = this.read("handled-processes").split("\n").map((l) => l.trim().split(" "))
-      .filter((p) => p.length === 2 && /^\d+$/.test(p[0]) && /^\d+$/.test(p[1])).map(([pid, t]) => [Number(pid), BigInt(t)]);
+    const handled = this.read("handled-processes").split("\n").map(procLine).filter((m) => m.length)
+      .map(([p, t]) => ({ p, t: BigInt(t) }));
+    const held = this.unconfirmed();
     const faults = parseEvents(await this.query("*[System[Provider[@Name='Application Error'] and (EventID=1000)]]"
       + ` and *[EventData[Data[@Name='AppName']='${exeName}']]`, MAX_EVENTS));
     let added = 0;
@@ -121,9 +126,9 @@ export class WinEvents {
       const id = (d.IntegratorReportId ?? "").toLowerCase();
       if (!id || seen.includes(id)) continue;
       const pid = hex(d.ProcessId), created = hex(d.ProcessCreationTime);
-      const wasHandled = pid !== null && created !== null
-        && handled.some(([p, t]) => BigInt(p) === pid && (t > created ? t - created : created - t) <= CREATION_SLACK);
-      if (!wasHandled) {
+      const stashed = near(held, pid, created);
+      if (stashed) { stashed.used = true; if (this.confirm(stashed.file)) added++; }
+      else if (!near(handled, pid, created)) {
         const wer = parseEvents(await this.query("*[System[Provider[@Name='Windows Error Reporting'] and (EventID=1001)]]"
           + ` and *[EventData[Data[@Name='ReportId']='${id}']]`, 1))[0];
         if (!wer && this.now() - f.time < WER_GRACE_MS) continue;
@@ -133,11 +138,33 @@ export class WinEvents {
       seen.push(id);
     }
     this.writeState(seen);
+    for (const u of held) if (!u.used && this.now() - u.mtime > WER_GRACE_MS) rmSync(u.file, { force: true });
     if (added) this.log(`crash reports: ${added} from the Windows event log`);
     return added;
   }
 
+  // The XAML handler's reports waiting for their process's event: [{p, t, file, mtime}].
+  unconfirmed() {
+    const dir = join(this.dir, "unconfirmed");
+    let names = [];
+    try { names = readdirSync(dir).filter((n) => n.endsWith(".json")); } catch {}
+    return names.map((n) => {
+      const [p, t] = procLine(n.slice(0, -5));
+      const file = join(dir, n);
+      let mtime = 0;
+      try { mtime = statSync(file).mtimeMs; } catch {}
+      return p ? { p, t: BigInt(t), file, mtime } : null;
+    }).filter(Boolean);
+  }
+
+  confirm(file) {
+    try { return this.save(JSON.parse(readFileSync(file, "utf8"))); }
+    catch { return false; }
+    finally { rmSync(file, { force: true }); }
+  }
+
   save(pending) {
+    if (!/^[0-9a-f-]{36}$/i.test(pending?.report?.id ?? "")) return false;
     try {
       const dir = join(this.dir, "pending");
       mkdirSync(dir, { recursive: true });

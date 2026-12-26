@@ -63,10 +63,13 @@ whose crash the in-process handler already wrote (`crash-reports/handled-process
 two minutes without its WER event waits for a later launch. Nothing on the machine is configured for this: no WER
 LocalDumps key and no other system setting.
 
-An exception in a XAML event handler (a button's Click, a window's Closed) does reach
+An exception in a XAML event handler (a button's Click, a window's Closed) reaches
 `Application.UnhandledException`, but rebuilt from the WinRT error without a stack. The report then uses the same
 thread's last thrown exception when its HResult matches; FirstChanceException only remembers it, so an exception that
-is caught never becomes a report.
+is caught never becomes a report. XAML does not always end the process after that event: an exception in a window's
+Closed handler is reported and the app runs on. So this report waits in `crash-reports/unconfirmed` and is sent only
+when the service finds that process's Application Error event at the next launch (in place of the event's own report);
+with no event two minutes on, the process lived and the report is deleted.
 
 ## Debug builds
 

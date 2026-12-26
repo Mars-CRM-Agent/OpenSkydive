@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync, readdirSync, utimesSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, utimesSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WinEvents, uuidv5, parseEvents, toReport, NAMESPACE } from "../src/telemetry/win-events.js";
@@ -88,4 +88,30 @@ test("scans once per app launch and not without the app's context", async () => 
   const bare = new WinEvents({ dir: mkdtempSync(join(tmpdir(), "osd-winev-")), deps: { query: async () => { throw new Error("no query"); } } });
   assert.equal(bare.due(), false);
   assert.equal(await bare.scan(0), 0);
+});
+
+test("an XAML handler report is sent only when its process left an Application Error event", async () => {
+  const created = BigInt("0x1dd7650a1b2c3d4");
+  const stash = (dir, pid, t, mtime = NOW) => {
+    mkdirSync(join(dir, "unconfirmed"), { recursive: true });
+    const file = join(dir, "unconfirmed", `${pid}-${t}.json`);
+    writeFileSync(file, JSON.stringify({ ...CTX, exe: undefined, report: { id: "8d6e1c2a-3b4f-4a5e-9c7d-1e2f3a4b5c6d", occurred_at: "2026-12-26T09:50:00Z",
+      kind: "exception", type: "System.InvalidOperationException", frames: [{ own: true, symbol: "A.B" }] } }));
+    utimesSync(file, new Date(mtime), new Date(mtime));
+    return file;
+  };
+  const crashed = setup();
+  const kept = stash(crashed.dir, 0x1a2c, created + 2000000n);
+  assert.equal(await crashed.ev.scan(0), 1);
+  const [p] = pending(crashed.dir);
+  assert.equal(p.report.kind, "exception", "the managed report, not the event's");
+  assert.equal(existsSync(kept), false);
+
+  const lived = setup({ faults: [] });
+  const old = stash(lived.dir, 4242, created, NOW - 5 * 60_000);
+  const fresh = stash(lived.dir, 4343, created, NOW - 10_000);
+  assert.equal(await lived.ev.scan(0), 0);
+  assert.equal(existsSync(old), false, "no event after the grace: the process lived on, nothing is sent");
+  assert.equal(existsSync(fresh), true, "a fresh one waits for its event");
+  assert.deepEqual(pending(lived.dir), []);
 });
