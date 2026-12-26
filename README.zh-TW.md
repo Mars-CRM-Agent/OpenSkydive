@@ -20,7 +20,7 @@
 
 <p align="center"><img src="docs/images/demo-notes-pelican.gif" width="720" alt="在指令列輸入「打開備忘錄，畫一隻騎腳踏車的鵜鶘」，OpenSkydive 新增一則備忘錄並一筆一筆畫出圖案"><br><sub>在指令列輸入 “Open Notes and draw a pelican riding a bicycle”（打開備忘錄，畫一隻騎腳踏車的鵜鶘）。真實錄影，已加速。</sub></p>
 
-<p align="center"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226-v2/demo-screen-mark-zh-tw.gif" width="720" alt="對指令列說在文章裡標出指定句子並寫說明，OpenSkydive 直接在原處畫底線並在旁邊寫出說明，不點擊也不修改頁面"><br><sub>對指令列說：「在螢幕上給「舊膠水要先刮乾淨，不然新膠水黏不牢。」這整句話下面畫一條線，並在右側空白處用繁體中文寫一句簡短說明。」OpenSkydive 直接在視窗原處劃線、畫框、畫箭頭、寫說明，還能把答案寫在練習題橫線上或畫函數圖形。真實錄影，2 倍速。</sub></p>
+<p align="center"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226-v3/demo-screen-mark-zh-tw.gif" width="720" alt="對指令列說在文章裡標出指定句子並寫說明，OpenSkydive 直接在原處畫底線並在旁邊寫出說明，不點擊也不修改頁面"><br><sub>對指令列說：「在螢幕上給「舊膠水要先刮乾淨，不然新膠水黏不牢。」這整句話下面畫一條線，並在右側空白處用繁體中文寫一句簡短說明。」OpenSkydive 直接在視窗原處劃線、畫框、畫箭頭、寫說明，還能把答案寫在練習題橫線上或畫函數圖形。真實錄影，2 倍速。</sub></p>
 
 <p align="center"><b>重現這些示範：</b><a href="docs/reproduce-demos.md">逐步指南</a>（安裝、原樣指令、五指標 Excel 腳本，英文）</p>
 
