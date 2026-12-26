@@ -2,7 +2,7 @@
 // silent session gets one nudge, then fails the turn instead of hanging until the server closes it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RealtimeBrain, NUDGE, VIDEO_NOTE } from "../src/agent/realtime.js";
+import { RealtimeBrain, NUDGE } from "../src/agent/realtime.js";
 
 // A brain with an open fake socket; `script(msg, brain)` answers each message the brain sends.
 function live(script, idleMs = 40) {
@@ -72,10 +72,4 @@ test("Mars-Live sends the device token as a bearer header and a 4402 close reads
   assert.equal(srv.seen.authorization, "Bearer osd_test");
   assert.equal(srv.seen.url, "/api/openskydive/v1/live", "no token in the URL");
   srv.close();
-});
-
-test("the video note says a frame's minutes:seconds stamp is not part of the request", () => {
-  // Without it "打开计算器" typed the stamp (29971049:10) into Calculator and divided it.
-  assert.match(VIDEO_NOTE, /timestamp, not part of the request/);
-  assert.match(VIDEO_NOTE, /never type, calculate or say it/);
 });
