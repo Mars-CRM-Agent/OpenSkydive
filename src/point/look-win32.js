@@ -44,6 +44,16 @@ public static class OsdLook {
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr h, uint flags, StringBuilder s, ref uint n);
+  // The name Get-Process gives, without its second of start-up ("" when the process does not say).
+  public static string Name(uint pid) {
+    IntPtr h = OpenProcess(0x1000, false, pid); if (h == IntPtr.Zero) return "";
+    try { var s = new StringBuilder(1024); uint n = 1024; if (!QueryFullProcessImageName(h, 0, s, ref n)) return "";
+      string f = System.IO.Path.GetFileName(s.ToString()); return f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? f.Substring(0, f.Length - 4) : f; }
+    finally { CloseHandle(h); }
+  }
 }
 '@
 [void][OsdLook]::SetProcessDpiAwarenessContext([IntPtr](-4))
@@ -60,7 +70,7 @@ while ($h -ne [IntPtr]::Zero -and $list.Count -lt 500) {
     $r = New-Object OsdLook+RECT; [void][OsdLook]::DwmGetWindowAttribute($h, 9, [ref]$r, 16)
     $cls = New-Object System.Text.StringBuilder 128; [void][OsdLook]::GetClassName($h, $cls, 128)
     $procId = [uint32]0; [void][OsdLook]::GetWindowThreadProcessId($h, [ref]$procId)
-    if (-not $names.ContainsKey($procId)) { $names[$procId] = try { (Get-Process -Id $procId).ProcessName } catch { '' } }
+    if (-not $names.ContainsKey($procId)) { $n = [OsdLook]::Name($procId); $names[$procId] = if ($n) { $n } else { try { (Get-Process -Id $procId).ProcessName } catch { '' } } }
     $t = New-Object System.Text.StringBuilder 256; [void][OsdLook]::GetWindowText($h, $t, 256)
     [void]$list.Add(@{ id = [int64]$h; pid = $procId; owner = $names[$procId]; title = $t.ToString(); cls = $cls.ToString(); ex = $ex; cloak = $cloak
       x = $r.L; y = $r.T; width = $r.R - $r.L; height = $r.B - $r.T; dpi = [OsdLook]::GetDpiForWindow($h); fg = ($h -eq $fg)
