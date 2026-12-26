@@ -4,7 +4,7 @@
 // tool calls (/events) and the answer. Live bills every generation for the whole context, so the input per
 // generation and the number of generations per task are what this measures.
 //   node bench/live-cost/run.js --account <account.json on this machine> [--reps 1] [--only 0,2] [--port 18951]
-//     [--out file.json] [--trace 1] [--fresh]
+//     [--out file.json] [--trace 1] [--fresh] [--reset]
 // A live test: run it inside the host queue (openskydive queue --app <bundle ids> -- node bench/live-cost/run.js ...).
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, copyFileSync, rmSync } from "node:fs";
@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { TASKS } from "./tasks.js";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d; };
-const fresh = process.argv.includes("--fresh");
+const fresh = process.argv.includes("--fresh"), reset = process.argv.includes("--reset");
 const port = Number(arg("port", 18951)), reps = Number(arg("reps", 1)), only = arg("only")?.split(",").map(Number), out = arg("out");
 const win = platform() === "win32";
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -59,6 +59,14 @@ async function runTask(task) {
   // --fresh: each task starts from closed apps. Off by default: on the Mac a Calculator reopened after quit often had
   // no window for observe ("no window for Calculator", 2026-12-25), a failure of the setup and not of the planner.
   if (fresh) { for (const a of APPS) close(a); await sleep(1500); }
+  // --reset (macOS): every task starts from the same desktop, so arms run one after another are comparable: the apps
+  // quit, then Calculator launched in front (a new window showing 0) and Notes and Calendar not running.
+  if (reset && !win) {
+    for (const a of APPS) close(a);
+    await sleep(1500);
+    try { execFileSync("open", ["-a", "Calculator"]); await sleep(1500); } catch { /* reported by the task */ }
+    await sleep(500);
+  }
   const from = logLines().length, t0 = Date.now();
   const r = await post("/agent", { instruction: task.text });
   if (!r.run_id) { console.error(`/agent refused ${task.id}: ${JSON.stringify(r).slice(0, 300)}`); process.exit(4); }
