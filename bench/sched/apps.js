@@ -38,6 +38,8 @@ const win = {
       ps(`${COM} @($x.Workbooks | Where-Object { $_.Name -like 'sched-*' }) | ForEach-Object { $_.Close($false) }; ` +
         `if (@(Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge [datetime]'${START}' }).Count) { $x.Quit() }`);
     } catch {}
+    // An Excel the run started itself may not be the instance COM reaches: end it too, or the next take refuses.
+    try { ps(`Start-Sleep 2; Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge [datetime]'${START}' } | Stop-Process -Force`); } catch {}
   },
 };
 
