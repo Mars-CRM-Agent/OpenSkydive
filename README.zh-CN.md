@@ -20,7 +20,7 @@
 
 <p align="center"><img src="docs/images/demo-notes-pelican.gif" width="720" alt="在命令栏输入“打开备忘录，画一只骑自行车的鹈鹕”，OpenSkydive 新建一条备忘录并一笔一笔画出图案"><br><sub>在命令栏输入 “Open Notes and draw a pelican riding a bicycle”（打开备忘录，画一只骑自行车的鹈鹕）。真实录屏，已加速。</sub></p>
 
-<p align="center"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226/demo-screen-mark-zh-cn.gif" width="720" alt="对命令栏说在文章里标出指定句子并写说明，OpenSkydive 直接在原处画下划线并在旁边写出说明，不点击也不改写页面"><br><sub>对命令栏说：“在屏幕上给旧胶水要先刮干净那句话下面画一条线，在旁边写一句简短说明。”OpenSkydive 直接在窗口原处划线、画框、画箭头、写说明，还能把答案写在练习题横线上或画函数图。真实录屏，2 倍速。</sub></p>
+<p align="center"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/screen-mark-20261226-v2/demo-screen-mark-zh-cn.gif" width="720" alt="对命令栏说在文章里标出指定句子并写说明，OpenSkydive 直接在原处画下划线并在旁边写出说明，不点击也不改写页面"><br><sub>对命令栏说：“在屏幕上给旧胶水要先刮干净那句话下面画一条线，并在右侧空白处写一句简短说明。”OpenSkydive 直接在窗口原处划线、画框、画箭头、写说明，还能把答案写在练习题横线上或画函数图。真实录屏，2 倍速。</sub></p>
 
 <p align="center"><b>复现这些演示：</b><a href="docs/reproduce-demos.md">分步指南</a>（安装、原样指令、五鼠标 Excel 脚本，英文）</p>
 
