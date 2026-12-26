@@ -28,3 +28,16 @@ test("chat planners keep the old behaviour", async () => {
   v.note([result("open_app", "Calculator")]);
   assert.equal(await v.review(tools, null, "1,048,576"), null);
 });
+
+test("a request only to open the app is done once it is open: no push to invent work there", async () => {
+  for (const said of [["打开计算器"], ["Open Notes"], ["打开备忘录吧"]]) {
+    const v = new Verifier({ actFirst: true, said: () => said });
+    v.note([result("open_app", said[0].includes("计算器") ? "Calculator" : "Notes")]);
+    assert.equal(await v.review(tools, null, "It is open."), null, said[0]);
+  }
+  for (const said of [["打开计算器算一下二十五乘以四"], ["用计算器算一下二十五乘以四"], ["Open Notes and write hello"]]) {
+    const v = new Verifier({ actFirst: true, said: () => said });
+    v.note([result("open_app", "Calculator")]);
+    assert.ok((await v.review(tools, null, "100"))?.push?.startsWith("You opened or looked at"), said[0]);
+  }
+});

@@ -112,7 +112,7 @@ export class RunManager {
       if (!(settings.realtime ?? this.rt.cfg.agent?.realtime)) throw new Error(`provider "${p.name}" is a realtime brain; enable agent.realtime in the config first`);
       const b = p.realtime === "doubao" ? new DoubaoBrain({ ...p, speech: settings.voice }) : new RealtimeBrain({ ...p, speech: settings.voice });
       // its own voice is the spoken feedback; each generation's token use is logged by modality (no content)
-      return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v), onUsage: (u, n) => this.rt.log?.(`agent live: generation ${n} ${liveUsage(u)}`) });
+      return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v), onUsage: (u, n) => this.rt.log?.(`agent live: generation ${n} ${liveUsage(u)}`), onTrace: (t) => this.rt.log?.(`agent live: ${t}`) });
     }
     return new ChatBrain(plannerConfig(p, settings));
   }

@@ -24,7 +24,7 @@ const post = (path, body = {}) => fetch(`${base}${path}`, { method: "POST", head
 const dir = mkdtempSync(join(tmpdir(), "osd-live-cost-"));
 copyFileSync(arg("account"), join(dir, "account.json"));
 writeFileSync(join(dir, "config.json"), JSON.stringify({ agent: { realtime: true, provider: "openskydive-cloud-live" } }));
-const env = { ...process.env, OPENSKYDIVE_PORT: String(port), OPENSKYDIVE_CONFIG: join(dir, "config.json"), OPENSKYDIVE_LOG_DIR: dir, OPENSKYDIVE_ACCOUNT_FILE: join(dir, "account.json") };
+const env = { ...process.env, OPENSKYDIVE_PORT: String(port), OPENSKYDIVE_CONFIG: join(dir, "config.json"), OPENSKYDIVE_LOG_DIR: dir, OPENSKYDIVE_ACCOUNT_FILE: join(dir, "account.json"), OPENSKYDIVE_LIVE_TRACE: arg("trace") ? "1" : "" };
 if (win) env.OPENSKYDIVE_NATIVE_SOCKET = `\\\\.\\pipe\\openskydive-native-cost-${port}`;
 const svc = spawn(process.execPath, [join(root, "bin/openskydive.js"), "serve", "--port", String(port)], { cwd: root, env, stdio: "ignore", detached: !win });
 const stop = () => { try { win ? execFileSync("taskkill", ["/F", "/T", "/PID", String(svc.pid)], { stdio: "ignore" }) : process.kill(-svc.pid, "SIGTERM"); } catch { /* gone */ } };
@@ -36,12 +36,18 @@ const logLines = () => { try { return readFileSync(join(dir, "openskydive.log"),
 
 // Mars-Live's rates, US$ per million tokens (Mars_CRM live_relay/meter.rs LIVE_RATES); credits = US$ x 300.
 const RATE_IN = { TEXT: 0.75, AUDIO: 3.0, IMAGE: 1.0, VIDEO: 1.0 }, RATE_OUT = { TEXT: 4.5, AUDIO: 12.0 };
+// As the server prices it (meter.rs usage_of): tokens no modality lists go at the dearest rate of their side (audio),
+// thinking at the text output rate, the tool-use prompt at the text input rate.
 function generation(line) {
-  const m = line.match(/generation (\d+) in (\d+)(?: \(([^)]*)\))? out (\d+)(?: \(([^)]*)\))?/);
+  const m = line.match(/generation (\d+) in (\d+)(?: \(([^)]*)\))? out (\d+)(?: \(([^)]*)\))?(?: cached \d+)?(?: thoughts (\d+))?(?: tool (\d+))?/);
   if (!m) return null;
   const split = (s) => Object.fromEntries((s ?? "").split(", ").filter(Boolean).map((p) => { const [k, v] = p.split(" "); return [k, Number(v)]; }));
   const inn = split(m[3]), outp = split(m[5]);
-  const usd = Object.entries(inn).reduce((n, [k, v]) => n + v * (RATE_IN[k] ?? 0.75), 0) / 1e6 + Object.entries(outp).reduce((n, [k, v]) => n + v * (RATE_OUT[k] ?? 4.5), 0) / 1e6;
+  const rest = (total, by) => Math.max(0, total - Object.values(by).reduce((a, b) => a + b, 0));
+  if (rest(Number(m[2]), inn)) inn.UNLISTED = rest(Number(m[2]), inn);
+  if (rest(Number(m[4]), outp)) outp.UNLISTED = rest(Number(m[4]), outp);
+  const usd = (Object.entries(inn).reduce((n, [k, v]) => n + v * (RATE_IN[k] ?? RATE_IN.AUDIO), 0) + Object.entries(outp).reduce((n, [k, v]) => n + v * (RATE_OUT[k] ?? RATE_OUT.AUDIO), 0)
+    + Number(m[6] ?? 0) * RATE_OUT.TEXT + Number(m[7] ?? 0) * RATE_IN.TEXT) / 1e6;
   return { n: Number(m[1]), in: Number(m[2]), inBy: inn, out: Number(m[4]), outBy: outp, credits: Math.round(usd * 300 * 1000) / 1000 };
 }
 
