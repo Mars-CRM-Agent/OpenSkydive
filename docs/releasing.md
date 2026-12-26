@@ -91,7 +91,7 @@ check's outcome as JSON.
 
 Decided by the founder (2026-12-17). A Windows release is a per-user installer, `OpenSkydive-Setup-X.Y.Z.exe` (also
 as `OpenSkydive-Setup.exe`, the fixed name the home page links for Windows visitors), that installs to
-`%LOCALAPPDATA%\Programs\OpenSkydive` without administrator rights. Every executable and the installer are signed
+`%LOCALAPPDATA%\Programs\OpenSkydive` without administrator rights. Every exe and dll of ours and the installer are signed
 with Azure Artifact Signing (Trusted Signing) once the company's account exists (see "Windows signing").
 
 ### Installer: Inno Setup
@@ -133,7 +133,7 @@ installer's choice (`AppPrefs.cs`).
 `app-win/package.ps1 -Version X.Y.Z [-OutDir <dir>] [-RequireSigning]` builds everything on a Windows host with the
 .NET 10 SDK, Rust, Node and npm, and Inno Setup 7 (`innosetup-7.x.exe /CURRENTUSER`, or `OPENSKYDIVE_ISCC`). It
 writes `OpenSkydive-Setup-X.Y.Z.exe`, `OpenSkydive-Setup.exe` and `windows.json` (version, sha256, Node version,
-each executable's signature status).
+the signature status of each staged exe and dll).
 
 `node bin/release.js prepare` builds the Windows installer of the same version commit after the macOS assets:
 it archives the commit, copies it to `OPENSKYDIVE_WIN_HOST` (an SSH alias) under `OPENSKYDIVE_WIN_DIR` (default
@@ -170,7 +170,9 @@ Set `OPENSKYDIVE_SIGN_METADATA` and `OPENSKYDIVE_SIGN_DLIB` only once the certif
 -Check` treats the two as "configured", and a build would then fail at the first signature.
 
 Without them `package.ps1` builds an unsigned installer and says so (`signed: false`); `-RequireSigning` makes that an
-error. Timestamps come from `http://timestamp.acs.microsoft.com`, so signatures outlive the 3-day certificates.
+error. With them, `signed: true` means the installer and every staged exe and dll are `Valid`; files that already carry
+another publisher's signature (node.exe, the .NET and Windows App SDK runtime) keep it, and any file left unsigned
+fails the build instead of shipping as signed. Timestamps come from `http://timestamp.acs.microsoft.com`, so signatures outlive the 3-day certificates.
 
 #### Account and identity validation
 

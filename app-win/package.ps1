@@ -1,6 +1,7 @@
 # Builds the Windows release: the app, the native helper, a pinned Node runtime and the service, staged in the
 # layout the installed app expects, then OpenSkydive-Setup-<version>.exe (Inno Setup) and the same file as
-# OpenSkydive-Setup.exe. Every exe is signed first when signing is configured (sign.ps1); the result says so.
+# OpenSkydive-Setup.exe. Every exe and dll of ours is signed first when signing is configured (sign.ps1); the result
+# says so.
 #   .\app-win\package.ps1 -Version 0.1.1 [-OutDir <dir>] [-RequireSigning]
 # Layout under %LOCALAPPDATA%\Programs\OpenSkydive:
 #   OpenSkydive.exe (+ .NET and Windows App SDK files)   app-win, self-contained
@@ -105,11 +106,11 @@ try {
     & (Join-Path $stage "runtime\node.exe") bin\openskydive.js help | Out-Null; Check-Exit "service CLI check"
 } finally { Pop-Location }
 
-$exes = Get-ChildItem $stage -Recurse -Include *.exe | Where-Object { $_.FullName -notlike "*\node_modules\*" } | ForEach-Object FullName
+$exes = Get-ChildItem $stage -Recurse -Include *.exe, *.dll | Where-Object { $_.FullName -notlike "*\node_modules\*" } | ForEach-Object FullName
 if ($signing) {
-    # Ours only: node.exe and the Microsoft runtime executables already carry their publishers' signatures.
+    # Ours only: node.exe and the Microsoft runtime files already carry their publishers' signatures.
     $unsigned = @($exes | Where-Object { (Get-AuthenticodeSignature $_).Status -ne "Valid" })
-    Step "Sign $($unsigned.Count) executables"
+    Step "Sign $($unsigned.Count) executables and libraries"
     & (Join-Path $appWin "sign.ps1") @unsigned
     Check-Exit "sign.ps1"
 }
@@ -127,7 +128,10 @@ $setup = Join-Path $OutDir "OpenSkydive-Setup-$Version.exe"
 $stable = Join-Path $OutDir "OpenSkydive-Setup.exe"
 Copy-Item $setup $stable -Force
 
-$signedAll = $signing -and ((Get-AuthenticodeSignature $setup).Status -eq "Valid")
+# Signed means the installer and every staged exe and dll; one unsigned file makes the whole build unsigned.
+$notValid = @(@($setup) + $exes | Where-Object { (Get-AuthenticodeSignature $_).Status -ne "Valid" })
+$signedAll = $signing -and $notValid.Count -eq 0
+if ($signing -and -not $signedAll) { throw "signing is configured but not valid: $($notValid -join ', ')" }
 $result = [ordered]@{
     version = $Version
     setup = $setup
