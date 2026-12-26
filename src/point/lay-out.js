@@ -136,20 +136,20 @@ const long = (it) => linesOf(it).length > 1 || [...String(it.text)].length > 14;
 const same = (v) => String(v ?? "").toLowerCase().replace(/[^\p{L}\p{N}.]/gu, "");
 const STROKES = ["line", "arrow", "polyline", "point", "polygon", "arc", "angle", "axes"];
 
-// "Δh = 15m" of a line "Δh = h₂ − h₁ = 40m − 25m = 15m".
-const worked = (l, t) => { const [a, b, ...more] = linesOf({ text: t }).join(" ").split("=").map(same); return !!a && !!b && !more.length && l.split("=").length > 2 && same(l.split("=")[0]).endsWith(a) && same(l.split("=").at(-1)) === b; };
+// "Δh = 15m" of a line "Δh = h₂ − h₁ = 40m − 25m = 15m", or "the distance is 50 m" of one that ends with "= 50 m".
+const worked = (l, t) => { const said = /^.{1,8}?(?:为|為|是|：|:)\s*([-−]?\d+(?:\.\d+)?\s*[^\d\s。.]{0,6})[。.]?$/.exec(linesOf({ text: t }).join(" "))?.[1]; if (said && /=/.test(l)) return same(l.split("=").at(-1)).replace(/\.$/, "") === same(said); const [a, b, ...more] = linesOf({ text: t }).join(" ").split("=").map(same); return !!a && !!b && !more.length && l.split("=").length > 2 && same(l.split("=")[0]).endsWith(a) && same(l.split("=").at(-1)) === b; };
 // Which texts are the working, set by the program, and which are left over from a figure drawn by hand beside its data.
 function sort(items, { blanks, rules, toScreen, areas, k, words }) {
   const data = items.map((it, i) => ({ it, i })).filter((q) => isData(q.it)), known = new Set(data.flatMap(({ it }) => [...(it.lines ?? []).flatMap((l) => l.points.flat().map((v) => same(v))), ...(it.stops ?? []).flatMap((s) => [same(s.at), same(s.label), same(`${s.at}${it.unit}`), same(`${s.label}${s.at}`)]), same(it.xAxis?.text), same(it.yAxis?.text), same(it.xAxis?.name), same(it.yAxis?.name), "o", "0"]));
   const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("\n"), part = (q) => /^\d$/.test(String(q ?? "")) && new RegExp(`[(（]\\s*${q}\\s*[)）]`).test(page); // the answer to a printed "(1)" says which
-  const texts = [], drop = new Set(), onRule = (at) => at && rules.some((b) => at[0] > b.x0 - 60 * k && at[0] < b.x1 + 30 * k && Math.abs(at[1] - b.y) < 45 * k);
+  const texts = [], drop = new Set(), edge = (b) => areas.some((a) => Math.abs(b.y - a.y - a.h) < 60 * k && b.x0 < a.x + a.w * 0.1 && b.x1 > a.x + a.w * 0.9), /* the foot of the answer area's own frame is no blank */ onRule = (at) => at && rules.some((b) => !edge(b) && at[0] > b.x0 - 60 * k && at[0] < b.x1 + 30 * k && Math.abs(at[1] - b.y) < 45 * k);
   items.forEach((it, i) => {
     if (!isText(it) || it.fixed || it.note || it.beside != null && items[it.beside]?.text && linesOf(it).length < 3 || it.on === "axes") return;
     const at = fin(it.x) && fin(it.y) ? toScreen(it.x, it.y) : null, free = !at || areas.some((a) => inside(a, ...at, 8));
     if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks))) return texts.push(...paragraphs(it).map((lines) => ({ it, i, lines })));
     if (!data.length) return;
     // An answer the working ends with, given again by itself: "50 m" stood on the question's full stop, then alone at the page's foot.
-    if (!onRule(at) && /\d/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => same(l).endsWith(same(it.text)) || worked(l, it.text)))) return drop.add(i);
+    if (!onRule(at) && /\d/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => same(l).endsWith(same(mathText(it.text))) || worked(l, it.text)))) return drop.add(i);
     // The figure's own heading, and a number the working has: "运动过程示意图" and "3" stood in the column (macOS, 2026-12-27).
     if (it.q == null && !onRule(at) && (/(?:图|圖|图像|圖像|diagram|graph|figure)\s*[：:]?\s*$/i.test(it.text) || (/^\s*[-−]?\d+(?:\.\d+)?\s*$/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && same(o.text).includes(same(it.text)))))) return drop.add(i);
     // An answer to a question without a blank that the working gives too: a "3" stood alone under "答：3小时后相遇" (macOS, 2026-12-27).

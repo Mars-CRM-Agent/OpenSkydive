@@ -168,6 +168,11 @@ test("an answer the working ends with is not written again beside the question, 
   assert.ok(out.items[3].merged, "a dot with no name says nothing");
   const kept = layOut(items, { look: l, sp: { s: 1, ox: 0, oy: 0, nx: 1, ny: 1 }, words: [], rules: [{ x0: 50, x1: 200, y: 310 }] });
   assert.ok(!kept.items[2].merged, "it stands on a blank of its own");
+  // The result in words, and "x2 = 40 m" by itself: "总距离为 50m" stood alone at the foot of the frame (macOS, 2026-12-27).
+  for (const [text, gone] of [["总距离为 50 m", true], ["x2 = 40 m", true], ["总距离为 60 m", false]]) {
+    const again = layOut([items[0], items[1], { type: "text", text }], { look: l, sp: { s: 1, ox: 0, oy: 0, nx: 1, ny: 1 }, words: [], rules: [] });
+    assert.equal(!JSON.stringify(again.texts).replace(/\s/g, "").includes(text.replace(/\s/g, "")), gone, text);
+  }
 });
 
 test("a dialog's edges, and a rule it cuts in two, are no blanks", () => {

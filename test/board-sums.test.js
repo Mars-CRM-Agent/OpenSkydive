@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dataItem, foldSpans } from "../src/point/data-items.js";
-import { drawnByHand, figureMissing, resultMissing } from "../src/point/hand-drawn.js";
+import { drawnByHand, figureMissing, pictureValues, resultMissing } from "../src/point/hand-drawn.js";
 import { mathText } from "../src/point/mathtext.js";
 import { wrongSum, wrongSums } from "../src/point/sums.js";
 import { tidyItems } from "../src/point/tidy-items.js";
@@ -51,4 +51,21 @@ test("working that never gets to the value goes back, one that does stays", () =
 test("a second track with nothing to draw does not send the good one back", () => {
   const out = foldSpans([{ type: "track", stops: [{ at: 0, label: "A" }, { at: 180, label: "B" }] }, { type: "track", at: 0, label: "3 h" }]);
   assert.equal(out.length, 1);
+});
+
+test("a graph in places of the picture, and a fall at equal distances, go back once", () => {
+  const work = { type: "text", text: "v = 20 m/s\\nt = 4 s\\n(-400)/(-10) = 40" }, g = (points) => dataItem({ type: "graph", xname: "t", yname: "v", points }).item;
+  assert.match(pictureValues([g([[400, 750], [450, 750], [850, 500]]), work], []), /places in the picture/);
+  for (const p of [[[0, 20], [4, 0]], [[1900, 100], [2000, 500]]]) assert.equal(pictureValues([g(p), { ...work, text: "In 1900 it was 100" }], []), "");
+  const fall = { type: "track", dir: "down", stops: [0, 1, 2, 3].map((n) => ({ at: n * 10, label: `t=${n}s` })) };
+  assert.match(dataItem(fall).problem, /its stops are times/);
+  assert.ok(dataItem(fall, 0, { again: true }).item);
+  assert.ok(dataItem({ ...fall, dir: "right", unit: "m" }).item);
+});
+
+test("a fraction and a change whose signs were lost, and an axis's name on the line", () => {
+  assert.equal(mathText("h = &#x21;{1}{2}gt^2"), "h = 1/2gt²");
+  assert.equal(mathText("&#x21;h = 45 m"), "Δh = 45 m");
+  assert.equal(mathText("5! = 120, a != b"), "5! = 120, a ≠ b");
+  assert.equal(dataItem({ type: "graph", xname: "t(s)", yname: "v(m/s)", lines: [{ points: [[0, 20], [4, 0]], label: "v (m/s)" }] }).item.lines[0].label, "");
 });

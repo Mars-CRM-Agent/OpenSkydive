@@ -45,6 +45,9 @@ function graph(o, i) {
   if (!lines.length) return { problem: `item ${i + 1} (graph) needs points: 2 or more [x, y] in the values of the two quantities` };
   // "s(km)" on the only line is the name of the upright axis: it stood beside an axis called y (macOS, 2026-12-27).
   if (lines.length === 1 && /^\s*[^\d\s=(（/]{1,6}\s*[(（/]\s*[^\s=)）]{1,8}\s*[)）]?\s*$/.test(lines[0].label) && axisName(o, "y").bare) { o = { ...o, yname: lines[0].label }; lines[0].label = ""; }
+  // The name of an axis on the line as well: "v(m/s)" stood by the graph of a car (macOS, 2026-12-27).
+  const axes = [axisName(o, "x").text, axisName(o, "y").text].map((t) => t.replace(/\s+/g, ""));
+  for (const l of lines) if (/[(（/]/.test(l.label) && axes.includes(l.label.replace(/\s+/g, ""))) l.label = "";
   const marks = [...list(first(o, ["marks", "labels"])).map(dataPoint).filter(Boolean), ...lines.flatMap((l) => l.named)].slice(0, 12);
   for (const l of lines) delete l.named;
   return { item: { type: "graph", xAxis: axisName(o, "x"), yAxis: axisName(o, "y"), lines: lines.slice(0, 6), marks, ...(words(o.title, nested && o.label, nested && o.text) && { title: words(o.title, nested && o.label, nested && o.text) }), ...(o.color && { color: o.color }) } };
@@ -89,6 +92,9 @@ function track(o, i, first1, request = "") {
   // "高度 (m)" with the unit "s": the name's own unit counts.
   // Places that are times by their labels are no heights, whatever the name says.
   const of = /[(（]\s*([a-zA-Z℃°%²³/]{1,5})\s*[)）]\s*$/.exec(said)?.[1], name = far || only || (clock && of && !IS_TIME.test(of)) ? "" : said, own = (name || (only && !far)) && of, /* a name "(m)" is a unit */ given = far ? far.unit : own || unitOf(o.unit), timed = TIME_NAME.test(name) || IS_TIME.test(given) || (clock && !far);
+  // "t=1s" at 10, "t=2s" at 20 and "t=3s" at 30 of a fall are its times over again, at equal distances (macOS, 2026-12-27).
+  const paces = stops.filter((q) => q.at !== 0).map((q) => q.at / (Number(CLOCK.exec(q.label)?.[1]) || NaN));
+  if (first1 && !unitOf(o.unit) && paces.length >= 2 && stops.every((q) => !FAR.test(mathText(q.label))) && paces.every((v) => Math.abs(v - paces[0]) < 1e-9) && ["down", "up"].includes(DIR[String(o.dir ?? o.direction ?? "").toLowerCase()] ?? way(request))) return { problem: `item ${i + 1} (track): ${WHERE}` };
   let dir = DIR[String(o.dir ?? o.direction ?? "").toLowerCase()] ?? (timed || (o.dir ?? o.direction) != null ? "right" : way(request));
   const upright = dir === "down" || dir === "up", bare = (o.dir ?? o.direction) == null, unit = timed && !IS_TIME.test(given) ? "" : given;
   // A fall drawn over 0, 1, 2 and 3 s has its places at equal distances: back once, then it is an axis of time.

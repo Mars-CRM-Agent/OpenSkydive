@@ -52,6 +52,7 @@ export function mathText(input) {
   // "\\u00b2" in the JSON is the sign, not the letters u00b2: a whole working stood as such codes (macOS, 2026-12-27).
   let s = String(input ?? "").replace(/\\+u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(Number.parseInt(h, 16)))
     .replace(/&#(?:x([0-9a-f]{2,5})|(\d{2,6}));/gi, (_, h, d) => String.fromCodePoint(h ? Number.parseInt(h, 16) : Number(d))).replace(/&(lt|gt|amp|nbsp|times|deg|sup2);/g, (_, n) => ({ lt: "<", gt: ">", amp: "&", nbsp: " ", times: "×", deg: "°", sup2: "²" })[n]) // signs as a web page writes them (macOS, 2026-12-27)
+    .replace(/!(?=\{[^{}]+\}\{[^{}]+\})/g, "\\frac").replace(/(^|[\s\u00a0])!(?=[a-zA-Z]\s*=)/gm, "$1Δ") // "&#x21;{1}{2}gt²" and "&#x21;h = 25 m" (macOS, 2026-12-27)
     .replace(/&frac12;/g, "½").replace(/&frac(?=\{)/g, "\\frac").replace(/&(sup[123]|minus|divide|frac14|frac34|Delta|pi|middot);/g, (_, n) => ENTITIES[n]).replace(/(?<=\d)\s*[–—-]times;\s*(?=\d)/g, "×") // "10\\u2013times;5"
     .replace(/\\+(?=_)/g, "").replace(/\\{2,}(?=[ \t])/g, "") // "h\\_3", and LaTeX's own line end inside a line
     .replace(/\$+/g, "").replace(/\\\(|\\\)|\\\[|\\\]/g, "");

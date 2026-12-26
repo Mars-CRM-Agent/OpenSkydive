@@ -202,3 +202,11 @@ export function resultMissing(items, words, said = "") {
   if (!SEEKS.test(page) || !/\d/.test(page) || text.split("\n").filter((l) => l.trim()).length < 3 || /[=≈]\s*[-−(（|]*\s*[\d√π½¼¾⅓⅔]|(?:为|為|是|约|約|得|\bis)\s*[-−]?\d|[：:]\s*[-−]?\d+(?:\.\d+)?\s*\S{0,6}\s*$/m.test(text)) return "";
   return 'the page asks for a value and your working never works it out. Put the numbers of the question in, one step a line, down to the value with its unit, and call mark_screen again with every item, the figure too.';
 }
+
+/** Why a graph whose values are places of the picture goes back, or "": a speed of 20 m/s was given as 750 and 500 (macOS, 2026-12-27). */
+export function pictureValues(items, words) {
+  if (!Array.isArray(items)) return "";
+  const said = [...(words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")), ...items.filter((it) => (it?.type ?? "text") === "text" && it?.text != null).map((it) => mathText(it.text))].join("\n"), numbers = new Set((said.match(/\d+(?:\.\d+)?/g) ?? []).map(Number));
+  const placed = items.some((it) => it?.type === "graph" && [0, 1].every((k) => { const v = [...new Set(it.lines.flatMap((l) => l.points.map((p) => Math.abs(p[k]))).filter((n) => n))]; return v.length && Math.min(...v) >= 100 && v.filter((n) => numbers.has(n)).length < v.length / 2; }));
+  return placed ? 'the graph\'s points are places in the picture: give the values of the two quantities worked out from the question ("20" for 20 m/s), and call mark_screen again with every item.' : "";
+}
