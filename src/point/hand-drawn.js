@@ -160,7 +160,7 @@ export function forceArrows(items, said = "", { again = false } = {}) {
  * Why strokes that are a graph or a row of places drawn by hand go back for its data, or "". back: it went back once
  * already; then only axes or a row without values do, since they say nothing (macOS, 2026-12-26).
  */
-export function drawnByHand(items, { back = false } = {}) {
+export function drawnByHand(items, { back = false, said = "" } = {}) {
   // Axes as the lines of a graph, in places of the picture, and the real line beside them: "(10, 2)" stood at 530 (macOS, 2026-12-27).
   if (!back && Array.isArray(items) && items.some((it) => isData(it) && cross(it)) && items.some((it) => it?.type === "polyline" && it.on !== "axes")) return GRAPH;
   if (!back && Array.isArray(items) && endless(items).length) return 'an arrow needs both its ends, {type: "arrow", from: [x, y], to: [x, y], label}. Call mark_screen again with every item.';
@@ -169,6 +169,9 @@ export function drawnByHand(items, { back = false } = {}) {
   // Axes with nothing on them, their line drawn beside them in places of the picture: its values are nowhere.
   const bare = list.some((it) => it?.type === "axes") && !list.some((it) => it?.on === "axes" && it.type !== "axes" && it.type !== "text"), loose = bare && list.some((it) => it?.type === "polyline" && it.points?.length > 2);
   if (list.some((it) => it?.type === "axes") && !loose) return "";
+  // One bent line and no word on it, where a graph was asked for: the second call sent it again and the run said done (macOS, 2026-12-27).
+  const strokes = list.filter((it) => ["line", "arrow", "polyline", "point", "rect"].includes(it?.type));
+  if (back && ASKS.test(said) && strokes.length === 1 && strokes[0].type === "polyline" && strokes[0].points?.length > 2 && !strokes[0].closed && !strokes[0].label) return `your ${strokes[0].points.length}-point line is only places in the picture, without axes or values: ${GRAPH}`;
   if (loose || (!back && axesOf(list))) return GRAPH;
   const rows = segs.filter((s) => Math.hypot(s.dx, s.dy) >= LONG && (s.dx <= 4 || s.dy <= 4)).some((s) => {
     const dots = list.filter((it) => (it?.type === "point" || (it?.type === "circle" && !it.text)) && pair([it.x, it.y]) && near([it.x, it.y], s, 14)).length;

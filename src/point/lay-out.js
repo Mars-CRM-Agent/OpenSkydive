@@ -143,6 +143,9 @@ const STROKES = ["line", "arrow", "polyline", "point", "polygon", "arc", "angle"
 
 // "Δh = 15m" of a line "Δh = h₂ − h₁ = 40m − 25m = 15m", or "the distance is 50 m" of one that ends with "= 50 m".
 const worked = (l, t) => { const said = /^.{1,8}?(?:为|為|是|：|:)\s*([-−]?\d+(?:\.\d+)?\s*[^\d\s。.]{0,6})[。.]?$/.exec(linesOf({ text: t }).join(" "))?.[1]; if (said && /=/.test(l)) return same(l.split("=").at(-1)).replace(/\.$/, "") === same(said); const [a, b, ...more] = linesOf({ text: t }).join(" ").split("=").map(same); return !!a && !!b && !more.length && l.split("=").length > 2 && same(l.split("=")[0]).endsWith(a) && same(l.split("=").at(-1)) === b; };
+// Paragraphs without a heading of the figure that has nothing under it: "下落过程示意图：", "v-t 示意图如下：".
+const HEADING = /^(?!\s*[(（]\s*\d).*(?:[图圖][像象]?)(?:如下|如[图圖]|如下所示|如[图圖]所示)?\s*[：:]\s*$/;
+const headless = (ps, data) => (data ? ps.map((p, i) => ((p.length === 1 || i === ps.length - 1) && HEADING.test(p.at(-1)) ? p.slice(0, -1) : p)).filter((p) => p.length) : ps);
 // Which texts are the working, set by the program, and which are left over from a figure drawn by hand beside its data.
 function sort(items, { blanks, rules, toScreen, areas, k, words }) {
   const data = items.map((it, i) => ({ it, i })).filter((q) => isData(q.it)), known = new Set(data.flatMap(({ it }) => [...(it.lines ?? []).flatMap((l) => l.points.flat().map((v) => same(v))), ...(it.arrows ?? []).map((a) => same(mathText(a.label))), ...(it.stops ?? []).flatMap((s) => [same(String(s.label ?? "").split(/[(（]/)[0]), same(s.at), same(s.label), same(`${s.at}${it.unit}`), same(`${s.label}${s.at}`)]), same(it.xAxis?.text), same(it.yAxis?.text), same(it.xAxis?.name), same(it.yAxis?.name), "o", "0"]));
@@ -150,11 +153,11 @@ function sort(items, { blanks, rules, toScreen, areas, k, words }) {
   const pairs = new Set(data.filter(({ it }) => it.type === "graph").map(({ it }) => same(`${it.yAxis?.name ?? ""}`.split(/[(（/]/)[0]) + same(`${it.xAxis?.name ?? ""}`.split(/[(（/]/)[0])).filter((v) => v.length > 1));
   const texts = [], drop = new Set(), edge = (b) => areas.some((a) => Math.abs(b.y - a.y - a.h) < 60 * k && b.x0 < a.x + a.w * 0.1 && b.x1 > a.x + a.w * 0.85), /* the foot of the answer area's own frame is no blank */ onRule = (at) => at && rules.some((b) => !edge(b) && at[0] > b.x0 - 60 * k && at[0] < b.x1 + 30 * k && Math.abs(at[1] - b.y) < 45 * k);
   items.forEach((it, i) => {
-    if (!isText(it) || it.fixed || it.note || it.beside != null && items[it.beside]?.text && linesOf(it).length < 3 || it.on === "axes") return;
+    if (!isText(it) || it.fixed || it.note || it.beside != null && items[it.beside]?.text && linesOf(it).length < 3 && !(data.length && it.free && !fin(it.x)) /* steps without places stood round the ring on the choice (macOS, 2026-12-27) */ || it.on === "axes") return;
     const at = fin(it.x) && fin(it.y) ? toScreen(it.x, it.y) : null, free = !at || areas.some((a) => inside(a, ...at, 8));
     // The result and the question's number in one text, "15 m\n4", beside working that has the result (macOS, 2026-12-27).
     if (data.length && !onRule(at) && linesOf(it).length === 2 && linesOf(it).every((l) => /^\s*[-−]?\d+(?:\.\d+)?\s*[a-z/²³°%℃]{0,5}\s*$/i.test(l)) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => /=/.test(l) && same(l.split("=").at(-1)) === same(linesOf(it)[0])))) return drop.add(i);
-    if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks && (onRule(at) || !sum(it))))) return texts.push(...paragraphs(it).filter((l) => !(data.length && l.length === 1 && /(?:图|圖|图像|圖像|图象|圖象)\s*[：:]\s*$/.test(l[0]))).map((lines) => ({ it, i, lines }))); // a heading of the figure with nothing under it
+    if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks && (onRule(at) || !sum(it))))) return texts.push(...headless(paragraphs(it), data.length).map((lines) => ({ it, i, lines })));
     if (!data.length) return;
     // An answer the working ends with, given again by itself: "50 m" stood on the question's full stop, then alone at the page's foot.
     if (!onRule(at) && /\d/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => same(l).endsWith(same(mathText(it.text))) || worked(l, it.text)))) return drop.add(i);
