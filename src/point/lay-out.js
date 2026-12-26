@@ -19,7 +19,7 @@ const LEAST = 14, MOST = 30, PLAIN = 20; // letter sizes in points: the least, t
 const TOOLBAR = 60; // picture pixels at a window's top that are its own
 // How much a letter size counts: the page's own size is wanted, and under three quarters of it costs more and more.
 const lettersGood = (v) => 0.55 * v - 0.6 * Math.max(0, 0.75 - v);
-const PARTS = [0.34, 0.4, 0.46, 0.52, 0.58, 0.64];
+const PARTS = [0.34, 0.4, 0.46, 0.52, 0.58, 0.64, 0.7, 0.76];
 const inside = (b, x, y, m = 0) => x >= b.x - m && x <= b.x + b.w + m && y >= b.y - m && y <= b.y + b.h + m;
 const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
@@ -40,6 +40,12 @@ export function printSize(words, look) {
 // A wide one alone is the top of a frame whose bottom is out of sight, and one in the window's own bar is a tab's.
 const bar = (look) => (look.windowImg ? look.display.y + ((look.windowImg.y + TOOLBAR * 0.7) * look.display.width) / look.image.width : -Infinity);
 const toWrite = (blanks, look) => blanks.filter((b, i) => b.y > bar(look) && b.x1 - b.x0 < look.display.width * (blanks.some((o, j) => j !== i && Math.abs(o.x0 - b.x0) < 8 && Math.abs(o.x1 - b.x1) < 8) ? 0.6 : 0.4) && !blanks.some((o, j) => j !== i && Math.abs(o.x0 - b.x0) < 8 && Math.abs(o.x1 - b.x1) < 8 && Math.abs(o.y - b.y) > 120)).length;
+
+/** The page's rules without the edges of a window that lies over it, and without a rule that window cuts in two: a dialog's edges were taken for blanks (macOS, 2026-12-27). */
+export function pageRules(look, rules) {
+  const m = 16 * (look?.dpi ?? 1);
+  return rules.filter((b) => !(look?.over ?? []).some(([x0, y0, x1, y1]) => b.y > y0 - m && b.y < y1 + m && b.x0 < x1 + m && b.x1 > x0 - m));
+}
 
 /** The look with some of its picture taken: nothing else is placed there. boxes: screen boxes. */
 export function taken(look, boxes, { frame = false } = {}) {
@@ -130,16 +136,16 @@ const same = (v) => String(v ?? "").toLowerCase().replace(/[^\p{L}\p{N}.]/gu, ""
 const STROKES = ["line", "arrow", "polyline", "point", "polygon", "arc", "angle", "axes"];
 
 // Which texts are the working, set by the program, and which are left over from a figure drawn by hand beside its data.
-function sort(items, { blanks, toScreen, areas }) {
+function sort(items, { blanks, rules, toScreen, areas, k }) {
   const data = items.map((it, i) => ({ it, i })).filter((q) => isData(q.it)), known = new Set(data.flatMap(({ it }) => [...(it.lines ?? []).flatMap((l) => l.points.flat().map((v) => same(v))), ...(it.stops ?? []).flatMap((s) => [same(s.at), same(s.label), same(`${s.at}${it.unit}`)]), same(it.xAxis?.text), same(it.yAxis?.text), same(it.xAxis?.name), same(it.yAxis?.name), "o", "0"]));
-  const texts = [], drop = new Set();
+  const texts = [], drop = new Set(), onRule = (at) => at && rules.some((b) => at[0] > b.x0 - 60 * k && at[0] < b.x1 + 30 * k && Math.abs(at[1] - b.y) < 45 * k);
   items.forEach((it, i) => {
     if (!isText(it) || it.fixed || it.note || it.beside != null && items[it.beside]?.text && linesOf(it).length < 3 || it.on === "axes") return;
     const at = fin(it.x) && fin(it.y) ? toScreen(it.x, it.y) : null, free = !at || areas.some((a) => inside(a, ...at, 8));
     if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks))) return texts.push(...paragraphs(it).map((lines) => ({ it, i, lines })));
     if (!data.length) return;
     // An answer the working ends with, given again by itself: "50 m" stood on the question's full stop, then alone at the page's foot.
-    if (!blanks && /\d/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => same(l).endsWith(same(it.text))))) return drop.add(i);
+    if (!onRule(at) && /\d/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => same(l).endsWith(same(it.text))))) return drop.add(i);
     if (it.q != null ? !blanks : free) { if (known.has(same(it.text))) drop.add(i); else texts.push({ it, i, lines: linesOf(it) }); }
   });
   return { data, texts, drop };
@@ -163,7 +169,7 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
   if (!look?.grid || !Array.isArray(items)) return null;
   const blanks = toWrite(rules, look);
   let areas = freeAreas(look);
-  const k = look.dpi ?? 1, toScreen = (x, y) => [sp.ox + x * sp.nx * sp.s, sp.oy + y * sp.ny * sp.s], crossed = strokesThrough(items, toScreen, areas, k), { data, texts, drop } = sort(items, { blanks, toScreen, areas });
+  const k = look.dpi ?? 1, toScreen = (x, y) => [sp.ox + x * sp.nx * sp.s, sp.oy + y * sp.ny * sp.s], crossed = strokesThrough(items, toScreen, areas, k), { data, texts, drop } = sort(items, { blanks, rules, toScreen, areas, k });
   const most = printSize(words, look), hint = (a) => texts.filter(({ it }) => fin(it.x) && fin(it.y) && inside(a, ...toScreen(it.x, it.y), 12)).length / Math.max(1, texts.length);
   // A figure drawn by hand beside working of some length gets a room as well (sketch.js).
   const drawn = !data.length && texts.reduce((n, t) => n + t.lines.length, 0) >= 3 && sketchOf(items.map((it, i) => (texts.some((t) => t.i === i) ? { merged: true } : it)), { sp, bg: (x, y) => bgAt(look, x, y), toScreen, free: (x, y) => areas.some((a) => inside(a, x, y, 14 * k)) });
@@ -194,7 +200,10 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
   const used = bounds([...out.paths.flatMap((p) => p.pts), ...out.texts.flatMap(textCorners)]), box = plate ?? { x: used.x - 6, y: used.y - 6, w: used.w + 12, h: used.h + 12 };
   if (plate) for (const q of [...out.paths, ...out.texts]) q.ground = paper;
   // Strokes and points of the same figure drawn by hand as well, in the area the figure took.
+  const bare = data.length && !items.some((it) => it?.type === "axes");
   if (data.length) items.forEach((it, i) => {
+    // One dot with no name, away from the figure: a ring round "B" came with one beside "A. 5 m" (macOS, 2026-12-27).
+    if (bare && it?.type === "point" && !it.text && !it.label) return done.add(i);
     if (!STROKES.includes(it?.type) || it.text || it.on === "axes") return;
     const p = [it.from, it.to, ...(it.points ?? []), fin(it.x) && fin(it.y) ? [it.x, it.y] : null].filter((q) => Array.isArray(q) && q.every(fin)).map((q) => toScreen(...q));
     if (p.length && p.every((q) => inside(best.area, ...q, 30 * k))) done.add(i);

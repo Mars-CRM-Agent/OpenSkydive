@@ -13,6 +13,7 @@ export function breakCost(cs, i) {
   let p = i - 1;
   while (p > 0 && /\s/.test(cs[p])) p--;
   const last = cs[p], spaced = p < i - 1;
+  if (/^\s*[(（]?\d+[.．、)）]\s*$/.test(cs.slice(0, i).join(""))) return null; // a step keeps its number
   if (STOP.test(last) && (spaced || CJK.test(last))) return 0.15;
   if (/[=≈]/.test(next)) return /[=≈<>]/.test(last) ? null : cs.slice(0, i).some((c) => /[=≈]/.test(c)) ? 0.35 : CJK.test(last) ? 0.5 : 0.8;
   if (/[=≈<>≤≥]/.test(last)) return 1.4;
@@ -41,10 +42,17 @@ export function whole(lines) {
   return out;
 }
 
+// A sentence's rows; one or two characters left over for the last row take some of the row above with them.
+function sentence(l, s, w) {
+  const cut = wrapLines([l], s, w), few = (c) => [...c.at(-1).replace(/[^\p{L}\p{N}]/gu, "")].length < 3;
+  for (let n = 1; n <= 3 && few(cut); n++) { const next = wrapLines([l], s, w - n * s); if (next.length === cut.length && !few(next)) return next; }
+  return cut;
+}
+
 /** {lines, broken} of a line at size s in width w. broken: what its breaks cost the reader. */
 export function setLine(l, s, w) {
   if (textWidth(l, s) <= w) return { lines: [l], broken: 0 };
-  if (!/[=≈]/.test(l)) { const cut = wrapLines([l], s, w); return { lines: cut, broken: (cut.length - 1) * 0.25 }; }
+  if (!/[=≈]/.test(l)) { const cut = sentence(l, s, w); return { lines: cut, broken: (cut.length - 1) * 0.25 }; }
   const cs = [...l], n = cs.length, sum = [0], room = w / s;
   for (const c of cs) sum.push(sum.at(-1) + textWidth(c, 1));
   const at = [0]; const cost = { 0: 0 };

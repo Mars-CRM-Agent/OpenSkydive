@@ -1,13 +1,14 @@
 // What planners leave out of a figure given as data, or say in another place, and what the program makes of it: axes
 // without names or units, a stretch as an item of its own, a difference as a place, no figure at all, a dialog over the
 // page, and silence after a drawing was sent back (macOS, 2026-12-27). The pages and the questions are made up.
+import { setLine } from "../src/point/set-line.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { textCorners } from "../src/point/board.js";
 import { choiceAnswers } from "../src/point/choice-answer.js";
 import { axisNames, dataItem, foldSpans } from "../src/point/data-items.js";
 import { figureMissing } from "../src/point/hand-drawn.js";
-import { printSize } from "../src/point/lay-out.js";
+import { printSize, layOut, pageRules } from "../src/point/lay-out.js";
 import { readLook } from "../src/point/look.js";
 import { markScreen } from "../src/point/mark.js";
 import { drawHeld, guardMarks, runMark } from "../src/point/mark-run.js";
@@ -154,4 +155,29 @@ test("a drawing sent back and never sent again is drawn as it was", async () => 
   assert.match(r.text, /nothing was drawn/i);
   assert.match(await drawHeld(run), /drawn as they were/);
   assert.ok(events.some((e) => e.board?.texts?.length), "the working is on the screen");
+});
+
+test("an answer the working ends with is not written again beside the question, whatever rules the page has", async () => {
+  const working = "Steps:\nx1 = 20 × 0.5 = 10 m\nx2 = 20 × 4 / 2 = 40 m\nTotal = 10 + 40 = 50 m";
+  const items = [{ type: "text", text: working }, graph({ xname: "t", yname: "v", points: [[0, 20], [4, 0]] }), { type: "text", text: "50 m", q: "2", x: 60, y: 300 }, { type: "point", x: 90, y: 500, open: true }];
+  const p = page(8), { look: l } = await readLook({ take: async () => ({ display: { x: 0, y: 0, width: W, height: H }, dpi: 1, window: { id: 5, pid: 9, owner: "Page", title: "", x: 0, y: 0, width: W, height: H }, windows: [], png: p.png }), ocr: async () => p.lines, norm: "live" });
+  const out = layOut(items, { look: l, sp: { s: 1, ox: 0, oy: 0, nx: 1, ny: 1 }, words: [], rules: [{ x0: 500, x1: 800, y: 700 }, { x0: 500, x1: 800, y: 780 }] });
+  assert.ok(out.items[2].merged, "the answer stands in the working");
+  assert.ok(out.items[3].merged, "a dot with no name says nothing");
+  const kept = layOut(items, { look: l, sp: { s: 1, ox: 0, oy: 0, nx: 1, ny: 1 }, words: [], rules: [{ x0: 50, x1: 200, y: 310 }] });
+  assert.ok(!kept.items[2].merged, "it stands on a blank of its own");
+});
+
+test("a dialog's edges, and a rule it cuts in two, are no blanks", () => {
+  const rules = [{ x0: 60, x1: 595, y: 300 }, { x0: 875, x1: 1200, y: 300 }, { x0: 634, x1: 836, y: 220 }, { x0: 60, x1: 300, y: 600 }];
+  assert.deepEqual(pageRules({ over: [[604, 220, 866, 396]] }, rules), [rules[3]]);
+});
+
+test("a track's unit is the one its places are printed with; a step keeps its number, a last row more than two characters", () => {
+  const t = { type: "track", dir: "down", name: "", unit: "", bare: true, stops: [{ at: 0, label: "0 (0s)" }, { at: 5, label: "5 (1s)" }, { at: 20, label: "20 (2s)" }, { at: 45, label: "45 (3s)" }], spans: [] };
+  assert.equal(axisNames([t], ["h = 45 m", "h = 20 m"])[0].unit, "m");
+  assert.equal(axisNames([t], ["45 m", "20 s"])[0].unit, "", "two units: none");
+  const four = setLine("4. 第2秒内距离 = h(2) - h(1) = 15m", 10, 130).lines;
+  assert.notEqual(four[0].trim(), "4.");
+  assert.ok([...setLine("自由落体运动是初速度为零的匀加速直线运动。", 10, 195).lines.at(-1)].length > 3);
 });

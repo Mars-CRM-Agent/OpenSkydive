@@ -25,7 +25,7 @@ import { layNotes, tieNotes } from "./place-note.js";
 import { makeLegible, plate, readableSize } from "./legible.js";
 import { axisNames, graphFromAxes, isData } from "./data-items.js";
 import { drawnByHand, figureMissing, graphFromHand } from "./hand-drawn.js";
-import { layOut, taken } from "./lay-out.js";
+import { layOut, taken, pageRules } from "./lay-out.js";
 import { choiceAnswers, unanswered } from "./choice-answer.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
@@ -95,7 +95,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const lk = trusted === false ? withoutWindow(look) : look;
   // Answers that name their question may leave x, y out: they go to that question's blank (place-question.js).
   // Answers that are a form of the word printed after a blank, "(water)", go to that blank (place-cue.js).
-  const blanks0 = look ? withoutPrintedStrokes(blanksOf(lk), words, lk) : [], toI = { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky, fromItem: (v) => look.display.x + (v / kx) * sx, fromItemY: (v) => look.display.y + (v / ky) * sx };
+  const blanks0 = look ? pageRules(look, withoutPrintedStrokes(blanksOf(lk), words, lk)) : [], toI = { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky, fromItem: (v) => look.display.x + (v / kx) * sx, fromItemY: (v) => look.display.y + (v / ky) * sx };
   const placed0 = look ? placeByCue(placeByQuestion(workedAnswers(snap.items, words, blanks0, lk, toI), words, blanks0, lk, toI), words, blanks0, lk, toI) : snap.items;
   const { snapped } = snap;
   // Working and figures given as data are laid out first; the rest of the drawing keeps off their place (lay-out.js).

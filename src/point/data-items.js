@@ -33,10 +33,22 @@ const QUANTITY = "[A-Za-z]|速度|加速度|位移|路程|距离|距離|高度|�
 const UNIT_AFTER = /(?<![\d.a-z])(\d+(?:\.\d+)?)\s*((?:km|cm|mm|m|kg|g)(?:\/(?:s|h|min)[²2]?)?|min|s|h|N|V|A|℃|°C)(?![a-z\d/²^])/gi;
 function measured(a, g, i, said) {
   if (a.unit) return a;
-  const own = new Set(g.lines.flatMap((l) => l.points.map((p) => p[i])).filter((v) => v)), other = (i ? g.xAxis : g.yAxis).text, units = new Map();
+  const unit = printedUnit(g.lines.flatMap((l) => l.points.map((p) => p[i])), said, (i ? g.xAxis : g.yAxis).text);
+  return unit ? axis(a.name, unit, a) : a;
+}
+function printedUnit(values, said, other = "") {
+  const own = new Set(values.filter((v) => v)), units = new Map();
   for (const [, v, u] of said.flatMap((t) => [...t.matchAll(UNIT_AFTER)])) if (own.has(Number(v)) && !new RegExp(`[(（/ ]${u.replace("^", "\\^")}[)）]?$`).test(other)) units.set(u, (units.get(u) ?? new Set()).add(v));
   const all = [...units.keys()].filter((u) => units.get(u).size === own.size), [unit, more] = all.length === 1 ? all : units.keys();
-  return unit && !more ? axis(a.name, unit, a) : a;
+  return more ? "" : unit;
+}
+// A track without a unit: the one two or more of its stops are printed with, when none is printed with another (macOS, "20 (2s)", 2026-12-27).
+function trackUnit(t, said) {
+  if (t.unit) return t;
+  const found = [...new Set(t.stops.map((q) => q.at))].map((v) => printedUnit([v], said)).filter(Boolean);
+  if (found.length < 2 || new Set(found).size > 1) return t;
+  const { bare, ...rest } = t;
+  return { ...rest, unit: found[0] };
 }
 
 /**
@@ -48,6 +60,7 @@ export function axisNames(items, texts = []) {
   if (!Array.isArray(items)) return items;
   const said = [...texts, ...items.filter((it) => (it?.type ?? "text") === "text").map((it) => it?.text)].map((t) => mathText(String(t ?? "")));
   return items.map((g0) => {
+    if (g0?.type === "track") return trackUnit(g0, said);
     if (g0?.type !== "graph") return g0;
     const g = { ...g0, xAxis: measured(g0.xAxis, g0, 0, said), yAxis: measured(g0.yAxis, g0, 1, said) };
     if (!(g.xAxis.bare || g.yAxis.bare)) return g;
