@@ -109,6 +109,9 @@ export function registerMcp(agy, { run = execFileSync, env = process.env, read =
   return "added";
 }
 
+// What agy prints at once when it has no login and starts waiting (60 s) for one in a browser.
+export const AUTH_WAIT = /waiting for authentication|authentication required|paste the authorization code/i;
+
 export const sessionDir = () => join(process.env.OPENSKYDIVE_LOG_DIR ?? platform.stateDir(), "antigravity");
 
 // One agy session attached to the channel; resolves when agy exits.
@@ -137,14 +140,26 @@ export async function session({ agy, args, base, headers, log, version, port, wa
       describe(line, log);
     }
   });
-  child.stderr.setEncoding("utf8").on("data", (d) => log(`agy stderr: ${d.trim().slice(0, 300)}`));
+  child.stderr.setEncoding("utf8").on("data", (d) => {
+    state.lastErr = d.trim().split("\n").pop().replace(/https?:\/\/\S+/g, "<url>").slice(0, 200) || state.lastErr;
+    log(`agy stderr: ${d.trim().replace(/https?:\/\/\S+/g, "<url>").slice(0, 300)}`);
+    if (warmup && !state.ready && !state.failed && AUTH_WAIT.test(d)) {
+      state.failed = true; // agy would wait a minute for a browser sign-in nobody is doing
+      log("start-up failed: not signed in: agy is waiting for a sign-in (run agy to sign in)");
+      child.kill();
+    }
+  });
   if (warmup) {
     child.stdin.on("error", () => {});
     child.stdin.write(userLine(warmup));
-    const timer = setTimeout(() => { if (!state.ready) { log(`not ready after ${readyMs / 1000} s`); child.kill(); } }, readyMs);
+    const timer = setTimeout(() => { if (!state.ready) { state.timedOut = true; log(`not ready after ${readyMs / 1000} s`); child.kill(); } }, readyMs);
     const ok = await Promise.race([isReady, exited.then(() => false)]);
     clearTimeout(timer);
-    if (!ok) return exited;
+    if (!ok) {
+      const code = await exited; // agy ended before answering with no result line: its last words are the reason
+      if (!state.failed && !state.timedOut && !state.result) log(`start-up failed: agy exited (${code}) before answering${state.lastErr ? `: ${state.lastErr}` : ""}`);
+      return code;
+    }
   }
   const model = extractFlag(args, "model");
   const q = `client=${encodeURIComponent(`antigravity/${version}`)}&bridge=${bridge}${model ? `&model=${encodeURIComponent(model)}` : ""}`;
@@ -180,6 +195,7 @@ export function warmupResult(line, state, log, child) {
   try { e = JSON.parse(line); } catch { return undefined; }
   if (e.event === "init") { state.model = e.init?.model; log(`agy session ${e.conversation_id} (${e.init?.model ?? "default model"})`); return undefined; }
   if (e.event !== "result") return undefined;
+  state.result = true;
   if (e.result?.status === "SUCCESS") { state.ready = true; log(`agy ready in ${e.result.duration_seconds?.toFixed?.(1) ?? "?"} s`); return true; }
   log(`start-up failed: ${String(e.result?.error || e.result?.finished_reason || e.result?.status || "error").slice(0, 300)}`);
   child?.kill?.();
