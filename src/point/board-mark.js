@@ -127,7 +127,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const rows = words ? lineBoxes(words, look).map((b) => ({ x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 })) : null;
   const notesLaid = layNotes(look, texts, boxes, paths, items, { over: [...fit.over, ...moved.filter((n) => items[n - 1]?.note)], area, print: rows });
   moved.push(...notesLaid.placed);
-  if (look) paths.push(...tieNotes(texts, items, onScreen, sp.dpi));
+  if (look && !paths.length) paths.push(...tieNotes(texts, items, onScreen, sp.dpi));
   for (const i of readableSize(look, texts, area)) refreshBox(boxes, i, paths, texts);
   if (look) tailsOffNotes(paths, texts, items, (t) => bounds(textCorners(t)), look.dpi);
   const { casings, plates } = makeLegible(look, paths, texts, { figure: inFigure }); // last: only now is the page under each mark known
