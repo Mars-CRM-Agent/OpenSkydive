@@ -163,6 +163,7 @@ export class Account {
     this.orders.stop();
     this.usage?.clear(); // signed out: no usage record is kept
     this.store.clear();
+    this.crashes?.sync(); // signed out: pending crash reports are deleted, none are captured
     this.applyProvider();
     this.log(`account: ${why}`);
   }

@@ -20,5 +20,8 @@ public partial class App : Application
     {
         _shell = new ShellApp();
         _shell.Launch(Environment.GetCommandLineArgs());
+#if DEBUG
+        CrashTest.StartIfAsked(Environment.GetCommandLineArgs()); // --crash-test (Shell/CrashTest.cs)
+#endif
     }
 }
