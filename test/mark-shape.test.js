@@ -21,6 +21,8 @@ test("a box that cuts through the thing takes the whole of it in", () => {
   assert.ok(holds(b, 3) && b.w < 110 && b.h < 125, JSON.stringify(b));
   const roomy = { type: "rect", x: 280, y: 130, w: 130, h: 160 };
   assert.deepEqual(fit(roomy), roomy, "one that holds it stands");
+  const tight = fit({ type: "rect", x: 298, y: 150, w: 100, h: 130 });
+  assert.ok(holds(tight, 3) && tight.x + tight.w === 398 && tight.y + tight.h === 280, "a side on its very edge moves off it, the others stay: " + JSON.stringify(tight));
 });
 
 test("a ring without a radius, or too small, goes round it: on a 0-1000 grid as well", () => {

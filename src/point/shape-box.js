@@ -116,7 +116,9 @@ export function aroundShapes(items, { look, words, said, own: bars = [], toX = (
     // The middle first; a letter or a gleam there is not the thing: then the spots round it.
     const dx = own ? own.w / 5 : 8, dy = own ? own.h / 5 : 8;
     const shape = [[0, 0], [-dx, 0], [dx, 0], [0, -dy], [0, dy]].map(([a, b]) => thingAt(cx + a, cy + b)).find(Boolean);
-    if (!shape || print.some((p) => meets(p, shape)) || (own && (inside(shape, own) || shape.w * shape.h < 0.3 * own.w * own.h))) return it;
+    // A box drawn on the very edge of the thing hides it: there is paper between them (a balloon, macOS, 2026-12-26).
+    const gap = ring || !shape ? 0 : PAD / 2, room = shape && { x: shape.x - gap, y: shape.y - gap, w: shape.w + 2 * gap, h: shape.h + 2 * gap };
+    if (!shape || print.some((p) => meets(p, shape)) || (own && (inside(room, own) || shape.w * shape.h < 0.3 * own.w * own.h))) return it;
     const { r, boxed, ...rest } = it;
     if (ring) return round(rest, shape);
     const a = { x: shape.x - PAD, y: shape.y - PAD, r: shape.x + shape.w + PAD, b: shape.y + shape.h + PAD }, big = own && own.w * own.h > 0.3 * shape.w * shape.h ? own : shape;
