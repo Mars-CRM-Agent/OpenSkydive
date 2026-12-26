@@ -1,7 +1,8 @@
 // Resident PowerShell process for what the service asks of the Windows desktop between tool calls: every app
 // window (minimized ones and those on another virtual desktop included), which one is in front, and bringing one
 // forward. A PowerShell start plus Add-Type costs about a second; here it is paid once, when the service warms up.
-// One request per line on stdin ("list", "raise <hwnd>", "max <hwnd>", "unmax <hwnd>"), one JSON line back, in order.
+// One request per line on stdin ("list", "raise <hwnd>", "max <hwnd>", "unmax <hwnd>",
+// "link <a shortcut's path in base64>"), one JSON line back, in order.
 import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -109,6 +110,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     $q = $line.Trim().Split(' ')
     if ($q[0] -eq 'raise') { $r = @{ raised = [OsdApps]::Raise([IntPtr][long]$q[1]) } }
     elseif ($q[0] -eq 'max' -or $q[0] -eq 'unmax') { $r = @{ done = [OsdApps]::Zoom([IntPtr][long]$q[1], $q[0] -eq 'max') } }
+    elseif ($q[0] -eq 'link') { $r = @{ path = (New-Object -ComObject WScript.Shell).CreateShortcut([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($q[1]))).TargetPath } }
     else {
       $h = [OsdApps]::GetForegroundWindow(); $fp = [uint32]0; [void][OsdApps]::GetWindowThreadProcessId($h, [ref]$fp)
       $w = @(foreach ($x in [OsdApps]::List()) { $p = Proc $x; @{ id = $x.id; pid = $x.pid; title = $x.title; aumid = $x.aumid; min = $x.min; cloaked = $x.cloaked; x = $x.x; y = $x.y; width = $x.width; height = $x.height; image = $p.image; path = $p.path; desc = $p.desc } })

@@ -2,16 +2,18 @@
 // pinned shortcuts, and the apps whose windows are open now (win-host.js). Reading the Start menu takes seconds,
 // so inventory.js keeps the answer on disk and refreshes it in the background.
 import { execFile } from "node:child_process";
+import { readdir, stat } from "node:fs/promises";
+import { join } from "node:path";
 import { winHost } from "./win-host.js";
 
 const INSTALLED = `$ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-$sh = New-Object -ComObject WScript.Shell; $links = @{}; $new = @()
+$sh = New-Object -ComObject WScript.Shell; $links = @{}
 $dirs = "$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs", "$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs"
-foreach ($f in Get-ChildItem $dirs -Recurse -Filter *.lnk) { $t = $sh.CreateShortcut($f.FullName).TargetPath; if ($t -match '\\.exe$') { $links[$f.BaseName] = $t; if ($f.CreationTime -gt (Get-Date).AddHours(-1)) { $new += @{ name = $f.BaseName; path = $t } } } }
+foreach ($f in Get-ChildItem $dirs -Recurse -Filter *.lnk) { $t = $sh.CreateShortcut($f.FullName).TargetPath; if ($t -match '\\.exe$') { $links[$f.BaseName] = $t } }
 $pins = @(Get-ChildItem "$env:APPDATA\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar" -Filter *.lnk | ForEach-Object { @{ name = $_.BaseName; path = $sh.CreateShortcut($_.FullName).TargetPath } })
 $apps = @(Get-StartApps | ForEach-Object { $p = $links[$_.Name]; if (-not $p -and $_.AppID -match '^[A-Za-z]:\\\\.*\\.exe$') { $p = $_.AppID }; @{ name = $_.Name; aumid = $_.AppID; path = $p } })
-@{ apps = $apps; pins = $pins; new = $new } | ConvertTo-Json -Compress -Depth 4`;
+@{ apps = $apps; pins = $pins } | ConvertTo-Json -Compress -Depth 4`;
 
 const SKIP = /^(?:卸载|解除安装|uninstall|remove )|(?:uninstall|卸载|readme|帮助|help|website|网站|官网)$/i;
 const HOSTS = /^(?:applicationframehost|textinputhost|searchhost|startmenuexperiencehost|shellexperiencehost|lockapp)\.exe$/i;
@@ -29,15 +31,28 @@ export async function installedWin(exec) {
   const v = JSON.parse(await run(INSTALLED, exec));
   const pinned = new Set(list(v.pins).map((p) => base(p.path)).filter(Boolean));
   const names = new Set(list(v.pins).map((p) => String(p.name).toLowerCase()));
-  // Get-StartApps lists a new shortcut about 5 s late (ROG, 2026-12-27: 4.8 s); its file is there at once.
-  // Only links of the last hour: older ones Get-StartApps leaves out are second names of system tools.
-  const has = new Set(list(v.apps).flatMap((a) => [a?.path, a?.name]).filter(Boolean).map((s) => s.toLowerCase()));
-  const late = list(v.new).filter((l) => l?.name && l.path && !has.has(l.path.toLowerCase()) && !has.has(l.name.toLowerCase())).map((l) => ({ ...l, aumid: "" }));
-  return list(v.apps).concat(late).filter((a) => a?.name && !SKIP.test(a.name) && !/^https?:/i.test(a.aumid ?? "")).map((a) => {
+  return list(v.apps).filter((a) => a?.name && !SKIP.test(a.name) && !/^https?:/i.test(a.aumid ?? "")).map((a) => {
     const store = /!/.test(a.aumid ?? "");
     return { id: store ? a.aumid : a.path || a.aumid, name: a.name, names: [a.name, storeName(a.aumid)].filter(Boolean), path: a.path || "", image: base(a.path), aumid: a.aumid,
       dock: names.has(a.name.toLowerCase()) || (!!a.path && pinned.has(base(a.path))) };
   });
+}
+
+const MENUS = () => [process.env.APPDATA, process.env.ProgramData].filter(Boolean).map((d) => join(d, "Microsoft", "Windows", "Start Menu", "Programs"));
+const NEW_LINK_MS = 3600_000;
+/** Start menu shortcuts of the last hour that `known` lacks, as entries. Get-StartApps lists a new one about 5 s late and
+ *  takes 2-5 s; its file is there at once. Older links it leaves out are second names of system tools. */
+export async function newLinksWin(known, { dirs = MENUS(), host = winHost(), now = Date.now() } = {}) {
+  const has = new Set((known ?? []).flatMap((a) => [a.name, a.path]).filter(Boolean).map((s) => s.toLowerCase())), out = [];
+  for (const dir of dirs) for (const f of await readdir(dir, { recursive: true }).catch(() => [])) {
+    const name = f.split(/[\\/]/).at(-1).replace(/\.lnk$/i, "");
+    if (!/\.lnk$/i.test(f) || SKIP.test(name) || has.has(name.toLowerCase())) continue;
+    const file = join(dir, f), made = (await stat(file).catch(() => null))?.birthtimeMs ?? 0;
+    if (now - made > NEW_LINK_MS) continue;
+    const path = (await host.ask(`link ${Buffer.from(file).toString("base64")}`)).path ?? "";
+    if (/\.exe$/i.test(path) && !has.has(path.toLowerCase())) out.push({ id: path, name, names: [name], path, image: base(path), aumid: "", dock: false });
+  }
+  return out;
 }
 
 /** What runs now: {apps: [{id, name, image, path, aumid, windows}], front: id | null, screens, windows}. */

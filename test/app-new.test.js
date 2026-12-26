@@ -1,8 +1,11 @@
-// An app installed a moment ago is found by name: the kept list is read again once before anyone is told it is not here.
+// An app installed a moment ago is found by name: new ones are looked for with every list.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { AppInventory } from "../src/apps/inventory.js";
-import { installedWin } from "../src/apps/win-probe.js";
+import { newLinksWin } from "../src/apps/win-probe.js";
 import { findApp } from "../src/apps/resolve.js";
 import { AppMemory } from "../src/apps/memory.js";
 import { Aim } from "../src/agent/aim.js";
@@ -10,21 +13,30 @@ import { APPS, app, fakeDesk } from "./fake-apps.js";
 
 const zorka = { id: "C:\\apps\\Zorka.exe", name: "Zorka", names: ["Zorka"], path: "C:\\apps\\Zorka.exe", image: "zorka.exe", aumid: "", dock: false };
 
-test("the installed list is read again on demand, but not twice within seconds", async () => {
-  let reads = 0, now = 100_000;
-  const inv = new AppInventory({ os: "win32", cacheFile: null, now: () => now, running: async () => ({ apps: [], front: null }), installed: async () => (++reads > 1 ? [zorka] : []) });
+test("an app installed since the list was read is in the next one, without reading everything again", async () => {
+  let reads = 0, now = 100_000, more = [];
+  const inv = new AppInventory({ os: "win32", cacheFile: null, now: () => now, running: async () => ({ apps: [], front: null }), installed: async () => { reads++; return []; }, added: async () => more });
   assert.equal((await inv.list()).length, 0);
-  now += 10_000;
-  assert.equal((await inv.list()).length, 0, "the kept list answers");
-  assert.equal(findApp("Zorka", await inv.again(), { os: "win32" }).app?.id, zorka.id);
-  await inv.again();
-  assert.equal(reads, 2);
+  more = [zorka];
+  now += 1500;
+  assert.equal(findApp("Zorka", await inv.list(), { os: "win32" }).app?.id, zorka.id);
+  now += 1500;
+  assert.equal((await inv.list()).length, 1, "once, however often it is looked for");
+  assert.equal(findApp("Zorka", inv.known, { os: "win32" }).app?.id, zorka.id, "and the words need no planner");
+  assert.equal(reads, 1);
 });
 
-test("a shortcut the Start menu does not list yet counts, once", async () => {
-  const v = { apps: [{ name: "Tavlo", aumid: "T", path: "C:\\apps\\Tavlo.exe" }], pins: [], new: [{ name: "Zorka", path: "C:\\apps\\Zorka.exe" }, { name: "Tavlo", path: "C:\\apps\\Tavlo.exe" }, { name: "Uninstall Zorka", path: "C:\\apps\\un.exe" }] };
-  const l = await installedWin((cmd, args, opts, done) => done(null, JSON.stringify(v)));
-  assert.deepEqual(l.map((a) => a.id), ["C:\\apps\\Tavlo.exe", "C:\\apps\\Zorka.exe"]);
+test("only new shortcuts of programs the list lacks are resolved", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "osd-menu-")), asked = [];
+  mkdirSync(join(dir, "Tools"));
+  for (const f of ["Zorka.lnk", "Tavlo.lnk", "Uninstall Zorka.lnk", "Readme.txt", join("Tools", "左卡.lnk")]) writeFileSync(join(dir, f), "");
+  const host = { ask: async (l) => { const f = Buffer.from(l.split(" ")[1], "base64").toString(); asked.push(f); return { path: f.includes("左卡") ? "C:\\notes.txt" : "C:\\apps\\Zorka.exe" }; } };
+  const known = [{ name: "Tavlo", path: "C:\\apps\\Tavlo.exe" }];
+  const l = await newLinksWin(known, { dirs: [dir, join(dir, "none")], host });
+  assert.deepEqual(l.map((a) => [a.id, a.name, a.image]), [["C:\\apps\\Zorka.exe", "Zorka", "zorka.exe"]]);
+  assert.deepEqual(asked.sort(), [join(dir, "Tools", "左卡.lnk"), join(dir, "Zorka.lnk")].sort());
+  assert.deepEqual(await newLinksWin(known, { dirs: [dir], host, now: Date.now() + 2 * 3600_000 }), [], "older ones are second names of system tools");
+  rmSync(dir, { recursive: true });
 });
 
 const heed = async (text, after = APPS()) => {

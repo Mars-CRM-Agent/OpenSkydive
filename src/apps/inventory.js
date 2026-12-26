@@ -8,13 +8,13 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { platform } from "../platform/index.js";
 import { runningMac, bundlesMac } from "./mac-probe.js";
-import { installedWin, runningWin } from "./win-probe.js";
+import { installedWin, newLinksWin, runningWin } from "./win-probe.js";
 
 const MAC_DIRS = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", join(homedir(), "Applications")];
 const MAC_EXTRA = ["/System/Library/CoreServices/Finder.app"];
 const RUNNING_MS = 800;
-const INSTALLED_MS = 60_000;
-const AGAIN_MS = 3000; // a list this new is not read again for a name it lacks
+const INSTALLED_MS = 30_000;
+const NEW_MS = 1000; // how often a request looks for apps installed since that list was read
 const VERSION = 1; // of the cache file
 const BATCH = 25; // bundles per call, so other scripts get their turn
 
@@ -24,11 +24,14 @@ const uniq = (l) => [...new Map(l.filter(Boolean).map((s) => [lower(s), s])).val
 
 export class AppInventory {
   // Every probe is injected by tests. cacheFile null keeps the installed list in memory only.
-  constructor({ os = platform.name, cacheFile = undefined, running, installed, now = Date.now, log = () => {} } = {}) {
+  constructor({ os = platform.name, cacheFile = undefined, running, installed, added, now = Date.now, log = () => {} } = {}) {
     Object.assign(this, { os, now, log, own: /^fun\.brezza\.openskydive|^openskydive(?:-native)?\.exe$/i });
     this.cacheFile = cacheFile === undefined ? join(platform.stateDir(), "apps.json") : cacheFile;
     this.readRunning = running ?? (os === "win32" ? () => runningWin() : () => runningMac());
     this.readInstalled = installed ?? (os === "win32" ? () => installedWin() : () => this.scanMac());
+    // Apps installed since the list was read, in a few ms: the Mac's whole folder scan is that fast.
+    this.readNew = added ?? (installed ? async () => [] : os === "win32" ? () => newLinksWin(this.disk) : () => this.scanMac());
+    this.newAt = -NEW_MS; this.looking = null;
     this.live = null; // {at, value: promise}
     this.disk = null; // installed entries
     this.diskAt = 0;
@@ -53,19 +56,26 @@ export class AppInventory {
     }
     if (!this.scan && (!this.disk || this.now() - this.diskAt > INSTALLED_MS)) {
       this.scan = Promise.resolve().then(() => this.readInstalled()).then((apps) => {
-        this.disk = apps; this.diskAt = this.now();
+        this.disk = apps; this.diskAt = this.now(); this.newAt = -NEW_MS; // it may lack an app seconds old: look again
         if (this.cacheFile) try { writeFileSync(this.cacheFile, JSON.stringify({ version: VERSION, os: this.os, apps }), { mode: 0o600 }); } catch (e) { this.log(`apps: could not keep the list: ${e.message}`); }
       }).catch((e) => { this.log(`apps: could not read the installed apps: ${e.message}`); this.diskAt = this.now(); }).finally(() => { this.scan = null; });
     }
     if (this.scan && (wait || !this.disk)) await this.scan;
+    await this.lookForNew();
     return this.disk ?? [];
   }
 
-  /** The list with the installed apps read again now, for a name the kept one lacks: the app may be minutes old. */
-  async again() {
-    if (this.scan || this.now() - this.diskAt > AGAIN_MS) { if (!this.scan) this.diskAt = 0; await this.installed({ wait: true }); }
-    return this.list();
+  lookForNew() {
+    if (this.now() - this.newAt < NEW_MS) return this.looking;
+    this.newAt = this.now();
+    return (this.looking = Promise.resolve().then(() => this.readNew()).then((apps) => {
+      const ids = new Set(apps.map((a) => lower(a.id)));
+      if (ids.size) this.disk = [...(this.disk ?? []).filter((d) => !ids.has(lower(d.id))), ...apps];
+    }).catch((e) => this.log(`apps: could not look for new apps: ${e.message}`)));
   }
+
+  /** The list once a reading under way is in, for a name the kept one lacks. */
+  async again() { await this.scan; return this.list({ fresh: true }); }
 
   // Mac: folder listing each time; a bundle's names are read again only when it changed.
   async scanMac() {
