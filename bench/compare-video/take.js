@@ -105,6 +105,13 @@ async function main() {
     row.maskRects = masks;
     // Nothing but the scenario apps and the tools may be in the region when recording starts.
     // An app hidden a moment ago can still have a window on screen: hide what is there once more.
+    // A Finder alert an earlier take left ("The name "Trip 2.jpg" can't be used", MBP 2026-12-26) stays drawn
+    // while Finder is hidden, so it passed as a hidden app's empty window through two rounds: press its OK.
+    await applescript(`tell application "System Events" to tell process "Finder"
+      repeat with w in (every window whose subrole is "AXDialog")
+        if exists button "OK" of w then click button "OK" of w
+      end repeat
+    end tell`).catch(() => {});
     let pw = frameWatch([...ownOwners(family), ...(await appNames(scenario.apps))]);
     await pw.sample(0);
     // A menu-bar module left open (another test's Control Center dropdown, MBP 2026-12-25) puts full-screen
