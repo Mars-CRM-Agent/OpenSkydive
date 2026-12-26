@@ -1,0 +1,12 @@
+/* A practice page shown like a document viewer: the page on the right, an empty dark area on the left. */
+html, body { margin: 0; height: 100%; background: #1f1f22; }
+.paper { position: absolute; right: 3%; top: 3%; width: 52%; min-height: 92%; box-sizing: border-box; background: #fbfbf8;
+  padding: 36px 44px; font: 17px/1.9 "Songti SC", "SimSun", "Noto Serif CJK SC", serif; color: #111; box-shadow: 0 4px 24px rgba(0,0,0,.5); }
+.paper h1 { font-size: 21px; text-align: center; margin: 0 0 14px; letter-spacing: 2px; }
+.paper h2 { font-size: 17px; margin: 18px 0 6px; }
+.q { margin: 6px 0; }
+.blank { display: inline-block; width: 92px; border-bottom: 1.5px solid #111; margin: 0 4px; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin-left: 28px; }
+figure { margin: 8px 0 8px 40px; }
+.foot { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; font-size: 13px; color: #555; }
+.en { font: 17px/1.8 Georgia, "Times New Roman", serif; }

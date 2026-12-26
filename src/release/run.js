@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { addEntry } from "./changelog.js";
 import { loadOssConfig, uploadReleaseToOss } from "./oss.js";
 import { bumpVersion, draftNotes, nextVersion, shipped } from "./plan.js";
+import { pruneReleases } from "./prune.js";
 import { buildWindows } from "./windows.js";
 import { requireWindowsBuild } from "./windows-ci.js";
 
@@ -144,6 +145,12 @@ export async function publish(repo, version, { unsignedWindows = false, skipOss 
   }
   const done = { ...c, state: "published", url, published_at: publishedAt, windows_run: windowsRun.logUrl ?? windowsRun.id, changelog, ...(oss ? { oss: oss.uploaded } : {}) };
   writeFileSync(CANDIDATE, `${JSON.stringify(done, null, 2)}\n`);
+  // The release is out: a failed cleanup is reported, never thrown.
+  try {
+    log(`build output removed: ${pruneReleases(STATE).join(", ") || "none"}`);
+  } catch (e) {
+    log(`build output not removed: ${e.message}`);
+  }
   return done;
 }
 

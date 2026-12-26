@@ -18,6 +18,9 @@ enum AgentEvent {
     /// What the planner drew on screen (mark_screen, src/point/mark.js): global points, shown for `seconds`; no strokes
     /// is a numbered ring at `point`, else red pen strokes (a box, an arrow, an underline, freehand).
     case mark(runID: String?, point: CGPoint, label: String?, seconds: Double, strokes: [[CGPoint]])
+    /// The screen board (mark_screen items, src/point/board-mark.js): a drawing kept until cleared; `clear` wipes the board
+    /// first (alone, with no drawing: just wipes it).
+    case board(runID: String?, drawing: BoardDrawing?, clear: Bool)
 }
 
 /// `refused`: the service will not start it until the user acts; "permission" is a hosted run while the macOS helper
@@ -62,14 +65,16 @@ struct AgentClient {
     /// `spoken`: what spoken feedback said lately, so its echo is left out; `commandsOnly`: only the voice-command
     /// check, no model. `feedback`: the take was "别说话了" (false) or "打开语音反馈" (true).
     func intent(_ text: String, rewrite: Bool = false, vocabulary: [String] = [], spoken: [String] = [], commandsOnly: Bool = false, ptt: Bool = false,
-                timeout: TimeInterval = 10) async -> (instruction: Bool, reason: String, text: String?, feedback: Bool?)? {
+                timeout: TimeInterval = 10) async -> (instruction: Bool, reason: String, text: String?, feedback: Bool?, onlyEcho: Bool)? {
         var body: [String: Any] = ["text": text, "rewrite": rewrite, "vocabulary": vocabulary]
         if !spoken.isEmpty { body["spoken"] = spoken }
         if commandsOnly { body["commands_only"] = true }
         if ptt { body["ptt"] = true } // push-to-talk: the service skips the rewrite when nothing may be misheard
         guard let (status, json) = try? await post("agent/intent", body, timeout: timeout) else { return nil }
-        guard (200..<300).contains(status), let instruction = json["instruction"] as? Bool else { return (true, "HTTP \(status)", nil, nil) }
-        return (instruction, json["reason"] as? String ?? "", json["text"] as? String, json["voice_feedback"] as? Bool)
+        guard (200..<300).contains(status), let instruction = json["instruction"] as? Bool else { return (true, "HTTP \(status)", nil, nil, false) }
+        // onlyEcho: nothing in the take was the user's (the computer's own voice): never sent, whichever way it was heard.
+        return (instruction, json["reason"] as? String ?? "", json["text"] as? String, json["voice_feedback"] as? Bool,
+                !instruction && json["by"] as? String == "echo")
     }
 
     func stop(_ runID: String?) async {
@@ -131,6 +136,13 @@ struct AgentClient {
                          label: (o["label"] ?? o["description"]) as? String, point: point(o))
         case "text", "delta":
             return .text(runID: run, delta: (o["delta"] ?? o["text"]) as? String ?? "")
+        case "mark" where o["shape"] as? String == "board":
+            // GET /events replays recent events to a new connection: a board drawn before this app connected belongs
+            // to a page that may have moved since, so only a fresh one (the service stamps t in ms) is drawn.
+            if let t = o["t"] as? Double, Date().timeIntervalSince1970 - t / 1000 > 15 { return nil }
+            let drawing = (o["board"] as? [String: Any]).flatMap(BoardDrawing.init(json:))
+            let clear = o["clear"] as? Bool ?? false
+            return drawing == nil && !clear ? nil : .board(runID: run, drawing: drawing, clear: clear)
         case "mark":
             guard let p = point(o) else { return nil }
             let strokes = (o["strokes"] as? [[[Double]]] ?? []).map { $0.compactMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil } }.filter { $0.count >= 2 }
@@ -151,6 +163,7 @@ struct AgentClient {
                 : (o["text"] ?? o["answer"]) as? String ?? ""
             let ok = o["ok"] as? Bool ?? true
             let billing = o["billing"] as? [String: Any]
+            AppLanguage.lastAnswer = o["lang"] as? String
             return AppLanguage.answering(o["lang"] as? String) { finalEvent(o, run: run, code: code, text: text, ok: ok, billing: billing) }
         default:
             return nil
@@ -182,7 +195,7 @@ struct AgentClient {
 extension AgentEvent {
     var runID: String? {
         switch self {
-        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _, _), .mark(let r, _, _, _, _): return r
+        case .status(let r, _, _), .step(let r, _, _, _, _, _, _), .text(let r, _), .final(let r, _, _, _, _), .mark(let r, _, _, _, _), .board(let r, _, _): return r
         case .voice(let v): return v.runID
         }
     }

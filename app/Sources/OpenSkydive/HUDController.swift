@@ -14,7 +14,7 @@ final class HUDController {
     var onOpenSettings: (() -> Void)?
     let settings: AppSettings
     let panel: HUDPanel
-    private let flight = PanelFlight()
+    let flight = PanelFlight()
     /// The factor the panel was last sized for; the content draws at it (ScaledContent).
     private let contentScale: PanelScale
     /// The run's result, floating where the run acted rather than under the bar.
@@ -64,11 +64,9 @@ final class HUDController {
         panel.onUserClick = { [weak self] in self?.model.focusRequest += 1 }
         panel.onNewTask = { [weak self] in self?.model.newTask() }
         panel.onScale = { [weak self] steps in self?.scale(by: steps) }
-        output = OutputFloat(model: model, settings: settings) { [weak self] in
-            guard let self else { return .zero }
-            return self.panel.isVisible ? self.panel.frame : HUDPlacement.frame(for: self.panelSize())
-        }
+        output = OutputFloat(model: model, settings: settings) { [weak self] in self?.cardBarFrame() ?? .zero }
         output.barVisible = { [weak self] in self?.panel.isVisible ?? false }
+        output.keepOut = { [weak self] in self?.model.pointMarks.boardKeepOut }
         badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })
         // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background.
@@ -111,6 +109,7 @@ final class HUDController {
             }
         }
         model.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
+        model.openVoiceSettings = { [weak self] in SettingsView.request(.voice); self?.onOpenSettings?() }
         CreditsWatch.shared.openAccount = { [weak self] in SettingsView.request(.account); self?.onOpenSettings?() }
         model.onRunStarted = { [weak self] in self?.collapse() }
         model.onSteered = { [weak self] in self?.collapse() }
@@ -187,6 +186,9 @@ final class HUDController {
     /// The voice key works anywhere: a tap opens the bar and starts voice mode (it stays on until
     /// stopped), or ends it and sends the take in progress; a hold talks until the key is released.
     /// While the bar's task runs, a tap is the Stop button: it stops the task and voice mode; a hold still steers it.
+    /// What a tap of the voice key does (ScriptedVoiceTaps).
+    func tapVoiceKey() { voiceKey.onTap() }
+
     func watchVoiceKey(_ key: VoiceKey) {
         voiceKey.onTap = { [weak self] in
             guard let self else { return }

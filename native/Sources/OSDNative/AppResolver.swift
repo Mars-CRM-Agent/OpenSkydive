@@ -14,6 +14,7 @@ struct WindowInfo {
     let id: CGWindowID
     let frame: CGRect // global screen points, CoreGraphics top-left origin
     let title: String
+    var inStrip = false // shown as a Stage Manager thumbnail; `frame` is the window's own (StageStrip)
 }
 
 enum AppResolver {
@@ -203,17 +204,19 @@ enum AppResolver {
         let axMain = AXIsProcessTrusted() ? AXHelpers.mainWindowID(pid: pid) : nil
         var infos: [WindowInfo] = []
         var candidates: [WindowCandidate] = []
+        var strip = StageStrip(pid: pid)
 
         for entry in list {
             guard let ownerPID = entry[kCGWindowOwnerPID as String] as? pid_t, ownerPID == pid else { continue }
             guard let layer = entry[kCGWindowLayer as String] as? Int, layer == 0 else { continue }
             guard let boundsDict = entry[kCGWindowBounds as String] as? [String: Any],
-                  let rect = CGRect(dictionaryRepresentation: boundsDict as CFDictionary),
-                  rect.width > 50, rect.height > 50 else { continue }
-            guard let num = entry[kCGWindowNumber as String] as? UInt32 else { continue }
+                  let listed = CGRect(dictionaryRepresentation: boundsDict as CFDictionary),
+                  let num = entry[kCGWindowNumber as String] as? UInt32 else { continue }
+            let rect = strip.realFrame(CGWindowID(num), listed: listed)
+            guard rect.width > 50, rect.height > 50 else { continue }
             let title = entry[kCGWindowName as String] as? String ?? ""
             let isOn = (entry[kCGWindowIsOnscreen as String] as? Bool) ?? false
-            infos.append(WindowInfo(id: CGWindowID(num), frame: rect, title: title))
+            infos.append(WindowInfo(id: CGWindowID(num), frame: rect, title: title, inStrip: rect != listed))
             candidates.append(WindowCandidate(id: num, width: Double(rect.width), height: Double(rect.height), title: title, onscreen: isOn))
         }
         return WindowPick.main(candidates, axMain: axMain, screenWidths: screenWidths).map { infos[$0] }
@@ -232,8 +235,10 @@ enum AppResolver {
         guard let entry = (CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]])?.first,
               (entry[kCGWindowOwnerPID as String] as? pid_t) == pid,
               let bounds = entry[kCGWindowBounds as String] as? [String: Any],
-              let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
-        return WindowInfo(id: id, frame: rect, title: entry[kCGWindowName as String] as? String ?? "")
+              let listed = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
+        var strip = StageStrip(pid: pid)
+        let rect = strip.realFrame(id, listed: listed)
+        return WindowInfo(id: id, frame: rect, title: entry[kCGWindowName as String] as? String ?? "", inStrip: rect != listed)
     }
 
     /// The window frame pixels were measured on, with the frame's size: window `id` (the client's

@@ -411,6 +411,8 @@
   <data name="Voice_DoubaoKeyPlaceholder" xml:space="preserve"><value>API Key 或 Access Token</value></data>
   <data name="Voice_DoubaoSaved" xml:space="preserve"><value>金鑰已存入 Windows 認證管理員。語音使用豆包串流語音辨識 2.0，帶二遍糾錯和語意順滑。</value></data>
   <data name="Voice_DoubaoHelp" xml:space="preserve"><value>在火山引擎語音主控台取得：新版主控台直接填 API Key（App ID 留空），舊版主控台填 App ID 和 Access Token。語音會傳送到火山引擎。</value></data>
+  <data name="Voice_DoubaoKeyRejected" xml:space="preserve"><value>豆包未接受金鑰：新版主控台只填 API Key，App ID 留空；舊版填 App ID 和 Access Token。也可以改用 Mars 語音。</value></data>
+  <data name="Voice_DoubaoNotActivated" xml:space="preserve"><value>豆包金鑰有效，但所在專案未開通「豆包流式语音识别模型2.0 小时版」，或額度用完、欠費。也可以改用 Mars 語音。</value></data>
   <data name="Voice_AddModel" xml:space="preserve"><value>加入模型…</value></data>
   <data name="Voice_AddFolder" xml:space="preserve"><value>加入資料夾…</value></data>
   <data name="Voice_Name" xml:space="preserve"><value>名稱</value></data>
@@ -836,6 +838,8 @@
   <data name="Account_DeleteNeedCode" xml:space="preserve"><value>請輸入我們傳送給你的驗證碼。</value></data>
   <data name="Account_DeleteBadCode" xml:space="preserve"><value>驗證碼錯誤或已過期，請重新傳送。</value></data>
   <data name="Account_DeleteUnreachable" xml:space="preserve"><value>無法連線到 OpenSkydive，請檢查網路後再試一次。</value></data>
+  <data name="Voice_NoWords" xml:space="preserve"><value>麥克風有聲音，但 Windows 語音沒辨識出文字，可改用本機模型。</value></data>
+  <data name="Voice_WindowsNoWordsFallbackLocal" xml:space="preserve"><value>已改用 {0}，請再說</value></data>
   <data name="Browsers_Mcp" xml:space="preserve"><value>允許已連接的智慧代理控制瀏覽器</value></data>
   <data name="Browsers_McpFooter" xml:space="preserve"><value>透過 MCP 連接的智慧代理（Claude Code、Cursor 等）需要你在這裡允許一次，才能在上面的瀏覽器中點按和輸入。允許後會一直保留，直到你關閉。指令列不需要這項授權。</value></data>
   <data name="VoiceOutput_Header" xml:space="preserve"><value>語音輸出</value></data>
@@ -849,4 +853,6 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>豆包</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登入後才能試聽聲音</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用這個聲音說話。也可以直接說「換成女聲」「換成男聲」或說出聲音名稱，例如「換成雪松」。試聽免費；語音回饋每個任務約 0.3 點數。線上聲音無法使用時保持靜默。</value></data>
+  <data name="Board_Scrolled" xml:space="preserve"><value>頁面捲動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
+  <data name="Board_Moved" xml:space="preserve"><value>視窗移動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
 </root>

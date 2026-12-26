@@ -269,6 +269,8 @@
 "No microphone is available on this Mac" = "此 Mac 上没有可用的麦克风";
 "Doubao voice needs an App ID and Access Token in Settings" = "豆包语音需要在“设置”中填写 App ID 和 Access Token";
 "Doubao error %@: %@" = "豆包错误 %1$@：%2$@";
+"Doubao didn't accept the key. New console: API Key only, App ID blank. Legacy console: App ID with its Access Token. Or switch to Mars Voice." = "豆包没有接受密钥：新版控制台只填 API Key，App ID 留空；旧版填 App ID 和 Access Token。也可以改用 Mars 语音。";
+"Doubao accepted the key, but its project hasn't activated Doubao streaming ASR 2.0 (hourly), or is out of quota or overdue. Or switch to Mars Voice." = "豆包密钥有效，但所在项目没有开通「豆包流式语音识别模型2.0 小时版」，或额度用完、欠费。也可以改用 Mars 语音。";
 "Voice input keeps stopping" = "语音输入不断中断";
 "Listening · Doubao (Volcengine)" = "聆听中 · 豆包（火山引擎）";
 "Listening in %@ · on this Mac" = "正在以%@聆听 · 在这台 Mac 上";
@@ -1019,6 +1021,10 @@
 "Could not reach OpenSkydive. Check your network and try again." = "无法连接 OpenSkydive，请检查网络后重试。";
 "Let connected agents control browsers" = "允许已连接的智能体控制浏览器";
 "Agents connected over MCP (Claude Code, Cursor and others) can click and type in the browsers above only after you allow it here once. It stays allowed until you turn it off. The command bar does not need this." = "通过 MCP 连接的智能体（Claude Code、Cursor 等）需要你在这里允许一次，才能在上面的浏览器里点击和输入。允许后会一直保留，直到你关闭。命令栏不需要这项授权。";
+"%@ now · say again" = "已改用 %@，请再说";
+"The microphone hears you, but Apple speech produced no text. Try a local model." = "麦克风有声音，但 Apple 语音没识别出文字，可改用本地模型。";
+"Get X-ASR" = "下载 X-ASR";
+"Open Settings › Voice" = "打开设置 › 语音";
 /* Voice menu > Voice output (VoiceOutput.swift) */
 "Voice output" = "语音输出";
 "Default voice" = "默认声音";
@@ -1032,3 +1038,7 @@
 
 /* Settings › Voice: the pause slider value, seconds (founder 2026-12-23: 秒 in Chinese) */
 "%@ s" = "%@ 秒";
+
+/* Screen board (BoardWatch): cleared because the page scrolled or the window moved. */
+"The page scrolled, so the writing was cleared. Say it again to redraw it." = "页面滚动了，屏幕上的书写已清除。再说一次即可重画。";
+"The window moved, so the writing was cleared. Say it again to redraw it." = "窗口移动了，屏幕上的书写已清除。再说一次即可重画。";

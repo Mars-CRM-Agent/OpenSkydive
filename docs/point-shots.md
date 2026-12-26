@@ -51,7 +51,7 @@ Settings > Voice > Point shots shows the folder and opens it. `point.dir` in con
 `OPENSKYDIVE_POINT_DIR` moves it. Each batch folder holds:
 
 ```
-<batch>/01-shot.png      the display as captured
+<batch>/01-shot.png      the display as captured, password managers' windows black
 <batch>/01-marked.png    with the ring, its number and the words
 <batch>/01-closeup.png   a crop around the ring
 <batch>/notes.md         the request, each mark's words and absolute image paths
@@ -60,6 +60,16 @@ Settings > Voice > Point shots shows the folder and opens it. `point.dir` in con
 ```
 
 A batch stays open for new shots until it is forwarded or ten minutes pass without one.
+
+## Password managers are black
+
+A shot is the whole display, so a password manager's window that shows on it is painted black before any file of the
+batch is written: the shot, the marked picture, the close-up and whatever is sent on all come from the painted
+picture (`src/point/shoot.js`, with the rules of `src/point/secret-windows.js` that the screen board's look uses).
+The capture itself passes through a temporary file that is deleted as soon as it is read. When the windows cannot be
+listed or the picture cannot be painted there is no shot: no file and no ring, `POST /point` answers with the reason,
+the planner is told to say so (`[Point shot not taken: ...]`), and an older batch is never sent in its place. Shots
+already in the folder are left as they are.
 
 ## How a shot is taken
 
@@ -74,7 +84,8 @@ A batch stays open for new shots until it is forwarded or ten minutes pass witho
 
 The bar asks with `early: true`: the service answers once the raw capture is on disk, the bar's overlay
 (macOS `PointOverlay.swift`, Windows `PointOverlay.cs`: click-through, never activates) shows the ring
-then, so a ring is never in its own shot; the service draws the saved ring in the queue. A later shot of the
+then, so a ring is never in its own shot; the service draws the saved ring in the queue. With a password manager on a large display
+the ring comes a moment later, once the picture is painted. A later shot of the
 same take does show the earlier rings, as annotations that build up. When the take ends
 (`POST /point/describe`), each shot the bar showed live is drawn again from its raw capture with the words
 heard until the next mark (the last one with the whole request), so the files match what was on screen.
@@ -96,6 +107,9 @@ polylines in screen coordinates (scribbles, check marks, any figure); the servic
 `strokes`, which the apps draw in the ring's red over a white halo, with the label under the drawing. The ring fades after `seconds` (default 6, 2-30). Nothing
 moves, nothing comes to the front, nothing is typed. Before v0.1.37 the planner had only `forward_points` and
 answered that it had no annotation tool.
+
+Writing and drawing that stays (answers by the blanks, working beside a page, figures in several colours) is the
+same tool's screen board: `look`, `items` and `clear` (docs/screen-board.md).
 
 ## Forwarding
 

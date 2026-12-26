@@ -39,9 +39,10 @@ export function pickFallback(voice, wanted, log = () => {}, memory = totalmem())
 
 /**
  * Opens a take on Mars Voice that moves to on-device model `fallbackId` when Mars Voice fails. Resolves with
- * { feed, done, close } like VoiceModels.open. `openMars` and `now` are for tests.
+ * { feed, done, close } like VoiceModels.open. `hotwords`: the on-device model's word list (routes.js), else the
+ * `phrases` query. `openMars` and `now` are for tests.
  */
-export async function openWithFallback({ account, params, voice, fallbackId, onResult, log = () => {}, openMars = openMarsVoice, now = Date.now }) {
+export async function openWithFallback({ account, params, hotwords, voice, fallbackId, onResult, log = () => {}, openMars = openMarsVoice, now = Date.now }) {
   const kept = []; // Float32Array chunks of the whole take
   let keptSamples = 0, settledAt = 0; // sample index up to which Mars Voice delivered settled text
   let mars = null, local = null, switching = null, finished = false, closed = false;
@@ -55,7 +56,7 @@ export async function openWithFallback({ account, params, voice, fallbackId, onR
     mars?.close();
     mars = null;
     emit({ type: "notice", message: NOTICE, model: fallbackId, reason: why });
-    switching = voice.open(fallbackId, (r) => emit(r), { hotwords: params.get("phrases") ?? "" }).then((s) => {
+    switching = voice.open(fallbackId, (r) => emit(r), { hotwords: hotwords ?? params.get("phrases") ?? "" }).then((s) => {
       if (closed) { s.close(); return; }
       local = s;
       let at = 0;

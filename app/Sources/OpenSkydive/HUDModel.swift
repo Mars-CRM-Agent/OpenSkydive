@@ -20,7 +20,10 @@ final class HUDModel: ObservableObject {
     @Published var offersPermissions = false
     /// A task refused in a browser that is off (issue #65): the card offers to turn it on, after a confirmation.
     @Published var offersBrowser: String?
+    /// System speech heard sound but produced no text (issue #136): the card offers Settings > Voice in one press.
+    @Published var offersVoiceSettings = false
     var openPermissions: (() -> Void)?
+    var openVoiceSettings: (() -> Void)?
     @Published var isListening = false
     @Published var text = ""
     @Published var levels: [CGFloat] = Array(repeating: 0.12, count: 5)
@@ -29,6 +32,7 @@ final class HUDModel: ObservableObject {
     @Published private(set) var transcript: [String] = []
     /// The floating output card shows the whole transcript (OutputFloat grows its panel downward).
     @Published var outputOpen = false
+    @Published var outputSmall = false // no room off the screen board: the closed card is a one-line capsule (BoardKeepOut)
     /// The Agent menu's card is open: HUDController grows the bar's panel for it.
     @Published var expanded = false
     /// Set with `expanded` while a status-row menu's card (Voice or Agent) is open.
@@ -172,6 +176,7 @@ final class HUDModel: ObservableObject {
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
+        offersVoiceSettings = false
         phase = .idle
         activity = ""
         outputOpen = false
@@ -183,6 +188,7 @@ final class HUDModel: ObservableObject {
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
+        offersVoiceSettings = false
         activity = line
         transcript = [line]
         outputOpen = false
@@ -199,6 +205,7 @@ final class HUDModel: ObservableObject {
         offersSignIn = false
         offersPermissions = false
         offersBrowser = nil
+        offersVoiceSettings = false
         phase = .running
         runID = nil
         activity = line
@@ -314,7 +321,7 @@ final class HUDModel: ObservableObject {
 
     private func handle(_ event: AgentEvent) {
         // A ring the planner drew (mark_screen) shows whoever's run it is: this bar's, a decider's or an MCP agent's.
-        if case .mark(_, let at, let label, let seconds, let strokes) = event { pointMarks.circle(at, label: label, seconds: seconds, strokes: strokes); return }
+        if pointMarks.take(event) { return } // a ring or pen strokes (mark_screen), or the screen board (BoardOverlay)
         // Step events drive the on-screen cursors for every agent, including direct MCP clients and
         // runs started by other callers; only this bar's own active run updates `activity`.
         if case .step(let run, let agentID, let agent, let app, let action, let label, let point) = event {
@@ -345,7 +352,7 @@ final class HUDModel: ObservableObject {
             let label = localizedLookup(state.capitalized)
             activity = message.map { "\(label) · \($0)" } ?? label
             note(activity)
-        case .step, .mark:
+        case .step, .mark, .board:
             break
         case .voice(let chunk):
             voiceEvent(chunk)

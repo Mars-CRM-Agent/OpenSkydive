@@ -7,7 +7,7 @@ namespace OpenSkydive.CommandBar;
 
 public readonly record struct ScreenPoint(double X, double Y);
 
-public abstract record AgentEvent(string? RunId)
+public abstract partial record AgentEvent(string? RunId)
 {
     public sealed record Status(string? RunId, string State, string? Message) : AgentEvent(RunId);
     public sealed record Step(string? RunId, string? AgentId, string? Agent, string? App, string? Action, string? Label, ScreenPoint? Point) : AgentEvent(RunId);
@@ -26,8 +26,8 @@ public abstract record AgentEvent(string? RunId)
 }
 
 public readonly record struct AgentStartResult(bool Started, string Value);
-/// <summary><paramref name="Feedback"/>: the take was "别说话了" (false) or "打开语音反馈" (true) (src/agent/voicecmd.js).</summary>
-public readonly record struct IntentVerdict(bool Instruction, string Reason, string? Text, bool? Feedback = null);
+/// <summary><paramref name="Feedback"/>: the take was "别说话了" (false) or "打开语音反馈" (true) (src/agent/voicecmd.js); <paramref name="By"/> "echo": only the computer's own voice.</summary>
+public readonly record struct IntentVerdict(bool Instruction, string Reason, string? Text, bool? Feedback = null, string? By = null);
 
 /// <summary>HTTP and SSE client for the local OpenSkydive service (<c>127.0.0.1:18790</c>).</summary>
 public sealed partial class AgentClient
@@ -105,7 +105,7 @@ public sealed partial class AgentClient
             if (status is < 200 or >= 300 || !doc.RootElement.TryGetProperty("instruction", out var inst) || inst.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 return new(true, $"HTTP {status}", null);
             bool? feedback = doc.RootElement.TryGetProperty("voice_feedback", out var vf) && vf.ValueKind is JsonValueKind.True or JsonValueKind.False ? vf.GetBoolean() : null;
-            return new(inst.GetBoolean(), GetString(doc, "reason") ?? "", GetString(doc, "text"), feedback);
+            return new(inst.GetBoolean(), GetString(doc, "reason") ?? "", GetString(doc, "text"), feedback, GetString(doc, "by"));
         }
         catch { return null; }
     }
@@ -223,7 +223,7 @@ public sealed partial class AgentClient
                 "text" or "delta" => new AgentEvent.Text(run, GetString(root, "delta") ?? GetString(root, "text") ?? ""),
                 // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
                 // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
-                "final" or "done" or "answer" => OpenSkydive.Win.Shell.Loc.Answering(GetString(root, "lang"), () => DecodeFinal(root, run)),
+                "final" or "done" or "answer" => OpenSkydive.Win.Shell.Loc.Answering(OpenSkydive.Win.Shell.Loc.LastAnswer = GetString(root, "lang"), () => DecodeFinal(root, run)),
                 "voice" => DecodeVoice(root, run),
                 "mark" => DecodeMark(root, run),
                 _ => null,

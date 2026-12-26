@@ -25,6 +25,8 @@ struct OutputCard: View {
     static let disc = Pill.height
     static let gap = Pill.gap
     static let width = Pill.width
+    /// The capsule's whole width (card and disc) while the board leaves no room for the card (HUDModel.outputSmall).
+    static let smallWidth: CGFloat = 250
     /// `MarsExpandingSearchField`: the end pulls off the disc on the island spring and swallows it on a
     /// critically damped one; the output goes `fuse` after the press, once the two are one body.
     static let split = Animation.spring(duration: 0.5, bounce: 0.28)
@@ -79,7 +81,7 @@ struct OutputCard: View {
         // The container draws its glass in its own colour scheme: without this it follows a light system
         // appearance, so the card came out lighter than the bar and its text turned black.
         .environment(\.colorScheme, .dark)
-        .frame(maxWidth: Self.width, alignment: .leading)
+        .frame(maxWidth: model.outputSmall && !model.outputOpen ? Self.smallWidth : Self.width, alignment: .leading)
         .onAppear { revealStart = Date(); if closable { split() } }
         .onChange(of: closable) { _, now in
             if now { revealStart = Date(); split() } else if !closing { withAnimation(reduceMotion ? nil : Self.join) { apart = 0 } }
@@ -101,6 +103,8 @@ struct OutputCard: View {
                         Group {
                             if model.outputOpen {
                                 Text(String(ui: "Output")).lineLimit(1)
+                            } else if model.outputSmall {
+                                Text(model.activity).lineLimit(1).truncationMode(.tail)
                             } else {
                                 TypewriterText(text: model.activity, start: revealStart)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -121,6 +125,7 @@ struct OutputCard: View {
                 .help(model.outputOpen ? "Collapse the output" : "Expand the output")
                 if model.offersSignIn && !model.outputOpen { signIn }
                 if model.offersPermissions && !model.outputOpen { allow }
+                if model.offersVoiceSettings && !model.outputOpen { voiceSettings }
                 if let id = model.offersBrowser, !model.outputOpen { turnOn(id) }
                 if model.phase == .running {
                     PillChevron(open: model.outputOpen).foregroundStyle(.secondary)
@@ -157,6 +162,18 @@ struct OutputCard: View {
         .buttonStyle(.plain)
         .fixedSize()
         .help("Open the permissions page")
+    }
+
+    /// System speech heard audio but produced no text (issue #136): one press opens Settings > Voice.
+    private var voiceSettings: some View {
+        Button { model.openVoiceSettings?() } label: {
+            Text("Get X-ASR").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .background(Capsule().fill(Color.white.opacity(0.18)))
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help("Open Settings › Voice")
     }
 
     /// A task refused in a browser that is off (issue #65): one press asks to confirm, then turns that browser on.

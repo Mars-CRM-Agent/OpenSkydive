@@ -1,6 +1,6 @@
 # OpenSkydive settings, permissions and troubleshooting
 
-<!-- updatedAt: 2026-12-19 -->
+<!-- updatedAt: 2026-12-25 -->
 
 ## Permissions and onboarding (macOS)
 <!-- keywords: 权限,權限,辅助功能,輔助使用,录屏,錄影,屏幕录制,螢幕錄製,麦克风,麥克風,引导,引導,拖拽,拖曳,无法操作,無法操作,开了权限,開了權限,permission,accessibility,screen recording,microphone,onboarding,grant -->
@@ -27,8 +27,7 @@ Three macOS permissions are requested during onboarding:
 
 - **Open / close command bar:** `Ctrl+Space` on macOS, `Ctrl+Alt+Space` on Windows (defaults; customizable in Settings → Shortcuts).
   Clicking the Dock icon also toggles the command bar.
-- **Voice input:** tap Left Control (macOS) or Left Alt (Windows) anywhere to start speaking, or hold it while speaking
-  (customizable in Settings, or by telling OpenSkydive e.g. "change voice key to Right Ctrl"). OpenSkydive supports local voice models (Whisper, SenseVoice, Parakeet)
+- **Voice input:** tap **Left Control** on macOS, or **Left Alt** on Windows (since 0.1.49; Left Ctrl before 0.1.49 — Windows users who upgraded after explicitly choosing a key keep their earlier choice) anywhere to start speaking, or hold it while speaking. Change it in **Settings → Shortcuts → Voice input key** (or by telling OpenSkydive e.g. "change voice key to Right Ctrl"). OpenSkydive supports local voice models (Whisper, SenseVoice, Parakeet)
   downloadable directly in Settings → Voice, plus editable voice vocabulary replacements and optional
   rewrite before sending.
 - **Steer or stop a run:** type or speak a new message while a task runs to steer it immediately;
@@ -61,6 +60,14 @@ Settings (`openskydive://settings`) or by telling the command bar directly:
 - **Move, lock or reset the command bar:** e.g. "把输入框移到左上角", "锁定当前位置", "解除锁定", "重置居中". Dragging
   also moves it and the place is kept; once locked, dragging does not move it. Settings → General has the
   "Lock position" switch and the "Reset to center" button.
+
+## Version and updates
+<!-- keywords: 版本,版本号,版本號,更新,升级,升級,检查更新,檢查更新,最新版,version,update,upgrade,latest,check for updates,release -->
+
+- **Which version is running:** ask the command bar ("你的版本号是多少", "what version are you"): it answers at once.
+  Settings shows it too.
+- **Is there a newer one:** press **Check for Updates… (检查更新… / 檢查更新…)** in Settings, or in the menu bar
+  (macOS) or tray icon (Windows) menu. The command bar itself does not know whether a newer version is out.
 
 ## Is OpenSkydive free? Plans, credits and top-ups
 <!-- keywords: 免费,免費,收费,收費,付费,付費,要钱,要錢,不是免费,不是免費,价格,價格,多少钱,多少錢,套餐,方案,充值,儲值,额度,額度,积分,點數,试用,試用,本地模型,托管模型,託管模型,订阅,訂閱,free,is it free,price,pricing,cost,plan,plans,credits,top up,top-up,trial,hosted model,local model,subscription,quota,limit -->
