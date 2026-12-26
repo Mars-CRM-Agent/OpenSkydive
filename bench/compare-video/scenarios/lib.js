@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { platform } from "../../../src/platform/index.js";
+import { selfInput } from "../../../src/self-input.js";
 import { isRunning, until } from "../../compare/apps.js";
 import { applescript, jxa } from "../../compare/osa.js";
 export { applescript, asq, axDump, jxa } from "../../compare/osa.js";
@@ -19,8 +20,12 @@ const STATE = join(platform.stateDir(), "compare-video");
 
 export function ensureRoot() { mkdirSync(ROOT, { recursive: true }); return ROOT; }
 
-// Run a program; resolves to trimmed stdout. Rejects with stderr on a non-zero exit.
-export function sh(cmd, args = [], { timeoutMs = 30000, input } = {}) {
+// Run a program; resolves to trimmed stdout. Rejects with stderr on a non-zero exit. cliclick posts
+// synthetic input, so it is entered in the own-input record (src/self-input.js).
+export function sh(cmd, args = [], opts = {}) {
+  return cmd === "cliclick" ? selfInput("cliclick", () => exec(cmd, args, opts)) : exec(cmd, args, opts);
+}
+function exec(cmd, args, { timeoutMs = 30000, input } = {}) {
   return new Promise((ok, fail) => {
     const child = execFile(cmd, args, { timeout: timeoutMs, maxBuffer: 64 << 20 }, (e, out, err) => {
       if (e) return fail(new Error(`${cmd}: ${(err || e.message).trim().slice(0, 400)}`));

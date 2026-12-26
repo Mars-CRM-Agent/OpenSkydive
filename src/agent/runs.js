@@ -18,7 +18,10 @@ import { taskNotes } from "./notes.js";
 import { isLocal } from "../status.js";
 import { isCloud } from "../account/index.js";
 import { agentName } from "../step.js";
-import { HeldTake, classifyIntent } from "./intent.js";
+import { HeldTake } from "./intent.js";
+import { checkIntent } from "./intent-check.js";
+import { warmGate } from "./live-gate.js";
+import { GateAhead } from "./gate-ahead.js";
 import { Resident } from "./resident.js";
 import { drawSettings } from "./reasoning.js";
 import { deciderInfo, setDecider } from "./decider.js";
@@ -56,6 +59,7 @@ export class RunManager {
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
     this.early = new EarlyActions(rt); installDeciderHooks(this); // "open X" started while the user still speaks (early.js); who decides, by talking (decider-hooks.js)
+    this.gateAhead = new GateAhead(this); // the live gate judges a steady partial before the take ends (gate-ahead.js)
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
     this.voiceSubs = new Set(); // spoken feedback: a live-video planner's own voice and its settings (voiceout.js)
@@ -111,7 +115,7 @@ export class RunManager {
     if (p.realtime) {
       if (!(settings.realtime ?? this.rt.cfg.agent?.realtime)) throw new Error(`provider "${p.name}" is a realtime brain; enable agent.realtime in the config first`);
       const b = p.realtime === "doubao" ? new DoubaoBrain({ ...p, speech: settings.voice }) : new RealtimeBrain({ ...p, speech: settings.voice });
-      return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v) }); // its own voice is the spoken feedback
+      return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v), onOpen: () => this.rt.log?.(`agent live: session opened on ${p.model ?? p.name}`) }); // its own voice is the spoken feedback
     }
     return new ChatBrain(plannerConfig(p, settings));
   }
@@ -224,34 +228,9 @@ export class RunManager {
     run.release();
   }
 
-  // Is a voice take meant for the agent (intent.js)? Uses the memory provider, else the planner's,
-  // with reasoning off; the task in progress and the agent's last reply give the take its context.
-  // `options` { rewrite, vocabulary }: the same call also returns the take cleaned up (intent.js).
-  async intent(text, options = {}) {
-    const { early, verdict: fast } = this.early.shortcut(text, options); if (fast) return fast; // early.js: a lead already acted on
-    let brain = null;
-    if (this.brains.intent) brain = this.brains.intent();
-    else {
-      try {
-        const settings = agentSettings(this.rt);
-        const planner = this.provider(undefined, settings);
-        const p = this.rt.cfg.providers.find((x) => x.name === (settings.memoryProvider ?? planner.name));
-        const cfg = p && !p.realtime && this.reach.usable(p) ? plannerConfig(p, { reasoning: "off" }) : null;
-        // temperature 0: the same take gets the same verdict (a sampled "false" once dropped a clear command).
-        const extra = { ...(cfg?.agentExtraBody ?? cfg?.extraBody ?? {}), temperature: 0 };
-        if (cfg) brain = new ChatBrain({ ...cfg, agentExtraBody: extra, agentMaxTokens: options.rewrite ? 1024 : 256, timeoutMs: 10000 });
-      } catch (e) { this.rt.log?.(`agent: intent check has no model: ${e.message}`); }
-    }
-    const a = this.active;
-    const running = a && !a.result ? (a.said ?? [a.instruction]).join(" / ") : null;
-    const lastAnswer = a?.result?.text ?? this.memory.load().at(-1)?.answer ?? null;
-    const t0 = Date.now();
-    const before = this.heldTake.take();
-    const verdict = await classifyIntent(brain, text, { running, lastAnswer, before }, options).then((v) => (early ? { ...v, instruction: true } : v));
-    if (!verdict.instruction && verdict.by === "model") this.heldTake.hold(text);
-    this.rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
-    return verdict;
-  }
+  // Is a voice take meant for the agent? intent-check.js; behind a streaming planner, the live gate (live-gate.js).
+  intent(text, options = {}) { return checkIntent(this, text, options); }
+  warmGate() { return warmGate(this); } // the user speaks: open the live gate's connection now (live-gate.js)
 
   find(id) { return id ? this.runs.get(id) : this.active; }
   // Steer the run in progress. A finished run continues: the text starts a new run on its thread.

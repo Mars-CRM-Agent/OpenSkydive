@@ -46,6 +46,21 @@ mod tests {
     }
 
     #[test]
+    fn the_notepad_in_front_wins_whichever_process_is_older() {
+        // Issue #252: two notepad.exe processes; Toolhelp lists the older one (pid 265716, a window
+        // with text) before the new blank one (pid 34800). Ties used to keep the first listed.
+        let order = |front: u32, back: u32| move |pid: u32| match pid {
+            p if p == front => Some(3),
+            p if p == back => Some(9),
+            _ => None,
+        };
+        let listed = || vec![(265716, ()), (34800, ())];
+        let first = |z| front_first(listed(), z)[0].0;
+        assert_eq!(first(order(34800, 265716)), 34800, "the new window in front");
+        assert_eq!(first(order(265716, 34800)), 265716, "the old window in front");
+    }
+
+    #[test]
     fn another_folder_window_never_replaces_the_bound_one() {
         assert!(!shows_instead("CabinetWClass", "CabinetWClass", false));
         assert!(shows_instead("CabinetWClass", "OperationStatusWindow", false));

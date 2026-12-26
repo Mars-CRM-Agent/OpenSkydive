@@ -33,6 +33,7 @@
 import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE } from "./voiceout.js";
 import { speechConfig, paceNote } from "./voiceconf.js";
+import { CLOCK_NOTE } from "./frame-clock.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
@@ -108,6 +109,7 @@ export class RealtimeBrain {
       ? new WebSocket(this.url, { headers: { authorization: `Bearer ${this.apiKey ?? ""}` } })
       : new WebSocket(`${this.url}?key=${encodeURIComponent(this.apiKey ?? "")}`);
     await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error(`${this.name}: websocket failed`)); });
+    this.onOpen?.(); // runs.js logs each live session opened (the live gate's evidence, live-gate.js)
     const base = messages.find((m) => m.role === "system")?.content;
     const system = base && [base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
     const setup = {
@@ -243,7 +245,7 @@ export const VIDEO_TURN = "(Tool results are in; the live video shows the app as
 export const VIDEO_NOTE = "Live video: once you have read or acted on an app, you also receive its window as video " +
   "frames, about one per second, showing it as it is now. Use them to see what changed and whether a step worked, " +
   "and observe again only when you need element numbers or a screenshot to click pixels on: pixel coordinates " +
-  "always refer to the last screenshot an observe or action returned, never to a video frame.";
+  "always refer to the last screenshot an observe or action returned, never to a video frame. " + CLOCK_NOTE;
 
 // A hosted refusal (4401/4402) reads as its reason, with code "no_plan" for 4402 as a task without a plan has.
 function closeError(name, e, what = "session closed") {
