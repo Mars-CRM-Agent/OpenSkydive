@@ -31,7 +31,7 @@
 // Its voice (the AUDIO answer, PCM16 24 kHz) is the user's spoken feedback: every message goes to onVoice
 // (voiceout.js), and VOICE_NOTE tells the model how to speak.
 import { resolveApiKey } from "../config.js";
-import { VOICE_NOTE } from "./voiceout.js";
+import { VOICE_NOTE, spokenBase } from "./voiceout.js";
 import { speechConfig, paceNote } from "./voiceconf.js";
 import { CLOCK_NOTE } from "./frame-clock.js";
 
@@ -111,7 +111,7 @@ export class RealtimeBrain {
     await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error(`${this.name}: websocket failed`)); });
     this.onOpen?.(); // runs.js logs each live session opened (the live gate's evidence, live-gate.js)
     const base = messages.find((m) => m.role === "system")?.content;
-    const system = base && [base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
+    const system = base && [this.modality === "AUDIO" ? spokenBase(base) : base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
     const setup = {
       model: this.model,
       generationConfig: { responseModalities: [this.modality], ...(this.modality === "AUDIO" && speechConfig(this.speech)) },
