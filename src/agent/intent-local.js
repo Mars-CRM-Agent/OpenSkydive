@@ -55,9 +55,13 @@ const bare = (t) => String(t ?? "").normalize("NFKC").replace(/^[\p{P}\p{S}\s]+/
 const size = (t) => (String(t).match(/[\u3400-\u9fff]|[A-Za-z0-9]+/g) ?? []).length;
 const clauses = (t) => t.split(/[，,；;。!?！？…]+|\s+(?:and then|then|and)\s+/iu).map((c) => c.trim()).filter((c) => c && !LEAD_ONLY.test(c));
 
+// What follows the action word is only what to act on, a few characters ("屏幕", "一个正弦函数"); a statement goes
+// on longer ("项目的模板一共有三种"): past ZH_OBJECT characters (a Latin name counts as one) it is left to the judge.
+const ZH_OBJECT = 6;
+const units = (s) => [...s.replace(/[A-Za-z0-9]+/g, "A").replace(/\s+/g, "")].length; // a Latin name counts once
 function zhClause(c) {
   const m = ZH.exec(c);
-  return !!m && !ZH_TOPIC.test(m[1]) && !ZH_COMMENT.test(m[1]);
+  return !!m && units(m[1]) <= ZH_OBJECT && !ZH_TOPIC.test(m[1]) && !ZH_COMMENT.test(m[1]);
 }
 function enClause(c) {
   const m = EN.exec(c.replace(/[.!]+$/, ""));

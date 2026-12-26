@@ -39,6 +39,7 @@ export async function checkIntent(runs, text, options = {}) {
   if (fast && !(judged && beyondLead(text, early.said))) { runs.gateAhead?.settle(text); return fast; }
   const held = runs.heldTake.pending(), quick = held && continues(text) ? null : quickVerdict(text, options);
   if (quick) { if (held) runs.heldTake.take(); runs.gateAhead?.settle(text); rt.log?.("agent intent instruction by local 0ms (a whole request)"); return quick; }
+  if (options.ptt && !brain) return { instruction: true, reason: "push-to-talk is meant for the agent", by: "ptt" }; // nothing to rewrite with
   const running = busy ? (a.said ?? [a.instruction]).join(" / ") : null;
   const lastAnswer = a?.result?.text ?? runs.memory.load().at(-1)?.answer ?? null;
   const t0 = Date.now();
