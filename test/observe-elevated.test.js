@@ -14,8 +14,8 @@ test("observeApp falls back to read-only screen capture when Windows reports per
   assert.equal(frames.length, 1);
   assert.equal(frames[0].app, "powershell.exe");
   assert.deepEqual(r.png, Buffer.from("FAKEPNG"));
-  assert.match(r.text, /Elevated window: powershell\.exe/);
-  assert.match(r.text, /Read-only view of the main screen/);
+  assert.match(r.text, /Read-only view of the main screen for powershell\.exe/);
+  assert.match(r.text, /answer directly from what you see/);
 });
 
 test("observeApp rethrows non-elevated ax errors unchanged", async () => {
