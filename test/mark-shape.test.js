@@ -85,6 +85,12 @@ test("an arrow to a thing comes from beside it, not across it; one that does alr
   assert.ok(!on(a.from) && !on(a.to) && a.from[0] > 420 && Math.abs(a.to[0] - 380) < 8, JSON.stringify(a));
   const fine = { type: "arrow", from: [460, 260], to: [372, 215] };
   assert.deepEqual(arrow(fine), fine);
+  // The tip in the middle of the balloon stops at its edge; one drawn from the balloon outwards is turned round.
+  const deep = arrow({ type: "arrow", from: [200, 200], to: [335, 200] });
+  assert.ok(deep.to[0] > 290 && deep.to[0] < 301 && deep.from[0] === 200, JSON.stringify(deep));
+  const out = { type: "arrow", from: [340, 149], to: [290, 149] }, turned = arrow(out);
+  assert.ok(Math.hypot(turned.to[0] - 340, turned.to[1] - 200) < Math.hypot(turned.from[0] - 340, turned.from[1] - 200) && !on(turned.from), JSON.stringify(turned));
+  assert.deepEqual(arrow(out, { said: "在屏幕上画个箭头，从红色气球指向左边" }), out);
   const bar = arrow(across, { own: [{ x: 390, y: 120, w: 300, h: 160 }] });
   assert.ok(bar.from[0] < 300, "not from behind OpenSkydive's own window: " + JSON.stringify(bar));
 });

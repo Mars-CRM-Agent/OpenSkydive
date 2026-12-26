@@ -105,6 +105,7 @@ test("a call that leaves out what the user said is completed: the kind of mark, 
   assert.equal(givenWords(NOTE), "这里要注意");
   assert.equal(givenWords("旁边写上：“别忘了”"), "别忘了");
   for (const s of ["旁边标注几个字，说明为什么", "把分析写在旁边", "把第三段框出来"]) assert.equal(givenWords(s), null, s);
+  assert.equal(on([{ type: "text", text: "“记得带水壶” 这条消息旁边标注 “这里要注意”", x: 500, y: 165 }], NOTE).find((it) => it.type === "text").text, "这里要注意", "not the request round the words");
   assert.equal(givenWords(NOTE.replace("几个字，", "几个字。")), "这里要注意", "a pause heard as a full stop");
   const only = on([{ type: "underline", from: [280, 178], to: [460, 178] }], NOTE);
   assert.deepEqual([only.length, only[1].text, only[1].beside], [2, "这里要注意", 0]);

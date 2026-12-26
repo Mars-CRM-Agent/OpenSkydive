@@ -8,6 +8,7 @@ import { askedKind } from "./quoted.js";
 import { findText } from "./snap.js";
 
 const fin = Number.isFinite;
+const FROM = /从|從|\bfrom\b/i;
 const TOLERANCE = 36, SMALL = 28, PAD = 6; // colour steps of 255; picture pixels
 const inside = (a, b) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
 const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -75,14 +76,27 @@ export function aroundShapes(items, { look, words, said, own: bars = [], toX = (
   };
   // An arrow to a thing comes from beside it. Given as one spot on a balloon's right edge, it got a tail on the left one and
   // lay across the balloon (Windows, 2026-12-26).
+  // A tip well inside the thing stops at its edge: red on the red balloon was not to be seen.
+  const toEdge = (a, b) => {
+    const at = (x, y) => { const p = (Math.round(y) * img.width + Math.round(x)) * (img.data.length / (img.width * img.height)); return [0, 1, 2].map((i) => img.data[p + i]); };
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), c = at(...b), on = (d) => { const q = at(b[0] + ((a[0] - b[0]) * d) / len, b[1] + ((a[1] - b[1]) * d) / len); return q.every((v, i) => Math.abs(v - c[i]) <= TOLERANCE); };
+    let d = 0;
+    while (d < len && (on(d) || on(d + 2))) d++;
+    const e = d > 12 && len - d - 4 >= SMALL ? (d + 4) / len : 0;
+    return [toX(b[0] + (a[0] - b[0]) * e), toY(b[1] + (a[1] - b[1]) * e)];
+  };
   const toShape = (it) => {
     try { img ??= decodePng(look.png); } catch { return it; }
     const [a, b] = [it.from, it.to].map((p) => [fromX(p[0]), fromY(p[1])]);
-    const shape = [[0, 0], [-10, 0], [10, 0], [0, -10], [0, 10]].map(([x, y]) => thingAt(b[0] + x, b[1] + y)).find(Boolean);
+    const by = (p) => [[0, 0], [-10, 0], [10, 0], [0, -10], [0, 10]].map(([x, y]) => thingAt(p[0] + x, p[1] + y)).find(Boolean);
+    let shape = by(b);
+    // Drawn from the balloon outwards when it was to point at it (Windows, 2026-12-26): it comes from beside it too.
+    const back = !shape && !FROM.test(said) ? by(a) : null;
+    if (back) shape = back;
     if (!shape || print.some((p) => meets(p, shape))) return it;
     let on = 0;
     for (let i = 0; i < 24; i++) { const x = a[0] + ((b[0] - a[0]) * i) / 24, y = a[1] + ((b[1] - a[1]) * i) / 24; if (x >= shape.x && x <= shape.x + shape.w && y >= shape.y && y <= shape.y + shape.h) on++; }
-    if (on <= 14) return it;
+    if (!back && on <= 14) return { ...it, to: toEdge(a, b) };
     const { tail, tip } = arrowTo(shape, { print, win: frame, own: bars });
     return { ...it, from: [toX(tail[0]), toY(tail[1])], to: [toX(tip[0]), toY(tip[1])] };
   };

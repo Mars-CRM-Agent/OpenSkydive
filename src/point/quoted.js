@@ -181,6 +181,8 @@ export function quotedItems(items, { said, lines, win = null, toX = (v) => v, to
   // that only describe what to write ("the date of today") are for the planner to fill in.
   const notes = list.filter(isText);
   if (given && notes.length === 1 && !TONGUE.test(said) && same(notes[0].text) && shared(given, notes[0].text) < (DESCRIBES.test(given) ? 0.01 : 0.5)) list = list.map((it) => (it === notes[0] ? { ...it, text: given } : it));
+  // "Beside this message, note: take care here": the request itself was written out round the words given (Windows, 2026-12-26).
+  if (given && notes.length === 1 && same(notes[0].text) !== same(given) && same(notes[0].text).includes(same(given)) && /旁[边邊]|标注|標註|\b(?:beside|next to|note)\b/i.test(notes[0].text)) list = list.map((it) => (isText(it) ? { ...it, text: given } : it));
   list = withoutNames(list, said, given);
   const boxOf = (ts) => { const x = Math.min(...ts.map((t) => t[1])), y = Math.min(...ts.map((t) => t[2])); return { x, y, w: Math.max(...ts.map((t) => t[1] + t[3])) - x, h: Math.max(...ts.map((t) => t[2] + t[4])) - y }; };
   const inWin = (l) => { const b = boxOf(l.tokens), x = b.x + b.w / 2, y = b.y + b.h / 2; return !win || (x >= win.x && x <= win.x + win.w && y >= win.y && y <= win.y + win.h); };
