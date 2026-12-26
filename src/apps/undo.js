@@ -40,8 +40,20 @@ export async function leaveFull(apps, { os = process.platform, pressKey, full, l
   return done;
 }
 
+const REACH_MS = 4000; // the switch to another Space, then the app's window list, then leaving full screen
+/** Go to an app that is full on another Space and take it out: its windows are listed only once the switch is over. */
+async function leaveThere(app, { showApp, leave, state, now, sleep }) {
+  if (!(await showApp(app)).ok) return false;
+  for (const t0 = now(); now() - t0 < REACH_MS; await sleep(100)) {
+    if (await leave(app.id)) return true;
+    const s = await state(app.id);
+    if (s.windows && !s.full) return false;
+  }
+  return false;
+}
+
 /** Undo changes, newest first; answers one line per change that is really back, in words for the planner. */
-export async function undoChanges(changes, { os = process.platform, resizeBar, pressKey, showApp, leave = macLeaveFull, state = macState, maximize = winMaximize }) {
+export async function undoChanges(changes, { os = process.platform, resizeBar, pressKey, showApp, leave = macLeaveFull, state = macState, maximize = winMaximize, now = Date.now, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
   const done = [];
   for (const c of changes) {
     try {
@@ -50,7 +62,7 @@ export async function undoChanges(changes, { os = process.platform, resizeBar, p
         // Read first: the key is a toggle, so pressing it on an app already out of full screen would do it again.
         // A window on another Space is not in the app's window list, so it reads as not full: go to the app, then leave.
         let out = await leave(c.app.id), s = out ? null : await state(c.app.id);
-        if (s?.running && !s.full && !s.windows && (await showApp(c.app)).ok) { out = await leave(c.app.id); s = await state(c.app.id); }
+        if (s?.running && !s.full && !s.windows) { out = await leaveThere(c.app, { showApp, leave, state, now, sleep }); s = await state(c.app.id); }
         if (out) done.push(`${c.app.name} (${c.app.id}) is out of full screen`);
         else if (s.windows && !s.full) done.push(`${c.app.name} (${c.app.id}) is not in full screen`);
       } else if (c.kind === "full") {
