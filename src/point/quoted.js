@@ -91,8 +91,9 @@ function onQuoted(items, text, at, said) {
   const strokes = items.filter((it) => STROKES.includes(it?.type) && it.on !== "axes"), notes = items.filter(isText);
   if (strokes.length === 1 && strokes.length + notes.length === items.length) {
     const mark = strokes[0];
-    // Its own text that is printed on the page stands: the planner may mark a part of the sentence.
-    const words = mark.text && at(mark.text) ? mark.text : text;
+    // Its own text that is printed on the page stands, but "that message" is all of it: half of one was underlined (Windows, 2026-12-26).
+    const part = WHOLE.test(said) && same(mark.text) && same(text).includes(same(mark.text));
+    const words = mark.text && !part && at(mark.text) ? mark.text : text;
     // A label that only repeats the marked words is no note.
     const own = same(words);
     return items.map((it) => {

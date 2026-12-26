@@ -23,11 +23,13 @@ test("the printed words are found from what was said, a number in either spellin
   assert.equal(quotedWords("underline the sentence bring your own water", para), "Bring your own water bottle.");
 });
 
-test("the one mark takes the words named; its own printed words stand; other drawings are left alone", () => {
+test("the one mark takes the words named, all of a message when the message is meant; other drawings are left alone", () => {
   const said = "在屏幕上把写着记得带水壶的那条消息框出来", rect = { type: "rect", x: 280, y: 215, w: 180, h: 28 };
   const on = (items, s = said) => quotedItems(items, { said: s, lines });
   assert.deepEqual(on([rect]), [{ ...rect, text: "记得带水壶，中午不下山" }]);
-  assert.equal(on([{ ...rect, text: "记得带水壶" }])[0].text, "记得带水壶");
+  assert.equal(on([{ ...rect, text: "记得带水壶" }])[0].text, "记得带水壶，中午不下山", "half of that message (Windows, 2026-12-26)");
+  assert.equal(on([{ ...rect, text: "记得带水壶" }], "在屏幕上把记得带水壶框出来")[0].text, "记得带水壶", "no more than the words asked for");
+  assert.equal(on([{ ...rect, text: "每个人带两份午饭" }])[0].text, "每个人带两份午饭", "its own printed words stand");
   assert.equal(on([rect, { type: "text", text: "记得带水壶，中午不下山", beside: 0 }]).length, 1, "a label that repeats the marked words is not written");
   assert.equal(on([rect, { type: "text", text: "要自己带水", beside: 0 }]).length, 2);
   const arrow = { type: "arrow", from: [600, 400], to: [470, 232] }, point = "在屏幕上画个箭头指向写着记得带水壶的那条消息";
@@ -104,7 +106,7 @@ test("a call that leaves out what the user said is completed: the kind of mark, 
   const only = on([{ type: "underline", from: [280, 178], to: [460, 178] }], NOTE);
   assert.deepEqual([only.length, only[1].text, only[1].beside], [2, "这里要注意", 0]);
   const both = on([{ type: "text", text: "记得带水壶" }, { type: "text", text: "这里要注意", x: 500, y: 165 }], NOTE);
-  assert.deepEqual(both.map((it) => [it.type, it.text]), [["underline", "记得带水壶"], ["text", "这里要注意"]], "the marked words written out are the mark");
+  assert.deepEqual(both.map((it) => [it.type, it.text]), [["underline", "记得带水壶，中午不下山"], ["text", "这里要注意"]], "the marked words written out are the mark");
 });
 
 test("a short note is not left half over a printed line", async () => {
@@ -149,6 +151,9 @@ test("a note written far past the end of the marked line comes back to it; one b
   const far = await at(640), near = await at(450);
   assert.ok(far.x < 280 + 8 * 16 + 120 && far.y + far.size > 130 && far.y < 156, JSON.stringify([far.x, far.y]));
   assert.ok(near.x > 440, "a place of the planner's own by the line is kept");
+  // Two lines down, at the end of another sentence, it read as a word on that one (Windows, 2026-12-26).
+  const low = (await draw([{ type: "underline", text: "旧胶水要先刮干净" }, { type: "text", text: "这里要注意", x: 480, y: 160 }], said, page)).texts[0];
+  assert.ok(low.y + low.size > 130 && low.y < 156, JSON.stringify([low.x, low.y]));
   // No room by the line itself: an analysis is not moved beside other lines, where it would read as about those.
   const long = "旧胶水要先刮干净不然新胶水粘不牢刮的时候顺着木纹走动作轻一点别伤到榫头涂胶以后夹一夜", text = "这一句说明旧胶水不清掉，新胶水就粘不牢";
   const short = [180, 210, 240, 270, 300, 330, 360].map((y) => ["下一步", 20, y]);
