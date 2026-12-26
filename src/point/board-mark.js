@@ -19,6 +19,7 @@ import { aim } from "./aim.js";
 import { snapMarks } from "./snap-marks.js";
 import { quotedItems } from "./quoted.js";
 import { keepAnswers, kindOf } from "./tidy-items.js";
+import { workedAnswers } from "./worked-answer.js";
 import { layNotes } from "./place-note.js";
 import { tailsOffNotes } from "./arrow-tail.js";
 
@@ -82,8 +83,8 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const lk = trusted === false ? withoutWindow(look) : look;
   // Answers that name their question may leave x, y out: they go to that question's blank (place-question.js).
   // Answers that are a form of the word printed after a blank, "(water)", go to that blank (place-cue.js).
-  const blanks0 = look ? withoutPrintedStrokes(blanksOf(lk), words, lk) : [], toI = { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky };
-  const placed0 = look ? placeByCue(placeByQuestion(snap.items, words, blanks0, lk, toI), words, blanks0, lk, toI) : snap.items;
+  const blanks0 = look ? withoutPrintedStrokes(blanksOf(lk), words, lk) : [], toI = { toItem: (v) => ((v - look.display.x) / sx) * kx, toItemY: (v) => ((v - look.display.y) / sx) * ky, fromItem: (v) => look.display.x + (v / kx) * sx, fromItemY: (v) => look.display.y + (v / ky) * sx };
+  const placed0 = look ? placeByCue(placeByQuestion(workedAnswers(snap.items, words, blanks0, lk, toI), words, blanks0, lk, toI), words, blanks0, lk, toI) : snap.items;
   const { snapped } = snap;
   // Figures keep their proportions on a grid that is wider than it is tall (figure.js).
   const { items, figures } = uniformFigures(besideMarks(placed0, look), sp);
