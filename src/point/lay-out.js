@@ -146,6 +146,7 @@ const worked = (l, t) => { const said = /^.{1,8}?(?:为|為|是|：|:)\s*([-−]
 function sort(items, { blanks, rules, toScreen, areas, k, words }) {
   const data = items.map((it, i) => ({ it, i })).filter((q) => isData(q.it)), known = new Set(data.flatMap(({ it }) => [...(it.lines ?? []).flatMap((l) => l.points.flat().map((v) => same(v))), ...(it.stops ?? []).flatMap((s) => [same(s.at), same(s.label), same(`${s.at}${it.unit}`), same(`${s.label}${s.at}`)]), same(it.xAxis?.text), same(it.yAxis?.text), same(it.xAxis?.name), same(it.yAxis?.name), "o", "0"]));
   const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("\n"), part = (q) => /^\d$/.test(String(q ?? "")) && new RegExp(`[(（]\\s*${q}\\s*[)）]`).test(page); // the answer to a printed "(1)" says which
+  const pairs = new Set(data.filter(({ it }) => it.type === "graph").map(({ it }) => same(`${it.yAxis?.name ?? ""}`.split(/[(（/]/)[0]) + same(`${it.xAxis?.name ?? ""}`.split(/[(（/]/)[0])).filter((v) => v.length > 1));
   const texts = [], drop = new Set(), edge = (b) => areas.some((a) => Math.abs(b.y - a.y - a.h) < 60 * k && b.x0 < a.x + a.w * 0.1 && b.x1 > a.x + a.w * 0.85), /* the foot of the answer area's own frame is no blank */ onRule = (at) => at && rules.some((b) => !edge(b) && at[0] > b.x0 - 60 * k && at[0] < b.x1 + 30 * k && Math.abs(at[1] - b.y) < 45 * k);
   items.forEach((it, i) => {
     if (!isText(it) || it.fixed || it.note || it.beside != null && items[it.beside]?.text && linesOf(it).length < 3 || it.on === "axes") return;
@@ -162,6 +163,7 @@ function sort(items, { blanks, rules, toScreen, areas, k, words }) {
     if (it.q != null && !blanks && /^\s*[-−]?\d+(?:\.\d+)?\s*$/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && new RegExp(`(?:=|：|:|是|为|為)\\s*${String(it.text).trim().replace(".", "\\.")}(?![\\d.]\\d|\\d)`).test(linesOf(o).join("\n")))) return drop.add(i);
     // The figure's own numbers for "(1)" of a page without a blank: "-3" and "5" stood outside the answer area (macOS, 2026-12-27).
     if (it.q != null && !onRule(at) && known.has(same(it.text)) && rules.every(edge)) return drop.add(i);
+    if (pairs.has(same(it.text)) && /[-–—−]/.test(it.text)) return drop.add(i); // the graph's name as an answer: "v-t" stood by "(1)" (macOS, 2026-12-27)
     if (it.q == null && /^\s*[I-Z]\s*$/.test(it.text)) return drop.add(i); // a point's letter without its point: "P" stood under the working (macOS, 2026-12-27)
     if (it.q != null ? !blanks : free) { if (known.has(same(it.text))) drop.add(i); else texts.push({ it, i, lines: linesOf(it).map((l, n) => (n || !part(it.q) || /^\s*[(（]/.test(l) ? l : `(${it.q}) ${l}`)) }); }
   });

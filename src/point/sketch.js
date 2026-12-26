@@ -24,7 +24,7 @@ export function sketchOf(items, { sp, bg, toScreen, free }) {
   items.forEach((it, i) => {
     if (!it || own.has(i) || it.merged || it.fixed || it.note || it.q != null) return;
     if (it.on === "axes") return own.add(i);
-    if ((it.type ?? "text") !== "text" || !fin(it.x) || !fin(it.y) || /\n/.test(String(it.text)) || [...String(it.text ?? "")].length > 12) return;
+    if ((it.type ?? "text") !== "text" || !fin(it.x) || !fin(it.y) || /\n/.test(String(it.text)) || [...String(it.text ?? "")].length > (/^\s*t\s*=[^=]*[,，]/i.test(it.text) ? 24 : 12)) return; // "t=2s, v=10m/s" is a label
     const [x, y] = toScreen(it.x, it.y);
     if (x > b.x - 2.5 * m && x < b.x + b.w + m && y > b.y - 1.5 * m && y < b.y + b.h + m) own.add(i);
   });

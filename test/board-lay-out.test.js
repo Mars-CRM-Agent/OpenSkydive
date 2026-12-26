@@ -205,3 +205,9 @@ test("working that fits only at the least size gets it, whatever size the steps 
   assert.equal(divide(room, texts, [], { most: 20.8, k: 1 }).size, 14);
   assert.ok(divide({ ...room, h: h(18) }, texts, [], { most: 20.8, k: 1 }).size > 16, "a larger size that fits stays");
 });
+
+test("the graph's own name given as an answer is not written beside the question", async () => {
+  const { board, said } = await draw([WORK, RIDE, { type: "text", q: "(1)", text: "s-t", x: 150, y: 635 }]);
+  assert.match(said, /^ok/); clean(board);
+  assert.ok(!words(board).some((q) => q.t === "s-t"), "s-t is only in the working or nowhere");
+});

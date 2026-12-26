@@ -7,16 +7,18 @@ import { axesAlone } from "./fold-axes.js";
 import { dataItem, isData, replaced } from "./data-items.js";
 import { textWidth } from "./board.js";
 import { mathText } from "./mathtext.js";
+import { timesOf, wayOf } from "./hand-path.js";
 
 const fin = Number.isFinite, LONG = 90;
 const pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
-const seg = (it, i) => (["line", "arrow"].includes(it?.type) && it.on !== "axes" && !it.text && pair(it.from) && pair(it.to) ? { it, i, a: it.from, b: it.to, dx: Math.abs(it.to[0] - it.from[0]), dy: Math.abs(it.to[1] - it.from[1]) } : null);
-const near = (p, s, m) => { const [ax, ay] = s.a, [bx, by] = s.b, l = (bx - ax) ** 2 + (by - ay) ** 2 || 1, t = Math.max(0, Math.min(1, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / l)); return Math.hypot(p[0] - ax - t * (bx - ax), p[1] - ay - t * (by - ay)) <= m; };
+export const seg = (it, i) => (["line", "arrow"].includes(it?.type) && it.on !== "axes" && !it.text && pair(it.from) && pair(it.to) ? { it, i, a: it.from, b: it.to, dx: Math.abs(it.to[0] - it.from[0]), dy: Math.abs(it.to[1] - it.from[1]) } : null);
+export const near = (p, s, m) => { const [ax, ay] = s.a, [bx, by] = s.b, l = (bx - ax) ** 2 + (by - ay) ** 2 || 1, t = Math.max(0, Math.min(1, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / l)); return Math.hypot(p[0] - ax - t * (bx - ax), p[1] - ay - t * (by - ay)) <= m; };
 const span = (s, k) => [Math.min(s.a[k], s.b[k]), Math.max(s.a[k], s.b[k])];
 
 const NUMBER = /^\s*([-−]?\d+(?:\.\d+)?)\s*(?:[a-zA-Z/°℃%²]{0,6})\s*$/;
 
 const NAMED = /^\s*[^\d\s(（/=]{0,6}\s*[a-zA-Z]\s*[(（/]\s*[a-zA-Z℃°²³/%]{1,6}\s*[)）]?\s*$/; // an axis's name, "T/℃"
+const sameAxis = (name, t) => { const head = (v) => String(v).split(/[(（/]/)[0].trim().toLowerCase(); return head(name) === head(t); };
 // Two long strokes, one level and one upright, that meet or cross, with a slanting line between them: a graph's axes.
 function axesOf(list) {
   const segs = list.map(seg).filter(Boolean), numbers = list.filter((it) => (it?.type ?? "text") === "text" && (NUMBER.test(String(it?.text ?? "")) || NAMED.test(String(it?.text ?? "")))).length, level = segs.filter((s) => s.dx >= LONG && s.dy <= 4), upright = segs.filter((s) => s.dy >= LONG && s.dx <= 4);
@@ -98,12 +100,14 @@ export function graphFromHand(items, look) {
   if (!lines.length || !lines.every((l) => rising(l) && new Set(l.points.map(String)).size === l.points.length)) return items;
   // Names: on the arrows, or the words by their ends. Other short words by a corner are that corner's.
   const right = Math.max(g.h.a[0], g.h.b[0]), top = Math.min(g.v.a[1], g.v.b[1]), left = texts.filter((q) => !numbers.some((n) => n.i === q.i) && [...q.t].length <= 12);
-  const name = (s, x, y) => { if (s.it.label) return s.it.label; const q = left.filter((o) => !used.has(o.i) && Math.hypot(o.x - x, o.y - y) <= 75).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (q) used.add(q.i); return q?.t; };
+  // An axis with a name of its own and its name with the unit written by its end, "v" and "v/(m/s)", has the second (macOS, 2026-12-27).
+  const name = (s, x, y) => { const own = s.it.label, q = left.filter((o) => !used.has(o.i) && !/^[O0o]$/.test(o.t) && Math.hypot(o.x - x, o.y - y) <= 75 && (!own || sameAxis(own, o.t))).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]; if (q) used.add(q.i); return q?.t ?? own; };
   const xname = name(g.h, right, oy), yname = name(g.v, ox, top), marks = [];
-  for (const l of g.lines) l.p.forEach((c) => { const q = left.find((o) => !used.has(o.i) && !/图|圖|graph/i.test(o.t) && Math.hypot(o.x - c[0], o.y - c[1]) <= 60), v = q && value(c); if (v) { used.add(q.i); marks.push({ x: v[0], y: v[1], label: q.t }); } });
+  for (const l of g.lines) l.p.forEach((c) => { const q = left.find((o) => !used.has(o.i) && !/图|圖|graph|^[O0o]$/i.test(o.t) && Math.hypot(o.x - c[0], o.y - c[1]) <= 60), v = q && value(c); if (v) { used.add(q.i); marks.push({ x: v[0], y: v[1], label: q.t }); } });
   // What else belongs to the hand-drawn graph: its O, its title, spare numbers, points on the line, guides.
   items.forEach((it, i) => {
     const t = texts.find((q) => q.i === i), s = seg(it, i);
+    if (t && /^[O0o]$/.test(t.t) && Math.hypot(t.x - ox, t.y - oy) <= 60) used.add(i);
     if (t && g.inBox([t.x, t.y]) && (/^[O0]$/.test(t.t) || /图|圖|graph/i.test(t.t) || numbers.some((n) => n.i === i))) used.add(i);
     if ((it?.type === "point" || (it?.type === "circle" && !it.text)) && pair([it.x, it.y]) && g.inBox([it.x, it.y])) used.add(i);
     if (s && it.dashed && g.inBox(s.a) && g.inBox(s.b)) used.add(i);
@@ -172,7 +176,9 @@ export function drawnByHand(items, { back = false } = {}) {
     const along = segs.filter((t) => t !== s && t.it.type === "arrow" && [t.a, t.b].every((p) => near(p, s, 12)) && Math.hypot(t.dx, t.dy) < Math.hypot(s.dx, s.dy) - 8).length;
     return dots + ticks + along >= 3 && !(back && said >= 2);
   });
-  return rows ? `places along a path are one item of their values, {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}, with no lines, points or coordinates of your own. ${again}` : "";
+  // Arrows end to end with times beside them are places too; the second time only when the times are out of order along the way.
+  const way = wayOf(list), times = way ? timesOf(list, way).map((q) => q.t) : [], order = times.every((t, i) => !i || t > times[i - 1]);
+  return rows || (times.length > 1 && (!back || !order)) ? `places along a path are one item of their values, {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}, with no lines, points or coordinates of your own. ${again}` : "";
 }
 
 const ASKS = /(?:画|畫|作|绘|繪|配)[^。！？!?]{0,16}(?:示意图|示意圖|图像|圖像|曲线图|曲線圖|受力图|受力圖|数轴|數軸|线段图|線段圖|折线图|折線圖|函数图|函數圖|草图|草圖|[-–—]\s*[a-z]\s*[图圖])|\b(?:draw|sketch|plot)\b[^.!?]{0,40}\b(?:diagram|graph|chart|figure|number line)\b/i;

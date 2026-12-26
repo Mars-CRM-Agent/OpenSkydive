@@ -28,6 +28,7 @@ import { axisNames } from "./axis-names.js";
 import { graphFromAxes, isData } from "./data-items.js";
 import { figureFault, placesByName, plainNames } from "./figure-truth.js";
 import { drawnByHand, figureMissing, forceArrows, graphFromHand, pictureValues, resultMissing, trackFromHand, workingMissing } from "./hand-drawn.js";
+import { trackFromTimes } from "./hand-path.js";
 import { layOut, taken, pageRules } from "./lay-out.js";
 import { bareAnswers, choiceAnswers, unanswered } from "./choice-answer.js";
 import { wrongSums } from "./sums.js";
@@ -73,7 +74,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   // A text item whose text is itself an item ({text: {x, y, text}}), as a planner wrote after a refused call (Mac, 2026-12-25).
   if (Array.isArray(args.items)) args.items = args.items.map((it) => (it?.text && typeof it.text === "object" && !Array.isArray(it.text) ? { ...it, ...it.text, type: it.type ?? "text" } : it));
   args.items = pixelUnits(axesItems(axesFirst(flatItems(bareAnswers(args.items)))), look);
-  if (look?.grid) args.items = axisNames(trackFromHand(graphFromHand(graphFromAxes(forceArrows(args.items, state?.said, { again: state?.refused > 0 })), look)), [state?.said, ...(words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join(""))]);
+  if (look?.grid) args.items = axisNames(trackFromTimes(trackFromHand(graphFromHand(graphFromAxes(forceArrows(args.items, state?.said, { again: state?.refused > 0 })), look))), [state?.said, ...(words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join(""))]);
   else if (args.items.some?.(isData)) return refuse({ error: "error: nothing was drawn: the screen could not be seen, so there is no free place for the figure" });
   const inPicture = { toX: (v) => v * (look?.norm ? 1000 / look.image.width : 1), toY: (v) => v * (look?.norm ? 1000 / look.image.height : 1), fromX: (v) => v / (look?.norm ? 1000 / look.image.width : 1), fromY: (v) => v / (look?.norm ? 1000 / look.image.height : 1), window: look?.windowImg, own: ownInPicture(look) };
   args.items = keepAnswers(args.items, words, state);
