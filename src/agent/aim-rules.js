@@ -78,7 +78,9 @@ export async function refuse(aim, name, args, { known }) {
   const keys = keysOf(args);
   if (keys.some((k) => isAwayKey(k, aim.os)) && !asksAway(aim.said)) return `the user did not ask to hide or minimize ${app.name}. "退下" or "go away" is said to the command bar only`;
   if (keys.some((k) => isFullKey(k, aim.os))) {
-    const named = aim.request?.app, want = named ?? aim.focus;
+    const r = aim.request;
+    if (r?.verb === "window" && !r.app && !r.browser && !mentioned(aim, app)) return `"${r.name}" names an app, and ${app.name} is not it. ${r.ask ?? r.near?.length ? `Ask the user one short question: do they mean ${(r.ask?.length ? r.ask : r.near).map((a) => a.name).join(" or ")}?` : "Tell the user it was not found"}; make nothing else full screen`;
+    const named = r?.app, want = named ?? aim.focus;
     if (want && !sameApp(want, app) && !mentioned(aim, app) && (named || !aim.refused.has("full"))) aim.refused.add("full"); else return wrongSize(aim, app, keys);
     return `full screen is for ${aim.tell(want).name} (${aim.tell(want).id}), the app the user means, not for ${app.name}. Call press_key again with app "${aim.tell(want).id}"`;
   }

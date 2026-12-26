@@ -160,3 +160,16 @@ test("Windows: win+up from the planner maximizes the window, and a window that s
     assert.equal(memory.changes.length, done ? 1 : 0, "only a real change can be taken back");
   }
 });
+
+test("a name no app has is asked about, never taken for the app in front", async () => {
+  const key = (app) => use("press_key", { app, key: "ctrl+cmd+f" }), at = { desk: fakeDesk("com.google.Chrome") };
+  const lost = await go([key("com.google.Chrome"), say("没找到。")], "巴朵米全屏。", at);
+  assert.match(results(lost.llm.requests.at(-1)), /names an app, and Google Chrome is not it/);
+  assert.doesNotMatch(JSON.stringify(lost.llm.requests[0].messages), /Words that name no app are about/);
+  const ba = await go([key("com.example.orca"), say("Done.")], "巴欧卡全屏。", at);
+  assert.equal(ba.run.aim.request.app.id, "com.example.orca", "把 heard as 巴");
+  for (const s of ["现在全屏", "整个都全屏", "直接全屏"]) {
+    const { llm, run } = await go([key("com.google.Chrome"), say("Done.")], s, at);
+    assert.equal(run.aim.request, null, s); assert.doesNotMatch(results(llm.requests.at(-1)), /names an app/, s);
+  }
+});
