@@ -34,6 +34,8 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=
 DefaultDirName={userpf}\OpenSkydive
 DisableDirPage=auto
+; IsOwnFolder alone decides (an empty existing folder is fine): no "folder exists, install anyway?" before it.
+DirExistsWarning=no
 DefaultGroupName=OpenSkydive
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
