@@ -120,7 +120,7 @@ export class Verifier {
   // seenAt: VideoPump.seenAt of a live planner's run, or undefined.
   async review(tools, judge, answer = "", seenAt) {
     this.sawLive(seenAt);
-    // An answer that says a thing was done that no tool did ("已经重新标注了" after only an observe, 2026-12-25) goes back once.
+    // An answer that says a thing was done that no tool did ("已经重新标好了" after only an observe) goes back once.
     // A run that called no tool at all is early-check.js's (an app opened while the user spoke) or a state report.
     const claim = this.enabled && !this.claimAsked && this.calls > 0 ? falseClaim(answer, this.okNow()) : null;
     if (claim) { this.claimAsked = true; return { push: CLAIM_PUSH(claim) }; }

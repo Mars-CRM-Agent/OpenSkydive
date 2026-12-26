@@ -8,9 +8,9 @@ const tools = [{ function: { name: "observe" } }, { function: { name: "mark_scre
 test("an answer that claims a mark no tool made goes back once; a backed claim stands", async () => {
   const v = new Verifier({ said: () => ["把回复标出来"] });
   v.note([r("observe", "ok: state of Notes follows", { app: "Notes" })]);
-  const back = await v.review(tools, null, "已经重新标注了，这次对吗？");
+  const back = await v.review(tools, null, "已经重新标好了，这次对吗？");
   assert.match(back.push, /no mark_screen or draw call succeeded/);
-  assert.equal(await v.review(tools, null, "已经重新标注了，这次对吗？"), null, "asked once");
+  assert.equal(await v.review(tools, null, "已经重新标好了，这次对吗？"), null, "asked once");
   const w = new Verifier({ said: () => ["把回复标出来"] });
   w.note([r("mark_screen", "ok: a red box is shown")]);
   assert.equal(await w.review(tools, null, "已标出回复。"), null);

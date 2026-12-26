@@ -1,4 +1,4 @@
-// Live check of spoken feedback on the realtime voice path (Mars-Live), founder 2026-12-25: "不要说好的，就是直接汇报结果".
+// Live check of spoken feedback on the realtime voice path (Mars-Live): one short result per task, no "好的".
 // Per round it starts the service under test with a fresh config (provider openskydive-cloud-live), starts the app in
 // voice mode on that port, feeds the case's instructions, and counts what was spoken (cases.js): lines, characters,
 // 好的, repeats, false done claims, the computer's own words taken as a task, success and seconds per task.

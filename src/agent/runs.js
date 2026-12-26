@@ -243,7 +243,7 @@ export class RunManager {
       const same = run.threadId != null && run.threadId === this.threads.current?.id;
       return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue", speak: run.speak });
     }
-    run.steer(text, this.early.into(text, context));
+    this.voice.steered(run.id); run.steer(text, this.early.into(text, context));
     return run;
   }
 

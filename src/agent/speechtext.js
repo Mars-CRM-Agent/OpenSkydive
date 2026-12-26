@@ -1,11 +1,11 @@
-// What a spoken answer says, read from its words (founder 2026-12-25: "不要说好的，就是直接汇报结果 … 语音反馈可以更少，
-// 只提示重点信息"). A live planner's voice is the user's feedback (voiceout.js); these checks keep it to the result:
+// What a spoken answer says, read from its words. A live planner's voice is the user's feedback (voiceout.js), and it
+// should report only the result, without acknowledgements or chatter; these checks keep it to the result:
 //   ack(text)          the answer opens with an acknowledgement or a pleasantry ("好的，", "没问题，", "抱歉，", "OK,")
-//   offerAt(text)      where a closing offer starts ("请问您需要我执行什么操作吗？", "您还有其他吩咐吗？", "anything else?")
+//   offerAt(text)      where a closing offer starts ("还需要我做点什么吗？", "您还有其他吩咐吗？", "anything else?")
 //   tidy(text)         the answer without both
 //   falseClaim(text, okTools)  the answer says a thing was done (marked, brought forward, voice changed, cleared) while
-//                      no tool that does it succeeded in the run: on 2026-12-25 a Mars-Live run said "已经重新标注了"
-//                      after only an observe call, then "我无法直接在屏幕上进行标注"
+//                      no tool that does it succeeded in the run (a live run said it had marked the screen again
+//                      after only an observe call, then that it could not mark the screen)
 //   similar(a, b)      the share of the shorter answer's units the longer one repeats in order (a check turn's second answer)
 //   lcs(a, b)          the longest common subsequence of two unit lists (also the echo check, voicecmd.js)
 

@@ -1,7 +1,6 @@
-// The gate on a live planner's own voice (Gemini Live, Mars-Live; voiceout.js). On 2026-12-25 the founder's 23 Mars-Live
-// runs said "好的" in 15, spoke while still working ("好的，正在分析"), said the same result twice after a check turn
-// ("已为您标注了两条高优聊天内容。" x2), closed with offers ("请问您需要我执行什么操作吗？") and once claimed a mark
-// it never made. The instructions (VOICE_NOTE) ask for one short result; this gate holds the program to it:
+// The gate on a live planner's own voice (Gemini Live, Mars-Live; voiceout.js). In real use most Mars-Live runs opened
+// with "好的", some spoke while still working, said the same result twice after a check turn, closed with an offer
+// ("还需要我做点什么吗？") or claimed a mark they never made. The instructions (VOICE_NOTE) ask for one short result; this gate holds the program to it:
 //   1. The first moment of each generation is held until its words are known (HOLD_UNITS units, or HOLD_MS of audio,
 //      or its end). Measured on those runs, the voice streams at about the speed it plays (0.15-0.17 s a character
 //      from first token to turnComplete), so holding a whole answer would delay it by its own length.
@@ -23,6 +22,8 @@ export const REPEAT = 0.8;
 // The same result again: similar words and no number the result did not have. An added instruction's answer often
 // repeats the earlier one and adds to it ("12乘以8是96，再加上100是196" after "12乘以8是96", test Mac 2026-12-25).
 const numbers = (t) => String(t ?? "").match(/\d+(?:\.\d+)?/g) ?? [];
+// A short answer that carries a number the result did not ("42。" after an earlier answer) is a result, not a fragment.
+export const addsNumber = (text, answered) => { const had = new Set(numbers(answered)); return numbers(text).some((n) => !had.has(n)); };
 export function repeatOf(text, answered) {
   if (!answered || !(similar(text, answered) >= REPEAT)) return false;
   const had = new Set(numbers(answered));
@@ -74,7 +75,7 @@ function end(vo, run, g, st) {
   let said = "";
   if (st.tool || st.mode === "mute") said = "";
   else if (st.mode === "full") {
-    if (clean && backed && unitsOf(clean).length >= HOLD_UNITS && !repeatOf(clean, g.answered)) {
+    if (clean && backed && (unitsOf(clean).length >= HOLD_UNITS || addsNumber(clean, g.answered)) && !repeatOf(clean, g.answered)) {
       said = clean;
       if (clean !== st.text.trim()) respeak(vo, run, clean);
       else if (st.audio.length) { for (const a of st.audio) out(vo, run, g, a); words(vo, run, g, st.text); }

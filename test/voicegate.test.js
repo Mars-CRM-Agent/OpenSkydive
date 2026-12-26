@@ -74,7 +74,7 @@ test("a check turn's answer that repeats the result is dropped whole; the result
   v.hear({}, audio("B2"));
   v.hear({}, done);
   v.hear({}, audio("C1"));
-  v.hear({}, said("我已成功标出两处重点，请问您还需要我做什么吗？"));
+  v.hear({}, said("我已成功标出两处重点，还需要我做点什么吗？"));
   v.hear({}, done);
   assert.deepEqual(heard(), ["A1"]);
 });
@@ -90,9 +90,9 @@ test("a closing offer is cut where it starts", () => {
 });
 
 test("a claim no tool of the run backs is never played", () => {
-  const { v, heard, lines } = gate({ claimOk: (t) => !/已经重新标注/.test(t) });
+  const { v, heard, lines } = gate({ claimOk: (t) => !/已经重新标好/.test(t) });
   v.hear({}, audio("A1"));
-  v.hear({}, said("已经重新标注了。"));
+  v.hear({}, said("已经重新标好了。"));
   v.hear({}, done);
   assert.deepEqual(heard(), []);
   assert.deepEqual(lines, []);
@@ -144,5 +144,31 @@ test("an added instruction's answer that repeats the result and adds a number pl
   assert.equal(repeatOf("12乘以8等于96。", "12乘以8是96。"), true);
   assert.equal(repeatOf("计算器已经打开了。", "计算器已打开。"), true);
   assert.equal(repeatOf("计算器已清零。", "计算器已打开。"), false, "another result that shares words is new");
-  assert.equal(repeatOf("已为您标注了两处。", "已为您标注了两处。"), true);
+  assert.equal(repeatOf("已圈出两处。", "已圈出两处。"), true);
+});
+
+test("after the result, a short answer with a new number plays; a short one without does not", () => {
+  const { v, heard } = gate();
+  v.hear({}, said("计算器已打开。"));
+  v.hear({}, audio("A1"));
+  v.hear({}, done);
+  v.hear({}, audio("B1"));
+  v.hear({}, said("42。"));
+  v.hear({}, done);
+  v.hear({}, audio("C1"));
+  v.hear({}, said("42。"));
+  v.hear({}, done);
+  assert.deepEqual(heard(), ["A1", "B1"]);
+});
+
+test("an instruction the user adds mid-run gets its own answer, even when it reads like the earlier one", () => {
+  const { v, heard } = gate();
+  v.hear({}, said("计算器已清零。"));
+  v.hear({}, audio("A1"));
+  v.hear({}, done);
+  v.steered("r1");
+  v.hear({}, audio("B1"));
+  v.hear({}, said("计算器已清零。"));
+  v.hear({}, done);
+  assert.deepEqual(heard(), ["A1", "B1"]);
 });

@@ -151,6 +151,10 @@ export class VoiceOut {
    * is null), while a spoken answer line (tts.js) still counts on from the run's last generation. */
   end(run) { const g = this.gens.get(run); if (g?.open) this.next(g); }
 
+  /** The user added an instruction to the run: its answer is a first answer again, never held as a repeat or fragment
+   * of the earlier result (runs.js steer). */
+  steered(run) { const g = this.gens.get(run); if (g) g.answered = ""; }
+
   next(g, { remember = true } = {}) {
     if (remember && g.line?.text.trim() && !g.muted) g.prev = g.line.text;
     g.last = g.line ?? g.last;
@@ -195,16 +199,17 @@ export function repeats(before, now) {
 
 // How the planner speaks, added to a realtime brain's instructions: its voice is the user's spoken feedback. Since
 // 2026-12-24 it says the result once and nothing while it starts or works (founder: "不停地说『好的好的』").
-// 2026-12-25 (founder: "不要说好的，就是直接汇报结果 … 只提示重点信息"): the result in as few words as it needs, no
+// Since 2026-12-25 it says the result in as few words as it needs, no
 // acknowledgement, pleasantry or closing offer, nothing claimed that no tool did. voicegate.js holds the voice to it.
 export const VOICE_NOTE = "Your voice: everything you say is played aloud to the user. Speak in the language of the user's request. " +
   "Say nothing as you start or while you work, and say nothing in a reply that calls a tool: the screen shows what you are doing. " +
   "When the task is done, say its result once, as briefly as it allows: a result the user can see on the screen in a few words " +
-  "(\"已标出三处。\", \"计算器已打开。\"); for a question or an analysis only the conclusion; when it failed, one sentence on what was not done " +
+  "(\"已标出三处。\", \"备忘录已打开。\"); for a question or an analysis only the conclusion; when it failed, one sentence on what was not done " +
   "and why. Start with the result itself: never with \"好的\", \"好\", \"没问题\", \"当然\", \"收到\", \"抱歉\", \"OK\" or \"Sure\", and no thanks or " +
   "pleasantries. Never end with an offer or a question back such as \"还需要我做什么吗？\", \"您还有其他吩咐吗？\" or \"请告诉我接下来做什么\". " +
   "Say a thing is done only when a tool call in this task did it and succeeded; otherwise do it first, or say it is not done. " +
-  "After a follow-up instruction say only its new result, without the earlier ones again (\"是196。\", not \"12乘以8是96，再加上100是196。\"). " +
+  "After a follow-up instruction say only its new result, without the earlier ones again and still in the user's language " +
+  "(\"结果是37。\", not \"5乘以5是25，再加上12是37。\"). " +
   "If you are asked to check again or continue after your answer and nothing changed, give the same short answer. Speak earlier " +
   "only to ask the user something you need to decide the task, or to tell them what they must do themselves. When the user " +
   "greets you or asks you something, answer it normally and briefly. Never read out long text, code, links or lists. " +
