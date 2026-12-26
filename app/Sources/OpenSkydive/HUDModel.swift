@@ -137,10 +137,10 @@ final class HUDModel: ObservableObject {
             note(activity)
             onSteered?()
             if let runID {
-                let steering = activity
                 Task {
-                    // The scheduler (agent.concurrent) may start the words as a task of their own: say so, not "Steering".
-                    if let id = await client.steer(runID, instruction, context: context), id != runID, activity == steering {
+                    // The scheduler (agent.concurrent) may start the words as a task of their own: say so, not "Steering",
+                    // even when the running task's status already replaced the line (the verdict takes a model call).
+                    if let id = await client.steer(runID, instruction, context: context), id != runID, self.runID == runID, phase == .running {
                         activity = String(ui: "New task: \(instruction)"); note(activity)
                     }
                 }

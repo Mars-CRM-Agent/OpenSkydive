@@ -46,15 +46,14 @@ public sealed partial class HudModel
     }
 
     /// <summary>Steers the run; when the scheduler (agent.concurrent) starts the words as a task of their own, the bar
-    /// says "New task", not "Steering" (the same as macOS HUDModel.submit).</summary>
+    /// says "New task", not "Steering", even when the running task's status already replaced the line (the same as macOS HUDModel.submit).</summary>
     async Task SteerOrSplitAsync(string run, string instruction, Dictionary<string, object?>? context)
     {
-        var steering = Activity;
         var id = await client.SteerAsync(run, instruction, context);
         if (id is null || id == run) return;
         dispatcher.TryEnqueue(() =>
         {
-            if (Activity != steering) return;
+            if (runId != run || Phase != HudPhase.Running) return; // that task has ended: nothing to relabel
             Activity = Loc.Format("Bar_NewTask", instruction);
             Note(Activity);
             Notify();
