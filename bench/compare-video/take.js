@@ -130,6 +130,20 @@ async function main() {
       await sleep(1000);
       pw = frameWatch([...ownOwners(family), ...(await appNames(scenario.apps))]);
       await pw.sample(0);
+      // NSRunningApplication.hide can leave an app shown (Shortcuts with its Settings window open, Freefall
+      // ff4-rep1 keynote, MBP 2026-12-26): ask System Events to hide what is still in the region.
+      const left = [...new Set(pw.dirty().map((d) => d.owner))];
+      if (left.length) {
+        for (const name of left) {
+          await applescript(`tell application "System Events" to set visible of (every process whose name is "${name.replace(/"/g, "")}") to false`).catch(() => {});
+        }
+        const lp = [...new Set((await windows()).filter((w) => left.includes(w.owner)).map((w) => w.pid))];
+        live.state.hidden.push(...lp.filter((p) => !live.state.hidden.includes(p)));
+        writeFileSync(saved, JSON.stringify(live.state));
+        await sleep(1000);
+        pw = frameWatch([...ownOwners(family), ...(await appNames(scenario.apps))]);
+        await pw.sample(0);
+      }
     }
     // A hidden app can leave a window in the list that draws nothing (Shortcuts, measured by
     // screenshot 2026-12-17): those are logged, not refused. A visible app's window still refuses.
