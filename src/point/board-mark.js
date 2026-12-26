@@ -18,6 +18,7 @@ import { windowHolds, withoutWindow } from "./window-trust.js";
 import { aim } from "./aim.js";
 import { keepWorking } from "./kept-working.js";
 import { snapMarks } from "./snap-marks.js";
+import { strayItems } from "./stray-items.js";
 import { quotedItems } from "./quoted.js";
 import { keepAnswers, kindOf } from "./tidy-items.js";
 import { workedAnswers } from "./worked-answer.js";
@@ -79,7 +80,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   if (look?.grid) args.items = axisNames(stretchFromWorking(placeFromHand(trackFromTimes(trackFromHand(graphFromHand(graphFromAxes(starOf(forceArrows(args.items, state?.said, { again: state?.refused > 0 }), { nx: sp.nx, ny: sp.ny, clear: (x0, y0, x1, y1) => inkShare(look, { x: sp.ox + x0 * sp.nx * sp.s, y: sp.oy + y0 * sp.ny * sp.s, w: (x1 - x0) * sp.nx * sp.s, h: (y1 - y0) * sp.ny * sp.s }) < 0.06 })), look))))), [state?.said, ...(words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join(""))]);
   else if (args.items.some?.(isData)) return refuse({ error: "error: nothing was drawn: the screen could not be seen, so there is no free place for the figure" });
   const inPicture = { toX: (v) => v * (look?.norm ? 1000 / look.image.width : 1), toY: (v) => v * (look?.norm ? 1000 / look.image.height : 1), fromX: (v) => v / (look?.norm ? 1000 / look.image.width : 1), fromY: (v) => v / (look?.norm ? 1000 / look.image.height : 1), window: look?.windowImg, own: ownInPicture(look) };
-  args.items = keepAnswers(args.items, words, state);
+  args.items = strayItems(keepAnswers(args.items, words, state), words);
   args.items = choiceAnswers(args.items, words, { ...inPicture, said: state?.said });
   args.items = quotedItems(args.items, { said: state?.said, lines: words, win: look?.windowImg, toX: inPicture.toX, toY: inPicture.toY });
   const marks = snapMarks(args.items, words, { ...inPicture, kind: kindOf(args.shape) });
@@ -90,12 +91,12 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   args.items = plainNames(placesByName(around(marks.items)), { said: state?.said, words });
   const hand = handGraph(args.items);
   if (hand) return `error: nothing was drawn: ${hand}`;
-  const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0, said: state?.said });
+  const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0, said: state?.said, drawn: !!state?.last?.drawn });
   const open = !byHand && look?.grid && !(mem.refused > 0) ? [unanswered(args.items, words, { said: state?.said }), figureMissing(args.items, state?.said) || placeMissing(args.items, words), workingMissing(args.items, state?.said, !!state?.last?.drawn), pictureValues(args.items, words) || figureFault(args.items), wrongSums(args.items), resultMissing(args.items, words, state?.said)].filter(Boolean).join(" Also, ") : ""; // all at once: it goes back once
   if (open) { mem.refused = 1; return refuse({ error: `error: nothing was drawn: ${open}` }); }
   if (byHand) { mem.refused = (mem.refused ?? 0) + 1; return refuse({ error: `error: nothing was drawn: ${byHand}` }); }
   const graph = graphNotes(args.items);
-  if (mem.refused > 1 && drawnByHand(args.items, { back: true, said: state?.said })) graph.push("the figure asked for has no values and says nothing: say in your reply that it is not finished"); // sent back twice already
+  if (mem.refused > 1 && drawnByHand(args.items, { back: true, said: state?.said, drawn: !!state?.last?.drawn })) graph.push("the figure asked for is missing or has no values: say in your reply that it is not finished"); // sent back twice already
   const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, toSize, grid: look?.grid, window: look?.windowImg });
   // A circled choice gets its letter in the question's empty brackets when the planner left them empty (snap-bracket.js).
   if (look) snap.items = letterForCircles(snap.items, words ? readingOrder(words.filter((l) => l.tokens?.length)) : null, look.grid, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, toSize });

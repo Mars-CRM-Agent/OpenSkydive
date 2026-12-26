@@ -160,7 +160,7 @@ export function forceArrows(items, said = "", { again = false } = {}) {
  * Why strokes that are a graph or a row of places drawn by hand go back for its data, or "". back: it went back once
  * already; then only axes or a row without values do, since they say nothing (macOS, 2026-12-26).
  */
-export function drawnByHand(items, { back = false, said = "" } = {}) {
+export function drawnByHand(items, { back = false, said = "", drawn = false } = {}) {
   // Axes as the lines of a graph, in places of the picture, and the real line beside them: "(10, 2)" stood at 530 (macOS, 2026-12-27).
   if (!back && Array.isArray(items) && items.some((it) => isData(it) && cross(it)) && items.some((it) => it?.type === "polyline" && it.on !== "axes")) return GRAPH;
   if (!back && Array.isArray(items) && endless(items).length) return 'an arrow needs both its ends, {type: "arrow", from: [x, y], to: [x, y], label}. Call mark_screen again with every item.';
@@ -172,6 +172,8 @@ export function drawnByHand(items, { back = false, said = "" } = {}) {
   // One bent line and no word on it, where a graph was asked for: the second call sent it again and the run said done (macOS, 2026-12-27).
   const strokes = list.filter((it) => ["line", "arrow", "polyline", "point", "rect"].includes(it?.type));
   if (back && ASKS.test(said) && strokes.length === 1 && strokes[0].type === "polyline" && strokes[0].points?.length > 2 && !strokes[0].closed && !strokes[0].label) return `your ${strokes[0].points.length}-point line is only places in the picture, without axes or values: ${GRAPH}`;
+  // Sent back for its figure, the working came alone and the run said done (macOS, 2026-12-27).
+  if (back && !drawn && ASKS.test(said) && list.every((it) => (it?.type ?? "text") === "text" || it.choice || (it.type === "circle" && it.text)) && list.some((it) => String(it?.text ?? "").split(/\n|\\n/).filter((l) => l.trim()).length >= 3)) return `the figure the user asked for is not among your items. ${FIGURES}`;
   if (loose || (!back && axesOf(list))) return GRAPH;
   const rows = segs.filter((s) => Math.hypot(s.dx, s.dy) >= LONG && (s.dx <= 4 || s.dy <= 4)).some((s) => {
     const dots = list.filter((it) => (it?.type === "point" || (it?.type === "circle" && !it.text)) && pair([it.x, it.y]) && near([it.x, it.y], s, 14)).length;
@@ -186,6 +188,7 @@ export function drawnByHand(items, { back = false, said = "" } = {}) {
   return rows || (times.length > 1 && (!back || !order)) ? `places along a path are one item of their values, {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}, with no lines, points or coordinates of your own. ${again}` : "";
 }
 
+const FIGURES = 'A graph is one item {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...]}; places on a way (a fall, a throw, a number line) are one item {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}; forces are one arrow each, with its label. Call mark_screen again with every item, the working too.';
 const ASKS = /(?:画|畫|作|绘|繪|配)[^。！？!?]{0,16}(?:示意图|示意圖|图像|圖像|曲线图|曲線圖|受力图|受力圖|数轴|數軸|线段图|線段圖|折线图|折線圖|函数图|函數圖|草图|草圖|[-–—]\s*[a-z]\s*[图圖])|\b(?:draw|sketch|plot)\b[^.!?]{0,40}\b(?:diagram|graph|chart|figure|number line)\b/i;
 const FIGURE = ["polygon", "arc", "angle", "axes", "graph", "track", "star"];
 
@@ -198,7 +201,7 @@ export function figureMissing(items, said = "") {
   // Arrows with nothing said by them are no figure either: a throw was two arrows and a dot (macOS, 2026-12-27).
   const said1 = items.filter((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").trim() && it.q == null && !it.choice && !/\n|\\n/.test(it.text) && [...it.text].length <= 24).length + strokes.filter((it) => it.label).length;
   if ((strokes.length > 2 && said1 > 1) || strokes.length > 8 || !items.some((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").split(/\n|\\n/).filter((l) => l.trim()).length >= 3)) return "";
-  return `the user asked for a figure too, and your items hold none that says anything. A graph is one item {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...]}; places on a way (a fall, a throw, a number line) are one item {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}; forces are one arrow each, with its label. Call mark_screen again with every item, the working too.`;
+  return `the user asked for a figure too, and your items hold none that says anything. ${FIGURES}`;
 }
 
 const WORKING = /思路|过程|過程|步骤|步驟|讲一下|講一下|讲讲|\b(?:explain|working|steps|solve)\b/i;

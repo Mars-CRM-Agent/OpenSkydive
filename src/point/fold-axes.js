@@ -30,7 +30,8 @@ function axisOf(track, points) {
 
 /** The items with such tracks put into the graph, as its names and units; {type: "span"} in its two uses as a track. */
 export function foldAxes(items) {
-  const all = list(items).map((it) => (kindOf(it) !== "span" ? it : Array.isArray(it.stops) ? { ...it, type: "track" } : num(it.from ?? it.at) != null && num(it.to) != null ? { type: "track", from: it.from ?? it.at, to: it.to, label: it.label ?? it.text } : it));
+  // Two axes given as {name, unit, dir, stops} without a type stood beside each other, the line left out (macOS, 2026-12-27).
+  const all = list(items).map((it) => (it?.type == null && Array.isArray(it?.stops) && !it.graph && (it.track == null || it.track === true) ? { ...it, type: "track", track: undefined } : it)).map((it) => (kindOf(it) !== "span" ? it : Array.isArray(it.stops) ? { ...it, type: "track" } : num(it.from ?? it.at) != null && num(it.to) != null ? { type: "track", from: it.from ?? it.at, to: it.to, label: it.label ?? it.text } : it));
   const tracks = all.filter((it) => kindOf(it) === "track" && onlyNumbers(it));
   if (!tracks.length) return all;
   const graphs = all.filter((it) => kindOf(it) === "graph" || (it?.type == null && it?.graph)), strokes = all.filter((it) => ["polyline", "line"].includes(kindOf(it)) && pointsOf(it).length > 1);

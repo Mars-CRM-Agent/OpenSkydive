@@ -7,7 +7,7 @@ import { mathText } from "./mathtext.js";
 const N = "(\\d+(?:\\.\\d+)?)", SEC = "\\s*(?:s(?![a-z])|秒)";
 // "t = 2s", "h(2 s)", "h(2)", "前2秒", "h₂ₛ": the time a line of the working is about.
 const WHEN = new RegExp(`(?:(?<![a-z])t[₀-₉]*\\s*=\\s*|(?<![a-z])[hsxy]\\s*[(（]\\s*|(?<!第)前\\s*)${N}${SEC}|(?<![a-z])[hsxy]\\s*[(（]\\s*${N}\\s*[)）]`, "gi");
-const FAR = /=\s*(\d+(?:\.\d+)?)\s*(?:m(?![\w/²])|米)\s*[。.；;，,]?\s*$/, WAY = /[Δ∆△]|第\s*[\d一二三四五]+\s*秒[内內]|差/, NAME = /(?<![a-z])([hsxy][₀-₉]+ₛ?)(?![₀-₉a-z])/gi;
+const FAR = /=\s*(\d+(?:\.\d+)?)\s*(?:m(?![\w/²])|米)\s*[。.；;，,]?\s*$/, WAY = /[Δ∆△]|[hsxyHSXY][₀-₉]+ₛ?\s*[-−–]\s*[hsxyHSXY][₀-₉]|第\s*[\d一二三四五]+\s*秒[内內]|差/, NAME = /(?<![a-z])([hsxy][₀-₉]+ₛ?)(?![₀-₉a-z])/gi;
 const digits = (v) => Number([...v].map((c) => "₀₁₂₃₄₅₆₇₈₉".indexOf(c)).filter((d) => d >= 0).join(""));
 const timesIn = (l) => [...new Set([...l.matchAll(WHEN)].map((m) => Number(m[1] ?? m[2])))];
 
@@ -35,7 +35,16 @@ export function placesAt(items) {
 const num = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 const CLOCK = new RegExp(`(?<![\\d.])${N}${SEC}`, "i"), PLACED = /(?<![\w.])\d+(?:\.\d+)?\s*(?:m(?![\w/²])|米)|(?:^|[^a-zΔ])[hsxy][₀-₉]*\s*=\s*\d/i;
 
-function placed(it, said) {
+// {at: 2, label: "20m (t=2)"}: the label has the place, and at is the time (macOS, 2026-12-27).
+function fromLabels(it) {
+  const q = it.stops.map((s) => { const l = mathText(String(s?.label ?? s?.text ?? "")), m = [...l.matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*(?:m(?![\w/²])|米)/g)], t = CLOCK.exec(l)?.[1] ?? /t\s*=\s*(\d+(?:\.\d+)?)/.exec(l)?.[1]; return { s, at: num(s?.at ?? s?.value), v: m.length === 1 ? Number(m[0][1]) : null, t: num(t) }; });
+  if (q.length < 3 || q.some((p) => p.v == null || p.at == null || p.t !== p.at) || new Set(q.map((p) => p.v)).size < q.length || q.every((p) => p.v === p.at)) return it;
+  const to = (v) => q.find((p) => p.at === num(v))?.v, spans = (Array.isArray(it.spans) ? it.spans : []).map((p) => ({ ...p, from: to(p?.from), to: to(p?.to) }));
+  return spans.some((p) => p.from == null || p.to == null) ? it : { ...it, unit: "m", ...(TIME_NAME.test(String(it.name ?? "")) && { name: "" }), stops: q.map((p) => ({ ...p.s, at: p.v })), ...(spans.length && { spans }) };
+}
+
+function placed(raw, said) {
+  const it = fromLabels(raw);
   // Places named only by their numbers, 25 and 40, get the times the working gives them (macOS, 2026-12-27).
   const time = (at) => { const t = [...said].filter(([, v]) => v.size === 1 && v.has(at)).map(([k]) => k); return t.length === 1 ? t[0] : null; };
   if ((/^\s*(?:m|米)\s*$/.test(String(it.unit ?? "")) || (!/[a-z]/i.test(String(it.unit ?? "")) && /[(（/]\s*(?:m|米)\s*[)）]?\s*$/.test(String(it.name ?? "")))) && it.stops.some((s) => num(s?.at) > 0 && num(s?.label) === num(s?.at) && time(num(s.at)) != null)) return { ...it, stops: it.stops.map((s) => { const t = num(s?.at) > 0 && num(s?.label) === num(s?.at) ? time(num(s.at)) : null; return t == null ? s : { ...s, label: `t = ${t} s` }; }) };

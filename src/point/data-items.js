@@ -36,11 +36,19 @@ function dataPoint(p) {
   return x == null || y == null ? null : { x, y, label: words(p.label, p.text, p.name), open: p.open === true };
 }
 
+// Twelve points along a line that turns once hid where it turns: only the turns of a line of straight parts are kept (macOS, 2026-12-27).
+function turns(points) {
+  if (points.length < 8) return points;
+  const span = (k) => Math.max(...points.map((p) => p[k])) - Math.min(...points.map((p) => p[k])) || 1, [w, h] = [span(0), span(1)];
+  const kept = points.filter((p, i) => { const a = points[i - 1], b = points[i + 1]; return !a || !b || Math.abs(((p[0] - a[0]) / w) * ((b[1] - p[1]) / h) - ((p[1] - a[1]) / h) * ((b[0] - p[0]) / w)) > 1e-6; });
+  return kept.length > 2 && kept.length <= 6 ? kept : points;
+}
+
 function graph(o, i) {
   const src = list(first(o, ["lines", "series", "curves", "data"])), nested = src.length && src.every((l) => l && typeof l === "object" && !Array.isArray(l) && Array.isArray(first(l, ["points", "data"])));
   const lines = (nested ? src : [{ points: first(o, ["points", "data", "lines", "series"]), label: words(o.label, o.formula) }]).map((l) => {
     const points = list(first(l, ["points", "data"])).map(dataPoint).filter(Boolean);
-    return { points: points.map((p) => [p.x, p.y]).slice(0, 600), label: words(l.label, l.name, l.formula), color: l.color, dashed: l.dashed === true, named: points.filter((p) => p.label) };
+    return { points: turns(points.map((p) => [p.x, p.y]).slice(0, 600)), label: words(l.label, l.name, l.formula), color: l.color, dashed: l.dashed === true, named: points.filter((p) => p.label) };
   }).filter((l) => l.points.length > 1 && new Set(l.points.map(String)).size > 1);
   if (!lines.length) return { problem: `item ${i + 1} (graph) needs points: 2 or more [x, y] in the values of the two quantities` };
   // "s(km)" on the only line is the name of the upright axis: it stood beside an axis called y (macOS, 2026-12-27).

@@ -19,6 +19,8 @@ const fin = Number.isFinite;
 const LEAST = 14, MOST = 30, PLAIN = 20; // letter sizes in points: the least, the most, and a page whose print was not read
 const TOOLBAR = 60; // picture pixels at a window's top that are its own
 // How much a letter size counts: the page's own size is wanted, and under three quarters of it costs more and more.
+// So does a figure's: under seven tenths of what it wants it was a finger high under words of full size (macOS, 2026-12-27).
+const figureGood = (v) => 0.45 * v - 0.6 * Math.max(0, 0.7 - v);
 const lettersGood = (v) => 0.55 * v - 0.6 * Math.max(0, 0.75 - v);
 const PARTS = [0.34, 0.4, 0.46, 0.52, 0.58, 0.64, 0.7, 0.76];
 const inside = (b, x, y, m = 0) => x >= b.x - m && x <= b.x + b.w + m && y >= b.y - m && y <= b.y + b.h + m;
@@ -122,14 +124,14 @@ export function divide(area, texts, figs, { most, k }) {
   for (const [close, from, last] of tries) for (let s = last && best ? 0 : from; s >= least - 1e-9; s -= k) {
     const cost = close ? 0.05 : 0, column = (t, w, z) => columnOf(t, w, z, close), letters = Math.min(1, s / most), small = Math.max(least, Math.min(s, 22 * k)), gap = s * 1.4;
     if (!figs.length) { const c = column(texts, area.w, s); if (c.h <= area.h) keep({ size: s, words: c, at: area, rooms: [], score: letters - 0.3 * c.broken - cost }); continue; }
-    if (!texts.length) { const f = figureRooms(figs, area, small, k); if (f) keep({ size: s, small, rooms: f.rooms, score: lettersGood(letters) + 0.45 * f.good }); continue; }
+    if (!texts.length) { const f = figureRooms(figs, area, small, k); if (f) keep({ size: s, small, rooms: f.rooms, score: lettersGood(letters) + figureGood(f.good) }); continue; }
     for (const p of PARTS) {
       const c = column(texts, area.w * p, s), right = { x: area.x + c.w + gap, y: area.y, w: area.w - c.w - gap, h: area.h };
       const f = c.h <= area.h && c.w <= area.w * p * 1.05 && figureRooms(figs, right, small, k);
-      if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: lettersGood(letters) + 0.45 * f.good - 0.6 * c.broken - cost });
+      if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: lettersGood(letters) + figureGood(f.good) - 0.6 * c.broken - cost });
     }
     const c = column(texts, area.w, s), under = { x: area.x, y: area.y + c.h + gap * 0.7, w: area.w, h: area.h - c.h - gap * 0.7 }, f = c.h < area.h && figureRooms(figs, under, small, k);
-    if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: lettersGood(letters) + 0.45 * f.good - 0.6 * c.broken - cost });
+    if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: lettersGood(letters) + figureGood(f.good) - 0.6 * c.broken - cost });
   }
   return best;
 }
@@ -167,6 +169,9 @@ function sort(items, { blanks, rules, toScreen, areas, k, words }) {
     if (it.q != null && !blanks && /^\s*[-−]?\d+(?:\.\d+)?\s*$/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && new RegExp(`(?:=|：|:|是|为|為)\\s*${String(it.text).trim().replace(".", "\\.")}(?![\\d.]\\d|\\d)`).test(linesOf(o).join("\n")))) return drop.add(i);
     // The figure's own numbers for "(1)" of a page without a blank: "-3" and "5" stood outside the answer area (macOS, 2026-12-27).
     if (it.q != null && !onRule(at) && known.has(same(it.text)) && rules.every(edge)) return drop.add(i);
+    // "t=2s, h=20m" left over from a fall drawn by hand beside the same fall as data (macOS, 2026-12-27).
+    const place = it.q == null && /^\s*t\s*=\s*\d+(?:\.\d+)?\s*s?\s*[,，;；]\s*[hsxy][₀-₉]*\s*=\s*(\d+(?:\.\d+)?)\s*m?\s*$/i.exec(mathText(it.text));
+    if (place && data.some((d) => (d.it.stops ?? []).some((s) => s.at === Number(place[1])))) return drop.add(i);
     if (pairs.has(same(it.text)) && /[-–—−]/.test(it.text)) return drop.add(i); // the graph's name as an answer: "v-t" stood by "(1)" (macOS, 2026-12-27)
     if (it.q == null && /^\s*[I-Z]\s*$/.test(it.text)) return drop.add(i); // a point's letter without its point: "P" stood under the working (macOS, 2026-12-27)
     // "(1) 见右图" and "(2) 面积 = 4" by the printed question, small on its lines, belong to the working (macOS, 2026-12-27).

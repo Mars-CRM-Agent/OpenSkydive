@@ -29,15 +29,22 @@ export function timesOf(items, way) {
 }
 
 // Named dots in line with the way, past its tip too: an arrow ended at "1s" with "2s" and "3s" over it (macOS, 2026-12-27).
-const START = /^(?:t[₀0]?\s*=\s*0|[vh][₀0]\s*=|0\s*(?:s|秒|m)?$|地面|[抛拋]出|起[点點])/i;
+const TIME0 = /^t[₀-₉]*\s*=\s*\d|^\d+(?:\.\d+)?\s*(?:s(?![a-z])|秒)/i, START = /^(?:t[₀0]?\s*=\s*0|[vh][₀0]\s*=|0\s*(?:s|秒|m)?$|地面|[抛拋]出|起[点點])/i;
 // The one upright arrow of the items, as a way.
 function alone(items) {
   const up = items.map(seg).filter((s) => s && s.it.type === "arrow" && s.dy >= LONG);
   return up.length === 1 && up[0].dx <= 4 && !up[0].it.text && !up[0].it.label ? { k: 1, segs: up, down: up[0].b[1] > up[0].a[1], one: true } : null;
 }
+// Three or more dots under each other named by their times, and no arrow: the way they stand along (macOS, 2026-12-27).
+function column(items) {
+  const dots = items.map((it, i) => ({ it, i })).filter(({ it }) => it?.type === "point" && Number.isFinite(it.x) && Number.isFinite(it.y) && TIME0.test(mathText(String(it.label ?? it.text ?? ""))));
+  if (dots.length < 3 || dots.some(({ it }) => Math.abs(it.x - dots[0].it.x) > 4)) return null;
+  const by = dots.toSorted((p, q) => p.it.y - q.it.y), down = START.test(mathText(String(by[0].it.label ?? by[0].it.text)).trim()), [a, b] = down ? [by[0], by.at(-1)] : [by.at(-1), by[0]];
+  return Math.abs(b.it.y - a.it.y) < LONG ? null : { k: 1, segs: [{ it: a.it, i: a.i, a: [a.it.x, a.it.y], b: [b.it.x, b.it.y], dx: 0, dy: Math.abs(b.it.y - a.it.y) }], down, one: true };
+}
 function dotsOf(items, way) {
   const at = (it) => (way.down ? 1 : -1) * (way.k ? it.y : it.x), across = way.k ? 0 : 1, foot = way.segs[0].a;
-  return items.map((it, i) => ({ it, i, name: it?.type === "point" && Number.isFinite(it.x) && Number.isFinite(it.y) ? mathText(String(it.label ?? "")).trim() : "" }))
+  return items.map((it, i) => ({ it, i, name: it?.type === "point" && Number.isFinite(it.x) && Number.isFinite(it.y) ? mathText(String(it.label ?? it.text ?? "")).trim() : "" }))
     .filter((q) => q.name && [...q.name].length <= 24 && Math.abs([q.it.x, q.it.y][across] - foot[across]) <= 14)
     .map((q) => { const m = TIME.exec(q.name); return { ...q, t: m ? Number(m[1] ?? m[2]) : near([q.it.x, q.it.y], { a: foot, b: foot }, 14) && START.test(q.name) ? 0 : null }; })
     .filter((q) => q.t != null).sort((p, q) => at(p.it) - at(q.it));
@@ -46,7 +53,7 @@ function dotsOf(items, way) {
 /** Items with such a way as a track of the places the working gives. */
 export function trackFromTimes(items) {
   if (!Array.isArray(items) || items.some(isData)) return items;
-  const way = wayOf(items) ?? alone(items), beside = way && !way.one ? timesOf(items, way) : [], dots = way && !beside.length ? dotsOf(items, way) : [], times = beside.length ? beside : dots;
+  const way = wayOf(items) ?? alone(items) ?? column(items), beside = way && !way.one ? timesOf(items, way) : [], dots = way && !beside.length ? dotsOf(items, way) : [], times = beside.length ? beside : dots;
   if (new Set(times.map((q) => q.t)).size < 3 || new Set(times.map((q) => q.t)).size !== times.length) return items;
   const said = placesAt(items), place = (t) => { const v = said.get(t); return v ? (v.size === 1 ? [...v][0] : null) : t === 0 ? 0 : null; };
   const all = times.map((q) => ({ at: place(q.t), label: q.name ?? String(q.it.text).trim(), t: q.t })), placed = all.filter((s) => s.at != null);
@@ -55,6 +62,7 @@ export function trackFromTimes(items) {
   if (stops.some((s) => s.at == null) || new Set(stops.map((s) => s.at)).size < stops.length) return items;
   const used = new Set([...way.segs.map((s) => s.i), ...times.map((q) => q.i)]);
   items.forEach((it, i) => { if (["point", "circle"].includes(it?.type) && !it.text && Number.isFinite(it.x) && way.segs.some((s) => near([it.x, it.y], s, 14))) used.add(i); });
+  items.map(seg).forEach((s) => { if (s && way.one && !s.it.text && !s.it.label && s.dx <= 4 && way.segs.some((w) => near(s.a, w, 24) && near(s.b, w, 24))) used.add(s.i); }); // a line along it, or beside a part of it
   const made = dataItem({ type: "track", dir: way.k ? (way.down ? "down" : "up") : "right", unit: "m", stops: stops.map(({ at, label }) => ({ at, label })), color: way.segs[0].it.color }).item;
   return made ? replaced(items, used, way.segs[0].i, made) : items;
 }

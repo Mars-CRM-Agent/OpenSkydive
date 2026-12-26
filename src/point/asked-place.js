@@ -30,14 +30,24 @@ export function placeFromHand(items) {
 const WAY = /(?<![\d.])(\d+(?:\.\d+)?)\s*(?:km|cm|mm|m|米)?\s*[-−–]\s*(\d+(?:\.\d+)?)\s*(?:km|cm|mm|m|米)?\s*=\s*(\d+(?:\.\d+)?)\s*(km|cm|mm|m)(?![\w/²³])/g;
 // "Δh = h₂ - h₁ = 15 m": the way alone, between the one pair of places that far apart.
 const APART = /(?<![a-z])[hsxy][₀-₉]+ₛ?\s*[-−–]\s*[hsxy][₀-₉]+ₛ?\s*=\s*(\d+(?:\.\d+)?)\s*(km|cm|mm|m)(?![\w/²³])/gi;
+// "20 m" on the stretch from 20 to 45, "0 m" on the one before: each had the place it starts from (macOS, 2026-12-27).
+// And "3s (25m)" on the stop at 45, the way of the stretch before it.
+function trueLengths(t) {
+  const len = /^\s*(\d+(?:\.\d+)?)\s*(km|cm|mm|m)\s*$/, one = (s) => { const m = len.exec(mathText(String(s.label ?? ""))), l = Math.abs(s.to - s.from), v = Number(m?.[1]); return m && (!t.unit || t.unit === m[2]) && v !== l && (v === s.from || v === s.to) ? { ...s, label: `${Number(l.toFixed(6))} ${m[2]}` } : s; };
+  const stops = t.stops.map((s, i) => { const m = /^(.*\S)\s*[(（]\s*(\d+(?:\.\d+)?)\s*(?:km|cm|mm|m)\s*[)）]\s*$/.exec(mathText(String(s.label ?? ""))); return i && m && t.unit && Number(m[2]) !== s.at && Math.abs(s.at - t.stops[i - 1].at - Number(m[2])) < 1e-9 ? { ...s, label: m[1] } : s; });
+  const spans = (t.spans ?? []).map(one);
+  return stops.every((q, i) => q === t.stops[i]) && spans.every((p, i) => p === t.spans[i]) ? t : { ...t, stops, spans };
+}
+
 /** A fall or a throw without a stretch gets the one its working ends with: what the question asks for was on none of three figures (macOS, 2026-12-27). */
-export function stretchFromWorking(items) {
+export function stretchFromWorking(raw) {
+  const items = Array.isArray(raw) ? raw.map((it) => (it?.type === "track" && isData(it) ? trueLengths(it) : it)) : raw;
   const tracks = Array.isArray(items) ? items.filter(isData) : [], t = tracks[0];
   if (tracks.length !== 1 || t.type !== "track" || !["up", "down"].includes(t.dir) || t.spans?.length) return items;
   const at = (v) => v > 0 && t.stops.some((s) => s.at === v), rows = items.flatMap((it) => (isData(it) ? [] : [...textOf(it).matchAll(WAY)])).map((m) => [Number(m[1]), Number(m[2]), Number(m[3]), m[4]]);
   const w = rows.findLast(([a, b, c, u]) => at(a) && at(b) && a > b && Math.abs(a - b - c) < 1e-9 && (!t.unit || t.unit === u));
   const way = w ?? pairApart(items, t);
-  return way ? items.map((it) => (it === t ? { ...t, spans: [{ from: way[1], to: way[0], label: `${way[2]} ${way[3]}` }] } : it)) : items;
+  return way ? items.map((it) => (it === t ? { ...t, unit: t.unit || way[3], bare: undefined, /* the working has these places */ spans: [{ from: way[1], to: way[0], label: `${way[2]} ${way[3]}` }] } : it)) : items;
 }
 
 function pairApart(items, t) {

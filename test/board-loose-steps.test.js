@@ -42,3 +42,8 @@ test("a graph that is one bent line without axes goes back a second time, then i
   assert.match(three.said, /not finished/);
   assert.equal(drawnByHand(items, { back: true, said: "在这里画一条线" }), "", "no graph was asked for");
 });
+
+test("names left over from a fall drawn by hand beside the same fall as data are not written again", async () => {
+  const { texts } = await draw([FALL, { type: "text", x: 700, y: 200, text: "解题思路：\n1. h_3 = 5 × 9 = 45 m\n2. h_2 = 5 × 4 = 20 m\n3. 45 - 20 = 25 m" }, { text: "t=2s, h=20m", x: 700, y: 525 }, { text: "t=3s, h=45m", x: 700, y: 756 }]);
+  assert.ok(texts.some((t) => t.t.includes("解题思路")) && !texts.some((t) => /t\s*=\s*[23]s, h/.test(t.t)), JSON.stringify(texts));
+});
