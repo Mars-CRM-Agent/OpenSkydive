@@ -28,12 +28,16 @@ export const hostOf = (url) => {
 };
 
 // {ok: true, status} on any HTTP answer, else {ok: false, why}: the network error's code or a timeout.
+// The timeout is an ordinary (ref'd) timer, cleared after: AbortSignal.timeout's timer is unref'd, so a caller with
+// nothing else pending would see the process exit before the answer (Windows CI, 2026-12-26).
 export async function reach(url, { fetchFn = fetch, timeoutMs = 8000 } = {}) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(Object.assign(new Error("timeout"), { name: "TimeoutError" })), timeoutMs);
   try {
-    const r = await fetchFn(url, { method: "HEAD", signal: AbortSignal.timeout(timeoutMs) });
+    const r = await fetchFn(url, { method: "HEAD", signal: ac.signal });
     return { ok: true, status: r.status };
   } catch (e) {
     if (e?.name === "TimeoutError") return { ok: false, why: `no answer in ${timeoutMs / 1000} s` };
     return { ok: false, why: String(e?.cause?.code || e?.cause?.message || e?.message || e).slice(0, 120) };
-  }
+  } finally { clearTimeout(timer); }
 }
