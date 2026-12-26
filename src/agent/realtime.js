@@ -34,6 +34,7 @@ import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE, spokenBase } from "./voiceout.js";
 import { speechConfig, paceNote } from "./voiceconf.js";
 import { CLOCK_NOTE } from "./frame-clock.js";
+import { hanPieces } from "./han-spaces.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
@@ -73,6 +74,9 @@ export class RealtimeBrain {
   // turn that call ended, and would end the next turn empty.
   receive(v) {
     this.addUsage(v.usageMetadata);
+    const words = v.serverContent?.outputTranscription;
+    if (words?.text) words.text = (this.spoken ??= hanPieces())(words.text);
+    if (v.toolCall || v.serverContent?.turnComplete || v.serverContent?.interrupted) this.spoken = null;
     this.onVoice?.(v);
     this.onLive?.(v);
     for (const id of v.toolCallCancellation?.ids ?? []) this.cancelled.add(id);
