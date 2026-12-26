@@ -67,6 +67,7 @@ test("the scrim under the text row keeps even the grey label at 4.5:1 over the l
   assert.ok((1.05) / (lb + 0.05) >= 4.5, "white words");
   assert.ok((lin(0.55 + 0.45 * g) + 0.05) / (lb + 0.05) >= 4.5, "grey label");
   const view = app("OpenSkydive/HUDView.swift");
-  assert.match(view, /\.background \{ if model\.isListening \{ ListeningScrim\(\) \} \}\n[^\n]*\n\s*\.darkGlass\(in: Capsule\(\)\)/);
+  assert.match(view, /\.background \{ ListeningScrim\(\)\.opacity\(model\.isListening \? 1 : 0\)\.animation\(ListeningBand\.ease\(model\.isListening\), value: model\.isListening\) \}\n[^\n]*\n\s*\.darkGlass\(in: Capsule\(\)\)/);
+  assert.match(effects, /\.easeOut\(duration: listening \? 0\.25 : 1\.0\)/);
   assert.match(effects, /\.black\.opacity\(ListeningBand\.scrim \* band\.cover\(t \* h\)\)/);
 });

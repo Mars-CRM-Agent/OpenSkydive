@@ -57,6 +57,8 @@ enum ListeningBand {
     /// only about 1.8:1 even without the glow. Black at 0.75 under the text row brings the grey language label
     /// (secondary, white at about 55%) to 5:1 there; the words themselves reach far more.
     static let scrim = 0.75
+    /// Windows eases its shield with time constants of 0.08 s up and 0.35 s down (GlowShield); about three of each.
+    static func ease(_ listening: Bool) -> Animation { .easeOut(duration: listening ? 0.25 : 1.0) }
 }
 
 /// Listening: a dark band under the bar's line of text, over the glass, shaped like the glow's text band.
