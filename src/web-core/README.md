@@ -24,7 +24,8 @@ Start observation before navigation. Only the current page session is observed. 
 errors from cross-site iframes in separate target sessions are outside its scope.
 The synchronous listener receives `{type: "finished", url,
 method, status}` (including HTTP errors and redirects), `{type: "failed", url, method, error}`
-for transport failures, or `{type: "exception" | "console", text}`. Request status may be absent
+for transport failures, or `{type: "exception" | "console", text}`. A failed request also includes
+`canceled: true` when the browser reports cancellation. Request status may be absent
 when the browser did not report it. Treat URLs and messages as potentially sensitive.
 `await observation.waitForIdle({idleMs: 500, timeoutMs: 10000})` waits for a full quiet interval
 with no outstanding observed requests. Call `observation.stop()` in a finally block. This detaches

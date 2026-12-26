@@ -39,6 +39,18 @@ test("page observation isolates request ids, records redirects and lets subscrib
   assert.equal(socket.listeners.size, 0);
 });
 
+test("a canceled request retains the browser error and cancellation flag", async () => {
+  const { send, page } = harness();
+  const events = [];
+  const observer = await page("a").observe(e => events.push(e));
+  send("a", "Network.requestWillBeSent", req);
+  send("a", "Network.responseReceived", { requestId: "1", response: { status: 200 } });
+  send("a", "Network.loadingFailed", { requestId: "1", errorText: "net::ERR_ABORTED", canceled: true });
+  await observer.waitForIdle({ idleMs: 0 });
+  observer.stop();
+  assert.deepEqual(events, [{ type: "failed", ...req.request, status: 200, error: "net::ERR_ABORTED", canceled: true }]);
+});
+
 test("direct pages deliver exceptions and error messages only until cancellation", async () => {
   const { send, page } = harness();
   const events = [];

@@ -63,7 +63,10 @@ export async function observePage(page, listener) {
         const req = pending.get(id);
         if (!req) return;
         pending.delete(id);
-        emit(method === "Network.loadingFailed" ? { type: "failed", ...req, error: p.errorText } : { type: "finished", ...req });
+        if (method === "Network.loadingFailed") {
+          if (p.canceled === true) req.canceled = true;
+          emit({ type: "failed", ...req, error: p.errorText });
+        } else emit({ type: "finished", ...req });
         break;
       }
       case "Runtime.exceptionThrown": {
