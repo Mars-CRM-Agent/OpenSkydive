@@ -219,7 +219,8 @@ extension HUDModel {
         // Engines without partial results (Mars Voice) interrupt here, when the user's words arrive whole.
         SpeechOutput.shared.bargeIn(heard)
         let rewrite = settings.voiceRewrite, vocabulary = voice.vocabulary
-        let spoken = SpeechOutput.shared.recentLines
+        let spoken = SpeechOutput.shared.recentLines, quiet = SpeechOutput.shared.quietMs(at: voice.speech.wordsOnset)
+        if let quiet, !spoken.isEmpty { SpeechOutput.shared.note("take quiet \(quiet) ms") }
         let settled = voice.early.settle(heard, client: client)
         guard voice.checksIntent else {
             guard rewrite else { deliverPushToTalk(heard, point: point, after: settled); return }
@@ -228,7 +229,7 @@ extension HUDModel {
             voice.delivery = Task {
                 await previous?.value
                 await settled()
-                let verdict = await client.intent(heard, rewrite: true, vocabulary: vocabulary, spoken: spoken, ptt: true, timeout: 3)
+                let verdict = await client.intent(heard, rewrite: true, vocabulary: vocabulary, spoken: spoken, quietMs: quiet, ptt: true, timeout: 3)
                 if let on = verdict?.feedback { setVoiceFeedback(on); return }
                 if verdict?.onlyEcho == true { listeningLanguage = String(ui: "Not for me: \(heard)"); return }
                 submit(verdict?.text ?? heard, point: point)
@@ -240,13 +241,13 @@ extension HUDModel {
         voice.delivery = Task {
             await previous?.value
             await settled()
-            var verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken)
+            var verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken, quietMs: quiet)
             // The service restarts with the app: wait for it rather than send a take nobody checked.
             var waited = 0
             while verdict == nil, waited < 20 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 waited += 1
-                verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken)
+                verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken, quietMs: quiet)
             }
             if let on = verdict?.feedback { setVoiceFeedback(on); return }
             SpeechOutput.shared.note("take verdict \(verdict?.instruction ?? true) \(verdict?.reason ?? "")")

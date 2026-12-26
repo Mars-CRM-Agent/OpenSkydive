@@ -64,6 +64,7 @@ internal sealed class UtteranceJoiner
         segment = "";
         lastWords = DateTime.UtcNow;
         lastSound = DateTime.MinValue;
+        Burst = WordsOnset = DateTime.MinValue;
         basePause = UtterancePause.Clamp(pause);
     }
 
@@ -71,14 +72,24 @@ internal sealed class UtteranceJoiner
     public void Hear(double level)
     {
         floor = level < floor ? level : floor + (level - floor) * 0.002;
-        if (level > Math.Max(0.3, floor * 2.5)) lastSound = DateTime.UtcNow;
+        if (level <= Math.Max(0.3, floor * 2.5)) return;
+        var now = DateTime.UtcNow;
+        if ((now - lastSound).TotalSeconds > 0.25) Burst = now;
+        lastSound = now;
     }
+
+    /// <summary>When the latest run of sound began (after a quarter second of quiet): the onset of the words heard last,
+    /// which the echo check compares with when the voice stopped (<see cref="SpeechOutput.QuietMs"/>, src/agent/echo-reply.js).</summary>
+    public DateTime Burst { get; private set; } = DateTime.MinValue;
+
+    /// <summary>When the sound of the latest new words began (<see cref="Burst"/> as they arrived): echo-reply timing.</summary>
+    public DateTime WordsOnset { get; private set; } = DateTime.MinValue;
 
     /// <summary>A live partial; returns what the bar shows.</summary>
     public string Partial(string partial)
     {
         // A partial emptied after a finalization is no new word: the pause still counts from the last one.
-        if (partial != segment && partial.Length > 0) lastWords = DateTime.UtcNow;
+        if (partial != segment && partial.Length > 0) { lastWords = DateTime.UtcNow; WordsOnset = Burst; }
         segment = partial;
         return UtterancePause.Join([.. committed, partial]);
     }
@@ -90,6 +101,7 @@ internal sealed class UtteranceJoiner
         if (segment.Length == 0 || segment == UtterancePause.Speaking)
             lastWords = lastSound > lastWords && lastSound <= DateTime.UtcNow ? lastSound : DateTime.UtcNow;
         segment = "";
+        if (utterance.Length > 0) WordsOnset = Burst;
         committed.Add(utterance);
         return UtterancePause.Join([.. committed]);
     }

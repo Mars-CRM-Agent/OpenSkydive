@@ -23,12 +23,18 @@ enum VoicePause {
 struct SoundGate {
     private var floor: CGFloat = 0.02
     private(set) var last = Date.distantPast
+    /// When the latest run of sound began (after a quarter second of quiet). Taken as new words arrive, it is when
+    /// their sound began, which the echo check compares with when the voice stopped (SpeechInput.wordsOnset).
+    private(set) var burst = Date.distantPast
     /// The microphone has been heard above the floor in this take, so `last` measures the pause.
     var known: Bool { last != .distantPast }
 
     mutating func hear(_ level: CGFloat, at now: Date = Date()) {
         floor = level < floor ? level : floor + (level - floor) * 0.002
-        if level > max(0.08, floor * 3) { last = now }
+        if level > max(0.08, floor * 3) {
+            if now.timeIntervalSince(last) > 0.25 { burst = now }
+            last = now
+        }
     }
 }
 
@@ -141,7 +147,7 @@ extension SpeechInput {
     }
 
     /// Scripted checks also get the lines in OPENSKYDIVE_VOICE_LOG: the unified log drops a busy process's lines.
-    private static func note(_ line: String) {
+    static func note(_ line: String) {
         log.notice("\(line, privacy: .public)")
         guard let path = ProcessInfo.processInfo.environment["OPENSKYDIVE_VOICE_LOG"],
               let file = FileHandle(forWritingAtPath: path) ?? (FileManager.default.createFile(atPath: path, contents: nil) ? FileHandle(forWritingAtPath: path) : nil) else { return }

@@ -1,0 +1,78 @@
+// Echo bench with a real speaker and a real microphone (src/agent/echo-reply.js, the capture's echo cancellation).
+// The app listens in voice mode; the computer's voice (Gemini speech, put into the app's events by proxy.js) plays on
+// the app's own speaker; the user's words play on a second speaker. Each trial is marked in the proxy's log, and
+// score.js counts per trial what the app sent: echo taken as a task, confirmations heard, barge-ins, repeats kept,
+// and what recognition heard. Nothing is executed (proxy.js). Run it inside the room lock.
+//   node bench/voice-echo/run.js --clips <dir> --out <dir> --app <OpenSkydive.app> --service <checkout> \
+//     [--engine mars|local:<model>] [--sets results,confirm,barge,repeat,asr] [--reps 10] [--volumes 0.25,0.6,1]
+import { spawn } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { trials } from "./trials.js";
+
+const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
+const here = fileURLToPath(new URL(".", import.meta.url));
+const clipsDir = resolve(arg("clips"));
+const out = resolve(arg("out"));
+const app = arg("app");
+const service = resolve(arg("service", join(here, "../..")));
+const engine = arg("engine", "mars");
+const sets = arg("sets", "results,confirm,barge,repeat,asr").split(",");
+const reps = Number(arg("reps", 10));
+const volumes = arg("volumes", "0.25,0.6,1").split(",").map(Number);
+const userGain = Number(arg("user-gain", 0));
+const ports = { service: Number(arg("service-port", 18960)), proxy: Number(arg("proxy-port", 18961)) };
+const host = await import(process.platform === "win32" ? "./host-win.js" : "./host-mac.js");
+const devices = host.preflight?.();
+const clips = JSON.parse(readFileSync(join(clipsDir, "clips.json"), "utf8"));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+mkdirSync(out, { recursive: true });
+
+setTimeout(() => { console.error("run.js: time limit reached"); process.exit(3); }, Number(arg("limit-min", 40)) * 60000).unref();
+const children = [];
+process.on("exit", () => { for (const p of children) p.kill(); }); // a failure never leaves the service or proxy behind
+function child(cmd, args, opts) { const p = spawn(cmd, args, { stdio: "inherit", ...opts }); children.push(p); return p; }
+async function up(url, ms = 30000) {
+  for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(300)) { try { if ((await fetch(url)).ok) return; } catch { /* not yet */ } }
+  throw new Error(`${url} did not answer`);
+}
+const post = async (path, body) => (await fetch(`http://127.0.0.1:${ports.proxy}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+const userFile = (text) => join(clipsDir, clips.user[text]);
+const say = (text) => post("/__echo/say", { text, wav: join(clipsDir, clips.ai[text]) });
+
+child(process.execPath, [join(service, "bin/openskydive.js"), "serve", "--port", String(ports.service)], { env: { ...process.env, OPENSKYDIVE_LOG_DIR: join(out, "service") } });
+await up(`http://127.0.0.1:${ports.service}/health`);
+child(process.execPath, [join(here, "proxy.js"), "--port", String(ports.proxy), "--upstream", `http://127.0.0.1:${ports.service}`, "--log", join(out, "proxy.jsonl")]);
+await up(`http://127.0.0.1:${ports.proxy}/health`);
+
+const plan = trials({ sets, reps, volumes });
+let stopRecording = async () => {}, pid = null;
+try {
+  const speaker = host.userSpeaker();
+  stopRecording = host.record(host.micIndex(), join(out, "mic.wav"));
+  writeFileSync(join(out, "plan.json"), JSON.stringify({ engine, devices, sets, reps, volumes, userGain, service, app, plan }, null, 2));
+  let volume = null;
+  for (const t of plan) {
+    if (t.volume !== volume) {
+      if (pid) { host.stopApp(pid); await sleep(1500); }
+      volume = t.volume;
+      await post("/__echo/mark", { session: volume });
+      pid = host.startApp(app, { port: ports.proxy, env: { OPENSKYDIVE_SPEECH_LOG: join(out, "speech.log"), OPENSKYDIVE_VOICE_LOG: join(out, "voice.log") }, prefs: { speechEngine: engine, speakReplies: 1, voiceVolume: volume, voiceFallback: 0 } });
+      await sleep(8000); // the bar opens and its first take starts listening
+    }
+    await post("/__echo/mark", { trial: t.id, set: t.set, volume, line: t.line ?? null, user: t.user ?? null });
+    const ms = t.line ? (await say(t.line)).ms : 0;
+    if (t.user) {
+      await sleep(Math.max(0, t.at(ms)));
+      await host.play(userFile(t.user), speaker, userGain);
+    } else await sleep(ms);
+    await sleep(t.settle ?? 7000);
+  }
+} finally {
+  if (pid) host.stopApp(pid);
+  await post("/__echo/mark", { end: true }).catch(() => {});
+  await stopRecording();
+  for (const p of children) p.kill();
+}
+console.log(`done: ${plan.length} trials in ${out}; score with node bench/voice-echo/score.js ${out}`);

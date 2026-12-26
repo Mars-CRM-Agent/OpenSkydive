@@ -1,0 +1,66 @@
+// What run.js needs from Windows: the app started in voice mode against the bench's proxy with its own settings
+// (OPENSKYDIVE_LOG_DIR holds its app-settings.json, so the installed copy's settings are never touched), and the
+// user's words played on a second output device by a resident PowerShell player (winmm waveOut by device name).
+// The app's voice plays on the default output, which the echo cancellation takes as its reference.
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = fileURLToPath(new URL(".", import.meta.url));
+let player = null, pending = null, buffer = "";
+
+function ensurePlayer() {
+  if (player) return player;
+  player = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(here, "play-win.ps1")], { stdio: ["pipe", "pipe", "inherit"] });
+  player.stdout.on("data", (d) => {
+    buffer += d;
+    for (let i; (i = buffer.indexOf("\n")) >= 0;) {
+      const line = buffer.slice(0, i).trim();
+      buffer = buffer.slice(i + 1);
+      if (line === "ready") continue;
+      if (line && pending) { const p = pending; pending = null; p(line); }
+    }
+  });
+  return player;
+}
+
+const ask = (cmd) => new Promise((ok) => { pending = ok; ensurePlayer().stdin.write(`${cmd}\n`); });
+
+/** The second output device for the user's words (ECHO_USER_SPEAKER: part of its name). */
+export const userSpeaker = () => process.env.ECHO_USER_SPEAKER || "";
+
+/** Plays a WAV on the output device whose name holds `device`, resolving when it ends. */
+export async function play(file, device, gainDb = 0) {
+  const r = await ask(`play\t${file}\t${device}\t${Math.pow(10, gainDb / 20)}`);
+  if (!r.startsWith("ok")) throw new Error(`player: ${r}`);
+}
+
+/** No separate recording on Windows: the app's voice log and the proxy's log are the record. */
+export const micIndex = () => null;
+export const record = () => async () => {};
+
+/** Another running copy would take the launch (single instance): refuse, never close someone else's. */
+export function preflight() {
+  const out = execFileSync("powershell", ["-NoProfile", "-Command", "(Get-Process OpenSkydive -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }) -join ';'"]).toString().trim();
+  if (out) throw new Error(`OpenSkydive is already running (${out}): the bench needs the only copy`);
+  if (!userSpeaker()) throw new Error("set ECHO_USER_SPEAKER to part of the second output device's name");
+  return { userSpeaker: userSpeaker(), output: "default" };
+}
+
+/** Starts the app in voice mode; `prefs` go into its own app-settings.json under env.OPENSKYDIVE_LOG_DIR. */
+export function startApp(app, { port, env = {}, prefs = {} }) {
+  const state = env.OPENSKYDIVE_LOG_DIR || join(process.env.TEMP, "osd-echo-state");
+  mkdirSync(state, { recursive: true });
+  const file = join(state, "app-settings.json");
+  const installed = join(process.env.LOCALAPPDATA, "OpenSkydive", "app-settings.json");
+  const base = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : existsSync(installed) ? JSON.parse(readFileSync(installed, "utf8")) : {};
+  const map = { speechEngine: "SpeechEngine", speakReplies: "SpeakReplies", voiceVolume: "VoiceVolume" };
+  for (const [k, v] of Object.entries(prefs)) if (map[k]) base[map[k]] = k === "speakReplies" ? Boolean(Number(v)) : v;
+  writeFileSync(file, JSON.stringify(base, null, 2));
+  const p = spawn(app, ["--show", "voice-mode"], { detached: true, stdio: "ignore", env: { ...process.env, ...env, OPENSKYDIVE_LOG_DIR: state, OPENSKYDIVE_PORT: String(port) } });
+  p.unref();
+  return p.pid;
+}
+
+export function stopApp(pid) { try { execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" }); } catch { /* gone */ } }

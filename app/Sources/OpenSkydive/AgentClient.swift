@@ -64,10 +64,11 @@ struct AgentClient {
     /// With `rewrite`, `text` is the take cleaned up against `vocabulary` (nil from an older service).
     /// `spoken`: what spoken feedback said lately, so its echo is left out; `commandsOnly`: only the voice-command
     /// check, no model. `feedback`: the take was "别说话了" (false) or "打开语音反馈" (true).
-    func intent(_ text: String, rewrite: Bool = false, vocabulary: [String] = [], spoken: [String] = [], commandsOnly: Bool = false, ptt: Bool = false,
+    func intent(_ text: String, rewrite: Bool = false, vocabulary: [String] = [], spoken: [String] = [], quietMs: Int? = nil, commandsOnly: Bool = false, ptt: Bool = false,
                 timeout: TimeInterval = 10) async -> (instruction: Bool, reason: String, text: String?, feedback: Bool?, onlyEcho: Bool)? {
         var body: [String: Any] = ["text": text, "rewrite": rewrite, "vocabulary": vocabulary]
         if !spoken.isEmpty { body["spoken"] = spoken }
+        if let quietMs, !spoken.isEmpty { body["voice_quiet_ms"] = quietMs } // how long the voice was silent when the take began
         if commandsOnly { body["commands_only"] = true }
         if ptt { body["ptt"] = true } // push-to-talk: the service skips the rewrite when nothing may be misheard
         guard let (status, json) = try? await post("agent/intent", body, timeout: timeout) else { return nil }

@@ -42,6 +42,9 @@ public sealed partial class VoiceInput : IDisposable
 
     string activeEngineLabel = "";
 
+    /// <summary>When the sound of the words heard last began (UtteranceJoiner.Burst).</summary>
+    public DateTime SoundOnset => joiner.WordsOnset;
+
     /// <summary>What the bar shows while this take listens; <see cref="EngineLabelChanged"/> follows a change.</summary>
     public string ActiveEngineLabel
     {
