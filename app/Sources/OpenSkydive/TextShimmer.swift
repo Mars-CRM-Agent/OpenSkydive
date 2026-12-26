@@ -9,10 +9,11 @@ struct TextShimmer: ViewModifier {
 
     func body(content: Content) -> some View {
         if active {
-            // White text dimmed into the dark grey glass, and a white band over it: the bar's glass is dark
+            // White text dimmed into the dark grey glass (to the placeholder's white, IdleBar.placeholder, which keeps
+            // 4.5:1 on the reading fill), and a white band over it: the bar's glass is dark
             // whatever the system appearance, so both colours are fixed rather than taken from the scheme.
             content
-                .foregroundStyle(Color.white.opacity(0.45))
+                .foregroundStyle(Color.white.opacity(IdleBar.placeholder))
                 .overlay {
                     TimelineView(.animation) { ctx in
                         let p = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
