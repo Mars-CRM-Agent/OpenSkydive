@@ -891,6 +891,7 @@
   <data name="HighRisk_Deny" xml:space="preserve"><value>Don't Allow</value></data>
   <data name="HighRisk_AllowOnce" xml:space="preserve"><value>Allow Once</value></data>
   <data name="HighRisk_AllowAlways" xml:space="preserve"><value>Allow Always</value></data>
+  <data name="HighRisk_Recommended" xml:space="preserve"><value>Recommended</value></data>
   <data name="HighRisk_Footnote" xml:space="preserve"><value>Allow Once applies to the current task only. Password managers, terminals and iPhone Mirroring are never controlled.</value></data>
   <data name="HighRisk_SettingsSection" xml:space="preserve"><value>Authorized sensitive apps</value></data>
   <data name="HighRisk_SettingsEmpty" xml:space="preserve"><value>No sensitive apps are permanently allowed.</value></data>

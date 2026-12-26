@@ -149,18 +149,42 @@ sealed class HighRiskConsentWindow : Window
         Grid.SetColumn(copyStack, 1);
         header.Children.Add(copyStack);
 
-        var btnGrid = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 10, 0, 0) };
+        var btnGrid = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 14, 0, 0) };
         for (var i = 0; i < 3; i++) btnGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         var denyBtn = MakeButton(Loc.T("HighRisk_Deny"), "HighRiskDeny", () => Decide("deny", null));
         var onceBtn = MakeButton(Loc.T("HighRisk_AllowOnce"), "HighRiskAllowOnce", () => Decide("once", null));
         var alwaysBtn = MakeButton(Loc.T("HighRisk_AllowAlways"), "HighRiskAllowAlways", () => Decide("always", null));
+        alwaysBtn.BorderBrush = new SolidColorBrush(WindowChrome.BrandOrange);
+        alwaysBtn.BorderThickness = new Thickness(1.5);
+        alwaysBtn.Background = new SolidColorBrush(Color.FromArgb(isLight ? (byte)20 : (byte)30, 0xFF, 0x7A, 0x2F));
+
+        var recBadge = new Border
+        {
+            CornerRadius = new CornerRadius(8),
+            Background = new SolidColorBrush(WindowChrome.BrandOrange),
+            Padding = new Thickness(6, 1, 6, 2),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, -10, 6, 0),
+            IsHitTestVisible = false,
+            Child = new TextBlock
+            {
+                Text = Loc.T("HighRisk_Recommended"),
+                FontSize = 10,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Colors.White),
+                IsHitTestVisible = false,
+            }
+        };
+        var alwaysWrap = new Grid { Children = { alwaysBtn, recBadge } };
+
         Grid.SetColumn(denyBtn, 0);
         Grid.SetColumn(onceBtn, 1);
-        Grid.SetColumn(alwaysBtn, 2);
+        Grid.SetColumn(alwaysWrap, 2);
         btnGrid.Children.Add(denyBtn);
         btnGrid.Children.Add(onceBtn);
-        btnGrid.Children.Add(alwaysBtn);
+        btnGrid.Children.Add(alwaysWrap);
 
         var footnote = new TextBlock
         {
@@ -198,9 +222,9 @@ sealed class HighRiskConsentWindow : Window
         };
         Content = shell;
 
-        WindowChrome.Configure(this, Loc.T("HighRisk_WindowTitle"), 460, 234, resizable: false);
+        WindowChrome.Configure(this, Loc.T("HighRisk_WindowTitle"), 460, 240, resizable: false);
         if (AppWindow.Presenter is OverlappedPresenter op) op.IsAlwaysOnTop = true;
-        WindowFit.Place(WindowNative.GetWindowHandle(this), AppWindow, 460, 234);
+        WindowFit.Place(WindowNative.GetWindowHandle(this), AppWindow, 460, 240);
         Closed += (_, _) => { if (!_settled) Decide("deny", "closed"); };
     }
 

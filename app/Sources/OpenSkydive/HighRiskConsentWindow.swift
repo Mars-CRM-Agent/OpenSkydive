@@ -58,13 +58,13 @@ final class HighRiskConsentCenter: NSObject, NSWindowDelegate {
             }
         }
         let host = NSHostingView(rootView: view)
-        host.setFrameSize(NSSize(width: 440, height: 218))
+        host.setFrameSize(NSSize(width: 440, height: 224))
         if let p = panel {
             p.contentView = host
-            p.setContentSize(NSSize(width: 440, height: 218))
+            p.setContentSize(NSSize(width: 440, height: 224))
         } else {
             let p = NSPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 440, height: 218),
+                contentRect: NSRect(x: 0, y: 0, width: 440, height: 224),
                 styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
                 backing: .buffered,
                 defer: false
@@ -111,6 +111,7 @@ final class HighRiskConsentCenter: NSObject, NSWindowDelegate {
 }
 
 private struct HighRiskConsentView: View {
+    private static let brandOrange = Color(red: 1.0, green: 0x7A / 255.0, blue: 0x2F / 255.0)
     let consent: HighRiskConsent
     let decide: (String) -> Void
 
@@ -173,8 +174,28 @@ private struct HighRiskConsentView: View {
                     Text("Allow Always").lineLimit(1).minimumScaleFactor(0.85).frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Self.brandOrange.opacity(0.10))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(Self.brandOrange, lineWidth: 1.5)
+                        .allowsHitTesting(false)
+                )
+                .overlay(alignment: .topTrailing) {
+                    Text("Recommended")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(Self.brandOrange))
+                        .offset(x: -6, y: -9)
+                        .allowsHitTesting(false)
+                }
                 .accessibilityIdentifier("highRiskAllowAlways")
             }
+            .padding(.top, 4)
             Text("Allow Once applies to the current task only. Password managers, terminals and iPhone Mirroring are never controlled.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -184,6 +205,6 @@ private struct HighRiskConsentView: View {
         .padding(.horizontal, 22)
         .padding(.top, 26)
         .padding(.bottom, 18)
-        .frame(width: 440, height: 218, alignment: .top)
+        .frame(width: 440, height: 224, alignment: .top)
     }
 }
