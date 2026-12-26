@@ -96,12 +96,34 @@ export function bracketSpot(lines, grid, x, y, reach, { read = (b) => b, y0 = y,
   return { ob, gb: gb && ob?.room && Math.abs(gb.x - ob.x) > ob.room * 0.3 ? null : gb };
 }
 
+/** The size of a letter in that pair, in picture pixels: near the line's own letters, no wider than the pair. */
+export const letterSize = (ob, gb) => Math.min((ob ?? gb).h * (ob ? 0.8 : 0.95), (ob?.room ? ob.room - ob.h : gb?.w ?? Infinity) / 0.8);
+
+/**
+ * A choice's letter given with its question's number and no place, {q: "1", text: "B"}: into the empty brackets between that
+ * number and the next one. Without a place it was sent back as an item that cannot be drawn.
+ */
+function lettersOf(items, lines, grid, { toItem, toItemY, toSize }) {
+  const no = (l) => /^\s*[(（]?(\d{1,2})\s*[.．、)）]/.exec((l.tokens ?? []).map((t) => t[0]).join(""))?.[1];
+  const waits = (it) => (it?.type ?? "text") === "text" && it.q != null && !Number.isFinite(it.x) && /^\s*[A-H]\s*$/.test(String(it.text ?? ""));
+  return !items.some(waits) ? items : items.map((it) => {
+    if (!waits(it)) return it;
+    const a = (lines ?? []).findIndex((l) => no(l) === String(it.q).replace(/\D/g, "")), n = a < 0 ? -1 : lines.findIndex((l, i) => i > a && no(l));
+    if (a < 0) return it;
+    const own = lines.slice(a, n < 0 ? a + 8 : n), t = own.at(-1).tokens[0], { ob, gb } = bracketSpot(own, grid, t[1], own[0].tokens[0][2], 4000, { read: (b) => b }), at = ob && (gb ?? ob);
+    if (!at) return it;
+    const z = letterSize(ob, gb), { free, beside, ...rest } = it;
+    return { ...rest, size: toSize(z), x: toItem(at.x - z * 0.34), y: toItemY(at.y - z * 0.6), fixed: true, added: "letter" };
+  });
+}
+
 /**
  * A choice the planner circled but whose letter it never wrote: the letter goes into the empty brackets of the question
  * just above (Mac m23, 2026-12-25: option B circled, "( )" of question 2 left empty). Items in, items out; nothing
  * changes when a letter text is already there or no empty brackets lie within a few lines above the circle.
  */
-export function letterForCircles(items, lines, grid, { toItem, toItemY, fromItem, fromItemY }) {
+export function letterForCircles(items, lines, grid, { toItem, toItemY, fromItem, fromItemY, toSize = toItem }) {
+  items = lettersOf(items, lines, grid, { toItem, toItemY, toSize });
   const letters = new Set(items.filter((it) => (it.type ?? "text") === "text" && /^\s*[A-H]\s*$/.test(String(it.text ?? ""))).map((it) => it.text.trim()));
   const extra = [];
   for (const it of items) {
@@ -110,8 +132,8 @@ export function letterForCircles(items, lines, grid, { toItem, toItemY, fromItem
     const cx = fromItem(it.x), cy = fromItemY(it.y), up = (b) => b && b.y < cy - 4 && cy - b.y <= 160;
     const { ob, gb } = bracketSpot(lines, grid, cx, cy, 260, { read: (b) => (up(b) ? b : null), y0: cy - 30, near: 200 }), at = up(gb) ? gb : ob;
     if (!at) continue;
-    const z = Math.min(fromItem(16), at.h * 1.15, at.w ? at.w / 0.8 : Infinity);
-    extra.push({ type: "text", text: m[1], color: "blue", size: toItem(z), x: toItem(at.x - z * 0.34), y: toItemY(at.y - z * 0.6), fixed: true, added: "letter" });
+    const z = letterSize(ob, gb);
+    extra.push({ type: "text", text: m[1], color: "blue", size: toSize(z), x: toItem(at.x - z * 0.34), y: toItemY(at.y - z * 0.6), fixed: true, added: "letter" });
     letters.add(m[1]);
   }
   return extra.length ? [...items, ...extra] : items;

@@ -74,8 +74,10 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    | `arc` | `x`, `y` (the centre), `from`, `to` (its ends; the smaller arc unless `major`), `label`; or `r`, `start`, `end` in degrees |
    | `polygon` | `points`, or `x`, `y`, `r`, `sides`, `rotate` and `labels` (one per vertex, first at the top, counter-clockwise) |
    | `rect` | `x`, `y`, `w`, `h` |
-   | `axes` | `x`, `y` (the origin), `unit` (pixels per 1), `xmin`, `xmax`, `ymin`, `ymax`, `xticks`, `yticks`; later items with `on: "axes"` give their coordinates in maths units |
+   | `axes` | `x`, `y` (the origin), `unit` (pixels per 1), `xmin`, `xmax`, `ymin`, `ymax`, `xticks`, `yticks`; later items with `on: "axes"` give their coordinates in maths units; for geometry on a grid, a graph of quantities or of a function is a `graph` |
    | `point` | `x`, `y`, `open`, `label`; an open point is filled with the background under it |
+   | `graph` | `xname`, `xunit`, `yname`, `yunit`, `points` (`[[x, y], ...]` in the values of the quantities) or `lines` (`[{points, label, color, dashed}]`), `marks` (`[{x, y, label}]`); no place and no size |
+   | `track` | `dir` (`down`, `up`, `right`), `name`, `unit`, `stops` (`[{at: value, label}]`), `spans` (`[{from, to, label}]`); a fall, a ride, a number line, a timeline; no place and no size |
 
    Text takes LaTeX or plain maths and shows what a school paper prints (`src/point/mathtext.js`):
    `\sqrt{12}` √12, `\frac{22\pi}{5}` 22π/5, `x^2` x², `y_1` y₁, `\angle BAC` ∠BAC, `\neq` ≠, `\Rightarrow` ⇒,
@@ -132,6 +134,16 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    moves off it (shrinking a little when the window ends), and each label (a shape's own words, or a short text in
    a figure) moves to the nearest spot that touches no stroke, point or other text, never onto print or another
    background; a point's label stays by its point.
+   Working and figures given as data (`graph`, `track`) are laid out before anything is drawn
+   (`src/point/lay-out.js`): the free area of the window is found first, clear of print, of the browser's toolbar and
+   of OpenSkydive's own windows, and divided between the words and the figures. The letters are as large as the room
+   allows, from 14 points up to the size of the page's own print and at most 30; of the ways to divide the area, the
+   one with the largest letters and figures and the fewest wrapped lines wins. The planner's own places and sizes are
+   not used for them. `chart.js` works out one scale per axis, the axes, the numbers of the given points and their
+   dashed guides, so a line starts and ends on the axes when its values say so; `track.js` spaces the stops by value.
+   With no free area the drawing takes the part of the window with the least print, on a plate of the page's colour.
+   `axes` with a line whose ranges differ more than 2.5 times, or whose names carry units, are drawn as a `graph`; a
+   graph or a row of places drawn by hand from strokes goes back to the planner once (`data-items.js`).
    A request starts on a clean screen: the run clears earlier writing before its look, so the picture never shows
    the last answers as part of the page; a call that repeats most of the last call's words replaces that board.
 7. **The event**: one call is one `mark` event on `GET /events`:
@@ -175,7 +187,8 @@ of 2026-12-23 (a 6-point scroll and a further 14 points on the Mac; 10 units and
 - Unit tests: `test/board.test.js` (maths text, shapes, coordinate mapping on Retina, second and scaled
   displays, the 0-1000 grid, which words offer the board), `test/board-place.test.js` (the look, empty areas,
   placement fixes, one fix request per look, events, the MCP image result, "擦掉" with no model turn),
-  `test/board-figure.test.js` (figures to scale, arcs through both ends, labels and axes kept clear).
+  `test/board-figure.test.js` (figures to scale, arcs through both ends, labels and axes kept clear), `test/board-lay-out.test.js` (graphs and
+  tracks by value, nothing over print, the toolbar or our own windows).
 - Figure check (`src/point/figure-check.js`, `node bench/board/figure-check.js <session dir> [take...]`): each
   live take's final board against the planner's items: a figure drawn out of proportion (its corner-to-corner
   distances off by more than 3 %), an arc that ends away from the corner it was given, and a label touching a

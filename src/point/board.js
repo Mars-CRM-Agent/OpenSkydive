@@ -47,7 +47,7 @@ function around(c, r, from, to, step = 6, r2 = r) {
   const n = Math.max(2, Math.ceil(Math.abs(to - from) / step));
   return Array.from({ length: n + 1 }, (_, i) => { const a = rad(from + ((to - from) * i) / n), q = r + ((r2 - r) * i) / n; return [r1(c[0] + q * Math.cos(a)), r1(c[1] - q * Math.sin(a))]; });
 }
-function head(from, to, size) {
+export function head(from, to, size) {
   const a = Math.atan2(to[1] - from[1], to[0] - from[0]), w = 0.45;
   return [[r1(to[0] - size * Math.cos(a - w)), r1(to[1] - size * Math.sin(a - w))], to, [r1(to[0] - size * Math.cos(a + w)), r1(to[1] - size * Math.sin(a + w))]];
 }

@@ -115,7 +115,7 @@ export function handGraph(items) {
   const segs = items.map(seg).filter(Boolean);
   const hs = segs.filter((s) => Math.abs(s[0][1] - s[1][1]) < 1e-6), vs = segs.filter((s) => Math.abs(s[0][0] - s[1][0]) < 1e-6);
   return curve && hs.some((h) => vs.some((v) => crosses(h, v)))
-    ? "a function graph is one axes item, its curve as a polyline with on: \"axes\" in maths units (y grows upward), and a text item with on: \"axes\" naming its formula: call mark_screen again drawn that way"
+    ? "a function graph is one graph item, {type: \"graph\", xname, yname, points: [[x, y], ...] in the function's own values, label: its formula}, with no lines or places of your own: call mark_screen again drawn that way"
     : "";
 }
 

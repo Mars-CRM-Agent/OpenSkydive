@@ -4,13 +4,14 @@
 // planner with a new picture and nothing drawn, once per run or look: half a drawing reads as a finished one.
 import { graphBox } from "./board-axes.js";
 import { inkShare } from "./check.js";
+import { isData } from "./data-items.js";
 import { latestLook, lookImage, platformLook, readLook } from "./look.js";
 import { fromWindow, follow, outside, tailsIn, shows } from "./picture.js";
 import { ANSWERS } from "./quoted.js";
 import { tidyItems } from "./tidy-items.js";
 
 const fin = Number.isFinite;
-const mark = (it) => it?.type != null && it.type !== "text";
+const mark = (it) => it?.type != null && it.type !== "text" && !isData(it); // data has no place of the planner's
 const placed = (it) => (fin(it?.x) && fin(it?.y)) || (Array.isArray(it?.from) && Array.isArray(it?.to)) || Array.isArray(it?.points);
 const bare = (it) => { const { x, y, from, to, points, ...rest } = it; return rest; };
 const names = (list, items) => list.map((i) => `item ${i + 1} (${items[i]?.type ?? "text"})`).join(", ");

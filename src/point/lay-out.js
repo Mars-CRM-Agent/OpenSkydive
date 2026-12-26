@@ -1,0 +1,170 @@
+// Working and figures given as data get a place of their own before anything is drawn (docs/screen-board.md): the free
+// area of the page is found first, clear of print, of the browser's toolbar and of OpenSkydive's own windows, then
+// divided between the words and the figure, and the letters grow to the page's own size as far as the room allows. Placed one by one,
+// the working stood across the graph, the graph over the toolbar and the command bar over the last label, in letters half
+// the size of the page's with most of the answer area empty (macOS, 2026-12-26).
+import { bounds, buildBoard, textCorners, textWidth } from "./board.js";
+import { chartSize, drawChart } from "./chart.js";
+import { bgAt } from "./check.js";
+import { isData } from "./data-items.js";
+import { emptyAreas } from "./look.js";
+import { mathText } from "./mathtext.js";
+import { wrapLines } from "./place-note.js";
+import { LINE } from "./plot-kit.js";
+import { drawTrack, trackSize } from "./track.js";
+
+const fin = Number.isFinite;
+const LEAST = 14, MOST = 30, PLAIN = 20; // letter sizes in points: the least, the most, and a page whose print was not read
+const TOOLBAR = 60; // picture pixels at a window's top that are its own
+const PARTS = [0.34, 0.4, 0.46, 0.52, 0.58, 0.64];
+const inside = (b, x, y, m = 0) => x >= b.x - m && x <= b.x + b.w + m && y >= b.y - m && y <= b.y + b.h + m;
+const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** The size of the page's own letters, in screen units: the middle of its printed lines' heights. */
+export function printSize(words, look) {
+  const k = look.dpi ?? 1, w = look.windowImg, h = (words ?? []).filter((l) => (l.tokens ?? []).map((t) => t[0]).join("").length >= 6 && (!w || inside(w, l.tokens[0][1], l.tokens[0][2]))).map((l) => Math.max(...l.tokens.map((t) => t[4]))).sort((a, b) => a - b);
+  const mid = h.length >= 3 ? h[h.length >> 1] * 0.78 * (look.display.width / look.image.width) : PLAIN * k;
+  return Math.max((LEAST + 2) * k, Math.min(MOST * k, mid));
+}
+
+/** The look with some of its picture taken: nothing else is placed there. boxes: screen boxes. */
+export function taken(look, boxes, { frame = false } = {}) {
+  const g = look.grid, s = look.display.width / look.image.width, ink = Uint8Array.from(g.ink), w = look.windowImg;
+  const fill = (x0, y0, x1, y1) => { for (let r = Math.max(0, Math.floor(y0 / g.cell)); r < Math.min(g.rows, Math.ceil(y1 / g.cell)); r++) for (let c = Math.max(0, Math.floor(x0 / g.cell)); c < Math.min(g.cols, Math.ceil(x1 / g.cell)); c++) ink[r * g.cols + c] = 1; };
+  for (const b of boxes) fill((b.x - look.display.x) / s, (b.y - look.display.y) / s, (b.x + b.w - look.display.x) / s, (b.y + b.h - look.display.y) / s);
+  if (frame && w) { const W = look.image.width, H = look.image.height; fill(0, 0, W, w.y + TOOLBAR); fill(0, 0, w.x + 6, H); fill(w.x + w.w - 6, 0, W, H); fill(0, w.y + w.h - 6, W, H); }
+  const grid = { ...g, ink };
+  return Object.create(look, { grid: { value: grid }, empty: { value: emptyAreas(grid) } });
+}
+
+const ownBoxes = (look) => (look.own ?? []).map(([x0, y0, x1, y1]) => ({ x: x0 - 6, y: y0 - 6, w: x1 - x0 + 12, h: y1 - y0 + 12 }));
+
+// Free rectangles of the page in screen units, a letter's width inside their edges.
+function freeAreas(look) {
+  const s = look.display.width / look.image.width, page = taken(look, ownBoxes(look), { frame: true }), m = 12 * (look.dpi ?? 1);
+  return emptyAreas(page.grid, { max: 6, minW: 150, minH: 90 }).map((r) => ({ x: look.display.x + r.x * s + m, y: look.display.y + r.y * s + m * 0.7, w: r.w * s - 2 * m, h: r.h * s - 1.4 * m }));
+}
+
+// No free area holds it: the part of the window with the least print, and a plate of the page's colour under the drawing.
+function leastPrint(look, w, h) {
+  const s = look.display.width / look.image.width, d = look.display, v = look.windowImg ?? { x: 0, y: 0, w: look.image.width, h: look.image.height }, own = ownBoxes(look), g = look.grid;
+  const area = { x: d.x + v.x * s + 10, y: d.y + (v.y + TOOLBAR) * s, w: v.w * s - 20, h: (v.h - TOOLBAR) * s - 10 }, W = Math.min(w, area.w), H = Math.min(h, area.h);
+  let best = null;
+  for (let y = area.y; y <= area.y + area.h - H + 1; y += 30) for (let x = area.x; x <= area.x + area.w - W + 1; x += 30) {
+    const b = { x, y, w: W, h: H };
+    if (own.some((o) => meets(o, b))) continue;
+    let n = 0;
+    for (let r = Math.floor((y - d.y) / s / g.cell); r < (y + H - d.y) / s / g.cell; r++) for (let c = Math.floor((x - d.x) / s / g.cell); c < (x + W - d.x) / s / g.cell; c++) n += g.ink[r * g.cols + c] ?? 0;
+    if (!best || n < best.n) best = { ...b, n };
+  }
+  return best;
+}
+
+const linesOf = (it) => mathText(String(it.text ?? "")).split(/\r?\n/).map((l) => l.trim()).filter((l, i, a) => l || (i && i < a.length - 1));
+const sizeOf = (it) => (it.type === "graph" ? chartSize : trackSize);
+
+/** The words set in a column of width w at size s: {rows: [{it, lines, y}], h, w}. */
+function column(texts, w, s) {
+  let y = 0;
+  const rows = texts.map((t) => { const lines = t.lines.flatMap((l) => wrapLines([l], s, w)).slice(0, 40), row = { ...t, lines, y }; y += lines.length * s * LINE + s * 0.5; return row; });
+  // broken: the share of rows that go on from the one above: "t = 20/5 =" and "4 s" on two rows is hard to read.
+  const n = rows.reduce((v, r) => v + r.lines.length, 0), given = texts.reduce((v, t) => v + t.lines.length, 0);
+  return { rows, broken: n ? Math.max(0, n - given) / n : 0, h: Math.max(0, y - s * 0.5), w: Math.max(0, ...rows.flatMap((r) => r.lines.map((l) => textWidth(l, s)))) };
+}
+
+// The figures under each other, or side by side in a wide room; null when one has not even its least size.
+function figureRooms(figs, room, s, k) {
+  const need = figs.map((f) => sizeOf(f.it)(f.it, s, k)), n = figs.length, side = room.w / n > room.h, gap = n > 1 ? s : 0;
+  const each = { w: side ? (room.w - gap * (n - 1)) / n : room.w, h: side ? room.h : (room.h - gap * (n - 1)) / n };
+  if (need.some((q) => q.minW > each.w || q.minH > each.h)) return null;
+  const rooms = need.map((q, i) => ({ x: room.x + (side ? i * (each.w + gap) : 0), y: room.y + (side ? 0 : i * (each.h + gap)), w: Math.min(each.w, q.maxW), h: Math.min(each.h, q.maxH) }));
+  return { rooms, good: Math.min(...need.map((q, i) => Math.sqrt(Math.min(1, rooms[i].w / q.w) * Math.min(1, rooms[i].h / q.h)))) };
+}
+
+/** The best division of one free area: {size, small, words, at, rooms, score}, or null when it does not hold everything. */
+export function divide(area, texts, figs, { most, k }) {
+  let best = null;
+  const least = LEAST * k, keep = (c) => { if (!best || c.score > best.score + 1e-9) best = c; };
+  for (let s = most; s >= least - 1e-9; s -= k) {
+    const letters = Math.min(1, s / most), small = Math.max(least, Math.min(s, 22 * k)), gap = s * 1.4;
+    if (!figs.length) { const c = column(texts, area.w, s); if (c.h <= area.h) keep({ size: s, words: c, at: area, rooms: [], score: letters - 0.3 * c.broken }); continue; }
+    if (!texts.length) { const f = figureRooms(figs, area, small, k); if (f) keep({ size: s, small, rooms: f.rooms, score: 0.55 * letters + 0.45 * f.good }); continue; }
+    for (const p of PARTS) {
+      const c = column(texts, area.w * p, s), right = { x: area.x + c.w + gap, y: area.y, w: area.w - c.w - gap, h: area.h };
+      const f = c.h <= area.h && c.w <= area.w * p * 1.05 && figureRooms(figs, right, small, k);
+      if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: 0.55 * letters + 0.45 * f.good - 0.35 * c.broken });
+    }
+    const c = column(texts, area.w, s), under = { x: area.x, y: area.y + c.h + gap * 0.7, w: area.w, h: area.h - c.h - gap * 0.7 }, f = c.h < area.h && figureRooms(figs, under, small, k);
+    if (f) keep({ size: s, small, words: c, at: area, rooms: f.rooms, score: 0.55 * letters + 0.45 * f.good - 0.35 * c.broken });
+  }
+  return best;
+}
+
+const isText = (it) => (it?.type ?? "text") === "text" && it?.text != null && !it.merged;
+const long = (it) => linesOf(it).length > 1 || [...String(it.text)].length > 14;
+const same = (v) => String(v ?? "").toLowerCase().replace(/[^\p{L}\p{N}.]/gu, "");
+const STROKES = ["line", "arrow", "polyline", "point", "polygon", "arc", "angle", "axes"];
+
+// Which texts are the working, set by the program, and which are left over from a figure drawn by hand beside its data.
+function sort(items, { blanks, toScreen, areas }) {
+  const data = items.map((it, i) => ({ it, i })).filter((q) => isData(q.it)), known = new Set(data.flatMap(({ it }) => [...(it.lines ?? []).flatMap((l) => l.points.flat().map((v) => same(v))), ...(it.stops ?? []).flatMap((s) => [same(s.at), same(s.label), same(`${s.at}${it.unit}`)]), same(it.xAxis?.text), same(it.yAxis?.text), same(it.xAxis?.name), same(it.yAxis?.name), "o", "0"]));
+  const texts = [], drop = new Set();
+  items.forEach((it, i) => {
+    if (!isText(it) || it.fixed || it.note || it.beside != null && items[it.beside]?.text || it.on === "axes") return;
+    const at = fin(it.x) && fin(it.y) ? toScreen(it.x, it.y) : null, free = !at || areas.some((a) => inside(a, ...at, 8));
+    if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks))) return texts.push({ it, i, lines: linesOf(it) });
+    if (!data.length) return;
+    if (it.q != null ? !blanks : free) { if (known.has(same(it.text))) drop.add(i); else texts.push({ it, i, lines: linesOf(it) }); }
+  });
+  return { data, texts, drop };
+}
+
+/**
+ * Places the working and the figures given as data. items: the board's items; sp: their space; blanks: how many the page
+ * has. Returns null when there is nothing of its own to place, else {items (the placed ones marked merged), paths, texts,
+ * box, plate}. Working alone is only set larger where it already stands in a free area.
+ */
+export function layOut(items, { look, sp, words = null, blanks = 0 }) {
+  if (!look?.grid || !Array.isArray(items)) return null;
+  const k = look.dpi ?? 1, toScreen = (x, y) => [sp.ox + x * sp.nx * sp.s, sp.oy + y * sp.ny * sp.s], areas = freeAreas(look), { data, texts, drop } = sort(items, { blanks, toScreen, areas });
+  const most = printSize(words, look), hint = (a) => texts.filter(({ it }) => fin(it.x) && fin(it.y) && inside(a, ...toScreen(it.x, it.y), 12)).length / Math.max(1, texts.length);
+  if (!data.length) {
+    if (!texts.length || texts.reduce((n, t) => n + t.lines.length, 0) < 3 || items.some((it) => [...STROKES, "rect", "underline"].includes(it?.type) || (it?.type === "circle" && [...String(it.text ?? "")].length > 3))) return null;
+    if (!areas.some((a) => hint(a) === 1)) return null;
+  }
+  let best = null;
+  for (const a of areas) { const c = (data.length || hint(a) === 1) && divide(a, texts, data, { most, k }); if (c) { c.score += 0.08 * hint(a); c.area = a; if (!best || c.score > best.score) best = c; } }
+  let plate = null;
+  if (!best) {
+    if (!data.length) return null;
+    for (const [w, h] of [[640, 380], [820, 480], [1000, 620], [1e5, 1e5]]) {
+      const b = leastPrint(look, w * k, h * k), a = b && { x: b.x + 14 * k, y: b.y + 12 * k, w: b.w - 28 * k, h: b.h - 24 * k };
+      best = a && divide(a, texts, data, { most: Math.min(most, 18 * k), k });
+      if (best) { best.area = a; plate = b; break; }
+    }
+    if (!best) return { error: "there is no room on the screen for this drawing: use fewer words and one figure" };
+  }
+  const paper = plate ? bgOf(look, plate) : bgAt(look, best.area.x + 4, best.area.y + 4), out = { paths: [], texts: [] };
+  const done = new Set([...data.map((q) => q.i), ...texts.map((q) => q.i), ...drop]);
+  for (const r of best.words?.rows ?? []) {
+    const b = buildBoard([{ type: "text", x: 0, y: 0, text: "x", color: r.it.color }], { s: 1, ox: 0, oy: 0, nx: 1, ny: 1, dpi: k });
+    out.texts.push({ x: Math.round(best.at.x * 10) / 10, y: Math.round((best.at.y + r.y) * 10) / 10, lines: r.lines, color: b.texts[0].color, size: Math.round(best.size * 10) / 10, item: r.i, laid: true });
+  }
+  data.forEach(({ it, i }, n) => { const d = (it.type === "graph" ? drawChart : drawTrack)(it, best.rooms[n], { item: i, size: best.small, k, paper }); out.paths.push(...d.paths); out.texts.push(...d.texts); });
+  const used = bounds([...out.paths.flatMap((p) => p.pts), ...out.texts.flatMap(textCorners)]), box = plate ?? { x: used.x - 6, y: used.y - 6, w: used.w + 12, h: used.h + 12 };
+  if (plate) for (const q of [...out.paths, ...out.texts]) q.ground = paper;
+  // Strokes and points of the same figure drawn by hand as well, in the area the figure took.
+  if (data.length) items.forEach((it, i) => {
+    if (!STROKES.includes(it?.type) || it.text || it.on === "axes") return;
+    const p = [it.from, it.to, ...(it.points ?? []), fin(it.x) && fin(it.y) ? [it.x, it.y] : null].filter((q) => Array.isArray(q) && q.every(fin)).map((q) => toScreen(...q));
+    if (p.length && p.every((q) => inside(best.area, ...q, 30 * k))) done.add(i);
+  });
+  return { items: items.map((it, i) => (done.has(i) ? { merged: true } : it)), ...out, box, plate: plate && { x: plate.x, y: plate.y, w: plate.w, h: plate.h, color: paper }, size: best.size, area: best.area };
+}
+
+// The page's colour under a box: the commonest of a few spots.
+function bgOf(look, b) {
+  const n = new Map();
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const c = bgAt(look, b.x + (b.w * (i + 0.5)) / 8, b.y + (b.h * (j + 0.5)) / 8); n.set(c, (n.get(c) ?? 0) + 1); }
+  return [...n].sort((p, q) => q[1] - p[1])[0][0];
+}

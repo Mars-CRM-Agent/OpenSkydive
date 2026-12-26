@@ -91,13 +91,14 @@ export function makeLegible(look, paths, texts, { figure = new Set(), print = nu
   for (const p of paths) {
     if (p.fill) continue;
     if (!figure.has(p.item)) p.width = Math.max(p.width, LINE_WIDTH * k);
-    const m = inks.get(p.item) ?? { min: MIN_LINE, skip: CROSSED, color: p.color, page: [], paths: [], texts: [] };
-    m.page.push(...pageAt(look, img, along(p.pts, 3 * k))); m.paths.push(p);
-    inks.set(p.item, m);
+    const key = `${p.item} ${p.color}`; // a graph has its axes in one colour and its line in another
+    const m = inks.get(key) ?? { min: MIN_LINE, skip: CROSSED, color: p.color, page: [], paths: [], texts: [] };
+    m.page.push(...(p.ground ? [lumOf(...rgb(p.ground))] : pageAt(look, img, along(p.pts, 3 * k)))); m.paths.push(p);
+    inks.set(key, m);
   }
   const all = [...inks.values()];
   for (const t of texts) {
-    const page = pageAt(look, img, inBox(bounds(textCorners(t)), 3 * k));
+    const page = t.ground ? [lumOf(...rgb(t.ground))] : pageAt(look, img, inBox(bounds(textCorners(t)), 3 * k));
     all.push({ min: middle(page) < DARK ? 7 : MIN_TEXT, color: t.color, page, paths: [], texts: [t], ...(t.seated && { skip: CROSSED }) });
   }
   for (const m of all) if (m.texts[0]?.plate || (patterned(m.page) && !m.texts[0]?.seated)) {

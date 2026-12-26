@@ -5,6 +5,7 @@
 // completed here; what has none is a problem, and a call with problems is sent back whole (board-mark.js).
 import { flatItems } from "./board-axes.js";
 import { KINDS } from "./board.js";
+import { dataItem } from "./data-items.js";
 import { EXPLAIN } from "./page-mark.js";
 import { givenWords } from "./quoted.js";
 
@@ -151,6 +152,8 @@ export function tidyItems(args, { said = "" } = {}) {
   const list = flatItems(Array.isArray(args?.items) ? args.items : []).flatMap(penItems);
   list.forEach((raw, i) => {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return problems.push(`item ${i + 1} is not an object`);
+    const data = dataItem(raw, i); // a graph or a track given as values (data-items.js)
+    if (data) return data.problem ? problems.push(data.problem) : items.push(data.item);
     let it = placed(plain(raw));
     // A stroke is 12 wide at most: a larger width is the thing's own. {w: 187, h: 68, width: 187} was drawn with a pen of 12, over the words it framed (Windows, 2026-12-26).
     if (it.width > 12 && kindOf(it.type ?? it.shape ?? it.kind) !== "axes") { const { width, ...rest } = it; it = { ...rest, w: fin(it.w) ? it.w : width }; }
