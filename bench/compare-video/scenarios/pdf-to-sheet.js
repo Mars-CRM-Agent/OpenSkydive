@@ -75,6 +75,13 @@ export default {
     // An alert left by an earlier take ("'Untitled' can't be opened right now", after its file went to the Trash;
     // MBP 2026-12-25) floats over the PDF for the whole take: cancel it.
     if (await isRunning(NUMBERS)) await cancelAlerts();
+    // A document an earlier take left open with the copied table (its run was stopped before reset,
+    // MBP ff4-rep1 2026-12-26) passes the readback before the instruction: close it without saving.
+    if (await isRunning(NUMBERS)) {
+      for (const t of await tables().catch(() => [])) {
+        if (findBlock(t.rows)) await applescript(`tell application id ${asq(NUMBERS)} to close (every document whose name is ${asq(t.doc)}) saving no`).catch(() => {});
+      }
+    }
     // A Numbers left running with no document shows its iCloud Open panel (personal file names)
     // when it comes forward: quit it, nothing is open in it.
     if ((await isRunning(NUMBERS)) && !(await docs()).length) {
