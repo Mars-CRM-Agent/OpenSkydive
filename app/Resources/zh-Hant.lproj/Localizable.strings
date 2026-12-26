@@ -247,6 +247,7 @@
 /* Run activity */
 "Planning…" = "規劃中…";
 "Steering: %@" = "修正：%@";
+"New task: %@" = "新任務：%@";
 "Continuing: %@" = "繼續：%@";
 "Queued: %@ (%@)" = "已排入佇列：%1$@（%2$@）";
 "Stopped" = "已停止";

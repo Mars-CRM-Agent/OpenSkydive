@@ -247,6 +247,7 @@
 /* Run activity */
 "Planning…" = "规划中…";
 "Steering: %@" = "纠正：%@";
+"New task: %@" = "新任务：%@";
 "Continuing: %@" = "继续：%@";
 "Queued: %@ (%@)" = "已排队：%1$@（%2$@）";
 "Stopped" = "已停止";
