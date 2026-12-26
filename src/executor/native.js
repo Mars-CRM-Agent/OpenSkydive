@@ -9,8 +9,9 @@ import { drawFrontWin, raiseWin } from "./pen-win.js";
 import { CdpBridge } from "./cdp.js";
 import { AppNames } from "./native/apps.js";
 import { scaleDown } from "./native/scale.js";
-import { Quits, notRunning } from "./native/quits.js";
+import { Quits } from "./native/quits.js";
 import { replaceStale } from "./native/fresh.js";
+import { Bindings, bindScope } from "./native/bind.js";
 import { noteHelper, launchHint } from "./native/launch-status.js";
 import { platform } from "../platform/index.js";
 import { actionResult, fromHelperReply } from "../action-result.js";
@@ -24,15 +25,17 @@ export class NativeExecutor {
   constructor({ socket = DEFAULT_SOCKET, nativeApp, timeoutMs = 30000, launchWaitMs = 15000 } = {}, log = () => {}, deps = {}) {
     this.log = log;
     this.timeoutMs = timeoutMs;
-    this.canDraw = deps.draw ?? platform.draw;
-    this.pen = deps.pen ?? (platform.name === "win32" ? drawFrontWin : drawFront);
-    this.canvasClick = deps.canvasClick !== undefined ? deps.canvasClick : (platform.name === "darwin" ? canvasClick : null); // canvas-click.js
+    const os = deps.platform ?? platform; // tests take the other system's path
+    this.canDraw = deps.draw ?? os.draw;
+    this.pen = deps.pen ?? (os.name === "win32" ? drawFrontWin : drawFront);
+    this.canvasClick = deps.canvasClick !== undefined ? deps.canvasClick : (os.name === "darwin" ? canvasClick : null); // canvas-click.js
     // Windows: open_app front: true raises the running app's window (macOS activates the app itself).
-    if (platform.name === "win32" || deps.raiseWin) this.raise = async (app) => (deps.raiseWin ?? raiseWin)((await this.op("window", { app }, 15000)).windowId);
+    if (os.name === "win32" || deps.raiseWin) this.raise = async (app) => (deps.raiseWin ?? raiseWin)((await this.op("window", { app }, 15000)).windowId);
     this.sizes = new Map(); this.blanks = new Map(); // app -> size of the last frame; whether it was blank
     this.scales = new Map(); // app -> frame scale (DPI / 96), for CDP CSS pixel mapping
     this.windows = new Map(); // app -> window of the last frame captured ({x, y, width, height, id})
-    this.cdp = deps.cdp !== undefined ? deps.cdp : (platform.name === "win32" ? new CdpBridge(log, { identify: (app) => this.op("pid", { app }, 1000) }) : null);
+    this.bindings = new Bindings(); // app -> the window its ops go to (native/bind.js)
+    this.cdp = deps.cdp !== undefined ? deps.cdp : (os.name === "win32" ? new CdpBridge(log, { identify: (app) => this.op("pid", { app }, 1000) }) : null);
     this.names = deps.names ?? new AppNames();
     this.dumps = new Map(); this.captureIds = new Map(); // app -> last AX dump; last capture_id
     this.supportsTokens = true;
@@ -41,10 +44,10 @@ export class NativeExecutor {
     this.concurrent = deps.concurrent ?? true;
     this.pids = new Map(); // app name -> {key, at}
     // Both helpers quit an app (the Windows one closes its windows with WM_CLOSE).
-    this.canQuit = deps.canQuit ?? true; this.quitEscape = deps.quitEscape ?? platform.name !== "win32"; // Escape retry: macOS only (quit.js)
+    this.canQuit = deps.canQuit ?? true; this.quitEscape = deps.quitEscape ?? os.name !== "win32"; // Escape retry: macOS only (quit.js)
     this.quits = deps.quits ?? new Quits();
     this.found = new Map(); this.lastActions = new Map(); // app -> Start menu id; last ActionResult
-    this.findApp = deps.findApp ?? platform.findApp ?? null;
+    this.findApp = deps.findApp ?? os.findApp ?? null;
     this.client = deps.client ?? new NativeClient({
       path: socket, log, launchWaitMs,
       hint: () => launchHint(deps.host?.()), onLaunch: noteHelper, // #224: why a launch failed, for the error and /health
@@ -65,8 +68,9 @@ export class NativeExecutor {
     if (args.app && !NO_LAUNCH.has(op)) await this.notQuit(args.app);
     const name = args.app;
     if (name) args = { ...args, app: this.found.get(name) ?? (await this.names.resolve(name)) };
+    const call = (a) => this.bindings.run(op, name, a, (b) => this.client.call(op, b, { timeoutMs }), READS.has(op));
     try {
-      const r = await this.client.call(op, args, { timeoutMs });
+      const r = await call(args);
       if (name && ACTIONS.has(op)) this.lastActions.set(name, fromHelperReply(op, r));
       return r;
     } catch (e) {
@@ -74,19 +78,14 @@ export class NativeExecutor {
       if (this.findApp && name && !NO_LAUNCH.has(op) && /no running app or program named/.test(e.message)) return this.startMenu(op, args, name, timeoutMs, e);
       if (!(e instanceof ConnectionLost) || !READS.has(op)) throw e;
       this.log(`native: ${op} lost its connection; retrying once`);
-      return this.client.call(op, args, { timeoutMs });
+      return call(args);
     }
   }
+  // A new window of app was opened (by open_app with a file): the next read of that run binds it.
+  unbind(app, scope) { if (scope === undefined) this.bindings.forget(app); else bindScope.run(scope, () => this.bindings.forget(app)); }
 
   // Throws when app was quit lately and is still not running, instead of letting the helper start it.
-  async notQuit(app) {
-    const s = this.quits.since(app);
-    if (s === null) return;
-    let pid = 0;
-    try { ({ pid } = await this.client.call("pid", { app: await this.names.resolve(app) }, { timeoutMs: 3000 })); } catch { /* unknown: treat as not running */ }
-    if (pid > 0) this.quits.forget(app);
-    else throw notRunning(app, s);
-  }
+  notQuit(app) { return this.quits.check(app, async () => (await this.client.call("pid", { app: await this.names.resolve(app) }, { timeoutMs: 3000 })).pid); }
 
   // Quit app as its Quit menu command does; never launches or force-quits it. Resolves
   // {state: "quit" | "not-running" | "running", name?, waited_ms}; "running" means it is still up
@@ -96,7 +95,7 @@ export class NativeExecutor {
     const r = await this.op("quit", { app, timeout_ms: timeoutMs }, timeoutMs + 5000);
     if (r.state !== "running") {
       this.quits.remember(app, r.name);
-      this.pids.delete(String(app));
+      this.pids.delete(String(app)); this.bindings.forget(app);
       this.dumps.delete(app);
       this.captureIds.delete(app);
     }

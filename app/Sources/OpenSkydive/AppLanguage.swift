@@ -27,6 +27,10 @@ extension AppLanguage {
     @TaskLocal static var answer: String?
 
     /// `body` with `String(ui:)` in `lang` ("en", "zh-Hans", "zh-Hant"); nil or another code keeps the interface language.
+    /// The language of the last result's words: a line about that result's writing (the board cleared by a scroll)
+    /// speaks it too, so a Chinese request never gets an English notice on an English interface.
+    nonisolated(unsafe) static var lastAnswer: String?
+
     static func answering<T>(_ lang: String?, _ body: () -> T) -> T {
         guard let lang, ["en", "zh-Hans", "zh-Hant"].contains(lang) else { return body() }
         return $answer.withValue(lang, operation: body)

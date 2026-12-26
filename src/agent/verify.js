@@ -25,6 +25,8 @@ import { lookFor } from "./look.js";
 import { webStuck, WEB_PUSH, LOOK_AGAIN } from "./webcheck.js";
 import { isNativeTool } from "./native-tools/index.js";
 import { makes, RepeatCheck } from "./repeat.js";
+import { EarlyCheck } from "./early-check.js";
+import { Ledger } from "./ledger.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
 const CHECKS = new Set(["observe", "wait_for"]);
@@ -70,9 +72,12 @@ export class Verifier {
   // actFirst: send an answer back once when the run opened an app but acted in none (live planners, loop.js).
   // said: the user's words of this run (AgentRun.said, kept current by steers), as a function.
   // repeat: the earlier run of the thread this request repeats (repeat.js Asked.repeats), or null.
-  constructor({ enabled = true, actFirst = false, said = () => [], repeat = null } = {}) {
+  // early: the app opened while the user was speaking (early.js), or null (early-check.js).
+  constructor({ enabled = true, actFirst = false, said = () => [], repeat = null, early = null } = {}) {
     this.enabled = enabled;
     this.repeat = new RepeatCheck(repeat);
+    this.early = new EarlyCheck(early);
+    this.calls = 0; // tool calls the run has made
     this.said = said; // the user's words of the run (webcheck.js)
     this.actFirst = actFirst;
     this.idle = new IdleCheck(said);
@@ -94,7 +99,15 @@ export class Verifier {
     this.web = new Set(); // lowercased apps open_app opened a url or search in, checked by its own result (weblink.js)
     this.webAsked = false;
     this.freshAsked = false;
+    this.ledger = new Ledger(said); // each instruction's steps read by code, for the verdict (ledger.js)
   }
+
+  // A new instruction joined the run: it gets a verdict of its own even after the last one, and an earlier NOT DONE
+  // it may correct is judged again with it (judge.js rule 8) instead of ending the run unheard.
+  steered() { this.verdicts = Math.min(this.verdicts, MAX_VERDICTS - 1); this.changed = true; }
+
+  // The answer to the instructions so far stands: a later verdict lists them as checked done (ledger.js).
+  settle(n) { this.ledger.settle(n); }
 
   // After an answer: {push: message} to send the run back, {end: text} to end it as not done, or
   // null to let the answer stand. judge: judgeOf(run), or null.
@@ -107,6 +120,8 @@ export class Verifier {
     }
     const again = this.enabled ? this.repeat.review(this, answer, judge?.said ?? this.said() ?? []) : null;
     if (again) return again;
+    const early = this.enabled ? this.early.review(this.calls, judge?.said ?? this.said() ?? []) : null;
+    if (early) return early;
     if (this.enabled && this.actFirst && !this.acted && !this.actAsked && this.opened.size) {
       this.actAsked = true;
       return { push: ACT_FIRST([...this.opened.values()].map((a) => `"${a}"`).join(", ")) };
@@ -129,7 +144,7 @@ export class Verifier {
     this.changed = false;
     // Every app the run read, the changed ones first: an unchanged one may be the source the request names.
     const apps = [...this.states.values()].filter((s) => s.now).sort((a, b) => b.changed - a.changed);
-    const r = await judge.brain.turn({ messages: judgeMessages(judge.said ?? [], apps), tools, toolChoice: "none", signal: judge.signal, onToolCall() {} })
+    const r = await judge.brain.turn({ messages: judgeMessages(judge.said ?? [], apps, this.ledger), tools, toolChoice: "none", signal: judge.signal, onToolCall() {} })
       .catch((e) => { if (judge.signal?.aborted) throw e; judge.emit?.({ type: "verdict", error: e.message }); return null; });
     const v = r ? parseVerdict(r.text) : null;
     if (r) judge.emit?.({ type: "verdict", n: this.verdicts, apps: apps.map((s) => s.app), done: v?.done ?? null, text: (r.text ?? "").slice(0, 2000) });
@@ -142,11 +157,16 @@ export class Verifier {
 
   // One turn's results ({call, text, app?, state?, image?}), in the order they ran.
   note(results) {
+    this.calls += results.length;
+    this.ledger.note(results);
     for (const r of results) {
       const name = r.call.function.name;
       if (ok(r.text) && makes(name, argsOf(r.call))) this.made.add(name);
       if (isNativeTool(name) && ok(r.text)) { this.acted = true; this.looked = true; continue; }
       if ((name === "change_settings" || name === "resize_bar") && ok(r.text)) { this.acted = true; this.looked = true; continue; }
+      // Writing or drawing on the screen is the change asked for ("在屏幕上写求根公式"): without this the idle check sent
+      // such a run to open and observe an app, and the planner then typed the formula into Safari (Mac, 2026-12-25).
+      if (name === "mark_screen" && ok(r.text)) { this.looked = true; const a = argsOf(r.call); if (a?.look !== true || (Array.isArray(a?.items) && a.items.length)) this.acted = true; continue; }
       const app = r.app ?? appOf(r.call);
       if (!app) continue;
       const key = app.toLowerCase();

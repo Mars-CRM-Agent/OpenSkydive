@@ -448,6 +448,12 @@ sheet that lists what goes out: the service log (`openskydive.log`, last 2 MB), 
 `doctor` report, the app and macOS versions, and an optional note. Screenshots and accessibility trees are
 never sent. The answer's `id` is what the user quotes to support.
 
+When a tool of the built-in agent fails, the service log names the error class, the helper call and stage
+(`ax`, `frame`, `png`, `ocr`, `hash` or an input op) and the helper's message, with window titles, file
+names, paths, quoted text (typed input) and non-English text cut out (`src/agent/faildiag.js`). From a path or an
+unclosed quote on, the message is dropped but for Windows error codes (`0x…`); a file name drops all of it. The usage
+log keeps the class only.
+
 ### Diagnostics from the menu
 
 The tray menu (Windows, `Shell/TrayDiagnostics.cs`) and the menu-bar menu (macOS, `MenuDiagnostics.swift`) carry two

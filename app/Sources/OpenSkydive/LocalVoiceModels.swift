@@ -30,6 +30,8 @@ struct LocalVoiceModel: Decodable, Identifiable, Equatable {
     /// A built-in model's name and detail come from the service in English (Runtime.strings); an added one is the user's.
     var displayName: String { builtin ? localizedLookup(name) : name }
     var displayDetail: String { builtin ? localizedLookup(detail) : detail }
+    /// The first word of the model's name ("X-ASR", "SenseVoice"): short enough for the bar's status line.
+    var shortName: String { String(name.split(separator: " ").first ?? Substring(name)) }
 }
 
 struct LocalVoiceList: Decodable, Equatable {
