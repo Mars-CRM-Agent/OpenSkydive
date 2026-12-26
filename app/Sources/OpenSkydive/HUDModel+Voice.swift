@@ -220,7 +220,7 @@ extension HUDModel {
         SpeechOutput.shared.bargeIn(heard)
         let rewrite = settings.voiceRewrite, vocabulary = voice.vocabulary
         let spoken = SpeechOutput.shared.recentLines, quiet = SpeechOutput.shared.quietMs(at: voice.speech.wordsOnset)
-        if let quiet, !spoken.isEmpty { SpeechOutput.shared.note("take quiet \(quiet) ms") }
+        if let quiet { SpeechOutput.shared.note("take quiet \(quiet) ms") }
         let settled = voice.early.settle(heard, client: client)
         guard voice.checksIntent else {
             guard rewrite else { deliverPushToTalk(heard, point: point, after: settled); return }

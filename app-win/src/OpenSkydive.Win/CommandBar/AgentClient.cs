@@ -97,7 +97,9 @@ public sealed partial class AgentClient
             ["vocabulary"] = vocabulary ?? [],
         };
         if (spoken is { Count: > 0 }) body["spoken"] = spoken;
-        if (spoken is { Count: > 0 } && quietMs is { } quiet) body["voice_quiet_ms"] = quiet; // how long the voice was silent when the take began
+        // How long the voice was silent when the take began; sent even when the app no longer keeps the line: the
+        // service checks its own lines of the last 10 s, and a take can arrive some seconds after the pause.
+        if (quietMs is { } quiet) body["voice_quiet_ms"] = quiet;
         if (commandsOnly) body["commands_only"] = true;
         if (ptt) body["ptt"] = true; // push-to-talk: the service skips the rewrite when nothing may be misheard
         try

@@ -68,7 +68,9 @@ struct AgentClient {
                 timeout: TimeInterval = 10) async -> (instruction: Bool, reason: String, text: String?, feedback: Bool?, onlyEcho: Bool)? {
         var body: [String: Any] = ["text": text, "rewrite": rewrite, "vocabulary": vocabulary]
         if !spoken.isEmpty { body["spoken"] = spoken }
-        if let quietMs, !spoken.isEmpty { body["voice_quiet_ms"] = quietMs } // how long the voice was silent when the take began
+        // How long the voice was silent when the take began; sent even when the app no longer keeps the line (5 s): the
+        // service checks its own lines of the last 10 s, and Mars Voice sends a take some seconds after the pause.
+        if let quietMs { body["voice_quiet_ms"] = quietMs }
         if commandsOnly { body["commands_only"] = true }
         if ptt { body["ptt"] = true } // push-to-talk: the service skips the rewrite when nothing may be misheard
         guard let (status, json) = try? await post("agent/intent", body, timeout: timeout) else { return nil }
