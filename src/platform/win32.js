@@ -39,10 +39,11 @@ export function win32Platform({ env = process.env, home = homedir(), user = safe
     helperName: HELPER,
 
     // executor.nativeApp / OPENSKYDIVE_NATIVE_APP alone when given; else the repository build next
-    // to the service, then the per-user install.
+    // to the service, then the installed copy the service sits in ({app}\service beside
+    // {app}\openskydive-native.exe, on any drive), then the default per-user install.
     helperCandidates(explicit, serviceRoot) {
       if (explicit) return [explicit];
-      return [path.join(serviceRoot, "native-win", "target", "release", HELPER), path.join(local, "Programs", "OpenSkydive", HELPER)];
+      return [path.join(serviceRoot, "native-win", "target", "release", HELPER), path.join(serviceRoot, "..", HELPER), path.join(local, "Programs", "OpenSkydive", HELPER)];
     },
 
     // Detached, hidden and unref'd so it never shows a console or blocks the event loop;
