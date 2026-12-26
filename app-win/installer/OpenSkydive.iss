@@ -1,6 +1,7 @@
 ; OpenSkydive per-user installer (Inno Setup 7). Compiled by app-win/package.ps1 from a staged directory:
 ;   ISCC /DAppVersion=X.Y.Z /DStageDir=<stage> /DOutDir=<out> [/DSign /Sosd=<sign command>] OpenSkydive.iss
-; It installs to %LOCALAPPDATA%\Programs\OpenSkydive with no elevation: the app, runtime\node.exe, service\ and
+; It installs with no elevation, by default to %LOCALAPPDATA%\Programs\OpenSkydive (a first install may pick
+; another folder or drive, #293; upgrades stay where they are): the app, runtime\node.exe, service\ and
 ; openskydive-native.exe, where the app (ServiceSupervisor.cs) and the service (src/platform/win32.js) look for them.
 ; Running a newer Setup over an install upgrades it in place (same AppId), which is how the app updates itself.
 ; Uninstall removes the program, its Start menu entry, the openskydive:// scheme and the start-at-login value;
@@ -32,7 +33,7 @@ VersionInfoVersion={#AppVersion}
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=
 DefaultDirName={userpf}\OpenSkydive
-DisableDirPage=yes
+DisableDirPage=auto
 DefaultGroupName=OpenSkydive
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
@@ -66,6 +67,9 @@ zhhant.StartAtLogin=登入時啟動 OpenSkydive
 en.DesktopIcon=Create a desktop shortcut
 zhhans.DesktopIcon=创建桌面快捷方式
 zhhant.DesktopIcon=建立桌面捷徑
+en.FolderInUse=OpenSkydive needs a folder of its own. Choose an empty folder or a new one, not a drive root or a folder that holds other files.
+zhhans.FolderInUse=OpenSkydive 需要一个单独的文件夹。请选择空文件夹或新文件夹，不能是磁盘根目录或放有其他文件的文件夹。
+zhhant.FolderInUse=OpenSkydive 需要一個單獨的資料夾。請選擇空資料夾或新資料夾，不能是磁碟根目錄或放有其他檔案的資料夾。
 en.LaunchApp=Open OpenSkydive
 zhhans.LaunchApp=打开 OpenSkydive
 zhhant.LaunchApp=打開 OpenSkydive
@@ -99,7 +103,12 @@ Filename: "{app}\OpenSkydive.exe"; Description: "{cm:LaunchApp}"; Flags: nowait 
 Filename: "{app}\OpenSkydive.exe"; Parameters: "--after-update"; Flags: nowait; Check: RelaunchAfterSilent
 
 [UninstallDelete]
-Type: filesandordirs; Name: "{app}"
+; Only what OpenSkydive itself writes: the user may have put files of their own in a folder they chose.
+Type: filesandordirs; Name: "{app}\service"
+Type: filesandordirs; Name: "{app}\runtime"
+Type: filesandordirs; Name: "{app}\OpenSkydive.exe.WebView2"
+Type: files; Name: "{app}\.install-complete"
+Type: dirifempty; Name: "{app}"
 
 [Code]
 function RelaunchAfterSilent: Boolean;
@@ -186,8 +195,50 @@ end;
 
 #include "SetAside.iss"
 
+// Setup replaces {app}\service and {app}\runtime whole, so it only takes a folder that is its own: the default
+// one, an earlier OpenSkydive install, or a folder that is new or empty. Never a new install in a drive root.
+function IsOwnFolder(Dir: String): Boolean;
+var
+  Found: TFindRec;
+begin
+  Dir := RemoveBackslashUnlessRoot(Dir);
+  Result := True;
+  if CompareText(Dir, ExpandConstant('{userpf}\OpenSkydive')) = 0 then Exit;
+  if FileExists(AddBackslash(Dir) + 'OpenSkydive.exe') then Exit;
+  Result := False;
+  if CompareText(AddBackslash(ExtractFileDrive(Dir)), AddBackslash(Dir)) = 0 then Exit;
+  // SetAside.iss owns <dir>.previous: the install an interrupted upgrade moved aside (recovery needs the partial
+  // <dir> accepted). Any other folder of that name is someone's, and Setup would move it.
+  if DirExists(PreviousOf(Dir)) then
+  begin
+    Result := FileExists(PreviousOf(Dir) + '\OpenSkydive.exe');
+    Exit;
+  end;
+  Result := True;
+  if not FindFirst(AddBackslash(Dir) + '*', Found) then Exit;
+  try
+    repeat
+      if (Found.Name <> '.') and (Found.Name <> '..') then Result := False;
+    until not Result or not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := (CurPageID <> wpSelectDir) or IsOwnFolder(WizardDirValue);
+  if not Result then SuppressibleMsgBox(CustomMessage('FolderInUse'), mbError, MB_OK, IDOK);
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
+  // Also covers /DIR= and silent runs, which never show the folder page.
+  if not IsOwnFolder(ExpandConstant('{app}')) then
+  begin
+    Result := CustomMessage('FolderInUse');
+    Exit;
+  end;
   Result := StopInstalledProcesses(ExpandConstant('{app}'));
   if Result = '' then Result := RecoverPrevious(ExpandConstant('{app}'));
   if Result = '' then Result := SetAsidePrevious(ExpandConstant('{app}'));
@@ -209,8 +260,13 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     StopInstalledProcesses(ExpandConstant('{app}'));
-    StopInstalledProcesses(PreviousOf(ExpandConstant('{app}')));
-    DelTree(PreviousOf(ExpandConstant('{app}')), True, True, True);
+    // In a chosen folder, <app>.previous is only removed when it is an OpenSkydive install.
+    if (CompareText(ExpandConstant('{app}'), ExpandConstant('{userpf}\OpenSkydive')) = 0)
+      or FileExists(PreviousOf(ExpandConstant('{app}')) + '\OpenSkydive.exe') then
+    begin
+      StopInstalledProcesses(PreviousOf(ExpandConstant('{app}')));
+      DelTree(PreviousOf(ExpandConstant('{app}')), True, True, True);
+    end;
     // The app writes these itself (Settings > Start at Login, first launch), so remove them even when the
     // installer did not create them.
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'OpenSkydive');
