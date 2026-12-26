@@ -8,6 +8,7 @@
 //   openskydive queue [--app <bundle id>]... [-- <command>]
 //                                     show the live-test queue, or run a command holding it; --app
 //                                     approves and starts that app for the run, revoked on exit
+//   openskydive presence stats        sum the presence gate log: minutes each judge would save
 //   openskydive doctor                check the executor and the vision provider
 //   openskydive logs [--preview]      send logs to support without the service (the app uses it while the
 //                                     service is down): {note, client} JSON on stdin, prints {id}
@@ -101,6 +102,9 @@ if (cmd === "serve") {
     const { printWork } = await import("../src/queue-view.js");
     await printWork(Number(process.env.OPENSKYDIVE_PORT || 18790));
   }
+} else if (cmd === "presence") {
+  const { presenceCommand } = await import("../src/presence-stats.js");
+  process.exitCode = presenceCommand(rest);
 } else if (cmd === "jianying") {
   const { jianyingCommand } = await import("../src/jianying/cli.js");
   process.exitCode = await jianyingCommand(rest);
@@ -114,5 +118,5 @@ if (cmd === "serve") {
   const { tracesCommand } = await import("../src/telemetry/cli.js");
   process.exitCode = tracesCommand(loadConfig(), rest);
 } else {
-  console.log("usage: openskydive serve [--port 18790] | mcp | restart | queue [--app <bundle id>]... [-- <command>] | claude [-- <claude args>] | antigravity [-- <agy args>] | channel [--tools-only] | doctor | logs [--preview] | jianying schedule|plan|rebuild <source> | trust allow|revoke <app> | trust list | token create|list|grant|revoke-app|revoke | traces [show <run id> | path]");
+  console.log("usage: openskydive serve [--port 18790] | mcp | restart | queue [--app <bundle id>]... [-- <command>] | claude [-- <claude args>] | antigravity [-- <agy args>] | channel [--tools-only] | doctor | logs [--preview] | jianying schedule|plan|rebuild <source> | presence stats [--file <log>] [--json] | trust allow|revoke <app> | trust list | token create|list|grant|revoke-app|revoke | traces [show <run id> | path]");
 }
