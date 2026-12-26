@@ -1,8 +1,8 @@
 // Sums that do not hold go back once, and figures given in a new form (macOS, 2026-12-27). The questions are made up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dataItem } from "../src/point/data-items.js";
-import { drawnByHand } from "../src/point/hand-drawn.js";
+import { dataItem, foldSpans } from "../src/point/data-items.js";
+import { drawnByHand, figureMissing, resultMissing } from "../src/point/hand-drawn.js";
 import { mathText } from "../src/point/mathtext.js";
 import { wrongSum, wrongSums } from "../src/point/sums.js";
 import { tidyItems } from "../src/point/tidy-items.js";
@@ -36,4 +36,19 @@ test("web page signs of fractions, and the letter O for a nought", () => {
   assert.equal(mathText("x = &frac{1}{2}at&sup2; = &frac12;&times;8"), "x = 1/2at² = ½×8");
   assert.equal(mathText("10\\\\u2013times;5"), "10×5");
   assert.equal(dataItem({ type: "track", dir: "down", stops: [{ at: 0, label: "t=0s, O m" }, { at: 20, label: "t=2s, 20m" }] }).item.stops[0].label, "t=0s, 0 m");
+});
+
+test("working that never gets to the value goes back, one that does stays", () => {
+  const page = (...l) => l.map((text, i) => ({ text, tokens: [[text, 100, 200 + i * 40, 200, 20]] })), said = "写出解题思路，并画出线段图。", q = page("2. 两车相距 200 km，每小时各行 50 km。", "求几小时后相遇。");
+  const plan = [{ type: "text", text: "思路：\\n1. 先求速度和。\\n2. 再用总路程除以速度和。" }], done = [{ type: "text", text: "思路：\\n速度和 50+50=100\\n时间 = 200/100 = 2 小时" }];
+  assert.match(resultMissing(plan, q, said), /never works it out/);
+  assert.equal(resultMissing(done, q, said), "");
+  assert.equal(resultMissing(plan, page("2. 按要求朗读课文。"), said), "");
+  assert.equal(resultMissing(plan, q, "underline the title"), "");
+  assert.match(figureMissing([...done, { type: "polyline", points: [[403, 490], [403, 500], [811, 500]] }], said), /asked for a figure/);
+});
+
+test("a second track with nothing to draw does not send the good one back", () => {
+  const out = foldSpans([{ type: "track", stops: [{ at: 0, label: "A" }, { at: 180, label: "B" }] }, { type: "track", at: 0, label: "3 h" }]);
+  assert.equal(out.length, 1);
 });

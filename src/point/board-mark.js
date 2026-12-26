@@ -26,7 +26,7 @@ import { layNotes, tieNotes } from "./place-note.js";
 import { makeLegible, plate, readableSize } from "./legible.js";
 import { axisNames } from "./axis-names.js";
 import { graphFromAxes, isData } from "./data-items.js";
-import { drawnByHand, figureMissing, forceArrows, graphFromHand, trackFromHand, workingMissing } from "./hand-drawn.js";
+import { drawnByHand, figureMissing, forceArrows, graphFromHand, resultMissing, trackFromHand, workingMissing } from "./hand-drawn.js";
 import { layOut, taken, pageRules } from "./lay-out.js";
 import { choiceAnswers, unanswered } from "./choice-answer.js";
 import { wrongSums } from "./sums.js";
@@ -87,7 +87,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const hand = handGraph(args.items);
   if (hand) return `error: nothing was drawn: ${hand}`;
   const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0 });
-  const open = !byHand && look?.grid && !(mem.refused > 0) ? unanswered(args.items, words, { said: state?.said }) || figureMissing(args.items, state?.said) || workingMissing(args.items, state?.said) || wrongSums(args.items) : "";
+  const open = !byHand && look?.grid && !(mem.refused > 0) ? unanswered(args.items, words, { said: state?.said }) || figureMissing(args.items, state?.said) || workingMissing(args.items, state?.said) || wrongSums(args.items) || resultMissing(args.items, words, state?.said) : "";
   if (open) { mem.refused = 1; return refuse({ error: `error: nothing was drawn: ${open}` }); }
   if (byHand) { mem.refused = (mem.refused ?? 0) + 1; return refuse({ error: `error: nothing was drawn: ${byHand}` }); }
   const graph = graphNotes(args.items);

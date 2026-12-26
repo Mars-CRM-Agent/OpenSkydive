@@ -123,6 +123,9 @@ export function foldSpans(all) {
   const list = foldNames(all);
   const kind = (it) => KIND[String(it?.type ?? "").toLowerCase()] === "track", stops = (it) => ["stops", "points", "marks", "positions", "ticks"].some((k) => Array.isArray(it[k])), home = list.find((it) => kind(it) && stops(it));
   const loose = list.filter((it) => home && kind(it) && !stops(it) && num(it.from) != null && num(it.to) != null);
+  // One beside it that has neither places nor a stretch, {at: 0, label: "3 h"}, is nothing to draw: a good track went back for it (macOS, 2026-12-27).
+  const empty = (it) => home && it !== home && kind(it) && !stops(it) && !loose.includes(it) && !it.track;
+  if (list.some(empty)) return foldSpans(list.filter((it) => !empty(it)));
   return loose.length ? list.filter((it) => !loose.includes(it)).map((it) => (it === home ? { ...it, spans: [...(Array.isArray(it.spans) ? it.spans : []), ...loose.map(({ from, to, label, text }) => ({ from, to, label: label ?? text }))] } : it)) : list;
 }
 

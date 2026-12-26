@@ -136,6 +136,8 @@ const long = (it) => linesOf(it).length > 1 || [...String(it.text)].length > 14;
 const same = (v) => String(v ?? "").toLowerCase().replace(/[^\p{L}\p{N}.]/gu, "");
 const STROKES = ["line", "arrow", "polyline", "point", "polygon", "arc", "angle", "axes"];
 
+// "Δh = 15m" of a line "Δh = h₂ − h₁ = 40m − 25m = 15m".
+const worked = (l, t) => { const [a, b, ...more] = linesOf({ text: t }).join(" ").split("=").map(same); return !!a && !!b && !more.length && l.split("=").length > 2 && same(l.split("=")[0]).endsWith(a) && same(l.split("=").at(-1)) === b; };
 // Which texts are the working, set by the program, and which are left over from a figure drawn by hand beside its data.
 function sort(items, { blanks, rules, toScreen, areas, k, words }) {
   const data = items.map((it, i) => ({ it, i })).filter((q) => isData(q.it)), known = new Set(data.flatMap(({ it }) => [...(it.lines ?? []).flatMap((l) => l.points.flat().map((v) => same(v))), ...(it.stops ?? []).flatMap((s) => [same(s.at), same(s.label), same(`${s.at}${it.unit}`), same(`${s.label}${s.at}`)]), same(it.xAxis?.text), same(it.yAxis?.text), same(it.xAxis?.name), same(it.yAxis?.name), "o", "0"]));
@@ -147,7 +149,7 @@ function sort(items, { blanks, rules, toScreen, areas, k, words }) {
     if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks))) return texts.push(...paragraphs(it).map((lines) => ({ it, i, lines })));
     if (!data.length) return;
     // An answer the working ends with, given again by itself: "50 m" stood on the question's full stop, then alone at the page's foot.
-    if (!onRule(at) && /\d/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => same(l).endsWith(same(it.text))))) return drop.add(i);
+    if (!onRule(at) && /\d/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && linesOf(o).some((l) => same(l).endsWith(same(it.text)) || worked(l, it.text)))) return drop.add(i);
     // The figure's own heading, and a number the working has: "运动过程示意图" and "3" stood in the column (macOS, 2026-12-27).
     if (it.q == null && !onRule(at) && (/(?:图|圖|图像|圖像|diagram|graph|figure)\s*[：:]?\s*$/i.test(it.text) || (/^\s*[-−]?\d+(?:\.\d+)?\s*$/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && same(o.text).includes(same(it.text)))))) return drop.add(i);
     // An answer to a question without a blank that the working gives too: a "3" stood alone under "答：3小时后相遇" (macOS, 2026-12-27).

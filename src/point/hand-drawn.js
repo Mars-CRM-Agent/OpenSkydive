@@ -5,6 +5,7 @@
 import { flatItems } from "./board-axes.js";
 import { dataItem, isData, replaced } from "./data-items.js";
 import { textWidth } from "./board.js";
+import { mathText } from "./mathtext.js";
 
 const fin = Number.isFinite, LONG = 90;
 const pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
@@ -173,7 +174,7 @@ export function drawnByHand(items, { back = false } = {}) {
   return rows ? `places along a path are one item of their values, {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}, with no lines, points or coordinates of your own. ${again}` : "";
 }
 
-const ASKS = /(?:画|畫|作|绘|繪|配)[^。！？!?]{0,16}(?:示意图|示意圖|图像|圖像|曲线图|曲線圖|受力图|受力圖|数轴|數軸|草图|草圖|[-–—]\s*[a-z]\s*[图圖])|\b(?:draw|sketch|plot)\b[^.!?]{0,40}\b(?:diagram|graph|chart|figure|number line)\b/i;
+const ASKS = /(?:画|畫|作|绘|繪|配)[^。！？!?]{0,16}(?:示意图|示意圖|图像|圖像|曲线图|曲線圖|受力图|受力圖|数轴|數軸|线段图|線段圖|折线图|折線圖|函数图|函數圖|草图|草圖|[-–—]\s*[a-z]\s*[图圖])|\b(?:draw|sketch|plot)\b[^.!?]{0,40}\b(?:diagram|graph|chart|figure|number line)\b/i;
 const FIGURE = ["polygon", "arc", "angle", "axes", "graph", "track"];
 
 /** Why working without the figure that was asked for goes back, or "": one bare arrow through the text was all of a "diagram" (macOS, 2026-12-27). */
@@ -191,4 +192,13 @@ const WORKING = /思路|过程|過程|步骤|步驟|讲一下|講一下|讲讲|\
 export function workingMissing(items, said = "") {
   if (!Array.isArray(items) || !WORKING.test(said) || !items.some(isData)) return "";
   return items.some((it) => (it?.type ?? "text") === "text" && [...String(it?.text ?? "")].length > 24) ? "" : 'the user asked for the working too, and your items hold only the figure: add {type: "text", text: the working, one step a line}. Call mark_screen again with every item, the figure too.';
+}
+
+const SEEKS = /(?<![要请請需追寻尋恳懇征徵])求(?!证|證|导|導)|多少|几(?:小时|分钟|秒|天|个|米|千米)|幾(?:小時|分鐘|秒|天|個|米|千米)|\b(?:how (?:much|many|far|long|fast)|calculate|work out)\b/i;
+/** Why working without one worked-out value goes back, or "": "the distance is made up of two parts" was all the answer to "find the distance" (macOS, 2026-12-27). words: the page's lines. */
+export function resultMissing(items, words, said = "") {
+  if (!Array.isArray(items) || !WORKING.test(said) || /不要.{0,6}(?:答案|计算|計算)|\b(?:hint|no answer|without the answer)\b/i.test(said)) return "";
+  const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("\n"), text = items.filter((it) => (it?.type ?? "text") === "text" && it?.text != null).map((it) => mathText(it.text)).join("\n");
+  if (!SEEKS.test(page) || !/\d/.test(page) || text.split("\n").filter((l) => l.trim()).length < 3 || /[=≈]\s*[-−(（|]*\s*[\d√π½¼¾⅓⅔]|(?:为|為|是|约|約|得|\bis)\s*[-−]?\d|[：:]\s*[-−]?\d+(?:\.\d+)?\s*\S{0,6}\s*$/m.test(text)) return "";
+  return 'the page asks for a value and your working never works it out. Put the numbers of the question in, one step a line, down to the value with its unit, and call mark_screen again with every item, the figure too.';
 }
