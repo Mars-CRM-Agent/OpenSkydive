@@ -83,7 +83,7 @@ public sealed class EchoCapture : IDisposable
             Set(props, PID_DMO_SOURCE_MODE, PROPVARIANT.Bool(true));
             if (DefaultIndexes() is int indexes) Set(props, PID_DEVICE_INDEXES, PROPVARIANT.I4(indexes));
 
-            var media = (IMediaObject)dsp;
+            var media = (IMediaObject)dsp!;
             var wf = new WAVEFORMATEX { wFormatTag = 1, nChannels = 1, nSamplesPerSec = SampleRate, wBitsPerSample = 16, nBlockAlign = 2, nAvgBytesPerSec = SampleRate * 2 };
             format = Marshal.AllocCoTaskMem(Marshal.SizeOf<WAVEFORMATEX>());
             Marshal.StructureToPtr(wf, format, false);
