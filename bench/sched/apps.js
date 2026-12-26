@@ -3,18 +3,21 @@
 // workbook its own window, read back by name). Both take input without the app in front. Names start with "sched-".
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
+import { leftovers, closeEach } from "../steer-done/leftovers.js";
 
 const osa = (s) => execFileSync("osascript", ["-e", s], { encoding: "utf8" }).trim();
 const ps = (script) => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `[Console]::OutputEncoding=[Text.Encoding]::UTF8;${script}`], { encoding: "utf8" }).trim();
 
+const made = leftovers("Script Editor", "com~apple~ScriptEditor2");
 const mac = {
   app: "Script Editor",
   open(dir, name, text) {
+    made.mark();
     writeFileSync(`${dir}/${name}.applescript`, text);
     execFileSync("open", ["-g", "-a", "Script Editor", `${dir}/${name}.applescript`]);
   },
   text(name) { try { return osa(`tell application "Script Editor" to get contents of document "${name}.applescript"`); } catch { return null; } },
-  close() { try { osa('tell application "Script Editor" to close (every document whose name starts with "sched-") saving no'); } catch {} },
+  close() { try { osa(closeEach("Script Editor", 'name starts with "sched-"')); } catch {} made.close(); },
 };
 
 // A take refuses to start while Excel shows a window it did not open (not ours), and quits the Excel it started.
