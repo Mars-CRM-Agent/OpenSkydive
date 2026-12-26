@@ -31,12 +31,26 @@ extension HUDModel {
         let shown = label.flatMap { $0.isEmpty || $0.hasPrefix("element ") ? nil : $0 }
         switch (shown, app.map(appName)) {
         case (nil, nil): return verb
-        case (nil, let app?): return String(ui: "\(verb) in \(app)")
+        case (nil, let app?): return tight(String(ui: "\(verb) in \(mark)"), app)
         case (let label?, nil) where action == "type": return String(ui: "Typing “\(label)”")
-        case (let label?, let app?) where action == "type": return String(ui: "Typing “\(label)” in \(app)")
+        case (let label?, let app?) where action == "type": return tight(String(ui: "Typing “\(label)” in \(mark)"), app)
         case (let label?, nil): return String(ui: "\(verb) “\(label)”")
-        case (let label?, let app?): return String(ui: "\(verb) “\(label)” in \(app)")
+        case (let label?, let app?): return tight(String(ui: "\(verb) “\(label)” in \(mark)"), app)
         }
+    }
+
+    /// The Chinese step strings put a space on each side of the app name, which suits "在 Word 中" but not "在 备忘录 中".
+    /// A space beside the app name goes when the name and the character beyond it are both Chinese (or Japanese);
+    /// the quoted text the user typed is never touched.
+    private static let mark = "\u{1}"
+    static func tight(_ marked: String, _ app: String) -> String {
+        guard let m = marked.range(of: mark) else { return marked }
+        let wide = { (c: Character?) in c?.unicodeScalars.first.map { (0x2E80...0x9FFF).contains($0.value) || (0xF900...0xFAFF).contains($0.value) } ?? false }
+        let head = String(marked[..<m.lowerBound]), tail = String(marked[m.upperBound...])
+        var h = head, t = tail
+        if h.last == " ", wide(app.first), wide(h.dropLast().last) { h.removeLast() }
+        if t.first == " ", wide(app.last), wide(t.dropFirst().first) { t.removeFirst() }
+        return h + app + t
     }
 
     private static var appNames: [String: String] = [:]

@@ -16,7 +16,7 @@ struct TaskList: View {
                     ForEach(v.rows) { TaskRow(item: $0, now: ctx.date) }
                     if v.more > 0 {
                         Text("+\(v.more) more running")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(TaskRow.dim)
                             .frame(maxWidth: .infinity)
                             .pill()
                     }
@@ -31,21 +31,24 @@ struct TaskList: View {
 struct TaskRow: View {
     let item: TaskBoard.Item
     let now: Date
+    // The command bar is always dark glass: fixed white inks, the same as Windows (BarInk.Secondary, 190/255; the line
+    // 220/255), keep the small words at 4.5:1 or more where .secondary measured lower (report osd-multitask-ui-confirm).
+    static let dim = Color.white.opacity(190.0 / 255), line = Color.white.opacity(220.0 / 255)
 
     var body: some View {
         let active = item.isActive(at: now)
         HStack(spacing: Pill.spacing) {
             Image(systemName: active ? "sparkle" : item.failed ? "xmark.circle" : "checkmark.circle")
-                .foregroundStyle(active ? Color.primary : Color.secondary)
+                .foregroundStyle(active ? Color.primary : Self.dim)
             Text(item.agent).lineLimit(1).fixedSize()
             Text(item.line)
                 .lineLimit(1).truncationMode(.tail)
-                .foregroundStyle(active ? Color.primary : Color.secondary)
+                .foregroundStyle(active ? Color.primary : Self.line)
                 .shimmer(active)
             Spacer(minLength: 0)
             // A quiet agent reads as done (direct MCP calls send no end event).
             Text(active ? Self.elapsed(from: item.started, to: now) : item.failed ? String(ui: "Failed") : String(ui: "Done"))
-                .monospacedDigit().foregroundStyle(.secondary)
+                .monospacedDigit().foregroundStyle(Self.dim)
         }
         .frame(maxWidth: Pill.width - 2 * Pill.inset)
         .pill()

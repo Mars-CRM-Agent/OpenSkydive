@@ -44,3 +44,23 @@ public sealed partial class HudModel
         return true;
     }
 }
+
+/// <summary>The failed row's mark: a circle with a cross, drawn like the done row's circle with a check
+/// (OutputCard.CreateCheckCircleGlyph), the same mark macOS shows (SF Symbol xmark.circle).</summary>
+static class FailedGlyph
+{
+    public static Microsoft.UI.Xaml.FrameworkElement Create(Windows.UI.Color ink)
+    {
+        var canvas = new Microsoft.UI.Xaml.Controls.Canvas { Width = 16, Height = 16, VerticalAlignment = Microsoft.UI.Xaml.VerticalAlignment.Center };
+        var brush = new Microsoft.UI.Xaml.Media.SolidColorBrush(ink);
+        canvas.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 15, Height = 15, Stroke = brush, StrokeThickness = 1.4 });
+        Microsoft.UI.Xaml.Shapes.Line Stroke(double x1, double y1, double x2, double y2) => new()
+        {
+            X1 = x1, Y1 = y1, X2 = x2, Y2 = y2, Stroke = brush, StrokeThickness = 1.5,
+            StrokeStartLineCap = Microsoft.UI.Xaml.Media.PenLineCap.Round, StrokeEndLineCap = Microsoft.UI.Xaml.Media.PenLineCap.Round,
+        };
+        canvas.Children.Add(Stroke(5.2, 5.2, 9.8, 9.8));
+        canvas.Children.Add(Stroke(9.8, 5.2, 5.2, 9.8));
+        return canvas;
+    }
+}

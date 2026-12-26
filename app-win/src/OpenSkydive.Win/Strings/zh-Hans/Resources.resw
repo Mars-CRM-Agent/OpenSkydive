@@ -354,8 +354,8 @@
   <data name="Word_streaming" xml:space="preserve"><value>流式</value></data>
   <data name="Preview_Task" xml:space="preserve"><value>打开计算器，计算 12 加 44</value></data>
   <data name="Preview_Clicking" xml:space="preserve"><value>在计算器中点按“+”</value></data>
-  <data name="Preview_SideTyping" xml:space="preserve"><value>在记事本中输入“牛奶、鸡蛋、燕麦”</value></data>
-  <data name="Preview_SideSave" xml:space="preserve"><value>在写字板中点按“保存”</value></data>
+  <data name="Preview_SideTyping" xml:space="preserve"><value>牛奶、鸡蛋、燕麦</value></data>
+  <data name="Preview_SideSave" xml:space="preserve"><value>保存</value></data>
   <data name="Preview_SideFailed" xml:space="preserve"><value>找不到要保存的文件</value></data>
   <data name="Preview_Steer" xml:space="preserve"><value>再加 7</value></data>
   <data name="Bar_VoicePill" xml:space="preserve"><value>{0}</value></data>

@@ -89,8 +89,8 @@ public sealed partial class HudModel
                 Phase = HudPhase.Running;
                 Activity = Loc.T("Preview_Clicking");
                 transcript.Add(Activity);
-                board.Step("planner:p@2", "Mars-2.0 Flare 2", Loc.T("Preview_SideTyping"));
-                board.Step("planner:p@3", "Mars-2.0 Flare 3", Loc.T("Preview_SideSave"));
+                board.Step("planner:p@2", "Mars-2.0 Flare 2", DescribeStep("type", "Excel", Loc.T("Preview_SideTyping")));
+                board.Step("planner:p@3", "Mars-2.0 Flare 3", DescribeStep("click", "Word", Loc.T("Preview_SideSave")));
                 board.End("planner:p@3", false, Loc.T("Preview_SideFailed"));
                 break;
             case "tasks":

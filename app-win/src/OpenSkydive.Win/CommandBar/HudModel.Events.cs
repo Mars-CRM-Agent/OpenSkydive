@@ -119,12 +119,29 @@ public sealed partial class HudModel
         return (shown, app) switch
         {
             (null, null) => verb,
-            (null, not null) => Loc.Format("Step_VerbInApp", verb, app),
+            (null, not null) => Tight(Loc.Format("Step_VerbInApp", verb, Mark), app),
             (not null, null) when action == "type" => Loc.Format("Step_Typing", shown),
-            (not null, not null) when action == "type" => Loc.Format("Step_TypingInApp", shown, app),
+            (not null, not null) when action == "type" => Tight(Loc.Format("Step_TypingInApp", shown, Mark), app),
             (not null, null) => Loc.Format("Step_VerbLabel", verb, shown),
-            (not null, not null) => Loc.Format("Step_VerbLabelInApp", verb, shown, app),
+            (not null, not null) => Tight(Loc.Format("Step_VerbLabelInApp", verb, shown, Mark), app),
         };
+    }
+
+    const string Mark = "\u0001";
+    /// <summary>The Chinese step strings put a space on each side of the app name, which suits "在 Word 中" but not
+    /// "在 记事本 中": a space beside the name goes when the name and the character beyond it are both Chinese (or Japanese).
+    /// The quoted text the user typed is never touched (as on macOS, HUDLabels.tight).</summary>
+    public static string Tight(string marked, string app)
+    {
+        static bool Wide(char c) => c is >= '\u2E80' and <= '\u9FFF' or >= '\uF900' and <= '\uFAFF';
+        var i = marked.IndexOf(Mark, StringComparison.Ordinal);
+        if (i < 0) return marked;
+        var s = marked.Remove(i, 1).Insert(i, app);
+        if (app.Length == 0) return s;
+        var end = i + app.Length;
+        if (end + 1 < s.Length && s[end] == ' ' && Wide(app[^1]) && Wide(s[end + 1])) s = s.Remove(end, 1);
+        if (i >= 2 && s[i - 1] == ' ' && Wide(app[0]) && Wide(s[i - 2])) s = s.Remove(i - 1, 1);
+        return s;
     }
 
     /// <summary>"double_click" -> "Double Click", the form the runtime word table is keyed by (as on macOS).</summary>

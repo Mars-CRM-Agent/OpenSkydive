@@ -354,8 +354,8 @@
   <data name="Word_streaming" xml:space="preserve"><value>串流</value></data>
   <data name="Preview_Task" xml:space="preserve"><value>打開計算機，計算 12 加 44</value></data>
   <data name="Preview_Clicking" xml:space="preserve"><value>在計算機中按一下「+」</value></data>
-  <data name="Preview_SideTyping" xml:space="preserve"><value>在記事本中輸入「牛奶、雞蛋、燕麥」</value></data>
-  <data name="Preview_SideSave" xml:space="preserve"><value>在 WordPad 中按一下「儲存」</value></data>
+  <data name="Preview_SideTyping" xml:space="preserve"><value>牛奶、雞蛋、燕麥</value></data>
+  <data name="Preview_SideSave" xml:space="preserve"><value>儲存</value></data>
   <data name="Preview_SideFailed" xml:space="preserve"><value>找不到要儲存的檔案</value></data>
   <data name="Preview_Steer" xml:space="preserve"><value>再加 7</value></data>
   <data name="Bar_VoicePill" xml:space="preserve"><value>{0}</value></data>

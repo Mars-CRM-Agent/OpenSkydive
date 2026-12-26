@@ -207,7 +207,7 @@ public sealed partial class HudView
         host.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         host.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var icon = active ? OutputCard.CreateSparkleGlyph() : item.Failed ? new FontIcon { Glyph = "\uE7BA", FontSize = 16, Foreground = new SolidColorBrush(Colors.White) } : OutputCard.CreateCheckCircleGlyph();
+        var icon = active ? OutputCard.CreateSparkleGlyph() : item.Failed ? FailedGlyph.Create(Colors.White) : OutputCard.CreateCheckCircleGlyph();
         var agent = new TextBlock
         {
             Text = item.Agent,

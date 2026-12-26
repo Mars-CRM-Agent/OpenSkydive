@@ -34,8 +34,8 @@ extension HUDModel {
     func previewSideTasks() {
         previewRunning()
         let agent = Self.launchValue("--preview-agent") ?? "Mars-2.0 Flare"
-        onStep?("planner:p@2", "\(agent) 2", nil, Self.describe(action: "type", app: "com.apple.Notes", label: "Milk, eggs, oats"))
-        onStep?("planner:p@3", "\(agent) 3", nil, Self.describe(action: "click", app: "com.apple.TextEdit", label: "Save"))
+        onStep?("planner:p@2", "\(agent) 2", nil, Self.describe(action: "type", app: "Excel", label: String(ui: "Milk, eggs, oats")))
+        onStep?("planner:p@3", "\(agent) 3", nil, Self.describe(action: "click", app: "Word", label: String(ui: "Save")))
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             self?.onSideEnded?("planner:p@3", false, String(ui: "Could not find the file to save"))
         }
