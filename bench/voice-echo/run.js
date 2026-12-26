@@ -6,7 +6,7 @@
 //   node bench/voice-echo/run.js --clips <dir> --out <dir> --app <OpenSkydive.app> --service <checkout> \
 //     [--engine mars|local:<model>] [--sets results,confirm,barge,repeat,asr] [--reps 10] [--volumes 0.25,0.6,1]
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { trials } from "./trials.js";
@@ -22,6 +22,9 @@ const sets = arg("sets", "results,confirm,barge,repeat,asr").split(",");
 const reps = Number(arg("reps", 10));
 const volumes = arg("volumes", "0.25,0.6,1").split(",").map(Number);
 const userGain = Number(arg("user-gain", 0));
+// A directory of <trial id>.wav cut from a Mac round's microphone (replay-cut.js): played into the PC's input in place
+// of the user's words, so the Windows capture meets a real room's echo; trials without a file are skipped.
+const replay = arg("replay") && resolve(arg("replay"));
 const ports = { service: Number(arg("service-port", 18960)), proxy: Number(arg("proxy-port", 18961)) };
 const host = await import(process.platform === "win32" ? "./host-win.js" : "./host-mac.js");
 const devices = host.preflight?.();
@@ -31,7 +34,7 @@ mkdirSync(out, { recursive: true });
 
 setTimeout(() => { console.error("run.js: time limit reached"); process.exit(3); }, Number(arg("limit-min", 40)) * 60000).unref();
 const children = [];
-process.on("exit", () => { for (const p of children) p.kill(); }); // a failure never leaves the service or proxy behind
+process.on("exit", () => { for (const p of children) p.kill(); host.restore?.(); }); // a failure never leaves the service or proxy behind
 function child(cmd, args, opts) { const p = spawn(cmd, args, { stdio: "inherit", ...opts }); children.push(p); return p; }
 async function up(url, ms = 30000) {
   for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(300)) { try { if ((await fetch(url)).ok) return; } catch { /* not yet */ } }
@@ -69,6 +72,8 @@ try {
   writeFileSync(join(out, "plan.json"), JSON.stringify({ engine, devices, sets, reps, volumes, userGain, service, app, plan }, null, 2));
   let volume = null;
   for (const t of plan) {
+    const seg = replay && join(replay, `${t.id}.wav`);
+    if (seg && !existsSync(seg)) continue;
     if (t.volume !== volume) {
       if (pid) { host.stopApp(pid); await sleep(1500); }
       volume = t.volume;
@@ -79,6 +84,11 @@ try {
     await alive(pid, t);
     await post("/__echo/mark", { trial: t.id, set: t.set, volume, line: t.line ?? null, user: t.user ?? null });
     const ms = t.line ? (await say(t.line)).ms : 0;
+    if (seg) {
+      await host.play(seg, speaker, 0); // the whole trial as the Mac heard it, settle included
+      await sleep(3000);
+      continue;
+    }
     if (t.user) {
       await sleep(Math.max(0, t.at(ms)));
       await host.play(userFile(t.user), speaker, userGain);
@@ -87,6 +97,7 @@ try {
   }
 } finally {
   if (pid) host.stopApp(pid);
+  host.restore?.();
   await post("/__echo/mark", { end: true }).catch(() => {});
   await stopRecording();
   for (const p of children) p.kill();

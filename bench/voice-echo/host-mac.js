@@ -25,9 +25,17 @@ export function inputIndex(name) {
   return Number(m[1]);
 }
 
-/** Plays a WAV on output device `index`, resolving when it ends. `gainDb` raises or lowers it. */
+/**
+ * Plays a WAV on output device `index`, resolving when it ends. `gainDb` raises or lowers it. An index of the form
+ * {host, device} plays on another Mac over ssh (play.js there, with the same clips directory under its home).
+ */
 export function play(file, index, gainDb = 0) {
   return new Promise((ok) => {
+    if (typeof index === "object") {
+      const rel = file.slice(file.indexOf("/osd-echo-bench/") + 1);
+      const p = spawn("ssh", [...SSH, index.host, `node osd-echo-bench/bench/play.js ${JSON.stringify(rel)} ${JSON.stringify(index.device)} ${gainDb}`], { stdio: "ignore" });
+      return p.on("exit", () => ok());
+    }
     const p = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-re", "-i", file, "-af", `volume=${gainDb}dB`, "-f", "audiotoolbox", "-audio_device_index", String(index), "-"], { stdio: "ignore" });
     p.on("exit", () => ok());
   });
@@ -64,17 +72,47 @@ export function pidsOf(app) {
   return String(r.stdout ?? "").split("\n").filter(Boolean).map(Number);
 }
 
-/** The second speaker for the user's words (ECHO_USER_SPEAKER, default the MacBook's own). */
-export const userSpeaker = () => outputIndex(process.env.ECHO_USER_SPEAKER || "MacBook Pro Speakers");
+// One shared ssh connection, so a remote clip starts within a few tens of ms.
+const SSH = ["-o", "ControlMaster=auto", "-o", "ControlPath=/tmp/echo-bench-%r@%h", "-o", "ControlPersist=900", "-o", "BatchMode=yes"];
+
+/**
+ * The second speaker for the user's words (ECHO_USER_SPEAKER, default the MacBook's own); "<ssh host>:<device>" plays
+ * on another Mac in the same room, for a Mac whose only speaker carries the computer's voice.
+ */
+export function userSpeaker() {
+  const spec = process.env.ECHO_USER_SPEAKER || "MacBook Pro Speakers";
+  const at = spec.indexOf(":");
+  if (at < 0) return outputIndex(spec);
+  const remote = { host: spec.slice(0, at), device: spec.slice(at + 1) };
+  execFileSync("ssh", [...SSH, remote.host, "true"]); // opens the shared connection; fails early when unreachable
+  return remote;
+}
 /** The microphone the app listens on, recorded for the record (ECHO_MIC, default the Studio Display's). */
 export const micIndex = () => inputIndex(process.env.ECHO_MIC || "Studio Display Microphone");
 
-/** The computer's voice must play on the default output and the app must listen on ECHO_MIC: refuse otherwise. */
+const SAS = ["/opt/homebrew/bin/SwitchAudioSource", "/usr/local/bin/SwitchAudioSource"].find((f) => { try { execFileSync(f, ["-c"]); return true; } catch { return false; } }) ?? "SwitchAudioSource";
+const current = (t) => { try { return execFileSync(SAS, ["-c", "-t", t]).toString().trim(); } catch { return "?"; } };
+let before = null;
+
+/**
+ * The computer's voice must play on the default output (ECHO_AI_SPEAKER) and the app must listen on ECHO_MIC.
+ * With ECHO_SET_DEFAULTS=1 they are set here and put back by restore(); otherwise a mismatch is refused.
+ */
 export function preflight() {
-  const now = (t) => { try { return execFileSync("SwitchAudioSource", ["-c", "-t", t]).toString().trim(); } catch { return "?"; } };
   const want = { output: process.env.ECHO_AI_SPEAKER || "Studio Display Speakers", input: process.env.ECHO_MIC || "Studio Display Microphone" };
-  for (const t of ["output", "input"]) if (now(t) !== want[t]) throw new Error(`default ${t} is "${now(t)}", the bench needs "${want[t]}"`);
-  return want;
+  if (process.env.ECHO_SET_DEFAULTS === "1") {
+    before = { output: current("output"), input: current("input") };
+    for (const t of ["output", "input"]) execFileSync(SAS, ["-t", t, "-s", want[t]]);
+  }
+  for (const t of ["output", "input"]) if (current(t) !== want[t]) throw new Error(`default ${t} is "${current(t)}", the bench needs "${want[t]}"`);
+  return { ...want, userSpeaker: process.env.ECHO_USER_SPEAKER || "MacBook Pro Speakers" };
+}
+
+/** Puts back the default devices preflight() changed. */
+export function restore() {
+  if (!before) return;
+  for (const t of ["output", "input"]) try { execFileSync(SAS, ["-t", t, "-s", before[t]]); } catch { /* left as is */ }
+  before = null;
 }
 
 export function isRunning(pid) { try { process.kill(pid, 0); return true; } catch { return false; } }

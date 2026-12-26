@@ -40,12 +40,35 @@ export async function play(file, device, gainDb = 0) {
 export const micIndex = () => null;
 export const record = () => async () => {};
 
-/** Another running copy would take the launch (single instance): refuse, never close someone else's. */
+const roomPs = (...a) => execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(here, "room-win.ps1"), ...a]).toString().trim();
+let room = null, inputBefore = null;
+
+/**
+ * Another running copy would take the launch (single instance): refuse, never close someone else's.
+ * ECHO_ROOM on a PC with no room (room-win.ps1): "<delay ms>,<echo dB>,<reverb>,<wobble ms>,<clip>" makes CABLE Output
+ * the default input and runs the simulated room; "replay" only switches the input (run.js --replay plays a Mac's
+ * microphone into the cable). restore() stops the room and puts the input back.
+ */
 export function preflight() {
   const out = execFileSync("powershell", ["-NoProfile", "-Command", "(Get-Process OpenSkydive -ErrorAction SilentlyContinue | ForEach-Object { $_.Path }) -join ';'"]).toString().trim();
   if (out) throw new Error(`OpenSkydive is already running (${out}): the bench needs the only copy`);
   if (!userSpeaker()) throw new Error("set ECHO_USER_SPEAKER to part of the second output device's name");
-  return { userSpeaker: userSpeaker(), output: "default" };
+  const spec = process.env.ECHO_ROOM;
+  if (spec) {
+    inputBefore = roomPs("-Mode", "defaults").split(/\r?\n/)[1];
+    roomPs("-Mode", "set-input");
+    if (spec !== "replay") {
+      const [delay, db, reverb, wobble, clip] = spec.split(",").map(Number);
+      room = spawn("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(here, "room-win.ps1"), "-Mode", "run", "-DelayMs", String(delay), "-EchoDb", String(db), "-Reverb", String(reverb ?? 0.3), "-WobbleMs", String(wobble || 0), "-Clip", String(clip || 0)], { stdio: ["pipe", "inherit", "inherit"] });
+    }
+  }
+  return { userSpeaker: userSpeaker(), output: "default", room: spec ?? null, inputBefore };
+}
+
+/** Stops the simulated room and puts the default input back. */
+export function restore() {
+  if (room) { room.stdin.end(); room = null; }
+  if (inputBefore) { try { roomPs("-Mode", "set-input", "-Id", inputBefore); } catch { /* left as is */ } inputBefore = null; }
 }
 
 /** Starts the app in voice mode; `prefs` go into its own app-settings.json under env.OPENSKYDIVE_LOG_DIR. */
