@@ -155,6 +155,14 @@ export default {
   instruction: `Create a shortcut named '${NAME}' that shows the text Hello.`,
   async setup() {
     saveState(ID, { running: await isRunning(APP), maxPk: await maxPk() });
+    // Every tool starts on the library window. Shortcuts started in the background (the live queue's
+    // --app) has none, and a background open does not make one (MBP, 2026-12-26): open it in front then.
+    const hasWindow = () => SE("count windows").then((n) => Number(n) > 0).catch(() => false);
+    await sh("open", ["-g", "-b", APP]).catch(() => {});
+    if (!(await until(hasWindow, 4000, 300))) {
+      await sh("open", ["-b", APP]).catch(() => {});
+      await until(hasWindow, 8000, 300);
+    }
   },
   async readback() {
     const list = await live();
