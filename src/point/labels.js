@@ -286,7 +286,7 @@ function textAside(hits, gp, gt, texts, { area, fits, m, box: fb }) {
       const ok = ways.find(([dx, dy]) => {
         const b = { x0: r.x0 + dx, y0: r.y0 + dy, x1: r.x1 + dx, y1: r.y1 + dy };
         if (area && (b.x0 < area.x0 || b.y0 < area.y0 || b.x1 > area.x1 || b.y1 > area.y1)) return false;
-        if (!fits(b, r)) return false;
+        if (!fits(b, r) || fits.covers?.({ ...s, x: s.x + dx, y: s.y + dy }, o)) return false;
         const q = pad(b, s.size * 0.3);
         return !gp.some((p) => pathHits(p, q)) && !gt.some((t) => meets(q, inkBox(t))) && !rest.some((t) => meets(q, inkBox(t)));
       });

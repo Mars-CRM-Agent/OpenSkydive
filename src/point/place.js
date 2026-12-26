@@ -2,7 +2,7 @@
 // estimate on a page picture never costs another model turn: an underline drops into the gap under its line of
 // print, and a text block that still covers print after the small nudge (check.js nudgeTexts) moves whole into
 // the nearest empty area that holds it. Overlaps between the planner's own items are only reported.
-import { LIMIT, bgAt, inkShare, printShare } from "./check.js";
+import { LIMIT, bgAt, inkShare, isNote, printShare } from "./check.js";
 import { textCorners, textWidth } from "./board.js";
 import { questionBlanks, withoutPrintedStrokes } from "./place-question.js";
 
@@ -57,6 +57,8 @@ export function blanksOf(look) {
   // Only the front window's blanks: a rule in another app's window beside it took question 1's answer (Mac m23,
   // 2026-12-25: a Chrome page behind Safari).
   const inWin = (b) => !(w?.width > 0) || ((b.x0 + b.x1) / 2 >= w.x && (b.x0 + b.x1) / 2 <= w.x + w.width && b.y >= w.y);
+  // The lower edge of a button on the command bar is a thin line too: question 1's answer went to it (Windows, 2026-12-26).
+  const onBar = (b) => (look.own ?? []).some(([x0, y0, x1, y1]) => (b.x0 + b.x1) / 2 > x0 && (b.x0 + b.x1) / 2 < x1 && b.y > y0 && b.y < y1);
   // A rule lying on a cell edge can read in one row for part of its length and in the next row for the rest: the two
   // pieces end to end at nearly one height are one blank (Mac m23, 2026-12-25: "-4" took the right half of question
   // 4's first blank).
@@ -67,7 +69,7 @@ export function blanksOf(look) {
     q.y = (q.y * (q.e - q.c) + p.y * (p.e - p.c)) / n; q.x0 = Math.min(q.x0, p.x0); q.x1 = Math.max(q.x1, p.x1); q.c = Math.min(q.c, p.c); q.e = Math.max(q.e, p.e);
     out.splice(i, 1);
   }
-  return out.filter((b) => b.e - b.c >= 3).map(({ r, c, e, ...b }) => b).filter(inWin);
+  return out.filter((b) => b.e - b.c >= 3).map(({ r, c, e, ...b }) => b).filter((b) => inWin(b) && !onBar(b));
 }
 
 /**
@@ -80,6 +82,8 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
   const blanks = withoutPrintedStrokes(blanksOf(look), lines, look), k = look?.dpi ?? 1, out = [], used = new Set();
   if (!blanks.length) return out;
   const asked = questionBlanks(items, lines, blanks, look), owned = new Set(asked.values());
+  const dark = (x, y) => parseInt(bgAt(look, x, y).slice(1, 3), 16) < 110, up = ((look.grid.cell * look.display.width) / look.image.width) * 1.2;
+  const paper = blanks.map((l) => dark((l.x0 + l.x1) / 2, l.y - up));
   // A figure's own labels (a point's letter, an angle's degrees, anything on or next to a drawn shape) are not answers.
   const pad = 24 * k, figure = boxes.filter((x) => !["text", "circle", "underline"].includes(x.kind));
   const onFigure = (b) => figure.some((f) => b.x < f.x + f.w + pad && b.x + b.w > f.x - pad && b.y < f.y + f.h + pad && b.y + b.h > f.y - pad);
@@ -93,11 +97,15 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
   for (const b of boxes.filter((x) => x.kind === "text")) {
     const t = texts.find((x) => x.item === b.item);
     if (!t || t.lines.length !== 1 || /^\s*[A-Za-z]'?\s*$/.test(t.lines[0]) || onFigure(b)) continue;
-    // Answers go on the paper; a line written on a dark empty area beside it is working, not an answer.
-    if (parseInt(bgAt(look, t.x + 2 * k, t.y + t.size * 0.6).slice(1, 3), 16) < 110) continue;
+    // Answers go on the paper their blank is on; a line written on a dark empty area beside a light page is working, not an
+    // answer. A dark page is paper too: its answers stood under the lines (macOS, 2026-12-26).
+    const ground = dark(t.x + 2 * k, t.y + t.size * 0.6);
     // The question's own blank wins wherever the planner wrote (questionBlanks ties it by number, not by place).
     const own = asked.get(b.item) ?? listed.get(b.item);
-    let best = own !== undefined && !used.has(own) ? { i: own, l: blanks[own] } : null;
+    // A note about the page is no answer: it went onto the lower edge of a coloured square as if that were a blank
+    // (Windows, 2026-12-25).
+    if (own === undefined && items[b.item]?.note) continue;
+    let best = own !== undefined && !used.has(own) && paper[own] === ground ? { i: own, l: blanks[own] } : null;
     if (!best) blanks.forEach((l, i) => {
       // Near the block, anywhere to its left on the same printed line (an answer the planner put in the margin), or
       // on the printed line just above it when the block sits under that blank (it slid one line down).
@@ -105,7 +113,7 @@ export function seatOnBlanks(look, texts, boxes, items = [], lines = null) {
       // ... or on the printed line just below, under the block, when it was written one line too high.
       const below = l.y > b.y + b.h + 24 * k && l.y <= b.y + b.h * 2.8 && l.x0 < b.x + b.w && l.x1 > b.x;
       // Another question's blank is never taken (Windows v17, 2026-12-25: five answers each one question down).
-      if (used.has(i) || owned.has(i) || (l.y < b.y - 6 * k && !above) || (l.y > b.y + b.h + 24 * k && !below) || l.x0 > b.x + b.w + 60 * k) return;
+      if (used.has(i) || owned.has(i) || paper[i] !== ground || (l.y < b.y - 6 * k && !above) || (l.y > b.y + b.h + 24 * k && !below) || l.x0 > b.x + b.w + 60 * k) return;
       // Its line runs through the block's lower part, whatever its size; for a block in the margin right of the blank,
       // anywhere from a little above the block to just under it (a margin list is spaced its own way).
       const right = l.x1 <= b.x + 4 * k;
@@ -176,7 +184,7 @@ export function relocateTexts(look, texts, boxes, { limit = LIMIT } = {}) {
     const pad = 8 * (look.dpi ?? 1);
     let best = null;
     for (const a of areas) {
-      if (a.w < b.w + 2 * pad || a.h < b.h + 2 * pad) continue;
+      if (a.w < b.w + 2 * pad || a.h < b.h + 2 * pad || (t0.off && meet(a, t0.off))) continue; // never on the thing it is about (shape-box.js)
       // The spot in the area nearest the block, below anything already moved there.
       const below = taken.filter((t) => t.area === a).reduce((m, t) => Math.max(m, t.bottom), a.y + pad);
       const x = Math.min(Math.max(b.x, a.x + pad), a.x + a.w - b.w - pad), y = Math.min(Math.max(b.y, below), a.y + a.h - b.h - pad);
@@ -197,7 +205,8 @@ export function relocateTexts(look, texts, boxes, { limit = LIMIT } = {}) {
 const meet = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
 /** "item 3 (text) overlaps item 5 (axes)": a text block more than a fifth covered by another text block or by axes (shapes
- * hold their own labels, so only those two count). */
+ * hold their own labels, so only those two count). A graph's own formula lies inside its axes' box by nature, and labels.js
+ * keeps it off their strokes: named here, every graph with one was asked for twice (macOS, 2026-12-26). */
 export function selfOverlaps(boxes, paths = [], texts = []) {
   const out = [];
   // A drawn line or curve through a block of text (a graph's line across the working): test the strokes themselves,
@@ -214,7 +223,7 @@ export function selfOverlaps(boxes, paths = [], texts = []) {
   }
   for (const t of boxes.filter((b) => b.kind === "text" && b.w * b.h > 0)) {
     for (const o of boxes.filter((b) => b.kind === "text" || b.kind === "axes")) {
-      if (o.item === t.item || meet(t, o) / (t.w * t.h) <= 0.2) continue;
+      if (o.item === t.item || meet(t, o) / (t.w * t.h) <= 0.2 || (o.kind === "axes" && texts.some((x) => x.item === t.item && x.label))) continue;
       out.push(`item ${t.item + 1} (text) overlaps item ${o.item + 1} (${o.kind})`);
       break;
     }
@@ -236,6 +245,7 @@ export function fitToAreas(look, texts, boxes) {
     const t = texts.find((x) => x.item === b.item);
     const a = t && !t.seated && areas.find((r) => b.x >= r.x - pad && b.x < r.x + r.w && b.y >= r.y - pad && b.y < r.y + r.h);
     if (!a || b.x + b.w <= a.x + a.w - pad) continue;
+    if (isNote(t) || t.note) { out.over.push(b.item + 1); continue; } // a sentence is broken into lines, a note for a mark moves: neither is set smaller (place-note.js)
     const k = Math.max(0.75, (a.x + a.w - pad - b.x) / b.w);
     t.size = Math.round(t.size * k * 10) / 10; b.w *= k; b.h *= k;
     (b.x + b.w <= a.x + a.w - pad + 1 ? out.fitted : out.over).push(b.item + 1);

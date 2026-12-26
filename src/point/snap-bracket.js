@@ -13,7 +13,7 @@ export function charsOf(line) {
 /** The middle of the empty bracket pair nearest (x, y) within `reach` picture pixels: {x, y, h}, or null. */
 export function emptyBrackets(lines, x, y, reach) {
   let best = null;
-  const take = (mx, my, h) => { const d = Math.hypot(mx - x, my - y); if (d <= reach && (!best || d < best.d)) best = { x: mx, y: my, h, d }; };
+  const take = (mx, my, h, room = null) => { const d = Math.hypot(mx - x, my - y); if (d <= reach && (!best || d < best.d)) best = { x: mx, y: my, h, d, ...(room && { room }) }; };
   for (const line of lines) {
     // A pair read as one piece with its inside ("（）" 57 px wide, or "是（　）"): characters before it are about as
     // wide as the line is high, the brackets themselves about half that.
@@ -22,7 +22,7 @@ export function emptyBrackets(lines, x, y, reach) {
       if (!m) continue;
       const cs = [...text], at = [...text.slice(0, m.index)].length, after = cs.length - at - [...m[0]].length, cw = Math.min(t[4], t[3] / cs.length);
       const x0 = t[1] + at * cw, x1 = t[1] + t[3] - after * cw;
-      if (x1 - x0 - cw >= t[4] * 0.8) take((x0 + x1) / 2, t[2] + t[4] / 2, t[4]);
+      if (x1 - x0 - cw >= t[4] * 0.8) take((x0 + x1) / 2, t[2] + t[4] / 2, t[4], x1 - x0);
     }
   }
   for (const line of lines) {
@@ -37,7 +37,7 @@ export function emptyBrackets(lines, x, y, reach) {
       if (!/[(（]/.test(cs[k].ch) || !/[)）]/.test(cs[k + 1].ch)) continue;
       const a = cs[k], b = cs[k + 1], mx = (a.x + a.w + b.x) / 2, my = a.y + a.h / 2;
       if (b.x - (a.x + a.w) < a.h * 0.8) continue; // no room for an answer between them
-      take(mx, my, a.h);
+      take(mx, my, a.h, b.x + b.w - a.x);
     }
   }
   return best;
@@ -65,8 +65,9 @@ export function gridBrackets(grid, x, y, reach) {
       let k = e;
       while (k < cols && k < e + 4 && !at(r, k)) k++;
       if (k < e + 4) continue;
+      // Paper is light, or the same dark tone in the gap and after the brackets (a page in dark mode).
       let paper = true;
-      for (let c = a + 1; c < b; c++) paper = paper && lum[r * cols + c] > 150;
+      for (let c = a + 1; c < b; c++) paper = paper && (lum[r * cols + c] > 150 || (e < cols && Math.abs(lum[r * cols + c] - lum[r * cols + e]) < 12));
       if (!paper) continue;
       // Its middle from the closing bracket's own ink over the rows it spans, finer than a cell (the audit took a "B"
       // under the brackets for one in them).
@@ -84,6 +85,18 @@ export function gridBrackets(grid, x, y, reach) {
 }
 
 /**
+ * The spot for an answer near (x, y): the pair the words give, then its own ink, finer than a line's height. A wide pair,
+ * "是（　　）", has a gap before its opening bracket too, which the ink alone read as the pair: "B" stood outside it, left
+ * of the bracket, in every take (macOS, 2026-12-26). Ink counts only inside the pair that was read.
+ * read: which pairs count; y0, near: where to look for ink, and how far, when no pair was read.
+ */
+export function bracketSpot(lines, grid, x, y, reach, { read = (b) => b, y0 = y, near = reach } = {}) {
+  const ob = read(lines ? emptyBrackets(lines, x, y, reach) : null);
+  const gb = grid ? gridBrackets(grid, ob?.x ?? x, ob?.y ?? y0, ob ? Math.max(40, ob.h * 1.5) : near) : null;
+  return { ob, gb: gb && ob?.room && Math.abs(gb.x - ob.x) > ob.room * 0.3 ? null : gb };
+}
+
+/**
  * A choice the planner circled but whose letter it never wrote: the letter goes into the empty brackets of the question
  * just above (Mac m23, 2026-12-25: option B circled, "( )" of question 2 left empty). Items in, items out; nothing
  * changes when a letter text is already there or no empty brackets lie within a few lines above the circle.
@@ -95,10 +108,7 @@ export function letterForCircles(items, lines, grid, { toItem, toItemY, fromItem
     const m = it.type === "circle" && Number.isFinite(it.x) && Number.isFinite(it.y) && /^\s*[(（]?([A-H])[.．、)）]?\s*$/.exec(String(it.text ?? ""));
     if (!m || letters.has(m[1])) continue;
     const cx = fromItem(it.x), cy = fromItemY(it.y), up = (b) => b && b.y < cy - 4 && cy - b.y <= 160;
-    let at = lines ? emptyBrackets(lines, cx, cy, 260) : null;
-    at = up(at) ? at : null;
-    const gb = grid ? gridBrackets(grid, at?.x ?? cx, at?.y ?? cy - 30, at ? Math.max(40, at.h * 1.5) : 200) : null;
-    at = up(gb) ? gb : at;
+    const { ob, gb } = bracketSpot(lines, grid, cx, cy, 260, { read: (b) => (up(b) ? b : null), y0: cy - 30, near: 200 }), at = up(gb) ? gb : ob;
     if (!at) continue;
     const z = Math.min(fromItem(16), at.h * 1.15, at.w ? at.w / 0.8 : Infinity);
     extra.push({ type: "text", text: m[1], color: "blue", size: toItem(z), x: toItem(at.x - z * 0.34), y: toItemY(at.y - z * 0.6), fixed: true, added: "letter" });
