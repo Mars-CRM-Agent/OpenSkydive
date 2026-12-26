@@ -86,17 +86,17 @@ internal static class RelayParts
     public static UIElement TestNote(RelayTest t, string model)
     {
         var s = new StackPanel { Spacing = 3 };
-        void Line(string? text, Color color, int lines = 3)
+        void Line(string? text, Color color, int lines = 3, bool selectable = false)
         {
             if (string.IsNullOrEmpty(text)) return;
-            s.Children.Add(new TextBlock { Text = text, FontSize = 11, Foreground = new SolidColorBrush(color), TextWrapping = TextWrapping.Wrap, MaxLines = lines });
+            s.Children.Add(new TextBlock { Text = text, FontSize = 11, Foreground = new SolidColorBrush(color), TextWrapping = TextWrapping.Wrap, MaxLines = lines, IsTextSelectionEnabled = selectable });
         }
         // What is wrong and what to do, in the app's language; the server's own reply stays as detail.
         var worded = t.Reason is { } r && Reasons.Contains(r) ? Loc.T("Relay_Fail_" + r) : null;
         if (worded is not null)
         {
             Line(worded, WindowChrome.StatusRed);
-            Line(t.Error, WindowChrome.TextSecondary, 2);
+            Line(t.Error, WindowChrome.TextSecondary, 2, selectable: true);
         }
         else
         {
