@@ -51,6 +51,9 @@ const win = {
     } catch {}
     // A Word the run started itself (open_app) may be a second instance COM does not reach: it would make the next take refuse.
     try { ps(`Start-Sleep 2; Get-Process WINWORD -ErrorAction SilentlyContinue|?{$_.StartTime -gt (Get-Date '${START}')}|Stop-Process -Force`); } catch {}
+    // A run that double-clicks a .docx in File Explorer gets Windows' "choose an app" dialog (OpenWith.exe) when .docx
+    // has no saved default app; left open it covers the next user of the desktop. Close only those born in this take.
+    try { ps(`Get-Process OpenWith -ErrorAction SilentlyContinue|?{$_.StartTime -gt (Get-Date '${START}')}|Stop-Process -Force`); } catch {}
   },
 };
 
