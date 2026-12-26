@@ -334,6 +334,7 @@
   <data name="Word_RightClick" xml:space="preserve"><value>右鍵按一下</value></data>
   <data name="Word_Type" xml:space="preserve"><value>輸入</value></data>
   <data name="Word_Key" xml:space="preserve"><value>按鍵</value></data>
+  <data name="Word_Starting" xml:space="preserve"><value>開始</value></data>
   <data name="Word_PressKey" xml:space="preserve"><value>按鍵</value></data>
   <data name="Word_Scroll" xml:space="preserve"><value>捲動</value></data>
   <data name="Word_Drag" xml:space="preserve"><value>拖移</value></data>
