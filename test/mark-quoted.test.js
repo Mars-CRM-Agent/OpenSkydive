@@ -58,15 +58,16 @@ test("the sentence named, sent as words of its own, is the mark; a box drawn as 
 });
 
 // 1280x720: chat rows, and on the left a filled square whose lower edge reads like a blank.
-const png = (rows = CHAT) => {
+const png = (rows = CHAT, dots = []) => {
   const width = 1280, height = 720, data = Buffer.alloc(width * height * 4, 245), set = (x, y, c) => { const i = (y * width + x) * 4; [data[i], data[i + 1], data[i + 2]] = c; };
   for (let y = 250; y < 288; y++) for (let x = 20; x < 58; x++) set(x, y, [100, 100, 205]);
   for (const [t, x0, y0] of rows) for (let y = y0; y < y0 + 18; y++) for (let x = x0; x < x0 + t.length * 16; x++) if ((x * 3 + y) % 7 < 3) set(x, y, [20, 20, 20]);
+  for (const [x0, y0] of dots) for (let y = y0; y < y0 + 5; y++) for (let x = x0; x < x0 + 5; x++) set(x, y, [20, 20, 20]);
   return encodePng({ width, height, data });
 };
-const taken = (rows) => async () => ({ display: { x: 0, y: 0, width: 1280, height: 720 }, dpi: 1, window: { id: 5, pid: 9, owner: "Chat", title: "", x: 0, y: 0, width: 1280, height: 700 }, png: png(rows) });
-const draw = async (items, said, rows = CHAT) => {
-  const take = taken(rows), { look } = await readLook({ take, ocr: async () => rows.map(([t, x, y]) => spread(t, x, y)) }), events = [];
+const taken = (rows, dots) => async () => ({ display: { x: 0, y: 0, width: 1280, height: 720 }, dpi: 1, window: { id: 5, pid: 9, owner: "Chat", title: "", x: 0, y: 0, width: 1280, height: 700 }, png: png(rows, dots) });
+const draw = async (items, said, rows = CHAT, dots) => {
+  const take = taken(rows, dots), { look } = await readLook({ take, ocr: async () => rows.map(([t, x, y]) => spread(t, x, y)) }), events = [];
   look.words();
   await markScreen({ args: { items }, emit: (e) => events.push(e), take, picture: { kind: "look", look }, state: { refused: 0, fixes: 0, said } });
   return events[0]?.board;
@@ -166,4 +167,23 @@ test("the label of the only mark is a note, off the print like one", () => {
   const items = quotedItems([arrow], { said, lines });
   assert.deepEqual([items[0].label, items[1]], [undefined, { type: "text", text: "这里要注意", free: true, beside: 0, note: true, color: "red" }]);
   assert.equal(quotedItems([arrow, { ...arrow, text: "每个人带两份午饭" }], { said, lines }).length, 2, "two marks keep their own labels");
+});
+
+test("the printed words sent back alone are marked the way the request says", () => {
+  const on = (said, items = [{ text: "记得带水壶" }]) => quotedItems(items, { said, lines })[0], line = "在屏幕上给记得带水壶这句话下面画一条线";
+  assert.deepEqual([on(line).type, on(line).text], ["underline", "记得带水壶，中午不下山"]);
+  assert.equal(on("在屏幕上把记得带水壶框出来").type, "rect");
+  assert.equal(on("在屏幕上把记得带水壶标出来").type, "rect", "no way named");
+  // Words to write as well: the note is the planner's to give.
+  assert.notEqual(on("在屏幕上给记得带水壶画一条线，并写上几个字").type, "underline");
+});
+
+test("a note that touches its line's full stop moves off it; a colour hard to see on the page stays by its mark", async () => {
+  const page = [["先把椅子倒过来放在毯子上", 280, 100], ["旧胶水要先刮干净", 280, 130], ["涂胶以后用夹子固定一夜", 280, 160]], said = "在屏幕上给旧胶水要先刮干净那句话旁边标注几个字，这里要注意。", end = 280 + 8 * 16;
+  const at = async (text, rest = {}) => (await draw([{ type: "underline", text: "旧胶水要先刮干净" }, { type: "text", text, ...rest }], said, page, [[end + 4, 142]])).texts[0];
+  const touching = await at("这里要注意", { x: end + 5, y: 131 }), clear = await at("这里要注意", { x: end + 24, y: 131 });
+  assert.ok(touching.x >= end + 9 && touching.x < end + 32 && touching.y === 131, JSON.stringify([touching.x, touching.y]));
+  assert.equal(clear.x, end + 24, "one that touches nothing stands");
+  const orange = await at("这里要注意", { color: "orange" });
+  assert.ok(orange.x < end + 100 && Math.abs(orange.y - 130) < 12, JSON.stringify([orange.x, orange.y]));
 });

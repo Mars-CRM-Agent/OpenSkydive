@@ -146,3 +146,14 @@ test("lines too wide for the room are joined to sentences before they are broken
   assert.deepEqual(wrapLines(lines, 16, 400), lines, "lines that fit stay as they were written");
   assert.equal(wrapLines(["old glue keeps the new", "glue from holding"], 16, 120).join(" "), "old glue keeps the new glue from holding");
 });
+
+test("the pen's strokes given to an item are drawn, not sent back", () => {
+  const box = [[179, 252], [441, 252], [441, 292], [179, 292], [179, 252]], one = (raw) => { const r = tidyItems({ items: [raw] }); assert.deepEqual(r.problems, []); return r.items; };
+  assert.deepEqual(one({ strokes: [box], color: "red" }), [{ type: "polyline", points: box, color: "red" }]);
+  assert.deepEqual(one({ strokes: box.map(([x, y]) => ({ x, y })) })[0].points, box, "one stroke not wrapped in a list");
+  const sides = one({ strokes: [[box[0], box[1]], [box[1], box[2]], [box[2], box[3]], [box[3], box[4]]], type: "polyline" });
+  assert.deepEqual(sides.map((it) => [it.type, it.x, it.y, it.w, it.h]), [["rect", 179, 252, 262, 40]]);
+  const line = one({ x: 211, y: 213, type: "freehand", shape: "underline", strokes: [[[211, 213], [361, 213]]] })[0];
+  assert.deepEqual([line.type, line.from, line.to], ["underline", [211, 213], [361, 213]]);
+  assert.equal(tidyItems({ items: [{ strokes: [] }] }).problems.length, 1, "strokes with nothing in them are still named");
+});

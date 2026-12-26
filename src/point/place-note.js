@@ -92,6 +92,20 @@ const FAR = 120; // points from its mark at which words no longer read as belong
 // How far a box is from a mark and the printed line it is on: the end of a long marked line is beside the mark.
 const fromLine = (b, by, own) => Math.min(...[by, ...own].map((r) => gap(b, r)));
 
+const LOST = 1.6; // contrast under which a colour is as good as gone: orange on light grey (1.9) went off the window for it (macOS, 2026-12-26)
+
+// A note that only touches the print beside it (a line's full stop) moves the few points off it, along its line.
+function slide(look, t, b, others, area, k) {
+  if (!t.note || printShare(look, b, t) < 0.02) return false;
+  for (let d = 4; d <= 24; d += 4) for (const dx of [d * k, -d * k]) {
+    const to = { ...b, x: b.x + dx };
+    if (printShare(look, to, t) > 0 || others.some((o) => gap(to, o) === 0) || (area && (to.x < area.x0 || to.x + to.w > area.x1))) continue;
+    t.x = r1(t.x + dx); b.x += dx;
+    return true;
+  }
+  return false;
+}
+
 /**
  * Places the texts that need it. items: the built items (free: no place of its own; beside: the item it explains);
  * over: item numbers that ran out of their area (fitToAreas). area: the window {x0, y0, x1, y1}, kept to when it has
@@ -111,9 +125,9 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     // Written on free paper, but far past the end of the one marked line (macOS, 2026-12-26), or level with another line and
     // read as a word on that one (Windows, 2026-12-26): nearer if there is room.
     const stray = !must && only != null && by !== b && astray(b, rows, line), loose = stray || (!must && only != null && by !== b && fromLine(b, by, line.own) > FAR * k);
-    if (!must && !loose) continue;
     const others = [...paths.filter((p) => p.item !== t.item).map(strokeBox), ...texts.filter((o) => o !== t && !(items[o.item]?.free && !out.placed.includes(o.item + 1))).map((o) => bounds(textCorners(o))),
       ...(t.off ? [t.off] : []), ...(look.own ?? []).map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
+    if (!must && !loose) { slide(look, t, b, others, area, k); continue; }
     const grid = takenGrid(look, others);
     let best = null;
     for (const f of [1, 0.9, 0.8]) {
@@ -129,7 +143,7 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
         const x = Math.min(Math.max(by.x, a.x + pad), a.x + a.w - w - pad), y = Math.min(Math.max(line.y0, a.y + pad), a.y + a.h - h - pad), box = { x, y, w, h };
         // Near its mark, in the window, not as a column of single words, and not where its colour is lost (white working
         // stays beside the page, never on it).
-        const cost = apart(box, by, rows, line, k) + (contrast(t.color, bgAt(look, x + w / 2, y + h / 2)) < 2 ? 2000 * k : 0) + (across(look, box) ? 200 * k : 0) + (inside ? 0 : 400 * k) + Math.max(0, lines.length - 6) * size;
+        const cost = apart(box, by, rows, line, k) + (contrast(t.color, bgAt(look, x + w / 2, y + h / 2)) < LOST ? 2000 * k : 0) + (across(look, box) ? 200 * k : 0) + (inside ? 0 : 400 * k) + Math.max(0, lines.length - 6) * size;
         if (!best || cost < best.cost) best = { cost, x, y, w, h, size, lines };
       }
       if (best) break;

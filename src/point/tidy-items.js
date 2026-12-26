@@ -38,6 +38,19 @@ function placed(it) {
   return text ? { ...it, text, x: Number(m[1]), y: Number(m[2]) } : it;
 }
 
+/**
+ * strokes, the pen's own argument, given to an item: each stroke is an item of its own. Refused, a box round a message took
+ * three calls (macOS, 2026-12-26). A line or a box named beside it (type "freehand", shape "underline") is what is drawn.
+ */
+function penItems(raw) {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.strokes) || raw.points != null) return [raw];
+  const { strokes, x, y, ...rest } = raw, spot = (p) => (fin(p?.x) && fin(p?.y) ? [p.x, p.y] : p);
+  const all = (strokes.every((p) => pair(spot(p))) ? [strokes] : strokes).map((s) => (Array.isArray(s) ? s : s?.points ?? []).map(spot)).filter((s) => s.length > 1 && s.every(pair));
+  if (!all.length) return [raw];
+  const named = [raw.type, raw.shape, raw.kind].map(kindOf).find((k) => ["underline", "line", "arrow", "rect"].includes(k));
+  return all.map((points) => ({ ...rest, type: (all.length === 1 && named) || "polyline", points }));
+}
+
 /** The kind of an item that names none, by what it gives; null when nothing says. */
 function guess(it) {
   if (it.text != null) return pair(it.from) && pair(it.to) ? "line" : null; // other text without a type stays text (board.js), or a choice's circle (board-mark.js)
@@ -120,7 +133,7 @@ const words = (v) => (typeof v === "string" ? v.trim() : "");
  */
 export function tidyItems(args, { said = "" } = {}) {
   const problems = [], items = [], notes = [];
-  const list = flatItems(Array.isArray(args?.items) ? args.items : []);
+  const list = flatItems(Array.isArray(args?.items) ? args.items : []).flatMap(penItems);
   list.forEach((raw, i) => {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return problems.push(`item ${i + 1} is not an object`);
     let it = placed(plain(raw));

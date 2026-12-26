@@ -108,6 +108,12 @@ function onQuoted(items, text, at, said) {
   // sentence, across the line above (macOS, 2026-12-26). It points at the same words.
   const arrows = strokes.filter((it) => it.type === "arrow"), named = strokes.find((it) => it.type !== "arrow" && it.text && at(it.text));
   if (kind === "arrow" && strokes.length === 2 && arrows.length === 1 && !(arrows[0].text && at(arrows[0].text)) && named) return items.map((it) => (it === arrows[0] ? { ...it, text: named.text } : it));
+  // The printed words alone, with no word on how to mark them: the way the request names. A line came back as a box, and the
+  // run said the line was drawn (macOS, 2026-12-26).
+  if ((kind || wantsStroke(said)) && !strokes.length && items.length === 1 && notes.length === 1 && notes[0].q == null && !WRITES.test(said) && again(notes[0].text) && at(notes[0].text)) {
+    const words = WHOLE.test(said) ? text : notes[0].text;
+    return [markOf(kind ?? "rect", words, at(words), notes[0].color ? { color: notes[0].color } : {})];
+  }
   if (strokes.length || notes.length !== 1 || notes[0].q != null || items.length !== 1 || ([...String(notes[0].text)].length > 5 && at(notes[0].text))) return items;
   const b = at(text);
   if (!b) return items;
