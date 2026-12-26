@@ -63,14 +63,14 @@ export function drawTrack(t, room, { item = 0, size = 16, k = 1 } = {}) {
   const d = kit(room, { item, k, size }), ink = colour(t.color && !/red/i.test(t.color) ? t.color : null, INK), strong = colour(null, STRONG), g = 14 * k, down = upright(t), back = t.dir === "up" || t.dir === "left";
   const st = stopsOf(t, size, size * (down ? 11 : 6)), lanes = lanesOf(t.spans), lo = st[0].at, hi = st.at(-1).at, name = nameOf(t), row = size * LINE;
   // Along the path: from its first place to its last, then a little further to the arrow's tip.
-  const ends = (q) => Math.max(row / 2, 6 * k), far = 24 * k + (down && name ? row : 0), a = (down ? room.y : room.x) + (down ? ends() : Math.max(8 * k, widest(st[0].name, size) / 2, textWidth(st[0].value, size) / 2)), b = (down ? room.y + room.h : room.x + room.w) - (down ? far : 24 * k + (name ? textWidth(name, size) + g : 0));
+  const ends = (q) => Math.max(row / 2, 6 * k), far = 24 * k + (down && name ? row : 0), a = (down ? room.y : room.x) + (down ? ends() + (back ? far : 0) : Math.max(8 * k, widest(st[0].name, size) / 2, textWidth(st[0].value, size) / 2)), b = (down ? room.y + room.h : room.x + room.w) - (down ? (back ? ends() : far) : 24 * k + (name ? textWidth(name, size) + g : 0));
   const pos = (v) => { const f = (v - lo) / (hi - lo); return back ? b - f * (b - a) + (down ? 0 : 0) : a + f * (b - a); };
-  const tip = back ? a - 6 * k : b + 22 * k, tail = back ? b : a, sorted = [...st].sort((p, q) => pos(p.at) - pos(q.at));
+  const tip = back ? a - (down ? 22 : 6) * k : b + 22 * k, tail = back ? b : a, sorted = [...st].sort((p, q) => pos(p.at) - pos(q.at));
   if (down) {
     const vw = widest(st.map((q) => q.value), size), nw = widest(st.flatMap((q) => q.name), size), used = vw + nw + 3 * g + lanes.reduce((w, l) => w + 2 * g + widest(l.flatMap((s) => lined(s.label, size, size * 8)), size), 0);
     const x = room.x + Math.max(0, (room.w - used) / 2) + vw + g;
     d.arrow([x, tail], [x, tip], ink);
-    const y = spread(sorted.map((q) => pos(q.at)), sorted.map((q) => Math.max(1, q.name.length) * row), room.y, room.y + room.h - (name && !back ? row : 0));
+    const y = spread(sorted.map((q) => pos(q.at)), sorted.map((q) => Math.max(1, q.name.length) * row), room.y + (name && back ? row : 0), room.y + room.h - (name && !back ? row : 0));
     sorted.forEach((q, i) => {
       const p = pos(q.at), off = Math.abs(y[i] - p) > size * 0.35;
       d.dot(x, p, ink);

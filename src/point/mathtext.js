@@ -50,10 +50,10 @@ function shift(t, table, mark) {
 export function mathText(input) {
   let s = String(input ?? "").replace(/\$+/g, "").replace(/\\\(|\\\)|\\\[|\\\]/g, "");
   // A command escaped twice ("\\\\frac{1}{4}" in the JSON) is still the command, not a backslash and "frac".
-  s = s.replace(/\\{2,}(?=[A-Za-z])/g, "\\");
+  s = s.replace(/\\{2,}(?=[A-Za-z,;:!])/g, "\\");
   return convert(s)
     .replace(/!=/g, "≠").replace(/>=/g, "≥").replace(/<=/g, "≤").replace(/=>/g, "⇒")
-    .replace(/\bsqrt\s*\(/g, "√(").replace(/(\d|\))\s*\*\s*(?=[\d(π])/g, "$1×")
+    .replace(/\bsqrt\s*\(/g, "√(").replace(/(\d|\))\s*\*\s*(?=[\d(π])/g, "$1×").replace(/([A-Za-z\d₀-₉⁰¹²³)])\s*(?<!\*)\*(?!\*)\s*(?=[A-Za-z(])/g, "$1·")
     .replace(/[ \t]{2,}/g, " ");
 }
 

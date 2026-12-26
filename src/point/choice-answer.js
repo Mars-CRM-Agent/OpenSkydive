@@ -8,7 +8,7 @@ import { charsOf } from "./snap-bracket.js";
 const fin = Number.isFinite, LABEL = /^\s*[(（]?([A-H])(?:[.．、)）]|\s*$)/;
 const isText = (it) => (it?.type ?? "text") === "text" && typeof it?.text === "string";
 const linesOf = (it) => mathText(String(it?.text ?? "")).replace(/\\n/g, "\n").trim().split(/\n+/);
-const same = (v) => mathText(String(v ?? "")).toLowerCase().replace(/[-–—]/g, "−").replace(/[\s,，。;；]/g, "");
+const same = (v) => mathText(String(v ?? "")).toLowerCase().replace(/[-–—]/g, "−").replace(/[\s,，。;；]/g, "").replace(/^巧(?=[a-z%°²³/]*$)/, "15"); // Windows reads "15 m" as "巧 m"
 const working = (items) => items.filter((it) => isText(it) && linesOf(it).length >= 3);
 
 /** The printed choices, [{ch, body, x, y, h}]: x, y the middle of the label, body the words after it in one spelling. */
@@ -29,7 +29,9 @@ function concluded(items, choices) {
     if (said) return only(choices.filter((c) => c.ch === said[1]));
     if (/答|故|所以|因此|answer|therefore/i.test(l)) { const c = only(choices.filter((q) => holds(same(l), q.body))); if (c) return c; }
   }
-  return null;
+  // "= 40 - 25 = 15 m": the working ends with the value one choice says.
+  const last = working(items).map((it) => same(linesOf(it).at(-1))).find((l) => l.includes("="));
+  return last ? only(choices.filter((q) => /\d/.test(q.body) && last.endsWith(`=${q.body}`))) : null;
 }
 
 /** Items with each answer to a printed choice as its letter: `choice` is that choice's place in the picture, `was` the item before. */
@@ -44,6 +46,9 @@ export function choiceAnswers(items, lines, { fromX, fromY, said = "" }) {
       return c ? { ...it, text: `${c.ch}.` } : it;
     }
     if (!isText(it) || it.on === "axes" || it.beside != null || [...it.text].length > 24 || said.includes(it.text.trim())) return it;
+    // The letter alone, at a rough spot: with the page's one question it is that question's answer. It stood over the working.
+    const sole = worked && it.q == null && /^\s*[(（]?([A-H])[.．、)）]?\s*$/.exec(it.text)?.[1], own = sole && choices.filter((c) => c.ch === sole);
+    if (own?.length === 1 && choices.filter((c) => c.ch === "A").length === 1) return { type: "text", text: sole, choice: { x: own[0].x, y: own[0].y }, was: it };
     // The words of one choice, alone or after its letter, by the question's number or where the question is.
     const body = same(it.text.replace(LABEL, "")), hits = choices.filter((c) => c.body && c.body === body), x = fin(it.x) ? fromX(it.x) : null, y = fin(it.y) ? fromY(it.y) : null;
     const here = (c) => x != null && y != null && Math.abs(y - c.y) <= 220 && x > Math.min(...choices.map((q) => q.x)) - 100 && x < Math.max(...choices.map((q) => q.x)) + 200;
@@ -60,7 +65,7 @@ export function choiceAnswers(items, lines, { fromX, fromY, said = "" }) {
  * General theory with made-up heights stood beside a question that gives 30 m/s (macOS, 2026-12-26).
  */
 export function unanswered(items, lines, { said = "" } = {}) {
-  const choices = choicesOf(lines), numbers = (lines ?? []).filter((l) => /^\s*[(（]?\d{1,2}\s*[.．、](?!\d)/.test((l.tokens ?? []).map((t) => t[0]).join("")));
+  const choices = choicesOf(lines), numbers = (lines ?? []).filter((l) => /^\s*[(（]?\d{1,2}\s*[.．、,，](?!\d)/.test((l.tokens ?? []).map((t) => t[0]).join("")));
   if (choices.length < 3 || choices.filter((c) => c.ch === "A").length !== 1 || numbers.length !== 1 || !working(items).length) return "";
   if (/(?:不要|不用|别|別|先不)[^，。]{0,6}(?:答案|选|選)|(?:hint|without the answer|no answer)/i.test(said)) return "";
   if (items.some((it) => it?.choice || /^\s*[(（]?[A-H]{1,4}[.．、)）]?\s*$/.test(String(it?.text ?? "")))) return "";

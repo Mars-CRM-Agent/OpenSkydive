@@ -9,7 +9,7 @@ import { bgAt } from "./check.js";
 import { isData } from "./data-items.js";
 import { emptyAreas } from "./look.js";
 import { mathText } from "./mathtext.js";
-import { setLine } from "./set-line.js";
+import { setLine, whole } from "./set-line.js";
 import { LINE } from "./plot-kit.js";
 import { drawSketch, sketchOf, sketchSize } from "./sketch.js";
 import { drawTrack, trackSize } from "./track.js";
@@ -37,7 +37,9 @@ export function printSize(words, look) {
 }
 
 // Rules to write on: not one across most of the page, nor two of one width, the top and bottom of a frame.
-const toWrite = (blanks, look) => blanks.filter((b, i) => b.x1 - b.x0 < look.display.width * 0.6 && !blanks.some((o, j) => j !== i && Math.abs(o.x0 - b.x0) < 8 && Math.abs(o.x1 - b.x1) < 8 && Math.abs(o.y - b.y) > 120)).length;
+// A wide one alone is the top of a frame whose bottom is out of sight, and one in the window's own bar is a tab's.
+const bar = (look) => (look.windowImg ? look.display.y + ((look.windowImg.y + TOOLBAR * 0.7) * look.display.width) / look.image.width : -Infinity);
+const toWrite = (blanks, look) => blanks.filter((b, i) => b.y > bar(look) && b.x1 - b.x0 < look.display.width * (blanks.some((o, j) => j !== i && Math.abs(o.x0 - b.x0) < 8 && Math.abs(o.x1 - b.x1) < 8) ? 0.6 : 0.4) && !blanks.some((o, j) => j !== i && Math.abs(o.x0 - b.x0) < 8 && Math.abs(o.x1 - b.x1) < 8 && Math.abs(o.y - b.y) > 120)).length;
 
 /** The look with some of its picture taken: nothing else is placed there. boxes: screen boxes. */
 export function taken(look, boxes, { frame = false } = {}) {
@@ -72,7 +74,7 @@ function leastPrint(look, w, h) {
   return best;
 }
 
-const linesOf = (it) => mathText(String(it.text ?? "")).split(/\r?\n/).map((l) => l.trim()).filter((l, i, a) => l || (i && i < a.length - 1));
+const linesOf = (it) => whole(mathText(String(it.text ?? "")).split(/\r?\n/)).filter((l, i, a) => l || (i && i < a.length - 1));
 const SIZE = { graph: chartSize, track: trackSize, sketch: sketchSize }, DRAW = { graph: drawChart, track: drawTrack, sketch: drawSketch };
 
 // The paragraphs of a text, each a block of its own half a line apart. Empty lines between nearly all of its lines are how
@@ -131,7 +133,7 @@ function sort(items, { blanks, toScreen, areas }) {
   const data = items.map((it, i) => ({ it, i })).filter((q) => isData(q.it)), known = new Set(data.flatMap(({ it }) => [...(it.lines ?? []).flatMap((l) => l.points.flat().map((v) => same(v))), ...(it.stops ?? []).flatMap((s) => [same(s.at), same(s.label), same(`${s.at}${it.unit}`)]), same(it.xAxis?.text), same(it.yAxis?.text), same(it.xAxis?.name), same(it.yAxis?.name), "o", "0"]));
   const texts = [], drop = new Set();
   items.forEach((it, i) => {
-    if (!isText(it) || it.fixed || it.note || it.beside != null && items[it.beside]?.text || it.on === "axes") return;
+    if (!isText(it) || it.fixed || it.note || it.beside != null && items[it.beside]?.text && linesOf(it).length < 3 || it.on === "axes") return;
     const at = fin(it.x) && fin(it.y) ? toScreen(it.x, it.y) : null, free = !at || areas.some((a) => inside(a, ...at, 8));
     if (linesOf(it).length > 1 || (long(it) && !(it.q != null && blanks))) return texts.push(...paragraphs(it).map((lines) => ({ it, i, lines })));
     if (!data.length) return;

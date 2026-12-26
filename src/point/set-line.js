@@ -25,6 +25,22 @@ export function breakCost(cs, i) {
   return spaced ? 1.3 : null; // between the parts of a formula, "20 ×" and "4"
 }
 
+/**
+ * The lines as the planner meant them, trimmed. It breaks its own lines at a width it guesses: a sentence goes on in the next
+ * line ("自由落体是初速度为" / "0 的匀加速直线运动。"), a unit stands alone under its number ("= 45" / "m"). Such a line joins the one before
+ * it, and the column breaks it where it needs to; set as given, 14 rows took 20 and ran out of the answer area (Windows, 2026-12-26).
+ */
+export function whole(lines) {
+  const out = [];
+  for (const raw of lines) {
+    const l = raw.trim(), last = out.at(-1) ?? "";
+    const unit = /\d$/.test(last) && /^(?:[a-zA-Z]{1,3}|[a-zA-Z]{1,3}\/[a-zA-Z]{1,3}[²³2]?|[°%])[。.]?$/.test(l) && !/^[A-H]\.?$/.test(l);
+    const more = [...last].length >= 6 && /[\u4e00-\u9fff]$/.test(last) && /[。；]$/.test(l) && (/^[\u4e00-\u9fff]/.test(l) && !/^(?:故|所以|因此|答|解|即|则|由|又|得|第)/.test(l) || (/^\s{2,}/.test(raw) && /^\d+(?![.．、)）\d])/.test(l)));
+    if (unit) out[out.length - 1] = `${last} ${l}`; else if (more) out[out.length - 1] = last + (/^\d/.test(l) ? " " : "") + l; else out.push(l);
+  }
+  return out;
+}
+
 /** {lines, broken} of a line at size s in width w. broken: what its breaks cost the reader. */
 export function setLine(l, s, w) {
   if (textWidth(l, s) <= w) return { lines: [l], broken: 0 };

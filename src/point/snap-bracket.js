@@ -27,6 +27,30 @@ function closingInk(grid, c) {
   return { x: ((e + b) / 2) * cell, room: (f - a) * cell };
 }
 
+/**
+ * A pair of brackets of which nothing was read, from its ink: two thin marks with an empty gap of a letter or more, at the
+ * end of the question's last line or alone on the row under it, and nothing else on that row for some letters. Windows reads no
+ * word of "（　　）" on a line of its own, and the answer had no place (2026-12-26). lines: those above the choices; y: the first choice's.
+ */
+export function inkPair(grid, lines, x, y) {
+  const l = (lines ?? []).map((q) => ({ t: q.tokens[0], e: q.tokens.at(-1) })).filter((q) => q.t[1] <= x + q.t[4] && q.t[2] + q.t[4] < y && y - q.t[2] < 260).sort((a, b) => b.t[2] - a.t[2])[0];
+  if (!grid?.ink || !l) return null;
+  const { cols, rows, cell, ink } = grid, h = Math.max(l.t[4], l.e[4]), after = closingInk(grid, { x: l.e[1] + l.e[3] + cell, y: l.t[2], h });
+  if (after) return { x: after.x, y: l.t[2] + h / 2, h, room: after.room };
+  const c0 = Math.max(0, Math.floor((l.t[1] - h) / cell)), c1 = Math.min(cols, Math.ceil((l.t[1] + h * 8) / cell)), any = (r) => { for (let c = c0; c < c1; c++) if (ink[r * cols + c]) return true; return false; };
+  // The rows of ink between the question and its choices: one band, of two marks.
+  let r = Math.ceil((l.t[2] + h) / cell) + 1;
+  const end = Math.min(rows, Math.floor((y - h * 0.8) / cell));
+  while (r < end && !any(r)) r++;
+  let q = r;
+  while (q < end && any(q)) q++;
+  if (r >= end || q >= end || (q - r) * cell > h * 1.6) return null;
+  const on = (c) => { for (let k = r; k < q; k++) if (ink[k * cols + c]) return true; return false; }, marks = [];
+  for (let c = c0; c < c1; c++) if (on(c)) { const m = marks.at(-1); if (m && m[1] === c) m[1]++; else marks.push([c, c + 1]); }
+  if (marks.length !== 2 || marks.some(([a, b]) => b - a > 2) || (marks[1][0] - marks[0][1]) * cell < h * 0.8) return null;
+  return { x: ((marks[0][1] + marks[1][0]) / 2) * cell, y: ((r + q) / 2) * cell, h, room: (marks[1][1] - marks[0][0]) * cell };
+}
+
 /** The middle of the empty bracket pair nearest (x, y) within `reach` picture pixels: {x, y, h}, or null. grid: the look's ink. */
 export function emptyBrackets(lines, x, y, reach, grid = null) {
   let best = null;
@@ -152,7 +176,7 @@ export function letterForCircles(items, lines, grid, { toItem, toItemY, fromItem
     const at0 = it.choice, m = (at0 || it.type === "circle" && Number.isFinite(it.x) && Number.isFinite(it.y)) && /^\s*[(（]?([A-H])[.．、)）]?\s*$/.exec(String(it.text ?? "")); // choice: choice-answer.js
     if (!m || letters.has(m[1])) continue;
     const cx = at0 ? at0.x : fromItem(it.x), cy = at0 ? at0.y : fromItemY(it.y), up = (b) => b && b.y < cy - 4 && cy - b.y <= (at0 ? 320 : 160);
-    const { ob, gb } = bracketSpot(at0 ? above(lines, cy) : lines, grid, cx, cy, at0 ? 1200 : 260, { read: (b) => (up(b) ? b : null), y0: cy - 30, near: 200 }), at = up(gb) ? gb : ob;
+    const found = bracketSpot(at0 ? above(lines, cy) : lines, grid, cx, cy, at0 ? 1200 : 260, { read: (b) => (up(b) ? b : null), y0: cy - 30, near: 200 }), bare = !found.ob && inkPair(grid, above(lines, cy), cx, cy), { ob, gb } = bare ? { ob: bare } : found, at = up(gb) ? gb : ob;
     if (!at) continue;
     const z = letterSize(ob, gb);
     extra.push({ type: "text", text: m[1], color: "blue", size: toSize(z), x: toItem(at.x - z * 0.34), y: toItemY(at.y - z * 0.6), fixed: true, added: "letter" });

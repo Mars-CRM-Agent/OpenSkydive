@@ -63,7 +63,7 @@ export function drawChart(g, room, { item = 0, size = 16, k = 1, paper = "#FFFFF
   const o = X.zero === 0 && Y.zero === 0;
   if (o) d.label(["O"], [{ x: cx - gap, y: cy + 1, ax: 1, ay: 0 }, { x: cx + gap, y: cy + 1, ax: 0, ay: 0 }, { x: cx - gap, y: cy - 1, ax: 1, ay: 1 }], axis, { must: false });
   else { d.label([number(X.zero)], [{ x: cx, y: cy + tick, ay: 0 }], axis, { must: false }); d.label([number(Y.zero)], [{ x: cx - tick - gap * 0.6, y: cy, ax: 1 }], axis, { must: false }); }
-  g.lines.forEach((l, i) => { if (l.label) d.label([shown(l.label)], beside(curves[i], size), d.paths.find((p) => p.pts === curves[i]).color); });
+  g.lines.forEach((l, i) => { if (l.label) d.label([shown(l.label)], beside(curves[i], size), d.paths.find((p) => p.pts === curves[i]).color, { must: false }); });
   return { paths: d.paths, texts: d.texts };
 }
 
@@ -98,7 +98,7 @@ const round = ([x, y], s, k) => [7 * k, 7 * k + s, 7 * k + s * 2].flatMap((g) =>
 function beside(pts, s) {
   const out = [], spots = [0.93, 0.07, 0.8, 0.2, 0.65, 0.35, 0.5].map((f) => Math.min(pts.length - 2, Math.floor(f * (pts.length - 1))));
   const long = pts.slice(1).map((q, i) => ({ i, l: Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]) })).sort((a, b) => b.l - a.l)[0].i;
-  for (const gap of [0.5, 1.2]) for (const i of pts.length <= TURNS ? [long, ...spots] : spots) {
+  for (const gap of [0.5, 1.2, 2.2]) for (const i of pts.length <= TURNS ? [long, ...spots] : spots) {
     const [ax, ay] = pts[i], [bx, by] = pts[i + 1], x = (ax + bx) / 2, y = (ay + by) / 2, up = (bx - ax) * (by - ay) > 0; // falling on the screen: the free side is up and right
     for (const [sx, sy] of up ? [[1, -1], [-1, 1]] : [[-1, -1], [1, 1]]) out.push({ x: x + sx * s * gap, y: y + sy * s * gap * 0.5, ax: sx > 0 ? 0 : 1, ay: sy > 0 ? 0 : 1 });
   }

@@ -12,10 +12,15 @@ const KIND = { graph: "graph", chart: "graph", plot: "graph", track: "track", pa
 /** Is an item figure data, already in the one form below? */
 export const isData = (it) => it?.type === "graph" || it?.type === "track";
 
+// A name or a unit is a few words on one line. The rest of the working got into one, "y = 20\\n\\Delta h = 25", and stood
+// after every number (Windows, 2026-12-26).
+const nameOf = (v) => words(v).split(/\\n(?![a-z])|\n/)[0].trim();
+const unitOf = (v) => { const u = words(v); return /[^\d\s.]/.test(u) && !/[=\n]|\\n(?![a-z])/.test(u) && [...u].length <= 16 ? u : ""; };
+
 // "t (s)" from a name and a unit; a name that has its unit keeps it.
 function axisName(o, k) {
   const side = o[k] && typeof o[k] === "object" && !Array.isArray(o[k]) ? o[k] : o[`${k}Axis`] && typeof o[`${k}Axis`] === "object" ? o[`${k}Axis`] : {};
-  const name = words(side.name, side.label, side.title, o[`${k}name`], o[`${k}label`], o[`${k}_name`], o[`${k}_label`], o[`${k}Name`], o[`${k}Label`], o[k]), unit = words(side.unit, o[`${k}unit`], o[`${k}_unit`], o[`${k}Unit`]);
+  const name = nameOf(words(side.name, side.label, side.title, o[`${k}name`], o[`${k}label`], o[`${k}_name`], o[`${k}_label`], o[`${k}Name`], o[`${k}Label`], o[k])), unit = unitOf(words(side.unit, o[`${k}unit`], o[`${k}_unit`], o[`${k}Unit`]));
   return { name: name || k, unit: !!unit || /[(（/]/.test(name), text: unit && !name.includes(unit) ? `${name || k} (${unit})` : name || k };
 }
 
@@ -50,7 +55,7 @@ function track(o, i, first1) {
   for (const s of spans) for (const v of [s.from, s.to]) if (!stops.some((q) => q.at === v)) stops.push({ at: v, label: "" });
   if (new Set(stops.map((s) => s.at)).size < 2) return { problem: `item ${i + 1} (track) needs stops: 2 or more {at: a number, label}` };
   // "unit: 40" was written after each number (macOS, 2026-12-26). A name in seconds with the unit m is an axis of times.
-  const name = words(o.name, o.title), given = /[^\d\s.]/.test(words(o.unit)) ? words(o.unit) : "", timed = TIME_NAME.test(name) || IS_TIME.test(given);
+  const name = nameOf(words(o.name, o.title)), given = unitOf(o.unit), timed = TIME_NAME.test(name) || IS_TIME.test(given);
   let dir = DIR[String(o.dir ?? o.direction ?? "").toLowerCase()] ?? "right";
   const upright = dir === "down" || dir === "up", unit = timed && !IS_TIME.test(given) ? "" : given;
   // A fall drawn over 0, 1, 2 and 3 s has its places at equal distances: back once, then it is an axis of time.
