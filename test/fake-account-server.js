@@ -9,6 +9,8 @@
 // in"); its model answers "Done." and costs --free-cost credits (default 40) a call, then 402 sign_in_required.
 // anonLogs: true takes a log upload from an osa_ install token (the menu's "Send Diagnostic Logs…" signed out);
 // by default it refuses one with 401, as the server does until it takes them. --anon-logs from the shell.
+// logsError {status, body} answers every log upload with that refusal (a string body is sent as an HTML page;
+// status 0 drops the connection, as a network failure does).
 import { createServer } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -30,10 +32,10 @@ export const GIFT_NOTICE = {
 
 const b64url = (buf) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1000 }, notices = [], cnyMethods, freeCost = 40, freeIssue = true, voice = null, deletionChannel = "email", anonLogs = false } = {}) {
+export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1000 }, notices = [], cnyMethods, freeCost = 40, freeIssue = true, voice = null, deletionChannel = "email", anonLogs = false, logsError = null } = {}) {
   const codes = new Map(); // code -> {challenge, redirect}
   const tokens = new Set();
-  const state = { notes: [], logs: [], checkouts: [], skills: [], plan, credits, notices, seen: [], orders: new Map(), cnyMethods, installs: new Map(), freeCost, freeIssue, modelCalls: [], reports: [], deletionChannel, anonLogs }; // orders: order_no -> {plan, status}; installs: token -> credits
+  const state = { notes: [], logs: [], checkouts: [], skills: [], plan, credits, notices, seen: [], orders: new Map(), cnyMethods, installs: new Map(), freeCost, freeIssue, modelCalls: [], reports: [], deletionChannel, anonLogs, logsError }; // orders: order_no -> {plan, status}; installs: token -> credits
   const account = () => ({
     user_id: "u-test", email: "test@example.com", plan: state.plan, plan_ends_at: state.plan ? "2027-01-16T00:00:00Z" : null,
     credits: state.credits,
@@ -87,6 +89,12 @@ export function fakeAccountServer({ plan = "pro", credits = { used: 10, limit: 1
       const t = `osa_${b64url(randomBytes(24))}`;
       state.installs.set(t, { used: 0, limit: 200 });
       return json(res, 200, { token: t, install: installJson(state.installs.get(t)) });
+    }
+    if (p === "/api/openskydive/logs" && state.logsError) {
+      const { status, body: page } = state.logsError;
+      if (!status) return req.socket.destroy();
+      if (typeof page !== "string") return json(res, status, page ?? {});
+      res.writeHead(status, { "content-type": "text/html" }); return res.end(page);
     }
     const install = state.installs.get(token);
     if (install && p === "/api/openskydive/install/me") return json(res, 200, { install: installJson(install) });
