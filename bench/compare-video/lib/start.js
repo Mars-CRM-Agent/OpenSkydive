@@ -41,8 +41,15 @@ async function shownStartApps(scenario) {
 export async function startWindows(scenario, { wait = 10000, state } = {}) {
   const bad = [];
   if (scenario.startHidden) {
-    if (wait) await hideStartApps(scenario, state);
-    const shown = await shownStartApps(scenario);
+    // An app the queue has just launched can open its window after the first hide (Freefall ff4-rep1 keynote,
+    // MBP 2026-12-26): hide again until no task window shows, for up to 6 s.
+    let shown = [];
+    for (const end = Date.now() + (wait ? 6000 : 0); ;) {
+      if (wait) await hideStartApps(scenario, state);
+      shown = await shownStartApps(scenario);
+      if (!shown.length || Date.now() >= end) break;
+      await sleep(300);
+    }
     if (shown.length) bad.push(`the start is the bare desktop, but ${[...new Set(shown)].join(", ")} shows a window`);
   }
   for (const b of startBundles(scenario)) {
