@@ -94,13 +94,13 @@ sealed class LiquidLayer
     void EnterDragLook()
     {
         if (reverted) return;
-        DragLook?.Invoke();
+        using (PressTiming.Span("ui: drag tint")) DragLook?.Invoke();
         var wasBlur = UsingBlur;
         dragging = true;
         resuming = false;
         if (wasBlur) return; // pressed again before the glass came back: the copy is already hidden
         sprite.IsVisible = false;
-        HudGlass.SetSuspended(content, true);
+        using (PressTiming.Span("ui: suspend glass fills")) HudGlass.SetSuspended(content, true);
         LiquidGlass.Trace("drag start: desktop copy hidden, live blur showing");
     }
 

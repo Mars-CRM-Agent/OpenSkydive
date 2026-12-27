@@ -105,10 +105,13 @@ sealed class GlassDrag
         gcPaused = GC.GetTotalPauseDuration();
         // Where the press spent its time before this handler (system, UI thread queue, WinUI): PressTiming.
         LiquidGlass.Trace($"drag begin: {PressTiming.Describe(out systemPressTicks)}");
-        HudWin32.SetWindowSubclass(hwnd, proc, SubclassId, 0);
-        HudWin32.ReleaseCapture();
-        SetCapture(hwnd);
-        enter();
+        using (PressTiming.Span("ui: drag capture"))
+        {
+            HudWin32.SetWindowSubclass(hwnd, proc, SubclassId, 0);
+            HudWin32.ReleaseCapture();
+            SetCapture(hwnd);
+        }
+        using (PressTiming.Span("ui: drag look switch")) enter();
         var gen = ++generation;
         var queue = DispatcherQueue.GetForCurrentThread();
         try { compositor.RequestCommitAsync().Completed = (_, _) => queue.TryEnqueue(DispatcherQueuePriority.High, () => Show(gen, "committed")); }
