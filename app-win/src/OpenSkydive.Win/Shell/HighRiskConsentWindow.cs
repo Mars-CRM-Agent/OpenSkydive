@@ -155,36 +155,14 @@ sealed class HighRiskConsentWindow : Window
         var denyBtn = MakeButton(Loc.T("HighRisk_Deny"), "HighRiskDeny", () => Decide("deny", null));
         var onceBtn = MakeButton(Loc.T("HighRisk_AllowOnce"), "HighRiskAllowOnce", () => Decide("once", null));
         var alwaysBtn = MakeButton(Loc.T("HighRisk_AllowAlways"), "HighRiskAllowAlways", () => Decide("always", null));
-        alwaysBtn.BorderBrush = new SolidColorBrush(WindowChrome.BrandOrange);
-        alwaysBtn.BorderThickness = new Thickness(1.5);
-        alwaysBtn.Background = new SolidColorBrush(Color.FromArgb(isLight ? (byte)20 : (byte)30, 0xFF, 0x7A, 0x2F));
-
-        var recBadge = new Border
-        {
-            CornerRadius = new CornerRadius(8),
-            Background = new SolidColorBrush(WindowChrome.BrandOrange),
-            Padding = new Thickness(6, 1, 6, 2),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, -10, 6, 0),
-            IsHitTestVisible = false,
-            Child = new TextBlock
-            {
-                Text = Loc.T("HighRisk_Recommended"),
-                FontSize = 10,
-                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Colors.White),
-                IsHitTestVisible = false,
-            }
-        };
-        var alwaysWrap = new Grid { Children = { alwaysBtn, recBadge } };
+        StyleBrandOrangeButton(alwaysBtn);
 
         Grid.SetColumn(denyBtn, 0);
         Grid.SetColumn(onceBtn, 1);
-        Grid.SetColumn(alwaysWrap, 2);
+        Grid.SetColumn(alwaysBtn, 2);
         btnGrid.Children.Add(denyBtn);
         btnGrid.Children.Add(onceBtn);
-        btnGrid.Children.Add(alwaysWrap);
+        btnGrid.Children.Add(alwaysBtn);
 
         var footnote = new TextBlock
         {
@@ -241,6 +219,28 @@ sealed class HighRiskConsentWindow : Window
         AutomationProperties.SetAutomationId(btn, automationId);
         AutomationProperties.SetName(btn, text);
         return btn;
+    }
+
+    static void StyleBrandOrangeButton(Button btn)
+    {
+        var normal = new SolidColorBrush(WindowChrome.BrandOrange);
+        var hover = new SolidColorBrush(Color.FromArgb(255, 0xEB, 0x6B, 0x22));
+        var pressed = new SolidColorBrush(Color.FromArgb(255, 0xD4, 0x5B, 0x18));
+        var white = new SolidColorBrush(Colors.White);
+        btn.Background = normal;
+        btn.Foreground = white;
+        btn.BorderBrush = normal;
+        btn.BorderThickness = new Thickness(0);
+        btn.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        btn.Resources["ButtonBackground"] = normal;
+        btn.Resources["ButtonBackgroundPointerOver"] = hover;
+        btn.Resources["ButtonBackgroundPressed"] = pressed;
+        btn.Resources["ButtonForeground"] = white;
+        btn.Resources["ButtonForegroundPointerOver"] = white;
+        btn.Resources["ButtonForegroundPressed"] = white;
+        btn.Resources["ButtonBorderBrush"] = normal;
+        btn.Resources["ButtonBorderBrushPointerOver"] = hover;
+        btn.Resources["ButtonBorderBrushPressed"] = pressed;
     }
 
     void Decide(string decision, string? reason)

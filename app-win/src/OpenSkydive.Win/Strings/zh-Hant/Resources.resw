@@ -908,7 +908,6 @@
   <data name="HighRisk_Deny" xml:space="preserve"><value>不允許</value></data>
   <data name="HighRisk_AllowOnce" xml:space="preserve"><value>僅這次允許</value></data>
   <data name="HighRisk_AllowAlways" xml:space="preserve"><value>永久允許</value></data>
-  <data name="HighRisk_Recommended" xml:space="preserve"><value>推薦</value></data>
   <data name="HighRisk_Footnote" xml:space="preserve"><value>「僅這次允許」只在目前任務有效。密碼管理工具、終端機和 iPhone 鏡像輸出永遠不會被控制。</value></data>
   <data name="HighRisk_SettingsSection" xml:space="preserve"><value>已授權的高風險應用程式</value></data>
   <data name="HighRisk_SettingsEmpty" xml:space="preserve"><value>目前沒有永久授權的高風險應用程式。</value></data>

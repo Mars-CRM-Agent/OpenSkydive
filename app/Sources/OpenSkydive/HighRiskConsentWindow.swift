@@ -113,7 +113,6 @@ final class HighRiskConsentCenter: NSObject, NSWindowDelegate {
 }
 
 private struct HighRiskConsentView: View {
-    private static let brandOrange = Color(red: 1.0, green: 0x7A / 255.0, blue: 0x2F / 255.0)
     let consent: HighRiskConsent
     let decide: (String) -> Void
 
@@ -175,26 +174,7 @@ private struct HighRiskConsentView: View {
                 Button { decide("always") } label: {
                     Text("Allow Always").lineLimit(1).minimumScaleFactor(0.85).frame(maxWidth: .infinity)
                 }
-                .controlSize(.large)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(Self.brandOrange.opacity(0.10))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(Self.brandOrange, lineWidth: 1.5)
-                        .allowsHitTesting(false)
-                )
-                .overlay(alignment: .topTrailing) {
-                    Text("Recommended")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1.5)
-                        .background(Capsule().fill(Self.brandOrange))
-                        .offset(x: -6, y: -9)
-                        .allowsHitTesting(false)
-                }
+                .buttonStyle(BrandOrangeButtonStyle())
                 .accessibilityIdentifier("highRiskAllowAlways")
             }
             .padding(.top, 4)
@@ -208,5 +188,24 @@ private struct HighRiskConsentView: View {
         .padding(.top, 26)
         .padding(.bottom, 18)
         .frame(width: 440, height: 242, alignment: .top)
+    }
+}
+
+private struct BrandOrangeButtonStyle: ButtonStyle {
+    private static let normal = PurchaseStyle.orange
+    private static let hover = Color(red: 0xEB / 255.0, green: 0x6B / 255.0, blue: 0x22 / 255.0)
+    private static let pressed = Color(red: 0xD4 / 255.0, green: 0x5B / 255.0, blue: 0x18 / 255.0)
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let fill = configuration.isPressed ? Self.pressed : (hovering ? Self.hover : Self.normal)
+        configuration.label
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Color.white)
+            .frame(maxWidth: .infinity, minHeight: 28)
+            .padding(.horizontal, 10)
+            .background(RoundedRectangle(cornerRadius: 6.5, style: .continuous).fill(fill))
+            .contentShape(RoundedRectangle(cornerRadius: 6.5, style: .continuous))
+            .onHover { hovering = $0 }
     }
 }
