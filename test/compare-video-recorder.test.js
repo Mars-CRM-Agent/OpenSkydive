@@ -3,7 +3,7 @@
 // ignores SIGINT, and reports a recording replayd still writes. Fakes stand in for screencapture and replayd.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,10 +22,10 @@ function fake(mode) {
   const script = join(dir, "fake.cjs");
   writeFileSync(script, `
 const fs = require("fs"); const open = ${JSON.stringify(join(dir, "open"))};
-fs.writeFileSync(open, ${JSON.stringify(REC)});
 const end = (code) => { if (${JSON.stringify(mode)} !== "leak") fs.writeFileSync(open, ""); process.exit(code); };
 process.on("SIGINT", () => { if (${JSON.stringify(mode)} !== "stubborn") end(0); });
 process.on("SIGTERM", () => end(143));
+fs.writeFileSync(open, ${JSON.stringify(REC)});
 setInterval(() => {}, 1000);`);
   const openRecordings = async () => new Set(existsSync(join(dir, "open")) ? readFileSync(join(dir, "open"), "utf8").split("\n").filter(Boolean) : []);
   return { dir, script, openRecordings };
@@ -52,8 +52,13 @@ test("guard: an asked stop ends the recorder with SIGINT and finds nothing left 
 
 test("guard: a take that dies without stopping still ends the recording", { skip: !posix }, async () => {
   const f = fake("ok");
-  const gone = spawnSync(process.execPath, ["-e", ""]).pid;
-  const r = await guard({ parent: gone, maxS: 60, cmd: process.execPath, args: [f.script], openRecordings: f.openRecordings, ...quick, control: {} });
+  // The take dies only once the recorder is ready (its handlers are in place when it opens the recording), so a
+  // loaded host cannot deliver the guard's SIGINT before the fake recorder handles it.
+  const take = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+  const run = guard({ parent: take.pid, maxS: 60, cmd: process.execPath, args: [f.script], openRecordings: f.openRecordings, ...quick, control: {} });
+  while (!(await f.openRecordings()).size) await new Promise((ok) => setTimeout(ok, 20));
+  take.kill("SIGKILL");
+  const r = await run;
   assert.equal(r.code, 0);
   assert.match(r.reason, /exited without stopping/);
   assert.deepEqual(r.leaked, []);
