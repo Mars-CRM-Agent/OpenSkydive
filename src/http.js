@@ -129,7 +129,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   if (traces) runs.subscribe((ev) => traces.event(ev));
   rt.lifecycle = startLifecycle(rt, { version: VERSION, check: () => doctorLines(rt.cfg.executor) });
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
-  const payKey = consentKey(process.env.OPENSKYDIVE_LOG_DIR || undefined); // what the app answers a payment question with
+  const payKey = consentKey(process.env.OPENSKYDIVE_LOG_DIR || undefined); // shared by payment and high-risk consent UI
   const started = new Date().toISOString();
   serviceHost.state(); // read the parent while it lives (#224)
   const seen = {};

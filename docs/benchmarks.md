@@ -18,35 +18,40 @@ Machine-readable: [`bench/results/scoreboard.json`](../bench/results/scoreboard.
 | | OpenSkydive | ChatGPT app runtime | agent-desktop |
 |---|---|---|---|
 | Runs passed | 35/35 | 35/35 | 35/35 |
-| Fastest on (of 7 tasks) | 6 | 0 | 1 |
+| Fastest on (of 7 tasks) | 7 | 0 | 0 |
 | Runs where software moved the pointer | 0 | 0 | 0 |
 | Runs where the task's app came to the front | 0 | 0 | 0 |
 | Most extra system event taps while working | 0 | 6 | 0 |
 | Runs that left a process behind | 0 | 0 | 0 |
-| Tool version | 0.1.57 | 26.1218.51550 | agent-desktop 1.4.1 |
-| Measured | 2026-12-26, 5 reps, repo 056f731eae08 | 2026-12-26, 5 reps, repo 056f731eae08 | 2026-12-26, 5 reps, repo 056f731eae08 |
+| Tool version | 0.1.63 | 26.1218.51550 | agent-desktop 1.4.1 |
+| Measured | 2026-12-27, 5 reps, repo 4d6dbb2b94a9 | 2026-12-27, 5 reps, repo 4d6dbb2b94a9 | 2026-12-27, 5 reps, repo 4d6dbb2b94a9 |
 
 | Task (median ms, passed/runs) | OpenSkydive | ChatGPT app runtime | agent-desktop |
 |---|---|---|---|
-| calculator-keys | **191 (5/5)** | 406 (5/5) | 1440 (5/5) |
-| calculator-ax-clicks | **113 (5/5)** | 1012 (5/5) | 1810 (5/5) |
-| textedit-unicode | **89 (5/5)** | 6448 (5/5) | 162 (5/5) |
-| settings-read-pane | **191 (5/5)** | 824 (5/5) | 262 (5/5) |
-| preview-zoom | **335 (5/5)** | 1007 (5/5) | 966 (5/5) |
-| stocks-catalyst-click | **575 (5/5)** | 1081 (5/5) | 580 (5/5) |
-| finder-scroll-list | 545 (5/5) | 3571 (5/5) | **335 (5/5)** |
+| calculator-keys | **445 (5/5)** | 889 (5/5) | 2236 (5/5) |
+| calculator-ax-clicks | **132 (5/5)** | 1509 (5/5) | 1911 (5/5) |
+| textedit-unicode | **85 (5/5)** | 6669 (5/5) | 193 (5/5) |
+| settings-read-pane | **111 (5/5)** | 1290 (5/5) | 250 (5/5) |
+| preview-zoom | **411 (5/5)** | 1529 (5/5) | 993 (5/5) |
+| stocks-catalyst-click | **502 (5/5)** | 1400 (5/5) | 2938 (5/5) |
+| finder-scroll-list | **672 (5/5)** | 4416 (5/5) | 837 (5/5) |
 
 Machine: Mac17,15, Apple M5 Ultra, 30 cores, 96 GB, macOS 27.2.1, Node v25.9.0.
 <!-- scoreboard:end -->
 
-Notes on the 2026-12-26 (UTC) run: every run passed and none was skipped. The Mac was busy with other work (the
-15-minute load average was 24 on 30 cores when the run ended), and all three tools ran in the same session. Two
-earlier attempts the same day were not published. In both, some `finder-scroll-list` runs failed because the
-harness read the Finder window's whole accessibility tree, which took 5 s or more, longer than the task waits for
-the scroll position; the first also had one ChatGPT runtime `textedit-unicode` failure that did not recur. The
-harness now reads only the scroll bar, with the same task and pass condition. agent-desktop's median on
-`stocks-catalyst-click` went from 3.0 s on 2026-12-25 to 0.6 s with the same tool version; it has ranged from 0.7
-to 3.0 s across published runs.
+Notes on the 2026-12-27 (UTC) run: every run passed and none was skipped. The Mac was busy with other work
+(average CPU use was 63–68% during each tool's part of the run). Many medians are higher than in the 2026-12-26
+run, also for the two tools whose version did not change, so compare the tools within one run rather than across
+dates. OpenSkydive's lead on `finder-scroll-list` (672 ms against 837 ms) is within run-to-run variation:
+agent-desktop was the fastest on this task in the 2026-12-26 results (335 ms) with the same tool version, and in
+one of the unpublished runs below. Its read of the Finder window took about 0.3 s then and 0.7–0.9 s now; we did
+not find the cause. agent-desktop's median on `stocks-catalyst-click` was 2.9 s here and 0.6 s on 2026-12-26; it
+has ranged from 0.6 to 3.0 s across published runs.
+
+Three earlier runs the same day were not published: a person was using the Mac during one, and other work on the
+Mac loaded the three tools unevenly during the other two. Their failures did not recur in this run:
+`finder-scroll-list` twice for the ChatGPT app runtime and once for agent-desktop, and `stocks-catalyst-click`
+once for OpenSkydive while the person was using the Mac.
 
 ### Tools compared
 

@@ -274,7 +274,7 @@
         <figure class="chart">
           <h3>Same background tasks, three computer-use tools</h3>
           <p class="chart-sub">Median wall time per task in milliseconds, 5 runs each, macOS 27 on M5 Ultra,
-            2026-12-26. An independent readback checked every result. Shorter is faster.</p>
+            2026-12-27. An independent readback checked every result. Shorter is faster.</p>
           <ul class="legend">
             <li class="b-ours"><i></i>OpenSkydive</li>
             <li class="b-gray"><i></i>ChatGPT app runtime</li>
@@ -282,46 +282,46 @@
           </ul>
           <ul class="bars">
             <li><span class="bars-label">Calculator: type a formula</span>
-              <span class="bar b-ours" style="--p:0.027"><i></i>191 ms</span>
-              <span class="bar b-gray" style="--p:0.058"><i></i>406 ms</span>
-              <span class="bar b-light" style="--p:0.206"><i></i>1440 ms</span>
+              <span class="bar b-ours" style="--p:0.064"><i></i>445 ms</span>
+              <span class="bar b-gray" style="--p:0.127"><i></i>889 ms</span>
+              <span class="bar b-light" style="--p:0.319"><i></i>2236 ms</span>
             </li>
             <li><span class="bars-label">Calculator: click buttons</span>
-              <span class="bar b-ours" style="--p:0.016"><i></i>113 ms</span>
-              <span class="bar b-gray" style="--p:0.145"><i></i>1012 ms</span>
-              <span class="bar b-light" style="--p:0.259"><i></i>1810 ms</span>
+              <span class="bar b-ours" style="--p:0.019"><i></i>132 ms</span>
+              <span class="bar b-gray" style="--p:0.216"><i></i>1509 ms</span>
+              <span class="bar b-light" style="--p:0.273"><i></i>1911 ms</span>
             </li>
             <li><span class="bars-label">TextEdit: type Chinese + emoji</span>
-              <span class="bar b-ours" style="--p:0.013"><i></i>89 ms</span>
-              <span class="bar b-gray" style="--p:0.921"><i></i>6448 ms</span>
-              <span class="bar b-light" style="--p:0.023"><i></i>162 ms</span>
+              <span class="bar b-ours" style="--p:0.012"><i></i>85 ms</span>
+              <span class="bar b-gray" style="--p:0.953"><i></i>6669 ms</span>
+              <span class="bar b-light" style="--p:0.028"><i></i>193 ms</span>
             </li>
             <li><span class="bars-label">System Settings: read a pane</span>
-              <span class="bar b-ours" style="--p:0.027"><i></i>191 ms</span>
-              <span class="bar b-gray" style="--p:0.118"><i></i>824 ms</span>
-              <span class="bar b-light" style="--p:0.037"><i></i>262 ms</span>
+              <span class="bar b-ours" style="--p:0.016"><i></i>111 ms</span>
+              <span class="bar b-gray" style="--p:0.184"><i></i>1290 ms</span>
+              <span class="bar b-light" style="--p:0.036"><i></i>250 ms</span>
             </li>
             <li><span class="bars-label">Preview: zoom an image</span>
-              <span class="bar b-ours" style="--p:0.048"><i></i>335 ms</span>
-              <span class="bar b-gray" style="--p:0.144"><i></i>1007 ms</span>
-              <span class="bar b-light" style="--p:0.138"><i></i>966 ms</span>
+              <span class="bar b-ours" style="--p:0.059"><i></i>411 ms</span>
+              <span class="bar b-gray" style="--p:0.218"><i></i>1529 ms</span>
+              <span class="bar b-light" style="--p:0.142"><i></i>993 ms</span>
             </li>
             <li><span class="bars-label">Stocks: click a list item</span>
-              <span class="bar b-ours" style="--p:0.082"><i></i>575 ms</span>
-              <span class="bar b-gray" style="--p:0.154"><i></i>1081 ms</span>
-              <span class="bar b-light" style="--p:0.083"><i></i>580 ms</span>
+              <span class="bar b-ours" style="--p:0.072"><i></i>502 ms</span>
+              <span class="bar b-gray" style="--p:0.2"><i></i>1400 ms</span>
+              <span class="bar b-light" style="--p:0.42"><i></i>2938 ms</span>
             </li>
             <li><span class="bars-label">Finder: scroll a long list</span>
-              <span class="bar b-ours" style="--p:0.078"><i></i>545 ms</span>
-              <span class="bar b-gray" style="--p:0.51"><i></i>3571 ms</span>
-              <span class="bar b-light" style="--p:0.048"><i></i>335 ms</span>
+              <span class="bar b-ours" style="--p:0.096"><i></i>672 ms</span>
+              <span class="bar b-gray" style="--p:0.631"><i></i>4416 ms</span>
+              <span class="bar b-light" style="--p:0.12"><i></i>837 ms</span>
             </li>
           </ul>
           <table class="chart-table">
             <thead><tr><th></th><th>OpenSkydive</th><th>ChatGPT runtime</th><th>agent-desktop (20k+ ★)</th></tr></thead>
             <tbody>
               <tr><th>Runs passed</th><td>35/35</td><td>35/35</td><td>35/35</td></tr>
-              <tr><th>Fastest of the 3</th><td>6 of 7</td><td>0</td><td>1 of 7</td></tr>
+              <tr><th>Fastest of the 3</th><td>7 of 7</td><td>0</td><td>0</td></tr>
               <tr><th>Extra event taps</th><td>0</td><td>up to 6</td><td>0</td></tr>
               <tr><th>Pointer moved / app brought to front</th><td>0 / 0</td><td>0 / 0</td><td>0 / 0</td></tr>
             </tbody>
@@ -329,7 +329,7 @@
         </figure>
         <!-- tools-chart:end -->
       </div>
-      <p class="note">Measured on macOS: model turns 2026-12-15, tool comparison 2026-12-26.
+      <p class="note">Measured on macOS: model turns 2026-12-15, tool comparison 2026-12-27.
         <a href="benchmarks.html">Method, raw results and how to rerun them</a>.</p>
     </section>
 
