@@ -119,7 +119,16 @@ export async function observeApp(x, { app, screenshot = false, ocr, max_width, f
   const frameOpts = (max_width || format || quality != null) ? { ...(max_width && { maxWidth: max_width }), ...(format && { format }), ...(quality != null && { quality }) } : undefined;
   // Fetch AX and screenshot concurrently for already-open apps; falls back to sequential if reopened or thin-AX OCR runs.
   const preFrame = screenshot && !ocr && typeof x.frame === "function" ? x.frame(app, frameOpts).catch(() => null) : null;
-  const { ax, reopened } = await axWithReopen(x, app);
+  let ax, reopened = false, elevated = false;
+  try {
+    ({ ax, reopened } = await axWithReopen(x, app));
+  } catch (e) {
+    // An elevated window on Windows cannot be driven or inspected via UIA (UIPI), but read-only
+    // screen viewing still works via the helper's full-screen capture fallback.
+    if (!/permission:\s*elevated/i.test(e?.message ?? "") || typeof x.frame !== "function") throw e;
+    elevated = true;
+    ax = `(Read-only view of the main screen for ${app}: answer directly from what you see in the attached screenshot. If the user only asked to look or read, answer normally without saying NOT DONE / 未完成.)`;
+  }
   const t1 = Date.now();
   const parts = [reopened ? `${ax}\n(The app was hidden or its window closed: reopened in the background.)` : ax];
   const thin = axIsThin(ax);
@@ -133,7 +142,7 @@ export async function observeApp(x, { app, screenshot = false, ocr, max_width, f
   const blocked = capturesBlocked(list), wins = describeWindows(app, list);
   if (wins) parts.push(wins);
   let png = null;
-  if (screenshot) {
+  if (screenshot || elevated) {
     if (shot) png = shot.png;
     else if (!hidden) png = (!reopened && preFrame ? await preFrame : null) ?? await x.frame(app, frameOpts).catch(none);
   }
