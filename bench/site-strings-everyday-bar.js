@@ -15,7 +15,7 @@ const EN = {
   lede: "Ten tasks people show computer-use agents doing on a Mac. Each tool got the same instruction on camera. A separate check of the app state, and the recording itself, decided pass or fail. Every result lists the version and date it was recorded with.",
   matrixSub: "PASS or FAIL, seconds from the end of the instruction to the first passing readback (for a FAIL: when the take ended), and the version and date of the take. For OpenSkydive, the median of its takes in its newest round. Each task links to its page with the video.",
   slowNotice: "Skydive's takes were recorded on our Mac with Stage Manager on and a slow network, so its times run long: they are not a speed comparison.",
-  demosSub: "One real run per tool, side by side at real speed. Seven videos are the newest takes; three (marked) still show an older recording. Videos load and play while on screen and pause when scrolled away.",
+  demosSub: "One real run per tool, side by side at real speed. Seven videos are the newest takes; three (marked) still show an older recording. Videos load and play while on screen and pause when scrolled away. The whole-pane blur in the Skydive column is ours: it hides private file names and windows on the recording Mac; times and results are unchanged.",
   olderTag: "older video",
   cellMeta: (r) => `v${ver(r.version)} · ${r.recorded_at.slice(0, 10)}`,
   olderVideo: (s) => `This video is an older recording: ${older(s).map((r) => `${r.name} ${r.osd ? build(r, "build", "labelled") : `v${ver(r.version)}`} (${r.date}, ${r.pass ? "PASS" : "FAIL"} ${r.time_label})`).join(", ")}. OpenSkydive v${ver(s.newOsd.version)} was recorded again on ${s.newOsd.date} and did not pass; a fix is in progress. The results listed for this task are the new ones.`,
@@ -30,7 +30,7 @@ const EN = {
   readme: {
     intro: (page, json) => `The [everyday benchmark on openskydive.bot](${page}) gives ten tasks people use to show off computer-use agents to three tools: OpenSkydive, Skydive (the computer use in OpenAI's ChatGPT app) and Freefall. Each tool got the same one-sentence instruction on camera. An independent readback of the app's state, checked against the recording, decided pass or fail, never the tool's own answer (180 s cap). Every result lists its version and recording date; every figure comes from [everyday.json](${json}).`,
     ranked: (m) => `${tools(m.bar, (t) => `**${t.name}** v${ver(t.version)}: ${t.passes}/${t.total} passed (${t.date})`).join(" · ")}\n\n${m.bar.older.length} of the GIFs below (${listEN(m.bar.older.map((x) => x.name))}) still show an older recording, where OpenSkydive ${build(m.bar.olderOsd, "build", "labelled")} passed on ${m.bar.olderOsd.date}; v${ver(m.bar.tools[0].version)} did not pass them on ${m.bar.tools[0].date} and a fix is in progress. Earlier basis, no longer counted: ${tools(m.bar, (t) => `${t.name} ${t.oldPasses}/${t.oldTotal} (${t.oldDates})`).join(" · ")}.`,
-    gifs: "Each run below is a GIF of the real side-by-side recording, started together at the instruction, at real speed until the slowest tool finished or 45 s, then the last frame with every tool's final result holds for 5 s before the GIF starts again. Click a GIF for the task page; **HD video** opens the full recording.",
+    gifs: "Each run below is a GIF of the real side-by-side recording, started together at the instruction, at real speed until the slowest tool finished or 45 s, then the last frame with every tool's final result holds for 5 s before the GIF starts again. Click a GIF for the task page; **HD video** opens the full-length recording. The whole-pane blur in the Skydive column is ours: it hides private file names and windows on the recording Mac; times and results are unchanged.",
     older: (s) => `⚠️ Older recording, not the result in the table: ${older(s).map((r) => `${r.name} ${r.osd ? build(r, "build", "labelled") : `v${ver(r.version)}`} ${r.date} ${r.pass ? "✅" : "❌"} ${r.time_label}`).join(" · ")}. OpenSkydive v${ver(s.newOsd.version)} (${s.newOsd.date}) did not pass; being fixed.`,
   },
 };
@@ -41,7 +41,7 @@ const CN = {
   lede: "十个人们常拿来展示电脑操作 agent 的 Mac 任务。每个工具收到同一句指令并录屏；是否通过由独立程序读回 App 状态、并对照录像判断。每条结果都写明录制时的版本和日期。",
   matrixSub: "通过或失败、从指令结束到第一次读回通过的秒数（失败时为这次运行结束的时间），以及这次录制的版本和日期。OpenSkydive 取最新一轮多次录制的中位数那次。点任务名打开带视频的任务页。",
   slowNotice: "Skydive 的录像是在我们的电脑上录的，当时开着台前调度、网络较慢，Skydive 用时偏长，不作速度对比。",
-  demosSub: "每个工具一次真实运行，原速并排播放。七个视频是最新录像；三个（已标注）仍是旧录像。视频滚到屏幕内自动加载播放，滚出后暂停。",
+  demosSub: "每个工具一次真实运行，原速并排播放。七个视频是最新录像；三个（已标注）仍是旧录像。视频滚到屏幕内自动加载播放，滚出后暂停。Skydive 一栏里的整栏模糊是我们加的，用来遮住录制电脑上的私人文件名和窗口；计时和结果没有改动。",
   olderTag: "旧录像",
   cellMeta: (r) => `v${ver(r.version)} · ${r.recorded_at.slice(0, 10)}`,
   olderVideo: (s) => `这段视频是旧录像：${older(s).map((r) => `${r.name} ${r.osd ? build(r, "构建", "视频里标为", "（）") : `v${ver(r.version)}`}（${r.date}，${r.pass ? "通过" : "失败"} ${r.time_label.replace(/ s\b/, " 秒")}）`).join("，")}。OpenSkydive v${ver(s.newOsd.version)} 于 ${s.newOsd.date} 重录，没有通过，正在修。本任务列出的结果是新录像的结果。`,
@@ -56,7 +56,7 @@ const CN = {
   readme: {
     intro: (page, json) => `[openskydive.bot 上的日常任务横测](${page})：十个人们常拿来展示电脑操作 agent 的任务，交给三个工具：OpenSkydive、Skydive（OpenAI ChatGPT App 里的电脑操作）和 Freefall。每个工具收到同一句指令并录屏；是否通过由独立程序读回 App 的状态、并对照录像判断，工具自己说完成不算（上限 180 秒）。每条结果都写明版本和录制日期，所有数字都来自 [everyday.json](${json})。`,
     ranked: (m) => `${tools(m.bar, (t) => `**${t.name}** v${ver(t.version)}：通过 ${t.passes}/${t.total}（${t.date}）`).join(" · ")}\n\n下面有 ${m.bar.older.length} 张动图（${m.bar.older.map((x) => x.name).join("、")}）仍是旧录像：OpenSkydive ${build(m.bar.olderOsd, "构建", "视频里标为", "（）")}在 ${m.bar.olderOsd.date} 通过；v${ver(m.bar.tools[0].version)} 在 ${m.bar.tools[0].date} 重录没有通过，正在修。旧口径（不再计入）：${tools(m.bar, (t) => `${t.name} ${t.oldPasses}/${t.oldTotal}（${t.oldDates}）`).join(" · ")}。`,
-    gifs: "下面每一项都是真实并排录屏转成的 GIF，三个工具从指令结束同时开始，原速播放到最慢的工具完成或 45 秒，然后在显示全部结果的最后一帧停 5 秒，再从头循环。点 GIF 打开任务页；**高清视频**是完整录屏。",
+    gifs: "下面每一项都是真实并排录屏转成的 GIF，三个工具从指令结束同时开始，原速播放到最慢的工具完成或 45 秒，然后在显示全部结果的最后一帧停 5 秒，再从头循环。点 GIF 打开任务页；**高清视频**是完整时长的录屏。Skydive 一栏里的整栏模糊是我们加的，用来遮住录制电脑上的私人文件名和窗口；计时和结果没有改动。",
     older: (s) => `⚠️ 旧录像，不是表中的结果：${older(s).map((r) => `${r.name} ${r.osd ? build(r, "构建", "视频里标为", "（）") : `v${ver(r.version)} `}${r.date} ${r.pass ? "✅" : "❌"} ${r.time_label.replace(/ s\b/, " 秒")}`).join(" · ")}。OpenSkydive v${ver(s.newOsd.version)}（${s.newOsd.date}）重录没有通过，正在修。`,
   },
 };
@@ -67,7 +67,7 @@ const TW = {
   lede: "十個大家常拿來展示電腦操作 agent 的 Mac 任務。每個工具收到同一句指令並錄影；是否通過由獨立程式讀回 App 狀態、並對照錄影判斷。每筆結果都寫明錄製時的版本與日期。",
   matrixSub: "通過或失敗、從指令結束到第一次讀回通過的秒數（失敗時為這次執行結束的時間），以及這次錄製的版本與日期。OpenSkydive 取最新一輪多次錄製的中位數那次。點任務名稱開啟附影片的任務頁。",
   slowNotice: "Skydive 的錄影是在我們的電腦上錄的，當時開著幕前調度、網路較慢，Skydive 用時偏長，不作速度比較。",
-  demosSub: "每個工具一次真實執行，原速並排播放。七段影片是最新錄影；三段（已標註）仍是舊錄影。影片捲到畫面內自動載入播放，捲出後暫停。",
+  demosSub: "每個工具一次真實執行，原速並排播放。七段影片是最新錄影；三段（已標註）仍是舊錄影。影片捲到畫面內自動載入播放，捲出後暫停。Skydive 一欄裡的整欄模糊是我們加的，用來遮住錄製電腦上的私人檔名和視窗；計時和結果沒有改動。",
   olderTag: "舊錄影",
   cellMeta: (r) => `v${ver(r.version)} · ${r.recorded_at.slice(0, 10)}`,
   olderVideo: (s) => `這段影片是舊錄影：${older(s).map((r) => `${r.name} ${r.osd ? build(r, "組建", "影片裡標為", "（）") : `v${ver(r.version)}`}（${r.date}，${r.pass ? "通過" : "失敗"} ${r.time_label.replace(/ s\b/, " 秒")}）`).join("，")}。OpenSkydive v${ver(s.newOsd.version)} 於 ${s.newOsd.date} 重錄，沒有通過，正在修正。本任務列出的結果是新錄影的結果。`,
@@ -82,7 +82,7 @@ const TW = {
   readme: {
     intro: (page, json) => `[openskydive.bot 上的日常任務評測](${page})：十個大家常拿來展示電腦操作 agent 的任務，交給三個工具：OpenSkydive、Skydive（OpenAI ChatGPT App 裡的電腦操作）與 Freefall。每個工具收到同一句指令並錄影；是否通過由獨立程式讀回 App 的狀態、並對照錄影判斷，工具自己說完成不算（上限 180 秒）。每筆結果都寫明版本與錄製日期，所有數字都來自 [everyday.json](${json})。`,
     ranked: (m) => `${tools(m.bar, (t) => `**${t.name}** v${ver(t.version)}：通過 ${t.passes}/${t.total}（${t.date}）`).join(" · ")}\n\n下面有 ${m.bar.older.length} 張動圖（${m.bar.older.map((x) => x.name).join("、")}）仍是舊錄影：OpenSkydive ${build(m.bar.olderOsd, "組建", "影片裡標為", "（）")}在 ${m.bar.olderOsd.date} 通過；v${ver(m.bar.tools[0].version)} 在 ${m.bar.tools[0].date} 重錄沒有通過，正在修正。舊口徑（不再計入）：${tools(m.bar, (t) => `${t.name} ${t.oldPasses}/${t.oldTotal}（${t.oldDates}）`).join(" · ")}。`,
-    gifs: "下面每一項都是真實並排錄影轉成的 GIF，三個工具從指令結束同時開始，原速播放到最慢的工具完成或 45 秒，然後在顯示全部結果的最後一格停 5 秒，再從頭循環。點 GIF 開啟任務頁；**高畫質影片**是完整錄影。",
+    gifs: "下面每一項都是真實並排錄影轉成的 GIF，三個工具從指令結束同時開始，原速播放到最慢的工具完成或 45 秒，然後在顯示全部結果的最後一格停 5 秒，再從頭循環。點 GIF 開啟任務頁；**高畫質影片**是完整時長的錄影。Skydive 一欄裡的整欄模糊是我們加的，用來遮住錄製電腦上的私人檔名和視窗；計時和結果沒有改動。",
     older: (s) => `⚠️ 舊錄影，不是表中的結果：${older(s).map((r) => `${r.name} ${r.osd ? build(r, "組建", "影片裡標為", "（）") : `v${ver(r.version)} `}${r.date} ${r.pass ? "✅" : "❌"} ${r.time_label.replace(/ s\b/, " 秒")}`).join(" · ")}。OpenSkydive v${ver(s.newOsd.version)}（${s.newOsd.date}）重錄沒有通過，正在修正。`,
   },
 };

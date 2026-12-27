@@ -46,7 +46,7 @@ The [everyday benchmark on openskydive.bot](https://openskydive.bot/benchmarks-e
 
 Skydive's takes were recorded on our Mac with Stage Manager on and a slow network, so its times run long: they are not a speed comparison.
 
-Each run below is a GIF of the real side-by-side recording, started together at the instruction, at real speed until the slowest tool finished or 45 s, then the last frame with every tool's final result holds for 5 s before the GIF starts again. Click a GIF for the task page; **HD video** opens the full recording.
+Each run below is a GIF of the real side-by-side recording, started together at the instruction, at real speed until the slowest tool finished or 45 s, then the last frame with every tool's final result holds for 5 s before the GIF starts again. Click a GIF for the task page; **HD video** opens the full-length recording. The whole-pane blur in the Skydive column is ours: it hides private file names and windows on the recording Mac; times and results are unchanged.
 
 ### 1. Turn on Dark Mode
 
