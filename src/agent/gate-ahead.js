@@ -16,6 +16,7 @@
 import { gateModels, judgeLive, gateBrain, warmGate } from "./live-gate.js";
 import { agentSettings } from "./settings.js";
 import { beyondLead } from "./early.js";
+import { isDirect } from "./direct.js";
 
 const STEADY_MS = 500;
 const KEEP_MS = 30_000;
@@ -67,6 +68,7 @@ export class GateAhead {
     if (a && !a.result) return; // a run in progress: its takes are not judged (intent-check.js)
     const early = runs.early?.matching?.(words);
     if (early && !beyondLead(words, early.said)) return; // the opened lead alone passes unjudged
+    if (isDirect(runs, words)) return; // so does an app's name (intent-check.js)
     let models;
     try {
       const settings = agentSettings(runs.rt);

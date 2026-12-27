@@ -36,6 +36,7 @@ import { wordsLang } from "./narrate.js";
 import { VoiceOut } from "./voiceout.js"; import { claimCheck } from "./voicegate.js";
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
 import { refreshCatalog } from "./voiceconf.js";
+import { appRun } from "./direct.js"; import { aimRun } from "./aim.js"; import { AppMemory } from "../apps/memory.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -59,6 +60,7 @@ export class RunManager {
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
     this.early = new EarlyActions(rt); installDeciderHooks(this); // "open X" started while the user still speaks (early.js); who decides, by talking (decider-hooks.js)
+    this.appMemory = new AppMemory(); rt?.apps?.warm(); // which app a spoken name means (aim.js)
     this.gateAhead = new GateAhead(this); // the live gate judges a steady partial before the take ends (gate-ahead.js)
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
@@ -149,7 +151,8 @@ export class RunManager {
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
     context = this.early.into(instruction, context);
     const switched = clearRun(this, instruction) ?? (provider ? null : switchRun(this, instruction)); // "擦掉" also after a finished run (steer)
-    if (switched) return switched;
+    const direct = switched || shortcutOnly ? null : appRun(this, instruction, { context, thread, speak }); // "切到 Orca" and nothing else (direct.js)
+    if (switched || direct) return switched ?? direct;
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;
     const settings = agentSettings(this.rt);
@@ -180,6 +183,7 @@ export class RunManager {
       system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction, p) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
+    aimRun(run, { apps: this.rt.apps, memory: this.appMemory });
     run.lead = mcpLead(this, settings, instruction); // "mcp" with no agent attached: this planner stands in and says so
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
@@ -255,7 +259,7 @@ export class RunManager {
     return run;
   }
 
-  resetMemory() { this.threads.reset(); }
+  resetMemory() { this.threads.reset(); this.appMemory = new AppMemory(); }
   deciderInfo() { return deciderInfo(this); }
 
   setDecider(body = {}) {
