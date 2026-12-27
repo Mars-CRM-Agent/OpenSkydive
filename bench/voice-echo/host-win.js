@@ -2,6 +2,8 @@
 // (OPENSKYDIVE_LOG_DIR holds its app-settings.json, so the installed copy's settings are never touched), and the
 // user's words played on a second output device by a resident PowerShell player (winmm waveOut by device name).
 // The app's voice plays on the default output, which the echo cancellation takes as its reference.
+// Run it in the logged-in desktop session (an interactive scheduled task): an app started from an SSH session has no
+// desktop and exits at once ("the app is no longer running" on trial 1).
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -72,7 +74,7 @@ export function restore() {
   if (inputBefore) { try { roomPs("-Mode", "set-input", "-Id", inputBefore); } catch { /* left as is */ } inputBefore = null; }
 }
 
-/** Starts the app in voice mode; `prefs` go into its own app-settings.json under env.OPENSKYDIVE_LOG_DIR. */
+/** Starts the app in voice mode as a side-by-side instance (it never forwards to another OpenSkydive and quits); `prefs` go into its own app-settings.json under env.OPENSKYDIVE_LOG_DIR. */
 export function startApp(app, { port, env = {}, prefs = {} }) {
   const state = env.OPENSKYDIVE_LOG_DIR || join(process.env.TEMP, "osd-echo-state");
   mkdirSync(state, { recursive: true });
@@ -82,7 +84,7 @@ export function startApp(app, { port, env = {}, prefs = {} }) {
   const map = { speechEngine: "SpeechEngine", speakReplies: "SpeakReplies", voiceVolume: "VoiceVolume" };
   for (const [k, v] of Object.entries(prefs)) if (map[k]) base[map[k]] = k === "speakReplies" ? Boolean(Number(v)) : v;
   writeFileSync(file, JSON.stringify(base, null, 2));
-  const p = spawn(app, ["--show", "voice-mode"], { detached: true, stdio: "ignore", env: { ...process.env, ...env, OPENSKYDIVE_LOG_DIR: state, OPENSKYDIVE_PORT: String(port) } });
+  const p = spawn(app, ["--show", "voice-mode", "--allow-multiple"], { detached: true, stdio: "ignore", env: { ...process.env, ...env, OPENSKYDIVE_LOG_DIR: state, OPENSKYDIVE_PORT: String(port) } });
   p.unref();
   return p.pid;
 }
