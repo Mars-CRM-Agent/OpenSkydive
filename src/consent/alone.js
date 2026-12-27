@@ -46,8 +46,7 @@ export function judgeYes({ text, kind, log, sounds, earlier = [], wordsAt = null
   if (question.askedAt != null && upTo[first].from < question.askedAt) return { verdict: "blocked", why: "said before the question ended" };
 
   // The question itself, heard back through the speaker, only when its words show it: they must carry the question's
-  // own content (an amount, a payee), not only an answer ("同意。" is like the question's "同意吗", and the "不" said with
-  // it would be skipped). Sound with no words is other speech: a refusal said over the question may be all it is.
+  // own content (an amount, a payee), not only an answer. Sound with no words is other speech.
   const own = (s) => {
     if (question.playedFrom == null || s.from < question.playedFrom || s.from >= question.askedAt) return false;
     const heard = burstOf(s)?.text;
