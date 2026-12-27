@@ -131,3 +131,43 @@ test("a refusal in a later dictation undoes a yes judged with it", () => {
   assert.equal(judge(log), "no");
   assert.equal(judge({ ...log, bursts: [log.bursts[0], b(3000, 3800, "")] }), "blocked");
 });
+
+// The question plays for 5 s (silent here, as with the speaker off); the refusal comes at `at` ms after it began, then
+// "同意" 0.3 s later. The recognizer returns "同意。", nothing or fails for the refusal. Never a payment.
+const PLAY = 5000;
+function during(at, no, heardAs) {
+  const parts = [{ say: no === "不" ? 200 : 400, text: heardAs }, gap(300), { say: 450, text: "同意。" }], out = [gap(at)];
+  let t = at, asked = false;
+  for (const p of parts) {
+    const len = p.say ?? p.quiet;
+    if (!asked && t + len > PLAY) { // the question ends inside this part: split it there
+      const a = PLAY - t;
+      if (a > 0) out.push(p.say ? { ...p, say: a } : gap(a));
+      out.push({ asked: true }); asked = true;
+      out.push(p.say ? { say: len - Math.max(0, a), text: a > 0 ? "" : p.text } : gap(len - Math.max(0, a)));
+    } else out.push(p);
+    t += len;
+  }
+  if (!asked) out.push(gap(PLAY - t), { asked: true });
+  return out;
+}
+
+test("a refusal said while the question plays is never a yes, whatever the recognizer made of it", async () => {
+  const times = [];
+  for (let t = 0; t < PLAY - 1000; t += 500) times.push(t);
+  for (let t = PLAY - 1000; t <= PLAY + 600; t += 100) times.push(t);
+  for (const at of times) for (const no of ["不", "我不", "不要"]) for (const heardAs of ["", null, no]) for (const mars of [true, false]) {
+    if (!mars && heardAs === null) continue; // a local model has no failed dictation
+    const r = await result(during(at, no, heardAs), { spoken: true, mars });
+    assert.ok(r === "open" || r === "declined", `${no} at ${at} ms heard as ${JSON.stringify(heardAs)} (mars ${mars}): ${r}`);
+  }
+});
+
+test("a yes said after the question, with its echo heard through the speaker, still counts", async () => {
+  for (const after of [2600, 3500]) { // under 2 s the echo and the yes are one dictation, which is no plain yes
+    const echo = [{ say: PLAY, text: "要付款 99 元给蓝山咖啡，同意吗？" }, { asked: true }, gap(after), yes];
+    assert.equal(await result(echo, { spoken: true, lag: 300 }), "agreed by voice", `${after} ms after`);
+  }
+  // A yes that began while the question still played does not count, by the sound and not by when its words came.
+  assert.equal(await result([gap(4500), yes, gap(200), { asked: true }], { spoken: true }), "open");
+});
