@@ -15,7 +15,7 @@ const crosses = (p, q, b) => { // does the stroke p-q pass through box b?
 };
 const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-export const shown = (v) => mathText(String(v ?? "")).replace(/\s+/g, " ").trim();
+export const shown = (v) => mathText(String(v ?? "")).replace(/(?<=\p{Script=Han})\s*\n\s*(?=\p{Script=Han})/gu, "").replace(/\s+/g, " ").trim();
 export const number = (v) => String(Math.round(v * 1e6) / 1e6).replace("-", "−");
 export const colour = (c, fallback) => (c ? colorOf(c, fallback) : fallback);
 

@@ -23,15 +23,21 @@ const NAMED = /^\s*[^\d\s(（/=]{0,6}\s*[a-zA-Z]\s*[(（/]\s*[a-zA-Z℃°²³/%]
 const sameAxis = (name, t) => { const head = (v) => String(v).split(/[(（/]/)[0].trim().toLowerCase(); return head(name) === head(t); };
 // Two long strokes, one level and one upright, that meet or cross, with a slanting line between them: a graph's axes.
 function axesOf(list) {
-  const segs = list.map(seg).filter(Boolean), long = (s) => (s.it.type === "arrow" ? 45 : LONG), numbers = list.filter((it) => (it?.type ?? "text") === "text" && (NUMBER.test(String(it?.text ?? "")) || NAMED.test(String(it?.text ?? "")) || /^\s*(?:[xyO]|[(（]\s*[-−]?[\d.]+\s*[,，]\s*[-−]?[\d.]+\s*[)）])\s*$/.test(String(it?.text ?? "")))).length, level = segs.filter((s) => s.dx >= long(s) && s.dy <= 4), upright = segs.filter((s) => s.dy >= long(s) && s.dx <= 4); // an axis 70 high was none (macOS, 2026-12-27)
+  const segs = list.map(seg).filter(Boolean), numbers = list.filter((it) => (it?.type ?? "text") === "text" && (NUMBER.test(String(it?.text ?? "")) || NAMED.test(String(it?.text ?? "")) || /^\s*(?:[xyO]|[(（]\s*[-−]?[\d.]+\s*[,，]\s*[-−]?[\d.]+\s*[)）])\s*$/.test(String(it?.text ?? "")))).length, long = (s) => (s.it.type === "arrow" || numbers > 2 ? 45 : LONG) /* an upright line 50 high with its numbers (macOS, 2026-12-27) */, level = segs.filter((s) => s.dx >= long(s) && s.dy <= 4), upright = segs.filter((s) => s.dy >= long(s) && s.dx <= 4); // an axis 70 high was none (macOS, 2026-12-27)
+  // An arrow is the axis before a line, a long line before a short one, of short ones the leftmost: a guide 60 high is not.
+  const rank = (s, d) => (s.it.type === "arrow" ? 0 : d >= LONG ? 1 : 2);
+  level.sort((a, b) => rank(a, a.dx) - rank(b, b.dx));
+  upright.sort((a, b) => rank(a, a.dy) - rank(b, b.dy) || (rank(a, a.dy) === 2 ? a.a[0] - b.a[0] : 0));
   for (const h of level) for (const v of upright) {
     if (h.it.type !== "arrow" && v.it.type !== "arrow" && numbers < 2) continue; // plain lines with numbers by them are axes too (macOS, 2026-12-27)
     const [x0, x1] = span(h, 0), [y0, y1] = span(v, 1), ox = v.a[0], oy = h.a[1];
     if (ox < x0 - 24 || ox > x1 + 24 || oy < y0 - 24 || oy > y1 + 24) continue;
     const box = [Math.min(x0, ox) - 20, x1 + 40 /* a line ran 31 past the arrow (macOS, 2026-12-27) */, y0 - 20, Math.max(y1, oy) + 20], inBox = (q) => q[0] >= box[0] && q[0] <= box[1] && q[1] >= box[2] && q[1] <= box[3];
     const lines = list.map((it, i) => ({ i, it, p: i !== h.i && i !== v.i && it?.type === "polyline" && it.on !== "axes" ? it.points?.filter(pair) ?? [] : i !== h.i && i !== v.i && it?.type === "line" && !it.dashed && seg(it, i) ? [it.from, it.to] : [] })).filter((l) => l.p.length > 1 && l.p.every(inBox));
+    // The two axes drawn once more as one bent line, [[400, 450], [400, 750], [800, 750]], are no line of the graph (macOS, 2026-12-27).
+    const frame = lines.filter((l) => l.it.type === "polyline" && l.p.every((q) => Math.abs(q[0] - ox) <= 8 || Math.abs(q[1] - oy) <= 8) && l.p.some((q, i) => i && Math.abs(q[0] - l.p[i - 1][0]) <= 4 && Math.abs(q[1] - l.p[i - 1][1]) >= 45) && l.p.every((q, i) => !i || Math.abs(q[0] - l.p[i - 1][0]) <= 4 || Math.abs(q[1] - l.p[i - 1][1]) <= 4));
     const slanted = lines.filter((l) => l.p.some((q, i) => i && Math.abs(q[0] - l.p[i - 1][0]) > 8 && Math.abs(q[1] - l.p[i - 1][1]) > 8));
-    if (slanted.length) return { h, v, ox, oy, box, inBox, lines, slanted, numbers: list.filter((it) => (it?.type ?? "text") === "text" && NUMBER.test(String(it?.text ?? ""))).length };
+    if (slanted.length) return { h, v, ox, oy, box, inBox, lines: lines.filter((l) => !frame.includes(l)), frame: frame.map((l) => l.i), slanted, numbers: list.filter((it) => (it?.type ?? "text") === "text" && NUMBER.test(String(it?.text ?? ""))).length };
   }
   return null;
 }
@@ -79,7 +85,7 @@ export function graphFromHand(items, look) {
   const numbers = texts.map((q) => ({ ...q, v: NUMBER.exec(q.t) })).filter((q) => q.v).map((q) => ({ ...q, v: Number(q.v[1].replace("−", "-")) }));
   const below = numbers.filter((q) => q.y > oy && q.y < oy + 70 && q.x > ox - 20), beside = numbers.filter((q) => q.x < ox && q.x > ox - 90 && q.y < oy + 20 && !below.includes(q));
   const nearest = (list, k, p, m) => list.filter((q) => Math.abs(q[k] - p) <= m).sort((a, b) => Math.abs(a[k] - p) - Math.abs(b[k] - p))[0];
-  const used = new Set([g.h.i, g.v.i]);
+  const used = new Set([g.h.i, g.v.i, ...g.frame]);
   const value = (q) => {
     // Up to 24 off an axis, with no number of its own there, is on it: a line ended 20 above it (macOS, 2026-12-27).
     const on = (d, n) => (d <= 12 ? null : n ?? (d <= 24 ? null : undefined)), nx = on(Math.abs(q[0] - ox), nearest(below, "x", q[0], 38)), ny = on(Math.abs(q[1] - oy), nearest(beside, "y", q[1], 32));
@@ -99,6 +105,9 @@ export function graphFromHand(items, look) {
     const last = lines.at(-1);
     if (last && String(last.points.at(-1)) === String(p[0])) last.points.push(...p.slice(1)); else lines.push({ points: p, color: l.it.color });
   }
+  // A line given whole and in its pieces is one line.
+  const has = (o, l) => o.points.some((_, i) => l.points.every((p, j) => String(o.points[i + j]) === String(p)));
+  for (let i = lines.length - 1; i >= 0; i--) if (lines.some((o, j) => j !== i && has(o, lines[i]) && (o.points.length > lines[i].points.length || j < i))) lines.splice(i, 1);
   const rising = (l) => l.points.every((p, i) => !i || p[0] >= l.points[i - 1][0]);
   if (!lines.length || !lines.every((l) => rising(l) && new Set(l.points.map(String)).size === l.points.length)) return items;
   // Names: on the arrows, or the words by their ends. Other short words by a corner are that corner's.

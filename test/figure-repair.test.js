@@ -6,7 +6,9 @@ import { choiceAnswers } from "../src/point/choice-answer.js";
 import { dataItem, foldSpans } from "../src/point/data-items.js";
 import { drawnByHand, figureMissing, graphFromHand } from "../src/point/hand-drawn.js";
 import { mathText } from "../src/point/mathtext.js";
-import { setLine } from "../src/point/set-line.js";
+import { keepWorking } from "../src/point/kept-working.js";
+import { shown } from "../src/point/plot-kit.js";
+import { setLine, whole } from "../src/point/set-line.js";
 import { tidyItems } from "../src/point/tidy-items.js";
 import { placesForTimes } from "../src/point/time-places.js";
 
@@ -17,6 +19,26 @@ test("a graph drawn by hand whose line ends a little off its axes is read back, 
   const { items, problems } = tidyItems({ items: [{ type: "polyline", from: [400, 500], to: [500, 500] }, { type: "polyline", from: [500, 500], to: [700, 700] }, { type: "arrow", from: [380, 720], to: [750, 720] }, { type: "arrow", from: [380, 720], to: [380, 480] }, text("t (s)", 755, 730), text("v (m/s)", 350, 460), text("20", 355, 505), text("0.5", 500, 735), text("4.5", 700, 735)] }, { said });
   assert.deepEqual(problems, []);
   assert.deepEqual(graphFromHand(items, null).find((it) => it.type === "graph")?.lines[0].points, [[0, 20], [0.5, 20], [4.5, 0]]);
+});
+
+test("a low graph of plain lines, its line given whole and in pieces, is one line; axes drawn once more are none", () => {
+  const line = (from, to) => ({ type: "line", from, to }), words = [text("t/s", 835, 470), text("v/m/s", 550, 415), text("20", 525, 420), text("0.5", 580, 475), text("4.5", 810, 475)];
+  const low = graphFromHand([{ type: "polyline", points: [[550, 430], [580, 430], [810, 470]] }, line([550, 430], [580, 430]), line([580, 430], [810, 470]), line([550, 470], [830, 470]), line([550, 470], [550, 420]), ...words], null);
+  const guided = graphFromHand([line([502, 700], [502, 760]), { type: "polyline", points: [[452, 700], [502, 700], [802, 760]] }, { type: "arrow", from: [452, 760], to: [802, 760] }, { type: "arrow", from: [452, 760], to: [452, 690] }, text("20", 432, 700), text("0.5", 492, 770), text("4.5", 792, 770)], null);
+  assert.deepEqual(guided.find((it) => it.type === "graph")?.lines.map((l) => l.points), [[[0, 20], [0.5, 20], [4.5, 0]]], "the guide is not the axis");
+  assert.deepEqual(low.map((it) => it.type), ["graph"]);
+  assert.deepEqual(low[0].lines.map((l) => l.points), [[[0, 20], [0.5, 20], [4.5, 0]]]);
+  const arrow = (from, to) => ({ type: "arrow", from, to });
+  const twice = graphFromHand([{ type: "polyline", points: [[400, 450], [400, 750], [800, 750]] }, arrow([400, 750], [400, 430]), arrow([400, 750], [820, 750]), text("v (m/s)", 350, 440), text("t (s)", 810, 760), text("20", 370, 460), { type: "polyline", points: [[400, 470], [450, 470], [780, 750]] }, text("0.5", 440, 760), text("4.5", 770, 760)], null);
+  assert.deepEqual(twice.find((it) => it.type === "graph").lines.map((l) => l.points), [[[0, 20], [0.5, 20], [4.5, 0]]]);
+  assert.equal(twice.some((it) => it.type === "polyline"), false);
+});
+
+test("the working is kept once when the second call has it inside an object; words the planner broke are whole again", () => {
+  const t = "思路：\n1. 先求时间\n2. 再求距离";
+  assert.equal(keepWorking([{ text: { x: 1, y: 2, text: t } }], { items: [{ type: "text", text: t }] }).length, 1);
+  assert.equal(shown("第3秒内下落\n距离 25 m"), "第3秒内下落距离 25 m");
+  assert.deepEqual(whole(["2. 第 3 秒内下落距离等于前 3 秒", "    的总位移减去前 2 秒的总位移："]).length, 1);
 });
 
 test("a graph by hand without one number goes back the second time as well", () => {

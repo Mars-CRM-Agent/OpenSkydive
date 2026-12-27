@@ -3,7 +3,9 @@
 // (macOS, 2026-12-27).
 import { mathText } from "./mathtext.js";
 
-const working = (it) => it && typeof it === "object" && typeof it.text === "string" && mathText(it.text).replace(/\\n/g, "\n").trim().split(/\n+/).length >= 3;
+// {text: {x, y, text}} says its working too: it stood on the page twice (macOS, 2026-12-27).
+const said = (it) => (it?.text && typeof it.text === "object" ? it.text.text : it?.text);
+const working = (it) => typeof said(it) === "string" && mathText(said(it)).replace(/\\n/g, "\n").trim().split(/\n+/).length >= 3;
 
 /** The items of a call after a refused one, with the working of the first when they hold none. A drawing sent back for want of room keeps what it left out. */
 export function keepWorking(items, sent) {

@@ -39,7 +39,8 @@ export function whole(lines) {
     const l = raw.trim(), last = out.at(-1) ?? "";
     const unit = /\d$/.test(last) && /^(?:[a-zA-Z]{1,3}|[a-zA-Z]{1,3}\/[a-zA-Z]{1,3}[²³2]?|[°%])[。.]?$/.test(l) && !/^[A-H]\.?$/.test(l);
     const more = [...last].length >= 6 && /[\u4e00-\u9fff]$/.test(last) && /[。；]$/.test(l) && (/^[\u4e00-\u9fff]/.test(l) && !/^(?:故|所以|因此|答|解|即|则|由|又|得|第)/.test(l) || (/^\s{2,}/.test(raw) && /^\d+(?![.．、)）\d])/.test(l)));
-    if (unit) out[out.length - 1] = `${last} ${l}`; else if (more) out[out.length - 1] = last + (/^\d/.test(l) ? " " : "") + l; else out.push(l);
+    const goes = [...last].length >= 6 && /[\u4e00-\u9fff]$/.test(last) && /^[的与及或]/.test(l) && /[：:]$/.test(l); // "前 3 秒" / "的总位移减去前 2 秒的总位移：" (macOS, 2026-12-27)
+    if (unit) out[out.length - 1] = `${last} ${l}`; else if (more || goes) out[out.length - 1] = last + (/^\d/.test(l) ? " " : "") + l; else out.push(l);
   }
   return out;
 }
