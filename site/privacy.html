@@ -94,9 +94,11 @@
       <h2>3. What we handle</h2>
       <h3>3.1 Screen content and screenshots</h3>
       <ul><li>Normally, OpenSkydive reads only the app window you ask it to work in, and takes pictures of that window.</li>
-        <li>Two features capture the whole screen:
+        <li>The whole screen is captured in these cases:
           <ul><li>"Point shots": when you say "mark this" or "here", or you turned on click marks. It captures the whole display under the pointer.</li>
-            <li>Screen board: when it writes or draws on the screen, the model sees the whole display your front window is on.</li></ul>
+            <li>Screen board: when it writes or draws on the screen, the model sees the whole display your front window is on.</li>
+            <li>An agent you connect over MCP can capture the whole screen by itself. The pictures are saved on your computer until you delete them.</li>
+            <li>Spoken tasks and calls: one picture of the main screen at the start, and another when a different app comes to the front. They stay in memory only and are dropped when the task ends.</li></ul>
         </li>
         <li>Each picture is shrunk and sent to the model in use. Pictures stay only in memory and temporary files, deleted after use.</li>
         <li>Local run traces do not keep screenshots.</li>
