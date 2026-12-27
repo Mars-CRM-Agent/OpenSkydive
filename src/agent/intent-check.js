@@ -12,6 +12,8 @@ import { classifyIntent } from "./intent.js";
 import { beyondLead } from "./early.js";
 import { gateModels, gateBrain, judgeLive } from "./live-gate.js";
 import { quickVerdict, continues } from "./intent-local.js";
+import { isDirect } from "./direct.js";
+import { appRequest, sizeRequest } from "../apps/words.js";
 
 export async function checkIntent(runs, text, options = {}) {
   const { rt } = runs;
@@ -37,7 +39,10 @@ export async function checkIntent(runs, text, options = {}) {
   const { early, verdict: fast } = runs.early.shortcut(text, options);
   const judged = gate?.length > 0;
   if (fast && !(judged && beyondLead(text, early.said))) { runs.gateAhead?.settle(text); return fast; }
-  const held = runs.heldTake.pending(), quick = held && continues(text) ? null : quickVerdict(text, options);
+  // "切到 Orca" and nothing else: the program does it and opens no live session (direct.js), so there is nothing to gate.
+  if (judged && isDirect(runs, text)) { runs.gateAhead?.settle(text); rt.log?.("agent intent instruction by an app's name 0ms"); return { instruction: true, reason: "it only names an app to open or show", by: "app" }; }
+  // "打开飞猪旅行" with no such app here: the judge decides it (direct.js hands it to the planner), not the wording.
+  const held = runs.heldTake.pending(), quick = (held && continues(text)) || unknownApp(runs, text, judged) ? null : quickVerdict(text, options);
   if (quick) { if (held) runs.heldTake.take(); runs.gateAhead?.settle(text); rt.log?.("agent intent instruction by local 0ms (a whole request)"); return quick; }
   if (options.ptt && !brain) return { instruction: true, reason: "push-to-talk is meant for the agent", by: "ptt" }; // nothing to rewrite with
   const running = busy ? (a.said ?? [a.instruction]).join(" / ") : null;
@@ -54,4 +59,9 @@ export async function checkIntent(runs, text, options = {}) {
   rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
   const { gate: _g, ahead: _a, ...out } = verdict;
   return out;
+}
+
+/** True when, behind the live gate, the take only names an app this computer does not have, or only asks to resize the window ("放大一点" may be said to a person): the judge decides it (direct.js), not the wording. */
+export function unknownApp(runs, text, judged) {
+  return !!judged && !!runs.rt?.apps?.known?.length && (!!appRequest(text)?.only || !!sizeRequest(text));
 }

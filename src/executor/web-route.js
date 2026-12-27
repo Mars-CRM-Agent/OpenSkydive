@@ -4,7 +4,8 @@
 // guard (native/backend.js), so a browser that is off is refused before this runs.
 import { knownHighRisk } from "./highrisk.js";
 import { browserOf } from "./browsers.js";
-import { openPage } from "../web-core/web-cdp.js";
+import { TargetEnded } from "../web-core/cdp-ws.js";
+import { ElementBlocked, openPage } from "../web-core/web-cdp.js";
 
 export function webRoute(x, { open = openPage, log = () => {} } = {}) {
   if (x.webRoute) return x;
@@ -21,7 +22,10 @@ export function webRoute(x, { open = openPage, log = () => {} } = {}) {
       const r = await fn(page);
       if (r != null) log(`web: ${what} in ${b.name} over CDP`);
       return r;
-    } catch (e) { log(`web: ${what} in ${b.name} fell back (${e.message})`); return null; } finally { page?.close(); }
+    } catch (e) {
+      if (e instanceof ElementBlocked || e instanceof TargetEnded) throw e;
+      log(`web: ${what} in ${b.name} fell back (${e.message})`); return null;
+    } finally { page?.close(); }
   };
   const clickText = x.clickText, type = x.type;
   // Text goes over CDP only right after a CDP element click on that app, so it lands in the element that click
@@ -33,8 +37,9 @@ export function webRoute(x, { open = openPage, log = () => {} } = {}) {
   }
   if (typeof clickText === "function") {
     x.clickText = async function (app, text, ...rest) {
+      focused.delete(String(app).toLowerCase());
       const hit = await onPage(app, `click "${text}"`, (p) => p.clickText(text));
-      if (hit) focused.add(String(app).toLowerCase()); else focused.delete(String(app).toLowerCase());
+      if (hit) focused.add(String(app).toLowerCase());
       return hit ? `ok (web element <${hit.tag}> "${hit.label}")` : clickText.call(this, app, text, ...rest);
     };
   }

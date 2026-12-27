@@ -159,7 +159,7 @@ test("a hosted planner that fails never falls back, and says why", async () => {
 test("a failing live service is named by its service; a closed session hands over, a bad key is told", async () => {
   const DOUBAO = { name: "doubao-live", realtime: "doubao", model: "1.3.0.0", baseUrl: "" };
   for (const [err, final] of [
-    [new Error('doubao-live: websocket failed (HTTP 401 {"message":"Invalid X-Api-Key"})'), { reason: "key", from: "Doubao Seed-Realtime 1.0" }],
+    [new Error('doubao-live: websocket failed (HTTP 401 {"message":"Invalid X-Api-Key"})'), { reason: "key", from: "Doubao Seed-Realtime 1.0", live: true }],
     [new Error("doubao-live: session closed (1011 internal error)"), { reason: "error", from: "Doubao Seed-Realtime 1.0", to: "Mars-2.0 Flare" }],
   ]) {
     const cloud = new ScriptBrain([{ text: "Done on the cloud." }]);

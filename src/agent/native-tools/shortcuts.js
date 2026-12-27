@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { asq, exec, osascript } from "./sh.js";
+import { checkNamed } from "../../consent/index.js";
 
 const APP = "com.apple.shortcuts";
 const SHORTCUTS_RE = /快捷指令|(?<!keyboard\s)\bshortcuts?\b(?!\s+keys?\b)/i;
@@ -124,6 +125,7 @@ export async function runShortcuts(args = {}, { run = exec, rt } = {}) {
   }
   if (action === "run") {
     if (!args.name) return { text: "error: name is required for run" };
+    await checkNamed(rt?.consent, args.name, APP); // a Shortcut named as a payment waits for the user
     const out = await run("shortcuts", ["run", args.name], { timeout: 30000 });
     return { text: out ? `ok: ran "${args.name}": ${out}` : `ok: ran "${args.name}"` };
   }
