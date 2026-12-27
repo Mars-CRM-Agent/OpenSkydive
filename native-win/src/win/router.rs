@@ -169,7 +169,7 @@ impl Router {
     /// An elevated window to look at, not to drive (elevated.rs): its own picture, or the reason there is none.
     fn capture_elevated(&mut self, app: &ResolvedApp, h: HWND) -> Result<Captured, String> {
         let r = geom::frame_rect(h);
-        match elevated::no_picture(&app.image, &geom::title(h), geom::minimized(h), (r.right - r.left, r.bottom - r.top)) {
+        match elevated::no_picture(&app.image, &geom::title(h), geom::minimized(h), (r.right - r.left, r.bottom - r.top), geom::displays_under(r)) {
             Some(why) => Err(why.into()),
             None => capture::capture_window_only(self.gpu(), h).map_err(|e| e.to_string()),
         }
