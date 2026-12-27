@@ -2,20 +2,20 @@
 // Clips for app-run.js, made on a Mac (say -v Tingting, ffmpeg): per round, one 16 kHz mono WAV per line, led by its
 // gap of quiet, and one timeline WAV of the whole round, which both apps play into one continuous voice take
 // (OPENSKYDIVE_VOICE_FILE). Writes <out>/r<n>/takes.json too.
-//   node bench/narration/app-clips.js --out <dir> [--rounds 5]
+//   node bench/narration/app-clips.js --out <dir> [--rounds 5] [--talk ab|e]
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { roundTakes } from "./app-script.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
-const out = arg("out"), rounds = Number(arg("rounds", 5));
+const out = arg("out"), rounds = Number(arg("rounds", 5)), talk = arg("talk", "ab");
 const ff = (...a) => execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...a]);
 const secs = (f) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).toString());
 
 for (let r = 1; r <= rounds; r++) {
   const dir = join(out, `r${r}`); mkdirSync(dir, { recursive: true });
-  const takes = roundTakes(r);
+  const takes = roundTakes(r, talk);
   let at = 0;
   for (const [i, t] of takes.entries()) {
     const aiff = join(dir, `${i}.aiff`), wav = join(dir, `${i}-${t.name}.wav`);
