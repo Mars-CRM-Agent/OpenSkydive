@@ -179,7 +179,8 @@ it so, in order:
 2. While signed in with a gateway and "Use the hosted model for the agent" on (`use_hosted`, on by default and reset
    by signing out), the hosted default is the planner whatever the Model settings hold: a saved local pick
    (`agent.provider`) does not override it, only a hosted model the user picked in the Agent menu does
-   (`hostedProvider`, `src/agent/runs.js` `plannerName`). In decider `auto` the task stays on this planner unless
+   (`hostedProvider`, `src/agent/runs.js` `plannerName`). Turning the switch on, or signing in again, releases
+   an own model pinned in the Agent menu (`agent.plannerPinned`). In decider `auto` the task stays on this planner unless
    an MCP agent is attached; a hosted planner is never probed as a missing local server (`src/agent/reach.js`).
 3. Clicks found by vision (`locate_click`, vision waits) use the configured vision model, by default a local
    one that a fresh computer does not have. When its server does not answer, they run on the hosted default instead
