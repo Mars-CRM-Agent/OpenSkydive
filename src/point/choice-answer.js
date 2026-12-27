@@ -4,7 +4,7 @@
 // "B. 25 m" went round half of the choice (macOS, 2026-12-26).
 import { mathText } from "./mathtext.js";
 import { replaced } from "./data-items.js";
-import { charsOf } from "./snap-bracket.js";
+import { bracketSpot, charsOf } from "./snap-bracket.js";
 
 const fin = Number.isFinite, LABEL = /^\s*[(（]?([A-H])(?:[.．、)）]|\s*$)/;
 const LETTER = /^\s*(?:(?:解答|答案|答|故?选|選|answer)\s*[是为為:：]*\s*)?[(（]?\s*([A-H])\s*[.．、)）]?\s*$/; // "( C )" and "解答：B." as well
@@ -44,11 +44,24 @@ function concluded(items, choices) {
   return working(items).map((it) => same(linesOf(it).at(-1))).map((l) => only(choices.filter((q) => /\d/.test(q.body) && ["=", "为", "為", "是"].some((w) => l.endsWith(`${w}${q.body}`))))).findLast(Boolean) ?? null;
 }
 
+const LINED = /下划线|下劃線|划线|劃線|underline/i; // the user asked for a line
+function underBrackets(it, lines, grid, fromX, fromY) {
+  if (it?.type !== "underline" || it.text || it.label || it.on === "axes") return false;
+  const [x, y] = Array.isArray(it.from) && Array.isArray(it.to) ? [(it.from[0] + it.to[0]) / 2, it.from[1]] : [it.x, it.y];
+  if (!fin(x) || !fin(y)) return false;
+  const px = fromX(x), py = fromY(y), { ob, gb } = bracketSpot(lines, grid, px, py, 90), at = ob ?? gb;
+  return !!at && py - at.y > -at.h && py - at.y < at.h * 2;
+}
+
 /** Items with each answer to a printed choice as its letter: `choice` is that choice's place in the picture, `was` the item before. */
-export function choiceAnswers(items, lines, { fromX, fromY, toX, toY, said = "" }) {
+export function choiceAnswers(items, lines, { fromX, fromY, toX, toY, said = "", grid = null }) {
   const choices = choicesOf(lines);
   if (!choices.length || !Array.isArray(items)) return items;
   const worked = working(items).length > 0;
+  // A line of no words under the empty brackets only says where the answer goes, and the letter goes there itself (macOS,
+  // 2026-12-27). Working and a figure without a place are "beside" the first mark too: only a short note is about it.
+  const idle = worked && !LINED.test(said) ? items.flatMap((it, i) => (!items.some((n) => n?.beside === i && isText(n) && linesOf(n).length < 3) && underBrackets(it, lines, grid, fromX, fromY) ? [i] : [])) : [];
+  if (idle.length) items = replaced(items.map((it) => { if (!idle.includes(it?.beside)) return it; const { beside, ...rest } = it; return rest; }), new Set(idle), -1, null);
   if (worked && choices.filter((c) => c.ch === "A").length === 1) items = letterOfValue(items, choices);
   // A ring named "B", its label a note beside it by now, is the choice it goes round: a small "B" stood over the choice (macOS, 2026-12-27).
   items.forEach((n, j) => {
@@ -58,7 +71,7 @@ export function choiceAnswers(items, lines, { fromX, fromY, toX, toY, said = "" 
   // One question, one choice ringed, and the working ends with another: the working counts. "A." and "5 m" were ringed over working that ends in "B" (macOS, 2026-12-27).
   const end0 = worked && choices.filter((c) => c.ch === "A").length === 1 ? concluded(items, choices) : null, chosen = (it) => (it?.type === "circle" && it.text ? LABEL.exec(it.text)?.[1] ?? only(choices.filter((c) => c.body === same(it.text)))?.ch : isText(it) && it.beside == null ? LETTER.exec(it.text)?.[1] ?? (it.choice ? null : choices.find((c) => c.body && new RegExp(`^\\s*[(（]?${c.ch}\\s*[.．、)）]`).test(it.text) && same(it.text.replace(LABEL, "")) === c.body)?.ch) : null);
   // A line under "C." for the answer is a ring: the brackets stayed empty (macOS, 2026-12-27).
-  if (worked && !/下划线|下劃線|划线|劃線|underline/i.test(said)) items = items.map((it) => (it?.type === "underline" && LETTER.test(String(it.text ?? "")) && choices.filter((c) => c.ch === LETTER.exec(it.text)[1]).length === 1 ? { type: "circle", text: `${LETTER.exec(it.text)[1]}.`, ...(it.color && { color: it.color }) } : it));
+  if (worked && !LINED.test(said)) items = items.map((it) => (it?.type === "underline" && LETTER.test(String(it.text ?? "")) && choices.filter((c) => c.ch === LETTER.exec(it.text)[1]).length === 1 ? { type: "circle", text: `${LETTER.exec(it.text)[1]}.`, ...(it.color && { color: it.color }) } : it));
   const picked = new Set(items.map(chosen).filter(Boolean));
   if (end0 && picked.size === 1 && !picked.has(end0.ch)) items = items.map((it) => (chosen(it) ? { ...it, text: it.type === "circle" ? `${end0.ch}.` : end0.ch } : it));
   // A line under a choice, or a box round it, that the working does not end with goes to the one it does (macOS, 2026-12-27).

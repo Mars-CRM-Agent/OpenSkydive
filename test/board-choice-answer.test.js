@@ -133,3 +133,16 @@ test("a right choice named without its value is the one with the last worked-out
   assert.deepEqual(got(work("故选 B。"), { type: "circle", text: "B.", x: 330, y: 380 }), ["故选 B。", "B."]);
   assert.deepEqual(bareAnswers([{ type: "text", text: "7. B. 18 m" }])[0], { type: "text", text: "B. 18 m", q: "7" });
 });
+
+test("a line of no words under the empty brackets is not drawn; one under a choice, with a note or asked for stays", () => {
+  const line = (x, y, more) => ({ type: "underline", from: [x - 40, y], to: [x + 40, y], ...more });
+  const kinds = (list, said = "") => choiceAnswers(list, PAGE, { ...same, said }).map((it) => it.type);
+  assert.ok(!kinds([line(470, 335), WORK]).includes("underline"));
+  assert.ok(!kinds([{ type: "underline", x: 470, y: 335 }, WORK]).includes("underline"));
+  assert.ok(kinds([line(470, 335), WORK], "在括号下面画下划线").includes("underline"));
+  assert.ok(kinds([line(470, 335)]).includes("underline"), "no working: it may be all that was asked for");
+  assert.ok(kinds([line(470, 335), { type: "text", text: "填这里", beside: 0 }, WORK]).includes("underline"));
+  const alone = choiceAnswers([line(470, 335), { ...WORK, beside: 0 }, { type: "track", stops: [], beside: 0 }], PAGE, same);
+  assert.deepEqual(alone.slice(0, 2).map((it) => [it.type, it.beside]), [["text", undefined], ["track", undefined]], "working without a place is no note of the line");
+  assert.ok(kinds([line(200, 335), WORK]).includes("underline"), "under the question's words");
+});
