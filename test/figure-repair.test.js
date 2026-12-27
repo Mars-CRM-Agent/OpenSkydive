@@ -34,6 +34,15 @@ test("a low graph of plain lines, its line given whole and in pieces, is one lin
   assert.equal(twice.some((it) => it.type === "polyline"), false);
 });
 
+test("points one under another name the places of a track without names; stretches named by a time name their start", () => {
+  const dot = (t, y) => ({ type: "point", text: t, x: 415, y }), out = placesForTimes([dot("t=0, h=0", 407), dot("t=1s", 433), dot("t=2s, h_2=20m", 512), dot("t=3s, h_3=45m", 643), { type: "track", track: { dir: "down" }, stops: [0, 5, 20, 45].map((at) => ({ at })), spans: [{ from: 20, to: 45 }] }]);
+  assert.deepEqual(out.map((it) => it.type), ["track"]);
+  assert.deepEqual(out[0].stops.map((s) => s.label), ["t=0, h=0", "t=1s", "t=2s, h_2=20m", "t=3s, h_3=45m"]);
+  const t = dataItem({ type: "track", dir: "down", spans: [{ from: 0, to: 20, label: "t=0, v=0" }, { from: 20, to: 45, label: "t=2s, h=20m" }, { from: 45, to: 55, label: "t=3s, h=45m" }], stops: [{ at: 0 }, { at: 20 }, { at: 45 }] }).item;
+  assert.deepEqual([t.stops.map((s) => [s.at, s.label]), t.spans], [[[0, "t=0, v=0"], [20, "t=2s, h=20m"], [45, "t=3s, h=45m"]], []]);
+  assert.equal(dataItem({ type: "track", dir: "down", unit: "m", stops: [{ at: 0, label: "0s" }, { at: 20, label: "t=2s (h=20m)fw" }] }).item.stops[1].label, "t=2s (h=20m)");
+});
+
 test("the working is kept once when the second call has it inside an object; words the planner broke are whole again", () => {
   const t = "思路：\n1. 先求时间\n2. 再求距离";
   assert.equal(keepWorking([{ text: { x: 1, y: 2, text: t } }], { items: [{ type: "text", text: t }] }).length, 1);

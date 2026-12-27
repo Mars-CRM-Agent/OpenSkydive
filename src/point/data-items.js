@@ -77,7 +77,7 @@ function farOf(all, spans, clock = "s") {
   return { unit: [...units][0], stops: stops.map((q, k) => ({ at: far[k].v, label: mathText(q.label).replace(/^\s*(\d+(?:\.\d+)?)(?=\s*[(（,，:：])/, (m, v) => (Number(v) === q.at ? `${v} ${clock}` : m)) })), spans: spans.map((s) => ({ ...s, from: to(s.from), to: to(s.to) })) };
 }
 // The letter O for a nought before a unit: "t=0s, v=0, O m" had a "0 m" beside it (macOS, 2026-12-27).
-const nought = (l) => l.replace(/(^|[\s,，(（=])[Oo](?=\s*(?:km|cm|mm|m|s|min)(?![\w/]))/g, "$10");
+const nought = (l) => l.replace(/(^|[\s,，(（=])[Oo](?=\s*(?:km|cm|mm|m|s|min)(?![\w/]))/g, "$10").replace(/([(（][^()（）]*[a-z][^()（）]*[)）])[a-z]{2,3}\s*$/i, "$1"); // "t=2s (h=20m)fw" as well
 // A track without a direction goes the way the request says: a fall came with none and lay level (Windows, 2026-12-26).
 // "Δh = 15 m" from 25 to 40 says that the places are metres: a throw stood without its heights (macOS, 2026-12-27).
 const wayUnit = (spans) => { for (const s of spans) { const m = /(?:^|=)\s*(\d+(?:\.\d+)?)\s*(km|cm|mm|m)\s*$/.exec(mathText(s.label ?? "")); if (m && Number(m[1]) === Math.abs(s.to - s.from)) return m[2]; } return ""; };
@@ -89,7 +89,7 @@ function track(o, i, first1, request = "") {
   const stops = list(first(o, ["stops", "points", "marks", "positions", "ticks"])).map((s) => (Array.isArray(s) ? { at: num(s[0]), label: words(s[1]) } : { at: at(s), label: nought(s && typeof s === "object" ? words(s.label, s.text, s.name) : "") })).filter((s) => s.at != null);
   const rows = list(first(o, ["spans", "segments", "ranges", "intervals"]) ?? (num(o.from) != null && num(o.to) != null && (stops.length < 2 || [o.from, o.to].every((v) => stops.some((q) => q.at === num(v)))) ? { from: o.from, to: o.to, label: o.label } : null)).map((s) => (Array.isArray(s) ? { from: num(s[0]), to: num(s[1]), label: words(s[2]) } : { from: num(first(s, ["from", "start"])), to: num(first(s, ["to", "end"])), label: words(s?.label, s?.text, s?.name) })).filter((s) => s.from != null && s.to != null);
   // Places without names and "t=0s", "t=1s" and "t=2s" on the stretches after them: the times are the places' (macOS, 2026-12-27).
-  const times = rows.map((s) => Number(CLOCK.exec(s.label)?.[1] ?? NaN));
+  const times = rows.map((s) => Number(CLOCK.exec(s.label)?.[1] ?? (START.test(s.label) ? 0 : NaN)));
   if (stops.length > 2 && (stops.every((q) => !q.label) || (stops.every((q) => !CLOCK.test(q.label)) && rows.every((s) => /^\s*(?:t\s*=\s*)?\d+(?:\.\d+)?\s*(?:s|秒)\s*$/i.test(s.label)))) && rows.length >= stops.length - 1 && times[0] === 0 && rows.every((s, n) => s.from === stops[n]?.at && (!n || times[n] > times[n - 1]))) for (const [n, s] of rows.splice(0).entries()) stops[n].label = [s.label, stops[n].label].filter(Boolean).join(", ");
   // The places' own times said again on stretches of other lengths, "t=1s, h=5m" from 2.2 to 8.9, are no stretches.
   const clocks = stops.map((q) => Number(CLOCK.exec(q.label)?.[1] ?? (START.test(q.label) ? 0 : NaN)));

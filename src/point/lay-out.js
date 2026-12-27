@@ -169,6 +169,9 @@ function sort(items, { blanks, rules, toScreen, areas, k, words }) {
     if (it.q == null && !onRule(at) && (/(?:图|圖|图像|圖像|diagram|graph|figure)\s*[：:]?\s*$/i.test(it.text) || (/^\s*[-−]?\d+(?:\.\d+)?\s*$/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && same(o.text).includes(same(it.text)))))) return drop.add(i);
     // An answer to a question without a blank that the working gives too: a "3" stood alone under "答：3小时后相遇" (macOS, 2026-12-27).
     if (it.q != null && !blanks && /^\s*[-−]?\d+(?:\.\d+)?\s*$/.test(it.text) && items.some((o) => o !== it && isText(o) && linesOf(o).length > 2 && new RegExp(`(?:=|：|:|是|为|為)\\s*${String(it.text).trim().replace(".", "\\.")}(?![\\d.]\\d|\\d)`).test(linesOf(o).join("\n")))) return drop.add(i);
+    // Another value than the one the working ends with, "(2) x = 51 m" under "= 10 + 40 = 50 m", is a slip (macOS, 2026-12-27).
+    const slip = it.q != null && !blanks && /^\s*(?:[^\d=]{1,6}=\s*)?(\d+(?:\.\d+)?)\s*([a-z/²³]{1,5})[。.]?\s*$/i.exec(mathText(it.text)), end = slip && items.filter((o) => o !== it && isText(o) && linesOf(o).length > 2).map((o) => /=\s*(\d+(?:\.\d+)?)\s*([a-z/²³]{1,5})[。.]?\s*$/i.exec(linesOf(o).at(-1))).findLast(Boolean);
+    if (end && end[2] === slip[2] && Number(end[1]) !== Number(slip[1]) && !items.some((o) => o !== it && isText(o) && new RegExp(`(?<![\\d.])${slip[1].replace(".", "\\.")}(?![\\d.])`).test(mathText(o.text)))) return drop.add(i);
     // The figure's own numbers for "(1)" of a page without a blank: "-3" and "5" stood outside the answer area (macOS, 2026-12-27).
     if (it.q != null && !onRule(at) && known.has(same(it.text)) && rules.every(edge)) return drop.add(i);
     // "t=2s, h=20m" left over from a fall drawn by hand beside the same fall as data (macOS, 2026-12-27).

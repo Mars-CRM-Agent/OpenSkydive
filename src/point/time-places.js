@@ -63,8 +63,18 @@ function placed(raw, said) {
   return { ...it, unit: "m", ...(clock && { name: "" }), stops: good.map((q) => ({ at: q.v, label: num(q.label) != null || !q.label ? `t = ${q.t} s` : q.label.replace(/^(\d+(?:\.\d+)?)(?=\s*[,，(（])/, (m) => (Number(m) === q.t ? `t = ${m} s` : m)) })), ...(spans.length && { spans }) };
 }
 
+// Places of a fall without names, and as many named points one under another beside it: the names are the places' (macOS, 2026-12-27).
+function namedStops(list) {
+  const name = (it) => it.label ?? it.text, home = list.find((it) => it?.type === "track" && Array.isArray(it.stops) && it.stops.length > 2 && it.stops.every((s) => num(s?.at ?? s) != null && !s?.label)), dir = home?.dir ?? home?.track?.dir;
+  const dots = home && /^(?:down|up)$/.test(dir) ? list.filter((it) => it?.type === "point" && typeof name(it) === "string" && num(it.x) != null && num(it.y) != null) : [];
+  if (dots.length !== home?.stops.length || dots.some((p) => Math.abs(p.x - dots[0].x) > 6)) return list;
+  const rows = [...dots].sort((a, b) => (dir === "up" ? b.y - a.y : a.y - b.y)), stops = home.stops.map((s) => num(s?.at ?? s)).sort((a, b) => a - b).map((at, i) => ({ at, label: name(rows[i]) }));
+  return list.filter((it) => !dots.includes(it)).map((it) => (it === home ? { ...it, stops } : it));
+}
+
 /** Raw items (tidy-items.js) with the places of upright tracks put in from the working. */
-export function placesForTimes(list) {
+export function placesForTimes(raw) {
+  const list = namedStops(raw);
   if (!list.some((it) => it && typeof it === "object" && Array.isArray(it.stops))) return list;
   const said = placesAt(list);
   // One place beside the others, {at: 45, label: "t=3s", stops: [...]}, is a stop as well (macOS, 2026-12-27).

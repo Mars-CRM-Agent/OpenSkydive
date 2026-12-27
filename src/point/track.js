@@ -7,8 +7,8 @@ import { wrapLines } from "./place-note.js";
 import { colour, INK, kit, LINE, number, shown, STRONG } from "./plot-kit.js";
 
 const flat = (v) => shown(v).replace(/\s+/g, "").replace(/[-–—]/g, "−").toLowerCase(); // "A(-3)" says −3
-// Values that do not fit on one row break after a comma: "t = 1s, v" and "= 20m/s" was hard to read (macOS, 2026-12-27).
-const packed = (l, s, room) => l.split(/(?<=[,，]\s*)(?=[A-Za-zΔ][^\s=,，]{0,4}\s*=)/).reduce((rows, p) => { if (rows.length && textWidth((rows.at(-1) + p).trimEnd(), s) <= room) rows[rows.length - 1] += p; else rows.push(p); return rows; }, []).map((r) => r.trimEnd());
+// Values that do not fit on one row break after a comma: "t = 1s, v" and "= 20m/s" was hard to read, "t = 0 s (v" and "=0)" too (macOS, 2026-12-27).
+const packed = (l, s, room) => l.split(/(?<=[,，]\s*)(?=[A-Za-zΔ][^\s=,，]{0,4}\s*=)|(?<=\s)(?=[(（])/).reduce((rows, p) => { if (rows.length && textWidth((rows.at(-1) + p).trimEnd(), s) <= room) rows[rows.length - 1] += p; else rows.push(p); return rows; }, []).map((r) => r.trimEnd());
 const lined = (t, s, room) => packed(shown(t), s, room).flatMap((l) => wrapLines([l], s, room)).filter(Boolean);
 const widest = (ls, s) => Math.max(0, ...ls.map((l) => textWidth(l, s)));
 
