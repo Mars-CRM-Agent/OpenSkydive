@@ -28,6 +28,8 @@ extension HUDModel {
             case "stop":
                 listeningLanguage = String(ui: "Stopped")
                 stopRun()
+            case "exit", "quit":
+                exitVoice(quitApp: action == "quit")
             default:
                 break
             }

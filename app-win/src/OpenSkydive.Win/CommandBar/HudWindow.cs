@@ -62,6 +62,7 @@ public sealed partial class HudWindow : IDisposable
         Model.OpenAccount = () => { VoiceMenuCard.RequestAccountPane(); onOpenSettings?.Invoke(); };
         Model.TurnOnBrowser = id => { BrowserControl.RequestConfirm(id); SettingsPanes.Request(SettingsPaneId.Browsers); onOpenSettings?.Invoke(); };
         Model.OpenSetup = onOpenSetup; Model.OpenSettings = onOpenSettings;
+        Model.ExitVoiceRequested = Hide; // "退出" said to the bar (HudModel.Exit.cs)
         CreditsWatch.OpenAccount = Model.OpenAccount;
         WatchDrag();
         view.ScaleRequested += StepScale;
@@ -95,6 +96,7 @@ public sealed partial class HudWindow : IDisposable
         WatchPlace();
         voiceKey = new VoiceKeyMonitor(window.DispatcherQueue);
         WatchVoiceKey();
+        WatchEscape();
 
         Model.StepReceived += (id, agent, pt, line) =>
         {
@@ -161,6 +163,7 @@ public sealed partial class HudWindow : IDisposable
     public void Hide()
     {
         if (!visible) return;
+        if (Model.IsListening) Model.EndVoice(send: false); // a collapsed bar never keeps the microphone open
         visible = false;
         focusPending = false;
         var (w, h) = TargetPixelSize();
@@ -233,8 +236,6 @@ public sealed partial class HudWindow : IDisposable
         var (wPx, hPx) = TargetPixelSize();
         backdrop.SetShapes(HudGlass.Shapes(scaleHost, root.RasterizationScale), new System.Numerics.Vector2(wPx, hPx), root.RasterizationScale);
     }
-
-    void HandleEscape() { if (Model.IsBusy || Model.Consent is not null) Model.Stop(); else Hide(); }
 
     (int X, int Y, int W, int H) BarFramePx()
     {

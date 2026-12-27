@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+// The native helper and app swap these tests cover exist on macOS only.
 import { join } from "node:path";
 import { attachIsolatedHelper, nativeBackendConfig } from "../bench/compare/backends.js";
 import { recoverPendingBackups, withInstalledApp } from "../bench/with-app.js";
@@ -37,7 +38,7 @@ function makeFakeBundle(dir, name, info) {
   return p;
 }
 
-test("nativeBackendConfig isolates the socket whenever OPENSKYDIVE_NATIVE_APP is set alone", () => {
+test("nativeBackendConfig isolates the socket whenever OPENSKYDIVE_NATIVE_APP is set alone", { skip: process.platform === "win32" && "macOS helper socket paths" }, () => {
   assert.deepEqual(nativeBackendConfig({}), { isolated: false });
   const iso = nativeBackendConfig({ OPENSKYDIVE_NATIVE_APP: "/wt/native/build/OpenSkydiveNative.app" }, { pid: 42, now: 1000, tmp: "/tmp" });
   assert.equal(iso.nativeApp, "/wt/native/build/OpenSkydiveNative.app");
@@ -172,7 +173,7 @@ test("recoverPendingBackups restores an abandoned backup left by a dead process 
   }
 });
 
-test("withInstalledApp restores original app when interrupted by SIGTERM", async () => {
+test("withInstalledApp restores original app when interrupted by SIGTERM", { skip: process.platform === "win32" && "POSIX signal exit codes" }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "osd-withapp-sig-"));
   try {
     const orig = makeFakeBundle(dir, "Applications/OpenSkydive.app", { version: "0.1.61", build: "1065", cdhash: "abc" });

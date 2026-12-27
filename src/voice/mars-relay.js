@@ -1,6 +1,7 @@
 // One app take on Mars Voice (mars.js): the app streams its microphone here for as long as it listens, and a
 // dictation on the account server (a "burst") exists only while the voice activity gate (gate.js) hears speech.
-// A burst opens on speech with the pre-roll before it, gets "stop" after 2 s without speech, and its settled
+// A burst opens on speech with the pre-roll before it, gets "stop" after 2 s without speech (0.8 s after a word
+// said alone, gate.js), and its settled
 // text comes back as final segments; the take goes on and the next speech opens the next burst. A burst also
 // stops when the app sends no audio for 3 s (a microphone that stopped while the socket stayed open) and when
 // it heard no words in 12 s (steady noise taken for speech: the gate's floor is raised to it). The app's "Done"

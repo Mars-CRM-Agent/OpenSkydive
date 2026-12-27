@@ -9,6 +9,20 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.63](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.63) - 2026-12-27
+
+### Fixed
+
+- Turning on **Use the hosted model** now takes effect at once, on Mac and Windows. Before, if you had picked a local model for the command bar and it was not running, the command bar could still say that no agent was connected after you signed in or turned the switch on. (#331)
+
+## [v0.1.62](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.62) - 2026-12-27
+
+### What's new
+
+- **Opening apps by voice is more reliable.** Say the name of an app, even a nickname or a name in another language, and OpenSkydive finds it among the apps on your computer, brings it to the front and checks that it really is in front. If two or three apps could match, it asks you which one instead of guessing. Simple requests like "open", "show" or "maximize" an app now happen right away, and saying "no, not that" undoes the last window change.
+- **Windows: "what's on my screen" works with administrator windows in front.** When an app running as administrator is in the foreground, OpenSkydive can now still look at the screen and answer, instead of saying it has no permission. It still never clicks or types into administrator windows.
+- **More dependable clicks in background browser tabs on macOS.** Tabs that had never been shown on screen could ignore the first click; they now respond without coming to the front.
+
 ## [v0.1.61](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.61) - 2026-12-27
 
 ### What's New
@@ -20,6 +34,7 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - **Live video:** without a key, OpenSkydive opens Settings › Model instead of failing each task. Windows sends frames the service can read, and answers state the result once.
 - **macOS:** windows waiting in the Stage Manager strip can be found and used.
 - **Windows:** a failed, cancelled or interrupted upgrade leaves your existing install working. Doubao's Save stays off until a key is entered and says so when Windows refuses to store the key. Screen captures are faster.
+- **Faster messages when the command-bar agent cannot start:** if Antigravity is not signed in, OpenSkydive says so in about 1 second (it took about 70). If Claude Code is set to use a relay that no longer answers, it says so in 11 to 16 seconds in our Mac tests (it took about 98) and names the relay: `Can't reach Claude Code's relay <host>, so nothing changed. Change or remove that address, then try again.` The relay case has not been tested on Windows. (#302)
 - Many smaller fixes to typing, voice and browser control.
 
 ## [v0.1.60](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.60) - 2026-12-26

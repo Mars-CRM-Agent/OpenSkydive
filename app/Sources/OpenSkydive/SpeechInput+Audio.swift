@@ -3,14 +3,24 @@
 import AVFoundation
 import Speech
 
+/// Whether a scripted recording still plays: cleared when its take stops, as a microphone stops sending.
+final class FeedSwitch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var on = true
+    var playing: Bool { lock.lock(); defer { lock.unlock() }; return on }
+    func stop() { lock.lock(); on = false; lock.unlock() }
+}
+
 extension SpeechInput {
-    /// Reads an audio file in real time (100 ms buffers), then 3 s of silence, into a recognizer sink.
-    nonisolated static func feed(file url: URL, into sink: @escaping (AVAudioPCMBuffer) -> Void) {
+    /// Reads an audio file in real time (100 ms buffers), then 3 s of silence, into a recognizer sink, until
+    /// `playing` is stopped (the take ended): a recording that played on after a spoken exit held the bar's
+    /// collapse for up to 1.5 s in scripted checks (build 995), which a real microphone never does.
+    nonisolated static func feed(file url: URL, into sink: @escaping (AVAudioPCMBuffer) -> Void, playing: FeedSwitch) {
         Thread.detachNewThread {
             guard let file = try? AVAudioFile(forReading: url) else { return }
             let format = file.processingFormat, frames = AVAudioFrameCount(format.sampleRate / 10)
             for _ in 0..<Int(file.length / Int64(frames)) + 30 {
-                guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames) else { return }
+                guard playing.playing, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames) else { return }
                 if (try? file.read(into: buffer, frameCount: frames)) == nil || buffer.frameLength == 0 {
                     buffer.frameLength = frames // silence after the recording
                     for c in 0..<Int(format.channelCount) { buffer.floatChannelData?[c].update(repeating: 0, count: Int(frames)) }
