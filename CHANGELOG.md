@@ -9,6 +9,14 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.62](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.62) - 2026-12-27
+
+### What's new
+
+- **Opening apps by voice is more reliable.** Say the name of an app, even a nickname or a name in another language, and OpenSkydive finds it among the apps on your computer, brings it to the front and checks that it really is in front. If two or three apps could match, it asks you which one instead of guessing. Simple requests like "open", "show" or "maximize" an app now happen right away, and saying "no, not that" undoes the last window change.
+- **Windows: "what's on my screen" works with administrator windows in front.** When an app running as administrator is in the foreground, OpenSkydive can now still look at the screen and answer, instead of saying it has no permission. It still never clicks or types into administrator windows.
+- **More dependable clicks in background browser tabs on macOS.** Tabs that had never been shown on screen could ignore the first click; they now respond without coming to the front.
+
 ## [v0.1.61](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.61) - 2026-12-27
 
 ### What's New
