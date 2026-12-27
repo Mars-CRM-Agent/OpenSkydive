@@ -110,6 +110,8 @@ Type: filesandordirs; Name: "{app}\service"
 Type: filesandordirs; Name: "{app}\runtime"
 Type: filesandordirs; Name: "{app}\OpenSkydive.exe.WebView2"
 Type: files; Name: "{app}\.install-complete"
+; A Setup killed while copying leaves its temporary is-*.tmp beside the files, and the next Setup carries it over.
+Type: files; Name: "{app}\is-*.tmp"
 Type: dirifempty; Name: "{app}"
 
 [Code]
