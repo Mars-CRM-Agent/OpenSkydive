@@ -20,7 +20,7 @@ import { resolveStep } from "../step.js";
 import { stepNote } from "../action-result.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../config.js";
 import { RealtimeBrain } from "./realtime.js";
-import { videoFor } from "./video.js"; import { CLOCK_TYPED, typesClock } from "./frame-clock.js";
+import { videoFor } from "./video.js"; import { CLOCK_TYPED, typesClock, withoutClock } from "./frame-clock.js";
 import { Thread, withContext, ASK_LEAD } from "./thread.js";
 import { limitsFor, shrinkOn413 } from "./projection.js";
 import { Shots, quotesPixels } from "./shots.js";
@@ -148,7 +148,7 @@ export class AgentRun {
       this.turnNo = turn;
       if (this.stopped) return this.finish(false, "Stopped.", "stopped");
       const capped = turn > 1 && await creditCap(this); if (capped) return capped; // hosted credits per task (credit-cap.js)
-      if (this.inbox.length) budget.reset();
+      if (this.inbox.length) { budget.reset(); await this.aim?.steered(this.inbox); } // aim.js: the screen and the app the new words mean
       while (this.inbox.length) t.push({ role: "user", content: this.inbox.shift() }, { kind: "steer", run: this.id });
       if (budget.stalled() || !budget.take()) {
         const end = await pauseRun(this, budget);
@@ -187,7 +187,7 @@ export class AgentRun {
       // One reset per app the turn touched, each in its lane (a runtime without lanes resets once).
       if (results.length) await (this.rt.endTurn ? this.rt.endTurn(results.map((x) => x.app)) : this.rt.run(async () => {}));
       this.stats.turns++; this.stats.tool_calls += results.length;
-      if (r) this.stats.model_ms += r.ms;
+      if (r) { this.stats.model_ms += r.ms; r.text = withoutClock(this, r.text); }
       this.emit({ type: "turn", n: turn, ms: r?.ms ?? null, first_token_ms: r?.firstTokenMs ?? null, sent_ms: r?.sentMs ?? null, bytes: r?.usage?.bytes ?? null, input: r?.usage?.input ?? null, tool_calls: results.map((x) => x.call.function.name), interrupted: signal.aborted });
       if (results.length) record(t, r?.text ?? "", results, this.seen, this.id);
       if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log) || this.fallback?.take(err, this)) continue; throw err; }
@@ -207,7 +207,7 @@ export class AgentRun {
       if (back?.steered || settleAnswer(this, back, r.text, !!own)) continue; // new words: never an end branch below
       if (back?.push) { t.push({ role: "user", content: back.push }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; }
       if (back?.end) return this.finish(false, back.end, "error", "not verified");
-      if (!results.length) { if (r.text) await showOpened(this); if (settleAnswer(this, null, r.text, !!own)) continue; return own ? this.finish(false, own, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
+      if (!results.length) { if (r.text) await showOpened(this); const miss = (r.text && await this.aim?.arrive()) || own; if (settleAnswer(this, null, r.text, !!miss)) continue; return miss ? this.finish(false, miss, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
     }
   }
 
@@ -244,7 +244,7 @@ export class AgentRun {
       else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { x: this.rt.engine?.x }), { ...KEEP, exclusive: true, label: `OpenSkydive open_app ${p.open} ${p.web.url} (foreground)` }) }; // weblink.js
       else if (p.open) {
         // The front is one for the whole host: bringing an app up waits for any drawing and runs alone.
-        const opened = await this.rt.run(() => openApp(p.open, { front: p.front, file: p.file }), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `OpenSkydive ${name} ${p.open}` });
+        const opened = await this.rt.run(() => (this.aim ? this.aim.open(p.open, { front: p.front, file: p.file, signal }) : openApp(p.open, { front: p.front, file: p.file })), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `OpenSkydive ${name} ${p.open}` });
         // Opened by name after its bundle id was unknown (darwin.js openApp): say which name to use.
         const as = typeof opened === "string" && opened !== p.open ? `${opened} (no installed app has the id ${p.open}; call it "${opened}" from now on)` : p.open;
         const appName = typeof opened === "string" ? opened : p.open;

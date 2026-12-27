@@ -161,10 +161,16 @@ impl Router {
     }
 
     fn frame(&mut self, app: &mut ResolvedApp, req: &Req) -> OpResult {
-        let h = main(app)?;
-        let cap = self.capture(app)?;
+        let elevated = self.check_integrity(app).is_err();
+        let (h, cap) = if elevated {
+            (app.hwnd.unwrap_or_default(), capture::capture_primary_screen()?)
+        } else {
+            (main(app)?, self.capture(app)?)
+        };
         let (w, hgt) = (cap.image.width, cap.image.height);
-        shared::lock(&shared::shared().frames).insert(h.0 as isize, Frame { pid: app.pid, size: (w as f64, hgt as f64) });
+        if !elevated {
+            shared::lock(&shared::shared().frames).insert(h.0 as isize, Frame { pid: app.pid, size: (w as f64, hgt as f64) });
+        }
         let r = cap.frame;
         if req.get("stream").and_then(Value::as_bool) == Some(true) {
             return encode::live_reply(&cap.image, cap.method, req);
@@ -173,8 +179,9 @@ impl Router {
             "png": cap.image.png_base64()?,
             "width": w,
             "height": hgt,
-            "scale": geom::dpi_scale(h),
+            "scale": if elevated { 1.0 } else { geom::dpi_scale(h) },
             "capture": cap.method,
+            "elevated": elevated,
             "window": { "x": r.left, "y": r.top, "width": r.right - r.left, "height": r.bottom - r.top, "id": geom::hwnd_id(h) },
         }))?;
         if cap.blank {

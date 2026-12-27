@@ -26,8 +26,9 @@ import { webStuck, WEB_PUSH, LOOK_AGAIN } from "./webcheck.js";
 import { isNativeTool } from "./native-tools/index.js";
 import { makes, RepeatCheck } from "./repeat.js";
 import { EarlyCheck } from "./early-check.js";
-import { leadApp, beyondLead } from "./early.js";
+import { leadApp, beyondLead, matchesOpened } from "./early.js";
 import { Ledger } from "./ledger.js";
+import { onlyAsksScreen } from "../apps/words.js";
 import { falseClaim, CLAIM_PUSH } from "./speechtext.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
@@ -49,7 +50,10 @@ export const ACT_FIRST = (apps) => `You opened or looked at ${apps} but have not
 // The user only asked to open an app ("打开计算器", "Open Notes"): opening it is the whole task. ACT_FIRST there sent a
 // live planner on to do something in the app anyway: after it, runs clicked "new note" and typed one into Notes
 // (Mac, 2026-12-25, both "Open Notes" runs with tool logs).
-export const openOnly = (said = []) => said.length > 0 && said.every((t) => { const l = leadApp(t); return !!l && !beyondLead(t, l.said); });
+export const openOnly = (said = [], opened, os = process.platform) => said.length > 0 && said.every((t) => {
+  const lead = leadApp(t, os);
+  return (lead && !beyondLead(t, lead.said)) || matchesOpened(t, opened);
+});
 export const LOOK_FIRST = "You have not looked at any app in this run, so you cannot know that. What stopped an earlier task may be gone: " +
   "observe the app the request is about (screenshot true), then continue the task or say what you saw.";
 
@@ -73,6 +77,9 @@ const appOf = (call) => argsOf(call)?.app ?? null;
 
 // The judge of an AgentRun (loop.js), or null when it has none: a realtime brain keeps one session per run.
 export const judgeOf = (run, signal) => (run.judge && !run.stateful ? { brain: run.brain, said: run.said, signal, emit: run.emit, look: run.observe ? (app) => lookFor(run, app, signal) : null } : null);
+
+/** Every request only asks what is on the screen: looking is the whole task. */
+const onlyLooks = (said) => said.length > 0 && said.every(onlyAsksScreen);
 
 export class Verifier {
   // actFirst: send an answer back once when the run opened an app but acted in none (live planners, loop.js).
@@ -137,7 +144,7 @@ export class Verifier {
     if (again) return again;
     const early = this.enabled ? this.early.review(this.calls, judge?.said ?? this.said() ?? []) : null;
     if (early) return early;
-    if (this.enabled && this.actFirst && !this.acted && !this.actAsked && this.opened.size && !openOnly(judge?.said ?? this.said() ?? [])) {
+    if (this.enabled && this.actFirst && !this.acted && !this.actAsked && this.opened.size && !openOnly(judge?.said ?? this.said() ?? [], this.opened) && !onlyLooks(judge?.said ?? this.said() ?? [])) {
       this.actAsked = true;
       return { push: ACT_FIRST([...this.opened.values()].map((a) => `"${a}"`).join(", ")) };
     }
