@@ -1,58 +1,63 @@
 {
  "pdf-to-sheet": {
-  "clip": "pdf-to-sheet-75f87f68",
-  "gif": "pdf-to-sheet-464e634b.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-464e634b.gif",
-  "bytes": 843027,
-  "width": 720,
-  "fps": 10,
-  "speed": 2,
-  "source_seconds": 14.9,
-  "shown_seconds": 10
- },
- "dark-mode": {
-  "clip": "dark-mode-0229c62f",
-  "gif": "dark-mode-314afb7e.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-314afb7e.gif",
-  "bytes": 1186245,
+  "clip": "pdf-to-sheet-ca0357aa",
+  "gif": "pdf-to-sheet-91c71973.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-91c71973.gif",
+  "bytes": 2073053,
   "width": 720,
   "fps": 10,
   "speed": 1,
-  "source_seconds": 14,
-  "shown_seconds": 16.5
+  "source_seconds": 187.4,
+  "shown_seconds": 55,
+  "plays": "once"
+ },
+ "dark-mode": {
+  "clip": "dark-mode-eccd646b",
+  "gif": "dark-mode-1be305bc.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-1be305bc.gif",
+  "bytes": 1465781,
+  "width": 720,
+  "fps": 10,
+  "speed": 1,
+  "source_seconds": 40,
+  "shown_seconds": 43,
+  "plays": "once"
  },
  "game-2048": {
-  "clip": "game-2048-c1c533bb",
-  "gif": "game-2048-258596d2.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-258596d2.gif",
-  "bytes": 912732,
+  "clip": "game-2048-fa5dfdbb",
+  "gif": "game-2048-dcee5988.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-dcee5988.gif",
+  "bytes": 1436644,
   "width": 720,
   "fps": 10,
-  "speed": 3,
-  "source_seconds": 35.4,
-  "shown_seconds": 14.3
+  "speed": 1,
+  "source_seconds": 187.4,
+  "shown_seconds": 55,
+  "plays": "once"
  },
  "html-page": {
-  "clip": "html-page-6c3f629f",
-  "gif": "html-page-030e287d.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-030e287d.gif",
-  "bytes": 889013,
+  "clip": "html-page-8c34bc6b",
+  "gif": "html-page-c04f22e8.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-c04f22e8.gif",
+  "bytes": 2766094,
   "width": 720,
   "fps": 10,
-  "speed": 3,
-  "source_seconds": 35.4,
-  "shown_seconds": 14.3
+  "speed": 1,
+  "source_seconds": 187.4,
+  "shown_seconds": 55,
+  "plays": "once"
  },
  "pages-letter": {
-  "clip": "pages-letter-2c922421",
-  "gif": "pages-letter-079f2740.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pages-letter-079f2740.gif",
-  "bytes": 699237,
+  "clip": "pages-letter-289aea9d",
+  "gif": "pages-letter-f8fd3a20.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pages-letter-f8fd3a20.gif",
+  "bytes": 1876288,
   "width": 720,
   "fps": 10,
-  "speed": 2,
-  "source_seconds": 14.2,
-  "shown_seconds": 9.6
+  "speed": 1,
+  "source_seconds": 188.7,
+  "shown_seconds": 55,
+  "plays": "once"
  },
  "keynote-chart": {
   "clip": "keynote-chart-bfd624ea",
@@ -88,25 +93,27 @@
   "shown_seconds": 16.3
  },
  "rename-files": {
-  "clip": "rename-files-8f196fa3",
-  "gif": "rename-files-c75b9ecd.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/rename-files-c75b9ecd.gif",
-  "bytes": 1109980,
+  "clip": "rename-files-a7dc83aa",
+  "gif": "rename-files-4f383283.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/rename-files-4f383283.gif",
+  "bytes": 2441526,
   "width": 720,
   "fps": 10,
-  "speed": 2,
-  "source_seconds": 27.3,
-  "shown_seconds": 16.2
+  "speed": 1,
+  "source_seconds": 187.4,
+  "shown_seconds": 55,
+  "plays": "once"
  },
  "reminder": {
-  "clip": "reminder-705b8af7",
-  "gif": "reminder-aa5253c1.gif",
-  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-aa5253c1.gif",
-  "bytes": 744533,
+  "clip": "reminder-408b874b",
+  "gif": "reminder-20c86d44.gif",
+  "url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-20c86d44.gif",
+  "bytes": 1313774,
   "width": 720,
   "fps": 10,
-  "speed": 2,
-  "source_seconds": 15.4,
-  "shown_seconds": 10.2
+  "speed": 1,
+  "source_seconds": 192.9,
+  "shown_seconds": 55,
+  "plays": "once"
  }
 }
