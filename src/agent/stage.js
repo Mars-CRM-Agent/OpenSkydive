@@ -78,7 +78,8 @@ export class Stage {
   }
 }
 
-/** The gate an AgentRun calls before each tool (loop.js exec): the stage first, then any other gate. */
+/** The gate an AgentRun calls before each tool (loop.js exec): any other gate first, so that a refused step (an app the
+ *  user did not name, aim.js) brings nothing to the front; then the stage. */
 export function stagedGate(stage, gate = null) {
-  return async (name, args, signal) => { await stage.before(name, args); return gate ? gate(name, args, signal) : null; };
+  return async (name, args, signal) => { const no = gate ? await gate(name, args, signal) : null; if (!no) await stage.before(name, args); return no; };
 }

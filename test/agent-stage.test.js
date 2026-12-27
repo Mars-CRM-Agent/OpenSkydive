@@ -3,7 +3,7 @@
 // user switching away keeps the run in the background until they speak again; high-risk apps are never raised.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FakeExecutor } from "./fake-llm.js";
@@ -11,6 +11,12 @@ import { ScriptBrain, tc } from "./fake-brain.js";
 import { RunManager } from "../src/agent/runs.js";
 import { Stage, isApp, spoken, stagedGate } from "../src/agent/stage.js";
 import { showOpened } from "../src/agent/front.js";
+import { AgentRun } from "../src/agent/loop.js";
+import { aimRun } from "../src/agent/aim.js";
+import { voiceStart } from "../src/agent/steer.js";
+import { Thread } from "../src/agent/thread.js";
+import { AppMemory } from "../src/apps/memory.js";
+import { fakeDesk, inventory } from "./fake-apps.js";
 import { parseFront } from "../src/executor/front-win.js";
 import { Engine } from "../src/engine.js";
 
@@ -94,11 +100,26 @@ test("app names match by display name, bundle id or Windows image", () => {
   assert.equal(parseFront("0|0|"), null);
 });
 
-test("the stage gate keeps any other gate's verdict", async () => {
+test("the stage gate keeps any other gate's verdict, and shows nothing for a refused step", async () => {
   const d = desk();
   const g = stagedGate(new Stage(d.deps), async () => "denied");
   assert.equal(await g("click", { app: "Calculator", element: 1 }), "denied");
+  assert.deepEqual(d.raised, []);
+  assert.equal(await stagedGate(new Stage(d.deps), async () => null)("click", { app: "Calculator", element: 1 }), null);
   assert.deepEqual(d.raised, ["Calculator"]);
+});
+
+// Put together in the order runs.js uses: aim.js first, whose refusals the stage then waits for.
+test("a spoken task never brings up an app the user did not name", async () => {
+  const src = readFileSync(new URL("../src/agent/runs.js", import.meta.url), "utf8");
+  assert.ok(src.indexOf("    aimRun(run,") > 0 && src.indexOf("    aimRun(run,") < src.indexOf("    voiceStart(run,"), "runs.js puts aim.js in before the stage");
+  const d = desk(), seen = fakeDesk(), CHROME = "com.google.Chrome";
+  const rt = { run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log() {} };
+  const run = new AgentRun({ id: "r1", instruction: "打开微信", brain: new ScriptBrain([{ calls: [tc("a", "open_app", { app: CHROME })] }, { text: "NOT DONE: no." }]), rt, emit: () => {}, thread: new Thread(), context: { input: "voice" } });
+  aimRun(run, { apps: inventory(), memory: new AppMemory(), os: "darwin", desk: seen, show: async (a) => ({ ok: true, now: a.name, ms: 1 }), has: async () => false, browser: async () => ({ app: CHROME }), full: async () => ({ full: false, fills: false }) });
+  voiceStart(run, run.context, d.deps);
+  await run.start();
+  assert.ok(!d.raised.includes(CHROME), `raised: ${d.raised}`);
 });
 
 function manager(planner, d) {
