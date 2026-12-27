@@ -185,16 +185,16 @@ A picture of a whole screen is taken only by things you start, or when an agent 
 - **Marking on the screen** ("circle the answer"): a picture of the screen being marked each time the model looks at
   it. It goes only to the model or agent that runs the task, and stays in that conversation for your follow-up
   questions. The temporary file is deleted right after use.
-- **Point shots** ("mark this", then point): a picture of the screen under your pointer, saved in your
-  [Points folder](docs/point-shots.md) and sent on when you ask. These pictures are painted the same way first. An agent you connected over MCP can also take
-  one itself.
+- **Point shots** ("mark this", then point): a picture of the screen under your pointer, saved in your [Points
+  folder](docs/point-shots.md) and sent on when you ask. These pictures are painted the same way first. An agent you
+  connected over MCP can also take one itself.
 
 In all three, password manager windows are painted black first; if that cannot be done, no picture is sent. **A
 password manager's panel inside a browser is part of the browser window: it is not recognised and not painted black,
-so close it before you use a voice task or marking.** These pictures are not kept in run records, and with no
-task running, marking off and no agent taking one itself, nothing is captured. Every task, typed or spoken, also starts with the names of the
-running apps and the titles and places of the windows on screen (a password manager without its title). Details:
-[docs/screen-context.md](docs/screen-context.md).
+so close it before you use a voice task or marking.** These pictures are not kept in run records, and with no task
+running, marking off and no agent taking one itself, nothing is captured. Every task, typed or spoken, also starts
+with the names of the running apps and the titles and places of the windows on screen (a password manager without
+its title). Details: [docs/screen-context.md](docs/screen-context.md).
 
 ### Live video (Gemini Live)
 
