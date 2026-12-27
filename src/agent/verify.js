@@ -28,6 +28,7 @@ import { makes, RepeatCheck } from "./repeat.js";
 import { EarlyCheck } from "./early-check.js";
 import { leadApp, beyondLead, matchesOpened } from "./early.js";
 import { Ledger } from "./ledger.js";
+import { onlyAsksScreen } from "../apps/words.js";
 import { falseClaim, CLAIM_PUSH } from "./speechtext.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
@@ -76,6 +77,9 @@ const appOf = (call) => argsOf(call)?.app ?? null;
 
 // The judge of an AgentRun (loop.js), or null when it has none: a realtime brain keeps one session per run.
 export const judgeOf = (run, signal) => (run.judge && !run.stateful ? { brain: run.brain, said: run.said, signal, emit: run.emit, look: run.observe ? (app) => lookFor(run, app, signal) : null } : null);
+
+/** Every request only asks what is on the screen: looking is the whole task. */
+const onlyLooks = (said) => said.length > 0 && said.every(onlyAsksScreen);
 
 export class Verifier {
   // actFirst: send an answer back once when the run opened an app but acted in none (live planners, loop.js).
@@ -140,7 +144,7 @@ export class Verifier {
     if (again) return again;
     const early = this.enabled ? this.early.review(this.calls, judge?.said ?? this.said() ?? []) : null;
     if (early) return early;
-    if (this.enabled && this.actFirst && !this.acted && !this.actAsked && this.opened.size && !openOnly(judge?.said ?? this.said() ?? [], this.opened)) {
+    if (this.enabled && this.actFirst && !this.acted && !this.actAsked && this.opened.size && !openOnly(judge?.said ?? this.said() ?? [], this.opened) && !onlyLooks(judge?.said ?? this.said() ?? [])) {
       this.actAsked = true;
       return { push: ACT_FIRST([...this.opened.values()].map((a) => `"${a}"`).join(", ")) };
     }

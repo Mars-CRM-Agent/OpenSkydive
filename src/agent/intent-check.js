@@ -7,6 +7,7 @@ import { agentSettings, plannerConfig } from "./settings.js";
 import { classifyIntent } from "./intent.js";
 import { beyondLead } from "./early.js";
 import { gateModels, gateBrain, judgeLive } from "./live-gate.js";
+import { isDirect } from "./direct.js";
 
 export async function checkIntent(runs, text, options = {}) {
   const { rt } = runs;
@@ -31,6 +32,8 @@ export async function checkIntent(runs, text, options = {}) {
   const { early, verdict: fast } = runs.early.shortcut(text, options);
   const judged = gate?.length > 0;
   if (fast && !(judged && beyondLead(text, early.said))) { runs.gateAhead?.settle(text); return fast; }
+  // "切到 Orca" and nothing else: the program does it and opens no live session (direct.js), so there is nothing to gate.
+  if (judged && isDirect(runs, text)) { runs.gateAhead?.settle(text); rt.log?.("agent intent instruction by an app's name 0ms"); return { instruction: true, reason: "it only names an app to open or show", by: "app" }; }
   const running = busy ? (a.said ?? [a.instruction]).join(" / ") : null;
   const lastAnswer = a?.result?.text ?? runs.memory.load().at(-1)?.answer ?? null;
   const t0 = Date.now();

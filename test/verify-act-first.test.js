@@ -29,6 +29,12 @@ test("chat planners keep the old behaviour", async () => {
   assert.equal(await v.review(tools, null, "1,048,576"), null);
 });
 
+test("a question about the screen is answered by looking: it is not sent back to act", async () => {
+  const ask = async (...said) => { const v = new Verifier({ actFirst: true, said: () => said }); v.note([result("observe", "Zorka")]); return (await v.review(tools, null, "Zorka is in front."))?.push ?? null; };
+  assert.equal(await ask("现在屏幕上是什么？"), null);
+  assert.match(await ask("打开 Zorka 算一下", "现在屏幕上是什么？"), /^You opened or looked at/);
+});
+
 test("a request only to open the app is done once it is open: no push to invent work there", async () => {
   const windows = process.platform === "win32";
   const app = windows ? "Notepad" : "Notes";
