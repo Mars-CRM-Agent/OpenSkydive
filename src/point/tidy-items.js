@@ -153,6 +153,7 @@ function asBox(items, notes) {
 
 const words = (v) => (typeof v === "string" ? v.trim() : "");
 
+const ADDRESS = /^\s*(?:https?:\/\/)?(?:localhost|[\w-]+(?:\.[\w-]+)+)(?::\d+)?(?:\/\S*)?\s*$/i;
 const straight = (p) => p.length === 2 || (p.length > 2 && p.every((q) => Math.abs(q[1] - p[0][1]) <= 2) && (p.every((q, i) => !i || q[0] > p[i - 1][0]) || p.every((q, i) => !i || q[0] < p[i - 1][0])));
 
 /**
@@ -171,6 +172,8 @@ export function tidyItems(args, { said = "", again = false } = {}) {
     const data = dataItem(raw, i, { again, said: said ?? "" }); // a graph or a track given as values (data-items.js)
     if (data) return data.problem ? problems.push(data.problem) : items.push(data.item);
     let it = placed(plain(raw));
+    // {text: the page's address, label: "steps…\n…"}: the working was in the label and the address was written (macOS, 2026-12-27).
+    if ((it.type ?? "text") === "text" && typeof it.label === "string" && /\n|\\n/.test(it.label) && !String(it.text ?? "").includes(it.label)) { const { label, ...rest } = it; it = { ...rest, text: ADDRESS.test(String(it.text ?? "")) || !it.text ? label : `${it.text}\n${label}` }; }
     // A stroke is 12 wide at most: a larger width is the thing's own. {w: 187, h: 68, width: 187} was drawn with a pen of 12, over the words it framed (Windows, 2026-12-26).
     if (it.width > 12 && kindOf(it.type ?? it.shape ?? it.kind) !== "axes") { const { width, ...rest } = it; it = { ...rest, w: fin(it.w) ? it.w : width }; }
     const named = it.type ?? it.shape ?? it.kind, geometry = guess(it);

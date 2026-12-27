@@ -165,8 +165,16 @@ function nameless(items, said) {
   return !!hub && all.filter((a) => Math.hypot(a.from[0] - hub[0], a.from[1] - hub[1]) <= 6 && !a.text && !a.label && !names.some((n) => Math.hypot(n.x - a.to[0], n.y - a.to[1]) <= 120)).length >= 3;
 }
 
+// Weight up and support down on one box are each other's names: a weight never points up (macOS, 2026-12-27).
+function upright(items) {
+  const wrong = items.filter((it) => it?.type === "arrow" && pair(it.from) && pair(it.to) && way(it)?.[1] && Math.abs(it.to[0] - it.from[0]) <= 6 && (it.to[1] - it.from[1]) * way(it)[1] < 0);
+  if (wrong.length !== 2 || way(wrong[0])[1] === way(wrong[1])[1]) return items;
+  return items.map((it) => (wrong.includes(it) ? { ...it, label: wrong[it === wrong[0] ? 1 : 0].label } : it));
+}
+
 /** Plain lines from one spot in a figure of forces are its arrows: they had no heads (macOS, 2026-12-27). again: it went back once, so ends left out are drawn by name. */
 export function forceArrows(items, said = "", { again = false } = {}) {
+  if (Array.isArray(items)) items = upright(items);
   const open = again && Array.isArray(items) ? endless(items) : [];
   if (open.length && open.every(way)) return items.map((it) => (open.includes(it) ? { ...it, to: it.from.map((v, i) => v + way(it)[i] * 60) } : it));
   if (!Array.isArray(items) || !/受力|力的|\bforces?\b/i.test(said) || items.some((it) => it?.type === "arrow")) return items;

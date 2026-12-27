@@ -41,6 +41,15 @@ export function figureFault(items) {
     const off = namedPlaces(it).find((n) => n.v != null && !near(n.v, Math.abs(n.q.at)));
     if (off) return `the track has "${off.q.label}" at ${off.q.at}: at is the place itself, so its name cannot give ${off.v}. Give each its own stop. ${AGAIN}`;
   }
+  // "t=1s" at 25 and at 40: nothing is in two places at one time (macOS, 2026-12-27).
+  for (const it of items) if (it?.type === "track" && ["up", "down"].includes(it.dir)) {
+    const when = new Map();
+    for (const s of it.stops ?? []) {
+      const t = /(?<![\d.])(\d+(?:\.\d+)?)\s*(?:s(?![a-z])|秒)/i.exec(String(s.label ?? ""))?.[1];
+      if (t != null && when.has(t) && when.get(t) !== s.at) return `the track has the time ${t} s at ${when.get(t)} and at ${s.at}: give each stop its own time. ${AGAIN}`;
+      if (t != null) when.set(t, s.at);
+    }
+  }
   const said = placesAt(items);
   // Loose upright arrows beside working that says where the thing is at each time, and none of those places in the drawing (macOS, 2026-12-27).
   const up = items.filter((it) => ["arrow", "line"].includes(it?.type) && Array.isArray(it.from) && Array.isArray(it.to) && Math.abs(it.to[0] - it.from[0]) <= 4 && Math.abs(it.to[1] - it.from[1]) >= 60), known = new Set([...said.values()].flatMap((v) => [...v])), words = items.filter((it) => (it?.type ?? "text") === "text" && !/\n/.test(mathText(String(it?.text ?? "")))).map((it) => mathText(String(it.text)));

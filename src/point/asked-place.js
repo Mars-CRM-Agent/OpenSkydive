@@ -32,6 +32,8 @@ const WAY = /(?<![\d.])(\d+(?:\.\d+)?)\s*(?:km|cm|mm|m|米)?\s*[-−–]\s*(\d+(
 const APART = /(?<![a-z])[hsxy][₀-₉]+ₛ?\s*[-−–]\s*[hsxy][₀-₉]+ₛ?\s*=\s*(\d+(?:\.\d+)?)\s*(km|cm|mm|m)(?![\w/²³])/gi;
 // "第2秒内上升的距离是 15 m" under a formula of its own, with no difference of two places (macOS, 2026-12-27).
 const WITHIN = /第\s*[\d一二三四五六]+\s*(?:秒|s)\s*[内內][^\n。；;=\d]{0,14}(?:是|为|為|=|：|:)\s*(\d+(?:\.\d+)?)\s*(km|cm|mm|m)(?![\w/²³])/gi;
+// "The 2nd second is from t = 1 s to t = 2 s … h = (20 + 10)/2 = 15 m": the last length worked out.
+const SECOND = /第\s*[\d一二三四五六]+\s*(?:秒|s)\s*[内內]/g, RESULT = /=\s*(\d+(?:\.\d+)?)\s*(km|cm|mm|m)(?![\w/²³])/g;
 // "20 m" on the stretch from 20 to 45, "0 m" on the one before: each had the place it starts from (macOS, 2026-12-27).
 // And "3s (25m)" on the stop at 45, the way of the stretch before it.
 // A stretch says how long it is: one of 25 m was called "h₃", which the working has as 45 m, and one had no number (macOS, 2026-12-27).
@@ -65,9 +67,10 @@ export function stretchFromWorking(raw) {
 }
 
 function pairApart(items, t) {
-  const last = (re) => items.flatMap((it) => (isData(it) ? [] : [...textOf(it).replace(/\\n/g, "\n").matchAll(re)])).at(-1), m = last(APART) ?? last(WITHIN), c = Number(m?.[1]), ats = t.stops.map((s) => s.at).filter((v) => v > 0);
+  const last = (re) => items.flatMap((it) => (isData(it) ? [] : [...textOf(it).replace(/\\n/g, "\n").matchAll(re)])).at(-1), m = last(APART) ?? last(WITHIN) ?? (last(SECOND) ? last(RESULT) : undefined), c = Number(m?.[1]), ats = t.stops.map((s) => s.at).filter((v) => v > 0);
   if (!m || (t.unit && t.unit !== m[2])) return null;
   const pairs = ats.flatMap((a) => ats.filter((b) => a > b && Math.abs(a - b - c) < 1e-9).map((b) => [a, b]));
+  if (ats.includes(c)) return null;
   return pairs.length === 1 ? [...pairs[0], c, m[2]] : null;
 }
 
