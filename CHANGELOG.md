@@ -9,6 +9,12 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.63](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.63) - 2026-12-27
+
+### Fixed
+
+- Turning on **Use the hosted model** now takes effect at once, on Mac and Windows. Before, if you had picked a local model for the command bar and it was not running, the command bar could still say that no agent was connected after you signed in or turned the switch on. (#331)
+
 ## [v0.1.62](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.62) - 2026-12-27
 
 ### What's new
