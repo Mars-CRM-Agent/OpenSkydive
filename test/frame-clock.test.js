@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { typesClock, CLOCK_NOTE } from "../src/agent/frame-clock.js";
+import { typesClock, withoutClock, CLOCK_NOTE } from "../src/agent/frame-clock.js";
 import { RealtimeBrain, VIDEO_NOTE } from "../src/agent/realtime.js";
 import { AgentRun } from "../src/agent/loop.js";
 import { Engine } from "../src/engine.js";
@@ -45,4 +45,14 @@ test("in a run, the clock never reaches the app and the model hears why; what wa
   assert.equal((await new AgentRun({ id: "r", instruction: "144/12", brain, rt, emit() {} }).start()).ok, true);
   assert.deepEqual(x.log.filter((l) => l[0] === "type"), [["type", "144/12="]]);
   assert.match(brain.heard[1], /^error: that number is the clock of the live video/);
+});
+
+test("an answer never says the clock: the rest of it, or the answer before it, stands", () => {
+  const r = run();
+  assert.equal(withoutClock(r, "左卡已打开。", NOW), "左卡已打开。");
+  assert.equal(withoutClock(r, "29970512:10", NOW), "左卡已打开。");
+  assert.equal(withoutClock(r, "Zorka is in front. 29970512/48 is 624385.67.", NOW), "Zorka is in front.");
+  assert.equal(withoutClock(run(), "29970512:10", NOW), "", "nothing said yet: the model is asked once more");
+  assert.equal(withoutClock(run(undefined, null), "29970512:10", NOW), "29970512:10", "no live video, no clock");
+  assert.equal(withoutClock(run(["29970512 加 1 是多少"]), "29970512 加 1 是 29970513。", NOW), "29970512 加 1 是 29970513。");
 });

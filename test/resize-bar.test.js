@@ -61,10 +61,10 @@ test("every MCP decider is offered resize_bar and told when to call it", () => {
   assert.match(instructions("win32"), /call resize_bar/);
 });
 
-test("the link goes to the OpenSkydive app: open -b on macOS, the openskydive:// handler on Windows", async () => {
+test("the link goes to the OpenSkydive app and leaves the user's app in front: open -g -b on macOS, the openskydive:// handler on Windows", async () => {
   const calls = [];
   await darwin.openAppLink("openskydive://scale?change=reset", (cmd, args, _o, cb) => { calls.push([cmd, ...args]); cb(null); });
-  assert.deepEqual(calls, [["/usr/bin/open", "-b", "fun.brezza.openskydive.app", "openskydive://scale?change=reset"]]);
+  assert.deepEqual(calls, [["/usr/bin/open", "-g", "-b", "fun.brezza.openskydive.app", "openskydive://scale?change=reset"]]);
   await assert.rejects(darwin.openAppLink("x", (_c, _a, _o, cb) => cb(new Error("boom"))), /could not reach the OpenSkydive app/);
   const noApp = win32Platform({ env: {}, home: "C:\\Users\\u", user: "u", runSync: () => { throw new Error("no key"); } });
   await assert.rejects(noApp.openAppLink("x"), /the OpenSkydive app for Windows is not installed/);

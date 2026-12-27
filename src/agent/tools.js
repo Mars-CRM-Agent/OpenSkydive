@@ -3,6 +3,7 @@
 // background execution, local waits and step events. Invalid arguments come back to the model
 // as a tool error, never reach the executor.
 import { platform } from "../platform/index.js";
+import { controlSteps } from "./control-keys.js";
 import { webTarget } from "./weblink.js";
 export { openWeb } from "./weblink.js";
 export { browserPlan } from "./browser.js";
@@ -13,6 +14,7 @@ import { appSettingsHelp, appSettingsProperties, wantsAppSettings } from "./apps
 import { PRODUCT_DOCS_HELP, PRODUCT_DOCS_PROPERTIES, wantsProductDocs } from "./product-docs.js";
 import { FORWARD_POINTS_HELP, FORWARD_POINTS_PROPERTIES, wantsForward } from "../point/agent-tool.js";
 import { MARK_HELP, MARK_PROPERTIES, wantsMark } from "../point/mark.js";
+export { wantsMark };
 import { wantsBoard } from "../point/board-words.js";
 export { boardWords } from "../point/board-words.js";
 import { drawTarget, wantsScreenDraw } from "../point/screen-draw.js";
@@ -90,14 +92,14 @@ export const AGENT_TOOLS = agentTools();
 
 // activate_app moves the user's focus, so it exists only once the user asked for the front in
 // words: given the tool, small models also activate apps they could operate in the background.
-const FRONT = /前台|切到|切换到|切回|调出|置顶|\b(front|foreground|switch to|bring up|activate|focus)\b/i;
+const FRONT = /前台|最前|前面|切到|切去|切回|切换|换到|跳到|回到|调出|调回|叫出|唤出|唤起|显示出|置顶|\b(front|foreground|switch (?:back )?to|go (?:back )?to|bring|show me|activate|focus)\b/i;
 export const wantsFront = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && FRONT.test(m.content));
 // draw also moves the pointer and the front app, and needs a planner that can design a figure as
 // coordinates: it exists once the user asked for a picture and only for such a planner (canDraw). A picture on
 // the screen itself ("在我屏幕上画…") is a mark_screen drawing instead (point/screen-draw.js).
-const DRAW = /画|绘|涂鸦|素描|\b(draw|drawing|sketch|paint|doodle)\b/i;
-// A figure for a question goes on the screen board, and a picture on the screen itself is drawn there (screen-draw.js): neither opens a canvas app.
-export const wantsDraw = (messages) => messages.some((m) => m.role === "user" && typeof m.content === "string" && DRAW.test(m.content)) && !wantsBoard(messages) && !wantsScreenDraw(messages);
+// The newest words about a picture decide. A figure for a question goes on the screen board, a picture on the screen itself and a line under
+// something on the page ("给第二行下面画一条线") are drawn there (screen-draw.js drawTarget): none of them opens a canvas app.
+export const wantsDraw = (messages) => drawTarget(messages.filter((m) => m.role === "user").map((m) => m.content)) === "canvas" && !wantsBoard(messages);
 // quit_app closes every window and tab of an app, so it exists once the user asked to close or quit
 // something, and only where the executor can quit (macOS).
 const QUIT = /关(闭|掉|了|上|一下)|退出|關(閉|掉|了|上)|\b(close|quit|exit)\b/i;
@@ -202,7 +204,11 @@ export function toPlan(name, a = {}) {
       try { return { plan: { app, steps: [{ draw: penLines(a.lines) }], screenshot: true } }; } catch (e) { return { error: e.message }; }
     }
     case "fill_password": return str(a.site) ? { plan: { app, steps: [{ fill_password: { site: a.site, ...(str(a.account) && { account: a.account }) } }] } } : { error: "site is required" };
-    case "type_text": return typeof a.text === "string" ? { plan: { app, steps: [{ type: unescapeNewlines(tableText(a.text)), ...(str(a.to) && { to: a.to }) }], ...aim } } : { error: "text is required" };
+    case "type_text": {
+      if (typeof a.text !== "string") return { error: "text is required" };
+      const typed = controlSteps(unescapeNewlines(tableText(a.text)), str(a.to) ? { to: a.to } : {}); // control-keys.js
+      return typed.error ? { error: typed.error } : { plan: { app, steps: typed.steps, ...aim } };
+    }
     case "press_key": {
       const hasKey = str(a.key), hasKeys = Array.isArray(a.keys) && a.keys.length > 0 && a.keys.every(str);
       if (hasKey === hasKeys) return { error: "give either key (a string) or keys (a non-empty array of key names)" };

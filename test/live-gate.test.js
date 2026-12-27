@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { RunManager } from "../src/agent/runs.js";
 import { gateModels, judgeLive } from "../src/agent/live-gate.js";
 import { ScriptBrain } from "./fake-brain.js";
+import { inventory } from "./fake-apps.js";
 
 const live = { name: "openskydive-cloud-live", realtime: "mars-live", model: "Mars-Live 1.0", baseUrl: "wss://x/live", apiKey: "t" };
 const flare = { name: "openskydive-cloud", baseUrl: "https://x/v1", model: "Mars-2.0 Flare", apiKey: "t" };
@@ -126,4 +127,12 @@ test("an early-opened lead passes alone; with more words behind the gate, the ju
   assert.equal(judges[ember.name], undefined);
   const v = await runs.intent("打开计算器，你看他多厉害");
   assert.deepEqual([v.instruction, v.by], [false, "model"]);
+});
+
+test("an app's name alone passes with no judge; a name no app has, and talk, are judged", async () => {
+  const { runs, judges } = setup({ replies: { [ember.name]: [{ text: '{"instruction": false}' }] } });
+  runs.rt.apps = inventory();
+  for (const said of ["切到欧卡", "打开备忘录", "退下"]) assert.equal((await runs.intent(said)).by, "app", said);
+  assert.equal(judges[ember.name], undefined);
+  for (const said of ["打开飞猪旅行", "放大一点", "我昨天打开微信看了一下"]) assert.equal((await runs.intent(said)).by, "model", said);
 });

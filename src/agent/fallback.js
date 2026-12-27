@@ -1,7 +1,8 @@
 // What a run does when its planner fails (issue #43; founder 2026-12-21: "出错期间不扣分，主要是告诉用户错误是什么；
 // 确保能告知用户准确原因的情况下，不需要转云端"). The failure gets a reason code (failure.js), and:
 //   - a reason that can be named (quota, credits, plan, key, model, busy, timeout, local, network) ends the run with
-//     code "model_failed" and `fallback: { reason, from, hosted? }`; the apps say what went wrong and the next step.
+//     code "model_failed" and `fallback: { reason, from, hosted?, live? }`; the apps say what went wrong and the next step
+//     (live: the user's own live video service, which the command bar's Agent menu turns off, issue #246).
 //     No cloud model takes over, so nothing is charged for it.
 //   - a reason that cannot be named ("error": a 5xx, a closed live session) hands the task to the hosted default
 //     model (Mars-2.0 Flare) only when the user's own, relay, local or live-video planner failed and "Use the hosted
@@ -36,7 +37,7 @@ export class CloudFallback {
     this.cloud = this.hosted || hostedOff(account) ? null : providers.find((p) => p.name === CLOUD_PROVIDER) ?? null;
     this.build = build;
     this.used = null; // { reason, from, to } once the run moved to the cloud model
-    this.failed = null; // { reason, from, hosted? } when the run ended on the failure
+    this.failed = null; // { reason, from, hosted?, live? } when the run ended on the failure
   }
 
   // The run's planner failed with `err` (not a stop or a steer). Moves the run to the cloud model and returns true
@@ -47,7 +48,7 @@ export class CloudFallback {
     const p = this.provider;
     const reason = failureKind(err, [p?.name, p?.model], { local: !!p && isLocal(p) });
     if (reason !== "error" || !this.cloud) {
-      this.failed = { reason, from: label(p), ...(this.hosted && { hosted: true }) };
+      this.failed = { reason, from: label(p), ...(this.hosted && { hosted: true }), ...(p?.realtime && !this.hosted && { live: true }) };
       run.code = "model_failed";
       run.rt.log?.(`agent ${run.id} ${p?.name} failed (${reason}: ${String(err?.message ?? err).slice(0, 200)}), told to the user${reason === "error" ? " (no cloud model may take over)" : ""}`);
       return false;
