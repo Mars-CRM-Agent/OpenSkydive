@@ -2,7 +2,7 @@ using OpenSkydive.Win.Shell;
 namespace OpenSkydive.CommandBar;
 
 /// <summary>
-/// Scripted preview states for parity capture (<c>--show hud|typing|listening|listening-flow|running|steer|stopped|finished|output|failed|consent|tasks</c>),
+/// Scripted preview states for parity capture (<c>--show hud|typing|listening|listening-flow|running|steer|stopped|finished|output|failed|consent|consent-step|tasks</c>),
 /// matching the macOS app's <c>HUDModel+Preview.swift</c> copy word for word.
 /// </summary>
 public sealed partial class HudModel
@@ -104,6 +104,11 @@ public sealed partial class HudModel
                 // A payment held for the user's answer (HudView.Consent); `--preview-result <text>` sets the question.
                 Phase = HudPhase.Running;
                 Consent = new PaymentConsent("preview", null, PreviewResult() ?? Loc.T("Preview_Consent"));
+                break;
+            case "consent-step":
+                // The amount step after a spoken yes (HudView.ConsentStep); `--preview-result <retry>` shows its hint.
+                Phase = HudPhase.Running;
+                Consent = new PaymentConsent("preview", null, Loc.T("Preview_Consent"), new AmountStep("¥99", true, DateTime.UtcNow.AddSeconds(8), PreviewResult()));
                 break;
             case "tasks":
                 Phase = HudPhase.Idle;
