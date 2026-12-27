@@ -183,6 +183,10 @@ export function letterForCircles(items, lines, grid, { toItem, toItemY, fromItem
     letters.add(m[1]);
   }
   // Without its brackets on the page an answer stays as the planner gave it.
-  const kept = items.some((it) => it.choice) ? items.flatMap((it) => (!it.choice ? [it] : letters.has(it.text) || !it.was ? [] : [it.was])) : items;
+  // The items after it move up one, and a note's `beside` with them: an arrow whose words had gone to the working was not
+  // known for one and stood over the browser's bar (macOS, 2026-12-27).
+  const lost = new Set(items.flatMap((it, i) => (it.choice && (letters.has(it.text) || !it.was) ? [i] : [])));
+  const kept = items.some((it) => it.choice) ? replaced(items.map((it, i) => (it.choice && !lost.has(i) ? it.was : it)), lost, -1, null) : items;
   return extra.length ? [...kept, ...extra] : kept;
 }
+import { replaced } from "./data-items.js";

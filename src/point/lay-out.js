@@ -17,6 +17,8 @@ import { drawTrack, trackSize } from "./track.js";
 
 const fin = Number.isFinite;
 const LEAST = 14, MOST = 30, PLAIN = 20; // letter sizes in points: the least, the most, and a page whose print was not read
+// On a wide screen both limits grow with it: 30 on a 5K screen was two thirds of the page's own print (macOS, 2026-12-27).
+const wide = (look, k) => Math.max(1, look.display.width / (1720 * k));
 const TOOLBAR = 60; // picture pixels at a window's top that are its own
 // How much a letter size counts: the page's own size is wanted, and under three quarters of it costs more and more.
 // So does a figure's: under seven tenths of what it wants it was a finger high under words of full size (macOS, 2026-12-27).
@@ -36,7 +38,7 @@ export function printSize(words, look) {
   const h = (words ?? []).map((l) => ({ n: (l.tokens ?? []).map((t) => t[0]).join("").length, area: (l.tokens ?? []).reduce((v, t) => v + t[3] * t[4], 0), h: Math.max(...(l.tokens ?? []).map((t) => t[4])), t: l.tokens?.[0] })).filter((l) => l.n >= 6 && page(l.t)).sort((a, b) => a.h - b.h);
   let left = h.reduce((v, l) => v + l.area, 0) / 2;
   const mid = h.length >= 2 ? h.find((l) => (left -= l.area) <= 0).h * 0.78 * s : PLAIN * k;
-  return Math.max((LEAST + 2) * k, Math.min(MOST * k, mid));
+  return Math.max((LEAST + 2) * k, Math.min(MOST * k * wide(look, k), mid));
 }
 
 // Rules to write on: not one across most of the page, nor two of one width, the top and bottom of a frame.
@@ -117,14 +119,14 @@ function figureRooms(figs, room, s, k) {
 }
 
 /** The best division of one free area: {size, small, words, at, rooms, score}, or null when it does not hold everything. */
-export function divide(area, texts, figs, { most, k }) {
+export function divide(area, texts, figs, { most, k, names = 22 * k }) {
   let best = null;
   const least = LEAST * k, keep = (c) => { if (!best || c.score > best.score + 1e-9) best = c; };
   // A long working with its lines joined two and two costs a little: twenty short rows of 14 took a plate over the question (macOS, 2026-12-27).
   // The least size too when no larger one fits: steps from 20.8 ended at 14.8, and a working that fits at 14 left its frame (Windows, 2026-12-27).
   const ways = texts.length ? [false, true] : [false], tries = [...ways.map((close) => [close, most]), ...ways.map((close) => [close, least, true])];
   for (const [close, from, last] of tries) for (let s = last && best ? 0 : from; s >= least - 1e-9; s -= k) {
-    const cost = close ? 0.05 : 0, column = (t, w, z) => columnOf(t, w, z, close), letters = Math.min(1, s / most), small = Math.max(least, Math.min(s, 22 * k)), gap = s * 1.4;
+    const cost = close ? 0.05 : 0, column = (t, w, z) => columnOf(t, w, z, close), letters = Math.min(1, s / most), small = Math.max(least, Math.min(s, names)), gap = s * 1.4;
     if (!figs.length) { const c = column(texts, area.w, s); if (c.h <= area.h) keep({ size: s, words: c, at: area, rooms: [], score: letters - 0.3 * c.broken - cost }); continue; }
     if (!texts.length) { const f = figureRooms(figs, area, small, k); if (f) keep({ size: s, small, rooms: f.rooms, score: lettersGood(letters) + figureGood(f.good) }); continue; }
     for (const p of PARTS) {
@@ -214,7 +216,7 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
     if (crossed) areas = freeAreas(taken(look, crossed)); else if (!areas.some((a) => hint(a) === 1)) return null;
   }
   let best = null;
-  for (const a of areas) { const c = (data.length || crossed || hint(a) === 1) && divide(a, texts, data, { most, k }); if (c) { c.score += 0.08 * hint(a); c.area = a; if (!best || c.score > best.score) best = c; } }
+  for (const a of areas) { const c = (data.length || crossed || hint(a) === 1) && divide(a, texts, data, { most, k, names: 22 * k * wide(look, k) }); if (c) { c.score += 0.08 * hint(a); c.area = a; if (!best || c.score > best.score) best = c; } }
   let plate = null;
   if (!best) {
     if (!data.length) return null;

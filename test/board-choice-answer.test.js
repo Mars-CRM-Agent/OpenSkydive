@@ -146,3 +146,9 @@ test("a line of no words under the empty brackets is not drawn; one under a choi
   assert.deepEqual(alone.slice(0, 2).map((it) => [it.type, it.beside]), [["text", undefined], ["track", undefined]], "working without a place is no note of the line");
   assert.ok(kinds([line(200, 335), WORK]).includes("underline"), "under the question's words");
 });
+
+test("a letter that goes to the brackets leaves the notes beside their own marks", () => {
+  const items = [{ type: "text", text: "B", choice: { x: 377, y: 426 }, was: { type: "text", text: "B", x: 83, y: 397 } }, { type: "track", stops: [] }, { type: "arrow", from: [700, 105], to: [700, 32] }, { type: "text", text: "25 m", beside: 2 }];
+  const lines = [{ tokens: [["B", 0, 0, 1, 1]] }], out = letterForCircles([...items, { type: "text", text: "B", x: 1, y: 1 }], lines, null, to);
+  assert.equal(out[out.find((it) => it.beside != null).beside].type, "arrow");
+});
