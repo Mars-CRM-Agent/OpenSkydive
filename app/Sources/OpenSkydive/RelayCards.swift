@@ -150,13 +150,36 @@ struct RelayTestNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            if let e = test.error { Text(verbatim: e).foregroundStyle(.red).lineLimit(3) }
-            if let h = test.hint { Text(verbatim: h).foregroundStyle(.secondary) }
+            if let line = test.reason.flatMap(Self.line) {
+                // What is wrong and what to do, in the app's language; the server's own reply stays as detail.
+                Text(verbatim: line).foregroundStyle(.red)
+                if let e = test.error { Text(verbatim: e).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled) }
+            } else {
+                if let e = test.error { Text(verbatim: e).foregroundStyle(.red).lineLimit(3) }
+                if let h = test.hint { Text(verbatim: h).foregroundStyle(.secondary) }
+            }
             if test.model_listed == false, let ids = test.models {
                 Text("This relay does not list \(model). It lists: \(ids.prefix(12).joined(separator: ", "))").foregroundStyle(.orange)
             }
         }
         .font(.caption).fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// src/provider-test.js `reason`, worded.
+    private static func line(_ reason: String) -> String? {
+        switch reason {
+        case "key": return String(ui: "The API key was refused. Check the key, and that it may use this model.")
+        case "model": return String(ui: "The server does not know this model name. Check the model name.")
+        case "endpoint": return String(ui: "There is no model API at this address. Check the base URL (the OpenAI format usually ends in /v1).")
+        case "quota": return String(ui: "The quota or balance is used up. Top up with the provider, or use another key.")
+        case "busy": return String(ui: "The server is rate limiting. Wait a minute and test again.")
+        case "timeout": return String(ui: "The server did not answer in time. Check the network or proxy, then test again.")
+        case "local": return String(ui: "Nothing answers at this address on this computer. Start the model server first.")
+        case "network": return String(ui: "Cannot reach the server. Check the base URL, the network or the proxy.")
+        case "server": return String(ui: "The server had an error of its own. Try again later, or ask its operator.")
+        case "refused": return String(ui: "The server refused the request. The reply below says why.")
+        default: return nil
+        }
     }
 }
 
