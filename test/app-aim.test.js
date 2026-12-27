@@ -173,3 +173,16 @@ test("a name no app has is asked about, never taken for the app in front", async
     assert.equal(run.aim.request, null, s); assert.doesNotMatch(results(llm.requests.at(-1)), /names an app/, s);
   }
 });
+
+test("full screen by the window's button: not in an app the user did not name, once", async () => {
+  const click = (app, id) => use("click", { app, element: 3 }, id), said = (r) => r.llm.requests.map((q) => results(q)).join("\n");
+  const lost = await go([click("com.google.Chrome", "c1"), say("没有找到蓝鲸记账本。")], "把蓝鲸记账本全屏");
+  assert.match(said(lost), /no app here is called "蓝鲸记账本", and the window of Google Chrome is not it\. Tell the user it was not found/);
+  const other = await go([click("com.google.Chrome", "c1"), click("com.example.orca", "c2"), say("好了。")], "把 Orca 全屏");
+  assert.match(said(other), /asked for the window of Orca .*not of Google Chrome/);
+  assert.match(results(other.llm.requests.at(-1)), /^ok/m, "the click in Orca goes through");
+  // What a page shows is no app either: the planner may insist, and is not stopped twice.
+  const live = await go([click("com.google.Chrome", "c1"), click("com.google.Chrome", "c2"), say("好了。")], "把直播间全屏");
+  assert.equal(said({ llm: { requests: [live.llm.requests.at(-1)] } }).match(/no app here is called/g).length, 1);
+  for (const s of ["把视频全屏", "点一下 Chrome 的全屏按钮", "放大一点"]) assert.doesNotMatch(said(await go([click("com.google.Chrome", "c1"), say("好了。")], s)), /no app here is called|asked for the window/, s);
+});

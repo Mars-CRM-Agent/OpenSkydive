@@ -177,14 +177,24 @@ public sealed partial class HudModel : IDisposable
         Notify();
     }
 
+    /// <summary>The Stop button, Esc and the voice key during a run: one press ends voice mode (the microphone) and the
+    /// task (its live video) together; stopping only the microphone left the run and its screen capture going.</summary>
     public void Stop()
     {
         SpeechOutput.Shared.Stop();
-        if (RefuseConsent("stopped")) return; // not paid; the service ends the task and says so
-        if (IsListening) { EndVoice(send: false); return; }
+        // An open payment question: not paid, and the service ends the task and says so.
+        var refused = RefuseConsent("stopped");
+        if (IsListening) EndVoice(send: false);
+        if (!refused) StopRun();
+    }
+
+    /// <summary>Ends the bar's run; voice mode, if on, is left as it is.</summary>
+    void StopRun()
+    {
+        SpeechOutput.Shared.Stop();
         if (Phase != HudPhase.Running) return;
         var id = runId;
-        _ = client.StopAsync(id);
+        ConfirmStop(id, Activity, activeAgentId); // HudModel.StopConfirm: sent again until the service confirms
         MarkEnded(id);
         pendingSteers.Clear();
         Phase = HudPhase.Idle;

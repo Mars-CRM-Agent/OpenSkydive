@@ -42,6 +42,8 @@ The [everyday benchmark on openskydive.bot](https://openskydive.bot/benchmarks-e
 | 9 | [Copy a PDF table into Numbers](https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme) | ✅ 6.4 s | ✅ 9.9 s | ❌ 180.3 s |
 | 10 | [Add a reminder](https://openskydive.bot/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme) | ✅ 3 s ±5 | ✅ 10 s ±5 | ❌ 180.0 s |
 
+When these runs were recorded on December 17, 7 of the 10 Skydive recordings showed a slow-network warning, so their times are not a speed comparison.
+
 Each run below is a GIF of the real side-by-side recording, started together at the instruction and sped up as labelled; the last frame, with every tool's final result, is held at the end. Click a GIF for the task page with the readback; **HD video** opens the full recording at real speed.
 
 ### 1. Turn on Dark Mode
