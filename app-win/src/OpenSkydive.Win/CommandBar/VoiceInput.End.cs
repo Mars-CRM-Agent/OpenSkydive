@@ -28,6 +28,8 @@ public sealed partial class VoiceInput
                 FinishNow();
             else if (!streamingUtterances && !string.IsNullOrEmpty(latest) && (now - lastChange).TotalSeconds > 1.6)
                 FinishNow();
+            else if (streamingUtterances && !string.IsNullOrEmpty(latest) && joiner.ExitDue(now, latest, out var exitQuiet))
+            { CrashLog.Write($"voice: {exitQuiet:0.00} s quiet after exit words alone, sending the take", null); latest = ""; sendJoined(joiner.Take()); }
             else if (streamingUtterances && joiner.Due(now, out var quiet))
             { CrashLog.Write($"voice: pause of {quiet:0.00} s, sending the joined take", null); latest = ""; sendJoined(joiner.Take()); }
         };
@@ -51,6 +53,9 @@ public sealed partial class VoiceInput
     }
 
     public void Stop() { userCanceled = true; onEnd = null; End(null); }
+
+    /// <summary>The service's word list on a shown text (HudModel.Exit): exit words alone are sent after a short quiet.</summary>
+    public void ExitJudged(string shown, bool exit) => dispatcher.TryEnqueue(() => { if (streamingUtterances) joiner.ExitJudged(shown, exit); });
 
     void End(string? error)
     {

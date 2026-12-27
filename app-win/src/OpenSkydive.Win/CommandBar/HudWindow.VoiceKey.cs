@@ -38,11 +38,9 @@ public sealed partial class HudWindow
         if (Model.Consent is not null) { Model.ToggleListening(); return; }
         if (Model.Phase == HudPhase.Running)
         {
-            // A correction take in progress is dropped with the run it was meant for.
-            if (Model.IsListening) Model.EndVoice(send: false);
+            // A tap during a run is the Stop button, as on macOS: it stops the task and voice mode, and a
+            // correction take in progress is dropped with the run it was meant for; listening does not restart.
             Model.Stop();
-            Show(takeKey: true);
-            Model.StartVoice(continuous: true);
             return;
         }
         if (Model.IsListening) Model.ToggleListening();
