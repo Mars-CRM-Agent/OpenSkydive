@@ -17,15 +17,22 @@ export function cer(truth, heard) {
   return a.length ? d[a.length][b.length] / a.length : 0;
 }
 
+/** Units from neither the user nor the line that make a take "room": ASR slips add 1-3 (北望路 for 备忘录). */
+export const MIXED_UNITS = 6;
+
 const share = (a, b) => { const x = unitsOf(a), y = new Set(unitsOf(b)); return x.length ? x.filter((u) => y.has(u)).length / x.length : 0; };
 
 /**
  * Whose words a take or task holds in trial `t`: the user's (most of the user's words, or a take made of them),
  * the computer's voice coming back ("echo": most of its words from the line), or someone else in the room ("room",
- * left out of every count: the bench runs in a studio where people talk).
+ * left out of every count: the bench runs in a studio where people talk). A take holding the user's words plus
+ * MIXED_UNITS or more units from neither the user nor any line the voice said in the run (`lines`) is "room" too:
+ * someone spoke just before the user.
  */
-export function whose(text, t) {
+export function whose(text, t, lines = []) {
   const n = unitsOf(text).length, u = unitsOf(t.user).length;
+  const known = new Set([t.user, t.line, ...lines].flatMap(unitsOf));
+  if (unitsOf(text).filter((x) => !known.has(x)).length >= MIXED_UNITS) return "room";
   if (t.user && (joined(text).includes(joined(t.user)) || (share(t.user, text) >= 0.5 && n <= 2 * u + 3) || share(text, t.user) >= 0.6)) return "user";
   if (t.line && share(text, t.line) >= 0.6) return "echo";
   return "room";
@@ -43,6 +50,7 @@ function scoreRows(dir) {
   const events = readFileSync(join(dir, "proxy.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
   const speech = (() => { try { return readFileSync(join(dir, "speech.log"), "utf8").split("\n"); } catch { return []; } })();
   const stops = speech.filter((l) => / stop barge-in /.test(l)).map((l) => Date.parse(l.split(" ")[0].replace(/(\.\d{3})\d+/, "$1")));
+  const lines = events.filter((e) => e.kind === "mark" && e.line).map((e) => e.line);
   const trials = [];
   let cur = null;
   for (const e of events) {
@@ -51,8 +59,8 @@ function scoreRows(dir) {
     // A take finishes after the speaker's pause, so it can arrive early in the next trial: it belongs to the
     // previous one when it is someone's words there and nobody's here.
     const prev = trials.at(-2);
-    const owner = prev && e.at - cur.start < 6000 && whose(e.text, cur) === "room" && whose(e.text, prev) !== "room" ? prev : cur;
-    (e.kind === "intent" ? owner.takes : owner.tasks).push({ ...e, whose: whose(e.text, owner) });
+    const owner = prev && e.at - cur.start < 6000 && whose(e.text, cur, lines) === "room" && whose(e.text, prev, lines) !== "room" ? prev : cur;
+    (e.kind === "intent" ? owner.takes : owner.tasks).push({ ...e, whose: whose(e.text, owner, lines) });
   }
   for (let i = 0; i < trials.length; i++) trials[i].end = trials[i + 1]?.start ?? Infinity;
   const rows = trials.map((t) => {
