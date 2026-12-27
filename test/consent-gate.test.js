@@ -73,8 +73,10 @@ test("spoken words answer only after the question has ended", async () => {
   for (const s of ["同意吗", "嗯", "同意 不同意", "要付款 99 元给蓝山咖啡"]) assert.deepEqual(gate.heard(id, s, 500), { answer: null, open: true }, s);
   assert.deepEqual(gate.heard("other", "同意", 500), { answer: null, open: false });
   assert.deepEqual(gate.heard(id, "同意。", 500), { answer: null, open: true }, "no record of the sound");
-  assert.deepEqual(gate.heard(id, "同意。", 500, { sounds: [[500, 100]] }), { answer: true, open: false });
-  assert.deepEqual(await p, { allowed: true, reason: "agreed by voice" });
+  assert.deepEqual(gate.heard(id, "同意。", 500, { sounds: [[500, 100]] }), { answer: null, open: true, step: "amount" }, "a yes opens the amount step");
+  now = 7000;
+  assert.deepEqual(gate.heard(id, "九十九", 500, { sounds: [[500, 100]] }), { answer: true, open: false });
+  assert.deepEqual(await p, { allowed: true, reason: "agreed by voice and amount" });
 });
 
 test("the key file is private and stable", () => {

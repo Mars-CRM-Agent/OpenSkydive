@@ -17,14 +17,15 @@ const WORD_MS = 160; // voiced sound that opens a dictation (voice/gate.js)
  * {verdict: "alone" | "pending" | "no" | "blocked", why}. `text`: the yes; `kind`: what is asked; `log`: the service's
  * record when it heard this microphone, else null; `sounds`: the app's own stretches (appSounds), else null; `earlier`:
  * takes that were no answer just before; `wordsAt`: when the first words of this take were shown; `question`:
- * {text, playedFrom, askedAt}.
+ * {text, playedFrom, askedAt}. `fits`: what counts as the answer (default: a plain yes); `since`: speech that ended before
+ * this is not read (the amount step reads only what was said after it opened).
  */
-export function judgeYes({ text, kind, log, sounds, earlier = [], wordsAt = null, question }) {
-  const yes = (t) => spokenAnswer(t, kind) === true;
+export function judgeYes({ text, kind, log, sounds, earlier = [], wordsAt = null, question, fits = null, since = -Infinity }) {
+  const yes = fits ?? ((t) => spokenAnswer(t, kind) === true);
   const refused = (parts) => parts.some((_, i) => i < parts.length - 1 && spokenAnswer(parts.slice(i).join("，"), kind) === false);
-  const bursts = log?.bursts ?? [];
+  const bursts = (log?.bursts ?? []).filter((b) => b.to > since);
   if (bursts.some((b) => b.text === null)) return { verdict: "pending", why: "speech is still being transcribed" };
-  const all = log ? log.sounds() : sounds ?? [];
+  const all = (log ? log.sounds() : sounds ?? []).filter((s) => s.to > since);
   if (!all.length) return { verdict: "blocked", why: "no record of the sound" };
   const burstOf = (s) => bursts.find((b) => s.from < b.to && s.to > b.from);
 

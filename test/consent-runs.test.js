@@ -91,6 +91,10 @@ test("realtime audio: speech answers the question and never steers or stops the 
   assert.equal(gate.pending, true, "other words were said right before it");
   gate.speech.stretches.length = 0; // 3 s of quiet
   say("同意", Date.now());
+  assert.equal(gate.current?.step != null, true, "a yes opens the amount step");
+  await new Promise((r) => setTimeout(r, 330));
+  gate.speech.stretches.length = 0;
+  say("九十九", Date.now());
   assert.equal(await paid, "ok");
   assert.deepEqual(steered, []);
   s.close();

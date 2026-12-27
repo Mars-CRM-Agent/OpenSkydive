@@ -47,18 +47,18 @@ async function play(script, { lag = 1200, mars = true, spoken = false } = {}) {
   }
   await wait(120); // a yes that waited for a transcript is looked at again
   relay && relay.close();
-  const open = gate.pending;
+  const open = gate.pending, stepped = open && !!gate.current.step; // a counted yes opens the amount step (step.js)
   if (open) gate.settle(id, false, "test over");
-  return { result: open ? "open" : (await answer).reason, logs };
+  return { result: stepped ? "amount step" : open ? "open" : (await answer).reason, logs };
 }
 const yes = { say: 400, text: "同意。" }, gap = (ms) => ({ quiet: ms });
 const result = async (...a) => (await play(...a)).result;
 
 test("a yes on its own is agreed to, also after an addition more than 3 s before it", async () => {
   for (const mars of [true, false]) {
-    assert.equal(await result([yes], { mars }), "agreed by voice");
-    assert.equal(await result([{ say: 1200, text: "再加一块蛋糕。" }, gap(4000), yes], { mars }), "agreed by voice");
-    assert.equal(await result([{ say: 700, text: "我同意。" }], { mars }), "agreed by voice", "said in one go");
+    assert.equal(await result([yes], { mars }), "amount step");
+    assert.equal(await result([{ say: 1200, text: "再加一块蛋糕。" }, gap(4000), yes], { mars }), "amount step");
+    assert.equal(await result([{ say: 700, text: "我同意。" }], { mars }), "amount step", "said in one go");
   }
 });
 
@@ -91,13 +91,13 @@ test("a refusal needs nothing else: right after other words, or during the quest
 });
 
 test("after a yes that did not count, saying it again on its own does", async () => {
-  assert.equal(await result([{ say: 400, text: "我。" }, gap(900), yes, gap(4000), yes]), "agreed by voice");
-  assert.equal(await result([yes, gap(1200), yes]), "agreed by voice", "twice is still a yes");
+  assert.equal(await result([{ say: 400, text: "我。" }, gap(900), yes, gap(4000), yes]), "amount step");
+  assert.equal(await result([yes, gap(1200), yes]), "amount step", "twice is still a yes");
 });
 
 test("the question heard back through the speaker is not other speech; the user's words over it are", async () => {
   const echo = (text) => [{ say: 2500, text }, { asked: true }, gap(2600), yes];
-  assert.equal(await result(echo("要付款99元给蓝山咖啡，同意吗？"), { spoken: true, lag: 300 }), "agreed by voice");
+  assert.equal(await result(echo("要付款99元给蓝山咖啡，同意吗？"), { spoken: true, lag: 300 }), "amount step");
   assert.equal(await result(echo("再加一块蛋糕。"), { spoken: true, lag: 300 }), "open");
 });
 
