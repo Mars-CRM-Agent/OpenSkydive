@@ -19,12 +19,19 @@ export function starOf(items, { nx = 1, ny = 1, clear = () => true } = {}) {
   const arrowsOf = items.map((it, i) => ({ it, i })).filter(({ it }) => (it?.type === "arrow" || (it?.type === "line" && !it.dashed)) && it.on !== "axes" && it.q == null && pair(it.from) && pair(it.to));
   // A dashed arrow is a force of its own ("N = 20N" up from the box) unless a full one goes the same way (macOS, 2026-12-27).
   const same = (a, b) => { const v = (q) => [q.it.to[0] - q.it.from[0], q.it.to[1] - q.it.from[1]], [p, q] = [v(a), v(b)]; return dist(a.it.from, b.it.from) <= HUB && p[0] * q[0] + p[1] * q[1] > 0.95 * Math.hypot(...p) * Math.hypot(...q); }, all = arrowsOf.filter((a) => !a.it.dashed || !arrowsOf.some((b) => b !== a && !b.it.dashed && same(a, b)));
-  const from = all.find((a) => all.filter((b) => dist(a.it.from, b.it.from) <= HUB).length >= 3)?.it.from;
-  const near = from ? all.filter((a) => dist(a.it.from, from) <= HUB) : [], hub = [0, 1].map((k) => near.reduce((v, a) => v + a.it.from[k], 0) / near.length);
-  const out = near.filter((a) => dist(a.it.to, hub) > dist(a.it.from, hub) + 20 && dist(a.it.to, hub) < FAR), used = new Set(out.map((a) => a.i));
+  // Round the middle of the tails, not round one of them: a box 100 wide left its friction 100 from its pull, out of the figure and off the screen (macOS, 2026-12-27).
+  const round = (p) => all.filter((a) => dist(a.it.from, p) <= HUB), mid = (l) => [0, 1].map((k) => l.reduce((v, a) => v + a.it.from[k], 0) / l.length);
+  const first = all.map((a) => round(a.it.from)).reduce((m, l) => (l.length > m.length ? l : m), []), wide = first.length >= 3 ? round(mid(first)) : [];
+  const body = wide.length >= first.length ? wide : first, hub = body.length ? mid(body) : [0, 0];
+  // A plain line inside the body or past it is part of its picture: a line drawn down a box, and the ground, counted as forces (Windows, 2026-12-27).
+  const along = ({ from: [x, y], to: [u, v] }) => ((hub[0] - x) * (u - x) + (hub[1] - y) * (v - y)) / ((u - x) ** 2 + (v - y) ** 2 || 1), plain = (it) => it.type === "line" && !line1(it.text) && !line1(it.label);
+  const inside = ({ it }) => plain(it) && Math.max(dist(it.from, hub), dist(it.to, hub)) <= HUB / 2, near = body.filter((a) => !inside(a) && !(plain(a.it) && along(a.it) > 0.2 && along(a.it) < 0.8));
+  const out = near.filter((a) => dist(a.it.to, hub) > dist(a.it.from, hub) + 8 && dist(a.it.to, hub) < FAR), used = new Set(out.map((a) => a.i));
   if (out.length < 3 || out.length > 6 || out.length < near.length) return items;
   const arrows = out.map(({ it }) => ({ it, v: [(it.to[0] - it.from[0]) * nx, (it.to[1] - it.from[1]) * ny], label: [line1(it.text), line1(it.label)].sort((a, b) => b.length - a.length)[0] })), way = (a) => Math.atan2(a.v[1], a.v[0]);
   if (arrows.some((a, i) => arrows.some((b, j) => j > i && Math.cos(way(a) - way(b)) > 0.95))) return items; // two one way are no forces of one body
+  // Weight is down: heights counted upwards turned the whole figure over (Windows, 2026-12-27).
+  if (arrows.some((a) => /重力|^G(?![A-Za-z])|^mg/.test(a.label) && -a.v[1] > 4 * Math.abs(a.v[0]))) for (const a of arrows) a.v[1] *= -1;
   const xs = [hub[0], ...arrows.map((a) => a.it.to[0])], ys = [hub[1], ...arrows.map((a) => a.it.to[1])];
   // Round the body only: a tip on the answer area's own frame left the drawing to the planner's hand (macOS, 2026-12-27).
   const part = (v, k) => hub[k] + (v - hub[k]) * 0.75;
@@ -37,6 +44,7 @@ export function starOf(items, { nx = 1, ny = 1, clear = () => true } = {}) {
   // The body itself, drawn as a box or a dot, and the ground under it.
   items.forEach((it, i) => {
     if (used.has(i) || !it || typeof it !== "object") return;
+    if (it.type === "line" && pair(it.from) && pair(it.to) && inside({ it })) used.add(i);
     const c = it.type === "rect" ? [it.x + (it.w ?? 0) / 2, it.y + (it.h ?? 0) / 2] : ["point", "circle"].includes(it.type) || (it.type === "polyline" && !it.points) ? [it.x, it.y] : null;
     if (c && (pair(c) ? dist(c, hub) <= HUB && !((it.w ?? 0) > FAR) : true)) used.add(i);
     if ((it.type ?? "text") === "text" && pair([it.x, it.y]) && dist([it.x, it.y], hub) <= HUB * 2 && line1(it.text) && [...line1(it.text)].length <= 6 && !/[\d=]/.test(it.text)) used.add(i); // the body's name

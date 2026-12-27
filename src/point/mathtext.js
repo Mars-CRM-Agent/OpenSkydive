@@ -47,9 +47,14 @@ function shift(t, table, mark) {
   return chars.length === 1 ? `${mark}${t}` : `${mark}(${t})`;
 }
 
+// The characters of "\\u76f8" codes. Half a character ("\\udf2e" between two words) is left out: the Windows app drew nothing
+// of a board that had one, and the run said done (Windows, 2026-12-27).
+const HALF = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+const decoded = (s) => s.replace(/\\+u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(Number.parseInt(h, 16))).replace(HALF, "");
+
 /** A value with "\\u76f8" in its strings read as the characters, at any depth: a name written so was not the same as itself (macOS, 2026-12-27). */
 export function signs(v) {
-  if (typeof v === "string") return v.replace(/\\+u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(Number.parseInt(h, 16)));
+  if (typeof v === "string") return decoded(v);
   if (Array.isArray(v)) return v.map(signs);
   return v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, signs(x)])) : v;
 }
@@ -57,7 +62,7 @@ export function signs(v) {
 /** LaTeX or ASCII maths -> plain Unicode text. */
 export function mathText(input) {
   // "\\u00b2" in the JSON is the sign, not the letters u00b2: a whole working stood as such codes (macOS, 2026-12-27).
-  let s = String(input ?? "").replace(/\\+u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(Number.parseInt(h, 16)))
+  let s = decoded(String(input ?? ""))
     .replace(/&#(?:x([0-9a-f]{2,5})|(\d{2,6}));/gi, (_, h, d) => String.fromCodePoint(h ? Number.parseInt(h, 16) : Number(d))).replace(/&(lt|gt|amp|nbsp|times|deg|sup2);/g, (_, n) => ({ lt: "<", gt: ">", amp: "&", nbsp: " ", times: "×", deg: "°", sup2: "²" })[n]) // signs as a web page writes them (macOS, 2026-12-27)
     .replace(/!(?=\{[^{}]+\}\{[^{}]+\})/g, "\\frac").replace(/(^|[\s\u00a0])!(?=[a-zA-Z]\s*=)/gm, "$1Δ") // "&#x21;{1}{2}gt²" and "&#x21;h = 25 m" (macOS, 2026-12-27)
     .replace(/\\\s*Div(?:ine|ide)?\b/g, "÷").replace(/&frac12;/g, "½").replace(/&frac(?=\{)/g, "\\frac").replace(/&(sup[123]|minus|divide|frac14|frac34|Delta|pi|middot);/g, (_, n) => ENTITIES[n]).replace(/(?<=\d)\s*[–—-]times;\s*(?=\d)/g, "×") // "10\\u2013times;5"

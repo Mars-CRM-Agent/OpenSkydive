@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { placeFromHand, placeMissing, stretchFromWorking } from "../src/point/asked-place.js";
 import { dataItem } from "../src/point/data-items.js";
-import { signs } from "../src/point/mathtext.js";
+import { mathText, signs } from "../src/point/mathtext.js";
 import { drawTrack, trackSize } from "../src/point/track.js";
 import { tidyItems } from "../src/point/tidy-items.js";
 
@@ -34,6 +34,13 @@ test("a track without the point the page asks for goes back, once it has it noth
 test("characters written as codes are the characters wherever they stand", () => {
   assert.deepEqual(signs({ stops: [{ at: 1, label: "\\u76f8\\u9047" }], x: 3 }), { stops: [{ at: 1, label: "相遇" }], x: 3 });
   assert.equal(tidyItems({ items: [{ type: "track", dir: "right", stops: [{ at: 0, label: "\\u7532" }, { at: 2, label: "\\u4e59" }] }] }).items[0].stops[1].label, "乙");
+});
+
+test("half a character is left out: the Windows app drew nothing of a board that had one", () => {
+  assert.equal(signs("\\u76f8\\u9047\\u70b9\\udf2e\\u5728"), "相遇点在");
+  assert.equal(signs("\\ud83d\\ude00 ok"), "\u{1f600} ok", "a whole pair stays");
+  assert.equal(mathText("(2) 相遇点\\udf2e\\u5728线段图上"), "(2) 相遇点在线段图上");
+  assert.equal(mathText("相遇点\udf2e在"), "相遇点在");
 });
 
 test("a stretch that says its length in metres gives the places their unit", () => {

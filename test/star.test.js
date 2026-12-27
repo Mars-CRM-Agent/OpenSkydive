@@ -53,3 +53,25 @@ test("the body is a whole box: its last point is its first", () => {
   const s = starOf([working, ...four]).find((it) => it.type === "star"), z = starSize(s, 16, 1), box = drawStar(s, { x: 0, y: 0, w: z.maxW, h: z.maxH }, { size: 16, k: 1 }).paths[0].pts;
   assert.deepEqual([box.length, box[4]], [5, box[0]]);
 });
+
+const starIn = (items) => starOf(items).find((it) => it.type === "star"), ways = (s) => Object.fromEntries(s.arrows.map((a) => [a.label.slice(0, 1), a.v.map(Math.sign)]));
+const at = (from, to, label) => ({ type: "arrow", from, to, label });
+
+test("forces from the four sides of a wide box are all in the figure", () => {
+  const s = starIn([working, { type: "rect", x: 600, y: 600, w: 100, h: 100 }, at([700, 650], [800, 650], "F=10N"), at([600, 650], [500, 650], "f=4N"), at([650, 600], [650, 500], "N"), at([650, 700], [650, 800], "G=20N")]);
+  assert.deepEqual(ways(s), { F: [1, 0], f: [-1, 0], N: [0, -1], G: [0, 1] });
+});
+
+test("a short arrow is a force too, and lines of the picture are none", () => {
+  const short = starIn([working, at([625, 577], [675, 577], "F=10N"), at([625, 577], [605, 577], "f=4N"), at([625, 577], [625, 527], "N"), at([625, 577], [625, 627], "G")]);
+  assert.equal(short.arrows.length, 4);
+  const box = [{ type: "rect", x: 696, y: 670, w: 60, h: 30 }, { type: "line", from: [726, 670], to: [726, 700] }, { type: "line", from: [620, 700], to: [830, 700] }];
+  const out = starOf([working, ...box, at([756, 685], [806, 685], "F=10N"), at([696, 685], [646, 685], "f=4N"), at([726, 670], [726, 620], "N=20N"), at([726, 700], [726, 750], "G=20N")]);
+  assert.deepEqual(out.map((it) => it.type), ["text", "star"], "the line down the box and the ground go with it");
+});
+
+test("weight points down: a figure drawn with heights counted upwards is turned over", () => {
+  const up = [at([600, 600], [700, 600], "拉力 F=10N"), at([600, 600], [560, 600], "摩擦力 f=4N"), at([600, 600], [600, 500], "重力 G=20N"), at([600, 600], [600, 700], "支持力 N=20N")];
+  assert.deepEqual(starIn([working, ...up]).arrows.map((a) => Math.sign(a.v[1]) + 0), [0, 0, 1, -1]);
+  assert.deepEqual(ways(starIn([working, ...four])).G, [0, 1], "one drawn right stays");
+});
