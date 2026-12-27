@@ -93,7 +93,7 @@ export class WebPage {
       if (hit?.blocked) throw new ElementBlocked(hit.blocked);
       // Chromium can acknowledge mouse input without delivering it before a background tab's first frame.
       // Discard the single pixel. Capture is best effort and must never route a click to the native fallback.
-      if (!first && hit.needsPaint) {
+      if (process.platform === "darwin" && !first && hit.needsPaint) {
         first = hit;
         await this.send("Page.captureScreenshot", {
           format: "png", clip: { x: 0, y: 0, width: 1, height: 1, scale: 1 },

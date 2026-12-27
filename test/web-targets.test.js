@@ -72,8 +72,11 @@ test("the password guard follows the focused path through alternating frames and
   await check();
 });
 
-test("an unpainted background control requests one frame before checking stability again", async () => {
-  for (const state of ["unpainted", "already painted", "capture failed", "blocked after paint"]) {
+test("an unpainted background control on macOS requests one frame before checking stability again", async t => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  t.after(() => Object.defineProperty(process, "platform", platform));
+  for (const state of ["unpainted", "already painted", "capture failed", "blocked after paint", "Windows"]) {
+    Object.defineProperty(process, "platform", { ...platform, value: state === "Windows" ? "win32" : "darwin" });
     const calls = [];
     const page = new WebPage({ async send(method, params, _ms, id) {
       assert.equal(id, "frame");
@@ -90,7 +93,7 @@ test("an unpainted background control requests one frame before checking stabili
     if (state === "blocked after paint") await assert.rejects(page.clickText("Next"), { code: "disabled" });
     else await page.clickText("Next");
     assert.deepEqual(calls, [
-      ...(state === "already painted" ? [] : ["Page.captureScreenshot"]),
+      ...(state === "already painted" || state === "Windows" ? [] : ["Page.captureScreenshot"]),
       ...Array(state === "blocked after paint" ? 0 : 3).fill("Input.dispatchMouseEvent"),
     ]);
   }
