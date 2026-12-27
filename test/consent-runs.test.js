@@ -77,7 +77,8 @@ test("realtime audio: speech answers the question and never steers or stops the 
   const s = new AudioSession({ runs, ws: { send: (m) => sentToApp.push(JSON.parse(m)), close() {} }, open: async () => ({ audio() {}, audioEnd() {}, note() {}, toolResponse() {}, close() {} }) });
   const paid = x.click("Shop", x.at("立即支付"));
   while (!gate.current) await new Promise((r) => setTimeout(r, 1));
-  const say = (text, at) => { s.onset = at; s.live({ serverContent: { inputTranscription: { text } } }); s.live({ serverContent: { turnComplete: true } }); };
+  const word = Buffer.alloc(12800); for (let i = 4800; i < 6400; i++) word.writeInt16LE(Math.round(6000 * Math.sin(i / 4)), i * 2); // 300 ms of quiet, then 100 ms of sound
+  const say = (text, at) => { s.audio(word); s.onset = at; s.live({ serverContent: { inputTranscription: { text } } }); s.live({ serverContent: { turnComplete: true } }); };
   assert.match(await s.listener.dispatch("steer_task", { text: "同意" }), /answering a payment question/);
   assert.match(await s.listener.dispatch("stop_task", {}), /answering a payment question/);
   say("同意", Date.now()); // before the question has been played
@@ -86,6 +87,9 @@ test("realtime audio: speech answers the question and never steers or stops the 
   await new Promise((r) => setTimeout(r, 330));
   say("我想想", Date.now());
   assert.equal(gate.pending, true);
+  say("同意", Date.now());
+  assert.equal(gate.pending, true, "other words were said right before it");
+  gate.speech.stretches.length = 0; // 3 s of quiet
   say("同意", Date.now());
   assert.equal(await paid, "ok");
   assert.deepEqual(steered, []);

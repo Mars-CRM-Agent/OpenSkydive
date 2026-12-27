@@ -198,7 +198,8 @@ test("withInstalledApp restores original app when interrupted by SIGTERM", { ski
         open: () => { events.push("open"); },
         waitHealth: async () => { events.push("health"); return true; },
         pidAlive: () => false,
-        runCmd: (cmd, args) => { writeFileSync(${JSON.stringify(readyFile)}, "1"); return realRunCmd(cmd, args); },
+        // Ready only once realRunCmd has set its signal handlers: before that, SIGTERM kills the runner outright.
+        runCmd: (cmd, args) => { const p = realRunCmd(cmd, args); writeFileSync(${JSON.stringify(readyFile)}, "1"); return p; },
       };
       const code = await withInstalledApp({
         app: ${JSON.stringify(built)},

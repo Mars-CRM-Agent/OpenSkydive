@@ -82,7 +82,7 @@ public sealed partial class HudModel
                 var (send, point) = pointMarks.Finish(heard);
                 if (send) DeliverVoice(heard, point); else KeepMarkCommand();
             },
-            onLevel: PushLevel,
+            onLevel: level => { sounds.Hear(level, DateTime.UtcNow); PushLevel(level); },
             onEnd: TakeEnded);
         ListeningStatus = string.IsNullOrEmpty(voice.ActiveEngineLabel) ? ListeningStatus : voice.ActiveEngineLabel;
         Notify();

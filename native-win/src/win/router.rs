@@ -46,6 +46,14 @@ impl Router {
         // These take no app, or never launch it (no apps::resolve).
         match op {
             "display" => return screen::reply(req),
+            "windows" => {
+                let procs: std::collections::HashMap<u32, String> = apps::processes().into_iter().collect();
+                let list: Vec<Value> = geom::on_screen_windows(&procs)
+                    .into_iter()
+                    .map(|(app, title)| json!({ "app": app, "title": title }))
+                    .collect();
+                return ok(json!({ "windows": list }));
+            }
             "pid" => return quit::pid(str_of(req, "app").unwrap_or("")),
             "quit" => {
                 let raw = str_of(req, "app").unwrap_or("");
