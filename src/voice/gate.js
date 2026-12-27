@@ -3,7 +3,8 @@
 // Energy against an adaptive noise floor, in 20 ms frames of 16 kHz Float32 audio. Speech starts when 8 of the
 // last 15 frames (160 ms in 300 ms) are voiced, so a key click or a cough does not open a dictation; the last
 // 0.8 s before that goes with it (pre-roll), so the first word is whole. Speech ends after 2 s without a voiced
-// frame. The floor follows quiet frames quickly and loud ones slowly, so a fan that starts mid-take stops counting
+// frame, or after 0.8 s when it had under 0.9 s of voiced frames after the onset: a word said alone ("退出", "stop") settles
+// about 1.2 s sooner, so a spoken exit collapses the bar sooner (PR #228); the apps still join what follows. The floor follows quiet frames quickly and loud ones slowly, so a fan that starts mid-take stops counting
 // as speech after a while; `raise()` lifts it at once when a dictation heard no words. The floor is kept for the
 // process (SHARED), so a take that starts with speech is judged against the room heard before it.
 export const RATE = 16000;
@@ -11,6 +12,8 @@ export const FRAME = 320; // 20 ms
 const WINDOW = 15; // onset window, frames
 const ONSET = 8; // voiced frames in the window that start speech
 const HANG = 100; // unvoiced frames that end speech (2 s)
+const SHORT = 45; // speech with fewer voiced frames than this (0.9 s after the onset) is a word or two said alone
+const SHORT_HANG = 40; // unvoiced frames that end such a word (0.8 s)
 const PRE_ROLL = 40; // frames kept before speech starts (0.8 s)
 const RATIO = 3; // voiced: about 9.5 dB over the floor
 const MIN_LEVEL = 0.003; // and at least about -50 dBFS
@@ -20,7 +23,7 @@ export const SHARED = { floor: START_FLOOR };
 
 export class SpeechGate {
   constructor(shared = SHARED) {
-    Object.assign(this, { shared, rest: new Float32Array(0), recent: [], ring: [], speaking: false, quiet: 0 });
+    Object.assign(this, { shared, rest: new Float32Array(0), recent: [], ring: [], speaking: false, quiet: 0, voiced: 0 });
   }
 
   /** The level a frame must pass to be voiced. */
@@ -53,12 +56,14 @@ export class SpeechGate {
       if (this.recent.filter(Boolean).length >= ONSET) {
         this.speaking = true;
         this.quiet = 0;
+        this.voiced = 0;
         onFrame(f, "start", this.ring.slice());
       } else onFrame(f, null);
       return;
     }
     this.quiet = voiced ? 0 : this.quiet + 1;
-    if (this.quiet >= HANG) { this.speaking = false; this.recent = []; onFrame(f, "end"); return; }
+    if (voiced) this.voiced++;
+    if (this.quiet >= HANG || (this.voiced < SHORT && this.quiet >= SHORT_HANG)) { this.speaking = false; this.recent = []; onFrame(f, "end"); return; }
     onFrame(f, null);
   }
 
