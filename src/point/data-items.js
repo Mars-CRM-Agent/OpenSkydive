@@ -160,6 +160,7 @@ export function foldSpans(all) {
   return loose.length ? list.filter((it) => !loose.includes(it)).map((it) => (it === home ? { ...it, spans: [...(Array.isArray(it.spans) ? it.spans : []), ...loose.flatMap((q) => (inner(q).length === 1 ? [{ ...inner(q)[0], label: inner(q)[0].label ?? inner(q)[0].text ?? q.label ?? q.text }] : inner(q).length ? inner(q) : [q])).map(({ from, to, label, text }) => ({ from, to, label: label ?? text }))] } : it)) : list;
 }
 
+const PAIR = /(?:^|[^a-z])([a-z])\s*[-–—−~]\s*([a-z])\s*(?:图|圖|graph|diagram|plot|$)/i; // "v-t 图像"
 /** An item given as data in its one form: {item}, {problem}, or null when it is another kind of item. again: it went back once. */
 export function dataItem(raw, i = 0, { again = false, said = "" } = {}) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -168,6 +169,9 @@ export function dataItem(raw, i = 0, { again = false, said = "" } = {}) {
   // A "track" of [x, y] pairs with names for x and y is a graph: a ride was drawn as a row of its times (macOS, 2026-12-27).
   const pairs = key === "track" && !Array.isArray(raw.stops) && list(raw.points).length > 1 && list(raw.points).every((p) => Array.isArray(p) && num(p[0]) != null && num(p[1]) != null) && AXES.some((k) => raw[k] != null);
   if (pairs) return graph(raw, i);
+  // Named "v-t 图像" the pairs are that graph too; sent back, the ride came as a row of its times (macOS, 2026-12-27).
+  const two = key === "track" && !Array.isArray(raw.stops) && list(raw.points).length > 1 && list(raw.points).every((p) => Array.isArray(p) && num(p[0]) != null && num(p[1]) != null) && PAIR.exec(words(raw.name, raw.title, raw.label));
+  if (two) { const { name, title, label, unit, ...rest } = raw; return graph({ ...rest, xname: two[2], yname: two[1], ...(IS_TIME.test(unit ?? "") && /^t$/i.test(two[2]) && { xunit: unit }) }, i); }
   if (key === "graph" && Array.isArray(raw.stops) && !["points", "lines", "series", "curves", "data"].some((k) => raw[k] != null)) return track(raw, i, !again, said); // stops are a track's, whatever it is called
   const inner = raw[key] && typeof raw[key] === "object" && !Array.isArray(raw[key]) ? raw[key] : {};
   return key === "graph" ? graph({ ...raw, ...inner }, i) : track({ ...raw, ...inner }, i, !again, said);

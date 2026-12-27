@@ -152,3 +152,17 @@ test("a letter that goes to the brackets leaves the notes beside their own marks
   const lines = [{ tokens: [["B", 0, 0, 1, 1]] }], out = letterForCircles([...items, { type: "text", text: "B", x: 1, y: 1 }], lines, null, to);
   assert.equal(out[out.find((it) => it.beside != null).beside].type, "arrow");
 });
+
+test("one choice written and another ringed: both become the one the working ends with", () => {
+  const work = (end) => ({ type: "text", text: `h = 40 m\nΔh = 30 − 12 = 18 m\n${end}` }), both = [{ type: "text", text: "B", x: 420, y: 310 }, { type: "circle", text: "C.", x: 60, y: 440 }];
+  const got = (end, said = "") => choiceAnswers([...both, work(end)], PAGE, { ...same, said }).filter((it) => /^[A-H]\.?$/.test(it.text)).map((it) => it.text[0]);
+  assert.deepEqual([...new Set(got("答案是 18 m，选 B。"))], ["B"]);
+  assert.ok(got("选 B、C。").includes("C"), "two answers stay two");
+  assert.ok(got("答案是 18 m，选 B。", "圈出错误的选项").includes("C"), "a wrong choice asked for stays ringed");
+});
+
+test("pairs named v-t are that graph, and a name of one letter is a track", () => {
+  const points = [[0, 20], [0.5, 20], [4.5, 0]], g = dataItem({ type: "track", unit: "s", name: "v-t 图像", points }).item;
+  assert.deepEqual([g.type, g.xAxis.text, g.yAxis.name], ["graph", "t (s)", "v"]);
+  assert.notEqual(dataItem({ type: "track", name: "s", points }, 0, { again: true }).item?.type, "graph");
+});

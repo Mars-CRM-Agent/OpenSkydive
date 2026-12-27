@@ -170,6 +170,9 @@ test("an answer the working ends with is not written again beside the question, 
   assert.ok(!kept.items[2].merged, "it stands on a blank of its own");
   // What is left over beside a figure given as data (macOS, 2026-12-27).
   const words = [300, 330, 360].map((y) => ({ tokens: [["some words of the question", 40, y, 300, 20]] })), sp = { s: 1, ox: 0, oy: 0, nx: 1, ny: 1 }, set = (...more) => layOut([items[0], items[1], ...more], { look: l, sp, words, rules: [] });
+  const hours = (text, x, y, rules = []) => layOut([{ type: "text", text: "60 + 40 = 100 km/h\n300 / 100 = 3 h\n3小时后相遇" }, items[1], { type: "text", text, x, y }], { look: l, sp, words, rules }).items[2].merged;
+  assert.ok(hours("3小时", 60, 400) && !hours("5小时", 60, 400), "a result the working says, small under the question");
+  assert.ok(hours("(1) 受力示意图：", 1000, 150, [{ x0: 640, x1: 1580, y: 160 }]), "the figure's own heading on the frame of the answer area");
   assert.ok(set({ type: "arrow", from: [100, 420], to: [100, 290] }).items[2].merged, "an arrow with no words through the question");
   assert.ok(set({ type: "arrow", from: [100, 620], to: [108, 612] }).items[2].merged, "the head of an axis by itself");
   assert.ok(!set({ type: "arrow", from: [100, 420], to: [100, 290], snapped: true }).items[2].merged, "one that points at something stays");

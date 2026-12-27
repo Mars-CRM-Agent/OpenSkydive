@@ -75,10 +75,11 @@ function pairApart(items, t) {
 }
 
 const PLOT = /[画畫作绘繪][^。；;！？!?]{0,30}?(?:图像|圖像|图象|圖象|图线|圖線|曲线图|曲線圖|折线图|折線圖|[-–—]\s*[a-z]\s*[图圖])|\b(?:draw|sketch|plot)\b[^.!?]{0,40}\bgraph\b/i, WHEN = /^\s*(?:t\s*=\s*)?\d+(?:\.\d+)?\s*(?:s|秒|min|分钟|分鐘|h|小时|小時)?\s*$/i;
+const PACED = /^\s*(?:t\s*=\s*)?(\d+(?:\.\d+)?)\s*(?:s|秒|min|分钟|分鐘|h|小时|小時)\s*[(（,，:：]\s*[^()（）]*?\/\s*(?:s|h|min)²?\s*[)）]?\s*$/i; // "0.5s (20m/s)": the time and the speed then
 /** Why a level row of times alone goes back where the page asks for a graph, or "": it was the axis of the graph, and the run said done (macOS, 2026-12-27). */
 export function graphMissing(items, words) {
-  const data = Array.isArray(items) ? items.filter(isData) : [];
-  if (!data.length || !data.every((t) => t.type === "track" && t.dir === "right" && !t.spans?.length && t.stops.every((s) => WHEN.test(s.label || String(s.at)))) || !data.some((t) => /^\s*(?:t|时间|時間)\s*(?:$|[/(（])/.test(t.name ?? "") || t.stops.some((s) => /[a-z秒分时時]/i.test(s.label ?? "")))) return "";
+  const data = Array.isArray(items) ? items.filter(isData) : [], when = (s) => WHEN.test(s.label || String(s.at)) || Number(PACED.exec(s.label)?.[1] ?? NaN) === s.at;
+  if (!data.length || !data.every((t) => t.type === "track" && t.dir === "right" && !t.spans?.length && t.stops.every(when)) || !data.some((t) => /^\s*(?:t|时间|時間)\s*(?:$|[/(（])/.test(t.name ?? "") || t.stops.some((s) => /[a-z秒分时時]/i.test(s.label ?? "")))) return "";
   const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("");
   return PLOT.test(page) ? 'the page asks for a graph, and your track is only its axis of time: give one item {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...]} in the values of the two quantities instead of the track. Call mark_screen again with every item, the working too.' : "";
 }

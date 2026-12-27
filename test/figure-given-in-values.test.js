@@ -59,6 +59,8 @@ test("a level row of numbers named t is the axis of a graph", () => {
   const page = [{ tokens: [["画出 v-t 图像", 0, 0, 100, 20]] }];
   assert.match(graphMissing([track([[0, "0"], [4.5, "4.5"]], { name: "t/s" })], page), /only its axis of time/);
   assert.equal(graphMissing([track([[0, "0"], [4.5, "4.5"]], { name: "s/km" })], page), "");
+  assert.match(graphMissing([track([[0, "0s (20m/s)"], [0.5, "0.5s (20m/s)"], [4.5, "4.5s (0m/s)"]], { unit: "s" })], page), /only its axis of time/, "the time and the speed then");
+  assert.equal(graphMissing([track([[0, "0s (0m)"], [20, "2s (20m)"], [45, "3s (45m)"]], { unit: "m" })], page), "", "places with their times");
 });
 
 test("weight up and support down change names; one alone stays", () => {
