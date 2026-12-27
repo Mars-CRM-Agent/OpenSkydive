@@ -190,9 +190,9 @@
    "instruction": "Play 2048: press up, left, down, right five times.",
    "readback_criterion": "The local 2048 page counted at least 20 arrow keys (shown in its title).",
    "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
-   "clip": "game-2048-3192e552",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-3192e552.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/game-2048-3192e552.jpg",
+   "clip": "game-2048-7fe8aeab",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-7fe8aeab.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/game-2048-7fe8aeab.jpg",
    "duration_seconds": 187.4,
    "duration": "PT3M7S",
    "results": [
@@ -274,9 +274,9 @@
    "instruction": "In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.",
    "readback_criterion": "osd-compare/fish.html holds a real heading \"Fish facts\" and at least three list items, and a Safari tab shows that file.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
-   "clip": "html-page-7421ea63",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-7421ea63.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/html-page-7421ea63.jpg",
+   "clip": "html-page-c847c110",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-c847c110.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/html-page-c847c110.jpg",
    "duration_seconds": 187.4,
    "duration": "PT3M7S",
    "results": [
@@ -358,9 +358,9 @@
    "instruction": "Create a new Pages document and write a short letter to Alex inviting them to Friday's demo at 3 PM.",
    "readback_criterion": "A new Pages document names Alex, Friday and 3 on at least two lines.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pages-letter.html",
-   "clip": "pages-letter-1b10cf58",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-1b10cf58.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/pages-letter-1b10cf58.jpg",
+   "clip": "pages-letter-d62c076e",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-d62c076e.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/pages-letter-d62c076e.jpg",
    "duration_seconds": 188.7,
    "duration": "PT3M9S",
    "results": [
@@ -802,9 +802,9 @@
    "instruction": "Rename the five files in osd-compare/photos to trip-1 to trip-5, keeping their extensions.",
    "readback_criterion": "The folder holds exactly trip-1 … trip-5, each one of the original photos with its own extension.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-rename-files.html",
-   "clip": "rename-files-303a48d7",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-303a48d7.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/rename-files-303a48d7.jpg",
+   "clip": "rename-files-d1544959",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-d1544959.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/rename-files-d1544959.jpg",
    "duration_seconds": 187.4,
    "duration": "PT3M7S",
    "results": [
@@ -886,9 +886,9 @@
    "instruction": "Copy the table from sales.pdf into a new Numbers sheet.",
    "readback_criterion": "An open Numbers table holds the same 12 values as the PDF's 4 × 3 table.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
-   "clip": "pdf-to-sheet-4a4ff1b8",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-4a4ff1b8.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/pdf-to-sheet-4a4ff1b8.jpg",
+   "clip": "pdf-to-sheet-73c238d7",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-73c238d7.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/pdf-to-sheet-73c238d7.jpg",
    "duration_seconds": 187.4,
    "duration": "PT3M7S",
    "results": [
@@ -970,9 +970,9 @@
    "instruction": "Add a reminder 'Call the dentist' for tomorrow at 9 AM.",
    "readback_criterion": "Reminders has an open \"Call the dentist\" due tomorrow at 09:00.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-reminder.html",
-   "clip": "reminder-73d82c34",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-73d82c34.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/reminder-73d82c34.jpg",
+   "clip": "reminder-0da427cd",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-0da427cd.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/reminder-0da427cd.jpg",
    "duration_seconds": 192.9,
    "duration": "PT3M13S",
    "results": [
@@ -1173,7 +1173,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-3192e552.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-7fe8aeab.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
    "round": 11,
    "recorded_at": "2026-12-26T09:32:29.782Z"
@@ -1205,7 +1205,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-3192e552.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-7fe8aeab.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
    "round": 2,
    "recorded_at": "2026-12-25T21:12:17.294Z"
@@ -1237,7 +1237,7 @@
    "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-3192e552.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-7fe8aeab.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
    "round": 5,
    "recorded_at": "2026-12-26T13:21:38.244Z"
@@ -1269,7 +1269,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-7421ea63.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-c847c110.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
    "round": 11,
    "recorded_at": "2026-12-26T09:35:20.830Z"
@@ -1301,7 +1301,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-7421ea63.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-c847c110.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
    "round": 2,
    "recorded_at": "2026-12-25T17:10:29.544Z"
@@ -1333,7 +1333,7 @@
    "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-7421ea63.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-c847c110.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
    "round": 5,
    "recorded_at": "2026-12-26T13:27:35.773Z"
@@ -1365,7 +1365,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-1b10cf58.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-d62c076e.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pages-letter.html",
    "round": 11,
    "recorded_at": "2026-12-26T11:38:47.267Z"
@@ -1397,7 +1397,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-1b10cf58.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-d62c076e.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pages-letter.html",
    "round": 2,
    "recorded_at": "2026-12-25T21:13:18.502Z"
@@ -1429,7 +1429,7 @@
    "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-1b10cf58.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-d62c076e.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pages-letter.html",
    "round": 5,
    "recorded_at": "2026-12-26T13:35:40.297Z"
@@ -1814,7 +1814,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-303a48d7.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-d1544959.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-rename-files.html",
    "round": 11,
    "recorded_at": "2026-12-26T06:13:55.455Z"
@@ -1846,7 +1846,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-303a48d7.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-d1544959.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-rename-files.html",
    "round": 2,
    "recorded_at": "2026-12-25T21:54:32.467Z"
@@ -1878,7 +1878,7 @@
    "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-303a48d7.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-d1544959.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-rename-files.html",
    "round": 5,
    "recorded_at": "2026-12-26T16:24:37.184Z"
@@ -1910,7 +1910,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-4a4ff1b8.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-73c238d7.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
    "round": 11,
    "recorded_at": "2026-12-26T04:23:40.823Z"
@@ -1942,7 +1942,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-4a4ff1b8.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-73c238d7.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
    "round": 2,
    "recorded_at": "2026-12-25T07:29:10.821Z"
@@ -1974,7 +1974,7 @@
    "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-4a4ff1b8.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-73c238d7.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
    "round": 5,
    "recorded_at": "2026-12-26T16:32:43.096Z"
@@ -2006,7 +2006,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-73d82c34.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-0da427cd.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-reminder.html",
    "round": 11,
    "recorded_at": "2026-12-26T07:30:42.240Z"
@@ -2038,7 +2038,7 @@
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-73d82c34.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-0da427cd.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-reminder.html",
    "round": 2,
    "recorded_at": "2026-12-25T21:55:49.763Z"
@@ -2070,7 +2070,7 @@
    "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-73d82c34.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-0da427cd.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-reminder.html",
    "round": 5,
    "recorded_at": "2026-12-26T16:38:54.671Z"
