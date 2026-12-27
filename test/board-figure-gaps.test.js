@@ -217,3 +217,9 @@ test("a figure drawn by hand without the working asked for goes back, and does n
   await draw([...hand, ...names], { state });
   assert.ok(state.last.left.some((n) => /^still not right: .*the working too/.test(n)), state.last.left.join());
 });
+
+test("on a wide screen the writing keeps to the page's own large print", () => {
+  const line = (t, y) => ({ tokens: [[t, 40, y, 600, 40]] }), words = [line("a question in large print", 300), line("and its second line", 360)], look = (width) => ({ dpi: 1, display: { x: 0, y: 0, width, height: width * 0.5625 }, image: { width: 1600, height: 900 } });
+  assert.ok(printSize(words, look(2560)) > 42 && printSize(words, look(2560)) < 50);
+  assert.ok(Math.abs(printSize(words, look(1470)) - 40 * 0.78 * 1470 / 1600) < 0.01);
+});
