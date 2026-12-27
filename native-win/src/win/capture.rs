@@ -143,3 +143,14 @@ pub fn capture(gpu: Option<&Gpu>, hwnd: HWND) -> Result<Captured, OpError> {
     let blank = image.looks_blank();
     Ok(Captured { image, frame, method, blank })
 }
+
+/// Full primary-screen capture (read-only), used when the target app is elevated under UIPI so
+/// observing the screen still shows what the user sees without elevating the helper.
+pub fn capture_primary_screen() -> Result<Captured, OpError> {
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
+    let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    let frame = RECT { left: 0, top: 0, right: w, bottom: h };
+    let image = printwin::capture_screen(frame)?;
+    let blank = image.looks_blank();
+    Ok(Captured { image, frame, method: "screen", blank })
+}
