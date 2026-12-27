@@ -80,8 +80,8 @@ export class AgentRun {
   start(after) {
     const resume = (e) => (steeredOut(this, e) ? this.turns().catch(resume) : Promise.reject(e)); // a steer is never the run's error
     this.done = (async () => { if (after) await after.catch(() => {}); return this.loop(); })().catch(resume)
-      // A hosted live session refused for its plan (realtime.js closeError) ends like any task without a plan.
-      .catch((e) => { if (e.code === "no_plan" || e.code === "free_used") this.code = e.code; return this.finish(false, e.code === "free_used" ? e.message : `Error: ${e.message}`, "error", e.message); })
+      // A Stop aborts what is in flight (the answer's check too): stopped, not an error. A live session refused for its plan (realtime.js closeError) ends like any task without a plan.
+      .catch((e) => { if (this.stopped) return this.finish(false, "Stopped.", "stopped"); if (e.code === "no_plan" || e.code === "free_used") this.code = e.code; return this.finish(false, e.code === "free_used" ? e.message : `Error: ${e.message}`, "error", e.message); })
       .then(async (r) => { await this.settled; return r; }); // the final event, with the server's receipts, is out
     return this.done;
   }
@@ -157,8 +157,8 @@ export class AgentRun {
         if (end) return end;
         continue; // steered while wrapping up: the steer starts a fresh budget
       }
-      this.ctl = new AbortController();
-      const signal = this.ctl.signal;
+      this.ctl = new AbortController(); const signal = this.ctl.signal;
+      if (this.stopped) return this.finish(false, "Stopped.", "stopped"); // a Stop during the awaits above (creditCap reads receipts) aborted the last turn's spent controller
       if (turn > 1) this.status("planning", `turn ${turn}`);
       const execs = [];
       // Calls on one app run in order (a steer cancels the ones still waiting); calls on different

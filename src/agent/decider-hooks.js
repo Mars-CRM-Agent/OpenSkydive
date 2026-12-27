@@ -11,6 +11,8 @@ export function installDeciderHooks(runs) {
   // OPENSKYDIVE_NO_APP_LINKS=1: a test service beside a running app logs the page instead of bringing that app's Settings forward.
   runs.openSettings = (pane) => (process.env.OPENSKYDIVE_NO_APP_LINKS === "1" ? Promise.resolve(runs.rt.log?.(`settings: would open pane ${pane}`)) : openSettings(pane));
   runs.saveAgent = (patch) => saveAgentSettings(runs.rt, patch);
+  // "Use the hosted model" turned on, or a fresh sign-in (account/index.js), releases the command bar's pin.
+  if (runs.rt?.account) runs.rt.account.onHostedOn = () => saveAgentSettings(runs.rt, { plannerPinned: false });
   setDeciderControl((req, zh) => applyDecider(runs, req, zh));
 }
 

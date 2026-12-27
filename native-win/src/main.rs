@@ -9,12 +9,14 @@ mod appname;
 mod axfmt;
 mod binding;
 mod cover;
+mod elevated;
 mod error;
 mod instance;
 mod lanes;
 mod ocrtext;
 mod proto;
 mod raster;
+mod winlist;
 
 #[cfg(windows)]
 mod input;

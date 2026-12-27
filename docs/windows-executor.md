@@ -39,7 +39,10 @@ toolchain is plain `cargo`, and every API above is reachable from `windows`. The
    (an SSH session, a service in session 0) sees no windows; it answers `permission: no-desktop` to every op.
 4. Integrity: the helper runs at the user's normal (medium) integrity, never elevated. Windows blocks input and some
    UIA calls into elevated windows (UIPI); for those it answers `permission: elevated (<image>)`. Tests must run at
-   normal integrity too, or they hide failures users would hit.
+   normal integrity too, or they hide failures users would hit. `frame` still pictures such a window, for `observe`
+   and a live session: that window alone, from `Windows.Graphics.Capture`, never the screen, so no window over it or
+   beside it is in the picture. A password manager, a minimized window, or one that cannot be told, measured or
+   captured gets the same `permission: elevated` answer and no picture (`native-win/src/elevated.rs`).
 5. No permission grants exist on Windows (no TCC). `openskydive doctor` reports helper found, helper answers, desktop
    session interactive, integrity level, whether the display is awake, and a probe (`ax` and `hash` of Explorer's
    taskbar or an open window). The helper's `health` reply carries `display` (`on`, `off`, `dimmed`, `unknown`,
