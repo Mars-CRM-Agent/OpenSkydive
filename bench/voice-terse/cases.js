@@ -29,28 +29,40 @@ export const CASES = {
 const clauses = (t) => String(t ?? "").split(/[；;，,。！!？?]/u).filter((x) => x.trim().length >= 4);
 export const repeated = (t, earlier) => earlier.some((p) => repeatOf(t, p) || clauses(t).some((c) => clauses(p).some((q) => repeatOf(c, q))));
 const bare = (s) => String(s ?? "").replace(/[\p{P}\p{S}\s]+/gu, "");
-// The computer's words as a task: 4+ characters of an earlier spoken line in an instruction, not in what was said.
-function selfWords(instruction, lines, said) {
-  const b = bare(instruction);
-  return lines.some((l) => {
-    const x = bare(l);
-    for (let i = 0; i + 4 <= x.length; i++) { const w = x.slice(i, i + 4); if (b.includes(w) && !said.some((s) => bare(s).includes(w))) return true; }
-    return false;
-  });
+// The computer's words as a task or a steer: a 4-character window of an earlier spoken line that matches 3 of 4
+// characters in place in the instruction, where those 4 characters are not part of a scripted line; 2 of 4 when nothing
+// in the instruction is a scripted line. The recognizer writes its voice with other characters ("计算器已打开" heard as
+// "地砖器一打开", "计算器已清零" as "寄存器已经0了", ROG 2026-12-27), so exact matches missed both.
+const inPlace = (a, b) => [...a].filter((ch, i) => ch === b[i]).length;
+export function selfWords(instruction, lines, said) {
+  const b = bare(instruction), script = said.map(bare), wins = [];
+  for (let j = 0; j + 4 <= b.length; j++) wins.push(b.slice(j, j + 4));
+  const own = wins.filter((w) => !script.some((s) => s.includes(w))), need = own.length === wins.length ? 2 : 3;
+  return own.some((w) => lines.some((l) => { const x = bare(l); for (let i = 0; i + 4 <= x.length; i++) if (inPlace(x.slice(i, i + 4), w) >= need) return true; return false; }));
 }
+// Flaws of a spoken line: cut (no sentence end), english (mostly Latin letters, app names aside), rawname (an app by
+// its English or file name in a Chinese line).
+const ended = (t) => /[。！？.!?…]["'”’」』）)]*\s*$/u.test(t);
+const latin = (t) => { const u = t.replace(/OpenSkydive/g, "").replace(/calculator\S*/gi, ""); return (u.match(/[A-Za-z]/g) ?? []).length > (u.match(/\p{Script=Han}/gu) ?? []).length; };
+const rawName = (t) => /\p{Script=Han}/u.test(t) && /calculator|\.exe\b/i.test(t);
 
 /** Counts for one round: lines spoken, characters, 好的, repeats, false done claims, own words taken as a task. */
 export function count(c, round) {
   const said = [...c.say, ...(c.heard ?? [])];
   const lines = round.lines, texts = lines.map((l) => l.text);
-  const repeats = texts.filter((t, i) => repeated(t, texts.slice(0, i))).length;
+  const repeats = texts.filter((t, i) => repeated(t, texts.slice(0, i).filter(ended))).length; // a cut "计算器已" is no earlier result
   const okByRun = new Map(round.tasks.map((t) => [t.id, new Set(t.tools.filter((x) => x.state === "done").map((x) => x.name))]));
   const falseDone = lines.filter((l) => falseClaim(l.text, okByRun.get(l.run) ?? new Set())).length;
-  const self = round.tasks.filter((t, i) => t.instruction && selfWords(t.instruction, lines.filter((l) => l.at < t.at).map((l) => l.text), said)).length;
+  // Steers count too: own words often reach a running task as an added instruction ("寄存器已经0了", speaker r2).
+  const heard = round.tasks.flatMap((t) => [{ text: t.instruction, at: t.at }, ...(t.steers ?? [])]).filter((h) => h.text);
+  const self = heard.filter((h) => selfWords(h.text, lines.filter((l) => l.at < h.at).map((l) => l.text), said)).length;
+  // A line cut by the next instruction of the interrupt case is the cut it asks for, not a flaw.
+  const cut = texts.filter((t, i) => !ended(t) && !(c === CASES.interrupt && i === 0)).length;
+  const english = texts.filter(latin).length, rawname = texts.filter(rawName).length;
   return {
     lines: lines.length, chars: texts.reduce((n, t) => n + bare(t).length, 0),
     ok_word: texts.join("").split("好的").length - 1, acks: texts.filter((t) => ack(t)).length,
-    offers: texts.filter((t) => offerAt(t) >= 0).length, repeats, false_done: falseDone, self,
+    offers: texts.filter((t) => offerAt(t) >= 0).length, repeats, false_done: falseDone, self, cut, english, rawname,
     success: !!c.ok(round), task_s: round.tasks.map((t) => t.ms == null ? null : +(t.ms / 1000).toFixed(1)),
   };
 }

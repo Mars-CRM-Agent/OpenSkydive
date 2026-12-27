@@ -34,6 +34,7 @@ import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE, spokenBase } from "./voiceout.js";
 import { speechConfig, paceNote } from "./voiceconf.js";
 import { CLOCK_NOTE } from "./frame-clock.js";
+import { LiveTail } from "./live-tail.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
@@ -59,6 +60,7 @@ export class RealtimeBrain {
     this.onLive = null; // every Live message, for the voice route (input transcription)
     this.onCancel = null; // Live cancelled the calls whose steps are running (the user spoke)
     this.onVoice = null; // every Live message, for the spoken feedback (voiceout.js)
+    this.tail = new LiveTail((v) => this.take(v), { log: (line) => this.onTrace?.(line) }); // a spoken answer's last words (live-tail.js)
   }
 
   // Microphone audio (base64 PCM16, 16 kHz mono) into the open session; false while there is none.
@@ -71,7 +73,9 @@ export class RealtimeBrain {
   // A Live message: cancelled calls are noted, and one that no turn waits for is kept for the next turn. The
   // backlog starts with something said or done: the bare turnComplete that follows a toolCall belongs to the
   // turn that call ended, and would end the next turn empty.
-  receive(v) {
+  receive(v) { this.tail.push(v); }
+
+  take(v) {
     this.addUsage(v.usageMetadata);
     this.onVoice?.(v);
     this.onLive?.(v);
@@ -136,6 +140,7 @@ export class RealtimeBrain {
     this.ws = ws;
     this.frameAt = null; // frames of an earlier session are not in this one
     this.backlog = [];
+    this.tail.reset();
     this.cancelled.clear();
     this.sent = messages.findIndex((m) => m.role !== "system");
   }
@@ -212,7 +217,9 @@ export class RealtimeBrain {
       };
       const end = (v, e) => { clearTimeout(idle); this.handlers = null; signal?.removeEventListener("abort", abort); e ? fail(e) : ok(v); };
       arm();
-      const abort = () => { this.ws?.close(); this.ws = null; end(null, signal.reason); };
+      // A steer or Stop ends the generation in flight: the voice is told, as Live tells an interruption, so the next
+      // answer speaks as a new generation instead of going on under one the user already talked over (voicegate.js).
+      const abort = () => { this.tail.release(); this.onVoice?.({ serverContent: { interrupted: true } }); this.ws?.close(); this.ws = null; end(null, signal.reason); };
       signal?.addEventListener("abort", abort, { once: true });
       this.handlers = (v) => {
         if (v.closed) return end(null, closeError(this.name, v.closed));
@@ -242,7 +249,7 @@ export class RealtimeBrain {
   }
 
   // Ends the session; also one still being set up, which closes itself when setup completes.
-  close() { this.closed = true; this.onLive = this.onCancel = this.onVoice = null; this.ws?.close(); this.ws = null; }
+  close() { this.tail.release(); this.closed = true; this.onLive = this.onCancel = this.onVoice = null; this.ws?.close(); this.ws = null; }
 }
 
 // Close codes that end a session but not the task (turn).
