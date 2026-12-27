@@ -42,12 +42,13 @@ export async function checkIntent(runs, text, options = {}) {
   // "切到 Orca" and nothing else: the program does it and opens no live session (direct.js), so there is nothing to gate.
   if (judged && isDirect(runs, text)) { runs.gateAhead?.settle(text); rt.log?.("agent intent instruction by an app's name 0ms"); return { instruction: true, reason: "it only names an app to open or show", by: "app" }; }
   // "打开飞猪旅行" with no such app here: the judge decides it (direct.js hands it to the planner), not the wording.
-  const held = runs.heldTake.pending(), quick = (held && continues(text)) || unknownApp(runs, text, judged) ? null : quickVerdict(text, options);
-  if (quick) { if (held) runs.heldTake.take(); runs.gateAhead?.settle(text); rt.log?.("agent intent instruction by local 0ms (a whole request)"); return quick; }
+  const pending = runs.heldTake.pending(), quick = (pending && continues(text)) || unknownApp(runs, text, judged) ? null : quickVerdict(text, options);
+  if (quick) { if (pending) runs.heldTake.take(); runs.gateAhead?.settle(text); rt.log?.("agent intent instruction by local 0ms (a whole request)"); return quick; }
   if (options.ptt && !brain) return { instruction: true, reason: "push-to-talk is meant for the agent", by: "ptt" }; // nothing to rewrite with
   const running = busy ? (a.said ?? [a.instruction]).join(" / ") : null;
   const lastAnswer = a?.result?.text ?? runs.memory.load().at(-1)?.answer ?? null;
   const t0 = Date.now();
+  const held = runs.heldTake.held, heldMs = held ? Date.now() - held.at : null;
   const before = runs.heldTake.take();
   const context = { running, lastAnswer, before };
   const ahead = judged ? await runs.gateAhead?.take(text, before) : (runs.gateAhead?.settle(text), null); // gate-ahead.js
@@ -56,7 +57,7 @@ export async function checkIntent(runs, text, options = {}) {
     : await classifyIntent(brain, text, context, options).then((v) => (early ? { ...v, instruction: true } : v));
   if (!verdict.instruction && verdict.by === "model") runs.heldTake.hold(text);
   const how = verdict.gate?.model ? ` (live gate ${verdict.gate.model}, ${verdict.gate.tries} ${verdict.gate.tries > 1 ? "tries" : "try"}${verdict.ahead ? `, asked ahead ${verdict.gate.ms}ms` : ""})${callTime(verdict.gate.time)}` : "";
-  rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
+  rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${before ? ` (after a held take ${heldMs}ms old)` : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
   const { gate: _g, ahead: _a, ...out } = verdict;
   return out;
 }
