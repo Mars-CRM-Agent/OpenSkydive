@@ -18,7 +18,7 @@ export function openAmountStep(gate, c) {
   const now = gate.now();
   clearTimeout(c.timer); // the step has its own 10 s
   c.step = { at: now, until: now + gate.stepMs, takes: [] };
-  c.step.timer = setTimeout(() => gate.settle(c.id, false, "timeout"), gate.stepMs);
+  c.step.timer = setTimeout(() => gate.settle(c.id, false, "no amount"), gate.stepMs);
   c.step.timer.unref?.();
   gate.log(`consent: amount step opened (${c.event.amount ? "amount read" : "amount unclear: click only"})`);
   gate.cast(stepEvent(gate, c));

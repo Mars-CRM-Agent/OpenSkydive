@@ -85,7 +85,7 @@ test("the amount must be said on its own: other speech just before it does not c
 
 test("no answer in the step cancels unpaid", async () => {
   const { answer } = await stepOpen(INFO, { stepMs: 30 });
-  assert.deepEqual(await answer, { allowed: false, reason: "timeout" });
+  assert.deepEqual(await answer, { allowed: false, reason: "no amount" });
 });
 
 test("a click on Pay in the step pays; an amount the page does not show can only be clicked", async () => {
@@ -125,4 +125,10 @@ test("an app that connects during the step sees the step", async () => {
   gate.connect((e) => late.push(e));
   assert.deepEqual(late.map((e) => e.type), ["consent", "consent_step"]);
   gate.settle(id, false, "test over");
+});
+
+test("the step's end says why nothing was paid", async () => {
+  const { declinedText } = await import("../src/consent/phrase.js");
+  assert.equal(declinedText("no amount", "zh-Hans"), "没有付款：10 秒内没有说出或点击确认金额，任务已停下。");
+  assert.match(declinedText("no amount", "en"), /not confirmed within 10 seconds/);
 });
