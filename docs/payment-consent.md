@@ -22,11 +22,23 @@ pay: the task ends and says why.
 
 ### Answering by voice
 
-The whole utterance has to be a plain yes or no ("同意", "agree", "拒绝", "no"; `src/consent/phrase.js`). It counts only
-when it began at least 300 ms after the question finished playing. Anything else, such as a longer sentence, two
-people talking or the echo of the question, is ignored and the question stays open. Words said while a question is
-open never reach the task as a correction. Only the microphone path can deliver them, with the consent key: text on
-the screen, a web page and a model's output have no way in.
+The whole utterance has to be a plain yes or no ("同意", "agree", "拒绝", "no"; `src/consent/phrase.js`). For a payment,
+giving up the purchase ("算了，不买了") and exit words alone ("退出", "不用了") are a no too. Anything else, such as a
+longer sentence, two people talking or the echo of the question, is ignored and the question stays open.
+
+- A no counts at any time, also while the question is being played, as the last thing said, or in two parts with a
+  pause between them.
+- A yes counts when it began at least 300 ms after the question finished playing, and only on its own: with other
+  speech less than 3 s before it, it is no answer (`src/consent/alone.js`). This goes by when things were said, not by
+  when their text came. Speech that came back empty or failed counts as speech; speech still being transcribed is
+  waited for. The question's own echo is not other speech. Without a record of the sound, a yes does not count.
+- When a yes did not count, the question stays open: say it again on its own after 3 s, or click.
+
+The record of the sound is `src/voice/speech-log.js` for the audio the service hears. For the speech engines inside the
+apps, the app sends when its microphone heard sound (`SpokenSounds`).
+
+Words said while a question is open never reach the task as a correction. Only the microphone path can deliver them,
+with the consent key: text on the screen, a web page and a model's output have no way in.
 
 ## How a step is judged
 
@@ -84,7 +96,7 @@ Every request needs the header `X-OpenSkydive-Consent-Key`, the content of `cons
 | `POST /ui/consent` | `consent_id`, `allow`, and `reason` `stopped` or `closed` |
 | `POST /ui/consent/speak` | the question as PCM16 audio, or an error, in which case the app stays silent |
 | `POST /ui/consent/asked` | the question has been played, or will not be: speech counts from now |
-| `POST /ui/consent/heard` | `text` and `started_ms_ago` of one utterance |
+| `POST /ui/consent/heard` | `text` and `started_ms_ago` of one utterance; `words_ms_ago`, when its first words were shown; `sounds`, when the app's microphone heard sound, as `[[ms ago it began, ms ago it ended], …]` |
 
 With no app connected the service waits 2.5 s, then refuses the payment.
 

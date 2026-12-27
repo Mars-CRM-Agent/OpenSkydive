@@ -18,6 +18,7 @@ public sealed partial class HudView
 
     public void Refresh()
     {
+        if (model.IsListening && typingStack.Visibility == Visibility.Visible && inputBox.FocusState != FocusState.Unfocused) actionBtn.Focus(FocusState.Pointer); // keep Esc
         typingStack.Visibility = model.IsListening ? Visibility.Collapsed : Visibility.Visible;
         listeningRow.Visibility = model.IsListening ? Visibility.Visible : Visibility.Collapsed;
         levelMeter.Visibility = model.IsListening ? Visibility.Visible : Visibility.Collapsed;

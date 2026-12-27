@@ -11,7 +11,7 @@
 // calls with their results and its answer join the thread log (carry.js), and the task sent to the
 // agent carries the thread's memory when the agent may not have it (channel.js taskFor).
 import { withContext } from "./thread.js"; import { serviceDecider } from "./agent-decider.js";
-import { FREE_USED_TEXT } from "../account/free.js";
+import { noDecider } from "./no-agent.js";
 import { logCall } from "./carry.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { openWeb, webTarget } from "./weblink.js";
@@ -72,23 +72,12 @@ export class DelegateRun {
     return go().then(() => this.settled, (e) => this.finish(false, `Error: ${e.message}`, "error"));
   }
 
-  // Nothing can decide the task: no MCP agent and no usable planner model. Signed out, the planner is the
-  // hosted default (planner-pick.js), so the user is asked to sign in, or to add their own model; the final
-  // event carries code "no_model" so the apps show it in their own language with a Sign in button (issue #10).
+  // Nothing can decide the task: no MCP agent and no usable planner model. The final event's code names the
+  // cause (no-agent.js) so the apps say it in their own language (issues #10, #332).
   noAgent() {
-    if (!this.rt.account?.token) {
-      // The free credits were had and spent (account/free.js): say so, and that signing in brings the trial.
-      if (this.rt.account?.free?.credits?.()) { this.code = "free_used"; return this.finish(false, FREE_USED_TEXT, "error"); }
-      this.code = "no_model";
-      return this.finish(false, "Sign in to use the default model, Mars-2.0 Flare: new accounts get free credits. Or add your own model under Settings > Model.", "error");
-    }
-    // Signed in without a running trial or plan: the hosted model is not there to decide (docs/account.md).
-    if (this.rt.account.hostedGap?.() === "no_plan") {
-      this.code = "no_plan";
-      return this.finish(false, "Your account has no active plan, so the hosted model is off. Choose a plan under Settings > Account, or add a model under Settings > Model.", "error");
-    }
-    this.code = "no_agent";
-    return this.finish(false, "No agent is connected to the command bar. Connect one over MCP (for Claude Code: `openskydive claude`; other agents: docs/clients), or pick a planner model in the Agent menu.", "error");
+    const { code, text } = noDecider(this.rt, this.hub.runs);
+    this.code = code;
+    return this.finish(false, text, "error");
   }
 
   // Take the thread (the previous run on it has settled) and log the instruction. Returns whether

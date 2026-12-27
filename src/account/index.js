@@ -82,6 +82,7 @@ export class Account {
 
   setUseHosted(enabled) {
     this.store.update({ use_hosted: !!enabled });
+    if (enabled) this.onHostedOn?.(); // a model pinned in the command bar would still plan over it
     return this.status();
   }
 
@@ -132,6 +133,7 @@ export class Account {
     // A fresh sign-in plans on the hosted model again, whatever was picked while signed out.
     this.store.save({ ...this.store.load(), token: r.token, account: r.account ?? null, memory_sent: [], use_hosted: undefined });
     this.applyProvider();
+    this.onHostedOn?.();
     this.usage?.signedIn?.(); // install-path events held while signed out, then the sign-in (docs/usage-log.md)
     this.log(`account: signed in as ${r.account?.email ?? "?"} (plan ${r.account?.plan ?? "none"})`);
     return this.status();

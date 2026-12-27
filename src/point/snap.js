@@ -6,14 +6,15 @@
 // - an underline with text goes under that text, one stroke per printed line it spans; without text, it goes under
 //   the printed line it was drawn on, from the first to the last word it covers.
 // Items on axes, and circles far from any word, keep their coordinates.
-import { emptyBrackets, gridBrackets } from "./snap-bracket.js";
+import { simplified } from "./hant.js";
+import { bracketSpot } from "./snap-bracket.js";
 import { figureCorners, namesCorner } from "./figure-letters.js";
 import { findLoose } from "./snap-loose.js";
 import { findApprox, mergeUnderlines, rowBoxes, wholeSentence } from "./snap-sentence.js";
 import { missingChoice } from "./snap-option.js";
 
 const fin = Number.isFinite;
-const norm = (s) => String(s ?? "").toLowerCase().normalize("NFKC").replace(/[\s.,;:!?'"“”‘’()（）、，。：；！？·]/g, "");
+const norm = (s) => simplified(s).toLowerCase().normalize("NFKC").replace(/[\s.,;:!?'"“”‘’()（）、，。：；！？·]/g, "");
 const box = (ts) => {
   const x0 = Math.min(...ts.map((t) => t[1])), y0 = Math.min(...ts.map((t) => t[2]));
   return { x: x0, y: y0, w: Math.max(...ts.map((t) => t[1] + t[3])) - x0, h: Math.max(...ts.map((t) => t[2] + t[4])) - y0 };
@@ -168,7 +169,9 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       let parts = null;
       if (it.text) {
         const hits = findText(lines, it.text);
-        const pick = !drawn ? hits[0] : hits.sort((a, b) => Math.abs(box(a.lines[0]).y - y) - Math.abs(box(b.lines[0]).y - y))[0];
+        // The drawn line is under its words: of several places that print them, the one whose foot and start are nearest.
+        const off = (h) => { const b = box(h.lines[0]); return Math.abs(b.y + b.h - y) + 0.3 * Math.abs(b.x - Math.min(fx, tx)); };
+        const pick = !drawn ? hits[0] : hits.sort((a, b) => off(a) - off(b))[0];
         // The whole sentence it starts, one stroke per printed row (snap-sentence.js).
         const flat = pick && flatOf(pick.lines.flat()), range = flat && wholeSentence(flat, pick.lines, it.text);
         if (range) { parts = rowBoxes(flat, range); spans.push({ i: out.length, range }); } else if (pick) parts = pick.lines.map(box);
@@ -202,7 +205,7 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       const bx = fromItem(it.x) + size * 0.3, by = fromItemY(it.y) + size * 0.6, reach = Math.max(160, size * 8);
       // The brackets the words give, then their own ink: the words' line is as tall as a stacked fraction on it, so a
       // letter sized and centred from it came out large and on ")" (Mac m23, 2026-12-25).
-      const ob = emptyBrackets(lines, bx, by, reach), gb = gridBrackets(grid, ob?.x ?? bx, ob?.y ?? by, ob ? Math.max(40, ob.h * 1.5) : reach);
+      const { ob, gb } = bracketSpot(lines, grid, bx, by, reach);
       const at = gb ?? ob;
       if (at) {
         // As tall as the brackets and no wider than the gap between them (a capital is about 0.65 of its size wide).

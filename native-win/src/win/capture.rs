@@ -143,3 +143,16 @@ pub fn capture(gpu: Option<&Gpu>, hwnd: HWND) -> Result<Captured, OpError> {
     let blank = image.looks_blank();
     Ok(Captured { image, frame, method, blank })
 }
+
+/// The picture of an elevated window (`permission: elevated`): that window alone, from Windows.Graphics.Capture, so
+/// nothing over it or beside it is in the picture. No PrintWindow, which such a window refuses, and never the screen.
+pub fn capture_window_only(gpu: Option<&Gpu>, hwnd: HWND) -> Result<Captured, OpError> {
+    let g = gpu.ok_or_else(|| OpError::Failed("no GPU device".into()))?;
+    let (frame, wr) = (geom::frame_rect(hwnd), geom::window_rect(hwnd));
+    let image = crop_to_frame(g.wgc(hwnd)?, frame, wr);
+    if image.width == 0 || image.height == 0 {
+        return Err(OpError::Failed("the capture is empty".into()));
+    }
+    let blank = image.looks_blank();
+    Ok(Captured { image, frame, method: "wgc", blank })
+}
