@@ -9,6 +9,19 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.61](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.61) - 2026-12-27
+
+### What's New
+
+- **Asks before it pays, deletes or posts.** Before a payment, a deletion, a public post or a message whose recipient or wording you did not spell out, OpenSkydive stops and asks in the command bar. Answer with Agree or Decline, by click or by voice; Stop, Esc or no answer within 60 seconds counts as Decline. macOS and Windows.
+- **Onboarding:** try your first task in your own app, by typing or by voice. The permissions step points out Accessibility, the one most often missed, and its buttons stay readable over the glow.
+- **Diagnostics:** Copy Diagnostic ID and Send Diagnostic Logs in the menu bar (macOS) and tray (Windows). A failed send now says why in plain words.
+- **Screen marks:** boxes, rings, lines, arrows and notes land on the words or thing you named, in the kind you asked for, with notes placed by their mark and in your own words.
+- **Live video:** without a key, OpenSkydive opens Settings › Model instead of failing each task. Windows sends frames the service can read, and answers state the result once.
+- **macOS:** windows waiting in the Stage Manager strip can be found and used.
+- **Windows:** a failed, cancelled or interrupted upgrade leaves your existing install working. Doubao's Save stays off until a key is entered and says so when Windows refuses to store the key. Screen captures are faster.
+- Many smaller fixes to typing, voice and browser control.
+
 ## [v0.1.60](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.60) - 2026-12-26
 
 ### Fixed
