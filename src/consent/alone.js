@@ -42,11 +42,16 @@ export function judgeYes({ text, kind, log, sounds, earlier = [], wordsAt = null
   const count = Math.max(1, clauses(mine ? mine.text : text).length); // "同意。同意。" is two sounds
   let first = Math.max(0, upTo.length - count);
   if (!mine && wordsAt != null && upTo[first].from > wordsAt + WORDS_SLACK_MS) return { verdict: "blocked", why: "more was said after it" };
+  // By the record of the sound, not by when its words came: a yes that began before the question finished is no answer.
+  if (question.askedAt != null && upTo[first].from < question.askedAt) return { verdict: "blocked", why: "said before the question ended" };
 
-  const own = (s) => { // the question itself, heard back through the speaker
-    if (question.playedFrom == null || s.from < question.playedFrom || s.from >= question.askedAt || s.to > question.askedAt + ECHO_TAIL_MS) return false;
+  // The question itself, heard back through the speaker, only when its words show it: they must carry the question's
+  // own content (an amount, a payee), not only an answer. Sound with no words is other speech.
+  const own = (s) => {
+    if (question.playedFrom == null || s.from < question.playedFrom || s.from >= question.askedAt) return false;
     const heard = burstOf(s)?.text;
-    return !heard || isEcho(heard, [question.text]);
+    if (!heard) return false;
+    return s.to <= question.askedAt + ECHO_TAIL_MS && spokenAnswer(heard, kind) === null && isEcho(heard, [question.text]);
   };
   const chain = new Set(mine ? [mine] : []); // the dictations said without a pause of LONE_MS, latest first
   let blocked = false;

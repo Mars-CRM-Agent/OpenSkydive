@@ -25,7 +25,7 @@ async function play(script, { lag = 1200, mars = true, spoken = false } = {}) {
   const answer = gate.ask(INFO);
   await wait(1);
   const id = gate.current.id;
-  if (spoken) gate.played(id); else { gate.asked(id); now += 1000; }
+  if (spoken === true) gate.played(id); else if (!spoken) { gate.asked(id); now += 1000; } // "late": the script says when it plays
   const due = [], got = [], ear = speech.stream(), lagOf = (k) => (Array.isArray(lag) ? lag[k] ?? lag.at(-1) : lag);
   let dials = 0;
   let said = [], lastSound = 0, began = null, asked = !spoken;
@@ -42,6 +42,7 @@ async function play(script, { lag = 1200, mars = true, spoken = false } = {}) {
   };
   for (const s of [...script, { quiet: 6000 }]) {
     if (s.asked) { gate.asked(id); asked = true; continue; }
+    if (s.played) { gate.played(id); continue; }
     if (s.say) { if (mars) said.push(s.text); else due.push([now + s.say + lagOf(0), () => { began ??= now; if (s.text) got.push(s.text); }]); }
     for (let t = 0; t < (s.say ?? s.quiet); t += 100) step(!!s.say);
   }
@@ -130,4 +131,74 @@ test("a refusal in a later dictation undoes a yes judged with it", () => {
   const judge = (l) => judgeYes({ text: "同意", kind: "payment", log: l, sounds: null, question: { text: INFO.text, playedFrom: null, askedAt: 1 } }).verdict;
   assert.equal(judge(log), "no");
   assert.equal(judge({ ...log, bursts: [log.bursts[0], b(3000, 3800, "")] }), "blocked");
+});
+
+// The question plays for 5 s (silent here, as with the speaker off); the refusal comes at `at` ms after it began, then
+// "同意" 0.3 s later. The recognizer returns "同意。", nothing or fails for the refusal. Never a payment.
+const PLAY = 5000;
+function during(at, no, heardAs) {
+  const parts = [{ say: no === "不" ? 200 : 400, text: heardAs }, gap(300), { say: 450, text: "同意。" }], out = [gap(at)];
+  let t = at, asked = false;
+  for (const p of parts) {
+    const len = p.say ?? p.quiet;
+    if (!asked && t + len > PLAY) { // the question ends inside this part: split it there
+      const a = PLAY - t;
+      if (a > 0) out.push(p.say ? { ...p, say: a } : gap(a));
+      out.push({ asked: true }); asked = true;
+      out.push(p.say ? { say: len - Math.max(0, a), text: a > 0 ? "" : p.text } : gap(len - Math.max(0, a)));
+    } else out.push(p);
+    t += len;
+  }
+  if (!asked) out.push(gap(PLAY - t), { asked: true });
+  return out;
+}
+
+test("a refusal said while the question plays is never a yes, whatever the recognizer made of it", async () => {
+  const times = [];
+  for (let t = 0; t < PLAY - 1000; t += 500) times.push(t);
+  for (let t = PLAY - 1000; t <= PLAY + 600; t += 100) times.push(t);
+  for (const at of times) for (const no of ["不", "我不", "不要"]) for (const heardAs of ["", null, no]) for (const mars of [true, false]) {
+    if (!mars && heardAs === null) continue; // a local model has no failed dictation
+    const r = await result(during(at, no, heardAs), { spoken: true, mars });
+    assert.ok(r === "open" || r === "declined", `${no} at ${at} ms heard as ${JSON.stringify(heardAs)} (mars ${mars}): ${r}`);
+  }
+});
+
+test("a yes said after the question, with its echo heard through the speaker, still counts", async () => {
+  for (const after of [2600, 3500]) { // under 2 s the echo and the yes are one dictation, which is no plain yes
+    const echo = [{ say: PLAY, text: "要付款 99 元给蓝山咖啡，同意吗？" }, { asked: true }, gap(after), yes];
+    assert.equal(await result(echo, { spoken: true, lag: 300 }), "agreed by voice", `${after} ms after`);
+  }
+  // A yes that began while the question still played does not count, by the sound and not by when its words came.
+  assert.equal(await result([gap(4500), yes, gap(200), { asked: true }], { spoken: true }), "open");
+});
+
+// As the apps report it, in milliseconds (the Mac app's speech.log shows whole seconds; the gate does not use it): the
+// question starts playing 1 s into the script and ends PLAY ms later. `parts` start `at` ms after the question began
+// (before it when negative), each split where the question starts or ends.
+function around(at, parts) {
+  const Q0 = 1000, marks = [[Q0, { played: true }], [Q0 + PLAY, { asked: true }]], out = [];
+  let t = 0;
+  const upTo = (end, p) => { // emit `p` (or quiet) from t to end, with the marks that fall inside it
+    while (marks.length && marks[0][0] < end) { const [m, mark] = marks.shift(); if (m > t) out.push(p ? { say: m - t, text: "" } : gap(m - t)); out.push(mark); t = m; }
+    if (end > t) out.push(p ? { say: end - t, text: p.text } : gap(end - t));
+    t = end;
+  };
+  upTo(Q0 + at);
+  for (const p of parts) upTo(t + (p.say ?? p.quiet), p.say ? p : null);
+  upTo(Q0 + PLAY + 1);
+  return out;
+}
+
+test("Mac path in milliseconds: a refusal then a yes, from 0.5 s before the question to 0.5 s after it, never pays; nor a yes begun before it ended", async () => {
+  const lone = [{ say: 450, text: "同意。" }], after = (no) => [{ say: no === "不" ? 200 : 400, text: no }, gap(300), { say: 450, text: "同意。" }];
+  for (const mars of [true, false]) {
+    for (const at of [-500, 0, 500, 2000, 2500, 3000, 4500, 5000, 5500]) for (const no of ["不", "我不"]) {
+      const r = await result(around(at, after(no)), { spoken: "late", mars });
+      assert.ok(r === "open" || r === "declined", `${no} then yes at ${at} ms (mars ${mars}): ${r}`);
+    }
+    for (const at of [-500, 0, 500, 2000, 2500, 3000, 4500, 4900]) assert.equal(await result(around(at, lone), { spoken: "late", mars }), "open", `lone yes at ${at} ms (mars ${mars})`);
+  }
+  // Begun once the question has ended, it is the answer: the user waited for the question.
+  assert.equal(await result(around(5500, lone), { spoken: "late" }), "agreed by voice");
 });
