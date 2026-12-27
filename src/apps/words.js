@@ -140,8 +140,8 @@ export function sizeRequest(text) {
   return parts.some((s) => GROW.test(s)) && parts.every((s) => GROW.test(s) || SMALL.test(s)) ? { full: /全屏|最大化|full ?screen|maximi[sz]e/i.test(raw) } : null;
 }
 /** A question about what is on the screen: its answer is only true at that moment. */
-export const asksScreen = (text) => /(?:屏幕|桌面|画面|前台|最前面?)[^，,。]{0,8}(?:什么|啥|哪些|哪个|几个)|(?:看得?到|看得?见)[^，,。]{0,6}(?:屏幕|桌面|什么)|我(?:现在|正)?(?:在看|开着|打开的是)[^，,。]{0,4}(?:什么|啥|哪)|\bwhat(?:'s| is| are| do you see| can you see)?\b[^.?!]{0,30}\b(?:screen|desktop|in front|open)\b/i.test(String(text ?? ""));
-const DOES = /打开|切[到换回]|点[击开一]|按|全屏|放大|缩小|最[大小]化|关[闭掉了上]|退出|隐藏|输入|写|填|发[送给到]|复制|粘贴|保存|删|移|拖|整理|翻译|搜|帮我|\b(?:click|press|type|write|send|copy|paste|save|delete|move|drag|close|quit|hide|switch|then|full ?screen|maximi[sz]e)\b|\bopen (?!on\b|in\b|now\b|right\b)\w/i;
+export const asksScreen = (text) => /(?:屏幕|桌面|画面|前台|最前面?|窗口|页面|界面|网页)[^，,。]{0,10}(?:什么|啥|哪些|哪个|几个|写着|写了|显示|报错|内容|情况)|(?:看得?到|看得?见|看一?下|看看)[^，,。]{0,8}(?:屏幕|桌面|画面|窗口|页面|界面|什么|啥)|我(?:现在|正)?(?:在看|开着|打开的是)[^，,。]{0,4}(?:什么|啥|哪)|\b(?:what(?:'s| is| are| do you see| can you see| does)?|describe|read|tell me what)\b[^.?!]{0,36}\b(?:screen|desktop|window|page|in front|open|shown|displayed|say|says|showing)\b/i.test(String(text ?? ""));
+const DOES = /打开|切[到换回]|点[击开一]|按|全屏|放大|缩小|最[大小]化|关[闭掉了上]|退出|隐藏|输入|写(?!着|的|了|什|啥)|填|发[送给到]|复制|粘贴|保存|删|移|拖|整理|翻译|搜|算|修改|改成|设置|新建|创建|重命名|帮我(?!看)|\b(?:click|press|type|write|send|copy|paste|save|delete|remove|move|drag|close|quit|hide|switch|calculate|compute|edit|change|rename|create|then|full ?screen|maximi[sz]e)\b|\bopen (?!on\b|in\b|now\b|right\b)\w/i;
 /** Only such a question and nothing to do ("我现在屏幕上是什么"): it is answered by looking. */
 export const onlyAsksScreen = (text) => asksScreen(text) && !DOES.test(String(text ?? ""));
 /** The words are about how large something is. */

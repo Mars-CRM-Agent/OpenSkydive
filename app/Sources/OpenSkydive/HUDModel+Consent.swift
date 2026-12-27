@@ -84,7 +84,8 @@ extension HUDModel {
         let ago = began.map { Date().timeIntervalSince($0) }
         voice.speechBegan = nil
         SpeechOutput.shared.note("consent take heard \(heard)")
-        Task { await consents.heard(held.id, heard, startedAgo: ago) }
+        let sounds = voice.sounds.ago(), wordsAgo = voice.continuous ? ago : nil
+        Task { await consents.heard(held.id, heard, startedAgo: ago, wordsAgo: wordsAgo, sounds: sounds) }
         return true
     }
 }

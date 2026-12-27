@@ -31,8 +31,33 @@ test("chat planners keep the old behaviour", async () => {
 
 test("a question about the screen is answered by looking: it is not sent back to act", async () => {
   const ask = async (...said) => { const v = new Verifier({ actFirst: true, said: () => said }); v.note([result("observe", "Zorka")]); return (await v.review(tools, null, "Zorka is in front."))?.push ?? null; };
-  assert.equal(await ask("现在屏幕上是什么？"), null);
-  assert.match(await ask("打开 Zorka 算一下", "现在屏幕上是什么？"), /^You opened or looked at/);
+  for (const q of [
+    "现在屏幕上是什么？",
+    "画面里有什么",
+    "桌面上有什么",
+    "帮我看看画面里有什么",
+    "这个窗口显示什么？",
+    "这个页面写着什么",
+    "看看这个界面报错内容是什么",
+    "what's on my screen?",
+    "what does this window say?",
+    "describe what is shown on the screen",
+    "read what's on the page",
+  ]) {
+    assert.equal(await ask(q), null, `read-only question should not trigger ACT_FIRST: ${q}`);
+  }
+  for (const cmd of [
+    ["打开 Zorka 算一下", "现在屏幕上是什么？"],
+    ["在记事本里输入 hello"],
+    ["打开计算器算 12 乘以 34"],
+    ["点击确定按钮"],
+    ["帮我把桌面上的文件删了"],
+    ["看看窗口里是什么然后把报错复制出来"],
+    ["read the screen and click OK"],
+    ["type hello into Notepad"],
+  ]) {
+    assert.match(await ask(...cmd), /^You opened or looked at/, `action request must still trigger ACT_FIRST: ${cmd.join(" | ")}`);
+  }
 });
 
 test("a request only to open the app is done once it is open: no push to invent work there", async () => {

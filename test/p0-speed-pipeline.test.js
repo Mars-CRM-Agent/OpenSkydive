@@ -81,7 +81,7 @@ test("P0-4: screenWindows uses helper windows op directly when available", async
     },
   };
   const wins = await screenWindows({ client });
-  if (process.platform === "darwin") {
+  if (process.platform === "darwin" || process.platform === "win32") {
     assert.deepEqual(calls, ["windows"]);
     assert.equal(screenLine(wins), '[Screen: windows on screen, front first: Google Chrome "2048"]');
   } else {

@@ -6,7 +6,7 @@ import { FakeExecutor } from "./fake-llm.js";
 import { ScriptBrain, tc } from "./fake-brain.js";
 import { AgentRun } from "../src/agent/loop.js";
 import { Shots } from "../src/agent/shots.js";
-import { screenLine } from "../src/agent/screen.js";
+import { screenLine, screenWindows } from "../src/agent/screen.js";
 import { Engine } from "../src/engine.js";
 
 function pngHeader(width, height) {
@@ -29,6 +29,21 @@ test("screenLine names the windows on screen front first, without OpenSkydive's 
   assert.equal(line, `[Screen: windows on screen, front first: Google Chrome "2048 · keys 0 · score 0 'seeded'"; Finder]`);
   assert.equal(screenLine([]), "");
   assert.equal(screenLine(Array.from({ length: 20 }, (_, i) => ({ app: `App${i}`, title: "w" }))).split(";").length, 8);
+});
+
+test("screenWindows queries helper windows op on Windows and launches helper if needed", async () => {
+  const calls = [];
+  const client = {
+    call: async (op, args, opts) => {
+      calls.push({ op, opts });
+      return { windows: [{ app: "OpenSkydive.Win.exe", title: "OpenSkydive" }, { app: "wechatappex.exe", title: "欢乐斗地主" }] };
+    },
+  };
+  const wins = await screenWindows({ client, os: "win32" });
+  assert.deepEqual(calls, [{ op: "windows", opts: { timeoutMs: 3000, launch: true } }]);
+  assert.equal(screenLine(wins), '[Screen: windows on screen, front first: wechatappex.exe "欢乐斗地主"]');
+  assert.deepEqual(await screenWindows({ client: { call: async () => { throw new Error("down"); } }, os: "win32" }), []);
+  assert.deepEqual(await screenWindows({ client, os: "linux" }), []);
 });
 
 test("a run starts with the screen line before the user's words", async () => {

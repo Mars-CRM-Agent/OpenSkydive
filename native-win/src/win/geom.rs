@@ -256,6 +256,24 @@ pub fn taskbar() -> Option<HWND> {
     unsafe { windows::Win32::UI::WindowsAndMessaging::FindWindowW(PCWSTR(cls.as_ptr()), PCWSTR::null()) }.ok().filter(|h| !h.is_invalid())
 }
 
+/// On-screen standard app windows, front first, for the planner's initial `[Screen: ...]` line.
+pub fn on_screen_windows(procs: &std::collections::HashMap<u32, String>) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for h in top_windows() {
+        if !is_app_window(h) || minimized(h) {
+            continue;
+        }
+        let r = frame_rect(h);
+        let pid = owner_pid(h);
+        let app = procs.get(&pid).map(String::as_str).unwrap_or("");
+        if !crate::winlist::include_window(&class_name(h), r.right - r.left, r.bottom - r.top, app) {
+            continue;
+        }
+        out.push((app.to_string(), title(h)));
+    }
+    out
+}
+
 /// The real Windows desktop host window (`Progman` or `WorkerW` that owns a `SHELLDLL_DefView` child).
 pub fn desktop() -> Option<HWND> {
     let def_view = HSTRING::from("SHELLDLL_DefView");
