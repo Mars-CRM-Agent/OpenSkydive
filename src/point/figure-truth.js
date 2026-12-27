@@ -76,3 +76,12 @@ export function plainNames(items, { said = "", words = [] } = {}) {
   const plain = (v) => (typeof v === "string" && /[A-Za-z]{4}/.test(v) ? v.replace(WORD, (w) => (known.includes(w.toLowerCase()) ? w : "")).replace(/[(（]\s*[)）]/g, "").replace(/\s{2,}/g, " ").trim() : v), all = (l) => l?.map((s) => ({ ...s, label: plain(s.label) }));
   return items.map((it) => (it?.type === "track" ? { ...it, name: plain(it.name), stops: all(it.stops), spans: all(it.spans) } : it?.type === "graph" ? { ...it, lines: all(it.lines), marks: all(it.marks), ...(it.title && { title: plain(it.title) }) } : it));
 }
+
+/** Why values worked out with 9.8 go back where the page says that g is 10, or "": a weight of 19.6 N stood for 20 N (macOS, 2026-12-27). */
+export function gravityFault(items, words) {
+  const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("");
+  if (!Array.isArray(items) || !/g\s*(?:取|=|＝)\s*(?:g\s*=\s*)?10(?![\d.])/i.test(page) || /9\.8/.test(page)) return "";
+  const own = items.flatMap((it) => [it?.text, it?.label, ...(it?.stops ?? []).map((s) => s?.label)]).filter(Boolean).map((v) => mathText(String(v))).join("\n");
+  const bad = /(?<![\d.])9\.80?(?![\d])/.exec(own)?.[0] ?? [...own.matchAll(/(?<![\d.])(\d+\.\d+)\s*(?:N|牛)(?![\w])/g)].map((m) => m[1]).find((v) => Math.abs(v / 9.8 - Math.round(v / 9.8)) < 1e-6);
+  return bad ? `the page says g = 10 m/s², and your items have ${bad}: work every value out again with 10. ${AGAIN}` : "";
+}

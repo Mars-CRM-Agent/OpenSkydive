@@ -172,6 +172,8 @@ export function tidyItems(args, { said = "", again = false } = {}) {
     const data = dataItem(raw, i, { again, said: said ?? "" }); // a graph or a track given as values (data-items.js)
     if (data) return data.problem ? problems.push(data.problem) : items.push(data.item);
     let it = placed(plain(raw));
+    // {type: "point", from: [x, y], to: the same}: one spot.
+    if (kindOf(it.type) === "point" && it.x == null && pair(it.from) && (!pair(it.to) || (it.to[0] === it.from[0] && it.to[1] === it.from[1]))) { const { from, to, ...rest } = it; it = { ...rest, x: from[0], y: from[1] }; }
     // {text: the page's address, label: "steps…\n…"}: the working was in the label and the address was written (macOS, 2026-12-27).
     if ((it.type ?? "text") === "text" && typeof it.label === "string" && /\n|\\n/.test(it.label) && !String(it.text ?? "").includes(it.label)) { const { label, ...rest } = it; it = { ...rest, text: ADDRESS.test(String(it.text ?? "")) || !it.text ? label : `${it.text}\n${label}` }; }
     // A stroke is 12 wide at most: a larger width is the thing's own. {w: 187, h: 68, width: 187} was drawn with a pen of 12, over the words it framed (Windows, 2026-12-26).

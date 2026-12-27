@@ -36,7 +36,7 @@ function alone(items) {
   return up.length === 1 && up[0].dx <= 4 && !up[0].it.text && !up[0].it.label ? { k: 1, segs: up, down: up[0].b[1] > up[0].a[1], one: true } : null;
 }
 // Three or more dots under each other named by their times, and no arrow: the way they stand along (macOS, 2026-12-27).
-function column(items) {
+export function column(items) {
   const dots = items.map((it, i) => ({ it, i })).filter(({ it }) => it?.type === "point" && Number.isFinite(it.x) && Number.isFinite(it.y) && TIME0.test(mathText(String(it.label ?? it.text ?? ""))));
   if (dots.length < 3 || dots.some(({ it }) => Math.abs(it.x - dots[0].it.x) > 4)) return null;
   const by = dots.toSorted((p, q) => p.it.y - q.it.y), down = START.test(mathText(String(by[0].it.label ?? by[0].it.text)).trim()), [a, b] = down ? [by[0], by.at(-1)] : [by.at(-1), by[0]];

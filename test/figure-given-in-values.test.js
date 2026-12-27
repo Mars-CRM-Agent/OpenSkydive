@@ -3,8 +3,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { graphMissing, placeMissing, stretchFromWorking } from "../src/point/asked-place.js";
 import { clipTo, flatItems } from "../src/point/board-axes.js";
-import { figureFault } from "../src/point/figure-truth.js";
-import { forceArrows } from "../src/point/hand-drawn.js";
+import { figureFault, gravityFault } from "../src/point/figure-truth.js";
+import { drawnByHand, forceArrows } from "../src/point/hand-drawn.js";
+import { mathText } from "../src/point/mathtext.js";
+import { markScreen } from "../src/point/mark.js";
 import { tidyItems } from "../src/point/tidy-items.js";
 import { foldAxes, foldWays } from "../src/point/fold-axes.js";
 
@@ -78,4 +80,34 @@ test("working in the label of a text is written, the page's address is not", () 
   assert.equal(text({ type: "text", text: "127.0.0.1:80/a.html?1", label: "解：\\n3 h" }), "解：\\n3 h");
   assert.equal(text({ type: "text", text: "解：", label: "1\\n2" }), "解：\n1\\n2");
   assert.equal(text({ type: "text", text: "example.com" }), "example.com");
+});
+
+test("an empty call where a page is to be solved draws no ring and says so", async () => {
+  const events = [], call = (said) => markScreen({ args: {}, context: { pointer: { x: 10, y: 10 } }, emit: (e) => events.push(e), state: { said } });
+  assert.match(await call("讲一下这道一次函数题，写出解题思路，并画出图像。"), /^error: nothing was drawn: the call was empty/);
+  assert.equal(events.length, 0);
+  assert.match(await call("圈出我鼠标这里"), /^ok/);
+  assert.equal(events.length, 1);
+});
+
+test("values worked out with 9.8 go back where the page says 10", () => {
+  const page = (t) => [{ tokens: [[t, 0, 0, 100, 20]] }], force = [{ type: "arrow", label: "G = 19.6 N" }];
+  assert.match(gravityFault(force, page("g 取 10 m/s²。")), /have 19\.6/);
+  assert.equal(gravityFault([{ type: "arrow", label: "G = 20 N" }], page("g 取 10 m/s²。")), "");
+  assert.equal(gravityFault(force, page("g 取 9.8 m/s²。")), "");
+  assert.equal(gravityFault(force, page("质量为 2 kg")), "");
+});
+
+test("a point given by two equal ends, a division spelled out, a stretch beside a graph", () => {
+  const [p] = tidyItems({ items: [{ type: "point", from: [6, 7], to: [6, 7], label: "t=1s" }] }).items;
+  assert.deepEqual([p.type, p.x, p.y], ["point", 6, 7]);
+  assert.equal(mathText("300 \\ Divine 100 = 3"), "300 ÷ 100 = 3");
+  const fall = track([[5], [20], [45]], { dir: "down", unit: "m" }), graph = { type: "graph", lines: [{ points: [[0, 0], [3, 45]] }] };
+  assert.deepEqual(stretchFromWorking([fall, graph, { type: "text", text: "45m - 20m = 25m" }])[0].spans, [{ from: 20, to: 45, label: "25 m" }]);
+});
+
+test("dots under each other named by their times go back twice: their places are no values", () => {
+  const dot = (y, label) => ({ type: "point", x: 607, y, label }), items = [dot(300, "t=3s, v=0"), dot(450, "t=2s, v=10m/s"), dot(600, "t=1s, v=20m/s"), { type: "line", from: [607, 300], to: [607, 450] }];
+  for (const back of [false, true]) assert.match(drawnByHand(items, { back }), /places along a path are one item of their values/);
+  assert.equal(drawnByHand(items.slice(0, 2), { back: true }), "");
 });

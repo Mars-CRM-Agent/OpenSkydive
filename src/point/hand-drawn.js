@@ -7,7 +7,7 @@ import { axesAlone } from "./fold-axes.js";
 import { dataItem, isData, replaced } from "./data-items.js";
 import { textWidth } from "./board.js";
 import { mathText } from "./mathtext.js";
-import { timesOf, wayOf } from "./hand-path.js";
+import { column, timesOf, wayOf } from "./hand-path.js";
 
 const fin = Number.isFinite, LONG = 90;
 const pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
@@ -214,7 +214,8 @@ export function drawnByHand(items, { back = false, said = "", drawn = false } = 
   });
   // Arrows end to end with times beside them are places too; the second time only when the times are out of order along the way.
   const way = wayOf(list), times = way ? timesOf(list, way).map((q) => q.t) : [], order = times.every((t, i) => !i || t > times[i - 1]);
-  return rows || (times.length > 1 && (!back || !order)) ? `places along a path are one item of their values, {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}, with no lines, points or coordinates of your own. ${again}` : "";
+  // Dots under each other named by their times, equally far apart: a throw rose 15 m a second to its top (macOS, 2026-12-27).
+  return rows || column(list) || (times.length > 1 && (!back || !order)) ? `places along a path are one item of their values, {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}, with no lines, points or coordinates of your own. ${again}` : "";
 }
 
 const FIGURES = 'A graph is one item {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...]}; places on a way (a fall, a throw, a number line) are one item {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}; forces are one arrow each, with its label. Call mark_screen again with every item, the working too.';

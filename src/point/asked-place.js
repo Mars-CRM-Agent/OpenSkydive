@@ -58,8 +58,8 @@ function trueLengths(t, said = "") {
 export function stretchFromWorking(raw) {
   const said = Array.isArray(raw) ? raw.filter((it) => !isData(it)).map(textOf).join("\n") : "";
   const items = Array.isArray(raw) ? raw.map((it) => (it?.type === "track" && isData(it) ? trueLengths(it, said) : it)) : raw;
-  const tracks = Array.isArray(items) ? items.filter(isData) : [], t = tracks[0];
-  if (tracks.length !== 1 || t.type !== "track" || !["up", "down"].includes(t.dir) || t.spans?.length) return items;
+  const tracks = Array.isArray(items) ? items.filter((it) => it?.type === "track" && isData(it)) : [], t = tracks[0]; // a graph beside it says nothing of its stretches
+  if (tracks.length !== 1 || !["up", "down"].includes(t.dir) || t.spans?.length) return items;
   const at = (v) => v > 0 && t.stops.some((s) => s.at === v), rows = items.flatMap((it) => (isData(it) ? [] : [...textOf(it).matchAll(WAY)])).map((m) => [Number(m[1]), Number(m[2]), Number(m[3]), m[4]]);
   const w = rows.findLast(([a, b, c, u]) => at(a) && at(b) && a > b && Math.abs(a - b - c) < 1e-9 && (!t.unit || t.unit === u));
   const way = w ?? pairApart(items, t);

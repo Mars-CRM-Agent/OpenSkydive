@@ -104,6 +104,8 @@ export function shapeStrokes(shape, x, y, r) {
 export async function markScreen({ args = {}, context = null, emit, points = null, os = platform.name, take, display = displayAt, picture, state, norm = context?.board?.norm ?? false }) {
   const board = await boardCall(args, emit, { os, norm, take, picture, state }); // picture, state: aim.js // take: the screen capture (test seam)
   if (board) return board;
+  // {} where a page is to be solved drew a ring at the pointer and answered "ok" six times; nothing was written (macOS, 2026-12-27).
+  if (!Object.keys(args ?? {}).length && wantsBoard([{ role: "user", content: String(state?.said ?? "") }])) return 'error: nothing was drawn: the call was empty. Call mark_screen with items: the working as one {type: "text", text}, and a figure as one {type: "graph", ...} or {type: "track", ...}.';
   let strokes = cleanStrokes(args.strokes);
   let relative = args.relative === true;
   const shape = SHAPES.includes(args.shape) ? args.shape : strokes.length ? "freehand" : "ring";
