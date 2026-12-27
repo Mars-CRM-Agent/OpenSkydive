@@ -62,7 +62,8 @@ const SHAPES = ["line", "arrow", "underline", "polyline", "circle", "arc", "angl
 
 export function flatItems(items) {
   if (!Array.isArray(items)) return items;
-  return items.map((it) => {
+  // {type: "point", points: [[0, -4], [2, 0]]} is two points.
+  return items.flatMap((it) => (it?.type === "point" && it.x == null && Array.isArray(it.points) && it.points.length && it.points.every((p) => Array.isArray(p) && fin(p[0]) && fin(p[1])) ? it.points.map(([x, y]) => { const { points, ...rest } = it; return { ...rest, x, y }; }) : [it])).map((it) => {
     if (it && typeof it === "object" && it.type == null) {
       const key = SHAPES.find((t) => it[t] && typeof it[t] === "object" && !Array.isArray(it[t]));
       if (key) it = { ...it, type: key };
@@ -83,6 +84,21 @@ export function axesFirst(items) {
   const out = items.slice();
   const [ax] = out.splice(a, 1);
   out.splice(c, 0, ax);
+  return out;
+}
+
+/** A stroke cut at the ranges of its axes: a line through (-1.5, -7) and (3.5, 3) on axes from -5 to 1 was left out whole, and the run said the graph was done (macOS, 2026-12-27). */
+export function clipTo(points, { xmin, xmax, ymin, ymax }) {
+  const out = [], put = (p) => { const l = out.at(-1); if (!l || Math.abs(l[0] - p[0]) > 1e-9 || Math.abs(l[1] - p[1]) > 1e-9) out.push(p); };
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]], dx = b[0] - a[0], dy = b[1] - a[1];
+    let t0 = 0, t1 = 1;
+    for (const [p, q] of [[-dx, a[0] - xmin], [dx, xmax - a[0]], [-dy, a[1] - ymin], [dy, ymax - a[1]]]) {
+      if (Math.abs(p) < 1e-12) { if (q < -1e-6) t0 = 2; } else if (p < 0) t0 = Math.max(t0, q / p); else t1 = Math.min(t1, q / p);
+    }
+    if (t0 > t1 + 1e-9) continue;
+    put(t0 > 0 ? [a[0] + dx * t0, a[1] + dy * t0] : a); put(t1 < 1 ? [a[0] + dx * t1, a[1] + dy * t1] : b);
+  }
   return out;
 }
 

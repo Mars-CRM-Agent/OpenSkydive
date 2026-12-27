@@ -75,7 +75,7 @@ const PLOT = /[画畫作绘繪][^。；;！？!?]{0,30}?(?:图像|圖像|图象|
 /** Why a level row of times alone goes back where the page asks for a graph, or "": it was the axis of the graph, and the run said done (macOS, 2026-12-27). */
 export function graphMissing(items, words) {
   const data = Array.isArray(items) ? items.filter(isData) : [];
-  if (!data.length || !data.every((t) => t.type === "track" && t.dir === "right" && !t.spans?.length && t.stops.every((s) => WHEN.test(s.label || String(s.at)))) || !data.some((t) => t.stops.some((s) => /[a-z秒分时時]/i.test(s.label ?? "")))) return "";
+  if (!data.length || !data.every((t) => t.type === "track" && t.dir === "right" && !t.spans?.length && t.stops.every((s) => WHEN.test(s.label || String(s.at)))) || !data.some((t) => /^\s*(?:t|时间|時間)\s*(?:$|[/(（])/.test(t.name ?? "") || t.stops.some((s) => /[a-z秒分时時]/i.test(s.label ?? "")))) return "";
   const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("");
   return PLOT.test(page) ? 'the page asks for a graph, and your track is only its axis of time: give one item {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...]} in the values of the two quantities instead of the track. Call mark_screen again with every item, the working too.' : "";
 }
@@ -85,6 +85,10 @@ const MARK = /标(?:出|明|注出?)\s*([\u4e00-\u9fff]{1,7}点)(?=的位置|[�
 export function placeMissing(items, words) {
   const data = Array.isArray(items) ? items.filter(isData) : [];
   if (!data.some((it) => it.type === "track")) return "";
+  // "40 - 25 = 15 m" and a track of the start and the top only (macOS, 2026-12-27).
+  const up = data.length === 1 && ["up", "down"].includes(data[0].dir) && !data[0].spans?.length ? data[0] : null, way = up && items.flatMap((it) => (isData(it) ? [] : [...textOf(it).matchAll(WAY)])).at(-1);
+  const lack = way && Math.abs(way[1] - way[2] - way[3]) < 1e-9 ? [way[2], way[1]].filter((v) => Number(v) > 0 && !up.stops.some((s) => s.at === Number(v))) : [];
+  if (lack.length) return `your working finds the places ${way[2]} ${way[4]} and ${way[1]} ${way[4]}, and your track has no stop at ${lack.join(" and ")}: every stop is {at: its height or distance, not a time or a speed, label: its time}, and spans: [{from: ${way[2]}, to: ${way[1]}, label: "${way[3]} ${way[4]}"}]. Call mark_screen again with every item, the working too.`;
   const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join(""), asked = [...page.matchAll(MARK)].map((m) => m[1] ?? m[2]).filter((n) => !ANY.test(n));
   const has = (n) => data.some((it) => [...(it.stops ?? []), ...(it.marks ?? [])].some((s) => mathText(String(s.label ?? "")).includes(n)));
   const gone = asked.find((n) => !has(n));

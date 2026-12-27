@@ -5,6 +5,7 @@
 // physical pixels). Shapes are built here, after mapping their centre to the screen, so a hexagon stays regular
 // whatever scale the picture had. The apps only stroke, fill and write (PointOverlay.swift, BoardOverlay.cs).
 import { mathText } from "./mathtext.js";
+import { clipTo } from "./board-axes.js";
 
 export const COLORS = { white: "#FFFFFF", blue: "#0A84FF", yellow: "#FFD60A", green: "#30D158", red: "#FF3B30",
   orange: "#FF9F0A", purple: "#BF5AF2", black: "#1C1C1E" };
@@ -96,8 +97,8 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
         case "line": case "arrow": case "underline": case "polyline": {
           const raw = kind === "polyline" ? (Array.isArray(it.points) ? it.points : []) : [it.from, it.to];
           // A curve on axes stays inside them: points past the ranges went off the screen (Mac voice y = x², 2026-12-25).
-          const inAxes = (q) => !(kind === "polyline" && it.on === "axes" && axes?.xmin != null) || (q[0] >= axes.xmin - 1e-6 && q[0] <= axes.xmax + 1e-6 && q[1] >= axes.ymin - 1e-6 && q[1] <= axes.ymax + 1e-6);
-          const pts = raw.filter(pair).filter(inAxes).slice(0, 2000).map((p) => at(p[0], p[1]));
+          const kept = kind === "polyline" && it.on === "axes" && axes?.xmin != null ? clipTo(raw.filter(pair), axes) : raw.filter(pair);
+          const pts = kept.slice(0, 2000).map((p) => at(p[0], p[1]));
           // An underline snapped to text that wraps (snap.js): one stroke per printed line after the first.
           if (kind === "underline" && Array.isArray(it.segments)) for (const [a, b] of it.segments.slice(1, 4)) if (pair(a) && pair(b)) add([at(a[0], a[1]), at(b[0], b[1])], { underline: true, snapped: true });
           if (pts.length < 2) throw new Error(kind === "polyline" ? "points needs 2 or more [x, y]" : "from and to are required, as [x, y]");

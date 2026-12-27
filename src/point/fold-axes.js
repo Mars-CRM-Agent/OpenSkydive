@@ -28,6 +28,18 @@ function axisOf(track, points) {
   return has(0) === has(1) ? null : has(0) ? "x" : "y";
 }
 
+// "v/(m/s)", "v (m/s)": an axis by its name.
+const AXIS = /^\s*([a-zA-Z]{1,2}|[\u4e00-\u9fff]{1,4})\s*(?:\/\s*\(?|[(（])\s*([a-zA-Z°%℃][\w/·²³°%℃]*)\s*[)）]?\s*$/;
+
+/** A stroke in values beside its axis of times, the other axis only a name without a place: the line was not drawn and the run said it was (macOS, 2026-12-27). */
+function oneAxis(all, tracks, line) {
+  const pts = pointsOf(line), t = tracks[0], loose = (it) => ["text", ""].includes(kindOf(it)) && it?.text != null && it.x == null && it.q == null, name = all.find((it) => loose(it) && AXIS.test(String(it.text)));
+  if (tracks.length !== 1 || !name || pts.length < 3 || UPRIGHT.test(String(t.dir ?? "")) || pts.some((p, i) => i && p[0] < pts[i - 1][0]) || pts.flat().some((v) => Math.abs(v) > 60) || !list(t.stops).every((s) => pts.some((p) => Math.abs(p[0] - valueOf(s)) < 1e-9))) return null;
+  const [, yname, yunit] = AXIS.exec(String(name.text)), x = AXIS.exec(String(t.name ?? t.title ?? t.label ?? "")), number = (it) => loose(it) && /^\s*[-−]?\d+(?:\.\d+)?\s*$/.test(String(it.text)) && pts.some((p) => p[1] === num(String(it.text).replace("−", "-").trim()));
+  const graph = { ...line, type: "graph", points: pts, yname, yunit, ...(x ? { xname: x[1], xunit: x[2] } : t.name && { xname: t.name }) };
+  return all.filter((it) => it !== t && it !== name && !number(it)).map((it) => (it === line ? graph : it));
+}
+
 /** The items with such tracks put into the graph, as its names and units; {type: "span"} in its two uses as a track. */
 export function foldAxes(items) {
   // Two axes given as {name, unit, dir, stops} without a type stood beside each other, the line left out (macOS, 2026-12-27).
@@ -38,6 +50,8 @@ export function foldAxes(items) {
   const home = graphs.length === 1 ? graphs[0] : !graphs.length && strokes.length === 1 ? strokes[0] : null;
   if (!home) return all;
   const of = new Map(tracks.map((t) => [t, axisOf(t, pointsOf(home))]).filter(([, k]) => k)), sides = [...of.values()];
+  const lone = home === strokes[0] ? oneAxis(all, tracks, home) : null;
+  if (lone) return lone;
   // A stroke is a graph only with both of its axes beside it.
   if (!of.size || new Set(sides).size !== sides.length || (home === strokes[0] && sides.length < 2)) return all;
   const out = { ...home, type: "graph" };
@@ -72,6 +86,18 @@ export function foldPoints(items) {
   const by = dots.toSorted((p, q) => num(p.at) - num(q.at)), [p, q] = [by[0], by.at(-1)], dx = Math.abs(num(q.x) - num(p.x)), rise = num(p.y) - num(q.y);
   const track = { type: "track", dir: !(Math.abs(rise) > dx) ? "right" : rise > 0 ? "up" : "down", stops: by.map((d) => ({ at: num(d.at), label: labelOf(d) })) };
   return all.filter((it) => it === dots[0] || !(dots.includes(it) || (["arrow", "line"].includes(kindOf(it)) && !labelOf(it)))).map((it) => (it === dots[0] ? track : it));
+}
+
+/** Arrows and rings placed by the values of the track beside them, {from: [0, 450], to: [180, 450]} where its stops are at 0, 180 and 300: they are its stretches, and stood on the question's text (macOS, 2026-12-27). */
+export function foldWays(items) {
+  const all = list(items), tracks = all.filter((it) => kindOf(it) === "track" && Array.isArray(it.stops));
+  if (tracks.length !== 1 || UPRIGHT.test(String(tracks[0].dir ?? "")) || all.some((it) => ["graph", "axes"].includes(kindOf(it)))) return all;
+  const t = tracks[0], at = list(t.stops).map(valueOf), on = (p) => Array.isArray(p) && at.includes(num(p[0]));
+  const ways = all.filter((it) => ["arrow", "line"].includes(kindOf(it)) && on(it.from) && on(it.to) && it.from[0] !== it.to[0]), ends = ways.flatMap((w) => [w.from, w.to]);
+  if (ways.length < 2 || new Set(ends.map((p) => p[0])).size < 3 || ends.some((p) => p[1] !== ends[0][1])) return all;
+  const spot = (it) => ["point", "circle"].includes(kindOf(it)) && at.includes(num(it.x)) && num(it.y) === num(ends[0][1]);
+  const spans = ways.filter(labelOf).map((w) => ({ from: Math.min(w.from[0], w.to[0]), to: Math.max(w.from[0], w.to[0]), label: labelOf(w) }));
+  return all.filter((it) => !ways.includes(it) && !spot(it)).map((it) => (it === t ? { ...t, spans: list(t.spans).length ? t.spans : spans } : it));
 }
 
 // A line of numbers that are neither the axes' values nor places in the picture, [[20, 10, 0.5], [0, 20, 4.5]], is none (macOS, 2026-12-27).
