@@ -105,6 +105,16 @@ static class PressTiming
         return string.Join("; ", parts);
     }
 
+    /// <summary>Recorded work over 2 ms that overlapped [from, to], as offsets from the system press; trace only.</summary>
+    public static string During(long from, long to, long systemTicks)
+    {
+        var parts = new List<string>();
+        foreach (var s in spans)
+            if (s.Label is not null && s.End >= from && s.Start <= to && Ms(s.Start, s.End) > 2)
+                parts.Add($"{s.Label} {Ms(s.Start, s.End):F1} ms at {Ms(systemTicks, s.Start):+0.0;-0.0} ms");
+        return parts.Count == 0 ? "no recorded work" : string.Join("; ", parts);
+    }
+
     /// <summary>Milliseconds from the system's button-down to now, or -1 without a press clock.</summary>
     public static double SinceSystemDown(long systemTicks) =>
         !On || systemTicks == 0 ? -1 : Ms(systemTicks, Stopwatch.GetTimestamp());

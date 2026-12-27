@@ -33,7 +33,7 @@ sealed partial class MagnifierSource
         try
         {
             if (disposed) return;
-            lock (surfaceGate) CanvasComposition.Resize(target.Surface, new Size(w, h));
+            using (PressTiming.Span("ui: surface resize")) lock (surfaceGate) CanvasComposition.Resize(target.Surface, new Size(w, h));
             resizeFailures = 0;
         }
         catch (Exception ex)

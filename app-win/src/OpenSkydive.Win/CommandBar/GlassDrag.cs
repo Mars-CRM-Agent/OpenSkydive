@@ -58,7 +58,8 @@ sealed class GlassDrag
     bool active, shown, released, hasMoved;
     HudWin32.POINT startCursor;
     (int X, int Y) start, target, applied;
-    long pressTicks, firstMoveTicks, systemPressTicks;
+    long pressTicks, firstMoveTicks, systemPressTicks, lastFrameTicks;
+    TimeSpan gcPaused;
     int generation;
     EventHandler<object>? rendering;
     readonly Compositor compositor;
@@ -100,6 +101,8 @@ sealed class GlassDrag
         start = target = applied = (rect.Left, rect.Top);
         pressTicks = Stopwatch.GetTimestamp();
         firstMoveTicks = 0;
+        lastFrameTicks = pressTicks;
+        gcPaused = GC.GetTotalPauseDuration();
         // Where the press spent its time before this handler (system, UI thread queue, WinUI): PressTiming.
         LiquidGlass.Trace($"drag begin: {PressTiming.Describe(out systemPressTicks)}");
         HudWin32.SetWindowSubclass(hwnd, proc, SubclassId, 0);
@@ -130,6 +133,7 @@ sealed class GlassDrag
 
     void OnRendering(object? sender, object e)
     {
+        if (PressTiming.On) NoteFrameGap();
         if (!released)
         {
             Track();
@@ -140,6 +144,18 @@ sealed class GlassDrag
         }
         if (!shown && Ms(pressTicks) >= CommitWaitMs) Show(generation, "no commit reported");
         if (shown && released) Finish();
+    }
+
+    /// <summary>Trace only: a frame that came over 40 ms after the last one, and what held the thread meanwhile.</summary>
+    void NoteFrameGap()
+    {
+        var now = Stopwatch.GetTimestamp();
+        var gapMs = (now - lastFrameTicks) * 1000.0 / Stopwatch.Frequency;
+        var gc = GC.GetTotalPauseDuration();
+        if (gapMs > 40 && !released)
+            LiquidGlass.Trace($"drag frame gap {gapMs:F1} ms ending {PressTiming.SinceSystemDown(systemPressTicks):F1} ms after the system press; gc pause {(gc - gcPaused).TotalMilliseconds:F1} ms; {PressTiming.During(lastFrameTicks, now, systemPressTicks)}");
+        lastFrameTicks = now;
+        gcPaused = gc;
     }
 
     /// <summary>The drag look is committed: let the window move.</summary>
@@ -200,12 +216,12 @@ sealed class GlassDrag
     void Apply()
     {
         if (!shown || target == applied) return;
-        HudWin32.SetWindowPos(hwnd, 0, target.X, target.Y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        using (PressTiming.Span("ui: move window")) HudWin32.SetWindowPos(hwnd, 0, target.X, target.Y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         applied = target;
         if (hasMoved) return;
         hasMoved = true;
         LiquidGlass.Trace($"drag first move {Ms(firstMoveTicks)} ms after the cursor moved, {PressTiming.SinceSystemDown(systemPressTicks):F1} ms after the system press");
-        moved();
+        using (PressTiming.Span("ui: first move callbacks")) moved();
     }
 
     void Release()
