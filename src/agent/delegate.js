@@ -43,7 +43,8 @@ export class DelegateRun {
     this.latest = new Map(); // app -> newest AX text, for naming element targets in step events
     this.stats = { turns: 0, tool_calls: 0, model_ms: 0, started: Date.now() };
     this.settled = new Promise((ok) => (this.settle = ok));
-    this.ctls = new Set(); // one per tool call in flight (act_together runs several plans under one)
+    this.ctls = new Set();
+    this.onceAllowed = new Set(); // one per tool call in flight (act_together runs several plans under one)
     this.outcome = new DelegateOutcome(); // what the reply is checked against (delegate-verdict.js)
   }
 
@@ -188,13 +189,13 @@ export class DelegateRun {
     const signal = ctl.signal;
     let result;
     try {
-      result = name === "open_app" ? await this.open(args) : name === "open_settings" ? await this.settings()
+      result = await asRun(this, signal, async () => name === "open_app" ? await this.open(args) : name === "open_settings" ? await this.settings()
         : name === "resize_bar" ? await this.resize(args) : name === "place_bar" ? await this.place(args) : name === "change_settings" ? await this.changeSettings(args)
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
         : name === "mark_screen" ? await this.markScreen(args)
-        : together ? await actTogether(together.plans, (plan, cursor) => asRun(this, signal, () => this.rt.call("act", plan, CLIENT, { signal, scope: `delegate:${this.id}`, onStep: (s) => this.onStep(s, cursor) })))
-          : await asRun(this, signal, () => this.rt.call(name, args, CLIENT, { signal, scope: `delegate:${this.id}`, onStep: (s) => this.onStep(s) }));
+        : together ? await actTogether(together.plans, (plan, cursor) => this.rt.call("act", plan, CLIENT, { signal, scope: `delegate:${this.id}`, onStep: (s) => this.onStep(s, cursor) }))
+          : await this.rt.call(name, args, CLIENT, { signal, scope: `delegate:${this.id}`, onStep: (s) => this.onStep(s) }));
     } catch (e) {
       result = text(`error: ${e.message}`, true);
     } finally { this.ctls.delete(ctl); }
