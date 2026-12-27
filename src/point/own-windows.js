@@ -40,11 +40,14 @@ export function ownInPicture(look) {
 export function withoutOwnWords(lines, { own, display, image }) {
   if (!own?.length || !Array.isArray(lines)) return lines;
   const boxes = ownInPicture({ own, display, image }), under = (x, y) => boxes.some((b) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
-  return lines.flatMap((l) => {
-    const tokens = (l.tokens ?? []).filter((t) => !under(t[1] + t[3] / 2, t[2] + t[4] / 2));
-    return !l.tokens?.length || tokens.length === l.tokens.length ? [l] : tokens.length ? [{ ...l, text: tokens.map((t) => t[0]).join(" "), tokens }] : [];
-  });
+  return withoutTokens(lines, (t) => under(t[1] + t[3] / 2, t[2] + t[4] / 2));
 }
+
+/** Lines without the tokens [word, x, y, w, h] that `gone` names; a line left with none is dropped. */
+export const withoutTokens = (lines, gone) => (!Array.isArray(lines) ? lines : lines.flatMap((l) => {
+  const tokens = (l.tokens ?? []).filter((t) => !gone(t));
+  return !l.tokens?.length || tokens.length === l.tokens.length ? [l] : tokens.length ? [{ ...l, text: tokens.map((t) => t[0]).join(" "), tokens }] : [];
+}));
 
 /** Moves each text that lies under one of those windows to just below it; returns the moved items' indexes. */
 export function offOwnWindows(rects, texts) {

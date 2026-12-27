@@ -41,6 +41,7 @@ export const OCR_WAIT_MS = 3000;
 import { axesFirst, axesItems, flatItems, graphNotes, handGraph, pixelUnits } from "./board-axes.js";
 import { dropOwnFrames, offOwnWindows, ownInPicture } from "./own-windows.js";
 import { dump, forgetLook, takeLook } from "./look.js";
+import { noteShown } from "./own-ink.js";
 import { aroundShapes } from "./shape-box.js";
 import { CLEAR_EVENT } from "./board-clear.js";
 
@@ -62,7 +63,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   if (state?.back) args.items = keepWorking(args.items, state.back);
   const given = Array.isArray(args.items) ? structuredClone(args.items) : null;
   const aimed = await aim(args, { picture, norm, state, ...(take && { take }) });
-  const refuse = (r) => { if (state) Object.assign(state, { back: { items: given, why: r.error }, last: { drawn: false, texts: 0, left: [r.error] }, ...(r.look && { sent: r.look }) }); return r.image ? { text: r.error, image: r.image } : r.error; };
+  const refuse = (r) => { if (state) Object.assign(state, { back: { items: given, why: r.error }, ...(!goodNow(state.last, given, args) && { last: { drawn: false, texts: 0, left: [r.error] } }), ...(r.look && { sent: r.look }) }); return r.image ? { text: r.error, image: r.image } : r.error; };
   if (aimed.error) return refuse(aimed);
   const { look } = aimed;
   look?.words?.();
@@ -177,13 +178,13 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   if (look) look.lastWords = said;
   emit({ type: "mark", shape: "board", x: Math.round(all.x + all.w / 2), y: Math.round(all.y + all.h / 2), ...(replace && { clear: true }), board });
   const placed = look ? placementWarnings(page, boxes, texts) : [];
-  const notes = [...graph, ...aimed.notes, ...warnings, ...placed, ...selfOverlaps(boxes, paths, texts), ...fit.over.filter((n) => !notesLaid.placed.includes(n)).map((n) => `item ${n} (text) runs out of its empty area onto the page: break its long lines`)];
+  const notes = [...graph, ...aimed.notes, ...warnings, ...placed, ...selfOverlaps(boxes, paths, texts), ...fit.over.filter((n) => !notesLaid.placed.includes(n) && !clearLabel(page, texts, boxes, n - 1)).map((n) => `item ${n} (text) runs out of its empty area onto the page: break its long lines`)];
   // One fix call per look: after it, what is left is reported, not asked for again (each call costs a model turn).
   // The run counts its own: a look an earlier run used up its fix on no longer lets a covered text pass.
   const mine = state ?? look, ask = notes.length > 0 && !(mine?.fixes > 0);
   if (ask && mine) mine.fixes = 1;
-  if (look) look.drawn = [...paths.map((p) => bounds(p.pts)), ...texts.map((t) => bounds(textCorners(t)))].map((b) => inImage(b, look));
-  if (state) state.back = null, state.last = { drawn: true, texts: texts.length, left: [...notes, ...(cut.length || stray.length ? ["an answer was not written"] : [])], look };
+  noteShown(state, look, board, !replace);
+  if (state) state.back = null, state.last = { drawn: true, count: given?.length ?? 0, texts: texts.length, left: [...notes, ...(cut.length || stray.length ? ["an answer was not written"] : [])], look };
   const left = cut.length ? `Question(s) ${cut.join(", ")}: the blank is cut off by the window's edge, so the answer was not written; say in your reply that it needs a scroll. ` : "";
   const unseen = stray.length ? `Answer(s) ${stray.map((w) => `"${w}"`).join(", ")}: no blank for it is visible (another window may cover it), so it was not written; say so in your reply. ` : "";
   const shifted = moved.length ? `Text item(s) ${[...new Set(moved)].join(", ")} were moved off the print. ` : "";
@@ -223,10 +224,14 @@ function besideMarks(items, look) {
   });
 }
 
-// A screen box {x, y, w, h} as {x0, y0, x1, y1} in the look's picture pixels, with room for a halo.
-function inImage(b, look) {
-  const s = look.display.width / look.image.width, m = 6;
-  return { x0: (b.x - look.display.x) / s - m, y0: (b.y - look.display.y) / s - m, x1: (b.x + b.w - look.display.x) / s + m, y1: (b.y + b.h - look.display.y) / s + m };
+// A drawing without a fault is on the screen, and the call that would only replace it is sent back: it stays, and so does what
+// is known of it. More items than it has may be a part still missing.
+const goodNow = (last, given, args) => !!last?.drawn && !last.left.length && args.clear === true && given?.length > 0 && given.length <= last.count;
+
+// A figure's label past the edge of an empty area, with nothing printed under it, is on no page ("y = x²" beside its curve, macOS, 2026-12-27).
+function clearLabel(page, texts, boxes, item) {
+  const t = texts.find((q) => q.item === item), b = boxes.find((q) => q.item === item && q.kind === "text");
+  return !!t?.label && !!b && printShare(page, b, t) === 0;
 }
 
 /** clear only: wipe the board. */

@@ -7,6 +7,7 @@ import { inkShare } from "./check.js";
 import { isData } from "./data-items.js";
 import { latestLook, lookImage, platformLook, readLook } from "./look.js";
 import { fromWindow, follow, outside, tailsIn, shows } from "./picture.js";
+import { withoutOwnInk } from "./own-ink.js";
 import { ANSWERS } from "./quoted.js";
 import { tidyItems } from "./tidy-items.js";
 
@@ -42,6 +43,7 @@ export async function aim(args, { picture, norm = false, take = platformLook(), 
   const window = picture?.kind === "window" ? picture : null;
   const now = await readLook({ norm: base?.norm ?? norm, take, ...(window ? { frame: window.frame } : base?.frame && { frame: base.frame }) }).then((r) => r.look, () => null);
   if (now) now.frame = window?.frame ?? base?.frame ?? null;
+  for (const l of [base, now]) withoutOwnInk(l, state?.shown); // what this run drew itself is no print
   // The new picture is read in the planner's own space, also after a window's picture whose look was in pixels.
   const back = async (why) => { mem.refused = (mem.refused ?? 0) + 1; now.norm = base?.norm || norm; return { error: `error: ${why} ${REDO}${now.norm ? " Coordinates are on a 0-1000 grid of its width and height." : ""}`, image: await lookImage(now), look: now }; };
   if (base && window && !shows(base, window.frame)) base = null;
