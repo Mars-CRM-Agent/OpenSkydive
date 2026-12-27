@@ -116,6 +116,7 @@ export function inspectPage(want, point, scroll) {
     (e.id && receiver.getRootNode() === e.getRootNode() &&
       receiver.matches("a[href],input[type=file]") && receiver.getAttribute("aria-labelledby")?.split(/\s+/).includes(e.id)));
   hit.covered = !front || (!inside(front.e, target) && !related);
+  if (scroll && document.hidden && !performance.getEntriesByType("paint").length) hit.needsPaint = true;
   if (related && receiver.matches(":disabled,[aria-disabled=true],[inert]")) return { blocked: "disabled" };
   return hit;
 }

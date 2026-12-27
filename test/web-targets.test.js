@@ -72,6 +72,30 @@ test("the password guard follows the focused path through alternating frames and
   await check();
 });
 
+test("an unpainted background control requests one frame before checking stability again", async () => {
+  for (const state of ["unpainted", "already painted", "capture failed", "blocked after paint"]) {
+    const calls = [];
+    const page = new WebPage({ async send(method, params, _ms, id) {
+      assert.equal(id, "frame");
+      calls.push(method);
+      if (method === "Page.captureScreenshot") {
+        assert.equal(params.clip.width * params.clip.height, 1);
+        if (state === "capture failed") throw Error("capture failed");
+      }
+    } }, "frame");
+    page.call = async () => {
+      if (calls.length && state === "blocked after paint") return { blocked: "disabled" };
+      return { tag: "button", label: "Next", rect: [0, 0, 20, 20], x: 10, y: 10, needsPaint: state !== "already painted" };
+    };
+    if (state === "blocked after paint") await assert.rejects(page.clickText("Next"), { code: "disabled" });
+    else await page.clickText("Next");
+    assert.deepEqual(calls, [
+      ...(state === "already painted" ? [] : ["Page.captureScreenshot"]),
+      ...Array(state === "blocked after paint" ? 0 : 3).fill("Input.dispatchMouseEvent"),
+    ]);
+  }
+});
+
 test("an element that moves must settle before sending fractional mouse events", async () => {
   const events = [];
   const page = new WebPage({ async send(m, p) { events.push([m, p.x, p.y]); } });
