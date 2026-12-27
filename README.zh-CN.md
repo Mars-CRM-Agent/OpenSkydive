@@ -42,6 +42,8 @@
 | 9 | [把 PDF 表格复制到 Numbers](https://openskydive.bot/zh-CN/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme) | ✅ 6.4 秒 | ✅ 9.9 秒 | ❌ 180.3 秒 |
 | 10 | [添加提醒事项](https://openskydive.bot/zh-CN/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme) | ✅ 3 秒 ±5 | ✅ 10 秒 ±5 | ❌ 180.0 秒 |
 
+12 月 17 日录制时，10 条 Skydive 录像中有 7 条提示网络慢，用时不作速度对比。我们正在按更严格的规则重新录制。
+
 下面每一项都是真实并排录屏转成的 GIF，三个工具从指令结束同时开始，按标注倍速播放，最后停在显示全部结果的那一帧。点 GIF 打开带读回说明的任务页；**高清视频**是原速完整录屏。
 
 ### 1. 打开深色模式
