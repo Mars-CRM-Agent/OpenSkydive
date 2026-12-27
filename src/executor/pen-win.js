@@ -15,8 +15,9 @@ const STEP_PX = 3; // move spacing along a segment
 const CHUNK = 6; // polylines between foreground checks
 // Fixed waits around each stroke, in ms (#240): before the button goes down at the start point, after
 // it, and after it comes up (before the jump to the next stroke). Measured on Paint with
-// bench/pen-win/pauses.js; the old 40/40/120 cost 200 ms a stroke.
-export const PAUSES = Object.freeze({ down: 40, settle: 40, up: 120 });
+// bench/pen-win/pauses.js (2026-12-27): every stroke set drew whole 5 times in a row down to 0/0/0;
+// 2/2/6 is one step above that. The old 40/40/120 cost 200 ms a stroke.
+export const PAUSES = Object.freeze({ down: 2, settle: 2, up: 6 });
 
 // C#: everything that touches the window, the cursor and input. Coordinates are physical pixels
 // (the process is per-monitor DPI aware before any call).

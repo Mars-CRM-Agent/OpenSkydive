@@ -44,7 +44,7 @@ test("pen-win waits only as long as Paint needs around each stroke (#240)", asyn
   const pauses = strokePauses(seen[0].script);
   assert.equal(pauses.length, 3); // before pen down, after it, after pen up
   const total = pauses.reduce((a, b) => a + b, 0);
-  assert.ok(total <= 60, `fixed pauses per stroke ${pauses.join("+")} = ${total} ms (was 200 ms in #240)`);
+  assert.ok(total <= 10, `fixed pauses per stroke ${pauses.join("+")} = ${total} ms (was 200 ms in #240)`);
 });
 
 test("pen-win reports the script's refusal and a partial drawing", async () => {
