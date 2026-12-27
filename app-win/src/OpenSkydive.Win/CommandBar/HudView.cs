@@ -190,6 +190,7 @@ public sealed partial class HudView : Grid
         inputSlot.Children.Add(typingStack);
         inputSlot.Children.Add(listeningRow);
         inputSlot.Children.Add(consentNotice);
+        inputSlot.Children.Add(stepSeconds); // the amount step's seconds, at the right end (HudView.ConsentStep)
         Grid.SetColumn(inputSlot, 0);
         Grid.SetColumn(levelMeter, 1);
         Grid.SetColumn(actionBtn, 2);

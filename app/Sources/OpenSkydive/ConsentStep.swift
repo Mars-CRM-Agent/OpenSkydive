@@ -22,12 +22,12 @@ struct AmountNotice: View {
                 Text(step.amount ?? String(ui: "Check the amount on screen"))
                     .font(.system(size: step.amount == nil ? 15 : 22, weight: .bold)).monospacedDigit().lineLimit(1).fixedSize()
                     .accessibilityIdentifier("consentAmount")
-                Text(hint).font(.system(size: 13, weight: .medium)).foregroundStyle(step.retry == nil ? .secondary : .primary)
+                Text(hint).font(.system(size: 13, weight: .medium)).foregroundStyle(.primary) // white like the question line: it says what to do
                     .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("consentStepHint")
                 Spacer(minLength: 4)
                 Text(String(format: String(ui: "%lld s"), Int64(max(0, step.until.timeIntervalSince(context.date).rounded(.up)))))
-                    .font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(.secondary)
+                    .font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(.primary.opacity(0.85))
                     .accessibilityIdentifier("consentStepSeconds")
             }
             .frame(maxWidth: .infinity, alignment: .leading)

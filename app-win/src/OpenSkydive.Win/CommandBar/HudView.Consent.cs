@@ -44,13 +44,15 @@ public sealed partial class HudView
         var backed = held is not null ? Visibility.Visible : Visibility.Collapsed;
         barBacking.Visibility = backed;
         if (declineBacking is not null) declineBacking.Visibility = backed;
-        if (held is null) return;
+        if (held is null) { stepSeconds.Visibility = Visibility.Collapsed; return; }
         SetVoiceMenuOpen(false);
         SetAgentMenuOpen(false);
         typingStack.Visibility = listeningRow.Visibility = Visibility.Collapsed;
         if (agreeLabel is not null) agreeLabel.Text = Loc.T(held.Step is null ? "Consent_Agree" : "Consent_Pay");
         if (held.Step is { } step) { ShowAmountStep(step); return; }
         stepTimer?.Stop();
+        stepSeconds.Visibility = Visibility.Collapsed;
+        consentNotice.Margin = new Thickness(0);
         if (consentNotice.Text == held.Text && consentNotice.Inlines.Count == 0) return;
         consentNotice.Inlines.Clear();
         consentNotice.Text = held.Text;

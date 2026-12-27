@@ -14,6 +14,16 @@ namespace OpenSkydive.CommandBar;
 public sealed partial class HudView
 {
     TextBlock? agreeLabel;
+    readonly TextBlock stepSeconds = new()
+    {
+        FontFamily = new FontFamily("Segoe UI Variable Text"),
+        FontSize = 13,
+        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+        Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(217, 255, 255, 255)),
+        VerticalAlignment = VerticalAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Right,
+        Visibility = Visibility.Collapsed,
+    };
     DispatcherTimer? stepTimer;
 
     void ShowAmountStep(AmountStep step)
@@ -21,9 +31,12 @@ public sealed partial class HudView
         var left = Math.Max(0, (int)Math.Ceiling((step.Until - DateTime.UtcNow).TotalSeconds));
         consentNotice.Inlines.Clear();
         consentNotice.FontSize = 13;
+        consentNotice.Margin = new Thickness(0, 0, 56, 0); // room for the seconds on the right
         consentNotice.Inlines.Add(new Run { Text = step.Amount ?? Loc.T("Consent_CheckAmount"), FontSize = step.Amount is null ? 15 : 22, FontWeight = Microsoft.UI.Text.FontWeights.Bold });
-        consentNotice.Inlines.Add(new Run { Text = "   " + Hint(step), Foreground = new SolidColorBrush(step.Retry is null ? Windows.UI.Color.FromArgb(191, 255, 255, 255) : Microsoft.UI.Colors.White) });
-        consentNotice.Inlines.Add(new Run { Text = "   " + string.Format(Loc.T("Consent_Seconds"), left), Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(191, 255, 255, 255)) });
+        consentNotice.Inlines.Add(new Run { Text = "   " + Hint(step), Foreground = new SolidColorBrush(Microsoft.UI.Colors.White) }); // white like the question line
+        // The seconds sit at the right end of the line, as on macOS.
+        stepSeconds.Text = string.Format(Loc.T("Consent_Seconds"), left);
+        stepSeconds.Visibility = Visibility.Visible;
         if (stepTimer is null)
         {
             stepTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
