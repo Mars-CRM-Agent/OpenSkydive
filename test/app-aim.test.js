@@ -174,15 +174,21 @@ test("a name no app has is asked about, never taken for the app in front", async
   }
 });
 
-test("full screen by the window's button: not in an app the user did not name, once", async () => {
-  const click = (app, id) => use("click", { app, element: 3 }, id), said = (r) => r.llm.requests.map((q) => results(q)).join("\n");
-  const lost = await go([click("com.google.Chrome", "c1"), say("没有找到蓝鲸记账本。")], "把蓝鲸记账本全屏");
-  assert.match(said(lost), /no app here is called "蓝鲸记账本", and the window of Google Chrome is not it\. Tell the user it was not found/);
-  const other = await go([click("com.google.Chrome", "c1"), click("com.example.orca", "c2"), say("好了。")], "把 Orca 全屏");
-  assert.match(said(other), /asked for the window of Orca .*not of Google Chrome/);
-  assert.match(results(other.llm.requests.at(-1)), /^ok/m, "the click in Orca goes through");
-  // What a page shows is no app either: the planner may insist, and is not stopped twice.
-  const live = await go([click("com.google.Chrome", "c1"), click("com.google.Chrome", "c2"), say("好了。")], "把直播间全屏");
-  assert.equal(said({ llm: { requests: [live.llm.requests.at(-1)] } }).match(/no app here is called/g).length, 1);
-  for (const s of ["把视频全屏", "点一下 Chrome 的全屏按钮", "放大一点"]) assert.doesNotMatch(said(await go([click("com.google.Chrome", "c1"), say("好了。")], s)), /no app here is called|asked for the window/, s);
+test("a window's own full screen button is never clicked in an app the user did not name", async () => {
+  const click = (app, args, id) => use("click", { app, ...args }, id), CR = "com.google.Chrome", at = (r, n) => results(r.llm.requests[n]);
+  const dump = "\t0 standard window Blanket\n\t\t2 full screen button Description: full screen button\n\t\t3 button 全屏\n\t\t4 button 最大化, ID: Maximize\n\t\t5 button Maximize";
+  const seen = { during: (run) => { run.rt.engine.x.dumps = new Map([[CR, dump]]); } };
+  const MISS = /no app here is called "蓝鲸记账本", and the window of Google Chrome is not it\. Tell the user "蓝鲸记账本" was not found, and leave this window as it is$/gm;
+  for (const element of [2, 4, 5]) {
+    const r = await go([click(CR, { element }, "c1"), click(CR, { element }, "c2"), click(CR, { x: 1203, y: 16 }, "c3"), say("NOT DONE:")], "把蓝鲸记账本全屏", seen);
+    assert.equal(at(r, 3).match(MISS)?.length, 3, `element ${element}: ${at(r, 3)}`);
+    assert.equal(r.res.text, "未完成：没有找到“蓝鲸记账本”。", "a bare NOT DONE gets its reason");
+  }
+  const other = await go([click(CR, { element: 2 }, "c1"), click("com.example.orca", { element: 2 }, "c2"), say("好了。")], "把 Orca 全屏", seen);
+  assert.match(at(other, 1), /asked for the window of Orca .*not of Google Chrome/);
+  assert.match(at(other, 2), /^ok/m, "the click in Orca goes through");
+  // A player's button on a page is refused once: the words may be about what the page shows.
+  const live = await go([click(CR, { element: 3 }, "c1"), click(CR, { element: 3 }, "c2"), say("好了。")], "把直播间全屏", seen);
+  assert.equal(at(live, 2).match(/no app here is called/g).length, 1); assert.match(at(live, 1), /click again/);
+  for (const s of ["把视频全屏", "点一下 Chrome 的全屏按钮", "放大一点"]) assert.doesNotMatch(at(await go([click(CR, { element: 2 }, "c1"), say("好了。")], s, seen), 1), /no app here is called|asked for the window/, s);
 });

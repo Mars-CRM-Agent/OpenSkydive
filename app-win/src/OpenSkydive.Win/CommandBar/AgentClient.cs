@@ -12,7 +12,7 @@ public abstract partial record AgentEvent(string? RunId)
     public sealed record Status(string? RunId, string State, string? Message) : AgentEvent(RunId);
     public sealed record Step(string? RunId, string? AgentId, string? Agent, string? App, string? Action, string? Label, ScreenPoint? Point) : AgentEvent(RunId);
     public sealed record Text(string? RunId, string Delta) : AgentEvent(RunId);
-    /// <summary><paramref name="Code"/>: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).</summary>
+    /// <summary><paramref name="Code"/>: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "hosted_off" when signed in with the hosted model off and the local model not running, "no_agent" with no decider attached (src/agent/no-agent.js).</summary>
     public sealed record Final(string? RunId, bool Ok, string Result, string? Code = null, bool OfferSignIn = false) : AgentEvent(RunId);
     /// <summary>Spoken feedback: the live-video planner's own voice (src/agent/voiceout.js), sent live, never replayed.
     /// One of: <paramref name="Audio"/> (PCM16 LE mono at <paramref name="Rate"/>), <paramref name="Words"/> (what that
@@ -233,7 +233,8 @@ public sealed partial class AgentClient
                 "step" => DecodeStep(root, run),
                 "text" or "delta" => new AgentEvent.Text(run, GetString(root, "delta") ?? GetString(root, "text") ?? ""),
                 // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
-                // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
+                // "hosted_off": signed in, hosted model off, local model not running (issue #332); "no_agent": no decider
+                // attached (src/agent/no-agent.js). Shown in UI language.
                 "final" or "done" or "answer" => OpenSkydive.Win.Shell.Loc.Answering(OpenSkydive.Win.Shell.Loc.LastAnswer = GetString(root, "lang"), () => DecodeFinal(root, run)),
                 "voice" => DecodeVoice(root, run),
                 "mark" => DecodeMark(root, run),
@@ -258,6 +259,7 @@ public sealed partial class AgentClient
             "no_model" => OpenSkydive.Win.Shell.Loc.T("Agent_NoModel"),
             "no_plan" => OpenSkydive.Win.Shell.Loc.T("Agent_NoPlan"),
             "free_used" => OpenSkydive.Win.Shell.Loc.T("Agent_FreeUsed"),
+            "hosted_off" => OpenSkydive.Win.Shell.Loc.T("Agent_HostedOff"),
             "no_agent" => OpenSkydive.Win.Shell.Loc.T("Agent_NoAgent"),
             _ => null,
         };

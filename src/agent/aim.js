@@ -25,6 +25,7 @@ import { resizeBar } from "./bar.js";
 import { dropDesk } from "./projection.js";
 import { boardWords } from "../point/board-words.js";
 import { refuse } from "./aim-rules.js";
+import { notDone, notDoneClaim } from "./verify.js";
 
 const FRONT = "front"; // the app the user has in front, as the planner may call it; which one it is stays here
 const START_MS = 700; // the lines come with the request when they are ready by then
@@ -210,8 +211,10 @@ export class Aim {
   }
 
   /** Before the answer: the app the user asked for, and nothing else, must be in front. Answers what to say when it is not. */
-  async arrive() {
+  async arrive(text) {
     const r = this.request, zh = /[\u3400-\u9fff]/.test(this.said);
+    // "NOT DONE:" and no reason after it: the reason is known here.
+    if (r?.none && !r.browser && notDoneClaim(text) === notDone("")) return notDone(zh ? `没有找到“${r.name}”。` : `"${r.name}" was not found.`, [this.said]);
     this.memory.left(this.entry(this.front));
     if (r?.verb === "window" && r.app && /全屏|full ?screen/i.test(this.said) && !LEAVE_FULL.test(this.said)) {
       const now = await Promise.resolve(this.full(r.app)).catch(() => null);
