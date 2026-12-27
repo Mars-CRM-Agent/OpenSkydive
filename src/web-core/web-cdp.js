@@ -9,6 +9,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
+import { inspectPage } from "./dom.js";
+import { observePage } from "./observe.js";
+import { setTimeout as delay } from "node:timers/promises";
 import { CdpSocket, httpJson } from "./cdp-ws.js";
 
 // User data dirs per browser id (browsers.js), macOS under ~/Library/Application Support, Windows under %LOCALAPPDATA%.
@@ -36,37 +39,6 @@ export function activePort(id, { os = process.platform, env = process.env, read 
   } catch { return null; }
 }
 
-// In-page scripts. FIND scores visible, interactive elements by how their accessible text matches; it returns the
-// best one's viewport rect (CSS pixels) and label, after scrolling it into view.
-const FIND = `(want) => {
-  const norm = (s) => String(s || "").replace(/\\s+/g, " ").trim().toLowerCase();
-  const w = norm(want);
-  const label = (e) => norm(e.getAttribute("aria-label") || e.getAttribute("placeholder") || e.getAttribute("title") || e.getAttribute("alt") || (e.labels && e.labels[0] && e.labels[0].innerText) || e.innerText || e.value || "");
-  const sel = "a,button,input,textarea,select,[role=button],[role=link],[role=textbox],[role=tab],[role=menuitem],[role=option],[role=checkbox],[contenteditable=true],[tabindex],summary,label";
-  let best = null, score = 0;
-  for (const e of document.querySelectorAll(sel)) {
-    const r = e.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2 || getComputedStyle(e).visibility === "hidden") continue;
-    const l = label(e);
-    const s = l === w ? 3 : l.startsWith(w) ? 2 : l.includes(w) ? 1 : 0;
-    if (s > score || (s === score && s && best && l.length < best.l.length)) { best = { e, l }; score = s; }
-  }
-  if (!best) return null;
-  best.e.scrollIntoView({ block: "center", inline: "center" });
-  const r = best.e.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2, rect: [r.left, r.top, r.width, r.height], label: best.l.slice(0, 80), tag: best.e.tagName.toLowerCase() };
-}`;
-
-// AT returns the element under a viewport point: its rect, label and tag.
-const AT = `(x, y) => {
-  let e = document.elementFromPoint(x, y);
-  if (!e) return null;
-  const hit = e.closest("a,button,input,textarea,select,[role],[contenteditable=true],img,video,canvas,label,li,td,th,h1,h2,h3,p") || e;
-  const r = hit.getBoundingClientRect();
-  const l = (hit.getAttribute("aria-label") || hit.getAttribute("alt") || hit.innerText || hit.value || "").replace(/\\s+/g, " ").trim();
-  return { rect: [r.left, r.top, r.width, r.height], label: l.slice(0, 80), tag: hit.tagName.toLowerCase() };
-}`;
-
 // Where the page's viewport sits on screen, in screen points: window position plus the browser's top chrome.
 const VIEWPORT = `() => ({ x: window.screenX + (window.outerWidth - window.innerWidth) / 2, y: window.screenY + window.outerHeight - window.innerHeight, dpr: window.devicePixelRatio || 1, url: location.href })`;
 
@@ -90,8 +62,16 @@ const BOXES = `(marks) => {
   return true;
 }`;
 
+export class ElementBlocked extends Error {
+  constructor(reason) {
+    super("Web element not clicked: " + reason);
+    this.code = reason === "disabled" ? "disabled" : "blocked";
+  }
+}
+
 export class WebPage {
   constructor(ws, sessionId = null) { this.ws = ws; this.sessionId = sessionId; }
+  observe(listener) { return observePage(this, listener); }
   send(m, p = {}, t = 8000) { return this.ws.send(m, p, t, this.sessionId ?? undefined); }
   async call(fn, ...args) {
     const r = await this.send("Runtime.evaluate", { expression: `(${fn})(...${JSON.stringify(args)})`, returnByValue: true, awaitPromise: true });
@@ -105,19 +85,46 @@ export class WebPage {
   }
   // Click the element named `text`: {label, tag} or null when the page has none.
   async clickText(text) {
-    const hit = await this.call(FIND, text);
-    if (!hit) return null;
-    await this.clickAt(Math.round(hit.x), Math.round(hit.y));
-    return hit;
+    let previous, first;
+    const until = Date.now() + 1800;
+    do {
+      const hit = await this.call(inspectPage, text, null, !first);
+      if (!hit && !first) return null;
+      if (hit?.blocked) throw new ElementBlocked(hit.blocked);
+      first ??= hit;
+      const same = hit && hit.tag === first.tag && hit.label.replace(/\d+/g, "#") === first.label.replace(/\d+/g, "#");
+      // Allow small pulses, bounded by the smaller side. Both samples must hit the named control.
+      const tolerance = same && Math.min(2, hit.rect[2] / 8, hit.rect[3] / 8);
+      if (same && !hit.covered && previous && !previous.covered && hit.label === previous.label &&
+          hit.rect.every((v, i) => Math.abs(v - previous.rect[i]) <= tolerance)) {
+        await this.clickAt(hit.x, hit.y);
+        return hit;
+      }
+      previous = same ? hit : null;
+      await delay(60);
+    } while (Date.now() < until);
+    throw new ElementBlocked("obscured or moving");
   }
   async insertText(text) { await this.send("Input.insertText", { text }); }
   viewport() { return this.call(VIEWPORT); }
-  elementAt(x, y) { return this.call(AT, x, y); }
+  elementAt(x, y) { return this.call(inspectPage, null, [x, y]); }
   // A PNG of the page with numbered boxes (marks: [{n, rect, note}]), as a Buffer.
   async markedShot(marks) {
-    await this.call(BOXES, marks);
-    try { return Buffer.from((await this.send("Page.captureScreenshot", { format: "png" }, 15000)).data, "base64"); }
-    finally { await this.call(`() => document.getElementById("__osd_marks")?.remove()`).catch(() => {}); }
+    // On Windows a hidden page can stop producing frames while the overlay is changing.
+    // Keep frames flowing on this session only, without selecting or focusing the tab.
+    const hidden = process.platform === "win32" && await this.call(() => document.hidden);
+    let streaming = false;
+    try {
+      if (hidden) {
+        await this.send("Page.startScreencast", { format: "png" }, 3000);
+        streaming = true;
+      }
+      await this.call(BOXES, marks);
+      return Buffer.from((await this.send("Page.captureScreenshot", { format: "png" }, 15000)).data, "base64");
+    } finally {
+      if (streaming) await this.send("Page.stopScreencast", {}, 3000).catch(() => {});
+      await this.call(`() => document.getElementById("__osd_marks")?.remove()`).catch(() => {});
+    }
   }
   close() { this.ws.close(); }
 }
@@ -189,6 +196,7 @@ export async function openPage(id, { endpoint = null, ports = envPorts(), active
     const t = pages.find((x) => x.targetId === leases.get(id)) ?? pages[0];
     if (!t) { ws.close(); return null; }
     const { sessionId } = await ws.send("Target.attachToTarget", { targetId: t.targetId, flatten: true }, 5000);
+    await ws.send("Inspector.enable", {}, 3000, sessionId);
     return new WebPage(ws, sessionId);
   } catch (e) { ws.close(); throw e; }
 }

@@ -79,6 +79,15 @@ export function isConsole(app) {
   return CONSOLE.test(String(app ?? "").trim().replace(/\.app$/i, ""));
 }
 
+// Only after a tool succeeded can an exact app name outside the alias table confirm an open-only request.
+export function matchesOpened(text, opened) {
+  const intent = lastIntent(text).trim();
+  if (!opened?.size || !VERB.test(intent)) return false;
+  const name = intent.replace(VERB, "").replace(/[。.!！]+$/, "").trim().toLowerCase();
+  const app = opened.get(name) ?? opened.get(name.replace(TAIL, "").trim());
+  return !!app && !isConsole(app);
+}
+
 /** The take says more than its lead clause opening `said` ("打开微信，给张三发消息"; not "打开微信吧" or "open Calculator"). */
 export function beyondLead(text, said = "") {
   let rest = lastIntent(text).trim().replace(VERB, "");
