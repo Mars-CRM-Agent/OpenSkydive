@@ -26,6 +26,7 @@ import { webStuck, WEB_PUSH, LOOK_AGAIN } from "./webcheck.js";
 import { isNativeTool } from "./native-tools/index.js";
 import { makes, RepeatCheck } from "./repeat.js";
 import { EarlyCheck } from "./early-check.js";
+import { FolderCheck } from "./folder-check.js";
 import { leadApp, beyondLead, matchesOpened } from "./early.js";
 import { Ledger } from "./ledger.js";
 import { onlyAsksScreen } from "../apps/words.js";
@@ -86,8 +87,10 @@ export class Verifier {
   // said: the user's words of this run (AgentRun.said, kept current by steers), as a function.
   // repeat: the earlier run of the thread this request repeats (repeat.js Asked.repeats), or null.
   // early: the app opened while the user was speaking (early.js), or null (early-check.js).
-  constructor({ enabled = true, actFirst = false, said = () => [], repeat = null, early = null } = {}) {
+  // folder: true for the known-folder check on this computer (folder-check.js), a FolderCheck (tests), or null.
+  constructor({ enabled = true, actFirst = false, said = () => [], repeat = null, early = null, folder = null } = {}) {
     this.enabled = enabled;
+    this.folder = folder === true ? new FolderCheck() : folder;
     this.repeat = new RepeatCheck(repeat);
     this.early = new EarlyCheck(early);
     this.calls = 0; // tool calls the run has made
@@ -160,7 +163,11 @@ export class Verifier {
     else if (stuck) return { end: notDone(notDone("", said).startsWith("未") ? stuck.zh : stuck.en, said) }; // the user's language
     const idle = this.enabled && !this.acted && !this.rejected ? this.idle.review(this, tools, judge) : null;
     if (idle?.push) return idle;
-    if (!this.enabled || !judge?.brain || (!this.changed && !this.rejected && !idle?.judge)) return null;
+    // "进入下载文件夹": the file manager's front window must be at that folder's real path, whatever its title says.
+    const folder = this.enabled && this.folder && !CLAIM.test(answer) ? await this.folder.review(said, this.opened, judge?.emit) : null;
+    if (folder?.push) return folder;
+    if (folder?.fact) this.states.set("\0folder", { app: folder.fact.app, before: null, now: { state: folder.fact.state }, changed: false });
+    if (!this.enabled || !judge?.brain || (!this.changed && !this.rejected && !idle?.judge && !folder?.fact)) return null;
     if (this.verdicts >= MAX_VERDICTS) return this.rejected ? { end: notDone(this.rejected, judge.said) } : null;
     this.verdicts++;
     this.changed = false;
