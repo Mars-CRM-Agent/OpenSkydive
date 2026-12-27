@@ -55,7 +55,7 @@ export async function checkIntent(runs, text, options = {}) {
     ? (ahead?.by === "model" ? { ...ahead, ahead: true } : await judgeLive(gate, text, context, { build: runs.brains.gate ?? gateBrain, log: (s) => rt.log?.(s) }))
     : await classifyIntent(brain, text, context, options).then((v) => (early ? { ...v, instruction: true } : v));
   if (!verdict.instruction && verdict.by === "model") runs.heldTake.hold(text);
-  const how = verdict.gate?.model ? ` (live gate ${verdict.gate.model}, ${verdict.gate.tries} ${verdict.gate.tries > 1 ? "tries" : "try"}${verdict.ahead ? `, asked ahead ${verdict.gate.ms}ms` : ""})` : "";
+  const how = verdict.gate?.model ? ` (live gate ${verdict.gate.model}, ${verdict.gate.tries} ${verdict.gate.tries > 1 ? "tries" : "try"}${verdict.ahead ? `, asked ahead ${verdict.gate.ms}ms` : ""})${callTime(verdict.gate.time)}` : "";
   rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
   const { gate: _g, ahead: _a, ...out } = verdict;
   return out;
@@ -65,3 +65,5 @@ export async function checkIntent(runs, text, options = {}) {
 export function unknownApp(runs, text, judged) {
   return !!judged && !!runs.rt?.apps?.known?.length && (!!appRequest(text)?.only || !!sizeRequest(text));
 }
+
+const callTime = (t) => (!t ? "" : t.cut ? ` (call: first token ${t.first}ms, cut at the verdict ${t.done}ms)` : ` (call: headers ${t.sent}ms, first token ${t.first}ms, done ${t.done}ms, ${t.in}+${t.out} tokens)`);

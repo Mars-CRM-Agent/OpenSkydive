@@ -34,7 +34,11 @@ what is on the screen, what the agent just did, how long things take, or what co
 for the agent even when it begins with or contains an action word: "保存按钮藏在菜单最底下" and "打印之前先预览一下比较好"
 describe, "Open the file menu and you'll see it" and "Paste it twice and it breaks" explain. A request asks the
 agent to act now and says what to act on; a sentence that tells how something is, usually goes, went or will go
-(a fact, a habit, an opinion, an example, a plan for later) is narration.
+(a fact, a habit, an opinion, an example, a plan for later) is narration. So is an action word followed by how that action
+used to be, how long or hard it is, or what it is like ("订张机票以前要跑好几趟售票处", "booking a flight meant three phone calls back then"), and
+advice to the listeners about what they themselves should do or watch for ("看的时候注意单位", "that warning can be ignored",
+"记得给视频点个赞"): the listener is meant to act, not the agent. A request to the agent names something to do on the
+screen now, even with a filler or an address in front ("哎，把这段删了", "alright class, underline the verb", "我们把这个数标出来").
 When you cannot tell a request from narration, answer false: an action nobody asked for, on the user's screen in
 front of an audience, is worse than a request the user repeats.`;
 
@@ -65,6 +69,7 @@ pauses, so the latest utterance may continue it. If it does, judge the two toget
 
 const FILLER = /^(?:[嗯唔啊呃额哦噢喔哈呵诶欸哎唉嘿哼]|um+|uh+|hm+|mm+|ah+|oh+|er+|erm|huh|hmm+)$/i;
 const TIMEOUT_MS = 8000;
+const READ = /"instruction"\s*:\s*(?:true|false)\b/i;
 
 /** Strips punctuation and spaces; what is left of a filler-only take is a run of interjections. */
 export function isFiller(text) {
@@ -155,13 +160,18 @@ async function classify(brain, text, context, options) {
   if (options.rewrite && vocabulary.length) lines.push(`The user's vocabulary: ${vocabulary.join(", ")}`);
   if (context.before) lines.push(`Said a moment before (left out on its own): ${String(context.before).slice(0, 300)}`);
   lines.push(`The user's latest utterance: ${text.trim().slice(0, 600)}`);
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  // A verdict-only answer opens with "instruction" (VERDICT_FORMAT): the stream is cut once it is read, so the
+  // reason's tokens are not waited for. A rewrite or a join needs the rest of the answer.
+  const enough = new AbortController(), quick = !options.rewrite && !context.before;
+  const signal = quick ? AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), enough.signal]) : AbortSignal.timeout(TIMEOUT_MS);
+  let seen = "";
+  const onText = quick ? (t) => { seen += t; if (READ.test(seen)) enough.abort(new Error("verdict read")); } : undefined;
   try {
     const out = await brain.turn({
       messages: [{ role: "system", content: INTENT_PROMPT + (context.before ? JOIN_PROMPT : "") + (options.rewrite ? REWRITE_PROMPT : VERDICT_FORMAT) },
         { role: "user", content: lines.join("\n") }],
-      signal,
-    });
+      signal, ...(onText && { onText }),
+    }).catch((e) => { if (enough.signal.aborted) return { text: seen, cut: true }; throw e; });
     const verdict = parseVerdict(out.text);
     if (!verdict) return localVerdict(text, "unreadable verdict");
     return { ...verdict, by: "model" };

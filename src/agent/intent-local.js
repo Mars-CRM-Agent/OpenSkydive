@@ -32,9 +32,10 @@ const ZH_VERBS = [
 const ZH = new RegExp(`^${LEAD}(?:(?:把|在|到|去|往|用)[^，,。.!?！？]{1,14}?)?(?:${ZH_VERBS.join("|")})(?![了过着得的是])(.{0,16})$`, "u");
 // The action word used as a topic ("搜索功能", "删除操作"), or a comment, a habit or a time ("其实特别方便", "以前要好几分钟").
 // A request goes on only with what to act on; a statement goes on with a second predicate: a subject of its own (我,
-// 他), a complement (得), a time or sequence (以后, 之后, 着, 过), an adverb (也, 就, 还, 才, 又) or a comparison (比, 更, 越).
+// 他), a complement (得), a need or a negation (需要, 要, 不, 没), a time or sequence (以后, 之后, 着, 过), an adverb (也, 就,
+// 还, 才, 又) or a comparison (比, 更, 越).
 const ZH_TOPIC = /^(?:里面|里边|功能|操作|方式|效果|速度|结果|过程|的时候|起来[很挺真])/u;
-const ZH_COMMENT = /是|很|可以|能|我(?=[\u3400-\u9fff])|他|她|得|以后|之后|之前|着|过|也|就|还|才|又|比|更|越|挺|太|真|特别|比较|非常|最|经常|以前|总是|已经|其实|时候|的话|会|可能|应该|一般|平时|通常|觉得|感觉|方便|容易|不错|好用|常用|小心|道理|不了|不行|没有/u;
+const ZH_COMMENT = /是|很|可以|能|需要|必须|要|不|没|我(?=[\u3400-\u9fff])|他|她|得|以后|之后|之前|着|过|也|就|还|才|又|比|更|越|挺|太|真|特别|比较|非常|最|经常|以前|总是|已经|其实|时候|的话|会|可能|应该|一般|平时|通常|觉得|感觉|方便|容易|不错|好用|常用|小心|道理|不了|不行|没有/u;
 const EN_LEAD = String.raw`(?:(?:ok(?:ay)?|now|then|and|so|please|hey|can you|could you|would you|will you|go ahead and|let's)[,\s]+)*`;
 const EN_VERBS = "open|close|quit|clear|erase|wipe|delete|remove|draw|mark|highlight|circle|click|tap|press|type|write|fill|search|look up|find|send|reply|copy|paste|save|create|make|add|new|print|play|pause|stop|cancel|undo|go|switch|change|show|hide|zoom|scroll|move|drag|calculate|compute|read|summarize|translate|tell me|set|turn|start|run|redo|list|explain|compare";
 const PARTICLE = "up|down|out|in|on|off|back|over|to|into|at|for|under|around";
