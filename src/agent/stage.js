@@ -20,6 +20,11 @@ const resolveApp = async (name, app) => (isGenericBrowser(app) ? (await whichBro
 
 // Tools that act on `args.app` and so show it (open_app starts it; observe reads it before the next step).
 const SHOWS = new Set(["open_app", "activate_app", "observe", "click", "type_text", "press_key", "scroll", "wait_for", "fill_password"]);
+// macOS native tools (native-tools/) carry no `app`: each always works in one app, which is the one shown. Without
+// this a spoken Keynote, QuickTime or Shortcuts task finished in a hidden app and the user saw only "done".
+export const NATIVE_APP = { keynote: "Keynote", quicktime: "QuickTime Player", shortcuts: "Shortcuts", numbers: "Numbers", pages: "Pages", textedit: "TextEdit", reminders: "Reminders" };
+/** The app a tool call acts on and so shows, or "" (a tool that shows nothing, or no app named). */
+export const shownApp = (name, args) => (SHOWS.has(name) && typeof args?.app === "string" ? args.app.trim() : NATIVE_APP[name] ?? "");
 const SELF = /^(openskydive|openskydivenative|fun\.brezza\.openskydive(\.app)?|openskydive(-native)?\.exe)$/i;
 
 /** Did the user's words in the bar come by voice? */
@@ -51,8 +56,8 @@ export class Stage {
 
   /** Before a tool call: brings its app to the front when it is not there. Never throws, never refuses. */
   async before(name, args = {}) {
-    const said = typeof args?.app === "string" ? args.app.trim() : "";
-    if (!SHOWS.has(name) || !said || this.yielded) return null;
+    const said = shownApp(name, args);
+    if (!said || this.yielded) return null;
     let app = said;
     try {
       app = await this.resolve(name, said);
