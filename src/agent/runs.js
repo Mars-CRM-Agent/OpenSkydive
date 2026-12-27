@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { ChatBrain } from "./chat.js";
-import { RealtimeBrain } from "./realtime.js";
+import { RealtimeBrain, liveUsage } from "./realtime.js";
 import { DoubaoBrain } from "./doubao.js";
 import { agentSettings, plannerConfig, systemPrompt, AgentMemory, saveAgentSettings } from "./settings.js";
 import { Threads } from "./thread.js";
@@ -13,7 +13,7 @@ import { limitsFor } from "./projection.js";
 import { scheduleObservation } from "./observer.js";
 import { contextTokens } from "../config.js";
 import { Channel } from "./channel.js";
-import { wantsDraw, drawNote, osWords, boardWords, drawTarget, screenDrawNote } from "./tools.js";
+import { wantsDraw, drawNote, osWords, boardWords, drawTarget, screenDrawNote, wantsMark } from "./tools.js";
 import { taskNotes } from "./notes.js";
 import { isLocal } from "../status.js";
 import { isCloud } from "../account/index.js";
@@ -33,10 +33,11 @@ import { EarlyActions } from "./early.js";
 import { preflightFor } from "./preflight.js";
 import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.js";
 import { wordsLang } from "./narrate.js";
-import { VoiceOut } from "./voiceout.js";
+import { VoiceOut } from "./voiceout.js"; import { claimCheck } from "./voicegate.js";
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
 import { refreshCatalog } from "./voiceconf.js";
 import { steerRun, voiceStart } from "./steer.js";
+import { appRun } from "./direct.js"; import { aimRun } from "./aim.js"; import { AppMemory } from "../apps/memory.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -60,11 +61,12 @@ export class RunManager {
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
     this.early = new EarlyActions(rt); installDeciderHooks(this); // "open X" started while the user still speaks (early.js); who decides, by talking (decider-hooks.js)
+    this.appMemory = new AppMemory(); rt?.apps?.warm(); // which app a spoken name means (aim.js)
     this.gateAhead = new GateAhead(this); // the live gate judges a steady partial before the take ends (gate-ahead.js)
     if (!brains.planner && rt?.cfg?.providers) this.plannerUsable(agentSettings(rt));
     if (rt && !rt.onStep) rt.onStep = (ev) => this.publish(ev);
     this.voiceSubs = new Set(); // spoken feedback: a live-video planner's own voice and its settings (voiceout.js)
-    this.voice = new VoiceOut({ cast: (ev) => this.cast(ev), runOf: (b) => this.runOfBrain(b), save: rt?.cfg && ((v) => saveAgentSettings(rt, { voice: v }).voice), read: () => rt?.cfg && agentSettings(rt).voice, unvoiced: (run, text, gen) => this.lines.unvoiced(run, text, gen), refresh: () => refreshCatalog(rt?.cfg?.account?.api, undefined, { force: true }) });
+    this.voice = new VoiceOut({ cast: (ev) => this.cast(ev), runOf: (b) => this.runOfBrain(b), save: rt?.cfg && ((v) => saveAgentSettings(rt, { voice: v }).voice), read: () => rt?.cfg && agentSettings(rt).voice, unvoiced: (run, text, gen) => this.lines.unvoiced(run, text, gen), claimOk: (run, text) => claimCheck(this.runs.get(run)?.verifier)(text), speaks: (run) => !!this.runs.get(run)?.speak, refresh: () => refreshCatalog(rt?.cfg?.account?.api, undefined, { force: true }) });
     refreshCatalog(rt?.cfg?.account?.api).catch(() => {}); // the voices the account offers (voiceconf.js)
     this.lines = new SpokenLines(this, { log: (s) => rt?.log?.(s) }); // outside live video: Gemini TTS through the account (tts.js)
   }
@@ -116,7 +118,8 @@ export class RunManager {
     if (p.realtime) {
       if (!(settings.realtime ?? this.rt.cfg.agent?.realtime)) throw new Error(`provider "${p.name}" is a realtime brain; enable agent.realtime in the config first`);
       const b = p.realtime === "doubao" ? new DoubaoBrain({ ...p, speech: settings.voice }) : new RealtimeBrain({ ...p, speech: settings.voice });
-      return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v), onOpen: () => this.rt.log?.(`agent live: session opened on ${p.model ?? p.name}`) }); // its own voice is the spoken feedback
+      // its own voice is the spoken feedback; each generation's token use is logged by modality (no content)
+      return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v), onOpen: () => this.rt.log?.(`agent live: session opened on ${p.model ?? p.name}`), onUsage: (u, n) => this.rt.log?.(`agent live: generation ${n} ${liveUsage(u)}`), onTrace: (t) => this.rt.log?.(`agent live: ${t}`) });
     }
     return new ChatBrain(plannerConfig(p, settings));
   }
@@ -149,7 +152,8 @@ export class RunManager {
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
     context = this.early.into(instruction, context);
     const switched = clearRun(this, instruction) ?? (provider ? null : switchRun(this, instruction)); // "擦掉" also after a finished run (steer)
-    if (switched) return switched;
+    const direct = switched || shortcutOnly ? null : appRun(this, instruction, { context, thread, speak }); // "切到 Orca" and nothing else (direct.js)
+    if (switched || direct) return switched ?? direct;
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;
     const settings = agentSettings(this.rt);
@@ -167,6 +171,7 @@ export class RunManager {
     const canDraw = p.canDraw ?? !isLocal(p), said = [instruction, ...t.log.filter((m) => m.role === "user").slice(-4).map((m) => m.content)];
     const history = [...said.slice(1), instruction], onScreen = drawTarget(history) === "screen" && !boardWords(instruction), drawing = !onScreen && wantsDraw(history.map((content) => ({ role: "user", content })));
     if (onScreen) context = { ...context, screenDraw: true };
+    if (wantsMark(said.slice(1).map((content) => ({ role: "user", content })))) context = { ...context, marked: true }; // "that is the wrong place" after a mark: it can be marked again
     // A picture is designed in one turn: the planner thinks harder for it (reasoning.js drawSettings).
     if (drawing && canDraw && drawSettings(p, settings) !== settings) brain = this.brain(p, drawSettings(p, settings));
     brain.failFast = true; // a used-up quota is told at once, never retried (fallback.js)
@@ -180,6 +185,7 @@ export class RunManager {
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     voiceStart(run, context, this.brains.stage?.() ?? this.rt); // a spoken instruction works in front of the user (steer.js)
+    aimRun(run, { apps: this.rt.apps, memory: this.appMemory });
     run.lead = mcpLead(this, settings, instruction); // "mcp" with no agent attached: this planner stands in and says so
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
@@ -245,7 +251,7 @@ export class RunManager {
       const same = run.threadId != null && run.threadId === this.threads.current?.id;
       return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue", speak: run.speak });
     }
-    steerRun(run, text, this.early.into(text, context), this.brains.stage?.() ?? this.rt); // spoken: in front, additions queued (steer.js)
+    this.voice.steered(run.id); steerRun(run, text, this.early.into(text, context), this.brains.stage?.() ?? this.rt); // spoken: in front, additions queued (steer.js)
     return run;
   }
 
@@ -255,7 +261,7 @@ export class RunManager {
     return run;
   }
 
-  resetMemory() { this.threads.reset(); }
+  resetMemory() { this.threads.reset(); this.appMemory = new AppMemory(); }
   deciderInfo() { return deciderInfo(this); }
 
   setDecider(body = {}) {

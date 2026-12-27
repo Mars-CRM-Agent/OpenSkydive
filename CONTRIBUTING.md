@@ -54,6 +54,12 @@ Thanks for helping. Outside contributions are welcome: bug reports, benchmark re
 - By contributing you agree that your contribution is licensed under the [MIT License](LICENSE).
 - Continuous integration from a first-time contributor's fork runs after a maintainer approves it.
 
+## Contributors wall
+
+A merged pull request, or a reported problem that we confirm and fix, puts your GitHub avatar on the README's
+contributors wall. The list lives in `docs/contributors/contributors.json` (run `node scripts/contributors.js --fetch`
+after changing it). If you would rather not appear there, tell us in an issue and we will remove you.
+
 ## Review
 
 Every pull request is reviewed before it is merged. A small change to Markdown under `docs/` from a contributor who

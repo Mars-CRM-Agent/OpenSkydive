@@ -6,7 +6,8 @@ use super::capture::{self, Captured, Gpu};
 use super::ocr::Ocr;
 use super::uia::{self, Uia};
 use super::shared::{self, Frame, GATE};
-use super::{display, focus, geom, quit, session};
+use super::{display, encode, focus, geom, quit, session};
+use crate::elevated;
 use crate::error::{OpError, OpResult};
 use serde_json::{json, Map, Value};
 use std::time::Duration;
@@ -42,8 +43,16 @@ impl Router {
         if !session::interactive() {
             return Err(OpError::Permission("no-desktop".into()));
         }
-        // Never launch the app for these two (no apps::resolve).
+        // Never launch an app for these ops (no apps::resolve).
         match op {
+            "windows" => {
+                let procs: std::collections::HashMap<u32, String> = apps::processes().into_iter().collect();
+                let list: Vec<Value> = geom::on_screen_windows(&procs)
+                    .into_iter()
+                    .map(|(app, title)| json!({ "app": app, "title": title }))
+                    .collect();
+                return ok(json!({ "windows": list }));
+            }
             "pid" => return quit::pid(str_of(req, "app").unwrap_or("")),
             "quit" => {
                 let raw = str_of(req, "app").unwrap_or("");
@@ -152,26 +161,53 @@ impl Router {
         }
     }
 
-    fn capture(&mut self, app: &mut ResolvedApp) -> Result<Captured, OpError> {
-        let h = unminimize(app)?;
+    fn gpu(&mut self) -> Option<&Gpu> {
         if self.gpu.is_none() {
             self.gpu = Gpu::new().map_err(|e| session::log(&format!("GPU: {e}"))).ok();
         }
-        capture::capture(self.gpu.as_ref(), h)
+        self.gpu.as_ref()
+    }
+
+    fn capture(&mut self, app: &mut ResolvedApp) -> Result<Captured, OpError> {
+        let h = unminimize(app)?;
+        capture::capture(self.gpu(), h)
+    }
+
+    /// An elevated window to look at, not to drive (elevated.rs): its own picture, or the reason there is none.
+    fn capture_elevated(&mut self, app: &ResolvedApp, h: HWND) -> Result<Captured, String> {
+        let r = geom::frame_rect(h);
+        match elevated::no_picture(&app.image, &geom::title(h), geom::minimized(h), (r.right - r.left, r.bottom - r.top)) {
+            Some(why) => Err(why.into()),
+            None => capture::capture_window_only(self.gpu(), h).map_err(|e| e.to_string()),
+        }
     }
 
     fn frame(&mut self, app: &mut ResolvedApp, req: &Req) -> OpResult {
+        let elevated = self.check_integrity(app);
         let h = main(app)?;
-        let cap = self.capture(app)?;
+        let cap = match &elevated {
+            Err(e) => self.capture_elevated(app, h).map_err(|why| {
+                session::log(&format!("no picture of {}: {why}", app.image));
+                e.clone()
+            })?,
+            Ok(()) => self.capture(app)?,
+        };
+        let elevated = elevated.is_err();
         let (w, hgt) = (cap.image.width, cap.image.height);
-        shared::lock(&shared::shared().frames).insert(h.0 as isize, Frame { pid: app.pid, size: (w as f64, hgt as f64) });
+        if !elevated {
+            shared::lock(&shared::shared().frames).insert(h.0 as isize, Frame { pid: app.pid, size: (w as f64, hgt as f64) });
+        }
         let r = cap.frame;
+        if req.get("stream").and_then(Value::as_bool) == Some(true) {
+            return encode::live_reply(&cap.image, cap.method, req);
+        }
         let mut out = ok(json!({
             "png": cap.image.png_base64()?,
             "width": w,
             "height": hgt,
             "scale": geom::dpi_scale(h),
             "capture": cap.method,
+            "elevated": elevated,
             "window": { "x": r.left, "y": r.top, "width": r.right - r.left, "height": r.bottom - r.top, "id": geom::hwnd_id(h) },
         }))?;
         if cap.blank {

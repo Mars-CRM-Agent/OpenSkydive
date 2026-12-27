@@ -15,6 +15,7 @@ import { acceptWebSocket } from "./ws.js";
 import { MARS_VOICE, openMarsVoice } from "./mars.js";
 import { openWithFallback, pickFallback } from "./fallback.js";
 import { level } from "./gate.js";
+import { SPEECH } from "./speech-log.js";
 import { localPhrases, phrasesWithNames } from "./names.js";
 
 // Speech onset and the first words of a take, logged once each, so the time from speaking to the first text
@@ -52,13 +53,13 @@ export async function voiceRoute(req, res, url, voice) {
 }
 
 /** The HTTP server's "upgrade" handler for /voice/stream. Returns false for any other path. */
-export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = null, onHeard = () => {}) {
+export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = null, onHeard = () => {}, speech = SPEECH) {
   if (url.pathname !== "/voice/stream") return false;
   const ws = acceptWebSocket(req, socket);
   if (!ws) return true;
   const id = url.searchParams.get("model") ?? "";
   let stream = null, closed = false, onset = 0, worded = false;
-  const pending = [];
+  const pending = [], ear = speech.stream();
   const opened = Date.now();
   ws.on("close", () => { closed = true; stream?.close(); });
   ws.on("message", (m) => {
@@ -68,6 +69,7 @@ export function voiceUpgrade(req, socket, url, voice, log = () => {}, account = 
     }
     // A Float32Array over a copy: frames are not 4-byte aligned in the receive buffer.
     const samples = new Float32Array(new Uint8Array(m).buffer, 0, m.length >> 2);
+    ear(samples); // when the user spoke, for a spoken answer to a payment question (consent/alone.js)
     const loud = level(samples) > ONSET_LEVEL;
     if (loud) onHeard(true); // speech: the live gate opens its connection now, a TLS handshake before the take ends (agent/live-gate.js)
     if (!onset && loud) { onset = Date.now(); log(`voice: speech began on ${id || "?"} ${onset - opened} ms into the take`); }

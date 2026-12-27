@@ -114,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "hud": hud.show(takeKey: false)
         case "support": SupportWindow.shared.show(activate: false)
         case "update": UpdateCheck.shared.previewBanner()
-        case "listening": hud.show(takeKey: false); hud.model.previewListening()
+        case "listening", "listening-empty", "listening-flow": hud.show(takeKey: false); hud.model.previewListening(surface)
         case "running": hud.show(takeKey: false); hud.model.previewRunning()
         case "failed": hud.show(takeKey: false); hud.model.previewFailed()
         case "tasks": hud.show(takeKey: false); hud.model.previewTasks()
@@ -126,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "credits": hud.show(takeKey: false); CreditsWatch.shared.preview()
         case "credits-live": CreditsWatch.shared.start(base: supervisor.baseURL); hud.show(takeKey: false)
         case "notice": NoticeCenter.shared.start(base: supervisor.baseURL); Task { await NoticeCenter.shared.check(activate: false) }
-        case "typing", "steer", "stopped", "finished", "output", "thinking", "nomodel", "permission", "fallback": hud.show(takeKey: false); hud.model.preview(surface)
+        case "typing", "steer", "stopped", "finished", "output", "thinking", "nomodel", "permission", "consent", "fallback": hud.show(takeKey: false); hud.model.preview(surface)
         case "companion": hud.companion.preview()
         case "draghelper":
             NSWorkspace.shared.open(Permission.accessibility.settingsURL, configuration: Self.background)

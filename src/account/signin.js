@@ -23,13 +23,23 @@ export function classify(e) {
   return { stage: "exchange", code: "other" };
 }
 
+// The report's error: `unreachable` carries the transport's code (api.js `why`) as `unreachable_<code>`, lower case
+// and within the server's [a-z_]{1,40}, so its log names why the exchange never arrived (unreachable_econnreset,
+// unreachable_timeouterror, unreachable_self_signed_cert_in_chain from a TLS-inspecting proxy). No address or text.
+export function reportedCode(e) {
+  if (e.code !== "unreachable" || !e.why) return e.code;
+  const cause = String(e.why).toLowerCase().replace(/[^a-z]+/g, "_").replace(/^_+|_+$/g, "");
+  return cause ? `unreachable_${cause}`.slice(0, 40).replace(/_+$/, "") : e.code;
+}
+
 // The failure report the callback page sends with navigator.sendBeacon (POST /api/openskydive/signin/report):
 // the browser reaches the server even when this service cannot (a proxy only the browser uses), so the failure
 // reaches the server's logs then too. `code` is the one-time code the website just issued to this browser; the
 // server burns it on receipt. No state, verifier or e-mail is sent.
 export function reportBeacon(e, params, { api, version = VERSION, os = process.platform } = {}) {
   if (!api) return null;
-  const error = /^[a-z_]{1,40}$/.test(e.code ?? "") ? e.code : "other";
+  const code = reportedCode(e);
+  const error = /^[a-z_]{1,40}$/.test(code ?? "") ? code : "other";
   const body = { stage: classify(e).stage, error, version, os };
   if (params.get("code")) body.code = params.get("code");
   if (e.challenge) body.challenge = e.challenge;

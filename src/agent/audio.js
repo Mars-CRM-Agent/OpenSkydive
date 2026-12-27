@@ -8,14 +8,16 @@
 //   - else into the listener (listener.js), a Live session that starts, steers and stops runs of any planner.
 // Text frames back: {type:"ready"}, {type:"route", route:"brain"|"listener"}, {type:"transcript", text, final}
 // (Live's input transcription, for display only: nothing waits for it), {type:"dispatch", action:"start"|
-// "continue"|"steer"|"stop", text?, run_id?}, {type:"started", run_id}, {type:"ignored"} (the last words were not
+// "continue"|"steer"|"stop"|"exit", text?, run_id?, exit?: "voice"|"app"}, {type:"started", run_id}, {type:"ignored"} (the last words were not
 // for the agent), {type:"error", error} and, after "Done",
 // {type:"end"} before the socket closes. Browsers are refused (any Origin header), as on the HTTP routes.
 import { acceptWebSocket } from "../voice/ws.js";
 import { RealtimeBrain } from "./realtime.js";
 import { Listener } from "./listener.js";
 import { Gain } from "../voice/gain.js";
+import { SPEECH } from "../voice/speech-log.js";
 import { tidy } from "../voice/live.js";
+import { exitCommand } from "./exitcmd.js";
 
 const ONSET_GAP_MS = 600; // quiet before a loud chunk that makes it the start of a new utterance
 const END_WAIT_MS = 2500; // after "Done": time for the last words' dispatch before the socket closes
@@ -40,6 +42,7 @@ export class AudioSession {
     this.brain = null;
     this.quietSince = 0; // when the last loud chunk was (0: none yet, so the first loud one is an onset)
     this.heard = "";
+    this.ear = (runs.rt?.consent?.speech ?? SPEECH).stream(); // when the user spoke, for a payment question (consent/alone.js)
     this.gain = new Gain(); // a quiet microphone is brought up to speech level (gain.js)
     this.listener = new Listener({
       runs, ptt, send: (v) => this.send(v), onLive: (v) => this.live(v), ...(open && { open }),
@@ -75,12 +78,17 @@ export class AudioSession {
     if (v.type === "end") this.end();
   }
 
+  // The open payment question (consent/gate.js): the user's words then answer it and go nowhere else.
+  get paying() { return this.runs.rt?.consent?.current ?? null; }
+
   audio(raw) {
     if (this.ending || raw.length < 2) return;
+    if (this.paying && this.route === "brain") this.pick(); // speech into a live planner would cancel the held step
+    this.ear(Float32Array.from({ length: raw.length >> 1 }, (_, i) => raw.readInt16LE(i * 2) / 32768));
     const pcm = this.gain.apply(raw);
     const now = Date.now();
     if (this.gain.loud) {
-      if (!this.quietSince || now - this.quietSince > ONSET_GAP_MS) this.pick();
+      if (!this.quietSince || now - this.quietSince > ONSET_GAP_MS) { this.pick(); this.onset = now; }
       this.quietSince = now;
       this.unsaid = true; // speech that no final transcript has closed yet
     }
@@ -91,7 +99,7 @@ export class AudioSession {
 
   // The executing agent hears the user itself while it is a realtime planner with an open session.
   pick() {
-    const run = this.runs.active;
+    const run = this.paying ? null : this.runs.active;
     const brain = run && !run.result && run.brain instanceof RealtimeBrain && run.brain.ws?.readyState === 1 ? run.brain : null;
     if (brain === this.brain) return;
     if (this.brain) this.brain.onLive = this.brain.onCancel = null;
@@ -121,7 +129,17 @@ export class AudioSession {
     this.heard = "";
     this.unsaid = false;
     this.send({ type: "transcript", text, final: true });
-    if (this.route === "brain" && this.run) heardByRun(this.run, text);
+    if (this.paying) this.runs.rt.consent.heard(this.paying.id, text, Date.now() - (this.onset ?? Date.now()));
+    else if (this.route === "brain") {
+      // The listener checks its own words (listener.js exit); a realtime planner hearing the user is checked here.
+      const exit = exitCommand(text);
+      if (exit) {
+        if (this.run && !this.run.result) this.runs.stop(this.run.id);
+        this.send({ type: "dispatch", action: "exit", exit, text });
+        return;
+      }
+      if (this.run) heardByRun(this.run, text);
+    }
     if (this.ending && this.route === "brain") this.finish();
   }
 

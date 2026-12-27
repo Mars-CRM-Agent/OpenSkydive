@@ -1,5 +1,6 @@
 // Client for the service's built-in agent loop (src/agent/):
-//   POST /agent {instruction, context?, thread?} -> {run_id, thread_id}
+//   POST /agent {instruction, context?, thread?, onboarding?} -> {run_id, thread_id}
+//   POST /agent/onboarding {event: "seen"} -> {ok}
 //   POST /agent/steer {run_id?, text, context?} -> {run_id}   (a finished run continues as a new run)
 //   POST /agent/stop {run_id?}                 GET /events (SSE, one JSON object per `data:` line)
 //   POST /agent/intent {text, spoken?} -> {instruction, reason, voice_feedback?}   (is a voice take meant for the agent?)
@@ -11,7 +12,7 @@ enum AgentEvent {
     case status(runID: String?, state: String, message: String?)
     case step(runID: String?, agentID: String?, agent: String?, app: String?, action: String?, label: String?, point: CGPoint?)
     case text(runID: String?, delta: String)
-    /// `code`: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).
+    /// `code`: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "hosted_off" when signed in with the hosted model off and the local model not running, "no_agent" with no decider attached (src/agent/no-agent.js).
     case final(runID: String?, ok: Bool, text: String, code: String? = nil, offerSignIn: Bool = false)
     /// Spoken feedback: the live-video planner's own voice (src/agent/voiceout.js, AgentClient+Speech.swift).
     case voice(VoiceChunk)
@@ -31,10 +32,12 @@ struct AgentClient {
     let base: URL
 
     /// `thread` is "new" for a fresh start; nil keeps the server default ("continue").
-    func run(_ instruction: String, context: [String: Any]? = nil, thread: String? = nil) async -> AgentStart {
+    /// `onboarding` marks the onboarding page's own task, so the service logs its start and end (docs/usage-log.md).
+    func run(_ instruction: String, context: [String: Any]? = nil, thread: String? = nil, onboarding: Bool = false) async -> AgentStart {
         var body: [String: Any] = ["instruction": instruction]
         if let context { body["context"] = context }
         if let thread { body["thread"] = thread }
+        if onboarding { body["onboarding"] = "own" }
         // Voice feedback on: outside live video the service speaks the run's lines with Gemini TTS (src/agent/tts.js).
         body["speak"] = await MainActor.run { AppSettings.shared.speakReplies }
         do {
@@ -45,6 +48,16 @@ struct AgentClient {
             return .started((json["run_id"] ?? json["id"]) as? String ?? "run")
         } catch {
             return .unavailable(error.localizedDescription)
+        }
+    }
+
+    /// Tells the service the onboarding first-task page was shown; it keeps that only while the usage log is on. The app
+    /// may have just started its service (opened straight on this page), so it tries for about 30 s until it answers.
+    func onboardingSeen() async {
+        for _ in 0..<15 {
+            // Kept, or refused for good (4xx): either way not worth repeating.
+            if let r = try? await post("agent/onboarding", ["event": "seen"], timeout: 3), (200..<500).contains(r.0) { return }
+            try? await Task.sleep(for: .seconds(2))
         }
     }
 
@@ -63,22 +76,35 @@ struct AgentClient {
     /// asks again); a service without the check (an older one) or a refusal counts it as an instruction.
     /// With `rewrite`, `text` is the take cleaned up against `vocabulary` (nil from an older service).
     /// `spoken`: what spoken feedback said lately, so its echo is left out; `commandsOnly`: only the voice-command
-    /// check, no model. `feedback`: the take was "别说话了" (false) or "打开语音反馈" (true).
-    func intent(_ text: String, rewrite: Bool = false, vocabulary: [String] = [], spoken: [String] = [], commandsOnly: Bool = false, ptt: Bool = false,
-                timeout: TimeInterval = 10) async -> (instruction: Bool, reason: String, text: String?, feedback: Bool?, onlyEcho: Bool)? {
+    /// check, no model. `feedback`: the take was "别说话了" (false) or "打开语音反馈" (true). `exit`: the take was "退出" /
+    /// "stop" ("voice": end voice and collapse the bar) or "quit OpenSkydive" ("app").
+    func intent(_ text: String, rewrite: Bool = false, vocabulary: [String] = [], spoken: [String] = [], commandsOnly: Bool = false, ptt: Bool = false, probe: Bool = false,
+                timeout: TimeInterval = 10) async -> (instruction: Bool, reason: String, text: String?, feedback: Bool?, exit: String?, onlyEcho: Bool)? {
         var body: [String: Any] = ["text": text, "rewrite": rewrite, "vocabulary": vocabulary]
         if !spoken.isEmpty { body["spoken"] = spoken }
         if commandsOnly { body["commands_only"] = true }
+        if probe { body["probe"] = true } // mid-take text: only the exit word list, no side effects
         if ptt { body["ptt"] = true } // push-to-talk: the service skips the rewrite when nothing may be misheard
         guard let (status, json) = try? await post("agent/intent", body, timeout: timeout) else { return nil }
-        guard (200..<300).contains(status), let instruction = json["instruction"] as? Bool else { return (true, "HTTP \(status)", nil, nil, false) }
+        guard (200..<300).contains(status), let instruction = json["instruction"] as? Bool else { return (true, "HTTP \(status)", nil, nil, nil, false) }
         // onlyEcho: nothing in the take was the user's (the computer's own voice): never sent, whichever way it was heard.
-        return (instruction, json["reason"] as? String ?? "", json["text"] as? String, json["voice_feedback"] as? Bool,
+        return (instruction, json["reason"] as? String ?? "", json["text"] as? String, json["voice_feedback"] as? Bool, json["exit"] as? String,
                 !instruction && json["by"] as? String == "echo")
     }
 
-    func stop(_ runID: String?) async {
-        _ = try? await post("agent/stop", runID.map { ["run_id": $0] } ?? [:])
+    /// Stop's answer: the service answers once the run ended, at most 5 s (src/agent/stopwait.js); a 404 means it has
+    /// no such run, so nothing is left running; an older service answers `stopped` at once.
+    enum StopReply { case ended, running, failed(String) }
+
+    func stop(_ runID: String?) async -> StopReply {
+        do {
+            let (status, json) = try await post("agent/stop", runID.map { ["run_id": $0] } ?? [:], timeout: 8)
+            if status == 404 { return .ended }
+            guard (200..<300).contains(status) else { return .failed("HTTP \(status)") }
+            return json["stopped"] as? Bool == false ? .running : .ended
+        } catch {
+            return .failed(error.localizedDescription)
+        }
     }
 
     func post(_ path: String, _ body: [String: Any], timeout: TimeInterval = 10) async throws -> (Int, [String: Any]) {
@@ -149,7 +175,8 @@ struct AgentClient {
             return .mark(runID: run, point: p, label: o["label"] as? String, seconds: (o["seconds"] as? Double) ?? 6, strokes: strokes)
         case "final", "done", "answer":
             // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
-            // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
+            // "hosted_off": signed in, hosted model off, local model not running (issue #332); "no_agent": no decider
+            // attached (src/agent/no-agent.js). Shown in UI language.
             // A run refused in a browser left off (issue #65) names it: code "browser_off:<id>" (BrowserControl.names).
             let code = ((o["browser_off"] as? [String: Any])?["id"] as? String).map { "browser_off:\($0)" } ?? o["code"] as? String
             let text = code == "no_model"
@@ -158,6 +185,8 @@ struct AgentClient {
                 ? String(ui: "You have used the free credits for trying OpenSkydive without an account. Sign in to get the free trial: 2,000 credits for 30 days.")
                 : code == "no_plan"
                 ? String(ui: "Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model.")
+                : code == "hosted_off"
+                ? String(ui: "The hosted model is off and the local model is not running. Pick a Mars model in the Agent menu.")
                 : code == "no_agent"
                 ? String(ui: "No agent is connected to the command bar. Connect one over MCP (for Claude Code: openskydive claude), or switch to Auto or Built-in planner in the Agent menu.")
                 : (o["text"] ?? o["answer"]) as? String ?? ""
@@ -173,7 +202,7 @@ struct AgentClient {
     /// The final event; its card sentences are built in the language of the run's words (the event's `lang`).
     private static func finalEvent(_ o: [String: Any], run: String?, code: String?, text: String, ok: Bool, billing: [String: Any]?) -> AgentEvent {
         // A code's own sentence stays as it is, with what the task cost after it (issue #43).
-        let said = ["no_model", "no_plan", "no_agent"].contains(code ?? "")
+        let said = ["no_model", "no_plan", "hosted_off", "no_agent"].contains(code ?? "")
             ? ([text] + (billing.map { CloudFallbackText.credits($0, before: true) } ?? [])).joined(separator: " ")
             : CloudFallbackText.wrap(text, ok: ok, fallback: o["fallback"] as? [String: Any], billing: billing)
         let offerSignIn = (billing?["refund"] as? String) == "sign_in"

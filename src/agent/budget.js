@@ -85,6 +85,7 @@ export async function pauseRun(run, budget) {
   const why = budget.reason();
   run.status("planning", "wrapping up");
   run.ctl = new AbortController();
+  if (run.stopped) return run.finish(false, "Stopped.", "stopped"); // a Stop during creditCap's await aborted the spent controller
   const signal = run.ctl.signal;
   let text = "";
   try {

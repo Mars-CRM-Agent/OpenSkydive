@@ -6,7 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Account } from "../src/account/index.js";
-import { classify, reportBeacon } from "../src/account/signin.js";
+import { classify, reportBeacon, reportedCode } from "../src/account/signin.js";
 import { accountCallback } from "../src/account/routes.js";
 import { callbackPage } from "../src/account/page.js";
 import { eventRecord } from "../src/telemetry/record.js";
@@ -216,4 +216,29 @@ test("route order: OPENSKYDIVE_PROXY, then environment, then the system; the log
   assert.equal(line, "proxy: http://***@p:3128 from setting");
   assert.match(applied.no_proxy, /^localhost,127\.0\.0\.1/);
   assert.match(await applyProxy({ env: {}, platform: "linux", setGlobal: () => assert.fail("no proxy to set") }), /^proxy: none; direct/);
+});
+
+test("an unreachable report names the transport's code within the server's error rule", () => {
+  const net = (why) => Object.assign(new Error("x"), { code: "unreachable", why });
+  assert.equal(reportedCode(net("ECONNRESET")), "unreachable_econnreset");
+  assert.equal(reportedCode(net("TimeoutError")), "unreachable_timeouterror");
+  assert.equal(reportedCode(net("UND_ERR_CONNECT_TIMEOUT")), "unreachable_und_err_connect_timeout");
+  assert.equal(reportedCode(net("UNABLE_TO_GET_ISSUER_CERT_LOCALLY")), "unreachable_unable_to_get_issuer_cert_lo");
+  assert.equal(reportedCode(net("ERR_TLS_CERT_ALTNAME_INVALID")), "unreachable_err_tls_cert_altname_invalid");
+  assert.equal(reportedCode(net(undefined)), "unreachable");
+  assert.equal(reportedCode(net("123")), "unreachable");
+  assert.equal(reportedCode({ code: "bad_state", why: "ECONNRESET" }), "bad_state");
+  for (const why of ["ECONNRESET", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY", "a-b.c"]) assert.match(reportedCode(net(why)), /^[a-z_]{1,40}$/);
+});
+
+test("three exchange tries that never reach the server report the last try's transport code", async () => {
+  const net = droppingFetch(3);
+  const { account } = await setup({ fetch: net.impl });
+  const { url } = account.login();
+  const sent = new URL(url).searchParams;
+  const params = new URLSearchParams({ state: sent.get("state"), code: "c1" });
+  const err = await account.callback(params).catch((e) => e);
+  assert.equal(err.code, "unreachable");
+  assert.equal(net.calls.filter((p) => p.endsWith("/device/token")).length, 3);
+  assert.equal(reportBeacon(err, params, { api: "https://x.test", version: "1", os: "win32" }).body.error, "unreachable_und_err_connect_timeout");
 });

@@ -54,6 +54,18 @@ node bin/release.js discard           # drop a ready candidate
   own version commit on main, pushed by an earlier `publish` that stopped at the Windows tests, does not count as moved.
 - The candidate and its clone live in `~/.local/state/openskydive/release` (`OPENSKYDIVE_RELEASE_DIR` overrides).
 
+## Hard release hold
+
+`~/.local/state/openskydive/release-hold.json` (`reason`, `by`, `at`, optional `until_note`) is the shared hard hold
+switch read by both `cpu-watchdog` and `bin/release.js`. File existence alone activates the hold; corrupt or unreadable
+files also fail closed as held.
+
+- `node bin/release.js publish` checks the hold file at startup (before pushing the version commit) and again after the
+  Windows test wait (before tagging, creating the GitHub release, or uploading to OSS). There is no bypass flag.
+- `node bin/release.js prepare` and `node bin/release.js status` are unaffected; `status` includes a `hold` field
+  describing the active hold (or `null`).
+- Enable or lift the hold via `cpu-watchdog osd-release --hold '<reason>'` and `cpu-watchdog osd-release --resume`.
+
 ## Windows tests
 
 `prepare` runs `npm test` on the Mac only. The Windows tests run on Cloud Build ([ci.md](ci.md)), so `publish` first
