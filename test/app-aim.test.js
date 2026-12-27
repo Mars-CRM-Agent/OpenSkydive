@@ -20,7 +20,7 @@ const use = (name, args, id = "c1") => [call(0, { id, function: { name, argument
 async function go(turns, instruction, { spoken = false, desk = fakeDesk(), memory = new AppMemory(), front = true, thread = new Thread(), during, resize, os = "darwin", maximize, full = async () => ({ full: false, fills: false }) } = {}) {
   const llm = await fakeLLM(turns), logs = [], shown = [];
   const rt = { run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log: (s) => logs.push(s) };
-  const run = new AgentRun({ id: `r${Math.random()}`, instruction, brain: new ChatBrain({ name: "fake", baseUrl: llm.url, model: "m" }), rt, emit: () => {}, thread, context: spoken ? { spoken: true } : undefined });
+  const run = new AgentRun({ id: `r${Math.random()}`, instruction, brain: new ChatBrain({ name: "fake", baseUrl: llm.url, model: "m" }), rt, emit: () => {}, thread, context: spoken ? { input: "voice" } : undefined });
   const show = async (a) => { shown.push(a.id); if (front) desk.id = a.id; return { ok: front, now: front ? a.name : "Escrcpy", ms: 3, launched: !a.running }; };
   aimRun(run, { apps: inventory(), memory, os, ...(maximize && { maximize }), desk, show, has: async () => false, browser: async () => ({ app: "com.google.Chrome" }), resize: resize ?? (async () => "ok"), full });
   during?.(run, desk);

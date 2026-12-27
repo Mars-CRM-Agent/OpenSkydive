@@ -20,7 +20,7 @@ the planner never holds two screens. It is dropped when the run ends, and the ob
 |---|---|
 | When | One when a task spoken into the command bar or a call starts; one more each time a different app is in front after a tool call or a new message. None between tasks. A request to mark the screen brings its own look (docs/screen-board.md), so it takes none at the start. |
 | Who gets it | The model that runs the task, once. A model on this computer gets the list only. |
-| Who never does | Typed tasks, `POST /agent/task`, channels, and agents connected over MCP: the app marks spoken words with `context.spoken`, nothing else does. |
+| Who never does | Typed tasks, `POST /agent/task`, channels, and agents connected over MCP: the app marks spoken words with `context.input` = `"voice"` (`spoken()` in `src/agent/stage.js`), nothing else does. |
 | What | The main screen, scaled to 1280 px wide, JPEG. |
 | Password managers | Painted black before the image is encoded. The window list is read before and after the capture: if it cannot be read, or a password manager moved in between (two tries), no picture is sent and the task goes on with the list. |
 | Kept | In memory for the run, then dropped. Never on disk, in run records (docs/run-traces.md) or in support logs. The log says only its time, its size and whether something was painted black. |

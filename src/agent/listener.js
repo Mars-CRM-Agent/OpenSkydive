@@ -80,8 +80,8 @@ export class Listener {
     setTimeout(() => { if (!this.closed) this.connect().catch(() => this.reopen()); }, 300 * this.failures);
   }
 
-  // Words from a call are spoken: such a task may look at the main screen (docs/screen-context.md).
-  spokenContext() { return { ...this.context, spoken: true }; }
+  // Words from a call are spoken: such a task works in front (stage.js) and may look at the main screen (docs/screen-context.md).
+  spokenContext() { return { ...this.context, input: "voice" }; }
 
   // The task state in words, for the system instruction and for [context] notes.
   state() {

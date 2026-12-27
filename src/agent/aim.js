@@ -6,7 +6,7 @@
 //   - an app brought to the front is read back from the system, and a failure is an error;
 //   - a correction first takes back the window changes the last request made (apps/undo.js).
 // It also starts with what is on the screen (docs/screen-context.md): the running apps with their ids and the windows,
-// and for a task the user speaks (context.spoken) one picture of the main screen, with another only when a different
+// and for a task the user speaks (stage.js spoken) one picture of the main screen, with another only when a different
 // app is in front. They are one message of their own (kind "desk"), dropped when the run ends (projection.js dropDesk).
 // Runs of other apps (tasks.js) and channel agents are built without this and stay in the background.
 import { openApp } from "./tools.js";
@@ -23,6 +23,7 @@ import { macState } from "../apps/show-mac.js";
 import { knownHighRisk } from "../executor/highrisk.js";
 import { resizeBar } from "./bar.js";
 import { dropDesk } from "./projection.js";
+import { spoken } from "./stage.js";
 import { boardWords } from "../point/board-words.js";
 import { refuse } from "./aim-rules.js";
 import { notDone, notDoneClaim } from "./verify.js";
@@ -44,7 +45,7 @@ export const showFront = (app, opts = {}) => showApp(app, { ...opts, ...(process
 
 export class Aim {
   constructor(run, { apps, memory, os = process.platform, picture = null, desk = new Desk({ os, picture }), show = showFront, browser = () => whichBrowser("open_app"), has = systemHas, log = () => {}, resize = resizeBar, full = (a) => fullState(a, { os }), fill = fillScreen, maximize = winMaximize, back = {} }) {
-    Object.assign(this, { run, apps, memory, os, desk, show, browser, has, log, resize, full, fill, maximize, back, list: [], front: null, request: null, said: "", notes: [], refused: new Set(), shown: null, missed: null, times: {}, spoken: run.context?.spoken === true, shotFront: null, told: null, pending: null });
+    Object.assign(this, { run, apps, memory, os, desk, show, browser, has, log, resize, full, fill, maximize, back, list: [], front: null, request: null, said: "", notes: [], refused: new Set(), shown: null, missed: null, times: {}, spoken: spoken(run.context), shotFront: null, told: null, pending: null });
   }
 
   /** The lines before the user's first words. */
@@ -203,7 +204,8 @@ export class Aim {
       if (c) this.memory.changed({ ...c, run: this.run.id });
       if (app && name !== "observe" && name !== "quit_app") this.memory.worked(app);
     }
-    const now = FRONTS.has(name) ? await within(this.desk.front(), START_MS) : await front;
+    // The stage (stage.js) brings the app of any step to the front, so the front read before the step is old then.
+    const now = FRONTS.has(name) || this.run.stage ? await within(this.desk.front(), START_MS) : await front;
     if (!now?.id || isOwn(now.id)) return;
     this.front = now.id;
     if (now.id === this.told) return;
@@ -253,7 +255,7 @@ export function aimRun(run, { apps, memory, ...deps }) {
   const gate = run.gate, exec = run.exec.bind(run), plan = run.plan?.bind(run), steer = run.steer.bind(run), view = run.view.bind(run), finish = run.finish.bind(run);
   run.aim = aim;
   run.screen = () => aim.begin(run.instruction);
-  run.steer = (text, context) => { if (context?.spoken) aim.spoken = true; return steer(text, context); };
+  run.steer = (text, context, ...rest) => { if (spoken(context)) aim.spoken = true; return steer(text, context, ...rest); };
   run.view = () => { if (aim.pending) aim.post(aim.pending); return view(); };
   run.finish = (...a) => { if (run.thread) dropDesk(run.thread); return finish(...a); };
   const real = (args) => (args?.app === FRONT ? { ...args, app: aim.real(FRONT) } : args);

@@ -143,7 +143,7 @@ public sealed partial class HudModel
                     if (HandledExit(generation, verdict)) return;
                     if (verdict?.Feedback is bool on) SetVoiceFeedback(on);
                     else if (verdict is { Instruction: false, By: "echo" }) { ListeningStatus = Loc.Format("Voice_NotForMe", heard); Notify(); }
-                    else Submit(verdict?.Text ?? heard, point, spoken: true);
+                    else Submit(verdict?.Text ?? heard, point, voice: true);
                 });
             });
             return;
@@ -170,7 +170,7 @@ public sealed partial class HudModel
                 var sent = verdict?.Text ?? heard;
                 ListeningStatus = Loc.Format("Voice_Sent", sent);
                 Notify();
-                Submit(sent, point, spoken: true);
+                Submit(sent, point, voice: true);
             });
         });
     }
