@@ -206,3 +206,11 @@ test("working alone after a stray dot still lacks its figure, and words added to
   await draw([text], { state: own });
   assert.ok(!own.last.left.some((n) => /asked for a figure/.test(n)), own.last.left.join());
 });
+
+test("a figure drawn by hand without the working asked for goes back, and does not count as done", async () => {
+  const said = "写出解题思路，并画出受力示意图", hand = [[600, 500], [600, 700], [500, 600], [720, 600]].map((to) => ({ type: "arrow", from: [600, 600], to })), names = [["N", 610, 480], ["G=20N", 610, 710], ["f=4N", 440, 595], ["F=10N", 730, 595]].map(([text, x, y]) => ({ type: "text", text, x, y }));
+  const state = { refused: 0, fixes: 0, said }, first = await draw([...hand, ...names], { state });
+  assert.match(first.said, /nothing was drawn: .*asked for the working too/);
+  await draw([...hand, ...names], { state });
+  assert.ok(state.last.left.some((n) => /^still not right: .*the working too/.test(n)), state.last.left.join());
+});

@@ -99,9 +99,10 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   if (mem.refused > 1 && (drawnByHand(args.items, { back: true, said: state?.said, drawn: !!state?.last?.drawn }) || graphMissing(args.items, words))) graph.push("the figure asked for is missing or has no values: say in your reply that it is not finished"); // sent back twice already
   // The figure is on the screen since an earlier call, or in this one: a stray dot counted for it, and working alone was done (macOS, 2026-12-27).
   const lacks = look?.grid ? figureMissing(args.items, state?.said) : "";
-  if (state) state.figure = !lacks || (!!state.figure && args.clear !== true);
+  const silent = look?.grid ? workingMissing(args.items, state?.said, true) : ""; // and its working, the same way
+  if (state) state.figure = !lacks || (!!state.figure && args.clear !== true), state.working = !silent || (!!state.working && args.clear !== true);
   // Sent back once and still without the value asked for, or against its own numbers: drawn, and not done (macOS, 2026-12-27).
-  const still = mem.refused > 0 && look?.grid ? (state && !state.figure && lacks) || resultMissing(args.items, words, state?.said) || figureFault(args.items) || gravityFault(args.items, words) : "";
+  const still = mem.refused > 0 && look?.grid ? (state && ((!state.figure && lacks) || (!state.working && silent))) || resultMissing(args.items, words, state?.said) || figureFault(args.items) || gravityFault(args.items, words) : "";
   if (still) graph.push(`still not right: ${still}`);
   const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, toSize, grid: look?.grid, window: look?.windowImg });
   // A circled choice gets its letter in the question's empty brackets when the planner left them empty (snap-bracket.js).

@@ -245,7 +245,8 @@ export function workingMissing(items, said = "", drawn = false) {
   if (!Array.isArray(items) || !WORKING.test(said)) return "";
   // Only a ring round the choice came, and the run said that the working was written (macOS, 2026-12-27).
   if (!drawn && items.length && items.every((it) => it?.choice || /^\s*[(（]?[A-H][.．、)）]?\s*$/.test(String(it?.text ?? "")))) return `the user asked for the working${ASKS.test(said) ? " and a figure" : ""} too, and your items hold only the answer: add {type: "text", text: the working, one step a line}${ASKS.test(said) ? ' and the figure as one item, {type: "track", dir, unit, stops: [{at: value, label}, ...]} or {type: "graph", xname, xunit, yname, yunit, points}' : ""}. Call mark_screen again with every item.`;
-  if (!items.some(isData)) return "";
+  // Four arrows with their names, drawn by hand, are a figure as well: they came alone and the run said done (macOS, 2026-12-27).
+  if (!items.some(isData) && !(ASKS.test(said) && items.filter((it) => ["arrow", "line", "polyline"].includes(it?.type) && !it.text).length > 2)) return "";
   return items.some((it) => (it?.type ?? "text") === "text" && [...String(it?.text ?? "")].length > 24) ? "" : 'the user asked for the working too, and your items hold only the figure: add {type: "text", text: the working, one step a line}. Call mark_screen again with every item, the figure too.';
 }
 
