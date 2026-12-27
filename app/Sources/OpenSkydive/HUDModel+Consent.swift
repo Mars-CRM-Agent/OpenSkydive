@@ -22,6 +22,10 @@ extension HUDModel {
             consent = held
             onConsent?(nil)
             Task { await ask(held) }
+        case .step(let id, let step):
+            guard consent?.id == id else { return }
+            consent?.step = step
+            voice.speechBegan = nil // only what is said from now on can be the amount
         case .closed(let id, let allowed):
             guard let held = consent, id.isEmpty || held.id == id else { return }
             endConsent(allowed: allowed)

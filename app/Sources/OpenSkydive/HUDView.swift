@@ -50,7 +50,7 @@ struct HUDView: View {
 
     @ViewBuilder private var input: some View {
         if let consent = model.consent {
-            ConsentNotice(text: consent.text)
+            if let step = consent.step { AmountNotice(step: step) } else { ConsentNotice(text: consent.text) }
         } else if model.isListening {
             // One line: the field, which shows the take being recognised and takes typing too (a keystroke
             // ends voice mode and keeps what is in the field); between takes, the voice status ("Sent: …",
@@ -147,7 +147,7 @@ struct HUDView: View {
     /// While a payment waits for the user: Agree and Decline take the two capsules' place, the rest of the row stays.
     private var consentRow: some View {
         HStack(spacing: Pill.gap) {
-            ConsentButtons(answer: model.answerConsent)
+            ConsentButtons(answer: model.answerConsent, paying: model.consent?.step != nil)
             SpeakerToggle(model: model, settings: model.settings)
             settingsCapsule
         }

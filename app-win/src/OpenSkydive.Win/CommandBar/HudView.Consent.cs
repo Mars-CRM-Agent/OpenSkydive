@@ -48,7 +48,11 @@ public sealed partial class HudView
         SetVoiceMenuOpen(false);
         SetAgentMenuOpen(false);
         typingStack.Visibility = listeningRow.Visibility = Visibility.Collapsed;
-        if (consentNotice.Text == held.Text) return;
+        if (agreeLabel is not null) agreeLabel.Text = Loc.T(held.Step is null ? "Consent_Agree" : "Consent_Pay");
+        if (held.Step is { } step) { ShowAmountStep(step); return; }
+        stepTimer?.Stop();
+        if (consentNotice.Text == held.Text && consentNotice.Inlines.Count == 0) return;
+        consentNotice.Inlines.Clear();
         consentNotice.Text = held.Text;
         // One line in the field's type; a longer question takes two smaller lines, so the amount is never cut.
         consentNotice.FontSize = 17;
@@ -62,15 +66,15 @@ public sealed partial class HudView
     {
         var grid = new Grid { ColumnSpacing = 8, Visibility = Visibility.Collapsed };
         for (var i = 0; i < 2; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var agree = MakeConsentButton("\uE73E", "Consent_Agree", "Consent_AgreeHelp", light: true, () => model.AnswerConsent(true), out _);
-        var decline = MakeConsentButton("\uE711", "Consent_Decline", "Consent_DeclineHelp", light: false, () => model.AnswerConsent(false), out declineBacking);
+        var agree = MakeConsentButton("\uE73E", "Consent_Agree", "Consent_AgreeHelp", light: true, () => model.AnswerConsent(true), out _, out agreeLabel);
+        var decline = MakeConsentButton("\uE711", "Consent_Decline", "Consent_DeclineHelp", light: false, () => model.AnswerConsent(false), out declineBacking, out _);
         Grid.SetColumn(decline, 1);
         grid.Children.Add(agree);
         grid.Children.Add(decline);
         return grid;
     }
 
-    static Button MakeConsentButton(string glyph, string title, string help, bool light, Action click, out Border? backing)
+    static Button MakeConsentButton(string glyph, string title, string help, bool light, Action click, out Border? backing, out TextBlock label)
     {
         backing = null;
         var ink = new SolidColorBrush(light ? Color.FromArgb(224, 0, 0, 0) : Colors.White);
@@ -89,7 +93,7 @@ public sealed partial class HudView
         }
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = ink });
-        row.Children.Add(new TextBlock
+        row.Children.Add(label = new TextBlock
         {
             Text = Loc.T(title),
             FontFamily = new FontFamily("Segoe UI Variable Text"),

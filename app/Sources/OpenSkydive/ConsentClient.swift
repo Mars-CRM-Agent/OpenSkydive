@@ -7,6 +7,8 @@ enum ConsentEvent {
     case asked(PaymentConsent)
     /// `allowed` false: declined, timed out, stopped, or the app was gone.
     case closed(id: String, allowed: Bool)
+    /// After a spoken yes to a payment: say the amount or click Pay (src/consent/step.js).
+    case step(id: String, AmountStep)
 }
 
 struct ConsentClient {
@@ -90,6 +92,10 @@ struct ConsentClient {
         switch o["type"] as? String {
         case "consent": return .asked(PaymentConsent(id: id, runID: o["run_id"] as? String, text: o["text"] as? String ?? ""))
         case "consent_closed": return .closed(id: id, allowed: o["allowed"] as? Bool ?? false)
+        case "consent_step":
+            let left = (o["expires_in"] as? Double) ?? 10
+            return .step(id: id, AmountStep(amount: o["amount_text"] as? String, voice: o["voice"] as? Bool ?? false,
+                                            until: Date().addingTimeInterval(left), retry: o["retry"] as? String))
         default: return nil
         }
     }

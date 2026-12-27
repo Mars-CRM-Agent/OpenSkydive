@@ -4,7 +4,11 @@ namespace OpenSkydive.CommandBar;
 
 /// <summary>One payment step the service holds until the user answers (the <c>consent</c> event): <paramref name="Text"/>
 /// is the sentence shown, the same one that is spoken, in the language of the task.</summary>
-public sealed record PaymentConsent(string Id, string? RunId, string Text);
+public sealed record PaymentConsent(string Id, string? RunId, string Text, AmountStep? Step = null);
+
+/// <summary>The <c>consent_step</c> event (ConsentStep.swift): the amount as the question said it, whether it can be said
+/// (false: click only), when the step ends (UTC), and why the last words did not confirm it.</summary>
+public sealed record AmountStep(string? Amount, bool Voice, DateTime Until, string? Retry);
 
 /// <summary>
 /// A payment the service holds until the user answers (docs/payment-consent.md), as macOS HUDModel+Consent.swift. The bar
@@ -43,6 +47,12 @@ public sealed partial class HudModel
             Notify();
             ConsentChanged?.Invoke(null);
             _ = AskAsync(held);
+        }
+        else if (ev is ConsentEvent.Step s && Consent is { } asked && s.Id == asked.Id)
+        {
+            Consent = asked with { Step = s.Amount };
+            speechBegan = null; // only what is said from now on can be the amount
+            Notify();
         }
         else if (ev is ConsentEvent.Closed c && Consent is { } open && (c.Id.Length == 0 || c.Id == open.Id)) EndConsent(c.Allowed);
     }

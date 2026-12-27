@@ -9,6 +9,8 @@ struct PaymentConsent: Equatable {
     let runID: String?
     /// The sentence to show, the same one that is spoken, in the language of the task.
     let text: String
+    /// Set after a spoken yes: the amount to say or click (ConsentStep.swift).
+    var step: AmountStep? = nil
 }
 
 /// The question in the input field's place: one line in the field's type, two smaller lines when it is longer, so
@@ -31,6 +33,8 @@ struct ConsentNotice: View {
 /// the row; Decline keeps the bar's dark glass. Neither has a key equivalent: Return and Esc never agree.
 struct ConsentButtons: View {
     let answer: (Bool) -> Void
+    /// In the amount step Agree reads Pay: the click that pays.
+    var paying = false
     /// A faint inner edge on Agree, so the white capsule still shows its shape over a white window; over a wallpaper
     /// it is barely seen. Drawn inside the capsule, so the size does not change (founder 2026-12-25).
     static let agreeEdge = Color.black.opacity(0.16)
@@ -38,7 +42,7 @@ struct ConsentButtons: View {
     var body: some View {
         HStack(spacing: Pill.gap) {
             Button { answer(true) } label: {
-                label("checkmark", "Agree")
+                label("checkmark", paying ? "Pay" : "Agree")
                     .foregroundStyle(Color.black.opacity(0.88))
                     .background(Capsule().fill(.white))
                     .overlay(Capsule().strokeBorder(Self.agreeEdge, lineWidth: 1))

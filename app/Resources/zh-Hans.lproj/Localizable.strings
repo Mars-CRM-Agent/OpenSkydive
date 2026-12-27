@@ -1085,3 +1085,12 @@
 "The page scrolled, so the writing was cleared. Say it again to redraw it." = "页面滚动了，屏幕上的书写已清除。再说一次即可重画。";
 "The window moved, so the writing was cleared. Say it again to redraw it." = "窗口移动了，屏幕上的书写已清除。再说一次即可重画。";
 "Needs key" = "需要 Key";
+
+/* Payment amount step (ConsentStep.swift) */
+"Pay" = "付款";
+"Check the amount on screen" = "请核对屏幕上的金额";
+"%lld s" = "%lld 秒";
+"That amount doesn't match. Say it again, or click Pay" = "金额不一致，请再说一次，或点「付款」";
+"Say only the amount, or click Pay" = "请只说出金额，或点「付款」";
+"Click Pay to confirm this amount" = "请点「付款」确认这个金额";
+"Say the amount, or click Pay" = "说出金额，或点「付款」";
