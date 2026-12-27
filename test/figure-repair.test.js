@@ -70,6 +70,15 @@ test("two arrows of speeds are no figure of a throw; the area's own name is not 
   assert.equal(strayItems([name, dot], words).length, 2, "without working it may be what was asked for");
 });
 
+test("the way said in words alone is marked between the one pair of places that far apart", () => {
+  const rise = (...at) => ({ type: "track", dir: "up", unit: "m", stops: at.map((v) => ({ at: v, label: "" })), spans: [] });
+  const spans = (t, text) => stretchFromWorking([t, { type: "text", text }])[0].spans;
+  const said = "解：hₙ = v₀ - g(n - 1/2)\nh₂ = 15 m\n小球在第2秒内上升的距离是 15 m。\n故选 B。";
+  assert.deepEqual(spans(rise(0, 25, 40, 45), said), [{ from: 25, to: 40, label: "15 m" }]);
+  assert.deepEqual(spans(rise(0, 10, 25, 40), said), [], "two pairs are 15 m apart");
+  assert.deepEqual(spans(rise(0, 25, 40), "第2秒内的平均速度是 15 m/s。\n第3秒末\n完"), []);
+});
+
 test("the working is kept once when the second call has it inside an object; words the planner broke are whole again", () => {
   const t = "思路：\n1. 先求时间\n2. 再求距离";
   assert.equal(keepWorking([{ text: { x: 1, y: 2, text: t } }], { items: [{ type: "text", text: t }] }).length, 1);
