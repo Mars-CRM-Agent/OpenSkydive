@@ -632,6 +632,7 @@
 "Open Settings > Account" = "打开“设置 › 账户”";
 "Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model." = "你的账户目前没有有效套餐，托管模型已停用。请在“设置 › 账户”中选择套餐，或在“设置 › 模型”中添加模型。";
 "No agent is connected to the command bar. Connect one over MCP (for Claude Code: openskydive claude), or switch to Auto or Built-in planner in the Agent menu." = "没有智能体连接到命令栏。请通过 MCP 接入命令栏决策器（Claude Code 运行 openskydive claude），或在“智能体”菜单中切换为“自动”或“内置规划器”。";
+"The hosted model is off and the local model is not running. Pick a Mars model in the Agent menu." = "托管模型已关闭，本地模型也没有启动。请在“智能体”菜单中选一个 Mars 模型。";
 
 /* Settings > Model > Live video (LiveVideo.swift) */
 "Live video" = "实时视频";
