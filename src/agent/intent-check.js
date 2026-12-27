@@ -37,6 +37,7 @@ export async function checkIntent(runs, text, options = {}) {
   const running = busy ? (a.said ?? [a.instruction]).join(" / ") : null;
   const lastAnswer = a?.result?.text ?? runs.memory.load().at(-1)?.answer ?? null;
   const t0 = Date.now();
+  const held = runs.heldTake.held, heldMs = held ? Date.now() - held.at : null;
   const before = runs.heldTake.take();
   const context = { running, lastAnswer, before };
   const ahead = judged ? await runs.gateAhead?.take(text, before) : (runs.gateAhead?.settle(text), null); // gate-ahead.js
@@ -45,7 +46,7 @@ export async function checkIntent(runs, text, options = {}) {
     : await classifyIntent(brain, text, context, options).then((v) => (early ? { ...v, instruction: true } : v));
   if (!verdict.instruction && verdict.by === "model") runs.heldTake.hold(text);
   const how = verdict.gate?.model ? ` (live gate ${verdict.gate.model}, ${verdict.gate.tries} ${verdict.gate.tries > 1 ? "tries" : "try"}${verdict.ahead ? `, asked ahead ${verdict.gate.ms}ms` : ""})` : "";
-  rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
+  rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${before ? ` (after a held take ${heldMs}ms old)` : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
   const { gate: _g, ahead: _a, ...out } = verdict;
   return out;
 }
