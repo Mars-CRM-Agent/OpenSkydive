@@ -18,6 +18,7 @@ import { windowHolds, withoutWindow } from "./window-trust.js";
 import { aim } from "./aim.js";
 import { keepWorking } from "./kept-working.js";
 import { snapMarks } from "./snap-marks.js";
+import { marksPage } from "./page-mark.js";
 import { strayItems } from "./stray-items.js";
 import { quotedItems } from "./quoted.js";
 import { keepAnswers, kindOf } from "./tidy-items.js";
@@ -38,6 +39,9 @@ import { wrongSums } from "./sums.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
 export const OCR_WAIT_MS = 3000;
+// A mark on words the user named waits longer: drawn at the planner's spot it went through the line above and the run said done
+// (a busy Mac read a dense page in 9 s, 2026-12-28).
+export const OCR_NAMED_WAIT_MS = 12000;
 import { axesFirst, axesItems, flatItems, graphNotes, handGraph, pixelUnits } from "./board-axes.js";
 import { dropOwnFrames, offOwnWindows, ownInPicture } from "./own-windows.js";
 import { dump, forgetLook, takeLook } from "./look.js";
@@ -70,7 +74,8 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   args.items = aimed.items;
   const sp = spaceOf(look, { norm: look?.norm, dpi: look?.dpi ?? (os === "win32" ? 1.5 : 1) });
   // Circles and underlines onto the printed words they mean (snap.js), in the items' own space.
-  const w0 = Date.now(), words = look?.ocr ? await Promise.race([look.ocr, new Promise((r) => setTimeout(r, OCR_WAIT_MS, null))]) : null, ocrWait = Date.now() - w0;
+  const named = marksPage(state?.said) && Array.isArray(args.items) && args.items.some((it) => ROUGH.includes(it?.type ?? it?.shape));
+  const w0 = Date.now(), words = look?.ocr ? await Promise.race([look.ocr, new Promise((r) => setTimeout(r, named ? OCR_NAMED_WAIT_MS : OCR_WAIT_MS, null).unref?.())]) : null, ocrWait = Date.now() - w0;
   const kx = look?.norm ? 1000 / look.image.width : 1, ky = look?.norm ? 1000 / look.image.height : 1, toSize = (v) => (look?.norm === "live" ? v : v * kx); // a live planner's letter sizes are pixels
   // An item without a type that is only a choice's label ("C.", "(C)") and answers no question is the circle round
   // that printed choice: a planner that left out every type got a green "C." written under the page (Mac, 2026-12-25).
@@ -86,8 +91,8 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   args.items = quotedItems(args.items, { said: state?.said, lines: words, win: look?.windowImg, toX: inPicture.toX, toY: inPicture.toY });
   // Words named earlier in this request and not found then (read too late, 9 s on a busy Mac): a mark at a spot only now goes
   // onto the copy of them nearest that spot, once they are read (macOS, 2026-12-28).
-  const named = state?.unfound?.length && words?.length ? state.unfound.find((t) => findText(words, t).length) : null;
-  if (named) args.items = args.items.map((it) => (ROUGH.includes(it?.type) && !it.text && it.on !== "axes" ? { ...it, text: named } : it));
+  const late = state?.unfound?.length && words?.length ? state.unfound.find((t) => findText(words, t).length) : null;
+  if (late) args.items = args.items.map((it) => (ROUGH.includes(it?.type) && !it.text && it.on !== "axes" ? { ...it, text: late } : it));
   const marks = snapMarks(args.items, words, { ...inPicture, kind: kindOf(args.shape) });
   // A box given as one spot on a balloon goes round it (shape-box.js); sent back, it cost a turn (macOS, 2026-12-26).
   const around = (items) => aroundShapes(items, { look, words, said: state?.said, ...inPicture });

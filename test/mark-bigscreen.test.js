@@ -68,3 +68,12 @@ test("an arrow given a box's x, y, w and h is the box that was asked for", async
   const pts = events.findLast((e) => e.board).board.paths[0].pts, xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   assert.ok(pts.length >= 4 && Math.min(...xs) <= 300 && Math.max(...xs) >= 380 && Math.min(...ys) <= 150 && Math.max(...ys) >= 250, JSON.stringify(pts));
 });
+
+test("a mark on named words waits for words read slowly instead of drawing at the spot", async () => {
+  const state = { refused: 0, fixes: 0, said }, line = { text: "旧胶水要先刮干净，不然新胶水粘不牢。", tokens: [["旧胶水要先刮干净，不然新胶水粘不牢。", 40, 220, 360, 18]] };
+  const take = async () => ({ display: { x: 0, y: 0, width: W, height: H }, dpi: 1, window: win, png: blank(W, H, (x, y) => (y >= 220 && y < 238 && x >= 40 && x < 400 && x % 3 ? [30, 30, 30] : [255, 255, 255])) });
+  const { look } = await readLook({ take, ocr: () => new Promise((r) => setTimeout(r, 3600, [line])) }), events = [];
+  await markScreen({ args: { items: [{ type: "underline", from: [40, 200], to: [300, 200] }] }, emit: (e) => events.push(e), take, picture: { kind: "look", look }, state });
+  const ys = events.findLast((e) => e.board).board.paths[0].pts.map((p) => p[1]);
+  assert.ok(Math.min(...ys) > 230 && Math.max(...ys) < 260, `under the sentence at y 220-238, not at the spot y 200: ${ys}`);
+});
