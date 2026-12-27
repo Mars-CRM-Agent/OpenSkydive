@@ -25,7 +25,7 @@ test("a spoken yes opens the amount step; the amount said on its own pays", asyn
   const { gate, events, answer, id, r, at } = await stepOpen();
   assert.deepEqual(r, { answer: null, open: true, step: "amount" });
   const step = events.find((e) => e.type === "consent_step");
-  assert.deepEqual({ ...step, expires_in: undefined }, { type: "consent_step", consent_id: id, step: "amount", amount: { value: 99, currency: "¥" }, voice: true, expires_in: undefined, retry: null });
+  assert.deepEqual({ ...step, expires_in: undefined }, { type: "consent_step", consent_id: id, step: "amount", amount: { value: 99, currency: "¥" }, amount_text: "99 元", voice: true, expires_in: undefined, retry: null });
   assert.equal(step.expires_in, 10);
   at(7000);
   assert.deepEqual(gate.heard(id, "九十九", 500, { sounds: own }), { answer: true, open: false });

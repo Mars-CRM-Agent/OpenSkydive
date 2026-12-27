@@ -33,6 +33,12 @@ longer sentence, two people talking or the echo of the question, is ignored and 
   when their text came. Speech that came back empty or failed counts as speech; speech still being transcribed is
   waited for. The question's own echo is not other speech. Without a record of the sound, a yes does not count.
 - When a yes did not count, the question stays open: say it again on its own after 3 s, or click.
+- A spoken yes to a payment does not pay yet: the box shows the amount and asks for it (`src/consent/step.js`). Say
+  the amount on its own ("九十九", "99 块", "ninety-nine dollars"), or click Pay, within 10 s; otherwise nothing is paid.
+  The whole utterance must be the amount, said after the step opened and with no other speech less than 3 s before it.
+  Any refusal closes the box; another amount, or words that are not an amount, ask again. The step plays nothing, so the
+  spoken question, which names the amount, cannot answer it. When the page shows no readable amount, only a click pays.
+  A click on Agree in the first step pays at once, as before.
 
 The record of the sound is `src/voice/speech-log.js` for the audio the service hears. For the speech engines inside the
 apps, the app sends when its microphone heard sound (`SpokenSounds`).

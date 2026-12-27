@@ -3,6 +3,8 @@
 //   GET  /ui/consent/stream  SSE: {type: "consent", consent_id, run_id, text, lang, action, amount, payee, app,
 //                            expires_in} and {type: "consent_closed", consent_id, allowed, reason}. The open question
 //                            is sent on connect. When the app's last stream closes, the answer is no.
+//                            After a spoken yes to a payment: {type: "consent_step", consent_id, step: "amount", amount,
+//                            amount_text, voice, expires_in, retry}: say the amount or click Pay (step.js).
 //   POST /ui/consent         {consent_id, allow}                 the two buttons, Stop and a closed bar
 //   POST /ui/consent/speak   {consent_id} -> {audio, rate} | {error}   the question in the account's online voice
 //   POST /ui/consent/asked   {consent_id}                        it has been played (or there is no voice)

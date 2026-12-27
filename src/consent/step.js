@@ -4,7 +4,7 @@
 // opened is read. Any refusal closes the box; an amount that differs or is unclear asks again. A click on Pay in the
 // first step still pays at once (routes.js): the step is for a spoken yes only.
 import { judgeYes } from "./alone.js";
-import { spokenAnswer } from "./phrase.js";
+import { money, spokenAnswer } from "./phrase.js";
 import { saidAmount, confirmsAmount } from "./said-amount.js";
 
 export const STEP_MS = 10_000;
@@ -27,7 +27,8 @@ export function openAmountStep(gate, c) {
 
 /** What the app shows in the step: the amount, and how long is left. `retry`: why the last words did not confirm it. */
 export function stepEvent(gate, c, retry = null) {
-  return { type: "consent_step", consent_id: c.id, step: "amount", amount: c.event.amount, voice: !!c.event.amount, expires_in: Math.max(0, Math.round((c.step.until - gate.now()) / 1000)), retry };
+  const shown = c.event.amount ? money(c.event.amount, c.event.lang ?? "en") : null; // "99 元", "$9.99": as the question said it
+  return { type: "consent_step", consent_id: c.id, step: "amount", amount: c.event.amount, amount_text: shown, voice: !!c.event.amount, expires_in: Math.max(0, Math.round((c.step.until - gate.now()) / 1000)), retry };
 }
 
 /** Words heard while the step is open: {answer, open}. */
