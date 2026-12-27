@@ -3,6 +3,7 @@
 //! reports, so frame pixels map 1:1 onto screen pixels. No capture session outlives the call.
 
 use super::{geom, printwin};
+use crate::elevated;
 use crate::error::OpError;
 use crate::raster::Bgra;
 use std::time::{Duration, Instant};
@@ -149,7 +150,12 @@ pub fn capture(gpu: Option<&Gpu>, hwnd: HWND) -> Result<Captured, OpError> {
 pub fn capture_window_only(gpu: Option<&Gpu>, hwnd: HWND) -> Result<Captured, OpError> {
     let g = gpu.ok_or_else(|| OpError::Failed("no GPU device".into()))?;
     let (frame, wr) = (geom::frame_rect(hwnd), geom::window_rect(hwnd));
-    let image = crop_to_frame(g.wgc(hwnd)?, frame, wr);
+    let (raw, size) = (g.wgc(hwnd)?, |r: RECT| (r.right - r.left, r.bottom - r.top));
+    let got = (raw.width as i32, raw.height as i32);
+    if !elevated::is_its_size(got, size(frame), size(wr)) {
+        return Err(OpError::Failed(format!("the capture is {got:?}, the window {:?}", size(frame))));
+    }
+    let image = crop_to_frame(raw, frame, wr);
     if image.width == 0 || image.height == 0 {
         return Err(OpError::Failed("the capture is empty".into()));
     }
