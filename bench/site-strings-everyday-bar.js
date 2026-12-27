@@ -30,7 +30,7 @@ const EN = {
   readme: {
     intro: (page, json) => `The [everyday benchmark on openskydive.bot](${page}) gives ten tasks people use to show off computer-use agents to three tools: OpenSkydive, Skydive (the computer use in OpenAI's ChatGPT app) and Freefall. Each tool got the same one-sentence instruction on camera. An independent readback of the app's state, checked against the recording, decided pass or fail, never the tool's own answer (180 s cap). Every result lists its version and recording date; every figure comes from [everyday.json](${json}).`,
     ranked: (m) => `${tools(m.bar, (t) => `**${t.name}** v${ver(t.version)}: ${t.passes}/${t.total} passed (${t.date})`).join(" · ")}\n\n${m.bar.older.length} of the GIFs below (${listEN(m.bar.older.map((x) => x.name))}) still show an older recording, where OpenSkydive ${build(m.bar.olderOsd, "build", "labelled")} passed on ${m.bar.olderOsd.date}; v${ver(m.bar.tools[0].version)} did not pass them on ${m.bar.tools[0].date} and a fix is in progress. Earlier basis, no longer counted: ${tools(m.bar, (t) => `${t.name} ${t.oldPasses}/${t.oldTotal} (${t.oldDates})`).join(" · ")}.`,
-    gifs: "Each run below is a GIF of the real side-by-side recording, started together at the instruction, at real speed until the slowest tool finished or 45 s, then the last frame with every tool's final result, where it stops. Click a GIF for the task page; **HD video** opens the full recording.",
+    gifs: "Each run below is a GIF of the real side-by-side recording, started together at the instruction, at real speed until the slowest tool finished or 45 s, then the last frame with every tool's final result holds for 5 s before the GIF starts again. Click a GIF for the task page; **HD video** opens the full recording.",
     older: (s) => `⚠️ Older recording, not the result in the table: ${older(s).map((r) => `${r.name} ${r.osd ? build(r, "build", "labelled") : `v${ver(r.version)}`} ${r.date} ${r.pass ? "✅" : "❌"} ${r.time_label}`).join(" · ")}. OpenSkydive v${ver(s.newOsd.version)} (${s.newOsd.date}) did not pass; being fixed.`,
   },
 };
@@ -56,7 +56,7 @@ const CN = {
   readme: {
     intro: (page, json) => `[openskydive.bot 上的日常任务横测](${page})：十个人们常拿来展示电脑操作 agent 的任务，交给三个工具：OpenSkydive、Skydive（OpenAI ChatGPT App 里的电脑操作）和 Freefall。每个工具收到同一句指令并录屏；是否通过由独立程序读回 App 的状态、并对照录像判断，工具自己说完成不算（上限 180 秒）。每条结果都写明版本和录制日期，所有数字都来自 [everyday.json](${json})。`,
     ranked: (m) => `${tools(m.bar, (t) => `**${t.name}** v${ver(t.version)}：通过 ${t.passes}/${t.total}（${t.date}）`).join(" · ")}\n\n下面有 ${m.bar.older.length} 张动图（${m.bar.older.map((x) => x.name).join("、")}）仍是旧录像：OpenSkydive ${build(m.bar.olderOsd, "构建", "视频里标为", "（）")}在 ${m.bar.olderOsd.date} 通过；v${ver(m.bar.tools[0].version)} 在 ${m.bar.tools[0].date} 重录没有通过，正在修。旧口径（不再计入）：${tools(m.bar, (t) => `${t.name} ${t.oldPasses}/${t.oldTotal}（${t.oldDates}）`).join(" · ")}。`,
-    gifs: "下面每一项都是真实并排录屏转成的 GIF，三个工具从指令结束同时开始，原速播放到最慢的工具完成或 45 秒，然后停在显示全部结果的最后一帧。点 GIF 打开任务页；**高清视频**是完整录屏。",
+    gifs: "下面每一项都是真实并排录屏转成的 GIF，三个工具从指令结束同时开始，原速播放到最慢的工具完成或 45 秒，然后在显示全部结果的最后一帧停 5 秒，再从头循环。点 GIF 打开任务页；**高清视频**是完整录屏。",
     older: (s) => `⚠️ 旧录像，不是表中的结果：${older(s).map((r) => `${r.name} ${r.osd ? build(r, "构建", "视频里标为", "（）") : `v${ver(r.version)} `}${r.date} ${r.pass ? "✅" : "❌"} ${r.time_label.replace(/ s\b/, " 秒")}`).join(" · ")}。OpenSkydive v${ver(s.newOsd.version)}（${s.newOsd.date}）重录没有通过，正在修。`,
   },
 };
@@ -82,7 +82,7 @@ const TW = {
   readme: {
     intro: (page, json) => `[openskydive.bot 上的日常任務評測](${page})：十個大家常拿來展示電腦操作 agent 的任務，交給三個工具：OpenSkydive、Skydive（OpenAI ChatGPT App 裡的電腦操作）與 Freefall。每個工具收到同一句指令並錄影；是否通過由獨立程式讀回 App 的狀態、並對照錄影判斷，工具自己說完成不算（上限 180 秒）。每筆結果都寫明版本與錄製日期，所有數字都來自 [everyday.json](${json})。`,
     ranked: (m) => `${tools(m.bar, (t) => `**${t.name}** v${ver(t.version)}：通過 ${t.passes}/${t.total}（${t.date}）`).join(" · ")}\n\n下面有 ${m.bar.older.length} 張動圖（${m.bar.older.map((x) => x.name).join("、")}）仍是舊錄影：OpenSkydive ${build(m.bar.olderOsd, "組建", "影片裡標為", "（）")}在 ${m.bar.olderOsd.date} 通過；v${ver(m.bar.tools[0].version)} 在 ${m.bar.tools[0].date} 重錄沒有通過，正在修正。舊口徑（不再計入）：${tools(m.bar, (t) => `${t.name} ${t.oldPasses}/${t.oldTotal}（${t.oldDates}）`).join(" · ")}。`,
-    gifs: "下面每一項都是真實並排錄影轉成的 GIF，三個工具從指令結束同時開始，原速播放到最慢的工具完成或 45 秒，然後停在顯示全部結果的最後一格。點 GIF 開啟任務頁；**高畫質影片**是完整錄影。",
+    gifs: "下面每一項都是真實並排錄影轉成的 GIF，三個工具從指令結束同時開始，原速播放到最慢的工具完成或 45 秒，然後在顯示全部結果的最後一格停 5 秒，再從頭循環。點 GIF 開啟任務頁；**高畫質影片**是完整錄影。",
     older: (s) => `⚠️ 舊錄影，不是表中的結果：${older(s).map((r) => `${r.name} ${r.osd ? build(r, "組建", "影片裡標為", "（）") : `v${ver(r.version)} `}${r.date} ${r.pass ? "✅" : "❌"} ${r.time_label.replace(/ s\b/, " 秒")}`).join(" · ")}。OpenSkydive v${ver(s.newOsd.version)}（${s.newOsd.date}）重錄沒有通過，正在修正。`,
   },
 };

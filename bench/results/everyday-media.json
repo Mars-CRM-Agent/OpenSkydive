@@ -1,18 +1,18 @@
 {
  "dark-mode": {
-  "clip": "dark-mode-eccd646b",
+  "clip": "dark-mode-cee0bc49",
   "duration_s": 40
  },
  "game-2048": {
-  "clip": "game-2048-fa5dfdbb",
+  "clip": "game-2048-3192e552",
   "duration_s": 187.4
  },
  "html-page": {
-  "clip": "html-page-8c34bc6b",
+  "clip": "html-page-7421ea63",
   "duration_s": 187.4
  },
  "pages-letter": {
-  "clip": "pages-letter-289aea9d",
+  "clip": "pages-letter-1b10cf58",
   "duration_s": 188.7
  },
  "keynote-chart": {
@@ -28,15 +28,15 @@
   "duration_s": 184.2
  },
  "rename-files": {
-  "clip": "rename-files-a7dc83aa",
+  "clip": "rename-files-303a48d7",
   "duration_s": 187.4
  },
  "pdf-to-sheet": {
-  "clip": "pdf-to-sheet-ca0357aa",
+  "clip": "pdf-to-sheet-4a4ff1b8",
   "duration_s": 187.4
  },
  "reminder": {
-  "clip": "reminder-408b874b",
+  "clip": "reminder-73d82c34",
   "duration_s": 192.9
  }
 }

@@ -46,7 +46,7 @@ if (clips) for (const id of base.scenarios.map((s) => s.id).filter(isNew)) {
   for (const old of readdirSync(POSTERS).filter((f) => f.startsWith(`${id}-`) && f !== `${clip}.jpg`)) rmSync(`${POSTERS}${old}`);
   execFileSync("ffmpeg", ["-v", "error", "-sseof", "-0.2", "-i", mp4, "-frames:v", "1", "-update", "1", "-q:v", "4", "-y", `${POSTERS}${clip}.jpg`]);
   const name = `${id}-${sha8(gif)}.gif`;
-  gifs[id] = { clip, gif: name, url: `${GIF_URL}${name}`, bytes: statSync(gif).size, width: 720, fps: 10, speed: 1, source_seconds: dur, shown_seconds: shown, plays: "once" };
+  gifs[id] = { clip, gif: name, url: `${GIF_URL}${name}`, bytes: statSync(gif).size, width: 720, fps: 10, speed: 1, source_seconds: dur, shown_seconds: shown, plays: "loop", final_hold_seconds: 5 };
 }
 if (clips) { write(`${R}everyday-media.json`, mediaNames); write(`${R}readme-gifs.json`, gifs); }
 
