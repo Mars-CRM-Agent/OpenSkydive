@@ -160,3 +160,10 @@ test("a graph over time whose stretches are not the times worked out goes back",
   assert.equal(figureFault([graph(4.5), work("总时间 = 0.5 + 4 = 4.5 s。")]), "");
   assert.equal(figureFault([graph(3.5), work("反应时间 0.5 s")]), "");
 });
+
+test("a force that carries the body's name goes back", () => {
+  const star = (up) => [{ type: "star", arrows: [{ v: [0, -100], label: up }, { v: [0, 100], label: "G = 20 N" }, { v: [100, 0], label: "F = 10 N" }] }];
+  assert.match(figureFault(star("木箱")), /has the body's name/);
+  for (const up of ["N", "支持力", "N = 20 N", "摩擦力"]) assert.equal(figureFault(star(up)), "");
+  assert.equal(figureFault([{ type: "star", arrows: [{ v: [0, -1], label: "北" }, { v: [0, 1], label: "南" }, { v: [1, 0], label: "东" }] }]), "");
+});

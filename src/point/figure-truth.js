@@ -29,6 +29,13 @@ export function placesByName(items) {
   });
 }
 
+// "木箱" stood on the upright arrow for its N (macOS, 2026-12-27): among named forces, the body's own name is none.
+const A_FORCE = /[力重拉推支弹彈浮阻摩张張压壓]|=\s*\d|^[A-Za-z][A-Za-z₀-₉\d]{0,3}$/, bodyName = (t) => /^\p{Script=Han}{1,6}$/u.test(t) && !A_FORCE.test(t);
+function bodyAsForce(items) {
+  const names = items.filter((it) => it?.type === "star").flatMap((it) => it.arrows.map((a) => mathText(String(a.label ?? "")).trim())), off = names.find(bodyName);
+  return off && names.filter((n) => A_FORCE.test(n)).length >= 2 ? `the arrow named "${off}" has the body's name: give the force on it, with its size: {type: "arrow", from, to, label: "N = 20 N"}. ${AGAIN}` : "";
+}
+
 /** Why a graph over time goes back where none of the times worked out beside it is a place or a stretch on its axis, or "": braking took "(0 - 20)/(-5) = 4 s" and the line came down in 3 s, from 0.5 to 3.5 (macOS, 2026-12-27). */
 function stretchFault(items) {
   const graph = items.find((it) => it?.type === "graph" && TIME_NAME.test(String(it.xAxis?.text ?? it.xAxis?.name ?? "")));
@@ -49,7 +56,7 @@ export function figureFault(items) {
   if (!Array.isArray(items)) return "";
   const late = items.find((it) => it?.type === "graph" && TIME_NAME.test(String(it.xAxis?.text ?? it.xAxis?.name ?? "")) && Math.min(...it.lines.flatMap((l) => l.points.map((p) => p[0]))) > 0);
   if (late) return `the graph's line begins at ${Math.min(...late.lines.flatMap((l) => l.points.map((p) => p[0])))} on the axis of time: give its points from time 0 on, every stretch of the motion. ${AGAIN}`;
-  const stretch = stretchFault(items);
+  const stretch = stretchFault(items) || bodyAsForce(items);
   if (stretch) return stretch;
   for (const it of items) {
     const off = namedPlaces(it).find((n) => n.v != null && !near(n.v, Math.abs(n.q.at)));

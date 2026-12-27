@@ -195,3 +195,14 @@ test("a track's unit is the one its places are printed with; a step keeps its nu
   assert.notEqual(four[0].trim(), "4.");
   assert.ok([...setLine("自由落体运动是初速度为零的匀加速直线运动。", 10, 195).lines.at(-1)].length > 3);
 });
+
+test("working alone after a stray dot still lacks its figure, and words added to a figure do not", async () => {
+  const text = { type: "text", x: 450, y: 400, text: "1. a = 1 m\\n2. b = 2 m\\n3. c = 3 m" }, said = "写出解题思路，并画出示意图", state = { refused: 1, fixes: 0, said, last: { drawn: true, left: [] } };
+  await draw([text], { state });
+  assert.ok(state.last.left.some((n) => /^still not right: the user asked for a figure/.test(n)), state.last.left.join());
+  const track = { type: "track", dir: "up", unit: "m", stops: [{ at: 0, label: "A" }, { at: 1, label: "B" }, { at: 3, label: "C" }] }, own = { refused: 1, fixes: 0, said };
+  await draw([track, text], { state: own });
+  assert.equal(own.figure, true);
+  await draw([text], { state: own });
+  assert.ok(!own.last.left.some((n) => /asked for a figure/.test(n)), own.last.left.join());
+});
