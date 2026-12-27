@@ -92,6 +92,8 @@ public sealed class ConfigStore
     public string LiveService { get; set; } = LiveVideo.Gemini.Kind;
     /// <summary>Live video was on when the file was read: turning it off then clears agent.realtime (a hand-set one stays).</summary>
     public bool LiveWasOn { get; set; }
+    /// <summary>The keyless service the Agent menu opened Settings for (LiveVideo.Apply).</summary>
+    public string? LiveAskedKey;
     public string? Error { get; private set; }
     public DateTimeOffset? SavedAt { get; private set; }
 

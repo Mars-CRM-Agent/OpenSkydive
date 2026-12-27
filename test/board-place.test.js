@@ -9,6 +9,7 @@ import { markScreen, mcpMark, markOut } from "../src/point/mark.js";
 import { clearRun } from "../src/point/board-clear.js";
 import { switchRun } from "../src/agent/switch.js";
 import { seatOnBlanks } from "../src/point/place.js";
+import { textWidth } from "../src/point/board.js";
 
 // A 400x200 picture: dark desktop on the left half, a white page on the right with one line of "print" at y 40-55.
 function page() {
@@ -70,7 +71,7 @@ test("text over print moves off it before it shows; an underline drops under its
 test("one fix request per look, then what is left is reported", async () => {
   forgetLook();
   await takeLook({ take, encode });
-  const items = [{ type: "text", x: 210, y: 40, text: "一段很长的解题过程会压到整行印刷文字上面去" + "啊".repeat(10), size: 15 }, { type: "text", x: 210, y: 40, text: "重叠", size: 15 }];
+  const items = [{ type: "text", x: 210, y: 40, text: "一段很长的解题过程会压到整行印刷文字上面去" + "啊".repeat(300), size: 15 }, { type: "text", x: 210, y: 40, text: "重叠", size: 15 }];
   const first = await markScreen({ args: { items }, emit: () => {} });
   assert.match(first, /Fix now: /);
   const second = await markScreen({ args: { items, clear: true }, emit: () => {} });
@@ -111,19 +112,20 @@ test("擦掉 wipes the board with no model turn", async () => {
   assert.equal(published[1].type, "final");
 });
 
-test("working that runs out of its empty area onto the page is set smaller to fit, or named", async () => {
+test("working that runs out of its empty area onto the page is set smaller to fit, or broken into lines there", async () => {
   forgetLook();
   await takeLook({ take, encode });
   const events = [];
   // The dark area is x 0-200 of the picture (screen 0-100): a line of about 120 points would run onto the page.
   const text = await markScreen({ args: { items: [
     { type: "text", x: 10, y: 120, text: "1. x + 3 ≥ 0 ⇒ x ≥ -3 so", size: 20, color: "white" },
-    { type: "text", x: 10, y: 160, text: "a much longer line of working that cannot fit at all", size: 20, color: "white" },
+    { type: "text", x: 10, y: 160, text: "a longer line of working that cannot fit", size: 20, color: "white" },
   ] }, emit: (e) => events.push(e) });
   const [fitted, long] = events[0].board.texts;
   assert.ok(fitted.size < 10 && fitted.size >= 7.5, `set smaller: ${fitted.size}`);
-  assert.equal(long.size, 7.5);
-  assert.match(text, /item 2 \(text\) runs out of its empty area/);
+  assert.ok(long.lines.length > 1, "a line too long for the area is broken");
+  assert.ok(long.x + Math.max(...long.lines.map((l) => textWidth(l, long.size))) <= 100, "it stays off the page");
+  assert.doesNotMatch(text, /runs out of its empty area/);
 });
 
 test("a board request that answers without drawing is sent back once to draw", async () => {

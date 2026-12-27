@@ -766,6 +766,7 @@
   <data name="Fallback_Next_credits" xml:space="preserve"><value>Choose a bigger plan under Settings › Account, or use your own model under Settings › Model.</value></data>
   <data name="Fallback_Next_plan" xml:space="preserve"><value>Choose a plan under Settings › Account, or use your own model under Settings › Model.</value></data>
   <data name="Fallback_Next_key" xml:space="preserve"><value>Paste a valid key under Settings › Model.</value></data>
+  <data name="Fallback_Next_key_live" xml:space="preserve"><value>Paste a valid key under Settings › Model, or set Live video to Off in the command bar&apos;s Agent menu.</value></data>
   <data name="Fallback_Next_model" xml:space="preserve"><value>Check the model name under Settings › Model.</value></data>
   <data name="Fallback_Next_busy" xml:space="preserve"><value>Wait a minute and try again, or pick another model under Settings › Model.</value></data>
   <data name="Fallback_Next_timeout" xml:space="preserve"><value>Check that the service is up and try again, or pick another model under Settings › Model.</value></data>
@@ -891,4 +892,5 @@
   <data name="Diag_Unreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>The page scrolled, so the writing was cleared. Say it again to redraw it.</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>The window moved, so the writing was cleared. Say it again to redraw it.</value></data>
+  <data name="Agent_NeedsKey" xml:space="preserve"><value>Needs key</value></data>
 </root>

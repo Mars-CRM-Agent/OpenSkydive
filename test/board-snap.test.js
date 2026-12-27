@@ -162,3 +162,11 @@ test("words recognition misread are still found, in order, across lines", () => 
   const [v] = snapItems([{ type: "underline", text: "thing in growing food." }], page).items;
   assert.equal(v.to[0], 260, "stops after food., not at Now");
 });
+
+test("an underline goes under the printing of its words that it was drawn under", () => {
+  const row = (x, y) => ({ tokens: [["旧胶水要先刮干净", x, y, 128, 18]] }), ocr = [row(400, 100), row(10, 122), row(300, 144)];
+  const at = (from, to) => snapItems([{ type: "underline", text: "旧胶水要先刮干净", from, to }], ocr).items[0].from;
+  assert.ok(at([12, 141], [130, 141])[1] < 146 && at([12, 141], [130, 141])[0] === 10, "its foot is nearer than the next row's top");
+  assert.equal(at([398, 120], [520, 120])[0], 400);
+  assert.equal(at([298, 160], [420, 160])[0], 300);
+});

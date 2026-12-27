@@ -11,6 +11,25 @@ struct ModelSettings: View {
     @State private var liveKey = ""
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                .onAppear { showAskedService(proxy) }
+                .onReceive(NotificationCenter.default.publisher(for: LiveVideo.requestedNote)) { _ in showAskedService(proxy) }
+        }
+    }
+
+    /// The Agent menu sent the user here for a live service with no key: pick it and bring its rows into view.
+    private func showAskedService(_ proxy: ScrollViewProxy) {
+        guard let service = LiveVideo.requested else { return }
+        LiveVideo.requested = nil
+        config.liveAskedKey = service
+        LiveVideo.pick(service, in: config)
+        liveKey = ""
+        // After the form has laid out.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { proxy.scrollTo(LiveVideoSection.anchor, anchor: .top) }
+    }
+
+    private var page: some View {
         SettingsPage(pane: .model) {
             ModelCardsSection(config: config, supervisor: supervisor) {
                 storeKey()
