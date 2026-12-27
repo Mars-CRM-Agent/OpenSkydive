@@ -53,10 +53,12 @@ struct ConsentClient {
     /// The question has been played, or there is no voice: words said from now on can answer it.
     func asked(_ id: String) async { await post("ui/consent/asked", ["consent_id": id]) }
 
-    /// Words the user said; the service decides whether they are a plain yes or no.
-    func heard(_ id: String, _ text: String, startedAgo: TimeInterval?) async {
-        var body: [String: Any] = ["consent_id": id, "text": text]
+    /// Words the user said; the service decides whether they are a plain yes or no, and from `sounds` (SpokenSounds)
+    /// whether anything else was said right before. `wordsAgo`: since the first words of a voice-mode take.
+    func heard(_ id: String, _ text: String, startedAgo: TimeInterval?, wordsAgo: TimeInterval?, sounds: [[Int]]) async {
+        var body: [String: Any] = ["consent_id": id, "text": text, "sounds": sounds]
         if let startedAgo { body["started_ms_ago"] = Int(startedAgo * 1000) }
+        if let wordsAgo { body["words_ms_ago"] = Int(wordsAgo * 1000) }
         await post("ui/consent/heard", body)
     }
 

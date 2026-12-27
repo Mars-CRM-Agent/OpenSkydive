@@ -19,7 +19,16 @@ const RATIO = 3; // voiced: about 9.5 dB over the floor
 const MIN_LEVEL = 0.003; // and at least about -50 dBFS
 const START_FLOOR = 0.001; // a quiet room (-60 dBFS) until one is measured
 
-export const SHARED = { floor: START_FLOOR };
+export const newFloor = () => ({ floor: START_FLOOR });
+export const SHARED = newFloor();
+
+/** Whether a frame of this level is voiced, against the room's floor, which then follows it. */
+export function track(room, l) {
+  const voiced = l > Math.max(room.floor * RATIO, MIN_LEVEL);
+  // Down fast, up slowly while quiet, up very slowly while loud (about 63% of the way in 10 s).
+  room.floor = Math.max(room.floor + (l - room.floor) * (l < room.floor ? 0.2 : voiced ? 0.002 : 0.02), 1e-5);
+  return voiced;
+}
 
 export class SpeechGate {
   constructor(shared = SHARED) {
@@ -42,12 +51,7 @@ export class SpeechGate {
   }
 
   frame(f, onFrame) {
-    const l = level(f);
-    const voiced = l > this.threshold;
-    const floor = this.shared.floor;
-    // Down fast, up slowly while quiet, up very slowly while loud (about 63% of the way in 10 s).
-    this.shared.floor = l < floor ? floor + (l - floor) * 0.2 : floor + (l - floor) * (voiced ? 0.002 : 0.02);
-    this.shared.floor = Math.max(this.shared.floor, 1e-5);
+    const voiced = track(this.shared, level(f));
     this.recent.push(voiced);
     if (this.recent.length > WINDOW) this.recent.shift();
     this.ring.push(f);

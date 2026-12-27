@@ -6,7 +6,8 @@
 //   POST /ui/consent         {consent_id, allow}                 the two buttons, Stop and a closed bar
 //   POST /ui/consent/speak   {consent_id} -> {audio, rate} | {error}   the question in the account's online voice
 //   POST /ui/consent/asked   {consent_id}                        it has been played (or there is no voice)
-//   POST /ui/consent/heard   {consent_id, text, started_ms_ago?} -> {answer: true | false | null, open}
+//   POST /ui/consent/heard   {consent_id, text, started_ms_ago?, words_ms_ago?, sounds?} -> {answer: true | false | null, open}
+//                            sounds: [[ms ago it began, ms ago it ended], …], when the microphone heard sound
 import { KEY_HEADER, keyMatches } from "./key.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
@@ -35,10 +36,13 @@ export async function consentRoute(req, res, url, { gate, key, synth }) {
     }
     case "/ui/consent/speak": {
       const text = gate.current?.id === id ? gate.current.text : null;
-      return text ? json(res, 200, await synth(text)) : gone();
+      if (!text) return gone();
+      const said = await synth(text);
+      if (said?.audio) gate.played(id);
+      return json(res, 200, said);
     }
     case "/ui/consent/asked": return gate.asked(id) ? json(res, 200, { ok: true }) : gone();
-    case "/ui/consent/heard": return json(res, 200, gate.heard(id, String(b.text ?? ""), typeof b.started_ms_ago === "number" ? b.started_ms_ago : null));
+    case "/ui/consent/heard": return json(res, 200, gate.heard(id, String(b.text ?? ""), typeof b.started_ms_ago === "number" ? b.started_ms_ago : null, { wordsAgo: typeof b.words_ms_ago === "number" ? b.words_ms_ago : null, sounds: Array.isArray(b.sounds) ? b.sounds : null }));
     default: return json(res, 404, { error: "not found" });
   }
 }

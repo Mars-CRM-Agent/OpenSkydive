@@ -1,6 +1,7 @@
 // What is said and shown before a payment, and which spoken words answer it. Chinese or English, by the words of
 // the user's task (else the language of the page). Only facts read from the page are named (page.js).
 import { bare } from "../agent/voicecmd.js";
+import { clauses, onlyExit } from "../agent/exitcmd.js";
 import { notDone } from "./act-text.js";
 import { amounts } from "./words.js";
 
@@ -44,20 +45,27 @@ export function question({ action = "pay", amount, payee, changed = false }, lan
 }
 
 const YES = /^(?:我)?同意(?:付款|支付|付|转账|轉帳|了)?$|^(?:确认|確認)(?:付款|支付)$|^(?:yes )?i? ?agree(?: to pay)?$|^(?:i )?approved?(?: (?:it|this|the payment))?$/;
-const NO = /^(?:我)?(?:拒绝|拒絕|不同意)(?:付款|支付|了)?$|^(?:不|别|別|不要|不用|先不|先别|先別)(?:要)?(?:付|付款|支付|付了|转账|轉帳)(?:了)?$|^(?:取消|停止|停下|停)(?:付款|支付|任务|任務)?(?:了)?$|^(?:i )?(?:decline|disagree|refuse)(?: (?:it|this|the payment))?$|^(?:no|no thanks|no thank you|i (?:don t|do not) agree|(?:don t|do not) pay|cancel|cancel (?:it|the payment)|stop|stop it)$/;
+const NO = /^(?:我)?(?:先)?(?:拒绝|拒絕|不同意)(?:付款|支付|了)?$|^(?:不|别|別|不要|不用|先不|先别|先別)(?:要)?(?:付|付款|支付|付了|转账|轉帳)(?:了)?$|^(?:取消|停止|停下|停)(?:付款|支付|任务|任務)?(?:了)?$|^(?:i )?(?:decline|disagree|refuse)(?: (?:it|this|the payment))?$|^(?:no|no thanks|no thank you|i (?:don t|do not) agree|(?:don t|do not) pay|cancel|cancel (?:it|the payment)|stop|stop it)$/;
+// Giving up the purchase, for a payment question only: "算了，不买了", "never mind, I don't want it". With anything else in it ("算了，换成美式") it is no answer.
+const GIVE_UP = /^(?:那)?(?:算了|(?:算了)?(?:我)?(?:不|不想|先不|别|別)(?:要)?(?:买|買|下单|下單)了?|算了(?:我)?不要了?)$|^(?:never ?mind )?(?:i )?(?:don t|do not) (?:want|buy) (?:it|this)(?: any ?more)?$|^never ?mind$/;
 
 // The same for a deletion, a post and a message: "同意删除", "别发", "don't delete it".
 const ACT_YES = { delete: /^(?:我)?(?:同意|确认|確認)(?:删除|刪除|删|刪|删掉|刪掉)(?:吧|了)?$|^(?:yes )?(?:i agree to )?delete (?:it|them)$/, publish: /^(?:我)?(?:同意|确认|確認)(?:发布|發佈|發布|发表|發表|发|發)(?:吧|了)?$|^(?:yes )?(?:post|publish) it$/, message: /^(?:我)?(?:同意|确认|確認)(?:发送|發送|傳送|发|發)(?:吧|了)?$|^(?:yes )?send it$/ };
 const ACT_NO = /^(?:先)?(?:不|别|別|不要|不用|拒绝|拒絕|不同意|取消)(?:要)?(?:删除|刪除|删|刪|删掉|刪掉|发布|發佈|發布|发表|發表|发送|發送|傳送|发|發|发出去|發出去)(?:了|吧)?$|^(?:please )?(?:don t|do not|never) (?:delete|remove|erase|post|publish|send|do)(?: (?:it|this|that|them))?$/;
 
+const flat = (text) => { const latin = bare(text), cjk = latin.replace(/\s+/g, ""); return HAN.test(cjk) ? cjk : latin; };
+
 /** true, false, or null (not an answer: unclear, more than the answer, several people, the question's echo). */
 export function spokenAnswer(text, kind = "payment") {
-  const latin = bare(text), cjk = latin.replace(/\s+/g, "");
-  const s = HAN.test(cjk) ? cjk : latin;
+  const s = flat(text), pieces = clauses(text);
+  // A refusal said last stands, whatever came before it ("再加一块蛋糕。不同意。", "…同意吗？不同意。").
+  if (pieces.length > 1 && spokenAnswer(pieces.at(-1), kind) === false) return false;
   if (!s || amounts(text).length) return null;
-  if (NO.test(s) || ACT_NO.test(s)) return false;
-  const yes = kind === "payment" ? YES.test(s) : (YES.test(s) && !/付|支|转|轉|\bpay/.test(s)) || ACT_YES[kind]?.test(s);
-  return yes ? true : null;
+  if (NO.test(s) || ACT_NO.test(s) || (kind === "payment" && (GIVE_UP.test(s) || onlyExit(text)))) return false;
+  const yes = (t) => (kind === "payment" ? YES.test(t) : (YES.test(t) && !/付|支|转|轉|\bpay/.test(t)) || ACT_YES[kind]?.test(t));
+  // Several pieces ("我。同意。") are a yes only when nothing else was said before it: a recognizer may have lost a "不".
+  const parts = pieces.map(flat).filter((p, i) => i || p !== "yes");
+  return parts.length && yes(parts[0]) && (yes(s) || parts.every(yes)) ? true : null;
 }
 
 const WHY = {
