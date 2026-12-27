@@ -21,6 +21,26 @@ public static class Probe {
   [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(int tid, ref GTI g);
   [DllImport("user32.dll")] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr after, string cls, string title);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  static string ProcName(int pid) { try { return System.Diagnostics.Process.GetProcessById(pid).ProcessName; } catch { return ""; } }
+  // Visible top-level windows as "hwnd<TAB>app<TAB>title". A UWP app's window belongs to ApplicationFrameHost:
+  // its app is the process of the hosted child window.
+  public static System.Collections.Generic.List<string> Tops() {
+    var l = new System.Collections.Generic.List<string>();
+    EnumWindows((h, x) => {
+      if (!IsWindowVisible(h)) return true;
+      int pid; GetWindowThreadProcessId(h, out pid); var app = ProcName(pid);
+      if (app == "ApplicationFrameHost") EnumChildWindows(h, (c, y) => { int cp; GetWindowThreadProcessId(c, out cp); if (cp != pid) { app = ProcName(cp); return false; } return true; }, IntPtr.Zero);
+      var t = new System.Text.StringBuilder(512); GetWindowText(h, t, 512);
+      l.Add(h.ToInt64() + "\t" + app + "\t" + t); return true;
+    }, IntPtr.Zero);
+    return l;
+  }
   public static System.Collections.Generic.List<long> Cabinets() {
     var l = new System.Collections.Generic.List<long>(); IntPtr h = IntPtr.Zero;
     while ((h = FindWindowEx(IntPtr.Zero, h, "CabinetWClass", null)) != IntPtr.Zero) l.Add(h.ToInt64());
@@ -34,9 +54,10 @@ public static class Probe {
   }
 }
 '@
-# Remember what already runs, so the cleanup closes only what this check opened.
+# Remember which windows are already open, so the cleanup closes only windows this check opened. It never ends a
+# process: Windows 11 Notepad keeps every window, a person's included, in one process.
 $names = 'CalculatorApp', 'charmap', 'notepad'
-$procsBefore = @(Get-Process -Name $names -ErrorAction SilentlyContinue | ForEach-Object Id)
+$topsBefore = @([Probe]::Tops() | ForEach-Object { ($_ -split "`t")[0] })
 $cabsBefore = [Probe]::Cabinets()
 # A Notepad at normal integrity with Chinese text, started minimized: frame must restore it
 # without activating it, and OCR must read the text.
@@ -93,8 +114,14 @@ foreach ($app in ($Apps | ForEach-Object { $_ -split "," })) {
 Call '' @{ op = 'reset' } 'reset' | Out-Null
 $c.Dispose()
 Stop-Process -Id $helper.Id -ErrorAction SilentlyContinue
-Get-Process -Name $names -ErrorAction SilentlyContinue | Where-Object { $procsBefore -notcontains $_.Id } |
-  ForEach-Object { Add-Content $log "{`"cleanup`":`"$($_.Name) $($_.Id)`"}"; Stop-Process -Id $_.Id -ErrorAction SilentlyContinue }
+# Close (WM_CLOSE) a window only when it is new since the start, belongs to an app this check drives and, for
+# Notepad, shows this check's own file. A file Notepad opened as a tab in a window that was already there is left.
+foreach ($row in [Probe]::Tops()) {
+  $h, $app, $title = $row -split "`t", 3
+  if ($topsBefore -contains $h -or $names -notcontains $app) { continue }
+  if ($app -eq 'notepad' -and $title -notlike '*osd-core-notes*') { Add-Content $log "{`"cleanup`":`"left $app window $h (not this check's file)`"}"; continue }
+  Add-Content $log "{`"cleanup`":`"$app window $h`"}"; [Probe]::PostMessage([IntPtr][long]$h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
+}
 [Probe]::Cabinets() | Where-Object { $cabsBefore -notcontains $_ } |
   ForEach-Object { Add-Content $log "{`"cleanup`":`"explorer window $_`"}"; [Probe]::PostMessage([IntPtr]$_, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
 'done' | Set-Content (Join-Path $Out 'done.txt')

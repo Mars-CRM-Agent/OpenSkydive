@@ -22,6 +22,8 @@ extension HUDModel {
             consent = held
             onConsent?(nil)
             Task { await ask(held) }
+        case .askedHighRisk:
+            break
         case .closed(let id, let allowed):
             guard let held = consent, id.isEmpty || held.id == id else { return }
             endConsent(allowed: allowed)
