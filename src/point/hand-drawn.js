@@ -211,6 +211,7 @@ export function drawnByHand(items, { back = false, said = "", drawn = false } = 
 
 const FIGURES = 'A graph is one item {type: "graph", xname, xunit, yname, yunit, points: [[x, y], ...]}; places on a way (a fall, a throw, a number line) are one item {type: "track", dir: "down", "up" or "right", unit, stops: [{at: value, label}, ...], spans: [{from, to, label}]}; forces are one arrow each, with its label. Call mark_screen again with every item, the working too.';
 const ASKS = /(?:画|畫|作|绘|繪|配)[^。！？!?]{0,16}(?:示意图|示意圖|图像|圖像|曲线图|曲線圖|受力图|受力圖|数轴|數軸|线段图|線段圖|折线图|折線圖|函数图|函數圖|草图|草圖|[-–—]\s*[a-z]\s*[图圖])|\b(?:draw|sketch|plot)\b[^.!?]{0,40}\b(?:diagram|graph|chart|figure|number line)\b/i;
+const COURSE = /(?:下落|上升|运动|運動|上抛|上拋)[^。！？!?]{0,6}(?:示意图|示意圖|草图|草圖)|(?:上抛|上拋|落体|落體)[^！？!?]{0,30}(?:示意图|示意圖)/, PLACED = /\d\s*(?:km|cm|mm|m|s|米|秒)(?![\w/²³^])/i;
 const FIGURE = ["polygon", "arc", "angle", "axes", "graph", "track", "star"];
 
 /** Why working without the figure that was asked for goes back, or "": one bare arrow through the text was all of a "diagram" (macOS, 2026-12-27). */
@@ -223,7 +224,9 @@ export function figureMissing(items, said = "") {
   const strokes = items.filter((it, i) => ["line", "arrow", "polyline", "point", "circle", "rect"].includes(it?.type) && !it.text && !twice(it, i));
   // Arrows with nothing said by them are no figure either: a throw was two arrows and a dot (macOS, 2026-12-27).
   const said1 = items.filter((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").trim() && it.q == null && !it.choice && !/\n|\\n/.test(it.text) && [...it.text].length <= 24).length + strokes.filter((it) => it.label).length;
-  if ((strokes.length > 2 && said1 > 1) || strokes.length > 8 || !items.some((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").split(/\n|\\n/).filter((l) => l.trim()).length >= 3)) return "";
+  // "v₀ = 30 m/s" and "g = 10 m/s²" on two arrows show no way: a throw needs its heights or its times (macOS, 2026-12-27).
+  const names = items.flatMap((it) => ((it?.type ?? "text") === "text" ? (/\n|\\n/.test(String(it?.text ?? "")) || it?.q != null ? [] : [it?.text]) : [it?.label, it?.text])).filter(Boolean), placeless = COURSE.test(said) && !names.some((n) => PLACED.test(mathText(String(n))));
+  if ((strokes.length > 2 && said1 > 1 && !placeless) || strokes.length > 8 || !items.some((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").split(/\n|\\n/).filter((l) => l.trim()).length >= 3)) return "";
   return `the user asked for a figure too, and your items hold none that says anything. ${FIGURES}`;
 }
 

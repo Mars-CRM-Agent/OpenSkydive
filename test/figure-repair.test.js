@@ -10,6 +10,7 @@ import { keepWorking } from "../src/point/kept-working.js";
 import { shown } from "../src/point/plot-kit.js";
 import { setLine, whole } from "../src/point/set-line.js";
 import { starOf } from "../src/point/star.js";
+import { strayItems } from "../src/point/stray-items.js";
 import { tidyItems } from "../src/point/tidy-items.js";
 import { placesForTimes } from "../src/point/time-places.js";
 
@@ -56,6 +57,17 @@ test("words placed by \"from\" name the forces; a length and a time in one label
   assert.equal(drawnByHand(bare, { said: "画三个箭头" }), "", "arrows of no forces need no name");
   const t = dataItem({ type: "track", dir: "up", name: "h m", stops: [{ at: 0, label: "0" }, { at: 25, label: "25 m 1s" }, { at: 40, label: "40 m 2s" }] }).item;
   assert.deepEqual([t.name, t.stops.map((q) => q.label)], ["h (m)", ["0", "25 m, 1s", "40 m, 2s"]]);
+});
+
+test("two arrows of speeds are no figure of a throw; the area's own name is not written again", () => {
+  const work = { type: "text", text: "解：\nh1 = 25 m\nh2 = 40 m\n相差 15 m" }, dot = { type: "point", x: 650, y: 750 };
+  const arrow = (label, x) => ({ type: "arrow", from: [x, 750], to: [x, 650], label }), said = "讲一下这道竖直上抛题，并画出运动过程示意图。";
+  assert.match(figureMissing([work, arrow("v0 = 30 m/s", 650), arrow("g = 10 m/s²", 700), dot], said), /none that says anything/);
+  assert.equal(figureMissing([work, arrow("v0 = 30 m/s", 650), arrow("h = 40 m", 700), dot], said), "");
+  assert.equal(figureMissing([work, arrow("F = 10 N", 650), arrow("G = 20 N", 700), dot], "画出受力示意图"), "", "forces need no places");
+  const words = [{ tokens: [["解答区", 400, 300, 60, 20]] }], name = { type: "text", text: "解答区", x: 415, y: 319 };
+  assert.deepEqual(strayItems([name, work], words), [work]);
+  assert.equal(strayItems([name, dot], words).length, 2, "without working it may be what was asked for");
 });
 
 test("the working is kept once when the second call has it inside an object; words the planner broke are whole again", () => {
