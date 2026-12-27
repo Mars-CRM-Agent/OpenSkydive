@@ -14,6 +14,11 @@ from the rest of OpenSkydive, so other tools can use it as is.
 | `WebPage#elementAt(x, y)`, `WebPage#markedShot(marks)` | The element under a viewport point; a PNG with numbered, captioned element boxes |
 | `CdpSocket`, `httpJson` (`./cdp-ws`) | Loopback-only WebSocket and HTTP JSON clients |
 
+Element lookup and hit testing include open shadow roots and same-origin frames. Rectangles are in the
+top viewport's CSS pixels. Text clicks wait for a stable, unobscured centre and stay inside visible
+modal dialogs. A disabled or blocked match throws `ElementBlocked` (code `disabled` or `blocked`).
+A detached or crashed session rejects its pending requests with `TargetEnded`.
+
 Its users in this repository: `src/executor/web-route.js` (element clicks and typing), `src/agent/weblink.js`
 (background tabs), `src/point/web.js` (element-boxed point shots). See `docs/browser-control.md`.
 
