@@ -150,7 +150,16 @@ export class RealtimeBrain {
   // So does a session that says nothing at all to a tool result: 3 of 1138 answers to a drawing never came, two after
   // the nudge as well, while the slowest of the others took 8.5 s (macOS and Windows, 2026-12-26).
   async turn(args) {
-    try { return await this.ask(args); } catch (e) {
+    const opened = !this.ws;
+    try {
+      const r = await this.ask(args);
+      // A session whose first answer is empty goes on badly: asked again it spoke without a word of text, and the run
+      // ended with "The model gave no answer." (macOS, 2026-12-27). A new session gets the task once more.
+      if (!opened || r.text || r.toolCalls.length || this.video || args.signal?.aborted || this.closed) return r;
+      if (this.ws) this.ws.onmessage = this.ws.onclose = null;
+      this.ws?.close(); this.ws = null;
+      return await this.ask(args);
+    } catch (e) {
       if (!(e.silent || RESTART_CODES.includes(e.closeCode)) || args.signal?.aborted || this.closed) throw e;
       return this.ask(args);
     }
