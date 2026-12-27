@@ -2,7 +2,7 @@
 // acted in none goes back once, asking for the task in the app; acting first, or a second answer, stands.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Verifier, ACT_FIRST } from "../src/agent/verify.js";
+import { Verifier, ACT_FIRST, openOnly } from "../src/agent/verify.js";
 
 const tools = [{ function: { name: "observe" } }];
 const result = (name, app, text = "ok") => ({ call: { function: { name, arguments: JSON.stringify({ app }) } }, text });
@@ -30,14 +30,36 @@ test("chat planners keep the old behaviour", async () => {
 });
 
 test("a request only to open the app is done once it is open: no push to invent work there", async () => {
-  for (const said of [["打开计算器"], ["Open Notes"], ["打开备忘录吧"]]) {
+  const windows = process.platform === "win32";
+  const app = windows ? "Notepad" : "Notes";
+  for (const said of [["打开计算器"], ["Open " + app], [windows ? "打开记事本吧" : "打开备忘录吧"]]) {
     const v = new Verifier({ actFirst: true, said: () => said });
-    v.note([result("open_app", said[0].includes("计算器") ? "Calculator" : "Notes")]);
+    v.note([result("open_app", said[0].includes("计算器") ? "Calculator" : app)]);
     assert.equal(await v.review(tools, null, "It is open."), null, said[0]);
   }
-  for (const said of [["打开计算器算一下二十五乘以四"], ["用计算器算一下二十五乘以四"], ["Open Notes and write hello"]]) {
+  for (const said of [["打开计算器算一下二十五乘以四"], ["用计算器算一下二十五乘以四"], ["Open " + app + " and write hello"]]) {
     const v = new Verifier({ actFirst: true, said: () => said });
     v.note([result("open_app", "Calculator")]);
     assert.ok((await v.review(tools, null, "100"))?.push?.startsWith("You opened or looked at"), said[0]);
+  }
+});
+
+test("both platforms recognize their own aliases and keep follow-up actions", () => {
+  for (const [os, name, alias] of [["darwin", "Notes", "备忘录"], ["win32", "Notepad", "记事本"]]) {
+    assert.equal(openOnly(["Open " + name], undefined, os), true);
+    assert.equal(openOnly(["打开" + alias + "吧"], undefined, os), true);
+    assert.equal(openOnly(["Open " + name + " and write hello"], undefined, os), false);
+  }
+});
+
+test("an app outside the alias table must match the actual app and the entire request", async () => {
+  for (const [text, app, done] of [
+    ["Open Example Studio", "Example Studio", true], ["打开示例画板吧", "示例画板", true],
+    ["Open Example Studio and draw", "Example Studio", false], ["打开示例画板画圆", "示例画板", false],
+    ["Open Example Studio", "Other", false], ["Open Terminal", "Terminal", false],
+  ]) {
+    const v = new Verifier({ actFirst: true, said: () => [text] });
+    v.note([result("open_app", app)]);
+    assert.equal((await v.review(tools, null, "It is open.")) === null, done, text);
   }
 });
