@@ -209,7 +209,7 @@ export class AgentRun {
       if (back?.steered || settleAnswer(this, back, r.text, !!own)) continue; // new words: never an end branch below
       if (back?.push) { t.push({ role: "user", content: back.push }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; }
       if (back?.end) return this.finish(false, back.end, "error", "not verified");
-      if (!results.length) { if (r.text) await showOpened(this); const miss = (r.text && await this.aim?.arrive()) || own; if (settleAnswer(this, null, r.text, !!miss)) continue; return miss ? this.finish(false, miss, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
+      if (!results.length) { if (r.text) await showOpened(this); const miss = (r.text && await this.aim?.arrive(r.text)) || own; if (settleAnswer(this, null, r.text, !!miss)) continue; return miss ? this.finish(false, miss, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
     }
   }
 

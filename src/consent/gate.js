@@ -5,6 +5,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { nounOf } from "./act-text.js";
+import { SPEECH, appSounds } from "../voice/speech-log.js";
+import { judgeYes } from "./alone.js";
 import { spokenAnswer } from "./phrase.js";
 import { consentTimeoutMs, DEFAULT_MS } from "./timeout.js";
 
@@ -14,6 +16,8 @@ const REPEAT_MS = 30_000; // a payment just refused is not asked again for an ou
 const AFTER_QUESTION_MS = 300; // speech counts from this long after the question stopped playing
 const NO_START_MS = 1200; // the same for an engine that cannot say when speech began
 const HR_DECISIONS = new Set(["once", "always", "deny"]);
+const RECHECK_MS = 100, RECHECKS = 80; // a yes waits this often and long for speech still being transcribed
+const EARLIER_MS = 10_000; // takes that were no answer are read together with a yes that comes this soon after them
 
 // Who is acting: {run, client, signal, words, said, once}: words of the user, never of a page or a model.
 const scope = new AsyncLocalStorage();
@@ -50,8 +54,8 @@ export class PaymentDeclined extends Error {
 }
 
 export class ConsentGate {
-  constructor({ log = () => {}, now = () => Date.now(), timeoutMs = consentTimeoutMs(), appWaitMs = APP_WAIT_MS, grant = () => {}, hasGrant = () => false } = {}) {
-    Object.assign(this, { log, now, timeoutMs, appWaitMs, grant, hasGrant });
+  constructor({ log = () => {}, now = () => Date.now(), timeoutMs = consentTimeoutMs(), appWaitMs = APP_WAIT_MS, speech = SPEECH, grant = () => {}, hasGrant = () => false } = {}) {
+    Object.assign(this, { log, now, timeoutMs, appWaitMs, speech, grant, hasGrant });
     this.apps = new Set(); // the app's open streams
     this.current = null;
     this.line = Promise.resolve();
@@ -92,7 +96,7 @@ export class ConsentGate {
       const onAbort = () => this.settle(id, false, "stopped");
       who.signal?.addEventListener("abort", onAbort, { once: true });
       const done = (r) => { clearTimeout(timer); who.signal?.removeEventListener("abort", onAbort); resolve(r); };
-      this.current = { id, kind: info.kind ?? "payment", done, askedAt: null, run: who.run ?? null, text: info.text, until: this.now() + this.timeoutMs,
+      this.current = { id, kind: info.kind ?? "payment", done, askedAt: null, playedFrom: null, takes: [], run: who.run ?? null, text: info.text, until: this.now() + this.timeoutMs,
         event: { type: "consent", kind: info.kind ?? "payment", consent_id: id, run_id: who.run ?? null, client: who.run ? null : who.client ?? null, text: info.text, lang: info.lang, action: info.action, amount: info.amount ? { value: info.amount.value, currency: info.amount.currency } : null, payee: info.payee ?? null, app: info.app } };
       this.log(info.kind ? `consent: asked (${info.kind}, ${info.why})` : `consent: asked (${info.action}, amount ${info.amount ? "read" : "unclear"}, payee ${info.payee ? "read" : "unclear"}, ${info.why})`);
       this.cast(this.shown());
@@ -165,17 +169,37 @@ export class ConsentGate {
   // The question has been played, or there is no voice: words said from now on may answer it.
   asked(id) { if (this.current?.id !== id || this.current.kind === "high_risk_app") return false; this.current.askedAt ??= this.now(); return true; }
 
-  /** Words the user said while a payment/action question is open (never approves high-risk apps). */
-  heard(id, text, startedAgo = null) {
-    const c = this.current;
+  /** The app is about to play the question aloud: the microphone may hear it. */
+  played(id) { if (this.current?.id === id && this.current.kind !== "high_risk_app") this.current.playedFrom ??= this.now(); }
+
+  /**
+   * Words the user said while a payment/action question is open (never approves high-risk apps).
+   * A no always counts; a yes counts after the question and on its own (alone.js).
+   */
+  heard(id, text, startedAgo = null, { wordsAgo = null, sounds = null } = {}) {
+    const c = this.current, now = this.now();
     if (!c || c.id !== id) return { answer: null, open: false };
     if (c.kind === "high_risk_app") return { answer: null, open: true, forbidden: true };
-    const late = c.askedAt != null && (Number.isFinite(startedAgo) ? this.now() - startedAgo >= c.askedAt + AFTER_QUESTION_MS : this.now() >= c.askedAt + NO_START_MS);
-    const answer = late ? spokenAnswer(text, c.event.kind) : null;
-    if (answer !== null) this.settle(id, answer, answer ? "agreed by voice" : "declined");
-    else this.log(`consent: heard no answer (${late ? "not a plain yes or no" : "before the question ended"})`);
-    return { answer, open: answer === null };
+    const kind = c.event.kind, plain = spokenAnswer(text, kind);
+    const earlier = c.takes.filter((t) => now - t.at < EARLIER_MS).map((t) => t.text);
+    c.takes.push({ text, at: now });
+    if (plain === false) return this.answered(c, false, "declined");
+    if (plain === null) return this.unanswered(c, "not a plain yes or no");
+    if (c.askedAt == null || (Number.isFinite(startedAgo) ? now - startedAgo < c.askedAt + AFTER_QUESTION_MS : now < c.askedAt + NO_START_MS)) return this.unanswered(c, "before the question ended");
+    const own = Array.isArray(sounds) ? appSounds(sounds, now) : null, wordsAt = Number.isFinite(wordsAgo) ? now - wordsAgo : null;
+    const judge = (left) => {
+      if (this.current !== c) return { answer: null, open: false };
+      const r = judgeYes({ text, kind, log: this.speech.fresh ? this.speech : null, sounds: own, earlier, wordsAt, question: { text: c.text, playedFrom: c.playedFrom, askedAt: c.askedAt } });
+      if (r.verdict === "alone") return this.answered(c, true, "agreed by voice");
+      if (r.verdict === "no") return this.answered(c, false, "declined");
+      if (r.verdict === "pending" && left > 0) { setTimeout(() => judge(left - 1), RECHECK_MS).unref?.(); return { answer: null, open: true }; }
+      return this.unanswered(c, `a yes that does not count: ${r.why}`);
+    };
+    return judge(RECHECKS);
   }
+
+  answered(c, answer, reason) { this.settle(c.id, answer, reason); return { answer, open: false }; }
+  unanswered(c, why) { this.log(`consent: heard no answer (${why})`); return { answer: null, open: this.current === c }; }
 
   /** One stream of the app. It sees the open question at once; when the last one closes, the answer is no. */
   connect(send) {

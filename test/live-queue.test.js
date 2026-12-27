@@ -43,7 +43,8 @@ test("holders run one at a time, in arrival order", async () => {
   const dir = scratch();
   const out = join(scratch(), "log");
   const a = holder(dir, out, "A", 400);
-  await new Promise((ok) => setTimeout(ok, 150));
+  // B arrives once A holds the queue: a fixed delay is shorter than node's start on a busy Windows host.
+  for (let i = 0; i < 400 && !(existsSync(out) && readFileSync(out, "utf8").includes("start A")); i++) await new Promise((ok) => setTimeout(ok, 25));
   const b = holder(dir, out, "B", 100);
   await Promise.all([a, b]);
   const lines = readFileSync(out, "utf8").trim().split("\n").map((l) => l.split(" "));

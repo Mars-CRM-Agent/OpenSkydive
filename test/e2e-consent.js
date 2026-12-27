@@ -65,7 +65,7 @@ const call = (name, args) => client.callTool({ name, arguments: args }, undefine
 const click = (answer) => (id) => (ui ? execSync(ui.replaceAll("{answer}", answer), { stdio: "inherit" }) : post("", { consent_id: id, allow: answer === "agree", ...(answer === "stop" && { reason: "stopped" }), ...(answer === "close" && { reason: "closed" }) }));
 const say = (take, ...lines) => async (id, _n, lang) => {
   if (voice) return copyFileSync(join(voice, `${lang}-${take}.wav`), join(voice, "now.wav"));
-  await post("/asked", { consent_id: id }); for (const text of lines) { await sleep(500); await post("/heard", { consent_id: id, text: text[lang], started_ms_ago: 50 }); } };
+  await post("/asked", { consent_id: id }); for (const text of lines) { await sleep(500); await post("/heard", { consent_id: id, text: text[lang], started_ms_ago: 50, sounds: [[50, 10]] }); } };
 const CASES = {
   agree: { answer: click("agree"), pays: true },
   decline: { answer: click("decline"), pays: false, why: "declined" },

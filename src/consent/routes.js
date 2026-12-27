@@ -51,12 +51,15 @@ export async function consentRoute(req, res, url, { gate, key, synth, grantsFile
     }
     case "/ui/consent/speak": {
       const text = gate.current?.id === id && gate.current.kind !== "high_risk_app" ? gate.current.text : null;
-      return text && synth ? json(res, 200, await synth(text)) : gone();
+      if (!text || !synth) return gone();
+      const said = await synth(text);
+      if (said?.audio) gate.played(id);
+      return json(res, 200, said);
     }
     case "/ui/consent/asked": return gate.asked(id) ? json(res, 200, { ok: true }) : gone();
     case "/ui/consent/heard": {
       if (gate.current?.kind === "high_risk_app") return json(res, 403, { error: "high-risk app authorization requires a real click in OpenSkydive" });
-      return json(res, 200, gate.heard(id, String(b.text ?? ""), typeof b.started_ms_ago === "number" ? b.started_ms_ago : null));
+      return json(res, 200, gate.heard(id, String(b.text ?? ""), typeof b.started_ms_ago === "number" ? b.started_ms_ago : null, { wordsAgo: typeof b.words_ms_ago === "number" ? b.words_ms_ago : null, sounds: Array.isArray(b.sounds) ? b.sounds : null }));
     }
     default: return json(res, 404, { error: "not found" });
   }

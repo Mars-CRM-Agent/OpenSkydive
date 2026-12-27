@@ -18,6 +18,8 @@ public sealed partial class HudModel
     ConsentClient Consents => consentClient ??= new ConsentClient(serviceUrl);
     /// <summary>When the words being said began, by the first partial of an engine that has them.</summary>
     DateTime? speechBegan;
+    /// <summary>When the microphone heard sound.</summary>
+    readonly SpokenSounds sounds = new();
     /// <summary>Listening was opened only to hear the answer.</summary>
     bool openedForConsent;
 
@@ -104,7 +106,8 @@ public sealed partial class HudModel
         // A push-to-talk take began with the key; in voice mode, with the first words the recognizer showed.
         var began = voiceContinuous ? speechBegan : takeStarted;
         speechBegan = null;
-        _ = Consents.HeardAsync(held.Id, heard, began is { } b ? DateTime.UtcNow - b : null);
+        TimeSpan? ago = began is { } b ? DateTime.UtcNow - b : null;
+        _ = Consents.HeardAsync(held.Id, heard, ago, voiceContinuous ? ago : null, sounds.Ago(DateTime.UtcNow));
         return true;
     }
 }
