@@ -13,11 +13,20 @@ import { selfInput } from "../../src/self-input.js";
 
 const pool = createPool();
 
+// OSD_BENCH_OSA=spawn runs each call in its own osascript process (osa-spawn.js), as this harness did
+// before the pool. Only the control run of compare-video/step-loop.js sets it, to show that the
+// measurement sees that leak; take.js refuses to start with it.
+export const SPAWN_EACH = process.env.OSD_BENCH_OSA === "spawn";
+const each = SPAWN_EACH ? await import("./osa-spawn.js") : null;
+
 function osa(src, opts) {
-  return pool.osa(src, { ...opts, trim: false }).catch((e) => {
+  return (each ? each.spawnOsa(src, opts) : pool.osa(src, { ...opts, trim: false })).catch((e) => {
     throw new Error(`osascript: ${String(e.message).trim().slice(0, 400)}`);
   });
 }
+
+// How many osascript processes this harness started: the pool's workers, or one per call with SPAWN_EACH.
+export const osaStarted = () => (each ? each.spawnStarted() : pool.stats().started);
 
 // A System Events `keystroke` / `key code` posts synthetic key events; in a test VM about half of
 // them reset the HID idle time. Each one is entered in the own-input record (src/self-input.js) so
