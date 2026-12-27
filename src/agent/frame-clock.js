@@ -13,10 +13,20 @@ export const CLOCK_TYPED = "that number is the clock of the live video, not some
 const SLACK_MIN = 3; // a frame may be a little older than the call that quotes it
 const plain = (s) => String(s ?? "").replace(/[\s,，_]/g, "");
 
-/** True when a run with live video would type the video's clock: the present Unix minute, which the user did not say. */
-export function typesClock(run, name, args, now = Date.now()) {
-  if (name !== "type_text" || !run.video) return false;
-  const text = plain(args?.text), minute = Math.floor(now / 60000);
+function hasClock(run, s, now) {
+  const text = plain(s), minute = Math.floor(now / 60000);
   const hit = (text.match(/\d+/g) ?? []).find((n) => n.length === String(minute).length && Math.abs(Number(n) - minute) <= SLACK_MIN);
   return !!hit && !plain((run.said ?? []).join(" ")).includes(hit);
+}
+
+/** True when a run with live video would type the video's clock: the present Unix minute, which the user did not say. */
+export const typesClock = (run, name, args, now = Date.now()) => name === "type_text" && !!run.video && hasClock(run, args?.text, now);
+
+/** What the model said, without the sentences that say the clock. With nothing else in it, its answer before that stands:
+ *  asked once more after "Zorka is open", a model answered only "29972009:10" (Windows, 2026-12-27). */
+export function withoutClock(run, text, now = Date.now()) {
+  if (!run.video || !text) return text;
+  if (!hasClock(run, text, now)) return (run.lastText = text);
+  const kept = text.split(/(?<=[。！？!?\n]|\.\s)/).filter((s) => !hasClock(run, s, now)).join("").trim();
+  return /[\p{L}\p{N}]/u.test(kept) ? (run.lastText = kept) : run.lastText ?? "";
 }

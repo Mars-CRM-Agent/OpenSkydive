@@ -4,6 +4,8 @@
 // designs the figure in its own units; markScreen then centres it on the display under the pointer and scales
 // it to fit (fitFigure). Naming an app ("在备忘录里画", "用画图画", "in Notes") keeps the canvas route, and so
 // does a bare "画一只猫". 0.1.50 sent all three of the founder's screen requests (2026-12-24) to Notes.
+import { boardWords } from "./board-words.js";
+import { marksPage } from "./page-mark.js";
 
 // The screen, then up to 10 characters (a 上/上面/里, 我/你, 给我, 直接), then the verb; or the verb, then 在/到 the screen.
 // 画面, 画质 and 画中画 are words about a picture, not the verb.
@@ -17,8 +19,14 @@ const DRAW = /画|畫|绘|繪|涂鸦|塗鴉|素描|\b(?:draw|drawing|sketch|pain
 
 // A thread message carries context lines before the words ("[Pointer: over Notes …]", "[Screen: windows …]"): not the user's.
 const words = (text) => String(text).split("\n").filter((l) => !/^\[.*\]$/.test(l.trim())).join("\n");
+// A line, box, ring or arrow drawn at something ("给第二行代码下面画一条线", "画个箭头指向标题") marks the page; it is no
+// picture of its own (page-mark.js). "在屏幕上面给我画一个圈" still is one.
+const STROKE = new RegExp(`${VERB}[^，。,.]{0,6}(?:线|線|框|圈|箭头|箭頭)|[划劃][^，。,.]{0,3}[线線]`);
+const AT = /(?:指向|指着|指著)(?!左|右|上|下)|[给給](?![我你俺它])|[把将將]|下面|下方|底下|旁边|旁邊|周围|周圍|外面|[围圍]住/;
+const AT_EN = /\b(?:line|box|ring|circle|arrow)\b[^.?!]{0,40}\b(?:under|below|beneath|around|beside|next to|pointing (?:to|at)|points? (?:to|at)|to the|at the)\b/i;
+export const onThing = (text) => { const t = words(text).replace(new RegExp(`${SCREEN}(?:上面|下面|里面|上|里|裡)?`, "g"), ""); return (STROKE.test(t) && AT.test(t)) || AT_EN.test(t); };
 /** This one request asks for a picture on the screen itself, with no app named. */
-export const screenDrawWords = (text) => typeof text === "string" && (ZH.test(words(text)) || EN.test(words(text))) && !APP.test(words(text));
+export const screenDrawWords = (text) => typeof text === "string" && !onThing(text) && (ZH.test(words(text)) || EN.test(words(text))) && !APP.test(words(text));
 
 /**
  * Where the user's latest picture request wants it: "screen", "canvas" (an app), or null (no picture asked).
@@ -29,6 +37,7 @@ export function drawTarget(said) {
   const texts = said.filter((t) => typeof t === "string");
   for (let i = texts.length - 1; i >= 0; i--) {
     if (screenDrawWords(texts[i])) return "screen";
+    if (!APP.test(words(texts[i])) && (marksPage(texts[i]) || boardWords(texts[i]))) return null; // about the page: it does not go on with an earlier picture
     if (DRAW.test(words(texts[i]))) return "canvas";
   }
   return null;

@@ -19,7 +19,7 @@ struct HUDView: View {
     var body: some View {
         VStack(spacing: 8) {
             bar
-            status
+            if model.consent == nil { status } else { consentRow }
             CreditsStrip(watch: credits)
             TaskList(board: board)
         }
@@ -42,17 +42,16 @@ struct HUDView: View {
         .padding(.leading, 22)
         .padding(.trailing, 8)
         .frame(width: 560, height: 56)
-        // Over the glass and under the words: the listening line's dark band (ListeningScrim).
-        .background { ListeningScrim().opacity(model.isListening ? 1 : 0).animation(ListeningBand.ease(model.isListening), value: model.isListening) }
-        // Not listening: the idle line's backing (IdleBacking), handing over to the scrim without a light gap.
-        .background { IdleBacking().opacity(model.isListening ? 0 : 1).animation(ListeningBand.ease(!model.isListening), value: model.isListening) }
+        .consentBacking(model.consent != nil, in: Capsule())
         // Dark grey liquid glass; light text on it whatever the system appearance.
         .darkGlass(in: Capsule())
         .overlay { if model.isListening { VoiceGlow(shape: Capsule(), levels: model.levels) } }
     }
 
     @ViewBuilder private var input: some View {
-        if model.isListening {
+        if let consent = model.consent {
+            ConsentNotice(text: consent.text)
+        } else if model.isListening {
             // One line: the field, which shows the take being recognised and takes typing too (a keystroke
             // ends voice mode and keeps what is in the field); between takes, the voice status ("Sent: …",
             // "Checking: …") on the right, vertically centred.
@@ -77,20 +76,11 @@ struct HUDView: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 if let caption { Text(caption).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary) }
-                TextField(text: $model.text, prompt: Text("")) { EmptyView() }
+                TextField(placeholder, text: $model.text)
                     .textFieldStyle(.plain)
                     .font(.system(size: 17, weight: .medium))
                     .focused($focused)
                     .onSubmit { model.submit() }
-                    // AppKit draws a field's own placeholder in its system grey whatever the prompt's style, so the
-                    // readable one is a label behind the empty field.
-                    .background(alignment: .leading) {
-                        if model.text.isEmpty {
-                            Text(placeholder).font(.system(size: 17, weight: .medium))
-                                .foregroundStyle(Color.white.opacity(IdleBar.placeholder))
-                                .lineLimit(1).allowsHitTesting(false)
-                        }
-                    }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -124,9 +114,9 @@ struct HUDView: View {
     /// progress (Esc discards it); while a run is going, a stop button ends the run (Fn still speaks a
     /// correction); otherwise the mic.
     @ViewBuilder private var controls: some View {
-        if model.isListening {
+        if model.isListening, model.consent == nil {
             stopButton(action: model.toggleListening).help("Stop voice mode (Esc discards what you are saying)")
-        } else if model.isBusy {
+        } else if model.isBusy || model.consent != nil {
             stopButton(action: model.stop).help("Stop (Esc)")
         } else {
             Button(action: model.toggleListening) {
@@ -150,6 +140,16 @@ struct HUDView: View {
             .frame(width: 38, height: 38)
         }
         .buttonStyle(.plain)
+    }
+
+    /// While a payment waits for the user: Agree and Decline take the two capsules' place, the rest of the row stays.
+    private var consentRow: some View {
+        HStack(spacing: Pill.gap) {
+            ConsentButtons(answer: model.answerConsent)
+            SpeakerToggle(model: model, settings: model.settings)
+            settingsCapsule
+        }
+        .frame(maxWidth: Pill.width)
     }
 
     /// Two capsules say which model hears voice input and which one plans for the command bar (the MCP tools'
@@ -185,7 +185,7 @@ struct HUDView: View {
     @ViewBuilder private func agentCapsule(_ models: ModelStatus) -> some View {
         if let d = supervisor.health?.decider {
             // A Liquid Glass card that grows out of the capsule (NSMenu cannot draw Liquid Glass).
-            AgentMenu(model: model, supervisor: supervisor, models: models, decider: d)
+            AgentMenu(model: model, supervisor: supervisor, models: models, decider: d, openSettings: openSettings)
                 .help("Click to switch the command bar's decision model. Current: \(models.agent?.model ?? "?") (\(models.agent?.provider ?? "?")).")
         } else {
             capsule(models.agentSymbol, models.agentLabel, fills: true)

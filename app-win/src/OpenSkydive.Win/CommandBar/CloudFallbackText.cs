@@ -22,6 +22,8 @@ public static class CloudFallbackText
         var from = (fallback is { } f2 ? Str(f2, "from") : null) ?? Loc.T("Fallback_TheModel");
         var to = fallback is { } f3 ? Str(f3, "to") : null;
         var hosted = fallback is { } f4 && f4.TryGetProperty("hosted", out var h) && h.ValueKind == JsonValueKind.True;
+        // The user's own live video service (issue #246).
+        var live = fallback is { } f5 && f5.TryGetProperty("live", out var lv) && lv.ValueKind == JsonValueKind.True;
         var said = new List<string>();
         var detail = answer;
         if (ok)
@@ -43,7 +45,7 @@ public static class CloudFallbackText
             {
                 said.Add(string.Format(Loc.T($"Fallback_Failed_{reason}"), from));
                 if (refunded > 0) said.Add(string.Format(Loc.T("Fallback_Refunded"), Fmt(refunded)));
-                said.Add(Loc.T(NextStep(reason, hosted)));
+                said.Add(Loc.T(NextStep(reason, hosted, live)));
                 if (!hosted) said.Add(Loc.T("Fallback_OwnKeyFree"));
             }
             else said.Add(refunded > 0 ? string.Format(Loc.T("Fallback_NotFinishedRefunded"), Fmt(refunded)) : Loc.T("Fallback_NotFinished"));
@@ -76,9 +78,11 @@ public static class CloudFallbackText
         else if (refund == "sign_in") yield return Loc.T("Fallback_RefundSignIn");
     }
 
-    /// <summary>The resource key of what the user can do next. A hosted model's own trouble only waits.</summary>
-    public static string NextStep(string reason, bool hosted) => reason switch
+    /// <summary>The resource key of what the user can do next. A hosted model's own trouble only waits. A key failure
+    /// of the user's own live video service also names the way back: Live video off in the Agent menu (issue #246).</summary>
+    public static string NextStep(string reason, bool hosted, bool live = false) => reason switch
     {
+        "key" when live && !hosted => "Fallback_Next_key_live",
         "quota" or "credits" or "plan" or "model" or "local" => $"Fallback_Next_{reason}",
         "key" => hosted ? "Fallback_Next_signin" : "Fallback_Next_key",
         _ when hosted => "Fallback_Next_hosted",
