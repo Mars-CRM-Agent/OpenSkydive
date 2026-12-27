@@ -88,7 +88,7 @@ export class WebPage {
     let previous, first;
     let until = Date.now() + 1800;
     do {
-      const hit = await this.call(inspectPage, text, null, !first);
+      const hit = await this.call(inspectPage, text, null, !first, process.platform === "darwin");
       if (!hit && !first) return null;
       if (hit?.blocked) throw new ElementBlocked(hit.blocked);
       // Chromium can acknowledge mouse input without delivering it before a background tab's first frame.

@@ -1,5 +1,5 @@
 // Serialized into the target page. Keep every helper inside this function.
-export function inspectPage(want, point, scroll) {
+export function inspectPage(want, point, scroll, checkPaint = false) {
   const norm = s => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
   const name = e => e.getAttribute("aria-label") || e.getAttribute("placeholder") || e.title ||
     e.alt || e.labels?.[0]?.innerText || e.innerText || (e.type !== "password" && !e.autocomplete?.includes?.("password") && e.value) || "";
@@ -116,7 +116,7 @@ export function inspectPage(want, point, scroll) {
     (e.id && receiver.getRootNode() === e.getRootNode() &&
       receiver.matches("a[href],input[type=file]") && receiver.getAttribute("aria-labelledby")?.split(/\s+/).includes(e.id)));
   hit.covered = !front || (!inside(front.e, target) && !related);
-  if (scroll && document.hidden && !performance.getEntriesByType("paint").length) hit.needsPaint = true;
+  if (checkPaint && scroll && document.hidden && !performance.getEntriesByType("paint").length) hit.needsPaint = true;
   if (related && receiver.matches(":disabled,[aria-disabled=true],[inert]")) return { blocked: "disabled" };
   return hit;
 }
