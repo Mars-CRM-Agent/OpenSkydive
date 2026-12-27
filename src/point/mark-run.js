@@ -64,7 +64,7 @@ export async function drawHeld(run) {
 
 const CLAIM = /(已|已经|已經|重新|都|帮你|幫你|给你|為你|为你)[^。！？.!?]{0,10}(标|標|圈|画|畫|框|划|劃|写在|寫在)|(标注|标出|标记|標註|標出|標記|圈出|圈|框出|画|畫|划|劃)(好|上|出来|完)?了|\b(marked|circled|highlighted|underlined|annotated|boxed|drew|drawn)\b/i;
 const DENIED = /无法|不能|没能|沒能|没有|沒有|未能|找不到|\b(can't|cannot|could not|couldn't|unable|did not|didn't|not)\b/i;
-const SERIOUS = /covers print|off the (picture|screen)|runs out of|left out|unknown type|required|not found|no type|not an object|nothing (was drawn|to draw)|wrong place|was not written|figure asked for is missing/;
+const SERIOUS = /covers print|off the (picture|screen)|runs out of|left out|unknown type|required|not found|no type|not an object|nothing (was drawn|to draw)|wrong place|was not written|figure asked for is missing|still not right/;
 
 /** What still separates the drawing from the request, or null. answer: the words the run wants to end with. */
 export function markGap(run, answer) {

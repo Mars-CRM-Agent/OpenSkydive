@@ -265,7 +265,7 @@ export function resultMissing(items, words, said = "") {
   const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("\n"), text = items.filter((it) => (it?.type ?? "text") === "text" && it?.text != null).map((it) => mathText(it.text)).join("\n");
   if (/\d/.test(page) && text.split("\n").filter((l) => l.trim()).length > 2 && unsaid(page, text)) return AGAIN;
   // "t₁ = 10 min, s₁ = 2 km" says the question's numbers over again and works nothing out (macOS, 2026-12-27).
-  const given = new Set((page.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)), got = [...text.matchAll(/(?:[=≈]|为|為|是|约|約|得|\bis|[：:])\s*[-−]?(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1])), again = got.length > 0 && got.every((v) => !v || given.has(v)) && !/[\d)）][\sa-z/²³]*[-−–+×÷*/·^]\s*[(（]?\s*\d|[√½¼¾⅓⅔]/i.test(text);
+  const given = new Set((page.match(/\d+(?:\.\d+)?/g) ?? []).map(Number)), got = [...text.matchAll(/(?:[=≈]|为|為|是|约|約|得|\bis|[：:])\s*[-−]?(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1])), again = got.length > 0 && got.every((v) => !v || given.has(v)) && !/[\d)）][\sa-z/²³]*[-−–+×÷*/·^]\s*[(（]?\s*\d|[√½¼¾⅓⅔]/i.test(text.replace(/[|∣]/g, "")); // "|2| * |−4| / 2 = 4"
   if (!SEEKS.test(page) || !/\d/.test(page) || text.split("\n").filter((l) => l.trim()).length < 3 || !again && /[=≈]\s*[-−(（|]*\s*[\d√π½¼¾⅓⅔]|(?:为|為|是|约|約|得|\bis)\s*[-−]?\d|[：:]\s*[-−]?\d+(?:\.\d+)?\s*\S{0,6}\s*$/m.test(text)) return "";
   return AGAIN;
 }

@@ -7,6 +7,7 @@ import { figureFault, gravityFault } from "../src/point/figure-truth.js";
 import { drawnByHand, forceArrows } from "../src/point/hand-drawn.js";
 import { mathText } from "../src/point/mathtext.js";
 import { markScreen } from "../src/point/mark.js";
+import { resultMissing } from "../src/point/hand-drawn.js";
 import { markGap } from "../src/point/mark-run.js";
 import { markState } from "../src/point/mark-state.js";
 import { strayItems } from "../src/point/stray-items.js";
@@ -137,4 +138,16 @@ test("a figure still missing after two refusals does not count as done", () => {
   const run = { said: ["讲一下这道题，写出解题思路，并画出图像。"], saidMessages: () => [{ role: "user", content: "讲一下这道题，写出解题思路，并画出图像。" }] };
   Object.assign(markState(run), { board: true, drawn: 1, strokes: 3, texts: 2, last: { drawn: true, texts: 2, left: ["the figure asked for is missing or has no values: say in your reply that it is not finished"] } });
   assert.match(String(markGap(run, "已画出图像")), /figure asked for is missing/);
+});
+
+test("an answer sent back once and still without its value does not count as done", () => {
+  const run = { said: ["讲一下这道题，写出解题思路，并画出图像。"], saidMessages: () => [{ role: "user", content: "讲一下这道题，写出解题思路，并画出图像。" }] };
+  Object.assign(markState(run), { board: true, drawn: 1, strokes: 3, texts: 2, last: { drawn: true, texts: 2, left: ["still not right: the page asks for a value and your working never works it out"] } });
+  assert.match(String(markGap(run, "已画出图像")), /never works it out/);
+});
+
+test("a sum with the bars of absolute values works its value out", () => {
+  const page = [{ tokens: [["已知一次函数 y = 2x - 4。(2) 求图像与两条坐标轴围成的三角形面积。", 0, 0, 100, 20]] }], said = "讲一下这道题，写出解题思路，并画出图像。";
+  assert.equal(resultMissing([{ type: "text", text: "1. 图像是直线。\n2. x=0, y=-4; y=0, x=2。\n3. 面积：\n|2| * |-4| / 2 = 4。" }], page, said), "");
+  assert.match(resultMissing([{ type: "text", text: "1. 图像是直线。\n2. x=0, y=-4。\n3. 算出面积。" }], page, said), /never works it out/);
 });
