@@ -53,6 +53,12 @@ export function clauses(text) {
   return String(text ?? "").split(/[，,。.!！?？；;、\n]+/u).map((c) => c.trim()).filter(Boolean);
 }
 
+/** The whole take is exit words and nothing else ("退出", "不用了。"): a no to an open payment question (consent/phrase.js). */
+export function onlyExit(text) {
+  const parts = clauses(text);
+  return parts.length > 0 && parts.every((c) => clauseExit(c));
+}
+
 /**
  * "voice" (end this voice session, collapse the bar), "app" (quit OpenSkydive) or null (not an exit; the take goes
  * on to the intent check). The whole take, else its first or last clause, must be an exit phrase on its own.
