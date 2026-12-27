@@ -159,6 +159,9 @@ sealed class HudBackdrop : SystemBackdrop
     /// <param name="press">Where the press happened, in DIPs from the window's content origin.</param>
     public bool BeginGlassDrag(Windows.Foundation.Point press, double rasterScale) => liquid?.BeginDrag(press, rasterScale) == true;
 
+    /// <summary>In liquid mode, switches to the drag look before a drag is certain (on), or back when none follows (off).</summary>
+    public void ArmGlassDrag(bool on) => liquid?.ArmDrag(on);
+
     /// <summary>Shows the blurred desktop inside these rounded rectangles (window pixels) of a window of this size.</summary>
     public void SetShapes(IReadOnlyList<(Rect Rect, float Radius)> next, Vector2 windowPixels, double rasterScale = 1)
     {

@@ -21,7 +21,7 @@ test("GlassDrag tracks the cursor from the press and holds the window until the 
   assert.match(src, /PeekMessage\(out var m, 0, WM_LBUTTONUP, WM_LBUTTONUP, PM_NOREMOVE\)/);
   assert.match(src, /target = \(start\.X \+ m\.Pt\.X - startCursor\.X, start\.Y \+ m\.Pt\.Y - startCursor\.Y\);/);
   assert.match(begin, /startCursor\.X < rect\.Left[\s\S]*startCursor = now;/, "a position off the window falls back to the cursor");
-  assert.match(begin, /SetCapture\(hwnd\);\s*\}\s*using \(PressTiming\.Span\("ui: drag look switch"\)\) enter\(\);/, "the switch starts on the press, not on the first move");
+  assert.match(begin, /SetCapture\(hwnd\);\s*\}\s*var arm = TakeArm\(\);\s*if \(!arm\.Switched\) using \(PressTiming\.Span\("ui: drag look switch"\)\) enter\(\);/, "the switch starts on the press (or earlier, when armed), not on the first move");
   assert.match(begin, /CompositionTarget\.Rendering \+= rendering;/);
   const track = between(src, "void Track()", "void Apply()");
   assert.match(track, /target = \(start\.X \+ p\.X - startCursor\.X, start\.Y \+ p\.Y - startCursor\.Y\);/,

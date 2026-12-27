@@ -86,6 +86,9 @@ sealed class LiquidLayer
     /// <summary>Starts a mouse drag of the window (call on a left-button press); see <see cref="GlassDrag"/>.</summary>
     public bool BeginDrag(Windows.Foundation.Point press, double rasterScale) { if (reverted) return false; drag.Begin(press, rasterScale); return true; }
 
+    /// <summary>Switches to the drag look before a drag is certain, and back when none follows (GlassDrag.Arm.cs).</summary>
+    public void ArmDrag(bool on) { if (reverted) return; if (on) drag.Arm(); else drag.Disarm(); }
+
     /// <summary>
     /// On the press: hides the desktop copy and the refractive fills, so the live blur under them (always attached,
     /// masked to the glass shapes) shows. Only composition and brush changes: the region, frame and backdrop stay as

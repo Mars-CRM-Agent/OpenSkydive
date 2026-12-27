@@ -64,6 +64,7 @@ internal sealed partial class OutputFloat : IDisposable
             onDismiss: () => model.DismissOutput(),
             onDragStarted: StartDrag,
             onDragMoved: FollowDrag,
+            onDragArmed: ArmDrag,
             onRequestFocus: TakeFocusForCopy,
             onSignIn: () => { model.DismissOutput(); model.OpenAccount?.Invoke(); },
             onSetup: () => { if (model.VoiceFix != SpeechTrouble.None) model.FixVoice(); else model.OpenSetup?.Invoke(); });

@@ -44,15 +44,17 @@ public sealed partial class OutputCard : Grid
     readonly Action onDismiss;
     readonly Func<Point, bool>? onDragStarted;
     readonly Action<bool>? onDragMoved;
+    readonly Action<bool>? onDragArmed;
     readonly Action? onRequestFocus;
 
     public OutputCard(Action onToggleExpand, Action onDismiss, Func<Point, bool>? onDragStarted = null, Action? onRequestFocus = null,
-        Action? onSignIn = null, Action? onSetup = null, Action<bool>? onDragMoved = null)
+        Action? onSignIn = null, Action? onSetup = null, Action<bool>? onDragMoved = null, Action<bool>? onDragArmed = null)
     {
         this.onToggleExpand = onToggleExpand;
         this.onDismiss = onDismiss;
         this.onDragStarted = onDragStarted;
         this.onDragMoved = onDragMoved;
+        this.onDragArmed = onDragArmed;
         this.onRequestFocus = onRequestFocus;
         this.onSignIn = onSignIn;
         this.onSetup = onSetup;

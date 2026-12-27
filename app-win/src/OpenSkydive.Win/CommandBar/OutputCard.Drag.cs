@@ -13,7 +13,10 @@ public sealed partial class OutputCard
 {
     Point? dragOrigin;
     Point pressInWindow;
-    bool dragged, following;
+    bool dragged, following, armed;
+
+    /// <summary>Travel that arms a drag (GlassDrag.Arm.cs) before the 5 DIP that start one.</summary>
+    const double ArmDip = 1;
 
     void WatchDrag()
     {
@@ -42,10 +45,14 @@ public sealed partial class OutputCard
             return;
         }
         if (dragOrigin is not { } start || onDragStarted is null) return;
-        if (!e.GetCurrentPoint(cardHost).Properties.IsLeftButtonPressed) { dragOrigin = null; return; }
+        if (!e.GetCurrentPoint(cardHost).Properties.IsLeftButtonPressed) { dragOrigin = null; Disarm(); return; }
         var cur = e.GetCurrentPoint(cardHost).Position;
-        if (Math.Abs(cur.X - start.X) < 5 && Math.Abs(cur.Y - start.Y) < 5) return;
+        var dx = Math.Abs(cur.X - start.X);
+        var dy = Math.Abs(cur.Y - start.Y);
+        if (!armed && (dx >= ArmDip || dy >= ArmDip)) { armed = true; onDragArmed?.Invoke(true); }
+        if (dx < 5 && dy < 5) return;
         dragOrigin = null;
+        armed = false;
         dragged = true;
         following = onDragStarted(pressInWindow);
         if (!following) return;
@@ -54,9 +61,18 @@ public sealed partial class OutputCard
         onDragMoved?.Invoke(false);
     }
 
+    /// <summary>An armed press that ends without a drag puts the look at rest back.</summary>
+    void Disarm()
+    {
+        if (!armed) return;
+        armed = false;
+        onDragArmed?.Invoke(false);
+    }
+
     void EndDrag()
     {
         dragOrigin = null;
+        Disarm();
         if (!following) return;
         following = false;
         cardHost.ReleasePointerCaptures();

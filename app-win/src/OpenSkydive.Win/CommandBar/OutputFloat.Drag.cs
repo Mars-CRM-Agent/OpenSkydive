@@ -14,6 +14,14 @@ internal sealed partial class OutputFloat
     (int X, int Y) dragStart;
     bool dragOn;
 
+    /// <summary>
+    /// Off unless <c>OPENSKYDIVE_CARD_ARM=1</c>: arming shows the drag look while a press travels its first few DIP,
+    /// so a click that wobbles a little shows it too; the default waits for the founder's call on that look.
+    /// </summary>
+    static readonly bool ArmOn = Environment.GetEnvironmentVariable("OPENSKYDIVE_CARD_ARM") == "1";
+
+    void ArmDrag(bool on) { if (ArmOn) backdrop.ArmGlassDrag(on); }
+
     bool StartDrag(Point press)
     {
         if (backdrop.BeginGlassDrag(press, scaleHost.XamlRoot?.RasterizationScale ?? 1)) { pinned = true; return false; }

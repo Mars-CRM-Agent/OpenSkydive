@@ -62,7 +62,7 @@ static class LiquidGlass
     {
         if (Environment.GetEnvironmentVariable("OPENSKYDIVE_GLASS_TRACE") != "1") return;
         var dir = Environment.GetEnvironmentVariable("OPENSKYDIVE_LOG_DIR") ?? Path.GetTempPath();
-        try { File.AppendAllText(Path.Combine(dir, "liquid-glass.log"), $"{DateTime.Now:HH:mm:ss.fff} {line}{Environment.NewLine}"); } catch { }
+        TraceLog.Write(Path.Combine(dir, "liquid-glass.log"), $"{DateTime.Now:HH:mm:ss.fff} {line}{Environment.NewLine}");
     }
 
     /// <summary>

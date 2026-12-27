@@ -23,7 +23,7 @@ namespace OpenSkydive.CommandBar;
 /// after 65 ms). The release then lands the window where the queued button-up message says the cursor was, not where
 /// it is now, so a click followed by a quick move away does not move the window.
 /// </summary>
-sealed class GlassDrag
+sealed partial class GlassDrag
 {
     const uint WM_MOUSEMOVE = 0x0200, WM_LBUTTONUP = 0x0202, WM_CAPTURECHANGED = 0x0215, WM_POINTERUP = 0x0247;
     const uint PM_NOREMOVE = 0x0000;
@@ -111,13 +111,19 @@ sealed class GlassDrag
             HudWin32.ReleaseCapture();
             SetCapture(hwnd);
         }
-        using (PressTiming.Span("ui: drag look switch")) enter();
+        var arm = TakeArm();
+        if (!arm.Switched) using (PressTiming.Span("ui: drag look switch")) enter();
         var gen = ++generation;
         var queue = DispatcherQueue.GetForCurrentThread();
-        try { compositor.RequestCommitAsync().Completed = (_, _) => queue.TryEnqueue(DispatcherQueuePriority.High, () => Show(gen, "committed")); }
-        catch (Exception ex) { LiquidGlass.Trace($"drag commit wait unavailable: {ex.Message}"); }
+        if (!arm.Committed)
+        {
+            try { compositor.RequestCommitAsync().Completed = (_, _) => queue.TryEnqueue(DispatcherQueuePriority.High, () => Show(gen, "committed")); }
+            catch (Exception ex) { LiquidGlass.Trace($"drag commit wait unavailable: {ex.Message}"); }
+        }
         rendering = OnRendering;
         CompositionTarget.Rendering += rendering;
+        // Armed (GlassDrag.Arm.cs) and already committed: the window may follow the cursor now.
+        if (arm.Committed) { Show(gen, "armed before the threshold"); Track(); }
         // The button may already be up (a short click, or a flick released before the press was handled).
         if (!ButtonDown()) { Track(); TrackRelease(); Release(); }
     }
@@ -125,6 +131,7 @@ sealed class GlassDrag
     /// <summary>Drops a drag at once, without moving further or calling back (the window hides).</summary>
     public void Cancel()
     {
+        armed = false;
         if (!active) return;
         active = false;
         released = true;
