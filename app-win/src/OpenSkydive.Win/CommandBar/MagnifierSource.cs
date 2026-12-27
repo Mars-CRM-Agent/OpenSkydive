@@ -24,7 +24,6 @@ sealed partial class MagnifierSource : IDisposable
     struct WNDCLASSEX { public int cbSize; public uint style; public nint lpfnWndProc; public int cls, wnd; public nint hInstance, hIcon, hCursor, hbrBackground; public string? menu; public string className; public nint hIconSm; }
     delegate nint WndProc(nint h, uint m, nint w, nint l);
 
-    [DllImport("Magnification.dll")] static extern bool MagInitialize();
     [DllImport("Magnification.dll")] static extern bool MagSetWindowSource(nint hwnd, RECT rect);
     [DllImport("Magnification.dll")] static extern bool MagSetWindowFilterList(nint hwnd, uint mode, int count, nint[] list);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern ushort RegisterClassEx(ref WNDCLASSEX wc);
@@ -55,7 +54,11 @@ sealed partial class MagnifierSource : IDisposable
 
     readonly DesktopFeed.Target target;
     readonly CanvasDevice device;
+    /// <summary>The magnifier's own thread (<see cref="MagnifierThread"/>): its windows, timers and paint.</summary>
     readonly DispatcherQueue queue;
+    /// <summary>The bar window's thread: surface resizes and the callbacks to the window.</summary>
+    readonly DispatcherQueue ui;
+    static readonly string lane = MagnifierThread.Enabled ? "mag" : "ui";
     readonly Action<string> onFailed;
     readonly nint host, mag;
     readonly DispatcherQueueTimer tick;
@@ -66,15 +69,23 @@ sealed partial class MagnifierSource : IDisposable
     (int X, int Y, int W, int H) placed;
     long lastFollowMs;
     int lastExcludedVersion = -1, blankFrames;
-    bool disposed;
+    bool disposed, resumingFromMove;
     readonly FeedPacing pacing = new();
     readonly FeedHeartbeat heartbeat;
+    readonly ResumeGate gate;
     readonly BackdropLuma luma;
+    static readonly HudWin32.SubclassProc timePaint = (h, m, w, l, _, _) =>
+    {
+        if (m != 0x000F /* WM_PAINT */) return HudWin32.DefSubclassProc(h, m, w, l);
+        using (PressTiming.Span(lane + ": magnifier paint")) return HudWin32.DefSubclassProc(h, m, w, l);
+    };
 
     public static bool TryInitialize()
     {
         if (ready) return true;
-        if (!MagInitialize()) return false;
+        // The Magnification API starts on the thread that owns the magnifier windows.
+        if (MagnifierThread.Dedicated is { HasThreadAccess: false } mags) return MagnifierThread.Invoke(mags, TryInitialize);
+        if (!MagnifierThread.EnsureMagnification()) return false;
         var wc = new WNDCLASSEX
         {
             cbSize = Marshal.SizeOf<WNDCLASSEX>(), lpfnWndProc = Marshal.GetFunctionPointerForDelegate(hostProc),
@@ -84,40 +95,65 @@ sealed partial class MagnifierSource : IDisposable
         return ready = true;
     }
 
-    public MagnifierSource(DesktopFeed.Target target, CanvasDevice device, DispatcherQueue queue, Action<string> onFailed)
+    /// <summary>Runs on <see cref="MagnifierThread.QueueFor"/>(<paramref name="ui"/>): use <see cref="Create"/>.</summary>
+    MagnifierSource(DesktopFeed.Target target, CanvasDevice device, DispatcherQueue ui, Action<string> onFailed)
     {
         this.target = target;
         this.device = device;
-        this.queue = queue;
+        this.ui = ui;
+        queue = MagnifierThread.QueueFor(ui);
         this.onFailed = onFailed;
-        // Layered, click-through, no taskbar button, never activated.
+        // Layered, click-through, no taskbar button, alpha 1/255 (invisible on screen; WGC still captures full opacity).
         host = CreateWindowEx(0x00080000 | 0x00000020 | 0x00000080 | 0x08000000, HostClass, "OpenSkydive Glass Backdrop",
             0x80000000, 0, 0, 1, 1, 0, 0, GetModuleHandle(null), 0);
-        SetLayeredWindowAttributes(host, 0, 255, 2);
+        SetLayeredWindowAttributes(host, 0, 1, 2);
         mag = CreateWindowEx(0, "Magnifier", "OpenSkydiveGlassMagnifier", 0x40000000 | 0x10000000, 0, 0, 1, 1, host, 0, GetModuleHandle(null), 0);
         // The bar and every magnifier window (its own included) stay out of what the magnifiers draw.
         lock (excluded) { excluded.Add(target.Hwnd); excluded.Add(host); excludedVersion++; }
-        heartbeat = new FeedHeartbeat(mag, device);
-        luma = new BackdropLuma(device, queue, target.Hwnd);
+        heartbeat = new FeedHeartbeat(mag, device, () => queue.TryEnqueue(() => { if (!disposed) heartbeat.ClearNudge(); }));
+        gate = new ResumeGate(device);
+        luma = new BackdropLuma(device, ui, target.Hwnd);
         tick = queue.CreateTimer();
         tick.Interval = TimeSpan.FromMilliseconds(33);
-        tick.Tick += (_, _) => { Follow(); Beat(); };
+        tick.Tick += (_, _) =>
+        {
+            using (PressTiming.Span(lane + ": magnifier follow")) Follow();
+            using (PressTiming.Span(lane + ": heartbeat")) Beat();
+        };
+        if (PressTiming.On) HudWin32.SetWindowSubclass(mag, timePaint, 0x05D4, 0);
     }
 
+    /// <summary>Creates the source on the magnifier's thread, waiting for it.</summary>
+    public static MagnifierSource Create(DesktopFeed.Target target, CanvasDevice device, DispatcherQueue ui, Action<string> onFailed) =>
+        MagnifierThread.Invoke(MagnifierThread.QueueFor(ui), () => new MagnifierSource(target, device, ui, onFailed));
+
     /// <summary>Runs while the bar window is shown, stops (and hides the magnifier window) while it is hidden.</summary>
-    public void SetActive(bool active)
+    public void SetActive(bool active, bool afterMove = false)
     {
+        if (!queue.HasThreadAccess)
+        {
+            // Queued in call order, so a stop then a start from the window's thread stay two turns apart here too.
+            queue.TryEnqueue(() =>
+            {
+                try { SetActive(active, afterMove); }
+                catch (Exception ex) { Fail($"backdrop capture refused: {ex.Message}"); }
+            });
+            return;
+        }
         if (disposed || active == tick.IsRunning) return;
         if (active)
         {
             try
             {
-                // A new show starts with nothing current on the surface: the last frame is from where the window was
-                // before and must not be refracted (users saw that stale copy smear across the bar as it opened).
                 target.Frames = 0;
                 blankFrames = 0;
-                pacing.Shown();
+                // A new show starts with nothing current on the surface: the last frame is from where the window was before and
+                // must not be refracted. A resume after a drag waits for the magnifier's first frame from the new place
+                // (ResumeGate) and keeps the slow-feed budget out of it.
+                resumingFromMove = afterMove;
+                if (!afterMove) pacing.Shown();
                 heartbeat.Shown();
+                if (afterMove) gate.Arm();
                 Follow();
                 if (disposed) return;
                 StartCapture();
@@ -135,28 +171,13 @@ sealed partial class MagnifierSource : IDisposable
             StopFrameWatchdog();
             ShowWindow(host, 0);
             StopCapture();
+            gate.Reset();
             placed = default;
             target.Frames = 0;
             ClearSurface();
-            target.Stopped?.Invoke();
+            if (target.Stopped is { } stopped) MagnifierThread.Post(ui, stopped);
         }
     }
-
-    void StartFrameWatchdog()
-    {
-        StopFrameWatchdog();
-        frameWatchdog = queue.CreateTimer();
-        frameWatchdog.Interval = TimeSpan.FromMilliseconds(1000);
-        frameWatchdog.IsRepeating = false;
-        frameWatchdog.Tick += (_, _) =>
-        {
-            if (!disposed && tick.IsRunning && target.Frames == 0)
-                Fail("no backdrop frames arrived");
-        };
-        frameWatchdog.Start();
-    }
-
-    void StopFrameWatchdog() { frameWatchdog?.Stop(); frameWatchdog = null; }
 
     /// <summary>A feed that stopped following the desktop after its first frame (issue #137): start it again, or fail.</summary>
     void Beat()
@@ -168,14 +189,16 @@ sealed partial class MagnifierSource : IDisposable
 
     void Fail(string reason)
     {
+        if (!queue.HasThreadAccess) { queue.TryEnqueue(() => Fail(reason)); return; }
         if (disposed) return;
         Dispose();
-        onFailed(reason);
+        MagnifierThread.Post(ui, () => onFailed(reason));
     }
 
     /// <summary>Moves the magnifier to the window now (a flight step or a resize), capped near 60 Hz during flight.</summary>
     public void FollowNow(bool force = false)
     {
+        if (!queue.HasThreadAccess) { queue.TryEnqueue(DispatcherQueuePriority.High, () => FollowNow(force)); return; }
         if (!tick.IsRunning) return;
         if (!force && Environment.TickCount64 - lastFollowMs < 15) return;
         Follow();
@@ -183,7 +206,9 @@ sealed partial class MagnifierSource : IDisposable
 
     void Follow()
     {
-        if (disposed || !IsWindowVisible(target.Hwnd)) return;
+        // Paused for a drag: the source stays at the place of the last frame drawn, so frames still coming from it are
+        // the ones ResumeGate recognises when the capture starts again.
+        if (disposed || target.Paused || !IsWindowVisible(target.Hwnd)) return;
         var p = new POINT();
         ClientToScreen(target.Hwnd, ref p);
         GetClientRect(target.Hwnd, out var rc);
@@ -244,12 +269,15 @@ sealed partial class MagnifierSource : IDisposable
 
     public void Dispose()
     {
+        // The windows and timers belong to the magnifier's thread.
+        if (!queue.HasThreadAccess) { queue.TryEnqueue(Dispose); return; }
         if (disposed) return;
         disposed = true;
         tick.Stop();
         StopFrameWatchdog();
         StopCapture();
         heartbeat.Dispose();
+        gate.Dispose();
         luma.Dispose();
         captureItem = null;
         lock (excluded) { excluded.Remove(target.Hwnd); excluded.Remove(host); excludedVersion++; }

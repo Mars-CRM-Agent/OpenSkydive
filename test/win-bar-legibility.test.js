@@ -88,7 +88,7 @@ test("every bar text stays readable over glass on any desktop", () => {
 test("each glass window measures its desktop and its brushes follow", () => {
   assert.match(win("LiquidGlass.cs"), /GlassLegibility\.Track\(element, glass\);/);
   const mag = win("MagnifierSource.cs");
-  assert.match(win("MagnifierSource.Draw.cs"), /heartbeat\.Frame\(bitmap, w, h\);\n\s+luma\.Frame\(bitmap, w, h\);/);
+  assert.match(win("MagnifierSource.Draw.cs"), /heartbeat\.Frame\(bitmap, w, h\);\n\s+using \(PressTiming\.Span\("capture: luma readback"\)\) luma\.Frame\(bitmap, w, h\);/);
   assert.match(mag, /luma\.Dispose\(\);/);
   assert.match(win("LiquidGlass.cs"), /BlobTint => GlassLegibility\.BlobTint;/);
 });
