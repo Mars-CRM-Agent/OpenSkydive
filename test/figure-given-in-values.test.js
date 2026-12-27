@@ -1,4 +1,7 @@
 // Figures whose values the planner gave right and whose form it did not (four live answers, macOS, 2026-12-27).
+import { foreignWorking } from "../src/point/figure-truth.js";
+import { graphFromAxes } from "../src/point/data-items.js";
+import { starOf } from "../src/point/star.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { graphMissing, placeMissing, stretchFromWorking } from "../src/point/asked-place.js";
@@ -166,4 +169,24 @@ test("a force that carries the body's name goes back", () => {
   assert.match(figureFault(star("木箱")), /has the body's name/);
   for (const up of ["N", "支持力", "N = 20 N", "摩擦力"]) assert.equal(figureFault(star(up)), "");
   assert.equal(figureFault([{ type: "star", arrows: [{ v: [0, -1], label: "北" }, { v: [0, 1], label: "南" }, { v: [1, 0], label: "东" }] }]), "");
+});
+
+test("a force given as a dashed arrow stays in the diagram", () => {
+  const at = (to, more) => ({ type: "arrow", from: [600, 580], to, ...more }), say = (text, x, y) => ({ type: "text", text, x, y });
+  const items = [at([600, 390], { dashed: true }), at([600, 770]), at([790, 580]), at([410, 580]), say("N = 20N", 617, 397), say("G = 20N", 617, 747), say("F = 10N", 747, 557), say("f = 4N", 427, 557), say("解题思路：\n1. 受力分析。\n2. 列方程。", 440, 330)];
+  assert.deepEqual(starOf(items).find((it) => it.type === "star").arrows.map((a) => a.label).sort(), ["F = 10N", "G = 20N", "N = 20N", "f = 4N"]);
+  const twice = starOf([at([790, 560], { dashed: true }), ...items.slice(1)]).find((it) => it.type === "star");
+  assert.equal(twice.arrows.length, 3);
+});
+test("axes without one number beside working become a graph with its values", () => {
+  const work = { type: "text", x: 640, y: 340, text: "1. 取两点。\n2. 画直线。\n3. 面积为 4。" }, line = { type: "polyline", on: "axes", points: [[-1, -6], [3, 2]] }, axes = { type: "axes", xmin: -2, xmax: 4, ymin: -5, ymax: 2 };
+  assert.ok(graphFromAxes([line, work, axes]).some((it) => it.type === "graph"));
+  assert.ok(!graphFromAxes([axes, line, { type: "text", on: "axes", text: "y = 2x - 4", x: 1, y: 1 }, work]).some((it) => it.type === "graph"));
+});
+test("working in English on a page in Chinese goes back", () => {
+  const page = [{ tokens: [["从地面以初速度竖直向上抛出一个小球，不计空气阻力。", 0, 0, 100, 20]] }], said = "写出解题思路，并画出示意图", en = { type: "text", text: "1st s: v=30->20m/s\nDistance in 2nd s = 40m - 25m = 15m." };
+  assert.match(foreignWorking([en], page, said), /in Chinese/);
+  assert.equal(foreignWorking([en], page, "用英文写出解题思路"), "");
+  assert.equal(foreignWorking([{ type: "text", text: "v = v0 + at = 30 - 10 × 2 = 10 m/s, h = 40 m" }], page, said), "");
+  assert.equal(foreignWorking([en, { type: "text", text: "解题思路" }], page, said), "");
 });

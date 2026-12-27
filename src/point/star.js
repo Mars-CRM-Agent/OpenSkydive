@@ -16,7 +16,9 @@ const force = (v) => Number(/=\s*(\d+(?:\.\d+)?)\s*k?N\s*$/i.exec(shown(v))?.[1]
  */
 export function starOf(items, { nx = 1, ny = 1, clear = () => true } = {}) {
   if (!Array.isArray(items) || items.some((it) => ["graph", "track", "axes", "polygon", "arc", "angle"].includes(it?.type)) || !items.some((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").split(/\n|\\n/).filter((l) => l.trim()).length >= 3)) return items;
-  const all = items.map((it, i) => ({ it, i })).filter(({ it }) => ["arrow", "line"].includes(it?.type) && !it.dashed && it.on !== "axes" && it.q == null && pair(it.from) && pair(it.to));
+  const arrowsOf = items.map((it, i) => ({ it, i })).filter(({ it }) => (it?.type === "arrow" || (it?.type === "line" && !it.dashed)) && it.on !== "axes" && it.q == null && pair(it.from) && pair(it.to));
+  // A dashed arrow is a force of its own ("N = 20N" up from the box) unless a full one goes the same way (macOS, 2026-12-27).
+  const same = (a, b) => { const v = (q) => [q.it.to[0] - q.it.from[0], q.it.to[1] - q.it.from[1]], [p, q] = [v(a), v(b)]; return dist(a.it.from, b.it.from) <= HUB && p[0] * q[0] + p[1] * q[1] > 0.95 * Math.hypot(...p) * Math.hypot(...q); }, all = arrowsOf.filter((a) => !a.it.dashed || !arrowsOf.some((b) => b !== a && !b.it.dashed && same(a, b)));
   const from = all.find((a) => all.filter((b) => dist(a.it.from, b.it.from) <= HUB).length >= 3)?.it.from;
   const near = from ? all.filter((a) => dist(a.it.from, from) <= HUB) : [], hub = [0, 1].map((k) => near.reduce((v, a) => v + a.it.from[k], 0) / near.length);
   const out = near.filter((a) => dist(a.it.to, hub) > dist(a.it.from, hub) + 20 && dist(a.it.to, hub) < FAR), used = new Set(out.map((a) => a.i));

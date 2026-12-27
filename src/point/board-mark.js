@@ -27,7 +27,7 @@ import { layNotes, tieNotes } from "./place-note.js";
 import { makeLegible, plate, readableSize } from "./legible.js";
 import { axisNames } from "./axis-names.js";
 import { graphFromAxes, isData } from "./data-items.js";
-import { figureFault, gravityFault, placesByName, plainNames } from "./figure-truth.js";
+import { figureFault, foreignWorking, gravityFault, placesByName, plainNames } from "./figure-truth.js";
 import { drawnByHand, figureMissing, forceArrows, graphFromHand, pictureValues, resultMissing, trackFromHand, workingMissing } from "./hand-drawn.js";
 import { trackFromTimes } from "./hand-path.js";
 import { starOf } from "./star.js";
@@ -92,7 +92,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const hand = handGraph(args.items);
   if (hand) return `error: nothing was drawn: ${hand}`;
   const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0, said: state?.said, drawn: !!state?.last?.drawn }) || graphMissing(args.items, words);
-  const open = !byHand && look?.grid && !(mem.refused > 0) ? [unanswered(args.items, words, { said: state?.said }), figureMissing(args.items, state?.said) || placeMissing(args.items, words), workingMissing(args.items, state?.said, !!state?.last?.drawn), pictureValues(args.items, words) || figureFault(args.items) || gravityFault(args.items, words), wrongSums(args.items), resultMissing(args.items, words, state?.said)].filter(Boolean).join(" Also, ") : ""; // all at once: it goes back once
+  const open = !byHand && look?.grid && !(mem.refused > 0) ? [unanswered(args.items, words, { said: state?.said }), figureMissing(args.items, state?.said) || placeMissing(args.items, words), workingMissing(args.items, state?.said, !!state?.last?.drawn), pictureValues(args.items, words) || figureFault(args.items) || gravityFault(args.items, words) || foreignWorking(args.items, words, state?.said), wrongSums(args.items), resultMissing(args.items, words, state?.said)].filter(Boolean).join(" Also, ") : ""; // all at once: it goes back once
   if (open) { mem.refused = 1; return refuse({ error: `error: nothing was drawn: ${open}` }); }
   if (byHand) { mem.refused = (mem.refused ?? 0) + 1; return refuse({ error: `error: nothing was drawn: ${byHand}` }); }
   const graph = graphNotes(args.items);
@@ -102,7 +102,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   const silent = look?.grid ? workingMissing(args.items, state?.said, true) : ""; // and its working, the same way
   if (state) state.figure = !lacks || (!!state.figure && args.clear !== true), state.working = !silent || (!!state.working && args.clear !== true);
   // Sent back once and still without the value asked for, or against its own numbers: drawn, and not done (macOS, 2026-12-27).
-  const still = mem.refused > 0 && look?.grid ? (state && ((!state.figure && lacks) || (!state.working && silent))) || resultMissing(args.items, words, state?.said) || figureFault(args.items) || gravityFault(args.items, words) : "";
+  const still = mem.refused > 0 && look?.grid ? (state && ((!state.figure && lacks) || (!state.working && silent))) || resultMissing(args.items, words, state?.said) || figureFault(args.items) || gravityFault(args.items, words) || foreignWorking(args.items, words, state?.said) : "";
   if (still) graph.push(`still not right: ${still}`);
   const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, toSize, grid: look?.grid, window: look?.windowImg });
   // A circled choice gets its letter in the question's empty brackets when the planner left them empty (snap-bracket.js).

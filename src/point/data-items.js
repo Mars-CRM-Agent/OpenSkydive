@@ -182,11 +182,13 @@ const LOPSIDED = 2.5; // times one range may be the other for one unit both ways
  */
 export function graphFromAxes(items) {
   if (!Array.isArray(items)) return items;
-  const a = items.findIndex((it) => it?.type === "axes"), ax = items[a], own = items.map((it, i) => i).filter((i) => i > a && items[i]?.on === "axes");
+  const a = items.findIndex((it) => it?.type === "axes"), ax = items[a], own = items.map((it, i) => i).filter((i) => i !== a && items[i]?.on === "axes");
   if (a < 0 || items.filter((it) => it?.type === "axes").length > 1 || own.some((i) => !["line", "arrow", "polyline", "point", "text", undefined].includes(items[i].type))) return items;
   const strokes = own.map((i) => items[i]).filter((it) => ["line", "arrow", "polyline"].includes(it.type) && !it.dashed).map((it) => ({ points: (it.type === "polyline" ? list(it.points) : [it.from, it.to]).filter(pair), label: it.label, color: it.color }));
   const all = strokes.flatMap((s) => s.points), wide = (k) => Math.max(...all.map((p) => Math.abs(p[k])), 1e-9), ratio = all.length ? wide(1) / wide(0) : 1;
-  if (!all.length || !(ratio > LOPSIDED || ratio < 1 / LOPSIDED || /[(（/]/.test(`${ax.xlabel ?? ""}${ax.ylabel ?? ""}`))) return items;
+  // Axes beside working with not one number on them: the graph of "y = 2x - 4" said nothing (macOS, 2026-12-27).
+  const bare = strokes.length === 1 && strokes[0].points.length === 2 && ![ax.xticks, ax.yticks].flat().some(Number.isFinite) && !own.some((i) => items[i].type === "point" || /\d/.test(String(items[i].text ?? items[i].label ?? ""))) && items.some((it) => (it?.type ?? "text") === "text" && String(it?.text ?? "").split(/\n|\\n/).filter((l) => l.trim()).length >= 3);
+  if (!all.length || !(bare || ratio > LOPSIDED || ratio < 1 / LOPSIDED || /[(（/]/.test(`${ax.xlabel ?? ""}${ax.ylabel ?? ""}`))) return items;
   // Strokes that go on where the last one ended are one line.
   const lines = [];
   for (const s of strokes) { const last = lines.at(-1); if (last && String(last.points.at(-1)) === String(s.points[0])) { last.points.push(...s.points.slice(1)); last.label ??= s.label; } else lines.push({ ...s, points: [...s.points] }); }

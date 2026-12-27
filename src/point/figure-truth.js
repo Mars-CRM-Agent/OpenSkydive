@@ -98,6 +98,14 @@ export function plainNames(items, { said = "", words = [] } = {}) {
   return items.map((it) => (it?.type === "track" ? { ...it, name: plain(it.name), stops: all(it.stops), spans: all(it.spans) } : it?.type === "graph" ? { ...it, lines: all(it.lines), marks: all(it.marks), ...(it.title && { title: plain(it.title) }) } : it));
 }
 
+/** Why working goes back that is in English for a request and a page in Chinese, or "": "Distance in 2nd s = 40m - 25m = 15m." (macOS, 2026-12-27). */
+export function foreignWorking(items, words, said = "") {
+  const han = /\p{Script=Han}/u, page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("");
+  if (!Array.isArray(items) || !/思路|过程|過程|步骤|步驟/.test(said) || /[英日韩韓法德]\s*[文语語]|english/i.test(said) || (page.match(/\p{Script=Han}/gu) ?? []).length < 12) return "";
+  const own = items.filter((it) => (it?.type ?? "text") === "text" && it?.text != null).map((it) => mathText(String(it.text)));
+  return own.some((t) => han.test(t)) || !own.some((t) => [...t].length > 24 && /(?<![A-Za-z])(?!tan|sin|cos|max|min)[A-Za-z]{4,}(?![A-Za-z])/.test(t)) ? "" : `your working is in English, and the user and the page are in Chinese: write every step in Chinese. ${AGAIN}`;
+}
+
 /** Why values worked out with 9.8 go back where the page says that g is 10, or "": a weight of 19.6 N stood for 20 N (macOS, 2026-12-27). */
 export function gravityFault(items, words) {
   const page = (words ?? []).map((l) => (l.tokens ?? []).map((t) => t[0]).join("")).join("");
