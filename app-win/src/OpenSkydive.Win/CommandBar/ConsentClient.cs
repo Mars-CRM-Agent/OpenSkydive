@@ -134,7 +134,7 @@ public sealed class ConsentClient(string baseUrl)
             if (Str("consent_id") is not { } id) return null;
             return Str("type") switch
             {
-                "consent" => new ConsentEvent.Asked(new PaymentConsent(id, Str("run_id"), Str("text") ?? "")),
+                "consent" when Str("kind") != "high_risk_app" => new ConsentEvent.Asked(new PaymentConsent(id, Str("run_id"), Str("text") ?? "")),
                 "consent_closed" => new ConsentEvent.Closed(id, o.TryGetProperty("allowed", out var a) && a.ValueKind == JsonValueKind.True),
                 _ => null,
             };
