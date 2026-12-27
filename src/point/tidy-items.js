@@ -37,6 +37,8 @@ function plain(raw) {
     if (out[k] == null && (pair(out[alt]) || fin(out[alt]?.x))) { out[k] = out[alt]; delete out[alt]; }
     if (fin(out[k]?.x) && fin(out[k]?.y)) out[k] = [out[k].x, out[k].y];
   }
+  // Words with their place as "from": the names of four forces lay under the question, and the arrows had none (macOS, 2026-12-27).
+  if (out.type === "text" && typeof out.text === "string" && pair(out.from) && !pair(out.to) && !fin(out.x) && !fin(out.y)) { const { from, ...rest } = out; out = { ...rest, x: from[0], y: from[1] }; }
   if (Array.isArray(out.points)) out.points = out.points.map((p) => (fin(p?.x) && fin(p?.y) ? [p.x, p.y] : p));
   // A named spot, {point: [x, y], label} or {type: "point", text: "t = 1 s"}: the words were dropped and dots stood alone (macOS, 2026-12-26).
   const spot = pair(out.point) ? out.point : fin(out.point?.x) && fin(out.point?.y) ? [out.point.x, out.point.y] : null;

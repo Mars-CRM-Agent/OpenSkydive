@@ -157,6 +157,14 @@ const endless = (items) => { const a = items.filter((it) => it?.type === "arrow"
 const WAYS = [[/^(?:F?_?\{?N|支|浮)/, [0, -1]], [/^(?:f|F_?\{?f|摩|滑|阻)/, [-1, 0]], [/^(?:G|mg|重)/, [0, 1]], [/^(?:F|T|拉|推|牵|牽)/, [1, 0]]];
 const way = (it) => WAYS.find(([re]) => re.test(String(it.label ?? "").trim()))?.[1];
 
+// Three forces or more from one spot with no name at their tips: the figure says nothing, and the run said done (macOS, 2026-12-27).
+function nameless(items, said) {
+  if (!/受力|力的|\bforces?\b/i.test(said)) return false;
+  const all = items.filter((it) => it?.type === "arrow" && it.on !== "axes" && pair(it.from) && pair(it.to)), hub = all.find((a) => all.filter((b) => Math.hypot(a.from[0] - b.from[0], a.from[1] - b.from[1]) <= 6).length >= 3)?.from;
+  const names = items.filter((it) => (it?.type ?? "text") === "text" && it.text && fin(it.x) && fin(it.y) && !/\n|\\n/.test(it.text));
+  return !!hub && all.filter((a) => Math.hypot(a.from[0] - hub[0], a.from[1] - hub[1]) <= 6 && !a.text && !a.label && !names.some((n) => Math.hypot(n.x - a.to[0], n.y - a.to[1]) <= 120)).length >= 3;
+}
+
 /** Plain lines from one spot in a figure of forces are its arrows: they had no heads (macOS, 2026-12-27). again: it went back once, so ends left out are drawn by name. */
 export function forceArrows(items, said = "", { again = false } = {}) {
   const open = again && Array.isArray(items) ? endless(items) : [];
@@ -174,6 +182,7 @@ export function drawnByHand(items, { back = false, said = "", drawn = false } = 
   // Axes as the lines of a graph, in places of the picture, and the real line beside them: "(10, 2)" stood at 530 (macOS, 2026-12-27).
   if (!back && Array.isArray(items) && items.some((it) => isData(it) && cross(it)) && items.some((it) => it?.type === "polyline" && it.on !== "axes")) return GRAPH;
   if (!back && Array.isArray(items) && endless(items).length) return 'an arrow needs both its ends, {type: "arrow", from: [x, y], to: [x, y], label}. Call mark_screen again with every item.';
+  if (!back && Array.isArray(items) && nameless(items, said)) return 'every force needs its name and size on its own arrow: {type: "arrow", from, to, label: "G = 20 N"}. Call mark_screen again with every item.';
   if (!Array.isArray(items) || items.some(isData) || items.some((it) => ["polygon", "arc", "angle"].includes(it?.type))) return "";
   const list = flatItems(items), segs = list.map(seg).filter(Boolean), again = "Call mark_screen again with every item.";
   // Axes with nothing on them, their line drawn beside them in places of the picture: its values are nowhere.

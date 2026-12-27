@@ -9,6 +9,7 @@ import { mathText } from "../src/point/mathtext.js";
 import { keepWorking } from "../src/point/kept-working.js";
 import { shown } from "../src/point/plot-kit.js";
 import { setLine, whole } from "../src/point/set-line.js";
+import { starOf } from "../src/point/star.js";
 import { tidyItems } from "../src/point/tidy-items.js";
 import { placesForTimes } from "../src/point/time-places.js";
 
@@ -41,6 +42,20 @@ test("points one under another name the places of a track without names; stretch
   const t = dataItem({ type: "track", dir: "down", spans: [{ from: 0, to: 20, label: "t=0, v=0" }, { from: 20, to: 45, label: "t=2s, h=20m" }, { from: 45, to: 55, label: "t=3s, h=45m" }], stops: [{ at: 0 }, { at: 20 }, { at: 45 }] }).item;
   assert.deepEqual([t.stops.map((s) => [s.at, s.label]), t.spans], [[[0, "t=0, v=0"], [20, "t=2s, h=20m"], [45, "t=3s, h=45m"]], []]);
   assert.equal(dataItem({ type: "track", dir: "down", unit: "m", stops: [{ at: 0, label: "0s" }, { at: 20, label: "t=2s (h=20m)fw" }] }).item.stops[1].label, "t=2s (h=20m)");
+});
+
+test("words placed by \"from\" name the forces; a length and a time in one label are two values", () => {
+  const force = (text, x, y) => [{ type: "arrow", from: [600, 570], to: [x, y] }, { type: "text", text, from: [x, y] }];
+  const { items } = tidyItems({ items: [...force("G", 600, 670), ...force("F_N", 600, 470), ...force("F", 700, 570), ...force("f", 500, 570), { type: "text", x: 400, y: 380, text: "解：\\nF - f = ma\\na = 3 m/s²" }] });
+  const star = starOf(items).find((it) => it.type === "star");
+  assert.deepEqual(star?.arrows.map((a) => a.label), ["G", "FN", "F", "f"]);
+  assert.ok(!starOf(items).some((it) => it.type === "text" && /^(?:G|F_?N|F|f)$/.test(it.text)));
+  const bare = items.filter((it) => it.type === "arrow");
+  assert.match(drawnByHand(bare, { said: "画出受力示意图" }), /every force needs its name/);
+  assert.equal(drawnByHand(items, { said: "画出受力示意图" }), "", "names at the tips will do");
+  assert.equal(drawnByHand(bare, { said: "画三个箭头" }), "", "arrows of no forces need no name");
+  const t = dataItem({ type: "track", dir: "up", name: "h m", stops: [{ at: 0, label: "0" }, { at: 25, label: "25 m 1s" }, { at: 40, label: "40 m 2s" }] }).item;
+  assert.deepEqual([t.name, t.stops.map((q) => q.label)], ["h (m)", ["0", "25 m, 1s", "40 m, 2s"]]);
 });
 
 test("the working is kept once when the second call has it inside an object; words the planner broke are whole again", () => {

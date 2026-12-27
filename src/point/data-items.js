@@ -77,7 +77,7 @@ function farOf(all, spans, clock = "s") {
   return { unit: [...units][0], stops: stops.map((q, k) => ({ at: far[k].v, label: mathText(q.label).replace(/^\s*(\d+(?:\.\d+)?)(?=\s*[(（,，:：])/, (m, v) => (Number(v) === q.at ? `${v} ${clock}` : m)) })), spans: spans.map((s) => ({ ...s, from: to(s.from), to: to(s.to) })) };
 }
 // The letter O for a nought before a unit: "t=0s, v=0, O m" had a "0 m" beside it (macOS, 2026-12-27).
-const nought = (l) => l.replace(/(^|[\s,，(（=])[Oo](?=\s*(?:km|cm|mm|m|s|min)(?![\w/]))/g, "$10").replace(/([(（][^()（）]*[a-z][^()（）]*[)）])[a-z]{2,3}\s*$/i, "$1"); // "t=2s (h=20m)fw" as well
+const nought = (l) => l.replace(/(^|[\s,，(（=])[Oo](?=\s*(?:km|cm|mm|m|s|min)(?![\w/]))/g, "$10").replace(/([(（][^()（）]*[a-z][^()（）]*[)）])[a-z]{2,3}\s*$/i, "$1").replace(/^(\s*\d+(?:\.\d+)?\s*(?:km|cm|mm|m))\s+(?=(?:t\s*=\s*)?\d+(?:\.\d+)?\s*(?:s|秒)(?![\w/]))/, "$1, "); // "t=2s (h=20m)fw" as well; "40 m 2s" is two values, and stood beside another "40 m"
 // A track without a direction goes the way the request says: a fall came with none and lay level (Windows, 2026-12-26).
 // "Δh = 15 m" from 25 to 40 says that the places are metres: a throw stood without its heights (macOS, 2026-12-27).
 const wayUnit = (spans) => { for (const s of spans) { const m = /(?:^|=)\s*(\d+(?:\.\d+)?)\s*(km|cm|mm|m)\s*$/.exec(mathText(s.label ?? "")); if (m && Number(m[1]) === Math.abs(s.to - s.from)) return m[2]; } return ""; };
@@ -109,7 +109,7 @@ function track(o, i, first1, request = "") {
     stops.splice(stops.indexOf(q), 1);
     if (!spans.some((s) => Math.min(s.from, s.to) === from.at && Math.max(s.from, s.to) === far.at)) spans.push({ from: from.at, to: far.at, label: q.label });
   }
-  const said = nameOf(words(o.name, o.title)).replace(/^\s*(?:number\s*line|time\s*line|数轴|數軸|时间轴|時間軸)\s*$/i, "").replace(/^.*[=≈]\s*[-−]?\d.*$/s, "") /* "v₀=30m/s" is the start's, and stood at the top of a throw */, only = /^\s*[(（][^()（）]*[)）]\s*$/.test(said), clock = stops.every((q) => { const m = CLOCK.exec(q.label); return m ? Number(m[1]) === q.at : q.at === 0 && START.test(q.label); }), far = (clock || TIME_NAME.test(said) || IS_TIME.test(unitOf(o.unit))) && farOf(stops, spans, IS_TIME.test(unitOf(o.unit)) ? unitOf(o.unit) : /[(（/]\s*([a-z]+)\s*[)）]?\s*$/i.exec(said)?.[1]); // clock: "2s (40m, 10m/s)" at 2 with the unit m stood at "2 m" (macOS, 2026-12-27)
+  const said = nameOf(words(o.name, o.title)).replace(/^\s*([hsxy])\s+(km|cm|mm|m)\s*$/, "$1 ($2)").replace(/^\s*(?:number\s*line|time\s*line|数轴|數軸|时间轴|時間軸)\s*$/i, "").replace(/^.*[=≈]\s*[-−]?\d.*$/s, "") /* "v₀=30m/s" is the start's, and stood at the top of a throw */, only = /^\s*[(（][^()（）]*[)）]\s*$/.test(said), clock = stops.every((q) => { const m = CLOCK.exec(q.label); return m ? Number(m[1]) === q.at : q.at === 0 && START.test(q.label); }), far = (clock || TIME_NAME.test(said) || IS_TIME.test(unitOf(o.unit))) && farOf(stops, spans, IS_TIME.test(unitOf(o.unit)) ? unitOf(o.unit) : /[(（/]\s*([a-z]+)\s*[)）]?\s*$/i.exec(said)?.[1]); // clock: "2s (40m, 10m/s)" at 2 with the unit m stood at "2 m" (macOS, 2026-12-27)
   if (far) { stops.splice(0, stops.length, ...far.stops); spans.splice(0, spans.length, ...far.spans); }
   // "高度 (m)" with the unit "s": the name's own unit counts.
   // Places that are times by their labels are no heights, whatever the name says.
