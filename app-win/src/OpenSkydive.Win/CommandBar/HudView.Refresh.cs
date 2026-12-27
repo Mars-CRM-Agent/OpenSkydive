@@ -35,7 +35,7 @@ public sealed partial class HudView
 
         if (!model.IsListening)
         {
-            if (inputBox.Text != model.Text) { updatingText = true; inputBox.Text = model.Text; updatingText = false; }
+            SyncBoxFromModel();
             var caption = model.Mode switch
             {
                 HudMode.Steer => Loc.T("Bar_CaptionSteer"),
