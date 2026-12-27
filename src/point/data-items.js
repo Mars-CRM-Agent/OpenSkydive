@@ -51,6 +51,8 @@ function graph(o, i) {
     return { points: turns(points.map((p) => [p.x, p.y]).slice(0, 600)), label: words(l.label, l.name, l.formula), color: l.color, dashed: l.dashed === true, named: points.filter((p) => p.label) };
   }).filter((l) => l.points.length > 1 && new Set(l.points.map(String)).size > 1);
   if (!lines.length) return { problem: `item ${i + 1} (graph) needs points: 2 or more [x, y] in the values of the two quantities` };
+  // The equation given beside the only line, {lines: [{points}], label: "y = x^2"}, is the line's: it was left out (macOS, 2026-12-27).
+  if (nested && lines.length === 1 && !lines[0].label) lines[0].label = [o.label, o.formula, o.title].map((t) => words(t)).find((t) => /=/.test(t)) ?? "";
   // "s(km)" on the only line is the name of the upright axis: it stood beside an axis called y (macOS, 2026-12-27).
   if (lines.length === 1 && /^\s*[^\d\s=(（/]{1,6}\s*[(（/]\s*[^\s=)）]{1,8}\s*[)）]?\s*$/.test(lines[0].label) && axisName(o, "y").bare) { o = { ...o, yname: lines[0].label }; lines[0].label = ""; }
   // The name of an axis on the line as well: "v(m/s)" stood by the graph of a car (macOS, 2026-12-27).

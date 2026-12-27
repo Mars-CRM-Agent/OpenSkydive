@@ -1,6 +1,6 @@
 // Figures whose values the planner gave right and whose form it did not (four live answers, macOS, 2026-12-27).
 import { foreignWorking } from "../src/point/figure-truth.js";
-import { graphFromAxes } from "../src/point/data-items.js";
+import { dataItem, graphFromAxes } from "../src/point/data-items.js";
 import { starOf } from "../src/point/star.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -191,4 +191,12 @@ test("working in English on a page in Chinese goes back", () => {
   assert.equal(foreignWorking([en], page, "用英文写出解题思路"), "");
   assert.equal(foreignWorking([{ type: "text", text: "v = v0 + at = 30 - 10 × 2 = 10 m/s, h = 40 m" }], page, said), "");
   assert.equal(foreignWorking([en, { type: "text", text: "解题思路" }], page, said), "");
+});
+test("the equation given beside a graph's only line stands by the line", () => {
+  const points = [[-2, 4], [-1, 1], [0, 0], [1, 1], [2, 4]], label = (more) => dataItem({ type: "graph", lines: [{ points }], ...more }, 0).item.lines.map((l) => l.label);
+  assert.deepEqual(label({ label: "y = x^2" }), ["y = x^2"]);
+  assert.deepEqual(label({ title: "y = x^2" }), ["y = x^2"]);
+  assert.deepEqual(label({ label: "y = x^2", lines: [{ points, label: "y = x²" }] }), ["y = x²"]);
+  assert.deepEqual(label({ label: "v-t 图" }), [""]);
+  assert.deepEqual(label({ label: "y = x^2", lines: [{ points }, { points: points.map(([x, y]) => [x, -y]) }] }), ["", ""]);
 });
