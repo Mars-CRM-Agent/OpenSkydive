@@ -527,6 +527,7 @@
   <data name="Agent_NoModel" xml:space="preserve"><value>登录即可使用默认模型 Mars-2.0 Flare，新账号赠送免费积分。也可以在“设置 › 模型”中添加自己的模型。</value></data>
   <data name="Agent_NoPlan" xml:space="preserve"><value>你的账户目前没有有效套餐，托管模型已停用。请在“设置 › 账户”中选择套餐，或在“设置 › 模型”中添加模型。</value></data>
   <data name="Agent_NoAgent" xml:space="preserve"><value>没有智能体连接到命令栏。请通过 openskydive antigravity 接入 Antigravity，或在“智能体”菜单中切换为“自动”或“内置规划器”。</value></data>
+  <data name="Agent_HostedOff" xml:space="preserve"><value>托管模型已关闭，本地模型也没有启动。请在“智能体”菜单中选一个 Mars 模型。</value></data>
   <data name="Model_ApiKey" xml:space="preserve"><value>API Key</value></data>
   <data name="Model_ApiKeyPaste" xml:space="preserve"><value>粘贴 Key</value></data>
   <data name="Model_ApiKeySaved" xml:space="preserve"><value>已保存 · 粘贴可替换</value></data>
