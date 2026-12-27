@@ -40,6 +40,20 @@ function oneAxis(all, tracks, line) {
   return all.filter((it) => it !== t && it !== name && !number(it)).map((it) => (it === line ? graph : it));
 }
 
+/** A stroke in places of the picture over its axis of times, and one number written at the height of a corner: its values follow, twice told so in vain by the planner (macOS, 2026-12-27). */
+function overAxis(all, tracks, line) {
+  const pts = pointsOf(line), t = tracks[0], at = list(t.stops).map(valueOf).toSorted((a, b) => a - b), texts = all.filter((it) => ["text", ""].includes(kindOf(it)) && it?.text != null && Number.isFinite(it.y) && it.q == null);
+  if (tracks.length !== 1 || pts.length < 3 || UPRIGHT.test(String(t.dir ?? "")) || pts.some((p, i) => i && p[0] <= pts[i - 1][0]) || at.some((v) => v == null)) return null;
+  const xs = at.length === pts.length - 1 && at[0] > 0 ? [0, ...at] : at, [a, b] = [pts[0][0], pts.at(-1)[0]], foot = Math.max(...pts.map((p) => p[1]));
+  if (xs.length !== pts.length || xs.some((v, i) => Math.abs((v - xs[0]) / (xs.at(-1) - xs[0]) - (pts[i][0] - a) / (b - a)) > 0.05)) return null;
+  const value = (it) => (/^\s*\d+(?:\.\d+)?\s*$/.test(String(it.text)) ? Number(it.text) : null), marks = texts.filter((it) => value(it) > 0 && pts.some((p) => Math.abs(p[1] - it.y) <= 15 && foot - p[1] > 30));
+  const name = texts.find((it) => AXIS.test(String(it.text)) || /^\s*[a-zA-Z]\s*$/.test(String(it.text)));
+  if (marks.length !== 1 || !name) return null;
+  const top = pts.reduce((p, q) => (Math.abs(q[1] - marks[0].y) < Math.abs(p[1] - marks[0].y) ? q : p))[1], unit = value(marks[0]) / (foot - top), said = AXIS.exec(String(name.text)), x = AXIS.exec(String(t.name ?? t.title ?? t.label ?? ""));
+  const graph = { ...line, type: "graph", points: pts.map((p, i) => [xs[i], Math.round((foot - p[1]) * unit * 100) / 100]), yname: said?.[1] ?? String(name.text).trim(), ...(said && { yunit: said[2] }), ...(x ? { xname: x[1], xunit: x[2] } : t.name && { xname: t.name }) };
+  return all.filter((it) => it !== t && it !== name && it !== marks[0]).map((it) => (it === line ? graph : it));
+}
+
 /** The items with such tracks put into the graph, as its names and units; {type: "span"} in its two uses as a track. */
 export function foldAxes(items) {
   // Two axes given as {name, unit, dir, stops} without a type stood beside each other, the line left out (macOS, 2026-12-27).
@@ -50,7 +64,7 @@ export function foldAxes(items) {
   const home = graphs.length === 1 ? graphs[0] : !graphs.length && strokes.length === 1 ? strokes[0] : null;
   if (!home) return all;
   const of = new Map(tracks.map((t) => [t, axisOf(t, pointsOf(home))]).filter(([, k]) => k)), sides = [...of.values()];
-  const lone = home === strokes[0] ? oneAxis(all, tracks, home) : null;
+  const lone = home === strokes[0] ? oneAxis(all, tracks, home) ?? overAxis(all, tracks, home) : null;
   if (lone) return lone;
   // A stroke is a graph only with both of its axes beside it.
   if (!of.size || new Set(sides).size !== sides.length || (home === strokes[0] && sides.length < 2)) return all;

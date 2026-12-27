@@ -27,7 +27,7 @@ export function strayItems(items, words) {
   const worked = items.some((it) => isText(it) && String(it.text).split(/\n|\\n/).length > 2);
   return items.map((it) => (isText(it) && /\n|\\n/.test(it.text) ? { ...it, text: String(it.text).replace(COLOUR, "") } : it)).filter((it) => {
     // "(As the figure shows)" by itself on the question, and a line under the answer area's own name.
-    if (data && isText(it) && /^\s*[(（]?\s*[见見如][左右上下]?[侧側]?[图圖](?:所示)?\s*[)）]?[。.]?\s*$/.test(it.text)) return false;
+    if ((data || worked) && isText(it) && /^\s*[(（]?\s*[见見如][左右上下]?[侧側]?(?:示意|受力|函[数數])?[图圖](?:所示)?\s*[)）]?[。.]?\s*$/.test(it.text)) return false;
     // The area's printed name written once more beside the working stood over its frame (macOS, 2026-12-27).
     if (worked && isText(it) && it.q == null && AREA.test(it.text)) return false;
     if (data && it?.type === "underline" && AREA.test(String(it.text ?? ""))) return false;

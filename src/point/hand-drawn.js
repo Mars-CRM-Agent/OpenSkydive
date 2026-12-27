@@ -153,7 +153,7 @@ export function trackFromHand(items) {
 }
 
 // Arrows from one spot whose ends the planner left out; the way a force points is in its name.
-const endless = (items) => { const a = items.filter((it) => it?.type === "arrow" && it.on !== "axes" && !it.text && pair(it.from) && !pair(it.to) && !fin(it.x)); return a.filter((it) => a.some((o) => o !== it && Math.hypot(o.from[0] - it.from[0], o.from[1] - it.from[1]) <= 6)); };
+const endless = (items) => { const spots = items.filter((it) => it?.type === "arrow" && it.on !== "axes" && !it.text && pair(it.from) && pair(it.to) && it.to[0] - it.from[0] === 70 && it.from[1] - it.to[1] === 70); if (spots.length > 2) return spots; /* the tail tidy-items.js gives an arrow of one spot: four forces all pointed up and to the right (macOS, Windows, 2026-12-27) */ const a = items.filter((it) => it?.type === "arrow" && it.on !== "axes" && !it.text && pair(it.from) && !pair(it.to) && !fin(it.x)); return a.filter((it) => a.some((o) => o !== it && Math.hypot(o.from[0] - it.from[0], o.from[1] - it.from[1]) <= 6)); };
 const WAYS = [[/^(?:F?_?\{?N|支|浮)/, [0, -1]], [/^(?:f|F_?\{?f|摩|滑|阻)/, [-1, 0]], [/^(?:G|mg|重)/, [0, 1]], [/^(?:F|T|拉|推|牵|牽)/, [1, 0]]];
 const way = (it) => WAYS.find(([re]) => re.test(String(it.label ?? "").trim()))?.[1];
 
@@ -175,7 +175,7 @@ function upright(items) {
 /** Plain lines from one spot in a figure of forces are its arrows: they had no heads (macOS, 2026-12-27). again: it went back once, so ends left out are drawn by name. */
 export function forceArrows(items, said = "", { again = false } = {}) {
   if (Array.isArray(items)) items = upright(items);
-  const open = again && Array.isArray(items) ? endless(items) : [];
+  const open = (again && Array.isArray(items) ? endless(items) : []).filter((it) => !pair(it.to));
   if (open.length && open.every(way)) return items.map((it) => (open.includes(it) ? { ...it, to: it.from.map((v, i) => v + way(it)[i] * 60) } : it));
   if (!Array.isArray(items) || !/受力|力的|\bforces?\b/i.test(said) || items.some((it) => it?.type === "arrow")) return items;
   const lines = items.map(seg).filter(Boolean), same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 6, from = lines.flatMap((s) => [s.a, s.b]).find((p) => lines.filter((s) => same(s.a, p) || same(s.b, p)).length >= 3);

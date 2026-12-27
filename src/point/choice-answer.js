@@ -35,7 +35,7 @@ const holds = (line, body) => { const i = body ? line.lastIndexOf(body) : -1; re
 // The choice the working ends with: "故选 B", or "答案是 25 m" when one choice says that.
 function concluded(items, choices) {
   for (const it of working(items)) for (const l of linesOf(it).slice(-3).reverse()) {
-    const said = /(?:故选|所以选|应选|正确选项[是为：:]*|答案[是为：:]*|答[：:]|answer(?:\s+is)?[:\s]*)\s*[(（]?([A-H])(?![a-z\d])/i.exec(l);
+    const said = /(?:^\s*(?:\d+\s*[.．、]\s*)?选|故选|所以选|应选|正确选项[是为：:]*|答案[是为：:]*|答[：:]|answer(?:\s+is)?[:\s]*)\s*[(（]?([A-H])(?![a-z\d])/i.exec(l);
     if (said) return only(choices.filter((c) => c.ch === said[1]));
     if (/答|故|所以|因此|answer|therefore/i.test(l)) { const c = only(choices.filter((q) => holds(same(l), q.body))); if (c) return c; }
   }
@@ -47,6 +47,7 @@ function concluded(items, choices) {
 const LINED = /下划线|下劃線|划线|劃線|underline/i; // the user asked for a line
 function underBrackets(it, lines, grid, fromX, fromY) {
   if (it?.type !== "underline" || it.text || it.label || it.on === "axes") return false;
+  if (it.dashed) return true; // a blank drawn for the answer, beside a choice (macOS, 2026-12-27)
   const [x, y] = Array.isArray(it.from) && Array.isArray(it.to) ? [(it.from[0] + it.to[0]) / 2, it.from[1]] : [it.x, it.y];
   if (!fin(x) || !fin(y)) return false;
   const px = fromX(x), py = fromY(y), { ob, gb } = bracketSpot(lines, grid, px, py, 90), at = ob ?? gb;

@@ -7,6 +7,9 @@ import { figureFault, gravityFault } from "../src/point/figure-truth.js";
 import { drawnByHand, forceArrows } from "../src/point/hand-drawn.js";
 import { mathText } from "../src/point/mathtext.js";
 import { markScreen } from "../src/point/mark.js";
+import { markGap } from "../src/point/mark-run.js";
+import { markState } from "../src/point/mark-state.js";
+import { strayItems } from "../src/point/stray-items.js";
 import { tidyItems } from "../src/point/tidy-items.js";
 import { foldAxes, foldWays } from "../src/point/fold-axes.js";
 
@@ -110,4 +113,28 @@ test("dots under each other named by their times go back twice: their places are
   const dot = (y, label) => ({ type: "point", x: 607, y, label }), items = [dot(300, "t=3s, v=0"), dot(450, "t=2s, v=10m/s"), dot(600, "t=1s, v=20m/s"), { type: "line", from: [607, 300], to: [607, 450] }];
   for (const back of [false, true]) assert.match(drawnByHand(items, { back }), /places along a path are one item of their values/);
   assert.equal(drawnByHand(items.slice(0, 2), { back: true }), "");
+});
+
+test("a line in places of the picture over its axis of times is the graph of its values", () => {
+  const items = [{ name: "t (s)", type: "track", stops: [{ at: 0.5, label: "0.5" }, { at: 4.5, label: "4.5" }] }, { type: "polyline", points: [[405, 370], [459, 370], [895, 570]] }, { x: 405, y: 350, text: "v(m/s)" }, { x: 385, y: 370, text: "20" }, { type: "text", text: "a\nb\nc" }];
+  const out = foldAxes(items);
+  assert.equal(out.length, 2);
+  assert.deepEqual(out[0].points, [[0, 20], [0.5, 20], [4.5, 0]]);
+  assert.deepEqual([out[0].type, out[0].xname, out[0].xunit, out[0].yname, out[0].yunit], ["graph", "t", "s", "v", "m/s"]);
+  assert.equal(foldAxes(items.filter((it) => it.text !== "20")).some((it) => it.type === "graph"), false);
+  assert.equal(foldAxes(items.with(1, { type: "polyline", points: [[405, 370], [700, 370], [895, 570]] })).some((it) => it.type === "graph"), false);
+});
+
+test("arrows given by one spot each go back, and a pointer to the figure is no answer", () => {
+  const spots = [[625, 487], [625, 667], [715, 577]].map(([x, y]) => tidyItems({ items: [{ type: "arrow", x, y }] }).items[0]);
+  assert.match(drawnByHand(spots), /an arrow needs both its ends/);
+  assert.equal(drawnByHand(spots.slice(0, 1)), "");
+  const work = { type: "text", text: "a\nb\nc" };
+  assert.deepEqual(strayItems([{ type: "text", text: "(见右侧示意图)", x: 8, y: 9 }, work], null), [work]);
+});
+
+test("a figure still missing after two refusals does not count as done", () => {
+  const run = { said: ["讲一下这道题，写出解题思路，并画出图像。"], saidMessages: () => [{ role: "user", content: "讲一下这道题，写出解题思路，并画出图像。" }] };
+  Object.assign(markState(run), { board: true, drawn: 1, strokes: 3, texts: 2, last: { drawn: true, texts: 2, left: ["the figure asked for is missing or has no values: say in your reply that it is not finished"] } });
+  assert.match(String(markGap(run, "已画出图像")), /figure asked for is missing/);
 });
