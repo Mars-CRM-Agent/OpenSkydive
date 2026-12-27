@@ -9,6 +9,7 @@ mod appname;
 mod axfmt;
 mod binding;
 mod cover;
+mod elevated;
 mod error;
 mod instance;
 mod lanes;
