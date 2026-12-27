@@ -171,7 +171,7 @@ sealed class GlassDrag
         if (released) Finish();
     }
 
-    static bool ButtonDown() => GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) != 0 ? VK_RBUTTON : VK_LBUTTON) < 0;
+    internal static bool ButtonDown() => GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) != 0 ? VK_RBUTTON : VK_LBUTTON) < 0;
 
     nint OnMessage(nint h, uint msg, nint wParam, nint lParam, nuint id, nuint refData)
     {
