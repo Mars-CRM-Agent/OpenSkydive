@@ -50,6 +50,7 @@ final class PointMarks {
 
     /// A take starts. Marking the user asked for in a bare earlier take ("我来标注") carries on, with its batch.
     func begin() {
+        session.begin()
         if session.armed { return }
         batch = nil
         taken = 0
@@ -102,10 +103,11 @@ final class PointMarks {
         circles.finish(after: max(2, min(30, seconds)))
     }
 
-    /// Voice mode ended: marking ends with it.
+    /// Voice mode ended: marking ends with it, and rings still on screen fade.
     func end() {
         session.stop()
         watchClicks(false)
+        overlay.finish()
     }
 
     private func shoot(source: String) {
@@ -126,6 +128,7 @@ final class PointMarks {
             guard let self else { return }
             if self.batch == nil { self.batch = r.batch }
             self.overlay.add(r.n, at: at, words: said)
+            if !self.session.taking, !self.session.armed { self.overlay.finish() } // the take ended first: fade it here
             self.model.pointShot(r.n)
         }
     }
