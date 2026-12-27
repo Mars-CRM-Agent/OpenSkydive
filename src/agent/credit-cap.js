@@ -57,8 +57,8 @@ export function pastCap(cap, calls) {
 }
 
 const TEXT = {
-  "zh-Hans": (cap, spent) => `这个任务已用掉 ${spent} 点额度，达到单次任务上限 ${cap} 点，已先暂停，超出上限的部分不会扣除。回复“继续”会接着做，再给它最多 ${cap} 点额度；也可以把任务拆小一点重新发。`,
-  "zh-Hant": (cap, spent) => `這個任務已用掉 ${spent} 點額度，達到單次任務上限 ${cap} 點，已先暫停，超出上限的部分不會扣除。回覆「繼續」會接著做，再給它最多 ${cap} 點額度；也可以把任務拆小一點重新發。`,
+  "zh-Hans": (cap, spent) => `这个任务已用掉 ${spent} 积分，达到单次任务上限 ${cap} 积分，已先暂停，超出上限的部分不会扣除。回复“继续”会接着做，再给它最多 ${cap} 积分；也可以把任务拆小一点重新发。`,
+  "zh-Hant": (cap, spent) => `這個任務已用掉 ${spent} 點數，達到單次任務上限 ${cap} 點數，已先暫停，超出上限的部分不會扣除。回覆「繼續」會接著做，再給它最多 ${cap} 點數；也可以把任務拆小一點重新發。`,
   en: (cap, spent) => `Paused: this task has used ${spent} credits, its limit of ${cap} credits per task. Nothing past the limit is charged. Reply "continue" to go on with up to ${cap} more credits, or send a smaller task.`,
 };
 
@@ -72,8 +72,8 @@ export function capText(run, cap, spent, text = TEXT) {
 // token counts cost at Live's rates. The run pauses before the next generation when the spend reached the cap or one
 // more generation like the last would pass it, so it stops below the cap and there is nothing to refund.
 const LIVE_TEXT = {
-  "zh-Hans": (cap, spent) => `这个任务已用掉约 ${spent} 点额度，再做一步就会超过单次任务上限 ${cap} 点，已先暂停。回复“继续”会接着做，再给它最多 ${cap} 点额度；也可以把任务拆小一点重新发。`,
-  "zh-Hant": (cap, spent) => `這個任務已用掉約 ${spent} 點額度，再做一步就會超過單次任務上限 ${cap} 點，已先暫停。回覆「繼續」會接著做，再給它最多 ${cap} 點額度；也可以把任務拆小一點重新發。`,
+  "zh-Hans": (cap, spent) => `这个任务已用掉约 ${spent} 积分，再做一步就会超过单次任务上限 ${cap} 积分，已先暂停。回复“继续”会接着做，再给它最多 ${cap} 积分；也可以把任务拆小一点重新发。`,
+  "zh-Hant": (cap, spent) => `這個任務已用掉約 ${spent} 點數，再做一步就會超過單次任務上限 ${cap} 點數，已先暫停。回覆「繼續」會接著做，再給它最多 ${cap} 點數；也可以把任務拆小一點重新發。`,
   en: (cap, spent) => `Paused: this task has used about ${spent} credits, and one more step would pass its limit of ${cap} credits per task. Reply "continue" to go on with up to ${cap} more credits, or send a smaller task.`,
 };
 

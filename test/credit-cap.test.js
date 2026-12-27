@@ -59,8 +59,8 @@ test("pastCap names every call from the one that first passes the cap", () => {
 });
 
 test("the pause text follows the user's language and never shows more than the cap", () => {
-  assert.match(capText({ instruction: "帮我在网页上订机票" }, 100, 104.4), /已用掉 100 点额度，达到单次任务上限 100 点.*不会扣除.*继续/);
-  assert.match(capText({ instruction: "幫我訂機票" }, 100, 80), /單次任務上限 100 點/);
+  assert.match(capText({ instruction: "帮我在网页上订机票" }, 100, 104.4), /已用掉 100 积分，达到单次任务上限 100 积分.*不会扣除.*继续.*最多 100 积分；/);
+  assert.match(capText({ instruction: "幫我訂機票" }, 100, 80), /已用掉 80 點數，達到單次任務上限 100 點數.*最多 100 點數；/);
   assert.match(capText({ instruction: "book a flight" }, 100, 99), /used 99 credits, its limit of 100 credits per task\. Nothing past the limit is charged\. Reply "continue"/);
 });
 
@@ -133,5 +133,5 @@ test("Mars-Live: the run pauses before a generation that would pass the cap, in 
   const r = await run.start();
   assert.equal(r.code, "credit_cap");
   assert.equal(n, 3, "90 spent; a fourth generation like the last would pass 100");
-  assert.match(r.text, /约 90 点额度.*上限 100 点/);
+  assert.match(r.text, /^这个任务已用掉约 90 积分，再做一步就会超过单次任务上限 100 积分，已先暂停。回复“继续”会接着做，再给它最多 100 积分；/);
 });
