@@ -24,7 +24,6 @@ sealed partial class MagnifierSource : IDisposable
     struct WNDCLASSEX { public int cbSize; public uint style; public nint lpfnWndProc; public int cls, wnd; public nint hInstance, hIcon, hCursor, hbrBackground; public string? menu; public string className; public nint hIconSm; }
     delegate nint WndProc(nint h, uint m, nint w, nint l);
 
-    [DllImport("Magnification.dll")] static extern bool MagInitialize();
     [DllImport("Magnification.dll")] static extern bool MagSetWindowSource(nint hwnd, RECT rect);
     [DllImport("Magnification.dll")] static extern bool MagSetWindowFilterList(nint hwnd, uint mode, int count, nint[] list);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern ushort RegisterClassEx(ref WNDCLASSEX wc);
@@ -84,7 +83,9 @@ sealed partial class MagnifierSource : IDisposable
     public static bool TryInitialize()
     {
         if (ready) return true;
-        if (!MagInitialize()) return false;
+        // The Magnification API starts on the thread that owns the magnifier windows.
+        if (MagnifierThread.Dedicated is { HasThreadAccess: false } mags) return MagnifierThread.Invoke(mags, TryInitialize);
+        if (!MagnifierThread.EnsureMagnification()) return false;
         var wc = new WNDCLASSEX
         {
             cbSize = Marshal.SizeOf<WNDCLASSEX>(), lpfnWndProc = Marshal.GetFunctionPointerForDelegate(hostProc),
@@ -101,7 +102,6 @@ sealed partial class MagnifierSource : IDisposable
         this.device = device;
         this.ui = ui;
         queue = MagnifierThread.QueueFor(ui);
-        MagnifierThread.EnsureMagnification();
         this.onFailed = onFailed;
         // Layered, click-through, no taskbar button, alpha 1/255 (invisible on screen; WGC still captures full opacity).
         host = CreateWindowEx(0x00080000 | 0x00000020 | 0x00000080 | 0x08000000, HostClass, "OpenSkydive Glass Backdrop",

@@ -36,3 +36,10 @@ test("callbacks into the window and surface resizes go back to the window's thre
   assert.match(frame, /ui\.TryEnqueue\(\(\) => ResizeSurface\(w, h\)\)/);
   assert.match(frame, /ui\.TryEnqueue\(\(\) =>\s*\{\s*if \(disposed\) return;[\s\S]*target\.FirstFrame\?\.Invoke\(\);/);
 });
+
+test("the Magnification API starts on the magnifier's thread, the one that owns its windows", () => {
+  const init = between(src, "public static bool TryInitialize()", "\n    }\n");
+  assert.match(init, /MagnifierThread\.Dedicated is \{ HasThreadAccess: false \} mags\) return MagnifierThread\.Invoke\(mags, TryInitialize\);/);
+  assert.ok(init.indexOf("MagnifierThread.Invoke(") < init.indexOf("EnsureMagnification()"), "hop first, then initialise");
+  assert.doesNotMatch(src, /static extern bool MagInitialize\(\)/, "no second MagInitialize on another thread");
+});

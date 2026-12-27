@@ -19,13 +19,19 @@ static class MagnifierThread
     [ThreadStatic] static bool magReady;
 
     /// <summary>The queue magnifier work runs on: the dedicated thread, or <paramref name="ui"/> when it is off.</summary>
-    public static DispatcherQueue QueueFor(DispatcherQueue ui)
+    public static DispatcherQueue QueueFor(DispatcherQueue ui) => Dedicated ?? ui;
+
+    /// <summary>The dedicated thread's queue, started on first use; null when <see cref="Enabled"/> is false.</summary>
+    public static DispatcherQueue? Dedicated
     {
-        if (!Enabled) return ui;
-        lock (gate)
+        get
         {
-            controller ??= DispatcherQueueController.CreateOnDedicatedThread();
-            return controller.DispatcherQueue;
+            if (!Enabled) return null;
+            lock (gate)
+            {
+                controller ??= DispatcherQueueController.CreateOnDedicatedThread();
+                return controller.DispatcherQueue;
+            }
         }
     }
 
@@ -55,10 +61,13 @@ static class MagnifierThread
         else queue.TryEnqueue(() => work());
     }
 
-    /// <summary>Initialises the Magnification API on the calling thread, which then creates magnifier windows.</summary>
-    public static void EnsureMagnification()
+    /// <summary>
+    /// Initialises the Magnification API on the calling thread, the one that creates the magnifier windows. Called
+    /// first on the bar's thread, MagSetColorEffect from this thread failed and the feed heartbeat went off (ROG b19).
+    /// </summary>
+    public static bool EnsureMagnification()
     {
-        if (magReady) return;
-        magReady = MagInitialize();
+        if (!magReady) magReady = MagInitialize();
+        return magReady;
     }
 }
