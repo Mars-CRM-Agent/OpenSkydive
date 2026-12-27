@@ -58,7 +58,7 @@ test("a yes on its own is agreed to, also after an addition more than 3 s before
   for (const mars of [true, false]) {
     assert.equal(await result([yes], { mars }), "agreed by voice");
     assert.equal(await result([{ say: 1200, text: "再加一块蛋糕。" }, gap(4000), yes], { mars }), "agreed by voice");
-    assert.equal(await result([{ say: 700, text: "我同意。" }], { mars }), "agreed by voice", "said in one go");
+    assert.equal(await result([{ say: 600, text: "我同意。" }], { mars }), "agreed by voice", "said in one go");
   }
 });
 
@@ -130,4 +130,18 @@ test("a refusal in a later dictation undoes a yes judged with it", () => {
   const judge = (l) => judgeYes({ text: "同意", kind: "payment", log: l, sounds: null, question: { text: INFO.text, playedFrom: null, askedAt: 1 } }).verdict;
   assert.equal(judge(log), "no");
   assert.equal(judge({ ...log, bursts: [log.bursts[0], b(3000, 3800, "")] }), "blocked");
+});
+
+test("a yes whose sound is longer than its words is no yes", async () => {
+  // "不同意" said fast, or "不" run into "同意", is one stretch the recognizer can hear as "同意".
+  for (const mars of [true, false]) {
+    assert.equal(await result([{ say: 600, text: "同意。" }], { mars }), "open", "0.6 s for two syllables");
+    assert.equal(await result([{ say: 800, text: "我同意。" }], { mars }), "open", "0.8 s for three");
+    assert.equal(await result([{ say: 400, text: "同意。" }], { mars }), "agreed by voice");
+  }
+  const now = 50_000, judge = (sounds, text = "同意") => judgeYes({ text, kind: "payment", log: null, sounds: appSounds(sounds, now), question: { text: INFO.text, playedFrom: null, askedAt: 1 } }).verdict;
+  assert.equal(judge([[2500, 2000]]), "alone", "an app's 0.5 s: 0.4 s and a buffer");
+  assert.equal(judge([[2600, 2000]]), "blocked");
+  assert.equal(judge([[2600, 2000]], "我同意"), "alone");
+  assert.equal(judge([[2600, 2400], [2350, 2000]]), "blocked", "joined across a gap too short to be a pause");
 });

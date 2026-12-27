@@ -32,6 +32,9 @@ longer sentence, two people talking or the echo of the question, is ignored and 
   speech less than 3 s before it, it is no answer (`src/consent/alone.js`). This goes by when things were said, not by
   when their text came. Speech that came back empty or failed counts as speech; speech still being transcribed is
   waited for. The question's own echo is not other speech. Without a record of the sound, a yes does not count.
+- A yes must also sound like its words: a stretch of sound longer than 0.24 s per syllable heard ("同意": 0.48 s, plus
+  0.1 s for the apps' coarser measure) is no yes. "不同意" said fast, or "不" run into "同意" without a pause, is one
+  stretch the recognizer can hear as "同意"; it is longer than the "同意" heard.
 - When a yes did not count, the question stays open: say it again on its own after 3 s, or click.
 
 The record of the sound is `src/voice/speech-log.js` for the audio the service hears. For the speech engines inside the
