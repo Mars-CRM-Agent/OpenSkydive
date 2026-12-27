@@ -35,6 +35,13 @@ pub fn no_picture(image: &str, title: &str, minimized: bool, size: (i32, i32), d
     (displays != 1).then_some("it is not on one display")
 }
 
+/// The rect (left, top, right, bottom) without its outer 16 px, to ask which displays a window is on: a maximized window
+/// may reach a few pixels past its display, and is still on that one.
+pub fn inner(r: (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
+    let (dx, dy) = (((r.2 - r.0 - 1) / 2).clamp(0, 16), ((r.3 - r.1 - 1) / 2).clamp(0, 16));
+    (r.0 + dx, r.1 + dy, r.2 - dx, r.3 - dy)
+}
+
 /// Whether a capture has the size of the window it is meant to show: its frame bounds, or the window rect around them
 /// (with the invisible resize border). Rounding may move an edge by a pixel or two.
 pub fn is_its_size(picture: (i32, i32), frame: (i32, i32), window: (i32, i32)) -> bool {
@@ -75,6 +82,16 @@ mod tests {
     fn a_window_across_two_displays_or_on_none_is_not() {
         assert_eq!(no_picture("regedit.exe", "", false, SIZE, 2), Some("it is not on one display"));
         assert_eq!(no_picture("regedit.exe", "", false, SIZE, 0), Some("it is not on one display"));
+    }
+
+    #[test]
+    fn a_maximized_window_stays_on_its_own_display() {
+        // Its resize border (8 px at 100 %, 12 px at 150 %) reaches past a 1920 x 1080 display; one half across does not.
+        assert_eq!(inner((-8, -8, 1928, 1048)), (8, 8, 1912, 1032));
+        assert_eq!(inner((-12, -12, 1932, 1052)), (4, 4, 1916, 1036));
+        assert!(inner((960, 0, 2880, 1080)).2 > 1920);
+        let tiny = inner((10, 10, 12, 11));
+        assert!(tiny.2 > tiny.0 && tiny.3 > tiny.1, "{tiny:?}");
     }
 
     #[test]
