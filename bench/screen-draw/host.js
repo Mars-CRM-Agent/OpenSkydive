@@ -4,6 +4,7 @@
 // test Macs, 2026-12-23), screencapture for stills. Windows: PowerShell, ffmpeg gdigrab + h264_nvenc (ddagrab shows
 // the WinUI bar black on the ROG, 2026-12-21; FFMPEG names the binary), run in the signed-in desktop session.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { macArgs, quietEnv } from "../quiet.js"; // the test copy speaks into a file, not the room
 
 const sh = (cmd, args) => { try { return execFileSync(cmd, args, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return ""; } };
 const ps = (script) => sh("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]);
@@ -28,8 +29,9 @@ const mac = {
       "-pixel_format", "nv12", "-i", `${screen}:none`, "-t", "150", "-c:v", "hevc_videotoolbox", "-b:v", "12M", "-tag:v", "hvc1", file], { stdio: ["pipe", "ignore", "inherit"] }), file);
   },
   shoot: (file) => sh("screencapture", ["-x", "-m", file]),
-  launch({ app, port, clip }) {
-    execFileSync("open", ["-n", "-g", "--env", `OPENSKYDIVE_PORT=${port}`, "--env", `OPENSKYDIVE_VOICE_FILE=${clip}`, app, "--args", "--voice", "-speechEngine", "mars"]);
+  launch({ app, port, clip, speechWav }) {
+    const env = { OPENSKYDIVE_PORT: String(port), OPENSKYDIVE_VOICE_FILE: clip, ...quietEnv(speechWav) };
+    execFileSync("open", ["-n", "-g", ...Object.entries(env).flatMap(([k, v]) => ["--env", `${k}=${v}`]), app, "--args", "--voice", "-speechEngine", "mars", ...macArgs()]);
     return () => {
       for (const pid of sh("pgrep", ["-f", `${app}/Contents/MacOS/OpenSkydive`]).split("\n").filter(Boolean)) {
         if (sh("ps", ["-o", "command=", "-p", pid]).includes("--voice")) sh("kill", [pid]);
@@ -47,9 +49,9 @@ $p = 0; [void][W.F]::GetWindowThreadProcessId([W.F]::GetForegroundWindow(), [ref
   recorder: (file) => stopper(spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab", "-framerate", "15", "-draw_mouse", "1", "-i", "desktop",
     "-t", "150", "-c:v", "h264_nvenc", "-preset", "p5", "-rc", "constqp", "-qp", "22", "-pix_fmt", "yuv420p", file], { stdio: ["pipe", "ignore", "inherit"] }), file),
   shoot: (file) => sh(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab", "-i", "desktop", "-frames:v", "1", file]),
-  launch({ app, port, clip, stateDir }) {
+  launch({ app, port, clip, stateDir }) { // its voice goes to VB-Cable (quiet.js); the service log keeps the words
     const p = spawn(app, ["--allow-multiple", "--show", "voice"], {
-      detached: true, stdio: "ignore", env: { ...process.env, OPENSKYDIVE_PORT: String(port), OPENSKYDIVE_VOICE_FILE: clip, OPENSKYDIVE_LOG_DIR: stateDir },
+      detached: true, stdio: "ignore", env: { ...process.env, OPENSKYDIVE_PORT: String(port), OPENSKYDIVE_VOICE_FILE: clip, OPENSKYDIVE_LOG_DIR: stateDir, ...quietEnv() },
     });
     p.unref();
     return () => sh("taskkill", ["/PID", String(p.pid), "/T", "/F"]);

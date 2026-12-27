@@ -14,13 +14,15 @@ const run = (file, args, timeout = 15000) => new Promise((ok, fail) =>
 // The front window (front-to-back order, layer 0, not ours) and its display; the pointer's display without one.
 const WHERE = `ObjC.import('AppKit'); ObjC.import('CoreGraphics');
 function run(argv) {
-  const skip = JSON.parse(argv[0]);
+  const skip = JSON.parse(argv[0]), at = JSON.parse(argv[1] || "null");
   const screens = ObjC.unwrap($.NSScreen.screens);
   const mainH = screens[0].frame.size.height;
   const all = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0))) || [];
-  const w = all.find((w) => w.kCGWindowLayer === 0 && !skip.includes(w.kCGWindowOwnerName) && w.kCGWindowBounds.Width > 120 && w.kCGWindowBounds.Height > 120 && (w.kCGWindowAlpha ?? 1) > 0.1);
+  const fits = (b) => !at || (Math.abs(b.X - at.x) < 4 && Math.abs(b.Y - at.y) < 4 && Math.abs(b.Width - at.width) < 4 && Math.abs(b.Height - at.height) < 4);
+  const w = all.find((w) => fits(w.kCGWindowBounds) && w.kCGWindowLayer === 0 && !skip.includes(w.kCGWindowOwnerName) && w.kCGWindowBounds.Width > 120 && w.kCGWindowBounds.Height > 120 && (w.kCGWindowAlpha ?? 1) > 0.1);
   let x, y;
   if (w) { x = w.kCGWindowBounds.X + w.kCGWindowBounds.Width / 2; y = w.kCGWindowBounds.Y + w.kCGWindowBounds.Height / 2; }
+  else if (at) { x = at.x + at.width / 2; y = at.y + at.height / 2; }
   else { const l = $.NSEvent.mouseLocation; x = l.x; y = mainH - l.y; }
   let pick = screens[0];
   for (const s of screens) {
@@ -34,9 +36,10 @@ function run(argv) {
   });
 }`;
 
-/** {display, dpi: 1, window, png}: png is the display at `width` pixels wide (PNG). */
-export async function lookDarwin({ width = 1600, skip = ["OpenSkydive", "OpenSkydiveNative", "Window Server", "Dock"] } = {}) {
-  const where = JSON.parse(await jxa(WHERE, [JSON.stringify(skip)], { timeout: 8000 }));
+/** {display, dpi: 1, window, png}: png is the display at `width` pixels wide (PNG). frame: look at the window with this
+ * screen rectangle, on its display (window null when no window on screen has it). */
+export async function lookDarwin({ width = 1600, frame = null, skip = ["OpenSkydive", "OpenSkydiveNative", "Window Server", "Dock"] } = {}) {
+  const where = JSON.parse(await jxa(WHERE, [JSON.stringify(skip), JSON.stringify(frame)], { timeout: 8000 }));
   const d = where.display, dir = mkdtempSync(join(tmpdir(), "osd-look-"));
   try {
     const raw = join(dir, "raw.png"), out = join(dir, "look.png");

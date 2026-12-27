@@ -78,3 +78,27 @@ export const wrapUp = (why) => ({
     `say what you have done so far, what is left, and what blocked you if anything did. ` +
     `The user can reply "continue" to resume.`,
 });
+
+// The budget ran out: one more request, without acting, for a progress report the user can
+// continue from. Returns the result, or null when a steer arrived meanwhile.
+export async function pauseRun(run, budget) {
+  const why = budget.reason();
+  run.status("planning", "wrapping up");
+  run.ctl = new AbortController();
+  const signal = run.ctl.signal;
+  let text = "";
+  try {
+    const r = await run.brain.turn({
+      messages: [...run.view(), wrapUp(why)], tools: run.tools(), toolChoice: "none", signal,
+      onText: (delta) => run.emit({ type: "text", delta }), onToolCall: () => {},
+    });
+    run.stats.turns++;
+    run.stats.model_ms += r.ms ?? 0;
+    text = (r.text ?? "").trim();
+  } catch (e) {
+    if (!signal.aborted) run.rt.log?.(`agent: wrap-up failed: ${e.message}`);
+  }
+  if (run.stopped) return run.finish(false, "Stopped.", "stopped");
+  if (run.inbox.length) return null;
+  return run.finish(false, text || `Paused: ${why}. Reply "continue" to resume.`, "error", `paused: ${why}`);
+}

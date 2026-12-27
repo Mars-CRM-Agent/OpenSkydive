@@ -4,7 +4,9 @@
 // 2026-12-23). A figure is therefore found among the items (polygons and arcs, with the points, lines and short
 // labels that sit on them) and its coordinates are rescaled about its centre so that one item unit is the same
 // length across and down: the smaller of the two scales, so the figure shrinks as a whole into the room the planner
-// gave it instead of being squeezed one way. Items on axes need nothing: axes use one unit both ways.
+// gave it instead of being squeezed one way. Items on axes need nothing: axes use one unit both ways. A graph drawn by
+// place (axes or two crossing strokes with a line on them) keeps its places: only its line and numbers were rescaled, and
+// left the axes they belong to (macOS, 2026-12-26).
 
 const fin = Number.isFinite;
 const pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
@@ -21,9 +23,11 @@ export function figurePoints(it) {
     case "arc": case "angle":
       return at ? [at, ...[it.from, it.to].filter(pair), ...(r && !pair(it.from) ? [[at[0] - r, at[1] - r], [at[0] + r, at[1] + r]] : [])] : null;
     case "point": return at ? [at] : null;
-    case "line": case "polyline":
+    case "arrow": case "line": case "polyline":
+      if (it.type === "arrow" && (it.text || it.snapped)) return null; // an arrow to printed words is no part of a figure
       return (it.type === "polyline" ? (Array.isArray(it.points) ? it.points : []) : [it.from, it.to]).filter(pair);
     case "circle": return at && !it.text && r ? [[at[0] - r, at[1] - r], [at[0] + r, at[1] + r]] : null;
+    case "axes": return at ? [at] : null;
     case "text": case undefined: return at && short(it) ? [at] : null;
     default: return null;
   }
@@ -52,6 +56,7 @@ export function figuresOf(items) {
     const pts = figurePoints(it);
     if (pts?.length) groups.push({ items: new Set([i]), box: boxOf(pts) });
   });
+  for (const i of stems(items)) groups.push({ items: new Set([i]), box: boxOf(figurePoints(items[i])) });
   for (let merged = true; merged;) {
     merged = false;
     for (let a = 0; a < groups.length && !merged; a++) for (let b = a + 1; b < groups.length && !merged; b++) {
@@ -68,6 +73,29 @@ export function figuresOf(items) {
     if (g) g.items.add(i);
   });
   return groups;
+}
+
+// Long strokes that are the stem of a drawing made of strokes and points only (a falling ball's path with its marks): two
+// or more other strokes or points stand by it. Known as no figure, its arrow was cut short where the working came near and
+// a point was left alone above it (macOS, 2026-12-26).
+const LONG = 100, BY = 40;
+function stems(items) {
+  const strokes = items.map((it, i) => ({ i, it, pts: ["line", "arrow", "point"].includes(it?.type) && !it.text ? figurePoints(it) : null })).filter((s) => s.pts?.length);
+  return strokes.filter((s) => {
+    if (s.pts.length !== 2 || Math.hypot(s.pts[1][0] - s.pts[0][0], s.pts[1][1] - s.pts[0][1]) < LONG) return false;
+    const b = boxOf(s.pts), by = { x0: b.x0 - BY, y0: b.y0 - BY, x1: b.x1 + BY, y1: b.y1 + BY };
+    return strokes.filter((o) => o !== s && o.pts.some((p) => inside(p, by))).length >= 2;
+  }).map((s) => s.i);
+}
+
+// Is a figure a graph, or a drawing of strokes and points: places that mean values, not a shape with proportions?
+const closed = (it) => { const p = (it.points ?? []).filter(pair); return it.closed === true || (p.length > 3 && Math.hypot(p[0][0] - p.at(-1)[0], p[0][1] - p.at(-1)[1]) < 1e-6); };
+function plotted(items, f) {
+  const own = [...f.items].map((i) => items[i]), seg = (it) => (["line", "arrow"].includes(it.type) && pair(it.from) && pair(it.to) ? [Math.abs(it.to[0] - it.from[0]), Math.abs(it.to[1] - it.from[1])] : null);
+  if (own.some((it) => it.type === "axes")) return true;
+  if (own.some((it) => ["polygon", "arc", "angle", "circle"].includes(it.type) || (it.type === "polyline" && closed(it)))) return false;
+  const d = own.map(seg).filter(Boolean), crossing = d.some(([x, y]) => x >= LONG && y < 2) && d.some(([x, y]) => y >= LONG && x < 2);
+  return crossing || !own.some((it) => it.type === "polyline" && it.points.filter(pair).length > 3);
 }
 
 // The side vectors of a figure's shapes: polygons, and polylines of three or more sides.
@@ -106,6 +134,7 @@ export function uniformFigures(items, sp) {
   const m = Math.min(sp.nx, sp.ny), fx = m / sp.nx, fy = m / sp.ny;
   const out = items.slice();
   for (const f of figures) {
+    if (plotted(items, f)) continue;
     // A planner that already drew in screen proportions (a hexagon's sides equal only after the grid's stretch, Mac
     // 2026-12-24) keeps them: rescaling would stretch it the other way. Only clear cases: equal one way, not the other.
     const shapes = shapeSides(items, f);

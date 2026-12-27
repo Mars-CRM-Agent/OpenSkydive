@@ -8,7 +8,7 @@ const MAX_APPS = 20;
 
 // Error text -> code, first match wins. Order matters: an abort can mention a timeout.
 const CODES = [
-  ["aborted", /\b(aborted|interrupted|stopped by the user|cancell?ed|steered)\b/i],
+  ["aborted", /\b(aborted|interrupted|stopped by the user|cancell?ed|steered)\b|\b(payment|deletion|post|message) not approved\b/i], // the user said no to a step (consent/)
   ["quota", /\b(402|plan_required|credits_exhausted|credits ran out|no active plan)\b/i],
   ["permission", /\b(accessibility|screen recording|not trusted|ax_trusted|permission|not allowed|denied|not approved|dropped the mouse events)\b|\b(screen-locked|no-desktop)\b/i],
   ["renumbered", /\belement indices may have changed\b/i],
@@ -144,4 +144,16 @@ export function eventRecord({ name, at = Date.now(), from_version = null, ax = n
   const v = typeof from_version === "string" && /^[0-9A-Za-z.+-]{1,32}$/.test(from_version) ? from_version : null;
   return { ...base("event", at, 0, "app", !bad, bad), error_code: bad, name, from_version: name === "update" ? v : null,
     ax: flag(ax), screen: flag(screen), helper: flag(helper) };
+}
+
+// The onboarding first-task step (docs/usage-log.md): the page was shown, the user's own task started, and
+// how it ended. Only the name, time, ok and an error code: never the task's words or what the apps showed.
+// run: for onboarding_own_done, the same {result, message} as runRecord, so ok and the code are the run's own.
+export const ONBOARDING_EVENTS = ["onboarding_own_seen", "onboarding_own_started", "onboarding_own_done"];
+export function onboardingRecord({ name, at = Date.now(), run = null }) {
+  if (!ONBOARDING_EVENTS.includes(name)) throw new Error(`unknown onboarding event ${name}`);
+  const r = name === "onboarding_own_done" ? runRecord({ result: run?.result ?? { ok: false, state: "error" }, message: run?.message, at }) : null;
+  const ok = r ? r.ok : true;
+  return { ...base("event", at, 0, "app", ok, null), error_code: ok ? null : r.error_code, name,
+    from_version: null, ax: null, screen: null, helper: null };
 }

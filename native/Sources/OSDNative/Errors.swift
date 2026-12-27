@@ -8,6 +8,7 @@ public enum NativeError: Error, LocalizedError {
     case invalidArgs(String)
     case unimplemented(String)
     case screenLocked(String)    // locked screen, or this session is not on the console
+    case noPicture(String)       // the window can be read and driven, but not captured as it is now
     case failed(String)
 
     public var errorDescription: String? {
@@ -18,6 +19,7 @@ public enum NativeError: Error, LocalizedError {
         case .invalidArgs(let msg): return "invalid-args: \(msg)"
         case .unimplemented(let msg): return "unimplemented: \(msg)"
         case .screenLocked(let why): return "screen-locked: \(why)"
+        case .noPicture(let why): return "no-picture: \(why)"
         case .failed(let msg): return msg
         }
     }
@@ -31,6 +33,7 @@ public enum NativeError: Error, LocalizedError {
         case .invalidArgs: return "invalid_args"
         case .unimplemented: return "unimplemented"
         case .screenLocked: return "screen_locked"
+        case .noPicture: return "no_picture"
         case .failed: return nil
         }
     }
