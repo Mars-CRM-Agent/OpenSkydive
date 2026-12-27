@@ -1,7 +1,7 @@
 // What is on screen when a run starts, as one line before the user's words: the titled windows
 // on screen, front first. A request such as "Play 2048" means the game the user has open; without
 // this line the planner cannot see it and opens a website in another browser instead. Names and
-// window titles only (no pixels); OpenSkydive's own windows and small panels are left out. macOS.
+// window titles only (no pixels); OpenSkydive's own windows and small panels are left out.
 import { jxa } from "../osa/pool.js";
 import { platform } from "../platform/index.js";
 
@@ -13,14 +13,15 @@ function run() {
     .map((w) => ({ app: w.kCGWindowOwnerName || '', title: w.kCGWindowName || '' })));
 }`;
 
-export async function screenWindows({ client } = {}) {
-  if (platform.name !== "darwin") return [];
+export async function screenWindows({ client, os = platform.name } = {}) {
+  if (os !== "darwin" && os !== "win32") return [];
   if (typeof client?.call === "function") {
     try {
-      const r = await client.call("windows", {}, { timeoutMs: 1500, launch: false });
+      const r = await client.call("windows", {}, { timeoutMs: os === "win32" ? 3000 : 1500, launch: os === "win32" });
       if (Array.isArray(r?.windows)) return r.windows;
-    } catch { /* helper not running or older build: fall back to JXA */ }
+    } catch { /* helper not running or older build: fall back to JXA on macOS */ }
   }
+  if (os !== "darwin") return [];
   try { return JSON.parse(await jxa(JXA, [], { timeout: 3000 })); } catch { return []; }
 }
 
