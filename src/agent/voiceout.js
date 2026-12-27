@@ -205,6 +205,9 @@ export class VoiceOut {
     const since = this.now() - ms;
     return this.voiced.filter((v) => v.at >= since && v.text.trim()).map((v) => v.text.trim());
   }
+
+  /** The same lines with the time each ends ({at, text}; echo-late.js). */
+  linesLately(ms = 15_000) { const since = this.now() - ms; return this.voiced.filter((v) => v.at >= since && v.text.trim()).map((v) => ({ at: v.at, text: v.text })); }
 }
 
 const bare = (s) => String(s ?? "").toLowerCase().replace(/[\p{P}\p{S}\s]+/gu, "");
