@@ -29,6 +29,18 @@ export function placesByName(items) {
   });
 }
 
+/** Why a graph over time goes back where none of the times worked out beside it is a place or a stretch on its axis, or "": braking took "(0 - 20)/(-5) = 4 s" and the line came down in 3 s, from 0.5 to 3.5 (macOS, 2026-12-27). */
+function stretchFault(items) {
+  const graph = items.find((it) => it?.type === "graph" && TIME_NAME.test(String(it.xAxis?.text ?? it.xAxis?.name ?? "")));
+  if (!graph) return "";
+  const text = items.filter((it) => (it?.type ?? "text") === "text" && it?.text != null).map((it) => mathText(String(it.text))).join("\n");
+  // Worked out: the end of a line that has a sum before it, not a time the page gave.
+  const times = [...text.matchAll(/^[^\n]*\d\s*\)?\s*[+/÷×−-]\s*\(?\s*[−-]?\d[^\n]*=\s*(\d+(?:\.\d+)?)\s*(?:s(?![a-z²])|秒)\s*[。.;；,，]?\s*$/gmu)].map((m) => +m[1]);
+  const at = [...new Set(graph.lines.flatMap((l) => l.points.map((p) => p[0])))];
+  if (!times.length || !at.every(Number.isFinite) || times.some((t) => at.some((a) => at.some((b) => near(t, Math.abs(a - b)))))) return "";
+  return `your working has a stretch of ${times[0]} s, and the graph's times are ${at.join(", ")}: no stretch between them is that long. Give each point the time worked out for it. ${AGAIN}`;
+}
+
 /**
  * Why a figure goes back, or "". A graph over time began at 0.5 s, so the stretch before the brakes was missing, and a
  * throw stood at 15 m after 2 s beside working that says 40 m: 15 m is the way between two places (macOS, 2026-12-27).
@@ -37,6 +49,8 @@ export function figureFault(items) {
   if (!Array.isArray(items)) return "";
   const late = items.find((it) => it?.type === "graph" && TIME_NAME.test(String(it.xAxis?.text ?? it.xAxis?.name ?? "")) && Math.min(...it.lines.flatMap((l) => l.points.map((p) => p[0]))) > 0);
   if (late) return `the graph's line begins at ${Math.min(...late.lines.flatMap((l) => l.points.map((p) => p[0])))} on the axis of time: give its points from time 0 on, every stretch of the motion. ${AGAIN}`;
+  const stretch = stretchFault(items);
+  if (stretch) return stretch;
   for (const it of items) {
     const off = namedPlaces(it).find((n) => n.v != null && !near(n.v, Math.abs(n.q.at)));
     if (off) return `the track has "${off.q.label}" at ${off.q.at}: at is the place itself, so its name cannot give ${off.v}. Give each its own stop. ${AGAIN}`;

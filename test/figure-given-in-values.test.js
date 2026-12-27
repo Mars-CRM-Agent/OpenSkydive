@@ -151,3 +151,12 @@ test("a sum with the bars of absolute values works its value out", () => {
   assert.equal(resultMissing([{ type: "text", text: "1. 图像是直线。\n2. x=0, y=-4; y=0, x=2。\n3. 面积：\n|2| * |-4| / 2 = 4。" }], page, said), "");
   assert.match(resultMissing([{ type: "text", text: "1. 图像是直线。\n2. x=0, y=-4。\n3. 算出面积。" }], page, said), /never works it out/);
 });
+
+test("a graph over time whose stretches are not the times worked out goes back", () => {
+  const graph = (end) => ({ type: "graph", xAxis: { text: "t (s)" }, lines: [{ points: [[0, 20], [0.5, 20], [end, 0]] }] });
+  const work = (line) => ({ type: "text", text: "(2) 反应距离：20 m/s * 0.5 s = 10 m\n" + line + "\n总距离 = 10 m + 40 m = 50 m。" });
+  assert.match(figureFault([graph(3.5), work("刹车时间：(v - v0)/a = (0 - 20)/(-5) = 4 s")]), /stretch of 4 s/);
+  assert.equal(figureFault([graph(4.5), work("刹车时间：(v - v0)/a = (0 - 20)/(-5) = 4 s")]), "");
+  assert.equal(figureFault([graph(4.5), work("总时间 = 0.5 + 4 = 4.5 s。")]), "");
+  assert.equal(figureFault([graph(3.5), work("反应时间 0.5 s")]), "");
+});
