@@ -14,7 +14,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Plays `script` into a question that is open: [{say: ms, text}, {quiet: ms}, …]. The dictation covering some words
- * answers with their texts joined (null: it fails), `lag` ms after it stopped. Like the apps, what came back is sent
+ * answers with their texts joined (null: it fails), `lag` ms after it stopped (an array: per dictation). Like the apps, what came back is sent
  * joined once the microphone has been quiet for 2 s. `mars: false`: a local model, which has no dictations here.
  */
 async function play(script, { lag = 1200, mars = true, spoken = false } = {}) {
@@ -26,9 +26,10 @@ async function play(script, { lag = 1200, mars = true, spoken = false } = {}) {
   await wait(1);
   const id = gate.current.id;
   if (spoken) gate.played(id); else { gate.asked(id); now += 1000; }
-  const due = [], got = [], ear = speech.stream();
+  const due = [], got = [], ear = speech.stream(), lagOf = (k) => (Array.isArray(lag) ? lag[k] ?? lag.at(-1) : lag);
+  let dials = 0;
   let said = [], lastSound = 0, began = null, asked = !spoken;
-  const dial = (onMessage, onEnd) => { const b = { send() {}, close() {}, stop() { const words = said; said = []; due.push([now + lag, () => { if (words.includes(null)) return onEnd({ code: "transcription_failed" }); onMessage({ type: "done", text: words.join("") }); onEnd({ code: null }); }]); } }; return b; };
+  const dial = (onMessage, onEnd) => { const k = dials++; const b = { send() {}, close() {}, stop() { const words = said; said = []; due.push([now + lagOf(k), () => { if (words.includes(null)) return onEnd({ code: "transcription_failed" }); onMessage({ type: "done", text: words.join("") }); onEnd({ code: null }); }]); } }; return b; };
   const relay = mars && new MarsRelay(dial, (r) => { if (r.text) { began ??= now; if (r.is_final) got.push(r.text); } }, () => {}, { words: (c) => c, pcm16: () => Buffer.alloc(0), gate: new SpeechGate({ floor: 0.001 }), now: () => now, speech });
   const step = (on) => {
     const chunk = tone(100, on);
@@ -41,7 +42,7 @@ async function play(script, { lag = 1200, mars = true, spoken = false } = {}) {
   };
   for (const s of [...script, { quiet: 6000 }]) {
     if (s.asked) { gate.asked(id); asked = true; continue; }
-    if (s.say) { if (mars) said.push(s.text); else due.push([now + s.say + lag, () => { began ??= now; if (s.text) got.push(s.text); }]); }
+    if (s.say) { if (mars) said.push(s.text); else due.push([now + s.say + lagOf(0), () => { began ??= now; if (s.text) got.push(s.text); }]); }
     for (let t = 0; t < (s.say ?? s.quiet); t += 100) step(!!s.say);
   }
   await wait(120); // a yes that waited for a transcript is looked at again
@@ -115,4 +116,18 @@ test("engines the apps run: the microphone's own stretches decide", () => {
   assert.equal(judge([[2500, 2400], [2350, 2100]]), "alone", "a gap too short to be a pause");
   assert.equal(judge([]), "blocked"); assert.equal(judge(null), "blocked", "an app that does not say");
   assert.equal(judge([[9000, 8500], [2500, 2100]], { wordsAt: now - 8000 }), "blocked", "the words came before the last sound");
+});
+
+test("a yes whose earlier speech is still being transcribed waits for it", async () => {
+  // "我不" comes back 3.5 s late, after the yes was sent: the yes waits, then the two together are a refusal.
+  assert.equal(await result([{ say: 400, text: "我不。" }, gap(900), yes], { lag: [3500, 300] }), "declined");
+  assert.equal(await result([{ say: 400, text: "我。" }, gap(900), yes], { lag: [3500, 300] }), "open");
+});
+
+test("a refusal in a later dictation undoes a yes judged with it", () => {
+  const b = (from, to, text) => ({ from, to, text }), snd = (from, to) => ({ from, to, voiced: to - from, stream: null });
+  const log = { bursts: [b(1000, 1800, "同意。"), b(3000, 3800, "不同意。")], sounds: () => [snd(1100, 1500), snd(3100, 3500)] };
+  const judge = (l) => judgeYes({ text: "同意", kind: "payment", log: l, sounds: null, question: { text: INFO.text, playedFrom: null, askedAt: 1 } }).verdict;
+  assert.equal(judge(log), "no");
+  assert.equal(judge({ ...log, bursts: [log.bursts[0], b(3000, 3800, "")] }), "blocked");
 });
