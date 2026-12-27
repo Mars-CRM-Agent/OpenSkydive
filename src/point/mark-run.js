@@ -101,7 +101,7 @@ export function guardMarks(run) {
   // New words in the same run: once more back for them, and after an answer that stands the count starts again.
   const { steered, settle } = v;
   if (steered) v.steered = () => { asked = false; return steered.call(v); };
-  if (settle) v.settle = (n) => { Object.assign(st, { from: n, unfound: false, drawn: 0, texts: 0, strokes: 0, board: false, last: null, figure: false, working: false }); return settle.call(v, n); };
+  if (settle) v.settle = (n) => { Object.assign(st, { from: n, unfound: null, drawn: 0, texts: 0, strokes: 0, board: false, last: null, figure: false, working: false }); return settle.call(v, n); };
   v.review = async (tools, judge, answer = "", ...rest) => {
     const gap = notDoneClaim(answer, (run.said ?? []).slice(st.from ?? 0)) ? null : markGap(run, answer);
     if (gap && !asked) { asked = true; return { push: `Not finished: ${gap}; then answer. If it cannot be shown, say so plainly.` }; }

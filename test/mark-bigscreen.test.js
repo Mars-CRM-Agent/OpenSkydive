@@ -27,9 +27,9 @@ test("the words are read on the monitor at its own size and come back in the pic
 
 const said = "在屏幕上给旧胶水要先刮干净那句话下面画一条线";
 const printed = [{ text: "先把椅子倒过来放在毯子上，用手检查每一处接口。", tokens: [["先把椅子倒过来放在毯子上，用手检查每一处接口。", 40, 100, 520, 18]] }];
-const page = async (state, items) => {
+const page = async (state, items, lines = printed) => {
   const take = async () => ({ display: { x: 0, y: 0, width: W, height: H }, dpi: 1, window: win, png: blank(W, H, (x, y) => (y >= 100 && y < 118 && x >= 40 && x < 560 && x % 3 ? [30, 30, 30] : [255, 255, 255])) });
-  const { look } = await readLook({ take, ocr: async () => printed }), events = [];
+  const { look } = await readLook({ take, ocr: async () => lines }), events = [];
   const r = await markScreen({ args: { items }, emit: (e) => events.push(e), take, picture: { kind: "look", look }, state });
   return { text: String(r.text ?? r), board: events.findLast((e) => e.board)?.board };
 };
@@ -41,6 +41,16 @@ test("a mark whose named words were not found is drawn at its spot and not done"
   assert.equal(board?.paths?.length > 0, true, "it is drawn");
   assert.match(text, /printed words named were not found on the screen, so it may be in the wrong place/);
   assert.ok(state.last.left.some((n) => /not found/.test(n)), "the run is not done (mark-run.js SERIOUS)");
+});
+
+test("words read late: a mark at a spot goes onto the nearest copy of them and is done", async () => {
+  const state = { refused: 0, fixes: 0, said };
+  assert.match((await page(state, [{ type: "underline", text: "旧胶水要先刮干净" }], [])).text, /was not found as printed/);
+  const copy = (y) => ({ text: "旧胶水要先刮干净，不然新胶水粘不牢。", tokens: [["旧胶水要先刮干净，不然新胶水粘不牢。", 40, y, 360, 18]] });
+  const { text, board } = await page(state, [{ type: "underline", from: [60, 236], to: [300, 236] }], [copy(100), copy(220), copy(340)]);
+  assert.doesNotMatch(text, /not found on the screen/);
+  const ys = board.paths[0].pts.map((p) => p[1]);
+  assert.ok(Math.min(...ys) > 220 && Math.max(...ys) < 260, `under the copy at y 220: ${JSON.stringify(board.paths[0].pts)}`);
 });
 
 test("a mark at a spot is done when no named words went missing", async () => {

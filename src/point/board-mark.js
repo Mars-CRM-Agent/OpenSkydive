@@ -11,7 +11,7 @@ import { blanksOf, fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separa
 import { lineBoxes, placeByQuestion, withoutPrintedStrokes } from "./place-question.js";
 import { placeByCue } from "./place-cue.js";
 import { letterForCircles } from "./snap-bracket.js";
-import { readingOrder, snapItems } from "./snap.js";
+import { findText, readingOrder, snapItems } from "./snap.js";
 import { uniformFigures } from "./figure.js";
 import { clearFigures, clearLabels } from "./labels.js";
 import { windowHolds, withoutWindow } from "./window-trust.js";
@@ -84,11 +84,16 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   args.items = strayItems(keepAnswers(args.items, words, state), words);
   args.items = choiceAnswers(args.items, words, { ...inPicture, said: state?.said, grid: look?.grid });
   args.items = quotedItems(args.items, { said: state?.said, lines: words, win: look?.windowImg, toX: inPicture.toX, toY: inPicture.toY });
+  // Words named earlier in this request and not found then (read too late, 9 s on a busy Mac): a mark at a spot only now goes
+  // onto the copy of them nearest that spot, once they are read (macOS, 2026-12-28).
+  const named = state?.unfound?.length && words?.length ? state.unfound.find((t) => findText(words, t).length) : null;
+  if (named) args.items = args.items.map((it) => (ROUGH.includes(it?.type) && !it.text && it.on !== "axes" ? { ...it, text: named } : it));
   const marks = snapMarks(args.items, words, { ...inPicture, kind: kindOf(args.shape) });
   // A box given as one spot on a balloon goes round it (shape-box.js); sent back, it cost a turn (macOS, 2026-12-26).
   const around = (items) => aroundShapes(items, { look, words, said: state?.said, ...inPicture });
   marks.lost = marks.lost.filter((i) => !(marks.items[i].type === "rect" && around([marks.items[i]])[0].w > 0));
-  if (marks.lost.length && state) state.unfound = true; // for this request: the print it names is not on the screen as read
+  // For this request: the print it names is not on the screen as read.
+  if (marks.lost.length && state) state.unfound = [...(state.unfound ?? []), ...marks.lost.map((i) => String(args.items[i]?.text ?? "")).filter(Boolean)];
   if (marks.lost.length && aimed.back && !(aimed.refused > 0)) return refuse(await aimed.back(`${marks.lost.map((i) => `item ${i + 1} (${args.items[i].type}${args.items[i].text ? ` "${String(args.items[i].text).slice(0, 24)}"` : ""})`).join(", ")} was not found as printed on the screen.`));
   args.items = plainNames(placesByName(around(marks.items)), { said: state?.said, words });
   const hand = handGraph(args.items);
@@ -108,7 +113,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   if (still) graph.push(`still not right: ${still}`);
   // The words named were not found, and the mark came back with a spot only: it went under another sentence and the run said
   // done (Windows, 2560 px wide, 2026-12-28). It is drawn, and the run ends as not finished (mark-run.js SERIOUS).
-  if (state?.unfound) marks.items.forEach((it, i) => { if (ROUGH.includes(it?.type) && it.on !== "axes" && !marks.snapped.includes(i)) graph.push(`item ${i + 1} (${it.type}): the printed words named were not found on the screen, so it may be in the wrong place`); });
+  if (state?.unfound?.length) marks.items.forEach((it, i) => { if (ROUGH.includes(it?.type) && it.on !== "axes" && !marks.snapped.includes(i) && !(it.text && words && findText(words, it.text).length)) graph.push(`item ${i + 1} (${it.type}): the printed words named were not found on the screen, so it may be in the wrong place`); });
   const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, toSize, grid: look?.grid, window: look?.windowImg });
   // A circled choice gets its letter in the question's empty brackets when the planner left them empty (snap-bracket.js).
   if (look) snap.items = letterForCircles(snap.items, words ? readingOrder(words.filter((l) => l.tokens?.length)) : null, look.grid, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, toSize });
