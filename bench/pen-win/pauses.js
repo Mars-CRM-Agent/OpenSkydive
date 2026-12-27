@@ -7,7 +7,8 @@
 // real drawing script with the first (old) setting and with the safe one (one step above the
 // shortest that passed), timing each call, and draws the stroke sets once on a browser canvas
 // (canvas.html in Edge) that counts pen downs and ups.
-//   node bench/pen-win/pauses.js build <out.ps1> [--settings 40/40/120x1,20/20/60x5,...]
+//   node bench/pen-win/pauses.js build <out.ps1> [--settings 40/40/120x1,20/20/60x5,...] [--edge-only]
+// (--edge-only: only the browser canvas check, with the first setting)
 //   node bench/pen-win/pauses.js report <run-output.txt>
 // Run the built script in the interactive session (e.g. a one-shot scheduled task); it prints one
 // line starting "OSDPEN " and leaves PNG captures in D:\src\osd-pen-bench.
@@ -35,10 +36,10 @@ function penClass(s) {
   return cs.replaceAll("OsdPen", `OsdPen_${s.tag}`);
 }
 
-function build(out, spec = LADDER) {
+function build(out, spec = LADDER, edgeOnly = false) {
   const list = settings(spec);
   const cfg = {
-    gpuStop: 61, budgetS: 480, tile: TILE, groups: GROUPS, figure: figure().map((l) => l.map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)])),
+    gpuStop: 61, budgetS: 480, edgeOnly, tile: TILE, groups: GROUPS, figure: figure().map((l) => l.map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)])),
     page: readFileSync(join(here, "canvas.html"), "utf8"),
     settings: list.map((s) => ({ tag: s.tag, reps: s.reps, script: Buffer.from(penScript(s.pauses)).toString("base64") })),
   };
@@ -70,6 +71,6 @@ function report(file) {
 }
 
 const [cmd, arg, ...rest] = process.argv.slice(2);
-if (cmd === "build") build(arg, rest[rest.indexOf("--settings") + 1] && rest.includes("--settings") ? rest[rest.indexOf("--settings") + 1] : undefined);
+if (cmd === "build") build(arg, rest.includes("--settings") ? rest[rest.indexOf("--settings") + 1] : undefined, rest.includes("--edge-only"));
 else if (cmd === "report") report(arg);
-else { console.error("usage: pauses.js build <out.ps1> [--settings ...] | report <run-output.txt>"); process.exit(2); }
+else { console.error("usage: pauses.js build <out.ps1> [--settings ...] [--edge-only] | report <run-output.txt>"); process.exit(2); }

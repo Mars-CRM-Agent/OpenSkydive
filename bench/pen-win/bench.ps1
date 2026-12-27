@@ -72,6 +72,7 @@ function Tiles($pen, $h, $c, $tag, $reps, $groups, $first = 1) {
 $groups = @('short', 'long', 'dense')
 $res.gpuStart = GpuProcs
 try {
+  if ($cfg.edgeOnly) { $safe = $cfg.settings[0]; $res.safe = $safe.tag } else { # --edge-only: only the browser check, with the one setting given
   foreach ($s in $cfg.settings) {
     if (Late) { $res.notes += "time budget spent before $($s.tag)"; break }
     Log "setting $($s.tag)"; $g = GpuProcs; if ($g -ge $cfg.gpuStop) { $res.notes += "stopped before $($s.tag): $g processes use the GPU"; break }
@@ -101,9 +102,10 @@ try {
       $res.e2e += [ordered]@{ set = $e.tag; ms = $ms; result = (@($o) | ? { $_ } | Select-Object -Last 1) }
     } finally { Close-Paint $w }
   }
+  }
   if ($safe) {
     $g = GpuProcs; Log 'edge'
-    if (Late) { $res.notes += 'Edge check skipped: time budget spent' } elseif ($g -ge $cfg.gpuStop - 2) { $res.notes += "Edge check skipped: $g processes use the GPU" } else {
+    if (Late) { $res.notes += 'Edge check skipped: time budget spent' } elseif ($g -ge $cfg.gpuStop) { $res.notes += "Edge check skipped: $g processes use the GPU" } else {
       $page = Join-Path $out 'canvas.html'; [IO.File]::WriteAllText($page, $cfg.page, (New-Object Text.UTF8Encoding $false))
       $prof = Join-Path $out 'edge-profile'; $pen = [type]"OsdPen_$($safe.tag)"
       $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
