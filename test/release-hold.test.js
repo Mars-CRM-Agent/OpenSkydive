@@ -70,8 +70,10 @@ test("release hold: absent, valid, corrupt, unreadable, and status visibility", 
   const dir = mkdtempSync(join(tmpdir(), "osd-hold-unit-"));
   const beforeState = process.env.OPENSKYDIVE_RELEASE_DIR;
   const beforeHome = process.env.HOME;
+  const beforeUserProfile = process.env.USERPROFILE;
   try {
     process.env.HOME = dir;
+    process.env.USERPROFILE = dir;
     const { origin, repo, state, src, base } = setupCandidateRepo(dir);
     process.env.OPENSKYDIVE_RELEASE_DIR = state;
     const { publish, readReleaseHold, status } = await import(`../src/release/run.js?hold-unit-${Date.now()}`);
@@ -81,7 +83,7 @@ test("release hold: absent, valid, corrupt, unreadable, and status visibility", 
     assert.equal(status(repo).hold, null);
 
     // Valid hold file: status shows it; publish rejects before pushing, tagging, or uploading.
-    writeHold(dir, JSON.stringify({
+    const validHoldFile = writeHold(dir, JSON.stringify({
       reason: "payment safety #228",
       by: "test",
       at: "2026-12-27T09:00:00Z",
@@ -89,6 +91,7 @@ test("release hold: absent, valid, corrupt, unreadable, and status visibility", 
     }));
     const st = status(repo);
     assert.equal(st.hold.active, true);
+    assert.equal(st.hold.path, validHoldFile);
     assert.equal(st.hold.reason, "payment safety #228");
     assert.equal(st.hold.by, "test");
     assert.equal(st.hold.until_note, "until fixed");
@@ -131,6 +134,7 @@ test("release hold: absent, valid, corrupt, unreadable, and status visibility", 
   } finally {
     if (beforeState === undefined) delete process.env.OPENSKYDIVE_RELEASE_DIR; else process.env.OPENSKYDIVE_RELEASE_DIR = beforeState;
     if (beforeHome === undefined) delete process.env.HOME; else process.env.HOME = beforeHome;
+    if (beforeUserProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = beforeUserProfile;
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -139,8 +143,10 @@ test("release hold: enabled during Windows test wait stops before tagging and up
   const dir = mkdtempSync(join(tmpdir(), "osd-hold-mid-"));
   const beforeState = process.env.OPENSKYDIVE_RELEASE_DIR;
   const beforeHome = process.env.HOME;
+  const beforeUserProfile = process.env.USERPROFILE;
   try {
     process.env.HOME = dir;
+    process.env.USERPROFILE = dir;
     const { origin, repo, state, src } = setupCandidateRepo(dir);
     process.env.OPENSKYDIVE_RELEASE_DIR = state;
     const { publish } = await import(`../src/release/run.js?hold-mid-${Date.now()}`);
@@ -167,6 +173,7 @@ test("release hold: enabled during Windows test wait stops before tagging and up
   } finally {
     if (beforeState === undefined) delete process.env.OPENSKYDIVE_RELEASE_DIR; else process.env.OPENSKYDIVE_RELEASE_DIR = beforeState;
     if (beforeHome === undefined) delete process.env.HOME; else process.env.HOME = beforeHome;
+    if (beforeUserProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = beforeUserProfile;
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -180,7 +187,7 @@ test("CLI bin/release.js publish refuses under temp HOME when hold file exists",
       at: "2026-12-27T09:00:00Z",
     }));
     const res = spawnSync(process.execPath, [join(REPO_ROOT, "bin/release.js"), "publish", "--version", "9.9.9", "--yes"], {
-      env: { ...process.env, HOME: dir, OPENSKYDIVE_RELEASE_DIR: join(dir, "state") },
+      env: { ...process.env, HOME: dir, USERPROFILE: dir, OPENSKYDIVE_RELEASE_DIR: join(dir, "state") },
       encoding: "utf8",
     });
     assert.equal(res.status, 1);

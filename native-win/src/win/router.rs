@@ -43,8 +43,16 @@ impl Router {
         if !session::interactive() {
             return Err(OpError::Permission("no-desktop".into()));
         }
-        // Never launch the app for these two (no apps::resolve).
+        // Never launch an app for these ops (no apps::resolve).
         match op {
+            "windows" => {
+                let procs: std::collections::HashMap<u32, String> = apps::processes().into_iter().collect();
+                let list: Vec<Value> = geom::on_screen_windows(&procs)
+                    .into_iter()
+                    .map(|(app, title)| json!({ "app": app, "title": title }))
+                    .collect();
+                return ok(json!({ "windows": list }));
+            }
             "pid" => return quit::pid(str_of(req, "app").unwrap_or("")),
             "quit" => {
                 let raw = str_of(req, "app").unwrap_or("");
