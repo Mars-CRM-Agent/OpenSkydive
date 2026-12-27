@@ -104,7 +104,12 @@ test("an XAML handler report is sent only when its process left an Application E
   const kept = stash(crashed.dir, 0x1a2c, created + 2000000n);
   assert.equal(await crashed.ev.scan(0), 1);
   const [p] = pending(crashed.dir);
-  assert.equal(p.report.kind, "exception", "the managed report, not the event's");
+  assert.equal(p.report.kind, "signal");
+  assert.match(p.report.type, /^0xC000027B:0x[0-9A-F]{8}$/, "the event's inner error");
+  assert.deepEqual(p.report.frames[0], { own: true, symbol: "A.B" }, "the managed stack first");
+  assert.ok(p.report.frames.slice(1).length >= 1 && p.report.frames.slice(1).every((f) => f.module && Number.isInteger(f.offset)),
+    "then the event's module and offset");
+  assert.notEqual(p.report.id, "8d6e1c2a-3b4f-4a5e-9c7d-1e2f3a4b5c6d", "the event's report id");
   assert.equal(existsSync(kept), false);
 
   const lived = setup({ faults: [] });

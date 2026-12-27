@@ -81,6 +81,13 @@ export function toReport(fault, wer, ctx) {
   };
 }
 
+export function merge(handler, event) {
+  if (!event?.report || !handler?.report) return handler;
+  const native = event.report.frames;
+  const frames = [...(handler.report.frames ?? []).slice(0, 32 - native.length), ...native];
+  return { ...handler, report: { ...handler.report, id: event.report.id, kind: "signal", type: event.report.type, frames } };
+}
+
 const winPath = (p) => String(p ?? "").replace(/\\/g, "/");
 const run = (xpath, count) => new Promise((ok) => execFile("wevtutil",
   ["qe", "Application", `/q:${xpath}`, "/f:xml", "/rd:true", `/c:${count}`],
@@ -127,13 +134,13 @@ export class WinEvents {
       if (!id || seen.includes(id)) continue;
       const pid = hex(d.ProcessId), created = hex(d.ProcessCreationTime);
       const stashed = near(held, pid, created);
-      if (stashed) { stashed.used = true; if (this.confirm(stashed.file)) added++; }
-      else if (!near(handled, pid, created)) {
+      if (stashed || !near(handled, pid, created)) {
         const wer = parseEvents(await this.query("*[System[Provider[@Name='Windows Error Reporting'] and (EventID=1001)]]"
           + ` and *[EventData[Data[@Name='ReportId']='${id}']]`, 1))[0];
-        if (!wer && this.now() - f.time < WER_GRACE_MS) continue;
-        const pending = toReport(f, wer, ctx);
-        if (pending && this.save(pending)) added++;
+        if (!wer && this.now() - f.time < WER_GRACE_MS) { if (stashed) stashed.used = true; continue; }
+        const event = toReport(f, wer, ctx);
+        if (stashed) { stashed.used = true; if (this.confirm(stashed.file, event)) added++; }
+        else if (event && this.save(event)) added++;
       }
       seen.push(id);
     }
@@ -157,8 +164,10 @@ export class WinEvents {
     }).filter(Boolean);
   }
 
-  confirm(file) {
-    try { return this.save(JSON.parse(readFileSync(file, "utf8"))); }
+  // The handler's report, given the event's id, kind and type (inner error) and its native frames after the managed
+  // ones, so the crash is one report with both the .NET stack and the module and offset WER names.
+  confirm(file, event) {
+    try { return this.save(merge(JSON.parse(readFileSync(file, "utf8")), event)); }
     catch { return false; }
     finally { rmSync(file, { force: true }); }
   }

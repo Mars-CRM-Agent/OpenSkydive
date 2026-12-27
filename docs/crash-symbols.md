@@ -68,8 +68,9 @@ An exception in a XAML event handler (a button's Click, a window's Closed) reach
 thread's last thrown exception when its HResult matches; FirstChanceException only remembers it, so an exception that
 is caught never becomes a report. XAML does not always end the process after that event: an exception in a window's
 Closed handler is reported and the app runs on. So this report waits in `crash-reports/unconfirmed` and is sent only
-when the service finds that process's Application Error event at the next launch (in place of the event's own report);
-with no event two minutes on, the process lived and the report is deleted.
+when the service finds that process's Application Error event at the next launch. It then goes as one report under the
+event's id, kind and type (`0xC000027B:0x80131509`, the inner error), with the .NET frames first and the event's
+faulting module and offset after them; with no event two minutes on, the process lived and the report is deleted.
 
 ## Debug builds
 
