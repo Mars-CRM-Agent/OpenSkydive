@@ -13,9 +13,11 @@ namespace OpenSkydive.CommandBar;
 sealed class SilentRender : IDisposable
 {
     static readonly Guid IID_IAudioRenderClient = new("F294ACFC-3146-4483-A7BF-ADDCA7C260E2");
+    static readonly Guid IID_IAudioMeterInformation = new("C02216F6-8C67-4B5B-9D00-D008E73E0064");
     const long BufferDuration100Ns = 1_000_000; // 100 ms
     IAudioClient? client;
     IAudioRenderClient? render;
+    IAudioMeterInformation? meter;
     Thread? worker;
     volatile bool running;
 
@@ -25,6 +27,15 @@ sealed class SilentRender : IDisposable
         [PreserveSig] int GetBuffer(uint numFramesRequested, out nint data);
         [PreserveSig] int ReleaseBuffer(uint numFramesWritten, uint flags);
     }
+
+    [Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioMeterInformation
+    {
+        [PreserveSig] int GetPeakValue(out float peak);
+    }
+
+    /// <summary>The speakers' peak level now (0..1, everything they play), or null when it cannot be read.</summary>
+    public float? Peak() => meter is not null && meter.GetPeakValue(out var p) == 0 ? p : null;
 
     /// <summary>Starts the silent stream; null on success, else why not (echo cancellation may still work).</summary>
     public string? Start()
@@ -39,6 +50,8 @@ sealed class SilentRender : IDisposable
             var iid = IID_IAudioClient;
             if (dev.Activate(ref iid, CLSCTX_ALL, 0, out var obj) != 0 || obj is not IAudioClient ac) return "activate";
             client = ac;
+            var miid = IID_IAudioMeterInformation;
+            if (dev.Activate(ref miid, CLSCTX_ALL, 0, out var m) == 0) meter = m as IAudioMeterInformation;
             if (ac.GetMixFormat(out format) != 0 || format == 0) return "mix format";
             if (ac.Initialize(AUDCLNT_SHAREMODE_SHARED, 0, BufferDuration100Ns, 0, format, 0) is var hr && hr != 0) return $"initialize 0x{hr:X8}";
             var riid = IID_IAudioRenderClient;
@@ -87,6 +100,8 @@ sealed class SilentRender : IDisposable
         worker = null;
         try { client?.Stop(); } catch { }
         Release(render);
+        Release(meter);
+        meter = null;
         Release(client);
         render = null;
         client = null;

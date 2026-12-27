@@ -16,6 +16,8 @@ namespace OpenSkydive.CommandBar;
 public sealed class EchoCapture : IDisposable
 {
     const int SampleRate = 16000;
+    const float SpeakersQuiet = 0.001f; // -60 dBFS peak: above it something plays and zeros may be echo suppression
+    const double MicHearsRms = 0.000316; // -70 dBFS
     Thread? worker;
     volatile bool running;
     Action? onFailed;
@@ -108,6 +110,7 @@ public sealed class EchoCapture : IDisposable
             int lastHr = 0, calls = 0;
             ready.Set();
             var chunk = new List<byte>(SampleRate / 5);
+            var zeros = new ZeroWatch();
             while (running)
             {
                 do
@@ -133,6 +136,10 @@ public sealed class EchoCapture : IDisposable
                     chunk.Clear();
                     onPcm(pcm);
                     onLevel(MicCapture.ComputeRms(pcm));
+                    // Exact zeros with the speakers silent: the DSP stopped listening (echo suppression only zeroes while they play).
+                    // A quiet room can be zeroed too, so the microphone itself is asked before handing over.
+                    if (zeros.Stuck(pcm, silence?.Peak() is not float peak || peak > SpeakersQuiet, DateTime.UtcNow) && !zeros.Clear(MicHears()))
+                        throw new TimeoutException($"output stuck at digital zero for {ZeroWatch.Limit.TotalSeconds:F0} s with the speakers silent");
                 }
                 Thread.Sleep(10);
             }
@@ -157,6 +164,20 @@ public sealed class EchoCapture : IDisposable
             buffer?.Dispose();
             if (format != 0) Marshal.FreeCoTaskMem(format);
         }
+    }
+
+    /// <summary>
+    /// Whether the microphone itself hears the room (plain shared capture for about half a second, above -70 dBFS).
+    /// Exact zeros from the DSP while the microphone hears something mean the DSP stopped listening.
+    /// </summary>
+    static bool MicHears()
+    {
+        double sum = 0; long n = 0;
+        using var probe = new WasapiCapture();
+        if (probe.Start(pcm => { for (var i = 0; i + 1 < pcm.Length; i += 2) { double s = (short)(pcm[i] | (pcm[i + 1] << 8)) / 32768.0; sum += s * s; n++; } }, _ => { }) is not null) return false;
+        Thread.Sleep(600);
+        probe.Stop();
+        return n > 0 && Math.Sqrt(sum / n) > MicHearsRms;
     }
 
     static void Set(IPropertyStore props, uint pid, PROPVARIANT value)
