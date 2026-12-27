@@ -75,7 +75,7 @@ function RunCase($c, $rep) {
     if ($c.expect -eq "app" -and $exit -and $app.HasExited) { break }
     if ($exit -and ($now - (At $exit)) -gt 8000) { break }
     if ($c.expect -eq "task" -and ($lines | Where-Object { $_ -match " status (done|error|stopped)\b" })) { break }
-    if (-not $exit -and ($now - $t0) -gt 1000 * ($c.firstWords / 1000 + 35)) { break }
+    if (-not $exit -and ($now - $t0) -gt 1000 * ($c.exitEnd / 1000 + 35)) { break }
     Start-Sleep -Milliseconds 50
   }
   $alive = -not $app.HasExited

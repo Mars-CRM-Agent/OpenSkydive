@@ -117,7 +117,7 @@ async function run(c, rep) {
     if (c.expect === "app" && exitLine && !appPid()) break;
     if (exitLine && Date.now() - at(exitLine) > 8000) break; // time to watch the bar stay gone and the take after it go unheard
     if (c.expect === "task" && lines.some((l) => / status (done|error|stopped)\b/.test(l))) break;
-    if (!exitLine && Date.now() - t0 > 30000) break; // no exit answered (the build before the fix): the bar stays
+    if (!exitLine && Date.now() - t0 > take.exitEnd + 25000) break; // no exit answered (the build before the fix): the bar stays
   }
   w?.kill();
   const alive = !!appPid();
@@ -145,23 +145,27 @@ function judge(c, rep, { lines, said, watch, take, alive, left, pid }) {
   for (const l of lines) { const m = / agent (\S+) status (\w+)/.exec(l); if (m) runs.set(m[1], { first: runs.get(m[1])?.first ?? at(l), last: m[2] }); }
   const ended = (r) => /^(stopped|done|error)$/.test(r.last);
   const stopped = lines.some((l) => / status stopped/.test(l));
-  const gone = exit ? watch.find((x) => x.t >= at(exit) - 50 && x.windows.length === 0) : null;
+  // The bar is the layer-3 window; an agent cursor left by an earlier case (CursorCompanion, layer 25) is not the bar.
+  const gone = exit ? watch.find((x) => x.t >= at(exit) - 50 && !x.windows.some((v) => v.layer === 3)) : null;
   const after = gone ? watch.filter((x) => x.t > gone.t) : [];
-  const stayedGone = after.every((x) => x.windows.length === 0);
+  const stayedGone = after.every((x) => !x.windows.some((v) => v.layer !== 25)); // a fading agent cursor is not the bar
   const micAfter = (gone ? [gone, ...after] : watch.slice(-1)).some((x) => x.mic);
   const runAfter = exit ? [...runs.values()].some((r) => r.first > at(exit) + 500 || (r.first > at(exit) && !ended(r))) : false;
   const runLeft = [...runs.values()].some((r) => !ended(r));
   const residueLeft = !!(left.app || left.helpers);
+  const before = exit ? [...runs.values()].filter((r) => r.first < at(exit)) : [];
+  const inRun = before.some((r) => r.last === "stopped") ? "stopped" : before.length ? "started" : null; // was a run going, and did this exit stop it
   let ok;
-  if (c.expect === "voice") ok = !!exit && !!gone && stayedGone && alive && !heardAfter && !runAfter && !runLeft && !residueLeft;
+  if (c.expect === "voice") ok = !!exit && !!gone && stayedGone && alive && !heardAfter && !runAfter && !runLeft && !residueLeft && (!c.needsRun || inRun === "stopped" || inRun === c.needsRun);
   else if (c.expect === "app") ok = !!exit && !alive && !residueLeft;
   else ok = !exit && !!intent && /instruction/.test(intent) && !residueLeft;
   return {
+    exitWatch: exit ? watch.filter((x) => x.t >= at(exit) - 500 && x.t <= at(exit) + 2500).map((x) => ({ dt: x.t - at(exit), windows: x.windows, mic: x.mic })) : null,
     label, case: c.id, rep, expect: c.expect, ok, ms: c.expect === "voice" && gone && spokeEnd ? gone.t - spokeEnd : null,
     // From the exit answer (the final words) to the bar gone: the part this change owns, without speech endpointing.
     afterAnswerMs: gone && exit ? gone.t - at(exit) : null, pid,
     intent: intent ? /agent intent (.*)/.exec(intent)?.[1].slice(0, 100) ?? null : null,
-    exitAnswered: !!exit, heardAfter, barGone: !!gone, stayedGone, alive, micAfter, runAfter, runLeft, stopped, residue: residueLeft ? left : null,
+    exitAnswered: !!exit, heardAfter, barGone: !!gone, stayedGone, alive, micAfter, runAfter, runLeft, stopped, inRun, residue: residueLeft ? left : null,
     heard: said.filter((l) => / take heard | voice exit /.test(l)).map((l) => l.slice(11, 120)), // the app's side: what it heard
     log: lines.filter((l) => /voice:|intent|status|tool started/.test(l)).map((l) => l.slice(11, 23) + l.slice(29, 150)),
   };

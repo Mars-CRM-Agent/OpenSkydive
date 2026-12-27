@@ -18,7 +18,7 @@ const manifest = CASES.map((c) => {
   const { data, marks, exitEnd } = timeline(c, { warm });
   const file = `${c.id}.wav`;
   writeFileSync(join(out, file), data);
-  return { id: c.id, file, expect: c.expect, speak: !!c.speak, running: !!c.running, offline: !!c.offline, seconds: c.seconds ?? 45,
+  return { id: c.id, file, expect: c.expect, speak: !!c.speak, needsRun: c.needsRun ?? null, offline: !!c.offline, seconds: c.seconds ?? 45,
     firstWords: marks[0].start, exitEnd, marks };
 });
 writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest, null, 2));

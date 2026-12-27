@@ -19,9 +19,13 @@ export const CASES = [
   voice("en-exit", [en("exit please")]), // a bare synthetic "exit" is heard as "Ex."
   voice("en-stop", [en("stop")]),
   voice("en-never-mind", [en("never mind")]),
-  voice("during-task", [TASK, zh("退出", 3000)], { running: true, seconds: 50 }),
-  voice("while-speaking", [ANSWER, zh("退出", 4000)], { speak: true, seconds: 50 }),
-  voice("muted-during-answer", [ANSWER, zh("退出", 2500)], { speak: false, seconds: 50 }),
+  // The words before are still being checked (5 to 10 s) and no run has started: the exit must keep it from starting.
+  voice("during-check", [TASK, zh("退出", 3000)], { seconds: 50 }),
+  voice("during-check-speak", [ANSWER, zh("退出", 4000)], { speak: true, seconds: 50 }),
+  voice("during-check-muted", [ANSWER, zh("退出", 2500)], { speak: false, seconds: 50 }),
+  // needsRun: the case fails unless a run started before the exit words ("started") and that exit stopped it ("stopped").
+  voice("during-task", [TASK, zh("退出", 14000)], { needsRun: "stopped", seconds: 65 }),
+  voice("while-speaking", [ANSWER, zh("退出", 12000)], { needsRun: "started", speak: true, seconds: 65 }),
   voice("offline", [zh("退出")], { offline: true }),
   { id: "quit-app", takes: [zh("退出 OpenSkydive")], expect: "app" },
   { id: "object-calculator", takes: [zh("退出计算器")], expect: "task", seconds: 40 },
