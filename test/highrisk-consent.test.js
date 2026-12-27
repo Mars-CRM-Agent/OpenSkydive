@@ -345,3 +345,25 @@ test("guardInputs winResolver: timeout, simultaneous Codex + ordinary ChatGPT, a
   assert.equal((await xNotRunning.highRisk("ChatGPT.exe"))?.name, "Codex", "not-yet-running ChatGPT.exe must fail closed as Codex");
   await assert.rejects(xNotRunning.type("ChatGPT.exe", "hi"), /high-risk: Codex/);
 });
+
+test("PR #316 directTarget: opening Codex is allowed, but fullscreen/window shortcuts never bypass consent for Codex, terminals, or password managers", async () => {
+  const { directTarget } = await import("../src/agent/direct.js");
+  const list = [
+    { id: "com.openai.codex", name: "Codex", aliases: ["codex"] },
+    { id: "com.apple.Terminal", name: "Terminal", aliases: ["terminal", "终端"] },
+    { id: "com.1password.1password", name: "1Password", aliases: ["1password"] },
+    { id: "com.apple.Notes", name: "Notes", aliases: ["notes", "备忘录"] },
+  ];
+  const memory = { question: null, changes: [], lastPick: null };
+  // Opening / switching to Codex is allowed (never blocked)
+  const openCodex = directTarget("打开 Codex", list, memory, "darwin");
+  assert.equal(openCodex?.app?.id, "com.openai.codex");
+  // Window shortcuts ("把 Codex 全屏") must return null so they go through Engine.plan() + high-risk consent!
+  assert.equal(directTarget("把 Codex 全屏", list, memory, "darwin"), null, "fullscreen on Codex must not bypass consent");
+  assert.equal(directTarget("把 Terminal 全屏", list, memory, "darwin"), null, "fullscreen on Terminal must be refused");
+  assert.equal(directTarget("把 1Password 全屏", list, memory, "darwin"), null, "fullscreen on 1Password must be refused");
+  // Ordinary app fullscreen still works via direct path
+  const fullNotes = directTarget("把备忘录全屏", list, memory, "darwin");
+  assert.equal(fullNotes?.app?.id, "com.apple.Notes");
+  assert.equal(fullNotes?.verb, "window");
+});

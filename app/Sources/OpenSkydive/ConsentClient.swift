@@ -1,6 +1,6 @@
-// Local HTTP/SSE client for high-risk app authorization prompts and permanent grant management
-// (src/consent/routes.js). Every request carries X-OpenSkydive-Consent-Key from consent-key.json
-// in the state directory so only the OpenSkydive app can answer prompts or revoke grants.
+// Shared HTTP/SSE client for payment/action consent (docs/payment-consent.md) and high-risk app
+// authorization prompts + permanent grant management (src/consent/routes.js). Every request carries
+// X-OpenSkydive-Consent-Key from consent-key.json in the state directory so only OpenSkydive can answer.
 import Foundation
 
 struct HighRiskConsent: Equatable {
@@ -22,13 +22,16 @@ struct HighRiskGrant: Identifiable, Decodable, Equatable {
 }
 
 enum ConsentEvent {
-    case asked(HighRiskConsent)
+    case asked(PaymentConsent)
+    case askedHighRisk(HighRiskConsent)
+    /// `allowed` false: declined, timed out, stopped, or the app was gone.
     case closed(id: String, allowed: Bool)
 }
 
 struct ConsentClient {
     let base: URL
 
+    /// Written by the service on its first start (src/consent/key.js).
     private static func key() -> String? {
         guard let data = try? Data(contentsOf: StateDir.url.appendingPathComponent("consent-key.json")),
               let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
@@ -53,6 +56,14 @@ struct ConsentClient {
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
+    /// Payment/action consent answer: `reason` is "stopped" or "closed" when cancelled.
+    func answer(_ id: String, allow: Bool, reason: String? = nil) async {
+        var body: [String: Any] = ["consent_id": id, "allow": allow]
+        if let reason { body["reason"] = reason }
+        await post("ui/consent", body)
+    }
+
+    /// High-risk app consent answer: "once", "always", or "deny".
     func answer(_ id: String, decision: String, reason: String? = nil) async {
         var body: [String: Any] = ["consent_id": id, "decision": decision]
         if let reason { body["reason"] = reason }
@@ -72,22 +83,39 @@ struct ConsentClient {
         return (json["revoked"] as? Bool) ?? false
     }
 
+    /// The question in the account's online voice, PCM16 mono; nil when there is none (then the bar stays silent).
+    func speech(_ id: String) async -> (pcm: Data, rate: Double)? {
+        guard let json = await post("ui/consent/speak", ["consent_id": id], timeout: 20),
+              let audio = (json["audio"] as? String).flatMap({ Data(base64Encoded: $0) }), !audio.isEmpty else { return nil }
+        return (audio, (json["rate"] as? Double) ?? 24000)
+    }
+
+    /// The question has been played, or there is no voice: words said from now on can answer it.
+    func asked(_ id: String) async { await post("ui/consent/asked", ["consent_id": id]) }
+
+    /// Words the user said; the service decides whether they are a plain yes or no.
+    func heard(_ id: String, _ text: String, startedAgo: TimeInterval?) async {
+        var body: [String: Any] = ["consent_id": id, "text": text]
+        if let startedAgo { body["started_ms_ago"] = Int(startedAgo * 1000) }
+        await post("ui/consent/heard", body)
+    }
+
+    /// Follows the stream for as long as the task lives; it is open whenever the service is up.
     func events() -> AsyncStream<ConsentEvent> {
         AsyncStream { continuation in
             let task = Task {
                 while !Task.isCancelled {
-                    if let req = request("ui/consent/stream", timeout: 60 * 60 * 24) {
+                    if let req = request("ui/consent/stream", timeout: 3600),
+                       let (bytes, resp) = try? await URLSession.shared.bytes(for: req),
+                       (resp as? HTTPURLResponse)?.statusCode == 200 {
                         do {
-                            let (bytes, resp) = try await URLSession.shared.bytes(for: req)
-                            if (resp as? HTTPURLResponse)?.statusCode == 200 {
-                                for try await line in bytes.lines {
-                                    if line.hasPrefix("data:"), let ev = Self.decode(String(line.dropFirst(5))) {
-                                        continuation.yield(ev)
-                                    }
+                            for try await line in bytes.lines where line.hasPrefix("data:") {
+                                if let e = Self.decode(line.dropFirst(5).trimmingCharacters(in: .whitespaces)) {
+                                    continuation.yield(e)
                                 }
-                                continuation.yield(.closed(id: "", allowed: false))
                             }
-                        } catch { /* service restarting or unavailable; retry below */ }
+                        } catch {}
+                        continuation.yield(.closed(id: "", allowed: false))
                     }
                     try? await Task.sleep(for: .seconds(1))
                 }
@@ -98,25 +126,25 @@ struct ConsentClient {
     }
 
     static func decode(_ payload: String) -> ConsentEvent? {
-        guard let data = payload.data(using: .utf8),
-              let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let id = obj["consent_id"] as? String,
-              let type = obj["type"] as? String else { return nil }
-        switch type {
+        guard let o = (try? JSONSerialization.jsonObject(with: Data(payload.utf8))) as? [String: Any],
+              let id = o["consent_id"] as? String else { return nil }
+        switch o["type"] as? String {
         case "consent":
-            guard (obj["kind"] as? String) == "high_risk_app" else { return nil }
-            return .asked(HighRiskConsent(
-                id: id,
-                runID: obj["run_id"] as? String,
-                appID: (obj["app_id"] as? String) ?? "",
-                appName: (obj["app_name"] as? String) ?? "",
-                riskKind: (obj["risk_kind"] as? String) ?? "sensitive",
-                text: (obj["text"] as? String) ?? "",
-                detail: (obj["detail"] as? String) ?? "",
-                expiresIn: (obj["expires_in"] as? Int) ?? 60
-            ))
+            if (o["kind"] as? String) == "high_risk_app" {
+                return .askedHighRisk(HighRiskConsent(
+                    id: id,
+                    runID: o["run_id"] as? String,
+                    appID: (o["app_id"] as? String) ?? "",
+                    appName: (o["app_name"] as? String) ?? "",
+                    riskKind: (o["risk_kind"] as? String) ?? "sensitive",
+                    text: (o["text"] as? String) ?? "",
+                    detail: (o["detail"] as? String) ?? "",
+                    expiresIn: (o["expires_in"] as? Int) ?? 60
+                ))
+            }
+            return .asked(PaymentConsent(id: id, runID: o["run_id"] as? String, text: o["text"] as? String ?? ""))
         case "consent_closed":
-            return .closed(id: id, allowed: (obj["allowed"] as? Bool) ?? false)
+            return .closed(id: id, allowed: o["allowed"] as? Bool ?? false)
         default:
             return nil
         }

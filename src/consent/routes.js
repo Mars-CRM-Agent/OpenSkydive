@@ -1,26 +1,19 @@
-// Local HTTP routes for OpenSkydive's consent UI and permanent high-risk grant management under /ui/consent.
-// Every request must carry the per-user consent key (key.js); browser requests (Origin header) are rejected.
-//   GET  /ui/consent/stream   SSE stream of consent prompts and close events
-//   GET  /ui/consent/grants   List permanently allowed high-risk apps
-//   POST /ui/consent          { consent_id, decision: "once"|"always"|"deny", reason? }
-//   POST /ui/consent/revoke   { app_id } -> revokes permanent grant
-//   POST /ui/consent/heard    403 for high-risk app prompts (clicks only, never voice)
+// Local HTTP routes for OpenSkydive's consent UI (payment/action + high-risk apps) under /ui/consent.
+// Every request carries the per-user consent key (key.js); browser requests (Origin header) are rejected.
 import { KEY_HEADER, keyMatches } from "./key.js";
 import { listGrants, revokeGrant } from "../executor/highrisk-grants.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 const PING_MS = 15_000;
 
-async function readBody(req) {
+async function body(req) {
   let s = "";
-  for await (const c of req) {
-    s += c;
-    if (s.length > 20_000) throw new Error("body too large");
-  }
+  for await (const c of req) { s += c; if (s.length > 20_000) throw new Error("body too large"); }
   return s ? JSON.parse(s) : {};
 }
 
-export async function consentRoute(req, res, url, { gate, key, grantsFile } = {}) {
+/** gate: ConsentGate; key: the consent key; synth(text) -> {audio, rate} | {error} (tts.js). */
+export async function consentRoute(req, res, url, { gate, key, synth, grantsFile } = {}) {
   if (req.headers.origin) return json(res, 403, { error: "browser requests are not accepted" });
   if (!keyMatches(req.headers[KEY_HEADER], key)) return json(res, 401, { error: "only the OpenSkydive app can answer consent prompts" });
   if (req.method === "GET" && url.pathname === "/ui/consent/stream") return stream(req, res, gate);
@@ -28,29 +21,44 @@ export async function consentRoute(req, res, url, { gate, key, grantsFile } = {}
   if (req.method !== "POST") return json(res, 405, { error: "method not allowed" });
   if (!/^application\/json\b/i.test(req.headers["content-type"] ?? "")) return json(res, 415, { error: "content-type must be application/json" });
   let b;
-  try { b = await readBody(req); } catch { return json(res, 400, { error: "body is not JSON" }); }
-
+  try { b = await body(req); } catch { return json(res, 400, { error: "body is not JSON" }); }
+  const id = String(b.consent_id ?? ""), gone = () => json(res, 409, { error: "this question is no longer open" });
   switch (url.pathname) {
     case "/ui/consent": {
-      const id = String(b.consent_id ?? "");
-      const decision = typeof b.decision === "string" ? b.decision
-        : typeof b.allow === "boolean" ? (b.allow ? "once" : "deny") : null;
-      if (!decision || !["once", "always", "deny"].includes(decision)) {
-        return json(res, 400, { error: "decision must be once, always, or deny" });
+      if (typeof b.decision === "string") {
+        if (!["once", "always", "deny"].includes(b.decision)) return json(res, 400, { error: "decision must be once, always, or deny" });
+        const reason = b.decision === "deny" && (b.reason === "stopped" || b.reason === "closed") ? b.reason : null;
+        return gate.settle(id, b.decision, reason, { source: "click" })
+          ? json(res, 200, { ok: true, decision: b.decision, allowed: b.decision !== "deny" })
+          : gone();
       }
-      const reason = decision === "deny" && (b.reason === "stopped" || b.reason === "closed") ? b.reason : null;
-      const ok = gate.settle(id, decision, reason, { source: "click" });
-      return ok ? json(res, 200, { ok: true, decision, allowed: decision !== "deny" }) : json(res, 409, { error: "this question is no longer open" });
+      if (typeof b.allow !== "boolean") return json(res, 400, { error: "allow must be true or false" });
+      if (gate.current?.id === id && gate.current.kind === "high_risk_app") {
+        const decision = b.allow ? "once" : "deny";
+        const reason = !b.allow && (b.reason === "stopped" || b.reason === "closed") ? b.reason : null;
+        return gate.settle(id, decision, reason, { source: "click" })
+          ? json(res, 200, { ok: true, decision, allowed: b.allow })
+          : gone();
+      }
+      return gate.settle(id, b.allow, b.allow ? "agreed by click" : b.reason === "stopped" || b.reason === "closed" ? b.reason : "declined")
+        ? json(res, 200, { ok: true, allowed: b.allow })
+        : gone();
     }
     case "/ui/consent/revoke": {
       const appId = String(b.app_id ?? "").trim();
       if (!appId) return json(res, 400, { error: "app_id is required" });
       return json(res, 200, { ok: true, revoked: revokeGrant(appId, grantsFile) });
     }
-    case "/ui/consent/heard":
-      return json(res, 403, { error: "high-risk app authorization requires a real click in OpenSkydive" });
-    default:
-      return json(res, 404, { error: "not found" });
+    case "/ui/consent/speak": {
+      const text = gate.current?.id === id && gate.current.kind !== "high_risk_app" ? gate.current.text : null;
+      return text && synth ? json(res, 200, await synth(text)) : gone();
+    }
+    case "/ui/consent/asked": return gate.asked(id) ? json(res, 200, { ok: true }) : gone();
+    case "/ui/consent/heard": {
+      if (gate.current?.kind === "high_risk_app") return json(res, 403, { error: "high-risk app authorization requires a real click in OpenSkydive" });
+      return json(res, 200, gate.heard(id, String(b.text ?? ""), typeof b.started_ms_ago === "number" ? b.started_ms_ago : null));
+    }
+    default: return json(res, 404, { error: "not found" });
   }
 }
 

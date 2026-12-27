@@ -50,3 +50,14 @@ test("a short phrase, or one that does not start a sentence, keeps to its own wo
   const [b] = snapItems([{ type: "underline", text: "garden taught us that patience is" }], page).items;
   assert.deepEqual(strokes(b), [[134, 368, 418]]);
 });
+
+test("the last letter read wrong is still under the line, and a letter the page lacks takes nothing else in", () => {
+  // Windows recognition returns one character a piece and read 淨 as 浮 (2026-12-26): the line stopped one letter short.
+  const row = (s) => ({ text: s, tokens: [...s].map((c, i) => [c, 98 + 18 * i, 204, 16, 16]) });
+  const line = [row("舊膠水要先刮乾浮，不然新膠水黏不牢。")], words = (l, t) => findApprox(l, t)[0].lines[0].map((k) => k[0]).join("");
+  assert.equal(words(line, "舊膠水要先刮乾淨"), "舊膠水要先刮乾浮");
+  assert.equal(words(line, "旧胶水要先刮干净"), "舊膠水要先刮乾浮", "said in simplified characters");
+  assert.equal(words([row("舊膠水要先刮乾，不然新膠水黏不牢。")], "舊膠水要先刮乾淨"), "舊膠水要先刮乾", "the next part of the sentence stays out");
+  const [u] = snapItems([{ type: "underline", text: "舊膠水要先刮乾淨" }], line).items;
+  assert.deepEqual(strokes(u).map(([a, b]) => [a, b]), [[98, 240]]);
+});

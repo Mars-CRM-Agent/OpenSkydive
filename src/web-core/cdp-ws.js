@@ -28,6 +28,8 @@ export function httpJson(url, timeoutMs = 1500) {
   });
 }
 
+export class TargetEnded extends Error {}
+
 export class CdpSocket {
   constructor(url) {
     this.url = assertLoopback(url);
@@ -35,6 +37,8 @@ export class CdpSocket {
     this.buf = Buffer.alloc(0);
     this.nextId = 0;
     this.pending = new Map();
+    this.ended = new Set();
+    this.listeners = new Set();
   }
 
   get connected() { return !!this.sock && !this.sock.destroyed; }
@@ -74,8 +78,24 @@ export class CdpSocket {
       sock.on("close", () => {
         for (const p of this.pending.values()) p.reject(new Error("CDP socket closed"));
         this.pending.clear();
+        this.endListeners(new Error("CDP socket closed"));
       });
     });
+  }
+
+  subscribe(sessionId, event, end) {
+    const listener = { sessionId: sessionId ?? undefined, event, end };
+    if (this.ended.has(sessionId)) throw new TargetEnded("CDP target closed");
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  endListeners(error, sessionId) {
+    for (const l of [...this.listeners]) {
+      if (sessionId !== undefined && l.sessionId !== sessionId) continue;
+      this.listeners.delete(l);
+      l.end(error);
+    }
   }
 
   drain() {
@@ -100,6 +120,23 @@ export class CdpSocket {
       if (opcode === 0x01) {
         try {
           const msg = JSON.parse(payload.toString("utf8"));
+          const ended = msg.method === "Target.detachedFromTarget" ? msg.params?.sessionId :
+            msg.method === "Inspector.targetCrashed" ? msg.sessionId : null;
+          if (msg.method === "Inspector.targetCrashed" && !ended) this.endListeners(new TargetEnded("CDP target crashed"));
+          if (ended) {
+            this.ended.add(ended);
+            this.endListeners(new TargetEnded("CDP target ended"), ended);
+            for (const [id, request] of this.pending) {
+              if (request.sessionId !== ended) continue;
+              this.pending.delete(id);
+              request.reject(new TargetEnded("CDP target " + (msg.method === "Inspector.targetCrashed" ? "crashed" : "detached")));
+            }
+          }
+          if (msg.method) {
+            for (const l of [...this.listeners]) {
+              if (l.sessionId === msg.sessionId) l.event(msg.method, msg.params ?? {});
+            }
+          }
           const p = msg.id && this.pending.get(msg.id);
           if (p) {
             this.pending.delete(msg.id);
@@ -129,10 +166,12 @@ export class CdpSocket {
 
   // sessionId: a target attached with Target.attachToTarget {flatten: true} over a browser-level socket (web-cdp.js).
   send(method, params = {}, timeoutMs = 8000, sessionId) {
+    if (this.ended.has(sessionId)) return Promise.reject(new TargetEnded("CDP target closed"));
     const id = ++this.nextId;
     return new Promise((resolve, reject) => {
       const t = setTimeout(() => { this.pending.delete(id); reject(new Error(`CDP ${method} timeout`)); }, timeoutMs);
       this.pending.set(id, {
+        sessionId,
         resolve: (v) => { clearTimeout(t); resolve(v); },
         reject: (e) => { clearTimeout(t); reject(e); },
       });
@@ -140,5 +179,8 @@ export class CdpSocket {
     });
   }
 
-  close() { try { this.sock?.destroy(); } catch { /* ignore */ } }
+  close() {
+    this.endListeners(new Error("CDP socket closed"));
+    try { this.sock?.destroy(); } catch { /* ignore */ }
+  }
 }

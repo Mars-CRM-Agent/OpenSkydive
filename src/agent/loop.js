@@ -13,14 +13,14 @@ import { changeSettings, wantsAppSettings } from "./appsettings.js"; import { SE
 import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
 import { PermissionError } from "./permgate.js";
 import { lookupProductDocs } from "./product-docs.js";
-import { boardFirst, forwardPoints, markOut, markScreen, pointedContext } from "../point/agent-tool.js";
+import { boardFirst, forwardPoints, pointedContext } from "../point/agent-tool.js"; import { guardMarks, noteWindow, runMark } from "../point/mark-run.js";
 import { nativeContext, runNativeTool } from "./native-tools/index.js";
 import { SYSTEM_PROMPT, laneApp, notOpened, toPlan, browserPlan, openApp, openWeb, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
 import { resolveStep } from "../step.js";
 import { stepNote } from "../action-result.js";
 import { DEFAULT_CONTEXT_TOKENS } from "../config.js";
 import { RealtimeBrain } from "./realtime.js";
-import { videoFor } from "./video.js";
+import { videoFor } from "./video.js"; import { CLOCK_TYPED, typesClock, withoutClock } from "./frame-clock.js";
 import { Thread, withContext, ASK_LEAD } from "./thread.js";
 import { limitsFor, shrinkOn413 } from "./projection.js";
 import { Shots, quotesPixels } from "./shots.js";
@@ -33,7 +33,7 @@ import { laneOf } from "../tools.js";
 import { inlineMath } from "../point/mathtext.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
-import { showOpened } from "./front.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js"; import { bindScope } from "../executor/native/bind.js"; import { failureLine } from "./faildiag.js";
+import { showOpened } from "./front.js"; import { asRun, paymentStop, declinedNote } from "../consent/index.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js"; import { bindScope } from "../executor/native/bind.js"; import { failureLine } from "./faildiag.js";
 
 // The built-in agent is one owner of the element indices it reads (tools.js Runtime.run).
 const KEEP = { reset: false }, OWNER = "openskydive:agent", STOPPED = "(Stopped by the user before finishing.)";
@@ -139,7 +139,7 @@ export class AgentRun {
     }
     this.video = videoFor(this.brain, this.rt); installSpeedups(this); // live frames of the app being worked on (video.js); switched-on speedups (closing.js)
     const seen = this.screen ? await this.screen().catch(() => "") : "";
-    const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + (this.repeat ? `${REPEAT_NOTE}\n` : "") + said }, { kind: "instruction", run: this.id }); await boardFirst(this); // a board request starts with a look of the screen (point/board-run.js)
+    const said = withContext(this.instruction, this.context), askFirst = said.includes(ASK_LEAD); t.push({ role: "user", content: (seen ? `${seen}\n` : "") + (this.repeat ? `${REPEAT_NOTE}\n` : "") + said }, { kind: "instruction", run: this.id }); guardMarks(this); await boardFirst(this); // a board request starts with a look of the screen (point/board-run.js)
     this.status("planning"); this.askFirst = askFirst; this.budget = new Budget(this.maxTurns);
     return this.turns();
   }
@@ -150,7 +150,7 @@ export class AgentRun {
       this.turnNo = turn;
       if (this.stopped) return this.finish(false, "Stopped.", "stopped");
       const capped = turn > 1 && await creditCap(this); if (capped) return capped; // hosted credits per task (credit-cap.js)
-      if (this.inbox.length) budget.reset();
+      if (this.inbox.length) { budget.reset(); await this.aim?.steered(this.inbox); } // aim.js: the screen and the app the new words mean
       while (this.inbox.length) t.push({ role: "user", content: this.inbox.shift() }, { kind: "steer", run: this.id });
       if (budget.stalled() || !budget.take()) {
         const end = await pauseRun(this, budget);
@@ -189,13 +189,13 @@ export class AgentRun {
       // One reset per app the turn touched, each in its lane (a runtime without lanes resets once).
       if (results.length) await (this.rt.endTurn ? this.rt.endTurn(results.map((x) => x.app)) : this.rt.run(async () => {}));
       this.stats.turns++; this.stats.tool_calls += results.length;
-      if (r) this.stats.model_ms += r.ms;
+      if (r) { this.stats.model_ms += r.ms; r.text = withoutClock(this, r.text); }
       this.emit({ type: "turn", n: turn, ms: r?.ms ?? null, first_token_ms: r?.firstTokenMs ?? null, sent_ms: r?.sentMs ?? null, bytes: r?.usage?.bytes ?? null, input: r?.usage?.input ?? null, tool_calls: results.map((x) => x.call.function.name), interrupted: signal.aborted });
       if (results.length) record(t, r?.text ?? "", results, this.seen, this.id);
       if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log) || this.fallback?.take(err, this)) continue; throw err; }
       if (signal.aborted || goOn(this, t, r, results)) continue; // an answer the output limit cut off goes on (#135)
-      budget.settle(results);
-      this.verifier.note(results); const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)
+      budget.settle(results); this.verifier.note(results);
+      const unpaid = paymentStop(results); if (unpaid) { this.code = "payment"; return this.finish(false, unpaid, "error", declinedNote(results)); } const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)
       const closed = await closeEarly(this, results); if (closed) return closed; // after every stop check: a verified last step ends the run without a closing call
       if (!results.length && !r.text && !this.nudged) {
         // An empty reply is neither an action nor an answer: ask once more.
@@ -209,14 +209,14 @@ export class AgentRun {
       if (back?.steered || settleAnswer(this, back, r.text, !!own)) continue; // new words: never an end branch below
       if (back?.push) { t.push({ role: "user", content: back.push }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; }
       if (back?.end) return this.finish(false, back.end, "error", "not verified");
-      if (!results.length) { if (r.text) await showOpened(this); if (settleAnswer(this, null, r.text, !!own)) continue; return own ? this.finish(false, own, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
+      if (!results.length) { if (r.text) await showOpened(this); const miss = (r.text && await this.aim?.arrive()) || own; if (settleAnswer(this, null, r.text, !!miss)) continue; return miss ? this.finish(false, miss, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
     }
   }
 
   saidMessages() { return this.said.map((content) => ({ role: "user", content })); }
 
   tools() {
-    const all = toolsFor(this.saidMessages(), { canDraw: this.canDraw, drawing: this.drawing, canQuit: !!this.rt.engine?.x?.canQuit, shots: !!this.context?.point?.batch, screenDraw: !!this.context?.screenDraw });
+    const all = toolsFor(this.saidMessages(), { canDraw: this.canDraw, drawing: this.drawing, canQuit: !!this.rt.engine?.x?.canQuit, shots: !!this.context?.point?.batch || !!this.context?.marked, screenDraw: !!this.context?.screenDraw });
     return this.shots.tools(this.only ? all.filter((t) => this.only.has(t.function.name)) : all);
   }
 
@@ -234,7 +234,7 @@ export class AgentRun {
     }
     const shortcutBlocked = name === "change_settings" && hasShortcutArgs(args) && !wantsShortcutChange(this.saidMessages());
     const p = shortcutBlocked ? { error: "shortcuts can only be changed when the user directly asks to change them" }
-      : guard && !guard[0](this.saidMessages(), args) ? { error: guard[1] } : await browserPlan(name, args, toPlan);
+      : guard && !guard[0](this.saidMessages(), args) ? { error: guard[1] } : typesClock(this, name, args) ? { error: CLOCK_TYPED } : await browserPlan(name, args, toPlan);
     const denied = p.error || !this.gate ? null : await this.gate(name, args, signal);
     if (signal.aborted) return { call, text: CANCELLED };
     this.emit({ type: "tool", name, args, state: "started" });
@@ -246,7 +246,7 @@ export class AgentRun {
       else if (p.web) out = { app: p.open, text: await this.rt.run(() => openWeb(p.open, p.web, { x: this.rt.engine?.x }), { ...KEEP, exclusive: true, label: `OpenSkydive open_app ${p.open} ${p.web.url} (foreground)` }) }; // weblink.js
       else if (p.open) {
         // The front is one for the whole host: bringing an app up waits for any drawing and runs alone.
-        const opened = await this.rt.run(() => openApp(p.open, { front: p.front, file: p.file }), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `OpenSkydive ${name} ${p.open}` });
+        const opened = await this.rt.run(() => (this.aim ? this.aim.open(p.open, { front: p.front, file: p.file, signal }) : openApp(p.open, { front: p.front, file: p.file })), { ...KEEP, ...(p.front ? { exclusive: true } : { app: p.open }), label: `OpenSkydive ${name} ${p.open}` });
         // Opened by name after its bundle id was unknown (darwin.js openApp): say which name to use.
         const as = typeof opened === "string" && opened !== p.open ? `${opened} (no installed app has the id ${p.open}; call it "${opened}" from now on)` : p.open;
         const appName = typeof opened === "string" ? opened : p.open;
@@ -259,12 +259,12 @@ export class AgentRun {
       else if (p.bar || p.place) out = { text: p.bar ? await resizeBar(p.bar) : await placeBar(p.place) };
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings, undefined, { said: this.said }) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
-      else if (p.forward || p.mark) out = p.mark ? markOut(await markScreen({ args: p.mark, context: this.context, emit: this.emit, points: this.rt.points })) : { text: await forwardPoints(this.rt.points, p.forward) };
-      else if (p.native) out = await runNativeTool(p.native.name, p.native.args, nativeContext(this, signal));
+      else if (p.forward || p.mark) out = p.mark ? await runMark(this, p.mark) : { text: await forwardPoints(this.rt.points, p.forward) };
+      else if (p.native) out = await asRun(this, signal, () => runNativeTool(p.native.name, p.native.args, nativeContext(this, signal)));
       else if (p.observe) out = await this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive observe ${p.observe.app}` });
       else out = await this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive ${name} ${p.plan.app}` });
     } catch (e) {
-      out = { text: `error: ${e.message}` };
+      out = { text: `error: ${e.message}`, ...(e.payment && { failed: { payment: e.payment } }) };
     }
     if (out.state) this.latest.set(out.app, out.state);
     const ok = !out.text.startsWith("error") && !out.text.startsWith("failed");
@@ -282,15 +282,15 @@ export class AgentRun {
   async observe({ app, screenshot }) {
     const drawMode = this.canDraw && (this.drawing || wantsDraw(this.saidMessages()));
     const { text, png, timing } = await observeApp(this.rt.engine.x, { app, screenshot, ...(screenshot && !drawMode && { max_width: this.shots.maxWidth, format: "jpeg" }) }), f0 = Date.now();
-    const image = await this.shots.fit(app, png, { keepSize: quotesPixels(text) }); timing.fit_ms = Date.now() - f0;
+    const image = await this.shots.fit(app, png, { keepSize: quotesPixels(text) }); timing.fit_ms = Date.now() - f0; await noteWindow(this, app, image, text); // mark_screen reads its coordinates (point/mark-run.js)
     const canvas = png && drawMode ? canvasNote(png, this.shots.scaleOf(app)) : "";
     return { app, text: `ok: state of ${app} follows`, state: canvas ? `${text}\n\n${canvas}` : text, image, timing };
   }
 
   async plan(plan, signal, slot = 0, skipState = null) {
-    const res = await this.rt.engine.plan(plan, { signal, onStep: (s) => this.onStep(s, slot), ...(skipState && { skipState }) });
+    const res = await asRun(this, signal, () => this.rt.engine.plan(plan, { signal, onStep: (s) => this.onStep(s, slot), ...(skipState && { skipState }) }));
     const notes = res.events.map(stepNote).join("; "), text = res.ok ? `ok: ${notes} (${res.total_ms} ms)` : `failed: ${res.failed.error}`;
-    const f0 = Date.now(), image = await this.shots.fit(plan.app, res.image); // timing: where the act spent its time (bench/speed)
+    const f0 = Date.now(), image = await this.shots.fit(plan.app, res.image); if (image) await noteWindow(this, plan.app, image, res.state); // timing: where the act spent its time (bench/speed)
     return { app: plan.app, text, state: res.state, image, failed: res.failed, timing: { ...res.timing, fit_ms: Date.now() - f0, steps: res.events.map((e) => [/(\w+)/.exec(e.step)?.[1] ?? "?", e.ms]) } };
   }
 

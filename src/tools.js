@@ -17,6 +17,7 @@ import { bindScope } from "./executor/native/bind.js";
 import { Vision } from "./vision/index.js";
 import { Engine } from "./engine.js";
 import { describeScreen } from "./agent/screen.js";
+import { AppInventory } from "./apps/inventory.js";
 import { imageSize } from "./vision/grounding.js";
 import { agentName, resolveStep } from "./step.js";
 import { observeApp } from "./screentext.js";
@@ -96,11 +97,13 @@ export class Runtime {
     setProviderSource(() => this.cfg.providers); // provider fallbacks resolve by name (src/relay/chain.js)
     if (!deps.log) mkdirSync(cfg.logDir, { recursive: true });
     this.log = deps.log ?? ((m) => appendFileSync(join(cfg.logDir, "openskydive.log"), `${new Date().toISOString()} ${process.pid} ${m}\n`));
-    this.executor = deps.executor ?? createExecutor(cfg.executor, this.log);
-    this.consent = deps.consent ?? new ConsentGate({ log: this.log, grant: addGrant, hasGrant });
+    this.consent = deps.consent ?? new ConsentGate({ log: this.log, grant: addGrant, hasGrant }); // payment & high-risk consent (consent/)
+    this.executor = deps.executor ?? createExecutor(cfg.executor, this.log, undefined, this.consent);
     this.engine = new Engine(this.executor, deps.vision ?? new Vision(cfg.provider), { pollMs: cfg.pollMs, consent: this.consent });
     // The windows on screen, named to the built-in planner when a run starts (agent/screen.js); tests with a fake executor get none.
     this.screen = deps.executor ? deps.screen ?? null : () => describeScreen({ client: this.executor?.client });
+    // The apps this computer has (apps/inventory.js), for the runs a user starts; none in unit tests unless given.
+    this.apps = deps.apps ?? (deps.executor || process.env.NODE_TEST_CONTEXT ? null : new AppInventory({ log: this.log }));
     this.judge = !deps.executor; // the planner's answers get a verdict (agent/verify.js); scripted test brains have none to give
     this.lanes = new Lanes();
     this.desk = deps.desk ?? null;
@@ -218,8 +221,10 @@ export class Runtime {
               this.onStep({ ...ev, source: "mcp", agent: agentName(client), agent_id: `mcp:${client}`, t: Date.now() });
             },
           };
-          const runPlan = () => this.engine.plan(args, effective);
-          const { image: img, ...rest } = await (consentScope().once ? runPlan() : withConsentScope({ client, signal: hooks.signal ?? queued, once: new Set() }, runPlan));
+          // Carry run scope (payment + high-risk once grants) or create a per-call scope for direct MCP clients.
+          const cur = consentScope();
+          const scopeObj = cur.run ? cur : { client: agentName(client), signal: hooks.signal ?? queued, once: cur.once ?? new Set() };
+          const { image: img, ...rest } = await withConsentScope(scopeObj, () => this.engine.plan(args, effective));
           used({ ok: rest.ok, failed: rest.failed });
           if (args.app && rest.state && (!args.state || args.state === "full")) this.latest.set(args.app, rest.state);
           const shift = rest.ok && args.steps?.findLast?.((s) => s && "shift" in s);

@@ -766,6 +766,7 @@
   <data name="Fallback_Next_credits" xml:space="preserve"><value>Choose a bigger plan under Settings › Account, or use your own model under Settings › Model.</value></data>
   <data name="Fallback_Next_plan" xml:space="preserve"><value>Choose a plan under Settings › Account, or use your own model under Settings › Model.</value></data>
   <data name="Fallback_Next_key" xml:space="preserve"><value>Paste a valid key under Settings › Model.</value></data>
+  <data name="Fallback_Next_key_live" xml:space="preserve"><value>Paste a valid key under Settings › Model, or set Live video to Off in the command bar&apos;s Agent menu.</value></data>
   <data name="Fallback_Next_model" xml:space="preserve"><value>Check the model name under Settings › Model.</value></data>
   <data name="Fallback_Next_busy" xml:space="preserve"><value>Wait a minute and try again, or pick another model under Settings › Model.</value></data>
   <data name="Fallback_Next_timeout" xml:space="preserve"><value>Check that the service is up and try again, or pick another model under Settings › Model.</value></data>
@@ -854,6 +855,11 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>Doubao</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>Sign in to hear the voices</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars speaks in this voice. You can also just say "switch to a female voice", "switch to a male voice" or a voice's name, such as "switch to Cedar". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.</value></data>
+  <data name="Consent_Agree" xml:space="preserve"><value>Agree</value></data>
+  <data name="Consent_Decline" xml:space="preserve"><value>Decline</value></data>
+  <data name="Consent_AgreeHelp" xml:space="preserve"><value>Allow this one action</value></data>
+  <data name="Consent_DeclineHelp" xml:space="preserve"><value>Do not do it, and stop the task</value></data>
+  <data name="Preview_Consent" xml:space="preserve"><value>Pay ¥99 to Blue Hill Coffee. Do you agree?</value></data>
   <data name="Onb_VoiceWatchFirst" xml:space="preserve"><value>Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it.</value></data>
   <data name="Onb_OwnTaskPrompt" xml:space="preserve"><value>Now your own task: name an app you use and one step for it to take, for example “Open WeChat and send hello to File Transfer.”</value></data>
   <data name="Onb_OwnTplWeChat" xml:space="preserve"><value>WeChat</value></data>
@@ -898,4 +904,5 @@
   <data name="HighRisk_SettingsLoading" xml:space="preserve"><value>Loading authorized apps…</value></data>
   <data name="HighRisk_Revoke" xml:space="preserve"><value>Revoke</value></data>
   <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>Apps you chose "Allow Always" for. Revoking takes effect immediately on the next action. Password managers, terminals and iPhone Mirroring are never controlled.</value></data>
+  <data name="Agent_NeedsKey" xml:space="preserve"><value>Needs key</value></data>
 </root>

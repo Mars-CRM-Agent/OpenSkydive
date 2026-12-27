@@ -25,7 +25,7 @@ import { agentName, resolveStep } from "../step.js";
 import { isDrawAction } from "../discovery/index.js";
 import { togetherPlans, drawsIn, actTogether } from "./together.js";
 import { DelegateOutcome } from "./delegate-verdict.js";
-import { withConsentScope } from "../consent/gate.js";
+import { asRun, paymentIn, declinedNoteIn } from "../consent/index.js";
 import { inlineMath } from "../point/mathtext.js";
 
 export const CLIENT = "claude-code-channel"; // log name of calls that come through the bridge
@@ -200,8 +200,7 @@ export class DelegateRun {
     const signal = ctl.signal;
     let result;
     try {
-      const scope = { run: this.id, signal, said: this.said, once: this.onceAllowed };
-      result = await withConsentScope(scope, async () => name === "open_app" ? await this.open(args) : name === "open_settings" ? await this.settings()
+      result = await asRun(this, signal, async () => name === "open_app" ? await this.open(args) : name === "open_settings" ? await this.settings()
         : name === "resize_bar" ? await this.resize(args) : name === "place_bar" ? await this.place(args) : name === "change_settings" ? await this.changeSettings(args)
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
@@ -215,6 +214,8 @@ export class DelegateRun {
     const note = result.content?.find((c) => c.type === "text")?.text ?? "";
     this.remember(name, args, note);
     this.emit({ type: "tool", name, state: result.isError ? "failed" : "done", ms: Date.now() - t0, note: note.slice(0, 300) });
+    const unpaid = result.isError && !this.result ? paymentIn(note, this.said.at(-1)) : null; // the user said no: the run ends here
+    if (unpaid) { this.code = "payment"; this.finish(false, unpaid, "error", declinedNoteIn(note)); }
     if (!this.result) this.status("planning");
     return result;
   }
