@@ -8,7 +8,14 @@ import { knownHighRisk } from "../executor/highrisk.js";
 import { browserOf } from "../executor/browsers.js";
 import { openPage } from "../web-core/web-cdp.js";
 
-const ACTIVE_IS_PASSWORD = `() => { const e = document.activeElement; return !!e && (e.type === "password" || e.getAttribute("autocomplete") === "current-password"); }`;
+const ACTIVE_IS_PASSWORD = () => {
+  let field = document.activeElement;
+  while (field) {
+    if (field.type === "password" || /(?:^|\s)(?:current|new)-password(?:\s|$)/i.test(field.autocomplete)) return true;
+    field = field.shadowRoot?.activeElement || field.contentDocument?.activeElement;
+  }
+  return false;
+};
 
 // True when the next typed text in `app` would go into a password field.
 export async function secureTarget(x, app, { open = openPage } = {}) {
