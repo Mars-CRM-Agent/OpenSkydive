@@ -88,6 +88,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   // A box given as one spot on a balloon goes round it (shape-box.js); sent back, it cost a turn (macOS, 2026-12-26).
   const around = (items) => aroundShapes(items, { look, words, said: state?.said, ...inPicture });
   marks.lost = marks.lost.filter((i) => !(marks.items[i].type === "rect" && around([marks.items[i]])[0].w > 0));
+  if (marks.lost.length && state) state.unfound = true; // for this request: the print it names is not on the screen as read
   if (marks.lost.length && aimed.back && !(aimed.refused > 0)) return refuse(await aimed.back(`${marks.lost.map((i) => `item ${i + 1} (${args.items[i].type}${args.items[i].text ? ` "${String(args.items[i].text).slice(0, 24)}"` : ""})`).join(", ")} was not found as printed on the screen.`));
   args.items = plainNames(placesByName(around(marks.items)), { said: state?.said, words });
   const hand = handGraph(args.items);
@@ -105,6 +106,9 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   // Sent back once and still without the value asked for, or against its own numbers: drawn, and not done (macOS, 2026-12-27).
   const still = mem.refused > 0 && look?.grid ? (state && ((!state.figure && lacks) || (!state.working && silent))) || resultMissing(args.items, words, state?.said) || figureFault(args.items) || gravityFault(args.items, words) || foreignWorking(args.items, words, state?.said) : "";
   if (still) graph.push(`still not right: ${still}`);
+  // The words named were not found, and the mark came back with a spot only: it went under another sentence and the run said
+  // done (Windows, 2560 px wide, 2026-12-28). It is drawn, and the run ends as not finished (mark-run.js SERIOUS).
+  if (state?.unfound) marks.items.forEach((it, i) => { if (ROUGH.includes(it?.type) && it.on !== "axes" && !marks.snapped.includes(i)) graph.push(`item ${i + 1} (${it.type}): the printed words named were not found on the screen, so it may be in the wrong place`); });
   const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, toSize, grid: look?.grid, window: look?.windowImg });
   // A circled choice gets its letter in the question's empty brackets when the planner left them empty (snap-bracket.js).
   if (look) snap.items = letterForCircles(snap.items, words ? readingOrder(words.filter((l) => l.tokens?.length)) : null, look.grid, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, toSize });
@@ -226,6 +230,7 @@ function besideMarks(items, look) {
 
 // A drawing without a fault is on the screen, and the call that would only replace it is sent back: it stays, and so does what
 // is known of it. More items than it has may be a part still missing.
+const ROUGH = ["underline", "rect", "arrow", "circle", "line"];
 const goodNow = (last, given, args) => !!last?.drawn && !last.left.length && args.clear === true && given?.length > 0 && given.length <= last.count;
 
 // A figure's label past the edge of an empty area, with nothing printed under it, is on no page ("y = x²" beside its curve, macOS, 2026-12-27).
