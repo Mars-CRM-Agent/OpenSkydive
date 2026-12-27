@@ -90,8 +90,10 @@ test("publish pushes the version commit, and tags and uploads only after the gat
   const dir = mkdtempSync(join(tmpdir(), "osd-publish-"));
   const before = process.env.OPENSKYDIVE_RELEASE_DIR;
   const beforeHome = process.env.HOME;
+  const beforeUserProfile = process.env.USERPROFILE;
   try {
     process.env.HOME = dir;
+    process.env.USERPROFILE = dir;
     process.env.OPENSKYDIVE_RELEASE_DIR = join(dir, "state");
     const { publish } = await import(`../src/release/run.js?publish-${Date.now()}`);
     const origin = join(dir, "origin.git"), repo = join(dir, "repo"), work = join(dir, "state", "9.9.9"), src = join(work, "src");
@@ -130,6 +132,7 @@ test("publish pushes the version commit, and tags and uploads only after the gat
   } finally {
     if (before === undefined) delete process.env.OPENSKYDIVE_RELEASE_DIR; else process.env.OPENSKYDIVE_RELEASE_DIR = before;
     if (beforeHome === undefined) delete process.env.HOME; else process.env.HOME = beforeHome;
+    if (beforeUserProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = beforeUserProfile;
     rmSync(dir, { recursive: true, force: true });
   }
 });
