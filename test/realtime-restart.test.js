@@ -79,6 +79,21 @@ for (const code of [1012, 1013]) {
   });
 }
 
+test("a session that says nothing to a tool result is left for a new one", async (t) => {
+  const srv = await liveServer(t, (n, m, send) => { if (n === 2) send(say("It is drawn.")); });
+  const b = brain(srv.url);
+  t.after(() => b.close());
+  b.replyMs = 60;
+  await b.connect(messages.slice(0, 2), []);
+  b.sent = 3;
+  const t0 = Date.now(), r = await b.turn({ messages, tools: [] });
+  assert.equal(r.text, "It is drawn.");
+  assert.ok(Date.now() - t0 < 1500, "before the nudge");
+  assert.equal(srv.sessions.length, 2);
+  assert.ok(srv.sessions[0].some((m) => m.toolResponse), "the first one had the tool result");
+  assert.match(JSON.stringify(srv.sessions[1]), /Tool result: Calculator is open/);
+});
+
 test("a second restart in the same turn fails the turn", async (t) => {
   const srv = await liveServer(t, (n, m, send, close) => close(1012));
   const b = brain(srv.url);

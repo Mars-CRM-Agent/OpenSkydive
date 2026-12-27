@@ -23,7 +23,8 @@ export async function stamp() {
     macos: await sh("sw_vers", ["-productVersion"]),
     node: process.version,
     tools: {
-      native: await plist("/Applications/OpenSkydive.app"),
+      native: (process.env.OPENSKYDIVE_NATIVE_APP ? await plist(process.env.OPENSKYDIVE_NATIVE_APP) : null)
+        ?? await plist("/Applications/OpenSkydive.app"),
       chatgpt: await plist("/Applications/ChatGPT.app"),
       "agent-desktop": (await sh(process.env.AGENT_DESKTOP_BIN || "agent-desktop", ["--version"]))?.split("\n")[0] ?? null,
     },

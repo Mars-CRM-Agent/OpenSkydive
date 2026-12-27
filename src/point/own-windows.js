@@ -14,6 +14,27 @@ export function ownRects(windows) {
     .map((w) => [w.x, w.y, w.x + w.width, w.y + w.height]);
 }
 
+/** Those rectangles as {x, y, w, h} in the look's picture. */
+export function ownInPicture(look) {
+  if (!look?.own?.length) return [];
+  const { own, display: d, image } = look, k = image.width / d.width;
+  return own.map((r) => ({ x: (r[0] - d.x) * k, y: (r[1] - d.y) * k, w: (r[2] - r[0]) * k, h: (r[3] - r[1]) * k }));
+}
+
+/**
+ * The lines read on the picture without the words that stand on those windows. The command bar shows what the user just
+ * said, so words named in a request were found on the bar first: the line meant for a message was drawn on it, and "line 2"
+ * of a page was the bar's own row (Windows, 2026-12-26). look: {own, display, image}.
+ */
+export function withoutOwnWords(lines, { own, display, image }) {
+  if (!own?.length || !Array.isArray(lines)) return lines;
+  const boxes = ownInPicture({ own, display, image }), under = (x, y) => boxes.some((b) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
+  return lines.flatMap((l) => {
+    const tokens = (l.tokens ?? []).filter((t) => !under(t[1] + t[3] / 2, t[2] + t[4] / 2));
+    return !l.tokens?.length || tokens.length === l.tokens.length ? [l] : tokens.length ? [{ ...l, text: tokens.map((t) => t[0]).join(" "), tokens }] : [];
+  });
+}
+
 /** Moves each text that lies under one of those windows to just below it; returns the moved items' indexes. */
 export function offOwnWindows(rects, texts) {
   const moved = [];
