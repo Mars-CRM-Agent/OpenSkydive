@@ -7,7 +7,23 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 
 ### Fixed
 
+- Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
+
+## [v0.1.65](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.65) - 2026-12-28
+
+### Fixed
+
+- Windows: moving the command bar no longer leaves a stale copy of the desktop inside its glass. The bar now follows the pointer from the moment you press, shows an even frosted blur while you drag it and returns to liquid glass when you let go.
+- Windows: pressing on the result card no longer makes it jump or closes the bar too early.
+- Reading text on screen now respects the requested width limit, so large screens are read faster and more reliably.
+
+### Improved
+
+- Voice tasks run in front of you: the app a step needs comes to the front, and a step is checked before it acts. Asking for "the browser" opens your real browser.
+- You can add a follow-up by voice while a task runs without starting it over; a task in another app stays in the background while you speak.
+- Mars Voice sends what you said as soon as you stop talking, so replies start sooner.
+- Payment confirmations tell your own answer apart from the question being read back more precisely.
 
 ## [v0.1.64](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.64) - 2026-12-27
 
