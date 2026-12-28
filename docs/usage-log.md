@@ -3,7 +3,8 @@
 A signed-in device records what OpenSkydive did, so support can find a user's failures by user ID and the team can
 see which use keeps people paying. It records **what kind of action ran, on which app, and whether it worked**, the
 **run trajectory** (each model turn and tool call of a built-in run, as kinds, apps, codes and times) and the
-**install path** (install, updates, launches, permissions, sign-in) and the onboarding first-task step (page shown, own task started, and whether it worked): never what the user typed or said, what was on
+**install path** (install, updates, launches, permissions, sign-in), the onboarding first-task step (page shown, own task started, and whether it worked) and the **purchase funnel** (credits
+strip shown, plans opened, plan and payment way picked, checkout opened): never what the user typed or said, what was on
 screen, or any file. The full words of every run stay on the machine, in the local run traces
 ([run-traces.md](run-traces.md)).
 
@@ -24,7 +25,7 @@ Every record:
 | Field | Value |
 |---|---|
 | `id` | UUID made on the device; the server ignores a repeat |
-| `kind` | `action` (one observe, act or open_app), `run` (one built-in agent run) or `event` (one install-path or onboarding event) |
+| `kind` | `action` (one observe, act or open_app), `run` (one built-in agent run) or `event` (one install-path, onboarding or purchase-funnel event) |
 | `at` | start, ISO-8601 UTC |
 | `ms` | duration in milliseconds |
 | `source` | who asked: `app` (an `event`), `agent` (the built-in planner), `resident`, `channel` (a run handed to an attached agent), or `mcp:<client>` (an MCP client by its self-reported name) |
