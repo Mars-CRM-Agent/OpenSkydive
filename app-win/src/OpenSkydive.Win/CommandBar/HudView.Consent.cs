@@ -27,6 +27,7 @@ public sealed partial class HudView
         Visibility = Visibility.Collapsed,
     };
     readonly Grid consentButtons;
+    PaymentConsent? shownConsent; // what consentNotice shows now
     // The bar always draws dark glass, but over a light wallpaper or a white window the glass turns pale and white text
     // on it falls to about 3:1. While a question waits, the question line and Decline get a dark fill over the glass, so
     // a payment or deletion question reads at well over 4.5:1 whatever is behind it (macOS consentBacking).
@@ -48,7 +49,18 @@ public sealed partial class HudView
         SetVoiceMenuOpen(false);
         SetAgentMenuOpen(false);
         typingStack.Visibility = listeningRow.Visibility = Visibility.Collapsed;
-        if (consentNotice.Text == held.Text) return;
+        if (shownConsent == held) return;
+        shownConsent = held;
+        if (held.ButtonsOnly)
+        {
+            // Spoken answers are off: the question in the smaller type, and under it what to do (macOS ConsentNotice).
+            consentNotice.Inlines.Clear();
+            consentNotice.FontSize = 14;
+            consentNotice.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = held.Text });
+            consentNotice.Inlines.Add(new Microsoft.UI.Xaml.Documents.LineBreak());
+            consentNotice.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Loc.T("Consent_ButtonsOnly"), FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.Medium, Foreground = new SolidColorBrush(Color.FromArgb(217, 255, 255, 255)) });
+            return;
+        }
         consentNotice.Text = held.Text;
         // One line in the field's type; a longer question takes two smaller lines, so the amount is never cut.
         consentNotice.FontSize = 17;

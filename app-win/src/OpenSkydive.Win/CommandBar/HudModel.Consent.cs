@@ -3,8 +3,9 @@ using OpenSkydive.Win.Shell;
 namespace OpenSkydive.CommandBar;
 
 /// <summary>One payment step the service holds until the user answers (the <c>consent</c> event): <paramref name="Text"/>
-/// is the sentence shown, the same one that is spoken, in the language of the task.</summary>
-public sealed record PaymentConsent(string Id, string? RunId, string Text);
+/// is the sentence shown, the same one that is spoken, in the language of the task. <paramref name="ButtonsOnly"/>: spoken
+/// answers are off for it (the service could not judge other words, or asked again too often); the bar says to click.</summary>
+public sealed record PaymentConsent(string Id, string? RunId, string Text, bool ButtonsOnly = false);
 
 /// <summary>
 /// A payment the service holds until the user answers (docs/payment-consent.md), as macOS HUDModel+Consent.swift. The bar
@@ -45,6 +46,7 @@ public sealed partial class HudModel
             _ = AskAsync(held);
         }
         else if (ev is ConsentEvent.Closed c && Consent is { } open && (c.Id.Length == 0 || c.Id == open.Id)) EndConsent(c.Allowed);
+        else if (ev is ConsentEvent.Notice { Kind: "buttons" } n && Consent is { } shown && n.Id == shown.Id) { Consent = shown with { ButtonsOnly = true }; Notify(); }
     }
 
     /// <summary>Speaks the question, then opens the answer. Without a voice nothing is said and nothing else changes.</summary>

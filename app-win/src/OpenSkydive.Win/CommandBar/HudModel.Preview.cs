@@ -105,6 +105,11 @@ public sealed partial class HudModel
                 Phase = HudPhase.Running;
                 Consent = new PaymentConsent("preview", null, PreviewResult() ?? Loc.T("Preview_Consent"));
                 break;
+            case "consent-buttons":
+                // The same question once spoken answers are off for it (the service could not judge other words).
+                Phase = HudPhase.Running;
+                Consent = new PaymentConsent("preview", null, PreviewResult() ?? Loc.T("Preview_Consent"), ButtonsOnly: true);
+                break;
             case "tasks":
                 Phase = HudPhase.Idle;
                 board.Step("mcp:claude-code", "Claude Code", "Typing \u201CMilk, eggs, oats\u201D in Notes");
