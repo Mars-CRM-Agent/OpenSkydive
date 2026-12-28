@@ -10,6 +10,7 @@ import { judgeYes } from "./alone.js";
 import { isEcho } from "../agent/voicecmd.js";
 import { spokenAnswer } from "./phrase.js";
 import { consentTimeoutMs, DEFAULT_MS } from "./timeout.js";
+import { heardInStep, openAmountStep, stepEvent, STEP_MS } from "./step.js";
 
 export const TIMEOUT_MS = DEFAULT_MS;
 const APP_WAIT_MS = 2500; // the app reconnects within this after a service restart
@@ -61,8 +62,8 @@ export class PaymentDeclined extends Error {
 export class ConsentGate {
   // change(text, question): does what was heard change the order? (change/judge.js through runs; null: no judge, so
   // words that are no plain answer turn the spoken answer off and leave the buttons.)
-  constructor({ log = () => {}, now = () => Date.now(), timeoutMs = consentTimeoutMs(), appWaitMs = APP_WAIT_MS, speech = SPEECH, grant = () => {}, hasGrant = () => false, change = null } = {}) {
-    Object.assign(this, { log, now, timeoutMs, appWaitMs, speech, grant, hasGrant, change });
+  constructor({ log = () => {}, now = () => Date.now(), timeoutMs = consentTimeoutMs(), appWaitMs = APP_WAIT_MS, speech = SPEECH, grant = () => {}, hasGrant = () => false, change = null, stepMs = STEP_MS } = {}) {
+    Object.assign(this, { log, now, timeoutMs, appWaitMs, speech, grant, hasGrant, change, stepMs });
     this.apps = new Set(); // the app's open streams
     this.current = null;
     this.line = Promise.resolve();
@@ -104,7 +105,7 @@ export class ConsentGate {
       who.signal?.addEventListener("abort", onAbort, { once: true });
       const done = (r) => { clearTimeout(timer); who.signal?.removeEventListener("abort", onAbort); resolve(r); };
       const voice = !info.kind && (who.edits?.n ?? 0) >= EDITS ? false : undefined; // asked again too often: the buttons only
-      this.current = { id, kind: info.kind ?? "payment", done, askedAt: null, playedFrom: null, takes: [], run: who.run ?? null, text: info.text, until: this.now() + this.timeoutMs,
+      this.current = { id, kind: info.kind ?? "payment", done, timer, askedAt: null, playedFrom: null, takes: [], run: who.run ?? null, text: info.text, until: this.now() + this.timeoutMs,
         who, info, judging: 0, judgedAt: null, voiceOff: voice === false,
         event: { type: "consent", kind: info.kind ?? "payment", consent_id: id, run_id: who.run ?? null, client: who.run ? null : who.client ?? null, text: info.text, lang: info.lang, action: info.action, amount: info.amount ? { value: info.amount.value, currency: info.amount.currency } : null, payee: info.payee ?? null, app: info.app, ...(voice === false && { voice }) } };
       this.log(info.kind ? `consent: asked (${info.kind}, ${info.why})` : `consent: asked (${info.action}, amount ${info.amount ? "read" : "unclear"}, payee ${info.payee ? "read" : "unclear"}, ${info.why})`);
@@ -170,6 +171,7 @@ export class ConsentGate {
     const allowed = !!answer;
     this.current = null;
     if (reason === "edited" && c.who?.edits) c.who.edits.n++;
+    if (c.step) clearTimeout(c.step.timer);
     this.log(`consent: ${allowed ? "allowed" : "not allowed"} (${reason})`);
     this.cast({ type: "consent_closed", consent_id: id, run_id: c.run, allowed, reason });
     c.done({ allowed, reason, ...(reason === "edited" && { words: c.edited }) });
@@ -190,6 +192,7 @@ export class ConsentGate {
     const c = this.current, now = this.now();
     if (!c || c.id !== id) return { answer: null, open: false };
     if (c.kind === "high_risk_app") return { answer: null, open: true, forbidden: true };
+    if (c.step) return heardInStep(this, c, text, startedAgo, { wordsAgo, sounds: Array.isArray(sounds) ? appSounds(sounds, now) : null });
     const kind = c.event.kind, plain = spokenAnswer(text, kind);
     const earlier = c.takes.filter((t) => now - t.at < EARLIER_MS).map((t) => t.text);
     c.takes.push({ text, at: now });
@@ -205,7 +208,7 @@ export class ConsentGate {
       // A yes counts only once every other take was judged and it was said after that (item 1152); a refusal always does.
       if (c.voiceOff) return this.unanswered(c, "spoken answers are off for this question: the buttons answer it");
       if (c.judging > 0 || (c.judgedAt != null && began < c.judgedAt)) return this.unanswered(c, "a yes said before other words were judged");
-      if (r.verdict === "alone") return this.answered(c, true, "agreed by voice");
+      if (r.verdict === "alone") return kind === "payment" ? openAmountStep(this, c) : this.answered(c, true, "agreed by voice"); // a payment: say the amount too (step.js)
       if (r.verdict === "pending" && left > 0) { setTimeout(() => judge(left - 1), RECHECK_MS).unref?.(); return { answer: null, open: true }; }
       return this.unanswered(c, `a yes that does not count: ${r.why}`);
     };
@@ -246,7 +249,7 @@ export class ConsentGate {
   connect(send) {
     this.apps.add(send);
     for (const w of this.waiters) w();
-    if (this.current) try { send(this.shown()); } catch {}
+    if (this.current) try { send(this.shown()); if (this.current.step) send(stepEvent(this, this.current)); } catch {}
     return () => {
       if (this.apps.delete(send) && !this.apps.size && this.current) {
         const c = this.current;

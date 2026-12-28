@@ -867,6 +867,13 @@
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登入後才能試聽聲音</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用這個聲音說話。也可以直接說「換成女聲」「換成男聲」或說出聲音名稱，例如「換成雪松」。試聽免費；語音回饋每個任務約 0.3 點數。線上聲音無法使用時保持靜默。</value></data>
   <data name="Consent_Agree" xml:space="preserve"><value>同意</value></data>
+  <data name="Consent_Pay" xml:space="preserve"><value>付款</value></data>
+  <data name="Consent_CheckAmount" xml:space="preserve"><value>請核對螢幕上的金額</value></data>
+  <data name="Consent_Seconds" xml:space="preserve"><value>{0} 秒</value></data>
+  <data name="Consent_StepDifferent" xml:space="preserve"><value>金額不一致，請再說一次，或點「付款」</value></data>
+  <data name="Consent_StepOnlyAmount" xml:space="preserve"><value>請只說出金額，或點「付款」</value></data>
+  <data name="Consent_StepClick" xml:space="preserve"><value>請點「付款」確認這個金額</value></data>
+  <data name="Consent_StepSay" xml:space="preserve"><value>說出金額，或點「付款」</value></data>
   <data name="Consent_Decline" xml:space="preserve"><value>拒絕</value></data>
   <data name="Consent_AgreeHelp" xml:space="preserve"><value>只放行這一次</value></data>
   <data name="Consent_DeclineHelp" xml:space="preserve"><value>不做這一步，並停下任務</value></data>

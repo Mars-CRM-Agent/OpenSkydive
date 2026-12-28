@@ -82,8 +82,10 @@ test("a yes said while other words are judged, or before the verdict, does not c
   clock.t += 1000; release({ change: false, by: "test" }); await tick();
   clock.t += 500; assert.deepEqual(g.gate.heard(id, "同意", 2000, { sounds: [[2000, 100]] }), { answer: null, open: true }, "begun before the verdict");
   clock.t += 12_000; // long after the other words and the verdict
-  assert.deepEqual(g.gate.heard(id, "同意", 300, { sounds: [[300, 100]] }), { answer: true, open: false });
-  assert.deepEqual(await g.asked, { allowed: true, reason: "agreed by voice" });
+  assert.deepEqual(g.gate.heard(id, "同意", 300, { sounds: [[300, 100]] }), { answer: null, open: true, step: "amount" }, "a yes opens the amount step");
+  clock.t += 2000;
+  assert.deepEqual(g.gate.heard(id, "九十九", 300, { sounds: [[300, 100]] }), { answer: true, open: false });
+  assert.deepEqual(await g.asked, { allowed: true, reason: "agreed by voice and amount" });
 });
 
 test("no judge or no verdict: the spoken yes is off, the app says to use the buttons, a click still answers, a no still counts", async () => {
@@ -138,4 +140,45 @@ test("OPENSKYDIVE_CHANGE_JUDGE=off (field tests) leaves no judge, as when none c
   process.env.OPENSKYDIVE_CHANGE_JUDGE = "off";
   try { assert.deepEqual(changeModels(rt), []); } finally { delete process.env.OPENSKYDIVE_CHANGE_JUDGE; }
   assert.equal(changeModels(rt).length, 2);
+});
+
+// The amount step (step.js) after a spoken yes, with the change judge: one box, both rules.
+async function inStep(change) {
+  const clock = { t: 1_000_000 }, g = open(change, {}, clock), id = await ready(g);
+  clock.t += 3000; g.gate.heard(id, "同意", 300, { sounds: [[300, 100]] });
+  assert.ok(g.gate.current.step, "a spoken yes opens the amount step");
+  return { ...g, id, clock };
+}
+
+test("in the amount step, words that change the order close the question unpaid", async () => {
+  const g = await inStep(async () => ({ change: true }));
+  g.clock.t += 1000; g.gate.heard(g.id, "再加一块蛋糕", 300);
+  assert.deepEqual(await g.asked, { allowed: false, reason: "edited", words: "再加一块蛋糕" });
+});
+
+test("in the amount step, an amount said while other words are judged does not count; the buttons still pay", async () => {
+  let release; const g = await inStep(() => new Promise((r) => { release = r; }));
+  g.clock.t += 1000; g.gate.heard(g.id, "那个", 300);
+  g.clock.t += 500; assert.equal(g.gate.heard(g.id, "九十九", 200, { sounds: [[200, 100]] }).answer, null, "while judging");
+  release({ change: false }); await tick();
+  assert.equal(g.gate.settle(g.id, true, "agreed by click", { source: "click" }), true);
+  assert.equal((await g.asked).allowed, true);
+});
+
+test("in the amount step with no judge, spoken answers are off: the amount does not count, a click does", async () => {
+  const g = await inStep(() => null);
+  g.clock.t += 1000; g.gate.heard(g.id, "那个", 300);
+  assert.ok(g.events.some((e) => e.type === "consent_note" && e.note === "buttons"));
+  g.clock.t += 5000; assert.equal(g.gate.heard(g.id, "九十九", 200, { sounds: [[200, 100]] }).answer, null);
+  g.gate.settle(g.id, true, "agreed by click", { source: "click" });
+  assert.equal((await g.asked).reason, "agreed by click");
+});
+
+test("a change the judge missed, then a lone yes: the old amount is not paid, the amount step asks for it", async () => {
+  const clock = { t: 1_000_000 }, g = open(async () => ({ change: false }), {}, clock), id = await ready(g);
+  clock.t += 2000; g.gate.heard(id, "给出答案", 500);
+  await tick(5); clock.t += 12_000;
+  assert.deepEqual(g.gate.heard(id, "同意", 300, { sounds: [[300, 100]] }), { answer: null, open: true, step: "amount" });
+  g.gate.settle(id, false, "no amount");
+  assert.equal((await g.asked).allowed, false);
 });

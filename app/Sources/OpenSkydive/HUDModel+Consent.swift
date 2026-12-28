@@ -24,11 +24,17 @@ extension HUDModel {
             Task { await ask(held) }
         case .askedHighRisk:
             break
+        case .step(let id, let step):
+            guard consent?.id == id else { return }
+            consent?.step = step
+            voice.speechBegan = nil // only what is said from now on can be the amount
         case .closed(let id, let allowed):
             guard let held = consent, id.isEmpty || held.id == id else { return }
             endConsent(allowed: allowed)
         case .note(let id, let note):
-            if note == "buttons", consent?.id == id { consent?.buttonsOnly = true }
+            guard note == "buttons", consent?.id == id else { return }
+            consent?.buttonsOnly = true
+            if let step = consent?.step { consent?.step = AmountStep(amount: step.amount, voice: false, until: step.until, retry: step.retry) }
         }
     }
 

@@ -1100,3 +1100,12 @@
 "Revoke" = "撤销";
 "Apps you chose \"Allow Always\" for. Revoking takes effect immediately on the next action. Password managers, terminals and iPhone Mirroring are never controlled." = "这里列出你选择“永久允许”的高风险应用。撤销后在下一次操作时立即生效。密码管理器、终端和 iPhone 镜像永远不会被控制。";
 "Needs key" = "需要 Key";
+
+/* Payment amount step (ConsentStep.swift) */
+"Pay" = "付款";
+"Check the amount on screen" = "请核对屏幕上的金额";
+"%lld s" = "%lld 秒";
+"That amount doesn't match. Say it again, or click Pay" = "金额不一致，请再说一次，或点「付款」";
+"Say only the amount, or click Pay" = "请只说出金额，或点「付款」";
+"Click Pay to confirm this amount" = "请点「付款」确认这个金额";
+"Say the amount, or click Pay" = "说出金额，或点「付款」";
