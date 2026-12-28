@@ -145,6 +145,7 @@ export class FrontSession {
 
   async end() {
     if (this.pointer) await this.d.movePointer(this.pointer).catch(() => {});
-    await this.d.restore(this.was).catch(() => {});
+    // restored: false when the app that was in front could not be given back (front-session-win.js).
+    this.restored = await this.d.restore(this.was).then((r) => r !== false, () => false);
   }
 }

@@ -3,14 +3,15 @@
 // brings the app to the front at the first input step and gives the front, the pointer and the
 // clipboard back when the plan ends. Reads (frames, OCR, AX, waits) stay in the background.
 import { FrontSession } from "./executor/front-input.js";
+import { FrontSessionWin } from "./executor/front-session-win.js";
 import { platform } from "./platform/index.js";
 import { appWindows, capturesBlocked, isMainTitle, topWindowId } from "./wintitles.js";
 
-// The executor can drive an app in the foreground: the macOS native helper (it keeps the window of
-// the last frame), or any executor that brings its own frontSession (tests).
+// The executor can drive an app in the foreground: the native helper on macOS or Windows (it keeps
+// the window of the last frame), or any executor that brings its own frontSession (tests).
 export function canFront(x) {
   if (typeof x?.frontSession === "function") return true;
-  return platform.name === "darwin" && x?.windows instanceof Map && typeof x.lastSize === "function" && typeof x.windowFrame === "function";
+  return ["darwin", "win32"].includes(platform.name) && x?.windows instanceof Map && typeof x.lastSize === "function" && typeof x.windowFrame === "function";
 }
 
 // Started on the first input step. Click pixels are in the last frame captured of the app, as in draw.
@@ -29,7 +30,7 @@ async function openSession(x, app, title) {
   const size = x.lastSize(app);
   if (!size) throw new Error(`no window of ${app} to act in; nothing was sent`);
   await x.reset();
-  return new FrontSession(app, { size, window: x.windows.get(app) ?? (await x.windowFrame(app)) }).start();
+  return newSession(app, { size, window: x.windows.get(app) ?? (await x.windowFrame(app)) }).start();
 }
 
 async function titledSession(x, app, title) {
@@ -43,13 +44,27 @@ async function titledSession(x, app, title) {
   await x.reset();
   let session = null;
   const check = async () => {
-    const now = (await appWindows(app)).find((v) => v.id === w.id);
+    const now = (await appWindows(app, session.drv)).find((v) => v.id === w.id);
     if (!now || now.title !== title) throw new Error(`the ${app} window is no longer titled ${q(title)}; nothing more was sent`);
     // Another window of the app (the main one, another chat) may hold the keyboard.
-    if ((await topWindowId(session.frame.pid)) !== w.id) throw new Error(`the ${app} window ${q(title)} is not the app's front window; nothing more was sent`);
+    if ((await topWindowId(session.frame.pid, session.drv)) !== w.id) throw new Error(`the ${app} window ${q(title)} is not the app's front window; nothing more was sent`);
   };
-  session = new FrontSession(app, { window: w, deps: { check } });
+  session = newSession(app, { window: w, deps: { check } });
   return session.start();
+}
+
+// Windows: the same session over SendInput (executor/front-session-win.js); its PowerShell process also reads
+// the window titles for check, so a key does not wait for a new process.
+const newSession = (app, opts) => (platform.name === "win32" ? new FrontSessionWin(app, opts) : new FrontSession(app, opts));
+
+// What came back after the plan: the previous front app, the pointer and the clipboard, each unless
+// the session says it could not be put back.
+export function restoredWords(session) {
+  const all = [["the previous front app", session.restored !== false], ["the pointer", true], ["the clipboard", session.clipboardRestored !== false]];
+  const list = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0]);
+  const back = all.filter(([, ok]) => ok).map(([w]) => w);
+  const lost = all.filter(([, ok]) => !ok).map(([w]) => w);
+  return `${list(back)} ${back.length > 1 ? "were" : "was"} restored${lost.length ? `, but ${list(lost)} could not be brought back` : ""}`;
 }
 
 export async function frontPlan(engine, args, hooks = {}) {
@@ -66,11 +81,14 @@ export async function frontPlan(engine, args, hooks = {}) {
   // One paste per type step: chunks would be separate cmd+V presses for nothing.
   const sub = new engine.constructor(fx, engine.vision, { pollMs: engine.pollMs, typeChunkSize: 1_000_000 });
   sub.front = true;
+  let res = null;
   try {
-    const res = await sub.plan(args, hooks);
-    if (session) res.foreground = `${args.app} was in front for this plan; the previous front app, the pointer and the clipboard were restored`;
+    res = await sub.plan(args, hooks);
     return res;
   } finally {
     await session?.end();
+    if (session && res) {
+      res.foreground = `${args.app} was in front for this plan; ${restoredWords(session)}`;
+    }
   }
 }

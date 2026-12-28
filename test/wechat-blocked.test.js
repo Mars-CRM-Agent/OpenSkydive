@@ -20,13 +20,14 @@ test("observe points at the chat's own window when WeChat blocks screenshots", a
   assert.doesNotMatch(r.text, /has not drawn its content/);
 });
 
-test("the planner's type_text and press_key can aim at a chat window, on the Mac only", () => {
+test("the planner's type_text and press_key can aim at a chat window, on the Mac and on Windows", () => {
   assert.equal(toPlan("type_text", { app: "WeChat", text: "hi", window: "Alice" }).plan.window, "Alice");
   assert.equal(toPlan("press_key", { app: "WeChat", key: "Return", window: "Alice" }).plan.window, "Alice");
   assert.equal(toPlan("press_key", { app: "WeChat", key: "Return" }).plan.window, undefined);
   const props = (os, name) => agentTools(os).find((t) => t.function.name === name).function.parameters.properties;
   assert.ok(props("darwin", "type_text").window);
-  assert.equal(props("win32", "type_text").window, undefined);
+  assert.ok(props("win32", "type_text").window);
+  assert.ok(props("win32", "press_key").window);
 });
 
 test("with screenshots blocked, nothing is typed into the main window", async () => {
