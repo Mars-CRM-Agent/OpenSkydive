@@ -1,10 +1,11 @@
 // The titled windows of an app, for apps whose content cannot be read or captured (WeChat 4.x sets
 // its windows' sharing type to none, and its AX tree is empty). A WeChat chat opened as its own
 // window (double-click in the chat list) is titled with the chat's name, so act {window: title}
-// can aim keys and text at one chat without a screenshot (frontplan.js). macOS only.
+// can aim keys and text at one chat without a screenshot (frontplan.js). Windows: wintitles-win.js.
 import { resolveBundleId } from "./executor/app-id.js";
 import { jxa } from "./osa/pool.js";
 import { platform } from "./platform/index.js";
+import { appWindowsWin, topWindowIdWin } from "./wintitles-win.js";
 
 const JXA = `ObjC.import('AppKit'); ObjC.import('CoreGraphics');
 function run(argv) {
@@ -17,7 +18,9 @@ function run(argv) {
 }`;
 
 // [{id, title, onscreen, capturable, x, y, width, height}] for `app` (bundle id or name); [] elsewhere.
-export async function appWindows(app) {
+// `drv`: the foreground session's PowerShell process on Windows.
+export async function appWindows(app, drv) {
+  if (platform.name === "win32") return appWindowsWin(app, drv);
   if (platform.name !== "darwin") return [];
   const name = (await resolveBundleId(app)) ?? String(app).split("/").filter(Boolean).pop().replace(/\.app$/i, "");
   try { return JSON.parse(await jxa(JXA, [name], { timeout: 5000 })); } catch { return []; }
@@ -39,7 +42,8 @@ function run(argv) {
 }`;
 
 // The id of the process's topmost window, or 0 when there is none or it cannot be read.
-export async function topWindowId(pid) {
+export async function topWindowId(pid, drv) {
+  if (platform.name === "win32") return topWindowIdWin(pid, drv);
   try { return Number(await jxa(TOP, [String(pid)], { timeout: 5000 })) || 0; } catch { return 0; }
 }
 
