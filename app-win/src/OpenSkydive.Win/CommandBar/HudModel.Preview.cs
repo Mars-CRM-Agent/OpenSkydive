@@ -109,6 +109,7 @@ public sealed partial class HudModel
                 // The same question once spoken answers are off for it (the service could not judge other words).
                 Phase = HudPhase.Running;
                 Consent = new PaymentConsent("preview", null, PreviewResult() ?? Loc.T("Preview_Consent"), ButtonsOnly: true);
+                break;
             case "consent-step":
                 // The amount step after a spoken yes (HudView.ConsentStep); `--preview-result <retry>` shows its hint.
                 Phase = HudPhase.Running;

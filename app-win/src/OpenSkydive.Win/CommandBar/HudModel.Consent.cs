@@ -60,7 +60,7 @@ public sealed partial class HudModel
         else if (ev is ConsentEvent.Notice { Kind: "buttons" } n && Consent is { } shown && n.Id == shown.Id)
         {
             // Spoken answers off: the question says to click; in the amount step, the step becomes click only.
-            Consent = shown with { ButtonsOnly = true, Step = shown.Step is { } s ? s with { Voice = false } : null };
+            Consent = shown with { ButtonsOnly = true, Step = shown.Step is { } shownStep ? shownStep with { Voice = false } : null };
             Notify();
         }
     }
