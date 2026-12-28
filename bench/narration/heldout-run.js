@@ -14,7 +14,7 @@ import { startService } from "./service.js";
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const mode = arg("mode", "founder"), port = Number(arg("port", 18944)), out = arg("out"), pause = Number(arg("pause", 900));
 const ahead = !process.argv.includes("--no-ahead"), seed = Number(arg("seed", 7));
-const files = { a: "./heldout.js", b: "./heldout-b.js", c: "./heldout-c.js", d: "./heldout-d.js", e: "./heldout-e.js" };
+const files = { a: "./heldout.js", b: "./heldout-b.js", c: "./heldout-c.js", d: "./heldout-d.js", e: "./heldout-e.js", f: "./heldout-f.js" };
 const emit = (o) => { const s = JSON.stringify(o); console.log(s); if (out) appendFileSync(out, `${s}\n`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
