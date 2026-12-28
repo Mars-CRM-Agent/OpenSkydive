@@ -90,13 +90,14 @@ const pairsOf = (v) => (Array.isArray(v) ? v.filter((p) => Array.isArray(p) && N
 const followed = (lines, g, formula) => { const p = pairsOf(lines[0]?.points ?? g.points); const c = p.length >= 3 && curveOf(p, formula); return !!c && c.off <= 0.05; };
 
 const isGraph = (it) => it?.type === "graph" || (it?.graph && typeof it.graph === "object" && !Array.isArray(it.graph));
-const seg = (it) => (it && ["line", "underline", "arrow"].includes(it.type) && !it.text && !it.label && Array.isArray(it.from) && Array.isArray(it.to) ? [it.from.map(Number), it.to.map(Number)] : null);
+// A stroke given by from and to, or by two points ({type: "line", points: [[438, 532], [754, 532]]}, macOS, 2026-12-28).
+const seg = (it) => { if (!it || !["line", "underline", "arrow"].includes(it.type) || it.text || it.label) return null; const p = Array.isArray(it.from) && Array.isArray(it.to) ? [it.from, it.to] : pairsOf(it.points).length === 2 ? pairsOf(it.points) : null; return p && p.map((q) => q.map(Number)); };
 /**
  * Axes drawn by hand beside a graph item: two long crossing strokes, sent with the graph the program draws axes for.
  * They ran across the whole screen through the graph (y = cos x, macOS, 2026-12-28).
  */
 export function withoutHandAxes(items) {
-  const long = (s) => Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) >= 250, flat = (s, k) => Math.abs(s[1][k] - s[0][k]) <= Math.abs(s[1][1 - k] - s[0][1 - k]) * 0.03;
+  const long = (s) => Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) >= 150, flat = (s, k) => Math.abs(s[1][k] - s[0][k]) <= Math.abs(s[1][1 - k] - s[0][1 - k]) * 0.03;
   const hs = items.map((it, i) => [i, seg(it)]).filter(([, s]) => s && long(s) && flat(s, 1)), vs = items.map((it, i) => [i, seg(it)]).filter(([, s]) => s && long(s) && flat(s, 0));
   const t = 30, meet = (h, v) => v[0][0] >= Math.min(h[0][0], h[1][0]) - t && v[0][0] <= Math.max(h[0][0], h[1][0]) + t && h[0][1] >= Math.min(v[0][1], v[1][1]) - t && h[0][1] <= Math.max(v[0][1], v[1][1]) + t;
   const drop = new Set(hs.flatMap(([i, h]) => vs.filter(([, v]) => meet(h, v)).flatMap(([j]) => [i, j])));

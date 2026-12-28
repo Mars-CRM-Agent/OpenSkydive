@@ -169,3 +169,9 @@ test("the only free formula becomes an unlabelled graph's label when the graph's
   assert.deepEqual([out.length, out[0].graph.lines[0].label], [1, "y = \\cos x"]);
   assert.equal(curveItems([graph, { type: "text", text: "y = x^2" }], "画个图").length, 2, "a formula the points do not follow stays apart");
 });
+
+test("hand axes given as two-point lines beside a curve of screen places are left out once it is a graph", () => {
+  const curve = { type: "polyline", points: range(461, 731, 23).map((x) => [x, Math.round(532 - 80 * Math.sin((x - 596) / 21.5))]) };
+  const out = curveItems([curve, { type: "line", points: [[438, 532], [754, 532]] }, { type: "line", points: [[596, 637], [596, 427]] }, { type: "text", x: 700, y: 450, text: "y = \\sin(x)" }], "画一个正弦函数。");
+  assert.deepEqual([out.length, out[0].type, out[0].lines[0].label], [1, "graph", "y = \\sin(x)"]);
+});
