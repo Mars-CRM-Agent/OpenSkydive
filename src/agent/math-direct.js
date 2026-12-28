@@ -219,6 +219,15 @@ export function directMath(instruction) {
   return { expr, answer, text };
 }
 
+const CALC_LEAD = /^(?:请|帮我|请帮我|麻烦)?\s*(?:用|打开|开启|在)\s*(?:计算器|計算機|\bcalculator\b|\bcalc\b)\s*(?:里|中|上)?\s*(?:来|去)?\s*(?:算一下|计算一下|算一算|算|计算|求)?[,，:：\s]*|^(?:please\s+)?(?:use|open|in)\s+(?:the\s+)?(?:calculator|calc)\s*(?:to\s+)?(?:compute|calculate|evaluate|solve)?[,:\s]*/i;
+
+/** Evaluate an arithmetic instruction that explicitly asked for Calculator (used to verify Calculator display). */
+export function evalCalcInstruction(instruction) {
+  const s = String(instruction ?? "").trim().replace(CALC_LEAD, "").trim();
+  if (!s || s === String(instruction ?? "").trim()) return null;
+  return directMath(s);
+}
+
 /** Direct arithmetic run: computes exact answer without opening Calculator or calling a planner. */
 export function mathRun(runs, instruction, { context, thread = "continue", speak = false } = {}) {
   if (!runs.rt?.apps || context?.point) return null;
