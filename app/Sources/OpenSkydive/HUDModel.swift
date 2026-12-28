@@ -134,7 +134,8 @@ final class HUDModel: ObservableObject {
     // MARK: Sending
 
     /// Sends the field, or `said` (a voice take) while the field keeps showing the next take.
-    /// `voice`: the words came by voice (a take of voice mode or push-to-talk); the service then shows the task's steps in front (src/agent/stage.js).
+    /// `voice`: the words came by voice (a take of voice mode or push-to-talk); the service then shows the task's steps in front (src/agent/stage.js)
+    /// and may take one picture of the main screen for it (docs/screen-context.md). Typed text never says so.
     func submit(_ said: String? = nil, point: [String: Any]? = nil, voice: Bool = false) {
         let instruction = (said ?? text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !instruction.isEmpty else { return }
