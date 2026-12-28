@@ -82,18 +82,35 @@ export const commandLike = (text) => {
   return parts.length > 0 && parts.every((c) => zhClause(c) || enClause(c));
 };
 
-// A clause that only calls the audience to look or listen: who (大家, 同学们, everyone, class) and/or the call itself.
-const ZH_WHO = "大家|各位|同学们|朋友们|小朋友们|观众朋友们|你们|家人们";
+// A clause that only calls the audience: a pure call to look ("看这里", "注意看"), or a short clause naming the audience
+// that is no request of its own and says nothing about the agent ("大家跟上", "观众请看", "Alright students", "Look at
+// the board", "check the corner, viewers"). Structure, not a word list of calls: the calls vary without end.
+const ZH_WHO = "大家|大伙儿|大伙|各位同学|各位|同学们|同学|朋友们|小朋友们|小伙伴们|观众朋友们|观众们|观众|你们|家人们";
 const ZH_CALL = "注意看|仔细看|认真看|看好了|看好|看清楚|看一下|看一看|看这里|看这边|看过来|看屏幕|请看|来看|瞧好了|瞧|注意了|注意|看";
-const ZH_LOOK = new RegExp(`^${LEAD}(?:来|好了)?[，,\\s]*(?:(?:${ZH_WHO})(?:都|请|一起)*(?:${ZH_CALL})?|(?:${ZH_CALL}))(?:这里|这边|一下|好了|屏幕|黑板|啊|哦|呀|了|吧)*$`, "u");
-const EN_WHO = String.raw`everyone|everybody|folks|guys|you guys|class|team|people|y'all`;
-const EN_CALL = String.raw`look(?: at this| here| closely| carefully)?|watch(?: this| closely| carefully)?|see here|take a look|check this out|pay attention|eyes (?:up|on me|here)(?: here)?`;
-const EN_LOOK = new RegExp(String.raw`^(?:(?:ok(?:ay)?|alright|all right|right|so|now|hey|and)[,\s]+)*(?:(?:${EN_WHO})(?:[,\s]+(?:${EN_CALL}))?|(?:${EN_CALL})(?:[,\s]+(?:${EN_WHO}))?|ok(?:ay)?|alright)$`, "i");
-// "我让它画一个正方形", "let it draw", "I'll have it circle the answer": a request made through the agent.
-const ZH_THROUGH = /^(?:我们|咱们|我)?(?:来|先|再|现在)?(?:让|叫|请)它(?:来|再|先|帮我们|给大家)?/u;
-const EN_THROUGH = /^(?:(?:i'll|i will|i'm going to|i'm gonna|let's|let me|we'll|we will|we're going to)\s+)?(?:have|let|get|ask)\s+it\s+(?:to\s+)?/i;
+const ZH_LOOK = new RegExp(`^${LEAD}(?:来|好了)?[，,\\s]*(?:${ZH_CALL})(?:这里|这边|一下|好了|屏幕|黑板|啊|哦|呀|了|吧)*$`, "u");
+const ZH_AUDIENCE = new RegExp(`^${LEAD}(?:来|好了)?[，,\\s]*(?:${ZH_WHO})(.{0,6})$`, "u");
+const AGENT_WORD = /它|他|她/u;
+function zhLooks(c) {
+  if (ZH_LOOK.test(c)) return true;
+  const m = ZH_AUDIENCE.exec(c);
+  return !!m && !AGENT_WORD.test(m[1]) && !(m[1] && zhClause(m[1]));
+}
+const EN_WHO = /\b(?:everyone|everybody|folks|guys|class|students|viewers|audience|team|people|kids|friends|y'all|you all|chat)\b/i;
+const EN_CALL = /^(?:(?:ok(?:ay)?|alright|all right|right|so|now|hey|and)[,\s]+)*(?:look|watch|see|check|notice|eyes|pay attention|focus|attention|heads up)\b/i;
+const EN_AGENT = /\b(?:it|it's|its|the agent|the assistant|the app|this app)\b/i;
+function enLooks(c) {
+  const t = c.replace(/[.!]+$/, "");
+  if (/^(?:ok(?:ay)?|alright|all right)$/i.test(t)) return true;
+  if (t.split(/\s+/).length > 7 || EN_AGENT.test(t) || enClause(t)) return false;
+  return EN_WHO.test(t) || EN_CALL.test(t);
+}
+// "我让它画一个正方形", "让他把…" (speech-to-text often writes 它 as 他), "let it draw", "and have it type…", "ask it to…".
+const ZH_THROUGH = /^(?:我们|咱们|我)?(?:来|先|再|现在)?(?:让|叫|请)(?:它|他)(?:来|再|先|帮我们|给大家)?/u;
+const EN_THROUGH = /^(?:(?:and|then|now|so)\s+)?(?:(?:i'll|i will|i'm going to|i'm gonna|let's|let me|we'll|we will|we're going to)\s+)?(?:have|let|get|ask|tell)\s+it\s+(?:to\s+)?/i;
+// What follows is advice to the listeners ("draw your own version at home", "回去自己画一个试试"), not a request.
+const ADVICE = /自己|回去|课后|在家|试试|试一试|练习|yourself|yourselves|at home|on your own|your own|try it|practice/iu;
 const DONE = /了[吧啊呀哦]?$/u;
-const looks = (c) => ZH_LOOK.test(c) || EN_LOOK.test(c.replace(/[.!]+$/, ""));
+const looks = (c) => zhLooks(c) || enLooks(c);
 
 /** The take calls the audience to look, then is a whole request (to the agent, or through it): see the head comment. */
 export function addressedCommand(text) {
@@ -104,7 +121,7 @@ export function addressedCommand(text) {
   while (i < parts.length && looks(parts[i])) i++;
   const rest = parts.slice(i).map((c) => c.replace(ZH_THROUGH, "").replace(EN_THROUGH, ""));
   // "大家看，画好了": a clause that ends in 了 tells what is done, not what to do.
-  return i > 0 && rest.length > 0 && rest.every((c) => c && (zhClause(c) || enClause(c)) && !AUDIENCE.test(c) && !DONE.test(c));
+  return i > 0 && rest.length > 0 && rest.every((c) => c && (zhClause(c) || enClause(c)) && !AUDIENCE.test(c) && !DONE.test(c) && !ADVICE.test(c));
 }
 
 /** A short, whole request to the agent, not talk to anyone else: it needs no model to judge. */

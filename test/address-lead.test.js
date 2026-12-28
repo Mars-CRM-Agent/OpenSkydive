@@ -11,6 +11,7 @@ const REQUESTS = [
   "Okay everyone, look here: circle the answer.", "Watch this, everyone, I'll have it draw a triangle.",
   "Everyone, look, draw the axis first.", "Okay, watch closely, let it erase everything.",
   "Alright class, eyes up here, highlight the second line.",
+  "Okay viewers, look at the top, have it highlight the title.", "大家留意，让他把第三行删掉。", "Students, check the left side, then ask it to circle the date.",
 ];
 const TALK = [
   "大家看，它刚才画了一个圆。", "大家看好了，画函数要先定坐标轴。", "同学们注意，删除之前一定要备份。", "大家看，打开设置就能找到。",
@@ -18,6 +19,10 @@ const TALK = [
   "大家看，画一个圆就这么简单。", "同学们，这个功能很好用。", "大家好。",
   "Everyone, look, it just drew a circle.", "Watch how it draws the circle.", "Watch, it's going to draw a square.",
   "Look here, everyone, the answer is five.", "Look, everyone, this is the answer.",
+  "Everyone, look, draw your own version at home.", "同学们注意，回去自己画一个试试。", "Viewers, check the corner, it already typed your name.",
+  "Class, watch it draw a hexagon.", "Everyone, watch, it will erase the outline next.", "大家跟上，它马上就画完了。",
+  "大家看到没有，它把结果标出来了。", "观众请看，这就是我们要的效果。", "Okay students, look at the board, the answer is on the left.",
+  "大家注意听，接下来讲第三题。", "Folks, eyes up, this part is important.", "大家看，让它自己选吧。",
 ];
 
 test("a call to look, then a request, starts at once by the local rule", () => {
