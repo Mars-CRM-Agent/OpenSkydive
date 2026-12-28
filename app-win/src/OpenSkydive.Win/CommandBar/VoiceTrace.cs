@@ -57,16 +57,22 @@ internal static class VoiceTrace
     }
 
     static bool probing;
+    /// <summary>When the UI thread last ran a queued probe: a hang that never ends writes no "ui late" line, so the
+    /// probe thread reports one that has lasted over a second while it lasts.</summary>
+    static long lastUi;
     static void Probe(DispatcherQueue ui)
     {
         if (probing) return;
         probing = true;
+        lastUi = Ms;
         new Thread(() =>
         {
             while (true)
             {
                 var sent = Ms;
-                ui.TryEnqueue(() => { var late = Ms - sent; if (late > 100) Write($"ui late {late}ms"); });
+                ui.TryEnqueue(() => { Interlocked.Exchange(ref lastUi, Ms); var late = Ms - sent; if (late > 100) Write($"ui late {late}ms"); });
+                var gap = Ms - Interlocked.Read(ref lastUi);
+                if (gap > 1000 && gap % 1000 < 250) Write($"ui stalled {gap}ms");
                 ThreadPool.GetAvailableThreads(out var free, out _);
                 ThreadPool.GetMaxThreads(out var max, out _);
                 var pending = ThreadPool.PendingWorkItemCount;

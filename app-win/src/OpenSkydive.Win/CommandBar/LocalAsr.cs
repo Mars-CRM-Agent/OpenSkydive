@@ -191,6 +191,7 @@ public sealed class LocalAsr : IDisposable
         var segment = root.TryGetProperty("segment", out var s) && s.TryGetInt32(out var n) ? n : 0;
         var isFinal = root.TryGetProperty("is_final", out var f) && f.ValueKind == JsonValueKind.True;
         var isEof = root.TryGetProperty("is_eof", out var e) && e.ValueKind == JsonValueKind.True;
+        if (VoiceTrace.On) VoiceTrace.Write($"asr {(isFinal ? "final" : "partial")} segment {segment}, {text.Length} characters{(isEof ? ", eof" : "")}");
         if (isFinal)
         {
             if (text.Length > 0 && (segment != lastSegment || !isEof))
