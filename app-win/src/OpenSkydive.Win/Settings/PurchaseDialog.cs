@@ -290,7 +290,7 @@ internal sealed class PurchaseDialog
         opening = true;
         Fail(null);
         Refresh();
-        var paidBefore = Status.PaidOrderNo;
+        var paidBefore = Status.PaidOrderNo; PurchaseFunnel.PlanPicked(Plan.Id, Methods().Length > 1 ? methods!.Selected : Methods()[0], AccountDialogs.Currency);
         string? url = null;
         // The service takes a method only where there is a choice: yuan with WeChat Pay on offer.
         try { url = await AccountClient.CheckoutUrl(Plan.Id, AccountDialogs.Currency, Methods().Length > 1 ? methods!.Selected : null); }
