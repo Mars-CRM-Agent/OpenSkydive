@@ -8,7 +8,10 @@
 //   - mismatch (another folder, or no window): the run goes back with both paths, at most MAX_PUSHES times; still
 //     wrong, the paths go to the verdict (judge.js) as a fact read by code, so the end reason is the judge's;
 //   - unknown (the path cannot be read): never a pass. The run goes back once to make sure of the location; the
-//     answer after that stands, so a broken probe costs one turn, not a loop.
+//     answer after that stands, so a broken probe costs one turn, not a loop;
+//   - unavailable (macOS only: neither Accessibility nor an Automation grant for Finder can read it): no check, the
+//     answer stands as before this check. Most Macs never grant OpenSkydive Automation of Finder, and pushing them
+//     on every such request would cost a turn each time.
 import { probeFolder } from "./folder-probe.js";
 
 export const MAX_PUSHES = 2;
@@ -54,8 +57,10 @@ export const openedManager = (opened) => [...(opened?.keys?.() ?? [])].some((k) 
 const norm = (p, os) => { const s = String(p ?? "").replace(/[\\/]+$/, ""); return os === "win32" ? s.toLowerCase() : s; };
 const managerName = (os) => (os === "win32" ? "File Explorer" : "Finder");
 
-/** Compare a probe with the wanted folder: "match" | "mismatch" | "none" | "unknown". Tabs that disagree are unknown. */
+/** Compare a probe with the wanted folder: "match" | "mismatch" | "none" | "unknown" | "unavailable". Tabs that disagree
+ * are unknown; "unavailable" is a macOS probe that had no way to read Finder (folder-probe.js). */
 export function compare(probe, os = process.platform) {
+  if (probe?.unavailable) return "unavailable";
   if (!probe?.want) return "unknown";
   if (!probe.front.length) return "none";
   const hits = probe.front.map((p) => norm(p, os) === norm(probe.want, os));
@@ -85,8 +90,9 @@ export class FolderCheck {
     const key = folderAsked(said, openedManager(opened));
     if (!key) return null;
     const t0 = Date.now(), probe = await this.probe(key), state = compare(probe, this.os), fm = managerName(this.os);
-    emit?.({ type: "folder_check", folder: key, state, front: probe?.front ?? null, want: probe?.want ?? null, ms: Date.now() - t0 });
-    if (state === "match") return null;
+    emit?.({ type: "folder_check", folder: key, state, via: probe?.via ?? null, front: probe?.front ?? null, want: probe?.want ?? null, ms: Date.now() - t0 });
+    // match, or no way to read Finder on macOS: the answer stands as it did before this check (no push, no model call).
+    if (state === "match" || state === "unavailable") return null;
     if (state === "unknown") {
       if (this.unknownAsked) return null;
       this.unknownAsked = true;

@@ -2,22 +2,21 @@
 // A window title is not a location: on Windows an Explorer window on any folder named 下载 is titled 下载, and the
 // Downloads known folder itself may live on another drive (the ROG test PC keeps it at E:\迅雷下载). So both sides
 // are read from the system:
-//   macOS: the target of Finder's front window, by JXA in the service's osascript pool; known folders are the
-//          fixed folders in the home folder. Nothing else on macOS sends Finder Apple Events (folders open through
-//          /usr/bin/open, Finder is read through AX), so the script first asks, without a prompt, whether this process
-//          may automate Finder (AEDeterminePermissionToAutomateTarget, askUserIfNeeded false); when it may not yet
-//          (-1744) or not at all (-1743), no event is sent and the location is unknown: the probe never adds an
-//          Automation prompt.
+//   macOS: Finder's front window, read through Accessibility first and through Apple Events only when this process may
+//          already automate Finder (folder-mac.js); known folders are the fixed folders in the home folder. When
+//          neither can read it the result is {unavailable: true}: folder-check.js then lets the answer stand.
 //   Windows: the topmost visible Explorer window (CabinetWClass) in z-order, and the folder each Shell.Application
 //          window on that HWND shows (one per tab); known folders through the shell: namespace, which follows a
 //          folder the user moved. One hidden PowerShell, about 0.4 to 0.8 s on the ROG.
-// probeFolder(key) -> {front: [paths] | [] (no file manager window), want: path} or null when it cannot be read, which
-// includes an Explorer window whose folder Shell.Application does not list yet (a window that just opened).
+// probeFolder(key) -> {front: [paths] | [] (no file manager window), want: path, via?}, {unavailable: true, want, why}
+// (macOS) or null when it cannot be read, which includes an Explorer window whose folder Shell.Application does not
+// list yet (a window that just opened).
 import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { jxa } from "./native-tools/sh.js";
+import { FINDER } from "./folder-mac.js";
 
 // Known folders: the folder in the macOS home folder, and the Windows shell: name.
 export const KNOWN = {
@@ -31,15 +30,6 @@ export const KNOWN = {
 };
 const TIMEOUT_MS = 4000;
 
-const FINDER = `ObjC.import('CoreServices');
-ObjC.bindFunction('AEDeterminePermissionToAutomateTarget', ['int', ['void *', 'unsigned int', 'unsigned int', 'bool']]);
-function run() {
-  const perm = $.AEDeterminePermissionToAutomateTarget($.NSAppleEventDescriptor.descriptorWithBundleIdentifier('com.apple.finder').aeDesc, 0x2A2A2A2A, 0x2A2A2A2A, false);
-  if (perm !== 0) return JSON.stringify({ perm });
-  const w = Application('com.apple.finder').finderWindows;
-  if (!w.length) return JSON.stringify({ perm, path: '' });
-  return JSON.stringify({ perm, path: ObjC.unwrap($.NSURL.URLWithString(w[0].target().url()).path) });
-}`;
 
 const PS = String.raw`$ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -73,8 +63,8 @@ export const macKnown = (key, home = homedir()) => real(join(home, KNOWN[key].ma
 
 async function probeMac(key, run) {
   const j = JSON.parse(String(await jxa(FINDER, TIMEOUT_MS, run)).trim());
-  if (j.perm !== 0 || typeof j.path !== "string") return null; // not allowed to ask Finder: unknown, never a prompt
-  return { front: j.path ? [real(j.path)] : [], want: macKnown(key) };
+  if (!j.via || typeof j.path !== "string") return { unavailable: true, want: macKnown(key), why: `ax ${j.ax ?? "?"}, apple events ${j.perm ?? "?"}` };
+  return { front: j.path ? [real(j.path)] : [], want: macKnown(key), via: j.via };
 }
 
 function probeWin(key, run) {
@@ -95,8 +85,10 @@ function probeWin(key, run) {
 export async function probeFolder(key, { os = process.platform, run } = {}) {
   if (!KNOWN[key]) return null;
   try {
-    if (os === "darwin") return await probeMac(key, run);
     if (os === "win32") return await probeWin(key, run ?? execFile);
-  } catch {}
+    if (os === "darwin") return await probeMac(key, run);
+  } catch {
+    if (os === "darwin") return { unavailable: true, want: macKnown(key), why: "error" }; // macOS never pushes on a probe it could not run
+  }
   return null;
 }

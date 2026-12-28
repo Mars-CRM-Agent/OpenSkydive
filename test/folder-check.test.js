@@ -72,13 +72,38 @@ test("the right folder lets the answer stand; a request without a folder is neve
   assert.deepEqual(f.calls, ["downloads"]);
 });
 
-test("an unreadable location is not a pass: one push, then the answer stands", async () => {
+test("Windows: an unreadable location is not a pass: one push, then the answer stands", async () => {
   const f = fake(null);
-  const check = new FolderCheck({ os: "darwin", probe: f.probe });
-  const r = await check.review(["打开访达，进入下载文件夹。"], new Map());
-  assert.match(r.push, /Where the front Finder window is could not be read/);
+  const check = new FolderCheck({ os: "win32", probe: f.probe });
+  const r = await check.review([ASK], new Map());
+  assert.match(r.push, /Where the front File Explorer window is could not be read/);
   assert.match(r.push, /system's Downloads folder/);
-  assert.equal(await check.review(["打开访达，进入下载文件夹。"], new Map()), null);
+  assert.equal(await check.review([ASK], new Map()), null);
+});
+
+const MAC_ASK = "打开访达，进入下载文件夹。";
+const MAC_DL = "/Users/me/Downloads";
+const counting = () => { const b = { calls: 0, turn: async () => { b.calls++; return { text: "DONE" }; } }; return b; };
+
+test("macOS: no Accessibility read and no Automation grant: no push and no extra model call, event unavailable", async () => {
+  const events = [];
+  const f = fake({ unavailable: true, want: MAC_DL, why: "ax no-items, apple events -1744" });
+  const v = new Verifier({ said: () => [MAC_ASK], folder: new FolderCheck({ os: "darwin", probe: f.probe }) });
+  v.note([{ call: tc("o", "observe", { app: "Finder" }), text: "ok: state of Finder follows", state: 'Window: "Downloads", App: Finder' }]);
+  const brain = counting();
+  assert.equal(await v.review(observe, { brain, said: [MAC_ASK], emit: (e) => events.push(e) }, "已打开访达并进入下载文件夹。"), null);
+  assert.equal(brain.calls, 0, "no verdict call: the answer stands as on main");
+  assert.equal(f.calls.length, 1);
+  assert.deepEqual(events.map((e) => e.state), ["unavailable"]);
+});
+
+test("macOS: Accessibility reads another folder of the same name: the run goes back", async () => {
+  const f = fake({ front: ["/Users/me/x/Downloads"], want: MAC_DL, via: "ax" }, { front: [MAC_DL], want: MAC_DL, via: "ax" });
+  const v = new Verifier({ said: () => [MAC_ASK], folder: new FolderCheck({ os: "darwin", probe: f.probe }) });
+  v.note([{ call: tc("o", "observe", { app: "Finder" }), text: "ok", state: 'Window: "Downloads", App: Finder' }]);
+  const back = await v.review(observe, null, "已进入下载文件夹。");
+  assert.match(back.push, /front Finder window is at "\/Users\/me\/x\/Downloads"/);
+  assert.equal(await v.review(observe, null, "已进入下载文件夹。"), null, "then at the real one");
 });
 
 test("Verifier: an answer after one observe of a same-named folder goes back (the 12-25 Windows takes)", async () => {
@@ -120,13 +145,16 @@ test("probeFolder reads PowerShell's JSON on Windows and Finder's front window o
   assert.equal(await probeFolder("downloads", { os: "win32", run: win("", new Error("timeout")) }), null);
   assert.deepEqual(await probeFolder("downloads", { os: "win32", run: win('{"window":false,"front":[],"want":"E:\\b"}') }), { front: [], want: "E:\b" }, "no Explorer window");
   assert.equal(await probeFolder("downloads", { os: "win32", run: win('{"window":true,"front":[],"want":"E:\\b"}') }), null, "a window Shell.Application does not list yet: unknown, not no window");
-  const mac = (out) => async (cmd, args) => { assert.equal(cmd, "/usr/bin/osascript"); assert.deepEqual(args.slice(0, 2), ["-l", "JavaScript"]); assert.match(args[3], /AEDeterminePermissionToAutomateTarget[\s\S]*false\)/); return out; };
-  const r = await probeFolder("downloads", { os: "darwin", run: mac('{"perm":0,"path":"/tmp"}') });
+  const mac = (out) => async (cmd, args) => { assert.equal(cmd, "/usr/bin/osascript"); assert.deepEqual(args.slice(0, 2), ["-l", "JavaScript"]); assert.match(args[3], /AXUIElementCopyAttributeValue[\s\S]*AEDeterminePermissionToAutomateTarget[\s\S]*false\)/); return out; };
+  const r = await probeFolder("downloads", { os: "darwin", run: mac('{"via":"ax","path":"/tmp"}') });
   assert.equal(r.front.length, 1);
+  assert.equal(r.via, "ax");
   assert.match(r.want, /Downloads$/);
-  assert.deepEqual((await probeFolder("downloads", { os: "darwin", run: mac('{"perm":0,"path":""}') })).front, [], "no Finder window");
-  assert.equal(await probeFolder("downloads", { os: "darwin", run: mac('{"perm":-1744}') }), null, "never asked: unknown, no prompt");
-  assert.equal(await probeFolder("downloads", { os: "darwin", run: mac('{"perm":-1743}') }), null, "denied: unknown");
-  assert.equal(await probeFolder("downloads", { os: "darwin", run: async () => { throw new Error("-1728"); } }), null);
+  assert.deepEqual((await probeFolder("downloads", { os: "darwin", run: mac('{"via":"ax","path":""}') })).front, [], "no Finder window");
+  assert.equal((await probeFolder("downloads", { os: "darwin", run: mac('{"via":"ae","path":"/tmp"}') })).via, "ae", "Apple Events where already allowed");
+  const off = await probeFolder("downloads", { os: "darwin", run: mac('{"via":null,"ax":"no-items","perm":-1744}') });
+  assert.equal(off.unavailable, true, "AX unread and never asked for Automation: unavailable, no prompt");
+  assert.match(off.why, /no-items.*-1744/);
+  assert.equal((await probeFolder("downloads", { os: "darwin", run: async () => { throw new Error("timeout"); } })).unavailable, true);
   assert.equal(await probeFolder("nope", { os: "darwin" }), null);
 });
