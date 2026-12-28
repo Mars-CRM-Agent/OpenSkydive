@@ -54,6 +54,7 @@ public sealed class MicCapture : IDisposable
     Action<byte[]>? onPcm;
     Action<double>? onLevel;
     CancellationTokenSource? scriptedCts;
+    static int scriptedTakes; // takes started on the scripted file in this process: only the first one hears it
 
     /// <summary>What kind of microphone failure the last <see cref="Start"/> hit, for user guidance.</summary>
     public SpeechTrouble LastFailureTrouble { get; private set; } = SpeechTrouble.None;
@@ -70,6 +71,10 @@ public sealed class MicCapture : IDisposable
         if (!string.IsNullOrEmpty(scriptedWavPath) && File.Exists(scriptedWavPath))
         {
             running = true;
+            // As on macOS (SpeechInput.swift), later takes hear nothing: a take that ended while a long run worked (about 57 s)
+            // used to start the recording again, and the same instruction reached the run a second time (bench/voice-terse
+            // mark on Windows, 2026-12-27: a second "已圈出" and a run 40 s longer).
+            if (Interlocked.Increment(ref scriptedTakes) > 1) return null;
             scriptedCts = new CancellationTokenSource();
             var ct = scriptedCts.Token;
             _ = Task.Run(() => FeedWavFile(scriptedWavPath, ct), ct);
