@@ -132,3 +132,10 @@ test("words typed into the run while its payment is asked change the order too; 
   assert.equal(g.gate.edit("r1", "再加一杯"), false, "nothing open");
   assert.equal(g.events.findLast((e) => e.consent_id === id).reason, "edited");
 });
+
+test("OPENSKYDIVE_CHANGE_JUDGE=off (field tests) leaves no judge, as when none can be used", () => {
+  const rt = { cfg: { providers: [{ name: "openskydive-cloud-ember", model: "Mars-1.8 Ember" }, { name: "openskydive-cloud-flare", model: "Mars-2.0 Flare" }] }, account: { store: { load: () => ({ token: "t" }) } } };
+  process.env.OPENSKYDIVE_CHANGE_JUDGE = "off";
+  try { assert.deepEqual(changeModels(rt), []); } finally { delete process.env.OPENSKYDIVE_CHANGE_JUDGE; }
+  assert.equal(changeModels(rt).length, 2);
+});

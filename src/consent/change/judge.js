@@ -14,6 +14,7 @@ const ember = (p) => /\bember\b/i.test(p.model ?? ""), flare = (p) => /\bflare\b
 
 /** The judges, first and confirming, or [] when there are none: hosted only, as accepted. */
 export function changeModels(rt, reach) {
+  if (process.env.OPENSKYDIVE_CHANGE_JUDGE === "off") return []; // field tests: as when no hosted judge can be used
   if (!rt?.account?.store?.load?.()?.token) return [];
   const hosted = (rt.cfg?.providers ?? []).filter((p) => isCloud(p.name) && !p.realtime && (reach?.usable?.(p) ?? true));
   const first = hosted.find(ember), second = hosted.find(flare);
