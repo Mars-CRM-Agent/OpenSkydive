@@ -190,7 +190,7 @@ export class RunManager {
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
-    this.active = run;
+    this.active = run; this.lines.supersede(run.id); // older runs' spoken lines stop (tts.js)
     return run;
   }
 
@@ -217,7 +217,7 @@ export class RunManager {
     run.closed = run.start(prev?.closed).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
-    this.active = run;
+    this.active = run; this.lines.supersede(run.id);
     return run;
   }
 
