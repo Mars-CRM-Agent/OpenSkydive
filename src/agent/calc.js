@@ -1,16 +1,33 @@
-// Windows Calculator defaults to Standard mode, which evaluates operations strictly left-to-right
-// without operator precedence (typing "3+4*5=" produces 35, not 23) and ignores parentheses.
-// Scientific mode evaluates expressions with standard operator precedence.
-const CALC_ID = /windowscalculator|calculatorapp\.exe|^calc(?:\.exe)?$|^calculator$|^计算器$|^計算機$/i;
+// Calculator input guards (macOS and Windows):
+// 1. singleEvalText: typing "12*34=\n" into Calculator evaluates twice (= then Return, producing 408*34=13872).
+//    Collapse trailing = / newline combinations to a single "=" for Calculator only; other apps stay untouched.
+// 2. calcPrecedenceRefusal: Windows Calculator defaults to Standard mode, which evaluates left-to-right without
+//    operator precedence ("3+4*5=" -> 35 instead of 23) and ignores parentheses. Scientific mode obeys precedence.
+const CALC_ID = /com\.apple\.calculator|windowscalculator|calculatorapp\.exe|^calc(?:\.exe)?$|^calculator(?:\.app)?$|^计算器$|^計算機$/i;
+const WIN_CALC_ID = /windowscalculator|calculatorapp\.exe|^calc(?:\.exe)?$|^calculator$|^计算器$|^計算機$/i;
 const SCI_DUMP = /\b(?:Scientific|openParenthesisButton|closeParenthesisButton|sinButton|cosButton|powerButton)\b|科学|科學/;
 const ARITH = /^[\d.\s+\-*/×÷^()=]+$/;
 const LOW = new Set(["+", "-"]);
 const HIGH = new Set(["*", "/", "×", "÷", "^"]);
 
+/** Whether `app` or `id` names Calculator on macOS or Windows. */
+export function isCalculator(app, id) {
+  const fields = typeof app === "string" ? [app, id] : [id, app?.id, app?.open, app?.aumid, app?.image, app?.name, ...(app?.names ?? [])];
+  return fields.some((s) => typeof s === "string" && CALC_ID.test(s.trim()));
+}
+
 /** Whether `app` or `id` names Windows Calculator. */
 export function isWinCalculator(app, id) {
   const fields = [id, app?.id, app?.open, app?.aumid, app?.image, app?.name, ...(app?.names ?? [])];
-  return fields.some((s) => typeof s === "string" && CALC_ID.test(s.trim()));
+  return fields.some((s) => typeof s === "string" && WIN_CALC_ID.test(s.trim()));
+}
+
+/** In Calculator, collapse trailing "=" and Return ("\n"/"\r") runs into one "=" so an expression evaluates once. */
+export function singleEvalText(app, text) {
+  if (typeof text !== "string" || !isCalculator(app)) return text;
+  if (/[\d)%]\s*=[\s\r\n=]+$/.test(text)) return text.replace(/=[\s\r\n=]+$/, "=");
+  if (/[\d)%]\s*[\r\n]+$/.test(text)) return text.replace(/\s*[\r\n]+$/, "=");
+  return text;
 }
 
 /** Whether `text` is an arithmetic expression whose left-to-right evaluation differs from operator precedence. */

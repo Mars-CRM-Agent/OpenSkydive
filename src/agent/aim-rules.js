@@ -8,7 +8,7 @@ import { appsIn, describeApp, nearest, sameApp } from "../apps/resolve.js";
 import { LEAVE_FULL, aboutPage, asksAway, asksQuit, isCorrection, isDismissal, namesBar, onlyAsksScreen, onlyText, saysWeb, wantsBigger } from "../apps/words.js";
 import { isAwayKey, isFullKey, isZoomKey } from "../apps/undo.js";
 import { siteOf } from "../apps/known.js";
-import { calcPrecedenceRefusal } from "./calc-win.js";
+import { calcPrecedenceRefusal } from "./calc.js";
 
 // Names that stand for a thing inside an app, not for an app: Finder, Settings or a document app may open it.
 const THING = /设置|設定|偏好|文件|文档|文檔|表格|幻灯片|演示|照片|图片|视频|影片|歌|音乐|目录|下载|桌面|网络|蓝牙|\b(?:settings?|preferences|files?|folders?|documents?|sheets?|slides?|photos?|videos?|songs?|music|downloads?|wi-?fi|bluetooth)\b|\.\w{2,5}$/i;

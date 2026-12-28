@@ -4,6 +4,7 @@
 // as a tool error, never reach the executor.
 import { platform } from "../platform/index.js";
 import { controlSteps } from "./control-keys.js";
+import { singleEvalText } from "./calc.js";
 import { webTarget } from "./weblink.js";
 export { openWeb } from "./weblink.js";
 export { browserPlan } from "./browser.js";
@@ -208,7 +209,7 @@ export function toPlan(name, a = {}) {
     case "fill_password": return str(a.site) ? { plan: { app, steps: [{ fill_password: { site: a.site, ...(str(a.account) && { account: a.account }) } }] } } : { error: "site is required" };
     case "type_text": {
       if (typeof a.text !== "string") return { error: "text is required" };
-      const typed = controlSteps(unescapeNewlines(tableText(a.text)), str(a.to) ? { to: a.to } : {}); // control-keys.js
+      const typed = controlSteps(singleEvalText(app, unescapeNewlines(tableText(a.text))), str(a.to) ? { to: a.to } : {}); // control-keys.js
       return typed.error ? { error: typed.error } : { plan: { app, steps: typed.steps, ...aim } };
     }
     case "press_key": {

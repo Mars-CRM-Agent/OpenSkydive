@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { AppInventory } from "../src/apps/inventory.js";
 import { Aim } from "../src/agent/aim.js";
 import { AppMemory } from "../src/apps/memory.js";
-import { isWinCalculator, needsPrecedence, isScientificDump } from "../src/agent/calc-win.js";
-import { systemPromptFor } from "../src/agent/tools.js";
+import { isWinCalculator, needsPrecedence, isScientificDump, singleEvalText } from "../src/agent/calc.js";
+import { systemPromptFor, toPlan } from "../src/agent/tools.js";
 import { fakeDesk } from "./fake-apps.js";
 
 const CALC = { id: "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", name: "计算器", names: ["计算器", "Calculator"], path: "", image: "", aumid: "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", dock: false };
@@ -130,4 +130,19 @@ test("Windows Calculator Standard mode refuses mixed-precedence type_text; Scien
   const mac = makeAim(apps, { os: "darwin", dumps: new Map([[CALC.id, stdDump]]) });
   assert.equal(await mac.aim.check("type_text", { app: CALC.id, text: "3+4*5=" }), null, "macOS is unaffected");
   assert.match(systemPromptFor("win32"), /Standard mode evaluates left-to-right/);
+});
+
+test("Calculator type_text collapses trailing = and newline so an expression evaluates once on macOS and Windows", () => {
+  for (const app of ["com.apple.calculator", "Calculator", "计算器", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", "calc.exe"]) {
+    assert.deepEqual(toPlan("type_text", { app, text: "12*34=\\n" }).plan.steps, [{ type: "12*34=" }], `${app} escaped \\n`);
+    assert.deepEqual(toPlan("type_text", { app, text: "12*34=\n" }).plan.steps, [{ type: "12*34=" }], `${app} real newline`);
+    assert.deepEqual(toPlan("type_text", { app, text: "12*34=\r\n" }).plan.steps, [{ type: "12*34=" }], `${app} CRLF`);
+    assert.deepEqual(toPlan("type_text", { app, text: "12*34==\n" }).plan.steps, [{ type: "12*34=" }], `${app} double =`);
+    assert.deepEqual(toPlan("type_text", { app, text: "12*34\n\n" }).plan.steps, [{ type: "12*34=" }], `${app} double newline`);
+    assert.deepEqual(toPlan("type_text", { app, text: "12*34=" }).plan.steps, [{ type: "12*34=" }], `${app} single =`);
+  }
+  for (const app of ["com.apple.Notes", "notepad.exe", "WeChat", "Slack"]) {
+    assert.equal(singleEvalText(app, "12*34=\n"), "12*34=\n", `${app} untouched`);
+    assert.deepEqual(toPlan("type_text", { app, text: "x=\\n" }).plan.steps, [{ type: "x=\n" }], `${app} keeps =\\n`);
+  }
 });
