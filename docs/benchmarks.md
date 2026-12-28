@@ -41,22 +41,19 @@ Machine: Mac16,5, Apple M4 Max, 16 cores, 128 GB, macOS 27.2.1, Node v25.2.1.
 
 Notes on the 2026-12-28 (UTC) run: one run failed and none was skipped. The ChatGPT app runtime failed its first
 `finder-scroll-list` run: asked to scroll down from a scroll-bar position of 0.25, the bar ended at 0.008, near
-the top. OpenSkydive scrolled down from the same position to 0.75. Average CPU use was 61–65% during each tool's
+the top. OpenSkydive scrolled down from the same position to 0.75. Average CPU use was 40–44% during each tool's
 part of the run.
 
-OpenSkydive was not the fastest on `finder-scroll-list` this time (675 ms against agent-desktop's 654 ms). That gap
-is within run-to-run variation: agent-desktop's median on this task was 312–837 ms in earlier published runs.
-agent-desktop's `calculator-ax-clicks` (545 ms) and `preview-zoom` (460 ms) were much faster than in most earlier
-runs of the same version (1.7–1.9 s and 0.94–1.6 s); a 2026-12-16 run was as fast as this one. We did not find the
-cause.
+This run was measured on an Apple M4 Max. Every earlier published run was measured on an Apple M5 Ultra, so do
+not compare its times with those of earlier runs.
 
-One OpenSkydive run (`calculator-keys`, first run) recorded a `node` process that was not there before the task.
-The same record has appeared in earlier published runs of the ChatGPT app runtime, on other tasks. 30 repeat runs
-of OpenSkydive did not reproduce it, and we did not find its cause.
+Before this run we fixed a bug in the harness. With a second Finder window open, the `agent-desktop` adapter
+could act on that window instead of the task's window, and `agent-desktop` then failed `finder-scroll-list`.
+The fix is in `bench/compare/agent-desktop.js` (87cb6ad5).
 
-One earlier run the same day was not published: the front app changed during one run each of the ChatGPT app
-runtime and agent-desktop, with no mouse or keyboard input from a person. In it, the ChatGPT app runtime had the
-same `finder-scroll-list` failure, and agent-desktop failed that task once.
+In earlier published runs on the M5 Ultra, `agent-desktop`'s medians differed a lot between runs of the same
+version: 312–837 ms on `finder-scroll-list`, 545–1911 ms on `calculator-ax-clicks` and 460–1577 ms on
+`preview-zoom`. We did not find the cause.
 
 ### Tools compared
 
