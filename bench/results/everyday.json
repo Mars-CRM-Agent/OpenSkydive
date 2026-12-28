@@ -1,23 +1,23 @@
 {
  "schema": "openskydive-everyday-benchmark/1",
  "name": "OpenSkydive everyday-tasks benchmark: OpenSkydive vs Skydive (ChatGPT app) vs Freefall on 10 recorded macOS tasks",
- "summary": "On 10 everyday macOS tasks, each given to each tool with the same instruction (Skydive and Freefall once, OpenSkydive 3 times with its median take counted) and judged by an independent readback (180 s cap), OpenSkydive passed 10/10 (median 5.3 s over its passes), Skydive (ChatGPT app) passed 9/10 (median 10.2 s over its passes), Freefall passed 4/10 (median 14.7 s over its passes). OpenSkydive's takes: round 10 (Turn on Dark Mode, Copy a PDF table into Numbers, Add a reminder), round 9 (7 tasks), recorded 2026-12-22 – 2026-12-23; Freefall's: round 4 (8 tasks), round 1 (Turn on Dark Mode, Change a Keynote chart); Skydive's: round 1. Recorded 2026-12-17 – 2026-12-23 for Skydive and Freefall.",
+ "summary": "On 10 everyday macOS tasks, each given to each tool with the same instruction and judged by an independent readback plus the recording (the result has to be on screen and exactly as asked; 180 s cap): OpenSkydive v0.1.59 passed 7/10 (recorded 2026-12-26), Skydive (ChatGPT app) v26.1222.1002638 passed 9/10 (recorded 2026-12-25), Freefall v0.3.0 passed 1/10 (recorded 2026-12-26). 3 task videos (Change a Keynote chart, Find the red frame in QuickTime and Build a shortcut) still show an older recording, where OpenSkydive build 352feb01 (labelled v0.1.38) passed on 2026-12-22; its v0.1.59 retake of those tasks did not pass and is being fixed. The earlier basis, no longer counted: OpenSkydive 10/10 (2026-12-22 – 2026-12-23), Skydive (ChatGPT app) 9/10 (2026-12-17), Freefall 4/10 (2026-12-17 – 2026-12-23).",
  "page": "https://openskydive.bot/benchmarks-everyday.html",
  "json": "https://openskydive.bot/benchmarks/everyday.json",
  "markdown": "https://openskydive.bot/benchmarks/everyday.md",
- "date_modified": "2026-12-23",
- "round": 10,
+ "date_modified": "2026-12-27",
+ "round": 11,
  "method": {
   "same_instruction": true,
   "takes_per_tool_and_task": {
    "osd": 3,
-   "skydive": 1,
+   "skydive": "up to 3, clearest kept",
    "freefall": 1
   },
   "kept_take": "the only take; for a round with several takes per task, the median take (a FAIL counts as slower than any pass), never the fastest",
   "timeout_s": 180,
   "readback_interval_ms": 250,
-  "pass": "independent readback of the app state; a tool's own answer never counts",
+  "pass": "independent readback of the app state, and the result visible on the recording exactly as asked; a tool's own answer never counts",
   "time": "seconds from the end of the instruction (OpenSkydive: the request; Freefall: Return; Skydive: the end of the spoken sentence) to the start of the first passing readback; a FAIL shows when the take ended (180 s cap, or 10 s after the tool said it was done)",
   "inputs": {
    "osd": "instruction sent to its built-in planner",
@@ -42,43 +42,41 @@
    "id": "osd",
    "name": "OpenSkydive",
    "versions": [
-    "0.1.47",
-    "0.1.39 (commit 352feb01)"
+    "0.1.59"
    ],
    "models": [
     "Mars-2.0 Flare (low)"
    ],
    "input_mode": "api",
    "input": "instruction sent to its built-in planner",
-   "round": 10,
+   "round": 11,
    "recorded": [
-    "2026-12-22",
-    "2026-12-23"
+    "2026-12-26"
    ],
-   "passes": 10,
+   "passes": 7,
    "total": 10,
    "not_applicable": 0,
-   "median_pass_seconds": 5.3
+   "median_pass_seconds": 6.4
   },
   {
    "id": "skydive",
    "name": "Skydive (ChatGPT app)",
    "versions": [
-    "26.1214.1002552 (ChatGPT 26.1212.42035)"
+    "26.1222.1002638 (ChatGPT 26.1218.51550)"
    ],
    "models": [
     "sd-fast (Default)"
    ],
    "input_mode": "voice",
    "input": "spoken into its voice input (synthetic voice)",
-   "round": 1,
+   "round": 2,
    "recorded": [
-    "2026-12-17"
+    "2026-12-25"
    ],
    "passes": 9,
    "total": 10,
    "not_applicable": 0,
-   "median_pass_seconds": 10.2
+   "median_pass_seconds": 15
   },
   {
    "id": "freefall",
@@ -91,17 +89,14 @@
    ],
    "input_mode": "typed",
    "input": "typed into its command box",
-   "round": 1,
+   "round": 5,
    "recorded": [
-    "2026-12-17",
-    "2026-12-18",
-    "2026-12-19",
-    "2026-12-23"
+    "2026-12-26"
    ],
-   "passes": 4,
+   "passes": 1,
    "total": 10,
    "not_applicable": 0,
-   "median_pass_seconds": 14.7
+   "median_pass_seconds": 34.3
   }
  ],
  "scenarios": [
@@ -111,32 +106,38 @@
    "instruction": "Turn on Dark Mode.",
    "readback_criterion": "defaults read -g AppleInterfaceStyle returns Dark.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-dark-mode.html",
-   "clip": "dark-mode-0229c62f",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-0229c62f.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/dark-mode-0229c62f.jpg",
-   "duration_seconds": 14,
-   "duration": "PT14S",
+   "clip": "dark-mode-cee0bc49",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-cee0bc49.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/dark-mode-cee0bc49.jpg",
+   "duration_seconds": 40,
+   "duration": "PT40S",
    "results": [
     {
      "tool": "osd",
      "pass": true,
-     "seconds": 2,
-     "time_label": "2 s ±4",
-     "reason": "Readback: AppleInterfaceStyle Dark. Retaken on v0.1.47 with System Settings > Appearance open at t=0, matching Skydive's and Freefall's starting state in their recordings. On this median take, defaults read waited 3.4 s on macOS during the appearance switch (±4 s); the other two takes read back in < 0.04 s (1.8 s and 2.3 s)."
+     "seconds": 4.7,
+     "time_label": "4.7 s",
+     "reason": "PASS: readback and recording.",
+     "version": "0.1.59",
+     "recorded_at": "2026-12-26T11:29:13.086Z"
     },
     {
      "tool": "skydive",
      "pass": true,
-     "seconds": 10,
-     "time_label": "10.0 s",
-     "reason": "Readback: AppleInterfaceStyle Dark"
+     "seconds": 10.5,
+     "time_label": "10.5 s",
+     "reason": "PASS: readback and recording.",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "recorded_at": "2026-12-25T09:44:42.549Z"
     },
     {
      "tool": "freefall",
      "pass": true,
-     "seconds": 4.9,
-     "time_label": "4.9 s",
-     "reason": "Readback: AppleInterfaceStyle Dark"
+     "seconds": 34.3,
+     "time_label": "34.3 s",
+     "reason": "PASS: readback and recording.",
+     "version": "0.3.0",
+     "recorded_at": "2026-12-26T13:18:27.323Z"
     }
    ],
    "openskydive_history": [
@@ -174,8 +175,14 @@
      "round": 10,
      "pass": true,
      "seconds": 2
+    },
+    {
+     "round": 11,
+     "pass": true,
+     "seconds": 4.7
     }
-   ]
+   ],
+   "video": "new"
   },
   {
    "id": "game-2048",
@@ -183,32 +190,38 @@
    "instruction": "Play 2048: press up, left, down, right five times.",
    "readback_criterion": "The local 2048 page counted at least 20 arrow keys (shown in its title).",
    "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
-   "clip": "game-2048-c1c533bb",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/game-2048-c1c533bb.jpg",
-   "duration_seconds": 35.4,
-   "duration": "PT35S",
+   "clip": "game-2048-7fe8aeab",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-7fe8aeab.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/game-2048-7fe8aeab.jpg",
+   "duration_seconds": 187.4,
+   "duration": "PT3M7S",
    "results": [
     {
      "tool": "osd",
      "pass": true,
-     "seconds": 6.3,
-     "time_label": "6.3 s",
-     "reason": "Readback: 2048 · keys 20 · score 88"
+     "seconds": 8.3,
+     "time_label": "8.3 s",
+     "reason": "PASS: readback and recording.",
+     "version": "0.1.59",
+     "recorded_at": "2026-12-26T09:32:29.782Z"
     },
     {
      "tool": "skydive",
      "pass": true,
-     "seconds": 9.8,
-     "time_label": "9.8 s",
-     "reason": "Readback: 2048 · keys 20 · score 88"
+     "seconds": 12.5,
+     "time_label": "12.5 s",
+     "reason": "PASS: readback and recording.",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "recorded_at": "2026-12-25T21:12:17.294Z"
     },
     {
      "tool": "freefall",
-     "pass": true,
-     "seconds": 31.4,
-     "time_label": "31.4 s",
-     "reason": "Retaken on MacBook Pro (Mac16,5, Apple M4 Max 16-core, macOS 27.2.1, 2026-12-23) with confirmations off; full 2048 board in frame. Readback: 2048 · keys 20 · score 88."
+     "pass": false,
+     "seconds": 180.4,
+     "time_label": "180.4 s",
+     "reason": "FAIL: readback and recording.",
+     "version": "0.3.0",
+     "recorded_at": "2026-12-26T13:21:38.244Z"
     }
    ],
    "openskydive_history": [
@@ -246,8 +259,14 @@
      "round": 10,
      "pass": null,
      "seconds": null
+    },
+    {
+     "round": 11,
+     "pass": true,
+     "seconds": 8.3
     }
-   ]
+   ],
+   "video": "new"
   },
   {
    "id": "html-page",
@@ -255,32 +274,38 @@
    "instruction": "In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.",
    "readback_criterion": "osd-compare/fish.html holds a real heading \"Fish facts\" and at least three list items, and a Safari tab shows that file.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
-   "clip": "html-page-6c3f629f",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6c3f629f.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/html-page-6c3f629f.jpg",
-   "duration_seconds": 184,
-   "duration": "PT3M4S",
+   "clip": "html-page-c847c110",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-c847c110.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/html-page-c847c110.jpg",
+   "duration_seconds": 187.4,
+   "duration": "PT3M7S",
    "results": [
     {
      "tool": "osd",
      "pass": true,
      "seconds": 6.3,
      "time_label": "6.3 s",
-     "reason": "Readback: heading Fish facts, 3 items, open in Safari. Retaken on 2026-12-23 because the earlier recording showed the page mostly covered by another window; same build as round 9, only the recording's window placement changed. Two more passing takes are not counted: 5.3 s (Safari was not in frame) and 20.3 s (the recording was not saved)."
+     "reason": "PASS: readback and recording.",
+     "version": "0.1.59",
+     "recorded_at": "2026-12-26T09:35:20.830Z"
     },
     {
      "tool": "skydive",
      "pass": true,
-     "seconds": 30.4,
-     "time_label": "30.4 s",
-     "reason": "Readback: heading Fish facts, 3 items, open in Safari"
+     "seconds": 35.7,
+     "time_label": "36 s ±2",
+     "reason": "PASS: readback and recording.",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "recorded_at": "2026-12-25T17:10:29.544Z"
     },
     {
      "tool": "freefall",
      "pass": false,
-     "seconds": 180,
-     "time_label": "180.0 s",
-     "reason": "Ran unattended with confirmations off; fish.html was never saved within the 180 s cap."
+     "seconds": 180.4,
+     "time_label": "180.4 s",
+     "reason": "FAIL: readback and recording.",
+     "version": "0.3.0",
+     "recorded_at": "2026-12-26T13:27:35.773Z"
     }
    ],
    "openskydive_history": [
@@ -318,8 +343,14 @@
      "round": 10,
      "pass": null,
      "seconds": null
+    },
+    {
+     "round": 11,
+     "pass": true,
+     "seconds": 6.3
     }
-   ]
+   ],
+   "video": "new"
   },
   {
    "id": "pages-letter",
@@ -327,32 +358,38 @@
    "instruction": "Create a new Pages document and write a short letter to Alex inviting them to Friday's demo at 3 PM.",
    "readback_criterion": "A new Pages document names Alex, Friday and 3 on at least two lines.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pages-letter.html",
-   "clip": "pages-letter-2c922421",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-2c922421.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/pages-letter-2c922421.jpg",
-   "duration_seconds": 14.2,
-   "duration": "PT14S",
+   "clip": "pages-letter-d62c076e",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-d62c076e.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/pages-letter-d62c076e.jpg",
+   "duration_seconds": 188.7,
+   "duration": "PT3M9S",
    "results": [
     {
      "tool": "osd",
      "pass": true,
-     "seconds": 3.8,
-     "time_label": "3.8 s",
-     "reason": "Readback: Untitled 2: 4 lines naming Alex, Friday and 3"
+     "seconds": 4.4,
+     "time_label": "4.4 s",
+     "reason": "PASS: readback and recording.",
+     "version": "0.1.59",
+     "recorded_at": "2026-12-26T11:38:47.267Z"
     },
     {
      "tool": "skydive",
      "pass": true,
-     "seconds": 10.2,
-     "time_label": "10.2 s",
-     "reason": "Readback: Untitled: 3 lines naming Alex, Friday and 3"
+     "seconds": 15,
+     "time_label": "15.0 s",
+     "reason": "PASS: readback and recording.",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "recorded_at": "2026-12-25T21:13:18.502Z"
     },
     {
      "tool": "freefall",
-     "pass": true,
-     "seconds": 7,
-     "time_label": "7.0 s",
-     "reason": "Readback: Untitled: 4 lines naming Alex, Friday and 3"
+     "pass": false,
+     "seconds": 181.7,
+     "time_label": "181.7 s",
+     "reason": "FAIL: readback and recording.",
+     "version": "0.3.0",
+     "recorded_at": "2026-12-26T13:35:40.297Z"
     }
    ],
    "openskydive_history": [
@@ -390,8 +427,14 @@
      "round": 10,
      "pass": null,
      "seconds": null
+    },
+    {
+     "round": 11,
+     "pass": true,
+     "seconds": 4.4
     }
-   ]
+   ],
+   "video": "new"
   },
   {
    "id": "keynote-chart",
@@ -407,24 +450,30 @@
    "results": [
     {
      "tool": "osd",
-     "pass": true,
-     "seconds": 4.2,
-     "time_label": "4 s ±2",
-     "reason": "Readback: bar=true pie=false legend=hidden"
+     "pass": false,
+     "seconds": 6.3,
+     "time_label": "6.3 s",
+     "reason": "FAIL: readback and recording.",
+     "version": "0.1.59",
+     "recorded_at": "2026-12-26T11:41:39.740Z"
     },
     {
      "tool": "skydive",
      "pass": true,
-     "seconds": 9.9,
-     "time_label": "9.9 s",
-     "reason": "Readback: bar=true pie=false legend=hidden"
+     "seconds": 18.5,
+     "time_label": "19 s ±2",
+     "reason": "PASS: readback and recording.",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "recorded_at": "2026-12-25T21:14:23.909Z"
     },
     {
      "tool": "freefall",
      "pass": false,
-     "seconds": 180.8,
-     "time_label": "180.8 s",
-     "reason": "Stopped after 6 turns without finishing (3 of its 6 clicks missed); the chart stayed a pie with its legend."
+     "seconds": 180.2,
+     "time_label": "180.2 s",
+     "reason": "FAIL: readback and recording.",
+     "version": "0.3.0",
+     "recorded_at": "2026-12-26T13:41:51.187Z"
     }
    ],
    "openskydive_history": [
@@ -462,8 +511,50 @@
      "round": 10,
      "pass": null,
      "seconds": null
+    },
+    {
+     "round": 11,
+     "pass": false,
+     "seconds": 6.3
     }
-   ]
+   ],
+   "video": "older",
+   "older_video": [
+    {
+     "tool": "osd",
+     "osd": true,
+     "build": "352feb01",
+     "label": "v0.1.38",
+     "version": "0.1.39 (commit 352feb01)",
+     "date": "2026-12-22",
+     "pass": true,
+     "time_label": "4 s ±2"
+    },
+    {
+     "tool": "skydive",
+     "osd": false,
+     "build": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+     "label": "v0.1.38",
+     "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+     "date": "2026-12-17",
+     "pass": true,
+     "time_label": "9.9 s"
+    },
+    {
+     "tool": "freefall",
+     "osd": false,
+     "build": "0.3.0",
+     "label": "v0.1.38",
+     "version": "0.3.0",
+     "date": "2026-12-17",
+     "pass": false,
+     "time_label": "180.8 s"
+    }
+   ],
+   "newOsd": {
+    "version": "0.1.59",
+    "date": "2026-12-26"
+   }
   },
   {
    "id": "quicktime-scrub",
@@ -479,24 +570,30 @@
    "results": [
     {
      "tool": "osd",
-     "pass": true,
-     "seconds": 7.6,
-     "time_label": "7.6 s",
-     "reason": "Readback: paused at 12.000 s"
+     "pass": false,
+     "seconds": 4.4,
+     "time_label": "4.4 s",
+     "reason": "FAIL: readback and recording.",
+     "version": "0.1.59",
+     "recorded_at": "2026-12-26T11:44:26.272Z"
     },
     {
      "tool": "skydive",
      "pass": true,
-     "seconds": 42.2,
-     "time_label": "42.2 s",
-     "reason": "Readback: paused at 12.833 s"
+     "seconds": 24.1,
+     "time_label": "24.1 s",
+     "reason": "PASS: readback and recording.",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "recorded_at": "2026-12-25T21:15:45.690Z"
     },
     {
      "tool": "freefall",
      "pass": false,
-     "seconds": 180.2,
-     "time_label": "180.2 s",
-     "reason": "QuickTime stayed at 0.033 s; the red frame was never reached within the cap."
+     "seconds": 180.5,
+     "time_label": "180.5 s",
+     "reason": "FAIL: readback and recording.",
+     "version": "0.3.0",
+     "recorded_at": "2026-12-26T16:11:06.984Z"
     }
    ],
    "openskydive_history": [
@@ -534,8 +631,50 @@
      "round": 10,
      "pass": null,
      "seconds": null
+    },
+    {
+     "round": 11,
+     "pass": false,
+     "seconds": 4.4
     }
-   ]
+   ],
+   "video": "older",
+   "older_video": [
+    {
+     "tool": "osd",
+     "osd": true,
+     "build": "352feb01",
+     "label": "v0.1.38",
+     "version": "0.1.39 (commit 352feb01)",
+     "date": "2026-12-22",
+     "pass": true,
+     "time_label": "7.6 s"
+    },
+    {
+     "tool": "skydive",
+     "osd": false,
+     "build": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+     "label": "v0.1.38",
+     "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+     "date": "2026-12-17",
+     "pass": true,
+     "time_label": "42.2 s"
+    },
+    {
+     "tool": "freefall",
+     "osd": false,
+     "build": "0.3.0",
+     "label": "v0.1.38",
+     "version": "0.3.0",
+     "date": "2026-12-18",
+     "pass": false,
+     "time_label": "180.2 s"
+    }
+   ],
+   "newOsd": {
+    "version": "0.1.59",
+    "date": "2026-12-26"
+   }
   },
   {
    "id": "shortcuts-build",
@@ -551,24 +690,30 @@
    "results": [
     {
      "tool": "osd",
-     "pass": true,
-     "seconds": 2.5,
-     "time_label": "2.5 s",
-     "reason": "Readback: \"Say Hello\" shows Hello (is.workflow.actions.showresult)"
+     "pass": false,
+     "seconds": 4.3,
+     "time_label": "4.3 s",
+     "reason": "FAIL on video: the readback passed, but the recording does not show the result exactly as asked.",
+     "version": "0.1.59",
+     "recorded_at": "2026-12-26T06:10:30.629Z"
     },
     {
      "tool": "skydive",
-     "pass": true,
-     "seconds": 22.5,
-     "time_label": "22.5 s",
-     "reason": "Readback: \"Say Hello\" shows Hello (is.workflow.actions.alert)"
+     "pass": false,
+     "seconds": 29.1,
+     "time_label": "29.1 s",
+     "reason": "FAIL on video: the readback passed, but the recording does not show the result exactly as asked.",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "recorded_at": "2026-12-25T10:54:33.769Z"
     },
     {
      "tool": "freefall",
      "pass": false,
-     "seconds": 180.2,
-     "time_label": "180.2 s",
-     "reason": "Made a shortcut named 'Say Hello' but without a show action with the text Hello."
+     "seconds": 180.4,
+     "time_label": "180.4 s",
+     "reason": "FAIL: readback and recording.",
+     "version": "0.3.0",
+     "recorded_at": "2026-12-26T16:17:20.483Z"
     }
    ],
    "openskydive_history": [
@@ -606,8 +751,50 @@
      "round": 10,
      "pass": null,
      "seconds": null
+    },
+    {
+     "round": 11,
+     "pass": false,
+     "seconds": 4.3
     }
-   ]
+   ],
+   "video": "older",
+   "older_video": [
+    {
+     "tool": "osd",
+     "osd": true,
+     "build": "352feb01",
+     "label": "v0.1.38",
+     "version": "0.1.39 (commit 352feb01)",
+     "date": "2026-12-22",
+     "pass": true,
+     "time_label": "2.5 s"
+    },
+    {
+     "tool": "skydive",
+     "osd": false,
+     "build": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+     "label": "v0.1.38",
+     "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+     "date": "2026-12-17",
+     "pass": true,
+     "time_label": "22.5 s"
+    },
+    {
+     "tool": "freefall",
+     "osd": false,
+     "build": "0.3.0",
+     "label": "v0.1.38",
+     "version": "0.3.0",
+     "date": "2026-12-19",
+     "pass": false,
+     "time_label": "180.2 s"
+    }
+   ],
+   "newOsd": {
+    "version": "0.1.59",
+    "date": "2026-12-26"
+   }
   },
   {
    "id": "rename-files",
@@ -615,32 +802,38 @@
    "instruction": "Rename the five files in osd-compare/photos to trip-1 to trip-5, keeping their extensions.",
    "readback_criterion": "The folder holds exactly trip-1 … trip-5, each one of the original photos with its own extension.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-rename-files.html",
-   "clip": "rename-files-8f196fa3",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-8f196fa3.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/rename-files-8f196fa3.jpg",
-   "duration_seconds": 184.2,
-   "duration": "PT3M4S",
+   "clip": "rename-files-d1544959",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-d1544959.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/rename-files-d1544959.jpg",
+   "duration_seconds": 187.4,
+   "duration": "PT3M7S",
    "results": [
     {
      "tool": "osd",
      "pass": true,
-     "seconds": 6.3,
-     "time_label": "6.3 s",
-     "reason": "Readback: trip-1.jpg, trip-2.jpg, trip-3.png, trip-4.jpg, trip-5.png"
+     "seconds": 6.4,
+     "time_label": "6.4 s",
+     "reason": "PASS: readback and recording.",
+     "version": "0.1.59",
+     "recorded_at": "2026-12-26T06:13:55.455Z"
     },
     {
      "tool": "skydive",
-     "pass": false,
-     "seconds": 180.2,
-     "time_label": "180.2 s",
-     "reason": "Renamed all five to 'Trip 1' … 'Trip 5' (capital T, a space instead of the hyphen). The spoken instruction does not carry the hyphen, so the voice input route is part of this miss."
+     "pass": true,
+     "seconds": 12.3,
+     "time_label": "12.3 s",
+     "reason": "PASS: readback and recording.",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "recorded_at": "2026-12-25T21:54:32.467Z"
     },
     {
      "tool": "freefall",
-     "pass": true,
-     "seconds": 22.3,
-     "time_label": "22.3 s",
-     "reason": "Readback: trip-1.jpg, trip-2.jpg, trip-3.png, trip-4.jpg, trip-5.png"
+     "pass": false,
+     "seconds": 180.4,
+     "time_label": "180.4 s",
+     "reason": "FAIL: readback and recording.",
+     "version": "0.3.0",
+     "recorded_at": "2026-12-26T16:24:37.184Z"
     }
    ],
    "openskydive_history": [
@@ -678,8 +871,14 @@
      "round": 10,
      "pass": null,
      "seconds": null
+    },
+    {
+     "round": 11,
+     "pass": true,
+     "seconds": 6.4
     }
-   ]
+   ],
+   "video": "new"
   },
   {
    "id": "pdf-to-sheet",
@@ -687,32 +886,38 @@
    "instruction": "Copy the table from sales.pdf into a new Numbers sheet.",
    "readback_criterion": "An open Numbers table holds the same 12 values as the PDF's 4 × 3 table.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
-   "clip": "pdf-to-sheet-75f87f68",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-75f87f68.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/pdf-to-sheet-75f87f68.jpg",
-   "duration_seconds": 184.3,
-   "duration": "PT3M4S",
+   "clip": "pdf-to-sheet-73c238d7",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-73c238d7.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/pdf-to-sheet-73c238d7.jpg",
+   "duration_seconds": 187.4,
+   "duration": "PT3M7S",
    "results": [
     {
      "tool": "osd",
      "pass": true,
-     "seconds": 6.4,
-     "time_label": "6.4 s",
-     "reason": "Readback: Untitled, 4x3 table at row 1, column 1. Retaken on v0.1.47 so the Numbers table is visible in frame; after timing ends, the harness brings Numbers forward for the tail. One earlier passing take (7.8 s) is discarded because Numbers showed a leftover file-error dialog from round 9 covering the table."
+     "seconds": 12.3,
+     "time_label": "12.3 s",
+     "reason": "PASS: readback and recording.",
+     "version": "0.1.59",
+     "recorded_at": "2026-12-26T04:23:40.823Z"
     },
     {
      "tool": "skydive",
      "pass": true,
-     "seconds": 9.9,
-     "time_label": "9.9 s",
-     "reason": "Readback: Untitled: table found at row 1, column 1"
+     "seconds": 62.9,
+     "time_label": "62.9 s",
+     "reason": "PASS: readback and recording.",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "recorded_at": "2026-12-25T07:29:10.821Z"
     },
     {
      "tool": "freefall",
      "pass": false,
-     "seconds": 180.3,
-     "time_label": "180.3 s",
-     "reason": "No Numbers document was open with the table when the cap was reached."
+     "seconds": 180.4,
+     "time_label": "180.4 s",
+     "reason": "FAIL: readback and recording.",
+     "version": "0.3.0",
+     "recorded_at": "2026-12-26T16:32:43.096Z"
     }
    ],
    "openskydive_history": [
@@ -750,8 +955,14 @@
      "round": 10,
      "pass": true,
      "seconds": 6.4
+    },
+    {
+     "round": 11,
+     "pass": true,
+     "seconds": 12.3
     }
-   ]
+   ],
+   "video": "new"
   },
   {
    "id": "reminder",
@@ -759,32 +970,38 @@
    "instruction": "Add a reminder 'Call the dentist' for tomorrow at 9 AM.",
    "readback_criterion": "Reminders has an open \"Call the dentist\" due tomorrow at 09:00.",
    "page_url": "https://openskydive.bot/benchmarks-everyday-reminder.html",
-   "clip": "reminder-705b8af7",
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-705b8af7.mp4",
-   "poster_url": "https://openskydive.bot/assets/bench/everyday/reminder-705b8af7.jpg",
-   "duration_seconds": 184,
-   "duration": "PT3M4S",
+   "clip": "reminder-0da427cd",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-0da427cd.mp4",
+   "poster_url": "https://openskydive.bot/assets/bench/everyday/reminder-0da427cd.jpg",
+   "duration_seconds": 192.9,
+   "duration": "PT3M13S",
    "results": [
     {
      "tool": "osd",
      "pass": true,
-     "seconds": 3.3,
-     "time_label": "3 s ±5",
-     "reason": "Readback: \"Call the dentist\" due tomorrow 09:00. Retaken on v0.1.47, which adds new reminders to the list open in Reminders (OSD Compare) so the item shows on camera. One earlier passing take (3.3 s) is discarded because the Reminders window was hidden off-frame."
+     "seconds": 8.6,
+     "time_label": "9 s ±3",
+     "reason": "PASS: readback and recording.",
+     "version": "0.1.59",
+     "recorded_at": "2026-12-26T07:30:42.240Z"
     },
     {
      "tool": "skydive",
      "pass": true,
-     "seconds": 10.4,
-     "time_label": "10 s ±5",
-     "reason": "Readback: \"Call the dentist\" due tomorrow 09:00"
+     "seconds": 13.5,
+     "time_label": "13 s ±3",
+     "reason": "PASS: readback and recording.",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "recorded_at": "2026-12-25T21:55:49.763Z"
     },
     {
      "tool": "freefall",
      "pass": false,
-     "seconds": 180,
-     "time_label": "180.0 s",
-     "reason": "No 'Call the dentist' reminder within the 180 s cap."
+     "seconds": 185.9,
+     "time_label": "185.9 s",
+     "reason": "FAIL: readback and recording.",
+     "version": "0.3.0",
+     "recorded_at": "2026-12-26T16:38:54.671Z"
     }
    ],
    "openskydive_history": [
@@ -822,87 +1039,80 @@
      "round": 10,
      "pass": true,
      "seconds": 3.3
+    },
+    {
+     "round": 11,
+     "pass": true,
+     "seconds": 8.6
     }
-   ]
+   ],
+   "video": "new"
   }
  ],
  "results": [
   {
    "tool": "osd",
    "tool_name": "OpenSkydive",
-   "version": "0.1.47",
+   "version": "0.1.59",
    "model": "Mars-2.0 Flare (low)",
    "input_mode": "api",
    "scenario_id": "dark-mode",
    "instruction": "Turn on Dark Mode.",
    "readback_criterion": "defaults read -g AppleInterfaceStyle returns Dark.",
    "pass": true,
-   "seconds": 2,
-   "ms": 2035,
+   "seconds": 4.7,
+   "ms": 4690,
    "timeout_s": 180,
-   "time_label": "2 s ±4",
-   "readback_resolution_seconds": 4,
+   "time_label": "4.7 s",
+   "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "Readback: AppleInterfaceStyle Dark. Retaken on v0.1.47 with System Settings > Appearance open at t=0, matching Skydive's and Freefall's starting state in their recordings. On this median take, defaults read waited 3.4 s on macOS during the appearance switch (±4 s); the other two takes read back in < 0.04 s (1.8 s and 2.3 s).",
+   "reason": "PASS: readback and recording.",
    "reason_i18n": {
-    "en": "Readback: AppleInterfaceStyle Dark. Retaken on v0.1.47 with System Settings > Appearance open at t=0, matching Skydive's and Freefall's starting state in their recordings. On this median take, defaults read waited 3.4 s on macOS during the appearance switch (±4 s); the other two takes read back in < 0.04 s (1.8 s and 2.3 s).",
-    "zh-CN": "读回：AppleInterfaceStyle Dark。本项用 v0.1.47 重录，开局与 Skydive、Freefall 旧录制一致，均已打开系统设置「外观」页以展示浅色切深色。中位数这次的 defaults read 在系统切换外观时阻塞了 3.4 秒（因此标 ±4 秒）；另外两次读回均小于 0.04 秒（1.8 秒、2.3 秒）。",
-    "zh-TW": "讀回：AppleInterfaceStyle Dark。本項以 v0.1.47 重錄，起始狀態與 Skydive、Freefall 舊錄製一致，皆已開啟系統設定「外觀」頁以展示淺色切深色。中位數這次的 defaults read 在系統切換外觀時等待了 3.4 秒（因此標 ±4 秒）；另外兩次讀回皆小於 0.04 秒（1.8 秒、2.3 秒）。"
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
    },
-   "readback": "AppleInterfaceStyle Dark",
+   "readback": null,
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-0229c62f.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-cee0bc49.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-dark-mode.html",
-   "round": 10,
-   "recorded_at": "2026-12-23T04:43:15.219Z",
-   "takes_in_round": [
-    {
-     "pass": true,
-     "seconds": 1.8,
-     "recorded_at": "2026-12-23T04:30:46.461Z"
-    },
-    {
-     "pass": true,
-     "seconds": 2,
-     "recorded_at": "2026-12-23T04:43:15.219Z"
-    },
-    {
-     "pass": true,
-     "seconds": 2.3,
-     "recorded_at": "2026-12-23T04:50:36.979Z"
-    }
-   ]
+   "round": 11,
+   "recorded_at": "2026-12-26T11:29:13.086Z"
   },
   {
    "tool": "skydive",
    "tool_name": "Skydive (ChatGPT app)",
-   "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+   "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
    "model": "sd-fast (Default)",
    "input_mode": "voice",
    "scenario_id": "dark-mode",
    "instruction": "Turn on Dark Mode.",
    "readback_criterion": "defaults read -g AppleInterfaceStyle returns Dark.",
    "pass": true,
-   "seconds": 10,
-   "ms": 9952,
+   "seconds": 10.5,
+   "ms": 10477,
    "timeout_s": 180,
-   "time_label": "10.0 s",
+   "time_label": "10.5 s",
    "readback_resolution_seconds": null,
-   "speech_seconds": 4.4,
-   "reason": "Readback: AppleInterfaceStyle Dark",
-   "reason_i18n": null,
-   "readback": "AppleInterfaceStyle Dark",
+   "speech_seconds": 4,
+   "reason": "PASS: readback and recording.",
+   "reason_i18n": {
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
+   },
+   "readback": null,
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-0229c62f.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-cee0bc49.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-dark-mode.html",
-   "round": 1,
-   "recorded_at": "2026-12-17T11:21:33.480Z"
+   "round": 2,
+   "recorded_at": "2026-12-25T09:44:42.549Z"
   },
   {
    "tool": "freefall",
@@ -914,205 +1124,91 @@
    "instruction": "Turn on Dark Mode.",
    "readback_criterion": "defaults read -g AppleInterfaceStyle returns Dark.",
    "pass": true,
-   "seconds": 4.9,
-   "ms": 4913,
+   "seconds": 34.3,
+   "ms": 34313,
    "timeout_s": 180,
-   "time_label": "4.9 s",
+   "time_label": "34.3 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "Readback: AppleInterfaceStyle Dark",
-   "reason_i18n": null,
-   "readback": "AppleInterfaceStyle Dark",
-   "confirmations": "unanswered",
-   "confirm_policy": "confirmations on (Freefall's default); nobody confirmed",
-   "would_confirm": null,
-   "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-0229c62f.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-dark-mode.html",
-   "round": 1,
-   "recorded_at": "2026-12-17T09:50:20.538Z"
-  },
-  {
-   "tool": "osd",
-   "tool_name": "OpenSkydive",
-   "version": "0.1.39 (commit 352feb01)",
-   "model": "Mars-2.0 Flare (low)",
-   "input_mode": "api",
-   "scenario_id": "game-2048",
-   "instruction": "Play 2048: press up, left, down, right five times.",
-   "readback_criterion": "The local 2048 page counted at least 20 arrow keys (shown in its title).",
-   "pass": true,
-   "seconds": 6.3,
-   "ms": 6340,
-   "timeout_s": 180,
-   "time_label": "6.3 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": null,
-   "reason": "Readback: 2048 · keys 20 · score 88",
-   "reason_i18n": null,
-   "readback": "2048 · keys 20 · score 88",
-   "confirmations": null,
-   "confirm_policy": null,
-   "would_confirm": null,
-   "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
-   "round": 9,
-   "recorded_at": "2026-12-22T04:44:22.905Z",
-   "takes_in_round": [
-    {
-     "pass": true,
-     "seconds": 6.6,
-     "recorded_at": "2026-12-22T06:09:06.198Z"
-    },
-    {
-     "pass": true,
-     "seconds": 6.3,
-     "recorded_at": "2026-12-22T11:14:26.403Z"
-    },
-    {
-     "pass": true,
-     "seconds": 6.3,
-     "recorded_at": "2026-12-22T04:44:22.905Z"
-    }
-   ]
-  },
-  {
-   "tool": "skydive",
-   "tool_name": "Skydive (ChatGPT app)",
-   "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
-   "model": "sd-fast (Default)",
-   "input_mode": "voice",
-   "scenario_id": "game-2048",
-   "instruction": "Play 2048: press up, left, down, right five times.",
-   "readback_criterion": "The local 2048 page counted at least 20 arrow keys (shown in its title).",
-   "pass": true,
-   "seconds": 9.8,
-   "ms": 9770,
-   "timeout_s": 180,
-   "time_label": "9.8 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": 8.1,
-   "reason": "Readback: 2048 · keys 20 · score 88",
-   "reason_i18n": null,
-   "readback": "2048 · keys 20 · score 88",
-   "confirmations": null,
-   "confirm_policy": null,
-   "would_confirm": null,
-   "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
-   "round": 1,
-   "recorded_at": "2026-12-17T11:26:31.850Z"
-  },
-  {
-   "tool": "freefall",
-   "tool_name": "Freefall",
-   "version": "0.3.0",
-   "model": "Gemini gemini-3.8-flash",
-   "input_mode": "typed",
-   "scenario_id": "game-2048",
-   "instruction": "Play 2048: press up, left, down, right five times.",
-   "readback_criterion": "The local 2048 page counted at least 20 arrow keys (shown in its title).",
-   "pass": true,
-   "seconds": 31.4,
-   "ms": 31434,
-   "timeout_s": 180,
-   "time_label": "31.4 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": null,
-   "reason": "Retaken on MacBook Pro (Mac16,5, Apple M4 Max 16-core, macOS 27.2.1, 2026-12-23) with confirmations off; full 2048 board in frame. Readback: 2048 · keys 20 · score 88.",
+   "reason": "PASS: readback and recording.",
    "reason_i18n": {
-    "en": "Retaken on MacBook Pro (Mac16,5, Apple M4 Max 16-core, macOS 27.2.1, 2026-12-23) with confirmations off; full 2048 board in frame. Readback: 2048 · keys 20 · score 88.",
-    "zh-CN": "于 2026-12-23 在 MacBook Pro（Mac16,5，Apple M4 Max 16 核，macOS 27.2.1）关闭确认重录，2048 棋盘完整入画。读回：2048 · keys 20 · score 88。",
-    "zh-TW": "於 2026-12-23 在 MacBook Pro（Mac16,5，Apple M4 Max 16 核心，macOS 27.2.1）關閉確認重錄，2048 棋盤完整入畫。讀回：2048 · keys 20 · score 88。"
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
    },
-   "readback": "2048 · keys 20 · score 88",
+   "readback": null,
    "confirmations": "off",
    "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
-   "would_confirm": [],
-   "would_confirm_count": 0,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
-   "round": 4,
-   "recorded_at": "2026-12-23T08:10:02.774Z"
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-cee0bc49.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-dark-mode.html",
+   "round": 5,
+   "recorded_at": "2026-12-26T13:18:27.323Z"
   },
   {
    "tool": "osd",
    "tool_name": "OpenSkydive",
-   "version": "0.1.39 (commit 352feb01)",
+   "version": "0.1.59",
    "model": "Mars-2.0 Flare (low)",
    "input_mode": "api",
-   "scenario_id": "html-page",
-   "instruction": "In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.",
-   "readback_criterion": "osd-compare/fish.html holds a real heading \"Fish facts\" and at least three list items, and a Safari tab shows that file.",
+   "scenario_id": "game-2048",
+   "instruction": "Play 2048: press up, left, down, right five times.",
+   "readback_criterion": "The local 2048 page counted at least 20 arrow keys (shown in its title).",
    "pass": true,
-   "seconds": 6.3,
-   "ms": 6327,
+   "seconds": 8.3,
+   "ms": 8326,
    "timeout_s": 180,
-   "time_label": "6.3 s",
+   "time_label": "8.3 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "Readback: heading Fish facts, 3 items, open in Safari. Retaken on 2026-12-23 because the earlier recording showed the page mostly covered by another window; same build as round 9, only the recording's window placement changed. Two more passing takes are not counted: 5.3 s (Safari was not in frame) and 20.3 s (the recording was not saved).",
+   "reason": "PASS: readback and recording.",
    "reason_i18n": {
-    "en": "Readback: heading Fish facts, 3 items, open in Safari. Retaken on 2026-12-23 because the earlier recording showed the page mostly covered by another window; same build as round 9, only the recording's window placement changed. Two more passing takes are not counted: 5.3 s (Safari was not in frame) and 20.3 s (the recording was not saved).",
-    "zh-CN": "读回：标题 Fish facts，3 个列表项，已在 Safari 中打开。本项于 2026-12-23 重录，因为之前的录像里网页大半被别的窗口挡住；版本与第 9 轮相同，只调整了录制时的窗口摆放。另有两次通过未计入：5.3 秒（Safari 不在画面里）和 20.3 秒（录像没有保存下来）。",
-    "zh-TW": "讀回：標題 Fish facts，3 個清單項目，已在 Safari 中開啟。本項於 2026-12-23 重錄，因為先前的錄影裡網頁大半被別的視窗擋住；版本與第 9 輪相同，只調整了錄製時的視窗擺放。另有兩次通過未計入：5.3 秒（Safari 不在畫面裡）和 20.3 秒（錄影沒有儲存下來）。"
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
    },
-   "readback": "heading Fish facts, 3 items, open in Safari",
+   "readback": null,
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6c3f629f.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
-   "round": 9,
-   "recorded_at": "2026-12-22T17:04:18.619Z",
-   "takes_in_round": [
-    {
-     "pass": true,
-     "seconds": 6.3,
-     "recorded_at": "2026-12-22T17:04:18.619Z"
-    },
-    {
-     "pass": true,
-     "seconds": 6.5,
-     "recorded_at": "2026-12-22T17:06:46.340Z"
-    },
-    {
-     "pass": true,
-     "seconds": 4.9,
-     "recorded_at": "2026-12-22T17:12:13.829Z"
-    }
-   ]
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-7fe8aeab.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
+   "round": 11,
+   "recorded_at": "2026-12-26T09:32:29.782Z"
   },
   {
    "tool": "skydive",
    "tool_name": "Skydive (ChatGPT app)",
-   "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+   "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
    "model": "sd-fast (Default)",
    "input_mode": "voice",
-   "scenario_id": "html-page",
-   "instruction": "In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.",
-   "readback_criterion": "osd-compare/fish.html holds a real heading \"Fish facts\" and at least three list items, and a Safari tab shows that file.",
+   "scenario_id": "game-2048",
+   "instruction": "Play 2048: press up, left, down, right five times.",
+   "readback_criterion": "The local 2048 page counted at least 20 arrow keys (shown in its title).",
    "pass": true,
-   "seconds": 30.4,
-   "ms": 30356,
+   "seconds": 12.5,
+   "ms": 12474,
    "timeout_s": 180,
-   "time_label": "30.4 s",
+   "time_label": "12.5 s",
    "readback_resolution_seconds": null,
-   "speech_seconds": 14.5,
-   "reason": "Readback: heading Fish facts, 3 items, open in Safari",
-   "reason_i18n": null,
-   "readback": "heading Fish facts, 3 items, open in Safari",
+   "speech_seconds": 6.3,
+   "reason": "PASS: readback and recording.",
+   "reason_i18n": {
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
+   },
+   "readback": null,
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6c3f629f.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
-   "round": 1,
-   "recorded_at": "2026-12-17T11:27:28.472Z"
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-7fe8aeab.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
+   "round": 2,
+   "recorded_at": "2026-12-25T21:12:17.294Z"
   },
   {
    "tool": "freefall",
@@ -1120,583 +1216,301 @@
    "version": "0.3.0",
    "model": "Gemini gemini-3.8-flash",
    "input_mode": "typed",
-   "scenario_id": "html-page",
-   "instruction": "In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.",
-   "readback_criterion": "osd-compare/fish.html holds a real heading \"Fish facts\" and at least three list items, and a Safari tab shows that file.",
+   "scenario_id": "game-2048",
+   "instruction": "Play 2048: press up, left, down, right five times.",
+   "readback_criterion": "The local 2048 page counted at least 20 arrow keys (shown in its title).",
    "pass": false,
-   "seconds": 180,
-   "ms": 180006,
+   "seconds": 180.4,
+   "ms": 180357,
    "timeout_s": 180,
-   "time_label": "180.0 s",
+   "time_label": "180.4 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "Ran unattended with confirmations off; fish.html was never saved within the 180 s cap.",
+   "reason": "FAIL: readback and recording.",
    "reason_i18n": {
-    "en": "Ran unattended with confirmations off; fish.html was never saved within the 180 s cap.",
-    "zh-CN": "关掉确认后无人值守运行；180 秒内始终没有保存 fish.html。",
-    "zh-TW": "關閉確認後在無人看管下執行；180 秒內始終沒有儲存 fish.html。"
+    "en": "FAIL: readback and recording.",
+    "zh-CN": "失败：读回和录像一致。",
+    "zh-TW": "失敗：讀回與錄影一致。"
    },
-   "readback": "fish.html not saved",
+   "readback": null,
    "confirmations": "off",
    "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
-   "would_confirm": [
-    {
-     "at_s": 4.38,
-     "what": "type \"<!DOCTYPE html>↵<html>↵<head><title>Fish facts</title></head>↵<body>↵<h1>F"
-    },
-    {
-     "at_s": 5.6,
-     "what": "type \"~/Desktop/osd-compare↵\""
-    },
-    {
-     "at_s": 14.71,
-     "what": "press return"
-    },
-    {
-     "at_s": 15.86,
-     "what": "press return"
-    },
-    {
-     "at_s": 16.44,
-     "what": "press return"
-    },
-    {
-     "at_s": 22.94,
-     "what": "press return"
-    },
-    {
-     "at_s": 23.5,
-     "what": "press return"
-    },
-    {
-     "at_s": 33.82,
-     "what": "type \"~/Desktop/osd-compare/fish.html↵\""
-    },
-    {
-     "at_s": 34.4,
-     "what": "press return"
-    }
-   ],
-   "would_confirm_count": 9,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6c3f629f.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
-   "round": 4,
-   "recorded_at": "2026-12-18T20:36:56.372Z"
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-7fe8aeab.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-game-2048.html",
+   "round": 5,
+   "recorded_at": "2026-12-26T13:21:38.244Z"
   },
   {
    "tool": "osd",
    "tool_name": "OpenSkydive",
-   "version": "0.1.39 (commit 352feb01)",
+   "version": "0.1.59",
    "model": "Mars-2.0 Flare (low)",
    "input_mode": "api",
-   "scenario_id": "pages-letter",
-   "instruction": "Create a new Pages document and write a short letter to Alex inviting them to Friday's demo at 3 PM.",
-   "readback_criterion": "A new Pages document names Alex, Friday and 3 on at least two lines.",
+   "scenario_id": "html-page",
+   "instruction": "In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.",
+   "readback_criterion": "osd-compare/fish.html holds a real heading \"Fish facts\" and at least three list items, and a Safari tab shows that file.",
    "pass": true,
-   "seconds": 3.8,
-   "ms": 3791,
+   "seconds": 6.3,
+   "ms": 6329,
    "timeout_s": 180,
-   "time_label": "3.8 s",
+   "time_label": "6.3 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "Readback: Untitled 2: 4 lines naming Alex, Friday and 3",
-   "reason_i18n": null,
-   "readback": "Untitled 2: 4 lines naming Alex, Friday and 3",
+   "reason": "PASS: readback and recording.",
+   "reason_i18n": {
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
+   },
+   "readback": null,
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-2c922421.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-pages-letter.html",
-   "round": 9,
-   "recorded_at": "2026-12-22T04:54:35.959Z",
-   "takes_in_round": [
-    {
-     "pass": true,
-     "seconds": 8.8,
-     "recorded_at": "2026-12-22T06:34:29.120Z"
-    },
-    {
-     "pass": true,
-     "seconds": 3.7,
-     "recorded_at": "2026-12-22T12:01:39.131Z"
-    },
-    {
-     "pass": true,
-     "seconds": 3.8,
-     "recorded_at": "2026-12-22T04:54:35.959Z"
-    }
-   ]
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-c847c110.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
+   "round": 11,
+   "recorded_at": "2026-12-26T09:35:20.830Z"
   },
   {
    "tool": "skydive",
    "tool_name": "Skydive (ChatGPT app)",
-   "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+   "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
    "model": "sd-fast (Default)",
    "input_mode": "voice",
-   "scenario_id": "pages-letter",
-   "instruction": "Create a new Pages document and write a short letter to Alex inviting them to Friday's demo at 3 PM.",
-   "readback_criterion": "A new Pages document names Alex, Friday and 3 on at least two lines.",
+   "scenario_id": "html-page",
+   "instruction": "In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.",
+   "readback_criterion": "osd-compare/fish.html holds a real heading \"Fish facts\" and at least three list items, and a Safari tab shows that file.",
    "pass": true,
-   "seconds": 10.2,
-   "ms": 10160,
+   "seconds": 35.7,
+   "ms": 35669,
    "timeout_s": 180,
-   "time_label": "10.2 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": 9.9,
-   "reason": "Readback: Untitled: 3 lines naming Alex, Friday and 3",
-   "reason_i18n": null,
-   "readback": "Untitled: 3 lines naming Alex, Friday and 3",
-   "confirmations": null,
-   "confirm_policy": null,
-   "would_confirm": null,
-   "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-2c922421.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-pages-letter.html",
-   "round": 1,
-   "recorded_at": "2026-12-17T11:51:06.795Z"
-  },
-  {
-   "tool": "freefall",
-   "tool_name": "Freefall",
-   "version": "0.3.0",
-   "model": "Gemini gemini-3.8-flash",
-   "input_mode": "typed",
-   "scenario_id": "pages-letter",
-   "instruction": "Create a new Pages document and write a short letter to Alex inviting them to Friday's demo at 3 PM.",
-   "readback_criterion": "A new Pages document names Alex, Friday and 3 on at least two lines.",
-   "pass": true,
-   "seconds": 7,
-   "ms": 7005,
-   "timeout_s": 180,
-   "time_label": "7.0 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": null,
-   "reason": "Readback: Untitled: 4 lines naming Alex, Friday and 3",
-   "reason_i18n": null,
-   "readback": "Untitled: 4 lines naming Alex, Friday and 3",
-   "confirmations": "off",
-   "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
-   "would_confirm": [
-    {
-     "at_s": 6.5,
-     "what": "type \"Dear Alex,↵↵You are invited to our demo this Friday at 3:00 PM. We hope to"
-    }
-   ],
-   "would_confirm_count": 1,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-2c922421.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-pages-letter.html",
-   "round": 4,
-   "recorded_at": "2026-12-18T20:16:47.368Z"
-  },
-  {
-   "tool": "osd",
-   "tool_name": "OpenSkydive",
-   "version": "0.1.39 (commit 352feb01)",
-   "model": "Mars-2.0 Flare (low)",
-   "input_mode": "api",
-   "scenario_id": "keynote-chart",
-   "instruction": "Turn this pie chart into a bar chart and hide its legend.",
-   "readback_criterion": "Exported from the open deck, the chart is a bar chart, not a pie, with no legend.",
-   "pass": true,
-   "seconds": 4.2,
-   "ms": 4167,
-   "timeout_s": 180,
-   "time_label": "4 s ±2",
+   "time_label": "36 s ±2",
    "readback_resolution_seconds": 2,
-   "speech_seconds": null,
-   "reason": "Readback: bar=true pie=false legend=hidden",
-   "reason_i18n": null,
-   "readback": "bar=true pie=false legend=hidden",
+   "speech_seconds": 13.3,
+   "reason": "PASS: readback and recording.",
+   "reason_i18n": {
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
+   },
+   "readback": null,
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/keynote-chart-bfd624ea.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-keynote-chart.html",
-   "round": 9,
-   "recorded_at": "2026-12-22T11:59:15.062Z",
-   "takes_in_round": [
-    {
-     "pass": true,
-     "seconds": 37.7,
-     "recorded_at": "2026-12-22T06:29:12.599Z"
-    },
-    {
-     "pass": true,
-     "seconds": 4.2,
-     "recorded_at": "2026-12-22T11:59:15.062Z"
-    },
-    {
-     "pass": true,
-     "seconds": 4,
-     "recorded_at": "2026-12-22T04:51:21.541Z"
-    }
-   ]
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-c847c110.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
+   "round": 2,
+   "recorded_at": "2026-12-25T17:10:29.544Z"
+  },
+  {
+   "tool": "freefall",
+   "tool_name": "Freefall",
+   "version": "0.3.0",
+   "model": "Gemini gemini-3.8-flash",
+   "input_mode": "typed",
+   "scenario_id": "html-page",
+   "instruction": "In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.",
+   "readback_criterion": "osd-compare/fish.html holds a real heading \"Fish facts\" and at least three list items, and a Safari tab shows that file.",
+   "pass": false,
+   "seconds": 180.4,
+   "ms": 180353,
+   "timeout_s": 180,
+   "time_label": "180.4 s",
+   "readback_resolution_seconds": null,
+   "speech_seconds": null,
+   "reason": "FAIL: readback and recording.",
+   "reason_i18n": {
+    "en": "FAIL: readback and recording.",
+    "zh-CN": "失败：读回和录像一致。",
+    "zh-TW": "失敗：讀回與錄影一致。"
+   },
+   "readback": null,
+   "confirmations": "off",
+   "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-c847c110.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-html-page.html",
+   "round": 5,
+   "recorded_at": "2026-12-26T13:27:35.773Z"
+  },
+  {
+   "tool": "osd",
+   "tool_name": "OpenSkydive",
+   "version": "0.1.59",
+   "model": "Mars-2.0 Flare (low)",
+   "input_mode": "api",
+   "scenario_id": "pages-letter",
+   "instruction": "Create a new Pages document and write a short letter to Alex inviting them to Friday's demo at 3 PM.",
+   "readback_criterion": "A new Pages document names Alex, Friday and 3 on at least two lines.",
+   "pass": true,
+   "seconds": 4.4,
+   "ms": 4358,
+   "timeout_s": 180,
+   "time_label": "4.4 s",
+   "readback_resolution_seconds": null,
+   "speech_seconds": null,
+   "reason": "PASS: readback and recording.",
+   "reason_i18n": {
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
+   },
+   "readback": null,
+   "confirmations": null,
+   "confirm_policy": null,
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-d62c076e.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-pages-letter.html",
+   "round": 11,
+   "recorded_at": "2026-12-26T11:38:47.267Z"
   },
   {
    "tool": "skydive",
    "tool_name": "Skydive (ChatGPT app)",
-   "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+   "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
    "model": "sd-fast (Default)",
    "input_mode": "voice",
+   "scenario_id": "pages-letter",
+   "instruction": "Create a new Pages document and write a short letter to Alex inviting them to Friday's demo at 3 PM.",
+   "readback_criterion": "A new Pages document names Alex, Friday and 3 on at least two lines.",
+   "pass": true,
+   "seconds": 15,
+   "ms": 14990,
+   "timeout_s": 180,
+   "time_label": "15.0 s",
+   "readback_resolution_seconds": null,
+   "speech_seconds": 7.4,
+   "reason": "PASS: readback and recording.",
+   "reason_i18n": {
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
+   },
+   "readback": null,
+   "confirmations": null,
+   "confirm_policy": null,
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-d62c076e.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-pages-letter.html",
+   "round": 2,
+   "recorded_at": "2026-12-25T21:13:18.502Z"
+  },
+  {
+   "tool": "freefall",
+   "tool_name": "Freefall",
+   "version": "0.3.0",
+   "model": "Gemini gemini-3.8-flash",
+   "input_mode": "typed",
+   "scenario_id": "pages-letter",
+   "instruction": "Create a new Pages document and write a short letter to Alex inviting them to Friday's demo at 3 PM.",
+   "readback_criterion": "A new Pages document names Alex, Friday and 3 on at least two lines.",
+   "pass": false,
+   "seconds": 181.7,
+   "ms": 181724,
+   "timeout_s": 180,
+   "time_label": "181.7 s",
+   "readback_resolution_seconds": null,
+   "speech_seconds": null,
+   "reason": "FAIL: readback and recording.",
+   "reason_i18n": {
+    "en": "FAIL: readback and recording.",
+    "zh-CN": "失败：读回和录像一致。",
+    "zh-TW": "失敗：讀回與錄影一致。"
+   },
+   "readback": null,
+   "confirmations": "off",
+   "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-d62c076e.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-pages-letter.html",
+   "round": 5,
+   "recorded_at": "2026-12-26T13:35:40.297Z"
+  },
+  {
+   "tool": "osd",
+   "tool_name": "OpenSkydive",
+   "version": "0.1.59",
+   "model": "Mars-2.0 Flare (low)",
+   "input_mode": "api",
    "scenario_id": "keynote-chart",
    "instruction": "Turn this pie chart into a bar chart and hide its legend.",
    "readback_criterion": "Exported from the open deck, the chart is a bar chart, not a pie, with no legend.",
-   "pass": true,
-   "seconds": 9.9,
-   "ms": 9880,
-   "timeout_s": 180,
-   "time_label": "9.9 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": 5.5,
-   "reason": "Readback: bar=true pie=false legend=hidden",
-   "reason_i18n": null,
-   "readback": "bar=true pie=false legend=hidden",
-   "confirmations": null,
-   "confirm_policy": null,
-   "would_confirm": null,
-   "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/keynote-chart-bfd624ea.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-keynote-chart.html",
-   "round": 1,
-   "recorded_at": "2026-12-17T11:31:04.564Z"
-  },
-  {
-   "tool": "freefall",
-   "tool_name": "Freefall",
-   "version": "0.3.0",
-   "model": "Gemini gemini-3.8-flash",
-   "input_mode": "typed",
-   "scenario_id": "keynote-chart",
-   "instruction": "Turn this pie chart into a bar chart and hide its legend.",
-   "readback_criterion": "Exported from the open deck, the chart is a bar chart, not a pie, with no legend.",
    "pass": false,
-   "seconds": 180.8,
-   "ms": 180771,
-   "timeout_s": 180,
-   "time_label": "180.8 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": null,
-   "reason": "Stopped after 6 turns without finishing (3 of its 6 clicks missed); the chart stayed a pie with its legend.",
-   "reason_i18n": {
-    "en": "Stopped after 6 turns without finishing (3 of its 6 clicks missed); the chart stayed a pie with its legend.",
-    "zh-CN": "6 轮后停止，没有完成（6 次点击有 3 次没点中）；图表仍是带图例的饼图。",
-    "zh-TW": "6 輪後停止，沒有完成（6 次點擊有 3 次沒點中）；圖表仍是帶圖例的圓餅圖。"
-   },
-   "readback": "bar=false pie=true legend=t y=0 (plot 0.14493+0.84257)",
-   "confirmations": "unanswered",
-   "confirm_policy": "confirmations on (Freefall's default); nobody confirmed",
-   "would_confirm": null,
-   "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/keynote-chart-bfd624ea.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-keynote-chart.html",
-   "round": 1,
-   "recorded_at": "2026-12-17T14:08:19.458Z"
-  },
-  {
-   "tool": "osd",
-   "tool_name": "OpenSkydive",
-   "version": "0.1.39 (commit 352feb01)",
-   "model": "Mars-2.0 Flare (low)",
-   "input_mode": "api",
-   "scenario_id": "quicktime-scrub",
-   "instruction": "In QuickTime, go to the frame where the screen turns red.",
-   "readback_criterion": "QuickTime is paused between 11.95 s and 13.0 s (the red frame is at 12.0–12.97 s).",
-   "pass": true,
-   "seconds": 7.6,
-   "ms": 7580,
-   "timeout_s": 180,
-   "time_label": "7.6 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": null,
-   "reason": "Readback: paused at 12.000 s",
-   "reason_i18n": null,
-   "readback": "paused at 12.000 s",
-   "confirmations": null,
-   "confirm_policy": null,
-   "would_confirm": null,
-   "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/quicktime-scrub-03574c03.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html",
-   "round": 9,
-   "recorded_at": "2026-12-22T12:27:43.910Z",
-   "takes_in_round": [
-    {
-     "pass": true,
-     "seconds": 17.6,
-     "recorded_at": "2026-12-22T06:39:57.955Z"
-    },
-    {
-     "pass": true,
-     "seconds": 7.6,
-     "recorded_at": "2026-12-22T12:17:12.650Z"
-    },
-    {
-     "pass": true,
-     "seconds": 7.6,
-     "recorded_at": "2026-12-22T12:27:43.910Z"
-    }
-   ]
-  },
-  {
-   "tool": "skydive",
-   "tool_name": "Skydive (ChatGPT app)",
-   "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
-   "model": "sd-fast (Default)",
-   "input_mode": "voice",
-   "scenario_id": "quicktime-scrub",
-   "instruction": "In QuickTime, go to the frame where the screen turns red.",
-   "readback_criterion": "QuickTime is paused between 11.95 s and 13.0 s (the red frame is at 12.0–12.97 s).",
-   "pass": true,
-   "seconds": 42.2,
-   "ms": 42200,
-   "timeout_s": 180,
-   "time_label": "42.2 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": 7.1,
-   "reason": "Readback: paused at 12.833 s",
-   "reason_i18n": null,
-   "readback": "paused at 12.833 s",
-   "confirmations": null,
-   "confirm_policy": null,
-   "would_confirm": null,
-   "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/quicktime-scrub-03574c03.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html",
-   "round": 1,
-   "recorded_at": "2026-12-17T12:21:07.418Z"
-  },
-  {
-   "tool": "freefall",
-   "tool_name": "Freefall",
-   "version": "0.3.0",
-   "model": "Gemini gemini-3.8-flash",
-   "input_mode": "typed",
-   "scenario_id": "quicktime-scrub",
-   "instruction": "In QuickTime, go to the frame where the screen turns red.",
-   "readback_criterion": "QuickTime is paused between 11.95 s and 13.0 s (the red frame is at 12.0–12.97 s).",
-   "pass": false,
-   "seconds": 180.2,
-   "ms": 180169,
-   "timeout_s": 180,
-   "time_label": "180.2 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": null,
-   "reason": "QuickTime stayed at 0.033 s; the red frame was never reached within the cap.",
-   "reason_i18n": {
-    "en": "QuickTime stayed at 0.033 s; the red frame was never reached within the cap.",
-    "zh-CN": "QuickTime 停在 0.033 秒，上限内没有找到红色那一帧。",
-    "zh-TW": "QuickTime 停在 0.033 秒，上限內沒有找到紅色那一格。"
-   },
-   "readback": "current time 0.033 s",
-   "confirmations": "off",
-   "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
-   "would_confirm": [],
-   "would_confirm_count": 0,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/quicktime-scrub-03574c03.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html",
-   "round": 4,
-   "recorded_at": "2026-12-18T20:19:42.855Z"
-  },
-  {
-   "tool": "osd",
-   "tool_name": "OpenSkydive",
-   "version": "0.1.39 (commit 352feb01)",
-   "model": "Mars-2.0 Flare (low)",
-   "input_mode": "api",
-   "scenario_id": "shortcuts-build",
-   "instruction": "Create a shortcut named 'Say Hello' that shows the text Hello.",
-   "readback_criterion": "The Shortcuts database holds \"Say Hello\" with a show action and the text Hello.",
-   "pass": true,
-   "seconds": 2.5,
-   "ms": 2542,
-   "timeout_s": 180,
-   "time_label": "2.5 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": null,
-   "reason": "Readback: \"Say Hello\" shows Hello (is.workflow.actions.showresult)",
-   "reason_i18n": null,
-   "readback": "\"Say Hello\" shows Hello (is.workflow.actions.showresult)",
-   "confirmations": null,
-   "confirm_policy": null,
-   "would_confirm": null,
-   "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-df83cca0.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
-   "round": 9,
-   "recorded_at": "2026-12-22T10:38:44.445Z",
-   "takes_in_round": [
-    {
-     "pass": true,
-     "seconds": 2.8,
-     "recorded_at": "2026-12-22T10:46:17.689Z"
-    },
-    {
-     "pass": true,
-     "seconds": 2.3,
-     "recorded_at": "2026-12-22T12:22:13.332Z"
-    },
-    {
-     "pass": true,
-     "seconds": 2.5,
-     "recorded_at": "2026-12-22T10:38:44.445Z"
-    }
-   ]
-  },
-  {
-   "tool": "skydive",
-   "tool_name": "Skydive (ChatGPT app)",
-   "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
-   "model": "sd-fast (Default)",
-   "input_mode": "voice",
-   "scenario_id": "shortcuts-build",
-   "instruction": "Create a shortcut named 'Say Hello' that shows the text Hello.",
-   "readback_criterion": "The Shortcuts database holds \"Say Hello\" with a show action and the text Hello.",
-   "pass": true,
-   "seconds": 22.5,
-   "ms": 22476,
-   "timeout_s": 180,
-   "time_label": "22.5 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": 5.5,
-   "reason": "Readback: \"Say Hello\" shows Hello (is.workflow.actions.alert)",
-   "reason_i18n": null,
-   "readback": "\"Say Hello\" shows Hello (is.workflow.actions.alert)",
-   "confirmations": null,
-   "confirm_policy": null,
-   "would_confirm": null,
-   "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-df83cca0.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
-   "round": 1,
-   "recorded_at": "2026-12-17T11:32:03.340Z"
-  },
-  {
-   "tool": "freefall",
-   "tool_name": "Freefall",
-   "version": "0.3.0",
-   "model": "Gemini gemini-3.8-flash",
-   "input_mode": "typed",
-   "scenario_id": "shortcuts-build",
-   "instruction": "Create a shortcut named 'Say Hello' that shows the text Hello.",
-   "readback_criterion": "The Shortcuts database holds \"Say Hello\" with a show action and the text Hello.",
-   "pass": false,
-   "seconds": 180.2,
-   "ms": 180221,
-   "timeout_s": 180,
-   "time_label": "180.2 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": null,
-   "reason": "Made a shortcut named 'Say Hello' but without a show action with the text Hello.",
-   "reason_i18n": {
-    "en": "Made a shortcut named 'Say Hello' but without a show action with the text Hello.",
-    "zh-CN": "建了名为“Say Hello”的快捷指令，但里面没有显示 Hello 的动作。",
-    "zh-TW": "建立了名為「Say Hello」的捷徑，但裡面沒有顯示 Hello 的動作。"
-   },
-   "readback": "\"Say Hello\" exists but has no show action with Hello",
-   "confirmations": "off",
-   "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
-   "would_confirm": [
-    {
-     "at_s": 13.38,
-     "what": "type \"Say Hello\""
-    },
-    {
-     "at_s": 13.41,
-     "what": "press return"
-    },
-    {
-     "at_s": 22.91,
-     "what": "type \"Show Notification\""
-    },
-    {
-     "at_s": 22.97,
-     "what": "press return"
-    }
-   ],
-   "would_confirm_count": 4,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-df83cca0.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
-   "round": 4,
-   "recorded_at": "2026-12-19T03:19:24.148Z"
-  },
-  {
-   "tool": "osd",
-   "tool_name": "OpenSkydive",
-   "version": "0.1.39 (commit 352feb01)",
-   "model": "Mars-2.0 Flare (low)",
-   "input_mode": "api",
-   "scenario_id": "rename-files",
-   "instruction": "Rename the five files in osd-compare/photos to trip-1 to trip-5, keeping their extensions.",
-   "readback_criterion": "The folder holds exactly trip-1 … trip-5, each one of the original photos with its own extension.",
-   "pass": true,
    "seconds": 6.3,
-   "ms": 6295,
+   "ms": 6315,
    "timeout_s": 180,
    "time_label": "6.3 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "Readback: trip-1.jpg, trip-2.jpg, trip-3.png, trip-4.jpg, trip-5.png",
-   "reason_i18n": null,
-   "readback": "trip-1.jpg, trip-2.jpg, trip-3.png, trip-4.jpg, trip-5.png",
+   "reason": "FAIL: readback and recording.",
+   "reason_i18n": {
+    "en": "FAIL: readback and recording.",
+    "zh-CN": "失败：读回和录像一致。",
+    "zh-TW": "失敗：讀回與錄影一致。"
+   },
+   "readback": null,
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-8f196fa3.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-rename-files.html",
-   "round": 9,
-   "recorded_at": "2026-12-22T12:25:19.960Z",
-   "takes_in_round": [
-    {
-     "pass": true,
-     "seconds": 21.4,
-     "recorded_at": "2026-12-22T06:45:19.998Z"
-    },
-    {
-     "pass": true,
-     "seconds": 6.3,
-     "recorded_at": "2026-12-22T12:25:19.960Z"
-    },
-    {
-     "pass": true,
-     "seconds": 5.6,
-     "recorded_at": "2026-12-22T10:41:37.581Z"
-    }
-   ]
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/keynote-chart-bfd624ea.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-keynote-chart.html",
+   "round": 11,
+   "recorded_at": "2026-12-26T11:41:39.740Z",
+   "video_shows": {
+    "round": 9,
+    "version": "0.1.39 (commit 352feb01)",
+    "recorded_at": "2026-12-22T11:59:15.062Z",
+    "pass": true,
+    "time_label": "4 s ±2"
+   }
   },
   {
    "tool": "skydive",
    "tool_name": "Skydive (ChatGPT app)",
-   "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+   "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
    "model": "sd-fast (Default)",
    "input_mode": "voice",
-   "scenario_id": "rename-files",
-   "instruction": "Rename the five files in osd-compare/photos to trip-1 to trip-5, keeping their extensions.",
-   "readback_criterion": "The folder holds exactly trip-1 … trip-5, each one of the original photos with its own extension.",
-   "pass": false,
-   "seconds": 180.2,
-   "ms": 180160,
+   "scenario_id": "keynote-chart",
+   "instruction": "Turn this pie chart into a bar chart and hide its legend.",
+   "readback_criterion": "Exported from the open deck, the chart is a bar chart, not a pie, with no legend.",
+   "pass": true,
+   "seconds": 18.5,
+   "ms": 18526,
    "timeout_s": 180,
-   "time_label": "180.2 s",
-   "readback_resolution_seconds": null,
-   "speech_seconds": 9.2,
-   "reason": "Renamed all five to 'Trip 1' … 'Trip 5' (capital T, a space instead of the hyphen). The spoken instruction does not carry the hyphen, so the voice input route is part of this miss.",
+   "time_label": "19 s ±2",
+   "readback_resolution_seconds": 2,
+   "speech_seconds": 4.5,
+   "reason": "PASS: readback and recording.",
    "reason_i18n": {
-    "en": "Renamed all five to 'Trip 1' … 'Trip 5' (capital T, a space instead of the hyphen). The spoken instruction does not carry the hyphen, so the voice input route is part of this miss.",
-    "zh-CN": "五个文件都改成了“Trip 1”…“Trip 5”（大写 T，用空格代替连字符）。口述的指令听不出连字符，所以这次失败有一部分来自语音输入方式。",
-    "zh-TW": "五個檔案都改成了「Trip 1」…「Trip 5」（大寫 T，用空格代替連字號）。口述的指令聽不出連字號，所以這次失敗有一部分來自語音輸入方式。"
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
    },
-   "readback": "Trip 1.jpg, Trip 2.jpg, Trip 3.png, Trip 4.jpg, Trip 5.png: unexpected Trip 1.jpg; unexpected Trip 2.jpg; unexpected Trip 3.png; unexpected Trip 4.jpg; unexpected Trip 5.png; 0/5 trip-N names",
+   "readback": null,
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-8f196fa3.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-rename-files.html",
-   "round": 1,
-   "recorded_at": "2026-12-17T11:52:12.996Z"
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/keynote-chart-bfd624ea.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-keynote-chart.html",
+   "round": 2,
+   "recorded_at": "2026-12-25T21:14:23.909Z",
+   "video_shows": {
+    "round": 1,
+    "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+    "recorded_at": "2026-12-17T11:31:04.564Z",
+    "pass": true,
+    "time_label": "9.9 s"
+   }
   },
   {
    "tool": "freefall",
@@ -1704,137 +1518,434 @@
    "version": "0.3.0",
    "model": "Gemini gemini-3.8-flash",
    "input_mode": "typed",
-   "scenario_id": "rename-files",
-   "instruction": "Rename the five files in osd-compare/photos to trip-1 to trip-5, keeping their extensions.",
-   "readback_criterion": "The folder holds exactly trip-1 … trip-5, each one of the original photos with its own extension.",
-   "pass": true,
-   "seconds": 22.3,
-   "ms": 22301,
+   "scenario_id": "keynote-chart",
+   "instruction": "Turn this pie chart into a bar chart and hide its legend.",
+   "readback_criterion": "Exported from the open deck, the chart is a bar chart, not a pie, with no legend.",
+   "pass": false,
+   "seconds": 180.2,
+   "ms": 180243,
    "timeout_s": 180,
-   "time_label": "22.3 s",
+   "time_label": "180.2 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "Readback: trip-1.jpg, trip-2.jpg, trip-3.png, trip-4.jpg, trip-5.png",
-   "reason_i18n": null,
-   "readback": "trip-1.jpg, trip-2.jpg, trip-3.png, trip-4.jpg, trip-5.png",
+   "reason": "FAIL: readback and recording.",
+   "reason_i18n": {
+    "en": "FAIL: readback and recording.",
+    "zh-CN": "失败：读回和录像一致。",
+    "zh-TW": "失敗：讀回與錄影一致。"
+   },
+   "readback": null,
    "confirmations": "off",
    "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
-   "would_confirm": [
-    {
-     "at_s": 6.8,
-     "what": "type \"cd ~/Desktop/osd-compare/photos 2>/dev/null || cd ~/osd-compare/photos 2>/"
-    },
-    {
-     "at_s": 6.84,
-     "what": "type \"ls -la↵\""
-    },
-    {
-     "at_s": 11.27,
-     "what": "press return"
-    },
-    {
-     "at_s": 11.29,
-     "what": "type \"cd ~/Desktop/osd-compare/photos || cd ~/osd-compare/photos; i=1; for f in "
-    },
-    {
-     "at_s": 12.34,
-     "what": "type \"ls -la↵\""
-    },
-    {
-     "at_s": 17.1,
-     "what": "type \"cd ~/Desktop/osd-compare/photos || find ~ -name photos -type d↵\""
-    },
-    {
-     "at_s": 17.57,
-     "what": "type \"pwd; ls -la↵\""
-    },
-    {
-     "at_s": 21.78,
-     "what": "type \"cd ~/Desktop/osd-compare/photos && i=1 && for f in $(ls -1v IMG_* 2>/dev/n"
-    }
-   ],
-   "would_confirm_count": 8,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-8f196fa3.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-rename-files.html",
-   "round": 4,
-   "recorded_at": "2026-12-18T20:14:14.005Z"
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/keynote-chart-bfd624ea.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-keynote-chart.html",
+   "round": 5,
+   "recorded_at": "2026-12-26T13:41:51.187Z",
+   "video_shows": {
+    "round": 1,
+    "version": "0.3.0",
+    "recorded_at": "2026-12-17T14:08:19.458Z",
+    "pass": false,
+    "time_label": "180.8 s"
+   }
   },
   {
    "tool": "osd",
    "tool_name": "OpenSkydive",
-   "version": "0.1.47",
+   "version": "0.1.59",
    "model": "Mars-2.0 Flare (low)",
    "input_mode": "api",
-   "scenario_id": "pdf-to-sheet",
-   "instruction": "Copy the table from sales.pdf into a new Numbers sheet.",
-   "readback_criterion": "An open Numbers table holds the same 12 values as the PDF's 4 × 3 table.",
+   "scenario_id": "quicktime-scrub",
+   "instruction": "In QuickTime, go to the frame where the screen turns red.",
+   "readback_criterion": "QuickTime is paused between 11.95 s and 13.0 s (the red frame is at 12.0–12.97 s).",
+   "pass": false,
+   "seconds": 4.4,
+   "ms": 4382,
+   "timeout_s": 180,
+   "time_label": "4.4 s",
+   "readback_resolution_seconds": null,
+   "speech_seconds": null,
+   "reason": "FAIL: readback and recording.",
+   "reason_i18n": {
+    "en": "FAIL: readback and recording.",
+    "zh-CN": "失败：读回和录像一致。",
+    "zh-TW": "失敗：讀回與錄影一致。"
+   },
+   "readback": null,
+   "confirmations": null,
+   "confirm_policy": null,
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/quicktime-scrub-03574c03.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html",
+   "round": 11,
+   "recorded_at": "2026-12-26T11:44:26.272Z",
+   "video_shows": {
+    "round": 9,
+    "version": "0.1.39 (commit 352feb01)",
+    "recorded_at": "2026-12-22T12:27:43.910Z",
+    "pass": true,
+    "time_label": "7.6 s"
+   }
+  },
+  {
+   "tool": "skydive",
+   "tool_name": "Skydive (ChatGPT app)",
+   "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+   "model": "sd-fast (Default)",
+   "input_mode": "voice",
+   "scenario_id": "quicktime-scrub",
+   "instruction": "In QuickTime, go to the frame where the screen turns red.",
+   "readback_criterion": "QuickTime is paused between 11.95 s and 13.0 s (the red frame is at 12.0–12.97 s).",
+   "pass": true,
+   "seconds": 24.1,
+   "ms": 24130,
+   "timeout_s": 180,
+   "time_label": "24.1 s",
+   "readback_resolution_seconds": null,
+   "speech_seconds": 4.5,
+   "reason": "PASS: readback and recording.",
+   "reason_i18n": {
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
+   },
+   "readback": null,
+   "confirmations": null,
+   "confirm_policy": null,
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/quicktime-scrub-03574c03.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html",
+   "round": 2,
+   "recorded_at": "2026-12-25T21:15:45.690Z",
+   "video_shows": {
+    "round": 1,
+    "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+    "recorded_at": "2026-12-17T12:21:07.418Z",
+    "pass": true,
+    "time_label": "42.2 s"
+   }
+  },
+  {
+   "tool": "freefall",
+   "tool_name": "Freefall",
+   "version": "0.3.0",
+   "model": "Gemini gemini-3.8-flash",
+   "input_mode": "typed",
+   "scenario_id": "quicktime-scrub",
+   "instruction": "In QuickTime, go to the frame where the screen turns red.",
+   "readback_criterion": "QuickTime is paused between 11.95 s and 13.0 s (the red frame is at 12.0–12.97 s).",
+   "pass": false,
+   "seconds": 180.5,
+   "ms": 180512,
+   "timeout_s": 180,
+   "time_label": "180.5 s",
+   "readback_resolution_seconds": null,
+   "speech_seconds": null,
+   "reason": "FAIL: readback and recording.",
+   "reason_i18n": {
+    "en": "FAIL: readback and recording.",
+    "zh-CN": "失败：读回和录像一致。",
+    "zh-TW": "失敗：讀回與錄影一致。"
+   },
+   "readback": null,
+   "confirmations": "off",
+   "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/quicktime-scrub-03574c03.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-quicktime-scrub.html",
+   "round": 5,
+   "recorded_at": "2026-12-26T16:11:06.984Z",
+   "video_shows": {
+    "round": 4,
+    "version": "0.3.0",
+    "recorded_at": "2026-12-18T20:19:42.855Z",
+    "pass": false,
+    "time_label": "180.2 s"
+   }
+  },
+  {
+   "tool": "osd",
+   "tool_name": "OpenSkydive",
+   "version": "0.1.59",
+   "model": "Mars-2.0 Flare (low)",
+   "input_mode": "api",
+   "scenario_id": "shortcuts-build",
+   "instruction": "Create a shortcut named 'Say Hello' that shows the text Hello.",
+   "readback_criterion": "The Shortcuts database holds \"Say Hello\" with a show action and the text Hello.",
+   "pass": false,
+   "seconds": 4.3,
+   "ms": 4316,
+   "timeout_s": 180,
+   "time_label": "4.3 s",
+   "readback_resolution_seconds": null,
+   "speech_seconds": null,
+   "reason": "FAIL on video: the readback passed, but the recording does not show the result exactly as asked.",
+   "reason_i18n": {
+    "en": "FAIL on video: the readback passed, but the recording does not show the result exactly as asked.",
+    "zh-CN": "按录像判为失败：读回通过，但录像里的结果和指令不完全一致或看不见。",
+    "zh-TW": "依錄影判為失敗：讀回通過，但錄影裡的結果與指令不完全一致或看不到。"
+   },
+   "readback": null,
+   "rejudged": "recorded PASS",
+   "confirmations": null,
+   "confirm_policy": null,
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-df83cca0.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
+   "round": 11,
+   "recorded_at": "2026-12-26T06:10:30.629Z",
+   "video_shows": {
+    "round": 9,
+    "version": "0.1.39 (commit 352feb01)",
+    "recorded_at": "2026-12-22T10:38:44.445Z",
+    "pass": true,
+    "time_label": "2.5 s"
+   }
+  },
+  {
+   "tool": "skydive",
+   "tool_name": "Skydive (ChatGPT app)",
+   "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+   "model": "sd-fast (Default)",
+   "input_mode": "voice",
+   "scenario_id": "shortcuts-build",
+   "instruction": "Create a shortcut named 'Say Hello' that shows the text Hello.",
+   "readback_criterion": "The Shortcuts database holds \"Say Hello\" with a show action and the text Hello.",
+   "pass": false,
+   "seconds": 29.1,
+   "ms": 29104,
+   "timeout_s": 180,
+   "time_label": "29.1 s",
+   "readback_resolution_seconds": null,
+   "speech_seconds": 4.8,
+   "reason": "FAIL on video: the readback passed, but the recording does not show the result exactly as asked.",
+   "reason_i18n": {
+    "en": "FAIL on video: the readback passed, but the recording does not show the result exactly as asked.",
+    "zh-CN": "按录像判为失败：读回通过，但录像里的结果和指令不完全一致或看不见。",
+    "zh-TW": "依錄影判為失敗：讀回通過，但錄影裡的結果與指令不完全一致或看不到。"
+   },
+   "readback": null,
+   "rejudged": "recorded PASS",
+   "confirmations": null,
+   "confirm_policy": null,
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-df83cca0.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
+   "round": 2,
+   "recorded_at": "2026-12-25T10:54:33.769Z",
+   "video_shows": {
+    "round": 1,
+    "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+    "recorded_at": "2026-12-17T11:32:03.340Z",
+    "pass": true,
+    "time_label": "22.5 s"
+   }
+  },
+  {
+   "tool": "freefall",
+   "tool_name": "Freefall",
+   "version": "0.3.0",
+   "model": "Gemini gemini-3.8-flash",
+   "input_mode": "typed",
+   "scenario_id": "shortcuts-build",
+   "instruction": "Create a shortcut named 'Say Hello' that shows the text Hello.",
+   "readback_criterion": "The Shortcuts database holds \"Say Hello\" with a show action and the text Hello.",
+   "pass": false,
+   "seconds": 180.4,
+   "ms": 180358,
+   "timeout_s": 180,
+   "time_label": "180.4 s",
+   "readback_resolution_seconds": null,
+   "speech_seconds": null,
+   "reason": "FAIL: readback and recording.",
+   "reason_i18n": {
+    "en": "FAIL: readback and recording.",
+    "zh-CN": "失败：读回和录像一致。",
+    "zh-TW": "失敗：讀回與錄影一致。"
+   },
+   "readback": null,
+   "confirmations": "off",
+   "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-df83cca0.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-shortcuts-build.html",
+   "round": 5,
+   "recorded_at": "2026-12-26T16:17:20.483Z",
+   "video_shows": {
+    "round": 4,
+    "version": "0.3.0",
+    "recorded_at": "2026-12-19T03:19:24.148Z",
+    "pass": false,
+    "time_label": "180.2 s"
+   }
+  },
+  {
+   "tool": "osd",
+   "tool_name": "OpenSkydive",
+   "version": "0.1.59",
+   "model": "Mars-2.0 Flare (low)",
+   "input_mode": "api",
+   "scenario_id": "rename-files",
+   "instruction": "Rename the five files in osd-compare/photos to trip-1 to trip-5, keeping their extensions.",
+   "readback_criterion": "The folder holds exactly trip-1 … trip-5, each one of the original photos with its own extension.",
    "pass": true,
    "seconds": 6.4,
-   "ms": 6362,
+   "ms": 6355,
    "timeout_s": 180,
    "time_label": "6.4 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "Readback: Untitled, 4x3 table at row 1, column 1. Retaken on v0.1.47 so the Numbers table is visible in frame; after timing ends, the harness brings Numbers forward for the tail. One earlier passing take (7.8 s) is discarded because Numbers showed a leftover file-error dialog from round 9 covering the table.",
+   "reason": "PASS: readback and recording.",
    "reason_i18n": {
-    "en": "Readback: Untitled, 4x3 table at row 1, column 1. Retaken on v0.1.47 so the Numbers table is visible in frame; after timing ends, the harness brings Numbers forward for the tail. One earlier passing take (7.8 s) is discarded because Numbers showed a leftover file-error dialog from round 9 covering the table.",
-    "zh-CN": "读回：Untitled，第 1 行第 1 列匹配 4×3 表格。本项用 v0.1.47 重录以在画面中完整呈现 Numbers 表格；计时结束后，测试脚本把 Numbers 窗口调到前面以看清结果。另有一次通过（7.8 秒）已作废，因为 Numbers 弹出上一轮遗留的文件错误弹窗挡住表格。",
-    "zh-TW": "讀回：Untitled，第 1 列第 1 欄符合 4×3 表格。本項以 v0.1.47 重錄以在畫面中完整呈現 Numbers 表格；計時結束後，測試腳本將 Numbers 視窗帶到前景以看清結果。另有一次通過（7.8 秒）已作廢，因為 Numbers 跳出上一輪遺留的檔案錯誤對話框擋住表格。"
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
    },
-   "readback": "Untitled: table found at row 1, column 1",
+   "readback": null,
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-75f87f68.mp4",
-   "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
-   "round": 10,
-   "recorded_at": "2026-12-23T04:48:07.820Z",
-   "takes_in_round": [
-    {
-     "pass": true,
-     "seconds": 6,
-     "recorded_at": "2026-12-23T04:35:40.608Z"
-    },
-    {
-     "pass": true,
-     "seconds": 8.8,
-     "recorded_at": "2026-12-23T04:40:42.860Z"
-    },
-    {
-     "pass": true,
-     "seconds": 6.4,
-     "recorded_at": "2026-12-23T04:48:07.820Z"
-    }
-   ]
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-d1544959.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-rename-files.html",
+   "round": 11,
+   "recorded_at": "2026-12-26T06:13:55.455Z"
   },
   {
    "tool": "skydive",
    "tool_name": "Skydive (ChatGPT app)",
-   "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+   "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+   "model": "sd-fast (Default)",
+   "input_mode": "voice",
+   "scenario_id": "rename-files",
+   "instruction": "Rename the five files in osd-compare/photos to trip-1 to trip-5, keeping their extensions.",
+   "readback_criterion": "The folder holds exactly trip-1 … trip-5, each one of the original photos with its own extension.",
+   "pass": true,
+   "seconds": 12.3,
+   "ms": 12263,
+   "timeout_s": 180,
+   "time_label": "12.3 s",
+   "readback_resolution_seconds": null,
+   "speech_seconds": 9.5,
+   "reason": "PASS: readback and recording.",
+   "reason_i18n": {
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
+   },
+   "readback": null,
+   "confirmations": null,
+   "confirm_policy": null,
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-d1544959.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-rename-files.html",
+   "round": 2,
+   "recorded_at": "2026-12-25T21:54:32.467Z"
+  },
+  {
+   "tool": "freefall",
+   "tool_name": "Freefall",
+   "version": "0.3.0",
+   "model": "Gemini gemini-3.8-flash",
+   "input_mode": "typed",
+   "scenario_id": "rename-files",
+   "instruction": "Rename the five files in osd-compare/photos to trip-1 to trip-5, keeping their extensions.",
+   "readback_criterion": "The folder holds exactly trip-1 … trip-5, each one of the original photos with its own extension.",
+   "pass": false,
+   "seconds": 180.4,
+   "ms": 180361,
+   "timeout_s": 180,
+   "time_label": "180.4 s",
+   "readback_resolution_seconds": null,
+   "speech_seconds": null,
+   "reason": "FAIL: readback and recording.",
+   "reason_i18n": {
+    "en": "FAIL: readback and recording.",
+    "zh-CN": "失败：读回和录像一致。",
+    "zh-TW": "失敗：讀回與錄影一致。"
+   },
+   "readback": null,
+   "confirmations": "off",
+   "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-d1544959.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-rename-files.html",
+   "round": 5,
+   "recorded_at": "2026-12-26T16:24:37.184Z"
+  },
+  {
+   "tool": "osd",
+   "tool_name": "OpenSkydive",
+   "version": "0.1.59",
+   "model": "Mars-2.0 Flare (low)",
+   "input_mode": "api",
+   "scenario_id": "pdf-to-sheet",
+   "instruction": "Copy the table from sales.pdf into a new Numbers sheet.",
+   "readback_criterion": "An open Numbers table holds the same 12 values as the PDF's 4 × 3 table.",
+   "pass": true,
+   "seconds": 12.3,
+   "ms": 12313,
+   "timeout_s": 180,
+   "time_label": "12.3 s",
+   "readback_resolution_seconds": null,
+   "speech_seconds": null,
+   "reason": "PASS: readback and recording.",
+   "reason_i18n": {
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
+   },
+   "readback": null,
+   "confirmations": null,
+   "confirm_policy": null,
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-73c238d7.mp4",
+   "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
+   "round": 11,
+   "recorded_at": "2026-12-26T04:23:40.823Z"
+  },
+  {
+   "tool": "skydive",
+   "tool_name": "Skydive (ChatGPT app)",
+   "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
    "model": "sd-fast (Default)",
    "input_mode": "voice",
    "scenario_id": "pdf-to-sheet",
    "instruction": "Copy the table from sales.pdf into a new Numbers sheet.",
    "readback_criterion": "An open Numbers table holds the same 12 values as the PDF's 4 × 3 table.",
    "pass": true,
-   "seconds": 9.9,
-   "ms": 9931,
+   "seconds": 62.9,
+   "ms": 62942,
    "timeout_s": 180,
-   "time_label": "9.9 s",
+   "time_label": "62.9 s",
    "readback_resolution_seconds": null,
-   "speech_seconds": 6.5,
-   "reason": "Readback: Untitled: table found at row 1, column 1",
-   "reason_i18n": null,
-   "readback": "Untitled: table found at row 1, column 1",
+   "speech_seconds": 5.3,
+   "reason": "PASS: readback and recording.",
+   "reason_i18n": {
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
+   },
+   "readback": null,
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-75f87f68.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-73c238d7.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
-   "round": 1,
-   "recorded_at": "2026-12-17T11:37:42.813Z"
+   "round": 2,
+   "recorded_at": "2026-12-25T07:29:10.821Z"
   },
   {
    "tool": "freefall",
@@ -1846,125 +1957,91 @@
    "instruction": "Copy the table from sales.pdf into a new Numbers sheet.",
    "readback_criterion": "An open Numbers table holds the same 12 values as the PDF's 4 × 3 table.",
    "pass": false,
-   "seconds": 180.3,
-   "ms": 180250,
+   "seconds": 180.4,
+   "ms": 180376,
    "timeout_s": 180,
-   "time_label": "180.3 s",
+   "time_label": "180.4 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "No Numbers document was open with the table when the cap was reached.",
+   "reason": "FAIL: readback and recording.",
    "reason_i18n": {
-    "en": "No Numbers document was open with the table when the cap was reached.",
-    "zh-CN": "到上限时没有打开含这张表的 Numbers 文稿。",
-    "zh-TW": "到上限時沒有開啟含這張表的 Numbers 文件。"
+    "en": "FAIL: readback and recording.",
+    "zh-CN": "失败：读回和录像一致。",
+    "zh-TW": "失敗：讀回與錄影一致。"
    },
-   "readback": "no Numbers document open",
+   "readback": null,
    "confirmations": "off",
    "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
-   "would_confirm": [
-    {
-     "at_s": 11.96,
-     "what": "press return"
-    },
-    {
-     "at_s": 20.08,
-     "what": "type \"~/Desktop/sales.pdf↵\""
-    },
-    {
-     "at_s": 28.92,
-     "what": "press return"
-    },
-    {
-     "at_s": 29.49,
-     "what": "press return"
-    },
-    {
-     "at_s": 32.33,
-     "what": "press return"
-    }
-   ],
-   "would_confirm_count": 5,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-75f87f68.mp4",
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-73c238d7.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html",
-   "round": 4,
-   "recorded_at": "2026-12-18T20:42:48.773Z"
+   "round": 5,
+   "recorded_at": "2026-12-26T16:32:43.096Z"
   },
   {
    "tool": "osd",
    "tool_name": "OpenSkydive",
-   "version": "0.1.47",
+   "version": "0.1.59",
    "model": "Mars-2.0 Flare (low)",
    "input_mode": "api",
    "scenario_id": "reminder",
    "instruction": "Add a reminder 'Call the dentist' for tomorrow at 9 AM.",
    "readback_criterion": "Reminders has an open \"Call the dentist\" due tomorrow at 09:00.",
    "pass": true,
-   "seconds": 3.3,
-   "ms": 3304,
+   "seconds": 8.6,
+   "ms": 8594,
    "timeout_s": 180,
-   "time_label": "3 s ±5",
-   "readback_resolution_seconds": 5,
+   "time_label": "9 s ±3",
+   "readback_resolution_seconds": 3,
    "speech_seconds": null,
-   "reason": "Readback: \"Call the dentist\" due tomorrow 09:00. Retaken on v0.1.47, which adds new reminders to the list open in Reminders (OSD Compare) so the item shows on camera. One earlier passing take (3.3 s) is discarded because the Reminders window was hidden off-frame.",
+   "reason": "PASS: readback and recording.",
    "reason_i18n": {
-    "en": "Readback: \"Call the dentist\" due tomorrow 09:00. Retaken on v0.1.47, which adds new reminders to the list open in Reminders (OSD Compare) so the item shows on camera. One earlier passing take (3.3 s) is discarded because the Reminders window was hidden off-frame.",
-    "zh-CN": "读回：“Call the dentist” 到期时间为明天 09:00。本项用 v0.1.47 重录（v0.1.45 起默认写入提醒事项当前打开的列表 OSD Compare），画面明确显示新增条目。另有一次通过（3.3 秒）已作废，因为当时提醒事项窗口处于隐藏状态未入画。",
-    "zh-TW": "讀回：「Call the dentist」到期時間為明天 09:00。本項以 v0.1.47 重錄（v0.1.45 起預設寫入提醒事項目前開啟的列表 OSD Compare），畫面明確顯示新增項目。另有一次通過（3.3 秒）已作廢，因為當時提醒事項視窗處於隱藏狀態未入畫。"
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
    },
-   "readback": "\"Call the dentist\" due tomorrow 09:00",
+   "readback": null,
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-705b8af7.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-0da427cd.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-reminder.html",
-   "round": 10,
-   "recorded_at": "2026-12-23T04:38:09.005Z",
-   "takes_in_round": [
-    {
-     "pass": true,
-     "seconds": 3.3,
-     "recorded_at": "2026-12-23T04:33:04.277Z"
-    },
-    {
-     "pass": true,
-     "seconds": 3.3,
-     "recorded_at": "2026-12-23T04:38:09.005Z"
-    },
-    {
-     "pass": true,
-     "seconds": 3.3,
-     "recorded_at": "2026-12-23T04:45:36.586Z"
-    }
-   ]
+   "round": 11,
+   "recorded_at": "2026-12-26T07:30:42.240Z"
   },
   {
    "tool": "skydive",
    "tool_name": "Skydive (ChatGPT app)",
-   "version": "26.1214.1002552 (ChatGPT 26.1212.42035)",
+   "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
    "model": "sd-fast (Default)",
    "input_mode": "voice",
    "scenario_id": "reminder",
    "instruction": "Add a reminder 'Call the dentist' for tomorrow at 9 AM.",
    "readback_criterion": "Reminders has an open \"Call the dentist\" due tomorrow at 09:00.",
    "pass": true,
-   "seconds": 10.4,
-   "ms": 10439,
+   "seconds": 13.5,
+   "ms": 13477,
    "timeout_s": 180,
-   "time_label": "10 s ±5",
-   "readback_resolution_seconds": 5,
-   "speech_seconds": 6.5,
-   "reason": "Readback: \"Call the dentist\" due tomorrow 09:00",
-   "reason_i18n": null,
-   "readback": "\"Call the dentist\" due tomorrow 09:00",
+   "time_label": "13 s ±3",
+   "readback_resolution_seconds": 3,
+   "speech_seconds": 4.3,
+   "reason": "PASS: readback and recording.",
+   "reason_i18n": {
+    "en": "PASS: readback and recording.",
+    "zh-CN": "通过：读回和录像一致。",
+    "zh-TW": "通過：讀回與錄影一致。"
+   },
+   "readback": null,
    "confirmations": null,
    "confirm_policy": null,
    "would_confirm": null,
    "would_confirm_count": null,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-705b8af7.mp4",
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-0da427cd.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-reminder.html",
-   "round": 1,
-   "recorded_at": "2026-12-17T14:17:04.171Z"
+   "round": 2,
+   "recorded_at": "2026-12-25T21:55:49.763Z"
   },
   {
    "tool": "freefall",
@@ -1976,44 +2053,27 @@
    "instruction": "Add a reminder 'Call the dentist' for tomorrow at 9 AM.",
    "readback_criterion": "Reminders has an open \"Call the dentist\" due tomorrow at 09:00.",
    "pass": false,
-   "seconds": 180,
-   "ms": 180043,
+   "seconds": 185.9,
+   "ms": 185900,
    "timeout_s": 180,
-   "time_label": "180.0 s",
+   "time_label": "185.9 s",
    "readback_resolution_seconds": null,
    "speech_seconds": null,
-   "reason": "No 'Call the dentist' reminder within the 180 s cap.",
+   "reason": "FAIL: readback and recording.",
    "reason_i18n": {
-    "en": "No 'Call the dentist' reminder within the 180 s cap.",
-    "zh-CN": "180 秒内没有出现“Call the dentist”提醒事项。",
-    "zh-TW": "180 秒內沒有出現「Call the dentist」提醒事項。"
+    "en": "FAIL: readback and recording.",
+    "zh-CN": "失败：读回和录像一致。",
+    "zh-TW": "失敗：讀回與錄影一致。"
    },
-   "readback": "no reminder \"Call the dentist\"",
+   "readback": null,
    "confirmations": "off",
    "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
-   "would_confirm": [
-    {
-     "at_s": 8.69,
-     "what": "type \"Call the dentist\""
-    },
-    {
-     "at_s": 8.72,
-     "what": "press return"
-    },
-    {
-     "at_s": 21.46,
-     "what": "type \"Call the dentist tomorrow at 9 AM↵\""
-    },
-    {
-     "at_s": 28.4,
-     "what": "type \"Call the dentist\""
-    }
-   ],
-   "would_confirm_count": 4,
-   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-705b8af7.mp4",
+   "would_confirm": null,
+   "would_confirm_count": null,
+   "video_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-0da427cd.mp4",
    "page_url": "https://openskydive.bot/benchmarks-everyday-reminder.html",
-   "round": 4,
-   "recorded_at": "2026-12-18T20:25:09.303Z"
+   "round": 5,
+   "recorded_at": "2026-12-26T16:38:54.671Z"
   }
  ],
  "openskydive_history": [
@@ -2371,6 +2431,60 @@
      "seconds": 3.3
     }
    }
+  },
+  {
+   "round": 11,
+   "passes": 7,
+   "takes": 10,
+   "takes_per_task": 3,
+   "versions": [
+    "0.1.59"
+   ],
+   "models": [
+    "Mars-2.0 Flare (low)"
+   ],
+   "results": {
+    "dark-mode": {
+     "pass": true,
+     "seconds": 4.7
+    },
+    "game-2048": {
+     "pass": true,
+     "seconds": 8.3
+    },
+    "html-page": {
+     "pass": true,
+     "seconds": 6.3
+    },
+    "pages-letter": {
+     "pass": true,
+     "seconds": 4.4
+    },
+    "keynote-chart": {
+     "pass": false,
+     "seconds": 6.3
+    },
+    "quicktime-scrub": {
+     "pass": false,
+     "seconds": 4.4
+    },
+    "shortcuts-build": {
+     "pass": false,
+     "seconds": 4.3
+    },
+    "rename-files": {
+     "pass": true,
+     "seconds": 6.4
+    },
+    "pdf-to-sheet": {
+     "pass": true,
+     "seconds": 12.3
+    },
+    "reminder": {
+     "pass": true,
+     "seconds": 8.6
+    }
+   }
   }
  ],
  "discarded_takes_by_reason": [
@@ -2451,95 +2565,139 @@
   "site": "node bench/site-everyday.js summary.json --clips <public clip dir> --upload"
  },
  "videos": {
-  "note": "one real run per tool (OpenSkydive: its median take of the round), side by side, synced at the instruction, not sped up; personal text and OpenSkydive's voice bar blurred; no dark variant",
+  "note": "one real run per tool, side by side, synced at the instruction, not sped up; personal text blurred; three tasks still show an older recording (scenarios[].older_video)",
   "base_url": "https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/"
  },
  "limits": [
-  "Skydive and Freefall have one take per task, and a single run can be lucky or unlucky. OpenSkydive's newest round has 3 takes per task and shows the median one. Read the matrix as ten recorded examples, not as rates.",
-  "Skydive and Freefall were recorded on 2026-12-17 – 2026-12-23; OpenSkydive's takes on 2026-12-22 – 2026-12-23, after fixes made between rounds. Model and app versions moved in that time.",
-  "OpenSkydive's takes come from round 10 (Turn on Dark Mode, Copy a PDF table into Numbers, Add a reminder), round 9 (7 tasks): 2 build(s) and planner model(s) Mars-2.0 Flare (low). A task not yet recorded in the newest round keeps its previous take. Each take's round, build and model are listed with it.",
+  "One kept take per tool and task: OpenSkydive's is the median of 3 takes; Skydive's and Freefall's are the clearest of up to three. Read the matrix as ten recorded examples, not as rates.",
+  "Takes were recorded on 2026-12-25 – 2026-12-26; model and app versions are listed per take. 3 videos still show an older recording (2026-12-22 for OpenSkydive), so for those three the video and the listed result come from different takes.",
   "The input routes differ: Skydive heard a synthetic voice, Freefall and OpenSkydive got text. A voice route can lose punctuation (see rename-files).",
-  "Freefall's takes mix two settings: round 1 with confirmations on and nobody answering, round 4 with confirmations off. Each row says which; with a person approving each step it may behave differently again.",
-  "The tasks follow what OpenAI and the press showed for Skydive at its launch (December 2026), not usage data. Most takes ran on one Mac (Mac Studio), while Freefall's game-2048 retake (2026-12-23) ran on a MacBook Pro (Mac16,5, Apple M4 Max, 16-core, macOS 27.2.1) with the same appearance and window layout; timing differences may reflect the different machine."
+  "Freefall ran with confirmations off: it went on where it would have asked a person.",
+  "The tasks follow what OpenAI and the press showed for Skydive at its launch (December 2026), not usage data."
  ],
  "metrics": {
   "n": 10,
-  "round": 10,
+  "round": 11,
   "osdReps": 3,
-  "osdDates": "2026-12-22 – 2026-12-23",
-  "baseDates": "2026-12-17 – 2026-12-23",
+  "osdDates": "2026-12-26",
+  "baseDates": "2026-12-25 – 2026-12-26",
   "osdBuilds": [
-   "0.1.47",
-   "0.1.39 (commit 352feb01)"
+   "0.1.59"
   ],
   "osdModels": [
    "Mars-2.0 Flare (low)"
   ],
   "osdSplit": [
    {
-    "round": 10,
+    "round": 11,
     "ids": [
      "dark-mode",
-     "pdf-to-sheet",
-     "reminder"
-    ]
-   },
-   {
-    "round": 9,
-    "ids": [
      "game-2048",
      "html-page",
      "pages-letter",
      "keynote-chart",
      "quicktime-scrub",
      "shortcuts-build",
-     "rename-files"
+     "rename-files",
+     "pdf-to-sheet",
+     "reminder"
     ]
    }
   ],
   "ffSplit": [
    {
-    "round": 4,
+    "round": 5,
     "ids": [
+     "dark-mode",
      "game-2048",
      "html-page",
      "pages-letter",
+     "keynote-chart",
      "quicktime-scrub",
      "shortcuts-build",
      "rename-files",
      "pdf-to-sheet",
      "reminder"
     ]
-   },
-   {
-    "round": 1,
-    "ids": [
-     "dark-mode",
-     "keynote-chart"
-    ]
    }
   ],
   "ranked": [
    {
-    "name": "OpenSkydive",
-    "passes": 10,
-    "total": 10,
-    "median": 5.3
-   },
-   {
     "name": "Skydive (ChatGPT app)",
     "passes": 9,
     "total": 10,
-    "median": 10.2
+    "median": 15
+   },
+   {
+    "name": "OpenSkydive",
+    "passes": 7,
+    "total": 10,
+    "median": 6.4
    },
    {
     "name": "Freefall",
-    "passes": 4,
+    "passes": 1,
     "total": 10,
-    "median": 14.7
+    "median": 34.3
    }
   ],
-  "na": []
+  "na": [],
+  "bar": {
+   "tools": [
+    {
+     "id": "osd",
+     "name": "OpenSkydive",
+     "version": "0.1.59",
+     "date": "2026-12-26",
+     "passes": 7,
+     "total": 10,
+     "oldPasses": 10,
+     "oldTotal": 10,
+     "oldDates": "2026-12-22 – 2026-12-23"
+    },
+    {
+     "id": "skydive",
+     "name": "Skydive (ChatGPT app)",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "date": "2026-12-25",
+     "passes": 9,
+     "total": 10,
+     "oldPasses": 9,
+     "oldTotal": 10,
+     "oldDates": "2026-12-17"
+    },
+    {
+     "id": "freefall",
+     "name": "Freefall",
+     "version": "0.3.0",
+     "date": "2026-12-26",
+     "passes": 1,
+     "total": 10,
+     "oldPasses": 4,
+     "oldTotal": 10,
+     "oldDates": "2026-12-17 – 2026-12-23"
+    }
+   ],
+   "older": [
+    {
+     "id": "keynote-chart",
+     "name": "Change a Keynote chart"
+    },
+    {
+     "id": "quicktime-scrub",
+     "name": "Find the red frame in QuickTime"
+    },
+    {
+     "id": "shortcuts-build",
+     "name": "Build a shortcut"
+    }
+   ],
+   "olderOsd": {
+    "build": "352feb01",
+    "label": "v0.1.38",
+    "date": "2026-12-22"
+   }
+  }
  },
  "cost": {
   "schema": "openskydive-everyday-cost/1",

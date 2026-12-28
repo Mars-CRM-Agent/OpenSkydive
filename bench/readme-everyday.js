@@ -62,23 +62,25 @@ const pageUrl = (lang, id) => `${ORIGIN}/${EVERYDAY[lang].dir}benchmarks-everyda
 // One cell per tool: ✅/❌ and the time label the videos show; a take marked Not applicable shows ➖ and its site label.
 function cell(t, r, L) {
   if (!r) return "–";
+  const meta = L.cellMeta && r.recorded_at ? ` · ${L.cellMeta(r)}` : "";
   const label = (r.time_label ?? `${r.seconds.toFixed(1)} s`).replace(/ s\b/, ` ${t.unit}`);
   if (r.not_applicable) return `➖ ${L.na} (v${r.not_applicable.since}+)`;
-  return `${r.pass ? t.pass : t.fail} ${label}`;
+  return `${r.pass ? t.pass : t.fail} ${label}${meta}`;
 }
 
-export function render(lang, data, gifs) {
-  const t = T[lang], L = EVERYDAY[lang];
+// L: the page strings; bench/everyday-bar.js passes them with its overrides (L.readme: totals line, GIF text, older-video note).
+export function render(lang, data, gifs, L = EVERYDAY[lang]) {
+  const t = { ...T[lang], ...(L.readme ? { gifs: L.readme.gifs, intro: L.readme.intro } : {}) };
   const tools = data.tools.map((x) => x.id);
   const names = Object.fromEntries(tools.map((id) => [id, L.tool[id]]));
   const ranked = data.tools.map((x) => ({ name: names[x.id], passes: x.passes, total: x.total, median: x.median_pass_seconds }));
   const title = (s) => L.scen?.[s.id]?.[0] ?? s.title;
   const asked = (s) => data.results.find((r) => r.scenario_id === s.id && r.tool === "freefall")?.would_confirm_count;
-  const out = [`## ${t.h2}`, "", t.intro(pageUrl(lang), data.json), "", t.ranked(ranked), "", ...(data.metrics?.na?.length ? [L.naNote({ na: data.metrics.na.map((x) => ({ ...x, name: names[x.tool], task: L.scen[x.id][0] })) }).trim(), ""] : [])];
+  const out = [`## ${t.h2}`, "", t.intro(pageUrl(lang), data.json), "", L.readme ? L.readme.ranked(data.metrics) : t.ranked(ranked), "", ...(data.metrics?.na?.length ? [L.naNote({ na: data.metrics.na.map((x) => ({ ...x, name: names[x.tool], task: L.scen[x.id][0] })) }).trim(), ""] : [])];
   out.push(`| # | ${t.th[0]} | ${tools.map((id) => names[id]).join(" | ")} |`, `|---|---|${tools.map(() => "---").join("|")}|`);
   data.scenarios.forEach((s, i) => {
     const by = Object.fromEntries(s.results.map((r) => [r.tool, r]));
-    out.push(`| ${i + 1} | [${title(s)}](${pageUrl(lang, s.id)}) | ${tools.map((id) => cell(t, by[id], L)).join(" | ")} |`);
+    out.push(`| ${i + 1} | [${title(s)}](${pageUrl(lang, s.id)})${s.older_video && L.olderTag ? ` ⚠️ ${L.olderTag}` : ""} | ${tools.map((id) => cell(t, by[id], L)).join(" | ")} |`);
   });
   out.push("", L.slowNotice, "", t.gifs, "");
   data.scenarios.forEach((s, i) => {
@@ -89,7 +91,7 @@ export function render(lang, data, gifs) {
     const line = tools.map((id) => `${names[id]} ${cell(t, by[id], L)}`).join(" · ");
     const n = asked(s);
     const meta = [line, n ? t.asked(n) : null, t.speed(g.speed)].filter(Boolean).join(" · ");
-    out.push(`### ${i + 1}. ${title(s)}`, "", `> “${s.instruction}”`, "");
+    out.push(`### ${i + 1}. ${title(s)}`, "", `> “${s.instruction}”`, "", ...(s.older_video && L.readme ? [`> ${L.readme.older(s)}`, ""] : []));
     out.push(`<p align="center"><a href="${pageUrl(lang, s.id)}"><img src="${g.url}" width="${g.width}" alt="${esc(t.alt(title(s), line))}"></a><br>`
       + `<sub>${esc(meta)} · <a href="${s.video_url}">${t.hd}</a> · <a href="${pageUrl(lang, s.id)}">${t.details}</a></sub></p>`, "");
   });

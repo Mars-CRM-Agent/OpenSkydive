@@ -34,6 +34,7 @@ import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE, spokenBase } from "./voiceout.js";
 import { speechConfig, paceNote } from "./voiceconf.js";
 import { CLOCK_NOTE } from "./frame-clock.js";
+import { askFresh, joinSpoken } from "./realtime-turn.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
@@ -73,6 +74,7 @@ export class RealtimeBrain {
   // turn that call ended, and would end the next turn empty.
   receive(v) {
     this.addUsage(v.usageMetadata);
+    joinSpoken(this, v);
     this.onVoice?.(v);
     this.onLive?.(v);
     for (const id of v.toolCallCancellation?.ids ?? []) this.cancelled.add(id);
@@ -150,7 +152,8 @@ export class RealtimeBrain {
   // So does a session that says nothing at all to a tool result: 3 of 1138 answers to a drawing never came, two after
   // the nudge as well, while the slowest of the others took 8.5 s (macOS and Windows, 2026-12-26).
   async turn(args) {
-    try { return await this.ask(args); } catch (e) {
+    // An empty first answer gets a new session once (realtime-turn.js).
+    try { return await askFresh(this, args); } catch (e) {
       if (!(e.silent || RESTART_CODES.includes(e.closeCode)) || args.signal?.aborted || this.closed) throw e;
       return this.ask(args);
     }

@@ -132,7 +132,7 @@ test("a choice letter written as the answer goes into its question's empty brack
 test("an empty bracket pair read as one piece still takes the choice letter", () => {
   const page = [{ text: "图像是（）", tokens: [["是", 869, 384, 24, 26], ["（）", 894, 384, 57, 26]] }];
   const it = snapItems([{ type: "text", x: 1000, y: 430, text: "B", size: 16 }], page).items[0];
-  assert.ok(Math.abs(it.x + 16 * 0.3 - 922.5) < 1 && Math.abs(it.y + 16 * 0.6 - 397) < 1, `in the pair: ${it.x},${it.y}`);
+  assert.ok(Math.abs(it.x + it.size * 0.34 - 922.5) < 1 && Math.abs(it.y + it.size * 0.6 - 397) < 1, `in the pair: ${it.x},${it.y}`);
 });
 
 test("an opening bracket with its closing one unread still takes the choice letter", () => {

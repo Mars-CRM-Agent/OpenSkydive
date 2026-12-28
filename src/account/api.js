@@ -17,6 +17,9 @@ export class AccountApi {
   constructor(base, fetchImpl = globalThis.fetch) {
     this.base = String(base).replace(/\/+$/, "");
     this.fetch = fetchImpl;
+    // Set by the service (http.js): reads the proxy route again after a call that never reached the server
+    // (src/net/proxy.js rerouteProxy), so the next call follows a VPN or proxy the user turned off or on.
+    this.reroute = null;
   }
 
   async call(method, path, { token, body, timeoutMs = 15000 } = {}) {
@@ -35,6 +38,7 @@ export class AccountApi {
       // The transport's own code (ECONNRESET, UND_ERR_CONNECT_TIMEOUT, a certificate code) or a TimeoutError, for the
       // sign-in failure report (signin.js reportBeacon): the server cannot see why a call never reached it.
       err.why = e.cause?.code ?? (e.name === "TimeoutError" || e.name === "AbortError" ? e.name : undefined);
+      if (this.reroute) await this.reroute(err).catch(() => {});
       throw err;
     }
     const text = await res.text();

@@ -240,3 +240,10 @@ test("that sentence is all of it when the page spells it another way than it was
   for (const heard of ["在屏幕上给旧胶水要先刮干净，那句话，下面画一条线。", said]) for (const text of [undefined, "這句不在頁面上面"]) assert.equal(quotedItems([{ type: "line", from: [62, 358], to: [326, 358], ...(text && { text }) }], { said: heard, lines: page })[0].text, "舊膠水要先刮乾淨，不然新膠水黏不牢。");
   assert.equal(quotedItems([{ type: "line", from: [62, 358], to: [326, 358] }], { said: "在屏幕上给涂胶以后用夹子那句话画一条线", lines: page })[0].text, undefined, "not on the page");
 });
+
+test("a note too tall for the rows is set at a sentence's size at the end of its line, not far off", async () => {
+  const wide = "先把椅子倒过来放在毯子上用手检查每一处接口再看榫头有没有松动最后擦干净", page = [36, 68, 100, 162, 194, 226].map((y) => [wide, 64, y]).concat([["旧胶水要先刮干净", 64, 133]]);
+  const b = await draw([{ type: "underline", text: "旧胶水要先刮干净" }, { type: "text", text: "这里要注意", x: 700, y: 400, size: 33 }], "在屏幕上给旧胶水要先刮干净那句话旁边标注几个字，这里要注意。", page), t = b.texts[0];
+  assert.ok(t.size >= 14 && t.size <= 16, `size ${t.size}`);
+  assert.ok(t.y + t.size > 133 && t.y < 156 && t.x < 64 + 8 * 16 + 40, JSON.stringify([t.x, t.y]));
+});

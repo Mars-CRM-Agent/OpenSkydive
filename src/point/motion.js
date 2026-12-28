@@ -31,7 +31,7 @@ function alike(a, c, b, dy, skip) {
   }
   return all > 0 ? 1 - diff / all : 0;
 }
-const mean = (s, b) => { let n = 0; for (let r = 0; r < s.rows; r++) n += s.data[r * BANDS + b]; return n / s.rows; };
+const mean = (s, b, skip) => { let n = 0, k = 0; for (let r = 0; r < s.rows; r++) if (!skip?.(r, b)) { n += s.data[r * BANDS + b]; k++; } return k ? n / k : 0; };
 
 /**
  * Per band: 0 (still), a number of picture rows (moved down by that), or null (another page). quiet bands take the
@@ -40,10 +40,13 @@ const mean = (s, b) => { let n = 0; for (let r = 0; r < s.rows; r++) n += s.data
 export function motionBetween(a, c, drawn = []) {
   if (!a || !c || Math.abs(a.w - c.w) > 4) return null;
   const step = c.w / BANDS;
-  const skip = drawn.length ? (r, b) => drawn.some((q) => r + c.y >= q.y0 && r + c.y <= q.y1 && q.x1 >= c.x + b * step && q.x0 <= c.x + (b + 1) * step) : null;
+  const hid = drawn.length ? new Uint8Array(c.rows * BANDS) : null, skip = hid && ((r, b) => hid[r * BANDS + b] === 1);
+  for (const q of drawn) for (let b = 0; b < BANDS; b++) if (q.x1 >= c.x + b * step && q.x0 <= c.x + (b + 1) * step) {
+    for (let r = Math.max(0, Math.ceil(q.y0 - c.y)); r < c.rows && r + c.y <= q.y1; r++) hid[r * BANDS + b] = 1;
+  }
   const reach = Math.floor(a.rows * 0.7), sums = new Float64Array(2 * reach + 1), scores = [];
   const out = Array.from({ length: BANDS }, (_, b) => {
-    if (mean(a, b) < QUIET && mean(c, b) < QUIET) return undefined;
+    if (mean(a, b, skip) < QUIET && mean(c, b, skip) < QUIET) return undefined; // also a band the drawing hides whole
     if (alike(a, c, b, 0, skip) >= STILL) return 0;
     const s = scores[b] = Float64Array.from(sums, (_, i) => alike(a, c, b, i - reach, skip));
     const top = s.reduce((n, v) => Math.max(n, v), 0);

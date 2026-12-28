@@ -7,7 +7,25 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 
 ### Fixed
 
+- Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
+
+## [v0.1.66](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.66) - 2026-12-28
+
+### What's New
+
+- **Listen on this computer first (optional).** Settings › Voice › Mars Voice has a new switch, off by default. Turn it on and, when an on-device speech model is installed, OpenSkydive listens with it first; the command bar shows "Listening · <model> · on this computer". In our tests the on-device model is more accurate for English and less accurate for mixed Chinese and English, so Mars Voice stays the default.
+- **A spending cap for every task, Mars-Live included.** When a task is about to pass its per-task credit limit, OpenSkydive pauses and asks first. Reply "continue" to go on, or send a smaller task. The pause message now counts in credits, as the rest of the app does.
+- **Clearer Mars Voice pricing.** Onboarding and the account page show the price per language: about 0.012 credits per second for Chinese and English, about 0.08 for Japanese, Korean and Thai, billed only while listening.
+
+- **Voice tells talk from requests better.** Narrating what you see, or talking to an audience, no longer starts a task; a clear request after the talk starts at once, and a new task stops the previous one's spoken reply.
+
+### Fixes
+
+- Point-and-mark rings no longer stay on screen after a take or after voice mode ends.
+- Windows: pasting the result into another app retries when a clipboard manager holds the clipboard for a moment.
+- Sign-in no longer fails after you turn a VPN or proxy off while OpenSkydive is running: it picks up the current network route and tries again.
+- When you ask to open a known folder (Desktop, Documents, Downloads…), OpenSkydive checks the folder the front window really shows before calling the task done.
 
 ## [v0.1.65](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.65) - 2026-12-28
 

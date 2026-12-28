@@ -7,7 +7,7 @@
 //   the printed line it was drawn on, from the first to the last word it covers.
 // Items on axes, and circles far from any word, keep their coordinates.
 import { simplified } from "./hant.js";
-import { bracketSpot } from "./snap-bracket.js";
+import { bracketSpot, letterSize } from "./snap-bracket.js";
 import { figureCorners, namesCorner } from "./figure-letters.js";
 import { findLoose } from "./snap-loose.js";
 import { findApprox, mergeUnderlines, rowBoxes, wholeSentence } from "./snap-sentence.js";
@@ -91,7 +91,7 @@ function findExact(lines, text) {
  * Items with circles and underlines moved onto the printed words. ocr: the look's lines in picture pixels; toItem /
  * fromItem convert between picture pixels and the items' space. Returns {items, snapped} (snapped: item numbers).
  */
-export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fromItem = (v) => v, fromItemY = fromItem, grid = null, window: win = null } = {}) {
+export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fromItem = (v) => v, fromItemY = fromItem, toSize = toItem, grid = null, window: win = null } = {}) {
   if (!Array.isArray(items) || !ocr?.length) return { items, snapped: [] };
   const lines = readingOrder(ocr.filter((l) => l.tokens?.length));
   const all = lines.flatMap((l) => l.tokens);
@@ -208,9 +208,8 @@ export function snapItems(items, ocr, { toItem = (v) => v, toItemY = toItem, fro
       const { ob, gb } = bracketSpot(lines, grid, bx, by, reach);
       const at = gb ?? ob;
       if (at) {
-        // As tall as the brackets and no wider than the gap between them (a capital is about 0.65 of its size wide).
-        const z = Math.min(size, at.h * 1.15, at.w ? at.w / 0.8 : Infinity);
-        out.push({ ...it, ...(z < size && { size: toItem(z) }), x: toItem(at.x - z * 0.34), y: toItemY(at.y - z * 0.6), fixed: true });
+        const z = letterSize(ob, gb);
+        out.push({ ...it, size: toSize(z), x: toItem(at.x - z * 0.34), y: toItemY(at.y - z * 0.6), fixed: true });
         snapped.push(i + 1);
         return;
       }
