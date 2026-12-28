@@ -4,21 +4,25 @@
 // (`talk` "e", task 2026-12-27: the unseen set after set D was read line by line). `gap`: seconds of quiet before the line.
 // `talk` "f" (task 2026-12-28, founder item 841): set F's lines, written by a separate writer. The first and last request
 // are its requests that call the audience first ("address"), picked among those that mark or draw on the screen, and
-// both lines of talk are its talk that addresses the audience about what the agent does ("look").
+// both lines of talk are its talk that addresses the audience about what the agent does ("look"). `talk` "g" does the same
+// with set G, written after set F was read.
 import { SAY as A } from "./heldout.js";
 import { SAY as B } from "./heldout-b.js";
 import { SAY as E } from "./heldout-e.js";
 import { SAY as FS, DO as FD } from "./heldout-f.js";
+import { SAY as GS, DO as GD } from "./heldout-g.js";
 
 const zh = (s) => /[\u3400-\u9fff]/.test(s.text);
 const zhVerb = (set) => set.filter((s) => s.verb && zh(s)).map((s) => s.text);
-const TALK = { ab: zhVerb([...A, ...B]), e: zhVerb(E), f: FS.filter((s) => s.tag === "look" && zh(s)).map((s) => s.text) };
+const look = (set) => set.filter((s) => s.tag === "look" && zh(s)).map((s) => s.text);
+const TALK = { ab: zhVerb([...A, ...B]), e: zhVerb(E), f: look(FS), g: look(GS) };
 // Set F's Chinese address-lead requests that mark or draw on the screen (others open apps or search the web).
-const F_ACT = FD.filter((d) => d.tag === "address" && zh(d) && /标|圈|划|框|高亮|画/.test(d.text)).map((d) => d.text);
+const acts = (set) => set.filter((d) => d.tag === "address" && zh(d) && /标|圈|划|框|高亮|画/.test(d.text)).map((d) => d.text);
+const ACT = { f: acts(FD), g: acts(GD) };
 
 export function roundTakes(round, talk = "ab") {
   const lines = TALK[talk];
-  const f = talk === "f";
+  const f = !!ACT[talk], F_ACT = ACT[talk];
   const pick = (k) => lines[f ? (round * 2 + k) % lines.length : (round * 7 + k * 13) % lines.length];
   return [
     { name: "do-mark", kind: "do", text: f ? F_ACT[(round * 2 - 2) % F_ACT.length] : "给我标注一下屏幕上的重点。", gap: 1 },
