@@ -22,6 +22,8 @@ let package = Package(
                 .linkedFramework("Carbon"),
                 .linkedFramework("Speech"),
                 .linkedFramework("AVFoundation"),
+                .linkedFramework("ScreenCaptureKit"),
+                .linkedFramework("CoreMedia"),
             ]
         ),
     ]

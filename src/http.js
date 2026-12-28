@@ -28,6 +28,8 @@ import { accountRoute, accountCallback } from "./account/routes.js";
 import { VoiceModels } from "./voice/models.js";
 import { voiceRoute, voiceUpgrade } from "./voice/routes.js";
 import { audioUpgrade } from "./agent/audio.js";
+import { MeetingManager } from "./meeting/session.js";
+import { meetingRoute, meetingUpgrade } from "./meeting/routes.js";
 import { doctorLines } from "./executor/native/doctor.js";
 import { guidesRoute } from "./guides.js";
 import { providersRoute } from "./provider-ops.js";
@@ -130,6 +132,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   if (traces) runs.subscribe((ev) => traces.event(ev));
   rt.lifecycle = startLifecycle(rt, { version: VERSION, check: () => doctorLines(rt.cfg.executor) });
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
+  const meetings = new MeetingManager({ dir: process.env.OPENSKYDIVE_MEETING_DIR || join(platform.stateDir(), "meetings"), log: (m) => rt.log(m) });
   const payKey = consentKey(process.env.OPENSKYDIVE_LOG_DIR || undefined); // shared by payment and high-risk consent UI
   const started = new Date().toISOString();
   serviceHost.state(); // read the parent while it lives (#224)
@@ -165,6 +168,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     if (url.pathname.startsWith("/channel/")) return runs.channel.route(req, res, url);
     if (url.pathname === "/ui/consent" || url.pathname.startsWith("/ui/consent/")) return consentRoute(req, res, url, { gate: rt.consent, key: payKey, synth: (t) => runs.lines.synth(t) });
     if (url.pathname.startsWith("/voice/")) return voiceRoute(req, res, url, voice);
+    if (url.pathname.startsWith("/meeting/")) return meetingRoute(req, res, url, meetings);
     if (url.pathname === "/guides" || url.pathname.startsWith("/guides/")) return guidesRoute(req, res, url);
     if (url.pathname === "/providers" || url.pathname.startsWith("/providers/")) return providersRoute(req, res, url, rt);
     // Settings › Browsers: the installed browsers and their switches, read only; only the app writes them (browsers.js).
@@ -201,7 +205,11 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     if (!auth.ok) { socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n"); return; }
     if (auth.kind === "client") { socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"); return; }
     const log = (m) => rt.log(m);
-    if (!voiceUpgrade(req, socket, url, voice, log, rt.account, (loud) => { runs.warmGate?.(); if (loud) runs.gateAhead?.loud(); }) && !audioUpgrade(req, socket, url, runs, log)) socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
+    if (
+      !voiceUpgrade(req, socket, url, voice, log, rt.account, (loud) => { runs.warmGate?.(); if (loud) runs.gateAhead?.loud(); })
+      && !meetingUpgrade(req, socket, url, meetings, voice, log, rt.account)
+      && !audioUpgrade(req, socket, url, runs, log)
+    ) socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
   });
   // Another program on the port: say so and exit with PORT_IN_USE, so the app picks a free port
   // (ServiceSupervisor) instead of restarting into the same wall.
