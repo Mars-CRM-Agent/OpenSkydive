@@ -34,3 +34,15 @@ test("with no visible place by its mark the note is reported not written, never 
   const { r, state } = await draw([{ type: "text", text: "这里要注意", x: 500, y: 400, size: 16 }], alert);
   assert.match(`${r} ${JSON.stringify(state.last?.left ?? [])}`, /was not written|not finished|Nothing was drawn|nothing was drawn/i);
 });
+
+test("a box drawn mostly under a window over the page, or words it cuts into, are named hidden; marks beside it are not", async () => {
+  const { hiddenMarks } = await import("../src/point/hidden-marks.js");
+  const look = { over: [[576, 271, 936, 499]] }, items = [{ type: "rect" }, { type: "point" }, { type: "circle" }, { type: "text" }];
+  const box = { item: 0, pts: [[558, 305], [763, 305], [763, 448], [558, 448], [558, 305]] };
+  const ring = { item: 2, pts: Array.from({ length: 33 }, (_, k) => [480 + 70 * Math.cos(k / 5.1), 385 + 80 * Math.sin(k / 5.1)]) };
+  const cut = { item: 1, x: 536, y: 363, size: 9.7, lines: ["这里要注意"] }, clear = { item: 3, x: 300, y: 380, size: 16, lines: ["这里要注意"] };
+  const notes = hiddenMarks(look, [box, ring], [cut, clear], items);
+  assert.deepEqual(notes.map((n) => n.split(" was")[0]), ["item 1 (rect)", "item 2 (point)"]);
+  assert.match(notes[0], /was not written/);
+  assert.deepEqual(hiddenMarks({ over: [] }, [box], [cut], items), []);
+});
