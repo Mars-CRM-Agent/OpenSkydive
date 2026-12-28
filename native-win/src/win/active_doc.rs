@@ -14,35 +14,51 @@ use windows::Win32::UI::WindowsAndMessaging::{
 /// UWP frames of different apps share ApplicationFrameHost's thread and class: never documents of one app.
 const SHARED_HOSTS: &[&str] = &["ApplicationFrameWindow"];
 
-/// The rule on plain facts: `active` is another top-level window of the target's thread, of the
-/// same class (a sibling document, not a dialog or popup of the target, which is owned by it).
-pub fn is_sibling_doc(target_class: &str, active_class: &str, same_window: bool, same_thread: bool, owned_by_target: bool) -> bool {
-    !same_window && same_thread && !owned_by_target && target_class == active_class && !SHARED_HOSTS.contains(&target_class)
+/// The rule on plain facts: `doc`, the window the app works in (its active window, or the window
+/// that owns that one: a dialog, add-in panel or popup belongs to its document), is another
+/// top-level window of the target's thread of the same class: a sibling document.
+pub fn is_sibling_doc(target_class: &str, doc_class: &str, same_window: bool, same_thread: bool) -> bool {
+    !same_window && same_thread && target_class == doc_class && !SHARED_HOSTS.contains(&target_class)
+}
+
+/// The top of the owner chain: the document a dialog (Open, Find), add-in panel or popup belongs to.
+fn doc_of(h: HWND) -> HWND {
+    let mut d = h;
+    for _ in 0..8 {
+        match unsafe { GetWindow(d, GW_OWNER) } {
+            Ok(o) if !o.0.is_null() => d = o,
+            _ => break,
+        }
+    }
+    d
 }
 
 fn thread(h: HWND) -> u32 {
     unsafe { GetWindowThreadProcessId(h, None) }
 }
 
-/// The thread's active top-level window: its active window, else the root of its focus.
-fn active_of(tid: u32) -> Option<HWND> {
+/// The top-level windows where the thread takes input now: the root of its active window and the
+/// root of its focus (keys go to the focus; they can differ while a popup is up).
+fn working_of(tid: u32) -> Vec<HWND> {
     let mut g = GUITHREADINFO { cbSize: std::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
-    unsafe { GetGUIThreadInfo(tid, &mut g) }.ok()?;
-    let h = if !g.hwndActive.0.is_null() { g.hwndActive } else { g.hwndFocus };
-    if h.0.is_null() {
-        return None;
+    if unsafe { GetGUIThreadInfo(tid, &mut g) }.is_err() {
+        return Vec::new();
     }
-    let root = unsafe { GetAncestor(h, GA_ROOT) };
-    (!root.0.is_null()).then_some(root)
+    [g.hwndActive, g.hwndFocus]
+        .into_iter()
+        .filter(|h| !h.0.is_null())
+        .map(|h| unsafe { GetAncestor(h, GA_ROOT) })
+        .filter(|h| !h.0.is_null())
+        .collect()
 }
 
 /// The sibling document the target's app is working in instead of `target`, if there is one.
 pub fn other_active(target: HWND) -> Option<HWND> {
-    let tid = thread(target);
-    let active = active_of(tid)?;
-    let owner = unsafe { GetWindow(active, GW_OWNER) }.unwrap_or_default();
-    is_sibling_doc(&geom::class_name(target), &geom::class_name(active), active == target, thread(active) == tid, owner == target)
-        .then_some(active)
+    let (tid, class) = (thread(target), geom::class_name(target));
+    working_of(tid)
+        .into_iter()
+        .map(doc_of)
+        .find(|&doc| is_sibling_doc(&class, &geom::class_name(doc), doc == target, thread(doc) == tid))
 }
 
 /// The refusal sent back for input to `target` while `active` is the app's working document.
@@ -61,16 +77,15 @@ mod tests {
 
     #[test]
     fn rule() {
-        // Two Word documents on one thread, the other one active: refused.
-        assert!(is_sibling_doc("OpusApp", "OpusApp", false, true, false));
-        // The target is the active one, or the only one: input goes ahead.
-        assert!(!is_sibling_doc("OpusApp", "OpusApp", true, true, false));
-        // A dialog or popup of the target (Find, Save As) is active: not another document.
-        assert!(!is_sibling_doc("OpusApp", "#32770", false, true, false));
-        assert!(!is_sibling_doc("Notepad", "Notepad", false, true, true));
+        // Two Word documents on one thread, the other one (or a dialog or panel it owns) active: refused.
+        assert!(is_sibling_doc("OpusApp", "OpusApp", false, true));
+        // The target is the working one (itself active, or a dialog it owns): input goes ahead.
+        assert!(!is_sibling_doc("OpusApp", "OpusApp", true, true));
+        // An unowned window of another kind (a tool window, an add-in's own frame): not a document.
+        assert!(!is_sibling_doc("OpusApp", "#32770", false, true));
         // Windows on other threads (Explorer folder windows, separate processes) take their own input.
-        assert!(!is_sibling_doc("CabinetWClass", "CabinetWClass", false, false, false));
+        assert!(!is_sibling_doc("CabinetWClass", "CabinetWClass", false, false));
         // UWP frames of different apps share one host thread and class.
-        assert!(!is_sibling_doc("ApplicationFrameWindow", "ApplicationFrameWindow", false, true, false));
+        assert!(!is_sibling_doc("ApplicationFrameWindow", "ApplicationFrameWindow", false, true));
     }
 }
