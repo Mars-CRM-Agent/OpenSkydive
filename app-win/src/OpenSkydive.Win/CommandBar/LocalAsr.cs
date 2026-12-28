@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -17,7 +18,9 @@ public sealed class LocalAsr : IDisposable
 
     readonly ClientWebSocket ws = new();
     readonly CancellationTokenSource cts = new();
-    readonly SemaphoreSlim sendLock = new(1, 1);
+    /// <summary>Chunks waiting for the sender thread with when they came (VoiceTrace ms); null samples is "Done".</summary>
+    readonly BlockingCollection<(float[]? Samples, long At)> outbox = new();
+    Thread? sender;
     readonly TaskCompletionSource connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly List<float> pending = [];
     readonly Action<string> onPartial, onUtterance, onError;
@@ -73,54 +76,68 @@ public sealed class LocalAsr : IDisposable
         }
     }
 
-    /// <summary>16 kHz mono s16le PCM from <see cref="MicCapture"/>; sent once the socket is open, so the start is never lost.</summary>
+    /// <summary>16 kHz mono s16le PCM from <see cref="MicCapture"/>; sent once the socket is open, so the start is never lost.
+    /// One sender thread takes the chunks in order (<see cref="SendLoop"/>): a task per chunk on the thread pool started
+    /// up to 0.6 s late behind other pool work and the chunks then left in bursts (Windows test PC voice trace,
+    /// 2026-12-28: "pool pending 6", "pcm task started late 583ms").</summary>
     public void AppendPcm(byte[] pcm)
     {
         if (finished) return;
         var samples = new float[pcm.Length / 2];
         for (var i = 0; i < samples.Length; i++) samples[i] = BitConverter.ToInt16(pcm, i * 2) / 32768f;
-        var queued = VoiceTrace.Ms;
-        _ = Task.Run(async () =>
-        {
-            if (VoiceTrace.On && VoiceTrace.Ms - queued > 150) VoiceTrace.Write($"pcm task started late {VoiceTrace.Ms - queued}ms");
-            await connected.Task;
-            await sendLock.WaitAsync();
-            try
-            {
-                if (finished) return;
-                pending.AddRange(samples);
-                while (pending.Count >= ChunkSamples)
-                {
-                    var chunk = pending.GetRange(0, ChunkSamples).ToArray();
-                    pending.RemoveRange(0, ChunkSamples);
-                    await SendSamplesAsync(chunk);
-                }
-                if (VoiceTrace.On) VoiceTrace.Write($"pcm sent after {VoiceTrace.Ms - queued}ms");
-            }
-            catch (Exception ex) { Fail(ex.Message); }
-            finally { sendLock.Release(); }
-        });
+        StartSender();
+        try { outbox.Add((samples, VoiceTrace.Ms)); } catch (InvalidOperationException) { /* finished */ }
     }
 
     /// <summary>Sends the rest of the audio and "Done"; the last segment and is_eof follow.</summary>
     public void Finish()
     {
-        _ = Task.Run(async () =>
+        StartSender();
+        try { outbox.Add((null, VoiceTrace.Ms)); outbox.CompleteAdding(); } catch (InvalidOperationException) { /* already finishing */ }
+    }
+
+    void StartSender()
+    {
+        lock (outbox)
         {
-            await connected.Task;
-            await sendLock.WaitAsync();
-            try
+            if (sender is not null) return;
+            sender = new Thread(SendLoop) { IsBackground = true, Name = "voice-send" };
+            sender.Start();
+        }
+    }
+
+    /// <summary>The sender thread: waits for the socket, then sends 100 ms frames in the order they came, and "Done" (null).</summary>
+    void SendLoop()
+    {
+        try
+        {
+            connected.Task.Wait(cts.Token);
+            foreach (var (samples, at) in outbox.GetConsumingEnumerable(cts.Token))
             {
                 if (finished) return;
-                finished = true;
-                if (pending.Count > 0) await SendSamplesAsync([.. pending]);
-                pending.Clear();
-                if (ws.State == WebSocketState.Open)
-                    await ws.SendAsync(Encoding.UTF8.GetBytes("Done"), WebSocketMessageType.Text, true, cts.Token);
+                if (VoiceTrace.On && VoiceTrace.Ms - at > 150) VoiceTrace.Write($"pcm send started late {VoiceTrace.Ms - at}ms");
+                if (samples is null)
+                {
+                    finished = true;
+                    if (pending.Count > 0) SendSamplesAsync([.. pending]).GetAwaiter().GetResult();
+                    pending.Clear();
+                    if (ws.State == WebSocketState.Open)
+                        ws.SendAsync(Encoding.UTF8.GetBytes("Done"), WebSocketMessageType.Text, true, cts.Token).GetAwaiter().GetResult();
+                    return;
+                }
+                pending.AddRange(samples);
+                while (pending.Count >= ChunkSamples)
+                {
+                    var chunk = pending.GetRange(0, ChunkSamples).ToArray();
+                    pending.RemoveRange(0, ChunkSamples);
+                    SendSamplesAsync(chunk).GetAwaiter().GetResult();
+                }
+                if (VoiceTrace.On) VoiceTrace.Write($"pcm sent after {VoiceTrace.Ms - at}ms");
+                if (VoiceTrace.On && outbox.Count > 3) VoiceTrace.Write($"pcm backlog {outbox.Count}");
             }
-            catch (Exception ex) { Fail(ex.Message); }
-            finally { sendLock.Release(); }
-        });
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Fail(ex.Message); }
     }
 
     async Task SendSamplesAsync(float[] samples)

@@ -13,6 +13,7 @@ namespace OpenSkydive.CommandBar;
 public sealed partial class VoiceInput : IDisposable
 {
     readonly DispatcherQueue dispatcher;
+    double chunkSeconds = 0.1; // the latest chunk's length, for its level (16 kHz mono 16-bit: 32000 bytes a second)
     readonly MicCapture mic = new();
     WindowsSpeechAsr? winAsr;
     SapiSpeechAsr? sapiAsr;
@@ -117,7 +118,7 @@ public sealed partial class VoiceInput : IDisposable
 
         void OnMain(Action body) => dispatcher.TryEnqueue(() => { if (take == generation) body(); });
         sendJoined = text => { if (!string.IsNullOrEmpty(scripted)) CrashLog.Write($"voice: sent \"{text}\"", null); onPartial(""); onUtterance(text); };
-        void Level(double lvl) { var queued = VoiceTrace.Ms; OnMain(() => { if (VoiceTrace.On && VoiceTrace.Ms - queued > 150) VoiceTrace.Write($"level late {VoiceTrace.Ms - queued}ms"); joiner.Hear(lvl); silentWatch.Hear(lvl, DateTime.UtcNow); onLevel(lvl); }); }
+        void Level(double lvl) { var queued = VoiceTrace.Ms; var secs = chunkSeconds; OnMain(() => { if (VoiceTrace.On && VoiceTrace.Ms - queued > 150) VoiceTrace.Write($"level late {VoiceTrace.Ms - queued}ms"); joiner.Hear(lvl, secs); silentWatch.Hear(lvl, DateTime.UtcNow); onLevel(lvl); }); }
         void Partial(string p) => OnMain(() => { if (p.Length > 0) silentWatch.NoteWords(); latest = continuous ? joiner.Partial(p) : p; lastChange = lastActivity = DateTime.UtcNow; onPartial(latest); });
         void Utterance(string u) => OnMain(() =>
         {
@@ -162,7 +163,7 @@ public sealed partial class VoiceInput : IDisposable
             if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks);
             var inner = feed;
             VoiceTrace.Start(dispatcher);
-            feed = pcm => { if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks); if (VoiceTrace.On) VoiceTrace.Write($"pcm captured {pcm.Length}"); inner(pcm); };
+            feed = pcm => { if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks); chunkSeconds = pcm.Length / 32000.0; if (VoiceTrace.On) VoiceTrace.Write($"pcm captured {pcm.Length}"); inner(pcm); };
             var micErr = mic.Start(feed, Level, scripted);
             if (micErr is not null)
             {

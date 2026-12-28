@@ -72,7 +72,7 @@ public sealed class MicCapture : IDisposable
             running = true;
             scriptedCts = new CancellationTokenSource();
             var ct = scriptedCts.Token;
-            _ = Task.Run(() => FeedWavFile(scriptedWavPath, ct), ct);
+            new Thread(() => FeedWavFile(scriptedWavPath, ct)) { IsBackground = true, Name = "voice-file" }.Start(); // its own thread, as a microphone has
             return null;
         }
 
