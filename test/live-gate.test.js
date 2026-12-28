@@ -1,5 +1,5 @@
 // The live-video gate (src/agent/live-gate.js, founder 2026-12-25): a voice take that would open a Mars-Live session is
-// judged by the account's Ember (then Flare) first; talk never opens one, and a run in progress is never slowed.
+// judged by the account's Ember (then Flare) first; talk never opens one, and talk during a run never steers it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { RunManager } from "../src/agent/runs.js";
 import { gateModels, judgeLive } from "../src/agent/live-gate.js";
 import { ScriptBrain } from "./fake-brain.js";
+import { inventory } from "./fake-apps.js";
 
 const live = { name: "openskydive-cloud-live", realtime: "mars-live", model: "Mars-Live 1.0", baseUrl: "wss://x/live", apiKey: "t" };
 const flare = { name: "openskydive-cloud", baseUrl: "https://x/v1", model: "Mars-2.0 Flare", apiKey: "t" };
@@ -46,20 +47,20 @@ test("talk is left out by Ember and no run starts; an instruction passes", async
   assert.equal(no.by, "model");
   assert.equal(no.gate, undefined, "the gate's details stay in the log");
   assert.equal(runs.active, null);
-  assert.equal((await runs.intent("在屏幕上画个公式")).instruction, true);
+  assert.equal((await runs.intent("这块颜色再深一点")).instruction, true);
   assert.equal(judges[ember.name].requests.length, 2);
   assert.equal(judges[flare.name], undefined, "Flare not asked");
   assert.doesNotMatch(judges[ember.name].requests[0].messages[0].content, /rewrite/i, "a verdict only, no rewrite");
   assert.match(logs.join("\n"), /ignored by model \d+ms \(live gate Mars-1\.8 Ember, 1 try\)/);
-  assert.doesNotMatch(logs.join("\n"), /回来吃饭|画个公式/, "the words are never logged");
+  assert.doesNotMatch(logs.join("\n"), /回来吃饭|颜色再深/, "the words are never logged");
 });
 
 test("Ember failing (unreadable, error) is retried on Flare; two failures leave the take out", async () => {
   const { runs, judges, logs } = setup({ replies: { [ember.name]: [{ text: "hmm" }], [flare.name]: [{ text: '{"instruction": true}' }] } });
-  assert.equal((await runs.intent("打开备忘录")).instruction, true);
+  assert.equal((await runs.intent("这块颜色再深一点")).instruction, true);
   assert.equal(judges[flare.name].requests.length, 1);
   const both = setup({ replies: { [ember.name]: [() => { throw new Error("model timeout after 4000 ms"); }], [flare.name]: [{ text: "?" }] } });
-  const v = await both.runs.intent("把悬浮条移到左边");
+  const v = await both.runs.intent("悬浮条放左边那块");
   assert.deepEqual([v.instruction, v.by], [false, "gate"]);
   assert.match(both.logs.join("\n"), /Mars-1\.8 Ember \d+ms failed .*then Mars-2\.0 Flare \d+ms failed.*no live session opened/);
 });
@@ -67,16 +68,18 @@ test("Ember failing (unreadable, error) is retried on Flare; two failures leave 
 test("an account refusal passes the take, so the run shows the account's own message", async () => {
   const refuse = () => { throw Object.assign(new Error("HTTP 402 insufficient balance"), { status: 402 }); };
   const { runs, judges } = setup({ replies: { [ember.name]: [refuse] } });
-  const v = await runs.intent("打开计算器算一下");
+  const v = await runs.intent("这块颜色再深一点");
   assert.deepEqual([v.instruction, v.by], [true, "fallback"]);
   assert.equal(judges[flare.name], undefined, "no second call for a refusal");
 });
 
-test("a run in progress: corrections and stop go on with no judge call", async () => {
-  const { runs, judges } = setup();
-  runs.active = { instruction: "打开备忘录", said: ["打开备忘录"], result: null };
-  for (const t of ["停", "不对，改成红色", "再加一行"]) assert.equal((await runs.intent(t)).instruction, true);
-  assert.deepEqual(judges, {});
+test("a run in progress: a whole request goes on with no judge call; talk to an audience is judged and left out", async () => {
+  const { runs, judges } = setup({ replies: { [ember.name]: [{ text: '{"instruction": false, "reason": "talk"}' }, { text: '{"instruction": true}' }] } });
+  runs.active = { instruction: "画一个函数", said: ["画一个函数"], result: null };
+  for (const t of ["停", "清空屏幕，再画一个函数"]) assert.deepEqual([(await runs.intent(t)).by, Object.keys(judges).length], ["local", 0], t);
+  assert.equal((await runs.intent("大家看，它画得很好")).instruction, false);
+  assert.equal((await runs.intent("不对，红色那条粗一点")).instruction, true, "a correction the judge says yes to");
+  assert.match(judges[ember.name].requests[0].messages.at(-1).content, /Task in progress: 画一个函数/);
 });
 
 test("push-to-talk is never judged", async () => {
@@ -90,7 +93,9 @@ test("fillers are dropped locally; signed out on Mars-Live there is nothing to j
   assert.equal((await runs.intent("嗯嗯")).by, "filler");
   assert.equal(Object.values(judges).reduce((n, j) => n + j.requests.length, 0), 0, "no model call");
   const out = setup({ providers: [live], token: null });
-  assert.equal((await out.runs.intent("打开计算器")).by, "fallback", "as before: no model, the run asks to sign in");
+  const v = await out.runs.intent("日历那边看一下");
+  assert.deepEqual([v.instruction, v.by], [false, "fallback"], "no judge: a take that is not plainly a request is left out");
+  assert.deepEqual([(await out.runs.intent("打开计算器")).by], ["local"], "a whole request still runs (and asks to sign in)");
 });
 
 test("judgeLive with one model asks it twice", async () => {
@@ -100,7 +105,7 @@ test("judgeLive with one model asks it twice", async () => {
   assert.equal(v.gate.tries, 2);
 });
 
-test("warmGate opens the judge's connection at most every 3 s, never while a run is in progress or for a chat planner", async () => {
+test("warmGate opens the judge's connection at most every 3 s, a run in progress too, never for a chat planner", async () => {
   const { runs } = setup();
   const hits = [];
   const f = async (url, o) => { hits.push([url, o.method, o.headers.authorization]); return {}; };
@@ -109,11 +114,11 @@ test("warmGate opens the judge's connection at most every 3 s, never while a run
   assert.deepEqual(hits, [["https://x/v1/models", "HEAD", "Bearer t"]]);
   assert.equal(warmGate(runs, { fetch: f, now: 11_000 }), false, "within 3 s");
   runs.active = { instruction: "x", result: null };
-  assert.equal(warmGate(runs, { fetch: f, now: 20_000 }), false, "a run in progress");
+  assert.equal(warmGate(runs, { fetch: f, now: 20_000 }), true, "a run in progress: its takes are judged too");
   const chat = setup({ planner: "openskydive-cloud", providers: [live, flare, ember] });
   chat.runs.rt.cfg.agent = { realtime: false };
   assert.equal(warmGate(chat.runs, { fetch: f, now: 30_000 }), false);
-  assert.equal(hits.length, 1);
+  assert.equal(hits.length, 2);
 });
 
 test("an early-opened lead passes alone; with more words behind the gate, the judge's no stands", async () => {
@@ -134,11 +139,19 @@ test("behind the gate, the rewrite skip (#257) never passes a take saying more t
   const ert = { log() {}, run: (f) => f(), engine: { x: { client: { call: async () => ({ pid: 0 }) }, ax: async () => "" } } };
   runs.early = new EarlyActions(ert, { os: "darwin", installed: () => null, launch: async () => {}, stableMs: 0 });
   await runs.early.heard("t", "打开计算器");
-  const said = "打开计算器，算一下十二乘以八"; // nothing a rewrite would fix: without a gate it skips the model
+  const said = "打开计算器，大家看这里，算一下十二乘以八"; // more than the lead, said to an audience: the skip applies, the gate still judges
   assert.equal(runs.early.shortcut(said, { rewrite: true }).verdict?.by, "early", "the chat-planner shortcut applies");
   const no = await runs.intent(said, { rewrite: true });
   assert.deepEqual([no.instruction, no.by], [false, "model"], "the judge's no stands");
   assert.equal((await runs.intent(said, { rewrite: true })).instruction, true);
   assert.equal(judges[ember.name].requests.length, 2, "judged each time");
   assert.equal(runs.active, null, "no run started by the check");
+});
+
+test("an app's name alone passes with no judge; a name no app has, and talk, are judged", async () => {
+  const { runs, judges } = setup({ replies: { [ember.name]: [{ text: '{"instruction": false}' }] } });
+  runs.rt.apps = inventory();
+  for (const said of ["切到欧卡", "打开备忘录", "退下"]) assert.equal((await runs.intent(said)).by, "app", said);
+  assert.equal(judges[ember.name], undefined);
+  for (const said of ["打开飞猪旅行", "放大一点", "我昨天打开微信看了一下"]) assert.equal((await runs.intent(said)).by, "model", said);
 });

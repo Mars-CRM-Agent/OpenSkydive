@@ -16,6 +16,10 @@ enum VoicePause {
     static let step = 0.5
     static let standard = 2.0
     static func clamp(_ seconds: Double) -> Double { min(max((seconds / step).rounded() * step, range.lowerBound), range.upperBound) }
+    /// Mars Voice ends a burst 2 s after its last voiced frame (src/voice/gate.js HANG) and marks that final an endpoint:
+    /// the pause then counts from the speech end it implies, not from the microphone level, which a noisy room keeps
+    /// "loud" until the 6 s fallback below (7.5 s waits after each command on the Air, 2026-12-24).
+    static let serverHang: TimeInterval = 2
 }
 
 /// Speech onset from the microphone level (SpeechInput.rms, 0-1): a level well above the slowly tracked noise
@@ -141,6 +145,8 @@ extension SpeechInput {
     }
 
     /// Scripted checks also get the lines in OPENSKYDIVE_VOICE_LOG: the unified log drops a busy process's lines.
+    static func logLine(_ line: String) { note(line) }
+
     private static func note(_ line: String) {
         log.notice("\(line, privacy: .public)")
         guard let path = ProcessInfo.processInfo.environment["OPENSKYDIVE_VOICE_LOG"],
@@ -157,12 +163,15 @@ extension SpeechInput {
     /// The partial an offline local model shows while the user speaks (src/voice/worker.js): speech, no words yet.
     static let speaking = "…"
 
-    /// Joins segments: a space between two Latin words or numbers, nothing between Chinese ones.
+    /// Joins segments: after one that ends in punctuation, a space between two Latin words or numbers and nothing
+    /// between Chinese ones; after one without (a local model or dictation may write none), a comma, so the service
+    /// still sees each segment as a clause: "退出" then "你好" sent as "退出你好" is no exit (src/agent/exitcmd.js).
     static func join(_ parts: [String]) -> String {
         parts.reduce("") { acc, next in
             guard let a = acc.last, let b = next.first else { return acc + next }
             let latin: (Character) -> Bool = { $0.isASCII && ($0.isLetter || $0.isNumber || ",.?!;:".contains($0)) }
-            return acc + (latin(a) && latin(b) ? " " : "") + next
+            let ends = "，,。.!！?？；;、:：".contains(a)
+            return acc + (ends ? (latin(a) && latin(b) ? " " : "") : (latin(a) && latin(b) ? ", " : "，")) + next
         }
     }
 

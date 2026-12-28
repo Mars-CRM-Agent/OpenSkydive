@@ -12,8 +12,9 @@ namespace OpenSkydive.Win.Onboarding;
 
 /// <summary>
 /// Onboarding page 4 (index 3): Interactive first voice task.
-/// Teaches the voice key and mic button, offers 3 reliable Windows demo prompts, guards against idle
-/// Mars Voice billing (0.08 credits/sec) with a 12 s silence auto-stop, and provides clear fallbacks.
+/// Teaches the voice key and mic button, offers one reliable Windows example to watch, then the user's own task
+/// in their own app (OnboardingVoicePage.OwnTask.cs), guards against idle
+/// Mars Voice billing (about 0.012 credits/sec for Chinese and English, 0.08 for Japanese, Korean and Thai) with a 12 s silence auto-stop, and provides clear fallbacks.
 /// </summary>
 internal sealed partial class OnboardingVoicePage : IDisposable
 {
@@ -60,8 +61,9 @@ internal sealed partial class OnboardingVoicePage : IDisposable
         var baseUrl = $"http://127.0.0.1:{AppPrefs.Shared.ServicePort}";
         _voice = new VoiceInput(dispatcher);
         _client = new AgentClient(baseUrl);
+        _ = _client.OnboardingSeenAsync();
 
-        // 12-second idle guard so Mars Voice (0.08 credits/sec) never runs idle in onboarding.
+        // 12-second idle guard so Mars Voice never runs idle in onboarding.
         _idleGuard = dispatcher.CreateTimer();
         _idleGuard.Interval = TimeSpan.FromSeconds(12);
         _idleGuard.IsRepeating = false;
@@ -80,15 +82,14 @@ internal sealed partial class OnboardingVoicePage : IDisposable
         var leftStack = fit.Set(new StackPanel { VerticalAlignment = VerticalAlignment.Center }, s => s.Spacing = fit.Of(10, 6));
         leftStack.Children.Add(new TextBlock
         {
-            Text = Loc.T("Onb_VoiceTryPrompts"),
+            Text = Loc.T("Onb_VoiceWatchFirst"),
             TextWrapping = TextWrapping.Wrap,
             FontSize = 13,
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = new SolidColorBrush(Colors.White)
         });
         leftStack.Children.Add(MakePromptCard(fit, Loc.T("Onb_Prompt1"), Loc.T("Onb_Prompt1Sub")));
-        leftStack.Children.Add(MakePromptCard(fit, Loc.T("Onb_Prompt2"), Loc.T("Onb_Prompt2Sub")));
-        leftStack.Children.Add(MakePromptCard(fit, Loc.T("Onb_Prompt3"), Loc.T("Onb_Prompt3Sub")));
+        leftStack.Children.Add(BuildOwnTaskSection(fit));
         leftStack.Children.Add(new TextBlock
         {
             Text = Loc.T("Onb_VoiceBillingNote"),
@@ -199,7 +200,7 @@ internal sealed partial class OnboardingVoicePage : IDisposable
         text.Children.Add(new TextBlock { Text = subtitle, FontSize = 11, Foreground = new SolidColorBrush(OnboardingWindow.Secondary), TextWrapping = TextWrapping.Wrap });
         row.Children.Add(text);
 
-        var runBtn = OnboardingWindow.MakeActionPill(Loc.T("Onb_VoiceTryText"), () => _ = RunPromptAsync(prompt), accent: false);
+        var runBtn = OnboardingWindow.MakeActionPill(Loc.T("Onb_VoiceTryText"), () => _ = RunPromptAsync(prompt, own: false), accent: false);
         Grid.SetColumn(runBtn, 1);
         row.Children.Add(runBtn);
 

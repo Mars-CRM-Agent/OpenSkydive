@@ -11,7 +11,10 @@ const code = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>");
 const H2 = (id, t) => `      <h2 style="margin-top: 56px" id="${id}">${esc(t)}</h2>`;
 const num = (L, x) => (x == null ? "–" : L.lang === "en" ? `${x.toFixed(1)} s` : `${x.toFixed(1)} 秒`);
 // The time as the videos' scoreboard shows it ("13 s ±5" when the passing readback was slow), in the page's unit.
-const tl = (L, r) => (r?.not_applicable ? `<span style="color: var(--muted)">(${L.naRecorded} ${recorded(L, r)} ${tl0(L, r)})</span>` : tl0(L, r));
+const tl = (L, r) => (r?.not_applicable ? `<span style="color: var(--muted)">(${L.naRecorded} ${recorded(L, r)} ${tl0(L, r)})</span>` : tl0(L, r)) + meta(L, r);
+// The take's version and date under its result (bench/everyday-bar.js strings), and the note on an older video.
+const meta = (L, r) => (L.cellMeta && r?.recorded_at ? `<br><span class="note" style="white-space: nowrap">${esc(L.cellMeta(r))}</span>` : "");
+const olderNote = (L, s) => (s.older_video && L.olderVideo ? `\n          <p class="note" style="color: var(--warn, #b45309)">${esc(L.olderVideo(s))}</p>` : "");
 const tl0 = (L, r) => (r?.time_label ? (L.lang === "en" ? r.time_label : r.time_label.replace(/ s\b/g, " 秒")) : num(L, r?.seconds));
 const recorded = (L, r) => (r.pass ? L.pass : L.fail);
 const verdict = (L, r) => (r.not_applicable ? `<b style="white-space: nowrap" title="${esc(r.not_applicable.reason_i18n?.[L.lang] ?? r.not_applicable.reason)}">– ${L.na}</b>` : r.pass ? `<b style="white-space: nowrap">✓ ${L.pass}</b>` : `<span style="color: var(--muted); white-space: nowrap">✗ ${L.fail}</span>`);
@@ -42,7 +45,7 @@ function demoBlock(L, d, s, i) {
           <p class="bench-inst"><code>${esc(s.instruction)}</code></p>
           <ul class="bench-results">
 ${rows.map(item).join("\n")}
-          </ul>
+          </ul>${olderNote(L, s)}
           <figure class="bench-video">
             <video class="scene-video" src="${esc(s.video_url)}" poster="${esc(s.poster_url.replace(ORIGIN, ""))}" controls muted playsinline preload="none"></video>
           </figure>
@@ -65,7 +68,8 @@ ${H2("headline", L.headline)}
 ${table([L.thTool, L.thPasses, L.thMedian, L.thVersion, L.thModel, L.thInput, L.thDates], d.tools.map((t) => [`<th>${esc(L.tool[t.id])}</th>`, `<td>${t.passes}/${t.total}</td>`, `<td>${num(L, t.median_pass_seconds)}</td>`, `<td>${esc(t.versions.join(", "))}</td>`, `<td>${esc(t.models.join(", "))}</td>`, `<td>${esc(L.input[t.id])}</td>`, `<td>${esc(t.recorded.join(", "))}</td>`]), 860)}
 ${H2("matrix", L.matrix)}
       <p class="chart-sub">${esc(L.matrixSub)}</p>
-${table([L.thTask, ...TOOLS.map((t) => L.tool[t])], d.scenarios.map((s) => [`<th><a href="${href(L, s.id)}">${esc(L.scen[s.id][0])}</a></th>`, ...TOOLS.map((t) => cell(byTool(s, t)))]), 640)}
+${table([L.thTask, ...TOOLS.map((t) => L.tool[t])], d.scenarios.map((s) => [`<th><a href="${href(L, s.id)}">${esc(L.scen[s.id][0])}</a>${s.older_video && L.olderTag ? `<br><span class="note">⚠️ ${esc(L.olderTag)}</span>` : ""}</th>`, ...TOOLS.map((t) => cell(byTool(s, t)))]), 640)}
+      <p class="note">${esc(L.slowNotice)}</p>
 ${costSection(L, d)}${d.cost ? "\n" : ""}${H2("videos", L.demos)}
       <p class="chart-sub">${esc(L.demosSub)}</p>
       <div class="bench-demos">
@@ -126,7 +130,7 @@ ${H2("readback", L.readback)}
       <p>${code(L.scen[s.id][1])}</p>
 ${H2("results", L.results)}
 ${table([L.thTool, L.thResult, L.thTime, L.thRoundCol, L.thVersion, L.thModel, L.thInput, L.thReason], rows.map((r) => [`<th>${esc(L.tool[r.tool])}</th>`, `<td>${verdict(L, r)}</td>`, `<td style="white-space: nowrap">${tl(L, r)}</td>`, `<td>${r.round}</td>`, `<td>${esc(r.version)}</td>`, `<td>${esc(r.model)}</td>`, `<td style="text-align: left">${how(r)}</td>`, `<td style="text-align: left">${esc(reason(L, r))}</td>`]), 900)}
-${H2("video", L.videos)}
+${H2("video", L.videos)}${olderNote(L, s)}
       <figure style="margin: 24px 0">
         <video src="${esc(s.video_url)}" poster="${esc(s.poster_url.replace(ORIGIN, ""))}" controls muted playsinline preload="none" style="display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 12px; border: 1px solid var(--line)"></video>
         <figcaption class="note">${esc(L.videoNote(""))}<a href="${esc(s.video_url)}">${esc(s.video_url.split("/").pop())}</a></figcaption>
@@ -195,6 +199,7 @@ export function markdown(d) {
     ...d.scenarios.map((s) => `| [${s.title}](${s.page_url}) | ${TOOLS.map((t) => { const r = s.results.find((x) => x.tool === t); return `${r.not_applicable ? `N/A (recorded ${r.pass ? "PASS" : "FAIL"} ${r.time_label})` : `${r.pass ? "PASS" : "FAIL"} ${r.time_label}`}`; }).join(" | ")} |`), ""];
   for (const s of d.scenarios) {
     out.push(`## ${s.title} (\`${s.id}\`)`, "", `- Instruction: "${s.instruction}"`, `- Readback: ${s.readback_criterion}`, `- Video: ${s.video_url}`, `- Page: ${s.page_url}`);
+    if (s.older_video) out.push(`- Older video: ${s.older_video.map((r) => `${r.tool} ${r.version} ${r.date} ${r.pass ? "PASS" : "FAIL"} ${r.time_label}`).join(", ")}; OpenSkydive ${s.newOsd.version} on ${s.newOsd.date} did not pass (being fixed)`);
     for (const r of d.results.filter((x) => x.scenario_id === s.id))
       out.push(`- ${r.tool_name} (round ${r.round}, ${r.version}, ${r.model}, ${r.input_mode}${r.speech_seconds ? `, spoken ${r.speech_seconds} s` : ""}${r.confirmations ? `, confirmations ${r.confirmations}${r.would_confirm_count != null ? ` (${r.would_confirm_count} would-confirm steps)` : ""}` : ""}): ${r.not_applicable ? "N/A; recorded " : ""}${r.pass ? "PASS" : "FAIL"} ${r.time_label}, recorded ${r.recorded_at}. ${r.not_applicable ? `${r.not_applicable.reason} ` : ""}${r.reason}`);
     out.push(`- OpenSkydive by round: ${s.openskydive_history.map((h) => `R${h.round} ${h.pass ? "PASS" : "FAIL"} ${h.seconds} s`).join(", ")}`, "");

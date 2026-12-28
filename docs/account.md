@@ -36,6 +36,11 @@ The service's own calls (the code exchange, the hosted models, the usage log) fo
 `HTTP_PROXY` / `ALL_PROXY`, then the system setting (Windows Internet Settings, macOS `scutil --proxy`), with its
 bypass list. Loopback never goes through it. A proxy auto-config (PAC) script and SOCKS-only proxies are not
 followed; the service log says so on start (`proxy: …`). Needs Node 24.5 or later (the apps bundle it).
+The route is read at start and again after any account call that did not reach the server (`rerouteProxy`,
+`AccountApi.reroute`): a user who turns a VPN or proxy off while the service runs would otherwise leave every call
+going to a proxy that is gone (`unreachable_econnrefused`), and one who turns it on, every call timing out. The
+read replaces the earlier route through the function Node's `setGlobalProxyFromEnv` returns, so the next try (the
+code exchange retries after 1 s and 4 s) takes the browser's route; a change logs `proxy: … (read again: …)`.
 
 ### When a sign-in does not finish
 
@@ -65,7 +70,11 @@ A failed callback page also reports to the server from the browser, which often 
 (a proxy only the browser uses): `navigator.sendBeacon` posts `{stage, error, version, os, code?, challenge?}` to
 `POST /api/openskydive/signin/report` as `text/plain` JSON, a CORS simple request (`reportBeacon`). `code` is the
 one-time code from the callback URL, which the server issued to this browser and burns on receipt; `challenge` is
-the link's PKCE challenge, sent when the service still knew the link. A finished sign-in sends nothing.
+the link's PKCE challenge, sent when the service still knew the link. A finished sign-in sends nothing. A network
+failure's `error` is `unreachable_<code>` when the last try had a transport code (`reportedCode`: lower case, at most
+40 characters, such as `unreachable_econnreset`, `unreachable_timeouterror` or `unreachable_self_signed_cert_in_chain`
+from a TLS-inspecting proxy), plain `unreachable` otherwise: the server never sees a call that did not reach it, so
+this code is its only evidence of why.
 
 A link whose browser never came back has no callback page to report it, so the service reports it itself 10 minutes
 after it opened (`SignInLog.watch`): `POST /api/openskydive/signin/report` with
@@ -175,7 +184,8 @@ it so, in order:
 2. While signed in with a gateway and "Use the hosted model for the agent" on (`use_hosted`, on by default and reset
    by signing out), the hosted default is the planner whatever the Model settings hold: a saved local pick
    (`agent.provider`) does not override it, only a hosted model the user picked in the Agent menu does
-   (`hostedProvider`, `src/agent/runs.js` `plannerName`). In decider `auto` the task stays on this planner unless
+   (`hostedProvider`, `src/agent/runs.js` `plannerName`). Turning the switch on, or signing in again, releases
+   an own model pinned in the Agent menu (`agent.plannerPinned`). In decider `auto` the task stays on this planner unless
    an MCP agent is attached; a hosted planner is never probed as a missing local server (`src/agent/reach.js`).
 3. Clicks found by vision (`locate_click`, vision waits) use the configured vision model, by default a local
    one that a fresh computer does not have. When its server does not answer, they run on the hosted default instead
@@ -470,8 +480,14 @@ runs `openskydive logs --diag-id` or `openskydive logs [--preview]` instead (`sr
   and tokens, then the home folder (`~`), other users' folders (`/Users/<user>`, `C:\Users\<user>`), email addresses
   (`<email>`), the account name (`<user>`) and the computer name (`<host>`).
 - Signed out, the upload uses this install's `osa_` token (Free credits without signing in), smaller (last 512 KB of
-  the service log). The server must take an upload from an install token, limited per install and per network; until
-  it does it answers 401 and the apps say that sending without signing in is not available yet (`signed_out`).
+  the service log). The server takes an upload from an install token, limited per install and per network. A 401 is
+  first taken for a stale token: the service drops it, asks for a fresh one and sends once more; only when the server
+  refuses that one too do the apps say that sending without signing in is not available (`signed_out`).
+- A refused upload leaves the service with a code (`uploadErrorCode` in `cloud.js`), decided by the server's `error`
+  and, for a gateway's bare 413 or a proxy's 5xx page, by the HTTP status: `too_many_uploads` (429),
+  `too_many_installs` (no new install token for this network today; signing in sends with the device token instead),
+  `payload_too_large` (413), `unavailable` (5xx) and `unreachable` (no answer). The apps show their own translated
+  words for each (`MenuDiagnostics.refusal`, `TrayDiagnostics.Refusal`), never the server's English message.
 
 ## Usage log
 

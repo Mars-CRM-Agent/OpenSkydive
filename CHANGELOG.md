@@ -3,6 +3,115 @@
 What's new in each OpenSkydive release, newest first. Downloads and checksums are on
 [GitHub Releases](https://github.com/Mars-CRM-Agent/OpenSkydive/releases) and https://openskydive.bot.
 
+## Unreleased
+
+### Fixed
+
+- Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
+- Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
+
+## [v0.1.67](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.67) - 2026-12-28
+
+### What's New
+
+- **Screen marks you can read on any page.** Each mark now picks a shade of its colour that stands out against what is under it, on light pages, dark pages and green chat bubbles alike. On photos and patterns, words get a plain plate behind them and lines get a thin outline. Marks are a little thicker, and notes stay next to what they are about instead of covering the words they explain.
+- **Graphs, tracks and working laid out for you.** When you ask OpenSkydive to explain a problem on screen, it now gives the values and the app draws the figure: axes with numbers and units, points at their real distances, and force diagrams with every force attached to the body. Working, figures and answers share the free space beside the question instead of running into the browser bar or over the question.
+- **Fewer false "done".** A drawing that is missing, or that disagrees with the working next to it, is no longer reported as finished; OpenSkydive redraws it once.
+- **Voice tasks see your main screen.** A spoken task starts with one picture of your main screen next to the window list, and another when a different app comes to the front, so it can tell what you are looking at. Password managers are blacked out before the picture is sent, and pictures are kept only for that task. When you name an app, OpenSkydive reads other windows in the background instead of bringing them to the front.
+
+### Fixes
+
+- Live voice answers in Chinese no longer have stray spaces between characters.
+- When a new Live session's first answer comes back empty, OpenSkydive opens the session once more instead of stopping.
+- Answers written on a worksheet's blanks keep one colour.
+- Windows: clicks on controls in newer Windows apps (Paint toolbars, Settings drop-down lists and switches) now land; the target comes to the front for a moment and focus goes back.
+
+## [v0.1.66](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.66) - 2026-12-28
+
+### What's New
+
+- **Listen on this computer first (optional).** Settings › Voice › Mars Voice has a new switch, off by default. Turn it on and, when an on-device speech model is installed, OpenSkydive listens with it first; the command bar shows "Listening · <model> · on this computer". In our tests the on-device model is more accurate for English and less accurate for mixed Chinese and English, so Mars Voice stays the default.
+- **A spending cap for every task, Mars-Live included.** When a task is about to pass its per-task credit limit, OpenSkydive pauses and asks first. Reply "continue" to go on, or send a smaller task. The pause message now counts in credits, as the rest of the app does.
+- **Clearer Mars Voice pricing.** Onboarding and the account page show the price per language: about 0.012 credits per second for Chinese and English, about 0.08 for Japanese, Korean and Thai, billed only while listening.
+
+- **Voice tells talk from requests better.** Narrating what you see, or talking to an audience, no longer starts a task; a clear request after the talk starts at once, and a new task stops the previous one's spoken reply.
+
+### Fixes
+
+- Point-and-mark rings no longer stay on screen after a take or after voice mode ends.
+- Windows: pasting the result into another app retries when a clipboard manager holds the clipboard for a moment.
+- Sign-in no longer fails after you turn a VPN or proxy off while OpenSkydive is running: it picks up the current network route and tries again.
+- When you ask to open a known folder (Desktop, Documents, Downloads…), OpenSkydive checks the folder the front window really shows before calling the task done.
+
+## [v0.1.65](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.65) - 2026-12-28
+
+### Fixed
+
+- Windows: moving the command bar no longer leaves a stale copy of the desktop inside its glass. The bar now follows the pointer from the moment you press, shows an even frosted blur while you drag it and returns to liquid glass when you let go.
+- Windows: pressing on the result card no longer makes it jump or closes the bar too early.
+- Reading text on screen now respects the requested width limit, so large screens are read faster and more reliably.
+
+### Improved
+
+- Voice tasks run in front of you: the app a step needs comes to the front, and a step is checked before it acts. Asking for "the browser" opens your real browser.
+- You can add a follow-up by voice while a task runs without starting it over; a task in another app stays in the background while you speak.
+- Mars Voice sends what you said as soon as you stop talking, so replies start sooner.
+- Payment confirmations tell your own answer apart from the question being read back more precisely.
+
+## [v0.1.64](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.64) - 2026-12-27
+
+### New
+
+- Before OpenSkydive types or clicks in a high-risk app such as Codex, it asks you first. Choose Allow Once, Allow Always or Don't Allow; a permanent permission can be revoked in Settings. Terminals and password managers stay off limits. (macOS and Windows)
+- Say "exit" (or "退出") to end voice, the current task and the command bar at once, on macOS and Windows, with the online or on-device voice model.
+- Windows: a first install lets you choose the install folder, and later updates keep that folder.
+
+### Improved
+
+- Voice payment confirmation is stricter: only a yes said on its own counts.
+- Improved how administrator windows are captured.
+- Stop, Esc, collapsing the bar and the voice key now reliably end both voice and the running task; a Stop between steps no longer lets the run continue.
+- When the hosted model is off, the command bar says so instead of "No agent is connected".
+- Settings > Model: a failed connection test is explained in the app's language, and the raw error can be selected and copied on Windows too.
+- OpenSkydive no longer clicks a window's own full screen button in an app you did not name.
+- Windows: the agent knows which windows are on screen from the first step, and drawing is much faster.
+- Windows: Codex installed from the Microsoft Store is recognized correctly.
+
+### Fixed
+
+- A task started right after the app opens no longer mistakes the previous task's end for its own.
+- Windows: the app starts quickly again when an old account file cannot be read.
+- Windows: uninstalling also removes files left by an interrupted setup.
+- Questions that only ask about the screen or a window are recognized more broadly.
+
+## [v0.1.63](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.63) - 2026-12-27
+
+### Fixed
+
+- Turning on **Use the hosted model** now takes effect at once, on Mac and Windows. Before, if you had picked a local model for the command bar and it was not running, the command bar could still say that no agent was connected after you signed in or turned the switch on. (#331)
+
+## [v0.1.62](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.62) - 2026-12-27
+
+### What's new
+
+- **Opening apps by voice is more reliable.** Say the name of an app, even a nickname or a name in another language, and OpenSkydive finds it among the apps on your computer, brings it to the front and checks that it really is in front. If two or three apps could match, it asks you which one instead of guessing. Simple requests like "open", "show" or "maximize" an app now happen right away, and saying "no, not that" undoes the last window change.
+- **Windows: "what's on my screen" works with administrator windows in front.** When an app running as administrator is in the foreground, OpenSkydive can now still look at the screen and answer, instead of saying it has no permission. It still never clicks or types into administrator windows.
+- **More dependable clicks in background browser tabs on macOS.** Tabs that had never been shown on screen could ignore the first click; they now respond without coming to the front.
+
+## [v0.1.61](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.61) - 2026-12-27
+
+### What's New
+
+- **Asks before it pays, deletes or posts.** Before a payment, a deletion, a public post or a message whose recipient or wording you did not spell out, OpenSkydive stops and asks in the command bar. Answer with Agree or Decline, by click or by voice; Stop, Esc or no answer within 60 seconds counts as Decline. macOS and Windows.
+- **Onboarding:** try your first task in your own app, by typing or by voice. The permissions step points out Accessibility, the one most often missed, and its buttons stay readable over the glow.
+- **Diagnostics:** Copy Diagnostic ID and Send Diagnostic Logs in the menu bar (macOS) and tray (Windows). A failed send now says why in plain words.
+- **Screen marks:** boxes, rings, lines, arrows and notes land on the words or thing you named, in the kind you asked for, with notes placed by their mark and in your own words.
+- **Live video:** without a key, OpenSkydive opens Settings › Model instead of failing each task. Windows sends frames the service can read, and answers state the result once.
+- **macOS:** windows waiting in the Stage Manager strip can be found and used.
+- **Windows:** a failed, cancelled or interrupted upgrade leaves your existing install working. Doubao's Save stays off until a key is entered and says so when Windows refuses to store the key. Screen captures are faster.
+- **Faster messages when the command-bar agent cannot start:** if Antigravity is not signed in, OpenSkydive says so in about 1 second (it took about 70). If Claude Code is set to use a relay that no longer answers, it says so in 11 to 16 seconds in our Mac tests (it took about 98) and names the relay: `Can't reach Claude Code's relay <host>, so nothing changed. Change or remove that address, then try again.` The relay case has not been tested on Windows. (#302)
+- Many smaller fixes to typing, voice and browser control.
+
 ## [v0.1.60](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.60) - 2026-12-26
 
 ### Fixed

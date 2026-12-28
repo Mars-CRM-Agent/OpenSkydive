@@ -19,7 +19,7 @@ import { platform } from "./platform/index.js";
 import { mcpLine } from "./mcplog.js";
 import { modelStatus, noteClient, isLocal } from "./status.js";
 import { Account } from "./account/index.js";
-import { applyProxy } from "./net/proxy.js";
+import { applyProxy, rerouteProxy } from "./net/proxy.js";
 import { UsageLog } from "./telemetry/usage.js";
 import { deviceInfo } from "./telemetry/device.js";
 import { startTraces, startLifecycle } from "./telemetry/wire.js";
@@ -35,6 +35,7 @@ import { browserList } from "./executor/browsers.js";
 import { osaStats } from "./osa/pool.js";
 import { mcpBrowserAllowed } from "./executor/mcp-browser.js";
 import { TokenStore, authenticateRequest, defaultTokensPath, httpErrorJson } from "./tokens.js";
+import { consentKey, consentRoute } from "./consent/index.js";
 import { setShortcutPort } from "./agent/shortcuts.js";
 import { serviceHost, degradedReasons } from "./host.js";
 import { helperStatus } from "./executor/native/launch-status.js";
@@ -95,6 +96,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   const proxied = applyProxy().then((line) => rt.log(line));
   // The optional account (docs/account.md) before the runs, so its hosted model is a provider.
   rt.account = new Account({ cfg: rt.cfg, port, log: rt.log });
+  rt.account.api.reroute = () => proxied.then(() => rerouteProxy()).then((r) => { if (r.changed) rt.log(`${r.line} (read again: a call did not reach the server)`); });
   // No local vision model (a fresh install): ground clicks on the account's hosted model instead.
   if (rt.engine?.vision) rt.engine.vision.fallback = () => (isLocal(rt.cfg.provider) ? rt.account.hostedVision() : null);
   rt.cloud = new Cloud(rt.account, { logDir: rt.cfg.logDir, version: VERSION, doctor: () => doctorLines(rt.cfg.executor) });
@@ -128,6 +130,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   if (traces) runs.subscribe((ev) => traces.event(ev));
   rt.lifecycle = startLifecycle(rt, { version: VERSION, check: () => doctorLines(rt.cfg.executor) });
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
+  const payKey = consentKey(process.env.OPENSKYDIVE_LOG_DIR || undefined); // shared by payment and high-risk consent UI
   const started = new Date().toISOString();
   serviceHost.state(); // read the parent while it lives (#224)
   const seen = {};
@@ -160,6 +163,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
     if (url.pathname === "/events" || url.pathname.startsWith("/agent")) return agentRoute(req, res, url, runs);
     if (url.pathname === "/point" || url.pathname.startsWith("/point/")) return pointRoute(req, res, url, rt.points);
     if (url.pathname.startsWith("/channel/")) return runs.channel.route(req, res, url);
+    if (url.pathname === "/ui/consent" || url.pathname.startsWith("/ui/consent/")) return consentRoute(req, res, url, { gate: rt.consent, key: payKey, synth: (t) => runs.lines.synth(t) });
     if (url.pathname.startsWith("/voice/")) return voiceRoute(req, res, url, voice);
     if (url.pathname === "/guides" || url.pathname.startsWith("/guides/")) return guidesRoute(req, res, url);
     if (url.pathname === "/providers" || url.pathname.startsWith("/providers/")) return providersRoute(req, res, url, rt);

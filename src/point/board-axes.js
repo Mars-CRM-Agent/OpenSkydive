@@ -62,7 +62,8 @@ const SHAPES = ["line", "arrow", "underline", "polyline", "circle", "arc", "angl
 
 export function flatItems(items) {
   if (!Array.isArray(items)) return items;
-  return items.map((it) => {
+  // {type: "point", points: [[0, -4], [2, 0]]} is two points.
+  return items.flatMap((it) => (it?.type === "point" && it.x == null && Array.isArray(it.points) && it.points.length && it.points.every((p) => Array.isArray(p) && fin(p[0]) && fin(p[1])) ? it.points.map(([x, y]) => { const { points, ...rest } = it; return { ...rest, x, y }; }) : [it])).map((it) => {
     if (it && typeof it === "object" && it.type == null) {
       const key = SHAPES.find((t) => it[t] && typeof it[t] === "object" && !Array.isArray(it[t]));
       if (key) it = { ...it, type: key };
@@ -86,6 +87,33 @@ export function axesFirst(items) {
   return out;
 }
 
+/** A stroke cut at the ranges of its axes: a line through (-1.5, -7) and (3.5, 3) on axes from -5 to 1 was left out whole, and the run said the graph was done (macOS, 2026-12-27). */
+export function clipTo(points, { xmin, xmax, ymin, ymax }) {
+  const out = [], put = (p) => { const l = out.at(-1); if (!l || Math.abs(l[0] - p[0]) > 1e-9 || Math.abs(l[1] - p[1]) > 1e-9) out.push(p); };
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]], dx = b[0] - a[0], dy = b[1] - a[1];
+    let t0 = 0, t1 = 1;
+    for (const [p, q] of [[-dx, a[0] - xmin], [dx, xmax - a[0]], [-dy, a[1] - ymin], [dy, ymax - a[1]]]) {
+      if (Math.abs(p) < 1e-12) { if (q < -1e-6) t0 = 2; } else if (p < 0) t0 = Math.max(t0, q / p); else t1 = Math.min(t1, q / p);
+    }
+    if (t0 > t1 + 1e-9) continue;
+    put(t0 > 0 ? [a[0] + dx * t0, a[1] + dy * t0] : a); put(t1 < 1 ? [a[0] + dx * t1, a[1] + dy * t1] : b);
+  }
+  return out;
+}
+
+/** A live planner's places are on a 0-1000 grid (picture.js), the unit of its axes is not: it stays pixels of the picture,
+ * as mark_screen says. Read on the grid, a graph came out half as large again, over the browser's toolbar (Mac, 2026-12-26). */
+export const pixelUnits = (items, look) => (look?.norm === "live" && Array.isArray(items) ? items.map((it) => (it?.type === "axes" ? { ...it, unit: ((it.unit > 0 ? it.unit : 30) * 1000) / look.image.width } : it)) : items);
+
+/** The place of a drawing that is one graph and nothing else, in picture pixels, or null. */
+export function graphBox(items, look) {
+  const list = axesItems(axesFirst(flatItems(items))), ax = list?.[0], X = look.norm ? look.image.width / 1000 : 1, Y = look.norm ? look.image.height / 1000 : 1;
+  if (ax?.type !== "axes" || !fin(ax.x) || !fin(ax.y) || !list.slice(1).every((it) => it?.on === "axes")) return null;
+  const { unit } = pixelUnits([ax], look)[0], u = (unit > 0 ? unit : 30) * X, { xmin = -4, xmax = 4, ymin = -4, ymax = 4 } = ax, m = 24;
+  return { x: ax.x * X + xmin * u - m, y: ax.y * Y - ymax * u - m, w: (xmax - xmin) * u + 2 * m, h: (ymax - ymin) * u + 2 * m };
+}
+
 const seg = (it) => (it && (it.type === "line" || it.type === "arrow") && Array.isArray(it.from) && Array.isArray(it.to) ? [it.from, it.to] : null);
 const crosses = (h, v) => {
   const [hx0, hx1] = [Math.min(h[0][0], h[1][0]), Math.max(h[0][0], h[1][0])], [vy0, vy1] = [Math.min(v[0][1], v[1][1]), Math.max(v[0][1], v[1][1])];
@@ -103,7 +131,7 @@ export function handGraph(items) {
   const segs = items.map(seg).filter(Boolean);
   const hs = segs.filter((s) => Math.abs(s[0][1] - s[1][1]) < 1e-6), vs = segs.filter((s) => Math.abs(s[0][0] - s[1][0]) < 1e-6);
   return curve && hs.some((h) => vs.some((v) => crosses(h, v)))
-    ? "a function graph is one axes item, its curve as a polyline with on: \"axes\" in maths units (y grows upward), and a text item with on: \"axes\" naming its formula: call mark_screen again drawn that way"
+    ? "a function graph is one graph item, {type: \"graph\", xname, yname, points: [[x, y], ...] in the function's own values, label: its formula}, with no lines or places of your own: call mark_screen again drawn that way"
     : "";
 }
 

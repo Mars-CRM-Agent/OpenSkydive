@@ -411,6 +411,7 @@
   <data name="Voice_DoubaoKeyPlaceholder" xml:space="preserve"><value>API Key 或 Access Token</value></data>
   <data name="Voice_DoubaoSaved" xml:space="preserve"><value>金鑰已存入 Windows 認證管理員。語音使用豆包串流語音辨識 2.0，帶二遍糾錯和語意順滑。</value></data>
   <data name="Voice_DoubaoHelp" xml:space="preserve"><value>在火山引擎語音主控台取得：新版主控台直接填 API Key（App ID 留空），舊版主控台填 App ID 和 Access Token。語音會傳送到火山引擎。</value></data>
+  <data name="Voice_DoubaoSaveFailed" xml:space="preserve"><value>無法把金鑰儲存到 Windows 認證管理員。請再按一次儲存；仍然失敗的話，請重新啟動 OpenSkydive。</value></data>
   <data name="Voice_DoubaoKeyRejected" xml:space="preserve"><value>豆包未接受金鑰：新版主控台只填 API Key，App ID 留空；舊版填 App ID 和 Access Token。也可以改用 Mars 語音。</value></data>
   <data name="Voice_DoubaoNotActivated" xml:space="preserve"><value>豆包金鑰有效，但所在專案未開通「豆包流式语音识别模型2.0 小时版」，或額度用完、欠費。也可以改用 Mars 語音。</value></data>
   <data name="Voice_AddModel" xml:space="preserve"><value>加入模型…</value></data>
@@ -526,6 +527,7 @@
   <data name="Agent_NoModel" xml:space="preserve"><value>登入即可使用預設模型 Mars-2.0 Flare，新帳號贈送免費點數。也可以在「設定 › 模型」中新增自己的模型。</value></data>
   <data name="Agent_NoPlan" xml:space="preserve"><value>你的帳號目前沒有有效方案，託管模型已停用。請在「設定 › 帳號」中選擇方案，或在「設定 › 模型」中新增模型。</value></data>
   <data name="Agent_NoAgent" xml:space="preserve"><value>沒有代理程式連線到命令列。請透過 openskydive antigravity 接入 Antigravity，或在「代理程式」選單中切換為「自動」或「內建規劃器」。</value></data>
+  <data name="Agent_HostedOff" xml:space="preserve"><value>託管模型已關閉，本機模型也沒有啟動。請在「代理程式」選單中選一個 Mars 模型。</value></data>
   <data name="Model_ApiKey" xml:space="preserve"><value>API Key</value></data>
   <data name="Model_ApiKeyPaste" xml:space="preserve"><value>貼上 Key</value></data>
   <data name="Model_ApiKeySaved" xml:space="preserve"><value>已儲存 · 貼上可取代</value></data>
@@ -582,7 +584,7 @@
   <data name="Onb_BenefitModelTitle" xml:space="preserve"><value>開箱即用託管模型（Mars-2.0 Flare）</value></data>
   <data name="Onb_BenefitModelBody" xml:space="preserve"><value>無需連接 Claude Code、Codex 或手動輸入金鑰，安裝好就能操作 Windows 應用程式。</value></data>
   <data name="Onb_BenefitVoiceTitle" xml:space="preserve"><value>內建 Mars Voice 雲端語音</value></data>
-  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>中英雙語即時辨識，僅在收音時按秒計費（0.08 點數/秒），說完即停。</value></data>
+  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>即時語音辨識，僅在收音時按秒計費：中英文約 0.012 點數/秒，日韓泰語約 0.08 點數/秒。</value></data>
   <data name="Onb_AccountChecking" xml:space="preserve"><value>正在檢查登入狀態⋯</value></data>
   <data name="Onb_AccountSignedIn" xml:space="preserve"><value>已登入</value></data>
   <data name="Onb_AccountTrialCredits" xml:space="preserve"><value>免費試用：剩餘 {0} / {1} 點數</value></data>
@@ -613,7 +615,7 @@
   <data name="Onb_Prompt2Sub" xml:space="preserve"><value>Windows 記事本</value></data>
   <data name="Onb_Prompt3" xml:space="preserve"><value>打開系統設定，查看目前系統版本</value></data>
   <data name="Onb_Prompt3Sub" xml:space="preserve"><value>Windows 設定</value></data>
-  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice 僅在收音時按秒計費（0.08 點數/秒）。說完會自動送出，12 秒無聲也會自動停止，不會空跑。</value></data>
+  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice 僅在收音時按秒計費：中英文約 0.012 點數/秒，日韓泰語約 0.08 點數/秒。說完會自動送出，12 秒無聲也會自動停止，不會空跑。</value></data>
   <data name="Onb_VoiceStartBtn" xml:space="preserve"><value>點擊開始說話</value></data>
   <data name="Onb_VoiceStopBtn" xml:space="preserve"><value>停止並送出</value></data>
   <data name="Onb_VoiceTryAnotherBtn" xml:space="preserve"><value>再說一個任務</value></data>
@@ -676,6 +678,16 @@
   <data name="Relay_Remove" xml:space="preserve"><value>移除</value></data>
   <data name="Relay_NoAnswer" xml:space="preserve"><value>OpenSkydive 服務沒有回應。</value></data>
   <data name="Relay_NotListed" xml:space="preserve"><value>此中轉站沒有列出 {0}。它列出的是：{1}</value></data>
+  <data name="Relay_Fail_key" xml:space="preserve"><value>API Key 被拒絕。請檢查 Key 是否正確、是否有這個模型的權限。</value></data>
+  <data name="Relay_Fail_model" xml:space="preserve"><value>伺服器不認得這個模型名稱。請核對「模型」欄位。</value></data>
+  <data name="Relay_Fail_endpoint" xml:space="preserve"><value>這個位址上沒有模型介面。請檢查介面位址（OpenAI 格式一般以 /v1 結尾）。</value></data>
+  <data name="Relay_Fail_quota" xml:space="preserve"><value>額度或餘額已用完。請到服務商處儲值，或換一個 Key。</value></data>
+  <data name="Relay_Fail_busy" xml:space="preserve"><value>伺服器限流了。請等一分鐘再測試。</value></data>
+  <data name="Relay_Fail_timeout" xml:space="preserve"><value>伺服器逾時未回應。請檢查網路或代理後再測試。</value></data>
+  <data name="Relay_Fail_local" xml:space="preserve"><value>本機這個位址沒有服務在執行。請先啟動模型服務。</value></data>
+  <data name="Relay_Fail_network" xml:space="preserve"><value>連不上伺服器。請檢查介面位址、網路或代理。</value></data>
+  <data name="Relay_Fail_server" xml:space="preserve"><value>伺服器本身出錯。請稍後再試，或聯絡服務方。</value></data>
+  <data name="Relay_Fail_refused" xml:space="preserve"><value>伺服器拒絕了這個請求，原因見下方原文。</value></data>
   <data name="Relay_EditTitle" xml:space="preserve"><value>編輯 {0}</value></data>
   <data name="Relay_SheetIntro" xml:space="preserve"><value>任何 OpenAI 格式或 Anthropic 格式的 API：中轉站、閘道或你自己的伺服器。</value></data>
   <data name="Relay_Name" xml:space="preserve"><value>名稱</value></data>
@@ -765,6 +777,7 @@
   <data name="Fallback_Next_credits" xml:space="preserve"><value>在「設定 › 帳號」升級方案，或在「設定 › 模型」改用自己的模型。</value></data>
   <data name="Fallback_Next_plan" xml:space="preserve"><value>在「設定 › 帳號」選一個方案，或在「設定 › 模型」改用自己的模型。</value></data>
   <data name="Fallback_Next_key" xml:space="preserve"><value>在「設定 › 模型」填入有效的金鑰。</value></data>
+  <data name="Fallback_Next_key_live" xml:space="preserve"><value>在「設定 › 模型」填入有效的金鑰，或在命令列的「代理程式」選單把「即時影像」設為「關閉」。</value></data>
   <data name="Fallback_Next_model" xml:space="preserve"><value>在「設定 › 模型」檢查模型名稱。</value></data>
   <data name="Fallback_Next_busy" xml:space="preserve"><value>等一分鐘再試，或在「設定 › 模型」換一個模型。</value></data>
   <data name="Fallback_Next_timeout" xml:space="preserve"><value>確認該服務正常後再試，或在「設定 › 模型」換一個模型。</value></data>
@@ -797,6 +810,8 @@
   <data name="Credits_FreeLeft" xml:space="preserve"><value>免費點數剩餘 {0}</value></data>
   <data name="Voice_ListeningFallback" xml:space="preserve"><value>Mars 語音無法使用 · 改用本機 {0} 聆聽</value></data>
   <data name="Voice_MarsFallback" xml:space="preserve"><value>Mars 語音無法使用時改用本機模型</value></data>
+  <data name="Voice_MarsLocalFirst" xml:space="preserve"><value>優先使用本機模型聆聽</value></data>
+  <data name="Voice_MarsLocalFirstDetail" xml:space="preserve"><value>打開後，已下載本機模型時，語音輸入在這台電腦上辨識，不耗額度。真人錄音測試中，英文比 Mars 語音更準，中英混說不如 Mars 語音。沒有可用的本機模型，或上面的開關關閉時，由 Mars 語音聆聽。</value></data>
   <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>斷線、額度用完或回應太慢時，Mars 語音會把這次輸入交給你已下載的最佳本機模型，在這台電腦上執行，不耗額度。尚未下載模型時會自動下載一個：記憶體 16 GB 以上下載 Qwen3-ASR，否則下載 X-ASR。</value></data>
   <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>認得你的詞彙表</value></data>
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**中英混說最準**，並**用你的詞彙表**認出產品名；每次停頓後出字；約需 2 GB 記憶體</value></data>
@@ -853,6 +868,30 @@
   <data name="VoiceOutput_Doubao" xml:space="preserve"><value>豆包</value></data>
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登入後才能試聽聲音</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用這個聲音說話。也可以直接說「換成女聲」「換成男聲」或說出聲音名稱，例如「換成雪松」。試聽免費；語音回饋每個任務約 0.3 點數。線上聲音無法使用時保持靜默。</value></data>
+  <data name="Consent_Agree" xml:space="preserve"><value>同意</value></data>
+  <data name="Consent_Pay" xml:space="preserve"><value>付款</value></data>
+  <data name="Consent_CheckAmount" xml:space="preserve"><value>請核對螢幕上的金額</value></data>
+  <data name="Consent_Seconds" xml:space="preserve"><value>{0} 秒</value></data>
+  <data name="Consent_StepDifferent" xml:space="preserve"><value>金額不一致，請再說一次，或點「付款」</value></data>
+  <data name="Consent_StepOnlyAmount" xml:space="preserve"><value>請只說出金額，或點「付款」</value></data>
+  <data name="Consent_StepClick" xml:space="preserve"><value>請點「付款」確認這個金額</value></data>
+  <data name="Consent_StepSay" xml:space="preserve"><value>說出金額，或點「付款」</value></data>
+  <data name="Consent_Decline" xml:space="preserve"><value>拒絕</value></data>
+  <data name="Consent_AgreeHelp" xml:space="preserve"><value>只放行這一次</value></data>
+  <data name="Consent_DeclineHelp" xml:space="preserve"><value>不做這一步，並停下任務</value></data>
+  <data name="Consent_ButtonsOnly" xml:space="preserve"><value>請點「{0}」或「{1}」</value></data>
+  <data name="Preview_Consent" xml:space="preserve"><value>要付款 99 元給藍山咖啡，同意嗎？</value></data>
+  <data name="Onb_VoiceWatchFirst" xml:space="preserve"><value>先看它做一次：10–20 秒內會打開小算盤算出結果，期間不用停。</value></data>
+  <data name="Onb_OwnTaskPrompt" xml:space="preserve"><value>現在換成你自己的事：說出你常用的一個 App 和要它做的一步，比如『打開微信，給檔案傳輸助手傳你好』。</value></data>
+  <data name="Onb_OwnTplWeChat" xml:space="preserve"><value>微信</value></data>
+  <data name="Onb_OwnTplWeChatStart" xml:space="preserve"><value>打開微信，</value></data>
+  <data name="Onb_OwnTplFolder" xml:space="preserve"><value>資料夾</value></data>
+  <data name="Onb_OwnTplFolderStart" xml:space="preserve"><value>打開檔案總管，</value></data>
+  <data name="Onb_OwnTplExcel" xml:space="preserve"><value>Excel</value></data>
+  <data name="Onb_OwnTplExcelStart" xml:space="preserve"><value>打開 Excel，</value></data>
+  <data name="Onb_OwnTaskDone" xml:space="preserve"><value>你自己的一件事完成了！</value></data>
+  <data name="Onb_OwnTaskFailHint" xml:space="preserve"><value>找不到應用程式：用「開始」功能表裡的完整名稱，或先把它打開；做到一半別停，平均 12 秒。</value></data>
+  <data name="Onb_KeyOpenToday" xml:space="preserve"><value>今天下次想做這件事時，按 {0} 叫它。</value></data>
   <data name="Menu_CopyDiagnosticId" xml:space="preserve"><value>複製診斷 ID</value></data>
   <data name="Menu_SendDiagnosticLogs" xml:space="preserve"><value>傳送診斷記錄檔…</value></data>
   <data name="Menu_SendingDiagnosticLogs" xml:space="preserve"><value>正在傳送診斷記錄檔…</value></data>
@@ -865,6 +904,25 @@
   <data name="Diag_NotSent" xml:space="preserve"><value>記錄檔未傳送</value></data>
   <data name="Diag_SentBody" xml:space="preserve"><value>診斷碼 {0} 已複製，貼給客服即可。</value></data>
   <data name="Diag_SignedOut" xml:space="preserve"><value>目前尚不支援未登入傳送記錄檔。請先登入 OpenSkydive，再重新傳送。</value></data>
+  <data name="Diag_TooManyUploads" xml:space="preserve"><value>最近傳送的記錄檔太多，請稍後再試。</value></data>
+  <data name="Diag_TooManyInstalls" xml:space="preserve"><value>這個網路今天的新安裝太多，暫時無法未登入傳送記錄檔。請登入後再傳送，或明天再試。</value></data>
+  <data name="Diag_TooLarge" xml:space="preserve"><value>記錄檔太大，無法傳送。請改為複製診斷 ID 並貼給客服。</value></data>
+  <data name="Diag_Unavailable" xml:space="preserve"><value>伺服器暫時無法接收記錄檔，請稍後再試。</value></data>
+  <data name="Diag_Unreachable" xml:space="preserve"><value>無法連線到 OpenSkydive，請檢查網路後再試一次。</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>頁面捲動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>視窗移動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
+
+  <data name="HighRisk_WindowTitle" xml:space="preserve"><value>應用程式控制授權請求</value></data>
+  <data name="HighRisk_Title" xml:space="preserve"><value>允許 OpenSkydive 控制 {0} 嗎？</value></data>
+  <data name="HighRisk_Body" xml:space="preserve"><value>{0} 屬於高風險敏感應用程式。允許後，OpenSkydive 可在 {0} 中點按、輸入和傳送快速鍵。你可以隨時在「設定 › 權限」中撤銷永久授權。</value></data>
+  <data name="HighRisk_Deny" xml:space="preserve"><value>不允許</value></data>
+  <data name="HighRisk_AllowOnce" xml:space="preserve"><value>僅這次允許</value></data>
+  <data name="HighRisk_AllowAlways" xml:space="preserve"><value>永久允許</value></data>
+  <data name="HighRisk_Footnote" xml:space="preserve"><value>「僅這次允許」只在目前任務有效。密碼管理工具、終端機和 iPhone 鏡像輸出永遠不會被控制。</value></data>
+  <data name="HighRisk_SettingsSection" xml:space="preserve"><value>已授權的高風險應用程式</value></data>
+  <data name="HighRisk_SettingsEmpty" xml:space="preserve"><value>目前沒有永久授權的高風險應用程式。</value></data>
+  <data name="HighRisk_SettingsLoading" xml:space="preserve"><value>正在載入已授權應用程式…</value></data>
+  <data name="HighRisk_Revoke" xml:space="preserve"><value>撤銷</value></data>
+  <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>這裡列出你選擇「永久允許」的高風險應用程式。撤銷後在下一次操作時立即生效。密碼管理工具、終端機和 iPhone 鏡像輸出永遠不會被控制。</value></data>
+  <data name="Agent_NeedsKey" xml:space="preserve"><value>需要金鑰</value></data>
 </root>
