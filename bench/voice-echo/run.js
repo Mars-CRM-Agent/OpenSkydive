@@ -45,15 +45,26 @@ const post = async (path, body) => (await fetch(`http://127.0.0.1:${ports.proxy}
  * Before every trial: the app is still running and its microphone still streams audio (Mars Voice and local models
  * stream through the service). Otherwise stop at once instead of playing to nobody (bench 2026-12-26: the app was
  * closed mid-round and listening had stopped earlier, so later trials heard nothing and looked like passes).
+ * Listening that ended while the app still runs (a spoken "Stop" closes the bar since the exit command) is opened
+ * again once by restarting the app, marked in the log; a second silence stops the round.
  */
-async function alive(pid, t) {
-  if (!host.isRunning(pid)) throw new Error(`trial ${t.id}: the app (pid ${pid}) is no longer running`);
-  if (!streamsAudio) return;
+async function listening() {
   let mic;
   for (let i = 0; i < 12; i++, await sleep(500)) { // a take restarts between sends: allow a short gap
     mic = await (await fetch(`http://127.0.0.1:${ports.proxy}/__echo/mic`)).json();
-    if (mic.streams && mic.ago !== null && mic.ago <= 2000) return;
+    if (mic.streams && mic.ago !== null && mic.ago <= 2000) return null;
   }
+  return mic;
+}
+async function alive(pid, t, relaunch) {
+  if (!host.isRunning(pid)) throw new Error(`trial ${t.id}: the app (pid ${pid}) is no longer running`);
+  if (!streamsAudio) return pid;
+  let mic = await listening();
+  if (!mic) return pid;
+  await post("/__echo/mark", { relaunch: t.id, streams: mic.streams, ago: mic.ago });
+  console.log(`trial ${t.id}: listening had ended (streams ${mic.streams}, last audio ${mic.ago} ms ago): app started again`);
+  pid = await relaunch();
+  if (!(mic = await listening())) return pid;
   throw new Error(`trial ${t.id}: the microphone stopped (streams ${mic.streams}, last audio ${mic.ago} ms ago)`);
 }
 const streamsAudio = engine === "mars" || engine.startsWith("local:");
@@ -67,22 +78,25 @@ await up(`http://127.0.0.1:${ports.proxy}/health`);
 
 const plan = trials({ sets, reps, volumes });
 if (!replay && !host.userSpeaker() && plan.some((t) => t.user)) throw new Error("no second speaker for the user's words: run --sets results");
-let stopRecording = async () => {}, pid = null;
+let stopRecording = async () => {}, pid = null, volume = null;
+async function launch() {
+  if (pid) { host.stopApp(pid); await sleep(1500); }
+  pid = host.startApp(app, { port: ports.proxy, env: { OPENSKYDIVE_SPEECH_LOG: join(out, "speech.log"), OPENSKYDIVE_VOICE_LOG: join(out, "voice.log") }, prefs: { speechEngine: engine, speakReplies: 1, voiceVolume: volume, voiceFallback: 0 } });
+  await sleep(Number(arg("start-ms", 8000))); // the bar opens and its first take starts listening (slow PCs: more)
+  return pid;
+}
 try {
   const speaker = host.userSpeaker();
   writeFileSync(join(out, "plan.json"), JSON.stringify({ engine, devices, sets, reps, volumes, userGain, service, app, plan }, null, 2));
-  let volume = null;
   for (const t of plan) {
     const seg = replay && join(replay, `${t.id}.wav`);
     if (seg && !existsSync(seg)) continue;
     if (t.volume !== volume) {
-      if (pid) { host.stopApp(pid); await sleep(1500); }
       volume = t.volume;
       await post("/__echo/mark", { session: volume });
-      pid = host.startApp(app, { port: ports.proxy, env: { OPENSKYDIVE_SPEECH_LOG: join(out, "speech.log"), OPENSKYDIVE_VOICE_LOG: join(out, "voice.log") }, prefs: { speechEngine: engine, speakReplies: 1, voiceVolume: volume, voiceFallback: 0 } });
-      await sleep(Number(arg("start-ms", 8000))); // the bar opens and its first take starts listening (slow PCs: more)
+      pid = await launch();
     }
-    await alive(pid, t);
+    pid = await alive(pid, t, launch);
     await post("/__echo/mark", { trial: t.id, set: t.set, volume, line: t.line ?? null, user: t.user ?? null });
     const ms = t.line ? (await say(t.line)).ms : 0;
     if (seg) {
@@ -104,3 +118,6 @@ try {
   for (const p of children) p.kill();
 }
 console.log(`done: ${plan.length} trials in ${out}; score with node bench/voice-echo/score.js ${out}`);
+// A finished round exits even if a device or socket handle keeps the event loop alive (ROG 2026-12-28: the process
+// stayed up after "done" until the time limit, so the next run never started).
+process.exit(0);
