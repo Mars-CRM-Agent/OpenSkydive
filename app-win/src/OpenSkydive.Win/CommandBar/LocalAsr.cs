@@ -29,6 +29,8 @@ public sealed class LocalAsr : IDisposable
     /// <summary>Mars Voice moved the take to this on-device model (src/voice/fallback.js), or started it there (reason
     /// "local-first", src/voice/local-first.js): model id and reason. Null for a local model.</summary>
     readonly Action<string, string>? onNotice;
+    /// <summary>Mars Voice: the final just delivered ended the speech by the service's own gate (2 s of silence; src/voice/mars-relay.js).</summary>
+    public Action? OnEndpoint { get; set; }
     /// <summary>Mars Voice moved to an on-device model: its "…" placeholder would hide the bar's note saying so.</summary>
     bool movedOnDevice;
 
@@ -175,6 +177,7 @@ public sealed class LocalAsr : IDisposable
             {
                 lastSegment = segment;
                 onUtterance(text);
+                if (root.TryGetProperty("endpoint", out var ep) && ep.ValueKind == JsonValueKind.True) OnEndpoint?.Invoke();
             }
             if (isEof) { over = true; onFinished(); return false; }
             onPartial("");

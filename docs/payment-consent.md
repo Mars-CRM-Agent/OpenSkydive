@@ -31,7 +31,11 @@ longer sentence, two people talking or the echo of the question, is ignored and 
 - A yes counts when it began at least 300 ms after the question finished playing, and only on its own: with other
   speech less than 3 s before it, it is no answer (`src/consent/alone.js`). This goes by when things were said, not by
   when their text came. Speech that came back empty or failed counts as speech; speech still being transcribed is
-  waited for. The question's own echo is not other speech. Without a record of the sound, a yes does not count.
+  waited for. Without a record of the sound, a yes does not count.
+- Times come from the record of the sound, not from when the words came back: a yes that began before the question
+  finished playing does not count. The question's own echo is not other speech only when its words show it (the
+  question's amount or payee, not only an answer); sound with no words heard while the question plays counts as other
+  speech.
 - When a yes did not count, the question stays open: say it again on its own after 3 s, or click.
 
 The record of the sound is `src/voice/speech-log.js` for the audio the service hears. For the speech engines inside the
