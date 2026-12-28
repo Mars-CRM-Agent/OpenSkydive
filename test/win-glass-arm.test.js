@@ -27,7 +27,9 @@ test("an armed card drag that is already committed moves at once; arming is off 
   assert.match(drag, /if \(arm\.Committed\) \{ Show\(gen, "armed before the threshold"\); Track\(\); \}/);
   const arm = win("CommandBar/GlassDrag.Arm.cs");
   assert.match(arm, /if \(armed && gen == armGeneration\) armedCommitted = true;/);
-  assert.match(arm, /return \(true, armedCommitted \|\| Ms\(armedTicks\) >= CommitWaitMs\);/);
+  assert.match(arm, /var committed = armedCommitted \|\| Ms\(armedTicks\) >= CommitWaitMs;\s*if \(!committed\) armHandoff = armGeneration;/);
+  assert.match(arm, /else if \(active && gen == armHandoff\) Show\(generation, "armed commit"\);/,
+    "a drag that took an armed switch before its commit moves as soon as that commit lands");
   assert.match(arm, /LiquidGlass\.Trace\("drag disarmed: no drag"\);\s*exit\(false\);/, "a press without a drag restores the look");
   const card = win("CommandBar/OutputCard.Drag.cs");
   assert.match(card, /if \(!armed && \(dx >= ArmDip \|\| dy >= ArmDip\)\) \{ armed = true; onDragArmed\?\.Invoke\(true\); \}\s*if \(dx < 5 && dy < 5\) return;/);
