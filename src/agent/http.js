@@ -1,15 +1,20 @@
 // HTTP routes of the built-in agent, for the HUD:
-//   POST /agent        {instruction, provider?, max_turns?, context?, thread?} -> {run_id, thread_id}
+//   POST /agent        {instruction, provider?, max_turns?, context?, thread?, onboarding?} -> {run_id, thread_id}
+//                      onboarding "own": the onboarding page's own task; its start and end go to the usage log
+//                      as onboarding_own_started and onboarding_own_done (record.js onboardingRecord)
+//   POST /agent/onboarding {event: "seen"}                -> {ok}  (the first-task page was shown; kept only while the usage log is on)
 //                      thread "continue" (default) joins the current thread unless it has been idle
 //                      for 15 min; "new" starts one. A run in progress is stopped first.
 //   POST /agent/steer  {run_id?, text, context?}            -> {run_id, thread_id}  (a finished run
 //                      continues: the text starts a new run on the same thread)
-//   POST /agent/stop   {run_id?}                            -> {run_id, stopped}
+//   POST /agent/stop   {run_id?}                            -> {run_id, stopped, state}  (answers once the run ended,
+//                      at most 5 s: stopped false means it is still running, stopwait.js)
 //   POST /agent/intent {text, rewrite?, vocabulary?, ptt?}  -> {instruction, reason, by, text?}  (is a
 //                      voice take meant for the agent? with rewrite, also the take cleaned up; never starts a run)
 //                      spoken?: [what the app said aloud lately]: a take that is its echo is left out (by "echo");
 //                      "别说话了"-style commands answer {by: "command", voice_feedback} (voicecmd.js);
 //                      commands_only: only that check, no model (push-to-talk)
+//                      probe: only the exit word list on text the bar shows mid-take, no side effects -> {exit?}
 //   GET  /events voice events {type: "voice", run_id, gen, audio | text | flush}: a live-video planner's own voice,
 //                sent live with no id and never replayed (voiceout.js)
 //   GET  /agent/voice  the live model's voice {name, pace, paces, voices: [{name, style}], all} (voiceconf.js);
@@ -38,13 +43,18 @@
 // and POSTs that are not application/json (no CORS-simple form posts).
 
 import { assertCanRun } from "./permgate.js";
+import { onboardingRecord } from "../telemetry/record.js";
 import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict, stripEcho, ECHO_MS } from "./voicecmd.js";
+import { exitCommand } from "./exitcmd.js";
 import { withBuiltinNames } from "../voice/names.js";
 import { needsRewrite } from "../voice/rewrite-need.js";
+import { echoResidue } from "./intent-local.js";
 import { refreshCatalog, voiceName, voiceState } from "./voiceconf.js";
 import { agentSettings, saveAgentSettings } from "./settings.js";
+import { noteTake, keepLateReply } from "./echo-late.js";
 import { resolveShortcutReply } from "./shortcuts.js";
+import { stopAndWait } from "./stopwait.js";
 
 const json = (res, code, v) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
 
@@ -75,10 +85,24 @@ export async function agentRoute(req, res, url, runs) {
   try {
     if (url.pathname === "/agent") {
       if (body.thread !== undefined && body.thread !== "continue" && body.thread !== "new") throw new Error('thread must be "continue" or "new"');
-      const gate = await assertCanRun(runs, body.provider, undefined, body.instruction);
-      const context = await withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log);
-      const run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
+      const own = body.onboarding === "own";
+      if (own) onboarding(runs, "onboarding_own_started");
+      let run;
+      try {
+        const gate = await assertCanRun(runs, body.provider, undefined, body.instruction);
+        const context = await withPointShots(runs.rt?.points, body.instruction, body.context, runs.rt?.log);
+        run = runs.start(body.instruction, { provider: body.provider, maxTurns: body.max_turns, context, thread: body.thread, speak: body.speak === true, shortcutOnly: !!gate?.shortcutOnly, missingPermissions: gate?.missing ?? null });
+      } catch (e) {
+        if (own) onboarding(runs, "onboarding_own_done", { result: { ok: false, state: "error" }, message: e.message });
+        throw e;
+      }
+      if (own) run.closed.then(() => onboarding(runs, "onboarding_own_done", { result: run.result, message: run.endMessage }), () => {});
       return json(res, 200, { run_id: run.id, thread_id: run.threadId });
+    }
+    if (url.pathname === "/agent/onboarding") {
+      if (body.event !== "seen") throw new Error('event must be "seen"');
+      onboarding(runs, "onboarding_own_seen");
+      return json(res, 200, { ok: true });
     }
     if (url.pathname === "/agent/task") {
       const client = String(req.headers["x-openskydive-client"] ?? "").trim().slice(0, 60) || "another app";
@@ -91,27 +115,31 @@ export async function agentRoute(req, res, url, runs) {
       return done ? json(res, 200, done) : json(res, 404, { error: "no such approval" });
     }
     if (url.pathname === "/agent/steer") {
-      await assertCanRun(runs, runs.runs.get(body.run_id)?.provider);
+      await assertCanRun(runs, runs.runs.get(body.run_id)?.provider, undefined, body.text);
       const context = await withPointShots(runs.rt?.points, body.text, body.context, runs.rt?.log);
       const run = runs.steer(body.run_id, body.text, context);
       return run ? json(res, 200, { run_id: run.id, thread_id: run.threadId }) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/stop") {
       runs.lines.summary.drop(); // stopped work says nothing more
-      const run = runs.stop(body.run_id);
-      return run ? json(res, 200, { run_id: run.id, stopped: true }) : json(res, 404, { error: "no such run" });
+      const r = await stopAndWait(runs, body.run_id);
+      return r ? json(res, 200, r) : json(res, 404, { error: "no such run" });
     }
     if (url.pathname === "/agent/early") {
-      if (body.drop) { await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
+      if (body.drop) { runs.gateAhead?.drop(body.take); await runs.early.undo(body.take, "the take was dropped"); return json(res, 200, { app: null }); }
       // A partial that is the computer's own spoken feedback ("好的，正在打开相册") never starts an early action. A take
       // that already started one is always passed on, so its later text can still settle or undo it.
+      noteTake(runs, body); // when the take's sound began, for the echo filter of its final text (echo-late.js)
       if (typeof body.text === "string" && !runs.early.takes?.has(String(body.take ?? "")) && isEcho(body.text, runs.voicedLately(), runs.active?.said ?? [])) return json(res, 200, { app: null, echo: true });
       if (typeof body.text === "string" && body.text.trim()) runs.lines.heard(); // the user is speaking: the spoken summary waits (summary.js)
+      if (typeof body.text === "string") runs.gateAhead?.heard(body.take, body.text); // the live gate judges ahead (gate-ahead.js)
       const done = typeof body.text === "string" ? await runs.early.heard(body.take, body.text) : null;
       return json(res, 200, { app: done?.app ?? null });
     }
     if (url.pathname === "/agent/intent") {
       if (typeof body.text !== "string") throw new Error("text is required");
+      // Mid-take text (exit words alone are sent after a short quiet, PR #228): no take ended, nothing is logged or held.
+      if (body.probe === true) { const exit = exitCommand(body.text); return json(res, 200, exit ? { instruction: false, by: "probe", exit } : { instruction: true, by: "probe" }); }
       runs.lines.heard(); // a take just ended and may start a run: the summary of the work before it waits
       const vocabulary = withBuiltinNames(Array.isArray(body.vocabulary) ? body.vocabulary.filter((w) => typeof w === "string") : []); // names.js
       // Spoken feedback's echo and its voice commands are answered without a model (voicecmd.js).
@@ -120,17 +148,20 @@ export async function agentRoute(req, res, url, runs) {
       const spoken = [...(Array.isArray(body.spoken) ? body.spoken.filter((w) => typeof w === "string").slice(-6) : []), ...runs.voicedLately(ECHO_MS)];
       const said = runs.active?.said ?? [];
       // Its own voice mixed into the user's words is cut out first; the apps send the returned text (voicecmd.js stripEcho).
+      // A short take begun well after its own voice ended, from an app that sends no voice_quiet_ms (echo-late.js).
+      if (spoken.length && keepLateReply(runs, body, Array.isArray(body.spoken) ? body.spoken.filter((w) => typeof w === "string") : [], ECHO_MS)) spoken.length = 0;
       const text = spoken.length ? stripEcho(body.text, spoken, said) : body.text;
-      if (!text.trim()) { runs.rt.log?.("agent intent ignored by echo"); return json(res, 200, { instruction: false, reason: "the computer's own voice", by: "echo" }); }
+      // Nothing of the user's left, or only a few stray characters of its voice ("好的文。", intent-local.js echoResidue).
+      if (!text.trim() || echoResidue(body.text, text)) { runs.rt.log?.(`agent intent ignored by echo${text.trim() ? " (a residue of its own voice)" : ""}`); return json(res, 200, { instruction: false, reason: "the computer's own voice", by: "echo" }); }
       if (text !== body.text.trim()) runs.rt.log?.(`agent intent cut its own voice out of the take (${body.text.length} -> ${text.length} chars)`);
       const pre = preVerdict(text, { spoken: spoken.length ? spoken : null, said });
       if (pre?.voice_feedback === false) runs.lines.summary.drop(); // "别说了": what was waiting is not said
-      if (pre) { runs.rt.log?.(`agent intent ignored by ${pre.by}`); return json(res, 200, pre); }
+      if (pre) { runs.rt.log?.(`agent intent ignored by ${pre.by}${pre.exit ? ` (exit ${pre.exit})` : ""}`); return json(res, 200, pre); }
       const cut = text !== body.text.trim() ? { text } : {};
       if (body.commands_only === true) return json(res, 200, { instruction: true, reason: "not a voice command", by: "command", ...cut });
       // Push-to-talk (ptt): meant for the agent; the rewrite runs only when the take may hold a misheard word (rewrite-need.js).
       if (body.ptt === true && body.rewrite === true && !needsRewrite(text, vocabulary)) { runs.rt.log?.("agent intent instruction by ptt 0ms"); return json(res, 200, { instruction: true, reason: "push-to-talk, nothing to correct", by: "ptt", text: text.trim() }); }
-      const verdict = await runs.intent(text, { rewrite: body.rewrite === true, vocabulary });
+      const verdict = await runs.intent(text, { rewrite: body.rewrite === true, vocabulary, ptt: body.ptt === true });
       return json(res, 200, verdict?.instruction && !verdict.text ? { ...verdict, ...cut } : verdict);
     }
     if (url.pathname === "/agent/decider") {
@@ -176,4 +207,9 @@ function events(req, res, url, runs) {
   const offVoice = runs.listenVoice?.((ev) => { if (!only || ev.run_id === only) res.write(`data: ${JSON.stringify(ev)}\n\n`); }, raw == null || raw === "");
   const beat = setInterval(() => res.write(": ping\n\n"), 15000);
   req.on("close", () => { clearInterval(beat); off(); offVoice?.(); });
+}
+
+// One onboarding first-task event to the usage log, which keeps it only while the log is on (usage.js event()).
+function onboarding(runs, name, run = null) {
+  try { runs.rt?.usage?.event(onboardingRecord({ name, run })); } catch { /* never fails the request */ }
 }

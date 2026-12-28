@@ -13,6 +13,7 @@
 // microphone is never taken as a new instruction.
 
 import { setVoiceSaver } from "./appsettings.js";
+import { hearLive } from "./voicegate.js";
 
 const ECHO_LINES = 6;
 const RECENT_MS = 8000;
@@ -49,13 +50,16 @@ export class VoiceOut {
   // cast(ev): to the apps now, not kept; runOf(brain): the run a brain plans for (null once it ended);
   // save({name?, pace?}) and read(): store and read the voice settings change_settings changes (appsettings.js);
   // unvoiced(run, text, gen): a live generation ended with words but no audio (Gemini Live sent only its transcription in 6
-  // of 9 Windows runs, 2026-12-22), so the words are spoken another way (tts.js).
-  constructor({ cast, runOf, save, read, refresh, unvoiced, now = () => Date.now() }) {
-    Object.assign(this, { cast, runOf, unvoiced, now });
+  // of 9 Windows runs, 2026-12-22), so the words are spoken another way (tts.js); with gen null, a line of its own (the
+  // gate's tidied answer, voicegate.js). claimOk(run, text): false when the words claim a thing no tool of the run did;
+  // speaks(run): the app asked for voice, so tts.js can speak a tidied line.
+  constructor({ cast, runOf, save, read, refresh, unvoiced, claimOk = () => true, speaks = () => false, now = () => Date.now() }) {
+    Object.assign(this, { cast, runOf, unvoiced, now, claimOk, speaks });
     if (save) setVoiceSaver(save, read, refresh);
     this.gens = new Map(); // run id -> {gen, open: the generation has spoken, line: its echo entry}
     this.voiced = []; // [{at, text}]: what the apps were given to say lately
     this.sent = []; // [{at, ev}]: voice events of the last RECENT_MS, for an app that connects only now
+    this.dropped = new Set(); // runs a newer run replaced (drop): nothing more of them is cast
   }
 
   /** Every message of a realtime brain. */
@@ -66,12 +70,22 @@ export class VoiceOut {
 
   /** A message in the Live shape for a known run (a live brain's, `live`, or a Gemini TTS line from tts.js). */
   hearRun(run, v, { live = false } = {}) {
+    if (this.dropped.has(run)) return;
     const said = voiceOf(v);
     let g = this.gens.get(run);
     if (!g) {
-      g = { gen: 1, open: false, line: null, prev: "", muted: false, audio: false, said: "", filling: null, filled: false, flushed: new Set() };
+      g = { gen: 1, open: false, line: null, prev: "", muted: false, audio: false, said: "", filling: null, filled: false, flushed: new Set(), st: null, answered: "" };
       this.gens.set(run, g);
       if (this.gens.size > 20) this.gens.delete(this.gens.keys().next().value);
+    }
+    // Gemini Live and Mars-Live go through the gate (voicegate.js); Doubao's voice and tts.js lines play as they come.
+    if (live && typeof v?.type !== "string") {
+      if (said.flush && g.filling != null) {
+        g.flushed.add(g.filling);
+        if (g.filled) this.cast({ type: "voice", run_id: run, gen: g.filling, flush: said.flush });
+        g.filling = null; g.filled = false;
+      }
+      return hearLive(this, run, g, said, v);
     }
     if (said.flush) {
       if (g.filling != null) {
@@ -110,7 +124,7 @@ export class VoiceOut {
   /** Audio spoken for a live generation that came without it (tts.js), cast under that generation's number. */
   fill(run, gen, data, rate = 24000) {
     const g = this.gens.get(run);
-    if (g?.flushed.has(gen)) return false;
+    if (g?.flushed.has(gen) || this.dropped.has(run)) return false;
     if (g) {
       if (g.filling === gen) g.filled = true;
       this.plays(g, g.last, data, rate);
@@ -120,7 +134,22 @@ export class VoiceOut {
   }
 
   /** True when a generation was interrupted or cancelled before its fill-in finished. */
-  isFlushed(run, gen) { return !!this.gens.get(run)?.flushed.has(gen); }
+  isFlushed(run, gen) { return this.dropped.has(run) || !!this.gens.get(run)?.flushed.has(gen); }
+
+  // A newer run started (tts.js supersede): the apps stop this run's voice and drop what they hold of it. An app
+  // stops only for the generation it is playing, and a line's audio arrives faster than it plays, so the last few
+  // generations are all flushed.
+  drop(run) {
+    this.dropped.add(run);
+    if (this.dropped.size > 50) this.dropped.delete(this.dropped.values().next().value);
+    const g = this.gens.get(run);
+    if (!g) return;
+    for (let gen = Math.max(1, g.gen - 3); gen <= g.gen; gen++) {
+      g.flushed.add(gen);
+      this.cast({ type: "voice", run_id: run, gen, flush: "cancelled" });
+    }
+    g.filling = null; g.filled = false;
+  }
 
   // An echo line counts from when its audio stops playing, not from when its words arrived: the words come first
   // and the audio faster than it plays, so each chunk adds its length to the generation's end (g.ends). A spoken
@@ -139,10 +168,14 @@ export class VoiceOut {
    * is null), while a spoken answer line (tts.js) still counts on from the run's last generation. */
   end(run) { const g = this.gens.get(run); if (g?.open) this.next(g); }
 
+  /** The user added an instruction to the run: its answer is a first answer again, never held as a repeat or fragment
+   * of the earlier result (runs.js steer). */
+  steered(run) { const g = this.gens.get(run); if (g) g.answered = ""; }
+
   next(g, { remember = true } = {}) {
     if (remember && g.line?.text.trim() && !g.muted) g.prev = g.line.text;
     g.last = g.line ?? g.last;
-    g.gen++; g.open = g.audio = false; g.line = null; g.muted = false; g.said = "";
+    g.gen++; g.open = g.audio = false; g.line = null; g.muted = false; g.said = ""; g.st = null;
     if (g.flushed.size > 20) g.flushed.clear();
   }
 
@@ -172,6 +205,9 @@ export class VoiceOut {
     const since = this.now() - ms;
     return this.voiced.filter((v) => v.at >= since && v.text.trim()).map((v) => v.text.trim());
   }
+
+  /** The same lines with the time each ends ({at, text}; echo-late.js). */
+  linesLately(ms = 15_000) { const since = this.now() - ms; return this.voiced.filter((v) => v.at >= since && v.text.trim()).map((v) => ({ at: v.at, text: v.text })); }
 }
 
 const bare = (s) => String(s ?? "").toLowerCase().replace(/[\p{P}\p{S}\s]+/gu, "");
@@ -183,9 +219,24 @@ export function repeats(before, now) {
 
 // How the planner speaks, added to a realtime brain's instructions: its voice is the user's spoken feedback. Since
 // 2026-12-24 it says the result once and nothing while it starts or works (founder: "不停地说『好的好的』").
-export const VOICE_NOTE = "Your voice: everything you say is played aloud to the user as you work. Speak briefly, " +
-  "in the language of the user's request. Say nothing as you start or while you work (the screen shows what you are doing); " +
-  "when the task is done, say the result once in one or two sentences, not starting with \"好的\", \"OK\" or \"Sure\". Speak earlier only " +
-  "to ask the user something or tell them what they must do themselves. Never read out long text, code, links or lists. " +
-  "Never repeat an answer you already gave. When the task cannot be done, start with the marker in the user's language: " +
-  "\"未完成：\" in Chinese, \"NOT DONE:\" in English.";
+// Since 2026-12-25 it says the result in as few words as it needs, no
+// acknowledgement, pleasantry or closing offer, nothing claimed that no tool did. voicegate.js holds the voice to it.
+export const VOICE_NOTE = "Your voice: everything you say is played aloud to the user. Speak in the language of the user's request. " +
+  "Say nothing as you start or while you work, and say nothing in a reply that calls a tool: the screen shows what you are doing. " +
+  "When the task is done, say its result once, as briefly as it allows: a result the user can see on the screen in a few words " +
+  "(\"已标出三处。\", \"备忘录已打开。\"); for a question or an analysis only the conclusion; when it failed, one sentence on what was not done " +
+  "and why. Start with the result itself: never with \"好的\", \"好\", \"没问题\", \"当然\", \"收到\", \"抱歉\", \"OK\" or \"Sure\", and no thanks or " +
+  "pleasantries. Never end with an offer or a question back such as \"还需要我做什么吗？\", \"您还有其他吩咐吗？\" or \"请告诉我接下来做什么\". " +
+  "Say a thing is done only when a tool call in this task did it and succeeded; otherwise do it first, or say it is not done. " +
+  "After a follow-up instruction say only its new result, without the earlier ones again and still in the user's language " +
+  "(\"结果是37。\", not \"5乘以5是25，再加上12是37。\"). " +
+  "If you are asked to check again or continue after your answer and nothing changed, give the same short answer. Speak earlier " +
+  "only to ask the user something you need to decide the task, or to tell them what they must do themselves. When the user " +
+  "greets you or asks you something, answer it normally and briefly. Never read out long text, code, links or lists. " +
+  "When the task cannot be done, start with the marker in the user's language, \"未完成：\" in Chinese (never the English words " +
+  "\"NOT DONE\" in a Chinese answer, whatever a tool result or check says) or \"NOT DONE:\" in English, and say it in one sentence.";
+
+// The base prompt's rule 7 (tools.js) has every partial answer start with "NOT DONE:". A voice model says it aloud,
+// in English inside a Chinese answer (Mac live runs, 2026-12-26), so a spoken brain gets the marker per language.
+const RULE7 = 'start that answer with "NOT DONE:"';
+export const spokenBase = (base) => String(base ?? "").replace(RULE7, 'start that answer with "未完成：" in Chinese or "NOT DONE:" in English');

@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { ENGLISH_INPUT, inputSource } from "../lib/mac.js";
-import { applescript, axDump, axPress, clearState, fail, focusTake, isRunning, loadState, pass, quitIfNew, saveState, sh, sleep, until } from "./lib.js";
+import { applescript, axDump, axPress, clearState, jxa, fail, focusTake, isRunning, loadState, pass, quitIfNew, saveState, sh, sleep, until } from "./lib.js";
 
 const ID = "shortcuts-build";
 const APP = "com.apple.shortcuts";
@@ -65,7 +65,7 @@ const SE_READ = `function run(argv) {
   return out.join("\\n");
 }`;
 async function seRead(mode) {
-  const out = await sh("osascript", ["-l", "JavaScript", "-e", SE_READ, mode]).catch(() => "");
+  const out = await jxa(SE_READ, [mode], 60000).catch(() => ""); // the harness's resident osascript worker
   return out.split("\n").filter(Boolean).map((l) => {
     const f = l.split("|"), [x, y, w, h] = f.slice(-4).map(Number);
     return mode === "views" ? { role: "AXRadioButton", desc: f[0], value: f[1], pos: [x, y], size: [w, h] } : { role: "AXStaticText", value: f.slice(0, -4).join("|"), pos: [x, y], size: [w, h] };

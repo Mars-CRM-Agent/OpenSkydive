@@ -13,7 +13,9 @@
 //     that asks for one goes through the run as usual;
 //   - a later partial that no longer names the app (and no longer contains the words that named it) undoes it;
 //   - undo closes only an app this opened whose window the user has not touched since (its accessibility text
-//     is unchanged), the way its close button does; it never kills a process.
+//     is unchanged), the way its close button does; it never kills a process. A correction heard while the app
+//     was opening or within FRESH_MS after its window came up undoes it without that check: the window is still
+//     drawing (Paint on Windows changes its text for a second after launch), and the user is still speaking.
 import { openApp } from "./tools.js";
 import { darwinApps } from "./early-apps.js";
 
@@ -25,20 +27,21 @@ const STOP = /[，,。.;；！!？?、\n]|然后|再|并且|\b(?:and|then)\b/i;
 const TAIL = /\s*(?:app|应用|软件|程序|一下|吧|呀|啊)$/i;
 const RECENT_MS = 60_000;
 const STABLE_MS = 600;
+const FRESH_MS = 3000;
 // Command lines are never opened from a partial: a misheard word ("term", "terminal") must not start a shell.
 const CONSOLE = /^(?:terminal|iterm2?|warp|ghostty|alacritty|kitty|hyper|console|cmd|cmd\.exe|powershell|pwsh|wt|windows ?terminal|windowsterminal|命令提示符|命令行|终端)$/i;
 
 // Chinese and spoken names of common apps per platform; other names must match an installed app exactly.
-const ALIASES = {
+export const ALIASES = {
   darwin: {
     相册: "Photos", 照片: "Photos", 图片: "Photos", 备忘录: "Notes", 笔记: "Notes", 计算器: "Calculator", 日历: "Calendar",
     提醒事项: "Reminders", 提醒: "Reminders", 邮件: "Mail", 地图: "Maps", 音乐: "Music", 访达: "Finder", 终端: "Terminal",
-    系统设置: "System Settings", 设置: "System Settings", 浏览器: "Safari", 微信: "WeChat", 文本编辑: "TextEdit", 预览: "Preview",
+    系统设置: "System Settings", 设置: "System Settings", 浏览器: "Safari", 谷歌浏览器: "Google Chrome", 微信: "WeChat", 文本编辑: "TextEdit", 预览: "Preview",
     通讯录: "Contacts", 信息: "Messages", 短信: "Messages", 天气: "Weather", 时钟: "Clock", 剪映: "VideoFusion-macOS",
   },
   win32: {
     相册: "Photos", 照片: "Photos", 图片: "Photos", 记事本: "Notepad", 计算器: "Calculator", 画图: "mspaint", 日历: "Calendar",
-    邮件: "Mail", 地图: "Maps", 浏览器: "msedge", 文件资源管理器: "explorer", 资源管理器: "explorer", 设置: "ms-settings:",
+    邮件: "Mail", 地图: "Maps", 浏览器: "msedge", 谷歌浏览器: "chrome", 文件资源管理器: "explorer", 资源管理器: "explorer", 设置: "ms-settings:",
     微信: "WeChat", 终端: "Terminal", 剪映: "JianyingPro",
   },
 };
@@ -76,6 +79,15 @@ export function isConsole(app) {
   return CONSOLE.test(String(app ?? "").trim().replace(/\.app$/i, ""));
 }
 
+// Only after a tool succeeded can an exact app name outside the alias table confirm an open-only request.
+export function matchesOpened(text, opened) {
+  const intent = lastIntent(text).trim();
+  if (!opened?.size || !VERB.test(intent)) return false;
+  const name = intent.replace(VERB, "").replace(/[。.!！]+$/, "").trim().toLowerCase();
+  const app = opened.get(name) ?? opened.get(name.replace(TAIL, "").trim());
+  return !!app && !isConsole(app);
+}
+
 /** The take says more than its lead clause opening `said` ("打开微信，给张三发消息"; not "打开微信吧" or "open Calculator"). */
 export function beyondLead(text, said = "") {
   let rest = lastIntent(text).trim().replace(VERB, "");
@@ -91,8 +103,8 @@ function stillSays(text, said) {
 
 export class EarlyActions {
   /** `rt`: the runtime (run, engine, log); `os`, `installed`, `launch` and `now` for tests. */
-  constructor(rt, { os = process.platform, installed = os === "darwin" ? darwinApps() : () => null, launch = openApp, now = Date.now, stableMs = STABLE_MS, timers = globalThis } = {}) {
-    Object.assign(this, { rt, os, installed, launch, now, stableMs, timers });
+  constructor(rt, { os = process.platform, installed = os === "darwin" ? darwinApps() : () => null, launch = openApp, now = Date.now, stableMs = STABLE_MS, freshMs = FRESH_MS, timers = globalThis } = {}) {
+    Object.assign(this, { rt, os, installed, launch, now, stableMs, freshMs, timers });
     this.takes = new Map(); // take id -> { app, said, launched, at, opening, seen }
     this.pending = new Map(); // take id -> a lead waiting to hold for stableMs { app, done, cancel }
   }
@@ -101,6 +113,7 @@ export class EarlyActions {
   async heard(take, text) {
     const key = String(take ?? "");
     if (!key) return null;
+    this.rt.apps?.list().catch(() => null); // the app list is fresh when the take ends (direct.js)
     const lead = leadApp(text, this.os, this.installed);
     const had = this.takes.get(key);
     if (had && had.app === lead?.app) return { app: had.app };
@@ -146,6 +159,7 @@ export class EarlyActions {
         // Windows starts a background app on its first read; the text read is what an untouched window shows (undo).
         action.seen = await x?.ax?.(action.app).catch(() => null);
       }, { reset: false, app: action.app, label: `OpenSkydive early open_app ${action.app}` });
+      action.openedAt = this.now();
       this.rt.log?.(`voice early: opened ${action.app}${action.launched ? "" : " (already running)"} in ${this.now() - t0} ms from "${action.text.slice(0, 40)}"`);
     } catch (e) {
       action.failed = true;
@@ -167,9 +181,11 @@ export class EarlyActions {
     const a = this.takes.get(String(take ?? ""));
     if (!a) return;
     this.takes.delete(String(take));
+    const asked = this.now();
     await a.opening;
     if (a.failed || !a.launched) { this.rt.log?.(`voice early: kept ${a.app} (${why}; it was already running)`); return; }
-    if (await this.touched(a)) { this.rt.log?.(`voice early: kept ${a.app} (${why}; its window changed since it opened)`); return; }
+    const fresh = asked - (a.openedAt ?? asked) <= this.freshMs; // heard while opening (negative) or just after
+    if (!fresh && await this.touched(a)) { this.rt.log?.(`voice early: kept ${a.app} (${why}; its window changed since it opened)`); return; }
     try {
       await this.rt.run(() => this.rt.engine.plan({ app: a.app, steps: [{ quit: true }], state: "none" }), { reset: false, app: a.app, label: `OpenSkydive early undo ${a.app}` });
       this.rt.log?.(`voice early: quit ${a.app} again (${why})`);

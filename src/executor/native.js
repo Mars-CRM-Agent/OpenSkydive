@@ -8,7 +8,7 @@ import { canvasClick, clickNote, keyAfterFrontClick } from "./canvas-click.js";
 import { drawFrontWin, raiseWin } from "./pen-win.js";
 import { CdpBridge } from "./cdp.js";
 import { AppNames } from "./native/apps.js";
-import { scaleDown } from "./native/scale.js";
+import { scaleDown, scaleBoxes } from "./native/scale.js";
 import { Quits } from "./native/quits.js";
 import { replaceStale } from "./native/fresh.js";
 import { Bindings, bindScope } from "./native/bind.js";
@@ -25,16 +25,17 @@ export class NativeExecutor {
   constructor({ socket = DEFAULT_SOCKET, nativeApp, timeoutMs = 30000, launchWaitMs = 15000 } = {}, log = () => {}, deps = {}) {
     this.log = log;
     this.timeoutMs = timeoutMs;
-    this.canDraw = deps.draw ?? platform.draw;
-    this.pen = deps.pen ?? (platform.name === "win32" ? drawFrontWin : drawFront);
-    this.canvasClick = deps.canvasClick !== undefined ? deps.canvasClick : (platform.name === "darwin" ? canvasClick : null); // canvas-click.js
+    const os = deps.platform ?? platform; // tests take the other system's path
+    this.canDraw = deps.draw ?? os.draw;
+    this.pen = deps.pen ?? (os.name === "win32" ? drawFrontWin : drawFront);
+    this.canvasClick = deps.canvasClick !== undefined ? deps.canvasClick : (os.name === "darwin" ? canvasClick : null); // canvas-click.js
     // Windows: open_app front: true raises the running app's window (macOS activates the app itself).
-    if (platform.name === "win32" || deps.raiseWin) this.raise = async (app) => (deps.raiseWin ?? raiseWin)((await this.op("window", { app }, 15000)).windowId);
+    if (os.name === "win32" || deps.raiseWin) this.raise = async (app) => (deps.raiseWin ?? raiseWin)((await this.op("window", { app }, 15000)).windowId);
     this.sizes = new Map(); this.blanks = new Map(); // app -> size of the last frame; whether it was blank
     this.scales = new Map(); // app -> frame scale (DPI / 96), for CDP CSS pixel mapping
     this.windows = new Map(); // app -> window of the last frame captured ({x, y, width, height, id})
     this.bindings = new Bindings(); // app -> the window its ops go to (native/bind.js)
-    this.cdp = deps.cdp !== undefined ? deps.cdp : (platform.name === "win32" ? new CdpBridge(log, { identify: (app) => this.op("pid", { app }, 1000) }) : null);
+    this.cdp = deps.cdp !== undefined ? deps.cdp : (os.name === "win32" ? new CdpBridge(log, { identify: (app) => this.op("pid", { app }, 1000) }) : null);
     this.names = deps.names ?? new AppNames();
     this.dumps = new Map(); this.captureIds = new Map(); // app -> last AX dump; last capture_id
     this.supportsTokens = true;
@@ -43,10 +44,10 @@ export class NativeExecutor {
     this.concurrent = deps.concurrent ?? true;
     this.pids = new Map(); // app name -> {key, at}
     // Both helpers quit an app (the Windows one closes its windows with WM_CLOSE).
-    this.canQuit = deps.canQuit ?? true; this.quitEscape = deps.quitEscape ?? platform.name !== "win32"; // Escape retry: macOS only (quit.js)
+    this.canQuit = deps.canQuit ?? true; this.quitEscape = deps.quitEscape ?? os.name !== "win32"; // Escape retry: macOS only (quit.js)
     this.quits = deps.quits ?? new Quits();
     this.found = new Map(); this.lastActions = new Map(); // app -> Start menu id; last ActionResult
-    this.findApp = deps.findApp ?? platform.findApp ?? null;
+    this.findApp = deps.findApp ?? os.findApp ?? null;
     this.client = deps.client ?? new NativeClient({
       path: socket, log, launchWaitMs,
       hint: () => launchHint(deps.host?.()), onLaunch: noteHelper, // #224: why a launch failed, for the error and /health
@@ -73,8 +74,8 @@ export class NativeExecutor {
       if (name && ACTIONS.has(op)) this.lastActions.set(name, fromHelperReply(op, r));
       return r;
     } catch (e) {
-      // Windows: an app named as people say it ("剪映") is found in the Start menu, then asked again.
-      if (this.findApp && name && !NO_LAUNCH.has(op) && /no running app or program named/.test(e.message)) return this.startMenu(op, args, name, timeoutMs, e);
+      // Windows: an app named as people say it ("剪映") or a headless helper exe ("codex.exe" -> MSIX AUMID) is found in the Start menu, then asked again.
+      if (this.findApp && name && !NO_LAUNCH.has(op) && /no running app or program named|no window for/i.test(e.message)) return this.startMenu(op, args, name, timeoutMs, e);
       if (!(e instanceof ConnectionLost) || !READS.has(op)) throw e;
       this.log(`native: ${op} lost its connection; retrying once`);
       return call(args);
@@ -131,7 +132,7 @@ export class NativeExecutor {
 
   // One frame plus its on-device OCR (Apple Vision): {png, width, height, window, text: [{text, x, y,
   // width, height, confidence}]} in the frame's pixels, which coordinate input then takes.
-  async screenText(app) { return this.capture(app, true); }
+  async screenText(app, { maxWidth } = {}) { return this.capture(app, true, maxWidth); }
 
   async capture(app, ocr = false, maxWidth, format, quality) {
     const r = await this.op("frame", { app, ...(ocr && { ocr }), ...(maxWidth && { max_width: maxWidth }), ...(format && { format }), ...(quality != null && { quality }) });
@@ -140,6 +141,7 @@ export class NativeExecutor {
     if (maxWidth && r.width > maxWidth) {
       png = await this.scaleDown(png, maxWidth);
       r.height = Math.round((r.height * maxWidth) / r.width);
+      r.text &&= scaleBoxes(r.text, maxWidth / r.width);
       r.width = maxWidth;
     }
     this.blanks.set(app, r.blank === true); // the window showed nothing below its title bar (docs/windows-executor.md)

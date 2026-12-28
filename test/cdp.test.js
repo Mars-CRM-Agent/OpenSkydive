@@ -5,6 +5,8 @@ import { createHash } from "node:crypto";
 import { CdpBridge, isHighRiskApp, parseKeySpec, parseEnvPorts } from "../src/executor/cdp.js";
 import { assertLoopback } from "../src/executor/cdp-ws.js";
 import { NativeExecutor } from "../src/executor/native.js";
+import { win32Platform } from "../src/platform/win32.js";
+import { fakeHelper, socketPath } from "./native-fake.js";
 
 // Minimal local mock CDP server (HTTP /json/list + RFC 6455 WS echo/recorder) on 127.0.0.1:0.
 function startMockCdp(dpr = 2) {
@@ -178,4 +180,24 @@ test("browser, Electron and WebView2 inputs retain discovery, and explicit ports
   assert.equal(await cdp.resolvePort("notepad"), 9224);
   assert.deepEqual(probes, apps);
   assert.deepEqual(identities, apps);
+});
+
+test("on Windows every input asks the helper which process is the target before it acts", async () => {
+  const path = socketPath();
+  const h = await fakeHelper(path, { pid: () => ({ pid: 7, image: "explorer.exe" }) });
+  const x = new NativeExecutor({ socket: path, timeoutMs: 2000 }, () => {}, { verify: null, platform: win32Platform({ env: {}, home: "C:\\Users\\u", user: "u" }) });
+  let probes = 0;
+  x.cdp.probePort = async () => { probes++; return null; }; // no PowerShell, no debugging port
+  try {
+    await x.click("explorer", [1, 2]);
+    await x.type("explorer", "a");
+    await x.key("explorer", "Return");
+    await x.drag("explorer", [1, 2], [3, 4]);
+    await x.scroll("explorer", [1, 2], "down", 1);
+    assert.deepEqual(h.ops(), ["click", "type", "key", "drag", "scroll"].flatMap((op) => ["pid", op]));
+    assert.equal(probes, 1, "the port is probed once for one process");
+  } finally {
+    await x.close();
+    await h.close();
+  }
 });

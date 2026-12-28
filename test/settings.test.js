@@ -90,3 +90,10 @@ test("providers saved to config.json without a restart reach the planner; hosted
   agentSettings(rt);
   assert.equal(rt.cfg.provider.name, "kilo", "a file without providers does not reset them to the built-in default");
 });
+
+test("an earlier answer about the screen is not given to the next question about it", () => {
+  const past = ["我现在屏幕上是什么？", "桌面上有哪些窗口", "What's on my screen?"].map((instruction) => ({ instruction, answer: "Tavlo and Blanket", ok: true, state: "done" }));
+  assert.ok(!systemPrompt({}, past, "现在屏幕上是什么？").includes("Tavlo"));
+  const kept = systemPrompt({}, ["打开备忘录写今天的计划", "what is the capital of France", "屏幕调亮一点"].map((instruction) => ({ instruction, answer: "Kept 42", ok: true, state: "done" })), "继续");
+  assert.equal(kept.split("Kept 42").length, 4);
+});

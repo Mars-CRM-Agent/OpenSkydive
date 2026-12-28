@@ -40,24 +40,29 @@ public sealed partial class HudWindow
                 window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, FocusInputNow);
             return;
         }
-        if (!visible || Model.IsBusy || !string.IsNullOrEmpty(Model.Text)) return;
+        if (!visible || Model.IsBusy || Model.Consent is not null || !string.IsNullOrEmpty(Model.Text)) return;
         // The new foreground window is known only after this event: decide once the activation has settled.
-        window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => DecideClickAway());
+    }
+
+    /// <summary>Closes the bar when the foreground left it for another window, unless that is the shell settling.</summary>
+    void DecideClickAway()
+    {
+        if (!visible || Model.IsBusy || Model.Consent is not null || !string.IsNullOrEmpty(Model.Text)) return;
+        var fg = HudWin32.GetForegroundWindow();
+        if (fg == hwnd) return;
+        // A press on our own window (the result card) is decided once the button is up (HudWindow.ClickAway.cs).
+        if (DeferWhilePressed(fg)) return;
+        var cls = RootClass(fg);
+        if (IsShellBounce(DateTime.UtcNow - shownAt, cls, shellReclaims))
         {
-            if (!visible || Model.IsBusy || !string.IsNullOrEmpty(Model.Text)) return;
-            var fg = HudWin32.GetForegroundWindow();
-            if (fg == hwnd) return;
-            var cls = RootClass(fg);
-            if (IsShellBounce(DateTime.UtcNow - shownAt, cls, shellReclaims))
-            {
-                shellReclaims++;
-                LiquidGlass.Trace($"deactivate: shell bounce to {cls}, keep the bar ({shellReclaims})");
-                TakeKeyboard();
-                return;
-            }
-            LiquidGlass.Trace($"deactivate: to {cls}, close");
-            Hide();
-        });
+            shellReclaims++;
+            LiquidGlass.Trace($"deactivate: shell bounce to {cls}, keep the bar ({shellReclaims})");
+            TakeKeyboard();
+            return;
+        }
+        LiquidGlass.Trace($"deactivate: to {cls}, close");
+        Hide();
     }
 
     /// <summary>

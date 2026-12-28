@@ -632,6 +632,7 @@
 "Open Settings > Account" = "打开“设置 › 账户”";
 "Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model." = "你的账户目前没有有效套餐，托管模型已停用。请在“设置 › 账户”中选择套餐，或在“设置 › 模型”中添加模型。";
 "No agent is connected to the command bar. Connect one over MCP (for Claude Code: openskydive claude), or switch to Auto or Built-in planner in the Agent menu." = "没有智能体连接到命令栏。请通过 MCP 接入命令栏决策器（Claude Code 运行 openskydive claude），或在“智能体”菜单中切换为“自动”或“内置规划器”。";
+"The hosted model is off and the local model is not running. Pick a Mars model in the Agent menu." = "托管模型已关闭，本地模型也没有启动。请在“智能体”菜单中选一个 Mars 模型。";
 
 /* Settings > Model > Live video (LiveVideo.swift) */
 "Live video" = "实时视频";
@@ -655,7 +656,7 @@
 "Hosted model ready (Mars-2.0 Flare)" = "开箱即用托管模型（Mars-2.0 Flare）";
 "Works out of the box across Mac apps without setting up Claude Code, Codex or API keys." = "无需接入 Claude Code、Codex 或手动填密钥，装好就能操作 Mac 应用。";
 "Mars Voice included" = "内置 Mars Voice 云端语音";
-"Real-time Chinese & English speech recognition (0.08 credits/sec only while listening)." = "中英双语实时识别，仅在收音时按秒计费（0.08 积分/秒），说完即停。";
+"Real-time speech recognition, billed only while listening: about 0.012 credits/sec in Chinese and English, about 0.08 in Japanese, Korean and Thai." = "实时语音识别，仅在收音时按秒计费：中英文约 0.012 积分/秒，日韩泰语约 0.08 积分/秒。";
 "Checking account status…" = "正在检查登录状态…";
 "Signed in" = "已登录";
 "Free trial: %lld of %lld credits left" = "免费试用：剩余 %1$lld / %2$lld 积分";
@@ -667,14 +668,9 @@
 "Not signed in yet" = "尚未登录";
 "Try your first voice task" = "用语音完成第一个任务";
 "Click the mic button below — or press %@ anywhere — speak one sentence, and watch OpenSkydive do it." = "点下方麦克风按钮（或在任意界面按 %@）说一句话，看 OpenSkydive 替你完成。";
-"Examples that work on any Mac — speak one or click Try:" = "推荐示范指令（开口说一句，或点右侧“试跑”）：";
 "Open Calculator and compute 128 times 36" = "打开计算器，算一下 128 乘以 36";
 "macOS Calculator" = "macOS 计算器";
-"Open Notes and type Hello OpenSkydive" = "打开备忘录，写一句你好 OpenSkydive";
-"macOS Notes" = "macOS 备忘录";
-"Open System Settings and check the current system version" = "打开系统设置，查看当前系统版本";
-"macOS System Settings" = "macOS 系统设置";
-"Mars Voice bills 0.08 credits/sec only while listening. Listening stops automatically when you finish or after 12 s of silence." = "Mars Voice 仅在收音时按秒计费（0.08 积分/秒）。说完会自动发送，12 秒无声也会自动停止，不会空跑。";
+"Mars Voice bills only while listening: about 0.012 credits/sec in Chinese and English, about 0.08 in Japanese, Korean and Thai. Listening stops automatically when you finish or after 12 s of silence." = "Mars Voice 仅在收音时按秒计费：中英文约 0.012 积分/秒，日韩泰语约 0.08 积分/秒。说完会自动发送，12 秒无声也会自动停止，不会空跑。";
 "Try" = "试跑";
 "Click to speak" = "点击开始说话";
 "Stop & send" = "停止并发送";
@@ -853,6 +849,16 @@
 "Unreachable" = "无法连接";
 "The OpenSkydive service did not answer." = "OpenSkydive 服务没有响应。";
 "This relay does not list %@. It lists: %@" = "该中转站没有列出 %1$@。它列出的是：%2$@";
+"The API key was refused. Check the key, and that it may use this model." = "API Key 被拒绝。请检查 Key 是否正确、是否有这个模型的权限。";
+"The server does not know this model name. Check the model name." = "服务器不认识这个模型名。请核对“模型”一栏。";
+"There is no model API at this address. Check the base URL (the OpenAI format usually ends in /v1)." = "这个地址上没有模型接口。请检查接口地址（OpenAI 格式一般以 /v1 结尾）。";
+"The quota or balance is used up. Top up with the provider, or use another key." = "额度或余额已用完。请到服务商处充值，或换一个 Key。";
+"The server is rate limiting. Wait a minute and test again." = "服务器限流了。请等一分钟再测试。";
+"The server did not answer in time. Check the network or proxy, then test again." = "服务器超时未回应。请检查网络或代理后再测试。";
+"Nothing answers at this address on this computer. Start the model server first." = "本机这个地址没有服务在运行。请先启动模型服务。";
+"Cannot reach the server. Check the base URL, the network or the proxy." = "连不上服务器。请检查接口地址、网络或代理。";
+"The server had an error of its own. Try again later, or ask its operator." = "服务器自身出错。请稍后再试，或联系服务方。";
+"The server refused the request. The reply below says why." = "服务器拒绝了这个请求，原因见下方原文。";
 "Set up a relay (中转站) API for OpenSkydive. Base URL: <BASE_URL>. API key: <API_KEY>. Model: <MODEL>. Use OpenSkydive's MCP tools (its server is http://127.0.0.1:%@/mcp): call execute_action with action_id providers.set and input {name: a short name for this relay, base_url, api_key, model, use: true}. It works for OpenAI-format and Anthropic-format relays: it finds the format by itself (or pass format: openai or anthropic). It saves the relay, tests the connection and switches OpenSkydive to it when the test passes. If the test fails, tell me test.error and test.hint. If test.model_listed is false, show me the names in test.models and ask which one to use. Never repeat the key back to me. Finally call execute_action with action_id providers.list and tell me which provider now serves vision and which one plans." = "请为 OpenSkydive 配置一个中转站 API。Base URL：<BASE_URL>。API Key：<API_KEY>。模型：<MODEL>。使用 OpenSkydive 的 MCP 工具（服务地址 http://127.0.0.1:%@/mcp）：调用 execute_action，action_id 为 providers.set，input 为 {name: 给这个中转站起的简短名称, base_url, api_key, model, use: true}。OpenAI 格式和 Anthropic 格式的中转站都可以：它会自动识别格式（也可以传 format: openai 或 anthropic）。它会保存中转站、测试连通，测试通过后把 OpenSkydive 切换过去。如果测试失败，告诉我 test.error 和 test.hint。如果 test.model_listed 为 false，把 test.models 里的模型名列给我，问我用哪个。不要把 Key 复述给我。最后调用 execute_action，action_id 为 providers.list，告诉我现在哪个供应商负责视觉定位、哪个负责规划。";
 "The key is kept on this Mac for OpenSkydive only, never in config.json or a log. Coordinates: pixels suits most hosted models; Qwen models answer in norm1000." = "Key 只保存在这台 Mac 上供 OpenSkydive 使用，不会写进 config.json 或日志。坐标：多数云端模型用 pixels；Qwen 模型用 norm1000。";
 "Any OpenAI- or Anthropic-format API: a relay (中转站), a gateway or your own server." = "任何 OpenAI 格式或 Anthropic 格式的 API：中转站、网关或你自己的服务器。";
@@ -940,6 +946,7 @@
 "Choose a bigger plan under Settings › Account, or use your own model under Settings › Model." = "在“设置 › 账号”升级套餐，或在“设置 › 模型”改用自己的模型。";
 "Choose a plan under Settings › Account, or use your own model under Settings › Model." = "在“设置 › 账号”选一个套餐，或在“设置 › 模型”改用自己的模型。";
 "Paste a valid key under Settings › Model." = "在“设置 › 模型”填入有效的 Key。";
+"Paste a valid key under Settings › Model, or set Live video to Off in the command bar's Agent menu." = "在“设置 › 模型”填入有效的 Key，或在命令栏的“智能体”菜单把“实时视频”设为“关闭”。";
 "Check the model name under Settings › Model." = "在“设置 › 模型”检查模型名称。";
 "Wait a minute and try again, or pick another model under Settings › Model." = "等一分钟再试，或在“设置 › 模型”换一个模型。";
 "Check that the service is up and try again, or pick another model under Settings › Model." = "确认该服务正常后再试，或在“设置 › 模型”换一个模型。";
@@ -992,6 +999,8 @@
 "Turn On %@" = "开启 %@";
 "Turn On %@…" = "开启 %@…";
 "Let OpenSkydive click and type in %@. You can turn it off in Settings › Browsers." = "允许 OpenSkydive 在 %@ 里点击和输入。可在“设置 › 浏览器”中关闭。";
+"Listen on this computer first" = "先用本机模型聆听";
+"When on, takes run on a downloaded model on this Mac and use no credits. In tests with real speech it was more accurate than Mars Voice in English and less accurate on mixed Chinese-English speech. Mars Voice listens when no model is ready." = "打开后，已下载本机模型时，语音输入在这台 Mac 上识别，不耗额度。真人录音测试中，英文比 Mars 语音更准，中英混说不如 Mars 语音。没有可用的本机模型时，由 Mars 语音聆听。";
 
 /* Settings > Account > Delete data or account (AccountDeleteSheet.swift) */
 "Delete data or account" = "删除数据或注销账号";
@@ -1039,6 +1048,72 @@
 /* Settings › Voice: the pause slider value, seconds (founder 2026-12-23: 秒 in Chinese) */
 "%@ s" = "%@ 秒";
 
+/* Command bar listening line on an on-device model, when the full line does not fit: model name, then where it listens */
+"%@ · on this computer" = "%@ · 本机";
+
+/* Command bar listening line: the place, kept whole after a shortened model name */
+" · on this computer" = " · 本机";
+
+/* Payment question in the command bar (ConsentBar) */
+"Agree" = "同意";
+"Decline" = "拒绝";
+"Tap %@ or %@" = "请点「%@」或「%@」";
+"Allow this one action" = "只放行这一次";
+"Do not do it, and stop the task" = "不做这一步，并停下任务";
+"Pay ¥99 to Blue Hill Coffee. Do you agree?" = "要付款 99 元给蓝山咖啡，同意吗？";
+/* Onboarding: one example, then the user's own task; the launcher stands out; Accessibility stands out (2026-12-24) */
+"Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it." = "先看它做一次：10–20 秒内会打开计算器算出结果，期间不用停。";
+"Now your own task: for example, “Create a note in Notes and write down three things to do tomorrow.”" = "现在换成你自己的事：比如『在备忘录新建一条，写下明天要做的三件事』。";
+"Apple Notes" = "备忘录";
+"Finder" = "访达";
+"WeChat" = "微信";
+"Open Notes, " = "打开备忘录，";
+"Open Finder, " = "打开访达，";
+"Open WeChat, " = "打开微信，";
+"Your own task is done!" = "你自己的一件事完成了！";
+"Next time today you want to do this, press %@ to call it." = "今天下次想做这件事时，按 %@ 叫它。";
+"Most often missed: once it is open, if OpenSkydive is not in the list, drag the tile below into it." = "最常漏的是这一项：打开后若列表里没有，把下面的图块拖进去。";
+/* Menu bar diagnostics (MenuDiagnostics.swift) */
+"Copy Diagnostic ID" = "复制诊断 ID";
+"Send Diagnostic Logs…" = "发送诊断日志…";
+"Sending Diagnostic Logs…" = "正在发送诊断日志…";
+"Diagnostic ID copied" = "诊断 ID 已复制";
+"Paste it to support." = "粘贴给客服即可。";
+"Could not read the diagnostic ID" = "无法读取诊断 ID";
+"Send diagnostic logs to OpenSkydive support?" = "把诊断日志发送给 OpenSkydive 客服？";
+"Your name, email, computer name, folder paths, keys and tokens are removed first. What you type or say and what is on screen are never sent." = "发送前会先去除你的用户名、邮箱、电脑名、文件夹路径以及密钥和令牌。你输入或说出的内容、屏幕上的内容都不会发送。";
+"Logs sent" = "日志已发送";
+"Logs not sent" = "日志未发送";
+"Code %@ is copied. Paste it to support." = "诊断码 %@ 已复制，粘贴给客服即可。";
+"Sending logs without signing in is not available yet. Sign in to OpenSkydive, then send them again." = "暂不支持未登录发送日志。请先登录 OpenSkydive，再重新发送。";
+"Too many logs were sent recently. Try again later." = "最近发送的日志太多，请稍后再试。";
+"Too many new installs on this network today to send logs without signing in. Sign in and send them again, or try tomorrow." = "这个网络今天的新安装太多，暂时无法未登录发送日志。请登录后再发送，或明天再试。";
+"The logs are too large to send. Copy the diagnostic ID and paste it to support instead." = "日志太大，无法发送。请改为复制诊断 ID 并粘贴给客服。";
+"The server cannot take the logs right now. Try again later." = "服务器暂时无法接收日志，请稍后再试。";
 /* Screen board (BoardWatch): cleared because the page scrolled or the window moved. */
 "The page scrolled, so the writing was cleared. Say it again to redraw it." = "页面滚动了，屏幕上的书写已清除。再说一次即可重画。";
 "The window moved, so the writing was cleared. Say it again to redraw it." = "窗口移动了，屏幕上的书写已清除。再说一次即可重画。";
+
+/* High-risk app authorization dialog and Settings › Permissions */
+"App Control Request" = "应用控制授权请求";
+"Allow OpenSkydive to control %@?" = "允许 OpenSkydive 控制 %@ 吗？";
+"%@ is a sensitive high-risk app. If you allow this, OpenSkydive can click, type and send shortcuts in %@. You can revoke permanent access anytime in Settings › Permissions." = "%1$@ 属于高风险敏感应用。允许后，OpenSkydive 可在 %2$@ 中点击、输入和发送快捷键。你可以随时在“设置 › 权限”中撤销永久授权。";
+"Don't Allow" = "不允许";
+"Allow Once" = "仅这次允许";
+"Allow Always" = "永久允许";
+"Allow Once applies to the current task only. Password managers, terminals and iPhone Mirroring are never controlled." = "“仅这次允许”只在当前任务有效。密码管理器、终端和 iPhone 镜像永远不会被控制。";
+"Authorized sensitive apps" = "已授权的高风险应用";
+"No sensitive apps are permanently allowed." = "当前没有永久授权的高风险应用。";
+"Loading authorized apps…" = "正在加载已授权应用…";
+"Revoke" = "撤销";
+"Apps you chose \"Allow Always\" for. Revoking takes effect immediately on the next action. Password managers, terminals and iPhone Mirroring are never controlled." = "这里列出你选择“永久允许”的高风险应用。撤销后在下一次操作时立即生效。密码管理器、终端和 iPhone 镜像永远不会被控制。";
+"Needs key" = "需要 Key";
+
+/* Payment amount step (ConsentStep.swift) */
+"Pay" = "付款";
+"Check the amount on screen" = "请核对屏幕上的金额";
+"%lld s" = "%lld 秒";
+"That amount doesn't match. Say it again, or click Pay" = "金额不一致，请再说一次，或点「付款」";
+"Say only the amount, or click Pay" = "请只说出金额，或点「付款」";
+"Click Pay to confirm this amount" = "请点「付款」确认这个金额";
+"Say the amount, or click Pay" = "说出金额，或点「付款」";

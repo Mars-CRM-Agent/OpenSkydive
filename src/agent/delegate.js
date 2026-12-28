@@ -10,8 +10,8 @@
 // Like a built-in run, a delegated run works on a thread (thread.js): its instruction, steers, tool
 // calls with their results and its answer join the thread log (carry.js), and the task sent to the
 // agent carries the thread's memory when the agent may not have it (channel.js taskFor).
-import { withContext } from "./thread.js";
-import { FREE_USED_TEXT } from "../account/free.js";
+import { withContext } from "./thread.js"; import { serviceDecider } from "./agent-decider.js";
+import { noDecider } from "./no-agent.js";
 import { logCall } from "./carry.js";
 import { openApp, openSettings, wantsDraw } from "./tools.js";
 import { openWeb, webTarget } from "./weblink.js";
@@ -25,6 +25,7 @@ import { agentName, resolveStep } from "../step.js";
 import { isDrawAction } from "../discovery/index.js";
 import { togetherPlans, drawsIn, actTogether } from "./together.js";
 import { DelegateOutcome } from "./delegate-verdict.js";
+import { asRun, paymentIn, declinedNoteIn } from "../consent/index.js";
 import { inlineMath } from "../point/mathtext.js";
 
 export const CLIENT = "claude-code-channel"; // log name of calls that come through the bridge
@@ -42,7 +43,8 @@ export class DelegateRun {
     this.latest = new Map(); // app -> newest AX text, for naming element targets in step events
     this.stats = { turns: 0, tool_calls: 0, model_ms: 0, started: Date.now() };
     this.settled = new Promise((ok) => (this.settle = ok));
-    this.ctls = new Set(); // one per tool call in flight (act_together runs several plans under one)
+    this.ctls = new Set();
+    this.onceAllowed = new Set(); // one per tool call in flight (act_together runs several plans under one)
     this.outcome = new DelegateOutcome(); // what the reply is checked against (delegate-verdict.js)
   }
 
@@ -59,8 +61,10 @@ export class DelegateRun {
       if (after) await after.catch(() => {});
       if (this.result) return;
       const fresh = this.joinThread();
-      // Wait for a bridge only when one dropped lately (a restart); with none, say so at once.
-      if (!this.hub.attached() && this.hub.lastDetach) await this.hub.waitAttach();
+      // Wait for a bridge only when one dropped lately (a restart), or a Claude Code the service runs is starting
+      // again (a new session takes seconds); with none, say so at once.
+      const starting = serviceDecider(this.hub.runs)?.running?.();
+      if (!this.hub.attached() && (this.hub.lastDetach || starting)) await this.hub.waitAttach(starting ? 30000 : undefined);
       if (this.result) return;
       this.status("planning", this.hub.label());
       if (!this.hub.sendTask(this, fresh)) return this.noAgent();
@@ -69,23 +73,12 @@ export class DelegateRun {
     return go().then(() => this.settled, (e) => this.finish(false, `Error: ${e.message}`, "error"));
   }
 
-  // Nothing can decide the task: no MCP agent and no usable planner model. Signed out, the planner is the
-  // hosted default (planner-pick.js), so the user is asked to sign in, or to add their own model; the final
-  // event carries code "no_model" so the apps show it in their own language with a Sign in button (issue #10).
+  // Nothing can decide the task: no MCP agent and no usable planner model. The final event's code names the
+  // cause (no-agent.js) so the apps say it in their own language (issues #10, #332).
   noAgent() {
-    if (!this.rt.account?.token) {
-      // The free credits were had and spent (account/free.js): say so, and that signing in brings the trial.
-      if (this.rt.account?.free?.credits?.()) { this.code = "free_used"; return this.finish(false, FREE_USED_TEXT, "error"); }
-      this.code = "no_model";
-      return this.finish(false, "Sign in to use the default model, Mars-2.0 Flare: new accounts get free credits. Or add your own model under Settings > Model.", "error");
-    }
-    // Signed in without a running trial or plan: the hosted model is not there to decide (docs/account.md).
-    if (this.rt.account.hostedGap?.() === "no_plan") {
-      this.code = "no_plan";
-      return this.finish(false, "Your account has no active plan, so the hosted model is off. Choose a plan under Settings > Account, or add a model under Settings > Model.", "error");
-    }
-    this.code = "no_agent";
-    return this.finish(false, "No agent is connected to the command bar. Connect one over MCP (for Claude Code: `openskydive claude`; other agents: docs/clients), or pick a planner model in the Agent menu.", "error");
+    const { code, text } = noDecider(this.rt, this.hub.runs);
+    this.code = code;
+    return this.finish(false, text, "error");
   }
 
   // Take the thread (the previous run on it has settled) and log the instruction. Returns whether
@@ -196,13 +189,13 @@ export class DelegateRun {
     const signal = ctl.signal;
     let result;
     try {
-      result = name === "open_app" ? await this.open(args) : name === "open_settings" ? await this.settings()
+      result = await asRun(this, signal, async () => name === "open_app" ? await this.open(args) : name === "open_settings" ? await this.settings()
         : name === "resize_bar" ? await this.resize(args) : name === "place_bar" ? await this.place(args) : name === "change_settings" ? await this.changeSettings(args)
         : name === "product_docs" ? this.productDocs(args)
         : name === "forward_points" ? await this.forwardPoints(args)
         : name === "mark_screen" ? await this.markScreen(args)
         : together ? await actTogether(together.plans, (plan, cursor) => this.rt.call("act", plan, CLIENT, { signal, scope: `delegate:${this.id}`, onStep: (s) => this.onStep(s, cursor) }))
-          : await this.rt.call(name, args, CLIENT, { signal, scope: `delegate:${this.id}`, onStep: (s) => this.onStep(s) });
+          : await this.rt.call(name, args, CLIENT, { signal, scope: `delegate:${this.id}`, onStep: (s) => this.onStep(s) }));
     } catch (e) {
       result = text(`error: ${e.message}`, true);
     } finally { this.ctls.delete(ctl); }
@@ -210,6 +203,8 @@ export class DelegateRun {
     const note = result.content?.find((c) => c.type === "text")?.text ?? "";
     this.remember(name, args, note);
     this.emit({ type: "tool", name, state: result.isError ? "failed" : "done", ms: Date.now() - t0, note: note.slice(0, 300) });
+    const unpaid = result.isError && !this.result ? paymentIn(note, this.said.at(-1)) : null; // the user said no: the run ends here
+    if (unpaid) { this.code = "payment"; this.finish(false, unpaid, "error", declinedNoteIn(note)); }
     if (!this.result) this.status("planning");
     return result;
   }
@@ -266,7 +261,7 @@ export class DelegateRun {
     if (hasShortcutArgs(args) && !wantsShortcutChange(this.said.map((content) => ({ role: "user", content })))) {
       return text("error: shortcuts can only be changed when the user directly asks to change them in the command bar", true);
     }
-    const note = await changeSettings(args);
+    const note = await changeSettings(args, undefined, { said: this.said });
     return text(note, note.startsWith("error"));
   }
 

@@ -132,7 +132,7 @@ test("a choice letter written as the answer goes into its question's empty brack
 test("an empty bracket pair read as one piece still takes the choice letter", () => {
   const page = [{ text: "图像是（）", tokens: [["是", 869, 384, 24, 26], ["（）", 894, 384, 57, 26]] }];
   const it = snapItems([{ type: "text", x: 1000, y: 430, text: "B", size: 16 }], page).items[0];
-  assert.ok(Math.abs(it.x + 16 * 0.3 - 922.5) < 1 && Math.abs(it.y + 16 * 0.6 - 397) < 1, `in the pair: ${it.x},${it.y}`);
+  assert.ok(Math.abs(it.x + it.size * 0.34 - 922.5) < 1 && Math.abs(it.y + it.size * 0.6 - 397) < 1, `in the pair: ${it.x},${it.y}`);
 });
 
 test("an opening bracket with its closing one unread still takes the choice letter", () => {
@@ -161,4 +161,12 @@ test("words recognition misread are still found, in order, across lines", () => 
   assert.deepEqual([u.from[0], u.to[0]], [100, 368], "the whole first line");
   const [v] = snapItems([{ type: "underline", text: "thing in growing food." }], page).items;
   assert.equal(v.to[0], 260, "stops after food., not at Now");
+});
+
+test("an underline goes under the printing of its words that it was drawn under", () => {
+  const row = (x, y) => ({ tokens: [["旧胶水要先刮干净", x, y, 128, 18]] }), ocr = [row(400, 100), row(10, 122), row(300, 144)];
+  const at = (from, to) => snapItems([{ type: "underline", text: "旧胶水要先刮干净", from, to }], ocr).items[0].from;
+  assert.ok(at([12, 141], [130, 141])[1] < 146 && at([12, 141], [130, 141])[0] === 10, "its foot is nearer than the next row's top");
+  assert.equal(at([398, 120], [520, 120])[0], 400);
+  assert.equal(at([298, 160], [420, 160])[0], 300);
 });

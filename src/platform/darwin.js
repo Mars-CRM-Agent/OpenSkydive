@@ -114,18 +114,21 @@ async function openApp(app, { front = false, file = null, url = null, exists } =
 // OpenSkydive's own Settings window: the app handles openskydive://settings (app/, AppDelegate).
 // `open -b` sends the URL to that bundle even when another copy registered the scheme first.
 export const APP_BUNDLE = "fun.brezza.openskydive.app";
-function openSettings(run = execFile) {
-  return new Promise((ok, fail) => run("/usr/bin/open", ["-b", APP_BUNDLE, "openskydive://settings"], { timeout: 15000 },
+// pane: a Settings pane to open (agents, model, account, ...), as openskydive://settings?pane=<name>.
+function openSettings(pane = "", run = execFile) {
+  if (typeof pane === "function") [run, pane] = [pane, ""]; // openSettings(run), as tests call it
+  return new Promise((ok, fail) => run("/usr/bin/open", ["-b", APP_BUNDLE, `openskydive://settings${pane ? `?pane=${encodeURIComponent(pane)}` : ""}`], { timeout: 15000 },
     (e) => (e ? fail(new Error(`could not open OpenSkydive Settings: ${e.message}`)) : ok())));
 }
 
-// Another openskydive:// link for the app, such as openskydive://scale?change=smaller (resize_bar, bar.js).
+// Another openskydive:// link for the app, such as openskydive://scale?change=smaller (resize_bar, bar.js). It goes
+// with -g: the user's app stays in front, only the command bar changes.
 // When the service runs inside an OpenSkydive.app bundle (or OPENSKYDIVE_APP_PATH is set), target that
 // exact bundle with `-a` so LaunchServices does not route the URL to a different installed copy.
 function openAppLink(link, run = execFile) {
   const appPath = process.env.OPENSKYDIVE_APP_PATH || /^(.*\.app)\/Contents\/Resources\/service\//.exec(process.argv[1] || "")?.[1];
   const target = appPath ? ["-a", appPath] : ["-b", APP_BUNDLE];
-  return new Promise((ok, fail) => run("/usr/bin/open", [...target, link], { timeout: 15000 },
+  return new Promise((ok, fail) => run("/usr/bin/open", ["-g", ...target, link], { timeout: 15000 },
     (e) => (e ? fail(new Error(`could not reach the OpenSkydive app: ${e.message}`)) : ok())));
 }
 

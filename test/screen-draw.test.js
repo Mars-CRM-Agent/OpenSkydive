@@ -103,3 +103,14 @@ test("markScreen outside a screen drawing run is unchanged", async () => {
   assert.deepEqual(events[0].strokes, [[[50, 60], [60, 60]]]);
   assert.equal(events[0].seconds, 6);
 });
+
+test("a request about the page does not go on with an earlier picture, and a line under something opens no canvas", () => {
+  const P = "在我屏幕上画一个鹈鹕", G = "在屏幕上画一个函数图像，y 等于 x 的平方。", N = "在备忘录里画一只猫";
+  const QUIZ = "做一下屏幕上的这张小练习，把答案写在横线上。", LINE = "给第二行代码下面画一条线", NOTE = "在屏幕上把写着记得带水壶的那条消息标注出来";
+  for (const before of [[], [P], [G], [N]]) for (const t of [QUIZ, LINE, NOTE]) {
+    assert.equal(drawTarget([...before, t]), null, [...before, t].join(" | "));
+    assert.equal(wantsDraw(user(...before, t)), false, [...before, t].join(" | "));
+  }
+  assert.equal(drawTarget([N, "继续"]), "canvas");
+  assert.equal(drawTarget([NOTE, P]), "screen");
+});

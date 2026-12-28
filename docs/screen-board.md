@@ -56,6 +56,11 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    it names the coordinate space, the front window and the empty areas, found on a grid of 10-pixel cells that
    are either one flat colour or not. An MCP decider asks for it with `mark_screen` `look: true` and gets the
    picture as an image.
+   A password manager's window is painted black before the planner, the OCR or the ink grid reads the picture, and
+   its title is left out (`src/point/secret-windows.js`). Only what shows of it is painted; a window in front hides
+   it only when that window is surely opaque. When the windows cannot be listed, the picture cannot be painted or
+   the window keeps moving, no picture is taken and `mark_screen` answers an error that says so. A password
+   manager's panel inside a browser belongs to the browser's window and is not found.
 3. **The items** (`src/point/board.js`): one `mark_screen` call with `items` draws a whole answer. Every item has
    a `type` and a `color` (white, blue, yellow, green, red, orange, purple, black):
 
@@ -69,16 +74,38 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    | `arc` | `x`, `y` (the centre), `from`, `to` (its ends; the smaller arc unless `major`), `label`; or `r`, `start`, `end` in degrees |
    | `polygon` | `points`, or `x`, `y`, `r`, `sides`, `rotate` and `labels` (one per vertex, first at the top, counter-clockwise) |
    | `rect` | `x`, `y`, `w`, `h` |
-   | `axes` | `x`, `y` (the origin), `unit` (pixels per 1), `xmin`, `xmax`, `ymin`, `ymax`, `xticks`, `yticks`; later items with `on: "axes"` give their coordinates in maths units |
+   | `axes` | `x`, `y` (the origin), `unit` (pixels per 1), `xmin`, `xmax`, `ymin`, `ymax`, `xticks`, `yticks`; later items with `on: "axes"` give their coordinates in maths units; for geometry on a grid, a graph of quantities or of a function is a `graph` |
    | `point` | `x`, `y`, `open`, `label`; an open point is filled with the background under it |
+   | `graph` | `xname`, `xunit`, `yname`, `yunit`, `points` (`[[x, y], ...]` in the values of the quantities) or `lines` (`[{points, label, color, dashed}]`), `marks` (`[{x, y, label}]`); no place and no size |
+   | `track` | `dir` (`down`, `up`, `right`), `name`, `unit`, `stops` (`[{at: value, label}]`), `spans` (`[{from, to, label}]`); a fall, a ride, a number line, a timeline; no place and no size |
+   | `star` | not asked of the model: three or more named arrows from one spot (a force diagram) are read into it, and `star.js` draws them from one body with every name clear of the arrows, to scale when two or more names have their numbers |
 
    Text takes LaTeX or plain maths and shows what a school paper prints (`src/point/mathtext.js`):
    `\sqrt{12}` √12, `\frac{22\pi}{5}` 22π/5, `x^2` x², `y_1` y₁, `\angle BAC` ∠BAC, `\neq` ≠, `\Rightarrow` ⇒,
    `132^\circ` 132°, `\therefore` ∴, `>=` ≥.
-4. **Coordinates**: items are in the picture's pixels (or on the 0-1000 grid that the hosted models answer on).
+4. **Coordinates**: items are in the picture's pixels, or on the 0-1000 grid that the hosted models answer on. A live session
+   answers on that grid whatever it is told, with text sizes in pixels, so it is told the grid (`gridOf` in
+   `src/point/mark-state.js`); only next to OCR lines that quote frame pixels does it answer in those.
    The service maps each shape's centre to the screen and builds the shape there, so a hexagon stays regular
    whatever the picture's scale: macOS screen points with a top-left origin on the main display, Windows
    physical pixels, any display, any scale (`spaceOf`, tests in `test/board.test.js`).
+   Items are read in the picture the planner last saw: a look, or the window picture of `observe` and of an action's
+   result (`src/point/mark-run.js`, `picture.js`). A new look is taken as the call arrives (`aim.js`): when the window
+   moved or its page scrolled meanwhile, the items move with it (`motion.js`); when the place shows something else, or the
+   run has seen no picture at all, nothing is drawn and the planner gets the new picture, once. The usual slips are put
+   right first (`tidy-items.js`: `shape` for `type`, a rect given as `from` and `to`, a `label` on a box, which becomes
+   words beside it). An item that still cannot be drawn sends the whole call back: part of a drawing is never shown as all
+   of it. A `rect`, `line` or `arrow` takes `text` as well (`snap-marks.js`), and a note without `x` and `y`, or one that
+   covers print, is broken into lines in the nearest free space (`place-note.js`). A page
+   with no free space at all: the words go on a plate right by their mark, never over the marked words.
+   **Legibility** (`src/point/legible.js`) comes last, measured on the page's own pixels under each mark: text keeps a
+   contrast of at least 4.5:1 (7:1 on a dark page) and a line 3:1, by a darker or lighter tone of the asked colour, one
+   tone for a mark and its words. On a photo or a pattern the text gets a plate and the line a casing. Marks on a page
+   are at least 3.4 points wide and sentences 16 points high where there is room.
+
+   A run of the built-in agent ends as done only when this holds: something was drawn if its answer says so, the words
+   the user asked for are drawn too ("标注并分析"), and none of them is reported over print. It is told once what is
+   missing, then ends as not finished.
 5. **On the words** (`src/point/snap.js`): the look's words are recognized on the device while the planner thinks
    (Apple Vision, `src/point/ocr-darwin.js`; Windows.Media.Ocr, `src/point/ocr-win32.js`; 0.3-0.9 s a look, so items
    wait 0 ms in practice, at most 3 s). A circle or underline with `text` (the printed words it marks: "exhausted",
@@ -108,8 +135,56 @@ explain question 2, fill in the blanks, annotate this page) use the screen board
    moves off it (shrinking a little when the window ends), and each label (a shape's own words, or a short text in
    a figure) moves to the nearest spot that touches no stroke, point or other text, never onto print or another
    background; a point's label stays by its point.
+   Working and figures given as data (`graph`, `track`) are laid out before anything is drawn
+   (`src/point/lay-out.js`): the free area of the window is found first, clear of print, of the browser's toolbar and
+   of OpenSkydive's own windows, and divided between the words and the figures. The letters are as large as the room
+   allows, from 14 points up to the size of the page's own print and at most 30; of the ways to divide the area, the
+   one with the largest letters and figures and the fewest wrapped lines wins. The planner's own places and sizes are
+   not used for them. `chart.js` works out one scale per axis, the axes, the numbers of the given points and their
+   dashed guides, so a line starts and ends on the axes when its values say so; `track.js` spaces the stops by value.
+   A point the page asks to have marked on it (`asked-place.js`) is taken from the hand-drawn line when the working
+   gives its value; a track without that point goes back. A fall or a throw without a stretch gets the way its working
+   ends with ("45 m − 20 m = 25 m").
+   With no free area the drawing takes the part of the window with the least print, on a plate of the page's colour.
+   `axes` with a line whose ranges differ more than 2.5 times, or whose names carry units, are drawn as a `graph`; a
+   graph drawn by hand from strokes is read back into its data when every corner has its numbers beside it, and a graph
+   or a row of places that cannot be read goes back to the planner, twice at most (`hand-drawn.js`). Any other figure
+   drawn by hand beside working of three lines or more keeps its strokes and is placed and sized as one block
+   (`sketch.js`). A line with a formula breaks after a comma, before the formula or before a later equals sign
+   (`set-line.js`); a break the planner put inside a sentence or before a unit is undone, and blank lines between steps are
+   half a line. Data without a `type` is known by its fields: points
+   with named axes are a graph, `stops` a track. An axis without a name or a unit takes them from the graph's title, the page's print
+   or the one unit its values are printed with; a track without a direction goes the way the request says; working without the figure
+   that was asked for goes back once, and when the planner then says nothing, its last drawing is drawn as it was. Nothing
+   is laid out under another app's window that lies over the page. Places on the way up or down given as times go back once, since they
+   would stand equally far apart.
+   What planners leave out of a figure is filled in only from what the call or the page says. Plain lines with numbers by
+   them are axes too; a line whose corners carry their values ("(10, 2)") is a graph of those values, and a number line drawn
+   by hand is a `track` when its places fit its numbers. A unit fits what its axis is of (a speed takes no "m"), and a track
+   takes its unit from the name, the labels or the print. A straight line of plain numbers shows where it meets the axes,
+   not its own two ends. In a figure of forces plain lines from one spot are arrows; arrows without ends go back once, then
+   point the way their names say. A label in a sketch keeps off the strokes, and one that wraps keeps a value whole
+   ("v=10 m/s"). A sketch grows up to 260 points, an upright track up to the height of its room.
+   Working whose own sums do not hold ("400/10 = 20 m") goes back once with both sides worked out (`sums.js`); only plain
+   numbers are checked, a side with a letter in it is not. So does working that never gets to a value the page asks for. So does a graph whose points are places in the picture, and a fall whose stops are its times over again. Tracks that are only a graph's axes over again go into the graph (`fold-axes.js`); two axes without their line go back. So do a graph over time that does not begin at time 0 and a track whose places are not the ones the working has (`figure-truth.js`). A track whose every stop names its place ("h=5m", "h=20m", "h=45m") is drawn at those places; a name that gives another place than its own ("ymax = 45" at 40) goes back. One refusal names every fault. Arrows end to end with times beside them ("t=1s") are a track of the places the working gives for these times (`hand-path.js`); without such places they go back.
+  A fall or a throw whose track is given by its times, or at places that are not the working's, gets the places its own
+  working has for these times (`time-places.js`), so it is not sent back for them; places named only by their numbers get their times. Loose upright arrows beside working that has such places go back. A line of a few small numbers where a graph was asked for is that
+   graph, and arrows drawn along a line are asked for as a track. Axis names left out come from the graph's title, from
+   "X changes with Y" in the page's words, or from the units printed with the values (`axis-names.js`).
+   A call after a refused one keeps the working of the first when it brings none (`kept-working.js`). The figure's own
+   heading, a number the working already gives and a frame drawn round the answer area are left out; the working's
+   conclusion is not written a second time unless it has a blank of its own. The edges of windows are no blanks.
+   An answer to a printed choice question goes in its brackets as the letter, however it was given: a ring round the
+   choice, the choice's own words, the letter at a rough spot, or the last line of the working (`choice-answer.js`).
+   Brackets recognition read nothing of are found by their ink, between the question and its choices (`inkPair` in
+   `snap-bracket.js`; Windows reads no word on a line that holds only an empty pair). Working for the only question
+   on the page that answers none of its choices goes back once. When a ring, a letter or a line is on one choice and the
+   working ends with another, the working counts.
    A request starts on a clean screen: the run clears earlier writing before its look, so the picture never shows
    the last answers as part of the page; a call that repeats most of the last call's words replaces that board.
+   What the planner leaves beside its answer goes (`stray-items.js`): a box round its own letter, a "1." alone, "(see
+   figure)" on the question. A figure that was asked for and is missing goes back twice, then the reply says that it is not
+   finished.
 7. **The event**: one call is one `mark` event on `GET /events`:
    `{type: "mark", shape: "board", x, y, clear?, board: {id, paths: [{pts, color, width, fill?, fillColor?, dash?, item}], texts: [{x, y, lines, color, size, item}], anchor?}}`.
    A wipe alone is `{type: "mark", shape: "board", clear: true}`. Rings and pen strokes (`shape` ring, box,
@@ -147,10 +222,13 @@ of 2026-12-23 (a 6-point scroll and a further 14 points on the Mac; 10 units and
 
 ## Testing
 
+- Password managers: `test/secret-windows.test.js`; live with a made-up one, `node test/e2e-secret-windows.js`.
 - Unit tests: `test/board.test.js` (maths text, shapes, coordinate mapping on Retina, second and scaled
   displays, the 0-1000 grid, which words offer the board), `test/board-place.test.js` (the look, empty areas,
   placement fixes, one fix request per look, events, the MCP image result, "擦掉" with no model turn),
-  `test/board-figure.test.js` (figures to scale, arcs through both ends, labels and axes kept clear).
+  `test/board-figure.test.js` (figures to scale, arcs through both ends, labels and axes kept clear), `test/board-lay-out.test.js` (graphs and
+  tracks by value, nothing over print, the toolbar or our own windows), `test/board-choice-answer.test.js` and
+  `test/board-answer-windows.test.js` (choices, brackets and data as live planners sent them).
 - Figure check (`src/point/figure-check.js`, `node bench/board/figure-check.js <session dir> [take...]`): each
   live take's final board against the planner's items: a figure drawn out of proportion (its corner-to-corner
   distances off by more than 3 %), an arc that ends away from the corner it was given, and a label touching a
