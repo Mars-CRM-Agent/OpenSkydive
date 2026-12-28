@@ -217,6 +217,11 @@ main { overflow-x: clip; } /* stage glows reach past the page edge on phones */
 .stage-bar span { margin-left: auto; }
 .stage video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 14px; background: var(--bg); }
 .stage figcaption { color: var(--muted); font-size: 14px; margin: 14px auto 0; max-width: 820px; text-align: center; }
+.stage[hidden] { display: none; }
+.stage-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 18px; }
+.stage-tabs button { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; transition: color 0.15s, background 0.15s, border-color 0.15s; }
+.stage-tabs button:hover { color: var(--text); background: var(--chip-hover); }
+.stage-tabs button[aria-selected="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
 
 /* Scenes: a two-column head (headline left, story and chips right) over a full-width stage. */
 .scene { padding-top: 120px; }
