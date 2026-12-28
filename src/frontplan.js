@@ -3,14 +3,16 @@
 // brings the app to the front at the first input step and gives the front, the pointer and the
 // clipboard back when the plan ends. Reads (frames, OCR, AX, waits) stay in the background.
 import { FrontSession } from "./executor/front-input.js";
+import { winFrontSession } from "./executor/front-input-win.js";
 import { platform } from "./platform/index.js";
 import { appWindows, capturesBlocked, isMainTitle, topWindowId } from "./wintitles.js";
 
-// The executor can drive an app in the foreground: the macOS native helper (it keeps the window of
-// the last frame), or any executor that brings its own frontSession (tests).
-export function canFront(x) {
+// The executor can drive an app in the foreground: the native helper on macOS or Windows (it keeps
+// the window of the last frame; Windows input goes through front-input-win.js), or any executor that
+// brings its own frontSession (tests).
+export function canFront(x, os = platform.name) {
   if (typeof x?.frontSession === "function") return true;
-  return platform.name === "darwin" && x?.windows instanceof Map && typeof x.lastSize === "function" && typeof x.windowFrame === "function";
+  return (os === "darwin" || os === "win32") && x?.windows instanceof Map && typeof x.lastSize === "function" && typeof x.windowFrame === "function";
 }
 
 // Started on the first input step. Click pixels are in the last frame captured of the app, as in draw.
@@ -29,7 +31,9 @@ async function openSession(x, app, title) {
   const size = x.lastSize(app);
   if (!size) throw new Error(`no window of ${app} to act in; nothing was sent`);
   await x.reset();
-  return new FrontSession(app, { size, window: x.windows.get(app) ?? (await x.windowFrame(app)) }).start();
+  const window = x.windows.get(app) ?? (await x.windowFrame(app));
+  if (platform.name === "win32") return winFrontSession(app, { size, window });
+  return new FrontSession(app, { size, window }).start();
 }
 
 async function titledSession(x, app, title) {
@@ -41,6 +45,8 @@ async function titledSession(x, app, title) {
     throw new Error(`${app} has no window titled ${q(title)} (its windows: ${open}); open the chat as its own window first (double-click it in the chat list); nothing was sent`);
   }
   await x.reset();
+  // Windows: the driver checks before every input that this window is the foreground one.
+  if (platform.name === "win32") return winFrontSession(app, { window: w, title });
   let session = null;
   const check = async () => {
     const now = (await appWindows(app)).find((v) => v.id === w.id);
@@ -66,11 +72,16 @@ export async function frontPlan(engine, args, hooks = {}) {
   // One paste per type step: chunks would be separate cmd+V presses for nothing.
   const sub = new engine.constructor(fx, engine.vision, { pollMs: engine.pollMs, typeChunkSize: 1_000_000 });
   sub.front = true;
+  let res = null;
   try {
-    const res = await sub.plan(args, hooks);
-    if (session) res.foreground = `${args.app} was in front for this plan; the previous front app, the pointer and the clipboard were restored`;
+    res = await sub.plan(args, hooks);
     return res;
   } finally {
     await session?.end();
+    if (session && res) {
+      res.foreground = session.restored === false
+        ? `${args.app} was in front for this plan; the pointer and the clipboard were restored, but the app that was in front before could not be brought back`
+        : `${args.app} was in front for this plan; the previous front app, the pointer and the clipboard were restored`;
+    }
   }
 }

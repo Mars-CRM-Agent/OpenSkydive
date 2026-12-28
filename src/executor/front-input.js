@@ -94,13 +94,14 @@ const jxa = (...args) => runJxa(JXA, args, { timeout: 30000 });
 
 // One plan's foreground: start() brings the app up, click/type/key post input, end() gives the
 // pointer and the front back. `size` is the frame click pixels were measured on; `window` the
-// window that frame shows. deps replace the pen.js helpers and the poster in tests.
+// window that frame shows. deps replace the pen.js helpers, the key parser and the poster (tests,
+// and front-input-win.js on Windows).
 export class FrontSession {
   constructor(app, { size, window, deps = {} } = {}) {
     this.app = app;
     this.size = size;
     this.id = window?.id;
-    this.d = { bringUp, frontApp, movePointer, pointerAt, restore, stillUp, post: jxa, ...deps };
+    this.d = { bringUp, frontApp, movePointer, pointerAt, restore, stillUp, parseKey, post: jxa, ...deps };
     this.regains = 0;
   }
 
@@ -141,10 +142,11 @@ export class FrontSession {
 
   type(text) { return this.send("paste", String(text), "text"); }
 
-  key(spec) { return this.send("keys", JSON.stringify([parseKey(spec)]), `key ${spec}`); }
+  key(spec) { return this.send("keys", JSON.stringify([this.d.parseKey(spec)]), `key ${spec}`); }
 
   async end() {
     if (this.pointer) await this.d.movePointer(this.pointer).catch(() => {});
-    await this.d.restore(this.was).catch(() => {});
+    // restored: false when the app that was in front could not be given back (front-input-win.js).
+    this.restored = await this.d.restore(this.was).then((r) => r !== false, () => false);
   }
 }

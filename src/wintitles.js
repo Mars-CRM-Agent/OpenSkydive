@@ -1,8 +1,10 @@
 // The titled windows of an app, for apps whose content cannot be read or captured (WeChat 4.x sets
 // its windows' sharing type to none, and its AX tree is empty). A WeChat chat opened as its own
 // window (double-click in the chat list) is titled with the chat's name, so act {window: title}
-// can aim keys and text at one chat without a screenshot (frontplan.js). macOS only.
+// can aim keys and text at one chat without a screenshot (frontplan.js). On Windows the list comes
+// from front-input-win.js (capturable: false for a window excluded from screen capture).
 import { resolveBundleId } from "./executor/app-id.js";
+import { winAppWindows } from "./executor/front-input-win.js";
 import { jxa } from "./osa/pool.js";
 import { platform } from "./platform/index.js";
 
@@ -18,6 +20,7 @@ function run(argv) {
 
 // [{id, title, onscreen, capturable, x, y, width, height}] for `app` (bundle id or name); [] elsewhere.
 export async function appWindows(app) {
+  if (platform.name === "win32") return winAppWindows(app);
   if (platform.name !== "darwin") return [];
   const name = (await resolveBundleId(app)) ?? String(app).split("/").filter(Boolean).pop().replace(/\.app$/i, "");
   try { return JSON.parse(await jxa(JXA, [name], { timeout: 5000 })); } catch { return []; }
