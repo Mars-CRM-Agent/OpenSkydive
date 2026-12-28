@@ -33,8 +33,11 @@ async function mainWindowId(app) {
   const wins = await cli(["list-windows", "--app", app]);
   const focused = wins.find((w) => w.is_focused);
   if (focused) return focused.id;
+  // Tasks name an app by bundle id or by name. A selector that matches no process leaves the title
+  // empty, and the fallback then takes whichever window agent-desktop happens to list first.
+  const key = app.includes(".") ? "bundle identifier" : "name";
   const title = await new Promise((ok) => execFile("osascript", ["-e",
-    `tell application "System Events" to get name of window 1 of (first process whose name is "${app.replace(/"/g, "")}")`],
+    `tell application "System Events" to get name of window 1 of (first process whose ${key} is "${app.replace(/"/g, "")}")`],
     { timeout: 10000 }, (e, out) => ok(e ? null : out.trim())));
   return (wins.find((w) => w.title === title) ?? wins[0])?.id;
 }
