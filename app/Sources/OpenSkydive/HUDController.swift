@@ -179,6 +179,7 @@ final class HUDController {
         DockTile.show(open: true)
         badge.sync()
         output.barChanged()
+        CreditsWatch.shared.barOpened()
         // Listening also opens during a run, so the user can steer it by voice; scripted opens never listen.
         if takeKey, listen ?? settings.listenOnOpen, !model.isListening, SpeechInput.hasAudioInput { model.toggleListening() }
     }

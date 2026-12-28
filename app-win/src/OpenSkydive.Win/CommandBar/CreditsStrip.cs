@@ -36,7 +36,7 @@ public static class CreditsStrip
             TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center,
         };
 
-        var plans = TextButton(Loc.T("Credits_Plans"), BarInk.Secondary, () => CreditsWatch.OpenPlans());
+        var plans = TextButton(Loc.T("Credits_Plans"), BarInk.Secondary, () => CreditsWatch.ShowPlans());
         HoverTip.Attach(plans, Loc.T("Credits_PlansTip"));
 
         var fill = new Border

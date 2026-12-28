@@ -69,7 +69,7 @@ An `event` adds:
 
 | Field | Value |
 |---|---|
-| `name` | `install` (first start of the service on this machine), `update` (first start of a new version), `launch` (every start of the service), `permission` (Accessibility, Screen Recording or the helper changed since the last check), `sign_in`, or one of the onboarding first-task steps: `onboarding_own_seen` (the first-task page was shown), `onboarding_own_started` (the user's own task started, typed, from a template or spoken) and `onboarding_own_done` (that task ended) |
+| `name` | `install` (first start of the service on this machine), `update` (first start of a new version), `launch` (every start of the service), `permission` (Accessibility, Screen Recording or the helper changed since the last check), `sign_in`, or one of the onboarding first-task steps: `onboarding_own_seen` (the first-task page was shown), `onboarding_own_started` (the user's own task started, typed, from a template or spoken) and `onboarding_own_done` (that task ended), or one of the purchase-funnel steps below |
 | `from_version` | `update`: the version before, else null |
 | `ax` | Accessibility granted to the executor (true, false, or null when not checked) |
 | `screen` | Screen Recording granted to the executor (true, false or null) |
@@ -84,6 +84,32 @@ An onboarding event carries only `name`, `at`, `ok` and `error_code` beside the 
 every record has; `from_version`, `ax`, `screen` and `helper` are null. `onboarding_own_done` takes `ok` and `error_code`
 from the run itself, as its `run` record does; the other two are always `ok`. The task's words and what the apps showed
 are never in them. They follow the log's switch like every record: nothing is kept while "Share usage log" is off.
+
+### Purchase funnel
+
+Five more `event` names follow a purchase from the credits strip to checkout, on macOS and Windows alike. Each
+carries `props`, an object whose keys and values come only from the lists below (the service and the server both
+drop a record with any other value); `ok` is true, `error_code`, `from_version`, `ax`, `screen` and `helper` are null.
+
+| `name` | When | `props` |
+|---|---|---|
+| `credits_strip_shown` | the command bar opened with the credits strip in it (a plan's credits under half): once per opening | `band`, `plan` (the running plan) |
+| `credits_strip_topup_click` | the strip's Top up was clicked | `band`, `plan` |
+| `plans_sheet_open` | the plans sheet (Windows: dialog) opened | `entry` |
+| `plan_pick` | Buy was pressed on a plan in the sheet, signed in | `plan`, `method`, `currency` |
+| `checkout_open` | the service opened checkout (Stripe page or WeChat Pay order): the strip's direct Top up and the sheet alike | `plan`, `currency`, `method` |
+
+| Prop | Values |
+|---|---|
+| `band` | `50`, `20`, `5`, `0`: the step the strip is at (under half, a fifth, a twentieth of the credits left, used up) |
+| `entry` | `settings` (Settings > Account), `strip` (the strip's Plans, or a Top up that needs a payment choice), `exhausted` (the same once credits are used up), `link` (`openskydive://plans`) |
+| `plan` | the plan id: lower-case letters, digits, `_` or `-`, at most 32 |
+| `method` | `card`, `alipay` or `wechat_pay`; a checkout that names none is `card` in USD and `alipay` in CNY, as the server opens it |
+| `currency` | `USD` or `CNY` |
+
+The app sends them through `POST /account/funnel {name, props}` (always answered `{ok: true}`, so a refused event
+never touches the purchase); the service records `checkout_open` itself. Only a signed-in account's events are kept:
+the strip of free credits signed out sends none.
 
 `source` and `app` keep only `[a-z0-9._:-]` after lowercasing, at most 64 characters; anything else reads `other`.
 An MCP action that is one step of a run is still recorded as its own `action`, so a run's actions and the run itself
@@ -128,7 +154,7 @@ keeps the batch and waits 30 s, doubling to 30 minutes. A 401 clears the queue (
 `crm.openskydive_activity`, one row per record, with the account's `user_id` and the `device_id` of the token
 that sent it, kept 400 days and deleted with the account. Indexes: `(user_id, occurred_at desc)` for support,
 `(occurred_at)` for daily analysis. Columns beside the record fields: `trace` (jsonb), `event`, `from_version`, `ax`,
-`screen`, `helper`. Three views:
+`screen`, `helper`, `props` (jsonb, the purchase funnel). Three views:
 
 - `crm.openskydive_activity_daily`: per user and day: actions, failed actions, runs, the apps used and the most
   frequent error code.
