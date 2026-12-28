@@ -234,7 +234,7 @@ export function layOut(items, { look, sp, words = null, rules = [] }) {
     const b = buildBoard([{ type: "text", x: 0, y: 0, text: "x", color: r.it.color }], { s: 1, ox: 0, oy: 0, nx: 1, ny: 1, dpi: k });
     out.texts.push({ x: Math.round(best.at.x * 10) / 10, y: Math.round((best.at.y + r.y) * 10) / 10, lines: data.length ? r.lines.map(noSide) : r.lines, color: b.texts[0].color, size: Math.round(best.size * 10) / 10, item: r.i, laid: true });
   }
-  data.forEach(({ it, i }, n) => { const d = DRAW[it.type](it, best.rooms[n], { item: i, size: best.small, k, paper }); out.paths.push(...d.paths); out.texts.push(...d.texts); });
+  data.forEach(({ it, i }, n) => { const d = DRAW[it.type](it, best.rooms[n], { item: i, size: best.small, k, paper }); out.paths.push(...d.paths); out.texts.push(...d.texts); if (d.miss) (out.miss ??= []).push(...d.miss.map((m) => `item ${i + 1} (graph): ${m}`)); });
   const used = bounds([...out.paths.flatMap((p) => p.pts), ...out.texts.flatMap(textCorners)]), box = plate ?? { x: used.x - 6, y: used.y - 6, w: used.w + 12, h: used.h + 12 };
   if (plate) for (const q of [...out.paths, ...out.texts]) q.ground = paper;
   // Strokes and points of the same figure drawn by hand as well, in the area the figure took.
