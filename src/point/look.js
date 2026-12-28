@@ -150,7 +150,9 @@ export async function readLook({ norm = false, take = platformLook(), ocr = plat
   const look = { at: Date.now(), display: shot.display, dpi: shot.dpi ?? 1, window: shot.window, image, grid, norm };
   look.windowImg = windowImg;
   look.own = ownRects(shot.windows);
-  look.over = overRects(shot.windows, shot.window, shot.display);
+  // Windows over the page in the list taken before the capture or in the one after it: one list alone missed a window
+  // that was on the screen (4 of 76 looks, Windows 2026-12-29), and a mark under it was called done.
+  look.over = [...new Map([...overRects(shot.windows, shot.window, shot.display), ...overRects(shot.windowsAfter, shot.window, shot.display)].map((r) => [r.join(), r])).values()];
   look.hidden = !!shot.hidden;
   look.empty = emptyAreas(grid);
   look.sig = signature(img, windowImg); // did the page move since? (motion.js)

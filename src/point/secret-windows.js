@@ -92,7 +92,7 @@ export function guarded(take, { begin = async () => null, list, paint = paintOve
       let full = shot.full;
       if (a.length) try { png = await paint(shot.png, a, shot.display); if (full) full = await paint(full, a, shot.display); } catch (e) { throw unsafe(e); }
       const { windowsAfter, ...rest } = shot;
-      return { ...rest, png, ...(full && { full }), window: untitled(shot.window), ...(shot.windows && { windows: shot.windows.map(untitled) }), hidden: a.length > 0 };
+      return { ...rest, png, ...(full && { full }), window: untitled(shot.window), ...(shot.windows && { windows: shot.windows.map(untitled) }), ...(Array.isArray(windowsAfter) && { windowsAfter: windowsAfter.map(untitled) }), hidden: a.length > 0 };
     }
     throw unsafe(new Error("a password manager's window kept moving"));
   };

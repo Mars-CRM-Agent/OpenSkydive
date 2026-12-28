@@ -46,3 +46,20 @@ test("a box drawn mostly under a window over the page, or words it cuts into, ar
   assert.match(notes[0], /was not written/);
   assert.deepEqual(hiddenMarks({ over: [] }, [box], [cut], items), []);
 });
+
+test("an arrow whose head is under a window over the page is named hidden, however much of its line shows", async () => {
+  const { hiddenMarks } = await import("../src/point/hidden-marks.js");
+  const look = { over: [[577, 169, 937, 397]] }, items = [{ type: "arrow" }, { type: "arrow" }];
+  const under = { item: 0, pts: [[1306, 288], [635, 300]] }, clear = { item: 1, pts: [[364, 385], [511, 302]] };
+  assert.deepEqual(hiddenMarks(look, [under, clear], [], items).map((n) => n.split(" was")[0]), ["item 1 (arrow)"]);
+});
+
+test("a window in only one of the two lists of the capture still counts as over the page", async () => {
+  const { readLook } = await import("../src/point/look.js");
+  const { encodePng } = await import("../src/executor/native/png.js");
+  const png = encodePng({ width: 1600, height: 1000, data: Buffer.alloc(1600 * 1000 * 4, 255) });
+  const page = { id: 5, owner: "Page", x: 0, y: 0, width: 1600, height: 1000, shows: true }, alert = { id: 9, owner: "powershell", x: 577, y: 169, width: 360, height: 228, shows: true };
+  const take = async () => ({ display: { x: 0, y: 0, width: 1600, height: 1000 }, dpi: 1, window: page, windows: [page], windowsAfter: [alert, page], png });
+  const { look } = await readLook({ take, ocr: async () => [], norm: "live" });
+  assert.deepEqual(look.over, [[577, 169, 937, 397]]);
+});

@@ -34,6 +34,8 @@ export function hiddenMarks(look, paths, texts, items) {
   const byItem = new Map();
   for (const p of paths) if (!p.fill && !p.casing && Number.isInteger(p.item)) byItem.set(p.item, [...(byItem.get(p.item) ?? []), p.pts]);
   for (const [i, strokes] of byItem) {
+    // An arrow whose head is under such a window points at nothing one can see, however much of its line shows (Windows, 2026-12-29).
+    if (items[i]?.type === "arrow" && strokes[0]?.length && rects.some((r) => inside(strokes[0].at(-1), r))) { hidden.add(i); continue; }
     const len = (pts) => pts.slice(1).reduce((s, q, k) => s + Math.hypot(q[0] - pts[k][0], q[1] - pts[k][1]), 0), total = strokes.reduce((s, pts) => s + len(pts), 0) || 1;
     if (strokes.reduce((s, pts) => s + strokeShare(pts, rects) * len(pts), 0) / total > STROKE) hidden.add(i);
   }
