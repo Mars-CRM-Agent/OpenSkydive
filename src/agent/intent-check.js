@@ -14,6 +14,7 @@ import { gateModels, gateBrain, judgeLive } from "./live-gate.js";
 import { quickVerdict, continues } from "./intent-local.js";
 import { isDirect } from "./direct.js";
 import { appRequest, sizeRequest } from "../apps/words.js";
+import { confirmJoin } from "./join-check.js";
 
 export async function checkIntent(runs, text, options = {}) {
   const { rt } = runs;
@@ -52,9 +53,15 @@ export async function checkIntent(runs, text, options = {}) {
   const before = runs.heldTake.take();
   const context = { running, lastAnswer, before };
   const ahead = judged ? await runs.gateAhead?.take(text, before) : (runs.gateAhead?.settle(text), null); // gate-ahead.js
-  const verdict = judged
+  const first = judged
     ? (ahead?.by === "model" ? { ...ahead, ahead: true } : await judgeLive(gate, text, context, { build: runs.brains.gate ?? gateBrain, log: (s) => rt.log?.(s) }))
     : await classifyIntent(brain, text, context, options).then((v) => (early ? { ...v, instruction: true } : v));
+  // A request only once joined with the held take: judged once more as one sentence (join-check.js).
+  const whole = { running, lastAnswer };
+  const verdict = early ? first : await confirmJoin(first, { before, text, judge: (t) => (judged
+    ? judgeLive(gate, t, whole, { build: runs.brains.gate ?? gateBrain, log: (s) => rt.log?.(s) })
+    : classifyIntent(brain, t, whole, {})) });
+  if (verdict.rejoined) rt.log?.("agent intent: the joined take judged whole reads as talk; left out");
   if (!verdict.instruction && verdict.by === "model") runs.heldTake.hold(text);
   const how = verdict.gate?.model ? ` (live gate ${verdict.gate.model}, ${verdict.gate.tries} ${verdict.gate.tries > 1 ? "tries" : "try"}${verdict.ahead ? `, asked ahead ${verdict.gate.ms}ms` : ""})${callTime(verdict.gate.time)}` : "";
   rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${before ? ` (after a held take ${heldMs}ms old)` : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);

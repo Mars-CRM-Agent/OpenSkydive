@@ -57,6 +57,8 @@ const LEAD_ONLY = new RegExp(`^(?:${LEAD}|${EN_LEAD}|ok(?:ay)?|so|hey|now)$`, "i
 // A pause inside a sentence comes back from speech-to-text as a full stop between two characters
 // ("在屏幕。上。画一个。正弦函数的图像。" on Windows): it is no sentence break, so it is left out before matching.
 const PAUSE = /(?<=[\u3400-\u9fff])[。.](?=[\u3400-\u9fff])/gu;
+/** `t` without the full stops a cut stream puts between words ("他。他现在。读。屏幕。"): see PAUSE. */
+export const unpause = (t) => String(t ?? "").normalize("NFKC").replace(PAUSE, "").trim();
 const bare = (t) => String(t ?? "").normalize("NFKC").replace(/^[\p{P}\p{S}\s]+/u, "").replace(PAUSE, "").trim();
 const size = (t) => (String(t).match(/[\u3400-\u9fff]|[A-Za-z0-9]+/g) ?? []).length;
 const clauses = (t) => t.split(/[，,；;。!?！？…]+|\s+(?:and then|then|and)\s+/iu).map((c) => c.trim()).filter((c) => c && !LEAD_ONLY.test(c));
