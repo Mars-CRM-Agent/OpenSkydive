@@ -168,7 +168,7 @@ export class RunManager {
     // A picture needs a planner that can design one: a local model only says so (provider canDraw overrides). The user's words: the
     // instruction and the thread's last few requests ("continue" on a drawing task keeps it one); in history, oldest first, the newest
     // picture request decides. A picture on the screen itself is a mark_screen drawing (point/screen-draw.js): no canvas note, no draw tool.
-    const canDraw = p.canDraw ?? !isLocal(p), said = [instruction, ...t.log.filter((m) => m.role === "user").slice(-4).map((m) => m.content)];
+    const canDraw = p.canDraw ?? !isLocal(p), said = [instruction, ...t.log.filter((m) => m.role === "user" && m.meta?.kind !== "desk").slice(-4).map((m) => m.content)];
     const history = [...said.slice(1), instruction], onScreen = drawTarget(history) === "screen" && !boardWords(instruction), drawing = !onScreen && wantsDraw(history.map((content) => ({ role: "user", content })));
     if (onScreen) context = { ...context, screenDraw: true };
     if (wantsMark(said.slice(1).map((content) => ({ role: "user", content })))) context = { ...context, marked: true }; // "that is the wrong place" after a mark: it can be marked again
@@ -184,13 +184,13 @@ export class RunManager {
       system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction, p) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
-    aimRun(run, { apps: this.rt.apps, memory: this.appMemory });
+    aimRun(run, { apps: this.rt.apps, memory: this.appMemory, picture: canDraw ? this.rt.picture : null });
     voiceStart(run, context, this.brains.stage?.() ?? this.rt); // a spoken instruction works in front of the user (steer.js); after aim.js, whose refusals come first
     run.lead = mcpLead(this, settings, instruction); // "mcp" with no agent attached: this planner stands in and says so
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
-    this.active = run;
+    this.active = run; this.lines.supersede(run.id); // older runs' spoken lines stop (tts.js)
     return run;
   }
 
@@ -217,7 +217,7 @@ export class RunManager {
     run.closed = run.start(prev?.closed).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
-    this.active = run;
+    this.active = run; this.lines.supersede(run.id);
     return run;
   }
 

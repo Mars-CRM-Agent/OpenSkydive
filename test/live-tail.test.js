@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LiveTail } from "../src/agent/live-tail.js";
 import { RealtimeBrain } from "../src/agent/realtime.js";
+import { tailOf } from "../src/agent/realtime-turn.js";
 import { VoiceOut } from "../src/agent/voiceout.js";
 
 const audio = { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: "AAAA" } }] } } };
@@ -45,7 +46,7 @@ test("anything but words releases a held turnComplete first, in order", () => {
 
 test("the turn's answer has the words that came after turnComplete", async () => {
   const b = new RealtimeBrain({ name: "rt", model: "m", video: false });
-  b.tail.quietMs = 20;
+  tailOf(b).quietMs = 20;
   b.ws = { readyState: 1, send: () => setImmediate(() => { [audio, words("计算器已"), complete].forEach((v) => b.receive(v)); setTimeout(() => b.receive(words("打开。")), 5); }), close() {} };
   const r = await b.turn({ messages: [{ role: "user", content: "打开计算器" }], tools: [] });
   assert.equal(r.text, "计算器已打开。");

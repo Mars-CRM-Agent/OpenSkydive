@@ -17,7 +17,7 @@ import { bindScope } from "./executor/native/bind.js";
 import { Vision } from "./vision/index.js";
 import { Engine } from "./engine.js";
 import { describeScreen } from "./agent/screen.js";
-import { AppInventory } from "./apps/inventory.js";
+import { AppInventory } from "./apps/inventory.js"; import { screenPicture } from "./apps/screen-picture.js";
 import { imageSize } from "./vision/grounding.js";
 import { agentName, resolveStep } from "./step.js";
 import { observeApp } from "./screentext.js";
@@ -43,7 +43,7 @@ const COND = {
   properties: { ax_contains: { type: "string" }, ax_absent: { type: "string" }, screen_changed: { type: "boolean" }, vision: { type: "string" } },
 };
 const APP = { type: "string", description: "Bundle id, app name or .app path" };
-const MAX_WIDTH = { type: "number", description: "Cap the screenshot's width in pixels (e.g. 1280): a smaller image returns faster; click coordinates are then in that image's pixels" };
+const MAX_WIDTH = { type: "number", description: "Cap the screenshot's width in pixels (e.g. 1280): a smaller image returns faster and costs the model fewer tokens; click coordinates are then in that image's pixels" };
 const STATE = { type: "string", description: "AX tree returned after the plan: \"full\" (default), \"none\", or \"a|b\" for only the lines containing a or b" };
 
 export const TOOLS = [
@@ -104,6 +104,7 @@ export class Runtime {
     this.screen = deps.executor ? deps.screen ?? null : () => describeScreen({ client: this.executor?.client });
     // The apps this computer has (apps/inventory.js), for the runs a user starts; none in unit tests unless given.
     this.apps = deps.apps ?? (deps.executor || process.env.NODE_TEST_CONTEXT ? null : new AppInventory({ log: this.log }));
+    this.picture = deps.picture ?? (deps.executor || process.env.NODE_TEST_CONTEXT ? null : screenPicture(this.executor)); // the main screen, for a task the user speaks (apps/screen-picture.js)
     this.judge = !deps.executor; // the planner's answers get a verdict (agent/verify.js); scripted test brains have none to give
     this.lanes = new Lanes();
     this.desk = deps.desk ?? null;

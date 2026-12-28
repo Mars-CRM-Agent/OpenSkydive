@@ -13,7 +13,7 @@ import { changeSettings, wantsAppSettings } from "./appsettings.js"; import { SE
 import { hasShortcutArgs, wantsShortcutChange } from "./shortcuts.js";
 import { PermissionError } from "./permgate.js";
 import { lookupProductDocs } from "./product-docs.js";
-import { boardFirst, forwardPoints, pointedContext } from "../point/agent-tool.js"; import { guardMarks, noteWindow, runMark } from "../point/mark-run.js";
+import { boardFirst, forwardPoints, pointedContext } from "../point/agent-tool.js"; import { drawHeld, guardMarks, noteWindow, runMark } from "../point/mark-run.js";
 import { nativeContext, runNativeTool } from "./native-tools/index.js";
 import { SYSTEM_PROMPT, laneApp, notOpened, toPlan, browserPlan, openApp, openWeb, openSettings, toolsFor, wantsDraw, wantsFront, wantsQuit, wantsSettings } from "./tools.js";
 import { resolveStep } from "../step.js";
@@ -29,7 +29,7 @@ import { withConsentScope } from "../consent/gate.js";
 import { record } from "./record.js";
 import { Budget, pauseRun } from "./budget.js"; import { settleAnswer, steeredOut } from "./settle.js";
 import { observeApp } from "../screentext.js";
-import { laneOf } from "../tools.js";
+import { laneOf, Runtime } from "../tools.js";
 import { inlineMath } from "../point/mathtext.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
@@ -72,7 +72,7 @@ export class AgentRun {
     this.onceAllowed = new Set(); // consentable high-risk apps allowed once for this run
     this.shots = new Shots({ norm: brain.convention === "norm1000yx" }); // screenshots as the model sees them, and its pixels mapped back (shots.js)
     // No answer before a look at what changed; a live planner also not before acting in the app it opened (verify.js).
-    this.repeat = this.thread.asked.repeats(instruction); this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said, repeat: this.repeat, early: context?.early }); // early: early-check.js; repeat: the newest earlier run with these words, if it finished and made content (repeat.js)
+    this.repeat = this.thread.asked.repeats(instruction); this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said, repeat: this.repeat, early: context?.early, folder: this.rt instanceof Runtime }); // folder: folder-check.js, on the real computer only; early: early-check.js; repeat: the newest earlier run with these words, if it finished and made content (repeat.js)
   }
 
   // Start once `after` (the previous run on this thread) has settled: the log is touched by one
@@ -197,10 +197,10 @@ export class AgentRun {
       budget.settle(results); this.verifier.note(results);
       const unpaid = paymentStop(results); if (unpaid) { this.code = "payment"; return this.finish(false, unpaid, "error", declinedNote(results)); } const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)
       const closed = await closeEarly(this, results); if (closed) return closed; // after every stop check: a verified last step ends the run without a closing call
-      if (!results.length && !r.text && !this.nudged) {
-        // An empty reply is neither an action nor an answer: ask once more.
+      const held = !results.length && !r.text ? await drawHeld(this) : null; // a drawing sent back and never sent again (mark-run.js)
+      if (!results.length && !r.text && (held || !this.nudged)) { // an empty reply is neither an action nor an answer: ask once more
         this.nudged = true;
-        t.push({ role: "user", content: "You replied with nothing. Call the next tool, or answer if the task is done." }, { kind: "nudge", run: this.id });
+        t.push({ role: "user", content: held ?? "You replied with nothing. Call the next tool, or answer if the task is done." }, { kind: "nudge", run: this.id });
         continue;
       }
       this.reviewing = !results.length && !!r.text;

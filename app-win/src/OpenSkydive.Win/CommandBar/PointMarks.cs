@@ -85,6 +85,7 @@ public sealed class PointMarks
     /// <summary>A take starts. Marking the user asked for in a bare earlier take ("我来标注") carries on, with its batch.</summary>
     public void Begin()
     {
+        session.Begin();
         if (session.Armed) return;
         Batch = null;
         taken = 0;
@@ -117,11 +118,12 @@ public sealed class PointMarks
         return (send, r);
     }
 
-    /// <summary>Voice mode ended: marking ends with it.</summary>
+    /// <summary>Voice mode ended: marking ends with it, and rings still on screen fade.</summary>
     public void End()
     {
         session.Stop();
         WatchClicks(false);
+        overlay.Finish();
     }
 
     /// <summary>Polls the left button only while marking; nothing is hooked or consumed.</summary>
@@ -168,7 +170,8 @@ public sealed class PointMarks
             dispatcher.TryEnqueue(() =>
             {
                 Batch ??= r.Value.Batch;
-                try { overlay.Add(r.Value.N, ctx.X, ctx.Y, words); } catch (Exception e) { OpenSkydive.Win.Shell.CrashLog.Write("point overlay: not shown", e); }
+                try { overlay.Add(r.Value.N, ctx.X, ctx.Y, words); if (!session.Taking && !session.Armed) overlay.Finish(); } // the take ended first: fade it here
+                catch (Exception e) { OpenSkydive.Win.Shell.CrashLog.Write("point overlay: not shown", e); }
                 onShot(r.Value.N);
             });
         });

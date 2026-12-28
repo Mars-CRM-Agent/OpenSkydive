@@ -14,6 +14,16 @@ const STATE_UNAVAILABLE: i32 = 0x1;
 // list item, outline (tree) item, row, page tab: selecting them is the click; their default
 // action is often "double click" (Explorer opens the file)
 const SELECT_ROLES: &[i32] = &[0x22, 0x24, 0x1C, 0x25];
+const ROLE_COMBOBOX: i32 = 0x2E;
+pub const DISABLED: &str = "is disabled";
+
+/// A collapsed XAML combo box hit-tests to its selected item: selecting that changes nothing and
+/// the list never opens, so such a hit is left to a real click.
+fn in_combo_box(a: &IAccessible) -> bool {
+    let me = VARIANT::from(0i32);
+    let Ok(p) = (unsafe { a.accParent() }) else { return false };
+    p.cast::<IAccessible>().is_ok_and(|p| role(&p, &me) == ROLE_COMBOBOX)
+}
 
 fn from_window(hwnd: HWND) -> Result<IAccessible, String> {
     unsafe {
@@ -70,9 +80,12 @@ pub fn click(hwnd: HWND, x: i32, y: i32) -> Result<String, String> {
     for _ in 0..12 {
         let st = state(&acc, &child);
         if st & STATE_UNAVAILABLE != 0 {
-            return Err(format!("\"{}\" is disabled", name(&acc, &child)));
+            return Err(format!("\"{}\" {DISABLED}", name(&acc, &child)));
         }
         if st & STATE_SELECTABLE != 0 && SELECT_ROLES.contains(&role(&acc, &child)) {
+            if in_combo_box(&acc) {
+                return Err("combo box".into());
+            }
             unsafe { acc.accSelect(SELFLAG_TAKESELECTION, &child) }.map_err(|e| format!("select: {e}"))?;
             return Ok(format!("selected \"{}\"", name(&acc, &child)));
         }

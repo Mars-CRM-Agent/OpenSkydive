@@ -131,8 +131,9 @@ const ask = async (items, said) => {
 
 test("the unit of axes is in pixels in a live session too", async () => {
   const width = (b) => { const xs = b.paths[0].pts.map((p) => p[0]); return Math.round(Math.max(...xs) - Math.min(...xs)); };
-  assert.equal(width(await draw(graph(), "live")), 320);
-  assert.equal(width(await draw(graph({ unit: undefined }), "live")), 240, "30 pixels when it is left out");
+  const plane = (o) => [...graph(o), { type: "circle", on: "axes", x: 0, y: 3, r: 1 }]; // a figure in the plane keeps its axes; a graph alone is laid out from its data
+  assert.equal(width(await draw(plane(), "live")), 320);
+  assert.equal(width(await draw(plane({ unit: undefined }), "live")), 240, "30 pixels when it is left out");
   const { look } = await readLook({ take, ocr, norm: "live" }), pic = { norm: "live", width: 800, height: 500, frame: { x: 0, y: 0, width: 1600, height: 1000 } };
   assert.equal(fromWindow(graph(), pic, look)[0].unit, 80, "a window's picture, twice as small as the look");
 });

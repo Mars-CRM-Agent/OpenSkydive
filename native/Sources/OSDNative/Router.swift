@@ -96,7 +96,7 @@ final class Router {
             let win = try requireWindow(app)
             let h = try await FrameCapture.hash(pid: app.pid, window: win)
             return ["hash": h]
-        case "windows": return ["windows": WindowList.onScreen()]
+        case "windows", "display": return op == "display" ? try await DisplayCapture.reply(req) : ["windows": WindowList.onScreen()]
         case "window":
             let app = try await requireApp(req)
             let win = try requireWindow(app)

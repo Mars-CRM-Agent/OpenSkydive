@@ -6,7 +6,7 @@ use super::capture::{self, Captured, Gpu};
 use super::ocr::Ocr;
 use super::uia::{self, Uia};
 use super::shared::{self, Frame, GATE};
-use super::{display, encode, focus, geom, quit, session};
+use super::{display, encode, focus, geom, quit, screen, session};
 use crate::elevated;
 use crate::error::{OpError, OpResult};
 use serde_json::{json, Map, Value};
@@ -43,8 +43,9 @@ impl Router {
         if !session::interactive() {
             return Err(OpError::Permission("no-desktop".into()));
         }
-        // Never launch an app for these ops (no apps::resolve).
+        // These take no app, or never launch it (no apps::resolve).
         match op {
+            "display" => return screen::reply(req),
             "windows" => {
                 let procs: std::collections::HashMap<u32, String> = apps::processes().into_iter().collect();
                 let list: Vec<Value> = geom::on_screen_windows(&procs)
