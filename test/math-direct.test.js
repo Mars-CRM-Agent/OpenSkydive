@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { directMath, mathRun } from "../src/agent/math-direct.js";
+import { SpokenLines } from "../src/agent/tts.js";
 import { Thread } from "../src/agent/thread.js";
 
 test("directMath evaluates precedence, parentheses, decimals, percentages, squares and big integers exactly", () => {
@@ -78,4 +79,31 @@ test("mathRun emits final and status done with 0 tool calls and records thread h
   assert.ok(logs.some((l) => /math: direct .* = 23/.test(l)));
   assert.equal(mathRun(runs, "用计算器算 3 加 4 乘以 5"), null);
   assert.equal(mathRun(runs, "3 加 4 乘以 5", { context: { point: { x: 1, y: 2 } } }), null);
+});
+
+test("mathRun with speak:true speaks only the exact program answer once via SpokenLines", async () => {
+  const spoken = [], cast = [];
+  const runs = {
+    active: null,
+    runs: new Map(),
+    threads: { pick: () => new Thread() },
+    rt: { apps: {}, cfg: { account: { api: "https://example.test" } }, account: { token: "t" }, log: () => {} },
+    voice: { gens: new Map(), drop: () => {}, hearRun: (_run, ev) => cast.push({ type: "voice", text: ev.serverContent?.outputTranscription?.text ?? "" }) },
+    cast: (ev) => cast.push(ev),
+    publish(e) { this.lines.observe(e); },
+  };
+  runs.lines = new SpokenLines(runs, {
+    summary: { settleMs: 10, hushMs: 0 },
+    fetch: async (_url, opts) => {
+      const body = JSON.parse(opts.body);
+      spoken.push(body.text);
+      const ndjson = `${JSON.stringify({ type: "started", mime: "audio/pcm;rate=24000" })}\n${JSON.stringify({ type: "audio", data: "AAAA" })}\n${JSON.stringify({ type: "done", credits: 0.01, seconds: 0.5 })}\n`;
+      return new Response(ndjson, { status: 200 });
+    },
+  });
+  const run = mathRun(runs, "3 加 4 乘以 5 等于多少？", { speak: true });
+  await run.closed;
+  await new Promise((r) => setTimeout(r, 80));
+  assert.deepEqual(spoken, ["结果是 23。"], "speaks exact program result once with no extra words");
+  assert.ok(cast.some((e) => e.type === "voice" && e.text === "结果是 23。"));
 });
