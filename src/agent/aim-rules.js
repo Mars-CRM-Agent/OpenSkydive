@@ -8,6 +8,7 @@ import { appsIn, describeApp, nearest, sameApp } from "../apps/resolve.js";
 import { LEAVE_FULL, aboutPage, asksAway, asksQuit, isCorrection, isDismissal, namesBar, onlyAsksScreen, onlyText, saysWeb, wantsBigger } from "../apps/words.js";
 import { isAwayKey, isFullKey, isZoomKey } from "../apps/undo.js";
 import { siteOf } from "../apps/known.js";
+import { calcPrecedenceRefusal } from "./calc.js";
 
 // Names that stand for a thing inside an app, not for an app: Finder, Settings or a document app may open it.
 const THING = /设置|設定|偏好|文件|文档|文檔|表格|幻灯片|演示|照片|图片|视频|影片|歌|音乐|目录|下载|桌面|网络|蓝牙|\b(?:settings?|preferences|files?|folders?|documents?|sheets?|slides?|photos?|videos?|songs?|music|downloads?|wi-?fi|bluetooth)\b|\.\w{2,5}$/i;
@@ -117,6 +118,10 @@ async function why(aim, name, args, { known }) {
   if ((name === "open_app" && !args.file) || name === "activate_app") return app ? wrongTarget(aim, app) : null;
   if (name === "quit_app" && LEAVE_FULL.test(aim.said) && !asksQuit(aim.said)) return `the user asked to leave full screen, not to quit ${app?.name ?? id}. Take its window out of full screen with press_key ${aim.os === "win32" ? "F11" : "ctrl+cmd+f"} if it still is`;
   if (name === "click" && app) return otherWindow(aim, app, args);
+  if (name === "type_text" && aim.os === "win32" && typeof args?.text === "string") {
+    const c = await calcPrecedenceRefusal(aim, app, id, args.text);
+    if (c) return c;
+  }
   if (name !== "press_key" || !app) return null;
   const keys = keysOf(args);
   if (keys.some((k) => isAwayKey(k, aim.os)) && !asksAway(aim.said)) return `the user did not ask to hide or minimize ${app.name}. "退下" or "go away" is said to the command bar only`;

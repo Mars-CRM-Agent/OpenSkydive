@@ -36,6 +36,7 @@ const MAX_APPS = 16;
 const ANSWER_NOW = "[The user only asks what is on the screen: this list and this picture are that. Answer from them now in one short sentence: the app in front and what it shows, then the other windows that can be seen. Leave out apps with no visible window and notices, unless asked. Call a tool only for a detail that cannot be read in them]";
 export const PICTURE_NOTE = "[The picture is the user's main screen now, to tell what they have in front of them; black areas are password managers. Never take a click position from it: observe the app first]";
 const AGAIN_MS = 5000; // the Start menu takes 2-3 s to read
+const COLD_MS = 20_000; // cold Windows Start menu scan before the first apps.json cache exists
 const FRONTS = new Set(["activate_app", "open_app", "quit_app", "press_key", "click", "draw"]);
 
 const within = (p, ms, other = null) => { let t; return Promise.race([Promise.resolve(p).catch(() => other), new Promise((ok) => { t = setTimeout(ok, ms, other); })]).finally(() => clearTimeout(t)); };
@@ -153,10 +154,12 @@ export class Aim {
 
   /** A name the list lacks may be an app installed since it was read: one new read, before anyone is told it is not here. */
   async findNew(name) {
-    const t0 = Date.now(), list = await within(this.apps.again?.(), AGAIN_MS);
+    const t0 = Date.now(), waitMs = this.apps.ready === false ? COLD_MS : AGAIN_MS;
+    const list = await within(this.apps.again?.(), waitMs);
     if (list) this.list = list;
-    const f = list ? await this.find(name) : {};
-    this.log(`aim: "not on the list" read again ${Date.now() - t0} ms, ${list ? (f.app ? "found" : "still not there") : "late"}`);
+    const f = list && this.apps.ready !== false ? await this.find(name) : {};
+    this.log(`aim: "not on the list" read again ${Date.now() - t0} ms, ${this.apps.ready === false ? "list not ready" : list ? (f.app ? "found" : "still not there") : "late"}`);
+    if (this.apps.ready === false) return { none: undefined, near: undefined };
     return f.app || f.ask ? { none: undefined, near: undefined, ...f } : f;
   }
 
@@ -181,14 +184,22 @@ export class Aim {
   /** The gate before each tool call: a refusal in words for the planner, or null. */
   async check(name, args) {
     const a = args?.app;
-    if (a && !isGenericBrowser(a) && !this.entry(a)) this.list = (await within(this.apps.list({ fresh: true }), START_MS * 2)) ?? this.list; // it may have started since
-    return refuse(this, name, args, { known: async (id) => !!this.entry(id) || !!(await within(this.has(id, this.os), 3000, true)) });
+    if (a && !isGenericBrowser(a) && !this.entry(a)) {
+      const cold = this.apps.ready === false, t0 = Date.now();
+      const read = cold && this.apps.again ? this.apps.again() : this.apps.list({ fresh: true });
+      this.list = (await within(read, cold ? COLD_MS : START_MS * 2)) ?? this.list; // cold: wait for initial scan; warm: running apps only
+      if (cold) this.log(`aim: waited ${Date.now() - t0} ms for app list (${this.list.length} apps, ready=${this.apps.ready !== false})`);
+    }
+    return refuse(this, name, args, { known: async (id) => !!this.entry(id) || this.apps.ready === false || !!(await within(this.has(id, this.os), 3000, true)) });
   }
 
   /** Opens for exec(): an app asked to the front is read back from the system. */
   async open(id, { front = false, file, signal } = {}) {
     const app = this.entry(id), r = this.request;
-    if (file || !app || !(front || (r?.only && r.app && sameApp(app, r.app)))) return openApp(app?.open ?? id, { front, file });
+    if (file || !app || !(front || (r?.only && r.app && sameApp(app, r.app)))) {
+      const opened = await openApp(app?.open ?? id, { front, file });
+      return opened ?? (this.os === "win32" && !front && !file && app?.open && app.open !== id ? app.open : undefined);
+    }
     const s = await this.show(app, { signal });
     this.log(`aim: show ${app.id} ${s.ok ? "in front" : `not in front (now ${s.now})`} ${s.ms} ms${s.launched ? ", launched" : ""}`);
     if (!s.ok) { this.missed = { app, now: s.now }; throw new Error(`${app.name} did not come to the front; another app is still there. Do not say it is open or in front: tell the user it did not work, in the language of the user's sentence`); }

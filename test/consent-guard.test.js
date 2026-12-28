@@ -156,7 +156,7 @@ test("a chat that talks about money is not a checkout page", async () => {
 
 test("a Shortcut named as a payment waits; others run", async () => {
   const { gate, x } = fakeApp(PAGES.zhPay), ran = [];
-  const run = async (_c, args) => { ran.push(args[1]); return ""; };
+  const run = async (_c, args) => { ran.push(/run shortcut "([^"]+)"/.exec(args.join(" "))?.[1]); return ""; };
   x.reply = () => false;
   await assert.rejects(runShortcuts({ action: "run", name: "给房东转账" }, { run, rt: { consent: gate } }), declined);
   await runShortcuts({ action: "run", name: "打开台灯" }, { run, rt: { consent: gate } });
