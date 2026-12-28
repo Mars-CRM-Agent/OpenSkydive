@@ -34,7 +34,7 @@ import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE, spokenBase } from "./voiceout.js";
 import { speechConfig, paceNote } from "./voiceconf.js";
 import { CLOCK_NOTE } from "./frame-clock.js";
-import { hanPieces } from "./han-spaces.js";
+import { askFresh, joinSpoken } from "./realtime-turn.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
@@ -74,9 +74,7 @@ export class RealtimeBrain {
   // turn that call ended, and would end the next turn empty.
   receive(v) {
     this.addUsage(v.usageMetadata);
-    const words = v.serverContent?.outputTranscription;
-    if (words?.text) words.text = (this.spoken ??= hanPieces())(words.text);
-    if (v.toolCall || v.serverContent?.turnComplete || v.serverContent?.interrupted) this.spoken = null;
+    joinSpoken(this, v);
     this.onVoice?.(v);
     this.onLive?.(v);
     for (const id of v.toolCallCancellation?.ids ?? []) this.cancelled.add(id);
@@ -96,6 +94,10 @@ export class RealtimeBrain {
     if (!u) return;
     const image = (u.promptTokensDetails ?? []).filter((d) => /IMAGE|VIDEO/.test(d.modality)).reduce((n, d) => n + (d.tokenCount ?? 0), 0);
     Object.assign(this.usage, { prompt: this.usage.prompt + (u.promptTokenCount ?? 0), response: this.usage.response + (u.responseTokenCount ?? 0), image: this.usage.image + image, turns: this.usage.turns + 1 });
+    if (this.hosted) { // Mars-Live bills each generation by these counts (credit-cap.js reads them)
+      const c = liveCredits(u);
+      this.liveSpend = { spent: Math.round(((this.liveSpend?.spent ?? 0) + c) * 1000) / 1000, last: c };
+    }
     this.onUsage?.(u, this.usage.turns);
   }
 
@@ -150,16 +152,8 @@ export class RealtimeBrain {
   // So does a session that says nothing at all to a tool result: 3 of 1138 answers to a drawing never came, two after
   // the nudge as well, while the slowest of the others took 8.5 s (macOS and Windows, 2026-12-26).
   async turn(args) {
-    const opened = !this.ws;
-    try {
-      const r = await this.ask(args);
-      // A session whose first answer is empty goes on badly: asked again it spoke without a word of text, and the run
-      // ended with "The model gave no answer." (macOS, 2026-12-27). A new session gets the task once more.
-      if (!opened || r.text || r.toolCalls.length || this.video || args.signal?.aborted || this.closed) return r;
-      if (this.ws) this.ws.onmessage = this.ws.onclose = null;
-      this.ws?.close(); this.ws = null;
-      return await this.ask(args);
-    } catch (e) {
+    // An empty first answer gets a new session once (realtime-turn.js).
+    try { return await askFresh(this, args); } catch (e) {
       if (!(e.silent || RESTART_CODES.includes(e.closeCode)) || args.signal?.aborted || this.closed) throw e;
       return this.ask(args);
     }
@@ -266,6 +260,21 @@ export const AUDIO_MIME = "audio/pcm;rate=16000";
 export const SILENCE_MS = 500;
 
 export const NUDGE = "(Continue with the task.)";
+
+// Mars-Live's price, US$ per million tokens by modality (Mars_CRM live_relay/meter.rs LIVE_RATES, 2026-12-25), and
+// credits = US$ x 300 (pricing: 3x markup, 100 credits a dollar). As meter.rs usage_of does, a modality not here and
+// tokens the details do not list are priced at the dearest rate of their side (audio); thinking and the tool-use prompt at text rates.
+const LIVE_IN = { TEXT: 0.75, AUDIO: 3.0, IMAGE: 1.0, VIDEO: 1.0 }, LIVE_OUT = { TEXT: 4.5, AUDIO: 12.0 };
+export function liveCredits(u) {
+  const side = (total, list, rates) => {
+    let listed = 0, usd = 0;
+    for (const d of list ?? []) { listed += d.tokenCount ?? 0; usd += (d.tokenCount ?? 0) * (rates[d.modality] ?? rates.AUDIO); }
+    return usd + Math.max(0, (total ?? 0) - listed) * rates.AUDIO;
+  };
+  const usd = (side(u?.promptTokenCount, u?.promptTokensDetails, LIVE_IN) + side(u?.responseTokenCount, u?.responseTokensDetails, LIVE_OUT) +
+    (u?.thoughtsTokenCount ?? 0) * LIVE_OUT.TEXT + (u?.toolUsePromptTokenCount ?? 0) * LIVE_IN.TEXT) / 1e6;
+  return Math.round(usd * 300 * 1000) / 1000;
+}
 
 // One generation's usageMetadata as a log phrase: "in 12034 (TEXT 9800, IMAGE 1200, AUDIO 1034) out 210 (AUDIO 180, TEXT 30)".
 export function liveUsage(u) {

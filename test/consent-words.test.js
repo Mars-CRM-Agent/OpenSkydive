@@ -47,3 +47,15 @@ test("only a whole, plain answer counts", () => {
   for (const s of ["拒绝", "我拒绝。", "不同意", "不要付款", "取消", "停止", "拒絕", "Decline", "No", "Cancel", "I don't agree", "Don't pay"]) assert.equal(spokenAnswer(s), false, s);
   for (const s of ["", "嗯", "好", "是", "同意吗", "同意吗？", "要付款 99 元给蓝山咖啡，同意吗？", "同意 拒绝", "他说同意", "我不确定要不要同意", "同意个头", "统一", "yes", "ok", "agree with him", "do you agree", "同意付款 99 元"]) assert.equal(spokenAnswer(s), null, s);
 });
+
+test("several pieces are a yes only when nothing else comes before it; a refusal said last stands", () => {
+  for (const s of ["我。同意。", "我，同意", "嗯。同意。", "再加一块蛋糕，同意", "I. Agree.", "好。同意。", "付款。同意。"]) assert.equal(spokenAnswer(s), null, s);
+  for (const s of ["我同意。", "同意。同意。", "同意，付款。", "Yes, I agree.", "同意。我同意。"]) assert.equal(spokenAnswer(s), true, s);
+  for (const s of ["我不。同意。", "不，同意", "先不同意", "同意。不同意。", "再加一块蛋糕。不同意。", "要付款 99 元给蓝山咖啡，同意吗？不同意。"]) assert.equal(spokenAnswer(s), false, s);
+});
+
+test("giving up the purchase or exit words alone are a no to a payment question; with a change in them they are no answer", () => {
+  for (const s of ["算了，不买了", "算了", "不买了。", "算了，我不想买了", "Never mind, I don't want it", "退出", "不用了。", "退出，不用了", "exit"]) assert.equal(spokenAnswer(s), false, s);
+  for (const s of ["算了，换成美式", "不用了，换成美式", "不要蛋糕", "算了，还是买吧", "退出登录", "再加一块蛋糕"]) assert.equal(spokenAnswer(s), null, s);
+  assert.equal(spokenAnswer("算了，不买了", "delete"), null);
+});

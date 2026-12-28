@@ -80,7 +80,9 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
     const add = (pts, extra = {}) => { if (pts.length >= 2) { points += pts.length; paths.push({ pts, color, width: w, ...extra, item: i }); } };
     const label = (text, x, y, size = 15, anchor = "center") => {
       const t = mathText(text).slice(0, 40), sz = r1(Math.max(10 * sp.dpi, Math.min(60 * sp.dpi, T(sp, size)))), cw = textWidth(t, sz);
-      const x0 = anchor === "center" ? x - cw / 2 : x;
+      // "away" from a direction: the label's near edge one gap past (x, y) along it (an arrow's words past its tail).
+      if (anchor?.dir) { const [dx, dy] = anchor.dir, g = 6 * sp.dpi; x += dx * (g + cw / 2); y += dy * (g + sz * 0.6); }
+      const x0 = anchor === "left" ? x : x - cw / 2;
       texts.push({ x: r1(x0), y: r1(y - sz * 0.65), lines: [t], color, size: sz, item: i, label: true, of: kind, at: [r1(x0 + cw / 2), r1(y - sz * 0.65 + sz * 0.6)] });
     };
     try {
@@ -104,7 +106,10 @@ export function buildBoard(items, sp, { bg = () => "#FFFFFF" } = {}) {
           if (pts.length < 2) throw new Error(kind === "polyline" ? "points needs 2 or more [x, y]" : "from and to are required, as [x, y]");
           add(pts, { ...(it.dashed && { dash: true }), ...(kind === "underline" && { underline: true, ...(it.snapped && { snapped: true }) }) });
           if (kind === "arrow" || it.arrow) add(head(pts.at(-2), pts.at(-1), 11 * sp.dpi), { fill: true, closed: true });
-          if (it.label) label(it.label, pts.at(-1)[0] + 6 * sp.dpi, pts.at(-1)[1] - 12 * sp.dpi, 15, "left");
+          // An arrow's words stand past its tail, away from what it points at: at the head they covered the balloon
+          // it pointed to (Windows, 2026-12-28). Other lines keep theirs at the end.
+          if (it.label && kind === "arrow") { const [a, b] = [pts[0], pts[1]], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; label(it.label, a[0], a[1], 15, { dir: [(a[0] - b[0]) / d, (a[1] - b[1]) / d] }); }
+          else if (it.label) label(it.label, pts.at(-1)[0] + 6 * sp.dpi, pts.at(-1)[1] - 12 * sp.dpi, 15, "left");
           break;
         }
         case "circle": {

@@ -56,20 +56,25 @@ struct HUDView: View {
             // ends voice mode and keeps what is in the field); between takes, the voice status ("Sent: …",
             // "Checking: …") on the right, vertically centred.
             HStack(spacing: 12) {
-                TextField(text: Binding(get: { model.text }, set: { model.typed($0) }),
-                          prompt: Text("I'm all ears… or type").foregroundStyle(.primary)) { EmptyView() }
-                    .textFieldStyle(.plain)
-                    // A take streaming in, or the field taking focus, would leave the heard text selected: the caret goes after it.
-                    .onChange(of: model.text) { Self.caretToEnd() }
-                    .onChange(of: model.focusRequest) { Self.caretToEnd() }
-                    .onAppear { Self.caretToEnd() }
-                    .font(.system(size: 17, weight: model.text.isEmpty ? .semibold : .medium))
-                    .focused($focused)
-                    .onSubmit { model.submit() }
+                ZStack(alignment: .leading) {
+                    // The prompt never shrinks: the listening line beside it takes only the room the prompt leaves.
+                    Text("I'm all ears… or type").font(.system(size: 17, weight: .semibold)).fixedSize().hidden()
+                    TextField(text: Binding(get: { model.text }, set: { model.typed($0) }),
+                              prompt: Text("I'm all ears… or type").foregroundStyle(.primary)) { EmptyView() }
+                        .textFieldStyle(.plain)
+                        // A take streaming in, or the field taking focus, would leave the heard text selected: the caret goes after it.
+                        .onChange(of: model.text) { Self.caretToEnd() }
+                        .onChange(of: model.focusRequest) { Self.caretToEnd() }
+                        .onAppear { Self.caretToEnd() }
+                        .font(.system(size: 17, weight: model.text.isEmpty ? .semibold : .medium))
+                        .focused($focused)
+                        .onSubmit { model.submit() }
+                }
                 if model.text.isEmpty {
-                    Text(model.listeningLanguage).font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.tail)
+                    ListeningLine(text: model.listeningLanguage, localModel: model.listeningLocalModel)
+                        .font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .trailing)
+                        .layoutPriority(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -111,12 +116,14 @@ struct HUDView: View {
     }
 
     /// One control at a time. While listening, a stop button ends voice mode and sends the take in
-    /// progress (Esc discards it); while a run is going, a stop button ends the run (Fn still speaks a
-    /// correction); otherwise the mic.
+    /// progress (Esc discards it); while a run is going, a stop button ends the run and voice together,
+    /// also when the bar was summoned to steer it (Fn still speaks a correction); otherwise the mic.
     @ViewBuilder private var controls: some View {
-        if model.isListening, model.consent == nil {
+        if model.phase == .running || model.consent != nil {
+            stopButton(action: model.stop).help("Stop (Esc)")
+        } else if model.isListening {
             stopButton(action: model.toggleListening).help("Stop voice mode (Esc discards what you are saying)")
-        } else if model.isBusy || model.consent != nil {
+        } else if model.isBusy {
             stopButton(action: model.stop).help("Stop (Esc)")
         } else {
             Button(action: model.toggleListening) {

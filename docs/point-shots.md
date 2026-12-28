@@ -28,7 +28,8 @@ it only because the request asks to send. Rings the planner draws (`mark_screen`
 affected.
 
 Each shot shows on screen as it is taken: a numbered red ring pops in where the pointer was, and a bubble
-under it shows your words as they are heard. The marks fade a few seconds after you stop talking.
+under it shows your words as they are heard. The marks fade a few seconds after you stop talking,
+also when voice mode is cancelled or a shot comes back after the take ended.
 
 Shots of one request are kept together in a batch folder with a Markdown note, and the agent forwards the
 batch when you ask: in the background to an Orca bot or terminal or to the model, or visibly, pasted into

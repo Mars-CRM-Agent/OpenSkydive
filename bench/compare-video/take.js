@@ -21,6 +21,7 @@ import { TOOLS } from "./drivers/index.js";
 import { TOOL_BUNDLES, TOOL_OWNERS, silence, unsilence } from "./drivers/common.js";
 import { RECT, frameWatch, park, preflight, privacyMasks, restore } from "./lib/clean.js";
 import { follower } from "./lib/follow.js";
+import { pollRound } from "./lib/poll.js";
 import { appNames, apps, hidePids, mainDisplay, windows } from "./lib/mac.js";
 import { Recorder } from "./lib/recorder.js";
 import { appendRow, outDir } from "./lib/results.js";
@@ -29,6 +30,7 @@ import { requeueEnv } from "./lib/requeue-guard.js";
 import { onInterrupt, takeCleanup } from "./lib/take-cleanup.js";
 import { contactSheet } from "./lib/sheet.js";
 import { sleep } from "./lib/sh.js";
+import { SPAWN_EACH } from "../compare/osa.js";
 
 // Window owners of the tool being recorded. The other tools' windows count as dirty: another session's
 // OpenSkydive observe reopened its command bar, listening, in the middle of a Freefall take.
@@ -49,6 +51,10 @@ const DONE_GRACE_MS = 4000;
 async function main() {
   if (!scenarioId || !TOOLS[toolId]) {
     console.error("usage: take.js <scenario> <osd|skydive|freefall> [--out <dir>] [--timeout <s>] [--rehearse]");
+    return 2;
+  }
+  if (SPAWN_EACH) {
+    console.error("take: OSD_BENCH_OSA=spawn starts one osascript per call; it is for step-loop.js's control run only");
     return 2;
   }
   const scenario = await loadScenario(scenarioId);
@@ -158,10 +164,7 @@ async function record(scenario, tool, file, dir, row, live) {
   let last = null, passAt = null, doneAt = null, passReadMs = null, maxReadMs = 0;
   while (Date.now() < t0 + timeoutS * 1000) {
     const at = Date.now();
-    const timed = scenario.readback().catch((e) => ({ pass: false, detail: `readback error: ${e.message}` }))
-      .then((r) => ({ r, ms: Date.now() - at }));
-    follow?.sample(at - t0);
-    const [{ r: rb, ms: readMs }] = await Promise.all([timed, watch.sample(at - t0)]);
+    const { rb, readMs } = await pollRound({ scenario, watch, follow, at, t0 });
     last = rb;
     maxReadMs = Math.max(maxReadMs, readMs);
     // The pass time is the start of the first passing readback; readback_ms (its duration) is the resolution.

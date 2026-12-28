@@ -23,6 +23,7 @@ const EN = {
   source: "Source: OpenSkydive's own recordings and checks, not an independent leaderboard. Every take is on video, and the data is machine-readable:",
   matrix: "Results by task",
   matrixSub: "PASS or FAIL and seconds from the end of the instruction to the first passing readback (for a FAIL: when the take ended). One take per tool and task; for OpenSkydive, the median of its takes in the newest round. Each task links to its comparison page with the video.",
+  slowNotice: "When these runs were recorded on December 17, 7 of the 10 Skydive recordings showed a slow-network warning, so their times are not a speed comparison.",
   thTask: "Task", thTool: "Tool", thResult: "Result", thTime: "Time", thReason: "What happened", thPasses: "Passed", thMedian: "Median time of passes",
   headline: "Headline",
   thVersion: "Version", thModel: "Model", thInput: "How the instruction was given", thDates: "Recorded",

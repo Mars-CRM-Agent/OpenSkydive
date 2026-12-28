@@ -120,3 +120,14 @@ test("any other capture error still fails the observation", async () => {
   const x = { ax: async () => CALC, frame: async () => { throw new Error("native frame: window gone"); } };
   await assert.rejects(observeApp(x, { app: "Calculator", screenshot: true }), /window gone/);
 });
+
+test("max_width also applies to the frame that OCR reads", async () => {
+  const asked = [];
+  const x = {
+    ax: async () => WECHAT,
+    screenText: async (app, opts) => { asked.push(opts); return { png: Buffer.from("ocr"), width: 10, height: 10, text: [] }; },
+  };
+  await observeApp(x, { app: "FL64.exe", screenshot: true, max_width: 1280 });
+  await observeApp(x, { app: "FL64.exe", screenshot: true });
+  assert.deepEqual(asked, [{ maxWidth: 1280 }, {}]);
+});

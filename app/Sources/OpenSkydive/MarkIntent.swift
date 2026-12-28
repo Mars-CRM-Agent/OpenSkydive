@@ -81,9 +81,14 @@ enum MarkIntent {
 struct MarkSession {
     private(set) var armed = false
     private var pointed = 0
+    /// A take is being heard. A shot that answers outside one has no take end left to fade its ring.
+    private(set) var taking = false
+
+    mutating func begin() { taking = true }
 
     /// Take a shot where the pointer is (`shoot`); clear the marks on screen (`clear`).
     mutating func heard(_ text: String, words: Bool) -> (shoot: Bool, clear: Bool) {
+        taking = true // voice mode hears the next request without a new begin()
         let kind = MarkIntent.kind(text)
         if kind == .exit { armed = false; return (false, true) }
         if kind == .invoke, !armed { armed = true; pointed = 0 }
@@ -100,6 +105,7 @@ struct MarkSession {
     /// and it is not sent, even when the user already clicked before it ended; those shots go with the next take.
     mutating func end(_ text: String) -> Bool {
         pointed = 0
+        taking = false
         let s = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return false }
         let kind = MarkIntent.kind(s), bare = MarkIntent.bare(s)
@@ -109,5 +115,5 @@ struct MarkSession {
         return true
     }
 
-    mutating func stop() { armed = false; pointed = 0 }
+    mutating func stop() { armed = false; pointed = 0; taking = false }
 }
