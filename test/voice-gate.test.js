@@ -112,3 +112,21 @@ test("a fan that starts mid-take stops counting as speech within seconds", () =>
   assert.ok(h.dials.every((d) => d.bytes < 10 * RATE * 2), "a short one at most");
   h.relay.close();
 });
+
+test("a word said alone stops its dictation after 0.8 s of silence; a pause inside longer speech keeps 2 s", () => {
+  const h = harness();
+  play(h.relay, room(5));
+  play(h.relay, speech(0.6)); // "退出"
+  play(h.relay, room(0.6));
+  assert.equal(h.dials[0].stops, 0, "0.6 s after a short word: still listening");
+  play(h.relay, room(0.4));
+  assert.equal(h.dials[0].stops, 1, "1 s after a short word: settled");
+  play(h.relay, room(5));
+  play(h.relay, speech(0.6)); // "退出" then, without a long pause, "计算器"
+  play(h.relay, room(0.5));
+  play(h.relay, speech(0.9));
+  play(h.relay, room(1.5));
+  assert.equal(h.dials[1].stops, 0, "about 1.2 voiced seconds: the 2 s pause applies");
+  play(h.relay, room(0.7));
+  assert.equal(h.dials[1].stops, 1);
+});

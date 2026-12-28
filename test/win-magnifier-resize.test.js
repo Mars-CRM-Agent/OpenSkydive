@@ -14,7 +14,7 @@ const between = (src, from, to) => { const a = src.indexOf(from); assert.ok(a >=
 test("the glass surface is resized on the window's thread, never from the capture thread", () => {
   const frame = between(draw, "void Draw(Direct3D11CaptureFramePool sender)", "bool Blank(");
   assert.doesNotMatch(frame, /CanvasComposition\.Resize\(/, "Draw never resizes on the capture thread");
-  assert.match(frame, /Interlocked\.Exchange\(ref resizing, 1\) == 0\) queue\.TryEnqueue\(\(\) => ResizeSurface\(w, h\)\);/,
+  assert.match(frame, /Interlocked\.Exchange\(ref resizing, 1\) == 0\) ui\.TryEnqueue\(\(\) => ResizeSurface\(w, h\)\);/,
     "Draw hands one resize at a time to the window's thread");
   const resize = between(draw, "void ResizeSurface(", "void Draw(");
   const calls = [...draw.matchAll(/CanvasComposition\.Resize\(/g)];

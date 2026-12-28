@@ -527,6 +527,7 @@
   <data name="Agent_NoModel" xml:space="preserve"><value>登录即可使用默认模型 Mars-2.0 Flare，新账号赠送免费积分。也可以在“设置 › 模型”中添加自己的模型。</value></data>
   <data name="Agent_NoPlan" xml:space="preserve"><value>你的账户目前没有有效套餐，托管模型已停用。请在“设置 › 账户”中选择套餐，或在“设置 › 模型”中添加模型。</value></data>
   <data name="Agent_NoAgent" xml:space="preserve"><value>没有智能体连接到命令栏。请通过 openskydive antigravity 接入 Antigravity，或在“智能体”菜单中切换为“自动”或“内置规划器”。</value></data>
+  <data name="Agent_HostedOff" xml:space="preserve"><value>托管模型已关闭，本地模型也没有启动。请在“智能体”菜单中选一个 Mars 模型。</value></data>
   <data name="Model_ApiKey" xml:space="preserve"><value>API Key</value></data>
   <data name="Model_ApiKeyPaste" xml:space="preserve"><value>粘贴 Key</value></data>
   <data name="Model_ApiKeySaved" xml:space="preserve"><value>已保存 · 粘贴可替换</value></data>
@@ -583,7 +584,7 @@
   <data name="Onb_BenefitModelTitle" xml:space="preserve"><value>开箱即用托管模型（Mars-2.0 Flare）</value></data>
   <data name="Onb_BenefitModelBody" xml:space="preserve"><value>无需接入 Claude Code、Codex 或手动填密钥，装好就能操作 Windows 应用。</value></data>
   <data name="Onb_BenefitVoiceTitle" xml:space="preserve"><value>内置 Mars Voice 云端语音</value></data>
-  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>中英双语实时识别，仅在收音时按秒计费（0.08 积分/秒），说完即停。</value></data>
+  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>实时语音识别，仅在收音时按秒计费：中英文约 0.012 积分/秒，日韩泰语约 0.08 积分/秒。</value></data>
   <data name="Onb_AccountChecking" xml:space="preserve"><value>正在检查登录状态…</value></data>
   <data name="Onb_AccountSignedIn" xml:space="preserve"><value>已登录</value></data>
   <data name="Onb_AccountTrialCredits" xml:space="preserve"><value>免费试用：剩余 {0} / {1} 积分</value></data>
@@ -614,7 +615,7 @@
   <data name="Onb_Prompt2Sub" xml:space="preserve"><value>Windows 记事本</value></data>
   <data name="Onb_Prompt3" xml:space="preserve"><value>打开系统设置，查看当前系统版本</value></data>
   <data name="Onb_Prompt3Sub" xml:space="preserve"><value>Windows 设置</value></data>
-  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice 仅在收音时按秒计费（0.08 积分/秒）。说完会自动发送，12 秒无声也会自动停止，不会空跑。</value></data>
+  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice 仅在收音时按秒计费：中英文约 0.012 积分/秒，日韩泰语约 0.08 积分/秒。说完会自动发送，12 秒无声也会自动停止，不会空跑。</value></data>
   <data name="Onb_VoiceStartBtn" xml:space="preserve"><value>点击开始说话</value></data>
   <data name="Onb_VoiceStopBtn" xml:space="preserve"><value>停止并发送</value></data>
   <data name="Onb_VoiceTryAnotherBtn" xml:space="preserve"><value>再说一个任务</value></data>
@@ -677,6 +678,16 @@
   <data name="Relay_Remove" xml:space="preserve"><value>移除</value></data>
   <data name="Relay_NoAnswer" xml:space="preserve"><value>OpenSkydive 服务没有响应。</value></data>
   <data name="Relay_NotListed" xml:space="preserve"><value>该中转站没有列出 {0}。它列出的是：{1}</value></data>
+  <data name="Relay_Fail_key" xml:space="preserve"><value>API Key 被拒绝。请检查 Key 是否正确、是否有这个模型的权限。</value></data>
+  <data name="Relay_Fail_model" xml:space="preserve"><value>服务器不认识这个模型名。请核对“模型”一栏。</value></data>
+  <data name="Relay_Fail_endpoint" xml:space="preserve"><value>这个地址上没有模型接口。请检查接口地址（OpenAI 格式一般以 /v1 结尾）。</value></data>
+  <data name="Relay_Fail_quota" xml:space="preserve"><value>额度或余额已用完。请到服务商处充值，或换一个 Key。</value></data>
+  <data name="Relay_Fail_busy" xml:space="preserve"><value>服务器限流了。请等一分钟再测试。</value></data>
+  <data name="Relay_Fail_timeout" xml:space="preserve"><value>服务器超时未回应。请检查网络或代理后再测试。</value></data>
+  <data name="Relay_Fail_local" xml:space="preserve"><value>本机这个地址没有服务在运行。请先启动模型服务。</value></data>
+  <data name="Relay_Fail_network" xml:space="preserve"><value>连不上服务器。请检查接口地址、网络或代理。</value></data>
+  <data name="Relay_Fail_server" xml:space="preserve"><value>服务器自身出错。请稍后再试，或联系服务方。</value></data>
+  <data name="Relay_Fail_refused" xml:space="preserve"><value>服务器拒绝了这个请求，原因见下方原文。</value></data>
   <data name="Relay_EditTitle" xml:space="preserve"><value>编辑 {0}</value></data>
   <data name="Relay_SheetIntro" xml:space="preserve"><value>任何 OpenAI 格式或 Anthropic 格式的 API：中转站、网关或你自己的服务器。</value></data>
   <data name="Relay_Name" xml:space="preserve"><value>名称</value></data>
@@ -799,6 +810,8 @@
   <data name="Credits_FreeLeft" xml:space="preserve"><value>免费积分剩余 {0}</value></data>
   <data name="Voice_ListeningFallback" xml:space="preserve"><value>Mars 语音不可用 · 改用本机 {0} 聆听</value></data>
   <data name="Voice_MarsFallback" xml:space="preserve"><value>Mars 语音不可用时改用本机模型</value></data>
+  <data name="Voice_MarsLocalFirst" xml:space="preserve"><value>先用本机模型聆听</value></data>
+  <data name="Voice_MarsLocalFirstDetail" xml:space="preserve"><value>打开后，已下载本机模型时，语音输入在这台电脑上识别，不耗额度。真人录音测试中，英文比 Mars 语音更准，中英混说不如 Mars 语音。没有可用的本机模型，或上面的开关关闭时，由 Mars 语音聆听。</value></data>
   <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>断网、额度用完或响应太慢时，Mars 语音把这次输入交给你已下载的最佳本机模型，在这台电脑上运行，不耗额度。还没有下载模型时会自动下载一个：内存 16 GB 及以上下载 Qwen3-ASR，否则下载 X-ASR。</value></data>
   <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>认得你的词汇表</value></data>
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**中英混说最准**，并**用你的词汇表**认出产品名；每次停顿后出字；约需 2 GB 内存</value></data>
@@ -890,5 +903,18 @@
   <data name="Diag_Unreachable" xml:space="preserve"><value>无法连接 OpenSkydive，请检查网络后重试。</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>页面滚动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>窗口移动了，屏幕上的书写已清除。再说一次即可重画。</value></data>
+
+  <data name="HighRisk_WindowTitle" xml:space="preserve"><value>应用控制授权请求</value></data>
+  <data name="HighRisk_Title" xml:space="preserve"><value>允许 OpenSkydive 控制 {0} 吗？</value></data>
+  <data name="HighRisk_Body" xml:space="preserve"><value>{0} 属于高风险敏感应用。允许后，OpenSkydive 可在 {0} 中点击、输入和发送快捷键。你可以随时在“设置 › 权限”中撤销永久授权。</value></data>
+  <data name="HighRisk_Deny" xml:space="preserve"><value>不允许</value></data>
+  <data name="HighRisk_AllowOnce" xml:space="preserve"><value>仅这次允许</value></data>
+  <data name="HighRisk_AllowAlways" xml:space="preserve"><value>永久允许</value></data>
+  <data name="HighRisk_Footnote" xml:space="preserve"><value>“仅这次允许”只在当前任务有效。密码管理器、终端和 iPhone 镜像永远不会被控制。</value></data>
+  <data name="HighRisk_SettingsSection" xml:space="preserve"><value>已授权的高风险应用</value></data>
+  <data name="HighRisk_SettingsEmpty" xml:space="preserve"><value>当前没有永久授权的高风险应用。</value></data>
+  <data name="HighRisk_SettingsLoading" xml:space="preserve"><value>正在加载已授权应用…</value></data>
+  <data name="HighRisk_Revoke" xml:space="preserve"><value>撤销</value></data>
+  <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>这里列出你选择“永久允许”的高风险应用。撤销后在下一次操作时立即生效。密码管理器、终端和 iPhone 镜像永远不会被控制。</value></data>
   <data name="Agent_NeedsKey" xml:space="preserve"><value>需要 Key</value></data>
 </root>

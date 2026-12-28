@@ -86,6 +86,7 @@ public sealed partial class ShellApp : IDisposable
             Quit();
         });
         Supervisor.Start();
+        HighRiskConsentCenter.Start(_dispatcher, () => Supervisor.BaseUri);
         MarsVoice.Start(_dispatcher);
         OpenSkydive.CommandBar.CreditsWatch.OpenPlans = () => _dispatcher.TryEnqueue(() => ShowSurface("plans", []));
         if (!scripted) OpenSkydive.CommandBar.CreditsWatch.Start(_dispatcher);
@@ -129,6 +130,7 @@ public sealed partial class ShellApp : IDisposable
         _tray.SendDiagnosticLogsRequested += () => _dispatcher.TryEnqueue(() => _ = TrayDiagnostics.SendLogs());
         _tray.UpdatesRequested += () => _dispatcher.TryEnqueue(() => _ = _updates.MenuActionAsync());
         _tray.QuitRequested += () => _dispatcher.TryEnqueue(Quit);
+        OpenSkydive.CommandBar.HudModel.QuitApp = () => _dispatcher.TryEnqueue(Quit); // "quit OpenSkydive" said to the bar
     }
 
     private void HandleActivation(string[] args, bool isStartup = false)
@@ -258,6 +260,15 @@ public sealed partial class ShellApp : IDisposable
                 break;
             case "voice-key-notice":
                 ShowVoiceKeyNotice();
+                break;
+            case "permissions":
+                ShowSettings(SettingsPaneId.Requirements, "");
+                break;
+            case "highrisk-consent":
+                HighRiskConsentCenter.Preview(_dispatcher, ElementTheme.Dark);
+                break;
+            case "highrisk-consent-light":
+                HighRiskConsentCenter.Preview(_dispatcher, ElementTheme.Light);
                 break;
             case "hud":
                 CommandBar.Show(takeFocus: false);

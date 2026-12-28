@@ -80,7 +80,7 @@ export function render(lang, data, gifs) {
     const by = Object.fromEntries(s.results.map((r) => [r.tool, r]));
     out.push(`| ${i + 1} | [${title(s)}](${pageUrl(lang, s.id)}) | ${tools.map((id) => cell(t, by[id], L)).join(" | ")} |`);
   });
-  out.push("", t.gifs, "");
+  out.push("", L.slowNotice, "", t.gifs, "");
   data.scenarios.forEach((s, i) => {
     const by = Object.fromEntries(s.results.map((r) => [r.tool, r]));
     const g = gifs[s.id];

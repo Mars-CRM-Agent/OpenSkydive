@@ -66,6 +66,7 @@ ${table([L.thTool, L.thPasses, L.thMedian, L.thVersion, L.thModel, L.thInput, L.
 ${H2("matrix", L.matrix)}
       <p class="chart-sub">${esc(L.matrixSub)}</p>
 ${table([L.thTask, ...TOOLS.map((t) => L.tool[t])], d.scenarios.map((s) => [`<th><a href="${href(L, s.id)}">${esc(L.scen[s.id][0])}</a></th>`, ...TOOLS.map((t) => cell(byTool(s, t)))]), 640)}
+      <p class="note">${esc(L.slowNotice)}</p>
 ${costSection(L, d)}${d.cost ? "\n" : ""}${H2("videos", L.demos)}
       <p class="chart-sub">${esc(L.demosSub)}</p>
       <div class="bench-demos">

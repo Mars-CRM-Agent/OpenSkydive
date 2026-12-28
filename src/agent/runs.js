@@ -36,6 +36,7 @@ import { wordsLang } from "./narrate.js";
 import { VoiceOut } from "./voiceout.js"; import { claimCheck } from "./voicegate.js";
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
 import { refreshCatalog } from "./voiceconf.js"; import { typedStart } from "./typed-show.js";
+import { steerRun, voiceStart } from "./steer.js";
 import { appRun } from "./direct.js"; import { aimRun } from "./aim.js"; import { AppMemory } from "../apps/memory.js";
 
 const KEEP_EVENTS = 2000;
@@ -184,6 +185,7 @@ export class RunManager {
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     aimRun(run, { apps: this.rt.apps, memory: this.appMemory });
+    voiceStart(run, context, this.brains.stage?.() ?? this.rt); // a spoken instruction works in front of the user (steer.js); after aim.js, whose refusals come first
     typedStart(run, context, settings); // a typed instruction shows the apps it works in, without taking the front (typed-show.js)
     run.lead = mcpLead(this, settings, instruction); // "mcp" with no agent attached: this planner stands in and says so
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
@@ -250,7 +252,7 @@ export class RunManager {
       const same = run.threadId != null && run.threadId === this.threads.current?.id;
       return this.start(text, { provider: run.provider, context, thread: same ? "same" : "continue", speak: run.speak });
     }
-    this.voice.steered(run.id); run.steer(text, this.early.into(text, context));
+    this.voice.steered(run.id); steerRun(run, text, this.early.into(text, context), this.brains.stage?.() ?? this.rt); // spoken: in front, additions queued (steer.js)
     return run;
   }
 

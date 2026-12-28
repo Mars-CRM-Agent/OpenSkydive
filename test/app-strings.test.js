@@ -29,13 +29,13 @@ test("Simplified and Traditional Chinese translate the same keys", () => {
 test("macOS and Windows localize all DelegateRun noAgent service codes", () => {
   const swift = readFileSync(new URL("../app/Sources/OpenSkydive/AgentClient.swift", import.meta.url), "utf8");
   const cs = readFileSync(new URL("../app-win/src/OpenSkydive.Win/CommandBar/AgentClient.cs", import.meta.url), "utf8");
-  for (const code of ["no_model", "no_plan", "no_agent"]) {
+  for (const code of ["no_model", "no_plan", "hosted_off", "no_agent"]) {
     assert.match(swift, new RegExp(`"${code}"`), `AgentClient.swift missing ${code}`);
     assert.match(cs, new RegExp(`"${code}"`), `AgentClient.cs missing ${code}`);
   }
   for (const lang of ["en-US", "zh-Hans", "zh-Hant"]) {
     const resw = readFileSync(new URL(`../app-win/src/OpenSkydive.Win/Strings/${lang}/Resources.resw`, import.meta.url), "utf8");
-    for (const key of ["Agent_NoModel", "Agent_NoPlan", "Agent_NoAgent", "Fallback_RefundSignIn"]) {
+    for (const key of ["Agent_NoModel", "Agent_NoPlan", "Agent_HostedOff", "Agent_NoAgent", "Fallback_RefundSignIn"]) {
       assert.match(resw, new RegExp(`name="${key}"`), `${lang}/Resources.resw missing ${key}`);
     }
   }

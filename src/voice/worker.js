@@ -11,6 +11,7 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { isHotwordEcho } from "./echo.js";
+import { asrText, padShort, plainExit, vocabularyEcho } from "./asr-text.js";
 
 const SAMPLE_RATE = 16000;
 const VAD_WINDOW = 512;
@@ -47,7 +48,7 @@ function result(sid, s, text, isFinal, eof = false) {
 
 function stepOnline(sid, s, eof = false) {
   while (recognizer.isReady(s.stream)) recognizer.decode(s.stream);
-  const text = recognizer.getResult(s.stream).text.trim();
+  const text = asrText(recognizer.getResult(s.stream).text);
   if (eof) return result(sid, s, text, true, true);
   if (recognizer.isEndpoint(s.stream)) {
     if (text) result(sid, s, text, true);
@@ -63,17 +64,20 @@ function stepOnline(sid, s, eof = false) {
 
 function decode(samples, rec = recognizer) {
   const stream = rec.createStream();
-  stream.acceptWaveform({ samples, sampleRate: SAMPLE_RATE });
+  stream.acceptWaveform({ samples: padShort(samples, SAMPLE_RATE), sampleRate: SAMPLE_RATE }); // asr-text.js
   rec.decode(stream);
-  return rec.getResult(stream).text.trim();
+  return asrText(rec.getResult(stream).text);
 }
 
 // A text that is the hotword prompt itself (echo.js) is decoded once more by a recognizer loaded without hotwords
 // (Qwen3-ASR keeps its prompt through setConfig, so a second one is built for that utterance and then dropped);
 // when that gives the prompt again, or fails, the utterance gives no text, so the list never reaches the agent.
+// A cut or misspelled list (asr-text.js vocabularyEcho) counts too: a short "退出" came back as one.
+const isEcho = (text, words) => isHotwordEcho(text, words) || vocabularyEcho(text, words);
+
 function withoutEcho(samples, text) {
   const words = hotwordsKey ? config.modelConfig[hotwordsKey]?.hotwords : "";
-  if (!words || !isHotwordEcho(text, words)) return text;
+  if (!words || !isEcho(text, words)) return text;
   let again = "";
   const t0 = Date.now();
   try {
@@ -83,7 +87,8 @@ function withoutEcho(samples, text) {
   } catch (e) {
     process.stderr.write(`voice: hotword echo decode without hotwords failed: ${e.message}\n`);
   }
-  const kept = isHotwordEcho(again, words) ? "" : again;
+  // Said alone, "退出" came back without hotwords as "跪出" (test Mac, 2026-12-25): plainExit reads it as the exit word.
+  const kept = isEcho(again, words) ? "" : plainExit(again);
   process.stderr.write(`voice: hotword echo (${[...text].length} chars) decoded again without hotwords in ${Date.now() - t0} ms: ${kept ? `${[...kept].length} chars` : again ? "the list again, no text" : "no text"}\n`);
   return kept;
 }
