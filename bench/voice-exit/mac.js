@@ -13,6 +13,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { CASES } from "./cases.js";
 import { timeline } from "./timeline.js";
+import { reporter } from "../../test/desk/report.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const app = arg("app"), bar = arg("bar"), label = arg("label", "run"), port = Number(arg("port", 18931));
@@ -171,13 +172,22 @@ function judge(c, rep, { lines, said, watch, take, alive, left, pid }) {
   };
 }
 
+const selected = CASES.filter((x) => !only || only.includes(x.id));
+const rep = reporter();
+const planSteps = [];
+for (let r = firstRep; r < firstRep + reps; r++) for (const c of selected) planSteps.push({ name: `${c.id}-r${r}`, expect: c.expect });
+rep.plan({ suite: "voice-exit-mac", steps: planSteps });
+let seq = 0;
 const results = [];
-for (let rep = firstRep; rep < firstRep + reps; rep++) { // batches of one repetition each: --first-rep 2, 3
-  for (const c of CASES.filter((x) => !only || only.includes(x.id))) {
-    const r = await run(c, rep);
-    results.push(r);
-    console.error(`${label} ${c.id} #${rep}: ${r.ok ? "PASS" : "FAIL"}${r.ms != null ? ` ${r.ms} ms` : ""} intent=${r.intent ?? "-"}${r.residue ? " RESIDUE" : ""}`);
+for (let r = firstRep; r < firstRep + reps; r++) { // batches of one repetition each: --first-rep 2, 3
+  for (const c of selected) {
+    const s = ++seq; rep.start(s);
+    const res = await run(c, r);
+    rep.end(s, res.ok ? "pass" : "fail");
+    results.push(res);
+    console.error(`${label} ${c.id} #${r}: ${res.ok ? "PASS" : "FAIL"}${res.ms != null ? ` ${res.ms} ms` : ""} intent=${res.intent ?? "-"}${res.residue ? " RESIDUE" : ""}`);
     if (out) writeFileSync(out, JSON.stringify(results, null, 2)); // kept as it goes: a lost lease still leaves results
   }
 }
+rep.finish();
 try { process.kill(-service?.pid, "SIGTERM"); } catch { /* gone */ }

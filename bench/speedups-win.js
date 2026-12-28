@@ -14,6 +14,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { compactTrace, runEvents } from "./speed/events.js";
+import { reporter } from "../test/desk/report.js";
 
 const args = process.argv.slice(2);
 const flag = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -96,18 +97,32 @@ async function once(id, side, rep) {
   } catch (e) { row.error = e.message; }
   appendFileSync(out, `${JSON.stringify(row)}\n`);
   console.log(`${row.pass ? "PASS" : row.error ? "ERROR" : "FAIL"} ${id}@${side} rep ${rep}: ${row.run_ms ?? "-"} ms, ${row.usage?.requests ?? "-"} model calls${row.error ? ` (${row.error})` : ""}`);
+  return row;
 }
 
 const was = light();
 const ids = flag("--tasks", Object.keys(TASKS).filter((k) => !TASKS[k].neg).join(",")).split(",");
+const rep = reporter();
+const planSteps = [];
+for (let r = from; r <= reps; r++) for (const [i, id] of ids.entries()) {
+  const k = (r + i) % SIDES.length;
+  for (const side of [...SIDES.slice(k), ...SIDES.slice(0, k)]) planSteps.push({ name: `${id}@${side}-r${r}`, expect: TASKS[id]?.neg ? "no false done" : "readback passes" });
+}
+rep.plan({ suite: "speedups-win", steps: planSteps });
+let seq = 0;
 try {
-  for (let rep = from; rep <= reps; rep++) {
+  for (let r = from; r <= reps; r++) {
     for (const [i, id] of ids.entries()) {
-      const k = (rep + i) % SIDES.length;
-      for (const side of [...SIDES.slice(k), ...SIDES.slice(0, k)]) await once(id, side, rep);
+      const k = (r + i) % SIDES.length;
+      for (const side of [...SIDES.slice(k), ...SIDES.slice(0, k)]) {
+        const s = ++seq; rep.start(s);
+        const row = await once(id, side, r);
+        rep.end(s, row.error ? "void" : row.pass ? "pass" : "fail", row.error ?? "");
+      }
     }
   }
 } finally {
+  rep.finish();
   setLight(was);
   rmSync(ROOT, { recursive: true, force: true });
 }

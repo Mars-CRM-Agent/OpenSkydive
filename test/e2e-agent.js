@@ -10,6 +10,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { liveSetup } from "./live-setup.js";
+import { reporter } from "./desk/report.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const base = arg("base", "http://127.0.0.1:18790");
@@ -59,13 +60,22 @@ async function runOnce(instruction, during) {
   return { run_id, events, ms: Date.now() - t0 };
 }
 
+const rep = reporter();
+const planSteps = [];
+for (let r = 0; r < rounds; r++) for (const [, want] of TASKS) planSteps.push({ name: `r${r + 1}-calc-${want}`, expect: `display ${want}` });
+planSteps.push({ name: "steer", expect: "display 81" }, { name: "stop", expect: "run stops" }, { name: "front-app-unchanged", expect: "Calculator never came to the front" });
+rep.plan({ suite: "e2e-agent", steps: planSteps });
+let seq = 0;
+
 const rows = [];
 for (let r = 0; r < rounds; r++) {
   for (const [instruction, want] of TASKS) {
+    const s = ++seq; rep.start(s);
     const { events, ms } = await runOnce(instruction);
     const fin = events.find((e) => e.type === "final");
     const shown = await display();
     const ok = shown === want;
+    rep.end(s, ok ? "pass" : "fail");
     const firstStep = events.find((e) => e.type === "step");
     rows.push({ instruction, want, shown, ok, answer: fin?.text?.slice(0, 80), turns: fin?.turns, tool_calls: fin?.tool_calls, ms,
       video_frames: fin?.video_frames ?? null, usage: fin?.usage ?? null, first_action_ms: firstStep?.at ?? null, steps_with_point: events.filter((e) => e.type === "step" && e.point).length, answered: !!fin?.ok,
@@ -75,25 +85,32 @@ for (let r = 0; r < rounds; r++) {
 }
 
 // Steer: change the task after the first action.
+const steerSeq = ++seq; rep.start(steerSeq);
 let steered = false;
 const st = await runOnce("In Calculator, compute 2 + 2.", async (id, e) => {
   if (!steered && e.type === "tool" && e.state === "done") { steered = true; await post("/agent/steer", { run_id: id, text: "Change of plan: compute 9 × 9 instead." }); }
 });
 const steerShown = await display();
 const steerOk = steered && steerShown === "81";
+rep.end(steerSeq, steerOk ? "pass" : "fail");
 console.log(`${steerOk ? "PASS" : "FAIL"} steer 2+2 -> 9×9: display ${steerShown}, ${st.ms} ms`);
 
 // Stop: stop right after the first event.
+const stopSeq = ++seq; rep.start(stopSeq);
 let stopAt = null;
 const sp = await runOnce("In Calculator, compute 123 × 456, then 789 × 12.", async (id, e) => {
   if (stopAt === null && e.type === "status" && e.state === "planning") { stopAt = e.at; await post("/agent/stop", { run_id: id }); }
 });
 const stopEnd = sp.events.find((e) => e.type === "status" && e.state === "stopped");
 const stopOk = !!stopEnd;
+rep.end(stopSeq, stopOk ? "pass" : "fail");
 console.log(`${stopOk ? "PASS" : "FAIL"} stop: stopped ${stopEnd ? stopEnd.at - stopAt : "never"} ms after the request`);
 
+const frontSeq = ++seq; rep.start(frontSeq);
 clearInterval(sampler);
 const same = raised === 0;
+rep.end(frontSeq, same ? "pass" : "fail");
+rep.finish();
 console.log(`${same ? "PASS" : "FAIL"} Calculator never came to the front (${raised} samples)`);
 const pass = rows.filter((x) => x.ok).length;
 const med = (k) => { const v = rows.map((x) => x[k]).filter((v) => v != null).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
