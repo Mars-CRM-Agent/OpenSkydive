@@ -8,6 +8,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scalePng } from "./png.js";
 
+// OCR boxes of a frame scaled by `f`, so their coordinates stay the scaled frame's pixels.
+export const scaleBoxes = (text, f) => text.map((t) => ({ ...t, x: t.x * f, y: t.y * f, width: t.width * f, height: t.height * f }));
+
 export function scaleDown(png, maxWidth) {
   if (process.platform !== "darwin") return Promise.resolve().then(() => scalePng(png, maxWidth));
   const dir = mkdtempSync(join(tmpdir(), "osd-scale-"));
