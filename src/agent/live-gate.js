@@ -12,7 +12,10 @@
 //     up, 401/402) passes the take: the run then shows the account's own message, and the live service bills
 //     nothing it refuses.
 //   - The judge's HTTPS connection is opened while the user still speaks (warmGate): after a quiet spell a call on a
-//     cold connection took about 2 s on the MBP (12 s idle, 2026-12-25), on a warm one about 1.1 s.
+//     cold connection took about 2 s on the MBP (12 s idle, 2026-12-25), on a warm one about 1.1 s. The warm-up is a GET
+//     whose body is read: after a HEAD answered with a body length (401, Content-Length 51) Node's fetch opened a second
+//     connection for the call, so the warm-up saved nothing (MBP and Air through the studio proxy, 2026-12-28: first
+//     token 2.1 s after a HEAD, 0.8 s after a GET; a new TLS connection costs 0.7-1.7 s there).
 // The log names the model, the time and the verdict, never the words.
 import { ChatBrain } from "./chat.js";
 import { agentSettings, plannerConfig } from "./settings.js";
@@ -96,10 +99,12 @@ export function timing(r) {
   return { sent: r.sentMs ?? null, first: r.firstTokenMs ?? null, done: r.ms ?? null, in: u.input ?? u.prompt_tokens ?? null, out: u.output ?? u.completion_tokens ?? null };
 }
 
-const WARM_MS = 3000; // Node's fetch keeps an idle connection 4 s
+// Node's fetch keeps an idle connection 4 s; the call comes about 1.2 s after the last words (gate-ahead.js STEADY_MS and
+// QUIET_MS), so a warm-up at most WARM_MS before them leaves the connection open for it.
+const WARM_MS = 1500;
 
 /**
- * Speech is being heard (voice/routes.js, POST /agent/early): when the next take would be judged by the gate, a HEAD
+ * Speech is being heard (voice/routes.js, POST /agent/early): when the next take would be judged by the gate, a GET
  * to the judge's server opens (or keeps) the connection its call will reuse. At most once per WARM_MS; never Live.
  */
 export function warmGate(runs, { fetch: f = fetch, now = Date.now() } = {}) {
@@ -110,7 +115,8 @@ export function warmGate(runs, { fetch: f = fetch, now = Date.now() } = {}) {
     const [p] = gateModels(runs.rt, runs.provider(undefined, settings), settings, runs.reach) ?? [];
     if (!p?.baseUrl) return false;
     const key = resolveApiKey(p);
-    f(`${p.baseUrl.replace(/\/+$/, "")}/models`, { method: "HEAD", headers: key ? { authorization: `Bearer ${key}` } : {} }).then((r) => r.body?.cancel?.()).catch(() => {});
+    // The body is read so the connection goes back to the pool for the call (a HEAD's did not, see above).
+    f(`${p.baseUrl.replace(/\/+$/, "")}/models`, { method: "GET", headers: key ? { authorization: `Bearer ${key}` } : {} }).then((r) => r.arrayBuffer?.()).catch(() => {});
     return true;
   } catch { return false; }
 }

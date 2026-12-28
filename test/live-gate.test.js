@@ -105,14 +105,17 @@ test("judgeLive with one model asks it twice", async () => {
   assert.equal(v.gate.tries, 2);
 });
 
-test("warmGate opens the judge's connection at most every 3 s, a run in progress too, never for a chat planner", async () => {
+test("warmGate opens the judge's connection with a GET at most every 1.5 s, a run in progress too, never for a chat planner", async () => {
   const { runs } = setup();
   const hits = [];
-  const f = async (url, o) => { hits.push([url, o.method, o.headers.authorization]); return {}; };
+  let read = 0;
+  const f = async (url, o) => { hits.push([url, o.method, o.headers.authorization]); return { arrayBuffer: async () => { read++; return new ArrayBuffer(0); } }; };
   const { warmGate } = await import("../src/agent/live-gate.js");
   assert.equal(warmGate(runs, { fetch: f, now: 10_000 }), true);
-  assert.deepEqual(hits, [["https://x/v1/models", "HEAD", "Bearer t"]]);
-  assert.equal(warmGate(runs, { fetch: f, now: 11_000 }), false, "within 3 s");
+  assert.deepEqual(hits, [["https://x/v1/models", "GET", "Bearer t"]]);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(read, 1, "the body is read, so the connection goes back to the pool for the call");
+  assert.equal(warmGate(runs, { fetch: f, now: 11_000 }), false, "within 1.5 s");
   runs.active = { instruction: "x", result: null };
   assert.equal(warmGate(runs, { fetch: f, now: 20_000 }), true, "a run in progress: its takes are judged too");
   const chat = setup({ planner: "openskydive-cloud", providers: [live, flare, ember] });
