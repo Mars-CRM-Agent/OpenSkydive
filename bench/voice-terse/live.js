@@ -95,8 +95,7 @@ function tasks(dir) {
     if (!s) continue;
     const tools = evs.filter((e) => e.type === "tool" && e.state !== "started").map((e) => ({ name: e.name, state: e.state,
       args: evs.findLast((s) => s.type === "tool" && s.state === "started" && s.name === e.name && s.at <= e.at)?.args }));
-    const steers = evs.filter((e) => e.type === "instruction" && e.text).map((e) => ({ text: e.text, at: Date.parse(e.at) })); // words added to the run
-    out.push({ id: s.run_id, instruction: s.instruction, at: Date.parse(s.at), steers, tools, ok: !!fin?.ok, ms: fin?.ms ?? null });
+    out.push({ id: s.run_id, instruction: s.instruction, at: Date.parse(s.at), tools, ok: !!fin?.ok, ms: fin?.ms ?? null });
   }
   return out.sort((a, b) => a.at - b.at);
 }
@@ -140,12 +139,10 @@ async function round(name, c, n) {
   svc.kill(); await sleep(1500);
   const lines = [...gens.values()].filter((g) => g.text.trim() && g.audio > 0).map((g) => ({ run: g.run, at: g.at, text: g.text.trim() }));
   const r = { lines, tasks: tasks(dir) };
-  const counted = count(c, r), clean = counted.success && ["ok_word", "repeats", "false_done", "self", "cut", "english", "rawname"].every((k) => !counted[k]);
-  const row = { label: LABEL, case: name, round: n, ...counted, clean, said: lines.map((l) => l.text), instructions: r.tasks.map((t) => t.instruction), steers: r.tasks.flatMap((t) => t.steers.map((s) => s.text)) };
-  console.log(`${LABEL} ${name} r${n}: ${row.success ? "ok" : "FAIL"} lines=${row.lines} chars=${row.chars} 好的=${row.ok_word} repeats=${row.repeats} false_done=${row.false_done} self=${row.self} cut=${row.cut} english=${row.english} rawname=${row.rawname} clean=${row.clean} task_s=${row.task_s.join("/")}`);
+  const row = { label: LABEL, case: name, round: n, ...count(c, r), said: lines.map((l) => l.text), instructions: r.tasks.map((t) => t.instruction) };
+  console.log(`${LABEL} ${name} r${n}: ${row.success ? "ok" : "FAIL"} lines=${row.lines} chars=${row.chars} 好的=${row.ok_word} repeats=${row.repeats} false_done=${row.false_done} self=${row.self} task_s=${row.task_s.join("/")}`);
   for (const l of row.said) console.log(`  said: ${l}`);
   for (const t of row.instructions) console.log(`  task: ${t}`);
-  for (const t of row.steers) console.log(`  steer: ${t}`);
   return row;
 }
 

@@ -34,7 +34,7 @@ import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE, spokenBase } from "./voiceout.js";
 import { speechConfig, paceNote } from "./voiceconf.js"; import { openLate, takeLate } from "./live-late.js";
 import { CLOCK_NOTE } from "./frame-clock.js";
-import { askFresh, joinSpoken, tailOf, endGeneration } from "./realtime-turn.js";
+import { askFresh, joinSpoken } from "./realtime-turn.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
@@ -72,8 +72,7 @@ export class RealtimeBrain {
   // A Live message: cancelled calls are noted, and one that no turn waits for is kept for the next turn. The
   // backlog starts with something said or done: the bare turnComplete that follows a toolCall belongs to the
   // turn that call ended, and would end the next turn empty.
-  receive(v) { tailOf(this).push(v); }
-  take(v) {
+  receive(v) {
     this.addUsage(v.usageMetadata);
     joinSpoken(this, v);
     this.onVoice?.(v);
@@ -142,7 +141,7 @@ export class RealtimeBrain {
     if (this.closed) { ws.close(); throw new Error(`${this.name}: closed`); }
     this.ws = ws;
     this.frameAt = null; // frames of an earlier session are not in this one
-    this.backlog = []; this.tail?.reset();
+    this.backlog = [];
     this.cancelled.clear();
     this.sent = messages.findIndex((m) => m.role !== "system");
   }
@@ -220,7 +219,7 @@ export class RealtimeBrain {
       };
       const end = (v, e) => { clearTimeout(idle); this.handlers = null; openLate(this, v); signal?.removeEventListener("abort", abort); e ? fail(e) : ok(v); };
       arm();
-      const abort = () => { endGeneration(this); this.ws?.close(); this.ws = null; end(null, signal.reason); };
+      const abort = () => { this.ws?.close(); this.ws = null; end(null, signal.reason); };
       signal?.addEventListener("abort", abort, { once: true });
       this.handlers = (v) => {
         if (v.closed) return end(null, closeError(this.name, v.closed));
@@ -250,7 +249,7 @@ export class RealtimeBrain {
   }
 
   // Ends the session; also one still being set up, which closes itself when setup completes.
-  close() { this.tail?.release(); this.closed = true; this.onLive = this.onCancel = this.onVoice = null; this.ws?.close(); this.ws = null; }
+  close() { this.closed = true; this.onLive = this.onCancel = this.onVoice = null; this.ws?.close(); this.ws = null; }
 }
 
 // Close codes that end a session but not the task (turn).
