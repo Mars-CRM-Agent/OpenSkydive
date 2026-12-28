@@ -84,7 +84,8 @@ test("axes drawn as an L with a pixel curve are refused when they are named x an
   const curve = { type: "polyline", points: range(40, 740, 20).map((x) => [x, 300 + 40 * Math.log(x / 40)]) }, L = [{ type: "line", from: [40, 150], to: [40, 800] }, { type: "line", from: [10, 750], to: [800, 750] }];
   assert.match(handGraph([...L, curve, { text: "y", x: 35, y: 130 }, { text: "x", x: 810, y: 745 }]), /one graph item/);
   assert.match(handGraph([...L, curve], "画一个正弦函数"), /one graph item/);
-  assert.equal(handGraph([...L, curve]), "", "a corner and a stroke alone may be anything");
+  const small = [{ type: "line", from: [40, 550], to: [40, 750] }, { type: "line", from: [10, 750], to: [210, 750] }];
+  assert.equal(handGraph([...small, curve]), "", "a short corner and a stroke alone may be anything");
 });
 
 test("a drawn curve is checked against its formula: one off it is reported", () => {
@@ -174,4 +175,9 @@ test("hand axes given as two-point lines beside a curve of screen places are lef
   const curve = { type: "polyline", points: range(461, 731, 23).map((x) => [x, Math.round(532 - 80 * Math.sin((x - 596) / 21.5))]) };
   const out = curveItems([curve, { type: "line", points: [[438, 532], [754, 532]] }, { type: "line", points: [[596, 637], [596, 427]] }, { type: "text", x: 700, y: 450, text: "y = \\sin(x)" }], "画一个正弦函数。");
   assert.deepEqual([out.length, out[0].type, out[0].lines[0].label], [1, "graph", "y = \\sin(x)"]);
+});
+
+test("two long strokes meeting at a corner with a curve of screen places are a hand-drawn graph, named or not", () => {
+  const items = [{ type: "line", from: [100, 800], to: [900, 800] }, { type: "line", from: [200, 900], to: [200, 100] }, { type: "polyline", points: range(200, 650, 46).map((x) => [x, Math.round(800 - 200 * Math.log((x - 190) / 10))]) }];
+  assert.match(handGraph(items, "画 y 等于告诉 x。"), /one graph item/);
 });

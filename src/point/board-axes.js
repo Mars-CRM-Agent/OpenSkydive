@@ -117,6 +117,9 @@ export function graphBox(items, look) {
   return { x: ax.x * X + xmin * u - m, y: ax.y * Y - ymax * u - m, w: (xmax - xmin) * u + 2 * m, h: (ymax - ymin) * u + 2 * m };
 }
 
+// Two strokes 300 or more long that meet are axes wherever they meet: an L of 800 by 800 with a curve stood as a graph
+// of cos x drawn by hand, and the run said it was drawn (Windows, 2026-12-28).
+const long = (s) => Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]) >= 300;
 const meets = (h, v) => { const t = Math.max(12, Math.abs(h[0][0] - h[1][0]) * 0.05), x = v[0][0], y = h[0][1]; return x >= Math.min(h[0][0], h[1][0]) - t && x <= Math.max(h[0][0], h[1][0]) + t && y >= Math.min(v[0][1], v[1][1]) - t && y <= Math.max(v[0][1], v[1][1]) + t; };
 const seg = (it) => (it && (it.type === "line" || it.type === "arrow") && Array.isArray(it.from) && Array.isArray(it.to) ? [it.from, it.to] : null);
 const crosses = (h, v) => {
@@ -141,7 +144,7 @@ export function handGraph(items, said = "") {
   const segs = items.map(seg).filter(Boolean);
   const hs = segs.filter((s) => Math.abs(s[0][1] - s[1][1]) < 1e-6), vs = segs.filter((s) => Math.abs(s[0][0] - s[1][0]) < 1e-6);
   const named = items.filter((it) => /^\s*[xy]\s*$/i.test(String(it?.text ?? ""))).length >= 2 || !!formulaOf("", said);
-  return curve && hs.some((h) => vs.some((v) => crosses(h, v) || (named && meets(h, v))))
+  return curve && hs.some((h) => vs.some((v) => crosses(h, v) || ((named || (long(h) && long(v))) && meets(h, v))))
     ? GRAPH_ITEM
     : "";
 }
