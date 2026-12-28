@@ -25,9 +25,10 @@ export function isWinCalculator(app, id) {
 /** In Calculator, collapse trailing "=" and Return ("\n"/"\r") runs into one "=" so an expression evaluates once. */
 export function singleEvalText(app, text) {
   if (typeof text !== "string" || !isCalculator(app)) return text;
-  if (/[\d)%]\s*=[\s\r\n=]+$/.test(text)) return text.replace(/=[\s\r\n=]+$/, "=");
-  if (/[\d)%]\s*[\r\n]+$/.test(text)) return text.replace(/\s*[\r\n]+$/, "=");
-  return text;
+  let t = text.replace(/^Escape(?=[\d.(+-])/i, "\x1b");
+  if (/[\d)%]\s*=[\s\r\n=]+$/.test(t)) t = t.replace(/=[\s\r\n=]+$/, "=");
+  else if (/[\d)%]\s*[\r\n]+$/.test(t)) t = t.replace(/\s*[\r\n]+$/, "=");
+  return t;
 }
 
 /** Whether `text` is an arithmetic expression whose left-to-right evaluation differs from operator precedence. */

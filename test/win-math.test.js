@@ -140,9 +140,11 @@ test("Calculator type_text collapses trailing = and newline so an expression eva
     assert.deepEqual(toPlan("type_text", { app, text: "12*34==\n" }).plan.steps, [{ type: "12*34=" }], `${app} double =`);
     assert.deepEqual(toPlan("type_text", { app, text: "12*34\n\n" }).plan.steps, [{ type: "12*34=" }], `${app} double newline`);
     assert.deepEqual(toPlan("type_text", { app, text: "12*34=" }).plan.steps, [{ type: "12*34=" }], `${app} single =`);
+    assert.deepEqual(toPlan("type_text", { app, text: "Escape2*3+4*5=" }).plan.steps, [{ key: "escape" }, { type: "2*3+4*5=" }], `${app} literal Escape prefix`);
   }
   for (const app of ["com.apple.Notes", "notepad.exe", "WeChat", "Slack"]) {
     assert.equal(singleEvalText(app, "12*34=\n"), "12*34=\n", `${app} untouched`);
+    assert.equal(singleEvalText(app, "Escape2*3="), "Escape2*3=", `${app} keeps Escape`);
     assert.deepEqual(toPlan("type_text", { app, text: "x=\\n" }).plan.steps, [{ type: "x=\n" }], `${app} keeps =\\n`);
   }
 });
