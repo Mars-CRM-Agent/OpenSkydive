@@ -86,10 +86,10 @@ test("Windows warm inventory: genuinely missing app is still refused quickly", a
 });
 
 test("needsPrecedence detects expressions where Standard mode disagrees with operator precedence", () => {
-  for (const s of ["3+4*5=", "10-2*3=", "2*3+4*5=", "(3+4)*5=", "10/(2+3)=", "3+4/2=", "3 + 4 × 5 ="]) {
+  for (const s of ["3+4*5=", "Esc3+4*5=", "Escape3+4*5=", "\\u001b3+4*5=", "c3+4*5=", "10-2*3=", "2*3+4*5=", "(3+4)*5=", "10/(2+3)=", "3+4/2=", "3 + 4 × 5 ="]) {
     assert.equal(needsPrecedence(s), true, `expected true for ${s}`);
   }
-  for (const s of ["12*34=", "4*5+3=", "128*46-389=", "100-37=", "144/12=", "15*15=", "-3*4=", "1+2+3=", "hello world", ""]) {
+  for (const s of ["12*34=", "Esc12*34=", "4*5+3=", "128*46-389=", "100-37=", "144/12=", "15*15=", "-3*4=", "1+2+3=", "hello world", ""]) {
     assert.equal(needsPrecedence(s), false, `expected false for ${s}`);
   }
 });
@@ -141,6 +141,7 @@ test("Calculator type_text collapses trailing = and newline so an expression eva
     assert.deepEqual(toPlan("type_text", { app, text: "12*34\n\n" }).plan.steps, [{ type: "12*34=" }], `${app} double newline`);
     assert.deepEqual(toPlan("type_text", { app, text: "12*34=" }).plan.steps, [{ type: "12*34=" }], `${app} single =`);
     assert.deepEqual(toPlan("type_text", { app, text: "Escape2*3+4*5=" }).plan.steps, [{ key: "escape" }, { type: "2*3+4*5=" }], `${app} literal Escape prefix`);
+    assert.deepEqual(toPlan("type_text", { app, text: "Esc3+4*5=" }).plan.steps, [{ key: "escape" }, { type: "3+4*5=" }], `${app} literal Esc prefix`);
   }
   for (const app of ["com.apple.Notes", "notepad.exe", "WeChat", "Slack"]) {
     assert.equal(singleEvalText(app, "12*34=\n"), "12*34=\n", `${app} untouched`);

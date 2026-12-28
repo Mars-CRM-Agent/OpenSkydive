@@ -6,6 +6,7 @@
 const CALC_ID = /com\.apple\.calculator|windowscalculator|calculatorapp\.exe|^calc(?:\.exe)?$|^calculator(?:\.app)?$|^计算器$|^計算機$/i;
 const WIN_CALC_ID = /windowscalculator|calculatorapp\.exe|^calc(?:\.exe)?$|^calculator$|^计算器$|^計算機$/i;
 const SCI_DUMP = /\b(?:Scientific|openParenthesisButton|closeParenthesisButton|sinButton|cosButton|powerButton)\b|科学|科學/;
+const CLEAR_PREFIX = /^(?:\\u001[bB]|\\x1[bB]|\\033|\\e|\x1b|escape|esc|ce|c)(?=[\d.(+-])/i;
 const ARITH = /^[\d.\s+\-*/×÷^()=]+$/;
 const LOW = new Set(["+", "-"]);
 const HIGH = new Set(["*", "/", "×", "÷", "^"]);
@@ -25,7 +26,7 @@ export function isWinCalculator(app, id) {
 /** In Calculator, collapse trailing "=" and Return ("\n"/"\r") runs into one "=" so an expression evaluates once. */
 export function singleEvalText(app, text) {
   if (typeof text !== "string" || !isCalculator(app)) return text;
-  let t = text.replace(/^Escape(?=[\d.(+-])/i, "\x1b");
+  let t = text.replace(/^(?:Escape|Esc)(?=[\d.(+-])/i, "\x1b");
   if (/[\d)%]\s*=[\s\r\n=]+$/.test(t)) t = t.replace(/=[\s\r\n=]+$/, "=");
   else if (/[\d)%]\s*[\r\n]+$/.test(t)) t = t.replace(/\s*[\r\n]+$/, "=");
   return t;
@@ -33,7 +34,7 @@ export function singleEvalText(app, text) {
 
 /** Whether `text` is an arithmetic expression whose left-to-right evaluation differs from operator precedence. */
 export function needsPrecedence(text) {
-  const s = String(text ?? "").replace(/\s+/g, "").replace(/=+$/, "");
+  const s = String(text ?? "").trim().replace(CLEAR_PREFIX, "").replace(/\s+/g, "").replace(/=+$/, "");
   if (!s || !ARITH.test(s) || !/\d/.test(s)) return false;
   if (/[()]/.test(s)) return /[+\-*/×÷^]/.test(s);
   let sawLow = false, prevNum = false;
