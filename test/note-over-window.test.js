@@ -1,0 +1,36 @@
+// A note beside its mark keeps off another window that lies over the page (src/point/place-note.js, board-mark.js). Seated
+// under a system alert over half a balloon, "这里要注意" was not seen and the run said it was written (macOS, 2026-12-28).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readLook } from "../src/point/look.js";
+import { inkBox } from "../src/point/labels.js";
+import { markScreen } from "../src/point/mark.js";
+import { encodePng } from "../src/executor/native/png.js";
+
+const W = 1600, H = 1000;
+async function draw(items, alert) {
+  const data = Buffer.alloc(W * H * 4, 255);
+  // A red disc for the balloon at (700, 400), radius 60, picture pixels.
+  for (let y = 340; y < 460; y++) for (let x = 640; x < 760; x++) if ((x - 700) ** 2 + (y - 400) ** 2 < 3600) data.set([210, 40, 40], (y * W + x) * 4);
+  const png = encodePng({ width: W, height: H, data });
+  const take = async () => ({ display: { x: 0, y: 0, width: W, height: H }, dpi: 1, window: { id: 5, pid: 9, owner: "Page", title: "", x: 0, y: 0, width: W, height: H }, windows: [{ id: 5, owner: "Page", x: 0, y: 0, width: W, height: H }, alert], png });
+  const events = [], { look } = await readLook({ take, ocr: async () => [], norm: "live" }); look.words();
+  const state = { refused: 0, fixes: 0, said: "在屏幕上给图里的红色气球旁边标注几个字，这里要注意。" };
+  const r = await markScreen({ args: { items }, emit: (e) => events.push(e), take, picture: { kind: "look", look }, norm: "live", state });
+  return { r: String(r.text ?? r), board: events.findLast((e) => e.board)?.board, state };
+}
+const meets = (b, a) => b.x0 < a.x + a.width && b.x1 > a.x && b.y0 < a.y + a.height && b.y1 > a.y;
+
+test("a note asked for under a window over the page is seated off it, by its mark", async () => {
+  const alert = { owner: "UserNotificationCenter", x: 700, y: 200, width: 420, height: 440, over: true };
+  const { board } = await draw([{ type: "text", text: "这里要注意", x: 500, y: 400, size: 16 }], alert);
+  const note = board.texts.find((t) => t.lines.join("") === "这里要注意"), box = inkBox(note);
+  assert.ok(!meets(box, alert), `off the alert: ${JSON.stringify(box)}`);
+  assert.ok(Math.hypot((box.x0 + box.x1) / 2 - 700, (box.y0 + box.y1) / 2 - 400) < 300, "near the balloon");
+});
+
+test("with no visible place by its mark the note is reported not written, never done", async () => {
+  const alert = { owner: "SecurityAgent", x: 0, y: 0, width: 1420, height: 1000, over: true };
+  const { r, state } = await draw([{ type: "text", text: "这里要注意", x: 500, y: 400, size: 16 }], alert);
+  assert.match(`${r} ${JSON.stringify(state.last?.left ?? [])}`, /was not written|not finished|Nothing was drawn|nothing was drawn/i);
+});

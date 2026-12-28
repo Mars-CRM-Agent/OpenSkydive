@@ -172,6 +172,9 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   // A note moved off the print above went to the nearest free spot, right of the title (macOS, 2026-12-26): it is placed by its mark.
   const rows = words ? lineBoxes(words, look).map((b) => ({ x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 })) : null;
   const notesLaid = layNotes(page, texts, boxes, paths, items, { over: [...fit.over, ...moved.filter((n) => items[n - 1]?.note)], area, print: rows });
+  // A note left under another window over the page is not seen: never called written (place-note.js; macOS, 2026-12-28).
+  // Or moved far off, to the only free strip such a window leaves (more than 240 points from where it was asked).
+  for (const t of texts) { const a = t.asked, under = a && (look?.over ?? []).some(([x0, y0, x1, y1]) => a.x < x1 && a.x + a.w > x0 && a.y < y1 && a.y + a.h > y0); if (under && (notesLaid.stuck.includes(t.item + 1) || Math.hypot(t.x - a.x, t.y - a.y) > 240 * (look.dpi ?? 1))) graph.push(`item ${t.item + 1} (text) was not written: another window lies over its place by the mark`); }
   moved.push(...notesLaid.placed);
   if (look && !paths.length) paths.push(...tieNotes(texts, items, onScreen, sp.dpi));
   for (const i of readableSize(page, texts, area)) refreshBox(boxes, i, paths, texts);
