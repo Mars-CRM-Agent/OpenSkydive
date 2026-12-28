@@ -33,8 +33,10 @@ const mac = {
     writeFileSync(`${dir}/${name}.applescript`, text);
     execFileSync("open", ["-g", "-a", "Script Editor", `${dir}/${name}.applescript`]);
   },
-  text(name) { try { return osa(`tell application "Script Editor" to get contents of document "${name}.applescript"`); } catch { return null; } },
-  close() { try { osa(closeEach("Script Editor", 'name starts with "sched-"')); } catch {} made.close(); quitIfStarted(); },
+  // Both ask only a running Script Editor: compiling their `tell` would start it (leftovers.js), and a take that
+  // starts with closeAll() would then find it running at its first open and never quit it.
+  text(name) { if (!seRunning()) return null; try { return osa(`tell application "Script Editor" to get contents of document "${name}.applescript"`); } catch { return null; } },
+  close() { if (seRunning()) try { osa(closeEach("Script Editor", 'name starts with "sched-"')); } catch {} made.close(); quitIfStarted(); },
 };
 
 // A take refuses to start while Excel shows a window it did not open (not ours), and quits the Excel it started.
