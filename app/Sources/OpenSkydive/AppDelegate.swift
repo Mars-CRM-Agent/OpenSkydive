@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settingsWindow: NSWindow?
     private var whatsNewWindow: NSWindow?
     private let hotkeys = HotkeyCenter()
+    /// "Copy Diagnostic ID" and "Send Diagnostic Logs…" (MenuDiagnostics.swift).
+    private lazy var diagnostics = MenuDiagnostics { [supervisor] in supervisor.baseURL }
     private let sigterm = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
     /// openskydive:// links received before launch finished (AppDelegate+Links).
     var links = LinkInbox()
@@ -28,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DockTile.show(open: false)
         MainMenu.install(target: self)
         supervisor.start()
+        HighRiskConsentCenter.shared.start(base: supervisor.baseURL)
         MarsVoice.shared.start()
         CreditsWatch.shared.openPlans = { [weak self] in self?.showPlans(activate: true) }
         if !scripted { CreditsWatch.shared.start(base: supervisor.baseURL) }
@@ -112,7 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "hud": hud.show(takeKey: false)
         case "support": SupportWindow.shared.show(activate: false)
         case "update": UpdateCheck.shared.previewBanner()
-        case "listening": hud.show(takeKey: false); hud.model.previewListening()
+        case "listening", "listening-empty", "listening-flow": hud.show(takeKey: false); hud.model.previewListening(surface)
         case "running": hud.show(takeKey: false); hud.model.previewRunning()
         case "failed": hud.show(takeKey: false); hud.model.previewFailed()
         case "tasks": hud.show(takeKey: false); hud.model.previewTasks()
@@ -120,11 +123,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "shortcuts": SettingsView.request(.shortcuts); showSettings(activate: false)
         case "model": SettingsView.request(.model); showSettings(activate: false)
         case "voice": SettingsView.request(.voice); showSettings(activate: false)
+        case "permissions": SettingsView.request(.permissions); showSettings(activate: false)
+        case "highrisk-consent": HighRiskConsentCenter.shared.preview()
         case "plans": showPlans()
         case "credits": hud.show(takeKey: false); CreditsWatch.shared.preview()
         case "credits-live": CreditsWatch.shared.start(base: supervisor.baseURL); hud.show(takeKey: false)
         case "notice": NoticeCenter.shared.start(base: supervisor.baseURL); Task { await NoticeCenter.shared.check(activate: false) }
-        case "typing", "steer", "stopped", "finished", "output", "thinking", "nomodel", "permission", "fallback": hud.show(takeKey: false); hud.model.preview(surface)
+        case "typing", "steer", "stopped", "finished", "output", "thinking", "nomodel", "permission", "consent", "fallback": hud.show(takeKey: false); hud.model.preview(surface)
         case "companion": hud.companion.preview()
         case "draghelper":
             NSWorkspace.shared.open(Permission.accessibility.settingsURL, configuration: Self.background)
@@ -279,6 +284,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if WhatsNewFeed.shared != nil { menu.addItem(item(String(ui: "What's New"), #selector(openWhatsNew))) }
         menu.addItem(item(String(ui: "Settings…"), #selector(openSettings), key: ","))
         menu.addItem(item(String(ui: "Contact Support…"), #selector(contactSupport)))
+        menu.addItem(item(String(ui: "Copy Diagnostic ID"), #selector(copyDiagnosticId)))
+        let send = item(diagnostics.sendTitle, #selector(sendDiagnosticLogs))
+        if diagnostics.sending { send.action = nil } // the menu greys an item without an action
+        menu.addItem(send)
         menu.addItem(item(UpdateCheck.shared.menuTitle, #selector(checkForUpdates)))
         menu.addItem(.separator())
         menu.addItem(item(String(ui: "Quit OpenSkydive"), #selector(quit), key: "q"))
@@ -295,6 +304,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func openOnboarding() { showOnboarding(page: OnboardingView.Page.permissions) }
     @objc func openSettings() { showSettings() }
     @objc func contactSupport() { SupportWindow.shared.show() }
+    @objc func copyDiagnosticId() { diagnostics.copyId() }
+    @objc func sendDiagnosticLogs() { diagnostics.sendLogs() }
     @objc func openWhatsNew() { showWhatsNew() }
     @objc func checkForUpdates() { UpdateCheck.shared.menuAction() }
     @objc private func quit() { NSApp.terminate(nil) }

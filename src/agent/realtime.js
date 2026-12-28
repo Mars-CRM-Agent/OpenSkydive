@@ -31,8 +31,9 @@
 // Its voice (the AUDIO answer, PCM16 24 kHz) is the user's spoken feedback: every message goes to onVoice
 // (voiceout.js), and VOICE_NOTE tells the model how to speak.
 import { resolveApiKey } from "../config.js";
-import { VOICE_NOTE } from "./voiceout.js";
+import { VOICE_NOTE, spokenBase } from "./voiceout.js";
 import { speechConfig, paceNote } from "./voiceconf.js";
+import { CLOCK_NOTE } from "./frame-clock.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
@@ -44,12 +45,14 @@ export class RealtimeBrain {
     this.modality = cfg.responseModality ?? "AUDIO";
     this.url = cfg.baseUrl || URL_BASE; // the app may store an empty baseUrl
     this.hosted = cfg.realtime === "mars-live";
+    this.grid = true; // writes places on a picture on a 0-1000 grid, told pixels or not (point/mark-state.js gridOf)
     this.speech = cfg.speech ?? null; // agent.voice {name, pace} (voiceconf.js)
     this.ws = null;
     this.sent = 0; // messages already in the session
     this.handlers = null;
     this.video = cfg.video === false ? null : { fps: cfg.video?.fps ?? 1, maxWidth: cfg.video?.maxWidth ?? 1024, ...(cfg.video?.minTiles != null && { minTiles: cfg.video.minTiles }) };
     this.usage = { prompt: 0, response: 0, image: 0, turns: 0 }; // summed over the run's generations
+    this.replyMs = cfg.replyMs ?? 15000; // silence after a tool result before a new session is asked (turn below)
     this.idleMs = cfg.idleMs ?? 45000; // silence while waiting for an answer before a nudge (turn below)
     this.backlog = []; // Live messages that arrived while no turn waited (an answer to speech)
     this.cancelled = new Set(); // tool call ids Live cancelled: their responses are not sent
@@ -89,6 +92,7 @@ export class RealtimeBrain {
     if (!u) return;
     const image = (u.promptTokensDetails ?? []).filter((d) => /IMAGE|VIDEO/.test(d.modality)).reduce((n, d) => n + (d.tokenCount ?? 0), 0);
     Object.assign(this.usage, { prompt: this.usage.prompt + (u.promptTokenCount ?? 0), response: this.usage.response + (u.responseTokenCount ?? 0), image: this.usage.image + image, turns: this.usage.turns + 1 });
+    this.onUsage?.(u, this.usage.turns);
   }
 
   // One video frame (base64 JPEG or PNG) into the open session; false while there is none.
@@ -108,8 +112,9 @@ export class RealtimeBrain {
       ? new WebSocket(this.url, { headers: { authorization: `Bearer ${this.apiKey ?? ""}` } })
       : new WebSocket(`${this.url}?key=${encodeURIComponent(this.apiKey ?? "")}`);
     await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error(`${this.name}: websocket failed`)); });
+    this.onOpen?.(); // runs.js logs each live session opened (the live gate's evidence, live-gate.js)
     const base = messages.find((m) => m.role === "system")?.content;
-    const system = base && [base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
+    const system = base && [this.modality === "AUDIO" ? spokenBase(base) : base, this.video && VIDEO_NOTE, this.modality === "AUDIO" && [VOICE_NOTE, paceNote(this.speech)].filter(Boolean).join(" ")].filter(Boolean).join("\n\n");
     const setup = {
       model: this.model,
       generationConfig: { responseModalities: [this.modality], ...(this.modality === "AUDIO" && speechConfig(this.speech)) },
@@ -138,9 +143,11 @@ export class RealtimeBrain {
   // A server restarting (1012, as a Mars-Live rollout ends a session) or asking to try again (1013) ends the session,
   // not the task: the turn opens one new session, which gets the run so far as text (connect resets `sent`), and asks
   // again. Any other close, or a second restart in the same turn, fails the turn.
+  // So does a session that says nothing at all to a tool result: 3 of 1138 answers to a drawing never came, two after
+  // the nudge as well, while the slowest of the others took 8.5 s (macOS and Windows, 2026-12-26).
   async turn(args) {
     try { return await this.ask(args); } catch (e) {
-      if (!RESTART_CODES.includes(e.closeCode) || args.signal?.aborted || this.closed) throw e;
+      if (!(e.silent || RESTART_CODES.includes(e.closeCode)) || args.signal?.aborted || this.closed) throw e;
       return this.ask(args);
     }
   }
@@ -172,6 +179,7 @@ export class RealtimeBrain {
     if (parts.length && this.frameAt) { parts.push({ inlineData: this.frame }); this.frameAt = null; }
     if (responses.length) this.ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
     if (parts.length) this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts }], turnComplete: true } }));
+    if (process.env.OPENSKYDIVE_LIVE_TRACE === "1") this.onTrace?.(`sent ${responses.length} tool responses, user turn: ${JSON.stringify(parts.map((p) => p.text ?? "[frame]")).slice(0, 600)}`);
     let out = "";
     let firstTokenMs = null;
     const calls = [];
@@ -188,13 +196,19 @@ export class RealtimeBrain {
       let idle = null;
       const arm = () => {
         clearTimeout(idle);
+        const dead = responses.length > 0 && firstTokenMs == null && !nudged;
         idle = setTimeout(() => {
+          if (dead) {
+            if (this.ws) this.ws.onmessage = this.ws.onclose = null; // a late word of it is not for the new session
+            this.ws?.close(); this.ws = null;
+            return end(null, Object.assign(new Error(`${this.name}: no answer for ${Math.round(this.replyMs / 1000)} s`), { silent: true }));
+          }
           if (nudged) return end(null, new Error(`${this.name}: no answer for ${Math.round(this.idleMs / 1000)} s`));
           nudged = true;
           interrupted = false;
           this.ws?.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: NUDGE }] }], turnComplete: true } }));
           arm();
-        }, quiet && !nudged ? Math.min(this.idleMs, 15000) : this.idleMs);
+        }, dead ? this.replyMs : quiet && !nudged ? Math.min(this.idleMs, 15000) : this.idleMs);
       };
       const end = (v, e) => { clearTimeout(idle); this.handlers = null; signal?.removeEventListener("abort", abort); e ? fail(e) : ok(v); };
       arm();
@@ -204,6 +218,8 @@ export class RealtimeBrain {
         if (v.closed) return end(null, closeError(this.name, v.closed));
         arm();
         const sc = v.serverContent;
+        // OPENSKYDIVE_LIVE_TRACE=1 (benches only): what Live says it heard and what it said, to find where a turn's words came from.
+        if (process.env.OPENSKYDIVE_LIVE_TRACE === "1" && (sc?.inputTranscription?.text || sc?.outputTranscription?.text)) this.onTrace?.(sc.inputTranscription?.text ? `heard "${sc.inputTranscription.text}"` : `said "${sc.outputTranscription.text}"`);
         const delta = (sc?.modelTurn?.parts ?? []).map((p) => p.text ?? "").join("") + (sc?.outputTranscription?.text ?? "");
         if (delta) { firstTokenMs ??= Date.now() - t0; out += delta; onText?.(delta); }
         for (const fc of v.toolCall?.functionCalls ?? []) {
@@ -238,12 +254,19 @@ export const SILENCE_MS = 500;
 
 export const NUDGE = "(Continue with the task.)";
 
+// One generation's usageMetadata as a log phrase: "in 12034 (TEXT 9800, IMAGE 1200, AUDIO 1034) out 210 (AUDIO 180, TEXT 30)".
+export function liveUsage(u) {
+  const parts = (list) => (list ?? []).map((d) => `${d.modality} ${d.tokenCount ?? 0}`).join(", ");
+  const side = (n, list) => `${n ?? 0}${list?.length ? ` (${parts(list)})` : ""}`;
+  return `in ${side(u.promptTokenCount, u.promptTokensDetails)} out ${side(u.responseTokenCount, u.responseTokensDetails)}${u.cachedContentTokenCount ? ` cached ${u.cachedContentTokenCount}` : ""}${u.thoughtsTokenCount ? ` thoughts ${u.thoughtsTokenCount}` : ""}${u.toolUsePromptTokenCount ? ` tool ${u.toolUsePromptTokenCount}` : ""}`;
+}
+
 export const VIDEO_TURN = "(Tool results are in; the live video shows the app as it is now. Continue.)";
 
 export const VIDEO_NOTE = "Live video: once you have read or acted on an app, you also receive its window as video " +
   "frames, about one per second, showing it as it is now. Use them to see what changed and whether a step worked, " +
   "and observe again only when you need element numbers or a screenshot to click pixels on: pixel coordinates " +
-  "always refer to the last screenshot an observe or action returned, never to a video frame.";
+  "always refer to the last screenshot an observe or action returned, never to a video frame. " + CLOCK_NOTE;
 
 // A hosted refusal (4401/4402) reads as its reason, with code "no_plan" for 4402 as a task without a plan has.
 function closeError(name, e, what = "session closed") {

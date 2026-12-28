@@ -42,6 +42,8 @@
 | 9 | [把 PDF 表格複製到 Numbers](https://openskydive.bot/zh-TW/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme) | ✅ 6.4 秒 | ✅ 9.9 秒 | ❌ 180.3 秒 |
 | 10 | [新增提醒事項](https://openskydive.bot/zh-TW/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme) | ✅ 3 秒 ±5 | ✅ 10 秒 ±5 | ❌ 180.0 秒 |
 
+12 月 17 日錄製時，10 段 Skydive 錄影中有 7 段出現網路緩慢提示，用時不作速度比較。
+
 下面每一項都是真實並排錄影轉成的 GIF，三個工具從指令結束同時開始，依標示倍速播放，最後停在顯示全部結果的那一格。點 GIF 開啟附讀回說明的任務頁；**高畫質影片**是原速完整錄影。
 
 ### 1. 開啟深色模式
@@ -200,7 +202,7 @@ agent 就會把它帶到前面（必要時先啟動），讓你看清每一步�
 | | OpenSkydive | ChatGPT 應用程式執行環境 | agent-desktop（2 萬+ 星） |
 |---|---|---|---|
 | 通過次數 | 35/35 | 35/35 | 35/35 |
-| 三者中最快的任務數（共 7 個） | 6 | 0 | 1（Finder 捲動） |
+| 三者中最快的任務數（共 7 個） | 7 | 0 | 0 |
 | 移動滑鼠游標或切換前景應用程式 | 從不 | 從不 | 從不 |
 | 工作時額外增加的系統事件監聽 | 0 | 1 到 6 | 0 |
 | 按像素座標點擊 | 背景完成 | 背景完成 | 支援無介面的視窗內座標點擊；拖曳、懸停和滾輪需要 `--headed`，會移動滑鼠游標 |
@@ -448,6 +450,19 @@ HTTP API、事件、agent 設定與多目標定位詳見 [docs/built-in-agent.md
 ## 參與貢獻
 
 歡迎外部貢獻，提交前請先閱讀 [CONTRIBUTING.md](CONTRIBUTING.md)（英文）。
+
+### 貢獻者
+
+感謝每一位以程式碼或問題回報[參與 OpenSkydive](https://github.com/Mars-CRM-Agent/OpenSkydive/graphs/contributors) 的人。
+
+<!-- contributors:start -->
+<p>
+<a href="https://github.com/brezzashen" title="brezzashen"><img src="docs/contributors/avatars/brezzashen.svg" width="64" height="64" alt="brezzashen"></a>
+<a href="https://github.com/mmc0317" title="mmc0317"><img src="docs/contributors/avatars/mmc0317.svg" width="64" height="64" alt="mmc0317"></a>
+<a href="https://github.com/h752603-source" title="h752603-source"><img src="docs/contributors/avatars/h752603-source.svg" width="64" height="64" alt="h752603-source"></a>
+<a href="https://github.com/jli356607-crypto" title="jli356607-crypto"><img src="docs/contributors/avatars/jli356607-crypto.svg" width="64" height="64" alt="jli356607-crypto"></a>
+</p>
+<!-- contributors:end -->
 
 ## 授權條款
 

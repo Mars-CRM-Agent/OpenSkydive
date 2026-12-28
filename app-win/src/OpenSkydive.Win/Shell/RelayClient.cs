@@ -41,6 +41,7 @@ public sealed class RelayTest
     [JsonPropertyName("ms")] public int? Ms { get; set; }
     [JsonPropertyName("error")] public string? Error { get; set; }
     [JsonPropertyName("hint")] public string? Hint { get; set; }
+    [JsonPropertyName("reason")] public string? Reason { get; set; }
     [JsonPropertyName("models")] public List<string>? Models { get; set; }
     [JsonPropertyName("model_listed")] public bool? ModelListed { get; set; }
 }

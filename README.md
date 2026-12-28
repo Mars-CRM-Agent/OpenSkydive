@@ -42,6 +42,8 @@ The [everyday benchmark on openskydive.bot](https://openskydive.bot/benchmarks-e
 | 9 | [Copy a PDF table into Numbers](https://openskydive.bot/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme) | ✅ 6.4 s | ✅ 9.9 s | ❌ 180.3 s |
 | 10 | [Add a reminder](https://openskydive.bot/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme) | ✅ 3 s ±5 | ✅ 10 s ±5 | ❌ 180.0 s |
 
+When these runs were recorded on December 17, 7 of the 10 Skydive recordings showed a slow-network warning, so their times are not a speed comparison.
+
 Each run below is a GIF of the real side-by-side recording, started together at the instruction and sped up as labelled; the last frame, with every tool's final result, is held at the end. Click a GIF for the task page with the readback; **HD video** opens the full recording at real speed.
 
 ### 1. Turn on Dark Mode
@@ -232,7 +234,7 @@ Each step is fast as well. The same seven background tasks ran through three too
 | | OpenSkydive | ChatGPT app runtime | agent-desktop (20k+ ★) |
 |---|---|---|---|
 | Runs passed | 35/35 | 35/35 | 35/35 |
-| Fastest of the three (7 tasks) | 6 | 0 | 1 (Finder scroll) |
+| Fastest of the three (7 tasks) | 7 | 0 | 0 |
 | Pointer moved or front app changed | never | never | never |
 | Extra system event taps while working | 0 | 1 to 6 | 0 |
 | Click on a pixel point | in the background | in the background | headless window-relative click; drag, hover and wheel need `--headed`, which moves the pointer |
@@ -577,6 +579,19 @@ The HTTP API, its events, the agent settings and multi-target grounding are desc
 ## Contributing
 
 Outside contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+
+### Contributors
+
+Thank you to everyone who has [contributed to OpenSkydive](https://github.com/Mars-CRM-Agent/OpenSkydive/graphs/contributors) with code or with bug reports that led to fixes.
+
+<!-- contributors:start -->
+<p>
+<a href="https://github.com/brezzashen" title="brezzashen"><img src="docs/contributors/avatars/brezzashen.svg" width="64" height="64" alt="brezzashen"></a>
+<a href="https://github.com/mmc0317" title="mmc0317"><img src="docs/contributors/avatars/mmc0317.svg" width="64" height="64" alt="mmc0317"></a>
+<a href="https://github.com/h752603-source" title="h752603-source"><img src="docs/contributors/avatars/h752603-source.svg" width="64" height="64" alt="h752603-source"></a>
+<a href="https://github.com/jli356607-crypto" title="jli356607-crypto"><img src="docs/contributors/avatars/jli356607-crypto.svg" width="64" height="64" alt="jli356607-crypto"></a>
+</p>
+<!-- contributors:end -->
 
 ## License
 

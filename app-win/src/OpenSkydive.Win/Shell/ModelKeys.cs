@@ -30,13 +30,16 @@ public static class ModelKeys
     /// <summary>A key OpenSkydive will use: pasted here (Credential Manager) or saved through the service (<see cref="SavedKeyFile"/>).</summary>
     public static bool Has(string provider) => Read(provider) is not null || SavedKeyFile.Has(provider);
 
-    public static void Save(string provider, string key)
+    /// <summary>Saves the key; false (and a line in the log) when Credential Manager refuses it.</summary>
+    public static bool Save(string provider, string key)
     {
-        if (string.IsNullOrWhiteSpace(provider) || string.IsNullOrWhiteSpace(key)) return;
+        if (string.IsNullOrWhiteSpace(provider) || string.IsNullOrWhiteSpace(key)) return false;
         Delete(provider);
-        try { new PasswordVault().Add(new PasswordCredential(Resource, provider, key.Trim())); } catch { }
+        var ok = CredentialWrite.Try("model key", () => new PasswordVault().Add(new PasswordCredential(Resource, provider, key.Trim())),
+            line => CrashLog.Write(line, null));
         // The service prefers a key saved through it; a key pasted now is the newer one.
         SavedKeyFile.Move(provider);
+        return ok;
     }
 
     /// <summary>Removes the provider's key wherever it is kept (Remove under Provider, a removed relay).</summary>
@@ -67,13 +70,15 @@ public static class ModelKeys
         Delete(from);
     }
 
-    /// <summary>Adds OPENSKYDIVE_KEY_&lt;NAME&gt; for every provider in config.json that has a saved key.</summary>
+    /// <summary>Adds OPENSKYDIVE_KEY_&lt;NAME&gt; for every provider in config.json that has a saved key, and for the
+    /// live video services before config.json lists them: the Agent menu offers those, and marks one with no key
+    /// (issue #246).</summary>
     public static void AddTo(IDictionary<string, string?> env)
     {
         try
         {
-            foreach (var p in new ConfigStore().Providers)
-                if (Read(p.Name) is { } key) env[EnvVar(p.Name)] = key;
+            foreach (var name in new ConfigStore().Providers.Select(p => p.Name).Concat(LiveVideo.Services.Select(s => s.ProviderName)))
+                if (Read(name) is { } key) env[EnvVar(name)] = key;
         }
         catch { } // an unreadable config or vault: the service starts without pasted keys
     }

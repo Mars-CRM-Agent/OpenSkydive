@@ -39,7 +39,10 @@ toolchain is plain `cargo`, and every API above is reachable from `windows`. The
    (an SSH session, a service in session 0) sees no windows; it answers `permission: no-desktop` to every op.
 4. Integrity: the helper runs at the user's normal (medium) integrity, never elevated. Windows blocks input and some
    UIA calls into elevated windows (UIPI); for those it answers `permission: elevated (<image>)`. Tests must run at
-   normal integrity too, or they hide failures users would hit.
+   normal integrity too, or they hide failures users would hit. `frame` still pictures such a window, for `observe`
+   and a live session: that window alone, from `Windows.Graphics.Capture`, never the screen, so no window over it or
+   beside it is in the picture. A password manager, a minimized window, one across two displays, or one that cannot be
+   told, measured or captured at its own size gets the same `permission: elevated` answer and no picture (`native-win/src/elevated.rs`).
 5. No permission grants exist on Windows (no TCC). `openskydive doctor` reports helper found, helper answers, desktop
    session interactive, integrity level, whether the display is awake, and a probe (`ax` and `hash` of Explorer's
    taskbar or an open window). The helper's `health` reply carries `display` (`on`, `off`, `dimmed`, `unknown`,
@@ -133,6 +136,7 @@ Same table as `docs/native-executor.md`, with these Windows meanings:
 |---|---|
 | `ax` | UIA tree of the app's main window (control view, `CacheRequest` of the properties below), plus its menu bar when one exists; may include monotonic `capture_id` (`c1`, `c2`, …) for snapshot-scoped element tokens `"<capture_id>:<index>"` on `click`, `scroll`, and `element` |
 | `frame` | One window: `Windows.Graphics.Capture` single frame (`CreateForWindow`, `IsBorderRequired = false` where the OS allows), fallback `PrintWindow(PW_RENDERFULLCONTENT)`. `width`/`height` in pixels, `scale` = window DPI / 96, `window` = `{x, y, width, height, id}` with `id` the HWND as a number. No capture session outlives the call. `blank: true` when the window shows nothing below its title bar (with the display asleep a freshly started UWP or WinUI app, such as Paint, shows only its title bar); `PrintWindow` is tried first and kept when it shows something |
+| `frame` + `stream: true` | A live video frame for a realtime planner (`src/agent/video.js`): the same single-shot capture, scaled to `max_width` (default 1024) and encoded by WinRT `BitmapEncoder` as JPEG (`format` "jpeg", the default, `quality` 0.7) or PNG (`format` "png"). Reply as the macOS helper's stream (`StreamPull.swift`): `{seq: 0, data, mime, width, height, streaming: false}`; seq 0 means the service compares frames by content. Doubao Seed-Realtime takes only the JPEG its session declares; a frame without `stream` stays a full-size lossless PNG for recognition, marks and pointing |
 | `frame` + `ocr` | `Windows.Media.Ocr` over the frame, languages in order zh-Hans, zh-Hant, en-US among those installed; same `{text, x, y, width, height, confidence}` shape (`confidence` is 1 when the engine gives none) |
 | `hash` | Cheap change detector of the same window (downscaled pixel hash or UIA structure hash) |
 | `click`, `drag`, `scroll` | Spike order (`docs/windows-input-spike.md`). The window under the point is found from the target's own top-level window (`ChildWindowFromPointEx`), so a covered window still gets its control. Some controls still check the window under the mouse when the button comes up (a WinForms button raises Click only when `WindowFromPoint` is itself), so before a mouse click, drag or wheel (not an MSAA action) the helper hit-tests the point (`src/cover.rs`, `src/input/cover.rs`): under another app's window the input still goes out and the reply carries `covered: <note>`, which `act` adds to the step's note; under one of OpenSkydive's own windows (`OpenSkydive.exe`, such as the command bar's result card, which moves aside when an agent's step lands under it) it waits up to 800 ms for the window to give way and otherwise fails with `covered: ...`, sending nothing. Classic Win32 and DirectUI: posted mouse / wheel messages (any button, `count`, `hold_ms`, `ctrl`/`shift`/`alt` held in the target thread's key state). XAML: a plain left click through MSAA (`accSelect` for list, tree, row and tab items, else `accDoDefaultAction` of the hit or its nearest ancestor); scroll and drag `needs-focus`. Chromium / Electron (non-high-risk only): CDP over loopback when the app already exposes `--remote-debugging-port` (`src/executor/cdp.js`, pure background), else brief focus in the helper (`AttachThreadInput` + `SetForegroundWindow` + `SendInput` + cursor/foreground restore, replying `focusTaken: true`, `focusMs`, `focusRestored`). High-risk apps (terminals, password managers, consent and remote UI) always answer `needs-focus` and are never driven. Browsers are not high-risk (issue #65): they go through brief focus like any Chromium app, and the service refuses a browser the user turned off before the request reaches the helper (`docs/browser-control.md`). An element target acts at its centre the same way. Never UIA pattern calls: they bring the target to the foreground |
@@ -181,7 +185,8 @@ service refuses any input to them, and to a browser the user turned off, before 
 - A main window disabled by a modal dialog it owns (an update prompt, a push-notification prompt) resolves to that
   dialog (`GW_ENABLEDPOPUP`), so observe shows what the user sees and clicks reach it.
 - The helper returns full-size frames; `max_width` is applied in the service in plain JavaScript
-  (`src/executor/native/png.js`; macOS keeps `sips`).
+  (`src/executor/native/png.js`; macOS keeps `sips`). A live video frame (`stream: true`) is the exception: the
+  helper scales and encodes it itself.
 
 ## AX text format
 
@@ -195,6 +200,9 @@ Window: "Calculator", App: CalculatorApp.exe.
 		17 button Five, ID: num5Button, Secondary Actions: Invoke
 34 menu bar
 ```
+
+A chosen row (UIA SelectionItem `IsSelected`) carries `(selected)` right after its role, as on macOS:
+`3 list item (selected) a.txt`.
 
 - Role noun: the English name of the UIA control type in lower case with spaces (`button`, `edit`, `list item`,
   `menu bar`, `tab item`), from a fixed table: never `LocalizedControlType`, which follows the display language.

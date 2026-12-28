@@ -26,7 +26,10 @@ import { webStuck, WEB_PUSH, LOOK_AGAIN } from "./webcheck.js";
 import { isNativeTool } from "./native-tools/index.js";
 import { makes, RepeatCheck } from "./repeat.js";
 import { EarlyCheck } from "./early-check.js";
+import { leadApp, beyondLead, matchesOpened } from "./early.js";
 import { Ledger } from "./ledger.js";
+import { onlyAsksScreen } from "../apps/words.js";
+import { falseClaim, CLAIM_PUSH } from "./speechtext.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
 const CHECKS = new Set(["observe", "wait_for"]);
@@ -44,6 +47,13 @@ export const ACT_FIRST = (apps) => `You opened or looked at ${apps} but have not
   "show the answer: what it showed before you acted may be left from an earlier task. Then observe it and answer only from what " +
   "it shows after your own steps; never give a result from your own knowledge or arithmetic. If the request only asked to open it or to read " +
   "something from it, answer from what you observed.";
+// The user only asked to open an app ("打开计算器", "Open Notes"): opening it is the whole task. ACT_FIRST there sent a
+// live planner on to do something in the app anyway: after it, runs clicked "new note" and typed one into Notes
+// (Mac, 2026-12-25, both "Open Notes" runs with tool logs).
+export const openOnly = (said = [], opened, os = process.platform) => said.length > 0 && said.every((t) => {
+  const lead = leadApp(t, os);
+  return (lead && !beyondLead(t, lead.said)) || matchesOpened(t, opened);
+});
 export const LOOK_FIRST = "You have not looked at any app in this run, so you cannot know that. What stopped an earlier task may be gone: " +
   "observe the app the request is about (screenshot true), then continue the task or say what you saw.";
 
@@ -59,7 +69,7 @@ export const notDoneClaim = (text, said = []) => (CLAIM.test(text ?? "") ? notDo
 
 // A call refused because its app is high-risk (executor/highrisk.js) ends the run at once with why, in the user's
 // language: the user learns it was refused, and the planner never looks for another way into a browser or terminal.
-export const highRiskStop = (results, said = []) => { const hit = results.find((r) => r.failed?.highRisk)?.failed.highRisk; return hit ? highRiskText(hit, said) : null; };
+export const highRiskStop = (results, said = []) => { const hit = results.find((r) => r.failed?.highRisk)?.failed.highRisk; return hit ? highRiskText(hit, said, hit.reason) : null; };
 
 const ok = (text) => !/^(error|failed|cancelled)/.test(text ?? "");
 const argsOf = (call) => { try { return JSON.parse(call.function.arguments || "{}"); } catch { return null; } };
@@ -67,6 +77,9 @@ const appOf = (call) => argsOf(call)?.app ?? null;
 
 // The judge of an AgentRun (loop.js), or null when it has none: a realtime brain keeps one session per run.
 export const judgeOf = (run, signal) => (run.judge && !run.stateful ? { brain: run.brain, said: run.said, signal, emit: run.emit, look: run.observe ? (app) => lookFor(run, app, signal) : null } : null);
+
+/** Every request only asks what is on the screen: looking is the whole task. */
+const onlyLooks = (said) => said.length > 0 && said.every(onlyAsksScreen);
 
 export class Verifier {
   // actFirst: send an answer back once when the run opened an app but acted in none (live planners, loop.js).
@@ -100,6 +113,8 @@ export class Verifier {
     this.webAsked = false;
     this.freshAsked = false;
     this.ledger = new Ledger(said); // each instruction's steps read by code, for the verdict (ledger.js)
+    this.okTools = new Set(); // the tools of the run that ran without error (speechtext.js falseClaim)
+    this.claimAsked = false;
   }
 
   // A new instruction joined the run: it gets a verdict of its own even after the last one, and an earlier NOT DONE
@@ -109,11 +124,18 @@ export class Verifier {
   // The answer to the instructions so far stands: a later verdict lists them as checked done (ledger.js).
   settle(n) { this.ledger.settle(n); }
 
+  /** The tools that did something in this run; an app opened while the user spoke (early.js) counts as opened. */
+  okNow() { return this.early.early ? new Set([...this.okTools, "open_app", "activate_app"]) : this.okTools; }
+
   // After an answer: {push: message} to send the run back, {end: text} to end it as not done, or
   // null to let the answer stand. judge: judgeOf(run), or null.
   // seenAt: VideoPump.seenAt of a live planner's run, or undefined.
   async review(tools, judge, answer = "", seenAt) {
     this.sawLive(seenAt);
+    // An answer that says a thing was done that no tool did ("已经重新标好了" after only an observe) goes back once.
+    // A run that called no tool at all is early-check.js's (an app opened while the user spoke) or a state report.
+    const claim = this.enabled && !this.claimAsked && this.calls > 0 ? falseClaim(answer, this.okNow()) : null;
+    if (claim) { this.claimAsked = true; return { push: CLAIM_PUSH(claim) }; }
     if (this.enabled && !this.looked && !this.blockAsked && BLOCKED.test(answer) && tools.some((t) => t.function?.name === "observe")) {
       this.blockAsked = true;
       return { push: LOOK_FIRST };
@@ -122,7 +144,7 @@ export class Verifier {
     if (again) return again;
     const early = this.enabled ? this.early.review(this.calls, judge?.said ?? this.said() ?? []) : null;
     if (early) return early;
-    if (this.enabled && this.actFirst && !this.acted && !this.actAsked && this.opened.size) {
+    if (this.enabled && this.actFirst && !this.acted && !this.actAsked && this.opened.size && !openOnly(judge?.said ?? this.said() ?? [], this.opened) && !onlyLooks(judge?.said ?? this.said() ?? [])) {
       this.actAsked = true;
       return { push: ACT_FIRST([...this.opened.values()].map((a) => `"${a}"`).join(", ")) };
     }
@@ -161,6 +183,7 @@ export class Verifier {
     this.ledger.note(results);
     for (const r of results) {
       const name = r.call.function.name;
+      if (ok(r.text)) this.okTools.add(name);
       if (ok(r.text) && makes(name, argsOf(r.call))) this.made.add(name);
       if (isNativeTool(name) && ok(r.text)) { this.acted = true; this.looked = true; continue; }
       if ((name === "change_settings" || name === "resize_bar") && ok(r.text)) { this.acted = true; this.looked = true; continue; }
