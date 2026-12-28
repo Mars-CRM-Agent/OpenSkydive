@@ -86,3 +86,12 @@ test("run reports a shortcut still showing its own window, and real errors", asy
   const missing = await runViaEvents("Nope", fakeShortcuts({ runError: "Can’t get shortcut \"Nope\". (-1728)" }).run);
   assert.match(missing.text, /^error: could not run "Nope"/);
 });
+
+test("refreshActionCount has Shortcuts Events store the count before it relaunches Shortcuts", async () => {
+  const f = fakeShortcuts({ stale: 1 });
+  assert.equal(await refreshActionCount("Say Hello", f.run, fast), 1);
+  const events = f.calls.findIndex((c) => c.includes("com.apple.shortcuts.events") && c.includes("get action count"));
+  const quit = f.calls.findIndex((c) => c.includes("to quit"));
+  assert.ok(events >= 0 && quit > events, "Events read comes first");
+  assert.ok(f.calls.slice(quit).some((c) => c.includes('application id "com.apple.shortcuts" to get action count')), "count read from Shortcuts after the relaunch");
+});
