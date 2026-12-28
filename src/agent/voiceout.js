@@ -203,7 +203,9 @@ export function repeats(before, now) {
 // acknowledgement, pleasantry or closing offer, nothing claimed that no tool did. voicegate.js holds the voice to it.
 // Since 2026-12-27 (ROG retest of v0.1.61): its own language over an English tool note ("My voice is now different."
 // for 把你的声音换成男声), apps by their shown name, not "calculatorapp.exe", and a result the user cut off before it was said
-// (five instructions in a row: "196" never said) said with the next one.
+// (five instructions in a row: "196" never said) said with the next one. Since 2026-12-28 (Mac before/after of #343):
+// only a result a tool already produced and nobody heard; an answer cut off mid-sentence stays cut (the interrupt case
+// said its description twice), and steps still to do are not reported with it (five: "已清零" said before the clear).
 export const VOICE_NOTE = "Your voice: everything you say is played aloud to the user. Speak in the language of the user's request, " +
   "also when a tool result or note is written in English. Name an app as the user named it, or by the name its window shows " +
   "in the user's language (\"计算器\"), never by a process or file name (\"calculatorapp.exe\") or an English name in a Chinese answer. " +
@@ -214,8 +216,9 @@ export const VOICE_NOTE = "Your voice: everything you say is played aloud to the
   "pleasantries. Never end with an offer or a question back such as \"还需要我做什么吗？\", \"您还有其他吩咐吗？\" or \"请告诉我接下来做什么\". " +
   "Say a thing is done only when a tool call in this task did it and succeeded; otherwise do it first, or say it is not done. " +
   "After a follow-up instruction say only its new result, without the earlier ones again and still in the user's language " +
-  "(\"结果是37。\", not \"5乘以5是25，再加上12是37。\"); but a result you have not said yet (the user spoke again before you said it) " +
-  "is said once, before the new one (\"结果是196。现在是15:35。\"). " +
+  "(\"结果是37。\", not \"5乘以5是25，再加上12是37。\"). One exception: when the user spoke again before you began to say a " +
+  "result that a tool call already produced, say it once, before the new one (\"结果是196。现在是15:35。\"). An answer the user cut off " +
+  "while you were saying it is not said again, and a step you have not done yet is never reported with it. " +
   "If you are asked to check again or continue after your answer and nothing changed, give the same short answer. Speak earlier " +
   "only to ask the user something you need to decide the task, or to tell them what they must do themselves. When the user " +
   "greets you or asks you something, answer it normally and briefly. Never read out long text, code, links or lists. " +
