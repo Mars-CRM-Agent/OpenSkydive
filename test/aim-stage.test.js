@@ -72,3 +72,30 @@ test("a spoken sentence to a typed run shows it in front and gives it a picture;
   assert.equal(v.desk.pictures >= 1, true);
   assert.ok(!v.raised.includes(CHROME), `raised: ${v.raised}`);
 });
+
+// "把蓝鲸记账本全屏" with no such app: the planner looked at another app first, and the stage raised it over the user's
+// window (Windows, 2026-12-28). A look at an app the user did not name stays in the background.
+test("a look at another app than the one named is read in the background; a look at the named app shows it", async () => {
+  const v = voiceRun([look("a", WECHAT), { text: "NOT DONE: not found." }], "把蓝鲸记账本全屏");
+  await v.run.start();
+  assert.deepEqual(v.raised, []); assert.equal(v.desk.pictures, 1, "only the one at the start");
+  const w = voiceRun([look("a", CHROME), look("b", WECHAT), { text: "Read." }], "切到微信，看看写了什么");
+  await w.run.start();
+  assert.deepEqual(w.raised, [WECHAT], "Chrome was only read; WeChat, the app named, came up");
+});
+
+test("acting on the app named still brings it to the front first, and a run that names no app is as before", async () => {
+  const v = voiceRun([{ calls: [tc("a", "click", { app: WECHAT, x: 10, y: 10 })] }, { text: "Done." }], "切到微信，点一下");
+  await v.run.start();
+  assert.deepEqual(v.raised, [WECHAT]);
+  const w = voiceRun([look("a", WECHAT), { text: "Read." }], "看看这几个窗口写了什么");
+  await w.run.start();
+  assert.deepEqual(w.raised, [WECHAT]);
+});
+
+test("a refusal that has the planner answer the user asks for the language of the user's sentence", async () => {
+  const v = voiceRun([look("a", "com.example.bluewhale"), { text: "未完成：没有找到。" }], "把蓝鲸记账本全屏");
+  await v.run.start();
+  const told = v.planner.requests[1].messages.filter((m) => m.role === "tool").map((m) => String(m.content)).join("\n");
+  assert.match(told, /Tell the user[^\n]*Answer in the language of the user's sentence/);
+});

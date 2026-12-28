@@ -25,7 +25,7 @@ import { resizeBar } from "./bar.js";
 import { dropDesk } from "./projection.js";
 import { spoken } from "./stage.js";
 import { boardWords } from "../point/board-words.js";
-import { refuse } from "./aim-rules.js";
+import { readBehind, refuse } from "./aim-rules.js";
 import { notDone, notDoneClaim } from "./verify.js";
 
 const FRONT = "front"; // the app the user has in front, as the planner may call it; which one it is stays here
@@ -190,7 +190,7 @@ export class Aim {
     if (file || !app || !(front || (r?.only && r.app && sameApp(app, r.app)))) return openApp(app?.open ?? id, { front, file });
     const s = await this.show(app, { signal });
     this.log(`aim: show ${app.id} ${s.ok ? "in front" : `not in front (now ${s.now})`} ${s.ms} ms${s.launched ? ", launched" : ""}`);
-    if (!s.ok) { this.missed = { app, now: s.now }; throw new Error(`${app.name} did not come to the front; another app is still there. Do not say it is open or in front: tell the user it did not work`); }
+    if (!s.ok) { this.missed = { app, now: s.now }; throw new Error(`${app.name} did not come to the front; another app is still there. Do not say it is open or in front: tell the user it did not work, in the language of the user's sentence`); }
     this.shown = app; this.missed = null; this.front = app.id;
     if (r?.app && sameApp(app, r.app)) { this.memory.learn(r.name, app); this.memory.picked(r.name, app); }
     return undefined;
@@ -260,6 +260,7 @@ export function aimRun(run, { apps, memory, ...deps }) {
   run.finish = (...a) => { if (run.thread) dropDesk(run.thread); return finish(...a); };
   const real = (args) => (args?.app === FRONT ? { ...args, app: aim.real(FRONT) } : args);
   run.gate = async (name, args, signal) => (gate ? await gate(name, real(args), signal) : null) || aim.check(name, real(args));
+  run.behind = (name, args) => readBehind(aim, name, real(args));
   // win+up and win+down from the planner: the window itself is asked, since no helper key can (apps/full.js).
   run.plan = async (p, ...rest) => {
     const on = aim.os === "win32" && p.steps?.length === 1 ? maximizes(p.steps[0].key) : null, app = on === null ? null : aim.entry(p.app);

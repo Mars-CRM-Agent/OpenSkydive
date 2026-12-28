@@ -84,7 +84,26 @@ function otherWindow(aim, app, args) {
   return `no app here is called "${r.name}", and the window of ${app.name} is not it. ${near.length ? `Ask the user one short question: do they mean ${near.map((a) => a.name).join(" or ")}?` : `Tell the user "${r.name}" was not found`}, and leave this window as it is${button ? "" : `. Only if "${r.name}" is something shown inside ${app.name} now, click again`}`;
 }
 
-export async function refuse(aim, name, args, { known }) {
+// Every refusal that has the planner speak to the user asks for the language of what the user said: the refusals are
+// English, and a planner that copies one answered a Chinese sentence in English (Windows, 2026-12-28).
+const SPEAKS = /\b(?:tell|ask) the user\b|\banswer with\b/i, IN_THEIR_LANGUAGE = "Answer in the language of the user's sentence";
+
+/** A look at another app than the one the user named (observe): read in the background, never raised (stage.js), so a
+ *  wrong guess for an app that is not here does not cover the user's window. Acting on an app is raised as before. */
+export function readBehind(aim, name, args) {
+  const r = aim.request, id = args?.app;
+  if (name !== "observe" || !r?.name || typeof id !== "string" || !id.trim()) return false;
+  const app = isGenericBrowser(id) ? null : aim.entry(id);
+  if (!app) return !(r.browser && isGenericBrowser(id));
+  return !(r.app && sameApp(r.app, app)) && !mentioned(aim, app);
+}
+
+export async function refuse(aim, name, args, deps) {
+  const no = await why(aim, name, args, deps);
+  return no && SPEAKS.test(no) ? `${no.replace(/[.;:\s]+$/, "")}. ${IN_THEIR_LANGUAGE}` : no;
+}
+
+async function why(aim, name, args, { known }) {
   const id = args?.app, generic = isGenericBrowser(id), app = id && !generic ? aim.entry(id) : null;
   if (isDismissal(aim.said) && name !== "observe") return "these words only send the command bar away. Do nothing to any app or to the bar: answer with one short word";
   if (ACTS.test(name) && onlyAsksScreen(aim.said)) return "the user only asks what is on the screen: change nothing. Answer from what you see now, and observe if you need to see more";
