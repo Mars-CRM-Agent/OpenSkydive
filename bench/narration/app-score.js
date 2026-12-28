@@ -30,7 +30,8 @@ function speechEvents(dir, win) {
 }
 
 export function score({ round, takes, calls, list, dir, t0, win, shots }) {
-  const intents = calls.filter((c) => c.path === "/agent/intent");
+  // Mid-take probes (PR #228: the bar asks only whether the words so far are an exit) are not verdicts.
+  const intents = calls.filter((c) => c.path === "/agent/intent" && c.req?.probe !== true);
   const acts = calls.filter((c) => (c.path === "/agent" || c.path === "/agent/steer") && c.res?.run_id);
   const rows = takes.map((t) => ({ name: t.name, kind: t.kind, text: t.text, heard: [], instruction: false, by: [], ms: [] }));
   for (const c of intents) {
