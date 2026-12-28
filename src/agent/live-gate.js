@@ -99,16 +99,27 @@ export function timing(r) {
   return { sent: r.sentMs ?? null, first: r.firstTokenMs ?? null, done: r.ms ?? null, in: u.input ?? u.prompt_tokens ?? null, out: u.output ?? u.completion_tokens ?? null };
 }
 
-// Node's fetch keeps an idle connection 4 s; the call comes about 1.2 s after the last words (gate-ahead.js STEADY_MS and
-// QUIET_MS), so a warm-up at most WARM_MS before them leaves the connection open for it.
+// Node's fetch keeps an idle connection 4 s. A take said while a run goes on is judged only when it ends (gate-ahead.js),
+// which the apps send about 2 s after the last words; a warm-up only on speech, at most every WARM_MS, could then be up
+// to 3.5-4 s old and the call found the connection gone (Mac run 2026-12-28: first token about 1.0 s when asked ahead,
+// about 2 s at the take's end). So a warm-up held back by WARM_MS is sent when WARM_MS is up: the last one comes at most
+// WARM_MS after the speech stops.
 const WARM_MS = 1500;
 
 /**
  * Speech is being heard (voice/routes.js, POST /agent/early): when the next take would be judged by the gate, a GET
- * to the judge's server opens (or keeps) the connection its call will reuse. At most once per WARM_MS; never Live.
+ * to the judge's server opens (or keeps) the connection its call will reuse. At most once per WARM_MS, the one held
+ * back sent when WARM_MS is up; never Live. `timers` for tests.
  */
-export function warmGate(runs, { fetch: f = fetch, now = Date.now() } = {}) {
-  if (now - (runs.gateWarmed ?? 0) < WARM_MS) return false;
+export function warmGate(runs, { fetch: f = fetch, now = Date.now(), timers = globalThis } = {}) {
+  const wait = WARM_MS - (now - (runs.gateWarmed ?? 0));
+  if (wait > 0) {
+    if (!runs.gateWarmLater) {
+      runs.gateWarmLater = timers.setTimeout(() => { runs.gateWarmLater = null; warmGate(runs, { fetch: f, timers }); }, wait);
+      runs.gateWarmLater?.unref?.();
+    }
+    return false;
+  }
   runs.gateWarmed = now;
   try {
     const settings = agentSettings(runs.rt);

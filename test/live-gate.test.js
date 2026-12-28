@@ -105,23 +105,31 @@ test("judgeLive with one model asks it twice", async () => {
   assert.equal(v.gate.tries, 2);
 });
 
-test("warmGate opens the judge's connection with a GET at most every 1.5 s, a run in progress too, never for a chat planner", async () => {
+test("warmGate opens the judge's connection with a GET at most every 1.5 s, the held-back one when 1.5 s are up, a run in progress too, never for a chat planner", async () => {
   const { runs } = setup();
   const hits = [];
   let read = 0;
   const f = async (url, o) => { hits.push([url, o.method, o.headers.authorization]); return { arrayBuffer: async () => { read++; return new ArrayBuffer(0); } }; };
   const { warmGate } = await import("../src/agent/live-gate.js");
-  assert.equal(warmGate(runs, { fetch: f, now: 10_000 }), true);
+  const later = [];
+  const timers = { setTimeout: (fn, ms) => { later.push({ fn, ms }); return {}; } };
+  assert.equal(warmGate(runs, { fetch: f, now: 10_000, timers }), true);
   assert.deepEqual(hits, [["https://x/v1/models", "GET", "Bearer t"]]);
   await new Promise((r) => setImmediate(r));
   assert.equal(read, 1, "the body is read, so the connection goes back to the pool for the call");
-  assert.equal(warmGate(runs, { fetch: f, now: 11_000 }), false, "within 1.5 s");
+  assert.equal(warmGate(runs, { fetch: f, now: 11_000, timers }), false, "within 1.5 s");
+  assert.equal(warmGate(runs, { fetch: f, now: 11_200, timers }), false);
+  assert.deepEqual(later.map((x) => x.ms), [500], "one warm-up held back, sent when the 1.5 s are up");
+  runs.gateWarmed = 10_000 - 1500; // the timer fires once the window is over
+  later[0].fn();
+  assert.equal(hits.length, 2, "the held-back warm-up keeps the connection open after the speech stops");
+  runs.gateWarmed = 0;
   runs.active = { instruction: "x", result: null };
-  assert.equal(warmGate(runs, { fetch: f, now: 20_000 }), true, "a run in progress: its takes are judged too");
+  assert.equal(warmGate(runs, { fetch: f, now: 20_000, timers }), true, "a run in progress: its takes are judged too");
   const chat = setup({ planner: "openskydive-cloud", providers: [live, flare, ember] });
   chat.runs.rt.cfg.agent = { realtime: false };
-  assert.equal(warmGate(chat.runs, { fetch: f, now: 30_000 }), false);
-  assert.equal(hits.length, 2);
+  assert.equal(warmGate(chat.runs, { fetch: f, now: 30_000, timers }), false);
+  assert.equal(hits.length, 3);
 });
 
 test("an early-opened lead passes alone; with more words behind the gate, the judge's no stands", async () => {
