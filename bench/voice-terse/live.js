@@ -13,6 +13,7 @@ import { mux } from "./mux.js";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { CASES, count } from "./cases.js";
+import { reporter } from "../../test/desk/report.js";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 && process.argv[i + 1] != null ? process.argv[i + 1] : d; };
 const SVC = arg("service"), ACCT = arg("account-file"), CLIPS = arg("clips", "clips"), OUT = arg("out", "out");
@@ -146,9 +147,24 @@ async function round(name, c, n) {
 }
 
 mkdirSync(OUT, { recursive: true });
+const rep = reporter();
+const planSteps = [];
+for (const name of NAMES) for (let n = 1; n <= ROUNDS; n++) planSteps.push({ name: `${name}-r${n}`, expect: "case passes" });
+rep.plan({ suite: "voice-terse-live", steps: planSteps });
+let seq = 0;
 const rows = [];
 for (const name of NAMES) for (let n = 1; n <= ROUNDS; n++) {
-  try { rows.push(await round(name, CASES[name], n)); } catch (e) { console.log(`${LABEL} ${name} r${n}: error ${e.message}`); rows.push({ label: LABEL, case: name, round: n, error: e.message }); }
+  const s = ++seq; rep.start(s);
+  try {
+    const row = await round(name, CASES[name], n);
+    rows.push(row);
+    rep.end(s, row.success ? "pass" : "fail");
+  } catch (e) {
+    console.log(`${LABEL} ${name} r${n}: error ${e.message}`);
+    rows.push({ label: LABEL, case: name, round: n, error: e.message });
+    rep.end(s, "void", e.message);
+  }
   writeFileSync(join(OUT, `${LABEL}-${NAMES.length > 1 ? "cases" : NAMES[0]}-rows.json`), JSON.stringify(rows, null, 1));
   await sleep(3000);
 }
+rep.finish();

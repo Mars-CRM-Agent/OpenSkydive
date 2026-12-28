@@ -869,9 +869,17 @@
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>Sign in to hear the voices</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars speaks in this voice. You can also just say "switch to a female voice", "switch to a male voice" or a voice's name, such as "switch to Cedar". Previews are free; spoken feedback costs about 0.3 credits a task. When the online voice is unavailable, Mars stays silent.</value></data>
   <data name="Consent_Agree" xml:space="preserve"><value>Agree</value></data>
+  <data name="Consent_Pay" xml:space="preserve"><value>Pay</value></data>
+  <data name="Consent_CheckAmount" xml:space="preserve"><value>Check the amount on screen</value></data>
+  <data name="Consent_Seconds" xml:space="preserve"><value>{0} s</value></data>
+  <data name="Consent_StepDifferent" xml:space="preserve"><value>That amount doesn't match. Say it again, or click Pay</value></data>
+  <data name="Consent_StepOnlyAmount" xml:space="preserve"><value>Say only the amount, or click Pay</value></data>
+  <data name="Consent_StepClick" xml:space="preserve"><value>Click Pay to confirm this amount</value></data>
+  <data name="Consent_StepSay" xml:space="preserve"><value>Say the amount, or click Pay</value></data>
   <data name="Consent_Decline" xml:space="preserve"><value>Decline</value></data>
   <data name="Consent_AgreeHelp" xml:space="preserve"><value>Allow this one action</value></data>
   <data name="Consent_DeclineHelp" xml:space="preserve"><value>Do not do it, and stop the task</value></data>
+  <data name="Consent_ButtonsOnly" xml:space="preserve"><value>Tap {0} or {1}</value></data>
   <data name="Preview_Consent" xml:space="preserve"><value>Pay ¥99 to Blue Hill Coffee. Do you agree?</value></data>
   <data name="Onb_VoiceWatchFirst" xml:space="preserve"><value>Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it.</value></data>
   <data name="Onb_OwnTaskPrompt" xml:space="preserve"><value>Now your own task: name an app you use and one step for it to take, for example “Open WeChat and send hello to File Transfer.”</value></data>

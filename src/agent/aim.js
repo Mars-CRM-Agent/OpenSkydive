@@ -29,6 +29,7 @@ import { readBehind, refuse } from "./aim-rules.js";
 import { notDone, notDoneClaim } from "./verify.js";
 
 const FRONT = "front"; // the app the user has in front, as the planner may call it; which one it is stays here
+const FRONT_ALIAS = /^(?:front|foreground|active|current)$/i;
 const START_MS = 700; // the lines come with the request when they are ready by then
 const PICTURE_MS = 1200; // the picture, from the same moment; later than that the request goes without it
 const MAX_APPS = 16;
@@ -103,8 +104,8 @@ export class Aim {
   entry(id) { return byId(id, this.list) ?? this.exact(id); }
   exact(name) { const k = norm(name); return k ? this.list.filter((a) => [a.name, ...(a.names ?? [])].some((n) => norm(n) === k)).sort((a, b) => b.running - a.running)[0] ?? null : null; }
   tell(app) { return { name: app.name, id: app.id }; }
-  /** A call's app with "front" as the real one. */
-  real(app) { return app === FRONT && this.front ? this.front : app; }
+  /** A call's app with "front" (or "foreground"/"active"/"current") as the real one. */
+  real(app) { const target = this.front ?? this.focus?.id; return FRONT_ALIAS.test(String(app ?? "").trim()) && target ? target : app; }
   get focus() { return this.memory.focus(this.entry(this.front)); }
 
   /** What the words ask of an app; a correction rules the last pick out and takes its window changes back. */
@@ -258,7 +259,7 @@ export function aimRun(run, { apps, memory, ...deps }) {
   run.steer = (text, context, ...rest) => { if (spoken(context)) aim.spoken = true; return steer(text, context, ...rest); };
   run.view = () => { if (aim.pending) aim.post(aim.pending); return view(); };
   run.finish = (...a) => { if (run.thread) dropDesk(run.thread); return finish(...a); };
-  const real = (args) => (args?.app === FRONT ? { ...args, app: aim.real(FRONT) } : args);
+  const real = (args) => (args?.app && FRONT_ALIAS.test(String(args.app).trim()) ? { ...args, app: aim.real(args.app) } : args);
   run.gate = async (name, args, signal) => (gate ? await gate(name, real(args), signal) : null) || aim.check(name, real(args));
   run.behind = (name, args) => readBehind(aim, name, real(args));
   // win+up and win+down from the planner: the window itself is asked, since no helper key can (apps/full.js).

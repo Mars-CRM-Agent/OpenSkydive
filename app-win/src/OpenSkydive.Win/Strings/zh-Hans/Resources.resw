@@ -869,9 +869,17 @@
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登录后才能试听声音</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用这个声音说话。也可以直接说「换成女声」「换成男声」或说出声音名称，比如「换成雪松」。试听免费；语音反馈每个任务约 0.3 积分。在线声音不可用时保持静默。</value></data>
   <data name="Consent_Agree" xml:space="preserve"><value>同意</value></data>
+  <data name="Consent_Pay" xml:space="preserve"><value>付款</value></data>
+  <data name="Consent_CheckAmount" xml:space="preserve"><value>请核对屏幕上的金额</value></data>
+  <data name="Consent_Seconds" xml:space="preserve"><value>{0} 秒</value></data>
+  <data name="Consent_StepDifferent" xml:space="preserve"><value>金额不一致，请再说一次，或点「付款」</value></data>
+  <data name="Consent_StepOnlyAmount" xml:space="preserve"><value>请只说出金额，或点「付款」</value></data>
+  <data name="Consent_StepClick" xml:space="preserve"><value>请点「付款」确认这个金额</value></data>
+  <data name="Consent_StepSay" xml:space="preserve"><value>说出金额，或点「付款」</value></data>
   <data name="Consent_Decline" xml:space="preserve"><value>拒绝</value></data>
   <data name="Consent_AgreeHelp" xml:space="preserve"><value>只放行这一次</value></data>
   <data name="Consent_DeclineHelp" xml:space="preserve"><value>不做这一步，并停下任务</value></data>
+  <data name="Consent_ButtonsOnly" xml:space="preserve"><value>请点「{0}」或「{1}」</value></data>
   <data name="Preview_Consent" xml:space="preserve"><value>要付款 99 元给蓝山咖啡，同意吗？</value></data>
   <data name="Onb_VoiceWatchFirst" xml:space="preserve"><value>先看它做一次：10–20 秒内会打开计算器算出结果，期间不用停。</value></data>
   <data name="Onb_OwnTaskPrompt" xml:space="preserve"><value>现在换成你自己的事：说出你常用的一个 App 和要它做的一步，比如『打开微信，给文件传输助手发你好』。</value></data>

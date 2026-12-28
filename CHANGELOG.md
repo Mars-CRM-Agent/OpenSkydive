@@ -7,8 +7,25 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 
 ### Fixed
 
+- Signing in from the website now also works when your computer's proxy setting lets the browser through but not OpenSkydive: after a failed try, OpenSkydive tries once more without the proxy. (macOS and Windows)
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
+
+## [v0.1.67](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.67) - 2026-12-28
+
+### What's New
+
+- **Screen marks you can read on any page.** Each mark now picks a shade of its colour that stands out against what is under it, on light pages, dark pages and green chat bubbles alike. On photos and patterns, words get a plain plate behind them and lines get a thin outline. Marks are a little thicker, and notes stay next to what they are about instead of covering the words they explain.
+- **Graphs, tracks and working laid out for you.** When you ask OpenSkydive to explain a problem on screen, it now gives the values and the app draws the figure: axes with numbers and units, points at their real distances, and force diagrams with every force attached to the body. Working, figures and answers share the free space beside the question instead of running into the browser bar or over the question.
+- **Fewer false "done".** A drawing that is missing, or that disagrees with the working next to it, is no longer reported as finished; OpenSkydive redraws it once.
+- **Voice tasks see your main screen.** A spoken task starts with one picture of your main screen next to the window list, and another when a different app comes to the front, so it can tell what you are looking at. Password managers are blacked out before the picture is sent, and pictures are kept only for that task. When you name an app, OpenSkydive reads other windows in the background instead of bringing them to the front.
+
+### Fixes
+
+- Live voice answers in Chinese no longer have stray spaces between characters.
+- When a new Live session's first answer comes back empty, OpenSkydive opens the session once more instead of stopping.
+- Answers written on a worksheet's blanks keep one colour.
+- Windows: clicks on controls in newer Windows apps (Paint toolbars, Settings drop-down lists and switches) now land; the target comes to the front for a moment and focus goes back.
 
 ## [v0.1.66](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.66) - 2026-12-28
 

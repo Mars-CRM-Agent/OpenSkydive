@@ -44,7 +44,7 @@ final class HighRiskConsentCenter: NSObject, NSWindowDelegate {
         case .askedHighRisk(let consent):
             guard current?.id != consent.id else { return }
             present(consent, activate: false)
-        case .asked:
+        case .asked, .note, .step:
             break
         case .closed(let id, _):
             guard let open = current, id.isEmpty || open.id == id else { return }

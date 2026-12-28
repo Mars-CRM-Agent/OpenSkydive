@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { ChatBrain } from "./chat.js";
-import { RealtimeBrain, liveUsage } from "./realtime.js";
+import { RealtimeBrain, liveUsage } from "./realtime.js"; import { LiveWords } from "./live-words.js"; import { isLate } from "./live-late.js";
 import { DoubaoBrain } from "./doubao.js";
 import { agentSettings, plannerConfig, systemPrompt, AgentMemory, saveAgentSettings } from "./settings.js";
 import { Threads } from "./thread.js";
@@ -37,6 +37,7 @@ import { VoiceOut } from "./voiceout.js"; import { claimCheck } from "./voicegat
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
 import { refreshCatalog } from "./voiceconf.js";
 import { steerRun, voiceStart } from "./steer.js";
+import { changeJudge } from "../consent/change/index.js";
 import { appRun } from "./direct.js"; import { aimRun } from "./aim.js"; import { AppMemory } from "../apps/memory.js";
 
 const KEEP_EVENTS = 2000;
@@ -60,6 +61,7 @@ export class RunManager {
     this.resident = new Resident(rt, this); // same edit, new amount: no model turn (resident.js)
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
+    if (rt?.consent && !rt.consent.change) rt.consent.change = changeJudge(rt, this.reach, (m) => rt.log?.(m)); // words heard while a payment is asked (consent/change)
     this.early = new EarlyActions(rt); installDeciderHooks(this); // "open X" started while the user still speaks (early.js); who decides, by talking (decider-hooks.js)
     this.appMemory = new AppMemory(); rt?.apps?.warm(); // which app a spoken name means (aim.js)
     this.gateAhead = new GateAhead(this); // the live gate judges a steady partial before the take ends (gate-ahead.js)
@@ -119,7 +121,9 @@ export class RunManager {
       if (!(settings.realtime ?? this.rt.cfg.agent?.realtime)) throw new Error(`provider "${p.name}" is a realtime brain; enable agent.realtime in the config first`);
       const b = p.realtime === "doubao" ? new DoubaoBrain({ ...p, speech: settings.voice }) : new RealtimeBrain({ ...p, speech: settings.voice });
       // its own voice is the spoken feedback; each generation's token use is logged by modality (no content)
-      return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v), onOpen: () => this.rt.log?.(`agent live: session opened on ${p.model ?? p.name}`), onUsage: (u, n) => this.rt.log?.(`agent live: generation ${n} ${liveUsage(u)}`), onTrace: (t) => this.rt.log?.(`agent live: ${t}`) });
+      // a Live generation's audio length and character count, logged in numbers (live-words.js); Doubao speaks another shape
+      const words = p.realtime === "doubao" ? null : new LiveWords((t) => this.rt.log?.(`agent live: ${t}`));
+      return Object.assign(b, { onVoice: (v) => { this.voice.hear(b, v); words?.push(v, isLate(b, v)); }, onOpen: () => this.rt.log?.(`agent live: session opened on ${p.model ?? p.name}`), onUsage: (u, n) => this.rt.log?.(`agent live: generation ${n} ${liveUsage(u)}`), onTrace: (t) => this.rt.log?.(`agent live: ${t}`) });
     }
     return new ChatBrain(plannerConfig(p, settings));
   }

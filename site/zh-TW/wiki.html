@@ -134,7 +134,7 @@
       <h2>內建原生核心，無需 ChatGPT 或 Codex。</h2>
       <div class="cards">
         <article><h3>輔助使用（macOS）</h3><p>讓內建助手 <code>OpenSkydiveNative.app</code> 讀取介面元素並在背景點擊、輸入，不移動你的滑鼠。</p></article>
-        <article><h3>螢幕錄製（macOS）</h3><p>透過 ScreenCaptureKit 只擷取目標應用程式的單一視窗，即使被其他視窗遮住也能看清。</p></article>
+        <article><h3>螢幕錄製（macOS）</h3><p>用來擷取目標應用程式的視窗，即使被其他視窗遮住也能看清。語音任務和螢幕標註還會擷取整個螢幕，傳給執行任務的模型，密碼管理工具的視窗會先塗黑。你透過 MCP 連接的 agent 也可以自己擷取這種圖。瀏覽器裡的密碼管理工具擴充功能面板不會塗黑，請先關掉它。</p></article>
         <article><h3>麥克風（按需）</h3><p>僅在你語音輸入任務時使用；支援 Whisper、SenseVoice、Parakeet 本機語音模型離線轉寫。</p></article>
         <article><h3>Windows</h3><p>支援 Windows 10（19041+）和 11，提供桌面應用程式與 Rust <code>native-win</code> 執行器；經典 Win32、檔案總管與 XAML 可背景執行，Chromium/Electron 短暫聚焦後交還前景，開放偵錯連接埠時走 CDP，終端機和密碼管理器會回報 <code>needs-focus</code>。</p></article>
       </div>

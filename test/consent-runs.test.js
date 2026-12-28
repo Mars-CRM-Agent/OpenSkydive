@@ -90,8 +90,24 @@ test("realtime audio: speech answers the question and never steers or stops the 
   say("同意", Date.now());
   assert.equal(gate.pending, true, "other words were said right before it");
   gate.speech.stretches.length = 0; // 3 s of quiet
+  await new Promise((r) => setTimeout(r, 5)); // and the other words were judged no change before it
   say("同意", Date.now());
+  assert.equal(gate.current?.step != null, true, "a yes opens the amount step");
+  await new Promise((r) => setTimeout(r, 330));
+  gate.speech.stretches.length = 0;
+  say("九十九", Date.now());
   assert.equal(await paid, "ok");
   assert.deepEqual(steered, []);
   s.close();
+});
+
+test("words typed while the payment is asked change the order: nothing is paid, the task goes on and asks again (item 1152)", async () => {
+  const { x, rt, sent, asked } = world();
+  let n = 0, runs, run;
+  x.reply = () => (n++ === 0 ? (runs.steer(run.id, "改成两杯", {}), null) : true);
+  ({ runs, run } = start(rt, [{ calls: [tc("o", "observe", { app: "Shop" })] }, { calls: [pay(x)] }, { calls: [pay(x)] }, { text: "已改成两杯并下单。" }], "帮我买一杯咖啡"));
+  await run.closed;
+  assert.equal(asked.length, 2, "asked again after the change");
+  assert.equal(sent.filter(([m]) => m === "click").length, 1, "paid once, after the second question");
+  assert.equal(run.result.text, "已改成两杯并下单。");
 });

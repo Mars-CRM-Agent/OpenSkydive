@@ -13,10 +13,11 @@ export const asRun = (run, signal, fn) => withConsentScope({
   words: (run.said ?? []).at(-1) ?? run.instruction,
   said: run.said?.length ? [...run.said] : [run.instruction].filter(Boolean),
   once: run.onceAllowed,
+  edits: (run.consentEdits ??= { n: 0 }), // payments asked again after a change (gate.js EDITS)
 }, fn);
 
 /** The end of a run whose payment was not made, in the user's language, or null. */
-export const paymentStop = (results) => { const p = results.find((r) => r.failed?.payment)?.failed.payment; return p ? declinedText(p.reason, p.lang, p.kind) : null; };
+export const paymentStop = (results) => { const p = results.find((r) => r.failed?.payment && r.failed.payment.reason !== "edited")?.failed.payment; return p ? declinedText(p.reason, p.lang, p.kind) : null; };
 
 /** Why the run ended, for the usage log: "deletion not approved" for a declined deletion, never "payment" for all. */
 export const declinedNote = (results) => { const p = results.find((r) => r.failed?.payment)?.failed.payment; return p ? `${nounOf(p.kind)} not approved` : null; };

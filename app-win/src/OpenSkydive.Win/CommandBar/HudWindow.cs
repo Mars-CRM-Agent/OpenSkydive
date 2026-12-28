@@ -127,7 +127,7 @@ public sealed partial class HudWindow : IDisposable
         var fg = HudWin32.GetForegroundWindow();
         if (fg != 0 && fg != hwnd) previousForeground = fg;
 
-        CreditsWatch.Poke();
+        CreditsWatch.Poke(); CreditsWatch.BarOpened();
         HudWin32.SetNoActivate(hwnd, !takeKey);
         PositionAndResize();
         var (flightW, flightH) = TargetPixelSize();

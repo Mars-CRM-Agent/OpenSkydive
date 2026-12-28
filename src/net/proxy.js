@@ -100,16 +100,30 @@ export async function applyProxy(opts = {}) {
 // The route read once at start goes stale when the user turns a VPN or proxy off or on while the service runs: the
 // browser follows the change, the service does not, and every call it makes fails, a refused connection to the
 // proxy it no longer has (ECONNREFUSED) or a timeout. A call that did not reach its server reads the route again
-// (account api.js `reroute`), so the next try takes the browser's route. Callers at the same moment share one read.
+// (account api.js `reroute`), so the next try takes the browser's route. When the setting still names the proxy that
+// just failed, the next try goes direct (goDirect); a direct call that fails in turn reads the setting again and takes
+// the proxy back, so the tries alternate between the two routes. Callers at the same moment share one read.
 // Answers {changed, line}.
 let rereading = null;
 export function rerouteProxy(opts = {}) {
   rereading ??= (async () => {
     const before = current.url;
-    const line = await applyProxy(opts);
+    let line = await applyProxy(opts);
+    if (before && current.url === before && current.restore) line = goDirect(before);
     return { changed: current.url !== before, line };
   })().finally(() => { rereading = null; });
   return rereading;
+}
+
+// A system proxy the browser gets through while the service's calls through it never reach the server (incident
+// 20261228-1752: a Windows v0.1.65 service whose install and sign-in calls all failed after it took the system proxy,
+// while its one call made before the proxy was applied, and the browser on the same address, went through): a
+// TLS-inspecting proxy whose certificate only the system store trusts, or a proxy auto-config that sends the browser
+// direct. Undoes the proxy for this process.
+function goDirect(url) {
+  current.restore();
+  current = { url: null, noProxy: null, restore: null };
+  return `proxy: ${redactUrl(url)} is still set but a call through it did not reach the server; direct`;
 }
 
 // Never log a proxy password.
