@@ -870,7 +870,7 @@
   <data name="Consent_Decline" xml:space="preserve"><value>拒絕</value></data>
   <data name="Consent_AgreeHelp" xml:space="preserve"><value>只放行這一次</value></data>
   <data name="Consent_DeclineHelp" xml:space="preserve"><value>不做這一步，並停下任務</value></data>
-  <data name="Consent_ButtonsOnly" xml:space="preserve"><value>請點「同意」或「拒絕」</value></data>
+  <data name="Consent_ButtonsOnly" xml:space="preserve"><value>請點「{0}」或「{1}」</value></data>
   <data name="Preview_Consent" xml:space="preserve"><value>要付款 99 元給藍山咖啡，同意嗎？</value></data>
   <data name="Onb_VoiceWatchFirst" xml:space="preserve"><value>先看它做一次：10–20 秒內會打開小算盤算出結果，期間不用停。</value></data>
   <data name="Onb_OwnTaskPrompt" xml:space="preserve"><value>現在換成你自己的事：說出你常用的一個 App 和要它做的一步，比如『打開微信，給檔案傳輸助手傳你好』。</value></data>

@@ -23,9 +23,15 @@ struct ConsentNotice: View {
     var body: some View {
         if buttonsOnly {
             // Spoken answers are off: the question in the smaller type, and under it what to do.
-            VStack(alignment: .leading, spacing: 2) {
-                Text(text).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                Text("Tap Agree or Decline").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+            // One line when it fits, else two smaller ones: the amount and the payee are never cut, the hint never pushed out.
+            VStack(alignment: .leading, spacing: 1) {
+                ViewThatFits(in: .horizontal) {
+                    Text(text).font(.system(size: 14, weight: .semibold)).lineLimit(1).fixedSize()
+                    Text(text).font(.system(size: 12.5, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.85)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                // The buttons' own words, whatever they say (Agree and Decline now; another title later).
+                Text("Tap \(String(ui: "Agree")) or \(String(ui: "Decline"))").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
                     .lineLimit(1).accessibilityIdentifier("consentButtonsOnly")
             }
             .frame(maxWidth: .infinity, alignment: .leading)

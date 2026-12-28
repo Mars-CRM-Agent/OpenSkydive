@@ -54,14 +54,22 @@ public sealed partial class HudView
         if (held.ButtonsOnly)
         {
             // Spoken answers are off: the question in the smaller type, and under it what to do (macOS ConsentNotice).
-            consentNotice.Inlines.Clear();
+            // One line when it fits, else two smaller ones: the amount and the payee are never cut, the hint never pushed out.
+            consentNotice.Text = held.Text;
             consentNotice.FontSize = 14;
+            consentNotice.MaxLines = 1;
+            consentNotice.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            var fits = consentNotice.DesiredSize.Width <= 560 - 22 - 8 - 38 - 12 - (model.IsListening ? 60 : 0);
+            consentNotice.Inlines.Clear();
+            consentNotice.FontSize = fits ? 14 : 12.5;
+            consentNotice.MaxLines = fits ? 2 : 3;
             consentNotice.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = held.Text });
             consentNotice.Inlines.Add(new Microsoft.UI.Xaml.Documents.LineBreak());
-            consentNotice.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Loc.T("Consent_ButtonsOnly"), FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.Medium, Foreground = new SolidColorBrush(Color.FromArgb(217, 255, 255, 255)) });
+            consentNotice.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = string.Format(Loc.T("Consent_ButtonsOnly"), Loc.T("Consent_Agree"), Loc.T("Consent_Decline")), FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.Medium, Foreground = new SolidColorBrush(Color.FromArgb(217, 255, 255, 255)) });
             return;
         }
         consentNotice.Text = held.Text;
+        consentNotice.MaxLines = 2;
         // One line in the field's type; a longer question takes two smaller lines, so the amount is never cut.
         consentNotice.FontSize = 17;
         consentNotice.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));

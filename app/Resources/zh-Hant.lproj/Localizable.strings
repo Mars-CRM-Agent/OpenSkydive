@@ -1049,7 +1049,7 @@
 /* Payment question in the command bar (ConsentBar) */
 "Agree" = "同意";
 "Decline" = "拒絕";
-"Tap Agree or Decline" = "請點「同意」或「拒絕」";
+"Tap %@ or %@" = "請點「%@」或「%@」";
 "Allow this one action" = "只放行這一次";
 "Do not do it, and stop the task" = "不做這一步，並停下任務";
 "Pay ¥99 to Blue Hill Coffee. Do you agree?" = "要付款 99 元給藍山咖啡，同意嗎？";

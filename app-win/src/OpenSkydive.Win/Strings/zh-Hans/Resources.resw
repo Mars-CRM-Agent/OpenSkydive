@@ -870,7 +870,7 @@
   <data name="Consent_Decline" xml:space="preserve"><value>拒绝</value></data>
   <data name="Consent_AgreeHelp" xml:space="preserve"><value>只放行这一次</value></data>
   <data name="Consent_DeclineHelp" xml:space="preserve"><value>不做这一步，并停下任务</value></data>
-  <data name="Consent_ButtonsOnly" xml:space="preserve"><value>请点「同意」或「拒绝」</value></data>
+  <data name="Consent_ButtonsOnly" xml:space="preserve"><value>请点「{0}」或「{1}」</value></data>
   <data name="Preview_Consent" xml:space="preserve"><value>要付款 99 元给蓝山咖啡，同意吗？</value></data>
   <data name="Onb_VoiceWatchFirst" xml:space="preserve"><value>先看它做一次：10–20 秒内会打开计算器算出结果，期间不用停。</value></data>
   <data name="Onb_OwnTaskPrompt" xml:space="preserve"><value>现在换成你自己的事：说出你常用的一个 App 和要它做的一步，比如『打开微信，给文件传输助手发你好』。</value></data>

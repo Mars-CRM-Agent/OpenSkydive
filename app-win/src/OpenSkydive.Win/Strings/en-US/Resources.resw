@@ -870,7 +870,7 @@
   <data name="Consent_Decline" xml:space="preserve"><value>Decline</value></data>
   <data name="Consent_AgreeHelp" xml:space="preserve"><value>Allow this one action</value></data>
   <data name="Consent_DeclineHelp" xml:space="preserve"><value>Do not do it, and stop the task</value></data>
-  <data name="Consent_ButtonsOnly" xml:space="preserve"><value>Tap Agree or Decline</value></data>
+  <data name="Consent_ButtonsOnly" xml:space="preserve"><value>Tap {0} or {1}</value></data>
   <data name="Preview_Consent" xml:space="preserve"><value>Pay ¥99 to Blue Hill Coffee. Do you agree?</value></data>
   <data name="Onb_VoiceWatchFirst" xml:space="preserve"><value>Watch it once first: in 10–20 seconds it opens Calculator and works out the answer. No need to stop it.</value></data>
   <data name="Onb_OwnTaskPrompt" xml:space="preserve"><value>Now your own task: name an app you use and one step for it to take, for example “Open WeChat and send hello to File Transfer.”</value></data>
