@@ -18,8 +18,11 @@ const zhVerb = (set) => set.filter((s) => s.verb && zh(s)).map((s) => s.text);
 const look = (set) => set.filter((s) => s.tag === "look" && zh(s)).map((s) => s.text);
 const TALK = { ab: zhVerb([...A, ...B]), e: zhVerb(E), f: look(FS), g: look(GS), h: look(HS) };
 // Set F's Chinese address-lead requests that mark or draw on the screen (others open apps or search the web).
-const acts = (set) => set.filter((d) => d.tag === "address" && zh(d) && /标|圈|划|框|高亮|画/.test(d.text)).map((d) => d.text);
-const ACT = { f: acts(FD), g: acts(GD), h: acts(HD) };
+const acts = (set, re = /标|圈|划|框|高亮|画/) => set.filter((d) => d.tag === "address" && zh(d) && re.test(d.text)).map((d) => d.text);
+// Set H asks for a wide range of actions and none marks or draws: its requests a text document can take (undo, zoom,
+// copy, select...). A plain 标 would match 标题 and 标签 (a title colour, a browser tab), which TextEdit cannot do.
+const EDIT = /撤销|撤回|退回|放大|缩小|滚动|粘贴|加粗|复制|全选|选中|删掉|删除|下划线|斜体|字号|居中/;
+const ACT = { f: acts(FD), g: acts(GD), h: acts(HD, EDIT) };
 
 export function roundTakes(round, talk = "ab") {
   const lines = TALK[talk];
