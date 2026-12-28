@@ -234,7 +234,7 @@ Each step is fast as well. The same seven background tasks ran through three too
 | | OpenSkydive | ChatGPT app runtime | agent-desktop (20k+ ★) |
 |---|---|---|---|
 | Runs passed | 35/35 | 35/35 | 35/35 |
-| Fastest of the three (7 tasks) | 6 | 0 | 1 (Finder scroll) |
+| Fastest of the three (7 tasks) | 7 | 0 | 0 |
 | Pointer moved or front app changed | never | never | never |
 | Extra system event taps while working | 0 | 1 to 6 | 0 |
 | Click on a pixel point | in the background | in the background | headless window-relative click; drag, hover and wheel need `--headed`, which moves the pointer |

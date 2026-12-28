@@ -15,6 +15,7 @@ import { acceptWebSocket } from "../voice/ws.js";
 import { RealtimeBrain } from "./realtime.js";
 import { Listener } from "./listener.js";
 import { Gain } from "../voice/gain.js";
+import { SPEECH } from "../voice/speech-log.js";
 import { tidy } from "../voice/live.js";
 import { exitCommand } from "./exitcmd.js";
 
@@ -41,6 +42,7 @@ export class AudioSession {
     this.brain = null;
     this.quietSince = 0; // when the last loud chunk was (0: none yet, so the first loud one is an onset)
     this.heard = "";
+    this.ear = (runs.rt?.consent?.speech ?? SPEECH).stream(); // when the user spoke, for a payment question (consent/alone.js)
     this.gain = new Gain(); // a quiet microphone is brought up to speech level (gain.js)
     this.listener = new Listener({
       runs, ptt, send: (v) => this.send(v), onLive: (v) => this.live(v), ...(open && { open }),
@@ -82,6 +84,7 @@ export class AudioSession {
   audio(raw) {
     if (this.ending || raw.length < 2) return;
     if (this.paying && this.route === "brain") this.pick(); // speech into a live planner would cancel the held step
+    this.ear(Float32Array.from({ length: raw.length >> 1 }, (_, i) => raw.readInt16LE(i * 2) / 32768));
     const pcm = this.gain.apply(raw);
     const now = Date.now();
     if (this.gain.loud) {

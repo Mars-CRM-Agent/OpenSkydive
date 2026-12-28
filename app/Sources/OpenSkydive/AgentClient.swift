@@ -12,7 +12,7 @@ enum AgentEvent {
     case status(runID: String?, state: String, message: String?)
     case step(runID: String?, agentID: String?, agent: String?, app: String?, action: String?, label: String?, point: CGPoint?)
     case text(runID: String?, delta: String)
-    /// `code`: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "no_agent" in MCP-only mode with no decider attached (src/agent/delegate.js noAgent).
+    /// `code`: "no_model" when signed out with no usable model, "no_plan" when signed in without a trial or plan, "hosted_off" when signed in with the hosted model off and the local model not running, "no_agent" with no decider attached (src/agent/no-agent.js).
     case final(runID: String?, ok: Bool, text: String, code: String? = nil, offerSignIn: Bool = false)
     /// Spoken feedback: the live-video planner's own voice (src/agent/voiceout.js, AgentClient+Speech.swift).
     case voice(VoiceChunk)
@@ -175,7 +175,8 @@ struct AgentClient {
             return .mark(runID: run, point: p, label: o["label"] as? String, seconds: (o["seconds"] as? Double) ?? 6, strokes: strokes)
         case "final", "done", "answer":
             // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
-            // "no_agent": MCP-only mode with no decider attached (src/agent/delegate.js noAgent). Shown in UI language.
+            // "hosted_off": signed in, hosted model off, local model not running (issue #332); "no_agent": no decider
+            // attached (src/agent/no-agent.js). Shown in UI language.
             // A run refused in a browser left off (issue #65) names it: code "browser_off:<id>" (BrowserControl.names).
             let code = ((o["browser_off"] as? [String: Any])?["id"] as? String).map { "browser_off:\($0)" } ?? o["code"] as? String
             let text = code == "no_model"
@@ -184,6 +185,8 @@ struct AgentClient {
                 ? String(ui: "You have used the free credits for trying OpenSkydive without an account. Sign in to get the free trial: 2,000 credits for 30 days.")
                 : code == "no_plan"
                 ? String(ui: "Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model.")
+                : code == "hosted_off"
+                ? String(ui: "The hosted model is off and the local model is not running. Pick a Mars model in the Agent menu.")
                 : code == "no_agent"
                 ? String(ui: "No agent is connected to the command bar. Connect one over MCP (for Claude Code: openskydive claude), or switch to Auto or Built-in planner in the Agent menu.")
                 : (o["text"] ?? o["answer"]) as? String ?? ""
@@ -199,7 +202,7 @@ struct AgentClient {
     /// The final event; its card sentences are built in the language of the run's words (the event's `lang`).
     private static func finalEvent(_ o: [String: Any], run: String?, code: String?, text: String, ok: Bool, billing: [String: Any]?) -> AgentEvent {
         // A code's own sentence stays as it is, with what the task cost after it (issue #43).
-        let said = ["no_model", "no_plan", "no_agent"].contains(code ?? "")
+        let said = ["no_model", "no_plan", "hosted_off", "no_agent"].contains(code ?? "")
             ? ([text] + (billing.map { CloudFallbackText.credits($0, before: true) } ?? [])).joined(separator: " ")
             : CloudFallbackText.wrap(text, ok: ok, fallback: o["fallback"] as? [String: Any], billing: billing)
         let offerSignIn = (billing?["refund"] as? String) == "sign_in"

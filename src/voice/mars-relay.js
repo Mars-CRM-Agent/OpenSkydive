@@ -9,6 +9,7 @@
 // every burst has settled; a take that heard nothing ends at once. A burst the server could not transcribe is
 // dropped without an error, since the gate may have opened it on noise.
 import { SpeechGate, level } from "./gate.js";
+import { SPEECH } from "./speech-log.js";
 
 const CLIENT_SILENT_MS = 3000;
 const NO_WORDS_MS = 12000;
@@ -23,8 +24,8 @@ export class MarsRelay {
    * `dial(onMessage, onEnd)`: opens a dictation on the server, returns { send(Buffer), stop(), close() }.
    * `onResult`: {type: "result", text, segment, is_final, is_eof} or {type: "error", message}.
    */
-  constructor(dial, onResult, log = () => {}, { words, pcm16, gate = new SpeechGate(), now = Date.now } = {}) {
-    Object.assign(this, { dial, onResult, log, words, pcm16, gate, now });
+  constructor(dial, onResult, log = () => {}, { words, pcm16, gate = new SpeechGate(), now = Date.now, speech = SPEECH } = {}) {
+    Object.assign(this, { dial, onResult, log, words, pcm16, gate, now, speech });
     this.burst = null; // the burst taking audio
     this.settling = new Set(); // bursts stopped, waiting for their last words
     this.segment = 0;
@@ -64,13 +65,13 @@ export class MarsRelay {
   close() {
     if (this.ended) return;
     this.end();
-    for (const b of [this.burst, ...this.settling]) b?.socket.close();
+    for (const b of [this.burst, ...this.settling]) { b?.socket.close(); b?.said.settle(""); }
     this.burst = null;
     this.settling.clear();
   }
 
   open(why) {
-    const b = { opened: this.now(), bytes: 0, heard: false, id: ++this.stats.bursts };
+    const b = { opened: this.now(), bytes: 0, heard: false, id: ++this.stats.bursts, said: this.speech.burst() };
     this.loudest = 0;
     b.socket = this.dial((m) => this.message(b, m), (r) => this.closed(b, r));
     this.burst = b;
@@ -91,6 +92,8 @@ export class MarsRelay {
     if (!b) return;
     this.burst = null;
     b.why = why;
+    this.log(`voice: Mars Voice burst ${b.id} stopped (${why})`); // trailing silence: speech ended 2 s before (gate.js HANG)
+    b.said.stop();
     this.settling.add(b);
     b.socket.stop();
     this.gate.reset();
@@ -115,21 +118,24 @@ export class MarsRelay {
     if (m.type === "text" && b === this.burst) this.result(`${b.unsent}${interim}`.trim(), false);
   }
 
-  /** The burst's settled text not yet sent, as one final segment. */
+  /** The burst's settled text not yet sent, as one final segment. `endpoint`: the gate heard 2 s of silence after it
+   *  (its burst was stopped) and no newer burst is open, so the speaker has finished: the apps send it without a
+   *  pause of their own, which measures the room and can wait out a noisy one (SpeechInput+Pause.swift). */
   flush(b) {
     const text = (b.unsent ?? "").trim();
     b.unsent = "";
-    if (text) this.result(text, true);
+    if (text) this.result(text, true, b !== this.burst && !this.burst && b.why === "trailing silence");
   }
 
-  result(text, final) {
-    this.onResult({ type: "result", text, segment: final ? this.segment++ : this.segment, is_final: final, is_eof: false });
+  result(text, final, endpoint = false) {
+    this.onResult({ type: "result", text, segment: final ? this.segment++ : this.segment, is_final: final, is_eof: false, ...(endpoint && { endpoint: true }) });
   }
 
   closed(b, { code, refused }) {
     const secs = ((this.now() - b.opened) / 1000).toFixed(1);
     this.log(`voice: Mars Voice burst ${b.id} closed after ${secs} s, ${b.bytes} bytes (${b.why ?? "server"}${code ? `, ${code}` : ""})`);
     if (!this.ended) this.flush(b);
+    b.said.settle(code ? "" : b.settled); // failed or cut off: what was said is not known
     const wasOpen = b === this.burst;
     if (wasOpen) { this.burst = null; this.gate.reset(); }
     this.settling.delete(b);

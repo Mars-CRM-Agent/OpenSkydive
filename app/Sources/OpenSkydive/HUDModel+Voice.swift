@@ -20,6 +20,8 @@ final class VoiceSession {
     var takeStarted = Date()
     /// When the words being said began, by the first partial of an engine that has them (payment answers).
     var speechBegan: Date?
+    /// When the microphone heard sound (payment answers).
+    var sounds = SpokenSounds()
     /// Listening was opened only to hear the answer to a payment question.
     var openedForConsent = false
     /// Takes in a row that ended empty within a moment of starting: a recognizer that cannot run.
@@ -154,7 +156,7 @@ extension HUDModel {
                 if voice.continuous { probeExit($0) } // exit words alone are sent after a short quiet (HUDModel+Exit.swift)
             },
             onUtterance: { [weak self] in self?.utteranceHeard($0) },
-            onLevel: { [weak self] in self?.push(level: $0) },
+            onLevel: { [weak self] in self?.voice.sounds.hear($0); self?.push(level: $0) },
             // A model list not read yet (the first take after launch) arms it too: voiceHeardNoWords decides then.
             watchesNoWords: NoWordsHint.on || (voice.continuous && (LocalVoiceModels.shared.list == nil || installedVoiceModel != nil)),
             onNoWords: { [weak self] in self?.voiceHeardNoWords() },
@@ -249,7 +251,7 @@ extension HUDModel {
                 if let exit = verdict?.exit { exitVoice(quitApp: exit == "app"); return }
                 if let on = verdict?.feedback { setVoiceFeedback(on); return }
                 if verdict?.onlyEcho == true { listeningLanguage = String(ui: "Not for me: \(heard)"); return }
-                submit(verdict?.text ?? heard, point: point)
+                submit(verdict?.text ?? heard, point: point, voice: true)
             }
             return
         }
@@ -280,7 +282,7 @@ extension HUDModel {
             let sent = verdict?.text ?? heard
             listeningLanguage = String(ui: "Sent: \(sent)")
             if sent != heard { NSLog("OpenSkydive: voice take rewritten: \(heard) -> \(sent)") }
-            submit(sent, point: point)
+            submit(sent, point: point, voice: true)
         }
     }
 

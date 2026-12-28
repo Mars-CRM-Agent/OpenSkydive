@@ -7,6 +7,9 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:http";
+import { createServer as createNetServer } from "node:net";
+import { once } from "node:events";
+import { agentSettings } from "../src/agent/settings.js";
 import { Account, CLOUD_PROVIDER } from "../src/account/index.js";
 import { RunManager } from "../src/agent/runs.js";
 import { modelStatus } from "../src/status.js";
@@ -19,7 +22,8 @@ after(() => { for (const c of closers) c(); });
 // A fresh install: the built-in default provider (a local model that is not running) and nothing else.
 const LOCAL = { name: "local-qwen4", baseUrl: "http://127.0.0.1:1/v1", model: "qwen4", convention: "norm1000" };
 
-async function signedIn({ plan = "trial", agent = {} } = {}) {
+async function signedIn({ plan = "trial", agent = {}, local = LOCAL } = {}) {
+  const LOCAL = local;
   const fake = await fakeAccountServer({ plan }).start();
   closers.push(() => fake.close());
   const dir = mkdtempSync(join(tmpdir(), "osd-zero-"));
@@ -79,6 +83,44 @@ test("hosted off is the user's choice: no gap reported as no_plan, no hosted gro
   account.setUseHosted(false);
   assert.equal(account.hostedGap(), "off");
   assert.equal(account.hostedVision(), null);
+});
+
+// Issue #332: hosted off and the local planner model not running is named as such, not as a missing MCP agent.
+test("hosted off with the local model down: the run says so (code hosted_off) and points to a Mars model", async () => {
+  const { rt, account, runs } = await signedIn();
+  runs.setDecider({ provider: "local-qwen4" }); // the user's own pick turns hosted off (#48)
+  assert.equal(account.hostedGap(), "off");
+  await runs.reach.refresh(rt.cfg.providers[0]); // no local model server answers
+  const run = runs.start("open Calculator");
+  await run.closed;
+  assert.equal(run.result.code, "hosted_off");
+  assert.match(run.result.text, /hosted model is off and the local model is not running.*Mars model in the Agent menu/);
+  assert.equal(account.status().use_hosted, false, "the run does not turn the hosted model back on");
+});
+
+test("MCP only with no agent attached keeps the no_agent sentence, hosted off or not", async () => {
+  const { rt, account, runs } = await signedIn();
+  runs.setDecider({ decider: "mcp", provider: "local-qwen4" });
+  assert.equal(account.hostedGap(), "off");
+  await runs.reach.refresh(rt.cfg.providers[0]);
+  const run = runs.start("open Calculator");
+  await run.closed;
+  assert.equal(run.result.code, "no_agent");
+  assert.match(run.result.text, /No agent is connected/);
+});
+
+test("hosted off with the local model running: the built-in planner takes the task", async () => {
+  const srv = createNetServer().listen(0, "127.0.0.1");
+  await once(srv, "listening");
+  closers.push(() => srv.close());
+  const local = { ...LOCAL, baseUrl: `http://127.0.0.1:${srv.address().port}/v1` };
+  const { rt, account, runs } = await signedIn({ local });
+  runs.setDecider({ provider: "local-qwen4" });
+  assert.equal(account.hostedGap(), "off");
+  await runs.reach.refresh(rt.cfg.providers[0]);
+  assert.equal(runs.plannerUsable(agentSettings(rt)), true);
+  assert.equal(runs.channel.delegates(agentSettings(rt)), false, "no delegation, so no hosted_off or no_agent");
+  assert.equal(runs.plannerName(agentSettings(rt)), "local-qwen4");
 });
 
 // A tiny PNG header (imageSize reads only the IHDR size).
