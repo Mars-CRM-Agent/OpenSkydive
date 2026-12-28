@@ -94,11 +94,31 @@ export function formulaOf(label, ...more) {
 }
 
 const SAMPLES = 160;
+const q = (v, f) => { const s = [...v].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * f))]; };
+/** Where a function is usually drawn, for points that were screen places, not its values. */
+export function domainOf(formula) {
+  const s = plain(formula);
+  if (/log|ln|lg/.test(s)) return [0.1, 10];
+  if (/sqrt/.test(s)) return [0, 9];
+  if (/sin|cos|tan/.test(s)) return [-2 * Math.PI, 2 * Math.PI];
+  return [-3, 3];
+}
+/** Are the planner's points the function's own values, not places on the screen? A graph of y = cos x came with points
+ * at x 438-707, y 719-881, and drawn from the formula over that range it was a zigzag of 43 periods (macOS, 2026-12-28). */
+export function ownValues(points, f) {
+  const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]), fy = xs.map(f).filter(Number.isFinite);
+  if (Math.max(...xs.map(Math.abs)) > 100 || fy.length < 2) return false;
+  const sf = q(fy, 0.95) - q(fy, 0.05) || 1, sp = q(ys, 0.95) - q(ys, 0.05);
+  return sp <= 20 * sf + 1 && Math.abs(q(ys, 0.5) - q(fy, 0.5)) <= 10 * (sf + 1);
+}
+/** Does the request ask for a function's graph ("画一个对数函数", "画 y = x³")? */
+export const asksFunction = (said) => /函数|函數|\bfunction\b|\by\s*[=＝]|[正余餘]弦/i.test(String(said ?? ""));
 const bare = (t) => /^\s*(?:y\s*=\s*)?\\?log\s*\(?\s*x\s*\)?\s*$/i.test(plain(t)); // log x: ln or lg, as the planner meant
 
 /**
  * A line's points worked out from its formula over the planner's x range, or null when it has none the program can
  * read. Breaks where the function has no value or jumps off (tan at π/2) become separate runs.
+ * Points that are screen places (ownValues) give way to the function's usual range (domainOf), and off is Infinity.
  * Returns {runs, off, formula}: formula is the one used (log x read as lg when the planner meant lg); off is how far the planner's own points were from the formula, as a share of its range.
  */
 export function curveOf(points, formula) {
@@ -106,7 +126,7 @@ export function curveOf(points, formula) {
   if (!f || points.length < 2) return null;
   let used = formula;
   if (bare(formula)) { const err = (g) => Math.max(...points.map(([x, y]) => Math.abs(g(x) - y))); if (err(Math.log10) < err(Math.log)) [f, used] = [Math.log10, "lg(x)"]; }
-  const xs = points.map((p) => p[0]), lo = Math.min(...xs), hi = Math.max(...xs);
+  const own = ownValues(points, f), xs = points.map((p) => p[0]), [lo, hi] = own ? [Math.min(...xs), Math.max(...xs)] : domainOf(used);
   if (!(hi > lo)) return null;
   const pts = Array.from({ length: SAMPLES + 1 }, (_, k) => { const x = lo + ((hi - lo) * k) / SAMPLES; return [Math.round(x * 1e6) / 1e6, f(x)]; });
   const ok = pts.filter((p) => Number.isFinite(p[1]));
@@ -118,7 +138,7 @@ export function curveOf(points, formula) {
     if (!Number.isFinite(p[1]) || (last && Math.abs(p[1] - last[1]) > span * 2)) { if (run.length) runs.push([]); if (!Number.isFinite(p[1])) continue; }
     runs.at(-1).push([p[0], Math.round(p[1] * 1e6) / 1e6]);
   }
-  const off = Math.max(...points.map(([x, y]) => (Number.isFinite(f(x)) ? Math.abs(f(x) - y) : 0))) / span;
+  const off = own ? Math.max(...points.map(([x, y]) => (Number.isFinite(f(x)) ? Math.abs(f(x) - y) : 0))) / span : Infinity;
   // A run far past the rest (tan near its asymptote) is cut to the range the rest keeps.
   const lim = span * 3, mid = (ys[0] + ys.at(-1)) / 2;
   return { runs: runs.map((r) => r.filter((p) => Math.abs(p[1] - mid) <= lim)).filter((r) => r.length > 1), off, formula: used };

@@ -91,7 +91,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   marks.lost = marks.lost.filter((i) => !(marks.items[i].type === "rect" && around([marks.items[i]])[0].w > 0));
   if (marks.lost.length && aimed.back && !(aimed.refused > 0)) return refuse(await aimed.back(`${marks.lost.map((i) => `item ${i + 1} (${args.items[i].type}${args.items[i].text ? ` "${String(args.items[i].text).slice(0, 24)}"` : ""})`).join(", ")} was not found as printed on the screen.`));
   args.items = plainNames(placesByName(around(marks.items)), { said: state?.said, words });
-  args.items = curveItems(args.items, state?.said); // a bare curve in a function's own values is its graph (graph-formula.js)
+  if (look?.grid) args.items = curveItems(args.items, state?.said, args.label); // a curve with a formula is its graph (graph-formula.js), where graphs can be laid out
   const hand = handGraph(args.items, state?.said);
   if (hand) return `error: nothing was drawn: ${hand}`;
   const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0, said: state?.said, drawn: !!state?.last?.drawn }) || graphMissing(args.items, words);

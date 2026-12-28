@@ -70,12 +70,14 @@ test("log x is read as ln or lg, whichever the planner's own points meant", () =
   assert.equal(curveOf(pts(Math.log, 0.5, 10, 12), "y = \\log(x)").formula, "y = \\log(x)");
 });
 
-test("a bare polyline in a function's own values is that function's graph; one in pixels is not", () => {
+test("a bare polyline with a formula is that function's graph; without one it stays a line", () => {
   const cube = pts((x) => x ** 3, -2, 2, 21), [g] = curveItems([{ type: "polyline", points: cube, label: "y=x^3" }]);
   assert.deepEqual([g.type, g.lines[0].label, g.lines[0].points], ["graph", "y=x^3", cube]);
   assert.equal(curveItems([{ points: cube }], "画 y = x³。")[0].type, "graph", "the formula from the request");
   const pixels = [{ type: "polyline", points: [[100, 400], [150, 380], [200, 300], [250, 250], [300, 240]], label: "y = x^2" }];
-  assert.equal(curveItems(pixels)[0].type, "polyline");
+  const drawn = curveItems(pixels)[0];
+  assert.deepEqual([drawn.type, drawn.lines[0].points[0][0], drawn.lines[0].points.at(-1)[0]], ["graph", -3, 3], "screen places with a formula: drawn from it over -3..3");
+  assert.equal(curveItems([{ ...pixels[0], label: undefined }])[0].type, "polyline", "with no formula anywhere it stays a line");
 });
 
 test("axes drawn as an L with a pixel curve are refused when they are named x and y or a function was asked for", () => {
@@ -106,4 +108,64 @@ test("on the screen: a sine given upside down is drawn the right way up and call
   const curve = board.paths.filter((p) => !p.closed).sort((a, b) => b.pts.length - a.pts.length)[0].pts, mid = curve.findIndex((p) => p === curve.reduce((m, q) => (q[1] < m[1] ? q : m)));
   assert.ok(curve[mid][0] > (curve[0][0] + curve.at(-1)[0]) / 2, "the top of the sine is right of the origin, at x = π/2");
   assert.doesNotMatch(JSON.stringify(state.last?.left ?? []), /still not right/);
+});
+
+// Live Mars-Live answers on macOS (2026-12-28) that the first version drew wrong.
+test("a graph whose points are screen places is drawn from its formula over the function's usual range", async () => {
+  const places = range(438, 707, 43).map((x) => [x, Math.round(800 - 80 * Math.cos((x - 572) / 40))]);
+  const line = dataItem({ type: "graph", label: "y = \\cos x", xunit: 87, lines: [{ points: places }] }).item.lines[0];
+  assert.ok(near(line.points[0][0], -2 * Math.PI, 1e-5) && near(line.points.at(-1)[0], 2 * Math.PI, 1e-5), "over −2π..2π, not 438..707");
+  assert.ok(follows(line, Math.cos, 1e-5));
+});
+
+test("a curve of screen places named only by the call's own label is that function's graph", () => {
+  const curve = { type: "polyline", points: range(13, 2195, 41).map((x) => [x, Math.round(831 - 100 * Math.log2(x / 13))]) };
+  const [g] = curveItems([curve], "画一个对数函数。", "y = \\log_2 x");
+  assert.equal(g.type, "graph");
+  assert.ok(g.lines[0].points.every(([x, y]) => x >= 0.1 && near(y, Math.log2(x), 1e-5)));
+});
+
+test("axes drawn by hand beside a graph item are left out; other lines stay", () => {
+  const graph = { type: "graph", graph: { lines: [{ points: pts(Math.cos, -3, 3), label: "y = cos x" }] } };
+  const axes = [{ type: "underline", from: [16, 745], to: [1000, 745] }, { type: "underline", from: [510, 490], to: [510, 1000] }], short = { type: "line", from: [100, 100], to: [150, 100] };
+  assert.deepEqual(curveItems([...axes, graph, short], "画 y = cos x"), [graph, short]);
+});
+
+test("a function asked for and only a curve of screen places is sent back for a graph item", () => {
+  const curve = { type: "polyline", points: range(40, 740, 20).map((x) => [x, Math.round(300 + 40 * Math.log(x / 40))]) };
+  assert.match(handGraph([curve], "画一个对数函数。"), /one graph item/);
+  assert.equal(handGraph([curve], "沿着这条路画一条线"), "");
+});
+
+test("the call's own label is not written beside a graph: it was the reply", async () => {
+  const { tidyItems } = await import("../src/point/tidy-items.js");
+  const graph = { type: "graph", xname: "x", yname: "y", label: "y = \\log_2(x)", points: pts(Math.log2, 0.5, 8, 16) };
+  const out = tidyItems({ items: [graph], label: "对数函数图像已画出。" }, { said: "画一个对数函数。" }).items;
+  assert.ok(!out.some((it) => it.type === "text" && /已画出/.test(it.text)), JSON.stringify(out.map((it) => it.type)));
+});
+
+test("on the screen: a curve of screen places beside its formula as text is drawn as that function's graph", async () => {
+  const curve = { type: "polyline", points: range(428, 980, 11).map((x) => [x, Math.round(515 - 60 * Math.log2(x / 428))]) };
+  const { said, board } = await draw([curve, { x: 980, y: 423, text: "y = \\log_2 x", size: 24 }], "画一个对数函数。");
+  assert.ok(board, String(said));
+  const ticks = board.texts.map((t) => t.lines.join(" "));
+  assert.ok(ticks.includes("2") && ticks.includes("O"), `drawn with its axes and numbers: ${ticks.join(" | ")}`);
+});
+
+test("a free text that is the graph's own formula is its label, once, and never 'y = y ='", () => {
+  const graph = { type: "graph", graph: { lines: [{ points: pts(Math.sin, -3, 3) }] } }, note = { type: "text", text: "y = sin(x)", x: 10, y: 300 };
+  const out = curveItems([graph, note], "画一个正弦函数。");
+  assert.deepEqual([out.length, out[0].graph.lines[0].label], [1, "y = sin(x)"]);
+  const labelled = { type: "graph", graph: { lines: [{ points: pts(Math.cos, -3, 3), label: "y = \\cos x" }] } };
+  assert.equal(curveItems([labelled, { type: "text", text: "y = cos x" }, { type: "text", text: "余弦函数的图像" }], "画 y = cos x").length, 2, "the same formula again goes, other words stay");
+  const curve = { type: "polyline", points: range(428, 980, 11).map((x) => [x, Math.round(515 - 60 * Math.log2(x / 428))]) };
+  const made = curveItems([curve, { type: "text", text: "y = \\log_2 x", x: 980, y: 423 }], "画一个对数函数。");
+  assert.deepEqual([made.length, made[0].lines[0].label], [1, "y = \\log_2 x"]);
+});
+
+test("the only free formula becomes an unlabelled graph's label when the graph's points follow it", () => {
+  const graph = { type: "graph", graph: { lines: [{ points: pts(Math.cos, -3.14, 3.1, 25) }] } };
+  const out = curveItems([graph, { type: "text", text: "y = \\cos x", size: 16 }], "画 y 等于告诉 x。");
+  assert.deepEqual([out.length, out[0].graph.lines[0].label], [1, "y = \\cos x"]);
+  assert.equal(curveItems([graph, { type: "text", text: "y = x^2" }], "画个图").length, 2, "a formula the points do not follow stays apart");
 });

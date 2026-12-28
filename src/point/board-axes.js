@@ -2,7 +2,9 @@
 // xmin, xmax, ymin, ymax}. Windows voice runs on Mars-Live (2026-12-25) wrote the origin as {axes: {origin: [x, y]}},
 // as xorigin/yorigin, or left out the ranges; the axes were refused ("x and y (the origin) are required") or the curve
 // was cut down to the default -4..4 square, and the run still said the graph was drawn.
-import { formulaOf } from "./formula.js";
+import { asksFunction, formulaOf } from "./formula.js";
+
+const GRAPH_ITEM = "a function graph is one graph item, {type: \"graph\", xname, yname, points: [[x, y], ...] in the function's own values, label: its formula}, with no lines or places of your own: call mark_screen again drawn that way";
 
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const num = (v) => (fin(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(+v) ? +v : undefined);
@@ -131,12 +133,16 @@ const crosses = (h, v) => {
 // names a function: a log curve in pixels over an L stood upside down and the run said it was drawn (2026-12-28).
 export function handGraph(items, said = "") {
   if (!Array.isArray(items) || items.some((it) => it?.type === "axes")) return "";
+  // A function asked for and only a curve of screen places, with no graph: drawn, it stood alone without axes or a
+  // formula one could read (a log curve, macOS, 2026-12-28).
+  const graph = items.some((it) => it?.type === "graph" || (it?.graph && typeof it.graph === "object"));
+  if (asksFunction(said) && !graph && items.some((it) => it?.type === "polyline" && it.on !== "axes" && Array.isArray(it.points) && it.points.length >= 8)) return GRAPH_ITEM;
   const curve = items.some((it) => it?.type === "polyline" && it.on !== "axes" && Array.isArray(it.points) && it.points.length >= 8);
   const segs = items.map(seg).filter(Boolean);
   const hs = segs.filter((s) => Math.abs(s[0][1] - s[1][1]) < 1e-6), vs = segs.filter((s) => Math.abs(s[0][0] - s[1][0]) < 1e-6);
   const named = items.filter((it) => /^\s*[xy]\s*$/i.test(String(it?.text ?? ""))).length >= 2 || !!formulaOf("", said);
   return curve && hs.some((h) => vs.some((v) => crosses(h, v) || (named && meets(h, v))))
-    ? "a function graph is one graph item, {type: \"graph\", xname, yname, points: [[x, y], ...] in the function's own values, label: its formula}, with no lines or places of your own: call mark_screen again drawn that way"
+    ? GRAPH_ITEM
     : "";
 }
 
