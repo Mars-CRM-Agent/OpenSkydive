@@ -80,6 +80,15 @@ test("a question about the screen changes nothing, and is not told how to make a
   for (const s of ["看看屏幕上有什么，然后打开微信", "屏幕上那个是什么，点一下", "把桌面上的什么都关掉", "what is on the screen? click it", "现在几点了"]) assert.ok(!onlyAsksScreen(s), s);
 });
 
+test("app=foreground, active and current resolve to the current front app without relaxing input checks", async () => {
+  for (const alias of ["foreground", "Foreground", "active", "current"]) {
+    const { llm } = await go([use("observe", { app: alias, screenshot: true }), say("PowerShell.")], "画面里有什么", { desk: fakeDesk("com.google.Chrome") });
+    assert.doesNotMatch(results(llm.requests[1]), /no app here is/i, `observe(${alias}) should resolve to front app`);
+    const blocked = await go([use("click", { app: alias, element: 1 }), say("Cannot.")], "画面里有什么", { desk: fakeDesk("com.google.Chrome") });
+    assert.match(results(blocked.llm.requests[1]), /only asks what is on the screen/, `click(${alias}) is still checked by aim-rules`);
+  }
+});
+
 test("a made-up app id gets the real one, and nothing is opened", async () => {
   const { llm, shown } = await go([use("activate_app", { app: "com.electron.orca" }), use("activate_app", { app: "com.example.orca" }, "c2"), say("Orca is in front.")], "切到欧卡看看");
   assert.match(results(llm.requests[1]), /The real one is Orca \(com\.example\.orca\)/);
