@@ -8,6 +8,11 @@
 //     words of judgement, habit or time (是, 很, 其实, 以前, 的时候; is, used to, usually, if).
 //   - quickCommand(): such a take, short and not addressed to an audience, starts at once without the model (the
 //     model check took 2.7-6.6 s before the run could start). Anything else goes to the model (Ember, live-gate.js).
+//   - addressedCommand(): a take that first calls the audience to look ("大家看好了", "同学们看这里", "okay class, watch
+//     this") and then is such a request, maybe through the agent ("我让它画一个正方形", "I'll have it draw a square"),
+//     is one too (founder 2026-12-28, item 841: the model missed these). Only clauses that are nothing but the call to
+//     look are dropped; what follows must pass commandLike, so "大家看，它刚才画了一个圆" (what it did) and "大家看好了，
+//     画函数要先定坐标轴" (how it is done) still go to the model.
 //   - localVerdict(): the verdict when no model can judge (none set up, all failed). Only a commandLike take runs;
 //     anything uncertain is left out. Trade-off: a request worded loosely ("这块给我标红一下", a question to the
 //     agent) is lost while no model answers; push-to-talk and typing always reach the agent.
@@ -77,15 +82,57 @@ export const commandLike = (text) => {
   return parts.length > 0 && parts.every((c) => zhClause(c) || enClause(c));
 };
 
+// A clause that only calls the audience: a pure call to look ("看这里", "注意看"), or a short clause naming the audience
+// that is no request of its own and says nothing about the agent ("大家跟上", "观众请看", "Alright students", "Look at
+// the board", "check the corner, viewers"). Structure, not a word list of calls: the calls vary without end.
+const ZH_WHO = "大家|大伙儿|大伙|各位同学|各位|同学们|同学|朋友们|小朋友们|小伙伴们|观众朋友们|观众们|观众|你们|家人们";
+const ZH_CALL = "注意看|仔细看|认真看|看好了|看好|看清楚|看一下|看一看|看这里|看这边|看过来|看屏幕|请看|来看|瞧好了|瞧|注意了|注意|看";
+const ZH_LOOK = new RegExp(`^${LEAD}(?:来|好了)?[，,\\s]*(?:${ZH_CALL})(?:这里|这边|一下|好了|屏幕|黑板|啊|哦|呀|了|吧)*$`, "u");
+const ZH_AUDIENCE = new RegExp(`^${LEAD}(?:来|好了)?[，,\\s]*(?:${ZH_WHO})(.{0,6})$`, "u");
+const AGENT_WORD = /它|他|她/u;
+function zhLooks(c) {
+  if (ZH_LOOK.test(c)) return true;
+  const m = ZH_AUDIENCE.exec(c);
+  return !!m && !AGENT_WORD.test(m[1]) && !(m[1] && zhClause(m[1]));
+}
+const EN_WHO = /\b(?:everyone|everybody|folks|guys|class|students|viewers|audience|team|people|kids|friends|y'all|you all|chat)\b/i;
+const EN_CALL = /^(?:(?:ok(?:ay)?|alright|all right|right|so|now|hey|and)[,\s]+)*(?:look|watch|see|check|notice|eyes|pay attention|focus|attention|heads up)\b/i;
+const EN_AGENT = /\b(?:it|it's|its|the agent|the assistant|the app|this app)\b/i;
+function enLooks(c) {
+  const t = c.replace(/[.!]+$/, "");
+  if (/^(?:ok(?:ay)?|alright|all right)$/i.test(t)) return true;
+  if (t.split(/\s+/).length > 7 || EN_AGENT.test(t) || enClause(t)) return false;
+  return EN_WHO.test(t) || EN_CALL.test(t);
+}
+// "我让它画一个正方形", "让他把…" (speech-to-text often writes 它 as 他), "let it draw", "and have it type…", "ask it to…".
+const ZH_THROUGH = /^(?:我们|咱们|我)?(?:来|先|再|现在)?(?:让|叫|请)(?:它|他)(?:来|再|先|帮我们|给大家)?/u;
+const EN_THROUGH = /^(?:(?:and|then|now|so)\s+)?(?:(?:i'll|i will|i'm going to|i'm gonna|let's|let me|we'll|we will|we're going to)\s+)?(?:have|let|get|ask|tell)\s+it\s+(?:to\s+)?/i;
+// What follows is advice to the listeners ("draw your own version at home", "回去自己画一个试试"), not a request.
+const ADVICE = /自己|回去|课后|在家|试试|试一试|练习|yourself|yourselves|at home|on your own|your own|try it|practice/iu;
+const DONE = /了[吧啊呀哦]?$/u;
+const looks = (c) => zhLooks(c) || enLooks(c);
+
+/** The take calls the audience to look, then is a whole request (to the agent, or through it): see the head comment. */
+export function addressedCommand(text) {
+  const t = bare(text);
+  if (!t || size(t) > 34) return false;
+  const parts = t.split(/[，,；;。!?！？…:：]+|\s+[-–—]\s+/u).map((c) => c.trim()).filter(Boolean);
+  let i = 0;
+  while (i < parts.length && looks(parts[i])) i++;
+  const rest = parts.slice(i).map((c) => c.replace(ZH_THROUGH, "").replace(EN_THROUGH, ""));
+  // "大家看，画好了": a clause that ends in 了 tells what is done, not what to do.
+  return i > 0 && rest.length > 0 && rest.every((c) => c && (zhClause(c) || enClause(c)) && !AUDIENCE.test(c) && !DONE.test(c) && !ADVICE.test(c));
+}
+
 /** A short, whole request to the agent, not talk to anyone else: it needs no model to judge. */
 export function quickCommand(text) {
   const t = bare(text);
-  return !!t && size(t) <= 24 && commandLike(t) && !AUDIENCE.test(t);
+  return !!t && ((size(t) <= 24 && commandLike(t) && !AUDIENCE.test(t)) || addressedCommand(t));
 }
 
 /** The verdict when no model judges the take (intent.js classify); `by` stays "fallback", as callers count failures by it. */
 export function localVerdict(text, why = "no model to check with") {
-  if (commandLike(text)) return { instruction: true, reason: `${why}; a whole request`, by: "fallback" };
+  if (commandLike(text) || addressedCommand(text)) return { instruction: true, reason: `${why}; a whole request`, by: "fallback" };
   return { instruction: false, reason: `${why}; not plainly a request, left out`, by: "fallback" };
 }
 
