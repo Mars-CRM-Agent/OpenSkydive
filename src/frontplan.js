@@ -71,11 +71,16 @@ export async function frontPlan(engine, args, hooks = {}) {
   // One paste per type step: chunks would be separate cmd+V presses for nothing.
   const sub = new engine.constructor(fx, engine.vision, { pollMs: engine.pollMs, typeChunkSize: 1_000_000 });
   sub.front = true;
+  let res = null;
   try {
-    const res = await sub.plan(args, hooks);
-    if (session) res.foreground = `${args.app} was in front for this plan; the previous front app, the pointer and the clipboard were restored`;
+    res = await sub.plan(args, hooks);
     return res;
   } finally {
     await session?.end();
+    if (session && res) {
+      res.foreground = session.restored === false
+        ? `${args.app} was in front for this plan; the pointer and the clipboard were restored, but the app that was in front before could not be brought back`
+        : `${args.app} was in front for this plan; the previous front app, the pointer and the clipboard were restored`;
+    }
   }
 }

@@ -133,3 +133,12 @@ test("WeChat on Windows is Weixin.exe (4.x) or WeChat.exe (3.x); other apps go b
   assert.deepEqual(imageNames("C:\\Program Files\\Tencent\\Weixin\\Weixin.exe"), ["Weixin", "WeChat"]);
   assert.deepEqual(imageNames("notepad.exe"), ["notepad"]);
 });
+
+test("input Windows refuses (UIPI) reads as not sent, and a front window that cannot come back is reported", async () => {
+  const d = driver({ fail: { keys: "input-refused" } });
+  d.call = ((orig) => async (op, args) => (op === "raise" && args.hwnd === 11 ? { raised: false } : orig.call(d, op, args)))(d.call);
+  const s = await new FrontSessionWin("WeChat", { size: { width: 600, height: 450 }, window: { id: 4242 }, driver: d }).start();
+  await assert.rejects(s.key("Return"), /Windows refused the input for the key Return.*it was not sent/);
+  await s.end();
+  assert.equal(s.restored, false);
+});

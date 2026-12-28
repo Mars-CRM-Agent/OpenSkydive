@@ -56,7 +56,9 @@ public static class OsdFrontIn {
   public static uint Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
   public static string Image(IntPtr h) { try { return Process.GetProcessById((int)Pid(h)).ProcessName; } catch { return ""; } }
   static void Must(uint pid) { IntPtr f = GetForegroundWindow(); if (Pid(f) != pid) throw new Exception("front-lost:" + Image(f) + ":"); }
-  static void Send(IN i) { SendInput(1, new IN[] { i }, Marshal.SizeOf(typeof(IN))); }
+  static uint Post(IN i) { return SendInput(1, new IN[] { i }, Marshal.SizeOf(typeof(IN))); }
+  // UIPI (an elevated window in front) makes SendInput return 0 without sending anything.
+  static void Send(IN i) { if (Post(i) != 1) throw new Exception("input-refused"); }
   static void Mouse(int x, int y, uint f) {
     int vx = GetSystemMetrics(76), vy = GetSystemMetrics(77), vw = GetSystemMetrics(78), vh = GetSystemMetrics(79);
     IN i = new IN(); i.type = 0; i.mi.flags = f | 0x8000 | 0x4000 | 0x0001;
@@ -70,7 +72,7 @@ public static class OsdFrontIn {
     for (int t = 0; t < 3 && GetForegroundWindow() != h; t++) {
       uint p; uint fg = GetWindowThreadProcessId(GetForegroundWindow(), out p), me = GetCurrentThreadId();
       bool joined = fg != 0 && fg != me && AttachThreadInput(me, fg, true);
-      if (t > 0) { IN i = new IN(); i.type = 0; i.mi.flags = 0x0001; Send(i); }
+      if (t > 0) { IN i = new IN(); i.type = 0; i.mi.flags = 0x0001; Post(i); }
       SetForegroundWindow(h); BringWindowToTop(h);
       if (joined) AttachThreadInput(me, fg, false);
       Thread.Sleep(150);

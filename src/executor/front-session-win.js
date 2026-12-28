@@ -129,7 +129,8 @@ export function winDeps(drv) {
       const r = await drv.call("still", { hwnd: id, pid: frame.pid });
       return !!r.up && sameFrame(shape(r), frame);
     },
-    restore: async (was) => { if (was?.hwnd) await drv.call("raise", { hwnd: was.hwnd }); },
+    // false when the window that was in front did not come back (an elevated one cannot be raised from here).
+    restore: async (was) => (was?.hwnd ? (await drv.call("raise", { hwnd: was.hwnd })).raised !== false : true),
     post: async (mode, pid, arg) => {
       if (mode === "click") { const [x, y] = JSON.parse(arg); return drv.call("click", { pid: Number(pid), x, y }); }
       if (mode === "keys") return drv.call("keys", { pid: Number(pid), keys: JSON.parse(arg) });
@@ -153,6 +154,13 @@ export class FrontSessionWin extends FrontSession {
   }
 
   key(spec) { return this.send("keys", JSON.stringify([parseKeyWin(spec)]), `key ${spec}`); }
+
+  async send(mode, arg, what) {
+    try { return await super.send(mode, arg, what); } catch (e) {
+      if (/input-refused/.test(e.message)) throw new Error(`Windows refused the input for the ${what} (a window running as administrator may be in front); it was not sent`);
+      throw e;
+    }
+  }
 
   async end() {
     try {
