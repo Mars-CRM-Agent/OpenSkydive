@@ -79,8 +79,10 @@ public sealed class LocalAsr : IDisposable
         if (finished) return;
         var samples = new float[pcm.Length / 2];
         for (var i = 0; i < samples.Length; i++) samples[i] = BitConverter.ToInt16(pcm, i * 2) / 32768f;
+        var queued = VoiceTrace.Ms;
         _ = Task.Run(async () =>
         {
+            if (VoiceTrace.On && VoiceTrace.Ms - queued > 150) VoiceTrace.Write($"pcm task started late {VoiceTrace.Ms - queued}ms");
             await connected.Task;
             await sendLock.WaitAsync();
             try
@@ -93,6 +95,7 @@ public sealed class LocalAsr : IDisposable
                     pending.RemoveRange(0, ChunkSamples);
                     await SendSamplesAsync(chunk);
                 }
+                if (VoiceTrace.On) VoiceTrace.Write($"pcm sent after {VoiceTrace.Ms - queued}ms");
             }
             catch (Exception ex) { Fail(ex.Message); }
             finally { sendLock.Release(); }

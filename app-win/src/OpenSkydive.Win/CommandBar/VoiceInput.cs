@@ -117,7 +117,7 @@ public sealed partial class VoiceInput : IDisposable
 
         void OnMain(Action body) => dispatcher.TryEnqueue(() => { if (take == generation) body(); });
         sendJoined = text => { if (!string.IsNullOrEmpty(scripted)) CrashLog.Write($"voice: sent \"{text}\"", null); onPartial(""); onUtterance(text); };
-        void Level(double lvl) => OnMain(() => { joiner.Hear(lvl); silentWatch.Hear(lvl, DateTime.UtcNow); onLevel(lvl); });
+        void Level(double lvl) { var queued = VoiceTrace.Ms; OnMain(() => { if (VoiceTrace.On && VoiceTrace.Ms - queued > 150) VoiceTrace.Write($"level late {VoiceTrace.Ms - queued}ms"); joiner.Hear(lvl); silentWatch.Hear(lvl, DateTime.UtcNow); onLevel(lvl); }); }
         void Partial(string p) => OnMain(() => { if (p.Length > 0) silentWatch.NoteWords(); latest = continuous ? joiner.Partial(p) : p; lastChange = lastActivity = DateTime.UtcNow; onPartial(latest); });
         void Utterance(string u) => OnMain(() =>
         {
@@ -161,7 +161,8 @@ public sealed partial class VoiceInput : IDisposable
             var watched = string.IsNullOrEmpty(scripted);
             if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks);
             var inner = feed;
-            feed = pcm => { if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks); inner(pcm); };
+            VoiceTrace.Start(dispatcher);
+            feed = pcm => { if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks); if (VoiceTrace.On) VoiceTrace.Write($"pcm captured {pcm.Length}"); inner(pcm); };
             var micErr = mic.Start(feed, Level, scripted);
             if (micErr is not null)
             {
