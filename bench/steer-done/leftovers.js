@@ -8,7 +8,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 const osa = (s) => { try { return execFileSync("osascript", ["-e", s], { encoding: "utf8" }).trim(); } catch { return ""; } };
-const names = (app) => osa(`if application "${app}" is running then tell application "${app}" to get name of every document`).split(", ").filter(Boolean);
+// Asked in two scripts: compiling a `tell application` block launches an app with a dynamic dictionary such as Script
+// Editor even inside an "is running" test, so a take would start the app it only meant to look at.
+const running = (app) => osa(`application "${app}" is running`) === "true";
+const names = (app) => (running(app) ? osa(`tell application "${app}" to get name of every document`) : "").split(", ").filter(Boolean);
 
 /** For one app and its iCloud container (com~apple~TextEdit): mark() at the take's start, close() at its end. */
 export function leftovers(app, container) {
