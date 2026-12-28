@@ -4,13 +4,15 @@
 // planner with a new picture and nothing drawn, once per run or look: half a drawing reads as a finished one.
 import { graphBox } from "./board-axes.js";
 import { inkShare } from "./check.js";
+import { isData } from "./data-items.js";
 import { latestLook, lookImage, platformLook, readLook } from "./look.js";
 import { fromWindow, follow, outside, tailsIn, shows } from "./picture.js";
+import { withoutOwnInk } from "./own-ink.js";
 import { ANSWERS } from "./quoted.js";
 import { tidyItems } from "./tidy-items.js";
 
 const fin = Number.isFinite;
-const mark = (it) => it?.type != null && it.type !== "text";
+const mark = (it) => it?.type != null && it.type !== "text" && !isData(it); // data has no place of the planner's
 const placed = (it) => (fin(it?.x) && fin(it?.y)) || (Array.isArray(it?.from) && Array.isArray(it?.to)) || Array.isArray(it?.points);
 const bare = (it) => { const { x, y, from, to, points, ...rest } = it; return rest; };
 const names = (list, items) => list.map((i) => `item ${i + 1} (${items[i]?.type ?? "text"})`).join(", ");
@@ -30,7 +32,7 @@ const REDO = "Nothing was drawn. The picture that follows is the user's screen n
  * {refused} of the run; without one, the look keeps it.
  */
 export async function aim(args, { picture, norm = false, take = platformLook(), state = null } = {}) {
-  const { items, problems } = tidyItems(args, { said: state?.said });
+  const { items, problems } = tidyItems(args, { said: state?.said, again: state?.refused > 0 });
   let base = picture === undefined ? latestLook() : picture?.kind === "look" ? picture.look : await Promise.resolve(picture?.look).catch(() => null);
   const mem = state ?? base ?? {};
   if (problems.length && !(mem.refused > 0)) {
@@ -41,6 +43,7 @@ export async function aim(args, { picture, norm = false, take = platformLook(), 
   const window = picture?.kind === "window" ? picture : null;
   const now = await readLook({ norm: base?.norm ?? norm, take, ...(window ? { frame: window.frame } : base?.frame && { frame: base.frame }) }).then((r) => r.look, () => null);
   if (now) now.frame = window?.frame ?? base?.frame ?? null;
+  for (const l of [base, now]) withoutOwnInk(l, state?.shown); // what this run drew itself is no print
   // The new picture is read in the planner's own space, also after a window's picture whose look was in pixels.
   const back = async (why) => { mem.refused = (mem.refused ?? 0) + 1; now.norm = base?.norm || norm; return { error: `error: ${why} ${REDO}${now.norm ? " Coordinates are on a 0-1000 grid of its width and height." : ""}`, image: await lookImage(now), look: now }; };
   if (base && window && !shows(base, window.frame)) base = null;

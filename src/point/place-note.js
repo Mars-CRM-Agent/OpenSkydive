@@ -9,7 +9,7 @@ import { emptyAreas } from "./look.js";
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const LINE = 1.3, WIDEST = 34; // letters in a line at most: a longer one is hard to read back
-const CLOSERS = /^[，。、；：！？）】》”’,.;:!?)\]}%]/;
+const CLOSERS = /^[，。、；：！？）】》”’,.;:!?)\]}%²³¹⁰-⁹₀-₉]/, OPENER = /[(（「“‘[{]$/;
 
 // Sentences a planner broke into lines itself, whole again: broken a second time, every other line was a word or two.
 // A line that ends a clause, and one that starts a list item, stay lines of their own.
@@ -19,14 +19,17 @@ const whole = (lines) => lines.reduce((out, l) => {
   return [...out.slice(0, -1), last + (/[\w,]$/.test(last) && /^\w/.test(line) ? " " : "") + line];
 }, []);
 
+// What stays on one row: a number with its unit ("15 m", "20°C", "3 小时"), a value with its letter ("v=10 m/s"), a Latin word.
+const PIECES = /(?:[A-Za-zΔ][\w₀-₉]*)?(?:[=≈]\s*)?[-−]?\d[\d.]*\s*(?:°C|[°℃%Ω]|(?:[kcmμ]?m(?:\/(?:s|h|min))?|[km]?g|m?s|h|min|[kM]?[NJWVA]|Hz|k?Pa|m?L)(?![A-Za-z])|小时|小時|分钟|分鐘|千米|米|秒)[²³]?\s*|(?:[=≈]\s*)?[A-Za-z0-9_'’.\-/+%]+\s*|\s+|[^]/gu;
+
 /** Lines no wider than `room` at `size`: Latin words stay whole, a closing mark never starts a line. */
 export function wrapLines(lines, size, room) {
   const out = [];
   if (lines.length > 1 && lines.some((l) => textWidth(String(l), size) > room)) lines = whole(lines);
   for (const line of lines) {
     let cur = "";
-    for (const w of String(line).match(/[A-Za-z0-9_'’.\-/+%]+\s*|\s+|[^]/gu) ?? [""]) {
-      if (cur && textWidth(cur + w.trimEnd(), size) > room && !CLOSERS.test(w)) { out.push(cur.trimEnd()); cur = w.trimStart(); } else cur += w;
+    for (const w of String(line).match(PIECES) ?? [""]) {
+      if (cur && textWidth(cur + w.trimEnd(), size) > room && !CLOSERS.test(w)) { const open = cur.trim().length > 1 && OPENER.exec(cur.trimEnd())?.[0]; out.push(open ? cur.trimEnd().slice(0, -1).trimEnd() : cur.trimEnd()); cur = (open || "") + w.trimStart(); } else cur += w; // an opening bracket goes with what it holds
       while (textWidth(cur.trimEnd(), size) > room * 1.25 && [...cur].length > 1) { // one word wider than the room
         let n = 1;
         const all = [...cur];
@@ -77,6 +80,16 @@ function lineOf(by, rows) {
 
 // The printed line an arrow's tip is at. The arrow stands beside its line, so words by the arrow alone were set level with
 // the next line, as if about that one (macOS, 2026-12-26).
+// The words of an arrow that points at a picture start past its tail, away from what it points at: placed by the whole
+// arrow they began at its head and covered the red balloon it pointed to (Windows, 2026-12-28). {x, y, w, h} or null.
+function pastTail(item, paths, items, t, k) {
+  const shaft = items[item]?.type === "arrow" ? paths.find((p) => p.item === item && !p.closed && !p.fill)?.pts : null;
+  if (!shaft || shaft.length < 2) return null;
+  const [a, b] = [shaft[0], shaft.at(-1)], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, [dx, dy] = [(a[0] - b[0]) / d, (a[1] - b[1]) / d];
+  const w = Math.max(...t.lines.map((l) => textWidth(l, t.size))), h = t.lines.length * t.size * LINE, g = 8 * k, cx = a[0] + dx * (g + w / 2), cy = a[1] + dy * (g + h / 2);
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
+}
+
 function pointedAt(item, paths, items, rows, k) {
   const tip = items[item]?.type === "arrow" ? paths.find((p) => p.item === item)?.pts.at(-1) : null;
   if (!tip) return null;
@@ -158,7 +171,7 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     if (!b) continue;
     const apartFrom = t.asked && it.beside == null && gap(b, t.asked) > FAR * k;
     const only = marks.length === 1 && it.note ? marks[0] : null, mark = boxes.find((x) => x.item === it.beside) ?? boxes.find((x) => x.item === only) ?? (it.about ? b : t.asked ?? b);
-    const rows = print ?? [], aimed = pointedAt(mark.item, paths, items, rows, k), line = aimed ?? lineOf(mark, rows), by = aimed ? around(mark, aimed.own[0]) : mark, must = it.free || apartFrom || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t);
+    const rows = print ?? [], aimed = pointedAt(mark.item, paths, items, rows, k), tail = aimed ? null : pastTail(mark.item, paths, items, t, k), line = tail ? { own: [], y0: tail.y, y1: tail.y + tail.h } : aimed ?? lineOf(mark, rows), by = tail ?? (aimed ? around(mark, aimed.own[0]) : mark), must = it.free || apartFrom || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t);
     const others = [...paths.filter((p) => p.item !== t.item).map(strokeBox), ...texts.filter((o) => o !== t && !(items[o.item]?.free && !out.placed.includes(o.item + 1))).map((o) => bounds(textCorners(o))),
       ...(t.off ? [t.off] : []), ...(look.own ?? []).map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
     // Written on free paper, but far past the end of the one marked line (macOS, 2026-12-26), or level with another line and

@@ -11,6 +11,7 @@ const MIN_TEXT = 4.5, MIN_LINE = 3, DARK = 0.18;
 const CROSSED = 0.25; // of a line may run over letters, of an answer over its blank's own line: neither is the page's colour
 // The least a mark on a page and a sentence beside it are drawn at, in points (the 2.6 and 14.4 of before were thin and small).
 const LINE_WIDTH = 3.4, NOTE_SIZE = 16;
+const BLUE = "#0A84FF";
 const PLATE = { light: "#FFFFFF", dark: "#1C1C1E" }, EDGE = { "#FFFFFF": "#C7C7CC", "#1C1C1E": "#48484A" };
 const lin = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const lumOf = (r, g, b) => 0.2126 * lin(r / 255) + 0.7152 * lin(g / 255) + 0.0722 * lin(b / 255);
@@ -91,13 +92,16 @@ export function makeLegible(look, paths, texts, { figure = new Set(), print = nu
   for (const p of paths) {
     if (p.fill) continue;
     if (!figure.has(p.item)) p.width = Math.max(p.width, LINE_WIDTH * k);
-    const m = inks.get(p.item) ?? { min: MIN_LINE, skip: CROSSED, color: p.color, page: [], paths: [], texts: [] };
-    m.page.push(...pageAt(look, img, along(p.pts, 3 * k))); m.paths.push(p);
-    inks.set(p.item, m);
+    const key = `${p.item} ${p.color}`; // a graph has its axes in one colour and its line in another
+    const m = inks.get(key) ?? { min: MIN_LINE, skip: CROSSED, color: p.color, page: [], paths: [], texts: [] };
+    m.page.push(...(p.ground ? [lumOf(...rgb(p.ground))] : pageAt(look, img, along(p.pts, 3 * k)))); m.paths.push(p);
+    inks.set(key, m);
   }
+  // An arrow's head and the dots on a line go with their stroke: they stayed white on a white page (macOS, 2026-12-27).
+  for (const p of paths) if (p.fill) { const m = inks.get(`${p.item} ${p.color}`); if (m) (m.fills ??= []).push(p); }
   const all = [...inks.values()];
   for (const t of texts) {
-    const page = pageAt(look, img, inBox(bounds(textCorners(t)), 3 * k));
+    const page = t.ground ? [lumOf(...rgb(t.ground))] : pageAt(look, img, inBox(bounds(textCorners(t)), 3 * k));
     all.push({ min: middle(page) < DARK ? 7 : MIN_TEXT, color: t.color, page, paths: [], texts: [t], ...(t.seated && { skip: CROSSED }) });
   }
   for (const m of all) if (m.texts[0]?.plate || (patterned(m.page) && !m.texts[0]?.seated)) {
@@ -111,9 +115,10 @@ export function makeLegible(look, paths, texts, { figure = new Set(), print = nu
     }
   }
   // Marks of one colour stay one colour, a box and the words that explain it, when one tone reads on all their pages.
-  for (const color of new Set(all.map((m) => m.color))) {
-    const same = all.filter((m) => m.color === color && m.page.length), one = tones(color).find((c) => same.every((m) => worst(c, m.page, m.skip) >= m.min));
-    for (const m of same) for (const d of [...m.paths, ...m.texts]) d.color = one ?? toned(color, m.page, m.min, m.skip) ?? d.color;
+  for (const asked of new Set(all.map((m) => m.color))) {
+    // White asked for on a white page became a faint grey: it is no colour there, so the marks take the usual blue (macOS, 2026-12-26).
+    const c0 = rgb(asked), same = all.filter((m) => m.color === asked && m.page.length), color = Math.max(...c0) - Math.min(...c0) < 24 && same.some((m) => worst(asked, m.page, m.skip) < 1.6) ? BLUE : asked, one = tones(color).find((c) => same.every((m) => worst(c, m.page, m.skip) >= m.min));
+    for (const m of same) for (const d of [...m.paths, ...m.fills ?? [], ...m.texts]) d.color = one ?? toned(color, m.page, m.min, m.skip) ?? d.color;
   }
   return out;
 }
