@@ -33,6 +33,7 @@ const mac = {
 };
 const pids = () => { try { return execFileSync("pgrep", ["-f", "OpenSkydive.app/Contents/MacOS/OpenSkydive --voice"], { encoding: "utf8" }).trim().split("\n").filter(Boolean).map(Number); } catch { return []; } };
 
+const psAsync = (s) => new Promise((ok) => { const p = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", s], { stdio: "ignore" }); p.on("exit", ok); p.on("error", ok); });
 const COM = "$w=[Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application');";
 const win = {
   openDoc() {
@@ -40,7 +41,9 @@ const win = {
     ps(`$w=New-Object -ComObject Word.Application;$w.Visible=$true;$d=$w.Documents.Add();$d.Content.Text=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${t}'));$d.Content.Font.Size=30;$w.WindowState=1;$w.Activate()`);
   },
   closeDoc() { try { ps(`${COM}foreach($d in @($w.Documents)){ if($d.Content.Text.StartsWith('二次函数复习（示例讲义）')){ $d.Close(0) } }; if($w.Documents.Count -eq 0){ $w.Quit() }`); } catch { /* gone */ } },
-  shot(file) { ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$b=[Windows.Forms.SystemInformation]::VirtualScreen;$i=New-Object Drawing.Bitmap $b.Width,$b.Height;$g=[Drawing.Graphics]::FromImage($i);$g.CopyFromScreen($b.Left,$b.Top,0,0,$i.Size);$i.Save('${file}',[Drawing.Imaging.ImageFormat]::Png)`); },
+  // Not execFileSync: this PowerShell run blocked the loop 2-4.5 s, holding the proxy's /voice/stream bytes (proxy.js),
+  // and Mars Voice stopped a burst on "no audio" (ROG loop probe, 2026-12-29). Resolves once the file is written.
+  shot(file) { return psAsync(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$b=[Windows.Forms.SystemInformation]::VirtualScreen;$i=New-Object Drawing.Bitmap $b.Width,$b.Height;$g=[Drawing.Graphics]::FromImage($i);$g.CopyFromScreen($b.Left,$b.Top,0,0,$i.Size);$i.Save('${file}',[Drawing.Imaging.ImageFormat]::Png)`); },
   launch({ app, env, args }) {
     const p = spawn(app, args, { env: { ...process.env, ...env }, detached: true, stdio: "ignore" });
     return { kill: () => { try { execFileSync("taskkill", ["/F", "/T", "/PID", String(p.pid)], { stdio: "ignore" }); } catch { /* gone */ } } };

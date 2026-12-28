@@ -17,12 +17,14 @@ import { startService } from "./service.js";
 import { startProxy } from "./proxy.js";
 import { host } from "./app-host.js";
 import { score } from "./app-score.js";
+import { startLoopProbe } from "../../src/loop-probe.js";
 import { reporter } from "../../test/desk/report.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const clips = arg("clips"), out = arg("out"), rounds = Number(arg("rounds", 5)), port = Number(arg("port", 18945)), app = arg("app");
 const win = process.platform === "win32", sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(out, { recursive: true });
+startLoopProbe((m) => console.log(JSON.stringify({ type: "bench-loop", at: new Date().toISOString(), m }))); // the proxy's loop (OPENSKYDIVE_VOICE_TRACE=1)
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const svc = await startService({ root, port, account: arg("account"), mode: "founder", nativeApp: arg("native-app"), nativeSocket: arg("native-socket"), out: join(out, "service.jsonl") });
 const runs = async () => (await svc.post("/agent/runs")).runs ?? [];
@@ -38,7 +40,7 @@ for (let r = 1; r <= rounds; r++) {
   const calls = [];
   const proxy = await startProxy({ port: port + 1, target: port, onCall: (c) => { calls.push(c); appendFileSync(join(dir, "calls.jsonl"), `${JSON.stringify(c)}\n`); } });
   host.openDoc(dir); await sleep(1500);
-  host.shot(join(dir, "0-before.png"));
+  await host.shot(join(dir, "0-before.png"));
   const env = { OPENSKYDIVE_PORT: String(port + 1), OPENSKYDIVE_SPEECH_LOG: join(dir, "speech.log"), OPENSKYDIVE_VOICE_LOG: join(dir, "voice.log"),
     OPENSKYDIVE_VOICE_FILE: join(clips, `r${r}`, "timeline.wav") }; // one voice take hears the whole round: continuous mode keeps a take open across sentences
   if (win) env.OPENSKYDIVE_VOICE_DEVICE = "CABLE Input"; else env.OPENSKYDIVE_SPEECH_WAV = join(dir, "speech.wav");
@@ -46,18 +48,19 @@ for (let r = 1; r <= rounds; r++) {
   const t0 = Date.now();
   const inst = host.launch({ app, env, args: ["--voice"] });
   // A screenshot when the run of each instruction take ends (matched by the words the app posted for it).
-  const shot = new Map();
+  const shot = new Map(), shooting = [];
   while (Date.now() - t0 < 300_000) {
     await sleep(1000);
     const list = await runs().catch(() => []);
     for (const c of calls.filter((x) => (x.path === "/agent" || x.path === "/agent/steer") && x.res?.run_id)) {
       const run = list.find((x) => x.run_id === c.res.run_id);
-      if (run?.result && !shot.has(c.res.run_id)) { shot.set(c.res.run_id, Date.now()); host.shot(join(dir, `${shot.size}-after-${c.res.run_id.slice(0, 8)}.png`)); }
+      if (run?.result && !shot.has(c.res.run_id)) { shot.set(c.res.run_id, Date.now()); shooting.push(host.shot(join(dir, `${shot.size}-after-${c.res.run_id.slice(0, 8)}.png`))); }
     }
     const busy = list.some((x) => !x.result), last = Math.max(t0, ...calls.map((x) => x.at));
     if (Date.now() - t0 > (takes.at(-1).at + 10) * 1000 && Date.now() - last > 25_000 && !busy) break; // the clip is over, nothing heard or running
   }
   await sleep(4000);
+  await Promise.all(shooting);
   inst.kill(); await rec.stop(); proxy.close();
   if (!win) try { writeFileSync(join(dir, "unified.log"), execFileSync("/usr/bin/log", ["show", "--start", local(t0 - 2000), "--predicate", 'eventMessage CONTAINS "OpenSkydive: speech"', "--style", "compact"], { encoding: "utf8", maxBuffer: 64 << 20 })); } catch { /* no log */ }
   host.closeDoc();
