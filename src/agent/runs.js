@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { AgentRun } from "./loop.js";
 import { ChatBrain } from "./chat.js";
-import { RealtimeBrain, liveUsage } from "./realtime.js";
+import { RealtimeBrain, liveUsage } from "./realtime.js"; import { LiveWords } from "./live-words.js"; import { isLate } from "./live-late.js";
 import { DoubaoBrain } from "./doubao.js";
 import { agentSettings, plannerConfig, systemPrompt, AgentMemory, saveAgentSettings } from "./settings.js";
 import { Threads } from "./thread.js";
@@ -37,6 +37,7 @@ import { VoiceOut } from "./voiceout.js"; import { claimCheck } from "./voicegat
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
 import { refreshCatalog } from "./voiceconf.js";
 import { steerRun, voiceStart } from "./steer.js";
+import { changeJudge } from "../consent/change/index.js";
 import { appRun } from "./direct.js"; import { aimRun } from "./aim.js"; import { AppMemory } from "../apps/memory.js";
 
 const KEEP_EVENTS = 2000;
@@ -60,6 +61,7 @@ export class RunManager {
     this.resident = new Resident(rt, this); // same edit, new amount: no model turn (resident.js)
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
+    if (rt?.consent && !rt.consent.change) rt.consent.change = changeJudge(rt, this.reach, (m) => rt.log?.(m)); // words heard while a payment is asked (consent/change)
     this.early = new EarlyActions(rt); installDeciderHooks(this); // "open X" started while the user still speaks (early.js); who decides, by talking (decider-hooks.js)
     this.appMemory = new AppMemory(); rt?.apps?.warm(); // which app a spoken name means (aim.js)
     this.gateAhead = new GateAhead(this); // the live gate judges a steady partial before the take ends (gate-ahead.js)
@@ -119,7 +121,9 @@ export class RunManager {
       if (!(settings.realtime ?? this.rt.cfg.agent?.realtime)) throw new Error(`provider "${p.name}" is a realtime brain; enable agent.realtime in the config first`);
       const b = p.realtime === "doubao" ? new DoubaoBrain({ ...p, speech: settings.voice }) : new RealtimeBrain({ ...p, speech: settings.voice });
       // its own voice is the spoken feedback; each generation's token use is logged by modality (no content)
-      return Object.assign(b, { onVoice: (v) => this.voice.hear(b, v), onOpen: () => this.rt.log?.(`agent live: session opened on ${p.model ?? p.name}`), onUsage: (u, n) => this.rt.log?.(`agent live: generation ${n} ${liveUsage(u)}`), onTrace: (t) => this.rt.log?.(`agent live: ${t}`) });
+      // a Live generation's audio length and character count, logged in numbers (live-words.js); Doubao speaks another shape
+      const words = p.realtime === "doubao" ? null : new LiveWords((t) => this.rt.log?.(`agent live: ${t}`));
+      return Object.assign(b, { onVoice: (v) => { this.voice.hear(b, v); words?.push(v, isLate(b, v)); }, onOpen: () => this.rt.log?.(`agent live: session opened on ${p.model ?? p.name}`), onUsage: (u, n) => this.rt.log?.(`agent live: generation ${n} ${liveUsage(u)}`), onTrace: (t) => this.rt.log?.(`agent live: ${t}`) });
     }
     return new ChatBrain(plannerConfig(p, settings));
   }
@@ -168,7 +172,7 @@ export class RunManager {
     // A picture needs a planner that can design one: a local model only says so (provider canDraw overrides). The user's words: the
     // instruction and the thread's last few requests ("continue" on a drawing task keeps it one); in history, oldest first, the newest
     // picture request decides. A picture on the screen itself is a mark_screen drawing (point/screen-draw.js): no canvas note, no draw tool.
-    const canDraw = p.canDraw ?? !isLocal(p), said = [instruction, ...t.log.filter((m) => m.role === "user").slice(-4).map((m) => m.content)];
+    const canDraw = p.canDraw ?? !isLocal(p), said = [instruction, ...t.log.filter((m) => m.role === "user" && m.meta?.kind !== "desk").slice(-4).map((m) => m.content)];
     const history = [...said.slice(1), instruction], onScreen = drawTarget(history) === "screen" && !boardWords(instruction), drawing = !onScreen && wantsDraw(history.map((content) => ({ role: "user", content })));
     if (onScreen) context = { ...context, screenDraw: true };
     if (wantsMark(said.slice(1).map((content) => ({ role: "user", content })))) context = { ...context, marked: true }; // "that is the wrong place" after a mark: it can be marked again
@@ -184,7 +188,7 @@ export class RunManager {
       system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction, p) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
     });
     Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
-    aimRun(run, { apps: this.rt.apps, memory: this.appMemory });
+    aimRun(run, { apps: this.rt.apps, memory: this.appMemory, picture: canDraw ? this.rt.picture : null });
     voiceStart(run, context, this.brains.stage?.() ?? this.rt); // a spoken instruction works in front of the user (steer.js); after aim.js, whose refusals come first
     run.lead = mcpLead(this, settings, instruction); // "mcp" with no agent attached: this planner stands in and says so
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));

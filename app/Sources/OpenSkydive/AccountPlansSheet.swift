@@ -273,6 +273,7 @@ struct AccountPlansSheet: View {
         let paidBefore = model.status.paidOrder?.orderNo
         // The service takes a method only where there is a choice: yuan with WeChat Pay on offer.
         let way = methods.count > 1 ? chosen.rawValue : nil
+        PurchaseFunnel.planPicked(model.client, plan: p.id, method: chosen, currency: PlanCurrency.code)
         Task {
             do {
                 let url = try await model.client.checkoutURL(plan: p.id, currency: PlanCurrency.code, method: way)

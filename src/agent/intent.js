@@ -39,6 +39,10 @@ used to be, how long or hard it is, or what it is like ("订张机票以前要�
 advice to the listeners about what they themselves should do or watch for ("看的时候注意单位", "that warning can be ignored",
 "记得给视频点个赞"): the listener is meant to act, not the agent. A request to the agent names something to do on the
 screen now, even with a filler or an address in front ("哎，把这段删了", "alright class, underline the verb", "我们把这个数标出来").
+Telling the agent what to do through the audience, in the third person, is a request too: "it", "它" or "他" in
+"tell it to…", "have it…", "make it…", "let it…", "ask it to…", "让它…", "叫它…", "请它…" is the agent, also after a call
+to look ("viewers, tell it to scroll down", "同学们看过来，叫它把上一步撤销"). Saying what the agent did, does or will do
+("watch, it will scroll down", "大家看，它把上一步撤销了") is narration.
 When you cannot tell a request from narration, answer false: an action nobody asked for, on the user's screen in
 front of an audience, is worse than a request the user repeats.`;
 

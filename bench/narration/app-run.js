@@ -17,6 +17,7 @@ import { startService } from "./service.js";
 import { startProxy } from "./proxy.js";
 import { host } from "./app-host.js";
 import { score } from "./app-score.js";
+import { reporter } from "../../test/desk/report.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const clips = arg("clips"), out = arg("out"), rounds = Number(arg("rounds", 5)), port = Number(arg("port", 18945)), app = arg("app");
@@ -27,8 +28,11 @@ const svc = await startService({ root, port, account: arg("account"), mode: "fou
 const runs = async () => (await svc.post("/agent/runs")).runs ?? [];
 const local = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
 const vol = host.volume(); if (vol !== null) host.volume(0); // nothing is heard in the room: the app's own track records it
+const rep = reporter();
+rep.plan({ suite: "narration-app-run", steps: Array.from({ length: rounds }, (_, i) => ({ name: `round-${i + 1}`, expect: "round recorded" })) });
 
 for (let r = 1; r <= rounds; r++) {
+  rep.start(r);
   const dir = join(out, `r${r}`); mkdirSync(dir, { recursive: true });
   const { takes } = JSON.parse(readFileSync(join(clips, `r${r}`, "takes.json"), "utf8"));
   const calls = [];
@@ -60,7 +64,9 @@ for (let r = 1; r <= rounds; r++) {
   const summary = score({ round: r, takes, calls, list: await runs().catch(() => []), dir, t0, win, shots: [...shot.entries()] });
   writeFileSync(join(dir, "round.json"), JSON.stringify(summary, null, 1));
   console.log(JSON.stringify({ type: "round", ...summary, calls: undefined }));
+  rep.end(r, "done");
   await sleep(8000);
 }
+rep.finish("unjudged");
 if (vol !== null) host.volume(vol);
 process.exit(0);

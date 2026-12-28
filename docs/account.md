@@ -41,6 +41,11 @@ The route is read at start and again after any account call that did not reach t
 going to a proxy that is gone (`unreachable_econnrefused`), and one who turns it on, every call timing out. The
 read replaces the earlier route through the function Node's `setGlobalProxyFromEnv` returns, so the next try (the
 code exchange retries after 1 s and 4 s) takes the browser's route; a change logs `proxy: … (read again: …)`.
+When the read names the same proxy that just failed, the next try goes direct (`goDirect`, log `proxy: … is still
+set but a call through it did not reach the server; direct`): a system proxy the browser gets through can still fail
+every call of the service (a TLS-inspecting proxy whose certificate only the system store trusts, or a PAC script that
+sends the browser direct while the plain proxy setting points elsewhere). A direct call that fails in turn reads the
+setting again and takes the proxy back, so the exchange's three tries alternate between the two routes.
 
 ### When a sign-in does not finish
 

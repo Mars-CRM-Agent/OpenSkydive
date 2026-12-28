@@ -25,7 +25,7 @@ extension AppDelegate {
                 showOnboarding(page: settings.onboardingDone ? 0 : settings.onboardingPage)
                 NotificationCenter.default.post(name: OnboardingAccountModel.returnedNotification, object: nil)
             case "support": SupportWindow.shared.show()
-            case "plans": showPlans(activate: true)
+            case "plans": PurchaseFunnel.plansOpened(AccountClient(base: supervisor.baseURL), from: .link); showPlans(activate: true)
             case "whats-new": showWhatsNew()
             case "bar", "hud": if !hud.isVisible { hud.show(takeKey: false) } // an open bar keeps its focus
             case "scale":

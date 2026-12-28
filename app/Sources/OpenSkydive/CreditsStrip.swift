@@ -17,7 +17,7 @@ struct CreditsStrip: View {
                     capsule(String(ui: "Sign in"), action: watch.openAccount)
                         .help("Sign in to get the free trial: 2,000 credits for 30 days")
                 } else {
-                    Button(String(ui: "Plans")) { watch.openPlans() }
+                    Button(String(ui: "Plans")) { watch.showPlans() }
                         .buttonStyle(.plain)
                         .foregroundStyle(.secondary)
                         .help("See every plan and what each adds")

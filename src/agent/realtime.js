@@ -32,7 +32,7 @@
 // (voiceout.js), and VOICE_NOTE tells the model how to speak.
 import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE, spokenBase } from "./voiceout.js";
-import { speechConfig, paceNote } from "./voiceconf.js";
+import { speechConfig, paceNote } from "./voiceconf.js"; import { openLate, takeLate } from "./live-late.js";
 import { CLOCK_NOTE } from "./frame-clock.js";
 import { askFresh, joinSpoken } from "./realtime-turn.js";
 
@@ -79,7 +79,7 @@ export class RealtimeBrain {
     this.onLive?.(v);
     for (const id of v.toolCallCancellation?.ids ?? []) this.cancelled.add(id);
     if (this.handlers) return this.handlers(v);
-    if (v.toolCallCancellation) this.onCancel?.();
+    if (v.toolCallCancellation) this.onCancel?.(); if (takeLate(this, v)) return; // late words of the last answer: live-late.js
     const sc = v.serverContent;
     const content = v.toolCall || v.toolCallCancellation || sc?.interrupted || sc?.modelTurn || sc?.outputTranscription || sc?.inputTranscription;
     if (content || (this.backlog.length && sc)) this.backlog.push(v);
@@ -161,7 +161,7 @@ export class RealtimeBrain {
 
   // Send the messages added since the last turn, then collect the model's answer.
   async ask({ messages, tools, signal, onText, onToolCall }) {
-    const t0 = Date.now();
+    const t0 = Date.now(); this.late = null;
     const reconnect = !this.ws;
     // Session setup takes about a second; stop and steer must not wait for it.
     let off;
@@ -217,7 +217,7 @@ export class RealtimeBrain {
           arm();
         }, dead ? this.replyMs : quiet && !nudged ? Math.min(this.idleMs, 15000) : this.idleMs);
       };
-      const end = (v, e) => { clearTimeout(idle); this.handlers = null; signal?.removeEventListener("abort", abort); e ? fail(e) : ok(v); };
+      const end = (v, e) => { clearTimeout(idle); this.handlers = null; openLate(this, v); signal?.removeEventListener("abort", abort); e ? fail(e) : ok(v); };
       arm();
       const abort = () => { this.ws?.close(); this.ws = null; end(null, signal.reason); };
       signal?.addEventListener("abort", abort, { once: true });

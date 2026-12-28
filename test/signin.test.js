@@ -225,7 +225,8 @@ test("run again, the route follows the system: a proxy turned off is undone, a n
   const setGlobal = (o) => { seen.push(`set ${o.https_proxy}`); return () => seen.push(`undo ${o.https_proxy}`); };
   const read = (exec) => rerouteProxy({ env: {}, platform: "win32", exec, setGlobal });
   assert.equal((await read(on(7890))).changed, true);
-  assert.equal((await read(on(7890))).changed, false, "the same route is not set twice");
+  assert.equal(await applyProxy({ env: {}, platform: "win32", exec: on(7890), setGlobal }), "proxy: http://127.0.0.1:7890 from system");
+  assert.equal(seen.length, 1, "the same route is not set twice");
   const gone = await read(off);
   assert.deepEqual([gone.changed, gone.line], [true, "proxy: none; direct"]);
   await read(on(7891));
@@ -233,6 +234,20 @@ test("run again, the route follows the system: a proxy turned off is undone, a n
   await read(off);
   assert.deepEqual(seen, ["set http://127.0.0.1:7890", "undo http://127.0.0.1:7890", "set http://127.0.0.1:7891",
     "undo http://127.0.0.1:7891", "set http://127.0.0.1:7892", "undo http://127.0.0.1:7892"]);
+});
+
+test("read again after a failed call, the same proxy is left for one direct try, then taken back", async () => {
+  const on = async () => "    ProxyEnable    REG_DWORD    0x1\n    ProxyServer    REG_SZ    127.0.0.1:7893\n";
+  const seen = [];
+  const setGlobal = (o) => { seen.push(`set ${o.https_proxy}`); return () => seen.push(`undo ${o.https_proxy}`); };
+  const read = () => rerouteProxy({ env: {}, platform: "win32", exec: on, setGlobal });
+  await read();
+  const direct = await read();
+  assert.deepEqual([direct.changed, direct.line], [true, "proxy: http://127.0.0.1:7893 is still set but a call through it did not reach the server; direct"]);
+  const back = await read();
+  assert.deepEqual([back.changed, back.line], [true, "proxy: http://127.0.0.1:7893 from system"]);
+  await rerouteProxy({ env: {}, platform: "win32", exec: async () => "    ProxyEnable    REG_DWORD    0x0\n", setGlobal });
+  assert.deepEqual(seen, ["set http://127.0.0.1:7893", "undo http://127.0.0.1:7893", "set http://127.0.0.1:7893", "undo http://127.0.0.1:7893"]);
 });
 
 test("an exchange refused by a proxy the user turned off reads the route again and finishes on the next try", async () => {

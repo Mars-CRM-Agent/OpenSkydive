@@ -124,7 +124,7 @@ export function consentInputs(x, gate, { log = () => {} } = {}) {
     const url = page.url.split(/[?#]/)[0], title = page.title.replace(/\d+/g, "#");
     const action = actionOf(t.label, page.title);
     return { method, app, args: next, label: t.label, role: t.role, amount, payee, action, why: v.why, url, title,
-      mark: [app, url || title, labelKey(t.label), amount ? `${amount.value} ${amount.currency}` : "?", payee ?? "?"].join("|"), said: page.lines.join(" ") };
+      mark: [app, url || title, labelKey(t.label), amount ? `${amount.value} ${amount.currency}` : "?", payee ?? "?"].join("|"), said: page.lines.join(" "), lines: page.lines };
   }
 
   async function step(method, app, given, send) {
@@ -143,7 +143,7 @@ export function consentInputs(x, gate, { log = () => {} } = {}) {
         if (round >= ROUNDS) throw new PaymentDeclined("changed", lang, kind);
         const r = await gate.ask({ ...want, changed, lang, text: words({ ...want, changed }, lang) });
         looks.shots.delete(id);
-        if (!r.allowed) { acts.drafts.closed(id); throw new PaymentDeclined(r.reason, lang, kind); }
+        if (!r.allowed) { acts.drafts.closed(id); throw new PaymentDeclined(r.reason, lang, kind, { words: r.words }); }
         const now = await look(want.args, want);
         if (!now) throw new Error("the page changed while the user was asked about this step; nothing was sent. Observe the app again.");
         args = now.args;
