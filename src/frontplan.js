@@ -57,6 +57,16 @@ async function titledSession(x, app, title) {
 // the window titles for check, so a key does not wait for a new process.
 const newSession = (app, opts) => (platform.name === "win32" ? new FrontSessionWin(app, opts) : new FrontSession(app, opts));
 
+// What came back after the plan: the previous front app, the pointer and the clipboard, each unless
+// the session says it could not be put back.
+export function restoredWords(session) {
+  const all = [["the previous front app", session.restored !== false], ["the pointer", true], ["the clipboard", session.clipboardRestored !== false]];
+  const list = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0]);
+  const back = all.filter(([, ok]) => ok).map(([w]) => w);
+  const lost = all.filter(([, ok]) => !ok).map(([w]) => w);
+  return `${list(back)} ${back.length > 1 ? "were" : "was"} restored${lost.length ? `, but ${list(lost)} could not be brought back` : ""}`;
+}
+
 export async function frontPlan(engine, args, hooks = {}) {
   const x = engine.x;
   let session = null;
@@ -78,9 +88,7 @@ export async function frontPlan(engine, args, hooks = {}) {
   } finally {
     await session?.end();
     if (session && res) {
-      res.foreground = session.restored === false
-        ? `${args.app} was in front for this plan; the pointer and the clipboard were restored, but the app that was in front before could not be brought back`
-        : `${args.app} was in front for this plan; the previous front app, the pointer and the clipboard were restored`;
+      res.foreground = `${args.app} was in front for this plan; ${restoredWords(session)}`;
     }
   }
 }

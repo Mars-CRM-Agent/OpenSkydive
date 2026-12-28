@@ -142,3 +142,18 @@ test("input Windows refuses (UIPI) reads as not sent, and a front window that ca
   await s.end();
   assert.equal(s.restored, false);
 });
+
+test("the act result names what came back, and what could not", async () => {
+  const { restoredWords } = await import("../src/frontplan.js");
+  assert.equal(restoredWords({}), "the previous front app, the pointer and the clipboard were restored");
+  assert.equal(restoredWords({ restored: false }), "the pointer and the clipboard were restored, but the previous front app could not be brought back");
+  assert.equal(restoredWords({ clipboardRestored: false }), "the previous front app and the pointer were restored, but the clipboard could not be brought back");
+  const d = driver();
+  d.call = ((orig) => async (op, args) => (op === "paste" ? { ok: true, result: "pasted; clipboard not restored" } : orig.call(d, op, args)))(d.call);
+  const s = await new FrontSessionWin("WeChat", { size: { width: 600, height: 450 }, window: { id: 4242 }, driver: d }).start();
+  await s.type("hi");
+  assert.equal(s.clipboardRestored, false);
+  const b = driver({ fail: { paste: "clipboard-busy:read (held by RogClip)" } });
+  const s2 = await new FrontSessionWin("WeChat", { size: { width: 600, height: 450 }, window: { id: 4242 }, driver: b }).start();
+  await assert.rejects(s2.type("hi"), /the clipboard stayed busy \(held by RogClip\), so the text was not sent/);
+});

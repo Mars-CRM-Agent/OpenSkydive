@@ -103,15 +103,34 @@ public static class OsdFrontIn {
   }
   // Text goes in through the clipboard (one Ctrl+V: an input method would take typed letters as
   // pinyin); the clipboard comes back afterwards. The text is kept out of clipboard history.
-  public static void Paste(uint pid, string text) {
+  // Clipboard managers open the clipboard right after each change (CLIPBRD_E_CANT_OPEN, seen on the
+  // ROG 2026-12-28), so every clipboard call is retried for up to 2 s.
+  [DllImport("user32.dll")] static extern IntPtr GetOpenClipboardWindow();
+  static string Holder() { IntPtr h = GetOpenClipboardWindow(); return h == IntPtr.Zero ? "" : " (held by " + Image(h) + ")"; }
+  static void Clip(Action a, string what) {
+    for (int t = 0; ; t++) {
+      try { a(); return; } catch (ExternalException) { if (t >= 40) throw new Exception("clipboard-busy:" + what + Holder()); Thread.Sleep(50); }
+    }
+  }
+  // "pasted", or "pasted; clipboard not restored" when the text went in but the old clipboard could not be put back.
+  public static string Paste(uint pid, string text) {
     DataObject keep = new DataObject(); int kept = 0;
-    try { IDataObject d = Clipboard.GetDataObject(); if (d != null) foreach (string f in d.GetFormats(false)) { try { object v = d.GetData(f, false); if (v != null) { keep.SetData(f, false, v); kept++; } } catch { } } } catch { }
+    Clip(() => {
+      keep = new DataObject(); kept = 0;
+      IDataObject d = Clipboard.GetDataObject();
+      if (d != null) foreach (string f in d.GetFormats(false)) { try { object v = d.GetData(f, false); if (v != null) { keep.SetData(f, false, v); kept++; } } catch (ExternalException) { throw; } catch { } }
+    }, "read");
     DataObject mine = new DataObject(DataFormats.UnicodeText, text);
     mine.SetData("ExcludeClipboardContentFromMonitorProcessing", false, new MemoryStream(new byte[] { 0, 0, 0, 0 }));
     mine.SetData("CanIncludeInClipboardHistory", false, new MemoryStream(new byte[] { 0, 0, 0, 0 }));
-    Clipboard.SetDataObject(mine, true, 10, 50); Thread.Sleep(100);
+    Clip(() => Clipboard.SetDataObject(mine, true), "write");
+    Thread.Sleep(100);
     try { Keys(pid, new int[][] { new int[] { 0x56, 0, 0, 0x11 } }); Thread.Sleep(500); }
-    finally { try { if (kept > 0) Clipboard.SetDataObject(keep, true, 10, 50); else Clipboard.Clear(); } catch { Clipboard.Clear(); } }
+    finally {
+      try { if (kept > 0) Clip(() => Clipboard.SetDataObject(keep, true), "restore"); else Clip(() => Clipboard.Clear(), "restore"); }
+      catch { try { Clip(() => Clipboard.Clear(), "clear"); } catch { } text = null; }
+    }
+    return text == null ? "pasted; clipboard not restored" : "pasted";
   }
 }`;
 
@@ -136,7 +155,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       'still' { $f = [OsdFrontIn]::GetForegroundWindow(); $r.up = [OsdFrontIn]::IsWindow($h) -and -not [OsdFrontIn]::IsIconic($h) -and [OsdFrontIn]::Pid($f) -eq [uint32]$m.pid; if ($r.up) { $r.frame = FrameOf $h } }
       'click' { [OsdFrontIn]::Click([uint32]$m.pid, [int][Math]::Round($m.x), [int][Math]::Round($m.y)) }
       'keys' { [OsdFrontIn]::Keys([uint32]$m.pid, [int[][]]@($m.keys | ForEach-Object { ,[int[]]@($_) })) }
-      'paste' { [OsdFrontIn]::Paste([uint32]$m.pid, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($m.text64))) }
+      'paste' { $r.result = [OsdFrontIn]::Paste([uint32]$m.pid, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($m.text64))) }
       'windows' { $ps = @(Get-Process -Name @($m.names) -ErrorAction SilentlyContinue | ForEach-Object { [uint32]$_.Id }); $r.windows = @(if ($ps.Count) { [OsdFrontIn]::Windows([uint32[]]$ps) | Where-Object { $_.title } }) }
       'top' { $t = @([OsdFrontIn]::Windows([uint32[]]@([uint32]$m.pid)) | Where-Object { $_.onscreen }); $r.id = if ($t.Count) { $t[0].id } else { 0 } }
       'quit' { Out1 $r; exit 0 }

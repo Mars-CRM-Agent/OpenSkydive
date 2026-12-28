@@ -134,7 +134,11 @@ export function winDeps(drv) {
     post: async (mode, pid, arg) => {
       if (mode === "click") { const [x, y] = JSON.parse(arg); return drv.call("click", { pid: Number(pid), x, y }); }
       if (mode === "keys") return drv.call("keys", { pid: Number(pid), keys: JSON.parse(arg) });
-      if (mode === "paste") return drv.call("paste", { pid: Number(pid), text64: Buffer.from(arg, "utf8").toString("base64") }, 30000);
+      if (mode === "paste") {
+        const r = await drv.call("paste", { pid: Number(pid), text64: Buffer.from(arg, "utf8").toString("base64") }, 30000);
+        if (/not restored/.test(r.result ?? "")) drv.clipboardLost = true;
+        return r;
+      }
       throw new Error(`unknown mode ${mode}`);
     },
   };
@@ -155,8 +159,12 @@ export class FrontSessionWin extends FrontSession {
 
   key(spec) { return this.send("keys", JSON.stringify([parseKeyWin(spec)]), `key ${spec}`); }
 
+  get clipboardRestored() { return !this.drv.clipboardLost; }
+
   async send(mode, arg, what) {
     try { return await super.send(mode, arg, what); } catch (e) {
+      const busy = /clipboard-busy:(\w+)(.*)/.exec(e.message);
+      if (busy) throw new Error(`the clipboard stayed busy${busy[2]}, so the text was not ${busy[1] === "read" || busy[1] === "write" ? "sent" : "checked"}`);
       if (/input-refused/.test(e.message)) throw new Error(`Windows refused the input for the ${what} (a window running as administrator may be in front); it was not sent`);
       throw e;
     }
