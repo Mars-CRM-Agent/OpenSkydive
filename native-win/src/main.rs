@@ -16,6 +16,7 @@ mod lanes;
 mod ocrtext;
 mod proto;
 mod raster;
+mod winlist;
 
 #[cfg(windows)]
 mod input;

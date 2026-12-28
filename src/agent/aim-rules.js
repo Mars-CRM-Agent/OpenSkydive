@@ -1,7 +1,7 @@
 // The checks before a tool call of a run the user started (aim.js): refuse(aim, name, args) answers why the call is
 // not made, with the real app to use instead, or null. They hold for calls only a wrong guess makes: an app that is
 // not here, another app than the one the user named, a website nobody asked for, putting an app out of sight, full
-// screen of another app, the command bar resized when the user meant a window.
+// screen of another app (by key or by its button), the command bar resized when the user meant a window.
 import { isGenericBrowser } from "./browser.js";
 import { webTarget } from "./weblink.js";
 import { appsIn, describeApp, nearest, sameApp } from "../apps/resolve.js";
@@ -61,6 +61,29 @@ async function wrongSize(aim, app, keys) {
   return now?.fills === false ? `"放大" is about the window here, not the page in it. Make the window of ${name} fill the screen: press_key ${aim.os === "win32" ? "F11 in a browser, else win+up" : "ctrl+cmd+f"} on app "${aim.tell(app).id}"` : null;
 }
 
+// The buttons of a window's own frame, as the helpers print them: a role on macOS, a name in the display language on
+// Windows. A player's "全屏" button on a page is neither.
+const WINDOW_BUTTON = /^(?:(?:full screen|zoom) button\b|button (?:最大化|放到最大|Maximi[sz]e)(?:,|$))/i, BUTTON_WORDS = /(?:zoom|green|maximi[sz]e) button|最大化|绿色按钮/i, TITLE_PX = 40;
+function onWindowButton(aim, args) {
+  if (!Number.isInteger(args.element)) return BUTTON_WORDS.test(args.description ?? "") || (aim.refused.has("window button") && args.y <= TITLE_PX);
+  const dumps = aim.run.rt?.engine?.x?.dumps, line = String(dumps?.get(args.app) ?? "").split("\n").find((l) => l.trimStart().startsWith(`${args.element} `));
+  return !!line && WINDOW_BUTTON.test(line.trimStart().slice(String(args.element).length + 1));
+}
+
+// "把蓝鲸记账本全屏" with no such app: with the keys refused, the planner clicks the full screen button of another app's
+// window (Mars-Live, 2026-12-27), and again after one refusal. That button is never the one meant. Any other click is
+// refused once: the words may be about something shown inside that app.
+function otherWindow(aim, app, args) {
+  const r = aim.request;
+  if (r?.verb !== "window" || r.browser || sameApp(r.app, app) || mentioned(aim, app)) return null;
+  const button = onWindowButton(aim, args);
+  if (!button && aim.refused.has("click")) return null;
+  aim.refused.add("click"); if (button) aim.refused.add("window button");
+  if (r.app) return `the user asked for the window of ${describeApp(r.app)}, not of ${app.name}. Work on app "${r.app.id}"`;
+  const near = r.ask?.length ? r.ask : r.near ?? [];
+  return `no app here is called "${r.name}", and the window of ${app.name} is not it. ${near.length ? `Ask the user one short question: do they mean ${near.map((a) => a.name).join(" or ")}?` : `Tell the user "${r.name}" was not found`}, and leave this window as it is${button ? "" : `. Only if "${r.name}" is something shown inside ${app.name} now, click again`}`;
+}
+
 export async function refuse(aim, name, args, { known }) {
   const id = args?.app, generic = isGenericBrowser(id), app = id && !generic ? aim.entry(id) : null;
   if (isDismissal(aim.said) && name !== "observe") return "these words only send the command bar away. Do nothing to any app or to the bar: answer with one short word";
@@ -74,6 +97,7 @@ export async function refuse(aim, name, args, { known }) {
   if (name === "open_app" && (args.url || args.search)) return strayWeb(aim, args);
   if ((name === "open_app" && !args.file) || name === "activate_app") return app ? wrongTarget(aim, app) : null;
   if (name === "quit_app" && LEAVE_FULL.test(aim.said) && !asksQuit(aim.said)) return `the user asked to leave full screen, not to quit ${app?.name ?? id}. Take its window out of full screen with press_key ${aim.os === "win32" ? "F11" : "ctrl+cmd+f"} if it still is`;
+  if (name === "click" && app) return otherWindow(aim, app, args);
   if (name !== "press_key" || !app) return null;
   const keys = keysOf(args);
   if (keys.some((k) => isAwayKey(k, aim.os)) && !asksAway(aim.said)) return `the user did not ask to hide or minimize ${app.name}. "退下" or "go away" is said to the command bar only`;

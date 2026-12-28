@@ -11,7 +11,7 @@ use crate::elevated;
 use crate::error::{OpError, OpResult};
 use serde_json::{json, Map, Value};
 use std::time::Duration;
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, ShowWindow, SC_RESTORE, SW_SHOWNOACTIVATE, WM_SYSCOMMAND};
 
@@ -43,8 +43,16 @@ impl Router {
         if !session::interactive() {
             return Err(OpError::Permission("no-desktop".into()));
         }
-        // Never launch the app for these two (no apps::resolve).
+        // Never launch an app for these ops (no apps::resolve).
         match op {
+            "windows" => {
+                let procs: std::collections::HashMap<u32, String> = apps::processes().into_iter().collect();
+                let list: Vec<Value> = geom::on_screen_windows(&procs)
+                    .into_iter()
+                    .map(|(app, title)| json!({ "app": app, "title": title }))
+                    .collect();
+                return ok(json!({ "windows": list }));
+            }
             "pid" => return quit::pid(str_of(req, "app").unwrap_or("")),
             "quit" => {
                 let raw = str_of(req, "app").unwrap_or("");
@@ -168,7 +176,9 @@ impl Router {
     /// An elevated window to look at, not to drive (elevated.rs): its own picture, or the reason there is none.
     fn capture_elevated(&mut self, app: &ResolvedApp, h: HWND) -> Result<Captured, String> {
         let r = geom::frame_rect(h);
-        match elevated::no_picture(&app.image, &geom::title(h), geom::minimized(h), (r.right - r.left, r.bottom - r.top)) {
+        let (left, top, right, bottom) = elevated::inner((r.left, r.top, r.right, r.bottom));
+        let inside = RECT { left, top, right, bottom };
+        match elevated::no_picture(&app.image, &geom::title(h), geom::minimized(h), (r.right - r.left, r.bottom - r.top), geom::displays_under(inside)) {
             Some(why) => Err(why.into()),
             None => capture::capture_window_only(self.gpu(), h).map_err(|e| e.to_string()),
         }
