@@ -36,8 +36,8 @@ export async function checkIntent(runs, text, options = {}) {
       else if (!gate && !options.ptt) gate = gateModels(rt, planner, settings, runs.reach, { any: true }); // no chat model of its own
     } catch (e) { rt.log?.(`agent: intent check has no model: ${e.message}`); }
   }
-  // early.js: a take whose lead was already acted on. Behind the live gate only the lead alone ("打开计算器") skips
-  // the judge; a take saying more is judged, and the judge's "no" stands.
+  // early.js: a take whose lead was already acted on. Only the lead alone ("打开计算器") skips the judge; a take
+  // saying more is judged, and the judge's "no" stands, with or without the live gate ("打开计算器，是我小时候最喜欢做的事").
   const { early, verdict: fast } = runs.early.shortcut(text, options);
   const judged = gate?.length > 0;
   if (fast && !(judged && beyondLead(text, early.said))) { runs.gateAhead?.settle(text); return fast; }
@@ -57,7 +57,7 @@ export async function checkIntent(runs, text, options = {}) {
   const ahead = judged ? await runs.gateAhead?.take(text, before) : (runs.gateAhead?.settle(text), null); // gate-ahead.js
   const first = judged
     ? (ahead?.by === "model" ? { ...ahead, ahead: true } : await judgeLive(gate, text, context, { build: runs.brains.gate ?? gateBrain, log: (s) => rt.log?.(s) }))
-    : await classifyIntent(brain, text, context, options).then((v) => (early ? { ...v, instruction: true } : v));
+    : await classifyIntent(brain, text, context, options);
   // A request only once joined with the held take: judged once more as one sentence (join-check.js).
   const whole = { running, lastAnswer };
   const verdict = early ? first : await confirmJoin(first, { before, text, judge: (t) => (judged
@@ -65,6 +65,8 @@ export async function checkIntent(runs, text, options = {}) {
     : classifyIntent(brain, t, whole, {})) });
   if (verdict.rejoined) rt.log?.("agent intent: the joined take judged whole reads as talk; left out");
   if (!verdict.instruction && verdict.by === "model") runs.heldTake.hold(text);
+  // Its lead was opened from a partial, and the whole take is talk: the app opened for it is closed again.
+  if (!verdict.instruction && early) runs.early.release(early, "the take was left out").catch(() => {});
   const how = verdict.gate?.model ? ` (live gate ${verdict.gate.model}, ${verdict.gate.tries} ${verdict.gate.tries > 1 ? "tries" : "try"}${verdict.ahead ? `, asked ahead ${verdict.gate.ms}ms` : ""})${callTime(verdict.gate.time)}` : "";
   rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${before ? ` (after a held take ${heldMs}ms old)` : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
   const { gate: _g, ahead: _a, ...out } = verdict;

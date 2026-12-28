@@ -5,7 +5,7 @@
 // is open (withContext), and the intent check passes a take whose lead is the action already taken, with no
 // model call. A take that changes its mind ("打开相册，不对，打开备忘录", or a later partial that no longer opens
 // that app) undoes the action: an app this opened is quit again, one that was already running is left alone,
-// and the new target is opened instead. A take discarded or left out undoes it too.
+// and the new target is opened instead. A take discarded, or left out by the intent check, undoes it too.
 // Safety (founder 2026-12-23, after "打开 temu 后台" opened a terminal from the partial "打开terminal"):
 //   - a lead acts only once it has held for STABLE_MS: a partial that a newer one corrects within that time
 //     (term -> terminal -> temu) opens nothing;
@@ -190,6 +190,12 @@ export class EarlyActions {
       await this.rt.run(() => this.rt.engine.plan({ app: a.app, steps: [{ quit: true }], state: "none" }), { reset: false, app: a.app, label: `OpenSkydive early undo ${a.app}` });
       this.rt.log?.(`voice early: quit ${a.app} again (${why})`);
     } catch (e) { this.rt.log?.(`voice early: undo ${a.app} failed: ${e.message}`); }
+  }
+
+  /** The judge left out the take that `action` (from matching) was taken for ("打开计算器，是我小时候最喜欢做的事"
+   *  opened Calculator from its partial): the action is taken back as a dropped take's is. */
+  async release(action, why) {
+    for (const [key, a] of this.takes) if (a === action) return this.undo(key, why);
   }
 
   /** The recent action whose app the words `text` still open, or null; `claim` marks it used by a run. */

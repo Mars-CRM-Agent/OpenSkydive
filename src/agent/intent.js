@@ -34,7 +34,11 @@ what is on the screen, what the agent just did, how long things take, or what co
 for the agent even when it begins with or contains an action word: "保存按钮藏在菜单最底下" and "打印之前先预览一下比较好"
 describe, "Open the file menu and you'll see it" and "Paste it twice and it breaks" explain. A request asks the
 agent to act now and says what to act on; a sentence that tells how something is, usually goes, went or will go
-(a fact, a habit, an opinion, an example, a plan for later) is narration. So is an action word followed by how that action
+(a fact, a habit, an opinion, an example, a plan for later) is narration. An action named as the subject or
+topic of what is said is narration too, even when the sentence opens with it: what follows describes that action (what
+it is or was like, what one sees after it) instead of asking for it or for a next step ("打开浏览器，曾经是我每天的第一件事", "打开设置以后，最上面那一行是账号",
+"opening the terminal is where most beginners get lost"). So is an action put off or turned down ("打开日历这步回头再说",
+"open Mail? no need"). So is an action word followed by how that action
 used to be, how long or hard it is, or what it is like ("订张机票以前要跑好几趟售票处", "booking a flight meant three phone calls back then"), and
 advice to the listeners about what they themselves should do or watch for ("看的时候注意单位", "that warning can be ignored",
 "记得给视频点个赞"): the listener is meant to act, not the agent. A request to the agent names something to do on the
