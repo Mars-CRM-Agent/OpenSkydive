@@ -70,7 +70,8 @@ function scoreRows(dir) {
       tasks: t.tasks.map((x) => ({ text: x.text, whose: x.whose })),
     };
     if (t.set === "barge") r.stopped = stops.some((s) => s >= t.start && s < t.end);
-    if (t.set === "asr") r.cer = cer(t.user, t.takes.filter((x) => x.whose === "user").map((x) => x.text).join(" ") || "");
+    // Probe calls (the exit-command check on a running take) repeat words a later take sends: leave them out of CER.
+    if (t.set === "asr") r.cer = cer(t.user, t.takes.filter((x) => x.whose === "user" && x.verdict?.by !== "probe").map((x) => x.text).join(" ") || "");
     return r;
   });
   return rows;
