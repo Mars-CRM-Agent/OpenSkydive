@@ -4,11 +4,13 @@
 // video and voice session), its own speech, and collapses the bar.
 //   "voice": end this voice session and collapse the bar (the default meaning of every word below);
 //   "app":   quit OpenSkydive, only when the user names it ("退出 OpenSkydive", "quit OpenSkydive").
-// A take matches when the whole take is one of these phrases, or when its last clause is (the microphone heard
-// another voice first, or the user cancelled mid-sentence: "you can tap the end button, stop", "打开计算器，算了").
-// A leading exit word followed by a new request ("Stop, search for Tokyo instead.", "停，改成搜东京") is not an exit:
-// it goes to the agent as a new instruction or steer. A phrase with an object of its own ("退出 Safari", "关闭这个窗口")
-// or inside a longer clause ("怎么退出登录", "退出前先帮我保存", "stop the music") is not an exit either.
+// A take matches when the whole take is one of these phrases, when its last clause is, or when its first clause is
+// and what follows is not a clear new user request (the microphone may hear another app's voice in the same take:
+// "退出。我不能直接替你切换", ChatGPT's voice mode playing aloud). When a leading exit word is followed by a clear
+// new request ("Stop, search for Tokyo instead.", "停，改成搜东京", "退出，先帮我保存"), it is not an exit and goes
+// to the agent as a new instruction or steer; when ambiguous, it defaults to exit. A phrase with an object of its own
+// ("退出 Safari", "关闭这个窗口") or inside a longer clause ("怎么退出登录", "退出前先帮我保存", "stop the music")
+// is not an exit either.
 import { bare } from "./voicecmd.js";
 
 const POLITE_HEAD = /^(?:好了?|好的|行|那|ok|okay|嗯|请你?|你|麻烦你?|帮我|請你?|幫我)+/u;
@@ -61,14 +63,39 @@ export function onlyExit(text) {
   return parts.length > 0 && parts.every((c) => clauseExit(c));
 }
 
+// A clear new request following a leading stop/exit word ("Stop, search for Tokyo instead.", "停，改成搜东京"):
+// positive match only, so another voice ("我不能直接替你切换", "I can't do that") or chitchat ("你好") still exits.
+const CJK_LEAD = /^(?:那|还是|還是|先|直接|其实|其實|另外|不过|不過|但是|但|然后|然後|再|麻烦|麻煩|请你?|請你?|您|你)+/u;
+const CJK_NEW_REQ = /^(?:(?:改成|换成|換成|改一下|改下|改回|改用|改搜|改查|改写|改寫|换一个|換一個|换个|換個|重新|重来|重來|重做)|(?:帮我|幫我|给我|給我|替我).+|(?:把[^\s]{1,8})?(?:搜|搜索|搜尋|查|查询|查詢|找|打开|打開|开启|開啟|启动|啟動|切到|切换|切換|保存|存一下|存盘|存盤|发送|發送|发给|發給|发一条|發一條|写|寫|记|記|点|點|按|输入|輸入|打字|复制|複製|粘贴|粘貼|删除|刪除|删掉|刪掉|关闭|關閉|关掉|關掉|播放|计算|計算|算一下|翻译|翻譯|总结|總結|看看|看一下|看下|读|讀|截屏|截图|截圖|拉大|放大|缩小|縮小|调大|調大|调小|調小|加上|加一个|加一個|设为|設為|设置|設置|改大|改小))/u;
+const EN_LEAD = /^(?:(?:actually|wait|instead|no|please|just|now|first|can you|could you|would you|let s|lets|help me|go ahead and)\s+)+/;
+const EN_NEW_VERB = /^(?:search|look up|find|open|launch|start|switch|change|replace|use|save|send|write|type|click|tap|press|scroll|close|quit|delete|remove|copy|paste|play|pause|check|show|tell|read|summarize|translate|calculate|compute|add|create|make|set|move|go|try|do|run|edit|fix|rename|download|upload|book|order|buy|call|email|message|reply|ask|explain|list|compare|filter|sort|redo|undo)\b/;
+
+/** True when clauses after a leading exit word clearly state a new user request; false (exit) when ambiguous. */
+function isNewRequest(rest) {
+  return rest.some((clause) => {
+    const latin = bare(clause);
+    if (!latin) return false;
+    if (/\binstead$/.test(latin)) return true;
+    const en = latin.replace(EN_LEAD, "").trim();
+    if (EN_NEW_VERB.test(en)) return true;
+    const cjk = latin.replace(/\s+/g, "").replace(CJK_LEAD, "");
+    return CJK_NEW_REQ.test(cjk);
+  });
+}
+
 /**
  * "voice" (end this voice session, collapse the bar), "app" (quit OpenSkydive) or null (not an exit; the take goes
- * on to the intent check). The whole take, else its last clause, must be an exit phrase on its own.
+ * on to the intent check). Matches the whole take, its last clause, or its first clause unless followed by a clear
+ * new user request.
  */
 export function exitCommand(text) {
   const whole = clauseExit(text) ?? (EN_MISHEARD.test(forms(text).latin) ? "voice" : null);
   if (whole) return whole;
   const parts = clauses(text);
   if (parts.length < 2) return null;
-  return clauseExit(parts.at(-1));
+  const tail = clauseExit(parts.at(-1));
+  if (tail) return tail;
+  const head = clauseExit(parts[0]);
+  if (!head) return null;
+  return isNewRequest(parts.slice(1)) ? null : head;
 }
