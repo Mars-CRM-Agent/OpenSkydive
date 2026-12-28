@@ -104,12 +104,13 @@ public static class OsdFrontIn {
   // Text goes in through the clipboard (one Ctrl+V: an input method would take typed letters as
   // pinyin); the clipboard comes back afterwards. The text is kept out of clipboard history.
   // Clipboard managers open the clipboard right after each change (CLIPBRD_E_CANT_OPEN, seen on the
-  // ROG 2026-12-28), so every clipboard call is retried for up to 2 s.
+  // ROG 2026-12-28), so every clipboard call is retried for about 3 s.
   [DllImport("user32.dll")] static extern IntPtr GetOpenClipboardWindow();
   static string Holder() { IntPtr h = GetOpenClipboardWindow(); return h == IntPtr.Zero ? "" : " (held by " + Image(h) + ")"; }
   static void Clip(Action a, string what) {
-    for (int t = 0; ; t++) {
-      try { a(); return; } catch (ExternalException) { if (t >= 40) throw new Exception("clipboard-busy:" + what + Holder()); Thread.Sleep(50); }
+    var sw = Stopwatch.StartNew();
+    while (true) {
+      try { a(); return; } catch (ExternalException) { if (sw.ElapsedMilliseconds >= 3000) throw new Exception("clipboard-busy:" + what + Holder()); Thread.Sleep(50); }
     }
   }
   // "pasted", or "pasted; clipboard not restored" when the text went in but the old clipboard could not be put back.
