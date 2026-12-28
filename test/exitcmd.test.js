@@ -25,11 +25,43 @@ test("an exit with an object of its own, or inside a longer request, is a task",
   }
 });
 
-test("another voice in the same take: the first or last clause alone still exits", () => {
+test("another voice or chitchat in the same take still exits; a clear new request after a leading exit does not", () => {
+  // Restored 12-24 case (another app speaking aloud in the same take) and similar non-request follow-ups.
   assert.equal(exitCommand("退出。我不能直接替你切换。"), "voice");
+  assert.equal(exitCommand("退出。抱歉，我无法完成这个操作。"), "voice");
+  assert.equal(exitCommand("退出，今天天气真不错"), "voice");
+  assert.equal(exitCommand("Stop. I cannot switch that for you."), "voice");
+  assert.equal(exitCommand("Stop. Sorry, I can't do that right now."), "voice");
+  assert.equal(exitCommand("Stop, how are you doing"), "voice");
+  assert.equal(exitCommand("退出，你好"), "voice");
+  assert.equal(exitCommand("stop, 你好"), "voice");
+  // Trailing exit always exits.
   assert.equal(exitCommand("语音聊天里点一下关闭或挂断按钮，退出"), "voice");
   assert.equal(exitCommand("you can tap the end button, stop"), "voice");
+  assert.equal(exitCommand("退出，不用了"), "voice");
+  assert.equal(exitCommand("Stop, never mind."), "voice");
   assert.equal(exitCommand("我说，停一下，然后继续"), null, "a middle clause is not enough");
+  // Leading exit followed by a clear new user request is a task/steer, not an exit.
+  for (const s of [
+    "Stop, search for Tokyo instead.",
+    "STOP. SEARCH FOR TOKYO. Instead.",
+    "Stop, Tokyo instead.",
+    "Never mind, open Safari instead.",
+    "Cancel, check the weather.",
+    "Stop, please save the file first.",
+    "Stop, help me find that email.",
+    "Quit, actually send it to Bob.",
+    "停，改成搜东京",
+    "停，改成搜东京。",
+    "停止，帮我打开计算器",
+    "退出前先帮我保存",
+    "退出，先帮我保存",
+    "算了，换成美式",
+    "不用了，帮我搜一下东京",
+    "停下，把字改大一点",
+  ]) {
+    assert.equal(exitCommand(s), null, s);
+  }
 });
 
 test("the intent pre-check answers an exit without a model, before the echo check", () => {
