@@ -37,6 +37,7 @@ import { VoiceOut } from "./voiceout.js"; import { claimCheck } from "./voicegat
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
 import { refreshCatalog } from "./voiceconf.js";
 import { steerRun, voiceStart } from "./steer.js";
+import { changeJudge } from "../consent/change/index.js";
 import { appRun } from "./direct.js"; import { aimRun } from "./aim.js"; import { AppMemory } from "../apps/memory.js";
 
 const KEEP_EVENTS = 2000;
@@ -60,6 +61,7 @@ export class RunManager {
     this.resident = new Resident(rt, this); // same edit, new amount: no model turn (resident.js)
     this.tasks = new Tasks(this); // runs another app hands over (tasks.js)
     this.reach = new Reach(); // is the local planner's server up? (reach.js)
+    if (rt?.consent && !rt.consent.change) rt.consent.change = changeJudge(rt, this.reach, (m) => rt.log?.(m)); // words heard while a payment is asked (consent/change)
     this.early = new EarlyActions(rt); installDeciderHooks(this); // "open X" started while the user still speaks (early.js); who decides, by talking (decider-hooks.js)
     this.appMemory = new AppMemory(); rt?.apps?.warm(); // which app a spoken name means (aim.js)
     this.gateAhead = new GateAhead(this); // the live gate judges a steady partial before the take ends (gate-ahead.js)

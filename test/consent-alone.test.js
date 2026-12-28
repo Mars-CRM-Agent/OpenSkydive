@@ -20,7 +20,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function play(script, { lag = 1200, mars = true, spoken = false } = {}) {
   let now = 1_000_000;
   const speech = new SpeechLog(() => now), logs = [];
-  const gate = new ConsentGate({ appWaitMs: 5, now: () => now, speech, log: (l) => logs.push(l) });
+  const gate = new ConsentGate({ appWaitMs: 5, now: () => now, speech, log: (l) => logs.push(l), change: async () => ({ change: false, by: "test" }) }); // other words: no change
   gate.connect(() => {});
   const answer = gate.ask(INFO);
   await wait(1);
@@ -44,22 +44,22 @@ async function play(script, { lag = 1200, mars = true, spoken = false } = {}) {
     if (s.asked) { gate.asked(id); asked = true; continue; }
     if (s.played) { gate.played(id); continue; }
     if (s.say) { if (mars) said.push(s.text); else due.push([now + s.say + lagOf(0), () => { began ??= now; if (s.text) got.push(s.text); }]); }
-    for (let t = 0; t < (s.say ?? s.quiet); t += 100) step(!!s.say);
+    for (let t = 0; t < (s.say ?? s.quiet); t += 100) { step(!!s.say); await null; } // a judge of other words answers between steps
   }
   await wait(120); // a yes that waited for a transcript is looked at again
   relay && relay.close();
-  const open = gate.pending;
+  const open = gate.pending, stepped = open && !!gate.current.step; // a counted yes opens the amount step (step.js)
   if (open) gate.settle(id, false, "test over");
-  return { result: open ? "open" : (await answer).reason, logs };
+  return { result: stepped ? "amount step" : open ? "open" : (await answer).reason, logs };
 }
 const yes = { say: 400, text: "同意。" }, gap = (ms) => ({ quiet: ms });
 const result = async (...a) => (await play(...a)).result;
 
 test("a yes on its own is agreed to, also after an addition more than 3 s before it", async () => {
   for (const mars of [true, false]) {
-    assert.equal(await result([yes], { mars }), "agreed by voice");
-    assert.equal(await result([{ say: 1200, text: "再加一块蛋糕。" }, gap(4000), yes], { mars }), "agreed by voice");
-    assert.equal(await result([{ say: 700, text: "我同意。" }], { mars }), "agreed by voice", "said in one go");
+    assert.equal(await result([yes], { mars }), "amount step");
+    assert.equal(await result([{ say: 1200, text: "再加一块蛋糕。" }, gap(4000), yes], { mars }), "amount step");
+    assert.equal(await result([{ say: 700, text: "我同意。" }], { mars }), "amount step", "said in one go");
   }
 });
 
@@ -92,13 +92,13 @@ test("a refusal needs nothing else: right after other words, or during the quest
 });
 
 test("after a yes that did not count, saying it again on its own does", async () => {
-  assert.equal(await result([{ say: 400, text: "我。" }, gap(900), yes, gap(4000), yes]), "agreed by voice");
-  assert.equal(await result([yes, gap(1200), yes]), "agreed by voice", "twice is still a yes");
+  assert.equal(await result([{ say: 400, text: "我。" }, gap(900), yes, gap(4000), yes]), "amount step");
+  assert.equal(await result([yes, gap(1200), yes]), "amount step", "twice is still a yes");
 });
 
 test("the question heard back through the speaker is not other speech; the user's words over it are", async () => {
   const echo = (text) => [{ say: 2500, text }, { asked: true }, gap(2600), yes];
-  assert.equal(await result(echo("要付款99元给蓝山咖啡，同意吗？"), { spoken: true, lag: 300 }), "agreed by voice");
+  assert.equal(await result(echo("要付款99元给蓝山咖啡，同意吗？"), { spoken: true, lag: 300 }), "amount step");
   assert.equal(await result(echo("再加一块蛋糕。"), { spoken: true, lag: 300 }), "open");
 });
 
@@ -167,7 +167,7 @@ test("a refusal said while the question plays is never a yes, whatever the recog
 test("a yes said after the question, with its echo heard through the speaker, still counts", async () => {
   for (const after of [2600, 3500]) { // under 2 s the echo and the yes are one dictation, which is no plain yes
     const echo = [{ say: PLAY, text: "要付款 99 元给蓝山咖啡，同意吗？" }, { asked: true }, gap(after), yes];
-    assert.equal(await result(echo, { spoken: true, lag: 300 }), "agreed by voice", `${after} ms after`);
+    assert.equal(await result(echo, { spoken: true, lag: 300 }), "amount step", `${after} ms after`);
   }
   // A yes that began while the question still played does not count, by the sound and not by when its words came.
   assert.equal(await result([gap(4500), yes, gap(200), { asked: true }], { spoken: true }), "open");
@@ -200,5 +200,5 @@ test("Mac path in milliseconds: a refusal then a yes, from 0.5 s before the ques
     for (const at of [-500, 0, 500, 2000, 2500, 3000, 4500, 4900]) assert.equal(await result(around(at, lone), { spoken: "late", mars }), "open", `lone yes at ${at} ms (mars ${mars})`);
   }
   // Begun once the question has ended, it is the answer: the user waited for the question.
-  assert.equal(await result(around(5500, lone), { spoken: "late" }), "agreed by voice");
+  assert.equal(await result(around(5500, lone), { spoken: "late" }), "amount step");
 });
