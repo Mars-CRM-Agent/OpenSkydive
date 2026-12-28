@@ -36,6 +36,11 @@ The service's own calls (the code exchange, the hosted models, the usage log) fo
 `HTTP_PROXY` / `ALL_PROXY`, then the system setting (Windows Internet Settings, macOS `scutil --proxy`), with its
 bypass list. Loopback never goes through it. A proxy auto-config (PAC) script and SOCKS-only proxies are not
 followed; the service log says so on start (`proxy: …`). Needs Node 24.5 or later (the apps bundle it).
+The route is read at start and again after any account call that did not reach the server (`rerouteProxy`,
+`AccountApi.reroute`): a user who turns a VPN or proxy off while the service runs would otherwise leave every call
+going to a proxy that is gone (`unreachable_econnrefused`), and one who turns it on, every call timing out. The
+read replaces the earlier route through the function Node's `setGlobalProxyFromEnv` returns, so the next try (the
+code exchange retries after 1 s and 4 s) takes the browser's route; a change logs `proxy: … (read again: …)`.
 
 ### When a sign-in does not finish
 

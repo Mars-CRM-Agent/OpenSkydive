@@ -1,10 +1,29 @@
-// The app's side of the payment question (docs/payment-consent.md, src/consent/routes.js): a stream that brings the
-// question and its end, and the answers. Every request carries the consent key, a file in the state folder that only
-// this user can read, so nothing else on the port can answer. While no stream is open the service pays nothing.
+// Shared HTTP/SSE client for payment/action consent (docs/payment-consent.md) and high-risk app
+// authorization prompts + permanent grant management (src/consent/routes.js). Every request carries
+// X-OpenSkydive-Consent-Key from consent-key.json in the state directory so only OpenSkydive can answer.
 import Foundation
+
+struct HighRiskConsent: Equatable {
+    let id: String
+    let runID: String?
+    let appID: String
+    let appName: String
+    let riskKind: String
+    let text: String
+    let detail: String
+    let expiresIn: Int
+}
+
+struct HighRiskGrant: Identifiable, Decodable, Equatable {
+    let id: String
+    let name: String
+    let kind: String
+    let grantedAt: String
+}
 
 enum ConsentEvent {
     case asked(PaymentConsent)
+    case askedHighRisk(HighRiskConsent)
     /// `allowed` false: declined, timed out, stopped, or the app was gone.
     case closed(id: String, allowed: Bool)
 }
@@ -32,15 +51,36 @@ struct ConsentClient {
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        guard let (data, resp) = try? await URLSession.shared.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
-    /// `reason`: "stopped" or "closed" when the answer is no because of those; nil for the Decline capsule.
+    /// Payment/action consent answer: `reason` is "stopped" or "closed" when cancelled.
     func answer(_ id: String, allow: Bool, reason: String? = nil) async {
         var body: [String: Any] = ["consent_id": id, "allow": allow]
         if let reason { body["reason"] = reason }
         await post("ui/consent", body)
+    }
+
+    /// High-risk app consent answer: "once", "always", or "deny".
+    func answer(_ id: String, decision: String, reason: String? = nil) async {
+        var body: [String: Any] = ["consent_id": id, "decision": decision]
+        if let reason { body["reason"] = reason }
+        await post("ui/consent", body)
+    }
+
+    func listGrants() async -> [HighRiskGrant]? {
+        struct Body: Decodable { let grants: [HighRiskGrant] }
+        guard let req = request("ui/consent/grants", timeout: 5),
+              let (data, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? JSONDecoder().decode(Body.self, from: data).grants
+    }
+
+    func revokeGrant(_ appID: String) async -> Bool {
+        guard let json = await post("ui/consent/revoke", ["app_id": appID]) else { return false }
+        return (json["revoked"] as? Bool) ?? false
     }
 
     /// The question in the account's online voice, PCM16 mono; nil when there is none (then the bar stays silent).
@@ -68,13 +108,16 @@ struct ConsentClient {
             let task = Task {
                 while !Task.isCancelled {
                     if let req = request("ui/consent/stream", timeout: 3600),
-                       let (bytes, resp) = try? await URLSession.shared.bytes(for: req), (resp as? HTTPURLResponse)?.statusCode == 200 {
+                       let (bytes, resp) = try? await URLSession.shared.bytes(for: req),
+                       (resp as? HTTPURLResponse)?.statusCode == 200 {
                         do {
                             for try await line in bytes.lines where line.hasPrefix("data:") {
-                                if let e = Self.decode(line.dropFirst(5).trimmingCharacters(in: .whitespaces)) { continuation.yield(e) }
+                                if let e = Self.decode(line.dropFirst(5).trimmingCharacters(in: .whitespaces)) {
+                                    continuation.yield(e)
+                                }
                             }
                         } catch {}
-                        continuation.yield(.closed(id: "", allowed: false)) // the service went away with its question
+                        continuation.yield(.closed(id: "", allowed: false))
                     }
                     try? await Task.sleep(for: .seconds(1))
                 }
@@ -88,9 +131,24 @@ struct ConsentClient {
         guard let o = (try? JSONSerialization.jsonObject(with: Data(payload.utf8))) as? [String: Any],
               let id = o["consent_id"] as? String else { return nil }
         switch o["type"] as? String {
-        case "consent": return .asked(PaymentConsent(id: id, runID: o["run_id"] as? String, text: o["text"] as? String ?? ""))
-        case "consent_closed": return .closed(id: id, allowed: o["allowed"] as? Bool ?? false)
-        default: return nil
+        case "consent":
+            if (o["kind"] as? String) == "high_risk_app" {
+                return .askedHighRisk(HighRiskConsent(
+                    id: id,
+                    runID: o["run_id"] as? String,
+                    appID: (o["app_id"] as? String) ?? "",
+                    appName: (o["app_name"] as? String) ?? "",
+                    riskKind: (o["risk_kind"] as? String) ?? "sensitive",
+                    text: (o["text"] as? String) ?? "",
+                    detail: (o["detail"] as? String) ?? "",
+                    expiresIn: (o["expires_in"] as? Int) ?? 60
+                ))
+            }
+            return .asked(PaymentConsent(id: id, runID: o["run_id"] as? String, text: o["text"] as? String ?? ""))
+        case "consent_closed":
+            return .closed(id: id, allowed: o["allowed"] as? Bool ?? false)
+        default:
+            return nil
         }
     }
 }

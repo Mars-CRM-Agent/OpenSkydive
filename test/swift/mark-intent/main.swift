@@ -37,4 +37,17 @@ for s in fixture["sessions"] as! [[String: Any]] {
     if (s["cleared"] as? Bool) == true, !cleared { failures.append("\(name): not cleared") }
 }
 
+// A shot that answers after its take ended must be faded by the caller: taking says which side it is on.
+do {
+    var session = MarkSession()
+    session.begin()
+    if !session.taking { failures.append("taking: false during a take") }
+    _ = session.end("圈一下这里")
+    if session.taking { failures.append("taking: true after the take ended") }
+    _ = session.heard("这里", words: false)
+    if !session.taking { failures.append("taking: false while the next request is heard") }
+    session.stop()
+    if session.taking { failures.append("taking: true after voice mode ended") }
+}
+
 if failures.isEmpty { print("ok") } else { print(failures.joined(separator: "\n")); exit(1) }

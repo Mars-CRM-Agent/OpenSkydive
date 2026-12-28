@@ -59,8 +59,8 @@ test("pastCap names every call from the one that first passes the cap", () => {
 });
 
 test("the pause text follows the user's language and never shows more than the cap", () => {
-  assert.match(capText({ instruction: "帮我在网页上订机票" }, 100, 104.4), /已用掉 100 点额度，达到单次任务上限 100 点.*不会扣除.*继续/);
-  assert.match(capText({ instruction: "幫我訂機票" }, 100, 80), /單次任務上限 100 點/);
+  assert.match(capText({ instruction: "帮我在网页上订机票" }, 100, 104.4), /已用掉 100 积分，达到单次任务上限 100 积分.*不会扣除.*继续.*最多 100 积分；/);
+  assert.match(capText({ instruction: "幫我訂機票" }, 100, 80), /已用掉 80 點數，達到單次任務上限 100 點數.*最多 100 點數；/);
   assert.match(capText({ instruction: "book a flight" }, 100, 99), /used 99 credits, its limit of 100 credits per task\. Nothing past the limit is charged\. Reply "continue"/);
 });
 
@@ -114,4 +114,24 @@ test("a local planner (no hosted call ids) is never capped", async () => {
   const rt = { run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log() {}, account: account({}) };
   const r = await new AgentRun({ id: "r", instruction: "work", brain, rt, emit() {}, verify: false }).start();
   assert.equal(r.ok, true);
+});
+
+test("Mars-Live: a generation is priced by modality at Live's rates", async () => {
+  const { liveCredits } = await import("../src/agent/realtime.js");
+  // 10,000 text + 2,000 image in, 100 audio out: (7500 + 2000 + 1200) / 1e6 US$ x 300 = 3.21 credits
+  const u = { promptTokenCount: 12000, promptTokensDetails: [{ modality: "TEXT", tokenCount: 10000 }, { modality: "IMAGE", tokenCount: 2000 }], responseTokenCount: 100, responseTokensDetails: [{ modality: "AUDIO", tokenCount: 100 }] };
+  assert.equal(liveCredits(u), 3.21);
+  assert.equal(liveCredits({ promptTokenCount: 1000 }), 0.9, "tokens without details count as audio, as the server prices them");
+  assert.equal(liveCredits({ promptTokenCount: 0, thoughtsTokenCount: 1000, toolUsePromptTokenCount: 1000 }), 1.575, "thinking and tool-use prompt at text rates");
+});
+
+test("Mars-Live: the run pauses before a generation that would pass the cap, in the user's language", async () => {
+  let n = 0;
+  const brain = new ScriptBrain([() => { n++; brain.liveSpend = { spent: n * 30, last: 30 }; return { calls: [tc(`c${n}`, "type_text", { app, text: String(n % 10) })] }; }]);
+  const rt = { run: (fn) => fn(), engine: new Engine(new FakeExecutor(), null, { pollMs: 20 }), log() {}, account: account({}) };
+  const run = new AgentRun({ id: "4f1c2d3e-0000-4000-8000-000000000009", instruction: "用计算器一直算下去", brain, rt, emit() {}, maxTurns: 50, verify: false });
+  const r = await run.start();
+  assert.equal(r.code, "credit_cap");
+  assert.equal(n, 3, "90 spent; a fourth generation like the last would pass 100");
+  assert.match(r.text, /^这个任务已用掉约 90 积分，再做一步就会超过单次任务上限 100 积分，已先暂停。回复“继续”会接着做，再给它最多 100 积分；/);
 });

@@ -584,7 +584,7 @@
   <data name="Onb_BenefitModelTitle" xml:space="preserve"><value>Hosted model ready (Mars-2.0 Flare)</value></data>
   <data name="Onb_BenefitModelBody" xml:space="preserve"><value>Works out of the box across Windows apps without setting up Claude Code, Codex or API keys.</value></data>
   <data name="Onb_BenefitVoiceTitle" xml:space="preserve"><value>Mars Voice included</value></data>
-  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>Real-time Chinese &amp; English speech recognition (0.08 credits/sec only while listening).</value></data>
+  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>Real-time speech recognition, billed only while listening: about 0.012 credits/sec in Chinese and English, about 0.08 in Japanese, Korean and Thai.</value></data>
   <data name="Onb_AccountChecking" xml:space="preserve"><value>Checking account status…</value></data>
   <data name="Onb_AccountSignedIn" xml:space="preserve"><value>Signed in</value></data>
   <data name="Onb_AccountTrialCredits" xml:space="preserve"><value>Free trial: {0} of {1} credits left</value></data>
@@ -615,7 +615,7 @@
   <data name="Onb_Prompt2Sub" xml:space="preserve"><value>Windows Notepad</value></data>
   <data name="Onb_Prompt3" xml:space="preserve"><value>Open Settings and check the current system version</value></data>
   <data name="Onb_Prompt3Sub" xml:space="preserve"><value>Windows Settings</value></data>
-  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice bills 0.08 credits/sec only while listening. Listening stops automatically when you finish or after 12 s of silence.</value></data>
+  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice bills only while listening: about 0.012 credits/sec in Chinese and English, about 0.08 in Japanese, Korean and Thai. Listening stops automatically when you finish or after 12 s of silence.</value></data>
   <data name="Onb_VoiceStartBtn" xml:space="preserve"><value>Click to speak</value></data>
   <data name="Onb_VoiceStopBtn" xml:space="preserve"><value>Stop &amp; send</value></data>
   <data name="Onb_VoiceTryAnotherBtn" xml:space="preserve"><value>Try another voice task</value></data>
@@ -810,6 +810,8 @@
   <data name="Credits_FreeLeft" xml:space="preserve"><value>{0} free credits left</value></data>
   <data name="Voice_ListeningFallback" xml:space="preserve"><value>Mars Voice unavailable · listening with {0} on this PC</value></data>
   <data name="Voice_MarsFallback" xml:space="preserve"><value>Use an on-device model when Mars Voice is unavailable</value></data>
+  <data name="Voice_MarsLocalFirst" xml:space="preserve"><value>Listen on this PC first</value></data>
+  <data name="Voice_MarsLocalFirstDetail" xml:space="preserve"><value>When on, takes run on a downloaded model on this PC and use no credits. In tests with real speech it was more accurate than Mars Voice in English and less accurate on mixed Chinese-English speech. Mars Voice listens when no model is ready, or when the switch above is off.</value></data>
   <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>Offline, out of credits or slow to answer, Mars Voice hands the take to your best downloaded model, which runs on this PC at no cost. If none is downloaded, one downloads by itself: Qwen3-ASR with 16 GB of memory or more, else X-ASR.</value></data>
   <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>Knows your vocabulary</value></data>
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**Most accurate on mixed Chinese and English**, and **uses your vocabulary** for product names; the text appears after each pause; needs about 2 GB of memory</value></data>
@@ -901,5 +903,18 @@
   <data name="Diag_Unreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>The page scrolled, so the writing was cleared. Say it again to redraw it.</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>The window moved, so the writing was cleared. Say it again to redraw it.</value></data>
+
+  <data name="HighRisk_WindowTitle" xml:space="preserve"><value>App Control Request</value></data>
+  <data name="HighRisk_Title" xml:space="preserve"><value>Allow OpenSkydive to control {0}?</value></data>
+  <data name="HighRisk_Body" xml:space="preserve"><value>{0} is a sensitive high-risk app. If you allow this, OpenSkydive can click, type and send shortcuts in {0}. You can revoke permanent access anytime in Settings › Permissions.</value></data>
+  <data name="HighRisk_Deny" xml:space="preserve"><value>Don't Allow</value></data>
+  <data name="HighRisk_AllowOnce" xml:space="preserve"><value>Allow Once</value></data>
+  <data name="HighRisk_AllowAlways" xml:space="preserve"><value>Allow Always</value></data>
+  <data name="HighRisk_Footnote" xml:space="preserve"><value>Allow Once applies to the current task only. Password managers, terminals and iPhone Mirroring are never controlled.</value></data>
+  <data name="HighRisk_SettingsSection" xml:space="preserve"><value>Authorized sensitive apps</value></data>
+  <data name="HighRisk_SettingsEmpty" xml:space="preserve"><value>No sensitive apps are permanently allowed.</value></data>
+  <data name="HighRisk_SettingsLoading" xml:space="preserve"><value>Loading authorized apps…</value></data>
+  <data name="HighRisk_Revoke" xml:space="preserve"><value>Revoke</value></data>
+  <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>Apps you chose "Allow Always" for. Revoking takes effect immediately on the next action. Password managers, terminals and iPhone Mirroring are never controlled.</value></data>
   <data name="Agent_NeedsKey" xml:space="preserve"><value>Needs key</value></data>
 </root>

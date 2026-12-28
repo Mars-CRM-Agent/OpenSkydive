@@ -134,7 +134,7 @@ export async function observeApp(x, { app, screenshot = false, ocr, max_width, f
   const thin = axIsThin(ax);
   let hidden = false;
   const none = (e) => { if (e.code !== "no_picture") throw e; hidden = true; return null; };
-  const shot = x.screenText && (ocr ?? thin) ? await x.screenText(app).catch(none) : null;
+  const shot = x.screenText && (ocr ?? thin) ? await x.screenText(app, { ...(max_width && { maxWidth: max_width }) }).catch(none) : null;
   if (shot) parts.push(formatScreenText(shot, thin ? "this app shows no accessibility content" : "asked for"));
   // WeChat may block every capture of its windows; their titles still name the open chats (the
   // windows act {window} can send to, so only where the foreground route exists).
