@@ -34,7 +34,7 @@ import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE, spokenBase } from "./voiceout.js";
 import { speechConfig, paceNote } from "./voiceconf.js";
 import { CLOCK_NOTE } from "./frame-clock.js";
-import { hanPieces } from "./han-spaces.js";
+import { askFresh, joinSpoken } from "./realtime-turn.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
@@ -74,9 +74,7 @@ export class RealtimeBrain {
   // turn that call ended, and would end the next turn empty.
   receive(v) {
     this.addUsage(v.usageMetadata);
-    const words = v.serverContent?.outputTranscription;
-    if (words?.text) words.text = (this.spoken ??= hanPieces())(words.text);
-    if (v.toolCall || v.serverContent?.turnComplete || v.serverContent?.interrupted) this.spoken = null;
+    joinSpoken(this, v);
     this.onVoice?.(v);
     this.onLive?.(v);
     for (const id of v.toolCallCancellation?.ids ?? []) this.cancelled.add(id);
@@ -150,16 +148,8 @@ export class RealtimeBrain {
   // So does a session that says nothing at all to a tool result: 3 of 1138 answers to a drawing never came, two after
   // the nudge as well, while the slowest of the others took 8.5 s (macOS and Windows, 2026-12-26).
   async turn(args) {
-    const opened = !this.ws;
-    try {
-      const r = await this.ask(args);
-      // A session whose first answer is empty goes on badly: asked again it spoke without a word of text, and the run
-      // ended with "The model gave no answer." (macOS, 2026-12-27). A new session gets the task once more.
-      if (!opened || r.text || r.toolCalls.length || this.video || args.signal?.aborted || this.closed) return r;
-      if (this.ws) this.ws.onmessage = this.ws.onclose = null;
-      this.ws?.close(); this.ws = null;
-      return await this.ask(args);
-    } catch (e) {
+    // An empty first answer gets a new session once (realtime-turn.js).
+    try { return await askFresh(this, args); } catch (e) {
       if (!(e.silent || RESTART_CODES.includes(e.closeCode)) || args.signal?.aborted || this.closed) throw e;
       return this.ask(args);
     }
