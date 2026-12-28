@@ -4,8 +4,8 @@
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::UI::WindowsAndMessaging::{
-    ChildWindowFromPointEx, GetClassNameW, GetGUIThreadInfo, GetWindowRect, GetWindowThreadProcessId,
-    CWP_SKIPDISABLED, CWP_SKIPINVISIBLE, CWP_SKIPTRANSPARENT, GUITHREADINFO,
+    ChildWindowFromPointEx, GetAncestor, GetClassNameW, GetGUIThreadInfo, GetWindowRect, GetWindowThreadProcessId,
+    CWP_SKIPDISABLED, CWP_SKIPINVISIBLE, CWP_SKIPTRANSPARENT, GA_ROOT, GUITHREADINFO,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +76,16 @@ pub fn client(h: HWND, x: i32, y: i32) -> (i32, i32) {
     (p.x, p.y)
 }
 
+fn root(h: HWND) -> HWND {
+    unsafe { GetAncestor(h, GA_ROOT) }
+}
+
+fn pid(h: HWND) -> u32 {
+    let mut p = 0u32;
+    unsafe { GetWindowThreadProcessId(h, Some(&mut p)) };
+    p
+}
+
 fn thread_focus(h: HWND) -> HWND {
     unsafe {
         let tid = GetWindowThreadProcessId(h, None);
@@ -90,9 +100,13 @@ fn thread_focus(h: HWND) -> HWND {
 
 /// The window holding keyboard focus inside the target's own GUI thread, which every thread keeps
 /// even in the background. A UWP frame's focus lives in its CoreWindow's thread (another process).
+/// One thread of an app can own several top-level windows (Word keeps every document on one): when
+/// its focus sits in another of them, or in a popup of the app, the target's own control under its
+/// centre is used, so a bound window behind its sibling gets the keys (two Word documents, 2026-12-28).
 pub fn focus_of(top: HWND) -> HWND {
     let f = thread_focus(top);
-    if !f.0.is_null() && f != top {
+    let elsewhere = !f.0.is_null() && f != top && root(f) != top && pid(f) == pid(top);
+    if !f.0.is_null() && f != top && !elsewhere {
         return f;
     }
     let mut r = RECT::default();
@@ -100,6 +114,9 @@ pub fn focus_of(top: HWND) -> HWND {
         let _ = GetWindowRect(top, &mut r);
     }
     let c = child_at(top, (r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    if elsewhere {
+        return c;
+    }
     let f2 = thread_focus(c);
     if !f2.0.is_null() {
         f2
