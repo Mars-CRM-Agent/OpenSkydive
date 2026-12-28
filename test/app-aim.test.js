@@ -178,7 +178,7 @@ test("a window's own full screen button is never clicked in an app the user did 
   const click = (app, args, id) => use("click", { app, ...args }, id), CR = "com.google.Chrome", at = (r, n) => results(r.llm.requests[n]);
   const dump = "\t0 standard window Blanket\n\t\t2 full screen button Description: full screen button\n\t\t3 button 全屏\n\t\t4 button 最大化, ID: Maximize\n\t\t5 button Maximize";
   const seen = { during: (run) => { run.rt.engine.x.dumps = new Map([[CR, dump]]); } };
-  const MISS = /no app here is called "蓝鲸记账本", and the window of Google Chrome is not it\. Tell the user "蓝鲸记账本" was not found, and leave this window as it is$/gm;
+  const MISS = /no app here is called "蓝鲸记账本", and the window of Google Chrome is not it\. Tell the user "蓝鲸记账本" was not found, and leave this window as it is\. Answer in the language of the user.s sentence$/gm;
   for (const element of [2, 4, 5]) {
     const r = await go([click(CR, { element }, "c1"), click(CR, { element }, "c2"), click(CR, { x: 1203, y: 16 }, "c3"), say("NOT DONE:")], "把蓝鲸记账本全屏", seen);
     assert.equal(at(r, 3).match(MISS)?.length, 3, `element ${element}: ${at(r, 3)}`);
