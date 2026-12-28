@@ -16,6 +16,7 @@ scripts just to migrate them, and none are deleted.
 | `test/desk/pslint.js` | static PowerShell checks (below) |
 | `test/desk/gate.js` | the checks a plan must pass before it may queue |
 | `test/desk/report.js` | step reports through `hostq test` (a missing or failing hostq never stops a test) |
+| `test/desk/steps.sh` | the same step reports for any other desktop script, in two lines (below) |
 | `test/desk/remote.js` | `win-ps`, `win-lock` and copies to and from the test PC |
 | `test/desk/compare.js` | compares a run with an earlier run, take by take, on verdicts |
 | `test/desk/win/lib.ps1` | shared PowerShell: children started and stopped by pid and start time, other windows hidden and restored, front and topmost, stills, GPU screen recording, OCR, memory, waits |
@@ -143,3 +144,26 @@ take is compared with its majority; when it split (at most 3 of 5 one way), eith
 1. Copy the closest suite in `test/desk/suites/`, keep its shape, and write only the test's own steps.
 2. Start every child with `Start-DeskProcess`; return `@{result; note; evidence}` from each step.
 3. Run `node test/desk/run.js <plan> --check` until it reports no problems, then run it.
+
+## Steps for scripts that do not use the runner
+
+Most desktop time on the three test desktops (the Windows PC, the MBP, the Air) goes to one-off scripts a session
+writes for itself: in the 7 days to 2026-12-28 none of them registered a step, so the queue boards could only guess
+("推断共 N 步，进度未知") and no result was ever written back. Such a script needs two lines, not the runner:
+
+```sh
+. "${OSD_REPO:-$HOME/OpenSkydive}/test/desk/steps.sh"
+desk_plan my-suite "open settings" "type the note" "check the reply"
+desk_step 1   # … then desk_step 2, desk_step 3 as each step starts
+desk_result fail "no reply after 60 s"   # optional, for the open step
+desk_done
+```
+
+A step with no `desk_result` ends as `done` (跑完待判); a 0 exit is never a pass. hostq missing, an old hostq or the
+queue database down: the calls do nothing else and return 0 (hostq keeps the report and sends it later).
+
+A script that cannot be edited can be run as `hostq test wrap --suite <name> -- <command>` instead: its output and
+exit code pass through, and the step markers it prints itself (`第 n/N`, `[n/N]` at the start of a line,
+`step n of N`) become its steps, marked 自动识别 on the board. A script that prints none registers nothing, and the board
+keeps saying 进度未知. `win-lock run` and `hostq run` on a desktop lane remind once per session when a run registered
+no steps; they never refuse it. The contract: `crates/hostq/TEST-STEPS.md` in the automation repository.
