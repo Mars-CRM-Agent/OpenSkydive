@@ -2,6 +2,7 @@
 // own values, a number at each turning point with dashed guides to the axes, or round steps on a curve. Everything
 // stays inside the room; labels keep off the line, the guides and each other (plot-kit.js).
 import { textWidth } from "./board.js";
+import { missOf } from "./graph-formula.js";
 import { colour, INK, kit, LINE, number, shown, STRONG } from "./plot-kit.js";
 
 const TURNS = 6; // points of a line up to which each is a turning point with its numbers
@@ -67,7 +68,9 @@ export function drawChart(g, room, { item = 0, size = 16, k = 1, paper = "#FFFFF
   if (o) d.label(["O"], [{ x: cx - gap, y: cy + 1, ax: 1, ay: 0 }, { x: cx + gap, y: cy + 1, ax: 0, ay: 0 }, { x: cx - gap, y: cy - 1, ax: 1, ay: 1 }], axis, { must: false });
   else { d.label([number(X.zero)], [{ x: cx, y: cy + tick, ay: 0 }], axis, { must: false }); d.label([number(Y.zero)], [{ x: cx - tick - gap * 0.6, y: cy, ax: 1 }], axis, { must: false }); }
   g.lines.forEach((l, i) => { if (l.label) d.label([shown(l.label)], beside(curves[i], size), d.paths.find((p) => p.pts === curves[i]).color, { must: false }); });
-  return { paths: d.paths, texts: d.texts };
+  // A curve drawn from its formula is checked against it where it was drawn, mapped back by the scale (graph-formula.js).
+  const miss = g.lines.flatMap((l, i) => (l.formula && missOf(l.formula, curves[i], ([px, py]) => [(px - ox) / ux, (oy - py) / uy], Y.hi - Y.lo) > 0.03 ? [`the curve drawn does not follow ${shown(l.label) || l.formula}`] : []));
+  return { paths: d.paths, texts: d.texts, ...(miss.length && { miss }) };
 }
 
 // A straight line of plain numbers says where it meets the axes: its own two ends, (−0.5, −5) and (4.5, 5), are any two points (macOS, 2026-12-27).

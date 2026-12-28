@@ -31,7 +31,7 @@ import { Budget, pauseRun } from "./budget.js"; import { settleAnswer, steeredOu
 import { observeApp } from "../screentext.js";
 import { laneOf, Runtime } from "../tools.js";
 import { inlineMath } from "../point/mathtext.js";
-import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js";
+import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js"; import { settleCalcAnswer } from "./calc.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
 import { showOpened } from "./front.js"; import { asRun, paymentStop, declinedNote } from "../consent/index.js"; import { closeEarly, installSpeedups } from "./closing.js"; import { REPEAT_NOTE } from "./repeat.js"; import { bindScope } from "../executor/native/bind.js"; import { failureLine } from "./faildiag.js";
 
@@ -88,7 +88,7 @@ export class AgentRun {
 
   // `queue`: a spoken sentence that only adds to the task (steer.js) waits for the next turn instead of aborting this one.
   steer(text, context, queue = false) {
-    this.said.push(text); this.partial = ""; this.context = pointedContext(this.context, context); // a take may bring point shots (mark_screen)
+    this.said.push(text); this.partial = ""; this.context = pointedContext(this.context, context); this.rt?.consent?.edit?.(this.id, text); // a take may bring point shots (mark_screen); words added while its payment is asked change the order (gate.js edit)
     this.inbox.push(withContext(text, context)); this.verifier.steered(); this.emit({ type: "instruction", n: this.said.length, text: String(text).slice(0, 200) });
     if (!queue) { this.emit({ type: "status", state: "planning", message: "steered" }); if (!this.reviewing) this.ctl?.abort(new Error("steered")); } // a queued addition never aborts its step; an answer under check keeps its verdict (settle.js)
   }
@@ -209,7 +209,15 @@ export class AgentRun {
       if (back?.steered || settleAnswer(this, back, r.text, !!own)) continue; // new words: never an end branch below
       if (back?.push) { t.push({ role: "user", content: back.push }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; }
       if (back?.end) return this.finish(false, back.end, "error", "not verified");
-      if (!results.length) { if (r.text) await showOpened(this); const miss = (r.text && await this.aim?.arrive(r.text)) || own; if (settleAnswer(this, null, r.text, !!miss)) continue; return miss ? this.finish(false, miss, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
+      if (!results.length) {
+        if (r.text) await showOpened(this);
+        const miss = (r.text && await this.aim?.arrive(r.text)) || own;
+        if (settleAnswer(this, null, r.text, !!miss)) continue;
+        const calc = miss ? null : settleCalcAnswer(this, r.text);
+        if (calc?.speak) this.onFixVoice?.(calc.text);
+        if (calc) return this.finish(calc.ok, calc.text, calc.ok ? "done" : "error", calc.error);
+        return miss ? this.finish(false, miss, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer.");
+      } // #59; a "NOT DONE:" answer ends unfinished
     }
   }
 

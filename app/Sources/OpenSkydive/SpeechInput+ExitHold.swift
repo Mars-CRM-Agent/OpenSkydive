@@ -11,7 +11,9 @@
 import Foundation
 
 struct ExitHold {
-    static let quiet: TimeInterval = 0
+    /// Brief quiet required after a finalized exit so a leading "Stop," does not fire while the user is still speaking
+    /// a follow-up ("Stop, search for Tokyo instead."). Bare exits already have >= 0.8 s of silence on finalization.
+    static let quiet: TimeInterval = 0.3
     /// The shown text the service judged an exit, or "".
     private(set) var candidate = ""
 

@@ -1,6 +1,6 @@
 // Client for the service's optional account routes (src/account/routes.js, docs/account.md):
 //   GET /account, POST /account/login -> {url}, /account/refresh, /account/logout, /account/hosted {enabled}
-//   GET /account/plans, POST /account/checkout {plan, currency, method?} -> {url}
+//   GET /account/plans, POST /account/checkout {plan, currency, method?} -> {url}, POST /account/funnel {name, props}
 //   GET /account/logs (files to send), POST /account/logs {note} -> {id} (signed out too)
 //   GET /account/diag-id -> {id, kind, install_id} (the menu bar's "Copy Diagnostic ID": MenuDiagnostics.swift)
 //   GET /account/memory, POST /account/memory {enabled}, DELETE /account/memory/<id>
@@ -117,6 +117,10 @@ struct AccountClient {
     }
 
     func plans() async throws -> AccountPlansResult { try await call("GET", "account/plans") }
+    /// One purchase-funnel event (PurchaseFunnel); never waits for a service that is not there.
+    func funnel(_ name: String, _ props: [String: Any]) async throws {
+        let _: Empty = try await call("POST", "account/funnel", ["name": name, "props": props], timeout: 5, patience: 0)
+    }
     /// The log upload, through the service or, while it is down, without it (OfflineLogs, #157).
     func logFiles() async throws -> [AccountFile] {
         do { return (try await call("GET", "account/logs", patience: 2) as Files).files }

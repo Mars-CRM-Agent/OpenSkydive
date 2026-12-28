@@ -3,8 +3,14 @@ using OpenSkydive.Win.Shell;
 namespace OpenSkydive.CommandBar;
 
 /// <summary>One payment step the service holds until the user answers (the <c>consent</c> event): <paramref name="Text"/>
-/// is the sentence shown, the same one that is spoken, in the language of the task.</summary>
-public sealed record PaymentConsent(string Id, string? RunId, string Text);
+/// is the sentence shown, the same one that is spoken, in the language of the task. <paramref name="ButtonsOnly"/>: spoken
+/// answers are off for it (the service could not judge other words, or asked again too often); the bar says to click.
+/// <paramref name="Step"/>: set after a spoken yes, the amount to say or click.</summary>
+public sealed record PaymentConsent(string Id, string? RunId, string Text, bool ButtonsOnly = false, AmountStep? Step = null);
+
+/// <summary>The <c>consent_step</c> event (ConsentStep.swift): the amount as the question said it, whether it can be said
+/// (false: click only), when the step ends (UTC), and why the last words did not confirm it.</summary>
+public sealed record AmountStep(string? Amount, bool Voice, DateTime Until, string? Retry);
 
 /// <summary>
 /// A payment the service holds until the user answers (docs/payment-consent.md), as macOS HUDModel+Consent.swift. The bar
@@ -44,7 +50,19 @@ public sealed partial class HudModel
             ConsentChanged?.Invoke(null);
             _ = AskAsync(held);
         }
+        else if (ev is ConsentEvent.Step s && Consent is { } asked && s.Id == asked.Id)
+        {
+            Consent = asked with { Step = s.Amount };
+            speechBegan = null; // only what is said from now on can be the amount
+            Notify();
+        }
         else if (ev is ConsentEvent.Closed c && Consent is { } open && (c.Id.Length == 0 || c.Id == open.Id)) EndConsent(c.Allowed);
+        else if (ev is ConsentEvent.Notice { Kind: "buttons" } n && Consent is { } shown && n.Id == shown.Id)
+        {
+            // Spoken answers off: the question says to click; in the amount step, the step becomes click only.
+            Consent = shown with { ButtonsOnly = true, Step = shown.Step is { } shownStep ? shownStep with { Voice = false } : null };
+            Notify();
+        }
     }
 
     /// <summary>Speaks the question, then opens the answer. Without a voice nothing is said and nothing else changes.</summary>

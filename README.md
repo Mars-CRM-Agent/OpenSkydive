@@ -172,8 +172,8 @@ returns once, with timings and the final state.
 
 ### Background mode (default)
 
-The agent works in an app behind your windows while you keep typing in yours. OpenSkydive captures
-one app window, not your whole screen. It clicks and types through the accessibility tree and posts
+The agent works in an app behind your windows while you keep typing in yours. For this work OpenSkydive
+captures one app window, not your whole screen. It clicks and types through the accessibility tree and posts
 pointer events to that app only, so your pointer and your front app never move. Every MCP call
 (`observe`, `act`) and every built-in agent run starts in this mode.
 
@@ -184,6 +184,27 @@ forward, launching it if needed, so you can watch every step. The agent never ch
 own: an unrequested switch is refused and the work stays in the background. A new message replans;
 the stop key ends the run. In both modes a cursor companion glides to each step's target with a
 caption, while your real pointer stays where it is.
+
+### When it looks at your whole screen
+
+A picture of a whole screen is taken only by things you start, or when an agent you connected takes one itself:
+
+- **A task or call you give by voice**: one picture of your main screen when the task starts, and another each time a
+  different app comes to the front during it. It is held in memory, goes only to the model that runs the task, and is
+  dropped when the task ends. A local model gets no picture.
+- **Marking on the screen** ("circle the answer"): a picture of the screen being marked each time the model looks at
+  it. It goes only to the model or agent that runs the task, and stays in that conversation for your follow-up
+  questions. The temporary file is deleted right after use.
+- **Point shots** ("mark this", then point): a picture of the screen under your pointer, saved in your [Points
+  folder](docs/point-shots.md) and sent on when you ask. These pictures are painted the same way first. An agent you
+  connected over MCP can also take one itself.
+
+In all three, password manager windows are painted black first; if that cannot be done, no picture is sent. **A
+password manager's panel inside a browser is part of the browser window: it is not recognised and not painted black,
+so close it before you use a voice task or marking.** These pictures are not kept in run records, and with no task
+running, marking off and no agent taking one itself, nothing is captured. Every task, typed or spoken, also starts
+with the names of the running apps and the titles and places of the windows on screen (a password manager without
+its title). Details: [docs/screen-context.md](docs/screen-context.md).
 
 ### Live video (Gemini Live)
 
@@ -242,7 +263,7 @@ Each step is fast as well. The same seven background tasks ran through three too
 | | OpenSkydive | ChatGPT app runtime | agent-desktop (20k+ ★) |
 |---|---|---|---|
 | Runs passed | 35/35 | 34/35 | 35/35 |
-| Fastest of the three (7 tasks) | 6 | 0 | 1 |
+| Fastest of the three (7 tasks) | 7 | 0 | 0 |
 | Pointer moved or front app changed | never | never | never |
 | Extra system event taps while working | 0 | 1 to 6 | 0 |
 | Click on a pixel point | in the background | in the background | headless window-relative click; drag, hover and wheel need `--headed`, which moves the pointer |
@@ -308,7 +329,7 @@ Settings: shortcuts, the model provider and the agents connected to the service.
 | Operating system | Status |
 |---|---|
 | macOS | Available: service, MCP endpoint, native executor, menu-bar app and command bar |
-| Windows 10 (19041+) and 11 | Available: service, MCP endpoint and native executor (`native-win/`, [contract](docs/windows-executor.md)); classic Win32, Explorer and XAML apps in the background; Chromium and Electron apps through CDP when they expose a debugging port, else a brief focus that is handed back; terminals and password managers answer `needs-focus`; desktop app (tray, command bar, settings) with a per-user installer |
+| Windows 10 (19041+) and 11 | Available: service, MCP endpoint and native executor (`native-win/`, [contract](docs/windows-executor.md)); classic Win32, Explorer and XAML apps in the background (a brief focus, handed back, for XAML controls with no background route); Chromium and Electron apps through CDP when they expose a debugging port, else a brief focus that is handed back; terminals and password managers answer `needs-focus`; desktop app (tray, command bar, settings) with a per-user installer |
 | Linux | Planned, behind the same executor interface (`src/executor/`) |
 
 | Agent | Kind | Status |

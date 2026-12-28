@@ -71,6 +71,7 @@ export function spokenAnswer(text, kind = "payment") {
 const WHY = {
   declined: ["你拒绝了这次付款", "你拒絕了這次付款", "you declined this payment"],
   timeout: ["60 秒没有收到回答", "60 秒沒有收到回答", "there was no answer in 60 seconds"],
+  "no amount": ["10 秒内没有说出或点击确认金额", "10 秒內沒有說出或點擊確認金額", "the amount was not confirmed within 10 seconds"],
   stopped: ["任务已停止", "任務已停止", "the task was stopped"],
   closed: ["悬浮条已关闭", "懸浮條已關閉", "the command bar was closed"],
   unavailable: ["OpenSkydive 应用没有打开，无法询问你", "OpenSkydive 應用程式沒有開啟，無法詢問你", "the OpenSkydive app is not open to ask you"],

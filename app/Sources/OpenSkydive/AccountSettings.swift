@@ -76,6 +76,11 @@ struct AccountSettings: View {
         .sheet(isPresented: $showDelete) { AccountDeleteSheet(model: model) }
     }
 
+    private func openPlans() {
+        PurchaseFunnel.plansOpened(model.client, from: .settings)
+        showPlans = true
+    }
+
     @ViewBuilder private var signedOut: some View {
         Section {
             Text("Sign in to use hosted models, send logs to support, and unlock skills and long-term memory that sync across Macs. Signing in is optional: everything else on this Mac keeps working without it.")
@@ -90,7 +95,7 @@ struct AccountSettings: View {
                 .disabled(model.waiting)
                 if model.waiting { Button("Cancel") { model.waiting = false } }
                 Spacer()
-                Button("See plans") { showPlans = true }
+                Button("See plans") { openPlans() }
             }
         } footer: {
             Text("Uses your MarsDataAI account. OpenSkydive keeps only a device token, which signing out revokes.")
@@ -119,7 +124,7 @@ struct AccountSettings: View {
                 LabeledContent("Credits left", value: String(ui: "\(creditCount(max(limit - used, 0))) of \(creditCount(limit))"))
             }
             HStack {
-                Button(model.status.plan == nil || model.status.plan == "trial" ? String(ui: "Choose a plan") : String(ui: "Change plan")) { showPlans = true }
+                Button(model.status.plan == nil || model.status.plan == "trial" ? String(ui: "Choose a plan") : String(ui: "Change plan")) { openPlans() }
                 Button("Refresh") { Task { await model.run { try await model.client.refresh() } } }
                 Spacer()
                 Button("Sign out", role: .destructive) { Task { await model.run { try await model.client.logout() } } }

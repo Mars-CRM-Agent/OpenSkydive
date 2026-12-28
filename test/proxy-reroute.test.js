@@ -68,3 +68,33 @@ test("a proxy turned off after start is refused, then dropped; a proxy turned on
   system = off;
   await read();
 });
+
+// Incident 20261228-1752: the system proxy stayed set and the browser got through, but every call the service sent
+// through that proxy failed (here: the proxy takes each connection and never answers). The route read again names the same proxy, so
+// the next try goes direct; a direct call that fails in turn takes the proxy back.
+test("a proxy that stays set but fails every call is bypassed on the next try", { skip: typeof http.setGlobalProxyFromEnv !== "function" && "this Node has no global proxy" }, async () => {
+  const account = http.createServer((req, res) => { res.writeHead(200, { "content-type": "application/json" }); res.end('{"ok":true}'); });
+  const port = await listen(account);
+  const held = [];
+  const broken = net.createServer((sock) => { broken.carried = (broken.carried ?? 0) + 1; held.push(sock); });
+  after(() => { for (const s of held) s.destroy(); });
+  const proxyPort = await listen(broken);
+  const system = `    ProxyEnable    REG_DWORD    0x1\n    ProxyServer    REG_SZ    127.0.0.1:${proxyPort}\n`;
+  const read = () => rerouteProxy({ env: {}, platform: "win32", exec: async () => system });
+  const api = new AccountApi(`http://[::ffff:127.0.0.1]:${port}`);
+  const why = () => api.call("GET", "/api/openskydive/plans", { timeoutMs: 500 }).then(() => "answered", (e) => e.why ?? e.code);
+
+  await read(); // the route read at start: the broken proxy
+  api.reroute = read;
+  assert.equal(await why(), "TimeoutError", "the call through the broken proxy fails");
+  assert.equal(broken.carried, 1);
+  assert.equal(await why(), "answered", "the setting still names that proxy, so the next try went direct");
+  assert.equal(broken.carried, 1, "the proxy carried nothing more");
+
+  const { changed, line } = await read(); // a direct call failed: the setting is read again
+  assert.equal(changed, true);
+  assert.match(line, new RegExp(`proxy: http://127.0.0.1:${proxyPort} from system`));
+  assert.equal(await why(), "TimeoutError", "back on the proxy");
+  assert.equal(broken.carried, 2);
+  await rerouteProxy({ env: {}, platform: "win32", exec: async () => "    ProxyEnable    REG_DWORD    0x0\n" });
+});

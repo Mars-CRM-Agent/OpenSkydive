@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { asq, exec, osascript } from "./sh.js";
 import { checkNamed } from "../../consent/index.js";
+import { libraryActionCount, refreshActionCount, runViaEvents } from "./shortcuts-library.js";
 
 const APP = "com.apple.shortcuts";
 const SHORTCUTS_RE = /快捷指令|(?<!keyboard\s)\bshortcuts?\b(?!\s+keys?\b)/i;
@@ -116,7 +117,7 @@ async function pressAddButton(run, { x, timeoutMs = 15000 } = {}) {
   return null;
 }
 
-export async function runShortcuts(args = {}, { run = exec, rt } = {}) {
+export async function runShortcuts(args = {}, { run = exec, rt, refresh } = {}) {
   const action = String(args.action ?? "").toLowerCase();
   if (action === "list") {
     const out = await run("shortcuts", ["list"], { timeout: 15000 });
@@ -126,8 +127,7 @@ export async function runShortcuts(args = {}, { run = exec, rt } = {}) {
   if (action === "run") {
     if (!args.name) return { text: "error: name is required for run" };
     await checkNamed(rt?.consent, args.name, APP); // a Shortcut named as a payment waits for the user
-    const out = await run("shortcuts", ["run", args.name], { timeout: 30000 });
-    return { text: out ? `ok: ran "${args.name}": ${out}` : `ok: ran "${args.name}"` };
+    return runViaEvents(args.name, run);
   }
   if (action !== "create") return { text: "error: action must be create, list, or run" };
   if (!args.name) return { text: "error: name is required for create" };
@@ -155,9 +155,15 @@ export async function runShortcuts(args = {}, { run = exec, rt } = {}) {
     // Confirm the shortcut appears in the user's library (handle Replace prompt if duplicate existed).
     await new Promise((ok) => setTimeout(ok, 350));
     await pressAddButton(run, { x, timeoutMs: 1000 }).catch(() => null);
-    const list = await run("shortcuts", ["list"], { timeout: 10000 }).catch(() => "");
-    const found = list.split("\n").some((l) => l.trim() === safeName);
-    return { text: found ? `ok: created shortcut "${safeName}" with ${plist.WFWorkflowActions.length} action(s)` : `ok: imported shortcut "${safeName}" (pressed ${btn})` };
+    // An import stores the actions, but the open Shortcuts window lists "0 actions" until Shortcuts loads
+    // the library again: relaunch it in the background and read the count back. Never report a shortcut
+    // Shortcuts lists as empty as created.
+    const want = plist.WFWorkflowActions.length;
+    if ((await libraryActionCount(safeName, run)) == null) return { text: `error: imported "${safeName}" (pressed ${btn}), but Shortcuts does not list it` };
+    const count = await refreshActionCount(safeName, run, refresh);
+    if (count == null) return { text: `error: imported "${safeName}" (pressed ${btn}), but Shortcuts does not list it` };
+    if (count === 0) return { text: `error: imported "${safeName}", but Shortcuts lists it with 0 actions` };
+    return { text: `ok: created shortcut "${safeName}" with ${count} action(s)${count === want ? "" : ` (expected ${want})`}` };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

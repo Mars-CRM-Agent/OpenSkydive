@@ -14,7 +14,8 @@ import { ScriptBrain } from "./fake-brain.js";
 import { quickVerdict } from "../src/agent/intent-local.js";
 
 const PATH = "/api/openskydive/v1/transcriptions/stream";
-const TALK = "你今天晚上回来吃饭吗", TASK = "在屏幕上画个公式";
+// TASK is a whole request the local rule decides (no Ember call); LOOSE is a real request it cannot, which Ember judges.
+const TALK = "你今天晚上回来吃饭吗", TASK = "在屏幕上画个公式", LOOSE = "这块给我标红一下";
 
 /** A fake account server that answers every take with `text`, as Mars Voice does. */
 async function marsServer(text) {
@@ -85,7 +86,7 @@ function liveRuns() {
   return { runs, judge };
 }
 
-for (const [said, verdict] of [[TALK, false], [TASK, true]]) {
+for (const [said, verdict] of [[TALK, false], [TASK, true], [LOOSE, true]]) {
   test(`switch on: the on-device take "${said}" wakes the gate and gets the same verdict (${verdict})`, async () => {
     const mars = await marsServer("云端不该被用到");
     const voice = localVoice(said);
@@ -123,3 +124,19 @@ for (const [said, verdict] of [[TALK, false], [TASK, true]]) {
     } finally { svc.close(); mars.close(); }
   });
 }
+
+test("a real request the local rule cannot decide is judged by Ember once, on Mars Voice and on device", async () => {
+  assert.equal(quickVerdict(LOOSE), null, "the local rule leaves it to the judge");
+  for (const local of [false, true]) {
+    const mars = await marsServer(local ? "云端不该被用到" : LOOSE);
+    const svc = await service(localVoice(local ? LOOSE : "本机不该被用到"), mars.base);
+    try {
+      const { text } = await take(`${svc.url}?model=mars&fallback=qwen3-asr-0.6b${local ? "&prefer=local" : ""}&locale=zh-CN`);
+      assert.equal(text, LOOSE);
+      const { runs, judge } = liveRuns();
+      assert.equal((await runs.intent(text)).instruction, true);
+      assert.equal(judge.requests.length, 1, "Ember judged it exactly once");
+      assert.equal(runs.active, null, "no run, no live session from the verdict alone");
+    } finally { svc.close(); mars.close(); }
+  }
+});

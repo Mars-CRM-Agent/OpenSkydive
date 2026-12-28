@@ -13,7 +13,9 @@ import { beyondLead } from "./early.js";
 import { gateModels, gateBrain, judgeLive } from "./live-gate.js";
 import { quickVerdict, continues } from "./intent-local.js";
 import { isDirect } from "./direct.js";
+import { directMath } from "./math-direct.js";
 import { appRequest, sizeRequest } from "../apps/words.js";
+import { confirmJoin } from "./join-check.js";
 
 export async function checkIntent(runs, text, options = {}) {
   const { rt } = runs;
@@ -41,6 +43,7 @@ export async function checkIntent(runs, text, options = {}) {
   if (fast && !(judged && beyondLead(text, early.said))) { runs.gateAhead?.settle(text); return fast; }
   // "切到 Orca" and nothing else: the program does it and opens no live session (direct.js), so there is nothing to gate.
   if (judged && isDirect(runs, text)) { runs.gateAhead?.settle(text); rt.log?.("agent intent instruction by an app's name 0ms"); return { instruction: true, reason: "it only names an app to open or show", by: "app" }; }
+  if (judged && directMath(text) != null) { runs.gateAhead?.settle(text); rt.log?.("agent intent instruction by math 0ms"); return { instruction: true, reason: "it asks for an arithmetic calculation", by: "math" }; }
   // "打开飞猪旅行" with no such app here: the judge decides it (direct.js hands it to the planner), not the wording.
   const pending = runs.heldTake.pending(), quick = (pending && continues(text)) || unknownApp(runs, text, judged) ? null : quickVerdict(text, options);
   if (quick) { if (pending) runs.heldTake.take(); runs.gateAhead?.settle(text); rt.log?.("agent intent instruction by local 0ms (a whole request)"); return quick; }
@@ -52,9 +55,15 @@ export async function checkIntent(runs, text, options = {}) {
   const before = runs.heldTake.take();
   const context = { running, lastAnswer, before };
   const ahead = judged ? await runs.gateAhead?.take(text, before) : (runs.gateAhead?.settle(text), null); // gate-ahead.js
-  const verdict = judged
+  const first = judged
     ? (ahead?.by === "model" ? { ...ahead, ahead: true } : await judgeLive(gate, text, context, { build: runs.brains.gate ?? gateBrain, log: (s) => rt.log?.(s) }))
     : await classifyIntent(brain, text, context, options).then((v) => (early ? { ...v, instruction: true } : v));
+  // A request only once joined with the held take: judged once more as one sentence (join-check.js).
+  const whole = { running, lastAnswer };
+  const verdict = early ? first : await confirmJoin(first, { before, text, judge: (t) => (judged
+    ? judgeLive(gate, t, whole, { build: runs.brains.gate ?? gateBrain, log: (s) => rt.log?.(s) })
+    : classifyIntent(brain, t, whole, {})) });
+  if (verdict.rejoined) rt.log?.("agent intent: the joined take judged whole reads as talk; left out");
   if (!verdict.instruction && verdict.by === "model") runs.heldTake.hold(text);
   const how = verdict.gate?.model ? ` (live gate ${verdict.gate.model}, ${verdict.gate.tries} ${verdict.gate.tries > 1 ? "tries" : "try"}${verdict.ahead ? `, asked ahead ${verdict.gate.ms}ms` : ""})${callTime(verdict.gate.time)}` : "";
   rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${before ? ` (after a held take ${heldMs}ms old)` : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
