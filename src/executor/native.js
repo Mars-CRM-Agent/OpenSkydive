@@ -8,7 +8,7 @@ import { canvasClick, clickNote, keyAfterFrontClick } from "./canvas-click.js";
 import { drawFrontWin, raiseWin } from "./pen-win.js";
 import { CdpBridge } from "./cdp.js";
 import { AppNames } from "./native/apps.js";
-import { scaleDown } from "./native/scale.js";
+import { scaleDown, scaleBoxes } from "./native/scale.js";
 import { Quits } from "./native/quits.js";
 import { replaceStale } from "./native/fresh.js";
 import { Bindings, bindScope } from "./native/bind.js";
@@ -132,7 +132,7 @@ export class NativeExecutor {
 
   // One frame plus its on-device OCR (Apple Vision): {png, width, height, window, text: [{text, x, y,
   // width, height, confidence}]} in the frame's pixels, which coordinate input then takes.
-  async screenText(app) { return this.capture(app, true); }
+  async screenText(app, { maxWidth } = {}) { return this.capture(app, true, maxWidth); }
 
   async capture(app, ocr = false, maxWidth, format, quality) {
     const r = await this.op("frame", { app, ...(ocr && { ocr }), ...(maxWidth && { max_width: maxWidth }), ...(format && { format }), ...(quality != null && { quality }) });
@@ -141,6 +141,7 @@ export class NativeExecutor {
     if (maxWidth && r.width > maxWidth) {
       png = await this.scaleDown(png, maxWidth);
       r.height = Math.round((r.height * maxWidth) / r.width);
+      r.text &&= scaleBoxes(r.text, maxWidth / r.width);
       r.width = maxWidth;
     }
     this.blanks.set(app, r.blank === true); // the window showed nothing below its title bar (docs/windows-executor.md)

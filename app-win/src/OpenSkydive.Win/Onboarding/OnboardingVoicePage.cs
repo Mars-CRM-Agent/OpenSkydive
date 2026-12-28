@@ -14,7 +14,7 @@ namespace OpenSkydive.Win.Onboarding;
 /// Onboarding page 4 (index 3): Interactive first voice task.
 /// Teaches the voice key and mic button, offers one reliable Windows example to watch, then the user's own task
 /// in their own app (OnboardingVoicePage.OwnTask.cs), guards against idle
-/// Mars Voice billing (0.08 credits/sec) with a 12 s silence auto-stop, and provides clear fallbacks.
+/// Mars Voice billing (about 0.012 credits/sec for Chinese and English, 0.08 for Japanese, Korean and Thai) with a 12 s silence auto-stop, and provides clear fallbacks.
 /// </summary>
 internal sealed partial class OnboardingVoicePage : IDisposable
 {
@@ -63,7 +63,7 @@ internal sealed partial class OnboardingVoicePage : IDisposable
         _client = new AgentClient(baseUrl);
         _ = _client.OnboardingSeenAsync();
 
-        // 12-second idle guard so Mars Voice (0.08 credits/sec) never runs idle in onboarding.
+        // 12-second idle guard so Mars Voice never runs idle in onboarding.
         _idleGuard = dispatcher.CreateTimer();
         _idleGuard.Interval = TimeSpan.FromSeconds(12);
         _idleGuard.IsRepeating = false;
