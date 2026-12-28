@@ -16,7 +16,9 @@
 import { gateModels, judgeLive, gateBrain, warmGate } from "./live-gate.js";
 import { agentSettings } from "./settings.js";
 import { beyondLead } from "./early.js";
+import { quickCommand } from "./intent-local.js";
 import { isDirect } from "./direct.js";
+import { unknownApp } from "./intent-check.js";
 
 const STEADY_MS = 500;
 const KEEP_MS = 30_000;
@@ -65,9 +67,10 @@ export class GateAhead {
 
   ask(t, words) {
     const runs = this.runs, a = runs.active;
-    if (a && !a.result) return; // a run in progress: its takes are not judged (intent-check.js)
+    if (a && !a.result) return; // a run in progress: its takes are judged when they end, not ahead
     const early = runs.early?.matching?.(words);
     if (early && !beyondLead(words, early.said)) return; // the opened lead alone passes unjudged
+    if (quickCommand(words) && !unknownApp(runs, words, true)) return; // a whole request starts without a judge (intent-local.js)
     if (isDirect(runs, words)) return; // so does an app's name (intent-check.js)
     let models;
     try {

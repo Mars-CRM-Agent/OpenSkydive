@@ -3,8 +3,14 @@
 // the whole call. Each of those was dropped with a warning while the rest was drawn, so a request to mark and explain
 // ended as a line with no words that the run called done (macOS, 2026-12-25). Everything that has one clear meaning is
 // completed here; what has none is a problem, and a call with problems is sent back whole (board-mark.js).
+import { graphFromValues } from "./hand-drawn.js";
 import { flatItems } from "./board-axes.js";
 import { KINDS } from "./board.js";
+import { signs } from "./mathtext.js";
+import { namedBrackets } from "./choice-answer.js";
+import { dataItem, foldSpans } from "./data-items.js";
+import { placesForTimes } from "./time-places.js";
+import { foldAxes, foldPoints, foldSame, foldWays } from "./fold-axes.js";
 import { EXPLAIN } from "./page-mark.js";
 import { givenWords } from "./quoted.js";
 
@@ -12,13 +18,14 @@ const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const pair = (p) => Array.isArray(p) && fin(p[0]) && fin(p[1]);
 const ALIAS = { box: "rect", rectangle: "rect", frame: "rect", square: "rect", ring: "circle", oval: "circle", ellipse: "circle",
   note: "text", label: "text", comment: "text", caption: "text", annotation: "text", underscore: "underline", strokes: "polyline", freehand: "polyline", path: "polyline" };
-export const kindOf = (v) => { const k = typeof v === "string" ? v.trim().toLowerCase() : null; return k ? (KINDS.includes(k) ? k : ALIAS[k] ?? null) : null; };
+export const kindOf = (v) => { const k = typeof v === "string" ? v.trim().toLowerCase().replace(/^([a-z]{3,})\1$/, "$1") : null; /* "arrowarrow" (macOS, 2026-12-27) */ return k ? (KINDS.includes(k) ? k : ALIAS[k] ?? (/^[a-z]+,/.test(k) ? kindOf(k.split(",")[0]) : null)) : null; }; // "circle, green, with" (Windows, 2026-12-26)
 const NUMERIC = ["x", "y", "w", "h", "r", "rx", "ry", "x1", "y1", "x2", "y2", "size", "width", "height", "unit"];
 const ARROW = /箭头|箭頭|\barrow\b/i;
 const HOW_ONLY = /^(?:标注|標註|标记|標記|划线|劃線|下划线|下劃線|方框|箭头|箭頭|mark|underline|highlight|annotation|label|note)$/i; // a label that says how it is marked: "标注" was written beside the line (macOS, 2026-12-26)
 // A line, a box or an arrow was asked for and no words: the call's label is then its name, and "the arrow to the message"
 // was written beside the arrow (macOS, 2026-12-26).
 const markOnly = (said) => /圈|框|划|劃|[画畫].{0,8}[线線]|箭头|箭頭|\b(circle|box|frame|underline|arrow|highlight)\b/i.test(said) && !EXPLAIN.test(said) && !/[写寫字]|标注|標註|\b(write|label|say|add|text|words?)\b/i.test(said);
+const CHOICE = /^\s*(?:[(（][A-H][)）]|[A-H][.．、])/;
 const LONG_LABEL = 14; // letters: a longer label of a shape is a note, laid out as text beside it
 
 /** "12" and "12.5" are numbers; [x, y] given as {x, y} is a pair; {axes: {...}} and {text: {...}} are flat. */
@@ -30,10 +37,12 @@ function plain(raw) {
     if (out[k] == null && (pair(out[alt]) || fin(out[alt]?.x))) { out[k] = out[alt]; delete out[alt]; }
     if (fin(out[k]?.x) && fin(out[k]?.y)) out[k] = [out[k].x, out[k].y];
   }
+  // Words with their place as "from": the names of four forces lay under the question, and the arrows had none (macOS, 2026-12-27).
+  if (out.type === "text" && typeof out.text === "string" && pair(out.from) && !pair(out.to) && !fin(out.x) && !fin(out.y)) { const { from, ...rest } = out; out = { ...rest, x: from[0], y: from[1] }; }
   if (Array.isArray(out.points)) out.points = out.points.map((p) => (fin(p?.x) && fin(p?.y) ? [p.x, p.y] : p));
   // A named spot, {point: [x, y], label} or {type: "point", text: "t = 1 s"}: the words were dropped and dots stood alone (macOS, 2026-12-26).
   const spot = pair(out.point) ? out.point : fin(out.point?.x) && fin(out.point?.y) ? [out.point.x, out.point.y] : null;
-  if (spot && !fin(out.x) && (out.type ?? "point") === "point") { delete out.point; Object.assign(out, { type: "point", x: spot[0], y: spot[1] }); }
+  if (spot && !fin(out.x) && (out.type ?? "point") === "point") { out.label ??= out.text ?? out.point.label ?? out.point.text; delete out.point; Object.assign(out, { type: "point", x: spot[0], y: spot[1] }); }
   if (out.type == null && out.open === true && out.text == null && fin(out.x) && fin(out.y)) out.type = "point";
   if (["point", "arc", "angle"].includes(out.type) && out.label == null && typeof out.text === "string") { out.label = out.text; delete out.text; }
   if (!pair(out.from) && fin(out.x1) && fin(out.y1)) out.from = [out.x1, out.y1];
@@ -46,7 +55,10 @@ function plain(raw) {
 const PLACE = /(?:\\n|\s)*[[(（【][^[\]【】]*?(?:screen|top.?left|position|coord|屏幕|位置|坐标|座標)[^[\]【】\d]*(\d{1,4}(?:\.\d+)?)\s*[,，]\s*(\d{1,4}(?:\.\d+)?)\s*[)）]?\s*[\])）】]\s*$/i;
 // "42 @ x: 181, y: 203" is the same, and stood on the line as it is (macOS, 2026-12-26).
 const AT = /\s*@\s*[(（[]?\s*(?:x\s*[:=]?\s*)?(\d{1,4}(?:\.\d+)?)\s*[,，]\s*(?:y\s*[:=]?\s*)?(\d{1,4}(?:\.\d+)?)\s*[)）\]]?\s*$/i;
-function placed(it) {
+// "B (at q4: blank)" is question 4's answer; the note on where it goes was written as a line of the working (macOS, 2026-12-27).
+const AT_Q = /\s*[(（]\s*(?:at\s+q\s*(\d{1,3})[^)）]*|q\s*(\d{1,3})\s*[:：,，]?\s*(?:the\s+)?(?:blank|bracket|answer|空|括号|括號)[^)）]*)[)）]\s*$/i;
+function placed(raw) {
+  const q = typeof raw.text === "string" ? AT_Q.exec(raw.text) : null, it = q && q.index > 0 ? { ...raw, text: raw.text.slice(0, q.index).trim(), q: raw.q ?? q[1] ?? q[2] } : raw;
   const m = typeof it.text === "string" ? PLACE.exec(it.text) ?? AT.exec(it.text) : null, text = m && it.text.slice(0, m.index).trim();
   return text ? { x: Number(m[1]), y: Number(m[2]), ...it, text } : it;
 }
@@ -61,7 +73,9 @@ function penItems(raw) {
   const all = (strokes.every((p) => pair(spot(p))) ? [strokes] : strokes).map((s) => (Array.isArray(s) ? s : s?.points ?? []).map(spot)).filter((s) => s.length > 1 && s.every(pair));
   if (!all.length) return [raw];
   const named = [raw.type, raw.shape, raw.kind].map(kindOf).find((k) => ["underline", "line", "arrow", "rect"].includes(k));
-  return all.map((points) => ({ ...rest, type: (all.length === 1 && named) || "polyline", points }));
+  // Words given with a drawing of several strokes are its caption: on every stroke they made each an underline of print.
+  const { text, label, ...bare } = rest, said = all.length > 2 ? [text ?? label].filter(Boolean) : [];
+  return [...all.map((points) => ({ ...(said.length ? bare : rest), type: (all.length === 1 && named) || "polyline", points })), ...said.map((t) => ({ ...bare, type: "text", text: t, x, y }))];
 }
 
 /** The kind of an item that names none, by what it gives; null when nothing says. */
@@ -139,6 +153,7 @@ function asBox(items, notes) {
 
 const words = (v) => (typeof v === "string" ? v.trim() : "");
 
+const ADDRESS = /^\s*(?:https?:\/\/)?(?:localhost|[\w-]+(?:\.[\w-]+)+)(?::\d+)?(?:\/\S*)?\s*$/i;
 const straight = (p) => p.length === 2 || (p.length > 2 && p.every((q) => Math.abs(q[1] - p[0][1]) <= 2) && (p.every((q, i) => !i || q[0] > p[i - 1][0]) || p.every((q, i) => !i || q[0] < p[i - 1][0])));
 
 /**
@@ -146,19 +161,30 @@ const straight = (p) => p.length === 2 || (p.length > 2 && p.every((q) => Math.a
  * neither what to draw nor where. Words given as a label of a shape that shows none, or for the whole call, become a
  * text item with beside: the item it belongs to, placed in free space (place-note.js).
  */
-export function tidyItems(args, { said = "" } = {}) {
+export function tidyItems(args, { said = "", again = false } = {}) {
   const problems = [], items = [], notes = [];
-  const list = flatItems(Array.isArray(args?.items) ? args.items : []).flatMap(penItems);
+  const list = placesForTimes(foldSpans(foldWays(foldSame(foldAxes(foldPoints(namedBrackets(flatItems(Array.isArray(args?.items) ? signs(args.items) : [])))))))).flatMap(penItems);
   list.forEach((raw, i) => {
+    // A line under an empty pair of brackets marks nothing: the whole answer went back for it (macOS, 2026-12-27).
+    if (list.length > 1 && /^[\s\u00a0\u3000()（）_]+$/.test(String((raw?.underline ?? raw)?.text ?? "")) && (raw.underline || raw.type === "underline")) return;
+    if (raw === null && list.length > 1) return; // an empty place at the end of the list says nothing
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return problems.push(`item ${i + 1} is not an object`);
+    const data = dataItem(raw, i, { again, said: said ?? "" }); // a graph or a track given as values (data-items.js)
+    if (data) return data.problem ? problems.push(data.problem) : items.push(data.item);
     let it = placed(plain(raw));
+    // {type: "point", from: [x, y], to: the same}: one spot.
+    if (kindOf(it.type) === "point" && it.x == null && pair(it.from) && (!pair(it.to) || (it.to[0] === it.from[0] && it.to[1] === it.from[1]))) { const { from, to, ...rest } = it; it = { ...rest, x: from[0], y: from[1] }; }
+    // {text: the page's address, label: "steps…\n…"}: the working was in the label and the address was written (macOS, 2026-12-27).
+    if ((it.type ?? "text") === "text" && typeof it.label === "string" && /\n|\\n/.test(it.label) && !String(it.text ?? "").includes(it.label)) { const { label, ...rest } = it; it = { ...rest, text: ADDRESS.test(String(it.text ?? "")) || !it.text ? label : `${it.text}\n${label}` }; }
     // A stroke is 12 wide at most: a larger width is the thing's own. {w: 187, h: 68, width: 187} was drawn with a pen of 12, over the words it framed (Windows, 2026-12-26).
     if (it.width > 12 && kindOf(it.type ?? it.shape ?? it.kind) !== "axes") { const { width, ...rest } = it; it = { ...rest, w: fin(it.w) ? it.w : width }; }
     const named = it.type ?? it.shape ?? it.kind, geometry = guess(it);
     const kind = kindOf(named) ?? geometry ?? (it.text == null ? kindOf(args.shape) : null);
-    if (named != null && !kindOf(named) && !geometry && it.text == null) return problems.push(`item ${i + 1}: unknown type "${String(named).slice(0, 20)}" (use ${KINDS.join(", ")})`);
+    if (named != null && !kindOf(named) && !geometry && it.text == null) return problems.push(`item ${i + 1}: unknown type "${String(named).slice(0, 20)}" (use ${KINDS.join(", ")}, graph, track)`);
+    // {label, x, y} beside an arrow is a text there: four of them sent a force diagram back (Mars-Live, 2026-12-27).
+    if (!kind && it.text == null && words(it.label)) { const { label, ...rest } = it; it = { ...rest, text: words(label) }; }
     if (!kind && it.text == null) return problems.push(`item ${i + 1} has no type`);
-    if (kind) it.type = kind;
+    if (kind) it.type = kind; else delete it.type; // {type: "working", text}: the words are what counts, a refusal lost them (macOS, 2026-12-27)
     // A note without words was drawn as nothing and the run said it was written (macOS, 2026-12-26): the words the user gave.
     if (it.type === "text" && !String(it.text ?? "").trim()) {
       const { label, ...rest } = it, text = words(label) || givenWords(said ?? "");
@@ -167,13 +193,18 @@ export function tidyItems(args, { said = "" } = {}) {
     }
     // A curve whose points are all one spot draws nothing: the axes stood alone and the run said the graph was done (macOS, 2026-12-26).
     if (it.type === "polyline" && Array.isArray(it.points) && it.points.length > 1 && it.points.every((p) => pair(p) && p[0] === it.points[0][0] && p[1] === it.points[0][1])) return problems.push(`item ${i + 1} (polyline): all its points are the same spot, give the points of the whole line`);
+    if (it.type === "polyline" && !Array.isArray(it.points) && pair(it.from) && pair(it.to)) it.type = "line"; // a whole graph went back for it (macOS, 2026-12-27)
     // A stroke through two points, or more on one level row in one direction, is a line, and finds its print as one (snap-marks.js).
     if (it.type === "polyline" && it.on !== "axes" && !it.closed && Array.isArray(it.points) && it.points.every(pair) && straight(it.points)) { const { points, closed, ...rest } = it; it = { ...rest, type: "line", from: points[0], to: points.at(-1) }; }
     if (it.type !== "axes") delete it.shape;
     if (it.type === "rect" && it.on !== "axes") it = rect(it);
     if (["line", "arrow", "underline"].includes(it.type) && it.on !== "axes") it = stroke(it, it.type);
+    // {label: "F=10 N", text: "F=1"} on an arrow is its label twice, once cut short (macOS, 2026-12-27).
+    if (["line", "arrow"].includes(it.type) && words(it.text) && words(it.label).startsWith(words(it.text)) && pair(it.from)) { const { text, ...rest } = it; it = rest; }
     if (it.type === "circle" && !fin(it.r) && !fin(it.rx) && fin(it.w) && fin(it.h)) it = { ...it, x: it.x + it.w / 2, y: it.y + it.h / 2, rx: it.w / 2, ry: it.h / 2, boxed: true };
     if (HOW_ONLY.test(words(it.label))) delete it.label;
+    // "B." as a ring's label is the choice it goes round, not a note: a second "B." stood beside the page's (macOS, 2026-12-26).
+    if (it.type === "circle" && it.on !== "axes" && it.text == null && CHOICE.test(words(it.label))) { it.text = words(it.label); delete it.label; }
     const label = words(it.label), silent = ["rect", "circle"].includes(it.type);
     if (label && it.on !== "axes" && (silent || (["line", "arrow", "underline"].includes(it.type) && [...label].length > LONG_LABEL))) {
       notes.push({ type: "text", text: label, ...(it.color && { color: it.color }), beside: items.length });
@@ -187,7 +218,7 @@ export function tidyItems(args, { said = "" } = {}) {
   // call's own it is a title or a report ("marked and explained"), and that was written on the page too (macOS, 2026-12-26).
   const whole = markOnly(said ?? "") ? "" : words(args?.label);
   if (whole && items.length && ![...items.filter((it) => it.type === "text" || it.type == null), ...notes].some((it) => words(it.text))) notes.push({ type: "text", text: whole, beside: Math.max(0, items.findIndex((it) => it.type !== "text")) });
-  return { items: [...items, ...notes], problems };
+  return { items: graphFromValues([...items, ...notes], said ?? ""), problems };
 }
 
 const bare = (v) => String(v ?? "").toLowerCase().replace(/\\[a-z]+|[^\p{L}\p{N}]/gu, "");

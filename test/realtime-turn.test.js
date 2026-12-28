@@ -32,6 +32,19 @@ test("a silent session gets one nudge, and its answer ends the turn", async () =
   assert.equal(b.out.filter((m) => m.clientContent?.turns[0].parts[0].text === NUDGE).length, 1);
 });
 
+test("a new session whose first answer is empty is opened once more with the same task", async () => {
+  const run = async (answers, opts = {}) => {
+    const b = live(() => {}), asked = [];
+    b.ws = null; b.video = !!opts.video;
+    b.connect = async function () { if (this.ws) return; const n = asked.push(0) - 1; this.sent = 0; this.ws = { close() {}, send: () => setImmediate(() => say(b, answers[n])) }; };
+    return { r: await turn(b), sessions: asked.length };
+  };
+  assert.deepEqual([(await run(["", "Done."])).r.text, (await run(["", "Done."])).sessions], ["Done.", 2]);
+  assert.equal((await run(["", "", "late"])).sessions, 2, "once only");
+  assert.equal((await run(["Done."])).sessions, 1);
+  assert.equal((await run(["", "Done."], { video: true })).sessions, 1, "a live video session keeps its frames");
+});
+
 test("a session that stays silent after the nudge fails the turn", async () => {
   const b = live(() => {});
   await assert.rejects(turn(b), /rt: no answer for/);

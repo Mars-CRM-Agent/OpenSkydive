@@ -41,17 +41,17 @@ test("a steady partial is judged once; the final take with the same words reuses
 
 test("different final words are judged again", async () => {
   const { runs, judge, timers } = setup([{ text: '{"instruction": false}' }, { text: '{"instruction": true}' }]);
-  runs.gateAhead.heard("t1", "打开");
+  runs.gateAhead.heard("t1", "这块颜色");
   timers.fire();
-  assert.equal((await runs.intent("打开计算器")).instruction, true);
+  assert.equal((await runs.intent("这块颜色再深一点")).instruction, true);
   assert.equal(judge.requests.length, 2);
 });
 
 test("a failed judgement ahead is not reused; nothing is asked while a run is in progress", async () => {
   const { runs, judge, timers } = setup([{ text: "?" }, { text: "?" }, { text: '{"instruction": true}' }]);
-  runs.gateAhead.heard("t1", "打开备忘录");
+  runs.gateAhead.heard("t1", "这块颜色再深一点");
   timers.fire();
-  assert.equal((await runs.intent("打开备忘录")).instruction, true);
+  assert.equal((await runs.intent("这块颜色再深一点")).instruction, true);
   assert.equal(judge.requests.length, 3, "two failed ahead, one at the end");
   runs.active = { instruction: "x", said: ["x"], result: null };
   runs.gateAhead.heard("t2", "停");
@@ -64,10 +64,10 @@ test("while the voice stream still carries speech a partial waits; it is asked o
   let now = 1000;
   runs.gateAhead.now = () => now;
   runs.gateAhead.loud();
-  runs.gateAhead.heard("t1", "打开");
+  runs.gateAhead.heard("t1", "那个日历");
   now += 500; runs.gateAhead.loud(); timers.fire(); // recognition paused on a first word; the speaker goes on
   assert.equal(judge.requests.length, 0);
-  runs.gateAhead.heard("t1", "打开日历看看明天");
+  runs.gateAhead.heard("t1", "那个日历明天有什么安排");
   now += 800; timers.fire(); // quiet for 800 ms
   assert.equal(judge.requests.length, 1);
 });
@@ -92,4 +92,12 @@ test("a lead an early action opened is not asked ahead: alone it passes unjudged
   runs.gateAhead.heard("t1", "打开计算器，你看他多厉害");
   timers.fire();
   assert.equal(judge.requests.length, 1, "more words than the lead are judged");
+});
+
+test("a whole request is not asked ahead: it starts without a judge", async () => {
+  const { runs, judge, timers } = setup([]);
+  runs.gateAhead.heard("t1", "清空屏幕，再画一个函数");
+  timers.fire();
+  const v = await runs.intent("清空屏幕，再画一个函数。");
+  assert.deepEqual([v.instruction, v.by, judge.requests.length], [true, "local", 0]);
 });

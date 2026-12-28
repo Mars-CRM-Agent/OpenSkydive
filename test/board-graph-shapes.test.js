@@ -26,14 +26,14 @@ test("a curve nested as {polyline: {points}} after its axes item is drawn on tho
 test("axes as two crossing lines with a pixel curve and no formula are sent back to be drawn as axes", () => {
   const items = [{ type: "line", from: [40, 240], to: [280, 240] }, { type: "line", from: [160, 340], to: [160, 140] },
     { type: "polyline", points: Array.from({ length: 9 }, (_, i) => [120 + i * 10, 150 + (i - 4) ** 2 * 8]) }];
-  assert.match(handGraph(items), /one axes item/);
+  assert.match(handGraph(items), /one graph item/);
 });
 
 test("a hand-drawn graph is not drawn at all, so no upside-down curve stays on screen (m35 v2-3)", async () => {
   const { r, board } = await draw([{ type: "line", from: [300, 500], to: [300, 100] }, { type: "line", from: [100, 300], to: [500, 300] },
     { type: "polyline", points: Array.from({ length: 19 }, (_, i) => [140 + i * 20, 556 - (i < 9 ? 66 - 6 * i : 6 * (i - 9)) * i]) },
     { x: 350, y: 120, size: 18, text: "y = x^2" }]);
-  assert.match(r, /^error: nothing was drawn: .*one axes item/);
+  assert.match(r, /^error: nothing was drawn: .*one graph item/);
   assert.equal(board, undefined, "nothing reaches the screen");
 });
 

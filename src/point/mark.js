@@ -31,7 +31,9 @@ export const ITEMS_HELP = "Board items, all drawn at once. Every item: type, col
   "a circle, underline, rect, line or arrow (its tip) on print takes text: the printed words it marks, exactly as on the page (\"exhausted\", \"C\", a sentence); it is drawn on them, so its coordinates may be left out unless the text is printed more than once (always give x and y for a choice letter); " +
   "angle {x, y (vertex), from: [x, y], to: [x, y] (a point on each ray), label?} marks the angle between the rays; arc {x, y (centre), from, to (its ends), label?, major?} draws the smaller arc unless major; " +
   "polygon {points} or {x, y, r, sides, rotate?, labels?: one per vertex, first at the top, counter-clockwise}; " +
-  "rect {x, y, w, h}; a note about a mark is a text item after it, without x and y: it is put in free space beside the mark; point {x, y, open?, label?}; axes {x, y (origin), unit (pixels per 1), xmin, xmax, ymin, ymax, xticks?, yticks?}: " +
+  "rect {x, y, w, h}; graph {xname, xunit?, yname, yunit?, points: [[x, y], ...] (values, not places on the screen) or lines: [{points, label?}, ...], label? (the formula), marks?: [{x, y, label}]} draws a whole graph with its axes, numbers and guides; " +
+  "track {dir: \"down\", \"up\" or \"right\", unit?, name?, stops: [{at: value, label}, ...], spans?: [{from, to, label}]} draws places along a path to scale; graph and track take no coordinates: they and the working (text of several lines) are laid out together in free space; " +
+  "a note about a mark is a text item after it, without x and y: it is put in free space beside the mark; point {x, y, open?, label?}; axes (for geometry on a grid) {x, y (origin), unit (pixels per 1), xmin, xmax, ymin, ymax, xticks?, yticks?}: " +
   "after an axes item, on: \"axes\" puts an item's coordinates (and r) in maths units on those axes.";
 
 export const MARK_PROPERTIES = {
@@ -102,6 +104,8 @@ export function shapeStrokes(shape, x, y, r) {
 export async function markScreen({ args = {}, context = null, emit, points = null, os = platform.name, take, display = displayAt, picture, state, norm = context?.board?.norm ?? false }) {
   const board = await boardCall(args, emit, { os, norm, take, picture, state }); // picture, state: aim.js // take: the screen capture (test seam)
   if (board) return board;
+  // {} where a page is to be solved drew a ring at the pointer and answered "ok" six times; nothing was written (macOS, 2026-12-27).
+  if (!Object.keys(args ?? {}).length && wantsBoard([{ role: "user", content: String(state?.said ?? "") }])) return 'error: nothing was drawn: the call was empty. Call mark_screen with items: the working as one {type: "text", text}, and a figure as one {type: "graph", ...} or {type: "track", ...}.';
   let strokes = cleanStrokes(args.strokes);
   let relative = args.relative === true;
   const shape = SHAPES.includes(args.shape) ? args.shape : strokes.length ? "freehand" : "ring";
