@@ -41,7 +41,7 @@ const KEYS_SEQ = { type: "array", items: { type: "string" }, description: "Optio
 const TO = { type: "string", description: "In a chat app (QQ, Telegram, Slack…), the contact or group a message is for, exactly as the chat shows its name; typing into a message box is refused without it or when another chat is open. Leave it out when typing into a search box." };
 
 /** The system's words in the prompts and tool descriptions: macOS and cmd+ on the Mac, Windows and ctrl+ on Windows. */
-const WINDOW = { type: "string", description: "WeChat on a Mac only: the exact title of a chat's own window (observe lists them), so the keys go to that chat even when WeChat blocks screenshots" };
+const WINDOW = { type: "string", description: "WeChat only: the exact title of a chat's own window (observe lists them), so the keys go to that chat even when WeChat blocks screenshots" };
 
 export function osWords(os = platform.name) {
   return os === "win32"
@@ -61,10 +61,10 @@ export const agentTools = (os = platform.name, w = osWords(os), APP = appParam(o
     "For a pop-up or menu button element, option is the title of the menu item to choose (one call opens the menu and picks it); clicking one without option answers its menu's items. " +
     "double true double-clicks: it opens an item in a list (a file) or adds an item from a library (an action into a shortcut) where a single click only selects it.",
     { app: APP, element: { type: "integer" }, description: { type: "string" }, x: { type: "number" }, y: { type: "number" }, option: { type: "string" }, double: { type: "boolean" } }, ["app"]),
-  fn("type_text", "Type text into the focused field of the app (the field you clicked last). A tab (\\t) in text presses Tab and a newline (\\n) presses Return.", { app: APP, text: { type: "string" }, to: TO, ...(os !== "win32" && { window: WINDOW }) }, ["app", "text"]),
+  fn("type_text", "Type text into the focused field of the app (the field you clicked last). A tab (\\t) in text presses Tab and a newline (\\n) presses Return.", { app: APP, text: { type: "string" }, to: TO, window: WINDOW }, ["app", "text"]),
   fn("fill_password", "Fill the focused password field with the password the user saved for site in the system's password store (Keychain, or Credential Manager on Windows). The password never reaches you. Click the password field first. Never ask the user for a password.",
     { app: APP, site: { type: "string", description: "The address the password is saved under, e.g. github.com" }, account: { type: "string", description: "The user name, when the user saved several for the site" } }, ["app", "site"]),
-  fn("press_key", `Press one key or chord, e.g. Return, Escape, Tab, ${w.keys}, or a sequence via keys.`, { app: APP, key: { type: "string" }, keys: KEYS_SEQ, repeat: REPEAT, ...(os !== "win32" && { window: WINDOW }) }, ["app"]),
+  fn("press_key", `Press one key or chord, e.g. Return, Escape, Tab, ${w.keys}, or a sequence via keys.`, { app: APP, key: { type: "string" }, keys: KEYS_SEQ, repeat: REPEAT, window: WINDOW }, ["app"]),
   fn("scroll", "Scroll an element (index) in a direction by pages.",
     { app: APP, element: { type: "integer" }, direction: { type: "string", enum: ["up", "down", "left", "right"] }, pages: { type: "number" } }, ["app", "element", "direction"]),
   fn("wait_for", "Wait until the app shows text (contains), stops showing text (gone), or a yes/no question about the screen becomes yes (question).",
