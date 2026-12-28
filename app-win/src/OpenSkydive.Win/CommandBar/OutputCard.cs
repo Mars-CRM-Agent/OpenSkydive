@@ -42,11 +42,11 @@ public sealed partial class OutputCard : Grid
     HudModel? shownModel;
     readonly Action onToggleExpand;
     readonly Action onDismiss;
-    readonly Func<bool>? onDragStarted;
+    readonly Func<Point, bool>? onDragStarted;
     readonly Action<bool>? onDragMoved;
     readonly Action? onRequestFocus;
 
-    public OutputCard(Action onToggleExpand, Action onDismiss, Func<bool>? onDragStarted = null, Action? onRequestFocus = null,
+    public OutputCard(Action onToggleExpand, Action onDismiss, Func<Point, bool>? onDragStarted = null, Action? onRequestFocus = null,
         Action? onSignIn = null, Action? onSetup = null, Action<bool>? onDragMoved = null)
     {
         this.onToggleExpand = onToggleExpand;
