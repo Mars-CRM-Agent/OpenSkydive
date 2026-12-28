@@ -4,8 +4,8 @@
 // judges takes with itself (runs.js intent); a streaming one cannot, and before this every take passed unjudged.
 //   - Judge: the account's Mars-1.8 Ember, then Mars-2.0 Flare (signed in); else the user's own chat model
 //     (agent.memoryProvider, or the model they set up); none: the take passes as before (intent.js "no model").
-//   - Only a take that would open a session is judged. While a run is in progress its session is already open:
-//     a correction, an addition or "stop" goes on unjudged and as fast as before.
+//   - A take said while a run is in progress is judged too (founder 2026-12-25: talk to an audience steered a drawing
+//     and stopped it). A short whole request ("停", "清空屏幕，再画一个函数") skips the judge (intent-local.js).
 //   - The judge thinks with reasoning off, temperature 0, and answers only the verdict (no rewrite): one short reply.
 //   - A judge that times out or answers something unreadable is asked once more (the next model, else the same);
 //     a second failure leaves the take out (no session opens). A refusal for the account (signed out, credits used
@@ -33,10 +33,10 @@ const flare = (p) => /\bflare\b/i.test(p.model ?? "");
 
 /**
  * The chat models that judge takes for streaming planner `planner`, best first (at most two), or null when the
- * planner is not a streaming one. [] when it is but no model can judge.
+ * planner is not a streaming one (unless `any`: a chat planner that cannot judge takes itself). [] when none can.
  */
-export function gateModels(rt, planner, settings = {}, reach) {
-  if (!planner?.realtime) return null;
+export function gateModels(rt, planner, settings = {}, reach, { any = false } = {}) {
+  if (!planner?.realtime && !any) return null;
   const providers = rt.cfg.providers ?? [];
   const usable = (p) => !!p && !p.realtime && (reach?.usable?.(p) ?? true);
   const signedIn = !!rt.account?.store?.load?.().token;
@@ -70,11 +70,15 @@ export async function judgeLive(models, text, context, { build = gateBrain, log 
   for (const p of tries) {
     let error = null;
     const judge = build(p);
-    const watched = { turn: (a) => judge.turn(a).catch((e) => { error = e; throw e; }) };
+    let answer = null, first = null;
+    const watched = { turn: (a) => {
+      const t = Date.now(), on = a.onText;
+      return judge.turn({ ...a, onText: (x) => { first ??= Date.now() - t; on?.(x); } }).then((r) => (answer = r), (e) => { error = e; throw e; });
+    } };
     const t1 = Date.now();
     const v = await classifyIntent(watched, text, context, {});
     steps.push(`${p.model ?? p.name} ${Date.now() - t1}ms${v.by === "fallback" ? ` failed (${v.reason})` : ""}`);
-    const gate = { model: p.model ?? p.name, provider: p.name, tries: steps.length, ms: Date.now() - t0, calls: judge.calls ?? [] };
+    const gate = { model: p.model ?? p.name, provider: p.name, tries: steps.length, ms: Date.now() - t0, calls: judge.calls ?? [], time: timing(answer) ?? { first, done: Date.now() - t1, cut: true } };
     if (v.by !== "fallback") return { ...v, gate };
     if (accountRefusal(error)) {
       log?.(`agent live gate: ${steps.join(", then ")}; passed for the account's own message`);
@@ -83,6 +87,13 @@ export async function judgeLive(models, text, context, { build = gateBrain, log 
   }
   log?.(`agent live gate: ${steps.join(", then ")}; left out, no live session opened`);
   return { instruction: false, reason: "the check failed twice", by: "gate", gate: { model: null, tries: steps.length, ms: Date.now() - t0 } };
+}
+
+/** Where a judge call's time went (headers, first token, whole answer, tokens in and out), for the log; never the words. */
+export function timing(r) {
+  if (!r) return null;
+  const u = r.usage ?? {};
+  return { sent: r.sentMs ?? null, first: r.firstTokenMs ?? null, done: r.ms ?? null, in: u.input ?? u.prompt_tokens ?? null, out: u.output ?? u.completion_tokens ?? null };
 }
 
 const WARM_MS = 3000; // Node's fetch keeps an idle connection 4 s
@@ -95,7 +106,6 @@ export function warmGate(runs, { fetch: f = fetch, now = Date.now() } = {}) {
   if (now - (runs.gateWarmed ?? 0) < WARM_MS) return false;
   runs.gateWarmed = now;
   try {
-    if (runs.active && !runs.active.result) return false;
     const settings = agentSettings(runs.rt);
     const [p] = gateModels(runs.rt, runs.provider(undefined, settings), settings, runs.reach) ?? [];
     if (!p?.baseUrl) return false;

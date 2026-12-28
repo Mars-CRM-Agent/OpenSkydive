@@ -80,6 +80,16 @@ function lineOf(by, rows) {
 
 // The printed line an arrow's tip is at. The arrow stands beside its line, so words by the arrow alone were set level with
 // the next line, as if about that one (macOS, 2026-12-26).
+// The words of an arrow that points at a picture start past its tail, away from what it points at: placed by the whole
+// arrow they began at its head and covered the red balloon it pointed to (Windows, 2026-12-28). {x, y, w, h} or null.
+function pastTail(item, paths, items, t, k) {
+  const shaft = items[item]?.type === "arrow" ? paths.find((p) => p.item === item && !p.closed && !p.fill)?.pts : null;
+  if (!shaft || shaft.length < 2) return null;
+  const [a, b] = [shaft[0], shaft.at(-1)], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, [dx, dy] = [(a[0] - b[0]) / d, (a[1] - b[1]) / d];
+  const w = Math.max(...t.lines.map((l) => textWidth(l, t.size))), h = t.lines.length * t.size * LINE, g = 8 * k, cx = a[0] + dx * (g + w / 2), cy = a[1] + dy * (g + h / 2);
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
+}
+
 function pointedAt(item, paths, items, rows, k) {
   const tip = items[item]?.type === "arrow" ? paths.find((p) => p.item === item)?.pts.at(-1) : null;
   if (!tip) return null;
@@ -161,7 +171,7 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     if (!b) continue;
     const apartFrom = t.asked && it.beside == null && gap(b, t.asked) > FAR * k;
     const only = marks.length === 1 && it.note ? marks[0] : null, mark = boxes.find((x) => x.item === it.beside) ?? boxes.find((x) => x.item === only) ?? (it.about ? b : t.asked ?? b);
-    const rows = print ?? [], aimed = pointedAt(mark.item, paths, items, rows, k), line = aimed ?? lineOf(mark, rows), by = aimed ? around(mark, aimed.own[0]) : mark, must = it.free || apartFrom || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t);
+    const rows = print ?? [], aimed = pointedAt(mark.item, paths, items, rows, k), tail = aimed ? null : pastTail(mark.item, paths, items, t, k), line = tail ? { own: [], y0: tail.y, y1: tail.y + tail.h } : aimed ?? lineOf(mark, rows), by = tail ?? (aimed ? around(mark, aimed.own[0]) : mark), must = it.free || apartFrom || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t);
     const others = [...paths.filter((p) => p.item !== t.item).map(strokeBox), ...texts.filter((o) => o !== t && !(items[o.item]?.free && !out.placed.includes(o.item + 1))).map((o) => bounds(textCorners(o))),
       ...(t.off ? [t.off] : []), ...(look.own ?? []).map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
     // Written on free paper, but far past the end of the one marked line (macOS, 2026-12-26), or level with another line and

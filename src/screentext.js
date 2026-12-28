@@ -123,18 +123,18 @@ export async function observeApp(x, { app, screenshot = false, ocr, max_width, f
   try {
     ({ ax, reopened } = await axWithReopen(x, app));
   } catch (e) {
-    // An elevated window on Windows cannot be driven or inspected via UIA (UIPI), but read-only
-    // screen viewing still works via the helper's full-screen capture fallback.
+    // An elevated window on Windows cannot be driven or read through UI Automation (UIPI). The helper may still give a
+    // picture of that window alone (native-win elevated.rs); without one the refusal stands.
     if (!/permission:\s*elevated/i.test(e?.message ?? "") || typeof x.frame !== "function") throw e;
-    elevated = true;
-    ax = `(Read-only view of the main screen for ${app}: answer directly from what you see in the attached screenshot. If the user only asked to look or read, answer normally without saying NOT DONE / 未完成.)`;
+    elevated = e;
+    ax = `(Read-only picture of the window of ${app}, which runs as administrator: answer directly from what you see in the attached screenshot. If the user only asked to look or read, answer normally without saying NOT DONE / 未完成.)`;
   }
   const t1 = Date.now();
   const parts = [reopened ? `${ax}\n(The app was hidden or its window closed: reopened in the background.)` : ax];
   const thin = axIsThin(ax);
   let hidden = false;
   const none = (e) => { if (e.code !== "no_picture") throw e; hidden = true; return null; };
-  const shot = x.screenText && (ocr ?? thin) ? await x.screenText(app).catch(none) : null;
+  const shot = x.screenText && (ocr ?? thin) ? await x.screenText(app, { ...(max_width && { maxWidth: max_width }) }).catch(none) : null;
   if (shot) parts.push(formatScreenText(shot, thin ? "this app shows no accessibility content" : "asked for"));
   // WeChat may block every capture of its windows; their titles still name the open chats (the
   // windows act {window} can send to, so only where the foreground route exists).
@@ -144,7 +144,8 @@ export async function observeApp(x, { app, screenshot = false, ocr, max_width, f
   let png = null;
   if (screenshot || elevated) {
     if (shot) png = shot.png;
-    else if (!hidden) png = (!reopened && preFrame ? await preFrame : null) ?? await x.frame(app, frameOpts).catch(none);
+    else if (!hidden) png = (!reopened && preFrame ? await preFrame : null) ?? await x.frame(app, frameOpts).catch(elevated ? () => null : none);
+    if (elevated && !png) throw elevated;
   }
   if (blocked) parts.push(BLOCKED(app));
   else if (hidden) parts.push(IN_STRIP);

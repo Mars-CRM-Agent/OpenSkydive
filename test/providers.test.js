@@ -1,3 +1,4 @@
+import { once } from "node:events";
 // Relay providers (docs/relay-providers.md): config.json edits keep other keys, keys go to the 0600 key file and
 // never into config.json or results, the MCP actions test before switching, and a restricted token cannot write.
 import { test } from "node:test";
@@ -104,6 +105,7 @@ test("testProvider proves URL, key and model together and never echoes the key",
     const badKey = await testProvider({ name: "t", baseUrl: r.url, model: "gpt-4o", apiKey: "sk-wrong-key-0000000000" });
     assert.equal(badKey.status, 401);
     assert.match(badKey.hint, /key was refused/);
+    assert.equal(badKey.reason, "key");
     assert.ok(!badKey.error.includes("sk-wrong-key-0000000000"));
     const badModel = await testProvider({ name: "t", baseUrl: r.url, model: "gpt-5", apiKey: KEY });
     assert.equal(badModel.ok, false);
@@ -111,6 +113,14 @@ test("testProvider proves URL, key and model together and never echoes the key",
     assert.deepEqual(badModel.models, ["gpt-4o", "other"]);
     const down = await testProvider({ name: "t", baseUrl: "http://127.0.0.1:9/v1", model: "x" });
     assert.match(down.error, /unreachable/);
+    assert.equal(down.models, undefined);
+    const gone = createServer().listen(0, "127.0.0.1");
+    await once(gone, "listening");
+    const { port } = gone.address();
+    await new Promise((done) => gone.close(done));
+    assert.equal((await testProvider({ name: "t", baseUrl: `http://127.0.0.1:${port}/v1`, model: "x" })).reason, "local");
+    const wrongPath = await testProvider({ name: "t", baseUrl: `${r.url}/nope`, model: "gpt-4o", apiKey: KEY, format: "openai" });
+    assert.equal(wrongPath.reason, "endpoint");
   } finally { r.close(); }
 });
 

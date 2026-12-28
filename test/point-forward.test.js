@@ -160,3 +160,14 @@ test("Windows paste: CLIXML errors read as words; the script names variables bef
   const ps = Buffer.from(pasteScript(), "base64").toString("utf16le");
   assert.doesNotMatch(ps, /"[^"]*\$[A-Za-z]+:[^"]*"/); // "$name:" in a string is a drive-qualified variable in PowerShell
 });
+
+test("Windows paste: every clipboard call goes through the retry, and a failed restore is reported", async () => {
+  const { pasteScript } = await import("../src/point/paste-win32.js");
+  const ps = Buffer.from(pasteScript(), "base64").toString("utf16le");
+  const calls = [...ps.matchAll(/\[System\.Windows\.Forms\.Clipboard\]::\w+\(/g)].length;
+  const wrapped = [...ps.matchAll(/Clip \{ \[System\.Windows\.Forms\.Clipboard\]::\w+\(/g)].length;
+  assert.ok(calls >= 8);
+  assert.equal(wrapped, calls);
+  assert.match(ps, /ExternalException/);
+  assert.match(ps, /clipboardRestored = \$restored/);
+});

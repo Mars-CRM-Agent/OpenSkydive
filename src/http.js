@@ -19,7 +19,7 @@ import { platform } from "./platform/index.js";
 import { mcpLine } from "./mcplog.js";
 import { modelStatus, noteClient, isLocal } from "./status.js";
 import { Account } from "./account/index.js";
-import { applyProxy } from "./net/proxy.js";
+import { applyProxy, rerouteProxy } from "./net/proxy.js";
 import { UsageLog } from "./telemetry/usage.js";
 import { deviceInfo } from "./telemetry/device.js";
 import { startTraces, startLifecycle } from "./telemetry/wire.js";
@@ -96,6 +96,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   const proxied = applyProxy().then((line) => rt.log(line));
   // The optional account (docs/account.md) before the runs, so its hosted model is a provider.
   rt.account = new Account({ cfg: rt.cfg, port, log: rt.log });
+  rt.account.api.reroute = () => proxied.then(() => rerouteProxy()).then((r) => { if (r.changed) rt.log(`${r.line} (read again: a call did not reach the server)`); });
   // No local vision model (a fresh install): ground clicks on the account's hosted model instead.
   if (rt.engine?.vision) rt.engine.vision.fallback = () => (isLocal(rt.cfg.provider) ? rt.account.hostedVision() : null);
   rt.cloud = new Cloud(rt.account, { logDir: rt.cfg.logDir, version: VERSION, doctor: () => doctorLines(rt.cfg.executor) });
@@ -129,7 +130,7 @@ export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OP
   if (traces) runs.subscribe((ev) => traces.event(ev));
   rt.lifecycle = startLifecycle(rt, { version: VERSION, check: () => doctorLines(rt.cfg.executor) });
   const voice = new VoiceModels({ dir: process.env.OPENSKYDIVE_VOICE_DIR || join(platform.stateDir(), "voice"), log: (m) => rt.log(m) });
-  const payKey = consentKey(process.env.OPENSKYDIVE_LOG_DIR || undefined); // what the app answers a payment question with
+  const payKey = consentKey(process.env.OPENSKYDIVE_LOG_DIR || undefined); // shared by payment and high-risk consent UI
   const started = new Date().toISOString();
   serviceHost.state(); // read the parent while it lives (#224)
   const seen = {};
