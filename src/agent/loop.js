@@ -29,7 +29,7 @@ import { withConsentScope } from "../consent/gate.js";
 import { record } from "./record.js";
 import { Budget, pauseRun } from "./budget.js"; import { settleAnswer, steeredOut } from "./settle.js";
 import { observeApp } from "../screentext.js";
-import { laneOf } from "../tools.js";
+import { laneOf, Runtime } from "../tools.js";
 import { inlineMath } from "../point/mathtext.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
@@ -72,7 +72,7 @@ export class AgentRun {
     this.onceAllowed = new Set(); // consentable high-risk apps allowed once for this run
     this.shots = new Shots({ norm: brain.convention === "norm1000yx" }); // screenshots as the model sees them, and its pixels mapped back (shots.js)
     // No answer before a look at what changed; a live planner also not before acting in the app it opened (verify.js).
-    this.repeat = this.thread.asked.repeats(instruction); this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said, repeat: this.repeat, early: context?.early }); // early: early-check.js; repeat: the newest earlier run with these words, if it finished and made content (repeat.js)
+    this.repeat = this.thread.asked.repeats(instruction); this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said, repeat: this.repeat, early: context?.early, folder: this.rt instanceof Runtime }); // folder: folder-check.js, on the real computer only; early: early-check.js; repeat: the newest earlier run with these words, if it finished and made content (repeat.js)
   }
 
   // Start once `after` (the previous run on this thread) has settled: the log is touched by one
@@ -86,11 +86,11 @@ export class AgentRun {
     return this.done;
   }
 
-  steer(text, context) {
+  // `queue`: a spoken sentence that only adds to the task (steer.js) waits for the next turn instead of aborting this one.
+  steer(text, context, queue = false) {
     this.said.push(text); this.partial = ""; this.context = pointedContext(this.context, context); // a take may bring point shots (mark_screen)
-    this.inbox.push(withContext(text, context));
-    this.verifier.steered(); this.emit({ type: "status", state: "planning", message: "steered" }); this.emit({ type: "instruction", n: this.said.length, text: String(text).slice(0, 200) });
-    if (!this.reviewing) this.ctl?.abort(new Error("steered")); // an answer under check keeps its verdict (settle.js)
+    this.inbox.push(withContext(text, context)); this.verifier.steered(); this.emit({ type: "instruction", n: this.said.length, text: String(text).slice(0, 200) });
+    if (!queue) { this.emit({ type: "status", state: "planning", message: "steered" }); if (!this.reviewing) this.ctl?.abort(new Error("steered")); } // a queued addition never aborts its step; an answer under check keeps its verdict (settle.js)
   }
 
   stop() { this.stopped = true; this.ctl?.abort(new Error("stopped")); }
@@ -193,7 +193,7 @@ export class AgentRun {
       this.emit({ type: "turn", n: turn, ms: r?.ms ?? null, first_token_ms: r?.firstTokenMs ?? null, sent_ms: r?.sentMs ?? null, bytes: r?.usage?.bytes ?? null, input: r?.usage?.input ?? null, tool_calls: results.map((x) => x.call.function.name), interrupted: signal.aborted });
       if (results.length) record(t, r?.text ?? "", results, this.seen, this.id);
       if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log) || this.fallback?.take(err, this)) continue; throw err; }
-      if (signal.aborted || goOn(this, t, r, results)) continue; // an answer the output limit cut off goes on (#135)
+      if (signal.aborted || (this.inbox.length && !results.length) || goOn(this, t, r, results)) continue; // an answer cut off goes on (#135); a steer queued before the answer is taken up
       budget.settle(results); this.verifier.note(results);
       const unpaid = paymentStop(results); if (unpaid) { this.code = "payment"; return this.finish(false, unpaid, "error", declinedNote(results)); } const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)
       const closed = await closeEarly(this, results); if (closed) return closed; // after every stop check: a verified last step ends the run without a closing call

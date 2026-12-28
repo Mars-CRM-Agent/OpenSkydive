@@ -9,6 +9,47 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.65](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.65) - 2026-12-28
+
+### Fixed
+
+- Windows: moving the command bar no longer leaves a stale copy of the desktop inside its glass. The bar now follows the pointer from the moment you press, shows an even frosted blur while you drag it and returns to liquid glass when you let go.
+- Windows: pressing on the result card no longer makes it jump or closes the bar too early.
+- Reading text on screen now respects the requested width limit, so large screens are read faster and more reliably.
+
+### Improved
+
+- Voice tasks run in front of you: the app a step needs comes to the front, and a step is checked before it acts. Asking for "the browser" opens your real browser.
+- You can add a follow-up by voice while a task runs without starting it over; a task in another app stays in the background while you speak.
+- Mars Voice sends what you said as soon as you stop talking, so replies start sooner.
+- Payment confirmations tell your own answer apart from the question being read back more precisely.
+
+## [v0.1.64](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.64) - 2026-12-27
+
+### New
+
+- Before OpenSkydive types or clicks in a high-risk app such as Codex, it asks you first. Choose Allow Once, Allow Always or Don't Allow; a permanent permission can be revoked in Settings. Terminals and password managers stay off limits. (macOS and Windows)
+- Say "exit" (or "退出") to end voice, the current task and the command bar at once, on macOS and Windows, with the online or on-device voice model.
+- Windows: a first install lets you choose the install folder, and later updates keep that folder.
+
+### Improved
+
+- Voice payment confirmation is stricter: only a yes said on its own counts.
+- Improved how administrator windows are captured.
+- Stop, Esc, collapsing the bar and the voice key now reliably end both voice and the running task; a Stop between steps no longer lets the run continue.
+- When the hosted model is off, the command bar says so instead of "No agent is connected".
+- Settings > Model: a failed connection test is explained in the app's language, and the raw error can be selected and copied on Windows too.
+- OpenSkydive no longer clicks a window's own full screen button in an app you did not name.
+- Windows: the agent knows which windows are on screen from the first step, and drawing is much faster.
+- Windows: Codex installed from the Microsoft Store is recognized correctly.
+
+### Fixed
+
+- A task started right after the app opens no longer mistakes the previous task's end for its own.
+- Windows: the app starts quickly again when an old account file cannot be read.
+- Windows: uninstalling also removes files left by an interrupted setup.
+- Questions that only ask about the screen or a window are recognized more broadly.
+
 ## [v0.1.63](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.63) - 2026-12-27
 
 ### Fixed

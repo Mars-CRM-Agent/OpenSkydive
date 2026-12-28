@@ -48,7 +48,7 @@ sealed class BackdropLuma : IDisposable
             pixels = small.GetPixelBytes();
         }
         var grey = Brightest(pixels);
-        queue.TryEnqueue(() => { if (!disposed) GlassLegibility.Backdrop(hwnd, grey, jump); });
+        queue.TryEnqueue(() => { if (disposed) return; using (PressTiming.Span("ui: legibility")) GlassLegibility.Backdrop(hwnd, grey, jump); });
     }
 
     /// <summary>The brightest pixel of a BGRA buffer, as the sRGB grey level with the same luminance.</summary>

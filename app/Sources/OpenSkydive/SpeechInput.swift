@@ -43,6 +43,7 @@ final class SpeechInput {
     private var segment = ""
     /// When the recognizer last reported new words: a pause is measured from here, not from a finalization.
     private var lastWords = Date()
+    private var serverEnded: Date? // Mars Voice's own speech end (VoicePause.serverHang)
     private var cutSent = false
     private var lastChange = Date()
     private var lastActivity = Date()
@@ -77,10 +78,9 @@ final class SpeechInput {
         exitHold.reset()
         silentWatch.reset(enabled: false)
         keepsOpen = false
-        segment = ""
+        segment = ""; serverEnded = nil
         cutSent = false
-        lastChange = Date()
-        lastActivity = Date()
+        lastChange = Date(); lastActivity = Date()
         lastAudio = nil
         generation += 1
         let take = generation
@@ -125,8 +125,10 @@ final class SpeechInput {
             case .mars(let port, let locale):
                 recognizer = LocalASR(model: MarsVoice.engine, port: port, label: String(ui: "Mars Voice"),
                                       query: ["locale": locale.identifier(.bcp47), "phrases": vocabulary.joined(separator: ","),
-                                              "fallback": AppSettings.shared.voiceFallback ? "auto" : "off"],
+                                              "fallback": AppSettings.shared.voiceFallback ? "auto" : "off",
+                                              "prefer": AppSettings.shared.voiceFallback && AppSettings.shared.voiceLocalFirst ? "local" : "cloud"],
                                       onPartial: partial, onUtterance: utterance, onFinished: finished, onError: failed)
+                (recognizer as? LocalASR)?.onEndpoint = onMain { $0.serverEnded = Date().addingTimeInterval(-VoicePause.serverHang) }
                 joinsSegments = continuous
                 endpointed = true
             case .live(let port, let pushToTalk, let context, let onEvent):
@@ -200,7 +202,7 @@ final class SpeechInput {
     private func heard(partial: String, onPartial: (String) -> Void) {
         if !partial.isEmpty { silentWatch.noteWords() }
         // A partial emptied after a finalization is no new word: the pause still counts from the last one.
-        if partial != segment, !partial.isEmpty { lastWords = Date() }
+        if partial != segment, !partial.isEmpty { lastWords = Date(); serverEnded = nil }
         segment = partial
         let display = streamingUtterances ? partial : Self.join(committed + (partial.isEmpty ? [] : [partial]))
         guard display != latest else { return }
@@ -231,7 +233,7 @@ final class SpeechInput {
     /// Delivers the joined segments as one utterance (joinsSegments) and starts the next one.
     private func flushSegments(onPartial: (String) -> Void, onUtterance: (String) -> Void) {
         let text = heardSoFar
-        committed = []; segment = ""; latest = ""; exitHold.reset()
+        committed = []; segment = ""; latest = ""; serverEnded = nil; exitHold.reset()
         cutSent = false
         onPartial("")
         if !text.isEmpty { onUtterance(text) }
@@ -265,7 +267,7 @@ final class SpeechInput {
                     }
                     // Sound that goes on without new words for long (music, a noisy room) does not hold it forever.
                     let heard = self.sound.known ? Date().timeIntervalSince(self.sound.last) : quiet
-                    let silent = quiet > self.basePause + 6 ? quiet : heard
+                    let silent = self.serverEnded.map { Date().timeIntervalSince($0) } ?? (quiet > self.basePause + 6 ? quiet : heard)
                     if self.segment.isEmpty || self.segment == Self.speaking, self.exitHold.due(shown: self.latest, quiet: silent) {
                         Self.logExitSend(self.latest, quiet: silent)
                         self.flush()

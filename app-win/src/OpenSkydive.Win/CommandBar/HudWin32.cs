@@ -99,6 +99,7 @@ internal static class HudWin32
     [DllImport("user32.dll")] public static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(nint hWnd);
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT lpPoint);
+    [DllImport("user32.dll")] public static extern bool ClientToScreen(nint hWnd, ref POINT lpPoint);
     [DllImport("user32.dll")] public static extern nint MonitorFromPoint(POINT pt, uint dwFlags);
     [DllImport("user32.dll")] public static extern bool GetMonitorInfo(nint hMonitor, ref MONITORINFO lpmi);
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(nint hWnd);

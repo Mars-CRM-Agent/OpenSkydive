@@ -12,6 +12,7 @@ namespace OpenSkydive.CommandBar;
 public sealed partial class OutputCard
 {
     Point? dragOrigin;
+    Point pressInWindow;
     bool dragged, following;
 
     void WatchDrag()
@@ -28,6 +29,8 @@ public sealed partial class OutputCard
     {
         if (!e.GetCurrentPoint(cardHost).Properties.IsLeftButtonPressed) return;
         dragOrigin = e.GetCurrentPoint(cardHost).Position;
+        // In window content DIPs, so a liquid-glass drag (GlassDrag) moves the window from the press itself.
+        pressInWindow = e.GetCurrentPoint(null).Position;
         dragged = false;
     }
 
@@ -44,7 +47,7 @@ public sealed partial class OutputCard
         if (Math.Abs(cur.X - start.X) < 5 && Math.Abs(cur.Y - start.Y) < 5) return;
         dragOrigin = null;
         dragged = true;
-        following = onDragStarted();
+        following = onDragStarted(pressInWindow);
         if (!following) return;
         // Without the capture the moves still arrive through the button that holds the pointer.
         cardHost.CapturePointer(e.Pointer);

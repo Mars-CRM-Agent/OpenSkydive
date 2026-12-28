@@ -65,8 +65,9 @@ tag. Your real system mouse pointer never moves during background actions.
    desktop app running so it can subscribe to `/events` and draw the cursor overlay.
 4. **No model or deciding agent configured:** in the command bar, configure a model under Settings →
    Model or attach a decider (`openskydive claude` / `openskydive antigravity`).
-5. **Target app is restricted:** browsers, password managers and terminals are blocked from control
-   by default for safety.
+5. **Target app is restricted:** password managers and terminals are never controlled. Browsers work from the
+   command bar by default; a connected agent needs "Let connected agents control browsers" turned on once in
+   Settings › Browsers.
 
 ## Multi-agent access and MCP clients
 <!-- keywords: mcp,多代理,多客户端,多客戶端,接入,连接,連接,客户端,客戶端,队列,佇列,通道,claude,deepseek,workbuddy,doubao,豆包,grok,opencode,omp,openclaw,hermes,cindy,antigravity,client,queue,lane,multi-agent -->

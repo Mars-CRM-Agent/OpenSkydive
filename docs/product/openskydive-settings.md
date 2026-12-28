@@ -1,6 +1,6 @@
 # OpenSkydive settings, permissions and troubleshooting
 
-<!-- updatedAt: 2026-12-25 -->
+<!-- updatedAt: 2026-12-28 -->
 
 ## Permissions and onboarding (macOS)
 <!-- keywords: 权限,權限,辅助功能,輔助使用,录屏,錄影,屏幕录制,螢幕錄製,麦克风,麥克風,引导,引導,拖拽,拖曳,无法操作,無法操作,开了权限,開了權限,permission,accessibility,screen recording,microphone,onboarding,grant -->
@@ -105,7 +105,10 @@ key to keep working for free, or top up. Settings → Account shows the plan, cr
 - **Safety defaults:**
   - The local service listens only on `127.0.0.1:18790` and refuses browser `Origin` requests.
   - `OPENSKYDIVE_TOKEN` optionally requires a bearer token.
-  - Browsers, password managers and terminals are never approved for automated control by default.
+  - Browsers: command-bar tasks can operate them by default. Connected agents (WorkBuddy, Claude Code, any MCP
+    client) need "Let connected agents control browsers" turned on once in Settings › Browsers; opening a page with
+    a URL or search needs no grant.
+  - Password managers and terminals are never controlled.
 
 ## Troubleshooting and `openskydive doctor`
 <!-- keywords: 排查,故障,报错,報錯,错误,錯誤,不能用,没反应,沒反應,不工作,诊断,診斷,doctor,troubleshoot,error,not working,fix,support,客服 -->
@@ -116,8 +119,8 @@ When something does not work as expected:
 2. **Cursor not visible:** remember the virtual cursor only appears during active `act` steps (not
    while idle) and fades after ~3.5 s. Quit and reopen OpenSkydive after granting permissions, make
    sure the desktop app is running when using MCP, and confirm a model or decider is configured.
-3. **App did not respond:** check whether the target app is a restricted category (browser, terminal,
-   password manager) or requires foreground mode (e.g. WeChat on macOS, or Chromium/Electron on
+3. **App did not respond:** a password manager or terminal is never controlled; a browser driven by a connected
+   agent needs "Let connected agents control browsers" in Settings › Browsers; some apps need foreground mode (e.g. WeChat on macOS, or Chromium/Electron on
    Windows).
 4. **Contact support:** open Help / Support in the app or visit `https://openskydive.bot` and click
    the support chat button, or email `support@openskydive.bot`. Share your OS version, how you
