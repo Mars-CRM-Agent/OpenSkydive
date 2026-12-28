@@ -18,25 +18,25 @@ Machine-readable: [`bench/results/scoreboard.json`](../bench/results/scoreboard.
 | | OpenSkydive | ChatGPT app runtime | agent-desktop |
 |---|---|---|---|
 | Runs passed | 35/35 | 34/35 | 35/35 |
-| Fastest on (of 7 tasks) | 6 | 0 | 1 |
+| Fastest on (of 7 tasks) | 7 | 0 | 0 |
 | Runs where software moved the pointer | 0 | 0 | 0 |
 | Runs where the task's app came to the front | 0 | 0 | 0 |
 | Most extra system event taps while working | 0 | 6 | 0 |
-| Runs that left a process behind | 1 | 0 | 0 |
-| Tool version | 0.1.64 | 26.1218.51550 | agent-desktop 1.4.1 |
-| Measured | 2026-12-28, 5 reps, repo 44ed1f8db5dc | 2026-12-28, 5 reps, repo 44ed1f8db5dc | 2026-12-28, 5 reps, repo 44ed1f8db5dc |
+| Runs that left a process behind | 0 | 0 | 0 |
+| Tool version | 0.1.67 | 26.1218.102019 | agent-desktop 1.4.1 |
+| Measured | 2026-12-28, 5 reps, repo 87cb6ad53092 | 2026-12-28, 5 reps, repo 87cb6ad53092 | 2026-12-28, 5 reps, repo 87cb6ad53092 |
 
 | Task (median ms, passed/runs) | OpenSkydive | ChatGPT app runtime | agent-desktop |
 |---|---|---|---|
-| calculator-keys | **326 (5/5)** | 691 (5/5) | 1625 (5/5) |
-| calculator-ax-clicks | **165 (5/5)** | 1081 (5/5) | 545 (5/5) |
-| textedit-unicode | **87 (5/5)** | 6599 (5/5) | 186 (5/5) |
-| settings-read-pane | **172 (5/5)** | 909 (5/5) | 241 (5/5) |
-| preview-zoom | **234 (5/5)** | 1075 (5/5) | 460 (5/5) |
-| stocks-catalyst-click | **561 (5/5)** | 1161 (5/5) | 2867 (5/5) |
-| finder-scroll-list | 675 (5/5) | 3980 (4/5) | **654 (5/5)** |
+| calculator-keys | **306 (5/5)** | 518 (5/5) | 1190 (5/5) |
+| calculator-ax-clicks | **147 (5/5)** | 715 (5/5) | 2334 (5/5) |
+| textedit-unicode | **87 (5/5)** | 13540 (5/5) | 204 (5/5) |
+| settings-read-pane | **142 (5/5)** | 681 (5/5) | 300 (5/5) |
+| preview-zoom | **225 (5/5)** | 819 (5/5) | 1028 (5/5) |
+| stocks-catalyst-click | **399 (5/5)** | 737 (5/5) | 1007 (5/5) |
+| finder-scroll-list | **465 (5/5)** | 3351 (4/5) | 732 (5/5) |
 
-Machine: Mac17,15, Apple M5 Ultra, 30 cores, 96 GB, macOS 27.2.1, Node v25.9.0.
+Machine: Mac16,5, Apple M4 Max, 16 cores, 128 GB, macOS 27.2.1, Node v25.2.1.
 <!-- scoreboard:end -->
 
 Notes on the 2026-12-28 (UTC) run: one run failed and none was skipped. The ChatGPT app runtime failed its first
