@@ -11,6 +11,7 @@ import { acceptWebSocket, connectWebSocket } from "../src/voice/ws.js";
 import { voiceUpgrade } from "../src/voice/routes.js";
 import { RunManager } from "../src/agent/runs.js";
 import { ScriptBrain } from "./fake-brain.js";
+import { quickVerdict } from "../src/agent/intent-local.js";
 
 const PATH = "/api/openskydive/v1/transcriptions/stream";
 const TALK = "你今天晚上回来吃饭吗", TASK = "在屏幕上画个公式";
@@ -99,7 +100,8 @@ for (const [said, verdict] of [[TALK, false], [TASK, true]]) {
       const { runs, judge } = liveRuns();
       const v = await runs.intent(text);
       assert.equal(v.instruction, verdict);
-      assert.equal(judge.requests.length, 1, "Ember judged the on-device text");
+      // A short take that is a whole request starts by the local rule (intent-local.js); anything else Ember judges.
+      assert.equal(judge.requests.length, quickVerdict(text) ? 0 : 1, "Ember judged the on-device text unless the local rule did");
       assert.equal(runs.active, null, "no run, no live session from the verdict alone");
     } finally { svc.close(); mars.close(); }
   });
@@ -117,7 +119,7 @@ for (const [said, verdict] of [[TALK, false], [TASK, true]]) {
       assert.ok(svc.heard.includes("speech") && svc.heard.includes("words"), `the gate is woken by speech and by words: ${svc.heard}`);
       const { runs, judge } = liveRuns();
       assert.equal((await runs.intent(text)).instruction, verdict);
-      assert.equal(judge.requests.length, 1);
+      assert.equal(judge.requests.length, quickVerdict(text) ? 0 : 1);
     } finally { svc.close(); mars.close(); }
   });
 }
