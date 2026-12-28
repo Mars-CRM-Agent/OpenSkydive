@@ -38,7 +38,7 @@ import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } f
 import { refreshCatalog } from "./voiceconf.js";
 import { steerRun, voiceStart } from "./steer.js";
 import { changeJudge } from "../consent/change/index.js";
-import { appRun } from "./direct.js"; import { aimRun } from "./aim.js"; import { AppMemory } from "../apps/memory.js";
+import { appRun } from "./direct.js"; import { mathRun } from "./math-direct.js"; import { aimRun } from "./aim.js"; import { AppMemory } from "../apps/memory.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -156,7 +156,7 @@ export class RunManager {
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
     context = this.early.into(instruction, context);
     const switched = clearRun(this, instruction) ?? (provider ? null : switchRun(this, instruction)); // "擦掉" also after a finished run (steer)
-    const direct = switched || shortcutOnly ? null : appRun(this, instruction, { context, thread, speak }); // "切到 Orca" and nothing else (direct.js)
+    const direct = switched || shortcutOnly ? null : (appRun(this, instruction, { context, thread, speak }) ?? mathRun(this, instruction, { context, thread, speak })); // direct.js / math-direct.js
     if (switched || direct) return switched ?? direct;
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;
