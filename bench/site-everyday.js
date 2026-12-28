@@ -166,14 +166,14 @@ function media(clips, d, upload) {
 }
 
 // Replace the block between two marker lines, or put it before `before` the first time.
-function block(file, start, end, body, before) {
+export function block(file, start, end, body, before) {
   const src = readFileSync(file, "utf8"), i = src.indexOf(start), j = src.indexOf(end);
   const text = `${start}\n${body}\n${end}`;
   const out = i >= 0 && j > i ? src.slice(0, i) + text + src.slice(j + end.length) : src.replace(before, `${text}\n${before}`);
   writeFileSync(file, out);
 }
 
-function sitemap(d) {
+export function sitemap(d) {
   const alt = (id) => ["en", "zh-CN", "zh-TW"].map((l) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${page(l === "en" ? "" : `${l}/`, id)}"/>`).join("\n")
     + `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${page("", id)}"/>`;
   return [null, ...d.scenarios.map((s) => s.id)].flatMap((id) => ["", "zh-CN/", "zh-TW/"].map((dir) => `  <url>
@@ -182,7 +182,7 @@ ${alt(id)}
   </url>`)).join("\n");
 }
 
-function llms(d) {
+export function llms(d) {
   const top = `- [10 everyday Mac tasks on video: OpenSkydive vs Skydive vs Freefall](${d.page}): ${d.summary} One page per task with the instruction, the readback, each tool's result and the side-by-side video. Machine-readable: [everyday.json](${d.json}) (one row per take: tool, version, model, input mode, scenario, instruction, readback criterion, pass, seconds, reason, video URL, page URL, round, recorded_at) and [everyday.md](${d.markdown}).`;
   const rows = d.scenarios.map((s) => `  - [${s.title}](${s.page_url}): ${s.results.map((r) => `${d.tools.find((t) => t.id === r.tool).name} ${r.not_applicable ? `N/A since v${r.not_applicable.since} (recorded ${r.pass ? "PASS" : "FAIL"} ${r.seconds} s)` : `${r.pass ? "PASS" : "FAIL"} ${r.seconds} s`}`).join(", ")}`);
   return [top, ...rows].join("\n");

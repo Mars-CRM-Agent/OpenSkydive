@@ -25,86 +25,94 @@
 <!-- everyday:start (bench/readme-gifs.js; do not edit by hand) -->
 ## 十个日常 Mac 任务横测
 
-[openskydive.bot 上的日常任务横测](https://openskydive.bot/zh-CN/benchmarks-everyday.html?utm_source=github&utm_medium=readme)：十个人们常拿来展示电脑操作 agent 的任务，交给三个工具：OpenSkydive、Skydive（OpenAI ChatGPT App 里的电脑操作）和 Freefall。每个工具收到同一句指令并录屏：Skydive 和 Freefall 各录一次，OpenSkydive 最新一轮每项录多次、展示中位数那次；是否通过由独立程序读回 App 的状态判断，工具自己说完成不算（上限 180 秒）。下面所有数字都来自 [everyday.json](https://openskydive.bot/benchmarks/everyday.json)。
+[openskydive.bot 上的日常任务横测](https://openskydive.bot/zh-CN/benchmarks-everyday.html?utm_source=github&utm_medium=readme)：十个人们常拿来展示电脑操作 agent 的任务，交给三个工具：OpenSkydive、Skydive（OpenAI ChatGPT App 里的电脑操作）和 Freefall。每个工具收到同一句指令并录屏；是否通过由独立程序读回 App 的状态、并对照录像判断，工具自己说完成不算（上限 180 秒）。每条结果都写明版本和录制日期，所有数字都来自 [everyday.json](https://openskydive.bot/benchmarks/everyday.json)。
 
-**OpenSkydive** 通过 10/10（通过任务的中位用时 5.3 秒） · **Skydive（ChatGPT App）** 通过 9/10（通过任务的中位用时 10.2 秒） · **Freefall** 通过 4/10（通过任务的中位用时 14.7 秒）
+**OpenSkydive** v0.1.59：通过 7/10（2026-12-26） · **Skydive（ChatGPT App）** v26.1222.1002638：通过 9/10（2026-12-25） · **Freefall** v0.3.0：通过 1/10（2026-12-26）
+
+下面有 3 张动图（修改 Keynote 图表、在 QuickTime 里找到红色那一帧、新建一个快捷指令）仍是旧录像：OpenSkydive 构建 352feb01（视频里标为 v0.1.38）在 2026-12-22 通过；v0.1.59 在 2026-12-26 重录没有通过，正在修。旧口径（不再计入）：OpenSkydive 10/10（2026-12-22 – 2026-12-23） · Skydive（ChatGPT App） 9/10（2026-12-17） · Freefall 4/10（2026-12-17 – 2026-12-23）。
 
 | # | 任务 | OpenSkydive | Skydive（ChatGPT App） | Freefall |
 |---|---|---|---|---|
-| 1 | [打开深色模式](https://openskydive.bot/zh-CN/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 2 秒 ±4 | ✅ 10.0 秒 | ✅ 4.9 秒 |
-| 2 | [在 Chrome 里玩 2048](https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ✅ 9.8 秒 | ✅ 31.4 秒 |
-| 3 | [用文本编辑写一个 HTML 页面](https://openskydive.bot/zh-CN/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ✅ 30.4 秒 | ❌ 180.0 秒 |
-| 4 | [用 Pages 写一封信](https://openskydive.bot/zh-CN/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 3.8 秒 | ✅ 10.2 秒 | ✅ 7.0 秒 |
-| 5 | [修改 Keynote 图表](https://openskydive.bot/zh-CN/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme) | ✅ 4 秒 ±2 | ✅ 9.9 秒 | ❌ 180.8 秒 |
-| 6 | [在 QuickTime 里找到红色那一帧](https://openskydive.bot/zh-CN/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme) | ✅ 7.6 秒 | ✅ 42.2 秒 | ❌ 180.2 秒 |
-| 7 | [新建一个快捷指令](https://openskydive.bot/zh-CN/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme) | ✅ 2.5 秒 | ✅ 22.5 秒 | ❌ 180.2 秒 |
-| 8 | [重命名五张照片](https://openskydive.bot/zh-CN/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 | ❌ 180.2 秒 | ✅ 22.3 秒 |
-| 9 | [把 PDF 表格复制到 Numbers](https://openskydive.bot/zh-CN/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme) | ✅ 6.4 秒 | ✅ 9.9 秒 | ❌ 180.3 秒 |
-| 10 | [添加提醒事项](https://openskydive.bot/zh-CN/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme) | ✅ 3 秒 ±5 | ✅ 10 秒 ±5 | ❌ 180.0 秒 |
+| 1 | [打开深色模式](https://openskydive.bot/zh-CN/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme) | ✅ 4.7 秒 · v0.1.59 · 2026-12-26 | ✅ 10.5 秒 · v26.1222.1002638 · 2026-12-25 | ✅ 34.3 秒 · v0.3.0 · 2026-12-26 |
+| 2 | [在 Chrome 里玩 2048](https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme) | ✅ 8.3 秒 · v0.1.59 · 2026-12-26 | ✅ 12.5 秒 · v26.1222.1002638 · 2026-12-25 | ❌ 180.4 秒 · v0.3.0 · 2026-12-26 |
+| 3 | [用文本编辑写一个 HTML 页面](https://openskydive.bot/zh-CN/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme) | ✅ 6.3 秒 · v0.1.59 · 2026-12-26 | ✅ 36 秒 ±2 · v26.1222.1002638 · 2026-12-25 | ❌ 180.4 秒 · v0.3.0 · 2026-12-26 |
+| 4 | [用 Pages 写一封信](https://openskydive.bot/zh-CN/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme) | ✅ 4.4 秒 · v0.1.59 · 2026-12-26 | ✅ 15.0 秒 · v26.1222.1002638 · 2026-12-25 | ❌ 181.7 秒 · v0.3.0 · 2026-12-26 |
+| 5 | [修改 Keynote 图表](https://openskydive.bot/zh-CN/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme) ⚠️ 旧录像 | ❌ 6.3 秒 · v0.1.59 · 2026-12-26 | ✅ 19 秒 ±2 · v26.1222.1002638 · 2026-12-25 | ❌ 180.2 秒 · v0.3.0 · 2026-12-26 |
+| 6 | [在 QuickTime 里找到红色那一帧](https://openskydive.bot/zh-CN/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme) ⚠️ 旧录像 | ❌ 4.4 秒 · v0.1.59 · 2026-12-26 | ✅ 24.1 秒 · v26.1222.1002638 · 2026-12-25 | ❌ 180.5 秒 · v0.3.0 · 2026-12-26 |
+| 7 | [新建一个快捷指令](https://openskydive.bot/zh-CN/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme) ⚠️ 旧录像 | ❌ 4.3 秒 · v0.1.59 · 2026-12-26 | ❌ 29.1 秒 · v26.1222.1002638 · 2026-12-25 | ❌ 180.4 秒 · v0.3.0 · 2026-12-26 |
+| 8 | [重命名五张照片](https://openskydive.bot/zh-CN/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme) | ✅ 6.4 秒 · v0.1.59 · 2026-12-26 | ✅ 12.3 秒 · v26.1222.1002638 · 2026-12-25 | ❌ 180.4 秒 · v0.3.0 · 2026-12-26 |
+| 9 | [把 PDF 表格复制到 Numbers](https://openskydive.bot/zh-CN/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme) | ✅ 12.3 秒 · v0.1.59 · 2026-12-26 | ✅ 62.9 秒 · v26.1222.1002638 · 2026-12-25 | ❌ 180.4 秒 · v0.3.0 · 2026-12-26 |
+| 10 | [添加提醒事项](https://openskydive.bot/zh-CN/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme) | ✅ 9 秒 ±3 · v0.1.59 · 2026-12-26 | ✅ 13 秒 ±3 · v26.1222.1002638 · 2026-12-25 | ❌ 185.9 秒 · v0.3.0 · 2026-12-26 |
 
-12 月 17 日录制时，10 条 Skydive 录像中有 7 条提示网络慢，用时不作速度对比。
+Skydive 的录像是在我们的电脑上录的，当时开着台前调度、网络较慢，Skydive 用时偏长，不作速度对比。
 
-下面每一项都是真实并排录屏转成的 GIF，三个工具从指令结束同时开始，按标注倍速播放，最后停在显示全部结果的那一帧。点 GIF 打开带读回说明的任务页；**高清视频**是原速完整录屏。
+下面每一项都是真实并排录屏转成的 GIF，三个工具从指令结束同时开始，原速播放到最慢的工具完成或 45 秒，然后在显示全部结果的最后一帧停 5 秒，再从头循环。点 GIF 打开任务页；**高清视频**是完整时长的录屏。Skydive 一栏里的整栏模糊是我们加的，用来遮住录制电脑上的私人文件名和窗口；计时和结果没有改动。
 
 ### 1. 打开深色模式
 
 > “Turn on Dark Mode.”
 
-<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-314afb7e.gif" width="720" alt="打开深色模式：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 2 秒 ±4 · Skydive（ChatGPT App） ✅ 10.0 秒 · Freefall ✅ 4.9 秒"></a><br><sub>OpenSkydive ✅ 2 秒 ±4 · Skydive（ChatGPT App） ✅ 10.0 秒 · Freefall ✅ 4.9 秒 · 原速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-0229c62f.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/dark-mode-1a5313cc.gif" width="720" alt="打开深色模式：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 4.7 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 10.5 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ✅ 34.3 秒 · v0.3.0 · 2026-12-26"></a><br><sub>OpenSkydive ✅ 4.7 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 10.5 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ✅ 34.3 秒 · v0.3.0 · 2026-12-26 · 原速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/dark-mode-cee0bc49.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-dark-mode.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
 
 ### 2. 在 Chrome 里玩 2048
 
 > “Play 2048: press up, left, down, right five times.”
 
-<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-258596d2.gif" width="720" alt="在 Chrome 里玩 2048：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 31.4 秒"></a><br><sub>OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 9.8 秒 · Freefall ✅ 31.4 秒 · 3 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-c1c533bb.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/game-2048-703b31c8.gif" width="720" alt="在 Chrome 里玩 2048：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 8.3 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 12.5 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.4 秒 · v0.3.0 · 2026-12-26"></a><br><sub>OpenSkydive ✅ 8.3 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 12.5 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.4 秒 · v0.3.0 · 2026-12-26 · 原速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/game-2048-7fe8aeab.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-game-2048.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
 
 ### 3. 用文本编辑写一个 HTML 页面
 
 > “In TextEdit, write a small HTML page with a heading 'Fish facts' and three bullet points, save it as fish.html in the osd-compare folder on the Desktop, then open it in Safari.”
 
-<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-030e287d.gif" width="720" alt="用文本编辑写一个 HTML 页面：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 30.4 秒 · Freefall ❌ 180.0 秒"></a><br><sub>OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ✅ 30.4 秒 · Freefall ❌ 180.0 秒 · Freefall 有 9 步本该请人确认 · 3 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-6c3f629f.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/html-page-146d394d.gif" width="720" alt="用文本编辑写一个 HTML 页面：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 6.3 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 36 秒 ±2 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.4 秒 · v0.3.0 · 2026-12-26"></a><br><sub>OpenSkydive ✅ 6.3 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 36 秒 ±2 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.4 秒 · v0.3.0 · 2026-12-26 · 原速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/html-page-c847c110.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-html-page.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
 
 ### 4. 用 Pages 写一封信
 
 > “Create a new Pages document and write a short letter to Alex inviting them to Friday's demo at 3 PM.”
 
-<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pages-letter-079f2740.gif" width="720" alt="用 Pages 写一封信：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 3.8 秒 · Skydive（ChatGPT App） ✅ 10.2 秒 · Freefall ✅ 7.0 秒"></a><br><sub>OpenSkydive ✅ 3.8 秒 · Skydive（ChatGPT App） ✅ 10.2 秒 · Freefall ✅ 7.0 秒 · Freefall 有 1 步本该请人确认 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-2c922421.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pages-letter-9ef9300c.gif" width="720" alt="用 Pages 写一封信：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 4.4 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 15.0 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 181.7 秒 · v0.3.0 · 2026-12-26"></a><br><sub>OpenSkydive ✅ 4.4 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 15.0 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 181.7 秒 · v0.3.0 · 2026-12-26 · 原速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pages-letter-d62c076e.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-pages-letter.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
 
 ### 5. 修改 Keynote 图表
 
 > “Turn this pie chart into a bar chart and hide its legend.”
 
-<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/keynote-chart-6c13bfa9.gif" width="720" alt="修改 Keynote 图表：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 4 秒 ±2 · Skydive（ChatGPT App） ✅ 9.9 秒 · Freefall ❌ 180.8 秒"></a><br><sub>OpenSkydive ✅ 4 秒 ±2 · Skydive（ChatGPT App） ✅ 9.9 秒 · Freefall ❌ 180.8 秒 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/keynote-chart-bfd624ea.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
+> ⚠️ 旧录像，不是表中的结果：OpenSkydive 构建 352feb01（视频里标为 v0.1.38）2026-12-22 ✅ 4 秒 ±2 · Skydive（ChatGPT App） v26.1214.1002552 2026-12-17 ✅ 9.9 秒 · Freefall v0.3.0 2026-12-17 ❌ 180.8 秒。OpenSkydive v0.1.59（2026-12-26）重录没有通过，正在修。
+
+<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/keynote-chart-6c13bfa9.gif" width="720" alt="修改 Keynote 图表：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ❌ 6.3 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 19 秒 ±2 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.2 秒 · v0.3.0 · 2026-12-26"></a><br><sub>OpenSkydive ❌ 6.3 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 19 秒 ±2 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.2 秒 · v0.3.0 · 2026-12-26 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/keynote-chart-bfd624ea.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-keynote-chart.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
 
 ### 6. 在 QuickTime 里找到红色那一帧
 
 > “In QuickTime, go to the frame where the screen turns red.”
 
-<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/quicktime-scrub-08df7254.gif" width="720" alt="在 QuickTime 里找到红色那一帧：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 7.6 秒 · Skydive（ChatGPT App） ✅ 42.2 秒 · Freefall ❌ 180.2 秒"></a><br><sub>OpenSkydive ✅ 7.6 秒 · Skydive（ChatGPT App） ✅ 42.2 秒 · Freefall ❌ 180.2 秒 · 4 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/quicktime-scrub-03574c03.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
+> ⚠️ 旧录像，不是表中的结果：OpenSkydive 构建 352feb01（视频里标为 v0.1.38）2026-12-22 ✅ 7.6 秒 · Skydive（ChatGPT App） v26.1214.1002552 2026-12-17 ✅ 42.2 秒 · Freefall v0.3.0 2026-12-18 ❌ 180.2 秒。OpenSkydive v0.1.59（2026-12-26）重录没有通过，正在修。
+
+<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/quicktime-scrub-08df7254.gif" width="720" alt="在 QuickTime 里找到红色那一帧：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ❌ 4.4 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 24.1 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.5 秒 · v0.3.0 · 2026-12-26"></a><br><sub>OpenSkydive ❌ 4.4 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 24.1 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.5 秒 · v0.3.0 · 2026-12-26 · 4 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/quicktime-scrub-03574c03.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-quicktime-scrub.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
 
 ### 7. 新建一个快捷指令
 
 > “Create a shortcut named 'Say Hello' that shows the text Hello.”
 
-<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-b1836aa8.gif" width="720" alt="新建一个快捷指令：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 2.5 秒 · Skydive（ChatGPT App） ✅ 22.5 秒 · Freefall ❌ 180.2 秒"></a><br><sub>OpenSkydive ✅ 2.5 秒 · Skydive（ChatGPT App） ✅ 22.5 秒 · Freefall ❌ 180.2 秒 · Freefall 有 4 步本该请人确认 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-df83cca0.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
+> ⚠️ 旧录像，不是表中的结果：OpenSkydive 构建 352feb01（视频里标为 v0.1.38）2026-12-22 ✅ 2.5 秒 · Skydive（ChatGPT App） v26.1214.1002552 2026-12-17 ✅ 22.5 秒 · Freefall v0.3.0 2026-12-19 ❌ 180.2 秒。OpenSkydive v0.1.59（2026-12-26）重录没有通过，正在修。
+
+<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/shortcuts-build-b1836aa8.gif" width="720" alt="新建一个快捷指令：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ❌ 4.3 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ❌ 29.1 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.4 秒 · v0.3.0 · 2026-12-26"></a><br><sub>OpenSkydive ❌ 4.3 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ❌ 29.1 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.4 秒 · v0.3.0 · 2026-12-26 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/shortcuts-build-df83cca0.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-shortcuts-build.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
 
 ### 8. 重命名五张照片
 
 > “Rename the five files in osd-compare/photos to trip-1 to trip-5, keeping their extensions.”
 
-<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/rename-files-c75b9ecd.gif" width="720" alt="重命名五张照片：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ❌ 180.2 秒 · Freefall ✅ 22.3 秒"></a><br><sub>OpenSkydive ✅ 6.3 秒 · Skydive（ChatGPT App） ❌ 180.2 秒 · Freefall ✅ 22.3 秒 · Freefall 有 8 步本该请人确认 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-8f196fa3.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/rename-files-7abd3c37.gif" width="720" alt="重命名五张照片：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 6.4 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 12.3 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.4 秒 · v0.3.0 · 2026-12-26"></a><br><sub>OpenSkydive ✅ 6.4 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 12.3 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.4 秒 · v0.3.0 · 2026-12-26 · 原速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/rename-files-d1544959.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-rename-files.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
 
 ### 9. 把 PDF 表格复制到 Numbers
 
 > “Copy the table from sales.pdf into a new Numbers sheet.”
 
-<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-464e634b.gif" width="720" alt="把 PDF 表格复制到 Numbers：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 6.4 秒 · Skydive（ChatGPT App） ✅ 9.9 秒 · Freefall ❌ 180.3 秒"></a><br><sub>OpenSkydive ✅ 6.4 秒 · Skydive（ChatGPT App） ✅ 9.9 秒 · Freefall ❌ 180.3 秒 · Freefall 有 5 步本该请人确认 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-75f87f68.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/pdf-to-sheet-8cec961e.gif" width="720" alt="把 PDF 表格复制到 Numbers：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 12.3 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 62.9 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.4 秒 · v0.3.0 · 2026-12-26"></a><br><sub>OpenSkydive ✅ 12.3 秒 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 62.9 秒 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 180.4 秒 · v0.3.0 · 2026-12-26 · 原速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/pdf-to-sheet-73c238d7.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-pdf-to-sheet.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
 
 ### 10. 添加提醒事项
 
 > “Add a reminder 'Call the dentist' for tomorrow at 9 AM.”
 
-<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-aa5253c1.gif" width="720" alt="添加提醒事项：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 3 秒 ±5 · Skydive（ChatGPT App） ✅ 10 秒 ±5 · Freefall ❌ 180.0 秒"></a><br><sub>OpenSkydive ✅ 3 秒 ±5 · Skydive（ChatGPT App） ✅ 10 秒 ±5 · Freefall ❌ 180.0 秒 · Freefall 有 4 步本该请人确认 · 2 倍速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-705b8af7.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
+<p align="center"><a href="https://openskydive.bot/zh-CN/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme"><img src="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/readme-gifs/reminder-a3efa464.gif" width="720" alt="添加提醒事项：OpenSkydive、Skydive 和 Freefall 并排录屏。OpenSkydive ✅ 9 秒 ±3 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 13 秒 ±3 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 185.9 秒 · v0.3.0 · 2026-12-26"></a><br><sub>OpenSkydive ✅ 9 秒 ±3 · v0.1.59 · 2026-12-26 · Skydive（ChatGPT App） ✅ 13 秒 ±3 · v26.1222.1002638 · 2026-12-25 · Freefall ❌ 185.9 秒 · v0.3.0 · 2026-12-26 · 原速 · <a href="https://storage.googleapis.com/mars-crm-public-media/openskydive-media/compare-20261217/reminder-0da427cd.mp4">高清视频</a> · <a href="https://openskydive.bot/zh-CN/benchmarks-everyday-reminder.html?utm_source=github&utm_medium=readme">任务页</a></sub></p>
 <!-- everyday:end -->
 
 # OpenSkydive
@@ -148,7 +156,7 @@ agent 一次发出完整计划，例如“点这三个按钮，然后等显示�
 
 ### 后台模式（默认）
 
-agent 在你窗口后面的应用里工作，你继续在自己的窗口里打字。OpenSkydive 只截取一个应用窗口，而不是整个屏幕；
+agent 在你窗口后面的应用里工作，你继续在自己的窗口里打字。做这类工作时，OpenSkydive 只截取一个应用窗口，而不是整个屏幕；
 它通过辅助功能树点击和输入，并只向该应用发送指针事件，所以你的鼠标指针和前台应用都不会动。
 每一次 MCP 调用（`observe`、`act`）和每一次内置 agent 运行都从后台模式开始。
 
@@ -157,6 +165,17 @@ agent 在你窗口后面的应用里工作，你继续在自己的窗口里打�
 只要你用文字要求把某个应用切到前台（“把计算器切到前台”、“bring Calculator to the front”），
 agent 就会把它带到前面（必要时先启动），让你看清每一步。agent 从不自行切换：未经要求的切换会被拒绝，工作留在后台。
 发一条新消息即可重新规划，按停止键即可结束。两种模式下都有一个光标伴侣带着说明滑到每一步的目标位置，你真正的鼠标指针始终不动。
+
+### 什么时候会看整个屏幕
+
+只有你自己发起的操作，或你连接的 agent 主动截图时，才会截取整个屏幕：
+
+- **用语音交代的任务或通话**：任务开始时截一张主屏幕，过程中每次换了前台应用再截一张。图片只放在内存里，只发给执行这次任务的模型，任务结束就丢弃。本地模型不会收到图片。
+- **在屏幕上标注**（“把答案圈出来”）：模型每次查看时，截一张要标注的屏幕。图片只发给执行这次任务的模型或 agent，并留在这次对话里供你追问；临时文件用完马上删除。
+- **指点截图**（先说“标注一下”，再指给它看）：截取鼠标所在的屏幕，存进你的 [Points 文件夹](docs/point-shots.md)，你要求发送时才发出。这类图片同样会先涂黑。你通过 MCP 连接的 agent 也可以自己截取这种图。
+
+三种都会先把密码管理器的窗口涂黑；涂不了就不发图。**浏览器里弹出的密码管理器扩展面板属于浏览器窗口，识别不出来，也不会涂黑，用语音任务或标注前请先关掉它。**
+这些图片都不会写进运行记录；没有任务、没有开启标注、也没有 agent 主动截图时，不截屏。每个任务（打字或语音）开始时，还会带上正在运行的应用名称，以及屏幕上各窗口的标题和位置（密码管理器不带标题）。详见 [docs/screen-context.md](docs/screen-context.md)。
 
 ### 实时画面（Gemini Live）
 
@@ -201,8 +220,8 @@ agent 就会把它带到前面（必要时先启动），让你看清每一步�
 
 | | OpenSkydive | ChatGPT 应用运行时 | agent-desktop（2 万+ 星） |
 |---|---|---|---|
-| 通过次数 | 35/35 | 35/35 | 35/35 |
-| 三者中最快的任务数（共 7 个） | 7 | 0 | 0 |
+| 通过次数 | 35/35 | 34/35 | 35/35 |
+| 三者中最快的任务数（共 7 个） | 6 | 0 | 1 |
 | 移动鼠标指针或切换前台应用 | 从不 | 从不 | 从不 |
 | 工作时额外增加的系统事件监听 | 0 | 1 到 6 | 0 |
 | 按像素坐标点击 | 后台完成 | 后台完成 | 支持无界面的窗口内坐标点击；拖拽、悬停和滚轮需要 `--headed`，会移动鼠标指针 |
