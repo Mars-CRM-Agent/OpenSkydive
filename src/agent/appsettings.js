@@ -182,7 +182,7 @@ export async function changeSettings(args, open = platform.openAppLink, { said =
   if (c.voice) {
     if (!saveVoice) return "error: the live model's voice is set in OpenSkydive's service, which is not reachable here";
     const v = saveVoice(c.voice);
-    if (!Object.keys(c.query).length) return `ok: ${c.said.join(", ")}; your answer is spoken in the new voice now (with live video, from the next task); confirm the change in one short sentence${paceNote(v) ? `; from now on: ${paceNote(v)}` : ""}`;
+    if (!Object.keys(c.query).length) return `ok: ${c.said.join(", ")}; your answer is spoken in the new voice now (with live video, from the next task); confirm the change in one short sentence, in the language of the user's request${paceNote(v) ? `; from now on: ${paceNote(v)}` : ""}`;
   }
   if (Object.keys(c.query).length) await open(settingsLink(c));
   return settingsNote(c) + (c.voice ? " (the voice speaks your answer now; with live video, from the next task)" : "");

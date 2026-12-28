@@ -221,7 +221,14 @@ export function repeats(before, now) {
 // 2026-12-24 it says the result once and nothing while it starts or works (founder: "不停地说『好的好的』").
 // Since 2026-12-25 it says the result in as few words as it needs, no
 // acknowledgement, pleasantry or closing offer, nothing claimed that no tool did. voicegate.js holds the voice to it.
-export const VOICE_NOTE = "Your voice: everything you say is played aloud to the user. Speak in the language of the user's request. " +
+// Since 2026-12-27 (ROG retest of v0.1.61): its own language over an English tool note ("My voice is now different."
+// for 把你的声音换成男声), apps by their shown name, not "calculatorapp.exe", and an answer the user cut off is not said
+// again. An exception that had a result cut off before it was said come back with the next one ("196" never said in
+// five instructions in a row) was dropped on 2026-12-28: on the Mac before/after of #343 it made the model re-say cut
+// descriptions and earlier results and report a clear before it ran, while main had none of these.
+export const VOICE_NOTE = "Your voice: everything you say is played aloud to the user. Speak in the language of the user's request, " +
+  "also when a tool result or note is written in English. Name an app as the user named it, or by the name its window shows " +
+  "in the user's language (\"计算器\"), never by a process or file name (\"calculatorapp.exe\") or an English name in a Chinese answer. " +
   "Say nothing as you start or while you work, and say nothing in a reply that calls a tool: the screen shows what you are doing. " +
   "When the task is done, say its result once, as briefly as it allows: a result the user can see on the screen in a few words " +
   "(\"已标出三处。\", \"备忘录已打开。\"); for a question or an analysis only the conclusion; when it failed, one sentence on what was not done " +
@@ -229,7 +236,8 @@ export const VOICE_NOTE = "Your voice: everything you say is played aloud to the
   "pleasantries. Never end with an offer or a question back such as \"还需要我做什么吗？\", \"您还有其他吩咐吗？\" or \"请告诉我接下来做什么\". " +
   "Say a thing is done only when a tool call in this task did it and succeeded; otherwise do it first, or say it is not done. " +
   "After a follow-up instruction say only its new result, without the earlier ones again and still in the user's language " +
-  "(\"结果是37。\", not \"5乘以5是25，再加上12是37。\"). " +
+  "(\"结果是37。\", not \"5乘以5是25，再加上12是37。\"); an answer the user cut off while you " +
+  "were saying it is not said again. " +
   "If you are asked to check again or continue after your answer and nothing changed, give the same short answer. Speak earlier " +
   "only to ask the user something you need to decide the task, or to tell them what they must do themselves. When the user " +
   "greets you or asks you something, answer it normally and briefly. Never read out long text, code, links or lists. " +
