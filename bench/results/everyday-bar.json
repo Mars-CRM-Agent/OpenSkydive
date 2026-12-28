@@ -1,0 +1,433 @@
+{
+ "round": 11,
+ "older_osd_label": "v0.1.38",
+ "recorded": {
+  "osd": "2026-12-26",
+  "skydive": "2026-12-25",
+  "freefall": "2026-12-26"
+ },
+ "tasks": {
+  "dark-mode": {
+   "video": "new",
+   "results": [
+    {
+     "tool": "osd",
+     "take": "osd059-rep3/dark-mode",
+     "version": "0.1.59",
+     "model": "Mars-2.0 Flare (low)",
+     "pass": true,
+     "ms": 4690,
+     "seconds": 4.7,
+     "time_label": "4.7 s",
+     "recorded_at": "2026-12-26T11:29:13.086Z"
+    },
+    {
+     "tool": "skydive",
+     "take": "sky-rep2/dark-mode",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "model": "sd-fast (Default)",
+     "pass": true,
+     "ms": 10477,
+     "seconds": 10.5,
+     "time_label": "10.5 s",
+     "recorded_at": "2026-12-25T09:44:42.549Z",
+     "speech_ms": 3957,
+     "input_route": "voice"
+    },
+    {
+     "tool": "freefall",
+     "take": "ff4-rep3/dark-mode",
+     "version": "0.3.0",
+     "model": "Gemini gemini-3.8-flash",
+     "pass": true,
+     "ms": 34313,
+     "seconds": 34.3,
+     "time_label": "34.3 s",
+     "recorded_at": "2026-12-26T13:18:27.323Z",
+     "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+     "would_confirm": null
+    }
+   ]
+  },
+  "game-2048": {
+   "video": "new",
+   "results": [
+    {
+     "tool": "osd",
+     "take": "osd059-rep2/game-2048",
+     "version": "0.1.59",
+     "model": "Mars-2.0 Flare (low)",
+     "pass": true,
+     "ms": 8326,
+     "seconds": 8.3,
+     "time_label": "8.3 s",
+     "recorded_at": "2026-12-26T09:32:29.782Z"
+    },
+    {
+     "tool": "skydive",
+     "take": "sky-rep3/game-2048",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "model": "sd-fast (Default)",
+     "pass": true,
+     "ms": 12474,
+     "seconds": 12.5,
+     "time_label": "12.5 s",
+     "recorded_at": "2026-12-25T21:12:17.294Z",
+     "speech_ms": 6263,
+     "input_route": "voice"
+    },
+    {
+     "tool": "freefall",
+     "take": "ff4-rep3/game-2048",
+     "version": "0.3.0",
+     "model": "Gemini gemini-3.8-flash",
+     "pass": false,
+     "ms": 180357,
+     "seconds": 180.4,
+     "time_label": "180.4 s",
+     "recorded_at": "2026-12-26T13:21:38.244Z",
+     "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+     "would_confirm": null
+    }
+   ]
+  },
+  "html-page": {
+   "video": "new",
+   "results": [
+    {
+     "tool": "osd",
+     "take": "osd059-rep2/html-page",
+     "version": "0.1.59",
+     "model": "Mars-2.0 Flare (low)",
+     "pass": true,
+     "ms": 6329,
+     "seconds": 6.3,
+     "time_label": "6.3 s",
+     "recorded_at": "2026-12-26T09:35:20.830Z"
+    },
+    {
+     "tool": "skydive",
+     "take": "sky-rep3/html-page",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "model": "sd-fast (Default)",
+     "pass": true,
+     "ms": 35669,
+     "seconds": 35.7,
+     "time_label": "36 s ±2",
+     "recorded_at": "2026-12-25T17:10:29.544Z",
+     "speech_ms": 13288,
+     "input_route": "voice"
+    },
+    {
+     "tool": "freefall",
+     "take": "ff4-rep3/html-page",
+     "version": "0.3.0",
+     "model": "Gemini gemini-3.8-flash",
+     "pass": false,
+     "ms": 180353,
+     "seconds": 180.4,
+     "time_label": "180.4 s",
+     "recorded_at": "2026-12-26T13:27:35.773Z",
+     "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+     "would_confirm": null
+    }
+   ]
+  },
+  "pages-letter": {
+   "video": "new",
+   "results": [
+    {
+     "tool": "osd",
+     "take": "osd059-rep3/pages-letter",
+     "version": "0.1.59",
+     "model": "Mars-2.0 Flare (low)",
+     "pass": true,
+     "ms": 4358,
+     "seconds": 4.4,
+     "time_label": "4.4 s",
+     "recorded_at": "2026-12-26T11:38:47.267Z"
+    },
+    {
+     "tool": "skydive",
+     "take": "sky-rep3/pages-letter",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "model": "sd-fast (Default)",
+     "pass": true,
+     "ms": 14990,
+     "seconds": 15,
+     "time_label": "15.0 s",
+     "recorded_at": "2026-12-25T21:13:18.502Z",
+     "speech_ms": 7361,
+     "input_route": "voice"
+    },
+    {
+     "tool": "freefall",
+     "take": "ff4-rep3/pages-letter",
+     "version": "0.3.0",
+     "model": "Gemini gemini-3.8-flash",
+     "pass": false,
+     "ms": 181724,
+     "seconds": 181.7,
+     "time_label": "181.7 s",
+     "recorded_at": "2026-12-26T13:35:40.297Z",
+     "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+     "would_confirm": null
+    }
+   ]
+  },
+  "keynote-chart": {
+   "video": "older",
+   "results": [
+    {
+     "tool": "osd",
+     "take": "osd059-rep3/keynote-chart",
+     "version": "0.1.59",
+     "model": "Mars-2.0 Flare (low)",
+     "pass": false,
+     "ms": 6315,
+     "seconds": 6.3,
+     "time_label": "6.3 s",
+     "recorded_at": "2026-12-26T11:41:39.740Z"
+    },
+    {
+     "tool": "skydive",
+     "take": "sky-rep3/keynote-chart",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "model": "sd-fast (Default)",
+     "pass": true,
+     "ms": 18526,
+     "seconds": 18.5,
+     "time_label": "19 s ±2",
+     "recorded_at": "2026-12-25T21:14:23.909Z",
+     "speech_ms": 4523,
+     "input_route": "voice"
+    },
+    {
+     "tool": "freefall",
+     "take": "ff4-rep3/keynote-chart",
+     "version": "0.3.0",
+     "model": "Gemini gemini-3.8-flash",
+     "pass": false,
+     "ms": 180243,
+     "seconds": 180.2,
+     "time_label": "180.2 s",
+     "recorded_at": "2026-12-26T13:41:51.187Z",
+     "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+     "would_confirm": null
+    }
+   ]
+  },
+  "quicktime-scrub": {
+   "video": "older",
+   "results": [
+    {
+     "tool": "osd",
+     "take": "osd059-rep3/quicktime-scrub",
+     "version": "0.1.59",
+     "model": "Mars-2.0 Flare (low)",
+     "pass": false,
+     "ms": 4382,
+     "seconds": 4.4,
+     "time_label": "4.4 s",
+     "recorded_at": "2026-12-26T11:44:26.272Z"
+    },
+    {
+     "tool": "skydive",
+     "take": "sky-rep3/quicktime-scrub",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "model": "sd-fast (Default)",
+     "pass": true,
+     "ms": 24130,
+     "seconds": 24.1,
+     "time_label": "24.1 s",
+     "recorded_at": "2026-12-25T21:15:45.690Z",
+     "speech_ms": 4539,
+     "input_route": "voice"
+    },
+    {
+     "tool": "freefall",
+     "take": "ff4-rep3/quicktime-scrub",
+     "version": "0.3.0",
+     "model": "Gemini gemini-3.8-flash",
+     "pass": false,
+     "ms": 180512,
+     "seconds": 180.5,
+     "time_label": "180.5 s",
+     "recorded_at": "2026-12-26T16:11:06.984Z",
+     "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+     "would_confirm": null
+    }
+   ]
+  },
+  "shortcuts-build": {
+   "video": "older",
+   "results": [
+    {
+     "tool": "osd",
+     "take": "osd059-rep1/shortcuts-build",
+     "version": "0.1.59",
+     "model": "Mars-2.0 Flare (low)",
+     "pass": false,
+     "ms": 4316,
+     "seconds": 4.3,
+     "time_label": "4.3 s",
+     "recorded_at": "2026-12-26T06:10:30.629Z",
+     "rejudged": "recorded PASS"
+    },
+    {
+     "tool": "skydive",
+     "take": "sky-rep2/shortcuts-build",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "model": "sd-fast (Default)",
+     "pass": false,
+     "ms": 29104,
+     "seconds": 29.1,
+     "time_label": "29.1 s",
+     "recorded_at": "2026-12-25T10:54:33.769Z",
+     "speech_ms": 4834,
+     "input_route": "voice",
+     "rejudged": "recorded PASS"
+    },
+    {
+     "tool": "freefall",
+     "take": "ff4-rep3/shortcuts-build",
+     "version": "0.3.0",
+     "model": "Gemini gemini-3.8-flash",
+     "pass": false,
+     "ms": 180358,
+     "seconds": 180.4,
+     "time_label": "180.4 s",
+     "recorded_at": "2026-12-26T16:17:20.483Z",
+     "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+     "would_confirm": null
+    }
+   ]
+  },
+  "rename-files": {
+   "video": "new",
+   "results": [
+    {
+     "tool": "osd",
+     "take": "osd059-rep1/rename-files",
+     "version": "0.1.59",
+     "model": "Mars-2.0 Flare (low)",
+     "pass": true,
+     "ms": 6355,
+     "seconds": 6.4,
+     "time_label": "6.4 s",
+     "recorded_at": "2026-12-26T06:13:55.455Z"
+    },
+    {
+     "tool": "skydive",
+     "take": "sky-rep3/rename-files",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "model": "sd-fast (Default)",
+     "pass": true,
+     "ms": 12263,
+     "seconds": 12.3,
+     "time_label": "12.3 s",
+     "recorded_at": "2026-12-25T21:54:32.467Z",
+     "speech_ms": 9500,
+     "input_route": "voice"
+    },
+    {
+     "tool": "freefall",
+     "take": "ff4-rep3/rename-files",
+     "version": "0.3.0",
+     "model": "Gemini gemini-3.8-flash",
+     "pass": false,
+     "ms": 180361,
+     "seconds": 180.4,
+     "time_label": "180.4 s",
+     "recorded_at": "2026-12-26T16:24:37.184Z",
+     "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+     "would_confirm": null
+    }
+   ]
+  },
+  "pdf-to-sheet": {
+   "video": "new",
+   "results": [
+    {
+     "tool": "osd",
+     "take": "osd059-rep1/pdf-to-sheet",
+     "version": "0.1.59",
+     "model": "Mars-2.0 Flare (low)",
+     "pass": true,
+     "ms": 12313,
+     "seconds": 12.3,
+     "time_label": "12.3 s",
+     "recorded_at": "2026-12-26T04:23:40.823Z"
+    },
+    {
+     "tool": "skydive",
+     "take": "sky-rep1/pdf-to-sheet",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "model": "sd-fast (Default)",
+     "pass": true,
+     "ms": 62942,
+     "seconds": 62.9,
+     "time_label": "62.9 s",
+     "recorded_at": "2026-12-25T07:29:10.821Z",
+     "speech_ms": 5312,
+     "input_route": "voice"
+    },
+    {
+     "tool": "freefall",
+     "take": "ff4-rep3/pdf-to-sheet",
+     "version": "0.3.0",
+     "model": "Gemini gemini-3.8-flash",
+     "pass": false,
+     "ms": 180376,
+     "seconds": 180.4,
+     "time_label": "180.4 s",
+     "recorded_at": "2026-12-26T16:32:43.096Z",
+     "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+     "would_confirm": null
+    }
+   ]
+  },
+  "reminder": {
+   "video": "new",
+   "results": [
+    {
+     "tool": "osd",
+     "take": "osd059-rep1/reminder",
+     "version": "0.1.59",
+     "model": "Mars-2.0 Flare (low)",
+     "pass": true,
+     "ms": 8594,
+     "seconds": 8.6,
+     "time_label": "9 s ±3",
+     "recorded_at": "2026-12-26T07:30:42.240Z"
+    },
+    {
+     "tool": "skydive",
+     "take": "sky-rep3/reminder",
+     "version": "26.1222.1002638 (ChatGPT 26.1218.51550)",
+     "model": "sd-fast (Default)",
+     "pass": true,
+     "ms": 13477,
+     "seconds": 13.5,
+     "time_label": "13 s ±3",
+     "recorded_at": "2026-12-25T21:55:49.763Z",
+     "speech_ms": 4340,
+     "input_route": "voice"
+    },
+    {
+     "tool": "freefall",
+     "take": "ff4-rep3/reminder",
+     "version": "0.3.0",
+     "model": "Gemini gemini-3.8-flash",
+     "pass": false,
+     "ms": 185900,
+     "seconds": 185.9,
+     "time_label": "185.9 s",
+     "recorded_at": "2026-12-26T16:38:54.671Z",
+     "confirm_policy": "confirmations off (config.toml): Freefall runs on where it would ask; would_confirm lists those steps",
+     "would_confirm": null
+    }
+   ]
+  }
+ }
+}
