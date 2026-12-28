@@ -60,7 +60,7 @@ test("questions wait for each other; a refused client that retries at once is no
 
 test("spoken words answer only after the question has ended", async () => {
   let now = 1000;
-  const { gate, events } = gateWithApp({ now: () => now });
+  const { gate, events } = gateWithApp({ now: () => now, change: async () => ({ change: false }) }) // other words judged no change (consent-change.test.js);
   const p = gate.ask(INFO);
   await tick();
   const id = events[0].consent_id;
@@ -71,6 +71,7 @@ test("spoken words answer only after the question has ended", async () => {
   assert.equal(gate.heard(id, "同意").answer, null, "no start time: 1.2 s must have passed");
   now = 5000;
   for (const s of ["同意吗", "嗯", "同意 不同意", "要付款 99 元给蓝山咖啡"]) assert.deepEqual(gate.heard(id, s, 500), { answer: null, open: true }, s);
+  await tick(); now = 8000; // the judge has spoken; a yes begun after it counts
   assert.deepEqual(gate.heard("other", "同意", 500), { answer: null, open: false });
   assert.deepEqual(gate.heard(id, "同意。", 500), { answer: null, open: true }, "no record of the sound");
   assert.deepEqual(gate.heard(id, "同意。", 500, { sounds: [[500, 100]] }), { answer: true, open: false });

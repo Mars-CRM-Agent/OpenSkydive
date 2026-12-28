@@ -26,6 +26,8 @@ enum ConsentEvent {
     case askedHighRisk(HighRiskConsent)
     /// `allowed` false: declined, timed out, stopped, or the app was gone.
     case closed(id: String, allowed: Bool)
+    /// `buttons`: spoken answers are off for this question; only Agree and Decline answer it.
+    case note(id: String, note: String)
 }
 
 struct ConsentClient {
@@ -144,7 +146,10 @@ struct ConsentClient {
                     expiresIn: (o["expires_in"] as? Int) ?? 60
                 ))
             }
-            return .asked(PaymentConsent(id: id, runID: o["run_id"] as? String, text: o["text"] as? String ?? ""))
+            return .asked(PaymentConsent(id: id, runID: o["run_id"] as? String, text: o["text"] as? String ?? "",
+                                         buttonsOnly: (o["voice"] as? Bool) == false))
+        case "consent_note":
+            return .note(id: id, note: o["note"] as? String ?? "")
         case "consent_closed":
             return .closed(id: id, allowed: o["allowed"] as? Bool ?? false)
         default:

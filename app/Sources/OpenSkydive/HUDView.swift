@@ -50,7 +50,7 @@ struct HUDView: View {
 
     @ViewBuilder private var input: some View {
         if let consent = model.consent {
-            ConsentNotice(text: consent.text)
+            ConsentNotice(text: consent.text, buttonsOnly: consent.buttonsOnly)
         } else if model.isListening {
             // One line: the field, which shows the take being recognised and takes typing too (a keystroke
             // ends voice mode and keeps what is in the field); between takes, the voice status ("Sent: …",

@@ -27,6 +27,8 @@ extension HUDModel {
         case .closed(let id, let allowed):
             guard let held = consent, id.isEmpty || held.id == id else { return }
             endConsent(allowed: allowed)
+        case .note(let id, let note):
+            if note == "buttons", consent?.id == id { consent?.buttonsOnly = true }
         }
     }
 

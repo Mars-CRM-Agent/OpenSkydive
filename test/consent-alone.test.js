@@ -20,7 +20,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function play(script, { lag = 1200, mars = true, spoken = false } = {}) {
   let now = 1_000_000;
   const speech = new SpeechLog(() => now), logs = [];
-  const gate = new ConsentGate({ appWaitMs: 5, now: () => now, speech, log: (l) => logs.push(l) });
+  const gate = new ConsentGate({ appWaitMs: 5, now: () => now, speech, log: (l) => logs.push(l), change: async () => ({ change: false, by: "test" }) }); // other words: no change
   gate.connect(() => {});
   const answer = gate.ask(INFO);
   await wait(1);
@@ -44,7 +44,7 @@ async function play(script, { lag = 1200, mars = true, spoken = false } = {}) {
     if (s.asked) { gate.asked(id); asked = true; continue; }
     if (s.played) { gate.played(id); continue; }
     if (s.say) { if (mars) said.push(s.text); else due.push([now + s.say + lagOf(0), () => { began ??= now; if (s.text) got.push(s.text); }]); }
-    for (let t = 0; t < (s.say ?? s.quiet); t += 100) step(!!s.say);
+    for (let t = 0; t < (s.say ?? s.quiet); t += 100) { step(!!s.say); await null; } // a judge of other words answers between steps
   }
   await wait(120); // a yes that waited for a transcript is looked at again
   relay && relay.close();

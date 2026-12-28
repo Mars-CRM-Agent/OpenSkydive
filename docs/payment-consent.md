@@ -23,8 +23,8 @@ pay: the task ends and says why.
 ### Answering by voice
 
 The whole utterance has to be a plain yes or no ("同意", "agree", "拒绝", "no"; `src/consent/phrase.js`). For a payment,
-giving up the purchase ("算了，不买了") and exit words alone ("退出", "不用了") are a no too. Anything else, such as a
-longer sentence, two people talking or the echo of the question, is ignored and the question stays open.
+giving up the purchase ("算了，不买了") and exit words alone ("退出", "不用了") are a no too. The echo of the question is
+ignored. Any other words are judged: do they change the order? (below).
 
 - A no counts at any time, also while the question is being played, as the last thing said, or in two parts with a
   pause between them.
@@ -41,8 +41,24 @@ longer sentence, two people talking or the echo of the question, is ignored and 
 The record of the sound is `src/voice/speech-log.js` for the audio the service hears. For the speech engines inside the
 apps, the app sends when its microphone heard sound (`SpokenSounds`).
 
-Words said while a question is open never reach the task as a correction. Only the microphone path can deliver them,
-with the consent key: text on the screen, a web page and a model's output have no way in.
+### Changing the order while asked
+
+Words that are neither a plain yes nor a plain no, said while a payment question is open, may change the order ("再加一杯",
+"改成明天的", "地址写错了", "等一下，先别"). The service asks two hosted models (`src/consent/change/`): the first judges,
+and when it finds a change the second confirms it. They read the user's words for the task, the app, the page title, the
+page lines that carry no card number, code, password, ID or phone number, and the question.
+
+- A change closes the question unpaid. The task makes the change and asks again before it pays. A change said in the same
+  breath as a yes ("改成两杯，可以付了") is a change, never a yes. Words typed into the task while the question is open
+  change the order the same way.
+- While other words are being judged, a spoken yes does not count, nor does one that began before the verdict: say it
+  again after it, or click. A no always counts.
+- When there is no verdict within 6 s, the user is not signed in, or the models cannot be reached, spoken answers are off
+  for that question and the bar says to tap Agree or Decline.
+- After two changes in one task, the next question takes the buttons only.
+
+Only the microphone path, with the consent key, and the task's own input can deliver words to an open question: text on
+the screen, a web page and a model's output have no way in.
 
 ## How a step is judged
 
@@ -96,7 +112,7 @@ Every request needs the header `X-OpenSkydive-Consent-Key`, the content of `cons
 
 | Request | Meaning |
 |---|---|
-| `GET /ui/consent/stream` | events `consent` (the question) and `consent_closed` (how it ended) |
+| `GET /ui/consent/stream` | events `consent` (the question; `voice: false` when only the buttons answer it), `consent_note` with `note: "buttons"` (spoken answers are now off for it) and `consent_closed` (how it ended; `reason: "edited"` when the user changed the order) |
 | `POST /ui/consent` | `consent_id`, `allow`, and `reason` `stopped` or `closed` |
 | `POST /ui/consent/speak` | the question as PCM16 audio, or an error, in which case the app stays silent |
 | `POST /ui/consent/asked` | the question has been played, or will not be: speech counts from now |

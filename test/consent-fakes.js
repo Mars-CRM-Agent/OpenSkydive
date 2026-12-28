@@ -36,7 +36,7 @@ export function fakeApp(page, { thin = false, gate, app = true } = {}) {
     client: { async call(op, args) { sent.push([op, args.target ?? args.key ?? args.text]); return {}; } },
   };
   for (const m of ["click", "clickPoint", "clickText", "key", "type", "drag", "dragPoints", "strokes", "scroll", "drawFront"]) x[m] = async (a, ...r) => { sent.push([m, r[0]]); return "ok"; };
-  gate ??= new ConsentGate({ appWaitMs: 5 });
+  gate ??= new ConsentGate({ appWaitMs: 5, change: async () => ({ change: false, by: "test" }) }); // other words: no change (consent-change.test.js tests the rest)
   consentInputs(x, gate);
   x.at = (label) => { const i = x.page.lines.findIndex((l) => labelOf(l) === label); return i + 1 + x.shift + (x.page.url ? 1 : 0); };
   // In the caller's 500 px frame: the middle of the label's box, halved.

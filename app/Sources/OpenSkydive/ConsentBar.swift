@@ -9,21 +9,36 @@ struct PaymentConsent: Equatable {
     let runID: String?
     /// The sentence to show, the same one that is spoken, in the language of the task.
     let text: String
+    /// Spoken answers are off for this question (the service could not judge other words, or asked again too often):
+    /// the line under it says to use the buttons.
+    var buttonsOnly = false
 }
 
 /// The question in the input field's place: one line in the field's type, two smaller lines when it is longer, so
 /// the amount and the payee are never cut.
 struct ConsentNotice: View {
     let text: String
+    var buttonsOnly = false
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            Text(text).font(.system(size: 17, weight: .semibold)).lineLimit(1).fixedSize()
-            Text(text).font(.system(size: 14, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8)
-                .fixedSize(horizontal: false, vertical: true)
+        if buttonsOnly {
+            // Spoken answers are off: the question in the smaller type, and under it what to do.
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text("Tap Agree or Decline").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1).accessibilityIdentifier("consentButtonsOnly")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("consentNotice")
+        } else {
+            ViewThatFits(in: .horizontal) {
+                Text(text).font(.system(size: 17, weight: .semibold)).lineLimit(1).fixedSize()
+                Text(text).font(.system(size: 14, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("consentNotice")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityIdentifier("consentNotice")
     }
 }
 
