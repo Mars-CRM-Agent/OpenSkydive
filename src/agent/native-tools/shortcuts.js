@@ -155,12 +155,12 @@ export async function runShortcuts(args = {}, { run = exec, rt, refresh } = {}) 
     // Confirm the shortcut appears in the user's library (handle Replace prompt if duplicate existed).
     await new Promise((ok) => setTimeout(ok, 350));
     await pressAddButton(run, { x, timeoutMs: 1000 }).catch(() => null);
-    // An import stores the actions but leaves the library's cached action count at 0, and the list shows
-    // "0 actions" until Shortcuts loads it again. Read the count back and refresh it; never report a
-    // shortcut the library lists as empty as created.
+    // An import stores the actions, but the open Shortcuts window lists "0 actions" until Shortcuts loads
+    // the library again: relaunch it in the background and read the count back. Never report a shortcut
+    // Shortcuts lists as empty as created.
     const want = plist.WFWorkflowActions.length;
-    let count = await libraryActionCount(safeName, run);
-    if (count === 0) count = await refreshActionCount(safeName, run, refresh);
+    if ((await libraryActionCount(safeName, run)) == null) return { text: `error: imported "${safeName}" (pressed ${btn}), but Shortcuts does not list it` };
+    const count = await refreshActionCount(safeName, run, refresh);
     if (count == null) return { text: `error: imported "${safeName}" (pressed ${btn}), but Shortcuts does not list it` };
     if (count === 0) return { text: `error: imported "${safeName}", but Shortcuts lists it with 0 actions` };
     return { text: `ok: created shortcut "${safeName}" with ${count} action(s)${count === want ? "" : ` (expected ${want})`}` };

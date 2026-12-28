@@ -60,11 +60,12 @@ test("create never reports success for a shortcut listed with 0 actions", async 
   assert.match(r.text, /^error: .*0 actions/);
 });
 
-test("create does not relaunch Shortcuts when the count is already stored", async () => {
+test("create relaunches Shortcuts even when the stored count already reads right", async () => {
+  // Shortcuts Events can store 1 while the open window still lists 0 (MBP, 2026-12-28).
   const f = fakeShortcuts({ stale: 1 });
   const r = await runShortcuts({ action: "create", name: "Say Hello", actions: [{ type: "text", text: "Hello" }] }, { run: f.run });
   assert.match(r.text, /^ok: created .* 1 action/);
-  assert.equal(f.relaunched, false);
+  assert.ok(f.relaunched);
 });
 
 test("create reports a shortcut the library does not list", async () => {
