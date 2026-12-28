@@ -136,8 +136,8 @@ export class RealtimeBrain {
       ws.onmessage = async (m) => { const v = JSON.parse(await text(m.data)); if (v.setupComplete) ok(); };
       ws.onclose = (e) => fail(closeError(this.name, e, "closed during setup"));
     });
-    ws.onmessage = async (m) => this.receive(JSON.parse(await text(m.data)));
-    ws.onclose = (e) => { this.ws = null; this.handlers?.({ closed: { code: e.code, reason: e.reason } }); };
+    ws.onmessage = async (m) => { const v = JSON.parse(await text(m.data)); if (this.ws === ws) this.receive(v); }; // a session closed by a steer or Stop
+    ws.onclose = (e) => { if (this.ws !== ws) return; this.ws = null; this.handlers?.({ closed: { code: e.code, reason: e.reason } }); }; // speaks only for itself
     if (this.closed) { ws.close(); throw new Error(`${this.name}: closed`); }
     this.ws = ws;
     this.frameAt = null; // frames of an earlier session are not in this one
