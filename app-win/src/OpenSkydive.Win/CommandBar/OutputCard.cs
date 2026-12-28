@@ -105,7 +105,7 @@ public sealed partial class OutputCard : Grid
         headerBtn.HorizontalAlignment = HorizontalAlignment.Stretch;
         headerBtn.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         headerBtn.Content = headerRow;
-        headerBtn.Click += (_, _) => { if (!dragged) this.onToggleExpand(); dragged = false; };
+        headerBtn.Click += (_, _) => { if (!dragged) ToggleAfterDisarm(); dragged = false; };
 
         transcriptList = new StackPanel { Spacing = 4, Padding = new Thickness(16, 0, 16, 16) };
         transcriptList.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => this.onRequestFocus?.Invoke()), true);

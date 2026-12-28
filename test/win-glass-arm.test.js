@@ -38,3 +38,11 @@ test("an armed card drag that is already committed moves at once; arming is off 
   assert.match(float, /OPENSKYDIVE_CARD_ARM"\) == "1"/);
   assert.match(float, /void ArmDrag\(bool on\) \{ if \(ArmOn\) backdrop\.ArmGlassDrag\(on\); \}/);
 });
+
+test("an armed click disarms before it opens the card", () => {
+  const card = win("CommandBar/OutputCard.cs");
+  const drag = win("CommandBar/OutputCard.Drag.cs");
+  assert.match(card, /headerBtn\.Click \+= \(_, _\) => \{ if \(!dragged\) ToggleAfterDisarm\(\);/);
+  assert.match(drag, /var wasArmed = armed;[\s\S]*Disarm\(\);\s*if \(!wasArmed\) \{ onToggleExpand\(\); return; \}/,
+    "a plain click opens at once; only an armed one waits for the look at rest");
+});

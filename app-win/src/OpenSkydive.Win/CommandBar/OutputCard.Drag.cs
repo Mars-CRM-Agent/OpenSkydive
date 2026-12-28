@@ -69,6 +69,29 @@ public sealed partial class OutputCard
         onDragArmed?.Invoke(false);
     }
 
+    /// <summary>
+    /// A click on the header opens or closes the card. The button raises Click before the card's own release handler
+    /// disarms, so an armed click (one that travelled 1 DIP) opened the card in the drag look: its first frame at the
+    /// new size showed the drag look's square backdrop (ROG run b25). Disarm first, and after an armed press open the
+    /// card two frames later, once the look at rest is on screen.
+    /// </summary>
+    void ToggleAfterDisarm()
+    {
+        var wasArmed = armed;
+        dragOrigin = null;
+        Disarm();
+        if (!wasArmed) { onToggleExpand(); return; }
+        // Two frame ticks: the first may still compose in the frame that carries the restore.
+        var ticks = 0;
+        void Next(object? s, object a)
+        {
+            if (++ticks < 2) return;
+            Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= Next;
+            onToggleExpand();
+        }
+        Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += Next;
+    }
+
     void EndDrag()
     {
         dragOrigin = null;
