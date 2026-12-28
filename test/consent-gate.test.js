@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ConsentGate, withConsentScope } from "../src/consent/gate.js";
+import { SpeechLog } from "../src/voice/speech-log.js";
 import { consentRoute } from "../src/consent/routes.js";
 import { consentKey, KEY_HEADER, keyFile } from "../src/consent/key.js";
 
@@ -13,7 +14,7 @@ const INFO = { text: "要付款 99 元给蓝山咖啡，同意吗？", lang: "zh
 const tick = () => new Promise((r) => setTimeout(r, 1));
 
 function gateWithApp(opts) {
-  const gate = new ConsentGate({ appWaitMs: 5, ...opts }), events = [];
+  const gate = new ConsentGate({ appWaitMs: 5, speech: new SpeechLog(), ...opts }), events = [];
   return { gate, events, off: gate.connect((e) => events.push(e)) };
 }
 
@@ -71,7 +72,8 @@ test("spoken words answer only after the question has ended", async () => {
   now = 5000;
   for (const s of ["同意吗", "嗯", "同意 不同意", "要付款 99 元给蓝山咖啡"]) assert.deepEqual(gate.heard(id, s, 500), { answer: null, open: true }, s);
   assert.deepEqual(gate.heard("other", "同意", 500), { answer: null, open: false });
-  assert.deepEqual(gate.heard(id, "同意。", 500), { answer: true, open: false });
+  assert.deepEqual(gate.heard(id, "同意。", 500), { answer: null, open: true }, "no record of the sound");
+  assert.deepEqual(gate.heard(id, "同意。", 500, { sounds: [[500, 100]] }), { answer: true, open: false });
   assert.deepEqual(await p, { allowed: true, reason: "agreed by voice" });
 });
 

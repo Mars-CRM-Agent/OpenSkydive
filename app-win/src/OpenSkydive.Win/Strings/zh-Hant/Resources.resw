@@ -527,6 +527,7 @@
   <data name="Agent_NoModel" xml:space="preserve"><value>登入即可使用預設模型 Mars-2.0 Flare，新帳號贈送免費點數。也可以在「設定 › 模型」中新增自己的模型。</value></data>
   <data name="Agent_NoPlan" xml:space="preserve"><value>你的帳號目前沒有有效方案，託管模型已停用。請在「設定 › 帳號」中選擇方案，或在「設定 › 模型」中新增模型。</value></data>
   <data name="Agent_NoAgent" xml:space="preserve"><value>沒有代理程式連線到命令列。請透過 openskydive antigravity 接入 Antigravity，或在「代理程式」選單中切換為「自動」或「內建規劃器」。</value></data>
+  <data name="Agent_HostedOff" xml:space="preserve"><value>託管模型已關閉，本機模型也沒有啟動。請在「代理程式」選單中選一個 Mars 模型。</value></data>
   <data name="Model_ApiKey" xml:space="preserve"><value>API Key</value></data>
   <data name="Model_ApiKeyPaste" xml:space="preserve"><value>貼上 Key</value></data>
   <data name="Model_ApiKeySaved" xml:space="preserve"><value>已儲存 · 貼上可取代</value></data>
@@ -677,6 +678,16 @@
   <data name="Relay_Remove" xml:space="preserve"><value>移除</value></data>
   <data name="Relay_NoAnswer" xml:space="preserve"><value>OpenSkydive 服務沒有回應。</value></data>
   <data name="Relay_NotListed" xml:space="preserve"><value>此中轉站沒有列出 {0}。它列出的是：{1}</value></data>
+  <data name="Relay_Fail_key" xml:space="preserve"><value>API Key 被拒絕。請檢查 Key 是否正確、是否有這個模型的權限。</value></data>
+  <data name="Relay_Fail_model" xml:space="preserve"><value>伺服器不認得這個模型名稱。請核對「模型」欄位。</value></data>
+  <data name="Relay_Fail_endpoint" xml:space="preserve"><value>這個位址上沒有模型介面。請檢查介面位址（OpenAI 格式一般以 /v1 結尾）。</value></data>
+  <data name="Relay_Fail_quota" xml:space="preserve"><value>額度或餘額已用完。請到服務商處儲值，或換一個 Key。</value></data>
+  <data name="Relay_Fail_busy" xml:space="preserve"><value>伺服器限流了。請等一分鐘再測試。</value></data>
+  <data name="Relay_Fail_timeout" xml:space="preserve"><value>伺服器逾時未回應。請檢查網路或代理後再測試。</value></data>
+  <data name="Relay_Fail_local" xml:space="preserve"><value>本機這個位址沒有服務在執行。請先啟動模型服務。</value></data>
+  <data name="Relay_Fail_network" xml:space="preserve"><value>連不上伺服器。請檢查介面位址、網路或代理。</value></data>
+  <data name="Relay_Fail_server" xml:space="preserve"><value>伺服器本身出錯。請稍後再試，或聯絡服務方。</value></data>
+  <data name="Relay_Fail_refused" xml:space="preserve"><value>伺服器拒絕了這個請求，原因見下方原文。</value></data>
   <data name="Relay_EditTitle" xml:space="preserve"><value>編輯 {0}</value></data>
   <data name="Relay_SheetIntro" xml:space="preserve"><value>任何 OpenAI 格式或 Anthropic 格式的 API：中轉站、閘道或你自己的伺服器。</value></data>
   <data name="Relay_Name" xml:space="preserve"><value>名稱</value></data>
@@ -890,5 +901,18 @@
   <data name="Diag_Unreachable" xml:space="preserve"><value>無法連線到 OpenSkydive，請檢查網路後再試一次。</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>頁面捲動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>視窗移動了，螢幕上的書寫已清除。再說一次即可重畫。</value></data>
+
+  <data name="HighRisk_WindowTitle" xml:space="preserve"><value>應用程式控制授權請求</value></data>
+  <data name="HighRisk_Title" xml:space="preserve"><value>允許 OpenSkydive 控制 {0} 嗎？</value></data>
+  <data name="HighRisk_Body" xml:space="preserve"><value>{0} 屬於高風險敏感應用程式。允許後，OpenSkydive 可在 {0} 中點按、輸入和傳送快速鍵。你可以隨時在「設定 › 權限」中撤銷永久授權。</value></data>
+  <data name="HighRisk_Deny" xml:space="preserve"><value>不允許</value></data>
+  <data name="HighRisk_AllowOnce" xml:space="preserve"><value>僅這次允許</value></data>
+  <data name="HighRisk_AllowAlways" xml:space="preserve"><value>永久允許</value></data>
+  <data name="HighRisk_Footnote" xml:space="preserve"><value>「僅這次允許」只在目前任務有效。密碼管理工具、終端機和 iPhone 鏡像輸出永遠不會被控制。</value></data>
+  <data name="HighRisk_SettingsSection" xml:space="preserve"><value>已授權的高風險應用程式</value></data>
+  <data name="HighRisk_SettingsEmpty" xml:space="preserve"><value>目前沒有永久授權的高風險應用程式。</value></data>
+  <data name="HighRisk_SettingsLoading" xml:space="preserve"><value>正在載入已授權應用程式…</value></data>
+  <data name="HighRisk_Revoke" xml:space="preserve"><value>撤銷</value></data>
+  <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>這裡列出你選擇「永久允許」的高風險應用程式。撤銷後在下一次操作時立即生效。密碼管理工具、終端機和 iPhone 鏡像輸出永遠不會被控制。</value></data>
   <data name="Agent_NeedsKey" xml:space="preserve"><value>需要金鑰</value></data>
 </root>

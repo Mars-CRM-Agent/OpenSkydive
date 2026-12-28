@@ -111,12 +111,14 @@ struct HUDView: View {
     }
 
     /// One control at a time. While listening, a stop button ends voice mode and sends the take in
-    /// progress (Esc discards it); while a run is going, a stop button ends the run (Fn still speaks a
-    /// correction); otherwise the mic.
+    /// progress (Esc discards it); while a run is going, a stop button ends the run and voice together,
+    /// also when the bar was summoned to steer it (Fn still speaks a correction); otherwise the mic.
     @ViewBuilder private var controls: some View {
-        if model.isListening, model.consent == nil {
+        if model.phase == .running || model.consent != nil {
+            stopButton(action: model.stop).help("Stop (Esc)")
+        } else if model.isListening {
             stopButton(action: model.toggleListening).help("Stop voice mode (Esc discards what you are saying)")
-        } else if model.isBusy || model.consent != nil {
+        } else if model.isBusy {
             stopButton(action: model.stop).help("Stop (Esc)")
         } else {
             Button(action: model.toggleListening) {

@@ -152,6 +152,9 @@ test("bench/compare/osa.js runs readbacks through its own pool, not osascript pr
   assert.match(src, /createPool\(\)/);
   assert.match(src, /trim: false/);
   assert.doesNotMatch(src.replace(/\/\/.*$/gm, ""), /(execFile|spawn|exec)\s*\(/);
+  // The per-call control mode lives in its own module and loads only behind OSD_BENCH_OSA=spawn.
+  assert.match(src, /SPAWN_EACH = process\.env\.OSD_BENCH_OSA === "spawn"/);
+  assert.match(src, /SPAWN_EACH \? await import\("\.\/osa-spawn\.js"\) : null/);
 });
 
 // Nothing in src/ may start osascript except the pool: a new osascript per call is a new

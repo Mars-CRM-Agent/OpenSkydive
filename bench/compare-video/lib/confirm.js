@@ -7,17 +7,41 @@
 // recognition (Vision, through lib/ocr.jxa.js) on a screenshot of the main display, clicks "Now"
 // with the real pointer, puts the pointer back, and records the time and the pill's text so the
 // composed video can mark every confirmation a person had to give.
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { FREEFALL } from "../drivers/common.js";
 import { mainDisplay, movePointer, pointer } from "./mac.js";
-import { cliclick, run, sleep } from "./sh.js";
+import { cliclick, jxa, run, sleep } from "./sh.js";
 
-const OCR = fileURLToPath(new URL("./ocr.jxa.js", import.meta.url));
-// Each check runs `agent-desktop find` as its own process, and WindowServer keeps one Mach port per
-// exited client until logout: at 250 ms a 180 s take ran about 700 of them (2026-12-23). Check once a second.
+// The checks and the text recognition run in the harness's resident osascript workers (bench/compare/osa.js).
+// Each used to be a process of its own (`agent-desktop find`, `osascript`), and WindowServer keeps one Mach
+// port per exited client until logout: at 250 ms a 180 s take ran about 700 of them (2026-12-23).
+const OCR = readFileSync(fileURLToPath(new URL("./ocr.jxa.js", import.meta.url)), "utf8");
 const PERIOD_MS = 1000;
+// "true" when an element of the app's windows has that exact title, description or value. At most
+// 1,000 elements (about 3.7 ms each in JXA, 2026-12-27), so a walk ends inside the 5 s timeout: a call
+// that times out ends its worker, and the next call would start a new osascript.
+const HAS_TEXT = `ObjC.import('AppKit'); ObjC.import('ApplicationServices');
+function run(argv) {
+  const byId = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(argv[0]);
+  if (!(byId.count > 0)) return "false";
+  const app = $.AXUIElementCreateApplication(byId.objectAtIndex(0).processIdentifier);
+  const r0 = Ref(); if ($.AXUIElementCopyAttributeValue(app, $("AXWindows"), r0) !== 0) return "false";
+  const W = ObjC.castRefToObject(r0[0]), stack = [];
+  for (let i = 0; i < W.count; i++) stack.push([W.objectAtIndex(i), 0]);
+  const names = $(["AXTitle", "AXDescription", "AXValue", "AXChildren"]);
+  for (let n = 0; stack.length && n < 1000; n++) {
+    const [el, d] = stack.pop();
+    const r = Ref(); if ($.AXUIElementCopyMultipleAttributeValues(el, names, 0, r) !== 0) continue;
+    const v = ObjC.castRefToObject(r[0]);
+    for (let i = 0; i < 3; i++) { const s = v.objectAtIndex(i); if (s.isKindOfClass($.NSString) && s.js === argv[1]) return "true"; }
+    const k = v.objectAtIndex(3);
+    if (d < 25 && k.isKindOfClass($.NSArray)) for (let i = 0; i < k.count; i++) stack.push([k.objectAtIndex(i), d + 1]);
+  }
+  return "false";
+}`;
 
 // The "Now" button right of "Cancel" on one line, with the pill text left of "Cancel".
 export function findPill(words) {
@@ -32,15 +56,14 @@ export function findPill(words) {
   return null;
 }
 
-// Whether Freefall's box says it is waiting for an answer (an accessibility read, about 0.35 s).
-const waiting = () => run("agent-desktop", ["find", "--app", "Freefall", "--name", "Waiting for you"], { timeout: 5000 })
-  .then((o) => /"total_matches":\s*[1-9]/.test(o)).catch(() => false);
+// Whether Freefall's box says it is waiting for an answer (an accessibility read).
+const waiting = () => jxa(HAS_TEXT, [FREEFALL, "Waiting for you"], 5000).then((o) => o === "true").catch(() => false);
 
 // The pill as on-screen words now; fast recognition (0.5 s on the 5K display; accurate takes 1.6 s,
 // longer than the pill's countdown).
 async function readPill(png) {
   await run("screencapture", ["-x", "-D1", png]);
-  return findPill(JSON.parse(await run("osascript", ["-l", "JavaScript", OCR, png, "fast"])));
+  return findPill(JSON.parse(await jxa(OCR, [png, "fast"], 15000)));
 }
 
 // Starts watching; returns { confirms, misses, stop() }. t0 is the wall time the instruction was sent.

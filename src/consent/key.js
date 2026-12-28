@@ -1,6 +1,6 @@
 // The key only the OpenSkydive app and this service share: a file in the state directory that this user alone can
-// read. An answer to a payment question needs it (routes.js), so an MCP client, a web page or a token holder cannot
-// give one over the local port. A program that already runs as this user can read the file; that is the limit.
+// read. Answering a consent prompt or revoking a grant needs it (routes.js), so an MCP client, a web page, a model
+// or a client-token holder cannot forge consent over the local port.
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

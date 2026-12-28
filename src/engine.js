@@ -8,6 +8,7 @@
 import { shiftStep } from "./shift.js";
 import { stateFor } from "./state.js";
 import { highRiskRefusal, keyboardRefusal, needsFront } from "./keyguard.js";
+import { resolveHighRisk } from "./executor/highrisk.js";
 import { canFront, frontPlan } from "./frontplan.js";
 import { fillStep } from "./sheet.js";
 import { isSheetStep, sheetStep } from "./sheetwrite.js";
@@ -70,11 +71,12 @@ function preview(text) {
 const brief = (step) => ("draw" in step || "strokes" in step ? { ["draw" in step ? "draw" : "strokes"]: `${(step.draw ?? step.strokes)?.length ?? 0} stroke(s)` } : step);
 
 export class Engine {
-  constructor(executor, vision, { pollMs = 250, typeChunkSize = DEFAULT_TYPE_CHUNK_SIZE } = {}) {
+  constructor(executor, vision, { pollMs = 250, typeChunkSize = DEFAULT_TYPE_CHUNK_SIZE, consent = null } = {}) {
     this.x = executor;
     this.vision = vision;
     this.pollMs = pollMs;
     this.typeChunkSize = Math.max(1, typeChunkSize);
+    this.consent = consent;
     // app -> the AX text its last ax wait read. Per app: plans on different apps run at once.
     this.lastDumps = new Map();
   }
@@ -254,8 +256,9 @@ export class Engine {
     const events = [];
     let baseline = null, failed = null, pre = [], waitMs = 0; // waitMs: time in wait steps, part of steps_ms
     const target = elementTargets(this.x, app, args.capture_id ?? null);
-    // High-risk apps take no input at all; WeChat takes it only in the foreground (frontplan.js). Either refuses the plan before any step runs.
-    const refused = (await highRiskRefusal(app, all, this.x)) ?? keyboardRefusal(app, all, { front: this.front || canFront(this.x), window: args.window });
+    // High-risk apps take no input unless consentable and approved; WeChat takes it only in the foreground (frontplan.js).
+    const hr = await resolveHighRisk(await highRiskRefusal(app, all, this.x), this.consent);
+    const refused = hr ?? keyboardRefusal(app, all, { front: this.front || canFront(this.x), window: args.window });
     if (!refused && !this.front && canFront(this.x) && needsFront(app, all)) return frontPlan(this, args, hooks);
     if (refused) {
       failed = { ...refused, step: brief(all[refused.i]), aborted: false };

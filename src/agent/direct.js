@@ -14,6 +14,10 @@ import { withContext } from "./thread.js";
 const EXACT = new Set(["id", "name", "alias", "heard before"]);
 const isBrowser = (a) => (a.id.toLowerCase() in MAC_BROWSERS) || WIN_BROWSERS.some((b) => [a.id, a.image, a.path].some((x) => String(x ?? "").toLowerCase().endsWith(b)));
 const isKept = (a) => ["terminal", "password"].includes(knownHighRisk(a.id)?.kind ?? knownHighRisk(a.name)?.kind);
+const isHighRiskApp = (a) => {
+  const hit = knownHighRisk(a?.id) ?? knownHighRisk(a?.name);
+  return Boolean(hit && hit.kind !== "browser");
+};
 const zhOf = (s) => /[\u3400-\u9fff]/.test(s);
 const ORDER = [/^(?:第?一个?|1|first|the first(?: one)?|前者)$/i, /^(?:第?二个?|2|second|the second(?: one)?|后者)$/i, /^(?:第?三个?|3|third|the third(?: one)?)$/i];
 
@@ -41,8 +45,10 @@ export function directTarget(text, list, memory, os) {
   if (f.browser) return { ...r, browser: true };
   if (f.ask) return { ...r, ask: f.ask };
   if (!f.app || f.how === "close name") return null;
-  // A misheard word must not open a terminal or a password manager.
-  if ((!EXACT.has(f.how) || r.verb === "window") && isKept(f.app)) return null;
+  // A misheard word must not open a terminal or a password manager; window shortcuts (e.g. fullscreen)
+  // must never bypass high-risk consent or hard-block rules for any high-risk app (including Codex).
+  if (!EXACT.has(f.how) && isKept(f.app)) return null;
+  if (r.verb === "window" && isHighRiskApp(f.app)) return null;
   return { ...r, app: f.app };
 }
 function withoutLast(name, list, memory, os) {
@@ -106,7 +112,7 @@ export class DirectRun {
       }
       if (g.focus && !app) return end(false, zh ? "没看到要放大的窗口。" : "There is no window to make larger.");
       if (!app) return end(false, zh ? "没找到默认浏览器。" : "No default browser was found.");
-      if (g.focus && isKept(app)) return end(false, notFull(app, zh));
+      if (g.focus && isHighRiskApp(app)) return end(false, notFull(app, zh));
       const args = { app: app.id };
       this.status("acting", "activate_app");
       this.emit({ type: "tool", name: "activate_app", args, state: "started" });

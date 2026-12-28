@@ -4,6 +4,7 @@ use windows::core::{BOOL, HSTRING, PCWSTR};
 use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
+use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR};
 use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
@@ -29,6 +30,18 @@ unsafe extern "system" fn collect(h: HWND, lp: LPARAM) -> BOOL {
     let v = &mut *(lp.0 as *mut Vec<HWND>);
     v.push(h);
     true.into()
+}
+
+unsafe extern "system" fn count(_m: HMONITOR, _dc: HDC, _r: *mut RECT, lp: LPARAM) -> BOOL {
+    *(lp.0 as *mut usize) += 1;
+    true.into()
+}
+
+/// How many displays this rectangle touches.
+pub fn displays_under(r: RECT) -> usize {
+    let mut n = 0usize;
+    let _ = unsafe { EnumDisplayMonitors(None, Some(&r), Some(count), LPARAM(&mut n as *mut _ as isize)) };
+    n
 }
 
 /// All top-level windows, front to back.
@@ -241,6 +254,24 @@ pub fn file_description(path: &str) -> Option<String> {
 pub fn taskbar() -> Option<HWND> {
     let cls = HSTRING::from("Shell_TrayWnd");
     unsafe { windows::Win32::UI::WindowsAndMessaging::FindWindowW(PCWSTR(cls.as_ptr()), PCWSTR::null()) }.ok().filter(|h| !h.is_invalid())
+}
+
+/// On-screen standard app windows, front first, for the planner's initial `[Screen: ...]` line.
+pub fn on_screen_windows(procs: &std::collections::HashMap<u32, String>) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for h in top_windows() {
+        if !is_app_window(h) || minimized(h) {
+            continue;
+        }
+        let r = frame_rect(h);
+        let pid = owner_pid(h);
+        let app = procs.get(&pid).map(String::as_str).unwrap_or("");
+        if !crate::winlist::include_window(&class_name(h), r.right - r.left, r.bottom - r.top, app) {
+            continue;
+        }
+        out.push((app.to_string(), title(h)));
+    }
+    out
 }
 
 /// The real Windows desktop host window (`Progman` or `WorkerW` that owns a `SHELLDLL_DefView` child).

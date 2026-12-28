@@ -84,6 +84,7 @@ internal sealed partial class OutputFloat : IDisposable
         scaleHost.Children.Add(contentHost);
         window.Content = scaleHost;
         backdrop.UseLiquid(window, hwnd);
+        backdrop.DragEnded += SaveDraggedPosition;
         scaleHost.LayoutUpdated += (_, _) => UpdateBackdropShapes();
 
         expiry = new OutputExpiry(model, window, hwnd, contentHost,
@@ -266,6 +267,15 @@ internal sealed partial class OutputFloat : IDisposable
         var cx = Math.Clamp(x, work.Left, Math.Max(work.Left, work.Right - wPx));
         var cy = Math.Clamp(y, work.Top, Math.Max(work.Top, work.Bottom - hPx));
         return (cx, cy);
+    }
+
+    /// <summary>A liquid-glass drag moved the window itself (GlassDrag); keep the card where it was dropped.</summary>
+    void SaveDraggedPosition()
+    {
+        var pos = window.AppWindow.Position;
+        placedX = pos.X;
+        placedY = pos.Y;
+        pinned = true;
     }
 
     void TakeFocusForCopy()

@@ -527,6 +527,7 @@
   <data name="Agent_NoModel" xml:space="preserve"><value>Sign in to use the default model, Mars-2.0 Flare. New accounts get free credits. Or add your own model under Settings › Model.</value></data>
   <data name="Agent_NoPlan" xml:space="preserve"><value>Your account has no active plan, so the hosted model is off. Choose a plan under Settings › Account, or add a model under Settings › Model.</value></data>
   <data name="Agent_NoAgent" xml:space="preserve"><value>No agent is connected to the command bar. Connect Antigravity (openskydive antigravity), or switch to Auto or Built-in planner in the Agent menu.</value></data>
+  <data name="Agent_HostedOff" xml:space="preserve"><value>The hosted model is off and the local model is not running. Pick a Mars model in the Agent menu.</value></data>
   <data name="Model_ApiKey" xml:space="preserve"><value>API key</value></data>
   <data name="Model_ApiKeyPaste" xml:space="preserve"><value>Paste a key</value></data>
   <data name="Model_ApiKeySaved" xml:space="preserve"><value>Saved · paste to replace</value></data>
@@ -677,6 +678,16 @@
   <data name="Relay_Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="Relay_NoAnswer" xml:space="preserve"><value>The OpenSkydive service did not answer.</value></data>
   <data name="Relay_NotListed" xml:space="preserve"><value>This relay does not list {0}. It lists: {1}</value></data>
+  <data name="Relay_Fail_key" xml:space="preserve"><value>The API key was refused. Check the key, and that it may use this model.</value></data>
+  <data name="Relay_Fail_model" xml:space="preserve"><value>The server does not know this model name. Check the model name.</value></data>
+  <data name="Relay_Fail_endpoint" xml:space="preserve"><value>There is no model API at this address. Check the base URL (the OpenAI format usually ends in /v1).</value></data>
+  <data name="Relay_Fail_quota" xml:space="preserve"><value>The quota or balance is used up. Top up with the provider, or use another key.</value></data>
+  <data name="Relay_Fail_busy" xml:space="preserve"><value>The server is rate limiting. Wait a minute and test again.</value></data>
+  <data name="Relay_Fail_timeout" xml:space="preserve"><value>The server did not answer in time. Check the network or proxy, then test again.</value></data>
+  <data name="Relay_Fail_local" xml:space="preserve"><value>Nothing answers at this address on this computer. Start the model server first.</value></data>
+  <data name="Relay_Fail_network" xml:space="preserve"><value>Cannot reach the server. Check the base URL, the network or the proxy.</value></data>
+  <data name="Relay_Fail_server" xml:space="preserve"><value>The server had an error of its own. Try again later, or ask its operator.</value></data>
+  <data name="Relay_Fail_refused" xml:space="preserve"><value>The server refused the request. The reply below says why.</value></data>
   <data name="Relay_EditTitle" xml:space="preserve"><value>Edit {0}</value></data>
   <data name="Relay_SheetIntro" xml:space="preserve"><value>Any OpenAI- or Anthropic-format API: a relay (中转站), a gateway or your own server.</value></data>
   <data name="Relay_Name" xml:space="preserve"><value>Name</value></data>
@@ -890,5 +901,18 @@
   <data name="Diag_Unreachable" xml:space="preserve"><value>Could not reach OpenSkydive. Check your network and try again.</value></data>
   <data name="Board_Scrolled" xml:space="preserve"><value>The page scrolled, so the writing was cleared. Say it again to redraw it.</value></data>
   <data name="Board_Moved" xml:space="preserve"><value>The window moved, so the writing was cleared. Say it again to redraw it.</value></data>
+
+  <data name="HighRisk_WindowTitle" xml:space="preserve"><value>App Control Request</value></data>
+  <data name="HighRisk_Title" xml:space="preserve"><value>Allow OpenSkydive to control {0}?</value></data>
+  <data name="HighRisk_Body" xml:space="preserve"><value>{0} is a sensitive high-risk app. If you allow this, OpenSkydive can click, type and send shortcuts in {0}. You can revoke permanent access anytime in Settings › Permissions.</value></data>
+  <data name="HighRisk_Deny" xml:space="preserve"><value>Don't Allow</value></data>
+  <data name="HighRisk_AllowOnce" xml:space="preserve"><value>Allow Once</value></data>
+  <data name="HighRisk_AllowAlways" xml:space="preserve"><value>Allow Always</value></data>
+  <data name="HighRisk_Footnote" xml:space="preserve"><value>Allow Once applies to the current task only. Password managers, terminals and iPhone Mirroring are never controlled.</value></data>
+  <data name="HighRisk_SettingsSection" xml:space="preserve"><value>Authorized sensitive apps</value></data>
+  <data name="HighRisk_SettingsEmpty" xml:space="preserve"><value>No sensitive apps are permanently allowed.</value></data>
+  <data name="HighRisk_SettingsLoading" xml:space="preserve"><value>Loading authorized apps…</value></data>
+  <data name="HighRisk_Revoke" xml:space="preserve"><value>Revoke</value></data>
+  <data name="HighRisk_SettingsFooter" xml:space="preserve"><value>Apps you chose "Allow Always" for. Revoking takes effect immediately on the next action. Password managers, terminals and iPhone Mirroring are never controlled.</value></data>
   <data name="Agent_NeedsKey" xml:space="preserve"><value>Needs key</value></data>
 </root>

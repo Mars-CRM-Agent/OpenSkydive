@@ -82,10 +82,13 @@ public sealed class ConsentClient(string baseUrl)
     /// <summary>The question has been played, or there is no voice: words said from now on can answer it.</summary>
     public Task AskedAsync(string id) => PostAsync("ui/consent/asked", new() { ["consent_id"] = id });
 
-    /// <summary>Words the user said; the service decides whether they are a plain yes or no.</summary>
-    public Task HeardAsync(string id, string text, TimeSpan? startedAgo)
+    /// <summary>Words the user said; the service decides whether they are a plain yes or no, and from <paramref name="sounds"/>
+    /// (<see cref="SpokenSounds"/>) whether anything else was said right before. <paramref name="wordsAgo"/>: since the
+    /// first words of a voice-mode take.</summary>
+    public Task HeardAsync(string id, string text, TimeSpan? startedAgo, TimeSpan? wordsAgo, long[][] sounds)
     {
-        var body = new Dictionary<string, object?> { ["consent_id"] = id, ["text"] = text };
+        var body = new Dictionary<string, object?> { ["consent_id"] = id, ["text"] = text, ["sounds"] = sounds };
+        if (wordsAgo is { } words) body["words_ms_ago"] = (long)words.TotalMilliseconds;
         if (startedAgo is { } ago) body["started_ms_ago"] = (long)ago.TotalMilliseconds;
         return PostAsync("ui/consent/heard", body);
     }
@@ -131,7 +134,7 @@ public sealed class ConsentClient(string baseUrl)
             if (Str("consent_id") is not { } id) return null;
             return Str("type") switch
             {
-                "consent" => new ConsentEvent.Asked(new PaymentConsent(id, Str("run_id"), Str("text") ?? "")),
+                "consent" when Str("kind") != "high_risk_app" => new ConsentEvent.Asked(new PaymentConsent(id, Str("run_id"), Str("text") ?? "")),
                 "consent_closed" => new ConsentEvent.Closed(id, o.TryGetProperty("allowed", out var a) && a.ValueKind == JsonValueKind.True),
                 _ => null,
             };
