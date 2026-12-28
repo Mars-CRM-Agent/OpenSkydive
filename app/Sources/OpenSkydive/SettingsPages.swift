@@ -37,10 +37,13 @@ struct ServiceSettings: View {
     }
 }
 
-/// Live status of each macOS approval, with a way to ask for the missing ones.
+/// Live status of each macOS approval, with a way to ask for the missing ones, plus permanent high-risk app grants.
 struct PermissionsSettings: View {
+    @ObservedObject var supervisor: ServiceSupervisor
     var onboarding: () -> Void
     @StateObject private var status = PermissionStatus()
+    @State private var grants: [HighRiskGrant] = []
+    @State private var grantsLoaded = false
 
     var body: some View {
         SettingsPage(pane: .permissions) {
@@ -67,8 +70,51 @@ struct PermissionsSettings: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             Section { Button("Review permissions…", action: onboarding) }
+            Section {
+                if grants.isEmpty {
+                    Text(grantsLoaded
+                         ? String(ui: "No sensitive apps are permanently allowed.")
+                         : String(ui: "Loading authorized apps…"))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(grants) { g in
+                        HStack(alignment: .center, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: g.name)
+                                Text(verbatim: g.id).font(.caption.monospaced()).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Revoke") { Task { await revoke(g.id) } }
+                                .accessibilityIdentifier("revokeHighRisk:\(g.id)")
+                        }
+                    }
+                }
+            } header: {
+                Text("Authorized sensitive apps")
+            } footer: {
+                Text("Apps you chose \"Allow Always\" for. Revoking takes effect immediately on the next action. Password managers, terminals and iPhone Mirroring are never controlled.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .onAppear { status.start() }
         .onDisappear { status.stop() }
+        .task(id: supervisor.health?.started) { await loadGrants() }
+        .onReceive(NotificationCenter.default.publisher(for: HighRiskConsentCenter.grantsChanged)) { _ in
+            Task { await loadGrants() }
+        }
+    }
+
+    private func loadGrants() async {
+        if let list = await ConsentClient(base: supervisor.baseURL).listGrants() {
+            grants = list
+        }
+        grantsLoaded = true
+    }
+
+    private func revoke(_ appID: String) async {
+        _ = await ConsentClient(base: supervisor.baseURL).revokeGrant(appID)
+        await loadGrants()
     }
 }

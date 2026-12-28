@@ -25,6 +25,7 @@ import { Thread, withContext, ASK_LEAD } from "./thread.js";
 import { limitsFor, shrinkOn413 } from "./projection.js";
 import { Shots, quotesPixels } from "./shots.js";
 import { Verifier, highRiskStop, judgeOf, notDoneClaim, withBrowserNotice } from "./verify.js";
+import { withConsentScope } from "../consent/gate.js";
 import { record } from "./record.js";
 import { Budget, pauseRun } from "./budget.js"; import { settleAnswer, steeredOut } from "./settle.js";
 import { observeApp } from "../screentext.js";
@@ -68,6 +69,7 @@ export class AgentRun {
     this.latest = new Map(); // app -> newest AX state read, for naming element targets
     this.stats = { turns: 0, tool_calls: 0, model_ms: 0, started: Date.now() };
     this.appsUsed = new Set(); // apps it acted on, for the usage log
+    this.onceAllowed = new Set(); // consentable high-risk apps allowed once for this run
     this.shots = new Shots({ norm: brain.convention === "norm1000yx" }); // screenshots as the model sees them, and its pixels mapped back (shots.js)
     // No answer before a look at what changed; a live planner also not before acting in the app it opened (verify.js).
     this.repeat = this.thread.asked.repeats(instruction); this.verifier = new Verifier({ enabled: verify, actFirst: this.stateful, said: () => this.said, repeat: this.repeat, early: context?.early }); // early: early-check.js; repeat: the newest earlier run with these words, if it finished and made content (repeat.js)
@@ -78,17 +80,17 @@ export class AgentRun {
   start(after) {
     const resume = (e) => (steeredOut(this, e) ? this.turns().catch(resume) : Promise.reject(e)); // a steer is never the run's error
     this.done = (async () => { if (after) await after.catch(() => {}); return this.loop(); })().catch(resume)
-      // A hosted live session refused for its plan (realtime.js closeError) ends like any task without a plan.
-      .catch((e) => { if (e.code === "no_plan" || e.code === "free_used") this.code = e.code; return this.finish(false, e.code === "free_used" ? e.message : `Error: ${e.message}`, "error", e.message); })
+      // A Stop aborts what is in flight (the answer's check too): stopped, not an error. A live session refused for its plan (realtime.js closeError) ends like any task without a plan.
+      .catch((e) => { if (this.stopped) return this.finish(false, "Stopped.", "stopped"); if (e.code === "no_plan" || e.code === "free_used") this.code = e.code; return this.finish(false, e.code === "free_used" ? e.message : `Error: ${e.message}`, "error", e.message); })
       .then(async (r) => { await this.settled; return r; }); // the final event, with the server's receipts, is out
     return this.done;
   }
 
-  steer(text, context) {
+  // `queue`: a spoken sentence that only adds to the task (steer.js) waits for the next turn instead of aborting this one.
+  steer(text, context, queue = false) {
     this.said.push(text); this.partial = ""; this.context = pointedContext(this.context, context); // a take may bring point shots (mark_screen)
-    this.inbox.push(withContext(text, context));
-    this.verifier.steered(); this.emit({ type: "status", state: "planning", message: "steered" }); this.emit({ type: "instruction", n: this.said.length, text: String(text).slice(0, 200) });
-    if (!this.reviewing) this.ctl?.abort(new Error("steered")); // an answer under check keeps its verdict (settle.js)
+    this.inbox.push(withContext(text, context)); this.verifier.steered(); this.emit({ type: "instruction", n: this.said.length, text: String(text).slice(0, 200) });
+    if (!queue) { this.emit({ type: "status", state: "planning", message: "steered" }); if (!this.reviewing) this.ctl?.abort(new Error("steered")); } // a queued addition never aborts its step; an answer under check keeps its verdict (settle.js)
   }
 
   stop() { this.stopped = true; this.ctl?.abort(new Error("stopped")); }
@@ -155,8 +157,8 @@ export class AgentRun {
         if (end) return end;
         continue; // steered while wrapping up: the steer starts a fresh budget
       }
-      this.ctl = new AbortController();
-      const signal = this.ctl.signal;
+      this.ctl = new AbortController(); const signal = this.ctl.signal;
+      if (this.stopped) return this.finish(false, "Stopped.", "stopped"); // a Stop during the awaits above (creditCap reads receipts) aborted the last turn's spent controller
       if (turn > 1) this.status("planning", `turn ${turn}`);
       const execs = [];
       // Calls on one app run in order (a steer cancels the ones still waiting); calls on different
@@ -176,7 +178,7 @@ export class AgentRun {
             const after = app ? Promise.all([barrier, onApp.get(app)]) : Promise.all(execs);
             const slot = execs.length, seq = app ? (seqFor.get(app) ?? 0) + 1 : 0; if (app) seqFor.set(app, seq);
             const skipState = app ? () => (seqFor.get(app) ?? 0) > seq : null;
-            const p = after.then(() => this.exec(call, signal, slot, skipState));
+            const p = after.then(() => withConsentScope({ run: this.id, signal, said: this.said, once: this.onceAllowed }, () => this.exec(call, signal, slot, skipState)));
             execs.push(p);
             if (app) onApp.set(app, p);
             else barrier = p;
@@ -191,7 +193,7 @@ export class AgentRun {
       this.emit({ type: "turn", n: turn, ms: r?.ms ?? null, first_token_ms: r?.firstTokenMs ?? null, sent_ms: r?.sentMs ?? null, bytes: r?.usage?.bytes ?? null, input: r?.usage?.input ?? null, tool_calls: results.map((x) => x.call.function.name), interrupted: signal.aborted });
       if (results.length) record(t, r?.text ?? "", results, this.seen, this.id);
       if (err && !signal.aborted) { if (shrinkOn413(err, t, this.rt.log) || this.fallback?.take(err, this)) continue; throw err; }
-      if (signal.aborted || goOn(this, t, r, results)) continue; // an answer the output limit cut off goes on (#135)
+      if (signal.aborted || (this.inbox.length && !results.length) || goOn(this, t, r, results)) continue; // an answer cut off goes on (#135); a steer queued before the answer is taken up
       budget.settle(results); this.verifier.note(results);
       const unpaid = paymentStop(results); if (unpaid) { this.code = "payment"; return this.finish(false, unpaid, "error", declinedNote(results)); } const risky = highRiskStop(results, this.said); if (risky) { this.browserOff = results.find((x) => x.failed?.highRisk?.browser)?.failed.highRisk.browser; return this.finish(false, risky, "error", "high-risk app"); } // never driven: say why; a browser left off names itself for its switch (#65)
       const closed = await closeEarly(this, results); if (closed) return closed; // after every stop check: a verified last step ends the run without a closing call
@@ -207,7 +209,7 @@ export class AgentRun {
       if (back?.steered || settleAnswer(this, back, r.text, !!own)) continue; // new words: never an end branch below
       if (back?.push) { t.push({ role: "user", content: back.push }, { kind: "verify", run: this.id }); this.status("planning", "verifying"); continue; }
       if (back?.end) return this.finish(false, back.end, "error", "not verified");
-      if (!results.length) { if (r.text) await showOpened(this); const miss = (r.text && await this.aim?.arrive()) || own; if (settleAnswer(this, null, r.text, !!miss)) continue; return miss ? this.finish(false, miss, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
+      if (!results.length) { if (r.text) await showOpened(this); const miss = (r.text && await this.aim?.arrive(r.text)) || own; if (settleAnswer(this, null, r.text, !!miss)) continue; return miss ? this.finish(false, miss, "error", "said not done") : this.finish(!!r.text, r.text || "The model gave no answer."); } // #59; a "NOT DONE:" answer ends unfinished
     }
   }
 

@@ -33,7 +33,7 @@ sealed partial class MagnifierSource
         try
         {
             if (disposed) return;
-            lock (surfaceGate) CanvasComposition.Resize(target.Surface, new Size(w, h));
+            using (PressTiming.Span("ui: surface resize")) lock (surfaceGate) CanvasComposition.Resize(target.Surface, new Size(w, h));
             resizeFailures = 0;
         }
         catch (Exception ex)
@@ -54,6 +54,8 @@ sealed partial class MagnifierSource
         if (target.Frames == 0 && pacing.Hold()) return; // OPENSKYDIVE_GLASS_FEED_DELAY_MS test hook
         // The window grew or shrank: the pool must match it, or frames come cropped or padded.
         if (pool is { } p && (w != (int)bitmap.SizeInPixels.Width || h != (int)bitmap.SizeInPixels.Height)) p.Recreate(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, frame.ContentSize);
+        // After a drag: no frame that still shows the place before it (ResumeGate).
+        if (gate.Hold(bitmap, w, h)) return;
         if (target.Frames == 0 && Blank(bitmap, w, h)) return; // a black copy is never refracted (issue #146)
         if (target.Surface.SizeInt32.Width != w || target.Surface.SizeInt32.Height != h)
         {
@@ -61,20 +63,26 @@ sealed partial class MagnifierSource
             // next frame. Resized from this capture thread, it could land inside XAML's frame commit on the window's
             // thread, which then failed with D2DERR_WRONG_STATE in DCompTreeHost::PreCommitMainDevice and XAML ended
             // the app (issue #148: 8 of 10 takes that ended on the no-words card).
-            if (Interlocked.Exchange(ref resizing, 1) == 0) queue.TryEnqueue(() => ResizeSurface(w, h));
+            if (Interlocked.Exchange(ref resizing, 1) == 0) ui.TryEnqueue(() => ResizeSurface(w, h));
             return;
         }
-        lock (surfaceGate)
+        // A frame taken while the heartbeat probe tints the magnifier is not drawn: it would light the bar (#149).
+        if (!heartbeat.SuppressDraw)
         {
-            using var ds = CanvasComposition.CreateDrawingSession(target.Surface, new Rect(0, 0, w, h), 96);
-            ds.DrawImage(bitmap, new Rect(0, 0, w, h), new Rect(0, 0, w, h));
+            using (PressTiming.Span("capture: draw"))
+            lock (surfaceGate)
+            {
+                using var ds = CanvasComposition.CreateDrawingSession(target.Surface, new Rect(0, 0, w, h), 96);
+                ds.DrawImage(bitmap, new Rect(0, 0, w, h), new Rect(0, 0, w, h));
+            }
+            using (PressTiming.Span("capture: gate readback")) gate.Remember(bitmap, w, h);
         }
-        heartbeat.Frame(bitmap, w, h);
-        luma.Frame(bitmap, w, h);
+        using (PressTiming.Span("capture: heartbeat readback")) heartbeat.Frame(bitmap, w, h);
+        using (PressTiming.Span("capture: luma readback")) luma.Frame(bitmap, w, h);
         if (target.Frames++ != 0) return;
-        var verdict = pacing.FirstFrame();
+        var verdict = resumingFromMove ? (Ms: 0L, TooSlow: false) : pacing.FirstFrame();
         LiquidGlass.Trace($"magnifier first frame {w}x{h} after {verdict.Ms} ms");
-        queue.TryEnqueue(() =>
+        ui.TryEnqueue(() =>
         {
             if (disposed) return;
             if (verdict.TooSlow) { Fail($"slow backdrop feed: first frame after {verdict.Ms} ms"); return; }
@@ -91,4 +99,21 @@ sealed partial class MagnifierSource
         if (blankFrames == BlankFrame.Limit) queue.TryEnqueue(() => Fail($"blank backdrop: {BlankFrame.Limit} black frames"));
         return true;
     }
+
+    /// <summary>No frame within a second of a start turns liquid glass off.</summary>
+    void StartFrameWatchdog()
+    {
+        StopFrameWatchdog();
+        frameWatchdog = queue.CreateTimer();
+        frameWatchdog.Interval = TimeSpan.FromMilliseconds(1000);
+        frameWatchdog.IsRepeating = false;
+        frameWatchdog.Tick += (_, _) =>
+        {
+            if (!disposed && tick.IsRunning && target.Frames == 0)
+                Fail("no backdrop frames arrived");
+        };
+        frameWatchdog.Start();
+    }
+
+    void StopFrameWatchdog() { frameWatchdog?.Stop(); frameWatchdog = null; }
 }

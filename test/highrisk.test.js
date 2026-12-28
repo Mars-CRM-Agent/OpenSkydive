@@ -87,7 +87,13 @@ test("the native executor from createExecutor never sends a high-risk app's inpu
     // A name only the Start menu knows (Windows) is checked by the .exe it resolves to.
     x.findApp = async () => "C:\\Program Files\\Mozilla Firefox\\firefox.exe";
     await assert.rejects(x.type("火狐浏览器", "x"), /high-risk: Firefox/);
-    assert.deepEqual(h.seen.filter((r) => r.op === "type").map((r) => r.app), ["火狐浏览器"], "only the unknown name reached the helper, never firefox.exe");
+    const typedApps = h.seen.filter((r) => r.op === "type").map((r) => r.app);
+    if (process.platform === "win32") {
+      // On Windows, winResolver checks findApp before sending any input, so not even the Start-menu alias reaches type.
+      assert.deepEqual(typedApps, [], "on Windows, winResolver refuses the Start-menu alias before any type op reaches the helper");
+    } else {
+      assert.deepEqual(typedApps, ["火狐浏览器"], "only the unknown name reached the helper, never firefox.exe");
+    }
   } finally { await x.close(); h.close(); }
 });
 

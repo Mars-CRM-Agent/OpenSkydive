@@ -27,3 +27,22 @@ test("a burst that closes without done still delivers what it settled", () => {
   relay.close();
   assert.deepEqual(out.filter((r) => r.is_final).map((r) => r.text), ["打开备忘录"]);
 });
+
+// The gate's 2 s of silence already ended the speech: the apps send such text at once (endpoint), never a sentence
+// end inside a burst that is still open, nor text settled while the speaker started again.
+test("text of a burst stopped on trailing silence is an endpoint; a sentence end mid-burst is not", () => {
+  const out = [];
+  const relay = new MarsRelay(() => ({ send() {}, stop() {}, close() {} }), (r) => out.push(r), () => {}, { words: (c) => c, pcm16: () => Buffer.alloc(0) });
+  relay.open("test");
+  const b = relay.burst;
+  relay.message(b, { type: "text", final: "打开计算器。", interim: "" });
+  relay.stop("trailing silence");
+  relay.message(b, { type: "done", text: "打开计算器。算一下三乘七" });
+  relay.open("test");
+  const c = relay.burst;
+  relay.stop("trailing silence");
+  relay.open("test"); // the speaker started again before c settled
+  relay.message(c, { type: "done", text: "然后关掉" });
+  relay.close();
+  assert.deepEqual(out.filter((r) => r.is_final).map((r) => [r.text, !!r.endpoint]), [["打开计算器。", false], ["算一下三乘七", true], ["然后关掉", false]]);
+});
