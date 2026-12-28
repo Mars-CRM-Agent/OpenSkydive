@@ -2,7 +2,7 @@
 // name, then window title; an app in the tray or a Store app is opened first), wins the foreground with AttachThreadInput (an Alt tap would put some apps'
 // menus in keyboard mode), checks before every key that the window is still in front, pastes each image
 // (bitmap plus PNG on the clipboard) and then the words with Ctrl+V, and puts the clipboard's text or
-// image back. Nothing is sent. Arguments travel as JSON in an environment variable (Chinese stays intact).
+// image back (every clipboard call retried while a clipboard manager holds it). Nothing is sent. Arguments travel as JSON in an environment variable (Chinese stays intact).
 import { execFile } from "node:child_process";
 
 const VK = { ctrl: 0x11, control: 0x11, shift: 0x10, alt: 0x12, win: 0x5b, enter: 0x0d, return: 0x0d, tab: 0x09, escape: 0x1b, esc: 0x1b, space: 0x20 };
@@ -60,9 +60,16 @@ Start-Sleep -Milliseconds 400
 function Must { $f = [OsdFront]::GetForegroundWindow(); $fp = 0; [void][OsdFront]::GetWindowThreadProcessId($f, [ref]$fp); if ($fp -ne $p.Id) { throw "front-lost:$($fp):" } }
 function Chord($keys) { Must; foreach ($k in $keys) { [OsdFront]::keybd_event([byte]$k, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 25 }
   for ($i = $keys.Count - 1; $i -ge 0; $i--) { [OsdFront]::keybd_event([byte]$keys[$i], 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 25 } }
+# Clipboard managers open the clipboard right after each change, and a call meanwhile fails with
+# CLIPBRD_E_CANT_OPEN (0x800401D0): retry each call for about 3 s (SetText retries for 1 s on its own). A block's result is its return value
+# (an assignment inside the block would land in the block's own scope).
+function Clip([scriptblock]$b) { $sw = [Diagnostics.Stopwatch]::StartNew(); while ($true) { try { return (& $b) } catch {
+  $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }
+  if (-not ($e -is [System.Runtime.InteropServices.ExternalException]) -or $sw.ElapsedMilliseconds -ge 3000) { throw }
+  Start-Sleep -Milliseconds 50 } } }
 $savedText = $null; $savedImage = $null
-if ([System.Windows.Forms.Clipboard]::ContainsText()) { $savedText = [System.Windows.Forms.Clipboard]::GetText() }
-elseif ([System.Windows.Forms.Clipboard]::ContainsImage()) { $savedImage = [System.Windows.Forms.Clipboard]::GetImage() }
+if (Clip { [System.Windows.Forms.Clipboard]::ContainsText() }) { $savedText = Clip { [System.Windows.Forms.Clipboard]::GetText() } }
+elseif (Clip { [System.Windows.Forms.Clipboard]::ContainsImage() }) { $savedImage = Clip { [System.Windows.Forms.Clipboard]::GetImage() } }
 $n = 0
 try {
   Must
@@ -71,16 +78,20 @@ try {
     $img = [System.Drawing.Image]::FromFile($path); $ms = New-Object System.IO.MemoryStream
     $img.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
     $d = New-Object System.Windows.Forms.DataObject; $d.SetImage($img); $d.SetData('PNG', $false, $ms)
-    [System.Windows.Forms.Clipboard]::SetDataObject($d, $true); Start-Sleep -Milliseconds 150
+    Clip { [System.Windows.Forms.Clipboard]::SetDataObject($d, $true) }; Start-Sleep -Milliseconds 150
     Chord @(0x11, 0x56); Start-Sleep -Milliseconds ([int]$a.settleMs); $img.Dispose(); $n++
   }
-  if ($a.text) { [System.Windows.Forms.Clipboard]::SetText([string]$a.text); Start-Sleep -Milliseconds 150; Chord @(0x11, 0x56); Start-Sleep -Milliseconds 500 }
+  if ($a.text) { Clip { [System.Windows.Forms.Clipboard]::SetText([string]$a.text) }; Start-Sleep -Milliseconds 150; Chord @(0x11, 0x56); Start-Sleep -Milliseconds 500 }
 } finally {
-  if ($null -ne $savedText) { [System.Windows.Forms.Clipboard]::SetText($savedText) }
-  elseif ($null -ne $savedImage) { [System.Windows.Forms.Clipboard]::SetImage($savedImage) }
-  else { [System.Windows.Forms.Clipboard]::Clear() }
+  # The paste already happened: a clipboard that stays busy is reported, not thrown.
+  $restored = $true
+  try {
+    if ($null -ne $savedText) { Clip { [System.Windows.Forms.Clipboard]::SetText($savedText) } }
+    elseif ($null -ne $savedImage) { Clip { [System.Windows.Forms.Clipboard]::SetImage($savedImage) } }
+    else { Clip { [System.Windows.Forms.Clipboard]::Clear() } }
+  } catch { $restored = $false }
 }
-@{ images = $n; text = [bool]$a.text; window = $p.MainWindowTitle } | ConvertTo-Json -Compress
+@{ images = $n; text = [bool]$a.text; window = $p.MainWindowTitle; clipboardRestored = $restored } | ConvertTo-Json -Compress
 `;
 
 // PowerShell writes errors to stderr as CLIXML ("#< CLIXML" then <S S="Error">…</S> records): the words only.
