@@ -9,10 +9,13 @@ import { exitCommand } from "../src/agent/exitcmd.js";
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
-test("the exit check needs a clause break between an exit word and what follows it", () => {
-  assert.equal(exitCommand("退出你好"), null);
-  assert.equal(exitCommand("退出，你好"), "voice");
-  assert.equal(exitCommand("stop, 你好"), "voice");
+test("the exit check needs a clause break before a trailing exit word", () => {
+  assert.equal(exitCommand("打开计算器退出"), null);
+  assert.equal(exitCommand("打开计算器，退出"), "voice");
+  assert.equal(exitCommand("hello stop"), null);
+  assert.equal(exitCommand("hello, stop"), "voice");
+  assert.equal(exitCommand("退出，你好"), null);
+  assert.equal(exitCommand("stop, 你好"), null);
   assert.equal(exitCommand("打开计算器，算一加二"), null);
 });
 

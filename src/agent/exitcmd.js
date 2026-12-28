@@ -4,13 +4,15 @@
 // video and voice session), its own speech, and collapses the bar.
 //   "voice": end this voice session and collapse the bar (the default meaning of every word below);
 //   "app":   quit OpenSkydive, only when the user names it ("退出 OpenSkydive", "quit OpenSkydive").
-// A take matches when the whole take is one of these phrases, or when its first or last clause is: the microphone
-// may hear another app's voice in the same take ("退出。我不能直接替你切换", founder 2026-12-24, ChatGPT's voice mode
-// playing aloud). A phrase with an object of its own ("退出 Safari", "关闭这个窗口") or inside a longer clause
-// ("怎么退出登录", "stop the music") is not an exit: it goes to the agent as before.
+// A take matches when the whole take is one of these phrases, or when its last clause is (the microphone heard
+// another voice first, or the user cancelled mid-sentence: "you can tap the end button, stop", "打开计算器，算了").
+// A leading exit word followed by a new request ("Stop, search for Tokyo instead.", "停，改成搜东京") is not an exit:
+// it goes to the agent as a new instruction or steer. A phrase with an object of its own ("退出 Safari", "关闭这个窗口")
+// or inside a longer clause ("怎么退出登录", "退出前先帮我保存", "stop the music") is not an exit either.
 import { bare } from "./voicecmd.js";
 
 const POLITE_HEAD = /^(?:好了?|好的|行|那|ok|okay|嗯|请你?|你|麻烦你?|帮我|請你?|幫我)+/u;
+const POLITE_WORDS = /(?:谢谢|謝謝|好了|就好)+$/u;
 const POLITE_TAIL = /(?:吧|了|啊|啦|呀|吗|嘛|哈|谢谢|謝謝|好了|就好)+$/u;
 
 // Verbs and phrases that end the voice session on their own (Simplified and Traditional Chinese).
@@ -37,7 +39,7 @@ const EN_APP = new RegExp(`^(?:exit|quit|close|shut down) (?:${APP_NAMES})(?: ap
 function forms(clause) {
   const latin = bare(clause).replace(EN_HEAD, "").replace(EN_TAIL, "").trim();
   const head = bare(clause).replace(/\s+/g, "").replace(POLITE_HEAD, "");
-  return { latin, cjk: [head, head.replace(POLITE_TAIL, "")].filter(Boolean) };
+  return { latin, cjk: [head, head.replace(POLITE_WORDS, ""), head.replace(POLITE_TAIL, "")].filter(Boolean) };
 }
 
 /** "voice", "app" or null for one clause. */
@@ -61,12 +63,12 @@ export function onlyExit(text) {
 
 /**
  * "voice" (end this voice session, collapse the bar), "app" (quit OpenSkydive) or null (not an exit; the take goes
- * on to the intent check). The whole take, else its first or last clause, must be an exit phrase on its own.
+ * on to the intent check). The whole take, else its last clause, must be an exit phrase on its own.
  */
 export function exitCommand(text) {
   const whole = clauseExit(text) ?? (EN_MISHEARD.test(forms(text).latin) ? "voice" : null);
   if (whole) return whole;
   const parts = clauses(text);
   if (parts.length < 2) return null;
-  return clauseExit(parts[0]) ?? clauseExit(parts.at(-1));
+  return clauseExit(parts.at(-1));
 }

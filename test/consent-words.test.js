@@ -55,7 +55,7 @@ test("several pieces are a yes only when nothing else comes before it; a refusal
 });
 
 test("giving up the purchase or exit words alone are a no to a payment question; with a change in them they are no answer", () => {
-  for (const s of ["算了，不买了", "算了", "不买了。", "算了，我不想买了", "Never mind, I don't want it", "退出", "不用了。", "退出，不用了", "exit"]) assert.equal(spokenAnswer(s), false, s);
-  for (const s of ["算了，换成美式", "不用了，换成美式", "不要蛋糕", "算了，还是买吧", "退出登录", "再加一块蛋糕"]) assert.equal(spokenAnswer(s), null, s);
+  for (const s of ["算了，不买了", "算了", "不买了。", "算了，我不想买了", "Never mind, I don't want it", "退出", "不用了。", "退出，不用了", "exit", "Stop.", "停止", "同意，停止", "I agree, stop"]) assert.equal(spokenAnswer(s), false, s);
+  for (const s of ["算了，换成美式", "不用了，换成美式", "不要蛋糕", "算了，还是买吧", "退出登录", "再加一块蛋糕", "Stop, yes I agree", "停，同意", "退出，同意", "停止，我同意付款"]) assert.equal(spokenAnswer(s), null, s);
   assert.equal(spokenAnswer("算了，不买了", "delete"), null);
 });

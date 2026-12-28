@@ -25,11 +25,27 @@ test("an exit with an object of its own, or inside a longer request, is a task",
   }
 });
 
-test("another voice in the same take: the first or last clause alone still exits", () => {
-  assert.equal(exitCommand("退出。我不能直接替你切换。"), "voice");
+test("multi-clause takes: a trailing exit exits, a leading exit with a new request does not", () => {
   assert.equal(exitCommand("语音聊天里点一下关闭或挂断按钮，退出"), "voice");
   assert.equal(exitCommand("you can tap the end button, stop"), "voice");
+  assert.equal(exitCommand("退出，不用了"), "voice");
+  assert.equal(exitCommand("Stop, never mind."), "voice");
   assert.equal(exitCommand("我说，停一下，然后继续"), null, "a middle clause is not enough");
+  for (const s of [
+    "Stop, search for Tokyo instead.",
+    "STOP. SEARCH FOR TOKYO. Instead.",
+    "Never mind, search for Tokyo instead.",
+    "Cancel, open Safari instead.",
+    "停，改成搜东京",
+    "停，改成搜东京。",
+    "停止，帮我打开计算器",
+    "退出前先帮我保存",
+    "退出，先帮我保存",
+    "算了，换成美式",
+    "不用了，帮我搜一下东京",
+  ]) {
+    assert.equal(exitCommand(s), null, s);
+  }
 });
 
 test("the intent pre-check answers an exit without a model, before the echo check", () => {
