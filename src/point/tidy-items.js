@@ -217,7 +217,8 @@ export function tidyItems(args, { said = "", again = false } = {}) {
   // The call's own label says what the marks mean; it used to be read only for a mark without items. Beside words of the
   // call's own it is a title or a report ("marked and explained"), and that was written on the page too (macOS, 2026-12-26).
   const whole = markOnly(said ?? "") ? "" : words(args?.label);
-  if (whole && items.length && ![...items.filter((it) => it.type === "text" || it.type == null), ...notes].some((it) => words(it.text))) notes.push({ type: "text", text: whole, beside: Math.max(0, items.findIndex((it) => it.type !== "text")) });
+  // Not beside a graph: the graph has its own formula, and the call's label was the reply ("对数函数图像已画出。", macOS, 2026-12-28).
+  if (whole && items.length && !items.some((it) => it?.type === "graph" || (it?.graph && typeof it.graph === "object")) && ![...items.filter((it) => it.type === "text" || it.type == null), ...notes].some((it) => words(it.text))) notes.push({ type: "text", text: whole, beside: Math.max(0, items.findIndex((it) => it.type !== "text")) });
   return { items: graphFromValues([...items, ...notes], said ?? ""), problems };
 }
 

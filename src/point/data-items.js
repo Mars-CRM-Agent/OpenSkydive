@@ -2,6 +2,7 @@
 // every take: the line left its axes, ran through them, had no numbers or went over the browser's toolbar (macOS,
 // 2026-12-26). Here it gives the values only: graph (points, names, units) and track (places along a path, by value).
 // Scale, axes, numbers and the place on the screen are the program's (chart.js, track.js, lay-out.js).
+import { byFormula, measured } from "./graph-formula.js";
 import { mathText } from "./mathtext.js";
 
 export const num = (v) => (typeof v === "number" ? (Number.isFinite(v) ? v : null) : typeof v === "string" && /^\s*[-−+]?\d+(\.\d+)?\s*[^\d\s]*\s*$/.test(v) ? Number.parseFloat(v.replace("−", "-")) : null);
@@ -44,7 +45,7 @@ function turns(points) {
   return kept.length > 2 && kept.length <= 6 ? kept : points;
 }
 
-function graph(o, i) {
+function graph(o, i, said = "") {
   const src = list(first(o, ["lines", "series", "curves", "data"])), nested = src.length && src.every((l) => l && typeof l === "object" && !Array.isArray(l) && Array.isArray(first(l, ["points", "data"])));
   const lines = (nested ? src : [{ points: first(o, ["points", "data", "lines", "series"]), label: words(o.label, o.formula) }]).map((l) => {
     const points = list(first(l, ["points", "data"])).map(dataPoint).filter(Boolean);
@@ -60,7 +61,7 @@ function graph(o, i) {
   for (const l of lines) if (/[(（/]/.test(l.label) && axes.includes(l.label.replace(/\s+/g, ""))) l.label = "";
   const marks = [...list(first(o, ["marks", "labels"])).map(dataPoint).filter(Boolean), ...lines.flatMap((l) => l.named)].slice(0, 12);
   for (const l of lines) delete l.named;
-  return { item: { type: "graph", xAxis: axisName(o, "x"), yAxis: axisName(o, "y"), lines: lines.slice(0, 6), marks, ...(words(o.title, nested && o.label, nested && o.text) && { title: words(o.title, nested && o.label, nested && o.text) }), ...(o.color && { color: o.color }) } };
+  return { item: { type: "graph", xAxis: axisName(o, "x"), yAxis: axisName(o, "y"), lines: byFormula(lines, o, said, measured(axisName(o, "x")) || measured(axisName(o, "y"))).slice(0, 6), marks, ...(words(o.title, nested && o.label, nested && o.text) && { title: words(o.title, nested && o.label, nested && o.text) }), ...(o.color && { color: o.color }) } };
 }
 
 const DIR = { down: "down", vertical: "down", 向下: "down", up: "up", 向上: "up", left: "left", 向左: "left" };
@@ -170,13 +171,13 @@ export function dataItem(raw, i = 0, { again = false, said = "" } = {}) {
   if (!key) return null;
   // A "track" of [x, y] pairs with names for x and y is a graph: a ride was drawn as a row of its times (macOS, 2026-12-27).
   const pairs = key === "track" && !Array.isArray(raw.stops) && list(raw.points).length > 1 && list(raw.points).every((p) => Array.isArray(p) && num(p[0]) != null && num(p[1]) != null) && AXES.some((k) => raw[k] != null);
-  if (pairs) return graph(raw, i);
+  if (pairs) return graph(raw, i, said);
   // Named "v-t 图像" the pairs are that graph too; sent back, the ride came as a row of its times (macOS, 2026-12-27).
   const two = key === "track" && !Array.isArray(raw.stops) && list(raw.points).length > 1 && list(raw.points).every((p) => Array.isArray(p) && num(p[0]) != null && num(p[1]) != null) && PAIR.exec(words(raw.name, raw.title, raw.label));
   if (two) { const { name, title, label, unit, ...rest } = raw; return graph({ ...rest, xname: two[2], yname: two[1], ...(IS_TIME.test(unit ?? "") && /^t$/i.test(two[2]) && { xunit: unit }) }, i); }
   if (key === "graph" && Array.isArray(raw.stops) && !["points", "lines", "series", "curves", "data"].some((k) => raw[k] != null)) return track(raw, i, !again, said); // stops are a track's, whatever it is called
   const inner = raw[key] && typeof raw[key] === "object" && !Array.isArray(raw[key]) ? raw[key] : {};
-  return key === "graph" ? graph({ ...raw, ...inner }, i) : track({ ...raw, ...inner }, i, !again, said);
+  return key === "graph" ? graph({ ...raw, ...inner }, i, said) : track({ ...raw, ...inner }, i, !again, said);
 }
 
 const pair = (p) => Array.isArray(p) && num(p[0]) != null && num(p[1]) != null;
