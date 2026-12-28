@@ -6,7 +6,7 @@
 const LAST = /^\t*(\d+) /gm;
 
 export class WindowRows {
-  constructor() { this.rows = new Map(); } // app -> Map(index -> {window, pid, title})
+  constructor() { this.rows = new Map(); this.picked = new Map(); } // app -> Map(index -> {window, pid, title}); app -> window picked
 
   // The dump with a row per other titled window; reply: the `ax` reply (`text`, `bound`, `windows`).
   add(app, reply) {
@@ -27,9 +27,12 @@ export class WindowRows {
   pick(bindings, app, target) {
     const row = typeof target === "number" || /^\d+$/.test(String(target)) ? this.rows.get(app)?.get(Number(target)) : null;
     if (!row) return null;
-    bindings.learn(app, { bound: row });
+    bindings.learn(app, { bound: row }); this.picked.set(app, row.window);
     return `ok: reads and input now go to the window "${row.title}"`;
   }
+
+  // The window picked on a row while the run is still bound to it (a voice task brings that one up, stage.js), else null.
+  chosen(bindings, app) { const w = this.picked.get(app); return w != null && bindings.bound(app)?.window === w ? w : null; }
 }
 
 // NativeExecutor.ax: the helper's `ax`, with the other windows on Windows; a window read by title changes nothing kept.
