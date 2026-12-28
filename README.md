@@ -329,7 +329,7 @@ Settings: shortcuts, the model provider and the agents connected to the service.
 | Operating system | Status |
 |---|---|
 | macOS | Available: service, MCP endpoint, native executor, menu-bar app and command bar |
-| Windows 10 (19041+) and 11 | Available: service, MCP endpoint and native executor (`native-win/`, [contract](docs/windows-executor.md)); classic Win32, Explorer and XAML apps in the background; Chromium and Electron apps through CDP when they expose a debugging port, else a brief focus that is handed back; terminals and password managers answer `needs-focus`; desktop app (tray, command bar, settings) with a per-user installer |
+| Windows 10 (19041+) and 11 | Available: service, MCP endpoint and native executor (`native-win/`, [contract](docs/windows-executor.md)); classic Win32, Explorer and XAML apps in the background (a brief focus, handed back, for XAML controls with no background route); Chromium and Electron apps through CDP when they expose a debugging port, else a brief focus that is handed back; terminals and password managers answer `needs-focus`; desktop app (tray, command bar, settings) with a per-user installer |
 | Linux | Planned, behind the same executor interface (`src/executor/`) |
 
 | Agent | Kind | Status |
