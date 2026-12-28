@@ -2,6 +2,7 @@
 // xmin, xmax, ymin, ymax}. Windows voice runs on Mars-Live (2026-12-25) wrote the origin as {axes: {origin: [x, y]}},
 // as xorigin/yorigin, or left out the ranges; the axes were refused ("x and y (the origin) are required") or the curve
 // was cut down to the default -4..4 square, and the run still said the graph was drawn.
+import { formulaOf } from "./formula.js";
 
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 const num = (v) => (fin(v) ? v : typeof v === "string" && v.trim() !== "" && Number.isFinite(+v) ? +v : undefined);
@@ -114,6 +115,7 @@ export function graphBox(items, look) {
   return { x: ax.x * X + xmin * u - m, y: ax.y * Y - ymax * u - m, w: (xmax - xmin) * u + 2 * m, h: (ymax - ymin) * u + 2 * m };
 }
 
+const meets = (h, v) => { const t = Math.max(12, Math.abs(h[0][0] - h[1][0]) * 0.05), x = v[0][0], y = h[0][1]; return x >= Math.min(h[0][0], h[1][0]) - t && x <= Math.max(h[0][0], h[1][0]) + t && y >= Math.min(v[0][1], v[1][1]) - t && y <= Math.max(v[0][1], v[1][1]) + t; };
 const seg = (it) => (it && (it.type === "line" || it.type === "arrow") && Array.isArray(it.from) && Array.isArray(it.to) ? [it.from, it.to] : null);
 const crosses = (h, v) => {
   const [hx0, hx1] = [Math.min(h[0][0], h[1][0]), Math.max(h[0][0], h[1][0])], [vy0, vy1] = [Math.min(v[0][1], v[1][1]), Math.max(v[0][1], v[1][1])];
@@ -125,12 +127,15 @@ const crosses = (h, v) => {
  * down, with no formula, Mac voice m33), or axes and a curve with no formula beside them. */
 // A graph drawn by hand (two crossing lines and a pixel curve) is refused before anything shows: drawn first and
 // only asked to be fixed, the planner ended the run with the curve upside down on screen (Mac m35, 2026-12-25).
-export function handGraph(items) {
+// Axes meeting at a corner (an L, the first quadrant) count too when the drawing names them x and y or the request
+// names a function: a log curve in pixels over an L stood upside down and the run said it was drawn (2026-12-28).
+export function handGraph(items, said = "") {
   if (!Array.isArray(items) || items.some((it) => it?.type === "axes")) return "";
   const curve = items.some((it) => it?.type === "polyline" && it.on !== "axes" && Array.isArray(it.points) && it.points.length >= 8);
   const segs = items.map(seg).filter(Boolean);
   const hs = segs.filter((s) => Math.abs(s[0][1] - s[1][1]) < 1e-6), vs = segs.filter((s) => Math.abs(s[0][0] - s[1][0]) < 1e-6);
-  return curve && hs.some((h) => vs.some((v) => crosses(h, v)))
+  const named = items.filter((it) => /^\s*[xy]\s*$/i.test(String(it?.text ?? ""))).length >= 2 || !!formulaOf("", said);
+  return curve && hs.some((h) => vs.some((v) => crosses(h, v) || (named && meets(h, v))))
     ? "a function graph is one graph item, {type: \"graph\", xname, yname, points: [[x, y], ...] in the function's own values, label: its formula}, with no lines or places of your own: call mark_screen again drawn that way"
     : "";
 }
@@ -145,3 +150,4 @@ export function graphNotes(items) {
     return ["the graph has no formula beside it: add a text item with on: \"axes\" next to the curve naming it (y = x^2)"];
   return [];
 }
+

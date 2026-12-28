@@ -39,6 +39,7 @@ import { wrongSums } from "./sums.js";
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
 export const OCR_WAIT_MS = 3000;
 import { axesFirst, axesItems, flatItems, graphNotes, handGraph, pixelUnits } from "./board-axes.js";
+import { curveItems } from "./graph-formula.js";
 import { dropOwnFrames, offOwnWindows, ownInPicture } from "./own-windows.js";
 import { dump, forgetLook, takeLook } from "./look.js";
 import { noteShown } from "./own-ink.js";
@@ -90,7 +91,8 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   marks.lost = marks.lost.filter((i) => !(marks.items[i].type === "rect" && around([marks.items[i]])[0].w > 0));
   if (marks.lost.length && aimed.back && !(aimed.refused > 0)) return refuse(await aimed.back(`${marks.lost.map((i) => `item ${i + 1} (${args.items[i].type}${args.items[i].text ? ` "${String(args.items[i].text).slice(0, 24)}"` : ""})`).join(", ")} was not found as printed on the screen.`));
   args.items = plainNames(placesByName(around(marks.items)), { said: state?.said, words });
-  const hand = handGraph(args.items);
+  args.items = curveItems(args.items, state?.said); // a bare curve in a function's own values is its graph (graph-formula.js)
+  const hand = handGraph(args.items, state?.said);
   if (hand) return `error: nothing was drawn: ${hand}`;
   const mem = state ?? look ?? {}, byHand = mem.refused > 1 ? "" : drawnByHand(args.items, { back: mem.refused > 0, said: state?.said, drawn: !!state?.last?.drawn }) || graphMissing(args.items, words);
   const open = !byHand && look?.grid && !(mem.refused > 0) ? [unanswered(args.items, words, { said: state?.said }), figureMissing(args.items, state?.said) || placeMissing(args.items, words), workingMissing(args.items, state?.said, !!state?.last?.drawn), pictureValues(args.items, words) || figureFault(args.items) || gravityFault(args.items, words) || foreignWorking(args.items, words, state?.said), wrongSums(args.items), resultMissing(args.items, words, state?.said)].filter(Boolean).join(" Also, ") : ""; // all at once: it goes back once
@@ -120,6 +122,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   // Working and figures given as data are laid out first; the rest of the drawing keeps off their place (lay-out.js).
   const laid = layOut(placed0, { look: lk, sp, words, rules: blanks0 });
   if (laid?.error) return refuse({ error: `error: nothing was drawn: ${laid.error}` });
+  if (laid?.miss) graph.push(`still not right: ${laid.miss.join("; ")}`); // a curve off its own formula is never called drawn
   const page = laid ? taken(look, [laid.box]) : look;
   // Figures keep their proportions on a grid that is wider than it is tall (figure.js).
   const { items, figures } = uniformFigures(besideMarks(laid?.items ?? placed0, look), sp);
