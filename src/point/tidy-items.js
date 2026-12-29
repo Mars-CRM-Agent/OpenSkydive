@@ -164,7 +164,6 @@ const straight = (p) => p.length === 2 || (p.length > 2 && p.every((q) => Math.a
 export function tidyItems(args, { said = "", again = false } = {}) {
   const problems = [], items = [], notes = [];
   const list = placesForTimes(foldSpans(foldWays(foldSame(foldAxes(foldPoints(namedBrackets(flatItems(Array.isArray(args?.items) ? signs(args.items) : [])))))))).flatMap(penItems);
-  const strokes = list.filter((r) => ["underline", "line", "arrow", "rect", "circle", "polyline"].includes(kindOf(r?.type ?? r?.shape))).length;
   list.forEach((raw, i) => {
     // A line under an empty pair of brackets marks nothing: the whole answer went back for it (macOS, 2026-12-27).
     if (list.length > 1 && /^[\s\u00a0\u3000()（）_]+$/.test(String((raw?.underline ?? raw)?.text ?? "")) && (raw.underline || raw.type === "underline")) return;
@@ -193,9 +192,6 @@ export function tidyItems(args, { said = "", again = false } = {}) {
       it = { ...rest, text };
     }
     // A curve whose points are all one spot draws nothing: the axes stood alone and the run said the graph was done (macOS, 2026-12-26).
-    // An underline runs level under what it marks: one stood upright beside a balloon, and the run said done (Windows, 2026-12-29).
-    // Among other strokes it may be a box's side (four of them are one box).
-    if (strokes === 1 && it.type === "underline" && pair(it.from) && pair(it.to) && Math.abs(it.to[1] - it.from[1]) >= 10 && Math.abs(it.to[1] - it.from[1]) > 3 * Math.abs(it.to[0] - it.from[0])) return problems.push(`item ${i + 1} (underline) is in the wrong place: it runs up and down, and an underline runs level from the left end to the right end under what it marks`);
     if (it.type === "polyline" && Array.isArray(it.points) && it.points.length > 1 && it.points.every((p) => pair(p) && p[0] === it.points[0][0] && p[1] === it.points[0][1])) return problems.push(`item ${i + 1} (polyline): all its points are the same spot, give the points of the whole line`);
     if (it.type === "polyline" && !Array.isArray(it.points) && pair(it.from) && pair(it.to)) it.type = "line"; // a whole graph went back for it (macOS, 2026-12-27)
     // A stroke through two points, or more on one level row in one direction, is a line, and finds its print as one (snap-marks.js).

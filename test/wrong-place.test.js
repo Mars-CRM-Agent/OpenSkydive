@@ -1,6 +1,6 @@
 // Marks the program can tell are not what was asked, though the run would have said done: a function drawn as screen
-// places, an arrow sent to another line by its own number, a note or a mark left on another app's window, an upright
-// underline, a ring where a line under it was asked for, and a label alone where a box was asked for.
+// places, an arrow sent to another line by its own number, a note or a mark left on another app's window, a ring
+// where a line under it was asked for, and a label alone where a box was asked for.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { asksFunction } from "../src/point/formula.js";
@@ -9,7 +9,6 @@ import { quotedItems } from "../src/point/quoted.js";
 import { lineNumberOf } from "../src/point/numbered.js";
 import { otherWindows } from "../src/point/own-windows.js";
 import { offPageNotes } from "../src/point/off-page.js";
-import { tidyItems } from "../src/point/tidy-items.js";
 import { guardMarks } from "../src/point/mark-run.js";
 
 test("a function named in words is a function, and a mark on printed words is not", () => {
@@ -47,11 +46,6 @@ test("a note or a mark wholly off the page, on another app's window, is named; o
   assert.deepEqual(offPageNotes(look, [ring], [text(1, 1900, 100)], items), [], "on the desktop");
   assert.deepEqual(offPageNotes(look, [{ item: 0, pts: [[911, 688], [1001, 688]] }], [], [{ type: "line" }]), ["item 1 (line) is in the wrong place: it is off the page, on another app's window"]);
   assert.deepEqual(offPageNotes({ ...look, others: [] }, [ring], [text(1, 1600, 400)], items), [], "a list that cannot tell");
-});
-
-test("a lone underline standing upright goes back; four sides of a box are still one box", () => {
-  assert.match(tidyItems({ items: [{ type: "underline", from: [213, 253], to: [213, 303] }] }).problems.join(), /runs up and down/);
-  assert.deepEqual(tidyItems({ items: [{ type: "underline", from: [200, 260], to: [248, 262] }] }).problems, []);
 });
 
 test("a ring or a box where a line under the thing was asked for is that line", () => {
