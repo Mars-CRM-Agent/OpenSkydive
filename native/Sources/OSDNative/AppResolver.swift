@@ -151,19 +151,22 @@ enum AppResolver {
     }
 
     /// Several processes may share a bundle id or name (a main app beside its tray helper and
-    /// nested service apps, a second browser copy a tool started): take the regular app at the
-    /// location LaunchServices opens for its bundle id, else one with a window (InstancePick).
+    /// nested service apps, a second browser copy or headless instance a tool started): take the
+    /// regular app at the location LaunchServices opens for its bundle id, preferring one with an
+    /// accessible window over an offscreen-only CG surface (InstancePick).
     private static func pick(_ apps: [NSRunningApplication]) -> NSRunningApplication? {
         if apps.count < 2 { return apps.first }
         let candidates = apps.map { app in
-            InstanceCandidate(
+            let state = mainWindowState(pid: app.processIdentifier)
+            return InstanceCandidate(
                 pid: app.processIdentifier,
                 regular: app.activationPolicy == .regular,
-                hasWindow: mainWindow(pid: app.processIdentifier) != nil,
+                hasWindow: state.window != nil,
                 hidden: app.isHidden,
                 registered: app.bundleIdentifier.map {
                     InstancePick.sameBundle(app.bundleURL, NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0))
-                } ?? false
+                } ?? false,
+                hasAXWindow: state.hasAXWindow
             )
         }
         return InstancePick.best(candidates).map { apps[$0] }
@@ -197,11 +200,15 @@ enum AppResolver {
     /// (the one `ax` dumps and typing reaches) when that is on screen, else its frontmost normal
     /// window. Another document in front in the window list must not take frames, keys or clicks.
     static func mainWindow(pid: pid_t) -> WindowInfo? {
+        mainWindowState(pid: pid).window
+    }
+
+    private static func mainWindowState(pid: pid_t) -> (window: WindowInfo?, hasAXWindow: Bool) {
+        let axMain = AXIsProcessTrusted() ? AXHelpers.mainWindowID(pid: pid) : nil
         guard let list = CGWindowListCopyWindowInfo([.excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
-            return nil
+            return (nil, axMain != nil)
         }
         let screenWidths = Set(NSScreen.screens.map { Int($0.frame.width.rounded()) })
-        let axMain = AXIsProcessTrusted() ? AXHelpers.mainWindowID(pid: pid) : nil
         var infos: [WindowInfo] = []
         var candidates: [WindowCandidate] = []
         var strip = StageStrip(pid: pid)
@@ -219,7 +226,7 @@ enum AppResolver {
             infos.append(WindowInfo(id: CGWindowID(num), frame: rect, title: title, inStrip: rect != listed))
             candidates.append(WindowCandidate(id: num, width: Double(rect.width), height: Double(rect.height), title: title, onscreen: isOn))
         }
-        return WindowPick.main(candidates, axMain: axMain, screenWidths: screenWidths).map { infos[$0] }
+        return (WindowPick.main(candidates, axMain: axMain, screenWidths: screenWidths).map { infos[$0] }, axMain != nil)
     }
 
     /// The window an AX element sits in, with its frame's pixel size: an indexed click or scroll that
