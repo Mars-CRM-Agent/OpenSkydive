@@ -211,6 +211,7 @@ public sealed partial class HudView : Grid
         barHost.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(barHost).Properties.IsLeftButtonPressed || e.OriginalSource is TextBox) return;
+            if (model.IsListening) InputPressed?.Invoke(); // inputBox is hidden while listening: clicking the bar still takes keyboard so Esc works
             dragging = BarDragStarting?.Invoke(e.GetCurrentPoint(null).Position) == true && barHost.CapturePointer(e.Pointer);
             if (dragging) e.Handled = true;
         };
