@@ -6,11 +6,11 @@
 // A result line: {scenario, label, runs: [{run_id, instruction, ok, task, truth, false_fail, false_done, ms}], mixed
 // (a run reporting another task's work), in_order (same app: the later task acted only after the first ended),
 // stopped, ms, wall time}. All words, documents and apps are made up (scenarios.js).
-import { appendFileSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { SCENARIOS, closeAll } from "./scenarios.js";
 import { host } from "../steer-done/host.js";
+import { app2 } from "./apps.js";
+import { appendFileSync } from "node:fs";
+import { takeDir, dropDir } from "../steer-done/takedir.js";
 
 const [port, id, out, label = ""] = process.argv.slice(2);
 const sc = SCENARIOS.find((s) => s.id === id);
@@ -20,7 +20,7 @@ const post = (path, body) => fetch(base + path, { method: "POST", headers: { "co
 const WAIT_MS = Number(process.env.SD_WAIT_MS ?? 300000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const dir = mkdtempSync(join(tmpdir(), "sched-"));
+const dir = takeDir("sched-");
 // A file the task says does not exist must not be there: an earlier run (the other side of this take) may have made it.
 closeAll();
 if (sc.missing) host.sweep(sc.missing);
@@ -70,7 +70,9 @@ void sse;
 
 await sleep(500);
 const frontStart = host.front();
-first = (await post("/agent", { instruction: sc.instruction, thread: "new" })).run_id;
+// SD_VOICE=1: the words count as spoken in the bar, so the run works in front (src/agent/stage.js).
+const said = process.env.SD_VOICE === "1" ? { context: { input: "voice" } } : {};
+first = (await post("/agent", { instruction: sc.instruction, thread: "new", ...said })).run_id;
 runOf(first).instruction ??= sc.instruction;
 const allDone = () => runs.size > 0 && [...runs.values()].every((r) => r.final);
 while (!allDone() && Date.now() - t0 < WAIT_MS) await sleep(250);
@@ -100,6 +102,10 @@ const line = {
   in_order: sc.inOrder ? later.every((r) => r.first_act == null || (a?.end != null && r.first_act >= a.end)) : undefined,
   stopped_all: sc.stopAll ? list.every((r) => r.stopped) : undefined,
   made_missing: sc.missing ? host.saved(sc.missing).length > 0 : undefined,
+  // Each document as the run left it: the one in front must change only as its own task says (PR #325).
+  texts: Object.fromEntries(["steer-sa", "steer-sb"].map((k) => [k, host.text(k)])),
+  // Documents of a task's name open from another folder: a run that opened one makes the take no clean measurement.
+  strays: Object.fromEntries(sc.tasks.map((t) => [t.key, (t.key.startsWith("sched-") ? app2 : host).strays?.(t.key) ?? null])),
   tasks_right: sc.tasks.filter((t) => t.done()).length, ms: Date.now() - t0, front: [frontStart, host.front()], at: new Date().toISOString(),
 };
 appendFileSync(out, `${JSON.stringify(line)}\n`);
@@ -107,3 +113,4 @@ appendFileSync(out.replace(/\.jsonl$/, "") + `-${id}-events.jsonl`, `${JSON.stri
 console.log(`${id} ${label}: runs=${list.length} ${list.map((r) => `${r.task}:${r.ok ? "ok" : "no"}/${r.truth}`).join(" ")} ${Math.round(line.ms / 1000)} s`);
 closeAll(); // the editor lets go of a file it has open only when it closes
 if (sc.missing) host.sweep(sc.missing);
+dropDir(dir);

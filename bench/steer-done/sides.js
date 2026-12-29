@@ -30,7 +30,7 @@ const hosted = provider.startsWith("openskydive-cloud");
 const account = process.env.SD_ACCOUNT ?? join(homedir(), ".local", "state", "openskydive", "account.json"), email = process.env.SD_ACCOUNT_EMAIL;
 if (hosted && !email) throw new Error("a hosted planner needs SD_ACCOUNT_EMAIL, the test account the takes must run on");
 const native = process.env.SD_NATIVE ?? (win ? join(process.env.LOCALAPPDATA ?? "", "Programs", "OpenSkydive", "openskydive-native.exe") : "/Applications/OpenSkydive.app/Contents/Helpers/OpenSkydiveNative.app");
-const socket = win ? "\\\\.\\pipe\\openskydive-native-steerdone" : "/tmp/osd-steer-done.sock";
+const socket = process.env.SD_SOCKET ?? (win ? "\\\\.\\pipe\\openskydive-native-steerdone" : "/tmp/osd-steer-done.sock");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const health = () => fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1000) }).then((r) => r.json()).catch(() => null);
 

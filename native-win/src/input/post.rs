@@ -110,14 +110,15 @@ pub fn wheel(h: HWND, x: i32, y: i32, direction: &str, notches: u32) -> Result<(
     Ok(())
 }
 
-/// Text as WM_CHAR, one per UTF-16 unit (surrogate pairs in order), `\n` and `\t` as keys.
+/// Text as WM_CHAR, one per UTF-16 unit (surrogate pairs in order), `\n` and `\t` as keys, each
+/// with the text around it in order (settle).
 pub fn text(h: HWND, s: &str) -> Result<(), String> {
     let mut n = 0;
     for c in s.chars() {
         match c {
-            '\n' => key(h, &Spec { mods: vec![], key: Key::Vk(0x0D, false) })?,
+            '\n' => keyed(h, 0x0D)?,
             '\r' => {}
-            '\t' => key(h, &Spec { mods: vec![], key: Key::Vk(0x09, false) })?,
+            '\t' => keyed(h, 0x09)?,
             c => {
                 let mut b = [0u16; 2];
                 for u in c.encode_utf16(&mut b) {
@@ -131,6 +132,32 @@ pub fn text(h: HWND, s: &str) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Return or Tab inside posted text. The target's message loop turns the posted key-down into its
+/// character (TranslateMessage posts WM_CHAR) at the end of its queue, behind any text posted after
+/// the key, and editors such as Word break the line on that character: "\n橙子" typed into Word came
+/// out as "橙子" with the break after it (Windows test machine, 2026-12-29). So the key goes out once the text
+/// before it has been taken, and the text after it once the key has.
+fn keyed(h: HWND, vk: u16) -> Result<(), String> {
+    settle(h);
+    key(h, &Spec { mods: vec![], key: Key::Vk(vk, false) })?;
+    settle(h);
+    Ok(())
+}
+
+/// Waits for the target's thread to take what was posted to it. A sent message is handled only when
+/// that thread pumps its queue again, so two in a row return after it has dispatched at least the
+/// message that was first in line; the pause covers a loop that only peeks between them. A thread
+/// that does not answer within the timeout is waited for no longer (the text then goes on as before).
+fn settle(h: HWND) {
+    for _ in 0..2 {
+        let mut r = 0usize;
+        unsafe {
+            let _ = SendMessageTimeoutW(h, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 500, Some(&mut r));
+        }
+    }
+    sleep(Duration::from_millis(30));
 }
 
 fn key_lparam(vk: u16, ext: bool, up: bool, alt: bool) -> isize {

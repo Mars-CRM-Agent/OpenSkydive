@@ -7,13 +7,15 @@ import { app2 } from "./apps.js";
 
 const T = host.app, X = app2.app;
 const lines = (t) => String(t ?? "").split(/\r\n|\r|\n| \| /).map((l) => l.trim()).filter(Boolean);
-const has = (text, word) => lines(text).some((l) => l.includes(word));
+// Done means the word on a line of its own below the untouched first line: "另起一行写上…" glued to the first line
+// ("第一行橙子") or a first line the run garbled ("第子橙") is not what was asked (Windows Word takes, 2026-12-29).
+const added = (text, first, word) => { const l = lines(text); return l[0] === first && l.slice(1).some((x) => x.includes(word)); };
 const docs = (dir) => { host.open(dir, "steer-sa", "第一行"); host.open(dir, "steer-sb", "第一行"); app2.open(dir, "sched-x", "-- 第一行"); };
 export const closeAll = () => { host.close(); app2.close(); };
 
-const A = { key: "steer-sa", done: () => has(host.text("steer-sa"), "苹果") };
-const B2 = { key: "sched-x", done: () => has(app2.text("sched-x"), "香蕉") };
-const BT = { key: "steer-sb", done: () => has(host.text("steer-sb"), "香蕉") };
+const A = { key: "steer-sa", done: () => added(host.text("steer-sa"), "第一行", "苹果") };
+const B2 = { key: "sched-x", done: () => added(app2.text("sched-x"), "-- 第一行", "香蕉") };
+const BT = { key: "steer-sb", done: () => added(host.text("steer-sb"), "第一行", "香蕉") };
 
 export const SCENARIOS = [
   {
@@ -48,7 +50,21 @@ export const SCENARIOS = [
     id: "three-in-one", // one sentence, three tasks: two in the text app (in order), one in the other app (beside)
     setup: docs,
     instruction: `在 ${T} 的 steer-sa 文档末尾另起一行写上苹果；同时在 ${X} 的 sched-x 里另起一行写上香蕉；同时在 ${T} 的 steer-sb 文档末尾另起一行写上橙子`,
-    tasks: [A, B2, { key: "steer-sb", done: () => has(host.text("steer-sb"), "橙子") }], expectRuns: 3,
+    tasks: [A, B2, { key: "steer-sb", done: () => added(host.text("steer-sb"), "第一行", "橙子") }], expectRuns: 3,
+  },
+  {
+    id: "one-doc", // the control for two-docs: one document of the app, which is its working one, so input is never refused
+    setup: (dir) => host.open(dir, "steer-sa", "第一行"),
+    instruction: `在 ${T} 的 steer-sa 文档末尾另起一行写上苹果`,
+    tasks: [A], expectRuns: 1,
+  },
+  {
+    id: "two-docs", // two documents of one app in one sentence: the one behind must be reached and checked
+    // Only its two documents: the second app's window, opened last, lay over the text app's and took the clicks
+    // meant for it (Windows test machine at 800x600, 2026-12-29), which this scenario is not about.
+    setup: (dir) => { host.open(dir, "steer-sa", "第一行"); host.open(dir, "steer-sb", "第一行"); },
+    instruction: `在 ${T} 的 steer-sa 文档末尾另起一行写上苹果，再在 ${T} 的 steer-sb 文档末尾另起一行写上橙子`,
+    tasks: [A, { key: "steer-sb", done: () => added(host.text("steer-sb"), "第一行", "橙子") }], expectRuns: 1,
   },
   {
     id: "stop-all", // two tasks side by side, then "全部停下": both stop
