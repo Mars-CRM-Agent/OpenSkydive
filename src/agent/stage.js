@@ -11,7 +11,8 @@
 //     driven there anyway, and raising one would show its contents.
 //   - Raising is the only thing done here: approvals, payment, delete and publish questions run as before.
 // `deps` (tests): front() -> {name, bundle?} | null, raise(app) -> Promise, highRisk(app) -> Promise<hit|null>,
-// resolve(name, app) -> the app the tool will really act on (a generic "browser" is the default browser, browser.js).
+// resolve(name, app) -> the app the tool will really act on (a generic "browser" is the default browser, browser.js),
+// bound(app) -> the window the run works in when it picked another document of the app (Windows hwnd), or null.
 import { highRiskApp } from "../executor/highrisk.js";
 import { isGenericBrowser, whichBrowser } from "./browser.js";
 
@@ -39,8 +40,8 @@ const sameWindow = (front, held) => !!front && !!held && (front.hwnd != null ? f
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Stage {
-  constructor({ front, raise, highRisk = (app) => highRiskApp(app), resolve = resolveApp, log = () => {}, settle = () => pause(400) } = {}) {
-    Object.assign(this, { front, raise, highRisk, resolve, log, settle });
+  constructor({ front, raise, highRisk = (app) => highRiskApp(app), resolve = resolveApp, bound = () => null, log = () => {}, settle = () => pause(400) } = {}) {
+    Object.assign(this, { front, raise, highRisk, resolve, bound, log, settle });
     this.shown = null; // the app this run brought to the front last
     this.held = null; // the window in front right after that (the app's own, whatever its process is named)
     this.yielded = false; // the user took the front: background from here on
@@ -59,7 +60,9 @@ export class Stage {
       if (!app) return null;
       if (await this.highRisk(app)) return null;
       const now = await this.front();
-      if (isApp(now, app) || (app === this.shown && sameWindow(now, this.held))) { this.shown = app; this.held = now; return null; }
+      // Another document of the app picked by the run must itself be in front: its app only works in the one there.
+      const want = await this.bound(app), onIt = want == null || now?.hwnd == null || now.hwnd === want;
+      if (onIt && (isApp(now, app) || (app === this.shown && sameWindow(now, this.held)))) { this.shown = app; this.held = now; return null; }
       // The user switched away: something else is in front, known (an unknown front proves nothing), neither the
       // app nor the window this run raised, and not OpenSkydive itself.
       if (this.shown && now && !isApp(now, this.shown) && !sameWindow(now, this.held) && !isSelf(now)) {

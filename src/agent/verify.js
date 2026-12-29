@@ -30,6 +30,7 @@ import { FolderCheck } from "./folder-check.js";
 import { leadApp, beyondLead, matchesOpened } from "./early.js";
 import { Ledger } from "./ledger.js";
 import { onlyAsksScreen } from "../apps/words.js";
+import { ChangedWindows } from "./otherwins.js";
 import { falseClaim, CLAIM_PUSH } from "./speechtext.js";
 
 const CHANGES = new Set(["click", "type_text", "press_key", "scroll", "draw"]);
@@ -77,7 +78,7 @@ const argsOf = (call) => { try { return JSON.parse(call.function.arguments || "{
 const appOf = (call) => argsOf(call)?.app ?? null;
 
 // The judge of an AgentRun (loop.js), or null when it has none: a realtime brain keeps one session per run.
-export const judgeOf = (run, signal) => (run.judge && !run.stateful ? { brain: run.brain, said: run.said, signal, emit: run.emit, look: run.observe ? (app) => lookFor(run, app, signal) : null } : null);
+export const judgeOf = (run, signal) => (run.judge && !run.stateful ? { brain: run.brain, said: run.said, signal, emit: run.emit, look: run.observe ? (app, window) => lookFor(run, app, signal, window) : null } : null);
 
 /** Every request only asks what is on the screen: looking is the whole task. */
 const onlyLooks = (said) => said.length > 0 && said.every(onlyAsksScreen);
@@ -118,6 +119,7 @@ export class Verifier {
     this.ledger = new Ledger(said); // each instruction's steps read by code, for the verdict (ledger.js)
     this.okTools = new Set(); // the tools of the run that ran without error (speechtext.js falseClaim)
     this.claimAsked = false;
+    this.windows = new ChangedWindows(); // the windows changes were made in, read before a verdict (otherwins.js)
   }
 
   // A new instruction joined the run: it gets a verdict of its own even after the last one, and an earlier NOT DONE
@@ -172,6 +174,7 @@ export class Verifier {
     this.verdicts++;
     this.changed = false;
     // Every app the run read, the changed ones first: an unchanged one may be the source the request names.
+    if (judge.look) await this.windows.fill(this.states, judge.look);
     const apps = [...this.states.values()].filter((s) => s.now).sort((a, b) => b.changed - a.changed);
     const r = await judge.brain.turn({ messages: judgeMessages(judge.said ?? [], apps, this.ledger), tools, toolChoice: "none", signal: judge.signal, onToolCall() {} })
       .catch((e) => { if (judge.signal?.aborted) throw e; judge.emit?.({ type: "verdict", error: e.message }); return null; });
@@ -207,6 +210,7 @@ export class Verifier {
       if (name === "type_text") { try { this.typed.set(key, [...(this.typed.get(key) ?? []), String(JSON.parse(r.call.function.arguments).text ?? "")]); } catch {} }
       else if (this.launched?.toLowerCase() === key && (name === "activate_app" || name === "quit_app")) this.launched = null;
       // An action's result is the state after it, so the app counts as changed before that state is kept.
+      if (CHANGES.has(name) && r.state) this.windows.note(key, r.state);
       if (CHANGES.has(name)) { this.unchecked.set(key, app); this.changedAt.set(key, Date.now()); this.changed = true; this.mark(key, app); }
       if (r.state || r.image) this.see(key, app, { state: r.state, image: r.image, at: Date.now() });
       if (CHANGES.has(name)) continue;

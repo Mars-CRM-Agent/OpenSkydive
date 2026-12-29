@@ -291,6 +291,14 @@ fn launch_and_wait(q: &AppQuery) -> Result<Option<ResolvedApp>, OpError> {
 }
 
 /// Top-level app windows of `bound`'s class in processes of `image`, front first (binding::same_kind).
+/// The window of the app's kind (same_kind_windows) titled `want`, or titled `want` and more after a space.
+pub fn titled_window(app: &ResolvedApp, want: &str) -> Result<HWND, OpError> {
+    let base = app.bound.or_else(|| app.hwnd.and_then(geom::base_window)).ok_or_else(|| OpError::NotFound(format!("no window for {}", app.image)))?;
+    let titled: Vec<(HWND, String)> = same_kind_windows(base, &app.image).into_iter().map(|(w, _)| geom::hwnd_from(w)).map(|h| (h, geom::title(h))).collect();
+    let pick = |exact: bool| titled.iter().find(|(_, t)| if exact { t == want } else { t.starts_with(&format!("{want} ")) }).map(|(h, _)| *h);
+    pick(true).or_else(|| pick(false)).ok_or_else(|| OpError::NotFound(format!("{} has no window titled \"{want}\"", app.image)))
+}
+
 pub fn same_kind_windows(bound: HWND, image: &str) -> Vec<(i64, u32)> {
     let pids: std::collections::HashSet<u32> =
         processes().into_iter().filter(|(_, i)| i.eq_ignore_ascii_case(image)).map(|(p, _)| p).collect();

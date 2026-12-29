@@ -77,7 +77,7 @@ pass. The built-in agent ends its run with the reason in the user's language.
 
 | op | arguments | reply | Meaning |
 |---|---|---|---|
-| `ax` | `app`, `full` | `text`, `capture_id` | Accessibility tree of the app's main window plus its menu bar, in the text format below, plus a monotonic snapshot identifier `capture_id` (`c1`, `c2`, …). Callers can pass snapshot-scoped element tokens `"<capture_id>:<index>"` (e.g. `"c7:17"`) or top-level `capture_id` on `click`, `scroll` and `element`; stale tokens fail fast with `not_found` instead of hitting a renumbered element |
+| `ax` | `app`, `full`, `window?` | `text`, `capture_id` | Accessibility tree of the app's main window, its other windows (below) and its menu bar, in the text format below, plus a monotonic snapshot identifier `capture_id` (`c1`, `c2`, …). Callers can pass snapshot-scoped element tokens `"<capture_id>:<index>"` (e.g. `"c7:17"`) or top-level `capture_id` on `click`, `scroll` and `element`; stale tokens fail fast with `not_found` instead of hitting a renumbered element |
 | `frame` | `app`, `ocr?`, `max_width?`, `stream?` | `png` (base64), `width`, `height`, `scale`, `window`, `text?` | `max_width` caps the frame's width (ScreenCaptureKit captures it that small; `scale` drops below the backing scale), and that frame's size is then the pixel space of coordinate input. One window, captured with ScreenCaptureKit (`SCScreenshotManager`, window filter); no stream outlives the call. With `ocr: true`, `text` lists the lines Apple Vision recognizes on the frame (zh-Hans, zh-Hant, en-US, on the Mac) as `{text, x, y, width, height, confidence}` in frame pixels, top-left origin; `observe` asks for it when the AX tree has no content (WeChat 4.x, canvases). With `stream: true` the reply is a frame of the window's live video stream instead (below) |
 | `hash` | `app` | `hash` | Cheap change detector of the same window (pixels or AX, the helper's choice) |
 | `click` | `app`, `target`, `button?`, `count?`, `hold_ms?`, `modifiers?`, `window?`, `size?` | | `hold_ms` (default 22, at most 5000) is how long the button stays down (the mouse-up is built after the hold, so its timestamp shows it); `modifiers` (`cmd`, `shift`, `alt`, `ctrl`) ride on the button events; without it, coordinate input into Device Hub carries `cmd`, which its view of a streamed physical iPhone needs to forward the press, and `[]` sends a plain click; `target` is an element index from the last `ax` of this app, or `[x, y]` in the pixel space of a frame: of window `window` (its CGWindowID) at `size` (`{width, height}`) when given, which the client sends from its last `frame`; a gone `window` fails. An element index whose AX action does not apply falls back to a pointer click in the window that element sits in, never in another window in front. A menu bar title (`AXMenuBarItem`) is never opened: the click fails with `invalid-args: menu "File" was not opened: …` and points to the key shortcut, since an open menu keeps a background app in its menu-tracking loop (Apple events wait, a document `open` waits, its old key window keeps the text typed next) |
@@ -166,6 +166,17 @@ Measured 2026-12-17 on Calculator, one pull a second for 30 s, six alternating r
 helper used 0.34 to 0.41 s of CPU against 0.52 to 0.60 s; WindowServer's CPU differed by -1.2 to +5.6 s per
 30 s (mean +1.7 s), within the noise of the other work on the host. A JPEG frame of a 1024 px window is about
 50 KB of base64 against 89 KB for the PNG.
+
+## Other windows
+
+With two documents open in one app, `ax` reads the main one and lists each other titled standard window after
+it, at depth 0: `12 standard window steer-sb.txt, Help: another window of TextEdit, behind the one above; …,
+Secondary Actions: Raise`. A `click` on that index raises the window within its app (`AXRaise`, then `AXMain`):
+the app is never activated and the front app keeps the key window. `ax` with `window` (a title, or the start of
+one followed by a space) reads that window without raising it and without replacing the snapshot clicks use;
+the service's result check reads the windows a run changed this way (`src/agent/otherwins.js`). The Windows
+helper gives the same: its reads list the app's windows of the same kind with titles, the service shows them as
+rows after the tree, and a click on a row binds that window (`src/executor/native/winrows.js`).
 
 ## AX text format
 

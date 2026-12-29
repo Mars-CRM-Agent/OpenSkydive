@@ -153,14 +153,25 @@ impl Uia {
     /// `ax`: the main window's tree; replaces this app's element indices.
     pub fn dump(&self, app: &ResolvedApp) -> Result<String, OpError> {
         let hwnd = app.hwnd.ok_or_else(|| OpError::NotFound(format!("no window for {}", app.image)))?;
+        let (text, elements) = self.walk(hwnd, &app.image)?;
+        lock(&shared().store).insert(app.pid, elements.into_iter().map(Elem).collect());
+        Ok(text)
+    }
+
+    /// `ax` with `window`: another window of the app, read for looking only. The elements of the last `ax` stay
+    /// the ones clicks use (src/agent/otherwins.js).
+    pub fn look(&self, hwnd: windows::Win32::Foundation::HWND, image: &str) -> Result<String, OpError> {
+        Ok(self.walk(hwnd, image)?.0)
+    }
+
+    fn walk(&self, hwnd: windows::Win32::Foundation::HWND, image: &str) -> Result<(String, Vec<IUIAutomationElement>), OpError> {
         let root = unsafe { self.auto.ElementFromHandle(hwnd)?.BuildUpdatedCache(&self.cache) }?;
-        let mut w = Walk { lines: vec![axfmt::header(&geom::title(hwnd), &app.image)], elements: Vec::new(), cut: 0 };
+        let mut w = Walk { lines: vec![axfmt::header(&geom::title(hwnd), image)], elements: Vec::new(), cut: 0 };
         w.visit(&root, 0);
         if w.cut > 0 {
             w.lines.push(axfmt::cut_note(w.cut));
         }
-        lock(&shared().store).insert(app.pid, w.elements.into_iter().map(Elem).collect());
-        Ok(w.lines.join("\n"))
+        Ok((w.lines.join("\n"), w.elements))
     }
 
     /// `typetarget`: the element with the keyboard focus, when it belongs to this app: (found, is a password box,

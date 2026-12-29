@@ -17,7 +17,9 @@ export function stageDeps(rt, { os = platform.name } = {}) {
     if (x?.raise) { try { raised = await x.raise(app); } catch (e) { rt.log?.(`stage: raise ${app}: ${e.message}`); } }
     if (!raised) await openApp(app, { front: true });
   }, { reset: false, exclusive: true, label: `OpenSkydive show ${app} (voice task, foreground)` });
-  return { front, raise, log: (s) => rt.log?.(s) };
+  // The window a run picked among the app's documents (winrows.js): raise() brings that one up (`window` follows `bind`).
+  const bound = (app) => { const x = rt.engine?.x; return x?.winRows?.chosen?.(x.bindings, app) ?? null; };
+  return { front, raise, bound, log: (s) => rt.log?.(s) };
 }
 
 /** Voice tasks show each step in front (stage.js): the run's gate brings the app of every step up first. `deps` is

@@ -20,6 +20,7 @@ enum AXActions {
             throw NativeError.notFound("element index \(index) not in last ax snapshot")
         }
         try MenuGuard.refuseMenuTitle(el)
+        if let raised = DocWindows.raise(el) { return raised } // another window of the app (DocWindows)
         try refuseStale(el, index: index, pid: pid, store: store) // a re-sorted list item (AXActions+Stale)
         let available = Set(AXHelpers.actions(el))
         if button == "right" {
