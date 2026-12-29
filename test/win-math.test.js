@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { AppInventory } from "../src/apps/inventory.js";
 import { Aim } from "../src/agent/aim.js";
 import { AppMemory } from "../src/apps/memory.js";
-import { isWinCalculator, needsPrecedence, isScientificDump, singleEvalText } from "../src/agent/calc.js";
+import { isWinCalculator, needsPrecedence, isScientificDump, singleEvalText, readCalculatorDisplay, settleCalcAnswer } from "../src/agent/calc.js";
 import { systemPromptFor, toPlan } from "../src/agent/tools.js";
 import { fakeDesk } from "./fake-apps.js";
 
@@ -148,4 +148,23 @@ test("Calculator type_text collapses trailing = and newline so an expression eva
     assert.equal(singleEvalText(app, "Escape2*3="), "Escape2*3=", `${app} keeps Escape`);
     assert.deepEqual(toPlan("type_text", { app, text: "x=\\n" }).plan.steps, [{ type: "x=\n" }], `${app} keeps =\\n`);
   }
+});
+
+test("settleCalcAnswer fills truncated Calculator answers and reports display mismatches honestly", () => {
+  const macState = "Window: \"Calculator\", App: Calculator.\n\t2 text Edit field, Value: 23";
+  const winState = "Window: \"计算器\", App: CalculatorApp.exe.\n\t7 text Description: 显示为 23, ID: CalculatorResults";
+  const winWrong = "Window: \"计算器\", App: CalculatorApp.exe.\n\t7 text Description: 显示为 35, ID: CalculatorResults";
+  assert.equal(readCalculatorDisplay(macState), "23");
+  assert.equal(readCalculatorDisplay(winState), "23");
+  assert.equal(readCalculatorDisplay(winWrong), "35");
+
+  const runMac = { instruction: "用计算器算，3+4乘以5等于多少？", said: ["用计算器算，3+4乘以5等于多少？"], latest: new Map([["com.apple.calculator", macState]]) };
+  assert.deepEqual(settleCalcAnswer(runMac, "结果是"), { ok: true, text: "结果是 23。", fixed: true, speak: true });
+  assert.equal(settleCalcAnswer(runMac, "结果是 23。"), null, "complete answer left untouched");
+
+  const runMismatch = { instruction: "用计算器算 3 加 4 乘以 5 等于多少？", said: ["用计算器算 3 加 4 乘以 5 等于多少？"], latest: new Map([["Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", winWrong]]) };
+  const bad = settleCalcAnswer(runMismatch, "结果是 35。");
+  assert.equal(bad.ok, false);
+  assert.equal(bad.error, "calculator mismatch");
+  assert.match(bad.text, /35.*23/);
 });
