@@ -104,7 +104,7 @@ check's outcome as JSON.
 Decided by the founder (2026-12-17). A Windows release is a per-user installer, `OpenSkydive-Setup-X.Y.Z.exe` (also
 as `OpenSkydive-Setup.exe`, the fixed name the home page links for Windows visitors), that installs to
 `%LOCALAPPDATA%\Programs\OpenSkydive` without administrator rights. Every exe and dll of ours and the installer are signed
-with Azure Artifact Signing (Trusted Signing) once the company's account exists (see "Windows signing").
+with Azure Artifact Signing (Trusted Signing) (see "Windows signing").
 
 ### Installer: Inno Setup
 
@@ -150,39 +150,36 @@ the signature status of each staged exe and dll).
 `node bin/release.js prepare` builds the Windows installer of the same version commit after the macOS assets:
 it archives the commit, copies it to `OPENSKYDIVE_WIN_HOST` (an SSH alias) under `OPENSKYDIVE_WIN_DIR` (default
 `D:\openskydive-release` when `D:\` exists on the build host, else `%USERPROFILE%\openskydive-release`), runs
-`package.ps1` there as a one-shot scheduled task in the signed-in user's
+`package.ps1 -RequireSigning` there as a one-shot scheduled task in the signed-in user's
 session (so a dropped SSH connection does not kill the build), and copies the installer back. The candidate records
 it as `windows` (`setup`, `setup_sha256`, `signed`). `prepare --no-windows` skips the step.
 `node bin/release.js windows --version X.Y.Z [--ref <rev>]` builds a trial installer of any commit the same way and
 touches no candidate.
 
 `publish` uploads `OpenSkydive-Setup-X.Y.Z.exe` and the same file as `OpenSkydive-Setup.exe` with the macOS assets.
-It refuses a changed installer, and an unsigned one unless the command says `--unsigned-windows`, which needs the
-founder's explicit agreement for that release.
+It refuses any installer whose hash changed or whose build did not confirm signing.
 
 ### Windows signing
 
 `app-win/sign.ps1` signs with SignTool and the Artifact Signing dlib once these are set on the build host (user
 environment variables, so the scheduled task sees them):
 
-- `OPENSKYDIVE_SIGN_METADATA`: `metadata.json` with `Endpoint` (the account's region, e.g.
+- `OPENSKYDIVE_SIGN_METADATA`: `metadata.json` in UTF-8 without a BOM, with `Endpoint` (the account's region, e.g.
   `https://eus.codesigning.azure.net`), `CodeSigningAccountName` and `CertificateProfileName`.
-- `OPENSKYDIVE_SIGN_DLIB`: `Azure.CodeSigning.Dlib.dll` (x64) from
+- `OPENSKYDIVE_SIGN_DLIB`: `Azure.CodeSigning.Dlib.dll` (x64) from the verified `Microsoft.ArtifactSigning.Client` NuGet
+  package (keep its dependencies together), or from
   `winget install -e --id Microsoft.Azure.ArtifactSigningClientTools`, which installs it per user under
   `%LOCALAPPDATA%\Microsoft\MicrosoftArtifactSigningClientTools\`.
 - `OPENSKYDIVE_SIGNTOOL` (optional): `signtool.exe`; by default the newest Windows SDK x64 SignTool (not 10.0.20348).
-- An Azure identity with the role **Artifact Signing Certificate Profile Signer** on the account or profile. The
+- An Azure identity with the role **Artifact Signing Certificate Profile Signer** scoped to the profile. The
   release build runs as a scheduled task, where an interactive `az login` expires, so use an app registration (service
   principal) holding only that role, with `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET` as user
   environment variables. Its secret expires (two years at most): create a new one before then. In `metadata.json`
   add `ExcludeCredentials` listing every credential type except `EnvironmentCredential`, so the dlib does not wait on
   a managed-identity probe first.
 
-Set `OPENSKYDIVE_SIGN_METADATA` and `OPENSKYDIVE_SIGN_DLIB` only once the certificate profile exists: `sign.ps1
--Check` treats the two as "configured", and a build would then fail at the first signature.
-
-Without them `package.ps1` builds an unsigned installer and says so (`signed: false`); `-RequireSigning` makes that an
-error. With them, `signed: true` means the installer and every staged exe and dll are `Valid`; files that already carry
+The scheduled release task requires both variables and stops if signing is unavailable. Only local builds run
+without `-RequireSigning` can produce an unsigned test installer. In the build manifest, `signed: true` means the installer and every staged exe and dll are `Valid`; files that already carry
 another publisher's signature (node.exe, the .NET and Windows App SDK runtime) keep it, and any file left unsigned
 fails the build instead of shipping as signed. Timestamps come from `http://timestamp.acs.microsoft.com`, so signatures outlive the 3-day certificates.
 
