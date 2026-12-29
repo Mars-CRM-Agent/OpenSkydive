@@ -42,16 +42,41 @@ impl Router {
 
     fn input_held(&mut self, op: &str, app: &ResolvedApp, req: &Req) -> OpResult {
         let (win, size) = self.target(app, req)?;
-        // Another document of the app is the one it works in: input would land there (active_doc.rs).
-        if let Some(active) = super::active_doc::other_active(geom::hwnd_from(win.hwnd as i64)) {
-            return Err(OpError::NeedsFocus(super::active_doc::refusal(geom::hwnd_from(win.hwnd as i64), active, &app.image)));
-        }
+        let h = geom::hwnd_from(win.hwnd as i64);
         let before = focus::snapshot();
+        // Another document of the app is the one it works in: input would land there, so this one is made the working
+        // one first, and the input is refused when that does not take (active_doc.rs).
+        let (mut switched, mut took) = (false, false);
+        if let Some(active) = super::active_doc::other_active(h) {
+            if !super::active_doc::switch_to(h) {
+                return Err(OpError::NeedsFocus(super::active_doc::refusal(h, active, &app.image)));
+            }
+            switched = true;
+            // The switch brought an app that was behind forward: the front goes back before any input is sent, and the
+            // document stays the one the app works in (its window nearest the front).
+            if focus::snapshot().foreground != before.foreground && geom::owner_pid(geom::hwnd_from(before.foreground as i64)) != app.pid {
+                focus::restore(&before);
+                took = true;
+            }
+            super::active_doc::settle(h);
+            if !super::active_doc::worked_in(h) {
+                return Err(OpError::NeedsFocus(super::active_doc::refusal(h, active, &app.image)));
+            }
+        }
         let result = self.run_input(op, app, req, &win, size);
         let after = focus::snapshot();
         let mut out = result.map_err(OpError::from)?;
         let changed = before.diff(&after);
-        if changed.contains(&"foreground") && !out.contains_key("focusTaken") {
+        // A switch inside an app already in front leaves the document worked in at the front: giving the front back
+        // to the other document would make the app work there again before it has taken the input posted here.
+        let kept = switched && geom::owner_pid(geom::hwnd_from(before.foreground as i64)) == app.pid;
+        if took {
+            out.insert("focusTaken".into(), Value::Bool(true));
+        }
+        if switched {
+            out.insert("document".into(), Value::String(format!("made \"{}\" the window {} works in", geom::title(h), app.image)));
+        }
+        if changed.contains(&"foreground") && !out.contains_key("focusTaken") && !kept {
             focus::restore(&before);
             out.insert("focusTaken".into(), Value::Bool(true));
         }

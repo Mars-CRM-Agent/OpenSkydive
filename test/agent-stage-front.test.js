@@ -52,3 +52,33 @@ test("the Windows watcher runs its script whole (-EncodedCommand) and reports th
   assert.match(script, /while \(\$true\)/);
   assert.equal(encoded("a"), Buffer.from("a", "utf16le").toString("base64"));
 });
+
+// Windows voice runs, 2026-12-29: the run closed the Word document it showed (Alt+F4, then "Don't Save"), and Windows put the
+// window behind it in front. Neither is the user switching away; each run had stopped showing its steps there.
+test("closing the window the run showed leaves its app's other window, or an app it showed before, in front: still the run's", async () => {
+  const WORD_A = { name: "WINWORD", hwnd: 1, pid: 10 }, WORD_B = { name: "WINWORD", hwnd: 2, pid: 10 }, EXCEL = { name: "EXCEL", hwnd: 3, pid: 30 };
+  const d = desk({ name: "explorer", hwnd: 9, pid: 90 });
+  d.onRaise = (app) => (/excel/i.test(app) ? EXCEL : /word/i.test(app) && d.now !== WORD_B ? WORD_A : WORD_B);
+  const s = new Stage(d.deps);
+  await s.before("click", { app: "Excel" });
+  await s.before("click", { app: "Word" });
+  d.now = WORD_B; // the run closed document A: Word's other document comes up, named WINWORD, not "Word"
+  await s.before("press_key", { app: "Word" });
+  assert.equal(s.yielded, false, "another window of the process the run raised");
+  d.now = EXCEL; // the run closed Word's last window: Excel, shown by an earlier step, is in front
+  await s.before("press_key", { app: "WINWORD.EXE" });
+  assert.equal(s.yielded, false, "an app the run showed before");
+  assert.deepEqual(d.raised, ["Excel", "Word", "Word", "WINWORD.EXE"], "each time the step's app is brought up again");
+  assert.equal(d.logs.some((l) => /switched/.test(l)), false);
+});
+
+test("an app the run never showed is still the user switching away", async () => {
+  const d = desk({ name: "explorer", hwnd: 9, pid: 90 });
+  d.onRaise = () => ({ name: "WINWORD", hwnd: 1, pid: 10 });
+  const s = new Stage(d.deps);
+  await s.before("click", { app: "Word" });
+  d.now = { name: "msedge", hwnd: 5, pid: 50 };
+  await s.before("click", { app: "Word" });
+  assert.equal(s.yielded, true);
+  assert.deepEqual(d.raised, ["Word"]);
+});

@@ -128,6 +128,14 @@ task starts unbound and two runs never clear each other's bindings. One left unu
 run's binding for that app; without either it does nothing on Windows (`src/platform/win32.js`), so the binding stays.
 A quit drops it too. Helpers without binding (macOS, older Windows helpers) send no `bound`, and nothing changes for them.
 
+Some apps keep every document in a top-level window of one GUI thread (Word), and posted input follows the document
+the thread works in, whatever window it is sent to. Input bound to another of those documents first makes it the
+thread's active window from inside its input queue (`AttachThreadInput` + `SetActiveWindow`, `src/win/active_doc.rs`);
+with the app behind another one the document worked in is its window of that kind nearest the front. When the app was
+behind, the front goes back to the window that had it; when it was in front, the switched document stays there. The op
+replies `document: made "<title>" the window <image> works in`, and is refused (`needs-focus`) only when the switch does
+not take. The app's own next-window key (Word: Ctrl+F6) is never used: posted, Word ignored it every time.
+
 ## Operations
 
 Same table as `docs/native-executor.md`, with these Windows meanings:
@@ -209,7 +217,8 @@ A chosen row (UIA SelectionItem `IsSelected`) carries `(selected)` right after i
   `menu bar`, `tab item`), from a fixed table: never `LocalizedControlType`, which follows the display language.
 - Title after the role: `Name`. Attributes, separated by `, `: `Description` (`FullDescription`, else
   `HelpText`), `ID` (`AutomationId`), `Value` (ValuePattern, else RangeValue as a number, else Toggle state),
-  `Secondary Actions` (supported action patterns: `Invoke`, `Toggle`, `Expand`, `Select`, `Scroll`).
+  `Secondary Actions` (supported action patterns: `Invoke`, `Toggle`, `Expand`, `Select`, `Scroll`). A line break
+  inside a value shows as ` ¶ ` (`src/axfmt.rs` `clean_value`), so text on a new line reads apart from text on the same one.
 - Offscreen and zero-size elements are dropped; depth capped at 40, elements at 4000 (the tail says how many were cut).
 
 ## Input: the main risk, spiked first

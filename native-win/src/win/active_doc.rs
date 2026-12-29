@@ -1,14 +1,18 @@
 //! A document window its app is not working in. Some apps keep several top-level document windows
 //! on one GUI thread (Word: every document); posted keys, text and clicks then follow the thread's
-//! active document, whatever window they are sent to (PR #325, ROG 2026-12-28: typing for the
-//! document behind went into the one in front). Input to such a window is refused before anything
-//! is sent; a voice task brings the window itself to the front first (src/agent/stage.js), after
-//! which it is the active one and passes.
+//! active document, whatever window they are sent to (PR #325, Windows test machine 2026-12-28:
+//! typing for the document behind went into the one in front). Input to such a window first makes
+//! it the working one (switch_to); it is refused only when that does not take.
 
 use super::geom;
-use windows::Win32::Foundation::HWND;
+use std::thread::sleep;
+use std::time::Duration;
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+use windows::Win32::UI::Input::KeyboardAndMouse::SetActiveWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetAncestor, GetGUIThreadInfo, GetWindow, GetWindowThreadProcessId, GA_ROOT, GUITHREADINFO, GW_OWNER,
+    GetAncestor, GetGUIThreadInfo, GetWindow, GetWindowThreadProcessId, SendMessageTimeoutW, GA_ROOT, GUITHREADINFO,
+    GW_OWNER, SMTO_ABORTIFHUNG, WM_NULL,
 };
 
 /// UWP frames of different apps share ApplicationFrameHost's thread and class: never documents of one app.
@@ -52,27 +56,81 @@ fn working_of(tid: u32) -> Vec<HWND> {
         .collect()
 }
 
+/// The document the thread last worked in, when it has no active window now (its app is behind another one): its
+/// window of the target's class nearest the front, since switching documents raises the one switched to. Word behind
+/// Notepad took text for that document and dropped text sent to the other one without a trace, 6 of 6 (Windows test
+/// machine, 2026-12-30): with no active window to compare, no refusal had fired.
+fn last_worked(tid: u32, class: &str) -> Option<HWND> {
+    geom::top_windows().into_iter().find(|&h| thread(h) == tid && geom::is_app_window(h) && geom::class_name(h) == class)
+}
+
 /// The sibling document the target's app is working in instead of `target`, if there is one.
 pub fn other_active(target: HWND) -> Option<HWND> {
     let (tid, class) = (thread(target), geom::class_name(target));
-    working_of(tid)
+    let mut working = working_of(tid);
+    if working.is_empty() {
+        working.extend(last_worked(tid, &class));
+    }
+    working
         .into_iter()
         .map(doc_of)
         .find(|&doc| is_sibling_doc(&class, &geom::class_name(doc), doc == target, thread(doc) == tid))
 }
 
-/// The refusal sent back for input to `target` while `active` is the app's working document. It names
-/// the way on: a run that had picked the document behind kept trying it, every step refused, and
-/// ended with neither document written, though the working one took input all along (two Word
-/// documents, Windows test machine, 2026-12-29). The app's own next-window key moves its working
-/// document without bringing the app forward (Word: Ctrl+F6, seen in background runs).
+/// Makes `target` the document its app works in: its thread's active window, set from inside the app's input queue.
+/// The app's own next-window key, posted, never did it: Word switched for Ctrl+F6 0 of 6 times in front and 0 of 20
+/// behind another app (Ctrl held 120 ms, until handled, or 1 s); this switched 6 of 6 (Windows test machine,
+/// 2026-12-30). With the app behind another one it also brings the app forward: the caller gives the front back.
+/// True once `target` is the working document.
+pub fn switch_to(target: HWND) -> bool {
+    switch(target);
+    worked_in(target)
+}
+
+/// Waits until `target`'s thread has handled what the switch sent it (activation, and the deactivation when the
+/// front was given back): text posted while Word still handled those was dropped, 2 of 6 times behind another app.
+pub fn settle(target: HWND) {
+    for _ in 0..2 {
+        let mut r = 0usize;
+        unsafe {
+            let _ = SendMessageTimeoutW(target, WM_NULL, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 500, Some(&mut r));
+        }
+    }
+    sleep(Duration::from_millis(50));
+}
+
+/// True once `target` is the document its app works in (checked for up to half a second).
+pub fn worked_in(target: HWND) -> bool {
+    for _ in 0..10 {
+        if other_active(target).is_none() {
+            return true;
+        }
+        sleep(Duration::from_millis(50));
+    }
+    false
+}
+
+fn switch(target: HWND) {
+    unsafe {
+        let (me, tid) = (GetCurrentThreadId(), thread(target));
+        if tid == 0 || !AttachThreadInput(me, tid, true).as_bool() {
+            return;
+        }
+        let _ = SetActiveWindow(target);
+        let _ = AttachThreadInput(me, tid, false);
+    }
+}
+
+/// The refusal sent back for input to `target` when `active` stays the app's working document even after
+/// switch_to. It names the way on: a run that had picked the document behind kept trying it, every step refused,
+/// and ended with neither document written, though the working one took input all along (two Word documents,
+/// Windows test machine, 2026-12-29). It names no key: Word ignored its posted next-window key every time.
 pub fn refusal(target: HWND, active: HWND, image: &str) -> String {
     let (want, now) = (geom::title(target), geom::title(active));
     format!(
-        "\"{want}\" is not the document {image} is working in (\"{now}\" is): keys, text and clicks for it would land in that one, \
-         so nothing was sent. Input works in \"{now}\": click its row in observe's list of windows to work there. To work in \
-         \"{want}\", first make it the app's working document with the app's own key for its next window (Ctrl+F6 in Word), \
-         sent while \"{now}\" is the window you work in, then click the row of \"{want}\"."
+        "\"{want}\" is not the document {image} is working in (\"{now}\" is), and it could not be made the working one: keys, \
+         text and clicks for it would land in that one, so nothing was sent. Input works in \"{now}\": click its row in \
+         observe's list of windows to work there."
     )
 }
 

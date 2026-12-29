@@ -53,7 +53,7 @@ test("judgeMessages: several instructions are numbered in order, settled ones ma
   assert.match(text, /read by code from their results/);
   assert.match(m[0].content, /8\. Instructions given one after another/);
   assert.match(m[0].content, /10\. Circling, marking, drawing or clearing on the screen is OpenSkydive's own overlay/);
-  assert.match(m[0].content, /11\. The accessibility text shows a line break inside a value as a space/);
+  assert.match(m[0].content, /11\. The accessibility text shows a line break inside a value as ¶/);
   assert.match(m[0].content, /12\. A request that names the document, file, note or chat to work in is done only in that one/);
   assert.match(judgeText(judgeMessages(["only one"], [])), /^The user's request:\n"only one"/, "one instruction reads as before");
 });

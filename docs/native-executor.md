@@ -195,7 +195,8 @@ Window: "Calculator", App: Calculator.
 ```
 
 Role nouns are the AX role description in lower case; attributes are `Description`, `ID` (AXIdentifier),
-`Value`, `Help`, `Secondary Actions`, separated by `, `. Indices are stable until the next `ax` of that app.
+`Value`, `Help`, `Secondary Actions`, separated by `, `. A line break inside a value shows as ` ¶ ` (`ValueText`).
+Indices are stable until the next `ax` of that app.
 
 ## JS backend
 

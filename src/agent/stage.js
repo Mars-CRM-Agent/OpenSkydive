@@ -37,6 +37,9 @@ const isSelf = (front) => !!front && [front.name, front.bundle, front.exe].some(
 // The same window (Windows hwnd) or process (macOS pid) as `held`. A Windows Store app's window belongs to
 // ApplicationFrameHost, not to the app it shows (Calculator, Settings), so its name never matches the app.
 const sameWindow = (front, held) => !!front && !!held && (front.hwnd != null ? front.hwnd === held.hwnd : front.pid != null && front.pid === held.pid);
+// The same process as `held` (Windows; macOS fronts are compared by pid above already): another window of an app the run
+// brought up. ApplicationFrameHost hosts every Store app, so for it only the window itself counts.
+const sameProcess = (front, held) => !!front && !!held && front.hwnd != null && front.pid != null && front.pid === held.pid && !/^applicationframehost$/i.test(String(front.name ?? ""));
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Stage {
@@ -45,10 +48,20 @@ export class Stage {
     this.shown = null; // the app this run brought to the front last
     this.held = null; // the window in front right after that (the app's own, whatever its process is named)
     this.yielded = false; // the user took the front: background from here on
+    this.mine = []; // every front this run brought up (held after each raise)
   }
 
+  /** Is `now` a window, or another window of the process, that this run itself brought to the front? Closing a window the
+   *  run showed puts the window behind it in front: another document of the same app, or an app an earlier step showed.
+   *  That is the run's own doing, not the user switching away (Windows voice runs that closed a Word document with
+   *  Alt+F4 stopped showing their steps, once with Word's other document in front and once with Excel, 2026-12-29). */
+  ours(now) { return this.mine.some((h) => sameWindow(now, h) || sameProcess(now, h)); }
+
+  /** Remembers a front this run showed its step in (once per window). */
+  keep(f) { if (f && !this.mine.some((h) => sameWindow(f, h))) this.mine.push(f); }
+
   /** The user spoke to the run again: it may show its work again. */
-  arm() { if (this.yielded) this.log("stage: the user spoke again; steps show in front again"); this.yielded = false; this.shown = null; this.held = null; }
+  arm() { if (this.yielded) this.log("stage: the user spoke again; steps show in front again"); this.yielded = false; this.shown = null; this.held = null; this.mine = []; }
 
   /** Before a tool call: brings its app to the front when it is not there. Never throws, never refuses. */
   async before(name, args = {}) {
@@ -62,12 +75,12 @@ export class Stage {
       const now = await this.front();
       // Another document of the app picked by the run must itself be in front: its app only works in the one there.
       const want = await this.bound(app), onIt = want == null || now?.hwnd == null || now.hwnd === want;
-      if (onIt && (isApp(now, app) || (app === this.shown && sameWindow(now, this.held)))) { this.shown = app; this.held = now; return null; }
+      if (onIt && (isApp(now, app) || (app === this.shown && sameWindow(now, this.held)))) { this.shown = app; this.held = now; this.keep(now); return null; }
       // The user switched away: something else is in front, known (an unknown front proves nothing), neither the
       // app nor the window this run raised, not the app this step works in (another of its documents is in front:
       // a Windows voice run that went from Excel to the Word document it picked found Word's other document there
-      // and stopped showing its steps, 2026-12-30), and not OpenSkydive itself.
-      if (this.shown && now && !isApp(now, this.shown) && !isApp(now, app) && !sameWindow(now, this.held) && !isSelf(now)) {
+      // and stopped showing its steps, 2026-12-30), not a window this run brought up itself (ours()), and not OpenSkydive.
+      if (this.shown && now && !isApp(now, this.shown) && !isApp(now, app) && !sameWindow(now, this.held) && !this.ours(now) && !isSelf(now)) {
         this.yielded = true;
         this.log(`stage: the user switched to ${now.name ?? "another app"}; the run goes on in the background`);
         return null;
@@ -76,6 +89,7 @@ export class Stage {
       this.shown = app;
       await this.settle();
       this.held = await this.front();
+      this.keep(this.held);
     } catch (e) {
       this.log(`stage: could not bring ${app} up: ${e.message}`);
     }
