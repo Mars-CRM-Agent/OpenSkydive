@@ -12,6 +12,7 @@
 //   POST /agent/intent {text, rewrite?, vocabulary?, ptt?}  -> {instruction, reason, by, text?}  (is a
 //                      voice take meant for the agent? with rewrite, also the take cleaned up; never starts a run)
 //                      spoken?: [what the app said aloud lately]: a take that is its echo is left out (by "echo");
+//                      voice_quiet_ms?: how long the voice was silent when the take began: a short reply after it is kept (echo-reply.js);
 //                      "别说话了"-style commands answer {by: "command", voice_feedback} (voicecmd.js);
 //                      commands_only: only that check, no model (push-to-talk)
 //                      probe: only the exit word list on text the bar shows mid-take, no side effects -> {exit?}
@@ -46,6 +47,7 @@ import { assertCanRun } from "./permgate.js";
 import { onboardingRecord } from "../telemetry/record.js";
 import { withPointShots } from "../point/context.js";
 import { isEcho, preVerdict, stripEcho, ECHO_MS } from "./voicecmd.js";
+import { isReplyAfterVoice } from "./echo-reply.js";
 import { exitCommand } from "./exitcmd.js";
 import { withBuiltinNames } from "../voice/names.js";
 import { needsRewrite } from "../voice/rewrite-need.js";
@@ -147,6 +149,8 @@ export async function agentRoute(req, res, url, runs) {
       // can arrive 6-9 s after the speech that made it (Mars Voice waits for quiet), when the app has let the line go.
       const spoken = [...(Array.isArray(body.spoken) ? body.spoken.filter((w) => typeof w === "string").slice(-6) : []), ...runs.voicedLately(ECHO_MS)];
       const said = runs.active?.said ?? [];
+      // A short reply said after the voice stopped ("确认" to "说确认或取消") is the user's, whatever its words (echo-reply.js).
+      if (spoken.length && isReplyAfterVoice(body.text, spoken, body.voice_quiet_ms)) { runs.rt.log?.(`agent intent kept a reply said ${Math.round(body.voice_quiet_ms)} ms after the voice`); spoken.length = 0; }
       // Its own voice mixed into the user's words is cut out first; the apps send the returned text (voicecmd.js stripEcho).
       // A short take begun well after its own voice ended, from an app that sends no voice_quiet_ms (echo-late.js).
       if (spoken.length && keepLateReply(runs, body, Array.isArray(body.spoken) ? body.spoken.filter((w) => typeof w === "string") : [], ECHO_MS)) spoken.length = 0;

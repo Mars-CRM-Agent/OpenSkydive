@@ -49,6 +49,7 @@ public sealed class MicCapture : IDisposable
     readonly WaveInProc callback;
     readonly List<(nint Header, GCHandle BufferHandle, byte[] Buffer)> buffers = [];
     WasapiCapture? wasapi;
+    EchoCapture? echo;
     nint handle;
     volatile bool running;
     Action<byte[]>? onPcm;
@@ -83,6 +84,23 @@ public sealed class MicCapture : IDisposable
 
         // Test hook to exercise the WASAPI fallback path directly on machines where winmm works.
         var forceWasapi = Environment.GetEnvironmentVariable("OPENSKYDIVE_MIC_FORCE_WASAPI") == "1";
+        // The computer's voice from the speakers must not come back through the microphone (EchoCapture).
+        if (!forceWasapi && EchoCapture.Wanted())
+        {
+            var e = new EchoCapture();
+            var echoErr = e.Start(onPcm, onLevel, () => { echo = null; StartPlain(forceWasapi); });
+            if (echoErr is null) { echo = e; CrashLog.Write("voice: mic with echo cancellation", null); return null; }
+            e.Dispose();
+            CrashLog.Write($"voice: {echoErr}; plain capture", null);
+        }
+        return StartPlain(forceWasapi);
+    }
+
+    /// <summary>The microphone without echo cancellation: winmm, then WASAPI, then each winmm device.</summary>
+    string? StartPlain(bool forceWasapi)
+    {
+        var onPcm = this.onPcm!;
+        var onLevel = this.onLevel!;
         uint winmmErr = 0;
         var winmmStep = "open";
         if (!forceWasapi)
@@ -224,6 +242,8 @@ public sealed class MicCapture : IDisposable
         scriptedCts = null;
         wasapi?.Dispose();
         wasapi = null;
+        echo?.Dispose();
+        echo = null;
         StopWinmm();
         onPcm = null;
         onLevel = null;

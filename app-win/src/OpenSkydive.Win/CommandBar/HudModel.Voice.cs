@@ -123,6 +123,8 @@ public sealed partial class HudModel
         var rewrite = AppPrefs.Shared.VoiceRewrite;
         var vocabulary = Vocabulary.Terms(AppPrefs.Shared.Vocabulary);
         var spoken = SpeechOutput.Shared.RecentLines;
+        var quiet = SpeechOutput.Shared.QuietMs(voice.SoundOnset);
+        if (quiet is { } q && spoken.Count > 0) SpeechOutput.Shared.Note($"take quiet {q} ms");
         SpeechOutput.Shared.BargeIn(heard); // engines without partial results interrupt when the words arrive whole
         var settled = Early.Settle(heard);
         var generation = exitGeneration;
@@ -137,7 +139,7 @@ public sealed partial class HudModel
             {
                 await prev;
                 await settled();
-                var verdict = await client.IntentAsync(heard, rewrite: true, vocabulary: vocabulary, timeoutSeconds: 3, spoken: spoken, ptt: true);
+                var verdict = await client.IntentAsync(heard, rewrite: true, vocabulary: vocabulary, timeoutSeconds: 3, spoken: spoken, ptt: true, quietMs: quiet);
                 dispatcher.TryEnqueue(() =>
                 {
                     if (HandledExit(generation, verdict)) return;
@@ -156,7 +158,7 @@ public sealed partial class HudModel
         {
             await prevChain;
             await settled();
-            var verdict = await client.IntentAsync(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken);
+            var verdict = await client.IntentAsync(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken, quietMs: quiet);
             dispatcher.TryEnqueue(() =>
             {
                 if (HandledExit(generation, verdict)) return;

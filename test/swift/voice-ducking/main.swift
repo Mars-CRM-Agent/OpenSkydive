@@ -4,7 +4,10 @@
 import AVFoundation
 import Foundation
 
-final class SpeechInput {}
+final class SpeechInput {
+    var startedAt: Date?
+    static func note(_ message: String) {}
+}
 
 let engine = AVAudioEngine()
 let input = SpeechInput.echoCancelled(engine, true)
