@@ -1,5 +1,5 @@
 // Marks the program can tell are not what was asked, though the run would have said done: a function drawn as screen
-// places, an arrow sent to another line by its own number, a note or a mark left on another app's window, a ring
+// places, an arrow sent to another line by its own number, a note or a mark left on another app's window, an underline drawn upright, a ring
 // where a line under it was asked for, and a label alone where a box was asked for.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import { handGraph } from "../src/point/board-axes.js";
 import { quotedItems } from "../src/point/quoted.js";
 import { lineNumberOf, numberedLine } from "../src/point/numbered.js";
 import { otherWindows } from "../src/point/own-windows.js";
-import { offPageNotes } from "../src/point/off-page.js";
+import { offPageNotes, uprightUnderlines } from "../src/point/off-page.js";
 import { guardMarks } from "../src/point/mark-run.js";
 
 test("a function named in words is a function, and a mark on printed words is not", () => {
@@ -70,4 +70,12 @@ test("three line numbers evenly apart are enough to find line 2, and uneven ones
   assert.deepEqual(numberedLine("在屏幕上画个箭头，指向第二行代码。", [...read, ...code]), { x: 65, y: 69, w: 68, h: 13 });
   assert.equal(numberedLine("指向第九行", [...read, ...code]), null, "too far past the numbers read");
   assert.equal(numberedLine("指向第二行", [read[0], read[1], L([["5", 38, 190, 6, 9]]), ...code]), null, "uneven");
+});
+
+test("an underline still drawn upright is named; one drawn level, or a line where no underline was asked for, is not", () => {
+  const said = "在屏幕上给图里的红色气球下面画一条线。", up = { item: 0, pts: [[594, 399], [594, 439]] };
+  assert.match(uprightUnderlines([up], [{ type: "line" }], said).join(), /runs up and down/);
+  assert.match(uprightUnderlines([{ ...up, underline: true }], [{ type: "underline" }], "").join(), /runs up and down/);
+  assert.deepEqual(uprightUnderlines([{ item: 0, underline: true, pts: [[560, 440], [620, 440]] }], [{ type: "underline" }], said), []);
+  assert.deepEqual(uprightUnderlines([up], [{ type: "line" }], "画个箭头指向气球"), []);
 });

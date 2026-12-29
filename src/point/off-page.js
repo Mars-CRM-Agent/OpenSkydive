@@ -5,6 +5,7 @@
 // "not finished". Only a look that lists every window and the one in front (Windows) can tell (own-windows.js
 // otherWindows); a macOS look lists only the windows over the page, and nothing changes there.
 import { textWidth } from "./board.js";
+import { askedKind } from "./quoted.js";
 
 const inside = ([x, y], r, m = 0) => x >= r.x - m && x <= r.x + r.width + m && y >= r.y - m && y <= r.y + r.height + m;
 
@@ -22,5 +23,17 @@ export function offPageNotes(look, paths, texts, items) {
     const mid = [pts.reduce((s, q) => s + q[0], 0) / pts.length, pts.reduce((s, q) => s + q[1], 0) / pts.length];
     return pts.every((q) => !inside(q, page, 12)) && others.some((o) => inside(mid, o));
   });
-  return off.map(([i]) => `item ${i + 1} (${items[i]?.type ?? "mark"}) is in the wrong place: it is off the page, on another app's window`);
+  const kind = (i) => items[i]?.type ?? (texts.some((t) => t.item === i) ? "text" : "mark");
+  return off.map(([i]) => `item ${i + 1} (${kind(i)}) is in the wrong place: it is off the page, on another app's window`);
+}
+
+/**
+ * Notes on underlines still drawn upright: one stood below a balloon beside its string, and the run said underlined
+ * (Windows, 2026-12-29). One given upright across the thing is laid level by the board, so only what is drawn counts;
+ * a lone line drawn where a line under the thing was asked for counts as one.
+ */
+export function uprightUnderlines(paths, items, said = "", dpi = 1) {
+  const strokes = new Set(paths.filter((p) => !p.casing && !p.fill).map((p) => p.item)), lone = strokes.size === 1 && askedKind(said) === "underline";
+  const up = new Set(paths.filter((p) => (p.underline || (lone && items[p.item]?.type === "line")) && !p.casing && p.pts?.length >= 2).filter((p) => { const [a, b] = [p.pts[0], p.pts.at(-1)], dy = Math.abs(b[1] - a[1]); return dy >= 10 * dpi && dy > 3 * Math.abs(b[0] - a[0]); }).map((p) => p.item));
+  return [...up].map((i) => `item ${i + 1} (underline) is in the wrong place: it runs up and down, and an underline runs level under what it marks`);
 }

@@ -25,7 +25,7 @@ import { keepAnswers, kindOf } from "./tidy-items.js";
 import { workedAnswers } from "./worked-answer.js";
 import { tailsOffNotes } from "./arrow-tail.js";
 import { hiddenMarks } from "./hidden-marks.js";
-import { offPageNotes } from "./off-page.js";
+import { offPageNotes, uprightUnderlines } from "./off-page.js";
 import { layNotes, tieNotes } from "./place-note.js";
 import { makeLegible, plate, readableSize } from "./legible.js";
 import { axisNames } from "./axis-names.js";
@@ -200,7 +200,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   if (look) look.lastWords = said;
   emit({ type: "mark", shape: "board", x: Math.round(all.x + all.w / 2), y: Math.round(all.y + all.h / 2), ...(replace && { clear: true }), board });
   const placed = look ? placementWarnings(page, boxes, texts) : [];
-  for (const n of hiddenMarks(look, paths, texts, items)) if (!graph.some((g) => g.startsWith(n.split(" (")[0] + " "))) graph.push(n); graph.push(...offPageNotes(look, paths, texts, items)); // under another window (hidden-marks.js), or on one off the page (off-page.js)
+  for (const n of hiddenMarks(look, paths, texts, items)) if (!graph.some((g) => g.startsWith(n.split(" (")[0] + " "))) graph.push(n); graph.push(...offPageNotes(look, paths, texts, items), ...uprightUnderlines(paths, items, state?.said, look?.dpi)); // under a window (hidden-marks.js), off the page or upright (off-page.js)
   const notes = [...graph, ...aimed.notes, ...warnings, ...placed, ...selfOverlaps(boxes, paths, texts), ...fit.over.filter((n) => !notesLaid.placed.includes(n) && !clearLabel(page, texts, boxes, n - 1)).map((n) => `item ${n} (text) runs out of its empty area onto the page: break its long lines`)];
   // One fix call per look: after it, what is left is reported, not asked for again (each call costs a model turn).
   // The run counts its own: a look an earlier run used up its fix on no longer lets a covered text pass.
