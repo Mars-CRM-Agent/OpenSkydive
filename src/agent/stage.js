@@ -64,8 +64,10 @@ export class Stage {
       const want = await this.bound(app), onIt = want == null || now?.hwnd == null || now.hwnd === want;
       if (onIt && (isApp(now, app) || (app === this.shown && sameWindow(now, this.held)))) { this.shown = app; this.held = now; return null; }
       // The user switched away: something else is in front, known (an unknown front proves nothing), neither the
-      // app nor the window this run raised, and not OpenSkydive itself.
-      if (this.shown && now && !isApp(now, this.shown) && !sameWindow(now, this.held) && !isSelf(now)) {
+      // app nor the window this run raised, not the app this step works in (another of its documents is in front:
+      // a Windows voice run that went from Excel to the Word document it picked found Word's other document there
+      // and stopped showing its steps, 2026-12-30), and not OpenSkydive itself.
+      if (this.shown && now && !isApp(now, this.shown) && !isApp(now, app) && !sameWindow(now, this.held) && !isSelf(now)) {
         this.yielded = true;
         this.log(`stage: the user switched to ${now.name ?? "another app"}; the run goes on in the background`);
         return null;

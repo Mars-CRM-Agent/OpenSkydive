@@ -29,3 +29,16 @@ test("outside the run's scope there is no pick (what the stage saw before)", asy
   const { rt } = runtime();
   assert.equal(await stageDeps(rt, { os: "win32" }).bound("WINWORD.EXE"), null);
 });
+
+test("another document of the step's own app in front is not the user switching away: the picked one comes up", async () => {
+  const { Stage } = await import("../src/agent/stage.js");
+  let now = { name: "Excel", exe: "EXCEL.EXE", hwnd: 5 }; const raised = [], logs = [];
+  const s = new Stage({ front: async () => now, raise: async (app) => { raised.push(app); now = { name: "Word", exe: "WINWORD.EXE", hwnd: 22 }; },
+    highRisk: async () => null, bound: async (app) => (/word/i.test(app) ? 22 : null), log: (l) => logs.push(l), settle: async () => {} });
+  await s.before("type_text", { app: "Excel" }); // Excel is in front: shown, nothing raised
+  now = { name: "Word", exe: "WINWORD.EXE", hwnd: 11 }; // Word's other document came up
+  await s.before("type_text", { app: "WINWORD.EXE" });
+  assert.deepEqual(raised, ["WINWORD.EXE"]);
+  assert.equal(s.yielded, false);
+  assert.deepEqual(logs, []);
+});
