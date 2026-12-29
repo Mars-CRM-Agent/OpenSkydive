@@ -3,7 +3,7 @@
 // (double-talk) and quiet starts. Prepending up to PRE_ROLL_SAMPLES before `seg.start`—never overlapping the
 // previous segment—gives the offline recognizer the whole opening word, as SpeechGate's pre-roll does for Mars Voice.
 
-export const PRE_ROLL_SAMPLES = 12800; // 0.8 s at 16 kHz, matching SpeechGate (src/voice/gate.js)
+export const PRE_ROLL_SAMPLES = 8000; // 0.5 s at 16 kHz: recovers clipped barge-in onsets without long leading silence
 const IDLE_MARGIN = 16000; // 1.0 s extra while idle: covers minSpeechDuration + VAD latency
 const MAX_KEEP = 25 * 16000; // hard cap: maxSpeechDuration (20 s) + trailing silence + pre-roll
 
