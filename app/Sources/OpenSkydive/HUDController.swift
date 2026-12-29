@@ -24,6 +24,8 @@ final class HUDController {
     private let voiceKey = VoiceKeyMonitor()
     /// The bar's state when a voice-key hold began, kept so an aborted hold can put it back.
     private var beforeHold: (visible: Bool, text: String)?
+    /// When a voice-key hold that opened the bar was last cancelled by another key (toggle).
+    private var holdAbortedAt: Date?
     /// The bar came up only to ask about a payment.
     private var shownForConsent = false
     /// 14 pt margin, the 56 pt bar, a Pill gap and one Pill row (Pill.swift), 14 pt margin, plus slack for the glass edge.
@@ -71,10 +73,11 @@ final class HUDController {
         output.keepOut = { [weak self] in self?.model.pointMarks.boardKeepOut }
         badge = RunBadge(model: model, settings: settings, openBar: { [weak self] in self?.show(listen: settings.iconClickListens) },
                          barVisible: { [weak self] in self?.panel.isVisible ?? false })
-        // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background.
+        // Clicking elsewhere closes an idle bar, so it never keeps taking keys in the background. A notice that arrives
+        // after the bar took the keys again (a slow ⌃Space: the cancelled hold hid it, the launcher reopened it) is stale.
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
             Task { @MainActor in
-                guard let self, !self.model.isBusy, self.model.consent == nil, self.model.text.isEmpty else { return }
+                guard let self, !self.panel.isKeyWindow, !self.model.isBusy, self.model.consent == nil, self.model.text.isEmpty else { return }
                 self.hide()
             }
         }
@@ -150,7 +153,13 @@ final class HUDController {
         shownForConsent = false
     }
 
-    func toggle() { isVisible ? close() : show() }
+    /// The launcher right after it cancelled a voice-key hold that opened the bar (Control held past the hold time,
+    /// then Space): the chord means "open for typing", never "close", whether or not the cancel hid the bar.
+    func toggle() {
+        if let at = holdAbortedAt, Date().timeIntervalSince(at) <= 1.5 { holdAbortedAt = nil; show(); return }
+        holdAbortedAt = nil
+        isVisible ? close() : show()
+    }
 
     /// The user closes the bar (hotkey, Dock): voice mode ends with it, also while a task runs on, so a collapsed
     /// bar never keeps the microphone open (and RunBadge's "Listening" capsule never stays up).
@@ -241,6 +250,7 @@ final class HUDController {
             if self.model.consent != nil { self.model.endVoice(send: false); return } // a shortcut is no answer to a payment
             if self.model.isListening { self.model.stop() }
             self.model.text = before.text
+            self.holdAbortedAt = before.visible ? nil : Date() // the launcher may follow (toggle)
             if !before.visible, !self.model.isBusy { self.hide() }
         }
         voiceKey.watch(key)
