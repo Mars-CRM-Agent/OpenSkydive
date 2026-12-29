@@ -13,6 +13,7 @@ import { beyondLead } from "./early.js";
 import { gateModels, gateBrain, judgeLive } from "./live-gate.js";
 import { quickVerdict, continues } from "./intent-local.js";
 import { isDirect } from "./direct.js";
+import { directMath } from "./math-direct.js";
 import { appRequest, sizeRequest } from "../apps/words.js";
 import { confirmJoin } from "./join-check.js";
 
@@ -42,6 +43,7 @@ export async function checkIntent(runs, text, options = {}) {
   if (fast && !(judged && beyondLead(text, early.said))) { runs.gateAhead?.settle(text); return fast; }
   // "切到 Orca" and nothing else: the program does it and opens no live session (direct.js), so there is nothing to gate.
   if (judged && isDirect(runs, text)) { runs.gateAhead?.settle(text); rt.log?.("agent intent instruction by an app's name 0ms"); return { instruction: true, reason: "it only names an app to open or show", by: "app" }; }
+  if (judged && directMath(text) != null) { runs.gateAhead?.settle(text); rt.log?.("agent intent instruction by math 0ms"); return { instruction: true, reason: "it asks for an arithmetic calculation", by: "math" }; }
   // "打开飞猪旅行" with no such app here: the judge decides it (direct.js hands it to the planner), not the wording.
   const pending = runs.heldTake.pending(), quick = (pending && continues(text)) || unknownApp(runs, text, judged) ? null : quickVerdict(text, options);
   if (quick) { if (pending) runs.heldTake.take(); runs.gateAhead?.settle(text); rt.log?.("agent intent instruction by local 0ms (a whole request)"); return quick; }

@@ -7,13 +7,21 @@
 // Voices: macOS `say` (Tingting for Chinese, Samantha for English) unless --no-say, and any TTS command given by
 // --tts-cmd, run through /bin/sh with {text} (a file holding the line), {out} (a WAV to write) and {lang} (zh or
 // en) filled in. --record names an input device as ffmpeg's avfoundation lists it; output goes to the default
-// speakers, at --volume while recording (the previous volume is restored). Writes <dir>/manifest.json for run.js.
+// speakers, at --volume while recording (default and cap 8, founder 2026-12-29: room playback must stay near silent;
+// the previous volume is restored, at most 8). Writes <dir>/manifest.json for run.js.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const out = resolve(arg("out", ""));
+// Output volume for room playback: the request (default the cap), never above VOLUME_CAP; a bad value falls back to it.
+const VOLUME_CAP = 8;
+function cappedVolume(requested) {
+  const n = Number(requested ?? VOLUME_CAP);
+  return Number.isFinite(n) && n >= 0 ? Math.min(Math.round(n), VOLUME_CAP) : VOLUME_CAP;
+}
+
 if (!arg("out")) { console.error("usage: node bench/voice/make.js --out <dir> [--tts-cmd <cmd>] [--record <microphone>]"); process.exit(2); }
 const corpus = JSON.parse(readFileSync(new URL("corpus.json", import.meta.url), "utf8"));
 const SAY = { zh: "Tingting", en: "Samantha" };
@@ -77,9 +85,9 @@ for (const v of voices) {
 
 if (arg("record")) {
   const device = microphone(arg("record"));
-  const volume = arg("volume");
-  const before = volume ? execFileSync("osascript", ["-e", "output volume of (get volume settings)"]).toString().trim() : null;
-  if (volume) execFileSync("osascript", ["-e", `set volume output volume ${Number(volume)}`]);
+  const volume = cappedVolume(arg("volume"));
+  const before = execFileSync("osascript", ["-e", "output volume of (get volume settings)"]).toString().trim();
+  execFileSync("osascript", ["-e", `set volume output volume ${volume}`]);
   try {
     for (const clean of [...sets]) {
       const set = { ...clean, name: `${clean.voice}/room`, kind: "room", scenarios: [] };
@@ -97,7 +105,7 @@ if (arg("record")) {
       sets.push(set);
     }
   } finally {
-    if (before) execFileSync("osascript", ["-e", `set volume output volume ${before}`]);
+    execFileSync("osascript", ["-e", `set volume output volume ${cappedVolume(before)}`]);
   }
 }
 

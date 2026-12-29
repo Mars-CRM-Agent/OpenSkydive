@@ -35,10 +35,10 @@ import { plannerName, needsSignIn, HOSTED_DEFAULT_MODEL } from "./planner-pick.j
 import { wordsLang } from "./narrate.js";
 import { VoiceOut } from "./voiceout.js"; import { claimCheck } from "./voicegate.js";
 import { SpokenLines } from "./tts.js"; import { mergeStepsOn, skipClosingOn } from "./closing.js";
-import { refreshCatalog } from "./voiceconf.js";
+import { refreshCatalog } from "./voiceconf.js"; import { typedStart } from "./typed-show.js";
 import { steerRun, voiceStart } from "./steer.js";
 import { changeJudge } from "../consent/change/index.js";
-import { appRun } from "./direct.js"; import { aimRun } from "./aim.js"; import { AppMemory } from "../apps/memory.js";
+import { appRun } from "./direct.js"; import { mathRun } from "./math-direct.js"; import { aimRun } from "./aim.js"; import { AppMemory } from "../apps/memory.js";
 
 const KEEP_EVENTS = 2000;
 const KEEP_RUNS = 50;
@@ -156,7 +156,7 @@ export class RunManager {
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
     context = this.early.into(instruction, context);
     const switched = clearRun(this, instruction) ?? (provider ? null : switchRun(this, instruction)); // "擦掉" also after a finished run (steer)
-    const direct = switched || shortcutOnly ? null : appRun(this, instruction, { context, thread, speak }); // "切到 Orca" and nothing else (direct.js)
+    const direct = switched || shortcutOnly ? null : (appRun(this, instruction, { context, thread, speak }) ?? mathRun(this, instruction, { context, thread, speak })); // direct.js / math-direct.js
     if (switched || direct) return switched ?? direct;
     const fast = this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;
@@ -187,9 +187,10 @@ export class RunManager {
       shortcutOnly, missingPermissions,
       system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction, p) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
     });
-    Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings) }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
+    Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings), onFixVoice: (text) => { if (run.live && run.speak) this.lines.say(run.id, text); } }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     aimRun(run, { apps: this.rt.apps, memory: this.appMemory, picture: canDraw ? this.rt.picture : null });
     voiceStart(run, context, this.brains.stage?.() ?? this.rt); // a spoken instruction works in front of the user (steer.js); after aim.js, whose refusals come first
+    typedStart(run, context, settings); // a typed instruction shows the apps it works in, without taking the front (typed-show.js)
     run.lead = mcpLead(this, settings, instruction); // "mcp" with no agent attached: this planner stands in and says so
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);

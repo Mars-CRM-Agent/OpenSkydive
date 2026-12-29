@@ -80,9 +80,9 @@ internal sealed class UtteranceJoiner
     DateTime? serverEnded;
     /// <summary>The shown text the service judged an exit (src/agent/exitcmd.js), or "": see <see cref="ExitDue"/>.</summary>
     string exitCandidate = "";
-    /// <summary>Quiet after a finalized exit before it is sent: none (PR #228: the full pause made an exit take 4-6 s;
-    /// words after a pause join as "退出，…", which is an exit anyway, and waiting held "退出" behind a "你好").</summary>
-    public const double ExitQuiet = 0;
+    /// <summary>Brief quiet after a finalized exit so a leading "Stop," does not fire while the user is still speaking
+    /// a follow-up; a bare exit already has >= 0.8 s of silence when finalized.</summary>
+    public const double ExitQuiet = 0.3;
 
     public void Reset(double pause)
     {
@@ -107,9 +107,9 @@ internal sealed class UtteranceJoiner
     public bool ExitDue(DateTime now, string shown, out double quiet)
     {
         var words = (now - lastWords).TotalSeconds;
-        // From the microphone, as Due: a cloud partial arrives late, after the speaker already went quiet.
-        quiet = lastSound == DateTime.MinValue ? words : (now - lastSound).TotalSeconds;
-        return exitCandidate.Length > 0 && shown == exitCandidate && quiet >= ExitQuiet && (segment.Length == 0 || segment == UtterancePause.Speaking);
+        // From the microphone (or server endpoint), as Due: a cloud partial arrives late, after the speaker went quiet.
+        quiet = serverEnded is DateTime ended ? (now - ended).TotalSeconds : lastSound == DateTime.MinValue ? words : (now - lastSound).TotalSeconds;
+        return exitCandidate.Length > 0 && shown == exitCandidate && quiet >= ExitQuiet && segment.Length == 0;
     }
 
     /// <summary>A microphone level of a chunk <paramref name="seconds"/> long: well above the noise floor is sound, anything

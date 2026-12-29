@@ -34,12 +34,15 @@ static class DesktopFeed
     static readonly object gate = new();
     static readonly List<Target> targets = [];
     static CanvasDevice? device;
+    static DispatcherQueue? reconcileQueue;
     static DispatcherQueueTimer? timer;
+    static int reconcilePending;
 
     /// <summary>A surface the desktop under <paramref name="hwnd"/> is drawn into while the window is visible.</summary>
     public static Target Subscribe(nint hwnd, Compositor compositor, DispatcherQueue queue)
     {
         device ??= CanvasDevice.GetSharedDevice();
+        reconcileQueue ??= queue;
         var graphics = CanvasComposition.CreateCompositionGraphicsDevice(compositor, device);
         var surface = graphics.CreateDrawingSurface(new Size(1, 1),
             Microsoft.Graphics.DirectX.DirectXPixelFormat.B8G8R8A8UIntNormalized, Microsoft.Graphics.DirectX.DirectXAlphaMode.Premultiplied);
@@ -53,7 +56,7 @@ static class DesktopFeed
             timer.Tick += (_, _) => { using (PressTiming.Span("ui: feed reconcile")) Reconcile(); };
             timer.Start();
         }
-        Reconcile();
+        RequestReconcile();
         return target;
     }
 
@@ -64,12 +67,38 @@ static class DesktopFeed
             targets.Remove(target);
             target.Source?.Dispose();
             target.Source = null;
-            if (targets.Count == 0) { timer?.Stop(); timer = null; }
+            if (targets.Count == 0)
+            {
+                timer?.Stop();
+                timer = null;
+                reconcileQueue = null;
+                Volatile.Write(ref reconcilePending, 0);
+            }
         }
     }
 
     /// <summary>Moves the magnifier with its window now, in the same frame as the move, instead of on its next tick.</summary>
     public static void Follow(Target target, bool force = false) => target.Source?.FollowNow(force);
+
+    /// <summary>
+    /// Runs <see cref="Reconcile"/> on the next dispatcher turn instead of synchronously inside a XAML
+    /// <c>LayoutUpdated</c> or <c>CompositionTarget.Rendering</c> tick. Starting capture invokes
+    /// <c>IGraphicsCaptureItemInterop.CreateForWindow</c> (an out-of-process COM call on the STA thread),
+    /// which pumps messages via <c>CoWaitForMultipleHandles</c>; when a 60 Hz animation such as the listening
+    /// glow or level meter is active, that pump re-enters XAML's render tick and fails fast with
+    /// <c>0x8000FFFF</c> (<c>E_UNEXPECTED</c>).
+    /// </summary>
+    public static void RequestReconcile()
+    {
+        var queue = reconcileQueue;
+        if (queue is null || Interlocked.Exchange(ref reconcilePending, 1) != 0) return;
+        if (!queue.TryEnqueue(() =>
+        {
+            Volatile.Write(ref reconcilePending, 0);
+            Reconcile();
+        }))
+            Volatile.Write(ref reconcilePending, 0);
+    }
 
     /// <summary>Runs the magnifier of each visible window and stops the others (within 250 ms of a hide).</summary>
     public static void Reconcile()

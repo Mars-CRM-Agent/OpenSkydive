@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
 import { RealtimeBrain } from "../src/agent/realtime.js";
+import { voiceOf } from "../src/agent/voiceout.js";
 
 // One text or close frame from the server (unmasked).
 function frame(op, payload) {
@@ -63,6 +64,32 @@ async function liveServer(t, onTurn) {
 const say = (text) => ({ serverContent: { outputTranscription: { text }, turnComplete: true } });
 const brain = (url) => new RealtimeBrain({ name: "rt", realtime: "mars-live", model: "Mars-Live 1.0", baseUrl: url, apiKey: "osd_test", video: false, idleMs: 2000 });
 const messages = [{ role: "system", content: "sys" }, { role: "user", content: "open Calculator" }, { role: "assistant", content: "", tool_calls: [] }, { role: "tool", tool_call_id: "c1", content: "Calculator is open" }];
+
+test("Live streams a plain answer and preserves a health disclaimer supplied by the server", async (t) => {
+  const cases = new Map([
+    ["What is 7 × 8?", ["The result is ", "56."]],
+    ["What does a fever mean?", ["A fever can have several causes. ", "This is general information, not a diagnosis."]],
+  ]);
+  const srv = await liveServer(t, (_n, m, send) => {
+    const question = m.clientContent.turns[0].parts[0].text;
+    for (const text of cases.get(question)) send({ serverContent: { outputTranscription: { text } } });
+    send({ serverContent: { turnComplete: true } });
+  });
+  for (const [question, chunks] of cases) {
+    const b = brain(srv.url);
+    t.after(() => b.close());
+    const shown = [], spoken = [];
+    b.onVoice = (event) => spoken.push(voiceOf(event).text);
+    const r = await b.turn({
+      messages: [{ role: "system", content: "Answer the question." }, { role: "user", content: question }],
+      tools: [],
+      onText: (delta) => shown.push(delta),
+    });
+    assert.equal(r.text, chunks.join(""));
+    assert.equal(shown.join(""), r.text);
+    assert.equal(spoken.join(""), r.text);
+  }
+});
 
 for (const code of [1012, 1013]) {
   test(`a ${code} close mid-turn reopens the session once and the turn answers from it`, async (t) => {

@@ -120,13 +120,20 @@ const fromLine = (b, by, own) => Math.min(...[by, ...own].map((r) => gap(b, r)))
 
 // A page with no free place, or none near: the words go on a plate (legible.js) right by their mark, over as little print
 // as can be, never over the marked words or another mark. print: printed words' boxes that it must keep off, if any.
+// Under another window that lies over the page: not seen where it is (macOS, 2026-12-28).
+const underWindow = (look, b) => (look.over ?? []).some(([x0, y0, x1, y1]) => gap(b, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }) === 0);
+
 function onPlate(look, t, by, others, area, k, { print = [], alone = false } = {}) {
   const size = r1(Math.max(t.size, 16 * k)), m = 20 * k, lines = wrapLines(t.lines, size, Math.min(WIDEST * size, (area.x1 - area.x0) * 0.6));
   const w = Math.max(...lines.map((l) => textWidth(l, size))), h = lines.length * size * LINE;
-  const spots = [...(alone ? [[by.x, by.y]] : []), [by.x, by.y + by.h + m], [by.x, by.y - h - m], [by.x + by.w + m, by.y], [by.x - w - m, by.y]].map(([x, y]) => ({ x: Math.min(Math.max(x, area.x0 + m), area.x1 - w - m), y, w, h }));
+  const spots = [...(alone ? [[by.x, by.y]] : []), [by.x, by.y + by.h + m], [by.x, by.y - h - m], [by.x + by.w + m, by.y], [by.x - w - m, by.y],
+    // Further round the mark, nearest first, when a window lies over the near spots (macOS, 2026-12-28).
+    ...[2, 4, 7].flatMap((f) => [[by.x - w - m * f, by.y], [by.x, by.y + by.h + m * f], [by.x - w - m * f, by.y + by.h + m * f], [by.x, by.y - h - m * f], [by.x - w - m * f, by.y - h - m * f], [by.x + by.w + m * f, by.y + by.h + m * f]])].map(([x, y]) => ({ x: Math.min(Math.max(x, area.x0 + m), area.x1 - w - m), y, w, h }));
   const meets = (a, b) => gap({ x: a.x - m / 3, y: a.y - m / 3, w: a.w + m * 0.66, h: a.h + m * 0.66 }, b) === 0;
   const ok = spots.filter((p) => p.y >= area.y0 + m && p.y + h <= area.y1 - m && p.x >= area.x0 && ![...(alone ? [] : [by]), ...others].some((o) => meets(p, o)) && !print.some((o) => gap({ x: p.x - 9 * k, y: p.y - 6 * k, w: p.w + 18 * k, h: p.h + 12 * k }, o) === 0));
-  const best = ok.sort((a, b) => inkShare(look, a) - inkShare(look, b))[0];
+  // The least ink first, and of spots alike the nearest to the mark.
+  const far = (p) => Math.hypot(p.x + p.w / 2 - (by.x + by.w / 2), p.y + p.h / 2 - (by.y + by.h / 2));
+  const best = ok.sort((a, b) => Math.round(inkShare(look, a) * 20) - Math.round(inkShare(look, b) * 20) || far(a) - far(b))[0];
   return best ? { ...best, size, lines } : null;
 }
 
@@ -171,9 +178,11 @@ export function layNotes(look, texts, boxes, paths, items, { over = [], area = n
     if (!b) continue;
     const apartFrom = t.asked && it.beside == null && gap(b, t.asked) > FAR * k;
     const only = marks.length === 1 && it.note ? marks[0] : null, mark = boxes.find((x) => x.item === it.beside) ?? boxes.find((x) => x.item === only) ?? (it.about ? b : t.asked ?? b);
-    const rows = print ?? [], aimed = pointedAt(mark.item, paths, items, rows, k), tail = aimed ? null : pastTail(mark.item, paths, items, t, k), line = tail ? { own: [], y0: tail.y, y1: tail.y + tail.h } : aimed ?? lineOf(mark, rows), by = tail ?? (aimed ? around(mark, aimed.own[0]) : mark), must = it.free || apartFrom || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t);
+    const rows = print ?? [], aimed = pointedAt(mark.item, paths, items, rows, k), tail = aimed ? null : pastTail(mark.item, paths, items, t, k), line = tail ? { own: [], y0: tail.y, y1: tail.y + tail.h } : aimed ?? lineOf(mark, rows), by = tail ?? (aimed ? around(mark, aimed.own[0]) : mark), must = it.free || apartFrom || over.includes(t.item + 1) || printShare(look, b, t) > limitOf(t) || underWindow(look, b);
     const others = [...paths.filter((p) => p.item !== t.item).map(strokeBox), ...texts.filter((o) => o !== t && !(items[o.item]?.free && !out.placed.includes(o.item + 1))).map((o) => bounds(textCorners(o))),
-      ...(t.off ? [t.off] : []), ...(look.own ?? []).map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
+      // Our own windows, and other windows that lie over the page: a note seated under a system alert was not seen, and
+      // the run said it was written (macOS, 2026-12-28).
+      ...(t.off ? [t.off] : []), ...[...(look.own ?? []), ...(look.over ?? [])].map((r) => ({ x: r[0], y: r[1], w: r[2] - r[0], h: r[3] - r[1] }))];
     // Written on free paper, but far past the end of the one marked line (macOS, 2026-12-26), or level with another line and
     // read as a word on that one (Windows, 2026-12-26): nearer if there is room.
     const held = !must && only != null && mark !== b, stray = held && (astray(b, rows, line) || !align(look, t, b, line, others)), loose = stray || (held && fromLine(b, by, line.own) > FAR * k);
