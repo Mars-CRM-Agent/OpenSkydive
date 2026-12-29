@@ -21,12 +21,12 @@ export const iconClickProperty = (win) => ({ type: "string", enum: ICON_CLICKS,
   description: `what a click on OpenSkydive's own icon (${where(win)}) opens: voice (listening), type (ready for typing), default (follow listen_on_open again), or current (change nothing, tell which it is)` });
 
 // The app's stored values: {iconClick: "voice"|"type"|"", listenOnOpen: bool}.
-function readMac(run = execFileSync) {
+export function readMac(run = execFileSync) {
   const read = (key) => { try { return run("/usr/bin/defaults", ["read", APP_BUNDLE, key], { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return null; } };
   const listen = read("listenOnOpen");
-  return { iconClick: read("iconClick") ?? "", listenOnOpen: listen == null ? true : listen === "1" }; // AppSettings: on unless turned off
+  return { iconClick: read("iconClick") ?? "", listenOnOpen: listen === "1" }; // AppSettings: off unless turned on
 }
-function readWin(file = join(process.env.OPENSKYDIVE_LOG_DIR || platform.stateDir(), "app-settings.json")) { // AppPrefs.StateDir
+export function readWin(file = join(process.env.OPENSKYDIVE_LOG_DIR || platform.stateDir(), "app-settings.json")) { // AppPrefs.StateDir
   try { const p = JSON.parse(readFileSync(file, "utf8")); return { iconClick: p.IconClick ?? "", listenOnOpen: p.ListenOnOpen === true }; } catch { return { iconClick: "", listenOnOpen: false }; } // AppPrefs defaults
 }
 let reader = null;

@@ -22,6 +22,8 @@ final class AppSettings: ObservableObject {
     /// Displays of hotkeys that macOS refused to register (another app holds them). Not stored.
     @Published var unavailableHotkeys: Set<String> = []
     @Published var listenOnOpen: Bool { didSet { d.set(listenOnOpen, forKey: "listenOnOpen") } }
+    /// The bar listens for the answer to a spoken payment question (ListenDefaults): on unless turned off before.
+    let listenForAnswer: Bool
     /// What a click on our icon (the Dock tile, RunBadge's mark) opens, set by talking (change_settings icon_click);
     /// nil (never set, or set back to default) follows listenOnOpen, as the click always did.
     @Published var iconClick: IconClick? {
@@ -87,8 +89,10 @@ final class AppSettings: ObservableObject {
         launcherHotkey = Self.load("launcherHotkey") ?? Self.defaultLauncher
         stopHotkey = Self.load("stopHotkey") ?? Self.defaultStop
         voiceKey = d.string(forKey: "voiceKey") ?? VoiceKey.standard.rawValue
-        // On unless the user turned it off: the bar opens listening, with the field ready for typing too.
-        listenOnOpen = d.object(forKey: "listenOnOpen") as? Bool ?? true
+        // The bar opens ready for typing and the voice key starts listening, unless the user turned listening on.
+        ListenDefaults.migrate(d, domain: Bundle.main.bundleIdentifier)
+        listenOnOpen = ListenDefaults.listenOnOpen(d)
+        listenForAnswer = ListenDefaults.listenForAnswer(d)
         iconClick = IconClick(rawValue: d.string(forKey: "iconClick") ?? "")
         speechLanguage = d.string(forKey: "speechLanguage") ?? SpeechLanguage.automatic
         speechEngine = d.string(forKey: "speechEngine") ?? "apple"
