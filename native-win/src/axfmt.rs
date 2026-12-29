@@ -47,6 +47,32 @@ pub fn clean(s: &str) -> String {
     out.trim().to_string()
 }
 
+/// A value's text on one line, each line break shown as " ¶ " (CR, LF, CR LF, Word's manual line break, the Unicode
+/// line and paragraph separators) and tabs as spaces. Breaks read as spaces made "第一行 苹果" look like one line, so a
+/// run that had written 苹果 on a new line typed it again and again and ended as not done. Breaks at either end are
+/// dropped (Word ends every document with one).
+pub fn clean_value(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 8);
+    let mut it = s.chars().peekable();
+    while let Some(ch) = it.next() {
+        match ch {
+            '\r' | '\n' | '\u{0B}' | '\u{2028}' | '\u{2029}' => {
+                if ch == '\r' && it.peek() == Some(&'\n') {
+                    it.next();
+                }
+                if !out.ends_with(' ') {
+                    out.push(' ');
+                }
+                out.push_str("¶ ");
+            }
+            '\t' => out.push(' '),
+            c if c.is_control() => {}
+            c => out.push(c),
+        }
+    }
+    out.trim_matches(|c: char| c == ' ' || c == '¶').to_string()
+}
+
 /// `\t\t17 button Five, ID: num5Button, Secondary Actions: Invoke`; a selected row is `3 list item (selected) a.txt`.
 pub fn format_line(depth: usize, index: usize, n: &AxNode) -> String {
     let mut parts: Vec<String> = Vec::new();
@@ -62,7 +88,7 @@ pub fn format_line(depth: usize, index: usize, n: &AxNode) -> String {
     if !id.is_empty() {
         parts.push(format!("ID: {id}"));
     }
-    if let Some(v) = n.value.as_deref().map(clean).filter(|v| !v.is_empty()) {
+    if let Some(v) = n.value.as_deref().map(clean_value).filter(|v| !v.is_empty()) {
         parts.push(format!("Value: {v}"));
     }
     if !n.actions.is_empty() {
@@ -157,6 +183,11 @@ mod tests {
         e.value = Some("你好\tworld 👋".into());
         e.actions = vec!["Scroll", "Expand"];
         assert_eq!(format_line(0, 3, &e), "3 edit Text  Editor, Value: 你好 world 👋, Secondary Actions: Scroll, Expand");
+        let mut d = node(50030, "");
+        d.value = Some("第一行\r苹果\r".into());
+        assert_eq!(format_line(0, 5, &d), "5 document Value: 第一行 ¶ 苹果");
+        assert_eq!(clean_value("a\r\nb\n\nc\u{0B}d"), "a ¶ b ¶ ¶ c ¶ d");
+        assert_eq!(clean_value("\n第一行\n"), "第一行");
         assert_eq!(number(3.0), "3");
         assert_eq!(number(0.5), "0.5");
         assert_eq!(toggle_state(1), "on");

@@ -244,7 +244,7 @@ enum AXTree {
     private static func formatValue(_ raw: AnyObject?, role: String) -> String {
         guard let raw else { return "" }
         if let s = raw as? String {
-            let trimmed = clean(s)
+            let trimmed = ValueText.oneLine(s)
             return trimmed.count > 200 ? String(trimmed.prefix(200)) + "…" : trimmed
         }
         if let n = raw as? NSNumber,
