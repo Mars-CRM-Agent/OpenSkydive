@@ -6,14 +6,12 @@ use super::capture::{self, Captured, Gpu};
 use super::ocr::Ocr;
 use super::uia::{self, Uia};
 use super::shared::{self, Frame, GATE};
-use super::{display, encode, focus, geom, quit, screen, session};
+use super::{display, encode, focus, geom, quit, restore, screen, session};
 use crate::elevated;
 use crate::error::{OpError, OpResult};
 use serde_json::{json, Map, Value};
 use std::time::Duration;
 use windows::Win32::Foundation::{HWND, RECT};
-use windows::Win32::Foundation::{LPARAM, WPARAM};
-use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, ShowWindow, SC_RESTORE, SW_SHOWNOACTIVATE, WM_SYSCOMMAND};
 
 pub struct Router {
     pub(super) uia: Option<Uia>,
@@ -244,15 +242,8 @@ pub(super) fn main(app: &ResolvedApp) -> Result<HWND, OpError> {
     app.hwnd.ok_or_else(|| OpError::NotFound(format!("no window for {}", app.image)))
 }
 
-/// Apps that need a real restore (`SC_RESTORE`, which activates): Windows 11 Notepad started
-/// minimized shows an empty editor after `SW_SHOWNOACTIVATE` until it is restored for real.
-/// Founder decision: restore it for real, give the focus back and report `focusTaken`.
-const RESTORE_FOR_REAL: &[&str] = &["notepad.exe"];
-
-/// A minimized window has no frame on screen: restore it without activating it (contract,
-/// "What app names") and give it a moment to lay out. Some apps (Notepad) take the foreground
-/// on restore anyway: the previous foreground and focus are given back and the reply says
-/// `focusTaken`.
+/// Restore for capture without requesting activation. Keep the focus guard for apps that
+/// take the foreground anyway.
 fn unminimize(app: &mut ResolvedApp) -> Result<HWND, OpError> {
     let h = main(app)?;
     if !geom::minimized(h) {
@@ -264,19 +255,12 @@ fn unminimize(app: &mut ResolvedApp) -> Result<HWND, OpError> {
         return Ok(h);
     }
     let before = focus::snapshot();
-    let real = RESTORE_FOR_REAL.contains(&app.image.as_str());
-    unsafe {
-        if real {
-            let _ = PostMessageW(Some(h), WM_SYSCOMMAND, WPARAM(SC_RESTORE as usize), LPARAM(0));
-        } else {
-            let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
-        }
-    }
-    std::thread::sleep(Duration::from_millis(if real { 800 } else { 250 }));
+    let restore = restore::plan(&app.image);
+    restore.show(h, before.foreground);
     // The app may take the foreground late, after its first restore was undone: try a few times.
     // An elevated previous foreground cannot be given back from normal integrity (measured).
     for _ in 0..4 {
-        if focus::snapshot().foreground == before.foreground {
+        if !restore.give_back(before.foreground, focus::snapshot().foreground, h.0 as isize) {
             return Ok(h);
         }
         app.focus_taken = true;
