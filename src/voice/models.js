@@ -84,7 +84,7 @@ export class VoiceModels {
 
   async run(e, job) {
     const missing = this.runtime.packages.filter((p) => !this.hasPart(p)).map((p) => ({ ...p, runtime: true }));
-    const model = e.url ? [{ name: e.id, url: e.url, size: e.size, sha256: e.sha256 }] : [];
+    const model = e.url ? [{ name: e.id, url: e.url, size: e.size, sha256: e.sha256, mirrors: e.mirrors }] : [];
     const total = [...missing, ...model].reduce((n, p) => n + (p.size || 0), 0) || 1;
     let done = 0;
     const progress = (got) => { job.progress = Math.min(0.99, (done + got) / total); };
@@ -102,7 +102,7 @@ export class VoiceModels {
   /** Downloads one part: a raw runtime file, an npm package (unpacked into node_modules) or the model. */
   async fetchPart(p, e, signal, progress) {
     const file = p.raw ? join(this.runtimeDir(), p.name) : join(this.dir, "downloads", `${p.name}.archive`);
-    // The origin first, then its mirrors (npmmirror for the npm runtime), each checked against the same pin.
+    // The origin first, then its mirrors (npmmirror for the npm runtime, the project's CDN for the rest), each checked against the same pin.
     await downloadFrom([p.url, ...(p.mirrors ?? [])], file, { sha256: p.sha256, sha512: p.sha512, signal, onProgress: progress });
     if (p.raw) return;
     const dest = p.runtime ? join(this.runtimeDir(), "node_modules", p.name) : join(this.dir, "models", `${e.id}.unpacking`);

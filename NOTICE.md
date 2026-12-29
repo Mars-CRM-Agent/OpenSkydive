@@ -45,6 +45,13 @@ engine by Bilal Abdullah Gürşen, [bilalgursen/liquid-glass](https://github.com
 (MIT License): its circular bezel profile, rim light, dispersion band and pointer-leaning light. No code from either
 project is copied and neither is a dependency.
 
+## Voice model files
+
+The built-in voice models and Silero VAD are downloaded from the sherpa-onnx GitHub releases. The project's
+download CDN serves unmodified copies of the same files as a second source. They stay under their makers'
+licences: X-ASR, Qwen3-ASR, SenseVoice (the WSYue-ASR conversion) and Zipformer Apache-2.0, Whisper and
+Silero VAD MIT, NVIDIA Parakeet TDT CC-BY-4.0.
+
 ## Model makers' marks
 
 Settings > Voice shows each voice model with its maker's mark, only to say where the model comes
