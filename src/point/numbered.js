@@ -15,6 +15,12 @@ function numberOf(s) {
   return total + (digit ?? 0) || null;
 }
 
+/** A mark's own words that are only a line's number ("2", "第二行", "line 2"), as that number, or null. */
+export function lineNumberOf(text) {
+  const m = /^\s*(?:第\s*)?([零一二两兩三四五六七八九十百]{1,5}|\d{1,4})\s*行?\s*$|^\s*line\s*(\d{1,4})\s*$/iu.exec(String(text ?? ""));
+  return m ? numberOf(m[1] ?? m[2]) : null;
+}
+
 /** The one line number the request names, or null: none, or several ("第二行到第五行"). */
 export function saidLine(said) {
   const all = [...String(said ?? "").matchAll(SAID)];

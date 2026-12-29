@@ -88,7 +88,10 @@ export function guardMarks(run) {
     if (e?.type === "mark") {
       if (e.clear) st.drawn = st.texts = st.strokes = 0;
       if (e.board || (e.shape && e.shape !== "board")) st.drawn++;
-      if (e.shape !== "board" || e.board?.paths?.length) st.strokes++;
+      // A text's backing plate is a filled path of the text's own item, no mark: "balloon" alone was drawn for "frame the
+      // balloon", and the run said framed (Windows, 2026-12-29).
+      const words = new Set((e.board?.texts ?? []).map((t) => t.item));
+      if (e.shape !== "board" || e.board?.paths?.some((p) => !p.casing && !(p.fill && words.has(p.item)))) st.strokes++;
       if (e.board) { st.board = true; st.texts += e.board.texts?.length ?? 0; }
       if (e.label) st.texts++;
     }
