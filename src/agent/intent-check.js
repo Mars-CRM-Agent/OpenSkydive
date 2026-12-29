@@ -13,6 +13,7 @@ import { beyondLead } from "./early.js";
 import { gateModels, gateBrain, judgeLive } from "./live-gate.js";
 import { quickVerdict, continues } from "./intent-local.js";
 import { isDirect } from "./direct.js";
+import { isCloud } from "../account/index.js";
 import { directMath } from "./math-direct.js";
 import { appRequest, sizeRequest } from "../apps/words.js";
 import { confirmJoin } from "./join-check.js";
@@ -28,7 +29,7 @@ export async function checkIntent(runs, text, options = {}) {
       settings = agentSettings(rt);
       planner = runs.provider(undefined, settings);
       gate = options.ptt ? null : gateModels(rt, planner, settings, runs.reach); // push-to-talk is meant for the agent
-      const p = rt.cfg.providers.find((x) => x.name === (settings.memoryProvider ?? planner.name));
+      const p = rt.cfg.providers.find((x) => x.name === settings.memoryProvider) ?? quickJudge(rt, planner, settings, runs.reach) ?? rt.cfg.providers.find((x) => x.name === planner.name);
       const cfg = p && !p.realtime && runs.reach.usable(p) ? plannerConfig(p, { reasoning: "off" }) : null;
       // temperature 0: the same take gets the same verdict (a sampled "false" once dropped a clear command).
       const extra = { ...(cfg?.agentExtraBody ?? cfg?.extraBody ?? {}), temperature: 0 };
@@ -71,6 +72,14 @@ export async function checkIntent(runs, text, options = {}) {
   rt.log?.(`agent intent ${verdict.instruction ? "instruction" : "ignored"} by ${verdict.by} ${Date.now() - t0}ms${how}${verdict.text !== undefined && verdict.text !== text.trim() ? " (rewritten)" : ""}${before ? ` (after a held take ${heldMs}ms old)` : ""}${verdict.joined ? " (joined with the take before)" : ""}${verdict.by === "fallback" ? ` (${verdict.reason})` : ""}`);
   const { gate: _g, ahead: _a, ...out } = verdict;
   return out;
+}
+
+/** The hosted chat planner (Mars-2.0 Flare) thinks before it answers: 2-3 s a take, and now and then past the 8 s limit
+ *  (test Mac, normal mode, 2026-12-29). The account's Ember, the live gate's first judge, answers the same takes in about
+ *  1 s; it judges them unless the user picked a model for it (agent.memoryProvider). */
+export function quickJudge(rt, planner, settings, reach) {
+  if (!isCloud(planner?.name)) return null;
+  return (gateModels(rt, planner, settings, reach, { any: true }) ?? []).find((x) => /\bember\b/i.test(x.model ?? "")) ?? null;
 }
 
 /** True when, behind the live gate, the take only names an app this computer does not have, or only asks to resize the window ("放大一点" may be said to a person): the judge decides it (direct.js), not the wording. */

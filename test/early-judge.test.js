@@ -51,3 +51,14 @@ test("the lead alone still passes without a judge", async () => {
   assert.equal((await runs.intent("打开计算器", { rewrite: true })).by, "early");
   assert.equal(brain.requests.length, 0);
 });
+
+test("normal mode on the hosted planner: the account's Ember judges takes, unless the user picked a model", async () => {
+  const { quickJudge } = await import("../src/agent/intent-check.js");
+  const flare = { name: "openskydive-cloud", baseUrl: "https://x/v1", model: "Mars-2.0 Flare", apiKey: "t" };
+  const ember = { name: "openskydive-cloud-ember", baseUrl: "https://x/v1", model: "Mars-1.8 Ember", apiKey: "t" };
+  const own = { name: "mine", baseUrl: "https://api.example/v1", model: "m", apiKey: "k" };
+  const rt = (token) => ({ cfg: { providers: [flare, ember, own] }, account: { store: { load: () => ({ token }) } } });
+  assert.equal(quickJudge(rt("t"), flare, {})?.name, ember.name);
+  assert.equal(quickJudge(rt(null), flare, {}), null, "signed out: no hosted judge");
+  assert.equal(quickJudge(rt("t"), own, {}), null, "the user's own planner judges with itself");
+});
