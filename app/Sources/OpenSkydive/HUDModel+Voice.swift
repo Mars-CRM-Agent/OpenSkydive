@@ -238,7 +238,8 @@ extension HUDModel {
         // Engines without partial results (Mars Voice) interrupt here, when the user's words arrive whole.
         SpeechOutput.shared.bargeIn(heard)
         let rewrite = settings.voiceRewrite, vocabulary = voice.vocabulary
-        let spoken = SpeechOutput.shared.recentLines
+        let spoken = SpeechOutput.shared.recentLines, quiet = SpeechOutput.shared.quietMs(at: voice.speech.wordsOnset)
+        if let quiet { SpeechOutput.shared.note("take quiet \(quiet) ms") }
         let settled = voice.early.settle(heard, client: client)
         let generation = voice.generation
         exitFirst(heard)
@@ -249,7 +250,7 @@ extension HUDModel {
             voice.delivery = Task {
                 await previous?.value
                 await settled()
-                let verdict = await client.intent(heard, rewrite: true, vocabulary: vocabulary, spoken: spoken, ptt: true, timeout: 3)
+                let verdict = await client.intent(heard, rewrite: true, vocabulary: vocabulary, spoken: spoken, quietMs: quiet, ptt: true, timeout: 3)
                 guard voice.generation == generation else { return }
                 if let exit = verdict?.exit { exitVoice(quitApp: exit == "app"); return }
                 if let on = verdict?.feedback { setVoiceFeedback(on); return }
@@ -265,13 +266,13 @@ extension HUDModel {
             defer { voice.checking -= 1 }
             await previous?.value
             await settled()
-            var verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken)
+            var verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken, quietMs: quiet)
             // The service restarts with the app: wait for it rather than send a take nobody checked.
             var waited = 0
             while verdict == nil, waited < 20 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 waited += 1
-                verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken)
+                verdict = await client.intent(heard, rewrite: rewrite, vocabulary: vocabulary, spoken: spoken, quietMs: quiet)
             }
             guard voice.generation == generation else { return } // an exit came first
             if let exit = verdict?.exit { exitVoice(quitApp: exit == "app"); return }

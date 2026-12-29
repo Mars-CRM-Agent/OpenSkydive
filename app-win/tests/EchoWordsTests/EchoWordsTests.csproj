@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\src\OpenSkydive.Win\CommandBar\EchoWords.cs" Link="EchoWords.cs" />
+    <Compile Include="..\..\src\OpenSkydive.Win\CommandBar\ZeroWatch.cs" Link="ZeroWatch.cs" />
   </ItemGroup>
 </Project>
