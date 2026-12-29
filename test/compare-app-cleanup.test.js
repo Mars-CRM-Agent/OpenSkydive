@@ -84,7 +84,8 @@ test("createRunCleanup quits only touched apps that were not running beforehand 
   assert.equal(errors1.length, 2);
 });
 
-test("installSignalCleanup runs app teardown on SIGTERM and exits 143", async () => {
+// The child's run: cleanup wired to SIGTERM; it prints READY once listening. raise: how the signal reaches it.
+async function runChild(raise) {
   const script = `
     import { createRunCleanup, installSignalCleanup } from ${JSON.stringify(CLEANUP_URL)};
     const live = { backend: { close: async () => console.log("CLOSED_BACKEND") }, interrupted: null };
@@ -103,21 +104,35 @@ test("installSignalCleanup runs app teardown on SIGTERM and exits 143", async ()
     installSignalCleanup({ live, cleanup, say: () => {} });
     console.log("READY");
     setInterval(() => {}, 1000);
+    ${raise === "self" ? 'setTimeout(() => process.emit("SIGTERM", "SIGTERM"), 20);' : ""}
   `;
   const child = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   let sent = false;
   child.stdout.on("data", (d) => {
     out += d.toString();
-    if (!sent && out.includes("READY")) {
+    if (raise === "kill" && !sent && out.includes("READY")) {
       sent = true;
       child.kill("SIGTERM");
     }
   });
   const code = await new Promise((resolve) => child.on("close", (c) => resolve(c)));
+  return { code, out };
+}
+
+const teardown = ({ code, out }) => {
   assert.equal(code, 143);
   assert.match(out, /CLOSED_BACKEND/);
   assert.match(out, /QUIT:com\.apple\.stocks:false/);
   assert.doesNotMatch(out, /QUIT:com\.apple\.calculator/);
   assert.doesNotMatch(out, /QUIT:com\.apple\.Preview/);
+};
+
+// Windows has no POSIX signals: kill("SIGTERM") ends the process at once and no handler runs (exit code null).
+test("installSignalCleanup runs app teardown on SIGTERM and exits 143", { skip: process.platform === "win32" && "POSIX signal exit codes" }, async () => {
+  teardown(await runChild("kill"));
+});
+
+test("the SIGTERM handler itself tears the apps down and exits 143, on every platform", async () => {
+  teardown(await runChild("self"));
 });
