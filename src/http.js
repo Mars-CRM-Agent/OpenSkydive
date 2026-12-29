@@ -39,6 +39,7 @@ import { consentKey, consentRoute } from "./consent/index.js";
 import { setShortcutPort } from "./agent/shortcuts.js";
 import { serviceHost, degradedReasons } from "./host.js";
 import { helperStatus } from "./executor/native/launch-status.js";
+import { startLoopProbe } from "./loop-probe.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
 const SELF_CLIENT = /^openskydive$/i;
@@ -92,6 +93,7 @@ export function authorizeHttp(req, res, url, { masterToken = null, store = null 
 
 export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OPENSKYDIVE_TOKEN, tokensFile = defaultTokensPath() } = {}) {
   const rt = new Runtime(undefined, { desk: "front" }); // foreground requests hold the host-wide desk (desk.js)
+  startLoopProbe((m) => rt.log(m)); // only with OPENSKYDIVE_VOICE_TRACE=1 (loop-probe.js)
   // The browser's route for our own HTTPS calls: a system proxy the browser follows (src/net/proxy.js).
   const proxied = applyProxy().then((line) => rt.log(line));
   // The optional account (docs/account.md) before the runs, so its hosted model is a provider.

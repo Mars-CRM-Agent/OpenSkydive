@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { Lanes } from "../src/lanes.js";
 import { Runtime } from "../src/tools.js";
 import { holdDesk, deskStatus } from "../src/desk.js";
+import { platform } from "../src/platform/index.js";
 import { deskLines, laneLines } from "../src/queue-view.js";
 import { DelegateRun } from "../src/agent/delegate.js";
 import { gate } from "./fake-brain.js";
@@ -143,4 +144,20 @@ test("queue view: lane rows name the lane, its age and the request", () => {
   const lines = laneLines({ running: [{ lane: "pid:7", label: "claude-code act Notes", since: now }], waiting: [{ lane: "exclusive", label: "codex act Paint (foreground)", since: now }] });
   assert.match(lines[0], /running .*\[pid:7\]  claude-code act Notes/);
   assert.match(lines[1], /waiting 1 .*\[exclusive\]  codex act Paint \(foreground\)/);
+});
+
+test("desk: its own tickets are live without a start-time look, so a Windows service is not blocked while it acts", async () => {
+  const dir = deskDir();
+  const real = platform.processStart;
+  let looks = 0;
+  platform.processStart = (pid, opts) => { if (opts?.fresh) looks += 1; return real.call(platform, pid, opts); };
+  try {
+    const a = await holdDesk("agent-a act Notes (foreground)", { dir, pollMs: 5 });
+    const b = holdDesk("agent-b act Paint (foreground)", { dir, pollMs: 5 });
+    for (let i = 0; i < 5; i++) await tick();
+    a.release();
+    (await b).release();
+  } finally { platform.processStart = real; }
+  assert.equal(looks, 0, "no start-time look for this process's own tickets and lock");
+  assert.deepEqual(deskStatus(dir), { holder: null, waiting: [] });
 });
