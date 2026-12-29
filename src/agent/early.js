@@ -162,9 +162,11 @@ export class EarlyActions {
       action.openedAt = this.now();
       // Notepad and Paint change their window text by themselves for a few seconds after launch, and a take left out is
       // judged 5-6 s after its lead opened the app (Windows test PC, 2026-12-29: every one kept as "touched"). Within
-      // freshMs the window counts as untouched anyway, so the text read when it is up is what an untouched one shows.
+      // freshMs the window counts as untouched anyway, so the text read when it is up is what an untouched one shows. Only
+      // a text read at open is replaced: with none (a Mac app not up yet) a window counts as untouched, and a later read
+      // there could differ by itself (test Mac, 2026-12-29: Calculator and Notes kept after a second read).
       const settle = this.timers.setTimeout(() => {
-        if ([...this.takes.values()].includes(action)) x?.ax?.(action.app).then((t) => { if (typeof t === "string") action.seen = t; }, () => {});
+        if ([...this.takes.values()].includes(action)) x?.ax?.(action.app).then((t) => { if (typeof t === "string" && typeof action.seen === "string") action.seen = t; }, () => {});
       }, this.freshMs);
       settle?.unref?.();
       this.rt.log?.(`voice early: opened ${action.app}${action.launched ? "" : " (already running)"} in ${this.now() - t0} ms from "${action.text.slice(0, 40)}"`);

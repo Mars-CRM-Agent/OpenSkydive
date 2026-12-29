@@ -10,7 +10,7 @@ function setup({ os = "win32", running = [], clock = { t: 0 } } = {}) {
   const rt = {
     log: () => {}, run: (fn) => fn(),
     engine: {
-      x: { client: { call: async (_op, { app }) => ({ pid: running.includes(app) ? 1 : 0 }) }, ax: async (app) => ax.get(app) ?? "window" },
+      x: { client: { call: async (_op, { app }) => ({ pid: running.includes(app) ? 1 : 0 }) }, ax: async (app) => (ax.has(app) ? ax.get(app) : "window") },
       plan: async (plan) => { calls.push(["quit", plan.app]); return { ok: true }; },
     },
   };
@@ -123,4 +123,19 @@ test("a window that changes by itself right after it opens is still closed when 
   clock.t += 3_000;
   await early.release(early.matching("打开记事本"), "the take was left out");
   assert.deepEqual(calls, [["open", "Notepad"], ["quit", "Notepad"]]);
+});
+
+test("an app whose window text could not be read at open is closed as before, a later read does not make it touched", async () => {
+  const { early, calls, ax, tick, clock } = setup({ os: "darwin" });
+  ax.set("Calculator", null);
+  const p = early.heard("m", "打开计算器");
+  await tick();
+  await p;
+  ax.set("Calculator", "Calculator 0");
+  clock.t += 3_000;
+  await tick();
+  ax.set("Calculator", "Calculator 0, focused");
+  clock.t += 3_000;
+  await early.release(early.matching("打开计算器"), "the take was left out");
+  assert.deepEqual(calls, [["open", "Calculator"], ["quit", "Calculator"]]);
 });
