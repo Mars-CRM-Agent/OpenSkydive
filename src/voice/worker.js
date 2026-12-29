@@ -12,6 +12,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { isHotwordEcho } from "./echo.js";
 import { asrText, padShort, plainExit, vocabularyEcho } from "./asr-text.js";
+import { VadHistory } from "./vad-preroll.js";
 
 const SAMPLE_RATE = 16000;
 const VAD_WINDOW = 512;
@@ -31,7 +32,9 @@ function load({ runtime, mode: m = "online", modelConfig, vad, numThreads = 2, h
     config = common;
     hotwordsKey = hk;
     // An utterance ends after 0.5 s of silence; a long one is cut at 20 s so its text does not wait.
-    vadConfig = { sileroVad: { model: vad, threshold: 0.5, minSilenceDuration: 0.5, minSpeechDuration: 0.25, maxSpeechDuration: 20, windowSize: VAD_WINDOW },
+    // Threshold 0.35 (down from 0.5) plus VadHistory pre-roll keeps the opening words of barge-in speech
+    // attenuated by echo cancellation during double-talk.
+    vadConfig = { sileroVad: { model: vad, threshold: 0.35, minSilenceDuration: 0.5, minSpeechDuration: 0.25, maxSpeechDuration: 20, windowSize: VAD_WINDOW },
       sampleRate: SAMPLE_RATE, numThreads: 1, provider: "cpu", debug: 0 };
     return;
   }
@@ -97,7 +100,8 @@ function decodeSegments(sid, s) {
   while (!s.vad.isEmpty()) {
     const seg = s.vad.front();
     s.vad.pop();
-    const text = withoutEcho(seg.samples, decode(seg.samples));
+    const samples = s.hist.prepend(seg);
+    const text = withoutEcho(samples, decode(samples));
     if (text) { result(sid, s, text, true); s.segment += 1; }
     s.speaking = false;
   }
@@ -108,7 +112,11 @@ function feedOffline(sid, s, samples) {
   all.set(s.pending);
   all.set(samples, s.pending.length);
   let i = 0;
-  for (; i + VAD_WINDOW <= all.length; i += VAD_WINDOW) s.vad.acceptWaveform(all.subarray(i, i + VAD_WINDOW));
+  for (; i + VAD_WINDOW <= all.length; i += VAD_WINDOW) {
+    const frame = all.subarray(i, i + VAD_WINDOW);
+    s.vad.acceptWaveform(frame);
+    s.hist.push(frame, s.vad.isDetected() || s.speaking);
+  }
   s.pending = all.slice(i);
   if (s.vad.isDetected() && !s.speaking) { s.speaking = true; result(sid, s, "…", false); }
   decodeSegments(sid, s);
@@ -126,7 +134,7 @@ process.on("message", (m) => {
         break;
       case "open":
         streams.set(m.sid, mode === "offline"
-          ? { vad: new sherpa.Vad(vadConfig, 60), pending: new Float32Array(0), speaking: false, segment: 0 }
+          ? { vad: new sherpa.Vad(vadConfig, 60), hist: new VadHistory(), pending: new Float32Array(0), speaking: false, segment: 0 }
           : { stream: recognizer.createStream(), segment: 0, last: "" });
         break;
       case "audio":
