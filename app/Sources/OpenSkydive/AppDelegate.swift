@@ -119,6 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "running": hud.show(takeKey: false); hud.model.previewRunning()
         case "failed": hud.show(takeKey: false); hud.model.previewFailed()
         case "tasks": hud.show(takeKey: false); hud.model.previewTasks()
+        case "side-tasks": hud.show(takeKey: false); hud.model.previewSideTasks()
         case "account": SettingsView.request(.account); showSettings(activate: false)
         case "shortcuts": SettingsView.request(.shortcuts); showSettings(activate: false)
         case "model": SettingsView.request(.model); showSettings(activate: false)

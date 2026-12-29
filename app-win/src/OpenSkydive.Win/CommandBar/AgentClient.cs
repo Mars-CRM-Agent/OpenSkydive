@@ -234,6 +234,7 @@ public sealed partial class AgentClient
             {
                 "status" => new AgentEvent.Status(run, GetString(root, "state") ?? GetString(root, "status") ?? "", GetString(root, "message")),
                 "step" => DecodeStep(root, run),
+                "task" => SideTasks.Decode(root, run),
                 "text" or "delta" => new AgentEvent.Text(run, GetString(root, "delta") ?? GetString(root, "text") ?? ""),
                 // code "no_model": signed out with no usable model; "no_plan": signed in without a trial or plan;
                 // "hosted_off": signed in, hosted model off, local model not running (issue #332); "no_agent": no decider

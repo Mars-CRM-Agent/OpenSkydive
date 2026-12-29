@@ -256,6 +256,7 @@
   <data name="Badge_OpenBar" xml:space="preserve"><value>打開命令列</value></data>
   <data name="Badge_Stop" xml:space="preserve"><value>停止</value></data>
   <data name="Bar_Steering" xml:space="preserve"><value>修正：{0}</value></data>
+  <data name="Bar_NewTask" xml:space="preserve"><value>新任務：{0}</value></data>
   <data name="Bar_Continuing" xml:space="preserve"><value>繼續：{0}</value></data>
   <data name="Bar_Queued" xml:space="preserve"><value>已排入佇列：{0}（{1}）</value></data>
   <data name="Bar_ServiceStopped" xml:space="preserve"><value>執行期間服務停止了，恢復後再試一次。</value></data>
@@ -334,6 +335,7 @@
   <data name="Word_RightClick" xml:space="preserve"><value>右鍵按一下</value></data>
   <data name="Word_Type" xml:space="preserve"><value>輸入</value></data>
   <data name="Word_Key" xml:space="preserve"><value>按鍵</value></data>
+  <data name="Word_Starting" xml:space="preserve"><value>開始</value></data>
   <data name="Word_PressKey" xml:space="preserve"><value>按鍵</value></data>
   <data name="Word_Scroll" xml:space="preserve"><value>捲動</value></data>
   <data name="Word_Drag" xml:space="preserve"><value>拖移</value></data>
@@ -354,6 +356,9 @@
   <data name="Word_streaming" xml:space="preserve"><value>串流</value></data>
   <data name="Preview_Task" xml:space="preserve"><value>打開計算機，計算 12 加 44</value></data>
   <data name="Preview_Clicking" xml:space="preserve"><value>在計算機中按一下「+」</value></data>
+  <data name="Preview_SideTyping" xml:space="preserve"><value>牛奶、雞蛋、燕麥</value></data>
+  <data name="Preview_SideSave" xml:space="preserve"><value>儲存</value></data>
+  <data name="Preview_SideFailed" xml:space="preserve"><value>找不到要儲存的檔案</value></data>
   <data name="Preview_Steer" xml:space="preserve"><value>再加 7</value></data>
   <data name="Bar_VoicePill" xml:space="preserve"><value>{0}</value></data>
   <data name="Bar_VoiceHelp" xml:space="preserve"><value>按一下選擇語音輸入模型。在「設定 &gt; 語音」中設定每個模型。</value></data>
