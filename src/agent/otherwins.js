@@ -26,7 +26,7 @@ export class ChangedWindows {
       if (!rest.length) return;
       const seen = await Promise.all(rest.map((t) => Promise.resolve(look(s.app, t)).catch(() => null)));
       const extra = rest.flatMap((t, i) => (seen[i]?.state
-        ? [`Another window of ${s.app} that this run changed, ${JSON.stringify(t)} (text only, no screenshot):\n${seen[i].state}`]
+        ? [`Another window of ${s.app} that this run changed, ${JSON.stringify(t)} (text only, no screenshot; ¶ marks a paragraph break):\n${seen[i].state}`]
         : [`Another window of ${s.app} that this run changed, ${JSON.stringify(t)}, could not be read: say it is not checked, not that it is missing.`]));
       s.now = { ...s.now, state: [s.now.state, ...extra].join("\n\n"), others: true };
     }));

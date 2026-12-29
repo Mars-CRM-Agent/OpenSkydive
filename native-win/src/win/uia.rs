@@ -16,7 +16,7 @@ pub struct Uia {
     cache: IUIAutomationCacheRequest,
 }
 
-const PROPS: [UIA_PROPERTY_ID; 19] = [
+const PROPS: [UIA_PROPERTY_ID; 20] = [
     UIA_ControlTypePropertyId,
     UIA_NamePropertyId,
     UIA_AutomationIdPropertyId,
@@ -36,6 +36,7 @@ const PROPS: [UIA_PROPERTY_ID; 19] = [
     UIA_SelectionItemIsSelectedPropertyId,
     UIA_IsScrollPatternAvailablePropertyId,
     UIA_IsLegacyIAccessiblePatternAvailablePropertyId,
+    UIA_IsTextPatternAvailablePropertyId,
 ];
 
 fn prop(el: &IUIAutomationElement, id: UIA_PROPERTY_ID) -> Option<VARIANT> {
@@ -89,6 +90,24 @@ fn node_of(el: &IUIAutomationElement) -> AxNode {
     }
 }
 
+/// The longest document text a look reads from one element.
+const MAX_BODY: i32 = 4000;
+
+/// A text area's whole text through its TextPattern, paragraph breaks shown as " ¶ " (the AX line format has
+/// none). Word gives a document window that is not its working one an empty Value: the check before a verdict
+/// read "steer-sa" as empty although it held the line asked for, and the run ended as not done (Windows test
+/// machine, 2026-12-29). None when the element has no TextPattern or reads empty.
+fn body(el: &IUIAutomationElement) -> Option<String> {
+    if !flag(el, UIA_IsTextPatternAvailablePropertyId) {
+        return None;
+    }
+    let tp = unsafe { el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId) }.ok()?;
+    let t = unsafe { tp.DocumentRange().and_then(|r| r.GetText(MAX_BODY)) }.ok()?.to_string();
+    let t = t.replace("\r\n", "\n").replace('\r', "\n");
+    let t = t.trim_end_matches('\n').split('\n').collect::<Vec<_>>().join(" ¶ ");
+    (!t.trim().is_empty()).then_some(t)
+}
+
 fn visible(el: &IUIAutomationElement) -> bool {
     let off = unsafe { el.CachedIsOffscreen() }.map(|b| b.as_bool()).unwrap_or(false);
     let r = unsafe { el.CachedBoundingRectangle() }.unwrap_or_default();
@@ -105,6 +124,7 @@ struct Walk {
     lines: Vec<String>,
     elements: Vec<IUIAutomationElement>,
     cut: usize,
+    bodies: bool, // a look: empty text areas are read through their TextPattern (body)
 }
 
 impl Walk {
@@ -115,7 +135,13 @@ impl Walk {
         }
         let shown = depth == 0 || visible(el);
         if shown {
-            self.lines.push(axfmt::format_line(depth, self.elements.len(), &node_of(el)));
+            let mut node = node_of(el);
+            if self.bodies && node.value.as_deref().is_none_or(str::is_empty) {
+                if let Some(b) = body(el) {
+                    node.value = Some(b);
+                }
+            }
+            self.lines.push(axfmt::format_line(depth, self.elements.len(), &node));
             self.elements.push(el.clone());
         }
         if depth >= MAX_DEPTH {
@@ -153,20 +179,20 @@ impl Uia {
     /// `ax`: the main window's tree; replaces this app's element indices.
     pub fn dump(&self, app: &ResolvedApp) -> Result<String, OpError> {
         let hwnd = app.hwnd.ok_or_else(|| OpError::NotFound(format!("no window for {}", app.image)))?;
-        let (text, elements) = self.walk(hwnd, &app.image)?;
+        let (text, elements) = self.walk(hwnd, &app.image, false)?;
         lock(&shared().store).insert(app.pid, elements.into_iter().map(Elem).collect());
         Ok(text)
     }
 
     /// `ax` with `window`: another window of the app, read for looking only. The elements of the last `ax` stay
-    /// the ones clicks use (src/agent/otherwins.js).
+    /// the ones clicks use (src/agent/otherwins.js). Text areas show their whole text (body).
     pub fn look(&self, hwnd: windows::Win32::Foundation::HWND, image: &str) -> Result<String, OpError> {
-        Ok(self.walk(hwnd, image)?.0)
+        Ok(self.walk(hwnd, image, true)?.0)
     }
 
-    fn walk(&self, hwnd: windows::Win32::Foundation::HWND, image: &str) -> Result<(String, Vec<IUIAutomationElement>), OpError> {
+    fn walk(&self, hwnd: windows::Win32::Foundation::HWND, image: &str, bodies: bool) -> Result<(String, Vec<IUIAutomationElement>), OpError> {
         let root = unsafe { self.auto.ElementFromHandle(hwnd)?.BuildUpdatedCache(&self.cache) }?;
-        let mut w = Walk { lines: vec![axfmt::header(&geom::title(hwnd), image)], elements: Vec::new(), cut: 0 };
+        let mut w = Walk { lines: vec![axfmt::header(&geom::title(hwnd), image)], elements: Vec::new(), cut: 0, bodies };
         w.visit(&root, 0);
         if w.cut > 0 {
             w.lines.push(axfmt::cut_note(w.cut));
