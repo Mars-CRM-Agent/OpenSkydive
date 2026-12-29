@@ -5,11 +5,11 @@
 import { textWidth } from "./board.js";
 
 // A stroke mostly under such windows is hidden; words a window cuts into at all cannot be read ("这里要注" stood at its edge).
-// Half a stroke under them hides it: a line 59 % under a window still pointed into it and was called done (Windows).
-const STROKE = 0.5, TEXT = 0.03;
+const STROKE = 0.6, TEXT = 0.03;
+// A line's end this far inside such a window is drawn into it, not just touching its edge (underlines met the edge).
+const DEEP = 30;
 
-
-const inside = ([x, y], r) => x > r[0] && x < r[2] && y > r[1] && y < r[3];
+const inside = ([x, y], r, d = 0) => x > r[0] + d && x < r[2] - d && y > r[1] + d && y < r[3] - d;
 
 // The share of a polyline's length under the rectangles, sampled every 4 points along it.
 function strokeShare(pts, rects) {
@@ -37,8 +37,8 @@ export function hiddenMarks(look, paths, texts, items) {
   for (const [i, strokes] of byItem) {
     // An arrow whose head is under such a window points at nothing one can see, however much of its line shows (Windows, 2026-12-29).
     if (items[i]?.type === "arrow" && strokes[0]?.length && rects.some((r) => inside(strokes[0].at(-1), r))) { hidden.add(i); continue; }
-    // So does a straight line with an end under it: drawn to a spot one cannot see (Windows, 2026-12-29).
-    if (items[i]?.type === "line" && strokes[0]?.length >= 2 && rects.some((r) => inside(strokes[0][0], r) || inside(strokes[0].at(-1), r))) { hidden.add(i); continue; }
+    // So does a straight line with an end well under it: drawn to a spot one cannot see, though 59 % of it was under the window (Windows, 2026-12-29).
+    if (items[i]?.type === "line" && strokes[0]?.length >= 2 && rects.some((r) => inside(strokes[0][0], r, DEEP) || inside(strokes[0].at(-1), r, DEEP))) { hidden.add(i); continue; }
     const len = (pts) => pts.slice(1).reduce((s, q, k) => s + Math.hypot(q[0] - pts[k][0], q[1] - pts[k][1]), 0), total = strokes.reduce((s, pts) => s + len(pts), 0) || 1;
     if (strokes.reduce((s, pts) => s + strokeShare(pts, rects) * len(pts), 0) / total > STROKE) hidden.add(i);
   }

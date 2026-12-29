@@ -64,9 +64,9 @@ test("a window in only one of the two lists of the capture still counts as over 
   assert.deepEqual(look.over, [[577, 169, 937, 397]]);
 });
 
-test("a line with one end under a window over the page, or half of it under, is named hidden", async () => {
+test("a line with an end well under a window over the page is named hidden, one that meets its edge is not", async () => {
   const { hiddenMarks } = await import("../src/point/hidden-marks.js");
   const look = { over: [[577, 169, 937, 397]] }, items = [{ type: "line" }, { type: "line" }];
-  const into = { item: 0, pts: [[896, 432], [614, 346]] }, clear = { item: 1, pts: [[300, 500], [500, 500]] };
+  const into = { item: 0, pts: [[896, 432], [614, 346]] }, clear = { item: 1, pts: [[520, 300], [585, 300]] };
   assert.deepEqual(hiddenMarks(look, [into, clear], [], items).map((n) => n.split(" was")[0]), ["item 1 (line)"]);
 });
