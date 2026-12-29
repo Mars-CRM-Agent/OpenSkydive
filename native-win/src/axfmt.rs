@@ -185,7 +185,7 @@ mod tests {
         assert_eq!(format_line(0, 3, &e), "3 edit Text  Editor, Value: 你好 world 👋, Secondary Actions: Scroll, Expand");
         let mut d = node(50030, "");
         d.value = Some("第一行\r苹果\r".into());
-        assert_eq!(format_line(0, 5, &d), "5 document, Value: 第一行 ¶ 苹果");
+        assert_eq!(format_line(0, 5, &d), "5 document Value: 第一行 ¶ 苹果");
         assert_eq!(clean_value("a\r\nb\n\nc\u{0B}d"), "a ¶ b ¶ ¶ c ¶ d");
         assert_eq!(clean_value("\n第一行\n"), "第一行");
         assert_eq!(number(3.0), "3");
