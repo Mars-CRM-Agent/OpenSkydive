@@ -112,7 +112,10 @@ export function ownValues(points, f) {
   return sp <= 20 * sf + 1 && Math.abs(q(ys, 0.5) - q(fy, 0.5)) <= 10 * (sf + 1);
 }
 /** Does the request ask for a function's graph ("画一个对数函数", "画 y = x³")? */
-export const asksFunction = (said) => /函数|函數|\bfunction\b|\by\s*[=＝]|[正余餘]弦/i.test(String(said ?? ""));
+// Spoken, a formula comes in words: "画一个 y 等于 x 平方的图像" was not one, and a curve of screen places stood upside
+// down while the run said done (macOS voice, 2026-12-29).
+const NAMES_FUNCTION = /函数|函數|\bfunction\b|\by\s*(?:[=＝]|等于|等於)|[正余餘]弦|正切|对数曲线|對數曲線|指数曲线|指數曲線|\bx\s*(?:的\s*)?(?:平方|立方|[²³]|\^\s*\d)|\b(?:sin|cos|tan|ln|lg|log)\s*\(?\s*x\b/i;
+export const asksFunction = (said) => NAMES_FUNCTION.test(String(said ?? ""));
 const bare = (t) => /^\s*(?:y\s*=\s*)?\\?log\s*\(?\s*x\s*\)?\s*$/i.test(plain(t)); // log x: ln or lg, as the planner meant
 
 /**

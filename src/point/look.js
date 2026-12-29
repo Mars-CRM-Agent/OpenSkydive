@@ -13,7 +13,7 @@ import { lookWin32 } from "./look-win32.js";
 import { ocrDarwin } from "./ocr-darwin.js";
 import { ocrWin32 } from "./ocr-win32.js";
 import { tmpdir } from "node:os";
-import { overRects, ownRects, withoutOwnWords } from "./own-windows.js";
+import { otherWindows, overRects, ownRects, withoutOwnWords } from "./own-windows.js";
 import { signature } from "./motion.js";
 import { guardDarwin, guardWin32 } from "./secret-windows.js";
 
@@ -150,6 +150,7 @@ export async function readLook({ norm = false, take = platformLook(), ocr = plat
   const look = { at: Date.now(), display: shot.display, dpi: shot.dpi ?? 1, window: shot.window, image, grid, norm };
   look.windowImg = windowImg;
   look.own = ownRects(shot.windows);
+  look.others = otherWindows(shot.windows, shot.window);
   // Windows over the page in the list taken before the capture or in the one after it: one list alone missed a window
   // that was on the screen (4 of 76 looks, Windows 2026-12-29), and a mark under it was called done.
   look.over = [...new Map([...overRects(shot.windows, shot.window, shot.display), ...overRects(shot.windowsAfter, shot.window, shot.display)].map((r) => [r.join(), r])).values()];

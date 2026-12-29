@@ -3,7 +3,7 @@
 // a note far from it (Windows, 2026-12-25). lines: the look's print, [{tokens: [[text, x, y, w, h], ...]}].
 import { KINDS } from "./board.js";
 import { simplified } from "./hant.js";
-import { numberedLine, onLine } from "./numbered.js";
+import { lineNumberOf, numberedLine, onLine, saidLine } from "./numbered.js";
 import { marksPage, wantsStroke } from "./page-mark.js";
 import { findText } from "./snap.js";
 
@@ -173,14 +173,18 @@ function wholeOf(list, said, lines) {
 }
 
 // A thing that is not print: a ring where a box was asked for is a box, and the reverse. So is an arrow with a box's x, y, w
-// and h: it was drawn across the balloon to be framed (Windows, 2026-12-28). tall: a radius' height in y units.
+// and h: it was drawn across the balloon to be framed (Windows, 2026-12-28). A ring or a box where a line under it was
+// asked for is that line along its bottom: a ring stood round the balloon and the run said underlined (Windows, 2026-12-29).
+// tall: a radius' height in y units.
+const under = ({ x, y, ...rest }, [x0, x1, at]) => ({ ...rest, type: "underline", from: [x0, at], to: [x1, at] });
 function kindOnThing(list, said, tall) {
   const kind = askedKind(said), marks = list.filter((it) => STROKES.includes(it?.type) && it.on !== "axes"), it = marks[0], rx = it?.rx ?? it?.r ?? 18, ry = it?.boxed ? it.ry : (it?.ry ?? rx) * tall;
   if (marks.length !== 1 || it.text || !Number.isFinite(it.x) || !Number.isFinite(it.y)) return list;
   const { r, rx: _x, ry: _y, w, h, boxed, from: _f, to: _t, ...rest } = it;
   const other = kind === "rect" && it.type === "arrow" && w > 0 && h > 0 ? { ...rest, type: "rect", w, h }
     : kind === "rect" && it.type === "circle" ? { ...rest, type: "rect", x: it.x - rx, y: it.y - ry, w: 2 * rx, h: 2 * ry }
-    : kind === "circle" && it.type === "rect" && w > 0 && h > 0 ? { ...rest, type: "circle", x: it.x + w / 2, y: it.y + h / 2, rx: w / 2, ry: h / 2, boxed: true } : it;
+    : kind === "circle" && it.type === "rect" && w > 0 && h > 0 ? { ...rest, type: "circle", x: it.x + w / 2, y: it.y + h / 2, rx: w / 2, ry: h / 2, boxed: true }
+    : kind === "underline" && (it.type === "circle" || (it.type === "rect" && w > 0 && h > 0)) ? under(rest, it.type === "circle" ? [it.x - rx, it.x + rx, it.y + ry] : [it.x, it.x + w, it.y + h]) : it;
   return list.map((o) => (o === it ? other : o));
 }
 
@@ -191,6 +195,10 @@ function kindOnThing(list, said, tall) {
 export function quotedItems(items, { said, lines, win = null, toX = (v) => v, toY = toX } = {}) {
   if (!Array.isArray(items) || !marksPage(said)) return items;
   items = items.map(frame);
+  // A mark labelled with the number of the line the request names: the number is no words to find. "2" on an arrow to
+  // line 2 was found in "42" on line 7, and the arrow went there while the run said done (Windows, 2026-12-29).
+  const n = saidLine(said);
+  if (n) items = items.map((it) => (STROKES.includes(it?.type) && lineNumberOf(it.text) === n ? (({ text, ...rest }) => rest)(it) : it));
   let list = ANSWERS.test(said) ? items : items.map((it) => (isText(it) && it.q == null && it.on !== "axes" ? { ...it, note: true } : it));
   // The user said the words to write and only the mark came: they are written, not asked for again.
   const given = givenWords(said), mark = list.findIndex((it) => STROKES.includes(it?.type) && it.on !== "axes");

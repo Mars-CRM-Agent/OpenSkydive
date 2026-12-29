@@ -8,7 +8,7 @@
 //   npm run bench -- --render-only       (rebuild scoreboard and charts from existing results)
 // The run waits its turn in the host-wide live-test queue and restores every app it touches; see
 // docs/benchmarks.md for what it needs and what it measures.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 
 export const SUITE = ["calculator-keys", "calculator-ax-clicks", "textedit-unicode", "settings-read-pane",
@@ -18,16 +18,39 @@ const ROOT = new URL("../", import.meta.url).pathname;
 const results = resolve(arg("results", `${ROOT}bench/compare/results/tools`));
 const ours = results === resolve(`${ROOT}bench/compare/results/tools`);
 
+const SIGNAL_CODE = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 };
+let activeChild = null;
+let interrupted = null;
+for (const sig of Object.keys(SIGNAL_CODE)) {
+  process.on(sig, () => {
+    interrupted ??= sig;
+    if (activeChild && activeChild.exitCode === null && !activeChild.signalCode) {
+      try { activeChild.kill(sig); } catch { /* already gone */ }
+    } else {
+      process.exit(SIGNAL_CODE[sig] ?? 130);
+    }
+  });
+}
+
 function step(args) {
+  if (interrupted) process.exit(SIGNAL_CODE[interrupted] ?? 130);
   console.error(`$ node ${args.join(" ")}`);
-  const r = spawnSync(process.execPath, args, { cwd: ROOT, stdio: "inherit" });
-  if (r.status !== 0) process.exit(r.status ?? 1);
+  return new Promise((resolveStep) => {
+    const child = spawn(process.execPath, args, { cwd: ROOT, stdio: "inherit" });
+    activeChild = child;
+    child.on("close", (code, signal) => {
+      if (activeChild === child) activeChild = null;
+      if (interrupted) process.exit(code ?? SIGNAL_CODE[interrupted] ?? 130);
+      if (code !== 0) process.exit(code ?? (signal ? 128 : 1));
+      resolveStep();
+    });
+  });
 }
 
 if (!process.argv.includes("--render-only")) {
-  step(["bench/compare/run.js", "--backend", arg("backend", "native,chatgpt,agent-desktop"), "--task", SUITE.join(","),
+  await step(["bench/compare/run.js", "--backend", arg("backend", "native,chatgpt,agent-desktop"), "--task", SUITE.join(","),
     "--reps", arg("reps", "5"), "--results", results, "--fresh"]);
 }
-step(["bench/scoreboard.js", "--results", results, ...(ours ? [] : ["--json", `${results}/scoreboard.json`, "--md", `${results}/none.md`])]);
-if (ours) { step(["docs/charts/build.js"]); step(["bench/site.js"]); }
+await step(["bench/scoreboard.js", "--results", results, ...(ours ? [] : ["--json", `${results}/scoreboard.json`, "--md", `${results}/none.md`])]);
+if (ours) { await step(["docs/charts/build.js"]); await step(["bench/site.js"]); }
 else console.error(`your scoreboard: ${results}/scoreboard.json (compare with bench/results/scoreboard.json)`);
