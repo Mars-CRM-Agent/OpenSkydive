@@ -42,6 +42,10 @@ impl Router {
 
     fn input_held(&mut self, op: &str, app: &ResolvedApp, req: &Req) -> OpResult {
         let (win, size) = self.target(app, req)?;
+        // Another document of the app is the one it works in: input would land there (active_doc.rs).
+        if let Some(active) = super::active_doc::other_active(geom::hwnd_from(win.hwnd as i64)) {
+            return Err(OpError::NeedsFocus(super::active_doc::refusal(geom::hwnd_from(win.hwnd as i64), active, &app.image)));
+        }
         let before = focus::snapshot();
         let result = self.run_input(op, app, req, &win, size);
         let after = focus::snapshot();

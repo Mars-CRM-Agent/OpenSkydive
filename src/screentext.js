@@ -114,8 +114,9 @@ const IN_STRIP = "(No screenshot: this window waits in the Stage Manager strip, 
 
 // observe for both the MCP tool and the built-in agent: {ax, text, png}. text is the AX dump plus,
 // when the tree is thin (or ocr is true), the OCR lines; png is the frame when screenshot is true.
-export async function observeApp(x, { app, screenshot = false, ocr, max_width, format, quality } = {}) {
+export async function observeApp(x, { app, screenshot = false, ocr, max_width, format, quality, window } = {}) {
   const t0 = Date.now();
+  if (window) return observeWindow(x, app, window, t0);
   const frameOpts = (max_width || format || quality != null) ? { ...(max_width && { maxWidth: max_width }), ...(format && { format }), ...(quality != null && { quality }) } : undefined;
   // Fetch AX and screenshot concurrently for already-open apps; falls back to sequential if reopened or thin-AX OCR runs.
   const preFrame = screenshot && !ocr && typeof x.frame === "function" ? x.frame(app, frameOpts).catch(() => null) : null;
@@ -152,4 +153,12 @@ export async function observeApp(x, { app, screenshot = false, ocr, max_width, f
   else if (png && x.lastBlank?.(app)) parts.push(BLANK);
   const timing = { state_ms: t1 - t0, image_ms: Date.now() - t1 }; // the AX read; OCR and screenshot
   return { ax, text: parts.join("\n\n"), png, capture_id: x.lastCaptureId?.(app) ?? null, timing };
+}
+
+// Another window of the app, by title (agent/otherwins.js): its elements as text, no screenshot (a frame is of the
+// front window). Executors that read only the front window refuse.
+async function observeWindow(x, app, window, t0) {
+  if (!x.readsWindows) throw new Error(`this executor reads only the window ${app} shows in front`);
+  const ax = await x.ax(app, true, window);
+  return { ax, text: ax, png: null, capture_id: null, timing: { state_ms: Date.now() - t0, image_ms: 0 } };
 }

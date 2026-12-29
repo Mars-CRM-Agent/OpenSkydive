@@ -77,6 +77,10 @@ impl Router {
         let mut out = match op {
             "ax" => {
                 self.check_integrity(&app)?;
+                // Another window of the app by title: no binding, no element store (apps::titled_window).
+                if let Some(t) = str_of(req, "window").filter(|t| !t.is_empty()) {
+                    return ok(json!({ "text": self.uia()?.look(apps::titled_window(&app, t)?, &app.image)? }));
+                }
                 let text = self.uia()?.dump(&app)?;
                 ok(json!({ "text": text }))
             }
@@ -108,7 +112,7 @@ impl Router {
         // The window later ops of this run name with `bind` (src/executor/native/bind.js).
         if let Some(b) = matches!(op, "ax" | "frame" | "window").then(|| app.bound.or_else(|| app.hwnd.and_then(geom::base_window))).flatten() {
             out.insert("bound".into(), json!({ "window": geom::hwnd_id(b), "pid": geom::owner_pid(b) }));
-            let wins: Vec<Value> = apps::same_kind_windows(b, &app.image).into_iter().map(|(w, p)| json!({ "window": w, "pid": p })).collect();
+            let wins: Vec<Value> = apps::same_kind_windows(b, &app.image).into_iter().map(|(w, p)| json!({ "window": w, "pid": p, "title": geom::title(geom::hwnd_from(w)) })).collect();
             out.insert("windows".into(), Value::Array(wins));
         }
         Ok(out)

@@ -1,5 +1,6 @@
 //! Windows side of the helper: session checks, pipe server, worker thread and the ops.
 
+pub mod active_doc;
 pub mod apps;
 pub mod args;
 pub mod capture;
