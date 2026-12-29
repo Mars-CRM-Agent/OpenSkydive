@@ -25,6 +25,15 @@ export function overRects(windows, window, display) {
   return windows.filter((w, i) => (w.over === true || (i < at && w.shows && !w.cloak)) && !/^OpenSkydive/i.test(String(w.owner ?? "")) && w.width >= 60 && w.height >= 40 && !huge(w) && meets(w)).map((w) => [w.x, w.y, w.x + w.width, w.y + w.height]);
 }
 
+/**
+ * Other apps' visible windows besides the page, as {x, y, width, height}. Only a list that says which show and which is
+ * in front (Windows) gives any, and only while the page is the window in front: a list can name the wrong window.
+ */
+export function otherWindows(windows, window) {
+  if (!Array.isArray(windows) || !window || windows.find((w) => w.id === window.id)?.fg !== true) return [];
+  return windows.filter((w) => w.id !== window.id && w.shows === true && !w.cloak && !/^OpenSkydive/i.test(String(w.owner ?? "")) && w.width >= 60 && w.height >= 40).map(({ x, y, width, height }) => ({ x, y, width, height }));
+}
+
 /** OpenSkydive's own rectangles as {x, y, w, h} in the look's picture. */
 export function ownInPicture(look) {
   if (!look?.own?.length) return [];
