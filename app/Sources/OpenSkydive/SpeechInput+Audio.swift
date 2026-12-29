@@ -46,11 +46,16 @@ extension SpeechInput {
     /// microphone goes straight into the live session whose voice plays from the speakers (SpeechOutput): without
     /// it the planner hears itself and interrupts its own answer. Measured 2026-12-22 on Studio Display speakers:
     /// the voice reached the microphone at -38 dBFS, -58 dBFS with voice processing. Off for every other engine.
+    /// Sets other-audio ducking to `.min` (advanced ducking off) so macOS lowers other apps' audio as little as
+    /// possible while Realtime audio is listening (issue #385).
     static func echoCancelled(_ engine: AVAudioEngine, _ on: Bool) -> AVAudioInputNode {
         let input = engine.inputNode
         if input.isVoiceProcessingEnabled != on {
             if engine.isRunning { engine.stop() }
             do { try input.setVoiceProcessingEnabled(on) } catch { NSLog("OpenSkydive: voice processing \(on) failed: \(error)") }
+        }
+        if input.isVoiceProcessingEnabled {
+            input.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
         }
         return input
     }
