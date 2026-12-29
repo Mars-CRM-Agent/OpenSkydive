@@ -9,6 +9,11 @@ const NPM = "https://registry.npmjs.org";
 // npm's mainland China mirror serves the same tarballs (the pinned sha512 is checked either way): the origin
 // measured about 320 KB/s from Hangzhou, the mirror about 16 MB/s.
 const NPM_MIRROR = "https://registry.npmmirror.com";
+// GitHub release assets crawl or fail from mainland China (measured 1-30 KB/s), so every file taken from
+// them has a second source: the same bytes on the project's download CDN, checked against the same pin
+// (scripts/mirror-voice-models.js uploads them).
+export const VOICE_MIRROR = "https://dl.marsdataai.cn/download/openskydive/voice";
+const mirrored = (url) => [`${VOICE_MIRROR}/${url.split("/").pop()}`];
 export const RUNTIME_VERSION = "2.0.4";
 
 const PACKAGES = {
@@ -27,7 +32,8 @@ export function runtimeFor(platform = process.platform, arch = process.arch) {
     return { name, url: NPM + path, mirrors: [NPM_MIRROR + path], ...PACKAGES[name] };
   });
   // Silero VAD cuts the audio into utterances for the whole-utterance (offline) models.
-  pkgs.push({ name: "silero_vad.onnx", raw: true, url: `${RELEASE}/asr-models/silero_vad.onnx`, size: 643854,
+  const vad = `${RELEASE}/asr-models/silero_vad.onnx`;
+  pkgs.push({ name: "silero_vad.onnx", raw: true, url: vad, mirrors: mirrored(vad), size: 643854,
     sha256: "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6" });
   return { id: `sherpa-onnx-${RUNTIME_VERSION}`, packages: pkgs, size: pkgs.reduce((n, p) => n + p.size, 0) };
 }
@@ -80,5 +86,6 @@ export const MODELS = [
     url: `${RELEASE}/asr-models/sherpa-onnx-streaming-zipformer-zh-14M-2023-02-23.tar.bz2`,
     size: 74004050, sha256: "2cbd71b640d9c37d3784f29367333a4577b0398b62e9deeed418170b081cba8b" },
 ];
+for (const m of MODELS) m.mirrors = mirrored(m.url);
 
 export { detectModel } from "./detect.js";

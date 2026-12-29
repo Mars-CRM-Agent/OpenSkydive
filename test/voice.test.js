@@ -62,6 +62,21 @@ test("a runtime exists for Apple silicon, Intel Macs and Windows x64 only", () =
   assert.equal(runtimeFor("linux", "riscv64"), null);
 });
 
+test("every built-in download has a second source on the project's CDN", async () => {
+  const { MODELS } = await import("../src/voice/catalog.js");
+  const parts = [...MODELS, runtimeFor("win32", "x64").packages.at(-1)];
+  for (const p of parts) assert.deepEqual(p.mirrors, [`https://dl.marsdataai.cn/download/openskydive/voice/${p.url.split("/").pop()}`], p.url);
+});
+
+test("a model whose first source fails installs from its mirror", async (t) => {
+  const { voice, srv } = await fixture(t);
+  const [toy] = voice.catalog;
+  Object.assign(toy, { mirrors: [toy.url], url: `${srv.url}/missing.tar.bz2` });
+  voice.install("toy");
+  await until(() => !voice.jobs.has("toy") || voice.jobs.get("toy").state === "failed");
+  assert.equal(voice.jobs.get("toy")?.error, undefined);
+});
+
 test("a download with the wrong checksum leaves nothing behind", async () => {
   const src = tmp();
   writeFileSync(join(src, "a.bin"), "hello");
