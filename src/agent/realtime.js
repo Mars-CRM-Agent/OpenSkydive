@@ -34,7 +34,7 @@ import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE, spokenBase } from "./voiceout.js";
 import { speechConfig, paceNote } from "./voiceconf.js"; import { openLate, takeLate } from "./live-late.js";
 import { CLOCK_NOTE } from "./frame-clock.js";
-import { askFresh, joinSpoken } from "./realtime-turn.js";
+import { askFresh, joinSpoken, endGeneration } from "./realtime-turn.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
@@ -219,7 +219,7 @@ export class RealtimeBrain {
       };
       const end = (v, e) => { clearTimeout(idle); this.handlers = null; openLate(this, v); signal?.removeEventListener("abort", abort); e ? fail(e) : ok(v); };
       arm();
-      const abort = () => { this.ws?.close(); this.ws = null; end(null, signal.reason); };
+      const abort = () => { endGeneration(this); this.ws?.close(); this.ws = null; end(null, signal.reason); };
       signal?.addEventListener("abort", abort, { once: true });
       this.handlers = (v) => {
         if (v.closed) return end(null, closeError(this.name, v.closed));
