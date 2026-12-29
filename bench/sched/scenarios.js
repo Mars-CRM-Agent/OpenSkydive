@@ -58,7 +58,9 @@ export const SCENARIOS = [
   },
   {
     id: "two-docs", // two documents of one app in one sentence: the one behind must be reached and checked
-    setup: docs,
+    // Only its two documents: the second app's window, opened last, lay over the text app's and took the clicks
+    // meant for it (Windows test machine at 800x600, 2026-12-29), which this scenario is not about.
+    setup: (dir) => { host.open(dir, "steer-sa", "第一行"); host.open(dir, "steer-sb", "第一行"); },
     instruction: `在 ${T} 的 steer-sa 文档末尾另起一行写上苹果，再在 ${T} 的 steer-sb 文档末尾另起一行写上橙子`,
     tasks: [A, { key: "steer-sb", done: () => has(host.text("steer-sb"), "橙子") }], expectRuns: 1,
   },
