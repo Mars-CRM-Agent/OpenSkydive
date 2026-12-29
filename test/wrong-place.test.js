@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { asksFunction } from "../src/point/formula.js";
 import { handGraph } from "../src/point/board-axes.js";
 import { quotedItems } from "../src/point/quoted.js";
-import { lineNumberOf } from "../src/point/numbered.js";
+import { lineNumberOf, numberedLine } from "../src/point/numbered.js";
 import { otherWindows } from "../src/point/own-windows.js";
 import { offPageNotes } from "../src/point/off-page.js";
 import { guardMarks } from "../src/point/mark-run.js";
@@ -62,4 +62,12 @@ test("a label alone on its plate is no mark where a box was asked for", async ()
   assert.match((await run.verifier.review([], null, "已框出。")).push, /only words are drawn/);
   run.emit({ type: "mark", shape: "board", clear: true, board: { id: "b", paths: [{ item: 0, pts: [] }, { item: 1, fill: true, closed: true, pts: [] }], texts: [{ item: 1, lines: ["balloon"] }] } });
   assert.equal(await run.verifier.review([], null, "已框出。"), null);
+});
+
+test("three line numbers evenly apart are enough to find line 2, and uneven ones are not", () => {
+  const L = (tokens) => ({ tokens }), code = [L([["const", 64, 48, 38, 9]]), L([["if", 65, 69, 15, 10], ["(total", 88, 69, 45, 13]]), L([["keep", 88, 91, 30, 13]]), L([["for", 64, 113, 23, 10]])];
+  const read = [L([["3", 38, 92, 6, 9]]), L([["4", 38, 114, 7, 9]]), L([["5", 38, 136, 6, 9]])];
+  assert.deepEqual(numberedLine("在屏幕上画个箭头，指向第二行代码。", [...read, ...code]), { x: 65, y: 69, w: 68, h: 13 });
+  assert.equal(numberedLine("指向第九行", [...read, ...code]), null, "too far past the numbers read");
+  assert.equal(numberedLine("指向第二行", [read[0], read[1], L([["5", 38, 190, 6, 9]]), ...code]), null, "uneven");
 });
