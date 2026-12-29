@@ -4,6 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { leftovers, closeEach } from "../steer-done/leftovers.js";
+import { HALF } from "../steer-done/host.js";
 
 const osa = (s) => execFileSync("osascript", ["-e", s], { encoding: "utf8" }).trim();
 const ps = (script) => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `[Console]::OutputEncoding=[Text.Encoding]::UTF8;${script}`], { encoding: "utf8" }).trim();
@@ -54,7 +55,7 @@ const win = {
     const mine = ps(`@(Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.StartTime -lt [datetime]'${START}' }).Count`);
     if (mine !== "0") throw new Error("an Excel window that is not this bench's is open: close it first");
     ps(`$x=New-Object -ComObject Excel.Application; $x.Visible=$true; $x.DisplayAlerts=$false; $b=$x.Workbooks.Add(); ` +
-      `$b.Sheets.Item(1).Range('A1').Value2='${text.replace(/'/g, "''")}'; $b.SaveAs('${dir}\\${name}.xlsx'); $null=[Runtime.InteropServices.Marshal]::ReleaseComObject($x)`);
+      `$b.Sheets.Item(1).Range('A1').Value2='${text.replace(/'/g, "''")}'; $b.SaveAs('${dir}\\${name}.xlsx'); try { ${HALF}$x.WindowState=-4143; $x.Left=$hw; $x.Top=0; $x.Width=$hw; $x.Height=$hh } catch {}; $null=[Runtime.InteropServices.Marshal]::ReleaseComObject($x)`);
   },
   text(name) {
     try {

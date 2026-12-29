@@ -63,6 +63,11 @@ const DOCX = (path) => "Add-Type -AssemblyName System.IO.Compression.FileSystem;
   `$z=[IO.Compression.ZipFile]::OpenRead('${q(path)}');try{$s=(New-Object IO.StreamReader($z.GetEntry('word/document.xml').Open())).ReadToEnd()}finally{$z.Dispose()};` +
   "(([regex]::Matches($s,'<w:p[ >].*?</w:p>')|%{([regex]::Matches($_.Value,'<w:t[^>]*>([^<]*)</w:t>')|%{$_.Groups[1].Value}) -join ''}) -join [char]13)";
 const winPath = (name) => `${here}\\${name}.docx`;
+// Word's windows on the left half of the screen, the second app's on the right (sched/apps.js): opened last, Excel
+// lay over Word on a small screen and took the clicks meant for Word (800x600 test machine, 2026-12-29).
+export const HALF = "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$a=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea;" +
+  "$k=72/[System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero).DpiX;$hw=[int]($a.Width*$k/2);$hh=[int]($a.Height*$k);";
+const LEFT = `try{${HALF}foreach($v in @($w.Windows)){$v.WindowState=0;$v.Left=0;$v.Top=0;$v.Width=$hw;$v.Height=$hh}}catch{};`;
 const b64 = (t) => Buffer.from(t, "utf8").toString("base64");
 const win = {
   app: "Word",
@@ -75,8 +80,8 @@ const win = {
     // thread, a window per document. A new Word.Application would start another process, and COM reads see only one.
     const mine = ps(`@(Get-Process WINWORD -ErrorAction SilentlyContinue|?{$_.StartTime -gt (Get-Date '${START}')}).Count`) !== "0";
     const fill = `$d.Content.Text=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64(body)}'));$d.SaveAs2('${q(dir)}\\${name}.docx');`;
-    if (!mine) return void ps(`$w=New-Object -ComObject Word.Application;$w.Visible=$true;$d=$w.Documents.Add();${fill}$w.Activate()`);
-    try { return void ps(`${COM}$w.Visible=$true;$d=$w.Documents.Add();${fill}$w.Activate()`); } catch {}
+    if (!mine) return void ps(`$w=New-Object -ComObject Word.Application;$w.Visible=$true;$d=$w.Documents.Add();${fill}${LEFT}$w.Activate()`);
+    try { return void ps(`${COM}$w.Visible=$true;$d=$w.Documents.Add();${fill}${LEFT}$w.Activate()`); } catch {}
     // COM cannot reach that Word: write the file with a hidden Word of its own, then hand it to
     // WINWORD.EXE, which passes a file to the Word already running (no shell association needed).
     ps(`$w=New-Object -ComObject Word.Application;$w.Visible=$false;$d=$w.Documents.Add();${fill}$d.Close(0);$w.Quit(0)`);
