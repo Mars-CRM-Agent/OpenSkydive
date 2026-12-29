@@ -70,7 +70,7 @@ test("Windows: both lists of the capture script are used, and window titles stay
   const r = await guardWin32(async () => shot({ windows, windowsAfter: windows }))({});
   assert.deepEqual(at(r.png, 100, 100), BLACK);
   assert.deepEqual(r.windows.map((w) => w.title), ["", "Paper"]);
-  assert.equal("windowsAfter" in r, false);
+  assert.deepEqual(r.windowsAfter.map((w) => w.title), ["", "Paper"], "the list after the capture goes on as well, its vault titles told as little");
 });
 
 test("without a password manager the picture is passed on untouched", async () => {

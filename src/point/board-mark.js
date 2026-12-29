@@ -11,18 +11,20 @@ import { blanksOf, fitToAreas, relocateTexts, seatOnBlanks, selfOverlaps, separa
 import { lineBoxes, placeByQuestion, withoutPrintedStrokes } from "./place-question.js";
 import { placeByCue } from "./place-cue.js";
 import { letterForCircles } from "./snap-bracket.js";
-import { readingOrder, snapItems } from "./snap.js";
+import { findText, readingOrder, snapItems } from "./snap.js";
 import { uniformFigures } from "./figure.js";
 import { clearFigures, clearLabels } from "./labels.js";
 import { windowHolds, withoutWindow } from "./window-trust.js";
 import { aim } from "./aim.js";
 import { keepWorking } from "./kept-working.js";
 import { snapMarks } from "./snap-marks.js";
+import { marksPage } from "./page-mark.js";
 import { strayItems } from "./stray-items.js";
 import { quotedItems } from "./quoted.js";
 import { keepAnswers, kindOf } from "./tidy-items.js";
 import { workedAnswers } from "./worked-answer.js";
 import { tailsOffNotes } from "./arrow-tail.js";
+import { hiddenMarks } from "./hidden-marks.js";
 import { layNotes, tieNotes } from "./place-note.js";
 import { makeLegible, plate, readableSize } from "./legible.js";
 import { axisNames } from "./axis-names.js";
@@ -38,6 +40,9 @@ import { wrongSums } from "./sums.js";
 
 // How long items wait for the look's words before they are drawn without them (they are usually ready long before).
 export const OCR_WAIT_MS = 3000;
+// A mark on words the user named waits longer: drawn at the planner's spot it went through the line above and the run said done
+// (a busy Mac read a dense page in 9 s, 2026-12-28).
+export const OCR_NAMED_WAIT_MS = 12000;
 import { axesFirst, axesItems, flatItems, graphNotes, handGraph, pixelUnits } from "./board-axes.js";
 import { curveItems } from "./graph-formula.js";
 import { dropOwnFrames, offOwnWindows, ownInPicture } from "./own-windows.js";
@@ -71,7 +76,8 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   args.items = aimed.items;
   const sp = spaceOf(look, { norm: look?.norm, dpi: look?.dpi ?? (os === "win32" ? 1.5 : 1) });
   // Circles and underlines onto the printed words they mean (snap.js), in the items' own space.
-  const w0 = Date.now(), words = look?.ocr ? await Promise.race([look.ocr, new Promise((r) => setTimeout(r, OCR_WAIT_MS, null))]) : null, ocrWait = Date.now() - w0;
+  const named = marksPage(state?.said) && Array.isArray(args.items) && args.items.some((it) => ROUGH.includes(it?.type ?? it?.shape));
+  const w0 = Date.now(), words = look?.ocr ? await Promise.race([look.ocr, new Promise((r) => setTimeout(r, named ? OCR_NAMED_WAIT_MS : OCR_WAIT_MS, null).unref?.())]) : null, ocrWait = Date.now() - w0;
   const kx = look?.norm ? 1000 / look.image.width : 1, ky = look?.norm ? 1000 / look.image.height : 1, toSize = (v) => (look?.norm === "live" ? v : v * kx); // a live planner's letter sizes are pixels
   // An item without a type that is only a choice's label ("C.", "(C)") and answers no question is the circle round
   // that printed choice: a planner that left out every type got a green "C." written under the page (Mac, 2026-12-25).
@@ -85,10 +91,16 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   args.items = strayItems(keepAnswers(args.items, words, state), words);
   args.items = choiceAnswers(args.items, words, { ...inPicture, said: state?.said, grid: look?.grid });
   args.items = quotedItems(args.items, { said: state?.said, lines: words, win: look?.windowImg, toX: inPicture.toX, toY: inPicture.toY });
+  // Words named earlier in this request and not found then (read too late, 9 s on a busy Mac): a mark at a spot only now goes
+  // onto the copy of them nearest that spot, once they are read (macOS, 2026-12-28).
+  const late = state?.unfound?.length && words?.length ? state.unfound.find((t) => findText(words, t).length) : null;
+  if (late) args.items = args.items.map((it) => (ROUGH.includes(it?.type) && !it.text && it.on !== "axes" ? { ...it, text: late } : it));
   const marks = snapMarks(args.items, words, { ...inPicture, kind: kindOf(args.shape) });
   // A box given as one spot on a balloon goes round it (shape-box.js); sent back, it cost a turn (macOS, 2026-12-26).
   const around = (items) => aroundShapes(items, { look, words, said: state?.said, ...inPicture });
   marks.lost = marks.lost.filter((i) => !(marks.items[i].type === "rect" && around([marks.items[i]])[0].w > 0));
+  // For this request: the print it names is not on the screen as read.
+  if (marks.lost.length && state) state.unfound = [...(state.unfound ?? []), ...marks.lost.map((i) => String(args.items[i]?.text ?? "")).filter(Boolean)];
   if (marks.lost.length && aimed.back && !(aimed.refused > 0)) return refuse(await aimed.back(`${marks.lost.map((i) => `item ${i + 1} (${args.items[i].type}${args.items[i].text ? ` "${String(args.items[i].text).slice(0, 24)}"` : ""})`).join(", ")} was not found as printed on the screen.`));
   args.items = plainNames(placesByName(around(marks.items)), { said: state?.said, words });
   if (look?.grid) args.items = curveItems(args.items, state?.said, args.label); // a curve with a formula is its graph (graph-formula.js), where graphs can be laid out
@@ -107,6 +119,9 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   // Sent back once and still without the value asked for, or against its own numbers: drawn, and not done (macOS, 2026-12-27).
   const still = mem.refused > 0 && look?.grid ? (state && ((!state.figure && lacks) || (!state.working && silent))) || resultMissing(args.items, words, state?.said) || figureFault(args.items) || gravityFault(args.items, words) || foreignWorking(args.items, words, state?.said) : "";
   if (still) graph.push(`still not right: ${still}`);
+  // The words named were not found, and the mark came back with a spot only: it went under another sentence and the run said
+  // done (Windows, 2560 px wide, 2026-12-28). It is drawn, and the run ends as not finished (mark-run.js SERIOUS).
+  if (state?.unfound?.length) marks.items.forEach((it, i) => { if (ROUGH.includes(it?.type) && it.on !== "axes" && !marks.snapped.includes(i) && !(it.text && words && findText(words, it.text).length)) graph.push(`item ${i + 1} (${it.type}): the printed words named were not found on the screen, so it may be in the wrong place`); });
   const snap = snapItems(args.items, words, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, toSize, grid: look?.grid, window: look?.windowImg });
   // A circled choice gets its letter in the question's empty brackets when the planner left them empty (snap-bracket.js).
   if (look) snap.items = letterForCircles(snap.items, words ? readingOrder(words.filter((l) => l.tokens?.length)) : null, look.grid, { toItem: (v) => v * kx, toItemY: (v) => v * ky, fromItem: (v) => v / kx, fromItemY: (v) => v / ky, toSize });
@@ -161,6 +176,9 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   // A note moved off the print above went to the nearest free spot, right of the title (macOS, 2026-12-26): it is placed by its mark.
   const rows = words ? lineBoxes(words, look).map((b) => ({ x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 })) : null;
   const notesLaid = layNotes(page, texts, boxes, paths, items, { over: [...fit.over, ...moved.filter((n) => items[n - 1]?.note)], area, print: rows });
+  // A note left under another window over the page is not seen: never called written (place-note.js; macOS, 2026-12-28).
+  // Or moved far off, to the only free strip such a window leaves (more than 240 points from where it was asked).
+  for (const t of texts) { const a = t.asked, under = a && (look?.over ?? []).some(([x0, y0, x1, y1]) => a.x < x1 && a.x + a.w > x0 && a.y < y1 && a.y + a.h > y0); if (under && (notesLaid.stuck.includes(t.item + 1) || Math.hypot(t.x - a.x, t.y - a.y) > 240 * (look.dpi ?? 1))) graph.push(`item ${t.item + 1} (text) was not written: another window lies over its place by the mark`); }
   moved.push(...notesLaid.placed);
   if (look && !paths.length) paths.push(...tieNotes(texts, items, onScreen, sp.dpi));
   for (const i of readableSize(page, texts, area)) refreshBox(boxes, i, paths, texts);
@@ -181,6 +199,7 @@ export async function boardItems(args, emit, { picture, state = null, norm = fal
   if (look) look.lastWords = said;
   emit({ type: "mark", shape: "board", x: Math.round(all.x + all.w / 2), y: Math.round(all.y + all.h / 2), ...(replace && { clear: true }), board });
   const placed = look ? placementWarnings(page, boxes, texts) : [];
+  for (const n of hiddenMarks(look, paths, texts, items)) if (!graph.some((g) => g.startsWith(n.split(" (")[0] + " "))) graph.push(n); // under another window (hidden-marks.js)
   const notes = [...graph, ...aimed.notes, ...warnings, ...placed, ...selfOverlaps(boxes, paths, texts), ...fit.over.filter((n) => !notesLaid.placed.includes(n) && !clearLabel(page, texts, boxes, n - 1)).map((n) => `item ${n} (text) runs out of its empty area onto the page: break its long lines`)];
   // One fix call per look: after it, what is left is reported, not asked for again (each call costs a model turn).
   // The run counts its own: a look an earlier run used up its fix on no longer lets a covered text pass.
@@ -229,6 +248,7 @@ function besideMarks(items, look) {
 
 // A drawing without a fault is on the screen, and the call that would only replace it is sent back: it stays, and so does what
 // is known of it. More items than it has may be a part still missing.
+const ROUGH = ["underline", "rect", "arrow", "circle", "line"];
 const goodNow = (last, given, args) => !!last?.drawn && !last.left.length && args.clear === true && given?.length > 0 && given.length <= last.count;
 
 // A figure's label past the edge of an empty area, with nothing printed under it, is on no page ("y = x²" beside its curve, macOS, 2026-12-27).
