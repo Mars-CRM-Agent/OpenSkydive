@@ -42,7 +42,7 @@ export const SCENARIOS = [
     setup: docs,
     instruction: `在 ${T} 的 steer-sa 文档末尾另起一行写上：苹果`,
     triggers: [{ after: "tool", n: 1, text: `另外，在 ${X} 里打开名叫 sched-不存在的文件QX9 的文件，在里面写上：香蕉` }],
-    tasks: [A, { key: "QX9", done: () => false }], expectRuns: 2,
+    tasks: [A, { key: "QX9", done: () => false }], expectRuns: 2, missing: "sched-不存在的文件QX9",
   },
   {
     id: "three-in-one", // one sentence, three tasks: two in the text app (in order), one in the other app (beside)

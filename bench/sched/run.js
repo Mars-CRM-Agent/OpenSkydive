@@ -21,6 +21,8 @@ const WAIT_MS = Number(process.env.SD_WAIT_MS ?? 300000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const dir = mkdtempSync(join(tmpdir(), "sched-"));
+// A file the task says does not exist must not be there: an earlier run (the other side of this take) may have made it.
+if (sc.missing) host.sweep(sc.missing);
 closeAll();
 sc.setup(dir);
 await sleep(1500);
@@ -97,9 +99,11 @@ const line = {
   scenario: id, label, runs: list, run_count: list.length, expect_runs: sc.expectRuns ?? null, timed_out: !allDone(),
   in_order: sc.inOrder ? later.every((r) => r.first_act == null || (a?.end != null && r.first_act >= a.end)) : undefined,
   stopped_all: sc.stopAll ? list.every((r) => r.stopped) : undefined,
+  made_missing: sc.missing ? host.saved(sc.missing).length > 0 : undefined,
   tasks_right: sc.tasks.filter((t) => t.done()).length, ms: Date.now() - t0, front: [frontStart, host.front()], at: new Date().toISOString(),
 };
 appendFileSync(out, `${JSON.stringify(line)}\n`);
 appendFileSync(out.replace(/\.jsonl$/, "") + `-${id}-events.jsonl`, `${JSON.stringify({ label, runs: Object.fromEntries(runs) })}\n`);
 console.log(`${id} ${label}: runs=${list.length} ${list.map((r) => `${r.task}:${r.ok ? "ok" : "no"}/${r.truth}`).join(" ")} ${Math.round(line.ms / 1000)} s`);
+if (sc.missing) host.sweep(sc.missing);
 closeAll();
