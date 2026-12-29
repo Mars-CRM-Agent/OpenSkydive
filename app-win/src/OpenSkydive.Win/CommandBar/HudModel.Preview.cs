@@ -114,6 +114,7 @@ public sealed partial class HudModel
                 // The amount step after a spoken yes (HudView.ConsentStep); `--preview-result <retry>` shows its hint.
                 Phase = HudPhase.Running;
                 Consent = new PaymentConsent("preview", null, Loc.T("Preview_Consent"), Step: new AmountStep("¥99", true, DateTime.UtcNow.AddSeconds(8), PreviewResult()));
+                break;
             case "side-tasks": // the bar's own run with two tasks beside it: one acting, one that could not finish
                 Phase = HudPhase.Running;
                 Activity = Loc.T("Preview_Clicking");
