@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { axIndex } from "./backends.js";
-import { SCRATCH, axFind, isRunning, openBackground, quitIfStarted, run, sleep, until } from "./apps.js";
+import { SCRATCH, axFind, isRunning, markStarted, openBackground, quitIfStarted, run, sleep, until } from "./apps.js";
 import { applescript, asq, axDump, axVerticalBar } from "./osa.js";
 import { closeFinderWindow, finderWindow, longFolder } from "./tasks-a.js";
 
@@ -55,9 +55,15 @@ export const TASKS_B = [
     what: "AX text of the About pane holds the macOS version (sw_vers) and chip (sysctl)",
     async setup() {
       const was = await isRunning(SETTINGS);
-      await run("open", ["-g", "x-apple.systempreferences:com.apple.SystemProfiler.AboutExtension"]);
-      await until(async () => (await axFind(SETTINGS, (e) => e.role === "AXWindow" && e.title === "About", 50)), 15000, 300);
-      return { was, version: await run("sw_vers", ["-productVersion"]), chip: await run("sysctl", ["-n", "machdep.cpu.brand_string"]) };
+      markStarted(SETTINGS, was);
+      try {
+        await run("open", ["-g", "x-apple.systempreferences:com.apple.SystemProfiler.AboutExtension"]);
+        await until(async () => (await axFind(SETTINGS, (e) => e.role === "AXWindow" && e.title === "About", 50)), 15000, 300);
+        return { was, version: await run("sw_vers", ["-productVersion"]), chip: await run("sysctl", ["-n", "machdep.cpu.brand_string"]) };
+      } catch (e) {
+        await quitIfStarted(SETTINGS, was);
+        throw e;
+      }
     },
     run: (x) => x.ax(SETTINGS),
     async check(s, text) {
@@ -75,7 +81,12 @@ export const TASKS_B = [
       const png = join(SCRATCH, "bench.png");
       if (!existsSync(png)) await run("sips", ["-s", "format", "png", "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericApplicationIcon.icns", "--out", png]);
       await openBackground(PREVIEW, [png]);
-      return { was, before: await until(previewImage, 5000) };
+      try {
+        return { was, before: await until(previewImage, 5000) };
+      } catch (e) {
+        await quitIfStarted(PREVIEW, was);
+        throw e;
+      }
     },
     async run(x) {
       const i = axIndex(await x.ax(PREVIEW), /^button Description: zoom in\b/);
@@ -88,8 +99,8 @@ export const TASKS_B = [
       return { ok: !!after, detail: `image ${s.before} -> ${after ?? await previewImage()}` };
     },
     async cleanup(x, s) {
-      await applescript(`tell application id ${asq(PREVIEW)} to close (every window whose name is "bench.png")`);
-      await quitIfStarted(PREVIEW, s.was);
+      try { await applescript(`tell application id ${asq(PREVIEW)} to close (every window whose name is "bench.png")`); }
+      finally { await quitIfStarted(PREVIEW, s.was); }
     },
   },
   {
@@ -114,9 +125,12 @@ export const TASKS_B = [
       return { ok: !!got, detail: got ? `"${s.company}" ${heading(got) ? "heading shown" : "row selected"}` : `"${s.company}" not selected (row value: ${row?.value?.slice(0, 40)})` };
     },
     async cleanup(x, s) {
-      const i = axIndex(await x.ax(STOCKS), /^text .*Business News/);
-      if (i !== null) await x.click(STOCKS, i);
-      await quitIfStarted(STOCKS, s.was);
+      try {
+        const i = axIndex(await x.ax(STOCKS), /^text .*Business News/);
+        if (i !== null) await x.click(STOCKS, i);
+      } finally {
+        await quitIfStarted(STOCKS, s.was);
+      }
     },
   },
   {
@@ -193,9 +207,13 @@ export const TASKS_B = [
       return { ok: !!got, detail: `sticky ${s.from} -> ${got ?? (await stickies()).map((e) => e.pos).join(" ")}` };
     },
     async cleanup(x, s) {
-      if (!s.moved) return;
-      const back = [s.centre[0] + 150, s.centre[1] + 80];
-      await x.drag(FREEFORM, await toPixels(x, FREEFORM, back), await toPixels(x, FREEFORM, s.centre));
+      try {
+        if (!s.moved) return;
+        const back = [s.centre[0] + 150, s.centre[1] + 80];
+        await x.drag(FREEFORM, await toPixels(x, FREEFORM, back), await toPixels(x, FREEFORM, s.centre));
+      } finally {
+        await quitIfStarted(FREEFORM, s.was);
+      }
     },
   },
   {

@@ -1,6 +1,7 @@
 // The command bar's window: a borderless, non-activating panel that can take keyboard input without bringing
 // OpenSkydive to the front, and that the user drags by any empty part of the bar (HUDController owns it).
 import AppKit
+import Carbon.HIToolbox
 
 final class HUDPanel: NSPanel {
     var onCancel: (() -> Void)?
@@ -39,6 +40,16 @@ final class HUDPanel: NSPanel {
             allowsKey = true
             makeKey()
             onUserClick?()
+        }
+        // Plain Esc goes straight to onCancel so a focused TextField's field editor cannot consume it;
+        // IME composition (marked text) still gets Esc first to dismiss its candidates.
+        if event.type == .keyDown,
+           event.keyCode == UInt16(kVK_Escape),
+           event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
+           (firstResponder as? NSTextInputClient)?.hasMarkedText() != true,
+           let onCancel {
+            onCancel()
+            return
         }
         if let event = dragPress.filter(event, in: self) { super.sendEvent(event) }
     }

@@ -286,6 +286,7 @@ public sealed partial class HudWindow : IDisposable
 
     public void Dispose()
     {
+        UnwatchEscape();
         hotkeys.Dispose();
         voiceKey.Dispose();
         runBadge.Dispose();

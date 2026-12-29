@@ -5,16 +5,16 @@
 // (seeded), a request with `after` right behind its line of talk, so a held take and its join are as in real use.
 // Per take: the verdict, its path (local, model, fallback, gate) and its time; at the end the counts per set.
 //   node bench/narration/heldout-run.js --account <account.json> [--mode founder|normal] [--sets a,b] [--port 18944]
-//     [--pause 900] [--no-ahead] [--seed 7] [--out r.jsonl]
+//     [--pause 900] [--no-ahead] [--seed 7] [--out r.jsonl]   (--sets also takes paths of files shaped like heldout.js)
 import { appendFileSync } from "node:fs";
 import { platform } from "node:os";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { startService } from "./service.js";
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const mode = arg("mode", "founder"), port = Number(arg("port", 18944)), out = arg("out"), pause = Number(arg("pause", 900));
 const ahead = !process.argv.includes("--no-ahead"), seed = Number(arg("seed", 7));
-const files = { a: "./heldout.js", b: "./heldout-b.js", c: "./heldout-c.js", d: "./heldout-d.js", e: "./heldout-e.js", f: "./heldout-f.js", g: "./heldout-g.js", h: "./heldout-h.js" };
+const files = { a: "./heldout.js", b: "./heldout-b.js", c: "./heldout-c.js", d: "./heldout-d.js", e: "./heldout-e.js", f: "./heldout-f.js", g: "./heldout-g.js", h: "./heldout-h.js", i: "./heldout-i.js" };
 const emit = (o) => { const s = JSON.stringify(o); console.log(s); if (out) appendFileSync(out, `${s}\n`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -33,13 +33,13 @@ async function take(text, n) {
 
 let n = 0;
 for (const set of (arg("sets", "a,b")).split(",")) {
-  const { SAY, DO } = await import(files[set]);
+  const { SAY, DO } = await import(files[set] ?? pathToFileURL(set).href); // a set name, or a file of takes
   const items = [...SAY, ...DO].map((x) => ({ ...x, k: rand() })).sort((x, y) => x.k - y.k);
   const rows = [];
   for (const it of items) {
     if (it.after) await take(it.after, ++n); // the line of talk just before it, not counted
     const v = await take(it.text, ++n);
-    const row = { type: "take", set, kind: it.kind, verb: !!it.verb, text: it.text, ...v, wrong: v.instruction !== (it.kind === "do") };
+    const row = { type: "take", set, kind: it.kind, verb: !!it.verb, ...(it.tag && { tag: it.tag }), text: it.text, ...v, wrong: v.instruction !== (it.kind === "do") };
     rows.push(row); emit(row);
     await sleep(400);
   }
