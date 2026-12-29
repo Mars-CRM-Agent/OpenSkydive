@@ -130,11 +130,13 @@ A quit drops it too. Helpers without binding (macOS, older Windows helpers) send
 
 Some apps keep every document in a top-level window of one GUI thread (Word), and posted input follows the document
 the thread works in, whatever window it is sent to. Input bound to another of those documents first makes it the
-thread's active window from inside its input queue (`AttachThreadInput` + `SetActiveWindow`, `src/win/active_doc.rs`);
-with the app behind another one the document worked in is its window of that kind nearest the front. When the app was
-behind, the front goes back to the window that had it; when it was in front, the switched document stays there. The op
-replies `document: made "<title>" the window <image> works in`, and is refused (`needs-focus`) only when the switch does
-not take. The app's own next-window key (Word: Ctrl+F6) is never used: posted, Word ignored it every time.
+working one (`src/win/active_doc.rs`), never taking the front: with the app in front, its thread's active window is set
+from inside its input queue (`AttachThreadInput` + `SetActiveWindow`), so the front moves only between the app's own
+windows; with the app behind another one, the document is sent `WM_ACTIVATE` on and off, which Word takes as its working
+document while no window changes the foreground, and the previous one goes right below it in z-order (the document an
+app behind others works in is its window of that kind nearest the front). The op replies `document: made "<title>" the
+window <image> works in`, and is refused (`needs-focus`) only when the switch does not take. The app's own next-window
+key (Word: Ctrl+F6) is never used: posted, Word ignored it every time.
 
 ## Operations
 

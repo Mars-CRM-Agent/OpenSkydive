@@ -12,7 +12,7 @@ use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::Input::KeyboardAndMouse::SetActiveWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
     GetAncestor, GetGUIThreadInfo, GetWindow, GetWindowThreadProcessId, SendMessageTimeoutW, GA_ROOT, GUITHREADINFO,
-    GW_OWNER, SMTO_ABORTIFHUNG, WM_NULL,
+    GW_OWNER, SMTO_ABORTIFHUNG, WM_ACTIVATE, WM_NULL, SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
 };
 
 /// UWP frames of different apps share ApplicationFrameHost's thread and class: never documents of one app.
@@ -77,18 +77,33 @@ pub fn other_active(target: HWND) -> Option<HWND> {
         .find(|&doc| is_sibling_doc(&class, &geom::class_name(doc), doc == target, thread(doc) == tid))
 }
 
-/// Makes `target` the document its app works in: its thread's active window, set from inside the app's input queue.
-/// The app's own next-window key, posted, never did it: Word switched for Ctrl+F6 0 of 6 times in front and 0 of 20
-/// behind another app (Ctrl held 120 ms, until handled, or 1 s); this switched 6 of 6 (Windows test machine,
-/// 2026-12-30). With the app behind another one it also brings the app forward: the caller gives the front back.
-/// True once `target` is the working document.
+/// Makes `target` the document its app works in, with the app in front: its thread's active window, set from inside the
+/// app's input queue. The front stays with the app (it moves to `target`). The app's own next-window key, posted, never
+/// did it: Word switched for Ctrl+F6 0 of 6 times in front and 0 of 20 behind another app (Ctrl held 120 ms, until
+/// handled, or 1 s); this switched 6 of 6 (Windows test machine, 2026-12-30). True once `target` is the working one.
 pub fn switch_to(target: HWND) -> bool {
     switch(target);
     worked_in(target)
 }
 
-/// Waits until `target`'s thread has handled what the switch sent it (activation, and the deactivation when the
-/// front was given back): text posted while Word still handled those was dropped, 2 of 6 times behind another app.
+/// The same with the app behind another one, where SetActiveWindow would bring it forward: `target` is told it was
+/// activated and then deactivated (WM_ACTIVATE), which Word takes as its working document without any window changing
+/// the foreground (sampled every millisecond: never; text bound to it then landed 3 of 3), and `active` goes right
+/// below `target` in z-order, so last_worked agrees. Nothing above the app's windows moves. True once it took.
+pub fn switch_behind(target: HWND, active: HWND) -> bool {
+    for on in [1usize, 0] {
+        let mut r = 0usize;
+        unsafe {
+            let _ = SendMessageTimeoutW(target, WM_ACTIVATE, WPARAM(on), LPARAM(0), SMTO_ABORTIFHUNG, 1000, Some(&mut r));
+        }
+    }
+    unsafe {
+        let _ = SetWindowPos(active, Some(target), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+    worked_in(target)
+}
+
+/// Waits until `target`'s thread has handled what the switch sent it, before any input is posted.
 pub fn settle(target: HWND) {
     for _ in 0..2 {
         let mut r = 0usize;

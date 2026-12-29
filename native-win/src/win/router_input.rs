@@ -48,16 +48,18 @@ impl Router {
         // one first, and the input is refused when that does not take (active_doc.rs).
         let (mut switched, mut took) = (false, false);
         if let Some(active) = super::active_doc::other_active(h) {
-            if !super::active_doc::switch_to(h) {
-                return Err(OpError::NeedsFocus(super::active_doc::refusal(h, active, &app.image)));
-            }
-            switched = true;
-            // The switch brought an app that was behind forward: the front goes back before any input is sent, and the
-            // document stays the one the app works in (its window nearest the front).
-            if focus::snapshot().foreground != before.foreground && geom::owner_pid(geom::hwnd_from(before.foreground as i64)) != app.pid {
+            // Background input never takes the front: with the app in front the switch stays inside it, behind another
+            // app it changes no foreground at all (active_doc.rs). Should the front move anyway, it goes back at once.
+            let in_front = geom::owner_pid(geom::hwnd_from(before.foreground as i64)) == app.pid;
+            let ok = if in_front { super::active_doc::switch_to(h) } else { super::active_doc::switch_behind(h, active) };
+            if !in_front && focus::snapshot().foreground != before.foreground {
                 focus::restore(&before);
                 took = true;
             }
+            if !ok {
+                return Err(OpError::NeedsFocus(super::active_doc::refusal(h, active, &app.image)));
+            }
+            switched = true;
             super::active_doc::settle(h);
             if !super::active_doc::worked_in(h) {
                 return Err(OpError::NeedsFocus(super::active_doc::refusal(h, active, &app.image)));
