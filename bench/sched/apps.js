@@ -9,6 +9,9 @@ const osa = (s) => execFileSync("osascript", ["-e", s], { encoding: "utf8" }).tr
 const ps = (script) => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `[Console]::OutputEncoding=[Text.Encoding]::UTF8;${script}`], { encoding: "utf8" }).trim();
 
 const made = leftovers("Script Editor", "com~apple~ScriptEditor2");
+// Read back by the take's own file (its full path), never a document that only has the same name (../steer-done/host.js).
+let here = null;
+const q = (s) => String(s).replace(/'/g, "''");
 
 // Script Editor keeps the window of a document closed by Apple event: hidden, attached to no document, until the app
 // quits; `close window id` leaves it too (MBP check 2026-12-28). On the MBP on 2026-12-28 a Script Editor open since
@@ -28,6 +31,7 @@ function quitIfStarted() {
 const mac = {
   app: "Script Editor",
   open(dir, name, text) {
+    here = dir;
     markRunning();
     made.mark();
     writeFileSync(`${dir}/${name}.applescript`, text);
@@ -35,7 +39,8 @@ const mac = {
   },
   // Both ask only a running Script Editor: compiling their `tell` would start it (leftovers.js), and a take that
   // starts with closeAll() would then find it running at its first open and never quit it.
-  text(name) { if (!seRunning()) return null; try { return osa(`tell application "Script Editor" to get contents of document "${name}.applescript"`); } catch { return null; } },
+  text(name) { if (!seRunning() || !here) return null; try { return osa(`tell application "Script Editor" to get contents of (first document whose path is "${here}/${name}.applescript")`); } catch { return null; } },
+  strays(name) { if (!seRunning() || !here) return 0; try { return Number(osa(`tell application "Script Editor" to count (every document whose name is "${name}.applescript" and path is not "${here}/${name}.applescript")`)); } catch { return null; } },
   close() { if (seRunning()) try { osa(closeEach("Script Editor", 'name starts with "sched-"')); } catch {} made.close(); quitIfStarted(); },
 };
 
@@ -45,6 +50,7 @@ const COM = "$x=[Runtime.InteropServices.Marshal]::GetActiveObject('Excel.Applic
 const win = {
   app: "Excel",
   open(dir, name, text) {
+    here = dir;
     const mine = ps(`@(Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.StartTime -lt [datetime]'${START}' }).Count`);
     if (mine !== "0") throw new Error("an Excel window that is not this bench's is open: close it first");
     ps(`$x=New-Object -ComObject Excel.Application; $x.Visible=$true; $x.DisplayAlerts=$false; $b=$x.Workbooks.Add(); ` +
@@ -52,8 +58,11 @@ const win = {
   },
   text(name) {
     try {
-      return ps(`${COM} $b=@($x.Workbooks | Where-Object { $_.Name -like '${name}.*' })[0]; if ($b) { ($b.Sheets.Item(1).UsedRange.Value2 | ForEach-Object { $_ }) -join ' | ' }`);
+      return ps(`${COM} $b=@($x.Workbooks | Where-Object { $_.FullName -eq '${q(here)}\\${name}.xlsx' })[0]; if ($b) { ($b.Sheets.Item(1).UsedRange.Value2 | ForEach-Object { $_ }) -join ' | ' }`);
     } catch { return null; }
+  },
+  strays(name) {
+    try { return Number(ps(`${COM} @($x.Workbooks | Where-Object { $_.Name -like '${name}.*' -and $_.FullName -ne '${q(here)}\\${name}.xlsx' }).Count`)); } catch { return null; }
   },
   close() {
     try {

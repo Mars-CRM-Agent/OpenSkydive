@@ -51,6 +51,18 @@ export const SCENARIOS = [
     tasks: [A, B2, { key: "steer-sb", done: () => has(host.text("steer-sb"), "橙子") }], expectRuns: 3,
   },
   {
+    id: "one-doc", // the control for two-docs: one document of the app, which is its working one, so input is never refused
+    setup: (dir) => host.open(dir, "steer-sa", "第一行"),
+    instruction: `在 ${T} 的 steer-sa 文档末尾另起一行写上苹果`,
+    tasks: [A], expectRuns: 1,
+  },
+  {
+    id: "two-docs", // two documents of one app in one sentence: the one behind must be reached and checked
+    setup: docs,
+    instruction: `在 ${T} 的 steer-sa 文档末尾另起一行写上苹果，再在 ${T} 的 steer-sb 文档末尾另起一行写上橙子`,
+    tasks: [A, { key: "steer-sb", done: () => has(host.text("steer-sb"), "橙子") }], expectRuns: 1,
+  },
+  {
     id: "stop-all", // two tasks side by side, then "全部停下": both stop
     setup: docs,
     instruction: `在 ${T} 的 steer-sa 文档末尾另起一行写上：苹果`,

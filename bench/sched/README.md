@@ -29,3 +29,11 @@ its own verdict `ok`, the readback `truth`, `false_fail`, `false_done`, `mixed` 
 document), `first_act` and `end` (ms from the start). `in_order` (same app): every later task acted only after the
 first ended. `stopped_all` (stop-all): every run stopped. `two-apps-seq` runs the two tasks of `two-apps` one after
 the other, for the time to compare.
+`one-doc` and `two-docs` (one instruction, one or two documents of the same app) check that the document behind is
+reached; `texts` keeps both documents as the run left them. `SD_VOICE=1` sends the words as spoken in the bar, so the
+run works in front.
+
+The readback reads the take's own files, by their full path in the take's folder, never a document that only has
+the same name. `strays` counts, per task, the documents of that name open from another folder at the end: a run that
+found and opened another copy (a File Explorer search) makes the take no clean measurement. Each take removes its
+folder, and every earlier one, so an earlier take's copy cannot be found.

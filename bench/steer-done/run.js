@@ -4,9 +4,8 @@
 //   node bench/steer-done/run.js <port> <scenario id> <out.jsonl> [label]
 // A result line: {scenario, label, ok (the run's own verdict), truth (the readback), false_fail, false_done, error_steered,
 // ms, turns, steers, final}. Words, documents and apps are made up (scenarios.js).
-import { appendFileSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { appendFileSync } from "node:fs";
+import { takeDir, dropDir } from "./takedir.js";
 import { DOCS, SCENARIOS, closeDocs } from "./scenarios.js";
 import { host } from "./host.js";
 
@@ -17,7 +16,7 @@ const base = `http://127.0.0.1:${port}`;
 const post = (path, body) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 const WAIT_MS = Number(process.env.SD_WAIT_MS ?? 240000);
 
-const dir = mkdtempSync(join(tmpdir(), "steer-done-"));
+const dir = takeDir("steer-done-");
 closeDocs();
 if (sc.missing) host.sweep(sc.missing);
 sc.setup(dir);
@@ -95,6 +94,8 @@ const line = {
   made_missing: sc.missing ? host.saved(sc.missing).length > 0 : undefined,
   paused, agent: events.find((e) => e.type === "step" && e.agent)?.agent ?? null, front: [frontStart, host.front()],
   doc: DOCS[id] ? String(host.text(DOCS[id]) ?? "").slice(0, 300) : undefined,
+  // Documents of that name open from another folder: a run that opened one makes the take no clean measurement (takedir.js).
+  strays: DOCS[id] ? host.strays?.(DOCS[id]) ?? null : undefined,
   final: String(final?.text ?? "").slice(0, 300), at: new Date().toISOString(),
 };
 appendFileSync(out, `${JSON.stringify(line)}\n`);
@@ -102,4 +103,5 @@ appendFileSync(out.replace(/\.jsonl$/, "") + `-${id}-events.jsonl`, `${JSON.stri
 console.log(`${id} ${label}: ok=${ok} truth=${truth} false_fail=${line.false_fail} false_done=${line.false_done} steered_error=${errorSteered} ${Math.round(line.ms / 1000)} s`);
 closeDocs();
 if (sc.missing) host.sweep(sc.missing);
+dropDir(dir);
 process.exit(0);
