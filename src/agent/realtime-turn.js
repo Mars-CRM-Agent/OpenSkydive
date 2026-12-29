@@ -1,4 +1,4 @@
-// Two repairs to a Mars-Live session's turn, kept out of realtime.js (its size limit).
+// Repairs to a Mars-Live session's turn, kept out of realtime.js (its size limit).
 import { hanPieces } from "./han-spaces.js";
 
 /** The spoken words of a message with the spaces between Chinese pieces joined; a new turn starts afresh. */
@@ -18,4 +18,12 @@ export async function askFresh(brain, args) {
   if (brain.ws) brain.ws.onmessage = brain.ws.onclose = null;
   brain.ws?.close(); brain.ws = null;
   return brain.ask(args);
+}
+
+/**
+ * A steer or Stop ends the generation in flight: the voice is told, as Live tells an interruption, so the next
+ * answer speaks as a new generation instead of going on under one the user already talked over (voicegate.js).
+ */
+export function endGeneration(brain) {
+  brain.onVoice?.({ serverContent: { interrupted: true } });
 }

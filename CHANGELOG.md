@@ -11,6 +11,24 @@ What's new in each OpenSkydive release, newest first. Downloads and checksums ar
 - Signing in from the website no longer fails when you turn a VPN or proxy off (or on) after OpenSkydive started: the app now follows the change on its next try instead of reporting that it could not reach the server. (macOS and Windows)
 - Browser clicks wait for the target to settle, keep fractional coordinates, respect modal dialogs and report disabled controls. Open shadow roots and nested same-origin frames now support element lookup, point annotations and password focus checks. Closing or crashing an attached tab ends its pending commands promptly.
 
+## [v0.1.68](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.68) - 2026-12-29
+
+### Highlights
+
+- **Safer voice payments**: Saying yes to a payment now opens a second confirmation step where you say the amount or click Pay. Changing your order while the payment prompt is open closes the prompt, updates the order, and asks again with the new amount.
+- **Smoother voice interruptions & live responses**: Steering or interrupting a spoken response cleanly ends the previous answer and starts a fresh one without session-closed errors, preserves the end of spoken answers, keeps your language and app names, and avoids exiting when a stop word is followed by a new request.
+- **Exact math & reliable Calculator**: Pure arithmetic questions are answered directly with exact math; Calculator results are verified against the display, with improved operator precedence and Windows startup handling.
+- **Accurate function graphs**: Hand-drawn function graphs are plotted directly from their formulas rather than approximated, handling separated formulas and hand-drawn axes cleanly.
+
+### Improvements & Fixes
+
+- **macOS audio**: Lowered audio ducking for other apps during macOS Realtime voice sessions.
+- **Visible background work**: Typed tasks now unhide or unminimize the apps they work in without stealing focus.
+- **Shortcuts**: Newly created Apple Shortcuts reliably list their actions and run.
+- **Voice intent**: Improved recognition for multi-part requests and requests framed through an audience.
+- **Windows stability**: Fixed a startup crash caused by glass capture starting during layout ticks.
+- **Networking**: Account requests automatically fall back to a direct connection if a configured proxy fails.
+
 ## [v0.1.67](https://github.com/Mars-CRM-Agent/OpenSkydive/releases/tag/v0.1.67) - 2026-12-28
 
 ### What's New
