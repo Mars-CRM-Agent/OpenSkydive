@@ -129,7 +129,7 @@ final class HUDController {
 
     /// A run starts or takes a correction: the bar steps aside for RunBadge (our mark and a talk capsule), in
     /// voice mode too: listening goes on, the capsule shows what is heard, and its stop control stays in reach.
-    /// Summoning the bar again brings the field back, listening (listenOnOpen) and ready for typing.
+    /// Summoning the bar again brings the field back, ready for typing (and listening too with listenOnOpen).
     private func collapse() {
         guard model.consent == nil else { return }
         guard panel.isVisible else { badge.sync(running: true); return }

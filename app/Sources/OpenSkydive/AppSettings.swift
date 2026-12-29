@@ -83,12 +83,23 @@ final class AppSettings: ObservableObject {
         return stored > 0 ? stored : 18790
     }
 
+    /// The bar opened listening by default before, and scripts that restored that default wrote it as true, so a
+    /// true stored then is read once as the old default: the bar opens for typing. A choice made after this stays.
+    static func migrateListenOnOpen(_ d: UserDefaults, domain: String? = Bundle.main.bundleIdentifier) {
+        guard d.integer(forKey: "listenOnOpenDefaults") < 1 else { return }
+        let stored = domain.flatMap { d.persistentDomain(forName: $0)?["listenOnOpen"] }
+        if (stored as? Bool) == true { d.removeObject(forKey: "listenOnOpen") }
+        d.set(1, forKey: "listenOnOpenDefaults")
+    }
+
     private init() {
         launcherHotkey = Self.load("launcherHotkey") ?? Self.defaultLauncher
         stopHotkey = Self.load("stopHotkey") ?? Self.defaultStop
         voiceKey = d.string(forKey: "voiceKey") ?? VoiceKey.standard.rawValue
-        // On unless the user turned it off: the bar opens listening, with the field ready for typing too.
-        listenOnOpen = d.object(forKey: "listenOnOpen") as? Bool ?? true
+        // Off unless the user turned it on: the bar opens ready for typing and the voice key starts listening.
+        // bool(forKey:) also reads a launch argument (`-listenOnOpen YES`), which arrives as a string.
+        Self.migrateListenOnOpen(d)
+        listenOnOpen = d.object(forKey: "listenOnOpen") != nil && d.bool(forKey: "listenOnOpen")
         iconClick = IconClick(rawValue: d.string(forKey: "iconClick") ?? "")
         speechLanguage = d.string(forKey: "speechLanguage") ?? SpeechLanguage.automatic
         speechEngine = d.string(forKey: "speechEngine") ?? "apple"
