@@ -10,7 +10,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { leftovers, closeEach } from "./leftovers.js";
 
-const osa = (...lines) => execFileSync("osascript", lines.flatMap((l) => ["-e", l]), { encoding: "utf8" }).trim();
+// stderr captured: a document that is not open is an expected miss, not a line for the take's log.
+const osa = (...lines) => execFileSync("osascript", lines.flatMap((l) => ["-e", l]), { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 // UTF-8 out: the console code page (GBK on a Chinese Windows) would garble Chinese document text.
 const ps = (script) => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `[Console]::OutputEncoding=[Text.Encoding]::UTF8;${script}`], { encoding: "utf8" }).trim();
 const put = (path, text) => execFileSync(process.execPath, ["-e", "require('fs').writeFileSync(process.argv[1], process.argv[2])", path, text]);

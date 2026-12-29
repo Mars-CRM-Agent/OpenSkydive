@@ -61,13 +61,18 @@ pub fn other_active(target: HWND) -> Option<HWND> {
         .find(|&doc| is_sibling_doc(&class, &geom::class_name(doc), doc == target, thread(doc) == tid))
 }
 
-/// The refusal sent back for input to `target` while `active` is the app's working document.
+/// The refusal sent back for input to `target` while `active` is the app's working document. It names
+/// the way on: a run that had picked the document behind kept trying it, every step refused, and
+/// ended with neither document written, though the working one took input all along (two Word
+/// documents, Windows test machine, 2026-12-29). The app's own next-window key moves its working
+/// document without bringing the app forward (Word: Ctrl+F6, seen in background runs).
 pub fn refusal(target: HWND, active: HWND, image: &str) -> String {
+    let (want, now) = (geom::title(target), geom::title(active));
     format!(
-        "\"{}\" is not the document {image} is working in (\"{}\" is): keys, text and clicks for it would land in that one. \
-         Making it the working document means bringing it to the front, which this task does not do; nothing was sent.",
-        geom::title(target),
-        geom::title(active)
+        "\"{want}\" is not the document {image} is working in (\"{now}\" is): keys, text and clicks for it would land in that one, \
+         so nothing was sent. Input works in \"{now}\": click its row in observe's list of windows to work there. To work in \
+         \"{want}\", first make it the app's working document with the app's own key for its next window (Ctrl+F6 in Word), \
+         sent while \"{now}\" is the window you work in, then click the row of \"{want}\"."
     )
 }
 
