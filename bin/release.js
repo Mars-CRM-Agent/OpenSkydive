@@ -4,7 +4,7 @@
 //   node bin/release.js prepare [--notes-only] [--no-windows]
 //                                              notarized candidate of origin/main from a fresh clone (no push),
 //                                              plus its Windows installer built on OPENSKYDIVE_WIN_HOST
-//   node bin/release.js publish --version X --yes [--unsigned-windows] [--skip-oss]
+//   node bin/release.js publish --version X --yes [--skip-oss]
 //                                              version commit, wait for its Windows tests (up to 40 min), then tag vX,
 //                                              GitHub release and OSS CDN mirror; nothing is tagged unless they passed
 //   node bin/release.js sync-cdn --version X   upload an already-published GitHub release's assets to OSS
@@ -31,7 +31,7 @@ try {
   } else if (command === "publish") {
     const version = value("--version");
     if (!version || !flag("--yes")) throw new Error("publish needs --version <x.y.z> and --yes (a person confirmed this release)");
-    print(await publish(repo, version, { unsignedWindows: flag("--unsigned-windows"), skipOss: flag("--skip-oss") }));
+    print(await publish(repo, version, { skipOss: flag("--skip-oss") }));
   } else if (command === "sync-cdn") {
     const version = value("--version");
     if (!version) throw new Error("sync-cdn needs --version <x.y.z>");
@@ -45,7 +45,7 @@ try {
   } else if (command === "discard") {
     print(discard());
   } else {
-    console.error("usage: node bin/release.js status [--json] | prepare [--notes-only] [--no-windows] | publish --version X --yes [--unsigned-windows] [--skip-oss] | sync-cdn --version X | windows --version X [--ref <rev>] [--out <dir>] | discard");
+    console.error("usage: node bin/release.js status [--json] | prepare [--notes-only] [--no-windows] | publish --version X --yes [--skip-oss] | sync-cdn --version X | windows --version X [--ref <rev>] [--out <dir>] | discard");
     process.exit(2);
   }
 } catch (error) {

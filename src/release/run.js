@@ -5,12 +5,12 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { addEntry } from "./changelog.js";
 import { loadOssConfig, uploadReleaseToOss } from "./oss.js";
 import { bumpVersion, draftNotes, nextVersion, shipped } from "./plan.js";
 import { pruneReleases } from "./prune.js";
-import { buildWindows } from "./windows.js";
+import { buildWindows, windowsAssets } from "./windows.js";
 import { requireWindowsBuild } from "./windows-ci.js";
 
 export const REPO = "Mars-CRM-Agent/OpenSkydive";
@@ -177,7 +177,7 @@ export async function prepare(repo, { notesOnly = false, windows = true } = {}) 
  * (windows-ci.js; no flag skips it), tag, GitHub release, and OSS CDN upload (when configured). After a stop at the
  * gate the version commit stays on main and publish can be run again for the same candidate.
  */
-export async function publish(repo, version, { unsignedWindows = false, skipOss = false } = {}, { gate = requireWindowsBuild, gh = (args) => sh("gh", args) } = {}) {
+export async function publish(repo, version, { skipOss = false } = {}, { gate = requireWindowsBuild, gh = (args) => sh("gh", args) } = {}) {
   assertNoReleaseHold("before publish");
   const c = readCandidate();
   if (!c || c.state !== "ready") throw new Error("no ready candidate (node bin/release.js prepare)");
@@ -187,7 +187,7 @@ export async function publish(repo, version, { unsignedWindows = false, skipOss 
   if (head !== c.base && head !== c.commit) throw new Error(`origin/main moved from ${c.base.slice(0, 7)} to ${head.slice(0, 7)}; prepare again`);
   if (createHash("sha256").update(readFileSync(c.zip)).digest("hex") !== c.sha256) throw new Error("the candidate zip changed since prepare");
   if (!c.dmg || createHash("sha256").update(readFileSync(c.dmg)).digest("hex") !== c.dmg_sha256) throw new Error("the candidate disk image is missing or changed since prepare");
-  const winAssets = windowsAssets(c, { unsignedWindows });
+  const winAssets = windowsAssets(c);
   // OpenSkydive.dmg is the same image under a fixed name, so releases/latest/download/OpenSkydive.dmg (the fallback
   // download) always names the newest release.
   const stable = join(STATE, version, "OpenSkydive.dmg");
@@ -286,20 +286,6 @@ export async function syncCdn(version) {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}
-
-/**
- * The Windows installer twice: OpenSkydive-Setup-X.Y.Z.exe and OpenSkydive-Setup.exe (the fixed name the home
- * page links). Refuses a changed installer, and an unsigned one unless the person publishing says so.
- */
-export function windowsAssets(c, { unsignedWindows = false } = {}) {
-  if (!c.windows) return [];
-  const w = c.windows;
-  if (createHash("sha256").update(readFileSync(w.setup)).digest("hex") !== w.setup_sha256) throw new Error("the candidate Windows installer changed since prepare");
-  if (!w.signed && !unsignedWindows) throw new Error("the Windows installer is not signed (docs/releasing.md, Windows signing); sign it, or pass --unsigned-windows once the founder accepts an unsigned installer");
-  const stable = join(dirname(w.setup), "OpenSkydive-Setup.exe");
-  copyFileSync(w.setup, stable);
-  return [w.setup, stable];
 }
 
 export function discard() {

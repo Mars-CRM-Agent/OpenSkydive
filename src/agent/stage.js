@@ -82,7 +82,14 @@ export class Stage {
 }
 
 /** The gate an AgentRun calls before each tool (loop.js exec): any other gate first, so that a refused step (an app the
- *  user did not name, aim.js) brings nothing to the front; then the stage. */
-export function stagedGate(stage, gate = null) {
-  return async (name, args, signal) => { const no = gate ? await gate(name, args, signal) : null; if (!no) await stage.before(name, args); return no; };
+ *  user did not name, aim.js) brings nothing to the front; then the stage. `behind(name, args)` true: the step reads an
+ *  app in the background and raises nothing (a look at another app than the one named, aim-rules.js readBehind). */
+export function stagedGate(stage, gate = null, behind = null) {
+  return async (name, args, signal) => {
+    const no = gate ? await gate(name, args, signal) : null;
+    if (no) return no;
+    if (behind && await behind(name, args)) stage.log?.(`stage: ${name} ${args?.app} is read in the background; the user named another app`);
+    else await stage.before(name, args);
+    return null;
+  };
 }

@@ -5,7 +5,7 @@
 // is open (withContext), and the intent check passes a take whose lead is the action already taken, with no
 // model call. A take that changes its mind ("打开相册，不对，打开备忘录", or a later partial that no longer opens
 // that app) undoes the action: an app this opened is quit again, one that was already running is left alone,
-// and the new target is opened instead. A take discarded or left out undoes it too.
+// and the new target is opened instead. A take discarded, or left out by the intent check, undoes it too.
 // Safety (founder 2026-12-23, after "打开 temu 后台" opened a terminal from the partial "打开terminal"):
 //   - a lead acts only once it has held for STABLE_MS: a partial that a newer one corrects within that time
 //     (term -> terminal -> temu) opens nothing;
@@ -160,6 +160,15 @@ export class EarlyActions {
         action.seen = await x?.ax?.(action.app).catch(() => null);
       }, { reset: false, app: action.app, label: `OpenSkydive early open_app ${action.app}` });
       action.openedAt = this.now();
+      // Notepad and Paint change their window text by themselves for a few seconds after launch, and a take left out is
+      // judged 5-6 s after its lead opened the app (Windows test PC, 2026-12-29: every one kept as "touched"). Within
+      // freshMs the window counts as untouched anyway, so the text read when it is up is what an untouched one shows. Only
+      // a text read at open is replaced: with none (a Mac app not up yet) a window counts as untouched, and a later read
+      // there could differ by itself (test Mac, 2026-12-29: Calculator and Notes kept after a second read).
+      const settle = this.timers.setTimeout(() => {
+        if ([...this.takes.values()].includes(action)) x?.ax?.(action.app).then((t) => { if (typeof t === "string" && typeof action.seen === "string") action.seen = t; }, () => {});
+      }, this.freshMs);
+      settle?.unref?.();
       this.rt.log?.(`voice early: opened ${action.app}${action.launched ? "" : " (already running)"} in ${this.now() - t0} ms from "${action.text.slice(0, 40)}"`);
     } catch (e) {
       action.failed = true;
@@ -190,6 +199,12 @@ export class EarlyActions {
       await this.rt.run(() => this.rt.engine.plan({ app: a.app, steps: [{ quit: true }], state: "none" }), { reset: false, app: a.app, label: `OpenSkydive early undo ${a.app}` });
       this.rt.log?.(`voice early: quit ${a.app} again (${why})`);
     } catch (e) { this.rt.log?.(`voice early: undo ${a.app} failed: ${e.message}`); }
+  }
+
+  /** The judge left out the take that `action` (from matching) was taken for ("打开计算器，是我小时候最喜欢做的事"
+   *  opened Calculator from its partial): the action is taken back as a dropped take's is. */
+  async release(action, why) {
+    for (const [key, a] of this.takes) if (a === action) return this.undo(key, why);
   }
 
   /** The recent action whose app the words `text` still open, or null; `claim` marks it used by a run. */

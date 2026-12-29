@@ -98,7 +98,7 @@ public sealed partial class HudModel : IDisposable
         _ = FollowConsentsAsync(cts.Token);
     }
 
-    /// <summary><paramref name="voice"/>: the words came by voice (voice mode or push-to-talk); the service then shows the task's steps in front (src/agent/stage.js).</summary>
+    /// <summary><paramref name="voice"/>: the words came by voice (voice mode or push-to-talk); the service then shows the task's steps in front (src/agent/stage.js) and may take one picture of the main screen for it (docs/screen-context.md). Typed text never says so.</summary>
     public void Submit(string? said = null, Dictionary<string, object?>? point = null, bool voice = false)
     {
         var instruction = (said ?? Text).Trim();

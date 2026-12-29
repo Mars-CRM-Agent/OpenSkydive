@@ -59,6 +59,7 @@ export class VoiceOut {
     this.gens = new Map(); // run id -> {gen, open: the generation has spoken, line: its echo entry}
     this.voiced = []; // [{at, text}]: what the apps were given to say lately
     this.sent = []; // [{at, ev}]: voice events of the last RECENT_MS, for an app that connects only now
+    this.dropped = new Set(); // runs a newer run replaced (drop): nothing more of them is cast
   }
 
   /** Every message of a realtime brain. */
@@ -69,6 +70,7 @@ export class VoiceOut {
 
   /** A message in the Live shape for a known run (a live brain's, `live`, or a Gemini TTS line from tts.js). */
   hearRun(run, v, { live = false } = {}) {
+    if (this.dropped.has(run)) return;
     const said = voiceOf(v);
     let g = this.gens.get(run);
     if (!g) {
@@ -122,7 +124,7 @@ export class VoiceOut {
   /** Audio spoken for a live generation that came without it (tts.js), cast under that generation's number. */
   fill(run, gen, data, rate = 24000) {
     const g = this.gens.get(run);
-    if (g?.flushed.has(gen)) return false;
+    if (g?.flushed.has(gen) || this.dropped.has(run)) return false;
     if (g) {
       if (g.filling === gen) g.filled = true;
       this.plays(g, g.last, data, rate);
@@ -132,7 +134,22 @@ export class VoiceOut {
   }
 
   /** True when a generation was interrupted or cancelled before its fill-in finished. */
-  isFlushed(run, gen) { return !!this.gens.get(run)?.flushed.has(gen); }
+  isFlushed(run, gen) { return this.dropped.has(run) || !!this.gens.get(run)?.flushed.has(gen); }
+
+  // A newer run started (tts.js supersede): the apps stop this run's voice and drop what they hold of it. An app
+  // stops only for the generation it is playing, and a line's audio arrives faster than it plays, so the last few
+  // generations are all flushed.
+  drop(run) {
+    this.dropped.add(run);
+    if (this.dropped.size > 50) this.dropped.delete(this.dropped.values().next().value);
+    const g = this.gens.get(run);
+    if (!g) return;
+    for (let gen = Math.max(1, g.gen - 3); gen <= g.gen; gen++) {
+      g.flushed.add(gen);
+      this.cast({ type: "voice", run_id: run, gen, flush: "cancelled" });
+    }
+    g.filling = null; g.filled = false;
+  }
 
   // An echo line counts from when its audio stops playing, not from when its words arrived: the words come first
   // and the audio faster than it plays, so each chunk adds its length to the generation's end (g.ends). A spoken
@@ -188,6 +205,9 @@ export class VoiceOut {
     const since = this.now() - ms;
     return this.voiced.filter((v) => v.at >= since && v.text.trim()).map((v) => v.text.trim());
   }
+
+  /** The same lines with the time each ends ({at, text}; echo-late.js). */
+  linesLately(ms = 15_000) { const since = this.now() - ms; return this.voiced.filter((v) => v.at >= since && v.text.trim()).map((v) => ({ at: v.at, text: v.text })); }
 }
 
 const bare = (s) => String(s ?? "").toLowerCase().replace(/[\p{P}\p{S}\s]+/gu, "");
@@ -201,7 +221,14 @@ export function repeats(before, now) {
 // 2026-12-24 it says the result once and nothing while it starts or works (founder: "不停地说『好的好的』").
 // Since 2026-12-25 it says the result in as few words as it needs, no
 // acknowledgement, pleasantry or closing offer, nothing claimed that no tool did. voicegate.js holds the voice to it.
-export const VOICE_NOTE = "Your voice: everything you say is played aloud to the user. Speak in the language of the user's request. " +
+// Since 2026-12-27 (Windows retest of v0.1.61): its own language over an English tool note ("My voice is now different."
+// for 把你的声音换成男声), apps by their shown name, not "calculatorapp.exe", and an answer the user cut off is not said
+// again. An exception that had a result cut off before it was said come back with the next one ("196" never said in
+// five instructions in a row) was dropped on 2026-12-28: on the Mac before/after of #343 it made the model re-say cut
+// descriptions and earlier results and report a clear before it ran, while main had none of these.
+export const VOICE_NOTE = "Your voice: everything you say is played aloud to the user. Speak in the language of the user's request, " +
+  "also when a tool result or note is written in English. Name an app as the user named it, or by the name its window shows " +
+  "in the user's language (\"计算器\"), never by a process or file name (\"calculatorapp.exe\") or an English name in a Chinese answer. " +
   "Say nothing as you start or while you work, and say nothing in a reply that calls a tool: the screen shows what you are doing. " +
   "When the task is done, say its result once, as briefly as it allows: a result the user can see on the screen in a few words " +
   "(\"已标出三处。\", \"备忘录已打开。\"); for a question or an analysis only the conclusion; when it failed, one sentence on what was not done " +
@@ -209,7 +236,8 @@ export const VOICE_NOTE = "Your voice: everything you say is played aloud to the
   "pleasantries. Never end with an offer or a question back such as \"还需要我做什么吗？\", \"您还有其他吩咐吗？\" or \"请告诉我接下来做什么\". " +
   "Say a thing is done only when a tool call in this task did it and succeeded; otherwise do it first, or say it is not done. " +
   "After a follow-up instruction say only its new result, without the earlier ones again and still in the user's language " +
-  "(\"结果是37。\", not \"5乘以5是25，再加上12是37。\"). " +
+  "(\"结果是37。\", not \"5乘以5是25，再加上12是37。\"); an answer the user cut off while you " +
+  "were saying it is not said again. " +
   "If you are asked to check again or continue after your answer and nothing changed, give the same short answer. Speak earlier " +
   "only to ask the user something you need to decide the task, or to tell them what they must do themselves. When the user " +
   "greets you or asks you something, answer it normally and briefly. Never read out long text, code, links or lists. " +

@@ -1,4 +1,4 @@
-//! Brief-focus input for non-high-risk Electron and Chromium apps on Windows
+//! Brief-focus input on Windows for non-high-risk Electron and Chromium apps, and XAML clicks MSAA cannot do
 //! (docs/windows-executor.md, docs/windows-input-spike.md).
 //! Mirrors the macOS ElectronFocus exception: briefly focus the target window, send real input,
 //! restore cursor and previous foreground/focus, and reply `focusTaken: true`, `focusMs`, and
@@ -88,7 +88,7 @@ fn run_brief<F: FnOnce() -> Result<(), String>>(win: &Win, f: F) -> Reply {
         if !focus_window(top) {
             let _ = unsafe { SetCursorPos(before.cursor.0, before.cursor.1) };
             let _ = focus::restore(&before);
-            return Err("needs-focus: could not briefly focus Chromium/Electron window".into());
+            return Err("needs-focus: could not briefly focus the window".into());
         }
         // Let Chromium's renderer process register window activation before input lands.
         sleep(Duration::from_millis(60));

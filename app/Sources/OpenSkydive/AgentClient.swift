@@ -78,10 +78,13 @@ struct AgentClient {
     /// `spoken`: what spoken feedback said lately, so its echo is left out; `commandsOnly`: only the voice-command
     /// check, no model. `feedback`: the take was "别说话了" (false) or "打开语音反馈" (true). `exit`: the take was "退出" /
     /// "stop" ("voice": end voice and collapse the bar) or "quit OpenSkydive" ("app").
-    func intent(_ text: String, rewrite: Bool = false, vocabulary: [String] = [], spoken: [String] = [], commandsOnly: Bool = false, ptt: Bool = false, probe: Bool = false,
+    func intent(_ text: String, rewrite: Bool = false, vocabulary: [String] = [], spoken: [String] = [], quietMs: Int? = nil, commandsOnly: Bool = false, ptt: Bool = false, probe: Bool = false,
                 timeout: TimeInterval = 10) async -> (instruction: Bool, reason: String, text: String?, feedback: Bool?, exit: String?, onlyEcho: Bool)? {
         var body: [String: Any] = ["text": text, "rewrite": rewrite, "vocabulary": vocabulary]
         if !spoken.isEmpty { body["spoken"] = spoken }
+        // How long the voice was silent when the take began; sent even when the app no longer keeps the line (5 s): the
+        // service checks its own lines of the last 10 s, and Mars Voice sends a take some seconds after the pause.
+        if let quietMs { body["voice_quiet_ms"] = quietMs }
         if commandsOnly { body["commands_only"] = true }
         if probe { body["probe"] = true } // mid-take text: only the exit word list, no side effects
         if ptt { body["ptt"] = true } // push-to-talk: the service skips the rewrite when nothing may be misheard

@@ -179,7 +179,7 @@ sealed class LiquidLayer
             target.Paused = false;
             RestoreLook();
         }
-        DesktopFeed.Reconcile();
+        DesktopFeed.RequestReconcile();
     }
 
     /// <summary>Tears down the opaque desktop-copy layer and restores the transparent DWM frame and blur backdrop.</summary>
@@ -221,7 +221,7 @@ sealed class LiquidLayer
     public void SetShapes(IReadOnlyList<(Rect Rect, float Radius)> shapes, double rasterScale)
     {
         ScaleFeed(rasterScale);
-        if (target.Frames == 0) DesktopFeed.Reconcile(); // a window that just showed starts its backdrop at once
+        if (target.Frames == 0) DesktopFeed.RequestReconcile(); // defer past XAML's LayoutUpdated/Rendering tick
         lastShapes = shapes;
         lastScale = rasterScale;
         var reach = (int)Math.Round(Reach * Math.Max(rasterScale, 0.5));

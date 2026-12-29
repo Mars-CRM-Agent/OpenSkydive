@@ -27,5 +27,5 @@ export function stageDeps(rt, { os = platform.name } = {}) {
 export function stageRun(run, deps) {
   if (typeof run.gate === "undefined") return;
   run.stage = new Stage(deps?.front ? deps : stageDeps(deps));
-  run.gate = stagedGate(run.stage, run.gate);
+  run.gate = stagedGate(run.stage, run.gate, (name, args) => run.behind?.(name, args));
 }

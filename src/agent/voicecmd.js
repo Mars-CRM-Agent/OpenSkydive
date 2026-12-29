@@ -71,8 +71,9 @@ const FILLER = /^(?:好|好的|嗯|啊|哦|噢|对|ok|okay|yes|yeah)$/;
 // writes its voice with other characters of the same sound ("已打开备忘录" heard as "已打开被忘录"; in real use several
 // runs started from the computer's own words this way).
 export const ECHO_SHARE = 0.75;
-// A clause worded as a request ("把计算器切到前台") is the user's unless the computer said exactly those words.
-const ASKS = /^(?:你|您)?(?:把|帮我|幫我|请|請|给我|給我|再|打开|打開|关闭|關閉|关掉|關掉|切到|切换|切換|换成|換成|open|close|please|switch)/i;
+// A clause worded as a request ("把计算器切到前台", "翻译成日文") is the user's unless the computer said exactly those words.
+// Confirmation, payment, send and delete verbs are intentionally excluded so echo fragments of those prompts stay strictly filtered.
+const ASKS = /^(?:你|您)?(?:把|帮我|幫我|请|請|给我|給我|再|打开|打開|关闭|關閉|关掉|關掉|切到|切换|切換|换成|換成|改成|改为|改為|调到|調到|调成|調成|翻译|翻譯|搜索|搜一下|查一下|open|close|please|switch|translate|search)/i;
 const exact = (u, line) => ` ${line.join(" ")} `.includes(` ${u.join(" ")} `);
 const echoed = (u, line) => (u.length >= 4 && !ASKS.test(u.join("")) ? lcs(u, line) / u.length >= ECHO_SHARE : exact(u, line));
 const flat = (text) => units(text).join(" ");

@@ -112,6 +112,12 @@ public static class AccountClient
         return await StrCall("url", "POST", "account/checkout", body);
     }
 
+    /// <summary>One purchase-funnel event (PurchaseFunnel); the service answers {ok} whatever it keeps.</summary>
+    public static async Task Funnel(string name, JsonObject props)
+    {
+        using var _ = await Call("POST", "account/funnel", new JsonObject { ["name"] = name, ["props"] = props });
+    }
+
     public static async Task<AccountPlansResult> Plans()
     {
         var list = new List<AccountPlan>();

@@ -19,7 +19,7 @@ import { platform } from "./platform/index.js";
 import { mcpLine } from "./mcplog.js";
 import { modelStatus, noteClient, isLocal } from "./status.js";
 import { Account } from "./account/index.js";
-import { applyProxy } from "./net/proxy.js";
+import { applyProxy, rerouteProxy } from "./net/proxy.js";
 import { UsageLog } from "./telemetry/usage.js";
 import { deviceInfo } from "./telemetry/device.js";
 import { startTraces, startLifecycle } from "./telemetry/wire.js";
@@ -39,6 +39,7 @@ import { consentKey, consentRoute } from "./consent/index.js";
 import { setShortcutPort } from "./agent/shortcuts.js";
 import { serviceHost, degradedReasons } from "./host.js";
 import { helperStatus } from "./executor/native/launch-status.js";
+import { startLoopProbe } from "./loop-probe.js";
 
 const GENERIC_UA = /^(node|undici|curl|python|axios|got|fetch|mozilla)/i;
 const SELF_CLIENT = /^openskydive$/i;
@@ -92,10 +93,12 @@ export function authorizeHttp(req, res, url, { masterToken = null, store = null 
 
 export function serve({ port = 18790, host = "127.0.0.1", token = process.env.OPENSKYDIVE_TOKEN, tokensFile = defaultTokensPath() } = {}) {
   const rt = new Runtime(undefined, { desk: "front" }); // foreground requests hold the host-wide desk (desk.js)
+  startLoopProbe((m) => rt.log(m)); // only with OPENSKYDIVE_VOICE_TRACE=1 (loop-probe.js)
   // The browser's route for our own HTTPS calls: a system proxy the browser follows (src/net/proxy.js).
   const proxied = applyProxy().then((line) => rt.log(line));
   // The optional account (docs/account.md) before the runs, so its hosted model is a provider.
   rt.account = new Account({ cfg: rt.cfg, port, log: rt.log });
+  rt.account.api.reroute = () => proxied.then(() => rerouteProxy()).then((r) => { if (r.changed) rt.log(`${r.line} (read again: a call did not reach the server)`); });
   // No local vision model (a fresh install): ground clicks on the account's hosted model instead.
   if (rt.engine?.vision) rt.engine.vision.fallback = () => (isLocal(rt.cfg.provider) ? rt.account.hostedVision() : null);
   rt.cloud = new Cloud(rt.account, { logDir: rt.cfg.logDir, version: VERSION, doctor: () => doctorLines(rt.cfg.executor) });

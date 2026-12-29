@@ -69,7 +69,7 @@ sealed partial class MagnifierSource : IDisposable
     (int X, int Y, int W, int H) placed;
     long lastFollowMs;
     int lastExcludedVersion = -1, blankFrames;
-    bool disposed, resumingFromMove;
+    bool active, disposed, resumingFromMove;
     readonly FeedPacing pacing = new();
     readonly FeedHeartbeat heartbeat;
     readonly ResumeGate gate;
@@ -140,9 +140,12 @@ sealed partial class MagnifierSource : IDisposable
             });
             return;
         }
-        if (disposed || active == tick.IsRunning) return;
+        if (disposed || active == this.active) return;
         if (active)
         {
+            // Mark active before StartCapture: CreateForWindow pumps messages on the STA thread, so a queued
+            // reconcile can run before StartCapture returns and must not start a second capture session.
+            this.active = true;
             try
             {
                 target.Frames = 0;
@@ -155,18 +158,21 @@ sealed partial class MagnifierSource : IDisposable
                 heartbeat.Shown();
                 if (afterMove) gate.Arm();
                 Follow();
-                if (disposed) return;
+                if (disposed || !this.active) return;
                 StartCapture();
+                if (disposed || !this.active) { StopCapture(); return; }
                 tick.Start();
                 StartFrameWatchdog();
             }
             catch (Exception ex)
             {
+                this.active = false;
                 Fail($"capture start failed: {ex.Message}");
             }
         }
         else
         {
+            this.active = false;
             tick.Stop();
             StopFrameWatchdog();
             ShowWindow(host, 0);
@@ -252,19 +258,22 @@ sealed partial class MagnifierSource : IDisposable
             Marshal.Release(itemPtr);
         }
         var item = captureItem;
-        pool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
-        session = pool.CreateCaptureSession(item);
-        session.IsCursorCaptureEnabled = false;
-        session.IsBorderRequired = false;
-        pool.FrameArrived += (sender, _) => Draw(sender);
-        session.StartCapture();
+        var newPool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
+        var newSession = newPool.CreateCaptureSession(item);
+        newSession.IsCursorCaptureEnabled = false;
+        newSession.IsBorderRequired = false;
+        newPool.FrameArrived += (sender, _) => Draw(sender);
+        lock (captureGate) { pool = newPool; session = newSession; }
+        newSession.StartCapture();
         LiquidGlass.Trace($"magnifier capture started {item.Size.Width}x{item.Size.Height}");
     }
 
     void StopCapture()
     {
-        session?.Dispose(); session = null;
-        pool?.Dispose(); pool = null;
+        GraphicsCaptureSession? s; Direct3D11CaptureFramePool? p;
+        lock (captureGate) { (s, p) = (session, pool); session = null; pool = null; } // never inside a frame's Recreate (MagnifierSource.Draw.cs)
+        s?.Dispose();
+        p?.Dispose();
     }
 
     public void Dispose()
@@ -273,6 +282,7 @@ sealed partial class MagnifierSource : IDisposable
         if (!queue.HasThreadAccess) { queue.TryEnqueue(Dispose); return; }
         if (disposed) return;
         disposed = true;
+        active = false;
         tick.Stop();
         StopFrameWatchdog();
         StopCapture();

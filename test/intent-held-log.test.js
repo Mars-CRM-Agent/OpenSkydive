@@ -25,7 +25,7 @@ test("the intent log names the age of a held take shown with the next one", asyn
   ]);
   await runs.intent("本周股市小幅上涨，科技板块表现较好。");
   await runs.intent("专家提醒，冬季是流感高发期。");
-  await runs.intent("打开计算器");
+  await runs.intent("我想把这个月的开销算一算"); // not a whole request worded for the quick path (intent-local.js)
   const intent = lines.filter((l) => /agent intent/.test(l));
   assert.doesNotMatch(intent[0], /held take/);
   assert.match(intent[1], /\(after a held take \d+ms old\)/);
@@ -37,12 +37,23 @@ test("the intent log names the age of a held take shown with the next one", asyn
 test("a news take shown before an instruction the model does not join leaves the instruction as said", async () => {
   const { runs, brain } = manager([
     '{"instruction": false, "reason": "news"}',
-    '{"instruction": true, "reason": "new task", "joins": false, "text": "打开备忘录。"}',
+    '{"instruction": true, "reason": "new task", "joins": false, "text": "我想看看备忘录。"}',
   ]);
   await runs.intent("据气象台预报，明天全市有小到中雨。");
-  const v = await runs.intent("打开备忘录", { rewrite: true });
+  const v = await runs.intent("我想看看备忘录", { rewrite: true }); // the model judges it, with the held take shown
   assert.equal(v.instruction, true);
   assert.equal(v.joined, undefined);
-  assert.equal(v.text, "打开备忘录。");
+  assert.equal(v.text, "我想看看备忘录。");
   assert.match(brain.requests[1].messages[1].content, /moment before.*气象台/);
+});
+
+test("a whole request after a held take starts at once and lets the held take go (intent-local.js quickVerdict)", async () => {
+  const { runs, brain, lines } = manager(['{"instruction": false, "reason": "news"}']);
+  await runs.intent("据气象台预报，明天全市有小到中雨。");
+  const v = await runs.intent("打开备忘录");
+  assert.equal(v.instruction, true);
+  assert.equal(v.by, "local");
+  assert.equal(brain.requests.length, 1);
+  assert.equal(runs.heldTake.pending(), false);
+  assert.match(lines.at(-1), /by local/);
 });

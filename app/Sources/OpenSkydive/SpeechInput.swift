@@ -38,6 +38,7 @@ final class SpeechInput {
     /// Seconds of quiet after a finished sentence that deliver the joined segments (VoicePause).
     private var basePause = VoicePause.standard
     var sound = SoundGate()
+    private(set) var wordsOnset = Date.distantPast // when the latest new words' sound began (echo-reply timing)
     private var silentWatch = SilentSpeechWatch()
     var exitHold = ExitHold() // SpeechInput+ExitHold.swift
     private var segment = ""
@@ -49,6 +50,7 @@ final class SpeechInput {
     private var lastActivity = Date()
     /// When the microphone last delivered a buffer (nil: no microphone, e.g. a scripted take).
     private var lastAudio: Date?
+    var startedAt: Date? // start() until the first microphone buffer is logged (listening start latency)
     private var feed: FeedSwitch? // a scripted recording playing into this take
     private var generation = 0
     private var silenceTimer: Timer?
@@ -74,14 +76,14 @@ final class SpeechInput {
         joinsSegments = false
         endpointed = false
         basePause = continuous ? VoicePause.clamp(pause) : 1.6 // a single take (push-to-talk, onboarding) keeps 1.6 s
-        sound = SoundGate()
+        sound = SoundGate(); wordsOnset = .distantPast
         exitHold.reset()
         silentWatch.reset(enabled: false)
         keepsOpen = false
         segment = ""; serverEnded = nil
         cutSent = false
         lastChange = Date(); lastActivity = Date()
-        lastAudio = nil
+        lastAudio = nil; startedAt = Date()
         generation += 1
         let take = generation
         // Recognizer callbacks come from background queues; each hops to the main actor for this take only.
@@ -125,7 +127,8 @@ final class SpeechInput {
             case .mars(let port, let locale):
                 recognizer = LocalASR(model: MarsVoice.engine, port: port, label: String(ui: "Mars Voice"),
                                       query: ["locale": locale.identifier(.bcp47), "phrases": vocabulary.joined(separator: ","),
-                                              "fallback": AppSettings.shared.voiceFallback ? "auto" : "off"],
+                                              "fallback": AppSettings.shared.voiceFallback ? "auto" : "off",
+                                              "prefer": AppSettings.shared.voiceFallback && AppSettings.shared.voiceLocalFirst ? "local" : "cloud"],
                                       onPartial: partial, onUtterance: utterance, onFinished: finished, onError: failed)
                 (recognizer as? LocalASR)?.onEndpoint = onMain { $0.serverEnded = Date().addingTimeInterval(-VoicePause.serverHang) }
                 joinsSegments = continuous
@@ -170,7 +173,7 @@ final class SpeechInput {
                 end(error: String(ui: "No microphone is available on this Mac"))
                 return
             }
-            let input = Self.echoCancelled(engine, keepsOpen) // realtime audio: the planner's voice must not hear itself
+            let input = Self.echoCancelled(engine, EchoRoute.wanted(live: keepsOpen, on: engine.inputNode.isVoiceProcessingEnabled), agc: keepsOpen) // the computer's voice must not come back (EchoRoute)
             let hwFormat = input.inputFormat(forBus: 0)
             let format = input.outputFormat(forBus: 0)
             guard hwFormat.sampleRate > 0, hwFormat.channelCount > 0,
@@ -182,7 +185,7 @@ final class SpeechInput {
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { tapped, _ in
                 let buffer = InputChannels.loudest(tapped); sink(buffer) // a mic on input 2+ of an interface (#206)
                 level(Self.rms(buffer))
-                onMain { $0.lastAudio = Date() }()
+                onMain { $0.lastAudio = Date(); $0.logFirstAudio() }()
             }
             tapInstalled = true
             lastAudio = Date()
@@ -201,7 +204,7 @@ final class SpeechInput {
     private func heard(partial: String, onPartial: (String) -> Void) {
         if !partial.isEmpty { silentWatch.noteWords() }
         // A partial emptied after a finalization is no new word: the pause still counts from the last one.
-        if partial != segment, !partial.isEmpty { lastWords = Date(); serverEnded = nil }
+        if partial != segment, !partial.isEmpty { lastWords = Date(); wordsOnset = sound.burst; serverEnded = nil }
         segment = partial
         let display = streamingUtterances ? partial : Self.join(committed + (partial.isEmpty ? [] : [partial]))
         guard display != latest else { return }
@@ -212,7 +215,7 @@ final class SpeechInput {
     }
 
     private func heard(utterance: String, onPartial: (String) -> Void, onUtterance: (String) -> Void) {
-        if !utterance.isEmpty { silentWatch.noteWords() }
+        if !utterance.isEmpty { silentWatch.noteWords(); wordsOnset = sound.burst }
         lastActivity = Date()
         cutSent = false
         if streamingUtterances {
@@ -267,7 +270,7 @@ final class SpeechInput {
                     // Sound that goes on without new words for long (music, a noisy room) does not hold it forever.
                     let heard = self.sound.known ? Date().timeIntervalSince(self.sound.last) : quiet
                     let silent = self.serverEnded.map { Date().timeIntervalSince($0) } ?? (quiet > self.basePause + 6 ? quiet : heard)
-                    if self.segment.isEmpty || self.segment == Self.speaking, self.exitHold.due(shown: self.latest, quiet: silent) {
+                    if self.segment.isEmpty, self.exitHold.due(shown: self.latest, quiet: silent) {
                         Self.logExitSend(self.latest, quiet: silent)
                         self.flush()
                     } else if Self.deliversNow(segment: self.segment, quiet: silent, pause: self.basePause, endpointed: self.endpointed) {
@@ -314,7 +317,7 @@ final class SpeechInput {
     }
 
     private func end(error: String?) {
-        silenceTimer?.invalidate()
+        if let error { Self.note("take ended: \(error)") }; silenceTimer?.invalidate()
         silenceTimer = nil
         finalTimer?.invalidate()
         finalTimer = nil

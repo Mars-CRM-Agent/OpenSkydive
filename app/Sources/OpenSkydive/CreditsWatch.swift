@@ -36,6 +36,8 @@ final class CreditsWatch: ObservableObject {
     private var lastRefresh = Date.distantPast
     private var timer: Timer?
     private var previewing = false
+    private var barOpen = false
+    private var shownThisOpening = false
 
     func start(base: URL) {
         client = AccountClient(base: base)
@@ -72,6 +74,7 @@ final class CreditsWatch: ObservableObject {
         let share = Self.share(s)
         let threshold = s.signedIn ? Self.threshold : 1.01 // free credits show from the first one spent
         left = share.flatMap { $0 < threshold && !dismissed(s, $0) && !resting($0) ? $0 : nil }
+        reportShown()
     }
 
     /// The strip was seen less than `rest` ago; "used up" always shows, since hosted models then stop.
@@ -82,6 +85,8 @@ final class CreditsWatch: ObservableObject {
 
     /// The bar closed (or the cross was clicked, dismiss): a strip that showed counts as seen and rests for a day (HUDController.hide).
     func barClosed() {
+        barOpen = false
+        shownThisOpening = false
         guard left != nil, !previewing else { return }
         UserDefaults.standard.set(Date(), forKey: Self.seenKey)
         left = nil
@@ -126,14 +131,36 @@ final class CreditsWatch: ObservableObject {
         objectWillChange.send()
     }
 
+    /// The plans sheet from the strip (its "Plans", or a Top up that needs a choice), recorded for the purchase funnel.
+    func showPlans() {
+        PurchaseFunnel.plansOpened(client, from: PurchaseFunnel.stripEntry(Self.share(status)))
+        openPlans()
+    }
+
+    /// The bar opened (HUDController.show): the strip, now or once the refresh brings it, counts as shown.
+    func barOpened() {
+        barOpen = true
+        reportShown()
+    }
+
+    /// One credits_strip_shown per bar opening that showed the strip, for a plan's credits only.
+    private func reportShown() {
+        guard barOpen, !shownThisOpening, !previewing, !free, left != nil else { return }
+        shownThisOpening = true
+        PurchaseFunnel.send(client, "credits_strip_shown", stripProps)
+    }
+
+    private var stripProps: [String: Any] { PurchaseFunnel.strip(Self.share(status) ?? 0, plan: status.plan) }
+
     /// Checkout for the top-up plan in the browser; opens the plans sheet when CNY offers a WeChat/Alipay choice.
     func topUp() {
         guard let client, !busy else { return }
-        if PlanCurrency.code == "CNY" && livePlans && cnyMethods.contains("wechat_pay") { openPlans(); return }
+        PurchaseFunnel.send(client, "credits_strip_topup_click", stripProps)
+        if PlanCurrency.code == "CNY" && livePlans && cnyMethods.contains("wechat_pay") { showPlans(); return }
         busy = true
         Task {
             defer { busy = false }
-            do { NSWorkspace.shared.open(try await client.checkoutURL(plan: topUpPlanId, currency: PlanCurrency.code)) } catch { openPlans() }
+            do { NSWorkspace.shared.open(try await client.checkoutURL(plan: topUpPlanId, currency: PlanCurrency.code)) } catch { showPlans() }
         }
     }
 

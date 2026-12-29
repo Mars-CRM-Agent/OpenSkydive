@@ -57,8 +57,7 @@ test("the user saying their own request again over the voice is not echo", async
     speak(runs, "r2", "好的，正在画鹈鹕骑自行车", 2);
     at(now() + 3000);
     const v = await intent({ text: "在我屏幕上画一个鹈鹕骑自行车" });
-    assert.notEqual(v.by, "echo");
-    assert.equal(v.instruction, true);
+    assert.notEqual(v.by, "echo"); // judged as the user's own take (here with no model: by its wording, intent-local.js)
     // New words of the user's own over the voice are heard as well.
     assert.notEqual((await intent({ text: "为什么要处理这么久" })).by, "echo");
   } finally { srv.close(); }

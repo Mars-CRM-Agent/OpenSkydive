@@ -12,6 +12,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { liveSetup } from "./live-setup.js";
+import { reporter } from "./desk/report.js";
 
 const base = process.argv[2] || "http://127.0.0.1:18790";
 const CALC = "com.apple.calculator";
@@ -80,15 +81,26 @@ const textPlan = () => ({ app: EDIT, steps: [{ type: LINE.slice(0, 34) }, { type
 
 let failures = 0;
 const check = (ok, label) => { if (!ok) failures++; console.log(`${ok ? "PASS" : "FAIL"} ${label}`); };
+const rep = reporter();
+rep.plan({ suite: "e2e-concurrent", steps: [
+  { name: "serial-baseline", expect: "serial calc and text plans pass" },
+  { name: "concurrent-pair", expect: "concurrent pair passes and saves time" },
+  { name: "events-interleave", expect: "step events interleave on /events" },
+  { name: "readback", expect: "TextEdit and Calculator hold expected output" },
+  { name: "front-app-unchanged", expect: "neither app came to the front" },
+] });
 
 // 1. One after the other: the baseline.
+rep.start(1);
 phase = "serial";
 const s1 = await act(a, calcPlan());
 const s2 = await act(b, textPlan());
 const serialMs = (s1.end - s1.start) + (s2.end - s2.start);
 check(s1.ok && s2.ok, `serial: calc ${s1.end - s1.start} ms, text ${s2.end - s2.start} ms (${serialMs} ms)`);
+rep.end(1, s1.ok && s2.ok ? "pass" : "fail");
 
 // 2. At the same time.
+rep.start(2);
 await new Promise((ok) => setTimeout(ok, 500));
 phase = "concurrent";
 const mark = steps.length;
@@ -98,22 +110,34 @@ const wallMs = Date.now() - t0;
 check(c1.ok, `concurrent calc plan: ${c1.ok ? "210 shown" : c1.failed?.error}`);
 check(c2.ok, `concurrent text plan: ${c2.ok ? "typed" : c2.failed?.error}`);
 const shorter = Math.min(s1.end - s1.start, s2.end - s2.start);
-check(wallMs < serialMs - shorter / 2, `concurrent pair ${wallMs} ms saves at least half the shorter plan (${shorter} ms) against serial ${serialMs} ms`);
+const faster = wallMs < serialMs - shorter / 2;
+check(faster, `concurrent pair ${wallMs} ms saves at least half the shorter plan (${shorter} ms) against serial ${serialMs} ms`);
+rep.end(2, c1.ok && c2.ok && faster ? "pass" : "fail");
 
+rep.start(3);
 await new Promise((ok) => setTimeout(ok, 300));
 const span = (id) => { const t = steps.slice(mark).filter((s) => s.id === id).map((s) => s.t); return t.length ? [Math.min(...t), Math.max(...t)] : null; };
 const sa = span("mcp:e2e-concurrent-calc");
 const sb = span("mcp:e2e-concurrent-text");
-check(!!sa && !!sb && sa[0] <= sb[1] && sb[0] <= sa[1], `step events interleave on /events (calc ${sa?.join("–")}, text ${sb?.join("–")})`);
+const interleaved = !!sa && !!sb && sa[0] <= sb[1] && sb[0] <= sa[1];
+check(interleaved, `step events interleave on /events (calc ${sa?.join("–")}, text ${sb?.join("–")})`);
+rep.end(3, interleaved ? "pass" : "fail");
 
+rep.start(4);
 phase = "readback";
 const textAx = await ax(b, EDIT);
-check(textAx.split(LINE.trim()).length - 1 >= 2, "TextEdit holds the line twice (serial and concurrent runs)");
+const textOk = textAx.split(LINE.trim()).length - 1 >= 2;
+check(textOk, "TextEdit holds the line twice (serial and concurrent runs)");
 const calcAx = await ax(a, CALC);
-check(calcAx.includes("210"), "Calculator shows 210");
+const calcOk = calcAx.includes("210");
+check(calcOk, "Calculator shows 210");
+rep.end(4, textOk && calcOk ? "pass" : "fail");
 
+rep.start(5);
 clearInterval(sampler);
 check(!stolen.length, `neither app came to the front (fronts seen: ${[...fronts].join(", ")}${stolen.length ? `; in front: ${[...new Set(stolen)].join(", ")}` : ""})`);
+rep.end(5, !stolen.length ? "pass" : "fail");
+rep.finish();
 ctl.abort();
 await sse;
 await a.close();
