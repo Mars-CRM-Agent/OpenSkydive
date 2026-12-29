@@ -125,13 +125,18 @@ export async function steerScheduled(runs, id, text, context) {
 }
 
 // One sentence with several tasks ("在计算器算 12×9，同时在文本编辑写一行字，再打开日历"): split by the small model only into tasks that
-// are independent (no order between them, nothing one needs from another); the first runs as the bar's task, the rest
-// beside it (at most MAX_RUNS in all). Anything else, a failed or unclear split included, stays one task.
+// are independent (nothing one needs from another, none waiting for another); the first runs as the bar's task, the rest
+// beside it (at most MAX_RUNS in all), and tasks on one app still run one after another (claims.js). Anything else, a
+// failed or unclear split included, stays one task. Asked to split only tasks "in different apps", the model kept "苹果 in
+// steer-sa; 香蕉 in sched-x; 橙子 in steer-sb" as one task in nearly every take on both platforms (scheduling bench
+// three-in-one, 2026-12-29), so the task beside the others never ran beside them.
 const JOINED = /[，,；;]|然后|同时|另外|还有|顺便|\b(?:and|then|also)\b/i;
-const SPLIT_PROMPT = "Split the user's request to a desktop agent into separate tasks ONLY when they are independent: none needs " +
-  "another's result or order, and they work in different apps. Return a JSON array of the tasks in the user's words, e.g. " +
-  "[\"task one\", \"task two\"]. If the request is one task, its steps depend on each other, or you are unsure, return a " +
-  "one-element array with the request unchanged.";
+const SPLIT_PROMPT = "Split the user's request to a desktop agent into separate tasks when they are independent: none needs another's " +
+  "result, and none has to wait for another. Tasks in different apps, or in different documents of one app, are independent unless " +
+  "one uses what another makes or finds. Keep in one task the steps on the same document, and steps where one uses another's result " +
+  "(copy then paste, calculate then write the result down, search then send it). Return a JSON array of the tasks in the user's " +
+  "words, each naming its own app and document, e.g. [\"task one\", \"task two\"]. If the request is one task, or you are unsure, " +
+  "return a one-element array with the request unchanged.";
 
 /** POST /agent: one start, or several side by side when agent.concurrent is on and the words hold independent tasks. */
 export async function startScheduled(runs, instruction, opts = {}) {
