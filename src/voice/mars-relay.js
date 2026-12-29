@@ -133,7 +133,8 @@ export class MarsRelay {
 
   closed(b, { code, refused }) {
     const secs = ((this.now() - b.opened) / 1000).toFixed(1);
-    this.log(`voice: Mars Voice burst ${b.id} closed after ${secs} s, ${b.bytes} bytes (${b.why ?? "server"}${code ? `, ${code}` : ""})`);
+    // Characters the server settled: 0 on a burst with speech means it sent no words, not that the apps lost them.
+    this.log(`voice: Mars Voice burst ${b.id} closed after ${secs} s, ${b.bytes} bytes, ${(b.settled ?? "").length} characters (${b.why ?? "server"}${code ? `, ${code}` : ""})`);
     if (!this.ended) this.flush(b);
     b.said.settle(code ? "" : b.settled); // failed or cut off: what was said is not known
     const wasOpen = b === this.burst;

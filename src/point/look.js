@@ -137,7 +137,8 @@ export async function lookImage(look, png = look.png, encode = encodeShot) {
  */
 export async function readLook({ norm = false, take = platformLook(), ocr = platformOcr(), frame = null } = {}) {
   if (!take) throw new Error(`the screen board is not available on ${process.platform}`);
-  const shot = await take({ width: LOOK_WIDTH, ...(frame && { frame }) });
+  // full: the monitor at its own size too, where the platform gives it (Windows), for its words only.
+  const shot = await take({ width: LOOK_WIDTH, full: true, ...(frame && { frame }) });
   const img = decodePng(shot.png);
   const s = shot.display.width / img.width;
   const toImg = (r) => ({ x: Math.round((r.x - shot.display.x) / s), y: Math.round((r.y - shot.display.y) / s), w: Math.round(r.width / s), h: Math.round(r.height / s) });
@@ -149,24 +150,33 @@ export async function readLook({ norm = false, take = platformLook(), ocr = plat
   const look = { at: Date.now(), display: shot.display, dpi: shot.dpi ?? 1, window: shot.window, image, grid, norm };
   look.windowImg = windowImg;
   look.own = ownRects(shot.windows);
-  look.over = overRects(shot.windows, shot.window, shot.display);
+  // Windows over the page in the list taken before the capture or in the one after it: one list alone missed a window
+  // that was on the screen (4 of 76 looks, Windows 2026-12-29), and a mark under it was called done.
+  look.over = [...new Map([...overRects(shot.windows, shot.window, shot.display), ...overRects(shot.windowsAfter, shot.window, shot.display)].map((r) => [r.join(), r])).values()];
   look.hidden = !!shot.hidden;
   look.empty = emptyAreas(grid);
   look.sig = signature(img, windowImg); // did the page move since? (motion.js)
   look.png = shot.png;
   dump(`${look.at}-look`, { display: look.display, dpi: look.dpi, window: look.window, ...(shot.windows && { windows: shot.windows }), image, empty: look.empty, norm }, shot.png);
-  look.words = () => (look.ocr ??= ocr ? readWords(ocr, shot.png, image, look) : undefined);
+  look.words = () => (look.ocr ??= ocr ? readWords(ocr, shot.full ?? shot.png, image, look) : undefined);
   return { look, png: shot.png };
 }
 
-// Recognizes the picture's words in the background: resolves to the lines (or null), and notes how long it took.
+// Recognizes the picture's words in the background: resolves to the lines (or null), and notes how long it took. png may be
+// the monitor at its own size: on a 2560 px wide screen scaled to 1600 px, 11 % of a page of 15 px print was read right and
+// the sentence the user named never, at its own size 67 % (Windows, 2026-12-28). Its boxes come back in the picture's pixels.
 function readWords(ocr, png, image, look) {
-  const file = join(tmpdir(), `osd-look-ocr-${process.pid}-${look.at}.png`), t0 = Date.now();
+  const file = join(tmpdir(), `osd-look-ocr-${process.pid}-${look.at}.png`), t0 = Date.now(), size = pngSize(png) ?? image, k = image.width / size.width;
   writeFileSync(file, png);
-  return Promise.resolve().then(() => ocr(file, image.width, image.height))
-    .then((lines) => { look.ocrMs = Date.now() - t0; return withoutOwnWords(lines, look); }, () => null)
+  return Promise.resolve().then(() => ocr(file, size.width, size.height))
+    .then((lines) => { look.ocrMs = Date.now() - t0; return withoutOwnWords(k === 1 ? lines : scaledLines(lines, k), look); }, () => null)
     .finally(() => rmSync(file, { force: true }));
 }
+
+// A PNG's width and height from its header, or null.
+const pngSize = (png) => (png?.length > 24 && png.readUInt32BE(12) === 0x49484452 ? { width: png.readUInt32BE(16), height: png.readUInt32BE(20) } : null);
+/** Lines whose word boxes [word, x, y, w, h] are scaled by k. */
+export const scaledLines = (lines, k) => (!Array.isArray(lines) ? lines : lines.map((l) => ({ ...l, tokens: (l.tokens ?? []).map(([t, ...b]) => [t, ...b.map((v) => Math.round(v * k))]) })));
 
 /** OPENSKYDIVE_BOARD_DUMP=<dir>: each look's picture and facts, and each board with its checks, for test reports. */
 export function dump(name, json, png) {

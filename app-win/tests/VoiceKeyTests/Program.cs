@@ -162,7 +162,28 @@ foreach (var other in new[] { VK_TAB, VK_F4, VK_A, VK_LSHIFT })
     j.Partial("算一下");
     Assert(!j.Due(DateTime.UtcNow.AddSeconds(0.1), out _), "new words cancel the endpoint");
     j.Commit("算一下"); j.Endpoint();
-    Assert(j.Take() == "打开计算器算一下", "the take joins both sentences");
+    Assert(j.Take() == "打开计算器，算一下", "the take joins both sentences (a comma between unpunctuated ones, Join)");
 }
 
-Console.WriteLine("PASS: all 11 VoiceKeyState + ShortcutMigration + PointMarkMigration + UtteranceJoiner test groups passed");
+// 12. The pause is counted in audio heard (2026-12-28: audio held up 3 s made "他。他现在。读。屏幕。上的。" look like a
+//     finished sentence): seconds without any audio are no quiet; quiet chunks are, at their own length.
+{
+    var j = new UtteranceJoiner();
+    j.Reset(2);
+    j.Commit("他现在读屏幕上的");
+    j.Hear(0.12); j.Hear(0.9); // speech
+    Assert(!j.Due(DateTime.UtcNow.AddSeconds(3), out var q0) && q0 < 0.5, "3 s with no audio at all: no quiet, the half sentence waits");
+    for (var i = 0; i < 15; i++) j.Hear(0.12);
+    Assert(!j.Due(DateTime.UtcNow, out _), "1.5 s of quiet audio is under the 2 s pause");
+    for (var i = 0; i < 6; i++) j.Hear(0.12);
+    Assert(j.Due(DateTime.UtcNow, out var q1) && q1 > 2, "2.1 s of quiet audio sends it");
+    j.Take();
+    j.Commit("清空屏幕"); j.Hear(0.9);
+    for (var i = 0; i < 21; i++) j.Hear(0.12, 0.1);
+    Assert(j.Due(DateTime.UtcNow, out _), "a normal pause: 21 quiet chunks of 100 ms send it, as 2.1 s of clock time did");
+    j.Take();
+    j.Commit("打开记事本"); j.Hear(0.9); j.Hear(0.12, 2.1);
+    Assert(j.Due(DateTime.UtcNow, out _), "chunk lengths count, not chunk numbers (a 2.1 s chunk)");
+}
+
+Console.WriteLine("PASS: all 12 VoiceKeyState + ShortcutMigration + PointMarkMigration + UtteranceJoiner test groups passed");

@@ -34,7 +34,7 @@ import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE, spokenBase } from "./voiceout.js";
 import { speechConfig, paceNote } from "./voiceconf.js"; import { openLate, takeLate } from "./live-late.js";
 import { CLOCK_NOTE } from "./frame-clock.js";
-import { askFresh, joinSpoken } from "./realtime-turn.js";
+import { askFresh, joinSpoken, endGeneration } from "./realtime-turn.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
@@ -136,8 +136,8 @@ export class RealtimeBrain {
       ws.onmessage = async (m) => { const v = JSON.parse(await text(m.data)); if (v.setupComplete) ok(); };
       ws.onclose = (e) => fail(closeError(this.name, e, "closed during setup"));
     });
-    ws.onmessage = async (m) => this.receive(JSON.parse(await text(m.data)));
-    ws.onclose = (e) => { this.ws = null; this.handlers?.({ closed: { code: e.code, reason: e.reason } }); };
+    ws.onmessage = async (m) => { const v = JSON.parse(await text(m.data)); if (this.ws === ws) this.receive(v); }; // a session closed by a steer or Stop
+    ws.onclose = (e) => { if (this.ws !== ws) return; this.ws = null; this.handlers?.({ closed: { code: e.code, reason: e.reason } }); }; // speaks only for itself
     if (this.closed) { ws.close(); throw new Error(`${this.name}: closed`); }
     this.ws = ws;
     this.frameAt = null; // frames of an earlier session are not in this one
@@ -219,7 +219,7 @@ export class RealtimeBrain {
       };
       const end = (v, e) => { clearTimeout(idle); this.handlers = null; openLate(this, v); signal?.removeEventListener("abort", abort); e ? fail(e) : ok(v); };
       arm();
-      const abort = () => { this.ws?.close(); this.ws = null; end(null, signal.reason); };
+      const abort = () => { endGeneration(this); this.ws?.close(); this.ws = null; end(null, signal.reason); };
       signal?.addEventListener("abort", abort, { once: true });
       this.handlers = (v) => {
         if (v.closed) return end(null, closeError(this.name, v.closed));

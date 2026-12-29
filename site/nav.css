@@ -114,7 +114,7 @@ html { scroll-padding-top: 88px; }
 .theme-switch button:hover { color: var(--text); }
 .theme-switch button[aria-pressed="true"] { background: var(--chip-hover); color: var(--text); }
 .theme-switch svg { width: 16px; height: 16px; }
-.foot-row > a { margin-left: auto; }
+.foot-row > a:first-of-type { margin-left: auto; }
 
 /* Full-screen menu below 1100px: big links, then language and theme rows. */
 .nav-menu { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0;

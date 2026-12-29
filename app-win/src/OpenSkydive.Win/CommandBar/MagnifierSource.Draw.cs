@@ -44,7 +44,26 @@ sealed partial class MagnifierSource
         finally { Volatile.Write(ref resizing, 0); }
     }
 
+    /// <summary>
+    /// Held while a frame is drawn (the pool's thread) and while the capture is swapped out (the magnifier's thread).
+    /// StopCapture disposing the session while this thread was inside pool.Recreate hung both for good, with the
+    /// graphics device held, so the bar's UI thread hung too and the voice take's words were never shown or sent
+    /// (Windows test PC heap dumps, 2026-12-29: GraphicsCaptureSession.Dispose against Direct3D11CaptureFramePool.Recreate,
+    /// unchanged 9 s apart). Now the capture is taken out under this lock and disposed after it, and a frame from a
+    /// pool already taken out is dropped.
+    /// </summary>
+    readonly object captureGate = new();
+
     void Draw(Direct3D11CaptureFramePool sender)
+    {
+        lock (captureGate)
+        {
+            if (!ReferenceEquals(sender, pool)) return;
+            DrawFrame(sender);
+        }
+    }
+
+    void DrawFrame(Direct3D11CaptureFramePool sender)
     {
         using var frame = sender.TryGetNextFrame();
         if (frame is null || FeedHeartbeat.Dropping) return;
