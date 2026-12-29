@@ -252,19 +252,22 @@ sealed partial class MagnifierSource : IDisposable
             Marshal.Release(itemPtr);
         }
         var item = captureItem;
-        pool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
-        session = pool.CreateCaptureSession(item);
-        session.IsCursorCaptureEnabled = false;
-        session.IsBorderRequired = false;
-        pool.FrameArrived += (sender, _) => Draw(sender);
-        session.StartCapture();
+        var newPool = Direct3D11CaptureFramePool.CreateFreeThreaded(device, WinDX.DirectXPixelFormat.B8G8R8A8UIntNormalized, 2, item.Size);
+        var newSession = newPool.CreateCaptureSession(item);
+        newSession.IsCursorCaptureEnabled = false;
+        newSession.IsBorderRequired = false;
+        newPool.FrameArrived += (sender, _) => Draw(sender);
+        lock (captureGate) { pool = newPool; session = newSession; }
+        newSession.StartCapture();
         LiquidGlass.Trace($"magnifier capture started {item.Size.Width}x{item.Size.Height}");
     }
 
     void StopCapture()
     {
-        session?.Dispose(); session = null;
-        pool?.Dispose(); pool = null;
+        GraphicsCaptureSession? s; Direct3D11CaptureFramePool? p;
+        lock (captureGate) { (s, p) = (session, pool); session = null; pool = null; } // never inside a frame's Recreate (MagnifierSource.Draw.cs)
+        s?.Dispose();
+        p?.Dispose();
     }
 
     public void Dispose()
