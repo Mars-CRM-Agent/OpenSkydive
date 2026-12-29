@@ -53,8 +53,8 @@ extension HUDModel {
         voice.speechBegan = nil // what is being said now began during the question
         await consents.asked(held.id)
         speech.note("consent open for an answer (spoken \(spoke))")
-        // The bar listens for the answer where it listens by itself: voice feedback is on and so is listen-on-open.
-        if spoke, !isListening, settings.listenOnOpen, SpeechInput.hasAudioInput, consent?.id == held.id {
+        // The bar listens for the answer when voice feedback is on, unless the user turned listening off (ListenDefaults).
+        if spoke, !isListening, settings.listenForAnswer, SpeechInput.hasAudioInput, consent?.id == held.id {
             voice.openedForConsent = true
             startVoice(continuous: true)
         }

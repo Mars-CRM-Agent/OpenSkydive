@@ -2,7 +2,9 @@
 // the service's reading of the app's stored setting must match the app's default on both platforms.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readMac, readWin } from "../src/agent/iconclick.js";
@@ -27,4 +29,18 @@ test("Windows: never set reads as off, a stored choice is kept", () => {
   writeFileSync(file, JSON.stringify({ ListenOnOpen: true }));
   assert.equal(readWin(file).listenOnOpen, true);
   assert.equal(readWin(join(dir, "missing.json")).listenOnOpen, false);
+});
+
+// The app's own reading (app/Sources/OpenSkydive/ListenDefaults.swift), compiled with its checks: the bar opens for
+// typing, and the answer to a spoken payment question is listened for as before this default changed.
+const at = (f) => fileURLToPath(new URL(f, import.meta.url));
+const noSwift = process.platform !== "darwin" || spawnSync("xcrun", ["--find", "swiftc"]).status !== 0;
+test("macOS app: summon and payment-answer listening read from stored values", { skip: noSwift && "needs swiftc on macOS" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "listen-defaults-"));
+  try {
+    const exe = join(dir, "checks");
+    execFileSync("xcrun", ["swiftc", "-parse-as-library", at("../app/Sources/OpenSkydive/ListenDefaults.swift"), at("fixtures/listen-defaults-checks.swift"), "-o", exe], { stdio: "pipe" });
+    const r = spawnSync(exe, { encoding: "utf8" });
+    assert.match(r.stdout, /all checks passed/, r.stdout);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

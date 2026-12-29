@@ -22,6 +22,8 @@ final class AppSettings: ObservableObject {
     /// Displays of hotkeys that macOS refused to register (another app holds them). Not stored.
     @Published var unavailableHotkeys: Set<String> = []
     @Published var listenOnOpen: Bool { didSet { d.set(listenOnOpen, forKey: "listenOnOpen") } }
+    /// The bar listens for the answer to a spoken payment question (ListenDefaults): on unless turned off before.
+    let listenForAnswer: Bool
     /// What a click on our icon (the Dock tile, RunBadge's mark) opens, set by talking (change_settings icon_click);
     /// nil (never set, or set back to default) follows listenOnOpen, as the click always did.
     @Published var iconClick: IconClick? {
@@ -83,23 +85,14 @@ final class AppSettings: ObservableObject {
         return stored > 0 ? stored : 18790
     }
 
-    /// The bar opened listening by default before, and scripts that restored that default wrote it as true, so a
-    /// true stored then is read once as the old default: the bar opens for typing. A choice made after this stays.
-    static func migrateListenOnOpen(_ d: UserDefaults, domain: String? = Bundle.main.bundleIdentifier) {
-        guard d.integer(forKey: "listenOnOpenDefaults") < 1 else { return }
-        let stored = domain.flatMap { d.persistentDomain(forName: $0)?["listenOnOpen"] }
-        if (stored as? Bool) == true { d.removeObject(forKey: "listenOnOpen") }
-        d.set(1, forKey: "listenOnOpenDefaults")
-    }
-
     private init() {
         launcherHotkey = Self.load("launcherHotkey") ?? Self.defaultLauncher
         stopHotkey = Self.load("stopHotkey") ?? Self.defaultStop
         voiceKey = d.string(forKey: "voiceKey") ?? VoiceKey.standard.rawValue
-        // Off unless the user turned it on: the bar opens ready for typing and the voice key starts listening.
-        // bool(forKey:) also reads a launch argument (`-listenOnOpen YES`), which arrives as a string.
-        Self.migrateListenOnOpen(d)
-        listenOnOpen = d.object(forKey: "listenOnOpen") != nil && d.bool(forKey: "listenOnOpen")
+        // The bar opens ready for typing and the voice key starts listening, unless the user turned listening on.
+        ListenDefaults.migrate(d, domain: Bundle.main.bundleIdentifier)
+        listenOnOpen = ListenDefaults.listenOnOpen(d)
+        listenForAnswer = ListenDefaults.listenForAnswer(d)
         iconClick = IconClick(rawValue: d.string(forKey: "iconClick") ?? "")
         speechLanguage = d.string(forKey: "speechLanguage") ?? SpeechLanguage.automatic
         speechEngine = d.string(forKey: "speechEngine") ?? "apple"
