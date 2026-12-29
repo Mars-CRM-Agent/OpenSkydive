@@ -29,7 +29,7 @@ import { withConsentScope } from "../consent/gate.js";
 import { record } from "./record.js";
 import { Budget, pauseRun } from "./budget.js"; import { settleAnswer, steeredOut } from "./settle.js";
 import { observeApp } from "../screentext.js";
-import { laneOf, Runtime } from "../tools.js";
+import { laneOf, Runtime } from "../tools.js"; import { DESKTOP, holdFor } from "./claims.js";
 import { inlineMath } from "../point/mathtext.js";
 import { canvasNote } from "../canvas.js"; import { answerTail, goOn } from "./cutoff.js"; import { settleCalcAnswer } from "./calc.js";
 import { runBilling, retryStatus } from "./receipts.js"; import { creditCap } from "./credit-cap.js";
@@ -267,10 +267,10 @@ export class AgentRun {
       else if (p.bar || p.place) out = { text: p.bar ? await resizeBar(p.bar) : await placeBar(p.place) };
       else if (p.appSettings) out = { text: await changeSettings(p.appSettings, undefined, { said: this.said }) };
       else if (p.productDocs) out = { text: lookupProductDocs(p.productDocs) };
-      else if (p.forward || p.mark) out = p.mark ? await runMark(this, p.mark) : { text: await forwardPoints(this.rt.points, p.forward) };
+      else if (p.forward || p.mark) out = p.mark ? await holdFor(this, DESKTOP, null, signal).then(() => runMark(this, p.mark)) : { text: await forwardPoints(this.rt.points, p.forward) };
       else if (p.native) out = await asRun(this, signal, () => runNativeTool(p.native.name, p.native.args, nativeContext(this, signal)));
-      else if (p.observe) out = await this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive observe ${p.observe.app}` });
-      else out = await this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive ${name} ${p.plan.app}` });
+      else if (p.observe) out = await holdFor(this, p.observe.app, null, signal).then(() => this.rt.run(() => this.observe(p.observe), { ...KEEP, app: p.observe.app, owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive observe ${p.observe.app}` }));
+      else out = await holdFor(this, p.plan.app, p.plan, signal).then(() => this.rt.run(() => this.plan(p.plan, signal, slot, skipState), { ...KEEP, ...laneOf("act", p.plan), owner: OWNER, scope: `agent:${this.id}`, label: `OpenSkydive ${name} ${p.plan.app}` }));
     } catch (e) {
       out = { text: `error: ${e.message}`, ...(e.payment && { failed: { payment: e.payment } }) };
     }
@@ -302,9 +302,9 @@ export class AgentRun {
     return { app: plan.app, text, state: res.state, image, failed: res.failed, timing: { ...res.timing, fit_ms: Date.now() - f0, steps: res.events.map((e) => [/(\w+)/.exec(e.step)?.[1] ?? "?", e.ms]) } };
   }
 
-  // HUD step event: target in global screen points, the planner's agent name; calls of one turn may overlap, so each gets its own cursor.
-  async onStep(step, slot = 0) {
-    const ev = await resolveStep(this.rt.engine.x, this.latest.get(step.app), step);
-    this.emit({ ...ev, agent: slot ? `${this.agent} ${slot + 1}` : this.agent, agent_id: `planner:${this.agent}${slot ? `#${slot + 1}` : ""}` });
+  // HUD step event: target in global screen points, the planner's agent name; calls of one turn may overlap, and a task beside another
+  async onStep(step, slot = 0) { // (sched.js taskNo) is numbered, so each gets its own cursor.
+    const ev = await resolveStep(this.rt.engine.x, this.latest.get(step.app), step), n = this.taskNo ? ` ${this.taskNo}` : "";
+    this.emit({ ...ev, agent: slot ? `${this.agent}${n} ${slot + 1}` : `${this.agent}${n}`, agent_id: `planner:${this.agent}${n ? `@${this.taskNo}` : ""}${slot ? `#${slot + 1}` : ""}` });
   }
 }

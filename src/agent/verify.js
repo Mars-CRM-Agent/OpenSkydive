@@ -30,6 +30,7 @@ import { FolderCheck } from "./folder-check.js";
 import { leadApp, beyondLead, matchesOpened } from "./early.js";
 import { Ledger } from "./ledger.js";
 import { onlyAsksScreen } from "../apps/words.js";
+import { MissingFiles, DONT_MAKE } from "./missing.js";
 import { ChangedWindows } from "./otherwins.js";
 import { falseClaim, CLAIM_PUSH } from "./speechtext.js";
 
@@ -117,6 +118,7 @@ export class Verifier {
     this.webAsked = false;
     this.freshAsked = false;
     this.ledger = new Ledger(said); // each instruction's steps read by code, for the verdict (ledger.js)
+    this.missing = new MissingFiles(); // files the user named that open_app reported missing (missing.js)
     this.okTools = new Set(); // the tools of the run that ran without error (speechtext.js falseClaim)
     this.claimAsked = false;
     this.windows = new ChangedWindows(); // the windows changes were made in, read before a verdict (otherwins.js)
@@ -137,6 +139,8 @@ export class Verifier {
   // seenAt: VideoPump.seenAt of a live planner's run, or undefined.
   async review(tools, judge, answer = "", seenAt) {
     this.sawLive(seenAt);
+    // The planner's own NOT DONE over a named file the computer reported missing stands (missing.js): sent back, it made the file.
+    if (this.enabled && CLAIM.test(answer) && this.missing.active(judge?.said ?? this.said() ?? [])) return null;
     // An answer that says a thing was done that no tool did ("已经重新标好了" after only an observe) goes back once.
     // A run that called no tool at all is early-check.js's (an app opened while the user spoke) or a state report.
     const claim = this.enabled && !this.claimAsked && this.calls > 0 ? falseClaim(answer, this.okNow()) : null;
@@ -184,7 +188,7 @@ export class Verifier {
     this.rejected = v.why;
     if (this.verdicts >= MAX_VERDICTS) return { end: notDone(v.why, judge.said) };
     return { push: `A check of the screen says the task is not done: ${v.why}. Fix that part in the app itself, ` +
-      "then observe the app again before you answer. Do not answer again until the app shows it." };
+      "then observe the app again before you answer. Do not answer again until the app shows it." + (this.missing.files.length ? ` ${DONT_MAKE}` : "") };
   }
 
   // One turn's results ({call, text, app?, state?, image?}), in the order they ran.
@@ -193,6 +197,7 @@ export class Verifier {
     this.ledger.note(results);
     for (const r of results) {
       const name = r.call.function.name;
+      this.missing.note(name, r.text);
       if (ok(r.text)) this.okTools.add(name);
       if (ok(r.text) && makes(name, argsOf(r.call))) this.made.add(name);
       if (isNativeTool(name) && ok(r.text)) { this.acted = true; this.looked = true; continue; }
@@ -243,6 +248,21 @@ export class Verifier {
   }
 
   // Observe every unchecked app (screenshot) for the verdict; an app that cannot be read stays unchecked for ask().
+  // A run out of turns (budget.js pauseRun): one verdict on what the changed apps show now. Asked for three edits in one
+  // sentence, a Mac run finished all three but spent its 40 turns finding the second TextEdit window and was reported
+  // failed (2026-12-26). Returns true for DONE, false for NOT DONE, null when there is nothing to judge.
+  async verdictNow(judge, tools = []) {
+    if (!this.enabled || !judge?.brain || !this.acted) return null;
+    if (judge.look && this.unchecked.size) await this.lookNow(judge);
+    const apps = [...this.states.values()].filter((s) => s.now).sort((a, b) => b.changed - a.changed);
+    if (!apps.length) return null;
+    const r = await judge.brain.turn({ messages: judgeMessages(judge.said ?? [], apps, this.ledger), tools, toolChoice: "none", signal: judge.signal, onToolCall() {} })
+      .catch((e) => { if (judge.signal?.aborted) throw e; judge.emit?.({ type: "verdict", error: e.message }); return null; });
+    const v = r ? parseVerdict(r.text) : null;
+    if (r) judge.emit?.({ type: "verdict", n: "out of turns", apps: apps.map((s) => s.app), done: v?.done ?? null, text: (r.text ?? "").slice(0, 2000) });
+    return v ? v.done : null;
+  }
+
   async lookNow(judge) {
     this.asks++;
     const apps = [...this.unchecked.entries()];

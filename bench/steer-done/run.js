@@ -74,6 +74,7 @@ const sse = fetch(`${base}/events`, { signal: ctl.signal, headers: { accept: "te
 }).catch(() => {});
 
 await new Promise((r) => setTimeout(r, 500));
+const frontStart = host.front();
 const started = await post("/agent", { instruction: sc.instruction, thread: "new" });
 runId = started.run_id;
 while (!final && Date.now() - t0 < WAIT_MS) await new Promise((r) => setTimeout(r, 250));
@@ -92,7 +93,7 @@ const line = {
   timed_out: !final, ms: final?.ms ?? Date.now() - t0, turns: final?.turns ?? null, tool_calls: final?.tool_calls ?? null, steers,
   verdicts: events.filter((e) => e.type === "verdict").map((e) => e.done), settled: events.filter((e) => e.type === "settled").length,
   made_missing: sc.missing ? host.saved(sc.missing).length > 0 : undefined,
-  paused,
+  paused, agent: events.find((e) => e.type === "step" && e.agent)?.agent ?? null, front: [frontStart, host.front()],
   doc: DOCS[id] ? String(host.text(DOCS[id]) ?? "").slice(0, 300) : undefined,
   final: String(final?.text ?? "").slice(0, 300), at: new Date().toISOString(),
 };

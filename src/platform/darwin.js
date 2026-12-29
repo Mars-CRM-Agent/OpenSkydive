@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { posix } from "node:path";
 import { axTrusted } from "../executor/axframe.js";
-import { awaitFile } from "./awaitfile.js";
+import { awaitFile, titleFor } from "./awaitfile.js";
 import { cachedDir } from "./statedir.js";
 import { helperExit } from "./darwin-helper.js";
 
@@ -98,11 +98,17 @@ export function expandPath(file, homeDir = home()) {
 // With `file`, hands the local path to the app (`open -g -a <app> <path>`), opening it without
 // stealing focus or driving an Open panel. Resolves with the name or id that opened it. A bundle id
 // no installed app has (e.g. com.apple.iWork.Numbers) is tried once more by its last part as name.
-// A file that is not there yet is waited for briefly (awaitfile.js); `exists` is for tests.
+// A file that is not there yet is waited for briefly (awaitfile.js); `exists` and `title` are for tests.
 // With `url` (http or https, checked by agent/weblink.js), the browser opens that address in the background.
-async function openApp(app, { front = false, file = null, url = null, exists } = {}, run = execFile) {
+// The title of a window of app showing a file of that name (wintitles.js; loaded late: it imports the platform).
+async function openTitle(app, name) {
+  const { appWindows } = await import("../wintitles.js");
+  return titleFor((await appWindows(app)).map((w) => w.title), name);
+}
+
+async function openApp(app, { front = false, file = null, url = null, exists, title } = {}, run = execFile) {
   const tail = url ? [url] : file ? [expandPath(file)] : [];
-  if (file) await awaitFile(tail[0], exists && { exists }).catch((e) => { throw new Error(`open ${app}: ${e.message}`); });
+  if (file) await awaitFile(tail[0], { ...(exists && { exists }), openTitle: title ?? ((name) => openTitle(app, name)) }).catch((e) => { throw new Error(`open ${app}: ${e.message}`); });
   const once = (target) => new Promise((ok, fail) => run("open", [...(front ? target : ["-g", ...target]), ...tail], { timeout: 15000 },
     (e, _out, stderr) => (e ? fail(new Error((stderr || e.message).toString().trim())) : ok())));
   const failed = (e) => { throw new Error(`open ${app}: ${e.message}`); };

@@ -4,6 +4,7 @@
 // (same calls, same resulting app state) REPEATS times, and at least MIN_LOOP turns. The app state
 // is part of a turn's signature, so repeating a call that changes the app (scrolling a long list,
 // pressing Next) is progress, not a loop. A steer is new work from the user: a fresh budget.
+import { judgeOf, notDoneClaim } from "./verify.js";
 export const STALL_TURNS = 5;
 const MAX_CYCLE = 12;
 const REPEATS = 3;
@@ -100,6 +101,14 @@ export async function pauseRun(run, budget) {
     if (!signal.aborted) run.rt.log?.(`agent: wrap-up failed: ${e.message}`);
   }
   if (run.stopped) return run.finish(false, "Stopped.", "stopped");
+  if (run.inbox.length) return null;
+  // Out of turns is not the same as not done: when the apps show every part of the request, the run is done
+  // (verify.js verdictNow), unless the wrap-up itself says it is not.
+  if (text && !notDoneClaim(text, run.said ?? [])) {
+    const done = await run.verifier?.verdictNow?.(judgeOf(run, signal), run.tools()).catch(() => null);
+    if (run.stopped) return run.finish(false, "Stopped.", "stopped");
+    if (done === true && !run.inbox.length) return run.finish(true, text);
+  }
   if (run.inbox.length) return null;
   return run.finish(false, text || `Paused: ${why}. Reply "continue" to resume.`, "error", `paused: ${why}`);
 }

@@ -151,23 +151,23 @@ export class RunManager {
   // Start a run on a thread ("continue": the current one unless idle; "new"; "same": the current
   // one even if idle). A run in progress is stopped first, and the new run waits for it to settle
   // before it touches the thread log.
-  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null } = {}) {
+  start(instruction, { provider, maxTurns, context, thread = "continue", speak = false, shortcutOnly = false, missingPermissions = null, side = false } = {}) { // side: beside the task in progress (sched.js)
     if (typeof instruction !== "string" || !instruction.trim()) throw new Error("instruction is required");
     if (!MODES.includes(thread)) throw new Error(`thread must be "continue" or "new"`);
     context = this.early.into(instruction, context);
-    const switched = clearRun(this, instruction) ?? (provider ? null : switchRun(this, instruction)); // "擦掉" also after a finished run (steer)
-    const direct = switched || shortcutOnly ? null : (appRun(this, instruction, { context, thread, speak }) ?? mathRun(this, instruction, { context, thread, speak })); // direct.js / math-direct.js
+    const switched = clearRun(this, instruction) ?? (provider || side ? null : switchRun(this, instruction)); // "擦掉" also after a finished run (steer)
+    const direct = switched || shortcutOnly || side ? null : (appRun(this, instruction, { context, thread, speak }) ?? mathRun(this, instruction, { context, thread, speak })); // direct.js / math-direct.js
     if (switched || direct) return switched ?? direct;
-    const fast = this.resident.tryStart(instruction, { context, thread, provider });
+    const fast = side ? null : this.resident.tryStart(instruction, { context, thread, provider });
     if (fast) return fast;
     const settings = agentSettings(this.rt);
     if (this.channel.delegates(settings, provider)) return this.delegate(instruction, { context, thread, settings });
     const p = this.provider(provider, settings);
     let brain = this.brain(p, settings); // before the run in progress stops: a bad provider throws here
     const fallback = this.brains.planner ? null : new CloudFallback({ provider: p, providers: this.rt.cfg.providers, account: this.rt.account, build: (c) => this.brain(c, settings) });
-    const prev = this.active;
+    const prev = side ? null : this.active;
     if (prev && !prev.result) prev.stop();
-    const t = this.threads.pick(boardWords(instruction) ? "new" : thread); // a screen-board request reads the screen afresh (point/board-words.js)
+    const t = side ? this.threads.make() : this.threads.pick(boardWords(instruction) ? "new" : thread); // a screen-board request reads the screen afresh (point/board-words.js)
     const limits = limitsFor(contextTokens(p));
     // A picture needs a planner that can design one: a local model only says so (provider canDraw overrides). The user's words: the
     // instruction and the thread's last few requests ("continue" on a drawing task keeps it one); in history, oldest first, the newest
@@ -187,7 +187,7 @@ export class RunManager {
       shortcutOnly, missingPermissions,
       system: systemPrompt(settings, p.realtime ? this.memory.load() : t.past, instruction, p) + (this.rt.cloud?.memoryBlock() ?? "") + (drawing ? drawNote(canDraw) : onScreen ? (canDraw ? screenDrawNote() : drawNote(false)) : "") + taskNotes(said, { mod: osWords().mod }),
     });
-    Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings), onFixVoice: (text) => { if (run.live && run.speak) this.lines.say(run.id, text); } }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
+    Object.assign(run, { provider: p.name, speak: !!speak, live: !!p.realtime, side, skipClosing: skipClosingOn(settings), mergeSteps: mergeStepsOn(settings), onFixVoice: (text) => { if (run.live && run.speak) this.lines.say(run.id, text); } }); // speak: the app wants voice (tts.js); speed switches (closing.js, merge.js)
     aimRun(run, { apps: this.rt.apps, memory: this.appMemory, picture: canDraw ? this.rt.picture : null });
     voiceStart(run, context, this.brains.stage?.() ?? this.rt); // a spoken instruction works in front of the user (steer.js); after aim.js, whose refusals come first
     typedStart(run, context, settings); // a typed instruction shows the apps it works in, without taking the front (typed-show.js)
@@ -195,7 +195,7 @@ export class RunManager {
     run.closed = run.start(prev?.closed).then(() => this.recordRun(run, p)).then(() => this.afterRun(run, settings, p, limits));
     this.runs.set(run.id, run);
     if (this.runs.size > KEEP_RUNS) this.runs.delete(this.runs.keys().next().value);
-    this.active = run; this.lines.supersede(run.id); // older runs' spoken lines stop (tts.js)
+    if (!side) { this.active = run; this.lines.supersede(run.id); } // older runs' spoken lines stop (tts.js); a side task leaves them
     return run;
   }
 
