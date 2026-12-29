@@ -15,6 +15,7 @@ public sealed class TaskBoard
         public DateTime Updated { get; set; }
         public int Steps { get; set; }
         public bool Ended { get; set; }
+        public bool Failed { get; set; }
 
         public bool IsActive(DateTime now) => !Ended && (now - Updated) < IdleAfter;
     }
@@ -48,6 +49,15 @@ public sealed class TaskBoard
             items.Add(new Item { Id = id, Agent = agent, Line = line, Updated = now, Steps = 1 });
         }
         EnsureTimer();
+        Changed?.Invoke();
+    }
+
+    /// <summary>A task beside the bar's own ended (SideTasks): its row reads Done or Failed with its result.</summary>
+    public void End(string id, bool ok, string? line)
+    {
+        if (items.Find(i => i.Id == id) is not { } item) return;
+        (item.Ended, item.Failed, item.Updated) = (true, !ok, DateTime.UtcNow);
+        if (!string.IsNullOrEmpty(line)) item.Line = line;
         Changed?.Invoke();
     }
 
