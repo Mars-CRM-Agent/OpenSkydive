@@ -17,12 +17,19 @@ export const DESK_DIR = process.env.OPENSKYDIVE_DESK_DIR || join(platform.stateD
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let seq = 0;
 let myStart = null;
+// Liveness checks: a ticket of this process is live without a look, another process's start time is looked up at most
+// every 10 s (live-queue.js START_CACHE_TTL_MS). On Windows a look is a PowerShell run that blocks the service for 2-4 s
+// (once 40 s), and the desk polls every 100 ms: the service then read no audio for seconds while an agent acted, and
+// Mars Voice ended the speech mid-sentence (Windows test PC loop probe, 2026-12-29).
+const cache = new Map(), seenFiles = new Map();
+const checks = () => ({ cache, seenFiles, selfStart: myStart });
 
 // Waits until this request holds the desk; resolves {release, waitedMs, behind}: behind is the label
 // of the holder it waited for, if any. A `signal` that aborts while waiting gives the turn up.
 export async function holdDesk(label, { dir = DESK_DIR, pollMs = 100, signal = null } = {}) {
   mkdirSync(dir, { recursive: true });
   myStart ??= startOf(process.pid);
+  const opts = checks();
   const ticket = { pid: process.pid, start: myStart, label, cwd: process.cwd(), at: new Date().toISOString() };
   const name = `${String(Date.now()).padStart(13, "0")}-${process.pid}-${String(++seq).padStart(6, "0")}.json`;
   const path = join(dir, name);
@@ -33,7 +40,7 @@ export async function holdDesk(label, { dir = DESK_DIR, pollMs = 100, signal = n
     if (released) return;
     released = true;
     process.off("exit", release);
-    if (holderOf(dir)?.ticket === name) try { unlinkSync(join(dir, HOLDER)); } catch { /* gone */ }
+    if (holderOf(dir, opts)?.ticket === name) try { unlinkSync(join(dir, HOLDER)); } catch { /* gone */ }
     try { unlinkSync(path); } catch { /* gone */ }
   };
   process.on("exit", release);
@@ -42,10 +49,10 @@ export async function holdDesk(label, { dir = DESK_DIR, pollMs = 100, signal = n
   try {
     for (;;) {
       if (signal?.aborted) throw new Error("cancelled while waiting for the desk: the client went away, so nothing ran");
-      const q = listQueue(dir);
+      const q = listQueue(dir, opts);
       const i = q.findIndex((t) => t.name === name);
       if (i < 0) throw new Error(`desk ticket ${path} vanished`);
-      const h = holderOf(dir);
+      const h = holderOf(dir, opts);
       if (i === 0 && !h && tryHold(dir, name, ticket)) break;
       const ahead = h && h.ticket !== name ? h : i > 0 ? q[0] : null;
       behind ??= ahead ? `${ahead.label} (pid ${ahead.pid})` : null;

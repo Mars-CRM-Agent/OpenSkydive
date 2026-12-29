@@ -4,15 +4,18 @@
 // judges takes with itself (runs.js intent); a streaming one cannot, and before this every take passed unjudged.
 //   - Judge: the account's Mars-1.8 Ember, then Mars-2.0 Flare (signed in); else the user's own chat model
 //     (agent.memoryProvider, or the model they set up); none: the take passes as before (intent.js "no model").
-//   - Only a take that would open a session is judged. While a run is in progress its session is already open:
-//     a correction, an addition or "stop" goes on unjudged and as fast as before.
+//   - A take said while a run is in progress is judged too (founder 2026-12-25: talk to an audience steered a drawing
+//     and stopped it). A short whole request ("停", "清空屏幕，再画一个函数") skips the judge (intent-local.js).
 //   - The judge thinks with reasoning off, temperature 0, and answers only the verdict (no rewrite): one short reply.
 //   - A judge that times out or answers something unreadable is asked once more (the next model, else the same);
 //     a second failure leaves the take out (no session opens). A refusal for the account (signed out, credits used
 //     up, 401/402) passes the take: the run then shows the account's own message, and the live service bills
 //     nothing it refuses.
 //   - The judge's HTTPS connection is opened while the user still speaks (warmGate): after a quiet spell a call on a
-//     cold connection took about 2 s on the MBP (12 s idle, 2026-12-25), on a warm one about 1.1 s.
+//     cold connection took about 2 s on the MBP (12 s idle, 2026-12-25), on a warm one about 1.1 s. The warm-up is a GET
+//     whose body is read: after a HEAD answered with a body length (401, Content-Length 51) Node's fetch opened a second
+//     connection for the call, so the warm-up saved nothing (MBP and Air through the studio proxy, 2026-12-28: first
+//     token 2.1 s after a HEAD, 0.8 s after a GET; a new TLS connection costs 0.7-1.7 s there).
 // The log names the model, the time and the verdict, never the words.
 import { ChatBrain } from "./chat.js";
 import { agentSettings, plannerConfig } from "./settings.js";
@@ -33,10 +36,10 @@ const flare = (p) => /\bflare\b/i.test(p.model ?? "");
 
 /**
  * The chat models that judge takes for streaming planner `planner`, best first (at most two), or null when the
- * planner is not a streaming one. [] when it is but no model can judge.
+ * planner is not a streaming one (unless `any`: a chat planner that cannot judge takes itself). [] when none can.
  */
-export function gateModels(rt, planner, settings = {}, reach) {
-  if (!planner?.realtime) return null;
+export function gateModels(rt, planner, settings = {}, reach, { any = false } = {}) {
+  if (!planner?.realtime && !any) return null;
   const providers = rt.cfg.providers ?? [];
   const usable = (p) => !!p && !p.realtime && (reach?.usable?.(p) ?? true);
   const signedIn = !!rt.account?.store?.load?.().token;
@@ -70,11 +73,15 @@ export async function judgeLive(models, text, context, { build = gateBrain, log 
   for (const p of tries) {
     let error = null;
     const judge = build(p);
-    const watched = { turn: (a) => judge.turn(a).catch((e) => { error = e; throw e; }) };
+    let answer = null, first = null;
+    const watched = { turn: (a) => {
+      const t = Date.now(), on = a.onText;
+      return judge.turn({ ...a, onText: (x) => { first ??= Date.now() - t; on?.(x); } }).then((r) => (answer = r), (e) => { error = e; throw e; });
+    } };
     const t1 = Date.now();
     const v = await classifyIntent(watched, text, context, {});
     steps.push(`${p.model ?? p.name} ${Date.now() - t1}ms${v.by === "fallback" ? ` failed (${v.reason})` : ""}`);
-    const gate = { model: p.model ?? p.name, provider: p.name, tries: steps.length, ms: Date.now() - t0, calls: judge.calls ?? [] };
+    const gate = { model: p.model ?? p.name, provider: p.name, tries: steps.length, ms: Date.now() - t0, calls: judge.calls ?? [], time: timing(answer) ?? { first, done: Date.now() - t1, cut: true } };
     if (v.by !== "fallback") return { ...v, gate };
     if (accountRefusal(error)) {
       log?.(`agent live gate: ${steps.join(", then ")}; passed for the account's own message`);
@@ -85,22 +92,42 @@ export async function judgeLive(models, text, context, { build = gateBrain, log 
   return { instruction: false, reason: "the check failed twice", by: "gate", gate: { model: null, tries: steps.length, ms: Date.now() - t0 } };
 }
 
-const WARM_MS = 3000; // Node's fetch keeps an idle connection 4 s
+/** Where a judge call's time went (headers, first token, whole answer, tokens in and out), for the log; never the words. */
+export function timing(r) {
+  if (!r) return null;
+  const u = r.usage ?? {};
+  return { sent: r.sentMs ?? null, first: r.firstTokenMs ?? null, done: r.ms ?? null, in: u.input ?? u.prompt_tokens ?? null, out: u.output ?? u.completion_tokens ?? null };
+}
+
+// Node's fetch keeps an idle connection 4 s. A take said while a run goes on is judged only when it ends (gate-ahead.js),
+// which the apps send about 2 s after the last words; a warm-up only on speech, at most every WARM_MS, could then be up
+// to 3.5-4 s old and the call found the connection gone (Mac run 2026-12-28: first token about 1.0 s when asked ahead,
+// about 2 s at the take's end). So a warm-up held back by WARM_MS is sent when WARM_MS is up: the last one comes at most
+// WARM_MS after the speech stops.
+const WARM_MS = 1500;
 
 /**
- * Speech is being heard (voice/routes.js, POST /agent/early): when the next take would be judged by the gate, a HEAD
- * to the judge's server opens (or keeps) the connection its call will reuse. At most once per WARM_MS; never Live.
+ * Speech is being heard (voice/routes.js, POST /agent/early): when the next take would be judged by the gate, a GET
+ * to the judge's server opens (or keeps) the connection its call will reuse. At most once per WARM_MS, the one held
+ * back sent when WARM_MS is up; never Live. `timers` for tests.
  */
-export function warmGate(runs, { fetch: f = fetch, now = Date.now() } = {}) {
-  if (now - (runs.gateWarmed ?? 0) < WARM_MS) return false;
+export function warmGate(runs, { fetch: f = fetch, now = Date.now(), timers = globalThis } = {}) {
+  const wait = WARM_MS - (now - (runs.gateWarmed ?? 0));
+  if (wait > 0) {
+    if (!runs.gateWarmLater) {
+      runs.gateWarmLater = timers.setTimeout(() => { runs.gateWarmLater = null; warmGate(runs, { fetch: f, timers }); }, wait);
+      runs.gateWarmLater?.unref?.();
+    }
+    return false;
+  }
   runs.gateWarmed = now;
   try {
-    if (runs.active && !runs.active.result) return false;
     const settings = agentSettings(runs.rt);
     const [p] = gateModels(runs.rt, runs.provider(undefined, settings), settings, runs.reach) ?? [];
     if (!p?.baseUrl) return false;
     const key = resolveApiKey(p);
-    f(`${p.baseUrl.replace(/\/+$/, "")}/models`, { method: "HEAD", headers: key ? { authorization: `Bearer ${key}` } : {} }).then((r) => r.body?.cancel?.()).catch(() => {});
+    // The body is read so the connection goes back to the pool for the call (a HEAD's did not, see above).
+    f(`${p.baseUrl.replace(/\/+$/, "")}/models`, { method: "GET", headers: key ? { authorization: `Bearer ${key}` } : {} }).then((r) => r.arrayBuffer?.()).catch(() => {});
     return true;
   } catch { return false; }
 }

@@ -56,7 +56,9 @@ test("Windows: Stop and Esc end voice and the task together", () => {
   assert.match(body(esc, "void OnHookEscape(long seen)"), /GetForegroundWindow\(\) != hwnd\) return;[^]*escHandledAt >= seen[^]*HandleEscape\(\);/);
   assert.match(src(`${WIN}HudWindow.cs`), /WatchEscape\(\);/);
   // Esc is taken by the whole bar, not only the text box, which is hidden while listening.
-  assert.match(src(`${WIN}HudView.cs`), /\n        PreviewKeyDown \+= \(_, e\) => \{ if \(e\.Key == VirtualKey\.Escape\)/);
+  assert.match(src(`${WIN}HudView.cs`), /\n        PreviewKeyDown \+= \(_, e\) => \{ if \(!e\.Handled && e\.Key == VirtualKey\.Escape\)/);
+  assert.match(src(`${WIN}HudView.cs`), /new KeyboardAccelerator \{ Key = VirtualKey\.Escape \}/);
+  assert.match(esc, /uMsg == WM_KEYDOWN && wParam == VK_ESCAPE && visible/);
   assert.doesNotMatch(body(src(`${WIN}HudView.cs`), "void OnInputKeyDown"), /Escape/);
 });
 
@@ -68,6 +70,19 @@ test("Windows: the voice key during a run stops everything and does not listen a
   const running = body(src(`${WIN}HudWindow.VoiceKey.cs`), "if (Model.Phase == HudPhase.Running)");
   assert.match(running, /Model\.Stop\(\)/);
   assert.doesNotMatch(running, /StartVoice/);
+});
+
+test("macOS: plain Esc in HUDPanel calls onCancel before the text field editor can consume it, sparing IME marked text", () => {
+  const send = body(src(`${MAC}HUDPanel.swift`), "override func sendEvent(_ event: NSEvent) {");
+  assert.match(send, /event\.keyCode == UInt16\(kVK_Escape\)/);
+  assert.match(send, /hasMarkedText\(\) != true/);
+  assert.match(send, /onCancel\(\)/);
+});
+
+test("Windows: clicking the bar while listening takes keyboard focus so Esc reaches HudView", () => {
+  const win = src(`${WIN}HudView.cs`);
+  assert.match(win, /barHost\.PointerPressed \+= \(_, e\) =>[\s\S]*?if \(model\.IsListening\) InputPressed\?\.Invoke\(\);/);
+  assert.match(win, /FocusInput\(\) => typingStack\.Visibility == Visibility\.Visible \? inputBox\.Focus\(FocusState\.Programmatic\) : actionBtn\.Focus\(FocusState\.Pointer\);/);
 });
 
 test("macOS: a replayed end of the previous run does not end the new one before its id is known", () => {

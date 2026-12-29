@@ -24,9 +24,17 @@ extension HUDModel {
             Task { await ask(held) }
         case .askedHighRisk:
             break
+        case .step(let id, let step):
+            guard consent?.id == id else { return }
+            consent?.step = step
+            voice.speechBegan = nil // only what is said from now on can be the amount
         case .closed(let id, let allowed):
             guard let held = consent, id.isEmpty || held.id == id else { return }
             endConsent(allowed: allowed)
+        case .note(let id, let note):
+            guard note == "buttons", consent?.id == id else { return }
+            consent?.buttonsOnly = true
+            if let step = consent?.step { consent?.step = AmountStep(amount: step.amount, voice: false, until: step.until, retry: step.retry) }
         }
     }
 
@@ -45,8 +53,8 @@ extension HUDModel {
         voice.speechBegan = nil // what is being said now began during the question
         await consents.asked(held.id)
         speech.note("consent open for an answer (spoken \(spoke))")
-        // The bar listens for the answer where it listens by itself: voice feedback is on and so is listen-on-open.
-        if spoke, !isListening, settings.listenOnOpen, SpeechInput.hasAudioInput, consent?.id == held.id {
+        // The bar listens for the answer when voice feedback is on, unless the user turned listening off (ListenDefaults).
+        if spoke, !isListening, settings.listenForAnswer, SpeechInput.hasAudioInput, consent?.id == held.id {
             voice.openedForConsent = true
             startVoice(continuous: true)
         }

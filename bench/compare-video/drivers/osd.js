@@ -166,7 +166,7 @@ export default {
     if (INPUT !== "bar") return closeOsdBar();
     if (this.pid) await closeBar(this.pid);
     if (this.listen === undefined) return;
-    await setting("listenOnOpen", this.listen === "0" ? "false" : "true");
+    await setting("listenOnOpen", this.listen === "1" ? "true" : "false"); // unset reads as off: never write true for it
     await sleep(500);
     if (this.listen === null) await tryRun("defaults", ["delete", OSD, "listenOnOpen"]);
   },

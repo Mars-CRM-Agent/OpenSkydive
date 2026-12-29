@@ -80,9 +80,15 @@ public sealed class MarkSession
 
     public bool Armed { get; private set; }
 
+    /// <summary>A take is being heard. A shot that answers outside one has no take end left to fade its ring.</summary>
+    public bool Taking { get; private set; }
+
+    public void Begin() => Taking = true;
+
     /// <summary>Shoot: take a shot where the pointer is. Clear: clear the marks on screen.</summary>
     public (bool Shoot, bool Clear) Heard(string text, bool words)
     {
+        Taking = true; // voice mode hears the next request without a new Begin()
         var kind = MarkIntent.KindOf(text);
         if (kind == MarkIntent.Kind.Exit) { Armed = false; return (false, true); }
         if (kind == MarkIntent.Kind.Invoke && !Armed) { Armed = true; pointed = 0; }
@@ -101,6 +107,7 @@ public sealed class MarkSession
     public bool End(string text)
     {
         pointed = 0;
+        Taking = false;
         var s = text.Trim();
         if (s.Length == 0) return false;
         var kind = MarkIntent.KindOf(s);
@@ -111,5 +118,5 @@ public sealed class MarkSession
         return true;
     }
 
-    public void Stop() { Armed = false; pointed = 0; }
+    public void Stop() { Armed = false; pointed = 0; Taking = false; }
 }

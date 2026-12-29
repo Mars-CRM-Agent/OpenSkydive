@@ -32,8 +32,9 @@
 // (voiceout.js), and VOICE_NOTE tells the model how to speak.
 import { resolveApiKey } from "../config.js";
 import { VOICE_NOTE, spokenBase } from "./voiceout.js";
-import { speechConfig, paceNote } from "./voiceconf.js";
+import { speechConfig, paceNote } from "./voiceconf.js"; import { openLate, takeLate } from "./live-late.js";
 import { CLOCK_NOTE } from "./frame-clock.js";
+import { askFresh, joinSpoken, endGeneration } from "./realtime-turn.js";
 
 const URL_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
@@ -73,11 +74,12 @@ export class RealtimeBrain {
   // turn that call ended, and would end the next turn empty.
   receive(v) {
     this.addUsage(v.usageMetadata);
+    joinSpoken(this, v);
     this.onVoice?.(v);
     this.onLive?.(v);
     for (const id of v.toolCallCancellation?.ids ?? []) this.cancelled.add(id);
     if (this.handlers) return this.handlers(v);
-    if (v.toolCallCancellation) this.onCancel?.();
+    if (v.toolCallCancellation) this.onCancel?.(); if (takeLate(this, v)) return; // late words of the last answer: live-late.js
     const sc = v.serverContent;
     const content = v.toolCall || v.toolCallCancellation || sc?.interrupted || sc?.modelTurn || sc?.outputTranscription || sc?.inputTranscription;
     if (content || (this.backlog.length && sc)) this.backlog.push(v);
@@ -92,6 +94,10 @@ export class RealtimeBrain {
     if (!u) return;
     const image = (u.promptTokensDetails ?? []).filter((d) => /IMAGE|VIDEO/.test(d.modality)).reduce((n, d) => n + (d.tokenCount ?? 0), 0);
     Object.assign(this.usage, { prompt: this.usage.prompt + (u.promptTokenCount ?? 0), response: this.usage.response + (u.responseTokenCount ?? 0), image: this.usage.image + image, turns: this.usage.turns + 1 });
+    if (this.hosted) { // Mars-Live bills each generation by these counts (credit-cap.js reads them)
+      const c = liveCredits(u);
+      this.liveSpend = { spent: Math.round(((this.liveSpend?.spent ?? 0) + c) * 1000) / 1000, last: c };
+    }
     this.onUsage?.(u, this.usage.turns);
   }
 
@@ -130,8 +136,8 @@ export class RealtimeBrain {
       ws.onmessage = async (m) => { const v = JSON.parse(await text(m.data)); if (v.setupComplete) ok(); };
       ws.onclose = (e) => fail(closeError(this.name, e, "closed during setup"));
     });
-    ws.onmessage = async (m) => this.receive(JSON.parse(await text(m.data)));
-    ws.onclose = (e) => { this.ws = null; this.handlers?.({ closed: { code: e.code, reason: e.reason } }); };
+    ws.onmessage = async (m) => { const v = JSON.parse(await text(m.data)); if (this.ws === ws) this.receive(v); }; // a session closed by a steer or Stop
+    ws.onclose = (e) => { if (this.ws !== ws) return; this.ws = null; this.handlers?.({ closed: { code: e.code, reason: e.reason } }); }; // speaks only for itself
     if (this.closed) { ws.close(); throw new Error(`${this.name}: closed`); }
     this.ws = ws;
     this.frameAt = null; // frames of an earlier session are not in this one
@@ -146,7 +152,8 @@ export class RealtimeBrain {
   // So does a session that says nothing at all to a tool result: 3 of 1138 answers to a drawing never came, two after
   // the nudge as well, while the slowest of the others took 8.5 s (macOS and Windows, 2026-12-26).
   async turn(args) {
-    try { return await this.ask(args); } catch (e) {
+    // An empty first answer gets a new session once (realtime-turn.js).
+    try { return await askFresh(this, args); } catch (e) {
       if (!(e.silent || RESTART_CODES.includes(e.closeCode)) || args.signal?.aborted || this.closed) throw e;
       return this.ask(args);
     }
@@ -154,7 +161,7 @@ export class RealtimeBrain {
 
   // Send the messages added since the last turn, then collect the model's answer.
   async ask({ messages, tools, signal, onText, onToolCall }) {
-    const t0 = Date.now();
+    const t0 = Date.now(); this.late = null;
     const reconnect = !this.ws;
     // Session setup takes about a second; stop and steer must not wait for it.
     let off;
@@ -210,9 +217,9 @@ export class RealtimeBrain {
           arm();
         }, dead ? this.replyMs : quiet && !nudged ? Math.min(this.idleMs, 15000) : this.idleMs);
       };
-      const end = (v, e) => { clearTimeout(idle); this.handlers = null; signal?.removeEventListener("abort", abort); e ? fail(e) : ok(v); };
+      const end = (v, e) => { clearTimeout(idle); this.handlers = null; openLate(this, v); signal?.removeEventListener("abort", abort); e ? fail(e) : ok(v); };
       arm();
-      const abort = () => { this.ws?.close(); this.ws = null; end(null, signal.reason); };
+      const abort = () => { endGeneration(this); this.ws?.close(); this.ws = null; end(null, signal.reason); };
       signal?.addEventListener("abort", abort, { once: true });
       this.handlers = (v) => {
         if (v.closed) return end(null, closeError(this.name, v.closed));
@@ -253,6 +260,21 @@ export const AUDIO_MIME = "audio/pcm;rate=16000";
 export const SILENCE_MS = 500;
 
 export const NUDGE = "(Continue with the task.)";
+
+// Mars-Live's price, US$ per million tokens by modality (Mars_CRM live_relay/meter.rs LIVE_RATES, 2026-12-25), and
+// credits = US$ x 300 (pricing: 3x markup, 100 credits a dollar). As meter.rs usage_of does, a modality not here and
+// tokens the details do not list are priced at the dearest rate of their side (audio); thinking and the tool-use prompt at text rates.
+const LIVE_IN = { TEXT: 0.75, AUDIO: 3.0, IMAGE: 1.0, VIDEO: 1.0 }, LIVE_OUT = { TEXT: 4.5, AUDIO: 12.0 };
+export function liveCredits(u) {
+  const side = (total, list, rates) => {
+    let listed = 0, usd = 0;
+    for (const d of list ?? []) { listed += d.tokenCount ?? 0; usd += (d.tokenCount ?? 0) * (rates[d.modality] ?? rates.AUDIO); }
+    return usd + Math.max(0, (total ?? 0) - listed) * rates.AUDIO;
+  };
+  const usd = (side(u?.promptTokenCount, u?.promptTokensDetails, LIVE_IN) + side(u?.responseTokenCount, u?.responseTokensDetails, LIVE_OUT) +
+    (u?.thoughtsTokenCount ?? 0) * LIVE_OUT.TEXT + (u?.toolUsePromptTokenCount ?? 0) * LIVE_IN.TEXT) / 1e6;
+  return Math.round(usd * 300 * 1000) / 1000;
+}
 
 // One generation's usageMetadata as a log phrase: "in 12034 (TEXT 9800, IMAGE 1200, AUDIO 1034) out 210 (AUDIO 180, TEXT 30)".
 export function liveUsage(u) {

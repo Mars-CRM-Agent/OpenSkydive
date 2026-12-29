@@ -8,7 +8,7 @@
 // so a round can be replayed with the windows it really had (pickWindow). The script runs per-monitor
 // DPI aware, so every coordinate is a physical pixel, the space the Windows app draws in.
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { psError } from "./paste-win32.js";
@@ -94,7 +94,10 @@ $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($scr.X, $scr.
 $after = @(Windows-Now) # again after the capture: secret-windows.js paints out password managers only when both agree
 $w = if ([int]$a.width -gt 0) { [Math]::Min([int]$a.width, $scr.Width) } else { $scr.Width }; $hh = [int][Math]::Round($scr.Height * $w / $scr.Width)
 $small = New-Object System.Drawing.Bitmap($w, $hh)
-$g = [System.Drawing.Graphics]::FromImage($small); $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($bmp, 0, 0, $w, $hh); $g.Dispose(); $bmp.Dispose()
+$g = [System.Drawing.Graphics]::FromImage($small); $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($bmp, 0, 0, $w, $hh); $g.Dispose()
+# The monitor at its own size as well, for reading its words: small print scaled down to 1600 px was not read (ocr in look.js).
+if ($a.full -and $w -lt $scr.Width) { $bmp.Save($a.full, [System.Drawing.Imaging.ImageFormat]::Png) }
+$bmp.Dispose()
 $small.Save($a.out, [System.Drawing.Imaging.ImageFormat]::Png); $small.Dispose()
 $dpi = if ($found -and $found.dpi -gt 0) { $found.dpi / 96 } else { [Math]::Max(1, $scr.Height / 1080) }
 @{ display = @{ x = $scr.X; y = $scr.Y; width = $scr.Width; height = $scr.Height }; at = @{ x = $pt.X; y = $pt.Y }; dpi = $dpi; windows = $list; windowsAfter = $after } | ConvertTo-Json -Compress -Depth 4
@@ -121,11 +124,12 @@ export function pickWindow(list, skip = []) {
 // A window's rectangle as two readers give it: the shadow border one of them counts in is up to about 12 px a side.
 const sameFrame = (w, f) => ["x", "y"].every((k) => Math.abs(w[k] - f[k]) <= 16) && ["width", "height"].every((k) => Math.abs(w[k] - f[k]) <= 32);
 
-/** {display, dpi, window, windows, at, png}: png is the monitor at `width` pixels wide (PNG; 0: its own width). With `at` ({x, y},
- * nulls: the pointer now) it is that spot's monitor instead of the front window's; frame: that window and its monitor. */
-export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Win", "openskydive-native"], frame = null, at = frame && { x: Math.round(frame.x + frame.width / 2), y: Math.round(frame.y + frame.height / 2) } } = {}, run = execFile) {
-  const dir = mkdtempSync(join(tmpdir(), "osd-look-")), out = join(dir, "look.png");
-  const env = { ...process.env, OSD_LOOK_ARGS: JSON.stringify({ width, skip, out, at }) };
+/** {display, dpi, window, windows, at, png, full?}: png is the monitor at `width` pixels wide (PNG; 0: its own width), full the
+ * monitor at its own size when it is wider and `full` is asked. With `at` ({x, y}, nulls: the pointer now) it is that spot's
+ * monitor instead of the front window's; frame: that window and its monitor. */
+export function lookWin32({ width = 1600, full = false, skip = ["OpenSkydive", "OpenSkydive.Win", "openskydive-native"], frame = null, at = frame && { x: Math.round(frame.x + frame.width / 2), y: Math.round(frame.y + frame.height / 2) } } = {}, run = execFile) {
+  const dir = mkdtempSync(join(tmpdir(), "osd-look-")), out = join(dir, "look.png"), whole = join(dir, "full.png");
+  const env = { ...process.env, OSD_LOOK_ARGS: JSON.stringify({ width, skip, out, at, ...(full && { full: whole }) }) };
   const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded()];
   return new Promise((ok, fail) => {
     run("powershell.exe", args, { env, timeout: 20000, windowsHide: true, maxBuffer: 1 << 20 }, (e, stdout, err) => {
@@ -133,7 +137,7 @@ export function lookWin32({ width = 1600, skip = ["OpenSkydive", "OpenSkydive.Wi
         if (e) return fail(new Error(`look: ${psError(err) || e.message}`));
         const r = JSON.parse(String(stdout).trim().split("\n").pop());
         const windows = Array.isArray(r.windows) ? r.windows : [];
-        ok({ display: r.display, dpi: r.dpi || 1, at: r.at, window: pickWindow(frame ? windows.filter((w) => sameFrame(w, frame)) : windows, skip), windows, windowsAfter: r.windowsAfter, png: readFileSync(out) });
+        ok({ display: r.display, dpi: r.dpi || 1, at: r.at, window: pickWindow(frame ? windows.filter((w) => sameFrame(w, frame)) : windows, skip), windows, windowsAfter: r.windowsAfter, png: readFileSync(out), ...(full && existsSync(whole) && { full: readFileSync(whole) }) });
       } catch (x) { fail(new Error(`look: ${x.message}`)); } finally { rmSync(dir, { recursive: true, force: true }); }
     });
   });

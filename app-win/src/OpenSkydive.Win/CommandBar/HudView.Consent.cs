@@ -27,6 +27,7 @@ public sealed partial class HudView
         Visibility = Visibility.Collapsed,
     };
     readonly Grid consentButtons;
+    PaymentConsent? shownConsent; // what consentNotice shows now
     // The bar always draws dark glass, but over a light wallpaper or a white window the glass turns pale and white text
     // on it falls to about 3:1. While a question waits, the question line and Decline get a dark fill over the glass, so
     // a payment or deletion question reads at well over 4.5:1 whatever is behind it (macOS consentBacking).
@@ -44,12 +45,37 @@ public sealed partial class HudView
         var backed = held is not null ? Visibility.Visible : Visibility.Collapsed;
         barBacking.Visibility = backed;
         if (declineBacking is not null) declineBacking.Visibility = backed;
-        if (held is null) return;
+        if (held is null) { stepSeconds.Visibility = Visibility.Collapsed; return; }
         SetVoiceMenuOpen(false);
         SetAgentMenuOpen(false);
         typingStack.Visibility = listeningRow.Visibility = Visibility.Collapsed;
-        if (consentNotice.Text == held.Text) return;
+        if (agreeLabel is not null) agreeLabel.Text = Loc.T(held.Step is null ? "Consent_Agree" : "Consent_Pay");
+        if (held.Step is { } step) { ShowAmountStep(step); return; }
+        stepTimer?.Stop();
+        stepSeconds.Visibility = Visibility.Collapsed;
+        consentNotice.Margin = new Thickness(0);
+        if (shownConsent == held) return;
+        shownConsent = held;
+        if (held.ButtonsOnly)
+        {
+            // Spoken answers are off: the question in the smaller type, and under it what to do (macOS ConsentNotice).
+            // One line when it fits, else two smaller ones: the amount and the payee are never cut, the hint never pushed out.
+            consentNotice.Text = held.Text;
+            consentNotice.FontSize = 14;
+            consentNotice.MaxLines = 1;
+            consentNotice.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            var fits = consentNotice.DesiredSize.Width <= 560 - 22 - 8 - 38 - 12 - (model.IsListening ? 60 : 0);
+            consentNotice.Inlines.Clear();
+            consentNotice.FontSize = fits ? 14 : 12.5;
+            consentNotice.MaxLines = fits ? 2 : 3;
+            consentNotice.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = held.Text });
+            consentNotice.Inlines.Add(new Microsoft.UI.Xaml.Documents.LineBreak());
+            consentNotice.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = string.Format(Loc.T("Consent_ButtonsOnly"), Loc.T("Consent_Agree"), Loc.T("Consent_Decline")), FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.Medium, Foreground = new SolidColorBrush(Color.FromArgb(217, 255, 255, 255)) });
+            return;
+        }
+        consentNotice.Inlines.Clear();
         consentNotice.Text = held.Text;
+        consentNotice.MaxLines = 2;
         // One line in the field's type; a longer question takes two smaller lines, so the amount is never cut.
         consentNotice.FontSize = 17;
         consentNotice.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -62,15 +88,15 @@ public sealed partial class HudView
     {
         var grid = new Grid { ColumnSpacing = 8, Visibility = Visibility.Collapsed };
         for (var i = 0; i < 2; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var agree = MakeConsentButton("\uE73E", "Consent_Agree", "Consent_AgreeHelp", light: true, () => model.AnswerConsent(true), out _);
-        var decline = MakeConsentButton("\uE711", "Consent_Decline", "Consent_DeclineHelp", light: false, () => model.AnswerConsent(false), out declineBacking);
+        var agree = MakeConsentButton("\uE73E", "Consent_Agree", "Consent_AgreeHelp", light: true, () => model.AnswerConsent(true), out _, out agreeLabel);
+        var decline = MakeConsentButton("\uE711", "Consent_Decline", "Consent_DeclineHelp", light: false, () => model.AnswerConsent(false), out declineBacking, out _);
         Grid.SetColumn(decline, 1);
         grid.Children.Add(agree);
         grid.Children.Add(decline);
         return grid;
     }
 
-    static Button MakeConsentButton(string glyph, string title, string help, bool light, Action click, out Border? backing)
+    static Button MakeConsentButton(string glyph, string title, string help, bool light, Action click, out Border? backing, out TextBlock label)
     {
         backing = null;
         var ink = new SolidColorBrush(light ? Color.FromArgb(224, 0, 0, 0) : Colors.White);
@@ -89,7 +115,7 @@ public sealed partial class HudView
         }
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16, Foreground = ink });
-        row.Children.Add(new TextBlock
+        row.Children.Add(label = new TextBlock
         {
             Text = Loc.T(title),
             FontFamily = new FontFamily("Segoe UI Variable Text"),

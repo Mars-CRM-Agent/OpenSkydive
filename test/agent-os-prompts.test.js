@@ -23,12 +23,13 @@ test("macOS: the prompts and tool descriptions keep their exact text", () => {
   // rule 9 hands a check only the user may pass (CAPTCHA, a code, a payment) to them with hand_to_user (handover.js).
   // rule 8: a message that adds a request keeps the earlier ones, and the end answer gives each result (voice summary, PR #218).
   // rule 1: type only into the document the request names, and never make a named file that does not exist (missing.js).
+  // mark_screen takes graph and track items by value; axes are for geometry on a grid (docs/screen-board.md).
   assert.deepEqual(prompts("darwin").map(sha), ["6eb5612493ac9261", "6f9c1178eea62155", "c89ce906168f8ee2", "669a040ac3dbf48b", "766b3621596605c0"]);
   assert.match(systemPromptFor("darwin"), /^You operate macOS apps for the user/);
   assert.match(systemPromptFor("darwin"), /cmd\+a in a text field/);
   assert.match(systemPromptFor("darwin"), /whole table in one type_text: each row's values separated by a tab character \(\\t\), and a newline \(\\n\) after every row, the last row too/);
   assert.match(describe("darwin", "type_text"), /\(\\t\) in text presses Tab and a newline \(\\n\) presses Return/);
-  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "14abdad92e8c4645", "every Mac tool description and schema (observe says a line break in a value shows as a space; change_settings decider, decider_agent, planner_model, claude_model; place_bar; native-tools fast paths; hand_to_user; resize_bar only when the user names the bar; mark_screen draws on screen like a pen and writes the screen board: look, items, clear; press_key accepts keys sequence; forward_points; type_text to; type_text and press_key window; open_app url/search; change_settings with voice_name, voice_pace, voice_volume, shortcuts, click_marks, word_marks; fill_password; change_settings icon_click)");
+  assert.equal(sha(JSON.stringify(agentTools("darwin"))), "5eb6f05c9de83a6e", "every Mac tool description and schema (observe says a line break in a value shows as a space; change_settings decider, decider_agent, planner_model, claude_model; place_bar; native-tools fast paths; hand_to_user; resize_bar only when the user names the bar; mark_screen draws on screen like a pen and writes the screen board: look, items, clear; press_key accepts keys sequence; forward_points; type_text to; type_text and press_key window; open_app url/search; change_settings with voice_name, voice_pace, voice_volume, shortcuts, click_marks, word_marks; fill_password; change_settings icon_click)");
   assert.match(systemPromptFor("win32"), /A browser the user does not name \(浏览器, the browser\) is app "browser"/);
   assert.match(systemPromptFor("darwin"), /call open_app on that browser with search \(the words\) or url \(the address\) instead of typing into its address bar/);
 });

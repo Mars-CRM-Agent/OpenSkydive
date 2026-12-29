@@ -22,6 +22,8 @@ final class AppSettings: ObservableObject {
     /// Displays of hotkeys that macOS refused to register (another app holds them). Not stored.
     @Published var unavailableHotkeys: Set<String> = []
     @Published var listenOnOpen: Bool { didSet { d.set(listenOnOpen, forKey: "listenOnOpen") } }
+    /// The bar listens for the answer to a spoken payment question (ListenDefaults): on unless turned off before.
+    let listenForAnswer: Bool
     /// What a click on our icon (the Dock tile, RunBadge's mark) opens, set by talking (change_settings icon_click);
     /// nil (never set, or set back to default) follows listenOnOpen, as the click always did.
     @Published var iconClick: IconClick? {
@@ -37,6 +39,8 @@ final class AppSettings: ObservableObject {
     @Published var doubaoAppID: String { didSet { d.set(doubaoAppID, forKey: "doubaoAppID") } }
     /// Mars Voice moves to an on-device model when it cannot serve a take (src/voice/fallback.js).
     @Published var voiceFallback: Bool { didSet { d.set(voiceFallback, forKey: "voiceFallback") } }
+    /// With voiceFallback on, takes start on that on-device model and use Mars Voice only without one (src/voice/local-first.js).
+    @Published var voiceLocalFirst: Bool { didSet { d.set(voiceLocalFirst, forKey: "voiceLocalFirst") } }
     /// The user's voice vocabulary (Vocabulary): comma- or newline-separated terms and "heard => meant" fixes.
     @Published var vocabulary: String { didSet { d.set(vocabulary, forKey: "voiceVocabulary") } }
     /// Voice takes are rewritten (recognition errors fixed, fillers dropped) in the intent check's model call.
@@ -85,13 +89,16 @@ final class AppSettings: ObservableObject {
         launcherHotkey = Self.load("launcherHotkey") ?? Self.defaultLauncher
         stopHotkey = Self.load("stopHotkey") ?? Self.defaultStop
         voiceKey = d.string(forKey: "voiceKey") ?? VoiceKey.standard.rawValue
-        // On unless the user turned it off: the bar opens listening, with the field ready for typing too.
-        listenOnOpen = d.object(forKey: "listenOnOpen") as? Bool ?? true
+        // The bar opens ready for typing and the voice key starts listening, unless the user turned listening on.
+        ListenDefaults.migrate(d, domain: Bundle.main.bundleIdentifier)
+        listenOnOpen = ListenDefaults.listenOnOpen(d)
+        listenForAnswer = ListenDefaults.listenForAnswer(d)
         iconClick = IconClick(rawValue: d.string(forKey: "iconClick") ?? "")
         speechLanguage = d.string(forKey: "speechLanguage") ?? SpeechLanguage.automatic
         speechEngine = d.string(forKey: "speechEngine") ?? "apple"
         doubaoAppID = d.string(forKey: "doubaoAppID") ?? ""
         voiceFallback = d.object(forKey: "voiceFallback") as? Bool ?? true
+        voiceLocalFirst = d.object(forKey: "voiceLocalFirst") as? Bool ?? false
         // "doubaoHotwords" is the vocabulary's key from when only Doubao took hotwords.
         vocabulary = d.string(forKey: "voiceVocabulary") ?? d.string(forKey: "doubaoHotwords") ?? ""
         voiceRewrite = d.object(forKey: "voiceRewrite") as? Bool ?? true

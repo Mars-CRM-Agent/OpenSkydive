@@ -584,7 +584,7 @@
   <data name="Onb_BenefitModelTitle" xml:space="preserve"><value>开箱即用托管模型（Mars-2.0 Flare）</value></data>
   <data name="Onb_BenefitModelBody" xml:space="preserve"><value>无需接入 Claude Code、Codex 或手动填密钥，装好就能操作 Windows 应用。</value></data>
   <data name="Onb_BenefitVoiceTitle" xml:space="preserve"><value>内置 Mars Voice 云端语音</value></data>
-  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>中英双语实时识别，仅在收音时按秒计费（0.08 积分/秒），说完即停。</value></data>
+  <data name="Onb_BenefitVoiceBody" xml:space="preserve"><value>实时语音识别，仅在收音时按秒计费：中英文约 0.012 积分/秒，日韩泰语约 0.08 积分/秒。</value></data>
   <data name="Onb_AccountChecking" xml:space="preserve"><value>正在检查登录状态…</value></data>
   <data name="Onb_AccountSignedIn" xml:space="preserve"><value>已登录</value></data>
   <data name="Onb_AccountTrialCredits" xml:space="preserve"><value>免费试用：剩余 {0} / {1} 积分</value></data>
@@ -615,7 +615,7 @@
   <data name="Onb_Prompt2Sub" xml:space="preserve"><value>Windows 记事本</value></data>
   <data name="Onb_Prompt3" xml:space="preserve"><value>打开系统设置，查看当前系统版本</value></data>
   <data name="Onb_Prompt3Sub" xml:space="preserve"><value>Windows 设置</value></data>
-  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice 仅在收音时按秒计费（0.08 积分/秒）。说完会自动发送，12 秒无声也会自动停止，不会空跑。</value></data>
+  <data name="Onb_VoiceBillingNote" xml:space="preserve"><value>Mars Voice 仅在收音时按秒计费：中英文约 0.012 积分/秒，日韩泰语约 0.08 积分/秒。说完会自动发送，12 秒无声也会自动停止，不会空跑。</value></data>
   <data name="Onb_VoiceStartBtn" xml:space="preserve"><value>点击开始说话</value></data>
   <data name="Onb_VoiceStopBtn" xml:space="preserve"><value>停止并发送</value></data>
   <data name="Onb_VoiceTryAnotherBtn" xml:space="preserve"><value>再说一个任务</value></data>
@@ -810,6 +810,8 @@
   <data name="Credits_FreeLeft" xml:space="preserve"><value>免费积分剩余 {0}</value></data>
   <data name="Voice_ListeningFallback" xml:space="preserve"><value>Mars 语音不可用 · 改用本机 {0} 聆听</value></data>
   <data name="Voice_MarsFallback" xml:space="preserve"><value>Mars 语音不可用时改用本机模型</value></data>
+  <data name="Voice_MarsLocalFirst" xml:space="preserve"><value>先用本机模型聆听</value></data>
+  <data name="Voice_MarsLocalFirstDetail" xml:space="preserve"><value>打开后，已下载本机模型时，语音输入在这台电脑上识别，不耗额度。真人录音测试中，英文比 Mars 语音更准，中英混说不如 Mars 语音。没有可用的本机模型，或上面的开关关闭时，由 Mars 语音聆听。</value></data>
   <data name="Voice_MarsFallbackDetail" xml:space="preserve"><value>断网、额度用完或响应太慢时，Mars 语音把这次输入交给你已下载的最佳本机模型，在这台电脑上运行，不耗额度。还没有下载模型时会自动下载一个：内存 16 GB 及以上下载 Qwen3-ASR，否则下载 X-ASR。</value></data>
   <data name="Rt_Knowsyourvocabulary" xml:space="preserve"><value>认得你的词汇表</value></data>
   <data name="Rt_MostaccurateonmixedChineseandEnglishandusesyourvocabularyforproductnamesthetextappearsaftereachpauseneedsabout2GBofmemor" xml:space="preserve"><value>**中英混说最准**，并**用你的词汇表**认出产品名；每次停顿后出字；约需 2 GB 内存</value></data>
@@ -867,9 +869,17 @@
   <data name="VoiceOutput_SignIn" xml:space="preserve"><value>登录后才能试听声音</value></data>
   <data name="VoiceOutput_PickerDetail" xml:space="preserve"><value>Mars 用这个声音说话。也可以直接说「换成女声」「换成男声」或说出声音名称，比如「换成雪松」。试听免费；语音反馈每个任务约 0.3 积分。在线声音不可用时保持静默。</value></data>
   <data name="Consent_Agree" xml:space="preserve"><value>同意</value></data>
+  <data name="Consent_Pay" xml:space="preserve"><value>付款</value></data>
+  <data name="Consent_CheckAmount" xml:space="preserve"><value>请核对屏幕上的金额</value></data>
+  <data name="Consent_Seconds" xml:space="preserve"><value>{0} 秒</value></data>
+  <data name="Consent_StepDifferent" xml:space="preserve"><value>金额不一致，请再说一次，或点「付款」</value></data>
+  <data name="Consent_StepOnlyAmount" xml:space="preserve"><value>请只说出金额，或点「付款」</value></data>
+  <data name="Consent_StepClick" xml:space="preserve"><value>请点「付款」确认这个金额</value></data>
+  <data name="Consent_StepSay" xml:space="preserve"><value>说出金额，或点「付款」</value></data>
   <data name="Consent_Decline" xml:space="preserve"><value>拒绝</value></data>
   <data name="Consent_AgreeHelp" xml:space="preserve"><value>只放行这一次</value></data>
   <data name="Consent_DeclineHelp" xml:space="preserve"><value>不做这一步，并停下任务</value></data>
+  <data name="Consent_ButtonsOnly" xml:space="preserve"><value>请点「{0}」或「{1}」</value></data>
   <data name="Preview_Consent" xml:space="preserve"><value>要付款 99 元给蓝山咖啡，同意吗？</value></data>
   <data name="Onb_VoiceWatchFirst" xml:space="preserve"><value>先看它做一次：10–20 秒内会打开计算器算出结果，期间不用停。</value></data>
   <data name="Onb_OwnTaskPrompt" xml:space="preserve"><value>现在换成你自己的事：说出你常用的一个 App 和要它做的一步，比如『打开微信，给文件传输助手发你好』。</value></data>

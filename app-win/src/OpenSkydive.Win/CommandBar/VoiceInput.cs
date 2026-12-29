@@ -13,6 +13,7 @@ namespace OpenSkydive.CommandBar;
 public sealed partial class VoiceInput : IDisposable
 {
     readonly DispatcherQueue dispatcher;
+    double chunkSeconds = 0.1; // the latest chunk's length, for its level (16 kHz mono 16-bit: 32000 bytes a second)
     readonly MicCapture mic = new();
     WindowsSpeechAsr? winAsr;
     SapiSpeechAsr? sapiAsr;
@@ -41,6 +42,9 @@ public sealed partial class VoiceInput : IDisposable
     int generation;
 
     string activeEngineLabel = "";
+
+    /// <summary>When the sound of the words heard last began (UtteranceJoiner.Burst).</summary>
+    public DateTime SoundOnset => joiner.WordsOnset;
 
     /// <summary>What the bar shows while this take listens; <see cref="EngineLabelChanged"/> follows a change.</summary>
     public string ActiveEngineLabel
@@ -117,7 +121,7 @@ public sealed partial class VoiceInput : IDisposable
 
         void OnMain(Action body) => dispatcher.TryEnqueue(() => { if (take == generation) body(); });
         sendJoined = text => { if (!string.IsNullOrEmpty(scripted)) CrashLog.Write($"voice: sent \"{text}\"", null); onPartial(""); onUtterance(text); };
-        void Level(double lvl) => OnMain(() => { joiner.Hear(lvl); silentWatch.Hear(lvl, DateTime.UtcNow); onLevel(lvl); });
+        void Level(double lvl) { var queued = VoiceTrace.Ms; var secs = chunkSeconds; OnMain(() => { if (VoiceTrace.On && VoiceTrace.Ms - queued > 150) VoiceTrace.Write($"level late {VoiceTrace.Ms - queued}ms"); joiner.Hear(lvl, secs); silentWatch.Hear(lvl, DateTime.UtcNow); onLevel(lvl); }); }
         void Partial(string p) => OnMain(() => { if (p.Length > 0) silentWatch.NoteWords(); latest = continuous ? joiner.Partial(p) : p; lastChange = lastActivity = DateTime.UtcNow; onPartial(latest); });
         void Utterance(string u) => OnMain(() =>
         {
@@ -146,12 +150,14 @@ public sealed partial class VoiceInput : IDisposable
             {
                 var mars = engine == MarsVoice.Engine;
                 var query = mars ? new Dictionary<string, string> { ["locale"] = language, ["phrases"] = string.Join(",", Hotwords(AppPrefs.Shared.Vocabulary)),
-                    ["fallback"] = AppPrefs.Shared.VoiceFallback ? "auto" : "off" }
+                    ["fallback"] = AppPrefs.Shared.VoiceFallback ? "auto" : "off",
+                    ["prefer"] = AppPrefs.Shared.VoiceFallback && AppPrefs.Shared.VoiceLocalFirst ? "local" : "cloud" }
                     // A local model that takes a word list (Qwen3-ASR) hears the vocabulary too.
                     : new Dictionary<string, string> { ["phrases"] = string.Join(",", Hotwords(AppPrefs.Shared.Vocabulary)) };
                 localAsr = new LocalAsr(serviceUrl, engine, Partial, Utterance, () => OnMain(() => End(null)),
                     err => OnMain(() => End(err)), query, mars ? Loc.T("Voice_MarsName") : null,
-                    model => OnMain(() => ActiveEngineLabel = Loc.Format("Voice_ListeningFallback", LocalVoiceModels.Shared.Model(model)?.DisplayName ?? model)));
+                    (model, reason) => OnMain(() => ActiveEngineLabel = Loc.Format(reason == "local-first" ? "Voice_ListeningLocal" : "Voice_ListeningFallback",
+                        LocalVoiceModels.Shared.Model(model)?.DisplayName ?? model)));
                 if (mars) localAsr.OnEndpoint = () => OnMain(joiner.Endpoint);
                 feed = pcm => localAsr?.AppendPcm(pcm);
             }
@@ -159,7 +165,8 @@ public sealed partial class VoiceInput : IDisposable
             var watched = string.IsNullOrEmpty(scripted);
             if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks);
             var inner = feed;
-            feed = pcm => { if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks); inner(pcm); };
+            VoiceTrace.Start(dispatcher);
+            feed = pcm => { if (watched) Interlocked.Exchange(ref lastPcm, DateTime.UtcNow.Ticks); chunkSeconds = pcm.Length / 32000.0; if (VoiceTrace.On) VoiceTrace.Write($"pcm captured {pcm.Length}"); inner(pcm); };
             var micErr = mic.Start(feed, Level, scripted);
             if (micErr is not null)
             {

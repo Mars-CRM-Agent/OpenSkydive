@@ -9,6 +9,9 @@ namespace OpenSkydive.CommandBar;
 /// recognizer has finalized what it heard. Quiet is measured from the microphone (the last sound above the room's
 /// noise floor), not from recognizer timing: a cloud recognizer shows the first word after a pause half a second
 /// late and a local model decodes a second behind. Only when the level is unknown does the last new word stand in.
+/// The quiet is counted in audio actually heard, not in clock time since the last sound: when the audio comes late (a
+/// microphone or a sender held up for seconds; Windows test PC, 2026-12-28) no quiet piles up meanwhile, so half a
+/// sentence is not sent as a whole one.
 /// Punctuation is not used: recognizers put a full stop on a half sentence cut at a pause.
 /// </summary>
 internal static class UtterancePause
@@ -68,6 +71,8 @@ internal sealed class UtteranceJoiner
     string segment = "";
     DateTime lastWords = DateTime.UtcNow;
     DateTime lastSound = DateTime.MinValue;
+    /// <summary>Seconds of audio heard below the speech level since the last loud chunk: the pause, in audio time.</summary>
+    double quietAudio;
     /// <summary>The microphone level's slowly tracked noise floor (MicCapture levels are 0.12-1).</summary>
     double floor = 0.12;
     double basePause = UtterancePause.Standard;
@@ -75,9 +80,9 @@ internal sealed class UtteranceJoiner
     DateTime? serverEnded;
     /// <summary>The shown text the service judged an exit (src/agent/exitcmd.js), or "": see <see cref="ExitDue"/>.</summary>
     string exitCandidate = "";
-    /// <summary>Quiet after a finalized exit before it is sent: none (PR #228: the full pause made an exit take 4-6 s;
-    /// words after a pause join as "退出，…", which is an exit anyway, and waiting held "退出" behind a "你好").</summary>
-    public const double ExitQuiet = 0;
+    /// <summary>Brief quiet after a finalized exit so a leading "Stop," does not fire while the user is still speaking
+    /// a follow-up; a bare exit already has >= 0.8 s of silence when finalized.</summary>
+    public const double ExitQuiet = 0.3;
 
     public void Reset(double pause)
     {
@@ -85,6 +90,8 @@ internal sealed class UtteranceJoiner
         segment = "";
         lastWords = DateTime.UtcNow;
         lastSound = DateTime.MinValue;
+        Burst = WordsOnset = DateTime.MinValue;
+        quietAudio = 0;
         basePause = UtterancePause.Clamp(pause);
         serverEnded = null;
         exitCandidate = "";
@@ -101,23 +108,38 @@ internal sealed class UtteranceJoiner
     public bool ExitDue(DateTime now, string shown, out double quiet)
     {
         var words = (now - lastWords).TotalSeconds;
-        // From the microphone, as Due: a cloud partial arrives late, after the speaker already went quiet.
-        quiet = lastSound == DateTime.MinValue ? words : (now - lastSound).TotalSeconds;
-        return exitCandidate.Length > 0 && shown == exitCandidate && quiet >= ExitQuiet && (segment.Length == 0 || segment == UtterancePause.Speaking);
+        // From the microphone (or server endpoint), as Due: a cloud partial arrives late, after the speaker went quiet.
+        quiet = serverEnded is DateTime ended ? (now - ended).TotalSeconds : lastSound == DateTime.MinValue ? words : (now - lastSound).TotalSeconds;
+        return exitCandidate.Length > 0 && shown == exitCandidate && quiet >= ExitQuiet && segment.Length == 0;
     }
 
-    /// <summary>A microphone level: well above the noise floor is sound. A steady noise raises the floor within about 10 s.</summary>
-    public void Hear(double level)
+    /// <summary>A microphone level of a chunk <paramref name="seconds"/> long: well above the noise floor is sound, anything
+    /// else adds to the quiet heard. A steady noise raises the floor within about 10 s.</summary>
+    public void Hear(double level, double seconds = 0.1)
     {
         floor = level < floor ? level : floor + (level - floor) * 0.002;
-        if (level > Math.Max(0.3, floor * 2.5)) lastSound = DateTime.UtcNow;
+        if (level > Math.Max(0.3, floor * 2.5))
+        {
+            var now = DateTime.UtcNow;
+            if ((now - lastSound).TotalSeconds > 0.25) Burst = now;
+            lastSound = now;
+            quietAudio = 0;
+        }
+        else quietAudio += seconds;
     }
+
+    /// <summary>When the latest run of sound began (after a quarter second of quiet): the onset of the words heard last,
+    /// which the echo check compares with when the voice stopped (<see cref="SpeechOutput.QuietMs"/>, src/agent/echo-reply.js).</summary>
+    public DateTime Burst { get; private set; } = DateTime.MinValue;
+
+    /// <summary>When the sound of the latest new words began (<see cref="Burst"/> as they arrived): echo-reply timing.</summary>
+    public DateTime WordsOnset { get; private set; } = DateTime.MinValue;
 
     /// <summary>A live partial; returns what the bar shows.</summary>
     public string Partial(string partial)
     {
         // A partial emptied after a finalization is no new word: the pause still counts from the last one.
-        if (partial != segment && partial.Length > 0) { lastWords = DateTime.UtcNow; serverEnded = null; }
+        if (partial != segment && partial.Length > 0) { lastWords = DateTime.UtcNow; WordsOnset = Burst; serverEnded = null; }
         segment = partial;
         return UtterancePause.Join([.. committed, partial]);
     }
@@ -129,6 +151,7 @@ internal sealed class UtteranceJoiner
         if (segment.Length == 0 || segment == UtterancePause.Speaking)
             lastWords = lastSound > lastWords && lastSound <= DateTime.UtcNow ? lastSound : DateTime.UtcNow;
         segment = "";
+        if (utterance.Length > 0) WordsOnset = Burst;
         committed.Add(utterance);
         return UtterancePause.Join([.. committed]);
     }
@@ -140,7 +163,8 @@ internal sealed class UtteranceJoiner
     public bool Due(DateTime now, out double quiet)
     {
         var words = (now - lastWords).TotalSeconds;
-        var heard = lastSound == DateTime.MinValue ? words : (now - lastSound).TotalSeconds;
+        // The quiet heard since the last sound, in audio: audio that has not come yet is no quiet.
+        var heard = lastSound == DateTime.MinValue ? words : quietAudio;
         // Sound that goes on without new words for long (music, a noisy room) does not hold it forever.
         quiet = serverEnded is DateTime ended ? (now - ended).TotalSeconds : words > basePause + 6 ? words : heard;
         if (committed.Count == 0 && segment.Length == 0) return false;

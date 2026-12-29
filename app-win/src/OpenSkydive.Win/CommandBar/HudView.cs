@@ -130,7 +130,11 @@ public sealed partial class HudView : Grid
         inputBox.Resources["TextControlPlaceholderForegroundPointerOver"] = inputBox.PlaceholderForeground;
         inputBox.TextChanged += (_, _) => { if (!updatingText) model.Text = inputBox.Text; };
         inputBox.PreviewKeyDown += OnInputKeyDown;
-        PreviewKeyDown += (_, e) => { if (e.Key == VirtualKey.Escape) { e.Handled = true; EscapeRequested?.Invoke(); } }; // the whole bar: the text box is hidden while listening
+        PreviewKeyDown += (_, e) => { if (!e.Handled && e.Key == VirtualKey.Escape) { e.Handled = true; EscapeRequested?.Invoke(); } }; // the whole bar: the text box is hidden while listening
+        var escAccel = new KeyboardAccelerator { Key = VirtualKey.Escape };
+        escAccel.Invoked += (_, e) => { e.Handled = true; EscapeRequested?.Invoke(); };
+        KeyboardAccelerators.Add(escAccel);
+        KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         inputBox.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => InputPressed?.Invoke()), true);
 
         typingStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 0 };
@@ -194,6 +198,7 @@ public sealed partial class HudView : Grid
         inputSlot.Children.Add(typingStack);
         inputSlot.Children.Add(listeningRow);
         inputSlot.Children.Add(consentNotice);
+        inputSlot.Children.Add(stepSeconds); // the amount step's seconds, at the right end (HudView.ConsentStep)
         Grid.SetColumn(inputSlot, 0);
         Grid.SetColumn(levelMeter, 1);
         Grid.SetColumn(actionBtn, 2);
@@ -210,6 +215,7 @@ public sealed partial class HudView : Grid
         barHost.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(barHost).Properties.IsLeftButtonPressed || e.OriginalSource is TextBox) return;
+            if (model.IsListening) InputPressed?.Invoke(); // inputBox is hidden while listening: clicking the bar still takes keyboard so Esc works
             dragging = BarDragStarting?.Invoke(e.GetCurrentPoint(null).Position) == true && barHost.CapturePointer(e.Pointer);
             if (dragging) e.Handled = true;
         };

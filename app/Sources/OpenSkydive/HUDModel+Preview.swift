@@ -78,6 +78,17 @@ extension HUDModel {
             phase = .running
             consent = PaymentConsent(id: "preview", runID: nil, text: Self.launchValue("--preview-result")
                 ?? String(ui: "Pay ¥99 to Blue Hill Coffee. Do you agree?"))
+        case "consent-buttons":
+            // The same question once spoken answers are off for it (the service could not judge other words).
+            phase = .running
+            consent = PaymentConsent(id: "preview", runID: nil, text: Self.launchValue("--preview-result")
+                ?? String(ui: "Pay ¥99 to Blue Hill Coffee. Do you agree?"), buttonsOnly: true)
+        case "consent-step":
+            // The amount step after a spoken yes (ConsentStep.swift); `--preview-result <retry>` shows its hint for
+            // "different", "unclear" or "click".
+            phase = .running
+            consent = PaymentConsent(id: "preview", runID: nil, text: String(ui: "Pay ¥99 to Blue Hill Coffee. Do you agree?"),
+                                     step: AmountStep(amount: "¥99", voice: true, until: Date().addingTimeInterval(8), retry: Self.launchValue("--preview-result")))
         case "fallback":
             // The line after Apple speech heard no words and a local model took over; `--preview-result <model name>`
             // checks that the widest name still fits (default Qwen3-ASR, the widest built-in first word).

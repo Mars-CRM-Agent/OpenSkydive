@@ -1,4 +1,5 @@
-// End-to-end check of cloud first, on-device fallback (src/voice/fallback.js), on macOS and Windows:
+// End-to-end check of cloud first, on-device fallback (src/voice/fallback.js) and on-device first
+// (src/voice/local-first.js, prefer=local), on macOS and Windows:
 //   node test/e2e-voice-fallback.js [<wav> --expect <regex>] [--model <on-device id>] [--phrases a,b] [--keep <port>]
 // Starts a fake account server (test/fake-account-server.js) whose Mars Voice is down (socket cut off, as with no
 // network) and then out of credits, and a second service from this checkout signed in to it, using this
@@ -77,8 +78,8 @@ const check = (label, ok) => { if (!ok) failures++; console.log(`${ok ? "PASS" :
 check(`signed in to the fake account server, Mars Voice offered (voice=${status.voice})`, status.voice === true);
 if (!status.voice) done(1);
 
-async function take(fallback) {
-  const ws = await connectWebSocket(`ws://127.0.0.1:${port}/voice/stream?model=mars&locale=zh-CN&fallback=${fallback}&phrases=${encodeURIComponent(phrases)}`);
+async function take(fallback, prefer = "cloud") {
+  const ws = await connectWebSocket(`ws://127.0.0.1:${port}/voice/stream?model=mars&locale=zh-CN&fallback=${fallback}&prefer=${prefer}&phrases=${encodeURIComponent(phrases)}`);
   const got = [];
   const closed = new Promise((ok) => ws.on("close", ok));
   ws.on("message", (m) => got.push(JSON.parse(m)));
@@ -106,6 +107,16 @@ for (const mode of ["down", "credits"]) {
   check(`Mars Voice ${mode}: heard "${t.text}" ${t.endMs} ms after Done`, (want ? want.test(t.text) : t.text.length > 0) && !t.got.some((r) => r.error));
   check(`Mars Voice ${mode}: the take ended with is_eof`, t.got.at(-1)?.is_eof === true);
 }
+// On-device first (src/voice/local-first.js): the take starts on the on-device model and never dials Mars Voice.
+let dials = 0;
+fake.removeAllListeners("upgrade");
+fake.on("upgrade", (req, socket) => { dials++; socket.destroy(); });
+const first = await take(model, "local");
+const firstNotice = first.got.find((r) => r.notice);
+check(`on-device first: one notice before any text, reason ${firstNotice?.reason}, model ${firstNotice?.model}`,
+  first.got.filter((r) => r.notice).length === 1 && first.got[0]?.notice && firstNotice?.reason === "local-first");
+check(`on-device first: heard "${first.text}" ${first.endMs} ms after Done, Mars Voice dialled ${dials} times`,
+  (want ? want.test(first.text) : first.text.length > 0) && dials === 0 && first.got.at(-1)?.is_eof === true);
 const off = await take("off");
 check(`fallback=off keeps Mars Voice's own error: "${off.got.find((r) => r.error)?.error}"`, off.got.some((r) => r.error) && !off.got.some((r) => r.notice));
 console.log(failures ? `${failures} failed` : "all passed");

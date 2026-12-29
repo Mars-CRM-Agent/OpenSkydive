@@ -12,8 +12,13 @@ namespace OpenSkydive.CommandBar;
 /// </summary>
 public sealed partial class HudWindow
 {
+    const uint WM_KEYDOWN = 0x0100;
+    const nint VK_ESCAPE = 0x1B;
+    const nuint EscSubclassId = 0x4F534553; // 'OSES'
+
     long escHandledAt; // Environment.TickCount64 of the last Esc handled
     Microsoft.UI.Dispatching.DispatcherQueueTimer? escCheck;
+    HudWin32.SubclassProc? escSubclass;
 
     void HandleEscape()
     {
@@ -21,7 +26,31 @@ public sealed partial class HudWindow
         if (Model.IsBusy || Model.Consent is not null) Model.Stop(); else Hide();
     }
 
-    void WatchEscape() => voiceKey.EscapePressed += OnHookEscape;
+    void WatchEscape()
+    {
+        voiceKey.EscapePressed += OnHookEscape;
+        // When Win32 focus sits on the top-level hwnd instead of the XAML island (e.g. after TakeForeground/SetFocus
+        // or clicking the bar while inputBox is collapsed), WM_KEYDOWN reaches hwnd directly and never enters XAML.
+        escSubclass = EscWndProc;
+        HudWin32.SetWindowSubclass(hwnd, escSubclass, EscSubclassId, 0);
+    }
+
+    void UnwatchEscape()
+    {
+        if (escSubclass is null) return;
+        HudWin32.RemoveWindowSubclass(hwnd, escSubclass, EscSubclassId);
+        escSubclass = null;
+    }
+
+    nint EscWndProc(nint hWnd, uint uMsg, nint wParam, nint lParam, nuint uIdSubclass, nuint dwRefData)
+    {
+        if (uMsg == WM_KEYDOWN && wParam == VK_ESCAPE && visible)
+        {
+            HandleEscape();
+            return 0;
+        }
+        return HudWin32.DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    }
 
     void OnHookEscape(long seen)
     {

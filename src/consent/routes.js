@@ -1,5 +1,16 @@
-// Local HTTP routes for OpenSkydive's consent UI (payment/action + high-risk apps) under /ui/consent.
-// Every request carries the per-user consent key (key.js); browser requests (Origin header) are rejected.
+// The app's side of a payment question (docs/payment-consent.md) and of high-risk app prompts, under /ui/consent. Every request carries the
+// consent key (key.js); browsers are refused by their Origin header.
+//   GET  /ui/consent/stream  SSE: {type: "consent", consent_id, run_id, text, lang, action, amount, payee, app,
+//                            expires_in} and {type: "consent_closed", consent_id, allowed, reason}. The open question
+//                            is sent on connect. When the app's last stream closes, the answer is no.
+//                            After a spoken yes to a payment: {type: "consent_step", consent_id, step: "amount", amount,
+//                            amount_text, voice, expires_in, retry}: say the amount or click Pay (step.js).
+//                            {type: "consent_note", consent_id, note: "buttons"}: spoken answers are off for it.
+//   POST /ui/consent         {consent_id, allow}                 the two buttons, Stop and a closed bar
+//   POST /ui/consent/speak   {consent_id} -> {audio, rate} | {error}   the question in the account's online voice
+//   POST /ui/consent/asked   {consent_id}                        it has been played (or there is no voice)
+//   POST /ui/consent/heard   {consent_id, text, started_ms_ago?, words_ms_ago?, sounds?} -> {answer: true | false | null, open}
+//                            sounds: [[ms ago it began, ms ago it ended], …], when the microphone heard sound
 import { KEY_HEADER, keyMatches } from "./key.js";
 import { listGrants, revokeGrant } from "../executor/highrisk-grants.js";
 

@@ -4,6 +4,7 @@
 // as a tool error, never reach the executor.
 import { platform } from "../platform/index.js";
 import { controlSteps } from "./control-keys.js";
+import { singleEvalText } from "./calc.js";
 import { webTarget } from "./weblink.js";
 export { openWeb } from "./weblink.js";
 export { browserPlan } from "./browser.js";
@@ -46,8 +47,10 @@ const WINDOW = { type: "string", description: "WeChat on a Mac only: the exact t
 export function osWords(os = platform.name) {
   return os === "win32"
     ? { os: "Windows", mod: "ctrl", keys: "ctrl+a, ctrl+c", close: "Use it instead of press_key ctrl+w or alt+f4.", browser: "Edge",
+      calc: " Windows Calculator in Standard mode evaluates left-to-right without operator precedence (3+4*5= gives 35, not 23): for mixed + or - with * or / or parentheses, either switch Calculator to Scientific mode (open the navigation menu and choose Scientific) or enter higher-precedence operations first (for example, 4*5+3=).",
       rename: "To rename an item in a list (a file in File Explorer), click it, press F2 to start editing, type the new name, then press Return; the extension stays, so type the new name without it." }
     : { os: "macOS", mod: "cmd", keys: "cmd+a, ctrl+c", close: "press_key cmd+w or cmd+q does not close a background app.", browser: "Safari",
+      calc: "",
       rename: "To rename an item in a list (a file in a Finder window), click its name, press Return to start editing, type the new name, then press Return; a file name is edited without its extension, which stays, so type the new name without the extension." };
 }
 const fn = (name, description, properties, required) =>
@@ -206,7 +209,7 @@ export function toPlan(name, a = {}) {
     case "fill_password": return str(a.site) ? { plan: { app, steps: [{ fill_password: { site: a.site, ...(str(a.account) && { account: a.account }) } }] } } : { error: "site is required" };
     case "type_text": {
       if (typeof a.text !== "string") return { error: "text is required" };
-      const typed = controlSteps(unescapeNewlines(tableText(a.text)), str(a.to) ? { to: a.to } : {}); // control-keys.js
+      const typed = controlSteps(singleEvalText(app, unescapeNewlines(tableText(a.text))), str(a.to) ? { to: a.to } : {}); // control-keys.js
       return typed.error ? { error: typed.error } : { plan: { app, steps: typed.steps, ...aim } };
     }
     case "press_key": {
@@ -255,7 +258,7 @@ To close or quit an app (关闭浏览器, close ${w.browser}), call quit_app onc
 
 How to work:
 1. When a dedicated tool is provided for the requested app or operation, prefer it over manual UI clicking. Otherwise, start with observe on the app unless you already know its elements. When the request names a document or file, check that the window title shows that name before you type or change anything; if another document is in front, bring the named one up first. If the named file does not exist, never create, save or rename a file under its name in its place: answer NOT DONE.
-2. Prefer the keyboard: type_text enters numbers, words and whole expressions at once (in Calculator, type_text "144/12=" computes it). Click only what the keyboard cannot reach.
+2. Prefer the keyboard: type_text enters numbers, words and whole expressions at once (in Calculator, type_text "144/12=" computes it).${w.calc} Click only what the keyboard cannot reach.
    Typing adds to what is already there, so clear first when you enter a new value: Escape in Calculator, ${w.mod}+a in a text field to replace it.
    To put a table into a spreadsheet, select the cell where its top-left value goes, then send the whole table in one type_text: each row's values separated by a tab character (\\t), and a newline (\\n) after every row, the last row too (a cell keeps typed text only once Return or Tab ends it). Never enter a table cell by cell, and never press Tab after the last value of a row.
    When writing markup or code in a rich-text editor (a window with a Formatting toolbar), switch to plain text first (e.g. ${w.mod}+shift+t) so tags are saved literally; to open a local file in an app or browser, call open_app with file (e.g. ~/Desktop/...) rather than using an Open dialog or guessing a file:// URL.

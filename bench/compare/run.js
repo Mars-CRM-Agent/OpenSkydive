@@ -12,7 +12,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { BACKENDS, timed } from "./backends.js";
-import { SCRATCH, isRunning, quitIfStarted, run } from "./apps.js";
+import { SCRATCH, isRunning, quitIfStarted, run, startedApps } from "./apps.js";
+import { createRunCleanup, installSignalCleanup } from "./cleanup.js";
 import { diff, frontWatch, pidsOf, snapshot, wsBaseline } from "./probes.js";
 import { TASKS_A } from "./tasks-a.js";
 import { TASKS_B } from "./tasks-b.js";
@@ -32,6 +33,8 @@ mkdirSync(RESULTS, { recursive: true });
 
 const log = [];
 let ownFront = null;
+const live = { backend: null, interrupted: null };
+const touchedApps = new Set();
 const procOf = (t) => t.proc ?? t.app.split(".").pop();
 const say = (m) => { console.error(m); };
 
@@ -42,6 +45,7 @@ async function runTask(x, task, rep) {
     // A front app our own previous task brought forward (Finder Go to Folder) is not the person using it.
     if (s0.front === task.guard && s0.front !== ownFront) return { ...row, status: "skipped", detail: `${task.guard} is frontmost (in use)` };
   }
+  touchedApps.add(task.app);
   let s;
   try {
     s = (await task.setup()) ?? {};
@@ -101,6 +105,7 @@ async function runBackend(name) {
     say(`${name}: ${e.message}`);
     return { backend: name, unavailable: e.message, rows: [] };
   }
+  live.backend = x;
   // The runtime or helper is expected to live for the whole session: start it before the first
   // task, so it is not counted as that task's leftover.
   await x.connect?.().catch((e) => say(`${name}: connect failed: ${e.message}`));
@@ -108,8 +113,9 @@ async function runBackend(name) {
   const rows = [];
   const t0 = Date.now();
   try {
-    for (let rep = 1; rep <= reps; rep++) {
+    for (let rep = 1; rep <= reps && !live.interrupted; rep++) {
       for (const task of TASKS) {
+        if (live.interrupted) break;
         say(`${name} ${task.name} #${rep}`);
         const r = await runTask(x, task, rep);
         say(`  ${r.status} ${r.wallMs ?? ""} ms ${r.detail ?? ""}${r.error ? ` error: ${r.error}` : ""}`);
@@ -118,6 +124,7 @@ async function runBackend(name) {
       }
     }
   } finally {
+    if (live.backend === x) live.backend = null;
     await x.close().catch((e) => say(`close failed: ${e.message}`));
   }
   await new Promise((r) => setTimeout(r, 1500));
@@ -154,10 +161,26 @@ function merge(backend, res) {
 
 const approvedBefore = new Set(listApproved());
 const wasRunning = Object.fromEntries(await Promise.all([...new Set(TASKS.map((t) => t.app))].map(async (a) => [a, await isRunning(a)])));
+const cleanup = createRunCleanup({
+  live,
+  wasRunning,
+  touchedApps,
+  startedApps,
+  approvedBefore,
+  listApproved,
+  revoke,
+  quitIfStarted,
+  keepCursor: process.argv.includes("--keep-cursor"),
+  cursorPids: () => pidsOf(`${SCRATCH}/cursor-profile`),
+  say,
+});
+const uninstallSignals = installSignalCleanup({ live, cleanup, say });
 try {
   for (const b of backends) {
+    if (live.interrupted) break;
     if (!BACKENDS[b]) { say(`unknown backend ${b}`); continue; }
     const res = await runBackend(b);
+    if (live.interrupted) break;
     // A backend that did not start keeps its published results: an empty run must never replace them.
     if (res.unavailable) { say(`${b}: unavailable, results/${b}.json left as it was`); process.exitCode = 1; continue; }
     res.host = { macos: await run("sw_vers", ["-productVersion"]), log: log.splice(0).slice(-200) };
@@ -168,12 +191,6 @@ try {
     say(`${b}: ${pass}/${res.rows.length} passed; results/${b}.json`);
   }
 } finally {
-  for (const id of listApproved()) if (!approvedBefore.has(id)) { revoke(id); say(`revoked approval: ${id}`); }
-  for (const [app, was] of Object.entries(wasRunning)) {
-    if (app === "com.todesktop.230313mzl4w4u92") continue;
-    await quitIfStarted(app, was);
-  }
-  if (!process.argv.includes("--keep-cursor")) {
-    for (const pid of await pidsOf(`${SCRATCH}/cursor-profile`)) { try { process.kill(pid); } catch { /* gone */ } }
-  }
+  uninstallSignals();
+  await cleanup();
 }
