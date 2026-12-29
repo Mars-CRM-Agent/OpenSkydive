@@ -22,8 +22,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const dir = mkdtempSync(join(tmpdir(), "sched-"));
 // A file the task says does not exist must not be there: an earlier run (the other side of this take) may have made it.
-if (sc.missing) host.sweep(sc.missing);
 closeAll();
+if (sc.missing) host.sweep(sc.missing);
 sc.setup(dir);
 await sleep(1500);
 
@@ -105,5 +105,5 @@ const line = {
 appendFileSync(out, `${JSON.stringify(line)}\n`);
 appendFileSync(out.replace(/\.jsonl$/, "") + `-${id}-events.jsonl`, `${JSON.stringify({ label, runs: Object.fromEntries(runs) })}\n`);
 console.log(`${id} ${label}: runs=${list.length} ${list.map((r) => `${r.task}:${r.ok ? "ok" : "no"}/${r.truth}`).join(" ")} ${Math.round(line.ms / 1000)} s`);
+closeAll(); // the editor lets go of a file it has open only when it closes
 if (sc.missing) host.sweep(sc.missing);
-closeAll();
