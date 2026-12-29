@@ -130,7 +130,11 @@ public sealed partial class HudView : Grid
         inputBox.Resources["TextControlPlaceholderForegroundPointerOver"] = inputBox.PlaceholderForeground;
         inputBox.TextChanged += (_, _) => { if (!updatingText) model.Text = inputBox.Text; };
         inputBox.PreviewKeyDown += OnInputKeyDown;
-        PreviewKeyDown += (_, e) => { if (e.Key == VirtualKey.Escape) { e.Handled = true; EscapeRequested?.Invoke(); } }; // the whole bar: the text box is hidden while listening
+        PreviewKeyDown += (_, e) => { if (!e.Handled && e.Key == VirtualKey.Escape) { e.Handled = true; EscapeRequested?.Invoke(); } }; // the whole bar: the text box is hidden while listening
+        var escAccel = new KeyboardAccelerator { Key = VirtualKey.Escape };
+        escAccel.Invoked += (_, e) => { e.Handled = true; EscapeRequested?.Invoke(); };
+        KeyboardAccelerators.Add(escAccel);
+        KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         inputBox.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => InputPressed?.Invoke()), true);
 
         typingStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 0 };

@@ -56,7 +56,9 @@ test("Windows: Stop and Esc end voice and the task together", () => {
   assert.match(body(esc, "void OnHookEscape(long seen)"), /GetForegroundWindow\(\) != hwnd\) return;[^]*escHandledAt >= seen[^]*HandleEscape\(\);/);
   assert.match(src(`${WIN}HudWindow.cs`), /WatchEscape\(\);/);
   // Esc is taken by the whole bar, not only the text box, which is hidden while listening.
-  assert.match(src(`${WIN}HudView.cs`), /\n        PreviewKeyDown \+= \(_, e\) => \{ if \(e\.Key == VirtualKey\.Escape\)/);
+  assert.match(src(`${WIN}HudView.cs`), /\n        PreviewKeyDown \+= \(_, e\) => \{ if \(!e\.Handled && e\.Key == VirtualKey\.Escape\)/);
+  assert.match(src(`${WIN}HudView.cs`), /new KeyboardAccelerator \{ Key = VirtualKey\.Escape \}/);
+  assert.match(esc, /uMsg == WM_KEYDOWN && wParam == VK_ESCAPE && visible/);
   assert.doesNotMatch(body(src(`${WIN}HudView.cs`), "void OnInputKeyDown"), /Escape/);
 });
 
