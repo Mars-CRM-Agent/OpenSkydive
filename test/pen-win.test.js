@@ -24,7 +24,9 @@ test("pen-win draws in one PowerShell process from a job file with the window, t
   const s = seen[0];
   assert.equal(s.cmd, "powershell.exe");
   assert.ok(s.args.includes("-File"));
-  assert.deepEqual(s.job, { hwnd: 4242, size: SIZE, lines: [[[10, 21], [30, 40]]] });
+  const { stop, ...job } = s.job;
+  assert.deepEqual(job, { hwnd: 4242, size: SIZE, lines: [[[10, 21], [30, 40]]] });
+  assert.ok(stop.startsWith(s.file.slice(0, -"job.json".length)));
   assert.ok(s.script.startsWith("﻿"));
   assert.match(s.script, /SendInput/);
   assert.match(s.script, /SetCursorPos\(\$c\.X, \$c\.Y\)/); // the cursor comes back
@@ -45,6 +47,38 @@ test("pen-win waits only as long as Paint needs around each stroke (#240)", asyn
   assert.equal(pauses.length, 3); // before pen down, after it, after pen up
   const total = pauses.reduce((a, b) => a + b, 0);
   assert.ok(total <= 10, `fixed pauses per stroke ${pauses.join("+")} = ${total} ms (was 200 ms in #240)`);
+});
+
+// A drawing process that runs until it sees the stop file (or, deaf to it, until killed).
+const drawing = (seen, { deaf = false } = {}) => (cmd, args, opts, cb) => {
+  const job = JSON.parse(readFileSync(args.at(-1), "utf8"));
+  const run = { mode: job.mode, killed: false, stopped: false };
+  seen.push(run);
+  if (job.mode === "release") { setImmediate(() => cb(null, '{"released":true}', "")); return { kill() {} }; }
+  const poll = setInterval(() => {
+    if (deaf || !existsSync(job.stop)) return;
+    clearInterval(poll);
+    run.stopped = true;
+    cb(null, '{"error":"interrupted","segments":1,"total":9}', "");
+  }, 2);
+  return { kill() { clearInterval(poll); run.killed = true; cb(new Error("killed"), "", ""); } };
+};
+
+test("pen-win interrupts a drawing through the stop file, so the script releases the button itself", async () => {
+  const seen = [];
+  const ctl = new AbortController();
+  const p = drawFrontWin("mspaint.exe", [[[1, 1], [2, 2]]], { size: SIZE, window: WINDOW, signal: ctl.signal, run: drawing(seen) });
+  ctl.abort(new Error("steered"));
+  await assert.rejects(p, /steered/);
+  assert.deepEqual(seen, [{ mode: undefined, killed: false, stopped: true }]);
+});
+
+test("pen-win kills a drawing that ignores the stop and then releases the button", async () => {
+  const seen = [];
+  const ctl = new AbortController();
+  ctl.abort(new Error("stopped")); // aborted before the process started
+  await assert.rejects(drawFrontWin("mspaint.exe", [[[1, 1], [2, 2]]], { size: SIZE, window: WINDOW, signal: ctl.signal, graceMs: 20, run: drawing(seen, { deaf: true }) }), /stopped/);
+  assert.deepEqual(seen.map((r) => [r.mode, r.killed]), [[undefined, true], ["release", false]]);
 });
 
 test("pen-win reports the script's refusal and a partial drawing", async () => {

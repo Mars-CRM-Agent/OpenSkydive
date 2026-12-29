@@ -18,34 +18,35 @@ Machine-readable: [`bench/results/scoreboard.json`](../bench/results/scoreboard.
 | | OpenSkydive | ChatGPT app runtime | agent-desktop |
 |---|---|---|---|
 | Runs passed | 35/35 | 34/35 | 35/35 |
-| Fastest on (of 7 tasks) | 7 | 0 | 0 |
+| Fastest on (of 7 tasks) | 6 | 0 | 1 |
 | Runs where software moved the pointer | 0 | 0 | 0 |
 | Runs where the task's app came to the front | 0 | 0 | 0 |
 | Most extra system event taps while working | 0 | 6 | 0 |
-| Runs that left a process behind | 0 | 0 | 0 |
-| Tool version | 0.1.67 | 26.1218.102019 | agent-desktop 1.4.1 |
-| Measured | 2026-12-28, 5 reps, repo 87cb6ad53092 | 2026-12-28, 5 reps, repo 87cb6ad53092 | 2026-12-28, 5 reps, repo 87cb6ad53092 |
+| Runs that left a process behind | 0 | 1 | 0 |
+| Tool version | 0.1.68 | 26.1218.102019 | agent-desktop 1.4.1 |
+| Measured | 2026-12-29, 5 reps, repo eeaf40b9d20c | 2026-12-29, 5 reps, repo eeaf40b9d20c | 2026-12-29, 5 reps, repo eeaf40b9d20c |
 
 | Task (median ms, passed/runs) | OpenSkydive | ChatGPT app runtime | agent-desktop |
 |---|---|---|---|
-| calculator-keys | **306 (5/5)** | 518 (5/5) | 1190 (5/5) |
-| calculator-ax-clicks | **147 (5/5)** | 715 (5/5) | 2334 (5/5) |
-| textedit-unicode | **87 (5/5)** | 13540 (5/5) | 204 (5/5) |
-| settings-read-pane | **142 (5/5)** | 681 (5/5) | 300 (5/5) |
-| preview-zoom | **225 (5/5)** | 819 (5/5) | 1028 (5/5) |
-| stocks-catalyst-click | **399 (5/5)** | 737 (5/5) | 1007 (5/5) |
-| finder-scroll-list | **465 (5/5)** | 3351 (4/5) | 732 (5/5) |
+| calculator-keys | **335 (5/5)** | 1145 (5/5) | 2390 (5/5) |
+| calculator-ax-clicks | **145 (5/5)** | 715 (5/5) | 1830 (5/5) |
+| textedit-unicode | **87 (5/5)** | 6771 (5/5) | 159 (5/5) |
+| settings-read-pane | **335 (5/5)** | 1034 (5/5) | 372 (5/5) |
+| preview-zoom | **334 (5/5)** | 898 (5/5) | 1007 (5/5) |
+| stocks-catalyst-click | **553 (5/5)** | 754 (4/5) | 1165 (5/5) |
+| finder-scroll-list | 699 (5/5) | 4642 (5/5) | **468 (5/5)** |
 
-Machine: Mac16,5, Apple M4 Max, 16 cores, 128 GB, macOS 27.2.1, Node v25.2.1.
+Machine: Mac17,15, Apple M5 Ultra, 30 cores, 96 GB, macOS 27.2.1, Node v25.9.0.
 <!-- scoreboard:end -->
 
-Notes on the 2026-12-28 (UTC) run: one run failed and none was skipped. The ChatGPT app runtime failed its first
-`finder-scroll-list` run: asked to scroll down from a scroll-bar position of 0.25, the bar ended at 0.008, near
-the top. OpenSkydive scrolled down from the same position to 0.75. Average CPU use was 40–44% during each tool's
-part of the run.
+Notes on the 2026-12-29 (UTC) run: one run failed and none was skipped. The ChatGPT app runtime failed its fourth
+`stocks-catalyst-click` run (`"Apple Inc." not selected`; the row value remained unchanged) and left one process
+behind on reset. OpenSkydive (35/35) and `agent-desktop` (35/35) passed every run; `agent-desktop` was faster on
+`finder-scroll-list` (468 ms vs 699 ms). Average host CPU use was 75–83% during each tool's part of the run
+(spread 7.9 percentage points across the three tools).
 
-This run was measured on an Apple M4 Max. Every earlier published run was measured on an Apple M5 Ultra, so do
-not compare its times with those of earlier runs.
+This run was measured on the primary Mac Studio (Apple M5 Ultra, 30 cores, 96 GB), replacing the 2026-12-28
+Apple M4 Max run.
 
 Before this run we fixed a bug in the harness. With a second Finder window open, the `agent-desktop` adapter
 could act on that window instead of the task's window, and `agent-desktop` then failed `finder-scroll-list`.
