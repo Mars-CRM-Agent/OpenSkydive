@@ -247,6 +247,7 @@
 /* Run activity */
 "Planning…" = "規劃中…";
 "Steering: %@" = "修正：%@";
+"New task: %@" = "新任務：%@";
 "Continuing: %@" = "繼續：%@";
 "Queued: %@ (%@)" = "已排入佇列：%1$@（%2$@）";
 "Stopped" = "已停止";
@@ -1117,3 +1118,5 @@
 "Say only the amount, or click Pay" = "請只說出金額，或點「付款」";
 "Click Pay to confirm this amount" = "請點「付款」確認這個金額";
 "Say the amount, or click Pay" = "說出金額，或點「付款」";
+"Could not find the file to save" = "找不到要儲存的檔案";
+"Milk, eggs, oats" = "牛奶、雞蛋、燕麥";
